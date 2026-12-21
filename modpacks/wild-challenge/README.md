@@ -21,8 +21,14 @@ levels; existing DVs and proportional damage persist. Repel compares against the
 scaled encounter. The catching tutorial and Bug-Catching Contest retain their
 original rules.
 
-Movesets are assembled from each species' level-up moves available at its actual
-encounter level, legal TM/HM moves, and moves retained from its earlier
+Ordinary Minnesota encounters keep the current species' last four eligible
+level-up moves at the resolved encounter level. Grass, caves, surfing, fishing,
+Headbutt, Rock Smash and Sweet Scent follow this rule. Wild Pokémon in Minnesota
+exclude HM moves. The battle AI still chooses among the moves they know.
+
+The expanded challenge pool applies outside Minnesota and to Minnesota's
+scripted opponents and roamers above level 10. It combines level-up moves at the
+encounter level, legal TM/HM moves, and moves retained from earlier
 evolutions, all read from the supplied pack. The selector
 prefers reliable STAB, coverage appropriate to the species' offensive stats,
 recovery/status/setup, and complementary coverage. Bulky species can use paired

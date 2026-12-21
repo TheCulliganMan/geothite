@@ -1417,7 +1417,8 @@ impl GameDataSet {
         let dynamic_rock = self.is_exact_rock_smash_dynamic_start_command(&command)?;
         let dynamic_tree = self.is_exact_headbutt_dynamic_start_command(&command)?;
         let dynamic_sweet_scent = self.is_exact_sweet_scent_dynamic_start_command(&command)?;
-        let mut request = if dynamic_rock || dynamic_tree || dynamic_sweet_scent {
+        let field_encounter = dynamic_rock || dynamic_tree || dynamic_sweet_scent;
+        let mut request = if field_encounter {
             anyhow::ensure!(
                 state
                     .script_runtime
@@ -1555,7 +1556,11 @@ impl GameDataSet {
                 })?
         };
         if !catch_tutorial {
-            self.equip_wild_challenge_moves(&mut start.enemy_pokemon, map_name)?;
+            if field_encounter && start.battle_type != "BATTLETYPE_ROAMING" {
+                self.equip_wild_challenge_moves(&mut start.enemy_pokemon, map_name)?;
+            } else {
+                self.equip_special_wild_moves(&mut start.enemy_pokemon, map_name)?;
+            }
             start.enemy_party = vec![start.enemy_pokemon.clone()];
         }
         let resume_command_index = startbattle_command_index

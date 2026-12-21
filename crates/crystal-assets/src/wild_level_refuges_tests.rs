@@ -47,6 +47,47 @@ fn late_party(data: &GameDataSet) -> GameState {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_CITY_NOTE_BASE_PACK: published Headwaters archive"]
+fn ordinary_wild_pinit_level_boundary() {
+    let data = pack().data();
+    assert!(data.wild_challenge.is_some());
+    eprintln!("PINIT level-up {:?}", data.learnsets["PINIT"]);
+    for level in [1, 3, 4, 10, 11, 20, 30, 36, 37, 50] {
+        let mut wild = data
+            .create_pokemon("PINIT", level, Dv::default())
+            .expect("Pinit");
+        let natural = wild.moves.clone();
+        data.equip_wild_challenge_moves(&mut wild, "MnR01C00R00")
+            .expect("ordinary Minnesota wild");
+        eprintln!("PINIT L{level} natural={natural:?} wild={:?}", wild.moves);
+        assert_eq!(wild.moves, natural, "Pinit level {level}");
+        if level <= 37 {
+            assert_eq!(
+                wild.moves.iter().any(|m| m.name == "GIGA_DRAIN"),
+                level == 37,
+                "natural Giga Drain debut"
+            );
+        }
+    }
+    for (id, level) in [("PITCHWICK", 25), ("PYROPINE", 48)] {
+        let mut wild = data
+            .create_pokemon(id, level, Dv::default())
+            .expect("evolved wild");
+        let natural = wild.moves.clone();
+        data.equip_wild_challenge_moves(&mut wild, "MnR01C00R00")
+            .expect("stage-specific level-up moves");
+        eprintln!("{id} L{level} wild={:?}", wild.moves);
+        assert_eq!(wild.moves, natural, "{id} level {level}");
+    }
+    let mut scripted = data
+        .create_pokemon("PINIT", 11, Dv::default())
+        .expect("special opponent");
+    data.equip_special_wild_moves(&mut scripted, "MnR01C00R00")
+        .expect("special challenge");
+    assert!(scripted.moves.iter().any(|m| m.name == "GIGA_DRAIN"));
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_CITY_NOTE_BASE_PACK: completed Minnesota wild tables"]
 fn ordinary_wild_refuges_keep_actual_low_levels_and_basic_species_in_every_table() {
     let data = pack().data();
@@ -382,6 +423,11 @@ fn regional_wild_moves_and_captures_exclude_hms() {
             data.equip_wild_challenge_moves(&mut wild, "MnR01C00R00")
                 .expect("regional moves");
             assert!(!wild.moves.is_empty(), "{id} level {level}");
+            assert!(wild.moves.iter().all(|m| {
+                data.learnsets[id]
+                    .iter()
+                    .any(|entry| entry.0 <= level && entry.1 == m.name)
+            }), "{id} level {level}: {:?}", wild.moves);
             assert!(
                 wild.moves.iter().all(|m| !hms.contains(m.name.as_str())),
                 "{id} level {level}: {:?}",

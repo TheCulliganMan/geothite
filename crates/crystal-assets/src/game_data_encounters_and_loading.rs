@@ -1726,8 +1726,10 @@ impl GameDataSet {
             .map_err(|error| anyhow::anyhow!("materialize wild battle: {error}"))?;
             (enemy, battle_type)
         };
-        if battle_type != "BATTLETYPE_CONTEST" || encounter.map_name.starts_with("Mn") {
+        if battle_type == "BATTLETYPE_NORMAL" {
             self.equip_wild_challenge_moves(&mut enemy_pokemon, &encounter.map_name)?;
+        } else if battle_type != "BATTLETYPE_CONTEST" || encounter.map_name.starts_with("Mn") {
+            self.equip_special_wild_moves(&mut enemy_pokemon, &encounter.map_name)?;
         }
         let battle_music =
             self.wild_battle_music_for_map_time(&encounter.map_name, encounter.time)?;

@@ -438,6 +438,29 @@ impl GameDataSet {
         pokemon: &mut Pokemon,
         map_name: &str,
     ) -> Result<()> {
+        // The encounter has already materialized the current species' last
+        // four level-up moves at the resolved level. Keep them throughout
+        // Minnesota, including when party scaling raises the encounter.
+        self.equip_wild_moves(pokemon, map_name, !map_name.starts_with("Mn"))
+    }
+
+    pub(crate) fn equip_special_wild_moves(
+        &self,
+        pokemon: &mut Pokemon,
+        map_name: &str,
+    ) -> Result<()> {
+        // Keep the existing challenge rules for scripted opponents, roamers
+        // and contest encounters, including the opening grace period.
+        let competitive = !map_name.starts_with("Mn") || pokemon.level > 10;
+        self.equip_wild_moves(pokemon, map_name, competitive)
+    }
+
+    fn equip_wild_moves(
+        &self,
+        pokemon: &mut Pokemon,
+        map_name: &str,
+        competitive: bool,
+    ) -> Result<()> {
         let regional = map_name.starts_with("Mn");
         let hm_moves: BTreeSet<&str> = if regional {
             self.items
@@ -448,7 +471,7 @@ impl GameDataSet {
         } else {
             BTreeSet::new()
         };
-        if self.wild_challenge.is_some() && !(regional && pokemon.level <= 10) {
+        if self.wild_challenge.is_some() && competitive {
             pokemon.moves = self.competitive_wild_moves_excluding(pokemon, &hm_moves)?;
         } else if regional
             && pokemon
