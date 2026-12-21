@@ -3,6 +3,8 @@ use std::path::PathBuf;
 
 use bevy::prelude::{Assets, Image, Mut};
 use crystal_assets::timber_interiors;
+use crystal_core::systems::time::GameDate;
+use crate::bevy_shell::{NativeRtcSource, RuntimeRtcSample, mark_runtime_snapshot_dirty};
 use serde_json::json;
 
 use crate::bevy_shell::BevyRuntimeShell;
@@ -76,8 +78,22 @@ fn residential_room_frames() -> anyhow::Result<()> {
                 .any(|o| (o.x as i16, o.y as i16) == (x, y)),
             "{name}"
         );
-        let c = fixture_at_tile(&root, &runtime, name, (x, y));
+        let mut c = fixture_at_tile(&root, &runtime, name, (x, y));
+        let hour = fields.next().map(str::parse::<u8>).transpose()?;
+        let date = GameDate::new(2000, 1, 1);
+        if let Some(hour) = hour {
+            c.shell.shell.update_clock_from_datetime(date, hour, 0, 0).expect("fixture time");
+            mark_runtime_snapshot_dirty(&mut c.shell);
+        }
         let mut app = menu_render_test_app(c.shell);
+        if let Some(hour) = hour {
+            app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
+                date,
+                hour,
+                minute: 0,
+                second: 0,
+            }));
+        }
         app.update();
         app.update();
         assert_eq!(
