@@ -191,3 +191,110 @@ fn trainer_sight_keeps_walking_partner() {
     }
     assert!(missing.is_empty(), "missing walking partner at {missing:?}");
 }
+
+#[test]
+#[ignore = "requires the Headwaters archive in MN_BADGE_TRAILS_PACK"]
+fn partner_stays_through_ether_pickup() {
+    use super::super::{NativeRtcSource, RuntimeRtcSample};
+    use super::pokemon_overworld_context_canvas_scaled;
+    use crystal_core::systems::time::GameDate;
+    let (root, runtime) = load();
+    let id = "MN_R03_ITEM_04";
+    let (map, object) = runtime
+        .data()
+        .maps
+        .iter()
+        .find_map(|(map, room)| {
+            room.objects
+                .iter()
+                .find(|o| o.script == id)
+                .map(|o| (map, o))
+        })
+        .expect("Route 3 Ether");
+    let (x, y) = (object.x as i16, object.y as i16);
+    eprintln!("{map} {id} at {x},{y}");
+    let mut c = super::interior_life::fixture_at_tile(&root, &runtime, map, (x, y + 2));
+    let state = c.shell.shell.session_mut().state_mut();
+    state.player_name = "Ryan".into();
+    let lead = runtime
+        .data()
+        .create_pokemon("KINDLIT", 22, Dv::default())
+        .expect("lead");
+    assert!(state.storage.party.add_pokemon(lead));
+    state.sync_party_from_storage();
+    let date = GameDate::new(2000, 1, 1);
+    c.shell
+        .shell
+        .update_clock_from_datetime(date, 22, 0, 0)
+        .expect("night");
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let mut app = menu_render_test_app(c.shell);
+    app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
+        date,
+        hour: 22,
+        minute: 0,
+        second: 0,
+    }));
+    app.add_plugins(InputPlugin).add_systems(
+        Update,
+        party_follower::draw
+            .after(render_playfield)
+            .after(sync_visible_player_sprite)
+            .after(sync_visible_object_sprites),
+    );
+    app.update();
+    app.update();
+    step(&mut app, Direction::Up, TilePosition::new(x, y + 1));
+    for _ in 0..14 {
+        app.update();
+    }
+    let capture = |app: &mut App, phase: &str| {
+        let shown = partner(app, id, phase);
+        if let Some(dir) = std::env::var_os("MN_PARTNER_FRAMES") {
+            let frame = app.world_mut().resource_scope(
+                |world, images: bevy::prelude::Mut<Assets<Image>>| {
+                    pokemon_overworld_context_canvas_scaled(world, &images, 1)
+                },
+            );
+            frame
+                .save(PathBuf::from(dir).join(format!("ether-{phase}.png")))
+                .expect("field LCD");
+        }
+        shown
+    };
+    assert!(capture(&mut app, "before"));
+    let mut shown = true;
+    for phase in ["receipt", "pocket", "closed"] {
+        let mut c = VisibleShellController {
+            shell: app
+                .world_mut()
+                .remove_resource::<BevyRuntimeShell>()
+                .expect("shell"),
+        };
+        c.press(GameButton::A).expect("advance item text");
+        c.wait_frames(180).expect("finish page");
+        let page = super::r10_gallery::completed_visible_page(&mut c);
+        eprintln!("{phase} {page:?}");
+        if phase == "receipt" {
+            assert!(
+                c.shell
+                    .shell
+                    .session()
+                    .state()
+                    .flags
+                    .is_event_flag_set("EVENT_MN_R03_ITEM_04")
+                    .expect("item flag")
+            );
+            assert_eq!(page.expect("receipt").1, "Ryan put the\nETHER in");
+        }
+        if phase == "closed" {
+            assert!(c.shell.field_notice.is_none());
+        }
+        app.insert_resource(c.shell);
+        app.update();
+        shown &= capture(&mut app, phase);
+    }
+    step(&mut app, Direction::Down, TilePosition::new(x, y + 2));
+    assert!(capture(&mut app, "departure"));
+    assert!(shown, "walking partner disappeared during pickup");
+}
