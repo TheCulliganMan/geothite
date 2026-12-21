@@ -50,17 +50,15 @@ const PINE: [Color; 3] = [[148, 196, 108], [54, 127, 82], [25, 69, 58]];
 const WATER: Palette = [[255; 3], [66, 99, 255], [8, 33, 255], [57; 3]];
 const NIGHT_GREEN: Palette = [[123, 115, 198], [66, 107, 156], [0, 90, 107], [0; 3]];
 
-// The tractor cutout samples static atlas art outside the landscape pass.
-// Ink zero already carries the clock palette. Only the authored foliage
-// inks need the same moonlight as the surrounding grove.
-pub(super) fn tractor_night_palette(glyph: u8, tile: &BattleTransitionTile) -> Palette {
-    if !(0xef..=0xfe).contains(&glyph) || !prairie::surface(usize::from(glyph), tile).tree() {
-        return tile.palette;
-    }
-    let mut colors = landscape::Light::Night.illuminate(tile.palette);
-    colors[0] = tile.palette[0];
-    colors
-}
+const ORCHARD: [Color; 3] = [[207, 218, 116], [104, 153, 73], [51, 91, 61]];
+const MAPLE: [Color; 3] = [[232, 184, 78], [185, 100, 53], [95, 54, 50]];
+const BERRY: [Color; 3] = [[255, 199, 133], [205, 76, 71], [112, 43, 60]];
+const CEDAR: [Color; 3] = [[119, 185, 151], [59, 126, 105], [27, 72, 73]];
+const BARK: [Color; 3] = [[219, 178, 146], [152, 96, 85], [81, 57, 59]];
+const BIRDHOUSE: [Color; 3] = [[243, 213, 155], [192, 140, 79], [76, 52, 55]];
+const LEAVES: [Color; 3] = [[226, 225, 122], [76, 157, 87], [26, 70, 61]];
+const NIGHT_BOUGH: Color = [57, 90, 140];
+const NIGHT_SHADE: Color = [24, 41, 82];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Pattern {
@@ -158,11 +156,30 @@ fn field_palette(pattern: Pattern, source: Palette, time: &str) -> Option<Palett
         // Private evergreen inks don't inherit the shared clock palette.
         return Some(match time {
             "morn" | "morning" => [source[0], [189, 222, 99], [74, 156, 74], [33, 82, 57]],
-            "nite" | "night" => [source[0], [107, 156, 181], [57, 90, 140], [24, 41, 82]],
+            "nite" | "night" => [source[0], [107, 156, 181], NIGHT_BOUGH, NIGHT_SHADE],
             _ => [source[0], [148, 214, 107], [57, 148, 90], [24, 82, 66]],
         });
     }
     if matches!(time, "nite" | "night") {
+        // These authored foregrounds bypass the native clock bank. Light
+        // the shared outdoor sheet once, including the backing sampled by
+        // scenery cutouts. Ink zero already has the map's night color.
+        let [ground, a, b, c] = source;
+        // The tree drawings share their second ink with the square behind
+        // the crown. Continue the conifer midtone and shadow across seams.
+        match [a, b, c] {
+            ORCHARD => return Some([ground, [126, 163, 162], NIGHT_BOUGH, NIGHT_SHADE]),
+            MAPLE => return Some([ground, [173, 135, 145], NIGHT_BOUGH, NIGHT_SHADE]),
+            CEDAR => return Some([ground, [94, 150, 167], NIGHT_BOUGH, NIGHT_SHADE]),
+            LEAVES => return Some([ground, [133, 162, 142], [66, 108, 123], NIGHT_SHADE]),
+            BERRY => return Some([ground, [173, 140, 160], [125, 78, 109], NIGHT_SHADE]),
+            BARK | BIRDHOUSE => {
+                let mut colors = landscape::Light::Night.illuminate(source);
+                colors[0] = ground;
+                return Some(colors);
+            }
+            _ => {}
+        }
         return match source {
             NIGHT_GREEN => Some(match pattern {
                 Pattern::Meadow => [

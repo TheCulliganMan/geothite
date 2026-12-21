@@ -2,7 +2,9 @@
 //! dark stalks and seed heads to the actual encounter squares.
 
 use super::landscape::{self, Edges, Surface};
-use super::{BattleTransitionTile, DAWN, DAY, GREEN, NIGHT_GREEN, PINE, Palette};
+use super::{
+    BARK, BERRY, BattleTransitionTile, DAWN, DAY, GREEN, MAPLE, NIGHT_GREEN, ORCHARD, PINE, Palette,
+};
 
 pub(super) const STRAW: [u8; 3] = [243, 211, 136];
 pub(super) const MEADOW: Palette = [STRAW, [239, 206, 128], [218, 175, 91], [85, 107, 61]];
@@ -14,18 +16,18 @@ pub(super) fn surface(glyph: usize, tile: &BattleTransitionTile) -> Surface {
         (0x40 | 0x41 | 0x50 | 0x51, _) if matches!(tile.palette, GREEN | NIGHT_GREEN) => {
             Surface::Orchard
         }
-        (0xf7..=0xfe, [[207, 218, 116], [104, 153, 73], [51, 91, 61]]) => Surface::Orchard,
-        (0xef..=0xf6, [[232, 184, 78], [185, 100, 53], [95, 54, 50]]) => Surface::Maple,
+        (0xf7..=0xfe, ORCHARD) => Surface::Orchard,
+        (0xef..=0xf6, MAPLE) => Surface::Maple,
         // These small plants use the darkest ink as a rectangular backdrop.
         // The birdhouse in the gap between them still needs its dark doorway.
         (
             0xd5..=0xdc | 0xe3..=0xee,
             PINE
-            | [[207, 218, 116], [104, 153, 73], [51, 91, 61]]
-            | [[232, 184, 78], [185, 100, 53], [95, 54, 50]]
-            | [[255, 199, 133], [205, 76, 71], [112, 43, 60]]
+            | ORCHARD
+            | MAPLE
+            | BERRY
             | [[255, 198, 106], [177, 113, 65], [85, 54, 70]]
-            | [[219, 178, 146], [152, 96, 85], [81, 57, 59]],
+            | BARK,
         ) => Surface::Wildflower,
         (0x80..=0x81, _) if base == a && c == [0; 3] => Surface::Stubble,
         (0x82, _) if base == a && c == [0; 3] => Surface::Wheat,
