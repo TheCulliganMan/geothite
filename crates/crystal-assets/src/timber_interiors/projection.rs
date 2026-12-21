@@ -338,6 +338,11 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
+    // The two Minneapolis clinics share one native interior drawing.
+    let map = match map {
+        "MnMinneapolisMillPokecenter1F" => "MnMinneapolisPokecenter1F",
+        other => other,
+    };
     let mut interior = if super::headquarters(map) {
         super::hq::project(art, map, tileset, width, blocks)
     } else if let Some(room) = art.rooms.get(map) {

@@ -5,6 +5,8 @@ mod capitol_river_chart;
 mod food_neighbors;
 #[path = "glacier_line_controller.rs"]
 mod glacier_line;
+#[path = "mill_clinic.rs"]
+mod mill_clinic;
 #[path = "mill_inn_rest.rs"]
 mod mill_inn_rest;
 #[path = "interior_regional_flavor.rs"]
