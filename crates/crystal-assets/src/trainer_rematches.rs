@@ -379,6 +379,8 @@ impl GameDataSet {
             .trainers
             .get(&request.trainer_id)
             .context("custom trainer missing")?;
+        let revised = crate::operations_guard::replacement(self, trainer)?;
+        let trainer = revised.as_ref().unwrap_or(trainer);
         let mut team = if self.uses_scaled_trainer(&request.source_script, &request.trainer_id) {
             let ace = if crate::gear_rematches::script(&request.source_script) {
                 self.field_ace(state, &request)?

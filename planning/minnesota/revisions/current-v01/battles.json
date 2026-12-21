@@ -13,7 +13,7 @@
   ],
   "MN_ICE_HQ_OPERATIONS_GUARD": [
     {"species": "CINDORE", "level": 19, "moves": ["ROCK_THROW", "EMBER", "HARDEN", "LEER"]},
-    {"species": "PIPULSE", "level": 20, "moves": ["SPARK", "QUICK_ATTACK", "FOCUS_ENERGY", "ROCK_SMASH"]}
+    {"species": "HATCHIT", "level": 20, "moves": ["METAL_CLAW", "CUT", "FOCUS_ENERGY", "LEER"]}
   ],
   "MN_ICE_HQ_DISPATCH": [
     {"species": "JOTLET", "level": 19, "moves": ["CONFUSION", "STRING_SHOT", "SWIFT", "MIMIC"]},

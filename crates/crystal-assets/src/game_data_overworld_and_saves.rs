@@ -3482,6 +3482,16 @@ impl GameDataSet {
     ) -> Result<()> {
         use std::borrow::Cow;
 
+        // Retain the original source for in-progress Pipulse and Cadenset
+        // fights. The selected roster still undergoes full identity checks.
+        let revised = if trainer.trainer_id == crate::operations_guard::ID
+            && enemy_party.get(1).is_some_and(|p| matches!(p.species.id.as_str(), "HATCHIT" | "DOUBLEHEX"))
+        {
+            crate::operations_guard::replacement(self, trainer)?
+        } else {
+            None
+        };
+        let trainer = revised.as_ref().unwrap_or(trainer);
         let mut trainer = if self.uses_scaled_trainer(source_script, &trainer.trainer_id) {
             let ace = enemy_party
                 .iter()
