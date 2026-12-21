@@ -104,3 +104,38 @@ fn mill_gym_breakers() -> Result<()> {
     assert!(path(&mut c, &runtime, (8, 3)).is_some());
     Ok(())
 }
+
+#[test]
+#[ignore = "requires Headwaters in MN_BADGE_TRAILS_PACK"]
+fn prairie_north_road() -> Result<()> {
+    let (root, runtime) = load();
+    let map = "MnMankato";
+    assert!(runtime.data().maps[map].scripts.contains_key("MnPrairieRoadGift"));
+    let mut guide = fixture(&root, &runtime, "MnMankatoGym", (10, 17));
+    press(&mut guide, Up);
+    press(&mut guide, A);
+    for n in 0..3 {
+        guide.wait_frames(128)?;
+        guide = shot(guide, &format!("guide-{n}"))?;
+        press(&mut guide, A);
+    }
+    let potion = &runtime.data().items["SUPER_POTION"];
+    for (x, earned) in [(24, false), (24, true), (25, true)] {
+        let mut c = fixture(&root, &runtime, map, (x, 2));
+        badge(&mut c, earned)?;
+        let count = |c: &VisibleShellController| c.shell.shell.session().state().bag.quantity(potion);
+        let initial = count(&c);
+        travel(&mut c, Up, map, (x, 1));
+        c.wait_frames(100)?;
+        c = shot(c, &format!("road-{x}-{earned}"))?;
+        finish(&mut c);
+        assert_eq!(count(&c), initial + if earned { 1 } else { 0 });
+        travel(&mut c, Down, map, (x, 2));
+        travel(&mut c, Up, map, (x, 1));
+        finish(&mut c);
+        assert_eq!(count(&c), initial + if earned { 1 } else { 0 });
+        travel(&mut c, Up, map, (x, 0));
+    }
+    Ok(())
+}
+

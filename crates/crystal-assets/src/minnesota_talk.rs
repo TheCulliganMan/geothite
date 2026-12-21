@@ -12,6 +12,8 @@ use crate::GameDataSet;
 mod city_challenges;
 #[path = "mill_clinic.rs"]
 mod mill_clinic;
+#[path = "prairie_gift.rs"]
+mod prairie_gift;
 
 impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
@@ -54,6 +56,7 @@ impl GameDataSet {
             }
         }
         self.materialize_mill_clinic()?;
+        self.materialize_prairie_gift()?;
         self.materialize_city_challenges()
     }
 }
