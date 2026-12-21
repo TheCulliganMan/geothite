@@ -882,6 +882,11 @@ fn play_pending_audio(
                 runtime_shell.transient_audio_playing = true;
             }
         }
+        if command.audio_id == "MUSIC_HEAL"
+            && matches!(runtime_shell.josie_heal, Some(northstar_field_audio::JosieHeal::Queued))
+        {
+            runtime_shell.josie_heal = Some(northstar_field_audio::JosieHeal::playing(&audio));
+        }
         let previous_entities = if matches!(command.kind, ModpackAudioKind::Music) {
             std::mem::take(&mut active_music_entities)
         } else {

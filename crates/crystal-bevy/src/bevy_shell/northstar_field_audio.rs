@@ -1,11 +1,57 @@
 //! Minnesota field feedback for actions that have no scripted sound of their own.
 
+use std::time::Duration;
+
 use anyhow::Result;
+use bevy::platform::time::Instant;
 use crystal_assets::{MapModule, ModpackAudioKind};
 use crystal_core::state::BattleMemory;
 use serde_json::Value;
 
-use super::{AudioKind, BevyAudioCommand, BevyRuntimeShell};
+use super::{AudioKind, BevyAudioCommand, BevyRuntimeShell, CachedPcmAudio};
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum JosieHeal {
+    Requested,
+    Queued,
+    PlayingUntil(Instant),
+}
+
+impl JosieHeal {
+    // Native and browser decoding can span updates. Start the clock at dispatch.
+    pub(super) fn playing(audio: &CachedPcmAudio) -> Self {
+        let frames = audio.samples.len() / usize::from(audio.format.channels);
+        let seconds = frames as f64 / f64::from(audio.format.sample_rate_hz);
+        Self::PlayingUntil(Instant::now() + Duration::from_secs_f64(seconds))
+    }
+}
+
+// Take the music channel after the battle reload has drained its map music.
+// The nurse resumes by script. Josie releases the channel at the end of the
+// same jingle so normal dialogue or map music can resume without a text wait.
+pub(super) fn play_josie_heal(shell: &mut BevyRuntimeShell) -> Result<bool> {
+    match shell.josie_heal {
+        Some(JosieHeal::Requested) => {
+            super::clear_pending_music_commands(&mut shell.pending_audio);
+            super::queue_visible_heal_music(shell, 0)?;
+            shell.josie_heal = Some(JosieHeal::Queued);
+            return Ok(true);
+        }
+        Some(JosieHeal::Queued)
+            if super::pending_music_command_is(&shell.pending_audio, "MUSIC_HEAL") =>
+        {
+            return Ok(true);
+        }
+        Some(JosieHeal::PlayingUntil(end))
+            if shell.active_music.as_deref() == Some("MUSIC_HEAL") && Instant::now() < end =>
+        {
+            return Ok(true);
+        }
+        _ => {}
+    }
+    shell.josie_heal = None;
+    Ok(false)
+}
 
 pub(super) enum Action<'a> {
     HealParty,
@@ -57,6 +103,19 @@ pub(super) fn scripted(
         return Ok(());
     }
     let id = match action {
+        Action::HealParty
+            if script.ends_with("Victory")
+                && super::josie_dialogue(map, script)
+                && shell
+                    .shell
+                    .runtime()
+                    .audio()
+                    .playback_entry(AudioKind::Music, "MUSIC_HEAL")
+                    .is_some() =>
+        {
+            shell.josie_heal = Some(JosieHeal::Requested);
+            return Ok(());
+        }
         Action::HealParty => "SFX_FULL_HEAL",
         Action::Item(item) => {
             let item = shell.shell.runtime().data().item(item)?;

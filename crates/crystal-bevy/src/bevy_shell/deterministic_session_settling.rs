@@ -4883,6 +4883,7 @@ fn advance_visible_heal_machine(runtime_shell: &mut BevyRuntimeShell) -> Result<
             )?;
         } else {
             queue_visible_heal_music(runtime_shell, kind)?;
+            runtime_shell.heal_music_active = true;
         }
     }
     let total_frames = ball_frames + 80;
@@ -4935,7 +4936,6 @@ fn queue_visible_heal_music(runtime_shell: &mut BevyRuntimeShell, kind: u8) -> R
     );
     runtime_shell.pending_music_stop = true;
     runtime_shell.active_music = Some(music_id.to_owned());
-    runtime_shell.heal_music_active = true;
     runtime_shell.faded_music = None;
     runtime_shell
         .last_audio_events

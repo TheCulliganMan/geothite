@@ -2944,6 +2944,9 @@ fn queue_visible_current_music(runtime_shell: &mut BevyRuntimeShell) -> Result<(
     if runtime_shell.shell.has_active_battle() || runtime_shell.shell.has_pending_music_fade() {
         return Ok(());
     }
+    if runtime_shell.josie_heal.is_some() && northstar_field_audio::play_josie_heal(runtime_shell)? {
+        return Ok(());
+    }
     let game = minigame_music::current(runtime_shell);
     let active = runtime_shell.active_music.as_deref();
     if game.is_some_and(|game| active == Some(game.tune.id)) {
