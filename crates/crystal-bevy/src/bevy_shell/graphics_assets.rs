@@ -1110,18 +1110,6 @@ fn source_for_visible_audio_command(
     runtime: &CrystalRuntime,
     command: &BevyAudioCommand,
 ) -> Result<AudioProgramSource> {
-    if command.kind == ModpackAudioKind::Music && command.audio_id == northstar_evolution_cue::ID {
-        return Ok(AudioProgramSource::Pcm {
-            bytes: northstar_evolution_cue::pcm(),
-            format: AudioPcmFormat {
-                sample_rate_hz: northstar_evolution_cue::SAMPLE_RATE,
-                channels: 2,
-                bits_per_sample: 16,
-            },
-            loop_start_sample: None,
-            loop_end_sample: None,
-        });
-    }
     if command.kind == ModpackAudioKind::Music
         && let Some(game) = crystal_assets::music_revisions::games::find(&command.audio_id)
         && runtime.audio().program(AudioKind::Music, &command.audio_id).is_none()
