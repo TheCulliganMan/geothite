@@ -58,7 +58,10 @@ impl GameDataSet {
         let mut clinic = template.clone();
         clinic.id = MILL.into();
         clinic.attributes.map_constant = Some(CONSTANT.into());
-        clinic.attributes.map_events_label = Some(format!("{MILL}_MapEvents"));
+        let events_label = format!("{MILL}_MapEvents");
+        let scripts_label = format!("{MILL}_MapScripts");
+        clinic.attributes.map_events_label = Some(events_label.clone());
+        clinic.attributes.map_scripts_label = Some(scripts_label.clone());
         for exit in &mut clinic.events.warps[..3] {
             exit.target_warp_id = 82;
         }
@@ -113,6 +116,22 @@ impl GameDataSet {
         for (i, row) in city.map_event_section_commands.iter_mut().enumerate() {
             row.command_index = i;
         }
+        // Warp resolution reads the split event payload at the destination,
+        // even when the overworld already has a cached module for that map.
+        // Publish the new sidewalk address as well as the clinic entrance.
+        let label = city.attributes.map_events_label.as_ref().context("city events")?;
+        let rows = city.map_event_section_commands.iter().map(|row| {
+            serde_json::json!({"command": row.command, "args": row.args})
+        }).collect();
+        self.map_scripts.insert(label.clone(), serde_json::Value::Array(rows));
+        crate::insert_compiled_map_split_payloads(
+            &mut self.map_scripts,
+            &mut self.npcs,
+            MILL,
+            &scripts_label,
+            &events_label,
+            &clinic,
+        )?;
         self.runtime_map_metadata.insert(CONSTANT.into(), meta);
         self.map_attributes.insert(MILL.into(), clinic.attributes.clone());
         self.maps.insert(MILL.into(), clinic);
