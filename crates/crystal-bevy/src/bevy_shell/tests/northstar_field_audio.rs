@@ -8,7 +8,8 @@ use crystal_core::models::{Dv, ITEM_POCKET_CAPACITY, MAX_ITEM_STACK};
 use super::super::{
     BevyRuntimeShell, FieldPackPocket, arm_visible_active_script_cursor,
     execute_visible_active_script_step, give_selected_held_item, open_visible_field_pack_pocket,
-    play_pending_audio, queue_visible_shell_sound_effect, take_selected_held_item,
+    northstar_field_audio::JosieHeal, play_pending_audio, queue_visible_current_music,
+    queue_visible_shell_sound_effect, take_selected_held_item,
     use_selected_party_item_on,
 };
 use super::{interior_life, winona};
@@ -124,6 +125,59 @@ fn rival_heal_sounds_once_for_the_whole_party_and_leaves_music_alone() -> Result
     assert_eq!(sounds(&shell), ["SFX_FULL_HEAL"], "no new recovery");
     queue_visible_shell_sound_effect(&mut shell, "SFX_ITEM")?;
     assert_playback(shell, &["SFX_FULL_HEAL", "SFX_ITEM"]);
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires a Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn northstar_josie_heal_music() -> Result<()> {
+    let (root, runtime) = winona::load();
+    for stop in &crystal_assets::northstar_friend::STOPS[2..] {
+        let label = format!("MnJosie{}Victory", stop.name);
+        let (map, actor) = runtime
+            .data()
+            .maps
+            .iter()
+            .find_map(|(name, room)| {
+                room.objects.iter()
+                    .find(|actor| actor.object_identifier.as_deref() == Some(stop.actor))
+                    .map(|actor| (name, actor))
+            })
+            .with_context(|| format!("missing {}", stop.actor))?;
+        let tile = (actor.x as i16, actor.y as i16 + 1);
+        let mut shell = interior_life::fixture_at_tile(&root, &runtime, map, tile).shell;
+        shell.pending_audio.clear();
+        wounded_party(&mut shell)?;
+        step(&mut shell, &label, "special")?;
+        let snapshot = shell.shell.snapshot()?;
+        assert_eq!(snapshot.party.slots.len(), 2);
+        assert!(snapshot.party.slots.iter().all(|slot| slot.pokemon.hp == slot.pokemon.max_hp));
+        queue_visible_current_music(&mut shell)?;
+        assert_eq!(sounds(&shell), ["MUSIC_HEAL"]);
+        let command = &shell.pending_audio[0];
+        assert_eq!(command.kind, ModpackAudioKind::Music);
+        assert!(!command.looped && !shell.heal_music_active && !shell.visible_wait_sfx_boundary);
+        let mut app = App::new();
+        app.insert_resource(shell).add_systems(Update, play_pending_audio);
+        app.update();
+        let mut shell = app.world_mut().resource_mut::<BevyRuntimeShell>();
+        let (_, audio) = shell.audio_source_cache.iter()
+            .find(|(key, _)| key.audio_id == "MUSIC_HEAL")
+            .context("missing Center jingle")?;
+        assert!(audio.loop_range.is_none() && audio.samples.iter().any(|&sample| sample != 0));
+        let frames = audio.samples.len() / usize::from(audio.format.channels);
+        assert!(matches!(shell.josie_heal, Some(JosieHeal::PlayingUntil(_))));
+        queue_visible_current_music(&mut shell)?;
+        assert_eq!(shell.active_music.as_deref(), Some("MUSIC_HEAL"));
+        // Advance only the presentation deadline. The fixture has no device.
+        shell.josie_heal = Some(JosieHeal::PlayingUntil(bevy::platform::time::Instant::now()));
+        shell.shell.session_mut().state_mut().script_runtime.active_text_label = None;
+        queue_visible_current_music(&mut shell)?;
+        let route = shell.shell.current_music_id().context("missing route music")?;
+        assert_eq!(shell.active_music.as_deref(), Some(route));
+        assert!(shell.josie_heal.is_none());
+        println!("{map} {label} -> Music MUSIC_HEAL {frames} frames -> {route}");
+    }
     Ok(())
 }
 
