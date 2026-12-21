@@ -30,6 +30,7 @@ pub(super) struct BattlePanels {
     pub(super) move_learning: Option<Handle<Image>>,
     pub(super) pc: Option<Handle<Image>>,
     pub(super) pc_prompt: Option<Handle<Image>>,
+    pub(super) mill_switch: Option<Handle<Image>>,
     pub(super) shop: Option<Handle<Image>>,
     #[cfg(feature = "voxel-view")]
     pub(super) wide_sides: [Option<Handle<Image>>; 2],

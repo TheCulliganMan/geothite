@@ -1,6 +1,38 @@
 //! Explicit local setup, then production input for ICE battle/rescue/evidence.
 #[path = "inez.rs"]
 mod inez;
+#[path = "mill_switch.rs"]
+mod mill_switch;
+
+pub(super) fn capture(
+    c: VisibleShellController,
+    variable: &str,
+    label: &str,
+) -> anyhow::Result<VisibleShellController> {
+    use anyhow::Context;
+    use bevy::prelude::{Assets, Image, Mut};
+
+    let Some(dir) = std::env::var_os(variable) else {
+        return Ok(c);
+    };
+    let dir = PathBuf::from(dir);
+    std::fs::create_dir_all(&dir)?;
+    let mut app = super::menu_render_test_app(c.shell);
+    app.update();
+    app.update();
+    let image = app
+        .world_mut()
+        .resource_scope(|world, images: Mut<Assets<Image>>| {
+            super::pokemon_overworld_context_canvas_scaled(world, &images, 1)
+        });
+    image.save(dir.join(format!("{label}.png")))?;
+    let shell = app
+        .world_mut()
+        .remove_resource::<super::super::BevyRuntimeShell>()
+        .context("Minneapolis shell")?;
+    assert_eq!(shell.last_error, None);
+    Ok(VisibleShellController { shell })
+}
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;

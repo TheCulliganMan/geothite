@@ -622,6 +622,9 @@ fn textbox_frame_id(frame: crate::core::state::FrameType) -> u8 {
     }
 }
 
+#[path = "mill_switch.rs"]
+mod mill_switch;
+
 fn spawn_field_command_menu(
     commands: &mut Commands,
     snapshot: &RuntimeShellSnapshot,
@@ -631,6 +634,14 @@ fn spawn_field_command_menu(
     images: &mut Assets<Image>,
     render_error: &mut Option<anyhow::Error>,
 ) {
+    if snapshot.overworld.map_name == "MnMinneapolisGym"
+        && let Err(error) = mill_switch::show(
+            commands, runtime_shell, snapshot, images, &mut rendered_art.battle_panels.mill_switch,
+        )
+    {
+        *render_error = Some(error);
+        return;
+    }
     if let Some(pixels) = runtime_shell
         .ring_toss
         .as_ref()

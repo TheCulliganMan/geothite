@@ -1,42 +1,19 @@
 //! Stationary Battle Club interaction, independent of player saves.
-use std::path::PathBuf;
-
 use anyhow::{Context, Result};
-use bevy::prelude::{Assets, Image, Mut};
 use crystal_core::input::GameButton::{A, B, Down, Right, Up};
 use crystal_core::models::Dv;
 use crystal_runtime::RuntimeBattleKind;
 
 use crate::bevy_shell::tests::{
-    badge_trails::load, interior_life::fixture, menu_render_test_app,
-    pokemon_overworld_context_canvas_scaled, winona::press,
+    badge_trails::load, interior_life::fixture, winona::{press, travel},
 };
-use crate::bevy_shell::{BevyRuntimeShell, VisibleShellController, mark_runtime_snapshot_dirty};
+use crate::bevy_shell::{VisibleShellController, mark_runtime_snapshot_dirty};
 
 const COACH: &str = "MN_MP_CLUB_COACH_INEZ";
 const CLUB: &str = "MnMinneapolisBattleClub";
 
 fn capture(c: VisibleShellController, label: &str) -> Result<VisibleShellController> {
-    let Some(dir) = std::env::var_os("INEZ_CAPTURE_DIR") else {
-        return Ok(c);
-    };
-    let dir = PathBuf::from(dir);
-    std::fs::create_dir_all(&dir)?;
-    let mut app = menu_render_test_app(c.shell);
-    app.update();
-    app.update();
-    let image = app
-        .world_mut()
-        .resource_scope(|world, images: Mut<Assets<Image>>| {
-            pokemon_overworld_context_canvas_scaled(world, &images, 1)
-        });
-    image.save(dir.join(format!("{label}.png")))?;
-    let shell = app
-        .world_mut()
-        .remove_resource::<BevyRuntimeShell>()
-        .context("club shell")?;
-    assert_eq!(shell.last_error, None);
-    Ok(VisibleShellController { shell })
+    super::capture(c, "INEZ_CAPTURE_DIR", label)
 }
 
 fn ask(c: &mut VisibleShellController) -> Result<()> {
@@ -83,7 +60,7 @@ fn inez_club_consent() -> Result<()> {
     }
     state.sync_party_from_storage();
     mark_runtime_snapshot_dirty(&mut c.shell);
-    press(&mut c, Right);
+    travel(&mut c, Right, CLUB, (13, 10));
     c.wait_frames(32)?;
     let s = c.snapshot()?;
     assert_eq!((s.overworld.tile.x, s.overworld.tile.y), (13, 10));

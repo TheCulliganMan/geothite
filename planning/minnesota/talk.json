@@ -413,12 +413,6 @@
   "MnMinneapolisGrainExchange": {
     "MN_MP_INTERIOR_GRAIN_CLERKVisit0Text": ["d0765448dcfbe2b909c4d2a1f6a9bfad0f37d312c17677b395d33c1a4c0b3b47", [["The driver saw", "Door Two on the"], ["new map."], ["No more backing", "up that truck!"]]]
   },
-  "MnMinneapolisGym": {
-    "MnBadgeAvrinDispatchText": ["fd97aa9fea7930af54b552b503048515f4ad56827d32eb004a2b87c257ce2d78", [["AVRIN: TEAM ICE", "took ELLIS!"], ["VOSS picked up", "his phone!"], ["Find ELLIS at", "RAIL DISPATCH,"], ["west of here."]]],
-    "MnFlowAvrinAfterRingVisit0YesText": ["23ac8a42e5c2ecae986ced665125600c99196aa84f3a0b0156b8b53fa511e215", [["AVRIN: Nothing!"], ["ELLIS just wanted", "to hear the river."]]],
-    "MnMinneapolisGymLeaderSeenText": ["83405cfcaee029685a5357d19f3489bc306130a1574a8f942bcd5bd2dff13278", [["AVRIN: I could", "hear Dad's mill"], ["from my bedroom."], ["PIPULSE is even", "louder!"], ["Show 'em, PIPULSE!"]]],
-    "MnMinneapolisGymRematchAfterVisit0YesText": ["a790bf8946afd12cefbdedc1cccaa65777e8f9fae76913742c53c3693ef32ac0", [["AVRIN: One call", "for each win!"], ["I kept them lit", "all night!"]]]
-  },
   "MnMinneapolisLakeCabin": {
     "MN_MP_INTERIOR_LAKE_WALKERInteriorText": ["386908d8bb427e86ee0f9666cf54693c1a4f62091d3834004192be150ad201bc", [["My kid can whistle", "like a bird."], ["Now the birds are", "doing it back!"]]],
     "MN_MP_INTERIOR_LAKE_WALKERVisit0Text": ["e222ce76394afc4c8d402cdbc148062cfdddceb900b54e83f4646bf2ba321b0a", [["My pal waves from", "the east pier."], ["I wave back with", "both hands!"]]],
