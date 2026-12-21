@@ -24,55 +24,6 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             p.paint(6, 4, "displayboots");
             p.paint(6, 5, "nets");
         }
-        "MnMinneapolisBridgeHome" => {
-            // A station clock above the engineer's bench.
-            p.paint(0, 0, "railClockLeft");
-            p.paint(1, 0, "railClockRight");
-            for (x, tile) in ["riverView4x0A", "riverView4x0B", "riverView4x0C", "riverView4x0D"]
-                .into_iter()
-                .enumerate()
-            {
-                p.paint(x + 2, 0, tile);
-            }
-        }
-        "MnMinneapolisCedarHome" => {
-            p.paint(0, 0, "displaykettle");
-            p.paint(1, 0, "woodView4x0A");
-            p.paint(2, 0, "woodView4x0B");
-            p.paint(3, 0, "woodView4x0C");
-            p.paint(4, 0, "woodView4x0D");
-            p.paint(5, 0, "displaypie");
-        }
-        "MnMinneapolisGardenFlat" | "MnMinneapolisGardenersHome" => {
-            // Thin the double row of pots into a continuous side aisle.
-            p.open(1, 4, "paversEdge");
-            p.open(1, 5, "paversEdge");
-            p.open(6, 2, "paversShade");
-            if name == "MnMinneapolisGardenFlat" {
-                p.paint(0, 4, "potiris");
-                p.paint(0, 5, "potrose");
-                p.paint(7, 3, "potleaf");
-            } else {
-                p.paint(0, 4, "displayboots");
-                p.paint(0, 5, "potleaf");
-                p.paint(7, 3, "displaysprouts");
-            }
-        }
-        "MnMinneapolisLakeCabin" => {
-            // Replace the chandelier with a paddle rack. The display on
-            // the right beside the door remains readable.
-            p.paint(1, 0, "canoeRackLeft");
-            p.paint(2, 0, "canoeRackRight");
-            p.paint(0, 6, "displayboots");
-        }
-        "MnMinneapolisRiverNaturalist" => {
-            p.paint(1, 0, "lakeView2x0A");
-            p.paint(2, 0, "lakeView2x0B");
-            p.paint(6, 2, "displaycamera");
-            p.paint(7, 2, "displaybook");
-            p.open(4, 4, "oakBoard");
-            p.open(4, 5, "oakJoin");
-        }
         _ => {}
     }
 }
