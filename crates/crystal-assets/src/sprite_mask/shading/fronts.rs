@@ -142,7 +142,7 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "3...............3........",
             ],
         },
-        // #023  Separate the bright wax seam from the dark hood and center the gaze.
+        // #023  Separate the bright wax seam from the dark hood.
         "pitchwick" => Layer {
             source: 0xc7db_4d94,
             left: 21,
@@ -161,10 +161,10 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "...........33..",
                 "...........333.",
                 "...........3.33",
-                ".00..0.........",
-                "..3..03........",
-                "..3...3........",
-                "..0............",
+                "...............",
+                "...............",
+                "...............",
+                "...............",
                 "...............",
                 "...............",
                 "...............",
@@ -630,29 +630,6 @@ pub(super) fn layer(species: &str) -> Option<Layer> {
                 "...2.2.2.2.2.2...2.........2..................",
                 ".22222.222222.................................",
                 "...2...........2..............................",
-            ],
-        },
-        // #056  Align the pupil with the forward head tilt.
-        "prairion" => Layer {
-            source: 0x0188_0918,
-            left: 22,
-            top: 21,
-            rows: &[
-                "..0",
-                "03.",
-                "03.",
-            ],
-        },
-        // #062  Keep both pupils apart inside the small mask.
-        "dewdant" => Layer {
-            source: 0xd7ba_f8bf,
-            left: 19,
-            top: 37,
-            rows: &[
-                "0..0",
-                "...3",
-                "...3",
-                "..00",
             ],
         },
         // #064  Round the eye around the original pupil and its single glint.
