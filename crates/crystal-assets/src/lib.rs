@@ -459,6 +459,7 @@ mod clinic_rescue;
 mod minnesota_talk;
 pub mod lakelight;
 pub mod lakecountry_lessons;
+mod northstar_species;
 pub use lakelight::LAKELIGHT_MOVES;
 mod minnesota_clinic_recovery;
 mod minnesota_cues;

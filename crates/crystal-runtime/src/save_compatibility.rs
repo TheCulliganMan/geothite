@@ -30,6 +30,7 @@ mod northstar_journey_save_migration;
 
 #[path = "northstar_battles_save_migration.rs"]
 mod northstar_battles_save_migration;
+pub(crate) use northstar_battles_save_migration::restore_portabeau;
 
 #[path = "northstar_friend_save_migration.rs"]
 mod northstar_friend_save_migration;
@@ -382,8 +383,7 @@ pub fn prepare_runtime_save_slot(
                 runtime.modpack(),
                 &runtime.pack_identity().content_hash,
             )?;
-            runtime.validate_save_state_for_runtime_pack(saved.state())?;
-            Ok(saved.into_state())
+            runtime.restore_validated_partners(saved.into_state())
         })
         .context("neither current primary nor backup is valid; original files were preserved")?;
         if selected.backup {

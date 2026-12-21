@@ -15,6 +15,9 @@ use super::super::{
 use super::keepsakes_phone::setup;
 use super::winona::press;
 
+#[path = "dex_reconciliation.rs"]
+mod dex_reconciliation;
+
 fn screen(c: &VisibleShellController, name: &str, portrait: bool) -> Result<String> {
     let s = c.shell.shell.presentation_snapshot()?;
     let lines = visible_pokedex_menu_entries(&s, &c.shell)?.join("\n");

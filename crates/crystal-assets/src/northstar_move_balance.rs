@@ -112,6 +112,7 @@ pub(crate) fn install(pack: &mut CompiledGamePack) -> Result<()> {
         );
         species.type2 = "WATER".into();
     }
+    pack.data.normalize_northstar_species();
     for row in catalog.training {
         teach(
             pack,
