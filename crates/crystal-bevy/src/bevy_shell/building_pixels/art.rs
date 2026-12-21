@@ -14,6 +14,7 @@ mod homes;
 mod landmarks;
 mod light;
 mod marais;
+mod minneapolis;
 mod roofs;
 mod scenery;
 mod services;
@@ -190,10 +191,11 @@ fn render(
         sprite.stand(plot.x / 2, plot.y / 2);
     } else {
         sprite.depth = EAVE;
-        if !sprite.service() && !sprite.landmark() {
+        let city = street.is_some_and(|s| s.map.map_name == "MnMinneapolis");
+        if !(city && sprite.city_block()) && !sprite.service() && !sprite.landmark() {
             sprite.neighborhood();
         }
-        if street.is_some_and(|street| street.map.map_name == "MnMinneapolis") {
+        if city {
             sprite.neighborhood_posters();
         }
         sprite.forecourt();

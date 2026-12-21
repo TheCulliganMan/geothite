@@ -5,8 +5,10 @@ use super::{Cell, Collection, Interior, Room, drawings};
 use crate::GameDataSet;
 
 mod broad;
+mod business;
 mod compact;
 mod town;
+mod urban;
 
 struct Plan<'a> {
     width: usize,
@@ -19,6 +21,17 @@ struct Plan<'a> {
 }
 
 impl Plan<'_> {
+    fn palette(&mut self, key: &'static str) {
+        if let Some(palette) = self.art.palettes.get(key) {
+            for cell in self.cells.iter_mut().flatten() {
+                cell.palette = palette;
+            }
+            self.changed = true;
+        } else {
+            self.missing = Some(key);
+        }
+    }
+
     fn tile(&self, x: usize, y: usize) -> &'static str {
         self.cells[y * self.width + x].map_or("", |cell| cell.name)
     }
@@ -61,6 +74,8 @@ pub(super) fn furnish(
     compact::furnish(name, &mut plan);
     town::furnish(name, &mut plan);
     broad::furnish(name, &mut plan);
+    urban::furnish(name, &mut plan);
+    business::furnish(name, &mut plan);
     if let Some(tile) = plan.missing {
         anyhow::bail!("missing {name} illustration {tile}");
     }

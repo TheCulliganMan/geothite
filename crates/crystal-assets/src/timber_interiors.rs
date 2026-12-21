@@ -187,6 +187,10 @@ impl Collection {
             "../../../planning/minnesota/revisions/rooms-v01/homes.json"
         ))?;
         art.cabin()?;
+        let urban: Collection = serde_json::from_str(include_str!(
+            "../../../planning/minnesota/revisions/rooms-v01/urban.json"
+        ))?;
+        art.add_art(urban.tiles, urban.palettes)?;
         for room in art.rooms.values_mut() {
             room.original_splits = room.details.len();
         }

@@ -23,7 +23,7 @@ pub struct Cell {
     /// Original metatile before a room-specific drawing split.
     pub block: u16,
     pub(super) tile: &'static Tile,
-    palette: &'static Palette,
+    pub(super) palette: &'static Palette,
     overhang: Option<Overhang>,
 }
 

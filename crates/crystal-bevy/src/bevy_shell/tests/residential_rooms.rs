@@ -22,7 +22,10 @@ fn residential_room_frames() -> anyhow::Result<()> {
     for (name, map) in &runtime.data().maps {
         let bank = &map.attributes.tileset_name;
         if !bank.starts_with("mn_home_")
-            && !matches!(name.as_str(), "MnWinonaHome1F" | "MnWinonaHome2F" | "MnR01Farmhouse")
+            && !matches!(
+                name.as_str(),
+                "MnWinonaHome1F" | "MnWinonaHome2F" | "MnR01Farmhouse"
+            )
         {
             continue;
         }
@@ -37,35 +40,57 @@ fn residential_room_frames() -> anyhow::Result<()> {
             })
             .collect();
         let art = room.map(|room| {
-            room.cells.chunks(usize::from(width)).map(|row| {
-                row.iter().map(|c| c.map(|cell| cell.name)).collect::<Vec<_>>()
-            }).collect::<Vec<_>>()
+            room.cells
+                .chunks(usize::from(width))
+                .map(|row| {
+                    row.iter()
+                        .map(|c| c.map(|cell| cell.name))
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>()
         });
-        rooms.insert(name.clone(), json!({
-            "art": art, "collision": grid, "events": map.events, "objects": map.objects,
-        }));
+        rooms.insert(
+            name.clone(),
+            json!({
+                "art": art, "collision": grid, "events": map.events, "objects": map.objects,
+            }),
+        );
     }
     std::fs::write(out.join("geometry.json"), serde_json::to_vec(&rooms)?)?;
     // Use explicit native floor coordinates so widening a room cannot change the camera fixture.
-    let positions = std::env::var("NORTHSTAR_ROOM_MAPS")
-        .unwrap_or_else(|_| "MnDriftlessFishingGuruHouse:2:5,MnRiverValleyFishingGuruHouse:2:5".into());
+    let positions = std::env::var("NORTHSTAR_ROOM_MAPS").unwrap_or_else(|_| {
+        "MnDriftlessFishingGuruHouse:2:5,MnRiverValleyFishingGuruHouse:2:5".into()
+    });
     for entry in positions.split(',').filter(|s| !s.is_empty()) {
         let mut fields = entry.split(':');
         let name = fields.next().expect("room");
         let x = fields.next().expect("x").parse()?;
         let y = fields.next().expect("y").parse()?;
+        let label = fields.next().unwrap_or(name);
+        anyhow::ensure!(label.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'));
         let map = &runtime.data().maps[name];
         assert_eq!(collision(&runtime, map, (x, y)), Some("FLOOR"), "{name}");
-        assert!(!map.objects.iter().any(|o| (o.x as i16, o.y as i16) == (x, y)), "{name}");
+        assert!(
+            !map.objects
+                .iter()
+                .any(|o| (o.x as i16, o.y as i16) == (x, y)),
+            "{name}"
+        );
         let c = fixture_at_tile(&root, &runtime, name, (x, y));
         let mut app = menu_render_test_app(c.shell);
         app.update();
         app.update();
-        assert_eq!(app.world().resource::<BevyRuntimeShell>().last_error, None, "{name}");
-        let frame = app.world_mut().resource_scope(|world, images: Mut<Assets<Image>>| {
-            pokemon_overworld_context_canvas_scaled(world, &images, 1)
-        });
-        frame.save(out.join(format!("{name}.png")))?;
+        assert_eq!(
+            app.world().resource::<BevyRuntimeShell>().last_error,
+            None,
+            "{name}"
+        );
+        let frame = app
+            .world_mut()
+            .resource_scope(|world, images: Mut<Assets<Image>>| {
+                pokemon_overworld_context_canvas_scaled(world, &images, 1)
+            });
+        frame.save(out.join(format!("{label}.png")))?;
     }
     Ok(())
 }
