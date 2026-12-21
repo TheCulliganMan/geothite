@@ -10,8 +10,10 @@ use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
 mod homes;
+mod hq;
 mod projection;
 pub use homes::open_residential_aisles;
+pub use hq::headquarters;
 pub use projection::{Cell, Glyph, Interior, resolve};
 
 type Palette = [[u8; 12]; 8];
@@ -213,6 +215,7 @@ impl Collection {
         }
         for plan in [
             include_str!("../../../planning/minnesota/revisions/rooms-v01/public-woodwork.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
         ] {

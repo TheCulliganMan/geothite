@@ -338,7 +338,9 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
-    let mut interior = if let Some(room) = art.rooms.get(map) {
+    let mut interior = if super::headquarters(map) {
+        super::hq::project(art, map, tileset, width, blocks)
+    } else if let Some(room) = art.rooms.get(map) {
         super::homes::project(art, room, map, tileset, width, blocks)?.map(|(room, _)| room)
     } else if let Some(room) = art.public.get(map) {
         let mut interior = room.project(art, tileset, width, blocks, layout);
