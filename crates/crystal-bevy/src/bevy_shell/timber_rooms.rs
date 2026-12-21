@@ -4,6 +4,8 @@
 
 #[path = "mankato_quarry_ink.rs"]
 mod mankato_quarry_ink;
+#[path = "minneapolis_mill_ink.rs"]
+mod minneapolis_mill_ink;
 
 use std::collections::HashMap;
 #[cfg(any(test, feature = "voxel-view"))]
@@ -27,6 +29,7 @@ pub(super) struct Cache(HashMap<String, Option<Room>>);
 
 struct Room {
     quarry: bool,
+    switches: HashMap<(usize, u16), Cell>,
     cells: Vec<Option<Cell>>,
     drawings: Vec<Drawing>,
     #[cfg(any(test, feature = "voxel-view"))]
@@ -138,7 +141,7 @@ impl Drawing {
 }
 
 impl Room {
-    fn mankato_quarry(
+    fn gym(
         source: &ResolvedRenderSource<'_>,
         art: &TilesetArt,
         images: &mut Assets<Image>,
@@ -146,48 +149,66 @@ impl Room {
         let map = source.map;
         let width = usize::from(map.attributes.width);
         let height = usize::from(map.attributes.height);
-        if map.map_name != mankato_quarry_ink::MAP
-            || map.attributes.tileset_name != mankato_quarry_ink::BANK
-            || !mankato_quarry_ink::matches(width, height, &map.blocks)
-        {
+        let quarry = map.map_name == mankato_quarry_ink::MAP
+            && map.attributes.tileset_name == mankato_quarry_ink::BANK
+            && mankato_quarry_ink::matches(width, height, &map.blocks);
+        let mill = map.map_name == "MnMinneapolisGym"
+            && map.attributes.tileset_name == "mn_gym_3_spotlight"
+            && minneapolis_mill_ink::matches(width, height, &map.blocks);
+        if !quarry && !mill {
             return None;
         }
         let mut drawings = Vec::new();
         let mut ids = HashMap::new();
+        let mut switches = HashMap::new();
+        let mut draw = |x: usize, y: usize, original: u16| {
+            let glyphs = if mill {
+                minneapolis_mill_ink::cell(x, y, original)?
+            } else {
+                mankato_quarry_ink::cell(x, y)?
+            };
+            let start = usize::from(original) * 16 + y % 2 * 8 + x % 2 * 2;
+            let mut slots = [0; 4];
+            for (slot, offset) in slots.iter_mut().zip([0, 1, 4, 5]) {
+                *slot = usize::from(*art.metatile_layout.get(start + offset)?);
+                if quarry && art.animated_tiles.contains_key(slot) {
+                    return None;
+                }
+            }
+            let mapped = std::array::from_fn(|q| {
+                let (colors, indices) = glyphs[q];
+                let glyph = Glyph { colors, indices };
+                *ids.entry(glyph).or_insert_with(|| {
+                    drawings.push(Drawing::new(glyph, None, art, slots[q], images));
+                    drawings.len() - 1
+                })
+            });
+            Some(Cell {
+                original,
+                drawings: mapped,
+                overhang: None,
+                #[cfg(any(test, feature = "voxel-view"))]
+                base: original,
+                #[cfg(any(test, feature = "voxel-view"))]
+                fixture: None,
+            })
+        };
         let cells = (0..width * height * 4)
             .map(|index| {
                 let (x, y) = (index % (width * 2), index / (width * 2));
                 let original = map.blocks[y / 2 * width + x / 2];
-                let start = usize::from(original) * 16 + y % 2 * 8 + x % 2 * 2;
-                let mut slots = [0; 4];
-                for (slot, offset) in slots.iter_mut().zip([0, 1, 4, 5]) {
-                    *slot = usize::from(*art.metatile_layout.get(start + offset)?);
-                    if art.animated_tiles.contains_key(slot) {
-                        return None;
-                    }
+                if mill
+                    && let Some(other) = minneapolis_mill_ink::alternate(original)
+                    && let Some(cell) = draw(x, y, other)
+                {
+                    switches.insert((index, other), cell);
                 }
-                let glyphs = mankato_quarry_ink::cell(x, y)?;
-                let mapped = std::array::from_fn(|q| {
-                    let (colors, indices) = glyphs[q];
-                    let glyph = Glyph { colors, indices };
-                    *ids.entry(glyph).or_insert_with(|| {
-                        drawings.push(Drawing::new(glyph, None, art, slots[q], images));
-                        drawings.len() - 1
-                    })
-                });
-                Some(Cell {
-                    original,
-                    drawings: mapped,
-                    overhang: None,
-                    #[cfg(any(test, feature = "voxel-view"))]
-                    base: original,
-                    #[cfg(any(test, feature = "voxel-view"))]
-                    fixture: None,
-                })
+                draw(x, y, original)
             })
             .collect();
         Some(Self {
-            quarry: true,
+            quarry,
+            switches,
             cells,
             drawings,
             #[cfg(any(test, feature = "voxel-view"))]
@@ -251,6 +272,7 @@ impl Room {
             .collect();
         Self {
             quarry: false,
+            switches: HashMap::new(),
             cells,
             drawings,
             #[cfg(any(test, feature = "voxel-view"))]
@@ -304,7 +326,7 @@ pub(super) fn prepare(
         if art.rooms.0.contains_key(&map.map_name) {
             continue;
         }
-        if let Some(room) = Room::mankato_quarry(source, art, images) {
+        if let Some(room) = Room::gym(source, art, images) {
             art.rooms.0.insert(map.map_name.clone(), Some(room));
             continue;
         }
@@ -340,13 +362,16 @@ impl Cache {
         let room = self.0.get(&source.map.map_name)?.as_ref()?;
         let width = usize::from(source.map.attributes.width);
         let (x, y) = (x as usize / 2, y as usize / 2);
-        let cell = room.cells.get(y * width * 2 + x)?.as_ref()?;
-        // A scripted block replacement wins except for the explicitly
-        // authored static surround of a native Mankato fixture.
+        let index = y * width * 2 + x;
         let live = source.map.blocks.get(y / 2 * width + x / 2)?;
-        (*live == cell.original
-            || (room.quarry && mankato_quarry_ink::valid_variant(x / 2, y / 2, *live)))
-        .then_some((room, cell))
+        if let Some(cell) = room.cells.get(index)?.as_ref()
+            && (*live == cell.original
+                || (room.quarry && mankato_quarry_ink::valid_variant(x / 2, y / 2, *live)))
+        {
+            return Some((room, cell));
+        }
+        // Unknown scripted replacements still fall back to the pack.
+        Some((room, room.switches.get(&(index, *live))?))
     }
 
     pub(super) fn drawing(
