@@ -135,7 +135,14 @@ impl Floor {
                         "hqParcel"
                     }
                 }
-                0x38 => shutter,
+                // The feed breaker retracts only these two grilles. Matching
+                // blocks beside the stairs are fixed, with no card readers.
+                0x38 => match (x / 2, y / 2, east, south) {
+                    (11, 3, _, true) | (4, 8, _, true) => "hqDoor",
+                    (11, 3, true, _) | (4, 8, true, _) => "hqBolt",
+                    (11, 3, _, _) | (4, 8, _, _) => "hqGauge",
+                    _ => "hqBulkhead",
+                },
                 0x2b => match (east, south) {
                     (false, false) => "hqGauge",
                     (true, false) | (true, true) => "hqSwitch",
