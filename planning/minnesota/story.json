@@ -564,29 +564,59 @@
     }
   },
   "city_invitations": {
-    "MN_MP_CLUB_COACH_INEZ": [["We each send out", "two at once."], ["Try doubles?", "I teach at Lv.12."]],
-    "MnInezExpert": [["Tougher doubles.", "Ready for a match?"]],
-    "MnInezPair": [["Bring two healthy", "pals for doubles."]],
-    "MN_EXTRA_MPLS_CYCLE_01": [["Clock in at six.", "One quick battle?"]],
-    "MN_EXTRA_MPLS_CYCLE_02": [["Bus in five.", "Time for a match?"]],
-    "MN_EXTRA_MPLS_CYCLE_03": [["One battle for", "my kid to watch?"]],
-    "MN_EXTRA_MPLS_CYCLE_04": [["Want to try a", "silent battle?"]],
-    "MN_EXTRA_MPLS_CYCLE_05": [["My bike squeals.", "Battle DARTDUCK?"]],
-    "MN_EXTRA_MPLS_CYCLE_06": [["Bike's parked.", "Ready to battle?"]],
-    "MN_EXTRA_MPLS_CYCLE_07": [["Bell means go.", "Battle on three?"]],
-    "MN_EXTRA_MPLS_CYCLE_08": [["Mind if I park", "here for a match?"]],
-    "MN_EXTRA_MPLS_CYCLE_09": [["Can you beat my", "CLICKIT in battle?"]],
-    "MN_EXTRA_MPLS_CYCLE_10": [["Waiting on pals.", "Battle till then?"]],
-    "MN_EXTRA_MPLS_CYCLE_11": [["Got a fast team?", "Battle my pair?"]],
-    "MN_EXTRA_MPLS_CYCLE_12": [["Milk run. Got time", "for a battle?"]],
-    "MN_EXTRA_MPLS_CYCLE_13": [["RIFFBIT wants a", "match. You in?"]],
-    "MN_EXTRA_MPLS_CYCLE_14": [["Six eggs aboard.", "A careful battle?"]],
-    "MN_EXTRA_MPLS_CYCLE_15": [["Battle SCUTLET", "on level ground?"]],
-    "MN_EXTRA_MPLS_CYCLE_16": [["Wind's picking up.", "One last battle?"]],
-    "MN_EXTRA_MPLS_CYCLE_17": [["Climbed that hill.", "Battle up here?"]],
-    "MN_EXTRA_MPLS_CYCLE_18": [["Last lap. Up for", "a battle?"]]
+    "MnStPaul": {
+      "MN_SPX_TRAINER_1": [["Quick match before", "the shade moves?"]],
+      "MN_SPX_TRAINER_8": [["My neighbor said", "to ask first."], ["So... would you", "battle me?"]]
+    },
+    "MnDuluth": {
+      "MN_DULUTH_X_T01": [["Off the clock!", "Battle a sailor?"]],
+      "MN_DULUTH_X_T07": [["Got here first!", "Battle PLOWZER?"]],
+      "MN_DULUTH_X_T08": [["Want to battle?", "A nod's enough."]]
+    },
+    "MnGrandRapids": {
+      "MN_EXTRA_GR_BANK_FISHER": [["Fish won't bite.", "Will you battle?"]]
+    },
+    "MnInternationalFalls": {
+      "MN_EXTRA_FALLS_SKIER": [["Skis off. How's", "a match sound?"]]
+    },
+    "MnLeechLake": {
+      "MN_EXTRA_LEECH_ISLAND_NATURALIST": [["Dry patch of turf!", "Battle up here?"]],
+      "MN_EXTRA_LEECH_MAINLAND_FLY_TIER": [["My fly's a fake.", "Battle MOTHOSAIC?"]]
+    },
+    "MnMinneapolis": {
+      "MN_EXTRA_MPLS_CYCLE_01": [["Clock in at six.", "One quick battle?"]],
+      "MN_EXTRA_MPLS_CYCLE_02": [["Bus in five.", "Time for a match?"]],
+      "MN_EXTRA_MPLS_CYCLE_03": [["One battle for", "my kid to watch?"]],
+      "MN_EXTRA_MPLS_CYCLE_04": [["Want to try a", "silent battle?"]],
+      "MN_EXTRA_MPLS_CYCLE_05": [["My bike squeals.", "Battle DARTDUCK?"]],
+      "MN_EXTRA_MPLS_CYCLE_06": [["Bike's parked.", "Ready to battle?"]],
+      "MN_EXTRA_MPLS_CYCLE_07": [["Bell means go.", "Battle on three?"]],
+      "MN_EXTRA_MPLS_CYCLE_08": [["Mind if I park", "here for a match?"]],
+      "MN_EXTRA_MPLS_CYCLE_09": [["Can you beat my", "CLICKIT in battle?"]],
+      "MN_EXTRA_MPLS_CYCLE_10": [["Waiting on pals.", "Battle till then?"]],
+      "MN_EXTRA_MPLS_CYCLE_11": [["Got a fast team?", "Battle my pair?"]],
+      "MN_EXTRA_MPLS_CYCLE_12": [["Milk run. Got time", "for a battle?"]],
+      "MN_EXTRA_MPLS_CYCLE_13": [["RIFFBIT wants a", "match. You in?"]],
+      "MN_EXTRA_MPLS_CYCLE_14": [["Six eggs aboard.", "A careful battle?"]],
+      "MN_EXTRA_MPLS_CYCLE_15": [["Battle SCUTLET", "on level ground?"]],
+      "MN_EXTRA_MPLS_CYCLE_16": [["Wind's picking up.", "One last battle?"]],
+      "MN_EXTRA_MPLS_CYCLE_17": [["Climbed that hill.", "Battle up here?"]],
+      "MN_EXTRA_MPLS_CYCLE_18": [["Last lap. Up for", "a battle?"]]
+    },
+    "MnMinneapolisBattleClub": {
+      "MN_MP_CLUB_RIVET": [["CARTICK likes it", "fast. Battle us?"]],
+      "MN_MP_CLUB_BANKS": [["LOOBIT's steady.", "Can you beat her?"]],
+      "MN_MP_CLUB_CEDAR": [["Think you can win", "in one turn?"]],
+      "MN_MP_CLUB_COACH_INEZ": [["We each send out", "two at once."], ["Try doubles?", "I teach at Lv.12."]],
+      "MnInezExpert": [["Tougher doubles.", "Ready for a match?"]],
+      "MnInezPair": [["Bring two healthy", "pals for doubles."]]
+    }
   },
   "regional_talk": {
+    "MnStPaul": {
+      "MN_SPX_TRAINER_1Seen": ["ce5c517acff4f2e51f5ddc6ce41ea7f39dd3f8244e3bc51c1902400a44da0fca", [["ELLA: Saving my", "sister a spot."], ["FLOSSAIL, hold", "the blanket down!"]]],
+      "MN_SPX_TRAINER_8Seen": ["161334240c6af9dab6cede232d1dfd0972186e599dacb1265771ec45ad6ba31b", [["DALE: It worked!", "Go on, SODCALF!"]]]
+    },
     "MnMankato": {
       "MnWayGardenCoachText": ["bb04e7bdc1f016c31a5eea8ebc8d75521976d156e278b740cb74b962d889db8a", [["Win up the hill!", "You get MUD-SLAP"], ["and the PRAIRIE", "BADGE."], ["The LEADER leaves", "a SUPER POTION"], ["for you on the", "north road, too!"], ["The notebook's", "east of the lab."]]],
       "MnWayPrairieCoachText": ["d1f95a582242169bb34ef53a293e8299cf108a22050e1f0f4f16218d451fc886", [["Off to the GYM in", "MINNEAPOLIS?"], ["TORVEN left you a", "SUPER POTION on"], ["the north road!"]]]

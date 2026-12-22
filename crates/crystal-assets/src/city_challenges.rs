@@ -1,4 +1,4 @@
-//! Minneapolis street and club challenges, and the Fair's east gate.
+//! Voluntary town and Battle Club challenges, and the Fair's east gate.
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
@@ -9,7 +9,6 @@ use serde_json::json;
 use crate::trainer_rematches::{command as c, talk_script_label};
 use crate::{GameDataSet, MapModule};
 
-const CITY: &str = "MnMinneapolis";
 const CLUB: &str = "MnMinneapolisBattleClub";
 const COACH: &str = "MN_MP_CLUB_COACH_INEZ";
 const PAIR: &str = "MnInezNeedsPair";
@@ -23,25 +22,46 @@ fn invitation(label: &str) -> String {
 
 impl GameDataSet {
     pub(super) fn materialize_city_challenges(&mut self) -> Result<()> {
-        let mut questions: BTreeMap<String, serde_json::Value> = serde_json::from_slice(
+        let cities: BTreeMap<String, BTreeMap<String, serde_json::Value>> = serde_json::from_slice(
             include_bytes!(concat!(env!("OUT_DIR"), "/city_invitations.json")),
         )?;
         let practice = self.journey_team(COACH).is_some();
-        for (name, prefix) in [(CITY, "MN_EXTRA_MPLS_CYCLE_"), (CLUB, "MN_MP_CLUB_")] {
-            let Some(room) = self.maps.get_mut(name) else { continue };
+        // Each authored greeting names its exact map and opponent. The Fair
+        // is also a TOWN, and nearby routes can share a city's landmark.
+        for (name, mut questions) in cities {
+            let name = name.as_str();
+            let Some(room) = self.maps.get_mut(name) else {
+                continue;
+            };
+            if name == FAIR
+                || (name != CLUB && room.attributes.environment.as_deref() != Some("TOWN"))
+            {
+                continue;
+            }
             let decline = format!("{name}SkipChallenge");
             let mut additions = BTreeMap::new();
             let mut targets = BTreeMap::new();
             for actor in &mut room.objects {
                 let id = &actor.script;
-                let Some(request) = room.trainer_scripts.get(id) else { continue };
-                if !id.starts_with(prefix)
-                    || actor.object_type != "OBJECTTYPE_TRAINER"
+                let Some(request) = room.trainer_scripts.get(id) else {
+                    continue;
+                };
+                // Never interpose on a story program, even if it reuses a
+                // familiar trainer or calls one after a progression check.
+                if actor.object_type != "OBJECTTYPE_TRAINER"
+                    || actor.object_identifier.as_deref() != Some(id.as_str())
+                    || request.source_script != *id
                     || request.trainer_id != *id
                     || request.event_flag.is_empty()
+                    || !room.scripts.commands(id).is_some_and(|code| {
+                        code.len() == 1 && code.name(0) == Some("trainer")
+                    })
                 {
                     continue;
                 }
+                let Some(question) = questions.remove(id) else {
+                    continue;
+                };
                 // Keep the actor's identity, patrol and native table intact.
                 // The core only extends regional sight for positive radii.
                 actor.radius = 0;
@@ -58,18 +78,8 @@ impl GameDataSet {
                         c("end", &[]),
                     ]));
                 }
-                let prompt = if let Some(question) = questions.remove(id) {
-                    let label = format!("{id}ChallengeText");
-                    additions.insert(label.clone(), question);
-                    label
-                } else {
-                    let label = format!("{name}ChallengeText");
-                    additions.entry(label.clone()).or_insert_with(|| json!([
-                        c("text", &["\"Up for a battle?\""]),
-                        c("done", &[]),
-                    ]));
-                    label
-                };
+                let prompt = format!("{id}ChallengeText");
+                additions.insert(prompt.clone(), question);
                 for target in [id.clone(), talk_script_label(name, &request.trainer_id, id)] {
                     let Some(original) = room.scripts.get(&target) else { continue };
                     let prompt = if name == CLUB && id == COACH && (!practice || target != *id) {
@@ -92,6 +102,17 @@ impl GameDataSet {
             if additions.is_empty() {
                 continue;
             }
+            // Preserve the original object row, including its patrol and
+            // position. Only the sight distance changes on town streets.
+            for row in &mut room.map_event_section_commands {
+                if row.command == "object_event"
+                    && row.args.len() == 13
+                    && row.args[9] == "OBJECTTYPE_TRAINER"
+                    && targets.contains_key(&row.args[11])
+                {
+                    row.args[10] = "0".into();
+                }
+            }
             additions.insert(decline, json!([c("closetext", &[]), c("end", &[])]));
             ensure!(
                 additions.keys().all(|key| !room.scripts.contains_key(key)),
@@ -111,7 +132,6 @@ impl GameDataSet {
             );
             self.map_scripts.extend(additions.clone());
             room.scripts.extend(additions);
-            sync_trainers(room, |id| id.starts_with(prefix));
         }
         if let Some(room) = self.maps.get_mut(FAIR) {
             east_gate(room);
@@ -127,13 +147,20 @@ impl GameDataSet {
         talk: &OverworldInteraction,
         rematch: Option<&str>,
     ) -> Option<String> {
-        if !matches!(talk.map_name.as_str(), CITY | CLUB)
-            || !matches!(talk.target, OverworldInteractionTarget::Object { .. })
-        {
+        if !matches!(
+            &talk.target,
+            OverworldInteractionTarget::Object { object_type, .. }
+                if object_type == "OBJECTTYPE_TRAINER"
+        ) {
             return None;
         }
         let room = self.maps.get(&talk.map_name)?;
         let request = room.trainer_scripts.get(&talk.script)?;
+        // Only the exact object and target pairs installed above have a wrapper.
+        let ask = invitation(rematch.unwrap_or(&talk.script));
+        if !room.scripts.contains_key(&ask) {
+            return None;
+        }
         if rematch.is_none() && state.flags.is_event_flag_set(&request.event_flag).ok()? {
             return None;
         }
@@ -142,8 +169,7 @@ impl GameDataSet {
         {
             return Some(PAIR.into());
         }
-        let ask = invitation(rematch.unwrap_or(&talk.script));
-        room.scripts.contains_key(&ask).then_some(ask)
+        Some(ask)
     }
 }
 

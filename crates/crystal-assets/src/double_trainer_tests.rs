@@ -164,6 +164,7 @@ fn double_rematches_need_two_healthy_partners_and_keep_regional_teams() -> Resul
     let base = crate::read_verified_compiled_game_pack(env::var("CRYSTAL_LAKECOUNTRY_PACK")?)?;
     let mut pack = super::build_trainer_rematches_modpack(&base)?;
     pack.data.minnesota_trainer_scaling = true;
+    pack.data.materialize_minnesota_talk()?;
     let data = pack.data();
     let roster = RegionalRoster::current()?;
     let mut count = 0;
@@ -229,7 +230,12 @@ fn double_rematches_need_two_healthy_partners_and_keep_regional_teams() -> Resul
             assert_eq!(dispatch.script, COACH);
             continue;
         }
-        let wrapper = &room.scripts[&dispatch.script];
+        let ask = &room.scripts[&dispatch.script];
+        assert_eq!(ask[2]["args"][0], "MnInezExpert");
+        assert_eq!(ask[3]["command"], "yesorno");
+        let target = ask[6]["args"][0].as_str().context("accepted rematch")?;
+        assert_eq!(target, super::talk_script_label(CLUB, COACH, COACH));
+        let wrapper = &room.scripts[target];
         let script = wrapper[1]["args"][0].as_str().context("rematch script")?;
         data.start_scripted_trainer_battle(&mut state, CLUB, CLUB, script, 7)?;
         assert!(state.is_double_battle());
