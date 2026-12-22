@@ -10,10 +10,11 @@ its rails, both approaches, the old formal beds and the rock garden.
 ## Walkways and seating
 
 The limestone avenue runs east to St. Paul and west to Minneapolis on
-walking rows 18–19. Arrows point out at both ends. A timber deck spans
-the river. Keep the water, both banks and the two edge connections intact.
+walking rows 18–19. Arrows point out at both ends. Paired rose borders frame
+the walk. A compass rose in the paving marks each end of the timber bridge.
+Keep the water, both banks and the two edge connections intact.
 
-In the plan, `=` is paving or deck, `.` is low lawn, `*` is flowers,
+In the plan, `=` is paving or deck, `.` is low lawn, `*` is low planting,
 `+` is encounter grass, `H` is a clipped bed and `B` is the half-height
 bed behind Lin. The two `S` seats on the west edge face east. Their backs
 occupy only the blocked column. Three south-facing seats overlook the
