@@ -6,6 +6,8 @@ mod afterglow_games;
 mod afterglow_story;
 #[path = "tests/badge_trails.rs"]
 mod badge_trails;
+#[path = "tests/paired_crossings.rs"]
+mod paired_crossings;
 #[path = "tests/beacon_hall.rs"]
 mod beacon_hall;
 #[path = "tests/beacon_rescues.rs"]
