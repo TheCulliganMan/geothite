@@ -188,7 +188,7 @@ fn message(status: Status, auto: bool) -> String {
             bytes,
         } => {
             let progress = super::launch::progress(bytes, percent);
-            format!("{version} · File {file}/{total} · {progress}")
+            format!("{version} / File {file}/{total} / {progress}")
         }
         Status::Verifying(v) => format!("Verifying version {v}..."),
         Status::Current(time) => format!(

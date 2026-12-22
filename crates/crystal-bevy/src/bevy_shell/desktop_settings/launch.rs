@@ -1,6 +1,7 @@
 //! A title-only surface. Never take focus just because a download finished.
 use super::panel::Control;
 use super::{BevyRuntimeShell, DesktopSettings, panel_bounds};
+use crate::bevy_shell::VisibleTitlePhase;
 use crate::bevy_shell::handheld_input::HandheldInput;
 use crate::desktop_update::{self, Request, Status};
 use bevy::prelude::*;
@@ -87,7 +88,7 @@ pub(super) fn progress(bytes: u64, percent: Option<u8>) -> String {
     } else {
         format!("{:.1} MB", bytes as f64 / 1048576.)
     };
-    percent.map_or_else(|| amount.clone(), |n| format!("{amount} · {n}%"))
+    percent.map_or_else(|| amount.clone(), |n| format!("{amount} / {n}%"))
 }
 
 #[derive(PartialEq)]
@@ -108,12 +109,19 @@ pub(super) fn draw(
         launch.dismissed = None;
     }
     launch.status = status;
-    launch.visible = launch.title
+    // Leave the logo and PRESS START clear. The menu owns every input once opened.
+    launch.visible = runtime.title_menu.as_ref().is_some_and(|title| {
+        matches!(
+            title.source_phase(),
+            VisibleTitlePhase::Entrance | VisibleTitlePhase::Timer | VisibleTitlePhase::PressStart
+        )
+    })
         && !prefs.panel.open
         && !runtime.options_menu_open
         && runtime.visible_continue_screen.is_none()
         && runtime.pending_delete_save.is_none()
         && runtime.pending_clock_reset.is_none()
+        && !matches!(status, Status::Current(at) if at.elapsed().unwrap_or_default().as_secs() >= 3)
         && launch.dismissed != Some(status)
         && !matches!(status, Status::Idle | Status::Unavailable);
     if !launch.visible || !actionable(status) {
@@ -123,7 +131,7 @@ pub(super) fn draw(
     let bounds = panel_bounds(window, false).1;
     let scale = (bounds.x / 640.)
         .min(bounds.y / 480.)
-        .clamp(0.65, 1.25)
+        .clamp(0.65, 1.0)
         .min(bounds.x / 350.);
     let view = View(status, launch.focused, input.gamepad_prompts, scale);
     if launch.visible && last.as_ref().is_some_and(|(old, _)| *old == view) {
@@ -154,14 +162,14 @@ pub(super) fn draw(
     };
     let version = desktop_update::version().unwrap_or_default();
     let headline = match status {
-        Status::Current(_) => format!("Up to date  ·  v{version}"),
+        Status::Current(_) => format!("Up to date  /  v{version}"),
         Status::Checking => "Checking for updates...".into(),
-        Status::Downloading { file, total, .. } => format!("Downloading  ·  File {file}/{total}"),
+        Status::Downloading { file, total, .. } => format!("Downloading  /  File {file}/{total}"),
         Status::Verifying(v) => format!("Verifying v{v}..."),
-        Status::Ready(v) => format!("Update ready  ·  v{v}"),
+        Status::Ready(v) => format!("Update ready  /  v{v}"),
         Status::Failed => "Update unavailable. Play offline.".into(),
-        Status::Rejected => "Couldn’t verify the update.".into(),
-        Status::RestartFailed => "Couldn’t start the update.".into(),
+        Status::Rejected => "Couldn't verify the update.".into(),
+        Status::RestartFailed => "Couldn't start the update.".into(),
         Status::NoSpace => "Free up space to update.".into(),
         _ => return,
     };
@@ -169,8 +177,8 @@ pub(super) fn draw(
         GlobalZIndex(990),
         Node {
             position_type: PositionType::Absolute,
-            top: size(12.),
-            right: size(12.),
+            bottom: percent(12),
+            left: size(12.),
             padding: UiRect::axes(size(13.), size(9.)),
             border: UiRect::left(size(3.)),
             flex_direction: FlexDirection::Column,
@@ -181,7 +189,7 @@ pub(super) fn draw(
         BackgroundColor(ink),
     ));
     card.with_children(|card| {
-        if !matches!(status, Status::Current(_)) {
+        if !matches!(status, Status::Current(_)) && (!ready || launch.focused) {
             card.spawn(label(
                 format!("NORTHSTAR   /   Running v{version}"),
                 13.,
@@ -256,4 +264,51 @@ pub(super) fn draw(
         }
     });
     *last = Some((view, card.id()));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::bevy_shell::handheld_input;
+
+    #[test]
+    fn launch_requires_focus_and_explicit_confirmation() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .add_message::<bevy::window::WindowFocused>();
+        handheld_input::install(&mut app);
+        let pad = app.world_mut().spawn(Gamepad::default()).id();
+        let mut launch = Launch {
+            visible: true,
+            status: Status::Ready(2026122203),
+            ..default()
+        };
+        let mut restart = false;
+        for button in [GamepadButton::South, GamepadButton::Select, GamepadButton::South] {
+            let focused = launch.focused;
+            for held in [true, false] {
+                let mut gamepad = app.world_mut().get_mut::<Gamepad>(pad).expect("test pad");
+                if held {
+                    gamepad.digital_mut().press(button);
+                } else {
+                    gamepad.digital_mut().reset_all();
+                }
+                app.update();
+                let mut input = app.world_mut().resource_mut::<HandheldInput>();
+                let consumed = launch.input(&mut input, None, &mut restart);
+                if held {
+                    assert_eq!(consumed, focused || button == GamepadButton::Select);
+                    assert_eq!(restart, focused && button == GamepadButton::South);
+                }
+            }
+        }
+        assert!(restart);
+        launch.focused = true;
+        restart = false;
+        let mut input = HandheldInput::default();
+        input.keys.press(KeyCode::Escape);
+        assert!(launch.input(&mut input, None, &mut restart));
+        assert_eq!(launch.dismissed, Some(launch.status));
+        assert!(!restart);
+    }
 }

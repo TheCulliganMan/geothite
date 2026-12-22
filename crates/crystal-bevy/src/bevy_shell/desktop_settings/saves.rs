@@ -363,6 +363,9 @@ mod tests {
                 .any(|path| fs::read(path).is_ok_and(|bytes| bytes == original))
         );
         assert_eq!(read(&slot)?, read(&save_backup_path(&slot))?);
+        let before = read(&slot)?;
+        before_restart(&mut shell)?;
+        assert_eq!(read(&slot)?, before);
         shell.title_menu = None;
         assert!(
             manager
