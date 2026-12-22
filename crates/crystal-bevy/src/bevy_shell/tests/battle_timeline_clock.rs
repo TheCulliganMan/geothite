@@ -208,6 +208,178 @@ fn battle_anim_clock_source_fix_does_not_extend_synthetic_fixed_delays() {
     }
 }
 
+#[test]
+fn replacement_has_its_own_hp_on_the_first_visible_frame() {
+    use crate::core::battle::turn::BattleSide;
+
+    let mut shell = route36_battle_shell_for_render_regression();
+    let initial = shell.battle_hp_tween.expect("entry gauges");
+    assert_eq!((initial.player_pixels, initial.enemy_pixels), (48, 48));
+    shell.visible_battle_transition = None;
+    shell.battle_entry_messages_remaining = 0;
+    shell.battle_messages = VecDeque::from(["Go! CYNDAQUIL!".into(), "Next page".into()]);
+    let mut replacement = shell.shell.snapshot().expect("active battle");
+    let player = &mut replacement.party.slots[0].pokemon;
+    player.hp = 30;
+    player.max_hp = 90;
+    let tween = shell.battle_hp_tween.as_mut().expect("outgoing gauges");
+    tween.player_hp = 0;
+    tween.player_target_hp = 0;
+    tween.player_pixels = 0;
+    tween.player_target_pixels = 0;
+    stage_visible_battle_replacement(&mut shell, replacement, BattleSide::Player);
+    finish_current_battle_message_for_regression(&mut shell);
+    press_visible_a_button(&mut shell).expect("reveal replacement");
+    let animation = shell.visible_send_out_animation.as_ref().expect("send-out");
+    assert_eq!(animation.frame, 0);
+    let tween = shell.battle_hp_tween.expect("replacement gauges");
+    assert_eq!((tween.player_hp, tween.player_max_hp), (30, 90));
+    assert_eq!((tween.player_pixels, tween.player_target_pixels), (16, 16));
+    assert_eq!(visible_hp_zone(tween.player_pixels), 1);
+    assert!(!visible_battle_hp_tween_active(&tween));
+}
+
+#[test]
+fn same_species_switch_changes_hp_when_recall_finishes() {
+    use crate::core::battle::turn::{BattleEvent, BattleSide};
+
+    let mut shell = route36_battle_shell_for_render_regression();
+    shell.visible_battle_transition = None;
+    shell.battle_entry_messages_remaining = 0;
+    shell.battle_messages.clear();
+    let mut scene = shell.shell.snapshot().expect("active battle");
+    let original = &scene.party.slots[0];
+    let outgoing_hp = original.pokemon.hp;
+    let mut incoming = original.clone();
+    incoming.index = 1;
+    incoming.pokemon.hp = 8;
+    incoming.pokemon.max_hp = 80;
+    scene.party.slots.push(incoming);
+    stage_visible_battle_messages(
+        &mut shell,
+        &scene,
+        &[BattleEvent::Switched {
+            side: BattleSide::Player,
+            party_index: 1,
+        }],
+    );
+    assert_eq!(shell.battle_hp_tween.expect("recall").player_hp, outgoing_hp);
+    finish_current_battle_message_for_regression(&mut shell);
+    press_visible_a_button(&mut shell).expect("start recall");
+    let recall = shell.visible_move_animations.front_mut().expect("recall");
+    recall.frame = recall.total_frames - 1;
+    advance_visible_move_animation(&mut shell).expect("finish recall");
+    let tween = shell.battle_hp_tween.expect("incoming gauges");
+    assert_eq!(
+        (tween.player_hp, tween.player_target_hp, tween.player_max_hp),
+        (8, 8, 80)
+    );
+    assert_eq!((tween.player_pixels, tween.player_target_pixels), (4, 4));
+    assert_eq!(visible_hp_zone(tween.player_pixels), 0);
+    assert!(!visible_battle_hp_tween_active(&tween));
+
+    // The same occupant can still take damage, heal, or faint normally.
+    let battle = scene.battle.as_mut().expect("battle");
+    battle.active_player_party_index = Some(1);
+    for target in [3, 80, 0] {
+        scene.party.slots[1].pokemon.hp = target;
+        retarget_visible_battle_hp_tween(&mut shell, &scene);
+        let tween = shell.battle_hp_tween.expect("HP animation");
+        assert_eq!((tween.player_hp, tween.player_target_hp), (8, target));
+        assert!(visible_battle_hp_tween_active(&tween));
+    }
+}
+
+#[test]
+fn forced_enemy_switch_starts_full_without_a_send_out_animation() {
+    use crate::core::battle::turn::{BattleEvent, BattleSide};
+
+    let mut shell = route36_battle_shell_for_render_regression();
+    shell.visible_battle_transition = None;
+    shell.battle_entry_messages_remaining = 0;
+    shell.battle_messages.clear();
+    let mut scene = shell.shell.snapshot().expect("active battle");
+    let battle = scene.battle.as_mut().expect("battle");
+    battle.enemy_pokemon.hp = 1;
+    battle.enemy_pokemon.max_hp = 80;
+    let mut incoming = battle.enemy_pokemon.clone();
+    incoming.hp = incoming.max_hp;
+    battle.enemy_party = vec![battle.enemy_pokemon.clone(), incoming];
+    battle.active_enemy_party_index = Some(0);
+    shell.battle_hp_tween = VisibleBattleHpTween::for_scene(&scene);
+    stage_visible_battle_messages(
+        &mut shell,
+        &scene,
+        &[
+            BattleEvent::Flinched {
+                side: BattleSide::Enemy,
+                move_name: "TACKLE".into(),
+            },
+            BattleEvent::ForceSwitchApplied {
+                side: BattleSide::Player,
+                target: BattleSide::Enemy,
+                move_name: "ROAR".into(),
+            },
+            BattleEvent::Switched {
+                side: BattleSide::Enemy,
+                party_index: 1,
+            },
+        ],
+    );
+    assert_eq!(shell.battle_hp_tween.expect("outgoing").enemy_pixels, 1);
+    finish_current_battle_message_for_regression(&mut shell);
+    press_visible_a_button(&mut shell).expect("reveal forced switch");
+    let tween = shell.battle_hp_tween.expect("incoming gauges");
+    assert_eq!((tween.enemy_pixels, tween.enemy_target_pixels), (48, 48));
+    assert_eq!(visible_hp_zone(tween.enemy_pixels), 2);
+    assert!(!visible_battle_hp_tween_active(&tween));
+}
+
+#[test]
+fn doubles_switch_hp_with_the_scene_in_each_position() {
+    use crate::core::battle::doubles::DoubleScene;
+
+    let mut shell = route36_battle_shell_for_render_regression();
+    let mut scene = shell.shell.snapshot().expect("battle");
+    scene.trainer.options.battle_scene = BattleScene::On;
+    scene.battle.as_mut().expect("battle").is_double = true;
+    assert!(VisibleBattleHpTween::for_scene(&scene).is_none());
+    let before = Arc::new(scene.clone());
+    let after = Arc::new(scene);
+    for slot in 0..4 {
+        for outgoing in [0, 8] {
+            let mut event = DoubleScene {
+                before_indices: [0, 1, 0, 1],
+                before_hp: [11, 12, 13, 14],
+                send_out: vec![slot],
+                ..Default::default()
+            };
+            event.before_hp[slot] = outgoing;
+            event.indices = event.before_indices;
+            event.indices[slot] = 2;
+            event.hp = event.before_hp;
+            event.hp[slot] = 72;
+            double_motion::queue(&mut shell, &event, Arc::clone(&before), Arc::clone(&after));
+            shell.battle_message_scenes = VecDeque::from([Arc::clone(&after)]);
+            double_motion::start_page(&mut shell);
+            let mut clip = double_motion::active(&shell).expect("replacement").clone();
+            let cut = if outgoing == 0 { 0 } else { clip.total / 2 };
+            for frame in [0, cut.saturating_sub(1), cut, clip.total] {
+                clip.seek(frame);
+                let (scene, hp) = if frame < cut {
+                    (&before, event.before_hp)
+                } else {
+                    (&after, event.hp)
+                };
+                assert!(std::ptr::eq(clip.scene(), scene.as_ref()));
+                for (index, expected) in hp.into_iter().enumerate() {
+                    assert_eq!(clip.hp(index ^ 2), expected);
+                }
+            }
+        }
+    }
+}
+
 // Capture expectations are independently traced command ticks from
 // pret/pokecrystal 5beda23ffa505f62e1dad7e3d7c214d1737b3358. No program or
 // graphics data is embedded. Throw is tick zero; completion excludes anim_ret.

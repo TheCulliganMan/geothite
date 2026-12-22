@@ -2515,114 +2515,24 @@ fn stage_visible_battle_messages(
     }
     let has_visible_scene_change = events.iter().any(battle_event_changes_visible_scene);
     if runtime_shell.battle_messages.len() > message_count_before || has_visible_scene_change {
-        let mut scene = snapshot.clone();
-        for event in events {
-            apply_visible_battle_event_to_scene(&mut scene, event, &mut baton_pass_sides);
-        }
-        let old_player_pixels = snapshot
-            .battle
-            .as_ref()
-            .and_then(|battle| battle.active_player_party_index)
-            .and_then(|index| snapshot.party.slots.iter().find(|slot| slot.index == index))
-            .map(|slot| battle_hud_hp_pixels(slot.pokemon.hp, slot.pokemon.max_hp))
-            .unwrap_or(0);
-        let (old_player_hp, old_player_max_hp) = snapshot
-            .battle
-            .as_ref()
-            .and_then(|battle| battle.active_player_party_index)
-            .and_then(|index| snapshot.party.slots.iter().find(|slot| slot.index == index))
-            .map(|slot| (slot.pokemon.hp, slot.pokemon.max_hp))
-            .unwrap_or((0, 0));
-        let old_enemy_pixels = snapshot
-            .battle
-            .as_ref()
-            .map(|battle| {
-                battle_hud_hp_pixels(battle.enemy_pokemon.hp, battle.enemy_pokemon.max_hp)
-            })
-            .unwrap_or(0);
-        let displayed_scene = if stage_message_scenes {
-            runtime_shell
-                .battle_message_scenes
-                .front()
-                .map(|scene| scene.as_ref())
-                .unwrap_or(&scene)
+        let displayed_scene = if stage_message_scenes
+            && let Some(first) = runtime_shell.battle_message_scenes.front()
+        {
+            Arc::clone(first)
         } else {
-            &scene
-        };
-        let new_player_pixels = displayed_scene
-            .battle
-            .as_ref()
-            .and_then(|battle| battle.active_player_party_index)
-            .and_then(|index| {
-                displayed_scene
-                    .party
-                    .slots
-                    .iter()
-                    .find(|slot| slot.index == index)
-            })
-            .map(|slot| battle_hud_hp_pixels(slot.pokemon.hp, slot.pokemon.max_hp))
-            .unwrap_or(old_player_pixels);
-        let (new_player_hp, new_player_max_hp) = displayed_scene
-            .battle
-            .as_ref()
-            .and_then(|battle| battle.active_player_party_index)
-            .and_then(|index| {
-                displayed_scene
-                    .party
-                    .slots
-                    .iter()
-                    .find(|slot| slot.index == index)
-            })
-            .map(|slot| (slot.pokemon.hp, slot.pokemon.max_hp))
-            .unwrap_or((old_player_hp, old_player_max_hp));
-        let new_enemy_pixels = displayed_scene
-            .battle
-            .as_ref()
-            .map(|battle| {
-                battle_hud_hp_pixels(battle.enemy_pokemon.hp, battle.enemy_pokemon.max_hp)
-            })
-            .unwrap_or(old_enemy_pixels);
-        let tween = runtime_shell
-            .battle_hp_tween
-            .get_or_insert(VisibleBattleHpTween {
-                player_hp: old_player_hp,
-                player_target_hp: old_player_hp,
-                player_max_hp: old_player_max_hp,
-                player_pixels: old_player_pixels,
-                player_target_pixels: old_player_pixels,
-                player_frames_until_step: 0,
-                enemy_pixels: old_enemy_pixels,
-                enemy_target_pixels: old_enemy_pixels,
-                enemy_frames_until_step: 0,
-            });
-        tween.player_target_hp = new_player_hp;
-        tween.player_max_hp = new_player_max_hp;
-        tween.player_target_pixels = new_player_pixels;
-        tween.enemy_target_pixels = new_enemy_pixels;
-        tween.player_frames_until_step = 0;
-        tween.enemy_frames_until_step = 0;
-        for event in events {
-            if let BattleEvent::Switched { side, .. } = event {
-                match side {
-                    BattleSide::Player => {
-                        tween.player_hp = new_player_hp;
-                        tween.player_target_hp = new_player_hp;
-                        tween.player_max_hp = new_player_max_hp;
-                        tween.player_pixels = new_player_pixels;
-                    }
-                    BattleSide::Enemy => tween.enemy_pixels = new_enemy_pixels,
-                }
+            let mut scene = snapshot.clone();
+            for event in events {
+                apply_visible_battle_event_to_scene(&mut scene, event, &mut baton_pass_sides);
             }
-        }
-        runtime_shell.battle_message_scene = if stage_message_scenes {
-            runtime_shell
-                .battle_message_scenes
-                .front()
-                .cloned()
-                .or_else(|| Some(Arc::new(scene)))
-        } else {
-            Some(Arc::new(scene))
+            Arc::new(scene)
         };
+        if runtime_shell.battle_hp_tween.is_none() {
+            runtime_shell.battle_hp_tween = VisibleBattleHpTween::for_scene(snapshot);
+        }
+        if let Some(tween) = runtime_shell.battle_hp_tween.as_mut() {
+            tween.retarget(Some(snapshot), &displayed_scene);
+        }
+        runtime_shell.battle_message_scene = Some(displayed_scene);
     }
     mark_runtime_snapshot_dirty(runtime_shell);
 }
@@ -2969,40 +2879,8 @@ fn retarget_visible_battle_hp_tween(
     runtime_shell: &mut BevyRuntimeShell,
     scene: &RuntimeShellSnapshot,
 ) {
-    let player_target_pixels = scene
-        .battle
-        .as_ref()
-        .and_then(|battle| battle.active_player_party_index)
-        .and_then(|index| scene.party.slots.iter().find(|slot| slot.index == index))
-        .map(|slot| battle_hud_hp_pixels(slot.pokemon.hp, slot.pokemon.max_hp));
-    let enemy_target_pixels = scene
-        .battle
-        .as_ref()
-        .map(|battle| battle_hud_hp_pixels(battle.enemy_pokemon.hp, battle.enemy_pokemon.max_hp));
-    let Some(tween) = runtime_shell.battle_hp_tween.as_mut() else {
-        return;
-    };
-    if let Some(pixels) = player_target_pixels {
-        tween.player_target_pixels = pixels;
-        tween.player_frames_until_step = 0;
-    }
-    if let Some(slot) = scene
-        .battle
-        .as_ref()
-        .and_then(|battle| battle.active_player_party_index)
-        .and_then(|index| scene.party.slots.iter().find(|slot| slot.index == index))
-    {
-        tween.player_target_hp = slot.pokemon.hp;
-        tween.player_max_hp = slot.pokemon.max_hp;
-        if tween.player_pixels == tween.player_target_pixels {
-            // Small HP changes can map to the same pixel; no animation tick
-            // will run to update the numeric display in that case.
-            tween.player_hp = tween.player_target_hp;
-        }
-    }
-    if let Some(pixels) = enemy_target_pixels {
-        tween.enemy_target_pixels = pixels;
-        tween.enemy_frames_until_step = 0;
+    if let Some(tween) = runtime_shell.battle_hp_tween.as_mut() {
+        tween.retarget(runtime_shell.battle_message_scene.as_deref(), scene);
     }
 }
 
@@ -5691,6 +5569,24 @@ fn handle_visible_player_fainted_battle_boundary(
     }
 }
 
+// Faint replacements and peer send-outs bypass the turn's scene queue.
+// Install the incoming gauge with its scene, before the pending flag clears.
+fn stage_visible_battle_replacement(
+    shell: &mut BevyRuntimeShell,
+    replacement: RuntimeShellSnapshot,
+    side: crate::core::battle::turn::BattleSide,
+) {
+    use crate::core::battle::turn::BattleSide;
+
+    initialize_visible_send_out_hp(shell, &replacement, side);
+    match side {
+        BattleSide::Player => shell.battle_player_send_out_pending = true,
+        BattleSide::Enemy => shell.battle_enemy_send_out_pending = true,
+    }
+    shell.battle_message_scene = Some(Arc::new(replacement));
+    mark_runtime_snapshot_dirty(shell);
+}
+
 fn switch_visible_battle_party_without_turn(
     runtime_shell: &mut BevyRuntimeShell,
     party_index: usize,
@@ -5723,9 +5619,11 @@ fn switch_visible_battle_party_without_turn(
     ) {
         runtime_shell.battle_messages.push_back(message);
     }
-    runtime_shell.battle_player_send_out_pending = true;
-    runtime_shell.battle_message_scene = Some(Arc::new(replacement));
-    mark_runtime_snapshot_dirty(runtime_shell);
+    stage_visible_battle_replacement(
+        runtime_shell,
+        replacement,
+        crate::core::battle::turn::BattleSide::Player,
+    );
     let species_id = runtime_shell
         .shell
         .snapshot()?
@@ -6110,8 +6008,8 @@ fn throw_visible_battle_ball_id(
             runtime_shell.battle_messages.push_front(message);
             runtime_shell.battle_message_scenes.push_front(Arc::clone(&capture_scene));
         }
-        runtime_shell.battle_message_scene = Some(capture_scene);
         retarget_visible_battle_hp_tween(runtime_shell, &snapshot);
+        runtime_shell.battle_message_scene = Some(capture_scene);
         if !outcome.caught {
             settle_visible_resolved_battle_turn(runtime_shell, &battle_before_turn)?;
         }
@@ -6840,15 +6738,17 @@ fn advance_visible_trainer_battle(runtime_shell: &mut BevyRuntimeShell) -> Resul
                 frames_until_next_char: 0,
             });
         }
-        runtime_shell.battle_enemy_send_out_pending = true;
         defer_visible_battle_cry_after_message(
             runtime_shell,
             replacement_battle.enemy_pokemon.species.id.clone(),
             "trainer_replacement",
             send_out_message,
         );
-        runtime_shell.battle_message_scene = Some(Arc::new(replacement));
-        mark_runtime_snapshot_dirty(runtime_shell);
+        stage_visible_battle_replacement(
+            runtime_shell,
+            replacement,
+            crate::core::battle::turn::BattleSide::Enemy,
+        );
     }
     Ok(())
 }

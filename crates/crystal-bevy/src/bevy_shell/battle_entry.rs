@@ -72,23 +72,7 @@ fn prepare_visible_battle_entry_with_music_reset(
             .any(|candidate| environment.eq_ignore_ascii_case(candidate)),
         trainer_battle: matches!(&battle.kind, crate::RuntimeBattleKind::Trainer { .. }),
     });
-    let (player_hp, player_max_hp, player_pixels) = (
-        active_player.pokemon.hp,
-        active_player.pokemon.max_hp,
-        battle_hud_hp_pixels(active_player.pokemon.hp, active_player.pokemon.max_hp),
-    );
-    let enemy_pixels = battle_hud_hp_pixels(battle.enemy_pokemon.hp, battle.enemy_pokemon.max_hp);
-    runtime_shell.battle_hp_tween = Some(VisibleBattleHpTween {
-        player_hp,
-        player_target_hp: player_hp,
-        player_max_hp,
-        player_pixels,
-        player_target_pixels: player_pixels,
-        player_frames_until_step: 0,
-        enemy_pixels,
-        enemy_target_pixels: enemy_pixels,
-        enemy_frames_until_step: 0,
-    });
+    runtime_shell.battle_hp_tween = VisibleBattleHpTween::for_scene(&snapshot);
     let player_send_out_message = visible_player_send_out_message(
         &snapshot,
         active_player.index,
@@ -96,8 +80,6 @@ fn prepare_visible_battle_entry_with_music_reset(
     )?;
     match &battle.kind {
         crate::RuntimeBattleKind::Trainer { trainer_name, .. } if battle.is_double => {
-            // The four independent gauges are sampled from DoubleClip.
-            runtime_shell.battle_hp_tween = None;
             let ally = battle.player_partner_index
                 .and_then(|i| snapshot.party.slots.iter().find(|slot| slot.index == i))
                 .context("double battle entry needs both player partners")?;
@@ -833,14 +815,6 @@ fn advance_visible_send_out_animation(runtime_shell: &mut BevyRuntimeShell) -> R
             mark_runtime_presentation_dirty(runtime_shell);
             return Ok(());
         }
-        // Use the retained send-out scene: the authoritative turn may already
-        // include damage whose animation has not played yet.
-        let scene = if let Some(scene) = runtime_shell.battle_message_scene.as_deref() {
-            scene.clone()
-        } else {
-            runtime_shell.shell.presentation_snapshot()?
-        };
-        initialize_visible_send_out_hp(runtime_shell, &scene, side);
         if side == crate::core::battle::turn::BattleSide::Enemy {
             let snapshot = runtime_shell.shell.snapshot()?;
             let speed = snapshot
@@ -869,27 +843,7 @@ fn visible_send_out_side_is_shiny(
     side: crate::core::battle::turn::BattleSide,
 ) -> Result<bool> {
     let snapshot = runtime_shell.shell.snapshot()?;
-    let Some(battle) = snapshot.battle.as_ref() else {
-        return Ok(false);
-    };
-    let pokemon = match side {
-        crate::core::battle::turn::BattleSide::Enemy => &battle.enemy_pokemon,
-        crate::core::battle::turn::BattleSide::Player => {
-            let Some(active_index) = battle.active_player_party_index else {
-                return Ok(false);
-            };
-            let Some(slot) = snapshot
-                .party
-                .slots
-                .iter()
-                .find(|slot| slot.index == active_index)
-            else {
-                return Ok(false);
-            };
-            &slot.pokemon
-        }
-    };
-    Ok(visible_pokemon_is_shiny(pokemon))
+    Ok(visible_send_out_pokemon(&snapshot, side).is_some_and(visible_pokemon_is_shiny))
 }
 
 fn start_visible_enemy_frontpic_animation(
