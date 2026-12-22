@@ -5,15 +5,12 @@ mod stage;
 
 pub(super) use stage::Stage;
 
-// GB frames. The old cry and the music lead-in have their own space before
-// seven increasingly quick pairs. Keep the background steady throughout.
-pub(super) const BUILD: u16 = 50;
-pub(super) const LEAD: u16 = BUILD + 80;
-const PAIRS: [u16; 7] = [30, 26, 22, 18, 14, 10, 8];
-pub(super) const REVEAL: u16 = LEAD + 256;
-pub(super) const CRY: u16 = REVEAL + 48;
-pub(super) const SUCCESS: u16 = CRY + 52;
-pub(super) const END: u16 = SUCCESS + 210;
+// Crystal's EvolutionAnimation starts the music after the source cry.
+// Each ReplaceFrontpic waits four VBlanks for the background map.
+const MUSIC_LEAD: u16 = 80;
+const SWAP: u16 = 4;
+const FLASHES: u16 = 56 + 28 * 2 * SWAP;
+const LIGHTS: u16 = 32 + 32;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(super) struct Scene {
@@ -25,50 +22,101 @@ pub(super) struct Scene {
     shiny: bool,
     reduced_motion: bool,
     previous_music: Option<String>,
+    pub(super) music: u16,
+    pub(super) reveal: u16,
+    pub(super) cry: u16,
+    pub(super) success: u16,
+    pub(super) end: u16,
+    idle: Vec<u16>,
+    main: Vec<u16>,
+    statused: bool,
+}
+
+// Seven rounds. Wait on the original, then flash new/old one more time
+// in each successive round. The final swap holds the new silhouette.
+fn target_flash(mut elapsed: u16) -> bool {
+    for count in 1..=7 {
+        let wait = 16 - count * 2;
+        if elapsed < wait {
+            return false;
+        }
+        elapsed -= wait;
+        let duration = count * 2 * SWAP;
+        if elapsed < duration {
+            return elapsed / SWAP % 2 == 0;
+        }
+        elapsed -= duration;
+    }
+    true
 }
 
 impl Scene {
-    // Retain the native scene between animation cels, including while
-    // waiting for the final fanfare. Never round through a form change.
+    fn lead(&self) -> u16 {
+        self.music + MUSIC_LEAD
+    }
+
     pub(super) fn visual_phase(&self) -> u16 {
-        let frame = self.frame;
-        if self.reduced_motion {
-            return [SUCCESS, REVEAL, LEAD, 0]
-                .into_iter()
-                .find(|&t| frame >= t)
-                .unwrap_or(0);
-        }
-        match frame {
-            0..BUILD => 0,
-            BUILD..REVEAL => frame - (frame - BUILD) % 2,
-            REVEAL..SUCCESS => frame - (frame - REVEAL) % 4,
-            _ => SUCCESS,
+        if self.frame < self.lead() {
+            0
+        } else if self.frame < self.reveal {
+            self.lead() + u16::from(self.picture().0 == self.target)
+        } else if self.reduced_motion || self.frame >= self.success {
+            self.frame.min(self.success).max(self.reveal)
+        } else {
+            self.frame
         }
     }
 
     pub(super) fn picture(&self) -> (&str, bool) {
-        if self.frame >= REVEAL {
+        if self.frame >= self.reveal {
             return (&self.target, false);
         }
-        if self.frame < LEAD || self.reduced_motion {
+        if self.frame < self.lead() || self.reduced_motion {
             return (&self.source, false);
         }
-        let mut elapsed = self.frame - LEAD;
-        for hold in PAIRS {
-            if elapsed < 2 * hold {
-                return (
-                    if elapsed < hold {
-                        &self.source
-                    } else {
-                        &self.target
-                    },
-                    true,
-                );
-            }
-            elapsed -= 2 * hold;
-        }
-        (&self.target, true)
+        let target = target_flash(self.frame - self.lead());
+        (if target { &self.target } else { &self.source }, true)
     }
+
+    fn front_frame(&self) -> u16 {
+        if self.reduced_motion || self.frame < self.reveal + LIGHTS {
+            return 0;
+        }
+        let (frames, start) = if self.frame < self.cry {
+            (&self.idle, self.reveal + LIGHTS)
+        } else {
+            (&self.main, self.cry)
+        };
+        frames
+            .get(usize::from(self.frame - start))
+            .copied()
+            .unwrap_or(0)
+    }
+}
+
+fn picture_frames(snapshot: &RuntimeShellSnapshot, id: &str) -> Vec<u16> {
+    let Some(program) = snapshot.presentation.pokemon_frontpic_anim.get(id) else {
+        return Vec::new();
+    };
+    let mut animation = VisibleFrontpicAnimation {
+        species_id: id.to_owned(),
+        speed: 0,
+        pointer: 0,
+        repeat: 0,
+        wait: 0,
+        frame: 0,
+    };
+    let mut frames = Vec::new();
+    // A malformed optional picture must never strand a committed evolution.
+    while frames.len() < 1024
+        && matches!(
+            step_visible_frontpic_animation(&mut animation, program),
+            Ok(false)
+        )
+    {
+        frames.push(animation.frame);
+    }
+    frames
 }
 
 pub(super) fn blocks_save(shell: &BevyRuntimeShell) -> bool {
@@ -104,7 +152,44 @@ pub(super) fn begin(shell: &mut BevyRuntimeShell, in_battle: bool) -> Result<boo
     ) else {
         return Ok(false);
     };
+    let statused = source.hp == 0 || matches!(source.status.as_deref(), Some("SLEEP" | "FREEZE"));
+    let snapshot = shell.shell.presentation_snapshot()?;
+    let catalog = shell.shell.runtime().audio();
+    let music = if statused {
+        0
+    } else {
+        snapshot
+            .presentation
+            .pokemon_cries
+            .get(&source.species.id)
+            .and_then(|cry| audio::duration(catalog, AudioKind::Cry, &cry.cry))
+            .unwrap_or(50)
+    };
+    let reveal = music + MUSIC_LEAD + FLASHES + SWAP;
+    let (idle, main) = if statused {
+        (Vec::new(), Vec::new())
+    } else {
+        (
+            picture_frames(&snapshot, &format!("{target}_IDLE")),
+            picture_frames(&snapshot, target),
+        )
+    };
+    // ANIM_MON_EVOLVE plays the idle program, waits 18 frames, then starts
+    // the new cry without blocking the main picture program.
+    let cry = reveal + LIGHTS + idle.len() as u16 + if statused { 0 } else { 18 };
+    let success = cry + main.len() as u16;
+    let end = success
+        + audio::duration(catalog, AudioKind::SoundEffect, "SFX_CAUGHT_MON").unwrap_or(170)
+        + 40;
     let scene = Scene {
+        music,
+        reveal,
+        cry,
+        success,
+        end,
+        idle,
+        main,
+        statused,
         frame: 0,
         in_battle,
         source: source.species.id.clone(),
@@ -115,6 +200,9 @@ pub(super) fn begin(shell: &mut BevyRuntimeShell, in_battle: bool) -> Result<boo
         previous_music: shell.active_music.clone(),
     };
     audio::cue(shell, &scene, audio::Cue::Start);
+    if music == 0 {
+        audio::cue(shell, &scene, audio::Cue::Build);
+    }
     shell.visible_evolution = Some(scene);
     mark_runtime_snapshot_dirty(shell);
     Ok(true)
@@ -124,7 +212,7 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) ->
     let Some(mut scene) = shell.visible_evolution.take() else {
         return Ok(());
     };
-    if cancel && scene.frame < REVEAL {
+    if cancel && scene.frame < scene.reveal {
         let restored = if scene.in_battle {
             cancel_visible_battle_evolution(shell)?
         } else {
@@ -140,16 +228,16 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) ->
     let previous_phase = scene.visual_phase();
     scene.frame = scene.frame.saturating_add(ticks.min(4) as u16);
     for (frame, cue) in [
-        (BUILD, audio::Cue::Build),
-        (REVEAL, audio::Cue::Reveal),
-        (CRY, audio::Cue::Cry),
-        (SUCCESS, audio::Cue::Success),
+        (scene.music, audio::Cue::Build),
+        (scene.reveal, audio::Cue::Reveal),
+        (scene.cry, audio::Cue::Cry),
+        (scene.success, audio::Cue::Success),
     ] {
         if previous < frame && frame <= scene.frame {
             audio::cue(shell, &scene, cue);
         }
     }
-    if previous < REVEAL && scene.frame >= REVEAL {
+    if previous < scene.reveal && scene.frame >= scene.reveal {
         // The existing settlement path owns subsequent text and move-learning.
         // Its generic cue is keyed by this same trigger, so discharge exactly
         // this pair here, not the next Pokémon's reward.
@@ -177,7 +265,7 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) ->
             record.accepted = true;
         }
     }
-    if scene.frame >= END {
+    if scene.frame >= scene.end {
         audio::cue(shell, &scene, audio::Cue::Return);
         if scene.in_battle {
             refresh_reward_battler(shell, &scene);
@@ -193,6 +281,48 @@ pub(super) fn advance(shell: &mut BevyRuntimeShell, ticks: u32, cancel: bool) ->
         }
     }
     Ok(())
+}
+
+// A live trainer snapshot refreshed after a move decision can already contain
+// the committed evolution. Project only that slot back to its post-level,
+// pre-evolution Pokémon. Never overwrite the earlier HP or EXP scenes.
+pub(super) fn retain_original_forms(shell: &mut BevyRuntimeShell) {
+    for record in &shell.battle_evolution_cancellations {
+        if record.accepted {
+            continue;
+        }
+        let (Some(source), Some(target)) = (
+            &record.report.cancel_snapshot,
+            &record.report.target_species,
+        ) else {
+            continue;
+        };
+        for retained in shell
+            .battle_message_scene
+            .iter_mut()
+            .chain(&mut shell.battle_message_scenes)
+        {
+            replace_form(retained, record.party_index, target, source);
+        }
+    }
+}
+
+fn replace_form(
+    scene: &mut Arc<RuntimeShellSnapshot>,
+    index: usize,
+    expected: &str,
+    pokemon: &crate::core::models::Pokemon,
+) {
+    if let Some(position) = scene
+        .party
+        .slots
+        .iter()
+        .position(|slot| slot.index == index && slot.pokemon.species.id == expected)
+    {
+        Arc::make_mut(scene).party.slots[position]
+            .pokemon
+            .clone_from(pokemon);
+    }
 }
 
 // The battle backdrop, enemy, and reward text are intentionally retained
@@ -227,14 +357,7 @@ fn refresh_reward_battler(shell: &mut BevyRuntimeShell, scene: &Scene) {
         .iter_mut()
         .chain(shell.battle_message_scenes.iter_mut())
     {
-        if let Some(slot) = Arc::make_mut(retained)
-            .party
-            .slots
-            .iter_mut()
-            .find(|slot| slot.index == index && slot.pokemon.species.id == scene.source)
-        {
-            slot.pokemon.clone_from(&pokemon);
-        }
+        replace_form(retained, index, &scene.source, &pokemon);
     }
 }
 
@@ -255,22 +378,11 @@ pub(super) fn render(
         species,
         PokemonSpriteSide::Front,
         scene.shiny,
-        0,
+        scene.front_frame(),
         images,
     )
     .with_context(|| format!("evolution front sprite {species}"))?;
     stage::draw(commands, scene, &mut art.evolution_stage, images);
-    // The frame is the pack's original square at 1:1 LCD pixels. A short
-    // two-pixel rise accompanies the new cry without resampling the art.
-    let lift = if scene.reduced_motion {
-        0.0
-    } else {
-        match scene.frame.saturating_sub(CRY) {
-            4..=7 | 20..=23 => 4.0,
-            8..=19 => 8.0,
-            _ => 0.0,
-        }
-    };
     commands.spawn((
         Sprite {
             image: picture.handle,
@@ -282,7 +394,7 @@ pub(super) fn render(
             },
             ..default()
         },
-        Transform::from_xyz(0.0, 96.0 + lift, 7.1),
+        Transform::from_xyz(0.0, 96.0, 7.1),
         FieldCommandMarker,
     ));
     spawn_scene_dialog_text_box(commands, art, &shell.asset_root, images, 7.2);
@@ -293,12 +405,12 @@ pub(super) fn render(
         &scene.nickname
     };
     let first;
-    let lines = if scene.frame < LEAD {
+    let lines = if scene.frame < scene.lead() {
         first = format!("What? {name}");
         [first.as_str(), "is evolving!"]
-    } else if scene.frame < REVEAL {
+    } else if scene.frame < scene.reveal {
         [name.as_str(), "Press B to stop"]
-    } else if scene.frame < SUCCESS {
+    } else if scene.frame < scene.success {
         ["", ""]
     } else {
         first = format!("{species}!");
@@ -318,7 +430,14 @@ pub(super) fn render(
 }
 
 #[test]
-fn silhouette_pairs_land_exactly_at_reveal() {
-    assert_eq!(LEAD + 2 * PAIRS.iter().sum::<u16>(), REVEAL);
-    assert!(PAIRS.windows(2).all(|pair| pair[0] > pair[1]));
+fn crystal_evolution_flashes_then_holds_the_new_form() {
+    assert!(!target_flash(13));
+    assert!(target_flash(14));
+    assert!(!target_flash(18));
+    assert_eq!(
+        (0..FLASHES).filter(|&tick| target_flash(tick)).count(),
+        28 * 4
+    );
+    assert!(!target_flash(FLASHES - 1));
+    assert!(target_flash(FLASHES));
 }
