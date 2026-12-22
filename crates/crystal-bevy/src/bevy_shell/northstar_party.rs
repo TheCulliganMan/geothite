@@ -4,9 +4,11 @@ use anyhow::{Context, Result};
 use crystal_runtime::RuntimePartySlotSnapshot;
 
 use super::super::{
-    BevyRuntimeShell, PartyAction, RuntimeShellSnapshot, battle_move_display_name, battle_move_learning,
-    can_view_party_moves, item_display_name, keepsakes_tactics, normalize_boot_text, northstar_postcard,
-    party_action_label, source_type_display_name, strict_readonly_cursor_index, visible_party_actions,
+    BevyRuntimeShell, FieldPackTargetMode, PartyAction, RuntimeShellSnapshot,
+    active_visible_field_pack_pocket, battle_move_display_name, battle_move_learning,
+    can_view_party_moves, item_display_name, keepsakes_tactics, normalize_boot_text,
+    northstar_postcard, party_action_label, selected_field_pack_item_id_from_snapshot,
+    source_type_display_name, strict_readonly_cursor_index, visible_party_actions,
     wrap_boot_text_for_box,
 };
 use super::{
@@ -19,6 +21,14 @@ pub(in crate::bevy_shell) fn render(
     selected: usize,
 ) -> Result<Panel> {
     let slots = &snapshot.party.slots;
+    let gift = if shell.field_pack_target_mode == Some(FieldPackTargetMode::HeldItem) {
+        let pocket = active_visible_field_pack_pocket(shell);
+        let id = selected_field_pack_item_id_from_snapshot(snapshot, shell, &pocket)
+            .context("GIVE requires a selected Pack item")?;
+        Some(item_display_name(snapshot, &id))
+    } else {
+        None
+    };
     let moving = shell
         .party_switch_cursor
         .as_ref()
@@ -29,7 +39,7 @@ pub(in crate::bevy_shell) fn render(
         &mut panel,
         slots,
         selected,
-        None,
+        gift.as_deref(),
         None,
         Mode::Field { moving },
     );
@@ -87,7 +97,12 @@ pub(in crate::bevy_shell) fn render(
         } else {
             panel.label(5, 120, "RETURN TO FIELD", SKY);
         }
-        choice(&mut panel, 119, "CANCEL", selected == slots.len());
+        // The Pack cursor cycles through members only. B returns to the list.
+        if gift.is_some() {
+            confirm = "GIVE";
+        } else {
+            choice(&mut panel, 119, "CANCEL", selected == slots.len());
+        }
     }
     button(&mut panel, 5, "A", confirm, MINT);
     button(&mut panel, 64, "B", "BACK", SKY);

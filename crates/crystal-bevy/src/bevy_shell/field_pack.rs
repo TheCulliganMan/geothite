@@ -509,6 +509,30 @@ fn selected_party_action_subject(
         .unwrap_or_else(|| "INVALID PARTY".to_string())
 }
 
+// Party → GIVE pins a party index before opening the Pack. Pack → GIVE
+// instead leaves the recipient under the party cursor during confirmation.
+fn held_item_swap_details<'a>(
+    snapshot: &'a RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+) -> Result<(&'a str, String)> {
+    let slot = if let Some(index) = shell.party_held_item_give_target {
+        snapshot
+            .party
+            .slots
+            .iter()
+            .find(|slot| slot.index == index)
+            .with_context(|| format!("held-item swap target {index} is not in the party"))?
+    } else {
+        selected_party_slot_snapshot(snapshot, shell.party_cursor)?
+    };
+    let held = slot
+        .pokemon
+        .item
+        .as_deref()
+        .context("held-item swap target is no longer holding an item")?;
+    Ok((&slot.pokemon.nickname, item_display_name(snapshot, held)))
+}
+
 fn selected_party_held_item_label(
     snapshot: &RuntimeShellSnapshot,
     runtime_shell: &BevyRuntimeShell,

@@ -131,7 +131,7 @@ pub(super) fn render(
         &mut panel,
         slots,
         selected,
-        target.as_ref(),
+        target.as_ref().map(|target| target.item),
         matchup,
         Mode::Battle { partner },
     );
@@ -191,7 +191,7 @@ fn roster(
     panel: &mut Panel,
     slots: &[RuntimePartySlotSnapshot],
     selected: usize,
-    target: Option<&Target<'_>>,
+    target: Option<&str>,
     matchup: Option<&switch::Preview>,
     mode: Mode,
 ) {
@@ -202,8 +202,8 @@ fn roster(
     panel.rect(9, 8, 3, 3, PAPER);
     let title = target.map_or_else(
         || "PARTY".to_owned(),
-        |t| {
-            normalize_boot_text(t.item)
+        |item| {
+            normalize_boot_text(item)
                 .replace('_', " ")
                 .to_uppercase()
                 .chars()
@@ -258,6 +258,8 @@ fn roster(
             &preview.coverage,
             if preview.fatal { CORAL } else { PAPER },
         );
+    } else if target.is_some() && matches!(mode, Mode::Field { .. }) {
+        panel.label(103, 6, "GIVE TO?", MINT);
     } else {
         panel.label(103, 6, &format!("{ready}/{} READY", slots.len()), MINT);
     }

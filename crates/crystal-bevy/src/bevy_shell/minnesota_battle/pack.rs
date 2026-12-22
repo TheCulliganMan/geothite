@@ -4,9 +4,10 @@ use anyhow::{Context, Result};
 use crystal_runtime::{RuntimeItemCatalogSnapshot, RuntimeShellSnapshot};
 
 use super::super::{
-    BevyRuntimeShell, FieldPackPocket, capture_art, keepsakes_tactics, normalize_boot_text,
-    northstar_postcard, northstar_shop, source_type_display_name, strict_readonly_cursor_index,
-    visible_field_pack_action_label, visible_selected_pack_item_actions, wrap_boot_text_for_box,
+    BevyRuntimeShell, FieldPackPocket, capture_art, held_item_swap_details, keepsakes_tactics,
+    normalize_boot_text, northstar_postcard, northstar_shop, source_type_display_name,
+    strict_readonly_cursor_index, visible_field_pack_action_label, visible_selected_pack_item_actions,
+    wrap_boot_text_for_box,
 };
 use super::{CORAL, EDGE, GOLD, Ink, LAKE, MINT, NIGHT, PAPER, Panel, SKY, SLATE, SUN, pack_art};
 
@@ -33,7 +34,7 @@ pub(in crate::bevy_shell) fn render(
     mode: Mode<'_>,
 ) -> Result<Panel> {
     let in_battle = matches!(mode, Mode::Battle(_));
-    let giving = !in_battle && shell.party_held_item_give_target.is_some();
+    let from_party = !in_battle && shell.party_held_item_give_target.is_some();
     let (index, heading, accent) = match pocket {
         FieldPackPocket::Items => (0, "ITEMS", MINT),
         FieldPackPocket::Balls => (1, "BALLS", CORAL),
@@ -69,7 +70,7 @@ pub(in crate::bevy_shell) fn render(
         Vec::new()
     };
     let toss = shell.pack_toss.as_ref().filter(|_| !in_battle);
-    let swap = giving && shell.held_item_swap_prompt;
+    let swap = !in_battle && shell.held_item_swap_prompt;
     let picking = !actions.is_empty() || toss.is_some() || swap;
     let mut title = String::new();
     let mut details = String::new();
@@ -103,7 +104,7 @@ pub(in crate::bevy_shell) fn render(
         let usable = if in_battle {
             item.battle_usable
         } else {
-            !giving || can_give
+            !from_party || can_give
         };
         row(
             &mut panel,
@@ -133,7 +134,7 @@ pub(in crate::bevy_shell) fn render(
         .into();
         details = match mode {
             Mode::Battle(_) => "RETURN TO BATTLE COMMANDS.",
-            Mode::Field if giving => "RETURN TO YOUR PARTY.",
+            Mode::Field if from_party => "RETURN TO YOUR PARTY.",
             Mode::Field => "PUT AWAY THE PACK.",
         }
         .into();
@@ -151,16 +152,11 @@ pub(in crate::bevy_shell) fn render(
             panel.label(5, 75, &format!("×{}", toss.quantity), GOLD);
         }
     } else if swap {
-        let old = snapshot
-            .party
-            .slots
-            .iter()
-            .find(|slot| Some(slot.index) == shell.party_held_item_give_target)
-            .and_then(|slot| slot.pokemon.item.as_deref())
-            .context("missing held item to exchange")?;
+        let (name, old) = held_item_swap_details(snapshot, shell)?;
         details = format!(
-            "REPLACE THE HELD ITEM?\n{}",
-            display(&super::super::item_display_name(snapshot, old))
+            "{} IS HOLDING\n{}.\nSWITCH ITEMS?",
+            clipped(&name.to_uppercase(), 14),
+            clipped(&display(&old), 24),
         );
         confirm(&mut panel, snapshot, shell)?;
     } else if picking {
