@@ -5,6 +5,12 @@ use anyhow::{Context, Result};
 
 use super::{Collection, Interior};
 
+enum Display {
+    Goods([&'static str; 3]),
+    FlowerBench,
+    CoffeeBar,
+}
+
 pub(super) fn furnish(
     art: &'static Collection,
     map: &str,
@@ -75,42 +81,36 @@ pub(super) fn furnish(
 
     // One specialty sign and one run of merchandise per shop. Leave work
     // space between the goods instead of a solid line of unrelated objects.
-    let (sign, stock) = match map {
+    let (sign, display) = match map {
+        "MnStPaulFairGardenStand" => ("studyTulipBud", Display::FlowerBench),
+        "MnStPaulLowertownCafe" => ("studyShelfTea", Display::CoffeeBar),
         "MnStPaulFairBerrySnack" => (
             "studyStrawberry",
-            ["storeHarvest", "storePreserves", "storeFlasks"],
+            Display::Goods(["storeHarvest", "storePreserves", "storeFlasks"]),
         ),
         "MnStPaulFairFestivalMail" => (
             "studyLetterSeal",
-            ["storeLetters", "storeWriting", "storePack"],
+            Display::Goods(["storeLetters", "storeWriting", "storePack"]),
         ),
         "MnStPaulFairFoodHall" => (
             "studyPicnicBasket",
-            ["storeBread", "storeHarvest", "storeFlasks"],
-        ),
-        "MnStPaulFairGardenStand" => (
-            "studyTulipBud",
-            ["storeFlowers", "storeSprig", "storeHarvest"],
-        ),
-        "MnStPaulLowertownCafe" => (
-            "studyShelfTea",
-            ["storeFlasks", "storeBread", "storePreserves"],
+            Display::Goods(["storeBread", "storeHarvest", "storeFlasks"]),
         ),
         "MnStPaulLowertownCrafts" => (
             "studySpoolThread",
-            ["storeRolls", "storeChest", "storePack"],
+            Display::Goods(["storeRolls", "storeChest", "storePack"]),
         ),
         "MnStPaulMart" => (
             "studyCabinetKey",
-            ["storePack", "storeFlasks", "storeChest"],
+            Display::Goods(["storePack", "storeFlasks", "storeChest"]),
         ),
         "MnStPaulRiversideSupplies" => (
             "studyHarborSloop",
-            ["storeLantern", "storePack", "storeRolls"],
+            Display::Goods(["storeLantern", "storePack", "storeRolls"]),
         ),
         "MnStPaulWestSeventhBakery" => (
             "studyBakersLoaf",
-            ["storeBread", "storePreserves", "storeBread"],
+            Display::Goods(["storeBread", "storePreserves", "storeBread"]),
         ),
         _ => return Ok(()),
     };
@@ -134,30 +134,79 @@ pub(super) fn furnish(
             "cityView4x0D",
         ]
     };
+    let garden = matches!(display, Display::FlowerBench);
+    let finish = if garden {
+        "timberOrchard"
+    } else {
+        "timberPrint"
+    };
     for (i, name) in window.into_iter().enumerate() {
-        set(4 + i, 0, name, "timberPrint")?;
+        set(4 + i, 0, name, finish)?;
     }
     set(8, 0, sign, palette)?;
-    set(9, 0, "chandelierNW", palette)?;
-    set(10, 0, "chandelierNE", palette)?;
+    if garden {
+        set(9, 0, "woodView2x0A", finish)?;
+        set(10, 0, "woodView2x0B", finish)?;
+    } else {
+        set(9, 0, "chandelierNW", palette)?;
+        set(10, 0, "chandelierNE", palette)?;
+    }
     // Enclose part of the back stock, leaving the featured goods in
     // open bays. The till and all three projecting counters stay visible.
-    for (x, y) in [(0, 1), (4, 1), (8, 1), (0, 5), (4, 5), (6, 5), (8, 5)] {
+    for (x, y) in [(0, 1), (4, 1), (8, 1), (0, 5)] {
         set(x, y, "marketBaseL", "timberOrchard")?;
         set(x + 1, y, "marketBaseR", "timberOrchard")?;
     }
-    for (i, name) in [
-        stock[0],
-        "storeClear",
-        stock[1],
-        stock[2],
-        "storeClear",
-        "storeSprig",
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        set(4 + i, 4, name, "generalStore")?;
+    // Both rows of the island are solid. Keep the cashier aisle at x=3
+    // and the crosswalk at x=10 clear all the way to the back wall.
+    match display {
+        Display::FlowerBench => {
+            set(0, 4, "storeFlowers", "generalStore")?;
+            set(1, 4, "storeSprig", "generalStore")?;
+            // Tall terracotta pots frame the lower, slatted flower bench.
+            for (x, crown, pot) in [
+                (4, "gardenFrond", "gardenUrn"),
+                (9, "gardenFrondR", "gardenUrnR"),
+            ] {
+                set(x, 4, crown, "marketOak")?;
+                set(x, 5, pot, "marketOak")?;
+            }
+            let flowers = [
+                "troughpotrose",
+                "troughpotdaisy",
+                "troughpotiris",
+                "troughpotleaf",
+            ];
+            for (i, name) in flowers.into_iter().enumerate() {
+                set(5 + i, 4, name, "timberOrchard")?;
+                set(5 + i, 5, "gardenPlanter", "marketOak")?;
+            }
+        }
+        Display::CoffeeBar => {
+            // Order at the ticket pad by the till. Three stools tuck
+            // under the bar on the south face of the original shelving.
+            set(2, 3, "cafeOrder", "marketOak")?;
+            set(0, 4, "storeBread", "generalStore")?;
+            set(1, 4, "cafeCup", "marketOak")?;
+            for x in [4, 6, 8] {
+                let drink = if x == 6 { "storeClear" } else { "cafeCup" };
+                let plate = if x == 4 { "storeClear" } else { "storeBread" };
+                set(x, 4, drink, "marketOak")?;
+                set(x + 1, 4, plate, "generalStore")?;
+                set(x, 5, "cafeStool", "marketOak")?;
+                set(x + 1, 5, "cafeApron", "marketOak")?;
+            }
+        }
+        Display::Goods([a, b, c]) => {
+            let stock = [a, "storeClear", b, c, "storeClear", "storeSprig"];
+            for (i, name) in stock.into_iter().enumerate() {
+                set(4 + i, 4, name, "generalStore")?;
+            }
+            for x in [4, 6, 8] {
+                set(x, 5, "marketBaseL", "timberOrchard")?;
+                set(x + 1, 5, "marketBaseR", "timberOrchard")?;
+            }
+        }
     }
     Ok(())
 }

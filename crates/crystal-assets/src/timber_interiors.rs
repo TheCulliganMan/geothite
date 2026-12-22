@@ -219,6 +219,8 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-depot.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-shops.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
         ] {
             let public: PublicRooms = serde_json::from_str(plan)?;

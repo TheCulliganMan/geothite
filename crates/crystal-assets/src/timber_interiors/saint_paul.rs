@@ -56,6 +56,8 @@ pub(super) fn furnish(
             "storeEnd" | "storeClear" | "storeWriting" | "storeChime" | "storeCounter"
             | "capitolFern" => "generalStore",
             "domeView4x0A" | "domeView4x0B" | "domeView4x0C" | "domeView4x0D" => "timberPrint",
+            "depotBoardL" | "depotClockL" | "depotClockR" | "depotBoardR" | "depotWingL"
+            | "depotEngineL" | "depotEngineR" | "depotWingR" => "unionDepot",
             _ => "capitolWalnut",
         };
         if let Some(existing) = cell {
@@ -154,6 +156,17 @@ fn depot(block: u16, x: usize, y: usize) -> Option<&'static str> {
     // garden, post boxes and timetable retain their own art. Only the north
     // edge of each waiting bench stops a step. Keep the aisle below it clear.
     Some(match (block, x, y) {
+        // The freestanding station clock occupies the four solid squares
+        // behind the long bench. Leave both routes to the conductor clear.
+        (0x5f, 14, 12) => "depotBoardL",
+        (0x5f, 15, 12) => "depotClockL",
+        (0x5f, 16, 12) => "depotClockR",
+        (0x5f, 17, 12) => "depotBoardR",
+        // Inlaid wings and a locomotive on the approach, below the actors.
+        (0x5e, 14, 16) => "depotWingL",
+        (0x5e, 15, 16) => "depotEngineL",
+        (0x5e, 16, 16) => "depotEngineR",
+        (0x5e, 17, 16) => "depotWingR",
         (0x60, 10 | 14 | 18, 14 | 18) => "depotSeatL",
         (0x60, 13 | 17 | 21, 14 | 18) => "depotSeatR",
         (0x60, _, 14 | 18) => "depotSeat",
