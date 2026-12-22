@@ -21,10 +21,27 @@ test('world guide requires all rendered rooms and verified release identity', as
     maps:[view('winona','MnWinona',[{to:'room-mnwinonahouse'}]),view('room-mnwinonahouse','MnWinonaHouse',[{to:'winona'}])]};
   const room=(id,view)=>({id,view,objects:[{}],dialogue:{greeting:'Hi'},scripts:{},triggers:[],doors:[]});
   const audit={...identity,maps:[room('MnWinona','winona'),room('MnWinonaHouse','room-mnwinonahouse')],coverage:{mapSections:2,objects:2,dialogueLabels:2,scripts:0,storySteps:0,triggers:0,doors:0}};
-  await write('manifest.json',manifest);
-  await write('trainers.json',{...identity,portraitSha256:sha('trainer-portraits.png'),teamSha256:sha('trainer-teams.png')});
+  for (let route=1; route<=20; ++route) {
+    const id='route-'+route, map='MnR'+route;
+    manifest.maps.push({...view(id,map,[]),route});
+    audit.maps.push(room(map,id));
+    for (const name of ['mapSections','objects','dialogueLabels']) audit.coverage[name]++;
+    for (const file of [id+'-day.png',id+'-night.png']) await write(file,file);
+  }
+  audit.maps[2].objects=[{script:'Brook',kind:'OBJECTTYPE_TRAINER',x:40,y:25}];
+  const trainers={...identity,portraitSha256:sha('trainer-portraits.png'),teamSha256:sha('trainer-teams.png'),
+    portraits:['youngster'],dex:{NIBBIN:{}},posts:[
+      {id:'brook',object:'Brook',portrait:'youngster',section:'MnR1',view:'route-1',x:40,y:25,
+       teams:[{members:[{species:'NIBBIN',low:2,high:2}]}]}]};
+  await write('trainers.json',trainers);
   await write('world-audit.json',audit);
-  assert.equal((await verifyWorldGuide(root,plan,source)).length,9);
+  await write('manifest.json',{...manifest,maps:manifest.maps.slice(0,-1)});
+  await assert.rejects(verifyWorldGuide(root,plan,source),/Missing numbered route 20/);
+  await write('manifest.json',manifest);
+  await write('trainers.json',{...trainers,posts:[{...trainers.posts[0],x:3}]});
+  await assert.rejects(verifyWorldGuide(root,plan,source),/Unmatched world trainer/);
+  await write('trainers.json',trainers);
+  assert.equal((await verifyWorldGuide(root,plan,source)).length,49);
   await assert.rejects(verifyWorldGuide(root,plan,'b'.repeat(40)),/source and pack/);
   await write('world-audit.json',{...audit,maps:audit.maps.slice(0,1)});
   await assert.rejects(verifyWorldGuide(root,plan,source),/Incomplete/);

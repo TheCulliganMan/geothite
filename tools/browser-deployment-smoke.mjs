@@ -84,6 +84,30 @@ async function readTitle(frame) {
 
 const unversioned = /\/crystal-bevy(?:-webgpu)?\.js(?:\?.*)?$/;
 
+// Enter through the public shell. Never confirm a game choice or touch a save.
+async function checkGuide(page) {
+  await page.locator('nav [data-section=maps]').click();
+  const guide = page.frameLocator('iframe[data-section=maps]');
+  await guide.locator('#browse').click();
+  const routes = guide.locator('#groups a[data-map^="route-"]');
+  assert.equal(await routes.count(), 20);
+  await guide.locator('#groups a[data-map="route-1"]').click();
+  await guide.locator('#scene:not([hidden]) #art[src="route-1-day.png"]').waitFor();
+  await guide.locator('#trainers').click();
+  await guide.locator('#opponents button').filter({hasText: 'Brook'}).click();
+  const reveal = guide.locator('#trainer-card .reveal');
+  assert.equal(await reveal.getAttribute('aria-expanded'), 'false');
+  await reveal.click();
+  await guide.locator('#trainer-card .member').first().waitFor();
+  await page.waitForURL(url => url.hash.includes('trainer=MN_R01_T01'));
+  const team = await guide.locator('#trainer-card .member').allInnerTexts();
+  assert.ok(team.length && team.every(member => /Lv\. \d+/.test(member)));
+  const hash = new URL(page.url()).hash;
+  await page.locator('nav [data-section=play]').click();
+  await page.locator('iframe[data-section=play]:visible').waitFor();
+  return { hash, team };
+}
+
 async function check(page, base, record, result) {
   const responses = new Set();
   const required = new Map();
@@ -158,7 +182,10 @@ async function check(page, base, record, result) {
   await Promise.all(digests);
   await session.detach();
   assert.deepEqual([...required.keys()], []);
-  for (const path of ['/', '/player.html']) {
+  result.guide = await checkGuide(page);
+  const player = await page.waitForSelector('iframe[data-section=play]:visible');
+  assert.equal(await player.contentFrame(), frame);
+  for (const path of ['/', '/player.html', '/explorer/index.html']) {
     const headers = documents.get(path);
     const policy = headers?.['content-security-policy'] ?? '';
     assert.match(policy, /default-src 'none'/);
