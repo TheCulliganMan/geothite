@@ -6,7 +6,7 @@ can also show a lazy gallery. A link such as
 `/#maps?map=route-11&time=night&pins=off` opens the full route. Copy link
 preserves a zoomed view in walk-tile coordinates.
 
-The initial set contains 57 views from the hosted Minnesota pack. Routes
+Outdoor composite views begin with the 57 original views. Every additional runtime-linked room is captured and linked through its doors; the map audit reports actual coverage. Routes
 1–20 join 53 sections. The remaining views cover 18 towns and 37 sections
 of trails and waterways. The top rail follows the main badge journey from Winona to Ely, then covers every mapped detour and later region. The old Explorer links redirect into the same app.
 
@@ -35,8 +35,7 @@ ranger admission. No player files are loaded or written.
 The manifest records the renderer revision, external pack digest, capture
 builds, output hashes, dimensions and section origins. For a partial refresh
 with the same renderer and pack, set `NORTHSTAR_MAP_ONLY=route-4,route-5`.
-Use an empty output directory. Copy the new PNGs and manifest together
-into `web-client/explorer/` after visual review.
+Use an empty output directory. Keep the generated PNGs, manifest and audit data together in the external build directory. Production Docker regenerates these from the accepted source and hosted archive, and the site stager rejects mismatched or incomplete output.
 
 When the pack changes, update section bounds and offsets from the map
 attributes and connections. Update exits and landmarks from the corresponding
@@ -83,8 +82,7 @@ cargo run --locked --offline -p crystal-bevy --no-default-features \
   --features standalone,fullscreen-scaling --example export_overworld_guide
 ```
 
-Only `trainers.json`, `trainer-portraits.png` and `trainer-teams.png` go
-into `web-client/explorer/`. Keep `guide-coverage.json` as a local receipt.
+The production staging process takes the generated trainer files, world audit and map images from the native export directory. Keep `guide-coverage.json` outside the public site.
 The exporter compares source IDs, classes and names against the pack after
 applying the runtime map and trainer changes,
 matches every outdoor trainer object to a post and compares ordered party
@@ -101,7 +99,5 @@ level 30 and Josie's later appearances. Teams require a separate action.
 Neither reveal state travels in a shared link. The badge selector follows
 the Journal and can distinguish the two journeys through Route 4.
 
-This edition covers exterior trainers, Josie's six outdoor battle stops and
-the eight Gym Leaders at their entrance doors. It excludes other interior
-trainers. Reserve claims that a particular road battle is unavoidable for
+The NPC and story audit indexes map-local actors, interactions, authored text and semantic story dependencies. Dynamic text and branch destinations are labelled rather than invented. Reserve claims that a particular road battle is unavoidable for
 a reviewed route and collision analysis.

@@ -6,7 +6,7 @@ import { createReadStream } from 'node:fs';
 import { lstat, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import { createGunzip } from 'node:zlib';
-import { playerAssets, shellAssets } from './stage-northstar-client.mjs';
+import { playerAssets, shellAssets, verifyWorldGuide } from './stage-northstar-client.mjs';
 
 export const release = JSON.parse(await readFile(new URL('./northstar-release.json', import.meta.url)));
 const { desktop } = release;
@@ -142,6 +142,7 @@ async function publicFiles(root) {
 async function checkBrowserAssets(root, home, player) {
   const allowed = new Set([
     ...playerAssets, ...shellAssets,
+    ...(await verifyWorldGuide(join(root,'explorer'), release, process.env.CRYSTAL_SOURCE_COMMIT)).map(file => 'explorer/'+file),
     'index.html', 'player.html', 'renderer-bundles.json', 'apple-touch-icon.png', 'favicon.ico',
     'northstar/index.html', 'northstar/icon.svg', 'northstar/minnesota.mp4',
     'northstar/sounds/index.html', 'tui/index.html', 'pokedex/index.html',

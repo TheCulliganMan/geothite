@@ -1,8 +1,9 @@
 // Explicit production inputs. A new file under web-client must not become
 // public simply because its name ends in .js or .css.
-import { copyFile, lstat, mkdir } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 
 export const playerAssets = [
   'asset-progress.js', 'audio-unlock.js', 'audio-worker-client.js', 'browser-session.js',
@@ -28,18 +29,81 @@ const overworldMaps = [
 export const shellAssets = [
   'northstar/companion.css', 'northstar/home.css', 'northstar/home.js',
   'northstar/cry.js', 'northstar/sounds.js',
-  'explorer/index.html', 'explorer/explorer.css', 'explorer/explorer.js', 'explorer/manifest.json',
-  'explorer/guide.js', 'explorer/guide.css', 'explorer/trainers.json',
-  'explorer/trainer-portraits.png', 'explorer/trainer-teams.png',
+  'explorer/index.html', 'explorer/explorer.css', 'explorer/explorer.js',
+  'explorer/guide.js', 'explorer/guide.css', 'explorer/world-audit.js',
+];
+const previewGuideAssets = [
+  'explorer/manifest.json', 'explorer/trainers.json', 'explorer/trainer-portraits.png', 'explorer/trainer-teams.png',
   ...overworldMaps.flatMap(id => [
     'explorer/' + id + '-day.png', 'explorer/' + id + '-night.png',
   ]),
 ];
 
-export async function stageClient(output, production) {
+// Only the deliberate native-export artifact types may enter production.
+// Every image is bound to the manifest, every index to the same release pack.
+export async function verifyWorldGuide(root, plan, expectedSource) {
+  const read = async file => {
+    const path = join(root, file);
+    const info = await lstat(path);
+    if (!info.isFile() || !info.size) throw new Error('Invalid world guide asset: ' + file);
+    return readFile(path);
+  };
+  const json = async file => JSON.parse(await read(file));
+  const digest = /^[a-f0-9]{64}$/;
+  const verifyHash = async (file, expected) => {
+    if (!digest.test(expected) || createHash('sha256').update(await read(file)).digest('hex') !== expected)
+      throw new Error('World guide asset hash mismatch: ' + file);
+  };
+  const manifest = await json('manifest.json');
+  const c = manifest.capture;
+  if (!/^[a-f0-9]{40}$/.test(c.source) || (expectedSource && c.source !== expectedSource)
+      || c.packSha256 !== plan.hosted || c.contentSha256 !== plan.content
+      || c.hostedVersion !== plan.version || c.hostedEdition !== plan.edition)
+    throw new Error('World guide does not match the staged release source and pack');
+  const files = ['manifest.json', 'trainers.json', 'world-audit.json', 'trainer-portraits.png', 'trainer-teams.png'];
+  const sections = new Map(), ids = new Set();
+  for (const view of manifest.maps) {
+    if (!/^[a-z0-9-]+$/.test(view.id) || ids.has(view.id)) throw new Error('Invalid or repeated world view');
+    ids.add(view.id);
+    for (const section of view.sections) {
+      if (sections.has(section.map)) throw new Error('Repeated world section ' + section.map);
+      sections.set(section.map, view.id);
+    }
+    for (const hour of ['day','night']) {
+      const expected = view.id + '-' + hour + '.png';
+      if (view[hour]?.file !== expected) throw new Error('Unexpected world image name');
+      await verifyHash(expected,view[hour].sha256);
+      files.push(expected);
+    }
+  }
+  for (const view of manifest.maps) for (const exit of view.exits)
+    if (!ids.has(exit.to)) throw new Error('Unmapped world exit: ' + exit.to);
+  const trainerIndex = await json('trainers.json'), audit = await json('world-audit.json');
+  for (const index of [trainerIndex,audit]) {
+    if (index.schema !== 1 || index.source !== c.source || index.packSha256 !== c.packSha256
+      || index.contentSha256 !== c.contentSha256 || index.edition !== c.hostedEdition || index.version !== c.hostedVersion)
+      throw new Error('Mixed world guide release');
+  }
+  await verifyHash('trainer-portraits.png', trainerIndex.portraitSha256);
+  await verifyHash('trainer-teams.png', trainerIndex.teamSha256);
+  const covered = new Set();
+  for (const room of audit.maps) {
+    if (covered.has(room.id) || sections.get(room.id) !== room.view) throw new Error('Invalid audit room ' + room.id);
+    covered.add(room.id);
+  }
+  if (covered.size !== sections.size || audit.coverage.mapSections !== covered.size
+    || audit.coverage.objects !== audit.maps.reduce((n,room)=>n+room.objects.length,0)
+    || audit.coverage.dialogueLabels !== audit.maps.reduce((n,room)=>n+Object.keys(room.dialogue).length,0))
+    throw new Error('Incomplete world audit');
+  return files;
+}
+
+export async function stageClient(output, production, guideDir = process.env.NORTHSTAR_MAP_DIR, plan) {
   await mkdir(join(output, 'northstar'), { recursive: true });
   await mkdir(join(output, 'explorer'), { recursive: true });
   const files = [...shellAssets];
+  if (!guideDir && production) throw new Error("Production requires the freshly exported NORTHSTAR_MAP_DIR");
+  if (!guideDir) files.push(...previewGuideAssets);
   if (production) {
     // A re-staged, versioned player already owns its JS and worker pair.
     if (!existsSync(join(output, 'renderer-bundles.json'))) {
@@ -48,6 +112,11 @@ export async function stageClient(output, production) {
   } else {
     // Local previews stage their own renderer, including optional 3D workers.
     files.push('audio-unlock.js');
+  }
+  if (guideDir) {
+    plan ??= JSON.parse(await readFile(new URL('./northstar-release.json', import.meta.url)));
+    for (const file of await verifyWorldGuide(guideDir,plan,process.env.NORTHSTAR_MAP_SOURCE))
+      await copyFile(join(guideDir,file),join(output,'explorer',file));
   }
   for (const file of files) {
     const source = new URL('../web-client/' + file, import.meta.url);

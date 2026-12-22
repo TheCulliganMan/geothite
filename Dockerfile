@@ -79,6 +79,37 @@ FROM scratch AS browser
 COPY --from=renderer /out/web/ /
 COPY --from=audio /out/web/ /
 
+# Native 2D audit assets come from the same source and hosted pack as the
+# release. BuildKit reuses the shared serialized Cargo cache, and the site
+# refuses a stale or missing manifest rather than silently reusing old maps.
+FROM workspace AS world-guide
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config libudev-dev libasound2-dev libx11-dev libxi-dev libxrandr-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=shared / ./
+COPY crates/offset-allocator ./crates/offset-allocator
+COPY crates/crystal-render-api ./crates/crystal-render-api
+COPY crates/crystal-runtime ./crates/crystal-runtime
+COPY crates/crystal-tui-view ./crates/crystal-tui-view
+COPY crates/crystal-bevy ./crates/crystal-bevy
+COPY crates/crystal-audio ./crates/crystal-audio
+COPY web-client/explorer/manifest.json ./web-client/explorer/manifest.json
+COPY tools/northstar-release.json ./tools/northstar-release.json
+ARG CRYSTAL_SOURCE_COMMIT
+RUN --mount=type=bind,from=game_content,target=/packs \
+    --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=cache,id=geothite-production,target=/source/rust/target,sharing=locked \
+    set -eu; \
+    : "${CRYSTAL_SOURCE_COMMIT:?Missing source commit}"; \
+    edition="$(sed -n 's/.*"edition": "\([^"]*\)".*/\1/p' tools/northstar-release.json)"; \
+    export MN_BADGE_TRAILS_PACK="/packs/$edition.hosted.crystalpack" \
+      NORTHSTAR_MAP_DIR=/out/world-guide NORTHSTAR_MAP_SOURCE="$CRYSTAL_SOURCE_COMMIT" RUST_MIN_STACK=67108864; \
+    mkdir -p "$NORTHSTAR_MAP_DIR"; \
+    docker-cargo test --locked --release -p crystal-bevy --lib --no-default-features --features standalone,fullscreen-scaling \
+      bevy_shell::tests::overworld_explorer::export_maps -- --exact --ignored; \
+    docker-cargo run --locked --release -p crystal-bevy --no-default-features --features standalone,fullscreen-scaling --example export_overworld_guide
+
 FROM node:24-bookworm-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 AS site
 WORKDIR /source
 COPY package.json package-lock.json ./
@@ -90,7 +121,9 @@ COPY tools/stage-northstar.sh tools/stage-northstar-*.mjs tools/clean-northstar-
     tools/northstar-policy.mjs ./tools/
 # Git for Windows may have checked the shell scripts out with CRLF.
 RUN sed -i 's/\r$//' tools/stage-northstar.sh tools/version-browser-bundle.sh
-ENV CRYSTAL_NORTHSTAR_RELEASE=1 \
+COPY --from=world-guide /out/world-guide /world-guide
+ENV NORTHSTAR_MAP_DIR=/world-guide \
+    CRYSTAL_NORTHSTAR_RELEASE=1 \
     CRYSTAL_NORTHSTAR_2D=1 \
     CRYSTAL_NORTHSTAR_DOWNLOADS=/content/downloads \
     CRYSTAL_NORTHSTAR_UPDATES=/content/downloads/updates
