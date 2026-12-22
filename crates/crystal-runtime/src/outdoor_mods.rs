@@ -3,6 +3,7 @@
 use crystal_assets::GameDataSet;
 
 mod approach_trainers;
+pub(crate) use approach_trainers::restore_posts;
 
 pub(super) fn apply(data: &mut GameDataSet) {
     approach_trainers::apply(data);

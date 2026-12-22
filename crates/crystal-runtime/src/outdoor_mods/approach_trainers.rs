@@ -2,15 +2,111 @@
 //! Keep their script IDs, defeat flags and optional detours intact.
 
 use crystal_assets::GameDataSet;
+use crystal_core::state::{BattleMemory, GameState, OverworldMemory};
+use crystal_core::world::session::{
+    object_event_initial_facing, raw_event_tile_to_runtime_tile_checked,
+};
 
 type Post = (u16, u16, &'static str, u16);
 
 pub(super) fn apply(data: &mut GameDataSet) {
+    visit_posts(|room, layout, blocks, edits| adjust(data, room, layout, blocks, edits));
+}
+
+// Continue restores both raw map objects and allocated object slots, even when
+// only the client changed and the external pack identity stayed the same.
+pub(crate) fn restore_posts(data: &GameDataSet, state: &mut GameState) {
+    if !matches!(state.battle, BattleMemory::Inactive) {
+        return;
+    }
+    let OverworldMemory::Active { map_name, tile, .. } = &state.overworld else {
+        return;
+    };
+    let Some(memory) = state.map_object_overrides.get_mut(map_name) else {
+        return;
+    };
+    let Some(map) = data.maps.get(map_name) else {
+        return;
+    };
+    if memory.following.is_some() || memory.object_structs.following_queued_step.is_some() {
+        return;
+    }
+    visit_posts(|room, _, _, edits| {
+        if room != map_name {
+            return;
+        }
+        for &(id, (x, y, _, _), (nx, ny, dir, radius)) in edits {
+            if (x, y) == (nx, ny) {
+                continue;
+            }
+            let Some(index) = map.objects.iter().position(|a| {
+                a.object_identifier.as_deref() == Some(id)
+                    && a.script == id
+                    && a.object_type == "OBJECTTYPE_TRAINER"
+                    && (a.x, a.y, a.radius) == (nx, ny, radius)
+                    && a.sightline_direction_override.as_deref() == Some(dir)
+            }) else {
+                continue;
+            };
+            let Some(raw) = memory.objects.get(id) else {
+                continue;
+            };
+            let (Some(old), Some(new)) = (
+                raw_event_tile_to_runtime_tile_checked(x, y),
+                raw_event_tile_to_runtime_tile_checked(nx, ny),
+            ) else {
+                continue;
+            };
+            // A player parked on the new post keeps this visit's placement.
+            // Fresh entry discards the roster. Never displace another actor.
+            if (raw.x, raw.y) != (x, y)
+                || *tile == new
+                || memory.objects.values().any(|o| (o.x, o.y) == (nx, ny))
+                || memory
+                    .object_structs
+                    .structs
+                    .iter()
+                    .any(|a| a.live_tile == new || a.last_tile == Some(new))
+            {
+                continue;
+            }
+            if let Some(slot) = memory
+                .object_structs
+                .structs
+                .iter_mut()
+                .find(|a| usize::from(a.map_object_index) == index + 1)
+            {
+                if slot.initial_tile != old
+                    || slot.live_tile != old
+                    || slot.step_duration.is_some()
+                    || slot.last_tile_occupied_remaining_frames != 0
+                    || slot.strength_moving
+                    || slot.sliding
+                    || slot.normal_following
+                    || slot.following_not_exact_leader_slot.is_some()
+                {
+                    continue;
+                }
+                slot.initial_tile = new;
+                slot.live_tile = new;
+                slot.last_tile = None;
+                slot.facing = object_event_initial_facing(&map.objects[index].spritemovedata);
+            }
+            if let Some(raw) = memory.objects.get_mut(id) {
+                raw.x = nx;
+                raw.y = ny;
+            }
+        }
+    });
+}
+
+fn visit_posts(
+    mut post: impl FnMut(&str, (u16, u16, usize), &[(usize, u16)], &[(&str, Post, Post)]),
+) {
     // Match the old actor and the blocks under the entire new sightline.
     // Keep one lane open after the win. The park has its own grass bypass
     // and the Fair and city invitations are authored separately.
-    adjust(
-        data,
+    post(
         "MnR01C00R00",
         (32, 20, 3),
         &[(404, 2), (372, 186), (340, 2), (397, 2)],
@@ -19,8 +115,7 @@ pub(super) fn apply(data: &mut GameDataSet) {
             ("MN_R01_T02", (25, 29, "RIGHT", 2), (27, 25, "UP", 1)),
         ],
     );
-    adjust(
-        data,
+    post(
         "MnR02C00R00",
         (30, 22, 3),
         &[(372, 157), (325, 128), (381, 49), (411, 155)],
@@ -30,8 +125,7 @@ pub(super) fn apply(data: &mut GameDataSet) {
             ("MN_R02_T03", (47, 37, "UP", 2), (43, 24, "DOWN", 3)),
         ],
     );
-    adjust(
-        data,
+    post(
         "MnR03C00R00",
         (24, 24, 3),
         &[
@@ -47,92 +141,79 @@ pub(super) fn apply(data: &mut GameDataSet) {
             ("MN_R03_T02", (15, 17, "RIGHT", 2), (15, 17, "RIGHT", 3)),
         ],
     );
-    adjust(
-        data,
+    post(
         "MnR03C00R01",
         (21, 8, 1),
         &[(18, 2)],
         &[("MN_R03_T01", (37, 1, "RIGHT", 1), (37, 1, "LEFT", 1))],
     );
-    adjust(
-        data,
+    post(
         "MnR05C00R01",
         (32, 24, 2),
         &[(582, 235)],
         &[("MN_R05_T01", (11, 37, "DOWN", 3), (12, 36, "RIGHT", 1))],
     );
-    adjust(
-        data,
+    post(
         "MnR05C00R00",
         (32, 24, 3),
         &[(648, 114), (647, 134)],
         &[("MN_R05_T03", (19, 33, "RIGHT", 2), (16, 40, "LEFT", 1))],
     );
-    adjust(
-        data,
+    post(
         "MnR06C00R01",
         (32, 20, 2),
         &[(332, 2), (300, 199), (268, 192)],
         &[("MN_R06_T01", (21, 21, "LEFT", 2), (25, 20, "UP", 3))],
     );
-    adjust(
-        data,
+    post(
         "MnR07C00R00",
         (32, 24, 4),
         &[(456, 242)],
         &[("MN_R07_T06", (13, 31, "RIGHT", 4), (16, 28, "RIGHT", 1))],
     );
-    adjust(
-        data,
+    post(
         "MnR08C00R01",
         (32, 24, 2),
         &[(554, 2), (553, 203)],
         &[("MN_R08_T01", (21, 37, "LEFT", 2), (20, 34, "LEFT", 2))],
     );
-    adjust(
-        data,
+    post(
         "MnR08C00R00",
         (32, 24, 3),
         &[(77, 1)],
         &[("MN_R08_T07", (27, 17, "RIGHT", 2), (27, 5, "UP", 1))],
     );
-    adjust(
-        data,
+    post(
         "MnR09C00R00",
         (32, 24, 3),
         &[(692, 1)],
         &[("MN_R09_T03", (41, 37, "RIGHT", 3), (41, 42, "DOWN", 1))],
     );
-    adjust(
-        data,
+    post(
         "MnR10C00R00",
         (32, 20, 4),
         &[(358, 134), (357, 134)],
         &[("MN_R10_T02", (15, 25, "LEFT", 3), (12, 22, "LEFT", 1))],
     );
-    adjust(
-        data,
+    post(
         "MnR11C00R02",
         (32, 24, 3),
         &[(593, 1), (594, 229)],
         &[("MN_R11_T01", (35, 23, "LEFT", 3), (34, 37, "RIGHT", 3))],
     );
-    adjust(
-        data,
+    post(
         "MnR11C00R01",
         (32, 24, 5),
         &[(48, 229), (49, 2)],
         &[("MN_R11_T07", (33, 3, "LEFT", 1), (32, 2, "RIGHT", 3))],
     );
-    adjust(
-        data,
+    post(
         "MnR12C00R01",
         (32, 8, 2),
         &[(61, 60), (93, 60), (125, 60)],
         &[("MN_R12_T01", (55, 1, "UP", 1), (59, 3, "DOWN", 3))],
     );
-    adjust(
-        data,
+    post(
         "MnR13C00R00",
         (32, 24, 3),
         &[(649, 136), (650, 131)],
@@ -241,6 +322,120 @@ mod tests {
                     "{room} ({x},{y})"
                 );
             }
+        }
+        Ok(())
+    }
+    // Reconstruct the pre-relocation 268b09db placement on the same Headwaters pack.
+    // Only the fixture owns the runtime while the previous post is installed.
+    #[test]
+    #[ignore = "requires the original Headwaters MN_APPROACH_PACK"]
+    fn continue_keeps_road_progress_at_the_new_post() -> Result<()> {
+        use crate::{CrystalRuntime, RuntimeGameShell};
+        use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+        use crystal_core::input::GameButton;
+        use crystal_core::systems::map_context::sync_state_object_overrides;
+        use std::sync::Arc;
+
+        const ROAD: &str = "MnR01C00R00";
+        const ID: &str = "MN_R01_T01";
+        let path = std::env::var_os("MN_APPROACH_PACK").context("Headwaters pack path")?;
+        let root = AssetRoot::new_temporary_in(std::env::temp_dir())?;
+        let mut runtime = CrystalRuntime::from_loaded_compiled_pack(
+            &root,
+            read_loaded_verified_compiled_game_pack(path)?,
+        )?;
+        let old = TilePosition::new(45, 27);
+        let new = TilePosition::new(40, 25);
+        let map = Arc::get_mut(&mut runtime.data)
+            .context("fixture catalog shared")?
+            .maps
+            .get_mut(ROAD)
+            .context("road")?;
+        let index = map
+            .objects
+            .iter()
+            .position(|a| a.script == ID)
+            .context("trainer")?;
+        let flag = map.trainer_scripts[ID].event_flag.clone();
+        let actor = &mut map.objects[index];
+        assert_eq!((actor.x, actor.y, actor.radius), (40, 25, 5));
+        (actor.x, actor.y, actor.radius) = (45, 27, 4);
+        let mut game = RuntimeGameShell::new_game_at_runtime_tile(
+            root.clone(),
+            runtime.clone(),
+            runtime.title_new_game_spawn_identifier()?,
+            ROAD,
+            41,
+            24,
+        )?;
+        let (state, world) = game.session_mut().state_and_overworld_mut();
+        sync_state_object_overrides(state, world)?;
+        let original = state.clone();
+        drop(game);
+        let actor = &mut Arc::get_mut(&mut runtime.data)
+            .context("fixture catalog shared")?
+            .maps
+            .get_mut(ROAD)
+            .context("road")?
+            .objects[index];
+        (actor.x, actor.y, actor.radius) = (40, 25, 5);
+
+        // The uncorrected snapshot wins over the new map and misses the crossing.
+        let mut stale = runtime.resume_overworld_session(&root, original.clone())?;
+        assert_eq!(stale.overworld().object_runtime_tile_by_id(ID)?, old);
+        for _ in 0..24 {
+            let frame = stale.apply_buttons(&runtime, &root, [GameButton::Left])?;
+            assert!(frame.trainer_sight.is_none());
+            if stale.overworld().player.tile.x == 40 {
+                break;
+            }
+        }
+        assert_eq!(stale.overworld().player.tile, TilePosition::new(40, 24));
+
+        for defeated in [false, true] {
+            let mut saved = original.clone();
+            saved.flags.set_event_flag(&flag, defeated)?;
+            let slot = root
+                .repository_root
+                .join(format!("road-{defeated}.crystalsave"));
+            runtime.save_game(&slot, saved)?;
+            let mut continued =
+                RuntimeGameShell::resume_from_save(root.clone(), runtime.clone(), slot)?;
+            let session = continued.session_mut();
+            let memory = &session.state().map_object_overrides[ROAD];
+            let raw = &memory.objects[ID];
+            assert_eq!((raw.x, raw.y), (40, 25));
+            let actor = memory
+                .object_structs
+                .structs
+                .iter()
+                .find(|a| usize::from(a.map_object_index) == index + 1)
+                .context("loaded road trainer")?;
+            assert_eq!((actor.live_tile, actor.initial_tile), (new, new));
+            let world = session.overworld();
+            assert_eq!(world.object_runtime_tile_by_id(ID)?, new);
+            let occupied = world.occupied_tiles_checked()?;
+            assert!(!occupied.iter().any(|o| o.tile == old));
+            assert!(occupied.iter().any(|o| o.tile == new));
+            assert!(world.check_trainer_sight_checked()?.is_none());
+            let end_x = if defeated { 39 } else { 40 };
+            let mut seen = None;
+            for _ in 0..48 {
+                let frame = session.apply_buttons(&runtime, &root, [GameButton::Left])?;
+                if let Some(hit) = frame.trainer_sight {
+                    seen = Some(hit.script);
+                    break;
+                }
+                if session.overworld().player.tile.x == end_x {
+                    break;
+                }
+            }
+            assert_eq!(
+                session.overworld().player.tile,
+                TilePosition::new(end_x, 24)
+            );
+            assert_eq!(seen.as_deref(), (!defeated).then_some(ID));
+            assert_eq!(session.state().flags.is_event_flag_set(&flag)?, defeated);
         }
         Ok(())
     }
