@@ -50,7 +50,8 @@ async function fixture(t) {
   const checksums = await writePackages(downloads, 'current');
   await mkdir(updates);
   const plan = {
-    ...release, raw: sha('source'), hosted: sha('hosted'),
+    ...release, raw: sha('raw'), hosted: sha('hosted'),
+    rendererSha256: sha("const path = 'crystal-bevy_bg.wasm';\ntest bytes for crystal-bevy"),
     desktop: { ...release.desktop, raw: sha('raw'), previousPack: sha('previous'), previousChecksums, checksums },
   };
   await writeFile(join(updates, plan.desktop.previousPack), 'previous');
@@ -65,7 +66,8 @@ async function fixture(t) {
     if (platform === 'macos') blobs.push('plist', 'icon', 'resources');
     for (const data of blobs) await writeFile(join(updates, sha(data)), data);
     items[platform] = {
-      platform, version: plan.desktop.version, files: blobs.map(sha), installer: sha('current ' + name),
+      platform, version: plan.desktop.version, rendererSha256: plan.rendererSha256, hosted: plan.hosted,
+      files: blobs.map(sha), installer: sha('current ' + name),
     };
     await writeFile(join(updates, platform + '.signed'), signed(items[platform]));
   }
@@ -99,6 +101,7 @@ test('signed updates bind platform, pack, version and installer to the release',
   }
   for (const change of [
     { platform: 'windows' }, { version: release.desktop.previousVersion }, { installer: undefined },
+    { hosted: sha('old pack') }, { rendererSha256: undefined }, { rendererSha256: sha('old client') },
     { files: [sha('linux'), sha('source')] }, { files: items.macos.files },
     { files: ['bad', items.linux.files[1]] }, { padding: 'x'.repeat(4096) },
   ]) assert.throws(() => verifier.readUpdate(signed({ ...items.linux, ...change }), 'linux'));
@@ -112,6 +115,9 @@ async function stageWeb({ folder, site }) {
   ], { env });
   for (const page of ['index.html', 'player.html']) await rename(join(site, page + '.next'), join(site, page));
   await stageClient(site, true);
+  // Match the Linux staging checkout before Git Bash hashes and rewrites the worker.
+  const workerPath = join(site, 'audio-worker.js');
+  await writeFile(workerPath, (await readFile(workerPath, 'utf8')).replaceAll('\r\n', '\n'));
   for (const name of ['crystal-bevy', 'crystal-audio']) {
     await writeFile(join(site, name + '.js'), "const path = '" + name + "_bg.wasm';\n");
     await writeFile(join(site, name + '_bg.wasm'), 'test bytes for ' + name);
@@ -143,7 +149,7 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
   const setup = await fixture(t);
   const { site, updates, archive, signed, items, verifier } = setup;
   await stageWeb(setup);
-  for (const [key, data] of [['CRYSTAL_SOURCE_PACK', 'source'], ['CRYSTAL_HOSTED_PACK', 'hosted']]) {
+  for (const [key, data] of [['CRYSTAL_SOURCE_PACK', 'raw'], ['CRYSTAL_HOSTED_PACK', 'hosted']]) {
     const old = process.env[key];
     process.env[key] = join(setup.folder, data + '.crystalpack');
     await writeFile(process.env[key], data);

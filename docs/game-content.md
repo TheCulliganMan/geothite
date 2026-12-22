@@ -78,6 +78,16 @@ and use `sh tools/new-bark-3d-web.sh` with separate output. Leave
 
 ### Homepage downloads
 
+A deployment includes the 2D game, website, guide and all three desktop
+downloads and update feeds. Build the player and desktop clients from the same
+game sources. Set `rendererSha256` in the release plan to the 64 hex digits
+in the new `crystal-bevy-<hash>.wasm` filename from the versioned WebGL
+bundle. This digest covers both the original JS glue and WASM. Use the
+same raw pack across channels. The signer binds the renderer digest and
+hosted pack digest to each platform. Run the production release checker on
+the complete staged site before promotion. A changed renderer or pack needs
+a new signed desktop set. Preserve prior installers for upgrade checks.
+
 Build the 2D browser client with `--no-default-features --features fullscreen-scaling`
 to keep web chat and multiplayer. Each standalone desktop client uses the
 same game with `standalone,fullscreen-scaling`. Before compiling the desktop

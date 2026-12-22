@@ -90,7 +90,9 @@ class SigningTests(unittest.TestCase):
             hashes = [updates.sha256(self.source / name) for name in names]
             installer = updates.sha256(self.installers / updates.INSTALLERS[platform])
             self.assertEqual(json.loads(signed[64:]), dict(version=VERSION, platform=platform,
-                                                         files=hashes, installer=installer))
+                                                         files=hashes, installer=installer,
+                                                         rendererSha256=updates.PLAN['rendererSha256'],
+                                                         hosted=updates.PLAN['hosted']))
             for digest in hashes:
                 self.assertEqual(updates.sha256(self.destination / digest), digest)
 

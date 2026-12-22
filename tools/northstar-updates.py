@@ -16,7 +16,8 @@ PUBLIC = bytes.fromhex("930d10b22be07279833860323829f49ff79bd8100b18cc21f0919726
 PACK = "core-modular.crystalpack"
 # The raw archive selects the desktop save slot. Only promote a release after
 # checking the exact previous and new packs with the runtime migration test.
-RELEASE = json.loads(Path(__file__).with_name("northstar-release.json").read_text())["desktop"]
+PLAN = json.loads(Path(__file__).with_name("northstar-release.json").read_text())
+RELEASE = PLAN["desktop"]
 SAVE_COMPATIBLE_PACK = RELEASE["raw"]
 FILES = {
     "windows": ["Northstar.exe", PACK],
@@ -158,6 +159,10 @@ def publish(source, destination, key, version, installers):
         releases = stage_release(source, destination, staging, version)
         outputs = [(blob, destination / blob.name) for blob in staging.iterdir()]
         for platform, release in releases.items():
+            # Older clients ignore the website fields. Production staging requires
+            # them on every platform before it can promote the browser bundle.
+            release["rendererSha256"] = PLAN["rendererSha256"]
+            release["hosted"] = PLAN["hosted"]
             release["installer"] = hashes[platform]
             body = staging / (platform + ".signed")
             target = destination / body.name

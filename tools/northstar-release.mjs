@@ -48,10 +48,11 @@ export function validateRelease(plan) {
     assert.ok(channel.version > channel.previousVersion, 'Release numbers must increase');
     assert.match(channel.raw, digest);
   }
-  for (const field of ['hosted', 'content']) assert.match(plan[field], digest);
+  for (const field of ['hosted', 'content', 'rendererSha256']) assert.match(plan[field], digest);
   for (const field of ['checksums', 'previousPack', 'previousChecksums', 'previousWindowsClient']) {
     assert.match(plan.desktop[field], digest);
   }
+  assert.equal(plan.raw, plan.desktop.raw, 'Browser and desktop must use the same source pack');
   assert.notEqual(plan.raw, plan.hosted, 'Source and hosted archives must be distinct');
 }
 
@@ -69,6 +70,8 @@ export function readUpdate(bytes, platform) {
   assert.ok(Array.isArray(update.files) && update.files.length === (platform === 'macos' ? 5 : 2), name);
   for (const hash of update.files) assert.match(hash, digest);
   assert.equal(update.files[1], desktop.raw, 'Wrong game pack in ' + name);
+  assert.equal(update.rendererSha256, release.rendererSha256, 'Unpaired browser renderer in ' + name);
+  assert.equal(update.hosted, release.hosted, 'Unpaired hosted pack in ' + name);
   assert.match(update.installer, digest);
   return update;
 }
@@ -243,6 +246,8 @@ export async function checkSite(root, record) {
     }
     assert.equal(stem, './' + name + '-' + hash.digest('hex'), 'Bundle digest mismatch for ' + name);
   }
+  assert.equal(binary, './crystal-bevy-' + release.rendererSha256 + '.wasm',
+    'Staged renderer does not match the signed desktop release');
   allowed.add(selector[1]);
   for (const name of [module, binary, worker[0], audio + '.js', audio + '.wasm']) allowed.add(name.slice(2));
   const dex = await read('pokedex/index.html');
