@@ -12,6 +12,7 @@ use super::{
 mod coverage;
 pub(super) mod legends;
 mod residences;
+mod stairs;
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
 const ROWS: usize = CLASSIC_SCROLL_TILES_Y as usize;
@@ -83,6 +84,7 @@ pub(super) fn paint(
             continue;
         }
         residences::paint(source, col, row, data, tiles);
+        stairs::paint(source, col, row, data, tiles);
         let cave =
             cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
         minnesota_places::draw(&source.map.map_name, &mut |print| {
