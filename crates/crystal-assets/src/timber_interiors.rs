@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 mod homes;
 mod hq;
+mod minneapolis;
 mod projection;
 pub use homes::open_residential_aisles;
 pub use hq::headquarters;
@@ -28,6 +29,8 @@ pub(crate) struct Collection {
     pub(crate) rooms: BTreeMap<String, Room>,
     #[serde(skip)]
     public: BTreeMap<String, PublicRoom>,
+    #[serde(skip)]
+    minneapolis: BTreeMap<String, minneapolis::Plan>,
 }
 
 #[derive(Deserialize)]
@@ -78,6 +81,7 @@ struct PublicRoom {
     details: Vec<Placement>,
     #[serde(default)]
     side_counter: bool,
+    floor_palette: Option<String>,
     #[serde(default)]
     stock: Vec<Placement>,
 }
@@ -244,6 +248,7 @@ impl Collection {
             art.palettes.values().flatten().flatten().all(|&v| v < 32),
             "invalid RGB555 color"
         );
+        art.minneapolis = minneapolis::load(&art)?;
         Ok(art)
     }
 }

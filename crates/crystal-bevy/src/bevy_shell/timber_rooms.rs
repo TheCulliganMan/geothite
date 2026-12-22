@@ -316,7 +316,10 @@ pub(super) fn prepare(
             || !(map.attributes.environment.as_deref() == Some("INDOOR")
                 || (map.attributes.environment.as_deref() == Some("DUNGEON")
                     && (timber_interiors::headquarters(&map.map_name)
-                        || map.map_name == "MnMinneapolisFoundryMuseum")))
+                        || matches!(
+                            map.map_name.as_str(),
+                            "MnMinneapolisFoundryMuseum" | "MnMinneapolisBattleClub"
+                        ))))
         {
             continue;
         }
