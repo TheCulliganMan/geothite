@@ -43,7 +43,7 @@ pub(super) fn draw(
         return true;
     }
     let (palette, pixel): (Palette, fn(i32, i32) -> u8) = match (block, at) {
-        (1, (12..=16, 9)) => (TIMBER, deck),
+        (1, (12..=16, 9) | (12 | 16, 5)) => (TIMBER, deck),
         (1, (2, 9)) => (STONE, arrow),
         (1, (25, 9)) => (STONE, |x, y| arrow(31 - x, y)),
         (1, (11 | 17, 9)) => (
