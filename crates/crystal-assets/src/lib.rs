@@ -454,6 +454,10 @@ pub mod tamarack_art;
 pub mod timber_interiors;
 pub mod trainer_portraits;
 pub use authored_tile_animation::AuthoredTileAnimation;
+// Rose Walk uses the same page compiler without loading the pack authoring tools.
+#[cfg(not(any(test, feature = "pack-authoring")))]
+#[path = "authored_dialogue/pages.rs"]
+mod authored_dialogue;
 mod canoe_travel;
 mod clinic_rescue;
 mod minnesota_talk;
