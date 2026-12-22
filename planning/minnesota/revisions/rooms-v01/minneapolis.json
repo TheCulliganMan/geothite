@@ -431,19 +431,19 @@
     ],
     "blocks": [
       [66, 67, 68, 69, 70, 71, 28, 28, 28],
-      [43, 34, 43, 72, 43, 43, 4, 4, 28],
-      [73, 41, 74, 43, 75, 76, 28, 4, 4],
-      [43, 43, 43, 42, 43, 77, 4, 32, 32]
+      [43, 34, 43, 43, 43, 43, 43, 43, 43],
+      [73, 41, 74, 43, 75, 43, 28, 43, 76],
+      [43, 43, 43, 42, 43, 43, 43, 43, 77]
     ],
     "drawing": [
-      ". . . . . . . . . . . . mplsTruss mplsSash mplsSash mplsSash mplsSash mplsTruss",
-      ". . . . . . . . . . . . potrose troughpotleaf troughpotdaisy troughpotiris potleaf potrose",
-      ". . . . . . . . . . . . paversLight pavers pavers pavers potiris potleaf",
-      ". . . . . . . . . . . . paversLight pavers pavers pavers troughpotdaisy troughpotrose",
-      ". . . . . . . . . . . . displayspade displaykettle pavers pavers pavers pavers",
-      ". . . . . . . . . . . . sideboard pickles pavers pavers pavers pavers",
-      ". . . . . . . . . . . . pavers pavers pavers potiris pavers potdaisy",
-      ". . . . . . . . . . . . hallRail hallRail hallRail troughpotleaf hallRail potrose"
+      "mplsTruss mplsSash mplsSash mplsTruss . . . . . . . . mplsTruss mplsSash mplsSash mplsSash mplsSash mplsTruss",
+      "potrose mplsVine . potleaf troughpotleaf troughpotdaisy mplsVine mplsVine troughpotiris potrose troughpotleaf troughpotagave potrose troughpotleaf troughpotdaisy troughpotiris potleaf potrose",
+      ". . . . . . mplsDrainWest mplsDrainEast . . . . . . . . . .",
+      ". . . . . . mplsDrainWest mplsDrainEast . . . . . . . . . .",
+      ". . . . mplsBlooms mplsBlooms mplsDrainWest mplsDrainEast mplsFern mplsFern . . mplsBlooms mplsFern . . . displayspade",
+      "mplsPlanterLeft mplsPlanterRight . . mplsPotStand mplsPotEnd mplsDrainWest mplsDrainEast mplsPotStand mplsPotEnd . . mplsPotStand mplsPotEnd . . . displaykettle",
+      ". . . . . . mplsDrainWest mplsDrainEast . . . . . . . . . potiris",
+      ". . . . . . . . . . . . . . . . . potrose"
     ]
   },
   "MnMinneapolisGardenersHome": {
@@ -801,19 +801,19 @@
     ],
     "blocks": [
       [66, 67, 68, 69, 70, 71, 28, 28],
-      [43, 34, 43, 72, 43, 43, 4, 32],
-      [73, 41, 74, 43, 75, 76, 4, 32],
-      [43, 43, 43, 42, 43, 77, 28, 32]
+      [43, 34, 43, 43, 43, 43, 43, 32],
+      [73, 41, 74, 43, 76, 43, 75, 32],
+      [43, 43, 43, 42, 43, 43, 28, 77]
     ],
     "drawing": [
-      ". . . . . . . . . . . . mplsPier mplsFanlight mplsFanlight mplsPier",
-      ". . . . . . . . . . . . displaybread displaypie displayfruit pickles",
-      ". . . . . . . . . . . . herringbone oakShadeJoin oakShade potleaf",
-      ". . . . . . . . . . . . herringbone oakBoard oakJoin displayfruit",
-      ". . . . . . . . . . . . oakBoard oakJoin oakBoard displaysprouts",
-      ". . . . . . . . . . . . oakJoin oakBoard oakJoin pickles",
-      ". . . . . . . . . . . . mplsKettleLeft mplsKettleRight oakBoard displaykettle",
-      ". . . . . . . . . . . . mplsIron mplsIron joistsSW stove"
+      "mplsPier mplsFanlight mplsFanlight mplsPier . . . . . . . . mplsPier mplsFanlight mplsFanlight mplsPier",
+      "displaybread displaypie . pickles mplsProduceLeft mplsProduceRight mplsSquash mplsBeets mplsProduceLeft mplsProduceRight displaybread displaypie displayfruit pickles displaysprouts displaykettle",
+      ". . . . . . . . . . . . . . oakShade potleaf",
+      ". . . . . . . . . . . . . . oakBoard displayfruit",
+      ". . . . mplsOrchard mplsGreens . . . mplsBarrow . . displaybread displaypie oakBoard displaysprouts",
+      "mplsProduceLeft mplsProduceRight . . mplsSquash mplsBeets . . . mplsRolls . . sideboard pickles oakJoin pickles",
+      ". . . . . . . . . . . . mplsKettleLeft mplsKettleRight . displaykettle",
+      ". . . . . . . . . . . . mplsIron mplsIron . stove"
     ]
   },
   "MnMinneapolisSupplyCoop": {
@@ -827,19 +827,19 @@
     ],
     "blocks": [
       [66, 67, 68, 69, 70, 71, 28, 28],
-      [43, 34, 43, 72, 43, 43, 4, 4],
-      [73, 41, 74, 43, 75, 76, 32, 7],
-      [43, 43, 43, 42, 43, 77, 4, 4]
+      [43, 34, 43, 43, 43, 43, 43, 43],
+      [73, 41, 3, 43, 75, 76, 43, 74],
+      [43, 43, 43, 42, 43, 77, 43, 43]
     ],
     "drawing": [
-      ". . . . . . . . . . . . mplsPier mplsArchLeft mplsArchRight mplsPier",
-      ". . . . . . . . . . . . mplsLocker mplsLocker mplsParcel mplsParcel",
-      ". . . . . . . . . . . . mplsTracks oakShadeJoin oakShade oakEastShade",
-      ". . . . . . . . . . . . mplsTracks oakBoard oakJoin oakEast",
-      ". . . . . . . . . . . . oakBoard mplsLatheLeft mplsLatheRight oakEast",
-      ". . . . . . . . . . . . oakJoin mplsIron mplsIron oakEast",
-      ". . . . . . . . . . . . oakBoard oakShadeJoin oakShade oakEast",
-      ". . . . . . . . . . . . joistsSW joistsSE joistsSW oakEastCorner"
+      "mplsPier mplsTruss mplsArchLeft mplsArchRight . . . . mplsTruss mplsArchLeft mplsArchRight mplsTruss mplsPier mplsArchLeft mplsArchRight mplsPier",
+      "mplsGrain mplsSack . mplsScoop mplsHopper mplsHopper mplsHopper mplsHopper mplsScoop mplsGrain mplsSack mplsScoop mplsLocker mplsLocker mplsParcel mplsParcel",
+      ". . . . . . . . . . . . . . . .",
+      ". . . . . . . . . . . . . . . .",
+      ". . . . mplsSack mplsGrain . . mplsWeighNW mplsWeighNE . mplsSack . . mplsLatheLeft mplsLatheRight",
+      "mplsSack mplsGrain . . mplsBulkMat mplsBulkMat . . mplsWeighSW mplsWeighSE . mplsGrain . . mplsIron mplsIron",
+      ". . . . . . . . . . . mplsSack . . . .",
+      ". . . . . . . . . . . mplsSack . . . ."
     ]
   },
   "MnMinneapolisToolFlat": {

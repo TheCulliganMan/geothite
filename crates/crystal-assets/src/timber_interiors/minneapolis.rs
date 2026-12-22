@@ -24,6 +24,24 @@ pub(super) struct Plan {
 }
 
 impl Plan {
+    // The three shops slide whole shelf blocks along the same row. Keep the
+    // native merchandise interaction on the same face of each display.
+    fn moved_shelf(&self, y: usize, id: u16) -> bool {
+        if !matches!(
+            self.bank.as_str(),
+            "mn_shop_minneapolissouthmarket"
+                | "mn_shop_minneapolissupplycoop"
+                | "mn_shop_minneapolisgardenshop"
+        ) {
+            return false;
+        }
+        let old = &self.installed[y];
+        let new = &self.blocks[y];
+        old.iter().filter(|&&block| block == id).count() == 1
+            && new.iter().filter(|&&block| block == id).count() == 1
+            && old.iter().zip(new).any(|(&from, &to)| from == id && to != id)
+    }
+
     fn matches(rows: &[Vec<u16>], width: usize, blocks: &[u16]) -> bool {
         rows.first().is_some_and(|row| row.len() == width)
             && rows.iter().flatten().copied().eq(blocks.iter().copied())
@@ -130,7 +148,10 @@ pub(super) fn install(data: &mut GameDataSet, art: &Collection) -> Result<()> {
                 };
                 let Some(old) = plan.installed[y].get(x) else {
                     return next.len() == 4
-                        && next.iter().all(|cell| matches!(cell.as_str(), "WALL" | "FLOOR"));
+                        && next.iter().all(|cell| {
+                            matches!(cell.as_str(), "WALL" | "FLOOR")
+                                || (cell == "MART_SHELF" && plan.moved_shelf(y, *id))
+                        });
                 };
                 let Some(previous) = bank.collision.get(&format!("{old:02x}")) else {
                     return false;
@@ -142,7 +163,11 @@ pub(super) fn install(data: &mut GameDataSet, art: &Collection) -> Result<()> {
                     && next.len() == 4
                     && previous.iter().zip(next).all(|(a, b)| {
                         a == b
-                            || (b == "FLOOR" && (a == "WALL" || (stage_end && a == "HOP_DOWN")))
+                            || (a == "WALL" && b == "MART_SHELF" && plan.moved_shelf(y, *id))
+                            || (b == "FLOOR"
+                                && (a == "WALL"
+                                    || (stage_end && a == "HOP_DOWN")
+                                    || (a == "MART_SHELF" && plan.moved_shelf(y, *old))))
                     })
             })
         });

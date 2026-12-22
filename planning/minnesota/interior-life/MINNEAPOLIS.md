@@ -33,7 +33,7 @@ and event records. They do not claim a played encounter.
 | 5 | Mart | 73,25 → 71,25 | 6,6 | 6,7 | Changed. Cool floor, clerk's family sign and ball display. West along row 6 to column 3, then 3,3 ← across the till. |
 | 7 | DispatchOffice | 25,33 | 10,14 | 10,15 | Retained Rail Dispatch and ICE occupation. Either join trigger on row 13 leads to 11,8. Copy at 9,12 ↑ and cell latch at 11,6 →. Reed's route to 5,2 and the revealed ladder at 5,4 stay clear. |
 | 9 | DispatcherHouse | 23,41 | 5,6 | 5,7 | Widened to 14. Family photograph, timetable, mail, screened double bed. North to 5,3 → for Jo, then 6,5 → for Ellis after rescue. Row 5 continues to the bedroom. |
-| 11 | SupplyCoop | 7,9 → 9,11 | 6,6 | 6,7 | Widened to 16. Equipment wall and lathe bay. From 3,3 ← for service use row 2 to reach the work area east of the tall shelf. |
+| 11 | SupplyCoop | 7,9 → 9,11 | 6,6 | 6,7 | Widened to 16. Grain hoppers, sacks, scale and lathe. Approach the scale from 8,6 ↑. Cross the open grating on row 5 to the west till at 3,3 ←. Row 2 reaches the work bay east of the sack rack. |
 | 13 | GrainExchange | 22,9 | 5,6 | 5,7 | Widened to 16. Quote boards over the trading desk, sample mill, weigh books and bag stacks. Host from 5,3 →, clerk from 6,5 →. Row 6 reaches the new ledger island. |
 | 15 | ToolWorkshop | 24,15 → 24,17 | 2,6 | 2,7 | Changed. Stone machine floor, lathe and tool rails. Bicycle host from 2,5 ↑ and wheel from 9,5 ↑ via row 6. |
 | 17 | PrintShop | 47,9 | 2,6 | 2,7 | Changed. Screw press, rollers and ink supplies. Host from 2,5 ↑, apprentice from 5,6 ↑, PC from 5,2 ↑. |
@@ -42,7 +42,7 @@ and event records. They do not claim a played encounter.
 | 23 | MusicRoom | 57,9 | 5,12 | 5,13 | Changed. Bracketed keyboard and speakers. Cross row 8 to 7,5 ← for the host. Side aisles 1 and 10 reach the stage and lead back around the apron. |
 | 25 | CommunityLibrary | 66,9 | 5,8 | 5,9 | Changed. Reading desk and book rug clear of the stacks. Row 8 to column 2 for 1,3, column 9 for 10,5 and 11,8 ↑ for 11,7. Librarian from 8,6 ↑. |
 | 27 | NortheastHome | 74,9 | 2,6 | 2,7 | Changed. Loom rug, kitchen and tea table. Host from 2,2 ←, teapot from 9,4 ↓ via row 4. |
-| 29 | GardenShop | 47,17 | 6,6 | 6,7 | Widened to 18. Glasshouse, plant stock and potting benches. West till from 3,3 ←. Follow row 2 east to the greenhouse and turn south at column 14. |
+| 29 | GardenShop | 47,17 | 6,6 | 6,7 | Widened to 18. The cart lane at columns 6–7 runs between flower and fern benches to hanging vines. Cross row 2 to the west till at 3,3 ←. Return via row 6. Two more paired lanes at 10–11 and 14–15 serve the greenhouse. |
 | 31 | RiverNaturalist | 55,17 → 53,17 | 2,6 | 2,7 | Changed. Owl specimen case, camera and plant notes. Naturalist from 2,4 ↑ and student from 3,6 ↑. |
 | 33 | BoatHouse | 9,29 | 2,6 | 2,7 | Changed. Canoe rack, nets and repair bench. Boat host from 2,2 ←. Follow row 6 to 9,5 ↑ for the display. |
 | 35 | AnglerHome | 19,29 → 17,29 | 2,6 | 2,7 | Widened to 14. Two beds and a tackle corner separated from the stove. Angler from 2,4 ↑ and child's portrait from 8,5 →. Enter the sleeping bay via row 6. |
@@ -58,7 +58,7 @@ and event records. They do not claim a played encounter.
 | 55 | GardenersHome | 7,57 → 5,57 | 2,6 | 2,7 | Widened to 12. Kitchen, separate beds, plant work surface. Gardener from 2,5 ↑ and child from 5,6 ↑. Turn north at column 6 and east across row 5. |
 | 57 | ArrivalInfo | 45,59 → 43,59 | 2,6 | 2,7 | Changed. Ticket desk, clock and map alcove. Host from 2,5 ↑. Row 6 to column 7, then 7,4 → for the directory. |
 | 59 | RiverInn | 53,59 | 3,6 | 3,7 | Widened to 12. Bell desk and guest rooms. Host from 2,4 ↑, original rest bed from 6,2 or 6,3 →. Row 5 connects the additional guest beds. |
-| 61 | SouthMarket | 62,59 | 6,6 | 6,7 | Widened to 16. Produce under a striped awning and an east food stall. Till from 3,3 ←, east along row 2, then south to the hot line. |
+| 61 | SouthMarket | 62,59 | 6,6 | 6,7 | Widened to 16. Slatted produce island at 4–5,4–5 and a bread cart at 9,4–5. Approach the crates from 4,6 ↑, then turn north at column 3 to the till at 3,3 ←. The opening at columns 10–11 leads along the hot stall and back to row 6. |
 | 63 | MillWorkersHouse | 71,59 | 2,6 | 2,7 | Widened to 16. Crew portrait, work lockers, hot plates and sleeping quarters. Host from 2,2 ←, wheat from 9,4 ↓. Continue east along row 4. |
 | 65 | Bookbinder | 74,17 | 2,6 | 2,7 | Changed. Binding press and thread bench face across the aisle. Binder from 2,5 ↑ and apprentice from 5,6 ↑. |
 | 67 | CooperativeFlat | 44,51 | 2,6 | 2,7 | Widened to 14. Shared meal and extra sleeping bay. Healer from 2,5 ↑, linen note from 8,4 →. Both southern rows continue east past the cupboard. |
@@ -106,6 +106,24 @@ flat and used similar brown floors in the machine shops. The second pass
 separated the sleeping spaces, cleared the southern passage, gave the heavy
 machinery a stone floor and split retail work areas by use. The Mart sign
 matches the clerk's line about the sign their mother made.
+
+The three smaller shops initially repeated the Mart's two square displays
+and center seal. Their revised plans keep the clerk at (1,3), the shopper at
+(5,3), both exit carpets and every formerly open square. Only these three
+banks can relocate a merchandise shelf. Each moved block must still occur
+once in its original row. South Market moves the right shelf to the bread
+cart and the crate shelf to the hot stall. The Co-op has one shallow sack
+display with a walkable grate where the second shelf row used to be. That
+shelf now fronts the work bay. The Garden Shop moves the vertical rack east
+to open the second cart lane. The Mart and department floors keep their
+existing counters and stock.
+
+For a blind comparison, use the same stationary camera points in each shop.
+The [room frame fixture](../../../crates/crystal-bevy/src/bevy_shell/tests/residential_rooms.rs)
+accepts noon placements at (6,6) just above the door, (6,5) to match the
+earlier native images, (3,3) beside the till and (12,3) in the east bay.
+Use (9,3) instead of (12,3) in the narrower Mart. The updated shop views
+still need a capture from a renderer containing these plans.
 
 Review used installed collision, prior native captures and stationary
 160 × 144 source-art projections at matching coordinates. These omit some

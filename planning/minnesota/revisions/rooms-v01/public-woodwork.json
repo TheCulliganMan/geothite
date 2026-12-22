@@ -977,11 +977,7 @@
       "side_counter": true,
       "stock": [
         [0, 4, "49/15", "storeFlowers"],
-        [1, 4, "49/15", "storeLetters"],
-        [4, 4, "4a/13", "mplsMist"],
-        [5, 4, "4a/13", "storeFlasks"],
-        [8, 4, "4b/13", "mplsPlanterLeft"],
-        [9, 4, "4b/13", "mplsPlanterRight"]
+        [1, 4, "49/15", "mplsMist"]
       ]
     },
     "MnMinneapolisFoundryMuseum": {
@@ -1159,12 +1155,8 @@
       ],
       "side_counter": true,
       "stock": [
-        [0, 4, "49/15", "storeBread"],
-        [1, 4, "49/15", "storePreserves"],
-        [4, 4, "4a/13", "mplsProduceLeft"],
-        [5, 4, "4a/13", "mplsProduceRight"],
-        [8, 4, "4b/13", "mplsMist"],
-        [9, 4, "4b/13", "mplsRope"]
+        [0, 4, "49/15", "storeFlasks"],
+        [1, 4, "49/15", "storePreserves"]
       ]
     },
     "MnMinneapolisSupplyCoop": {
@@ -1181,11 +1173,7 @@
       "side_counter": true,
       "stock": [
         [0, 4, "49/15", "storeChest"],
-        [1, 4, "49/15", "storePack"],
-        [4, 4, "4a/13", "storeFlasks"],
-        [5, 4, "4a/13", "mplsBallPair"],
-        [8, 4, "4b/13", "mplsRope"],
-        [9, 4, "4b/13", "storeLantern"]
+        [1, 4, "49/15", "mplsBallPair"]
       ]
     },
     "MnMoorheadMart": {

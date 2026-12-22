@@ -339,15 +339,9 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         "MnMinneapolisGardenShop" => (MOSS, &[(3, 2, CHECKOUT), (3, 6, LAUREL), (10, 3, TULIP)]),
         "MnMinneapolisMart" => (IRIS, &[(3, 2, CHECKOUT), (3, 6, TRESTLE), (9, 3, RIVET)]),
         "MnMinneapolisPokecenter1F" => return service::clinic(put, IRIS, (1, 4, RIVET)),
-        "MnMinneapolisSouthMarket" => (
-            FLAX,
-            &[(3, 2, CHECKOUT), (3, 6, SHEAF), (4, 6, WHEAT), (9, 3, SHEAF)],
-        ),
+        "MnMinneapolisSouthMarket" => (FLAX, &[(3, 3, SHEAF), (4, 6, WHEAT)]),
         "MnMinneapolisStoreElevator" => (SLATE, &[(1, 1, KEYS)]),
-        "MnMinneapolisSupplyCoop" => (
-            TARN,
-            &[(3, 2, CHECKOUT), (3, 6, RIVET), (4, 6, KEYS), (9, 3, RIVET)],
-        ),
+        "MnMinneapolisSupplyCoop" => (TARN, &[(3, 3, RIVET), (8, 6, KEYS)]),
         "MnMoorheadMart" => (
             FLAX,
             &[(3, 2, CHECKOUT), (4, 6, WHEAT), (9, 3, SHEAF), (8, 6, SHEAF)],
