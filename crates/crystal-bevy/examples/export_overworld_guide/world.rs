@@ -192,8 +192,28 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
         for g in commands!(script_item_takes) {
             push(&mut scripts,&g.source_script,json!({"at":g.command_index,"kind":"item effect","action":"takes","item":g.item_id}));
         }
+        for e in commands!(script_economy_commands) {
+            let action = if e.command.starts_with("check") {
+                "checks"
+            } else if e.command.starts_with("give") {
+                "adds"
+            } else {
+                "takes"
+            };
+            let currency = if e.command.ends_with("coins") { "coins" } else { "money" };
+            push(&mut scripts, &e.source_script, json!({
+                "at": e.command_index, "kind": "balance", "action": action,
+                "currency": currency, "account": e.account, "amount": e.amount_tokens,
+            }));
+        }
         for v in commands!(script_variable_commands) {
-            let action = match v.command.as_str() {"readvar"|"readmem"=>"reads","writevar"|"writemem"=>"writes",_=>"sets"};
+            let action = match v.command.as_str() {
+                "readvar" | "readmem" => "reads",
+                "writevar" | "writemem" => "writes",
+                "checktime" => "checks time",
+                "checkcode" | "checkver" => "checks",
+                _ => "sets",
+            };
             push(&mut scripts,&v.source_script,json!({"at":v.command_index,"kind":"variable","action":action,"variable":v.target,"values":v.value_tokens}));
         }
         for c in commands!(script_scene_commands) {
@@ -258,8 +278,8 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
                 let predicate = if conditional {
                     scripts.get(&c.source_script).into_iter().flatten().filter(|event|
                         event["at"].as_u64().is_some_and(|at|at<c.command_index as u64)
-                        && (matches!(event["kind"].as_str(),Some("item gate"|"choice"))
-                            ||matches!(event["kind"].as_str(),Some("flag"|"scene"|"variable"))&&matches!(event["action"].as_str(),Some("requires/checks"|"checks"|"reads"))))
+                        && (matches!(event["kind"].as_str(),Some("item gate"|"choice"|"reward"|"Pokemon gift"|"runtime event"))
+                            ||matches!(event["kind"].as_str(),Some("flag"|"scene"|"variable"|"balance"))&&matches!(event["action"].as_str(),Some("requires/checks"|"checks"|"reads"|"checks time"))))
                         .max_by_key(|event|event["at"].as_u64().unwrap_or_default()).cloned()
                 } else {None};
                 let condition=match c.command.as_str() {
@@ -281,7 +301,8 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
             let flag=(!o.event_flag.is_empty()&&o.event_flag!="-1").then_some(o.event_flag.as_str());
             if let Some(flag)=flag {flag_ref(&mut flag_refs,map_id,view,&o.script,flag,"object visibility",None);}
             let trainer=room.trainer_scripts.get(&o.script).or_else(||room.scripted_trainer_battles.iter().find(|b|b.source_script==o.script).map(|b|&b.request));
-            let name=trainer.and_then(|r|data.trainers.get(&r.trainer_id)).map(|t|t.name.as_str());
+            let name=trainer.and_then(|r|data.trainers.get(&r.trainer_id)).map(|t|t.name.as_str())
+                .or_else(|| (o.script == "MnCanoeShopOwner").then_some("Canoe Shop owner"));
             json!({"id":format!("{map_id}:object:{}",i+1),"label":o.label.as_ref().or(o.object_identifier.as_ref()).unwrap_or(&o.script),
                 "name":name,"sprite":o.sprite,"kind":o.object_type,"script":o.script,
                 "x":u64::from(o.x)+offset_x,"y":u64::from(o.y)+offset_y,"localX":o.x,"localY":o.y,

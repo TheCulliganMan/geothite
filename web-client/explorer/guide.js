@@ -216,7 +216,7 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
     const direction = p.direction === 'PATROL' ? 'Patrol start' : p.direction === 'MOVING' ?
       'Starting square' : 'Faces ' + p.direction.toLowerCase();
     const location = element('details', 'location');
-    const where = p.role === 'leader' ? 'Gym door at ' + p.x + ', ' + p.y + ' · Inside at ' + p.local.join(', ') :
+    const where = p.role === 'leader' && !view.generatedRoom ? 'Gym door at ' + p.x + ', ' + p.y + ' · Inside at ' + p.local.join(', ') :
       'Map position ' + p.x + ', ' + p.y;
     location.append(element('summary', '', 'Location details'), element('p', '', where),
       element('p', '', direction + (p.range ? ' · Sight range ' + p.range + (p.range === 1 ? ' tile' : ' tiles') : '')));
@@ -301,6 +301,10 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
   };
   return {
     layout,
+    forActor(room, actor) {
+      return posts.find(p => p.section === room && (p.object === actor.label || p.object === actor.script));
+    },
+    showTrainer(post) { change(true, post.view, post.id); },
     badgeFor(id) {
       const i = legs.findIndex(route => route.includes(id));
       return i >= 0 ? i + 1 : null;

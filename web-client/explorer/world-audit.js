@@ -14,7 +14,7 @@ const textOf = value => typeof value === 'string' ? value :
 const normalize = text => String(text ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replaceAll('_',' ');
 const hasPosition = record => Number.isFinite(record?.x) && Number.isFinite(record?.y);
 
-export async function loadWorldAudit(capture, maps, navigate, focus) {
+export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuide) {
   const results = byId('audit-results');
   const details = byId('audit-detail');
   const search = byId('audit-search');
@@ -141,6 +141,16 @@ export async function loadWorldAudit(capture, maps, navigate, focus) {
     if (!box.childElementCount) box.append(el('p','No other indexed references.'));
     return box;
   }
+  function branchTitle(s) {
+    const p = s.predicate;
+    const yes = s.condition === 'true / yes';
+    if (p && (yes || s.condition === 'false / no')) {
+      if (p.kind === 'reward') return yes ? 'If you received ' + p.item : 'If you couldn’t carry ' + p.item;
+      if (p.kind === 'item gate') return (yes ? 'If you have ' : 'If you don’t have ') + p.item;
+      if (p.kind === 'flag') return (yes ? 'With ' : 'Without ') + p.flag;
+    }
+    return readable(s.branch) + (s.condition ? ' · ' + textOf(s.condition) : '');
+  }
   function story(record, name) {
     const steps = record.room.scripts?.[name] || [];
     if (!steps.length) {
@@ -156,8 +166,10 @@ export async function loadWorldAudit(capture, maps, navigate, focus) {
         const target = recById.get(record.room.id+':text:'+s.label);
         if (target) row.append(link(s.label,target));
       } else if (s.kind === 'branch') {
-        row.append(el('strong',readable(s.branch)+(s.condition ? ': '+textOf(s.condition) : '')));
-        if (s.predicate) row.append(el('p',textOf(s.predicate),'audit-text'));
+        const heading = branchTitle(s);
+        row.append(el('strong',heading));
+        if (s.predicate && heading.startsWith('conditional')) row.append(el('p',textOf(s.predicate),'audit-text'));
+        if (s.branch === 'conditional' && !s.predicate) row.append(el('p','Depends on the previous script result.','audit-text'));
         const target = recById.get(scriptId(record.room,s.target));
         const label = '→ '+(s.target || 'Unresolved target');
         if (target) row.append(link(label,target,'audit-link branch-link'));
@@ -169,9 +181,14 @@ export async function loadWorldAudit(capture, maps, navigate, focus) {
         row.append(references);
       } else if (s.kind === 'battle') {
         row.append(el('strong',[s.trainerClass,s.trainerName,s.trainer].filter(Boolean).join(' · ')));
-        for (const team of s.teams || []) {
-          row.append(el('small',textOf(team.sample) + (team.dynamic ? ' · Dynamic team sample' : ''),'step-kind'));
-          row.append(el('p',(team.members || []).map(m => textOf(m.species)+' · Lv. '+m.level).join(' / '),'audit-text'));
+        if (s.teams?.length) {
+          const examples = el('details');
+          examples.append(el('summary','Show battle samples'));
+          for (const team of s.teams) {
+            examples.append(el('small',textOf(team.sample) + (team.dynamic ? ' · Dynamic team sample' : ''),'step-kind'));
+            examples.append(el('p',team.members.map(m => textOf(m.species)+' · Lv. '+m.level).join(' / '),'audit-text'));
+          }
+          row.append(examples);
         }
         for (const [kind,label] of [['Before battle',s.seenText],['Victory',s.winText],['Defeat',s.lossText]]) {
           if (!label) continue;
@@ -228,6 +245,13 @@ export async function loadWorldAudit(capture, maps, navigate, focus) {
         door.onclick = () => navigate(record.payload.toView,'',
           {x:record.payload.toX,y:record.payload.toY});
         details.append(door);
+      }
+      const guide = trainerGuide();
+      const trainer = record.kind === 'NPCs' && guide?.forActor(record.room.id,record.payload);
+      if (trainer) {
+        const button = el('button','Open trainer card','audit-link locate');
+        button.onclick = () => guide.showTrainer(trainer);
+        details.append(button);
       }
       if (record.source) story(record,record.source);
     }

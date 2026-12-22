@@ -3,7 +3,7 @@ import { loadWorldAudit } from './world-audit.js';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';
 if (embedded) document.documentElement.dataset.embedded = '';
-else if (window.parent === window) location.replace('/#maps' + (location.hash ? '?' + location.hash.slice(1) : ''));
+else if (window.parent === window) location.replace('/#maps' + (location.hash ? '?' + location.hash.slice(1).replaceAll('&amp;', '&') : ''));
 
 function updateHistory(hash, push = false) {
   history[!embedded && push ? 'pushState' : 'replaceState'](null, '', hash);
@@ -31,7 +31,7 @@ let markers = true;
 let training = false;
 let trainer = '';
 let auditing = false, auditSelection = '', worldAudit;
-let guide;
+let guide, auditRequest, loadAudit;
 
 function link(id, view = false) {
   const params = new URLSearchParams({ map: id });
@@ -156,6 +156,7 @@ function point(place, index) {
   const action = destination ? 'a' : exit ? 'span' : 'button';
   const row = element(action, 'row' + (exit ? ' exit' : ''));
   const pin = element(action, 'pin' + (exit ? ' exit' : ''));
+  if (place.generatedWarp && map.exits.length > 8 && !destination?.waterfront) pin.classList.add('minor-door');
   for (const el of [pin, row]) {
     const badge = element('span', 'badge', label);
     badge.setAttribute('aria-hidden', 'true');
@@ -192,6 +193,7 @@ function openView() {
   map = maps.find(m => m.id === params.get('map')) ?? maps.find(m => m.id === 'winona') ?? maps[0];
   trainer = params.get('trainer') || '';
   auditing = params.get('guide') === 'audit';
+  if (auditing && !auditRequest) auditRequest = loadAudit();
   auditSelection = params.get('audit') || '';
   training = !auditing && Boolean(trainer || params.get('guide') === 'trainers');
   period = params.get('time') === 'night' ? 'night' : 'day';
@@ -231,7 +233,8 @@ function openView() {
   x = fitting ? map.width / 2 : Number(params.get('x'));
   y = fitting ? map.height / 2 : Number(params.get('y'));
   selectPlace(training ? 0 : Number(params.get('place')));
-  const post = auditing ? worldAudit?.open(map,auditSelection,pins) : guide?.open(map, training, trainer, params.get('badge'));
+  const card = guide?.open(map, training, trainer, params.get('badge'));
+  const post = auditing ? worldAudit?.open(map,auditSelection,pins) : card;
   if (post && fitting && post.x != null) {
     fitting = false;
     zoom = stage.clientWidth < 580 ? 1 : 1.5;
@@ -261,6 +264,7 @@ function showChapter(preferred) {
 }
 
 function changeAudit(view = map.id,id = '', landing) {
+  const moved = view !== map.id;
   saveView();
   const params = new URLSearchParams(link(view).slice(1));
   params.set('guide','audit');
@@ -269,7 +273,11 @@ function changeAudit(view = map.id,id = '', landing) {
   if(id) { params.set('audit',id); params.delete('pins'); }
   if (landing && Number.isFinite(landing.x) && Number.isFinite(landing.y)) { params.set('x',landing.x+.5); params.set('y',landing.y+.5); params.set('z','1.5'); }
   updateHistory('#'+params,true); openView();
-  if (id) byId('audit-detail').scrollIntoView({block:'nearest'});
+  if (id) byId('audit-detail').scrollIntoView({block:'start'});
+  else if (landing || moved) {
+    window.scrollTo(0,0);
+    document.querySelector('aside').scrollTop = 0;
+  }
 }
 
 function changeGuide(enabled, view = map.id, id = '') {
@@ -514,16 +522,23 @@ async function init() {
   if (!response.ok) throw new Error('Missing manifest');
   const data = await response.json();
   maps = data.maps;
+  // The waterfront outfitter uses the original Angler House map and door.
+  const shop = maps.find(m => m.sections.some(s => s.map === 'MnStPaulAnglerHouse'));
+  if (shop) {
+    shop.name = 'Canoe Shop';
+    shop.subtitle = 'St. Paul waterfront · Angler House';
+    shop.waterfront = true;
+  }
   tile = data.capture.tilePixels;
   chapters = journeyGroups(maps);
   ordered = journeyOrder(maps);
   chapters.forEach((group, i) => chapter.add(new Option(group.label, i)));
   setupDirectory();
+  loadAudit = () => loadWorldAudit(data.capture,maps,changeAudit,(cx,cy,cluster)=>{
+    x=cx;y=cy;fitting=false;zoom=cluster?Math.min(8,Math.max(1.5,zoom*2)):Math.max(1.5,zoom);draw();stage.focus({preventScroll:true});
+  }, () => guide).then(index=>{worldAudit=index;if(auditing)openView();}).catch(()=>{byId('audit-summary').textContent='Story data is unavailable for this map release.';});
   openView();
   controls();
-  loadWorldAudit(data.capture,maps,changeAudit,(cx,cy,cluster)=>{
-    x=cx;y=cy;fitting=false;zoom=cluster?Math.min(8,Math.max(1.5,zoom*2)):Math.max(1.5,zoom);draw();stage.focus({preventScroll:true});
-  }).then(index=>{worldAudit=index;if(auditing)openView();}).catch(()=>{byId('audit-summary').textContent='Runtime audit data is missing or differs from this map release.';});
   try {
     const response = await fetch('trainers.json');
     if (!response.ok) throw new Error('Missing trainer index');
@@ -542,7 +557,7 @@ async function init() {
       stage.focus({ preventScroll: true });
     });
     byId('guide-status').hidden = true;
-    if (training) openView();
+    if (training || auditing) openView();
     else guide.open(map, false, '');
   } catch {
     byId('guide-status').textContent = 'Trainer guide unavailable for this map edition.';
