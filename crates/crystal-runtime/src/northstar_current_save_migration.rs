@@ -1,10 +1,54 @@
-//! Preserve the saved position except for a newly occupied visitor square.
+//! Preserve the saved position unless a revised map occupies that square.
 use anyhow::{Context, Result};
 use crystal_assets::GameDataSet;
 use crystal_core::state::{GameState, OverworldMemory, ScriptControlRuntimeKind};
+use crystal_core::world::collision::PlayerTraversalState;
 use crystal_core::world::session::object_tile_position_checked;
 
 use super::northstar_treasure_save_migration::landing;
+
+// The Craft House moved without a pack identity change. Resume on the sidewalk
+// directly south of its new footprint before checking the saved tile for walls.
+pub(crate) fn restore_craft_house_landing(data: &GameDataSet, state: &mut GameState) {
+    let OverworldMemory::Active {
+        map_name,
+        tile,
+        mode,
+        ..
+    } = &mut state.overworld
+    else {
+        return;
+    };
+    if map_name != "MnStPaul"
+        || !matches!((tile.x, tile.y), (24..=27, 18..=19))
+        || mode.traversal_state() != PlayerTraversalState::Walk
+    {
+        return;
+    }
+    let Some(city) = data.maps.get("MnStPaul") else {
+        return;
+    };
+    let Some([door, sidewalk]) = city.events.warps.get(18..20) else {
+        return;
+    };
+    let column = tile.x as u16 / 2;
+    let house = 9 * 40 + 12;
+    let walk = house + 40;
+    if city.attributes.tileset_name == "kanto_glacier_rail"
+        && (city.attributes.width, city.attributes.height) == (40, 34)
+        && matches!(city.blocks.get(house..house + 2), Some([0x9c, 0x9d]))
+        && matches!(city.blocks.get(walk..walk + 2), Some([0x55, 0x55]))
+        && (door.index, door.x, door.y, door.target_warp_id) == (19, 25, 19, 3)
+        && door.target_map == "MN_SPX_FAIR_CRAFT_HOUSE"
+        && (sidewalk.index, sidewalk.x, sidewalk.y, sidewalk.target_warp_id) == (20, 25, 20, 20)
+        && sidewalk.target_map == "MN_ST_PAUL"
+        && !state.map_block_overrides.get("MnStPaul").is_some_and(|blocks| {
+            blocks.contains_key(&(column, 9)) || blocks.contains_key(&(column, 10))
+        })
+    {
+        tile.y = 20;
+    }
+}
 
 // A fresh Daybreak home checkpoint can retain the completed Gear setup.
 // Keep its exact record on resume. No other control sequence is portable.
