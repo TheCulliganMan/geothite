@@ -223,6 +223,7 @@ pub(super) struct Window {
     left: i32,
     top: i32,
     cells: &'static [Cell],
+    fair_front: Option<(i32, i32)>,
     cleared: Vec<(usize, &'static [u8; 64])>,
 }
 
@@ -371,6 +372,7 @@ impl Window {
                 left,
                 top,
                 cells,
+                fair_front: None,
                 cleared: Vec::new(),
             })
     }
@@ -454,8 +456,21 @@ impl Window {
         }
     }
 
+    // The St. Paul marquee and ticket booths stand in front of the
+    // elevated tracks. Keep the two walk lanes clear of the girder shadow.
+    pub(super) fn foreground_fair_gate(&mut self) {
+        if let Some([west, north]) = glacier_line::map_origin("MnStPaul") {
+            self.fair_front = Some((west * 4 + 24 * 2, north * 4));
+        }
+    }
+
     fn visible(&self) -> impl Iterator<Item = (usize, usize, &Cell)> {
         self.cells.iter().filter_map(|cell| {
+            if self.fair_front.is_some_and(|(x, y)| {
+                (x..x + 20).contains(&cell.x) && (y..y + 8).contains(&cell.y)
+            }) {
+                return None;
+            }
             let col = (cell.x - self.left) as usize;
             let row = (cell.y - self.top) as usize;
             (col < CLASSIC_SCROLL_TILES_X as usize && row < CLASSIC_SCROLL_TILES_Y as usize)

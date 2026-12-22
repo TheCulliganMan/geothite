@@ -6679,6 +6679,14 @@ fn render_playfield(
             &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
         );
         let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
+        if map.map_name == "MnStPaul"
+            && let Some(track) = &mut railway
+            && map.events.warps.iter().any(|w| {
+                (w.x, w.y) == (28, 1) && w.target_map == "MN_STATE_FAIRGROUNDS"
+            })
+        {
+            track.foreground_fair_gate();
+        }
         let cave_style = cave_pixels::Style::room(&map.map_name, &map.attributes.tileset_name);
         rendered.cave_pixels.prepare(
             runtime_shell.shell.runtime(), cave_style, &map.attributes.tileset_name,
