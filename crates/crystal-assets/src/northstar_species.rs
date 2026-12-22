@@ -4,6 +4,13 @@ use crate::GameDataSet;
 impl GameDataSet {
     /// Update only known legacy values after pack identity verification.
     pub fn normalize_northstar_species(&mut self) {
+        // Earlier packs gave Zapsap its Grass type only after evolution.
+        if let Some(species) = self.pokemon.get_mut("ZAPSAP")
+            && species.type1 == "ELECTRIC"
+            && species.type2 == "ELECTRIC"
+        {
+            species.type2 = "GRASS".into();
+        }
         // Portabeau stays pure Water until Voyagear adds Fighting.
         // Crystal represents a single type by repeating it in both slots.
         if let Some(species) = self.pokemon.get_mut("PORTABEAU")

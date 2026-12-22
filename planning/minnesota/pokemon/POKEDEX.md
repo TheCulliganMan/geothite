@@ -3782,7 +3782,7 @@ Red River sugarbeets and stored energy: living taproots become energy-storing bu
 
 Habitat: Sugarbeet field margins in the Red River Valley and west-central Minnesota..
 
-### MN_218 Zapsap — ELECTRIC
+### MN_218 Zapsap — ELECTRIC/GRASS
 
 Root Spark Pokémon. 0′8″; 7 lb. Stats: 54 / 40 / 54 / 22 / 62 / 46 (total 278).
 
