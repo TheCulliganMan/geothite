@@ -6,13 +6,13 @@
   "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
   "previousVersion": 2026122005,
   "desktop": {
-    "version": 2026122008,
+    "version": 2026122202,
     "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
     "checksums": "350a665f3f29635382b014cf4ae520208f1955c23187813c3525ba927c71ac92",
-    "previousVersion": 2026122006,
-    "previousWindowsClient": "eb58f38a7b38c4816152d4c3bdfb5c5c22ad59aceedbe27813c6bde3d24375ae",
+    "previousVersion": 2026122008,
+    "previousWindowsClient": "c496fd1262a32b26240f1773c736efba062a36d283d099ebdc7ce04b8f7bc2a4",
     "previousPack": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
-    "previousRelease": "northstar-metal-2d-2026122006-f4033897",
-    "previousChecksums": "817947a2dc727def741045c8f1bb22dcb61b453c6080ede18ec33debf1f49926"
+    "previousRelease": "northstar-mill-2d-2026122008-8e3fe194",
+    "previousChecksums": "350a665f3f29635382b014cf4ae520208f1955c23187813c3525ba927c71ac92"
   }
 }
