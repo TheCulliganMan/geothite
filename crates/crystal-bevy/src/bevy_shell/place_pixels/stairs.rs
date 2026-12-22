@@ -5,81 +5,88 @@ use super::super::tileset_collision_tokens;
 use super::{BattleTransitionTile, COLUMNS, ROWS, ResolvedRenderSource, cave_pixels, pigment};
 
 type Color = [u8; 3];
-type Finish = [Color; 6];
-
-// Deep recess, stringer, riser, tread, worn front edge and newel cap.
-const OAK: Finish = [
-    [60, 36, 40],
-    [105, 57, 43],
-    [150, 85, 51],
-    [189, 121, 70],
-    [221, 157, 96],
-    [246, 207, 136],
-];
-const MAPLE: Finish = [
-    [64, 40, 52],
-    [104, 57, 51],
-    [153, 87, 65],
-    [194, 126, 86],
-    [226, 166, 112],
-    [255, 215, 151],
-];
-const STEEL: Finish = [
-    [25, 37, 61],
-    [47, 65, 94],
-    [70, 95, 122],
-    [106, 139, 160],
-    [155, 188, 198],
-    [210, 228, 212],
-];
-const TILE: Finish = [
-    [38, 48, 76],
-    [66, 88, 110],
-    [91, 127, 144],
-    [135, 169, 177],
-    [181, 203, 198],
-    [249, 241, 203],
-];
-
-// A staggered flight exposes the risers and the cut edge of each tread.
-// On descent the far steps disappear under the floor-level sill.
+type Finish = [Color; 4];
 type Flight = [&'static [u8; 16]; 16];
 
+// The well, its cast shadow, the worn riser and the lit tread. Keep a
+// single four-ink ramp across all four quadrants, including transitions.
+const OAK: Finish = [[43, 27, 35], [111, 57, 45], [182, 109, 62], [238, 176, 96]];
+const MAPLE: Finish = [[48, 27, 39], [128, 65, 46], [205, 128, 74], [255, 203, 128]];
+const STEEL: Finish = [
+    [23, 32, 54],
+    [54, 75, 100],
+    [101, 142, 164],
+    [185, 217, 218],
+];
+const TILE: Finish = [
+    [30, 40, 65],
+    [57, 91, 113],
+    [130, 181, 189],
+    [214, 224, 201],
+];
+const STONE: Finish = [[67, 35, 48], [117, 60, 52], [184, 99, 64], [232, 158, 95]];
+
+// In the back wall the first tread spans the entrance. The shadow
+// deepens and the ends recede by one pixel at each step.
 const UP: Flight = [
     b"0000000000000000",
-    b"0111110333333150",
-    b"0122104555554140",
-    b"0122102222222030",
-    b"0121044444443030",
-    b"0120455555542030",
-    b"0101222222210140",
-    b"0004444444321401",
-    b"0545555554214021",
-    b"0412222220140121",
-    b"0344444431401221",
-    b"0455555415012221",
-    b"0222222142012221",
-    b"0111111130011111",
-    b"2333333332222222",
-    b"3344433333333333",
+    b"0000011111110000",
+    b"0000222222221000",
+    b"0000122222221000",
+    b"0000000000000000",
+    b"0002333333332100",
+    b"0001233333332100",
+    b"0000111111111100",
+    b"0000000000000000",
+    b"0023333333333210",
+    b"0012333333333210",
+    b"0001222222222210",
+    b"0000000000000000",
+    b"0233333333333320",
+    b"0123333333333320",
+    b"0112222222222220",
 ];
+
+// Seen from upstairs, only the nearest steps catch the room light.
+// Leave the back of the opening dark with a short patch of half-tone.
 const DOWN: Flight = [
-    b"2222222222222222",
-    b"3554444444444453",
-    b"3400000000000043",
-    b"2400000000000042",
-    b"2410000000000142",
-    b"2411001111110142",
-    b"2411022222210142",
-    b"2410111111101242",
-    b"2413333332201242",
-    b"2422222221012242",
-    b"2401111110122242",
-    b"2444444330122242",
-    b"2433333321222242",
-    b"1533333213444451",
-    b"1444444444444441",
-    b"2222222222222222",
+    b"0000000000000000",
+    b"0000000000000000",
+    b"0000000000000000",
+    b"0000000000000000",
+    b"0000010101010000",
+    b"0000101010101000",
+    b"0000000000000000",
+    b"0000111111111000",
+    b"0000122222222100",
+    b"0000000000000000",
+    b"0012222222222210",
+    b"0011222222222210",
+    b"0000000000000000",
+    b"0123333333333332",
+    b"0123333333333332",
+    b"0112222222222221",
+];
+
+// The clinic has no wall behind the stair. Its flight climbs to the
+// left along the south edge, opposite the shared link floor's descent.
+const CLINIC: Flight = [
+    b"3333333333333333",
+    b"3333333333333333",
+    b"0033333333333333",
+    b"2200333333333333",
+    b"3300003333333333",
+    b"3312220033333333",
+    b"3313330000333333",
+    b"2213331222003333",
+    b"0013331333000033",
+    b"0002221333122200",
+    b"0000001333133300",
+    b"0000000222133300",
+    b"0000000000133300",
+    b"0000000000022200",
+    b"0000000000000000",
+    b"0000000000000000",
 ];
 
 fn floor_number(map: &str) -> u8 {
@@ -93,7 +100,7 @@ fn floor_number(map: &str) -> u8 {
 // STAIRCASE collision too, so use the destination, not block IDs or facing.
 fn flight(map: &str, target: &str) -> Option<(&'static Flight, Finish)> {
     let (up, material) = match (map, target) {
-        (_, "POKECENTER_2F") => (true, TILE),
+        (_, "POKECENTER_2F") => return Some((&CLINIC, TILE)),
         ("MnMothlightLodge", "MN_MOTHLIGHT_LOFT") => (true, OAK),
         ("MnMothlightLoft", "MN_MOTHLIGHT_LODGE") => (false, OAK),
         ("MnStPaulFairExhibitionHall", "MN_ICEMYTH_SERVICE_PASSAGE") => (false, MAPLE),
@@ -175,8 +182,33 @@ impl Surface<'_> {
     }
 }
 
-// The two courts have broad walk-through steps instead of warp squares.
-// Keep the half-block shoulders and only draw a gate's open replacement.
+// Both walk-through flights connect two open floor planes. End the run
+// at a landing on each side. In the quarry, break the long stone faces
+// into offset slabs, with joints confined to the side of the riser.
+fn broad_step(u: usize, v: usize, height: usize) -> usize {
+    let stone = height == 32;
+    let landing = if stone { 4 } else { 2 };
+    if v < landing || v >= height - landing {
+        return if v == landing - 1 { 1 } else { 2 };
+    }
+    let step = (v - landing) / 4;
+    let row = (v - landing) % 4;
+    let inset = 1 + (height - landing - v - 1) / 6;
+    let edge = u.min(31 - u);
+    if edge < inset {
+        return 0;
+    }
+    if edge == inset || (edge == inset + 1 && row == 1) {
+        return 1;
+    }
+    if stone && row == 2 && (u + step * 6) % 13 == 3 {
+        return 1;
+    }
+    [3, 3, 2, 0][row]
+}
+
+// Draw only the floor's active steps. The unopened gates, railings and
+// upper halves of the Rochester blocks keep their own illustrations.
 fn court(surface: &mut Surface<'_>, source: &ResolvedRenderSource<'_>) {
     let map = source.map;
     let (width, blocks) = (usize::from(map.attributes.width), &map.blocks);
@@ -190,49 +222,18 @@ fn court(surface: &mut Surface<'_>, source: &ResolvedRenderSource<'_>) {
             for (x, id) in [(4, 0x19), (14, 0x1a)] {
                 if blocks.get(3 * width + x / 2) == Some(&id) {
                     surface.draw(x, 7, [32, 16], MAPLE.map(|c| pigment(c, time)), |u, v| {
-                        let edge = u.min(31 - u);
-                        let inset = (15 - v) / 5;
-                        match (edge, v) {
-                            (0, _) | (_, 0) => 1,
-                            (1 | 2, 1..=2 | 12..=13) => 5,
-                            (1, _) => 3,
-                            (_, 15) => 3,
-                            _ if edge <= inset + 1 => 1,
-                            _ if edge == inset + 2 => 2,
-                            _ => [4, 4, 5, 2, 1][(v - 1) % 5],
-                        }
+                        broad_step(u, v, 16)
                     });
                 }
             }
         }
         ("MnMankatoGym", "mn_gym_2_spotlight", 10) => {
-            let stone = [
-                [74, 41, 53],
-                [104, 55, 55],
-                [133, 71, 58],
-                [168, 96, 65],
-                [202, 132, 84],
-                [235, 174, 110],
-            ];
             for (x, y, id) in [(2, 6, 0x10), (2, 10, 0x10), (2, 14, 0x12), (12, 6, 0x10)] {
-                if blocks.get(y / 2 * width + x / 2) != Some(&id) {
-                    continue;
+                if blocks.get(y / 2 * width + x / 2) == Some(&id) {
+                    surface.draw(x, y, [32, 32], STONE.map(|c| pigment(c, time)), |u, v| {
+                        broad_step(u, v, 32)
+                    });
                 }
-                surface.draw(x, y, [32, 32], stone.map(|c| pigment(c, time)), |u, v| {
-                    let edge = u.min(31 - u);
-                    let inset = (30usize.saturating_sub(v)) / 6;
-                    match (edge, v) {
-                        (0, _) => 1,
-                        (1..=2, 0 | 30) => 5,
-                        (1..=2, _) if v % 6 == 1 => 2,
-                        (1, _) => 4,
-                        (2, _) => 3,
-                        (_, 0 | 31) => 3,
-                        _ if edge <= 3 + inset => 1,
-                        _ if edge == 4 + inset => 2,
-                        _ => [3, 4, 4, 5, 2, 1][(v - 1) % 6],
-                    }
-                });
             }
         }
         _ => {}
@@ -275,8 +276,11 @@ pub(super) fn paint(
         }
         if let Some((steps, finish)) = flight(name, &warp.target_map) {
             let colors = finish.map(|c| pigment(c, &source.art_key.time_of_day));
+            // Cast the shadow from the nearer jamb for mirrored rooms.
+            let mirror =
+                x < usize::from(map.attributes.width) && warp.target_map != "POKECENTER_2F";
             surface.draw(x, y, [16, 16], colors, |u, v| {
-                usize::from(steps[v][u] - b'0')
+                usize::from(steps[v][if mirror { 15 - u } else { u }] - b'0')
             });
         }
     }
