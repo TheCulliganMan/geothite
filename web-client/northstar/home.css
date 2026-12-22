@@ -405,3 +405,15 @@ video { width: 100%; display: block; max-height: 85dvh; }
   #counter { display: block; }
   .launch, #help { border: 1px solid ButtonText; }
 }
+
+
+@media (max-width:780px) {
+  /* The shell is also the guide's navigation: icon-only labels were unclear. */
+  nav > a, #open-menu { flex-direction:column; gap:2px; justify-content:center; width:48px; }
+  nav > a span, #open-menu span { display:inline; font-size:10px; line-height:1.1; }
+  nav svg { width:23px; height:23px; }
+  #open-menu span::after { display:none; }
+}
+@media (max-width:420px) {
+  .brand span { display:none; }
+}

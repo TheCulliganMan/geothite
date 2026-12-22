@@ -341,6 +341,3 @@ footer a { font-size: 14px; color: var(--mint); }
 :root[data-embedded] body { padding: 0; }
 :root[data-embedded] header .brand { display: none; }
 :root[data-embedded] h1 { border: 0; padding-left: 0; }
-nav[aria-label="Northstar journey in order"] { justify-content: flex-start; overflow-x: auto; scrollbar-width: thin; }
-nav[aria-label="Northstar journey in order"] > * { flex: 0 0 auto; }
-body.training { grid-template-rows: auto auto auto minmax(0, 1fr); }

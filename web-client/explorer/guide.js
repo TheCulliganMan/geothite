@@ -31,21 +31,50 @@ const legs = [
   ['duluth', 'route-11', 'grand-marais', 'marais-cedar-approach', 'route-12', 'boundary-waters', 'route-13', 'ely'],
 ];
 
-// Main journal order first, then every mapped detour and future region.
-// Detour order is by route number and adjacency, not a claim of badge prerequisites.
-export function journeyOrder(maps) {
+// Keep the narrative milestones separate from reachable side rooms: the
+// presence of a connection does not imply its warp is currently unlocked.
+export function journeyGroups(maps) {
   const byId = new Map(maps.map(m => [m.id, m]));
-  const ids = [...new Set(legs.flat())].filter(id => byId.has(id));
-  const seen = new Set(ids);
-  function add(id) { if (byId.has(id) && !seen.has(id)) { seen.add(id); ids.push(id); } }
-  for (const route of maps.filter(m => m.route).sort((a, b) => a.route - b.route)) {
-    if (seen.has(route.id)) continue;
-    add(route.id);
-    for (const e of route.exits) if (!byId.get(e.to)?.route) add(e.to);
+  const groups = legs.map((route, i) => ({
+    label: i < 8 ? 'Badge ' + (i + 1) + ' · ' + (byId.get(route.at(-1))?.name || route.at(-1))
+      : 'League · North Shore',
+    ids: route.filter(id => byId.has(id))
+  }));
+  const assigned = new Map();
+  groups.forEach((group, i) => group.ids.forEach(id => {
+    if (!assigned.has(id)) assigned.set(id, i);
+  }));
+  // Optional numbered routes have their own chapters, after the League.
+  for (const route of maps.filter(m => m.route && !assigned.has(m.id)).sort((a,b) => a.route-b.route)) {
+    assigned.set(route.id, groups.length);
+    groups.push({label: 'Optional · ' + route.name, ids:[route.id]});
   }
-  for (const id of ids) for (const e of byId.get(id).exits) add(e.to);
-  maps.forEach(m => add(m.id));
-  return ids;
+  // Walk the actual bidirectional location graph to group every interior,
+  // side trail and gate with a nearby named stop. Stable order resolves ties.
+  const adjacency = new Map(maps.map(m => [m.id, new Set()]));
+  for (const map of maps) for (const exit of map.exits || []) {
+    if (!adjacency.has(exit.to)) continue;
+    adjacency.get(map.id).add(exit.to);
+    adjacency.get(exit.to).add(map.id);
+  }
+  const queue = [...assigned.keys()];
+  for (let i = 0; i < queue.length; i++) {
+    const parent = queue[i];
+    for (const to of adjacency.get(parent)) {
+      if (assigned.has(to)) continue;
+      const group = assigned.get(parent);
+      assigned.set(to, group);
+      groups[group].ids.push(to);
+      queue.push(to);
+    }
+  }
+  const other = maps.filter(m => !assigned.has(m.id)).map(m => m.id);
+  if (other.length) groups.push({label:'Other locations', ids:other});
+  return groups.filter(g => g.ids.length);
+}
+
+export function journeyOrder(maps) {
+  return [...new Set(journeyGroups(maps).flatMap(g => g.ids))];
 }
 
 export function trainerGuide(index, maps, change, element, zoomTo) {
@@ -53,7 +82,6 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
   const query = get('trainer-search');
   const spoilers = get('spoilers');
   const card = get('trainer-card');
-  const leg = get('leg');
   const list = get('opponents');
   const pins = get('pins');
   const posts = index.posts;
@@ -73,39 +101,6 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
   let view, selected, scale;
   const markers = [];
   card.tabIndex = -1;
-  for (const [i, route] of legs.entries()) {
-    const label = i < 8 ? 'Badge ' + (i + 1) : 'League';
-    leg.add(new Option(label + ' · ' + byMap.get(route.at(-1)).name, i));
-  }
-  leg.add(new Option('Detours', -1));
-  leg.value = '-1';
-  leg.onchange = () => {
-    const route = legs[leg.value];
-    if (route) change(true, route.find(id => byMap.get(id).route));
-    else change(true, 'route-14');
-  };
-
-  function itinerary(preferred) {
-    const stops = get('stops');
-    stops.replaceChildren();
-    if (preferred && legs[preferred]?.includes(view.id)) {
-      leg.value = preferred;
-    } else if (!legs[leg.value]?.includes(view.id)) {
-      const goal = legs.findIndex(route => route.at(-1) === view.id);
-      leg.value = String(goal >= 0 ? goal : legs.findIndex(route => route.includes(view.id)));
-    }
-    const path = legs[leg.value] || [view.id, ...view.exits.map(e => e.to)];
-    for (const id of new Set(path)) {
-      if (!byMap.has(id)) continue;
-      if (stops.children.length) stops.append(element('span', '', '→'));
-      const a = element('a', '', byMap.get(id).name);
-      a.dataset.map = id;
-      stops.append(a);
-    }
-    const current = stops.querySelector('a[data-map="' + view.id + '"]');
-    if (current) stops.scrollLeft = current.offsetLeft - (stops.clientWidth - current.offsetWidth) / 2;
-  }
-
   function sprite(cell, partner = false) {
     const frame = element('span', 'portrait');
     frame.setAttribute('aria-hidden', 'true');
@@ -307,7 +302,8 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
   return {
     layout,
     badgeFor(id) {
-      return legs[leg.value]?.includes(id) ? Number(leg.value) + 1 : null;
+      const i = legs.findIndex(route => route.includes(id));
+      return i >= 0 ? i + 1 : null;
     },
     open(map, enabled, id, preferred) {
       view = map;
@@ -316,7 +312,6 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
       if (!enabled) return;
       get('finder').hidden = false;
       query.value = '';
-      itinerary(preferred ? String(Number(preferred) - 1) : null);
       return render();
     },
   };

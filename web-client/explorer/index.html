@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#0d1528">
-  <title>Northstar Game Guide · Overworld Explorer</title>
-  <meta name="description" content="Explore all 20 Minnesota routes, find trainers and see their teams in the Northstar game guide.">
+  <title>Northstar · World Guide</title>
+  <meta name="description" content="Explore maps, connected interiors, trainers, NPC dialogue and story dependencies in the Northstar game guide.">
   <link rel="icon" href="/northstar/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="explorer.css">
   <link rel="stylesheet" href="guide.css">
@@ -32,10 +32,9 @@
     </button>
   </header>
 
-  <nav aria-label="Northstar journey in order"></nav>
-  <nav id="itinerary" aria-label="Badge route" hidden>
-    <select id="leg" aria-label="Choose a badge route"></select>
-    <div id="stops"></div>
+  <nav id="itinerary" aria-label="Journey chapters and locations">
+    <select id="leg" aria-label="Choose a journey chapter"></select>
+    <div id="stops" aria-label="Locations in this chapter"></div>
   </nav>
   <dialog id="directory" aria-labelledby="heading">
     <div class="search">
@@ -83,8 +82,8 @@
         <div class="title">
           <h2 id="city"></h2>
           <div id="sequence">
-            <a id="previous" aria-label="Previous route">‹</a>
-            <a id="next" aria-label="Next route">›</a>
+            <a id="previous" aria-label="Previous location">‹</a>
+            <a id="next" aria-label="Next location">›</a>
           </div>
         </div>
         <div id="subtitle"></div>
@@ -99,14 +98,15 @@
             <div id="opponents"></div>
             <p class="guide-key">The list shows first battles on your Journey. Scaled levels depend on your party. Open a team to see available rematches.</p>
             <p class="guide-key">Road trainers can spot you as you pass. Patrol pins mark starting positions. In the Twin Cities, street trainers ask first.</p>
-            <a class="guide-file" href="trainers.json" target="_blank" rel="noopener">Trainer data ↗</a>
+            <a class="guide-file" href="trainers.json" download>Trainer data ↓</a>
           </div>
         </section>
         <section id="audit-panel" hidden aria-label="World audit">
           <p id="audit-summary">Loading runtime audit…</p>
-          <div class="audit-search-row"><select id="audit-mode" aria-label="Audit category"><option>All</option><option>NPCs</option><option>Dialogue</option><option>Story</option><option>Events</option></select>
+          <div class="audit-search-row"><select id="audit-mode" aria-label="Audit category"><option>All</option><option>NPCs</option><option>Dialogue</option><option>Story</option><option>Events</option><option>Flags</option></select>
           <input id="audit-search" type="search" placeholder="Search NPCs, dialogue, flags…" aria-label="Search all world audit records"></div>
-          <div id="audit-detail"></div><h3 id="audit-count" aria-live="polite"></h3><div id="audit-results"></div>
+          <label class="audit-scope"><input id="audit-world" type="checkbox"> Search all locations</label>
+          <div id="audit-detail" tabindex="-1"></div><h3 id="audit-count" aria-live="polite"></h3><div id="audit-results"></div>
         </section>
         <div id="places-panel">
           <div id="size"></div>
@@ -118,7 +118,7 @@
         </div>
       </div>
       <footer>
-        <div><a id="download" download>Full PNG ↓</a><a href="manifest.json" target="_blank" rel="noopener">Manifest ↗</a></div>
+        <div><a id="download" download>Full PNG ↓</a><a href="manifest.json" download>Manifest ↓</a></div>
         <p id="help">Drag to pan. Pinch or scroll to zoom. With the map focused, use arrow keys, +, − and 0 to fit.</p>
       </footer>
     </aside>
