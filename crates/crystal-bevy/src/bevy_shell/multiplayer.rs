@@ -1987,16 +1987,18 @@ impl MultiplayerRuntime {
         ) {
             runtime_shell.battle_messages.push_back(spikes_message);
         }
-        runtime_shell.battle_enemy_send_out_pending = true;
         defer_visible_battle_cry_after_message(
             runtime_shell,
             replacement_battle.enemy_pokemon.species.id.clone(),
             "link_replacement",
             message,
         );
-        runtime_shell.battle_message_scene = Some(Arc::new(replacement));
+        stage_visible_battle_replacement(
+            runtime_shell,
+            replacement,
+            crate::core::battle::turn::BattleSide::Enemy,
+        );
         set_shell_action_status(runtime_shell, "LINK OPPONENT SENT A POKEMON");
-        mark_runtime_snapshot_dirty(runtime_shell);
         Ok(())
     }
 

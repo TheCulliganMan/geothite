@@ -1,13 +1,19 @@
 //! Check the player-facing promise at Casey's replacement boundary.
+use bevy::prelude::{ButtonInput, KeyCode};
 use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton::{A, Down};
 use crystal_core::models::Dv;
-use crystal_core::state::BattleMemory;
+use crystal_core::state::{BattleMemory, BattleStyle};
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{
-    VisibleShellController, claim_visible_battle_rewards, mark_runtime_snapshot_dirty,
-    press_visible_a_button, run_bevy_action, visible_battle_message_text,
+    VisibleShellController, advance_visible_battle_animation_frame, advance_visible_battle_text_frames,
+    apply_visible_runtime_controls, battle_message_page, claim_visible_battle_rewards,
+    mark_runtime_snapshot_dirty, prepare_visible_battle_entry, press_visible_a_button,
+    reset_visible_battle_presentation, restore_visible_loaded_runtime_state, run_bevy_action,
+    stage_visible_battle_messages, visible_battle_animation_owns_frame,
+    visible_battle_message_is_complete, visible_battle_message_text,
+    visible_message_is_player_send_out,
 };
 use super::badge_trails::load;
 use super::interior_life::fixture;
@@ -15,15 +21,15 @@ use super::winona::press;
 
 const ROOM: &str = "MnLeagueChampion";
 
-fn first_knockout(
+fn casey_battle(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
-    lead: &str,
-    reserve: &str,
+    style: BattleStyle,
 ) -> VisibleShellController {
     let mut c = fixture(root, runtime, ROOM, (5, 8));
     let state = c.shell.shell.session_mut().state_mut();
-    for species in [lead, reserve] {
+    state.options.battle_style = style;
+    for species in ["CYPRIELLE", "PYROPINE"] {
         let member = runtime
             .data()
             .create_pokemon(species, 48, Dv::default())
@@ -40,6 +46,15 @@ fn first_knockout(
         .shell
         .start_scripted_trainer_battle(ROOM, &entry.source_script, entry.startbattle_command_index)
         .expect("begin Casey's battle");
+    c
+}
+
+fn first_knockout(
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
+    style: BattleStyle,
+) -> VisibleShellController {
+    let mut c = casey_battle(root, runtime, style);
     // Start at the first faint. The reward, message, decision and both
     // replacements then run through the production controller.
     let state = c.shell.shell.session_mut().state_mut();
@@ -59,7 +74,7 @@ fn first_knockout(
         combat.enemy_party[0].hp = 0;
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
-    claim_visible_battle_rewards(&mut c.shell).expect("award XP and offer the native Shift prompt");
+    claim_visible_battle_rewards(&mut c.shell).expect("award XP before replacement");
     c
 }
 
@@ -112,7 +127,12 @@ fn decide(mut c: VisibleShellController, change: bool) -> String {
                 .option_index,
             1
         );
-        press(&mut c, A);
+        run_bevy_action(&mut c.shell, press_visible_a_button);
+        let announcement = c.shell.battle_messages.front().expect("replacement");
+        assert_eq!(visible_battle_message_text(&c.shell, announcement), "CASEY");
+        let recall = c.shell.visible_move_animations.front().expect("recall");
+        assert_eq!(c.shell.battle_messages[1], recall.trigger_message);
+        assert!(visible_message_is_player_send_out(&c.shell.battle_messages[2]));
     } else {
         press(&mut c, Down);
         assert_eq!(
@@ -160,7 +180,7 @@ fn decide(mut c: VisibleShellController, change: bool) -> String {
 #[ignore = "requires the installed Ely League in MN_BADGE_TRAILS_PACK"]
 fn ely_shift_names_the_actual_opponent_on_both_answers() {
     let (root, runtime) = load();
-    let challenger = || first_knockout(&root, &runtime, "CYPRIELLE", "PYROPINE");
+    let challenger = || first_knockout(&root, &runtime, BattleStyle::Shift);
     let mut c = challenger();
     let battle = c
         .snapshot()
@@ -182,7 +202,7 @@ fn ely_shift_names_the_actual_opponent_on_both_answers() {
 #[ignore = "requires the installed Ely League in MN_BADGE_TRAILS_PACK"]
 fn ely_shift_continue_keeps_the_offer_without_paying_experience_twice() {
     let (root, runtime) = load();
-    let mut original = first_knockout(&root, &runtime, "CYPRIELLE", "PYROPINE");
+    let mut original = first_knockout(&root, &runtime, BattleStyle::Shift);
     let promised = offered(&mut original);
     let before = original
         .snapshot()
@@ -211,4 +231,75 @@ fn ely_shift_continue_keeps_the_offer_without_paying_experience_twice() {
         vec![0]
     );
     assert_eq!(decide(resumed, true), promised);
+}
+
+#[test]
+#[ignore = "requires the installed Ely League in MN_BADGE_TRAILS_PACK"]
+fn ely_set_style_resumes_a_paid_knockout_without_a_blind_confirmation() {
+    let (root, runtime) = load();
+    let mut c = first_knockout(&root, &runtime, BattleStyle::Set);
+    let paid = c.shell.shell.snapshot().expect("rewarded knockout");
+    assert_eq!(paid.battle.as_ref().expect("battle").enemy_pokemon.hp, 0);
+    // Continue keeps the core battle, but has no previous printer or XP clock.
+    reset_visible_battle_presentation(&mut c.shell);
+    restore_visible_loaded_runtime_state(&mut c.shell, "continue").expect("resume battle");
+    let announcement = c.shell.battle_messages.front().expect("replacement without A");
+    assert_eq!(visible_battle_message_text(&c.shell, announcement), "CASEY");
+    let resumed = c.shell.shell.snapshot().expect("next opponent");
+    assert_eq!(resumed.party, paid.party);
+    assert!(resumed.battle.expect("battle").enemy_pokemon.hp > 0);
+}
+
+#[test]
+#[ignore = "requires the installed Ely League in MN_BADGE_TRAILS_PACK"]
+fn switch_prints_recall_and_send_out_without_a_blind_press_or_held_skip() {
+    use crystal_core::battle::turn::{BattleEvent, BattleSide};
+
+    let (root, runtime) = load();
+    let mut c = casey_battle(&root, &runtime, BattleStyle::Shift);
+    let shell = &mut c.shell;
+    prepare_visible_battle_entry(shell).expect("prepare battle");
+    shell.visible_battle_transition = None;
+    shell.battle_entry_messages_remaining = 0;
+    shell.battle_messages.clear();
+    let scene = shell.shell.snapshot().expect("active team");
+    stage_visible_battle_messages(
+        shell,
+        &scene,
+        &[BattleEvent::Switched {
+            side: BattleSide::Player,
+            party_index: 1,
+        }],
+    );
+    let recall = shell.battle_messages[0].clone();
+    let send_out = shell.battle_messages[1].clone();
+    assert_eq!(visible_battle_message_text(shell, &recall), "CYPRIELLE,");
+    advance_visible_battle_text_frames(shell, &scene, false, 240);
+    assert!(visible_battle_message_is_complete(shell, &recall));
+    let mut keys = ButtonInput::default();
+    keys.press(KeyCode::KeyZ);
+    apply_visible_runtime_controls(&keys, shell, true);
+    keys.clear_just_pressed(KeyCode::KeyZ);
+    assert!(shell.visible_move_animations.front().expect("recall").started);
+    assert_eq!(
+        shell.battle_retained_text.join("\n"),
+        battle_message_page(&recall, 0)
+    );
+    for _ in 0..240 {
+        if !visible_battle_animation_owns_frame(shell) {
+            break;
+        }
+        advance_visible_battle_animation_frame(shell).expect("recall tick");
+        apply_visible_runtime_controls(&keys, shell, true);
+    }
+    assert!(!visible_battle_animation_owns_frame(shell));
+    assert_eq!(visible_battle_message_text(shell, &send_out), "Go!");
+    advance_visible_battle_text_frames(shell, &scene, true, 120);
+    apply_visible_runtime_controls(&keys, shell, true);
+    assert_eq!(shell.battle_messages.front(), Some(&send_out));
+    assert!(visible_battle_message_is_complete(shell, &send_out));
+    keys.release(KeyCode::KeyZ);
+    keys.press(KeyCode::KeyZ);
+    apply_visible_runtime_controls(&keys, shell, true);
+    assert!(shell.visible_send_out_animation.is_some());
 }

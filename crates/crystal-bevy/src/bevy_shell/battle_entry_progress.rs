@@ -5887,32 +5887,118 @@ fn visible_trainer_result_animation_active(shell: &BevyRuntimeShell) -> bool {
     visible_trainer_result_frame(shell).is_some_and(|frame| frame < 64)
 }
 
+fn visible_send_out_pokemon(
+    scene: &RuntimeShellSnapshot,
+    side: crate::core::battle::turn::BattleSide,
+) -> Option<&crate::core::models::Pokemon> {
+    use crate::core::battle::turn::BattleSide;
+
+    let battle = scene.battle.as_ref()?;
+    match side {
+        BattleSide::Enemy => Some(&battle.enemy_pokemon),
+        BattleSide::Player => {
+            let index = battle.active_player_party_index?;
+            let slot = scene.party.slots.iter().find(|slot| slot.index == index)?;
+            Some(&slot.pokemon)
+        }
+    }
+}
+
 fn initialize_visible_send_out_hp(
     shell: &mut BevyRuntimeShell,
     scene: &RuntimeShellSnapshot,
     side: crate::core::battle::turn::BattleSide,
 ) {
-    let Some(battle) = scene.battle.as_ref() else { return; };
-    let Some(tween) = shell.battle_hp_tween.as_mut() else { return; };
-    match side {
-        crate::core::battle::turn::BattleSide::Enemy => {
-            let pixels = battle_hud_hp_pixels(battle.enemy_pokemon.hp, battle.enemy_pokemon.max_hp);
-            tween.enemy_pixels = pixels;
-            tween.enemy_target_pixels = pixels;
-            tween.enemy_frames_until_step = 0;
+    if let Some(tween) = shell.battle_hp_tween.as_mut() {
+        if let Some(pokemon) = visible_send_out_pokemon(scene, side) {
+            tween.set_target(side, pokemon, true);
         }
-        crate::core::battle::turn::BattleSide::Player => {
-            if let Some(slot) = battle.active_player_party_index
-                .and_then(|index| scene.party.slots.iter().find(|slot| slot.index == index))
-            {
-                let pixels = battle_hud_hp_pixels(slot.pokemon.hp, slot.pokemon.max_hp);
-                tween.player_pixels = pixels;
-                tween.player_target_pixels = pixels;
-                tween.player_hp = slot.pokemon.hp;
-                tween.player_target_hp = slot.pokemon.hp;
-                tween.player_max_hp = slot.pokemon.max_hp;
-                tween.player_frames_until_step = 0;
+    } else {
+        shell.battle_hp_tween = VisibleBattleHpTween::for_scene(scene);
+    }
+}
+
+impl VisibleBattleHpTween {
+    fn for_scene(scene: &RuntimeShellSnapshot) -> Option<Self> {
+        use crate::core::battle::turn::BattleSide;
+
+        // DoubleClip owns the four independent gauges in doubles.
+        let battle = scene.battle.as_ref()?;
+        if battle.is_double {
+            return None;
+        }
+        let player = visible_send_out_pokemon(scene, BattleSide::Player)?;
+        let enemy = &battle.enemy_pokemon;
+        let player_pixels = battle_hud_hp_pixels(player.hp, player.max_hp);
+        let enemy_pixels = battle_hud_hp_pixels(enemy.hp, enemy.max_hp);
+        Some(Self {
+            player_hp: player.hp,
+            player_target_hp: player.hp,
+            player_max_hp: player.max_hp,
+            player_pixels,
+            player_target_pixels: player_pixels,
+            player_frames_until_step: 0,
+            enemy_pixels,
+            enemy_target_pixels: enemy_pixels,
+            enemy_frames_until_step: 0,
+        })
+    }
+
+    fn set_target(
+        &mut self,
+        side: crate::core::battle::turn::BattleSide,
+        pokemon: &crate::core::models::Pokemon,
+        entering: bool,
+    ) {
+        use crate::core::battle::turn::BattleSide;
+
+        let pixels = battle_hud_hp_pixels(pokemon.hp, pokemon.max_hp);
+        match side {
+            BattleSide::Player => {
+                if entering || self.player_target_pixels != pixels {
+                    self.player_frames_until_step = 0;
+                }
+                self.player_target_hp = pokemon.hp;
+                self.player_max_hp = pokemon.max_hp;
+                self.player_target_pixels = pixels;
+                if entering {
+                    self.player_pixels = pixels;
+                }
+                // A change within one pixel has no animation tick to update the number.
+                if self.player_pixels == pixels {
+                    self.player_hp = pokemon.hp;
+                }
+            }
+            BattleSide::Enemy => {
+                if entering || self.enemy_target_pixels != pixels {
+                    self.enemy_frames_until_step = 0;
+                }
+                self.enemy_target_pixels = pixels;
+                if entering {
+                    self.enemy_pixels = pixels;
+                }
             }
         }
+    }
+
+    fn retarget(&mut self, previous: Option<&RuntimeShellSnapshot>, scene: &RuntimeShellSnapshot) {
+        use crate::core::battle::turn::BattleSide;
+
+        let Some(battle) = scene.battle.as_ref() else {
+            return;
+        };
+        // A recall page still belongs to the outgoing party member. Change
+        // gauges only when the displayed slot changes, even for identical species.
+        let old = previous.and_then(|snapshot| snapshot.battle.as_ref());
+        if let Some(player) = visible_send_out_pokemon(scene, BattleSide::Player) {
+            let entering = old.is_some_and(|old| {
+                old.active_player_party_index != battle.active_player_party_index
+            });
+            self.set_target(BattleSide::Player, player, entering);
+        }
+        let entering = old.is_some_and(|old| {
+            old.active_enemy_party_index != battle.active_enemy_party_index
+        });
+        self.set_target(BattleSide::Enemy, &battle.enemy_pokemon, entering);
     }
 }

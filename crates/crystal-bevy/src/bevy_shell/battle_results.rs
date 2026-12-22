@@ -5655,6 +5655,23 @@ fn restore_visible_loaded_runtime_state(
         .is_some_and(|battle| battle.pending_trainer_replacement.is_some())
     {
         present_visible_trainer_shift_prompt(runtime_shell, &snapshot)?;
+    } else if minnesota_map_active(&snapshot)
+        && snapshot.pending_move_learn.is_none()
+        && snapshot.battle.as_ref().is_some_and(|battle| {
+            matches!(battle.kind, RuntimeBattleKind::Trainer { .. })
+                && !battle.is_double
+                && battle.battle_type != "BATTLETYPE_LINK"
+                && battle.enemy_pokemon.hp == 0
+                && !battle.enemy_spikes_zero_hp_unchecked
+                && battle.active_enemy_party_index.is_some_and(|index| {
+                    battle.rewarded_enemy_party_indices.contains(&index)
+                })
+                && battle.enemy_party.iter().any(|mon| mon.hp > 0 && !mon.is_egg)
+        })
+    {
+        // Set style and parties without a reserve have no Shift choice to
+        // restore. The previous KO was paid and no printer is left to resume it.
+        settle_visible_battle_after_action(runtime_shell)?;
     }
     sync_visible_battle_action_cursor(runtime_shell);
     record_visible_runtime_action(

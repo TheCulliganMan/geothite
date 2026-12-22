@@ -449,6 +449,7 @@ pub(super) fn start_page(shell: &mut BevyRuntimeShell) {
     };
     shell.battle_message_scene = Some(Arc::clone(clip.scene_arc()));
     shell.double_motion.playing = Some(Box::new(clip));
+    super::begin_visible_switch_page(shell);
     mark_runtime_presentation_dirty(shell);
 }
 
