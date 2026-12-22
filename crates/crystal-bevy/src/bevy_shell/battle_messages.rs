@@ -2533,8 +2533,69 @@ fn stage_visible_battle_messages(
             tween.retarget(Some(snapshot), &displayed_scene);
         }
         runtime_shell.battle_message_scene = Some(displayed_scene);
+        if events.iter().any(|event| matches!(event, BattleEvent::Switched { .. })) {
+            begin_visible_switch_page(runtime_shell);
+        }
     }
     mark_runtime_snapshot_dirty(runtime_shell);
+}
+
+// Party confirmation and recall completion both run after (or instead of)
+// the normal printer tick. Expose the new page with its own text immediately,
+// without acknowledging it or printing the next page under an animation.
+fn begin_visible_switch_page(shell: &mut BevyRuntimeShell) {
+    let Some(message) = shell.battle_messages.front() else {
+        return;
+    };
+    let recall = shell.visible_move_animations.front().is_some_and(|animation| {
+        animation.move_id == "RETURN_MON" && animation.trigger_message == *message
+    });
+    if recall
+        || visible_message_is_enemy_send_out(message)
+        || visible_message_is_player_send_out(message)
+        || message.ends_with("\nwas dragged out!")
+        || double_motion::active(shell).is_some_and(|clip| clip.send_out.contains(&true))
+    {
+        expose_visible_switch_text(shell);
+    }
+}
+
+fn expose_visible_switch_text(shell: &mut BevyRuntimeShell) {
+    let Some(message) = shell.battle_messages.front() else {
+        return;
+    };
+    if shell.battle_entry_messages_remaining != 0
+        || !shell.battle_message_scene.as_deref().is_some_and(minnesota_map_active)
+        || visible_battle_command_animation_active(shell)
+        || shell.move_learn_result.is_some()
+        || shell.battle_level_stats.front().is_some_and(|stats| stats.active)
+    {
+        return;
+    }
+    let page_index = match shell.battle_text_reveal.as_ref() {
+        Some(reveal) if reveal.text == *message => {
+            if reveal.visible_chars > 0 {
+                return;
+            }
+            reveal.page_index
+        }
+        _ => 0,
+    };
+    let page = battle_message_page(message, page_index);
+    let first = if visible_message_is_enemy_send_out(message) && page_index == 0 {
+        page.lines().next()
+    } else {
+        page.split_whitespace().next()
+    };
+    let Some(first) = first else {
+        return;
+    };
+    shell.battle_text_reveal = Some(VisibleBattleTextReveal {
+        text: message.clone(),
+        page_index,
+        visible_chars: first.chars().count(),
+        frames_until_next_char: 0,
+    });
 }
 
 // A delay tick changes the text clock even when it draws no new character.
@@ -2676,6 +2737,7 @@ fn advance_visible_battle_message_page(
     reveal.page_index += 1;
     reveal.visible_chars = 0;
     reveal.frames_until_next_char = 0;
+    begin_visible_switch_page(runtime_shell);
     true
 }
 
@@ -5584,6 +5646,7 @@ fn stage_visible_battle_replacement(
         BattleSide::Enemy => shell.battle_enemy_send_out_pending = true,
     }
     shell.battle_message_scene = Some(Arc::new(replacement));
+    begin_visible_switch_page(shell);
     mark_runtime_snapshot_dirty(shell);
 }
 
@@ -5679,7 +5742,7 @@ fn switch_visible_trainer_shift_party_without_turn(
         .context("trainer Shift switch is missing the staged enemy send-out scene")?;
     let enemy_send_out_message = runtime_shell
         .battle_messages
-        .back()
+        .front()
         .cloned()
         .context("trainer Shift switch is missing the enemy send-out message")?;
     record_visible_runtime_action(runtime_shell, format!("battle:shift_switch:{party_index}"))?;
@@ -5711,9 +5774,15 @@ fn switch_visible_trainer_shift_party_without_turn(
     )?;
     let send_out_message =
         visible_player_send_out_message(&replacement, switched.party_index, false)?;
+    // The opponent's announcement and any entry hazard still show the
+    // outgoing player. Keep that scene through the recall itself.
     runtime_shell
         .battle_messages
         .push_back(withdraw_message.clone());
+    runtime_shell.battle_message_scenes.resize(
+        runtime_shell.battle_messages.len(),
+        Arc::clone(&enemy_send_out_scene),
+    );
     runtime_shell
         .battle_messages
         .push_back(send_out_message.clone());
@@ -5725,15 +5794,10 @@ fn switch_visible_trainer_shift_party_without_turn(
         runtime_shell.battle_messages.push_back(message);
     }
     runtime_shell.battle_player_send_out_pending = false;
-    runtime_shell
-        .battle_message_scenes
-        .push_back(enemy_send_out_scene.clone());
-    runtime_shell
-        .battle_message_scenes
-        .push_back(enemy_send_out_scene.clone());
-    runtime_shell
-        .battle_message_scenes
-        .push_back(Arc::new(replacement.clone()));
+    runtime_shell.battle_message_scenes.resize(
+        runtime_shell.battle_messages.len(),
+        Arc::new(replacement),
+    );
     queue_visible_player_recall_animation(runtime_shell, &enemy_send_out_scene, &withdraw_message);
     runtime_shell.battle_message_scene = Some(enemy_send_out_scene);
     mark_runtime_snapshot_dirty(runtime_shell);
@@ -6285,6 +6349,11 @@ fn claim_visible_battle_rewards(runtime_shell: &mut BevyRuntimeShell) -> Result<
             && runtime_shell.battle_switch_cursor.is_none()
         {
             reset_visible_battle_action_cursors(runtime_shell);
+            // With no EXP page or bar there is no final acknowledgement to
+            // resume the trainer. Use the same completion as the reward clock.
+            if minnesota_map_active(&snapshot) && runtime_shell.battle_messages.is_empty() {
+                finish_visible_empty_battle_reward_presentation(runtime_shell)?;
+            }
         }
         return Ok(());
     }
@@ -6723,20 +6792,6 @@ fn advance_visible_trainer_battle(runtime_shell: &mut BevyRuntimeShell) -> Resul
             &advance.spikes,
         ) {
             runtime_shell.battle_messages.push_back(message);
-        }
-        // The Shift menu closes before the next printer tick. Put the trainer
-        // on screen immediately, then let the normal printer and page turns
-        // own the announcement. Never advance past a queued reward or hazard.
-        if minnesota_map_active(&replacement)
-            && runtime_shell.battle_messages.front() == Some(&send_out_message)
-        {
-            let page = battle_message_page(&send_out_message, 0);
-            runtime_shell.battle_text_reveal = Some(VisibleBattleTextReveal {
-                text: send_out_message.clone(),
-                page_index: 0,
-                visible_chars: page.lines().next().unwrap_or_default().chars().count(),
-                frames_until_next_char: 0,
-            });
         }
         defer_visible_battle_cry_after_message(
             runtime_shell,

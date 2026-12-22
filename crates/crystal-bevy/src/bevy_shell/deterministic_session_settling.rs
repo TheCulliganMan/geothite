@@ -965,6 +965,8 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
             if resume_trainer_settlement {
                 return settle_visible_battle_after_action(runtime_shell);
             }
+        } else {
+            begin_visible_switch_page(runtime_shell);
         }
         mark_runtime_snapshot_dirty(runtime_shell);
         return Ok(());

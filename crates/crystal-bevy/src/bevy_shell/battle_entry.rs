@@ -758,6 +758,7 @@ fn advance_visible_move_animation(runtime_shell: &mut BevyRuntimeShell) -> Resul
                 }
             }
         }
+        begin_visible_switch_page(runtime_shell);
     }
     mark_runtime_presentation_dirty(runtime_shell);
     Ok(())
@@ -833,6 +834,7 @@ fn advance_visible_send_out_animation(runtime_shell: &mut BevyRuntimeShell) -> R
         {
             queue_visible_pokemon_cry(runtime_shell, &species_id, &reason)?;
         }
+        expose_visible_switch_text(runtime_shell);
     }
     mark_runtime_presentation_dirty(runtime_shell);
     Ok(())
@@ -894,6 +896,8 @@ fn advance_visible_frontpic_animation(runtime_shell: &mut BevyRuntimeShell) -> R
         .clone();
     if !step_visible_frontpic_animation(&mut animation, &program)? {
         runtime_shell.visible_frontpic_animation = Some(animation);
+    } else {
+        expose_visible_switch_text(runtime_shell);
     }
     mark_runtime_presentation_dirty(runtime_shell);
     Ok(())
