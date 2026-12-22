@@ -2864,7 +2864,7 @@ mod tests {
             "EVENT_MN_PRAIRIE_STUDY".to_owned(),
             "EVENT_MN_PRAIRIE_SEED".to_owned(),
         ]);
-        let clue = |flags| current_trip(flags, "THE PRAIRIE LAB").body.join(" ");
+        let clue = |flags: &BTreeSet<String>| current_trip(flags, "THE PRAIRIE LAB").body.join(" ");
         let dry = clue(&garden);
         assert!(dry.contains("DITCH") && !dry.contains("PUMP") && !dry.contains("BOUNDARY"));
         garden.insert("EVENT_MN_LIGHTHOUSE_SIGNAL".to_owned());
