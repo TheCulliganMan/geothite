@@ -1,6 +1,6 @@
 //! Enamel trade signs and landmark silhouettes.
 
-use super::{BERRY, BRASS, GOLD, IVORY, Kind, LIGHT, LINE, LIT, SNOW, Sprite, TRIM};
+use super::{BERRY, BRASS, GOLD, IVORY, Kind, LAKE, LIGHT, LINE, LIT, SLATE, SNOW, Sprite, TRIM};
 
 // Two blocks of type from the print shop. Narrow panes take a folded sheet.
 const ICE_TYPE: [&str; 5] = [
@@ -24,7 +24,8 @@ impl Sprite {
     pub(super) fn neighborhood_posters(&mut self) {
         let bottom = self.h - 8;
         if self.is_site("MN_MINNEAPOLIS_DISPATCH_OFFICE") {
-            self.ice_out(72, bottom, false, LIGHT);
+            self.dispatch_checkpoint();
+            self.ice_out(74, bottom, false, LIGHT);
         } else if self.is_site("MN_MINNEAPOLIS_GYM") {
             self.ice_out(10, bottom, false, GOLD);
             self.ice_out(55, bottom, true, SNOW);
@@ -37,6 +38,44 @@ impl Sprite {
         } else if self.is_site("MN_MINNEAPOLIS_SOUTH_MARKET") {
             self.ice_out(16, bottom, true, GOLD);
         }
+    }
+
+    // A bolted sign covers the station canopy. The protest sheet on the
+    // brickwork belongs to the neighbors, not the people at the desk.
+    fn dispatch_checkpoint(&mut self) {
+        const TEAM: [&str; 5] = [
+            "### ###  #  #   #",
+            " #  #   # # ## ##",
+            " #  ##  ### # # #",
+            " #  #   # # #   #",
+            " #  ### # # #   #",
+        ];
+        let c = self.door;
+        let y = self.h - 30;
+        self.depth = TRIM;
+        // Bars across the former ticket window, with a red line to the alarm.
+        self.courses(19, y + 2, c - 19, &[LINE, BERRY[2], LINE]);
+        for x in (20..=34).step_by(3) {
+            self.rect(x, y + 5, 2, 15, LINE);
+            self.rect(x, y + 5, 1, 14, SLATE[3]);
+        }
+        self.courses(19, y + 11, 17, &[SLATE[4], SLATE[1]]);
+        self.rect(c - 18, y, 36, 11, LINE);
+        self.rect(c - 17, y + 1, 34, 8, LAKE[1]);
+        self.rect(c - 18, y, 36, 1, SLATE[4]);
+        self.rect(c - 17, y + 9, 34, 1, LAKE[3]);
+        self.motif(c - 16, y + 2, &TEAM, [SNOW | LIT; 5]);
+        self.motif(c + 5, y + 2, &ICE_TYPE, [LIGHT | LIT; 5]);
+        for x in [c - 12, c + 8] {
+            self.rect(x, y + 11, 4, 14, LINE);
+            self.rect(x + 1, y + 12, 2, 11, SLATE[2]);
+            self.courses(x, y + 11, 4, &[BERRY[1], BERRY[3] | LIT, BERRY[2]]);
+            for dy in [17, 21] {
+                self.rect(x + 1, y + dy, 2, 1, GOLD);
+                self.dot(x + 2, y + dy - 1, GOLD);
+            }
+        }
+        self.courses(c - 8, self.h - 5, 16, &[LINE, GOLD, SLATE[2], SLATE[1]]);
     }
 
     fn ice_out(&mut self, x: i32, bottom: i32, wide: bool, paper: super::Ink) {
