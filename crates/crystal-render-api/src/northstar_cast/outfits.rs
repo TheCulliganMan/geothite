@@ -16,6 +16,10 @@ pub(super) fn draw(canvas: &mut Canvas, design: &Design, facing: Facing, stride:
     }
     let step = stride != Stride::Idle;
     let raise_right = (facing == Facing::Back) != (stride == Stride::Second);
+    if design.mark == Mark::Juggle {
+        juggler(canvas, facing, step, raise_right);
+        return;
+    }
     legs(canvas, design, facing, step, raise_right);
     garment(canvas, design.cut, facing);
     arms(canvas, design, facing, step, raise_right);
@@ -300,7 +304,7 @@ fn gear(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right
             canvas.layer(if side { 9 } else { 10 }, 10, &["..n", "#nm#", "#nn#", ".##"])
         }
         Mark::Watch if !side => canvas.layer(3, 11, &[".A", "awa", ".A"]),
-        Mark::Juggle | Mark::Ball if !back => {
+        Mark::Ball if !back => {
             canvas.layer(2, 11, &[".pp", "#wn#", ".qq", ".##"]);
         }
         Mark::Cage if !side => canvas.layer(11, 11, &[".##", "#ggg#", "#znz#", ".###"]),
@@ -406,6 +410,62 @@ fn carry(canvas: &mut Canvas, mark: Mark, facing: Facing, lifted: bool) {
         _ => return,
     };
     canvas.layer(x, if sling || lifted { 10 } else { 11 }, &rows);
+}
+
+// Cole carries the red ball in his right hand. Keep the patch and ball on
+// the same sides of the jacket as the hands swing through each footfall.
+fn juggler(canvas: &mut Canvas, facing: Facing, step: bool, raise_right: bool) {
+    if facing == Facing::Profile {
+        let rows = if step {
+            [
+                "...##gcwwcC#",
+                "..#wppcvwwg#",
+                "..#pp#Cgg#ls#",
+                "...#lsnn##cc#",
+                "..#wcC#...##",
+                "...###",
+            ]
+        } else {
+            [
+                "....#gcwwcC#",
+                "...#wpcwqcC#",
+                "...#pp#ggnC#",
+                "....#ls#nn#",
+                "....#wcC##",
+                ".....###",
+            ]
+        };
+        canvas.layer(0, 10, &rows);
+        return;
+    }
+    let back = facing == Facing::Back;
+    let jacket = if back {
+        ["vcggcC", "ccvccC", "cggggC"]
+    } else {
+        ["vgwwgc", "ccwwgc", "cgqqgC"]
+    };
+    canvas.layer(5, 10, &jacket);
+    let feet = if step {
+        ["....#cC#nnn#", ".....###wcC#", "........###"]
+    } else {
+        ["....#nn##nn#", "...#wcC##Ccw#", "....###..###"]
+    };
+    canvas.layer(0, 13, &feet);
+    if step && raise_right {
+        for row in &mut canvas.0[13..] {
+            row.reverse();
+        }
+    }
+    for right in [false, true] {
+        let x = if right { 11 } else { 2 };
+        let y = if step && right == raise_right { 10 } else { 11 };
+        canvas.layer(x, 10, &[if right { "wq#" } else { "#ww" }]);
+        if right == back {
+            canvas.layer(x, y, &["#wp#", "#pp#", "#ls#"]);
+        } else {
+            canvas.layer(x, y, &["#wq#", "#ls#", ".##"]);
+        }
+    }
 }
 
 fn rider(canvas: &mut Canvas, facing: Facing, stride: Stride) {

@@ -165,7 +165,7 @@ mod tests {
             ("city_cyclist_f", 40, 42, 0),
             ("firebreather", 30, 29, 255),
             ("pokefan_m", 29, 23, 255),
-            ("juggler", 27, 40, 255),
+            ("juggler", 18, 22, 255),
         ] {
             let id = format!("mn_portrait_{name}");
             let revision = REVISIONS
@@ -245,6 +245,7 @@ mod tests {
             "mn_portrait_champion",
             "mn_leader_varel",
             "mn_portrait_camper",
+            "mn_portrait_juggler",
             "mn_portrait_picnicker",
             "mn_portrait_schoolboy",
         ] {
