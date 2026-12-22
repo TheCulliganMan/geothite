@@ -14,6 +14,8 @@ mod city_challenges;
 mod mill_clinic;
 #[path = "prairie_gift.rs"]
 mod prairie_gift;
+#[path = "rose_walk.rs"]
+mod rose_walk;
 
 impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
@@ -57,6 +59,7 @@ impl GameDataSet {
         }
         self.materialize_mill_clinic()?;
         self.materialize_prairie_gift()?;
+        self.materialize_rose_walk()?;
         self.materialize_city_challenges()
     }
 }

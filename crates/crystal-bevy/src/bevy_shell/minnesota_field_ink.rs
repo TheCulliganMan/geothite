@@ -9,6 +9,7 @@ mod countryside;
 mod crossing;
 mod dockyard;
 mod fishing;
+mod garden;
 mod grove;
 mod harbor;
 mod lake;
@@ -295,6 +296,7 @@ pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
     meadow: Option<usize>,
     lake: bool,
+    garden: Option<landscape::Light>,
     woods: Option<landscape::Light>,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
@@ -307,6 +309,7 @@ impl<'a> Sheet<'a> {
             tiles: Cow::Borrowed(tiles),
             meadow: None,
             lake: false,
+            garden: None,
             woods: None,
             ground_ink: Vec::new(),
             landscape: None,
@@ -342,6 +345,12 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    if source.map.map_name == "MnR04C00R00"
+        && source.tileset.tileset_id == "mn_river_park"
+        && source.map.blocks.get(10 * 28 + 7) == Some(&0x19)
+    {
+        classic.garden = landscape::Light::for_time(&source.art_key.time_of_day);
+    }
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
     if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
@@ -501,6 +510,12 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if let Some(light) = self.garden
+            && !animated
+            && garden::draw(frame, position, block, light)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         if let Some(light) = self.woods
             && block == 5
             && !animated

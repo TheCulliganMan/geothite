@@ -1,0 +1,76 @@
+{
+  "rows": [
+    "----------------------------",
+    "---H*..H...H-----H.*.*..HH--",
+    "--=====+====-----=========--",
+    "------=+HH.=-----=.++..==.--",
+    "-------.++..-----=H.H..=.H--",
+    "------=*++*.-----=.---.=--.-",
+    "--....=.++..-----==---.=--.-",
+    "--*...=++H.=-----.----.=..*-",
+    "--**..=++**.-----.=H.*.=.*--",
+    "============================",
+    "-H**..=BH.*=-----.=H.*.=.*H-",
+    "--HH..=++H.------.=..*.=..*-",
+    "--.-.*=++..=-----.=..-+=-..-",
+    "--S...=++.*=--------.++=..*-",
+    "--S...-++**=--------..+=.*.-",
+    "--=====++==-++----------H---",
+    "------H++...---------H..H---",
+    "----------------------------"
+  ],
+  "visitors": [
+    {
+      "number": 3,
+      "name": "LIN",
+      "template": "MN_R02_T01",
+      "sprite": "SPRITE_LASS",
+      "tile": [14, 20],
+      "facing": "UP",
+      "party": [["PINIT", 16]],
+      "seen": [["A race to the", "bridge? Better"], ["yet, a battle!"]],
+      "won": [["Ha! You beat us", "standing still!"]],
+      "lost": [["PINIT wins by", "a leaf!"]],
+      "after": [["Runners take the", "lane. I cool off"], ["in the tall grass."]]
+    },
+    {
+      "number": 4,
+      "name": "BEA",
+      "template": "MN_R02_T03",
+      "sprite": "SPRITE_LASS",
+      "tile": [8, 15],
+      "facing": "LEFT",
+      "party": [["POUCHID", 15], ["SODCALF", 16]],
+      "seen": [["SODCALF! Those", "roses aren't on"], ["the lunch menu!"]],
+      "won": [["There goes my", "sandwich, too."]],
+      "lost": [["Good! Now we can", "eat."]],
+      "after": [["I packed a salad.", "Guess who ate the"], ["paper bag?"]]
+    },
+    {
+      "number": 5,
+      "name": "ROY",
+      "template": "MN_R03_T01",
+      "sprite": "SPRITE_FISHER",
+      "tile": [35, 11],
+      "facing": "UP",
+      "party": [["TAPDUCK", 16], ["CHORIP", 17]],
+      "seen": [["Watch my bobber.", "It keeps time with"], ["CHORIP!"]],
+      "won": [["Missed a beat!"]],
+      "lost": [["Right on the", "downbeat!"]],
+      "after": [["When CHORIP stops", "singing, I check"], ["the line."]]
+    },
+    {
+      "number": 6,
+      "name": "NELS",
+      "template": "MN_R05_T02",
+      "sprite": "SPRITE_YOUNGSTER",
+      "tile": [40, 16],
+      "facing": "DOWN",
+      "party": [["VANECHICK", 17]],
+      "seen": [["Which way's west?", "Ask my VANECHICK!"]],
+      "won": [["Now we're both", "turned around!"]],
+      "lost": [["Right on course!"]],
+      "after": [["It faces the wind.", "I was walking in"], ["circles all day."]]
+    }
+  ]
+}
