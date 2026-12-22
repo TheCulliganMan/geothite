@@ -31,7 +31,7 @@ const CHAMBERS: [(&str, &str); 5] = [
     ("MnLeagueChampion", "MN_CHAMPION"),
 ];
 
-fn in_progress(
+pub(super) fn in_progress(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
     stage: usize,

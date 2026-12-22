@@ -25,27 +25,36 @@ cargo run --locked -p crystal-bevy --no-default-features --features desktop-app,
 ## Battle entrances
 
 In both 3D and classic view, the last step lands before the field gives
-way to a short pixel-art scene. A star opens onto the arriving opponent.
-The scene follows the encounter in this order.
+way to a short pixel-art scene. The scene follows the encounter in this order.
 
 | Encounter | Scene |
 | --- | --- |
-| Trainer | Four VS scenes rotate throughout the session. |
+| Josie | Tapduck jumps into a farm photo just before the shutter closes. |
+| Fern | Hatchrush races through the tape under the stadium lights. |
+| Flint | One raised finger signals a sandstorm at the mine. |
+| Veil | Gloamowl follows a hummed tune over snowy tracks. |
+| Halden | A canoe races a thunderstorm across the lake. |
+| Gym challenge or Team Ice assignment | The location or relay opens onto a portrait card. |
+| Other trainers | Four VS scenes rotate throughout the session. |
 | Static wild | A solar eclipse forms over the pines. |
 | Fishing or surfing | A lighthouse beam sweeps across the lake. |
 | Cave or dungeon | Amethyst and quartz grow in from the ceiling and floor. |
 | Other wild opponent at least four levels above your lead | The eclipse returns. |
 | Other wild encounters | A comet crosses the northern lights. |
 
-In trainer battles the VS letters bounce onto a moonlit lake, skid across
+Josie and the Elite Four keep their own scenes on rematches. Their VS cards
+show both trainers before cutting directly to the battle. These matches,
+gym challenges, Team Ice assignments and wild encounters leave the regular
+rotation alone.
+
+In ordinary trainer battles the VS letters bounce onto a moonlit lake, skid across
 center ice on a hockey puck, rise with the Duluth lift bridge, or meet over
 the original gold compass and racing stripes. Each set of four trainer
-battles shows all four scenes, with no back-to-back repeats. Wild encounters
-leave that rotation alone.
+battles shows all four scenes, with no back-to-back repeats.
 
 Set `GEOTHITE_REDUCED_MOTION=1` on desktop or enable reduced motion in
-the browser to fade through a still illustration. All versions use the
-same battle timing. These effects ship with the graphical client and
+the browser for a still illustration or the settled VS card. These
+effects ship with the graphical client and
 work with existing Minnesota packs and saves.
 
 ## Art and movement

@@ -110,16 +110,16 @@ fn style(
 
 const REVEAL_FRAMES: u8 = 20;
 
-fn entry_gym(shell: &BevyRuntimeShell) -> Option<gym_vs::Gym> {
+fn entry_card(shell: &BevyRuntimeShell) -> Option<gym_vs::Card> {
     let origin = shell.battle_origin.active.as_deref()?;
     let battle = shell.battle_message_scene.as_deref()?.battle.as_ref()?;
     let crate::RuntimeBattleKind::Trainer { trainer_id, .. } = &battle.kind else {
         return None;
     };
-    gym_vs::Gym::for_battle(trainer_id, &origin.source.map_name)
+    gym_vs::Card::for_battle(trainer_id, &origin.source.map_name)
 }
 
-/// End the short gym splash at its authored beat, or early on a fresh A/B
+/// End the short matchup at its authored beat, or early on a fresh A/B
 /// press after the strike lands. The caller uses the normal trainer handoff.
 pub(super) fn gym_cut_requested(
     shell: &BevyRuntimeShell,
@@ -127,14 +127,14 @@ pub(super) fn gym_cut_requested(
     cel: Option<&Cel>,
 ) -> bool {
     // Keep the original skip window. Only an animated matchup needs extra ticks.
-    let offset = if !confirm && cel.is_some_and(|c| c.gym.is_some() && !c.still) {
+    let offset = if !confirm && cel.is_some_and(|c| c.card.is_some() && !c.still) {
         gym_vs::PRELUDE
     } else {
         0
     };
     shell.visible_battle_transition.is_some_and(|transition| {
         transition.trainer_battle && gym_cut_due(transition.frame.saturating_sub(offset), confirm)
-    }) && entry_gym(shell).is_some()
+    }) && entry_card(shell).is_some()
 }
 
 fn gym_cut_due(frame: u16, confirm: bool) -> bool {
@@ -147,6 +147,7 @@ fn gym_cut_due(frame: u16, confirm: bool) -> bool {
 
 fn load_matchup(
     shell: &BevyRuntimeShell,
+    card: gym_vs::Card,
     art: &mut super::RenderedTilesetArt,
     images: &mut Assets<Image>,
 ) -> Option<gym_vs::Matchup> {
@@ -163,6 +164,16 @@ fn load_matchup(
     );
     let player = super::northstar_cast::battle_frame(art, root, player_id, images).ok()?;
     let leader = super::northstar_cast::battle_frame(art, root, &opponent_id, images).ok()?;
+    let partner = card.partner().and_then(|species| {
+        super::pokemon_frame_for_art(
+            art,
+            root,
+            species,
+            super::PokemonSpriteSide::Front,
+            false,
+            images,
+        )
+    });
     let portrait = |frame: super::SpriteFrame| {
         let image = images.get(&frame.handle)?;
         let size = image.texture_descriptor.size;
@@ -188,6 +199,7 @@ fn load_matchup(
         },
         player: portrait(player)?,
         leader: portrait(leader)?,
+        partner: partner.and_then(portrait),
     })
 }
 
@@ -195,7 +207,7 @@ fn load_matchup(
 pub(super) struct Cel {
     generation: u64,
     style: Style,
-    gym: Option<gym_vs::Gym>,
+    card: Option<gym_vs::Card>,
     size: UVec2,
     frame: u16,
     duration: u16,
@@ -207,11 +219,11 @@ impl Cel {
     fn image(self, intros: &TrainerIntros) -> Image {
         let progress = f32::from(self.frame) / f32::from(self.duration);
         let reveal = f32::from(self.reveal) / f32::from(REVEAL_FRAMES);
-        let pixels = if let (Some(gym), Some((_, Some(matchup)))) = (self.gym, &intros.matchup) {
-            art::paint_gym(
+        let pixels = if let (Some(card), Some((_, Some(matchup)))) = (self.card, &intros.matchup) {
+            art::paint_card(
                 self.size.x as i32,
                 self.size.y as i32,
-                gym,
+                card,
                 matchup,
                 self.frame,
                 self.still,
@@ -271,7 +283,8 @@ fn next_cel(
         } else {
             transition.frame
         };
-        let gym = entry_gym(shell).filter(|_| {
+        let entry = entry_card(shell);
+        let card = entry.filter(|_| {
             intros
                 .matchup
                 .as_ref()
@@ -279,14 +292,14 @@ fn next_cel(
         });
         return Some(Cel {
             generation: origin.generation,
-            style: if gym.is_some() || entry_gym(shell).is_some_and(gym_vs::Gym::faction) {
+            style: if card.is_some() || matches!(entry, Some(gym_vs::Card::Relay(_))) {
                 Style::Geode
             } else {
                 style(origin, transition, intros)
             },
-            gym,
+            card,
             size,
-            frame: if gym.is_some() {
+            frame: if card.is_some() {
                 if still {
                     gym_vs::SETTLED
                 } else {
@@ -303,8 +316,8 @@ fn next_cel(
     // Only reveal a scene we actually painted. A restored battle or a skipped
     // entry must never acquire a new overlay during its slide.
     let cel = previous?;
-    if cel.gym.is_some() {
-        // A gym card cuts cleanly to tick zero of the ordinary trainer entry.
+    if cel.card.is_some() {
+        // A matchup cuts cleanly to tick zero of the ordinary trainer entry.
         // Do not obscure that first beat with the standard star reveal.
         return None;
     }
@@ -336,7 +349,7 @@ pub(super) fn sync(
         return;
     }
     if shell.visible_battle_transition.is_some()
-        && entry_gym(&shell).is_some()
+        && let Some(card) = entry_card(&shell)
         && let Some(origin) = &shell.battle_origin.active
         && intros
             .matchup
@@ -345,7 +358,7 @@ pub(super) fn sync(
     {
         intros.matchup = Some((
             origin.generation,
-            load_matchup(&shell, &mut art, &mut images),
+            load_matchup(&shell, card, &mut art, &mut images),
         ));
     }
     let extent = match cameras.single() {
