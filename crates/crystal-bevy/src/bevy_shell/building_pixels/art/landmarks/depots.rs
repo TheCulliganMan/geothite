@@ -368,79 +368,85 @@ impl Sprite {
     fn union_depot(&mut self, c: i32, y: i32) {
         let w = self.w;
         self.roof = COPPER;
-        self.wall = BRICK;
+        self.wall = STONE;
         self.front(y);
-        self.hip_roof(17, y, COPPER);
-        // Glazed colonnades run back to a pair of pavilions at the ends.
-        for (a, b) in [(20, c - 30), (c + 30, w - 20)] {
-            self.rect(a, 29, b - a, 35, LINE);
-            let bays = (b - a) / 17;
-            for i in 0..bays {
-                let left = a + (b - a) * i / bays;
-                let right = a + (b - a) * (i + 1) / bays;
-                self.window(left + 2, 34, right - left - 4, 24, false);
-                self.column(left, 30, y + 1);
+        // Long, low head house. The wings end in square limestone pylons,
+        // with a recessed band of glass above the baggage platforms.
+        // The train shed reaches the rail bed along the full rear wall.
+        // Each rib turns over the crown of the vaulted skylight.
+        for x in 0..w {
+            let rib = x % 14;
+            self.rect(x, 0, 1, 28, LINE);
+            for j in 1..25 {
+                let pane = match (rib, j) {
+                    (0 | 13, _) | (_, 5 | 16 | 22) => SLATE[0],
+                    (1, _) | (_, 1 | 6) => COPPER[4],
+                    (_, 2..=4) => SLATE[2],
+                    (_, 7..=9) => COPPER[3],
+                    _ if (x + j) % 12 < 2 => ICE,
+                    _ => COPPER[1],
+                };
+                self.dot(x, j, pane);
             }
-            self.column(b, 30, y + 1);
-            self.courses(
-                a - 5,
-                25,
-                b - a + 11,
-                &[LINE, STONE[4], STONE[2], BEAM, STONE[3], STONE[2], LINE],
-            );
-            self.courses(
-                a - 5,
-                y - 3,
-                b - a + 11,
-                &[LINE, STONE[4], STONE[2], BEAM, LINE],
-            );
         }
-        for x in [18, w - 19] {
-            self.finial(x, 0);
-            self.rect(x - 14, 18, 29, 46, LINE);
-            self.rect(x - 13, 18, 27, 46, STONE[3]);
-            self.window(x - 7, 20, 15, 23, false);
-            for dx in -17i32..=17 {
-                let top = 7 + dx.abs() / 2;
-                self.rect(x + dx, top, 1, 18 - top, COPPER[if dx < 0 { 3 } else { 2 }]);
-                self.courses(x + dx, top, 1, &[LINE, COPPER[4], COPPER[1]]);
+        self.hip_roof(15, 29, COPPER);
+        for (left, right) in [(6, c - 51), (c + 51, w - 6)] {
+            self.rect(left, 30, right - left, 35, LINE);
+            let bays = (right - left) / 15;
+            for i in 0..bays {
+                let a = left + (right - left) * i / bays;
+                let b = left + (right - left) * (i + 1) / bays;
+                self.window(a + 2, 34, b - a - 4, 23, false);
+                self.column(a, 31, y + 1);
             }
-            self.courses(x - 17, 17, 35, &[LINE, GOLD, BRASS, LINE]);
-            self.column(x - 12, 20, y + 1);
-            self.column(x + 12, 20, y + 1);
-            self.engine(x, y - 10);
+            self.column(right, 31, y + 1);
+            self.courses(left - 5, 26, right - left + 11, &[LINE, LIGHT, STONE[2], BEAM, LINE]);
+            self.courses(left - 5, 59, right - left + 11, &[LINE, STONE[4], BEAM, LINE]);
+        }
+        for x in [17, w - 18] {
+            self.rect(x - 14, 13, 29, 49, LINE);
+            self.rect(x - 13, 14, 27, 46, STONE[3]);
+            self.courses(x - 16, 12, 33, &[LINE, LIGHT, STONE[2], BEAM, LINE]);
+            self.window(x - 8, 20, 17, 22, false);
+            self.column(x - 11, 17, y + 1);
+            self.column(x + 11, 17, y + 1);
+            self.engine(x, y - 12);
+        }
+        // The clock sits in the pediment rather than over a second arch.
+        // Keep the colonnade down to the pavement on either side of the
+        // single live door. The shorter wings end above the ticket windows.
+        self.depth = EAVE;
+        self.rect(c - 53, 24, 107, 67, LINE);
+        for dx in [-45, -27, -9, 9, 27, 45] {
+            self.window(c + dx - 7, 35, 15, 24, false);
+            if dx.abs() > 9 {
+                self.window(c + dx - 6, 69, 13, 17, false);
+            }
         }
         self.depth = PORCH;
-        self.rect(c - 34, 36, 69, 30, LINE);
-        self.rect(c - 33, 37, 67, 26, STONE[3]);
-        self.fanlight(c, 39, 37);
-        for dx in [-28, -20, 20, 28] {
-            self.column(c + dx, 42, y + 3);
+        for dx in [-52, -35, -18, 18, 35, 52] {
+            self.column(c + dx, 31, self.h - 3);
         }
-        self.rect(c - 15, 43, 31, 20, LINE);
-        for x in [c - 13, c - 4, c + 5] {
-            self.window(x, 44, 9, 17, false);
+        for dx in -61i32..=61 {
+            let top = 1 + dx.abs() * 21 / 61;
+            self.rect(c + dx, top, 1, 27 - top, STONE[3]);
+            self.courses(c + dx, top, 1, &[LINE, COPPER[3], COPPER[1], LIGHT, BEAM]);
         }
-        self.courses(
-            c - 36,
-            y - 1,
-            73,
-            &[LINE, LIGHT, STONE[3], STONE[1], BEAM, LINE],
-        );
-        for dir in [-1, 1] {
-            for i in 0..16 {
-                let start = 10 + i;
-                let top = 24 - i / 4;
-                self.courses(c + dir * start, top, 1, &[LINE, LIGHT, GOLD, BRASS, LINE]);
-                if i < 12 {
-                    self.courses(c + dir * start, top + 4, 1, &[LINE, GOLD, BRASS, LINE]);
-                }
-                if i < 8 {
-                    self.courses(c + dir * start, top + 7, 1, &[LINE, BRASS, LINE]);
+        self.courses(c - 61, 26, 123, &[LINE, STONE[4], STONE[2], BEAM, STONE[3], LINE]);
+        for x in (c - 57..c + 57).step_by(5) {
+            self.courses(x, 30, 2, &[IVORY[4], BRASS, LINE]);
+        }
+        for side in [-1, 1] {
+            for i in 0..18 {
+                let x = c + side * (10 + i);
+                self.courses(x, 14 + i / 4, 1, &[LINE, GOLD, BRASS, BEAM]);
+                if i < 10 {
+                    self.courses(x, 18 + i / 4, 1, &[LINE, BRASS, BEAM]);
                 }
             }
         }
-        self.medal(c, 27);
+        self.medal(c, 16);
+        self.courses(c - 55, 90, 111, &[LINE, LIGHT, STONE[2], STONE[4], STONE[1], LINE]);
         // Raised bronze lettering across the Union Depot cornice.
         self.rect(c - 26, y - 4, 53, 10, LINE);
         self.rect(c - 25, y - 3, 51, 8, COPPER[0]);
@@ -457,8 +463,8 @@ impl Sprite {
             [LINE, BEAM, BRASS, GOLD | LIT, LIGHT],
         );
         self.rect(c - 25, y + 4, 51, 1, BRASS);
-        self.platform(4, c - 18, y + 3);
-        self.platform(c + 18, w - 4, y + 3);
+        self.platform(4, c - 55, y + 3);
+        self.platform(c + 55, w - 4, y + 3);
         self.baggage_cart(w - 38);
         self.planter(14, self.h - 1);
         self.depth = EAVE;

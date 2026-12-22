@@ -87,9 +87,7 @@ impl Sprite {
             self.turret(end, y);
             self.cross_gable(c, 2, y, 16);
             self.veranda();
-        } else if self.is_site("MN_MINNEAPOLIS_MILL_WORKERS_HOUSE")
-            || self.is_site("MN_SPX_SUMMIT_MOVE_STUDY_HOUSE")
-        {
+        } else if self.is_site("MN_MINNEAPOLIS_MILL_WORKERS_HOUSE") {
             self.row_house(y);
         } else if self.is_site("MN_MINNEAPOLIS_GARDENERS_HOME")
             || self.is_site("MN_DULUTH_X_HILLGARDENHOUSE")

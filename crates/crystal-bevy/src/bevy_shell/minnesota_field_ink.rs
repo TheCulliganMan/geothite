@@ -20,6 +20,7 @@ mod pier;
 mod prairie;
 mod scenery;
 mod ship;
+mod st_paul;
 mod surface;
 mod understory;
 mod wildlife;
@@ -300,6 +301,7 @@ pub(super) struct Sheet<'a> {
     woods: Option<landscape::Light>,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
+    st_paul: Option<st_paul::Streets<'a>>,
     mouths: Vec<cave_mouth::Mouth>,
 }
 
@@ -313,6 +315,7 @@ impl<'a> Sheet<'a> {
             woods: None,
             ground_ink: Vec::new(),
             landscape: None,
+            st_paul: None,
             mouths: Vec::new(),
         }
     }
@@ -345,6 +348,7 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    classic.st_paul = st_paul::Streets::new(source);
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
     classic.minneapolis = minneapolis::Streets::new(source);
@@ -505,6 +509,11 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if let Some(streets) = &self.st_paul
+            && streets.draw(position, block, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         if let Some(light) = self.woods
             && block == 5
             && !animated

@@ -77,7 +77,6 @@ impl Sprite {
         let roof = self.roof;
         let books = self.kind == Kind::Books;
         if self.is_site("MN_DULUTH_X_OREWAREHOUSE_1F")
-            || self.is_site("MN_SPX_FREIGHT_OFFICE")
             || self.is_site("MN_DULUTH_X_CARGOOFFICE")
         {
             self.factory(y);

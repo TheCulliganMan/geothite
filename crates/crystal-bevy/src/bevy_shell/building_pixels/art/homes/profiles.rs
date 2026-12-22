@@ -190,7 +190,7 @@ impl Sprite {
         }
     }
 
-    pub(super) fn sunburst(&mut self, c: i32, y: i32, r: i32) {
+    pub(in super::super) fn sunburst(&mut self, c: i32, y: i32, r: i32) {
         for dx in -r..=r {
             for dy in -r..=r {
                 let d = dx * dx + dy * dy;
@@ -213,7 +213,7 @@ impl Sprite {
         }
     }
 
-    pub(super) fn pennants_over_porch(&mut self, a: i32, b: i32, y: i32) {
+    pub(in super::super) fn pennants_over_porch(&mut self, a: i32, b: i32, y: i32) {
         for x in a..=b {
             let u = x - a;
             let top = y + 16 * u * (b - x) / ((b - a) * (b - a));

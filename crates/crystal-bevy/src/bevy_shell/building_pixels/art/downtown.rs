@@ -54,16 +54,10 @@ impl Sprite {
             self.atelier(eave);
         } else if self.is_site("MN_DULUTH_X_UNIONHALL_1F")
             || self.is_site("MN_SPX_COMMUNITY_HALL")
-            || self.is_site("MN_SPX_WESTSIDE_COMMUNITY")
             || self.is_site("MN_MINNEAPOLIS_FIELD_CLUB")
             || self.is_site("MN_SPX_ARCHIVE_ANNEX")
         {
             self.assembly(eave);
-        } else if self.is_site("MN_SPX_WEST_SEVENTH_BOOKS") {
-            self.slope(8, eave);
-            self.cross_gable(self.door, 1, eave, 28);
-            self.turret(self.w - 16, eave);
-            self.reading_room(self.door, eave + 3);
         } else {
             return false;
         }
@@ -526,9 +520,8 @@ impl Sprite {
     fn assembly(&mut self, y: i32) {
         let c = self.w / 2;
         let annex = self.kind == Kind::Books;
-        let brick = self.is_site("MN_SPX_WESTSIDE_COMMUNITY") || annex;
         let west = self.is_site("MN_MINNEAPOLIS_FIELD_CLUB");
-        self.roof = if brick {
+        self.roof = if annex {
             COPPER
         } else if west {
             PINE
@@ -544,7 +537,7 @@ impl Sprite {
             self.rose(c, y + 5, 8);
             return;
         }
-        if west || brick {
+        if west || annex {
             let x = if west { 17 } else { self.w - 18 };
             self.spire(x, 1, self.h - 29);
             self.cross_gable(self.door, 4, y, 24);

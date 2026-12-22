@@ -21,6 +21,8 @@ mod roofs;
 mod scenery;
 mod services;
 mod signs;
+mod south_bank;
+mod st_paul;
 mod storefronts;
 mod streets;
 mod trades;
@@ -207,7 +209,12 @@ fn render(
         if city {
             sprite.service_yard();
         }
-        if !(city && sprite.city_block()) && !sprite.service() && !sprite.landmark() {
+        let saint_paul = street.is_some_and(|s| s.map.map_name == "MnStPaul");
+        if !(city && sprite.city_block())
+            && !(saint_paul && (sprite.st_paul() || sprite.south_bank()))
+            && !sprite.service()
+            && !sprite.landmark()
+        {
             sprite.neighborhood();
         }
         if city {

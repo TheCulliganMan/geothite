@@ -2,6 +2,7 @@
 //! Dress that exact surface, then put the near timberwork and covered roof
 //! on the higher actor-occluding layer. No traversal flags change.
 use super::scenery::{Field, Point, Window};
+use super::st_paul::masonry;
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
 const LINE: u32 = 0x352a35;
@@ -288,7 +289,26 @@ impl Brush<'_> {
 
     fn iron(&mut self) {
         // Along the Saint Paul channel the rails run north/south.
+        // Keep the channel on its own layer so Surf still passes below.
+        for v in 0..32 {
+            for u in 16..80 {
+                let shade = masonry::deck(self.origin[0] + u, self.origin[1] + v);
+                self.dot(u, v, [0x404458, 0x897266, 0xbe9f79, 0xe9d4a0][usize::from(shade)]);
+            }
+        }
         for u in [0, 80] {
+            if self.origin[0] == 54 * 16 {
+                self.rect(u, 0, 16, 32, LINE);
+                for x in [1, 4, 8, 12, 14] {
+                    self.rect(u + x, 0, 1, 32, RED);
+                }
+                for y in [0, 14, 28] {
+                    self.bands(u, y, 16, &[LINE, HONEY, PAINT, LINE]);
+                    self.dot(u + 3, y + 2, MILK);
+                    self.dot(u + 12, y + 2, MILK);
+                }
+                continue;
+            }
             self.rect(u, 0, 16, 32, 0x204965);
             for j in 0..32 {
                 let a = (j % 16 - 8_i32).abs();
