@@ -368,6 +368,7 @@ mod tests {
             41,
             24,
         )?;
+        game.drain_script_event_queue(crate::RuntimeScriptEventQueue::Control)?;
         let (state, world) = game.session_mut().state_and_overworld_mut();
         sync_state_object_overrides(state, world)?;
         let original = state.clone();
@@ -382,6 +383,9 @@ mod tests {
 
         // The uncorrected snapshot wins over the new map and misses the crossing.
         let mut stale = runtime.resume_overworld_session(&root, original.clone())?;
+        // This negative control deliberately bypasses shell loading. Consume
+        // the completed map callbacks as the visible shell does before input.
+        let _callbacks = std::mem::take(&mut stale.state_mut().script_runtime.control_events);
         assert_eq!(stale.overworld().object_runtime_tile_by_id(ID)?, old);
         for _ in 0..24 {
             let frame = stale.apply_buttons(&runtime, &root, [GameButton::Left])?;
@@ -401,6 +405,7 @@ mod tests {
             runtime.save_game(&slot, saved)?;
             let mut continued =
                 RuntimeGameShell::resume_from_save(root.clone(), runtime.clone(), slot)?;
+            continued.drain_script_event_queue(crate::RuntimeScriptEventQueue::Control)?;
             let session = continued.session_mut();
             let memory = &session.state().map_object_overrides[ROAD];
             let raw = &memory.objects[ID];
