@@ -97,7 +97,7 @@ impl Surface {
     pub(super) fn active(&self, rain: u8) -> bool {
         self.town.active()
             || self.scenery.active()
-            || countryside::active(&self.map, self.night)
+            || countryside::active(&self.map)
             || !self.underlay.is_empty()
             || self.outdoors() && rain != 0
     }

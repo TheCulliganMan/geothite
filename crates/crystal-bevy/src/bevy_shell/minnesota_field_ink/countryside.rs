@@ -1,13 +1,12 @@
-//! World-space transients over the fixed snowfield, stream and city streets.
+//! World-space transients over the fixed snowfield and waterways.
 //! All positions are in the current map. The caller clips at the scroll halo.
 
 use super::super::{CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TILES_Y};
 use super::landscape::variation;
 
-pub(super) fn active(map: &str, night: bool) -> bool {
+pub(super) fn active(map: &str) -> bool {
     matches!(map, "MnRainyRiverIcefields" | "MnLakeItasca")
         || !coves(map).is_empty()
-        || night && !lanes(map).is_empty()
 }
 
 pub(super) fn paint(
@@ -30,11 +29,6 @@ pub(super) fn paint(
     match map {
         "MnRainyRiverIcefields" => spindrift(origin, tick, &mut put),
         "MnLakeItasca" => shallows(night, tick, &mut put),
-        _ if night => {
-            for &(x, y, end) in lanes(map) {
-                headlights(x * 16, y * 16 + 8, end * 16, tick, &mut put);
-            }
-        }
         _ => {}
     }
 }
@@ -108,46 +102,6 @@ fn cove(
                 );
             }
             put(u, v - 2, 0xffba78, 230);
-        }
-    }
-}
-
-// One or two long runs of open paving per city. The pools come from off
-// screen and dissipate before the end of each stretch of road.
-fn lanes(map: &str) -> &'static [(i32, i32, i32)] {
-    match map {
-        "MnStPaul" => &[(5, 42, 53), (68, 65, 9)],
-        "MnMinneapolis" => &[(78, 37, 51), (53, 19, 77)],
-        "MnRochester" => &[(1, 18, 39)],
-        "MnMankato" => &[(43, 17, 24)],
-        _ => &[],
-    }
-}
-
-fn headlights(from: i32, y: i32, to: i32, tick: usize, put: &mut impl FnMut(i32, i32, u32, u8)) {
-    let d = (to - from).abs();
-    let dir = (to - from).signum();
-    let seed = variation(from, y);
-    let step = ((tick + seed / 4) % (116 + seed % 71)) as i32 * 11;
-    if step >= d {
-        return;
-    }
-    let fade = step.min(d - step).min(54);
-    for t in 0..45 {
-        let x = from + (step + t) * dir;
-        if step + t > d {
-            break;
-        }
-        let spread = 2 + t / 8;
-        for dy in -spread..=spread {
-            let falloff = (spread + 1 - dy.abs()) * (45 - t) * fade;
-            let a = (falloff / (17 * (spread + 1))) as u8;
-            for side in [-5, 5] {
-                put(x, y + side + dy, 0xffe6a1, a);
-                if t <= 2 && dy.abs() <= 1 {
-                    put(x, y + side + dy, 0xfffce1, (fade * 4) as u8);
-                }
-            }
         }
     }
 }
