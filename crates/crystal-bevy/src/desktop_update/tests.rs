@@ -35,6 +35,7 @@ fn manual_and_automatic_requests_share_one_download() {
             file: 1,
             total: 2,
             percent: None,
+            bytes: 0,
         },
         Status::Verifying(BASE),
         Status::Ready(BASE),
@@ -76,15 +77,16 @@ fn downloads_bound_bytes_and_report_progress() -> Result<()> {
         &data[..],
         &mut File::create(&path)?,
         Some(data.len() as u64),
-        |p| progress.push(p),
+        |p, _| progress.push(p),
     )?;
     assert_eq!(progress, [Some(0), Some(50), Some(100)]);
     assert_eq!(fs::read(&path)?, data);
     for length in [0, 2, 8, FILE_LIMIT + 1] {
-        assert!(download(&b"abc"[..], &mut File::create(&path)?, Some(length), |_| {}).is_err());
+        assert!(download(&b"abc"[..], &mut File::create(&path)?, Some(length), |_, _| {}).is_err());
     }
-    download(&data[..], &mut File::create(&path)?, None, |p| {
-        assert_eq!(p, None)
+    download(&data[..], &mut File::create(&path)?, None, |p, bytes| {
+        assert_eq!(p, None);
+        assert!(bytes == 0 || bytes == data.len() as u64);
     })?;
     Ok(())
 }
@@ -144,10 +146,14 @@ fn offline_fallback_repair_and_cleanup_preserve_user_data() -> Result<()> {
     for (index, path) in paths.iter().enumerate() {
         write_release(path, BASE + 1 + index as u64, &key)?;
     }
+    let command = restart_command(&root, BASE + 2, public)?;
+    assert_eq!(command.get_program(), paths[1].join(FILES[0]).as_os_str());
+    assert!(restart_command(&root, BASE + 2, &KEY).is_err());
     let newest = || cache::candidates(&root, BASE, public).next();
     assert_eq!(newest(), Some(paths[2].join(FILES[0])));
     assert!(cache::candidates(&root, BASE + 3, public).next().is_none());
     fs::write(paths[2].join(FILES[1]), b"damaged")?;
+    assert!(restart_command(&root, BASE + 3, public).is_err());
     assert_eq!(newest(), Some(paths[1].join(FILES[0])));
     let scratch = root.join(format!(".pending-{}", Uuid::new_v4()));
     write_release(&scratch, BASE + 3, &key)?;

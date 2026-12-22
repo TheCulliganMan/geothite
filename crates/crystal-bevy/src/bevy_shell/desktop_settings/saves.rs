@@ -9,6 +9,28 @@ use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 
+fn save_progress(shell: &mut BevyRuntimeShell, slot: &Path) -> Result<()> {
+    let snapshot = shell.shell.snapshot()?;
+    ensure!(
+        !snapshot.trainer.player_name.is_empty()
+            && visible_quick_save_blockers(shell, &snapshot, false, false, false)
+                .iter()
+                .all(|reason| matches!(*reason, "options" | "start_menu")),
+        "Save in the overworld after dialogue ends."
+    );
+    shell.shell.save(slot)?;
+    mark_runtime_snapshot_dirty(shell);
+    Ok(())
+}
+
+pub(super) fn before_restart(shell: &mut BevyRuntimeShell) -> Result<()> {
+    if shell.title_menu.is_some() {
+        return Ok(());
+    }
+    let slot = shell.quick_save_path.clone().context("No local save slot.")?;
+    save_progress(shell, &slot)
+}
+
 #[derive(Default, Clone, PartialEq)]
 pub(super) struct Summary {
     pub current: String,
@@ -142,16 +164,7 @@ impl Manager {
                 self.refresh(shell, &slot, None)?;
             }
             Action::SaveNow => {
-                let snapshot = shell.shell.snapshot()?;
-                ensure!(
-                    !snapshot.trainer.player_name.is_empty()
-                        && visible_quick_save_blockers(shell, &snapshot, false, false, false)
-                            .iter()
-                            .all(|reason| matches!(*reason, "options" | "start_menu")),
-                    "Save in the overworld after dialogue ends."
-                );
-                shell.shell.save(&slot)?;
-                mark_runtime_snapshot_dirty(shell);
+                save_progress(shell, &slot)?;
                 self.refresh(shell, &slot, None)?;
                 self.summary.notice = "Progress saved.".into();
             }

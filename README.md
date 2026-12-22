@@ -825,7 +825,10 @@ Press **F2** or choose **Options → Desktop Settings**. On a Mac, use either
 **Automatic Updates**. It defaults to On. **Enter** toggles it.
 One row below, **Check for Updates** works even with automatic checks off.
 The panel shows the running version, download progress and check time.
-When an update is ready, save, quit and reopen Northstar. Turning off automatic
+The title card shows download and verification progress. Choose **Restart to update**
+or **Later**. Use **Tab** or controller **Select** to focus the card, then
+**Enter** or **A** to confirm. During play, **Save and restart to update**
+in Desktop Settings waits for a successful overworld save. Turning off automatic
 checks leaves completed downloads available on the next launch.
 
 In **Manage Saves**, use **Save Now** in the overworld after dialogue ends.

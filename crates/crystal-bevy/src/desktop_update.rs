@@ -31,11 +31,14 @@ pub(crate) enum Status {
         file: usize,
         total: usize,
         percent: Option<u8>,
+        bytes: u64,
     },
     Verifying(u64),
     Current(SystemTime),
     Ready(u64),
     Failed,
+    Rejected,
+    RestartFailed,
     NoSpace,
     Unavailable,
 }
@@ -60,7 +63,7 @@ impl Update {
         self.status = status;
         self.next_check = match status {
             Status::Current(_) => Some(now + Duration::from_hours(6)),
-            Status::Failed => Some(now + Duration::from_mins(5)),
+            Status::Failed | Status::Rejected | Status::RestartFailed => Some(now + Duration::from_mins(5)),
             Status::NoSpace => Some(now + Duration::from_hours(1)),
             _ => None,
         };
@@ -69,7 +72,7 @@ impl Update {
     fn begin(&mut self, request: Request, now: Instant) -> bool {
         if !matches!(
             self.status,
-            Status::Idle | Status::Current(_) | Status::Failed | Status::NoSpace
+            Status::Idle | Status::Current(_) | Status::Failed | Status::Rejected | Status::RestartFailed | Status::NoSpace
         ) || (request == Request::Scheduled && self.next_check.is_some_and(|next| now < next))
         {
             return false;
@@ -110,6 +113,8 @@ pub(crate) fn check(request: Request) {
                     .is_some_and(|e| e.kind() == io::ErrorKind::StorageFull);
                 publish(if full {
                     Status::NoSpace
+                } else if error.is::<Rejected>() {
+                    Status::Rejected
                 } else {
                     Status::Failed
                 });
@@ -178,6 +183,17 @@ fn fetch(agent: &ureq::Agent, name: &str) -> Result<ureq::Response> {
     Ok(response)
 }
 
+#[derive(Debug)]
+struct Rejected;
+
+impl std::fmt::Display for Rejected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("update verification failed")
+    }
+}
+
+impl std::error::Error for Rejected {}
+
 fn stage(root: &Path, current: u64) -> Result<Status> {
     fs::create_dir_all(root)?;
     // Serialize cache repair and publication across multiple app launches.
@@ -201,7 +217,7 @@ fn stage(root: &Path, current: u64) -> Result<Status> {
         .into_reader()
         .take(MANIFEST_LIMIT + 1)
         .read_to_end(&mut bytes)?;
-    let next = release(&bytes, &KEY)?;
+    let next = release(&bytes, &KEY).context(Rejected)?;
     if next.version <= current {
         return Ok(Status::Current(SystemTime::now()));
     }
@@ -221,7 +237,7 @@ fn download(
     mut source: impl Read,
     file: &mut File,
     length: Option<u64>,
-    mut report: impl FnMut(Option<u8>),
+    mut report: impl FnMut(Option<u8>, u64),
 ) -> Result<()> {
     ensure!(
         length.is_none_or(|n| (1..=FILE_LIMIT).contains(&n)),
@@ -230,7 +246,8 @@ fn download(
     let mut buffer = vec![0; 128 * 1024];
     let mut written = 0;
     let mut last = length.map(|_| 0);
-    report(last);
+    report(last, 0);
+    let mut reported = 0;
     loop {
         let count = source.read(&mut buffer)?;
         if count == 0 {
@@ -243,8 +260,9 @@ fn download(
         );
         file.write_all(&buffer[..count])?;
         let progress = length.map(|n| (100 * written / n) as u8);
-        if progress != last {
-            report(progress);
+        if progress != last || (length.is_none() && written - reported >= 256 * 1024) {
+            report(progress, written);
+            reported = written;
             last = progress;
         }
     }
@@ -252,6 +270,9 @@ fn download(
         written > 0 && length.is_none_or(|n| written == n),
         "incomplete download"
     );
+    if reported != written {
+        report(last, written);
+    }
     file.sync_all()?;
     Ok(())
 }
@@ -286,17 +307,19 @@ fn install(
                 response.into_reader(),
                 &mut File::create_new(&path)?,
                 length,
-                |percent| {
+                |percent, bytes| {
                     publish(Status::Downloading {
                         version: next.version,
                         file: index + 1,
                         total: FILES.len(),
                         percent,
+                        bytes,
                     });
                 },
             )?;
         }
-        ensure!(digest(&path)? == *expected, "update checksum mismatch");
+        publish(Status::Verifying(next.version));
+        ensure!(digest(&path)? == *expected, Rejected);
     }
     #[cfg(unix)]
     {
@@ -307,7 +330,7 @@ fn install(
     let status = Command::new(scratch.join(FILES[0]))
         .arg("--check-installation")
         .status()?;
-    ensure!(status.success(), "update failed installation check");
+    ensure!(status.success(), Rejected);
     let mut manifest = File::create_new(scratch.join("release.signed"))?;
     manifest.write_all(bytes)?;
     manifest.sync_all()?;
@@ -316,6 +339,45 @@ fn install(
 }
 
 mod cache;
+
+// Another instance may have published a newer release since the player
+// saw the button. Only launch the version they accepted.
+fn restart_command(root: &Path, target: u64, key: &[u8]) -> Result<Command> {
+    let path = root.join(target.to_string());
+    ensure!(cache::verified(&path, target, key), Rejected);
+    let mut command = Command::new(path.join(FILES[0]));
+    command.env("NORTHSTAR_RESTART_VERSION", target.to_string());
+    Ok(command)
+}
+
+pub(crate) fn restart(target: u64) -> bool {
+    if status() != Status::Ready(target) || !version().is_some_and(|v| target > v) {
+        return false;
+    }
+    let result = (|| -> Result<()> {
+        let root = crate::desktop_paths::save_root().context("missing update folder")?
+            .with_file_name("northstar-updates");
+        let lock = File::options().write(true).open(root.join(".lock"))?;
+        lock.try_lock()?;
+        let mut command = restart_command(&root, target, &KEY)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            Err(command.exec().into())
+        }
+        #[cfg(not(unix))]
+        {
+            command.spawn()?;
+            Ok(())
+        }
+    })();
+    if let Err(error) = result {
+        bevy::log::warn!("Northstar restart failed: {error:#}");
+        publish(if error.is::<Rejected>() { Status::Rejected } else { Status::RestartFailed });
+        return false;
+    }
+    true
+}
 
 /// Start the newest trusted client if available. Network failures never block play.
 pub fn start() -> bool {
@@ -327,6 +389,9 @@ pub fn start() -> bool {
     else {
         return false;
     };
+    if std::env::var("NORTHSTAR_RESTART_VERSION").ok().and_then(|v| v.parse().ok()) == Some(version) {
+        return false;
+    }
     for executable in cache::candidates(&root, version, &KEY) {
         #[cfg(unix)]
         {

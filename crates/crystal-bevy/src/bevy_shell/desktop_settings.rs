@@ -4,6 +4,8 @@ use super::*;
 use crate::desktop_update::{self, Request};
 use bevy::window::MonitorSelection;
 use std::{path::PathBuf, time::Instant};
+#[cfg(feature = "standalone")]
+mod launch;
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(feature = "standalone")]
@@ -128,7 +130,12 @@ pub(super) fn install(app: &mut App) {
                 )),
             );
         }
-        app.add_systems(PostUpdate, panel::draw.after(sync_actual_settings));
+        app.init_resource::<launch::Launch>().add_systems(
+            PostUpdate,
+            (launch::draw, panel::draw)
+                .chain()
+                .after(sync_actual_settings),
+        );
         app.configure_sets(
             Update,
             handheld_input::WindowAndCameraInput
@@ -192,6 +199,8 @@ fn apply_fullscreen(window: &mut Window, fullscreen: bool, monitor: MonitorSelec
 #[derive(bevy::ecs::system::SystemParam)]
 struct PanelInput<'w, 's> {
     runtime: ResMut<'w, BevyRuntimeShell>,
+    launch: ResMut<'w, launch::Launch>,
+    exit: MessageWriter<'w, bevy::app::AppExit>,
     input: ResMut<'w, handheld_input::HandheldInput>,
     mouse: Res<'w, ButtonInput<MouseButton>>,
     buttons: Query<
@@ -224,6 +233,8 @@ fn apply_actions(
         let was_open = prefs.panel.open;
         let PanelInput {
             runtime,
+            launch,
+            exit,
             input,
             mouse,
             buttons,
@@ -243,9 +254,39 @@ fn apply_actions(
             })
             .flatten();
         let volume = prefs.state.volume;
-        prefs.panel.input(input, clicked, volume, &mut actions);
+        let prior = actions.len();
+        let mut restart = false;
+        let consumed = !was_open && launch.input(input, clicked, &mut restart);
+        if !consumed {
+            prefs.panel.input(input, clicked, volume, &mut actions);
+            // Only a press on the rendered restart row can restart. In
+            // particular, a native Check menu event is never consent.
+            if was_open
+                && actions.get(prior) == Some(&Action::CheckUpdates)
+                && matches!(launch.status, desktop_update::Status::Ready(_))
+            {
+                actions.remove(prior);
+                restart = true;
+            }
+        }
+        if restart && let desktop_update::Status::Ready(target) = launch.status {
+            prefs.flush();
+            if let Err(error) = saves::before_restart(runtime) {
+                bevy::log::warn!("save before restart: {error:#}");
+                launch.save_failed = true;
+            } else {
+                launch.save_failed = false;
+                if desktop_update::restart(target) {
+                    exit.write(bevy::app::AppExit::Success);
+                }
+            }
+        }
+        if !prefs.panel.open {
+            launch.save_failed = false;
+        }
         // Consume the dismissing press until all game controls return to neutral.
-        prefs.block_game = was_open
+        prefs.block_game = consumed
+            || was_open
             || prefs.panel.open
             || (prefs.block_game && input.keys.get_pressed().next().is_some());
         actions
