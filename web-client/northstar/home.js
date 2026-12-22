@@ -163,6 +163,44 @@ let lastGuide = '/pokedex/';
 let activeGuide;
 let game;
 let explorer;
+let worldGuide;
+let lastWorldHash = "";
+const worldLink = document.querySelector('nav [data-section=maps]');
+const worldHash = () => location.hash.startsWith("#maps?") ? location.hash.slice(6) : "";
+const worldUrl = hash => "/#maps" + (hash ? "?" + hash : "");
+
+function showWorldGuide() {
+  const hash = worldHash() || lastWorldHash;
+  if (hash && !worldHash()) history.replaceState(null, "", worldUrl(hash));
+  if (worldGuide) {
+    activate(worldGuide, true);
+    worldGuide.contentWindow?.postMessage({type: "northstar-world-open", hash}, location.origin);
+    return;
+  }
+  const frame = document.createElement("iframe");
+  frame.title = "World guide";
+  frame.dataset.section = "maps";
+  frame.addEventListener("load", () => attach(frame));
+  frame.src = "/explorer/index.html?embedded=1" + (hash ? "#" + hash : "");
+  worldGuide = frame;
+  byId("status").textContent = "Opening world guide…";
+  byId("status").hidden = false;
+  content.append(frame);
+}
+
+// Same-origin, same-tab navigation; preserve the game canvas and Web Lock.
+window.addEventListener("message", event => {
+  if (event.origin !== location.origin || event.source !== worldGuide?.contentWindow || worldGuide.hidden) return;
+  const {type, hash, href, push} = event.data || {};
+  if (type === "northstar-world-route" && typeof hash === "string" && hash.length < 4096) {
+    lastWorldHash = new URLSearchParams(hash).toString();
+    const path = worldUrl(lastWorldHash);
+    if (path !== location.pathname + location.hash) history[push ? "pushState" : "replaceState"](null, "", path);
+  } else if (type === "northstar-world-link" && typeof href === "string") {
+    const url = new URL(href, location.href);
+    if (url.origin === location.origin && (url.pathname === "/" || guidePath.test(url.pathname))) goTo(url.href);
+  }
+});
 
 function showRetry(message) {
   const status = byId('status');
@@ -266,10 +304,11 @@ function attach(frame) {
   // An iframe also fires load for an HTTP error page or a failed navigation.
   // Drop only the failed frame. A background failure must leave the active
   // page (and any running game in the other frame) alone.
-  const marker = section === 'play' ? 'game-client' : 'catalog';
+  const marker = section === 'play' ? 'game-client' : section === 'maps' ? 'stage' : 'catalog';
   if (!doc || (document.documentElement.hasAttribute('data-pixels-only') && !doc.getElementById(marker))) {
     if (frame === game) game = null;
     if (frame === explorer) explorer = null;
+    if (frame === worldGuide) worldGuide = null;
     frame.remove();
     if (!frame.hidden) showRetry('Could not open ' + frame.title + '.');
     return;
@@ -338,10 +377,10 @@ function navigate() {
   if (location.pathname === '/' && location.hash === '#pokedex') {
     history.replaceState(null, '', lastGuide);
   }
-  const [requested, choice, mode] = location.hash.slice(1).split('/');
+  const [requested, choice, mode] = location.hash.slice(1).split('?')[0].split('/');
   const dexEffects = location.pathname === '/' && requested === 'pokedex' && choice === 'effects';
   const section = guidePath.test(location.pathname) || dexEffects ? 'pokedex' :
-    ['play', 'sounds'].includes(requested) ? requested : 'home';
+    ['play', 'sounds', 'maps'].includes(requested) ? requested : 'home';
   const view = dexEffects ? 'sounds' : section;
   menus();
   document.querySelector('dialog[open]')?.close();
@@ -354,9 +393,10 @@ function navigate() {
     if ((link.dataset.section || link.hash.slice(1)) === section) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   }
-  const title = dexEffects ? 'Pokédex sound effects' : { pokedex: 'Northwoods Pokédex', sounds: 'Sound Explorer' }[section];
+  const title = dexEffects ? 'Pokédex sound effects' : { pokedex: 'Northwoods Pokédex', sounds: 'Sound Explorer', maps: 'World Guide' }[section];
   document.title = title ? gameName + ' · ' + title : gameName;
   if (game && view !== 'play' && !game.hidden) activate(game, false);
+  if (worldGuide && view !== 'maps' && !worldGuide.hidden) activate(worldGuide, false);
   if (explorer && view !== 'sounds') {
     activate(explorer, false);
     explorer.remove();
@@ -365,7 +405,8 @@ function navigate() {
   if (view === 'pokedex') {
     lastGuide = location.pathname + location.search + location.hash;
     showGuide();
-  } else if (view !== 'home') openFrame(view, choice, mode, dexEffects);
+  } else if (view === 'maps') showWorldGuide();
+  else if (view !== 'home') openFrame(view, choice, mode, dexEffects);
 }
 
 function goTo(href) {
@@ -390,7 +431,7 @@ document.addEventListener('click', event => {
   const url = new URL(link.href);
   if (url.origin !== location.origin || !(url.pathname === '/' || guidePath.test(url.pathname))) return;
   event.preventDefault();
-  goTo(link === guideLink && !activeGuide ? lastGuide : url.href);
+  goTo(link === guideLink && !activeGuide ? lastGuide : link === worldLink ? worldUrl(lastWorldHash) : url.href);
 });
 
 for (const link of document.querySelectorAll('header a[href^="#"], #play')) {

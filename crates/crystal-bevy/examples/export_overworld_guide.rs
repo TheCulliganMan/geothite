@@ -3,6 +3,8 @@
 
 #[path = "export_overworld_guide/art.rs"]
 mod art;
+#[path = "export_overworld_guide/world.rs"]
+mod world;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -386,7 +388,8 @@ fn coverage(index: &Value, mut pack: PackIndex) -> Result<Value> {
 
 fn main() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let manifest = read(&root.join("web-client/explorer/manifest.json"))?;
+    let output = PathBuf::from(env::var("NORTHSTAR_MAP_DIR")?);
+    let manifest = read(&output.join("manifest.json"))?;
     let capture = &manifest["capture"];
     let release = read(&root.join("tools/northstar-release.json"))?;
     ensure!(
@@ -396,7 +399,6 @@ fn main() -> Result<()> {
             && capture["hostedVersion"] == release["version"],
         "map edition differs from the Northstar release"
     );
-    let output = PathBuf::from(env::var("NORTHSTAR_MAP_DIR")?);
     let pack = PathBuf::from(env::var("MN_BADGE_TRAILS_PACK")?);
     ensure!(
         capture["source"] == env::var("NORTHSTAR_MAP_SOURCE")?
@@ -469,6 +471,7 @@ fn main() -> Result<()> {
         serde_json::to_vec_pretty(&receipt)?,
     )?;
     fs::write(output.join("trainers.json"), serde_json::to_vec(&index)?)?;
+    world::export(data, &manifest, &output)?;
     eprintln!(
         "{} posts, {} slots, {} portraits, {} species",
         guide.cards.len(),

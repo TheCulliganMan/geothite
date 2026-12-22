@@ -14,7 +14,7 @@
 <body>
   <header>
     <a href="/" class="brand" aria-label="Northstar home"><img src="/northstar/icon.svg" alt="" width="32" height="32"><span>Northstar</span></a>
-    <h1><span>Game Guide · </span>Explorer</h1>
+    <h1>World guide</h1>
     <button id="browse" aria-haspopup="dialog" aria-controls="directory">All maps</button>
     <div class="light" role="group" aria-label="Time of day">
       <button id="day" aria-label="Day" aria-pressed="true" title="Day · noon">
@@ -32,7 +32,7 @@
     </button>
   </header>
 
-  <nav aria-label="Route from St. Paul to the State Fairgrounds"></nav>
+  <nav aria-label="Northstar journey in order"></nav>
   <nav id="itinerary" aria-label="Badge route" hidden>
     <select id="leg" aria-label="Choose a badge route"></select>
     <div id="stops"></div>
@@ -51,6 +51,7 @@
     <div id="switches" role="group" aria-label="Guide view">
       <button id="locations" aria-pressed="true">Places</button>
       <button id="trainers" aria-pressed="false">Trainers <span id="count"></span></button>
+      <button id="audit" aria-pressed="false">NPCs &amp; story</button>
     </div>
     <section class="viewer" aria-label="Interactive map">
       <div id="stage" role="region" tabindex="0" aria-label="Map" aria-describedby="help">
@@ -100,6 +101,12 @@
             <p class="guide-key">Road trainers can spot you as you pass. Patrol pins mark starting positions. In the Twin Cities, street trainers ask first.</p>
             <a class="guide-file" href="trainers.json" target="_blank" rel="noopener">Trainer data ↗</a>
           </div>
+        </section>
+        <section id="audit-panel" hidden aria-label="World audit">
+          <p id="audit-summary">Loading runtime audit…</p>
+          <div class="audit-search-row"><select id="audit-mode" aria-label="Audit category"><option>All</option><option>NPCs</option><option>Dialogue</option><option>Story</option><option>Events</option></select>
+          <input id="audit-search" type="search" placeholder="Search NPCs, dialogue, flags…" aria-label="Search all world audit records"></div>
+          <div id="audit-detail"></div><h3 id="audit-count" aria-live="polite"></h3><div id="audit-results"></div>
         </section>
         <div id="places-panel">
           <div id="size"></div>

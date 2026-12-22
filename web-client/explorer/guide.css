@@ -147,3 +147,15 @@ select, #trainer-search {
   .training main { grid-template-columns: minmax(0, 1fr) 280px; }
   #itinerary { padding-block: 0; }
 }
+
+#audit-panel { display:grid; gap:10px; }
+.audit-search-row { display:grid; gap:8px; }
+.audit-search-row select,.audit-search-row input { color:inherit; background:var(--bg); border:1px solid var(--line); font:inherit; padding:8px; max-width:100%; }
+.audit-link { justify-content:flex-start; display:flex; flex-direction:column; align-items:flex-start; width:100%; border-bottom:1px solid var(--line); padding:8px; min-height:38px; overflow-wrap:anywhere; text-align:left; }
+.audit-link small,.audit-location { color:var(--muted); font-size:12px; }
+.audit-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.audit-steps { padding-left:24px; }
+.audit-steps li { padding:6px 0; border-bottom:1px solid var(--line); }
+.audit-steps li>strong,.audit-steps li>span { display:block; overflow-wrap:anywhere; }
+.audit-pin { min-height:20px; min-width:20px; width:20px; height:20px; padding:0; background:#162d40; color:var(--mint); border:1px solid var(--mint); border-radius:50%; font-size:13px; }
+.audit-pin.selected { background:var(--mint); color:#0a1222; z-index:4; }

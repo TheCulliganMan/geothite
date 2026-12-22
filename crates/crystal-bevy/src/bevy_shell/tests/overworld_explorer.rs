@@ -1,5 +1,6 @@
 //! Export native, stationary terrain for the website without a window or save.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -44,6 +45,7 @@ fn export_maps() -> Result<()> {
     fs::create_dir_all(&out)?;
     let (root, runtime) = badge_trails::load();
     let only = env::var("NORTHSTAR_MAP_ONLY").ok();
+    if only.is_none() { extend_world(&mut manifest, &runtime)?; }
     let capture = &mut manifest["capture"];
     let pack_hash = digest(&pack)?;
     ensure!(
@@ -131,6 +133,83 @@ fn export_maps() -> Result<()> {
         out.join("manifest.json"),
         serde_json::to_vec_pretty(&manifest)?,
     )?;
+    Ok(())
+}
+
+/// Augment authored outdoor composites with every runtime-linked room. The
+/// generated entries are rebuilt from scratch rather than manually curated.
+fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
+    let data = runtime.data();
+    let entries = manifest["maps"].as_array_mut().context("maps")?;
+    entries.retain(|m| m["generatedRoom"] != true);
+    let mut views = BTreeMap::<String,(String,u64,u64)>::new();
+    let mut included = BTreeSet::new();
+    for view in entries.iter_mut() {
+        let id = view["id"].as_str().context("view id")?.to_owned();
+        if let Some(exits) = view["exits"].as_array_mut() {
+            exits.retain(|e| e["generatedWarp"] != true);
+        }
+        for s in view["sections"].as_array().context("sections")? {
+            let name = s["map"].as_str().context("map")?.to_owned();
+            included.insert(name.clone());
+            views.insert(name,(id.clone(),s["x"].as_u64().context("x")?,s["y"].as_u64().context("y")?));
+        }
+    }
+    included.extend(data.maps.keys().filter(|id|id.starts_with("Mn")).cloned());
+    let mut pending:Vec<_> = included.iter().cloned().collect();
+    // Follow authored static transitions; unresolved dynamic targets are kept
+    // as explicit audit entries rather than invented destinations.
+    while let Some(id) = pending.pop() {
+        let room = data.maps.get(&id).context("runtime map")?;
+        let targets = room.events.warps.iter().map(|w|w.target_map.as_str())
+            .chain(room.attributes.connections.iter().map(|c|c.target_map.as_str()))
+            .chain(room.script_map_commands.iter().filter_map(|w|w.target_map.as_deref()));
+        for target in targets {
+            let actual = data.maps.get_key_value(target).map(|(k,_)|k)
+                .or_else(|| data.maps.iter().find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target)).map(|(k,_)|k));
+            if let Some(name)=actual {
+                if included.insert(name.clone()) { pending.push(name.clone()); }
+            }
+        }
+    }
+    for name in included {
+        if views.contains_key(&name) { continue; }
+        let room = &data.maps[&name];
+        let id = format!("room-{}",name.to_ascii_lowercase().replace('_',"-"));
+        ensure!(!entries.iter().any(|v|v["id"]==id),"duplicate generated view {id}");
+        let width = room.attributes.width*2;
+        let height = room.attributes.height*2;
+        let mut title = String::new();
+        for ch in name.strip_prefix("Mn").unwrap_or(&name).chars() {
+            if ch.is_ascii_uppercase() && !title.is_empty() {title.push(' ');}
+            title.push(ch);
+        }
+        entries.push(json!({"id":id,"generatedRoom":true,"name":title,"group":"Interiors and other rooms",
+            "width":width,"height":height,"landmarks":[],"exits":[],
+            "sections":[{"map":name,"x":0,"y":0,"width":width,"height":height}],
+            "url":format!("/#maps?map={id}")}));
+        views.insert(name,(id,0,0));
+    }
+    for view in entries.iter_mut() {
+        let id = view["id"].as_str().context("view")?.to_owned();
+        let mut doors = Vec::new();
+        for section in view["sections"].as_array().context("sections")? {
+            let name=section["map"].as_str().context("map")?;
+            let (_,x,y)=&views[name];
+            for warp in &data.maps[name].events.warps {
+                let target = views.get(&warp.target_map).or_else(|| data.maps.iter()
+                    .find(|(_,m)|m.attributes.map_constant.as_deref()==Some(&warp.target_map_constant))
+                    .and_then(|(key,_)|views.get(key)));
+                let Some((to,_,_))=target else {continue};
+                if *to==id { continue; }
+                doors.push(json!({"dir":"gate","to":to,"x":x+u64::from(warp.x),"y":y+u64::from(warp.y),"generatedWarp":true}));
+            }
+        }
+        let exits=view["exits"].as_array_mut().context("exits")?;
+        for door in doors {
+            if !exits.iter().any(|e|e["to"]==door["to"]&&e["x"]==door["x"]&&e["y"]==door["y"]) { exits.push(door); }
+        }
+    }
     Ok(())
 }
 

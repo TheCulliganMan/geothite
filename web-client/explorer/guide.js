@@ -31,6 +31,23 @@ const legs = [
   ['duluth', 'route-11', 'grand-marais', 'marais-cedar-approach', 'route-12', 'boundary-waters', 'route-13', 'ely'],
 ];
 
+// Main journal order first, then every mapped detour and future region.
+// Detour order is by route number and adjacency, not a claim of badge prerequisites.
+export function journeyOrder(maps) {
+  const byId = new Map(maps.map(m => [m.id, m]));
+  const ids = [...new Set(legs.flat())].filter(id => byId.has(id));
+  const seen = new Set(ids);
+  function add(id) { if (byId.has(id) && !seen.has(id)) { seen.add(id); ids.push(id); } }
+  for (const route of maps.filter(m => m.route).sort((a, b) => a.route - b.route)) {
+    if (seen.has(route.id)) continue;
+    add(route.id);
+    for (const e of route.exits) if (!byId.get(e.to)?.route) add(e.to);
+  }
+  for (const id of ids) for (const e of byId.get(id).exits) add(e.to);
+  maps.forEach(m => add(m.id));
+  return ids;
+}
+
 export function trainerGuide(index, maps, change, element, zoomTo) {
   const byMap = new Map(maps.map(m => [m.id, m]));
   const query = get('trainer-search');
@@ -86,7 +103,7 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
       stops.append(a);
     }
     const current = stops.querySelector('a[data-map="' + view.id + '"]');
-    stops.scrollLeft = current.offsetLeft - (stops.clientWidth - current.offsetWidth) / 2;
+    if (current) stops.scrollLeft = current.offsetLeft - (stops.clientWidth - current.offsetWidth) / 2;
   }
 
   function sprite(cell, partner = false) {
@@ -149,8 +166,7 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
         const species = index.dex[mon.species];
         const row = element('a', 'member');
         row.href = '/pokedex/species/' + species.name.toLowerCase() + '.html';
-        row.target = '_blank';
-        row.rel = 'noopener';
+        row.target = '_self';
         const info = element('span', '', species.name);
         const types = element('span', 'types');
         for (const type of species.types) types.append(element('small', type, title(type.replace('_TYPE', ''))));

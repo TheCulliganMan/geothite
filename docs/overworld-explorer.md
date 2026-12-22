@@ -1,15 +1,14 @@
 # Northstar Overworld Explorer
 
-The home page’s Maps link opens `/explorer/` in a separate tab. The page
+The Northstar Guide link opens the world guide inside the main app. The game stays alive when switching sections. The page
 reads `web-client/explorer/manifest.json` and loads the selected PNG. All maps
 can also show a lazy gallery. A link such as
-`/explorer/#map=route-11&time=night&pins=off` opens the full route. Copy link
+`/#maps?map=route-11&time=night&pins=off` opens the full route. Copy link
 preserves a zoomed view in walk-tile coordinates.
 
 The initial set contains 57 views from the hosted Minnesota pack. Routes
 1–20 join 53 sections. The remaining views cover 18 towns and 37 sections
-of trails and waterways. The featured path runs from St. Paul through Gate 5 to
-the Fairgrounds, then along Route 5 to Minneapolis and Route 4.
+of trails and waterways. The top rail follows the main badge journey from Winona to Ely, then covers every mapped detour and later region. The old Explorer links redirect into the same app.
 
 ## Refreshing the artwork
 
