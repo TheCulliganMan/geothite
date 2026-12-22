@@ -11,7 +11,7 @@
         "topics": [
           [
             "Loud and clear.",
-            "Good. That's the kettle. It'll be on again when I hear your boots."
+            "Good. That's the kettle. I'll put it on when I hear the gate."
           ],
           [
             "It's awfully loud.",
@@ -101,11 +101,11 @@
         "topics": [
           [
             "Get a picture!",
-            "Your cousin got one. Mostly the toes of two very wet boots."
+            "Your cousin got one. A duck took up most of the picture!"
           ],
           [
             "Is the house safe?",
-            "It's fine. My boots are soaked, though!"
+            "It's fine. The garden's had a good drink!"
           ]
         ]
       },
@@ -164,7 +164,7 @@
       {
         "when": "EVENT_MN_WINONA_CHIKORITA",
         "title": "Green thumb",
-        "hello": "I found a seed in your boot. Does Pouchid want it back?",
+        "hello": "I found the seed you showed me. Does Pouchid want it back?",
         "topics": [
           [
             "Plant it.",
@@ -217,14 +217,14 @@
           ],
           [
             "Draw one more thing.",
-            "A leaf on your boot. Wait! Crookit's trying to catch it!"
+            "A leaf in the air. Wait! Crookit's trying to catch it!"
           ]
         ]
       },
       {
         "when": "EVENT_MN_HEADWATERS_READING",
         "title": "How wide?",
-        "hello": "Can you jump the river at Itasca? How far apart do I draw your feet?",
+        "hello": "Can you jump the river at Itasca? How wide should I draw it?",
         "topics": [
           [
             "Draw a huge leap.",
@@ -273,7 +273,7 @@
         "topics": [
           [
             "The first morning.",
-            "Same boots. A lot more scuffs. Can I give you two different colored laces?"
+            "Same river. A lot more water. Can I put us both in the fort?"
           ],
           [
             "A blank map.",
@@ -290,8 +290,8 @@
     "updates": [
       {
         "when": "EVENT_MN_HOME_INTRO",
-        "title": "Footsteps",
-        "hello": "Hold the phone down by your feet. Do I hear a loose board?",
+        "title": "The loose board",
+        "hello": "Was that a creak? I know that sound.",
         "topics": [
           [
             "It's the stairs.",
@@ -555,12 +555,12 @@
       },
       {
         "when": "EVENT_MN_SURVEY_RESTORED",
-        "title": "Dry socks",
-        "hello": "We got forty pairs of dry socks today. And one shoe.",
+        "title": "Relief boxes",
+        "hello": "We got forty blankets today. And one quilt.",
         "topics": [
           [
-            "What size?",
-            "Your size. Remind me how you got home."
+            "Who made it?",
+            "The clinic kids. They each put a square in."
           ],
           [
             "Send some to Sera.",
@@ -715,17 +715,17 @@
     "scene": 5,
     "updates": [
       {
-        "when": "EVENT_MN_COURIER_DEFEATED",
+        "when": "EVENT_MN_REED_STPAUL_MET",
         "title": "Carbon paper",
         "hello": "People keep pointing at my cheek. Have I got blue on my face again?",
         "topics": [
           [
             "Just the left.",
-            "Carbon paper. Every time I answer this phone. Come see me at Union Depot for that date."
+            "Carbon paper. Every time I answer this phone. I'll be by the pump at Union Depot."
           ],
           [
             "Both of them.",
-            "Well, that rules out switching ears. Have you faced Reed at Union Depot yet?"
+            "Well, that rules out switching ears. Thanks for standing there with me at the depot."
           ]
         ]
       },
@@ -988,7 +988,7 @@
         "topics": [
           [
             "Did you answer?",
-            "I tapped twice with my heel. Now he's snoring!"
+            "I tapped twice on his bunk. Now he's snoring!"
           ],
           [
             "Tell Finn hello.",
@@ -1043,7 +1043,7 @@
         "topics": [
           [
             "What did you hear?",
-            "The whole crew talking at once. I could even hear a boot hit the bottom step!"
+            "The whole crew talking at once. I could even hear Iver laughing!"
           ],
           [
             "Did you stay?",

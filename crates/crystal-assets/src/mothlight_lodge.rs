@@ -99,7 +99,7 @@ pub fn build_mothlight_lodge(base: &LoadedCompiledGamePack) -> Result<CompiledGa
     authoring::text(
         &mut cedar,
         "MnMothlightTrailSignText",
-        &["MOTHLIGHT LODGE", "Hot supper. Dry socks."],
+        &["MOTHLIGHT LODGE", "Hot supper. Warm beds."],
     );
     cedar.scripts.insert(
         "MnMothlightTrailSign".into(),

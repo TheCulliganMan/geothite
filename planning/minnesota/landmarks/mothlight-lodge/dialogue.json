@@ -1,5 +1,5 @@
 {
- "MnMothlightWelcomeText": ["MOTH LIGHT LODGE", "Hot supper. Dry socks. No whistling at the lamps."],
+ "MnMothlightWelcomeText": ["MOTH LIGHT LODGE", "Hot supper. Warm beds. No whistling at the lamps."],
  "MnMothlightHostText": ["I'm MARNIE. The cook's raspberry cake has vanished.", "Everyone has an alibi. Most of them are asleep.", "Have a look around? I refuse to accuse a lampshade twice."],
  "MnMothlightRestText": ["Sit by the hearth. I'll put a fresh blanket over your team."],
  "MnMothlightRestedText": ["There. Warm paws, full bellies. Take your time."],
@@ -12,7 +12,7 @@
  "MnMothlightSolvedText": ["His own handwriting! I'll let him break the news to himself.", "Here. Something for the road. Before he hides that too."],
  "MnMothlightFullText": ["Your PACK is full. I'll keep your treat right here."],
  "MnMothlightAfterText": ["The cook says the culprit is very sorry.", "He's also asking whether you'd like another slice."],
- "MnMothlightHearthText": ["A great stone hearth. Someone has lined up six tiny pairs of drying socks."],
+ "MnMothlightHearthText": ["Six pine cones dry by the hearth. One of them just sneezed."],
  "MnMothlightMuralText": ["Painted moth wings open into stars, waves and orange morning light."],
  "MnMothlightSignText": ["MOTHLIGHT LODGE", "Supper beneath the stars. Even when it's raining."]
 }

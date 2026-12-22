@@ -87,7 +87,10 @@ fn quarry_landings_earn_both_stair_gates_and_take_all_eight_drops() {
     walk(&mut c, Right, 10, 17);
     let guide = talk(&mut c, (10, 16));
     assert!(
-        guide.contains("MnMankatoGymGuideText") && guide.contains("West stairs climb."),
+        guide.contains("MnMankatoGymGuideText")
+            && guide.contains("GROUND")
+            && guide.contains("GRASS")
+            && guide.contains("MUDNIP"),
         "{guide}"
     );
     walk(&mut c, Left, 6, 17);

@@ -60,13 +60,11 @@ pub(crate) fn install(pack: &mut CompiledGamePack) -> Result<()> {
             "MnBrainerdOutfitter",
             "MN_BRAINERD_CAMP_HELPERText",
             &[
-                "I put my boots in",
-                "the water to see",
-                "how deep it was.",
-                "Took all afternoon",
-                "to dry them. A",
-                "CANOE keeps your",
-                "feet a bit drier.",
+                "I tried to measure",
+                "the lake with a",
+                "stick. Lost it!",
+                "Now I take the",
+                "CANOE out there.",
             ][..],
         ),
         (

@@ -1659,8 +1659,7 @@ impl Trip {
                 ];
             }
             Some("EVENT_MN_SERA_RADIO_REPORTED") if current::enabled(pack) => {
-                trip.title = "SERA'S WARNING";
-                trip.clues = current::radio(flags);
+                (trip.title, trip.clues) = current::radio(flags);
             }
             Some("EVENT_MN_SERA_RADIO_REPORTED") if flags.contains("EVENT_MN_DRILL_STOPPED") => {
                 trip.clues = [
@@ -2784,7 +2783,7 @@ mod tests {
                 "THE MILL BELL",
                 &[
                     ("EVENT_MN_MILL_EAST", "WEST"),
-                    ("EVENT_MN_MILL_WEST", "TELL MIRI"),
+                    ("EVENT_MN_MILL_WEST", "TELL THE WOMAN"),
                     ("EVENT_MN_MILL_BELL", "METAL COAT"),
                     ("EVENT_MN_MILL_COAT", "FLOWING AGAIN"),
                     ("EVENT_MN_SURVEY_RESTORED", "FINN IS HOME"),
@@ -2806,6 +2805,7 @@ mod tests {
             (
                 "CASEY ON THE ROAD",
                 &[
+                    ("EVENT_MN_CASEY_HILL", "BRAINERD"),
                     ("EVENT_MN_GYM_4_DEFEATED", "BRAINERD"),
                     ("EVENT_MN_GYM_7_DEFEATED", "GRAND MARAIS"),
                     ("EVENT_MN_GRAND_MARAIS_SIGNAL", "WHISTLE"),
@@ -2817,7 +2817,7 @@ mod tests {
             (
                 "SERA'S WARNING",
                 &[
-                    ("EVENT_MN_REED_STPAUL_DEFEATED", "STAND WITH SERA"),
+                    ("EVENT_MN_DEEP_BORE_MANIFEST_READ", "STAND WITH SERA"),
                     ("EVENT_MN_REED_WORKER_RELEASED", "SERA OUTSIDE OR"),
                     ("EVENT_MN_SERA_RADIO_SENT", "NELL ANSWERED"),
                     ("EVENT_MN_SERA_RADIO_REPORTED", "SERA HEARD HER REPLY"),
@@ -2848,5 +2848,28 @@ mod tests {
             let entry = current_trip(&BTreeSet::from([event.to_owned()]), "SERA'S WARNING");
             assert!(entry.trip.expect("trip number").done);
         }
+    }
+
+    #[test]
+    fn browsing_side_trips_cannot_reveal_future_contacts_or_the_pumps() {
+        let flags = BTreeSet::from(["EVENT_MN_REED_STPAUL_DEFEATED".to_owned()]);
+        let radio = current_trip(&flags, "STATION RADIO").body.join(" ");
+        assert!(!radio.contains("SERA") && !radio.contains("NELL"));
+        let road = current_trip(&flags, "ON THE ROAD").body.join(" ");
+        assert!(!road.contains("CASEY"));
+
+        let mut garden = BTreeSet::from([
+            "EVENT_MN_PRAIRIE_SAND".to_owned(),
+            "EVENT_MN_PRAIRIE_MUD".to_owned(),
+            "EVENT_MN_PRAIRIE_STUDY".to_owned(),
+            "EVENT_MN_PRAIRIE_SEED".to_owned(),
+        ]);
+        let clue = |flags| current_trip(flags, "THE PRAIRIE LAB").body.join(" ");
+        let dry = clue(&garden);
+        assert!(dry.contains("DITCH") && !dry.contains("PUMP") && !dry.contains("BOUNDARY"));
+        garden.insert("EVENT_MN_LIGHTHOUSE_SIGNAL".to_owned());
+        assert!(clue(&garden).contains("BOUNDARY WATERS"));
+        garden.insert("EVENT_MN_SURVEY_RESTORED".to_owned());
+        assert!(clue(&garden).contains("PLANT BOTH POTS"));
     }
 }

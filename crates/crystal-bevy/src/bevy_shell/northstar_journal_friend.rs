@@ -101,9 +101,9 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
             "THE NEST",
             [
                 "AFTER THE ST. PAUL GYM,",
-                "MEET JOSIE AT THE FOOT",
-                "OF THE BRAINERD FISHING",
-                "PIER. LV 28",
+                "MEET JOSIE WHERE THE",
+                "BRAINERD FISHING PIER",
+                "MEETS THE SHORE. LV 28",
             ],
         ),
         5 => note_at(
@@ -196,7 +196,7 @@ pub(super) fn page(flags: &BTreeSet<String>, index: usize, pack: &str) -> Entry 
         ),
         1 => note(
             Farm,
-            "01 / ONE MUDDY BOOT",
+            "01 / RIVER SHELLS",
             [
                 "WHAT WE THOUGHT WAS DIRT",
                 "TURNED OUT TO BE SHELLS.",

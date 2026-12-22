@@ -1,4 +1,4 @@
-//! The Bemidji guide's HM handoff and directions for all three required matches.
+//! The Bemidji guide hands over CUT once and offers matchup advice between battles.
 use super::super::mark_runtime_snapshot_dirty;
 use super::badge_trails::load;
 use super::interior_life::{fixture, talk};
@@ -18,17 +18,17 @@ fn gym_walk_garden_guide_remembers_each_keeper_and_hands_over_one_cut() {
     let gift = pages.find("MnGardenCutText").expect("actual Cut gift page");
     let fork = pages
         .find("MnGardenForkText")
-        .expect("actual left/right directions");
-    assert!(gift < fork && pages.contains("TM/HM pocket."), "{pages}");
+        .expect("first matchup tip");
+    assert!(gift < fork && pages.contains("HM CUT"), "{pages}");
     assert_authored_pages(&runtime, gym, &pages, "MnGardenCutText");
     assert_authored_pages(&runtime, gym, &pages, "MnGardenForkText");
-    let directions = canonical_pages(&runtime, gym, "MnGardenForkText")
+    let advice = canonical_pages(&runtime, gym, "MnGardenForkText")
         .join(" ")
         .replace('\n', " ");
-    for detail in ["MOSLEN", "ELVREN", "ORLIS", "BRINDEL"] {
+    for detail in ["ORLIS", "GRASS", "FLYING", "ZIZALITH"] {
         assert!(
-            directions.contains(detail),
-            "the guide must explain {detail:?}: {directions}"
+            advice.contains(detail),
+            "missing {detail:?} in {advice}"
         );
     }
     assert_eq!(first.shell.shell.session().state().bag.quantity(cut), 1);
@@ -55,15 +55,15 @@ fn gym_walk_garden_guide_remembers_each_keeper_and_hands_over_one_cut() {
     const BRINDEL: &str = "EVENT_MN_GYM_7_TRAINER_3_DEFEATED";
     const ORLIS: &str = "EVENT_MN_GYM_7_DEFEATED";
     let visits: &[(&[&str], &str, &str)] = &[
-        (&[BRINDEL], "MnGardenForkText", "MOSLEN"),
-        (&[MOSLEN], "MnGardenNorthText", "ELVREN"),
-        (&[ELVREN], "MnGardenWestText", "MOSLEN"),
-        (&[MOSLEN, ELVREN], "MnGardenBrindelText", "BRINDEL"),
-        (&[MOSLEN, ELVREN, BRINDEL], "MnGardenLeaderText", "ORLIS"),
+        (&[BRINDEL], "MnGardenForkText", "FLYING"),
+        (&[MOSLEN], "MnGardenNorthText", "GHOST"),
+        (&[ELVREN], "MnGardenWestText", "BURROOT"),
+        (&[MOSLEN, ELVREN], "MnGardenBrindelText", "SYNTHESIS"),
+        (&[MOSLEN, ELVREN, BRINDEL], "MnGardenLeaderText", "SURF"),
         (
             &[MOSLEN, ELVREN, BRINDEL, ORLIS],
             "MnGardenReturnText",
-            "middle gate",
+            "PINE BADGE",
         ),
     ];
     for &(wins, label, words) in visits {
