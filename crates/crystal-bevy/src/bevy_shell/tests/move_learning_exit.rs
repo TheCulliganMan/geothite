@@ -31,6 +31,18 @@ pub(super) fn named_wild_move_reward(
     shared: bool,
     nickname: Option<&str>,
 ) -> Result<VisibleShellController> {
+    let mut controller = wild_learners(species, level, shared, nickname, 0)?;
+    claim_visible_battle_rewards(&mut controller.shell)?;
+    Ok(controller)
+}
+
+fn wild_learners(
+    species: &str,
+    level: u8,
+    shared: bool,
+    nickname: Option<&str>,
+    foe_hp: u16,
+) -> Result<VisibleShellController> {
     let (root, runtime) = winona::load();
     let moves = ["TACKLE", "LEER", "GROWL", "QUICK_ATTACK"];
     // Use the pack's early encounter table, including its experience award.
@@ -77,11 +89,176 @@ pub(super) fn named_wild_move_reward(
     else {
         panic!("expected an isolated wild encounter");
     };
-    enemy_pokemon.hp = 0;
-    enemy_party[0].hp = 0;
+    enemy_pokemon.hp = foe_hp;
+    enemy_party[0].hp = foe_hp;
     mark_runtime_snapshot_dirty(&mut controller.shell);
-    claim_visible_battle_rewards(&mut controller.shell)?;
     Ok(controller)
+}
+
+/// Check the composited paper, excluding its title, border and blinking arrow.
+fn check_reward_ink(app: &mut App, name: &str) -> Result<()> {
+    let frame = super::render_live_battle_canvas_for_test(app.world_mut(), name);
+    let ink = frame.enumerate_pixels().any(|(x, y, pixel)| {
+        (32..576).contains(&x) && (448..544).contains(&y) && pixel.0 == [0, 0, 0, 255]
+    });
+    if let Some(dir) = std::env::var_os("POKEGEAR_PC_RENDER_DIR") {
+        std::fs::create_dir_all(&dir)?;
+        frame.save(PathBuf::from(dir).join(format!("shared-{name}.png")))?;
+    }
+    assert!(ink, "blank battle narration at {name}");
+    Ok(())
+}
+
+fn read_reward_page(app: &mut App, name: &str, prefix: &str) -> Result<()> {
+    use super::super::{battle_message_page, visible_battle_message_text};
+
+    let s = shell(app);
+    let message = s.battle_messages.front().expect("reward narration").clone();
+    let reveal = s.battle_text_reveal.as_ref().expect("first visible frame");
+    let page = battle_message_page(&message, reveal.page_index);
+    assert!(page.starts_with(prefix), "{name} expected {prefix:?}, got {page:?}");
+    check_reward_ink(app, &format!("{name}-open"))?;
+    for _ in 0..180 {
+        let s = shell(app);
+        if visible_battle_message_is_complete(s, &message) {
+            break;
+        }
+        let printed = visible_battle_message_text(s, &message);
+        if printed.chars().count() + 1 == page.chars().count() {
+            // A on the last letter accelerates it. The complete page still
+            // needs a separate press, including when another learner is queued.
+            press(app, KeyCode::KeyZ);
+            break;
+        }
+        app.update();
+    }
+    assert_eq!(visible_battle_message_text(shell(app), &message), page, "{name}");
+    check_reward_ink(app, name)?;
+    press(app, KeyCode::KeyZ);
+    Ok(())
+}
+
+fn resolve_shared_offers(app: &mut App, index: usize, name: &str) -> Result<()> {
+    for (offer, id) in ["DEFENSE_CURL", "AQUA_JET"].into_iter().enumerate() {
+        let tag = format!("{name}-{id}");
+        let title = id.replace('_', " ");
+        for (part, text) in [
+            ("intro", format!("{name} is\ntrying to learn")),
+            ("move", format!("{title}.")),
+            ("full", format!("But {name}\ncan't learn more")),
+            ("limit", "than four moves.".to_owned()),
+        ] {
+            read_reward_page(app, &format!("{tag}-{part}"), &text)?;
+        }
+        let pending = shell(app).shell.snapshot()?.pending_move_learn.expect("offer");
+        assert_eq!(pending.party_index, index);
+        assert_eq!(pending.learned_move.name, id);
+        check_move_text(app, &tag);
+        press(app, KeyCode::KeyZ);
+        check_move_text(app, &format!("{tag}-choice"));
+        if offer == index {
+            press(app, KeyCode::KeyZ);
+            move_frame(app, &format!("{tag}-list"));
+            press(app, KeyCode::KeyZ);
+            for (step, text) in [
+                ("forgot", format!("{name} forgot\nTACKLE.")),
+                ("and", "And…".to_owned()),
+                ("learned", format!("{name} learned\n{title}!")),
+            ] {
+                for _ in 0..90 {
+                    if shell(app).visible_special_text_pause_frames.is_none() {
+                        break;
+                    }
+                    app.update();
+                }
+                let page = shell(app).special_boundary.as_ref().expect("lesson result");
+                assert_eq!(page.details.join(" "), text);
+                check_move_text(app, &format!("{tag}-{step}"));
+                // A+B on the same update must not dismiss the next page.
+                app.world_mut()
+                    .resource_mut::<ButtonInput<KeyCode>>()
+                    .press(KeyCode::KeyX);
+                press(app, KeyCode::KeyZ);
+                app.world_mut()
+                    .resource_mut::<ButtonInput<KeyCode>>()
+                    .reset(KeyCode::KeyX);
+            }
+        } else {
+            press(app, KeyCode::KeyX);
+            check_move_text(app, &format!("{tag}-stop"));
+            press(app, KeyCode::KeyZ);
+            read_reward_page(app, &format!("{tag}-decline"), &format!("{name}\ndid not learn"))?;
+            read_reward_page(app, &format!("{tag}-declined"), &format!("{title}."))?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires an external Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
+fn shared_exp_keeps_each_learner_visible() -> Result<()> {
+    use super::super::{visible_battle_command_animation_active, visible_battle_hp_tween_active};
+
+    // Use the graphical input and printer clocks from the finishing Tackle
+    // through the final lesson. The text controller settles these intervening frames.
+    let controller = wild_learners("BIRCHIT", 9, true, None, 1)?;
+    let mut app = wild_battle_app(controller.shell);
+    press(&mut app, KeyCode::KeyZ);
+    press(&mut app, KeyCode::KeyZ);
+    let mut saw_hp = false;
+    for _ in 0..600 {
+        let s = shell(&app);
+        saw_hp |= s.battle_hp_tween.as_ref().is_some_and(visible_battle_hp_tween_active);
+        if !visible_battle_command_animation_active(s)
+            && let Some(message) = s.battle_messages.front()
+            && visible_battle_message_is_complete(s, message)
+        {
+            let faint = message.contains("fainted!");
+            press(&mut app, KeyCode::KeyZ);
+            if faint {
+                break;
+            }
+        } else {
+            app.update();
+        }
+    }
+    assert!(saw_hp);
+    for (index, name) in ["PINE", "OAK"].into_iter().enumerate() {
+        read_reward_page(&mut app, &format!("{name}-xp"), &format!("{name} gained\n"))?;
+        if index == 0 {
+            check_reward_ink(&mut app, "exp-bar")?;
+            assert!(shell(&app).battle_exp_tween.as_ref().is_some_and(|t| t.started));
+        }
+        for _ in 0..180 {
+            let s = shell(&app);
+            if !s.battle_exp_tween.as_ref().is_some_and(|t| t.started) {
+                break;
+            }
+            assert!(s.battle_text_reveal.is_none());
+            app.update();
+        }
+        read_reward_page(&mut app, &format!("{name}-level"), &format!("{name} grew to\nlevel 9!"))?;
+        for _ in 0..240 {
+            let s = shell(&app);
+            let stats = s.battle_level_stats.front().expect("level card");
+            assert_eq!(stats.nickname, name);
+            assert!(s.battle_text_reveal.is_none(), "printing behind a level card");
+            if stats.active && stats.frames_before_input == 0 {
+                break;
+            }
+            app.update();
+        }
+        press(&mut app, KeyCode::KeyZ);
+        resolve_shared_offers(&mut app, index, name)?;
+    }
+    let s = shell(&app);
+    assert!(s.battle_messages.is_empty() && s.after_move.is_empty());
+    let snapshot = s.shell.snapshot()?;
+    assert!(snapshot.pending_move_learn.is_none());
+    assert_eq!(snapshot.party.slots[0].pokemon.moves[0].name, "DEFENSE_CURL");
+    assert_eq!(snapshot.party.slots[1].pokemon.moves[0].name, "AQUA_JET");
+    assert_eq!(s.visible_walk_warp_phase, Some(VisibleWalkWarpPhase::MapReloadFadeIn));
+    check_field_and_input(&mut app, "shared-return.png")
 }
 
 #[test]
@@ -284,6 +461,10 @@ fn reward_app(shell: BevyRuntimeShell) -> Result<App> {
         .as_ref()
         .expect("retained victory");
     assert!(scene.battle.is_some() && shell.pending_plain_battle_map_reload);
+    Ok(wild_battle_app(shell))
+}
+
+fn wild_battle_app(shell: BevyRuntimeShell) -> App {
     let mut app = super::menu_render_test_app(shell);
     #[cfg(feature = "voxel-view")]
     {
@@ -301,7 +482,7 @@ fn reward_app(shell: BevyRuntimeShell) -> Result<App> {
     }
     app.update();
     app.update();
-    Ok(app)
+    app
 }
 
 fn acknowledge_results(app: &mut App, remaining: usize) {
@@ -599,7 +780,7 @@ fn inez_click(app: &mut App, x: f32, y: f32) {
     app.world_mut().despawn(id);
 }
 
-fn inez_text(app: &mut App, name: &str) {
+fn check_move_text(app: &mut App, name: &str) {
     let pixels = move_frame(app, name);
     // Exclude the paper border, the footer buttons and the Yes/No column.
     let glyphs = pixels
@@ -634,9 +815,9 @@ fn inez_shared_exp() -> Result<()> {
         let mut app = super::menu_render_test_app(c.shell);
         app.update();
         app.update();
-        inez_text(&mut app, &format!("inez-{path}-intro"));
+        check_move_text(&mut app, &format!("inez-{path}-intro"));
         press(&mut app, KeyCode::KeyZ);
-        inez_text(&mut app, &format!("inez-{path}-prompt"));
+        check_move_text(&mut app, &format!("inez-{path}-prompt"));
         if path == "mouse" {
             inez_click(&mut app, 137., 90.);
         } else {
@@ -653,7 +834,7 @@ fn inez_shared_exp() -> Result<()> {
             assert!(shell(&app).move_learn_forget_menu_open);
             move_frame(&mut app, &format!("inez-{path}-list"));
         } else {
-            inez_text(&mut app, "inez-stop");
+            check_move_text(&mut app, "inez-stop");
         }
         if path == "mouse" {
             inez_click(&mut app, 55., 95.);
@@ -673,7 +854,7 @@ fn inez_shared_exp() -> Result<()> {
                     continue;
                 }
                 outcome |= label == "LearnedMoveText";
-                inez_text(&mut app, &format!("inez-{path}-{label}"));
+                check_move_text(&mut app, &format!("inez-{path}-{label}"));
             } else if let Some(message) = s.battle_messages.front() {
                 assert!(!message.trim().is_empty());
                 if !visible_battle_message_is_complete(s, message) {

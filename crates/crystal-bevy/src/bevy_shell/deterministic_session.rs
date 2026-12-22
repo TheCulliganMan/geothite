@@ -524,6 +524,12 @@ fn apply_keyboard_input(
         keys.clear();
     }
     let text_acceleration_requested = keys.pressed(KeyCode::KeyZ) || keys.pressed(KeyCode::KeyX);
+    if (keys.just_pressed(KeyCode::KeyZ) || keys.just_pressed(KeyCode::KeyX))
+        && battle_reward_dialogue::printing(&runtime_shell)
+    {
+        runtime_shell.field_text_consumed_a |= keys.just_pressed(KeyCode::KeyZ);
+        runtime_shell.field_text_consumed_b |= keys.just_pressed(KeyCode::KeyX);
+    }
     let radio_call_suspended = runtime_shell.pokegear_radio_broadcast.as_ref()
         .is_some_and(|broadcast| broadcast.playback.call_suspended());
     if visible_pokegear_card_samples_joypad(&runtime_shell)
@@ -1057,6 +1063,7 @@ fn apply_keyboard_input(
         mark_runtime_presentation_dirty(&mut runtime_shell);
     }
     if !runtime_shell.battle_messages.is_empty()
+        && !battle_reward_dialogue::narration_covered(&runtime_shell)
         && !runtime_shell
             .visible_move_animations
             .front()
@@ -4362,6 +4369,7 @@ fn apply_runtime_hotkeys(
         return;
     }
     apply_visible_runtime_controls(&keys, &mut runtime_shell, elapsed_input_ticks > 0);
+    battle_reward_dialogue::begin_page(&mut runtime_shell);
 }
 
 fn dispatch_visible_options_direction(runtime_shell: &mut BevyRuntimeShell, direction: GameButton) {
@@ -4709,7 +4717,14 @@ fn apply_visible_runtime_controls(
         match has_visible_shell_a_action(runtime_shell) {
             Ok(true) => {
                 let pokegear_was_open = runtime_shell.pokegear_menu_open;
+                let battle_dialogue = !runtime_shell.battle_messages.is_empty()
+                    || battle_reward_dialogue::narration_covered(runtime_shell)
+                    || runtime_shell.shell.session().state().pending_move_learn.is_some();
                 run_bevy_action(runtime_shell, press_visible_a_button);
+                // A and B sampled together belong to just the page that was visible.
+                if battle_dialogue {
+                    return;
+                }
                 if runtime_shell.ring_toss.is_some() || runtime_shell.casino.is_some() || outings::active(&runtime_shell) {
                     return;
                 }

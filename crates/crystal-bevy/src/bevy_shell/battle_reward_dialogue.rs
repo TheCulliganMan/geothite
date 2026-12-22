@@ -1,15 +1,73 @@
 //! Core awards the whole party at once. Only expose narration through the
 //! current move offer, so the next input belongs to the announced learner.
 use std::collections::VecDeque;
+use std::sync::Arc;
 
 use anyhow::Result;
 use crystal_core::state::PendingMoveLearn;
 use crystal_core::systems::evolution::EvolutionReport;
 
 use super::{
-    BevyRuntimeShell, VisibleEvolutionCancellation, queue_visible_shell_sound_effect,
-    visible_pending_move_learn_intro_pages,
+    BevyRuntimeShell, VisibleEvolutionCancellation, advance_visible_battle_text_reveal,
+    battle_message_page, mark_runtime_presentation_dirty, minnesota_map_active,
+    queue_visible_shell_sound_effect, visible_battle_command_animation_active,
+    visible_battle_message_is_complete, visible_pending_move_learn_intro_pages,
 };
+
+/// The next message can already be queued under the previous reward's panel.
+pub(super) fn narration_covered(shell: &BevyRuntimeShell) -> bool {
+    shell.move_learn_result.is_some()
+        || shell.battle_exp_tween.as_ref().is_some_and(|t| t.started)
+        || shell.battle_level_stats.front().is_some_and(|s| s.active)
+}
+
+/// Sample the page before advancing the graphical clocks. Finishing a line
+/// or a timed pause on this tick must not consume the next acknowledgement.
+pub(super) fn printing(shell: &BevyRuntimeShell) -> bool {
+    if shell.move_learn_result.is_some() {
+        return shell.visible_special_text_pause_frames.is_some();
+    }
+    !narration_covered(shell)
+        && shell.battle_messages.front().is_some_and(|message| {
+            !visible_battle_message_is_complete(shell, message)
+        })
+}
+
+/// A choice or page turn runs after the printer tick. Start the newly exposed
+/// page on this draw, without flashing the last learner's question underneath.
+pub(super) fn begin_page(shell: &mut BevyRuntimeShell) {
+    let Some(message) = shell.battle_messages.front() else {
+        return;
+    };
+    let Some(scene) = &shell.battle_message_scene else {
+        return;
+    };
+    if shell.battle_text_reveal.as_ref().is_some_and(|reveal| {
+        reveal.text == *message && reveal.visible_chars > 0
+    }) || shell.battle_entry_messages_remaining != 0
+        || !shell.pending_battle_cries_after_messages.is_empty()
+        || narration_covered(shell)
+        || visible_battle_command_animation_active(shell)
+        || !minnesota_map_active(scene)
+    {
+        return;
+    }
+    let scene = Arc::clone(scene);
+    if !advance_visible_battle_text_reveal(shell, &scene, false) {
+        return;
+    }
+    // Identify the learner immediately, then keep the configured print speed.
+    if !shell.after_move.is_empty()
+        && let Some(reveal) = &mut shell.battle_text_reveal
+    {
+        let first_word = battle_message_page(&reveal.text, reveal.page_index)
+            .chars()
+            .take_while(|ch| !ch.is_whitespace())
+            .count();
+        reveal.visible_chars = reveal.visible_chars.max(first_word);
+    }
+    mark_runtime_presentation_dirty(shell);
+}
 
 #[derive(Debug, Clone, Hash)]
 pub(super) struct AfterMove {
