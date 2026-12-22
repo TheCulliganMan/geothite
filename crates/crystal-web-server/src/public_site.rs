@@ -299,7 +299,7 @@ fn document_path(path: &str) -> String {
 }
 
 fn embedded(path: &str) -> bool {
-    matches!(path, "/player.html" | "/northstar/sounds/index.html")
+    matches!(path, "/player.html" | "/northstar/sounds/index.html" | "/explorer/index.html")
 }
 
 fn hash_sources(hashes: &[String]) -> Result<String> {
@@ -434,6 +434,7 @@ mod tests {
             "/index.html",
             "/player.html",
             "/northstar/sounds/index.html",
+            "/explorer/index.html",
             "/audio-worker-01.js",
         ] {
             let policy = content_policy(path, &Inline::default(), origin)?;

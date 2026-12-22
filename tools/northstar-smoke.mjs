@@ -114,7 +114,7 @@ async function check(mobile) {
   await page.goto(base.href);
   assert.equal(page.url(), base.href);
   assert.deepEqual(await page.locator('nav [data-section]').evaluateAll(links =>
-    links.map(link => link.dataset.section)), ['play', 'pokedex', 'sounds']);
+    links.map(link => link.dataset.section)), ['play', 'pokedex', 'sounds', 'maps']);
   assert.equal(await page.locator('nav [data-section=pokedex]').getAttribute('href'), '/pokedex/');
   await checkDownloads(page, press, mobile);
   assert.ok(!paths.some(path => /\.wasm|\.crystalpack|\.mp4|pokedex|sounds/.test(path)));
