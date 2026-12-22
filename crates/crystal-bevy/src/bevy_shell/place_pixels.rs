@@ -12,6 +12,7 @@ use super::{
 mod coverage;
 pub(super) mod legends;
 mod residences;
+mod spoon;
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
 const ROWS: usize = CLASSIC_SCROLL_TILES_Y as usize;
@@ -82,6 +83,7 @@ pub(super) fn paint(
         {
             continue;
         }
+        spoon::paint(source, col, row, data, tiles);
         residences::paint(source, col, row, data, tiles);
         let cave =
             cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
