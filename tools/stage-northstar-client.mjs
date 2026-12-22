@@ -76,6 +76,10 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
       files.push(expected);
     }
   }
+  for (let number = 1; number <= 20; number++) {
+    if (!manifest.maps.some(view => view.id === 'route-' + number && view.route === number && view.sections.length))
+      throw new Error('Missing numbered route ' + number);
+  }
   for (const view of manifest.maps) for (const exit of view.exits)
     if (!ids.has(exit.to)) throw new Error('Unmapped world exit: ' + exit.to);
   const trainerIndex = await json('trainers.json'), audit = await json('world-audit.json');
@@ -102,6 +106,21 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
   }
   if (covered.size !== sections.size || Object.entries(totals).some(([name,count])=>audit.coverage[name]!==count))
     throw new Error('Incomplete world audit');
+  if (audit.coverage.unresolvedDialogueLabels) throw new Error('Unresolved guide dialogue');
+  const rooms = new Map(audit.maps.map(room => [room.id,room]));
+  const trainers = new Set();
+  for (const post of trainerIndex.posts) {
+    if (trainers.has(post.id) || sections.get(post.section) !== post.view
+        || !rooms.get(post.section)?.objects.some(o => o.script === post.object && o.x === post.x && o.y === post.y)
+        || !trainerIndex.portraits.includes(post.portrait)
+        || !post.teams.length || post.teams.some(team => !team.members.length || team.members.some(mon =>
+          !Object.hasOwn(trainerIndex.dex,mon.species) || !(mon.low >= 1 && mon.low <= mon.high && mon.high <= 100))))
+      throw new Error('Unmatched world trainer ' + post.id);
+    trainers.add(post.id);
+  }
+  if (!trainers.size || audit.maps.some(room => room.objects.some(actor => actor.kind === 'OBJECTTYPE_TRAINER'
+      && !trainerIndex.posts.some(post => post.section === room.id && post.object === actor.script))))
+    throw new Error('Incomplete trainer guide');
   return files;
 }
 

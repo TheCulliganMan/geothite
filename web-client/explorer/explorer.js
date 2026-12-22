@@ -522,6 +522,9 @@ async function init() {
   if (!response.ok) throw new Error('Missing manifest');
   const data = await response.json();
   maps = data.maps;
+  for (const room of maps.filter(m => m.generatedRoom)) {
+    room.name = room.name.replace(/^St /,'St. ').replace(/Poke ?center/i,'Pokémon Center').replace(/(\d) F\b/,'$1F');
+  }
   // The waterfront outfitter uses the original Angler House map and door.
   const shop = maps.find(m => m.sections.some(s => s.map === 'MnStPaulAnglerHouse'));
   if (shop) {

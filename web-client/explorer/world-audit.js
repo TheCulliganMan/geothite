@@ -141,13 +141,16 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     if (!box.childElementCount) box.append(el('p','No other indexed references.'));
     return box;
   }
+  function flagName(flag) {
+    return flag === 'ENGINE_FOGBADGE' ? 'the Capitol Badge' : flag;
+  }
   function branchTitle(s) {
     const p = s.predicate;
     const yes = s.condition === 'true / yes';
     if (p && (yes || s.condition === 'false / no')) {
       if (p.kind === 'reward') return yes ? 'If you received ' + p.item : 'If you couldn’t carry ' + p.item;
       if (p.kind === 'item gate') return (yes ? 'If you have ' : 'If you don’t have ') + p.item;
-      if (p.kind === 'flag') return (yes ? 'With ' : 'Without ') + p.flag;
+      if (p.kind === 'flag') return (yes ? 'With ' : 'Without ') + flagName(p.flag);
     }
     return readable(s.branch) + (s.condition ? ' · ' + textOf(s.condition) : '');
   }
@@ -162,7 +165,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
       const row = el('li',null,'story-'+String(s.kind).replace(/[^a-z-]/gi,''));
       row.append(el('small',(s.at != null ? '#'+s.at+' · ' : '')+(s.kind === 'branch' ? 'Branch' : readable(s.kind)),'step-kind'));
       if (s.kind === 'dialogue') {
-        row.append(el('p',textOf(record.room.dialogue?.[s.label] ?? '[unresolved text]'),'audit-text'));
+        row.append(el('p',textOf(record.room.dialogue?.[s.label] ?? '[unresolved text]').replace(/\s+/g,' '),'audit-text'));
         const target = recById.get(record.room.id+':text:'+s.label);
         if (target) row.append(link(s.label,target));
       } else if (s.kind === 'branch') {
@@ -174,10 +177,15 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
         const label = '→ '+(s.target || 'Unresolved target');
         if (target) row.append(link(label,target,'audit-link branch-link'));
         else row.append(el('p',label+(s.targetScope ? ' · '+s.targetScope : '')));
+      } else if (s.kind === 'item gate') {
+        row.append(el('strong','Check your Pack for ' + readable(s.item)));
+      } else if (s.kind === 'reward') {
+        row.append(el('strong',readable(s.item) + ' × ' + s.quantity));
       } else if (s.kind === 'flag') {
-        row.append(el('strong',(s.action || 'Uses')+' '+s.flag));
+        const action = s.action === 'requires/checks' ? 'Check for' : s.action || 'Uses';
+        row.append(el('strong',action+' '+flagName(s.flag)));
         const references = el('details');
-        references.append(el('summary','Follow flag dependency'),flagReferences(s.flag,record));
+        references.append(el('summary','Related events · '+s.flag),flagReferences(s.flag,record));
         row.append(references);
       } else if (s.kind === 'battle') {
         row.append(el('strong',[s.trainerClass,s.trainerName,s.trainer].filter(Boolean).join(' · ')));
@@ -224,7 +232,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     close.type = 'button'; close.setAttribute('aria-label','Close audit record');
     close.onclick = () => navigate(record.room.view,'');
     head.append(el('h3',record.label),close);
-    details.append(head, el('p',record.kind+' · '+title(record.room.view)+' · '+record.room.id,'audit-location'));
+    details.append(head, el('p',record.kind+' · '+title(record.room.view),'audit-location'));
     if (hasPosition(record)) {
       const locate = el('button','Locate on map · '+record.x+', '+record.y,'audit-link locate');
       locate.onclick = () => focus(record.x+.5,record.y+.5);
@@ -239,7 +247,9 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     } else if (record.kind === 'Flags') {
       details.append(el('h4','Reads & writes'),flagReferences(record.source,record));
     } else {
-      textBlock(record.kind,record.content.filter(Boolean).map(textOf).join(' · '));
+      const info = el('details');
+      info.append(el('summary','Map and script details'),el('p',[record.room.id,...record.content].filter(Boolean).map(textOf).join(' · '),'audit-text'));
+      details.append(info);
       if (record.payload?.toView && byView.has(record.payload.toView)) {
         const door = el('button','Enter '+title(record.payload.toView),'audit-link locate');
         door.onclick = () => navigate(record.payload.toView,'',
