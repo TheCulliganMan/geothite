@@ -872,6 +872,20 @@ fn spawn_field_command_menu(
         }
         return;
     }
+    // GIVE keeps the Pack open but moves its cursor to a party member.
+    // Replace the retained Pack before the two-row field command fallback
+    // can draw the item and first party entry on top of its description.
+    if runtime_shell.field_pack_target_mode == Some(FieldPackTargetMode::HeldItem)
+        && visible_field_pack_is_open(runtime_shell)
+        && minnesota_map_active(snapshot)
+    {
+        if let Err(error) = spawn_field_party_menu(
+            commands, snapshot, runtime_shell, rendered_art, asset_root, images,
+        ) {
+            *render_error = Some(error);
+        }
+        return;
+    }
     if visible_field_pack_is_open(runtime_shell)
         && runtime_shell.field_pack_target_mode.is_none()
         && runtime_shell.tmhm_teach_prompt_cursor.is_none()
@@ -4788,15 +4802,15 @@ fn spawn_field_pack_screen(
     anyhow::ensure!(list_start <= row_count.saturating_sub(5)
         && selected >= list_start && selected < list_start + 5,
         "Pack cursor is outside its retained scrolling window");
-    if minnesota_map_active(snapshot)
-        && runtime_shell.pc_item_action == Some(VisiblePlayerPcAction::DepositItem)
+    let northstar = minnesota_map_active(snapshot);
+    if northstar && runtime_shell.pc_item_action == Some(VisiblePlayerPcAction::DepositItem)
     {
         let panel = northstar_pc::deposit(snapshot, runtime_shell, &pocket, &items, selected, list_start)?;
         northstar_pc::fullscreen(panel, commands, rendered_art, images, 3.4)?;
         spawn_field_notice(commands, snapshot, runtime_shell, rendered_art, asset_root, images)?;
         return northstar_pc::notice(commands, runtime_shell, rendered_art, asset_root, images);
     }
-    let frame = if minnesota_map_active(snapshot) {
+    let frame = if northstar {
         let panel = minnesota_battle::pack::render(
             snapshot, runtime_shell, &pocket, &items, selected, list_start,
             minnesota_battle::pack::Mode::Field,
@@ -4822,6 +4836,11 @@ fn spawn_field_pack_screen(
         3.4,
         images,
     )?;
+    // The scene layer draws Northstar's field notices once, including a
+    // refused swap when the old item won't fit in the Pack.
+    if northstar {
+        return Ok(());
+    }
     spawn_field_notice(
         commands,
         snapshot,
@@ -5987,8 +6006,8 @@ fn spawn_scene_dialog(
         return Ok(());
     }
 
-    // These prompts already occupy the Northstar Pack's action column
-    // and caption. The legacy window would cover the quantity and choices.
+    // Only these confirmations also have legacy dialog entries. GIVE's
+    // roster is a field command and must still allow real notices through.
     if minnesota_map_active(snapshot)
         && visible_field_pack_is_open(runtime_shell)
         && runtime_shell.field_pack_target_mode.is_none()
@@ -12823,26 +12842,13 @@ fn visible_scene_dialog_entries(
         return Ok(entries);
     }
     if runtime_shell.held_item_swap_prompt {
-        let party_index = runtime_shell
-            .party_held_item_give_target
-            .context("held-item swap prompt is missing its party target")?;
-        let pokemon = snapshot
-            .party
-            .slots
-            .iter()
-            .find(|slot| slot.index == party_index)
-            .with_context(|| format!("held-item swap target {party_index} is not in the party"))?;
-        let old_item = pokemon
-            .pokemon
-            .item
-            .as_deref()
-            .context("held-item swap prompt target is no longer holding an item")?;
+        let (name, old_item) = held_item_swap_details(snapshot, runtime_shell)?;
         entries.push(compact_scene_label(
-            &format!("{} is already holding", pokemon.pokemon.nickname),
+            &format!("{name} is already holding"),
             SCENE_DIALOG_TEXT_CHARS,
         ));
         entries.push(compact_scene_label(
-            &format!("{}.", item_display_name(snapshot, old_item)),
+            &format!("{old_item}."),
             SCENE_DIALOG_TEXT_CHARS,
         ));
         entries.push("Switch items?".to_string());
