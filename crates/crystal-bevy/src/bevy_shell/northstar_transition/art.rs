@@ -69,10 +69,10 @@ impl Canvas {
     }
 }
 
-pub(super) fn paint_gym(
+pub(super) fn paint_card(
     width: i32,
     height: i32,
-    gym: super::gym_vs::Gym,
+    card: super::gym_vs::Card,
     matchup: &super::gym_vs::Matchup,
     entry: u16,
     still: bool,
@@ -82,7 +82,7 @@ pub(super) fn paint_gym(
         height,
         pixels: vec![[0; 4]; (width * height) as usize],
     };
-    super::gym_vs::draw(&mut canvas, gym, matchup, entry, still);
+    super::gym_vs::draw(&mut canvas, card, matchup, entry, still);
     canvas.pixels.into_flattened()
 }
 

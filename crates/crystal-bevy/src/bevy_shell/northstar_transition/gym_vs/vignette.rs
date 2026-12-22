@@ -1,16 +1,16 @@
 //! Short establishing shots in the leader's badge colors.
 use super::super::{landscape, lift_bridge};
-use super::{Canvas, Gym};
+use super::Canvas;
 
 const WHITE: u32 = 0xfff4da;
 const INK: u32 = 0x100f21;
 
-pub(super) fn draw(c: &mut Canvas, gym: Gym, frame: u16) {
-    let d = gym.design();
+pub(super) fn draw(c: &mut Canvas, slot: u8, frame: u16) {
+    let d = &super::DESIGNS[usize::from(slot)];
     let (x, y) = (c.width / 2, c.height / 2);
     let f = i32::from(frame);
     let (dark, mid, lit) = (d.dark, d.middle, d.light);
-    if gym.0 == 7 {
+    if slot == 7 {
         lift_bridge::crossing(c, f as f32 / 35.);
         for i in 0..85 {
             let sx = (i * 107 + f + i * i) % c.width;
@@ -44,10 +44,10 @@ pub(super) fn draw(c: &mut Canvas, gym: Gym, frame: u16) {
     for k in -c.width / 12..=c.width / 12 {
         let sx = x + k * 12;
         let h = 12 + (k * 19).rem_euclid(23);
-        if gym.0 <= 3 {
+        if slot <= 3 {
             for row in 0..h {
                 c.span(sx, horizon - row, 11, dark);
-                if row % 5 == 3 && (gym.0 != 2 || k.abs() * 2 + 12 < f) {
+                if row % 5 == 3 && (slot != 2 || k.abs() * 2 + 12 < f) {
                     c.span(sx + 2, horizon - row, 2, lit);
                     c.span(sx + 6, horizon - row, 2, lit);
                 }
@@ -56,7 +56,7 @@ pub(super) fn draw(c: &mut Canvas, gym: Gym, frame: u16) {
             landscape::pine(c, sx, horizon, h, dark);
         }
     }
-    match gym.0 {
+    match slot {
         0 => {
             // Hospital monitor trace writes a pulse and resolves into a heart.
             for (a, b) in [
@@ -96,7 +96,7 @@ pub(super) fn draw(c: &mut Canvas, gym: Gym, frame: u16) {
         }
         1 | 3 => {
             // Quarry pick and forge hammer have different heads and targets.
-            let forge = gym.0 == 3;
+            let forge = slot == 3;
             if forge {
                 c.disc(x - 28, y, 24, lit);
                 for v in 0..25 {

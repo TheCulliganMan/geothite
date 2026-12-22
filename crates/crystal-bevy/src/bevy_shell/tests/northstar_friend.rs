@@ -110,6 +110,10 @@ fn fixture(
     (runtime, c)
 }
 
+pub(super) fn farm_challenger() -> VisibleShellController {
+    fixture(2, CHOICES[0].0, &PRACTICE, Party::Trained).1
+}
+
 fn visible(c: &mut VisibleShellController, stop: usize) -> bool {
     c.snapshot()
         .expect("current map")

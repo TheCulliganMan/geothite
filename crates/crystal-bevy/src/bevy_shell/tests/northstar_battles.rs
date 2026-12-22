@@ -258,6 +258,147 @@ fn northstar_transition_covers_both_fields_and_releases_the_slide() -> anyhow::R
 }
 
 #[test]
+#[ignore = "requires a Headwaters pack in CRYSTAL_WINONA_TEST_PACK"]
+fn northstar_transition_friend_and_league_native_cards() -> anyhow::Result<()> {
+    use bevy::prelude::{Projection, Rect};
+    use crystal_render_api::BattleFlashMode;
+    use northstar_transition::Cel;
+
+    let (root, runtime) = winona::load();
+    let dir = std::env::var_os("NORTHSTAR_VS_FRAMES").map(std::path::PathBuf::from);
+    if let Some(dir) = &dir {
+        std::fs::create_dir_all(dir)?;
+    }
+    let ids = [
+        "MN_JOSIE_FARM_KINDLIT",
+        "MN_LEAGUE_1",
+        "MN_LEAGUE_2",
+        "MN_LEAGUE_3",
+        "MN_HALDEN_FIRST",
+    ];
+    for (i, id) in ids.into_iter().enumerate() {
+        let mut settled = None;
+        for reduced in [false, true] {
+            let mut c = if i == 0 {
+                northstar_friend::farm_challenger()
+            } else {
+                league_return_trip::in_progress(&root, &runtime, i - 1, false)
+            };
+            c.shell.shell.session_mut().state_mut().options.text_speed = TextSpeed::Fast;
+            c.press(GameButton::Up)?;
+            let mut app = menu_render_test_app(c.shell);
+            app.add_systems(PostUpdate, northstar_transition::sync);
+            if reduced {
+                app.insert_resource(BattleFlashMode::Reduced);
+            }
+            app.update();
+            // MinimalPlugins leaves the projection square without a window.
+            let world = app.world_mut();
+            let mut cameras = world.query_filtered::<&mut Projection, With<MainCameraMarker>>();
+            let mut projection = cameras.single_mut(world).expect("main camera");
+            let Projection::Orthographic(camera) = &mut *projection else {
+                panic!("expected a 2D camera");
+            };
+            camera.area =
+                Rect::from_center_size(Vec2::ZERO, Vec2::new(PLAYFIELD_WIDTH, PLAYFIELD_HEIGHT));
+            // Talk to the adjacent opponent and accept their actual invitation.
+            // Stop confirming as soon as the trainer transition owns input.
+            for tick in 0..1500 {
+                if tick % 9 == 2 {
+                    let shell = app.world().resource::<BevyRuntimeShell>();
+                    let button = if shell
+                        .yes_no_cursor
+                        .as_ref()
+                        .is_some_and(|cursor| cursor.option_index != 0)
+                    {
+                        KeyCode::ArrowUp
+                    } else {
+                        KeyCode::KeyZ
+                    };
+                    press_key_for_runtime_hotkey_app(&mut app, button);
+                } else {
+                    app.update();
+                }
+                let shell = app.world().resource::<BevyRuntimeShell>();
+                assert_eq!(shell.last_error, None, "{id}");
+                if shell.visible_battle_transition.is_some() {
+                    break;
+                }
+            }
+            let shell = app.world().resource::<BevyRuntimeShell>();
+            let scene = shell
+                .battle_message_scene
+                .as_ref()
+                .unwrap_or_else(|| panic!("did not reach {id}"));
+            let battle = scene.battle.as_ref().expect("trainer invitation");
+            assert!(
+                matches!(&battle.kind, RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == id)
+            );
+            let mut samples = Vec::new();
+            let mut ticks = 0;
+            while ticks < 72 {
+                let world = app.world_mut();
+                let shell = world.resource::<BevyRuntimeShell>();
+                let Some(entry) = shell.visible_battle_transition else {
+                    assert_eq!(shell.visible_battle_sliding_intro, Some(0));
+                    assert!(
+                        world
+                            .query_filtered::<&Sprite, With<Cel>>()
+                            .single(world)
+                            .is_err()
+                    );
+                    break;
+                };
+                let sprite = world.query_filtered::<&Sprite, With<Cel>>().single(world)?;
+                let image = world
+                    .resource::<Assets<Image>>()
+                    .get(&sprite.image)
+                    .expect("native VS");
+                assert_eq!((image.width(), image.height()), (160, 144));
+                let pixels = image.data.as_deref().expect("CPU pixels");
+                if reduced {
+                    assert!(settled.as_deref() == Some(pixels), "moving still for {id}");
+                }
+                if [2, 10, 19, 26, 31, 40, 46].contains(&entry.frame) {
+                    assert!(pixels.chunks_exact(4).all(|p| p[3] == 255));
+                    if !reduced && entry.frame == 46 {
+                        settled = Some(pixels.to_vec());
+                    }
+                    if let Some(dir) = &dir
+                        && (!reduced || entry.frame == 2)
+                    {
+                        let suffix = if reduced {
+                            "still".to_owned()
+                        } else {
+                            entry.frame.to_string()
+                        };
+                        image::save_buffer(
+                            dir.join(format!("{id}-{suffix}.png")),
+                            pixels,
+                            image.width(),
+                            image.height(),
+                            image::ColorType::Rgba8,
+                        )?;
+                    }
+                    samples.push(pixels.to_vec());
+                }
+                ticks += 1;
+                app.update();
+            }
+            if !reduced {
+                assert_eq!(samples.len(), 7);
+                assert!(samples.windows(2).all(|pair| pair[0] != pair[1]), "{id}");
+            }
+            assert!(
+                (if reduced { 32..=34 } else { 68..=70 }).contains(&ticks),
+                "{id} {ticks}"
+            );
+        }
+    }
+    Ok(())
+}
+
+#[test]
 fn northstar_vertical_waves_keep_detail_and_protect_the_opposite_picture() {
     for player_move in [false, true] {
         for rows in [1, 2] {

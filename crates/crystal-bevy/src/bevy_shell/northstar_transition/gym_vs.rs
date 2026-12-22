@@ -1,14 +1,29 @@
-//! Gym matchup card drawn on the same native canvas as the field transition.
+//! Authored trainer openers and portrait cards on the native field canvas.
 
+mod fern;
+mod flint;
+mod halden;
+mod josie;
 mod relay;
+mod veil;
 mod vignette;
 
 use super::art::Canvas;
+use super::landscape;
 use crate::bevy_shell::{minnesota_badges, northstar_journal::glyph};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) struct Gym(u8);
+pub(super) enum Card {
+    Gym(u8),
+    Relay(usize),
+    Josie,
+    Fern,
+    Flint,
+    Veil,
+    Halden,
+}
 
+#[derive(Clone, Copy)]
 struct Design {
     battle: &'static str,
     map: &'static str,
@@ -94,53 +109,84 @@ const DESIGNS: [Design; 8] = [
     },
 ];
 
-// Faction battles share the card clock and portrait slide, never a badge
-// or a location opener. A role is bound to a battle, not its map or class.
-const ICE: [Design; 3] = [ice("AGENT"), ice("VOSS"), ice("REED")];
-
-const fn ice(name: &'static str) -> Design {
-    Design {
-        name,
-        battle: "",
-        map: "",
-        city: "TEAM ICE",
-        dark: 0x15273c,
-        middle: 0x28536c,
-        light: 0x9ce7ed,
-    }
-}
-
-impl Gym {
-    pub(super) fn faction(self) -> bool {
-        usize::from(self.0) >= DESIGNS.len()
-    }
-
+impl Card {
     pub(super) fn for_battle(battle: &str, map: &str) -> Option<Self> {
-        let role = match battle {
-            "MN_ICE_ENFORCER" => Some(1),
-            "MN_REED_RELAY" => Some(2),
+        // The Frontier keeps the actual trainer ID. A room, class or
+        // display name alone would also match unrelated challengers.
+        match battle {
+            "MN_LEAGUE_1" | "MN_LEAGUE_1_REMATCH" => Some(Self::Fern),
+            "MN_LEAGUE_2" | "MN_LEAGUE_2_REMATCH" => Some(Self::Flint),
+            "MN_LEAGUE_3" | "MN_LEAGUE_3_REMATCH" => Some(Self::Veil),
+            "MN_HALDEN_FIRST" | "MN_LEAGUE_4" => Some(Self::Halden),
+            id if id.starts_with("MN_JOSIE_") => {
+                let (stop, partner) = id.strip_prefix("MN_JOSIE_")?.split_once('_')?;
+                match (stop, partner) {
+                    (
+                        "FARM" | "PRAIRIE" | "LAKE" | "HARBOR" | "LEAGUE" | "HOME",
+                        "BIRCHIT" | "KINDLIT" | "POUCHID",
+                    ) => Some(Self::Josie),
+                    _ => None,
+                }
+            }
+            "MN_ICE_ENFORCER" => Some(Self::Relay(1)),
+            "MN_REED_RELAY" => Some(Self::Relay(2)),
             "MN_ICE_CARGO_GUARD"
             | "MN_ICE_RELAY_GUARD"
             | "MN_ICE_ARC_INTAKE_WEST"
-            | "MN_ICE_ARC_INTAKE_RECORDS" => Some(0),
-            id if id.starts_with("MN_ICE_HQ_") => Some(0),
-            _ => None,
-        };
-        if let Some(role) = role {
-            return Some(Self(DESIGNS.len() as u8 + role));
+            | "MN_ICE_ARC_INTAKE_RECORDS" => Some(Self::Relay(0)),
+            id if id.starts_with("MN_ICE_HQ_") => Some(Self::Relay(0)),
+            _ => DESIGNS
+                .iter()
+                .position(|d| d.battle == battle && d.map == map)
+                .map(|index| Self::Gym(index as u8)),
         }
-        DESIGNS
-            .iter()
-            .position(|d| d.battle == battle && d.map == map)
-            .map(|index| Self(index as u8))
     }
 
-    fn design(self) -> &'static Design {
-        let slot = usize::from(self.0);
-        if self.faction() {
-            &ICE[slot - DESIGNS.len()]
-        } else {
-            &DESIGNS[slot]
+    pub(super) fn partner(self) -> Option<&'static str> {
+        match self {
+            Self::Josie => Some("TAPDUCK"),
+            Self::Fern => Some("HATCHRUSH"),
+            Self::Veil => Some("GLOAMOWL"),
+            _ => None,
+        }
+    }
+
+    fn design(self) -> Design {
+        let (name, city, dark, middle, light) = match self {
+            Self::Gym(index) => return DESIGNS[usize::from(index)],
+            Self::Relay(index) => (
+                ["AGENT", "VOSS", "REED"][index],
+                "TEAM ICE",
+                0x15273c,
+                0x28536c,
+                0x9ce7ed,
+            ),
+            Self::Josie => ("JOSIE", "TRAIL FRIEND", 0x432744, 0xaa4257, 0xffcd78),
+            Self::Fern => ("FERN", "ELITE FOUR", 0x143c3b, 0x278365, 0xc1fa73),
+            Self::Flint => ("FLINT", "ELITE FOUR", 0x462239, 0xb45436, 0xffc364),
+            Self::Veil => ("VEIL", "ELITE FOUR", 0x272044, 0x6854ad, 0xeabaff),
+            Self::Halden => ("HALDEN", "ELITE FOUR", 0x102d51, 0x23518c, 0x91edff),
+        };
+        Design {
+            battle: "",
+            map: "",
+            name,
+            city,
+            dark,
+            middle,
+            light,
+        }
+    }
+
+    fn opening(self, canvas: &mut Canvas, frame: u16, partner: Option<&Portrait>) {
+        match self {
+            Self::Gym(slot) => vignette::draw(canvas, slot, frame),
+            Self::Relay(_) => relay::draw(canvas, frame),
+            Self::Josie => josie::draw(canvas, frame, partner),
+            Self::Fern => fern::draw(canvas, frame, partner),
+            Self::Flint => flint::draw(canvas, frame),
+            Self::Veil => veil::draw(canvas, frame, partner),
+            Self::Halden => halden::draw(canvas, frame),
         }
     }
 }
@@ -155,6 +201,7 @@ pub(super) struct Matchup {
     pub(super) name: String,
     pub(super) player: Portrait,
     pub(super) leader: Portrait,
+    pub(super) partner: Option<Portrait>,
 }
 
 const INK: u32 = 0x100f21;
@@ -167,17 +214,13 @@ pub(super) const PRELUDE: u16 = 36;
 pub(super) const SETTLED: u16 = 10;
 pub(super) const CUT_AT: u16 = 34;
 
-pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, still: bool) {
+pub(super) fn draw(canvas: &mut Canvas, card: Card, art: &Matchup, frame: u16, still: bool) {
     if !still && frame < PRELUDE {
-        if gym.faction() {
-            relay::draw(canvas, frame);
-        } else {
-            vignette::draw(canvas, gym, frame);
-        }
+        card.opening(canvas, frame, art.partner.as_ref());
         return;
     }
     let frame = frame.saturating_sub(PRELUDE);
-    let d = gym.design();
+    let d = card.design();
     let center = canvas.width / 2;
     let middle = canvas.height / 2;
     let half = (canvas.width / 2).min(89);
@@ -198,8 +241,21 @@ pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, sti
             _ => 0,
         }
     };
-    for y in 0..canvas.height {
-        canvas.span(0, y, canvas.width, INK);
+    // Keep the establishing shot beneath the portraits, including on a
+    // still card. Freeze it as the trainers slide into the foreground.
+    let scenic = !matches!(card, Card::Gym(_) | Card::Relay(_));
+    if scenic {
+        // Keep Tapduck in the print. The runners and fliers exit on the cut.
+        let photo = if card == Card::Josie {
+            art.partner.as_ref()
+        } else {
+            None
+        };
+        card.opening(canvas, PRELUDE - 1, photo);
+    } else {
+        for y in 0..canvas.height {
+            canvas.span(0, y, canvas.width, INK);
+        }
     }
     for y in top..=bottom {
         let sy = y - middle;
@@ -212,8 +268,15 @@ pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, sti
                 d.light
             } else if seam.abs() <= 6 {
                 INK
+            } else if scenic {
+                let shade = if right { d.dark } else { 0x18263e };
+                landscape::mix(canvas.sample(x, y), shade, 5, 8)
             } else if right {
-                if motif(gym.0, sx, sy) {
+                let slot = match card {
+                    Card::Gym(slot) => slot,
+                    _ => 8,
+                };
+                if motif(slot, sx, sy) {
                     d.middle
                 } else {
                     d.dark
@@ -239,12 +302,7 @@ pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, sti
         canvas.span(center - half, y, 2 * half, INK);
     }
     canvas.span(center - half, top + 20, 2 * half, d.light);
-    if gym.faction() {
-        label(canvas, center, top + 7, d.city, 1, d.light);
-        for side in [-1, 1] {
-            relay::meter(canvas, center + side * (half - 16), top + 14, 4);
-        }
-    } else {
+    if let Card::Gym(slot) = card {
         label(
             canvas,
             center + 6,
@@ -253,7 +311,29 @@ pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, sti
             1,
             CREAM,
         );
-        badge(canvas, gym, center + offset, top + 23, 2, Some(d.light));
+        badge(canvas, slot, center + offset, top + 23, 2, Some(d.light));
+        badge(canvas, slot, center - half + 16, top, 1, None);
+    } else {
+        label(canvas, center, top + 7, d.city, 1, d.light);
+        for side in [-1, 1] {
+            let x = center + side * (half - 16);
+            if matches!(card, Card::Relay(_)) {
+                relay::meter(canvas, x, top + 14, 4);
+            } else if card == Card::Josie {
+                josie::camera(canvas, x, top + 10);
+            } else {
+                let rank = match card {
+                    Card::Fern => 1,
+                    Card::Flint => 2,
+                    Card::Veil => 3,
+                    _ => 4,
+                };
+                for i in 0..4 {
+                    let ink = if i < rank { d.light } else { d.middle };
+                    canvas.glint(x + i * 6 - 9, top + 10, if i < rank { 2 } else { 1 }, ink);
+                }
+            }
+        }
     }
     portrait(canvas, &art.player, player_x, bottom - 18, 65, 0x75c2db);
     portrait(canvas, &art.leader, leader_x, bottom - 18, 74, d.light);
@@ -294,17 +374,12 @@ pub(super) fn draw(canvas: &mut Canvas, gym: Gym, art: &Matchup, frame: u16, sti
         scale,
         CREAM,
     );
-    // Keep the minted badge itself in color on the near side of the header;
-    // the much larger ghost above distinguishes the leader side by silhouette.
-    if !gym.faction() {
-        badge(canvas, gym, center - half + 16, top, 1, None);
-    }
 }
 
-fn badge(canvas: &mut Canvas, gym: Gym, center: i32, top: i32, scale: i32, tint: Option<u32>) {
+fn badge(canvas: &mut Canvas, slot: u8, center: i32, top: i32, scale: i32, tint: Option<u32>) {
     for y in 0..20 {
         for x in 0..20 {
-            if let Some(ink) = minnesota_badges::challenge_pixel(usize::from(gym.0), x, y) {
+            if let Some(ink) = minnesota_badges::challenge_pixel(usize::from(slot), x, y) {
                 for dy in 0..scale {
                     canvas.span(
                         center + (x - 10) * scale,
@@ -403,8 +478,38 @@ fn portrait(canvas: &mut Canvas, source: &Portrait, cx: i32, bottom: i32, height
 
 #[cfg(test)]
 mod tests {
-    use super::{CUT_AT, DESIGNS, Gym, Matchup, Portrait, SETTLED};
+    use super::{CUT_AT, Card, DESIGNS, Matchup, Portrait, SETTLED};
     use crate::bevy_shell::northstar_transition::art;
+
+    #[test]
+    fn friend_and_league_cards_follow_the_trainer_even_in_exhibitions() {
+        for stop in ["FARM", "PRAIRIE", "LAKE", "HARBOR", "LEAGUE", "HOME"] {
+            for partner in ["BIRCHIT", "KINDLIT", "POUCHID"] {
+                let id = format!("MN_JOSIE_{stop}_{partner}");
+                assert_eq!(Card::for_battle(&id, "MnRoute1"), Some(Card::Josie));
+            }
+        }
+        for (card, first, returning) in [
+            (Card::Fern, "MN_LEAGUE_1", "MN_LEAGUE_1_REMATCH"),
+            (Card::Flint, "MN_LEAGUE_2", "MN_LEAGUE_2_REMATCH"),
+            (Card::Veil, "MN_LEAGUE_3", "MN_LEAGUE_3_REMATCH"),
+            (Card::Halden, "MN_HALDEN_FIRST", "MN_LEAGUE_4"),
+        ] {
+            for id in [first, returning] {
+                assert_eq!(Card::for_battle(id, "MnFrontier"), Some(card));
+            }
+        }
+        for other in [
+            "MN_JOSIE_FARM_VISIT",
+            "MN_RIVER_FUN_LOWER_LARK",
+            "MN_RIVER_FUN_LOWER_FERN",
+            "MN_CHAMPION",
+            "MN_CHAMPION_REMATCH",
+            "MN_LEAGUE_4_REMATCH",
+        ] {
+            assert_eq!(Card::for_battle(other, "MnLeagueRoom1"), None);
+        }
+    }
 
     #[test]
     fn only_the_eight_matching_gym_challenges_get_cards() {
@@ -417,19 +522,20 @@ mod tests {
             name: "PLAYER".into(),
             player: portrait(),
             leader: portrait(),
+            partner: None,
         };
         for (i, design) in DESIGNS.iter().enumerate() {
-            let gym = Gym::for_battle(design.battle, design.map).unwrap();
-            assert_eq!(usize::from(gym.0), i);
-            assert_eq!(Gym::for_battle(design.battle, "MnRoute1"), None);
-            assert_eq!(Gym::for_battle("GENTLEMAN", design.map), None);
+            let gym = Card::for_battle(design.battle, design.map).expect("gym card");
+            assert_eq!(gym, Card::Gym(i as u8));
+            assert_eq!(Card::for_battle(design.battle, "MnRoute1"), None);
+            assert_eq!(Card::for_battle("GENTLEMAN", design.map), None);
             assert_eq!(
-                Gym::for_battle(&format!("{}_REMATCH", design.battle), design.map),
+                Card::for_battle(&format!("{}_REMATCH", design.battle), design.map),
                 None
             );
             for (w, h) in [(160, 144), (144, 312), (256, 144)] {
-                let normal = |frame| art::paint_gym(w, h, gym, &matchup, frame, false);
-                let still = |frame| art::paint_gym(w, h, gym, &matchup, frame, true);
+                let normal = |frame| art::paint_card(w, h, gym, &matchup, frame, false);
+                let still = |frame| art::paint_card(w, h, gym, &matchup, frame, true);
                 assert_ne!(normal(0), normal(6));
                 assert_ne!(normal(0), normal(super::PRELUDE - 1));
                 let settled = normal(super::PRELUDE + SETTLED);
@@ -478,8 +584,8 @@ mod tests {
         ] {
             let trainer = &runtime.data().trainers.trainers[id];
             let asset = runtime.trainer_portrait(id, &trainer.trainer_class);
-            let entry = Gym::for_battle(id, map).expect("card");
-            assert_eq!(entry.faction(), id != "MN_GYM_8");
+            let entry = Card::for_battle(id, map).expect("card");
+            assert_eq!(matches!(entry, Card::Relay(_)), id != "MN_GYM_8");
             eprintln!(
                 "{id} {} {asset} {}",
                 trainer.trainer_class,
@@ -489,11 +595,12 @@ mod tests {
                 name: "CHRIS".into(),
                 player: portrait("battle-player:chris_back")?,
                 leader: portrait(&format!("battle-trainer:{asset}"))?,
+                partner: None,
             };
-            let render = |f| art::paint_gym(160, 144, entry, &matchup, f, false);
+            let render = |f| art::paint_card(160, 144, entry, &matchup, f, false);
             assert_eq!(
                 render(super::PRELUDE + SETTLED),
-                art::paint_gym(160, 144, entry, &matchup, 0, true)
+                art::paint_card(160, 144, entry, &matchup, 0, true)
             );
             for frame in [0, 9, 18, 29, 35, 36, 42, 46] {
                 image::save_buffer(
@@ -518,7 +625,7 @@ mod tests {
             "MN_REED_MINE",
             "MN_R02_T01",
         ] {
-            assert!(Gym::for_battle(id, "MnIceRelayFloor").is_none());
+            assert!(Card::for_battle(id, "MnIceRelayFloor").is_none());
         }
         for (file, style) in [
             ("rotation-bridge", Style::Duel(Intro::LiftBridge)),
