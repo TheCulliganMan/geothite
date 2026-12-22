@@ -19,6 +19,7 @@ mod pier;
 mod prairie;
 mod scenery;
 mod ship;
+pub(super) mod stone_steps;
 mod surface;
 mod understory;
 mod wildlife;
@@ -298,6 +299,7 @@ pub(super) struct Sheet<'a> {
     woods: Option<landscape::Light>,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
+    steps: Option<stone_steps::Flights>,
     mouths: Vec<cave_mouth::Mouth>,
 }
 
@@ -310,6 +312,7 @@ impl<'a> Sheet<'a> {
             woods: None,
             ground_ink: Vec::new(),
             landscape: None,
+            steps: None,
             mouths: Vec::new(),
         }
     }
@@ -342,6 +345,7 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    classic.steps = stone_steps::Flights::new(source, tiles, layout);
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
     if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
@@ -511,8 +515,16 @@ impl Sheet<'_> {
                 fill: Fill::Tile,
             });
         }
-        let terrain = if let Some(landscape) = &self.landscape
-            && landscape.draw(position, block, glyph, animated, frame)
+        let stair = !animated
+            && self
+                .steps
+                .as_ref()
+                .is_some_and(|steps| steps.draw(position, block, frame));
+        let terrain = if stair
+            || self
+                .landscape
+                .as_ref()
+                .is_some_and(|landscape| landscape.draw(position, block, glyph, animated, frame))
         {
             Some(Paint {
                 slot,
