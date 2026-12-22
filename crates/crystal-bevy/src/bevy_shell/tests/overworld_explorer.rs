@@ -1,5 +1,6 @@
 //! Export native, stationary terrain for the website without a window or save.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -38,12 +39,18 @@ fn export_maps() -> Result<()> {
     let pack = PathBuf::from(env::var("MN_BADGE_TRAILS_PACK")?);
     let source = env::var("NORTHSTAR_MAP_SOURCE")?;
     ensure!(source.len() == 40 && source.bytes().all(|b| b.is_ascii_hexdigit()));
-    let input =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
+    let only = env::var("NORTHSTAR_MAP_ONLY").ok();
+    // A targeted retry must keep the generated rooms and build receipts from
+    // this export. Full releases always rebuild from the authored composites.
+    let input = if only.is_some() && out.join("manifest.json").is_file() {
+        out.join("manifest.json")
+    } else {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json")
+    };
     let mut manifest: Value = serde_json::from_slice(&fs::read(input)?)?;
     fs::create_dir_all(&out)?;
     let (root, runtime) = badge_trails::load();
-    let only = env::var("NORTHSTAR_MAP_ONLY").ok();
+    if only.is_none() { extend_world(&mut manifest, &runtime)?; }
     let capture = &mut manifest["capture"];
     let pack_hash = digest(&pack)?;
     ensure!(
@@ -65,6 +72,11 @@ fn export_maps() -> Result<()> {
             .context("capture metadata")?
             .remove("toolchain");
     }
+    let release: Value = serde_json::from_slice(&fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/northstar-release.json"))?)?;
+    ensure!(release["hosted"] == pack_hash, "capture requires the release's hosted pack");
+    capture["hostedEdition"] = release["edition"].clone();
+    capture["hostedVersion"] = release["version"].clone();
+    capture["contentSha256"] = release["content"].clone();
     capture["source"] = json!(source);
     capture["sourceUrl"] = json!(format!(
         "https://github.com/TheCulliganMan/geothite/tree/{source}"
@@ -77,6 +89,7 @@ fn export_maps() -> Result<()> {
     let executable = digest(&env::current_exe()?)?;
     let build = &executable[..12];
     capture["builds"][build] = json!({
+        "source": source,
         "exporterSha256": digest(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bevy_shell/tests/overworld_explorer.rs"))?,
         "executableSha256": executable,
     });
@@ -131,6 +144,113 @@ fn export_maps() -> Result<()> {
         out.join("manifest.json"),
         serde_json::to_vec_pretty(&manifest)?,
     )?;
+    Ok(())
+}
+
+/// Augment authored outdoor composites with every runtime-linked room. The
+/// generated entries are rebuilt from scratch rather than manually curated.
+fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
+    let data = runtime.data();
+    let entries = manifest["maps"].as_array_mut().context("maps")?;
+    entries.retain(|m| m["generatedRoom"] != true);
+    let mut views = BTreeMap::<String,(String,u64,u64)>::new();
+    let mut included = BTreeSet::new();
+    for view in entries.iter_mut() {
+        let id = view["id"].as_str().context("view id")?.to_owned();
+        if let Some(exits) = view["exits"].as_array_mut() {
+            exits.retain(|e| e["generatedWarp"] != true);
+        }
+        for s in view["sections"].as_array().context("sections")? {
+            let name = s["map"].as_str().context("map")?.to_owned();
+            included.insert(name.clone());
+            ensure!(views.insert(name,(id.clone(),s["x"].as_u64().context("x")?,s["y"].as_u64().context("y")?)).is_none(), "map section appears in multiple views");
+        }
+    }
+    included.extend(data.maps.keys().filter(|id|id.starts_with("Mn")).cloned());
+    let mut pending:Vec<_> = included.iter().cloned().collect();
+    // Follow authored static transitions; unresolved dynamic targets are kept
+    // as explicit audit entries rather than invented destinations.
+    while let Some(id) = pending.pop() {
+        let room = data.maps.get(&id).context("runtime map")?;
+        let targets = room.events.warps.iter().map(|w|w.target_map.as_str())
+            .chain(room.attributes.connections.iter().map(|c|c.target_map.as_str()))
+            .chain(room.script_map_commands.iter().filter_map(|w|w.target_map.as_deref()));
+        for target in targets {
+            let actual = data.maps.get_key_value(target).map(|(k,_)|k)
+                .or_else(|| data.maps.iter().find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target)).map(|(k,_)|k));
+            if let Some(name)=actual {
+                if included.insert(name.clone()) { pending.push(name.clone()); }
+            } else {
+                // Static destinations must resolve. A runtime-selected destination
+                // is recorded separately instead of fabricating a room.
+                ensure!(matches!(target, "LAST_MAP" | "MAP_NONE" | "0" | "MAP_DYNAMIC"), "unmapped transition from {id} to {target}");
+            }
+        }
+    }
+    for name in included {
+        if views.contains_key(&name) { continue; }
+        let room = &data.maps[&name];
+        let id = format!("room-{}",name.to_ascii_lowercase().replace('_',"-"));
+        ensure!(!entries.iter().any(|v|v["id"]==id),"duplicate generated view {id}");
+        let width = room.attributes.width*2;
+        let height = room.attributes.height*2;
+        let mut title = String::new();
+        for ch in name.strip_prefix("Mn").unwrap_or(&name).chars() {
+            if ch.is_ascii_uppercase() && !title.is_empty() {title.push(' ');}
+            title.push(ch);
+        }
+        entries.push(json!({"id":id,"generatedRoom":true,"name":title,"group":"Interiors and other rooms",
+            "width":width,"height":height,"landmarks":[],"exits":[],
+            "sections":[{"map":name,"x":0,"y":0,"width":width,"height":height}],
+            "url":format!("/#maps?map={id}")}));
+        views.insert(name,(id,0,0));
+    }
+    for view in entries.iter_mut() {
+        let id = view["id"].as_str().context("view")?.to_owned();
+        let mut doors = Vec::new();
+        for section in view["sections"].as_array().context("sections")? {
+            let name=section["map"].as_str().context("map")?;
+            let (_,x,y)=&views[name];
+            let room = &data.maps[name];
+            let target_view = |target: &str| views.get(target).or_else(|| data.maps.iter()
+                .find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target))
+                .and_then(|(key,_)|views.get(key)));
+            for warp in &room.events.warps {
+                let target = target_view(&warp.target_map).or_else(|| target_view(&warp.target_map_constant));
+                let Some((to,_,_))=target else {
+                    ensure!(matches!(warp.target_map.as_str(), "LAST_MAP" | "MAP_NONE" | "0" | "MAP_DYNAMIC"),
+                        "no view for door from {name} to {}", warp.target_map);
+                    continue;
+                };
+                if *to==id { continue; }
+                doors.push(json!({"dir":"gate","to":to,"x":x+u64::from(warp.x),"y":y+u64::from(warp.y),"generatedWarp":true}));
+            }
+            // Native map seams use an offset in metatiles; the displayed map
+            // uses runtime tiles. Choose the midpoint of the overlapping lane.
+            for edge in &room.attributes.connections {
+                let (to,_,_) = target_view(&edge.target_map).with_context(|| format!("missing seam from {name} to {}", edge.target_map))?;
+                if *to == id { continue; }
+                let target = data.maps.get(&edge.target_map).or_else(||data.maps.values().find(|m|m.attributes.map_constant.as_deref()==Some(edge.target_map.as_str()))).context("seam map")?;
+                let (width,height) = (i32::from(room.attributes.width)*2,i32::from(room.attributes.height)*2);
+                let north_south = matches!(edge.direction.as_str(),"north"|"south");
+                let source_len = if north_south {width} else {height};
+                let target_len = i32::from(if north_south {target.attributes.width} else {target.attributes.height})*2;
+                let first = (edge.offset*2).max(0);
+                let last = (edge.offset*2+target_len-1).min(source_len-1);
+                ensure!(first <= last, "non-overlapping seam from {name} to {}",edge.target_map);
+                let lane = (first+last)/2;
+                let (sx,sy) = match edge.direction.as_str() {
+                    "north"=>(lane,0), "south"=>(lane,height-1), "west"=>(0,lane), "east"=>(width-1,lane),
+                    _=>anyhow::bail!("unknown connection direction {}",edge.direction)
+                };
+                doors.push(json!({"dir":edge.direction,"to":to,"x":x+sx as u64,"y":y+sy as u64,"generatedWarp":true}));
+            }
+        }
+        let exits=view["exits"].as_array_mut().context("exits")?;
+        for door in doors {
+            if !exits.iter().any(|e|e["to"]==door["to"]&&((door["dir"]!="gate"&&e["dir"]==door["dir"])||(e["x"]==door["x"]&&e["y"]==door["y"]))) { exits.push(door); }
+        }
+    }
     Ok(())
 }
 
@@ -240,6 +360,8 @@ fn frame(
         .find(|&p| {
             interior_life::collision(runtime, map, p) == Some("FLOOR")
                 && !map.objects.iter().any(|o| (o.x as i16, o.y as i16) == p)
+                && !map.events.warps.iter().any(|w| (w.x as i16,w.y as i16)==p)
+                && !map.events.coord_events.iter().any(|e| (e.x as i16,e.y as i16)==p)
         })
         .or_else(|| {
             points.into_iter().find(|&(x, y)| {
@@ -250,15 +372,18 @@ fn frame(
                         .is_ok()
             })
         })
+        .or_else(|| (0..rows).flat_map(|y|(0..cols).map(move |x|(x,y)))
+            .find(|&(x,y)| runtime.data().overworld_session(name, TilePosition::new(x,y),0).is_ok()))
         .with_context(|| format!("no camera anchor on {name}"))?;
-    let mut fixture = if name.starts_with("MnBoundarySafari") {
+    let mut fixture = if let Some(zone) = runtime
+        .data()
+        .safari_zone
+        .as_ref()
+        .filter(|zone| zone.maps.contains_key(name))
+    {
         // The preserve requires an active expedition even for a stationary
         // snapshot. Use normal admission in this throwaway session.
         let data = runtime.data();
-        let zone = data
-            .safari_zone
-            .as_ref()
-            .context("preserve configuration")?;
         let gate = &zone.return_to;
         let mut c = interior_life::fixture_at_tile(
             root,

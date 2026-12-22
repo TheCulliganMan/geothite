@@ -147,7 +147,7 @@ separately.
 
 Before replacing an existing image, tag the running image by ID for rollback
 and retain its Compose configuration, signing secret and data volume. Use the
-same checkout for the browser, server and release plan. The build compiles
+same checkout for the browser, server and release plan. The build regenerates the world guide using the native 2D renderer and verified hosted pack; the release checker rejects missing rooms, mismatched pack/source identities, and unlisted image bytes. It compiles
 the 2D WebGL client with `--no-default-features --features fullscreen-scaling`
 and a separate audio WASM worker. It stages the site with
 `CRYSTAL_NORTHSTAR_RELEASE=1`, versions the bundles, then runs

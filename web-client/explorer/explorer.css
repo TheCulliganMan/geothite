@@ -336,3 +336,8 @@ footer a { font-size: 14px; color: var(--mint); }
   #position { display: none; }
   main { grid-template-columns: minmax(0, 1fr) 242px; }
 }
+
+/* Embedded in the Northstar shell: one brand and one browser app. */
+:root[data-embedded] body { padding: 0; }
+:root[data-embedded] header .brand { display: none; }
+:root[data-embedded] h1 { border: 0; padding-left: 0; }

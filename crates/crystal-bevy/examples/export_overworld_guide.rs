@@ -3,6 +3,8 @@
 
 #[path = "export_overworld_guide/art.rs"]
 mod art;
+#[path = "export_overworld_guide/world.rs"]
+mod world;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -241,46 +243,25 @@ impl Guide<'_> {
                 )?;
             }
         }
-        let Some(door) = room
-            .events
-            .warps
-            .iter()
-            .find(|w| w.target_map_constant.ends_with("_GYM"))
-        else {
-            return Ok(());
-        };
-        let gym_name = format!("{name}Gym");
-        let gym = data.maps.get(&gym_name).context("gym")?;
-        ensure!(gym.attributes.map_constant.as_ref() == Some(&door.target_map_constant));
-        let leader = gym
-            .objects
-            .iter()
-            .find(|o| o.script.ends_with("GymLeader"))
-            .context("leader")?;
-        let battles = &gym.scripted_trainer_battles;
-        let r = &battles
-            .iter()
-            .find(|b| b.source_script == leader.script)
-            .context("leader request")?
-            .request;
-        let mut teams = vec![self.team(r, "first")?];
-        for battle in battles {
-            let variant = &battle.request;
-            if variant.trainer_id == format!("{}_WORKSHOP", r.trainer_id) {
-                teams.push(self.team(variant, "workshop")?);
-            } else if variant.trainer_id == format!("{}_REMATCH", r.trainer_id) {
-                teams.push(self.team(variant, "rematch")?);
+        // Leaders belong to the actual gym room, not an exterior door.
+        // Several rooms (including Gym Review Hall) warp to multiple gyms.
+        if let Some(leader) = room.objects.iter().find(|o| o.script.ends_with("GymLeader")) {
+            let battles = &room.scripted_trainer_battles;
+            let r = &battles.iter()
+                .find(|b| b.source_script == leader.script)
+                .context("leader request")?.request;
+            let mut teams = vec![self.team(r, "first")?];
+            for battle in battles {
+                let variant = &battle.request;
+                if variant.trainer_id == format!("{}_WORKSHOP", r.trainer_id) {
+                    teams.push(self.team(variant, "workshop")?);
+                } else if variant.trainer_id == format!("{}_REMATCH", r.trainer_id) {
+                    teams.push(self.team(variant, "rematch")?);
+                }
             }
+            self.add(view, name, leader, pin(leader.x, leader.y), r, "leader", teams)?;
         }
-        self.add(
-            view,
-            &gym_name,
-            leader,
-            pin(door.x, door.y),
-            r,
-            "leader",
-            teams,
-        )
+        Ok(())
     }
 }
 
@@ -367,14 +348,14 @@ fn coverage(index: &Value, mut pack: PackIndex) -> Result<Value> {
     }
     ensure!(
         pack.outdoor.is_empty(),
-        "missing outdoor trainers: {:?}",
+        "missing mapped trainers: {:?}",
         pack.outdoor
     );
     Ok(json!({
         "renderer": index["source"], "edition": index["edition"], "version": index["version"],
         "packSha256": index["packSha256"], "contentSha256": index["contentSha256"],
-        "posts": posts.len(), "outdoorTrainerObjects": placed, "scriptedFriendStops": friends,
-        "leaderDoors": leaders, "phoneContacts": contacts, "routeTrainerObjects": pack.routes,
+        "posts": posts.len(), "trainerObjects": placed, "outdoorTrainerObjects": placed, "scriptedFriendStops": friends,
+        "leaderRooms": leaders, "leaderDoors": leaders, "phoneContacts": contacts, "routeTrainerObjects": pack.routes,
         "partyVariants": teams, "slots": same + levels + substitutions,
         "matchesPackAtBothEndpoints": same, "runtimeLevelAdjustments": levels,
         "runtimeSpeciesOrOrderAdjustments": substitutions,
@@ -386,7 +367,8 @@ fn coverage(index: &Value, mut pack: PackIndex) -> Result<Value> {
 
 fn main() -> Result<()> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let manifest = read(&root.join("web-client/explorer/manifest.json"))?;
+    let output = PathBuf::from(env::var("NORTHSTAR_MAP_DIR")?);
+    let manifest = read(&output.join("manifest.json"))?;
     let capture = &manifest["capture"];
     let release = read(&root.join("tools/northstar-release.json"))?;
     ensure!(
@@ -396,7 +378,6 @@ fn main() -> Result<()> {
             && capture["hostedVersion"] == release["version"],
         "map edition differs from the Northstar release"
     );
-    let output = PathBuf::from(env::var("NORTHSTAR_MAP_DIR")?);
     let pack = PathBuf::from(env::var("MN_BADGE_TRAILS_PACK")?);
     ensure!(
         capture["source"] == env::var("NORTHSTAR_MAP_SOURCE")?
@@ -469,6 +450,7 @@ fn main() -> Result<()> {
         serde_json::to_vec_pretty(&receipt)?,
     )?;
     fs::write(output.join("trainers.json"), serde_json::to_vec(&index)?)?;
+    world::export(data, &manifest, &output)?;
     eprintln!(
         "{} posts, {} slots, {} portraits, {} species",
         guide.cards.len(),

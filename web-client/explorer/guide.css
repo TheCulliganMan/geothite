@@ -147,3 +147,65 @@ select, #trainer-search {
   .training main { grid-template-columns: minmax(0, 1fr) 280px; }
   #itinerary { padding-block: 0; }
 }
+
+#audit-panel { display:grid; gap:10px; }
+.audit-search-row { display:grid; gap:8px; }
+.audit-search-row select,.audit-search-row input { color:inherit; background:var(--bg); border:1px solid var(--line); font:inherit; padding:8px; max-width:100%; }
+.audit-link { justify-content:flex-start; display:flex; flex-direction:column; align-items:flex-start; width:100%; border-bottom:1px solid var(--line); padding:8px; min-height:38px; overflow-wrap:anywhere; text-align:left; }
+.audit-link small,.audit-location { color:var(--muted); font-size:12px; }
+.audit-text { white-space:pre-wrap; overflow-wrap:anywhere; }
+.audit-steps { padding-left:24px; }
+.audit-steps li { padding:6px 0; border-bottom:1px solid var(--line); }
+.audit-steps li>strong,.audit-steps li>span { display:block; overflow-wrap:anywhere; }
+.audit-pin { min-height:20px; min-width:20px; width:20px; height:20px; padding:0; background:#162d40; color:var(--mint); border:1px solid var(--mint); border-radius:50%; font-size:13px; }
+.audit-pin.selected { background:var(--mint); color:#0a1222; z-index:4; }
+
+
+/* Journey navigation and audit share a single location sidebar. */
+#itinerary { min-width: 0; }
+#leg { width: clamp(150px, 23vw, 245px); }
+#stops { min-width: 0; flex: 1; }
+#stops a { white-space: nowrap; }
+body:has(#audit[aria-pressed=true]) main {
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 34vw, 490px);
+}
+#audit-summary { margin: 0; color: var(--muted); font-size: 13px; }
+.audit-scope { display:flex; align-items:center; gap:8px; font-size:14px; min-height:32px; }
+.audit-scope input { accent-color:var(--mint); }
+.audit-search-row { grid-template-columns: minmax(88px, 30%) minmax(0, 1fr); }
+.audit-search-row :is(select,input) { min-width:0; min-height:44px; border-radius:6px; font-size:14px; }
+#audit-count { margin:6px 0 0; font-size:13px; color:var(--muted); }
+#audit-detail:not(:empty) { border:1px solid var(--line); border-radius:10px; padding:12px; background:#101d32; }
+.audit-detail-head { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+.audit-detail-head h3 { margin:0; overflow-wrap:anywhere; }
+.audit-close { font-size:22px; min-width:32px; min-height:32px; }
+.audit-location { margin:4px 0 12px; }
+#audit-detail h4 { margin:12px 0 4px; color:var(--mint); font-size:13px; }
+.audit-text { margin:5px 0 10px; }
+.audit-link[aria-pressed=true], .audit-link:hover { background:#1e3449; color:var(--mint); }
+.audit-link.locate, .branch-link { border:1px solid #446277; border-radius:6px; margin:4px 0; color:var(--mint); }
+.audit-preview { font-size:13px; font-weight:400; color:#d6dff0; white-space:pre-wrap; }
+.audit-more { color:var(--mint); }
+.audit-related { margin-bottom:10px; }
+.audit-steps { list-style:none; padding:0 0 0 12px; border-left:2px solid #35475f; margin:12px 0 0; }
+.audit-steps li { position:relative; margin:0 0 8px; padding:8px 10px; background:#17273b; border:1px solid var(--line); border-radius:7px; }
+.audit-steps li::before { content:''; position:absolute; width:7px; height:7px; border-radius:50%; background:var(--mint); left:-17px; top:14px; }
+.audit-steps li.story-branch { border-color:#756b9e; }
+.audit-steps li.story-branch::before { background:#c2b5ff; }
+.audit-steps li.story-flag { border-color:#655b2d; }
+.audit-steps li.story-flag::before { background:var(--gold); }
+.audit-steps p { margin:4px 0; overflow-wrap:anywhere; }
+.step-kind { font-weight:700; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); }
+.audit-flag-graph { border-left:2px dashed #aa9563; margin:6px 0; padding-left:6px; }
+.audit-pin.cluster { width:27px; height:27px; font:700 12px var(--mono); }
+@media (max-width:700px) {
+  #itinerary { gap:8px; padding-inline:8px; }
+  #leg { width: min(45vw,155px); font-size:12px; }
+  #stops a { font-size:13px; min-height:44px; padding-inline:7px; }
+  #switches button { font-size:13px; min-width:0; gap:4px; }
+  body:has(#audit[aria-pressed=true]) .viewer { height:clamp(230px,40dvh,340px); }
+  :root[data-embedded] header h1 { font-size:15px; }
+}
+@media (max-width:380px) {
+  .audit-search-row { grid-template-columns:1fr; }
+}
