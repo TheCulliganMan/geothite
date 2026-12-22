@@ -2,12 +2,31 @@
 //! music and transient channels, including each species' own cry mapping.
 use anyhow::Result;
 
-use super::Scene;
+use super::{AudioProgramSource, Scene};
+use crate::RuntimeAudioCatalog;
 use crate::bevy_shell::{
     AudioKind, BevyRuntimeShell, clear_pending_music_commands, enqueue_bevy_audio_command,
     is_silent_music_id, queue_visible_pokemon_cry, queue_visible_shell_sound_effect,
     trim_event_log, visible_audio_command,
 };
+
+/// Use the same decoded sample count for PCM, compressed PCM and MIDI packs.
+pub(super) fn duration(catalog: &RuntimeAudioCatalog, kind: AudioKind, id: &str) -> Option<u16> {
+    let (len, format) = match &catalog.program(kind, id)?.source {
+        AudioProgramSource::Pcm { bytes, format, .. } => (bytes.len(), format),
+        AudioProgramSource::PcmGzip {
+            byte_len, format, ..
+        }
+        | AudioProgramSource::Midi {
+            byte_len, format, ..
+        } => (*byte_len, format),
+    };
+    let rate = u64::from(format.sample_rate_hz)
+        * u64::from(format.channels)
+        * u64::from(format.bits_per_sample)
+        / 8;
+    (rate > 0).then(|| (len as u64 * 60).div_ceil(rate).min(3600) as u16)
+}
 
 pub(super) enum Cue {
     Start,
@@ -23,7 +42,11 @@ pub(super) fn cue(shell: &mut BevyRuntimeShell, scene: &Scene, cue: Cue) {
     let result = match cue {
         Cue::Start => {
             stop_music(shell);
-            queue_visible_pokemon_cry(shell, &scene.source, "evolution_before")
+            if scene.statused {
+                Ok(())
+            } else {
+                queue_visible_pokemon_cry(shell, &scene.source, "evolution_before")
+            }
         }
         Cue::Build => play_music(shell, "MUSIC_EVOLUTION"),
         Cue::Reveal => queue_visible_shell_sound_effect(shell, "SFX_EVOLVED"),
@@ -35,7 +58,11 @@ pub(super) fn cue(shell: &mut BevyRuntimeShell, scene: &Scene, cue: Cue) {
             {
                 shell.pending_field_notice_cry = None;
             }
-            queue_visible_pokemon_cry(shell, &scene.target, "evolution_after")
+            if scene.statused {
+                Ok(())
+            } else {
+                queue_visible_pokemon_cry(shell, &scene.target, "evolution_after")
+            }
         }
         Cue::Success => {
             stop_music(shell);
@@ -43,7 +70,7 @@ pub(super) fn cue(shell: &mut BevyRuntimeShell, scene: &Scene, cue: Cue) {
         }
         Cue::Cancel => {
             // An early B can arrive while the first cry is still sounding.
-            if scene.frame >= super::BUILD {
+            if !scene.statused && scene.frame >= scene.music {
                 let cry = queue_visible_pokemon_cry(shell, &scene.source, "evolution_cancel");
                 report(shell, cry);
             }
@@ -66,7 +93,9 @@ fn play_music(shell: &mut BevyRuntimeShell, id: &str) -> Result<()> {
     let command = visible_audio_command(shell.shell.runtime().audio(), AudioKind::Music, id)?;
     enqueue_bevy_audio_command(&mut shell.pending_audio, command);
     shell.active_music = Some(id.to_owned());
-    shell.last_audio_events.push(format!("evolution music {id}"));
+    shell
+        .last_audio_events
+        .push(format!("evolution music {id}"));
     Ok(())
 }
 
@@ -82,7 +111,9 @@ fn restore_music(shell: &mut BevyRuntimeShell, scene: &Scene) -> Result<()> {
 
 fn report(shell: &mut BevyRuntimeShell, result: Result<()>) {
     if let Err(error) = result {
-        shell.last_audio_events.push(format!("evolution audio unavailable: {error:#}"));
+        shell
+            .last_audio_events
+            .push(format!("evolution audio unavailable: {error:#}"));
     }
     trim_event_log(&mut shell.last_audio_events);
 }

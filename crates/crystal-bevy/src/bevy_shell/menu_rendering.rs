@@ -5486,6 +5486,9 @@ fn render_playfield(
         );
         return;
     }
+    if retained_battle_presentation {
+        northstar_evolution::retain_original_forms(&mut runtime_shell);
+    }
     let mut snapshot = if retained_battle_presentation
         || matches!(
             runtime_shell.visible_blackout_phase,

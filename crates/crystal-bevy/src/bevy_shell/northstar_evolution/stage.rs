@@ -1,7 +1,7 @@
 //! A native 160 by 96 lake above the existing two-line message box.
-//! The sky stays still as the sparks gather. No full-screen palette flashes.
+//! Crystal's paired lights begin only after the form change. No full-screen palette flashes.
 
-use super::{BUILD, CRY, REVEAL, SUCCESS, Scene};
+use super::{LIGHTS, Scene, visible_intro_cosine, visible_intro_sine};
 use crate::bevy_shell::{
     Assets, Commands, Extent3d, FieldCommandMarker, Handle, Image, ImageSampler, RenderAssetUsages,
     Sprite, TextureDimension, TextureFormat, Transform, Vec2,
@@ -104,33 +104,39 @@ fn lake() -> Vec<u8> {
     pixels
 }
 
-fn sparks(pixels: &mut [u8], frame: u16) {
-    let t = f32::from(frame.saturating_sub(BUILD)) / f32::from(REVEAL - BUILD);
-    for i in 0..16 {
-        let phase = i as f32 * std::f32::consts::TAU / 16.;
-        let (angle, radius) = if frame < REVEAL {
-            let inward = (t * 1.5 + i as f32 / 4.).fract();
-            (phase + 4. * t * t, 68. - 39. * inward)
-        } else {
-            let out = f32::from(frame - REVEAL) / f32::from(SUCCESS - REVEAL);
-            (
-                phase + 4.,
-                30. + (96. + (i % 3) as f32 * 6.) * out * (2. - out),
-            )
+// RevealNewMon alternates opposite sides of a 64-step circle, advancing
+// eight pixels per frame. Use the lake's palette for the two bubble sizes.
+fn lights(pixels: &mut [u8], frame: u16) {
+    let palette = [
+        [255, 239, 165],
+        [255, 247, 222],
+        [148, 201, 187],
+        [234, 255, 244],
+        [131, 201, 255],
+        [198, 234, 204],
+        [255, 221, 134],
+        [255, 255, 255],
+    ];
+    let ink = palette[usize::from((frame / 2 + 2) % 8)];
+    for birth in (0..32).step_by(2) {
+        let Some(age) = frame.checked_sub(birth).filter(|age| *age < 14) else {
+            continue;
         };
-        let x = 80 + (radius * angle.cos()).round() as i32;
-        let y = 48 + (radius * angle.sin()).round() as i32;
-        let size = if frame >= REVEAL && frame < CRY {
-            3
-        } else {
-            (i + i32::from(frame / 8)) % 3
-        };
-        let ink = if i % 3 == 0 {
-            [255, 221, 134]
-        } else {
-            [234, 255, 244]
-        };
-        star(pixels, x, y, size, ink);
+        for offset in [0, 16] {
+            let angle = (birth as u8 % 16) * 2 + offset + if age % 2 == 0 { 32 } else { 0 };
+            let distance = 16 + age as i16 * 8;
+            let x = 80 + i32::from(visible_intro_cosine(angle, distance));
+            let y = 48 + i32::from(visible_intro_sine(angle, distance));
+            let radius = if (3..6).contains(&age) { 6 } else { 3 };
+            for dy in -radius..=radius {
+                for dx in -radius..=radius {
+                    let r = dx * dx + dy * dy;
+                    if r <= radius * radius && r >= (radius - 2) * (radius - 2) {
+                        dot(pixels, x + dx, y + dy, ink);
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -163,8 +169,8 @@ pub(super) fn draw(
         && let Some(pixels) = image.data.as_mut()
     {
         pixels.copy_from_slice(&stage.lake);
-        if !scene.reduced_motion && (BUILD..SUCCESS).contains(&scene.frame) {
-            sparks(pixels, scene.visual_phase());
+        if !scene.reduced_motion && (scene.reveal..scene.reveal + LIGHTS).contains(&scene.frame) {
+            lights(pixels, scene.frame - scene.reveal);
         }
     }
     commands.spawn((

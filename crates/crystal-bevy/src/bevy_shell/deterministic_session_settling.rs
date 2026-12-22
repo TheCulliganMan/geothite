@@ -243,6 +243,7 @@ fn cancel_visible_battle_evolution(runtime_shell: &mut BevyRuntimeShell) -> Resu
         return Ok(false);
     }
 
+    northstar_evolution::retain_original_forms(runtime_shell);
     let mut cancellation = runtime_shell
         .battle_evolution_cancellations
         .pop_front()
