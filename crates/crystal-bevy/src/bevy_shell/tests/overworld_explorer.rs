@@ -67,6 +67,11 @@ fn export_maps() -> Result<()> {
             .context("capture metadata")?
             .remove("toolchain");
     }
+    let release: Value = serde_json::from_slice(&fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/northstar-release.json"))?)?;
+    ensure!(release["hosted"] == pack_hash, "capture requires the release's hosted pack");
+    capture["hostedEdition"] = release["edition"].clone();
+    capture["hostedVersion"] = release["version"].clone();
+    capture["contentSha256"] = release["content"].clone();
     capture["source"] = json!(source);
     capture["sourceUrl"] = json!(format!(
         "https://github.com/TheCulliganMan/geothite/tree/{source}"
@@ -152,7 +157,7 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         for s in view["sections"].as_array().context("sections")? {
             let name = s["map"].as_str().context("map")?.to_owned();
             included.insert(name.clone());
-            views.insert(name,(id.clone(),s["x"].as_u64().context("x")?,s["y"].as_u64().context("y")?));
+            ensure!(views.insert(name,(id.clone(),s["x"].as_u64().context("x")?,s["y"].as_u64().context("y")?)).is_none(), "map section appears in multiple views");
         }
     }
     included.extend(data.maps.keys().filter(|id|id.starts_with("Mn")).cloned());
@@ -169,6 +174,10 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 .or_else(|| data.maps.iter().find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target)).map(|(k,_)|k));
             if let Some(name)=actual {
                 if included.insert(name.clone()) { pending.push(name.clone()); }
+            } else {
+                // Static destinations must resolve. A runtime-selected destination
+                // is recorded separately instead of fabricating a room.
+                ensure!(matches!(target, "LAST_MAP" | "MAP_NONE" | "0" | "MAP_DYNAMIC"), "unmapped transition from {id} to {target}");
             }
         }
     }
@@ -196,18 +205,44 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         for section in view["sections"].as_array().context("sections")? {
             let name=section["map"].as_str().context("map")?;
             let (_,x,y)=&views[name];
-            for warp in &data.maps[name].events.warps {
-                let target = views.get(&warp.target_map).or_else(|| data.maps.iter()
-                    .find(|(_,m)|m.attributes.map_constant.as_deref()==Some(&warp.target_map_constant))
-                    .and_then(|(key,_)|views.get(key)));
-                let Some((to,_,_))=target else {continue};
+            let room = &data.maps[name];
+            let target_view = |target: &str| views.get(target).or_else(|| data.maps.iter()
+                .find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target))
+                .and_then(|(key,_)|views.get(key)));
+            for warp in &room.events.warps {
+                let target = target_view(&warp.target_map).or_else(|| target_view(&warp.target_map_constant));
+                let Some((to,_,_))=target else {
+                    ensure!(matches!(warp.target_map.as_str(), "LAST_MAP" | "MAP_NONE" | "0" | "MAP_DYNAMIC"),
+                        "no view for door from {name} to {}", warp.target_map);
+                    continue;
+                };
                 if *to==id { continue; }
                 doors.push(json!({"dir":"gate","to":to,"x":x+u64::from(warp.x),"y":y+u64::from(warp.y),"generatedWarp":true}));
+            }
+            // Native map seams use an offset in metatiles; the displayed map
+            // uses runtime tiles. Choose the midpoint of the overlapping lane.
+            for edge in &room.attributes.connections {
+                let (to,_,_) = target_view(&edge.target_map).with_context(|| format!("missing seam from {name} to {}", edge.target_map))?;
+                if *to == id { continue; }
+                let target = data.maps.get(&edge.target_map).or_else(||data.maps.values().find(|m|m.attributes.map_constant.as_deref()==Some(edge.target_map.as_str()))).context("seam map")?;
+                let (width,height) = (i32::from(room.attributes.width)*2,i32::from(room.attributes.height)*2);
+                let north_south = matches!(edge.direction.as_str(),"north"|"south");
+                let source_len = if north_south {width} else {height};
+                let target_len = i32::from(if north_south {target.attributes.width} else {target.attributes.height})*2;
+                let first = (edge.offset*2).max(0);
+                let last = (edge.offset*2+target_len-1).min(source_len-1);
+                ensure!(first <= last, "non-overlapping seam from {name} to {}",edge.target_map);
+                let lane = (first+last)/2;
+                let (sx,sy) = match edge.direction.as_str() {
+                    "north"=>(lane,0), "south"=>(lane,height-1), "west"=>(0,lane), "east"=>(width-1,lane),
+                    _=>anyhow::bail!("unknown connection direction {}",edge.direction)
+                };
+                doors.push(json!({"dir":edge.direction,"to":to,"x":x+sx as u64,"y":y+sy as u64,"generatedWarp":true}));
             }
         }
         let exits=view["exits"].as_array_mut().context("exits")?;
         for door in doors {
-            if !exits.iter().any(|e|e["to"]==door["to"]&&e["x"]==door["x"]&&e["y"]==door["y"]) { exits.push(door); }
+            if !exits.iter().any(|e|e["to"]==door["to"]&&((door["dir"]!="gate"&&e["dir"]==door["dir"])||(e["x"]==door["x"]&&e["y"]==door["y"]))) { exits.push(door); }
         }
     }
     Ok(())
@@ -319,6 +354,8 @@ fn frame(
         .find(|&p| {
             interior_life::collision(runtime, map, p) == Some("FLOOR")
                 && !map.objects.iter().any(|o| (o.x as i16, o.y as i16) == p)
+                && !map.events.warps.iter().any(|w| (w.x as i16,w.y as i16)==p)
+                && !map.events.coord_events.iter().any(|e| (e.x as i16,e.y as i16)==p)
         })
         .or_else(|| {
             points.into_iter().find(|&(x, y)| {
@@ -329,6 +366,8 @@ fn frame(
                         .is_ok()
             })
         })
+        .or_else(|| (0..rows).flat_map(|y|(0..cols).map(move |x|(x,y)))
+            .find(|&(x,y)| runtime.data().overworld_session(name, TilePosition::new(x,y),0).is_ok()))
         .with_context(|| format!("no camera anchor on {name}"))?;
     let mut fixture = if name.starts_with("MnBoundarySafari") {
         // The preserve requires an active expedition even for a stationary
