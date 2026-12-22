@@ -6,6 +6,12 @@ public approaches, ticket guards, native arrival review and Continue checks.
 Resolve `world.json` for active selection. The candidates and pending checks
 below record historical work on older parents; they are not current status.
 
+In Headwaters, Public Roads opens passenger service independently of the
+courier battle. Union Depot offers a free ride home after visiting Winona
+itself. The runtime uses the town's arrival flag for that trip even if the
+player skipped the station. Entering Winona Station by train or on foot
+records the hall visit. All other routes still require the destination hall.
+
 ## Historical candidates
 
 The current integration candidate is

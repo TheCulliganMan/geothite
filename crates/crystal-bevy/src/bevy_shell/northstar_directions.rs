@@ -192,13 +192,19 @@ const STATIONS: [(&str, &str); 5] = [
 
 /// Prefer an unlocked ride when it saves walking. Keep the full walking
 /// directions as an alternative and leave their map highlight intact.
-pub(super) fn add_rail(trip: &mut Guide, stops: &[Stop], visited: impl Fn(&str) -> bool) {
+pub(super) fn add_rail(
+    trip: &mut Guide,
+    stops: &[Stop],
+    home_trip: bool,
+    visited: impl Fn(&str) -> bool,
+) {
     let (Some(&from), Some(&to)) = (trip.path.first(), trip.path.last()) else {
         return;
     };
+    let home_only = home_trip && !visited("EVENT_MN_STATION_WINONA_VISITED");
     let open: Vec<_> = STATIONS
         .iter()
-        .filter(|(_, flag)| visited(flag))
+        .filter(|&&(name, flag)| visited(flag) || (home_only && name == "WINONA"))
         .filter_map(|&(name, _)| {
             let stop = stops.iter().find(|s| match name {
                 "STAPLES" => s.route == Some(15),
@@ -214,6 +220,7 @@ pub(super) fn add_rail(trip: &mut Guide, stops: &[Stop], visited: impl Fn(&str) 
     // when several train connections share the same destination.
     let legs = |boarding: bool| {
         open.iter()
+            .filter(|&&(name, _)| !(boarding && home_only && name == "WINONA"))
             .filter_map(|&(name, station)| {
                 let (a, b) = if boarding {
                     (from, station)
@@ -231,6 +238,9 @@ pub(super) fn add_rail(trip: &mut Guide, stops: &[Stop], visited: impl Fn(&str) 
     let mut ride = None;
     for (board, start, before) in &departures {
         for (alight, end, after) in &arrivals {
+            if home_only && *alight == "WINONA" && *board != "ST PAUL" {
+                continue;
+            }
             let walk = before.path.len().saturating_sub(1) + after.path.len().saturating_sub(1);
             if start != end && walk < best {
                 best = walk;
@@ -387,15 +397,29 @@ mod tests {
         let stops = atlas();
         let mut trip = guide(&stops, 4, 5).expect("St Paul to St Cloud");
         let path = trip.path.clone();
-        add_rail(&mut trip, &stops, |flag| flag.contains("ST_PAUL"));
+        add_rail(&mut trip, &stops, false, |flag| flag.contains("ST_PAUL"));
         assert_eq!(trip.rows.len(), 2);
-        add_rail(&mut trip, &stops, |_| true);
+        add_rail(&mut trip, &stops, false, |_| true);
         assert_eq!(trip.rows[0..2], ["TRAIN AT ST PAUL", "RIDE TO ST CLOUD"]);
         assert_eq!(trip.path, path);
         assert!(trip.rows.last().is_some_and(|last| last.contains("R05")));
         let mut trip = guide(&stops, 0, 115).expect("Winona to Staples");
-        add_rail(&mut trip, &stops, |_| true);
+        add_rail(&mut trip, &stops, false, |_| true);
         assert_eq!(trip.rows[1], "RIDE TO STAPLES");
+    }
+
+    #[test]
+    fn town_visit_only_adds_the_ride_home_from_union_depot() {
+        let stops = atlas();
+        let mut home = guide(&stops, 4, 0).expect("St Paul to Winona");
+        add_rail(&mut home, &stops, true, |flag| flag.contains("ST_PAUL"));
+        assert_eq!(home.rows[..2], ["TRAIN AT ST PAUL", "RIDE TO WINONA"]);
+        for (from, to, hall) in [(0, 4, "ST_PAUL"), (5, 0, "ST_CLOUD")] {
+            let mut trip = guide(&stops, from, to).expect("walking route");
+            let walk = trip.rows.clone();
+            add_rail(&mut trip, &stops, true, |flag| flag.contains(hall));
+            assert_eq!(trip.rows, walk);
+        }
     }
 
     #[test]
