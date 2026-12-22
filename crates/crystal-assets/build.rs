@@ -1,6 +1,6 @@
 //! Prepare Minnesota portrait identities and dialogue for the runtime.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::PathBuf;
 
@@ -99,12 +99,25 @@ fn main() -> Result<()> {
             );
         }
     }
-    let invitations: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =
+    type Invitations = BTreeMap<String, Vec<pages::AuthoredDialoguePage>>;
+    let invitations: BTreeMap<String, Invitations> =
         serde_json::from_value(story["city_invitations"].clone())?;
-    let questions = invitations
-        .into_iter()
-        .map(|(id, pages)| Ok((id, pages::compile(&pages)?)))
-        .collect::<Result<BTreeMap<_, _>>>()?;
+    let mut greetings = BTreeSet::new();
+    let mut questions = BTreeMap::new();
+    for (map, entries) in invitations {
+        let mut room = BTreeMap::new();
+        for (id, pages) in entries {
+            let words = pages
+                .iter()
+                .flat_map(|page| &page.lines)
+                .flat_map(|line| line.split_ascii_whitespace())
+                .map(str::to_ascii_lowercase)
+                .collect::<Vec<_>>();
+            ensure!(greetings.insert(words), "duplicate city greeting for {map}/{id}");
+            room.insert(id, pages::compile(&pages)?);
+        }
+        questions.insert(map, room);
+    }
     fs::write(out.join("city_invitations.json"), serde_json::to_vec(&questions)?)?;
     let mut compiled = BTreeMap::new();
     for (map, changes) in rooms {

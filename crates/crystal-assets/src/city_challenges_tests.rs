@@ -1,31 +1,85 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result};
+use crystal_core::battle::start::TrainerBattleStartStatus;
+use crystal_core::models::Dv;
 use crystal_core::state::{BattleMemory, GameState};
 use crystal_core::systems::script_control::{ScriptControlAction, resolve_script_control_command};
 use crystal_core::systems::script_text::apply_script_text_command;
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::session::{OverworldInteraction, OverworldInteractionTarget};
 
-use super::{CITY, CLUB, DAIRY, FAIR, RING, invitation};
-use crate::{RuntimeMutationCommand, RuntimePendingYesNoResolutionCommand, read_verified_compiled_game_pack};
+use super::{CLUB, DAIRY, FAIR, RING, invitation};
+use crate::{
+    RuntimeMapTrainerInteractionOutcome, RuntimeMutationCommand, RuntimePendingYesNoResolutionCommand,
+    read_verified_compiled_game_pack,
+};
 
 #[test]
 #[ignore = "requires the Headwaters pack in CRYSTAL_FAIR_TEST_PACK"]
 fn city_consent_and_fair_lanes() -> Result<()> {
     let pack = read_verified_compiled_game_pack(std::env::var("CRYSTAL_FAIR_TEST_PACK")?)?;
     let mut data = pack.data;
-    let gym = data.maps["MnMinneapolisGym"].clone();
-    data.materialize_city_challenges()?;
-    assert_eq!(gym, data.maps["MnMinneapolisGym"]);
+    let unchanged = [
+        "MnStPaulGym",
+        "MnMinneapolisGym",
+        "MnIceCargoBasement",
+        "MnR04C00R00",
+        "MnMississippiConfluenceC01R00",
+    ]
+    .map(|map| (map, data.maps[map].objects.clone()));
+    let josie = data.maps["MnDuluth"].scripted_trainer_battles.clone();
+    data.materialize_minnesota_talk()?;
+    for (map, actors) in unchanged {
+        assert_eq!(actors, data.maps[map].objects, "{map}");
+    }
+    assert_eq!(josie, data.maps["MnDuluth"].scripted_trainer_battles);
+    let state = GameState::reset_wram_for_new_game();
+    for (map, x, y, expected) in [
+        ("MnStPaul", 20, 29, None),
+        ("MnStPaul", 70, 61, None),
+        ("MnStPaulFairBreederBarn", 9, 8, None),
+        ("MnStPaulAnglerHouse", 8, 7, None),
+        ("MnDuluth", 30, 75, None),
+        ("MnDuluthMaritimeCoop3F", 7, 5, None),
+        ("MnR04C00R00", 18, 18, Some("MN_R04_T01")),
+        ("MnMississippiConfluenceC01R00", 13, 4, Some("MN_RIVER_CONFLUENCE_FISHER")),
+    ] {
+        let session = data.overworld_session(map, TilePosition::new(x, y), 0)?;
+        let sight = data.check_trainer_sight_after_step(&state, &session)?;
+        assert_eq!(sight.as_ref().map(|hit| hit.script.as_str()), expected, "{map}");
+    }
     let ids = BTreeSet::new();
-    for (map, count) in [(CITY, 18), (CLUB, 4)] {
+    let mut greetings = BTreeSet::new();
+    for (map, count) in [
+        ("MnStPaul", 2),
+        ("MnStPaulFairBreederBarn", 1),
+        ("MnStPaulEastWorkshop", 1),
+        ("MnStPaulLowertownExchange3F", 1),
+        ("MnStPaulSummitExhibitionClub", 1),
+        ("MnStPaulAnglerHouse", 1),
+        ("MnStPaulWestsideArena", 1),
+        ("MnMinneapolis", 18),
+        ("MnDuluth", 3),
+        ("MnDuluthQuarryPractice", 1),
+        ("MnDuluthTrainingAnnex", 1),
+        ("MnDuluthMaritimeCoop3F", 2),
+        ("MnDuluthBoatClub1F", 1),
+        ("MnGrandRapids", 1),
+        ("MnInternationalFalls", 1),
+        ("MnLeechLake", 2),
+        (CLUB, 4),
+    ] {
         let room = &data.maps[map];
         assert_eq!(room.trainer_scripts.len(), count);
         for (id, request) in &room.trainer_scripts {
             let (index, actor) = room.objects.iter().enumerate()
                 .find(|(_, o)| &o.script == id).context("trainer object")?;
             assert_eq!(actor.radius, 0);
+            let row = room.map_event_section_commands.iter().find(|row| {
+                row.command == "object_event" && row.args.get(11) == Some(id)
+            }).context("town trainer event row")?;
+            assert_eq!(row.args[10], "0", "{id}");
             let tile = TilePosition::new(actor.x.try_into()?, actor.y.try_into()?);
             let hit = OverworldInteraction {
                 map_name: map.into(),
@@ -45,7 +99,7 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                     .context("coach requires two partners")?;
                 assert_eq!(needs_pair.script, super::PAIR);
                 for species in ["BIRCHIT", "PINIT"] {
-                    let partner = data.create_pokemon(species, 12, crystal_core::models::Dv::default())?;
+                    let partner = data.create_pokemon(species, 12, Dv::default())?;
                     assert!(state.storage.party.add_pokemon(partner));
                 }
                 state.sync_party_from_storage();
@@ -53,13 +107,24 @@ fn city_consent_and_fair_lanes() -> Result<()> {
             let ask = data.resolve_overworld_interaction_dispatch(&state, &hit)?
                 .context("trainer conversation")?.script;
             assert_eq!(ask, invitation(id));
+            let label = room.scripts[&ask][2]["args"][0].as_str().context("greeting")?;
+            // Compare the displayed words across all rooms, ignoring script
+            // labels, capitalization and the placement of line/page breaks.
+            let words = room.script_text_bodies[label]
+                .commands
+                .iter()
+                .flat_map(|command| &command.args)
+                .flat_map(|arg| arg.trim_matches('"').split_ascii_whitespace())
+                .map(str::to_ascii_lowercase)
+                .collect::<Vec<_>>();
+            assert!(!words.is_empty() && greetings.insert(words), "{map}/{id}");
             let prompt = room.script_text_commands.iter().find(|cmd| {
                 cmd.source_script == ask && cmd.command == "yesorno"
             }).context("battle question")?;
             let branch = room.script_control_commands.iter().find(|cmd| {
                 cmd.source_script == ask && cmd.command == "iffalse"
             }).context("decline branch")?;
-            let mut session = data.overworld_session(map, tile, 0)?;
+            let mut session = data.overworld_session(map, hit.player_tile, 0)?;
             for accepted in [false, true] {
                 apply_script_text_command(&mut state, prompt.clone(), &ids)?;
                 data.apply_runtime_mutation_command(
@@ -72,10 +137,33 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                 let action = resolve_script_control_command(&state, branch.clone(), &BTreeMap::new())?;
                 if accepted {
                     assert!(matches!(action, ScriptControlAction::Continue { .. }));
-                    assert!(room.script_control_commands.iter().any(|cmd| {
-                        cmd.source_script == ask && cmd.command == "sjump"
-                            && cmd.resolved_target_script.as_deref() == Some(id.as_str())
-                    }));
+                    let target = room.script_control_commands.iter()
+                        .find(|cmd| cmd.source_script == ask && cmd.command == "sjump")
+                        .and_then(|cmd| cmd.resolved_target_script.as_deref())
+                        .context("accepted trainer target")?;
+                    assert_eq!(target, id);
+                    if matches!(map, "MnStPaul" | "MnStPaulFairBreederBarn") {
+                        let mut accepted = state.clone();
+                        let lead = data.create_pokemon("BIRCHIT", 12, Dv::default())?;
+                        assert!(accepted.storage.party.add_pokemon(lead));
+                        accepted.sync_party_from_storage();
+                        let result = data.resolve_map_trainer_interaction(
+                            &mut accepted, map, map, target, 0, false,
+                        )?;
+                        let RuntimeMapTrainerInteractionOutcome::BattleStarted(
+                            TrainerBattleStartStatus::Started(battle),
+                        ) = result else {
+                            anyhow::bail!("no accepted battle for {id}");
+                        };
+                        assert_eq!(battle.trainer_id, *id);
+                        assert_eq!(battle.event_flag, request.event_flag);
+                        let team = &data.trainers.get(id).context("street team")?.party;
+                        assert!(battle
+                            .enemy_party
+                            .iter()
+                            .map(|p| (&p.species.id, p.level))
+                            .eq(team.iter().map(|p| (&p.species, p.level))));
+                    }
                 } else {
                     let ScriptControlAction::Jump { target_script, .. } = action else {
                         anyhow::bail!("decline fell through to battle");
@@ -88,12 +176,18 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                 }
             }
             state.flags.set_event_flag(&request.event_flag, true)?;
-            assert_ne!(data.resolve_overworld_interaction_dispatch(&state, &hit)?
-                .context("post-battle conversation")?.script, ask);
+            let repeat = data.resolve_overworld_interaction_dispatch(&state, &hit)?
+                .context("post-battle conversation")?;
+            assert_eq!(repeat.script, *id);
+            assert!(matches!(
+                data.resolve_map_trainer_interaction(&mut state, map, map, id, 0, true)?,
+                RuntimeMapTrainerInteractionOutcome::AlreadyDefeated { callback }
+                    if callback == request.callback
+            ));
         }
     }
 
-    let state = GameState::reset_wram_for_new_game();
+    assert_eq!(greetings.len(), 42);
     let sight = |x, y| -> Result<Option<String>> {
         let session = data.overworld_session(FAIR, TilePosition::new(x, y), 0)?;
         Ok(data.check_trainer_sight_after_step(&state, &session)?.map(|hit| hit.script))
