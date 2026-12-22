@@ -91,13 +91,14 @@ impl Floor {
                 0x49 | 0x4a => plate,
                 0x3d => match (east, south) {
                     (false, false) => "hqScreen",
-                    (true, false) => "hqFiles",
+                    (true, false) => "hqDispatchPhone",
                     (false, true) => "hqKeys",
                     (true, true) => "hqLedger",
                 },
                 0x48 => match (x, y) {
+                    (10 | 11, 13) => "hqDispatchLine",
                     (5, 4) | (9, 12) => "hqArrow",
-                    (5, 5..=7) | (10, 8..=13) => "hqRiser",
+                    (5, 5..=7) | (10, 8..=12) => "hqRiser",
                     (6..=10, 7) | (8 | 9, 13) => "hqBus",
                     (13, 4..=7) => "hqTrack",
                     _ => plate,

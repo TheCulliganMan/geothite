@@ -664,26 +664,76 @@
       "MN_EXTRA_MPLS_CYCLE_15Seen": ["5ee87cd2682c4749edb22d2a8401b56bd0bf6bab634a77a2f0789a4acbeafa9f", [["Beats me up every", "hill, this one."], ["No head start!"]]],
       "MN_EXTRA_MPLS_CYCLE_16Seen": ["be6cec098e45112d5099abf1b8f3f63cd6bbf261270be67ca39d7e4554fb9b2e", [["I thought I was", "getting fast."], ["Then I turned", "around!"]]],
       "MN_EXTRA_MPLS_CYCLE_17Seen": ["1ae0e71f46ed3057f80ffc32cfa7baf84cfb291552dfbf66535eb3fbbe51c71f", [["There's a FLAT", "road up here?"], ["Well, I'm here!"]]],
-      "MN_EXTRA_MPLS_CYCLE_18Seen": ["715cb376006146cd7715b26187bf988c273b6d59675819e7f4eeaa4354c06430", [["I promised the kid", "at the shop a win."], ["She's watching!"]]]
+      "MN_EXTRA_MPLS_CYCLE_18Seen": ["715cb376006146cd7715b26187bf988c273b6d59675819e7f4eeaa4354c06430", [["I promised the kid", "at the shop a win."], ["She's watching!"]]],
+      "MN_MP_DISPATCH_SIGNText": ["b62991876c6b878ee762d6d898e74935f6a20ef53a4191f0c8dcaf20a79ef70c", [["RAIL DISPATCH"], ["TEAM ICE", "NO VISITORS"], ["In red crayon..."], ["WHERE IS MY DAD?"]]],
+      "MN_MP_PARK_WITNESSText": ["9f90a3db042d1425e680d716ce9b870abcdf882633048b370f59825b25712e08", [["My CACHEEK keeps", "pawing that door."], ["Tap, tap... TAP!"], ["That's ELLIS, the", "dispatcher."], ["He tapped like", "that at his desk."], ["TEAM ICE took him", "inside!"]]],
+      "MnWayEllisPowerText": ["0d0007cfefb525fe82aa78fddbcce66086689cee2c6c405f1e976e9077a85c02", [["Hear that hum?"], ["I can barely hear", "him tapping now."], ["He said the power", "comes from below."]]],
+      "MnWayEllisLatchText": ["12b80e9081eb6682a4fcb1ebb697a4144ae08517409679c29dfbc226b28493ea", [["Tap, tap... TAP!"], ["The hum stopped!", "That's him!"], ["Try the latch west", "of his cell!"]]],
+      "MnWayEllisDeskText": ["08d9cd961b6ee0e31e999a12c2ff849b62f4bbc76f73bfb93aab227bba7897d7", [["The dispatcher got", "out!"], ["His sketch of the", "pump ring is on"], ["the desk inside."]]]
     },
     "MnMinneapolisDispatchOffice": {
-      "MnNICECaptainOfferText": ["3298cf52182f2619ec77a4847b70f831375e35520c09479abffc227dc642c17d", [["VOSS: REED. Guard", "that cell for me."], ["HALE pays me when", "his pump ships."], ["Keep ELLIS quiet", "and you're on"], ["HALE's drill crew."]]],
-      "MnSurveyLatePostText": ["5c1d26cd19776d8651feca7ac38764822c1bd6dd2b1c884129bd36db0ea2dd53", [["VOSS: Back on", "guard duty, REED."], ["HALE pays double", "till his pump"], ["ships. Keep ELLIS", "off the phone."]]],
-      "MnNICEReedQuestionText": ["62770ff30ef6651eb544ae5de34abc5f8edbd912523efe4f73c176f78bb805fe", [["REED: What charge", "do I write down?"]]],
-      "MnNICEEllisObjectsText": ["aca9979d3b31ece203fcb46262089216035e9c8898311c648f2f67a4c890733b", [["ELLIS: A seal", "split on a pump."], ["Water poured into", "MINA's mine."], ["HALE's new pump", "has the same seal!"], ["I tried to warn", "the freight yard."], ["VOSS cut my line."]]],
-      "MnSurveyEarlyLineText": ["347bf07443977bfd087055db887a59d063ad67300aa620fab746af7da098f2b2", [["ELLIS: A miner", "called for help."], ["A pump seal split.", "Water rushed in."], ["I tried to warn", "the yard. HALE's"], ["next pump has the", "same bad seal!"]]],
-      "MnNICECaptainAnswerText": ["66f66693078cad036488f0fc3b73d8a44684b1ec315bbc6b8fb7efce48f32020", [["VOSS: Write down", "'no papers.'"], ["ELLIS: They're in", "your hand!"], ["VOSS: And here", "they'll stay."]]],
-      "MnNICEReedAcceptText": ["91c13a1cb6726ca191911f7e73e1dab1d95af790241e705fe37cf2e2dfe59b3f", [["REED: His partner", "JO's on this form."], ["If I bring her in,", "do I get paid?"], ["VOSS: Per head."]]],
-      "MnNICECaptainBadgeText": ["8d301873eccbd9d7c2bbef5921e2db2546343e702df53c6f0a16eade10b49e1f", [["VOSS pins a fake", "police badge on"], ["REED's lapel."], ["VOSS: Take the", "relay floor."], ["Guard CELL LOCK.", "I'll stay here."], ["If the yard calls,", "I answer."]]],
-      "MnNICEReedPlayerText": ["fd9c080221b98b242fb8542c38b835e96ee918f422af4ae07a668fec1c6c0ecf", [["REED: See you at", "the relay, pal."], ["One payday and my", "team'll wipe the"], ["floor with yours."]]],
-      "MnSurveyLateReedText": ["8c3c6204844061930cb18423f1887a5d2cf585892d84bb34ea93f154a4a62ed0", [["REED: I'm back on", "the relay floor."], ["Double for ELLIS.", "Extra for you."]]],
-      "MnNICEEllisCallText": ["36c3262c6c7c653ed02558af3ab8c61f91ce25d671b8d57540d6b66070f5fcc7", [["ELLIS: Get me out!", "I've got to warn"], ["the freight yard."], ["I wired the locks.", "If the power goes,"], ["the stair bolts", "spring back."], ["Past VOSS, take", "the northwest"], ["stairs to CARGO."], ["Cut the southeast", "breaker."]]],
-      "MnMPICEWonText": ["c3288e5f601a594b8c5a6a53c2358ac7df3e6f8fdbc11c1579f9c386fd1083e3", [["VOSS: Take the", "northwest stairs."], ["REED's still got", "that cell locked."]]]
+      "MnNICECaptainOfferText": ["3298cf52182f2619ec77a4847b70f831375e35520c09479abffc227dc642c17d", [["VOSS: Let it ring."], ["It's the yard,", "REED."], ["Keep him off that", "phone."], ["We get paid when", "the pump ships."]]],
+      "MnSurveyLatePostText": ["5c1d26cd19776d8651feca7ac38764822c1bd6dd2b1c884129bd36db0ea2dd53", [["VOSS: Back on", "duty? Good."], ["The yard keeps", "calling."], ["Double pay if the", "pump leaves first."]]],
+      "MnNICEReedQuestionText": ["62770ff30ef6651eb544ae5de34abc5f8edbd912523efe4f73c176f78bb805fe", [["REED: What's he in", "for, CAPTAIN?"]]],
+      "MnNICEEllisObjectsText": ["aca9979d3b31ece203fcb46262089216035e9c8898311c648f2f67a4c890733b", [["ELLIS: I'm the", "rail dispatcher!"], ["A pump seal split.", "Water rushed in!"], ["It flooded the", "mine!"], ["The next pump's on", "my train."], ["Same bad seal!"]]],
+      "MnSurveyEarlyLineText": ["347bf07443977bfd087055db887a59d063ad67300aa620fab746af7da098f2b2", [["ELLIS: I dispatch", "the trains here."], ["A miner called. A", "pump seal split."], ["The next pump has", "that same seal!"]]],
+      "MnNICECaptainAnswerText": ["66f66693078cad036488f0fc3b73d8a44684b1ec315bbc6b8fb7efce48f32020", [["VOSS: No papers."], ["ELLIS: You're", "holding my permit!"], ["VOSS: No papers."]]],
+      "MnNICEReedAcceptText": ["91c13a1cb6726ca191911f7e73e1dab1d95af790241e705fe37cf2e2dfe59b3f", [["REED: A badge AND", "cash for battling?"], ["Where do I sign?"]]],
+      "MnNICECaptainBadgeText": ["8d301873eccbd9d7c2bbef5921e2db2546343e702df53c6f0a16eade10b49e1f", [["VOSS pins a tin", "badge on REED."], ["VOSS: TEAM ICE.", "Guard CELL LOCK."], ["Do that and I'll", "put you on"], ["DIRECTOR HALE's", "drill crew."]]],
+      "MnNICEReedPlayerText": ["fd9c080221b98b242fb8542c38b835e96ee918f422af4ae07a668fec1c6c0ecf", [["REED: Still doing", "errands for free?"], ["TEAM ICE pays for", "my next team!"]]],
+      "MnSurveyLateReedText": ["8c3c6204844061930cb18423f1887a5d2cf585892d84bb34ea93f154a4a62ed0", [["REED: Double pay!"], ["I'll buy a team", "you can't touch."]]],
+      "MnNICEEllisCallText": ["36c3262c6c7c653ed02558af3ab8c61f91ce25d671b8d57540d6b66070f5fcc7", [["ELLIS: Hey! You", "heard me, right?"], ["I wired this", "place."], ["The stair bolts", "need power."], ["Northwest stairs.", "Then CARGO."], ["Cut the southeast", "breaker."]]],
+      "MnMPICEWonText": ["c3288e5f601a594b8c5a6a53c2358ac7df3e6f8fdbc11c1579f9c386fd1083e3", [["VOSS: ..."], ["The phone rings."], ["He draws his hand", "back."]]],
+      "MnMPICESeenText": ["000356a6f3103ffa72fa5fd5a5d44fcb4332c2aa96924bdd76f15f088761c45a", [["VOSS: Papers."], ["Outside, the crowd", "chants..."], ["ICE OUT OF", "MINNEAPOLIS!"], ["VOSS: You want to", "call the yard?"], ["Get past me."]]],
+      "MnMPICEAfterVisit1Text": ["6427148180dec74df0912eb1128816d3079861ec5474b2eb1cf267dbe5f1e601", [["VOSS inks out a", "name."], ["VOSS: ELLIS? Never", "heard of him."]]],
+      "MnMPICEAfterText": ["2c86871ff6c671ad1dc0d9594827f44dd363d256369e8142169f1fef1f9f0d1e", [["VOSS: Sign here."], ["I SAW THE MAN", "LEAVE FREELY."], ["You hear tapping", "from the cell."]]],
+      "MnMPICELostText": ["1932cbebc1e9f77083b1d0c251a7ec6c954238701134b7d5922df10b3259c12e", [["VOSS: Visiting", "hours are over."]]],
+      "MnMPICEBadgeDeniedText": ["d5321132f0c58c65dccbe0a2807c49cc0881e4ca94116577c543602b46768092", [["VOSS: New rule."], ["PRAIRIE BADGE or", "get out."], ["ELLIS: He just", "made that up!"], ["MANKATO GYM. South", "on ROUTE 3."]]],
+      "MnNICEPowerLockedText": ["85851132d0a20fd756ca3e9ae63c17d78207d3cc5a53bee6b2eec8bb4be887a8", [["The latch buzzes."], ["CELL LOCK"], ["POWER FROM RELAY"], ["The wire runs to", "the relay floor."]]],
+      "MnMPDispatchLockedText": ["bdfb6dfd87fe9f1a820aa543c86edd4d78db9d943b1c0a62ea1456835279201a", [["A pump ring lies", "by the phone."], ["A crack cuts the O", "in DEEP BORE."], ["Tap, tap... TAP!"], ["It's coming from", "the cell."]]],
+      "MnMPCellLockedText": ["7688838ec8e05fa190529c629262c697c25c1eff6dda03a5df55dd7ab1005f71", [["ELLIS: The captain", "can see the latch"], ["from his desk!"]]],
+      "MnMPCellReadyText": ["facc476b5c28b0f36597800cbc8c11b14ae0b32bb1996cbf8d015ca2e33327bf", [["ELLIS: Hear that?", "No hum!"], ["Lift the latch", "while I push?"]]],
+      "MnMPCellDeclinedText": ["3d1e0e671c74ad466f621308d091667cdf61308332ff56473c97c9fe2a06e9be", [["ELLIS: I'll wait", "for your signal."]]],
+      "MnMPCellReleaseText": ["d0da1c0d458df1cfe92ca2f0c2528d0b987e3b2cf51dd9da644ba7ad55a11c4e", [["ELLIS: My knees..."], ["He made me stand", "each time JO rang."], ["Let me get to that", "phone."]]],
+      "MnFlowEllisAtDeskText": ["26c3cfefd87092a14f49d5f60c029c2bcddc5bf4b5baf3f72d8fef88115d1128", [["ELLIS: Yard? Hold", "that pump!"], ["...Already gone?"], ["UNION DEPOT needs", "proof."], ["See the split O in", "DEEP BORE?"], ["Here's my sketch.", "Take it to the"], ["courier at UNION", "DEPOT in ST PAUL."], ["MINA's the miner", "beside him."], ["She saw it split."], ["I'm going home to", "my partner, JO."]]],
+      "MnSurveyLateSketchText": ["79afae4fe85076d0d3ecd5b99cc097dca4e8c131712e28307ba54746b9f16a75", [["ELLIS: Yard? The", "crew's safe?"], ["...Good. But the", "next pump has the"], ["same bad seal."], ["See the split O? I", "drew it here."], ["Show the courier", "at UNION DEPOT in"], ["ST PAUL."]]],
+      "MnMPCellAlreadyText": ["d5a0676e4ed94b2ad0a999a277cad441f30a10e7eb7f48c3646cbf05cef6fc95", [["The cell is empty.", "A chair sits by"], ["the phone."]]],
+      "MnMPDispatchDoneText": ["f7c1a312866bd1dff0a70f823062fe005c068bd63d21a701478e91a03226c6ae", [["DEEP BORE."], ["The crack runs", "through the O,"], ["just like the one", "on your sketch."]]]
     },
     "MnIceCargoBasement": {
-      "MnNICEBreakerText": ["450bbafbe733fd8e2838f03ed86476b79eb4e348ac6371360b00a7a28853952a", [["STAIR LOCK POWER"], ["Cut power to the", "stair locks?"]]],
-      "MnNICEBreakerDoneText": ["356df940b4336e0234bc371cf88863fc37a9cfc4b1ad520dd6e2c58478cff743", [["The hum dies."], ["Two bolts slide", "back with a clack."], ["The northeast", "stairs are open."], ["OPERATIONS is", "down there."]]],
-      "MnNICEBreakerAfterText": ["f3e74c4b3b2ed135586f34e6cd6c4917c0dfc483fe31a2b222706b7c01aaa685", [["The stair locks", "are off."], ["Northeast stairs", "to OPERATIONS."]]]
+      "MnNICEBreakerText": ["450bbafbe733fd8e2838f03ed86476b79eb4e348ac6371360b00a7a28853952a", [["CARGO STAIRS"], ["Cut power to the", "stair bolts?"]]],
+      "MnNICEBreakerDoneText": ["356df940b4336e0234bc371cf88863fc37a9cfc4b1ad520dd6e2c58478cff743", [["CLACK! CLACK!"], ["The shutters lift."], ["The northeast", "stairs are clear."]]],
+      "MnNICEBreakerAfterText": ["f3e74c4b3b2ed135586f34e6cd6c4917c0dfc483fe31a2b222706b7c01aaa685", [["STAIRS OPEN"], ["One light is still", "on. CELL LOCK."]]],
+      "MnNICECargoUmaText": ["b42e372a09891a8207f06fa161cf464589cbffc2602cb262c541a86f0faebf58", [["UMA: Shh. Hear it", "ringing?"], ["Our POKEGEAR's in", "those crates."], ["The switch to my", "right cuts power"], ["to the stair", "bolts."]]]
+    },
+    "MnIceOperations": {
+      "MnIceOperationsWorkerText": ["74493e2d08b40e880063c0a4dce33919aba9b4391a8af3d8b8194907f7d64999", [["IRA: I print the", "passes here."], ["They took my last", "CARD KEY."], ["Try the clerk in", "RECORDS."], ["To get behind her", "glass, go north"], ["through RECORDS to", "MAINTENANCE."], ["Take pad A, then", "B."]]],
+      "MN_ICE_HQ_DISPATCHSeenText": ["8bdba5f5e19a3ff8a288dd09c0db6fd85586612234a83a0aebfc0886f8834155", [["ICE: Your partner", "took the train."], ["..."], ["Oh. I thought you", "were on the phone!"]]],
+      "MN_ICE_HQ_DISPATCHWonText": ["4cd110a2b74eba3ef45ffcdf382608e8d5211267c4b006120325b2a1d7fd046e", [["ICE: It's what we", "tell the families."]]]
+    },
+    "MnIceMaintenance": {
+      "MnIceMaintenanceRoutingWorkerText": ["31ce89d224996f7b3f53a7d7bd1427a3c5446704feb8d2be364660b6632d0d67", [["MIRA: Need the", "CARD KEY?"], ["I fix these pads."], ["A up there goes to", "TRANSFER."], ["B takes you to the", "clerk in RECORDS."]]]
+    },
+    "MnIceRecords": {
+      "MnIceHQCardOfferText": ["377afc20c3297bd05944856be64c87720268de56a361f59310559c5dc0d55b26", [["ADA: I taped this", "form back up."], ["It says he left by", "choice."], ["Then why did they", "lock him in?"], ["Want my CARD KEY?"]]],
+      "MnIceHQCardGivenText": ["33957efa19384d96e40f76f3845e4a286b128f788fd8f0f8bf3a2c219241a043", [["You got the CARD", "KEY!"], ["ADA: Take H back", "to OPERATIONS."], ["Open RETURN, then", "OPERATIONS."], ["The relay stairs", "are southeast."]]],
+      "MnIceHQCardAfterText": ["9ea6d6ae278bf92c0d7de8d6a135a88640bbae4b022d4e85ba0bab6cd007d750", [["ADA: H takes you", "back."], ["Open RETURN, then", "OPERATIONS."], ["Southeast stairs.", "Look for CELL LOCK"], ["on the relay", "floor."]]]
+    },
+    "MnIceTransfer": {
+      "MnIceHQTessText": ["7e39481391ace36066cfc96e5476c603bceb1b477ab0dd5bbbaf12017e4c8b62", [["TESS: I asked for", "the dispatcher."], ["Click!"], ["Just like that, I", "had my own cell."], ["Tell his partner", "I'm in TRANSFER!"]]]
+    },
+    "MnIceRelayFloor": {
+      "MnNICEReedSeenText": ["8ceae6ebfe0f17ca25cabc639833f09e3072deefee9ba33adf08171f8312e861", [["REED: Tap, tap...", "TAP!"], ["Even down here I", "can hear him."], ["You want the", "switch?"], ["Let's see what my", "new job paid for!"]]],
+      "MnNICEReedWonText": ["41952712ac2435dcd87dece1c7b4a08f8852825df6aff521898e015226794324", [["REED: Paws off my", "pay slip!"]]],
+      "MnNICEReedAfterText": ["f75d2faadc3961186576141a3367a17cb25f1ab07316423a72f1ef2b48ceb873", [["REED: Touch that", "switch and I'll"], ["put you on the", "list!"]]],
+      "MnNICEHoldingText": ["b094461af7764ab6fcd238e25722a62a2eeb796b03438c6abcab85da4aadf1d7", [["CELL LOCK"], ["Cut power to the", "dispatch cell?"]]],
+      "MnNICEHoldingDoneText": ["7f3a900861199b02524edfa29fca6223d87e01f45a3949500495aecee6c5ecd2", [["The light dies."], ["REED: I'm through", "with TEAM ICE!"], ["LODE pays better!"], ["See you at UNION", "DEPOT!"], ["ELLIS: I heard it!"], ["Try the west latch", "upstairs!"]]],
+      "MnNICEHoldingAfterText": ["00eef604ed318d094160c36e06fdd96e174bed3606ddcd45df54807a50db0fea", [["No hum."], ["The latch is on", "the west side of"], ["the cell upstairs."]]]
+    },
+    "MnMinneapolisDispatcherHouse": {
+      "MN_MP_DISPATCHER_PARTNERText": ["cd902165204c47082631b19c1080053ca809ee3db3136a4a872a98dade7fb7c0", [["JO: My partner's", "the dispatcher."], ["TEAM ICE said he", "took the train."], ["He'd never leave", "without his lunch."], ["I packed it. It's", "still warm."]]],
+      "MN_MP_DISPATCHER_PARTNERAfterText": ["22d8ce6f6793ba013a116465b32fba6361520d88917e4d0791ed7199415fbb55", [["JO: Three taps on", "my door."], ["I knew who it was", "right away."]]],
+      "MN_MP_RESCUED_DISPATCHERText": ["cf6fbe4477f2e97e5a62d1dd5bb2c8e6a6a14e697decd379ffa0eb4b6735aede", [["ELLIS: They need", "more than my word."], ["Take my sketch to", "ST PAUL."], ["At UNION DEPOT,", "find the courier."], ["MINA's the miner", "next to him."]]]
     }
   },
   "trail_ice_dialogue": {

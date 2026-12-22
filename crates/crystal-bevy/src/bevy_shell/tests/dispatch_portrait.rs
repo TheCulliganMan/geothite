@@ -25,6 +25,8 @@ fn dispatch_recruitment_and_breaker_pages() -> Result<()> {
     cache.northstar_windows.active = true;
     let mut transcript = String::new();
     for label in [
+        "MN_MP_DISPATCH_SIGNText",
+        "MN_MP_PARK_WITNESSText",
         "MnNICECaptainOfferText",
         "MnSurveyLatePostText",
         "MnNICEReedQuestionText",
@@ -38,11 +40,22 @@ fn dispatch_recruitment_and_breaker_pages() -> Result<()> {
         "MnNICEEllisCallText",
         "MnMPICESeenText",
         "MnMPICEWonText",
+        "MnMPICEAfterText",
+        "MnNICEPowerLockedText",
+        "MnMPCellReadyText",
+        "MnMPCellReleaseText",
+        "MnFlowEllisAtDeskText",
+        "MnNICEReedSeenText",
+        "MnNICEHoldingDoneText",
         "MnNICEBreakerText",
         "MnNICEBreakerDoneText",
         "MnNICEBreakerAfterText",
     ] {
-        let (place, tile) = if label.starts_with("MnNICEBreaker") {
+        let (place, tile) = if label.starts_with("MN_MP_") {
+            ("MnMinneapolis", (25, 34))
+        } else if matches!(label, "MnNICEReedSeenText" | "MnNICEHoldingDoneText") {
+            ("MnIceRelayFloor", (21, 5))
+        } else if label.starts_with("MnNICEBreaker") {
             ("MnIceCargoBasement", (24, 17))
         } else {
             ("MnMinneapolisDispatchOffice", (11, 8))

@@ -314,7 +314,12 @@ pub(super) fn join(
             break;
         }
     }
-    page(c, "MnNICEEllisObjectsText");
+    let objection = if event(c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL") {
+        "MnNICEEllisObjectsText"
+    } else {
+        "MnSurveyEarlyLineText"
+    };
+    page(c, objection);
     assert!(!event(c, JOINED));
     let before = c.snapshot().expect("witnessed recruitment");
     for id in [
@@ -507,4 +512,108 @@ fn ice_lair_right_entry_also_witnesses_reeds_recruitment() {
     walk(&mut c, &r, (11, 14));
     join(&mut c, &r, &root);
     assert!(event(&c, JOINED) && !event(&c, FEED) && !event(&c, POWER));
+}
+
+#[test]
+#[ignore = "requires Headwaters and a private CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR"]
+fn dispatch_street_door_and_return() -> anyhow::Result<()> {
+    use super::minneapolis::capture;
+    use GameButton::{Down, Left, Right, Up};
+
+    let (root, r) = load();
+    let city = "MnMinneapolis";
+    let mut c = super::interior_life::fixture(&root, &r, city, (22, 35));
+    let state = c.shell.shell.session_mut().state_mut();
+    let mon = r.data().create_pokemon("CACHEEK", 16, Dv::default())?;
+    assert!(state.storage.party.add_pokemon(mon));
+    state.sync_party_from_storage();
+    state
+        .flags
+        .set_event_flag("EVENT_MN_DELIVERED_ROCHESTER_PARCEL", true)?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.wait_frames(64)?;
+    talk(&mut c, Up);
+    page(&mut c, "MN_MP_DISPATCH_SIGNText");
+    finish(&mut c);
+    travel(&mut c, Right, city, (25, 35));
+    travel(&mut c, Up, city, (25, 34));
+    travel(&mut c, Up, OFFICE, (10, 14));
+    c.wait_frames(64)?;
+    assert!(!event(&c, JOINED));
+    c = capture(c, "MN_LEAGUE_RENDER_DIR", "walk-in")?;
+    join(&mut c, &r, &root);
+    walk(&mut c, &r, (9, 9));
+    talk(&mut c, Left);
+    page(&mut c, "MnMPICEBadgeDeniedText");
+    finish(&mut c);
+    assert!(!event(&c, "EVENT_MN_ICE_ENFORCER_DEFEATED"));
+    walk(&mut c, &r, (11, 6));
+    talk(&mut c, Right);
+    page(&mut c, "MnNICEPowerLockedText");
+    finish(&mut c);
+    assert!(!event(&c, RESCUED) && !event(&c, NOTE));
+    walk(&mut c, &r, (10, 14));
+    travel(&mut c, Down, city, (25, 34));
+    travel(&mut c, Up, OFFICE, (10, 14));
+    travel(&mut c, Up, OFFICE, (10, 13));
+    c.wait_frames(64)?;
+    at(&mut c, OFFICE, (10, 13));
+    assert!(event(&c, JOINED) && !event(&c, FEED));
+    assert!(!c.snapshot()?.ui.text_window_open);
+    assert!(
+        !c.snapshot()?
+            .visible_objects
+            .iter()
+            .any(|o| { o.object_identifier.as_deref() == Some("MN_NICE_REED") })
+    );
+    down(&mut c, &r);
+    assert!(path(&mut c, &r, (23, 4)).is_none());
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Headwaters in CRYSTAL_WINONA_TEST_PACK"]
+fn dispatch_latch_requires_both_and_rescue_is_final() -> anyhow::Result<()> {
+    use GameButton::Right;
+    let (root, r) = load();
+    for defeated in [false, true] {
+        let mut c = super::interior_life::fixture(&root, &r, OFFICE, (11, 6));
+        let state = c.shell.shell.session_mut().state_mut();
+        let mon = r.data().create_pokemon("CACHEEK", 16, Dv::default())?;
+        assert!(state.storage.party.add_pokemon(mon));
+        state.sync_party_from_storage();
+        for flag in [JOINED, FEED, WON, POWER] {
+            state.flags.set_event_flag(flag, true)?;
+        }
+        state
+            .flags
+            .set_event_flag("EVENT_MN_ICE_ENFORCER_DEFEATED", defeated)?;
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        c.wait_frames(64)?;
+        talk(&mut c, Right);
+        if !defeated {
+            page(&mut c, "MnMPCellLockedText");
+            finish(&mut c);
+            assert!(!event(&c, RESCUED) && !event(&c, NOTE));
+            continue;
+        }
+        page(&mut c, "MnMPCellReadyText");
+        choice(&mut c, false);
+        finish(&mut c);
+        assert!(!event(&c, RESCUED) && !event(&c, NOTE));
+        talk(&mut c, Right);
+        choice(&mut c, true);
+        page(&mut c, "MnAssistCellAskText");
+        choice(&mut c, false);
+        page(&mut c, "MnFlowEllisAtDeskText");
+        finish(&mut c);
+        assert!(event(&c, RESCUED) && event(&c, NOTE));
+        assert!(
+            !c.snapshot()?
+                .visible_objects
+                .iter()
+                .any(|o| { o.object_identifier.as_deref() == Some("MN_ICE_CAPTIVE_DISPATCHER") })
+        );
+    }
+    Ok(())
 }
