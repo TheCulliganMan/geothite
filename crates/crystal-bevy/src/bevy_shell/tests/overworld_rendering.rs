@@ -2790,8 +2790,13 @@ fn fullscreen_room_and_dialogue_resize_independently() {
             assert_eq!(*world.query_filtered::<&Transform, With<FullscreenWorldRoot>>().single(world).unwrap(), root);
             assert_eq!(*world.query_filtered::<&Transform, With<FullscreenDialogRoot>>().single(world).unwrap(), Transform::IDENTITY);
         }
-        return;
+        app.insert_resource(ExpandedField(true));
+        let world = app.world_mut();
+        world.query::<&mut Window>().single_mut(world).unwrap().resolution.set(1920., 1080.);
+        app.update();
     }
+    let world = app.world_mut();
+    let root = *world.query_filtered::<&Transform, With<FullscreenWorldRoot>>().single(world).unwrap();
     assert!(root.scale.x > 1.5, "small rooms must use the viewport height");
     let dialogue = world.query_filtered::<&Transform, With<FullscreenDialogRoot>>().single(world).unwrap();
     assert_eq!(dialogue.scale, Vec3::ONE);

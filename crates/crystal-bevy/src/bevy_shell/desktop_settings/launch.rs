@@ -120,7 +120,7 @@ pub(super) fn draw(
         launch.focused = false;
     }
     let Ok(window) = windows.single() else { return };
-    let bounds = panel_bounds(window).1;
+    let bounds = panel_bounds(window, false).1;
     let scale = (bounds.x / 640.)
         .min(bounds.y / 480.)
         .clamp(0.65, 1.25)

@@ -251,6 +251,11 @@ mod startup_policy;
 mod static_title;
 
 const GAME_TICK_SECONDS: f32 = GB_FRAME_DURATION_SECONDS as f32;
+// One projection choice for the camera, world, UI and pointer hit tests.
+#[cfg(any(feature = "fullscreen-scaling", feature = "standalone"))]
+#[derive(Resource, Default)]
+struct ExpandedField(bool);
+
 const VIEWPORT_TILES_X: i16 = 20;
 const VIEWPORT_TILES_Y: i16 = 18;
 // A normal collision step spans two 8x8 render tiles. Camera interpolation

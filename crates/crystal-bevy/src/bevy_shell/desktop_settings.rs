@@ -21,9 +21,9 @@ use state::{Action, Preferences};
 // Bevy UI coordinates start at the physical camera viewport, while
 // window pointer positions include the black bars.
 #[cfg(feature = "standalone")]
-fn panel_bounds(window: &Window) -> (Vec2, Vec2) {
+fn panel_bounds(window: &Window, expanded: bool) -> (Vec2, Vec2) {
     #[cfg(feature = "fullscreen-scaling")]
-    if DESKTOP_LCD {
+    if DESKTOP_LCD && !expanded {
         let view = fullscreen_battle_viewport(window.physical_size().as_vec2(), 1.0);
         return (
             view.physical_position.as_vec2(),
@@ -130,6 +130,13 @@ pub(super) fn install(app: &mut App) {
                 )),
             );
         }
+        #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+        app.init_resource::<ExpandedField>().add_systems(
+            PostUpdate,
+            select_field_view
+                .before(sync_fullscreen_scaling)
+                .before(panel::draw),
+        );
         app.init_resource::<launch::Launch>().add_systems(
             PostUpdate,
             (launch::draw, panel::draw)
@@ -170,6 +177,25 @@ pub(super) fn install(app: &mut App) {
     .add_systems(PostUpdate, sync_actual_settings);
 }
 
+#[cfg(all(
+    feature = "standalone",
+    feature = "fullscreen-scaling",
+    not(feature = "voxel-view")
+))]
+fn select_field_view(
+    prefs: Res<DesktopSettings>,
+    runtime: Res<BevyRuntimeShell>,
+    rendered: Res<RenderedViewport>,
+    mut field: ResMut<ExpandedField>,
+) {
+    field.0 = prefs.state.expanded_overworld
+        && rendered.map_name.is_some()
+        && !rendered.title_active
+        && runtime.title_menu.is_none()
+        && runtime.pending_name_input.is_none()
+        && !fullscreen_modal_active(&runtime, &rendered);
+}
+
 #[cfg(feature = "standalone")]
 fn scheduled_update(prefs: Res<DesktopSettings>) {
     if prefs.state.auto_updates {
@@ -200,6 +226,7 @@ fn apply_fullscreen(window: &mut Window, fullscreen: bool, monitor: MonitorSelec
 struct PanelInput<'w, 's> {
     runtime: ResMut<'w, BevyRuntimeShell>,
     launch: ResMut<'w, launch::Launch>,
+    field: Option<Res<'w, ExpandedField>>,
     exit: MessageWriter<'w, bevy::app::AppExit>,
     input: ResMut<'w, handheld_input::HandheldInput>,
     mouse: Res<'w, ButtonInput<MouseButton>>,
@@ -234,6 +261,7 @@ fn apply_actions(
         let PanelInput {
             runtime,
             launch,
+            field,
             exit,
             input,
             mouse,
@@ -247,7 +275,8 @@ fn apply_actions(
             .just_pressed(MouseButton::Left)
             .then(|| {
                 let window = windows.single().ok()?;
-                let point = window.physical_cursor_position()? - panel_bounds(window).0;
+                let point = window.physical_cursor_position()?
+                    - panel_bounds(window, field.as_ref().is_some_and(|f| f.0)).0;
                 buttons.iter().find_map(|(control, node, transform)| {
                     node.contains_point(*transform, point).then_some(*control)
                 })

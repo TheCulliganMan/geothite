@@ -37,6 +37,12 @@ fn action_tag(action: Action) -> isize {
         Action::Save(super::state::SaveAction::ManageSaves) => 13,
         #[cfg(feature = "standalone")]
         Action::Save(_) => unreachable!("only Manage Saves is a native menu item"),
+        #[cfg(all(
+            feature = "standalone",
+            feature = "fullscreen-scaling",
+            not(feature = "voxel-view")
+        ))]
+        Action::Overworld => unreachable!("in-game settings only"),
         Action::Mute => 1,
         Action::Toggle3d => 2,
         Action::ResetCamera => 3,
