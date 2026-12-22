@@ -293,7 +293,9 @@ fn shades_at(plot: plots::Plot, x: i32, y: i32) -> bool {
         _ if plot.full_height != plot.height * 8 => return false,
         _ => plot.height,
     };
-    (plot.x..plot.x + plot.width).contains(&x) && (plot.y..plot.y + rows).contains(&y)
+    (plot.x..plot.x + plot.width).contains(&x)
+        && (plot.y..plot.y + rows).contains(&y)
+        && plot.covers(x, y)
 }
 
 #[cfg(test)]
@@ -310,6 +312,7 @@ mod tests {
             height: 8,
             full_height: 64,
             crop: 0,
+            rear_inset: 0,
             door: 24,
             double: false,
             seed: 1,

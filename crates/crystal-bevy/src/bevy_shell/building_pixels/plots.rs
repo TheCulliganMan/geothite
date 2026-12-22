@@ -59,6 +59,8 @@ pub(super) struct Plot {
     // Drawing coordinates in pixels, including the off-map part of split sprites.
     pub(super) full_height: i32,
     pub(super) crop: i32,
+    // Width of the open northeast corner in the first 32px course, in 8px tiles.
+    pub(super) rear_inset: i32,
     pub(super) door: i32,
     pub(super) double: bool,
     pub(super) seed: usize,
@@ -91,6 +93,9 @@ impl Plot {
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        if y < self.y + 4 && x >= self.x + self.width - self.rear_inset {
+            return false;
+        }
         self.kind != Kind::Stall
             || y >= self.y + 2
             || x < self.x + 2
@@ -349,10 +354,21 @@ pub(super) fn build(
         if top < 0 && !split {
             continue;
         }
+        let rear_inset = if (id, x, y) == ("MnStPaul", 32, 39)
+            && warp.target_map == "MN_SPX_LOWERTOWN_EXCHANGE"
+            && terrain(34, 28) == Some("FLOOR")
+        {
+            6
+        } else {
+            0
+        };
         // Reject a changed footprint as a unit. This also skips the companion
         // floor warps, caves and the headbutt trees behind the log cabins.
         let fits = (top.max(0)..=y).all(|ty| {
             (left..left + width).all(|tx| {
+                if ty < top + 2 && tx >= left + width - rear_inset {
+                    return terrain(tx, ty) == Some("FLOOR");
+                }
                 let entrance = ty == y && (tx == x || double && tx == x + 1);
                 terrain(tx, ty) == Some(if entrance { "DOOR" } else { "WALL" })
             })
@@ -372,6 +388,7 @@ pub(super) fn build(
             height: height.min(y + 1) * 2,
             full_height: height * 16,
             crop: (-top).max(0) * 16,
+            rear_inset: rear_inset * 2,
             door: offset * 16 + if double { 16 } else { 8 },
             double,
             seed,
@@ -402,6 +419,7 @@ pub(super) fn build(
                 height: h * 2,
                 full_height,
                 crop: 0,
+                rear_inset: 0,
                 door,
                 double: false,
                 seed: 0,
@@ -521,6 +539,7 @@ pub(super) fn build(
                 height: 4,
                 full_height: 32,
                 crop: 0,
+                rear_inset: 0,
                 door: -1,
                 double: false,
                 seed: (x / 8 + y / 3) as usize,
@@ -552,6 +571,7 @@ mod tests {
             height: height * 2,
             full_height: height * 16,
             crop: 0,
+            rear_inset: 0,
             double: false,
             snow: false,
             seed: super::facade_seed(destination),

@@ -33,12 +33,25 @@ impl GameDataSet {
             return Ok(());
         }
         let mut changed = false;
+        // The Exchange tower reaches the north street. The first slate
+        // roof course east of it starts 36 px in, leaving a full 32 px lane.
+        let lane = 14 * WIDTH + 17;
+        if matches("01", ["FLOOR"; 4])
+            && city.blocks[lane - 2..lane + 3] == [0x8c, 0x8d, 0x8d, 0x8d, 0x8e]
+            && city.blocks[lane + WIDTH..lane + WIDTH + 3] == [0x94, 0x94, 0x95]
+            && city.events.warps.iter().any(|w| {
+                (w.x, w.y) == (32, 39) && w.target_map == "MN_SPX_LOWERTOWN_EXCHANGE"
+            })
+        {
+            city.blocks[lane..lane + 3].fill(0x01);
+            changed = true;
+        }
         if matches("9c", ["WALL", "WALL", "WALL", "DOOR"])
             && matches("9d", ["WALL"; 4])
             && let Some(label) = &city.attributes.map_events_label
             && let Some(Value::Array(events)) = self.map_scripts.get_mut(label)
         {
-            changed = move_craft_house(city, events);
+            changed |= move_craft_house(city, events);
         }
         if changed && let Some(label) = &city.attributes.blocks_label {
             let bytes = city
