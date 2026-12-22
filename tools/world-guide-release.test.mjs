@@ -19,8 +19,8 @@ test('world guide requires all rendered rooms and verified release identity', as
   const view=(id,map,exits)=>({id,sections:[{map}],exits,day:{file:id+'-day.png',sha256:sha(id+'-day.png')},night:{file:id+'-night.png',sha256:sha(id+'-night.png')}});
   const manifest={capture:{source,packSha256:plan.hosted,contentSha256:plan.content,hostedEdition:plan.edition,hostedVersion:plan.version},
     maps:[view('winona','MnWinona',[{to:'room-mnwinonahouse'}]),view('room-mnwinonahouse','MnWinonaHouse',[{to:'winona'}])]};
-  const room=(id,view)=>({id,view,objects:[{}],dialogue:{greeting:'Hi'},scripts:{}});
-  const audit={...identity,maps:[room('MnWinona','winona'),room('MnWinonaHouse','room-mnwinonahouse')],coverage:{mapSections:2,objects:2,dialogueLabels:2}};
+  const room=(id,view)=>({id,view,objects:[{}],dialogue:{greeting:'Hi'},scripts:{},triggers:[],doors:[]});
+  const audit={...identity,maps:[room('MnWinona','winona'),room('MnWinonaHouse','room-mnwinonahouse')],coverage:{mapSections:2,objects:2,dialogueLabels:2,scripts:0,storySteps:0,triggers:0,doors:0}};
   await write('manifest.json',manifest);
   await write('trainers.json',{...identity,portraitSha256:sha('trainer-portraits.png'),teamSha256:sha('trainer-teams.png')});
   await write('world-audit.json',audit);

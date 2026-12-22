@@ -122,7 +122,7 @@ async function stageWeb({ folder, site, plan }) {
   for (const name of ['winona-day.png','winona-night.png','trainer-portraits.png','trainer-teams.png']) await writeFile(join(guide,name),name);
   await writeFile(join(guide,'manifest.json'),JSON.stringify({capture,maps:[{id:'winona',sections:[{map:'MnWinona'}],exits:[],day:{file:'winona-day.png',sha256:sha('winona-day.png')},night:{file:'winona-night.png',sha256:sha('winona-night.png')}}]}));
   await writeFile(join(guide,'trainers.json'),JSON.stringify({...identity,portraitSha256:sha('trainer-portraits.png'),teamSha256:sha('trainer-teams.png'),posts:[]}));
-  await writeFile(join(guide,'world-audit.json'),JSON.stringify({...identity,coverage:{mapSections:1,objects:0,dialogueLabels:0},maps:[{id:'MnWinona',view:'winona',objects:[],dialogue:{}}]}));
+  await writeFile(join(guide,'world-audit.json'),JSON.stringify({...identity,coverage:{mapSections:1,objects:0,dialogueLabels:0,scripts:0,storySteps:0,triggers:0,doors:0},maps:[{id:'MnWinona',view:'winona',objects:[],dialogue:{},scripts:{},triggers:[],doors:[]}]}));
   await stageClient(site,true,guide,plan);
   // Match the Linux staging checkout before Git Bash hashes and rewrites the worker.
   const workerPath = join(site, 'audio-worker.js');

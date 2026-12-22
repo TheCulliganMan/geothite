@@ -87,13 +87,20 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
   await verifyHash('trainer-portraits.png', trainerIndex.portraitSha256);
   await verifyHash('trainer-teams.png', trainerIndex.teamSha256);
   const covered = new Set();
+  const totals = {mapSections:0,objects:0,dialogueLabels:0,scripts:0,storySteps:0,triggers:0,doors:0};
   for (const room of audit.maps) {
     if (covered.has(room.id) || sections.get(room.id) !== room.view) throw new Error('Invalid audit room ' + room.id);
     covered.add(room.id);
+    totals.mapSections++;
+    totals.objects += room.objects.length;
+    totals.dialogueLabels += Object.keys(room.dialogue).length;
+    totals.scripts += Object.keys(room.scripts).length;
+    totals.storySteps += Object.values(room.scripts).reduce((n,steps)=>n+steps.length,0);
+    totals.triggers += room.triggers.length;
+    totals.doors += room.doors.length;
+    for (const door of room.doors) if (door.toView && !ids.has(door.toView)) throw new Error('Unmapped audit door');
   }
-  if (covered.size !== sections.size || audit.coverage.mapSections !== covered.size
-    || audit.coverage.objects !== audit.maps.reduce((n,room)=>n+room.objects.length,0)
-    || audit.coverage.dialogueLabels !== audit.maps.reduce((n,room)=>n+Object.keys(room.dialogue).length,0))
+  if (covered.size !== sections.size || Object.entries(totals).some(([name,count])=>audit.coverage[name]!==count))
     throw new Error('Incomplete world audit');
   return files;
 }
