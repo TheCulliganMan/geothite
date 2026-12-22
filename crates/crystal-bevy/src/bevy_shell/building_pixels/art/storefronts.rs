@@ -252,11 +252,7 @@ impl Sprite {
             } else {
                 self.dormer(end, y - 4);
             }
-            if self.is_site("MN_MINNEAPOLIS_TOOL_FLAT") {
-                self.medal(c, y - 10);
-            } else {
-                self.trade_sign(c, y - 11);
-            }
+            self.trade_sign(c, y - 11);
         }
     }
 

@@ -204,6 +204,9 @@ fn render(
     } else {
         sprite.depth = EAVE;
         let city = street.is_some_and(|s| s.map.map_name == "MnMinneapolis");
+        if city {
+            sprite.service_yard();
+        }
         if !(city && sprite.city_block()) && !sprite.service() && !sprite.landmark() {
             sprite.neighborhood();
         }

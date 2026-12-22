@@ -14,6 +14,7 @@ mod harbor;
 mod lake;
 mod lake_birds;
 mod landscape;
+mod minneapolis;
 mod motion;
 mod pier;
 mod prairie;
@@ -293,6 +294,7 @@ fn outdoors(map: &str, environment: Option<&str>) -> bool {
 /// Buildings sample this same sheet for the grass and stone between roofs.
 pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
+    minneapolis: Option<minneapolis::Streets<'a>>,
     meadow: Option<usize>,
     lake: bool,
     woods: Option<landscape::Light>,
@@ -305,6 +307,7 @@ impl<'a> Sheet<'a> {
     fn native(tiles: &'a [BattleTransitionTile]) -> Self {
         Self {
             tiles: Cow::Borrowed(tiles),
+            minneapolis: None,
             meadow: None,
             lake: false,
             woods: None,
@@ -344,6 +347,7 @@ pub(super) fn sheet<'a>(
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
+    classic.minneapolis = minneapolis::Streets::new(source);
     if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
         seasons::leaf_and_snow(&mut classic, tiles, &source.map.map_name, time);
     }
@@ -510,6 +514,12 @@ impl Sheet<'_> {
                 slot,
                 fill: Fill::Tile,
             });
+        }
+        if let Some(streets) = &self.minneapolis
+            && !animated
+            && streets.draw(position, block, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
         }
         let terrain = if let Some(landscape) = &self.landscape
             && landscape.draw(position, block, glyph, animated, frame)

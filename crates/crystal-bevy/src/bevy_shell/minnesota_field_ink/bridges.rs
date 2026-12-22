@@ -267,8 +267,22 @@ impl Brush<'_> {
                 self.dot(x + 1, y + 3, MILK);
             }
         }
-        for v in [17, 77] {
-            self.bands(0, v, 64, &[0x864d3c, MILK]);
+        // The river surface stays animated below the deck. Carry the brick
+        // and limestone walks over the clipped span in the Foot layer only.
+        for v in 16..80 {
+            for u in 0..64 {
+                let ink = match v {
+                    32..=63 => {
+                        let color = super::minneapolis::brick(u + self.origin[0], v + self.origin[1]);
+                        [0xfed59c, 0xdd9267, 0xcb7d5c, 0xa35d4e][usize::from(color)]
+                    }
+                    16 | 79 => DARK,
+                    17 | 78 => MILK,
+                    _ if (u + v / 8 * 8) % 16 == 0 || v % 8 == 0 => 0xb99880,
+                    _ => 0xe8ceab,
+                };
+                self.dot(u, v, ink);
+            }
         }
     }
 

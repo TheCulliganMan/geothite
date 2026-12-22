@@ -88,7 +88,6 @@ impl Sprite {
             self.cross_gable(c, 2, y, 16);
             self.veranda();
         } else if self.is_site("MN_MINNEAPOLIS_MILL_WORKERS_HOUSE")
-            || self.is_site("MN_MINNEAPOLIS_TOOL_FLAT")
             || self.is_site("MN_SPX_SUMMIT_MOVE_STUDY_HOUSE")
         {
             self.row_house(y);
@@ -133,10 +132,7 @@ impl Sprite {
             if self.w > 96 {
                 self.pennants_over_porch(c + 22, self.w - 7, 31);
             }
-        } else if self.is_site("MN_MINNEAPOLIS_BRIDGE_HOME")
-            || self.is_site("MN_BEMIDJI_HERITAGE_HOUSE")
-            || self.is_site("MN_MINNEAPOLIS_CORNER_HOME")
-        {
+        } else if self.is_site("MN_BEMIDJI_HERITAGE_HOUSE") {
             self.slope(13, y);
             self.cross_gable(c, 1, y, 18);
             self.cross_gable(end, 8, y, 12);
@@ -144,30 +140,15 @@ impl Sprite {
                 self.dormer(self.w / 2 - 5, y - 7);
             }
             self.veranda();
-        } else if self.is_site("MN_MINNEAPOLIS_CEDAR_HOME")
-            || self.is_site("MN_MINNEAPOLIS_RIVER_FAMILY_HOME")
-        {
-            self.shakes(y);
-            self.shed_dormer(c, y);
-            if self.w >= 90 {
-                self.chimney(end);
-            }
         } else if self.is_site("MN_DULUTH_X_FOREMANHOME") || self.is_site("MN_BEMIDJI_SHELF_HOUSE")
         {
             self.slope(8, y);
             self.chimney(end);
             self.shed_dormer(c, y);
             self.veranda();
-        } else if self.is_site("MN_MINNEAPOLIS_NORTHEAST_HOME")
-            || self.is_site("MN_SPX_TRANSIT_HERITAGE_HOUSE")
-        {
-            if self.is_site("MN_SPX_TRANSIT_HERITAGE_HOUSE") {
-                self.shakes(y);
-                self.roundel(c, y - 10);
-            } else {
-                self.slope(11, y);
-                self.cross_gable(c, 3, y, 17);
-            }
+        } else if self.is_site("MN_SPX_TRANSIT_HERITAGE_HOUSE") {
+            self.shakes(y);
+            self.roundel(c, y - 10);
             self.oriel(end, y);
         } else if self.is_site("MN_ROCHESTER_PATIENT_HOUSE") {
             self.slope(4, y);
