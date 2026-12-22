@@ -8,8 +8,8 @@ preserves a zoomed view in walk-tile coordinates.
 
 The initial set contains 57 views from the hosted Minnesota pack. Routes
 1–20 join 53 sections. The remaining views cover 18 towns and 37 sections
-of trails and waterways. The featured path runs from St. Paul to Route 4,
-Minneapolis, Route 5 and the Fairgrounds. Gate 5 also connects St. Paul directly to the Fairgrounds.
+of trails and waterways. The featured path runs from St. Paul through Gate 5 to
+the Fairgrounds, then along Route 5 to Minneapolis and Route 4.
 
 ## Refreshing the artwork
 
@@ -79,14 +79,15 @@ With the same external pack and renderer revision selected above, generate
 the guide into an ignored directory.
 
 ```sh
-export NORTHSTAR_MAP_DIR="$PWD/target/guide/site"
+export NORTHSTAR_MAP_DIR="$PWD/target/explorer-capture"
 cargo run --locked --offline -p crystal-bevy --no-default-features \
-  --example export_overworld_guide
+  --features standalone,fullscreen-scaling --example export_overworld_guide
 ```
 
 Only `trainers.json`, `trainer-portraits.png` and `trainer-teams.png` go
 into `web-client/explorer/`. Keep `guide-coverage.json` as a local receipt.
-The exporter compares source IDs, classes and names against the pack,
+The exporter compares source IDs, classes and names against the pack after
+applying the runtime map and trainer changes,
 matches every outdoor trainer object to a post and compares ordered party
 slots against both endpoints. Each endpoint calls the game's battle setup
 with one temporary Kindlit. Josie's teams illustrate the three starter

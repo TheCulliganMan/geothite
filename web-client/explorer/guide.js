@@ -12,16 +12,19 @@ const requirement = p => {
   if (p.role === 'practice') return 'Win 2 of 3';
   if (p.role === 'leader') return 'Badge challenge';
   if (p.id === 'MN_FRIEND_BLUFF') return 'First Gym test';
-  return 'Optional';
+  if (p.view === 'fairgrounds') return 'Fair challenge';
+  if (p.view === 'minneapolis' || p.view === 'st-paul') return 'Ask first';
+  if (p.view.startsWith('route-')) return 'Route trainer';
+  return 'Field trainer';
 };
 
-// The Journal sends players back through Minneapolis after Badge 4.
+// Gate 5 joins the Fair plaza. Take its East Gate for Route 5.
 const legs = [
   ['winona', 'route-1', 'rochester'],
   ['rochester', 'route-2', 'mankato'],
   ['mankato', 'route-3', 'minneapolis'],
   ['minneapolis', 'route-4', 'st-paul'],
-  ['st-paul', 'route-4', 'minneapolis', 'route-5', 'st-cloud'],
+  ['st-paul', 'fairgrounds', 'route-5', 'st-cloud'],
   ['st-cloud', 'route-6', 'brainerd'],
   ['brainerd', 'route-7', 'leech-lake', 'route-8', 'bemidji'],
   ['bemidji', 'route-9', 'grand-rapids', 'route-10', 'duluth'],
@@ -240,7 +243,9 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
     const locked = posts.some(p => p.view === view.id && later(p)) && !spoilers.checked;
     const hint = get('requirements');
     hint.textContent = locked ? 'Show later battles to see hidden trainers here.' : view.id === 'route-1' ?
-      'Win any two practice battles, then meet Josie at the bluff for the first Gym.' : '';
+      'Win any two practice battles, then meet Josie at the bluff for the first Gym.' :
+      view.id === 'route-11' ? 'The west turn onto Ely Shore Pass skips Grand Marais and Routes 12 and 13.' :
+      view.id === 'st-paul' ? 'Gate 5 leads straight to the Fair. You can also return through Rose Walk and Minneapolis.' : '';
     if (!search && selected && !active && !locked) hint.textContent = 'This trainer is unavailable here.';
     get('results').textContent = (search ? 'All maps' : 'On this map') + ' · ' + matches.length +
       (locked && !search ? ' visible' : '');
