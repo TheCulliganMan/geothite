@@ -23,7 +23,6 @@ fn city_consent_and_fair_lanes() -> Result<()> {
     let unchanged = [
         "MnStPaulGym",
         "MnMinneapolisGym",
-        "MnStPaulAnglerHouse",
         "MnIceCargoBasement",
         "MnR04C00R00",
         "MnMississippiConfluenceC01R00",
@@ -39,7 +38,10 @@ fn city_consent_and_fair_lanes() -> Result<()> {
     for (map, x, y, expected) in [
         ("MnStPaul", 20, 29, None),
         ("MnStPaul", 70, 61, None),
+        ("MnStPaulFairBreederBarn", 9, 8, None),
+        ("MnStPaulAnglerHouse", 8, 7, None),
         ("MnDuluth", 30, 75, None),
+        ("MnDuluthMaritimeCoop3F", 7, 5, None),
         ("MnR04C00R00", 18, 18, Some("MN_R04_T01")),
         ("MnMississippiConfluenceC01R00", 13, 4, Some("MN_RIVER_CONFLUENCE_FISHER")),
     ] {
@@ -51,8 +53,18 @@ fn city_consent_and_fair_lanes() -> Result<()> {
     let mut greetings = BTreeSet::new();
     for (map, count) in [
         ("MnStPaul", 2),
+        ("MnStPaulFairBreederBarn", 1),
+        ("MnStPaulEastWorkshop", 1),
+        ("MnStPaulLowertownExchange3F", 1),
+        ("MnStPaulSummitExhibitionClub", 1),
+        ("MnStPaulAnglerHouse", 1),
+        ("MnStPaulWestsideArena", 1),
         ("MnMinneapolis", 18),
         ("MnDuluth", 3),
+        ("MnDuluthQuarryPractice", 1),
+        ("MnDuluthTrainingAnnex", 1),
+        ("MnDuluthMaritimeCoop3F", 2),
+        ("MnDuluthBoatClub1F", 1),
         ("MnGrandRapids", 1),
         ("MnInternationalFalls", 1),
         ("MnLeechLake", 2),
@@ -96,7 +108,16 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                 .context("trainer conversation")?.script;
             assert_eq!(ask, invitation(id));
             let label = room.scripts[&ask][2]["args"][0].as_str().context("greeting")?;
-            assert!(greetings.insert(room.scripts[label].to_string()), "{id}");
+            // Compare the displayed words across all rooms, ignoring script
+            // labels, capitalization and the placement of line/page breaks.
+            let words = room.script_text_bodies[label]
+                .commands
+                .iter()
+                .flat_map(|command| &command.args)
+                .flat_map(|arg| arg.trim_matches('"').split_ascii_whitespace())
+                .map(str::to_ascii_lowercase)
+                .collect::<Vec<_>>();
+            assert!(!words.is_empty() && greetings.insert(words), "{map}/{id}");
             let prompt = room.script_text_commands.iter().find(|cmd| {
                 cmd.source_script == ask && cmd.command == "yesorno"
             }).context("battle question")?;
@@ -121,7 +142,7 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                         .and_then(|cmd| cmd.resolved_target_script.as_deref())
                         .context("accepted trainer target")?;
                     assert_eq!(target, id);
-                    if map == "MnStPaul" {
+                    if matches!(map, "MnStPaul" | "MnStPaulFairBreederBarn") {
                         let mut accepted = state.clone();
                         let lead = data.create_pokemon("BIRCHIT", 12, Dv::default())?;
                         assert!(accepted.storage.party.add_pokemon(lead));
@@ -166,7 +187,7 @@ fn city_consent_and_fair_lanes() -> Result<()> {
         }
     }
 
-    let state = GameState::reset_wram_for_new_game();
+    assert_eq!(greetings.len(), 42);
     let sight = |x, y| -> Result<Option<String>> {
         let session = data.overworld_session(FAIR, TilePosition::new(x, y), 0)?;
         Ok(data.check_trainer_sight_after_step(&state, &session)?.map(|hit| hit.script))

@@ -568,10 +568,41 @@
       "MN_SPX_TRAINER_1": [["Quick match before", "the shade moves?"]],
       "MN_SPX_TRAINER_8": [["My neighbor said", "to ask first."], ["So... would you", "battle me?"]]
     },
+    "MnStPaulFairBreederBarn": {
+      "MN_SPX_TRAINER_2": [["A match by the", "rail with TOTLIT?"]]
+    },
+    "MnStPaulEastWorkshop": {
+      "MN_SPX_TRAINER_3": [["Tools down for a", "practice bout?"]]
+    },
+    "MnStPaulLowertownExchange3F": {
+      "MN_SPX_TRAINER_4": [["Battle PIPBOOM?", "It'll get loud!"]]
+    },
+    "MnStPaulSummitExhibitionClub": {
+      "MN_SPX_TRAINER_5": [["A new face! How", "about a match?"]]
+    },
+    "MnStPaulAnglerHouse": {
+      "MN_SPX_TRAINER_6": [["One match before", "we go fishing?"]]
+    },
+    "MnStPaulWestsideArena": {
+      "MN_SPX_TRAINER_7": [["Ring's free. Care", "to spar with us?"]]
+    },
     "MnDuluth": {
       "MN_DULUTH_X_T01": [["Off the clock!", "Battle a sailor?"]],
       "MN_DULUTH_X_T07": [["Got here first!", "Battle PLOWZER?"]],
       "MN_DULUTH_X_T08": [["Want to battle?", "A nod's enough."]]
+    },
+    "MnDuluthQuarryPractice": {
+      "MN_DULUTH_X_T02": [["Echoes in here.", "Battle by signs?"]]
+    },
+    "MnDuluthTrainingAnnex": {
+      "MN_DULUTH_X_T03": [["No stopwatch.", "One practice bout?"]]
+    },
+    "MnDuluthMaritimeCoop3F": {
+      "MN_DULUTH_X_T04": [["Still got my sea", "legs. Want a bout?"]],
+      "MN_DULUTH_X_T05": [["Battle before the", "dinner bell?"]]
+    },
+    "MnDuluthBoatClub1F": {
+      "MN_DULUTH_X_T06": [["Rod's packed.", "Bout before lunch?"]]
     },
     "MnGrandRapids": {
       "MN_EXTRA_GR_BANK_FISHER": [["Fish won't bite.", "Will you battle?"]]
@@ -613,6 +644,12 @@
     }
   },
   "regional_talk": {
+    "MnStPaulFairBreederBarn": {
+      "MN_SPX_TRAINER_2Seen": ["9f3890100c43f90ff2bf5854dd4082103a2f7b636d2282d661bacaccbfe829e7", [["JUNE: I thought", "you were here to"], ["judge us! Here,", "hold this brush."]]]
+    },
+    "MnStPaulAnglerHouse": {
+      "MN_SPX_TRAINER_6Seen": ["49bed3a633bdedd118d07a2d5e42866afe8dcdb9d369e11c6bb11b01029076b2", [["LARS: My RILLBOW's", "eyeing a piling at"], ["the dock. I know", "what that means."], ["One round, pal.", "Then we'll go!"]]]
+    },
     "MnStPaul": {
       "MN_SPX_TRAINER_1Seen": ["ce5c517acff4f2e51f5ddc6ce41ea7f39dd3f8244e3bc51c1902400a44da0fca", [["ELLA: Saving my", "sister a spot."], ["FLOSSAIL, hold", "the blanket down!"]]],
       "MN_SPX_TRAINER_8Seen": ["161334240c6af9dab6cede232d1dfd0972186e599dacb1265771ec45ad6ba31b", [["DALE: It worked!", "Go on, SODCALF!"]]]

@@ -26,16 +26,15 @@ impl GameDataSet {
             include_bytes!(concat!(env!("OUT_DIR"), "/city_invitations.json")),
         )?;
         let practice = self.journey_team(COACH).is_some();
-        // Each authored greeting names its exact map and opponent. The Fair
-        // is also a TOWN, and nearby routes can share a city's landmark.
+        // Each greeting names its exact street or building and opponent.
+        // The Fair is a TOWN too, and routes can share a city's landmark.
         for (name, mut questions) in cities {
             let name = name.as_str();
             let Some(room) = self.maps.get_mut(name) else {
                 continue;
             };
-            if name == FAIR
-                || (name != CLUB && room.attributes.environment.as_deref() != Some("TOWN"))
-            {
+            let in_town = matches!(room.attributes.environment.as_deref(), Some("TOWN" | "INDOOR"));
+            if name == FAIR || (!in_town && name != CLUB) {
                 continue;
             }
             let decline = format!("{name}SkipChallenge");
@@ -103,7 +102,7 @@ impl GameDataSet {
                 continue;
             }
             // Preserve the original object row, including its patrol and
-            // position. Only the sight distance changes on town streets.
+            // position. Only the sight distance changes.
             for row in &mut room.map_event_section_commands {
                 if row.command == "object_event"
                     && row.args.len() == 13

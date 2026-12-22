@@ -107,13 +107,13 @@ fn main() -> Result<()> {
     for (map, entries) in invitations {
         let mut room = BTreeMap::new();
         for (id, pages) in entries {
-            let text = pages
+            let words = pages
                 .iter()
                 .flat_map(|page| &page.lines)
-                .map(String::as_str)
-                .collect::<Vec<_>>()
-                .join(" ");
-            ensure!(greetings.insert(text), "duplicate city greeting for {map}/{id}");
+                .flat_map(|line| line.split_ascii_whitespace())
+                .map(str::to_ascii_lowercase)
+                .collect::<Vec<_>>();
+            ensure!(greetings.insert(words), "duplicate city greeting for {map}/{id}");
             room.insert(id, pages::compile(&pages)?);
         }
         questions.insert(map, room);
