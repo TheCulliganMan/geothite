@@ -33,6 +33,25 @@ impl GameDataSet {
             return Ok(());
         }
         let mut changed = false;
+        // Give the short, wide Capitol a real tree line and reopen the
+        // north walk. The granite flight joins the surviving western stairs.
+        let ridge = 2 * WIDTH + 19;
+        let steps = 7 * WIDTH + 19;
+        if matches("01", ["FLOOR"; 4])
+            && matches("0f", ["WALL"; 4])
+            && matches("05", ["LADDER"; 4])
+            && city.blocks[ridge..ridge + 4] == [0x8f, 0x90, 0x91, 0x92]
+            && city.blocks[ridge + WIDTH..ridge + WIDTH + 4] == [0x96, 0x97, 0x98, 0x99]
+            && city.blocks[steps - 1..steps + 4] == [0x05, 0x13, 0x13, 0x13, 0x07]
+            && city.events.warps.iter().any(|w| {
+                (w.x, w.y) == (40, 11) && w.target_map == "MN_ST_PAUL_CAPITOL_HALL"
+            })
+        {
+            city.blocks[ridge..ridge + 4].fill(0x01);
+            city.blocks[ridge + WIDTH..ridge + WIDTH + 4].fill(0x0f);
+            city.blocks[steps..steps + 2].fill(0x55);
+            changed = true;
+        }
         // The Exchange tower reaches the north street. The first slate
         // roof course east of it starts 36 px in, leaving a full 32 px lane.
         let lane = 14 * WIDTH + 17;

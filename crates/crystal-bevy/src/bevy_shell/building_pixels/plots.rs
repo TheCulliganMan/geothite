@@ -16,6 +16,7 @@ pub(super) enum Kind {
     Books,
     Station,
     Civic,
+    CapitolMall,
     Harbor,
     Inn,
     Fair,
@@ -348,6 +349,14 @@ pub(super) fn build(
         }
         let double = terrain(x + 1, y) == Some("DOOR");
         let (offset, width, height) = elevation(id, (x, y));
+        let height = if (id, x, y) == ("MnStPaul", 40, 11)
+            && get(38, 6) == Some(0x0f)
+            && warp.target_map == "MN_ST_PAUL_CAPITOL_HALL"
+        {
+            4
+        } else {
+            height
+        };
         let left = x - offset;
         let top = y + 1 - height;
         let split = matches!((id, x, y), ("MnR11C00R02", 51, 3) | ("MnR17C00R01", 45, 1));
@@ -403,6 +412,16 @@ pub(super) fn build(
         if get(x, y) == Some(first)
             && get(x + w - 1, y + h - 1) == Some(last)
             && (y..y + h).all(|ty| {
+                if kind == Kind::CapitolMall {
+                    return (x..x + w).all(|tx| {
+                        let expected = match (tx, ty) {
+                            (32..=35 | 42..=43, 14..=15) => "WALL",
+                            (36..=37, 14..=15) => "LADDER",
+                            _ => "FLOOR",
+                        };
+                        terrain(tx, ty) == Some(expected)
+                    });
+                }
                 let surface = match (kind, ty - y) {
                     (Kind::LiftBridge, 1 | 2) | (Kind::HeadwatersPost, 0) => "FLOOR",
                     (Kind::Crossing, 1 | 2) => "BRIDGE_NS_DECK",
@@ -429,6 +448,9 @@ pub(super) fn build(
         }
     };
     match id {
+        "MnStPaul" if get(40, 10) == Some(0xad) && get(40, 14) == Some(0x55) => {
+            add(32, 12, 12, 6, 1, 1, Kind::CapitolMall, -1, 96);
+        }
         "MnRochester" => add(10, 20, 4, 6, 5, 5, Kind::ClockTower, -1, 96),
         "MnR01C00R00" => add(44, 4, 6, 8, 0xb5, 0x8e, Kind::NelsonFarm, -1, 128),
         "MnMinneapolis" => {

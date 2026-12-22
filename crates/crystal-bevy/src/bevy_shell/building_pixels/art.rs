@@ -5,6 +5,7 @@ use super::nightlife::Fixtures;
 use super::plots::{Kind, Plot, facade_seed};
 
 mod backdrop;
+mod capitol;
 mod details;
 mod downtown;
 mod fair;
@@ -121,7 +122,7 @@ fn render(
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
         Station => (COPPER, [BRICK, IVORY][seed % 2]),
-        Civic => (COPPER, STONE),
+        Civic | CapitolMall => (COPPER, STONE),
         Fair => ([BERRY, COPPER, PLUM, CLAY][seed % 4], IVORY),
         Pavilion => ([BERRY, PLUM, PINE, LAKE][(w / 32) as usize % 4], IVORY),
         Stall => ([PINE, BERRY, PLUM, LAKE, CLAY][seed % 5], CEDAR),
@@ -186,6 +187,8 @@ fn render(
         && street.is_some_and(|s| s.map.map_name == "MnMinneapolis")
     {
         sprite.mill_row(plot.x / 2);
+    } else if plot.kind == CapitolMall {
+        sprite.capitol_mall();
     } else if plot.kind == ParkGate {
         sprite.park_gate(plot.x == 0);
     } else if let Some(front) = front {
