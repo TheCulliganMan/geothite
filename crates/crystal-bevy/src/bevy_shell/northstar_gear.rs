@@ -1,4 +1,4 @@
-//! Minnesota cards. A save remembers a landmark constant or route number,
+//! Minnesota cards. A save remembers a landmark, map or route key,
 //! never an atlas cursor whose meaning could change in a newer edition.
 #[path = "northstar_flight.rs"]
 pub(super) mod flight;
@@ -95,6 +95,7 @@ const TRAVEL_PIN: &str = "wMnTravelPin";
 fn pin_key(stop: &Stop) -> String {
     match stop.route {
         Some(n) => format!("R{n}"),
+        None if stop.fair.is_some() => "MnStateFairgrounds".into(),
         None => stop.landmark.constant.clone(),
     }
 }

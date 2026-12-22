@@ -642,6 +642,20 @@
       "MnInezPair": [["Bring two healthy", "pals for doubles."]]
     }
   },
+  "fair_gate_dialogue": {
+    "MnStPaul": {
+      "MN_ST_PAUL_SIGN_FAIRText": ["5af603dbb4fe1df78022cf01c92211e3497e5d8da0fd7e56f13851d037ba44ae", [["STATE FAIR GATE 5", "North to the fair."], ["QUIZ PAVILION", "Southwest in town."]]],
+      "MN_ST_PAUL_FAIR_GUARD_WESTText": ["b64c12abb33310aedf1c972a4798224c6ca6cbe68067d42367c096116095a932", [["Here for the fair?", "Walk right in!"], ["You can smell the", "corn from my post."]]],
+      "MN_ST_PAUL_FAIR_STEWARDText": ["5f64a2e36eb11cc0a68a8d134a2caadab916ec13e56064c1cf7fa9757c9ccd01", [["The quiz is here", "in ST. PAUL!"], ["Walk south. First", "door on the west."], ["For rides, head", "north to GATE 5."]]]
+    },
+    "MnStPaulFairInfoHouse": {
+      "MN_SPX_FAIRINFOHOUSE_HOSTText": ["2c47a8cadbd055782662346e04ef4a25def54a4c72c9e06da818fe7508c88d12", [["For the fair, go", "east, then north."], ["Look for GATE 5."], ["The garden stand", "is southeast."], ["The quiz is east", "of the stand."]]],
+      "MnStPaulFairInfoHouseDisplayText": ["477b9858e47354df52e2de4a44ea9931835b8164aa794cc66baf09fa30aef15e", [["ST. PAUL", "FAIR ANNEX"], ["STATE FAIR", "GATE 5 northeast."], ["Quiz here in town."]]]
+    },
+    "MnStateFairgrounds": {
+      "MnFairGroundsMapText": ["e3a4d2073c724d1f4eeb04d39a9afd88d7c57bd2f050c4cc55c46c3da579b4d2", [["GATE 5", "South to ST. PAUL."], ["EAST GATE", "East to ROUTE 5."], ["Open your JOURNAL", "for a passport."], ["Northwest", "GRANDSTAND"], ["Quiz and ring toss"], ["Northeast", "Food pavilion"], ["Southwest", "BARN, prize desk"], ["Southeast", "DAIRY, first aid"]]]
+    }
+  },
   "regional_talk": {
     "MnStPaulFairBreederBarn": {
       "MN_SPX_TRAINER_2Seen": ["9f3890100c43f90ff2bf5854dd4082103a2f7b636d2282d661bacaccbfe829e7", [["JUNE: I thought", "you were here to"], ["judge us! Here,", "hold this brush."]]]

@@ -119,15 +119,20 @@ fn main() -> Result<()> {
         questions.insert(map, room);
     }
     fs::write(out.join("city_invitations.json"), serde_json::to_vec(&questions)?)?;
-    let mut compiled = BTreeMap::new();
-    for (map, changes) in rooms {
-        let mut scripts = BTreeMap::new();
-        for (label, (original, pages)) in changes {
-            scripts.insert(label, (original, pages::compile(&pages)?));
+    let compile_talk = |name: &str, rooms: BTreeMap<String, Edits>| -> Result<()> {
+        let mut compiled = BTreeMap::new();
+        for (map, changes) in rooms {
+            let mut scripts = BTreeMap::new();
+            for (label, (original, pages)) in changes {
+                scripts.insert(label, (original, pages::compile(&pages)?));
+            }
+            compiled.insert(map, scripts);
         }
-        compiled.insert(map, scripts);
-    }
-    fs::write(out.join("talk.json"), serde_json::to_vec(&compiled)?)?;
+        fs::write(out.join(name), serde_json::to_vec(&compiled)?)?;
+        Ok(())
+    };
+    compile_talk("talk.json", rooms)?;
+    compile_talk("fair_gate.json", serde_json::from_value(story["fair_gate_dialogue"].clone())?)?;
     let npcs = root.join("planning/minnesota/npcs");
     let mut portraits = BTreeMap::new();
     for path in cast_sources::originals(&root)? {

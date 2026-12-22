@@ -12,15 +12,15 @@ const GLASS: Ink = [73, 196, 201];
 impl Canvas {
     pub(super) fn game(&mut self, game: Game, marks: &[bool]) {
         self.rect(0, 0, 160, 144, NIGHT);
-        if let Round::Guide { here, stop } = game.round {
+        if let Round::Guide { here, stop, gate_five } = game.round {
             let (name, destination, hint) = afterglow::STOPS[stop];
-            self.fair_map(here, destination);
+            self.fair_map(here, destination, gate_five);
             self.rect(0, 0, 160, 16, NAVY);
             self.label(5, 4, "FAIR MAP", PAPER);
             self.label(
                 109,
                 4,
-                &format!("{:02} / {:02}", stop + 1, afterglow::STOPS.len()),
+                &format!("{:02} / {:02}", stop + 1, afterglow::stop_count(gate_five)),
                 STRAW,
             );
             self.rect(0, 110, 160, 34, NIGHT);

@@ -12,6 +12,7 @@ use serde::Deserialize;
 mod homes;
 mod hq;
 mod projection;
+mod saint_paul;
 pub use homes::open_residential_aisles;
 pub use hq::headquarters;
 pub use projection::{Cell, Glyph, Interior, resolve};
@@ -217,6 +218,9 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/public-woodwork.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-depot.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-shops.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
         ] {
             let public: PublicRooms = serde_json::from_str(plan)?;

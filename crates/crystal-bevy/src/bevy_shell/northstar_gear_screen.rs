@@ -169,10 +169,20 @@ fn atlas(lcd: &mut Screen, shell: &BevyRuntimeShell, here: &Stop, trip: &Guide) 
         if let Some(n) = selected.route {
             let (a, b) = super::super::minnesota_atlas_routes::endpoints(n);
             lcd.labels.push(format!("Route {n}: {a} - {b}"));
+        } else if let Some(gates) = selected.fair {
+            if gates.st_paul {
+                lcd.labels.push("ST PAUL NORTH GATE".into());
+            }
+            if gates.route_5 {
+                lcd.labels.push("ROUTE 5 WEST GATE".into());
+            }
         }
         return Ok(());
     }
     art::map(lcd, stops, here, Some(selected), &trip.path, gear.pin);
+    if let Some(fair) = stops.iter().find(|stop| stop.fair.is_some()) {
+        art::fair_label(lcd, fair, fair.cursor == selected.cursor)?;
+    }
     // The western margins clear even the outer brackets of Routes 17 and 19.
     lcd.rect(1, 16, 44, 32, NIGHT);
     lcd.rect(2, 17, 42, 11, MINT);

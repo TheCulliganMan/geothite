@@ -6840,8 +6840,8 @@ fn render_playfield(
                     if let Some((art, classic)) = sheet {
                         let mut tile = match art.rooms.classic_drawing(source, source_x, source_y) {
                             Some((drawing, overhang)) => {
+                                tile_handle = drawing.texture.clone();
                                 if overhang {
-                                    tile_handle = drawing.texture.clone();
                                     room_overhang = Some((drawing.priority.clone(), 0));
                                 }
                                 drawing.transition.clone()
@@ -7001,8 +7001,8 @@ fn render_playfield(
                 } else if priority && !cleared && !short_grass && !cave_shelf {
                     let Some(handle) = source_art.and_then(|art| {
                         art.rooms
-                            .drawing(source, source_x, source_y)
-                            .map(|drawing| drawing.priority.clone())
+                            .classic_drawing(source, source_x, source_y)
+                            .map(|(drawing, _)| drawing.priority.clone())
                             .or_else(|| art.priority_tile_handle(block, sub_x, sub_y))
                     }) else {
                         record_visible_render_error(

@@ -5,9 +5,11 @@ use super::nightlife::Fixtures;
 use super::plots::{Kind, Plot, facade_seed};
 
 mod backdrop;
+mod capitol;
 mod details;
 mod downtown;
 mod fair;
+mod fair_gate;
 mod fronts;
 mod gardens;
 mod homes;
@@ -121,7 +123,8 @@ fn render(
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
         Station => (COPPER, [BRICK, IVORY][seed % 2]),
-        Civic => (COPPER, STONE),
+        Civic | CapitolMall => (COPPER, STONE),
+        FairEntrance | FairReturn | FairDirectory => (LAKE, IVORY),
         Fair => ([BERRY, COPPER, PLUM, CLAY][seed % 4], IVORY),
         Pavilion => ([BERRY, PLUM, PINE, LAKE][(w / 32) as usize % 4], IVORY),
         Stall => ([PINE, BERRY, PLUM, LAKE, CLAY][seed % 5], CEDAR),
@@ -186,6 +189,10 @@ fn render(
         && street.is_some_and(|s| s.map.map_name == "MnMinneapolis")
     {
         sprite.mill_row(plot.x / 2);
+    } else if plot.kind == CapitolMall {
+        sprite.capitol_mall();
+    } else if matches!(plot.kind, FairEntrance | FairReturn | FairDirectory) {
+        sprite.fair_gate();
     } else if plot.kind == ParkGate {
         sprite.park_gate(plot.x == 0);
     } else if let Some(front) = front {
@@ -204,6 +211,13 @@ fn render(
             sprite.neighborhood_posters();
         }
         sprite.forecourt();
+    }
+    if street.is_some()
+        && plot.height * 8 == h
+        && plot.kind != Beacon
+        && (plot.door >= 0 || matches!(plot.kind, Pavilion | House | Lodge | Hall))
+    {
+        sprite.wall_plantings(plot);
     }
     if !edges.is_empty() {
         sprite.paving(&edges);
@@ -288,6 +302,7 @@ mod tests {
     #[test]
     fn booth_art_follows_the_vendor_even_when_two_stands_share_a_seed() {
         let booth = Plot {
+            rear_inset: 0,
             kind: Kind::Stall,
             width: 8,
             height: 4,
@@ -320,6 +335,7 @@ mod tests {
     fn illuminated_threshold_follows_the_door_on_both_sides_of_the_street() {
         for (kind, door) in [(Kind::House, 24), (Kind::Shop, 40), (Kind::Books, 56)] {
             let plot = Plot {
+                rear_inset: 0,
                 kind,
                 width: 12,
                 height: 8,
@@ -348,6 +364,7 @@ mod tests {
     fn both_map_joins_match_the_complete_elevation_in_every_light() {
         for (kind, width, height, cut) in [(Kind::Beacon, 8, 20, 12), (Kind::Lodge, 12, 12, 8)] {
             let whole = Plot {
+                rear_inset: 0,
                 kind,
                 width,
                 height,

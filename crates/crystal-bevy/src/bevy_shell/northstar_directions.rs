@@ -3,7 +3,7 @@
 use std::collections::btree_map::Entry;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use super::minnesota_atlas_routes::{CONNECTIONS, Stop};
+use super::minnesota_atlas_routes::{CONNECTIONS, FairGates, Stop};
 use super::minnesota_town_map::TOWNS;
 
 pub(super) struct Guide {
@@ -46,6 +46,7 @@ enum Place {
     Town(usize),
     Road(usize),
     Preserve,
+    StateFair(FairGates),
 }
 
 impl Place {
@@ -57,6 +58,9 @@ impl Place {
         }
         if stop.landmark.constant == "LANDMARK_MN_BOUNDARY_SAFARI" {
             return Some(Self::Preserve);
+        }
+        if let Some(gates) = stop.fair {
+            return Some(Self::StateFair(gates));
         }
         TOWNS
             .iter()
@@ -73,8 +77,23 @@ impl Place {
             (Self::Preserve, Self::Town(i)) | (Self::Town(i), Self::Preserve) => {
                 TOWNS[i].0 == "BOUNDARY WATERS"
             }
-            _ => false,
+            _ => fair_gate(self, other).is_some(),
         }
+    }
+}
+
+fn fair_gate(from: Place, to: Place) -> Option<&'static str> {
+    use Place::{Road, StateFair, Town};
+    match (from, to) {
+        (Town(i), StateFair(g)) if g.st_paul && town(i) == "ST PAUL" => {
+            Some("NORTH GATE > STATE FAIR")
+        }
+        (StateFair(g), Town(i)) if g.st_paul && town(i) == "ST PAUL" => {
+            Some("SOUTH GATE > ST PAUL")
+        }
+        (Road(5), StateFair(g)) if g.route_5 => Some("R05 WEST > STATE FAIR"),
+        (StateFair(g), Road(5)) if g.route_5 => Some("EAST GATE > ROUTE 5"),
+        _ => None,
     }
 }
 
@@ -143,6 +162,10 @@ fn exits(places: &BTreeSet<Place>, here: Place) -> Vec<String> {
         if !here.touches(next) {
             continue;
         }
+        if let Some(gate) = fair_gate(here, next) {
+            rows.push(gate.into());
+            continue;
+        }
         rows.push(match (here, next) {
             (Town(i), Road(n)) => {
                 let (gate, other) = exit(n, i);
@@ -158,14 +181,22 @@ fn exits(places: &BTreeSet<Place>, here: Place) -> Vec<String> {
 }
 
 fn directions(chain: &[Place]) -> Vec<String> {
-    use Place::{Preserve, Road, Town};
+    use Place::{Preserve, Road, StateFair, Town};
     let mut rows = Vec::new();
     for (i, pair) in chain.windows(2).enumerate() {
+        if let Some(gate) = fair_gate(pair[0], pair[1]) {
+            rows.push(gate.into());
+            continue;
+        }
         match *pair {
-            [Road(n), Town(t)] if i == 0 => rows.push(format!("R{n:02} > {}", town(t))),
+            [Road(n), Town(t)] if i == 0 || matches!(chain[i - 1], StateFair(_)) => {
+                rows.push(format!("R{n:02} > {}", town(t)));
+            }
             [Town(t), Road(n)] => {
                 let (gate, other) = exit(n, t);
-                if i + 2 == chain.len() {
+                if matches!(chain.get(i + 2), Some(StateFair(_))) {
+                    rows.push(format!("R{n:02} {gate} AT {}", town(t)));
+                } else if i + 2 == chain.len() {
                     rows.push(format!("R{n:02} {gate} AT {}", town(t)));
                     rows.push(format!("TOWARD {other}"));
                 } else {
@@ -291,6 +322,10 @@ pub(super) fn guide(stops: &[Stop], here: usize, selected: usize) -> Option<Guid
             result.rows = rows;
         }
     } else {
+        // Do not route unrelated through trips across the midway.
+        if start.fair.is_none() && end.fair.is_none() {
+            places.retain(|p| !matches!(p, Place::StateFair(_)));
+        }
         // The optional border loop involves a ski transfer. Prefer walking
         // via Duluth for through trips, retaining the crossing for the Falls.
         let at_border = |p| {
@@ -342,6 +377,7 @@ mod tests {
         Stop {
             cursor,
             route,
+            fair: None,
             landmark: PokegearLandmark {
                 id: 100,
                 constant: "LANDMARK_MN_TWIN_CITIES".into(),
@@ -368,7 +404,31 @@ mod tests {
         let mut preserve = stop(200, "BOUNDARY PRESERVE", None);
         preserve.landmark.constant = "LANDMARK_MN_BOUNDARY_SAFARI".into();
         stops.push(preserve);
+        let mut fair = stop(201, "STATE FAIR", None);
+        fair.fair = Some(FairGates {
+            st_paul: true,
+            route_5: true,
+        });
+        stops.push(fair);
         stops
+    }
+
+    #[test]
+    fn state_fair_walks_use_the_installed_gate_in_each_direction() {
+        let mut stops = atlas();
+        let enter = guide(&stops, 4, 201).expect("St Paul to the fair");
+        assert_eq!(enter.path, [4, 201]);
+        assert_eq!(enter.rows, ["NORTH GATE > STATE FAIR"]);
+        let exits = guide(&stops, 201, 201).expect("fair gates");
+        assert_eq!(exits.rows, ["SOUTH GATE > ST PAUL", "EAST GATE > ROUTE 5"]);
+        let west = guide(&stops, 3, 201).expect("Minneapolis to the fair");
+        assert_eq!(west.rows, ["R05 N AT MINNEAPOLIS", "R05 WEST > STATE FAIR"]);
+        let east = guide(&stops, 201, 5).expect("fair to St Cloud");
+        assert_eq!(east.rows, ["EAST GATE > ROUTE 5", "R05 > ST CLOUD"]);
+        let gates = stops.iter_mut().find_map(|s| s.fair.as_mut()).expect("fair");
+        gates.st_paul = false;
+        let via_road = guide(&stops, 4, 201).expect("Route 5 only");
+        assert_eq!(via_road.path, [4, 104, 3, 105, 201]);
     }
 
     #[test]

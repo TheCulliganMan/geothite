@@ -16,11 +16,24 @@ mod glacier_home;
 mod mill_clinic;
 #[path = "prairie_gift.rs"]
 mod prairie_gift;
+#[path = "st_paul_fair_gate.rs"]
+mod st_paul_fair_gate;
+#[path = "st_paul_streets.rs"]
+mod st_paul_streets;
 
 impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
+        self.apply_minnesota_dialogue(include_bytes!(concat!(env!("OUT_DIR"), "/talk.json")))?;
+        self.materialize_glacier_home()?;
+        self.materialize_mill_clinic()?;
+        self.materialize_st_paul_streets()?;
+        self.materialize_prairie_gift()?;
+        self.materialize_city_challenges()
+    }
+
+    fn apply_minnesota_dialogue(&mut self, edits: &[u8]) -> Result<()> {
         let changes: BTreeMap<String, BTreeMap<String, (String, Value)>> =
-            serde_json::from_slice(include_bytes!(concat!(env!("OUT_DIR"), "/talk.json")))?;
+            serde_json::from_slice(edits)?;
         for (map, entries) in changes {
             let Some(room) = self.maps.get_mut(&map) else {
                 continue;
@@ -68,9 +81,6 @@ impl GameDataSet {
                 room.scripts.extend(scripts);
             }
         }
-        self.materialize_glacier_home()?;
-        self.materialize_mill_clinic()?;
-        self.materialize_prairie_gift()?;
-        self.materialize_city_challenges()
+        Ok(())
     }
 }

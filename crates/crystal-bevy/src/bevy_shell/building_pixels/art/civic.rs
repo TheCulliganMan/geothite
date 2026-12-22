@@ -3,7 +3,7 @@
 
 use super::super::{
     BEAM, BERRY, BRASS, BRICK, COPPER, GOLD, ICE, IVORY, LAKE, LIGHT, LINE, LIT, PINE, PLUM, Ramp,
-    SLATE, SNOW, STONE, Sprite,
+    SLATE, STONE, Sprite,
 };
 
 const GILT: Ramp = [LINE, BEAM, BRASS, GOLD, LIGHT | LIT];
@@ -49,110 +49,6 @@ impl Sprite {
             self.rect(c + dx, y - v, 1, 2 * v + 1, GOLD | LIT);
         }
         self.rect(c - 1, y - 1, 3, 3, LIGHT | LIT);
-    }
-
-    // A tall marble drum, a fluted cupola and a lantern with a gilded cap.
-    fn capitol(&mut self) {
-        let (w, h, c) = (self.w, self.h, self.w / 2);
-        self.roof = LAKE;
-        self.front(78);
-        self.hip_roof(44, 76, COPPER);
-        for x in [12, w - 13] {
-            self.finial(x, 24);
-            for dx in 0..15 {
-                let y = 30 + dx / 5;
-                let u = if x < c { x + dx } else { x - dx };
-                self.rect(u, y, 1, 10, LINE);
-                self.rect(u, y + 1, 1, 8, if dx < 8 { LAKE[2] } else { LAKE[1] });
-            }
-            self.north_star(if x < c { x + 6 } else { x - 6 }, 35, 3);
-            self.rect(x - 1, 39, 3, 5, LINE);
-            self.rect(x, 39, 1, 5, GOLD);
-            self.rect(x - 9, 46, 19, 31, LINE);
-            self.rect(x - 8, 47, 17, 29, STONE[3]);
-            self.courses(x - 11, 44, 23, &[LINE, LIGHT, STONE[2], BEAM]);
-            self.window(x - 5, 53, 11, 17, false);
-            self.courses(x - 8, 72, 17, &[STONE[1], STONE[4], STONE[2]]);
-        }
-        self.finial(c, 0);
-        self.rect(c - 6, 9, 13, 11, LINE);
-        for dx in [-5, 0, 5] {
-            self.rect(c + dx - 1, 9, 2, 10, STONE[3]);
-            self.rect(c + dx, 9, 1, 10, SNOW);
-        }
-        self.courses(c - 8, 8, 17, &[LINE, GOLD, BRASS, BEAM]);
-        for y in 0..31 {
-            let r = (34u32.pow(2) - (33 - y as u32).pow(2)).isqrt() as i32;
-            for dx in -r..=r {
-                let u = dx * 30 / r;
-                let ink = match u {
-                    -30 | 30 => LINE,
-                    _ if y == 0 => LINE,
-                    _ if y == 1 => GOLD,
-                    -29..=-24 | 12..=22 => STONE[2],
-                    -23..=-16 | 2..=11 => STONE[3],
-                    -15..=-7 => SNOW,
-                    -6..=1 => STONE[4],
-                    _ => STONE[1],
-                };
-                self.dot(c + dx, 19 + y, ink);
-                if (y == 14 || y == 24) && u.abs() < 29 {
-                    self.dot(c + dx, 19 + y, if u > 12 { STONE[1] } else { STONE[3] });
-                }
-            }
-            for rib in [-27, -20, -11, 0, 11, 20, 27] {
-                let x = c + rib * r / 30;
-                self.dot(x, 19 + y, STONE[1]);
-                self.dot(x - 1, 19 + y, if rib > 18 { STONE[3] } else { SNOW });
-            }
-        }
-        self.rect(c - 35, 49, 71, 29, LINE);
-        for dx in (-30..=30).step_by(10) {
-            self.window(c + dx - 3, 57, 7, 15, false);
-        }
-        for dx in (-35..=35).step_by(10) {
-            self.rect(c + dx - 1, 53, 4, 22, STONE[2]);
-            self.rect(c + dx - 1, 54, 2, 20, STONE[4]);
-            self.courses(c + dx - 2, 53, 6, &[LIGHT, STONE[2], BEAM]);
-        }
-        self.courses(c - 38, 49, 77, &[LINE, STONE[4], BRASS, BEAM]);
-        self.courses(c - 39, 74, 79, &[LINE, STONE[4], STONE[2], STONE[1]]);
-        self.courses(1, 78, w - 2, &[LINE, STONE[4], STONE[2], BEAM]);
-        for x in (4..w - 4).step_by(5) {
-            self.rect(x, 82, 3, 3, STONE[4]);
-            self.rect(x, 85, 3, 1, BEAM);
-        }
-        // Projecting portico, front steps and bronze urns.
-        let x = self.door;
-        self.rect(x - 33, h - 37, 67, 36, SLATE[1]);
-        for dx in [-30, -18, 18, 30] {
-            self.column(x + dx, h - 35, h - 7);
-        }
-        for dx in -38i32..=38 {
-            let top = h - 55 + dx.abs() / 2;
-            self.rect(x + dx, top, 1, h - 34 - top, LINE);
-            self.rect(x + dx, top + 1, 1, h - 36 - top, LAKE[1]);
-            self.courses(x + dx, top, 1, &[LINE, SNOW, STONE[3], BEAM]);
-        }
-        self.courses(x - 38, h - 36, 77, &[LINE, STONE[4], BRASS, BEAM]);
-        self.north_star(x, h - 42, 6);
-        for side in [-1, 1] {
-            for i in 0..10 {
-                let dx = x + side * (9 + i);
-                self.rect(dx, h - 42 + i / 3, 1, 2, BRASS);
-                self.dot(dx, h - 43 + i / 3, LIGHT);
-                if i % 3 == 0 {
-                    self.rect(dx, h - 44 + i / 3, 1, 2, GOLD);
-                    self.dot(dx + side, h - 44 + i / 3, LIGHT);
-                }
-            }
-        }
-        for i in 0..3 {
-            self.courses(x - 33 - i, h - 7 + i * 2, 67 + i * 2, &[STONE[4], STONE[1]]);
-        }
-        for x in [5, w - 7, w - 31] {
-            self.planter(x, h - 3);
-        }
     }
 
     // A glazed natural-history hall with a backlit sauropod fossil.

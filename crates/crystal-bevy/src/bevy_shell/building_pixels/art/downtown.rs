@@ -19,6 +19,32 @@ impl Sprite {
             || self.is_site("MN_DULUTH_X_READINGHALL_1F")
         {
             self.library(eave);
+        } else if self.is_site("MN_SPX_SUMMIT_PRESS_HOUSE") {
+            // The press occupies the full four-square elevation, including
+            // the two courses above the old shopfront. Hang a folded paper
+            // below the gable and leave the print room window exposed.
+            self.slope(6, eave);
+            self.chimney(self.w - 12);
+            self.cross_gable(self.door, 0, eave, 21);
+            self.motif(
+                self.door - 8,
+                eave - 18,
+                &[
+                    "  ooooooooooooo  ",
+                    "  o++++++++++#o  ",
+                    "  o+oooooooo+#o  ",
+                    "ooo++++++++++#o  ",
+                    "o#o+....+...+#o  ",
+                    "o#o+.==.+++++#o  ",
+                    "o#o+....+...+#o  ",
+                    "o#o++++++++++#o  ",
+                    "o#o+...+....+#o  ",
+                    "o#o++++++++++#o  ",
+                    " o###########o   ",
+                    "  ooooooooooo    ",
+                ],
+                [LINE, SLATE[1], BRASS, STONE[3], LIGHT | LIT],
+            );
         } else if self.is_site("MN_MINNEAPOLIS_ARTS_STUDIO")
             || self.is_site("MN_MINNEAPOLIS_PATTERN_STUDIO")
             || self.is_site("MN_MINNEAPOLIS_PRINT_SHOP")

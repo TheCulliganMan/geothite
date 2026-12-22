@@ -15,7 +15,7 @@ fn project((x, y): (i16, i16)) -> (i32, i32) {
 }
 
 impl Canvas {
-    pub(super) fn fair_map(&mut self, here: (i16, i16), there: (i16, i16)) {
+    pub(super) fn fair_map(&mut self, here: (i16, i16), there: (i16, i16), gate_five: bool) {
         self.rect(0, 16, 160, 94, NAVY);
         self.rect(2, 17, 124, 92, PAPER);
         self.rect(4, 18, 120, 90, PINE);
@@ -28,6 +28,10 @@ impl Canvas {
             self.rect(x - 1, y - 5, 2, 1, MINT);
         }
         self.guide_streets();
+        if gate_five {
+            self.guide_block(92, 64, 2, 6, OCHRE);
+            self.guide_block(92, 70, 2, 2, PAPER);
+        }
         self.guide_venues();
         self.rect(20, 22, 5, 5, BLUE);
         self.rect(21, 23, 3, 3, MINT);

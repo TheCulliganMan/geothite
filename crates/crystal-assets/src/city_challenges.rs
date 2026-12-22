@@ -172,7 +172,7 @@ impl GameDataSet {
     }
 }
 
-// The south and east edges are walls except for the road at y=64..65.
+// The east road and St. Paul's south gate both arrive inside the plaza.
 // The two perpendicular lanes seal the west and north sides of the plaza.
 // Neither trainer sees the landing or the first steps away from it.
 fn east_gate(room: &mut MapModule) {

@@ -9544,6 +9544,7 @@ fn initialize_bevy_runtime_shell(
         ambient_tileset_animation_schedule: Vec::new(),
         battle_lcd_animation_active: false,
         asset_root,
+        minnesota_atlas: minnesota_atlas_routes::walking_stops(runtime.data()),
         runtime,
         shell,
         latest_rtc_sample: None,
@@ -9763,9 +9764,6 @@ fn initialize_bevy_runtime_shell(
         pokegear_return_start_menu_cursor: None,
         pokegear_cursor: 0,
         northstar_gear: northstar_gear::Gear::default(),
-        minnesota_atlas: minnesota_atlas_routes::stops(
-            &initial_snapshot.presentation.pokegear_landmarks,
-        ),
         pokegear_map_animation_frame: 0,
         pokegear_phone_cursor: 0,
         pokegear_phone_scroll: 0,

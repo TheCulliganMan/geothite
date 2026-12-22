@@ -39,7 +39,8 @@ struct Room {
 
 struct Cell {
     original: u16,
-    drawings: [usize; 4],
+    drawings: Option<[usize; 4]>,
+    classic: [usize; 4],
     overhang: Option<[usize; 2]>,
     #[cfg(any(test, feature = "voxel-view"))]
     base: u16,
@@ -186,7 +187,8 @@ impl Room {
             });
             Some(Cell {
                 original,
-                drawings: mapped,
+                drawings: Some(mapped),
+                classic: mapped,
                 overhang: None,
                 #[cfg(any(test, feature = "voxel-view"))]
                 base: original,
@@ -235,7 +237,13 @@ impl Room {
             .cells
             .iter()
             .flatten()
+            .filter(|cell| !cell.classic_only())
             .find_map(|cell| plain_plank(&cell.glyphs()));
+        let classic_plank = interior
+            .cells
+            .iter()
+            .flatten()
+            .find_map(|cell| plain_plank(&cell.classic().glyphs()));
         let cells = interior
             .cells
             .into_iter()
@@ -254,21 +262,33 @@ impl Room {
                         return None;
                     }
                 }
-                let glyphs = cell.glyphs();
-                let edge = plank.as_ref().and_then(|plank| plank_edge(&glyphs, plank));
-                let mut cache = |q: usize, glyph: Glyph| {
+                let mut cache = |q: usize, glyph: Glyph, edge: Option<[u8; 3]>| {
                     let edge = if q >= 2 { edge } else { None };
                     *ids.entry((glyph, edge)).or_insert_with(|| {
                         drawings.push(Drawing::new(glyph, edge, art, slots[q], images));
                         drawings.len() - 1
                     })
                 };
+                let mut draw = |glyphs: [Glyph; 4], plank: &Option<Glyph>| {
+                    let edge = plank.as_ref().and_then(|wood| plank_edge(&glyphs, wood));
+                    (std::array::from_fn(|q| cache(q, glyphs[q], edge)), edge)
+                };
+                let classic = cell.classic();
+                let (flat, edge) = draw(classic.glyphs(), &classic_plank);
+                let base = if cell.classic_only() {
+                    None
+                } else if cell.has_finish() || plank != classic_plank {
+                    Some(draw(cell.glyphs(), &plank).0)
+                } else {
+                    Some(flat)
+                };
                 Some(Cell {
                     original,
-                    drawings: std::array::from_fn(|q| cache(q, glyphs[q])),
-                    overhang: cell
+                    drawings: base,
+                    classic: flat,
+                    overhang: classic
                         .overhang()
-                        .map(|[left, right]| [cache(2, left), cache(3, right)]),
+                        .map(|[left, right]| [cache(2, left, edge), cache(3, right, edge)]),
                     #[cfg(any(test, feature = "voxel-view"))]
                     base: cell.block,
                     #[cfg(any(test, feature = "voxel-view"))]
@@ -393,7 +413,7 @@ impl Cache {
     ) -> Option<&Drawing> {
         let (room, cell) = self.cell(source, x, y)?;
         room.drawings
-            .get(cell.drawings[y as usize % 2 * 2 + x as usize % 2])
+            .get(cell.drawings?[y as usize % 2 * 2 + x as usize % 2])
     }
 
     pub(super) fn classic_drawing(
@@ -409,7 +429,7 @@ impl Cache {
         {
             return Some((&room.drawings[overhang[q - 2]], true));
         }
-        Some((&room.drawings[cell.drawings[q]], false))
+        Some((&room.drawings[cell.classic[q]], false))
     }
 
     #[cfg(any(test, feature = "voxel-view"))]
@@ -421,6 +441,7 @@ impl Cache {
         tile: &mut VisualTileSource,
     ) {
         if let Some((room, cell)) = self.cell(source, x, y)
+            && cell.drawings.is_some()
             && let Some(sheet) = &room.sheet
         {
             tile.tileset_id = Arc::clone(sheet);

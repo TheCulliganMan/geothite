@@ -74,17 +74,17 @@ fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     press(&mut c, Left);
     assert!(entries(&c)?.contains(">WINONA"));
     assert!(entries(&c)?.contains("CLOCK [MAP] PHONE RADIO"));
-    assert!(entries(&c)?.contains("ALL 01/40"));
+    assert!(entries(&c)?.contains("ALL 01/41"));
     assert!(entries(&c)?.contains("A EXITS"));
     card(&c, &s, "here")?;
     press(&mut c, A);
     assert!(entries(&c)?.contains("R01 W > ROCHESTER"));
     press(&mut c, B);
     press(&mut c, Select);
-    assert!(entries(&c)?.contains("PLACES 01/20"));
+    assert!(entries(&c)?.contains("PLACES 01/21"));
     press(&mut c, Up);
     assert!(entries(&c)?.contains(">ROCHESTER"));
-    assert!(entries(&c)?.contains("PLACES 02/20"));
+    assert!(entries(&c)?.contains("PLACES 02/21"));
     card(&c, &s, "places")?;
     press(&mut c, Select);
     assert!(entries(&c)?.contains("ROADS 02/20"));
@@ -191,13 +191,13 @@ fn atlas_pins_and_clock_reminders_follow_the_real_controller() -> Result<()> {
     press(&mut c, B);
     press(&mut c, Select);
     press(&mut c, Start);
-    assert!(entries(&c)?.contains("PLACES 01/20"));
+    assert!(entries(&c)?.contains("PLACES 01/21"));
     press(&mut c, Select);
     assert!(entries(&c)?.contains("ROADS 01/20"));
     press(&mut c, Start);
     let here = entries(&c)?;
     assert!(
-        here.contains("ALL 01/40"),
+        here.contains("ALL 01/41"),
         "jump must reveal the current stop"
     );
     assert!(!here.contains("Start:"), "no pin to return to");
@@ -339,7 +339,7 @@ fn physical_confirm_does_not_double_pin_and_all_stops_render() -> Result<()> {
     keys.release(KeyCode::KeyZ);
     apply_visible_pokegear_card_controls(&keys, &mut c.shell, true);
     press(&mut c, B);
-    assert_eq!(c.shell.minnesota_atlas.len(), 40);
+    assert_eq!(c.shell.minnesota_atlas.len(), 41);
     for i in 0..c.shell.minnesota_atlas.len() {
         c.shell.pokegear_cursor = c.shell.minnesota_atlas[i].cursor;
         card(&c, &s, "")?;

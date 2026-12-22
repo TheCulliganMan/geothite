@@ -16,6 +16,10 @@ pub(super) enum Kind {
     Books,
     Station,
     Civic,
+    CapitolMall,
+    FairEntrance,
+    FairReturn,
+    FairDirectory,
     Harbor,
     Inn,
     Fair,
@@ -59,6 +63,8 @@ pub(super) struct Plot {
     // Drawing coordinates in pixels, including the off-map part of split sprites.
     pub(super) full_height: i32,
     pub(super) crop: i32,
+    // Width of the open northeast corner in the first 32px course, in 8px tiles.
+    pub(super) rear_inset: i32,
     pub(super) door: i32,
     pub(super) double: bool,
     pub(super) seed: usize,
@@ -91,6 +97,14 @@ impl Plot {
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        // Only the ticket windows extend south of the marquee. Keep the
+        // passage and the surrounding street on the scrolling map layer.
+        if self.kind == Kind::FairEntrance && y >= self.y + 4 {
+            return matches!(x - self.x, 4..=7 | 12..=15);
+        }
+        if y < self.y + 4 && x >= self.x + self.width - self.rear_inset {
+            return false;
+        }
         self.kind != Kind::Stall
             || y >= self.y + 2
             || x < self.x + 2
@@ -245,10 +259,10 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
             (5, 11)
             | (17, 13)
             | (17, 25)
+            | (25, 19)
             | (11, 9)
             | (11, 13)
             | (21, 19)
-            | (59, 17)
             | (5, 39)
             | (11, 63)
             | (45, 61),
@@ -343,16 +357,35 @@ pub(super) fn build(
         }
         let double = terrain(x + 1, y) == Some("DOOR");
         let (offset, width, height) = elevation(id, (x, y));
+        let height = if (id, x, y) == ("MnStPaul", 40, 11)
+            && get(38, 6) == Some(0x0f)
+            && warp.target_map == "MN_ST_PAUL_CAPITOL_HALL"
+        {
+            4
+        } else {
+            height
+        };
         let left = x - offset;
         let top = y + 1 - height;
         let split = matches!((id, x, y), ("MnR11C00R02", 51, 3) | ("MnR17C00R01", 45, 1));
         if top < 0 && !split {
             continue;
         }
+        let rear_inset = if (id, x, y) == ("MnStPaul", 32, 39)
+            && warp.target_map == "MN_SPX_LOWERTOWN_EXCHANGE"
+            && terrain(34, 28) == Some("FLOOR")
+        {
+            6
+        } else {
+            0
+        };
         // Reject a changed footprint as a unit. This also skips the companion
         // floor warps, caves and the headbutt trees behind the log cabins.
         let fits = (top.max(0)..=y).all(|ty| {
             (left..left + width).all(|tx| {
+                if ty < top + 2 && tx >= left + width - rear_inset {
+                    return terrain(tx, ty) == Some("FLOOR");
+                }
                 let entrance = ty == y && (tx == x || double && tx == x + 1);
                 terrain(tx, ty) == Some(if entrance { "DOOR" } else { "WALL" })
             })
@@ -372,6 +405,7 @@ pub(super) fn build(
             height: height.min(y + 1) * 2,
             full_height: height * 16,
             crop: (-top).max(0) * 16,
+            rear_inset: rear_inset * 2,
             door: offset * 16 + if double { 16 } else { 8 },
             double,
             seed,
@@ -386,13 +420,22 @@ pub(super) fn build(
         if get(x, y) == Some(first)
             && get(x + w - 1, y + h - 1) == Some(last)
             && (y..y + h).all(|ty| {
-                let surface = match (kind, ty - y) {
-                    (Kind::LiftBridge, 1 | 2) | (Kind::HeadwatersPost, 0) => "FLOOR",
-                    (Kind::Crossing, 1 | 2) => "BRIDGE_NS_DECK",
-                    (Kind::Crossing, _) => "WATER",
-                    _ => "WALL",
-                };
-                (x..x + w).all(|tx| terrain(tx, ty) == Some(surface))
+                (x..x + w).all(|tx| {
+                    let surface = match (kind, tx - x, ty - y) {
+                        (Kind::FairEntrance, 4..=5, 0..=1)
+                        | (Kind::FairReturn, 2..=3, _) => "LADDER",
+                        (Kind::FairEntrance, 4..=5 | 8..=9, 2..=3) => "FLOOR",
+                        (Kind::CapitolMall, 0..=3 | 10..=11, 2..=3) => "WALL",
+                        (Kind::CapitolMall, 4..=5, 2..=3) => "LADDER",
+                        (Kind::CapitolMall, _, _)
+                        | (Kind::LiftBridge, _, 1 | 2)
+                        | (Kind::HeadwatersPost, _, 0) => "FLOOR",
+                        (Kind::Crossing, _, 1 | 2) => "BRIDGE_NS_DECK",
+                        (Kind::Crossing, _, _) => "WATER",
+                        _ => "WALL",
+                    };
+                    terrain(tx, ty) == Some(surface)
+                })
             })
         {
             plots.push(Plot {
@@ -402,6 +445,7 @@ pub(super) fn build(
                 height: h * 2,
                 full_height,
                 crop: 0,
+                rear_inset: 0,
                 door,
                 double: false,
                 seed: 0,
@@ -410,7 +454,24 @@ pub(super) fn build(
             });
         }
     };
+    let gate = |x, y, target: &str| {
+        [x, x + 1].iter().all(|&lane| {
+            map.events.warps.iter().any(|warp| {
+                (warp.x, warp.y) == (lane, y) && warp.target_map == target
+            })
+        })
+    };
+    if id == "MnStPaul" && gate(28, 1, "MN_STATE_FAIRGROUNDS") {
+        add(24, 0, 10, 4, 0x13, 0x01, Kind::FairEntrance, -1, 64);
+    }
+    if id == "MnStateFairgrounds" && gate(92, 70, "MN_ST_PAUL") {
+        add(90, 70, 6, 2, 5, 5, Kind::FairReturn, -1, 32);
+        add(94, 66, 2, 2, 5, 5, Kind::FairDirectory, -1, 32);
+    }
     match id {
+        "MnStPaul" if get(40, 10) == Some(0xad) && get(40, 14) == Some(0x55) => {
+            add(32, 12, 12, 6, 1, 1, Kind::CapitolMall, -1, 96);
+        }
         "MnRochester" => add(10, 20, 4, 6, 5, 5, Kind::ClockTower, -1, 96),
         "MnR01C00R00" => add(44, 4, 6, 8, 0xb5, 0x8e, Kind::NelsonFarm, -1, 128),
         "MnMinneapolis" => {
@@ -521,6 +582,7 @@ pub(super) fn build(
                 height: 4,
                 full_height: 32,
                 crop: 0,
+                rear_inset: 0,
                 door: -1,
                 double: false,
                 seed: (x / 8 + y / 3) as usize,
@@ -552,6 +614,7 @@ mod tests {
             height: height * 2,
             full_height: height * 16,
             crop: 0,
+            rear_inset: 0,
             double: false,
             snow: false,
             seed: super::facade_seed(destination),

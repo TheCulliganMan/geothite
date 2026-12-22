@@ -215,6 +215,7 @@ mod tests {
             full_height: 64,
             door: 24,
             crop: 0,
+            rear_inset: 0,
             double: false,
             seed: facade_seed("MN_GRAND_MARAIS_MART"),
             snow: false,

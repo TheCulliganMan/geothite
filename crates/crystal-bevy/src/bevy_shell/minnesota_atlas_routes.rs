@@ -2,6 +2,8 @@
 //! Crystal's seven-bit caught-location ID. Cursor indices are presentation-only.
 use std::collections::{BTreeMap, BTreeSet};
 
+use crystal_assets::GameDataSet;
+
 use super::minnesota_town_map;
 use crate::core::models::display_metadata::{PokegearLandmark, PokegearLandmarksPayload};
 
@@ -92,6 +94,13 @@ pub(super) struct Stop {
     pub(super) cursor: usize,
     pub(super) landmark: PokegearLandmark,
     pub(super) route: Option<usize>,
+    pub(super) fair: Option<FairGates>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct FairGates {
+    pub(super) st_paul: bool,
+    pub(super) route_5: bool,
 }
 
 pub(super) fn endpoints(number: usize) -> (&'static str, &'static str) {
@@ -133,7 +142,38 @@ fn add(
         cursor,
         landmark,
         route,
+        fair: (route.is_none() && name == "STATE FAIR").then_some(FairGates::default()),
     });
+}
+
+// The landmark catalog alone cannot tell us which gates are walkable.
+// In particular, older editions only have the Route 5 side entrance.
+pub(super) fn walking_stops(data: &GameDataSet) -> Vec<Stop> {
+    let mut atlas = stops(&data.pokegear_landmarks);
+    if let Some(gates) = atlas.iter_mut().find_map(|s| s.fair.as_mut())
+        && let Some(grounds) = data.maps.get("MnStateFairgrounds")
+    {
+        let has_warp = |map: &str, target: &str| {
+            data.maps.get(map).is_some_and(|m| {
+                m.events
+                    .warps
+                    .iter()
+                    .any(|w| w.target_map_constant == target)
+            })
+        };
+        gates.st_paul = has_warp("MnStPaul", "MN_STATE_FAIRGROUNDS")
+            && has_warp("MnStateFairgrounds", "MN_ST_PAUL");
+        gates.route_5 = grounds.attributes.connections.iter().any(|exit| {
+            exit.direction == "east"
+                && exit.target_map.starts_with("MnR05C")
+                && data.maps.get(&exit.target_map).is_some_and(|road| {
+                    road.attributes.connections.iter().any(|entry| {
+                        entry.direction == "west" && entry.target_map == "MnStateFairgrounds"
+                    })
+                })
+        });
+    }
+    atlas
 }
 
 pub(super) fn stops(catalog: &PokegearLandmarksPayload) -> Vec<Stop> {
@@ -199,6 +239,29 @@ pub(super) fn stops(catalog: &PokegearLandmarksPayload) -> Vec<Stop> {
             );
         }
         town(b, &mut stops, &mut seen);
+        // The grounds, St Paul and Route 4 share a caught location. Keep
+        // that metadata intact and allocate a separate walking cursor.
+        if TOWN_MAPS[b] == "MnStPaul"
+            && let Some(&index) = catalog
+                .map_to_landmark
+                .get("MnStateFairgrounds")
+                .and_then(|id| catalog_indices.get(id.as_str()))
+        {
+            let cursor = if seen.contains(&index) {
+                catalog.landmarks.len() + CONNECTIONS.len()
+            } else {
+                index
+            };
+            add(
+                &mut stops,
+                &mut seen,
+                cursor,
+                &catalog.landmarks[index],
+                "STATE FAIR",
+                minnesota_town_map::STATE_FAIR,
+                None,
+            );
+        }
     }
     for (map, id) in &catalog.map_to_landmark {
         if !map.starts_with("Mn") || map.contains("Review") || map.contains("Gallery") {
@@ -225,14 +288,23 @@ pub(super) fn stops(catalog: &PokegearLandmarksPayload) -> Vec<Stop> {
 }
 
 pub(super) fn player_cursor(stops: &[Stop], map: &str, constant: &str) -> Option<usize> {
+    if matches!(
+        map,
+        "MnStateFairgrounds" | "MnFairGrandstand" | "MnFairBarn" | "MnFairDairy"
+    ) {
+        if let Some(fair) = stops.iter().find(|s| s.fair.is_some()) {
+            return Some(fair.cursor);
+        }
+        if constant == "LANDMARK_MN_TWIN_CITIES"
+            && let Some(road) = stops.iter().find(|s| s.route == Some(5))
+        {
+            return Some(road.cursor);
+        }
+    }
     // Some branch maps borrow a town's caught-location ID even though the
     // entrance is on a different road. Keep dedicated landmarks in older
     // packs, and fall back to the catalog if the feeder road is absent.
     let branch = match (map, constant) {
-        (
-            "MnStateFairgrounds" | "MnFairGrandstand" | "MnFairBarn" | "MnFairDairy",
-            "LANDMARK_MN_TWIN_CITIES",
-        ) => Some(5),
         (map, "LANDMARK_MN_RIVER_BLUFFS") if map.starts_with("MnMississippiUpstreamWoods") => {
             Some(5)
         }
@@ -301,12 +373,24 @@ mod tests {
             map_to_landmark: BTreeMap::from([
                 ("MnStPaul".into(), landmark.constant.clone()),
                 ("MnR04C00R00".into(), landmark.constant.clone()),
+                ("MnStateFairgrounds".into(), landmark.constant.clone()),
             ]),
         };
         let stops = stops(&catalog);
         let road = player_cursor(&stops, "MnR04C00R00", &landmark.constant).expect("road");
         let town = player_cursor(&stops, "MnStPaulGym", &landmark.constant).expect("town");
         assert_ne!(road, town);
+        let fair = stops.iter().find(|s| s.fair.is_some()).expect("fair");
+        assert_ne!(fair.cursor, town);
+        assert_ne!(fair.cursor, road);
+        assert_eq!(fair.landmark.id, landmark.id);
+        for map in ["MnStateFairgrounds", "MnFairGrandstand", "MnFairBarn", "MnFairDairy"] {
+            assert_eq!(player_cursor(&stops, map, &landmark.constant), Some(fair.cursor));
+        }
+        assert_eq!(
+            player_cursor(&stops, "MnStPaulFairQuizPavilion", &landmark.constant),
+            Some(town)
+        );
         assert_eq!(
             stops
                 .iter()
@@ -412,6 +496,10 @@ mod tests {
             assert!(previous.is_none_or(|old| old < index));
             previous = Some(index);
         }
-        assert_eq!(distinct.len(), 39);
+        let grounds = "MnStateFairgrounds";
+        let fair = player_cursor(&stops, grounds, &catalog.map_to_landmark[grounds])
+            .expect("fairgrounds cursor");
+        assert!(distinct.insert(fair));
+        assert_eq!(distinct.len(), 40);
     }
 }

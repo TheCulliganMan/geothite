@@ -2,7 +2,8 @@
 //! steps around each live door stay clear, even on a four-square house.
 
 use super::{
-    BEAM, BERRY, BRASS, CEDAR, GOLD, ICE, IVORY, Kind, LIGHT, LINE, PINE, PORCH, Ramp, SNOW, Sprite,
+    BEAM, BERRY, BRASS, CEDAR, GOLD, ICE, IVORY, Kind, LIGHT, LINE, PINE, PORCH, Plot, Ramp, SNOW,
+    STONE, Sprite, WALL,
 };
 
 const LEAVES: Ramp = [0x183642, 0x175143, 0x337748, 0x6ab347, 0xbdde63];
@@ -23,6 +24,46 @@ const CROWN: &[&str] = &[
 ];
 
 impl Sprite {
+    // A recessed roof can expose several WALL squares to the street texture.
+    // Work behind the final silhouette, before filling narrow gaps with paving.
+    // Both CLEAR and the fallback street have zero relief at this point.
+    pub(super) fn wall_plantings(&mut self, plot: Plot) {
+        self.depth = WALL;
+        for y in (0..self.h).step_by(16) {
+            for x in (0..self.w).step_by(16) {
+                let door = self.door >= 0
+                    && y == self.h - 16
+                    && (x + 8 - self.door).abs() <= if self.double { 8 } else { 0 };
+                if door || !plot.covers(plot.x + x / 8, plot.y + y / 8) {
+                    continue;
+                }
+                let start = (y * self.w + x) as usize;
+                let stride = self.w as usize;
+                let offset = |i: usize| start + i / 16 * stride + i % 16;
+                // Leave tight gable notches alone. Count only up to the point
+                // where the building already owns most of this square.
+                if (0..256).filter(|&i| self.pixels[offset(i)] >> 26 != 0).nth(128).is_some() {
+                    continue;
+                }
+                let original: [_; 256] = std::array::from_fn(|i| self.pixels[offset(i)]);
+                let cap = if self.snow { SNOW } else { STONE[4] };
+                let leaves = if self.snow { FROST } else { LEAVES };
+                let phase = (x / 16 + y / 16 + (self.seed % 3) as i32) % 3;
+                self.courses(
+                    x, y + 10, 16,
+                    &[LINE, cap, STONE[2], STONE[3], STONE[1], LINE],
+                );
+                self.rect(x + 4 + phase * 3, y + 12, 1, 3, STONE[1]);
+                self.motif(x + phase % 2, y + phase, CROWN, leaves);
+                for (i, ink) in original.into_iter().enumerate() {
+                    if ink >> 26 != 0 {
+                        self.pixels[offset(i)] = ink;
+                    }
+                }
+            }
+        }
+    }
+
     pub(super) fn forecourt(&mut self) {
         if self.w < 64 || self.h <= 32 {
             return;

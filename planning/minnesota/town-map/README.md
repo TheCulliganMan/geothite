@@ -7,7 +7,15 @@ so the route and its town keep independent names and positions. Stepping
 through the map follows the main journey first, then the side roads. A selected
 road displays its destination, and the terminal map lists both endpoints.
 
-The atlas is authored in
+State Fair follows St Paul in the Pokégear's ALL and PLACES lists. The
+fairgrounds, barn, dairy and grandstand share one marker and travel pin.
+St Paul and Route 4 keep separate markers even though all three stops use the
+same caught-location ID. The walking guide draws the north gate from St Paul
+and the west entrance from Route 5 when the loaded maps have the corresponding
+return links. A marker shows where to walk. It grants no badge or Fly access.
+
+The Pokégear card uses `northstar_gear_art.rs` for its terrain, connections,
+gate icon and selection brackets. The standalone Town Map is authored in
 `crates/crystal-bevy/src/bevy_shell/minnesota_town_map.rs` as a native 20×18
 Johto tilemap. It reads the original Town Map sheet and palette from the loaded
 external pack through the production paletted renderer. There is no replacement
@@ -23,10 +31,6 @@ all 19 world-plan location anchors; the verified current parent contains 16
 installed towns, and only those 16 receive selectable Fly destinations. Regional cursor
 navigation traverses the actual regional index list instead of incrementing
 through intervening Johto landmark IDs. Johto/Kanto retain their existing maps.
-
-The discarded schematic and every native review pass are retained in ignored
-`planning/minnesota/renders/town-map-v01/`. The user clarified that the map must
-use the actual Johto **tiles**; only the tile-based revision is implemented.
 
 ## Local verification
 

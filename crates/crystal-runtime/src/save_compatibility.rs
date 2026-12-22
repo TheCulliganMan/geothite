@@ -37,6 +37,7 @@ mod northstar_friend_save_migration;
 
 #[path = "northstar_current_save_migration.rs"]
 mod northstar_current_save_migration;
+pub(crate) use northstar_current_save_migration::restore_craft_house_landing;
 
 #[path = "northstar_treasure_save_migration.rs"]
 mod northstar_treasure_save_migration;

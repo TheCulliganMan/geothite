@@ -93,6 +93,10 @@ impl CrystalRuntime {
         data.materialize_clinic_rescue()?;
         if modpack.id().split('+').any(|part| part == "northstar-echoes-v1") {
             data.materialize_minnesota_talk()?;
+            // Earlier releases still gate Routes 4 and 5 separately by badge.
+            if modpack.id().split('+').any(|part| part == "northstar-open-public-roads-v1") {
+                data.materialize_st_paul_fair_gate()?;
+            }
             data.materialize_field_invitations()?;
         }
         data.materialize_ryan_challenge()?;
@@ -4563,6 +4567,8 @@ impl CrystalRuntime {
     }
 
     pub(crate) fn restore_validated_partners(&self, mut state: GameState) -> Result<GameState> {
+        crate::save_compatibility::restore_craft_house_landing(self.data(), &mut state);
+        self.data().restore_st_paul_fair_gate(&mut state);
         crate::save_compatibility::restore_portabeau(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;
         if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {

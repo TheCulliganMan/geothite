@@ -1035,8 +1035,9 @@ species can learn them.
 
 ## Northstar Afterglow
 
-Take Route 5 north from Minneapolis, then turn west at the woodland fork.
-The East Gate opens onto a long avenue. Look for red checks at the Midway,
+Walk north through **Gate 5** in St. Paul's Fair Annex. From Minneapolis,
+take Route 5 north, then turn west at the woodland fork for the East Gate.
+Both gates open onto the same plaza. Look for red checks at the Midway,
 warm brick along Food Row, wooden boards at the Barn and blue diamonds
 around Dairy. The compass arrows are part of the pavement. Walk right over
 them. Follow the lane west of the Grandstand into **Star Garden**, or
@@ -1044,7 +1045,7 @@ circle around the far end of Food Row to **Lemonade Lookout**. Read the
 sign in each clearing for a clue to a souvenir.
 
 **Start → Journal** opens the Fair Passport on the grounds and in all three
-halls. **Up** opens the pocket map. Cycle its eleven stops with the arrows or A.
+halls. **Up** opens the pocket map. Cycle its stops with the arrows or A.
 Mint marks your position, or the hall door if you're inside. Red marks your
 destination. **Down** from the passport opens Midway Games.
 
@@ -1131,8 +1132,8 @@ done
 
 ## Northstar Grandstand
 
-The State Fair is west of the woodland fork on Route 5, north of
-Minneapolis. The State Fair buildings in St. Paul are a separate stop.
+The State Fair has two exits on the southeast plaza. Walk south through
+Gate 5 to the St. Paul Fair Annex or east to Route 5.
 At the fair, **Start → Journal** opens your Fair Passport. Left and
 Right still reach the usual pages.
 

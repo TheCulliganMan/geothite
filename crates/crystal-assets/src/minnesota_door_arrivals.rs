@@ -2,6 +2,7 @@
 
 use anyhow::Result;
 use crystal_core::state::GameState;
+use crystal_core::systems::fair_food::FAIR_MAP;
 use crystal_core::world::collision::{self, permissions};
 use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::movement::{self, PlayerMovementState};
@@ -20,6 +21,15 @@ impl GameDataSet {
         let trigger = &transition.trigger;
         let destination = &transition.destination;
         let authored = PlayerMovementState::new(destination.tile);
+        // The northbound Gate 5 lane continues into the open plaza. Face
+        // away from the return pad, as on the southbound walk back to town.
+        if trigger.map_name == "MnStPaul"
+            && destination.map_name == FAIR_MAP
+            && trigger.permission == permissions::LADDER
+            && matches!((destination.tile.x, destination.tile.y), (92 | 93, 69))
+        {
+            return Ok(PlayerMovementState { facing: Direction::Up, ..authored });
+        }
         let approach = match trigger.permission {
             permissions::DOOR | permissions::DOOR_79 => Some(Direction::Up),
             permission => collision::directional_warp_facing(permission),
