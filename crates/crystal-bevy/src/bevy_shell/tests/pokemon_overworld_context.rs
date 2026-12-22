@@ -255,22 +255,24 @@ fn pokemon_overworld_context_canvas_scaled(
     images: &Assets<Image>,
     divisor: u32,
 ) -> image::RgbaImage {
-    let mut query = world.query::<(&Sprite, &Transform, Option<&Visibility>)>();
+    let mut query =
+        world.query::<(&Sprite, &Transform, &bevy::sprite::Anchor, Option<&Visibility>)>();
     let mut sprites = query
         .iter(world)
-        .filter(|(_, _, visibility)| !matches!(visibility, Some(Visibility::Hidden)))
+        .filter(|(_, _, _, visibility)| !matches!(visibility, Some(Visibility::Hidden)))
         .collect::<Vec<_>>();
     sprites.sort_by(|a, b| a.1.translation.z.total_cmp(&b.1.translation.z));
     let mut canvas = image::RgbaImage::new(
         PLAYFIELD_WIDTH as u32 / divisor,
         PLAYFIELD_HEIGHT as u32 / divisor,
     );
-    for (sprite, transform, _) in sprites {
+    for (sprite, transform, anchor, _) in sprites {
         let Some(size) = sprite.custom_size else {
             continue;
         };
-        let left = transform.translation.x - size.x / 2.0 - PLAYFIELD_LEFT;
-        let top = PLAYFIELD_TOP - transform.translation.y - size.y / 2.0;
+        let center = transform.translation.truncate() - anchor.as_vec() * size;
+        let left = center.x - size.x / 2.0 - PLAYFIELD_LEFT;
+        let top = PLAYFIELD_TOP - center.y - size.y / 2.0;
         if left >= PLAYFIELD_WIDTH
             || top >= PLAYFIELD_HEIGHT
             || left + size.x <= 0.0
