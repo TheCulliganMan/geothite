@@ -172,6 +172,8 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 3
   touch-action: none;
 }
 .pin.exit { transform: translate(-50%, -50%); }
+.overview .minor-door { width: 12px; height: 12px; }
+.overview .minor-door .badge { width: 8px; height: 8px; font-size: 0; border-width: 1px; box-shadow: none; }
 .badge {
   flex: none;
   display: grid;
