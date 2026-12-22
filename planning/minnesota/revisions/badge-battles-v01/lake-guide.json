@@ -7,10 +7,10 @@
       ["I paddle my canoe", "in the dark pools."]
     ],
     "after": [
-      ["Follow the pale", "sand to SIVREN."],
-      ["I paddle my canoe", "in the dark pools."],
-      ["My REEDRAFT drains", "BANKMAW's HP."],
-      ["East of town, try", "the grass by day."]
+      ["GUIDE: SIVREN's a", "WATER expert!"],
+      ["GRASS hits BANKMAW", "extra hard."],
+      ["Try REEDRAFT just", "north of town on"],
+      ["ROUTE 7 by day."]
     ]
   },
   {
@@ -18,8 +18,11 @@
     "label": "MnBrainerdGymGuideAfterBadgeText",
     "before": null,
     "after": [
-      ["The ranger wants", "to see that badge."],
-      ["She's out by the", "fishing pier."]
+      ["GUIDE: LAKE BADGE!"],
+      ["GRASS hits WATER", "hard. But beware"],
+      ["of BUG moves!"],
+      ["The ranger at the", "fishing pier"],
+      ["asked to see any", "new winners."]
     ]
   },
   {
@@ -27,8 +30,9 @@
     "label": "MnBrainerdGymGuideAfterReportText",
     "before": null,
     "after": [
-      ["Take the north", "road out of town."],
-      ["The sign says", "LEECH LAKE TRAIL."]
+      ["GUIDE: Even WATER", "teams have gaps."],
+      ["A FLYING move hits", "both TORROUT"],
+      ["and HATCHRUSH", "hard!"]
     ]
   }
 ]

@@ -248,7 +248,7 @@ fn keepsakes_field_line_controls_album_topics_and_map() -> Result<()> {
     press(&mut c, A);
     check(&mut c, "prints", "FIRST IMPRESSIONS")?;
     press(&mut c, Right);
-    check(&mut c, "first", "LEFT BOOT")?;
+    check(&mut c, "first", "BEFORE I LEFT")?;
     press(&mut c, B);
     press(&mut c, Left);
     assert!(keepsakes_phone::active(&c.shell).is_none());

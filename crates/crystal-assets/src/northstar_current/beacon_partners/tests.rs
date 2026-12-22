@@ -107,7 +107,7 @@ fn intake_identifies_iver_at_the_rope_even_without_the_clinic_call() -> Result<(
     }
     let fallback = printed_text(intake, "MnLifeOldText")?;
     assert!(
-        fallback.contains("IVER:") && fallback.contains("boot"),
+        fallback.contains("IVER:") && fallback.contains("coat") && fallback.contains("step"),
         "{fallback}"
     );
     let after = printed_text(intake, "MnArcIntakeAfterText")?;

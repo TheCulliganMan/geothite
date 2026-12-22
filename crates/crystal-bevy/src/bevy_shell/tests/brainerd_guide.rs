@@ -163,33 +163,31 @@ fn badge_battles_brainerd_guide_pages_follow_the_lake_journey() {
             5,
             &[],
             "MnBrainerdGymGuideText",
-            &[
-                "lorla", "west", "bravel", "east", "both", "north", "sivren", "canoe",
-            ],
+            &["sivren", "water", "grass", "bankmaw", "reedraft", "route 7"],
         ),
         (
             5,
             &["EVENT_MN_GYM_6_TRAINER_1_DEFEATED"],
             "MnBrainerdShoreEastText",
-            &["bravel", "east"],
+            &["bankmaw", "ground", "electric", "grass"],
         ),
         (
             5,
             &["EVENT_MN_GYM_6_TRAINER_2_DEFEATED"],
             "MnBrainerdShoreWestText",
-            &["lorla", "west"],
+            &["torrout", "rain", "water"],
         ),
         (
             6,
             &["EVENT_MN_GYM_6_DEFEATED"],
             "MnBrainerdGymGuideAfterBadgeText",
-            &["ranger", "badge", "fishing pier"],
+            &["ranger", "fishing pier", "badge", "grass", "bug"],
         ),
         (
             6,
             &["EVENT_MN_GYM_6_DEFEATED", "EVENT_MN_BRAINERD_REPORT"],
             "MnBrainerdGymGuideAfterReportText",
-            &["north", "leech lake trail"],
+            &["flying", "torrout", "hatchrush"],
         ),
         (
             8,
@@ -199,7 +197,7 @@ fn badge_battles_brainerd_guide_pages_follow_the_lake_journey() {
                 "EVENT_MN_LEAGUE_CHAMPION",
             ],
             "MnBrainerdGymCircuitIntroText",
-            &["leader", "need"],
+            &["paddarray", "ground", "rematches"],
         ),
     ];
     for (badges, events, label, required_details) in scenarios {

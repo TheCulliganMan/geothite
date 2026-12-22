@@ -78,14 +78,14 @@
     },
     "MnBoundaryIntake": {
       "MnArcIntakeCrewText": [
-        ["IVY: Can he walk?"],
-        ["FINN: Take an arm."],
-        ["Your foot on mine.", "That's it."],
-        ["One more step."]
+        ["FINN: Lean on me,", "IVER. Easy!"],
+        ["IVER: How can I", "pay you back?"],
+        ["FINN: Just keep", "talking."]
       ],
       "MnFlowFinnRestoredText": [
-        ["FINN: He's fine.", "Wants his boot."],
-        ["I think I'm", "standing on it."]
+        ["FINN: IVER's all", "right."],
+        ["Now he wants to", "hear the tape."],
+        ["He's sure he gave", "the signal first."]
       ]
     },
     "MnBoundaryWatersSurveyShelter": {
@@ -293,9 +293,10 @@
         ["In his bedtime", "story voice."]
       ],
       "MnBlueSeraNumbersText": [
-        ["SERA: A and B."],
-        ["I held my breath", "so long waiting"],
-        ["for that B."]
+        ["SERA: FINN called", "me. He read 12A."],
+        ["IVY read 12B."],
+        ["Two answers!"],
+        ["I could breathe", "again."]
       ]
     },
     "MnIronDrillCore": {
@@ -358,9 +359,10 @@
         ["A hand goes up on", "the bottom step."]
       ],
       "MnBlueIverText": [
-        ["FINN: Found", "IVER's boot."],
-        ["ELLIS has his", "voice on tape."],
-        ["Ask at ELLIS's", "MINNEAPOLIS home."]
+        ["FINN: IVER's out!"],
+        ["You can hear him", "on ELLIS's tape."],
+        ["Ask ELLIS at his", "place in"],
+        ["MINNEAPOLIS."]
       ]
     },
     "MnStCloudStation": {

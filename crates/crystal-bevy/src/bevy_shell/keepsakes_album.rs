@@ -22,8 +22,8 @@ pub(super) const MEMORIES: &[Memory] = &[
     Memory {
         scene: 0,
         label: "MnWHomeIntroText",
-        title: "LEFT BOOT",
-        caption: "Mom knots it twice. She knows me.",
+        title: "BEFORE I LEFT",
+        caption: "Mom called me down with news from the river.",
         flag: "EVENT_MN_HOME_INTRO",
     },
     Memory {
@@ -65,7 +65,7 @@ pub(super) const MEMORIES: &[Memory] = &[
         scene: 5,
         label: "MnSPCourierSeenText",
         title: "LAST FREIGHT",
-        caption: "Mina could tell a train by its brakes.",
+        caption: "The train was ready. The pump stayed put.",
         flag: "EVENT_MN_COURIER_DEFEATED",
     },
     Memory {
@@ -100,7 +100,7 @@ pub(super) const MEMORIES: &[Memory] = &[
         scene: 9,
         label: "MnArcIntakeSeenText",
         title: "UNDER THE GRATE",
-        caption: "In the dark, two knocks came up through my feet.",
+        caption: "In the dark, two knocks rang up the ladder.",
         flag: "EVENT_MN_SURVEY_RESTORED",
     },
     Memory {
@@ -137,8 +137,8 @@ const FAIR_PHOTOS: &[Memory] = &[
     Memory {
         scene: 16,
         label: "MnFairFolkPerformerText",
-        title: "TWO STEPS",
-        caption: "She counted us in with the heel of her boot.",
+        title: "TWO TAPS",
+        caption: "She counted us in with two taps of her bow.",
         flag: "EVENT_MN_FAIR_FIDDLE",
     },
     Memory {
@@ -169,7 +169,7 @@ const AFTERGLOW: &[Memory] = &[
         scene: 20,
         label: "MnGlowSkyText",
         title: "ABOVE THE FAIR",
-        caption: "The whole city fit between my feet.",
+        caption: "The whole city fit in the curve of the wheel.",
         flag: "EVENT_MN_FAIR_SKY",
     },
     Memory {

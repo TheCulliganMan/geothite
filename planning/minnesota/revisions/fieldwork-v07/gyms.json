@@ -3,13 +3,9 @@
   "dialogue": {
     "MnStPaulGym": {
       "MnStPaulGymGuideText": [
-        ["GUIDE: You need", "two votes to face"],
-        ["BRANNIC. The first", "vote picks who he"],
-        ["sends out first."],
-        ["Left lift to the", "archive. BELVA"],
-        ["backs BUG/STEEL."],
-        ["Right lift to the", "workshop. ORVEN"],
-        ["backs ICE/STEEL."]
+        ["GUIDE: BRANNIC's a", "STEEL expert."],
+        ["Both his openers", "hate FIRE!"],
+        ["Save a GROUND move", "for TROLLURE."]
       ],
       "MN_GYM_4_TRAINER_1AfterText": [
         ["BELVA: I drew you", "winning my vote."],
@@ -25,14 +21,14 @@
         ["both ICE and", "STEEL."]
       ],
       "MnStPaulGymProgressArchiveText": [
-        ["GUIDE: BELVA voted", "first. BUG/STEEL"],
-        ["opens the match.", "Take the right"],
-        ["lift to ORVEN for", "the second vote."]
+        ["GUIDE: PATCHEBEE", "leads this time."],
+        ["BUG and STEEL!"],
+        ["One good FIRE move", "hits both types."]
       ],
       "MnStPaulGymProgressWorkshopText": [
-        ["GUIDE: ORVEN voted", "first. ICE/STEEL"],
-        ["opens the match.", "Take the left lift"],
-        ["to BELVA for the", "second vote."]
+        ["GUIDE: SKATUFF up", "first!"],
+        ["ICE and STEEL are", "both weak to FIRE."],
+        ["Let it melt!"]
       ],
       "MnStPaulGymLeaderSeenText": [
         ["BRANNIC: Order!"],
@@ -73,7 +69,7 @@
         ["YODELOON waits.", "Play the call?"]
       ],
       "MnFloatWrongText": [
-        ["A webbed foot", "splashes you."],
+        ["A splash soaks", "you!"],
         ["Start with the", "last sound you"],
         ["heard on the east", "buoy. Try again!"]
       ],

@@ -20,7 +20,7 @@ pub(in crate::bevy_shell) fn signature(species: &str) -> (Habit, &'static str) {
     use Habit::*;
     match species {
         "POUCHID" => (Dance, "FOLDS ITS POUCH SHUT"),
-        "SLIPPERINA" => (Dance, "TRIES A TOE TURN"),
+        "SLIPPERINA" => (Dance, "SPINS IN A CIRCLE"),
         "CYPRIELLE" => (Dance, "BOWS AFTER A WALTZ"),
         "CINDORE" => (Heat, "BANKS A TINY EMBER"),
         "PELLETOR" => (Heat, "FIRES A RED PELLET"),
@@ -198,7 +198,7 @@ pub(in crate::bevy_shell) fn signature(species: &str) -> (Habit, &'static str) {
         "RIMEPELT" => (Heat, "MELTS A RING OF FROST"),
         "BOREALYNX" => (Heat, "WARMS A BED OF NEEDLES"),
         "KENSIGARD" => (Dig, "TRACES A RUNE IN STONE"),
-        "MUDNIP" => (Dig, "DABS MUD ON YOUR SHOE"),
+        "MUDNIP" => (Dig, "DIGS A TINY CANAL"),
         "BANKMAW" => (Dig, "SHAPES A BANK OF CLAY"),
         "BURRBUD" => (Play, "CLINGS TO YOUR CUFF"),
         "BURROOT" => (Play, "PLANTS BURRS IN A ROW"),

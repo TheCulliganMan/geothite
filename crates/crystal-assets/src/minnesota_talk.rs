@@ -2,7 +2,7 @@
 //! script unless its map, label and original native text all match.
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
@@ -24,7 +24,7 @@ impl GameDataSet {
                 continue;
             };
             let mut scripts = BTreeMap::new();
-            for (label, (expected, revised)) in entries {
+            for (label, (expected, mut revised)) in entries {
                 let Some(original) = room.scripts.get(&label) else {
                     continue;
                 };
@@ -41,6 +41,17 @@ impl GameDataSet {
                 }
                 if format!("{:x}", hash.finalize()) != expected {
                     continue;
+                }
+                // Partner scenes start with a speaker prefix and a native nickname.
+                // Keep the verified pack's variable and its empty-prefix sentinel.
+                if let Some(name) = original.get(1).filter(|op| op["command"] == "text_ram") {
+                    let lines = revised.as_array_mut().context("compiled dialogue")?;
+                    ensure!(
+                        lines[0]["args"][0].as_str().is_some_and(|s| s.ends_with("{name}\"")),
+                        "missing partner name in {map}/{label}"
+                    );
+                    lines[0] = original[0].clone();
+                    lines.insert(1, name.clone());
                 }
                 if self.map_scripts.get(&label) == Some(original) {
                     self.map_scripts.insert(label.clone(), revised.clone());

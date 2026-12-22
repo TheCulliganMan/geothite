@@ -432,7 +432,7 @@ fn journal_opens_the_earned_print_and_tracks_practice() {
     for (button, needle) in [
         (A, "1 OF 2 WINS"),
         (Right, "+ LENA"),
-        (Down, "ONE MUDDY BOOT"),
+        (Down, "RIVER SHELLS"),
         (Down, "UNDEVELOPED"),
         (Right, "GYM CIRCUIT"),
     ] {

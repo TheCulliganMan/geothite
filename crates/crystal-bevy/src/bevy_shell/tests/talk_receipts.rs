@@ -73,17 +73,39 @@ fn revised_talk_in_current_pack() {
             break;
         }
     }
-    let changes: BTreeMap<String, BTreeMap<String, (String, Vec<Vec<String>>)>> =
+    type Dialogue = BTreeMap<String, BTreeMap<String, (String, Vec<Vec<String>>)>>;
+    let changes: Dialogue =
         serde_json::from_str(include_str!("../../../../../planning/minnesota/talk.json")).unwrap();
+    let mut story: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../../planning/minnesota/story.json"))
+            .expect("Northstar story");
+    let regional: Dialogue =
+        serde_json::from_value(story["regional_talk"].take()).expect("regional dialogue");
     let mut checked = 0;
-    for (map, entries) in changes {
+    for (map, entries) in changes.into_iter().chain(regional) {
         for (label, (_, pages)) in entries {
             let body = &r.data().maps[&map].script_text_bodies[&label];
-            let actual: Vec<_> = body
-                .commands
-                .iter()
-                .filter_map(|c| c.args.first().map(|s| s.trim_matches('"')))
-                .collect();
+            let mut actual = Vec::<String>::new();
+            for command in &body.commands {
+                let Some(arg) = command.args.first() else {
+                    continue;
+                };
+                if command.command == "text_ram" {
+                    let variable = if label.starts_with("MnAssistLadder") {
+                        "VAR_MN_PARTNER_LADDER"
+                    } else {
+                        "VAR_MN_PARTNER_ROPE"
+                    };
+                    assert_eq!(arg, variable, "{map}/{label}");
+                    let prefix = actual.last_mut().expect("partner name follows a text prefix");
+                    if prefix.as_str() == "@" {
+                        prefix.clear();
+                    }
+                    prefix.push_str("{name}");
+                } else {
+                    actual.push(arg.trim_matches('"').to_owned());
+                }
+            }
             assert_eq!(
                 actual,
                 pages.into_iter().flatten().collect::<Vec<_>>(),

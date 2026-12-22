@@ -254,8 +254,8 @@ pub(super) fn radio_closed(flags: &BTreeSet<String>) -> bool {
     flags.contains("EVENT_MN_DRILL_STOPPED") || flags.contains(RESTORED)
 }
 
-pub(super) fn radio(flags: &BTreeSet<String>) -> [&'static str; 4] {
-    if flags.contains("EVENT_MN_SERA_RADIO_REPORTED") {
+pub(super) fn radio(flags: &BTreeSet<String>) -> (&'static str, [&'static str; 4]) {
+    let clues = if flags.contains("EVENT_MN_SERA_RADIO_REPORTED") {
         [
             "THE CLERK WARNED NELL.",
             "SERA HEARD HER REPLY.",
@@ -283,21 +283,25 @@ pub(super) fn radio(flags: &BTreeSet<String>) -> [&'static str; 4] {
             "THE CLERK INSIDE. THEY",
             "WILL WARN NELL.",
         ]
-    } else if flags.contains("EVENT_MN_REED_STPAUL_DEFEATED") {
+    } else if flags.contains("EVENT_MN_DEEP_BORE_MANIFEST_READ") {
         [
             "STAND WITH SERA WEST OF",
-            "ST. CLOUD STATION. THE",
-            "CLERK WILL WARN NELL",
-            "ABOUT THE JAMMED LIFT.",
+            "ST. CLOUD STATION. SHE",
+            "NEEDS THE RADIO TO REACH",
+            "THE MINE.",
         ]
     } else {
-        [
-            "FIRST FACE REED AT",
-            "ST. PAUL'S UNION DEPOT.",
-            "THEN FIND SERA WEST OF",
-            "ST. CLOUD STATION.",
-        ]
-    }
+        return (
+            "STATION RADIO",
+            [
+                "THE STATION IN ST. CLOUD",
+                "HAS A RADIO. THE CLERK",
+                "CAN SEND MESSAGES TO",
+                "THE IRON RANGE.",
+            ],
+        );
+    };
+    ("SERA'S WARNING", clues)
 }
 
 type TripPage = fn(&BTreeSet<String>, &str) -> Trip;
@@ -547,7 +551,7 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_PRAIRIE_SAND") {
         [
-            "IN MANKATO, FIND KIT'S",
+            "IN MANKATO, FIND THE",
             "LAB WEST OF THE GARDEN.",
             "WATER THE TRAY LEFT OF",
             "THE FRONT DOOR.",
@@ -561,10 +565,10 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else if !has("EVENT_MN_PRAIRIE_STUDY") {
         [
-            "KIT MIXED UP THE TAGS.",
-            "GO TO THE MANKATO LAB.",
-            "TELL KIT WHICH FLOWER",
-            "LIKES DRY GROUND.",
+            "COMPARE THE PLANT TAGS",
+            "IN MANKATO'S LAB. WHICH",
+            "FLOWER LIKES DRY GROUND?",
+            "TELL THE LAB TUTOR.",
         ]
     } else if !has("EVENT_MN_PRAIRIE_SEED") {
         [
@@ -572,6 +576,13 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
             "SEED. KIT IS KEEPING IT",
             "FOR YOU AT THE LAB IN",
             "MANKATO.",
+        ]
+    } else if !has(RESTORED) && !has("EVENT_MN_LIGHTHOUSE_SIGNAL") {
+        [
+            "THE DITCH IS STILL DRY.",
+            "KIT CAN KEEP THE ROOTS",
+            "DAMP. RETURN TO MANKATO",
+            "WHEN THE WATER RISES.",
         ]
     } else if !has(RESTORED) {
         [
@@ -583,14 +594,14 @@ fn garden(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     } else if !has("EVENT_MN_PRAIRIE_BLOOM") {
         [
             "THE DITCH IS WET AGAIN.",
-            "CHECK THE SIGN SOUTH OF",
-            "MANKATO'S PRAIRIE LAB.",
+            "CHECK THE SIGN SOUTHEAST",
+            "OF THE MANKATO LAB.",
             "PLANT BOTH POTS.",
         ]
     } else if !has("EVENT_MN_PRAIRIE_STONE") {
         [
             "FREE AN ITEM SLOT. CHECK",
-            "THE SIGN SOUTH OF THE",
+            "THE SIGN SOUTHEAST OF",
             "MANKATO LAB TO PICK UP",
             "YOUR SUN STONE.",
         ]
@@ -619,8 +630,8 @@ fn loon(flags: &BTreeSet<String>, pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_LOON_NORTH") {
         [
-            "ASK ELLE AT LEECH LAKE",
-            "PIER. TAKE A CANOE TO",
+            "AT LEECH LAKE PIER, ASK",
+            "ABOUT LOOBIT. CANOE TO",
             "THE FAR NORTH BANK.",
             "LISTEN TO LOOBIT.",
         ]
@@ -635,8 +646,8 @@ fn loon(flags: &BTreeSet<String>, pack: &str) -> Trip {
         [
             "YOU HEARD TWO CRIES.",
             "HOW MANY LOOBIT? TELL",
-            "ELLE AT THE PIER ON",
-            "LEECH LAKE.",
+            "THE LISTENER ON LEECH",
+            "LAKE PIER.",
         ]
     } else if !has("EVENT_MN_LOON_CHARM") {
         [
@@ -670,7 +681,7 @@ fn mill(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
     let clues = if !has("EVENT_MN_MILL_WEST") {
         [
-            "ASK MIRI AT THE GRAND",
+            "ASK AT THE GRAND",
             "RAPIDS DEPOT ABOUT THE",
             "BELL. GO WEST THEN NORTH",
             "PAST THE CENTER.",
@@ -680,14 +691,14 @@ fn mill(flags: &BTreeSet<String>, _pack: &str) -> Trip {
             "FROM GRAND RAPIDS DEPOT",
             "GO EAST, THEN NORTH.",
             "LOOK FOR TRACKS NEAR",
-            "MIRI'S FLOUR SACK.",
+            "THE FLOUR SACK.",
         ]
     } else if !has("EVENT_MN_MILL_BELL") {
         [
             "FLOUR ON THE ROPE AND",
             "TRACKS BY THE SACK.",
-            "TELL MIRI AT THE DEPOT",
-            "WHO RINGS THE BELL.",
+            "TELL THE WOMAN BY THE",
+            "DEPOT WHO RINGS IT.",
         ]
     } else if !has("EVENT_MN_MILL_COAT") {
         [
@@ -733,6 +744,11 @@ fn mill(flags: &BTreeSet<String>, _pack: &str) -> Trip {
 
 fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     let has = |flag: &str| flags.contains(flag);
+    let met = has("EVENT_MN_CASEY_HILL")
+        || has("EVENT_MN_CASEY_PIER")
+        || has("EVENT_MN_CASEY_HORN")
+        || has(TITLE)
+        || has("EVENT_MN_ELY_CHEER");
     let clues = if has("EVENT_MN_ELY_CHEER") {
         [
             "ELY CHEERED FOR YOU!",
@@ -749,7 +765,11 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else if has(RESTORED) || has("EVENT_MN_CASEY_HORN") {
         [
-            "CASEY'S NEXT STOP IS",
+            if met {
+                "CASEY'S NEXT STOP IS"
+            } else {
+                "LOOK FOR THE RUNNER AT"
+            },
             "THE LEAGUE IN ELY.",
             "BRING ALL EIGHT BADGES",
             "AFTER THE WATER RETURNS.",
@@ -757,17 +777,17 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
     } else if has("EVENT_MN_GYM_7_DEFEATED") {
         if has("EVENT_MN_GRAND_MARAIS_SIGNAL") {
             [
-                "THE LIGHT IS ON! JOIN",
-                "CASEY AT THE HARBOR IN",
-                "GRAND MARAIS. WHISTLE",
-                "BACK TO THE BOAT.",
+                "THE LIGHT IS ON! LISTEN",
+                "FOR A WHISTLE BY THE",
+                "HARBOR IN GRAND MARAIS.",
+                "WHO'S CALLING BACK?",
             ]
         } else {
             [
-                "ASK GALE AT THE GRAND",
-                "MARAIS FIELD STATION.",
-                "FIX THE LIGHT AND MEET",
-                "CASEY AT THE HARBOR.",
+                "THE GRAND MARAIS HARBOR",
+                "LIGHT IS OUT. ASK AT",
+                "THE FIELD STATION, THEN",
+                "CHECK THE HARBOR.",
             ]
         }
     } else if has("EVENT_MN_CASEY_PIER") {
@@ -779,10 +799,10 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else if has("EVENT_MN_GYM_4_DEFEATED") {
         [
-            "CASEY NEEDS A HAND WITH",
-            "A LINE. FIND THE PIER",
-            "BY THE RANGER IN",
-            "BRAINERD.",
+            "A RUNNER IS DOWN AT THE",
+            "BRAINERD FISHING PIER.",
+            "LOOK FOR THE DOCK LINE",
+            "NEAR THE RANGER.",
         ]
     } else if has("EVENT_MN_CASEY_HILL") {
         [
@@ -793,10 +813,10 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
         ]
     } else {
         [
-            "BEFORE BADGE FOUR, JOIN",
-            "CASEY AND GREYTAG ON",
-            "THE HILL BY THE COACH",
-            "IN MANKATO.",
+            "BEFORE BADGE FOUR, LOOK",
+            "FOR A PAIR OF RUNNERS",
+            "ON THE HILL BY THE",
+            "COACH IN MANKATO.",
         ]
     };
     Trip {
@@ -810,7 +830,11 @@ fn casey(flags: &BTreeSet<String>, _pack: &str) -> Trip {
             Town("MANKATO")
         },
         view: Stars,
-        title: "CASEY ON THE ROAD",
+        title: if met {
+            "CASEY ON THE ROAD"
+        } else {
+            "ON THE ROAD"
+        },
         flag: Some("EVENT_MN_ELY_CHEER"),
         clues,
     }
@@ -827,10 +851,10 @@ fn derby(flags: &BTreeSet<String>, pack: &str) -> Trip {
         ]
     } else if !has("EVENT_MN_LAKE_DERBY") {
         [
-            "TALK TO DOT ON THE DOCK",
-            "AT MILLE LACS BEFORE",
-            "YOU CAST. DOT COUNTS",
-            "BITES, EVEN LOST FISH.",
+            "TALK TO THE DERBY HOST",
+            "ON THE MILLE LACS DOCK",
+            "BEFORE YOU CAST. EVERY",
+            "BITE COUNTS.",
         ]
     } else if !has("EVENT_MN_LAKE_KEYPOUT") {
         [
