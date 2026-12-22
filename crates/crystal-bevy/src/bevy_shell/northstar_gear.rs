@@ -161,9 +161,10 @@ fn guide(shell: &BevyRuntimeShell, destination: usize) -> Result<Guide> {
     )
     .context("unknown Minnesota stop")?;
     if shell.northstar_gear.reading_guide() || shell.pokegear_page == PokegearPage::Clock {
-        let flags = &shell.shell.session().state().flags;
-        northstar_directions::add_rail(&mut trip, &shell.minnesota_atlas, |flag| {
-            flags.is_event_flag_set(flag).unwrap_or(false)
+        let state = shell.shell.session().state();
+        let home_trip = shell.shell.runtime().data().union_depot_accepts_town_visit(state);
+        northstar_directions::add_rail(&mut trip, &shell.minnesota_atlas, home_trip, |flag| {
+            state.flags.is_event_flag_set(flag).unwrap_or(false)
         });
     }
     Ok(trip)

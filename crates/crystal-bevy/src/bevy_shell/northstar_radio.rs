@@ -242,11 +242,8 @@ fn glacier(r: &Report<'_>) -> Program {
         ];
     }
     let has = |flag: &str| r.events.contains(flag);
-    let service = if has("EVENT_MN_COURIER_DEFEATED") {
-        "GLACIER LINE IS RUNNING. FREE FARES TO STATIONS YOU'VE VISITED. STEP INSIDE EACH HALL."
-    } else {
-        "TRAINS ON HOLD. UNION DEPOT IN ST. PAUL REPORTS A FREIGHT DELAY."
-    };
+    let service =
+        "FREE RIDE HOME TO WINONA FROM ST. PAUL! FOR OTHER STOPS, VISIT THE STATION FIRST.";
     let post = if has("EVENT_MN_LAST_POST_DELIVERED") {
         "A LETTER FOR OUR LISTENERS. MA GOT ALL FIVE CARDS. THANK YOU FOR THE MILES. ELSIE."
     } else if !has("EVENT_MN_LAST_POST_WINONA") {
@@ -368,8 +365,7 @@ mod tests {
     fn rail_service_and_mail_progress_independently() {
         let mut events = BTreeSet::new();
         let start = glacier(&report(&events));
-        assert!(start[0].contains("HOLD"));
-        assert!(!start[0].contains("MATCH"));
+        assert!(start[0].contains("WINONA FROM ST. PAUL"));
         assert!(start[1].contains("WINONA"));
         events.insert("EVENT_MN_LAST_POST_WINONA".into());
         let stamped = glacier(&report(&events));
@@ -377,7 +373,7 @@ mod tests {
         assert!(stamped[1].contains("ST. PAUL"));
         events.insert("EVENT_MN_COURIER_DEFEATED".into());
         let open = glacier(&report(&events));
-        assert!(open[0].contains("FREE FARES"));
+        assert_eq!(open[0], start[0]);
         assert_eq!(open[1], stamped[1]);
     }
 

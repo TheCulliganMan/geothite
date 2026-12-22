@@ -504,6 +504,46 @@ fn glacier_line_controller_denials_twenty_locked_rows_and_both_cancel_paths_rele
 }
 
 #[test]
+#[ignore = "requires the Headwaters pack in CRYSTAL_INTERIOR_PACK"]
+fn union_depot_offers_a_free_ride_home_before_entering_winona_station() {
+    let (root, r, stops) = load();
+    let (depot, winona) = (&stops[3], &stops[4]);
+    for courier_won in [false, true] {
+        let mut c = setup(&r, &root, &stops, 3, courier_won, 1 << 3);
+        let state = c.shell.shell.session_mut().state_mut();
+        state
+            .flags
+            .set_engine_flag("ENGINE_FLYPOINT_MN_WINONA", true)
+            .expect("visited the starting town");
+        let before = state.flags.clone();
+        mark_runtime_snapshot_dirty(&mut c.shell);
+
+        assert_eq!(
+            ticket(&mut c, &r, depot).0.expect("home ticket"),
+            ["WINONA", "CANCEL"]
+        );
+        choose(&mut c, 1);
+        drain(&mut c);
+        assert_eq!(c.shell.shell.session().state().flags, before);
+        assert!(!event(&c, visited(winona)));
+
+        let menu = ticket(&mut c, &r, depot).0.expect("ticket after cancel");
+        assert_eq!(menu[0], "WINONA");
+        choose(&mut c, 0);
+        ride(&mut c, depot, winona);
+        assert!(event(&c, visited(winona)), "arrival registers the hall");
+        assert_eq!(
+            ticket(&mut c, &r, winona).0.expect("return ticket"),
+            ["ST PAUL", "CANCEL"]
+        );
+        choose(&mut c, 0);
+        ride(&mut c, winona, depot);
+        assert_eq!(event(&c, SERVICE), courier_won);
+        assert_eq!(c.shell.shell.session().state().money, 10000);
+    }
+}
+
+#[test]
 #[ignore = "requires the published Glacier service in CRYSTAL_INTERIOR_PACK"]
 fn glacier_line_controller_every_visit_mask_has_correct_native_labels_and_cancels() {
     let (root, r, stops) = load();
