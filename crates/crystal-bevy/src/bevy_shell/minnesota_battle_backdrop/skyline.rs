@@ -7,58 +7,135 @@ const COPPER: u32 = 0xb14a39;
 const SHADE: u32 = 0x744048;
 
 pub(super) fn capitol(s: &mut Scene) {
-    // Terraced river bluff and flanking office buildings.
-    for (x, w, h) in [(4, 14, 8), (19, 18, 16), (118, 16, 18), (134, 12, 11)] {
-        s.post(x, 40 - h, w, h, STEEL);
-        s.post(x + 1, 40 - h, w - 5, h, 0x738791);
-        for y in (41 - h..39).step_by(4) {
-            for u in (x + 2..x + w - 2).step_by(4) {
-                s.span(u, y, 2, 0xffd7a4);
-            }
-        }
+    // Below the opponent's plate (y = 2..31) and left of the front sprite.
+    // Leave a strip of bright haze around the lantern and the dome.
+    const CENTER: i32 = 66;
+    for y in 23..40 {
+        s.wash(y, 0, WIDTH, 0xccd4da, (y - 23) * 3);
     }
-    // The dome rises over the steps, with a golden quadriga above the portico.
-    s.oval(74, 26, 14, 16, 0xa68989);
-    s.oval(72, 26, 12, 16, 0xf9dcae);
-    for dx in [-8, -4, 3, 8] {
-        for j in 0..13 {
-            s.span(74 + dx * (j + 5) / 18, 12 + j, 1, 0xbba0a0);
-        }
+    s.band(40, 13, 0xbdccd0);
+    for (x, w, roof) in [
+        (0, 10, 32),
+        (11, 6, 36),
+        (16, 8, 29),
+        (24, 6, 34),
+        (31, 9, 38),
+        (39, 5, 41),
+        (86, 8, 40),
+        (95, 9, 34),
+        (104, 5, 37),
+        (110, 8, 29),
+        (119, 11, 36),
+        (130, 7, 31),
+        (138, 10, 39),
+        (148, 12, 34),
+    ] {
+        s.post(x, roof, w, 52 - roof, 0x91a8b6);
+        s.post(x + 1, roof, w - 3, 52 - roof, 0xacbfca);
+        s.span(x + 2, roof - 1, w - 4, 0x91a8b6);
     }
-    s.post(71, 5, 7, 8, STEEL);
-    s.post(72, 5, 4, 8, SUN);
-    s.post(74, 1, 1, 5, STEEL);
-    s.band(39, 5, 0x42615f);
-    s.band(43, 1, 0xa48d74);
-    for x in (1..WIDTH).step_by(5) {
-        s.oval(x, 39, 4, 2 + x % 3, 0x396554);
-        s.oval(x - 1, 38, 3, 1 + x % 3, 0x698857);
+    // The river bluff falls away on either side of the level terrace.
+    for x in 0..WIDTH {
+        let d = (x - CENTER).abs();
+        let rim = 47 + ((d - 14).max(0) / 3).min(9);
+        let trees = 47 + Scene::orbit(x / 2, 2).1 + Scene::orbit(x / 5, 3).0;
+        s.post(x, trees, 1, 57 - trees, 0x789999);
+        s.post(x, rim, 1, 58 - rim, 0x4c8180);
+        s.post(x, rim, 1, 2 + (57 - rim) / 2, 0x82af77);
+        s.span(x, rim, 1, 0xc1cb89);
     }
-    s.post(33, 28, 92, 12, 0x986f68);
-    for x in (34..122).step_by(5) {
-        s.post(x, 29, 3, 10, 0xffebcc);
-        s.post(x, 29, 1, 10, 0xc88b68);
-    }
-    for i in 0..8 {
+    statehouse(s, CENTER);
+    for (row, width) in [(47, 15), (48, 11), (49, 9)] {
         s.span(
-            74 - 3 * i,
-            21 + i,
-            i * 6 + 1,
-            if i == 7 { SHADE } else { 0xefd4a8 },
+            CENTER - width / 2,
+            row,
+            width,
+            if row % 2 == 0 { 0x889895 } else { 0xc7c3a1 },
         );
     }
-    for u in [68, 72, 76, 80] {
-        s.oval(u, 27, 2, 1, 0xf69d3f);
-        s.span(u + 1, 25, 2, SUN);
+
+    // Leave a sweep of open lawn between the two banks of trees.
+    for (x, y, r) in [
+        (27, 49, 5),
+        (34, 50, 4),
+        (39, 52, 3),
+        (43, 50, 3),
+        (47, 49, 2),
+        (85, 49, 2),
+        (89, 51, 3),
+        (94, 49, 4),
+        (98, 50, 4),
+    ] {
+        s.oval(x, y, r + 1, r, 0x4c7376);
+        s.oval(x + 1, y - 1, r, r - 1, 0x709384);
     }
-    for i in 0..4 {
-        s.span(
-            55 - i * 2,
-            39 + i,
-            40 + i * 4,
-            if i % 2 == 0 { 0xf3ceaa } else { 0x9d766d },
-        );
+    for x in (0..WIDTH).step_by(4) {
+        let h = 2 + (x / 4 * 3) % 4 + ((x - CENTER).abs() / 10).min(5);
+        s.oval(x, 56, 4, h / 2, 0x416778);
+        s.pine(x + 2, 58, h, 0x386073);
     }
+    s.band(58, 1, 0x426278);
+    for (x, width) in [
+        (8, 11),
+        (25, 6),
+        (40, 14),
+        (56, 5),
+        (68, 9),
+        (82, 6),
+        (112, 9),
+        (143, 12),
+    ] {
+        s.span(x, 59, width, 0x83abb0);
+    }
+}
+
+fn statehouse(s: &mut Scene, x: i32) {
+    const MARBLE: u32 = 0xf1e1bd;
+    const STONE: u32 = 0xbab3a9;
+    const SLATE: u32 = 0x576982;
+    const GOLD: u32 = 0xf8cf89;
+
+    // Lantern, ribbed marble cupola and the narrow drum beneath it.
+    s.span(x, 33, 1, SLATE);
+    s.span(x - 1, 34, 3, SLATE);
+    s.span(x, 34, 1, GOLD);
+    for (y, r) in [(35, 3), (36, 4), (37, 5), (38, 5), (39, 5)] {
+        s.span(x - r, y, 2 * r + 1, SLATE);
+        s.span(x - r + 2, y, 2 * r - 2, STONE);
+        s.span(x, y, r, MARBLE);
+        s.span(x + r / 2, y, 1, STONE);
+        s.span(x + r - 1, y, 1, GOLD);
+    }
+    s.post(x - 5, 40, 11, 3, SLATE);
+    s.span(x - 6, 40, 13, SLATE);
+    s.span(x - 4, 40, 9, MARBLE);
+    for dx in [-4, -2, 0, 2, 4] {
+        s.post(x + dx, 41, 1, 2, MARBLE);
+    }
+
+    // Recessed wings and projecting end pavilions flank the central portico.
+    for left in [x - 18, x + 6] {
+        s.post(left, 43, 13, 4, STONE);
+        s.span(left, 42, 13, SLATE);
+        s.span(left, 43, 13, MARBLE);
+        for dx in [1, 4, 7, 10] {
+            s.post(left + dx, 44, 1, 2, SLATE);
+        }
+    }
+    for center in [x - 16, x + 16] {
+        s.span(center - 1, 41, 3, SLATE);
+        s.post(center - 2, 43, 5, 4, MARBLE);
+        s.post(center - 1, 44, 3, 3, SLATE);
+        s.post(center, 44, 1, 2, GOLD);
+    }
+    s.post(x - 6, 43, 13, 4, SLATE);
+    s.span(x - 2, 42, 5, STONE);
+    s.span(x - 5, 43, 11, MARBLE);
+    s.span(x - 1, 42, 3, GOLD);
+    for dx in [-5, -3, -1, 1, 3, 5] {
+        s.post(x + dx, 44, 1, 3, MARBLE);
+    }
+    s.span(x, 45, 1, GOLD);
 }
 
 pub(super) fn bluff(s: &mut Scene) {
