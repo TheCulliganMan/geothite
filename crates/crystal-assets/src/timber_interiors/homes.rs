@@ -5,11 +5,9 @@ use super::{Cell, Collection, Interior, Room, drawings};
 use crate::GameDataSet;
 
 mod broad;
-mod business;
 mod compact;
 mod saint_paul;
 mod town;
-mod urban;
 
 struct Plan<'a> {
     width: usize,
@@ -22,17 +20,6 @@ struct Plan<'a> {
 }
 
 impl Plan<'_> {
-    fn palette(&mut self, key: &'static str) {
-        if let Some(palette) = self.art.palettes.get(key) {
-            for cell in self.cells.iter_mut().flatten() {
-                cell.palette = palette;
-            }
-            self.changed = true;
-        } else {
-            self.missing = Some(key);
-        }
-    }
-
     fn tile(&self, x: usize, y: usize) -> &'static str {
         self.cells[y * self.width + x].map_or("", |cell| cell.name)
     }
@@ -86,8 +73,6 @@ pub(super) fn furnish(
     compact::furnish(name, &mut plan);
     town::furnish(name, &mut plan);
     broad::furnish(name, &mut plan);
-    urban::furnish(name, &mut plan);
-    business::furnish(name, &mut plan);
     saint_paul::furnish(name, &mut plan);
     if let Some(tile) = plan.missing {
         anyhow::bail!("missing {name} illustration {tile}");
@@ -206,15 +191,18 @@ fn relocated(
     })
 }
 
-/// Open only former walls in dedicated residential sheets. Existing
+/// Fit Minneapolis rooms and open aisles on residential sheets. Existing
 /// walkable positions, interactive collisions and event coordinates survive.
 ///
 /// # Errors
 /// Returns an error for missing artwork or malformed private collision data.
 pub fn open_residential_aisles(data: &mut GameDataSet) -> Result<()> {
+    if data.maps.contains_key("MnMinneapolis") {
+        super::minneapolis::install(data, drawings()?)?;
+    }
     for (name, map) in &mut data.maps {
         let bank = &map.attributes.tileset_name;
-        if !bank.starts_with("mn_home_") {
+        if !bank.starts_with("mn_home_") || name.starts_with("MnMinneapolis") {
             continue;
         }
         let art = drawings()?;

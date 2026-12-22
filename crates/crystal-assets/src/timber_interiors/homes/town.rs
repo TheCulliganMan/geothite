@@ -19,9 +19,7 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
         }
         "MnR17RangerHut" | "MnRainyRiverWarmingHut" => hut(p, name),
         "MnDuluthHarborHouse" => harbor(p),
-        "MnMinneapolisAnglerHome" | "MnMinneapolisToolFlat" | "MnMinneapolisCooperativeFlat"
-        | "MnMinneapolisMillForemanHome" => apartment(p, name),
-        "MnRochesterClerkHouse" | "MnMinneapolisDispatcherHouse" => study(p, name),
+        "MnRochesterClerkHouse" => study(p),
         "MnRochesterPatientHouse" => {
             // A bedside tea tray, with room to visit from either side.
             bed(p, 1, 3, "bedSpread3");
@@ -232,87 +230,15 @@ fn harbor(p: &mut Plan<'_>) {
     p.open(0, 7, "oakWestCorner");
 }
 
-fn apartment(p: &mut Plan<'_>, name: &str) {
-    // A former outside wall at x=7 split the tenants' rooms from their
-    // displays. Carry the boards through to the actual east wall.
-    for y in 2..7 {
-        for x in 7..9 {
-            p.paint(x, y, plank(x, y));
-        }
-    }
-    pair(p, 7, 7, ["joistsSE", "joistsSW"]);
-    match name {
-        "MnMinneapolisAnglerHome" => {
-            pair(p, 3, 3, ["oakBoard", "oakJoin"]);
-            pair(p, 3, 4, ["oakJoin", "oakBoard"]);
-            bed(p, 9, 2, "bedSpread4");
-            // The child's crayon picture of Dad fishing is read at (9,5).
-            p.paint(9, 4, "displayreel");
-            p.paint(9, 5, "portrait");
-            p.open(9, 6, "oakEast");
-            p.open(9, 7, "oakEastCorner");
-            p.paint(0, 6, "displayboots");
-        }
-        "MnMinneapolisCooperativeFlat" => {
-            // The shared meal stays beside the spare bedding and its note.
-            bed(p, 9, 2, "bedSpread3");
-            p.paint(9, 4, "displaycloth");
-            p.paint(9, 5, "travelChest");
-            p.paint(9, 6, "oakEast");
-            p.paint(9, 7, "oakEastCorner");
-            pair(p, 3, 3, ["leftBenchpie", "rightBenchbread"]);
-            pair(p, 3, 4, ["leftApronfruit", "rightAproncrock"]);
-            p.open(0, 6, "oakWest");
-            p.open(0, 7, "oakWestCorner");
-        }
-        "MnMinneapolisMillForemanHome" => {
-            // Keep the roll of names at (4,3). The foreman's new east
-            // passage is walkable all the way to the reading nook.
-            pair(p, 3, 3, ["displayclock", "ledger"]);
-            pair(p, 3, 4, ["oakShadeJoin", "oakShade"]);
-            for y in 2..6 {
-                p.paint(9, y, "oakEast");
-            }
-            p.paint(9, 6, "mixedBooks");
-            p.paint(9, 7, "displaylamp");
-            pair(p, 8, 1, ["folio", "books"]);
-            p.paint(0, 6, "displayhouse");
-        }
-        _ => {
-            // The bench over the five broomsticks is still at (3,4).
-            pair(p, 3, 3, ["oakBoard", "oakJoin"]);
-            pair(p, 3, 4, ["toolsTable", "travelChest"]);
-            p.paint(9, 2, "planes");
-            p.paint(9, 3, "spools");
-            for y in 4..7 {
-                p.open(9, y, "oakEast");
-            }
-            p.open(9, 7, "oakEastCorner");
-            pair(p, 8, 0, ["displaymallet", "displaythread"]);
-        }
-    }
-}
-
-fn study(p: &mut Plan<'_>, name: &str) {
-    if name == "MnRochesterClerkHouse" {
-        // A short sorting desk leaves room to pass the freight clerk's
-        // sister on her way to the clinic. Parcels sit under the records.
-        pair(p, 1, 3, ["ledger", "displaystamp"]);
-        p.open(1, 4, "herringboneShade");
-        p.open(2, 4, "herringboneShade");
-        p.paint(3, 4, "herringbone");
-        pair(p, 8, 2, ["galleryfolders", "travelChest"]);
-        pair(p, 8, 3, ["books", "mixedBooks"]);
-    } else {
-        // The missing dispatcher's family keeps the rail timetable on the
-        // desk and the letters under the clock at the opposite end.
-        pair(p, 1, 3, ["leftBenchtrain", "rightBenchticket"]);
-        pair(p, 1, 4, ["leftApronlog", "rightApronstamp"]);
-        pair(p, 8, 0, ["railClockLeft", "railClockRight"]);
-        pair(p, 8, 1, ["gallerydispatch", "mixedBooks"]);
-        pair(p, 8, 2, ["displayletters", "galleryclockwork"]);
-        pair(p, 8, 3, ["ledger", "books"]);
-    }
+fn study(p: &mut Plan<'_>) {
+    // A short sorting desk leaves room to pass the freight clerk's
+    // sister on her way to the clinic. Parcels sit under the records.
+    pair(p, 1, 3, ["ledger", "displaystamp"]);
+    p.open(1, 4, "herringboneShade");
+    p.open(2, 4, "herringboneShade");
+    p.paint(3, 4, "herringbone");
+    pair(p, 8, 2, ["galleryfolders", "travelChest"]);
+    pair(p, 8, 3, ["books", "mixedBooks"]);
 }
 
 fn farmhouse(p: &mut Plan<'_>) {

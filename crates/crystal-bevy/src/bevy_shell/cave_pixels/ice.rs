@@ -1,6 +1,8 @@
 //! Voyageurs. The dry benches carry short, horizontal flecks. Reflected
 //! light on the two glides runs diagonally across the movement squares.
 
+use super::super::minnesota_field_ink::stone_steps;
+
 struct Palette {
     snow: [u32; 5],
     ice: [u32; 7],
@@ -144,9 +146,13 @@ fn shelf(p: &Palette, x: i32, y: i32) -> u32 {
     p.rock[shade]
 }
 
+fn brass(p: &Palette) -> [u32; 4] {
+    [0xffebaa, 0xe9a460, 0x85525c, p.rock[0]]
+}
+
 fn relief(p: &Palette, tile: u16, x: i32, y: i32, source: [u8; 3]) -> u32 {
-    // The native ladder, exit, stair and wall outlines stay intact. Give the
-    // traversable fittings a warm metal finish against their blue surrounds.
+    // Retain the native ladder, exit, stair rails and wall outlines.
+    // Warm metal distinguishes traversable fittings from the ice.
     let [r, g, b] = source.map(u16::from);
     let shade = match r + 2 * g + b {
         0..=300 => 0,
@@ -158,7 +164,7 @@ fn relief(p: &Palette, tile: u16, x: i32, y: i32, source: [u8; 3]) -> u32 {
         tile,
         0x0a | 0x0b | 0x1a | 0x1b | 0x2a | 0x2b | 0x3a | 0x3b | 0xae | 0xaf | 0xbe | 0xbf
     ) {
-        return [p.rock[0], 0x85525c, 0xe9a460, 0xffebaa][shade];
+        return brass(p)[3 - shade];
     }
     let glint = (x + y + 5 * y.div_euclid(16)).rem_euclid(23);
     p.rock[if shade >= 2 && glint < 5 {
@@ -190,6 +196,12 @@ pub(super) fn pixel(
         },
         (0x2c..=0x2f, 0x82 | 0x83 | 0x92 | 0x93) => stop(p, x, y),
         (0x46, 0x32 | 0x33) | (0x12 | 0x3e, 0x80 | 0x81 | 0x90 | 0x91) => shelf(p, x, y),
+        // The outer rails keep their highlights from the source.
+        (0x12, 0xae | 0xaf | 0xbe | 0xbf) if (1..15).contains(&x.rem_euclid(16)) => {
+            let u = x.rem_euclid(16) as usize;
+            let v = y.rem_euclid(16) as usize;
+            brass(p)[stone_steps::shade(u, v)]
+        }
         (0x02..=0x18 | 0x1a..=0x1e | 0x3e | 0x46, 0x12 | 0x19 | 0x9a | 0x9b | 0xaa | 0xab) => {
             snow(p, x, y)
         }

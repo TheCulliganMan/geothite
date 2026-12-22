@@ -1,4 +1,5 @@
 //! Orthographic tiles for the exposed stone, paths and underground rivers.
+use super::super::minnesota_field_ink::stone_steps;
 use super::accents::Accent;
 use super::style::Motif;
 use super::{BattleTransitionTile, Color, Site, Style, Surface, daylight, ice, mix, seed, strata};
@@ -81,15 +82,23 @@ pub(super) fn draw(style: Style, site: Site, tile: &BattleTransitionTile) -> [Co
             },
             0x24 => strata::floor(style, site, x, y),
             0x36 | 0x37 if !style.industrial_sheet(site.block) => {
-                if u == 0 || u == 15 || v % 4 == 3 {
-                    style.shadow
-                } else if u == 1 || u == 14 {
-                    style.rock
-                } else if v % 4 == 0 {
-                    style.sun
-                } else {
-                    mix(style.ground, style.sun, 6)
+                // These two squares end at a bank. The Route 10 lookout
+                // is level. The pump room has a half landing to turn west.
+                let landing = match (style.map, site.block, x.div_euclid(16), y.div_euclid(16)) {
+                    ("MnR10Cave1F", 0x12, 25, 9) => true,
+                    ("MnIronPumpGallery", 0x30, 16, 11) => v >= 8,
+                    _ => false,
+                };
+                if landing && site.south[1] {
+                    return strata::floor(style, site, x, y);
                 }
+                let colors = [
+                    style.sun,
+                    mix(style.ground, style.sun, 8),
+                    style.rock,
+                    style.shadow,
+                ];
+                colors[stone_steps::shade(u as usize, v as usize)]
             }
             _ => source,
         }

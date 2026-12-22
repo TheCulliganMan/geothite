@@ -124,41 +124,6 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             p.paint(10, 7, "displaylamp");
             return_lane(p, 10, 2, 9);
         }
-        ("MnMinneapolisMillWorkersHouse", 8) => {
-            // Keep the wheat sample on the original workbench at (9,5).
-            pair(p, 8, 0, ["displaywheat", "displayclock"]);
-            pair(p, 10, 0, ["displaybread", "displaylamp"]);
-            pair(p, 8, 1, ["flourBin", "pickles"]);
-            pair(p, 10, 1, ["ledger", "sideboard"]);
-            p.paint(11, 2, "displayboots");
-            p.paint(11, 3, "travelChest");
-            p.paint(0, 6, "displaykettle");
-            floor(p, 3, 3, 2, 2);
-            p.paint(7, 6, "oakJoin");
-        }
-        ("MnMinneapolisNortheastHome", 8) => {
-            // Remove the half table in front of the loom. Keep the
-            // teapot conversation at the complete table on the right.
-            p.open(3, 3, "oakJoin");
-            p.open(4, 3, "oakBoard");
-            pair(p, 3, 4, ["oakBoard", "oakJoin"]);
-            floor(p, 8, 2, 2, 2);
-            pair(p, 8, 0, ["displaythread", "displaycloth"]);
-            pair(p, 10, 0, ["displayloom", "lantern"]);
-            pair(p, 8, 1, ["spools", "loom"]);
-            bed(p, 11, 2, "bedSpread5");
-            p.paint(7, 6, "oakJoin");
-        }
-        ("MnMinneapolisRiverFamilyHome", 8) => {
-            floor(p, 8, 2, 4, 4);
-            p.paint(7, 6, "oakJoin");
-            // Work on the model boat. The lamp and chest stay in the
-            // riverside corner where the family's keepsake is examined.
-            pair(p, 3, 3, ["leftBenchboat", "rightBenchpaddle"]);
-            pair(p, 3, 4, ["leftAprongear", "rightApronmallet"]);
-            bed(p, 11, 6, "bedSpread2");
-            p.paint(0, 6, "displayloon");
-        }
         ("MnStPaulStreetGardenHouse", 8) => {
             // Keep the established path to the window and the modeled furniture.
             p.open(8, 2, "oakShade");
