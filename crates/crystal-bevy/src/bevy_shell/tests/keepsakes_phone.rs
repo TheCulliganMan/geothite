@@ -193,10 +193,10 @@ fn northstar_pause_previews_follow_the_snapshot_and_fit_all_rows() -> Result<()>
         passport, stamped,
         "the Journal preview must update on a stamp"
     );
-    // Compare the actual glyphs in the preview to the atlas road. Several
+    // Compare the actual glyphs in the preview to the atlas stop. Several
     // interiors share a caught-location ID with a different town or road.
-    for (map, road) in [
-        ("MnStateFairgrounds", "ROUTE 5"),
+    for (map, stop) in [
+        ("MnStateFairgrounds", "STATE FAIR"),
         ("MnSplitRockPokecenter1F", "ROUTE 11"),
         ("MnStaplesStation", "ROUTE 15"),
     ] {
@@ -204,14 +204,14 @@ fn northstar_pause_previews_follow_the_snapshot_and_fit_all_rows() -> Result<()>
         s.overworld.map_name = map.into();
         let exit = render(&s, &options, StartMenuOption::Exit, map)?;
         let mut expected = Screen::new(true);
-        expected.text(4, 93, road, CREAM)?;
+        expected.text(4, 93, stop, CREAM)?;
         for y in 93..100 {
             for x in 4..76 {
                 let i = (y * 160 + x) * 4;
                 assert_eq!(
                     exit[i..i + 3] == CREAM,
                     expected.pixels[i..i + 3] == CREAM,
-                    "{map} should show {road} at ({x},{y})"
+                    "{map} should show {stop} at ({x},{y})"
                 );
             }
         }

@@ -102,7 +102,7 @@ fn patch_name(map: &str, route: Option<usize>, id: &str) -> String {
         .replace(['_', '-'], " ")
         .to_ascii_uppercase();
     let prefix = match (route, map) {
-        (Some(_), "MnStateFairgrounds") => "FAIR".into(),
+        (_, "MnStateFairgrounds") => "FAIR".into(),
         (Some(n), _) => format!("R{n}"),
         (_, "MnLeechLake") => "LEECH".into(),
         (_, "MnMaraisCedarApproach") => "MARAIS".into(),

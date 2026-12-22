@@ -1,5 +1,8 @@
 //! A one-screen Minnesota composition made exclusively from native Johto tiles.
 
+// A walking destination between the Route 5 bend and St Paul.
+pub(super) const STATE_FAIR: (i16, i16) = (84, 100);
+
 // Native LCD centers of each town tile. The Town Map and Fly selector project
 // their OAM coordinates onto these same positions.
 pub(super) const TOWNS: &[(&str, i16, i16)] = &[
@@ -190,6 +193,8 @@ pub(super) fn tilemap() -> Vec<u8> {
     for &(_, x, y) in TOWNS {
         tiles[y as usize / 8 * 20 + x as usize / 8] = 0x0a;
     }
+    tiles[STATE_FAIR.1 as usize / 8 * 20 + STATE_FAIR.0 as usize / 8] = 0x0c;
+    tiles[12 * 20 + 11..=12 * 20 + 12].fill(0x1d);
     for (col, row) in [(11, 4), (15, 7), (11, 13)] {
         tiles[row * 20 + col] = 0x0c;
     }
