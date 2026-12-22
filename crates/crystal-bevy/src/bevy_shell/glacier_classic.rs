@@ -393,6 +393,9 @@ impl Window {
         let width = CLASSIC_SCROLL_TILES_X as usize;
         let x = self.left + (slot % width) as i32;
         let y = self.top + (slot / width) as i32;
+        if self.behind_fair_gate(x, y) {
+            return false;
+        }
         let Some(verge) = VERGES.get(&[x.div_euclid(4), y.div_euclid(4)]) else {
             return false;
         };
@@ -464,11 +467,15 @@ impl Window {
         }
     }
 
+    fn behind_fair_gate(&self, col: i32, row: i32) -> bool {
+        self.fair_front.is_some_and(|(x, y)| {
+            (x..x + 20).contains(&col) && (y..y + 8).contains(&row)
+        })
+    }
+
     fn visible(&self) -> impl Iterator<Item = (usize, usize, &Cell)> {
         self.cells.iter().filter_map(|cell| {
-            if self.fair_front.is_some_and(|(x, y)| {
-                (x..x + 20).contains(&cell.x) && (y..y + 8).contains(&cell.y)
-            }) {
+            if self.behind_fair_gate(cell.x, cell.y) {
                 return None;
             }
             let col = (cell.x - self.left) as usize;
