@@ -39,12 +39,17 @@ fn export_maps() -> Result<()> {
     let pack = PathBuf::from(env::var("MN_BADGE_TRAILS_PACK")?);
     let source = env::var("NORTHSTAR_MAP_SOURCE")?;
     ensure!(source.len() == 40 && source.bytes().all(|b| b.is_ascii_hexdigit()));
-    let input =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
+    let only = env::var("NORTHSTAR_MAP_ONLY").ok();
+    // A targeted retry must keep the generated rooms and build receipts from
+    // this export. Full releases always rebuild from the authored composites.
+    let input = if only.is_some() && out.join("manifest.json").is_file() {
+        out.join("manifest.json")
+    } else {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json")
+    };
     let mut manifest: Value = serde_json::from_slice(&fs::read(input)?)?;
     fs::create_dir_all(&out)?;
     let (root, runtime) = badge_trails::load();
-    let only = env::var("NORTHSTAR_MAP_ONLY").ok();
     if only.is_none() { extend_world(&mut manifest, &runtime)?; }
     let capture = &mut manifest["capture"];
     let pack_hash = digest(&pack)?;
@@ -84,6 +89,7 @@ fn export_maps() -> Result<()> {
     let executable = digest(&env::current_exe()?)?;
     let build = &executable[..12];
     capture["builds"][build] = json!({
+        "source": source,
         "exporterSha256": digest(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bevy_shell/tests/overworld_explorer.rs"))?,
         "executableSha256": executable,
     });
@@ -369,14 +375,15 @@ fn frame(
         .or_else(|| (0..rows).flat_map(|y|(0..cols).map(move |x|(x,y)))
             .find(|&(x,y)| runtime.data().overworld_session(name, TilePosition::new(x,y),0).is_ok()))
         .with_context(|| format!("no camera anchor on {name}"))?;
-    let mut fixture = if name.starts_with("MnBoundarySafari") {
+    let mut fixture = if let Some(zone) = runtime
+        .data()
+        .safari_zone
+        .as_ref()
+        .filter(|zone| zone.maps.contains_key(name))
+    {
         // The preserve requires an active expedition even for a stationary
         // snapshot. Use normal admission in this throwaway session.
         let data = runtime.data();
-        let zone = data
-            .safari_zone
-            .as_ref()
-            .context("preserve configuration")?;
         let gate = &zone.return_to;
         let mut c = interior_life::fixture_at_tile(
             root,

@@ -215,7 +215,10 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
             push(&mut scripts,&phone.source_script,json!({"at":phone.command_index,"kind":"phone","action":phone.command,
                 "contact":phone.contact_id,"callerScript":contact.and_then(|c|c.caller_script.as_deref()),"calleeScript":contact.and_then(|c|c.callee_script.as_deref())}));
         }
-        for menu in commands!(script_vertical_menus) {
+        let global_menus = data.global_scripts.iter()
+            .flat_map(|g| g.script_vertical_menus.values())
+            .filter(|menu| global_labels.contains(&menu.source_script));
+        for menu in room.script_vertical_menus.values().chain(global_menus) {
             push(&mut scripts,&menu.source_script,json!({"at":menu.verticalmenu_command_index,"kind":"choice","options":menu.options.iter().map(|s|literal(s)).collect::<Vec<_>>()}));
         }
         for operation in commands!(script_runtime_commands) {
