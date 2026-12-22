@@ -117,9 +117,7 @@ fn cove(
 fn lanes(map: &str) -> &'static [(i32, i32, i32)] {
     match map {
         "MnStPaul" => &[(5, 42, 53), (68, 65, 9)],
-        "MnMinneapolis" => &[(78, 37, 51), (53, 19, 77)],
         "MnRochester" => &[(1, 18, 39)],
-        "MnMankato" => &[(43, 17, 24)],
         _ => &[],
     }
 }
