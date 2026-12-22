@@ -177,6 +177,7 @@ impl GameDataSet {
                     b'+' => 3,
                     b'*' => 5,
                     b'H' => 6,
+                    b'~' => 7,
                     b'S' => 0x14,
                     b'B' => 0x19,
                     _ => anyhow::bail!("unknown garden tile"),

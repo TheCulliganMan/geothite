@@ -12,6 +12,7 @@ use super::{
 mod coverage;
 pub(super) mod legends;
 mod residences;
+mod spoon;
 mod stairs;
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
@@ -83,6 +84,7 @@ pub(super) fn paint(
         {
             continue;
         }
+        spoon::paint(source, col, row, data, tiles);
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
         // In the compact classic rooms these prints straddled the new
