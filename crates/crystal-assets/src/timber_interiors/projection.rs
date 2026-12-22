@@ -25,6 +25,18 @@ pub struct Cell {
     pub(super) tile: &'static Tile,
     pub(super) palette: &'static Palette,
     overhang: Option<Overhang>,
+    classic: Classic,
+}
+
+#[derive(Clone, Copy)]
+enum Classic {
+    Shared,
+    Only,
+    Replacement {
+        name: &'static str,
+        tile: &'static Tile,
+        palette: &'static Palette,
+    },
 }
 
 #[derive(Clone, Copy)]
@@ -43,6 +55,65 @@ pub struct Glyph {
 }
 
 impl Cell {
+    /// Whether the modeled view should retain the underlying pack tile.
+    pub fn classic_only(self) -> bool {
+        matches!(self.classic, Classic::Only)
+    }
+
+    /// Whether this cell has a distinct flat illustration.
+    pub fn has_finish(self) -> bool {
+        matches!(self.classic, Classic::Replacement { .. })
+    }
+
+    pub(super) fn into_classic(self) -> Self {
+        Self {
+            classic: Classic::Only,
+            ..self.classic()
+        }
+    }
+
+    pub(super) fn set_classic(
+        &mut self,
+        art: &'static Collection,
+        name: &str,
+        palette: &str,
+    ) -> Option<()> {
+        self.set_finish(art, name, art.palettes.get(palette)?)
+    }
+
+    pub(super) fn set_finish(
+        &mut self,
+        art: &'static Collection,
+        name: &str,
+        palette: &'static Palette,
+    ) -> Option<()> {
+        let (name, tile) = art.tiles.get_key_value(name)?;
+        if self.classic_only() {
+            self.name = name;
+            self.tile = tile;
+            self.palette = palette;
+        } else {
+            self.classic = Classic::Replacement { name, tile, palette };
+        }
+        self.overhang = None;
+        Some(())
+    }
+
+    /// The flat drawing for this location. The original cell retains the
+    /// fixture and floor geometry used by the modeled view.
+    pub fn classic(self) -> Self {
+        match self.classic {
+            Classic::Replacement { name, tile, palette } => Self {
+                name,
+                tile,
+                palette,
+                classic: Classic::Only,
+                ..self
+            },
+            _ => self,
+        }
+    }
+
     /// The four 8-pixel drawings in top-left, top-right, bottom-left, bottom-right order.
     pub fn glyphs(self) -> [Glyph; 4] {
         std::array::from_fn(|i| {
@@ -77,6 +148,17 @@ impl Cell {
 }
 
 impl Collection {
+    pub(super) fn classic_cell(
+        &'static self,
+        name: &str,
+        block: u16,
+        palette: &str,
+    ) -> Option<Cell> {
+        let mut cell = self.cell(name, block, palette)?;
+        cell.classic = Classic::Only;
+        Some(cell)
+    }
+
     pub(super) fn cell(&'static self, name: &str, block: u16, palette: &str) -> Option<Cell> {
         let (name, tile) = self.tiles.get_key_value(name)?;
         Some(Cell {
@@ -85,6 +167,7 @@ impl Collection {
             tile,
             palette: self.palettes.get(palette)?,
             overhang: None,
+            classic: Classic::Shared,
         })
     }
 
@@ -156,6 +239,7 @@ impl Interior {
             let [Some(left), Some(right)] = &self.cells[index..index + 2] else {
                 continue;
             };
+            let (left, right) = (left.classic(), right.classic());
             let dining = left.name.starts_with("leftBench") && right.name.starts_with("rightBench");
             if !dining && (left.name, right.name) != ("winonaTableNW", "winonaTableNE") {
                 continue;
@@ -165,7 +249,7 @@ impl Interior {
             let aisle = &mut self.cells[index - stride..index - stride + 2];
             if aisle
                 .iter()
-                .all(|slot| slot.is_some_and(|cell| is_plank(cell.name)))
+                .all(|slot| slot.is_some_and(|cell| is_plank(cell.classic().name)))
             {
                 for floor in aisle.iter_mut().flatten() {
                     floor.overhang = Some(Overhang::Chair(chair));
@@ -356,6 +440,7 @@ pub fn resolve(
     } else {
         None
     };
+    super::saint_paul::furnish(art, map, tileset, width, blocks, &mut interior)?;
     if let Some(room) = &mut interior
         && (room.sheet.is_some() || map == "MnWinonaHome1F")
     {

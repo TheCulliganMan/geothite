@@ -85,6 +85,23 @@ pub(super) fn paint(
         }
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
+        // In the compact classic rooms these prints straddled the new
+        // rugs or the front wall. The modeled floors keep their inlays.
+        if matches!(
+            source.map.map_name.as_str(),
+            "MnStPaulStreetGardenHouse"
+                | "MnIcemythServicePassage"
+                | "MnStPaulSouthLandingInn"
+                | "MnStPaulFairAgricultureHall"
+                | "MnStPaulTransitHeritageHouse"
+                | "MnStPaulFairCraftHouse"
+                | "MnStPaulCapitolLibrary"
+                | "MnStPaulCapitolHall"
+                | "MnStPaulUnionDepot"
+        ) || source.map.attributes.tileset_name.starts_with("mn_shop_stpaul")
+        {
+            continue;
+        }
         let cave =
             cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
         minnesota_places::draw(&source.map.map_name, &mut |print| {

@@ -7,6 +7,7 @@ use crate::GameDataSet;
 mod broad;
 mod business;
 mod compact;
+mod saint_paul;
 mod town;
 mod urban;
 
@@ -49,6 +50,17 @@ impl Plan<'_> {
         }
     }
 
+    fn classic(&mut self, x: usize, y: usize, name: &'static str) {
+        let cell = &mut self.cells[y * self.width + x];
+        if cell
+            .as_mut()
+            .and_then(|c| c.set_finish(self.art, name, c.palette))
+            .is_none()
+        {
+            self.missing = Some(name);
+        }
+    }
+
     fn open(&mut self, x: usize, y: usize, name: &'static str) {
         self.paint(x, y, name);
         self.openings[y / 2 * (self.width / 2) + x / 2] |= 1 << (2 * (y % 2) + x % 2);
@@ -76,6 +88,7 @@ pub(super) fn furnish(
     broad::furnish(name, &mut plan);
     urban::furnish(name, &mut plan);
     business::furnish(name, &mut plan);
+    saint_paul::furnish(name, &mut plan);
     if let Some(tile) = plan.missing {
         anyhow::bail!("missing {name} illustration {tile}");
     }
@@ -149,7 +162,17 @@ pub(super) fn project(
     };
     match furnish(art, &mut interior, name, width, blocks)? {
         Some(mask) => Ok(Some((interior, mask))),
-        None if fallback => Ok(None),
+        None if fallback => {
+            // Relocated splits only had a native pack image before the
+            // classic finish. Keep that image for the modeled view.
+            if !interior.cells.iter().flatten().any(|cell| cell.has_finish()) {
+                return Ok(None);
+            }
+            for cell in interior.cells.iter_mut().flatten() {
+                *cell = cell.into_classic();
+            }
+            Ok(Some((interior, vec![])))
+        }
         None => Ok(Some((interior, vec![]))),
     }
 }

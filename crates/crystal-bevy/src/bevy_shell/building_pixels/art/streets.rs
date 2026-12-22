@@ -35,7 +35,11 @@ impl Sprite {
             Harbor => self.harbor(c, end, eave),
             _ => {}
         }
-        self.entry(self.double);
+        if (w, h, self.door) == (32, 32, 24) && self.is_site("MN_SPX_STREET_GARDEN_HOUSE") {
+            self.garden_entry();
+        } else {
+            self.entry(self.double);
+        }
         if w >= 64 {
             match self.kind {
                 Lodge if h > 32 => self.woodpile(if c < w / 2 { w - 18 } else { 1 }),
@@ -43,6 +47,29 @@ impl Sprite {
                 _ => {}
             }
         }
+    }
+
+    // A full cottage arch and stoop would clip through the lane. Fit a
+    // narrow enamel door with a divided transom on the right-hand square.
+    fn garden_entry(&mut self) {
+        let pine = super::PINE;
+        self.depth = super::TRIM;
+        self.rect(15, 14, 16, 15, LINE);
+        self.courses(16, 15, 14, &[IVORY[4], IVORY[2]]);
+        for (x, shade) in [(16, 4), (28, 2)] {
+            self.rect(x, 17, 2, 11, IVORY[shade]);
+        }
+        self.rect(19, 17, 8, 11, pine[2]);
+        for x in [19, 23] {
+            self.courses(x, 18, 4, &[GOLD | LIT, LIGHT | LIT, pine[0]]);
+            self.courses(x + 1, 22, 3, &[pine[0], pine[1], pine[1], pine[1], pine[3]]);
+        }
+        self.rect(22, 18, 1, 2, pine[0]);
+        self.dot(26, 23, GOLD | LIT);
+        self.dot(26, 24, BEAM);
+        self.door = 23;
+        self.stoop(5);
+        self.depth = super::EAVE;
     }
 
     fn main_street(&mut self, y: i32) {

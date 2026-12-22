@@ -160,8 +160,7 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             p.paint(0, 6, "displayloon");
         }
         ("MnStPaulStreetGardenHouse", 8) => {
-            // Keep the jar at (8,4), but open the top of the long planter
-            // so the window nook has a second approach.
+            // Keep the established path to the window and the modeled furniture.
             p.open(8, 2, "oakShade");
             p.open(8, 3, "oakBoard");
             p.paint(8, 5, "displaysprouts");
@@ -173,6 +172,7 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
             floor(p, 3, 3, 2, 2);
             floor(p, 8, 6, 2, 2);
             p.paint(7, 6, "oakJoin");
+            garden_house(p);
         }
         ("MnR01Farmhouse", 10) => {
             // Nelson's kitchen. Preserve the calendar, item, farmer and
@@ -193,6 +193,49 @@ pub(super) fn furnish(name: &str, p: &mut Plan<'_>) {
         }
         _ => {}
     }
+}
+
+// The expanded garden flat repeats the former south wall and part of a
+// carpet in the middle of the room. Lay the boards by walking square, with
+// a single hemmed rug between the two residents and the entrance.
+fn garden_house(p: &mut Plan<'_>) {
+    for y in 1..8 {
+        for x in 0..12 {
+            let tile = match (x, y) {
+                (0, 1) => "books",
+                (1, 1) => "orchidShelf",
+                (2, 1) => "screen",
+                (7 | 11, 1) => "receiver",
+                (_, 1) if x % 2 == 0 => "oakShade",
+                (_, 1) => "oakShadeJoin",
+                (0, 6) => "potrose",
+                (0, 7) => "travelChest",
+                (0, _) => "oakWest",
+                (2, 7) => "spruceExitL",
+                (3, 7) => "spruceExitR",
+                (11, 7) => "sideboard",
+                (_, 7) => "gardenSill",
+                (4, 4) => "wovenrose2A",
+                (5, 4) => "wovenrose2B",
+                (4, 5) => "wovenrose2C",
+                (5, 5) => "wovenrose2D",
+                // The pea pods are read at (8,4). Both halves of their
+                // planter sit on the two remaining solid squares.
+                (8, 4) => "peaTrellis",
+                (8, 5) => "peaBox",
+                (11, 2) => "troughpotleaf",
+                (11, 3) => "troughpotiris",
+                (11, 4) => "gardenTools",
+                (11, 5) => "walnutDrawers",
+                (11, 6) => "troughpotleaf",
+                _ => board(x, y),
+            };
+            p.classic(x, y, tile);
+        }
+    }
+    // The bottle shelf covers the other two panels of this window.
+    p.classic(4, 0, "cityView2x1A");
+    p.classic(5, 0, "cityView2x1B");
 }
 
 fn pair(p: &mut Plan<'_>, x: usize, y: usize, [left, right]: [&'static str; 2]) {
