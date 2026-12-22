@@ -26,6 +26,18 @@ fn signature(canvas: &mut Canvas, design: &Design, facing: Facing) {
     use Facing::{Back, Front, Profile};
 
     match (design.source, facing) {
+        // Cole wears his short curls uncovered at the fair.
+        ("mn_portrait_juggler", _) => canvas.layer(
+            0,
+            0,
+            &[
+                ".....##.###.....",
+                "...##ih#ihh##...",
+                "..#iihihhhhih#..",
+                "..##hhHHhhhHH#..",
+                "...HhH....HHH...",
+            ],
+        ),
         // Varel's swept bob and the lock that curls around her ear.
         ("mn_leader_varel", Front) => {
             canvas.layer(2, 1, &["...iij", ".ijjh", "ihhiH", "hiH", "iH", "hS", "H"]);
@@ -444,7 +456,8 @@ fn headwear(canvas: &mut Canvas, design: &Design, facing: Facing) {
             canvas.layer(x, 2, &[".vc", "vc", "c"]);
             None
         }
-        Hat::None | Hat::Goggles => None,
+        // The Juggler's hat belongs only to his 3D model.
+        Hat::None | Hat::Goggles | Hat::Turban => None,
         Hat::Hardhat if side && design.mark != Mark::Lamp => Some([
             ".....######.....",
             "...##taaaaa##...",
@@ -549,13 +562,6 @@ fn headwear(canvas: &mut Canvas, design: &Design, facing: Facing) {
             "..#vncctacCnC#..",
             "..#CCCCCCCCCC#..",
         ]),
-        Hat::Turban => Some([
-            ".....######.....",
-            "...##vcccvv##...",
-            "..#vcccvvcccC#..",
-            ".#vvvccccccCC#..",
-            "..#CCCCCCCCC#...",
-        ]),
         Hat::Nurse => Some([
             "....########....",
             "...#wwwwwwww#...",
@@ -578,8 +584,6 @@ fn headwear(canvas: &mut Canvas, design: &Design, facing: Facing) {
         Hat::Straw => canvas.layer(0, 5, &[".##############."]),
         Hat::Nurse if front => canvas.layer(6, 1, &[".a", "aaa", ".a"]),
         Hat::Nurse if side => canvas.layer(4, 1, &[".a", "aaa", ".a"]),
-        Hat::Turban if front => canvas.layer(6, 2, &[".ga", "#wa#", ".g#"]),
-        Hat::Turban if side => canvas.layer(2, 2, &["ga", "wa#", "g#"]),
         Hat::Cycle if side => canvas.layer(7, 5, &["n..n", "n.n", ".n"]),
         _ => (),
     }
@@ -732,10 +736,13 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         "mn_duty_trail_b" | "mn_local_gardener" | "mn_local_camper" | "mn_local_nature_kid" => {
             ([".ff..ff.", ".w#..#w.", "bS#ll#Sb"], [".ff.", ".#w.", "l#Sb"])
         }
-        "mn_resident_nurse" | "mn_resident_twin" | "mn_portrait_juggler" => {
+        "mn_resident_nurse" | "mn_resident_twin" => {
             ([".##..##.", "#......#", "bllwwllb"], [".##.", "#..s", "wslb"])
         }
-        "mn_resident_mom" | "mn_resident_receptionist" | "mn_resident_clerk" => {
+        "mn_resident_mom"
+        | "mn_resident_receptionist"
+        | "mn_resident_clerk"
+        | "mn_portrait_juggler" => {
             ([".ff..ff.", ".w#..#w.", "be#ww#eb"], [".ff.", ".#w.", "w#eb"])
         }
         "mn_leader_varel" | "mn_leader_sivren" | "mn_elite_fern" => {
@@ -797,7 +804,7 @@ fn face(canvas: &mut Canvas, design: &Design, facing: Facing) {
         Mark::Spectacles => {
             canvas.layer(4, 5, &[".nn..nn.", "nw#nn#wn", "qm#..#mq", ".nn..nn."])
         }
-        Mark::Earrings | Mark::Spark | Mark::Monarch | Mark::Juggle => {
+        Mark::Earrings | Mark::Spark | Mark::Monarch => {
             if side {
                 canvas.layer(9, 8, &["g", "a"]);
             } else {

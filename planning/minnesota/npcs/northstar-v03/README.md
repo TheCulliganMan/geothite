@@ -1,12 +1,19 @@
 # Northstar battle portraits
 
-These [seven drawings](portraits) use the same 56×56 grid and palette
+These [eight drawings](portraits) use the same 56×56 grid and palette
 format as [Cast](../northstar-v02/BUILD.md). A dot is transparent. Each
 other character is a base-36 palette index.
 
-Josie shares one camera pose across all of her team variants. The other
-six drawings replace Reed, Casey, Varel, the Camper, the Picnicker and
-the Schoolboy. The Minneapolis riders use their existing cyclist drawings.
+Josie shares one camera pose across all of her team variants. This set also
+updates Reed, Casey, Varel, the Camper, the Picnicker and the Schoolboy.
+The Minneapolis riders use their existing cyclist drawings.
+
+[Cole](portraits/mn_portrait_juggler.json), the Route 4 Juggler, performs
+in a blue and gold fair jacket. His 16×16 walking poses show him carrying
+the red ball. The 2D client draws his [hair and expression](../../../../crates/crystal-render-api/src/northstar_cast/heads.rs)
+and [jacket and footwork](../../../../crates/crystal-render-api/src/northstar_cast/outfits.rs)
+after matching the original field sheet. The older Cast reference sheet
+and pixel grids document the archived pack.
 
 The graphical and painted clients recognize the original artwork by its
 pixels, palette and transparency. They load the new portraits in memory.
@@ -41,4 +48,10 @@ Bottom row, left to right:
 4. Camper. Energetic boy, tousled brown hair with lime green backwards baseball cap, moss eyes and cheeky grin. Lime vest over a white T-shirt, khaki shorts, green hiking boots. Huge dark green hiking backpack. Lunges forwards gripping the straps, ready to go.
 5. Picnicker. Cheery girl saluting with her free hand, chestnut high ponytail, green scout cap and forest green short sleeved scout dress with white collar, white knee socks, brown walking shoes, holding a simple woven brown picnic basket at her hip with bright red gingham cloth draped over it.
 6. Schoolboy. Serious boy with deep brown skin, big honey eyes, fluffy tousled dark plum hair, purple school blazer with gold buttons, white shirt, bright yellow necktie, tan shorts, white socks and brown loafers. Carries a single big leather brown school satchel at his side, other arm raises a fist in a confident challenge.
+```
+
+### Cole
+
+```text
+Isolated single full-body pixel sprite for an original Minnesota State Fair juggler in a handheld RPG. A cheerful athletic adult male entertainer with medium brown skin, short dark brown tapered hair with a lively little curly forelock, eyebrows raised over bright clear expressive eyes and a big friendly confident smiling grin. Bare head and visible hair. Crisp cobalt-blue varsity jacket with ivory white sleeves, gold striped athletic ribbing at collar and cuffs and waist, golden star patch over heart, white T-shirt, everyday dark charcoal indigo jeans and blue-and-white low-top lace-up sneakers. Show him in a dynamic balanced showman pose performing a perfect three-ball cascade. Exactly three separate small shiny colorful solid juggling balls spaced clearly in an arch across the picture above his palms: one golden yellow lower left just above his open hand, one bright blue high left near head height, one coral red over his other hand to the right at shoulder level. Whole face visible; the balls do not overlap his body. He faces slightly left, looking at the balls. Both hands catching, palms up and elbows bent. Wide athletic planted stance, one knee bent slightly, feet in opposite directions. Lively expressive manga trainer character silhouette. Strong faithful 1990s 16-bit JRPG battle sprite pixel art: drawn as if on an actual 56 x 56 logical pixel grid and nearest neighbor scaled up. About three and a half heads tall, visible adult face, simple and iconic, bold 1-pixel deep midnight ink outlines, controlled stair-steps and big blocky square pixel clusters, very limited palette with flat cel highlights and deep shadows; no gradients, antialias, blur, high-res details, typography, motion trails, other objects, cast shadow, scenery or ground. Transparent background. Square composition, fit whole figure and exactly three floating juggling balls large in frame.
 ```

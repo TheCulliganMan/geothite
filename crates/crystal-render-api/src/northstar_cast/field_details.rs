@@ -85,10 +85,7 @@ impl Design {
         }
         if matches!(tick % 133, 31 | 74 | 77 | 117)
             && facing != Facing::Back
-            && !matches!(
-                self.source,
-                "mn_resident_nurse" | "mn_resident_twin" | "mn_portrait_juggler"
-            )
+            && !matches!(self.source, "mn_resident_nurse" | "mn_resident_twin")
         {
             Gesture::Blink
         } else {
