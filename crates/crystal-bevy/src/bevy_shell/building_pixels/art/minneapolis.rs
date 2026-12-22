@@ -1,6 +1,7 @@
 //! Reused mill walls and walk-ups on the existing city footprints.
 use super::{
-    BRICK, CLAY, COPPER, EAVE, GOLD, ICE, LAKE, LINE, PINE, PLUM, SLATE, STONE, Sprite, TRIM,
+    BERRY, BRASS, BRICK, CLAY, COPPER, EAVE, GOLD, LAKE, LIGHT, LINE, LIT, PINE, PLUM, Ramp, SLATE,
+    STONE, Sprite, TRIM,
 };
 
 impl Sprite {
@@ -96,118 +97,247 @@ impl Sprite {
         }
     }
 
-    pub(super) fn city_block(&mut self) -> bool {
-        // Pair a street-level use with its upstairs silhouette. The entrance,
-        // illuminated windows and shadows still belong to the street painter.
-        let addresses = [
-            ("MN_MINNEAPOLIS_MILL_WORKERS_HOUSE", BRICK, SLATE, 0),
-            ("MN_MINNEAPOLIS_MILL_FOREMAN_HOME", BRICK, COPPER, 0),
-            ("MN_MINNEAPOLIS_TOOL_FLAT", BRICK, CLAY, 0),
-            ("MN_MINNEAPOLIS_NORTHEAST_HOME", BRICK, PLUM, 1),
-            ("MN_MINNEAPOLIS_CEDAR_HOME", STONE, PINE, 1),
-            ("MN_MINNEAPOLIS_BRIDGE_HOME", STONE, SLATE, 0),
-            ("MN_MINNEAPOLIS_DISPATCHER_HOUSE", BRICK, LAKE, 2),
-            ("MN_MINNEAPOLIS_COOPERATIVE_FLAT", BRICK, PINE, 1),
-            ("MN_MINNEAPOLIS_GARDEN_FLAT", STONE, PINE, 3),
-            ("MN_MINNEAPOLIS_GARDENERS_HOME", BRICK, COPPER, 3),
-            ("MN_MINNEAPOLIS_LAKE_CABIN", STONE, LAKE, 3),
-            ("MN_MINNEAPOLIS_RIVER_FAMILY_HOME", BRICK, LAKE, 1),
-            ("MN_MINNEAPOLIS_ANGLER_HOME", STONE, COPPER, 1),
-            ("MN_MINNEAPOLIS_RIVER_NATURALIST", BRICK, PINE, 3),
-            ("MN_MINNEAPOLIS_COURIERS_DESK", STONE, CLAY, 2),
-            ("MN_MINNEAPOLIS_ARRIVAL_INFO", STONE, LAKE, 2),
-            ("MN_MINNEAPOLIS_PATTERN_STUDIO", BRICK, PLUM, 3),
-            ("MN_MINNEAPOLIS_PRINT_SHOP", BRICK, SLATE, 2),
-            ("MN_MINNEAPOLIS_BOOKBINDER", BRICK, PINE, 0),
-            ("MN_MINNEAPOLIS_TOOL_WORKSHOP", BRICK, CLAY, 2),
-            ("MN_MINNEAPOLIS_ARTS_STUDIO", STONE, PLUM, 1),
-        ];
-        let Some((_, wall, trim, style)) =
-            addresses.into_iter().find(|(key, ..)| self.is_site(key))
-        else {
-            return false;
-        };
-        let w = self.w;
-        let h = self.h;
-        if w < 40 || h < 48 || self.door < 0 {
-            return false;
+    // The backs of the two mills are solid even between the chimneys.
+    // A clerestory joins the stacks. Shorter rooflines have a low garden
+    // wall behind them, still wholly inside the checked building plot.
+    pub(super) fn service_yard(&mut self) {
+        if self.door < 0 {
+            return;
         }
-        self.wall = wall;
-        self.roof = trim;
-        self.front(10);
-        self.depth = TRIM;
-        // Stone piers carry a stepped parapet rather than a pitched roof.
-        for x in [2, w - 7] {
-            self.rect(x, 7, 5, h - 11, LINE);
-            self.rect(x + 1, 8, 3, h - 14, wall[2]);
-            for y in (12..h - 7).step_by(8) {
-                self.rect(x + 1, y, 3, 1, wall[4]);
+        let mill = self.is_site("MN_MINNEAPOLIS_FOUNDRY_MUSEUM")
+            || self.is_site("MN_MINNEAPOLIS_GRAIN_EXCHANGE");
+        let height = if mill { 52 } else { 24 };
+        self.depth = super::WALL;
+        self.rect(1, 4, self.w - 2, height - 4, LINE);
+        self.rect(
+            2,
+            5,
+            self.w - 4,
+            height - 5,
+            if mill { BRICK[1] } else { PINE[1] },
+        );
+        if mill {
+            self.courses(
+                1,
+                3,
+                self.w - 2,
+                &[LINE, STONE[4], STONE[2], SLATE[1], LINE],
+            );
+            for x in (4..self.w - 8).step_by(12) {
+                self.rect(x, 8, 10, 24, SLATE[0]);
+                self.rect(x + 1, 9, 8, 21, SLATE[1]);
+                for y in [10, 16, 22] {
+                    self.rect(x + 1, y, 8, 2, SLATE[2]);
+                    self.rect(x + 1, y, 2, 5, SLATE[3]);
+                }
+                self.rect(x + 4, 9, 1, 21, SLATE[0]);
             }
+            self.courses(2, 30, self.w - 4, &[LINE, STONE[3], STONE[1]]);
+        } else {
+            for x in (6..self.w).step_by(11) {
+                self.greenery(x, 10 + (x / 11 % 2), 2);
+            }
+            self.courses(
+                1,
+                12,
+                self.w - 2,
+                &[LINE, STONE[3], STONE[2], STONE[1], LINE],
+            );
         }
         self.depth = EAVE;
-        self.courses(
-            1,
-            5,
-            w - 2,
-            &[LINE, STONE[4], STONE[2], wall[1], trim[1], LINE],
-        );
-        let center = w / 2;
-        match style {
-            0 => {
-                self.rect(center - 12, 0, 24, 8, LINE);
-                self.rect(center - 11, 1, 22, 6, wall[2]);
-                for i in -2..=2 {
-                    self.rect(center + i * 4 - 1, 2, 2, 4, wall[0]);
-                }
-                for y in (14..h - 29).step_by(20) {
-                    self.courses(7, y + 10, w - 14, &[LINE, SLATE[3], SLATE[1]]);
-                    for x in (8..w - 8).step_by(4) {
-                        self.rect(x, y + 6, 1, 5, SLATE[0]);
-                    }
-                    self.rect(7, y + 5, w - 14, 1, SLATE[1]);
-                }
-            }
-            1 => {
-                for x in [9, w - 21] {
-                    self.rect(x, 1, 12, 5, LINE);
-                    self.rect(x + 1, 2, 10, 3, trim[2]);
-                    self.rect(x + 2, 2, 8, 1, trim[4]);
-                }
-                for x in (7..w - 8).step_by(6) {
-                    self.rect(x, 8, 3, 3, trim[3]);
-                }
-            }
-            2 => {
-                // Antenna, insulated crossbars and a brass signal light.
-                self.rect(w - 18, 0, 2, 8, SLATE[1]);
-                for top in [1, 4] {
-                    self.rect(w - 23, top, 12, 1, SLATE[0]);
-                }
-                self.dot(w - 17, 0, GOLD);
-                self.rect(9, 3, 13, 4, LINE);
-                self.rect(10, 4, 11, 2, ICE);
-            }
-            _ => {
-                for x in (7..w - 10).step_by(9) {
-                    let y = 1 + (x / 9) % 3;
-                    self.rect(x, y, 7, 5, PINE[1]);
-                    self.rect(x + 1, y - 1, 4, 4, PINE[3]);
-                    self.dot(x + 3, y, GOLD);
-                    self.courses(x, 5, 8, &[CLAY[4], CLAY[2], CLAY[1]]);
-                }
-            }
+    }
+
+    pub(super) fn city_block(&mut self) -> bool {
+        if self.h != 64 || self.door < 0 {
+            return false;
+        }
+        // Leave the studios, press, bookbinder, mail counter and workshop
+        // to their trade-specific painters. The apartment above each store
+        // no longer masks the business at street level.
+        if self.is_site("MN_MINNEAPOLIS_CORNER_HOME") && self.w == 96 && self.door == 72 {
+            self.game_corner();
+        } else if self.is_site("MN_MINNEAPOLIS_CEDAR_HOME") {
+            self.walk_up(BRICK, PINE, Bays::Paired);
+        } else if self.is_site("MN_MINNEAPOLIS_NORTHEAST_HOME") {
+            self.walk_up(STONE, PLUM, Bays::Bow);
+        } else if self.is_site("MN_MINNEAPOLIS_RIVER_FAMILY_HOME") {
+            self.walk_up(BRICK, LAKE, Bays::Balcony);
+        } else if self.is_site("MN_MINNEAPOLIS_BRIDGE_HOME") {
+            self.walk_up(STONE, COPPER, Bays::Paired);
+        } else if self.is_site("MN_MINNEAPOLIS_DISPATCHER_HOUSE") {
+            self.walk_up(BRICK, SLATE, Bays::Bow);
+        } else if self.is_site("MN_MINNEAPOLIS_TOOL_FLAT") {
+            self.walk_up(BRICK, CLAY, Bays::Balcony);
+        } else {
+            return false;
         }
         self.entry(self.double);
-        let c = self.door;
-        self.courses(
-            c - 13,
-            h - 27,
-            26,
-            &[LINE, trim[4], trim[3], trim[2], trim[1], LINE],
-        );
-        for x in (c - 12..c + 12).step_by(4) {
-            self.rect(x, h - 25, 2, 3, trim[if style == 2 { 4 } else { 2 }]);
-        }
         true
     }
+
+    // Shallow, three-storey brick flats. Paired bays share a single recessed
+    // stair. The balcony returns are entirely within the solid lot.
+    fn walk_up(&mut self, wall: Ramp, trim: Ramp, bays: Bays) {
+        let w = self.w;
+        self.wall = wall;
+        self.roof = trim;
+        self.front(35);
+        self.fixtures.eave = Some(8);
+        self.depth = TRIM;
+        self.rect(3, 5, w - 6, 34, wall[2]);
+        for y in (6..39).step_by(3) {
+            self.rect(4, y, w - 8, 1, wall[3]);
+            for x in (4 + y % 2 * 4..w - 6).step_by(8) {
+                self.rect(x, y, 1, 3, wall[1]);
+            }
+        }
+        let count = w / 32;
+        for i in 0..count {
+            let c = 16 + i * 32;
+            self.depth = EAVE;
+            let cap = match bays {
+                Bays::Paired => 1 + i % 2 * 3,
+                Bays::Bow => 5,
+                Bays::Balcony => 3,
+            };
+            self.rect(c - 16, cap, 32, 8 - cap, LINE);
+            self.courses(c - 15, cap + 1, 30, &[STONE[4], wall[3], wall[1], trim[1]]);
+            match bays {
+                Bays::Paired => {
+                    for x in [c - 14, c + 11] {
+                        self.rect(x, cap, 3, 38 - cap, wall[1]);
+                        self.rect(x, cap, 1, 37 - cap, wall[4]);
+                        self.courses(x - 1, cap, 5, &[LINE, STONE[4], STONE[2]]);
+                    }
+                }
+                Bays::Bow => {
+                    for t in -13i32..=13 {
+                        let top = 1 + t.abs() / 2;
+                        self.rect(c + t, top, 1, 38 - top, trim[if t > 7 { 1 } else { 2 }]);
+                        self.courses(c + t, top, 1, &[LINE, trim[4], trim[2], trim[1], LINE]);
+                    }
+                }
+                Bays::Balcony => {
+                    self.rect(c - 9, 0, 18, 5, LINE);
+                    self.rect(c - 8, 1, 16, 4, wall[3]);
+                    for x in (c - 7..c + 8).step_by(4) {
+                        self.rect(x, 2, 2, 3, wall[0]);
+                    }
+                }
+            }
+            for y in [10, 24] {
+                for x in [c - 9, c + 1] {
+                    self.window(x, y, 8, 10, false);
+                }
+                if matches!(bays, Bays::Balcony) {
+                    for x in (c - 12..=c + 12).step_by(4) {
+                        self.rect(x, y + 6, 1, 5, LINE);
+                    }
+                    self.courses(c - 13, y + 5, 27, &[trim[4], LINE]);
+                }
+                self.courses(c - 12, y + 10, 25, &[STONE[4], trim[1], LINE]);
+            }
+        }
+        self.courses(1, 37, w - 2, &[LINE, trim[4], trim[2], trim[1], LINE]);
+        let c = self.door;
+        for dx in -13i32..=13 {
+            self.courses(
+                c + dx,
+                34 + dx.abs() / 3,
+                1,
+                &[LINE, STONE[4], trim[2], LINE],
+            );
+        }
+    }
+
+    // The readable plaque spans walk tiles (54,51) and (55,51). The reels
+    // occupy that exact bay, left of the real door at (56,51).
+    fn game_corner(&mut self) {
+        self.roof = PLUM;
+        self.wall = BRICK;
+        self.front(35);
+        self.fixtures.eave = Some(14);
+        self.depth = EAVE;
+        for x in 0..96 {
+            let d = (x - 47i32).abs();
+            let top = 1 + (d / 12) * 3;
+            self.rect(x, top, 1, 16 - top, PLUM[1]);
+            self.courses(x, top, 1, &[LINE, PLUM[4], PLUM[2], LINE]);
+            if x % 5 == 2 {
+                self.dot(x, top + 5, GOLD | LIT);
+            }
+        }
+        for y in [19, 23, 27] {
+            self.courses(3, y, 90, &[PLUM[1], BERRY[3], PLUM[0]]);
+        }
+        for c in [30, 47, 64] {
+            self.rect(c - 8, 9, 17, 23, LINE);
+            self.rect(c - 7, 10, 15, 21, BRASS);
+            self.rect(c - 6, 11, 13, 19, PLUM[0]);
+            self.motif(
+                c - 5,
+                14,
+                SEVEN,
+                [LINE, BERRY[1], BERRY[2] | LIT, GOLD | LIT, LIGHT | LIT],
+            );
+        }
+        self.courses(0, 32, 96, &[LINE, GOLD, PLUM[3], PLUM[1], PLUM[0], LINE]);
+        for x in (3..94).step_by(5) {
+            self.rect(x, 34, 2, 2, LIGHT | LIT);
+        }
+        self.rect(29, 40, 37, 21, LINE);
+        self.rect(30, 41, 35, 18, BRASS);
+        for (i, symbol) in [CHERRY, STAR, CHERRY].into_iter().enumerate() {
+            let left = 32 + i as i32 * 11;
+            self.rect(left - 1, 42, 11, 16, LINE);
+            self.rect(left, 43, 9, 14, LIGHT | LIT);
+            self.motif(left, 45, symbol, [LINE, BERRY[1], BERRY[2], PINE[2], GOLD]);
+        }
+        if self.night {
+            self.fixtures.signs.push([47, 20]);
+        }
+    }
 }
+
+enum Bays {
+    Paired,
+    Bow,
+    Balcony,
+}
+
+const SEVEN: &[&str] = &[
+    "###########",
+    "#+++++++++#",
+    "#========#.",
+    "#==....=#. ",
+    " #.   =#.  ",
+    "     =#.   ",
+    "    =##.   ",
+    "   =##.    ",
+    "   =##.    ",
+    "  =##.     ",
+    "  =##.     ",
+    "  ###.     ",
+];
+const CHERRY: &[&str] = &[
+    "     ### ",
+    "   o#### ",
+    "  o  o   ",
+    "  o   o  ",
+    " ooo ooo ",
+    "o+==o+==o",
+    "o===o===o",
+    "o...o...o",
+    " ooo ooo ",
+];
+const STAR: &[&str] = &[
+    "    o    ",
+    "   o+o   ",
+    "   o+o   ",
+    "ooo+++ooo",
+    " o+++++o ",
+    "  o+++o  ",
+    "  o+o+o  ",
+    " o+o o+o ",
+    " oo   oo ",
+];

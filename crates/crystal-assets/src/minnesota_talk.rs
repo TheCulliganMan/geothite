@@ -12,6 +12,8 @@ use crate::GameDataSet;
 mod city_challenges;
 #[path = "glacier_home.rs"]
 mod glacier_home;
+#[path = "minneapolis_streets.rs"]
+mod minneapolis_streets;
 #[path = "mill_clinic.rs"]
 mod mill_clinic;
 #[path = "prairie_gift.rs"]
@@ -70,6 +72,7 @@ impl GameDataSet {
         }
         self.materialize_glacier_home()?;
         self.materialize_mill_clinic()?;
+        self.materialize_minneapolis_streets()?;
         self.materialize_prairie_gift()?;
         self.materialize_city_challenges()
     }

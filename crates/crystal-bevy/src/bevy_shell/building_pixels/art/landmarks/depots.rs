@@ -336,9 +336,33 @@ impl Sprite {
             self.courses(x, 38, 3, &[BEAM, BRASS, LINE]);
         }
         self.courses(0, y, self.w, &[LINE, SLATE[3], SLATE[1], LINE]);
-        self.engine(17, y - 8);
+        // Freight dispatch receives written orders. Reserve the locomotive
+        // for passenger stations and hang the clipboard above the bars.
+        self.rect(5, y - 16, 25, 16, LINE);
+        self.rect(6, y - 15, 23, 14, COPPER[1]);
+        self.motif(
+            10,
+            y - 17,
+            &[
+                "    ooooooo    ",
+                "ooooo#+++#ooooo",
+                "o==o#######o==o",
+                "o=++ooooooo++=o",
+                "o=+++++++++++=o",
+                "o=+.......+++=o",
+                "o=+++++++++++=o",
+                "o=+.....++##+=o",
+                "o=+++++++####=o",
+                "o=+....++####=o",
+                "o=++++++++##+=o",
+                "o=+++++++++++=o",
+                "o=============o",
+                "ooooooooooooooo",
+            ],
+            [LINE, SLATE[1], BRASS, BERRY[3], LIGHT | LIT],
+        );
         self.medal(c, y - 11);
-        self.baggage_cart(3);
+        self.lantern(8, self.h - 16);
     }
 
     fn union_depot(&mut self, c: i32, y: i32) {
