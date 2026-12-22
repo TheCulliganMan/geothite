@@ -7242,6 +7242,8 @@ fn spawn_visible_heal_machine(
     asset_root: &AssetRoot,
     images: &mut Assets<Image>,
 ) -> Result<()> {
+    use bevy::sprite::Anchor;
+
     let Some(animation) = runtime_shell.visible_heal_machine.as_ref() else {
         return Ok(());
     };
@@ -7341,20 +7343,35 @@ Transform::from_xyz(x, y, 3.8),),
     }
     let elm_x = if animation.kind == 1 { 16.0 } else { 0.0 };
     let elm_y = if animation.kind == 1 { 32.0 } else { 0.0 };
+    let clinic_tray = animation.kind == 0
+        && map.blocks.first() == Some(&1)
+        && rendered_art.cache.iter().any(|(key, art)| {
+            key.tileset_id == map.attributes.tileset_name && art.rooms.has_clinic_tray(&map.map_name)
+        });
     for (slot,&(source_x, source_y, flip_x)) in positions.iter().take(visible_count.min(positions.len())).enumerate() {
         let (x, y) = battle_hud_tile_origin(
             (source_x + elm_x + camera_x) / SOURCE_TILE_SIZE as f32,
             (source_y + elm_y + camera_y) / SOURCE_TILE_SIZE as f32,
         );
+        // The ball occupies columns 2..=7, or 0..=5 when mirrored. Only the
+        // mirrored ball needs one pixel of inset on the illustrated tray.
+        // A sprite anchor leaves the transform used by the 3D cabinet intact.
+        let anchor = if clinic_tray && flip_x {
+            Anchor(Vec2::new(-1.0 / SOURCE_TILE_SIZE as f32, 0.0))
+        } else {
+            Anchor::CENTER
+        };
         commands.spawn((
-            (Sprite { image: frames[palette_phase].handle.clone(),
-                    custom_size: Some(Vec2::splat(TILE_SIZE)),
-                    flip_x,
-                    ..default()
-                },
-Transform::from_xyz(x, y, 3.8),),
+            Sprite {
+                image: frames[palette_phase].handle.clone(),
+                custom_size: Some(Vec2::splat(TILE_SIZE)),
+                flip_x,
+                ..default()
+            },
+            anchor,
+            Transform::from_xyz(x, y, 3.8),
             FieldCommandMarker,
-                HealMachineWorldSprite(crystal_render_api::VisualEffectId::HealMachineBall(slot as u8)),
+            HealMachineWorldSprite(crystal_render_api::VisualEffectId::HealMachineBall(slot as u8)),
         ));
     }
     Ok(())

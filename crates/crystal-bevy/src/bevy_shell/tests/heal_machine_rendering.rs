@@ -235,19 +235,24 @@ fn northstar_clinic_healing_tray() {
                 }
             }
             for slot in 0..6 {
-                let x = 12 + (slot % 2) * 6;
+                // At the widest row each ball extends one pixel past both
+                // sides of its four-pixel socket. Include the gaps as well.
+                let left = 11 + (slot % 2) * 7;
                 let y = 10 + (slot / 2) * 5;
-                let socket = idle.get_pixel(x, y);
-                assert_ne!(
-                    socket,
-                    idle.get_pixel(x - 3, y),
-                    "{map} empty socket {slot}"
-                );
-                assert_eq!(
-                    socket != active.get_pixel(x, y),
-                    slot * 30 <= u32::from(frame),
-                    "{map} socket {slot} at {frame}"
-                );
+                let tray = idle.get_pixel(8, y);
+                for x in left - 2..=left + 5 {
+                    let pixel = idle.get_pixel(x, y);
+                    assert_eq!(
+                        pixel != tray,
+                        (left..left + 4).contains(&x),
+                        "{map} empty socket {slot} at x={x}"
+                    );
+                    assert_eq!(
+                        pixel != active.get_pixel(x, y),
+                        slot * 30 <= u32::from(frame) && (left - 1..=left + 4).contains(&x),
+                        "{map} ball {slot} at frame {frame}, x={x}"
+                    );
+                }
             }
             phases.insert(*active.get_pixel(15, 3));
         }

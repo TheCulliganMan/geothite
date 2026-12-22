@@ -29,6 +29,7 @@ pub(super) struct Cache(HashMap<String, Option<Room>>);
 
 struct Room {
     quarry: bool,
+    clinic_tray: bool,
     switches: HashMap<(usize, u16), Cell>,
     cells: Vec<Option<Cell>>,
     drawings: Vec<Drawing>,
@@ -208,6 +209,7 @@ impl Room {
             .collect();
         Some(Self {
             quarry,
+            clinic_tray: false,
             switches,
             cells,
             drawings,
@@ -223,6 +225,10 @@ impl Room {
         images: &mut Assets<Image>,
     ) -> Self {
         let width = usize::from(source.map.attributes.width);
+        let clinic_tray = matches!(
+            interior.cells.first(),
+            Some(Some(cell)) if cell.name == "clinicMachineNW"
+        );
         let mut drawings = Vec::new();
         let mut ids = HashMap::new();
         let plank = interior
@@ -272,6 +278,7 @@ impl Room {
             .collect();
         Self {
             quarry: false,
+            clinic_tray,
             switches: HashMap::new(),
             cells,
             drawings,
@@ -355,6 +362,10 @@ pub(super) fn prepare(
 }
 
 impl Cache {
+    pub(super) fn has_clinic_tray(&self, map: &str) -> bool {
+        matches!(self.0.get(map), Some(Some(room)) if room.clinic_tray)
+    }
+
     fn cell(&self, source: &ResolvedRenderSource<'_>, x: i32, y: i32) -> Option<(&Room, &Cell)> {
         if self.0.is_empty() || x < 0 || y < 0 || x >= source.width || y >= source.height {
             return None;
