@@ -14,6 +14,7 @@ pub(super) enum Control {
     Fullscreen,
     Automatic,
     Check,
+    Later,
     Saves(SaveAction),
     Back,
     Cancel,
@@ -158,6 +159,7 @@ impl Panel {
             Control::Cancel => Action::Save(SaveAction::ManageSaves),
             Control::Back => Action::ShowSettings,
             Control::Check => Action::CheckUpdates,
+            Control::Later => return,
             Control::Reset => Action::Reset,
             Control::Done => {
                 self.close(input);
@@ -177,16 +179,19 @@ fn message(status: Status, auto: bool) -> String {
             file,
             total,
             percent,
+            bytes,
         } => {
-            let progress = percent.map_or_else(String::new, |n| format!(" · {n}%"));
-            format!("Downloading {version} · {file}/{total}{progress}")
+            let progress = super::launch::progress(bytes, percent);
+            format!("{version} · File {file}/{total} · {progress}")
         }
         Status::Verifying(v) => format!("Verifying version {v}..."),
         Status::Current(time) => format!(
             "Up to date. Checked at {}",
             chrono::DateTime::<chrono::Local>::from(time).format("%H:%M:%S")
         ),
-        Status::Ready(v) => format!("{v} ready. Save, then reopen Northstar."),
+        Status::Ready(v) => format!("{v} ready. Or play now and update next launch."),
+        Status::Rejected => "Couldn't verify update. Nothing installed.".into(),
+        Status::RestartFailed => "Couldn't restart. Check again to retry.".into(),
         Status::Failed if auto => "Update failed. Retrying in 5 minutes.".into(),
         Status::Failed => "Update failed. Check connection and retry.".into(),
         Status::NoSpace => "Free up disk space, then check again.".into(),
@@ -202,6 +207,8 @@ pub(super) struct View {
     scale: f32,
     saves: Option<saves::Summary>,
     gamepad_prompts: bool,
+    title: bool,
+    save_failed: bool,
 }
 
 const MINT: Color = Color::srgb(0.46, 0.95, 0.81);
@@ -211,6 +218,7 @@ const DIM: Color = Color::srgb(0.73, 0.76, 0.8);
 pub(super) fn draw(
     mut commands: Commands,
     prefs: Res<DesktopSettings>,
+    launch: Res<super::launch::Launch>,
     input: Res<HandheldInput>,
     windows: Query<&Window, With<PrimaryWindow>>,
     mut last: Local<Option<(View, Entity)>>,
@@ -225,7 +233,7 @@ pub(super) fn draw(
     let size = super::panel_bounds(window).1;
     let scale = (size.x / 492.0).min(size.y / 572.0).clamp(0.1, 1.4);
     let state = prefs.state;
-    let status = desktop_update::status();
+    let status = launch.status;
     let summary = &prefs.saves.summary;
     let view = View {
         panel: prefs.panel,
@@ -234,6 +242,8 @@ pub(super) fn draw(
         scale,
         saves: prefs.panel.saves.then(|| summary.clone()),
         gamepad_prompts: input.gamepad_prompts,
+        title: launch.title,
+        save_failed: launch.save_failed,
     };
     if last.as_ref().is_some_and(|(previous, _)| *previous == view) {
         return;
@@ -348,7 +358,16 @@ pub(super) fn draw(
                         Control::Mute => ("Mute", on(state.muted)),
                         Control::Fullscreen => ("Fullscreen", on(state.fullscreen)),
                         Control::Automatic => ("Automatic Updates", on(state.auto_updates)),
+                        Control::Check if matches!(status, Status::Ready(_)) => (
+                            if launch.title {
+                                "Restart to update"
+                            } else {
+                                "Save and restart to update"
+                            },
+                            "",
+                        ),
                         Control::Check => ("Check for Updates", ""),
+                        Control::Later => unreachable!("title action"),
                         Control::Saves(SaveAction::ManageSaves) => ("Manage Saves", ">"),
                         Control::Saves(SaveAction::SaveNow) => ("Save Now", ""),
                         Control::Saves(SaveAction::Snapshot) => ("Back Up Last Save", ""),
@@ -424,7 +443,15 @@ pub(super) fn draw(
                             MINT
                         };
                         card.spawn(strip(28.)).with_children(|info| {
-                            info.spawn(text(message(status, state.auto_updates), 15., color));
+                            if launch.save_failed {
+                                info.spawn(text(
+                                    "Couldn't save. Retry in the overworld.".into(),
+                                    15.,
+                                    Color::srgb(1., 0.72, 0.4),
+                                ));
+                            } else {
+                                info.spawn(text(message(status, state.auto_updates), 15., color));
+                            }
                         });
                     }
                 }

@@ -152,7 +152,7 @@ mv -fT "$menu" "$entry"
 pending=
 printf 'Installed Northstar %s in Games.\n' "$version"
 printf 'On Steam Deck, add "%s/Northstar" as a non-Steam game and use a Gamepad layout.\n' "$dir"
-printf 'Updates apply when you quit and reopen Northstar from the same shortcut.\n'
+printf 'Choose Restart to update on the title screen, or update on your next launch.\n'
 printf 'To uninstall, run "%s/uninstall.sh". Saves are kept.\n' "$dir"
 exit 0
 __PAYLOAD__
