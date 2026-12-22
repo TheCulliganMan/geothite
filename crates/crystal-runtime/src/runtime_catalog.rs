@@ -4563,6 +4563,7 @@ impl CrystalRuntime {
     }
 
     pub(crate) fn restore_validated_partners(&self, mut state: GameState) -> Result<GameState> {
+        outdoor_mods::restore_posts(self.data(), &mut state);
         crate::save_compatibility::restore_portabeau(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;
         if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {
