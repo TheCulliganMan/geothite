@@ -1,0 +1,469 @@
+import { trainerGuide } from './guide.js';
+
+const byId = id => document.getElementById(id);
+const stage = byId('stage');
+const scene = byId('scene');
+const pins = byId('pins');
+const art = byId('art');
+const message = byId('message');
+const nav = document.querySelector('nav');
+const directory = byId('directory');
+const arrows = { north: '↑', west: '←', east: '→', south: '↓', gate: '↗', path: '↗' };
+const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
+const touches = new Map();
+let maps, tile, map, period, fit, zoom, x, y, active, saveTimer, noticeTimer;
+let fitting = true;
+let markers = true;
+let training = false;
+let trainer = '';
+let guide;
+
+function link(id, view = false) {
+  const params = new URLSearchParams({ map: id });
+  if (training) params.set('guide', 'trainers');
+  const badge = training && guide?.badgeFor(id);
+  if (badge) params.set('badge', badge);
+  if (view && trainer) params.set('trainer', trainer);
+  if (period === 'night') params.set('time', period);
+  if (!markers) params.set('pins', 'off');
+  if (view && !fitting) {
+    params.set('x', x.toFixed(3));
+    params.set('y', y.toFixed(3));
+    params.set('z', zoom.toFixed(4));
+    if (active) params.set('place', active);
+  }
+  return '#' + params;
+}
+
+function saveView() {
+  clearTimeout(saveTimer);
+  history.replaceState(null, '', link(map.id, true));
+}
+
+function updateLinks() {
+  for (const a of document.querySelectorAll('a[data-map]')) {
+    a.href = link(a.dataset.map);
+    if (a.dataset.map === map.id) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
+}
+
+function showImage() {
+  const file = map[period].file;
+  byId('day').setAttribute('aria-pressed', period === 'day');
+  byId('night').setAttribute('aria-pressed', period === 'night');
+  byId('download').href = file;
+  if (art.getAttribute('src') === file && art.naturalWidth) return;
+  message.textContent = 'Loading ' + map.name + '…';
+  message.hidden = false;
+  scene.hidden = true;
+  art.alt = map.name + ' · full ' + period + ' map, north up';
+  art.src = file;
+}
+
+art.onload = () => {
+  if (art.naturalWidth !== map.width * tile || art.naturalHeight !== map.height * tile) {
+    message.textContent = 'This image does not match the map dimensions.';
+    return;
+  }
+  scene.hidden = false;
+  message.hidden = true;
+};
+art.onerror = () => { message.textContent = 'Map image unavailable. Choose another map or time.'; };
+
+function draw() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  const pad = w < 600 ? 15 : 24;
+  fit = clamp(Math.min((w - pad * 2) / (map.width * tile), (h - pad * 2) / (map.height * tile)), .01, 1);
+  zoom = fitting ? fit : clamp(zoom, fit, 8);
+  pins.classList.toggle('overview', fitting || zoom < .7);
+  if (training) guide?.layout(zoom * tile);
+  const unit = zoom * tile;
+  const bound = (extent, screen, center) => {
+    const margin = clamp((screen / 2 - pad) / unit, 0, extent / 2);
+    return clamp(center, margin, extent - margin);
+  };
+  x = bound(map.width, w, x);
+  y = bound(map.height, h, y);
+  scene.style.width = map.width * unit + 'px';
+  scene.style.height = map.height * unit + 'px';
+  scene.style.transform = 'translate(' + Math.round(w / 2 - x * unit) + 'px,' + Math.round(h / 2 - y * unit) + 'px)';
+  art.style.imageRendering = zoom >= 1 ? 'pixelated' : 'auto';
+  byId('position').textContent = 'X ' + Math.floor(x) + '   Y ' + Math.floor(y);
+  byId('scale').textContent = Math.round(zoom * 100) + '%';
+  byId('less').disabled = zoom <= fit;
+  byId('more').disabled = zoom >= 8;
+  pins.hidden = !markers;
+  byId('markers').setAttribute('aria-pressed', markers);
+  // Mobile Safari rate limits history updates during pinches and trackpad scrolls.
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveView, 160);
+}
+
+function selectPlace(number) {
+  active = number;
+  for (const el of document.querySelectorAll('[data-place]')) {
+    el.classList.toggle('active', Number(el.dataset.place) === number);
+  }
+}
+
+function focusPlace(place, number) {
+  selectPlace(number);
+  fitting = false;
+  x = place.x + .5;
+  y = place.y + .5;
+  zoom = Math.max(zoom, stage.clientWidth < 580 ? 1.5 : 2);
+  draw();
+  stage.focus({ preventScroll: true });
+  if (stage.getBoundingClientRect().top < 0) stage.scrollIntoView({ block: 'start' });
+}
+
+function element(type, className, text) {
+  const el = document.createElement(type);
+  el.className = className;
+  if (text) el.textContent = text;
+  return el;
+}
+
+function point(place, index) {
+  const exit = Boolean(place.dir);
+  const name = place.name ?? maps.find(m => m.id === place.to).name;
+  const label = exit ? arrows[place.dir] : String(index + 1);
+  const action = place.to ? 'a' : exit ? 'span' : 'button';
+  const row = element(action, 'row' + (exit ? ' exit' : ''));
+  const pin = element(action, 'pin' + (exit ? ' exit' : ''));
+  for (const el of [pin, row]) {
+    const badge = element('span', 'badge', label);
+    badge.setAttribute('aria-hidden', 'true');
+    el.append(badge);
+    if (place.to) el.dataset.map = place.to;
+    if (!exit) {
+      el.dataset.place = index + 1;
+      el.onclick = () => focusPlace(place, index + 1);
+    }
+  }
+  const direction = place.dir + (place.water ? ' · water' : '');
+  if (place.water) {
+    row.classList.add('water');
+    pin.classList.add('water');
+  }
+  row.append(name, element('small', '', exit ? direction : place.x + ', ' + place.y));
+  byId(exit ? 'exits' : 'places').append(row);
+  // The list provides equivalent keyboard controls even when a pin is off screen.
+  pin.tabIndex = -1;
+  pin.title = exit ? name + ' · ' + direction : name;
+  pin.setAttribute('aria-label', pin.title);
+  pin.style.left = (place.x + .5) / map.width * 100 + '%';
+  pin.style.top = (place.y + .5) / map.height * 100 + '%';
+  if (!exit) pin.append(element('span', 'caption', name));
+  pins.append(pin);
+}
+
+function openView() {
+  clearTimeout(saveTimer);
+  const params = new URLSearchParams(location.hash.slice(1));
+  map = maps.find(m => m.id === params.get('map')) ?? maps[0];
+  trainer = params.get('trainer') || '';
+  training = Boolean(trainer || params.get('guide') === 'trainers');
+  period = params.get('time') === 'night' ? 'night' : 'day';
+  markers = params.get('pins') !== 'off';
+  document.title = map.name + (training ? ' trainers' : '') + ' · Northstar Game Guide';
+  byId('city').textContent = map.name;
+  byId('subtitle').textContent = map.subtitle || '';
+  byId('sequence').hidden = !map.route;
+  if (map.route) {
+    const routes = maps.filter(m => m.route);
+    for (const [id, delta] of [['previous', -1], ['next', 1]]) {
+      const nearby = routes[(routes.indexOf(map) + delta + routes.length) % routes.length];
+      byId(id).dataset.map = nearby.id;
+      byId(id).title = nearby.name + ' · ' + nearby.subtitle;
+    }
+  }
+  byId('size').textContent = map.width + ' × ' + map.height + ' tiles · ' + map.width * tile + ' × ' + map.height * tile + ' px';
+  byId('note').textContent = map.note || '';
+  byId('exit-heading').hidden = !map.exits.length;
+  byId('place-heading').hidden = !map.landmarks.length;
+  for (const el of [pins, byId('places'), byId('exits')]) el.replaceChildren();
+  document.body.classList.toggle('training', training);
+  byId('guide').hidden = !training;
+  byId('places-panel').hidden = training;
+  byId('locations').setAttribute('aria-pressed', !training);
+  byId('trainers').setAttribute('aria-pressed', training);
+  nav.hidden = training;
+  byId('itinerary').hidden = !training;
+  if (!training) {
+    map.landmarks.forEach(point);
+    map.exits.forEach(point);
+  }
+  fitting = !['x', 'y', 'z'].every(k => params.has(k) && Number.isFinite(Number(params.get(k))));
+  zoom = Number(params.get('z'));
+  x = fitting ? map.width / 2 : Number(params.get('x'));
+  y = fitting ? map.height / 2 : Number(params.get('y'));
+  selectPlace(training ? 0 : Number(params.get('place')));
+  const post = guide?.open(map, training, trainer, params.get('badge'));
+  if (post && fitting) {
+    fitting = false;
+    zoom = stage.clientWidth < 580 ? 1 : 1.5;
+    x = post.x + .5;
+    y = post.y + .5;
+  }
+  updateLinks();
+  showImage();
+  draw();
+}
+
+function changeGuide(enabled, view = map.id, id = '') {
+  saveView();
+  const params = new URLSearchParams(link(view).slice(1));
+  if (enabled) params.set('guide', 'trainers');
+  else {
+    params.delete('guide');
+    params.delete('badge');
+  }
+  if (id) {
+    params.set('trainer', id);
+    params.delete('pins');
+  }
+  history.pushState(null, '', '#' + params);
+  openView();
+  document.querySelector('aside').scrollTop = 0;
+  window.scrollTo(0, 0);
+  if (id) byId('trainer-card').focus({ preventScroll: true });
+}
+
+// Keep the world point under the old midpoint at the new midpoint.
+// Coordinates are in walk tiles. Translation alone uses the same operation.
+function move(factor, from = [0, 0], to = from) {
+  const next = clamp(zoom * factor, fit, 8);
+  x += (from[0] / zoom - to[0] / next) / tile;
+  y += (from[1] / zoom - to[1] / next) / tile;
+  zoom = next;
+  fitting = zoom === fit;
+  selectPlace(0);
+  draw();
+}
+
+function local(event) {
+  const rect = stage.getBoundingClientRect();
+  return [event.clientX - rect.left - rect.width / 2, event.clientY - rect.top - rect.height / 2];
+}
+
+function gesture() {
+  const [a, b = a] = touches.values();
+  return {
+    center: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+    span: Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])),
+  };
+}
+
+function controls() {
+  byId('trainers').onclick = () => changeGuide(true);
+  byId('locations').onclick = () => changeGuide(false);
+  for (const time of ['day', 'night']) {
+    byId(time).onclick = () => {
+      period = time;
+      updateLinks();
+      showImage();
+      saveView();
+    };
+  }
+  byId('markers').onclick = () => {
+    markers = !markers;
+    updateLinks();
+    draw();
+  };
+  byId('fit').onclick = () => {
+    fitting = true;
+    selectPlace(0);
+    draw();
+  };
+  byId('more').onclick = () => move(1.5);
+  byId('less').onclick = () => move(1 / 1.5);
+  byId('scale').onclick = () => move(1 / zoom);
+  byId('share').onclick = async () => {
+    saveView();
+    try {
+      await navigator.clipboard.writeText(location.href);
+      byId('notice').textContent = 'View link copied';
+      clearTimeout(noticeTimer);
+      noticeTimer = setTimeout(() => { byId('notice').textContent = ''; }, 2300);
+    } catch {
+      window.prompt('Copy this view link', location.href);
+    }
+  };
+  stage.addEventListener('wheel', event => {
+    event.preventDefault();
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.clientHeight : 1);
+    move(Math.exp(-clamp(delta, -240, 240) * .0025), local(event));
+  }, { passive: false });
+  let start, dragged;
+  stage.onpointerdown = event => {
+    if (event.button !== 0 || touches.size === 2) return;
+    const pos = local(event);
+    if (!touches.size) start = pos;
+    dragged = touches.size > 0;
+    touches.set(event.pointerId, pos);
+    (event.target.closest('.pin') ?? stage).setPointerCapture(event.pointerId);
+  };
+  stage.onpointermove = event => {
+    if (!touches.has(event.pointerId)) return;
+    const pos = local(event);
+    if (!dragged && Math.hypot(pos[0] - start[0], pos[1] - start[1]) < 4) return;
+    dragged = true;
+    const before = gesture();
+    touches.set(event.pointerId, pos);
+    const after = gesture();
+    move(after.span / before.span, before.center, after.center);
+  };
+  stage.onpointerup = stage.onpointercancel = stage.onlostpointercapture = event => {
+    touches.delete(event.pointerId);
+  };
+  stage.addEventListener('click', event => {
+    if (dragged && event.detail) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  }, true);
+  stage.onkeydown = event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const keys = {
+      '+': 'more', '=': 'more', '-': 'less', '0': 'fit', '1': 'scale',
+      ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60],
+    };
+    const action = keys[event.key];
+    if (!action) return;
+    event.preventDefault();
+    if (typeof action === 'string') byId(action).click();
+    else move(1, [0, 0], action);
+  };
+  document.addEventListener('click', event => {
+    const a = event.target.closest('a[data-map]');
+    if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (directory.open) directory.close();
+    saveView();
+    history.pushState(null, '', a.hash);
+    openView();
+    stage.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    document.querySelector('aside').scrollTop = 0;
+  });
+  window.addEventListener('hashchange', () => {
+    if (directory.open) directory.close();
+    openView();
+  });
+  new ResizeObserver(draw).observe(stage);
+}
+
+function setupDirectory() {
+  const query = byId('query');
+  const groups = byId('groups');
+  const previews = byId('previews');
+  const normalize = text => text.toLowerCase().replace(/[.’']/g, '').replaceAll('-', ' ');
+  for (const group of ['Routes', 'Towns', 'Trails and waterways']) {
+    const column = element('section', '');
+    const entries = maps.filter(entry => entry.group === group);
+    column.append(element('h3', '', group + ' · ' + entries.length));
+    for (const entry of entries) {
+      const a = element('a', '', entry.name);
+      a.dataset.map = entry.id;
+      a.dataset.search = normalize([entry.name, entry.subtitle, entry.id].join(' '));
+      if (entry.subtitle) a.append(element('small', '', entry.subtitle));
+      column.append(a);
+    }
+    groups.append(column);
+  }
+  function filter() {
+    const value = normalize(query.value.trim());
+    for (const a of groups.querySelectorAll('a')) {
+      a.hidden = /^\d+$/.test(value) ? a.dataset.map !== 'route-' + Number(value)
+        : !a.dataset.search.includes(value);
+    }
+    for (const column of groups.children) column.hidden = !column.querySelector('a:not([hidden])');
+    byId('empty').hidden = Boolean(groups.querySelector('a:not([hidden])'));
+  }
+  query.oninput = filter;
+  query.onkeydown = event => {
+    if (event.key === 'Enter') groups.querySelector('a:not([hidden])')?.click();
+  };
+  function showPreviews() {
+    const enabled = directory.open && previews.checked;
+    groups.classList.toggle('gallery', enabled);
+    for (const img of groups.querySelectorAll('img')) img.remove();
+    if (!enabled) return;
+    for (const a of groups.querySelectorAll('a')) {
+      const img = new Image();
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = maps.find(m => m.id === a.dataset.map)[period].file;
+      a.prepend(img);
+    }
+  }
+  previews.onchange = showPreviews;
+  directory.onclose = showPreviews;
+  byId('browse').onclick = () => {
+    query.value = '';
+    filter();
+    directory.showModal();
+    showPreviews();
+    if (matchMedia('(pointer: fine)').matches) query.focus();
+    directory.scrollTop = 0;
+  };
+  byId('dismiss').onclick = () => directory.close();
+  directory.onclick = event => {
+    if (event.target === directory) directory.close();
+  };
+}
+
+async function init() {
+  const response = await fetch('manifest.json');
+  if (!response.ok) throw new Error('Missing manifest');
+  const data = await response.json();
+  maps = data.maps;
+  tile = data.capture.tilePixels;
+  setupDirectory();
+  for (const id of data.featured) {
+    const entry = maps.find(m => m.id === id);
+    if (nav.children.length) nav.append(element('i', ''));
+    const a = element('a', '', entry.name);
+    a.dataset.map = entry.id;
+    const icon = byId('icon-' + entry.id);
+    if (icon) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      const use = document.createElementNS(svg.namespaceURI, 'use');
+      svg.setAttribute('aria-hidden', 'true');
+      use.setAttribute('href', '#' + icon.id);
+      svg.append(use);
+      a.prepend(svg);
+    }
+    nav.append(a);
+  }
+  openView();
+  controls();
+  try {
+    const response = await fetch('trainers.json');
+    if (!response.ok) throw new Error('Missing trainer index');
+    const index = await response.json();
+    if (index.schema !== 1 || index.source !== data.capture.source ||
+        index.packSha256 !== data.capture.packSha256 || index.contentSha256 !== data.capture.contentSha256 ||
+        index.version !== data.capture.hostedVersion || index.edition !== data.capture.hostedEdition) {
+      throw new Error('Mismatched trainer index');
+    }
+    guide = trainerGuide(index, maps, changeGuide, element, (cx, cy) => {
+      x = cx;
+      y = cy;
+      fitting = false;
+      zoom = Math.min(8, Math.max(.75, zoom * 2.5));
+      draw();
+      stage.focus({ preventScroll: true });
+    });
+    byId('guide-status').hidden = true;
+    if (training) openView();
+    else guide.open(map, false, '');
+  } catch {
+    byId('guide-status').textContent = 'Trainer guide unavailable for this map edition.';
+  }
+}
+
+init().catch(() => { message.textContent = 'Maps unavailable. Please reload the page.'; });

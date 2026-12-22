@@ -1,0 +1,107 @@
+# Northstar Overworld Explorer
+
+The home page’s Maps link opens `/explorer/` in a separate tab. The page
+reads `web-client/explorer/manifest.json` and loads the selected PNG. All maps
+can also show a lazy gallery. A link such as
+`/explorer/#map=route-11&time=night&pins=off` opens the full route. Copy link
+preserves a zoomed view in walk-tile coordinates.
+
+The initial set contains 57 views from the hosted Minnesota pack. Routes
+1–20 join 53 sections. The remaining views cover 18 towns and 37 sections
+of trails and waterways. The featured path runs from St. Paul to Route 4,
+Minneapolis, Route 5 and the Fairgrounds. Gate 5 also connects St. Paul directly to the Fairgrounds.
+
+## Refreshing the artwork
+
+Use the verified external pack, a clean renderer checkout and the existing
+native 2D build cache. Run the ignored fixture only when new images are needed.
+
+```sh
+export MN_BADGE_TRAILS_PACK=/absolute/path/to/minnesota-headwaters-v01.hosted.crystalpack
+export NORTHSTAR_MAP_DIR="$PWD/target/explorer-capture"
+export NORTHSTAR_MAP_SOURCE="$(git rev-parse HEAD)"
+export RUST_MIN_STACK=67108864
+cargo test --locked --offline -p crystal-bevy --lib --no-default-features \
+  --features standalone,fullscreen-scaling \
+  bevy_shell::tests::overworld_explorer::export_maps -- --exact --ignored --nocapture
+```
+
+The fixture reads the tracked map definitions, fixes the clock to noon and
+10 pm, and composites native ground, bridge and priority textures after
+the field paint pass. It clips overlapping camera interiors at the real
+scroll origins and preserves transparent space outside the sections.
+Actors, UI and screen precipitation are omitted. The preserve uses temporary
+ranger admission. No player files are loaded or written.
+
+The manifest records the renderer revision, external pack digest, capture
+builds, output hashes, dimensions and section origins. For a partial refresh
+with the same renderer and pack, set `NORTHSTAR_MAP_ONLY=route-4,route-5`.
+Use an empty output directory. Copy the new PNGs and manifest together
+into `web-client/explorer/` after visual review.
+
+When the pack changes, update section bounds and offsets from the map
+attributes and connections. Update exits and landmarks from the corresponding
+warps, signs and entrance tiles. Coordinates start at zero in the northwest
+corner of the combined view. Record the new hosted edition, version and
+content hash from the pack identity. Keep new map IDs in the explicit
+allowlist in `tools/stage-northstar-client.mjs`. The normal Northstar staging
+script includes the page and assets without rebuilding the game.
+
+## Trainer guide contract
+
+Use the accepted renderer commit and the exact hosted pack recorded in
+`manifest.json`. The route author's handoff is that pack identity, the
+accepted Git revision and the stable trainer IDs. Leave draft route tables
+out of the published guide. The exporter loads the same runtime overrides as
+the camera fixture, including adjusted approaches and Field Line invitations.
+
+The map manifest owns view IDs, section offsets and image coordinates.
+`trainers.json` schema 1 associates each post with a view, runtime section,
+object script, source coordinates and a pin in view coordinates. The link
+uses `#map=route-1&trainer=MN_R01_T01`. Each first battle carries the
+exact request ID, trainer class and ordered party. Story variants share
+their actor ID. Gym pins identify the exterior door and retain the leader's
+indoor position separately. A patrol pin marks its starting square.
+The badge itinerary follows the in-game Journal. Optional means a win
+isn't a badge prerequisite. Sight lines may still start a battle.
+
+Read level ranges from the game's battle setup for low and high party
+levels. The list shows first battles. Cards show Journey levels when
+both endpoints agree and scaled ranges when they differ. For example,
+in hosted version `2026122007`, Route 5's Bird Keeper Owen opens with
+a level 21 Boomruff even though his stored party lists level 23.
+Keep variant teams separate, and distinguish a scripted rematch
+from a Field Line invitation. A change to trainer placement, party, scripts
+or route geometry requires a fresh export against that same accepted
+revision. A party table alone cannot supply these fields.
+
+With the same external pack and renderer revision selected above, generate
+the guide into an ignored directory.
+
+```sh
+export NORTHSTAR_MAP_DIR="$PWD/target/guide/site"
+cargo run --locked --offline -p crystal-bevy --no-default-features \
+  --example export_overworld_guide
+```
+
+Only `trainers.json`, `trainer-portraits.png` and `trainer-teams.png` go
+into `web-client/explorer/`. Keep `guide-coverage.json` as a local receipt.
+The exporter compares source IDs, classes and names against the pack,
+matches every outdoor trainer object to a post and compares ordered party
+slots against both endpoints. Each endpoint calls the game's battle setup
+with one temporary Kindlit. Josie's teams illustrate the three starter
+variants and can adapt to the player's actual party. Field Line tiers show
+the ace range returned by the phone directory. A fixed rematch party
+would be misleading for these contacts.
+
+The website defaults to Places. Trainers replaces the landmark pins with
+numbered posts, groups nearby pins and opens a portrait on selection.
+Search covers all maps. The spoiler setting reveals first battles reaching
+level 30 and Josie's later appearances. Teams require a separate action.
+Neither reveal state travels in a shared link. The badge selector follows
+the Journal and can distinguish the two journeys through Route 4.
+
+This edition covers exterior trainers, Josie's six outdoor battle stops and
+the eight Gym Leaders at their entrance doors. It excludes other interior
+trainers. Reserve claims that a particular road battle is unavoidable for
+a reviewed route and collision analysis.

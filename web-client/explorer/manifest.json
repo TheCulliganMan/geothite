@@ -1,0 +1,3549 @@
+{
+  "capture": {
+    "build": "crystal-bevy native 2D, test harness, fullscreen-scaling, standalone",
+    "date": "2000-01-01",
+    "hours": {
+      "day": 12,
+      "night": 22
+    },
+    "layers": "Native ground, bridge and priority textures after two fixed updates. No actor sprites or UI.",
+    "origin": "Top left, zero-based walk tiles, north up",
+    "pack": "minnesota-headwaters-v01.hosted.crystalpack",
+    "packSha256": "600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0",
+    "source": "bebcc96b00f4f9cc16e8a3664eb005c9b9a6fcb7",
+    "tilePixels": 16,
+    "weather": "Fixed game clock and frame-zero surface effects. No screen precipitation overlay.",
+    "hostedEdition": "minnesota-headwaters-v01",
+    "hostedVersion": 2026122007,
+    "contentSha256": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
+    "sourceUrl": "https://github.com/TheCulliganMan/geothite/tree/bebcc96b00f4f9cc16e8a3664eb005c9b9a6fcb7",
+    "builds": {
+      "cities": {
+        "executableSha256": "f1f6f6f3601ae4a19c3ac1f91711426526923ddb9b071e4899a0feccd38034c8",
+        "exporterSha256": "747357f378c7f39507ba9e50c688f42e53fac6cb973ced7cae72e591a8238951"
+      },
+      "region": {
+        "executableSha256": "6252e9acd2d5dd3ea4f5ae1e213a03911bd69bbf5ab6029abe7d51f4904ff1be",
+        "exporterSha256": "6202ffa118271adc3973e7b7f3e2c4d87d0462dfe33f6fc7582fd1951ca35b2a"
+      },
+      "preserve": {
+        "executableSha256": "61be74b635ed234e7e81d61a581b2a7bad0a1ce4caa98d82f641f69f3d0ee8a1",
+        "exporterSha256": "50e49cf24c861ae5a6f0ac632a6e0f47209f4e6ad306539cc2d46c9f9f11c8bf"
+      }
+    },
+    "composition": "Each section is clipped at its pack bounds. The composite uses walk-tile offsets from map connections. Transparent margins lie outside those bounds.",
+    "toolchain": "rustc 1.99.0, x86_64-pc-windows-msvc"
+  },
+  "featured": [
+    "st-paul",
+    "route-4",
+    "minneapolis",
+    "route-5",
+    "fairgrounds"
+  ],
+  "maps": [
+    {
+      "day": {
+        "file": "st-paul-day.png",
+        "sha256": "f2722be5f3b33f55d10c2d7c953e1f1af3c01e8297b0badd45cec11b32837720"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-4",
+          "x": 0,
+          "y": 48
+        },
+        {
+          "dir": "east",
+          "to": "lower-woods",
+          "water": true,
+          "x": 79,
+          "y": 52
+        },
+        {
+          "dir": "south",
+          "to": "mississippi-confluence",
+          "water": true,
+          "x": 74,
+          "y": 67
+        },
+        {
+          "dir": "north",
+          "to": "fairgrounds",
+          "x": 28,
+          "y": 1
+        }
+      ],
+      "group": "Towns",
+      "height": 68,
+      "id": "st-paul",
+      "landmarks": [
+        {
+          "name": "Capitol Hall",
+          "x": 40,
+          "y": 11
+        },
+        {
+          "name": "Union Depot",
+          "x": 8,
+          "y": 7
+        },
+        {
+          "name": "State Fair Gate 5",
+          "x": 28,
+          "y": 1
+        },
+        {
+          "name": "St. Paul Gym",
+          "x": 48,
+          "y": 31
+        },
+        {
+          "name": "Lowertown Exchange",
+          "x": 32,
+          "y": 39
+        }
+      ],
+      "name": "St. Paul",
+      "night": {
+        "file": "st-paul-night.png",
+        "sha256": "cf4e1030513e3eaf897dc4ecdc5caebc16e81c1d81967758cea59b33669a908e"
+      },
+      "note": "Walk north to Gate 5 for the State Fair. The west road leads through Rose Walk to Minneapolis.",
+      "sections": [
+        {
+          "height": 68,
+          "map": "MnStPaul",
+          "width": 80,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 80,
+      "build": "cities",
+      "url": "/explorer/#map=st-paul"
+    },
+    {
+      "day": {
+        "file": "route-1-day.png",
+        "sha256": "aa178096895dfb36f4bf638ac5c781b74c76d7e8c81d295496a580f27c0ce9a3"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "winona",
+          "x": 63,
+          "y": 24
+        },
+        {
+          "dir": "west",
+          "to": "rochester",
+          "x": 0,
+          "y": 24
+        }
+      ],
+      "group": "Routes",
+      "height": 40,
+      "id": "route-1",
+      "landmarks": [
+        {
+          "name": "Nelson Farm",
+          "x": 52,
+          "y": 16
+        },
+        {
+          "name": "Limestone Passage",
+          "x": 16,
+          "y": 20
+        },
+        {
+          "name": "Bluff Stairs",
+          "x": 32,
+          "y": 14
+        }
+      ],
+      "name": "Route 1",
+      "night": {
+        "file": "route-1-night.png",
+        "sha256": "ae86dfb246fcae6cd7a36cea62c1fc85831222576be7ef69bbbbae578bb293c9"
+      },
+      "route": 1,
+      "sections": [
+        {
+          "height": 40,
+          "map": "MnR01C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "subtitle": "Driftless Trail",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-1"
+    },
+    {
+      "day": {
+        "file": "route-2-day.png",
+        "sha256": "bec226fa8f10ef1be453693cdeca658050e77c4f581d10a13e4773ca8e98448a"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "rochester",
+          "x": 59,
+          "y": 14
+        },
+        {
+          "dir": "west",
+          "to": "mankato",
+          "x": 0,
+          "y": 30
+        }
+      ],
+      "group": "Routes",
+      "height": 44,
+      "id": "route-2",
+      "landmarks": [
+        {
+          "name": "Farmhouse",
+          "x": 11,
+          "y": 11
+        },
+        {
+          "name": "Tool shed",
+          "x": 52,
+          "y": 33
+        }
+      ],
+      "name": "Route 2",
+      "night": {
+        "file": "route-2-night.png",
+        "sha256": "4423aa1bfb2a13965d279a1fa1d268afba27690fb74e97677294d4b915be5406"
+      },
+      "route": 2,
+      "sections": [
+        {
+          "height": 44,
+          "map": "MnR02C00R00",
+          "width": 60,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "subtitle": "Prairie Farm Road",
+      "width": 60,
+      "build": "region",
+      "url": "/explorer/#map=route-2"
+    },
+    {
+      "day": {
+        "file": "route-3-day.png",
+        "sha256": "5d21cd017c3317af1c99ccfdcc327874f82114e49caf5ad676c49261214f9855"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "minneapolis",
+          "x": 20,
+          "y": 0
+        },
+        {
+          "dir": "east",
+          "to": "mississippi-confluence",
+          "water": true,
+          "x": 47,
+          "y": 2
+        },
+        {
+          "dir": "south",
+          "to": "mankato",
+          "x": 18,
+          "y": 63
+        }
+      ],
+      "group": "Routes",
+      "height": 64,
+      "id": "route-3",
+      "landmarks": [
+        {
+          "name": "River Pocket Cave",
+          "x": 12,
+          "y": 36
+        },
+        {
+          "name": "Upper Footbridge",
+          "x": 28,
+          "y": 26
+        },
+        {
+          "name": "Low Bank Terrace",
+          "x": 40,
+          "y": 44
+        }
+      ],
+      "name": "Route 3",
+      "night": {
+        "file": "route-3-night.png",
+        "sha256": "d929e15f2a590fc09128af037ce36691abe50c0e242bd76b19ffa34b0c023739"
+      },
+      "route": 3,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR03C00R00",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 16,
+          "map": "MnR03C00R01",
+          "width": 42,
+          "x": 0,
+          "y": 48
+        }
+      ],
+      "subtitle": "Minnesota Valley",
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=route-3"
+    },
+    {
+      "day": {
+        "file": "route-4-day.png",
+        "sha256": "0bc6503ae24e44d84a7b5d8d146298a9b5f11de64750f37bf6d8df44c6e9b6fc"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "st-paul",
+          "x": 55,
+          "y": 18
+        },
+        {
+          "dir": "west",
+          "to": "minneapolis",
+          "x": 0,
+          "y": 18
+        }
+      ],
+      "group": "Routes",
+      "height": 36,
+      "id": "route-4",
+      "landmarks": [
+        {
+          "name": "Rose Walk",
+          "x": 12,
+          "y": 8
+        },
+        {
+          "name": "Park Pond Bridge",
+          "x": 28,
+          "y": 18
+        },
+        {
+          "name": "Picnic area",
+          "x": 42,
+          "y": 24
+        }
+      ],
+      "name": "Route 4",
+      "night": {
+        "file": "route-4-night.png",
+        "sha256": "46b150bb8c0e1824ce4c8efc21cfaae776b25f118803cfb335d6ef112173f299"
+      },
+      "note": "Cross Rose Walk between Minneapolis and St. Paul. Fish from the north bank. The spoon and cherry stand in the fenced south pond.",
+      "route": 4,
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnR04C00R00",
+          "width": 56,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "subtitle": "Twin Cities Park",
+      "width": 56,
+      "build": "cities",
+      "url": "/explorer/#map=route-4"
+    },
+    {
+      "day": {
+        "file": "route-5-day.png",
+        "sha256": "5f6ae9e879869b71a24bf394fb04595efbaed5cf3144380bec34fc70915c7dfb"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "fairgrounds",
+          "x": 0,
+          "y": 104
+        },
+        {
+          "dir": "north",
+          "to": "st-cloud",
+          "x": 24,
+          "y": 0
+        },
+        {
+          "dir": "east",
+          "to": "upstream-woods",
+          "water": true,
+          "x": 63,
+          "y": 4
+        },
+        {
+          "dir": "south",
+          "to": "minneapolis",
+          "x": 22,
+          "y": 111
+        },
+        {
+          "dir": "east",
+          "to": "upstream-woods",
+          "water": true,
+          "x": 63,
+          "y": 96
+        }
+      ],
+      "group": "Routes",
+      "height": 112,
+      "id": "route-5",
+      "landmarks": [
+        {
+          "name": "Woodland fork sign",
+          "x": 24,
+          "y": 106
+        },
+        {
+          "name": "Mississippi View",
+          "x": 50,
+          "y": 18
+        },
+        {
+          "name": "Dry Rock Cut",
+          "x": 18,
+          "y": 78
+        },
+        {
+          "name": "River Pier",
+          "x": 46,
+          "y": 86
+        }
+      ],
+      "name": "Route 5",
+      "night": {
+        "file": "route-5-night.png",
+        "sha256": "b25f5d59124fdda3e8ff2160c824c6e3af9eac475aec362f0aaf8b2a9c1ac7a3"
+      },
+      "note": "At the southern fork, turn west to reach the East Gate of the Fairgrounds. The north road leads to St. Cloud.",
+      "route": 5,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR05C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR05C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 16,
+          "map": "MnR05C00R02",
+          "width": 64,
+          "x": 0,
+          "y": 96
+        }
+      ],
+      "subtitle": "River Bluffs",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-5"
+    },
+    {
+      "day": {
+        "file": "route-6-day.png",
+        "sha256": "ea5552260c73c4cfe1937a7f3430cca78eb77c56188119da5a330e3f1a1d1644"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "brainerd",
+          "x": 42,
+          "y": 0
+        },
+        {
+          "dir": "south",
+          "to": "st-cloud",
+          "x": 16,
+          "y": 87
+        }
+      ],
+      "group": "Routes",
+      "height": 88,
+      "id": "route-6",
+      "landmarks": [
+        {
+          "name": "Needle Lake Pier",
+          "x": 44,
+          "y": 40
+        },
+        {
+          "name": "Pine Lookout",
+          "x": 30,
+          "y": 34
+        },
+        {
+          "name": "Needle Camp",
+          "x": 14,
+          "y": 64
+        },
+        {
+          "name": "Needle Outlet",
+          "x": 40,
+          "y": 68
+        }
+      ],
+      "name": "Route 6",
+      "night": {
+        "file": "route-6-night.png",
+        "sha256": "4c6f31a6a76c78cea13f41179950a1b0df25953a9c39fff88ae0917c4561c3a4"
+      },
+      "route": 6,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR06C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 40,
+          "map": "MnR06C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        }
+      ],
+      "subtitle": "Pine Country Road",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-6"
+    },
+    {
+      "day": {
+        "file": "route-7-day.png",
+        "sha256": "857e10cb605310c97fc9b5061f9d49b3750be310f352ba873b419e19e8992cf1"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "leech-lake",
+          "x": 20,
+          "y": 0
+        },
+        {
+          "dir": "south",
+          "to": "brainerd",
+          "x": 20,
+          "y": 95
+        }
+      ],
+      "group": "Routes",
+      "height": 96,
+      "id": "route-7",
+      "landmarks": [
+        {
+          "name": "Low Sandbank",
+          "x": 20,
+          "y": 40
+        },
+        {
+          "name": "Outlet Rest",
+          "x": 12,
+          "y": 78
+        },
+        {
+          "name": "Pine Peninsula",
+          "x": 44,
+          "y": 64
+        },
+        {
+          "name": "Reed Meadow",
+          "x": 54,
+          "y": 50
+        }
+      ],
+      "name": "Route 7",
+      "night": {
+        "file": "route-7-night.png",
+        "sha256": "9338f46720974e9b7dcbc6788bb880a433bf2b7db514f06e6c47244b341c6e83"
+      },
+      "route": 7,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR07C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR07C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        }
+      ],
+      "subtitle": "Leech Lake Approach",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-7"
+    },
+    {
+      "day": {
+        "file": "route-8-day.png",
+        "sha256": "cbe766c0faa6dfa88bcb5accfa8787e34e2f099e4e86b529efc0f02b438e9833"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "bemidji",
+          "x": 24,
+          "y": 0
+        },
+        {
+          "dir": "south",
+          "to": "leech-lake",
+          "x": 26,
+          "y": 95
+        }
+      ],
+      "group": "Routes",
+      "height": 96,
+      "id": "route-8",
+      "landmarks": [
+        {
+          "name": "Birch Bank",
+          "x": 30,
+          "y": 28
+        },
+        {
+          "name": "Birch Pond",
+          "x": 8,
+          "y": 32
+        },
+        {
+          "name": "Cedar Inlet",
+          "x": 32,
+          "y": 52
+        },
+        {
+          "name": "Cedar Lake Pier",
+          "x": 70,
+          "y": 80
+        }
+      ],
+      "name": "Route 8",
+      "night": {
+        "file": "route-8-night.png",
+        "sha256": "259ef50db616769f4201256fbd6d34de045e025f23614a1835e5a149c74f6051"
+      },
+      "route": 8,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR08C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR08C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 48,
+          "map": "MnR08C01R00",
+          "width": 16,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR08C01R01",
+          "width": 16,
+          "x": 64,
+          "y": 48
+        }
+      ],
+      "subtitle": "Northern Lake Circuit",
+      "width": 80,
+      "build": "region",
+      "url": "/explorer/#map=route-8"
+    },
+    {
+      "day": {
+        "file": "route-9-day.png",
+        "sha256": "cb0bb5a6a997476d1b068dd042b13dcbf1582e28d37e9e1f5b83ba378602a889"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "bemidji",
+          "x": 0,
+          "y": 50
+        },
+        {
+          "dir": "east",
+          "to": "grand-rapids",
+          "x": 127,
+          "y": 24
+        }
+      ],
+      "group": "Routes",
+      "height": 72,
+      "id": "route-9",
+      "landmarks": [
+        {
+          "name": "Timber Creek",
+          "x": 20,
+          "y": 44
+        },
+        {
+          "name": "Survey Mine",
+          "x": 38,
+          "y": 42
+        },
+        {
+          "name": "Reclaimed Quarry",
+          "x": 60,
+          "y": 44
+        },
+        {
+          "name": "Rail Crossing",
+          "x": 96,
+          "y": 40
+        }
+      ],
+      "name": "Route 9",
+      "night": {
+        "file": "route-9-night.png",
+        "sha256": "a619bc7382aabe7893ddbe8edcfc8f46c6f97c26aef4a26e7c2b804c945bbb83"
+      },
+      "route": 9,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR09C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 24,
+          "map": "MnR09C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 48,
+          "map": "MnR09C01R00",
+          "width": 64,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 24,
+          "map": "MnR09C01R01",
+          "width": 64,
+          "x": 64,
+          "y": 48
+        }
+      ],
+      "subtitle": "Iron Range West",
+      "width": 128,
+      "build": "region",
+      "url": "/explorer/#map=route-9"
+    },
+    {
+      "day": {
+        "file": "route-10-day.png",
+        "sha256": "2b88cda93ab103ef38799772ca185d032b1a1d244d61cabbf165b2c02eb95dd9"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "grand-rapids",
+          "x": 0,
+          "y": 10
+        },
+        {
+          "dir": "east",
+          "to": "duluth",
+          "x": 95,
+          "y": 24
+        }
+      ],
+      "group": "Routes",
+      "height": 40,
+      "id": "route-10",
+      "landmarks": [
+        {
+          "name": "Carrier Bank",
+          "x": 8,
+          "y": 24
+        },
+        {
+          "name": "Dry Mine Gallery",
+          "x": 38,
+          "y": 24
+        },
+        {
+          "name": "Pine Neck",
+          "x": 48,
+          "y": 22
+        },
+        {
+          "name": "Public Landing",
+          "x": 76,
+          "y": 28
+        }
+      ],
+      "name": "Route 10",
+      "night": {
+        "file": "route-10-night.png",
+        "sha256": "49c66f26b86c1074feb88a01783e0e77e90d456c084f91e5faade33c42de9fc2"
+      },
+      "route": 10,
+      "sections": [
+        {
+          "height": 40,
+          "map": "MnR10C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 40,
+          "map": "MnR10C01R00",
+          "width": 32,
+          "x": 64,
+          "y": 0
+        }
+      ],
+      "subtitle": "Iron Range Descent",
+      "width": 96,
+      "build": "region",
+      "url": "/explorer/#map=route-10"
+    },
+    {
+      "day": {
+        "file": "route-11-day.png",
+        "sha256": "43f72e5e3b063ed72725ecf4d77bb88a155548b87fad0aa9ecd41accc4aecc88"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "ely-shore-pass",
+          "x": 0,
+          "y": 126
+        },
+        {
+          "dir": "south",
+          "to": "duluth",
+          "x": 46,
+          "y": 191
+        },
+        {
+          "dir": "east",
+          "to": "grand-marais",
+          "x": 71,
+          "y": 8
+        }
+      ],
+      "group": "Routes",
+      "height": 192,
+      "id": "route-11",
+      "landmarks": [
+        {
+          "name": "Pebble Beach",
+          "x": 42,
+          "y": 30
+        },
+        {
+          "name": "Palisade Ridge",
+          "x": 26,
+          "y": 52
+        },
+        {
+          "name": "North Shore Pie Shop",
+          "x": 31,
+          "y": 83
+        },
+        {
+          "name": "Split Rock Lighthouse",
+          "x": 51,
+          "y": 99
+        },
+        {
+          "name": "Pokémon Center",
+          "x": 33,
+          "y": 129
+        },
+        {
+          "name": "North Shore Smokehouse",
+          "x": 35,
+          "y": 151
+        },
+        {
+          "name": "Lester Gorge",
+          "x": 42,
+          "y": 176
+        }
+      ],
+      "name": "Route 11",
+      "night": {
+        "file": "route-11-night.png",
+        "sha256": "6689b159d2b3fa7934c1d4455ef6f05c5779846736d708682adcebf3b7314f01"
+      },
+      "note": "Grand Marais occupies the inset on the northeast shore. Take the west pass toward Ely.",
+      "route": 11,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR11C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR11C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 48,
+          "map": "MnR11C00R02",
+          "width": 64,
+          "x": 0,
+          "y": 96
+        },
+        {
+          "height": 48,
+          "map": "MnR11C00R03",
+          "width": 64,
+          "x": 0,
+          "y": 144
+        },
+        {
+          "height": 48,
+          "map": "MnR11C01R00",
+          "width": 8,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR11C01R01",
+          "width": 48,
+          "x": 64,
+          "y": 48
+        },
+        {
+          "height": 48,
+          "map": "MnR11C01R02",
+          "width": 48,
+          "x": 64,
+          "y": 96
+        },
+        {
+          "height": 48,
+          "map": "MnR11C01R03",
+          "width": 48,
+          "x": 64,
+          "y": 144
+        }
+      ],
+      "subtitle": "North Shore Trail",
+      "width": 112,
+      "build": "region",
+      "url": "/explorer/#map=route-11"
+    },
+    {
+      "day": {
+        "file": "route-12-day.png",
+        "sha256": "5518a4cfe35c3eed575c39a5b2c7153f6e1713d49f6777271203339c6216ec6f"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "boundary-waters",
+          "x": 0,
+          "y": 28
+        },
+        {
+          "dir": "east",
+          "to": "marais-cedar-approach",
+          "x": 63,
+          "y": 54
+        }
+      ],
+      "group": "Routes",
+      "height": 64,
+      "id": "route-12",
+      "landmarks": [
+        {
+          "name": "Loons Lake",
+          "x": 49,
+          "y": 33
+        },
+        {
+          "name": "Raven Rock Shelter",
+          "x": 40,
+          "y": 15
+        },
+        {
+          "name": "Stone Bog Portage",
+          "x": 23,
+          "y": 45
+        },
+        {
+          "name": "Ranger hut",
+          "x": 49,
+          "y": 45
+        }
+      ],
+      "name": "Route 12",
+      "night": {
+        "file": "route-12-night.png",
+        "sha256": "22ce323b30cdc4e8d3c691434a06d768c51b1eff191758c863e11c64054ee6c5"
+      },
+      "route": 12,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR12C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 16,
+          "map": "MnR12C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        }
+      ],
+      "subtitle": "Gunflint Trail",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-12"
+    },
+    {
+      "day": {
+        "file": "route-13-day.png",
+        "sha256": "fb702b1cd43eca7907cba6a1faedfd29c914d7e8e0eda02c71bd11a537a38faa"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "boundary-waters",
+          "x": 32,
+          "y": 0
+        },
+        {
+          "dir": "south",
+          "to": "ely",
+          "x": 34,
+          "y": 127
+        }
+      ],
+      "group": "Routes",
+      "height": 128,
+      "id": "route-13",
+      "landmarks": [
+        {
+          "name": "Grass Saddle",
+          "x": 18,
+          "y": 40
+        },
+        {
+          "name": "Cedar Shelter",
+          "x": 16,
+          "y": 56
+        },
+        {
+          "name": "Long Lake",
+          "x": 38,
+          "y": 62
+        }
+      ],
+      "name": "Route 13",
+      "night": {
+        "file": "route-13-night.png",
+        "sha256": "c77559e379734fa11b7722aadb4192d7928998c61fc30d4980a5f5ee9cef6b71"
+      },
+      "route": 13,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR13C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR13C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 32,
+          "map": "MnR13C00R02",
+          "width": 64,
+          "x": 0,
+          "y": 96
+        }
+      ],
+      "subtitle": "League Approach",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-13"
+    },
+    {
+      "day": {
+        "file": "route-14-day.png",
+        "sha256": "bbdda00ff3e831c405b2abab16530a31041ade61b3b4eb8be71139e4d9e97b84"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "lake-itasca",
+          "x": 0,
+          "y": 38
+        },
+        {
+          "dir": "east",
+          "to": "bemidji",
+          "x": 95,
+          "y": 26
+        }
+      ],
+      "group": "Routes",
+      "height": 64,
+      "id": "route-14",
+      "landmarks": [
+        {
+          "name": "Young Mississippi",
+          "x": 54,
+          "y": 34
+        },
+        {
+          "name": "Survey Pond",
+          "x": 20,
+          "y": 12
+        },
+        {
+          "name": "Fern Hollow",
+          "x": 26,
+          "y": 50
+        },
+        {
+          "name": "Old Pine Walk",
+          "x": 68,
+          "y": 10
+        },
+        {
+          "name": "Marsh Observation",
+          "x": 76,
+          "y": 44
+        }
+      ],
+      "name": "Route 14",
+      "night": {
+        "file": "route-14-night.png",
+        "sha256": "59553aba54872d76f2d43bc32d5e9799a2131c6892d1b68eb12ee0c892dc0f91"
+      },
+      "route": 14,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR14C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 16,
+          "map": "MnR14C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 48,
+          "map": "MnR14C01R00",
+          "width": 32,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 16,
+          "map": "MnR14C01R01",
+          "width": 32,
+          "x": 64,
+          "y": 48
+        }
+      ],
+      "subtitle": "Headwaters Trail",
+      "width": 96,
+      "build": "region",
+      "url": "/explorer/#map=route-14"
+    },
+    {
+      "day": {
+        "file": "route-15-day.png",
+        "sha256": "0ae15aecd150918d858640b9bbbe29a39001d60f010c880821d370e41df71d22"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "brainerd",
+          "x": 63,
+          "y": 24
+        },
+        {
+          "dir": "west",
+          "to": "detroit-lakes",
+          "x": 0,
+          "y": 24
+        },
+        {
+          "dir": "north",
+          "to": "staples-rail-junction",
+          "x": 26,
+          "y": 0
+        }
+      ],
+      "group": "Routes",
+      "height": 36,
+      "id": "route-15",
+      "landmarks": [
+        {
+          "name": "Shiner Lake",
+          "x": 49,
+          "y": 25
+        },
+        {
+          "name": "Lake Cabin",
+          "x": 57,
+          "y": 19
+        }
+      ],
+      "name": "Route 15",
+      "night": {
+        "file": "route-15-night.png",
+        "sha256": "5def2d9f49f81c6d9a2ffc305592f19102178761ed8ca3af964794011091e53d"
+      },
+      "route": 15,
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnR15C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "subtitle": "Central Lakes West",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-15"
+    },
+    {
+      "day": {
+        "file": "route-16-day.png",
+        "sha256": "63cdca80d65605fca93a7a2eea58ba4f9e19bc72ed34527e4fbbfbb253adb3c1"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "moorhead",
+          "x": 0,
+          "y": 24
+        },
+        {
+          "dir": "south",
+          "to": "former-shores",
+          "x": 42,
+          "y": 47
+        },
+        {
+          "dir": "east",
+          "to": "detroit-lakes-approach",
+          "x": 95,
+          "y": 24
+        },
+        {
+          "dir": "north",
+          "to": "prairie-field-margin",
+          "x": 86,
+          "y": 0
+        }
+      ],
+      "group": "Routes",
+      "height": 48,
+      "id": "route-16",
+      "landmarks": [
+        {
+          "name": "Low hayfield bank",
+          "x": 30,
+          "y": 20
+        },
+        {
+          "name": "Drainage Crossing",
+          "x": 56,
+          "y": 28
+        },
+        {
+          "name": "Cottonwood Neck",
+          "x": 86,
+          "y": 22
+        }
+      ],
+      "name": "Route 16",
+      "night": {
+        "file": "route-16-night.png",
+        "sha256": "02d189b947ca09fdeee817c3aec3e2425672585aec5eaa48bbc84aa598dce2f3"
+      },
+      "route": 16,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR16C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR16C01R00",
+          "width": 32,
+          "x": 64,
+          "y": 0
+        }
+      ],
+      "subtitle": "Red River Prairie",
+      "width": 96,
+      "build": "region",
+      "url": "/explorer/#map=route-16"
+    },
+    {
+      "day": {
+        "file": "route-17-day.png",
+        "sha256": "8e0f27d369fbc8811429e6085de41190665c865cd77524c9bf3e1846f104f93a"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "international-falls",
+          "x": 36,
+          "y": 0
+        },
+        {
+          "dir": "south",
+          "to": "bemidji-northwoods",
+          "x": 32,
+          "y": 111
+        }
+      ],
+      "group": "Routes",
+      "height": 112,
+      "id": "route-17",
+      "landmarks": [
+        {
+          "name": "Granite Den",
+          "x": 10,
+          "y": 43
+        },
+        {
+          "name": "Old Pines Roost",
+          "x": 25,
+          "y": 25
+        },
+        {
+          "name": "Fern Alcove",
+          "x": 53,
+          "y": 29
+        },
+        {
+          "name": "Sedge Trail",
+          "x": 27,
+          "y": 85
+        },
+        {
+          "name": "Marsh Crossing",
+          "x": 19,
+          "y": 65
+        },
+        {
+          "name": "Ranger hut",
+          "x": 45,
+          "y": 49
+        }
+      ],
+      "name": "Route 17",
+      "night": {
+        "file": "route-17-night.png",
+        "sha256": "5cbfa3c7d53c4d94ba3ece5ea5c7237600585d554e9d498f80e3eb6a34a12cea"
+      },
+      "route": 17,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR17C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR17C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 16,
+          "map": "MnR17C00R02",
+          "width": 64,
+          "x": 0,
+          "y": 96
+        }
+      ],
+      "subtitle": "Border Pines",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-17"
+    },
+    {
+      "day": {
+        "file": "route-18-day.png",
+        "sha256": "8b6e434da3fde995d633fd3e8337e3ee7c93d61d27d52b4efd66dd974f0e1dba"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "brainerd",
+          "x": 0,
+          "y": 10
+        },
+        {
+          "dir": "east",
+          "to": "mille-lacs",
+          "x": 79,
+          "y": 10
+        }
+      ],
+      "group": "Routes",
+      "height": 48,
+      "id": "route-18",
+      "landmarks": [
+        {
+          "name": "Shore Watch",
+          "x": 10,
+          "y": 20
+        },
+        {
+          "name": "Public Marina",
+          "x": 14,
+          "y": 28
+        },
+        {
+          "name": "Meadow Crossing",
+          "x": 34,
+          "y": 12
+        },
+        {
+          "name": "Public Launch",
+          "x": 52,
+          "y": 16
+        }
+      ],
+      "name": "Route 18",
+      "night": {
+        "file": "route-18-night.png",
+        "sha256": "800f0e69c0ef771e8bb48c08d16428be9138c0ad54444f80af827980d9438160"
+      },
+      "route": 18,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR18C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnR18C01R00",
+          "width": 16,
+          "x": 64,
+          "y": 0
+        }
+      ],
+      "subtitle": "Mille Lacs Shore",
+      "width": 80,
+      "build": "region",
+      "url": "/explorer/#map=route-18"
+    },
+    {
+      "day": {
+        "file": "route-19-day.png",
+        "sha256": "44481bd8bf2700c81736979dfe511fdda1355e06b7eea1c76a38b14212549cbf"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "lake-itasca",
+          "x": 63,
+          "y": 12
+        },
+        {
+          "to": "detroit-lakes",
+          "x": 25,
+          "y": 57,
+          "dir": "gate"
+        }
+      ],
+      "group": "Routes",
+      "height": 60,
+      "id": "route-19",
+      "landmarks": [
+        {
+          "name": "Western Spur",
+          "x": 14,
+          "y": 36
+        }
+      ],
+      "name": "Route 19",
+      "night": {
+        "file": "route-19-night.png",
+        "sha256": "6809eb1fd6b48a8a1459ae395287d6cdf033390ecfb7fbb0eb8ae0c24542f0d4"
+      },
+      "note": "The southern link to Detroit Lakes passes through a gatehouse.",
+      "route": 19,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR19C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 12,
+          "map": "MnR19C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        }
+      ],
+      "subtitle": "Prairie Forest Link",
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=route-19"
+    },
+    {
+      "day": {
+        "file": "route-20-day.png",
+        "sha256": "f4625ba10f9505628ac42f9f1166aa78375390a9e7afd680c1ad45731094f3b1"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "rainy-river-icefields",
+          "x": 0,
+          "y": 44
+        },
+        {
+          "dir": "east",
+          "to": "boundary-waters",
+          "x": 127,
+          "y": 36
+        }
+      ],
+      "group": "Routes",
+      "height": 64,
+      "id": "route-20",
+      "landmarks": [
+        {
+          "name": "Border Lake",
+          "x": 8,
+          "y": 28
+        },
+        {
+          "name": "Granite Narrows",
+          "x": 58,
+          "y": 34
+        },
+        {
+          "name": "Sheltered Meadow",
+          "x": 84,
+          "y": 40
+        }
+      ],
+      "name": "Route 20",
+      "night": {
+        "file": "route-20-night.png",
+        "sha256": "ef911350756c0fe82bd381e8acdd68681e9d0bb9aafcc77d6773410cfd809e28"
+      },
+      "route": 20,
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnR20C00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 16,
+          "map": "MnR20C00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 48,
+          "map": "MnR20C01R00",
+          "width": 64,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 16,
+          "map": "MnR20C01R01",
+          "width": 64,
+          "x": 64,
+          "y": 48
+        }
+      ],
+      "subtitle": "Voyageurs Border Loop",
+      "width": 128,
+      "build": "region",
+      "url": "/explorer/#map=route-20"
+    },
+    {
+      "day": {
+        "file": "bemidji-day.png",
+        "sha256": "169c4799dcb9fd7cd935b4946c7fff4053bcb833437abe078c3e1165a8450018"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-8",
+          "x": 24,
+          "y": 47
+        },
+        {
+          "dir": "west",
+          "to": "route-14",
+          "x": 0,
+          "y": 24
+        },
+        {
+          "dir": "east",
+          "to": "route-9",
+          "x": 47,
+          "y": 24
+        },
+        {
+          "dir": "north",
+          "to": "bemidji-northwoods",
+          "x": 24,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 48,
+      "id": "bemidji",
+      "landmarks": [
+        {
+          "name": "Gym",
+          "x": 10,
+          "y": 9
+        },
+        {
+          "name": "Pokémon Center",
+          "x": 31,
+          "y": 9
+        },
+        {
+          "name": "Mart",
+          "x": 41,
+          "y": 19
+        }
+      ],
+      "name": "Bemidji",
+      "night": {
+        "file": "bemidji-night.png",
+        "sha256": "c72b3c43eba91dce5a77458116131f1c3c2d858229ce3b208a94f11630b883d7"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnBemidji",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=bemidji"
+    },
+    {
+      "day": {
+        "file": "bemidji-layered-fen-day.png",
+        "sha256": "9738810d3e88750f36e2ccd672b994391435c2bea836f2b9324ab3f364628f39"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "bemidji-northwoods",
+          "x": 39,
+          "y": 16
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 26,
+      "id": "bemidji-layered-fen",
+      "landmarks": [],
+      "name": "Bemidji Layered Fen",
+      "night": {
+        "file": "bemidji-layered-fen-night.png",
+        "sha256": "b65269bfdda08be9651142f43881eb058f858a58a9903f7df64885051e7262fe"
+      },
+      "sections": [
+        {
+          "height": 26,
+          "map": "MnLayeredFen",
+          "width": 40,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 40,
+      "build": "region",
+      "url": "/explorer/#map=bemidji-layered-fen"
+    },
+    {
+      "day": {
+        "file": "bemidji-northwoods-day.png",
+        "sha256": "a254e2a26d5dd2e0f213cd26fb62c9f2b993061874a16632617eaa35cadac724"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "bemidji",
+          "x": 8,
+          "y": 27
+        },
+        {
+          "dir": "north",
+          "to": "route-17",
+          "x": 8,
+          "y": 0
+        },
+        {
+          "dir": "west",
+          "to": "bemidji-layered-fen",
+          "x": 0,
+          "y": 16
+        },
+        {
+          "to": "bemidji-tall-tale-trail",
+          "x": 13,
+          "y": 11,
+          "dir": "gate"
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 28,
+      "id": "bemidji-northwoods",
+      "landmarks": [],
+      "name": "Bemidji Northwoods",
+      "night": {
+        "file": "bemidji-northwoods-night.png",
+        "sha256": "f058e6179f08ffb55b1a462576cc6f475379d918ac6549136f287cc7fbcb1532"
+      },
+      "sections": [
+        {
+          "height": 28,
+          "map": "MnBemidjiNorthwoods",
+          "width": 16,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 16,
+      "build": "region",
+      "url": "/explorer/#map=bemidji-northwoods"
+    },
+    {
+      "day": {
+        "file": "bemidji-tall-tale-trail-day.png",
+        "sha256": "17d2c4b664b6bef947c9b678db6bcfe656a66d388e639fd6b86ddbf969d34692"
+      },
+      "exits": [
+        {
+          "to": "bemidji-northwoods",
+          "x": 3,
+          "y": 33,
+          "dir": "gate"
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 40,
+      "id": "bemidji-tall-tale-trail",
+      "landmarks": [],
+      "name": "Bemidji Tall Tale Trail",
+      "night": {
+        "file": "bemidji-tall-tale-trail-night.png",
+        "sha256": "8a056a050a56550f563507da1df86dd704127aa835b3156b7ec8450ada417be0"
+      },
+      "sections": [
+        {
+          "height": 40,
+          "map": "MnTallTaleTrail",
+          "width": 40,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 40,
+      "build": "region",
+      "url": "/explorer/#map=bemidji-tall-tale-trail"
+    },
+    {
+      "day": {
+        "file": "boundary-preserve-day.png",
+        "sha256": "c7cc0115fa2fda54ce1790b8a0f8a34dc2c2ecf18ebefff79babb8e45b5ad744"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "preserve-pine-entry",
+          "x": 14,
+          "y": 111
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 112,
+      "id": "boundary-preserve",
+      "landmarks": [
+        {
+          "name": "Cabin",
+          "x": 71,
+          "y": 55
+        }
+      ],
+      "name": "Boundary Preserve",
+      "night": {
+        "file": "boundary-preserve-night.png",
+        "sha256": "6a747570a49d2509cd359c9a96a0534d1176ed9730e64bab35060310b14f27cf"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnBoundarySafariC00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnBoundarySafariC00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 16,
+          "map": "MnBoundarySafariC00R02",
+          "width": 64,
+          "x": 0,
+          "y": 96
+        },
+        {
+          "height": 48,
+          "map": "MnBoundarySafariC01R00",
+          "width": 64,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnBoundarySafariC01R01",
+          "width": 64,
+          "x": 64,
+          "y": 48
+        },
+        {
+          "height": 16,
+          "map": "MnBoundarySafariC01R02",
+          "width": 64,
+          "x": 64,
+          "y": 96
+        }
+      ],
+      "width": 128,
+      "build": "preserve",
+      "url": "/explorer/#map=boundary-preserve",
+      "note": "The preserve is shown during an active expedition. Admission is through the ranger at Boundary Waters."
+    },
+    {
+      "day": {
+        "file": "boundary-waters-day.png",
+        "sha256": "663a9d67a8bea8a4bc2e0bc6671a92d792be9fc150872386d52df37a5c5202f5"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "route-12",
+          "x": 63,
+          "y": 24
+        },
+        {
+          "dir": "south",
+          "to": "route-13",
+          "x": 32,
+          "y": 47
+        },
+        {
+          "dir": "west",
+          "to": "route-20",
+          "x": 0,
+          "y": 24
+        },
+        {
+          "dir": "north",
+          "to": "preserve-pine-entry",
+          "x": 32,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 48,
+      "id": "boundary-waters",
+      "landmarks": [
+        {
+          "name": "Expedition ranger",
+          "x": 30,
+          "y": 9
+        }
+      ],
+      "name": "Boundary Waters",
+      "night": {
+        "file": "boundary-waters-night.png",
+        "sha256": "c6f72ceaecf1e8f197408b4553dd3d5b7465f6ef23cb380ea9691c0499071adf"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnBoundaryWaters",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=boundary-waters"
+    },
+    {
+      "day": {
+        "file": "brainerd-day.png",
+        "sha256": "3f03faf2d2567d2e8b1226590720536732417c54bb07c2923581369bf2c8cd35"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-6",
+          "x": 32,
+          "y": 47
+        },
+        {
+          "dir": "north",
+          "to": "route-7",
+          "x": 32,
+          "y": 0
+        },
+        {
+          "dir": "west",
+          "to": "route-15",
+          "x": 0,
+          "y": 24
+        },
+        {
+          "dir": "east",
+          "to": "route-18",
+          "x": 63,
+          "y": 24
+        }
+      ],
+      "group": "Towns",
+      "height": 48,
+      "id": "brainerd",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 9,
+          "y": 21
+        },
+        {
+          "name": "Mart",
+          "x": 19,
+          "y": 21
+        },
+        {
+          "name": "Gym",
+          "x": 12,
+          "y": 35
+        }
+      ],
+      "name": "Brainerd",
+      "night": {
+        "file": "brainerd-night.png",
+        "sha256": "face8aee5d0260d13fba138b496081bf50c400f641abb211e691cf84f9f47a89"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnBrainerd",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=brainerd"
+    },
+    {
+      "day": {
+        "file": "detroit-lakes-day.png",
+        "sha256": "37a927403dc6dc301cd8ae4715bbd7a963cd42ad4be1d253b47b7d4aaacdbb4b"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "route-15",
+          "x": 47,
+          "y": 18
+        },
+        {
+          "dir": "west",
+          "to": "detroit-lakes-approach",
+          "x": 0,
+          "y": 18
+        },
+        {
+          "to": "route-19",
+          "x": 25,
+          "y": 3,
+          "dir": "gate"
+        }
+      ],
+      "group": "Towns",
+      "height": 36,
+      "id": "detroit-lakes",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 33,
+          "y": 9
+        },
+        {
+          "name": "Mart",
+          "x": 39,
+          "y": 17
+        },
+        {
+          "name": "Cabin",
+          "x": 33,
+          "y": 27
+        }
+      ],
+      "name": "Detroit Lakes",
+      "night": {
+        "file": "detroit-lakes-night.png",
+        "sha256": "f7f8d91cb8a52af31fad8ef7232e2c35552f644511c4855e7eae7652ea6dddfb"
+      },
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnDetroitLakes",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=detroit-lakes"
+    },
+    {
+      "day": {
+        "file": "detroit-lakes-approach-day.png",
+        "sha256": "8509d466b695d9832dd78a3721fc8c420af11f215b7d3fc0b77bc72a3a1d7e36"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "detroit-lakes",
+          "x": 47,
+          "y": 18
+        },
+        {
+          "dir": "west",
+          "to": "route-16",
+          "x": 0,
+          "y": 18
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 36,
+      "id": "detroit-lakes-approach",
+      "landmarks": [],
+      "name": "Detroit Lakes Approach",
+      "night": {
+        "file": "detroit-lakes-approach-night.png",
+        "sha256": "8bfc462214d41069d68a5c63ed41a83ff6c7d3b00fefc86bb5cf1c899faf91bd"
+      },
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnDetroitLakesApproach",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=detroit-lakes-approach"
+    },
+    {
+      "day": {
+        "file": "devils-kettle-day.png",
+        "sha256": "0162f05d610dac488f7bf97231e187421ca6993279f4f4b9626a064b83102ed4"
+      },
+      "exits": [
+        {
+          "to": "marais-cedar-approach",
+          "x": 28,
+          "y": 32,
+          "dir": "path"
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 36,
+      "id": "devils-kettle",
+      "landmarks": [],
+      "name": "Devil’s Kettle",
+      "night": {
+        "file": "devils-kettle-night.png",
+        "sha256": "2aee7fff34514db7d366bb9062081223dfdf3ca33f39ef91aa3596842de6caa8"
+      },
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnDevilsKettle",
+          "width": 40,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 40,
+      "build": "region",
+      "url": "/explorer/#map=devils-kettle"
+    },
+    {
+      "day": {
+        "file": "duluth-day.png",
+        "sha256": "fe8bf813ac3b8ea40c88ac857e599c65c8380c954f2e43ef8972a1143ca13dc3"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-10",
+          "x": 0,
+          "y": 44
+        },
+        {
+          "dir": "north",
+          "to": "route-11",
+          "x": 64,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 92,
+      "id": "duluth",
+      "landmarks": [
+        {
+          "name": "Gym",
+          "x": 48,
+          "y": 31
+        },
+        {
+          "name": "Pokémon Center",
+          "x": 69,
+          "y": 31
+        },
+        {
+          "name": "Mart",
+          "x": 79,
+          "y": 39
+        }
+      ],
+      "name": "Duluth",
+      "night": {
+        "file": "duluth-night.png",
+        "sha256": "872aa85f3092ac75ae9ed791f4e56f68aa94fc5e125e669733b8c9ad4bada230"
+      },
+      "sections": [
+        {
+          "height": 92,
+          "map": "MnDuluth",
+          "width": 128,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 128,
+      "build": "region",
+      "url": "/explorer/#map=duluth"
+    },
+    {
+      "day": {
+        "file": "ely-day.png",
+        "sha256": "d5d92f327f92f6b23fc403ce23bded0ad3bd217fd943812e42848afdc6d4848e"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "route-13",
+          "x": 24,
+          "y": 0
+        },
+        {
+          "dir": "east",
+          "to": "ely-shore-pass",
+          "x": 39,
+          "y": 14
+        }
+      ],
+      "group": "Towns",
+      "height": 36,
+      "id": "ely",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 11,
+          "y": 21
+        },
+        {
+          "name": "Mart",
+          "x": 27,
+          "y": 27
+        }
+      ],
+      "name": "Ely",
+      "night": {
+        "file": "ely-night.png",
+        "sha256": "f1fa9cc84b0b740d080a6e5566f8d0b0d2a28025e0d2e23dce4955a05d347ff1"
+      },
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnEly",
+          "width": 40,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 40,
+      "build": "region",
+      "url": "/explorer/#map=ely"
+    },
+    {
+      "day": {
+        "file": "ely-shore-pass-day.png",
+        "sha256": "64fe9c3e31832cc52f95c337a376dee04060b2543d72e145a5fe071097eed368"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "ely",
+          "x": 0,
+          "y": 14
+        },
+        {
+          "dir": "east",
+          "to": "route-11",
+          "x": 13,
+          "y": 10
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 24,
+      "id": "ely-shore-pass",
+      "landmarks": [],
+      "name": "Ely Shore Pass",
+      "night": {
+        "file": "ely-shore-pass-night.png",
+        "sha256": "4838770daffcd0d65e39ee4f1ab3c2c4ca47834e42cb2bcad1aeb6c40adff9fa"
+      },
+      "sections": [
+        {
+          "height": 24,
+          "map": "MnElyShorePass",
+          "width": 14,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 14,
+      "build": "region",
+      "url": "/explorer/#map=ely-shore-pass"
+    },
+    {
+      "day": {
+        "file": "fairgrounds-day.png",
+        "sha256": "4589523d08f8bd0cd24487e4efae96a18a67895c4abb9dab45e1e6c4e35b9195"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "route-5",
+          "x": 95,
+          "y": 64
+        },
+        {
+          "dir": "south",
+          "to": "st-paul",
+          "x": 92,
+          "y": 70
+        }
+      ],
+      "group": "Towns",
+      "height": 72,
+      "id": "fairgrounds",
+      "landmarks": [
+        {
+          "name": "Grandstand",
+          "x": 11,
+          "y": 17
+        },
+        {
+          "name": "Midway",
+          "x": 6,
+          "y": 22
+        },
+        {
+          "name": "Food Pavilion",
+          "x": 50,
+          "y": 12
+        },
+        {
+          "name": "Livestock Barn",
+          "x": 7,
+          "y": 51
+        },
+        {
+          "name": "Dairy Hall",
+          "x": 75,
+          "y": 51
+        }
+      ],
+      "name": "Fairgrounds",
+      "night": {
+        "file": "fairgrounds-night.png",
+        "sha256": "50f019925fea50dcf6cc7e96034b5381843d43f19fccc090c0fddc20b8ea2899"
+      },
+      "note": "Gate 5 links the southeast plaza to St. Paul. The East Gate opens onto Route 5. Follow the ochre avenue west and turn north for the Grandstand.",
+      "sections": [
+        {
+          "height": 72,
+          "map": "MnStateFairgrounds",
+          "width": 96,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 96,
+      "build": "cities",
+      "url": "/explorer/#map=fairgrounds"
+    },
+    {
+      "day": {
+        "file": "former-shores-day.png",
+        "sha256": "5c317b72ae06090240f7499dc148afafdba324377a6cf393901752fc59569d64"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "route-16",
+          "x": 14,
+          "y": 0
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 28,
+      "id": "former-shores",
+      "landmarks": [],
+      "name": "Former Shores",
+      "night": {
+        "file": "former-shores-night.png",
+        "sha256": "5665d9a4060cb2942d2a39654cb529892088d5cb8e6469f88b3ca52e18fd461f"
+      },
+      "sections": [
+        {
+          "height": 28,
+          "map": "MnFormerShores",
+          "width": 36,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 36,
+      "build": "region",
+      "url": "/explorer/#map=former-shores"
+    },
+    {
+      "day": {
+        "file": "grand-marais-day.png",
+        "sha256": "a9ca4dbeb28693d42281e35bcf21eeaa1993420b2fb0624d689b178c8673e94e"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "marais-cedar-approach",
+          "x": 18,
+          "y": 0
+        },
+        {
+          "dir": "west",
+          "to": "route-11",
+          "x": 0,
+          "y": 8
+        }
+      ],
+      "group": "Towns",
+      "height": 38,
+      "id": "grand-marais",
+      "landmarks": [
+        {
+          "name": "Mart",
+          "x": 21,
+          "y": 9
+        },
+        {
+          "name": "Lighthouse",
+          "x": 15,
+          "y": 27
+        }
+      ],
+      "name": "Grand Marais",
+      "night": {
+        "file": "grand-marais-night.png",
+        "sha256": "12d6b6180ba022d6d79acb5aa51703c5f51b12d0261904eb848bebf338eac7f2"
+      },
+      "sections": [
+        {
+          "height": 38,
+          "map": "MnGrandMarais",
+          "width": 40,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 40,
+      "build": "region",
+      "url": "/explorer/#map=grand-marais"
+    },
+    {
+      "day": {
+        "file": "grand-rapids-day.png",
+        "sha256": "3fe3af7b979a1b0d159a6ccd83d3f833cd3000087cdef20ff04b64c0b08e8ca9"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-9",
+          "x": 0,
+          "y": 24
+        },
+        {
+          "dir": "east",
+          "to": "route-10",
+          "x": 47,
+          "y": 24
+        }
+      ],
+      "group": "Towns",
+      "height": 48,
+      "id": "grand-rapids",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 9,
+          "y": 21
+        },
+        {
+          "name": "Mart",
+          "x": 29,
+          "y": 29
+        },
+        {
+          "name": "Depot",
+          "x": 21,
+          "y": 23
+        }
+      ],
+      "name": "Grand Rapids",
+      "night": {
+        "file": "grand-rapids-night.png",
+        "sha256": "79fed1349adad16704890e7ed764699cac6da286c119e79117bcb5befc610132"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnGrandRapids",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=grand-rapids"
+    },
+    {
+      "day": {
+        "file": "international-falls-day.png",
+        "sha256": "7dc91620a65161e0b2f2c244e6e4565ceaecab94ea2b08d6083360c36344557c"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-17",
+          "x": 20,
+          "y": 27
+        }
+      ],
+      "group": "Towns",
+      "height": 28,
+      "id": "international-falls",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 9,
+          "y": 7
+        },
+        {
+          "name": "Mart",
+          "x": 23,
+          "y": 9
+        }
+      ],
+      "name": "International Falls",
+      "night": {
+        "file": "international-falls-night.png",
+        "sha256": "95eb96b0b649881fed809f4426c298544d3c7df455ce3401e02354893c152658"
+      },
+      "sections": [
+        {
+          "height": 28,
+          "map": "MnInternationalFalls",
+          "width": 32,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 32,
+      "build": "region",
+      "url": "/explorer/#map=international-falls"
+    },
+    {
+      "day": {
+        "file": "lake-itasca-day.png",
+        "sha256": "c89ce4b2fe01738c762395da001a9e5ec22148d65cd2ae554b28fd24a34c3906"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-19",
+          "x": 0,
+          "y": 28
+        },
+        {
+          "dir": "east",
+          "to": "route-14",
+          "x": 47,
+          "y": 20
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 48,
+      "id": "lake-itasca",
+      "landmarks": [
+        {
+          "name": "Itasca Gatehouse",
+          "x": 43,
+          "y": 24
+        }
+      ],
+      "name": "Lake Itasca",
+      "night": {
+        "file": "lake-itasca-night.png",
+        "sha256": "6a80148c3f476010d3286f81b117cbe8c26a085de558ffc4df8a841b40718913"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnLakeItasca",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=lake-itasca"
+    },
+    {
+      "day": {
+        "file": "leech-lake-day.png",
+        "sha256": "9688822809154afcc84180e00e13e397ce80bfe024c15267286c228fdbf2847e"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-7",
+          "x": 32,
+          "y": 47
+        },
+        {
+          "dir": "north",
+          "to": "route-8",
+          "x": 32,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 48,
+      "id": "leech-lake",
+      "landmarks": [
+        {
+          "name": "Cabin",
+          "x": 11,
+          "y": 13
+        }
+      ],
+      "name": "Leech Lake",
+      "night": {
+        "file": "leech-lake-night.png",
+        "sha256": "3811d164ce34811b1d705f772f9aefadc1531a329fab1168d0cc8bbaff3e6943"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnLeechLake",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=leech-lake"
+    },
+    {
+      "day": {
+        "file": "lower-woods-day.png",
+        "sha256": "056b1133892d2de85395aa0a608183e50bdb93bfa189c6dac7933102b1cc8628"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "st-paul",
+          "water": true,
+          "x": 0,
+          "y": 72
+        },
+        {
+          "dir": "south",
+          "to": "winona-river-mouth",
+          "water": true,
+          "x": 36,
+          "y": 135
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 136,
+      "id": "lower-woods",
+      "landmarks": [],
+      "name": "Lower Woods",
+      "night": {
+        "file": "lower-woods-night.png",
+        "sha256": "38f2084f314dcde0e6e83e342a81be4797086b00af77865d058fe8a568158678"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnMississippiLowerWoodsC00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnMississippiLowerWoodsC00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 40,
+          "map": "MnMississippiLowerWoodsC00R02",
+          "width": 64,
+          "x": 0,
+          "y": 96
+        },
+        {
+          "height": 48,
+          "map": "MnMississippiLowerWoodsC01R00",
+          "width": 64,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnMississippiLowerWoodsC01R01",
+          "width": 64,
+          "x": 64,
+          "y": 48
+        },
+        {
+          "height": 40,
+          "map": "MnMississippiLowerWoodsC01R02",
+          "width": 64,
+          "x": 64,
+          "y": 96
+        }
+      ],
+      "width": 128,
+      "build": "region",
+      "url": "/explorer/#map=lower-woods"
+    },
+    {
+      "day": {
+        "file": "mankato-day.png",
+        "sha256": "3156a59bb8eb090ad31c1f69d3f172c753504dd82f3fea78d9d673651fe6c890"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "route-2",
+          "x": 47,
+          "y": 18
+        },
+        {
+          "dir": "north",
+          "to": "route-3",
+          "x": 24,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 36,
+      "id": "mankato",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 21,
+          "y": 11
+        },
+        {
+          "name": "Mart",
+          "x": 33,
+          "y": 21
+        },
+        {
+          "name": "Gym",
+          "x": 10,
+          "y": 11
+        }
+      ],
+      "name": "Mankato",
+      "night": {
+        "file": "mankato-night.png",
+        "sha256": "3531496a9cc51b0dc3cd8bb24da69200df41ee7a7391ae1c16ae8e5d807ccf22"
+      },
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnMankato",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=mankato"
+    },
+    {
+      "day": {
+        "file": "marais-cedar-approach-day.png",
+        "sha256": "be17909702a2766fa9b6a87449ee5e8cb724d7ae48242a340862ede264ba97b2"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-12",
+          "x": 0,
+          "y": 14
+        },
+        {
+          "dir": "south",
+          "to": "grand-marais",
+          "x": 26,
+          "y": 23
+        },
+        {
+          "to": "devils-kettle",
+          "x": 12,
+          "y": 8,
+          "dir": "path"
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 24,
+      "id": "marais-cedar-approach",
+      "landmarks": [],
+      "name": "Marais Cedar Approach",
+      "night": {
+        "file": "marais-cedar-approach-night.png",
+        "sha256": "b976c07fe07526fe915b96ec307e96389051a16fb7b5fc8301e627783da16e6e"
+      },
+      "sections": [
+        {
+          "height": 24,
+          "map": "MnMaraisCedarApproach",
+          "width": 40,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 40,
+      "build": "region",
+      "url": "/explorer/#map=marais-cedar-approach"
+    },
+    {
+      "day": {
+        "file": "mille-lacs-day.png",
+        "sha256": "481fa53c99770dea67ff2ed93cc0b25b0268231c0fc40e6dd8c09f5268418fea"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-18",
+          "x": 0,
+          "y": 12
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 40,
+      "id": "mille-lacs",
+      "landmarks": [],
+      "name": "Mille Lacs",
+      "night": {
+        "file": "mille-lacs-night.png",
+        "sha256": "5fcd0df86c23923328adc2fca4050c9d376560a58199de745cc583bf60defd88"
+      },
+      "sections": [
+        {
+          "height": 40,
+          "map": "MnMilleLacs",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=mille-lacs"
+    },
+    {
+      "day": {
+        "file": "minneapolis-day.png",
+        "sha256": "4ed69dd45cab882411dd64de6361c26f5ee3fb60c8636da065bca184142dc3a6"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-3",
+          "x": 40,
+          "y": 63
+        },
+        {
+          "dir": "east",
+          "to": "route-4",
+          "x": 79,
+          "y": 36
+        },
+        {
+          "dir": "north",
+          "to": "route-5",
+          "x": 40,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 64,
+      "id": "minneapolis",
+      "landmarks": [
+        {
+          "name": "Grain Exchange",
+          "x": 22,
+          "y": 9
+        },
+        {
+          "name": "Foundry Museum",
+          "x": 10,
+          "y": 21
+        },
+        {
+          "name": "Boat House",
+          "x": 9,
+          "y": 29
+        },
+        {
+          "name": "Dispatch Office",
+          "x": 25,
+          "y": 33
+        },
+        {
+          "name": "Minneapolis Gym",
+          "x": 64,
+          "y": 33
+        },
+        {
+          "name": "Department Store",
+          "x": 54,
+          "y": 35
+        }
+      ],
+      "name": "Minneapolis",
+      "night": {
+        "file": "minneapolis-night.png",
+        "sha256": "4070345867c87f3d7d980207f8e29c8867a114df8b093505f812b4f58fccb569"
+      },
+      "note": "From Route 4, follow the brick street west. Turn north beside the river and take Route 5.",
+      "sections": [
+        {
+          "height": 64,
+          "map": "MnMinneapolis",
+          "width": 80,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 80,
+      "build": "cities",
+      "url": "/explorer/#map=minneapolis"
+    },
+    {
+      "day": {
+        "file": "mississippi-confluence-day.png",
+        "sha256": "eb463b3744cbaa4eec1452ee63fbb4499cb99f1e5e91e463d463c717c409a4ab"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-3",
+          "water": true,
+          "x": 0,
+          "y": 10
+        },
+        {
+          "dir": "north",
+          "to": "st-paul",
+          "water": true,
+          "x": 142,
+          "y": 0
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 24,
+      "id": "mississippi-confluence",
+      "landmarks": [],
+      "name": "Mississippi Confluence",
+      "night": {
+        "file": "mississippi-confluence-night.png",
+        "sha256": "7b9332ba8a2eecd42dec432b58522c4331b323245ab12236c7fd6c4d8c2cc246"
+      },
+      "sections": [
+        {
+          "height": 16,
+          "map": "MnMississippiConfluenceC00R00",
+          "width": 12,
+          "x": 0,
+          "y": 8
+        },
+        {
+          "height": 24,
+          "map": "MnMississippiConfluenceC01R00",
+          "width": 64,
+          "x": 12,
+          "y": 0
+        },
+        {
+          "height": 24,
+          "map": "MnMississippiConfluenceC02R00",
+          "width": 64,
+          "x": 76,
+          "y": 0
+        },
+        {
+          "height": 24,
+          "map": "MnMississippiConfluenceC03R00",
+          "width": 8,
+          "x": 140,
+          "y": 0
+        }
+      ],
+      "width": 148,
+      "build": "region",
+      "url": "/explorer/#map=mississippi-confluence"
+    },
+    {
+      "day": {
+        "file": "moorhead-day.png",
+        "sha256": "2e1746f19e6b07a7fa4431c918990c337419108153c3285238332e661db9099f"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "route-16",
+          "x": 31,
+          "y": 12
+        }
+      ],
+      "group": "Towns",
+      "height": 24,
+      "id": "moorhead",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 17,
+          "y": 7
+        },
+        {
+          "name": "Mart",
+          "x": 25,
+          "y": 11
+        }
+      ],
+      "name": "Moorhead",
+      "night": {
+        "file": "moorhead-night.png",
+        "sha256": "98cacb0b368a72f89b5381e3fe7669387c29360d88022fa3cd8efcb0114e5f68"
+      },
+      "sections": [
+        {
+          "height": 24,
+          "map": "MnMoorhead",
+          "width": 32,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 32,
+      "build": "region",
+      "url": "/explorer/#map=moorhead"
+    },
+    {
+      "day": {
+        "file": "prairie-field-margin-day.png",
+        "sha256": "6ceecf080c5eb515bbcbc493ecad2b9d31e7ea3a9914fd84d16cfd9a05bcadb1"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-16",
+          "x": 16,
+          "y": 31
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 32,
+      "id": "prairie-field-margin",
+      "landmarks": [],
+      "name": "Prairie Field Margin",
+      "night": {
+        "file": "prairie-field-margin-night.png",
+        "sha256": "1a78deeb4d77f4db7a22b3607395f867aeb1906595ef1e83ef184b625718503f"
+      },
+      "sections": [
+        {
+          "height": 32,
+          "map": "MnFieldMargin",
+          "width": 28,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 28,
+      "build": "region",
+      "url": "/explorer/#map=prairie-field-margin"
+    },
+    {
+      "day": {
+        "file": "preserve-pine-entry-day.png",
+        "sha256": "be888f82144dfa881dd0d5429a98b9a372c4a8c06fc16f3e85d881a4d14d6443"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "boundary-waters",
+          "x": 16,
+          "y": 31
+        },
+        {
+          "dir": "north",
+          "to": "boundary-preserve",
+          "x": 16,
+          "y": 0
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 32,
+      "id": "preserve-pine-entry",
+      "landmarks": [],
+      "name": "Preserve Pine Entry",
+      "night": {
+        "file": "preserve-pine-entry-night.png",
+        "sha256": "cd11a0fb63275ec9e7244698d0c8a67e3404972125804ce1b72046b109ed11d3"
+      },
+      "sections": [
+        {
+          "height": 32,
+          "map": "MnPreservePineEntry",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=preserve-pine-entry"
+    },
+    {
+      "day": {
+        "file": "rainy-river-icefields-day.png",
+        "sha256": "c8b4f44e159d204cd8775ee5ce62528557a811a58ded32c724b6284b5b7555c8"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "route-20",
+          "x": 63,
+          "y": 44
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 48,
+      "id": "rainy-river-icefields",
+      "landmarks": [
+        {
+          "name": "Warming hut",
+          "x": 9,
+          "y": 27
+        }
+      ],
+      "name": "Rainy River Icefields",
+      "night": {
+        "file": "rainy-river-icefields-night.png",
+        "sha256": "e15084793a9bb45551d942733555e7ea8c3d43e95bf871236f47a2e49f6f564d"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnRainyRiverIcefields",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 64,
+      "build": "region",
+      "url": "/explorer/#map=rainy-river-icefields"
+    },
+    {
+      "day": {
+        "file": "rochester-day.png",
+        "sha256": "f1aba4d933c9133acfe45cb00d72f4428d2ddfdeee35d6942d2d538e97114989"
+      },
+      "exits": [
+        {
+          "dir": "east",
+          "to": "route-1",
+          "x": 39,
+          "y": 18
+        },
+        {
+          "dir": "west",
+          "to": "route-2",
+          "x": 0,
+          "y": 18
+        }
+      ],
+      "group": "Towns",
+      "height": 32,
+      "id": "rochester",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 15,
+          "y": 7
+        },
+        {
+          "name": "Mart",
+          "x": 29,
+          "y": 9
+        },
+        {
+          "name": "Gym",
+          "x": 26,
+          "y": 17
+        }
+      ],
+      "name": "Rochester",
+      "night": {
+        "file": "rochester-night.png",
+        "sha256": "1c99aee1b61616a794bc4b8d427611887b501c13f40bb22691b04afdd31441a3"
+      },
+      "sections": [
+        {
+          "height": 32,
+          "map": "MnRochester",
+          "width": 40,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 40,
+      "build": "region",
+      "url": "/explorer/#map=rochester"
+    },
+    {
+      "day": {
+        "file": "st-cloud-day.png",
+        "sha256": "02afd4064cdad1533fcec4b2a2bbe33dc64bea6c321a4bfd7044ef0642b47f53"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-5",
+          "x": 24,
+          "y": 35
+        },
+        {
+          "dir": "north",
+          "to": "route-6",
+          "x": 24,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 36,
+      "id": "st-cloud",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 7,
+          "y": 9
+        },
+        {
+          "name": "Mart",
+          "x": 15,
+          "y": 9
+        },
+        {
+          "name": "Gym",
+          "x": 8,
+          "y": 27
+        }
+      ],
+      "name": "St. Cloud",
+      "night": {
+        "file": "st-cloud-night.png",
+        "sha256": "f8f763025468abbd7c208ae124506e8ad23b77a7c996667c732aef8ae9493a64"
+      },
+      "sections": [
+        {
+          "height": 36,
+          "map": "MnStCloud",
+          "width": 48,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 48,
+      "build": "region",
+      "url": "/explorer/#map=st-cloud"
+    },
+    {
+      "day": {
+        "file": "staples-rail-junction-day.png",
+        "sha256": "304399a8e8abfedb1435822a4465ba78c4d7ea4c54607996da5fa6a15c7cc904"
+      },
+      "exits": [
+        {
+          "dir": "south",
+          "to": "route-15",
+          "x": 6,
+          "y": 19
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 20,
+      "id": "staples-rail-junction",
+      "landmarks": [
+        {
+          "name": "Staples Station",
+          "x": 13,
+          "y": 7
+        }
+      ],
+      "name": "Staples Rail Junction",
+      "night": {
+        "file": "staples-rail-junction-night.png",
+        "sha256": "fc7419492b337565171ae53fe5d04ac14ea41c7f128769511b320f9345c5568b"
+      },
+      "sections": [
+        {
+          "height": 20,
+          "map": "MnStaplesRailJunction",
+          "width": 32,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 32,
+      "build": "region",
+      "url": "/explorer/#map=staples-rail-junction"
+    },
+    {
+      "day": {
+        "file": "upstream-woods-day.png",
+        "sha256": "554b0ddc6cb6955bf7b7ad11070e70d9ff4576f3d7943caf3d3ca0953af5d184"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-5",
+          "water": true,
+          "x": 0,
+          "y": 40
+        },
+        {
+          "dir": "west",
+          "to": "route-5",
+          "water": true,
+          "x": 0,
+          "y": 132
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 136,
+      "id": "upstream-woods",
+      "landmarks": [],
+      "name": "Upstream Woods",
+      "night": {
+        "file": "upstream-woods-night.png",
+        "sha256": "d6fbc63261e7f493f802ef62f381b0d96ee6d0d7195505863b66cb50f0d71b88"
+      },
+      "sections": [
+        {
+          "height": 48,
+          "map": "MnMississippiUpstreamWoodsC00R00",
+          "width": 64,
+          "x": 0,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnMississippiUpstreamWoodsC00R01",
+          "width": 64,
+          "x": 0,
+          "y": 48
+        },
+        {
+          "height": 40,
+          "map": "MnMississippiUpstreamWoodsC00R02",
+          "width": 64,
+          "x": 0,
+          "y": 96
+        },
+        {
+          "height": 48,
+          "map": "MnMississippiUpstreamWoodsC01R00",
+          "width": 64,
+          "x": 64,
+          "y": 0
+        },
+        {
+          "height": 48,
+          "map": "MnMississippiUpstreamWoodsC01R01",
+          "width": 64,
+          "x": 64,
+          "y": 48
+        },
+        {
+          "height": 40,
+          "map": "MnMississippiUpstreamWoodsC01R02",
+          "width": 64,
+          "x": 64,
+          "y": 96
+        }
+      ],
+      "width": 128,
+      "build": "region",
+      "url": "/explorer/#map=upstream-woods"
+    },
+    {
+      "day": {
+        "file": "winona-day.png",
+        "sha256": "eb956bed867a8becb10f1253a6006ecf561b6792b3bd9a006c12b6d2b0904bfc"
+      },
+      "exits": [
+        {
+          "dir": "west",
+          "to": "route-1",
+          "x": 0,
+          "y": 18
+        },
+        {
+          "dir": "north",
+          "to": "winona-river-mouth",
+          "water": true,
+          "x": 26,
+          "y": 0
+        }
+      ],
+      "group": "Towns",
+      "height": 28,
+      "id": "winona",
+      "landmarks": [
+        {
+          "name": "Pokémon Center",
+          "x": 17,
+          "y": 7
+        },
+        {
+          "name": "Mart",
+          "x": 7,
+          "y": 23
+        }
+      ],
+      "name": "Winona",
+      "night": {
+        "file": "winona-night.png",
+        "sha256": "21af92c160b70dbcbc5de25156eea9b0a67b5d7c431a5efb35ad8706bb9e2600"
+      },
+      "sections": [
+        {
+          "height": 28,
+          "map": "MnWinona",
+          "width": 32,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 32,
+      "build": "region",
+      "url": "/explorer/#map=winona"
+    },
+    {
+      "day": {
+        "file": "winona-river-mouth-day.png",
+        "sha256": "7d8dd2e56a426ef4783d4a75a8320100d5a339a0208f69a418eb1e051a5e2374"
+      },
+      "exits": [
+        {
+          "dir": "north",
+          "to": "lower-woods",
+          "water": true,
+          "x": 26,
+          "y": 0
+        },
+        {
+          "dir": "south",
+          "to": "winona",
+          "water": true,
+          "x": 26,
+          "y": 7
+        }
+      ],
+      "group": "Trails and waterways",
+      "height": 8,
+      "id": "winona-river-mouth",
+      "landmarks": [],
+      "name": "Winona River Mouth",
+      "night": {
+        "file": "winona-river-mouth-night.png",
+        "sha256": "bd41c5f9f705437dcce8bb3b88e03d6340f81d5efd2d901d20cbd46625ea8c8b"
+      },
+      "sections": [
+        {
+          "height": 8,
+          "map": "MnMississippiWinonaMouth",
+          "width": 32,
+          "x": 0,
+          "y": 0
+        }
+      ],
+      "width": 32,
+      "build": "region",
+      "url": "/explorer/#map=winona-river-mouth"
+    }
+  ]
+}

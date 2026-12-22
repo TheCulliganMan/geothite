@@ -36,6 +36,7 @@
 !web-client/*.js
 !web-client/*.css
 !web-client/northstar/**
+!web-client/explorer/**
 !web-client/pokedex/*.html
 !web-client/pokedex/*.js
 !web-client/pokedex/*.css

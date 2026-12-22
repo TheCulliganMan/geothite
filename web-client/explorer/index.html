@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0d1528">
+  <title>Northstar Game Guide · Overworld Explorer</title>
+  <meta name="description" content="Explore all 20 Minnesota routes, find trainers and see their teams in the Northstar game guide.">
+  <link rel="icon" href="/northstar/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="explorer.css">
+  <link rel="stylesheet" href="guide.css">
+  <script src="explorer.js" type="module"></script>
+</head>
+<body>
+  <header>
+    <a href="/" class="brand" aria-label="Northstar home"><img src="/northstar/icon.svg" alt="" width="32" height="32"><span>Northstar</span></a>
+    <h1><span>Game Guide · </span>Explorer</h1>
+    <button id="browse" aria-haspopup="dialog" aria-controls="directory">All maps</button>
+    <div class="light" role="group" aria-label="Time of day">
+      <button id="day" aria-label="Day" aria-pressed="true" title="Day · noon">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="#ffda7b" d="M9 0h2v3H9zM9 17h2v3H9zM0 9h3v2H0zM17 9h3v2h-3zM3 3h2v2H3zM15 3h2v2h-2zM3 15h2v2H3zM15 15h2v2h-2zM7 5h6v2h2v6h-2v2H7v-2H5V7h2z"/><path fill="#fff2b2" d="M7 7h4v2H9v2H7z"/></svg>
+        <span>Day</span>
+      </button>
+      <button id="night" aria-label="Night" aria-pressed="false" title="Night · 10 pm">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="#bdb2ff" d="M7 2h3v2H8v6h2v2h6v-2h2v4h-2v2h-2v2H6v-2H4v-2H2V6h2V4h3Z"/><path fill="#fff2b2" d="M14 2h1v2h2v1h-2v2h-1V5h-2V4h2Z"/></svg>
+        <span>Night</span>
+      </button>
+    </div>
+    <button id="share" aria-label="Copy link to this view" title="Copy link to this view">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 13 4-4m-6 1-2 2a4 4 0 0 0 6 6l3-3m1-3 2-2a4 4 0 1 0-6-6L9 7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" fill="none"/></svg>
+      <span>Copy link</span>
+    </button>
+  </header>
+
+  <nav aria-label="Route from St. Paul to the State Fairgrounds"></nav>
+  <nav id="itinerary" aria-label="Badge route" hidden>
+    <select id="leg" aria-label="Choose a badge route"></select>
+    <div id="stops"></div>
+  </nav>
+  <dialog id="directory" aria-labelledby="heading">
+    <div class="search">
+      <h2 id="heading">All maps</h2>
+      <label><input type="checkbox" id="previews"> Previews</label>
+      <button id="dismiss" aria-label="Close map list">×</button>
+      <input type="search" id="query" placeholder="Search by route number or name" aria-label="Search maps">
+    </div>
+    <div id="groups"></div>
+    <p id="empty" hidden>No matching maps</p>
+  </dialog>
+  <main>
+    <div id="switches" role="group" aria-label="Guide view">
+      <button id="locations" aria-pressed="true">Places</button>
+      <button id="trainers" aria-pressed="false">Trainers <span id="count"></span></button>
+    </div>
+    <section class="viewer" aria-label="Interactive map">
+      <div id="stage" role="region" tabindex="0" aria-label="Map" aria-describedby="help">
+        <div id="scene" hidden>
+          <img id="art" alt="" draggable="false">
+          <div id="pins"></div>
+        </div>
+        <span id="message" role="status">Loading map…</span>
+        <noscript>Enable JavaScript or open the <a href="manifest.json">map files</a>.</noscript>
+      </div>
+      <div class="tools">
+        <button id="markers" aria-pressed="true" title="Show or hide map markers">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6 1h8v2h2v2h2v7h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V5h2V3h2zm1 5v5h6V6z"/></svg>
+          Pins
+        </button>
+        <output id="position" aria-live="off"></output>
+        <div class="zoom">
+          <button id="less" title="Zoom out (−)" aria-label="Zoom out">−</button>
+          <button id="scale" title="Show at native size (1)" aria-label="Zoom to native size">100%</button>
+          <button id="more" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        </div>
+        <button id="fit" title="Fit full map (0)">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M1 1h7v2H3v5H1zM12 1h7v7h-2V3h-5zM1 12h2v5h5v2H1zM17 12h2v7h-7v-2h5z"/></svg>Fit
+        </button>
+      </div>
+    </section>
+    <aside aria-labelledby="city">
+      <div class="details">
+        <div class="title">
+          <h2 id="city"></h2>
+          <div id="sequence">
+            <a id="previous" aria-label="Previous route">‹</a>
+            <a id="next" aria-label="Next route">›</a>
+          </div>
+        </div>
+        <div id="subtitle"></div>
+        <section id="guide" aria-label="Trainer guide" hidden>
+          <p id="guide-status" role="status">Loading trainers…</p>
+          <div id="trainer-card" hidden></div>
+          <div id="finder" hidden>
+            <input type="search" id="trainer-search" placeholder="Search all trainers, classes or routes" aria-label="Search all trainers, classes or routes">
+            <label><input id="spoilers" type="checkbox">Show later battles</label>
+            <p id="requirements"></p>
+            <h3 id="results" aria-live="polite"></h3>
+            <div id="opponents"></div>
+            <p class="guide-key">The list shows first battles on your Journey. Scaled levels depend on your party. Open a team to see available rematches.</p>
+            <p class="guide-key">Optional wins aren’t needed for a badge. A trainer can still spot you. Patrol pins mark starting positions.</p>
+            <a class="guide-file" href="trainers.json" target="_blank" rel="noopener">Trainer data ↗</a>
+          </div>
+        </section>
+        <div id="places-panel">
+          <div id="size"></div>
+          <p id="note"></p>
+          <h3 id="exit-heading">Exits</h3>
+          <div id="exits"></div>
+          <h3 id="place-heading">Landmarks</h3>
+          <div id="places"></div>
+        </div>
+      </div>
+      <footer>
+        <div><a id="download" download>Full PNG ↓</a><a href="manifest.json" target="_blank" rel="noopener">Manifest ↗</a></div>
+        <p id="help">Drag to pan. Pinch or scroll to zoom. With the map focused, use arrow keys, +, − and 0 to fit.</p>
+      </footer>
+    </aside>
+  </main>
+  <div id="notice" role="status"></div>
+  <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-st-paul" viewBox="0 0 32 28">
+      <path fill="#ffce70" d="M15 0h2v4h2v3h-6V4h2Z"/>
+      <path fill="#b2a8e6" d="M12 6h8v2h2v6h5v3h3v2H2v-2h3v-3h5V8h2Z"/>
+      <path fill="#fdf0cd" d="M12 8h4v6h-4zM5 19h3v5H5zm6 0h3v5h-3zm7 0h3v5h-3zm6 0h3v5h-3zM2 25h28v2H2zM9 16h14v2H9z"/>
+    </symbol>
+    <symbol id="icon-route-4" viewBox="0 0 32 28">
+      <path fill="#59cdee" d="M1 22h11v2H1zm14 0h16v2H15zM6 26h18v2H6z"/>
+      <path fill="#d78063" d="M1 12h30v5H1zM3 7h3v15H3zm23 0h3v15h-3zM9 9h2v4H9zm6 0h2v4h-2zm6 0h2v4h-2z"/>
+      <path fill="#ffd289" d="M2 6h28v3H2zM1 12h30v2H1z"/>
+    </symbol>
+    <symbol id="icon-minneapolis" viewBox="0 0 32 28">
+      <path fill="#75b8ed" d="M3 10h9v16H3zm11-6h7v22h-7zm3-4h2v6h-2z"/>
+      <path fill="#a09bf5" d="M22 13h8v13h-8zM9 16h8v10H9z"/>
+      <path fill="#ffe599" d="M5 12h2v3H5zm0 6h2v3H5zm11-9h3v2h-3zm0 4h3v2h-3zm8 3h3v2h-3zm0 5h3v2h-3zm-13-2h3v3h-3z"/>
+    </symbol>
+    <symbol id="icon-route-5" viewBox="0 0 32 28">
+      <path fill="#d79d6c" d="M7 20h4v7H7zm13 0h4v7h-4z"/>
+      <path fill="#329f88" d="M7 4h4v4h2v4h2v4h-2v2h4v5H1v-5h3v-2H3v-4h2V8h2z"/>
+      <path fill="#79e198" d="M20 0h4v5h2v4h2v3h-2v2h3v4h2v5H14v-5h2v-4h3v-2h-2V9h1V5h2z"/>
+      <path fill="#46bb91" d="M22 5h2v4h2v5h-2v3h3v3h2v3h-7Z"/>
+    </symbol>
+    <symbol id="icon-fairgrounds" viewBox="0 0 32 28">
+      <path fill="#ffd572" d="M15 0h8v4h-6v5h-2z"/>
+      <path fill="#ff7b93" d="M13 7h6v3h3v2h4v2h4v4h-3v9H5v-9H2v-4h4v-2h4v-2h3Z"/>
+      <path fill="#fff0c6" d="M13 9h2v3h-2v3h-2v3H7v-3h2v-2h2v-2h2zM17 9h2v2h2v2h2v2h2v3h-4v-3h-2v-3h-2zM7 20h3v7H7zm15 0h3v7h-3z"/>
+      <path fill="#653453" d="M14 19h4v3h2v5h-8v-5h2z"/>
+    </symbol>
+  </svg>
+</body>
+</html>
