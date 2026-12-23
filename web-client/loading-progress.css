@@ -134,18 +134,10 @@
 :root[data-theme=contrast] #loading .asset-progress progress { --fill: var(--accent); mask-image: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  #loading-message::before, #loading-message::after, #loading .glints { animation: glint 2s ease-in-out infinite alternate; }
-  #loading .northern-lights { animation: aurora 6s ease-in-out infinite alternate; }
-  #loading .sun-trail { animation: ripple 2s steps(4) infinite alternate; }
+  #loading-message::before, #loading-message::after { animation: glint 2s ease-in-out infinite alternate; }
   #loading .asset-progress[data-phase=connecting] progress { animation: glint 1s ease-in-out infinite alternate; }
 }
 @keyframes glint { from { opacity: .42; } to { opacity: 1; } }
-@keyframes aurora {
-  from { transform: translate(-5px, -1px); opacity: .8; }
-  to { transform: translate(5px, 2px); opacity: 1; }
-}
-@keyframes ripple { from { transform: translate(-2px); } to { transform: translate(2px); } }
-
 @container (max-width: 979px) {
   #loading .lake { height: calc(100% - 74px); width: max(100cqw, 165cqh - 122px); }
   .game-title { top: calc(18% - 13px); width: min(94cqw, 105cqh - 78px); }

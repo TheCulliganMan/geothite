@@ -87,6 +87,11 @@ mv audio-worker.versioned.js "audio-worker-$audio_hash.js"
 sed "s|'./audio-worker.js'|'./audio-worker-$audio_hash.js'|g; s|./crystal-audio_bg.wasm|./$audio_name.wasm|g" "$player" > "$player.versioned"
 mv "$player.versioned" "$player"
 rm -f crystal-audio.js crystal-audio_bg.wasm.gz audio-worker.js
+# Pair hashes include glue. Cache validation needs the decoded binary hashes.
+engine_sha=$(sha256sum "$bundle_name.wasm" | cut -d ' ' -f 1)
+audio_sha=$(sha256sum "$audio_name.wasm" | cut -d ' ' -f 1)
+sed 's/data-engine=""/data-engine="'$engine_sha'"/; s/data-audio=""/data-audio="'$audio_sha'"/' "$player" > "$player.next"
+mv "$player.next" "$player"
 fi
 
 # Optional Flygon: version both worker imports against one neural module pair.

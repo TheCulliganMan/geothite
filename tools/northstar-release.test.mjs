@@ -120,6 +120,8 @@ async function stageWeb({ folder, site, plan }) {
     join(import.meta.dirname, 'stage-northstar-pages.mjs'), folder, site, join(client, 'index.html'),
   ], { env });
   for (const page of ['index.html', 'player.html']) await rename(join(site, page + '.next'), join(site, page));
+  const player = join(site, 'player.html');
+  await writeFile(player, (await readFile(player, 'utf8')).replace(release.hosted, plan.hosted));
   const guide = join(folder, 'guide-fixture');
   await mkdir(guide);
   const source = 'a'.repeat(40);

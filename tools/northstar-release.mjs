@@ -236,13 +236,20 @@ export async function checkSite(root, record) {
   const worker = player.match(/\.\/audio-worker-([a-f0-9]{64})\.js/);
   assert.ok(worker, 'Missing versioned audio worker');
   const audio = './crystal-audio-' + worker[1];
+  assert.ok(player.includes('data-pack="' + release.hosted + '"'), 'Wrong player pack digest');
   const source = await read(worker[0]);
   for (const suffix of ['.js', '.wasm']) assert.ok(source.includes(audio + suffix));
   for (const [stem, name] of [[module.slice(0, -3), 'crystal-bevy'], [audio, 'crystal-audio']]) {
     const glue = await read(stem + '.js');
     assert.ok(glue.includes(stem.slice(2) + '.wasm'), 'Mismatched WASM import for ' + name);
     const hash = createHash('sha256').update(glue.replaceAll(stem.slice(2) + '.wasm', name + '_bg.wasm'));
-    for await (const block of createReadStream(join(root, stem + '.wasm'))) hash.update(block);
+    const decoded = createHash('sha256');
+    for await (const block of createReadStream(join(root, stem + '.wasm'))) {
+      hash.update(block);
+      decoded.update(block);
+    }
+    const role = name === 'crystal-audio' ? 'audio' : 'engine';
+    assert.ok(player.includes('data-' + role + '="' + decoded.digest('hex') + '"'), 'Wrong player ' + role + ' digest');
     if (name === 'crystal-audio') {
       hash.update(source.replaceAll(audio + '.js', './crystal-audio.js')
         .replaceAll(audio + '.wasm', './crystal-audio_bg.wasm'));

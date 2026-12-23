@@ -28,7 +28,7 @@ const overworldMaps = [
   'upstream-woods', 'winona', 'winona-river-mouth',
 ];
 export const shellAssets = [
-  'northstar/companion.css', 'northstar/home.css', 'northstar/home.js',
+  'northstar/companion.css', 'northstar/home.css', 'northstar/home.js', 'northstar/lake.js',
   'northstar/cry.js', 'northstar/sounds.js',
   'explorer/index.html', 'explorer/explorer.css', 'explorer/explorer.js',
   'explorer/guide.js', 'explorer/guide.css', 'explorer/world-audit.js',

@@ -14,6 +14,10 @@ let html = readFileSync(player, 'utf8');
 // preview flag lets a local build exercise the same routes without signing.
 const pixelsOnly = process.env.CRYSTAL_NORTHSTAR_RELEASE === '1' ||
   process.env.CRYSTAL_NORTHSTAR_2D === '1';
+if (process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
+  const { hosted } = JSON.parse(readFileSync(new URL('./northstar-release.json', import.meta.url)));
+  html = html.replace(/data-pack="[a-f0-9]*"/, 'data-pack="' + hosted + '"');
+}
 if (pixelsOnly) {
   html = html.replace('<html lang="en">', '<html lang="en" data-pixels-only>')
     .replace('/view-navigation.css"', '/view-navigation.css?v=20261213-pixels"')

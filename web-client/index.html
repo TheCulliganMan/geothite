@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <meta name="northstar-assets" data-pack="" data-engine="" data-audio="">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <title>Northstar</title>
@@ -36,8 +37,9 @@
     <link rel="stylesheet" href="./social-chat.css?v=20261212-lcd">
     <link rel="stylesheet" href="./player-customization.css?v=20261212">
     <link rel="stylesheet" href="./save-management.css?v=20261215">
-    <link rel="stylesheet" href="./loading-progress.css?v=20261212-lcd">
+    <link rel="stylesheet" href="./loading-progress.css?v=20261223-lake">
     <link rel="stylesheet" href="./northstar-player.css?v=20261212-frame">
+    <script defer src="/northstar/lake.js?v=1"></script>
   </head>
   <body>
     <a class="wordmark" href="/" target="_blank" rel="noopener noreferrer" aria-label="Northstar home (opens in a new tab)">
@@ -142,7 +144,7 @@
             <path fill="url(#afterglow)" d="M249 72h9v1h3v1h2v2h2v2h1v2h1v3h1v8h-1v3h-1v2h-1v2h-2v2h-2v1h-3v1h-9v-1h-3v-1h-2v-2h-2v-2h-1v-2h-1v-3h-1v-8h1v-3h1v-2h1v-2h2v-2h2v-1h3z"/>
             <path fill="#ffb486" d="M197 88h32v-1h6v2h10v1h-48zM212 93h37v1h-37zM256 95h42v-2h19v4h-61zM263 83h24v1h-24zM276 86h25v1h-25zM75 83h75v2H75zM133 90h12v-2h25v1h9v2h-46zM183 91h9v1h-9z"/>
             <path fill="#ffda99" d="M129 85h21v1h-21zM170 91h9v1h-9zM226 96h22v1h-22zM264 97h42v1h-42zM257 100h22v1h-22z"/>
-            <g fill="#2c244b">
+            <g class="geese" fill="#2c244b">
               <use href="#goose" x="203" y="81"/>
               <use href="#goose" transform="translate(190 77) scale(.68)"/>
               <use href="#goose" transform="translate(217 76) scale(.54)"/>
@@ -159,10 +161,10 @@
               <path d="M0 91h89v7h36v6h23v4h28v3h17v2h12v1h18v1h22v-1h15v-2h19v-3h25v-5h33V85h63v33H0z"/>
             </g>
             <path fill="url(#lake-water)" d="M0 117h400v83H0z"/>
-            <path fill="#f0a498" d="M202 117h83v1h-83zM181 120h76v1h-76zM219 122h42v1h-42zM232 126h47v1h-47zM228 130h27v1h-27zM245 135h31v1h-31zM250 142h10v1h-10z"/>
+            <path class="wave" fill="#f0a498" d="M202 117h83v1h-83zM181 120h76v1h-76zM219 122h42v1h-42zM232 126h47v1h-47zM228 130h27v1h-27zM245 135h31v1h-31zM250 142h10v1h-10z"/>
             <path class="sun-trail" fill="#ffe3a5" d="M237 117h31v1h-31zM233 119h40v1h-40zM246 121h15v1h-15zM239 123h24v1h-24zM245 125h24v1h-24zM242 127h14v1h-14zM250 129h16v1h-16zM242 132h21v1h-21zM250 136h12v1h-12zM246 140h7v1h-7zM257 146h4v1h-4z"/>
-            <path fill="#9382ad" d="M167 121h25v1h-25zM209 125h17v1h-17zM172 127h28v1h-28zM279 128h18v1h-18zM208 131h12v1h-12zM184 133h15v1h-15zM226 137h11v1h-11zM268 138h6v1h-6zM150 137h19v1h-19z"/>
-            <path fill="#425983" d="M151 124h36v1h-36zM119 129h44v1h-44zM274 130h27v1h-27zM162 136h29v1h-29zM198 137h18v1h-18zM145 145h30v1h-30zM178 142h23v1h-23zM120 152h19v1h-19zM192 153h14v1h-14zM222 145h8v1h-8zM238 151h13v1h-13zM269 143h20v1h-20z"/>
+            <path class="wave" fill="#9382ad" d="M167 121h25v1h-25zM209 125h17v1h-17zM172 127h28v1h-28zM279 128h18v1h-18zM208 131h12v1h-12zM184 133h15v1h-15zM226 137h11v1h-11zM268 138h6v1h-6zM150 137h19v1h-19z"/>
+            <path class="wave" fill="#425983" d="M151 124h36v1h-36zM119 129h44v1h-44zM274 130h27v1h-27zM162 136h29v1h-29zM198 137h18v1h-18zM145 145h30v1h-30zM178 142h23v1h-23zM120 152h19v1h-19zM192 153h14v1h-14zM222 145h8v1h-8zM238 151h13v1h-13zM269 143h20v1h-20z"/>
             <g fill="#273763">
               <use href="#woods" transform="translate(65 81) scale(.95)"/>
               <use href="#woods" transform="translate(145 103) scale(.48)"/>
@@ -190,9 +192,9 @@
               <path fill="#0c1a34" d="M0 23h10v1h5v-1h10v2h15v2H24v2h24v2h-3v4h-2v-4H30v3h-2v-3H0z"/>
               <path fill="#d58671" d="M19 28h29v1H19zM47 25h1v3h-1zM16 26h5v1h-5z"/>
             </g>
-            <path fill="#e69975" d="M134 132h8v1h-8zM145 134h16v1h-16zM133 136h6v1h-6zM148 138h6v1h-6zM156 141h4v1h-4zM135 143h3v1h-3z"/>
+            <path class="wave" fill="#e69975" d="M134 132h8v1h-8zM145 134h16v1h-16zM133 136h6v1h-6zM148 138h6v1h-6zM156 141h4v1h-4zM135 143h3v1h-3z"/>
             <!-- The canoe sits against the reflection, below the far shore. -->
-            <g transform="translate(204 121)">
+            <g class="canoe" transform="translate(204 121)">
               <path fill="#1a2246" d="M0 8h2v1h3v1h25V9h3V8h2v2h-2v2h-3v1h-3v1H8v-1H5v-1H2v-2H0zM13 2h4v1h1v3h-2v1h2v1h2v3h-9V8h1V7h2V6h-1z"/>
               <path fill="#ffb375" d="M14 2h3v1h2v1h-2V3h-3zM5 10h7v1H5zM23 10h7v1h-7z"/>
               <path fill="#122043" d="M21 5h1v4h-1v3h-1v1h1v3h-1v1h-2v-3h1v-3h1V8h1z"/>
@@ -583,8 +585,9 @@
       import { startOnlineSession, runWithPlayerLock } from './browser-session.js?v=20261216-session';
       import { createMidiPreparation } from './audio-worker-client.js';
 
-      import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261215';
+      import { loadPack, loadWasm, mountAssetProgress } from './asset-progress.js?v=20261223-cache';
       const pixelsOnly = document.documentElement.hasAttribute('data-pixels-only');
+      const assets = document.querySelector('meta[name="northstar-assets"]').dataset;
       const downloadOptions = { idleMs: pixelsOnly ? 60_000 : 0 };
       const reportAsset = mountAssetProgress(document.querySelector('#game-loading-assets'),
         ['Game engine', 'Game data', 'Audio engine'], document.querySelector('#loading-message'));
@@ -594,7 +597,7 @@
       globalThis.__crystalFetchPack = url => {
         const key = new URL(url, document.baseURI).href;
         if (!packRequests.has(key)) {
-          packRequests.set(key, fetchAsset(key, { label: 'Game data', report: reportAsset, ...downloadOptions })
+          packRequests.set(key, loadPack(key, { label: 'Game data', report: reportAsset, ...downloadOptions }, assets.pack)
             .then(bytes => {
               reportAsset({ label: 'Game data', loaded: bytes.byteLength, total: bytes.byteLength, phase: 'initializing' });
               return bytes;
@@ -803,11 +806,11 @@
             const { installGpuShaderNormalization } = await import('./gpu-shaders.js');
             installGpuShaderNormalization(wasm);
           }
-          if (!startupError.open) await loadWasm(wasm.default, bundle.binary, 'Game engine', reportAsset, downloadOptions);
+          if (!startupError.open) await loadWasm(wasm.default, bundle.binary, 'Game engine', reportAsset, { ...downloadOptions, digest: assets.engine });
           return { wasm, workerPolicy };
         }
         await runWithPlayerLock(navigator.locks, session.playerId, async () => {
-          const audioWorker = new Worker(new URL('./audio-worker.js', document.baseURI), { type: 'module' });
+          const audioWorker = new Worker(new URL('./audio-worker.js', document.baseURI), { type: 'module', name: assets.audio });
           globalThis.__crystalPollMidi = createMidiPreparation(audioWorker, { onProgress: reportAsset });
           // Rust reuses the in-flight pack request. Handle either failure now
           // and give the game its full response window once both files arrive.

@@ -135,7 +135,61 @@ export async function pruneConnectomeCache(graphId) {
     }
   } catch { /* Best-effort cleanup after the current dataset has been stored. */ }
 }
-export async function loadWasm(init, url, label, report, { idleMs = 0 } = {}) {
+// Only the three public binaries are eligible. The hashes travel in the
+// same player document as the pinned renderer selector and audio worker.
+async function gameCache(url, digest) {
+  if (!/^[a-f0-9]{64}$/.test(digest) || !globalThis.crypto?.subtle) return;
+  const key = new URL(url, location.href);
+  const match = /^\/(realtime-clock\.browser\.crystalpack|crystal-(bevy|audio)-[a-f0-9]{64}\.wasm)$/.exec(key.pathname);
+  if (!match || key.origin !== location.origin || key.search || key.hash) return;
+  key.searchParams.set('sha256', digest);
+  const validate = async bytes => {
+    const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    return hash.every((v, i) => v === parseInt(digest.slice(i * 2, i * 2 + 2), 16));
+  };
+  let cache;
+  try {
+    cache = await caches.open('northstar-public-v1-' + (match[2] || 'pack'));
+    const response = await cache.match(key);
+    if (response) {
+      const bytes = await fetchAsset(key, { response, label: match[2] || 'Game data' });
+      if (await validate(bytes)) return { bytes };
+      await cache.delete(key);
+    }
+  } catch { /* Storage can be disabled independently of the HTTP cache. */ }
+  return {
+    async store(bytes) {
+      if (!await validate(bytes)) throw Error('Game files changed. Reload Northstar to try again.');
+      if (!cache) return;
+      try {
+        const old = await cache.keys();
+        await cache.put(key, new Response(bytes, { headers: { 'Content-Length': String(bytes.length) } }));
+        // Keep the previous entry until its verified replacement is durable.
+        for (const entry of old) if (entry.url !== key.href) await cache.delete(entry);
+      } catch { /* Private mode and full disks must not block play. */ }
+    },
+  };
+}
+
+export async function loadPack(url, options, digest) {
+  const entry = await gameCache(url, digest);
+  if (entry?.bytes) {
+    const loaded = entry.bytes.length;
+    options.report?.({ label: options.label, loaded, total: loaded, phase: 'cached' });
+    return entry.bytes;
+  }
+  const bytes = await fetchAsset(url, options);
+  await entry?.store(bytes);
+  return bytes;
+}
+
+export async function loadWasm(init, url, label, report, { idleMs = 0, digest } = {}) {
+  const entry = await gameCache(url, digest);
+  if (entry?.bytes) {
+    const loaded = entry.bytes.length;
+    report({ label, loaded, total: loaded, phase: 'cached' });
+    return init({ module_or_path: entry.bytes });
+  }
   const download = watchDownload(label, idleMs);
   const { controller } = download;
   let finished = false;
@@ -146,16 +200,23 @@ export async function loadWasm(init, url, label, report, { idleMs = 0 } = {}) {
     report({ label, loaded: 0, total: null, phase: 'connecting' });
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) throw Error(`${label}: HTTP ${response.status}`);
-    // Give wasm-bindgen the original response: compilation can overlap the
-    // transfer and the browser can cache compiled code by its response URL.
-    // The progress branch counts bytes without retaining another module copy.
+    // Compile in parallel with the transfer. A pinned module may only
+    // instantiate after the decoded bytes match this release.
+    // Retain the progress branch only for a pinned release cache fill.
     const progress = fetchAsset(url, { label, report: progressReport, response: response.clone(),
-      retainBytes: false, download, onError: error => controller.abort(error) });
-    const compile = Promise.resolve().then(() => init({ module_or_path: response }));
-    const [runtime, loaded] = await Promise.all([compile, progress]);
+      retainBytes: Boolean(entry), download, onError: error => controller.abort(error) });
+    const compile = entry
+      ? (WebAssembly.compileStreaming && response.headers.get('content-type') === 'application/wasm'
+        ? WebAssembly.compileStreaming(response)
+        : response.arrayBuffer().then(bytes => WebAssembly.compile(bytes)))
+      : Promise.resolve().then(() => init({ module_or_path: response }));
+    const [runtime, result] = await Promise.all([compile, progress]);
+    await entry?.store(result);
+    const initialized = entry ? await init({ module_or_path: runtime }) : runtime;
+    const loaded = entry ? result.byteLength : result;
     finished = true;
     report({ label, loaded, total: loaded, phase: 'ready' });
-    return runtime;
+    return initialized;
   } catch (error) {
     finished = true;
     const failure = controller.signal.reason ?? error;
@@ -180,12 +241,13 @@ export function mountAssetProgress(container, labels, status) {
       element.append(name, value, bar); container.append(element);
       row = { element, value, bar }; rows.set(label, row);
     }
+    if (row.element.dataset.phase === 'cached' && ['initializing', 'ready'].includes(phase)) return;
     row.element.dataset.phase = phase;
     const sizes = total ? `${format(loaded)} / ${format(total)}` : format(loaded);
     row.value.textContent = phase === 'downloading' ? `${sizes}${total ? ` · ${Math.floor(loaded / total * 100)}%` : ''}` :
       phase === 'downloaded' ? `${sizes} · Downloaded` :
       phase === 'ready' ? `${format(loaded)} · Ready` :
-      phase === 'cached' ? `${format(loaded)} · From device cache` :
+      phase === 'cached' ? `${format(loaded)} · Cached` :
       phase === 'initializing' ? 'Initializing…' : phase === 'error' ? error : phase === 'connecting' ? 'Connecting…' : 'Waiting';
     if ((phase === 'downloading' && total) || ['downloaded', 'cached', 'ready', 'initializing'].includes(phase)) row.bar.value = total ? loaded / total : 1;
     else row.bar.removeAttribute('value');
@@ -194,7 +256,7 @@ export function mountAssetProgress(container, labels, status) {
     if (status) {
       const phases = [...rows.values()].map(row => row.element.dataset.phase);
       const message = phases.includes('downloading') ? 'Downloading game…'
-        : phases.some(phase => ['downloaded', 'initializing', 'ready'].includes(phase)) ? 'Starting game…'
+        : phases.some(phase => ['downloaded', 'initializing', 'ready', 'cached'].includes(phase)) ? 'Starting game…'
         : 'Connecting…';
       if (status.textContent !== message) status.textContent = message;
     }

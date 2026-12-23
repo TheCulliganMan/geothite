@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
-import { fetchAsset, loadWasm, mountAssetProgress } from './asset-progress.js';
+import { fetchAsset, loadPack, loadWasm, mountAssetProgress } from './asset-progress.js';
 
 test('startup announces phases once and retains measured progress while the pack initializes', t => {
   const { window } = new JSDOM('<p></p><div></div>');
@@ -97,4 +97,45 @@ test('asset download bounds and stream cancellation', async (t) => {
   globalThis.fetch = async () => new Response(new Uint8Array([1, 2, 3]));
   assert.deepEqual(await fetchAsset('/asset', { expectedBytes: 3 }), new Uint8Array([1, 2, 3]));
   await assert.rejects(fetchAsset('/asset', { expectedBytes: 4 }), /incomplete download/);
+});
+
+test('only validated game data survives reloads and a new release cannot use the previous pack', async t => {
+  const entries = new Map();
+  const cache = {
+    match: async key => entries.get(key.href)?.clone(),
+    put: async (key, value) => entries.set(key.href, value),
+    delete: async key => entries.delete(key.href ?? key.url),
+    keys: async () => [...entries.keys()].map(url => ({ url })),
+  };
+  for (const [name, value] of Object.entries({
+    location: new URL('https://example.org/player.html'),
+    caches: { open: async () => cache },
+  })) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => original ? Object.defineProperty(globalThis, name, original) : delete globalThis[name]);
+  }
+  const { createHash } = await import('node:crypto');
+  const sha = text => createHash('sha256').update(text).digest('hex');
+  const phases = [];
+  const load = text => loadPack('./realtime-clock.browser.crystalpack', {
+    label: 'Game data', report: event => phases.push(event.phase),
+  }, sha(text));
+  let body = 'first';
+  const network = t.mock.method(globalThis, 'fetch', async () => new Response(body));
+  await load('first');
+  await load('first');
+  assert.equal(network.mock.callCount(), 1);
+  assert.equal(phases.at(-1), 'cached');
+  entries.set([...entries.keys()][0], new Response('wrong'));
+  await load('first');
+  assert.equal(network.mock.callCount(), 2);
+  await assert.rejects(load('next'), /changed/);
+  body = 'next';
+  await load('next');
+  assert.equal(entries.size, 1);
+  assert.ok([...entries.keys()][0].endsWith(sha('next')));
+  cache.put = async () => { throw new Error('quota'); };
+  body = 'third';
+  assert.equal(new TextDecoder().decode(await load('third')), 'third');
 });

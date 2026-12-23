@@ -389,15 +389,6 @@ video { width: 100%; display: block; max-height: 85dvh; }
 }
 @media (prefers-reduced-motion: no-preference) {
   a, button { transition: color .15s, background-color .15s; }
-  .glints { animation: blink 3.5s steps(6) infinite alternate; }
-  .fireflies use { animation: blink 2.1s steps(6) infinite alternate; }
-  .fireflies use:nth-child(2n) { animation-delay: -2s; }
-  .fireflies use:nth-child(3n) { animation-duration: 3.4s; }
-  .lamp, .beam { animation: beacon 6s ease-in-out infinite; }
-  @keyframes beacon { 0%, 100% { opacity: .48; } 40%, 58% { opacity: 1; } }
-  .sun-trail { animation: ripple 3s steps(4) infinite alternate; }
-  @keyframes blink { to { opacity: .38; } }
-  @keyframes ripple { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
 }
 @media (forced-colors: active) {
   .lake, h1 svg, #previews { display: none; }
