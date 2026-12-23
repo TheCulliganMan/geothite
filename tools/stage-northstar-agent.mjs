@@ -281,9 +281,11 @@ export function buildAgentGuide(manifest,world,trainers,native) {
         pair.entry={badges:state.badges,access:'conditional on reaching this entrance',initialDefeats:[]};
         if(pair.direction!=='door'||id==='route-19') {
           const witness=pair.minimum;
+          const encountered=witness?.battles.map(b=>posts.find(p=>p.id===b.id));
+          if(encountered) witness.level=levelBand(encountered);
           journey.push({id,from:pair.from,to:pair.to,direction:pair.direction,badges:state.badges,
             evidence:pair.evidence,minimum:witness?.count??null,steps:witness?.steps??null,
-            firstWins:witness?.battles.map(b=>b.id),url:mapHref(id)});
+            firstWins:witness?.battles.map(b=>b.id),level:witness?.level,url:mapHref(id)});
         }
       }
       const {pairs,...stats}=graph;

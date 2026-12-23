@@ -115,10 +115,14 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     }
     let checked=0;
     for(const entry of root.routes) {
-      const route=await read(entry.url),cells=new Map(),seams=new Set(),sight=new Map();
+      const route=await read(entry.url),cells=new Map(),seams=new Set(),sight=new Map(),ledges=new Set();
       for(const section of route.rooms) {
         const room=await read(section.url);
         const grid=grids.get(room.id);
+        for(const [x,y,u,v] of grid.jumps||[]) {
+          const [ox,oy]=grid.origin;
+          ledges.add([ox+x,oy+y,ox+u,oy+v].join(','));
+        }
         grid.rows.forEach((row,y)=>{
           for(let x=0;x<grid.width;x++) cells.set((x+grid.origin[0])+','+(y+grid.origin[1]),parseInt(row.slice(x*4+2,x*4+4),16));
         });
@@ -138,11 +142,25 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
           const dx=Math.sign(tx-x),dy=Math.sign(ty-y);
           const bit=dx===1?2:dx===-1?8:dy===1?4:1;
           while(x!==tx||y!==ty) {
+            const jump=path.jumps?.find(j=>j.step===points.length);
+            if(jump) {
+              assert.ok(ledges.has([x,y,jump.x,jump.y].join(',')));
+              assert.deepEqual([jump.x,jump.y],[x+2*dx,y+2*dy]);
+              x=jump.x;y=jump.y;points.push([x,y]);
+              continue;
+            }
             assert.ok((cells.get(x+','+y)&bit)||seams.has([x,y,x+dx,y+dy].join(',')));
             x+=dx;y+=dy;points.push([x,y]);
           }
         }
         assert.equal(points.length,path.steps+1);
+        if(path.battles) {
+          assert.equal(path.count,new Set(path.battles.map(b=>b.defeatFlag)).size);
+          for(const b of path.battles) {
+            assert.deepEqual(points[b.step],[b.x,b.y]);
+            assert.ok(sight.get(b.id).has([b.x,b.y].join(',')));
+          }
+        }
         for(const xy of points) {
           const key=xy.join(',');
           assert.ok(cells.get(key)&16);
@@ -150,6 +168,8 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         }
       }
       for(const pair of await rows(route.walking.paths)) {
+        witness(pair.minimum);
+        witness(pair.withPartner);
         witness(pair.shortest);
         witness(pair.bypass==='shortest'?pair.shortest:pair.bypass,'all');
         for(const [id,proof] of Object.entries(pair.individual)) witness(proof,id);
