@@ -28,7 +28,42 @@ pub(crate) fn validate(pack: &CompiledGamePack) -> Result<()> {
         .iter()
         .map(|(name, map)| (name.as_str(), [map.attributes.width, map.attributes.height]))
         .collect();
-    validate_dimensions(&dimensions)
+    validate_dimensions(&dimensions)?;
+    validate_cedar_extension(pack)
+}
+
+pub(crate) fn validate_cedar_extension(pack: &CompiledGamePack) -> Result<()> {
+    let Some(room) = pack.data.maps.get("MnMaraisCedarApproach") else {
+        return Ok(());
+    };
+    if room.attributes.width != 25 {
+        return Ok(());
+    }
+    let ports = &room.attributes.connections;
+    ensure!(
+        room.attributes.height == 12
+            && room.attributes.tileset_name == "mn_mothlight_exterior"
+            && room.events.warps.len() == 12
+            && ports.len() == 2
+            && [("west", "MnR12C00R01"), ("south", "MnGrandMarais")]
+                .iter()
+                .all(|&(direction, target)| ports.iter().any(|port| {
+                    port.direction == direction && port.target_map == target && port.offset == 4
+                })),
+        "Cedar Approach extension changed its lodge or connecting ports"
+    );
+    ensure!(
+        room.blocks.len() == 25 * 12
+            && room.blocks.chunks_exact(25).enumerate().all(|(y, row)| {
+                row[20..] == match y {
+                    0 => [0x30, 0x31, 0x31, 0x31, 0x32],
+                    11 => [0x39, 0x39, 0x39, 0x39, 0x3a],
+                    _ => [0x35, 0x35, 0x35, 0x35, 0x36],
+                }
+            }),
+        "Cedar Approach must extend east with the reviewed water and buoy strip"
+    );
+    Ok(())
 }
 
 fn validate_dimensions(maps: &BTreeMap<&str, [u16; 2]>) -> Result<()> {

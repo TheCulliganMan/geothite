@@ -14,6 +14,7 @@ use crate::CompiledGamePack;
 /// Rejects missing compact maps, obsolete dimensions, retired map modules, and
 /// changed compact ports. Johto/Kanto source content is not modified.
 pub fn verify_northstar_publication_geometry(pack: &CompiledGamePack) -> Result<()> {
+    crate::minnesota_geometry_publication::validate_cedar_extension(pack)?;
     for (name, dimensions) in [
         ("MnR11C01R00", (4, 24)),
         ("MnR12C00R00", (32, 24)),

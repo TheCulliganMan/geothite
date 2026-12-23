@@ -89,10 +89,10 @@ fn drawing(x: usize, y: usize) -> &'static str {
         (8, 0) => "rangerBadgeL",
         (9, 0) => "rangerBadgeR",
         (_, 0) => "rangerPanel",
-        (2, 1) => "rangerSillL",
-        (13, 1) => "rangerSillR",
-        (3 | 6 | 9 | 12, 1) => "rangerSill",
-        (_, 1) => "rangerSillMid",
+        (2, 1) => "brainerdRangerSillL",
+        (13, 1) => "brainerdRangerSillR",
+        (3 | 6 | 9 | 12, 1) => "brainerdRangerSill",
+        (_, 1) => "brainerdRangerSillMid",
         (4 | 6 | 10, 2) => "rangerLightL",
         (5 | 7 | 11, 2) => "rangerLightR",
 
@@ -123,7 +123,7 @@ fn drawing(x: usize, y: usize) -> &'static str {
         (1, 7) => "rangerHem",
 
         // Low bench to the left of the entrance, rescue gear by the volunteer.
-        (2, 9) => "rangerPack",
+        (2, 9) => "brainerdRangerPack",
         (3, 9) => "rangerBenchL",
         (4, 9) => "rangerBenchR",
         (5, 9) => "rangerRoll",
