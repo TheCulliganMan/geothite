@@ -7,22 +7,45 @@ use super::super::{
 
 impl Sprite {
     pub(super) fn midway(&mut self) {
-        let pins = [
-            (31, 7), (44, 10), (53, 19), (57, 32), (53, 45), (44, 54),
-            (31, 57), (18, 54), (9, 45), (5, 32), (9, 19), (18, 10),
+        let cx = self.w / 2;
+        let cy = self.h / 2 - 17;
+        let radius = (self.w / 2 - 10).min(cy - 11);
+        // Native-size gondolas, larger ride structure. Twelve equally spaced
+        // hanging cars, proportionate steel, and separate loading platform.
+        let vectors = [
+            (0, -100),
+            (50, -87),
+            (87, -50),
+            (100, 0),
+            (87, 50),
+            (50, 87),
+            (0, 100),
+            (-50, 87),
+            (-87, 50),
+            (-100, 0),
+            (-87, -50),
+            (-50, -87),
         ];
-        let hub = (31, 32);
+        let pins = vectors.map(|(u, v)| (cx + u * radius / 100, cy + v * radius / 100));
+        let hub = (cx, cy);
         for &(x, y) in &pins {
             self.girder((x, y), hub, LINE);
-            self.girder((x + 1, y), (32, 32), IVORY[3]);
+            self.girder((x + 1, y), (cx + 1, cy), IVORY[3]);
         }
-        for x in 3..=59i32 {
-            for y in 4..=60i32 {
-                let r = (x - 31).pow(2) + (y - 32).pow(2);
-                let ink = match r {
-                    463..=521 | 651..=696 => GOLD | LIT,
-                    427..=462 | 522..=555 | 614..=650 | 697..=734 => LINE,
-                    _ => continue,
+        for x in cx - radius - 3..=cx + radius + 3 {
+            for y in cy - radius - 3..=cy + radius + 3 {
+                let r = (x - cx).pow(2) + (y - cy).pow(2);
+                let outer = radius;
+                let inner = radius - 7;
+                let close = |v: i32, thickness: i32| {
+                    (v - thickness).pow(2) <= r && r <= (v + thickness).pow(2)
+                };
+                let ink = if close(outer, 1) || close(inner, 1) {
+                    GOLD | LIT
+                } else if close(outer, 2) || close(inner, 2) {
+                    LINE
+                } else {
+                    continue;
                 };
                 self.dot(x, y, ink);
             }
@@ -30,14 +53,19 @@ impl Sprite {
         for i in 0..12 {
             let (x, y) = pins[i];
             let (u, v) = pins[(i + 1) % 12];
-            let inner = ((x + u + 16) * 2 / 5, (y + v + 16) * 2 / 5);
+            let inner = (cx + (x + u - 2 * cx) * 2 / 5, cy + (y + v - 2 * cy) * 2 / 5);
             self.girder((x, y), inner, BERRY[2]);
             self.girder(inner, (u, v), BERRY[2]);
             self.dot((x + u) / 2, (y + v) / 2, LIGHT | LIT);
         }
-        self.brace((12, 71), hub, LAKE);
-        self.brace((50, 71), hub, LAKE);
-        self.brace((18, 60), (44, 60), SLATE);
+        let foot = self.h - 24;
+        self.brace((cx - radius + 8, foot), hub, LAKE);
+        self.brace((cx + radius - 8, foot), hub, LAKE);
+        self.brace(
+            (cx - radius / 2, foot - 11),
+            (cx + radius / 2, foot - 11),
+            SLATE,
+        );
         self.depth = PORCH;
         for (i, (x, y)) in pins.into_iter().enumerate() {
             let p = [BERRY, COPPER, PLUM, LAKE][i % 4];
@@ -46,39 +74,62 @@ impl Sprite {
                 x - 4,
                 y - 2,
                 &[
-                    "   ooo   ", "   o+o   ", "  oo.oo  ", " oo###oo ", "o#######o",
-                    " o++o++o ", " o++o++o ", "o#######o", "o#=====.o", " o.....o ", "  ooooo  ",
+                    "   ooo   ",
+                    "   o+o   ",
+                    "  oo.oo  ",
+                    " oo###oo ",
+                    "o#######o",
+                    " o++o++o ",
+                    " o++o++o ",
+                    "o#######o",
+                    "o#=====.o",
+                    " o.....o ",
+                    "  ooooo  ",
                 ],
                 [LINE, p[1], p[2], p[3], glass],
             );
         }
         self.motif(
-            25,
-            26,
+            cx - 6,
+            cy - 6,
             &[
-                "    ooooo    ", "  oo##+##oo  ", " o#==+++==#o ", " o#==+++==#o ",
-                "o#==+++++==#o", "o#+++++++++#o", "o+++++#+++++o", "o#+++++++++#o",
-                "o#==+++++==#o", " o#==+++==#o ", " o#==+++==#o ", "  oo##+##oo  ", "    ooooo    ",
+                "    ooooo    ",
+                "  oo##+##oo  ",
+                " o#==+++==#o ",
+                " o#==+++==#o ",
+                "o#==+++++==#o",
+                "o#+++++++++#o",
+                "o+++++#+++++o",
+                "o#+++++++++#o",
+                "o#==+++++==#o",
+                " o#==+++==#o ",
+                " o#==+++==#o ",
+                "  oo##+##oo  ",
+                "    ooooo    ",
             ],
             [LINE, BRASS, BERRY[2], GOLD, LIGHT | LIT],
         );
         // A striped ticket awning and a closed picket fence at the foot of
         // the ride, aligned with the row of booths on its east side.
-        self.rect(4, 69, 56, 22, LINE);
-        for x in 5_i32..59 {
-            let p = if x / 6 % 2 == 0 { BERRY } else { IVORY };
-            let hem = 79 - (x % 6 - 2).abs() / 2;
-            self.rect(x, 70, 1, hem - 70, p[3]);
+        let left = cx - 28;
+        let top = self.h - 27;
+        self.rect(left, top + 1, 56, 22, LINE);
+        for u in 1_i32..55 {
+            let x = left + u;
+            let p = if u / 6 % 2 == 0 { BERRY } else { IVORY };
+            let hem = top + 11 - (u % 6 - 2).abs() / 2;
+            self.rect(x, top + 2, 1, hem - top - 2, p[3]);
             self.courses(x, hem - 2, 1, &[p[2], p[1], LINE]);
         }
-        self.courses(3, 68, 58, &[LINE, GOLD, BERRY[2], BERRY[1]]);
-        for x in (6..59).step_by(5) {
-            self.dot(x, 69, LIGHT | LIT);
-            self.rect(x, 81, 3, 9, SLATE[2]);
-            self.rect(x, 81, 1, 8, SLATE[4]);
-            self.dot(x + 1, 81, GOLD | LIT);
+        self.courses(left - 1, top, 58, &[LINE, GOLD, BERRY[2], BERRY[1]]);
+        for u in (2..55).step_by(5) {
+            let x = left + u;
+            self.dot(x, top + 1, LIGHT | LIT);
+            self.rect(x, top + 13, 3, 9, SLATE[2]);
+            self.rect(x, top + 13, 1, 8, SLATE[4]);
+            self.dot(x + 1, top + 13, GOLD | LIT);
         }
-        self.courses(2, 84, 60, &[LINE, IVORY[4], BRASS, LINE]);
-        self.courses(1, 90, 62, &[LINE, LAKE[3], LAKE[1], LINE]);
+        self.courses(left - 2, top + 16, 60, &[LINE, IVORY[4], BRASS, LINE]);
+        self.courses(left - 3, top + 22, 62, &[LINE, LAKE[3], LAKE[1], LINE]);
     }
 }
