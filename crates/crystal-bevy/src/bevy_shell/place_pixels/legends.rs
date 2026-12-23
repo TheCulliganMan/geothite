@@ -10,11 +10,11 @@ use super::{
 };
 
 mod ambient;
+mod kettle;
 
 static TALL_TALE: LazyLock<Vec<Tile>> =
     LazyLock::new(|| decode([48, 0], include_bytes!("legends/tall-tale.png")));
-static TWIN_FALLS: LazyLock<Vec<Tile>> =
-    LazyLock::new(|| decode([48, 0], include_bytes!("legends/twin-falls.png")));
+static TWIN_FALLS: LazyLock<Vec<Tile>> = LazyLock::new(kettle::tiles);
 static WALKING_BIRCH: LazyLock<Vec<Tile>> =
     LazyLock::new(|| decode([672, 160], include_bytes!("legends/walking-birch.png")));
 static COPPER_SEAM: LazyLock<Vec<Tile>> =
@@ -26,6 +26,7 @@ struct Tile {
     x: i32,
     y: i32,
     pixels: [[u8; 4]; 64],
+    guard: Option<kettle::Guard>,
 }
 
 // The source illustrations align to 8px boundaries. Discard clear tiles once
@@ -37,14 +38,14 @@ fn decode([left, top]: [i32; 2], png: &[u8]) -> Vec<Tile> {
     let mut tiles = Vec::new();
     for y in (0..image.height()).step_by(8) {
         for x in (0..image.width()).step_by(8) {
-            let pixels: [[u8; 4]; 64] = std::array::from_fn(|i| {
-                image.get_pixel(x + i as u32 % 8, y + i as u32 / 8).0
-            });
+            let pixels: [[u8; 4]; 64] =
+                std::array::from_fn(|i| image.get_pixel(x + i as u32 % 8, y + i as u32 / 8).0);
             if pixels.iter().any(|pixel| pixel[3] != 0) {
                 tiles.push(Tile {
                     x: (left + x as i32) / 8,
                     y: (top + y as i32) / 8,
                     pixels,
+                    guard: None,
                 });
             }
         }
@@ -178,6 +179,12 @@ pub(in crate::bevy_shell) fn paint(
             view.bind_effects(sources, source, [col * 8, row * 8]);
         }
         for tile in base.iter().chain(overlay) {
+            if tile
+                .guard
+                .is_some_and(|guard| !guard.accepts(source, tile.x, tile.y))
+            {
+                continue;
+            }
             let sx = col + tile.x;
             let sy = row + tile.y;
             if tile.x >= source.width
