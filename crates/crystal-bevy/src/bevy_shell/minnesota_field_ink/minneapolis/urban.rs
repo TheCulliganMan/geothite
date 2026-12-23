@@ -4,12 +4,6 @@
 //! in the installed map, and no new facade implies an enterable room.
 use super::{BattleTransitionTile, Field, Light, Palette, landscape};
 
-const PARK: Palette = [
-    [226, 213, 151], // limestone and sunlit leaves
-    [123, 175, 98],
-    [61, 129, 101],
-    [34, 79, 79],
-];
 const COURT: Palette = [
     [244, 213, 169],
     [203, 160, 123],
@@ -49,7 +43,7 @@ impl Plot {
 
     fn palette(self, x: i32) -> Palette {
         match self {
-            Self::Garden => PARK,
+            Self::Garden => unreachable!("garden uses the installed lawn palette"),
             Self::Service => COURT,
             Self::Roof if x < 20 || x >= 72 => [
                 [236, 200, 153],
@@ -134,23 +128,66 @@ pub(super) fn draw(
     v: i32,
     field: &Field<'_>,
     light: Light,
+    lawn: &[BattleTransitionTile; 16],
+    small_tree: &[BattleTransitionTile; 4],
 ) {
     let (x, y) = (u.div_euclid(2), v.div_euclid(2));
     let plot = Plot::district(x, y);
     let edge = Edge::at(field, x, y, plot);
+    let (a, b) = (u.rem_euclid(4) as usize, v.rem_euclid(4) as usize);
+    if plot == Plot::Garden {
+        let ground = &lawn[b * 4 + a];
+        // One small existing tree, centred in a selected 32px bay. Native
+        // grass and its palette fill all other garden pixels.
+        if STREET_TREES.contains(&(x.div_euclid(2), y.div_euclid(2)))
+            && (1..=2).contains(&a)
+            && (1..=2).contains(&b)
+        {
+            let tree = &small_tree[(b - 1) * 2 + a - 1];
+            tile.indices = tree.indices;
+            tile.palette = tree.palette;
+            return;
+        }
+        let border = |i: usize| {
+            let (px, py) = (a * 8 + i % 8, b * 8 + i / 8);
+            // A single modest low edging, only at the actual blocked lot
+            // outline. No repeated planter lips, boxes, or decorative grids.
+            if edge.south && py >= 29 {
+                Some(if py == 30 { 0 } else { 3 })
+            } else if edge.north && py < 3 {
+                Some(if py == 1 { 0 } else { 3 })
+            } else if edge.west && px < 3 {
+                Some(if px == 1 { 0 } else { 3 })
+            } else if edge.east && px >= 29 {
+                Some(if px == 30 { 0 } else { 3 })
+            } else {
+                None
+            }
+        };
+        if !(0..64).any(|i| border(i).is_some()) {
+            tile.indices = ground.indices;
+            tile.palette = ground.palette;
+            return;
+        }
+        let stone = light.illuminate([[222, 209, 175], [0; 3], [0; 3], [77, 83, 88]]);
+        tile.palette = [stone[0], ground.palette[0], ground.palette[1], stone[3]];
+        tile.indices = std::array::from_fn(|i| {
+            border(i).unwrap_or(if ground.indices[i] == 0 { 1 } else { 2 })
+        });
+        return;
+    }
     tile.palette = light.illuminate(plot.palette(x));
     tile.indices = std::array::from_fn(|i| {
         let px = u * 8 + i as i32 % 8;
         let py = v * 8 + i as i32 / 8;
         let (a, b) = (px.rem_euclid(32), py.rem_euclid(32));
         edge.ink(a, b).unwrap_or_else(|| match plot {
-            Plot::Garden => garden(px, py),
             Plot::Service => service(px, py),
             Plot::Roof => roof(px, py),
+            Plot::Garden => unreachable!("garden has already been drawn"),
         })
     });
 }
-
 // Intentional plantings, specified in metatile coordinates. The low, joined
 // border greens form a city belt rather than a tiled grid of miniature yards.
 // The NW lawn has paired tree clusters; the river and nursery keep their own
@@ -187,155 +224,18 @@ const STREET_TREES: &[(i32, i32)] = &[
     (39, 30),
     (24, 31),
     (33, 31),
+    // Pocket gardens beside storefronts and the river walk.
+    (26, 6),
+    (34, 6),
+    (22, 10),
+    (29, 10),
+    (33, 21),
+    (15, 24),
+    (15, 26),
+    (23, 27),
+    (28, 28),
 ];
 
-// Formal arrangements span more than one tile. Their dimensions are
-// deliberately varied around the actual river, north green and nursery.
-const BEDS: &[(i32, i32, i32, i32)] = &[
-    (110, 42, 68, 19),
-    (224, 42, 35, 19),
-    (44, 107, 33, 22),
-    (604, 338, 24, 49),
-    (338, 746, 57, 16),
-    (90, 996, 65, 17),
-    (259, 997, 51, 18),
-    (433, 1010, 48, 12),
-    (1245, 251, 11, 41),
-    (1245, 465, 11, 37),
-    (796, 1007, 33, 11),
-    (1107, 1007, 40, 11),
-];
-
-fn garden(x: i32, y: i32) -> u8 {
-    let cell = (x.div_euclid(32), y.div_euclid(32));
-    let (u, v) = (x.rem_euclid(32), y.rem_euclid(32));
-    let seed = landscape::variation(x.div_euclid(5), y.div_euclid(4));
-    if STREET_TREES.contains(&cell) {
-        // A full native crown and short shaded trunk; stamp only within the
-        // bay so the walkable street and sprites never inherit its pixels.
-        const CROWN: [&[u8; 20]; 24] = [
-            b"........333.........",
-            b"......3311133.......",
-            b"....3311111223......",
-            b"...3110111112233....",
-            b"..311111111222223...",
-            b".31111121112222223..",
-            b".31111011122212223..",
-            b"3111121111222222223.",
-            b"3111111122221222223.",
-            b"3111221222112222233.",
-            b"3111222222112222223.",
-            b".311122212222222223.",
-            b".31222222222222233..",
-            b"..322222222223333...",
-            b"...33222222333......",
-            b"....333323333.......",
-            b".......3233.........",
-            b"........303.........",
-            b"........303.........",
-            b"........323.........",
-            b"........303.........",
-            b"........303.........",
-            b".......33333........",
-            b"......33333333......",
-        ];
-        if (6..26).contains(&u) && (2..26).contains(&v) {
-            let ink = CROWN[(v - 2) as usize][(u - 6) as usize];
-            if ink != b'.' {
-                return ink - b'0';
-            }
-        }
-        if (u - 19).pow(2) + (2 * (v - 24)).pow(2) < 66 {
-            return 3;
-        }
-    }
-    for &(cx, cy, rx, ry) in BEDS {
-        let (dx, dy) = (x - cx, y - cy);
-        if dx.abs() >= rx || dy.abs() >= ry {
-            continue;
-        }
-        let d = dx * dx * ry * ry + dy * dy * rx * rx;
-        let outer = rx * rx * ry * ry;
-        if d < outer {
-            return if d > outer * 8 / 10 {
-                if dy < 0 { 0 } else { 3 }
-            } else if d > outer * 6 / 10 {
-                3
-            } else if seed % 11 == 0 {
-                0
-            } else if seed % 4 == 0 {
-                2
-            } else {
-                1
-            };
-        }
-    }
-    // Larger green spaces have lawn around their deliberately placed beds.
-    // Small rear/side lots read as clipped planting, not unwalkable lawn.
-    let lawn = x < 192 && y < 128
-        || y >= 960 && x < 480
-        || (300..448).contains(&x) && (724..=767).contains(&y);
-    if lawn {
-        return if seed % 11 == 0 && (x + y) % 5 == 0 {
-            2
-        } else {
-            1
-        };
-    }
-    clipped_hedge(x, y)
-}
-
-// Overlapping low clipped shrubs. Small pixel-defined lobes combine into a
-// continuous crown; the staggered ranks and subdued shadow avoid every
-// 16px square reading as a separate ornamental tree or a stripe of grass.
-fn clipped_hedge(x: i32, y: i32) -> u8 {
-    let row = y.div_euclid(7);
-    let mut ink = 2;
-    // Paint the back crowns first, then their low overlapping front foliage.
-    for r in row - 1..=row + 1 {
-        let offset = r.rem_euclid(2) * 5;
-        let col = (x - offset).div_euclid(10);
-        for c in col - 1..=col + 1 {
-            let seed = landscape::variation(c, r);
-            let cx = c * 10 + offset + 5 + (seed % 3) as i32 - 1;
-            let cy = r * 7 + 3 + ((seed / 3) % 3) as i32 - 1;
-            let (dx, dy) = (x - cx, y - cy);
-            // Three overlapping rounded lobes make the top of the clipped
-            // bush look leafy, with a slightly deeper outline to the south.
-            let lobes = [(0, 0, 6, 5), (-3, -2, 3, 3), (3, -2, 3, 3)];
-            let mut inside = false;
-            let mut inner = false;
-            for (lx, ly, rx, ry) in lobes {
-                let (a, b) = (dx - lx, dy - ly);
-                let d = a * a * ry * ry + b * b * rx * rx;
-                let radius = rx * rx * ry * ry;
-                inside |= d <= radius;
-                inner |= d < radius * 2 / 3;
-            }
-            if !inside {
-                continue;
-            }
-            ink = if dy >= 3 && !inner {
-                3
-            } else if dy <= -1
-                && dx <= 2
-                && inner
-                && (dx + dy + (seed % 5) as i32).rem_euclid(5) != 0
-            {
-                1
-            } else if !inner && dy >= 1 {
-                3
-            } else {
-                2
-            };
-            // Occasional two-pixel leaf glint, not a regular flower dot.
-            if seed % 9 == 0 && (dx == -2 || dx == -1) && dy == -2 {
-                ink = 0;
-            }
-        }
-    }
-    ink
-}
 // Brick-walled service lots with a low sealed equipment hood. The brick
 // bond is shared across blocks; the optional hood remains inside the lot.
 fn service(x: i32, y: i32) -> u8 {

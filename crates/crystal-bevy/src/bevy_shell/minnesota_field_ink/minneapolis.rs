@@ -10,6 +10,8 @@ mod urban;
 pub(super) struct Streets<'a> {
     field: Field<'a>,
     light: Light,
+    lawn: [BattleTransitionTile; 16],
+    small_tree: [BattleTransitionTile; 4],
 }
 
 const LIMESTONE: Palette = [
@@ -44,7 +46,11 @@ const OAK: Palette = [
 ];
 
 impl<'a> Streets<'a> {
-    pub(super) fn new(source: &ResolvedRenderSource<'a>) -> Option<Self> {
+    pub(super) fn new(
+        source: &ResolvedRenderSource<'a>,
+        tiles: &[BattleTransitionTile],
+        layout: &[u8],
+    ) -> Option<Self> {
         let map = source.map;
         if map.map_name != "MnMinneapolis"
             || source.tileset.tileset_id != "mn_minneapolis_city"
@@ -52,7 +58,20 @@ impl<'a> Streets<'a> {
         {
             return None;
         }
+        // The installed lawn and one actual small tree from forest block 05.
+        let turf = layout.get(0x02 * 16..0x03 * 16)?;
+        let trees = layout.get(0x05 * 16..0x06 * 16)?;
+        let single = [trees[0], trees[1], trees[4], trees[5]];
+        if turf
+            .iter()
+            .chain(&single)
+            .any(|&g| usize::from(g) >= tiles.len())
+        {
+            return None;
+        }
         Some(Self {
+            lawn: std::array::from_fn(|i| tiles[usize::from(turf[i])].clone()),
+            small_tree: std::array::from_fn(|i| tiles[usize::from(single[i])].clone()),
             field: Field {
                 map,
                 tileset: source.tileset,
@@ -73,7 +92,15 @@ impl<'a> Streets<'a> {
         };
         if (block, role) == (5, "WALL") {
             if !parks::draw(tile, u, v, self.light) {
-                urban::draw(tile, u, v, &self.field, self.light);
+                urban::draw(
+                    tile,
+                    u,
+                    v,
+                    &self.field,
+                    self.light,
+                    &self.lawn,
+                    &self.small_tree,
+                );
             }
             return true;
         }
