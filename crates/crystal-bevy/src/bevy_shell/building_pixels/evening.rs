@@ -70,10 +70,7 @@ impl Street<'_> {
         let bottom = top + plot.height * 8;
         if plot.kind == Kind::Beacon {
             // The two halves of Split Rock share one optical centre.
-            let lens = [
-                left + w / 2,
-                top - plot.crop + if plot.seed == 0 { 30 } else { 37 },
-            ];
+            let lens = [left + w / 2, top - plot.crop + 35];
             if plot.crop == 0
                 && (-124..WIDTH + 124).contains(&lens[0])
                 && (-50..HEIGHT + 50).contains(&lens[1])
@@ -156,12 +153,7 @@ impl Cache {
         self.pavement(sources, west, north, data);
         let mut street = Street(data);
         let mut beam = None;
-        for (id, p) in self
-            .buildings
-            .iter()
-            .map(|b| (b.source, b.plot))
-            .chain(self.breakwater)
-        {
+        for (id, p) in self.buildings.iter().map(|b| (b.source, b.plot)) {
             let source = &sources[id];
             if matches!(source.art_key.time_of_day.as_str(), "nite" | "night") {
                 let x = (source.origin_x + p.x - west) * 8;

@@ -115,7 +115,9 @@ fn render(
     let night = time.eq_ignore_ascii_case("nite") || time.eq_ignore_ascii_case("night");
     let morning = time.eq_ignore_ascii_case("morn") || time.eq_ignore_ascii_case("morning");
     let (mut roof, mut wall) = match plot.kind {
-        SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | WaterTower => (SLATE, STONE),
+        SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | WaterTower => {
+            (SLATE, STONE)
+        }
         FlourMill | ClockTower => (COPPER, BRICK),
         LogSled | WindPump => (BERRY, CEDAR),
         Tractor | Paddock => (CLAY, IVORY),
@@ -173,7 +175,7 @@ fn render(
     // Joined elevations and open vendor stalls carry their own background.
     // Every other classic facade leaves gaps for the surrounding ground.
     let edges = street
-        .filter(|_| !matches!(plot.kind, Beacon | Stall) && plot.height * 8 == h)
+        .filter(|_| plot.kind == Beacon || (plot.kind != Stall && plot.height * 8 == h))
         .map(|street| street.edges(plot))
         .unwrap_or_default();
     if edges.is_empty() {
@@ -181,9 +183,25 @@ fn render(
     }
     if matches!(
         plot.kind,
-        SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | FlourMill
-            | WaterTower | ClockTower | NelsonFarm | LogSled | WindPump | Tractor | Paddock
-            | Granite | Portage | FallenCedar | PressureRidge | Crossing | HeadwatersPost
+        SugarLoaf
+            | Headframe
+            | GiantWheel
+            | LiftBridge
+            | Counterweight
+            | FlourMill
+            | WaterTower
+            | ClockTower
+            | NelsonFarm
+            | LogSled
+            | WindPump
+            | Tractor
+            | Paddock
+            | Granite
+            | Portage
+            | FallenCedar
+            | PressureRidge
+            | Crossing
+            | HeadwatersPost
     ) {
         sprite.scenery(plot, street, morning);
     } else if plot.kind == House
@@ -401,6 +419,13 @@ mod tests {
                 pixels.extend(draw(south, time));
                 assert_eq!(pixels.len(), (width * height * 64) as usize);
                 assert_eq!(pixels, draw(whole, time));
+            }
+            if kind == Kind::Beacon {
+                let split = draw(whole, "day");
+                let harbor = draw(Plot { seed: 1, ..whole }, "day");
+                assert_ne!(split, harbor);
+                assert!(!split.contains(&[8, 33, 255]));
+                assert!(!harbor.contains(&[8, 33, 255]));
             }
             assert_ne!(draw(whole, "day"), draw(whole, "nite"));
             assert_eq!(draw(whole, "NITE"), draw(whole, "nite"));

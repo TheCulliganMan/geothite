@@ -6,11 +6,11 @@ use super::{
 };
 
 mod art;
-mod breakwater;
 mod evening;
 mod nightlife;
 mod plots;
 mod shadows;
+mod water;
 
 pub(super) use nightlife::Nightlife;
 
@@ -50,6 +50,7 @@ pub(super) fn waterfront(
 struct Cell {
     rgba: [[u8; 4]; 64],
     transition: BattleTransitionTile,
+    water: u64,
 }
 
 impl Cell {
@@ -119,9 +120,31 @@ impl Building {
                     palette: [[0; 3]; 4],
                 };
                 cave_pixels::reduce(&rgb, &mut transition);
+                let water = self
+                    .fixtures
+                    .as_ref()
+                    .filter(|fixtures| !fixtures.beacon_water_mask.is_empty())
+                    .map_or(0, |fixtures| {
+                        (0..64).fold(0u64, |bits, i| {
+                            let index = (self.plot.crop as usize + y * 8 + i / 8) * width * 8
+                                + x * 8
+                                + i % 8;
+                            if fixtures
+                                .beacon_water_mask
+                                .get(index)
+                                .copied()
+                                .unwrap_or(false)
+                            {
+                                bits | (1u64 << i)
+                            } else {
+                                bits
+                            }
+                        })
+                    });
                 self.cells.push(Cell {
                     rgba: rgb.map(|[r, g, b]| [r, g, b, 255]),
                     transition,
+                    water,
                 });
             }
         }
@@ -133,7 +156,6 @@ pub(super) struct Cache {
     scene: Option<u64>,
     fields: Vec<[i32; 2]>,
     buildings: Vec<Building>,
-    breakwater: Option<(usize, plots::Plot)>,
     origin: Option<(i16, i16)>,
     owners: Vec<Option<usize>>,
     painted: Vec<Blit>,
@@ -153,10 +175,9 @@ impl Cache {
         let owns = |id: usize, plot: plots::Plot| {
             std::ptr::eq(&sources[id], source) && shades_at(plot, x, y)
         };
-        self.breakwater.is_some_and(|(id, plot)| owns(id, plot))
-            || self.buildings.iter().any(|building| {
-                building.plot.kind != plots::Kind::Beacon && owns(building.source, building.plot)
-            })
+        self.buildings
+            .iter()
+            .any(|building| owns(building.source, building.plot))
     }
 
     /// The scene key covers each connected map's blocks, offset and effective
@@ -175,7 +196,6 @@ impl Cache {
             self.origin = None;
             self.buildings.clear();
             self.fields.clear();
-            self.breakwater = None;
             for (source, region) in sources.iter().enumerate() {
                 if !region.map.map_name.starts_with("Mn") {
                     continue;
@@ -184,10 +204,6 @@ impl Cache {
                     self.fields = nightlife::prairie_fields(region);
                 }
                 for plot in plots::build(region.map, region.tileset) {
-                    if plot.has_breakwater_mural(region.map) {
-                        self.breakwater = Some((source, plot));
-                        continue;
-                    }
                     self.buildings.push(Building {
                         source,
                         plot,
@@ -288,7 +304,7 @@ impl Cache {
 
 fn shades_at(plot: plots::Plot, x: i32, y: i32) -> bool {
     let rows = match plot.kind {
-        plots::Kind::Beacon => breakwater::WATER_ROWS,
+        plots::Kind::Beacon => plot.height,
         plots::Kind::Stall => return false,
         _ if plot.full_height != plot.height * 8 => return false,
         _ => plot.height,
@@ -304,7 +320,7 @@ mod tests {
     use super::{BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Cell, shades_at};
 
     #[test]
-    fn shadow_exemption_stops_at_the_house_edges_and_the_breakwater_pier() {
+    fn shadow_exemption_stops_at_the_house_and_beacon_edges() {
         let studio = Plot {
             x: 16,
             y: 24,
@@ -332,7 +348,8 @@ mod tests {
             ..studio
         };
         assert!(shades_at(tower, 28, 36) && shades_at(tower, 35, 47));
-        assert!(!shades_at(tower, 28, 48));
+        assert!(shades_at(tower, 28, 48));
+        assert!(!shades_at(tower, 28, 56));
         assert!(!shades_at(
             Plot {
                 kind: Kind::Stall,
@@ -347,6 +364,7 @@ mod tests {
     fn farm_eave_keeps_its_native_mask_on_the_lcd_and_during_a_flash() {
         let cell = Cell {
             rgba: [[94, 47, 32, 255]; 64],
+            water: 0,
             transition: BattleTransitionTile {
                 priority_from_row: None,
                 indices: [0; 64],
