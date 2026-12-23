@@ -290,7 +290,7 @@ pub(super) fn play_chapter(
         supplies(&mut c, &r);
         continue_in_place(&mut c, &root, &r, "campaign-ely-supplies");
         walk_to(&mut c, &r, (25, 14));
-        travel(&mut c, GameButton::Up, "MnLeagueLobby", (5, 9));
+        travel(&mut c, GameButton::Up, "MnLeagueLobby", (11, 17));
     }
     if c.snapshot()
         .expect("League registration")

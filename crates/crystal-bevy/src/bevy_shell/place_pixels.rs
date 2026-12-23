@@ -101,7 +101,7 @@ pub(super) fn paint(
                 | "MnStPaulCapitolHall"
                 | "MnStPaulUnionDepot"
         ) || source.map.attributes.tileset_name.starts_with("mn_shop_stpaul")
-            || (source.map.map_name == "MnLeagueLobby" && source.map.attributes.width == 6)
+            || (source.map.map_name == "MnLeagueLobby" && source.map.attributes.width == 12)
         {
             continue;
         }

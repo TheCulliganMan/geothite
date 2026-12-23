@@ -83,8 +83,8 @@ fn plaza_to_league_and_back() {
         c = picture(c, dir, &format!("approach-{light}"), hour, Direction::Up);
         travel(&mut c, Up, ELY, (x, 14));
         c = picture(c, dir, &format!("threshold-{light}"), hour, Direction::Up);
-        travel(&mut c, Up, LOBBY, (5 + lane, 9));
-        travel(&mut c, Up, LOBBY, (5 + lane, 8));
+        travel(&mut c, Up, LOBBY, (11 + lane, 17));
+        travel(&mut c, Up, LOBBY, (11 + lane, 16));
         travel(&mut c, Down, ELY, (x, 14));
         travel(&mut c, Down, ELY, (x, 17));
 

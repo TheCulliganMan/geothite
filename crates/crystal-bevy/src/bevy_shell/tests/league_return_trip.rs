@@ -119,7 +119,7 @@ fn registration(c: &mut VisibleShellController, r: &CrystalRuntime, yes: bool) {
             ],
         )
     };
-    walk_to(c, r, (5, 4));
+    walk_to(c, r, (15, 6));
     press(c, Up);
     press(c, A);
     page(c, label);
@@ -161,7 +161,7 @@ fn registration(c: &mut VisibleShellController, r: &CrystalRuntime, yes: bool) {
 
 fn restart_at_fern(c: &mut VisibleShellController, r: &CrystalRuntime, champion: bool) {
     registration(c, r, false);
-    at(c, LOBBY, (5, 4));
+    at(c, LOBBY, (15, 6));
     check_run(c, false, 0, champion);
     registration(c, r, true);
     at(c, CHAMBERS[0].0, (4, 16));
@@ -235,7 +235,7 @@ fn league_return_trip_loss_and_withdrawal_restart_at_fern() {
         walk_to(&mut c, &runtime, (3, 6));
         travel(&mut c, Down, "MnEly", (11, 22));
         walk_to(&mut c, &runtime, (25, 14));
-        travel(&mut c, Up, LOBBY, (5, 9));
+        travel(&mut c, Up, LOBBY, (11, 17));
         restart_at_fern(&mut c, &runtime, champion);
     }
 }
@@ -266,7 +266,7 @@ fn league_return_trip_backtracking_preserves_wins_until_the_lobby() {
         if stage > 0 {
             travel(&mut c, Down, CHAMBERS[stage - 1].0, (4, 4));
         } else {
-            travel(&mut c, Down, LOBBY, (5, 8));
+            travel(&mut c, Down, LOBBY, (11, 16));
         }
     }
     check_run(&c, false, 0, true);

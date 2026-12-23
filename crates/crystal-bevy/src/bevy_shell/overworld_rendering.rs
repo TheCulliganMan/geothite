@@ -7287,8 +7287,8 @@ fn spawn_visible_heal_machine(
     // ASM's fixed OAM positions assume the player's map tile starts at
     // LCD (64, 64). Our camera clamps at map edges, so translate that
     // source viewport into the same viewport used to draw the machine.
-    // The League's compact tray sits one walking square farther in from
-    // the west wall, so both the lamp and the rack stay visible on entry.
+    // The compact tray sits two squares left of the nurse, inset by
+    // one walking square relative to the standard clinic tray.
     let league_tray = animation.kind == 0
         && map.map_name == "MnLeagueLobby"
         && map.objects.iter().any(|actor| actor.script == "MnLeagueNurse");

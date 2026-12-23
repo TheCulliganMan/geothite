@@ -99,17 +99,17 @@ fn ely_sign_and_registrar_explain_the_actual_run_and_survey() {
     // Use the real doors, then ask the same question at the desk. At this
     // stage the right destination is the Grand Rapids depot, before the shelter.
     super::minnesota_gyms::walk_to(&mut c, &runtime, (25, 14));
-    travel(&mut c, Up, LOBBY, (5, 9));
-    super::minnesota_gyms::walk_to(&mut c, &runtime, (5, 4));
+    travel(&mut c, Up, LOBBY, (11, 17));
+    super::minnesota_gyms::walk_to(&mut c, &runtime, (15, 6));
     press(&mut c, Up);
     press(&mut c, A);
     page(&mut c, "MnElyBringMeterText");
     settle(&mut c, "leave the desk with the depot directions");
     assert!(!event(&c, "EVENT_MN_LEAGUE_RUN_ACTIVE"));
 
-    let mut challenger = fixture(&root, &runtime, LOBBY, (5, 5));
+    let mut challenger = fixture(&root, &runtime, LOBBY, (15, 7));
     prepare(&mut challenger, &[RESTORED]);
-    travel(&mut challenger, Up, LOBBY, (5, 4));
+    travel(&mut challenger, Up, LOBBY, (15, 6));
     press(&mut challenger, A);
     challenger = read(
         challenger,
