@@ -97,7 +97,7 @@ select, #trainer-search {
   font-weight: 650;
 }
 .opponent, .member { border-bottom: 1px solid var(--line); font-size: 15px; }
-.opponent[aria-pressed=true] { color: var(--mint); }
+.opponent[aria-current=true] { color: var(--mint); }
 .opponent small, .identity small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
 #guide .level { flex: none; margin-left: auto; color: var(--gold); font: 600 13px var(--mono); }
 #trainer-card { margin: 0 -8px 14px; padding: 4px 12px 12px; border-radius: 10px; background: var(--bg); border: 1px solid #425677; }
@@ -183,7 +183,7 @@ body:has(#audit[aria-pressed=true]) main {
 .audit-location { margin:4px 0 12px; }
 #audit-detail h4 { margin:12px 0 4px; color:var(--mint); font-size:13px; }
 .audit-text { margin:5px 0 10px; }
-.audit-link[aria-pressed=true], .audit-link:hover { background:#1e3449; color:var(--mint); }
+.audit-link[aria-current=true], .audit-link:hover { background:#1e3449; color:var(--mint); }
 .audit-link.locate, .branch-link { border:1px solid #446277; border-radius:6px; margin:4px 0; color:var(--mint); }
 .audit-preview { font-size:13px; font-weight:400; color:#d6dff0; white-space:pre-wrap; }
 .audit-more { color:var(--mint); }

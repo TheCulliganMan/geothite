@@ -3,6 +3,8 @@
 
 #[path = "export_overworld_guide/art.rs"]
 mod art;
+#[path = "export_overworld_guide/review.rs"]
+mod review;
 #[path = "export_overworld_guide/world.rs"]
 mod world;
 
@@ -451,6 +453,7 @@ fn main() -> Result<()> {
     )?;
     fs::write(output.join("trainers.json"), serde_json::to_vec(&index)?)?;
     world::export(data, &manifest, &output)?;
+    review::export(data, &manifest, &index, &output)?;
     eprintln!(
         "{} posts, {} slots, {} portraits, {} species",
         guide.cards.len(),

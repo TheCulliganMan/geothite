@@ -4,6 +4,7 @@ import { copyFile, lstat, mkdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { publishAgentGuide } from './stage-northstar-agent.mjs';
 
 export const playerAssets = [
   'asset-progress.js', 'audio-unlock.js', 'audio-worker-client.js', 'browser-session.js',
@@ -143,6 +144,7 @@ export async function stageClient(output, production, guideDir = process.env.NOR
     plan ??= JSON.parse(await readFile(new URL('./northstar-release.json', import.meta.url)));
     for (const file of await verifyWorldGuide(guideDir,plan,process.env.NORTHSTAR_MAP_SOURCE))
       await copyFile(join(guideDir,file),join(output,'explorer',file));
+    await publishAgentGuide(output,guideDir);
   }
   for (const file of files) {
     const source = new URL('../web-client/' + file, import.meta.url);

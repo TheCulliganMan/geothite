@@ -1,5 +1,6 @@
 // Presentation of release-bound runtime data. No campaign simulation or
 // inferred dialogue/flags are generated in the browser.
+import { guideAction, guideHref } from './guide.js';
 const byId = id => document.getElementById(id);
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -115,9 +116,9 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     }
   }
   function link(label, target, cls='audit-link') {
-    const button = el('button',label,cls);
-    button.type = 'button';
-    button.onclick = () => navigate(target.room.view,target.id);
+    const button = el('a',label,cls);
+    guideAction(button,guideHref(target.room.view,{guide:'audit',audit:target.id}),
+      () => navigate(target.room.view,target.id));
     return button;
   }
   function textBlock(heading,text) {
@@ -250,17 +251,19 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
       const info = el('details');
       info.append(el('summary','Map and script details'),el('p',[record.room.id,...record.content].filter(Boolean).map(textOf).join(' · '),'audit-text'));
       details.append(info);
-      if (record.payload?.toView && byView.has(record.payload.toView)) {
-        const door = el('button','Enter '+title(record.payload.toView),'audit-link locate');
-        door.onclick = () => navigate(record.payload.toView,'',
-          {x:record.payload.toX,y:record.payload.toY});
+      if (record.payload?.dynamic) details.append(el('p','The destination is selected during play.'));
+      else if (record.payload?.toView && byView.has(record.payload.toView)) {
+        const door = el('a','Enter '+title(record.payload.toView),'audit-link locate');
+        const {toView,toX,toY} = record.payload;
+        guideAction(door,guideHref(toView,{guide:'audit',x:toX+.5,y:toY+.5,z:1.5}),
+          () => navigate(toView,'',{x:toX,y:toY}));
         details.append(door);
       }
       const guide = trainerGuide();
       const trainer = record.kind === 'NPCs' && guide?.forActor(record.room.id,record.payload);
       if (trainer) {
-        const button = el('button','Open trainer card','audit-link locate');
-        button.onclick = () => guide.showTrainer(trainer);
+        const button = el('a','Open trainer card','audit-link locate');
+        guideAction(button,guideHref(trainer.view,{guide:'trainers',trainer:trainer.id}),() => guide.showTrainer(trainer));
         details.append(button);
       }
       if (record.source) story(record,record.source);
@@ -280,7 +283,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
       const page = document.createDocumentFragment();
       for (const r of filtered.slice(shown,shown+100)) {
         const button = link(r.label,r);
-        button.setAttribute('aria-pressed',String(r.id === selection));
+        if (r.id === selection) button.setAttribute('aria-current','true');
         button.append(el('small',r.kind+' · '+title(r.room.view)));
         if (r.kind === 'Dialogue') button.append(el('span',textOf(r.content[0]).slice(0,150),'audit-preview'));
         page.append(button);

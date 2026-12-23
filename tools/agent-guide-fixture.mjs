@@ -1,0 +1,49 @@
+// Inert staging fixture. No pack, executable or player state.
+import {createHash} from 'node:crypto';
+import {writeFile} from 'node:fs/promises';
+import {join} from 'node:path';
+
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+export async function writeGuideFixture(dir,plan,source) {
+  async function save(name,data=name) {
+    const bytes=typeof data==='string'?data:JSON.stringify(data);
+    await writeFile(join(dir,name),bytes);
+    return sha(bytes);
+  }
+  const maps=[],rooms=[],grids={};
+  for(let n=1;n<=20;n++) {
+    const id='route-'+n,room='Room'+n;
+    const art=async phase=>{
+      const file=id+'-'+phase+'.png';
+      return {file,sha256:await save(file)};
+    };
+    maps.push({id,route:n,name:'Route '+n,width:5,height:2,exits:[],landmarks:[],
+      sections:[{map:room,x:0,y:0,width:5,height:2}],day:await art('day'),night:await art('night')});
+    grids[room]={width:5,height:2,rows:['0016001e001e001e001c','0013001b001b001b0019'],legend:{0:'FLOOR'},actors:[],encounters:[],seams:[]};
+    rooms.push({id:room,view:id,objects:[],scripts:{},dialogue:{},triggers:[],doors:[]});
+  }
+  const first=rooms[0],posts=[],catalog={};
+  const practice={actor:'gate',completion:'done',flags:['a','b','c']};
+  for(const [x,script] of [...practice.flags,'gate'].entries()) {
+    first.objects.push({id:'Room1:object:'+(x+1),x,y:0,script,kind:x<3?'OBJECTTYPE_TRAINER':'OBJECTTYPE_SCRIPT'});
+    grids.Room1.actors.push({script,sight:[]});
+    if(x===3) continue;
+    first.scripts[script]=[{kind:'battle',at:0,defeatFlag:script}];
+    catalog[script]=[{species:'NIBBIN',level:2}];
+    posts.push({id:script,name:script,view:'route-1',section:'Room1',object:script,x,y:0,role:'practice',portrait:'test',
+      teams:[{kind:'first',id:script,members:[{species:'NIBBIN',low:2,high:2}]}]});
+  }
+  const guard=(flag,target,yes=true)=>({kind:'branch',at:1,branch:'conditional',predicate:{kind:'flag',flag},
+    condition:yes?'true / yes':'false / no',target});
+  const jump=target=>({kind:'branch',branch:'transfer',at:2,target});
+  Object.assign(first.scripts,{gate:[guard('a','both',false),guard('b','ready'),guard('c','ready'),jump('retry')],
+    both:[guard('b','retry',false),guard('c','ready'),jump('retry')],ready:[],retry:[]});
+  const identity={schema:1,source,packSha256:plan.hosted,contentSha256:plan.content,version:plan.version,edition:plan.edition};
+  const capture={...identity,hostedVersion:plan.version,hostedEdition:plan.edition,hours:{day:12,night:22},tilePixels:16};
+  const manifestSha256=await save('manifest.json',{capture,maps});
+  const trainersSha256=await save('trainers.json',{...identity,posts,portraits:['test'],dex:{NIBBIN:{name:'Nibbin'}},
+    portraitSha256:await save('trainer-portraits.png'),teamSha256:await save('trainer-teams.png')});
+  const coverage={mapSections:rooms.length,objects:4,dialogueLabels:0,scripts:7,storySteps:10,triggers:0,doors:0,unresolvedDialogueLabels:0};
+  const worldSha256=await save('world-audit.json',{...identity,maps:rooms,coverage,flags:{}});
+  await save('review-input.json',{...identity,rooms:grids,practice,catalog,manifestSha256,trainersSha256,worldSha256});
+}

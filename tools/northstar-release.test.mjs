@@ -11,6 +11,7 @@ import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { installers, readUpdate, release, validateRelease } from './northstar-release.mjs';
 import { stageClient } from './stage-northstar-client.mjs';
+import { writeGuideFixture } from './agent-guide-fixture.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
 const root = join(import.meta.dirname, '..');
@@ -74,10 +75,15 @@ async function fixture(t) {
 
   // Load the unmodified verifier with its own temporary plan and public key.
   // The production verifier remains pinned. Both perform real Ed25519 checks.
-  const verifierPath = join(folder, 'northstar-release.mjs');
-  await copyFile(join(import.meta.dirname, 'northstar-release.mjs'), verifierPath);
-  await copyFile(join(import.meta.dirname, 'stage-northstar-client.mjs'), join(folder, 'stage-northstar-client.mjs'));
-  await writeFile(join(folder, 'northstar-release.json'), JSON.stringify(plan));
+  const tools = join(folder,'tools');
+  await mkdir(tools);
+  await mkdir(join(folder,'web-client/explorer'),{recursive:true});
+  await copyFile(join(root,'web-client/explorer/guide.js'),join(folder,'web-client/explorer/guide.js'));
+  await writeFile(join(folder,'package.json'),JSON.stringify({type:'module'}));
+  const verifierPath = join(tools, 'northstar-release.mjs');
+  for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths'])
+    await copyFile(join(import.meta.dirname,name+'.mjs'),join(tools,name+'.mjs'));
+  await writeFile(join(tools, 'northstar-release.json'), JSON.stringify(plan));
   const key = t.mock.method(crypto, 'createPublicKey', () => publicKey);
   let verifier;
   try {
@@ -117,12 +123,7 @@ async function stageWeb({ folder, site, plan }) {
   const guide = join(folder, 'guide-fixture');
   await mkdir(guide);
   const source = 'a'.repeat(40);
-  const capture = {source,packSha256:plan.hosted,contentSha256:plan.content,hostedVersion:plan.version,hostedEdition:plan.edition,tilePixels:16};
-  const identity = {schema:1,source,packSha256:plan.hosted,contentSha256:plan.content,version:plan.version,edition:plan.edition};
-  for (const name of ['winona-day.png','winona-night.png','trainer-portraits.png','trainer-teams.png']) await writeFile(join(guide,name),name);
-  await writeFile(join(guide,'manifest.json'),JSON.stringify({capture,maps:[{id:'winona',sections:[{map:'MnWinona'}],exits:[],day:{file:'winona-day.png',sha256:sha('winona-day.png')},night:{file:'winona-night.png',sha256:sha('winona-night.png')}}]}));
-  await writeFile(join(guide,'trainers.json'),JSON.stringify({...identity,portraitSha256:sha('trainer-portraits.png'),teamSha256:sha('trainer-teams.png'),posts:[]}));
-  await writeFile(join(guide,'world-audit.json'),JSON.stringify({...identity,coverage:{mapSections:1,objects:0,dialogueLabels:0,scripts:0,storySteps:0,triggers:0,doors:0},maps:[{id:'MnWinona',view:'winona',objects:[],dialogue:{},scripts:{},triggers:[],doors:[]}]}));
+  await writeGuideFixture(guide,plan,source);
   await stageClient(site,true,guide,plan);
   // Match the Linux staging checkout before Git Bash hashes and rewrites the worker.
   const workerPath = join(site, 'audio-worker.js');
@@ -157,6 +158,12 @@ async function stageWeb({ folder, site, plan }) {
 test('staged 2D site, signed downloads and prior archive must agree byte for byte', async t => {
   const setup = await fixture(t);
   const { site, updates, archive, signed, items, verifier } = setup;
+  const previousGuide = process.env.NORTHSTAR_MAP_DIR;
+  process.env.NORTHSTAR_MAP_DIR = join(setup.folder,'guide-fixture');
+  t.after(() => {
+    if(previousGuide===undefined) delete process.env.NORTHSTAR_MAP_DIR;
+    else process.env.NORTHSTAR_MAP_DIR=previousGuide;
+  });
   await stageWeb(setup);
   for (const [key, data] of [['CRYSTAL_SOURCE_PACK', 'raw'], ['CRYSTAL_HOSTED_PACK', 'hosted']]) {
     const old = process.env[key];
@@ -225,6 +232,8 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
     await rm(path);
   }
   await replace(join(site, 'index.html.gz'), await readFile(join(site, 'player.html.gz')), /Stale compressed asset/);
+  await replace(join(site, 'guide/v1/maps/route-1.json'), '{}', /Stale agent guide/);
+  await replace(join(site, 'llms.txt'), 'stale', /Stale agent guide/);
   const nested = join(site, 'northstar/home.js.gz');
   await writeFile(nested, gzipSync(await readFile(join(site, 'northstar/home.js'))));
   await check();

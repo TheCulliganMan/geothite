@@ -33,6 +33,10 @@
 
 ## Minnesota map and flow reviews
 
+- For dialogue, layout and encounter reviews use [the agent guide](docs/agent-guide.md).
+  Start at `/llms.txt` and `/guide/v1/index.json` on the matched release.
+  Cite source, map, actor, script and steps. Keep static walking evidence,
+  inferred predicates and controller observations distinct.
 - Never play through the campaign or use a gameplay session to review the
   region, including when delegating to other agents. Inspect authored maps,
   compiled collision, connections, warps, event scripts, and native renders

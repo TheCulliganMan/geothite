@@ -1,0 +1,229 @@
+# Reviewing Northstar with the Guide
+
+Start with [discovery](https://geothite.ryanculligan.com/llms.txt) and the
+[v1 index](https://geothite.ryanculligan.com/guide/v1/index.json). Both belong
+to the [same Guide](https://geothite.ryanculligan.com/#maps). Static GETs need
+no login, player state, canvas scraping or MCP server. They contain spoilers.
+The browser keeps the normal team and late-game controls.
+
+## Read a small slice
+
+Use one origin throughout. In a release preview substitute the staging origin.
+Reject a changed `release` object or API version between reads. A guide link
+opens a browser view. A URL beginning `/guide/v1/` retrieves JSON. The linked
+`schema` is JSON Schema 2020-12 with field notes and examples. Each JSON
+response is at most 64 KiB. Fetch the listed pages once, or follow the first
+page's `next` until null. IDs survive changes to pagination.
+
+```sh
+base=https://geothite.ryanculligan.com
+curl -fsS "$base/llms.txt"
+curl -fsS "$base/guide/v1/index.json" | jq '{release, scope, chapters, coverage}'
+curl -fsS "$base/guide/v1/maps/route-1.json" | jq '{practice, walking, renders}'
+curl -fsS "$base/guide/v1/trainers/MN_R02_T03.json" | jq '.record | {local,sight,teams,field,room,guide}'
+```
+
+The following Python query finds a reward, its speaker and the checks around
+it. The quest index groups actual item and flag uses. A key can span pages.
+Use the same range selection with `search`, `term` and `rooms` for a lowercase
+unaccented word or compact alias. Intersect room IDs for multiple words.
+
+```python
+import json
+from urllib.request import urlopen
+
+base = "https://geothite.ryanculligan.com"
+def read(path):
+    assert path.startswith("/guide/v1/")
+    with urlopen(base + path, timeout=15) as response:
+        return json.load(response)
+
+root = read("/guide/v1/index.json")
+def get(path):
+    result = read(path)
+    assert result["api"] == 1 and result["release"] == root["release"]
+    return result
+
+def rows(pages, key=None):
+    for page in pages:
+        if key is None or page["first"] <= key <= page["last"]:
+            yield from get(page["url"])["items"]
+
+key = "item-CANOE"
+for use in rows(get(root["quests"])["pages"], key):
+    if use["key"] != key or use["action"] != "reward":
+        continue
+    room = get("/guide/v1/rooms/" + use["room"] + ".json")
+    parts = room["parts"]
+    event = next(e for e in rows(parts["events"]) if e["label"] == use["script"])
+    for actor in rows(parts["npcs"]):
+        if actor["id"] in event["context"]:
+            print(actor["name"], actor["x"], actor["y"], base + actor["guide"])
+    for step in event["steps"]:
+        print(step["at"], step["kind"], step.get("flag"), step.get("target"), step.get("text"))
+for door in rows(get("/guide/v1/rooms/MnStPaul.json")["parts"]["exits"]):
+    if door.get("toMap") == "fairgrounds":
+        print(door["id"], door["x"], door["y"], door["toX"], door["toY"], door["access"])
+```
+
+Use this JS query in Node with top-level await. It compares two approaches
+to Amy and prints the next review candidates in chapter order.
+
+```js
+const base = 'https://geothite.ryanculligan.com'
+let identity
+async function get(url) {
+  const res = await fetch(base + url)
+  if (!res.ok) throw Error(url)
+  const data = await res.json()
+  identity ??= JSON.stringify(data.release)
+  if (data.api !== 1 || JSON.stringify(data.release) !== identity) throw Error('Mixed releases')
+  return data
+}
+const start = await get('/guide/v1/index.json')
+const route = await get(start.routes.find(r => r.number === 2).url)
+for (const page of route.walking.paths) {
+  for (const pair of (await get(page.url)).items) {
+    if (pair.from === 'rochester' && pair.to === 'mankato') {
+      console.log(pair.shortest, pair.individual.MN_R02_T03)
+    }
+  }
+}
+console.table((await get(start.review)).progression.filter(p => p.deltaMax >= 5))
+```
+
+## How to read the evidence
+
+1. Follow `chapters` for badge phases, revisits and optional areas. Choose a
+   `location`, then follow its `rooms`. One image can join several rooms.
+   `nearby` gives outdoor context. For every door and seam use the room's
+   `entries` and `exits`. A resolved destination establishes geography.
+   Access depends on flags, callbacks and movement. A dynamic edge has
+   `toRoom: null`. Its declared fallback is unsafe for routing.
+2. Follow `parts.npcs`, `triggers` and `events`. The event list starts at
+   actors and triggers in authored order, follows branches and callbacks,
+   then retains unlinked scripts. Use `context` to join all possible speakers
+   and `at` for the script step. `dialogue` includes full indexed lines,
+   callers and unused labels. On a crossing, `shortest.encounters` gives
+   actual tile order for that model. No single order covers all story choices.
+   Compare guard reads, effects, failure branches and repeat visits. The nearest
+   indexed predicate is inferred. An unknown result stays unknown. Native
+   Journal, radio and keepsake screens sit outside the map script index.
+3. Use `grid.rows[y]` at offset `4*x` in local tiles. The first two hex digits
+   index the decimal collision legend. The next two form a mask with 16 for
+   standing, and 1, 2, 4, 8 for ordinary outgoing steps north, east, south,
+   west. Add `origin` for view coordinates. East and south increase from zero.
+   Native renders use 16 pixels per tile. Check `capture` for layers, time and
+   weather policy. Full day/night images omit actors and UI. Compare at 100%
+   with pins off, then locate the post and inspect a player-scale frame if
+   making a claim about sprite occlusion.
+4. The shortest walks group all lanes from one neighbor to another. Expand
+   `turns` along straight lines. `bypass` excludes every initial sight tile,
+   `"shortest"` reuses the shortest walk and `individual[id]` avoids that
+   particular trainer. A null path means no witness in this model. It fixes
+   all object footprints and omits movement, story changes, ledge jumps,
+   traversal abilities and travel through third maps. Check reverse direction,
+   side entrances and triggered scenes. A sightline alone proves no story gate.
+5. Read `teams[].authored` separately from the runtime `members` with level 1
+   and 100 Kindlit probes. Separate first teams, starter variants, leader
+   rematches and `field` invitation tiers. Encounter tables describe slots,
+   zones and swarms. They exclude fishing, random rolls and private state.
+
+## Example critique from the staged Guide
+
+These observations use map source `d6336929919ec75421249b57d9a3619acc55d868`
+and Headwaters `2026122007`, hosted SHA-256
+`600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0`.
+Recheck the linked IDs when the release changes.
+
+**High priority for a design review — practice choice on Route 1.**
+[Josie on the bluff](https://geothite.ryanculligan.com/#maps?map=route-1&guide=audit&audit=MnR01C00R00%3Ascript%3AMN_FRIEND_BLUFF)
+checks wins at steps 3, 5 and 7. With the bluff victory unset, four of eight
+combinations reach `MnJosieFarmReady`. Any two of Brook, Lena and Pat work.
+`MnRochesterGymLeader` checks `EVENT_MN_JOSIE_BLUFF_WON` at step 5.
+The 67-step Winona–Rochester walk meets the photo trigger at step 3, Brook
+at 25 and Lena at 38. Neither individual bypass was found in this snapshot.
+A player following the road may miss the choice the dialogue promises.
+Inspect the bluff approaches before changing requirements. Point out Pat
+before the first sightline. At 100% [Lena's red kite](https://geothite.ryanculligan.com/#maps?map=route-1&guide=audit&audit=MnR01C00R00%3Atext%3AMN_R01_T02AfterVisit0Text)
+is difficult to identify around (27,25). Place a visible kite by the fork
+or name the landmark the player can already see.
+
+**Confirmed stale test — Amy on Route 2.**
+[Her card](https://geothite.ryanculligan.com/#maps?map=route-2&guide=trainers&trainer=MN_R02_T03)
+and loaded `MnR02C00R00:object:3` agree on (43,24) facing down. The previous
+fixture aimed at (47,37). At (43,25) the runtime sight check identifies Amy.
+With `EVENT_MN_R02_TRAINER_03` set in an isolated fixture and the second
+gym flag unset, facing up and pressing A showed [the return line](https://geothite.ryanculligan.com/#maps?map=route-2&guide=audit&audit=MnR02C00R00%3Atext%3AMN_R02_T03ReturnText)
+from `MN_R02_T03After` step 3. Both pages matched the index. The native
+player frame shows tall yellow crops directly east of the pair, a good cue
+for TAPDUCK hiding in corn. Keep that line. Resolve the test by actor ID.
+The 76-step Rochester–Mankato walk crosses Amy at step 28. The 80-step
+alternative passes south on row 28 and still crosses `MN_R02_T02`.
+
+**Medium priority — repetitive directions on Route 4.**
+The first three numbered `Seen` labels in `MnR04C00R00` all reference the
+bridge. [Lin](https://geothite.ryanculligan.com/#maps?map=route-4&guide=trainers&trainer=MN_R04_T03)
+sees the 55-step eastbound walk at (14,19). A 58-step bypass starts **one
+lane north**, turns up at (2,18) and follows row 17 to (25,17). At 100%
+the flower beds and fenced spoon sculpture give the other speakers distinct
+material. Keep the race, give one photographer a sculpture detail and have
+a west-side NPC hint at the north lane before the decision.
+
+**Low priority — gatehouse legibility on Route 19.**
+[Detroit Gate](https://geothite.ryanculligan.com/#maps?map=room-mnr19detroitgate)
+appears in the empty-room queue. The 84-step Lake Itasca approach ends at
+(25,56). Six warps in `MnR19DetroitGate` serve two destinations and no
+NPC speaks. Twin blue doorways make an efficient connector. Check destination
+signs before adding a resident or treating it as unused.
+
+### Other questions worth asking
+
+- **Where is the canoe?** St. Paul door 66 at (11,63) lands at (3,10).
+  The [owner](https://geothite.ryanculligan.com/#maps?map=room-mnstpaulanglerhouse&guide=audit&audit=MnStPaulAnglerHouse%3Ascript%3AMnCanoeShopOwner)
+  stands at (5,3). Steps 1–2 check possession, 3–4 check `ENGINE_FOGBADGE`,
+  8 grants one canoe, 9 handles failure and 10 explains launching. The
+  indexed reward uses inventory for repeat dialogue. No separate reward
+  flag is evident. Compare the previous room's instructions with this door.
+- **Where is the Fair?** From [St. Paul](https://geothite.ryanculligan.com/#maps?map=st-paul)
+  doors 80 and 82 at (28,1) and (29,1) reach (92,69) and (93,69) in the
+  Fairgrounds. Neither edge proves current admission. Check `dynamicExits`
+  before giving elevator directions in Minneapolis.
+- **Who speaks too early?** Search a name, intersect with the earliest
+  chapter, then trace the caller's incoming branches to the introduction
+  flag. Require a reachable branch before reporting a spoiler. Follow each
+  reward backwards to the last NPC who names its destination.
+- **Which rooms feel interchangeable?** Compare `review.repeatedLines`
+  (whitespace normalized, at least 30 characters) with `repeatedRoles`
+  (sprite, movement and kind). Exclude standard services. Group `watch` by
+  chapter and inspect the purpose of each empty room. For a dead end inspect
+  `walking.deadEnds`, the actual masks, exits, triggers and return direction.
+- **Is the progression weak or too steep?** Compare consecutive chapter
+  bands, path encounter order, team size, type variety and double battles.
+  The Route 3–4 peak rises from 12 to 19. Check badge timing, optional fights
+  and scaling before calling that an unavoidable spike. Repeated low peaks
+  with the same teams merit the same scrutiny.
+
+Copy `review.template` per finding. Rank confirmed blocks above misleading
+directions, then repetition or polish. Record the release, map, room, NPC,
+trainer, script, step, coordinates, branch state, links and an alternative
+explanation. Give a concrete change and a check that could disprove it.
+
+## Release integration
+
+Use the [native export](overworld-explorer.md) for the release commit and
+hosted pack. The private `NORTHSTAR_MAP_DIR/review-input.json` binds the
+geometry and party catalog to the manifest, world audit and trainer hashes.
+Production staging writes the public JSON and discovery file. Release
+verification rederives the authorized paths and bytes from those inputs.
+Retain the private directory for both steps. Publish only the staged site.
+
+During a coordinated deployment set `NORTHSTAR_AGENT_SITE` to the staged
+web root, `NORTHSTAR_MAP_DIR` to the private export and `NORTHSTAR_MAP_SOURCE`
+to the release commit. Run `node --test tools/agent-guide.test.mjs` for
+source parity and walk checks. The standard browser release check follows
+the Guide and cross-checks Brook's revealed team. The isolated native
+`talk_receipts::revised_talk_in_current_pack` fixture uses `CRYSTAL_INTERIOR_PACK`.
+The existing `continue_keeps_road_progress_at_the_new_post` regression
+covers stale Route 1 posts with both victory states. Keep these fixtures
+separate from player saves.

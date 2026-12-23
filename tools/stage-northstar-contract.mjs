@@ -1,0 +1,75 @@
+export const agentInstructions = `# Northstar world guide
+
+> Read-only game and route review. No sign-in or game session. GET static JSON relative to this origin. Data includes spoilers.
+
+- [Start here](/guide/v1/index.json) links all chapters and 20 routes. Compare release.source and release.packSha256 on every read.
+- [Schema, field meanings and examples](/guide/v1/schema.json)
+- [Review queue and report template](/guide/v1/review.json)
+- [Search](/guide/v1/search.json) lists sorted word ranges. Read the page containing a lowercase token such as canoe, then its rooms.
+- [Quest evidence](/guide/v1/quests.json) lists inclusive key ranges for item-CANOE, ENGINE_FOGBADGE and other checks or effects. Read every matching range.
+- [Route 1](/guide/v1/maps/route-1.json) includes practice outcomes and links to walking paths, NPCs, trainer teams and native images.
+- [Canoe Shop](/guide/v1/rooms/MnStPaulAnglerHouse.json) links actors, ordered script steps, dialogue and exits.
+- [Amy on Route 2](/guide/v1/trainers/MN_R02_T03.json) links initial sight, first battle, Field Line tiers and the actor's room. Compare individual bypasses in [Route 2 paths](/guide/v1/paths/route-2.json).
+- [Interactive Guide](/#maps) uses the same map IDs. Guide links are for browsers. Fetch JSON URLs for evidence.
+
+Follow parts and next links. Cite IDs, coordinates, step numbers and release source. Images show terrain without actors. The map text index excludes native Journal, radio and keepsake screens. Paths model static walking. Missing paths, detector hints and inferred branch conditions need review before drawing conclusions.
+`;
+
+const string={type:'string'};
+const url={type:'string',pattern:'^/guide/v1/'};
+const xy={type:'array',minItems:2,maxItems:2,items:{type:'integer',minimum:0}};
+const hex=length=>({type:'string',pattern:'^[0-9a-f]{'+length+'}$'});
+const record=(properties, required=Object.keys(properties))=>({type:'object',properties,required});
+const list=items=>({type:'array',items});
+const page=record({url,count:{type:'integer',minimum:1}});
+const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:string});
+const shapes={
+  index:{routes:list(record({number:{type:'integer'},url})),chapters:list(record({id:string,url})),search:url,quests:url,review:url,capture:{type:'object'},scope:{type:'object'}},
+  map:{id:string,width:{type:'integer'},height:{type:'integer'},rooms:list(record({id:string,url,grid:url})),renders:{type:'object'},guide:string},
+  room:{id:string,view:string,map:url,grid:url,parts:{type:'object',additionalProperties:list(page)}},
+  grid:{id:string,origin:xy,rows:list({type:'string',pattern:'^(?:[0-9a-f]{4})+$'}),legend:{type:'object'}},
+  trainer:{id:string,record:record({actor:string,guide:string,teams:list(record({id:string,kind:string,members:list(record({species:string,low:{type:'integer'},high:{type:'integer'}})),authored:list({type:'object'})})),sight:list(xy)})},
+  chapter:{id:string,locations:list(record({id:string,url})),changes:list({type:'object'})},
+  review:{watch:list(page),template:{type:'object'},dynamicExits:list({type:'object'})}
+};
+const itemTypes={
+  npcs:coordinate,events:record({id:string,label:string,context:list(string),steps:list(record({kind:string,id:string,at:{type:'integer'}} ,['id','kind']))}),
+  dialogue:record({id:string,label:string,text:string,calls:list({type:'object'}),context:list(string)}),
+  triggers:record({id:string,kind:string}),encounters:record({id:string,method:string}),
+  paths:record({from:string,to:string,shortest:{type:['object','null']},bypass:{type:['object','string','null']}}),
+  entries:record({room:string,map:string,kind:string}),exits:record({room:string,map:string,kind:string}),
+  lists:record({id:string,url}),watch:record({id:string,notes:list(string)}),patterns:record({style:string}),duplicates:record({text:string}),
+  search:record({term:string,rooms:list(string)}),quests:record({key:string,room:string,script:string,action:string})
+};
+export const contract={
+  $schema:'https://json-schema.org/draft/2020-12/schema',
+  title:'Northstar Guide v1 response',
+  ...record({api:{const:1},kind:string,release:record({source:hex(40),packSha256:hex(64),contentSha256:hex(64),version:{type:'integer'},edition:string})}),
+  oneOf:[
+    ...Object.entries(shapes).map(([kind,fields])=>record({kind:{const:kind},...fields})),
+    record({kind:{enum:['maps','rooms','trainers','search','quests']},pages:list(page)}),
+    ...Object.entries(itemTypes).map(([kind,row])=>record({kind:{const:kind},id:string,items:list(row),next:{anyOf:[url,{type:'null'}]}})),
+    record({kind:{const:'schema'}})
+  ],
+  'x-resources':{
+    start:'/guide/v1/index.json',map:'/guide/v1/maps/{slug}.json',room:'/guide/v1/rooms/{room}.json',
+    grid:'/guide/v1/grid/{room}.json',trainer:'/guide/v1/trainers/{trainer}.json',chapter:'/guide/v1/chapters/{number}.json',
+    catalogs:['maps','rooms','trainers','search','quests'].map(k=>'/guide/v1/'+k+'.json'),
+    roomCollections:['npcs','dialogue','events','triggers','encounters','entries','exits']
+  },
+  'x-evidence':{
+    identity:'Require api 1 and equal release objects. Each URL is relative to the site origin. Follow the listed page URLs OR the first page and next to null. Ranges are inclusive ASCII order. Use IDs for joins, not page numbers.',
+    search:'Look up a lower-case unaccented alphanumeric token or compact alias. Results list room IDs. Intersect room sets for multiple terms. Inspect matching room parts for exact words.',
+    geometry:'Grid row y contains four hex digits per local tile x. First byte indexes the decimal permission legend. Bit 16 of byte two means occupiable on foot. Bits 1,2,4,8 allow ordinary outgoing steps north, east, south, west. Add origin to local points. Pins, paths and warp destinations are zero-based view tiles. Each tile spans 16 native pixels.',
+    paths:'Each pair groups all static arrivals from one neighbor and exits to another. BFS uses compiled steps, resolved seams and fixed actor footprints. Turns are inclusive view coordinates. Bypass omits all initial sight tiles. shortest means reuse shortest. Individual witnesses omit one trainer. Null means no witness here. No timing, cut, surf, ledge jumps, callbacks, state changes or cross-building detours. Check triggers and other entrances. Never infer a mandatory fight from a missing path.',
+    scripts:'Context references actor and trigger IDs, including all possible callers. Order follows map object order and branch discovery, then unlinked scripts. Steps within each script follow runtime command order. at is the compiled position. Predicate means nearest indexed result, not a simulated flag value. Unknown results and dynamic doors have no guaranteed outcome. Check room events and quest reads/writes before asserting a gate is open.',
+    encounters:'Base grass/water and field slots, zones, swarms, scripted battles. Zone bounds are inclusive local tiles. No inferred odds or guarantee of encounter. Fishing, specials, player state and random rolls are outside these tables.',
+    teams:'authored is the catalog. members are runtime low/high endpoints with a level 1 or 100 Kindlit. Starter variants and leader rematches have distinct kinds. field lists phone tiers. Neither endpoint predicts a particular save.',
+    review:'Heuristics for review, not findings. Duplicate counts include shared standard scripts. Compare chapters and actual speakers. Difficulty deltas compare highest first-team endpoints in guide order, not required XP.'
+  },
+  'x-examples':[
+    {question:'Who gives the canoe?',key:'item-CANOE',resource:'/guide/v1/quests.json',follow:'reward to room and matching events, then context to npcs'},
+    {question:'Can the Route 4 sightline be avoided?',resource:'/guide/v1/maps/route-4.json',follow:'walking.paths to the matching from and to pair'},
+    {question:'What does Brook use?',resource:'/guide/v1/trainers/MN_R01_T01.json',follow:'record.teams and record.sight'}
+  ]
+};

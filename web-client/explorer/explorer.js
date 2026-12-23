@@ -1,4 +1,4 @@
-import { trainerGuide, journeyOrder, journeyGroups } from './guide.js';
+import { labelMaps, trainerGuide, journeyOrder, journeyGroups } from './guide.js';
 import { loadWorldAudit } from './world-audit.js';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';
@@ -63,7 +63,7 @@ function updateLinks() {
     const hash = new URLSearchParams(link(a.dataset.map).slice(1));
     if (a.dataset.chapter) hash.set('chapter', a.dataset.chapter);
     if (a.dataset.x && a.dataset.y) { hash.set('x', a.dataset.x); hash.set('y', a.dataset.y); hash.set('z', '1.5'); }
-    a.href = '#' + hash;
+    a.href = '/#maps?' + hash;
     if (a.dataset.map === map.id) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   }
@@ -200,6 +200,7 @@ function openView() {
   markers = params.get('pins') !== 'off';
   document.title = map.name + (training ? ' trainers' : '') + ' · Northstar Game Guide';
   byId('city').textContent = map.name;
+  byId('review').href = '/guide/v1/maps/' + map.id + '.json';
   byId('subtitle').textContent = map.subtitle || '';
   byId('sequence').hidden = false;
   for (const [id, delta] of [['previous', -1], ['next', 1]]) {
@@ -419,7 +420,8 @@ function controls() {
   };
   document.addEventListener('click', event => {
     const internal = event.target.closest('a[href]');
-    if (embedded && internal && !internal.hasAttribute('download') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (event.defaultPrevented) return;
+    if (embedded && internal && !internal.dataset.map && !internal.hasAttribute('download') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       const url = new URL(internal.href);
       if (url.origin === location.origin && (url.pathname === '/' || url.pathname.startsWith('/pokedex/'))) {
         event.preventDefault();
@@ -432,7 +434,7 @@ function controls() {
     event.preventDefault();
     if (directory.open) directory.close();
     saveView();
-    updateHistory(a.hash, true);
+    updateHistory('#' + a.hash.slice('#maps?'.length), true);
     openView();
     stage.focus({ preventScroll: true });
     window.scrollTo(0, 0);
@@ -442,6 +444,7 @@ function controls() {
     if (!embedded || event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'northstar-world-open' || typeof event.data.hash !== 'string') return;
     const hash = '#' + event.data.hash;
     if (hash === location.hash || !event.data.hash) return;
+    if (directory.open) directory.close();
     history.replaceState(null, '', hash);
     openView();
   });
@@ -464,13 +467,18 @@ function setupDirectory() {
     entries.forEach(entry => shown.add(entry.id));
     if (!entries.length) continue;
     column.append(element('h3', '', group.label + ' · ' + entries.length));
+    const list = element('ul','map-list');
+    list.setAttribute('aria-label',group.label);
+    column.append(list);
     for (const entry of entries) {
       const a = element('a', '', entry.name);
       a.dataset.map = entry.id;
       a.dataset.chapter = i;
       a.dataset.search = normalize([entry.name, entry.subtitle, entry.id].join(' '));
       if (entry.subtitle) a.append(element('small', '', entry.subtitle));
-      column.append(a);
+      const item = element('li','');
+      item.append(a);
+      list.append(item);
     }
     groups.append(column);
   }
@@ -479,6 +487,7 @@ function setupDirectory() {
     for (const a of groups.querySelectorAll('a')) {
       a.hidden = /^\d+$/.test(value) ? a.dataset.map !== 'route-' + Number(value)
         : !a.dataset.search.includes(value);
+      a.parentElement.hidden = a.hidden;
     }
     for (const column of groups.children) column.hidden = !column.querySelector('a:not([hidden])');
     byId('empty').hidden = Boolean(groups.querySelector('a:not([hidden])'));
@@ -521,17 +530,7 @@ async function init() {
   const response = await fetch('manifest.json');
   if (!response.ok) throw new Error('Missing manifest');
   const data = await response.json();
-  maps = data.maps;
-  for (const room of maps.filter(m => m.generatedRoom)) {
-    room.name = room.name.replace(/^St /,'St. ').replace(/Poke ?center/i,'Pokémon Center').replace(/(\d) F\b/,'$1F');
-  }
-  // The waterfront outfitter uses the original Angler House map and door.
-  const shop = maps.find(m => m.sections.some(s => s.map === 'MnStPaulAnglerHouse'));
-  if (shop) {
-    shop.name = 'Canoe Shop';
-    shop.subtitle = 'St. Paul waterfront · Angler House';
-    shop.waterfront = true;
-  }
+  maps = labelMaps(data.maps);
   tile = data.capture.tilePixels;
   chapters = journeyGroups(maps);
   ordered = journeyOrder(maps);

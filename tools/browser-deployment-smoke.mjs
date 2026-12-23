@@ -85,7 +85,23 @@ async function readTitle(frame) {
 const unversioned = /\/crystal-bevy(?:-webgpu)?\.js(?:\?.*)?$/;
 
 // Enter through the public shell. Never confirm a game choice or touch a save.
-async function checkGuide(page) {
+async function checkGuide(page,record) {
+  const instructions = await page.request.get(new URL('/llms.txt',page.url()).href);
+  assert.ok(instructions.ok() && (await instructions.text()).includes('/guide/v1/index.json'));
+  const get = async path => {
+    const reply = await page.request.get(new URL(path,page.url()).href);
+    assert.ok(reply.ok(),path);
+    const data = await reply.json();
+    assert.equal(data.api,1);
+    assert.equal(data.release.source,record.source.commit);
+    assert.equal(data.release.packSha256,record.release.hosted);
+    return data;
+  };
+  const start = await get('/guide/v1/index.json');
+  assert.deepEqual(start.routes.map(r => r.number),Array.from({length:20},(_,i)=>i+1));
+  const route = await get(start.routes[0].url);
+  const brook = await get(route.trainers.find(t=>t.id==='MN_R01_T01').url);
+  assert.equal(route.practice.any,2);
   await page.locator('nav [data-section=maps]').click();
   const guide = page.frameLocator('iframe[data-section=maps]');
   // The shell renders the button before the manifest installs its click handler.
@@ -96,7 +112,7 @@ async function checkGuide(page) {
   await guide.locator('#groups a[data-map="route-1"]').click();
   await guide.locator('#scene:not([hidden]) #art[src="route-1-day.png"]').waitFor();
   await guide.locator('#trainers').click();
-  await guide.locator('#opponents button').filter({hasText: 'Brook'}).click();
+  await guide.locator('#opponents a').filter({hasText: 'Brook'}).click();
   const reveal = guide.locator('#trainer-card .reveal');
   assert.equal(await reveal.getAttribute('aria-expanded'), 'false');
   await reveal.click();
@@ -104,10 +120,11 @@ async function checkGuide(page) {
   await page.waitForURL(url => url.hash.includes('trainer=MN_R01_T01'));
   const team = await guide.locator('#trainer-card .member').allInnerTexts();
   assert.ok(team.length && team.every(member => /Lv\. \d+/.test(member)));
+  assert.deepEqual(team.map(line=>line.split('\n')[0]),brook.record.teams[0].members.map(m=>m.name));
   const hash = new URL(page.url()).hash;
   await page.locator('nav [data-section=play]').click();
   await page.locator('iframe[data-section=play]:visible').waitFor();
-  return { hash, team };
+  return { hash, team, agentCoverage:start.coverage };
 }
 
 async function check(page, base, record, result) {
@@ -184,7 +201,7 @@ async function check(page, base, record, result) {
   await Promise.all(digests);
   await session.detach();
   assert.deepEqual([...required.keys()], []);
-  result.guide = await checkGuide(page);
+  result.guide = await checkGuide(page,record);
   const player = await page.waitForSelector('iframe[data-section=play]:visible');
   assert.equal(await player.contentFrame(), frame);
   for (const path of ['/', '/player.html', '/explorer/index.html']) {

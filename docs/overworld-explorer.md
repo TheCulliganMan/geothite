@@ -82,7 +82,11 @@ cargo run --locked --offline -p crystal-bevy --no-default-features \
   --features standalone,fullscreen-scaling --example export_overworld_guide
 ```
 
-The production staging process takes the generated trainer files, world audit and map images from the native export directory. Keep `guide-coverage.json` outside the public site.
+Production staging takes the generated trainer files, world audit, map images
+and private `review-input.json` from the same native export. Retain that
+directory through release verification. Keep `guide-coverage.json` and
+`review-input.json` outside the public site. See the [agent guide](agent-guide.md)
+for the read-only, versioned indexes, spatial evidence and review workflow.
 The exporter compares source IDs, classes and names against the pack after
 applying the runtime map and trainer changes,
 matches every outdoor trainer object to a post and compares ordered party

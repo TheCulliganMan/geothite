@@ -1,0 +1,382 @@
+// Static, pack-derived indexes for the same Guide displayed by Northstar.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { guideHref, journeyGroups, labelMaps } from '../web-client/explorer/guide.js';
+import { crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
+import { agentInstructions, contract } from './stage-northstar-contract.mjs';
+
+const base='/guide/v1/';
+const path=(kind,id)=>base+kind+'/'+id+'.json';
+const digest=data=>createHash('sha256').update(data).digest('hex');
+const size=row=>Buffer.byteLength(JSON.stringify(row));
+const normalize=text=>text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const compact=text=>normalize(text).replace(/[^a-z0-9]/g,'');
+const unique=values=>[...new Set(values)];
+const order=(a,b)=>a<b?-1:a>b?1:0;
+const audit=(view,id)=>guideHref(view,{guide:'audit',audit:id});
+const roomHref=id=>path('rooms',id);
+const mapHref=id=>path('maps',id);
+const trainerHref=id=>path('trainers',id);
+const copy=text=>text.replace(/\s+/g,' ').trim();
+function append(map,key,row) {
+  if(!map.has(key)) map.set(key,[]);
+  map.get(key).push(row);
+}
+
+function records(output,identity) {
+  function put(url,value) {
+    assert.match(url,/^\/guide\/v1\/(?:[a-z]+\/)?[A-Za-z0-9_-]+\.json$/);
+    assert.ok(!output.has(url),'Repeated path '+url);
+    const bytes=JSON.stringify({api:1,release:identity,...value})+'\n';
+    assert.ok(Buffer.byteLength(bytes)<=65536,'Oversized guide resource '+url+' '+Buffer.byteLength(bytes));
+    output.set(url,bytes);
+    return url;
+  }
+  // Pages have explicit links and a fixed first URL. IDs are independent
+  // of partition boundaries, which may change at the next release.
+  function pages(kind,id,rows,range) {
+    const chunks=[];
+    let length=0;
+    for (const row of rows) {
+      const bytes=size(row)+1;
+      if(!chunks.length || length+bytes>24576 || chunks.at(-1).length>=100) {
+        chunks.push([]);length=0;
+      }
+      chunks.at(-1).push(row);length+=bytes;
+    }
+    const href=i=>path(kind,id+(i?'--'+(i+1):''));
+    return chunks.map((items,i)=>{
+      const url=put(href(i),{kind,id,items,next:i+1<chunks.length?href(i+1):null});
+      return {url,count:items.length,...(range?{first:items[0][range],last:items.at(-1)[range]}:{})};
+    });
+  }
+  return {put,pages};
+}
+
+function triggerOrder(r,positions) {
+  const roots=[...positions,...r.triggers.map((e,i)=>({...e,id:r.id+':trigger:'+i}))];
+  const seenForUnlinked=new Set(),scripts=[],sources=new Map(),textCalls=new Map(),seen=new Set();
+  // Follow each root separately. A shared line can have multiple speakers.
+  function walk(source,label,visited) {
+    if (!label || visited.has(label)) return;
+    visited.add(label);
+    if (source) append(sources,label,source);
+    const rows=r.scripts[label];
+    if(!rows) return;
+    if(!seen.has(label)) {
+      seen.add(label);
+      scripts.push(label);
+      for(const s of rows) {
+        for(const field of ['label','seenText','winText','lossText']) {
+          if(s[field] && Object.hasOwn(r.dialogue,s[field])) append(textCalls,s[field],{script:label,at:s.at,field});
+        }
+      }
+    }
+    for (const s of rows) {
+      if(s.kind==='branch') {
+        assert.ok(Object.hasOwn(r.scripts,s.target),'Missing branch '+r.id+' '+s.target);
+        walk(source,s.target,visited);
+      }
+      if(s.callback) walk(source,s.callback,visited);
+    }
+  }
+  for (const entry of roots) walk(entry.id,entry.script,new Set());
+  for (const label of Object.keys(r.scripts)) if(!seen.has(label)) walk(null,label,seenForUnlinked);
+  return {scripts,sources,textCalls};
+}
+
+function battle(post, actors, trainers, native, room) {
+  const actor=actors.find(o=>o.script===post.object);
+  assert.ok(actor,'Missing trainer actor '+post.id);
+  return {...post,room:roomHref(post.section),map:mapHref(post.view),
+    guide:guideHref(post.view,{guide:'trainers',trainer:post.id}),actor:actor.id,
+    portraitSheet:'/explorer/trainer-portraits.png',cell:trainers.portraits.indexOf(post.portrait),
+    columns:trainers.columns,teamSheet:'/explorer/trainer-teams.png',
+    requirement:post.role==='practice'?'practice-group':post.role==='leader'?'badge-challenge':'see-story-checks',
+    sight:actor.sight,visibilityFlag:actor.visibilityFlag,
+    script:audit(post.view,room.id+':script:'+actor.script),
+    guards:room.scripts[actor.script].filter(s=>s.branch==='conditional'),
+    teams:post.teams.map(team=>{
+      const authored=native.catalog[team.id];
+      assert.ok(authored?.length,'Missing authored team '+team.id);
+      return {...team,authored,members:team.members.map(m=>({...m,...trainers.dex[m.species]}))};
+    })};
+}
+
+function band(posts) {
+  const levels=posts.flatMap(p=>p.teams.filter(t=>t.kind!=='rematch').flatMap(t=>t.members));
+  if(!levels.length) return {posts:0};
+  return {posts:posts.length,low:Math.min(...levels.map(m=>m.low)),high:Math.max(...levels.map(m=>m.high)),
+    scaled:levels.some(m=>m.low!==m.high),double:posts.filter(p=>p.double).length};
+}
+
+export function buildAgentGuide(manifest,world,trainers,native) {
+  const output=new Map();
+  const {source,packSha256,contentSha256,version,edition}=world;
+  const release={source,packSha256,contentSha256,version,edition};
+  const {layers,weather,date,tilePixels,build,composition}=manifest.capture;
+  const capture={layers,weather,date,tilePixels,build,composition,manifest:'/explorer/manifest.json'};
+  const {put,pages}=records(output,release);
+  const maps=labelMaps(structuredClone(manifest.maps));
+  const groups=journeyGroups(maps);
+  const byId=new Map(maps.map(m=>[m.id,m]));
+  const rooms=new Map(world.maps.map(r=>[r.id,r]));
+  const spatial=spatialIndex(maps,world.maps,native.rooms);
+  assert.equal(rooms.size,Object.keys(native.rooms).length);
+  const search=new Map(), dependencies=new Map(), dialogue=new Map(), actorStyles=new Map();
+  const postsByMap=new Map(), reviewByMap=new Map();
+  const coverage={...world.coverage,views:maps.length,routes:0,trainers:0,wildTables:0,scriptedBattles:0,
+    conditionalBranches:0,unknownPredicates:0,dynamicDoors:0,crossings:0};
+  const first=world.maps.find(r=>r.objects.some(o=>o.script===native.practice.actor));
+  const practice=practiceProof(native.practice,first,trainers.posts.filter(p=>p.role==='practice'),world.flags);
+  const storyKey=(room,label)=>room+':script:'+label;
+  function index(room,...aliases) {
+    for(const text of aliases.filter(v=>typeof v==='string'&&v)) {
+      const words=normalize(text.replace(/([a-z])([A-Z])/g,'$1 $2')).match(/[a-z0-9]+/g)||[];
+      if (text.length<80) words.push(compact(text));
+      for(const word of words) {
+        if(word.length<2 && !/^\d$/.test(word)) continue;
+        if(!search.has(word)) search.set(word,new Set());
+        search.get(word).add(room);
+      }
+    }
+  }
+  function dependency(key,r,script,at,action) {
+    if(!key) return;
+    const id=storyKey(r.id,script);
+    append(dependencies,key,{room:r.id,script,at,action,guide:audit(r.view,id)});
+    index(r.id,key);
+  }
+  for(const post of trainers.posts) append(postsByMap,post.view,post);
+  for(const [flag,uses] of Object.entries(world.flags)) {
+    for(const u of uses) dependency(flag,rooms.get(u.map),u.script,u.at,u.action);
+  }
+  for(const r of world.maps) {
+    const v=byId.get(r.view), s=spatial.sections.get(r.id), g=native.rooms[r.id];
+    index(r.id,r.id,v.name,v.id,v.subtitle,r.name,...v.landmarks.map(p=>p.name));
+    const posts=(postsByMap.get(v.id)||[]).filter(p=>p.section===r.id);
+    const actors=r.objects.map((o,i)=>{
+      const {sight,...state}=g.actors[i];
+      const card=posts.find(p=>p.object===o.script);
+      index(r.id,o.script,o.name,o.label,o.sprite);
+      const visible={...o,...state,guide:audit(v.id,o.id),trainer:card&&trainerHref(card.id),
+        role:card?.role||o.kind,sight:sight.map(([x,y])=>[x+s.x,y+s.y])};
+      if(!card) append(actorStyles,[o.sprite,state.movement,o.kind].join('/'),{room:r.id,id:o.id,script:o.script});
+      return visible;
+    });
+    for(const p of posts) {
+      index(r.id,p.name,p.class,p.id,...p.teams.flatMap(t=>t.members.map(m=>m.species)));
+      put(trainerHref(p.id),{kind:'trainer',id:p.id,record:battle(p,actors,trainers,native,r)});
+      coverage.trainers++;
+    }
+    const {scripts,sources,textCalls}=triggerOrder(r,actors);
+    const encounters=g.encounters.map((e,i)=>{
+      const species=unique(Object.values(e.slots).flat().map(m=>m.species));
+      index(r.id,e.method,e.zone,...species);
+      return {...e,id:r.id+':table:'+i,species};
+    });
+    coverage.wildTables+=encounters.length;
+    const events=[];
+    for(const label of scripts) {
+      const id=storyKey(r.id,label), context=sources.get(label)||[];
+      const rows=r.scripts[label];
+      index(r.id,label);
+      const steps=rows.map((step,i)=>{
+        const row={...step,id:id+':'+step.at+':'+i};
+        if (step.kind==='dialogue') {
+          assert.ok(Object.hasOwn(r.dialogue,step.label),'Unresolved dialogue '+id);
+          row.text=r.dialogue[step.label];
+        }
+        if (step.kind==='battle' || step.kind==='wild battle') {
+          coverage.scriptedBattles++;
+          index(r.id,step.trainer,step.species);
+          const lines={};
+          for(const field of ['seenText','winText','lossText']) if(step[field]) lines[field]=r.dialogue[step[field]];
+          row.lines=lines;
+          encounters.push({id:row.id,method:step.kind,script:label,at:step.at,trainer:step.trainer,
+            species:step.species,guide:audit(v.id,id)});
+        }
+        if(step.branch==='conditional') {
+          coverage.conditionalBranches++;
+          if(!step.predicate) coverage.unknownPredicates++;
+          row.evidence=step.predicate?'nearest-indexed-result':'runtime-result-unknown';
+        }
+        if(step.item) dependency('item-'+step.item,r,label,step.at,step.kind);
+        return row;
+      });
+      events.push({id,label,context,guide:audit(v.id,id),steps});
+    }
+    const texts=unique([...textCalls.keys(),...Object.keys(r.dialogue)]).map(label=>{
+      const text=r.dialogue[label],id=r.id+':text:'+label;
+      index(r.id,label,text);
+      if(copy(text).length>=30) append(dialogue,copy(text),{room:r.id,id});
+      const calls=textCalls.get(label)||[];
+      return {id,label,text,calls,context:unique(calls.flatMap(c=>sources.get(c.script)||[])),guide:audit(v.id,id)};
+    });
+    const exits=spatial.exits.get(r.id),entries=spatial.entries.get(r.id);
+    coverage.dynamicDoors+=exits.filter(e=>e.dynamic).length;
+    const triggers=r.triggers.map((t,i)=>{
+      const id=r.id+':trigger:'+i;
+      return {...t,id,guide:audit(v.id,id)};
+    });
+    const parts={};
+    for(const [name,rows] of Object.entries({npcs:actors,events,dialogue:texts,triggers,encounters,entries,exits})) {
+      parts[name]=pages(name,r.id,rows);
+    }
+    const grid=put(path('grid',r.id),{kind:'grid',id:r.id,width:g.width,height:g.height,origin:[s.x,s.y],legend:g.legend,rows:g.rows});
+    const summary={id:r.id,url:roomHref(r.id),grid,actors:actors.length,trainers:posts.length,
+      dialogue:texts.length,doors:r.doors.length,story:events.filter(e=>e.steps.length).length};
+    append(reviewByMap,v.id,summary);
+    put(summary.url,{kind:'room',...summary,map:mapHref(v.id),view:v.id,name:v.name,environment:r.environment,
+      aliases:[r.name,v.subtitle].filter(Boolean),section:s,parts,guide:guideHref(v.id),cards:posts.map(p=>trainerHref(p.id))});
+  }
+  const routes=[],summaries=new Map(), risk=[];
+  const chapterOf=id=>groups.flatMap((g,i)=>g.ids.includes(id)?[i+1]:[]);
+  const roomViews=new Set(maps.filter(m=>m.generatedRoom).map(m=>m.id));
+  const timeline=unique(groups.flatMap(g=>g.ids));
+  assert.equal(timeline.length,maps.length,'Incomplete chapters');
+  for (const id of timeline) {
+    const v=byId.get(id),posts=postsByMap.get(id)||[],members=reviewByMap.get(id);
+    const summary={id,name:v.name,url:mapHref(id),guide:guideHref(id),level:band(posts)};
+    summaries.set(id,summary);
+    const notes=[];
+    const {width,height,subtitle,landmarks,sections}=v;
+    const renders={};
+    for (const hour of ['day','night']) renders[hour]={url:'/explorer/'+v[hour].file,sha256:v[hour].sha256,hour:manifest.capture.hours[hour]};
+    const entrances=unique(sections.flatMap(s=>spatial.entries.get(s.map).map(e=>e.map))).filter(other=>other!==id);
+    const destinations=unique(sections.flatMap(s=>spatial.exits.get(s.map).map(e=>e.toMap))).filter(other=>other&&other!==id);
+    const neighbors=unique([...entrances,...destinations]).map(other=>({id:other,url:mapHref(other),
+      inbound:entrances.includes(other),outbound:destinations.includes(other)}));
+    let walking;
+    if(v.route) {
+      coverage.routes++;
+      const graph=crossings(v,spatial,rooms,native.rooms,posts);
+      coverage.crossings+=graph.pairs.length;
+      const {pairs,...stats}=graph;
+      const paths=pages('paths',id,pairs);
+      const roadPairs=pairs.filter(p=>!roomViews.has(p.from)&&!roomViews.has(p.to));
+      walking={...stats,paths,outdoorPairs:roadPairs.length,withBypass:roadPairs.filter(p=>p.bypass).length};
+      if(!roadPairs.length) notes.push('Inspect the intermediate gates. No direct pair of outdoor maps was resolved.');
+      for(const p of roadPairs) {
+        if(!p.shortest) notes.push('No static crossing from '+p.from+' to '+p.to+'. Check movement modes, gates and actors.');
+        else if(!p.bypass) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
+      }
+      routes.push({...summary,number:v.route,chapters:chapterOf(id),paths});
+    }
+    if(v.generatedRoom && !members.some(r=>r.actors||r.dialogue)) notes.push('No actors or dialogue. Check this room’s purpose, landmarks and return path.');
+    if(notes.length) risk.push({id,notes,url:summary.url});
+    const nearby=neighbors.filter(n=>!roomViews.has(n.id));
+    const review={kind:'map',...summary,subtitle,route:v.route,chapters:chapterOf(id),width,height,landmarks,capture,
+      note:v.note,rooms:members,renders,nearby,places:v.exits,walking,notes,
+      practice:v.id===first.view?practice:undefined,
+      trainers:posts.map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,role:p.role,url:trainerHref(p.id)}))};
+    put(summary.url,review);
+  }
+  assert.equal(coverage.routes,20);
+  const chapters=groups.map((group,i)=>{
+    const id=String(i+1),cards=group.ids.map(k=>summaries.get(k));
+    // A town can host a late-game return battle. Do not use the strongest
+    // resident of a starting town as the baseline for an opening route.
+    const progression=cards.filter(c=>byId.get(c.id).route);
+    const changes=[];
+    let previous;
+    for(const card of progression) {
+      if(!card.level.posts) continue;
+      if(previous) changes.push({from:previous.id,to:card.id,deltaMax:card.level.high-previous.level.high});
+      previous=card;
+    }
+    const url=put(path('chapters',id),{id,kind:'chapter',name:group.label,locations:cards,changes});
+    return {id,name:group.label,url,maps:cards.length};
+  });
+  const progression=[];
+  let previous;
+  for(const route of routes) {
+    const chapter=groups[route.chapters[0]-1];
+    if(chapter.optional) continue;
+    if(previous) progression.push({from:previous.id,to:route.id,deltaMax:route.level.high-previous.level.high,
+      fromLevel:previous.level,toLevel:route.level});
+    previous=route;
+  }
+  const quests=[];
+  for(const [key,rows] of [...dependencies].sort(([a],[b])=>order(a,b))) {
+    for(const row of rows) quests.push({key,...row});
+  }
+  const questPages=pages('quests','uses',quests,'key');
+  put(base+'quests.json',{kind:'quests',pages:questPages});
+  const words=[...search].sort(([a],[b])=>order(a,b)).map(([term,matches])=>({term,rooms:[...matches].sort()}));
+  const searchPages=pages('search','terms',words,'term');
+  put(base+'search.json',{kind:'search',pages:searchPages});
+  const duplicates=[];
+  for(const [text,uses] of dialogue) {
+    if(uses.length<2) continue;
+    duplicates.push({text,count:uses.length,uses:uses.slice(0,12)});
+  }
+  const styles=[...actorStyles].filter(([,uses])=>uses.length>=3)
+    .map(([style,uses])=>({style,count:uses.length,examples:uses.slice(0,8)}));
+  const byCount=(a,b)=>b.count-a.count;
+  put(base+'review.json',{kind:'review',progression,watch:pages('watch','maps',risk),
+    repeatedLines:pages('duplicates','dialogue',duplicates.sort(byCount)),
+    repeatedRoles:pages('patterns','actors',styles.sort(byCount)),
+    dynamicExits:world.maps.flatMap(r=>spatial.exits.get(r.id).filter(e=>e.dynamic)),
+    template:{release,severity:'',map:'',room:'',npc:'',script:'',trainer:'',at:null,coordinates:[],reproduction:'',
+      observed:'',basis:'',uncertainty:'',impact:'',proposedFix:'',recheck:'',links:[]}});
+  put(base+'schema.json',{kind:'schema',...contract});
+  put(base+'index.json',{kind:'index',schema:base+'schema.json',coverage,chapters,capture,
+    scope:{dialogue:'Indexed map and referenced script text. Unlinked labels are retained.',
+      excluded:['Native Journal, radio and keepsake UI text','Live player state and random choices','Unindexed native callbacks'],
+      predicates:'Inferred from the nearest indexed result. Verify against runtime code or a focused controller receipt.'},
+    routes:routes.sort((a,b)=>a.number-b.number),
+    maps:base+'maps.json',rooms:base+'rooms.json',trainers:base+'trainers.json',search:base+'search.json',quests:base+'quests.json',
+    review:base+'review.json',coordinateSystem:'Zero-based walk tiles, x east, y south. 16 native pixels per tile. See schema for grid and section offsets.'});
+  put(base+'maps.json',{kind:'maps',pages:pages('lists','maps',[...summaries.values()])});
+  put(base+'rooms.json',{kind:'rooms',pages:pages('lists','rooms',world.maps.map(r=>({id:r.id,view:r.view,url:roomHref(r.id)})).sort((a,b)=>order(a.id,b.id)),'id')});
+  put(base+'trainers.json',{kind:'trainers',pages:pages('lists','trainers',trainers.posts.map(p=>({id:p.id,name:p.name,
+    class:p.class,map:p.view,room:p.section,url:trainerHref(p.id)})).sort((a,b)=>order(a.id,b.id)),'id')});
+  output.set('/llms.txt',agentInstructions);
+  return output;
+}
+
+// Build from the allowlisted world indexes and a private renderer sidecar. A
+// release rederives all bytes. Directory discovery cannot authorize new files.
+export async function publishAgentGuide(root,nativeDir,verify=false) {
+  assert.ok(nativeDir,'Set NORTHSTAR_MAP_DIR to the verified native export');
+  root=resolve(root);
+  const input=async file=>{
+    assert.ok((await lstat(file)).isFile(),'Expected regular guide file '+file);
+    return readFile(file);
+  };
+  const raw=await Promise.all(['manifest.json','world-audit.json','trainers.json'].map(f=>input(join(root,'explorer',f))));
+  const [manifest,world,trainers]=raw.map(buf=>JSON.parse(buf));
+  const native=JSON.parse(await input(join(nativeDir,'review-input.json')));
+  const c=manifest.capture;
+  for(const item of [world,trainers,native]) {
+    assert.ok(item.schema===1 && item.source===c.source && item.packSha256===c.packSha256 &&
+      item.contentSha256===c.contentSha256 && item.edition===c.hostedEdition && item.version===c.hostedVersion,'Mixed agent guide identity');
+  }
+  assert.deepEqual(raw.map(digest),[native.manifestSha256,native.worldSha256,native.trainersSha256],'Stale native review input');
+  const files=buildAgentGuide(manifest,world,trainers,native);
+  const directories=new Set();
+  async function directory(dir) {
+    if(dir===root || directories.has(dir)) return;
+    await directory(dirname(dir));
+    if(!verify) await mkdir(dir,{recursive:true});
+    assert.ok((await lstat(dir)).isDirectory(),'Invalid guide directory '+dir);
+    directories.add(dir);
+  }
+  const names=[...files.keys()].map(k=>k.slice(1));
+  for(const file of names) {
+    const target=join(root,file);
+    await directory(dirname(target));
+    const text=files.get('/'+file);
+    if(verify) assert.ok((await input(target)).equals(Buffer.from(text)),'Stale agent guide '+file);
+    else {
+      // Preserve restaging of a versioned player. Never follow an existing
+      // target link or truncate a file shared with a previous release.
+      await writeFile(target+'.next',text,{flag:'wx'});
+      await rename(target+'.next',target);
+    }
+  }
+  return names;
+}

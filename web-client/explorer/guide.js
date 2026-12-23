@@ -1,4 +1,28 @@
-// Presentation only. The native exporter supplies the teams and level ranges.
+// Shared with the static guide builder. The exporter supplies teams and levels.
+export function labelMaps(maps) {
+  for (const room of maps.filter(m => m.generatedRoom)) {
+    room.name = room.name.replace(/^St /,'St. ').replace(/Poke ?center/i,'Pokémon Center').replace(/(\d) F\b/,'$1F');
+    if (room.sections.some(s => s.map === 'MnStPaulAnglerHouse')) {
+      room.name = 'Canoe Shop';
+      room.subtitle = 'St. Paul waterfront · Angler House';
+      room.waterfront = true;
+    }
+  }
+  return maps;
+}
+
+export function guideHref(map, options = {}) {
+  return '/#maps?' + new URLSearchParams({map,...options});
+}
+
+export function guideAction(anchor, href, action) {
+  anchor.href = href;
+  anchor.onclick = event => {
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    action();
+  };
+}
 const get = id => document.getElementById(id);
 const title = value => value.toLowerCase().replace(/(^| )\w/g, c => c.toUpperCase());
 const range = (low, high) => 'Lv. ' + low + (low === high ? '' : '–' + high);
@@ -47,7 +71,7 @@ export function journeyGroups(maps) {
   // Optional numbered routes have their own chapters, after the League.
   for (const route of maps.filter(m => m.route && !assigned.has(m.id)).sort((a,b) => a.route-b.route)) {
     assigned.set(route.id, groups.length);
-    groups.push({label: 'Optional · ' + route.name, ids:[route.id]});
+    groups.push({label: 'Optional · ' + route.name, ids:[route.id], optional:true});
   }
   // Walk the actual bidirectional location graph to group every interior,
   // side trail and gate with a nearby named stop. Stable order resolves ties.
@@ -266,13 +290,13 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
     if (!matches.length && !locked) list.append(element('p', '', search ? 'No visible matches. Try another name or show later battles.' : 'No trainer posts on this map.'));
     for (const p of matches) {
       const select = () => change(true, p.view, p.id);
-      const row = element('button', 'opponent');
+      const row = element('a', 'opponent');
       const text = element('span', '', name(p));
       text.append(element('small', '', (search ? byMap.get(p.view).name + ' · ' : '') + requirement(p) +
         (p.double ? ' · Double' : '') + (scales(p.teams[0]) ? ' · Scaled' : '')));
       row.append(number(p), sprite(index.portraits.indexOf(p.portrait)), text, element('small', 'level', level(p.teams[0])));
-      row.onclick = select;
-      row.setAttribute('aria-pressed', String(active === p));
+      guideAction(row, guideHref(p.view, {guide:'trainers',trainer:p.id}), select);
+      if (active === p) row.setAttribute('aria-current', 'true');
       list.append(row);
       if (p.view !== view.id) continue;
       const pin = element('button', 'pin coach' + (active === p ? ' active' : ''));
@@ -293,7 +317,7 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
   }
   query.oninput = render;
   query.onkeydown = e => {
-    if (e.key === 'Enter') list.querySelector('button')?.click();
+    if (e.key === 'Enter') list.querySelector('a')?.click();
   };
   spoilers.onchange = () => {
     const post = render();

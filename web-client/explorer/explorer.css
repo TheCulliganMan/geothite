@@ -101,7 +101,8 @@ dialog::backdrop { background: #030713cb; }
 #groups a[aria-current] { color: var(--mint); }
 #groups small { font-size: 13px; font-weight: 400; color: var(--muted); text-align: right; }
 #groups.gallery { display: block; }
-.gallery section {
+.map-list { list-style:none; margin:0; padding:0; }
+.gallery .map-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
   gap: 12px;
@@ -305,7 +306,7 @@ footer a { font-size: 14px; color: var(--mint); }
   h1 span { display: none; }
   .search { padding-inline: 10px; }
   #groups.gallery { padding-inline: 10px; }
-  .gallery section { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .gallery .map-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .gallery img { height: 34vw; }
 }
 @media (max-width: 380px) {
