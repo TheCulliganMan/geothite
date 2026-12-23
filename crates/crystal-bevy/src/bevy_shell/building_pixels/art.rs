@@ -15,6 +15,7 @@ mod gardens;
 mod homes;
 mod landmarks;
 mod light;
+mod mankato;
 mod marais;
 mod minneapolis;
 mod roofs;
@@ -230,6 +231,7 @@ fn render(
         let saint_paul = street.is_some_and(|s| s.map.map_name == "MnStPaul");
         if !(city && sprite.city_block())
             && !(saint_paul && (sprite.st_paul() || sprite.south_bank()))
+            && !(street.is_some_and(|s| s.map.map_name == "MnMankato") && sprite.mankato())
             && !sprite.service()
             && !sprite.landmark()
         {

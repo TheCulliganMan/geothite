@@ -4572,6 +4572,7 @@ impl CrystalRuntime {
 
     pub(crate) fn restore_validated_partners(&self, mut state: GameState) -> Result<GameState> {
         crate::save_compatibility::restore_craft_house_landing(self.data(), &mut state);
+        self.data().restore_mankato_valley_landing(&mut state);
         self.data().restore_st_paul_fair_gate(&mut state);
         outdoor_mods::restore_posts(self.data(), &mut state);
         crate::save_compatibility::restore_portabeau(self.data(), &mut state);

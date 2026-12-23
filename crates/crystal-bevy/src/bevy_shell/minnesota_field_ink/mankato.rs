@@ -1,0 +1,188 @@
+//! Two terraces linked by the north road. The lower street follows the
+//! south pond, with a plank walk down to the boat shop and a brick shopping row.
+use super::landscape::Light;
+use super::{BattleTransitionTile, Palette};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Surface {
+    Limestone,
+    Campus,
+    Brick,
+    Planks,
+    Gravel,
+}
+
+fn surface(x: i32, y: i32) -> Option<Surface> {
+    Some(match (x, y) {
+        (30..=35, 12..=15) => Surface::Campus,
+        (20..=41, 22..=23) | (24..=25, 16..=21) | (26..=27, 20..=21) => Surface::Brick,
+        (36..=43, 16..=17) | (40..=41, 18..=21) | (42..=45, 18..=19) => Surface::Brick,
+        (28..=31, 32..=33)
+        | (30..=31, 24..=31)
+        | (32..=41, 30..=31)
+        | (42..=43, 22..=31)
+        | (36..=39, 12..=13) => Surface::Planks,
+        (6..=23, 6..=7)
+        | (6..=7, 8..=11)
+        | (6..=29, 12..=13)
+        | (10..=11, 14..=17)
+        | (12..=23, 16..=17)
+        | (24..=25, 2..=15)
+        | (26..=35, 16..=17)
+        | (38..=39, 14..=15) => Surface::Limestone,
+        (14..=19, 22..=23)
+        | (12..=13, 22..=27)
+        | (8..=23, 28..=29)
+        | (24..=25, 24..=29)
+        | (26..=29, 26..=27) => Surface::Gravel,
+        _ => return None,
+    })
+}
+
+impl Surface {
+    fn palette(self) -> Palette {
+        match self {
+            Self::Limestone => [
+                [252, 239, 200],
+                [235, 216, 173],
+                [208, 182, 143],
+                [170, 139, 109],
+            ],
+            Self::Campus => [
+                [255, 238, 193],
+                [224, 197, 163],
+                [236, 172, 62],
+                [105, 74, 137],
+            ],
+            Self::Brick => [
+                [248, 207, 159],
+                [234, 178, 132],
+                [215, 148, 113],
+                [172, 104, 88],
+            ],
+            Self::Planks => [
+                [246, 211, 153],
+                [223, 172, 116],
+                [193, 132, 87],
+                [134, 89, 75],
+            ],
+            Self::Gravel => [
+                [250, 228, 162],
+                [235, 207, 145],
+                [212, 178, 114],
+                [174, 143, 90],
+            ],
+        }
+    }
+
+    fn pixel(self, u: i32, v: i32, edge: i32) -> u8 {
+        // A narrow flush border turns the corner with each street. Crossing
+        // a material boundary stays level, with no shadow resembling a ledge.
+        if edge == 0 {
+            return 2;
+        }
+        if edge == 1 {
+            return 0;
+        }
+        match self {
+            Self::Campus => court(u - 32 * 16 - 8, v - 14 * 16),
+            Self::Limestone => {
+                let joint = (u + (v / 12 % 2) * 12) % 24;
+                if v % 12 == 11 || joint == 0 {
+                    1
+                } else if (u * 5 + v * 17 + (u / 9) * 3) % 89 < 2 {
+                    2
+                } else {
+                    0
+                }
+            }
+            Self::Brick => {
+                let row = v / 6;
+                let p = u + row % 2 * 6;
+                if v % 6 == 5 || p % 12 == 0 {
+                    2
+                } else if v % 6 == 0 || (p / 12 + row * 5) % 7 == 0 {
+                    0
+                } else {
+                    1
+                }
+            }
+            Self::Planks => {
+                let (along, across) = if v < 30 * 16 && (u < 32 * 16 || u >= 42 * 16) {
+                    (u, v)
+                } else {
+                    (v, u)
+                };
+                match (along % 32, across % 8) {
+                    (_, 0) => 3,
+                    (3 | 28, 3 | 4) => 3,
+                    (_, 1) => 0,
+                    _ if (along + across * 5) % 19 < 4 => 2,
+                    _ => 1,
+                }
+            }
+            Self::Gravel => match (u * 13 + v * 47 + (v / 7) * 7) % 97 {
+                0..=3 => 2,
+                4..=12 => 1,
+                _ => 0,
+            },
+        }
+    }
+}
+
+// A split geode, set in the same purple and gold as the field hall pennants.
+fn court(x: i32, y: i32) -> u8 {
+    let (dx, dy) = (x.abs(), y.abs());
+    let radius = dx.max(dy) + dx.min(dy) / 2;
+    match radius {
+        20..=21 | 16..=17 => 3,
+        18..=19 => 2,
+        0..=13 if dx > 1 && dx + dy < 15 => {
+            if dx + dy > 11 || (x > 0 && y > 0) || (x < 0 && y < 0) {
+                3
+            } else {
+                2
+            }
+        }
+        _ => u8::from(dx % 16 == 8 || dy % 16 == 8),
+    }
+}
+
+pub(super) fn draw(
+    tile: &mut BattleTransitionTile,
+    [tx, ty]: [i32; 2],
+    block: u16,
+    light: Light,
+) -> bool {
+    // Only full-floor groups. Ledge, signs, pond banks, roofs and thresholds
+    // always retain their native collision-specific treatment.
+    if !matches!(block, 0x01 | 0x02 | 0x04 | 0x71 | 0xfe | 0xff) {
+        return false;
+    }
+    let (x, y) = (tx.div_euclid(2), ty.div_euclid(2));
+    let Some(paving) = surface(x, y) else {
+        return false;
+    };
+    let borders = [
+        surface(x - 1, y).is_none(),
+        surface(x + 1, y).is_none(),
+        surface(x, y - 1).is_none(),
+        surface(x, y + 1).is_none(),
+    ];
+    tile.palette = light.illuminate(paving.palette());
+    if paving == Surface::Campus && matches!(light, Light::Night) {
+        tile.palette[2] = [241, 187, 95];
+    }
+    for (i, index) in tile.indices.iter_mut().enumerate() {
+        let u = tx * 8 + i as i32 % 8;
+        let v = ty * 8 + i as i32 / 8;
+        let edge = [u % 16, 15 - u % 16, v % 16, 15 - v % 16]
+            .into_iter()
+            .zip(borders)
+            .filter_map(|(distance, border)| border.then_some(distance))
+            .min()
+            .unwrap_or(16);
+        *index = paving.pixel(u, v, edge);
+    }
+    true
+}

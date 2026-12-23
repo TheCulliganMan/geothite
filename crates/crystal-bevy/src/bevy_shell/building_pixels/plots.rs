@@ -102,7 +102,9 @@ pub(super) fn facade_seed(target: &str) -> usize {
 fn purpose(target: &str) -> Kind {
     use Kind::*;
     let has = |words: &[&str]| words.iter().any(|word| target.contains(word));
-    if has(&["POKECENTER", "CLINIC", "CARE_CABIN"]) {
+    if target == "MN_MANKATO_MUSIC_HOUSE" {
+        House
+    } else if has(&["POKECENTER", "CLINIC", "CARE_CABIN"]) {
         Clinic
     } else if has(&["MART", "MARKET", "DEPARTMENT_STORE"]) {
         Market
@@ -122,6 +124,7 @@ fn purpose(target: &str) -> Kind {
         "ARCHIVE",
         "READING",
         "PRESS_HOUSE",
+        "MN_MANKATO_PRESS",
         "PRINT_SHOP",
     ]) {
         Books
@@ -218,6 +221,7 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         )
         | ("MnGrandMarais", (6, 7))
         | ("MnMankato", (10, 11))
+        | ("MnMankato", (32, 11))
         | ("MnMinneapolis", (24, 17))
         | ("MnR02C00R00", (52, 33))
         | ("MnRochester", (26, 17))

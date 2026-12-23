@@ -231,6 +231,24 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
     }
     for view in entries.iter_mut() {
         let id = view["id"].as_str().context("view")?.to_owned();
+        if id == "mankato" {
+            let landmarks = view["landmarks"].as_array_mut().context("Mankato landmarks")?;
+            // A full export discovers the homes and every reciprocal door below.
+            // Use the installed entrances for public labels as well.
+            for door in &data.maps["MnMankato"].events.warps {
+                let name = match door.target_map.as_str() {
+                    "MN_MANKATO_PRAIRIE_LAB" => "Prairie greenhouse",
+                    "MN_MANKATO_CAMPUS_HALL" => "Campus geology hall",
+                    "MN_MANKATO_PRESS" => "Print shop",
+                    "MN_MANKATO_BAKERY" => "Bakery",
+                    "MN_MANKATO_BOAT_HOUSE" => "Canoe workshop",
+                    _ => continue,
+                };
+                if !landmarks.iter().any(|pin| pin["name"] == name) {
+                    landmarks.push(json!({"name":name, "x":door.x, "y":door.y}));
+                }
+            }
+        }
         let mut doors = Vec::new();
         for section in view["sections"].as_array().context("sections")? {
             let name=section["map"].as_str().context("map")?;

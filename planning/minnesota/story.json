@@ -562,6 +562,68 @@
       ]
     }
   },
+  "mankato_valley_dialogue": {
+    "MN_MK_MASONText": [
+      ["Tap the stone.", "Hear that ring?"],
+      ["That's a good one", "for a front step."]
+    ],
+    "MN_MK_PIANISTText": [
+      ["I play with my", "window open."],
+      ["Once, somebody", "whistled along."],
+      ["They knew the", "whole song!"]
+    ],
+    "MN_MK_STUDENTText": [
+      ["I won a pennant", "racing uphill."],
+      ["Nobody else ran!"]
+    ],
+    "MN_MK_GEOLOGISTText": [
+      ["See that curl in", "the limestone?"],
+      ["It's a shell!", "There used to be"],
+      ["a sea right here!"]
+    ],
+    "MN_MK_PRINTERText": [
+      ["I set the type", "backwards."],
+      ["I can even read", "it that way now!"]
+    ],
+    "MN_MK_BAKERText": [
+      ["Careful! That pie", "just came out."],
+      ["Smell the tart", "rhubarb?"]
+    ],
+    "MN_MK_ANGLERText": [
+      ["See that fluff", "on the pond?"],
+      ["A fish just made", "a hole in it!"]
+    ],
+    "MN_MK_WEAVERText": [
+      ["An old shirt, a", "pair of jeans..."],
+      ["Now they're the", "rug at your feet."]
+    ],
+    "MN_MK_SEEDERText": [
+      ["I used to pull up", "my prairie grass."],
+      ["I thought it was", "a weed!"]
+    ],
+    "MN_MK_BUILDERText": [
+      ["See this board?", "It's flat now."],
+      ["A little steam", "and I can bend it"],
+      ["into a canoe rib."]
+    ],
+    "MN_MK_WHISTLERText": [
+      ["I whistle along", "with the piano."],
+      ["Think they can", "hear me in there?"]
+    ],
+    "MN_MK_CLASSMATEText": [
+      ["My class meets", "under the clock."],
+      ["Today we're off", "to hunt fossils."],
+      ["The Minnesota", "River's low!"]
+    ],
+    "MN_MK_NEWSIEText": [
+      ["Past the MART", "and the bakery."],
+      ["That's where we", "print the paper!"]
+    ],
+    "MN_MK_GROWERText": [
+      ["My seedlings get", "a head start in"],
+      ["that greenhouse."]
+    ]
+  },
   "mill_clinic_dialogue": {
     "MnMinneapolisMillPokecenter1F": {
       "MN_MP_MILLWRIGHTText": [

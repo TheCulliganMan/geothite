@@ -75,85 +75,116 @@ fn continued(c: &mut VisibleShellController, root: &AssetRoot, r: &CrystalRuntim
 }
 
 #[test]
-#[ignore = "requires current terrace/pond candidate and fresh CRYSTAL_TERRACE_POND_REVIEW_DIR"]
-fn terrace_pond_controller_three_doors_six_carpets_four_posts_and_continue() {
-    let (root, r, mut c) = setup();
-    let town = r
-        .data()
-        .assemble_map_module_from_compiled_payloads(CITY)
-        .expect("installed native split-payload town");
-    assert_eq!(town.events.warps.len(), 6);
-    let (pairs, rest) = town.events.warps.as_chunks::<2>();
-    assert!(rest.is_empty());
-    let mut carpets = 0;
-    for pair in pairs {
-        let room = r
-            .data()
-            .maps
-            .values()
-            .find(|m| m.attributes.map_constant.as_deref() == Some(&pair[0].target_map_constant))
-            .expect("unchanged actual room");
-        let arrival = room
-            .events
-            .warps
-            .iter()
-            .find(|warp| i16::try_from(warp.index).ok() == Some(pair[0].target_warp_id))
-            .expect("native passive room arrival");
-        let inside = (
-            i16::try_from(arrival.x).expect("x"),
-            i16::try_from(arrival.y).expect("y"),
-        );
-        let outside = frontage(&r, &room.id);
-        for exit in room.events.warps.iter().filter(|warp| {
-            warp.target_map_constant == "MN_MANKATO"
-                && i16::try_from(warp.index).ok() != Some(pair[0].target_warp_id)
-        }) {
-            indoor_walk(&mut c, &r, outside);
-            travel(&mut c, GameButton::Up, &room.id, inside);
-            indoor_walk(
-                &mut c,
-                &r,
-                (
-                    i16::try_from(exit.x).expect("x"),
-                    i16::try_from(exit.y).expect("y"),
-                ),
-            );
-            if c.snapshot().expect("carpet").overworld.map_name != CITY {
-                travel(&mut c, GameButton::Down, CITY, outside);
+#[ignore = "requires the hosted MN_BADGE_TRAILS_PACK"]
+fn valley_doors_residents_and_both_mats() {
+    use super::interior_life::{collision, talk, target_name, walk};
+    use super::native_city_ports::city_port;
+
+    let (root, runtime) = super::badge_trails::load();
+    let town = &runtime.data().maps[CITY];
+    assert_eq!(town.events.warps.len(), 28);
+    assert_eq!(town.objects.len(), 11);
+    // A new local fixture on each ingress keeps this independent of the
+    // campaign, trainer flags and any player save. No movement uses field moves.
+    let mut c = fixture(&root, &runtime, CITY, (47, 18));
+    for (i, pair) in town.events.warps.chunks_exact(2).enumerate() {
+        let name = target_name(&runtime, &pair[0].target_map);
+        let room = &runtime.data().maps[&name];
+        let (outside, inside) = city_port(&runtime, CITY, &name);
+        assert_eq!(outside, (pair[0].x as i16, pair[0].y as i16 + 1));
+        assert_eq!(pair[1].target_map, "MN_MANKATO");
+        assert_eq!((pair[1].x as i16, pair[1].y as i16), outside);
+        for (side, carpet) in room.events.warps[..2].iter().enumerate() {
+            assert_eq!(carpet.target_map, "MN_MANKATO");
+            assert_eq!(carpet.target_warp_id, pair[1].index as i16);
+            let mat = (carpet.x as i16, carpet.y as i16);
+            assert_eq!(collision(&runtime, room, mat), Some("WARP_CARPET_DOWN"));
+            walk(&mut c, &runtime, outside);
+            travel(&mut c, GameButton::Up, &name, inside);
+            if i >= 4 && side == 0 {
+                assert_eq!(room.objects.len(), 1);
+                let person = &room.objects[0];
+                assert_eq!(person.object_type, "OBJECTTYPE_SCRIPT");
+                let (x, y) = (person.x as i16, person.y as i16);
+                let stand = [(x, y + 1), (x - 1, y), (x + 1, y), (x, y - 1)]
+                    .into_iter()
+                    .find(|&p| collision(&runtime, room, p) == Some("FLOOR"))
+                    .expect("reachable resident");
+                walk(&mut c, &runtime, stand);
+                assert!(talk(&mut c, (x, y)).contains(&format!("{}Text", person.script)));
             }
+            walk(&mut c, &runtime, mat);
             at(&mut c, CITY, outside);
-            continued(
-                &mut c,
-                &root,
-                &r,
-                &format!("{}-carpet-{}", room.id, exit.index),
-            );
-            carpets += 1;
         }
     }
-    assert_eq!(carpets, 6);
-    for event in &town.events.bg_events {
-        let stand = (
-            i16::try_from(event.x + 1).expect("x"),
-            i16::try_from(event.y).expect("y"),
-        );
-        indoor_walk(&mut c, &r, stand);
+    let mut c = fixture(&root, &runtime, CITY, (24, 0));
+    for person in &town.objects[7..] {
+        assert_eq!(person.object_type, "OBJECTTYPE_SCRIPT");
+        let tile = (person.x as i16, person.y as i16);
+        walk(&mut c, &runtime, (tile.0 - 1, tile.1));
+        assert!(talk(&mut c, tile).contains(&format!("{}Text", person.script)));
+    }
+    for sign in &town.events.bg_events {
+        if !matches!(
+            sign.script.as_str(),
+            "MnMKGymSign" | "MnMKClinicSign" | "MnMKMartSign" | "MnMKGardenSign"
+        ) {
+            continue;
+        }
+        let stand = (sign.x as i16 + 1, sign.y as i16);
+        walk(&mut c, &runtime, stand);
         press(&mut c, GameButton::Left);
         at(&mut c, CITY, stand);
         press(&mut c, GameButton::A);
-        let snapshot = c.snapshot().expect("actual sign reading");
-        assert_eq!(town.scripts[&event.script][0]["command"], "jumptext");
+        let text = c
+            .snapshot()
+            .expect("sign")
+            .ui
+            .text
+            .expect("native sign page");
         assert_eq!(
-            snapshot.ui.text.expect("native text").label,
-            town.scripts[&event.script][0]["args"][0]
+            text.label,
+            town.scripts[&sign.script][0]["args"][0]
                 .as_str()
-                .expect("authored sign target")
+                .expect("label")
         );
-        press(&mut c, GameButton::Down);
-        at(&mut c, CITY, stand);
         finish(&mut c);
     }
-    checkpoint(&mut c, "three-door-court");
+    walk(&mut c, &runtime, (47, 19));
+}
+
+#[test]
+#[ignore = "requires the hosted MN_BADGE_TRAILS_PACK"]
+fn valley_prior_positions_resume_on_their_own_sidewalk() {
+    use crystal_core::state::OverworldMemory;
+    use crystal_core::world::map::TilePosition;
+
+    let (root, runtime) = super::badge_trails::load();
+    let c = fixture(&root, &runtime, CITY, (47, 18));
+    let initial = c.shell.shell.session().state();
+    for ((x, y), expected) in [
+        ((31, 10), (32, 12)),
+        ((28, 19), (29, 22)),
+        ((23, 25), (21, 28)),
+        ((29, 28), (29, 32)),
+        ((11, 7), (10, 7)),
+        ((11, 14), (11, 14)),
+        ((21, 12), (21, 12)),
+        ((47, 18), (47, 18)),
+    ] {
+        let mut old = initial.clone();
+        let OverworldMemory::Active { tile, .. } = &mut old.overworld else {
+            panic!("active Mankato fixture");
+        };
+        *tile = TilePosition::new(x, y);
+        let mut want = old.clone();
+        let OverworldMemory::Active { tile, .. } = &mut want.overworld else {
+            panic!("active Mankato fixture");
+        };
+        *tile = TilePosition::new(expected.0, expected.1);
+        runtime.data().restore_mankato_valley_landing(&mut old);
+        assert_eq!(old, want);
+    }
 }
 
 #[test]

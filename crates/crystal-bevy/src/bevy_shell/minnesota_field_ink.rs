@@ -17,6 +17,7 @@ mod harbor;
 mod lake;
 mod lake_birds;
 mod landscape;
+mod mankato;
 mod minneapolis;
 mod motion;
 mod pier;
@@ -311,6 +312,7 @@ pub(super) struct Sheet<'a> {
     meadow: Option<usize>,
     lake: Option<u8>,
     garden: Option<landscape::Light>,
+    mankato: Option<landscape::Light>,
     woods: Option<landscape::Light>,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
@@ -328,6 +330,7 @@ impl<'a> Sheet<'a> {
             meadow: None,
             lake: None,
             garden: None,
+            mankato: None,
             woods: None,
             ground_ink: Vec::new(),
             landscape: None,
@@ -370,6 +373,11 @@ pub(super) fn sheet<'a>(
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
     classic.st_paul = st_paul::Streets::new(source);
     classic.fairgrounds = fairgrounds::Grounds::new(source);
+    if source.map.map_name == "MnMankato"
+        && source.map.events.warps.get(8).is_some_and(|w| w.target_map == "MN_MANKATO_STONE_HOUSE")
+    {
+        classic.mankato = landscape::Light::for_time(&source.art_key.time_of_day);
+    }
     if source.map.map_name == "MnR04C00R00"
         && source.tileset.tileset_id == "mn_river_park"
         && source.map.blocks.get(10 * 28 + 7) == Some(&0x19)
@@ -561,6 +569,12 @@ impl Sheet<'_> {
                 slot,
                 fill: Fill::Tile,
             });
+        }
+        if let Some(light) = self.mankato
+            && !animated
+            && mankato::draw(frame, position, block, light)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
         }
         if let Some(light) = self.garden
             && !animated
