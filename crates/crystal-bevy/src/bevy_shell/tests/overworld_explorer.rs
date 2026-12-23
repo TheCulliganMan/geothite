@@ -2,6 +2,8 @@
 
 #[path = "guide_actors.rs"]
 mod actors;
+#[path = "../../guide_catalog.rs"]
+mod guide_catalog;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
@@ -54,7 +56,13 @@ fn export_maps() -> Result<()> {
     fs::create_dir_all(&out)?;
     let (root, runtime) = badge_trails::load();
     if only.is_none() { extend_world(&mut manifest, &runtime)?; }
+    let catalog = guide_catalog::fingerprint(&runtime, &manifest)?;
     let capture = &mut manifest["capture"];
+    ensure!(
+        only.is_none() || capture["catalogSha256"] == catalog,
+        "runtime map catalog changed; regenerate the complete Guide"
+    );
+    capture["catalogSha256"] = json!(catalog);
     let pack_hash = digest(&pack)?;
     ensure!(
         only.is_none() || (capture["source"] == source && capture["packSha256"] == pack_hash),
@@ -172,8 +180,12 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         if let Some(exits) = view["exits"].as_array_mut() {
             exits.retain(|e| e["generatedWarp"] != true);
         }
-        for s in view["sections"].as_array().context("sections")? {
+        for s in view["sections"].as_array_mut().context("sections")? {
             let name = s["map"].as_str().context("map")?.to_owned();
+            // Layout owns the composite origin. Runtime overlays own the extent.
+            let room = data.maps.get(&name).with_context(|| format!("missing map {name}"))?;
+            s["width"] = json!(u32::from(room.attributes.width) * 2);
+            s["height"] = json!(u32::from(room.attributes.height) * 2);
             included.insert(name.clone());
             ensure!(views.insert(name,(id.clone(),s["x"].as_u64().context("x")?,s["y"].as_u64().context("y")?)).is_none(), "map section appears in multiple views");
         }

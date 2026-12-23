@@ -3,6 +3,8 @@
 
 #[path = "export_overworld_guide/art.rs"]
 mod art;
+#[path = "../src/guide_catalog.rs"]
+mod guide_catalog;
 #[path = "export_overworld_guide/review.rs"]
 mod review;
 #[path = "export_overworld_guide/world.rs"]
@@ -391,6 +393,10 @@ fn main() -> Result<()> {
     let runtime = CrystalRuntime::from_loaded_compiled_pack(&assets, loaded)?;
     ensure!(capture["contentSha256"] == runtime.pack_identity().content_hash);
     let data = runtime.data();
+    ensure!(
+        capture["catalogSha256"] == guide_catalog::fingerprint(&runtime, &manifest)?,
+        "terrain and Guide data came from different effective runtime maps"
+    );
     // The installed map overlays also supply trainers and their parties.
     let original = pack_index(&manifest, data)?;
     ensure!(
