@@ -99,7 +99,7 @@ fn ely_sign_and_registrar_explain_the_actual_run_and_survey() {
     // Use the real doors, then ask the same question at the desk. At this
     // stage the right destination is the Grand Rapids depot, before the shelter.
     super::minnesota_gyms::walk_to(&mut c, &runtime, (25, 14));
-    travel(&mut c, Up, LOBBY, (0, 4));
+    travel(&mut c, Up, LOBBY, (5, 9));
     super::minnesota_gyms::walk_to(&mut c, &runtime, (5, 4));
     press(&mut c, Up);
     press(&mut c, A);
@@ -131,8 +131,7 @@ fn ely_sign_and_registrar_explain_the_actual_run_and_survey() {
         "MnElyPrepareOutsideText",
         &[
             "REGISTRAR: Take\nyour time.",
-            "The clinic is\nsouthwest of us.",
-            "The MART is south,\non the other path.",
+            "Nurse on the left,\nMART on the right.",
         ],
         None,
     );

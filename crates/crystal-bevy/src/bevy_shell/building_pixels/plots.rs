@@ -13,6 +13,7 @@ pub(super) enum Kind {
     Market,
     Shop,
     Arena,
+    LeagueSteps,
     Books,
     Station,
     Civic,
@@ -410,7 +411,8 @@ pub(super) fn build(
                         (Kind::FairEntrance, 4..=5 | 8..=9, 2..=3) => "FLOOR",
                         (Kind::CapitolMall, 0..=3 | 10..=11, 2..=3) => "WALL",
                         (Kind::CapitolMall, 4..=5, 2..=3) => "LADDER",
-                        (Kind::CapitolMall, _, _)
+                        (Kind::LeagueSteps, 0..=1 | 6..=7, 0..=1) => "WALL",
+                        (Kind::LeagueSteps | Kind::CapitolMall, _, _)
                         | (Kind::LiftBridge, _, 1 | 2)
                         | (Kind::HeadwatersPost, _, 0) => "FLOOR",
                         (Kind::Crossing, _, 1 | 2) => "BRIDGE_NS_DECK",
@@ -452,6 +454,11 @@ pub(super) fn build(
         add(94, 66, 2, 2, 5, 5, Kind::FairDirectory, -1, 32);
     }
     match id {
+        "MnEly" if gate(25, 13, "MN_LEAGUE_LOBBY") => {
+            // Two snow banks either side of a four-square stair. The
+            // landing below stays open for the gathering after the run.
+            add(22, 14, 8, 4, 0x83, 0x31, Kind::LeagueSteps, -1, 64);
+        }
         "MnStPaul" if get(40, 10) == Some(0xad) && get(40, 14) == Some(0x55) => {
             add(32, 12, 12, 6, 1, 1, Kind::CapitolMall, -1, 96);
         }

@@ -43,6 +43,8 @@ mod echoes_trail;
 mod ely_registration;
 #[path = "tests/ely_shift.rs"]
 mod ely_shift;
+#[path = "tests/league_lobby.rs"]
+mod league_lobby_receipts;
 #[path = "tests/grand_marais_partner_retry.rs"]
 mod grand_marais_partner_retry;
 #[path = "tests/grandstand.rs"]

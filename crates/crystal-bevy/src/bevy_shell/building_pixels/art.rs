@@ -14,6 +14,7 @@ mod fronts;
 mod gardens;
 mod homes;
 mod landmarks;
+mod league;
 mod light;
 mod mankato;
 mod marais;
@@ -128,7 +129,7 @@ fn render(
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
         Station => (COPPER, [BRICK, IVORY][seed % 2]),
-        Civic | CapitolMall => (COPPER, STONE),
+        Civic | CapitolMall | LeagueSteps => (COPPER, STONE),
         FairEntrance | FairReturn | FairDirectory => (LAKE, IVORY),
         Fair => ([BERRY, COPPER, PLUM, CLAY][seed % 4], IVORY),
         Pavilion => ([BERRY, PLUM, PINE, LAKE][(w / 32) as usize % 4], IVORY),
@@ -210,6 +211,14 @@ fn render(
         && street.is_some_and(|s| s.map.map_name == "MnMinneapolis")
     {
         sprite.mill_row(plot.x / 2);
+    } else if plot.kind == LeagueSteps {
+        sprite.league_steps();
+    } else if plot.kind == Arena
+        && plot.double
+        && (w, h) == (128, 96)
+        && sprite.is_site("MN_LEAGUE_LOBBY")
+    {
+        sprite.league();
     } else if plot.kind == CapitolMall {
         sprite.capitol_mall();
     } else if matches!(plot.kind, FairEntrance | FairReturn | FairDirectory) {

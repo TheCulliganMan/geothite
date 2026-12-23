@@ -14,6 +14,8 @@ mod city_challenges;
 mod glacier_home;
 #[path = "mankato_valley.rs"]
 pub(crate) mod mankato_valley;
+#[path = "league_lobby.rs"]
+mod league_lobby;
 #[path = "minneapolis_streets.rs"]
 mod minneapolis_streets;
 #[path = "mill_clinic.rs"]
@@ -32,6 +34,7 @@ impl GameDataSet {
         self.apply_minnesota_dialogue(include_bytes!(concat!(env!("OUT_DIR"), "/talk.json")))?;
         self.materialize_glacier_home()?;
         self.materialize_mankato_valley()?;
+        self.materialize_league_lobby()?;
         self.materialize_mill_clinic()?;
         self.materialize_minneapolis_streets()?;
         self.materialize_st_paul_streets()?;

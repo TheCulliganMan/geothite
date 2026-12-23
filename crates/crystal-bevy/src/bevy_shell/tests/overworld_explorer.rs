@@ -128,42 +128,82 @@ fn export_maps() -> Result<()> {
             continue;
         }
         entry["build"] = json!(build);
-        let sections: Vec<Section> = serde_json::from_value(entry["sections"].clone())?;
-        let width = sections
-            .iter()
-            .map(|s| s.x + s.width)
-            .max()
-            .context("map width")?;
-        let height = sections
-            .iter()
-            .map(|s| s.y + s.height)
-            .max()
-            .context("map height")?;
-        entry["width"] = json!(width);
-        entry["height"] = json!(height);
-        for (period, hour) in [("day", 12), ("night", 22)] {
-            let mut layer = actors::Layer::new(width, height);
-            let file = format!("{slug}-{period}.png");
-            let path = out.join(&file);
-            let mut canvas = RgbaImage::new((width * STEP) as u32, (height * STEP) as u32);
-            for section in &sections {
-                let pixels = section.render(&root, &runtime, hour, &mut layer)?;
-                imageops::replace(
-                    &mut canvas,
-                    &pixels,
-                    i64::from(section.x * STEP),
-                    i64::from(section.y * STEP),
-                );
-            }
-            write_png(&path, canvas)?;
-            eprintln!("{file} {} Ã— {}", width * STEP, height * STEP);
-            entry[period] = json!({"file": file, "sha256": digest(&path)?});
-            entry["actors"][period] = layer.publish(&out, &slug, period)?;
-        }
+        export_view(&root, &runtime, &out, &slug, entry)?;
     }
     // Directional pose rectangles are shared by every inspector. Keep the
     // mobile bootstrap small even before transport compression.
     fs::write(out.join("manifest.json"), serde_json::to_vec(&manifest)?)?;
+    Ok(())
+}
+
+fn export_view(
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
+    out: &Path,
+    slug: &str,
+    entry: &mut Value,
+) -> Result<()> {
+    let sections: Vec<Section> = serde_json::from_value(entry["sections"].clone())?;
+    let width = sections
+        .iter()
+        .map(|s| s.x + s.width)
+        .max()
+        .context("map width")?;
+    let height = sections
+        .iter()
+        .map(|s| s.y + s.height)
+        .max()
+        .context("map height")?;
+    entry["width"] = json!(width);
+    entry["height"] = json!(height);
+    for (period, hour) in [("day", 12), ("night", 22)] {
+        let mut layer = actors::Layer::new(width, height);
+        let file = format!("{slug}-{period}.png");
+        let path = out.join(&file);
+        let mut canvas = RgbaImage::new((width * STEP) as u32, (height * STEP) as u32);
+        for section in &sections {
+            let pixels = section.render(root, runtime, hour, &mut layer)?;
+            imageops::replace(
+                &mut canvas,
+                &pixels,
+                i64::from(section.x * STEP),
+                i64::from(section.y * STEP),
+            );
+        }
+        write_png(&path, canvas)?;
+        eprintln!("{file} {} × {}", width * STEP, height * STEP);
+        entry[period] = json!({"file": file, "sha256": digest(&path)?});
+        entry["actors"][period] = layer.publish(out, slug, period)?;
+    }
+    Ok(())
+}
+
+/// Capture only the two public League views, using the same terrain, actor
+/// layers and time samples as the website. No release manifest is published.
+pub(super) fn league_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path) -> Result<()> {
+    let out = dir.join("guide");
+    fs::create_dir_all(&out)?;
+    let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
+    let mut manifest: Value = serde_json::from_slice(&fs::read(input)?)?;
+    extend_world(&mut manifest, runtime)?;
+    let entries = manifest["maps"].as_array_mut().context("guide views")?;
+    for slug in ["ely", "room-mnleaguelobby"] {
+        let view = entries.iter_mut().find(|v| v["id"] == slug).context("League view")?;
+        export_view(root, runtime, &out, slug, view)?;
+        let navigation = json!({
+            "name": view["name"], "sections": view["sections"],
+            "exits": view["exits"], "landmarks": view["landmarks"],
+        });
+        fs::write(out.join(format!("{slug}-navigation.json")), serde_json::to_vec_pretty(&navigation)?)?;
+        for hour in ["day", "night"] {
+            let terrain = view[hour]["file"].as_str().context("League terrain")?;
+            let actors = view["actors"][hour]["file"].as_str().context("League actors")?;
+            let mut preview = image::open(out.join(terrain))?.to_rgba8();
+            let people = image::open(out.join(actors))?.to_rgba8();
+            imageops::overlay(&mut preview, &people, 0, 0);
+            write_png(&out.join(format!("{slug}-preview-{hour}.png")), preview)?;
+        }
+    }
     Ok(())
 }
 
@@ -258,6 +298,15 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 .find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target))
                 .and_then(|(key,_)|views.get(key)));
             for warp in &room.events.warps {
+                // The matched Ely and League floor anchors receive arrivals.
+                // Only the entrance and the south carpets take a visitor out.
+                if (name == "MnLeagueLobby"
+                    || (name == "MnEly" && warp.target_map_constant == "MN_LEAGUE_LOBBY"))
+                    && interior_life::collision(runtime, room, (warp.x as i16, warp.y as i16))
+                        == Some("FLOOR")
+                {
+                    continue;
+                }
                 let target = target_view(&warp.target_map).or_else(|| target_view(&warp.target_map_constant));
                 let Some((to,_,_))=target else {
                     ensure!(matches!(warp.target_map.as_str(), "LAST_MAP" | "MAP_NONE" | "0" | "MAP_DYNAMIC"),
@@ -293,6 +342,57 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             if !exits.iter().any(|e|e["to"]==door["to"]&&((door["dir"]!="gate"&&e["dir"]==door["dir"])||(e["x"]==door["x"]&&e["y"]==door["y"]))) { exits.push(door); }
         }
     }
+    league_services(runtime, entries, &views)?;
+    Ok(())
+}
+
+// The registrar is a scripted handoff, not a walk-through warp. Read
+// the destination and service positions from the same room as the camera.
+fn league_services(
+    runtime: &CrystalRuntime,
+    entries: &mut [Value],
+    views: &BTreeMap<String, (String, u64, u64)>,
+) -> Result<()> {
+    let data = runtime.data();
+    let Some(room) = data.maps.get("MnLeagueLobby") else {
+        return Ok(());
+    };
+    if !room.objects.iter().any(|o| o.script == "MnLeagueNurse") {
+        return Ok(());
+    }
+    let (id, x, y) = &views["MnLeagueLobby"];
+    let lobby = entries.iter_mut().find(|m| m["id"] == id.as_str()).context("League view")?;
+    lobby["name"] = json!("Ely League Lobby");
+    lobby["note"] = json!("Heal and shop before you register. Returning to the lobby ends your run.");
+    let pc = room.events.bg_events.iter().find(|e| e.script == "MnLeaguePC").context("League PC")?;
+    let mut places = vec![json!({"name": "PC", "x": x + u64::from(pc.x), "y": y + u64::from(pc.y)})];
+    for actor in &room.objects {
+        let label = match actor.script.as_str() {
+            "MnLeagueNurse" => "Pokémon Center",
+            "MnLeagueClerk" => "Poké Mart",
+            "MnElyRegister" => "Elite Four registration",
+            _ => continue,
+        };
+        let mut point = json!({"name": label, "x": x + u64::from(actor.x), "y": y + u64::from(actor.y) + 1});
+        if actor.script != "MnElyRegister" {
+            places.push(point);
+            continue;
+        }
+        let gate = room.script_map_commands.iter()
+            .find(|c| c.source_script == actor.script && c.command == "warpfacing")
+            .context("League registration warp")?;
+        let target = gate.target_map.as_deref().context("League chamber")?;
+        let (to, left, top) = views.get(target).or_else(|| {
+            data.maps.iter().find(|(_, m)| m.attributes.map_constant.as_deref() == Some(target))
+                .and_then(|(key, _)| views.get(key))
+        }).context("first chamber view")?;
+        point["dir"] = json!("path");
+        point["to"] = json!(to);
+        point["toX"] = json!(left + u64::from(gate.x.context("chamber x")?));
+        point["toY"] = json!(top + u64::from(gate.y.context("chamber y")?));
+        lobby["exits"].as_array_mut().context("League exits")?.push(point);
+    }
+    lobby["landmarks"] = json!(places);
     Ok(())
 }
 

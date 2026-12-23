@@ -610,6 +610,11 @@ mod tests {
                 .get(&path)
                 .map_or(&[][..], Vec::as_slice);
             let plan = resolve(name, tileset, width, &map.blocks, layout)?;
+            if name == "MnLeagueLobby" && width == 5 {
+                // The six-block hall is installed by the runtime after pack verification.
+                assert!(plan.is_none(), "reception furniture over the old gatehouse");
+                continue;
+            }
             if halls && name == "MnStPaulGym" {
                 // The new hall retains the sheet name but replaces the
                 // chandelier and desk blocks with its own puzzle layout.
@@ -668,7 +673,7 @@ mod tests {
                 } else if !matches!(
                     name.as_str(),
                     "MnWinonaHome1F" | "MnWinonaHome2F" | "MnR01Farmhouse"
-                        | "MnMinneapolisRiverInn" | "MnMinneapolisFoundryMuseum"
+                        | "MnMinneapolisRiverInn" | "MnMinneapolisFoundryMuseum" | "MnLeagueLobby"
                 ) {
                     if tileset.starts_with("mn_shop_") {
                         let collision = &data.tilesets[tileset].collision[&format!("{id:02x}")];

@@ -624,6 +624,15 @@
       ["that greenhouse."]
     ]
   },
+  "league_lobby_dialogue": {
+    "MnLeagueLobby": {
+      "MnLeagueChallengerText": [
+        ["My first run ended", "one hit too soon."],
+        ["A REVIVE only gets", "you to half HP."],
+        ["This time I packed", "HYPER POTIONS."]
+      ]
+    }
+  },
   "mill_clinic_dialogue": {
     "MnMinneapolisMillPokecenter1F": {
       "MN_MP_MILLWRIGHTText": [
@@ -8013,9 +8022,8 @@
           ["Sign you in?"]
         ],
         "MnElyPrepareOutsideText": [
-          ["REGISTRAR: Take", "your time. Clinic"],
-          ["to the southwest.", "MART's south on"],
-          ["the other path.", "Sign in anytime."]
+          ["REGISTRAR: Take", "your time."],
+          ["Nurse on the left,", "MART on the right."]
         ]
       },
       "MnLeagueRoom1": {
