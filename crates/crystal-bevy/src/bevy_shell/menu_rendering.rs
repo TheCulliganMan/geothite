@@ -6675,7 +6675,7 @@ fn render_playfield(
         let building_window = rendered.building_pixels.begin(
             map_visual_key, &render_sources, start_x, start_y,
         );
-        let breakwater = rendered.building_pixels.breakwater(
+        let beacon_water = rendered.building_pixels.beacon_water(
             &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
         );
         let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
@@ -6759,7 +6759,7 @@ fn render_playfield(
             && render_sources.len() == 1
             && !rendered.bridge_scene
             && !building_window
-            && breakwater.is_none()
+            && beacon_water.is_none()
             && railway.is_none()
             && cave_style.is_none()
             && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
@@ -7112,8 +7112,8 @@ fn render_playfield(
             }
             // Matching tile handles may have different neighbours or inlays.
             (map_visual_key, start_x, start_y).hash(&mut hasher);
-            if let Some(light) = &breakwater {
-                light.phase.hash(&mut hasher);
+            if let Some(water) = &beacon_water {
+                water.phase.hash(&mut hasher);
             }
             for handle in &viewport_tile_handles {
                 handle.id().hash(&mut hasher);
@@ -7184,8 +7184,8 @@ fn render_playfield(
                 minnesota_field_ink::blit(&field_slots, &transition_tiles, data);
                 rendered.cave_pixels.blit(CLASSIC_SCROLL_TILES_X as usize, data);
                 rendered.building_pixels.blit(data, false);
-                if let Some(light) = breakwater {
-                    light.paint(&render_sources, data, &mut transition_tiles);
+                if let Some(water) = beacon_water {
+                    rendered.building_pixels.animate_beacon_water(water, data, &mut transition_tiles);
                 }
                 floor_light::paint(
                     &render_sources, &rendered.building_pixels, start_x, start_y, data,

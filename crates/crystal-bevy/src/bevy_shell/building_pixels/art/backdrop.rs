@@ -4,12 +4,13 @@
 
 use super::super::super::tileset_collision_tokens;
 use super::super::{BattleTransitionTile, Street};
-use super::{CLEAR, Ink, PAVING, Plot, Sprite};
+use super::{CLEAR, Ink, Kind, PAVING, Plot, Sprite};
 
 pub(super) struct Edge<'a> {
     x: i32,
     y: i32,
     tile: &'a BattleTransitionTile,
+    water: bool,
 }
 
 impl Edge<'_> {
@@ -37,30 +38,36 @@ impl Street<'_> {
             .chain((0..h).flat_map(|y| [(-1, y), (w, y)]))
             .chain((0..w).map(|x| (x, h)))
             .filter_map(|(x, y)| {
-                let tile = self.floor(plot.x / 2 + x, plot.y / 2 + y)?;
+                let water = plot.kind == Kind::Beacon && plot.seed != 0;
+                let (tile, water) = self.terrain(plot.x / 2 + x, plot.y / 2 + y, water)?;
                 Some(Edge {
                     x: x * 16,
-                    y: y * 16,
+                    y: y * 16 + plot.crop,
                     tile,
+                    water,
                 })
             })
             .collect()
     }
 
-    fn floor(&self, x: i32, y: i32) -> Option<&BattleTransitionTile> {
+    fn terrain(&self, x: i32, y: i32, water: bool) -> Option<(&BattleTransitionTile, bool)> {
         let stride = i32::from(self.map.attributes.width);
         if x < 0 || x >= stride * 2 || y < 0 {
             return None;
         }
         let block = *self.map.blocks.get((y / 2 * stride + x / 2) as usize)?;
         let quadrant = (y % 2 * 2 + x % 2) as usize;
-        if tileset_collision_tokens(self.tileset, block)?.get(quadrant)? != "FLOOR" {
+        let surface = tileset_collision_tokens(self.tileset, block)?.get(quadrant)?;
+        if surface != "FLOOR" && !(water && surface == "WATER") {
             return None;
         }
         let first = usize::from(block) * 16;
         let layout = self.layout.get(first..first + 16)?;
         let offset = (y % 2 * 8 + x % 2 * 2) as usize;
-        repeating_tile(layout, offset, self.tiles)
+        Some((
+            repeating_tile(layout, offset, self.tiles)?,
+            surface == "WATER",
+        ))
     }
 }
 
@@ -105,17 +112,29 @@ fn skyline<'a>(edges: &'a [Edge<'a>], height: i32) -> &'a [Edge<'a>] {
 impl Sprite {
     pub(super) fn paving(&mut self, edges: &[Edge<'_>]) {
         let rear = skyline(edges, self.h);
+        if self.kind == Kind::Beacon && self.seed != 0 {
+            self.fixtures
+                .beacon_water_mask
+                .resize(self.pixels.len(), false);
+        }
         for (i, pixel) in self.pixels.iter_mut().enumerate() {
             if *pixel != CLEAR {
                 continue;
             }
             let (x, y) = (i as i32 % self.w, i as i32 / self.w);
-            let candidates = if y < self.h / 2 { rear } else { edges };
+            let candidates = if self.kind != Kind::Beacon && y < self.h / 2 {
+                rear
+            } else {
+                edges
+            };
             if let Some(edge) = candidates
                 .iter()
                 .min_by_key(|edge| edge.distance_squared(x, y))
             {
                 *pixel = edge.ink(x, y);
+                if edge.water {
+                    self.fixtures.beacon_water_mask[i] = true;
+                }
             }
         }
     }
@@ -163,20 +182,77 @@ mod tests {
                 x: -16,
                 y: 0,
                 tile: &lawn,
+                water: false,
             },
             Edge {
                 x: 64,
                 y: 32,
                 tile: &brick,
+                water: false,
             },
             Edge {
                 x: 48,
                 y: 64,
                 tile: &brick,
+                water: false,
             },
         ];
         assert_eq!(skyline(&edges, 64).len(), 1);
         assert_eq!(skyline(&edges[1..], 64).len(), 1);
+    }
+
+    #[test]
+    fn lighthouse_water_mask_only_covers_exposed_lake() {
+        use super::super::{CLEAR, Kind, LINE, PINE, SLATE, Sprite};
+        let sea = tile(70);
+        let sand = tile(170);
+        let edges = [
+            Edge {
+                x: -16,
+                y: 0,
+                tile: &sea,
+                water: true,
+            },
+            Edge {
+                x: 16,
+                y: 0,
+                tile: &sand,
+                water: false,
+            },
+        ];
+        let mut sprite = Sprite {
+            depth: 0,
+            w: 16,
+            h: 16,
+            door: 8,
+            kind: Kind::Beacon,
+            double: false,
+            seed: 1,
+            snow: false,
+            night: false,
+            roof: SLATE,
+            wall: PINE,
+            pixels: vec![CLEAR; 256],
+            fixtures: Default::default(),
+        };
+        sprite.rect(5, 0, 6, 16, LINE);
+        sprite.paving(&edges);
+        for row in 0..16 {
+            let start = row * 16;
+            assert!(
+                sprite.fixtures.beacon_water_mask[start..start + 5]
+                    .iter()
+                    .all(|v| *v)
+            );
+            assert!(
+                sprite.fixtures.beacon_water_mask[start + 5..start + 16]
+                    .iter()
+                    .all(|v| !*v)
+            );
+            assert_eq!(sprite.pixels[start + 7], LINE);
+            assert_eq!(sprite.pixels[start + 1], PAVING | 0x464646);
+            assert_eq!(sprite.pixels[start + 14], PAVING | 0xaaaaaa);
+        }
     }
 
     #[test]
@@ -187,11 +263,13 @@ mod tests {
             x: 0,
             y: -16,
             tile: &lawn,
+            water: false,
         };
         let west = Edge {
             x: -16,
             y: 0,
             tile: &tile(90),
+            water: false,
         };
         assert!(north.distance_squared(3, 0) < west.distance_squared(3, 0));
         assert!(north.distance_squared(0, 3) > west.distance_squared(0, 3));

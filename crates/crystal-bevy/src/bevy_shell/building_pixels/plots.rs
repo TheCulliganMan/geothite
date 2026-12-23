@@ -73,27 +73,6 @@ pub(super) struct Plot {
 }
 
 impl Plot {
-    /// The breakwater mural includes the entire tower, down to the live
-    /// door. Older harbor packs leave the two original roof blocks in
-    /// place and still need the complete classic beacon over them.
-    pub(super) fn has_breakwater_mural(self, map: &RuntimeMapCatalogSnapshot) -> bool {
-        if self.kind != Kind::Beacon
-            || map.map_name != "MnGrandMarais"
-            || (self.x, self.y, self.width, self.height) != (28, 36, 8, 20)
-        {
-            return false;
-        }
-        // The shore sheet has 142 base drawings. Require every course
-        // to be repainted, including the cap at the northern waterline.
-        let width = usize::from(map.attributes.width);
-        (9..14).all(|y| {
-            let left = y * width + 7;
-            map.blocks
-                .get(left..left + 2)
-                .is_some_and(|row| row.iter().all(|&block| block >= 142))
-        })
-    }
-
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
