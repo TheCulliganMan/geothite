@@ -88,6 +88,8 @@ const unversioned = /\/crystal-bevy(?:-webgpu)?\.js(?:\?.*)?$/;
 async function checkGuide(page) {
   await page.locator('nav [data-section=maps]').click();
   const guide = page.frameLocator('iframe[data-section=maps]');
+  // The shell renders the button before the manifest installs its click handler.
+  await guide.locator('#groups a[data-map="route-1"]').waitFor({state:'attached'});
   await guide.locator('#browse').click();
   const routes = guide.locator('#groups a[data-map^="route-"]');
   assert.equal(await routes.count(), 20);
