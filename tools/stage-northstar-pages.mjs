@@ -39,6 +39,13 @@ if (pixelsOnly) {
     .replace(/\s*<a href="#play\/(?:3d|2d|tui)">[^<]*<\/a>/g, '')
     .replace(/\s*<div><dt>Change view<\/dt>.*?<\/div>/, '');
 }
+// Manual Cloudflare Web Analytics only. Leave unset with edge injection.
+// This is the public site identifier from the snippet, never an API key.
+const analytics = process.env.NORTHSTAR_WEB_ANALYTICS_TOKEN;
+if (analytics && process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
+  if (!/^[0-9a-f]{32}$/.test(analytics)) throw Error('Invalid Web Analytics site token');
+  home = home.replace('</head>', '<meta name="northstar-analytics" content="' + analytics + '">\n</head>');
+}
 const downloads = [...home.matchAll(/href="(\/downloads\/[^"]+)"/g)];
 if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
   home = home.replace('id="open-menu"', 'id="open-menu" hidden')

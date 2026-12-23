@@ -107,6 +107,7 @@ function initialPlayer() {
   history.replaceState(null, '', '/#play');
   return url;
 }
+const privateEntry = Boolean(location.search) || location.hash.startsWith('#geothite-save=');
 const playerLink = initialPlayer();
 
 function gameUrl(choice, mode) {
@@ -449,3 +450,15 @@ window.addEventListener('hashchange', () => {
   popped = null;
 });
 navigate();
+
+// Keep the beacon out of embedded clients and incoming save/session links.
+const siteToken = document.querySelector('meta[name="northstar-analytics"]')?.content;
+if (siteToken && window === top && location.origin === 'https://geothite.ryanculligan.com'
+    && !privateEntry
+    && !document.querySelector('script[data-cf-beacon], script[src*="static.cloudflareinsights.com/"]')) {
+  const beacon = document.createElement('script');
+  beacon.src = 'https://static.cloudflareinsights.com/beacon.min.js';
+  beacon.dataset.cfBeacon = JSON.stringify({ token: siteToken });
+  beacon.referrerPolicy = 'no-referrer';
+  document.head.append(beacon);
+}

@@ -20,3 +20,10 @@ test('guide templates cannot bring scripts or executable links into the shell', 
   assert.doesNotThrow(() => documentPolicy(
     '<template><a href="/#play">Play</a><img src="/pokedex/card.png"></template>', '/pokedex/index.html'));
 });
+
+test('only explicitly configured shell pages request the analytics policy', () => {
+  const tag = '<meta name="northstar-analytics" content="' + 'a'.repeat(32) + '">';
+  assert.equal(documentPolicy(tag, '/index.html').analytics, true);
+  assert.equal(documentPolicy(tag, '/player.html').analytics, undefined);
+  assert.equal(documentPolicy('', '/index.html').analytics, undefined);
+});

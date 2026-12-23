@@ -39,7 +39,11 @@ export function documentPolicy(html, path) {
       validateMarkup(template.content, path, true);
     }
     const scripts = document.querySelectorAll('script:not([src]):not([type="application/json"]):not([type="application/octet-stream"])');
-    return { scripts: hashes(scripts), styles: hashes(document.querySelectorAll('style')) };
+    const policy = { scripts: hashes(scripts), styles: hashes(document.querySelectorAll('style')) };
+    if ((path === '/index.html' || path.startsWith('/pokedex/')) &&
+        /^[a-f0-9]{32}$/.test(document.querySelector('meta[name="northstar-analytics"]')?.content))
+      policy.analytics = true;
+    return policy;
   } finally {
     dom.window.close();
   }

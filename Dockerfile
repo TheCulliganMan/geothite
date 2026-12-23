@@ -127,6 +127,7 @@ ENV NORTHSTAR_MAP_DIR=/world-guide \
     CRYSTAL_NORTHSTAR_2D=1 \
     CRYSTAL_NORTHSTAR_DOWNLOADS=/content/downloads \
     CRYSTAL_NORTHSTAR_UPDATES=/content/downloads/updates
+ARG NORTHSTAR_WEB_ANALYTICS_TOKEN
 # Leave the large, signed downloads, guide and recordings in a stable layer.
 # Only top-level browser files participate in the WASM name rewrites.
 RUN --mount=type=bind,from=northstar_content,target=/content \

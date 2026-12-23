@@ -31,6 +31,8 @@ struct Manifest {
 struct Inline {
     scripts: Vec<String>,
     styles: Vec<String>,
+    #[serde(default)]
+    analytics: bool,
 }
 
 #[derive(Debug)]
@@ -331,7 +333,15 @@ fn content_policy(path: &str, inline: &Inline, origin: &str) -> Result<HeaderVal
     } else {
         String::new()
     };
-    let scripts = hash_sources(&inline.scripts)?;
+    let mut scripts = hash_sources(&inline.scripts)?;
+    let mut connections = socket;
+    if inline.analytics
+        && origin == "https://geothite.ryanculligan.com"
+        && (path == "/index.html" || path.starts_with("/pokedex/"))
+    {
+        scripts.push_str(" https://static.cloudflareinsights.com/beacon.min.js");
+        connections.push_str(" https://cloudflareinsights.com/cdn-cgi/rum");
+    }
     let styles = hash_sources(&inline.styles)?;
     let policy = format!(
         "default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; \
@@ -339,7 +349,7 @@ fn content_policy(path: &str, inline: &Inline, origin: &str) -> Result<HeaderVal
          script-src 'self'{scripts}{wasm}; script-src-attr 'none'; \
          style-src 'self'{styles}; style-src-attr 'unsafe-inline'; \
          img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' blob: data:; \
-         connect-src 'self'{socket}"
+         connect-src 'self'{connections}"
     );
     Ok(HeaderValue::from_str(&policy)?)
 }
