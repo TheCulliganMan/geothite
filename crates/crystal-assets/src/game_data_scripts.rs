@@ -551,6 +551,15 @@ impl GameDataSet {
         state: &GameState,
         session: &OverworldSession,
     ) -> Result<Option<OverworldInteraction>> {
+        self.check_trainer_sight(state, session, None)
+    }
+
+    fn check_trainer_sight(
+        &self,
+        state: &GameState,
+        session: &OverworldSession,
+        before_autonomous_step: Option<&OverworldSession>,
+    ) -> Result<Option<OverworldInteraction>> {
         let module = self
             .maps
             .get(&session.map.name)
@@ -583,6 +592,9 @@ impl GameDataSet {
         session
             .check_trainer_sight_checked_with_filter(|object| {
                 eligible_scripts.contains(object.script.as_str())
+                    && before_autonomous_step.is_none_or(|previous| {
+                        session.autonomous_sight_candidate(object, previous)
+                    })
             })
             .map_err(|error| {
                 anyhow::anyhow!("check trainer sight on {}: {error}", session.map.name)
