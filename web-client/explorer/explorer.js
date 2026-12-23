@@ -165,7 +165,29 @@ function element(type, className, text) {
   return el;
 }
 
-function point(place, index) {
+// Group touching exits only when their full landing and travel requirements
+// agree. An authored path may sit alongside a generated gate for the same warp.
+function entrances(exits) {
+  const remaining = new Set(exits);
+  const groups = [];
+  for (const first of remaining) {
+    remaining.delete(first);
+    const group = [first];
+    for (const tile of group) {
+      for (const other of remaining) {
+        if (!tile.to || tile.to !== other.to || tile.toX !== other.toX || tile.toY !== other.toY ||
+            Boolean(tile.water) !== Boolean(other.water) ||
+            Math.abs(tile.x - other.x) + Math.abs(tile.y - other.y) > 1) continue;
+        remaining.delete(other);
+        group.push(other);
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
+function point(place, index, tiles = []) {
   const exit = Boolean(place.dir);
   const destination = maps.find(m => m.id === place.to);
   const name = place.name ?? destination?.name ?? place.to ?? 'Unresolved connection';
@@ -197,6 +219,11 @@ function point(place, index) {
   // The list provides equivalent keyboard controls even when a pin is off screen.
   pin.tabIndex = -1;
   pin.title = exit ? name + ' · ' + direction : name;
+  if (tiles.length > 1) {
+    pin.title += ' · ' + tiles.map(t => '(' + t.x + ', ' + t.y + ')').join(' / ');
+    row.title = pin.title;
+    row.setAttribute('aria-label', pin.title);
+  }
   pin.setAttribute('aria-label', pin.title);
   pin.style.left = (place.x + .5) / map.width * 100 + '%';
   pin.style.top = (place.y + .5) / map.height * 100 + '%';
@@ -286,14 +313,9 @@ function openView() {
   byId('place-heading').hidden = !map.landmarks.length;
   for (const el of [pins, byId('places'), byId('exits')]) el.replaceChildren();
   showChapter(params.get('chapter'));
-  map.landmarks.forEach(point);
-  // Paired entrance tiles lead to one door. Keep separate entrances to the same room.
-  const doors = [];
-  for (const exit of map.exits) {
-    if (exit.generatedWarp && doors.some(d => d.to === exit.to && d.toX === exit.toX &&
-        d.toY === exit.toY && Math.abs(d.x-exit.x)+Math.abs(d.y-exit.y) <= 1)) continue;
-    if (exit.generatedWarp) doors.push(exit);
-    point(exit);
+  map.landmarks.forEach((place, index) => point(place, index));
+  for (const tiles of entrances(map.exits)) {
+    point(tiles.find(t => !t.generatedWarp) ?? tiles[0], null, tiles);
   }
   const post = worldAudit?.open(map,selection,pins,period);
   displayActors();
