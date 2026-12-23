@@ -28,7 +28,10 @@ impl GameDataSet {
             && trigger.permission == permissions::LADDER
             && matches!((destination.tile.x, destination.tile.y), (92 | 93, 69))
         {
-            return Ok(PlayerMovementState { facing: Direction::Up, ..authored });
+            return Ok(PlayerMovementState {
+                facing: Direction::Up,
+                ..authored
+            });
         }
         let approach = match trigger.permission {
             permissions::DOOR | permissions::DOOR_79 => Some(Direction::Up),
@@ -71,7 +74,22 @@ impl GameDataSet {
             }
             let mat = session::warp_tile_position_checked(exit)?;
             let facing = match permission(mat)? {
-                permissions::WARP_CARPET_DOWN if exit.y + 1 == height => Direction::Up,
+                permissions::WARP_CARPET_DOWN
+                    if exit.y + 1 == height
+                        || (matches!(
+                            room.id.as_str(),
+                            "MnMinneapolisGrainExchange"
+                                | "MnMinneapolisFoundryMuseum"
+                                | "MnMinneapolisCommunityLibrary"
+                                | "MnStPaulCapitolHall"
+                        ) && permission(movement::checked_move_by_stride(
+                            mat,
+                            Direction::Down,
+                            1,
+                        )?) == Some(permissions::WALL)) =>
+                {
+                    Direction::Up
+                }
                 permissions::WARP_CARPET_UP if exit.y == 0 => Direction::Down,
                 permissions::WARP_CARPET_LEFT if exit.x == 0 => Direction::Right,
                 permissions::WARP_CARPET_RIGHT if exit.x + 1 == width => Direction::Left,
@@ -82,7 +100,11 @@ impl GameDataSet {
             // facade instead of a separate street tile.
             let direct = mat == authored.tile && index == trigger.warp.index;
             if !direct {
-                let back = outside.events.warps.iter().find(|warp| warp.index == index)?;
+                let back = outside
+                    .events
+                    .warps
+                    .iter()
+                    .find(|warp| warp.index == index)?;
                 if session::warp_tile_position_checked(back)? != doorstep? {
                     return None;
                 }
