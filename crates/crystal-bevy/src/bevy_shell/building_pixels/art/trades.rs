@@ -90,7 +90,9 @@ impl Sprite {
         self.slope(5, y);
         self.chimney(end);
         self.cross_gable(c, 1, y, 20);
-        if self.is_site("MN_SPX_LOWERTOWN_CAFE") || self.is_site("MN_MINNEAPOLIS_COMMUNITY_KITCHEN")
+        if self.is_site("MN_SPX_LOWERTOWN_CAFE")
+            || self.is_site("MN_MINNEAPOLIS_COMMUNITY_KITCHEN")
+            || self.is_site("MN_BRAINERD_TRAIL_CAFE")
         {
             self.rect(c - 10, y - 18, 21, 14, LINE);
             self.motif(

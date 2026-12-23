@@ -9,6 +9,7 @@ use std::sync::LazyLock;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
+pub(crate) mod brainerd;
 mod homes;
 mod hq;
 mod minneapolis;
@@ -220,6 +221,7 @@ impl Collection {
         }
         for plan in [
             include_str!("../../../planning/minnesota/revisions/rooms-v01/public-woodwork.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/brainerd-station.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),

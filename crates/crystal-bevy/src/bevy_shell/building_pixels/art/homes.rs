@@ -80,7 +80,31 @@ impl Sprite {
     }
 
     fn townhouse(&mut self, c: i32, end: i32, y: i32) {
-        if self.is_site("MN_WINONA_HOME_1F") {
+        if self.is_site("MN_BRAINERD_PADDLE_HOME") {
+            self.shakes(y);
+            self.shed_dormer(c, y);
+            self.veranda();
+        } else if self.is_site("MN_BRAINERD_GROWER_HOME") {
+            self.slope(9, y);
+            self.winter_garden(c, y);
+            self.greenery(end, y + 4, 4);
+        } else if self.is_site("MN_BRAINERD_COACH_HOUSE") {
+            self.slope(11, y);
+            self.cross_gable(c, 1, y, 21);
+            self.medal(c, y - 10);
+            self.pennants_over_porch(c + 17, self.w - 2, y + 3);
+        } else if self.is_site("MN_BRAINERD_QUILT_HOUSE") {
+            self.slope(6, y);
+            self.chimney(end);
+            self.cross_gable(c, 0, y, 19);
+            self.sunburst(c, y - 10, 7);
+            self.veranda();
+        } else if self.is_site("MN_BRAINERD_CREEL_HOME") {
+            self.shakes(y);
+            self.dormer(c - 8, y - 5);
+            self.dormer(end - 2, y - 7);
+            self.greenery(end, y + 3, 2);
+        } else if self.is_site("MN_WINONA_HOME_1F") {
             self.river_cottage(c, end, y);
         } else if self.is_site("MN_DULUTH_HILL_HOUSE") {
             self.slope(10, y);

@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use super::{Collection, Palette, PublicRoom, Room, Tile, drawings};
 
 mod shop;
+mod station;
 
 /// Matching furniture and floor cells in row-major order at movement resolution.
 pub struct Interior {
@@ -430,12 +431,16 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
-    let mut interior = if let Some(plan) = art.minneapolis.get(map)
+    let mut interior = if let Some(home) = super::brainerd::home(map) {
+        home.project(art, tileset, width, blocks)?
+    } else if let Some(plan) = art.minneapolis.get(map)
         && plan.fits(tileset, width, blocks)
     {
         let foyer = art.foyer(map)
             .and_then(|room| room.project(art, tileset, width, blocks, layout));
         plan.project(art, map, foyer)
+    } else if map == "MnBrainerdRangerStation" {
+        station::project(art, tileset, width, blocks)?
     } else if super::headquarters(map) {
         super::hq::project(art, map, tileset, width, blocks)
     } else if let Some(room) = art.rooms.get(map) {
