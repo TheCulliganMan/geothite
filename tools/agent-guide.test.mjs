@@ -215,10 +215,14 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       for(const pair of await rows(route.walking.paths)) {
         if(route.id==='route-20' && ['rainy-river-icefields','boundary-waters'].includes(pair.from)
           && ['rainy-river-icefields','boundary-waters'].includes(pair.to)) {
-          assert.equal(pair.minimum.count,1);
-          assert.equal(pair.detour.count,0);
+          assert.equal(pair.minimum.count,3);
+          assert.equal(pair.detour.count,2);
+          const outer = ['MN_R20_T11','MN_R20_T12'];
+          if(pair.from==='boundary-waters') outer.reverse();
+          assert.deepEqual(pair.minimum.battles.map(b=>b.id),[outer[0],'MN_R20_T03',outer[1]]);
+          assert.deepEqual(pair.detour.legs.map(l=>l.battles.map(b=>b.id)),[[outer[0]],[],[outer[1]]]);
           assert.deepEqual(pair.detour.legs.map(l=>l.steps),
-            pair.from==='rainy-river-icefields'?[75,64,55]:[56,45,74]);
+            pair.from==='rainy-river-icefields'?[78,64,55]:[56,45,77]);
         }
         witness(pair.minimum);
         witness(pair.withPartner);

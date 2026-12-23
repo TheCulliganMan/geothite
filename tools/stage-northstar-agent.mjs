@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { guideHref, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
-import { caveBypass, crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
+import { caveDetour, crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
 import { agentInstructions, contract } from './stage-northstar-contract.mjs';
 
 import { availability, compareMilestones, journeyState, leagueFights, levelBand } from './stage-northstar-progress.mjs';
@@ -296,8 +296,8 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       if(v.route) coverage.routes++;
       const graph=crossings(v,spatial,rooms,native.rooms,posts,state);
       if(id==='route-20' && byId.has('room-mnr20cave1f')) {
-        caveBypass(v,byId.get('room-mnr20cave1f'),spatial,rooms,native.rooms,postsByMap,state,graph.pairs);
-        notes.push('Surface minima stay on Route 20. See detour for the longer path through the cave.');
+        caveDetour(v,byId.get('room-mnr20cave1f'),spatial,rooms,native.rooms,postsByMap,state,graph.pairs);
+        notes.push('Surface minima stay on Route 20. The cave detour lists its own battles and steps for each leg.');
       }
       if(v.route) coverage.crossings+=graph.pairs.length;
       else coverage.fairCrossings=graph.pairs.length;
@@ -324,7 +324,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       if(!roadPairs.length) notes.push('Inspect the intermediate gates. No direct pair of outdoor maps was resolved.');
       for(const p of roadPairs) {
         if(!p.shortest) notes.push('No static crossing from '+p.from+' to '+p.to+'. Check movement modes, gates and actors.');
-        else if(!p.bypass && !p.detour) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
+        else if(!p.bypass && p.detour?.count!==0) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
       }
       if(v.route) routes.push({...summary,number:v.route,chapters:chapterOf(id),paths});
     }

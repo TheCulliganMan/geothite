@@ -222,9 +222,9 @@ export function practiceProof(rule,room,posts,flags) {
     victory:rule.completion,dependencies:flags[rule.completion]};
 }
 
-// Only publish a bypass when all three directed legs have zero battles
-// and no story trigger. The surface-only result remains separately inspectable.
-export function caveBypass(surface,cave,index,rooms,geometry,posts,state,pairs) {
+// A cave route can now include battles. Count each defeat flag once across
+// the three connected legs. Never assume a story trigger can be skipped.
+export function caveDetour(surface,cave,index,rooms,geometry,posts,state,pairs) {
   const solve=v=>crossings(v,index,rooms,geometry,posts.get(v.id)||[],state,true);
   const outside=solve(surface), inside=solve(cave);
   const edges=(v,table)=>v.sections.flatMap(s=>table.get(s.map));
@@ -239,10 +239,11 @@ export function caveBypass(surface,cave,index,rooms,geometry,posts,state,pairs) 
         if(leave.x===enter.toX && leave.y===enter.toY) continue;
         const legs=[outside(start,[point(enter)]),inside([landing(enter)],[point(leave)]),
           outside([landing(leave)],end)];
-        if(!legs.every(l=>l?.count===0 && !l.triggers.length)) continue;
+        if(!legs.every(l=>l && !l.triggers.length)) continue;
         const steps=legs.reduce((sum,l)=>sum+l.steps,0);
-        if(!pair.detour || steps<pair.detour.steps)
-          pair.detour={via:cave.id,steps,count:0,legs,scope:'Static foot path, excluding wild encounters and transitions'};
+        const count=new Set(legs.flatMap(l=>l.battles.map(b=>b.defeatFlag))).size;
+        if(!pair.detour || count<pair.detour.count || (count===pair.detour.count && steps<pair.detour.steps))
+          pair.detour={via:cave.id,steps,count,legs,scope:'Static foot path, excluding wild encounters and transitions'};
       }
     }
   }
