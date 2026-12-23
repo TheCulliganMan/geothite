@@ -532,7 +532,11 @@ fn compose_priority_tile_grid(
 // Native 2D needs only CPU pixels for tiles, title artwork and partner sheets
 // sampled by a compositor. Directly displayed sprites keep default usage.
 fn composition_source_usage() -> RenderAssetUsages {
-    if cfg!(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32"))) {
+    if cfg!(all(
+        feature = "standalone",
+        not(feature = "voxel-view"),
+        not(target_arch = "wasm32")
+    )) {
         RenderAssetUsages::MAIN_WORLD
     } else {
         RenderAssetUsages::default()
@@ -732,6 +736,15 @@ fn apply_battle_tower_outside_roof(
     Ok(())
 }
 
+// The private Mothlight bank is repacked, so native water does not occupy
+// address $14. Only its uniform open-water block can bind the wave frames;
+// the legacy blank block must not animate lodge walls or foliage.
+fn mothlight_water_glyph(layout: &[u8]) -> Option<u8> {
+    let cells = layout.get(0x35 * 16..0x36 * 16)?;
+    let glyph = cells[0];
+    (glyph != 0 && cells.iter().all(|&tile| tile == glyph)).then_some(glyph)
+}
+
 fn load_common_tileset_animations(
     asset_root: &AssetRoot,
     tileset_id: &str,
@@ -804,11 +817,25 @@ fn load_common_tileset_animations(
         }
         animated.insert(FLOWER_TILE, sequential_tileset_animation(frames, 60, 0));
     }
-    if WATER_TILESETS.contains(&animation_source) {
-        let palette = tileset_animation_palette(WATER_TILE, palette_map, palette_bank)
+    let water_tile = if tileset_id == "mn_mothlight_exterior" {
+        let layout = crate::read_runtime_asset(
+            asset_root
+                .runtime_assets()
+                .join("data/tilesets/mn_mothlight_exterior_metatiles.bin"),
+        )?;
+        mothlight_water_glyph(&layout)
+            .map(usize::from)
+            .filter(|&glyph| palette_map.get(glyph).is_some_and(|p| p & 7 == 3))
+    } else {
+        WATER_TILESETS
+            .contains(&animation_source)
+            .then_some(WATER_TILE)
+    };
+    if let Some(water_tile) = water_tile {
+        let palette = tileset_animation_palette(water_tile, palette_map, palette_bank)
             .copied()
             .map(|mut colors| {
-                if let Some(background) = overrides.backgrounds.get(&WATER_TILE) {
+                if let Some(background) = overrides.backgrounds.get(&water_tile) {
                     colors[0] = *background;
                 }
                 colors
@@ -820,7 +847,7 @@ fn load_common_tileset_animations(
             images,
         )?;
         // ASM/TypeScript: ((wTileAnimationTimer / 11) >> 1) & 3.
-        animated.insert(WATER_TILE, sequential_tileset_animation(frames, 22, 0));
+        animated.insert(water_tile, sequential_tileset_animation(frames, 22, 0));
     }
     if tileset_id == "park" {
         const FOUNTAIN_TILE: usize = 0x5f;
@@ -3035,9 +3062,18 @@ fn oak_intro_sprite_frame(
     let sprite = oak_intro.current_sprite.as_deref()?;
     if sprite == "PLAYER" && trainer.player_appearance.is_some() {
         let id = player_creator::portrait_id(
-            rendered_art, images, trainer.player_appearance, trainer.player_gender == PLAYER_GENDER_FEMALE, false,
+            rendered_art,
+            images,
+            trainer.player_appearance,
+            trainer.player_gender == PLAYER_GENDER_FEMALE,
+            false,
         );
-        return rendered_art.intro_cache.get(&IntroArtKey { asset_id: id.into() }).cloned();
+        return rendered_art
+            .intro_cache
+            .get(&IntroArtKey {
+                asset_id: id.into(),
+            })
+            .cloned();
     }
     match sprite {
         sprite if matches!(sprite, "OAK" | "PLAYER") || sprite.starts_with("battle-trainer:") => {
@@ -3045,11 +3081,15 @@ fn oak_intro_sprite_frame(
             let id = oak_intro_intro_asset_id(sprite, trainer);
             match northstar_cast::battle_frame(rendered_art, asset_root, &id, images) {
                 Ok(frame) => {
-                    rendered_art.intro_errors.remove(&IntroArtKey { asset_id: id });
+                    rendered_art
+                        .intro_errors
+                        .remove(&IntroArtKey { asset_id: id });
                     Some(frame)
                 }
                 Err(error) => {
-                    rendered_art.intro_errors.insert(IntroArtKey { asset_id: id }, error.to_string());
+                    rendered_art
+                        .intro_errors
+                        .insert(IntroArtKey { asset_id: id }, error.to_string());
                     None
                 }
             }
@@ -4995,7 +5035,13 @@ fn create_sprite_frame(
     images: &mut Assets<Image>,
 ) -> SpriteFrame {
     create_sprite_frame_inner(
-        source, frame_size, frame_index, palette, mirror_x, images, false,
+        source,
+        frame_size,
+        frame_index,
+        palette,
+        mirror_x,
+        images,
+        false,
     )
 }
 
