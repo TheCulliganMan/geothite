@@ -1886,6 +1886,7 @@ fn apply_keyboard_input(
             }
         }
 
+        hold_at_waterfall(&runtime_shell, &mut buttons);
         let movement_scene_before_tick = if buttons.iter().copied().any(is_direction_button)
             || runtime_shell
                 .shell

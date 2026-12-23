@@ -743,8 +743,7 @@ pub(super) fn climb_added_cascade(
     top: i16,
 ) {
     assert_eq!(position(controller), (x, base));
-    // An extra Up when already facing Up enters the downward current, which
-    // turns the player Down again. Contextual A needs the actual uphill facing.
+    // Contextual A requires the rider to face upstream.
     if controller
         .snapshot()
         .expect("cascade approach facing")
@@ -858,14 +857,12 @@ fn north_shore_controller_uses_native_waterfall_and_returns_without_state_rewrit
     for x in (20..25).rev() {
         water_step(&mut controller, GameButton::Left, (x, 72));
     }
-    // Facing may take a legal initial Surf step onto the lowest waterfall tile;
-    // the native contextual A/YES must still own the remaining ascent.
+    // Face upstream from the pool. Only contextual A/YES starts an ascent.
     controller
         .press(GameButton::Up)
         .expect("face native waterfall");
     settle_water(&mut controller);
-    let origin = position(&mut controller);
-    assert!([(20, 72), (20, 71)].contains(&origin));
+    assert_eq!(position(&mut controller), (20, 72));
     assert_eq!(collision(&runtime, &controller, (20, 70)), "WATERFALL");
     controller
         .press(GameButton::A)

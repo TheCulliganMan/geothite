@@ -364,6 +364,188 @@ fn canoe_controller_gift_fills_final_key_pocket_slot() {
 }
 
 #[test]
+#[ignore = "requires Headwaters in MN_BADGE_TRAILS_PACK"]
+fn canoe_controller_boundary_channels_and_river_landings() {
+    use super::authored_route_fixture::neighbors;
+    use super::winona;
+    use GameButton::{Down, Left, Right, Up};
+
+    let (root, runtime) = super::badge_trails::load();
+    let at_bank = |map: &str, bank| {
+        let mut c = super::overworld_explorer::field_fixture(&root, &runtime, map, bank)
+            .expect("admit the expedition before approaching its landing");
+        if quantity(&c, &runtime) == 0 {
+            assert!(
+                c.shell
+                    .shell
+                    .session_mut()
+                    .state_mut()
+                    .bag
+                    .add_item(&runtime.data().items[CANOE_ITEM], 1)
+                    .expect("owned canoe")
+            );
+        }
+        let state = c.shell.shell.session_mut().state_mut();
+        state
+            .flags
+            .set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F", true)
+            .expect("isolate the landing from encounters");
+        c
+    };
+    // Local walking squares. Follow the channel past both Granite blocks,
+    // turn around at Palisade and pass below the real Narrows bridge.
+    let paddle = |map: &str, start, end, legs: &[(GameButton, usize)]| {
+        let mut c = at_bank(map, start);
+        let mut at = start;
+        for &(key, count) in legs {
+            for _ in 0..count {
+                let (next, _) = neighbors(at)
+                    .into_iter()
+                    .find(|&(_, direction)| direction == key)
+                    .expect("paddle direction");
+                let terrain = match (map, next) {
+                    (_, p) if p == end => "FLOOR",
+                    ("MnR15C00R00", (42, 25 | 30)) => "BRIDGE_NS_RAIL",
+                    ("MnR15C00R00", (42, 26..=29)) => "BRIDGE_NS_DECK",
+                    _ => "WATER",
+                };
+                assert_eq!(
+                    collision(&runtime, &runtime.data().maps[map], next),
+                    Some(terrain),
+                    "{map} {next:?}"
+                );
+                winona::travel(&mut c, key, map, next);
+                c = match (map, next) {
+                    ("MnBoundarySafariC00R01", (36, 20)) => capture_banks(c, "palisade-launch"),
+                    ("MnBoundarySafariC01R00", (35, 34)) => {
+                        let loaded = continue_save(root.clone(), runtime.clone(), &mut c);
+                        capture_banks(loaded, "granite-channel")
+                    }
+                    ("MnR03C00R00", ROUTE_3_LAUNCH_WATER) => capture(c, "route3-bank.png"),
+                    ("MnR15C00R00", (42, 31)) => capture(c, "narrows-underpass.png"),
+                    _ => c,
+                };
+                let session = c.shell.shell.session();
+                let mode = session.overworld().player.mode;
+                let mounted = runtime.data().is_canoe_mounted(session.state(), map, mode);
+                assert_eq!(mounted, next != end, "{map} {next:?}");
+                let expected = if mounted {
+                    MovementMode::Surf
+                } else {
+                    MovementMode::Normal
+                };
+                assert_eq!(mode, expected);
+                at = next;
+            }
+        }
+        assert_eq!(at, end);
+        assert_eq!(quantity(&c, &runtime), 1);
+    };
+    paddle(
+        "MnBoundarySafariC00R01",
+        (36, 19),
+        (37, 19),
+        &[(Down, 3), (Right, 1), (Up, 3)],
+    );
+    paddle(
+        "MnBoundarySafariC01R00",
+        (33, 32),
+        (36, 35),
+        &[(Right, 2), (Down, 3), (Right, 1)],
+    );
+    paddle(
+        "MnR03C00R00",
+        ROUTE_3_BANK,
+        (17, 33),
+        &[(Right, 2), (Down, 1), (Left, 2)],
+    );
+    paddle("MnR15C00R00", (42, 23), (48, 32), &[(Down, 9), (Right, 6)]);
+
+    // The same bridge still carries walkers across both abutments.
+    let mut c = at_bank("MnR15C00R00", (37, 27));
+    for x in 38..=46 {
+        winona::travel(&mut c, Right, "MnR15C00R00", (x, 27));
+        if x == 42 {
+            c = capture(c, "narrows-deck.png");
+        }
+        assert_eq!(
+            c.shell.shell.session().overworld().player.mode,
+            MovementMode::Normal
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires Headwaters in MN_BADGE_TRAILS_PACK"]
+fn canoe_controller_confluence_buoys() {
+    use super::winona;
+    use GameButton::{Down, Left, Right, Up};
+
+    const MAP: &str = "MnMississippiConfluenceC01R00";
+    let (root, runtime) = super::badge_trails::load();
+    let map = &runtime.data().maps[MAP];
+    assert_eq!(collision(&runtime, map, (33, 14)), Some("FLOOR"));
+    let mut c = fixture(&root, &runtime, MAP, (33, 14));
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(
+        state
+            .bag
+            .add_item(&runtime.data().items[CANOE_ITEM], 1)
+            .expect("owned canoe")
+    );
+    state
+        .flags
+        .set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F", true)
+        .expect("isolate paddling from encounters");
+
+    // Each end of the buoy line shares a metatile with a navigable square.
+    for (key, next) in [
+        (Up, (33, 13)),
+        (Up, (33, 12)),
+        (Right, (34, 12)),
+        (Up, (34, 11)),
+        (Right, (35, 11)),
+        (Right, (36, 11)),
+        (Right, (37, 11)),
+        (Down, (37, 12)),
+        (Up, (37, 11)),
+        (Left, (36, 11)),
+        (Left, (35, 11)),
+        (Left, (34, 11)),
+        (Left, (33, 11)),
+        (Left, (32, 11)),
+        (Down, (32, 12)),
+        (Down, (32, 13)),
+    ] {
+        assert_eq!(collision(&runtime, map, next), Some("WATER"));
+        winona::travel(&mut c, key, MAP, next);
+        let blockage = match (key, next) {
+            (Right, (34, 12)) => Some((Right, (35, 12), "confluence-left")),
+            (Right, (36, 11)) => Some((Down, (36, 12), "confluence-channel")),
+            (Down, (37, 12)) => Some((Down, (37, 13), "confluence-right")),
+            _ => None,
+        };
+        if let Some((direction, buoy, image)) = blockage {
+            assert_eq!(collision(&runtime, map, buoy), Some("BUOY"));
+            press(&mut c, direction);
+            press(&mut c, direction);
+            winona::at(&mut c, MAP, next);
+            c = capture_banks(c, image);
+        }
+        let session = c.shell.shell.session();
+        assert!(runtime.data().is_canoe_mounted(
+            session.state(),
+            MAP,
+            session.overworld().player.mode
+        ));
+    }
+    assert_eq!(collision(&runtime, map, (32, 14)), Some("FLOOR"));
+    winona::travel(&mut c, Down, MAP, (32, 14));
+    assert_eq!(c.shell.shell.session().overworld().player.mode, MovementMode::Normal);
+    assert_eq!(quantity(&c, &runtime), 1);
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_CANOE_TEST_PACK"]
 fn canoe_controller_automatic_launch_portage_and_water_continue() {
     let (root, runtime) = load();
@@ -550,8 +732,21 @@ fn canoe_controller_paddling_triggers_wild_battle_and_capture() {
 
 // Compose the production 2D Sprite/Image outputs with the existing overworld audit
 // rasterizer. MinimalPlugins opens no window and requires no GPU adapter.
-fn capture(mut c: VisibleShellController, name: &str) -> VisibleShellController {
+fn capture(c: VisibleShellController, name: &str) -> VisibleShellController {
+    capture_at(c, name, None)
+}
+
+fn capture_banks(c: VisibleShellController, name: &str) -> VisibleShellController {
+    let c = capture_at(c, &format!("{name}-night.png"), Some(22));
+    capture_at(c, &format!("{name}.png"), Some(12))
+}
+
+fn capture_at(mut c: VisibleShellController, name: &str, hour: Option<u8>) -> VisibleShellController {
     use bevy::prelude::{Assets, Image, Mut};
+    use crystal_core::systems::time::GameDate;
+
+    use crate::bevy_shell::{NativeRtcSource, RuntimeRtcSample, mark_runtime_snapshot_dirty};
+
     let Some(directory) = std::env::var_os("CRYSTAL_CANOE_RENDER_DIR") else {
         return c;
     };
@@ -561,7 +756,23 @@ fn capture(mut c: VisibleShellController, name: &str) -> VisibleShellController 
         "{name}: {} at {:?}, facing {:?}",
         snapshot.overworld.map_name, snapshot.overworld.tile, snapshot.overworld.facing
     );
+    let date = GameDate::new(2000, 1, 1);
+    if let Some(hour) = hour {
+        c.shell
+            .shell
+            .update_clock_from_datetime(date, hour, 0, 0)
+            .expect("bank lighting");
+        mark_runtime_snapshot_dirty(&mut c.shell);
+    }
     let mut app = super::menu_render_test_app(c.shell);
+    if let Some(hour) = hour {
+        app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
+            date,
+            hour,
+            minute: 0,
+            second: 0,
+        }));
+    }
     app.update();
     app.update();
     let world = app.world_mut();

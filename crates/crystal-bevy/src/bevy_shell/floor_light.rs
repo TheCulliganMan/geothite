@@ -3,10 +3,12 @@
 //! Sample one movement square beyond the painted view so that a stationary
 //! edge has identical shading as the camera slides across a map connection.
 
+pub(super) mod shore;
+
 use super::{
     BattleTransitionTile, CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X,
     CLASSIC_SCROLL_TILES_Y, ResolvedRenderSource, building_pixels, resolved_render_source_at,
-    tileset_collision_tokens,
+    source_block_at, tileset_collision_tokens,
 };
 
 const WIDTH: usize = CLASSIC_SCROLL_TILES_X as usize;
@@ -21,6 +23,7 @@ enum Surface {
     Floor,
     Water,
     Solid,
+    Shoal,
 }
 
 fn surface(token: &str) -> Surface {
@@ -181,6 +184,7 @@ pub(super) fn paint(
     start_y: i16,
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
+    banks: &[Option<shore::Bank<'_>>],
 ) {
     let west = i32::from(start_x) - i32::from(CLASSIC_SCROLL_HALO_TILES);
     let north = i32::from(start_y) - i32::from(CLASSIC_SCROLL_HALO_TILES);
@@ -189,7 +193,25 @@ pub(super) fn paint(
         let x = (west.div_euclid(2) + (i % STRIDE) as i32 - 1) * 2;
         let y = (north.div_euclid(2) + (i / STRIDE) as i32 - 1) * 2;
         let (source, sx, sy) = resolved_render_source_at(sources, x, y);
-        *cell = sample(source, sx, sy);
+        *cell = if source.map.map_name.starts_with("Mn")
+            && matches!(source.map.attributes.environment.as_deref(), Some("TOWN" | "ROUTE" | "FOREST"))
+        {
+            // Resolve across connected rooms before sampling the actual
+            // border drawing. Buoys, falls and bridge lanes stay in the water.
+            let quadrant = (sy.rem_euclid(4) / 2 * 2 + sx.rem_euclid(4) / 2) as usize;
+            match tileset_collision_tokens(source.tileset, source_block_at(source, sx, sy))
+                .and_then(|row| row.get(quadrant))
+                .map(String::as_str)
+            {
+                Some("BUOY") => Surface::Shoal,
+                Some("TALL_GRASS") => Surface::Floor,
+                Some("UP_WALL" | "HOP_DOWN_RIGHT" | "HOP_RIGHT") => Surface::Solid,
+                Some(token) => surface(token),
+                None => Surface::Other,
+            }
+        } else {
+            sample(source, sx, sy)
+        };
         // The collision box extends into the negative space beside each
         // roof. A second shadow here would outline that invisible box.
         if *cell == Surface::Solid && buildings.shades_ground(sources, source, sx, sy) {
@@ -202,6 +224,18 @@ pub(super) fn paint(
         }
         let x = slot % WIDTH + west.rem_euclid(2) as usize;
         let y = slot / WIDTH + north.rem_euclid(2) as usize;
+        let i = (1 + y / 2) * STRIDE + 1 + x / 2;
+        if cells[i] == Surface::Shoal && let Some(shore) = banks[slot] {
+            let (_, sx, sy) = resolved_render_source_at(
+                sources,
+                west + (slot % WIDTH) as i32,
+                north + (slot / WIDTH) as i32,
+            );
+            let open = [i - STRIDE, i + 1, i + STRIDE, i - 1]
+                .map(|j| cells[j] == Surface::Water);
+            shore.shoal(data, slot, tile, open, [sx, sy]);
+            continue;
+        }
         if let Some(edge) = Edge::at(&cells, x, y) {
             let (source, sx, sy) = resolved_render_source_at(
                 sources,
@@ -215,6 +249,11 @@ pub(super) fn paint(
                 ))
             .then_some([sx, sy]);
             finish(data, slot, tile, edge, bank);
+            if let Some(shore) = banks[slot] {
+                let side = cells[if edge.west { i - 1 } else { i + 1 }];
+                let end = cells[if edge.north { i - STRIDE } else { i + STRIDE }];
+                shore.paint(data, slot, tile, edge, [side, end], [sx, sy]);
+            }
         }
     }
 }
