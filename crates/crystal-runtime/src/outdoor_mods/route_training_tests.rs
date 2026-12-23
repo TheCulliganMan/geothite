@@ -33,7 +33,9 @@ fn road_encounters_after_client_overlays() -> Result<()> {
     .enumerate()
     {
         let prefix = format!("MnR{:02}C", road + 1);
+        let cave_prefix = format!("MnR{:02}Cave", road + 1);
         let mut count = 0;
+        let mut underground = 0;
         for room in data.maps.values().filter(|m| m.id.starts_with(&prefix)) {
             let mut occupied = BTreeSet::new();
             for actor in &room.objects {
@@ -41,7 +43,11 @@ fn road_encounters_after_client_overlays() -> Result<()> {
                     occupied.insert([actor.x, actor.y]);
                     continue;
                 }
-                count += 1;
+                if room.id.starts_with(&cave_prefix) {
+                    underground += 1;
+                } else {
+                    count += 1;
+                }
                 let id = &actor.script;
                 let request = &room.trainer_scripts[id];
                 assert_eq!(&request.trainer_id, id);
@@ -75,6 +81,12 @@ fn road_encounters_after_client_overlays() -> Result<()> {
             }
         }
         assert_eq!(count, expected, "{prefix}");
+        let caves = match road + 1 {
+            1 | 12 | 20 => 1,
+            10 => 3,
+            _ => 0,
+        };
+        assert_eq!(underground, caves, "{cave_prefix}");
     }
     assert_eq!((walkers, spinners), (71, 33));
 

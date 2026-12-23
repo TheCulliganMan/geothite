@@ -727,6 +727,8 @@ fn copy_music_checkpoint(
     let before = fs::read(&previous)?;
     let expected = parent.load_save(&previous)?;
     assert!(expected.script_runtime.waiting_for_sound_effect);
+    let imported = crystal_runtime::read_runtime_save_import(&target, &before)?;
+    assert_eq!(imported, expected);
     assert!(crystal_runtime::prepare_runtime_save_slot(
         &target,
         &destination,
