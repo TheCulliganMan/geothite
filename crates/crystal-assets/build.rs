@@ -135,6 +135,7 @@ fn main() -> Result<()> {
         }
         questions.insert(map, room);
     }
+    fs::write(out.join("route_recruits.json"), serde_json::to_vec(&story["route_recruits"])?)?;
     fs::write(out.join("city_invitations.json"), serde_json::to_vec(&questions)?)?;
     let compile_talk = |name: &str, rooms: BTreeMap<String, Edits>| -> Result<()> {
         let mut compiled = BTreeMap::new();

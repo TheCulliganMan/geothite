@@ -23,6 +23,65 @@ includes two discoveries on the new walks.
 * St. Cloud uses brick and planting beds to distinguish the station and Gym.
 * Ely's snowy loop behind the clinic leads to a pool with a hidden Revive.
 
+### Road trainers
+
+The client installs the [new teams and dialogue](story.json) from
+`route_recruits` after the fixed approaches and Rose Walk, before the phone
+collects rematches. A template supplies class, sprite, battle music and AI.
+Each recruit has its own party, victory flag and four conversations. Keep
+the event order of returning trainers intact when adding someone.
+
+[Movement](routes/trainer-movement.json) uses local walking tiles. A line
+begins at its west or north endpoint. Clockwise loops start at the upper
+left corner. Travel is the distance to the opposite corner, excluding the
+starting tile. Reserve the entire perimeter, including turn stops. Sight
+follows the live facing, stops at obstructions and never crosses a map seam.
+Standing posts keep a fixed direction. The street invitation rules and
+the Fair remain separate.
+
+* Routes 1–4 keep the two bluff crossings and leave the young bug catcher
+  in the side grass. Rose Walk's four visitors share the crossing with Cole
+  and the original park trainer.
+* Routes 5–8 give the middle badges more experience through short teams.
+  The east fork on Pine Country trades fixed crossings for moving trainers.
+  The long detour around the mire still costs a substantial walk.
+* Routes 9–13 stagger the quarry, descent, landing, lighthouse and northern
+  bends. The shore's southern approach reaches Leif before Dale. The last
+  bend has room to slip past Greta while she's looking the other way.
+* Routes 14–20 cover the bridge approaches, prairie bends, portage trails
+  and lakeshore. Leave the southern meadow on Route 19 open and keep the
+  connecting gate free of trainers.
+
+#### First journey pacing
+
+These are design estimates for a healthy level 5 Medium Slow starter and
+a level 2 Medium Fast catch. The starter handles three of four knockouts
+and averages seven eighths of a trainer award. The reserve gets half.
+Use the short story and Gym sequence from `northstar_route_budget`, the
+first Capitol and beach student, the KINDLIT farm matchup and the Headwaters
+trip between badges seven and eight. Count the opening two road wins once.
+Apply the opening caps, journey teams and shore's diminishing awards. Omit
+extra wild training, moving challengers, rematches and repeat road visits.
+
+| Before | Road wins, direct / detour | Direct starter / reserve | Detour starter / reserve | Opposing peak |
+| --- | ---: | ---: | ---: | ---: |
+| Badge 1 | 2 / 2 | 10 / 6 | 10 / 6 | up to 10 |
+| Badge 2 | 5 / 3 | 14 / 9 | 13 / 9 | up to 14 |
+| Badge 3 | 8 / 5 | 19 / 14 | 19 / 13 | 22 |
+| Badge 4 | 11 / 6 | 22 / 16 | 21 / 16 | 24 |
+| Badge 5 | 15 / 10 | 26 / 20 | 25 / 19 | 30 |
+| Badge 6 | 19 / 11 | 29 / 22 | 28 / 21 | 32 |
+| Badge 7 | 28 / 15 | 35 / 28 | 33 / 25 | 38 |
+| Badge 8 | 38 / 22 | 42 / 33 | 39 / 31 | 42 |
+| Champion | 50 / 31 | 48 / 42 | 47 / 39 | 48 |
+
+The direct walk uses one shortest dry path across each road. The detour
+minimizes distinct fixed sightlines first and distance second, with moving
+trainers out of the way. Both assume open story gates and exclude water
+travel and ledge jumps. Timing, item use and fainted partners can change
+the result. Badges five through seven are the tightest stretch. Keep the
+extra battles there available before each Gym.
+
 ## Trails revision
 
 The [Trails drawing](routes/trails-v01.json) applies to the Lake Country v02

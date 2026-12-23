@@ -475,6 +475,7 @@ pub mod northstar_friend;
 mod northstar_friend_matchup;
 mod northstar_friend_reserves;
 mod npc_walks;
+mod route_training;
 mod safari_encounters;
 mod safari_fishing;
 mod safari_prompts;

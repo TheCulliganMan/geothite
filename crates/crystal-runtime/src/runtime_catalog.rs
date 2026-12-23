@@ -97,6 +97,9 @@ impl CrystalRuntime {
             if modpack.id().split('+').any(|part| part == "northstar-open-public-roads-v1") {
                 data.materialize_st_paul_fair_gate()?;
             }
+            if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::HEADWATERS) {
+                data.materialize_route_training()?;
+            }
             data.materialize_field_invitations()?;
         }
         data.materialize_cabin_guest(&mut runtime_files)?;
