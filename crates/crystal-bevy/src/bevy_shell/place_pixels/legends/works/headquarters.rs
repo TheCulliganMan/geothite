@@ -3,8 +3,8 @@
 
 mod stores;
 use super::{
-    AMBER, CORAL, DARK, GOLD, ICE, INK, IRON, LIGHT, MINT, Plan, RED, Room, SLATE, STEEL, TEAL,
-    WHITE,
+    AMBER, BLUE, CORAL, DARK, GOLD, ICE, INK, IRON, LIGHT, MINT, Plan, RED, Room, SLATE, STEEL,
+    TEAL, WHITE,
 };
 
 impl Plan<'_> {
@@ -86,11 +86,36 @@ impl Plan<'_> {
     }
 
     fn operations(&mut self) {
+        // The central cross aisle serves the phone bank and the two stairs.
+        self.lane(4, 16, 3, 4, 0x7198ab);
         self.lane(9, 10, 4, 10, 0x7198ab);
         self.lane(2, 14, 7, 2, 0x7198ab);
         self.lane(13, 14, 9, 2, 0x7198ab);
         self.lane(22, 16, 7, 4, 0x7198ab);
         self.lane(19, 3, 4, 4, 0x7198ab);
+        self.lane(4, 3, 4, 4, 0x7198ab);
+        for y in [227, 251] {
+            for x in (36..350).step_by(16) {
+                if !(142..208).contains(&x) && !(256..288).contains(&x) {
+                    self.rect(x, y, 9, 2, LIGHT);
+                }
+            }
+        }
+        // Trunk lines join the north wall switchboard to both listening
+        // desks. The return shutter and the pad landing remain clear.
+        self.conduit(48, 32, 96, true, CORAL);
+        self.conduit(156, 32, 96, true, ICE);
+        self.drain(80, 109, 56);
+        self.drain(158, 180, 36);
+        self.drain(158, 291, 36);
+        self.drain(52, 327, 72);
+        self.drain(371, 326, 72);
+        self.bay(342, 183, 84, 82, LIGHT);
+        self.conduit(397, 160, 32, true, ICE);
+        self.conduit(416, 124, 64, false, ICE);
+        self.conduit(288, 201, 64, false, ICE);
+        self.drain(307, 135, 52);
+        self.drain(429, 213, 40);
         self.badge(352, 8);
         self.rack(192, 32, 96);
         self.rack(256, 32, 192);
@@ -99,7 +124,29 @@ impl Plan<'_> {
         self.desk(32, 144, 64);
         self.screen(128, 128, 96, 22, MINT);
         self.desk(128, 144, 96);
+        // Two off-hook receivers and a row of live call lights.
+        for x in [60, 185] {
+            self.bevel(x - 2, 143, 30, 15, [STEEL, SLATE, DARK]);
+            self.rect(x + 2, 147, 19, 4, INK);
+            for u in [x, x + 16] {
+                self.bevel(u, 145, 8, 9, [BLUE, IRON, INK]);
+            }
+            for k in 0..4 {
+                self.rect(x + 3 + k * 5, 154, 3, 2, if k == 1 { MINT } else { CORAL });
+            }
+        }
         self.rack(384, 96, 64);
+        // The east cabinet records calls on two reels.
+        self.bevel(384, 96, 32, 30, [STEEL, IRON, DARK]);
+        for x in [393, 406] {
+            self.disc(x, 106, 7, INK);
+            self.disc(x, 106, 5, STEEL);
+            self.disc(x, 106, 3, IRON);
+            self.dot(x, 106, WHITE);
+        }
+        self.rect(393, 113, 14, 2, INK);
+        self.rect(389, 118, 21, 4, INK);
+        self.rect(390, 119, 12, 2, CORAL);
         // A bank of televisions shows where the seized calls are being
         // routed. Each monitor has its own signal and status lamp.
         self.bevel(352, 192, 64, 64, [LIGHT, IRON, INK]);

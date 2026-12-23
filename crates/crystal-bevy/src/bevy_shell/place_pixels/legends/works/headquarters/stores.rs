@@ -1,8 +1,8 @@
 //! Storage, workshops and the prisoner loading dock.
 
 use super::super::{
-    AMBER, BLUE, CORAL, DARK, GOLD, INK, IRON, LIGHT, MINT, Plan, RED, RUST, SLATE, STEEL, TEAL,
-    WHITE,
+    AMBER, BLUE, CORAL, DARK, GOLD, ICE, INK, IRON, LIGHT, MINT, Plan, RED, RUST, SLATE, STEEL,
+    TEAL, WHITE,
 };
 
 impl Plan<'_> {
@@ -129,6 +129,28 @@ impl Plan<'_> {
         self.lane(3, 7, 3, 7, 0xb2bbb5);
         self.lane(12, 14, 4, 7, 0xb2bbb5);
         self.lane(20, 15, 9, 5, 0xb2bbb5);
+        // The badge press takes its feed from the main pump bank. Keep
+        // both the press face and the shutter opening free of hoses.
+        self.bay(86, 118, 84, 52, GOLD);
+        self.conduit(160, 140, 64, false, AMBER);
+        self.conduit(399, 160, 32, true, ICE);
+        self.conduit(256, 110, 32, false, AMBER);
+        self.conduit(320, 265, 160, false, ICE);
+        self.drain(58, 186, 64);
+        self.drain(178, 230, 64);
+        self.drain(354, 230, 48);
+        self.drain(41, 324, 74);
+        self.drain(337, 323, 105);
+        self.bay(59, 218, 108, 76, LIGHT);
+        self.bay(377, 121, 46, 46, LIGHT);
+        // Spares hang on a wall rail above the press.
+        self.bevel(128, 7, 78, 24, [STEEL, SLATE, INK]);
+        self.rect(131, 10, 72, 5, DARK);
+        for (k, c) in [TEAL, RUST, TEAL].into_iter().enumerate() {
+            let x = 136 + k as i32 * 24;
+            self.pipe(x, 11, 16, true, c);
+            self.rect(x, 25, 12, 3, GOLD);
+        }
         self.badge(80, 8);
         for (x, y, w, h) in [
             (224, 32, 32, 64),
@@ -145,9 +167,11 @@ impl Plan<'_> {
                 }
             }
         }
-        for x in [160, 224, 288, 384, 448] {
+        for x in [160, 288, 448] {
             self.turbine(x, 192, AMBER);
         }
+        self.meter(224, 192, true);
+        self.meter(384, 192, false);
         for (x, y) in [(240, 58), (240, 159), (304, 245), (304, 316), (351, 209)] {
             self.valve(x, y);
         }
@@ -175,18 +199,71 @@ impl Plan<'_> {
     }
 
     pub(super) fn transfer(&mut self) {
+        self.lane(4, 5, 4, 5, 0x8395ab);
         self.lane(8, 6, 8, 4, 0x8395ab);
         self.lane(8, 12, 12, 6, 0x8395ab);
         self.lane(20, 3, 9, 3, 0x8395ab);
         self.lane(22, 16, 6, 4, 0x8395ab);
+        // Painted queue lines end at the booking counter. They're broken
+        // at each passage so they don't read like the cell dividers.
+        for y in [89, 111, 133] {
+            for x in [98, 143] {
+                self.rect(x, y, 31, 3, LIGHT);
+            }
+        }
+        self.bay(90, 55, 108, 33, GOLD);
+        self.drain(37, 74, 40);
+        self.drain(185, 131, 52);
+        self.conduit(288, 111, 64, false, CORAL);
+        self.conduit(416, 111, 64, false, CORAL);
+        self.bay(343, 89, 82, 46, LIGHT);
+        self.drain(336, 160, 96);
+        self.drain(374, 236, 76);
+        // Paired stop lines, pallet outlines and a recessed dock sill
+        // lead from the freight lift to the rolling door in the south wall.
+        for x in [153, 237] {
+            for y in (207..346).step_by(18) {
+                self.rect(x, y, 3, 11, GOLD);
+                self.rect(x + 4, y, 1, 11, SLATE);
+            }
+        }
+        for y in [231, 288] {
+            for x in [163, 207] {
+                self.bay(x, y, 28, 42, LIGHT);
+            }
+        }
+        self.drain(156, 336, 84);
+        self.bevel(142, 352, 112, 32, [STEEL, IRON, INK]);
+        for y in (357..383).step_by(5) {
+            self.rect(149, y, 97, 4, SLATE);
+            self.rect(149, y, 97, 1, STEEL);
+        }
+        self.stripes(146, 353, 103, 6, GOLD);
+        for x in [136, 250] {
+            self.bevel(x, 351, 10, 22, [STEEL, DARK, INK]);
+            self.rect(x + 3, 355, 4, 12, CORAL);
+        }
         self.badge(160, 8);
         self.desk(96, 64, 96);
+        self.bevel(98, 64, 24, 15, [STEEL, IRON, INK]);
+        self.rect(102, 67, 16, 6, INK);
+        self.rect(104, 69, 10, 2, MINT);
+        self.rect(169, 65, 19, 13, SLATE);
+        self.rect(168, 64, 17, 12, WHITE);
+        self.rect(170, 66, 13, 3, RED);
+        self.rect(170, 71, 9, 1, BLUE);
         self.grille(256, 32, 32, 64);
         self.grille(256, 128, 32, 64);
         self.grille(256, 192, 224, 32);
         self.grille(320, 224, 32, 32);
         self.grille(320, 288, 32, 64);
         self.grille(352, 96, 64, 32);
+        // Booking lamp and speaker fitted to the holding pen.
+        self.bevel(355, 99, 23, 26, [STEEL, IRON, DARK]);
+        self.rect(359, 102, 15, 5, CORAL);
+        for y in [110, 113, 116, 119] {
+            self.rect(360, y, 13, 2, INK);
+        }
         self.grille(160, 160, 64, 32);
         self.grille(64, 160, 64, 32);
         self.rect(164, 165, 18, 13, LIGHT);
