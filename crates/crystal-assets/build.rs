@@ -67,7 +67,11 @@ fn main() -> Result<()> {
         story["dialogue_overhaul"]["texts"]["MnRyansHouse"]["MN_RYANText"].clone();
     // The mill clinic is added at runtime, after the pack dialogue pass.
     let mill = story["mill_clinic_dialogue"]["MnMinneapolisMillPokecenter1F"].clone();
-    for (file, room) in [("ryan.json", cabin), ("mill_clinic.json", mill)] {
+    for (file, room) in [
+        ("ryan.json", cabin),
+        ("mill_clinic.json", mill),
+        ("mankato_valley.json", story["mankato_valley_dialogue"].clone()),
+    ] {
         let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =
             serde_json::from_value(room)?;
         let dialogue = lines

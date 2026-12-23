@@ -164,7 +164,7 @@ pub(super) fn project(
 
 // A few apartments reuse private split IDs at new addresses. Follow the
 // actual installed ID, never the drawing formerly at that coordinate.
-fn relocated(
+pub(super) fn relocated(
     art: &'static Collection,
     room: &Room,
     sheet: String,

@@ -12,6 +12,8 @@ use crate::GameDataSet;
 mod city_challenges;
 #[path = "glacier_home.rs"]
 mod glacier_home;
+#[path = "mankato_valley.rs"]
+pub(crate) mod mankato_valley;
 #[path = "minneapolis_streets.rs"]
 mod minneapolis_streets;
 #[path = "mill_clinic.rs"]
@@ -29,6 +31,7 @@ impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
         self.apply_minnesota_dialogue(include_bytes!(concat!(env!("OUT_DIR"), "/talk.json")))?;
         self.materialize_glacier_home()?;
+        self.materialize_mankato_valley()?;
         self.materialize_mill_clinic()?;
         self.materialize_minneapolis_streets()?;
         self.materialize_st_paul_streets()?;

@@ -4,7 +4,9 @@
 use anyhow::{Context, Result};
 
 use super::{Collection, Palette, PublicRoom, Room, Tile, drawings};
+use crate::minnesota_talk::mankato_valley::interiors;
 
+mod mankato;
 mod shop;
 
 /// Matching furniture and floor cells in row-major order at movement resolution.
@@ -438,6 +440,8 @@ pub fn resolve(
         plan.project(art, map, foyer)
     } else if super::headquarters(map) {
         super::hq::project(art, map, tileset, width, blocks)
+    } else if let Some(template) = interiors::template(map, blocks) {
+        mankato::project(art, map, template, tileset, width, blocks)?
     } else if let Some(room) = art.rooms.get(map) {
         super::homes::project(art, room, map, tileset, width, blocks)?.map(|(room, _)| room)
     } else if let Some(room) = art.foyer(map) {
