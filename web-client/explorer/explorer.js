@@ -189,8 +189,8 @@ function entrances(exits) {
 
 function point(place, index, tiles = []) {
   const exit = Boolean(place.dir);
-  const destination = maps.find(m => m.id === place.to);
-  const name = place.name ?? destination?.name ?? place.to ?? 'Unresolved connection';
+  const destination = !place.dynamic && maps.find(m => m.id === place.to);
+  const name = place.dynamic ? 'Floor selected in game' : place.name ?? destination?.name ?? place.to ?? 'Unresolved connection';
   const label = exit ? arrows[place.dir] : String(index + 1);
   const action = destination ? 'a' : exit ? 'span' : 'button';
   const row = element(action, 'row' + (exit ? ' exit' : ''));
@@ -272,6 +272,19 @@ function displayActors() {
   else layer.src = guideAsset(snapshot.file);
 }
 
+function returnExit(previous) {
+  const exits = map.exits.filter(e => !e.dynamic && e.to !== map.id &&
+    Number.isFinite(e.toX) && Number.isFinite(e.toY));
+  const outside = exits.filter(e => maps.some(m => m.id === e.to && !m.generatedRoom));
+  const candidates = outside.length ? outside : exits;
+  const adjacent = candidates.filter(e => e.to === previous?.id);
+  const options = adjacent.length ? adjacent : candidates;
+  const first = options[0];
+  // Only offer an unambiguous landing. Multi-exit rooms retain their individual pins.
+  return options.every(e => e.to === first.to && e.toX === first.toX && e.toY === first.toY)
+    ? first : undefined;
+}
+
 function openView() {
   clearTimeout(saveTimer);
   const params = new URLSearchParams(currentRoute());
@@ -285,9 +298,19 @@ function openView() {
     byId('audit-world').checked = false;
   }
   const back = byId('back');
-  const previousView = trail.at(-1)?.map;
-  back.hidden = !previousView;
-  if (previousView) back.title = 'Back to ' + previousView.name;
+  const previous = trail.at(-1);
+  const exit = map.generatedRoom && returnExit(previous?.map);
+  const target = map.generatedRoom ? maps.find(m => m.id === exit?.to) : previous?.map;
+  back.hidden = !target;
+  back.title = target ? (exit ? 'Exit to ' : 'Back to ') + target.name : '';
+  back.setAttribute('aria-label', back.title);
+  back.onclick = () => {
+    if (exit) return changeAudit(exit.to, '', {x:exit.toX, y:exit.toY});
+    if (!previous) return;
+    updateHistory(previous.hash,true);
+    openView();
+    stage.focus({preventScroll:true});
+  };
   period = params.get('time') === 'night' ? 'night' : 'day';
   markers = params.get('pins') !== 'off';
   people = params.get('actors') !== 'off';
@@ -427,13 +450,6 @@ function controls() {
     chapter.value=choice;
     const params = new URLSearchParams(link(id).slice(1)); params.set('chapter', choice);
     updateHistory('#' + params, true); openView();
-  };
-  byId('back').onclick = () => {
-    const target = trail.at(-1);
-    if (!target) return;
-    updateHistory(target.hash,true);
-    openView();
-    stage.focus({preventScroll:true});
   };
   byId('actors').onclick = () => {
     people = !people;

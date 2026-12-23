@@ -112,6 +112,16 @@ async function checkGuide(page,record) {
     await guide.locator('#stops [aria-current][data-map="'+city+'"]').waitFor();
     assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(6)).get('map'), city);
   }
+  for (const [room,x,y] of [['room-mnnorthshorepieshop',31,84], ['room-mnr11splitrocklighthouse',51,100]]) {
+    await guide.locator('#browse').click();
+    await guide.locator('#groups a[data-map="'+room+'"]').click();
+    const exit = guide.locator('#back[title="Exit to Route 11"]');
+    await exit.click();
+    const route = new URLSearchParams(new URL(page.url()).hash.slice(6));
+    assert.equal(route.get('map'),'route-11');
+    assert.equal(Number(route.get('x')),x+.5);
+    assert.equal(Number(route.get('y')),y+.5);
+  }
   await guide.locator('#browse').click();
   const routes = guide.locator('#groups a[data-map^="route-"]');
   assert.equal(await routes.count(), 20);

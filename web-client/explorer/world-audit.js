@@ -30,6 +30,21 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   }
   const byView = new Map(maps.map(m => [m.id,m]));
   if (data.schema !== 1 || !Array.isArray(data.maps) || data.maps.some(room => !byView.has(room.view))) throw new Error('Incomplete world audit');
+  // The manifest locates pins. Only the matching audited source tile identifies
+  // the physical return warp, especially for multiple buildings on one route.
+  for (const room of data.maps) {
+    const view = byView.get(room.view);
+    if (!view.generatedRoom) continue;
+    for (const door of room.doors || []) {
+      const exit = view.exits.find(e => e.x === door.x && e.y === door.y && e.to === door.toView);
+      if (!exit) continue;
+      if (door.dynamic) exit.dynamic = true;
+      else if (Number.isFinite(door.toX) && Number.isFinite(door.toY)) {
+        exit.toX = door.toX;
+        exit.toY = door.toY;
+      }
+    }
+  }
   const rooms = new Map(data.maps.map(m => [m.id,m]));
   const title = id => byView.get(id)?.name || id;
   const flagIndex = data.flags || {};
