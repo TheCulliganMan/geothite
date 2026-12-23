@@ -22,6 +22,8 @@ mod minneapolis_streets;
 mod mill_clinic;
 #[path = "prairie_gift.rs"]
 mod prairie_gift;
+#[path = "st_cloud_neighborhoods.rs"]
+mod st_cloud_neighborhoods;
 #[path = "st_paul_fair_gate.rs"]
 mod st_paul_fair_gate;
 #[path = "st_paul_streets.rs"]
@@ -37,6 +39,7 @@ impl GameDataSet {
         self.materialize_league_lobby()?;
         self.materialize_mill_clinic()?;
         self.materialize_minneapolis_streets()?;
+        self.materialize_st_cloud_neighborhoods()?;
         self.materialize_st_paul_streets()?;
         self.materialize_prairie_gift()?;
         self.materialize_rose_walk()?;

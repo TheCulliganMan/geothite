@@ -459,6 +459,9 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
+    if let Some(plan) = super::st_cloud::plan(map) {
+        return plan.project(art, tileset, width, blocks);
+    }
     let mut interior = if let Some(plan) = art.minneapolis.get(map)
         && plan.fits(tileset, width, blocks)
     {

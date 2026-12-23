@@ -24,6 +24,7 @@ mod scenery;
 mod services;
 mod signs;
 mod south_bank;
+mod st_cloud;
 mod st_paul;
 mod storefronts;
 mod streets;
@@ -238,9 +239,11 @@ fn render(
             sprite.service_yard();
         }
         let saint_paul = street.is_some_and(|s| s.map.map_name == "MnStPaul");
+        let saint_cloud = street.is_some_and(|s| s.map.map_name == "MnStCloud");
         if !(city && sprite.city_block())
             && !(saint_paul && (sprite.st_paul() || sprite.south_bank()))
             && !(street.is_some_and(|s| s.map.map_name == "MnMankato") && sprite.mankato())
+            && !(saint_cloud && sprite.st_cloud())
             && !sprite.service()
             && !sprite.landmark()
         {

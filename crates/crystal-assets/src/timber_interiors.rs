@@ -17,6 +17,7 @@ mod mill_rooms;
 mod minneapolis;
 mod projection;
 mod saint_paul;
+pub(crate) mod st_cloud;
 pub use homes::open_residential_aisles;
 pub use hq::headquarters;
 pub use projection::{Cell, Glyph, Interior, resolve};
@@ -233,6 +234,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/duluth-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/mill-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/st-cloud.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
         ] {
             let public: PublicRooms = serde_json::from_str(plan)?;

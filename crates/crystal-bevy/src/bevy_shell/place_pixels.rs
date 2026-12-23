@@ -13,6 +13,7 @@ mod coverage;
 pub(super) mod legends;
 mod residences;
 mod spoon;
+mod st_cloud;
 mod stairs;
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
@@ -85,6 +86,9 @@ pub(super) fn paint(
             continue;
         }
         spoon::paint(source, col, row, data, tiles);
+        if source.map.map_name == "MnStCloud" {
+            st_cloud::paint(source, col, row, data, tiles);
+        }
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
         // The classic furniture plans already include complete rugs and

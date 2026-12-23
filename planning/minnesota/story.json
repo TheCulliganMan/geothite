@@ -633,6 +633,89 @@
       ]
     }
   },
+  "st_cloud_neighborhoods": {
+    "MN_SC_LIBRARIANText": [
+      ["One book fits in", "a bike basket."],
+      ["I know because", "I tried two."],
+      ["The river got", "the other one."]
+    ],
+    "MN_SC_GEOLOGY_MAJORText": [
+      ["BANKWING knows", "DIG."],
+      ["When it dives, I", "switch to a flier!"]
+    ],
+    "MN_SC_QUARRY_BOOKText": [
+      ["GRANITE CITY"],
+      ["The old quarries", "filled with rain."],
+      ["Kids swim where", "we once cut rock."]
+    ],
+    "MN_SC_FLATMATEText": [
+      ["My roommate took", "my good pencil."],
+      ["Look at the tip.", "It's PINK."]
+    ],
+    "MN_SC_SKETCHERText": [
+      ["I drew the bridge", "at sunset."],
+      ["I need a longer", "pink pencil."]
+    ],
+    "MN_SC_SKETCHBOOKText": [
+      ["Seven sketches of", "the same bridge."],
+      ["Each one has a", "little more sky."]
+    ],
+    "MN_SC_ENGRAVERText": [
+      ["I draw each name", "backwards first."],
+      ["Then I press it", "onto the stone."]
+    ],
+    "MN_SC_APPRENTICEText": [
+      ["I get to carve", "the date!"],
+      ["What year is it?"]
+    ],
+    "MN_SC_STONE_SAMPLEText": [
+      ["One slab. Half of", "it's polished."],
+      ["Your face shows", "up on one side!"]
+    ],
+    "MN_SC_BAKERText": [
+      ["Fresh rolls!", "Mind the hot pan."]
+    ],
+    "MN_SC_CAFE_GUESTText": [
+      ["I came for the", "river view."],
+      ["I'm on my third", "CARDAMOM BUN."]
+    ],
+    "MN_SC_PASTRY_CASEText": [
+      ["A BUTTER ROLL", "shaped like a"],
+      ["train! Each wheel", "is a berry."]
+    ],
+    "MN_SC_NIGHT_PORTERText": [
+      ["I work nights at", "the station."],
+      ["My alarm clock?", "The dinner train!"]
+    ],
+    "MN_SC_DUTY_BOARDText": [
+      ["First trip to a", "town? Stop in at"],
+      ["its station to", "ride back later."]
+    ],
+    "MN_SC_CARVERText": [
+      ["I made a little", "granite step."],
+      ["Now my kid can", "reach the sink."]
+    ],
+    "MN_SC_CARVERS_KIDText": [
+      ["I can wash dishes", "all by myself!"],
+      ["...Wait a minute."]
+    ],
+    "MN_SC_LETTER_BENCHText": [
+      ["A row of tiny", "stone letters."],
+      ["They spell MOM."]
+    ],
+    "MN_SC_BRIDGE_TENDERText": [
+      ["I tap the rails", "with a wrench."],
+      ["Hear a clunk?", "Loose bolt."]
+    ],
+    "MN_SC_TENDERS_KIDText": [
+      ["Dad knows every", "bolt by sound."],
+      ["I know his steps", "on the porch."]
+    ],
+    "MN_SC_BRIDGE_BOOKText": [
+      ["A child's song."],
+      ["Ting, ting, clunk!", "Tighten that one!"]
+    ]
+  },
   "mill_clinic_dialogue": {
     "MnMinneapolisMillPokecenter1F": {
       "MN_MP_MILLWRIGHTText": [
