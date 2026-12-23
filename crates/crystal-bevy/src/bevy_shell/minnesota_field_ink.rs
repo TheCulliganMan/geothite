@@ -7,6 +7,7 @@ mod cascade;
 mod cave_mouth;
 mod countryside;
 mod crossing;
+mod city_trees;
 mod dockyard;
 mod fairgrounds;
 mod fishing;

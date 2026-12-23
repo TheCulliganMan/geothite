@@ -70,6 +70,30 @@ impl<'a> Streets<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let (x, y) = (tx.div_euclid(2), ty.div_euclid(2));
+        // Replace the inherited spherical foliage and the outer masonry
+        // frame with the same forest art as Rose Walk. The northern rail
+        // bed, Fair gate, and shoreline bluff remain their actual surfaces.
+        let wall = self.field.cell(x, y) == Some("WALL");
+        let rim = (x < 2 || x >= 78 || y >= 66) && y >= 2;
+        // The raised curve sweeps over several otherwise solid foliage
+        // squares. Leave its actual backing in place at the bend.
+        let rail_curve = (x >= 72 && y < 4) || (x >= 76 && y < 6) || (x >= 78 && y < 8);
+        let by_water = [(x - 2, y), (x + 2, y), (x, y - 2), (x, y + 2)]
+            .into_iter()
+            .any(|(a, b)| {
+                self.field
+                    .cell(a, b)
+                    .is_some_and(|role| role.starts_with("WATER"))
+            });
+        if wall
+            && !self.field.reserved(x, y)
+            && !matches!((x, y), (24..=33, 0..=3))
+            && !rail_curve
+            && (block == 0x0f || (block == 0x13 && rim && !by_water))
+        {
+            super::city_trees::draw(tile, [tx, ty], self.light);
+            return true;
+        }
         let Some(finish) = self.finish(x, y, block) else {
             return false;
         };
