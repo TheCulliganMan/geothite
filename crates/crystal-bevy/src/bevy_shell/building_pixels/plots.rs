@@ -524,7 +524,11 @@ pub(super) fn build(
         "MnMaraisCedarApproach" => add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
         "MnR19C00R01" => add(24, 10, 4, 2, 8, 9, Kind::Pavilion, -1, 32),
         "MnStateFairgrounds" => {
-            add(0, 20, 4, 6, 5, 5, Kind::GiantWheel, -1, 96);
+            // The actual midway wheel occupies the wooded northwest corner,
+            // facing the midway walkway. Its entire footprint is already wall.
+            // Keep the path and Grandstand door clear rather than cutting off
+            // half the ride at the map boundary.
+            add(2, 4, 8, 10, 5, 5, Kind::GiantWheel, -1, 160);
             add(54, 8, 32, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
             add(36, 60, 12, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
             add(52, 60, 14, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);

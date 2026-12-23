@@ -266,29 +266,40 @@ impl Sprite {
         self.motif(4, 5, &icon, color);
         self.lantern(w - 8, 4);
         self.courses(0, 20, w, &[LINE, IVORY[4], CEDAR[3], CEDAR[1], LINE]);
-        // Split the front cloth into stitched, pointed swags.
+        // Real food sellers, games and agricultural displays have different
+        // fronts. Keep the vendor-visible aperture and the authentic counter
+        // footprint, changing only the artwork on the existing solid lip.
         for i in 0..w / 16 {
-            let p = goods(i / 8).0;
+            let (p, symbol, _) = goods(i / 8);
+            let food = [BREAD, CORN, LEMON, BOTTLE, APPLE, JAR].contains(&symbol);
+            let garden = [LEAF, BLOOM, THREAD, KIT].contains(&symbol);
             for dx in 0..16i32 {
                 let col = i * 16 + dx;
                 let d = (dx - 7).abs();
-                let hem = if self.seed.is_multiple_of(3) {
-                    30 - (dx % 8 - 3).abs() / 3
+                let (hem, accent) = if w == 64 && food {
+                    (
+                        31 - (dx % 8 - 3).abs() / 2,
+                        if dx / 4 % 2 == 0 { IVORY } else { p },
+                    )
+                } else if w == 64 && garden {
+                    (
+                        29 + (dx % 8 == 0) as i32,
+                        if dx % 8 == 0 { IVORY } else { p },
+                    )
                 } else {
-                    31 - d / 2
+                    (31 - d / 2, p)
                 };
-                self.rect(col, 24, 1, hem - 24, p[if dx < 8 { 2 } else { 1 }]);
-                self.rect(col, 24, 1, hem - 26, p[if dx < 8 { 3 } else { 2 }]);
-                self.dot(col, hem - 2, GOLD);
+                self.rect(col, 24, 1, hem - 24, accent[if dx < 8 { 2 } else { 1 }]);
+                self.rect(col, 24, 1, hem - 26, accent[if dx < 8 { 3 } else { 2 }]);
+                self.dot(col, hem - 2, if garden { accent[4] } else { GOLD });
                 self.dot(col, hem, LINE);
-                if d <= 1 {
+                if !food && !garden && d <= 1 {
                     self.dot(col, 25, LIGHT | LIT);
                 }
-                if self.seed.is_multiple_of(3) && dx / 4 % 2 == 0 {
-                    self.rect(col, 24, 1, hem - 26, IVORY[3]);
-                }
             }
-            self.dot(i * 16, 26, GOLD | LIT);
+            if ![LEAF, BLOOM, THREAD, KIT].contains(&symbol) {
+                self.dot(i * 16, 26, GOLD | LIT);
+            }
         }
         self.depth = PORCH;
         // Rest the wares on the front lip. The vendor owns every pixel
@@ -372,7 +383,10 @@ impl Sprite {
                 self.fair_marquee(w / 2, "MIDWAY", LAKE, &RIBBON, SUN);
             }
             _ => {
-                for (i, name) in ["FOOD", "CORN", "LEMON", "TREATS"].into_iter().enumerate() {
+                for (i, name) in ["BAKERY", "CORN", "LEMONADE", "JAM"]
+                    .into_iter()
+                    .enumerate()
+                {
                     let left = i as i32 * w / 4;
                     let span = w / 4;
                     let (cloth, mark, colors) = exhibition(w, i as i32);
