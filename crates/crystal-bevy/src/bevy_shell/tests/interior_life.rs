@@ -192,6 +192,23 @@ pub(super) fn walk_with_encounters(
     let name = snapshot.overworld.map_name;
     let m = &r.data().maps[&name];
     let start = at(c);
+    // The coach and gardener leave their authored tiles while the controller
+    // walks between doors. Route around the actual assigned errand lanes.
+    let mut occupied: BTreeSet<_> = m.objects.iter().map(|o| (o.x as i16, o.y as i16)).collect();
+    if name == "MnMankato" {
+        for actor in &c.shell.shell.session().overworld().objects {
+            let (x, y) = (actor.x as i16, actor.y as i16);
+            match actor.script.as_str() {
+                "MN_MK_GARDENER" => {
+                    occupied.extend((0..actor.move_range_y as i16).map(|step| (x, y + step)));
+                }
+                "MN_MK_COACH" => {
+                    occupied.extend((0..actor.move_range_x as i16).map(|step| (x + step, y)));
+                }
+                _ => {}
+            }
+        }
+    }
     let mut prev = BTreeMap::new();
     let mut seen = BTreeSet::from([start]);
     let mut queue = VecDeque::from([start]);
@@ -205,7 +222,7 @@ pub(super) fn walk_with_encounters(
             (p.0, p.1 - 1),
             (p.0, p.1 + 1),
         ] {
-            if seen.contains(&q) || m.objects.iter().any(|o| (o.x as i16, o.y as i16) == q) {
+            if seen.contains(&q) || occupied.contains(&q) {
                 continue;
             }
             let Some(k) = collision(r, m, q) else {
