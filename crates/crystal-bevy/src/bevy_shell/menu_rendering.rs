@@ -6658,6 +6658,7 @@ fn render_playfield(
             .collect();
         let mut field_slots = Vec::new();
         let mut field_priority = Vec::new();
+        let mut banks = Vec::new();
 
         // Keep the map layer as one retained sprite instead of 360 independent
         // Bevy entities.  The old per-tile entity churn was the dominant cost on
@@ -6846,6 +6847,20 @@ fn render_playfield(
                     bridge_viewport_tiles.push(bridge);
 
                     if let Some((art, classic)) = sheet {
+                        let mut source_tile_index = source_tile_index;
+                        let bank = floor_light::shore::resolve(
+                            source, art, [source_x, source_y], block, source_tile_index,
+                        );
+                        if let Some(bank) = bank
+                            && source_tile_index != floor_light::shore::WATER
+                            && let Some(water) = art.tile_handle_at_frame(
+                                bank.water, sub_x, sub_y, runtime_shell.lcd_animation_frame, false,
+                            )
+                        {
+                            source_tile_index = floor_light::shore::WATER;
+                            tile_handle = water;
+                        }
+                        banks.push(bank);
                         let mut tile = match art.rooms.classic_drawing(source, source_x, source_y) {
                             Some((drawing, overhang)) => {
                                 tile_handle = drawing.texture.clone();
@@ -7189,7 +7204,7 @@ fn render_playfield(
                 }
                 floor_light::paint(
                     &render_sources, &rendered.building_pixels, start_x, start_y, data,
-                    &mut transition_tiles,
+                    &mut transition_tiles, &banks,
                 );
                 let mut surface = minnesota_field_ink::Surface::new(
                     map, tileset, [start_x, start_y], effective_time_of_day, &rendered.building_pixels,

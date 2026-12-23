@@ -17,10 +17,12 @@ const FOREST: &str =
     include_str!("../../../planning/minnesota/revisions/scenery-v01/landscapes.json");
 const BASE: &str = "MnBoundaryWaters";
 const PINE: &str = "MnBoundarySafariC00R00";
+const PALISADE: &str = "MnBoundarySafariC00R01";
 const REED: &str = "MnBoundarySafariC00R02";
 const GRANITE: &str = "MnBoundarySafariC01R00";
 const QUIET: &str = "MnBoundarySafariC01R01";
 const RETURN: &str = "MnBoundarySafariC01R02";
+const SHORE: [u16; 8] = [0x35, 0x54, 0x55, 0x58, 0x59, 0x76, 0x79, 0x7a];
 
 fn meadow(map: &mut MapModule, rows: &[String]) -> Result<()> {
     let w = usize::from(map.attributes.width);
@@ -50,14 +52,58 @@ fn meadow(map: &mut MapModule, rows: &[String]) -> Result<()> {
         }
     }
 
-    // Recut the banks after adding the waterways. Never exchange the buoy,
-    // the end of the pier, or a connection for a decorative water block.
-    let water = |b: u16| matches!(b, 0x35 | 0x54 | 0x55 | 0x58 | 0x59 | 0x76 | 0x79 | 0x7a);
-    let wet: Vec<_> = map.blocks.iter().map(|&b| water(b) || b == 0x3a).collect();
+    Ok(())
+}
+
+fn water_blocks(pack: &CompiledGamePack) -> Result<BTreeSet<u16>> {
+    let bank = pack
+        .data
+        .tilesets
+        .get(BANK)
+        .context("missing preserve bank")?;
+    let mut lake = BTreeSet::new();
+    for (key, row) in &bank.collision {
+        if row.len() == 4
+            && row
+                .iter()
+                .all(|cell| matches!(cell.as_str(), "WATER" | "BUOY"))
+        {
+            lake.insert(u16::from_str_radix(key, 16)?);
+        }
+    }
+    for id in SHORE.into_iter().chain([0x80]) {
+        let row = bank
+            .collision
+            .get(&format!("{id:02x}"))
+            .context("missing shore")?;
+        ensure!(row == &["WATER"; 4], "unsafe lake substitution for {id:02x}");
+    }
+    Ok(lake)
+}
+
+enum Refit {
+    Lake,
+    Channels,
+}
+
+fn fit_banks(map: &mut MapModule, lake: &BTreeSet<u16>, scope: Refit) {
+    let w = usize::from(map.attributes.width);
+    let h = usize::from(map.attributes.height);
+    // Open channels, buoy lines and decorated water continue the same lake.
+    let wet: Vec<_> = map.blocks.iter().map(|id| lake.contains(id)).collect();
     for y in 1..h - 1 {
         for x in 1..w - 1 {
             let i = y * w + x;
-            if !water(map.blocks[i]) {
+            let block = map.blocks[i];
+            // The Palisade launch and Granite channel used the wooden
+            // underside of a pier as open water. Keep actual piers intact.
+            let channel = block == 0x80
+                && matches!(
+                    (map.id.as_str(), x, y),
+                    (PALISADE, 18, 10) | (GRANITE, 17, 16..=17)
+                );
+            let bank = matches!(scope, Refit::Lake) && SHORE.contains(&block);
+            if !channel && !bank {
                 continue;
             }
             map.blocks[i] = match (wet[i - w], wet[i - 1], wet[i + 1]) {
@@ -70,6 +116,24 @@ fn meadow(map: &mut MapModule, rows: &[String]) -> Result<()> {
                 _ if !wet[i - w + 1] => 0x7a,
                 _ => 0x35,
             };
+        }
+    }
+}
+
+/// Headwaters inherits the preserve without the Four Calls expansion.
+/// Refit only the open channels, retaining all other artwork and map IDs.
+pub(crate) fn restore_channels(pack: &mut CompiledGamePack) -> Result<()> {
+    let lake = water_blocks(pack)?;
+    for name in [PALISADE, GRANITE] {
+        let source = pack.data.maps.get(name).context(name)?;
+        ensure!(
+            source.attributes.tileset_name == BANK && source.script_block_changes.is_empty(),
+            "unexpected channel terrain in {name}"
+        );
+        let mut map = source.clone();
+        fit_banks(&mut map, &lake, Refit::Channels);
+        if map.blocks != source.blocks {
+            authored_town_publication::replace(pack, map)?;
         }
     }
     Ok(())
@@ -203,13 +267,14 @@ pub(crate) fn install(pack: &mut CompiledGamePack) -> Result<()> {
         maps.len() == 7 && plan.len() == 7,
         "unexpected users of the preserve atlas"
     );
-    let mut keep = BTreeSet::from([
-        0, 1, 2, 3, 4, 5, 0x35, 0x3f, 0x54, 0x55, 0x58, 0x59, 0x76, 0x79, 0x7a,
-    ]);
+    let lake = water_blocks(pack)?;
+    let mut keep = BTreeSet::from([0, 1, 2, 3, 4, 5, 0x3f]);
+    keep.extend(SHORE);
     for map in &mut maps {
         keep.extend(map.blocks.iter().copied());
         keep.insert(u16::from(map.attributes.border_block));
         meadow(map, plan.get(&map.id).context("unmapped outdoor bank")?)?;
+        fit_banks(map, &lake, Refit::Lake);
     }
     let home = maps
         .iter()

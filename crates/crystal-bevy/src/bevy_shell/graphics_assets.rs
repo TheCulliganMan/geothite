@@ -3391,19 +3391,9 @@ fn selected_field_pack_item_label(
     }
 }
 
-/// The ordinary compositor and speculative destination use identical source
-/// and foreground selection, including finite-map borders and animation art.
-fn source_tile_art(
-    source: &ResolvedRenderSource<'_>,
-    art: &TilesetArt,
-    x: i32,
-    y: i32,
-    frame: u64,
-    restless: bool,
-) -> Result<(u16, usize, usize, u8, Handle<Image>, bool, bool)> {
-    let sub_x = x.rem_euclid(4) as usize;
-    let sub_y = y.rem_euclid(4) as usize;
-    let block = if x >= 0 && y >= 0 && x < source.width && y < source.height {
+// Contact light and the tile compositor must see the same finite-map border.
+fn source_block_at(source: &ResolvedRenderSource<'_>, x: i32, y: i32) -> u16 {
+    if x >= 0 && y >= 0 && x < source.width && y < source.height {
         source.map.blocks[y as usize / 4 * source.map.attributes.width as usize + x as usize / 4]
     } else {
         inland_winter_render::forest_border_block(
@@ -3424,7 +3414,22 @@ fn source_tile_art(
                 y,
             )
         })
-    };
+    }
+}
+
+/// The ordinary compositor and speculative destination use identical source
+/// and foreground selection, including finite-map borders and animation art.
+fn source_tile_art(
+    source: &ResolvedRenderSource<'_>,
+    art: &TilesetArt,
+    x: i32,
+    y: i32,
+    frame: u64,
+    restless: bool,
+) -> Result<(u16, usize, usize, u8, Handle<Image>, bool, bool)> {
+    let sub_x = x.rem_euclid(4) as usize;
+    let sub_y = y.rem_euclid(4) as usize;
+    let block = source_block_at(source, x, y);
     let index = *art
         .metatile_layout
         .get(block as usize * 16 + sub_y * 4 + sub_x)

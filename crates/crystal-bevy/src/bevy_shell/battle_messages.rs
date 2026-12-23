@@ -3732,6 +3732,31 @@ fn use_visible_surf(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
     Ok(())
 }
 
+// A held Up at the foot of a cascade would enter its downward current,
+// leaving the rider facing away when they press A. Keep the first turn,
+// voluntary descent and all forced movement on the ordinary input path.
+fn hold_at_waterfall(shell: &BevyRuntimeShell, buttons: &mut Vec<GameButton>) {
+    use crystal_core::world::collision::{permissions, sample_collision};
+
+    if !buttons.contains(&GameButton::Up) {
+        return;
+    }
+    let world = shell.shell.session().overworld();
+    if world.player.facing != Direction::Up
+        || !matches!(world.player.mode, MovementMode::Surf | MovementMode::SurfPika)
+        || !world.map.name.starts_with("Mn")
+    {
+        return;
+    }
+    let at = |tile| sample_collision(&world.map, &world.tileset, tile).map(|c| c.permission);
+    let here = world.player.tile;
+    if at(here) == Some(permissions::WATER)
+        && at(here.moved(Direction::Up)) == Some(permissions::WATERFALL)
+    {
+        buttons.retain(|&button| button != GameButton::Up);
+    }
+}
+
 fn execute_visible_contextual_field_move(runtime_shell: &mut BevyRuntimeShell) -> Result<bool> {
     if runtime_shell.visible_waterfall_animation.is_some() {
         return Ok(false);

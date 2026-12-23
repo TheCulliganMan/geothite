@@ -754,3 +754,6 @@ mod minnesota_fruit_groves;
 
 #[path = "frozen_water.rs"]
 mod frozen_water;
+
+#[path = "installed_waterfall.rs"]
+mod installed_waterfall;

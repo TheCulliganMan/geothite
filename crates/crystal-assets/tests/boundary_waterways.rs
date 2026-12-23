@@ -146,6 +146,20 @@ fn the_eastern_channel_connects_all_four_camps_and_the_return_landing() {
     let tiles = cells(&pack);
     assert_eq!(clockwise(&pack, &tiles), (8577, 7139, 309));
 
+    // All three channels were already navigable with the old pier drawing.
+    // Reachability alone misses a span of timber floating across the lake.
+    for (name, x, y) in [
+        ("MnBoundarySafariC00R01", 18, 10),
+        ("MnBoundarySafariC01R00", 17, 16),
+        ("MnBoundarySafariC01R00", 17, 17),
+    ] {
+        let map = &pack.data().maps[name];
+        let id = map.blocks[y * usize::from(map.attributes.width) + x];
+        let bank = &pack.data().tilesets[&map.attributes.tileset_name];
+        assert_ne!(id, 0x80, "pier fascia at {name} ({x},{y})");
+        assert_eq!(bank.collision[&format!("{id:02x}")], ["WATER"; 4]);
+    }
+
     if let Some(path) = std::env::var_os("CRYSTAL_BOUNDARY_BASE") {
         let original = read_verified_compiled_game_pack(path).expect("original pack");
         let old = cells(&original);

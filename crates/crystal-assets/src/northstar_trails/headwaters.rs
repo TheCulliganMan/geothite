@@ -7,6 +7,7 @@ use anyhow::{Context, Result, ensure};
 
 use super::{Access, Stroke, layout, revision};
 use crate::minnesota_runtime_policy::POSTGAME_STARTERS;
+use crate::northstar_echoes_art::boundary_shore;
 use crate::{
     CompiledGamePack, LoadedCompiledGamePack, authored_town_publication, northstar_friend,
     northstar_journey_revision, northstar_postgame_starters,
@@ -75,5 +76,5 @@ fn install(pack: &mut CompiledGamePack) -> Result<()> {
         }
         authored_town_publication::replace(pack, map)?;
     }
-    Ok(())
+    boundary_shore::restore_channels(pack)
 }

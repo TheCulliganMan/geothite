@@ -156,7 +156,7 @@ fn export_maps() -> Result<()> {
                 );
             }
             write_png(&path, canvas)?;
-            eprintln!("{file} {} × {}", width * STEP, height * STEP);
+            eprintln!("{file} {} Ã— {}", width * STEP, height * STEP);
             entry[period] = json!({"file": file, "sha256": digest(&path)?});
             entry["actors"][period] = layer.publish(&out, &slug, period)?;
         }
@@ -342,7 +342,7 @@ impl Section {
             "stale dimensions for {name}"
         );
         let mut canvas = RgbaImage::new((width * STEP) as u32, (height * STEP) as u32);
-        // Fullscreen retains 58 × 57 walk tiles. Take disjoint interiors of
+        // Fullscreen retains 58 Ã— 57 walk tiles. Take disjoint interiors of
         // overlapping windows so roof and canopy footprints have a margin.
         let cols = (width + 31) / 32;
         let rows = (height + 31) / 32;
@@ -385,41 +385,14 @@ impl Section {
     }
 }
 
-fn frame(
+/// Enter through the gate when a field fixture needs an active expedition.
+pub(super) fn field_fixture(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
     name: &str,
-    at: TilePosition,
-    hour: u8,
-    actors: Option<(&Section, &mut actors::Layer)>,
-) -> Result<(RgbaImage, i32, i32)> {
-    // Boot on a valid square or connection, including on water-only sections.
-    // Reposition only this disposable fixture before its first presentation.
-    let map = &runtime.data().maps[name];
-    let cols = i16::try_from(map.attributes.width * 2)?;
-    let rows = i16::try_from(map.attributes.height * 2)?;
-    let points = (0..rows).flat_map(|y| (0..cols).map(move |x| (x, y)));
-    let start = points
-        .clone()
-        .find(|&p| {
-            interior_life::collision(runtime, map, p) == Some("FLOOR")
-                && !map.objects.iter().any(|o| (o.x as i16, o.y as i16) == p)
-                && !map.events.warps.iter().any(|w| (w.x as i16,w.y as i16)==p)
-                && !map.events.coord_events.iter().any(|e| (e.x as i16,e.y as i16)==p)
-        })
-        .or_else(|| {
-            points.into_iter().find(|&(x, y)| {
-                (x == 0 || y == 0 || x == cols - 1 || y == rows - 1)
-                    && runtime
-                        .data()
-                        .overworld_session(name, TilePosition::new(x, y), 0)
-                        .is_ok()
-            })
-        })
-        .or_else(|| (0..rows).flat_map(|y|(0..cols).map(move |x|(x,y)))
-            .find(|&(x,y)| runtime.data().overworld_session(name, TilePosition::new(x,y),0).is_ok()))
-        .with_context(|| format!("no camera anchor on {name}"))?;
-    let mut fixture = if let Some(zone) = runtime
+    start: (i16, i16),
+) -> Result<crate::bevy_shell::VisibleShellController> {
+    Ok(if let Some(zone) = runtime
         .data()
         .safari_zone
         .as_ref()
@@ -455,10 +428,48 @@ fn frame(
             SpawnMemoryUpdate::Preserve,
             &music,
         )?;
+        mark_runtime_snapshot_dirty(&mut c.shell);
         c
     } else {
         interior_life::fixture_at_tile(root, runtime, name, start)
-    };
+    })
+}
+
+fn frame(
+    root: &AssetRoot,
+    runtime: &CrystalRuntime,
+    name: &str,
+    at: TilePosition,
+    hour: u8,
+    actors: Option<(&Section, &mut actors::Layer)>,
+) -> Result<(RgbaImage, i32, i32)> {
+    // Boot on a valid square or connection, including on water-only sections.
+    // Reposition only this disposable fixture before its first presentation.
+    let map = &runtime.data().maps[name];
+    let cols = i16::try_from(map.attributes.width * 2)?;
+    let rows = i16::try_from(map.attributes.height * 2)?;
+    let points = (0..rows).flat_map(|y| (0..cols).map(move |x| (x, y)));
+    let start = points
+        .clone()
+        .find(|&p| {
+            interior_life::collision(runtime, map, p) == Some("FLOOR")
+                && !map.objects.iter().any(|o| (o.x as i16, o.y as i16) == p)
+                && !map.events.warps.iter().any(|w| (w.x as i16,w.y as i16)==p)
+                && !map.events.coord_events.iter().any(|e| (e.x as i16,e.y as i16)==p)
+        })
+        .or_else(|| {
+            points.into_iter().find(|&(x, y)| {
+                (x == 0 || y == 0 || x == cols - 1 || y == rows - 1)
+                    && runtime
+                        .data()
+                        .overworld_session(name, TilePosition::new(x, y), 0)
+                        .is_ok()
+            })
+        })
+        .or_else(|| (0..rows).flat_map(|y|(0..cols).map(move |x|(x,y)))
+            .find(|&(x,y)| runtime.data().overworld_session(name, TilePosition::new(x,y),0).is_ok()))
+        .with_context(|| format!("no camera anchor on {name}"))?;
+    let mut fixture = field_fixture(root, runtime, name, start)?;
     fixture
         .shell
         .shell

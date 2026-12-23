@@ -8526,6 +8526,7 @@ fn apply_visible_shell_smoke_frame(
             });
         }
     }
+    hold_at_waterfall(runtime_shell, &mut overworld_buttons);
     let overworld_a = overworld_buttons.contains(&GameButton::A);
     // An idle overworld frame still polls the joypad, even when no moving
     // NPC is loaded. Otherwise the A that opened a dialogue remains held

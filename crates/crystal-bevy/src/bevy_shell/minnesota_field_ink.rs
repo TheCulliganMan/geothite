@@ -47,6 +47,15 @@ use super::{
 
 type Color = [u8; 3];
 
+/// Shore fragments share the snow shelf's clock lighting. Thaw maps
+/// retain the exposed stone from their own sheet.
+pub(super) fn winter_rock(bank: &str, time: &str) -> Option<Palette> {
+    if !seasonal_palette::is_winter(bank) || bank.ends_with("_thaw") {
+        return None;
+    }
+    Some(landscape::Light::for_time(time)?.illuminate(winter::ROCK))
+}
+
 // These are the shared native RGB555 banks after expansion. Match whole
 // ramps, so a private tree, sign or cliff that borrows the same palette slot
 // keeps its own art.
