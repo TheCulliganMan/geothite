@@ -81,7 +81,7 @@ async function fixture(t) {
   await copyFile(join(root,'web-client/explorer/guide.js'),join(folder,'web-client/explorer/guide.js'));
   await writeFile(join(folder,'package.json'),JSON.stringify({type:'module'}));
   const verifierPath = join(tools, 'northstar-release.mjs');
-  for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths'])
+  for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths','stage-northstar-minimum','stage-northstar-progress','stage-northstar-rooms'])
     await copyFile(join(import.meta.dirname,name+'.mjs'),join(tools,name+'.mjs'));
   await writeFile(join(tools, 'northstar-release.json'), JSON.stringify(plan));
   const key = t.mock.method(crypto, 'createPublicKey', () => publicKey);
@@ -218,10 +218,10 @@ test('staged 2D site, signed downloads and prior archive must agree byte for byt
       await writeFile(path, original);
     }
   };
-  await replace(join(site, result.binary), 'mixed game', /Bundle digest mismatch for crystal-bevy/);
+  await replace(join(site, result.binary), 'mixed game', /Wrong player engine digest/);
   const homepage = await readFile(join(site, 'index.html'), 'utf8');
   await replace(join(site, 'index.html'), homepage.replace('?v=' + release.desktop.version, ''), /versioned installer link/);
-  await replace(join(site, result.audio), 'mixed synth', /Bundle digest mismatch for crystal-audio/);
+  await replace(join(site, result.audio), 'mixed synth', /Wrong player audio digest/);
   await replace(process.env.CRYSTAL_SOURCE_PACK, 'other', /Wrong source pack/);
   await replace(process.env.CRYSTAL_HOSTED_PACK, 'other', /Wrong hosted pack/);
   await replace(join(site, 'downloads/SHA256SUMS.txt'), 'other', /Wrong desktop checksum list/);

@@ -153,6 +153,7 @@ fn gym_walk_breaker_fronts_report_the_guard_and_save_both_bridges() {
 fn choose_fan(c: &mut VisibleShellController, west: bool) {
     face_and_read(c, GameButton::Up);
     for _ in 0..12 {
+        c.wait_frames(128).expect("print fan prompt");
         let s = c.snapshot().expect("airworks screen");
         if let Some(menu) = s.ui.menu.filter(|m| m.window_open) {
             let choices =
@@ -175,6 +176,16 @@ fn choose_fan(c: &mut VisibleShellController, west: bool) {
                 usize::from(west)
             );
             press(c, GameButton::A);
+            // The installed prompt has several pages. Advance only those
+            // pages, leaving the result on screen for the caller to check.
+            for _ in 0..6 {
+                c.wait_frames(128).expect("print fan response");
+                let ui = c.snapshot().expect("fan selection").ui;
+                if !ui.text.as_ref().is_some_and(|t| t.label.ends_with("RoutingPrompt")) {
+                    break;
+                }
+                press(c, GameButton::A);
+            }
             return;
         }
         assert!(s.ui.text_window_open, "the dial must show its relay prompt");
@@ -203,7 +214,7 @@ fn gym_walk_airworks_guide_leaves_the_south_dial_free_through_continue() {
     expect_page(
         &mut c,
         &format!("{console}EASTSuccessText"),
-        "Both fans: EAST.\nFollow the arrows.",
+        "Both fans blow\neast.",
     );
     for (x, y) in [(4, 5), (5, 5), (4, 1), (5, 1)] {
         assert_eq!(
@@ -219,7 +230,7 @@ fn gym_walk_airworks_guide_leaves_the_south_dial_free_through_continue() {
     expect_page(
         &mut c,
         &format!("{console}WESTSuccessText"),
-        "Both fans: WEST.\nFollow the arrows.",
+        "Both fans blow\nwest.",
     );
     assert!(!event(&c, "EVENT_MN_GYM_5_V2_RELAY_EAST"));
     // Returning on the upper fan still leaves Hallen's match outstanding.
