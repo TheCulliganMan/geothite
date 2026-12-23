@@ -130,6 +130,33 @@ impl Cell {
         })
     }
 
+    /// Narrow edge of a walkable floor in the classic cutaway view.
+    /// A solid post can use the same drawing, so callers check collision first.
+    pub fn walkable_border(self) -> Option<[Glyph; 4]> {
+        let (west, east, south) = match self.name {
+            "oakWest" | "oakWestShade" | "galleryWest" | "galleryWestShade" => (true, false, false),
+            "oakEast" | "oakEastShade" | "galleryEast" | "galleryEastShade" => (false, true, false),
+            "oakWestCorner" | "galleryWestCorner" => (true, false, true),
+            "oakEastCorner" | "galleryEastCorner" => (false, true, true),
+            "joistsSW" | "joistsSE" | "hallRail" => (false, false, true),
+            _ => return None,
+        };
+        Some(std::array::from_fn(|i| Glyph {
+            colors: self.palette[usize::from(self.name.starts_with("oak") || self.name.starts_with("joists"))],
+            indices: std::array::from_fn(|p| {
+                let x = i % 2 * 8 + p % 8;
+                let y = i / 2 * 8 + p / 8;
+                if west && x == 0 || east && x == 15 || south && y == 15 {
+                    3
+                } else if west && x == 1 || east && x == 14 || south && y == 14 || y == 7 {
+                    2
+                } else {
+                    1
+                }
+            }),
+        }))
+    }
+
     /// The bottom two glyphs when furniture overlaps this cell in classic view.
     /// Index zero leaves actors visible. The 3D view uses the bare floor
     /// and the actual height of the neighbouring furniture instead.
@@ -454,6 +481,9 @@ pub fn resolve(
         None
     };
     super::saint_paul::furnish(art, map, tileset, width, blocks, &mut interior)?;
+    super::duluth_rooms::furnish(art, map, tileset, width, blocks, &mut interior)?;
+    super::mill_rooms::furnish(art, map, tileset, width, blocks, &mut interior)?;
+    super::field_rooms::furnish(art, map, tileset, width, blocks, &mut interior)?;
     if let Some(room) = &mut interior
         && (room.sheet.is_some() || map == "MnWinonaHome1F")
     {

@@ -6,7 +6,10 @@ use anyhow::{Context, Result};
 use super::{Collection, Interior};
 
 enum Display {
-    Goods([&'static str; 3]),
+    Goods {
+        counter: [&'static str; 6],
+        front: [&'static str; 6],
+    },
     FlowerBench,
     CoffeeBar,
 }
@@ -35,38 +38,81 @@ pub(super) fn furnish(
     if width == 8 && blocks.len() == 32 {
         // Each Exchange floor has different departments and its own stair pair.
         // Group the packed, freestanding shelf columns by trade.
-        let (aisles, stock): (&[usize], _) = match map {
-            "MnStPaulLowertownExchange" => {
-                (&[2, 4], ["galleryfolders", "paper", "ledger", "sideboard"])
-            }
-            "MnStPaulLowertownExchange2F" => (
-                &[3, 7],
-                [
-                    "dispensaryBlue",
-                    "deskBoxes",
-                    "dispensaryRed",
-                    "walnutDrawers",
-                ],
-            ),
-            "MnStPaulLowertownExchange3F" => (
-                &[1, 5, 9],
-                ["displaygear", "travelChest", "displayboots", "sideboard"],
-            ),
+        let columns: &[(usize, [&str; 4])] = match map {
+            "MnStPaulLowertownExchange" => &[
+                (
+                    2,
+                    [
+                        "capitalSchedule",
+                        "capitalBinders",
+                        "capitalBinders",
+                        "capitalDrawer",
+                    ],
+                ),
+                (
+                    4,
+                    [
+                        "capitalBinders",
+                        "capitalBinders",
+                        "capitalDrawer",
+                        "capitalDrawer",
+                    ],
+                ),
+            ],
+            "MnStPaulLowertownExchange2F" => &[
+                (
+                    3,
+                    [
+                        "dispensaryBlue",
+                        "deskBoxes",
+                        "dispensaryRed",
+                        "walnutDrawers",
+                    ],
+                ),
+                (
+                    7,
+                    [
+                        "dispensaryRed",
+                        "deskBoxes",
+                        "dispensaryBlue",
+                        "walnutDrawers",
+                    ],
+                ),
+            ],
+            "MnStPaulLowertownExchange3F" => &[
+                (
+                    1,
+                    ["displaygear", "capitalBag", "capitalBag", "capitalDrawer"],
+                ),
+                (
+                    5,
+                    [
+                        "displayboots",
+                        "capitalBoot",
+                        "capitalBoot",
+                        "capitalDrawer",
+                    ],
+                ),
+                (
+                    9,
+                    [
+                        "displaymap",
+                        "capitalBinders",
+                        "capitalBinders",
+                        "capitalDrawer",
+                    ],
+                ),
+            ],
             _ => return Ok(()),
         };
-        for (i, &x) in aisles.iter().enumerate() {
-            let mut goods = stock;
-            if i == 1 {
-                goods.swap(0, 2);
-                if map != "MnStPaulLowertownExchange2F" {
-                    goods[1] = "gallerylanternShelf";
-                }
-            } else if i == 2 {
-                goods.swap(1, 2);
-                goods[0] = "displaymap";
-            }
-            for (dy, name) in goods.into_iter().enumerate() {
-                set(x, 4 + dy, name, "timberPrint")?;
+        for &(x, stock) in columns {
+            for (dy, name) in stock.into_iter().enumerate() {
+                let palette = if name.starts_with("capital") {
+                    "capitalOak"
+                } else {
+                    "timberPrint"
+                };
+                set(x, 4 + dy, name, palette)?;
             }
         }
         if map != "MnStPaulLowertownExchange" {
@@ -86,31 +132,150 @@ pub(super) fn furnish(
         "MnStPaulLowertownCafe" => ("studyShelfTea", Display::CoffeeBar),
         "MnStPaulFairBerrySnack" => (
             "studyStrawberry",
-            Display::Goods(["storeHarvest", "storePreserves", "storeFlasks"]),
+            Display::Goods {
+                counter: [
+                    "storeHarvest",
+                    "storeClear",
+                    "storePreserves",
+                    "storeFlasks",
+                    "storeClear",
+                    "storeSprig",
+                ],
+                front: [
+                    "capitalJarsL",
+                    "capitalJarsR",
+                    "capitalDrawersL",
+                    "capitalDrawersR",
+                    "capitalBunsL",
+                    "capitalBunsR",
+                ],
+            },
         ),
         "MnStPaulFairFestivalMail" => (
             "studyLetterSeal",
-            Display::Goods(["storeLetters", "storeWriting", "storePack"]),
+            Display::Goods {
+                counter: [
+                    "storeLetters",
+                    "storeClear",
+                    "capitalScaleL",
+                    "capitalScaleR",
+                    "storeWriting",
+                    "storePack",
+                ],
+                front: [
+                    "capitalPostL",
+                    "capitalPostR",
+                    "capitalDrawersL",
+                    "capitalDrawersR",
+                    "capitalFilesL",
+                    "capitalFilesR",
+                ],
+            },
         ),
         "MnStPaulFairFoodHall" => (
             "studyPicnicBasket",
-            Display::Goods(["storeBread", "storeHarvest", "storeFlasks"]),
+            Display::Goods {
+                counter: [
+                    "storeBread",
+                    "storeClear",
+                    "capitalSoupL",
+                    "capitalSoupR",
+                    "storeHarvest",
+                    "storeFlasks",
+                ],
+                front: [
+                    "cafeStool",
+                    "cafeApron",
+                    "capitalDrawersL",
+                    "capitalDrawersR",
+                    "cafeStool",
+                    "cafeApron",
+                ],
+            },
         ),
         "MnStPaulLowertownCrafts" => (
             "studySpoolThread",
-            Display::Goods(["storeRolls", "storeChest", "storePack"]),
+            Display::Goods {
+                counter: [
+                    "storeRolls",
+                    "storeClear",
+                    "capitalKnitL",
+                    "capitalKnitR",
+                    "storeClear",
+                    "storePack",
+                ],
+                front: [
+                    "capitalTextilesL",
+                    "capitalTextilesR",
+                    "capitalDrawersL",
+                    "capitalDrawersR",
+                    "capitalCoatsL",
+                    "capitalCoatsR",
+                ],
+            },
         ),
         "MnStPaulMart" => (
             "studyCabinetKey",
-            Display::Goods(["storePack", "storeFlasks", "storeChest"]),
+            Display::Goods {
+                counter: [
+                    "storePack",
+                    "storeClear",
+                    "storeFlasks",
+                    "storeChest",
+                    "storeClear",
+                    "storeSprig",
+                ],
+                front: [
+                    "marketBaseL",
+                    "marketBaseR",
+                    "marketBaseL",
+                    "marketBaseR",
+                    "marketBaseL",
+                    "marketBaseR",
+                ],
+            },
         ),
         "MnStPaulRiversideSupplies" => (
             "studyHarborSloop",
-            Display::Goods(["storeLantern", "storePack", "storeRolls"]),
+            Display::Goods {
+                counter: [
+                    "storeLantern",
+                    "storePack",
+                    "capitalCanoeL",
+                    "capitalCanoeR",
+                    "storeClear",
+                    "storeRolls",
+                ],
+                front: [
+                    "capitalKitsL",
+                    "capitalKitsR",
+                    "capitalDrawersL",
+                    "capitalDrawersR",
+                    "capitalCoatsL",
+                    "capitalCoatsR",
+                ],
+            },
         ),
         "MnStPaulWestSeventhBakery" => (
             "studyBakersLoaf",
-            Display::Goods(["storeBread", "storePreserves", "storeBread"]),
+            Display::Goods {
+                counter: [
+                    "storeBread",
+                    "storeClear",
+                    "storePreserves",
+                    "storeBread",
+                    "storeClear",
+                    "storeSprig",
+                ],
+                front: [
+                    "capitalLoafL",
+                    "capitalLoafR",
+                    "capitalDrawersL",
+                    "capitalDrawersR",
+                    "capitalLoafL",
+                    "capitalLoafR",
+                ],
+            },
         ),
         _ => return Ok(()),
     };
@@ -197,14 +362,24 @@ pub(super) fn furnish(
                 set(x + 1, 5, "cafeApron", "marketOak")?;
             }
         }
-        Display::Goods([a, b, c]) => {
-            let stock = [a, "storeClear", b, c, "storeClear", "storeSprig"];
-            for (i, name) in stock.into_iter().enumerate() {
-                set(4 + i, 4, name, "generalStore")?;
+        Display::Goods { counter, front } => {
+            for (dy, shelf) in [counter, front].into_iter().enumerate() {
+                for (i, name) in shelf.into_iter().enumerate() {
+                    let finish = if name.starts_with("capital") {
+                        "capitalOak"
+                    } else if name.starts_with("cafe") {
+                        "marketOak"
+                    } else if dy == 1 {
+                        "timberOrchard"
+                    } else {
+                        "generalStore"
+                    };
+                    set(4 + i, 4 + dy, name, finish)?;
+                }
             }
-            for x in [4, 6, 8] {
-                set(x, 5, "marketBaseL", "timberOrchard")?;
-                set(x + 1, 5, "marketBaseR", "timberOrchard")?;
+            if map != "MnStPaulMart" {
+                set(11, 6, "capitalDrawer", "capitalOak")?;
+                set(11, 7, "capitalDrawer", "capitalOak")?;
             }
         }
     }

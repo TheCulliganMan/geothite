@@ -87,20 +87,22 @@ pub(super) fn paint(
         spoon::paint(source, col, row, data, tiles);
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
-        // In the compact classic rooms these prints straddled the new
-        // rugs or the front wall. The modeled floors keep their inlays.
-        if matches!(
-            source.map.map_name.as_str(),
-            "MnStPaulStreetGardenHouse"
-                | "MnIcemythServicePassage"
-                | "MnStPaulSouthLandingInn"
-                | "MnStPaulFairAgricultureHall"
-                | "MnStPaulTransitHeritageHouse"
-                | "MnStPaulFairCraftHouse"
-                | "MnStPaulCapitolLibrary"
-                | "MnStPaulCapitolHall"
-                | "MnStPaulUnionDepot"
-        ) || source.map.attributes.tileset_name.starts_with("mn_shop_stpaul")
+        // The classic furniture plans already include complete rugs and
+        // thresholds. A second print clipped by collision leaves fragments.
+        let name = source.map.map_name.as_str();
+        if name == "MnIcemythServicePassage"
+            || name.starts_with("Mn")
+                && (matches!(source.map.attributes.environment.as_deref(), Some("INDOOR" | "GATE"))
+                    || name.ends_with("Lighthouse"))
+                && !name.ends_with("Gym")
+                && !name.starts_with("MnIce")
+                && !matches!(
+                    name,
+                    "MnLeagueLobby" | "MnRyansHouse" | "MnMinneapolisDispatchOffice"
+                        | "MnMinneapolisBattleClub" | "MnMothlightLodge" | "MnMothlightLoft"
+                        | "MnMankatoPrairieLab" | "MnBrainerdRangerStation"
+                        | "MnMinneapolisGrainExchange"
+                )
         {
             continue;
         }

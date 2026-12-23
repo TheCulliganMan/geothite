@@ -274,10 +274,17 @@ impl Room {
                     (std::array::from_fn(|q| cache(q, glyphs[q], edge)), edge)
                 };
                 let classic = cell.classic();
-                let (flat, edge) = draw(classic.glyphs(), &classic_plank);
+                // Some homes expanded into their old cutaway walls. On an
+                // open square the trim belongs at the perimeter of the floor,
+                // outside the feet. Never flatten a wall, door or furnishing.
+                let border = tileset_collision_tokens(source.tileset, original)
+                    .and_then(|tokens| tokens.get((y % 2) * 2 + x % 2))
+                    .filter(|kind| kind.as_str() == "FLOOR")
+                    .and_then(|_| classic.walkable_border());
+                let (flat, edge) = draw(border.unwrap_or_else(|| classic.glyphs()), &classic_plank);
                 let base = if cell.classic_only() {
                     None
-                } else if cell.has_finish() || plank != classic_plank {
+                } else if cell.has_finish() || border.is_some() || plank != classic_plank {
                     Some(draw(cell.glyphs(), &plank).0)
                 } else {
                     Some(flat)
@@ -340,12 +347,13 @@ pub(super) fn prepare(
         let map = source.map;
         if !map.map_name.starts_with("Mn")
             || source.art_key.time_of_day == "dark"
-            || !(map.attributes.environment.as_deref() == Some("INDOOR")
+            || !(matches!(map.attributes.environment.as_deref(), Some("INDOOR" | "GATE"))
                 || (map.attributes.environment.as_deref() == Some("DUNGEON")
                     && (timber_interiors::headquarters(&map.map_name)
                         || matches!(
                             map.map_name.as_str(),
                             "MnMinneapolisFoundryMuseum" | "MnMinneapolisBattleClub"
+                                | "MnGrandMaraisLighthouse" | "MnR11SplitRockLighthouse"
                         ))))
         {
             continue;
