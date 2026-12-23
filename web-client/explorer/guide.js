@@ -43,7 +43,7 @@ const requirement = p => {
 };
 
 // Gate 5 joins the Fair plaza. Take its East Gate for Route 5.
-const legs = [
+export const legs = [
   ['winona', 'route-1', 'rochester'],
   ['rochester', 'route-2', 'mankato'],
   ['mankato', 'route-3', 'minneapolis'],

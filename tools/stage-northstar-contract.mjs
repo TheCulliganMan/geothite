@@ -38,6 +38,8 @@ const itemTypes={
   triggers:record({id:string,kind:string}),encounters:record({id:string,method:string}),
   paths:record({from:string,to:string,shortest:{type:['object','null']},bypass:{type:['object','string','null']}}),
   entries:record({room:string,map:string,kind:string}),exits:record({room:string,map:string,kind:string}),
+  crossings:record({id:string,from:string,to:string,evidence:string}),
+  layouts:record({left:string,right:string,actors:list({type:"object"})}),
   lists:record({id:string,url}),watch:record({id:string,notes:list(string)}),patterns:record({style:string}),duplicates:record({text:string}),
   search:record({term:string,rooms:list(string)}),quests:record({key:string,room:string,script:string,action:string})
 };
@@ -65,7 +67,8 @@ export const contract={
     scripts:'Context references actor and trigger IDs, including all possible callers. Order follows map object order and branch discovery, then unlinked scripts. Steps within each script follow runtime command order. at is the compiled position. Predicate means nearest indexed result, not a simulated flag value. Unknown results and dynamic doors have no guaranteed outcome. Check room events and quest reads/writes before asserting a gate is open.',
     encounters:'Base grass/water and field slots, zones, swarms, scripted battles. Zone bounds are inclusive local tiles. No inferred odds or guarantee of encounter. Fishing, specials, player state and random rolls are outside these tables.',
     teams:'authored is the catalog. members are runtime low/high endpoints with a level 1 or 100 Kindlit. Starter variants and leader rematches have distinct kinds. field lists phone tiers. Neither endpoint predicts a particular save.',
-    review:'Heuristics for review, not findings. Duplicate counts include shared standard scripts. Compare chapters and actual speakers. Difficulty deltas compare highest first-team endpoints in guide order, not required XP.'
+    minimum:'A directed walking witness minimizing distinct new defeat flags, then inputs. Jump landings use grid.jumps [x,y,toX,toY]. Arrival is not a step. Single-ready party unless withPartner is present for the two-ready case. Counts cover initial sight only. No route-wide or story guarantee. Conditional means scripts or actor state need review. Null means unresolved.',
+    review:'Compare first field teams, gym objectives and first League scripts in badge order. Return, optional, invitation and rematch teams are separate. A level delta is not required XP. Layout candidates use same-size movement masks and doors, plus non-service actor positions, roles and lines.'
   },
   'x-examples':[
     {question:'Who gives the canoe?',key:'item-CANOE',resource:'/guide/v1/quests.json',follow:'reward to room and matching events, then context to npcs'},

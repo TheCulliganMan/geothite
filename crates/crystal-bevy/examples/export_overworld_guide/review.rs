@@ -8,9 +8,13 @@ use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 use crystal_assets::{GameDataSet, northstar_friend};
-use crystal_core::world::collision::{PlayerTraversalState, can_enter_tile, sample_collision};
+use crystal_core::world::collision::{
+    PlayerTraversalState, can_enter_tile, can_jump_ledge, sample_collision,
+};
 use crystal_core::world::map::{Direction, TilePosition};
-use crystal_core::world::movement::{PlayerMovementState, StepOptions, StepOutcome, attempt_step};
+use crystal_core::world::movement::{
+    LedgeJumpOutcome, PlayerMovementState, StepOptions, StepOutcome, attempt_ledge_jump, attempt_step,
+};
 use crystal_core::world::session::{
     OverworldSession, connection_for_tile_checked, object_event_initial_facing,
 };
@@ -31,6 +35,7 @@ fn room(data: &GameDataSet, name: &str) -> Result<Value> {
     let height = i16::try_from(module.attributes.height * 2)?;
     let mut rows = Vec::new();
     let mut seams = Vec::new();
+    let mut jumps = Vec::new();
     let mut legend = BTreeMap::new();
     let options = StepOptions {
         force_step_after_turn: true,
@@ -53,6 +58,16 @@ fn room(data: &GameDataSet, name: &str) -> Result<Value> {
                 mask = 16;
                 for (i, dir) in DIRECTIONS.into_iter().enumerate() {
                     let mut player = PlayerMovementState::new(tile);
+                    // Input checks ledges before normal steps. The skipped tile
+                    // cannot trigger sight, occupancy or a walk-over event.
+                    if can_jump_ledge(&map, &tileset, tile, dir, options.stride_tiles) {
+                        if let LedgeJumpOutcome::Jumped { to, .. } =
+                            attempt_ledge_jump(&mut player, dir, &map, &tileset, options)
+                        {
+                            jumps.push([x, y, to.x, to.y]);
+                        }
+                        continue;
+                    }
                     let StepOutcome::Moved { to, .. } =
                         attempt_step(&mut player, dir, &map, &tileset, options)
                     else {
@@ -138,7 +153,7 @@ fn room(data: &GameDataSet, name: &str) -> Result<Value> {
         }
     }
     Ok(
-        json!({"width":width,"height":height,"rows":rows,"legend":legend,"seams":seams,
+        json!({"width":width,"height":height,"rows":rows,"legend":legend,"seams":seams,"jumps":jumps,
         "actors":actors,"encounters":encounters}),
     )
 }

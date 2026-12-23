@@ -124,7 +124,28 @@ console.table((await get(start.review)).progression.filter(p => p.deltaMax >= 5)
    all object footprints and omits movement, story changes, ledge jumps,
    traversal abilities and travel through third maps. Check reverse direction,
    side entrances and triggered scenes. A sightline alone proves no story gate.
-5. Read `teams[].authored` separately from the runtime `members` with level 1
+5. For a first-visit comparison open `review.json` and follow `crossings`.
+   Choose the direction and entrance before reading the map's walking pages.
+   `minimum` minimizes distinct trainer defeat flags, then movement inputs.
+   It uses visible object footprints, single-ready party eligibility and
+   `grid.jumps` from the native ledge check. An occupied landing blocks a
+   jump. The tile jumped over never starts a battle. For eligible doubles
+   compare `withPartner`. A witness names one possible set of fights.
+   `unavoidableSight` lists the trainers whose sight areas cannot individually
+   be avoided in that scenario. The minimum may exceed that list's length.
+   A null witness is unresolved. An entrance assumes the player reached it.
+   Do not sum alternative crossings, returns, optional destinations or field
+   rematches into a required battle count. The two practice wins can occur
+   during the Route 1 crossing and should not be counted twice.
+6. `level` covers first field teams and the chapter's gym or League objective.
+   `inventory` includes conditional actors. Check `firstVisit.excluded`,
+   trainer visibility evidence and `league` for the actual script and phase.
+   League progression assumes an active run at the indicated room index.
+   `review.repeatedRooms` groups candidates by shared non-service NPC text,
+   roles and coordinates, and by a matching floor plan. The layout score
+   compares directed movement masks with the same dimensions and door
+   locations. Standard clinic staff are excluded from the speaker comparison.
+7. Read `teams[].authored` separately from the runtime `members` with level 1
    and 100 Kindlit probes. Separate first teams, starter variants, leader
    rematches and `field` invitation tiers. Encounter tables describe slots,
    zones and swarms. They exclude fishing, random rolls and private state.

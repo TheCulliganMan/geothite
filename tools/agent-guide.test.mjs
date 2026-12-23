@@ -8,6 +8,26 @@ import { writeGuideFixture } from './agent-guide-fixture.mjs';
 import { stageClient, verifyWorldGuide } from './stage-northstar-client.mjs';
 import { publishAgentGuide } from './stage-northstar-agent.mjs';
 
+import { minimumBattles } from './stage-northstar-minimum.mjs';
+import { availability, journeyState, leagueFights } from './stage-northstar-progress.mjs';
+
+test('cheapest crossing keeps different victories at the same fork, uses directed edges and respects defeat flags',()=>{
+  const graph={cells:new Map([[0,[1,3]],[1,[4]],[3,[4]],[4,[5]],[5,[8]],[8,[]]]),
+    sight:new Map([[1,['X']],[3,['Y']],[8,['Y']]]),events:new Map(),warps:new Set(),
+    entry:new Set([0]),exit:new Set([8]),forbidden:new Set()};
+  const flags=new Map([['X','beat-X'],['Y','beat-Y']]);
+  const best=minimumBattles(graph,3,flags);
+  assert.deepEqual(best.battles.map(b=>b.id),['Y']);
+  assert.equal(best.steps,4);
+  assert.equal(minimumBattles(graph,3,flags,new Set(['beat-Y'])).count,0);
+  assert.equal(minimumBattles({...graph,entry:graph.exit,exit:graph.entry},3),null);
+  graph.forbidden.add(3);
+  assert.equal(minimumBattles(graph,3,flags).count,2);
+  graph.cells.set(0,[1,2]);
+  graph.cells.set(2,[5]);
+  assert.equal(minimumBattles(graph,3,flags).jumps.length,1);
+});
+
 const load=async file=>JSON.parse(await readFile(file));
 test('staging binds the agent entry point, grid, source, pack and every generated page',async t=>{
   const root=await mkdtemp(join(tmpdir(),'northstar-agent-'));
@@ -137,6 +157,28 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       }
     }
     assert.equal(checked,root.coverage.crossings);
+    const view=id=>read('/guide/v1/maps/'+id+'.json');
+    const josie=trainers.posts.find(p=>p.id==='MN_FRIEND_WINONA');
+    const home=audit.maps.find(r=>r.id===josie.section);
+    const first=journeyState(0);
+    assert.equal(availability(josie,home,first).status,'hidden');
+    first.flags.EVENT_MN_JOSIE_LEAGUE_WON=true;
+    assert.equal(availability(josie,home,first).status,'locked');
+    assert.equal(availability(josie,home,journeyState(8,true)).status,'story-choice');
+    assert.equal((await view('winona')).level.posts,0);
+    const league=audit.maps.flatMap(leagueFights);
+    assert.deepEqual(league.filter(f=>f.phase==='first').sort((a,b)=>a.run-b.run)
+      .map(f=>f.battles[0].trainer),['MN_LEAGUE_1','MN_LEAGUE_2','MN_LEAGUE_3','MN_HALDEN_FIRST','MN_CHAMPION']);
+    const changes=(await read(root.review)).progression;
+    assert.equal(changes.find(c=>c.to==='route-4').from,'room-mnminneapolisgym');
+    assert.equal(changes.find(c=>c.to==='route-4').fromLevel.high,22);
+    for(const city of ['minneapolis','st-paul']) {
+      const posts=(await view(city)).trainers.filter(p=>p.role==='field');
+      assert.ok(posts.length && posts.every(p=>p.status==='opt-in'));
+    }
+    const fair=await view('fairgrounds');
+    assert.ok(fair.trainers.some(t=>t.status==='field'));
+    assert.ok((await rows(fair.walking.paths)).some(p=>p.from==='st-paul' && p.to==='route-5' && p.minimum));
     const practice=(await read(root.routes[0].url)).practice;
     assert.equal(practice.outcomes.filter(o=>o.target===practice.ready).length,4);
     assert.deepEqual(practice.individuallyRequired,[]);

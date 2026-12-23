@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { guideHref, journeyGroups, labelMaps } from '../web-client/explorer/guide.js';
+import { guideHref, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
 import { crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
 import { agentInstructions, contract } from './stage-northstar-contract.mjs';
+
+import { availability, compareMilestones, journeyState, leagueFights, levelBand } from './stage-northstar-progress.mjs';
+import { clinicService, repeatedRooms, roomSample } from './stage-northstar-rooms.mjs';
 
 const base='/guide/v1/';
 const path=(kind,id)=>base+kind+'/'+id+'.json';
@@ -105,13 +108,6 @@ function battle(post, actors, trainers, native, room) {
     })};
 }
 
-function band(posts) {
-  const levels=posts.flatMap(p=>p.teams.filter(t=>t.kind!=='rematch').flatMap(t=>t.members));
-  if(!levels.length) return {posts:0};
-  return {posts:posts.length,low:Math.min(...levels.map(m=>m.low)),high:Math.max(...levels.map(m=>m.high)),
-    scaled:levels.some(m=>m.low!==m.high),double:posts.filter(p=>p.double).length};
-}
-
 export function buildAgentGuide(manifest,world,trainers,native) {
   const output=new Map();
   const {source,packSha256,contentSha256,version,edition}=world;
@@ -126,6 +122,15 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const spatial=spatialIndex(maps,world.maps,native.rooms);
   assert.equal(rooms.size,Object.keys(native.rooms).length);
   const search=new Map(), dependencies=new Map(), dialogue=new Map(), actorStyles=new Map();
+  const interiors=[], leagueByMap=new Map();
+  const chapterOf=id=>groups.flatMap((g,i)=>g.ids.includes(id)?[i+1]:[]);
+  const stateFor=v=>{
+    const leader=postsByMap.get(v.id)?.find(p=>p.role==='leader');
+    if(leader) return journeyState(Number(leader.id.split('_').at(-1))-1);
+    const index=legs.findIndex(leg=>leg.includes(v.id));
+    const n=index<0?Math.min(8,(chapterOf(v.id)[0]||1)-1):index;
+    return journeyState(v.route>=14?[6,6,6,7,6,6,8][v.route-14]:n);
+  };
   const postsByMap=new Map(), reviewByMap=new Map();
   const coverage={...world.coverage,views:maps.length,routes:0,trainers:0,wildTables:0,scriptedBattles:0,
     conditionalBranches:0,unknownPredicates:0,dynamicDoors:0,crossings:0};
@@ -163,12 +168,13 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       index(r.id,o.script,o.name,o.label,o.sprite);
       const visible={...o,...state,guide:audit(v.id,o.id),trainer:card&&trainerHref(card.id),
         role:card?.role||o.kind,sight:sight.map(([x,y])=>[x+s.x,y+s.y])};
-      if(!card) append(actorStyles,[o.sprite,state.movement,o.kind].join('/'),{room:r.id,id:o.id,script:o.script});
+      if(!card&&!clinicService(r,o)) append(actorStyles,[o.sprite,state.movement,o.kind].join('/'),{room:r.id,id:o.id,script:o.script});
       return visible;
     });
     for(const p of posts) {
       index(r.id,p.name,p.class,p.id,...p.teams.flatMap(t=>t.members.map(m=>m.species)));
-      put(trainerHref(p.id),{kind:'trainer',id:p.id,record:battle(p,actors,trainers,native,r)});
+      put(trainerHref(p.id),{kind:'trainer',id:p.id,record:{...battle(p,actors,trainers,native,r),
+        firstVisit:availability(p,r,stateFor(v)),postgame:availability(p,r,journeyState(8,true))}});
       coverage.trainers++;
     }
     const {scripts,sources,textCalls}=triggerOrder(r,actors);
@@ -211,10 +217,18 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const texts=unique([...textCalls.keys(),...Object.keys(r.dialogue)]).map(label=>{
       const text=r.dialogue[label],id=r.id+':text:'+label;
       index(r.id,label,text);
-      if(copy(text).length>=30) append(dialogue,copy(text),{room:r.id,id});
+
       const calls=textCalls.get(label)||[];
       return {id,label,text,calls,context:unique(calls.flatMap(c=>sources.get(c.script)||[])),guide:audit(v.id,id)};
     });
+    for(const line of texts) {
+      const speakers=actors.filter(o=>line.context.includes(o.id));
+      if(speakers.length && speakers.every(o=>clinicService(r,o))) continue;
+      if(copy(line.text).length>=30) append(dialogue,copy(line.text),{room:r.id,id:line.id});
+    }
+    if(r.environment==='INDOOR') interiors.push(roomSample(r,g,texts));
+    const league=leagueFights(r);
+    if(league.length) leagueByMap.set(v.id,league);
     const exits=spatial.exits.get(r.id),entries=spatial.entries.get(r.id);
     coverage.dynamicDoors+=exits.filter(e=>e.dynamic).length;
     const triggers=r.triggers.map((t,i)=>{
@@ -225,21 +239,24 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     for(const [name,rows] of Object.entries({npcs:actors,events,dialogue:texts,triggers,encounters,entries,exits})) {
       parts[name]=pages(name,r.id,rows);
     }
-    const grid=put(path('grid',r.id),{kind:'grid',id:r.id,width:g.width,height:g.height,origin:[s.x,s.y],legend:g.legend,rows:g.rows});
-    const summary={id:r.id,url:roomHref(r.id),grid,actors:actors.length,trainers:posts.length,
+    const grid=put(path('grid',r.id),{kind:'grid',id:r.id,width:g.width,height:g.height,origin:[s.x,s.y],legend:g.legend,rows:g.rows,jumps:g.jumps});
+    const summary={id:r.id,url:roomHref(r.id),grid,actors:actors.length,trainers:posts.length,scriptedChallenges:league[0]?.battles.length||0,
       dialogue:texts.length,doors:r.doors.length,story:events.filter(e=>e.steps.length).length};
     append(reviewByMap,v.id,summary);
     put(summary.url,{kind:'room',...summary,map:mapHref(v.id),view:v.id,name:v.name,environment:r.environment,
       aliases:[r.name,v.subtitle].filter(Boolean),section:s,parts,guide:guideHref(v.id),cards:posts.map(p=>trainerHref(p.id))});
   }
-  const routes=[],summaries=new Map(), risk=[];
-  const chapterOf=id=>groups.flatMap((g,i)=>g.ids.includes(id)?[i+1]:[]);
+  const routes=[],summaries=new Map(),risk=[],journey=[];
   const roomViews=new Set(maps.filter(m=>m.generatedRoom).map(m=>m.id));
   const timeline=unique(groups.flatMap(g=>g.ids));
   assert.equal(timeline.length,maps.length,'Incomplete chapters');
   for (const id of timeline) {
     const v=byId.get(id),posts=postsByMap.get(id)||[],members=reviewByMap.get(id);
-    const summary={id,name:v.name,url:mapHref(id),guide:guideHref(id),level:band(posts)};
+    const state=stateFor(v), league=leagueByMap.get(id);
+
+    const eligible=posts.filter(p=>['field','gym-challenge'].includes(availability(p,rooms.get(p.section),state).status));
+    const summary={id,name:v.name,url:mapHref(id),guide:guideHref(id),level:levelBand(eligible,league?.[0].battles)};
+    const excluded=posts.filter(p=>!eligible.includes(p)).map(p=>({id:p.id,reason:availability(p,rooms.get(p.section),state).status}));
     summaries.set(id,summary);
     const notes=[];
     const {width,height,subtitle,landmarks,sections}=v;
@@ -250,10 +267,25 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const neighbors=unique([...entrances,...destinations]).map(other=>({id:other,url:mapHref(other),
       inbound:entrances.includes(other),outbound:destinations.includes(other)}));
     let walking;
-    if(v.route) {
-      coverage.routes++;
-      const graph=crossings(v,spatial,rooms,native.rooms,posts);
-      coverage.crossings+=graph.pairs.length;
+    if(v.route || id==='fairgrounds') {
+      if(v.route) coverage.routes++;
+      const graph=crossings(v,spatial,rooms,native.rooms,posts,state);
+      if(v.route) coverage.crossings+=graph.pairs.length;
+      else coverage.fairCrossings=graph.pairs.length;
+      for(const pair of graph.pairs) {
+        const leg=legs.find(l=>l.includes(id));
+        const index=leg?.indexOf(id);
+        pair.direction=roomViews.has(pair.from)||roomViews.has(pair.to)?'door':
+          !leg?'optional':pair.from===leg[index-1]&&pair.to===leg[index+1]?'outbound':
+          pair.from===leg[index+1]&&pair.to===leg[index-1]?'return':'alternate';
+        pair.entry={badges:state.badges,access:'conditional on reaching this entrance',initialDefeats:[]};
+        if(pair.direction!=='door'||id==='route-19') {
+          const witness=pair.minimum;
+          journey.push({id,from:pair.from,to:pair.to,direction:pair.direction,badges:state.badges,
+            evidence:pair.evidence,minimum:witness?.count??null,steps:witness?.steps??null,
+            firstWins:witness?.battles.map(b=>b.id),url:mapHref(id)});
+        }
+      }
       const {pairs,...stats}=graph;
       const paths=pages('paths',id,pairs);
       const roadPairs=pairs.filter(p=>!roomViews.has(p.from)&&!roomViews.has(p.to));
@@ -263,42 +295,38 @@ export function buildAgentGuide(manifest,world,trainers,native) {
         if(!p.shortest) notes.push('No static crossing from '+p.from+' to '+p.to+'. Check movement modes, gates and actors.');
         else if(!p.bypass) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
       }
-      routes.push({...summary,number:v.route,chapters:chapterOf(id),paths});
+      if(v.route) routes.push({...summary,number:v.route,chapters:chapterOf(id),paths});
     }
     if(v.generatedRoom && !members.some(r=>r.actors||r.dialogue)) notes.push('No actors or dialogue. Check this room’s purpose, landmarks and return path.');
     if(notes.length) risk.push({id,notes,url:summary.url});
     const nearby=neighbors.filter(n=>!roomViews.has(n.id));
     const review={kind:'map',...summary,subtitle,route:v.route,chapters:chapterOf(id),width,height,landmarks,capture,
-      note:v.note,rooms:members,renders,nearby,places:v.exits,walking,notes,
+      firstVisit:{badges:state.badges,excluded,optional:groups[chapterOf(id)[0]-1]?.optional||false,
+        scope:'On foot from the specified arrival. Fresh local defeat flags, single-ready party, fixed actors. No global access assertion.'},
+      league,inventory:levelBand(posts),note:v.note,rooms:members,renders,nearby,places:v.exits,walking,notes,
       practice:v.id===first.view?practice:undefined,
-      trainers:posts.map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,role:p.role,url:trainerHref(p.id)}))};
+      trainers:posts.map(p=>({id:p.id,name:p.name,x:p.x,y:p.y,role:p.role,status:availability(p,rooms.get(p.section),state).status,url:trainerHref(p.id)}))};
     put(summary.url,review);
   }
   assert.equal(coverage.routes,20);
+  const milestones=[];
   const chapters=groups.map((group,i)=>{
     const id=String(i+1),cards=group.ids.map(k=>summaries.get(k));
-    // A town can host a late-game return battle. Do not use the strongest
-    // resident of a starting town as the baseline for an opening route.
-    const progression=cards.filter(c=>byId.get(c.id).route);
-    const changes=[];
-    let previous;
-    for(const card of progression) {
-      if(!card.level.posts) continue;
-      if(previous) changes.push({from:previous.id,to:card.id,deltaMax:card.level.high-previous.level.high});
-      previous=card;
-    }
-    const url=put(path('chapters',id),{id,kind:'chapter',name:group.label,locations:cards,changes});
+    const order=(legs[i]||[]).filter(k=>byId.get(k)?.route||k==='fairgrounds');
+    const leader=trainers.posts.find(p=>p.id==='MN_GYM_'+id);
+    if(leader) order.push(leader.view);
+    if(i===8) for(const [view] of [...leagueByMap].sort((a,b)=>a[1][0].run-b[1][0].run)) order.push(view);
+    const timeline=order.map(k=>summaries.get(k)).filter(Boolean);
+    milestones.push(...timeline);
+    const url=put(path('chapters',id),{id,kind:'chapter',name:group.label,locations:cards,
+      itinerary:timeline.map(c=>c.id),badgeCount:i<9?i:null,optional:Boolean(group.optional),
+      objective:leader?{trainer:leader.id,script:leader.object,
+        checks:rooms.get(leader.section).scripts[leader.object].filter(s=>s.action==='requires/checks').map(s=>({flag:s.flag,at:s.at})),
+        practice:i===0?{any:practice.any,of:practice.of,then:practice.actor,victory:practice.victory}:undefined}:undefined,
+      changes:compareMilestones(timeline)});
     return {id,name:group.label,url,maps:cards.length};
   });
-  const progression=[];
-  let previous;
-  for(const route of routes) {
-    const chapter=groups[route.chapters[0]-1];
-    if(chapter.optional) continue;
-    if(previous) progression.push({from:previous.id,to:route.id,deltaMax:route.level.high-previous.level.high,
-      fromLevel:previous.level,toLevel:route.level});
-    previous=route;
-  }
+  const progression=compareMilestones(milestones);
   const quests=[];
   for(const [key,rows] of [...dependencies].sort(([a],[b])=>order(a,b))) {
     for(const row of rows) quests.push({key,...row});
@@ -316,7 +344,14 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const styles=[...actorStyles].filter(([,uses])=>uses.length>=3)
     .map(([style,uses])=>({style,count:uses.length,examples:uses.slice(0,8)}));
   const byCount=(a,b)=>b.count-a.count;
-  put(base+'review.json',{kind:'review',progression,watch:pages('watch','maps',risk),
+  put(base+'review.json',{kind:'review',progression,
+    crossings:pages('crossings','journey',journey),
+    scope:{arrival:'Badges describe journey order. Entry from a neighbor is assumed, not unlocked by this model.',
+      alternatives:['Route 5 also starts in Minneapolis.','Ely Shore Pass links Route 11 to Ely without Routes 12 and 13.',
+        'Route 19 uses the Detroit gatehouse. Return trains require prior visits.'],
+      excluded:['Canoe and Surf','Changes to the world during a walk','Movement of other actors','Rail and cross-map detours']},
+    watch:pages('watch','maps',risk),
+    repeatedRooms:pages('layouts','interiors',repeatedRooms(interiors)),
     repeatedLines:pages('duplicates','dialogue',duplicates.sort(byCount)),
     repeatedRoles:pages('patterns','actors',styles.sort(byCount)),
     dynamicExits:world.maps.flatMap(r=>spatial.exits.get(r.id).filter(e=>e.dynamic)),

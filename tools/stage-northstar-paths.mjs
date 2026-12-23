@@ -2,6 +2,9 @@
 // Rust supplies each allowed directed step, seam landing and sight cell.
 import assert from 'node:assert/strict';
 
+import { minimumBattles } from './stage-northstar-minimum.mjs';
+import { actorVisibility, availability } from './stage-northstar-progress.mjs';
+
 const steps = [[0,-1],[1,0],[0,1],[-1,0]];
 export function spatialIndex(views, rooms, geometry) {
   const byId = new Map(rooms.map(room => [room.id,room]));
@@ -76,7 +79,8 @@ function trace(route, graph, avoid) {
   return null;
 }
 
-export function crossings(route, index, rooms, geometry, posts) {
+export function crossings(route, index, rooms, geometry, posts, state) {
+  const occupied=new Set(), active=new Map(),defeats=new Map(),jumps=[],uncertain=[];
   const cells=new Map(), forbidden=new Set(), warps=new Set(), events=new Map(), sight=new Map();
   const starts=new Map(),ends=new Map(),links=[];
   const pos=(x,y)=>y*route.width+x;
@@ -95,7 +99,22 @@ export function crossings(route, index, rooms, geometry, posts) {
         cells.set(pos(x+s.x,y+s.y),edges);
       }
     });
-    for(const npc of room.objects) forbidden.add(pos(npc.x,npc.y));
+    for(const [x,y,u,v] of g.jumps||[]) jumps.push([pos(x+s.x,y+s.y),pos(u+s.x,v+s.y)]);
+    for(const [i,npc] of room.objects.entries()) {
+      const tile=pos(npc.x,npc.y);
+      forbidden.add(tile);
+      const {visible}=actorVisibility(room,npc,state);
+      if(visible!==false) occupied.add(tile);
+      if(visible===null && npc.kind!=='OBJECTTYPE_ITEMBALL') uncertain.push(npc.id);
+      const post=posts.find(p=>p.section===room.id&&p.object===npc.script);
+      if(!post) continue;
+      const {status,defeat}=availability(post,room,state);
+      if(status==='unknown') uncertain.push(post.id);
+      if(status==='party-dependent' && defeat) defeats.set(post.id,defeat);
+      if(status!=='field' || !defeat || npc.kind!=='OBJECTTYPE_TRAINER') continue;
+      defeats.set(post.id,defeat);
+      for(const [x,y] of g.actors[i].sight) add(active,pos(x+s.x,y+s.y),post.id);
+    }
     for(const [i,e] of room.triggers.entries()) if(e.kind==='walk over') add(events,pos(e.x,e.y),room.id+':trigger:'+i);
     for(const p of posts.filter(p=>p.section===room.id)) {
       const actor=g.actors.find(a=>a.script===p.object);
@@ -105,7 +124,9 @@ export function crossings(route, index, rooms, geometry, posts) {
       if (e.map!==route.id) add(starts,e.map,pos(e.toX,e.toY));
     }
     for(const e of index.exits.get(s.map)) {
-      if (e.kind==='warp') warps.add(pos(e.x,e.y));
+      // A self-target at identical coordinates marks the arrival mat.
+      if (e.kind==='warp' && (e.dynamic||e.toRoom!==room.id||e.x!==e.toX||e.y!==e.toY))
+        warps.add(pos(e.x,e.y));
       if (e.dynamic) continue;
       if (e.toMap!==route.id) add(ends,e.toMap,pos(e.x,e.y));
       else if (e.kind==='seam') links.push(e);
@@ -114,6 +135,14 @@ export function crossings(route, index, rooms, geometry, posts) {
   for(const e of links) {
     assert.equal(Math.abs(e.x-e.toX)+Math.abs(e.y-e.toY),1,'Non-contiguous composite '+route.id);
     cells.get(pos(e.x,e.y))?.push(pos(e.toX,e.toY));
+  }
+  const walking=new Map(cells);
+  for(const [from,to] of jumps) if(cells.has(from)&&cells.has(to)) walking.set(from,[...walking.get(from),to]);
+  const doubles=new Set(posts.filter(p=>p.double&&defeats.has(p.id)).map(p=>p.id));
+  const twoReady=new Map(active);
+  for(const [tile,ids] of sight) {
+    if(ids.some(id=>doubles.has(id)))
+      twoReady.set(tile,ids.filter(id=>doubles.has(id)||active.get(tile)?.includes(id)));
   }
   const pairs=[];
   for (const [from,entry] of starts) for(const [to,dest] of ends) {
@@ -125,9 +154,23 @@ export function crossings(route, index, rooms, geometry, posts) {
     if (!bypass && shortest) {
       for(const id of shortest.trainers) individual[id]=trace(route,graph,id);
     }
-    pairs.push({from,to,shortest,bypass:bypass===shortest && shortest?'shortest':bypass,individual});
+    const scenario={...graph,cells:walking,forbidden:occupied,sight:active};
+    const minimum=minimumBattles(scenario,route.width,defeats);
+    const evidence=!minimum?'unresolved':minimum.triggers.length||uncertain.length?'conditional':'static';
+    const withPartner=doubles.size ? minimumBattles({...scenario,sight:twoReady},route.width,defeats):undefined;
+    // A member of one best team set is not necessarily unavoidable.
+    // For each one, try excluding its entire sightline from this scenario.
+    const unavoidable=[];
+    for(const {id} of minimum?.battles||[]) {
+      const blocked=new Set(occupied);
+      for(const [tile,ids] of active) if(ids.includes(id)) blocked.add(tile);
+      if(!minimumBattles({...scenario,forbidden:blocked},route.width,defeats))
+        unavoidable.push(id);
+    }
+    if(minimum) minimum.unavoidableSight=unavoidable;
+    pairs.push({from,to,minimum,withPartner,evidence,shortest,bypass:bypass===shortest && shortest?'shortest':bypass,individual});
   }
-  return {walkable:cells.size,actorFootprints:forbidden.size,
+  return {uncertainActors:uncertain,ledgeCount:jumps.length,walkable:cells.size,actorFootprints:forbidden.size,
     deadEnds:[...cells].filter(([id,next])=>next.length===1&&!warps.has(id)).length,
     entrances:[...starts.keys()],destinations:[...ends.keys()],pairs};
 }
