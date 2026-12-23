@@ -38,10 +38,14 @@ impl StreamingPack {
     pub fn into_runtime(self, root: &AssetRoot) -> Result<CrystalRuntime> {
         let mut runtime = CrystalRuntime::from_loaded_compiled_pack(root, self.loaded)?;
         if let Some(packed) = self.packed {
+            // Keep runtime additions (including Adena's field bank) that
+            // have no range in the verified file.
+            Arc::get_mut(&mut runtime.runtime_files)
+                .context("new runtime files were shared during construction")?
+                .retain(|key, _| !packed.contains(key));
             Arc::get_mut(&mut runtime.runtime_asset_mount)
                 .context("new runtime asset cache was shared during construction")?
                 .packed = Some(packed);
-            runtime.runtime_files = Arc::new(BTreeMap::new());
         }
         Ok(runtime)
     }
@@ -72,10 +76,8 @@ pub(super) struct MountedFile<'a> {
 
 impl MountedFile<'_> {
     pub(super) fn exists(&self) -> bool {
-        match &self.cache.packed {
-            Some(packed) => packed.contains(self.key),
-            None => self.files.contains_key(self.key),
-        }
+        self.files.contains_key(self.key)
+            || self.cache.packed.as_ref().is_some_and(|packed| packed.contains(self.key))
     }
 
     pub(super) fn read(&self) -> io::Result<&[u8]> {
@@ -87,9 +89,12 @@ impl MountedFile<'_> {
 
 impl RuntimeAssetMountCache {
     pub(super) fn read_file<'a>(&'a self, files: &'a Files, key: &str) -> io::Result<Option<&'a [u8]>> {
+        if let Some(bytes) = files.get(key) {
+            return Ok(Some(bytes));
+        }
         match &self.packed {
             Some(packed) => packed.get(key),
-            None => Ok(files.get(key).map(Vec::as_slice)),
+            None => Ok(None),
         }
     }
 }

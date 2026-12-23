@@ -4,8 +4,11 @@ use std::collections::BTreeMap;
 use anyhow::{Result, ensure};
 use serde::Deserialize;
 
-use crate::minnesota_pokemon_pixel_art::{bitplanes, colored, png_rgb, png_rgba};
+use crate::minnesota_pokemon_pixel_art::{bitplanes, png_rgba};
+#[cfg(any(test, feature = "pack-authoring"))]
+use crate::minnesota_pokemon_pixel_art::{colored, png_rgb};
 
+#[cfg(any(test, feature = "pack-authoring"))]
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct NativeNpc {
@@ -38,6 +41,7 @@ fn pixels(rows: &[String], size: usize) -> Result<Vec<u8>> {
         .collect()
 }
 
+#[cfg(any(test, feature = "pack-authoring"))]
 /// Encodes accepted battle art and an optional matching field-art repair.
 /// Rejects different identities/palettes, invalid grids or incomplete walking
 /// poses. The existing bundle validator independently checks PNG/2bpp parity.
@@ -50,6 +54,7 @@ pub(crate) fn compile(
     encode(&battle, &field)
 }
 
+#[cfg(any(test, feature = "pack-authoring"))]
 /// Adds the transparent field and battle layers used by Northstar's cast
 /// renderer, preserving the same palette and poses as the native banks.
 /// Returns an error if the source fails native validation or PNG encoding.
@@ -73,6 +78,7 @@ pub(crate) fn compile_with_alpha(source: &str) -> Result<BTreeMap<String, Vec<u8
     Ok(files)
 }
 
+#[cfg(any(test, feature = "pack-authoring"))]
 fn encode(battle: &NativeNpc, field: &NativeNpc) -> Result<BTreeMap<String, Vec<u8>>> {
     let stem = &battle.id;
     ensure!(

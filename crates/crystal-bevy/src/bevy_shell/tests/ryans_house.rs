@@ -5,6 +5,23 @@ use super::super::VisibleShellController;
 use super::authored_route_fixture::indoor_walk;
 use super::duluth_story::{finish, fixture_at, save_path};
 
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn adena_answers_from_the_original_cabin_post() {
+    let (root, runtime) = super::badge_trails::load();
+    let room = &runtime.data().maps["MnRyansHouse"];
+    assert_eq!(room.objects[0].script, "MN_RYAN");
+    let actor = &room.objects[1];
+    assert_eq!((actor.x, actor.y), (3, 5));
+    assert_eq!(actor.sprite, "SPRITE_MN_CABIN_ADENA");
+    assert_eq!(actor.spritemovedata, "SPRITEMOVEDATA_STANDING_DOWN");
+    let bank = runtime.runtime_file("gfx/sprites/mn_cabin_adena.2bpp").expect("six poses");
+    assert_eq!(bank.len(), 6 * 64);
+    let mut c = super::interior_life::fixture_at_tile(&root, &runtime, "MnRyansHouse", (3, 6));
+    let text = super::interior_life::talk(&mut c, (3, 5));
+    assert!(text.contains("ADENA") && text.contains("falls"), "{text}");
+}
+
 fn press(c: &mut VisibleShellController, button: GameButton) {
     c.press(button).expect("production cabin input");
     c.wait_frames(24).expect("presentation");

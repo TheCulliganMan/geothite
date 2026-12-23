@@ -74,7 +74,7 @@ impl CrystalRuntime {
             compiled_audio,
             audio_manifest,
             audio_compression,
-            runtime_files,
+            mut runtime_files,
             _,
             pack_identity,
         ) = pack.into_parts();
@@ -99,6 +99,7 @@ impl CrystalRuntime {
             }
             data.materialize_field_invitations()?;
         }
+        data.materialize_cabin_guest(&mut runtime_files)?;
         data.materialize_ryan_challenge()?;
         data.materialize_npc_walks()?;
         let audio_manifest = if audio_compression.is_none()

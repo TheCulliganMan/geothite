@@ -609,6 +609,10 @@ pub use opening_battles::OpeningLevels;
 mod trainer_rematches;
 mod gear_rematches;
 pub use gear_rematches::FieldInvitation;
+// The cabin's runtime art uses the same field encoder as published NPCs.
+#[allow(dead_code)]
+mod minnesota_pokemon_pixel_art;
+mod minnesota_native_npc;
 #[path = "ryans_house/challenge.rs"]
 mod ryans_challenge;
 pub use modern_move_split_modpack::{

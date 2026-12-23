@@ -6,7 +6,7 @@
 
 The shared [timber interior loader](../../../../crates/crystal-assets/src/timber_interiors.rs) now imports this room. It checks the native block addresses and the order of every split block. The room uses 227 of 256 glyphs, including its border. The [woodwork placements](../rooms-v01/woodwork.json) reuse its tile names across the region. Each room retains its own layout and palette. This supersedes the separate room and furniture hooks.
 
-[Ryan and Adena](residents.json) each have six original 16 × 16 field poses. Ryan wears pine green and Adena wears cranberry. The art is stylized. The people retain the existing actor IDs, starting directions, positions, script labels and dialogue. Adena uses the second actor’s slot, so her original river dialogue does not name her.
+The [resident drawings](residents.json) include six 16 × 16 field poses for Adena. The runtime installs her chestnut hair and bangs at the guest’s original post (3, 5). Her first conversation and her reaction to the challenge come from [story.json](../../story.json). Ryan keeps his original field sprite.
 
 Two **unapplied** patches are prepared against the current shared checkout, including other workers’ untracked Rust files.
 

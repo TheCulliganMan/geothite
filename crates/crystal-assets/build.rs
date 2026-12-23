@@ -65,9 +65,21 @@ fn main() -> Result<()> {
     let mut cabin = story["cabin_challenge"]["MnRyansHouse"].clone();
     cabin["MN_RYANText"] =
         story["dialogue_overhaul"]["texts"]["MnRyansHouse"]["MN_RYANText"].clone();
+    let guest = "MN_SMALL_INTERIOR_RYAN_CABIN_GUESTInteriorText";
+    let adena = serde_json::json!({
+        (guest): story["dialogue_overhaul"]["texts"]["MnRyansHouse"][guest]
+    });
+    let residents = root.join("planning/minnesota/revisions/ryans-cabin-timber-v01/residents.json");
+    println!("cargo:rerun-if-changed={}", residents.display());
+    let art: serde_json::Value = serde_json::from_slice(&fs::read(residents)?)?;
+    fs::write(out.join("adena.json"), serde_json::to_vec(&art["adena"])?)?;
     // The mill clinic is added at runtime, after the pack dialogue pass.
     let mill = story["mill_clinic_dialogue"]["MnMinneapolisMillPokecenter1F"].clone();
-    for (file, room) in [("ryan.json", cabin), ("mill_clinic.json", mill)] {
+    for (file, room) in [
+        ("ryan.json", cabin),
+        ("adena_text.json", adena),
+        ("mill_clinic.json", mill),
+    ] {
         let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =
             serde_json::from_value(room)?;
         let dialogue = lines

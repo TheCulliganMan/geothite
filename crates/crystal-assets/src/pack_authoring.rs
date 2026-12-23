@@ -34,8 +34,6 @@ pub use lakecountry_revision::build_lakecountry_revision;
 mod minnesota_pokemon_curation;
 mod minnesota_pokemon_graphics;
 mod minnesota_pokemon_modpack;
-#[allow(dead_code)]
-mod minnesota_pokemon_pixel_art;
 mod minnesota_pokemon_profiles;
 #[allow(dead_code)]
 pub mod minnesota_signature_animations;
@@ -974,7 +972,6 @@ pub use minnesota_interior_life::build_minnesota_interior_life_modpack;
 mod interior_read_relocations;
 mod minnesota_interior_layouts;
 pub use minnesota_interior_layouts::build_minnesota_interior_layout_modpack;
-mod minnesota_native_npc;
 #[cfg(test)]
 mod minnesota_original_npc_tests;
 mod minnesota_trainer_art;

@@ -21,6 +21,10 @@ const RETURN: &str = "MnRyanAgain";
 const BATTLE: &str = "MnRyanBattle";
 const WAIT: &str = "MnRyanWait";
 const GUEST: &str = "MnRyanWitness";
+const ADENA: &str = "MN_SMALL_INTERIOR_RYAN_CABIN_GUEST";
+
+#[path = "adena.rs"]
+mod adena;
 
 pub(crate) fn unlocked(state: &GameState) -> bool {
     state.hall_of_fame.count > 0 || !state.hall_of_fame.entries.is_empty()
@@ -127,7 +131,7 @@ impl GameDataSet {
         let won = state.script_runtime.memory.contains_key(&win_key(HOUSE, TRAINER));
         match talk.script.as_str() {
             "MN_RYAN" => Some(if won { RETURN } else { CHALLENGE }),
-            "MN_SMALL_INTERIOR_RYAN_CABIN_GUEST" if won => Some(GUEST),
+            ADENA if won => Some(GUEST),
             _ => None,
         }
     }

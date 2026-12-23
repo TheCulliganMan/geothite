@@ -302,6 +302,7 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
             if let Some(flag)=flag {flag_ref(&mut flag_refs,map_id,view,&o.script,flag,"object visibility",None);}
             let trainer=room.trainer_scripts.get(&o.script).or_else(||room.scripted_trainer_battles.iter().find(|b|b.source_script==o.script).map(|b|&b.request));
             let name=trainer.and_then(|r|data.trainers.get(&r.trainer_id)).map(|t|t.name.as_str())
+                .or_else(|| (o.sprite == "SPRITE_MN_CABIN_ADENA").then_some("Adena"))
                 .or_else(|| (o.script == "MnCanoeShopOwner").then_some("Canoe Shop owner"));
             json!({"id":format!("{map_id}:object:{}",i+1),"label":o.label.as_ref().or(o.object_identifier.as_ref()).unwrap_or(&o.script),
                 "name":name,"sprite":o.sprite,"kind":o.object_type,"script":o.script,

@@ -19124,8 +19124,8 @@
         ["Come back when", "you want a fight."]
       ],
       "MnRyanWitnessText": [
-        ["I've watched RYAN", "fish for years."],
-        ["First time I saw", "his hand shake."]
+        ["ADENA: Did you", "see RYAN's hands?"],
+        ["I've never seen", "them shake."]
       ]
     }
   },
@@ -53561,15 +53561,16 @@
       "MnRyansHouse": {
         "MN_SMALL_INTERIOR_RYAN_CABIN_GUESTInteriorText": [
           [
-            "My first night,",
-            "I thought I'd left"
+            "ADENA: Hear that?",
+            "My first night,"
           ],
           [
-            "the tap running."
+            "I got up twice to",
+            "shut off the tap."
           ],
           [
-            "Now I miss the",
-            "river back home."
+            "It was the falls",
+            "both times!"
           ]
         ],
         "MN_RYANText": [
