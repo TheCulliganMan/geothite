@@ -195,7 +195,7 @@ fn gym_walk_airworks_guide_leaves_the_south_dial_free_through_continue() {
     expect_page(
         &mut c,
         &format!("{console}EASTDeniedText"),
-        "Beat WYREL first.",
+        "Beat the trainer\nat lower left.",
     );
     assert!(!event(&c, "EVENT_MN_GYM_5_V2_RELAY_EAST"));
     set_earned(&mut c, &["EVENT_MN_GYM_5_TRAINER_1_DEFEATED"]);

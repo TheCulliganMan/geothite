@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { guideHref, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
-import { crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
+import { caveBypass, crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
 import { agentInstructions, contract } from './stage-northstar-contract.mjs';
 
 import { availability, compareMilestones, journeyState, leagueFights, levelBand } from './stage-northstar-progress.mjs';
@@ -241,7 +241,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     }
     const grid=put(path('grid',r.id),{kind:'grid',id:r.id,width:g.width,height:g.height,origin:[s.x,s.y],legend:g.legend,rows:g.rows,jumps:g.jumps});
     const summary={id:r.id,url:roomHref(r.id),grid,actors:actors.length,trainers:posts.length,scriptedChallenges:league[0]?.battles.length||0,
-      dialogue:texts.length,doors:r.doors.length,story:events.filter(e=>e.steps.length).length};
+      dialogue:texts.length,doors:exits.filter(e=>e.kind==='warp').length,story:events.filter(e=>e.steps.length).length};
     append(reviewByMap,v.id,summary);
     put(summary.url,{kind:'room',...summary,map:mapHref(v.id),view:v.id,name:v.name,environment:r.environment,
       aliases:[r.name,v.subtitle].filter(Boolean),section:s,parts,guide:guideHref(v.id),cards:posts.map(p=>trainerHref(p.id))});
@@ -270,6 +270,10 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     if(v.route || id==='fairgrounds') {
       if(v.route) coverage.routes++;
       const graph=crossings(v,spatial,rooms,native.rooms,posts,state);
+      if(id==='route-20' && byId.has('room-mnr20cave1f')) {
+        caveBypass(v,byId.get('room-mnr20cave1f'),spatial,rooms,native.rooms,postsByMap,state,graph.pairs);
+        notes.push('Surface minima stay on Route 20. See detour for the longer path through the cave.');
+      }
       if(v.route) coverage.crossings+=graph.pairs.length;
       else coverage.fairCrossings=graph.pairs.length;
       for(const pair of graph.pairs) {
@@ -284,7 +288,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
           const encountered=witness?.battles.map(b=>posts.find(p=>p.id===b.id));
           if(encountered) witness.level=levelBand(encountered);
           journey.push({id,from:pair.from,to:pair.to,direction:pair.direction,badges:state.badges,
-            evidence:pair.evidence,minimum:witness?.count??null,steps:witness?.steps??null,
+            evidence:pair.evidence,scope:'within this map',detour:pair.detour,minimum:witness?.count??null,steps:witness?.steps??null,
             firstWins:witness?.battles.map(b=>b.id),level:witness?.level,url:mapHref(id)});
         }
       }
@@ -295,7 +299,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       if(!roadPairs.length) notes.push('Inspect the intermediate gates. No direct pair of outdoor maps was resolved.');
       for(const p of roadPairs) {
         if(!p.shortest) notes.push('No static crossing from '+p.from+' to '+p.to+'. Check movement modes, gates and actors.');
-        else if(!p.bypass) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
+        else if(!p.bypass && !p.detour) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
       }
       if(v.route) routes.push({...summary,number:v.route,chapters:chapterOf(id),paths});
     }

@@ -3246,3 +3246,100 @@ fn map_name_sign_survives_field_redraw_and_disappears_on_expiry() {
         "expired window must be removed"
     );
 }
+
+#[cfg(feature = "fullscreen-scaling")]
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK with the Northstar routes"]
+fn road_bends_show_an_alert_then_walk_up_to_the_player() -> anyhow::Result<()> {
+    use crystal_core::models::Dv;
+    let (root, runtime) = badge_trails::load();
+    let output = std::env::var_os("NORTHSTAR_BEND_DIR").map(std::path::PathBuf::from);
+    if let Some(path) = &output {
+        std::fs::create_dir_all(path)?;
+    }
+    for (map, id, start, end) in [
+        ("MnR07C00R01", "MN_R07_T04", (48, 8), (49, 7)),
+        ("MnR08C00R00", "MN_R08_T05", (44, 38), (43, 37)),
+        ("MnR17C00R01", "MN_R17_T03", (19, 20), (20, 19)),
+    ] {
+        for (expanded, won) in [(false, false), (true, false), (false, true)] {
+            let mut c = interior_life::fixture_at_tile(&root, &runtime, map, start);
+            let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
+            world.set_player_facing(crystal_core::world::map::Direction::Up);
+            state.overworld = crystal_core::state::OverworldMemory::from_snapshot(&world.snapshot());
+            state.storage.party.pokemon[0] = Some(runtime.data().create_pokemon(
+                "KINDLIT",
+                26,
+                Dv::default(),
+            )?);
+            state.sync_party_from_storage();
+            let flag = &runtime.data().maps[map].trainer_scripts[id].event_flag;
+            state
+                .flags
+                .set_event_flag(flag, won)
+                .expect("stable trainer flag");
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let mut app = menu_render_test_app(c.shell);
+            app.insert_resource(ExpandedField(expanded));
+            app.update();
+            app.update();
+            let frame = |app: &mut App, label: &str| -> anyhow::Result<()> {
+                if let Some(dir) = &output {
+                    let pixels = app.world_mut().resource_scope(
+                        |world, images: bevy::prelude::Mut<Assets<Image>>| {
+                            pokemon_overworld_context_canvas_scaled(world, &images, 1)
+                        },
+                    );
+                    pixels.save(dir.join(format!("{id}-{expanded}-{label}.png")))?;
+                }
+                Ok(())
+            };
+            if !won {
+                frame(&mut app, "before")?;
+            }
+            app.world_mut().resource_mut::<ButtonInput<KeyCode>>().press(KeyCode::ArrowUp);
+            let mut alerted = false;
+            let mut walked = false;
+            let mut met = false;
+            for tick in 0..90 {
+                if tick < 12 {
+                    let player = app.world().resource::<BevyRuntimeShell>().shell.session().overworld().player.tile;
+                    if player.y != start.1 || tick == 11 {
+                        app.world_mut().resource_mut::<ButtonInput<KeyCode>>().reset(KeyCode::ArrowUp);
+                    }
+                }
+                update_slow_npc_frame(&mut app);
+                let shell = app.world().resource::<BevyRuntimeShell>();
+                if !alerted && shell.visible_overworld_emote.is_some() {
+                    assert!(!won);
+                    alerted = true;
+                    frame(&mut app, "alert")?;
+                } else if !walked && shell.trainer_walk_from.is_some() {
+                    assert!(alerted);
+                    walked = true;
+                    frame(&mut app, "approach")?;
+                } else if shell.pending_trainer_intro.is_some() || shell.field_notice.is_some() {
+                    assert!(!won && walked, "{id} should approach before speaking");
+                    let snap = shell
+                        .shell
+                        .presentation_snapshot()
+                        .expect("trainer snapshot");
+                    assert_eq!(
+                        snap.visible_object_runtime_tiles[id],
+                        TilePosition::new(end.0, end.1)
+                    );
+                    frame(&mut app, "met")?;
+                    met = true;
+                    break;
+                }
+            }
+            let shell = app.world().resource::<BevyRuntimeShell>();
+            assert_eq!(
+                shell.shell.session().overworld().player.tile,
+                TilePosition::new(start.0, start.1 - 1)
+            );
+            assert_eq!(met, !won, "{id} expanded={expanded} won={won}");
+        }
+    }
+    Ok(())
+}

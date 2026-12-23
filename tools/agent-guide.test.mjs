@@ -103,7 +103,14 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         }
       }
       const doors=(await rows(room.parts.exits)).filter(e=>e.kind==='warp');
-      assert.equal(doors.length,src.doors.length);
+      const departures=src.doors.filter(d=>{
+        const x=(d.x-grid.origin[0])*4;
+        const code=parseInt(grid.rows[d.y-grid.origin[1]].slice(x,x+2),16);
+        return (code>=112 && code<=127) || grid.legend[code].startsWith('PIT');
+      });
+      assert.deepEqual(doors.map(d=>[d.x,d.y]),departures.map(d=>[d.x,d.y]));
+      if(src.id==='MnR17C00R01')
+        assert.deepEqual(doors.filter(d=>d.x===45).map(d=>d.y),[49]);
       for(const d of doors.filter(d=>d.dynamic)) assert.equal(d.toRoom,null);
     }
     for(const post of trainers.posts) {
@@ -168,6 +175,13 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         }
       }
       for(const pair of await rows(route.walking.paths)) {
+        if(route.id==='route-20' && ['rainy-river-icefields','boundary-waters'].includes(pair.from)
+          && ['rainy-river-icefields','boundary-waters'].includes(pair.to)) {
+          assert.equal(pair.minimum.count,1);
+          assert.equal(pair.detour.count,0);
+          assert.deepEqual(pair.detour.legs.map(l=>l.steps),
+            pair.from==='rainy-river-icefields'?[75,64,55]:[56,45,74]);
+        }
         witness(pair.minimum);
         witness(pair.withPartner);
         witness(pair.shortest);

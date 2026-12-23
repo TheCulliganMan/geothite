@@ -35,6 +35,11 @@ export function spatialIndex(views, rooms, geometry) {
     }
     r.doors.forEach((d,i)=>{
       assert.ok(d.dynamic || sections.get(d.toMap)?.view===d.toView,'Invalid warp '+r.id);
+      // A numbered return destination can be an ordinary walkable mat.
+      // Mirror the session's warp/pit collision check on departure only.
+      const offset=(d.x-s.x)*4;
+      const tile=parseInt(g.rows[d.y-s.y].slice(offset,offset+2),16);
+      if ((tile&0xf0)!==0x70 && !g.legend[tile]?.startsWith('PIT')) return;
       connect(r.id,'warp',d.x,d.y,d.dynamic?null:d.toMap,d.toX,d.toY,
         {id:r.id+':door:'+i,dynamic:d.dynamic,targetWarp:d.targetWarp,...(d.dynamic?{declared:d.toMap}:{})});
     });
@@ -79,7 +84,7 @@ function trace(route, graph, avoid) {
   return null;
 }
 
-export function crossings(route, index, rooms, geometry, posts, state) {
+export function crossings(route, index, rooms, geometry, posts, state, mouths=false) {
   const occupied=new Set(), active=new Map(),defeats=new Map(),jumps=[],uncertain=[];
   const cells=new Map(), forbidden=new Set(), warps=new Set(), events=new Map(), sight=new Map();
   const starts=new Map(),ends=new Map(),links=[];
@@ -144,6 +149,13 @@ export function crossings(route, index, rooms, geometry, posts, state) {
     if(ids.some(id=>doubles.has(id)))
       twoReady.set(tile,ids.filter(id=>doubles.has(id)||active.get(tile)?.includes(id)));
   }
+  // For a through-cave, test the actual paired landings independently.
+  // Never concatenate two minima that start and end at different mouths.
+  if (mouths) return (arrival,departure)=>minimumBattles({
+    cells:walking,forbidden:occupied,warps,sight:active,events,
+    entry:new Set(arrival.map(([x,y])=>pos(x,y))),
+    exit:new Set(departure.map(([x,y])=>pos(x,y)))
+  },route.width,defeats);
   const pairs=[];
   for (const [from,entry] of starts) for(const [to,dest] of ends) {
     if (to===from) continue;
@@ -208,4 +220,30 @@ export function practiceProof(rule,room,posts,flags) {
   return {basis:'derived from exported guard branches with the bluff victory flag unset',
     room:room.id,actor:rule.actor,any:2,of:ids,individuallyRequired:[],ready,outcomes,
     victory:rule.completion,dependencies:flags[rule.completion]};
+}
+
+// Only publish a bypass when all three directed legs have zero battles
+// and no story trigger. The surface-only result remains separately inspectable.
+export function caveBypass(surface,cave,index,rooms,geometry,posts,state,pairs) {
+  const solve=v=>crossings(v,index,rooms,geometry,posts.get(v.id)||[],state,true);
+  const outside=solve(surface), inside=solve(cave);
+  const edges=(v,table)=>v.sections.flatMap(s=>table.get(s.map));
+  const arrivals=edges(surface,index.entries), exits=edges(surface,index.exits);
+  const landing=e=>[e.toX,e.toY], point=e=>[e.x,e.y];
+  for(const pair of pairs) {
+    if(pair.from===cave.id || pair.to===cave.id || !pair.minimum) continue;
+    const start=arrivals.filter(e=>e.map===pair.from).map(landing);
+    const end=exits.filter(e=>e.toMap===pair.to).map(point);
+    for(const enter of exits.filter(e=>e.toMap===cave.id && !e.dynamic)) {
+      for(const leave of arrivals.filter(e=>e.map===cave.id && e.room===enter.toRoom)) {
+        if(leave.x===enter.toX && leave.y===enter.toY) continue;
+        const legs=[outside(start,[point(enter)]),inside([landing(enter)],[point(leave)]),
+          outside([landing(leave)],end)];
+        if(!legs.every(l=>l?.count===0 && !l.triggers.length)) continue;
+        const steps=legs.reduce((sum,l)=>sum+l.steps,0);
+        if(!pair.detour || steps<pair.detour.steps)
+          pair.detour={via:cave.id,steps,count:0,legs,scope:'Static foot path, excluding wild encounters and transitions'};
+      }
+    }
+  }
 }
