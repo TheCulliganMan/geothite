@@ -79,6 +79,13 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       }))).flat();
     }
     const audit=await open('/explorer/world-audit.json');
+    const manifest=await open('/explorer/manifest.json');
+    const views=new Map(manifest.maps.map(v=>[v.id,v]));
+    for(const period of ['day','night']) {
+      const totals=root.capture.actors.periods[period];
+      assert.equal(totals.visible+totals.excluded,root.coverage.objects);
+      assert.ok(totals.visible>0);
+    }
     const trainers=await open('/explorer/trainers.json');
     assert.deepEqual(root.routes.map(v=>v.number),Array.from({length:20},(_,i)=>i+1));
     assert.equal(root.coverage.mapSections,audit.maps.length);
@@ -91,6 +98,19 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       assert.equal(grid.rows.length,room.section.height);
       const npcs=await rows(room.parts.npcs);
       assert.deepEqual(npcs.map(o=>[o.id,o.script,o.x,o.y]),src.objects.map(o=>[o.id,o.script,o.x,o.y]));
+      for(const period of ['day','night']) {
+        const layer=views.get(src.view).actors[period];
+        for(const actor of npcs) {
+          const appearance=actor.appearance[period];
+          const sprite=layer.sprites.find(s=>s.id===actor.id);
+          assert.equal(appearance.visible,Boolean(sprite));
+          if(sprite) {
+            assert.deepEqual(appearance.frames,sprite.frames);
+            assert.deepEqual(appearance.bounds,sprite.bounds);
+            assert.equal(appearance.atlas,'/explorer/'+layer.atlas);
+          } else assert.equal(appearance.reason,layer.excluded[actor.id]);
+        }
+      }
       const texts=await rows(room.parts.dialogue);
       assert.deepEqual(Object.fromEntries(texts.map(t=>[t.label,t.text])),src.dialogue);
       const events=await rows(room.parts.events);
@@ -116,6 +136,14 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     for(const post of trainers.posts) {
       const {record}=await read('/guide/v1/trainers/'+post.id+'.json');
       assert.deepEqual(record.local,post.local);
+      assert.equal(manifest.capture.trainerMotion.portraits[record.entrance.cell],post.portrait);
+      assert.equal(record.entrance.introX.length,73);
+      assert.equal(record.entrance.exitX.length,24);
+      assert.equal(record.entrance.resultX.length,64);
+      if(post.id==='MN_R01_T01') {
+        assert.ok(record.appearance.day.visible && record.appearance.night.visible);
+        assert.ok(record.appearance.day.frames.up.length>1);
+      }
       for(const [i,team] of post.teams.entries()) {
         assert.deepEqual(record.teams[i].members.map(({species,low,high})=>({species,low,high})),team.members);
       }

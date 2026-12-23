@@ -6,6 +6,7 @@ import {mkdtemp, writeFile, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {verifyWorldGuide} from './stage-northstar-client.mjs';
+import {entranceFixture,hiddenActorLayers} from './agent-guide-fixture.mjs';
 
 test('world guide requires all rendered rooms and verified release identity', async t => {
   const root=await mkdtemp(join(tmpdir(),'guide-check-'));
@@ -29,6 +30,10 @@ test('world guide requires all rendered rooms and verified release identity', as
     for (const file of [id+'-day.png',id+'-night.png']) await write(file,file);
   }
   audit.maps[2].objects=[{script:'Brook',kind:'OBJECTTYPE_TRAINER',x:40,y:25}];
+  for(const room of audit.maps) room.objects[0].id=room.id+':object:1';
+  hiddenActorLayers(manifest.maps,audit.maps);
+  manifest.capture.trainerMotion=entranceFixture(['youngster']);
+  await write('trainer-entrance.png','trainer-entrance.png');
   const trainers={...identity,portraitSha256:sha('trainer-portraits.png'),teamSha256:sha('trainer-teams.png'),
     portraits:['youngster'],dex:{NIBBIN:{}},posts:[
       {id:'brook',object:'Brook',portrait:'youngster',section:'MnR1',view:'route-1',x:40,y:25,
@@ -41,7 +46,17 @@ test('world guide requires all rendered rooms and verified release identity', as
   await write('trainers.json',{...trainers,posts:[{...trainers.posts[0],x:3}]});
   await assert.rejects(verifyWorldGuide(root,plan,source),/Unmatched world trainer/);
   await write('trainers.json',trainers);
-  assert.equal((await verifyWorldGuide(root,plan,source)).length,49);
+  assert.equal((await verifyWorldGuide(root,plan,source)).length,50);
+  const layer=manifest.maps[2].actors.day;
+  layer.sources['MnR1:object:1'].local[0]=45;
+  await write('manifest.json',manifest);
+  await assert.rejects(verifyWorldGuide(root,plan,source),/Native actor source mismatch/);
+  layer.sources['MnR1:object:1'].local[0]=40;
+  layer.excluded={unknown:'runtime-hidden'};
+  await write('manifest.json',manifest);
+  await assert.rejects(verifyWorldGuide(root,plan,source),/Invalid native actor layer/);
+  hiddenActorLayers(manifest.maps,audit.maps);
+  await write('manifest.json',manifest);
   await assert.rejects(verifyWorldGuide(root,plan,'b'.repeat(40)),/source and pack/);
   await write('world-audit.json',{...audit,maps:audit.maps.slice(0,1)});
   await assert.rejects(verifyWorldGuide(root,plan,source),/Incomplete/);

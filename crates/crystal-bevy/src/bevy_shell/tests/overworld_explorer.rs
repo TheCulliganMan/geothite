@@ -1,5 +1,8 @@
 //! Export native, stationary terrain for the website without a window or save.
 
+#[path = "guide_actors.rs"]
+mod actors;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
 use std::fs;
@@ -86,11 +89,19 @@ fn export_maps() -> Result<()> {
     capture["date"] = json!("2000-01-01");
     capture["hours"] = json!({"day": 12, "night": 22});
     capture["tilePixels"] = json!(STEP);
+    capture["actorLayers"] = json!({
+        "schema":1,
+        "state":"Fixed clock and map-entry visibility. Hidden previews are inspector-only.",
+        "bounds":"View pixels [left, top, width, height] at native scale",
+        "source":"VisibleObjectSprite, in native depth order. No player or screen UI."
+    });
+    capture["trainerMotion"] = actors::trainer_motion(&runtime, &out)?;
     let executable = digest(&env::current_exe()?)?;
     let build = &executable[..12];
     capture["builds"][build] = json!({
         "source": source,
         "exporterSha256": digest(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bevy_shell/tests/overworld_explorer.rs"))?,
+        "actorExporterSha256": digest(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bevy_shell/tests/guide_actors.rs"))?,
         "executableSha256": executable,
     });
     let entries = manifest["maps"].as_array_mut().context("map list")?;
@@ -123,11 +134,12 @@ fn export_maps() -> Result<()> {
         entry["width"] = json!(width);
         entry["height"] = json!(height);
         for (period, hour) in [("day", 12), ("night", 22)] {
+            let mut layer = actors::Layer::new(width, height);
             let file = format!("{slug}-{period}.png");
             let path = out.join(&file);
             let mut canvas = RgbaImage::new((width * STEP) as u32, (height * STEP) as u32);
             for section in &sections {
-                let pixels = section.render(&root, &runtime, hour)?;
+                let pixels = section.render(&root, &runtime, hour, &mut layer)?;
                 imageops::replace(
                     &mut canvas,
                     &pixels,
@@ -138,12 +150,12 @@ fn export_maps() -> Result<()> {
             write_png(&path, canvas)?;
             eprintln!("{file} {} × {}", width * STEP, height * STEP);
             entry[period] = json!({"file": file, "sha256": digest(&path)?});
+            entry["actors"][period] = layer.publish(&out, &slug, period)?;
         }
     }
-    fs::write(
-        out.join("manifest.json"),
-        serde_json::to_vec_pretty(&manifest)?,
-    )?;
+    // Directional pose rectangles are shared by every inspector. Keep the
+    // mobile bootstrap small even before transport compression.
+    fs::write(out.join("manifest.json"), serde_json::to_vec(&manifest)?)?;
     Ok(())
 }
 
@@ -290,7 +302,7 @@ struct Section {
 }
 
 impl Section {
-    fn render(&self, root: &AssetRoot, runtime: &CrystalRuntime, hour: u8) -> Result<RgbaImage> {
+    fn render(&self, root: &AssetRoot, runtime: &CrystalRuntime, hour: u8, layer: &mut actors::Layer) -> Result<RgbaImage> {
         let name = &self.map;
         let map = runtime.data().maps.get(name).context("missing map")?;
         let width = i32::from(map.attributes.width) * 2;
@@ -312,7 +324,8 @@ impl Section {
                 let bottom = (row + 1) * height / rows;
                 let at =
                     TilePosition::new(((left + right) / 2) as i16, ((top + bottom) / 2) as i16);
-                let (frame, x, y) = frame(root, runtime, name, at, hour)?;
+                let (frame, x, y) = frame(root, runtime, name, at, hour,
+                    (row == 0 && col == 0).then_some((self, &mut *layer)))?;
                 let sx = left * STEP - x;
                 let sy = top * STEP - y;
                 let w = (right - left) * STEP;
@@ -348,6 +361,7 @@ fn frame(
     name: &str,
     at: TilePosition,
     hour: u8,
+    actors: Option<(&Section, &mut actors::Layer)>,
 ) -> Result<(RgbaImage, i32, i32)> {
     // Boot on a valid square or connection, including on water-only sections.
     // Reposition only this disposable fixture before its first presentation.
@@ -474,5 +488,8 @@ fn frame(
     }
     let priority = raster(view.map_priority_texture.as_ref().context("priority")?)?;
     imageops::overlay(&mut base, &priority, 0, 0);
+    if let Some((section, layer)) = actors {
+        layer.collect(section, &mut app, &map.objects)?;
+    }
     Ok((base, origin(x), origin(y)))
 }

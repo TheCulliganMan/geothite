@@ -96,7 +96,7 @@ fn idle_sprite_sync_preserves_change_detection_and_effect_transitions() {
         .spawn((
             Sprite::from_image(standing.clone()),
             VisibleObjectSprite {
-                #[cfg(feature = "voxel-view")]
+                #[cfg(any(test, feature = "voxel-view"))]
                 directional_frames: Vec::new(),
                 world_facing: Direction::Down,
                 object_index: 0,

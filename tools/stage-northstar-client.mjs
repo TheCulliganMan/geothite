@@ -52,8 +52,10 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
   const json = async file => JSON.parse(await read(file));
   const digest = /^[a-f0-9]{64}$/;
   const verifyHash = async (file, expected) => {
-    if (!digest.test(expected) || createHash('sha256').update(await read(file)).digest('hex') !== expected)
+    const bytes = await read(file);
+    if (!digest.test(expected) || createHash('sha256').update(bytes).digest('hex') !== expected)
       throw new Error('World guide asset hash mismatch: ' + file);
+    return bytes;
   };
   const manifest = await json('manifest.json');
   const c = manifest.capture;
@@ -91,6 +93,14 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
   }
   await verifyHash('trainer-portraits.png', trainerIndex.portraitSha256);
   await verifyHash('trainer-teams.png', trainerIndex.teamSha256);
+  const motion = c.trainerMotion;
+  if (motion?.schema !== 1 || motion.file !== 'trainer-entrance.png' || motion.columns !== 10
+      || motion.cell !== 56 || motion.width !== 160 || !(motion.tickMs > 0)
+      || !trainerIndex.portraits.every(id => motion.portraits.includes(id))
+      || ![motion.introX,motion.exitX,motion.resultX].every(xs => xs?.length && xs.every(Number.isInteger)))
+    throw new Error('Missing native opponent animation');
+  await verifyHash(motion.file,motion.sha256);
+  files.push(motion.file);
   const covered = new Set();
   const totals = {mapSections:0,objects:0,dialogueLabels:0,scripts:0,storySteps:0,triggers:0,doors:0};
   for (const room of audit.maps) {
@@ -109,6 +119,65 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
     throw new Error('Incomplete world audit');
   if (audit.coverage.unresolvedDialogueLabels) throw new Error('Unresolved guide dialogue');
   const rooms = new Map(audit.maps.map(room => [room.id,room]));
+  for (const view of manifest.maps) {
+    const actors = view.sections.flatMap(s => rooms.get(s.map).objects);
+    const ids = actors.map(o => o.id);
+    // The same external pack supports several runtime road layouts. A pack
+    // hash alone cannot establish that the camera used the current posts.
+    const sources = view.actors?.day?.sources;
+    for (const actor of actors) {
+      const source = sources?.[actor.id];
+      if (!source || source.script !== actor.script || source.sprite !== actor.sprite
+          || source.movement !== actor.movement
+          || source.local[0] !== actor.localX || source.local[1] !== actor.localY)
+        throw new Error('Native actor source mismatch ' + actor.id);
+    }
+    for (const time of ['day', 'night']) {
+      const layer = view.actors?.[time];
+      const fail = () => { throw new Error('Invalid native actor layer for ' + view.id + ' ' + time); };
+      if (layer?.schema !== 1 || layer.total !== ids.length || layer.visible !== layer.sprites.length) fail();
+      const remaining = new Set(ids);
+      for (const [id,reason] of Object.entries(layer.excluded)) {
+        if (!remaining.delete(id) || !['not-loaded','runtime-hidden','occluded','no-rendered-sprite'].includes(reason)) fail();
+      }
+      const directions = ['down','left','up','right'];
+      let atlasBottom = 0;
+      const rect = box => Array.isArray(box) && box.length === 4 && box.every(Number.isInteger)
+        && box[2] > 0 && box[3] > 0;
+      const poses = sprite => {
+        if (!directions.includes(sprite.facing)) fail();
+        for (const dir of directions) {
+          const frames = sprite.frames[dir];
+          if (!frames?.length || !frames.every(r => rect(r) && r[0] >= 0 && r[1] >= 0 && r[0]+r[2] <= 1024)) fail();
+          for (const r of frames) atlasBottom = Math.max(atlasBottom,r[1]+r[3]);
+        }
+      };
+      for (const sprite of layer.sprites) {
+        if (!remaining.delete(sprite.id) || !rect(sprite.bounds)
+            || !Number.isInteger(sprite.x) || !Number.isInteger(sprite.y)
+            || sprite.x < 0 || sprite.y < 0 || sprite.x >= view.width || sprite.y >= view.height) fail();
+        poses(sprite);
+      }
+      if (remaining.size) fail();
+      for (const [id,sprite] of Object.entries(layer.previews)) {
+        if (!Object.hasOwn(layer.excluded,id)) fail();
+        poses(sprite);
+      }
+      const hasFrames = layer.visible || Object.keys(layer.previews).length;
+      for (const [kind,file,hash,needed] of [['actors',layer.file,layer.sha256,layer.visible],
+          ['poses',layer.atlas,layer.atlasSha256,hasFrames]]) {
+        if (!needed && file === null) continue;
+        if (!needed || file !== view.id + '-' + kind + '-' + time + '.png') fail();
+        const bytes = await verifyHash(file,hash);
+        if (bytes.length < 26 || bytes.readUInt32BE(0) !== 0x89504e47 || bytes[25] !== 6) fail();
+        const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20);
+        if (kind === 'actors') {
+          if (width !== view.width*c.tilePixels || height !== view.height*c.tilePixels) fail();
+        } else if (width !== 1024 || height < atlasBottom) fail();
+        files.push(file);
+      }
+    }
+  }
   const trainers = new Set();
   for (const post of trainerIndex.posts) {
     if (trainers.has(post.id) || sections.get(post.section) !== post.view

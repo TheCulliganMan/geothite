@@ -4,6 +4,22 @@ import {writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+export function entranceFixture(portraits) {
+  const file='trainer-entrance.png';
+  return {schema:1,file,sha256:sha(file),portraits,columns:10,cell:56,width:160,tickMs:17,
+    introX:[-48,96],exitX:[96,160],resultX:[160,96]};
+}
+export function hiddenActorLayers(maps,rooms) {
+  for (const view of maps) {
+    const actors=rooms.filter(r=>r.view===view.id).flatMap(r=>r.objects);
+    const ids=actors.map(o=>o.id);
+    for(const o of actors) {o.localX ??= o.x??0;o.localY ??= o.y??0;}
+    const sources=Object.fromEntries(actors.map(o=>[o.id,{script:o.script,local:[o.localX,o.localY]}]));
+    const layer={schema:1,total:ids.length,visible:0,file:null,atlas:null,sprites:[],previews:{},
+      excluded:Object.fromEntries(ids.map(id=>[id,'runtime-hidden']))};
+    view.actors={day:{...layer,sources},night:layer};
+  }
+}
 export async function writeGuideFixture(dir,plan,source) {
   async function save(name,data=name) {
     const bytes=typeof data==='string'?data:JSON.stringify(data);
@@ -40,6 +56,9 @@ export async function writeGuideFixture(dir,plan,source) {
     both:[guard('b','retry',false),guard('c','ready'),jump('retry')],ready:[],retry:[]});
   const identity={schema:1,source,packSha256:plan.hosted,contentSha256:plan.content,version:plan.version,edition:plan.edition};
   const capture={...identity,hostedVersion:plan.version,hostedEdition:plan.edition,hours:{day:12,night:22},tilePixels:16};
+  hiddenActorLayers(maps,rooms);
+  capture.trainerMotion=entranceFixture(['test']);
+  await save(capture.trainerMotion.file);
   const manifestSha256=await save('manifest.json',{capture,maps});
   const trainersSha256=await save('trainers.json',{...identity,posts,portraits:['test'],dex:{NIBBIN:{name:'Nibbin'}},
     portraitSha256:await save('trainer-portraits.png'),teamSha256:await save('trainer-teams.png')});

@@ -7764,7 +7764,7 @@ fn render_playfield(
                     } else {
                         None
                     };
-                    #[cfg(feature = "voxel-view")]
+                    #[cfg(any(test, feature = "voxel-view"))]
                     let directional_frames = [
                         Direction::Down,
                         Direction::Left,
@@ -7987,7 +7987,7 @@ fn render_playfield(
                         }
                     }
                     let next_visible = VisibleObjectSprite {
-                        #[cfg(feature = "voxel-view")]
+                        #[cfg(any(test, feature = "voxel-view"))]
                         directional_frames,
                         world_facing: direction,
                         object_index: index,

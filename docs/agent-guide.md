@@ -114,7 +114,11 @@ console.table((await get(start.review)).progression.filter(p => p.deltaMax >= 5)
    standing, and 1, 2, 4, 8 for ordinary outgoing steps north, east, south,
    west. Add `origin` for view coordinates. East and south increase from zero.
    Native renders use 16 pixels per tile. Check `capture` for layers, time and
-   weather policy. Full day/night images omit actors and UI. Compare at 100%
+   weather policy. Overlay `renders.day.actors.url` on `renders.day.url`
+   at identical dimensions. Night uses its own layer. Each NPC's
+   `appearance` records the visible pose or a reason for exclusion.
+   [Sprite and trainer motion data](guide-actors.md) explains the atlas
+   coordinates, hidden actor previews and battle timing. Compare at 100%
    with pins off, then locate the post and inspect a player-scale frame if
    making a claim about sprite occlusion.
 4. The shortest walks group all lanes from one neighbor to another. Expand

@@ -29,7 +29,10 @@ The fixture reads the tracked map definitions, fixes the clock to noon and
 10 pm, and composites native ground, bridge and priority textures after
 the field paint pass. It clips overlapping camera interiors at the real
 scroll origins and preserves transparent space outside the sections.
-Actors, UI and screen precipitation are omitted. The preserve uses temporary
+The native actor layer uses the same camera and tile offsets. It omits the
+player, UI and screen precipitation. The [actor contract](guide-actors.md)
+describes clock-dependent visibility, inspector frames and opponent animation.
+The preserve uses temporary
 ranger admission. No player files are loaded or written.
 
 The manifest records the renderer revision, external pack digest, capture

@@ -6160,7 +6160,7 @@ struct ObjectMarker;
 /// changed, instead of despawning and recreating every visible sprite.
 #[derive(Component)]
 struct VisibleObjectSprite {
-    #[cfg(feature = "voxel-view")]
+    #[cfg(any(test, feature = "voxel-view"))]
     directional_frames: Vec<(Handle<Image>, Option<Handle<Image>>, Option<Handle<Image>>)>,
     world_facing: Direction,
     /// Original visible-object index, stable even when ASM leaves the object

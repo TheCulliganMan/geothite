@@ -98,7 +98,7 @@ function battle(post, actors, trainers, native, room) {
     portraitSheet:'/explorer/trainer-portraits.png',cell:trainers.portraits.indexOf(post.portrait),
     columns:trainers.columns,teamSheet:'/explorer/trainer-teams.png',
     requirement:post.role==='practice'?'practice-group':post.role==='leader'?'badge-challenge':'see-story-checks',
-    sight:actor.sight,visibilityFlag:actor.visibilityFlag,
+    sight:actor.sight,visibilityFlag:actor.visibilityFlag,appearance:actor.appearance,
     script:audit(post.view,room.id+':script:'+actor.script),
     guards:room.scripts[actor.script].filter(s=>s.branch==='conditional'),
     teams:post.teams.map(team=>{
@@ -114,6 +114,15 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const release={source,packSha256,contentSha256,version,edition};
   const {layers,weather,date,tilePixels,build,composition}=manifest.capture;
   const capture={layers,weather,date,tilePixels,build,composition,manifest:'/explorer/manifest.json'};
+  const motion=manifest.capture.trainerMotion;
+  const actorTotals={};
+  for(const time of ['day','night']) {
+    const periods=manifest.maps.map(view=>view.actors[time]);
+    actorTotals[time]={visible:periods.reduce((n,l)=>n+l.visible,0),
+      excluded:periods.reduce((n,l)=>n+Object.keys(l.excluded).length,0),
+      previewOnly:periods.reduce((n,l)=>n+Object.keys(l.previews).length,0)};
+  }
+  capture.actors={schema:1,periods:actorTotals,policy:'Fixed clock at map setup. Preview-only actors are omitted from the live layer.'};
   const {put,pages}=records(output,release);
   const maps=labelMaps(structuredClone(manifest.maps));
   const groups=journeyGroups(maps);
@@ -166,7 +175,16 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       const {sight,...state}=g.actors[i];
       const card=posts.find(p=>p.object===o.script);
       index(r.id,o.script,o.name,o.label,o.sprite);
-      const visible={...o,...state,guide:audit(v.id,o.id),trainer:card&&trainerHref(card.id),
+      const appearance={};
+      for (const time of ['day','night']) {
+        const layer=v.actors[time];
+        const sprite=layer.sprites.find(t=>t.id===o.id);
+        const pose=sprite||layer.previews[o.id];
+        appearance[time]={visible:Boolean(sprite),reason:sprite?'native snapshot':layer.excluded[o.id],
+          ...pose,atlas:pose?'/explorer/'+layer.atlas:undefined};
+      }
+      const visible={...o,...state,appearance,schedule:v.actors.day.sources[o.id].schedule,
+        guide:audit(v.id,o.id),trainer:card&&trainerHref(card.id),
         role:card?.role||o.kind,sight:sight.map(([x,y])=>[x+s.x,y+s.y])};
       if(!card&&!clinicService(r,o)) append(actorStyles,[o.sprite,state.movement,o.kind].join('/'),{room:r.id,id:o.id,script:o.script});
       return visible;
@@ -174,6 +192,8 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     for(const p of posts) {
       index(r.id,p.name,p.class,p.id,...p.teams.flatMap(t=>t.members.map(m=>m.species)));
       put(trainerHref(p.id),{kind:'trainer',id:p.id,record:{...battle(p,actors,trainers,native,r),
+        entrance:{url:'/explorer/'+motion.file,cell:motion.portraits.indexOf(p.portrait),columns:motion.columns,
+          tickMs:motion.tickMs,width:motion.width,introX:motion.introX,exitX:motion.exitX,resultX:motion.resultX},
         firstVisit:availability(p,r,stateFor(v)),postgame:availability(p,r,journeyState(8,true))}});
       coverage.trainers++;
     }
@@ -261,7 +281,12 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const notes=[];
     const {width,height,subtitle,landmarks,sections}=v;
     const renders={};
-    for (const hour of ['day','night']) renders[hour]={url:'/explorer/'+v[hour].file,sha256:v[hour].sha256,hour:manifest.capture.hours[hour]};
+    for (const hour of ['day','night']) {
+      const layer=v.actors[hour];
+      renders[hour]={url:'/explorer/'+v[hour].file,sha256:v[hour].sha256,hour:manifest.capture.hours[hour],
+        actors:{schema:1,total:layer.total,visible:layer.visible,url:layer.file?'/explorer/'+layer.file:null,
+          sha256:layer.sha256,atlas:layer.atlas?'/explorer/'+layer.atlas:null,atlasSha256:layer.atlasSha256}};
+    }
     const entrances=unique(sections.flatMap(s=>spatial.entries.get(s.map).map(e=>e.map))).filter(other=>other!==id);
     const destinations=unique(sections.flatMap(s=>spatial.exits.get(s.map).map(e=>e.toMap))).filter(other=>other&&other!==id);
     const neighbors=unique([...entrances,...destinations]).map(other=>({id:other,url:mapHref(other),

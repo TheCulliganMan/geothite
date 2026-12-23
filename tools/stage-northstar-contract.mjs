@@ -12,7 +12,7 @@ export const agentInstructions = `# Northstar world guide
 - [Amy on Route 2](/guide/v1/trainers/MN_R02_T03.json) links initial sight, first battle, Field Line tiers and the actor's room. Compare individual bypasses in [Route 2 paths](/guide/v1/paths/route-2.json).
 - [Interactive Guide](/#maps) uses the same map IDs. Guide links are for browsers. Fetch JSON URLs for evidence.
 
-Follow parts and next links. Cite IDs, coordinates, step numbers and release source. Images show terrain without actors. The map text index excludes native Journal, radio and keepsake screens. Paths model static walking. Missing paths, detector hints and inferred branch conditions need review before drawing conclusions.
+Follow parts and next links. Cite IDs, coordinates, step numbers and release source. Overlay renders.day.actors.url on renders.day.url at identical dimensions. Use each NPC's appearance.day or appearance.night for visibility and inspector poses. The map text index excludes native Journal, radio and keepsake screens. Paths model static walking. Missing paths, detector hints and inferred branch conditions need review before drawing conclusions.
 `;
 
 const string={type:'string'};
@@ -22,7 +22,10 @@ const hex=length=>({type:'string',pattern:'^[0-9a-f]{'+length+'}$'});
 const record=(properties, required=Object.keys(properties))=>({type:'object',properties,required});
 const list=items=>({type:'array',items});
 const page=record({url,count:{type:'integer',minimum:1}});
-const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:string});
+const appearance=record({visible:{type:'boolean'},reason:string,atlas:string,
+  frames:{type:'object'},bounds:list({type:'integer'})},['visible','reason']);
+const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:string,
+  appearance:record({day:appearance,night:appearance})});
 const shapes={
   index:{routes:list(record({number:{type:'integer'},url})),chapters:list(record({id:string,url})),search:url,quests:url,review:url,capture:{type:'object'},scope:{type:'object'}},
   map:{id:string,width:{type:'integer'},height:{type:'integer'},rooms:list(record({id:string,url,grid:url})),renders:{type:'object'},guide:string},
@@ -60,6 +63,7 @@ export const contract={
     roomCollections:['npcs','dialogue','events','triggers','encounters','entries','exits']
   },
   'x-evidence':{
+    actors:'Each renders[period].actors URL is a transparent overlay matching terrain dimensions. NPC and trainer appearance[period] gives native visibility, facing, view coordinates and bounds [left,top,width,height] in pixels. Frames by direction are atlas crops in the same format. Hidden previews are inspector-only. Static directions have one crop. Timed opponent entrance uses entrance.url and cell, then the regular portrait for withdrawal and result. Clip x arrays to width at tickMs per sample.',
     identity:'Require api 1 and equal release objects. Each URL is relative to the site origin. Follow the listed page URLs OR the first page and next to null. Ranges are inclusive ASCII order. Use IDs for joins, not page numbers.',
     search:'Look up a lower-case unaccented alphanumeric token or compact alias. Results list room IDs. Intersect room sets for multiple terms. Inspect matching room parts for exact words.',
     geometry:'Grid row y contains four hex digits per local tile x. First byte indexes the decimal permission legend. Bit 16 of byte two means occupiable on foot. Bits 1,2,4,8 allow ordinary outgoing steps north, east, south, west. Add origin to local points. Pins, paths and warp destinations are zero-based view tiles. Each tile spans 16 native pixels.',
