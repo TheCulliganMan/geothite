@@ -3,7 +3,7 @@
 
 use anyhow::{Context, Result};
 
-use super::{Collection, Interior, Overhang};
+use super::{Collection, Interior};
 
 const LAB: [[u16; 8]; 6] = [
     [0, 5, 9, 9, 5, 9, 5, 0],
@@ -51,14 +51,9 @@ pub(super) fn project(
         for x in 0..16 {
             let block = blocks[y / 2 * width + x / 2];
             let name = drawing(x, y);
-            let mut cell = art
+            let cell = art
                 .classic_cell(name, block, "rangerStation")
                 .with_context(|| format!("missing Brainerd station drawing {name}"))?;
-            if name == "rangerDesk" {
-                // The lectern covers the feet of the stationary archivist.
-                // Visitors can still approach and speak from all four sides.
-                cell.overhang = Some(Overhang::Counter(cell.tile));
-            }
             cells.push(Some(cell));
         }
     }
@@ -67,16 +62,25 @@ pub(super) fn project(
 
 fn drawing(x: usize, y: usize) -> &'static str {
     match (x, y) {
-        // The only exit triggers are the paired southern thresholds.
+        // A two-cell opening in the cutaway. Only its last step warps.
         (8, 11) => "rangerExitL",
         (9, 11) => "rangerExitR",
-        (0 | 15, _) | (_, 11) => "shadow",
-        (1 | 14, 0 | 5 | 10) | (7 | 10, 10) => "rangerPost",
-        (1, _) => "rangerWest",
-        (14, _) => "rangerEast",
-        (8, 10) => "rangerThresholdL",
-        (9, 10) => "rangerThresholdR",
-        (_, 10) => "rangerBeam",
+        (8, 10) => "rangerLandingL",
+        (9, 10) => "rangerLandingR",
+        (_, 10) => "rangerCap",
+        (_, 11) => "rangerRail",
+
+        // Wall cabinets run all the way to the two corners of the room.
+        (0, 0 | 8) | (14, 0) => "rangerCrownL",
+        (1, 0 | 8) | (15, 0) => "rangerCrownR",
+        (0, 1 | 9) | (14, 1 | 5) => "rangerShelvesL",
+        (1, 1 | 9) | (15, 1 | 5) => "rangerShelvesR",
+        (0, 2) | (14, 7) => "rangerWainscotL",
+        (1, 2) | (15, 7) => "rangerWainscotR",
+        (0, 3) | (14, 6) => "rangerCupboardL",
+        (1, 3) | (15, 6) => "rangerCupboardR",
+        (14, 4) => "rangerCanoeL",
+        (15, 4) => "rangerCanoeR",
 
         // Lake windows and the light from each sash on the boards.
         (2 | 13, 0) => "rangerLantern",
@@ -92,27 +96,31 @@ fn drawing(x: usize, y: usize) -> &'static str {
         (4 | 6 | 10, 2) => "rangerLightL",
         (5 | 7 | 11, 2) => "rangerLightR",
 
-        // The habitat log is read at (12, 3), below the water gauge.
-        (12, 2) => "rangerMooring",
-        (13, 2) => "rangerGauge",
+        // The desk returns into the east cabinets. The open ledger is the
+        // original habitat log interaction. Both staff stand in the aisles.
+        (12, 2) => "rangerDeskNotes",
+        (13, 2) => "rangerDeskLamp",
+        (14, 2) => "rangerMooring",
+        (15, 2) => "rangerGauge",
         (12, 3) => "rangerLedger",
-        (13, 3) => "rangerLamp",
+        (13, 3) => "rangerDeskFront",
+        (14, 3) => "rangerBinders",
+        (15, 3) => "rangerDeskBell",
+
+        // Matching rope drawers at the chart bench and the rescue rack.
+        (0, 4) | (14, 8) => "rangerCasting",
+        (1, 4) | (15, 8) => "rangerRope",
+        (0, 5) | (14, 9) => "rangerShelvesBaseL",
+        (1, 5) | (15, 9) => "rangerShelvesBaseR",
         (2, 4) => "rangerChartL",
         (3, 4) => "rangerChartR",
         (2, 5) => "rangerStacksL",
         (3, 5) => "rangerStacksR",
         (12 | 13, 4) | (2 | 3, 6) => "rangerShadow",
-        (7, 5) => "rangerDeskL",
-        (8, 5) => "rangerDesk",
-        (9, 5) => "rangerDeskR",
-
-        // The compass is flush with the floor between arrival and check-in.
-        (7, 6) => "rangerRoseNW",
-        (8, 6) => "rangerRoseN",
-        (9, 6) => "rangerRoseNE",
-        (7, 7) => "rangerRoseSW",
-        (8, 7) => "rangerRoseS",
-        (9, 7) => "rangerRoseSE",
+        (0, 6) => "rangerHat",
+        (1, 6) => "rangerCoat",
+        (0, 7) => "rangerBag",
+        (1, 7) => "rangerHem",
 
         // Low bench to the left of the entrance, rescue gear by the volunteer.
         (2, 9) => "rangerPack",

@@ -71,6 +71,13 @@ fn brainerd_sidewalks_and_both_exit_lanes() -> Result<()> {
             assert_eq!(back.destination.tile, sidewalk);
         }
     }
-    assert_eq!(data.maps[CAFE].script_shop_commands[0].mart_id, DRINKS);
+    let cafe = &data.maps[CAFE];
+    let mut customer = at(cafe, TilePosition::new(8, 3))?;
+    customer.player.facing = Direction::Up;
+    let order = customer
+        .check_interaction_checked(1)?
+        .context("unreachable cafe register")?;
+    assert_eq!(order.script, cafe.objects[0].script);
+    assert_eq!(cafe.script_shop_commands[0].mart_id, DRINKS);
     Ok(())
 }
