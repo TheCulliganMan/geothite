@@ -9,8 +9,11 @@ use std::sync::LazyLock;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
+mod duluth_rooms;
+mod field_rooms;
 mod homes;
 mod hq;
+mod mill_rooms;
 mod minneapolis;
 mod projection;
 mod saint_paul;
@@ -225,6 +228,10 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-depot.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-shops.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/capital-rooms.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/duluth-rooms.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/mill-rooms.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
         ] {
             let public: PublicRooms = serde_json::from_str(plan)?;
