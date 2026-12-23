@@ -242,7 +242,8 @@ impl Plan<'_> {
                     }
                     "LADDER" | "STAIRCASE" | "STAIRCASE_73" => {
                         let up = match self.room {
-                            Room::Cargo | Room::Operations | Room::Maintenance => i == 5,
+                            Room::Cargo => i == 5,
+                            Room::Operations => matches!(i, 5 | 15),
                             Room::Records => i == 13,
                             Room::Intake | Room::Relay => true,
                             _ => false,

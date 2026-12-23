@@ -5,6 +5,7 @@
 mod equipment;
 mod headquarters;
 mod intake;
+mod service;
 mod structure;
 
 use std::sync::{Arc, Mutex};
