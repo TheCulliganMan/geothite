@@ -1,0 +1,198 @@
+{
+  "MnR01C00R00": {
+    "MN_R01_T03": {"tile": [33, 13], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R01_T04": {"tile": [14, 22], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3}
+  },
+  "MnR02C00R00": {
+    "MN_R02_T04": {"tile": [17, 28], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3}
+  },
+  "MnR03C00R00": {
+    "MN_R03_T04": {"tile": [37, 37], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 4}
+  },
+  "MnR04C00R00": {
+    "MN_R04_T02": {"tile": [41, 25], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3},
+    "MN_R04_T04": {"tile": [8, 15], "movement": "WALK_UP_DOWN", "travel": [0, 3], "radius": 3},
+    "MN_R04_T05": {"tile": [35, 11], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3}
+  },
+  "MnR05C00R00": {
+    "MN_R05_T05": {"tile": [33, 29], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R05_T09": {"tile": [24, 29], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4}
+  },
+  "MnR05C00R01": {
+    "MN_R05_T02": {"tile": [31, 17], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3},
+    "MN_R05_T07": {"tile": [16, 23], "movement": "PATROL_CLOCKWISE", "travel": [2, 3], "radius": 3}
+  },
+  "MnR06C00R00": {
+    "MN_R06_T03": {"tile": [43, 43], "movement": "STANDING_LEFT", "travel": [0, 0], "radius": 3},
+    "MN_R06_T04": {"tile": [51, 31], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R06_T05": {"tile": [27, 23], "movement": "WALK_LEFT_RIGHT", "travel": [3, 0], "radius": 3},
+    "MN_R06_T07": {"tile": [49, 12], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4}
+  },
+  "MnR06C00R01": {
+    "MN_R06_T02": {"tile": [45, 7], "movement": "STANDING_RIGHT", "travel": [0, 0], "radius": 2},
+    "MN_R06_T06": {"tile": [17, 27], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 3},
+    "MN_R06_T08": {"tile": [45, 16], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3}
+  },
+  "MnR07C00R00": {
+    "MN_R07_T05": {"tile": [51, 31], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 4},
+    "MN_R07_T07": {"tile": [41, 15], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3}
+  },
+  "MnR07C00R01": {
+    "MN_R07_T01": {"tile": [13, 35], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R07_T02": {"tile": [19, 15], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 3},
+    "MN_R07_T03": {"tile": [55, 17], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R07_T11": {"tile": [17, 26], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3}
+  },
+  "MnR08C00R00": {
+    "MN_R08_T04": {"tile": [15, 19], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3}
+  },
+  "MnR08C00R01": {
+    "MN_R08_T02": {"tile": [27, 5], "movement": "PATROL_CLOCKWISE", "travel": [3, 2], "radius": 3},
+    "MN_R08_T11": {"tile": [18, 17], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 4}
+  },
+  "MnR08C01R00": {
+    "MN_R08_T06": {"tile": [3, 11], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4}
+  },
+  "MnR08C01R01": {
+    "MN_R08_T03": {"tile": [9, 15], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 4},
+    "MN_R08_T08": {"tile": [5, 37], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4}
+  },
+  "MnR09C00R00": {
+    "MN_R09_T01": {"tile": [7, 37], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R09_T07": {"tile": [61, 23], "movement": "WALK_LEFT_RIGHT", "travel": [2, 0], "radius": 3}
+  },
+  "MnR09C00R01": {
+    "MN_R09_T02": {"tile": [39, 7], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3}
+  },
+  "MnR09C01R00": {
+    "MN_R09_T04": {"tile": [17, 37], "movement": "WALK_UP_DOWN", "travel": [0, 3], "radius": 4},
+    "MN_R09_T05": {"tile": [3, 45], "movement": "STANDING_DOWN", "travel": [0, 0], "radius": 2},
+    "MN_R09_T08": {"tile": [49, 19], "movement": "PATROL_CLOCKWISE", "travel": [3, 2], "radius": 4}
+  },
+  "MnR10C00R00": {
+    "MN_R10_T01": {"tile": [9, 11], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R10_T05": {"tile": [37, 13], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 2], "radius": 3},
+    "MN_R10_T06": {"tile": [39, 29], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R10_T08": {"tile": [18, 19], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3}
+  },
+  "MnR10C01R00": {
+    "MN_R10_T03": {"tile": [11, 19], "movement": "STANDING_DOWN", "travel": [0, 0], "radius": 5}
+  },
+  "MnR11C00R00": {
+    "MN_R11_T09": {"tile": [45, 35], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R11_T10": {"tile": [43, 13], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R11_T15": {"tile": [56, 9], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R11_T17": {"tile": [13, 41], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3}
+  },
+  "MnR11C00R01": {
+    "MN_R11_T05": {"tile": [43, 17], "movement": "STANDING_LEFT", "travel": [0, 0], "radius": 5},
+    "MN_R11_T08": {"tile": [45, 7], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4},
+    "MN_R11_T16": {"tile": [20, 36], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4}
+  },
+  "MnR11C00R02": {
+    "MN_R11_T02": {"tile": [41, 25], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R11_T03": {"tile": [49, 7], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3},
+    "MN_R11_T13": {"tile": [34, 26], "movement": "PATROL_CLOCKWISE", "travel": [2, 3], "radius": 3},
+    "MN_R11_T18": {"tile": [41, 10], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3}
+  },
+  "MnR11C00R03": {
+    "MN_R11_T12": {"tile": [41, 12], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 4}
+  },
+  "MnR12C00R00": {
+    "MN_R12_T02": {"tile": [51, 29], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 3},
+    "MN_R12_T03": {"tile": [51, 21], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R12_T04": {"tile": [37, 19], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3},
+    "MN_R12_T05": {"tile": [19, 25], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R12_T06": {"tile": [39, 43], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R12_T08": {"tile": [25, 47], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R12_T09": {"tile": [17, 43], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R12_T10": {"tile": [17, 21], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R12_T12": {"tile": [27, 34], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 4},
+    "MN_R12_T13": {"tile": [9, 33], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3}
+  },
+  "MnR12C00R01": {
+    "MN_R12_T07": {"tile": [25, 7], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3}
+  },
+  "MnR13C00R00": {
+    "MN_R13_T01": {"tile": [23, 25], "movement": "PATROL_CLOCKWISE", "travel": [2, 3], "radius": 3},
+    "MN_R13_T03": {"tile": [49, 17], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3}
+  },
+  "MnR13C00R01": {
+    "MN_R13_T05": {"tile": [33, 15], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R13_T12": {"tile": [23, 12], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 4},
+    "MN_R13_T13": {"tile": [40, 45], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 2], "radius": 4}
+  },
+  "MnR13C00R02": {
+    "MN_R13_T07": {"tile": [17, 11], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4},
+    "MN_R13_T10": {"tile": [37, 21], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 4}
+  },
+  "MnR14C00R00": {
+    "MN_R14_T03": {"tile": [19, 17], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4}
+  },
+  "MnR14C00R01": {
+    "MN_R14_T04": {"tile": [29, 5], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4}
+  },
+  "MnR14C01R00": {
+    "MN_R14_T02": {"tile": [9, 13], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 3},
+    "MN_R14_T06": {"tile": [7, 45], "movement": "WALK_LEFT_RIGHT", "travel": [3, 0], "radius": 3}
+  },
+  "MnR14C01R01": {
+    "MN_R14_T05": {"tile": [17, 7], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3}
+  },
+  "MnR15C00R00": {
+    "MN_R15_T03": {"tile": [55, 17], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 3},
+    "MN_R15_T05": {"tile": [33, 27], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3}
+  },
+  "MnR16C00R00": {
+    "MN_R16_T01": {"tile": [13, 16], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R16_T02": {"tile": [39, 9], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4},
+    "MN_R16_T03": {"tile": [50, 13], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R16_T04": {"tile": [38, 39], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R16_T05": {"tile": [55, 39], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3}
+  },
+  "MnR16C01R00": {
+    "MN_R16_T06": {"tile": [11, 11], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R16_T08": {"tile": [11, 39], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 3},
+    "MN_R16_T09": {"tile": [27, 13], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 4},
+    "MN_R16_T10": {"tile": [15, 41], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R16_T11": {"tile": [9, 25], "movement": "PATROL_CLOCKWISE", "travel": [3, 2], "radius": 4}
+  },
+  "MnR17C00R00": {
+    "MN_R17_T05": {"tile": [17, 25], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 4},
+    "MN_R17_T06": {"tile": [39, 11], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R17_T08": {"tile": [27, 36], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4}
+  },
+  "MnR17C00R01": {
+    "MN_R17_T02": {"tile": [17, 45], "movement": "PATROL_CLOCKWISE", "travel": [2, 2], "radius": 3}
+  },
+  "MnR18C00R00": {
+    "MN_R18_T01": {"tile": [17, 23], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R18_T03": {"tile": [53, 11], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3},
+    "MN_R18_T04": {"tile": [11, 29], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 3},
+    "MN_R18_T05": {"tile": [61, 13], "movement": "STANDING_UP", "travel": [0, 0], "radius": 4},
+    "MN_R18_T06": {"tile": [17, 35], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4}
+  },
+  "MnR19C00R00": {
+    "MN_R19_T01": {"tile": [43, 21], "movement": "PATROL_CLOCKWISE", "travel": [3, 2], "radius": 3},
+    "MN_R19_T03": {"tile": [33, 29], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 3},
+    "MN_R19_T04": {"tile": [19, 31], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 3},
+    "MN_R19_T05": {"tile": [11, 41], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4}
+  },
+  "MnR20C00R00": {
+    "MN_R20_T01": {"tile": [11, 43], "movement": "SPINCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R20_T02": {"tile": [55, 31], "movement": "PATROL_CLOCKWISE", "travel": [2, 3], "radius": 4}
+  },
+  "MnR20C00R01": {
+    "MN_R20_T04": {"tile": [21, 7], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [2, 3], "radius": 4},
+    "MN_R20_T05": {"tile": [37, 1], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4}
+  },
+  "MnR20C01R00": {
+    "MN_R20_T08": {"tile": [9, 23], "movement": "WALK_LEFT_RIGHT", "travel": [4, 0], "radius": 4},
+    "MN_R20_T09": {"tile": [43, 27], "movement": "SPINCOUNTERCLOCKWISE", "travel": [0, 0], "radius": 4},
+    "MN_R20_T10": {"tile": [57, 43], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 4}
+  },
+  "MnR20C01R01": {
+    "MN_R20_T06": {"tile": [9, 5], "movement": "PATROL_CLOCKWISE_SLOW", "travel": [3, 2], "radius": 4},
+    "MN_R20_T07": {"tile": [21, 1], "movement": "WALK_UP_DOWN", "travel": [0, 4], "radius": 4}
+  }
+}
