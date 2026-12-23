@@ -20,6 +20,7 @@ mod motion;
 mod pier;
 mod prairie;
 mod scenery;
+mod seasons;
 mod ship;
 mod st_paul;
 pub(super) mod stone_steps;
@@ -27,13 +28,12 @@ mod surface;
 mod understory;
 mod wildlife;
 mod winter;
-mod seasons;
 
 use std::borrow::Cow;
 
-pub(super) use harbor::HarborView;
 pub(super) use bridges::Crossings;
 pub(super) use canopy::Canopy;
+pub(super) use harbor::HarborView;
 pub(super) use lake_birds::LakeBirds;
 pub(super) use motion::{Motion, animate};
 pub(super) use surface::Surface;
@@ -277,17 +277,24 @@ pub(super) fn track_surfaces(
             .map(|kind| matches!(kind, Surface::Snow | Surface::Trail).then_some(Track::Snow))
             .collect();
     }
-    tiles.iter().enumerate().map(|(glyph, tile)| {
-        if bank == "mn_prairie_kanto" {
-            match prairie::surface(glyph, tile) {
-                Surface::Soil => return Some(Track::Mud),
-                Surface::Road => return Some(Track::Sand),
-                _ => {}
+    tiles
+        .iter()
+        .enumerate()
+        .map(|(glyph, tile)| {
+            if bank == "mn_prairie_kanto" {
+                match prairie::surface(glyph, tile) {
+                    Surface::Soil => return Some(Track::Mud),
+                    Surface::Road => return Some(Track::Sand),
+                    _ => {}
+                }
             }
-        }
-        matches!(pattern(bank, &[], glyph, tile), Pattern::Trail | Pattern::Gravel)
+            matches!(
+                pattern(bank, &[], glyph, tile),
+                Pattern::Trail | Pattern::Gravel
+            )
             .then_some(Track::Sand)
-    }).collect()
+        })
+        .collect()
 }
 
 fn outdoors(map: &str, environment: Option<&str>) -> bool {
@@ -299,7 +306,7 @@ pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
     minneapolis: Option<minneapolis::Streets<'a>>,
     meadow: Option<usize>,
-    lake: bool,
+    lake: Option<u8>,
     garden: Option<landscape::Light>,
     woods: Option<landscape::Light>,
     ground_ink: Vec<Option<u8>>,
@@ -315,7 +322,7 @@ impl<'a> Sheet<'a> {
             tiles: Cow::Borrowed(tiles),
             minneapolis: None,
             meadow: None,
-            lake: false,
+            lake: None,
             garden: None,
             woods: None,
             ground_ink: Vec::new(),
@@ -337,8 +344,11 @@ pub(super) fn sheet<'a>(
         && source.map.attributes.environment.as_deref() == Some("WATER")
     {
         let mut water = Sheet::native(tiles);
-        water.lake = source.art_key.time_of_day != "dark"
-            && tiles.get(lake::GLYPH as usize).is_some_and(lake::native_water);
+        water.lake = (source.art_key.time_of_day != "dark"
+            && tiles
+                .get(lake::GLYPH as usize)
+                .is_some_and(lake::native_water))
+        .then_some(lake::GLYPH);
         return water;
     }
     if !outdoors(
@@ -365,7 +375,9 @@ pub(super) fn sheet<'a>(
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
     classic.minneapolis = minneapolis::Streets::new(source, &classic.tiles, layout);
-    if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
+    if source.art_key.time_of_day != "dark"
+        && !seasonal_palette::is_winter(&source.tileset.tileset_id)
+    {
         seasons::leaf_and_snow(&mut classic, tiles, &source.map.map_name, time);
     }
     // The farm's flower underlay shares its ground with the hand-drawn straw.
@@ -390,7 +402,16 @@ fn outdoor_sheet<'a>(
     if time == "dark" {
         return classic;
     }
-    classic.lake = tiles.get(lake::GLYPH as usize).is_some_and(lake::native_water);
+    classic.lake = if bank == "mn_mothlight_exterior" {
+        super::mothlight_water_glyph(layout)
+    } else {
+        Some(lake::GLYPH)
+    }
+    .filter(|&glyph| {
+        tiles
+            .get(usize::from(glyph))
+            .is_some_and(lake::native_water)
+    });
     let winter = seasonal_palette::is_winter(bank);
     // Block 05 uses the lightest ink between the trees on the shared
     // forest sheets. Other sheets reuse those slots for different objects.
@@ -525,13 +546,19 @@ impl Sheet<'_> {
         if let Some(streets) = &self.st_paul
             && streets.draw(position, block, frame)
         {
-            return Some(Paint { slot, fill: Fill::Tile });
+            return Some(Paint {
+                slot,
+                fill: Fill::Tile,
+            });
         }
         if let Some(light) = self.garden
             && !animated
             && garden::draw(frame, position, block, light)
         {
-            return Some(Paint { slot, fill: Fill::Tile });
+            return Some(Paint {
+                slot,
+                fill: Fill::Tile,
+            });
         }
         if let Some(light) = self.woods
             && block == 5
@@ -547,7 +574,10 @@ impl Sheet<'_> {
             && !animated
             && streets.draw(position, block, frame)
         {
-            return Some(Paint { slot, fill: Fill::Tile });
+            return Some(Paint {
+                slot,
+                fill: Fill::Tile,
+            });
         }
         let stair = !animated
             && self
@@ -569,7 +599,7 @@ impl Sheet<'_> {
         };
         // Use the resolved wave frame and seasonal palette. Glints are tied
         // to the owning map, including when viewed across a connection.
-        if self.lake && animated && glyph == lake::GLYPH {
+        if animated && self.lake == Some(glyph) {
             return Some(Paint {
                 slot,
                 fill: Fill::Lake(lake::Ripples::at(position)),
@@ -762,6 +792,16 @@ mod tests {
         let dark = outdoor_sheet("johto", "dark", &atlas, &[]);
         assert!(dark.apply(0, 0, &mut animated).is_none());
         assert_eq!(animated.palette, palette);
+    }
+
+    #[test]
+    fn mothlight_lake_uses_repacked_wave_not_the_legacy_blank_or_lodge_glyphs() {
+        let mut layout = vec![0; 0x36 * 16];
+        assert_eq!(super::super::mothlight_water_glyph(&layout), None);
+        layout[0x35 * 16..].fill(157);
+        assert_eq!(super::super::mothlight_water_glyph(&layout), Some(157));
+        layout[0x35 * 16 + 1] = 12;
+        assert_eq!(super::super::mothlight_water_glyph(&layout), None);
     }
 
     #[test]

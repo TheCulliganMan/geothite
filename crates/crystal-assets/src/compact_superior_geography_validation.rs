@@ -122,7 +122,7 @@ pub fn validate_compact_superior_geography(pack: &CompiledGamePack) -> Result<()
     validate_outdoor_placements(pack)
 }
 
-fn validate_outdoor_placements(pack: &CompiledGamePack) -> Result<()> {
+pub(crate) fn validate_outdoor_placements(pack: &CompiledGamePack) -> Result<()> {
     let maps = pack
         .data
         .maps

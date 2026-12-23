@@ -1289,3 +1289,6 @@ pub use northstar_mine_return::build_mine_return;
 
 mod northstar_field_review;
 pub use northstar_field_review::{build_northstar_field_review, field_review_manifest};
+
+mod marais_coast;
+pub use marais_coast::install_marais_coast;
