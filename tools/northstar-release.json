@@ -6,14 +6,14 @@
   "content": "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
   "previousVersion": 2026122005,
   "desktop": {
-    "version": 2026122301,
+    "version": 2026122302,
     "raw": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
     "checksums": "409204454fd38b8d02889cd1ff325ab552fbee6cfbced56dfd53d385c1cb5a9d",
-    "previousVersion": 2026122204,
-    "previousWindowsClient": "cfa8ee6cce2a8ede24e77327c7f03c5d18445792547e2016f1e4da90d4e35aa0",
+    "previousVersion": 2026122301,
+    "previousWindowsClient": "4d4be952d214a10e688dddc201584986bcc5c8ebdf6658f3e21a27491bf42146",
     "previousPack": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
-    "previousRelease": "northstar-lakes-2d-2026122204-d6336929",
-    "previousChecksums": "c0f8a32fce240b48c79427bda087b644151ce8462e08e2bd78f4b0b4ab1ed616"
+    "previousRelease": "northstar-river-2d-2026122301-f6349791",
+    "previousChecksums": "409204454fd38b8d02889cd1ff325ab552fbee6cfbced56dfd53d385c1cb5a9d"
   },
-  "rendererSha256": "1d68acc42c74953becce55499d67e8564d4897fc0f97da78bbda70a674519e7c"
+  "rendererSha256": "beb1b7a0aec473f4b6359db42d1c7b5788984b6b6a7d667190d59014157c4736"
 }
