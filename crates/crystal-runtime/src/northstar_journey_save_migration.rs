@@ -789,6 +789,8 @@ pub(super) fn already_has_drill_repair(source: &CompatibleSaveSource) -> bool {
         .chain(&northstar_friend::LAKECOUNTRY_V1_PAIR)
         .chain(&northstar_friend::LAKECOUNTRY_V2_PAIR)
         .chain(&northstar_friend::TRAILS_PAIR)
+        .chain(&northstar_friend::VOUCHER_PAIR)
+        .chain(&northstar_friend::HEADWATERS_PAIR)
         .chain(&northstar_friend::ROUTE_ONE)
         .any(|(hash, _)| source.modpack_hash == *hash)
         || WILDS_ARCHIVES.contains(&source.modpack_hash.as_str())

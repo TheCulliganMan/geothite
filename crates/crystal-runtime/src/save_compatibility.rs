@@ -605,6 +605,8 @@ fn upgrade_source_checkpoint(
             || crystal_assets::northstar_friend::LAKECOUNTRY_V1_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::LAKECOUNTRY_V2_PAIR.contains(&identity)
             || crystal_assets::northstar_friend::TRAILS_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::VOUCHER_PAIR.contains(&identity)
+            || crystal_assets::northstar_friend::HEADWATERS_PAIR.contains(&identity)
         {
             return normalize_checkpoint(state, data, true);
         }
