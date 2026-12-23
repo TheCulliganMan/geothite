@@ -8,14 +8,13 @@ use crystal_core::world::map::RuntimeMapMetadata;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use crate::timber_interiors::brainerd::{HOMES, Home};
+use crate::timber_interiors::brainerd::{CAFE, HOMES, Home};
 use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule};
 
 const TOWN: &str = "MnBrainerd";
 const CITY: &str = "MN_BRAINERD";
 const STATION: &str = "MN_BRAINERD_RANGER_STATION";
-const CAFE: &str = "MnBrainerdTrailCafe";
 const DRINKS: &str = "MART_MN_MP_MARKET_SNACK";
 const BLOCK_HASH: &str = "ced68a848c684915d0b5d578a35982142aad3c939220aaca14bf52ed9c119b29";
 const WIDTH: usize = 32;
@@ -124,8 +123,19 @@ impl GameDataSet {
                 .inventory_ids(DRINKS)
                 .is_ok_and(|stock| stock == ["FRESH_WATER", "SODA_POP", "LEMONADE"])
             || !self.tilesets.get("house").is_some_and(|bank| {
-                bank.collision.get("0b").is_some_and(|v| {
-                    v.as_slice() == ["FLOOR", "FLOOR", "WARP_CARPET_DOWN", "WARP_CARPET_DOWN"]
+                [
+                    (
+                        "0b",
+                        ["FLOOR", "FLOOR", "WARP_CARPET_DOWN", "WARP_CARPET_DOWN"],
+                    ),
+                    ("26", ["COUNTER", "COUNTER", "FLOOR", "COUNTER"]),
+                    ("2f", ["WALL", "WALL", "FLOOR", "WALL"]),
+                ]
+                .into_iter()
+                .all(|(block, expected)| {
+                    bank.collision
+                        .get(block)
+                        .is_some_and(|v| v.as_slice() == expected)
                 })
             })
         {

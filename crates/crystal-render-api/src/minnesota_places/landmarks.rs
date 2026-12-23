@@ -120,14 +120,6 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
                 (PINE, &[(5, 7), (11, 7)]),
             ],
         ),
-        "MnBrainerdRangerStation" => (
-            BALSAM,
-            &[
-                (PINE, &[(4, 7), (11, 7)]),
-                (WING, &[(5, 7), (6, 8), (10, 8), (9, 7)]),
-                (KNOT, &[(7, 7), (8, 7)]),
-            ],
-        ),
         "MnDetroitLakesStation" => (
             LAKE,
             &[

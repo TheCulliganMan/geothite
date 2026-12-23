@@ -222,6 +222,7 @@ impl Collection {
         for plan in [
             include_str!("../../../planning/minnesota/revisions/rooms-v01/public-woodwork.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/brainerd-station.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/brainerd-homes.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),

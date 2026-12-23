@@ -1,9 +1,11 @@
 //! Pine Camp, the gym terrace and the road behind the water tower.
-//! Furniture and movement share the same drawing. Each dot is a walkable
-//! square. The paired exit replaces the two south-center floor squares.
+//! Dots mark walkable cells. A name after the dot draws a floor detail,
+//! including light, trim and rugs. Bare names are solid fixtures.
 use anyhow::{Context, Result, bail, ensure};
 
 use super::{Collection, Interior};
+
+pub(crate) const CAFE: &str = "MnBrainerdTrailCafe";
 
 pub(crate) struct Home {
     pub(crate) name: &'static str,
@@ -12,7 +14,6 @@ pub(crate) struct Home {
     pub(crate) resident: (&'static str, u16, u16),
     pub(crate) read: (u16, u16),
     palette: &'static str,
-    mat: [&'static str; 2],
     drawing: [&'static str; 8],
 }
 
@@ -22,19 +23,18 @@ pub(crate) const HOMES: &[Home] = &[
         name: "MnBrainerdPaddleHome",
         constant: "MN_BRAINERD_PADDLE_HOME",
         door: (15, 9),
-        resident: ("SPRITE_SAILOR", 6, 3),
-        read: (3, 4),
-        palette: "harbor",
-        mat: ["indigoExitL", "indigoExitR"],
+        resident: ("SPRITE_SAILOR", 3, 3),
+        read: (2, 4),
+        palette: "lakePaddle",
         drawing: [
-            "displaymallet timber displaypaddle lakeView4x0A lakeView4x0B lakeView4x0C lakeView4x0D oars timber displayboat",
-            "planes toolsTable . . . . . . canoeRackLeft canoeRackRight",
-            "caseboatA caseboatB . . . . . . . shadow",
-            "caseboatC caseboatD . leftBenchboat rightBenchpaddle . . . . shadow",
-            "shadow . . leftApronmallet rightAprongear . . . . shadow",
-            "shadow . . . . . . . . shadow",
-            "nets travelChest . . . . . . mplsHeadboardLeft mplsHeadboardRight",
-            "shadow shadow . . . . . . mplsQuiltLeft mplsQuiltRight",
+            "lakeShelfA lakeShelfA lakePanel lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast displayclock lakePanel lakePanel",
+            "lakeShelfB lakeShelfB .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill toolsTable travelChest",
+            ".lakeWest . . . .lakeRay .lakeGlint . . lakeCoverA lakeCoverB",
+            ".lakeWest . . . . . . . lakeCoverC lakeCoverD",
+            "lakeOarsA lakeOarsB lakeOarsC lakeOarsD . . .lakeShoreA .lakeShoreB .lakeShoreC .lakeEast",
+            "lakeOarsE lakeOarsF lakeOarsG lakeOarsH . . .lakeShoreD .lakeShoreE .lakeShoreF .lakeEast",
+            ".lakeWest lakeStool . . . . . . . .lakeEast",
+            ".lakeSW .lakeFoot .lakeFoot .lakeFoot . . .lakeFoot .lakeFoot .lakeFoot .lakeSE",
         ],
     },
     Home {
@@ -43,93 +43,88 @@ pub(crate) const HOMES: &[Home] = &[
         door: (21, 9),
         resident: ("SPRITE_GRANNY", 3, 3),
         read: (8, 1),
-        palette: "orchard",
-        mat: ["spruceExitL", "spruceExitR"],
+        palette: "lakeGarden",
         drawing: [
-            "timber displayspade fieldView4x0A fieldView4x0B fieldView4x0C fieldView4x0D displayfruit timber displayjar timber",
-            "peaBox gardenTools . . . . . . pickles sideboard",
-            "shadow . . . . . mplsVine mplsBlooms . shadow",
-            "shadow . . . . . mplsPotStand mplsPotEnd . shadow",
-            "shadow . mplsOrchard mplsSquash . . . . . shadow",
-            "shadow . mplsPotStand mplsPotEnd . . . . . shadow",
-            "shadow . . . . . . . troughpotrose troughpotdaisy",
-            "shadow . . . . . . . shadow shadow",
+            "lakeShelfA lakePanel lakePaneA lakePaneB lakePaneA lakePaneB lakePaneA lakePaneB displayjar lakeShelfA",
+            "lakeShelfB potrose .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill pickles lakeShelfB",
+            "lakeLeafA lakeLeafB . .lakeRay .lakeGlint .lakeRay .lakeGlint . lakeCotA potdaisy",
+            "lakeLeafC lakeLeafD . . . . . . lakeCotB books",
+            ".lakeWest .lakeWeaveA .lakeWeaveB .lakeWeaveC . . lakeBasilA lakeBasilB . .lakeEast",
+            ".lakeWest .lakeWeaveD .lakeWeaveE .lakeWeaveF . . lakeBasilC lakeBasilD . .lakeEast",
+            ".lakeWest . . . . . . lakeStool . .lakeEast",
+            ".lakeSW .lakeFoot .lakeFoot .lakeFoot . . .lakeFoot .lakeFoot .lakeFoot .lakeSE",
         ],
     },
     Home {
-        name: "MnBrainerdTrailCafe",
+        name: CAFE,
         constant: "MN_BRAINERD_TRAIL_CAFE",
         door: (27, 9),
-        resident: ("SPRITE_POKEFAN_F", 5, 3),
-        read: (6, 3),
-        palette: "midway",
-        mat: ["cranberryExitL", "cranberryExitR"],
+        resident: ("SPRITE_POKEFAN_F", 8, 1),
+        read: (6, 2),
+        palette: "lakeCafe",
         drawing: [
-            "displaybread displaypie timber woodView4x0A woodView4x0B woodView4x0C woodView4x0D timber displayclock displaycup",
-            "stove pitcher . . . . . . sideboard flourBin",
-            "shadow . . . . . storeBread storeTill storeFlasks storeEnd",
-            "shadow . . . . . storeOak storeOak storeOak storeOakEnd",
-            "shadow . leftBenchbread rightBenchmug . . . . . shadow",
-            "shadow . leftApronmug rightApronbread . . . . . shadow",
-            "shadow . cafeStool cafeStool . . . . . shadow",
-            "shadow . . . . . . . . shadow",
+            "lakeRangeA lakeRangeB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast displayclock lakePanel lakePanel lakeShelfA",
+            "lakeRangeC lakeRangeD .lakeChinaSill .lakeChinaSill .lakeChinaSill .lakeChinaSill .lakeChinaSill .lakeChinaSill .lakeChinaSill lakeShelfB",
+            ".lakeChinaWest . . . lakeCakeA lakeCakeB lakeBill lakeMug lakeRegister lakeDrinks",
+            ".lakeChinaWest . . . . . . . . lakeCloset",
+            ".lakeChinaWest lakeSeat lakeToastA lakeToastB lakeSeat . . . . .lakeChinaEast",
+            ".lakeChinaWest . lakeToastC lakeToastD . . . . . .lakeChinaEast",
+            ".lakeChinaWest . . . . . . . lakeLeafA lakeLeafB",
+            ".lakeChinaSW .lakeChinaFoot .lakeChinaFoot .lakeChinaFoot . . .lakeChinaFoot .lakeChinaFoot lakeLeafC lakeLeafD",
         ],
     },
     Home {
         name: "MnBrainerdCoachHouse",
         constant: "MN_BRAINERD_COACH_HOUSE",
         door: (21, 35),
-        resident: ("SPRITE_YOUNGSTER", 5, 3),
-        read: (2, 3),
-        palette: "brickyard",
-        mat: ["flaxExitL", "flaxExitR"],
+        resident: ("SPRITE_YOUNGSTER", 3, 3),
+        read: (1, 3),
+        palette: "lakeRace",
         drawing: [
-            "displayfloat displayprize timber displayclock woodView2x0A woodView2x0B portrait timber displayboots displaymitten",
-            "mplsBallPair keys . . . . . . travelChest mplsGlove",
-            "shadow shadow mplsHeadboardLeft mplsHeadboardRight . . . . . shadow",
-            "shadow shadow mplsQuiltLeft mplsQuiltRight . . . . . shadow",
-            "shadow . . . . . leftBenchboots rightBenchmap . shadow",
-            "shadow . . . . . leftApronlamp rightApronbox . shadow",
-            "shadow . . . . . . . . shadow",
-            "shadow . . . . . . . . shadow",
+            "lakePanel lakeCup lakePanel displayclock lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast lakeShelfA lakeShelfA",
+            "mplsBallPair mplsGlove .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill lakeShelfB lakeShelfB",
+            "lakeCoverA lakeCoverB . . . .lakeRay .lakeGlint . . .lakeEast",
+            "lakeCoverC lakeCoverD . . . . . . . .lakeEast",
+            ".lakeWest . . . . . lakeRadioA lakeRadioB . .lakeEast",
+            ".lakeWest .lakeRaceA .lakeRaceB .lakeRaceC . . lakeRadioC lakeRadioD . .lakeEast",
+            ".lakeWest .lakeRaceD .lakeRaceE .lakeRaceF . . . lakeSeat . .lakeEast",
+            ".lakeSW .lakeFoot .lakeFoot .lakeFoot . . .lakeFoot .lakeFoot .lakeFoot .lakeSE",
         ],
     },
     Home {
         name: "MnBrainerdQuiltHouse",
         constant: "MN_BRAINERD_QUILT_HOUSE",
         door: (37, 33),
-        resident: ("SPRITE_TEACHER", 3, 4),
-        read: (6, 4),
-        palette: "studio",
-        mat: ["violetExitL", "violetExitR"],
+        resident: ("SPRITE_TEACHER", 4, 3),
+        read: (6, 5),
+        palette: "lakeQuilt",
         drawing: [
-            "displayloom timber displaythread fieldView3x0A fieldView3x0B fieldView3x0C timber displaycloth timber displaylamp",
-            "spools loom . . . . . . walnutDrawers books",
-            "shadow . . . . . . . wovenloon2A wovenloon2B",
-            "shadow . . . . leftBenchthread rightBenchcloth . wovenloon2C wovenloon2D",
-            "shadow . . . . leftApronloom rightAproncloth . . shadow",
-            "shadow . . . . . . . . shadow",
-            "mplsHeadboardLeft mplsHeadboardRight . . . . . . . shadow",
-            "mplsQuiltLeft mplsQuiltRight . . . . . . . shadow",
+            "lakeFabricA lakeShelfA lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast mplsShears lakePanel lakeFabricA lakeFabricA",
+            "lakeFabricB lakeShelfB .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill .lakeSill lakeFabricB lakeFabricB",
+            ".lakeWest . .lakeRay .lakeGlint . . . . wovenloon2A wovenloon2B",
+            ".lakeWest . . . . . . . wovenloon2C wovenloon2D",
+            "lakeCoverA lakeCoverB . .lakeWeaveA .lakeWeaveB .lakeWeaveC lakeSewA lakeSewB . .lakeEast",
+            "lakeCoverC lakeCoverD . .lakeWeaveD .lakeWeaveE .lakeWeaveF lakeSewC lakeSewD . .lakeEast",
+            ".lakeWest . . . . . . lakeStool . .lakeEast",
+            ".lakeSW .lakeFoot .lakeFoot .lakeFoot . . .lakeFoot .lakeFoot .lakeFoot .lakeSE",
         ],
     },
     Home {
         name: "MnBrainerdCreelHome",
         constant: "MN_BRAINERD_CREEL_HOME",
         door: (43, 31),
-        resident: ("SPRITE_FISHING_GURU", 6, 4),
+        resident: ("SPRITE_FISHING_GURU", 5, 3),
         read: (2, 1),
-        palette: "pine",
-        mat: ["spruceExitL", "spruceExitR"],
+        palette: "lakeCreel",
         drawing: [
-            "timber displaytrout timber displayfloat lakeView4x0A lakeView4x0B lakeView4x0C lakeView4x0D displayloon timber",
-            "nets travelChest ledger paper . . . . oars nets",
-            "shadow . . . . . . . casegearA casegearB",
-            "shadow . . . . . . . casegearC casegearD",
-            "shadow . leftBenchbait rightBenchreel . . . . . shadow",
-            "shadow . leftApronreel rightApronbait . . . . . shadow",
-            "shadow . . . . . . . mplsHeadboardLeft mplsHeadboardRight",
-            "shadow . . . . . . . mplsQuiltLeft mplsQuiltRight",
+            "lakePanel displaytrout lakePanel lakePanel lakePaneA lakePaneB lakePanel displayclock lakeShelfA lakeShelfA",
+            "nets travelChest ledger books .lakeSill .lakeSill .lakeSill .lakeSill lakeShelfB lakeShelfB",
+            "lakeTankA lakeTankB . . .lakeRay .lakeGlint . . . .lakeEast",
+            "lakeTankC lakeTankD . . . . . . . .lakeEast",
+            ".lakeWest . lakeMapA lakeMapB . . . . lakeCoverA lakeCoverB",
+            ".lakeWest . lakeMapC lakeMapD . . . . lakeCoverC lakeCoverD",
+            ".lakeWest . lakeStool . . . . . . .lakeEast",
+            ".lakeSW .lakeFoot .lakeFoot .lakeFoot . . .lakeFoot .lakeFoot .lakeFoot .lakeSE",
         ],
     },
 ];
@@ -139,7 +134,7 @@ pub(super) fn home(name: &str) -> Option<&'static Home> {
 }
 
 impl Home {
-    /// Use only the installed house sheet's plain walls, floors and door.
+    /// Match furniture, service counters and the exit to the house collision sheet.
     pub(crate) fn blocks(&self) -> Result<[u8; 20]> {
         let mut masks = [0_u8; 20];
         for (y, row) in self.drawing.iter().enumerate() {
@@ -149,7 +144,7 @@ impl Home {
                 self.name
             );
             for (x, tile) in row.split_ascii_whitespace().enumerate() {
-                if tile != "." {
+                if !tile.starts_with('.') {
                     masks[y / 2 * 5 + x / 2] |= 1 << (y % 2 * 2 + x % 2);
                 }
             }
@@ -161,10 +156,10 @@ impl Home {
                 1 => 0x0d,
                 2 => 0x0c,
                 3 => 0x03,
-                4 => 0x02,
-                5 => 0x06,
-                8 => 0x01,
-                10 => 0x07,
+                // The register is a service counter. A customer facing it
+                // from the south can speak to the clerk across the till.
+                11 if self.name == CAFE && i == 9 => 0x26,
+                11 => 0x2f,
                 15 => 0x0a,
                 _ => bail!("unsupported furniture in {} at block {i}", self.name),
             };
@@ -187,25 +182,16 @@ impl Home {
         for (y, row) in self.drawing.iter().enumerate() {
             for (x, tile) in row.split_ascii_whitespace().enumerate() {
                 let name = match (x, y, tile) {
-                    (4 | 5, 7, _) => self.mat[x - 4],
-                    (_, 1, ".") => "pineShade",
-                    (1, _, ".") => "oakWest",
-                    (8, _, ".") => "oakEast",
-                    (_, 7, ".") => "pineSouth",
-                    (_, _, ".") if (x + y) % 2 == 0 => "ash",
-                    (_, _, ".") => "pine",
-                    _ => tile,
+                    (4, 7, _) => "lakeEntryA",
+                    (5, 7, _) => "lakeEntryB",
+                    (_, _, ".") if self.name == CAFE => "lakeChina",
+                    (_, _, ".") if (x + y) % 2 == 0 => "lakePlankEnd",
+                    (_, _, ".") => "lakePlank",
+                    _ => tile.strip_prefix('.').unwrap_or(tile),
                 };
                 let block = blocks[y / 2 * width + x / 2];
-                let palette = match name {
-                    "storeBread" | "storeTill" | "storeFlasks" | "storeEnd" | "storeOak"
-                    | "storeOakEnd" => "generalStore",
-                    "mplsVine" | "mplsBlooms" | "mplsPotStand" | "mplsPotEnd" | "mplsOrchard"
-                    | "mplsSquash" => "mplsGarden",
-                    _ => self.palette,
-                };
                 let cell = art
-                    .cell(name, block, palette)
+                    .cell(name, block, self.palette)
                     .with_context(|| format!("missing {name} in {}", self.name))?;
                 cells.push(Some(cell));
             }
