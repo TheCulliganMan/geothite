@@ -19,7 +19,7 @@ input[type=checkbox] { accent-color:var(--mint); width:16px; height:16px }
 .audit-close { font-size:22px }
 .audit-location { color:var(--dim); font-size:14px; margin-bottom:8px }
 .locate { color:var(--mint); background:none; border:0; padding:0 }
-.art { display:flex; justify-content:space-evenly; gap:4px; background:#0a1324; border-radius:12px; padding:12px 0 }
+.art { display:flex; flex-wrap:wrap; justify-content:space-evenly; gap:4px; background:#0a1324; border-radius:12px; padding:12px 0 }
 .art > div { display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:8px }
 .art small { font:12px monospace }
 .crop,.portrait { display:block; overflow:hidden; flex:none; image-rendering:pixelated; background-repeat:no-repeat }
