@@ -1028,21 +1028,7 @@ impl GameDataSet {
         } else {
             self.queue_whirlpool_forced_movement_script(&mut staged_state, &staged_session)?
         };
-        let has_autonomous_objects = staged_session.objects.iter().any(|object| {
-            matches!(
-                object.spritemovedata.as_str(),
-                "SPRITEMOVEDATA_PATROL_CLOCKWISE"
-                    | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-                    | "SPRITEMOVEDATA_WALK_LEFT_RIGHT"
-                    | "SPRITEMOVEDATA_WALK_UP_DOWN"
-                    | "SPRITEMOVEDATA_WANDER"
-                    | "SPRITEMOVEDATA_SWIM_WANDER"
-                    | "SPRITEMOVEDATA_SPINCLOCKWISE"
-                    | "SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE"
-                    | "SPRITEMOVEDATA_SPINRANDOM_SLOW"
-                    | "SPRITEMOVEDATA_SPINRANDOM_FAST"
-            )
-        });
+        let has_autonomous_objects = staged_session.has_autonomous_objects();
         let input_locked = strength_boulder_landing
             || whirlpool_forced_movement
             || Self::game_state_blocks_overworld_input(&staged_state);
@@ -1680,27 +1666,7 @@ impl GameDataSet {
             && warp.is_none()
             && connection.is_none()
         {
-            let has_autonomous_object = staged_session.objects.iter().any(|object| {
-                (staged_session.map.name.starts_with("Mn")
-                    && object.object_type == "OBJECTTYPE_TRAINER"
-                    && object.radius > 0
-                    && object.sightline_direction_override.is_none()
-                    && object.spritemovedata.starts_with("SPRITEMOVEDATA_STANDING_"))
-                    || matches!(
-                    object.spritemovedata.as_str(),
-                    "SPRITEMOVEDATA_PATROL_CLOCKWISE"
-                        | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-                        | "SPRITEMOVEDATA_WALK_LEFT_RIGHT"
-                        | "SPRITEMOVEDATA_WALK_UP_DOWN"
-                        | "SPRITEMOVEDATA_WANDER"
-                        | "SPRITEMOVEDATA_SWIM_WANDER"
-                        | "SPRITEMOVEDATA_SPINRANDOM_SLOW"
-                        | "SPRITEMOVEDATA_SPINRANDOM_FAST"
-                        | "SPRITEMOVEDATA_SPINCLOCKWISE"
-                        | "SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE"
-                )
-            });
-            if has_autonomous_object || staged_session.has_required_object_steps() {
+            if has_autonomous_objects || staged_session.has_required_object_steps() {
                 let object_advance = if overworld_input_locked {
                     staged_session.advance_required_object_steps_exact(&mut rng)
                 } else {
@@ -1741,7 +1707,8 @@ impl GameDataSet {
             && warp.is_none()
             && connection.is_none()
         {
-            trainer_sight = self.check_trainer_sight_after_step(&staged_state, &staged_session)?;
+            trainer_sight =
+                self.check_trainer_sight(&staged_state, &staged_session, Some(session))?;
         }
         if warp.is_some() || connection.is_some() {
             grass_rustle = None;

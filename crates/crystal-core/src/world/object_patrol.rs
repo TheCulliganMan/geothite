@@ -1,10 +1,53 @@
-//! Clockwise rectangular walks for authored map objects.
+//! Rectangular circuits and numbered-route trainer patrols.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::map::{Direction, TilePosition};
 use super::movement::checked_move_by_stride;
 use super::session::object_tile_position_checked;
 use crate::map::ObjectEvent;
+
+/// Route cells are named MnR01C00R00. Exclude route interiors, towns and caves.
+pub(super) fn numbered_route(map: &str) -> bool {
+    let Some((number, cell)) = map.strip_prefix("MnR").and_then(|id| id.split_once('C')) else {
+        return false;
+    };
+    let Some((column, row)) = cell.split_once('R') else {
+        return false;
+    };
+    ("01"..="20").contains(&number)
+        && [number, column, row]
+            .iter()
+            .all(|pair| pair.len() == 2 && pair.bytes().all(|byte| byte.is_ascii_digit()))
+}
+
+/// Only an unpinned trainer can use its actual heading for sight. Keep
+/// fixed lanes and the random walks of ordinary residents on native rules.
+pub(super) fn uses_authored_route_sight(map: &str, object: &ObjectEvent) -> bool {
+    object.object_type == "OBJECTTYPE_TRAINER"
+        && object.radius > 0
+        && object.sightline_direction_override.is_none()
+        && numbered_route(map)
+        && (line_patrol(object)
+            || matches!(
+                object.spritemovedata.as_str(),
+                "SPRITEMOVEDATA_PATROL_CLOCKWISE"
+                    | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
+                    | "SPRITEMOVEDATA_SPINCLOCKWISE"
+                    | "SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE"
+            ))
+}
+
+fn line_patrol(object: &ObjectEvent) -> bool {
+    matches!(
+        (
+            object.spritemovedata.as_str(),
+            object.move_range_x,
+            object.move_range_y
+        ),
+        ("SPRITEMOVEDATA_WALK_LEFT_RIGHT", 1.., 0)
+            | ("SPRITEMOVEDATA_WALK_UP_DOWN", 0, 1..)
+    )
+}
 
 /// The sight cutscene writes a trainer's approached coordinates into the
 /// mutable map event. Keep the original walking circuit across that write.
@@ -19,10 +62,10 @@ pub(super) fn trainer_origins(
         .iter()
         .filter(|object| {
             object.object_type == "OBJECTTYPE_TRAINER"
-                && matches!(
+                && (matches!(
                     object.spritemovedata.as_str(),
                     "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-                )
+                ) || (line_patrol(object) && uses_authored_route_sight(map, object)))
         })
         .filter_map(|object| {
             Some((
@@ -31,6 +74,51 @@ pub(super) fn trainer_origins(
             ))
         })
         .collect()
+}
+
+/// Both endpoints are included. Use the live facing as the return leg
+/// cursor so a saved patrol resumes in the same direction.
+pub(super) fn next_step(
+    object: &ObjectEvent,
+    anchor: TilePosition,
+    current: TilePosition,
+    facing: Direction,
+) -> Option<Direction> {
+    if !line_patrol(object) {
+        return clockwise_step(anchor, current, object.move_range_x, object.move_range_y);
+    }
+    let (start, at, distance, forward, back) = if object.move_range_x > 0 {
+        if current.y != anchor.y {
+            return None;
+        }
+        (
+            anchor.x,
+            current.x,
+            object.move_range_x,
+            Direction::Right,
+            Direction::Left,
+        )
+    } else {
+        if current.x != anchor.x {
+            return None;
+        }
+        (
+            anchor.y,
+            current.y,
+            object.move_range_y,
+            Direction::Down,
+            Direction::Up,
+        )
+    };
+    let end = start.checked_add(i16::try_from(distance).ok()?)?;
+    if !(start..=end).contains(&at) {
+        return None;
+    }
+    Some(if at == end || (at > start && facing == back) {
+        back
+    } else {
+        forward
+    })
 }
 
 /// Select the next perimeter step without keeping a separate route cursor.
@@ -66,15 +154,15 @@ pub(crate) fn clockwise_step(
 /// Find the nearest accessible point on the circuit after a trainer steps
 /// out to challenge the player. Leave room for a detour around a guest.
 pub(super) fn return_step(
+    trainer: &ObjectEvent,
     anchor: TilePosition,
     current: TilePosition,
-    width: u16,
-    height: u16,
     mut can_step: impl FnMut(TilePosition, Direction, TilePosition) -> bool,
 ) -> Option<Direction> {
+    let (width, height) = (trainer.move_range_x, trainer.move_range_y);
     let right = anchor.x.checked_add(i16::try_from(width).ok()?)?;
     let bottom = anchor.y.checked_add(i16::try_from(height).ok()?)?;
-    if width == 0 || height == 0 {
+    if (width == 0 || height == 0) && !line_patrol(trainer) {
         return None;
     }
     let min_x = current.x.min(anchor.x).saturating_sub(2);
@@ -101,7 +189,7 @@ pub(super) fn return_step(
                 continue;
             }
             let heading = first.unwrap_or(direction);
-            if clockwise_step(anchor, to, width, height).is_some() {
+            if next_step(trainer, anchor, to, direction).is_some() {
                 return Some(heading);
             }
             visited.insert((to.x, to.y));

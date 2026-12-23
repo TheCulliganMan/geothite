@@ -33,6 +33,7 @@ use super::movement::{
     attempt_step_with_occupied_tiles, checked_move_by_stride,
 };
 use super::object_capacity::loaded_object_capacity;
+use super::object_patrol;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -618,10 +619,10 @@ impl OverworldSession {
     ) -> Self {
         super::resident_walk::assign(&map, &tileset, &map_events, &mut objects);
         let (object_facings, fixed_facing_object_identifiers, sliding_object_identifiers) =
-            initial_object_runtime_state(&objects);
+            initial_object_runtime_state(&map.name, &objects);
         let mut session = Self {
             frame: 0,
-            trainer_patrol_origins: super::object_patrol::trainer_origins(&map.name, &objects),
+            trainer_patrol_origins: object_patrol::trainer_origins(&map.name, &objects),
             map,
             map_events,
             objects,
@@ -1707,6 +1708,27 @@ impl OverworldSession {
         }
     }
 
+    /// Whether idle frames should run the object scheduler, even on a map
+    /// whose only autonomous actors are rotating regional trainers.
+    pub fn has_autonomous_objects(&self) -> bool {
+        self.objects
+            .iter()
+            .any(|object| self.is_autonomous_object(object))
+    }
+
+    fn is_autonomous_object(&self, object: &ObjectEvent) -> bool {
+        (regional_active_trainer(&self.map.name, object)
+            && object.spritemovedata.starts_with("SPRITEMOVEDATA_STANDING_"))
+            || autonomous_walker(object)
+            || matches!(
+                object.spritemovedata.as_str(),
+                "SPRITEMOVEDATA_SPINCLOCKWISE"
+                    | "SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE"
+                    | "SPRITEMOVEDATA_SPINRANDOM_SLOW"
+                    | "SPRITEMOVEDATA_SPINRANDOM_FAST"
+            )
+    }
+
     /// Advance the frame-driven movement modes implemented by Crystal's
     /// `SpriteMovementData`. Script-controlled objects are left untouched;
     /// these walkers are the autonomous map-object behaviors.
@@ -1787,19 +1809,7 @@ impl OverworldSession {
                     || self
                         .strength_moving_object_identifiers
                         .contains(object.object_identifier.as_deref().unwrap_or_default())
-                    || (advance_autonomous
-                        && ((regional_active_trainer(&self.map.name, object)
-                            && object
-                                .spritemovedata
-                                .starts_with("SPRITEMOVEDATA_STANDING_"))
-                            || autonomous_walker(object)
-                            || matches!(
-                                object.spritemovedata.as_str(),
-                                "SPRITEMOVEDATA_SPINCLOCKWISE"
-                                    | "SPRITEMOVEDATA_SPINCOUNTERCLOCKWISE"
-                                    | "SPRITEMOVEDATA_SPINRANDOM_SLOW"
-                                    | "SPRITEMOVEDATA_SPINRANDOM_FAST"
-                            )))
+                    || (advance_autonomous && self.is_autonomous_object(object))
             })
             .collect();
         // Runtime object coordinates commit atomically here, but Crystal keeps
@@ -1943,6 +1953,14 @@ impl OverworldSession {
                 continue;
             }
             let errand = super::resident_walk::active(&self.map.name, object);
+            let origin = self.trainer_patrol_origins.get(object_id).copied();
+            let patrol = origin.is_some()
+                || matches!(
+                    movement,
+                    "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
+                );
+            let route_patrol =
+                patrol && object_patrol::uses_authored_route_sight(&self.map.name, object);
             let mut direction = *self
                 .object_facings
                 .get(object_id)
@@ -2026,21 +2044,22 @@ impl OverworldSession {
                 self.object_step_durations
                     .insert(object_id.to_string(), duration_roll & mask);
                 continue;
-            } else if matches!(
-                movement,
-                "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-            ) {
-                let origin = self.trainer_patrol_origins.get(object_id).copied();
+            } else if patrol {
                 let anchor = origin.unwrap_or_else(|| {
                     object_tile_position_checked(object)
                         .expect("loaded patrol has valid event coordinates")
                 });
-                let next = super::object_patrol::clockwise_step(
-                    anchor,
-                    current,
-                    object.move_range_x,
-                    object.move_range_y,
-                );
+                let next = object_patrol::next_step(object, anchor, current, direction);
+                // Face the new lane while settled. Once a stride begins the
+                // trainer cannot challenge until both feet have landed.
+                if route_patrol
+                    && let Some(turn) = next
+                    && turn != direction
+                {
+                    self.object_facings.insert(object_id.to_owned(), turn);
+                    self.object_step_durations.insert(object_id.to_owned(), 8);
+                    continue;
+                }
                 let next = if next.is_none() && origin.is_some() {
                     self.trainer_patrol_return_step(object, anchor, current)
                         .map_err(AutonomousObjectAdvanceError::Coordinate)?
@@ -2089,17 +2108,17 @@ impl OverworldSession {
             let (dx, dy) = direction.delta();
             let target = TilePosition::new(current.x + dx * stride, current.y + dy * stride);
             let outside_range = movement != "SPRITEMOVEDATA_SWIM_WANDER"
-                && !matches!(
-                    movement,
-                    "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-                )
+                && !patrol
                 && object_target_reaches_movement_limit(
                     initial,
                     target,
                     object.move_range_x,
                     object.move_range_y,
                 );
+            // A route patrol may round a corner outside the LCD movement
+            // box. Include suspended actors in collision there too.
             let outside_screen = movement != "SPRITEMOVEDATA_SWIM_WANDER"
+                && !route_patrol
                 && autonomous_object_target_is_offscreen(self.player.tile, target);
             let traversal = if movement == "SPRITEMOVEDATA_SWIM_WANDER" {
                 super::collision::PlayerTraversalState::Surf
@@ -2114,9 +2133,10 @@ impl OverworldSession {
                 .objects
                 .iter()
                 .enumerate()
-                .filter(|(other_index, _)| {
+                .filter(|(other_index, other)| {
                     *other_index != index
-                        && self.loaded_object_struct_slots.contains_key(other_index)
+                        && (self.loaded_object_struct_slots.contains_key(other_index)
+                            || (route_patrol && self.is_object_visible(other)))
                 })
                 .try_fold(false, |occupied, (other_index, other)| {
                     if occupied {
@@ -2191,9 +2211,14 @@ impl OverworldSession {
                 && !player_occupied
                 && !occupied
                 && !blocked_leaving
-                && walkable;
+                && walkable
+                && (!route_patrol
+                    || self.trainer_step_terrain_clear(object, current, direction, target, false));
             let stride_frames: u8 =
-                if errand.is_some() || movement == "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW" {
+                if errand.is_some()
+                    || movement == "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
+                    || (route_patrol && movement != "SPRITEMOVEDATA_PATROL_CLOCKWISE")
+                {
                     16
                 } else {
                     8
@@ -2210,27 +2235,16 @@ impl OverworldSession {
                 vacated_tiles.push((current, index));
                 self.object_step_durations
                     .insert(object_id.to_string(), stride_frames);
-                // Authored fair circuits are continuous walks/runs. Native
+                // Authored patrols are continuous walks/runs. Native
                 // wandering objects retain their source random rest cadence.
-                if errand.is_none()
-                    && !matches!(
-                        movement,
-                        "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
-                    )
-                {
+                if errand.is_none() && !patrol {
                     self.object_pending_random_wait
                         .insert(object_id.to_string());
                 }
                 let moved_object_id = object_id.to_string();
-                if let Some(&origin) = self.trainer_patrol_origins.get(object_id) {
+                if let Some(origin) = origin {
                     let on_circuit = |tile| {
-                        super::object_patrol::clockwise_step(
-                            origin,
-                            tile,
-                            object.move_range_x,
-                            object.move_range_y,
-                        )
-                        .is_some()
+                        object_patrol::next_step(object, origin, tile, direction).is_some()
                     };
                     let raw = object_tile_position_checked(object)
                         .expect("loaded trainer has valid event coordinates");
@@ -2242,6 +2256,8 @@ impl OverworldSession {
                     }
                 }
                 self.update_follow_after_entity_move(&moved_object_id, current, target);
+            } else if route_patrol {
+                self.object_step_durations.insert(object_id.to_owned(), 8);
             } else if errand.is_some() {
                 self.object_step_durations.insert(object_id.to_string(), 16);
             } else if let Some(random_add) = random_add.as_mut() {
@@ -2913,7 +2929,7 @@ impl OverworldSession {
         }
         if !keep_pose {
             self.object_runtime_tiles.remove(&object_id);
-            if let Some(facing) = object_event_initial_facing(&self.objects[index].spritemovedata) {
+            if let Some(facing) = initial_facing(&self.map.name, &self.objects[index]) {
                 self.object_facings.insert(object_id, facing);
             }
         }
@@ -3153,11 +3169,12 @@ impl OverworldSession {
                             .as_ref()
                             .and_then(|object_id| self.object_facings.get(object_id).copied())
                     })
-                    .or_else(|| object_event_initial_facing(&object.spritemovedata));
+                    .or_else(|| initial_facing(&self.map.name, object));
                 let Some(direction) = direction else {
                     return Ok(None);
                 };
-                let regional = regional_active_trainer(&self.map.name, object);
+                let regional = regional_active_trainer(&self.map.name, object)
+                    && !object_patrol::uses_authored_route_sight(&self.map.name, object);
                 let radius = if regional {
                     object.radius.max(8)
                 } else {
@@ -3185,11 +3202,6 @@ impl OverworldSession {
         from: TilePosition,
         direction: Direction,
     ) -> Result<bool, OverworldCoordinateError> {
-        let traversal = if trainer.spritemovedata == "SPRITEMOVEDATA_SWIM_WANDER" {
-            PlayerTraversalState::Surf
-        } else {
-            PlayerTraversalState::Walk
-        };
         let mut current = from;
         while current != self.player.tile {
             let Some(next) = checked_move_by_stride(current, direction, 1) else {
@@ -3205,10 +3217,10 @@ impl OverworldSession {
             let authored_endpoint =
                 next == self.player.tile && trainer.sightline_direction_override.is_some();
             if !self.trainer_step_terrain_clear(
+                trainer,
                 current,
                 direction,
                 next,
-                traversal,
                 authored_endpoint,
             ) {
                 return Ok(false);
@@ -3245,12 +3257,17 @@ impl OverworldSession {
 
     fn trainer_step_terrain_clear(
         &self,
+        trainer: &ObjectEvent,
         from: TilePosition,
         direction: Direction,
         to: TilePosition,
-        traversal: PlayerTraversalState,
         authored_endpoint: bool,
     ) -> bool {
+        let traversal = if trainer.spritemovedata == "SPRITEMOVEDATA_SWIM_WANDER" {
+            PlayerTraversalState::Surf
+        } else {
+            PlayerTraversalState::Walk
+        };
         let Some(source) = sample_collision(&self.map, &self.tileset, from) else {
             return false;
         };
@@ -3286,9 +3303,16 @@ impl OverworldSession {
             PlayerTraversalState::Walk => Terrain::Land,
             PlayerTraversalState::Surf => Terrain::Water,
         };
-        terrain == required
-            && !is_warp_permission(target.permission)
-            && super::collision::is_permission_passable(target.permission, direction, traversal)
+        if terrain != required || is_warp_permission(target.permission) {
+            return false;
+        }
+        if object_patrol::uses_authored_route_sight(&self.map.name, trainer) {
+            // Include the projecting stone arch that a floor byte alone
+            // cannot distinguish from the plateau next to it.
+            super::collision::can_enter_tile(&self.map, &self.tileset, to, direction, traversal)
+        } else {
+            super::collision::is_permission_passable(target.permission, direction, traversal)
+        }
     }
 
     fn trainer_patrol_return_step(
@@ -3299,13 +3323,12 @@ impl OverworldSession {
     ) -> Result<Option<Direction>, OverworldObjectCoordinateError> {
         use super::collision::PlayerTraversalState::Walk;
         let occupied = self.collect_occupied_tiles_checked(Some((current, Walk)))?;
-        Ok(super::object_patrol::return_step(
+        Ok(object_patrol::return_step(
+            trainer,
             anchor,
             current,
-            trainer.move_range_x,
-            trainer.move_range_y,
             |from, direction, to| {
-                self.trainer_step_terrain_clear(from, direction, to, Walk, false)
+                self.trainer_step_terrain_clear(trainer, from, direction, to, false)
                     && !(self.object_shares_player_layer(trainer, to)
                         && (to == self.player.tile
                             || (self.player_last_runtime_tile == Some(to)
@@ -3320,11 +3343,33 @@ impl OverworldSession {
     /// True when a regional trainer finished a patrol stride since the last
     /// overworld update. A walker may challenge from its settled position.
     pub fn trainer_patrol_landed_since(&self, previous_frame: u64) -> bool {
-        self.trainer_patrol_origins.keys().any(|id| {
-            self.object_last_tiles_occupied_until_frame
-                .get(id)
-                .is_some_and(|until| previous_frame < *until && *until <= self.frame)
-        })
+        self.trainer_patrol_origins
+            .keys()
+            .any(|id| self.stride_landed_since(id, previous_frame))
+    }
+
+    fn stride_landed_since(&self, id: &str, previous_frame: u64) -> bool {
+        self.object_last_tiles_occupied_until_frame
+            .get(id)
+            .is_some_and(|until| previous_frame < *until && *until <= self.frame)
+    }
+
+    /// During the autonomous sight pass on a numbered Minnesota route, only
+    /// a trainer that just turned or landed can initiate an encounter. A
+    /// player step still checks all eligible trainers, including fixed lanes.
+    /// Other maps retain their usual map-wide autonomous sight pass.
+    pub fn autonomous_sight_candidate(&self, object: &ObjectEvent, previous: &Self) -> bool {
+        if !object_patrol::numbered_route(&self.map.name) {
+            return true;
+        }
+        let Some(id) = object.object_identifier.as_deref() else {
+            return false;
+        };
+        regional_active_trainer(&self.map.name, object)
+            && !self.object_is_visibly_walking(object)
+            && (self.object_facings.get(id) != previous.object_facings.get(id)
+                || (self.trainer_patrol_origins.contains_key(id)
+                    && self.stride_landed_since(id, previous.frame)))
     }
 
     fn visible_object_on_player_layer_at_checked(
@@ -4311,7 +4356,18 @@ fn object_event_starts_wont_delete(movement: &str) -> bool {
     )
 }
 
+fn initial_facing(map: &str, object: &ObjectEvent) -> Option<Direction> {
+    if object.spritemovedata == "SPRITEMOVEDATA_WALK_LEFT_RIGHT"
+        && object_patrol::uses_authored_route_sight(map, object)
+    {
+        Some(Direction::Right)
+    } else {
+        object_event_initial_facing(&object.spritemovedata)
+    }
+}
+
 fn initial_object_runtime_state(
+    map: &str,
     objects: &[ObjectEvent],
 ) -> (
     BTreeMap<String, Direction>,
@@ -4325,7 +4381,7 @@ fn initial_object_runtime_state(
         let Some(object_id) = object.object_identifier.as_ref() else {
             continue;
         };
-        if let Some(facing) = object_event_initial_facing(&object.spritemovedata) {
+        if let Some(facing) = initial_facing(map, object) {
             facings.insert(object_id.clone(), facing);
         }
         if object_event_starts_fixed_and_sliding(&object.spritemovedata) {
@@ -4530,10 +4586,10 @@ impl WarpTransition {
     ) -> OverworldSession {
         super::resident_walk::assign(&map, &tileset, &map_events, &mut objects);
         let (object_facings, fixed_facing_object_identifiers, sliding_object_identifiers) =
-            initial_object_runtime_state(&objects);
+            initial_object_runtime_state(&map.name, &objects);
         OverworldSession {
             frame,
-            trainer_patrol_origins: super::object_patrol::trainer_origins(&map.name, &objects),
+            trainer_patrol_origins: object_patrol::trainer_origins(&map.name, &objects),
             map,
             map_events,
             objects,
@@ -4590,10 +4646,10 @@ impl ConnectionTransition {
     ) -> OverworldSession {
         super::resident_walk::assign(&map, &tileset, &map_events, &mut objects);
         let (object_facings, fixed_facing_object_identifiers, sliding_object_identifiers) =
-            initial_object_runtime_state(&objects);
+            initial_object_runtime_state(&map.name, &objects);
         OverworldSession {
             frame,
-            trainer_patrol_origins: super::object_patrol::trainer_origins(&map.name, &objects),
+            trainer_patrol_origins: object_patrol::trainer_origins(&map.name, &objects),
             map,
             map_events,
             objects,
@@ -4811,6 +4867,10 @@ fn require_runtime_stride(stride_tiles: i16) -> Result<i16, OverworldCoordinateE
 pub fn is_counter_permission(permission: u8) -> bool {
     permission == permissions::COUNTER || permission == permissions::COUNTER_98
 }
+
+#[cfg(test)]
+#[path = "route_patrol_tests.rs"]
+mod route_patrol_tests;
 
 #[cfg(test)]
 mod tests {
@@ -6358,7 +6418,7 @@ mod tests {
         )
     }
 
-    fn map_with_blocks(width: u16, height: u16, blocks: Vec<u16>) -> OverworldMapData {
+    pub(super) fn map_with_blocks(width: u16, height: u16, blocks: Vec<u16>) -> OverworldMapData {
         OverworldMapData::from_attributes(
             "test",
             &MapAttributes {
@@ -6386,7 +6446,7 @@ mod tests {
         )
     }
 
-    fn tileset() -> TilesetCollision {
+    pub(super) fn tileset() -> TilesetCollision {
         TilesetCollision {
             metatiles: vec![MetatileCollision {
                 collision: [permissions::FLOOR; 4],
@@ -6496,7 +6556,7 @@ mod tests {
         }
     }
 
-    fn object(identifier: &str, x: u16, y: u16, event_flag: &str) -> ObjectEvent {
+    pub(super) fn object(identifier: &str, x: u16, y: u16, event_flag: &str) -> ObjectEvent {
         ObjectEvent {
             sprite: "SPRITE_TEACHER".to_string(),
             sprite_has_facings: true,
