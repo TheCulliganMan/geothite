@@ -106,6 +106,12 @@ async function checkGuide(page,record) {
   const guide = page.frameLocator('iframe[data-section=maps]');
   // The shell renders the button before the manifest installs its click handler.
   await guide.locator('#groups a[data-map="route-1"]').waitFor({state:'attached'});
+  for (const [chapter, city] of [['6','bemidji'], ['7','duluth']]) {
+    if (!await guide.locator('#leg').isVisible()) break;
+    await guide.locator('#leg').selectOption(chapter);
+    await guide.locator('#stops [aria-current][data-map="'+city+'"]').waitFor();
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(6)).get('map'), city);
+  }
   await guide.locator('#browse').click();
   const routes = guide.locator('#groups a[data-map^="route-"]');
   assert.equal(await routes.count(), 20);

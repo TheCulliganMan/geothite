@@ -94,6 +94,14 @@ function initialPlayer() {
   const save = location.hash.startsWith('#geothite-save=');
   const direct = ['view', 'multiplayer', 'multiplayer_server', 'player_id', 'token',
     'preview', 'renderer'].some(key => params.has(key));
+  if (!direct && !save && params.has('map') && (!location.hash || location.hash === '#maps')) {
+    const route = new URLSearchParams();
+    for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place']) {
+      if (params.has(key)) route.set(key,params.get(key));
+    }
+    history.replaceState(null, '', '/#maps?' + route);
+    return;
+  }
   if (document.documentElement.hasAttribute('data-pixels-only')) {
     if (save) incomingSave = location.hash.length <= 64000 ? location.hash : '#geothite-save=invalid';
     if (location.search || save) {
@@ -166,22 +174,39 @@ let game;
 let explorer;
 const guideVersion = new URL(document.currentScript.src).searchParams.get('v');
 let worldGuide;
-let lastWorldHash = "";
 const worldLink = document.querySelector('nav [data-section=maps]');
 const worldHash = () => location.hash.startsWith("#maps?") ? location.hash.slice(6) : "";
 const worldUrl = hash => "/#maps" + (hash ? "?" + hash : "");
 
 function showWorldGuide() {
-  const hash = worldHash() || lastWorldHash;
-  if (hash && !worldHash()) history.replaceState(null, "", worldUrl(hash));
+  const hash = new URLSearchParams(worldHash().replaceAll('&amp;', '&')).toString();
+  if (hash !== worldHash()) history.replaceState(null, "", worldUrl(hash));
+  worldLink.href = worldUrl(hash);
   if (worldGuide) {
+    const changed = worldGuide.dataset.route !== hash;
+    worldGuide.dataset.route = hash;
     activate(worldGuide, true);
-    worldGuide.contentWindow?.postMessage({type: "northstar-world-open", hash}, location.origin);
+    if (changed) worldGuide.dispatchEvent(new Event('northstar-open'));
     return;
   }
   const frame = document.createElement("iframe");
   frame.title = "World guide";
   frame.dataset.section = "maps";
+  frame.dataset.route = hash;
+  frame.addEventListener('northstar-link', event => {
+    if (frame !== worldGuide || frame.hidden) return;
+    const url = new URL(event.detail, location.href);
+    if (url.origin === location.origin && (url.pathname === '/' || guidePath.test(url.pathname))) goTo(url.href);
+  });
+  frame.addEventListener('northstar-route', event => {
+    if (frame !== worldGuide || frame.hidden || document.body.dataset.section !== 'maps') return;
+    const {hash, push} = event.detail;
+    if (typeof hash !== 'string' || hash.length >= 4096) return;
+    frame.dataset.route = new URLSearchParams(hash).toString();
+    const path = worldUrl(frame.dataset.route);
+    worldLink.href = path;
+    if (path !== location.pathname + location.hash) history[push ? 'pushState' : 'replaceState'](null, '', path);
+  });
   frame.addEventListener("load", () => attach(frame));
   frame.src = "/explorer/index.html?embedded=1" +
     (guideVersion ? '&v=' + encodeURIComponent(guideVersion) : '') + (hash ? "#" + hash : "");
@@ -190,20 +215,6 @@ function showWorldGuide() {
   byId("status").hidden = false;
   content.append(frame);
 }
-
-// Same-origin, same-tab navigation; preserve the game canvas and Web Lock.
-window.addEventListener("message", event => {
-  if (event.origin !== location.origin || event.source !== worldGuide?.contentWindow || worldGuide.hidden) return;
-  const {type, hash, href, push} = event.data || {};
-  if (type === "northstar-world-route" && typeof hash === "string" && hash.length < 4096) {
-    lastWorldHash = new URLSearchParams(hash).toString();
-    const path = worldUrl(lastWorldHash);
-    if (path !== location.pathname + location.hash) history[push ? "pushState" : "replaceState"](null, "", path);
-  } else if (type === "northstar-world-link" && typeof href === "string") {
-    const url = new URL(href, location.href);
-    if (url.origin === location.origin && (url.pathname === "/" || guidePath.test(url.pathname))) goTo(url.href);
-  }
-});
 
 function showRetry(message) {
   const status = byId('status');
@@ -377,6 +388,9 @@ function openFrame(section, choice, mode, dexEffects) {
 }
 
 function navigate() {
+  if (location.pathname === '/' && location.hash.startsWith('#map=')) {
+    history.replaceState(null, '', worldUrl(location.hash.slice(1)));
+  }
   if (location.pathname === '/' && location.hash === '#pokedex') {
     history.replaceState(null, '', lastGuide);
   }
@@ -434,7 +448,7 @@ document.addEventListener('click', event => {
   const url = new URL(link.href);
   if (url.origin !== location.origin || !(url.pathname === '/' || guidePath.test(url.pathname))) return;
   event.preventDefault();
-  goTo(link === guideLink && !activeGuide ? lastGuide : link === worldLink ? worldUrl(lastWorldHash) : url.href);
+  goTo(link === guideLink && !activeGuide ? lastGuide : url.href);
 });
 
 for (const link of document.querySelectorAll('header a[href^="#"], #play')) {

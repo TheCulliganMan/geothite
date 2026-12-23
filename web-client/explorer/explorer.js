@@ -3,14 +3,31 @@ import { loadWorldAudit } from './world-audit.js';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';
 if (embedded) document.documentElement.dataset.embedded = '';
-else if (window.parent === window) location.replace('/#maps' + (location.hash ? '?' + location.hash.slice(1).replaceAll('&amp;', '&') : ''));
+else if (window.parent === window) {
+  const query = new URLSearchParams(location.search);
+  const params = new URLSearchParams();
+  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place']) {
+    if (query.has(key)) params.set(key,query.get(key));
+  }
+  for (const [key,value] of new URLSearchParams(location.hash.slice(1).replaceAll('&amp;', '&'))) params.set(key,value);
+  location.replace('/#maps' + (params.size ? '?' + params : ''));
+}
 
+// The outer document owns the history entry. Never create a second iframe
+// entry or queue a delayed camera update across a Back/Forward traversal.
+const host = embedded && window.frameElement;
+const currentRoute = () => host?.dataset.route ?? location.hash.slice(1);
 function updateHistory(hash, push = false) {
-  history[!embedded && push ? 'pushState' : 'replaceState'](null, '', hash);
-  if (embedded) window.parent.postMessage({type: 'northstar-world-route', hash: hash.slice(1), push}, location.origin);
+  if (!host) {
+    history[push ? 'pushState' : 'replaceState'](null, '', hash);
+    return;
+  }
+  if (!host.hidden) host.dispatchEvent(new CustomEvent('northstar-route', {
+    detail: {hash:hash.slice(1),push},
+  }));
 }
 function shareUrl() {
-  return embedded ? new URL('/#maps?' + location.hash.slice(1), location.origin).href : location.href;
+  return embedded ? new URL('/#maps?' + currentRoute(), location.origin).href : location.href;
 }
 
 const byId = id => document.getElementById(id);
@@ -230,7 +247,7 @@ function displayActors() {
 
 function openView() {
   clearTimeout(saveTimer);
-  const params = new URLSearchParams(location.hash.slice(1));
+  const params = new URLSearchParams(currentRoute());
   const prior = map;
   map = maps.find(m => m.id === params.get('map')) ?? maps.find(m => m.id === 'winona') ?? maps[0];
   if (prior && prior !== map) {
@@ -310,7 +327,7 @@ function openView() {
 }
 
 function showChapter(preferred) {
-  const index = Number(preferred ?? chapter.value);
+  const index = Number(preferred ?? -1);
   const choice = Number.isInteger(index) && chapters[index]?.ids.includes(map.id)
     ? index : chapters.findIndex(g => g.ids.includes(map.id));
   chapter.value = String(choice);
@@ -377,10 +394,12 @@ function gesture() {
 
 function controls() {
   chapter.onchange = () => {
+    // A chapter is named for its destination. Its first stop is often the previous badge.
     const choice = chapter.value;
-    const id = chapters[Number(choice)]?.ids[0];
+    const group = chapters[Number(choice)];
+    const id = group.destination ?? group.ids[0];
     if (!id) return;
-    const previous = new URLSearchParams(location.hash.slice(1)).get('chapter');
+    const previous = stops.querySelector('[aria-current]')?.dataset.chapter;
     if (previous != null) chapter.value=previous;
     saveView();
     chapter.value=choice;
@@ -488,11 +507,11 @@ function controls() {
   document.addEventListener('click', event => {
     const internal = event.target.closest('a[href]');
     if (event.defaultPrevented) return;
-    if (embedded && internal && !internal.dataset.map && !internal.hasAttribute('download') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    if (host && internal && !internal.dataset.map && !internal.hasAttribute('download') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
       const url = new URL(internal.href);
       if (url.origin === location.origin && (url.pathname === '/' || url.pathname.startsWith('/pokedex/'))) {
         event.preventDefault();
-        window.parent.postMessage({type: 'northstar-world-link', href: url.href}, location.origin);
+        host.dispatchEvent(new CustomEvent('northstar-link', {detail:url.href}));
         return;
       }
     }
@@ -507,15 +526,7 @@ function controls() {
     window.scrollTo(0, 0);
     document.querySelector('aside').scrollTop = 0;
   });
-  window.addEventListener('message', event => {
-    if (!embedded || event.origin !== location.origin || event.source !== window.parent || event.data?.type !== 'northstar-world-open' || typeof event.data.hash !== 'string') return;
-    const hash = '#' + event.data.hash;
-    if (hash === location.hash || !event.data.hash) return;
-    if (directory.open) directory.close();
-    history.replaceState(null, '', hash);
-    openView();
-  });
-  window.addEventListener('hashchange', () => {
+  (host || window).addEventListener(host ? 'northstar-open' : 'hashchange', () => {
     if (directory.open) directory.close();
     openView();
   });

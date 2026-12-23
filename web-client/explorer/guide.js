@@ -64,6 +64,7 @@ export function journeyGroups(maps) {
   const groups = legs.map((route, i) => ({
     label: i < 8 ? 'Badge ' + (i + 1) + ' · ' + (byId.get(route.at(-1))?.name || route.at(-1))
       : 'League · North Shore',
+    destination: route.at(-1),
     ids: route.filter(id => byId.has(id))
   }));
   const assigned = new Map();
