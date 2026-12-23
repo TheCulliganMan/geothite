@@ -104,8 +104,7 @@ fn visit_posts(
     mut post: impl FnMut(&str, (u16, u16, usize), &[(usize, u16)], &[(&str, Post, Post)]),
 ) {
     // Match the old actor and the blocks under the entire new sightline.
-    // Keep one lane open after the win. The park has its own grass bypass
-    // and the Fair and city invitations are authored separately.
+    // Leave a lane after the win. Fair and city invitations are separate.
     post(
         "MnR01C00R00",
         (32, 20, 3),
@@ -146,6 +145,14 @@ fn visit_posts(
         (21, 8, 1),
         &[(18, 2)],
         &[("MN_R03_T01", (37, 1, "RIGHT", 1), (37, 1, "LEFT", 1))],
+    );
+    // The garden is installed after outdoor mods. Move Cole in the
+    // original two-trainer room before the four garden visitors arrive.
+    post(
+        "MnR04C00R00",
+        (28, 18, 2),
+        &[],
+        &[("MN_R04_T01", (19, 18, "LEFT", 2), (25, 17, "DOWN", 2))],
     );
     post(
         "MnR05C00R01",
@@ -218,6 +225,26 @@ fn visit_posts(
         (32, 24, 3),
         &[(649, 136), (650, 131)],
         &[("MN_R13_T02", (17, 39, "RIGHT", 3), (18, 41, "RIGHT", 3))],
+    );
+    // Guard the Moorhead approach, the south neck of the northwoods
+    // trail and the open shore east of the cave. Keep side spurs optional.
+    post(
+        "MnR16C00R00",
+        (32, 24, 6),
+        &[],
+        &[("MN_R16_T07", (29, 25, "UP", 2), (26, 25, "UP", 2))],
+    );
+    post(
+        "MnR17C00R02",
+        (32, 8, 1),
+        &[],
+        &[("MN_R17_T01", (35, 7, "LEFT", 4), (33, 5, "UP", 1))],
+    );
+    post(
+        "MnR20C01R00",
+        (32, 24, 4),
+        &[],
+        &[("MN_R20_T03", (1, 37, "RIGHT", 3), (3, 38, "UP", 4))],
     );
 }
 
@@ -344,6 +371,23 @@ mod tests {
             &root,
             read_loaded_verified_compiled_game_pack(path)?,
         )?;
+        for (room, id, x, y, distance) in [
+            ("MnR04C00R00", "MN_R04_T01", 25, 17, 2),
+            ("MnR16C00R00", "MN_R16_T07", 26, 25, -2),
+            ("MnR17C00R02", "MN_R17_T01", 33, 5, -1),
+            ("MnR20C01R00", "MN_R20_T03", 3, 38, -4),
+        ] {
+            let map = &runtime.data.maps[room];
+            let actor = map.objects.iter().find(|o| o.script == id).context("post")?;
+            assert_eq!((actor.x, actor.y), (x, y), "{id}");
+            let end = TilePosition::new(x as i16, y as i16 + distance);
+            let session = runtime.data.overworld_session(room, end, 0)?;
+            let seen = session.check_trainer_sight_checked()?;
+            assert_eq!(seen.as_ref().map(|s| s.script.as_str()), Some(id), "{room}");
+        }
+        let clinic = &runtime.data.maps["MnMinneapolisMillPokecenter1F"];
+        assert_eq!(clinic.objects[1].script, "MN_MP_MILLWRIGHT");
+        assert_eq!(clinic.objects[2].script, "MN_MP_MILL_LOOKOUT");
         let old = TilePosition::new(45, 27);
         let new = TilePosition::new(40, 25);
         let map = Arc::get_mut(&mut runtime.data)
