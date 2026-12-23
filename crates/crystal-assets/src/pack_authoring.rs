@@ -1275,7 +1275,7 @@ mod northstar_town_art;
 mod northstar_trails;
 mod northstar_voucher;
 pub use northstar_mothlight_revision::build_northstar_mothlight_revision;
-pub use northstar_trails::{build_northstar_headwaters, build_northstar_trails};
+pub use northstar_trails::{build_northstar_headwaters, build_northstar_trails, install_headwaters_shores};
 pub use northstar_voucher::build_northstar_voucher;
 
 mod mothlight_battle_cafe;

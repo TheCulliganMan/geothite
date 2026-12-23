@@ -7,7 +7,7 @@ mod revision;
 mod rumors;
 mod shifts;
 
-pub use headwaters::build_northstar_headwaters;
+pub use headwaters::{build_northstar_headwaters, install_headwaters_shores};
 pub use revision::build_northstar_trails;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};

@@ -76,5 +76,16 @@ fn install(pack: &mut CompiledGamePack) -> Result<()> {
         }
         authored_town_publication::replace(pack, map)?;
     }
+    Ok(())
+}
+
+/// Apply the coastal revision to an installed Headwaters parent before deriving
+/// its new identity. Keep the original parent reproducible for save migration.
+///
+/// # Errors
+/// Rejects a changed lodge footprint, an incompatible donor bank or changed
+/// channel geometry. Apply once to a fresh working copy of each parent.
+pub fn install_headwaters_shores(pack: &mut CompiledGamePack) -> Result<()> {
+    crate::install_marais_coast(pack)?;
     boundary_shore::restore_channels(pack)
 }
