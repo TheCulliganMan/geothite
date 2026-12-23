@@ -28,20 +28,21 @@ const touches = new Map();
 let maps, chapters, ordered, tile, map, period, fit, zoom, x, y, active, saveTimer, noticeTimer;
 let fitting = true;
 let markers = true;
-let training = false;
-let trainer = '';
-let auditing = false, auditSelection = '', worldAudit;
-let guide, auditRequest, loadAudit;
+let guide, worldAudit, selection, people = true;
+const trail = [];
+const layer = byId('actor-layer');
+const targets = byId('targets');
 
 function link(id, view = false) {
   const params = new URLSearchParams({ map: id });
   if (chapter.value && chapters?.[Number(chapter.value)]?.ids.includes(id)) params.set('chapter', chapter.value);
-  if (training) params.set('guide', 'trainers');
-  if (auditing) params.set('guide', 'audit');
-  if (view && auditing && auditSelection) params.set('audit',auditSelection);
-  const badge = training && guide?.badgeFor(id);
-  if (badge) params.set('badge', badge);
-  if (view && trainer) params.set('trainer', trainer);
+  if (!people) params.set('actors','off');
+  if (view && selection) {
+    params.set('guide','audit');
+    params.set('audit',selection);
+    const trainer = worldAudit?.trainer(selection);
+    if (trainer) params.set('trainer', trainer.id);
+  }
   if (period === 'night') params.set('time', period);
   if (!markers) params.set('pins', 'off');
   if (view && !fitting) {
@@ -96,11 +97,9 @@ function draw() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (w < 1 || h < 1 || !map) return;
   const pad = w < 600 ? 15 : 24;
-  fit = clamp(Math.min((w - pad * 2) / (map.width * tile), (h - pad * 2) / (map.height * tile)), .01, 1);
+  fit = clamp(Math.min((w - pad * 2) / (map.width * tile), (h - pad * 2) / (map.height * tile)), .01, 4);
   zoom = fitting ? fit : clamp(zoom, fit, 8);
   pins.classList.toggle('overview', fitting || zoom < .7);
-  if (training) guide?.layout(zoom * tile);
-  if (auditing) worldAudit?.layout(zoom * tile);
   const unit = zoom * tile;
   const bound = (extent, screen, center) => {
     const margin = clamp((screen / 2 - pad) / unit, 0, extent / 2);
@@ -117,10 +116,11 @@ function draw() {
   byId('less').disabled = zoom <= fit;
   byId('more').disabled = zoom >= 8;
   pins.hidden = !markers;
+  scene.style.setProperty('--tile', unit + 'px');
   byId('markers').setAttribute('aria-pressed', markers);
   // Mobile Safari rate limits history updates during pinches and trackpad scrolls.
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveView, 160);
+  if (worldAudit) saveTimer = setTimeout(saveView, 160);
 }
 
 function selectPlace(number) {
@@ -183,22 +183,73 @@ function point(place, index) {
   pin.setAttribute('aria-label', pin.title);
   pin.style.left = (place.x + .5) / map.width * 100 + '%';
   pin.style.top = (place.y + .5) / map.height * 100 + '%';
-  if (!exit) pin.append(element('span', 'caption', name));
   pins.append(pin);
+}
+
+function displayActors() {
+  layer.hidden = true;
+  targets.replaceChildren();
+  byId('actors').setAttribute('aria-pressed',people);
+  const snapshot = map.actors?.[period];
+  if (!people || !snapshot?.file) {
+    layer.removeAttribute('src');
+    return;
+  }
+  const view = map;
+  layer.onload = () => {
+    if (map !== view || !people || map.actors?.[period] !== snapshot) return;
+    if (layer.naturalWidth !== map.width * tile || layer.naturalHeight !== map.height * tile) {
+      byId('audit-summary').textContent = 'Sprite layer dimensions do not match this map.';
+      return;
+    }
+    layer.hidden = false;
+    targets.replaceChildren();
+    for (const actor of snapshot.sprites) {
+      const [left,top,width,height] = actor.bounds;
+      const hit = element('button','pin actor');
+      hit.dataset.actor = actor.id;
+      hit.title = worldAudit?.label(actor.id) || actor.id;
+      hit.setAttribute('aria-label',hit.title);
+      hit.tabIndex = -1;
+      hit.classList.toggle('selected',actor.id === selection);
+      Object.assign(hit.style,{
+        left: left / (map.width * tile) * 100 + '%', top: top / (map.height * tile) * 100 + '%',
+        width: width / (map.width * tile) * 100 + '%', height: height / (map.height * tile) * 100 + '%',
+      });
+      hit.onclick = () => changeAudit(map.id,actor.id);
+      targets.append(hit);
+    }
+  };
+  layer.onerror = () => {
+    if (people && map === view && map.actors?.[period] === snapshot)
+      byId('audit-summary').textContent = 'Sprite layer unavailable. People are still listed below.';
+  };
+  if (layer.getAttribute('src') === snapshot.file && layer.complete && layer.naturalWidth) layer.onload();
+  else layer.src = snapshot.file;
 }
 
 function openView() {
   clearTimeout(saveTimer);
   const params = new URLSearchParams(location.hash.slice(1));
+  const prior = map;
   map = maps.find(m => m.id === params.get('map')) ?? maps.find(m => m.id === 'winona') ?? maps[0];
-  trainer = params.get('trainer') || '';
-  auditing = params.get('guide') === 'audit';
-  if (auditing && !auditRequest) auditRequest = loadAudit();
-  auditSelection = params.get('audit') || '';
-  training = !auditing && Boolean(trainer || params.get('guide') === 'trainers');
+  if (prior && prior !== map) {
+    if (trail.at(-1)?.map === map) trail.pop();
+    else trail.push({map:prior, hash:link(prior.id,true)});
+    byId('audit-search').value = '';
+    byId('audit-mode').value = 'All';
+    byId('audit-world').checked = false;
+  }
+  const back = byId('back');
+  const previousView = trail.at(-1)?.map;
+  back.hidden = !previousView;
+  if (previousView) back.title = 'Back to ' + previousView.name;
   period = params.get('time') === 'night' ? 'night' : 'day';
   markers = params.get('pins') !== 'off';
-  document.title = map.name + (training ? ' trainers' : '') + ' · Northstar Game Guide';
+  people = params.get('actors') !== 'off';
+  selection = params.get('audit') || worldAudit?.trainerId(params.get('trainer')) || '';
+  if (params.get('guide') === 'trainers' && !selection) byId('audit-mode').value = 'Trainers';
+  document.title = map.name + ' · Northstar Guide';
   byId('city').textContent = map.name;
   byId('review').href = '/guide/v1/maps/' + map.id + '.json';
   byId('subtitle').textContent = map.subtitle || '';
@@ -217,34 +268,43 @@ function openView() {
   byId('exit-heading').hidden = !map.exits.length;
   byId('place-heading').hidden = !map.landmarks.length;
   for (const el of [pins, byId('places'), byId('exits')]) el.replaceChildren();
-  document.body.classList.toggle('training', training);
-  byId('guide').hidden = !training;
-  byId('places-panel').hidden = training || auditing;
-  byId('audit-panel').hidden = !auditing;
-  byId('audit').setAttribute('aria-pressed',auditing);
-  byId('locations').setAttribute('aria-pressed', !training && !auditing);
-  byId('trainers').setAttribute('aria-pressed', training);
   showChapter(params.get('chapter'));
-  if (!training && !auditing) {
-    map.landmarks.forEach(point);
-    map.exits.forEach(point);
+  map.landmarks.forEach(point);
+  // Paired entrance tiles lead to one door. Keep separate entrances to the same room.
+  const doors = [];
+  for (const exit of map.exits) {
+    if (exit.generatedWarp && doors.some(d => d.to === exit.to && d.toX === exit.toX &&
+        d.toY === exit.toY && Math.abs(d.x-exit.x)+Math.abs(d.y-exit.y) <= 1)) continue;
+    if (exit.generatedWarp) doors.push(exit);
+    point(exit);
   }
+  const post = worldAudit?.open(map,selection,pins,period);
+  displayActors();
   fitting = !['x', 'y', 'z'].every(k => params.has(k) && Number.isFinite(Number(params.get(k))));
   zoom = Number(params.get('z'));
   x = fitting ? map.width / 2 : Number(params.get('x'));
   y = fitting ? map.height / 2 : Number(params.get('y'));
-  selectPlace(training ? 0 : Number(params.get('place')));
-  const card = guide?.open(map, training, trainer, params.get('badge'));
-  const post = auditing ? worldAudit?.open(map,auditSelection,pins) : card;
-  if (post && fitting && post.x != null) {
+  selectPlace(Number(params.get('place')));
+  if (fitting && Math.min(stage.clientWidth/map.width,stage.clientHeight/map.height) < 14) {
     fitting = false;
-    zoom = stage.clientWidth < 580 ? 1 : 1.5;
+    zoom = 1;
+  }
+  if (post && post.x != null && !params.has('z')) {
+    fitting = false;
+    zoom = 2;
     x = post.x + .5;
     y = post.y + .5;
   }
   updateLinks();
   const current = stops.querySelector('a[aria-current]');
-  if (current) stops.scrollLeft = current.offsetLeft - (stops.clientWidth - current.offsetWidth) / 2;
+  if (current) {
+    const left = current.offsetLeft;
+    if (left < stops.scrollLeft || left + current.offsetWidth > stops.scrollLeft + stops.clientWidth)
+      stops.scrollLeft = left - (stops.clientWidth - current.offsetWidth) / 2;
+    if (current.offsetTop < stops.scrollTop || current.offsetTop > stops.scrollTop + stops.clientHeight - 45)
+      stops.scrollTop = current.offsetTop - 50;
+  }
+  document.querySelector('aside').scrollTop = 0;
   showImage();
   draw();
 }
@@ -259,50 +319,39 @@ function showChapter(preferred) {
     const entry = maps.find(m => m.id === id);
     const a = element('a', '', entry.name);
     a.dataset.map = id;
+    a.className = entry.generatedRoom ? 'room' : entry.route ? 'route' : 'city';
+    if (!entry.generatedRoom) {
+      const thumb = new Image();
+      thumb.src = entry[period].file;
+      thumb.alt = '';
+      thumb.loading = 'lazy';
+      a.prepend(thumb);
+    }
     a.dataset.chapter = choice;
     stops.append(a);
   }
 }
 
-function changeAudit(view = map.id,id = '', landing) {
-  const moved = view !== map.id;
+function changeAudit(view = map.id, id = '', landing) {
   saveView();
-  const params = new URLSearchParams(link(view).slice(1));
-  params.set('guide','audit');
-  params.delete('trainer');
-  params.delete('badge');
-  if(id) { params.set('audit',id); params.delete('pins'); }
-  if (landing && Number.isFinite(landing.x) && Number.isFinite(landing.y)) { params.set('x',landing.x+.5); params.set('y',landing.y+.5); params.set('z','1.5'); }
-  updateHistory('#'+params,true); openView();
-  if (id) byId('audit-detail').scrollIntoView({block:'start'});
-  else if (landing || moved) {
-    window.scrollTo(0,0);
-    document.querySelector('aside').scrollTop = 0;
-  }
-}
-
-function changeGuide(enabled, view = map.id, id = '') {
-  saveView();
-  const params = new URLSearchParams(link(view).slice(1));
-  params.delete('audit');
-  if (enabled) params.set('guide', 'trainers');
-  else {
-    params.delete('guide');
-    params.delete('badge');
-  }
+  const params = new URLSearchParams(link(view, !id && view === map.id && !landing).slice(1));
+  for (const key of ['trainer','audit','guide']) params.delete(key);
   if (id) {
-    params.set('trainer', id);
+    params.set('guide','audit');
+    params.set('audit',id);
+    const post = worldAudit?.trainer(id);
+    if (post) params.set('trainer',post.id);
     params.delete('pins');
+    params.delete('actors');
   }
-  updateHistory('#' + params, true);
+  if (landing && Number.isFinite(landing.x) && Number.isFinite(landing.y)) {
+    params.set('x',landing.x+.5); params.set('y',landing.y+.5); params.set('z','2');
+  }
+  updateHistory('#'+params,true);
   openView();
-  document.querySelector('aside').scrollTop = 0;
-  window.scrollTo(0, 0);
-  if (id) byId('trainer-card').focus({ preventScroll: true });
+  (id ? byId('audit-detail') : stage).focus({preventScroll:true});
 }
 
-// Keep the world point under the old midpoint at the new midpoint.
-// Coordinates are in walk tiles. Translation alone uses the same operation.
 function move(factor, from = [0, 0], to = from) {
   const next = clamp(zoom * factor, fit, 8);
   x += (from[0] / zoom - to[0] / next) / tile;
@@ -338,17 +387,35 @@ function controls() {
     const params = new URLSearchParams(link(id).slice(1)); params.set('chapter', choice);
     updateHistory('#' + params, true); openView();
   };
-  byId('trainers').onclick = () => changeGuide(true);
-  byId('audit').onclick = () => changeAudit();
-  byId('locations').onclick = () => changeGuide(false);
+  byId('back').onclick = () => {
+    const target = trail.at(-1);
+    if (!target) return;
+    updateHistory(target.hash,true);
+    openView();
+    stage.focus({preventScroll:true});
+  };
+  byId('actors').onclick = () => {
+    people = !people;
+    displayActors();
+    updateLinks();
+    saveView();
+  };
   for (const time of ['day', 'night']) {
     byId(time).onclick = () => {
       period = time;
-      updateLinks();
-      showImage();
       saveView();
+      openView();
     };
   }
+  document.addEventListener('keydown', event => {
+    if (directory.open || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === 'Escape' && selection) changeAudit();
+    if (event.key === '/' && event.target.tagName !== 'INPUT') {
+      event.preventDefault();
+      if (selection) changeAudit();
+      byId('audit-search').focus();
+    }
+  });
   byId('markers').onclick = () => {
     markers = !markers;
     updateLinks();
@@ -531,14 +598,18 @@ async function init() {
   if (!response.ok) throw new Error('Missing manifest');
   const data = await response.json();
   maps = labelMaps(data.maps);
+  for (const room of maps.filter(m => m.generatedRoom)) {
+    room.name = room.name.replace(/^R0?(\d+) /, 'Route $1 · ').replace(/([a-z])(\d+F)\b/, '$1 $2');
+  }
   tile = data.capture.tilePixels;
   chapters = journeyGroups(maps);
   ordered = journeyOrder(maps);
   chapters.forEach((group, i) => chapter.add(new Option(group.label, i)));
   setupDirectory();
-  loadAudit = () => loadWorldAudit(data.capture,maps,changeAudit,(cx,cy,cluster)=>{
-    x=cx;y=cy;fitting=false;zoom=cluster?Math.min(8,Math.max(1.5,zoom*2)):Math.max(1.5,zoom);draw();stage.focus({preventScroll:true});
-  }, () => guide).then(index=>{worldAudit=index;if(auditing)openView();}).catch(()=>{byId('audit-summary').textContent='Story data is unavailable for this map release.';});
+  const audit = loadWorldAudit(data.capture,maps,changeAudit,(cx,cy)=>{
+    x=cx;y=cy;fitting=false;zoom=Math.max(2,zoom);draw();stage.focus({preventScroll:true});
+  }, () => guide).catch(() => null);
+  // Let navigation and terrain work while the full dialogue index loads.
   openView();
   controls();
   try {
@@ -550,20 +621,13 @@ async function init() {
         index.version !== data.capture.hostedVersion || index.edition !== data.capture.hostedEdition) {
       throw new Error('Mismatched trainer index');
     }
-    guide = trainerGuide(index, maps, changeGuide, element, (cx, cy) => {
-      x = cx;
-      y = cy;
-      fitting = false;
-      zoom = Math.min(8, Math.max(.75, zoom * 2.5));
-      draw();
-      stage.focus({ preventScroll: true });
-    });
-    byId('guide-status').hidden = true;
-    if (training || auditing) openView();
-    else guide.open(map, false, '');
+    guide = trainerGuide(index, element);
   } catch {
-    byId('guide-status').textContent = 'Trainer guide unavailable for this map edition.';
+    byId('audit-summary').textContent = 'Trainer data unavailable for this release.';
   }
+  worldAudit = await audit;
+  if (!worldAudit) byId('audit-summary').textContent = 'People and story data unavailable for this release.';
+  else openView();
 }
 
 if (embedded || window.parent !== window) init().catch(() => { message.textContent = 'Maps unavailable. Please reload the page.'; });

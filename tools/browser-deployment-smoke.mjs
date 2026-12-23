@@ -111,8 +111,15 @@ async function checkGuide(page,record) {
   assert.equal(await routes.count(), 20);
   await guide.locator('#groups a[data-map="route-1"]').click();
   await guide.locator('#scene:not([hidden]) #art[src="route-1-day.png"]').waitFor();
-  await guide.locator('#trainers').click();
-  await guide.locator('#opponents a').filter({hasText: 'Brook'}).click();
+  await guide.locator('#actor-layer:not([hidden])').waitFor();
+  await guide.locator('#targets .actor[aria-label*="Brook"]').click();
+  await guide.locator('.pose img').evaluate(img => img.decode());
+  await guide.locator('.travel img').evaluate(img => img.decode());
+  await guide.locator('.art > div > .portrait').waitFor();
+  await guide.getByText('Battle motion', {exact:true}).click();
+  await guide.getByLabel('Next battle frame').click();
+  await guide.locator('.travel').waitFor();
+  await guide.getByText('Battle motion', {exact:true}).click();
   const reveal = guide.locator('#trainer-card .reveal');
   assert.equal(await reveal.getAttribute('aria-expanded'), 'false');
   await reveal.click();

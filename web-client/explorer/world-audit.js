@@ -1,6 +1,6 @@
 // Presentation of release-bound runtime data. No campaign simulation or
 // inferred dialogue/flags are generated in the browser.
-import { guideAction, guideHref } from './guide.js';
+import { guideAction, guideHref, trainerName } from './guide.js';
 const byId = id => document.getElementById(id);
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -33,9 +33,27 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   const rooms = new Map(data.maps.map(m => [m.id,m]));
   const title = id => byView.get(id)?.name || id;
   const flagIndex = data.flags || {};
-  byId('audit-summary').textContent = data.coverage.mapSections + ' rooms · ' + data.coverage.objects +
-    ' objects · ' + data.coverage.dialogueLabels + ' text labels · ' + data.coverage.storySteps + ' story steps';
-  let activeView, selection, markerLayout = [];
+  let activeView, selection, period, stopAnimation;
+  const snapshot = view => byView.get(view)?.actors?.[period];
+  const sprite = r => snapshot(r.room.view)?.sprites.find(a => a.id === r.id);
+  // Runtime movement may displace a visible sprite from its authored spawn.
+  const locationOf = record => (record?.kind === 'NPCs' && sprite(record)) || record;
+  const hiddenReasons = {
+    'runtime-hidden':'Hidden by the initial story state or schedule.',
+    'not-loaded':'Not loaded in this snapshot.',
+    'occluded':'Obscured by scenery in this snapshot.',
+    'no-rendered-sprite':'No field sprite rendered for this object.',
+  };
+  const trainer = r => r?.kind === 'NPCs' && trainerGuide()?.forActor(r.room.id, r.payload);
+  function display(r) {
+    if (!r) return '';
+    const post = trainer(r);
+    if (post) return trainerName(post);
+    if (r.kind !== 'NPCs' && r.kind !== 'Events') return r.label;
+    if (r.payload?.toView) return 'Door → ' + title(r.payload.toView);
+    return readable(r.label.replace(/^MN_[A-Z0-9]+_|^Mn(?:R\d+|[A-Z]{2}(?=[A-Z]))?/,''))
+      .replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+  }
   function entry(room, kind, id, label, content, x, y, source, payload) {
     return {room,kind,id,label,content,x,y,source,payload};
   }
@@ -225,66 +243,142 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     details.append(list);
   }
   function show(record) {
+    stopAnimation?.();
+    stopAnimation = null;
     selection = record?.id;
     details.replaceChildren();
+    byId('finder').hidden = Boolean(record);
     if (!record) return;
     const head = el('div',null,'audit-detail-head');
     const close = el('button','×','audit-close');
-    close.type = 'button'; close.setAttribute('aria-label','Close audit record');
+    close.type = 'button';
+    close.setAttribute('aria-label','Back to map list');
     close.onclick = () => navigate(record.room.view,'');
-    head.append(el('h3',record.label),close);
-    details.append(head, el('p',record.kind+' · '+title(record.room.view),'audit-location'));
-    if (hasPosition(record)) {
-      const locate = el('button','Locate on map · '+record.x+', '+record.y,'audit-link locate');
-      locate.onclick = () => focus(record.x+.5,record.y+.5);
-      details.append(locate);
+    head.append(el('h3',display(record)),close);
+    details.append(head);
+    const post = trainer(record);
+    const actor = sprite(record);
+    const info = el('div',null,'audit-location');
+    info.append(el('span',title(record.room.view)));
+    const position = locationOf(record);
+    if (hasPosition(position)) {
+      const locate = el('button','Locate · '+position.x+', '+position.y,'locate');
+      locate.onclick = () => focus(position.x+.5,position.y+.5);
+      info.append(locate);
     }
+    details.append(info);
     if (record.kind === 'Dialogue') {
       textBlock('Dialogue',record.content[0]);
       showSources(record);
-    } else if (record.kind === 'Story') {
+      return;
+    }
+    if (record.kind === 'Story') {
       showSources(record);
       story(record,record.source);
-    } else if (record.kind === 'Flags') {
-      details.append(el('h4','Reads & writes'),flagReferences(record.source,record));
-    } else {
-      const info = el('details');
-      info.append(el('summary','Map and script details'),el('p',[record.room.id,...record.content].filter(Boolean).map(textOf).join(' · '),'audit-text'));
-      details.append(info);
-      if (record.payload?.dynamic) details.append(el('p','The destination is selected during play.'));
-      else if (record.payload?.toView && byView.has(record.payload.toView)) {
-        const door = el('a','Enter '+title(record.payload.toView),'audit-link locate');
-        const {toView,toX,toY} = record.payload;
-        guideAction(door,guideHref(toView,{guide:'audit',x:toX+.5,y:toY+.5,z:1.5}),
-          () => navigate(toView,'',{x:toX,y:toY}));
-        details.append(door);
-      }
-      const guide = trainerGuide();
-      const trainer = record.kind === 'NPCs' && guide?.forActor(record.room.id,record.payload);
-      if (trainer) {
-        const button = el('a','Open trainer card','audit-link locate');
-        guideAction(button,guideHref(trainer.view,{guide:'trainers',trainer:trainer.id}),() => guide.showTrainer(trainer));
-        details.append(button);
-      }
-      if (record.source) story(record,record.source);
+      return;
     }
+    if (record.kind === 'Flags') {
+      details.append(el('h4','Reads & writes'),flagReferences(record.source,record));
+      return;
+    }
+    if (record.kind === 'NPCs') {
+      const layer = snapshot(activeView);
+      const preview = actor || layer?.previews?.[record.id];
+      if (!actor) {
+        const reason = layer?.excluded?.[record.id];
+        const fallback = layer ? 'Not visible in this snapshot.' : 'No overworld art in this export.';
+        details.append(el('p',hiddenReasons[reason] || fallback));
+      }
+      if (layer && !preview) details.append(el('p','Field sprite unavailable.'));
+      stopAnimation = inspectArt(details,layer,preview,post,trainerGuide(),capture.trainerMotion);
+    }
+    if (post) {
+      const card = el('section');
+      card.id = 'trainer-card';
+      trainerGuide().showCard(post,card);
+      details.append(card);
+    }
+    if (record.payload?.dynamic) details.append(el('p','The destination is selected during play.'));
+    else if (record.payload?.toView && byView.has(record.payload.toView)) {
+      const {toView,toX,toY} = record.payload;
+      const door = el('a','Enter '+title(toView),'audit-link locate');
+      guideAction(door,guideHref(toView,{x:toX+.5,y:toY+.5,z:2}),()=>navigate(toView,'',{x:toX,y:toY}));
+      details.append(door);
+    }
+    // Follow only unconditional transfers. Never guess the player's flags.
+    const seen = new Set();
+    let script = record.source;
+    while (script && !seen.has(script)) {
+      seen.add(script);
+      const steps = record.room.scripts?.[script] || [];
+      const line = steps.find(s => s.kind === 'dialogue' || s.kind === 'battle');
+      if (line) {
+        const text = record.room.dialogue?.[line.label || line.seenText];
+        if (text) details.append(el('blockquote',textOf(text).replace(/\s+/g,' ')));
+        break;
+      }
+      script = steps.find(s=>s.kind==='branch' && s.branch==='transfer')?.target;
+    }
+    const more = el('details');
+    more.append(el('summary','Dialogue, conditions & story'));
+    if (record.kind==='NPCs') {
+      const obj=record.payload;
+      const fields=[
+        ['Object',record.id],['Script',record.source],['Field sprite',obj.sprite],
+        ['Spawn in room',obj.localX+', '+obj.localY],['Movement',obj.movement],['Visibility flag',obj.visibilityFlag],
+        ['Trainer',post?.id],['Battle front',post?.portrait],
+        ['Sight range',obj.sightRange || null],
+      ];
+      const properties=el('dl');
+      for (const [label,value] of fields) {
+        if (value!=null) properties.append(el('dt',label),el('dd',value));
+      }
+      more.append(properties);
+    } else {
+      more.append(el('p',[record.id,...record.content].filter(Boolean).map(textOf).join(' · '),'audit-text'));
+    }
+    if (record.source) {
+      const last = details.lastChild;
+      story(record,record.source);
+      while (last.nextSibling) more.append(last.nextSibling);
+    }
+    details.append(more);
   }
   function refresh() {
     const q = normalize(search.value.trim()).split(/\s+/).filter(Boolean);
     const kind = mode.value;
     const all = world.checked;
-    const filtered = (all?records:recordsByView.get(activeView)||[]).filter(r => (kind==='All'||r.kind===kind) && q.every(word => r.search.includes(word)));
+    const local = !q.length && !all && kind === 'All';
+    byId('places-panel').hidden = !local;
+    const filtered = (all ? records : recordsByView.get(activeView)||[]).filter(r => {
+      if (local) return r.kind === 'NPCs' && (!snapshot(activeView) || sprite(r));
+      if (kind==='Trainers' ? !trainer(r) : kind!=='All' && r.kind!==kind) return false;
+      return q.every(word => r.search.includes(word) || (r.kind==='NPCs' && normalize(display(r)).includes(word)));
+    });
     results.replaceChildren();
-    byId('audit-count').textContent = filtered.length+' matches · '+(all?'All locations':'This location');
-    if (!filtered.length) { results.append(el('p','No matches. Try another word or category.')); return; }
+    byId('audit-count').textContent = local ? 'On this map · '+filtered.length : filtered.length+' matches · '+(all?'All locations':'This location');
+    const excluded = local && Object.keys(snapshot(activeView)?.excluded || {}).length;
+    if (excluded) {
+      const hidden = el('button',excluded+' hidden · View all','hidden-actors');
+      hidden.onclick = () => { mode.value='NPCs'; refresh(); mode.focus(); };
+      byId('audit-count').append(hidden);
+    }
+    if (!filtered.length) { results.append(el('p',local ? 'No people visible at this time.' : 'No matches. Try another word or category.')); return; }
     let shown = 0;
     function appendPage() {
       results.querySelector('.audit-more')?.remove();
       const page = document.createDocumentFragment();
       for (const r of filtered.slice(shown,shown+100)) {
-        const button = link(r.label,r);
+        const button = link(display(r),r);
+        const post = trainer(r);
+        const a = sprite(r) || snapshot(r.room.view)?.previews?.[r.id];
+        const frame = a?.frames?.[a.facing]?.[0] ?? a?.frames?.down?.[0];
+        if (frame) button.prepend(crop(snapshot(r.room.view).atlas,frame,2));
+        if (r.kind==='NPCs' && snapshot(r.room.view) && !sprite(r)) button.append(el('small','Hidden'));
+        if (post) button.classList.add('trainer');
         if (r.id === selection) button.setAttribute('aria-current','true');
-        button.append(el('small',r.kind+' · '+title(r.room.view)));
+        const kind = post ? 'Trainer' : r.kind==='NPCs' ? readable(r.payload.kind).replace('SCRIPT','Resident').replace('ITEMBALL','Item').toLowerCase() : r.kind;
+        button.append(el('small',local ? kind : kind+' · '+title(r.room.view)));
         if (r.kind === 'Dialogue') button.append(el('span',textOf(r.content[0]).slice(0,150),'audit-preview'));
         page.append(button);
       }
@@ -298,52 +392,258 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     appendPage();
   }
   let refreshTimer;
-  let hadQuery = false;
   search.addEventListener('input',()=>{
-    const hasQuery = !!search.value.trim();
-    if (hasQuery !== hadQuery) world.checked = hasQuery;
-    hadQuery=hasQuery;
-    clearTimeout(refreshTimer);refreshTimer=setTimeout(refresh,100);
+    clearTimeout(refreshTimer);
+    refreshTimer=setTimeout(refresh,100);
   });
-  mode.addEventListener('change',refresh);
-  world.addEventListener('change',refresh);
-  function layout(unit) {
-    const anchors = [];
-    for (const item of markerLayout) {
-      const nearby = item.record.id !== selection && anchors.find(a =>
-        a.record.id !== selection && Math.hypot(item.record.x-a.record.x,item.record.y-a.record.y)*unit<26);
-      item.button.hidden = !!nearby;
-      if (nearby) nearby.members.push(item.record);
-      else {item.members=[item.record];anchors.push(item);}
-    }
-    for (const item of anchors) {
-      const count=item.members.length, r=item.record;
-      item.button.textContent = count>1 ? String(count) : r.kind==='NPCs'?'•':r.payload?.toView?'↗':'!';
-      item.button.setAttribute('aria-label',count>1 ? count+' nearby records; zoom in' : r.label);
-      item.button.onclick = count>1 ? ()=>focus(r.x+.5,r.y+.5,true) : ()=>navigate(activeView,r.id);
-      item.button.classList.toggle('cluster',count>1);
-    }
-  }
+  search.onkeydown = e => {
+    if (e.key==='Enter') { refresh(); results.querySelector('a')?.click(); }
+  };
+  mode.onchange=refresh;
+  world.onchange=refresh;
   return {
-    layout,
-    open(map,id,pins) {
+    label: id => display(recById.get(id)),
+    trainer: id => trainer(recById.get(id)),
+    trainerId(id) {
+      const post = id && trainerGuide()?.byId(id);
+      return post && recordsByRoom.get(post.section)?.find(r=>trainer(r)===post)?.id;
+    },
+    open(map,id,pins,time) {
+      byId('audit-summary').textContent=trainerGuide() ? '' : 'Trainer data unavailable.';
+      period=time;
       activeView=map.id;
       let record=recById.get(id);
       if (record?.room.view!==map.id) record=null;
-      show(record); refresh();
-      markerLayout=[];
-      // Keep actual object and event pins distinct from derived script
-      // positions. No fake pin if a dialogue has multiple possible sources.
-      for (const post of (recordsByView.get(map.id)||[]).filter(r=>hasPosition(r) && (r.kind==='NPCs'||r.kind==='Events'))) {
-        const button=el('button',null,'pin audit-pin');
-        button.type='button'; button.title=post.label; button.tabIndex=-1;
+      show(record);
+      refresh();
+      for (const post of recordsByView.get(map.id)||[]) {
+        if (post.kind!=='Events' || !hasPosition(post) || post.payload?.kind!=='interact') continue;
+        const button=el('button',null,'pin sign');
+        button.title=display(post);
+        button.setAttribute('aria-label',button.title);
+        button.classList.toggle('selected',selection===post.id);
         button.style.left=(post.x+.5)/map.width*100+'%';
         button.style.top=(post.y+.5)/map.height*100+'%';
-        if (selection===post.id) button.classList.add('selected');
-        markerLayout.push({record:post,button});
+        button.onclick=()=>navigate(activeView,post.id);
         pins.append(button);
       }
-      return record;
+      return locationOf(record);
     }
+  };
+}
+
+function crop(atlas,rect,scale) {
+  const frame=el('span',null,'crop');
+  frame.setAttribute('aria-hidden','true');
+  const img=new Image();
+  img.alt='';
+  img.src=atlas;
+  frame.append(img);
+  positionCrop(frame,rect,scale);
+  return frame;
+}
+
+function positionCrop(frame,[x,y,w,h],scale) {
+  const img=frame.firstChild;
+  frame.style.width=w*scale+'px';
+  frame.style.height=h*scale+'px';
+  img.style.transformOrigin='top left';
+  img.style.transform='translate('+(-x*scale)+'px,'+(-y*scale)+'px) scale('+scale+')';
+}
+
+function inspectArt(details,snapshot,actor,post,guide,travel) {
+  if (!actor && !post) return;
+  const art=el('div',null,'art');
+  const walk=el('div'), battle=el('div');
+  const pose=el('div',null,'pose');
+  const caption=el('small');
+  const portrait=post && guide.portrait(post);
+  if (portrait) portrait.title=post.portrait;
+  const controls=el('div',null,'playback');
+  const dir=el('select');
+  dir.setAttribute('aria-label','Facing direction');
+  for (const key of ['down','left','up','right']) {
+    if (actor?.frames?.[key]?.length) dir.add(new Option(key[0].toUpperCase()+key.slice(1),key));
+  }
+  if (actor && actor.frames?.[actor.facing]) dir.value=actor.facing;
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  let playing=!motion.matches, timer, index=0, zoom=1;
+  const play=el('button'), next=el('button','›'), replay=el('button','↺'), size=el('button','2×');
+  next.setAttribute('aria-label','Next frame');
+  replay.setAttribute('aria-label','Replay walking frames');
+  size.setAttribute('aria-label','Toggle sprite magnification');
+  if (dir.length) {
+    walk.append(pose,caption);
+    art.append(walk);
+    controls.append(dir,play,next,replay);
+  } else if (actor) details.append(el('p','Walking frames unavailable.'));
+  if (portrait) {
+    battle.append(portrait,el('small','Front · Static'));
+    art.append(battle);
+  }
+  if (post && !portrait) details.append(el('p','Battle portrait unavailable.'));
+  if (!dir.length && !portrait) return;
+  controls.append(size);
+  details.append(art,controls);
+  const clips=el('div',null,'clips');
+  details.append(clips);
+  const strip=el('details');
+  const framesList=el('div',null,'frames');
+  if (dir.length) {
+    strip.append(el('summary','Field frames'),framesList);
+    clips.append(strip);
+  }
+  function drawStrip() {
+    const frames=actor?.frames?.[dir.value];
+    if (!frames) return;
+    framesList.replaceChildren();
+    frames.forEach((rect,i)=>{
+      const button=el('button');
+      button.append(crop(snapshot.atlas,rect,Math.max(1,Math.floor(32/rect[2]))));
+      button.setAttribute('aria-label','Frame '+(i+1));
+      button.onclick=()=>{playing=false;index=i;paint();};
+      framesList.append(button);
+    });
+    if (frames.length>1) framesList.append(el('small','Preview · '+(actor.frameMs || 200)+' ms per frame'));
+  }
+  const stopTravel=portrait ? battleMotion(travel,post,portrait,battle,clips,motion) : null;
+  drawStrip();
+  function paint() {
+    clearTimeout(timer);
+    size.textContent=zoom===1?'2×':'1×';
+    if (portrait) portrait.style.width=portrait.style.height=56*zoom+'px';
+    const frames=actor?.frames?.[dir.value];
+    if (!frames) return;
+    const moving=frames.length>1;
+    play.hidden=next.hidden=replay.hidden=!moving;
+    play.textContent=playing?'Pause':'Play';
+    caption.textContent=moving?'Walk · '+(index+1)+' / '+frames.length:'Field · Static';
+    framesList.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+    const rect=frames[index];
+    const scale=Math.min(3*zoom,Math.max(1,Math.floor(112/Math.max(rect[2],rect[3]))));
+    if (!pose.firstChild) pose.append(crop(snapshot.atlas,rect,scale));
+    else positionCrop(pose.firstChild,rect,scale);
+    if (playing && moving && !document.hidden && !window.frameElement?.hidden)
+      timer=setTimeout(()=>{index=(index+1)%frames.length;paint();},actor.frameMs || 200);
+  }
+  dir.onchange=()=>{index=0;drawStrip();paint();};
+  next.onclick=()=>{playing=false;index=(index+1)%actor.frames[dir.value].length;paint();};
+  play.onclick=()=>{playing=!playing;paint();};
+  replay.onclick=()=>{index=0;playing=true;paint();};
+  size.onclick=()=>{zoom=3-zoom;paint();};
+  function reduce(){if(motion.matches){playing=false;paint();}}
+  motion.addEventListener('change',reduce);
+  const events=['northstar-visibility','visibilitychange'];
+  for(const event of events) document.addEventListener(event,paint);
+  paint();
+  return ()=>{
+    stopTravel?.();
+    clearTimeout(timer);
+    motion.removeEventListener('change',reduce);
+    for(const event of events) document.removeEventListener(event,paint);
+  };
+}
+
+// Run the exported opponent tracks once. The field walk is a separate pose preview.
+function battleMotion(data,post,portrait,battle,clips,motion) {
+  const cell=data?.portraits.indexOf(post.portrait);
+  if (data?.schema!==1 || !(cell>=0)) {
+    clips.append(el('small','Battle movement unavailable.'));
+    return;
+  }
+  const panel=el('details');
+  const track=el('select');
+  track.setAttribute('aria-label','Battle animation');
+  for (const [name,key] of [['Entrance','introX'],['Withdrawal','exitX'],['Result','resultX']])
+    track.add(new Option(name,key));
+  const controls=el('div',null,'playback');
+  const play=el('button'), step=el('button','›'), replay=el('button','↺');
+  step.setAttribute('aria-label','Next battle frame');
+  replay.setAttribute('aria-label','Replay battle animation');
+  controls.append(track,play,step,replay);
+  const range=el('input');
+  range.type='range';
+  range.min=0;
+  range.setAttribute('aria-label','Battle frame');
+  const label=el('small');
+  panel.append(el('summary','Battle motion'),controls,range,label);
+  clips.append(panel);
+
+  const scene=el('div',null,'travel');
+  const size=data.cell;
+  scene.style.width=data.width+'px';
+  scene.style.height=size+'px';
+  const shadow=crop(data.file,[cell%data.columns*size,Math.floor(cell/data.columns)*size,size,size],1);
+  const front=portrait.cloneNode();
+  front.style.width=front.style.height=size+'px';
+  scene.append(shadow,front);
+  const caption=battle.querySelector('small');
+  battle.prepend(scene);
+  let frame=0, start, request, playing=false, disposed=false;
+  function draw() {
+    cancelAnimationFrame(request);
+    const frames=data[track.value];
+    const intro=track.value==='introX';
+    const total=frames.length+Number(intro);
+    const end=frame>=total-1;
+    if (end) playing=false;
+    frame=Math.min(frame,total-1);
+    const position=frames[frame] ?? 96;
+    const blackout=intro && !end;
+    const active=panel.open || playing;
+    portrait.hidden=active;
+    scene.hidden=!active;
+    shadow.hidden=!blackout;
+    front.hidden=blackout;
+    (blackout?shadow:front).style.left=position+'px';
+    caption.textContent=active?track.selectedOptions[0].text:'Front · Static';
+    label.textContent='Frame '+(frame+1)+' / '+total+' · X '+position+' · '+data.tickMs.toFixed(2)+' ms';
+    range.max=total-1;
+    range.value=frame;
+    play.textContent=playing?'Pause':'Play';
+    if (playing && !document.hidden && !window.frameElement?.hidden) {
+      request=requestAnimationFrame(now=>{
+        start ??= now-frame*data.tickMs;
+        frame=Math.floor((now-start)/data.tickMs);
+        draw();
+      });
+    }
+  }
+  function run(auto=false) {
+    frame=0;
+    playing=!auto || !motion.matches;
+    start=null;
+    draw();
+  }
+  function pause(){playing=false;draw();}
+  panel.ontoggle=()=>panel.open ? run(true) : pause();
+  track.onchange=()=>run(true);
+  play.onclick=()=>{
+    if (frame===Number(range.max)) return run();
+    start=null;
+    playing=!playing;
+    draw();
+  };
+  replay.onclick=()=>run();
+  step.onclick=()=>{frame=(frame+1)%(Number(range.max)+1);pause();};
+  range.oninput=()=>{frame=Number(range.value);pause();};
+  function visibility(){start=null;draw();}
+  motion.addEventListener('change',pause);
+  document.addEventListener('visibilitychange',visibility);
+  document.addEventListener('northstar-visibility',visibility);
+  draw();
+  const img=shadow.querySelector('img');
+  img.decode().then(()=>{
+    if (!disposed && !panel.open && !motion.matches) run(true);
+  }).catch(()=>{
+    if (!disposed) panel.replaceWith(el('small','Entrance art unavailable.'));
+  });
+  return ()=>{
+    disposed=true;
+    cancelAnimationFrame(request);
+    panel.ontoggle=null;
+    motion.removeEventListener('change',pause);
+    document.removeEventListener('visibilitychange',visibility);
+    document.removeEventListener('northstar-visibility',visibility);
   };
 }

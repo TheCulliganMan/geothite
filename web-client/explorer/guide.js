@@ -23,15 +23,13 @@ export function guideAction(anchor, href, action) {
     action();
   };
 }
-const get = id => document.getElementById(id);
+
 const title = value => value.toLowerCase().replace(/(^| )\w/g, c => c.toUpperCase());
 const range = (low, high) => 'Lv. ' + low + (low === high ? '' : '–' + high);
 const level = team => range(Math.min(...team.members.map(m => m.low)), Math.max(...team.members.map(m => m.high)));
 const scales = team => team.members.some(m => m.low !== m.high);
 const mode = team => team.kind === 'rematch' ? 'Rematch' : scales(team) ? 'Scaled' : 'Journey';
-const name = p => title(p.class) + ' ' + title(p.name);
-const later = p => p.teams[0].members.some(m => m.high >= 30)
-  || (p.role === 'friend' && !['route-1', 'route-2'].includes(p.view));
+export const trainerName = p => title(p.class) + ' ' + title(p.name);
 const requirement = p => {
   if (p.role === 'practice') return 'Win 2 of 3';
   if (p.role === 'leader') return 'Badge challenge';
@@ -101,31 +99,11 @@ export function journeyOrder(maps) {
   return [...new Set(journeyGroups(maps).flatMap(g => g.ids))];
 }
 
-export function trainerGuide(index, maps, change, element, zoomTo) {
-  const byMap = new Map(maps.map(m => [m.id, m]));
-  const query = get('trainer-search');
-  const spoilers = get('spoilers');
-  const card = get('trainer-card');
-  const list = get('opponents');
-  const pins = get('pins');
-  const posts = index.posts;
-  const counts = new Map();
-  const numbers = new Map();
-  for (const p of posts) {
-    const number = (counts.get(p.view) || 0) + 1;
-    counts.set(p.view, number);
-    numbers.set(p.id, number);
-  }
-  function number(p) {
-    const tag = element('span', 'post-number ' + (p.double ? 'pair' : p.role), String(numbers.get(p.id)));
-    tag.setAttribute('aria-hidden', 'true');
-    return tag;
-  }
+export function trainerGuide(index, element) {
+  const posts = new Map(index.posts.map(p => [p.section + ':' + p.object, p]));
   const rows = [index.portraits.length, Object.keys(index.dex).length].map(n => Math.ceil(n / index.columns));
-  let view, selected, scale;
-  const markers = [];
-  card.tabIndex = -1;
   function sprite(cell, partner = false) {
+    if (cell < 0) return null;
     const frame = element('span', 'portrait');
     frame.setAttribute('aria-hidden', 'true');
     // The browser loads one sheet when its first visible frame is created.
@@ -136,36 +114,6 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
     frame.style.backgroundSize = index.columns * 100 + '% auto';
     frame.style.backgroundPosition = (x * 100 / (index.columns - 1)) + '% ' + (y * 100 / Math.max(1, height - 1)) + '%';
     return frame;
-  }
-
-  // Collapse only posts that would cover each other at this camera scale.
-  // Keep the individual rows available to touch and keyboard users.
-  function layout(unit) {
-    if (scale === unit) return;
-    scale = unit;
-    const anchors = [];
-    const gap = pins.classList.contains('overview') ? 23 : 38;
-    for (const marker of markers) {
-      const { p, pin } = marker;
-      const near = p.id !== selected && anchors.find(a =>
-        a.p.id !== selected && Math.hypot(p.x - a.p.x, p.y - a.p.y) * unit < gap);
-      pin.hidden = Boolean(near);
-      if (near) {
-        near.count++;
-      } else {
-        marker.count = 1;
-        anchors.push(marker);
-      }
-    }
-    for (const { pin, p, count, select, tag } of anchors) {
-      const grouped = count > 1;
-      pin.classList.toggle('grouped', grouped);
-      const label = grouped ? 'Zoom to ' + count + ' trainers' : name(p);
-      pin.setAttribute('aria-label', label);
-      pin.lastElementChild.textContent = label;
-      tag.textContent = grouped ? '×' + count : numbers.get(p.id);
-      pin.onclick = grouped ? () => zoomTo(p.x + .5, p.y + .5) : select;
-    }
   }
 
   function details(p, body, summarize) {
@@ -220,30 +168,13 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
     body.append(phone);
   }
 
-  function showCard(p) {
-    card.replaceChildren();
-    card.hidden = !p;
-    if (!p) return;
-    const heading = element('div', 'identity');
-    const back = element('button', '', '×');
-    back.setAttribute('aria-label', 'Back to trainers');
-    back.onclick = () => change(true);
-    const label = element('div', '', name(p));
-    const summary = element('small', '');
+  function showCard(p, card) {
+    const summary = element('p', 'battle-summary');
     function summarize(team) {
       const goal = team.kind === 'rematch' ? 'Optional' : requirement(p);
       summary.textContent = goal + (p.double ? ' · Double' : '') + ' · ' + mode(team) + ' ' + level(team);
     }
     summarize(p.teams[0]);
-    label.append(summary);
-    heading.append(sprite(index.portraits.indexOf(p.portrait)), label, back);
-    const direction = p.direction === 'PATROL' ? 'Patrol start' : p.direction === 'MOVING' ?
-      'Starting square' : 'Faces ' + p.direction.toLowerCase();
-    const location = element('details', 'location');
-    const where = p.role === 'leader' && !view.generatedRoom ? 'Gym door at ' + p.x + ', ' + p.y + ' · Inside at ' + p.local.join(', ') :
-      'Map position ' + p.x + ', ' + p.y;
-    location.append(element('summary', '', 'Location details'), element('p', '', where),
-      element('p', '', direction + (p.range ? ' · Sight range ' + p.range + (p.range === 1 ? ' tile' : ' tiles') : '')));
     const button = element('button', 'reveal', 'Show team');
     const team = element('div', 'team');
     team.hidden = true;
@@ -257,90 +188,16 @@ export function trainerGuide(index, maps, change, element, zoomTo) {
       }
       button.setAttribute('aria-expanded', String(!team.hidden));
       button.textContent = team.hidden ? 'Show team' : 'Hide team';
-      if (!team.hidden && matchMedia('(max-width: 580px)').matches && card.getBoundingClientRect().bottom > innerHeight) {
-        const start = team.getBoundingClientRect().bottom - get('itinerary').getBoundingClientRect().top;
-        if (start <= innerHeight) get('itinerary').scrollIntoView({ block: 'start' });
-        else card.scrollIntoView({ block: 'nearest' });
-      }
+      if (!team.hidden) team.querySelector('.member')?.scrollIntoView({block:'nearest'});
     };
-    card.append(heading, button, team, location);
+    card.append(summary, button, team);
   }
-
-  function render() {
-    const search = query.value.trim().toLowerCase().replaceAll('.', '');
-    const visible = posts.filter(p => spoilers.checked || !later(p));
-    const local = visible.filter(p => p.view === view.id);
-    const route = /^(?:route\s*)?(\d+)$/.exec(search);
-    const matches = search ? visible.filter(p => route ? byMap.get(p.view).route === Number(route[1])
-      : [name(p), byMap.get(p.view).name, p.id, requirement(p)]
-        .join(' ').toLowerCase().replaceAll('.', '').includes(search)) : local;
-    const active = local.find(p => p.id === selected);
-    const locked = posts.some(p => p.view === view.id && later(p)) && !spoilers.checked;
-    const hint = get('requirements');
-    hint.textContent = locked ? 'Show later battles to see hidden trainers here.' : view.id === 'route-1' ?
-      'Win any two practice battles, then meet Josie at the bluff for the first Gym.' :
-      view.id === 'route-11' ? 'The west turn onto Ely Shore Pass skips Grand Marais and Routes 12 and 13.' :
-      view.id === 'st-paul' ? 'Gate 5 leads straight to the Fair. You can also return through Rose Walk and Minneapolis.' : '';
-    if (!search && selected && !active && !locked) hint.textContent = 'This trainer is unavailable here.';
-    get('results').textContent = (search ? 'All maps' : 'On this map') + ' · ' + matches.length +
-      (locked && !search ? ' visible' : '');
-    list.replaceChildren();
-    pins.replaceChildren();
-    markers.length = 0;
-    if (!matches.length && !locked) list.append(element('p', '', search ? 'No visible matches. Try another name or show later battles.' : 'No trainer posts on this map.'));
-    for (const p of matches) {
-      const select = () => change(true, p.view, p.id);
-      const row = element('a', 'opponent');
-      const text = element('span', '', name(p));
-      text.append(element('small', '', (search ? byMap.get(p.view).name + ' · ' : '') + requirement(p) +
-        (p.double ? ' · Double' : '') + (scales(p.teams[0]) ? ' · Scaled' : '')));
-      row.append(number(p), sprite(index.portraits.indexOf(p.portrait)), text, element('small', 'level', level(p.teams[0])));
-      guideAction(row, guideHref(p.view, {guide:'trainers',trainer:p.id}), select);
-      if (active === p) row.setAttribute('aria-current', 'true');
-      list.append(row);
-      if (p.view !== view.id) continue;
-      const pin = element('button', 'pin coach' + (active === p ? ' active' : ''));
-      pin.style.left = (p.x + .5) / view.width * 100 + '%';
-      pin.style.top = (p.y + .5) / view.height * 100 + '%';
-      pin.tabIndex = -1;
-      const tag = number(p);
-      pin.append(tag, sprite(index.portraits.indexOf(p.portrait)), element('span', 'caption', name(p)));
-      markers.push({ p, pin, tag, select });
-      pins.append(pin);
-    }
-    const current = scale;
-    scale = null;
-    if (current) layout(current);
-    if (!hint.textContent && local.length > 12) hint.textContent = 'Tap a × marker to zoom in on nearby trainers.';
-    showCard(active);
-    return active;
-  }
-  query.oninput = render;
-  query.onkeydown = e => {
-    if (e.key === 'Enter') list.querySelector('a')?.click();
-  };
-  spoilers.onchange = () => {
-    const post = render();
-    if (post) change(true, view.id, post.id);
-  };
   return {
-    layout,
+    showCard,
+    portrait: p => sprite(index.portraits.indexOf(p.portrait)),
     forActor(room, actor) {
-      return posts.find(p => p.section === room && (p.object === actor.label || p.object === actor.script));
+      return posts.get(room + ':' + actor.script) ?? posts.get(room + ':' + actor.label);
     },
-    showTrainer(post) { change(true, post.view, post.id); },
-    badgeFor(id) {
-      const i = legs.findIndex(route => route.includes(id));
-      return i >= 0 ? i + 1 : null;
-    },
-    open(map, enabled, id, preferred) {
-      view = map;
-      selected = id;
-      get('count').textContent = counts.get(view.id) || 0;
-      if (!enabled) return;
-      get('finder').hidden = false;
-      query.value = '';
-      return render();
-    },
+    byId: id => index.posts.find(p => p.id === id),
   };
 }
