@@ -100,3 +100,32 @@ pub(super) fn east_road_port(
     let (_, approach, arrival) = best.expect("reachable native city-to-road departure");
     (approach, arrival)
 }
+
+#[test]
+#[ignore = "requires hosted Minnesota pack in MN_BADGE_TRAILS_PACK"]
+fn river_city_additions_return_to_the_correct_sidewalk_from_both_mats() {
+    use crystal_core::input::GameButton;
+
+    use super::interior_life::{fixture, walk};
+    use super::winona::{at, travel};
+
+    let (root, runtime) = super::badge_trails::load();
+    for (city, prior, added) in [("MnStCloud", 8, 7), ("MnBrainerd", 10, 6)] {
+        let warps = &runtime.data().maps[city].events.warps;
+        assert_eq!(warps.len(), prior + 2 * added, "{city}");
+        for pair in warps[prior..].chunks_exact(2) {
+            let name = target_name(&runtime, &pair[0].target_map_constant);
+            let room = &runtime.data().maps[&name];
+            let (outside, inside) = city_port(&runtime, city, &name);
+            assert_eq!(point(&pair[1]), outside, "{name}");
+            let mut controller = fixture(&root, &runtime, city, outside);
+            for mat in &room.events.warps[..2] {
+                let tile = point(mat);
+                assert_eq!(collision(&runtime, room, tile), Some("WARP_CARPET_DOWN"));
+                travel(&mut controller, GameButton::Up, &name, inside);
+                walk(&mut controller, &runtime, tile);
+                at(&mut controller, city, outside);
+            }
+        }
+    }
+}
