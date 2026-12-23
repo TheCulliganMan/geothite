@@ -2,9 +2,10 @@
 //! resolved on the source map, so its pattern carries across a route seam.
 use super::landscape::{self, Light};
 use super::scenery::Field;
-use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
+use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
 
 mod parks;
+mod urban;
 
 pub(super) struct Streets<'a> {
     field: Field<'a>,
@@ -72,7 +73,7 @@ impl<'a> Streets<'a> {
         };
         if (block, role) == (5, "WALL") {
             if !parks::draw(tile, u, v, self.light) {
-                grove::mixed_stand(tile, [u, v], self.light);
+                urban::draw(tile, u, v, &self.field, self.light);
             }
             return true;
         }
