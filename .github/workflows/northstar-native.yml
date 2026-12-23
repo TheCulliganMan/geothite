@@ -139,12 +139,30 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
-          pack="/downloads/updates/$EXPECTED"
+          previous=$(jq -er .desktop.previousPack tools/northstar-release.json)
+          [[ "$previous" =~ ^[0-9a-f]{64}$ ]]
+          url=https://geothite.ryanculligan.com
+          if [[ "$previous" == "$EXPECTED" ]]; then
+            curl -fsSL --retry 3 "$url/downloads/updates/$EXPECTED" -o "$RUNNER_TEMP/core-modular.crystalpack"
+          else
+            # The new feed is still private. Reproduce its exact bytes from the
+            # two public parents and pass the verified file to the Mac packager.
+            curl -fsSL --retry 3 "$url/downloads/updates/$previous" -o "$RUNNER_TEMP/previous.crystalpack"
+            curl -fsSL --retry 3 "$url/realtime-clock.browser.crystalpack" -o "$RUNNER_TEMP/previous-hosted.crystalpack"
+            echo "$previous  $RUNNER_TEMP/previous.crystalpack" | sha256sum -c -
+            df -h .
+            du -sh target
+            df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
+            cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
+              --shores "$RUNNER_TEMP/previous.crystalpack" "$RUNNER_TEMP/previous-hosted.crystalpack" \
+              target/standard.crystalpack target/hosted.crystalpack
+            echo "$(jq -er .hosted tools/northstar-release.json)  target/hosted.crystalpack" | sha256sum -c -
+            mv target/standard.crystalpack "$RUNNER_TEMP/core-modular.crystalpack"
+          fi
           cd "$RUNNER_TEMP"
           export HOME="$RUNNER_TEMP/build-home" XDG_DATA_HOME="$RUNNER_TEMP/build-data"
           mkdir -p "$HOME"
           cp "$GITHUB_WORKSPACE/Northstar" .
-          curl -fsSL --retry 3 "https://geothite.ryanculligan.com$pack" -o core-modular.crystalpack
           echo "$EXPECTED  core-modular.crystalpack" | sha256sum -c -
           ./Northstar --check-installation | tee check.log
           grep -Fx "Northstar release: $NORTHSTAR_RELEASE" check.log
@@ -172,8 +190,7 @@ jobs:
           if [[ "$PREVIOUS" == "$EXPECTED" ]]; then
             check=desktop_code_update_keeps_the_existing_slot
           else
-            check=polish_imports_desktop_checkpoint
-            curl -fsS --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$PREVIOUS" -o "$NORTHSTAR_PREVIOUS_PACK"
+            check=desktop_update_imports_previous_checkpoint
             echo "$PREVIOUS  $NORTHSTAR_PREVIOUS_PACK" | sha256sum -c -
           fi
           df -h .
@@ -181,6 +198,14 @@ jobs:
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
           cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
           test -s "$NORTHSTAR_UPGRADE_FIXTURES/current.crystalsave"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: runner.os == 'Linux' && inputs.target == 'desktop'
+        with:
+          name: verified-desktop-pack
+          path: ${{ runner.temp }}/core-modular.crystalpack
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.target }}

@@ -309,35 +309,23 @@ fn lakecountry_checkpoint(source: &str, level: u8, learned: &str) -> Result<()> 
 
 #[test]
 #[ignore = "requires matching NORTHSTAR_PREVIOUS_PACK and CRYSTAL_POLISH_TARGET archives"]
-fn polish_imports_desktop_checkpoint() -> Result<()> {
+fn desktop_update_imports_previous_checkpoint() -> Result<()> {
     let (_, parent) = load("NORTHSTAR_PREVIOUS_PACK")?;
     let (assets, target) = load("CRYSTAL_POLISH_TARGET")?;
     let suffix = "+realtime-clock+player-customization";
     let id = parent.modpack().id();
     let standard = id.strip_suffix(suffix).unwrap_or(id);
     let hosted = standard != id;
-    // The signed desktop line can skip the browser's intermediate editions.
-    // Verify both the archived bytes and the exact campaign lineage.
-    let (source, beacon) = match standard.rsplit('+').next() {
-        Some("northstar-daybreak-v1") => (
-            northstar_friend::DAYBREAK,
-            format!(
-                "{standard}+{}+{}",
-                northstar_friend::CURRENT,
-                northstar_friend::BEACON
-            ),
-        ),
-        Some(northstar_friend::BEACON) => (northstar_friend::BEACON_V7_PAIR, standard.to_owned()),
-        _ => anyhow::bail!("unrecognized prior desktop campaign"),
-    };
-    let (archive, content) = source[usize::from(hosted)];
+    anyhow::ensure!(standard.ends_with("+northstar-headwaters-v1"), "unexpected prior campaign");
+    let (archive, content) = northstar_friend::HEADWATERS_PAIR[usize::from(hosted)];
     assert_eq!(parent.modpack().hash(), archive);
     assert_eq!(parent.pack_identity().content_hash, content);
     let edition = if hosted { suffix } else { "" };
     assert_eq!(
         target.modpack().id(),
-        format!("{beacon}+{}{edition}", northstar_friend::POLISH)
+        format!("{standard}+{}{edition}", northstar_friend::SHORES)
     );
+    check_sources(&parent, &target)?;
 
     let state = desktop_checkpoint(&parent)?;
     let fixtures = env::var_os("NORTHSTAR_UPGRADE_FIXTURES").map(PathBuf::from);

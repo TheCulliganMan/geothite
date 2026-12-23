@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Prepare a disposable save for same-pack desktop upgrades
+      - name: Prepare a disposable save from the archived desktop edition
         run: |
           set -euo pipefail
           hash=$(jq -er '.desktop.raw' tools/northstar-release.json)
@@ -46,7 +46,17 @@ jobs:
           df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
           curl -fsSL --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$hash" -o "$CRYSTAL_POLISH_TARGET"
           echo "$hash  $CRYSTAL_POLISH_TARGET" | sha256sum -c -
-          cargo test --locked -p crystal-runtime --test harbor_saves desktop_code_update_keeps_the_existing_slot -- --ignored --exact
+          prior=$(jq -er '.desktop.previousPack' tools/northstar-release.json)
+          [[ "$prior" =~ ^[0-9a-f]{64}$ ]]
+          check=desktop_code_update_keeps_the_existing_slot
+          if [[ "$prior" != "$hash" ]]; then
+            export NORTHSTAR_PREVIOUS_PACK="$RUNNER_TEMP/previous.crystalpack"
+            curl -fsSL --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$prior" -o "$NORTHSTAR_PREVIOUS_PACK"
+            echo "$prior  $NORTHSTAR_PREVIOUS_PACK" | sha256sum -c -
+            check=desktop_update_imports_previous_checkpoint
+          fi
+          cargo test --locked -p crystal-runtime --test harbor_saves "$check" -- --ignored --exact
+          echo "$prior" > "$NORTHSTAR_UPGRADE_FIXTURES/previous.sha256"
           echo "$hash" > "$NORTHSTAR_UPGRADE_FIXTURES/pack.sha256"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -75,6 +85,8 @@ jobs:
           ' "$RUNNER_TEMP/run.json")
           [[ "$commit" =~ ^[0-9a-f]{40}$ ]]
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/artifacts" \
+            --jq '[.artifacts[] | select(.name == "verified-desktop-pack")] | length | "pack=\(.)"' >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: inputs.native_run || inputs.upgrade_from
         with:
@@ -100,6 +112,13 @@ jobs:
           pattern: '*-apple-darwin'
           path: ${{ runner.temp }}/native
           merge-multiple: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: inputs.native_run && steps.source.outputs.pack == '1'
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.native_run }}
+          name: verified-desktop-pack
+          path: ${{ runner.temp }}/pack
       - name: Verify the installed native client in isolation
         env:
           EXPECTED: ${{ inputs.sha256 }}
@@ -115,8 +134,11 @@ jobs:
               exit 1
             }
             release=$(jq -er --arg raw "$EXPECTED" '.desktop | select(.raw == $raw) | .version | tostring' "$GITHUB_WORKSPACE/tools/northstar-release.json")
-            pack="/downloads/updates/$EXPECTED"
-            curl -fsSL --retry 3 "https://geothite.ryanculligan.com$pack" -o game.pack
+            if [[ -f pack/core-modular.crystalpack ]]; then
+              mv pack/core-modular.crystalpack game.pack
+            else
+              curl -fsSL --retry 3 "https://geothite.ryanculligan.com/downloads/updates/$EXPECTED" -o game.pack
+            fi
             echo "$EXPECTED  game.pack" | shasum -a 256 -c -
             [[ "$release" =~ ^[0-9]{10}$ ]]
             version="${release:0:4}.${release:4:2}.${release:6:2}.${release:8:2}"

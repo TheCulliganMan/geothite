@@ -79,13 +79,31 @@ fn install(pack: &mut CompiledGamePack) -> Result<()> {
     Ok(())
 }
 
+/// Build both coastal editions from the published Headwaters pair.
+///
+/// # Errors
+/// Rejects stale parents, incompatible shore geometry and hosted overlay drift.
+pub fn build_northstar_shores(
+    standard: &LoadedCompiledGamePack,
+    hosted: &LoadedCompiledGamePack,
+) -> Result<[CompiledGamePack; 2]> {
+    northstar_journey_revision::build_pair(
+        standard,
+        hosted,
+        northstar_friend::HEADWATERS_PAIR,
+        39,
+        northstar_friend::SHORES,
+        install_headwaters_shores,
+    )
+}
+
 /// Apply the coastal revision to an installed Headwaters parent before deriving
 /// its new identity. Keep the original parent reproducible for save migration.
 ///
 /// # Errors
 /// Rejects a changed lodge footprint, an incompatible donor bank or changed
 /// channel geometry. Apply once to a fresh working copy of each parent.
-pub fn install_headwaters_shores(pack: &mut CompiledGamePack) -> Result<()> {
+fn install_headwaters_shores(pack: &mut CompiledGamePack) -> Result<()> {
     crate::install_marais_coast(pack)?;
     boundary_shore::restore_channels(pack)
 }

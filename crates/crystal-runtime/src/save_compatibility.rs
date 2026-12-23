@@ -112,7 +112,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=39) {
+    if matches!(header.schema_version, 13..=40) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {

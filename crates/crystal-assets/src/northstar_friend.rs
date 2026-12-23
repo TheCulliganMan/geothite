@@ -45,6 +45,21 @@ pub const VOUCHER: &str = "northstar-voucher-v1";
 /// Headwaters reserves the unchosen starters for the return from Ely.
 pub const HEADWATERS: &str = "northstar-headwaters-v1";
 
+/// Coastal maps and the matching inherited Headwaters save policy.
+pub const SHORES: &str = "northstar-shores-v1";
+
+/// Published Headwaters archive and content identities, standard then hosted.
+pub const HEADWATERS_PAIR: [(&str, &str); 2] = [
+    (
+        "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
+        "ce36c693da0686c07df002f2ef9443b2c61504b91248603fd6e89911f4550571",
+    ),
+    (
+        "600859633945d5a621d46ada30f6f5d1e75d579b1c8defb020d0b838ba0882d0",
+        "af9706d942b7d7c281abf8b14fdb8d34862c7cdc00f8f79821badd96faf36489",
+    ),
+];
+
 /// Voucher archive and content hashes, standard followed by hosted.
 pub const VOUCHER_PAIR: [(&str, &str); 2] = [
     (

@@ -102,7 +102,7 @@ Get-NorthstarDownload "updates/$($release.raw)" "$cache\core-modular.crystalpack
 $env:NORTHSTAR_PREVIOUS_PACK = "$work\previous\core-modular.crystalpack"
 $env:CRYSTAL_POLISH_TARGET = "$work\current\core-modular.crystalpack"
 $env:NORTHSTAR_UPGRADE_FIXTURES = "$work\fixtures"
-$check = if ($previous -eq $current) { 'desktop_code_update_keeps_the_existing_slot' } else { 'polish_imports_desktop_checkpoint' }
+$check = if ($previous -eq $current) { 'desktop_code_update_keeps_the_existing_slot' } else { 'desktop_update_imports_previous_checkpoint' }
 & 'C:\Program Files\Git\usr\bin\df.exe' -h .
 if (Test-Path -LiteralPath 'target') { & 'C:\Program Files\Git\usr\bin\du.exe' -sh target }
 $volume = Get-PSDrive -Name (Get-Location).Drive.Name

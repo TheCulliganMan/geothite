@@ -29,7 +29,7 @@ CRYSTAL_POLISH_TARGET=$(sed -n 's/^Verified game pack: //p' "$new")
 [[ -f "$NORTHSTAR_PREVIOUS_PACK" && -f "$CRYSTAL_POLISH_TARGET" ]]
 export NORTHSTAR_PREVIOUS_PACK CRYSTAL_POLISH_TARGET NORTHSTAR_UPGRADE_FIXTURES="$expected"
 export RUST_MIN_STACK=67108864 CARGO_INCREMENTAL=0
-check=polish_imports_desktop_checkpoint
+check=desktop_update_imports_previous_checkpoint
 if [[ "$previous" = "$current" ]]; then
     cmp "$NORTHSTAR_PREVIOUS_PACK" "$CRYSTAL_POLISH_TARGET"
     # Beacon reads saves through v29. A checkpoint written by the v31
@@ -55,14 +55,21 @@ if [[ "$previous" = "$current" ]]; then
     check=desktop_code_update_keeps_the_existing_slot
 fi
 cd "$(dirname "$0")/.."
-if [[ "$check" = desktop_code_update_keeps_the_existing_slot && -n "${NORTHSTAR_CHECKPOINT:-}" ]]; then
-    # Only use this run's resumed checkpoint with byte-identical installed packs.
+if [[ -n "${NORTHSTAR_CHECKPOINT:-}" ]]; then
+    # Verify both installed archives before using the isolated Linux fixture.
     digest=$(cat "$NORTHSTAR_CHECKPOINT/pack.sha256")
-    [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+    prior=$(cat "$NORTHSTAR_CHECKPOINT/previous.sha256")
+    [[ "$digest" =~ ^[a-f0-9]{64}$ && "$prior" =~ ^[a-f0-9]{64}$ ]]
     echo "$digest  $CRYSTAL_POLISH_TARGET" | shasum -a 256 -c -
+    echo "$prior  $NORTHSTAR_PREVIOUS_PACK" | shasum -a 256 -c -
     mkdir "$expected"
-    cp "$NORTHSTAR_CHECKPOINT/current.crystalsave" "$NORTHSTAR_CHECKPOINT/current.crystalsave.bak" "$expected/"
-    cmp "$expected/current.crystalsave" "$expected/current.crystalsave.bak"
+    cp "$NORTHSTAR_CHECKPOINT/current.crystalsave" "$expected/"
+    if [[ "$previous" = "$current" ]]; then
+        cmp "$expected/current.crystalsave" "$NORTHSTAR_CHECKPOINT/current.crystalsave.bak"
+        cp "$NORTHSTAR_CHECKPOINT/current.crystalsave.bak" "$expected/"
+    else
+        cp "$NORTHSTAR_CHECKPOINT/previous.crystalsave" "$expected/"
+    fi
 else
     df -h .
     if [[ -d "${CARGO_TARGET_DIR:-target}" ]]; then du -sh "${CARGO_TARGET_DIR:-target}"; fi
