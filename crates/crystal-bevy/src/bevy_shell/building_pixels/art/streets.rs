@@ -18,6 +18,12 @@ impl Sprite {
             self.conservatory();
             return;
         }
+        // The dairy's white enamel siding and blue tin distinguish it from
+        // its red livestock-barn neighbour without changing either entrance.
+        if self.kind == Barn && self.is_site("MN_FAIR_DAIRY") {
+            self.roof = super::LAKE;
+            self.wall = [LINE, 0x667c91, 0xaabec8, 0xecf3db, 0xfff9e7];
+        }
         self.front(eave);
         let c = if self.door < 0 { w / 2 } else { self.door };
         let end = if c < w / 2 { w - 14 } else { 13 };
@@ -202,6 +208,11 @@ impl Sprite {
         self.rect(c - 1, 16, 3, 3, p[1]);
         if w > 96 {
             self.barn_wings(y);
+        }
+        if self.is_site("MN_FAIR_DAIRY") {
+            self.dairy_sign(c);
+        } else if self.is_site("MN_FAIR_BARN") {
+            self.livestock_sign(c);
         }
     }
 

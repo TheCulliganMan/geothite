@@ -8,6 +8,7 @@ mod cave_mouth;
 mod countryside;
 mod crossing;
 mod dockyard;
+mod fairgrounds;
 mod fishing;
 mod garden;
 mod grove;
@@ -305,6 +306,7 @@ fn outdoors(map: &str, environment: Option<&str>) -> bool {
 pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
     minneapolis: Option<minneapolis::Streets<'a>>,
+    fairgrounds: Option<fairgrounds::Grounds<'a>>,
     meadow: Option<usize>,
     lake: Option<u8>,
     garden: Option<landscape::Light>,
@@ -321,6 +323,7 @@ impl<'a> Sheet<'a> {
         Self {
             tiles: Cow::Borrowed(tiles),
             minneapolis: None,
+            fairgrounds: None,
             meadow: None,
             lake: None,
             garden: None,
@@ -365,6 +368,7 @@ pub(super) fn sheet<'a>(
     );
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
     classic.st_paul = st_paul::Streets::new(source);
+    classic.fairgrounds = fairgrounds::Grounds::new(source);
     if source.map.map_name == "MnR04C00R00"
         && source.tileset.tileset_id == "mn_river_park"
         && source.map.blocks.get(10 * 28 + 7) == Some(&0x19)
@@ -543,6 +547,12 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if let Some(grounds) = &self.fairgrounds
+            && !animated
+            && grounds.draw(position, block, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         if let Some(streets) = &self.st_paul
             && streets.draw(position, block, frame)
         {

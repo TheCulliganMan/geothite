@@ -352,39 +352,97 @@ impl Sprite {
             self.motif(28, 14, &LEAF, LIME);
             return;
         }
-        let bays = match w {
-            192 => 3,
-            224 | 256 => 4,
-            _ => 8,
-        };
-        for i in 0..bays {
-            let left = i * w / bays;
-            let span = (i + 1) * w / bays - left;
-            let c = left + span / 2;
-            let (cloth, mark, colors) = exhibition(w, i / 2);
-            self.silk_tent(left, span, 25, cloth);
-            self.depth = PORCH;
-            for dy in -7i32..=7 {
-                let r = [8, 8, 8, 7, 7, 6, 5, 3][dy.unsigned_abs() as usize];
-                self.rect(c - r, 18 + dy, 2 * r + 1, 1, LINE);
-                self.rect(
-                    c - r + 1,
-                    18 + dy,
-                    2 * r - 1,
-                    1,
-                    if dy.abs() == 7 {
-                        BRASS
-                    } else if self.night {
-                        0xfadd99 | LIT
-                    } else {
-                        IVORY[4]
-                    },
-                );
+        // Each genuine long counter has a distinctive roof, not a repeated
+        // row of the same tent. It stays on the existing counter footprint.
+        match w {
+            192 => {
+                self.market_roof(0, w / 2, COPPER, true);
+                self.market_roof(w / 2, w / 2, PINE, true);
+                self.fair_marquee(w / 2, "GARDEN", PINE, &LEAF, LIME);
             }
-            self.motif(c - 4, 14, &mark, colors);
+            224 => {
+                self.market_roof(0, w, PLUM, false);
+                self.fair_marquee(w / 2, "CRAFTS", PLUM, &THREAD, BERRY);
+            }
+            256 => {
+                self.market_roof(0, w, LAKE, false);
+                for left in [0, w - 48] {
+                    self.silk_tent(left, 48, 25, BERRY);
+                }
+                self.fair_marquee(w / 2, "MIDWAY", LAKE, &RIBBON, SUN);
+            }
+            _ => {
+                for (i, name) in ["FOOD", "CORN", "LEMON", "TREATS"].into_iter().enumerate() {
+                    let left = i as i32 * w / 4;
+                    let span = w / 4;
+                    let (cloth, mark, colors) = exhibition(w, i as i32);
+                    self.market_roof(left, span, cloth, i % 2 == 1);
+                    self.fair_marquee(left + span / 2, name, cloth, &mark, colors);
+                }
+            }
         }
     }
 
+    fn market_roof(&mut self, left: i32, span: i32, ramp: Ramp, vaulted: bool) {
+        self.depth = EAVE;
+        let r = span / 2;
+        for u in 0..span {
+            let d = u - r;
+            let top = if vaulted {
+                3 + d * d * 14 / (r * r)
+            } else {
+                5 + (d.abs() - r + 12).max(0) / 3
+            };
+            self.rect(left + u, top, 1, 25 - top, LINE);
+            for y in top + 1..25 {
+                let rib = if vaulted {
+                    (d * 36 / (y - top + 36)).rem_euclid(12)
+                } else {
+                    (u + 2 * (y - top)).rem_euclid(16)
+                };
+                let shade = if rib == 0 || y > 21 {
+                    1
+                } else if y <= top + 2 || rib == 1 {
+                    4
+                } else if y < 14 {
+                    3
+                } else {
+                    2
+                };
+                self.dot(left + u, y, ramp[shade]);
+            }
+        }
+        self.courses(left, 25, span, &[LINE, GOLD, ramp[3], ramp[1], LINE]);
+    }
+
+    pub(super) fn dairy_sign(&mut self, c: i32) {
+        self.fair_marquee(c, "DAIRY", LAKE, &BOTTLE, MILK);
+    }
+
+    pub(super) fn livestock_sign(&mut self, c: i32) {
+        self.fair_marquee(c, "STOCK", BERRY, &RIBBON, SUN);
+    }
+
+    fn fair_marquee(&mut self, c: i32, name: &str, cloth: Ramp, mark: &Badge, colors: Ramp) {
+        use crate::bevy_shell::northstar_journal::glyph;
+        self.depth = PORCH;
+        let width = name.len() as i32 * 6 + 28;
+        let left = c - width / 2;
+        self.rect(left, 8, width, 17, LINE);
+        self.rect(left + 1, 9, width - 2, 15, GOLD);
+        self.rect(left + 3, 11, width - 6, 11, cloth[0]);
+        self.motif(left + 5, 12, mark, colors);
+        for (i, letter) in name.bytes().enumerate() {
+            for (v, bits) in glyph(letter).into_iter().enumerate() {
+                for u in 0..5 {
+                    if bits & (16 >> u) != 0 {
+                        self.dot(left + 19 + 6 * i as i32 + u, 13 + v as i32, LIGHT | LIT);
+                    }
+                }
+            }
+        }
+        self.dot(left + width - 5, 15, GOLD | LIT);
+    }
     pub(super) fn fair_hall(&mut self, y: i32) {
         if self.is_site("MN_SPX_FAIR_AGRICULTURE_HALL") {
             self.harvest_hall(y);
@@ -558,16 +616,17 @@ impl Sprite {
         // The marquee is visible from either end of the grandstand.
         self.depth = EAVE;
         self.rect(2, 10, w - 4, y + 3, LINE);
-        self.rect(3, 11, w - 6, y + 1, SLATE[1]);
-        for x in (7..w - 5).step_by(10) {
-            self.rect(x, 12, 6, 17, SLATE[0]);
+        self.rect(3, 11, w - 6, y + 1, IVORY[2]);
+        for x in (7..w - 5).step_by(16) {
+            self.rect(x - 2, 11, 12, 20, IVORY[4]);
+            self.rect(x, 13, 8, 18, SLATE[0]);
             for dy in 0..6 {
                 self.rect(
                     x,
                     14 + dy * 2,
                     6,
                     1,
-                    if dy % 2 == 0 { BERRY[2] } else { LAKE[3] },
+                    if dy % 2 == 0 { SLATE[2] } else { SLATE[3] },
                 );
             }
             self.dot(x + 1, 12, GOLD | LIT);
