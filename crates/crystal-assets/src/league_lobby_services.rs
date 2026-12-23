@@ -114,45 +114,58 @@ fn add_counters(lobby: &mut MapModule) -> Result<()> {
         .iter()
         .position(|row| row.command == "def_object_events")
         .context("League lobby object section")?;
-    let pc = BackgroundEvent {
-        x: 1,
-        y: 3,
-        event_type: "BGEVENT_READ".into(),
-        script: "MnLeaguePC".into(),
-    };
-    events.insert(
-        objects,
-        MapEventSectionCommand {
-            command: "bg_event".into(),
-            args: vec![
-                pc.x.to_string(),
-                pc.y.to_string(),
-                pc.event_type.clone(),
-                pc.script.clone(),
-            ],
-            command_index: objects,
-        },
-    );
-    lobby.events.bg_events.push(pc);
-    for (index, event) in events.iter_mut().enumerate().skip(objects + 1) {
+    // Both gate panels use the desk's complete registration script. A
+    // background read clears LAST_TALKED, so faceplayer safely does nothing.
+    let panels = [
+        (1, 9, "MnLeaguePC"),
+        (11, 3, "MnElyRegister"),
+        (12, 3, "MnElyRegister"),
+    ];
+    for (offset, (x, y, script)) in panels.into_iter().enumerate() {
+        let panel = BackgroundEvent {
+            x,
+            y,
+            event_type: "BGEVENT_READ".into(),
+            script: script.into(),
+        };
+        events.insert(
+            objects + offset,
+            MapEventSectionCommand {
+                command: "bg_event".into(),
+                args: vec![
+                    x.to_string(),
+                    y.to_string(),
+                    panel.event_type.clone(),
+                    panel.script.clone(),
+                ],
+                command_index: objects + offset,
+            },
+        );
+        lobby.events.bg_events.push(panel);
+    }
+    for (index, event) in events.iter_mut().enumerate().skip(objects + panels.len()) {
         event.command_index = index;
     }
 
     // Append to preserve the registrar's original slot and any saved facing.
-    let registrar = lobby.objects.first().context("League registrar")?.clone();
-    let template = events
-        .iter()
+    let registrar = lobby.objects.first_mut().context("League registrar")?;
+    let row = events
+        .iter_mut()
         .find(|event| {
             event.command == "object_event"
                 && event.args.len() == 13
                 && event.args[11] == registrar.script
         })
-        .context("League registrar event")?
-        .clone();
+        .context("League registrar event")?;
+    (registrar.x, registrar.y) = (15, 4);
+    row.args[0] = registrar.x.to_string();
+    row.args[1] = registrar.y.to_string();
+    let registrar = registrar.clone();
+    let template = row.clone();
     for (script, sprite, x, y, facing) in [
-        ("MnLeagueNurse", "SPRITE_NURSE", 3, 2, "DOWN"),
-        ("MnLeagueClerk", "SPRITE_CLERK", 8, 2, "DOWN"),
-        ("MnLeagueChallenger", "SPRITE_COOLTRAINER_M", 9, 6, "LEFT"),
+        ("MnLeagueNurse", "SPRITE_NURSE", 4, 6, "DOWN"),
+        ("MnLeagueClerk", "SPRITE_CLERK", 19, 6, "DOWN"),
+        ("MnLeagueChallenger", "SPRITE_COOLTRAINER_M", 20, 13, "LEFT"),
     ] {
         let mut actor = registrar.clone();
         actor.x = x;

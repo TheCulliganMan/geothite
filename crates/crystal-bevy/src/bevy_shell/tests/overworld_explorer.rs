@@ -363,7 +363,7 @@ fn league_services(
     let (id, x, y) = &views["MnLeagueLobby"];
     let lobby = entries.iter_mut().find(|m| m["id"] == id.as_str()).context("League view")?;
     lobby["name"] = json!("Ely League Lobby");
-    lobby["note"] = json!("Heal and shop before you register. Returning to the lobby ends your run.");
+    lobby["note"] = json!("Heal on the left and shop on the right. Register at the north doors or the desk beside them. Returning here ends your run.");
     let pc = room.events.bg_events.iter().find(|e| e.script == "MnLeaguePC").context("League PC")?;
     let mut places = vec![json!({"name": "PC", "x": x + u64::from(pc.x), "y": y + u64::from(pc.y)})];
     for actor in &room.objects {
@@ -390,7 +390,17 @@ fn league_services(
         point["to"] = json!(to);
         point["toX"] = json!(left + u64::from(gate.x.context("chamber x")?));
         point["toY"] = json!(top + u64::from(gate.y.context("chamber y")?));
-        lobby["exits"].as_array_mut().context("League exits")?.push(point);
+        let exits = lobby["exits"].as_array_mut().context("League exits")?;
+        for door in room.events.bg_events.iter().filter(|e| e.script == actor.script) {
+            let mut leaf = point.clone();
+            leaf["name"] = json!("Elite Four doors");
+            leaf["dir"] = json!("gate");
+            leaf["generatedWarp"] = json!(true);
+            leaf["x"] = json!(x + u64::from(door.x));
+            leaf["y"] = json!(y + u64::from(door.y));
+            exits.push(leaf);
+        }
+        exits.push(point);
     }
     lobby["landmarks"] = json!(places);
     Ok(())

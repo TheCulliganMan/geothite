@@ -188,7 +188,7 @@ fn ely_pine_camp_controller_loop_residents_supply_real_use_services_and_continue
         walk(&mut c, &r, (exit.x as i16, exit.y as i16 - 1));
         travel(&mut c, GameButton::Down, TOWN, point);
     }
-    for (outside, mat) in [((25, 14), (5, 9)), ((26, 14), (6, 9))] {
+    for (outside, mat) in [((25, 14), (11, 17)), ((26, 14), (12, 17))] {
         walk(&mut c, &r, outside);
         travel(&mut c, GameButton::Up, "MnLeagueLobby", mat);
         assert_eq!(

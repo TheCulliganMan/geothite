@@ -619,7 +619,7 @@ mod tests {
                 .map_or(&[][..], Vec::as_slice);
             let plan = resolve(name, tileset, width, &map.blocks, layout)?;
             if name == "MnLeagueLobby" && width == 5 {
-                // The six-block hall is installed by the runtime after pack verification.
+                // The expanded hall is installed by the runtime after pack verification.
                 assert!(plan.is_none(), "reception furniture over the old gatehouse");
                 continue;
             }

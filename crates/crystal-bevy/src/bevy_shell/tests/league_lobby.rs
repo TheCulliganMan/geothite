@@ -33,6 +33,7 @@ use super::{
 };
 
 const LOBBY: &str = "MnLeagueLobby";
+const REGISTRAR: (u16, u16) = (15, 6);
 const ACTIVE: &str = "EVENT_MN_LEAGUE_RUN_ACTIVE";
 const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
 
@@ -78,7 +79,7 @@ fn view(mut c: VisibleShellController, dir: &Path, name: &str, hour: u8) -> Visi
 
 fn enter(root: &AssetRoot, runtime: &CrystalRuntime, lane: i16) -> VisibleShellController {
     let mut c = fixture_at_tile(root, runtime, "MnEly", (25 + lane, 14));
-    travel(&mut c, Up, LOBBY, (5 + lane, 9));
+    travel(&mut c, Up, LOBBY, (11 + lane, 17));
     assert_eq!(
         c.snapshot().expect("arrival").overworld.facing,
         Direction::Up
@@ -86,11 +87,11 @@ fn enter(root: &AssetRoot, runtime: &CrystalRuntime, lane: i16) -> VisibleShellC
     c
 }
 
-fn counter(c: &mut VisibleShellController, r: &CrystalRuntime, x: u16) {
-    walk_to(c, r, (x, 4));
+fn face_north(c: &mut VisibleShellController, r: &CrystalRuntime, stand: (u16, u16)) {
+    walk_to(c, r, stand);
     press(c, Up);
-    at(c, LOBBY, (x as i16, 4));
-    press(c, A);
+    at(c, LOBBY, (stand.0 as i16, stand.1 as i16));
+    assert_eq!(c.snapshot().expect("approach").overworld.facing, Direction::Up);
 }
 
 fn registration(root: &AssetRoot, r: &CrystalRuntime, dir: &Path) {
@@ -114,11 +115,21 @@ fn registration(root: &AssetRoot, r: &CrystalRuntime, dir: &Path) {
             .set_event_flag(RESTORED, restored)
             .expect("prior survey");
         mark_runtime_snapshot_dirty(&mut c.shell);
-        counter(&mut c, r, 5);
+        face_north(&mut c, r, REGISTRAR);
+        press(&mut c, A);
         page(&mut c, reply);
         if badges < 8 || !restored {
             settle(&mut c, "denied registration");
-            at(&mut c, LOBBY, (5, 4));
+            at(&mut c, LOBBY, (15, 6));
+            assert!(!event(&c, ACTIVE));
+            // One denial per lane. The left door must enforce the badge
+            // requirement and the right must enforce the survey requirement.
+            let x = if badges < 8 { 11 } else { 12 };
+            face_north(&mut c, r, (x, 4));
+            press(&mut c, A);
+            page(&mut c, reply);
+            settle(&mut c, "north door refusal");
+            at(&mut c, LOBBY, (x as i16, 4));
             assert!(!event(&c, ACTIVE));
             continue;
         }
@@ -127,7 +138,8 @@ fn registration(root: &AssetRoot, r: &CrystalRuntime, dir: &Path) {
         page(&mut c, "MnElyPrepareOutsideText");
         settle(&mut c, "decline");
         assert!(!event(&c, ACTIVE));
-        counter(&mut c, r, 5);
+        face_north(&mut c, r, REGISTRAR);
+        press(&mut c, A);
         choice(&mut c, true);
         settle(&mut c, "registration");
         at(&mut c, "MnLeagueRoom1", (4, 16));
@@ -144,10 +156,27 @@ fn registration(root: &AssetRoot, r: &CrystalRuntime, dir: &Path) {
         press(&mut c, Up);
         assert_eq!(c.snapshot().expect("no bypass").overworld.tile, gate);
         walk_to(&mut c, r, (4, 16));
-        travel(&mut c, Down, LOBBY, (5, 8));
+        travel(&mut c, Down, LOBBY, (11, 16));
         assert!(!event(&c, ACTIVE));
         assert!(event(&c, RESTORED));
-        println!("Seven badges and missing survey denied. Decline, Fern gate and retreat passed.");
+        // Both door panels offer the same decision as the desk. Each new
+        // round trip starts with the inactive run left by the last retreat.
+        for x in [11, 12] {
+            face_north(&mut c, r, (x, 4));
+            if x == 11 {
+                c = view(c, dir, "north-door", 12);
+            }
+            press(&mut c, A);
+            page(&mut c, reply);
+            assert!(!event(&c, ACTIVE));
+            choice(&mut c, true);
+            settle(&mut c, "north door admission");
+            at(&mut c, "MnLeagueRoom1", (4, 16));
+            assert!(event(&c, ACTIVE));
+            travel(&mut c, Down, LOBBY, (11, 16));
+            assert!(!event(&c, ACTIVE));
+        }
+        println!("Desk and both north doors enforced registration and admitted a qualified party.");
     }
 
     // Backtrack from the second chamber with one recorded win. Re-entering
@@ -164,7 +193,7 @@ fn registration(root: &AssetRoot, r: &CrystalRuntime, dir: &Path) {
     );
     travel(&mut c, Down, "MnLeagueRoom1", (4, 4));
     walk_to(&mut c, r, (5, 16));
-    travel(&mut c, Down, LOBBY, (6, 8));
+    travel(&mut c, Down, LOBBY, (12, 16));
     assert!(!event(&c, ACTIVE));
     assert_eq!(
         c.shell.shell.session().state().script_runtime.memory["wMnLeagueRun"],
@@ -178,7 +207,9 @@ fn buy(mut c: VisibleShellController, r: &CrystalRuntime, dir: &Path) {
     let cash = 12_000;
     c.shell.shell.session_mut().state_mut().money = cash;
     mark_runtime_snapshot_dirty(&mut c.shell);
-    counter(&mut c, r, 8);
+    face_north(&mut c, r, (19, 8));
+    c = view(c, dir, "mart-counter", 12);
+    press(&mut c, A);
     for _ in 0..24 {
         if c.shell.shop_top_cursor.is_some()
             && c.shell.shop_welcome_seen
@@ -238,16 +269,16 @@ fn buy(mut c: VisibleShellController, r: &CrystalRuntime, dir: &Path) {
         press(&mut c, B);
     }
     assert!(c.snapshot().expect("exit").pending_shop.is_none());
-    walk_to(&mut c, r, (8, 6));
-    assert!(talk(&mut c, (9, 6)).contains("MnLeagueChallengerText"));
-    walk_to(&mut c, r, (6, 8));
+    walk_to(&mut c, r, (19, 13));
+    assert!(talk(&mut c, (20, 13)).contains("MnLeagueChallengerText"));
+    walk_to(&mut c, r, (12, 16));
     travel(&mut c, Down, "MnEly", (26, 14));
 }
 
 fn heal(mut c: VisibleShellController, r: &CrystalRuntime, dir: &Path) {
     // Enter the actual counter from the lobby floor. Run the graphical update
     // schedule here so the controller's instant text mode cannot skip the cues.
-    walk_to(&mut c, r, (3, 4));
+    walk_to(&mut c, r, (4, 8));
     let state = c.shell.shell.session_mut().state_mut();
     for id in [
         "POUCHID", "KINDLIT", "BIRCHIT", "KNOTLET", "TUGGET", "TAPDUCK",
@@ -337,10 +368,11 @@ fn doors_and_registration() {
     for (lane, light, hour) in [(0, "day", 12), (1, "night", 22)] {
         let mut c = enter(root, r, lane);
         c = view(c, dir, &format!("arrival-{light}"), hour);
-        walk_to(&mut c, r, (5, 4));
-        press(&mut c, Up);
+        travel(&mut c, Up, LOBBY, (11 + lane, 16));
+        c = view(c, dir, &format!("entrance-{light}"), hour);
+        face_north(&mut c, r, REGISTRAR);
         c = view(c, dir, &format!("reception-{light}"), hour);
-        walk_to(&mut c, r, ((5 + lane) as u16, 8));
+        walk_to(&mut c, r, ((11 + lane) as u16, 16));
         travel(&mut c, Down, "MnEly", (25 + lane, 14));
         println!("{light} entry and exit via lane {lane} reached Ely.");
     }
@@ -362,7 +394,9 @@ fn party_terminal() {
     assert!(state.storage.party.add_pokemon(partner));
     state.sync_party_from_storage();
     mark_runtime_snapshot_dirty(&mut c.shell);
-    counter(&mut c, r, 1);
+    face_north(&mut c, r, (1, 10));
+    c = view(c, dir, "pc-terminal", 12);
+    press(&mut c, A);
     clinic_pc_until(&mut c, |s| {
         s.pc_hub_cursor.is_some()
             && s.special_boundary.is_none()

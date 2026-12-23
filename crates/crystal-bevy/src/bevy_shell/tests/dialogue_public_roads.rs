@@ -214,8 +214,7 @@ fn public_roads_keep_real_league_registration_requirements() {
         .iter()
         .find(|o| o.script == "MnElyRegister")
         .expect("real registrar");
-    // Resolve the real passive indoor arrival from the actual Ely doorway;
-    // the first indoor warp is an active exit at(0,4), not a playable arrival.
+    // Ely's doors target passive arrivals one step inside the south exit mats.
     let exterior = runtime.data().map_module("MnEly").expect("current Ely");
     let constant = map
         .attributes

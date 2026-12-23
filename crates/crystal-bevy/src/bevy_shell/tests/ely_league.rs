@@ -251,7 +251,7 @@ pub(super) fn run(c: &VisibleShellController) -> u8 {
         .map_or(0, |s| s.parse().expect("native run count"))
 }
 pub(super) fn registrar(c: &mut VisibleShellController, r: &crystal_runtime::CrystalRuntime) {
-    walk_to(c, r, (5, 4));
+    walk_to(c, r, (15, 6));
     press(c, GameButton::Up);
     press(c, GameButton::A);
 }
@@ -282,7 +282,7 @@ pub(super) fn accept_first_match(
 
 pub(super) fn enter_lobby(c: &mut VisibleShellController, r: &crystal_runtime::CrystalRuntime) {
     walk_to(c, r, (25, 14));
-    travel(c, GameButton::Up, "MnLeagueLobby", (5, 9));
+    travel(c, GameButton::Up, "MnLeagueLobby", (11, 17));
 }
 pub(super) fn until_map(c: &mut VisibleShellController, button: GameButton, map: &str) {
     for _ in 0..16 {
@@ -318,7 +318,7 @@ fn ely_league_controller_seam_services_and_independent_registration() {
         );
         finish(&mut c);
         assert!(!event(&c, ACTIVE) && run(&c) == 0);
-        walk_to(&mut c, &r, (5, 8));
+        walk_to(&mut c, &r, (11, 16));
         until_map(&mut c, GameButton::Down, "MnEly");
         at(&mut c, "MnEly", (25, 14));
         walk_to(&mut c, &r, (24, 0));

@@ -52,8 +52,8 @@ script includes the page and assets without rebuilding the game.
 
 The Ely doors link to `/#maps?map=room-mnleaguelobby`. Both views use
 the installed runtime layout. The League guide places the PC and counters
-from the room events and links registration to the first chamber through
-the registrar's script. The door pins omit the passive arrival squares.
+from the room events and links both north doors and the side desk to the
+first chamber through the registrar's script. The door pins omit the passive arrival squares.
 The audit keeps all warp records, including those arrivals.
 
 For a local visual review of just these two maps, the native fixture

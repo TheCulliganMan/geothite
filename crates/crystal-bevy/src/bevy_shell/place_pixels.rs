@@ -95,7 +95,7 @@ pub(super) fn paint(
         // thresholds. A second print clipped by collision leaves fragments.
         let name = source.map.map_name.as_str();
         if name == "MnIcemythServicePassage"
-            || (name == "MnLeagueLobby" && source.map.attributes.width == 6)
+            || (name == "MnLeagueLobby" && source.map.attributes.width == 12)
             || name.starts_with("Mn")
                 && (matches!(source.map.attributes.environment.as_deref(), Some("INDOOR" | "GATE"))
                     || name.ends_with("Lighthouse"))

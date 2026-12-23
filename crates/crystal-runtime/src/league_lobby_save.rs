@@ -1,6 +1,6 @@
-//! Continue from the former Ely gatehouse without replaying registration.
+//! Continue from either former Ely lobby without replaying registration.
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use crystal_assets::GameDataSet;
 use crystal_core::state::{GameState, OverworldMemory, OverworldObjectMemory};
 use crystal_core::world::collision::{self, PlayerTraversalState};
@@ -8,38 +8,52 @@ use crystal_core::world::map::{Direction, TilePosition};
 use crystal_core::world::session;
 
 const LOBBY: &str = "MnLeagueLobby";
-const LANDING: TilePosition = TilePosition::new(5, 8);
+const LANDING: TilePosition = TilePosition::new(11, 16);
+// The gatehouse had only the first post. The small service hall kept it
+// and added a nurse, a clerk and a challenger in that order.
+const OLD_POSTS: [(u16, u16); 4] = [(5, 2), (3, 2), (8, 2), (9, 6)];
 
 pub(super) fn restore(data: &GameDataSet, state: &mut GameState) -> Result<()> {
     let Some((LOBBY, saved, _, mode)) = state.overworld.snapshot_identity() else {
         return Ok(());
     };
     let map = data.map_module(LOBBY)?;
-    let Some((registrar, staff)) = map.objects.split_first() else {
-        return Ok(());
-    };
-    if (map.attributes.width, map.attributes.height) != (6, 5)
+    if (map.attributes.width, map.attributes.height) != (12, 9)
         || map.attributes.tileset_name != "mn_echo_league"
-        || registrar.script != "MnElyRegister"
-        || !staff.iter().any(|actor| actor.script == "MnLeagueNurse")
+        || map.objects.len() != OLD_POSTS.len()
+        || map.objects[0].script != "MnElyRegister"
+        || map.objects[1].script != "MnLeagueNurse"
         || mode.traversal_state() != PlayerTraversalState::Walk
-        || !matches!((saved.x, saved.y), (0..=9, 2..=7))
+        || !matches!((saved.x, saved.y), (0..=11, 2..=9))
     {
         return Ok(());
     }
 
-    // Every current checkpoint records all map objects, including actors
-    // outside the camera. The old room contained just the registrar.
-    if let Some(memory) = state.map_object_overrides.get(LOBBY)
-        && (memory.objects.len() != 1
-            || memory.objects.keys().next() != registrar.object_identifier.as_ref()
+    // Compare the saved posts, including offscreen actors. A current save
+    // can have exactly the same player tile and actor IDs as the small hall.
+    if let Some(memory) = state.map_object_overrides.get(LOBBY) {
+        let count = memory.objects.len();
+        if !matches!(count, 1 | 4)
+            || (count == 1 && (saved.x > 9 || saved.y > 7))
+            || map.objects[..count]
+                .iter()
+                .zip(OLD_POSTS)
+                .any(|(actor, post)| {
+                    actor
+                        .object_identifier
+                        .as_ref()
+                        .and_then(|id| memory.objects.get(id))
+                        .map(|saved| (saved.x, saved.y))
+                        != Some(post)
+                })
             || memory
                 .object_structs
                 .structs
                 .iter()
-                .any(|slot| slot.map_object_index != 1))
-    {
-        return Ok(());
+                .any(|slot| !(1..=count).contains(&usize::from(slot.map_object_index)))
+        {
+            return Ok(());
+        }
     }
 
     let mut room = data.overworld_session_for_traversal_with_state(
@@ -49,9 +63,9 @@ pub(super) fn restore(data: &GameDataSet, state: &mut GameState) -> Result<()> {
         PlayerTraversalState::Walk,
         Some(state),
     )?;
-    // The floor behind the service desks is walkable but sealed off from
-    // visitors. Keep the public alcove on row three when it is open.
-    if saved.y > 2
+    // In the old footprint, only the central aisle and the two rows
+    // below the counters are public. Staff bays also have walkable floor.
+    if matches!((saved.x, saved.y), (8..=11, 4..=7) | (_, 8..=9))
         && collision::can_enter_tile(
             &room.map,
             &room.tileset,
@@ -59,7 +73,8 @@ pub(super) fn restore(data: &GameDataSet, state: &mut GameState) -> Result<()> {
             Direction::Up,
             PlayerTraversalState::Walk,
         )
-        && !staff
+        && !map
+            .objects
             .iter()
             .any(|actor| session::object_tile_position_checked(actor) == Some(saved))
     {
@@ -73,11 +88,14 @@ pub(super) fn restore(data: &GameDataSet, state: &mut GameState) -> Result<()> {
         // With no saved roster, Continue already allocates the new actors.
         return Ok(());
     };
-    // Take visibility from a fresh entry at the final tile. Reuse the
-    // engine's slot allocator around the registrar's saved pose and slot.
+    // Match a fresh entry's viewport, retaining the poses and slots of
+    // residents still in view. Continue restores both posts and live tiles.
+    room.hidden_object_identifiers
+        .clone_from(&memory.hidden_object_identifiers);
+    room.shown_object_identifiers
+        .clone_from(&memory.shown_object_identifiers);
     room.sync_event_flag_memory(&state.flags);
-    let mut nearby = Vec::new();
-    for (index, actor) in map.objects.iter().enumerate().skip(1) {
+    for actor in &map.objects {
         let id = actor
             .object_identifier
             .as_deref()
@@ -89,23 +107,22 @@ pub(super) fn restore(data: &GameDataSet, state: &mut GameState) -> Result<()> {
                 y: actor.y,
             },
         );
-        if room.object_has_loaded_struct(index) {
-            nearby.push(id);
+    }
+    memory.object_structs.structs.retain_mut(|slot| {
+        let index = usize::from(slot.map_object_index - 1);
+        if !room.object_has_loaded_struct(index) {
+            return false;
         }
-    }
+        let post = session::object_tile_position_checked(&map.objects[index])
+            .expect("League posts fit inside the lobby");
+        slot.initial_tile = post;
+        slot.live_tile = post;
+        slot.last_tile = slot.last_tile.map(|_| post);
+        true
+    });
     room.restore_object_struct_roster_memory(&memory.object_structs)?;
-    for id in nearby {
-        ensure!(
-            room.copy_object_struct_for_appear(id)?,
-            "no slot for {id} in {LOBBY}"
-        );
-    }
-    memory.object_structs.structs.extend(
-        room.object_struct_roster_memory()?
-            .structs
-            .into_iter()
-            .filter(|slot| slot.map_object_index > 1),
-    );
+    room.finish_map_object_setup()?;
+    memory.object_structs.structs = room.object_struct_roster_memory()?.structs;
     if saved != room.player.tile {
         memory.object_structs.player_last_tile = None;
         memory
