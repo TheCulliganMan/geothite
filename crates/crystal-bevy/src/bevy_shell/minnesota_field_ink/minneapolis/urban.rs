@@ -263,7 +263,7 @@ fn service(x: i32, y: i32) -> u8 {
 const ROOF_LOTS: &[(i32, i32, i32, i32)] =
     &[(6, 0, 9, 3), (22, 0, 26, 3), (26, 0, 31, 2), (36, 0, 40, 3)];
 
-fn roof_lot(x: i32, y: i32) -> Option<(i32, i32, i32, i32)> {
+pub(super) fn roof_lot(x: i32, y: i32) -> Option<(i32, i32, i32, i32)> {
     ROOF_LOTS
         .iter()
         .copied()

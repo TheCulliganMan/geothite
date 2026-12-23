@@ -91,17 +91,27 @@ impl<'a> Streets<'a> {
             return false;
         };
         if (block, role) == (5, "WALL") {
-            if !parks::draw(tile, u, v, self.light) {
-                urban::draw(
-                    tile,
-                    u,
-                    v,
-                    &self.field,
-                    self.light,
-                    &self.lawn,
-                    &self.small_tree,
-                );
+            // Keep the blocked city boundary readable as actual forest. The
+            // interior service lots and small, open lawns retain their art.
+            if parks::draw(tile, u, v, self.light) {
+                return true;
             }
+            if (x < 6 || x >= 76 || y < 4 || y >= 60)
+                && urban::roof_lot(x.div_euclid(2), y.div_euclid(2)).is_none()
+                && !self.field.reserved(x, y)
+            {
+                super::city_trees::draw(tile, [u, v], self.light);
+                return true;
+            }
+            urban::draw(
+                tile,
+                u,
+                v,
+                &self.field,
+                self.light,
+                &self.lawn,
+                &self.small_tree,
+            );
             return true;
         }
         // Only replace open quarters. The upper halves of the benches,
