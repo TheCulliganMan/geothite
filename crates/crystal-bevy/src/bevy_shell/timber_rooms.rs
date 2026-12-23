@@ -341,6 +341,7 @@ pub(super) fn prepare(
         if !map.map_name.starts_with("Mn")
             || source.art_key.time_of_day == "dark"
             || !(map.attributes.environment.as_deref() == Some("INDOOR")
+                || map.map_name == "MnLeagueLobby"
                 || (map.attributes.environment.as_deref() == Some("DUNGEON")
                     && (timber_interiors::headquarters(&map.map_name)
                         || matches!(

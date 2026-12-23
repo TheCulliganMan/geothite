@@ -96,23 +96,50 @@ fn check_run(c: &VisibleShellController, active: bool, wins: usize, champion: bo
 }
 
 fn registration(c: &mut VisibleShellController, r: &CrystalRuntime, yes: bool) {
+    let title_defense = event(c, CHAMPION)
+        && r.data().maps[LOBBY]
+            .scripts
+            .contains_key("MnElyDefendTitleText");
+    let (label, rules) = if title_defense {
+        (
+            "MnElyDefendTitleText",
+            [
+                "Welcome back, CHAMPION!",
+                "If you lose or",
+                "return here, you start over.",
+            ],
+        )
+    } else {
+        (
+            "MnElyRegistrationText",
+            [
+                "You can go back to earlier rooms.",
+                "you lose a match",
+                "this lobby.",
+            ],
+        )
+    };
     walk_to(c, r, (5, 4));
     press(c, Up);
     press(c, A);
-    page(c, "MnElyRegistrationText");
+    page(c, label);
     let mut pages = Vec::new();
     for _ in 0..16 {
         c.wait_frames(128).expect("registrar printer");
         let snapshot = c.snapshot().expect("registration page");
         let printed = snapshot.ui.text.expect("registrar's printed question");
-        assert_eq!(printed.label, "MnElyRegistrationText");
+        assert_eq!(printed.label, label);
         let text = printed
             .asm_text
             .expect("printed page")
             .split_whitespace()
             .collect::<Vec<_>>()
             .join(" ");
-        let last = text.contains("this lobby.");
+        let last = text.contains(if title_defense {
+            "start over."
+        } else {
+            "this lobby."
+        });
         if pages.last() != Some(&text) {
             pages.push(text);
         }
@@ -122,11 +149,7 @@ fn registration(c: &mut VisibleShellController, r: &CrystalRuntime, yes: bool) {
         press(c, A);
     }
     let text = pages.join(" ");
-    for rule in [
-        "You can go back to earlier rooms.",
-        "you lose a match",
-        "this lobby.",
-    ] {
+    for rule in rules {
         assert!(text.contains(rule), "registration omitted {rule:?}: {text}");
     }
     choice(c, yes);
@@ -212,7 +235,7 @@ fn league_return_trip_loss_and_withdrawal_restart_at_fern() {
         walk_to(&mut c, &runtime, (3, 6));
         travel(&mut c, Down, "MnEly", (11, 22));
         walk_to(&mut c, &runtime, (25, 14));
-        travel(&mut c, Up, LOBBY, (0, 4));
+        travel(&mut c, Up, LOBBY, (5, 9));
         restart_at_fern(&mut c, &runtime, champion);
     }
 }
@@ -243,7 +266,7 @@ fn league_return_trip_backtracking_preserves_wins_until_the_lobby() {
         if stage > 0 {
             travel(&mut c, Down, CHAMBERS[stage - 1].0, (4, 4));
         } else {
-            travel(&mut c, Down, LOBBY, (1, 4));
+            travel(&mut c, Down, LOBBY, (5, 8));
         }
     }
     check_run(&c, false, 0, true);

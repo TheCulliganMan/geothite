@@ -48,6 +48,35 @@ content hash from the pack identity. Keep new map IDs in the explicit
 allowlist in `tools/stage-northstar-client.mjs`. The normal Northstar staging
 script includes the page and assets without rebuilding the game.
 
+### Ely League reception
+
+The Ely doors link to `/#maps?map=room-mnleaguelobby`. Both views use
+the installed runtime layout. The League guide places the PC and counters
+from the room events and links registration to the first chamber through
+the registrar's script. The door pins omit the passive arrival squares.
+The audit keeps all warp records, including those arrivals.
+
+For a local visual review of just these two maps, the native fixture
+`bevy_shell::tests::league_lobby_receipts::guide` uses the same 2D export path as
+`export_maps`. With the hosted pack selected above, use an empty review
+directory outside the release output.
+
+```sh
+export CRYSTAL_RENDER_TEST_PACK="$MN_BADGE_TRAILS_PACK"
+export LEAGUE_LOBBY_REVIEW="$PWD/target/league-review"
+export RUST_MIN_STACK=67108864
+cargo test --locked --offline -p crystal-bevy --lib --no-default-features \
+  --features standalone,fullscreen-scaling \
+  bevy_shell::tests::league_lobby_receipts::guide -- --exact --ignored --nocapture
+```
+
+The `guide/` subdirectory contains day and night terrain, actors, pose
+sheets and `-navigation.json` files with the exits and landmarks for
+`ely` and `room-mnleaguelobby`. The `-preview-day.png` and
+`-preview-night.png` files show terrain and actors together. For publication,
+regenerate the complete guide from the accepted revision using the normal
+map and trainer exports.
+
 ## Trainer guide contract
 
 Use the accepted renderer commit and the exact hosted pack recorded in

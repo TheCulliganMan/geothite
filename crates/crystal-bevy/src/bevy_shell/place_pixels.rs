@@ -101,12 +101,18 @@ pub(super) fn paint(
                 | "MnStPaulCapitolHall"
                 | "MnStPaulUnionDepot"
         ) || source.map.attributes.tileset_name.starts_with("mn_shop_stpaul")
+            || (source.map.map_name == "MnLeagueLobby" && source.map.attributes.width == 6)
         {
             continue;
         }
         let cave =
             cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
         minnesota_places::draw(&source.map.map_name, &mut |print| {
+            // The League forecourt spans both door lanes and has a single
+            // centered star. The old snow marker belongs to the west lane.
+            if (source.map.map_name.as_str(), print.x, print.y) == ("MnEly", 25, 17) {
+                return;
+            }
             let left = col + print.x * 2;
             let top = row + print.y * 2;
             if left >= COLUMNS as i32

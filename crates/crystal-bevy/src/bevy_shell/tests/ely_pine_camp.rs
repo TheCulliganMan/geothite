@@ -188,15 +188,15 @@ fn ely_pine_camp_controller_loop_residents_supply_real_use_services_and_continue
         walk(&mut c, &r, (exit.x as i16, exit.y as i16 - 1));
         travel(&mut c, GameButton::Down, TOWN, point);
     }
-    for (outside, mat) in [((25, 14), (0, 4)), ((26, 14), (0, 5))] {
+    for (outside, mat) in [((25, 14), (5, 9)), ((26, 14), (6, 9))] {
         walk(&mut c, &r, outside);
         travel(&mut c, GameButton::Up, "MnLeagueLobby", mat);
         assert_eq!(
             c.snapshot().expect("League entrance").overworld.facing,
-            Direction::Right,
+            Direction::Up,
             "facing into the lobby from {mat:?}"
         );
-        travel(&mut c, GameButton::Left, TOWN, outside);
+        travel(&mut c, GameButton::Down, TOWN, outside);
     }
     walk(&mut c, &r, (34, 5));
     assert!(claimed(&c));

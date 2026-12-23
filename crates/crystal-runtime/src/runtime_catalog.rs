@@ -1,3 +1,6 @@
+#[path = "league_lobby_save.rs"]
+mod league_lobby_save;
+
 impl CrystalRuntime {
     pub fn growth_rates(&self) -> &crystal_core::systems::experience::GrowthRateCatalog {
         &self.data.growth_rates
@@ -4569,6 +4572,7 @@ impl CrystalRuntime {
     pub(crate) fn restore_validated_partners(&self, mut state: GameState) -> Result<GameState> {
         crate::save_compatibility::restore_craft_house_landing(self.data(), &mut state);
         self.data().restore_st_paul_fair_gate(&mut state);
+        league_lobby_save::restore(self.data(), &mut state)?;
         outdoor_mods::restore_posts(self.data(), &mut state);
         crate::save_compatibility::restore_portabeau(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;
