@@ -85,6 +85,7 @@ fn main() -> Result<()> {
         ("mankato_valley.json", story["mankato_valley_dialogue"].clone()),
         ("league_lobby.json", league),
         ("st_cloud.json", story["st_cloud_neighborhoods"].clone()),
+        ("brainerd.json", story["brainerd_neighborhood"].clone()),
     ] {
         let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =
             serde_json::from_value(room)?;

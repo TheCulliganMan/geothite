@@ -8,6 +8,7 @@ use crate::minnesota_talk::mankato_valley::interiors;
 
 mod mankato;
 mod shop;
+mod station;
 
 /// Matching furniture and floor cells in row-major order at movement resolution.
 pub struct Interior {
@@ -462,12 +463,16 @@ pub fn resolve(
     if let Some(plan) = super::st_cloud::plan(map) {
         return plan.project(art, tileset, width, blocks);
     }
-    let mut interior = if let Some(plan) = art.minneapolis.get(map)
+    let mut interior = if let Some(home) = super::brainerd::home(map) {
+        home.project(art, tileset, width, blocks)?
+    } else if let Some(plan) = art.minneapolis.get(map)
         && plan.fits(tileset, width, blocks)
     {
         let foyer = art.foyer(map)
             .and_then(|room| room.project(art, tileset, width, blocks, layout));
         plan.project(art, map, foyer)
+    } else if map == "MnBrainerdRangerStation" {
+        station::project(art, tileset, width, blocks)?
     } else if super::headquarters(map) {
         super::hq::project(art, map, tileset, width, blocks)
     } else if let Some(template) = interiors::template(map, blocks) {

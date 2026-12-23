@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 
 use crate::GameDataSet;
 
+#[path = "brainerd_streets.rs"]
+mod brainerd_streets;
 #[path = "city_challenges.rs"]
 mod city_challenges;
 #[path = "glacier_home.rs"]
@@ -34,6 +36,7 @@ mod rose_walk;
 impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
         self.apply_minnesota_dialogue(include_bytes!(concat!(env!("OUT_DIR"), "/talk.json")))?;
+        self.materialize_brainerd_streets()?;
         self.materialize_glacier_home()?;
         self.materialize_mankato_valley()?;
         self.materialize_league_lobby()?;

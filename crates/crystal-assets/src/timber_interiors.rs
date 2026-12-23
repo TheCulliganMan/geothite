@@ -11,6 +11,7 @@ use serde::Deserialize;
 
 mod duluth_rooms;
 mod field_rooms;
+pub(crate) mod brainerd;
 mod homes;
 mod hq;
 mod mill_rooms;
@@ -225,6 +226,7 @@ impl Collection {
         for plan in [
             include_str!("../../../planning/minnesota/revisions/rooms-v01/public-woodwork.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/league-lobby.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/brainerd-station.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),

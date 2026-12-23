@@ -1125,6 +1125,20 @@
       "MnFairGroundsMapText": ["e3a4d2073c724d1f4eeb04d39a9afd88d7c57bd2f050c4cc55c46c3da579b4d2", [["GATE 5", "South to ST. PAUL."], ["EAST GATE", "East to ROUTE 5."], ["Open your JOURNAL", "for a passport."], ["Northwest", "GRANDSTAND"], ["Quiz and ring toss"], ["Northeast", "Food pavilion"], ["Southwest", "BARN, prize desk"], ["Southeast", "DAIRY, first aid"]]]
     }
   },
+  "brainerd_neighborhood": {
+    "MnBrainerdPaddleHomeTalkText": [["I made a paddle", "for each twin."], ["Both of them want", "the red one!"]],
+    "MnBrainerdPaddleHomeReadText": [["Two little oars."], ["One is bright red.", "So is the other!"]],
+    "MnBrainerdGrowerHomeTalkText": [["REEDRAFT's my", "favorite."], ["Little fish hide", "in its roots."], ["Sit still. You'll", "see them peep out!"]],
+    "MnBrainerdGrowerHomeReadText": [["A jar of berries."], ["FOR THE BIRDS"], ["A few tiny beak", "marks on the lid."]],
+    "MnBrainerdTrailCafeTalkText": [["Long walk? Try a", "LEMONADE!"], ["It restores HP.", "I keep mine cold."]],
+    "MnBrainerdTrailCafeReadText": [["Today's special"], ["LEMONADE with two", "cherries."], ["One for you, one", "for your POKEMON."]],
+    "MnBrainerdCoachHouseTalkText": [["I race DARTDUCK", "down our street."], ["I win on the", "straight parts."], ["Around a corner?", "Forget it!"]],
+    "MnBrainerdCoachHouseReadText": [["A ribbon is pinned", "to the quilt."], ["SECOND PLACE"], ["There's a muddy", "webbed print."]],
+    "MnBrainerdQuiltHouseTalkText": [["TEAM ICE asked who", "stayed here."], ["I kept sewing."], ["I don't trust", "them one bit."]],
+    "MnBrainerdQuiltHouseReadText": [["Tiny stitches", "trace the shore."], ["A tiny TAPDUCK", "is on the pier!"]],
+    "MnBrainerdCreelHomeTalkText": [["My favorite BALL?", "The LURE BALL!"], ["Use it when you", "hook a POKEMON!"]],
+    "MnBrainerdCreelHomeReadText": [["First catch...", "A RILLBOW!"], ["Second catch...", "My own hat."]]
+  },
   "regional_talk": {
     "MnDriftlessFishingGuruHouse": {
       "MnDriftlessFishingGuruHouseGuruText": ["4c96b47f9f7659f19616c9426721c5cd664fa0a8de292fa4c416b3df60f24558", [["GURU: That groove", "in my OLD ROD?"], ["My thumb. Forty", "summers of casts."], ["It's yours now!"], ["Face water. Use it", "from KEY ITEMS."]]],
@@ -1551,6 +1565,15 @@
     "MnDuluthWeatherStudy1F": {
       "MN_DL_INTERIOR_WEATHER_STUDENTInteriorText": ["8cd475b1ab35866f00ce1b4974bf1203fab3485b336bf95817f2f1a5160c1201", [["I promised sun", "for our picnic."], ["VANECHICK spun", "all morning."], ["Should've packed", "an umbrella."]]],
       "MN_DL_INTERIOR_WEATHER_STUDENTVisit0Text": ["a05596536b9fae0d43cb0ff4f7f8d222216997759e672ea59d786d1e1d8e44de", [["Two forecasts!"], ["Sun on the ridge.", "Soup in a cup at"], ["the pier."], ["VANECHICK wants", "the soup."]]]
+    },
+    "MnBrainerdRangerStation": {
+      "MN_BRAINERD_ARCHIVISTText": ["d2a91da70c97aa8dcba079753ef3ad6ce3cc1abb7a5586d7ba7953e2690fe38f", [["I helped cut our", "boat loose."], ["We had mud in", "our pockets!"], ["Our ranger's on", "the pier out east."], ["Show her SIVREN's", "LAKE BADGE."]]],
+      "MnFlowArchivistPierText": ["85d58930d5ed7d205b94ceb794d1aa2821025f6d8ba2e2aa3ccbd1c625314a5f", [["A LAKE BADGE!", "Show our ranger!"], ["She's on the pier", "east of here."], ["Ask when the lake", "fell."], ["She wrote the", "date down."]]],
+      "MnFlowArchivistRopeVisit0Text": ["d6c8b3065715a1e1b38c551c7af57abab58f0aa90f8a7090a24ac2ccd33607b4", [["I tied the boat", "up this morning."], ["Didn't even get", "my boots muddy!"]]],
+      "MN_BRAINERD_HABITAT_LOGText": ["86557ef1243ef15b0f5f4b87cafa241e5a0426f75bceccfadda055ce8fb35afd", [["PIER WATCH"], ["Two TAPDUCK.", "One tapped my arm."], ["I chased it all", "the way back here."]]],
+      "MN_BRAINERD_VOLUNTEERText": ["64a38a5bd97c014073a669c3c4fadc1ea76abdb42017610fe7cef1cf44c218c6", [["See that dark line", "on the pier post?"], ["I used to sit and", "fish right there."], ["Now I need a", "longer line."]]],
+      "MN_BRAINERD_VOLUNTEERVisit1Text": ["3e0152290e761ee9247118b2404a78c5e682dfbea21fa740257574974a8762c3", [["The old water mark", "is still dry."], ["But look! The lake", "reaches the dock!"]]],
+      "MN_BRAINERD_VOLUNTEERVisit0Text": ["f8816894ba6c4b45f268c1582a41d7c88a5fc6a612758f2402e51828f4cb3ce8", [["I put a mark on", "the post each day."], ["The water covered", "yesterday's mark!"]]]
     },
     "MnStPaulFairBreederBarn": {
       "MN_SPX_FAIRBREEDERBARN_HOSTText": ["59747c0399a003005cf196ecccf1ae354e0fd2a5fc8eaacd028e5ce99841610a", [["JUNE lets TOTLIT", "sniff the brush."], ["One stroke, then", "a rest."], ["She'll take a", "match by the rail."]]],

@@ -120,10 +120,6 @@
     "MN_BRAINERD_CLINIC_READERVisit1Text": ["5c02e8e992387ccf7c09baccf5bb4b6fe063bffd2f962c9febeda13c02edb3d9", [["The GYM crowd up", "the south ramp"], ["made this bench", "shake!"], ["That was for YOU?"]]],
     "MN_BRAINERD_NURSEText": ["cec1bf35b57e27c70a8e5f91bca5ddb72e5e472e66f98635f8ee71c74f99eb0d", [["Wet gear by the", "door. BALLS here."], ["I'll get a towel", "for your team!"]]]
   },
-  "MnBrainerdRangerStation": {
-    "MN_BRAINERD_VOLUNTEERText": ["64a38a5bd97c014073a669c3c4fadc1ea76abdb42017610fe7cef1cf44c218c6", [["The dark stripe on", "the post is the"], ["old waterline."], ["I used to fish", "right from here."]]],
-    "MN_BRAINERD_VOLUNTEERVisit1Text": ["3e0152290e761ee9247118b2404a78c5e682dfbea21fa740257574974a8762c3", [["The old stripe on", "the post is dry."], ["But the ripples", "reach the dock!"]]]
-  },
   "MnDetroitLakes": {
     "MN_DETROIT_DOCK_ANGLERVisit0Text": ["19256e1ed0812ef932e6cbdb94a35cb914c3c386d6c58d8a58641c0b2faadc24", [["See that leaf", "swim upwind?"], ["The spring's", "that strong!"]]],
     "MnWaySpringRewardText": ["606f43e100949db130c521efb1f91c79e27c8e264cf1e41154f3ee9f8f40b346", [["The ranger fixed", "the map!"], ["The old arrow", "pointed with the"], ["wind."]]]

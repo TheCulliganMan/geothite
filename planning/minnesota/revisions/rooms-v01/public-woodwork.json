@@ -1971,21 +1971,6 @@
         [1, 5, "16/00", "studyCedarBough"]
       ]
     },
-    "MnBrainerdRangerStation": {
-      "source": "mn_echo_ranger",
-      "legacy": "lab",
-      "palette": "balsamChintz",
-      "details": [
-        [2, 4, "14", "deskVolumes"],
-        [3, 4, "14", "fieldJournals"],
-        [12, 8, "14", "deskBoxes"],
-        [13, 8, "14", "fieldJournals"],
-        [14, 2, "4a/00", "windowSeatNW"],
-        [15, 2, "4a/00", "morningLightNE"],
-        [14, 3, "4a/00", "studyCampTent"],
-        [15, 3, "4a/00", "studyCedarBough"]
-      ]
-    },
     "MnGrandRapidsSurveyDepot": {
       "source": "mn_echo_depot",
       "legacy": "lab",
