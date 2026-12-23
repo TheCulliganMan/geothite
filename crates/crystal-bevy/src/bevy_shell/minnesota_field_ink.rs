@@ -364,7 +364,7 @@ pub(super) fn sheet<'a>(
     classic.steps = stone_steps::Flights::new(source, tiles, layout);
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source);
-    classic.minneapolis = minneapolis::Streets::new(source);
+    classic.minneapolis = minneapolis::Streets::new(source, &classic.tiles, layout);
     if source.art_key.time_of_day != "dark" && !seasonal_palette::is_winter(&source.tileset.tileset_id) {
         seasons::leaf_and_snow(&mut classic, tiles, &source.map.map_name, time);
     }

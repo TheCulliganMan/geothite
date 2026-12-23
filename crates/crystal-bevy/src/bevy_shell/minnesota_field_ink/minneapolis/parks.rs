@@ -1,18 +1,12 @@
 //! Solid street edges. Every drawing occupies an existing wall. In particular
 //! the bins and the covered conveyor have no entrances at sidewalk level.
-use super::{BattleTransitionTile, Light, Palette, landscape};
+use super::{BattleTransitionTile, Light, Palette};
 
 const STEEL: Palette = [
     [255, 220, 149],
     [126, 175, 177],
     [53, 98, 116],
     [41, 47, 73],
-];
-const LEAVES: Palette = [
-    [247, 213, 127],
-    [142, 191, 106],
-    [63, 139, 105],
-    [29, 76, 77],
 ];
 const IRON: Palette = [[245, 218, 163], [183, 139, 97], [103, 77, 78], [54, 46, 68]];
 const CONCRETE: Palette = [
@@ -39,20 +33,6 @@ pub(super) fn draw(tile: &mut BattleTransitionTile, u: i32, v: i32, light: Light
         (16..=21, 14..=17) => (IRON, factory),
         (14..=17, 6..=7) | (14..=21, 24..=25) => (IRON, revetment),
         (70..=73, 30..=31) => (STEEL, standard),
-        // The nursery sits behind the greenhouse. Keep the taller trees
-        // against its fence so the low planting strip has a skyline.
-        (20..=27, 46..=47)
-        | (4..=9, 48..=49)
-        | (10..=15, 54..=55)
-        | (42..=53 | 64..=69, 62..=63) => return false,
-        (20..=27, 48..=49) => (LEAVES, trellis),
-        (52..=77, 12..=17)
-        | (44..=75, 20..=23)
-        | (42..=65, 40..=45)
-        | (42..=67, 48..=59)
-        | (10..=31, 44..=55)
-        | (4..=15, 48..=57)
-        | (42..=77, 62..=63) => (LEAVES, planter),
         _ => return false,
     };
     tile.palette = light.illuminate(palette);
@@ -93,20 +73,6 @@ fn factory(x: i32, y: i32) -> u8 {
         }
         _ if v % 4 == 0 || (u + v / 4 * 5) % 10 == 0 => 2,
         _ => 1,
-    }
-}
-
-fn trellis(x: i32, y: i32) -> u8 {
-    let (u, v) = (x % 32, y % 32);
-    let curve = (u - 16).pow(2) / 22;
-    if v > 21 || v < curve || (x + y * 2) % 23 < 4 {
-        planter(x, y)
-    } else if v == curve || u < 2 || u >= 30 {
-        3
-    } else if v == curve + 1 || (u + v) % 8 == 0 || (32 + u - v) % 8 == 0 {
-        0
-    } else {
-        2
     }
 }
 
@@ -215,31 +181,5 @@ fn standard(x: i32, y: i32) -> u8 {
                 2
             }
         }
-    }
-}
-
-// Boxwood and nasturtiums in long raised beds, with a bevel on the south lip.
-fn planter(x: i32, y: i32) -> u8 {
-    let (u, v) = (x % 32, y % 32);
-    let seed = landscape::variation(x / 32, y / 32);
-    let leaf = landscape::variation((x + (y / 4 % 2) * 3) / 5, y / 4);
-    match v {
-        0 | 24 | 31 => 3,
-        25 => 0,
-        26..=30 => {
-            if u % 16 < 2 || v == 30 {
-                3
-            } else if v == 26 {
-                1
-            } else {
-                2
-            }
-        }
-        _ if (u < 2 || u > 29) && v > 18 => 3,
-        _ if (seed + leaf) % 7 == 0 && x % 5 <= 1 && y % 4 < 2 => 0,
-        _ if (v as usize + leaf % 6) > 23 => 3,
-        _ if leaf % 4 == 0 && y % 4 < 2 || (v < 6 && leaf % 3 != 0) => 1,
-        _ if leaf % 5 == 1 && y % 4 >= 2 => 3,
-        _ => 2,
     }
 }
