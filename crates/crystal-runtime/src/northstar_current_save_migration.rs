@@ -114,3 +114,40 @@ pub(super) fn check_landing(data: &GameDataSet, state: &mut GameState) -> Result
     }
     Ok(())
 }
+
+// The expanded halls retain their old entrances, but the new exhibit cases
+// cover two columns of the former eastern aisle. Move only those checkpoints
+// to the adjacent aisle, preserving facing, actors, inventory and quest flags.
+pub(crate) fn restore_exhibit_aisle(data: &GameDataSet, state: &mut GameState) {
+    let OverworldMemory::Active { map_name, tile, mode, .. } = &mut state.overworld else {
+        return;
+    };
+    if mode.traversal_state() != PlayerTraversalState::Walk {
+        return;
+    }
+    let Some(room) = data.maps.get(map_name) else {
+        return;
+    };
+    match (map_name.as_str(), room.attributes.width, room.attributes.height, tile.x) {
+        ("MnMinneapolisGrainExchange", 13, 8, 12 | 13)
+        | ("MnMinneapolisFoundryMuseum", 12, 8, 10 | 11) => {}
+        _ => return,
+    }
+    let row = match tile.y {
+        1 => 2,
+        6 => 5,
+        7 => 8,
+        _ => return,
+    };
+    let Some(bank) = data.tilesets.get(&room.attributes.tileset_name) else {
+        return;
+    };
+    let x = tile.x as usize;
+    let collision = |y: usize| {
+        let block = room.blocks.get(y / 2 * usize::from(room.attributes.width) + x / 2)?;
+        bank.collision.get(&format!("{block:02x}"))?.get(y % 2 * 2 + x % 2).map(String::as_str)
+    };
+    if collision(tile.y as usize) == Some("WALL") && collision(row) == Some("FLOOR") {
+        tile.y = row as i16;
+    }
+}

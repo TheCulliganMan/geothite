@@ -1339,3 +1339,44 @@ fn check_wilds_copy(parent_var: &str, target_var: &str, marker: &str) -> Result<
     assert_eq!(fs::read(&previous)?, before);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires a verified Headwaters parent and Shores candidate"]
+fn continue_from_former_exhibit_aisles() -> Result<()> {
+    use crystal_core::input::GameButton;
+    let (_, old) = load("NORTHSTAR_PREVIOUS_PACK")?;
+    let (root, new) = load("CRYSTAL_POLISH_TARGET")?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let dir = TemporarySlots(env::temp_dir().join(format!("aisles-{nonce}")));
+    fs::create_dir(&dir.0)?;
+    for (room, start) in [("MnMinneapolisGrainExchange", 12), ("MnMinneapolisFoundryMuseum", 10)] {
+        for x in start..=start + 1 {
+            for (y, landing) in [(1, 2), (6, 5), (7, 8), (2, 2)] {
+                let (mut prior, _) = old.data().start_overworld_session_at_runtime_tile(
+                    room, TilePosition::new(2, 2), &old.audio().music_ids(),
+                )?;
+                let crystal_core::state::OverworldMemory::Active { tile, .. } = &mut prior.overworld else {
+                    anyhow::bail!("no active hall");
+                };
+                *tile = TilePosition::new(x, y);
+                let source = dir.0.join(format!("{room}-{x}-{y}.crystalsave"));
+                save::write_save_game_for_modpack(&source, prior, old.modpack(), &old.pack_identity().content_hash)?;
+                let original = fs::read(&source)?;
+                let state = crystal_runtime::read_runtime_save_import(&new, &original)?;
+                let mut session = new.resume_overworld_session(&root, state)?;
+                let at = TilePosition::new(x, landing);
+                assert_eq!(session.overworld().player.tile, at);
+                let direction = if landing == 5 { GameButton::Up } else { GameButton::Down };
+                for _ in 0..12 {
+                    session.apply_buttons(&new, &root, [direction])?;
+                    if session.overworld().player.tile != at {
+                        break;
+                    }
+                }
+                assert_ne!(session.overworld().player.tile, at);
+                assert_eq!(fs::read(source)?, original);
+            }
+        }
+    }
+    Ok(())
+}
