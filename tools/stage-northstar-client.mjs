@@ -1,6 +1,6 @@
 // Explicit production inputs. A new file under web-client must not become
 // public simply because its name ends in .js or .css.
-import { copyFile, lstat, mkdir, readFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -194,6 +194,21 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
   return files;
 }
 
+// HTML is revalidated, but an edge or browser may still have the last
+// release's scripts. Give the entire Guide module graph one cache key.
+export async function guideRevision(guideDir) {
+  const hash = createHash('sha256');
+  for (const file of shellAssets) {
+    hash.update(file).update(await readFile(new URL('../web-client/' + file, import.meta.url)));
+  }
+  if (guideDir) {
+    for (const file of ['manifest.json', 'trainers.json', 'world-audit.json']) {
+      hash.update(file).update(await readFile(join(guideDir, file)));
+    }
+  }
+  return hash.digest('hex').slice(0, 20);
+}
+
 export async function stageClient(output, production, guideDir = process.env.NORTHSTAR_MAP_DIR, plan) {
   await mkdir(join(output, 'northstar'), { recursive: true });
   await mkdir(join(output, 'explorer'), { recursive: true });
@@ -215,10 +230,17 @@ export async function stageClient(output, production, guideDir = process.env.NOR
       await copyFile(join(guideDir,file),join(output,'explorer',file));
     await publishAgentGuide(output,guideDir);
   }
+  const revision = await guideRevision(guideDir);
   for (const file of files) {
     const source = new URL('../web-client/' + file, import.meta.url);
     if (!(await lstat(source)).isFile()) throw new Error('Expected a regular client asset: ' + file);
-    await copyFile(source, join(output, file));
+    if (file.startsWith('explorer/') && /\.(html|js)$/.test(file)) {
+      const text = await readFile(source, 'utf8');
+      const links = /((?:src=|href=|from )["'](?:\.\/)?(?:explorer\.(?:js|css)|guide\.(?:js|css)|world-audit\.js|manifest\.json))(?=["'])/g;
+      await writeFile(join(output, file), text.replace(links, '$1?v=' + revision));
+    } else {
+      await copyFile(source, join(output, file));
+    }
   }
 }
 

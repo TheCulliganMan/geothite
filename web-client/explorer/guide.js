@@ -1,3 +1,7 @@
+// The staged module URL carries the same revision as its data and art.
+const revision = new URL(import.meta.url).search;
+export const guideAsset = file => file + revision;
+
 // Shared with the static guide builder. The exporter supplies teams and levels.
 export function labelMaps(maps) {
   for (const room of maps.filter(m => m.generatedRoom)) {
@@ -110,7 +114,7 @@ export function trainerGuide(index, element) {
     // An oversized lazy <img> can be culled inside a clipped mobile marker.
     const x = cell % index.columns, y = Math.floor(cell / index.columns);
     const height = rows[Number(partner)];
-    frame.style.backgroundImage = partner ? 'url(trainer-teams.png)' : 'url(trainer-portraits.png)';
+    frame.style.backgroundImage = 'url(' + guideAsset(partner ? 'trainer-teams.png' : 'trainer-portraits.png') + ')';
     frame.style.backgroundSize = index.columns * 100 + '% auto';
     frame.style.backgroundPosition = (x * 100 / (index.columns - 1)) + '% ' + (y * 100 / Math.max(1, height - 1)) + '%';
     return frame;

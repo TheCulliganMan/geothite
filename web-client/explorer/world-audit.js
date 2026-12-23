@@ -1,6 +1,6 @@
 // Presentation of release-bound runtime data. No campaign simulation or
 // inferred dialogue/flags are generated in the browser.
-import { guideAction, guideHref, trainerName } from './guide.js';
+import { guideAsset, guideAction, guideHref, trainerName } from './guide.js';
 const byId = id => document.getElementById(id);
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
@@ -21,7 +21,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   const search = byId('audit-search');
   const mode = byId('audit-mode');
   const world = byId('audit-world');
-  const response = await fetch('world-audit.json');
+  const response = await fetch(guideAsset('world-audit.json'));
   if (!response.ok) throw new Error('Missing world audit');
   const data = await response.json();
   for (const [key, expected] of Object.entries({source:capture.source, packSha256:capture.packSha256,
@@ -437,7 +437,7 @@ function crop(atlas,rect,scale) {
   frame.setAttribute('aria-hidden','true');
   const img=new Image();
   img.alt='';
-  img.src=atlas;
+  img.src=guideAsset(atlas);
   frame.append(img);
   positionCrop(frame,rect,scale);
   return frame;

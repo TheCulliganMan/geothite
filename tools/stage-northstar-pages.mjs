@@ -2,6 +2,7 @@
 // runtime filters and the original media stays available to the artist.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { guideRevision } from './stage-northstar-client.mjs';
 import { stageIcons } from './stage-northstar-icons.mjs';
 
 const [, output, player] = process.argv.slice(2);
@@ -46,6 +47,8 @@ if (analytics && process.env.CRYSTAL_NORTHSTAR_RELEASE === '1') {
   if (!/^[0-9a-f]{32}$/.test(analytics)) throw Error('Invalid Web Analytics site token');
   home = home.replace('</head>', '<meta name="northstar-analytics" content="' + analytics + '">\n</head>');
 }
+const revision = await guideRevision(process.env.NORTHSTAR_MAP_DIR);
+home = home.replace(/(\/northstar\/(?:home\.(?:css|js)|lake\.js))(?:\?v=[^"]*)?"/g, '$1?v=' + revision + '"');
 const downloads = [...home.matchAll(/href="(\/downloads\/[^"]+)"/g)];
 if (!downloads.every(([, path]) => existsSync(join(output, path)))) {
   home = home.replace('id="open-menu"', 'id="open-menu" hidden')

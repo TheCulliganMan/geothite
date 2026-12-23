@@ -115,6 +115,10 @@ test('signed updates bind platform, pack, version and installer to the release',
 
 async function stageWeb({ folder, site, plan }) {
   const client = join(root, 'web-client');
+  const guide = join(folder, 'guide-fixture');
+  await mkdir(guide);
+  const source = 'a'.repeat(40);
+  await writeGuideFixture(guide,plan,source);
   const env = { ...process.env, CRYSTAL_NORTHSTAR_RELEASE: '1' };
   execFileSync(process.execPath, [
     join(import.meta.dirname, 'stage-northstar-pages.mjs'), folder, site, join(client, 'index.html'),
@@ -122,10 +126,6 @@ async function stageWeb({ folder, site, plan }) {
   for (const page of ['index.html', 'player.html']) await rename(join(site, page + '.next'), join(site, page));
   const player = join(site, 'player.html');
   await writeFile(player, (await readFile(player, 'utf8')).replace(release.hosted, plan.hosted));
-  const guide = join(folder, 'guide-fixture');
-  await mkdir(guide);
-  const source = 'a'.repeat(40);
-  await writeGuideFixture(guide,plan,source);
   await stageClient(site,true,guide,plan);
   // Match the Linux staging checkout before Git Bash hashes and rewrites the worker.
   const workerPath = join(site, 'audio-worker.js');

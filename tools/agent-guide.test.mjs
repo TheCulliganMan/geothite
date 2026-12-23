@@ -37,6 +37,16 @@ test('staging binds the agent entry point, grid, source, pack and every generate
   await writeGuideFixture(root,plan,source);
   const site=join(root,'site');
   await stageClient(site,true,root,plan);
+  const explorer = file => readFile(join(site, 'explorer', file), 'utf8');
+  const html = await explorer('index.html');
+  const revision = html.match(/src="explorer\.js(\?v=[a-f0-9]{20})"/)?.[1];
+  assert.ok(revision);
+  for (const asset of ['explorer.css', 'guide.css', 'manifest.json'])
+    assert.ok(html.includes('href="' + asset + revision + '"'));
+  const entry = await explorer('explorer.js');
+  for (const source of ['guide.js', 'world-audit.js'])
+    assert.ok(entry.includes("from './" + source + revision + "'"));
+  assert.ok((await explorer('world-audit.js')).includes("from './guide.js" + revision + "'"));
   const verify=()=>publishAgentGuide(site,root,true);
   const files=await verify();
   assert.ok(files.includes('llms.txt')&&files.includes('guide/v1/index.json'));

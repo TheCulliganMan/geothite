@@ -110,7 +110,7 @@ async function checkGuide(page,record) {
   const routes = guide.locator('#groups a[data-map^="route-"]');
   assert.equal(await routes.count(), 20);
   await guide.locator('#groups a[data-map="route-1"]').click();
-  await guide.locator('#scene:not([hidden]) #art[src="route-1-day.png"]').waitFor();
+  await guide.locator('#scene:not([hidden]) #art[src^="route-1-day.png?v="]').waitFor();
   await guide.locator('#actor-layer:not([hidden])').waitFor();
   await guide.locator('#targets .actor[aria-label*="Brook"]').click();
   await guide.locator('.pose img').evaluate(img => img.decode());

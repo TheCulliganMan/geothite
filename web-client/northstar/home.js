@@ -164,6 +164,7 @@ let lastGuide = '/pokedex/';
 let activeGuide;
 let game;
 let explorer;
+const guideVersion = new URL(document.currentScript.src).searchParams.get('v');
 let worldGuide;
 let lastWorldHash = "";
 const worldLink = document.querySelector('nav [data-section=maps]');
@@ -182,7 +183,8 @@ function showWorldGuide() {
   frame.title = "World guide";
   frame.dataset.section = "maps";
   frame.addEventListener("load", () => attach(frame));
-  frame.src = "/explorer/index.html?embedded=1" + (hash ? "#" + hash : "");
+  frame.src = "/explorer/index.html?embedded=1" +
+    (guideVersion ? '&v=' + encodeURIComponent(guideVersion) : '') + (hash ? "#" + hash : "");
   worldGuide = frame;
   byId("status").textContent = "Opening world guide…";
   byId("status").hidden = false;

@@ -1,4 +1,4 @@
-import { labelMaps, trainerGuide, journeyOrder, journeyGroups } from './guide.js';
+import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups } from './guide.js';
 import { loadWorldAudit } from './world-audit.js';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';
@@ -71,7 +71,7 @@ function updateLinks() {
 }
 
 function showImage() {
-  const file = map[period].file;
+  const file = guideAsset(map[period].file);
   byId('day').setAttribute('aria-pressed', period === 'day');
   byId('night').setAttribute('aria-pressed', period === 'night');
   byId('download').href = file;
@@ -224,8 +224,8 @@ function displayActors() {
     if (people && map === view && map.actors?.[period] === snapshot)
       byId('audit-summary').textContent = 'Sprite layer unavailable. People are still listed below.';
   };
-  if (layer.getAttribute('src') === snapshot.file && layer.complete && layer.naturalWidth) layer.onload();
-  else layer.src = snapshot.file;
+  if (layer.getAttribute('src') === guideAsset(snapshot.file) && layer.complete && layer.naturalWidth) layer.onload();
+  else layer.src = guideAsset(snapshot.file);
 }
 
 function openView() {
@@ -322,7 +322,7 @@ function showChapter(preferred) {
     a.className = entry.generatedRoom ? 'room' : entry.route ? 'route' : 'city';
     if (!entry.generatedRoom) {
       const thumb = new Image();
-      thumb.src = entry[period].file;
+      thumb.src = guideAsset(entry[period].file);
       thumb.alt = '';
       thumb.loading = 'lazy';
       a.prepend(thumb);
@@ -573,7 +573,7 @@ function setupDirectory() {
       img.alt = '';
       img.loading = 'lazy';
       img.decoding = 'async';
-      img.src = maps.find(m => m.id === a.dataset.map)[period].file;
+      img.src = guideAsset(maps.find(m => m.id === a.dataset.map)[period].file);
       a.prepend(img);
     }
   }
@@ -594,7 +594,7 @@ function setupDirectory() {
 }
 
 async function init() {
-  const response = await fetch('manifest.json');
+  const response = await fetch(guideAsset('manifest.json'));
   if (!response.ok) throw new Error('Missing manifest');
   const data = await response.json();
   maps = labelMaps(data.maps);
@@ -613,7 +613,7 @@ async function init() {
   openView();
   controls();
   try {
-    const response = await fetch('trainers.json');
+    const response = await fetch(guideAsset('trainers.json'));
     if (!response.ok) throw new Error('Missing trainer index');
     const index = await response.json();
     if (index.schema !== 1 || index.source !== data.capture.source ||
@@ -630,4 +630,11 @@ async function init() {
   else openView();
 }
 
-if (embedded || window.parent !== window) init().catch(() => { message.textContent = 'Maps unavailable. Please reload the page.'; });
+if (embedded || window.parent !== window) init().catch(error => {
+  console.error('Guide startup failed', error);
+  message.textContent = 'Maps unavailable. ';
+  const retry = document.createElement('button');
+  retry.textContent = 'Retry';
+  retry.onclick = () => location.reload();
+  message.append(retry);
+});
