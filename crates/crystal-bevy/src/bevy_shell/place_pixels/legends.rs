@@ -10,6 +10,7 @@ use super::{
 };
 
 mod ambient;
+mod works;
 
 static TALL_TALE: LazyLock<Vec<Tile>> =
     LazyLock::new(|| decode([48, 0], include_bytes!("legends/tall-tale.png")));
@@ -17,10 +18,6 @@ static TWIN_FALLS: LazyLock<Vec<Tile>> =
     LazyLock::new(|| decode([48, 0], include_bytes!("legends/twin-falls.png")));
 static WALKING_BIRCH: LazyLock<Vec<Tile>> =
     LazyLock::new(|| decode([672, 160], include_bytes!("legends/walking-birch.png")));
-static COPPER_SEAM: LazyLock<Vec<Tile>> =
-    LazyLock::new(|| decode([192, 0], include_bytes!("legends/copper-seam.png")));
-static CAGE: LazyLock<Vec<Tile>> =
-    LazyLock::new(|| decode([352, 96], include_bytes!("legends/cage.png")));
 
 struct Tile {
     x: i32,
@@ -52,22 +49,12 @@ fn decode([left, top]: [i32; 2], png: &[u8]) -> Vec<Tile> {
     tiles
 }
 
-fn layers(source: &ResolvedRenderSource<'_>) -> (&'static [Tile], &'static [Tile]) {
+fn landmark(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
     match source.map.map_name.as_str() {
-        "MnTallTaleTrail" => (&TALL_TALE, &[]),
-        "MnDevilsKettle" => (&TWIN_FALLS, &[]),
-        "MnR08C00R00" => (&WALKING_BIRCH, &[]),
-        "MnBoundaryIntake" => {
-            // The desk at (20, 8) changes to block 7 when the gate opens.
-            // One map block spans two movement squares in each direction.
-            let desk = (8 / 2) * usize::from(source.map.attributes.width) + 20 / 2;
-            if source.map.blocks.get(desk).is_some_and(|&block| block != 7) {
-                (&COPPER_SEAM, &CAGE)
-            } else {
-                (&COPPER_SEAM, &[])
-            }
-        }
-        _ => (&[], &[]),
+        "MnTallTaleTrail" => &TALL_TALE,
+        "MnDevilsKettle" => &TWIN_FALLS,
+        "MnR08C00R00" => &WALKING_BIRCH,
+        _ => &[],
     }
 }
 
@@ -171,13 +158,14 @@ pub(in crate::bevy_shell) fn paint(
         {
             continue;
         }
-        let (base, overlay) = layers(source);
+        let room = works::tiles(source);
+        let base = room.as_deref().unwrap_or_else(|| landmark(source));
         if !base.is_empty()
             && let Some(view) = coverage.as_deref_mut()
         {
             view.bind_effects(sources, source, [col * 8, row * 8]);
         }
-        for tile in base.iter().chain(overlay) {
+        for tile in base {
             let sx = col + tile.x;
             let sy = row + tile.y;
             if tile.x >= source.width

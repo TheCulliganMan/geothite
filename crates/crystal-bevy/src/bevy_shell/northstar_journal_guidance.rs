@@ -33,11 +33,11 @@ pub(super) fn enabled(pack: &str) -> bool {
 
 pub(super) const CLUES: [(&str, &str, &str); 6] = [
     ("CARGO", "CARGO", "18 CALLS WENT UNANSWERED."),
-    ("OPERATIONS", "OPERATIONS", "VOSS SENT JO TO STATION."),
-    ("RECORDS", "RECORDS", "THE ADDRESS WAS CUT OUT."),
+    ("OPERATIONS", "OPERATIONS", "VOSS HAD THEM LIE TO JO."),
+    ("RECORDS", "RECORDS", "ADA'S ADDRESS CUT OUT."),
     ("MAINTENANCE", "MAINTENANCE", "12 BADGES. SAME NUMBER."),
-    ("TRANSFER", "TRANSFER", "TESS ASKED AFTER ELLIS."),
-    ("RELAY", "RELAY", "NO MEDIC WAS SENT."),
+    ("TRANSFER", "TRANSFER", "ICE LOCKED TESS UP TOO."),
+    ("RELAY", "RELAY", "VOSS REFUSED A MEDIC."),
 ];
 
 pub(super) fn evidence(flags: &BTreeSet<String>, index: usize) -> Entry {
@@ -60,7 +60,7 @@ pub(super) fn evidence(flags: &BTreeSet<String>, index: usize) -> Entry {
     } else if found > 0 && !pending {
         "LOOK FOR MORE CLUES."
     } else {
-        "CHECK DESKS AND MACHINES."
+        "ONE CLUE ON EACH FLOOR."
     };
     let mut page = note_at(
         Destination::Town("MINNEAPOLIS"),
@@ -104,20 +104,20 @@ pub(super) fn hints(page: &mut Entry, flags: &BTreeSet<String>, section: Section
         }
     } else if page.destination == Some(Destination::Town("BOUNDARY WATERS")) {
         if has("EVENT_MN_VERDIGRIM_OUTLET_CLOSED") {
-            ("RESTORE CLEAN FLOW.", "FOLLOW THE CLEAN PIPE.")
+            ("RESTORE CLEAN FLOW.", "PANEL 3 IS WEST OF 1.")
         } else if has("EVENT_MN_VERDIGRIM_DRILL_STOPPED") {
-            ("SEAL THE DIRTY OUTLET.", "TRACE THE SUMP PIPE.")
+            ("SEAL THE DIRTY OUTLET.", "PANEL 2 IS IN THE SOUTH.")
         } else {
-            ("STOP THE PUMP DRIVE.", "LOOK FOR THE MOTOR.")
+            ("STOP THE PUMP DRIVE.", "LOOK FOR PANEL 1.")
         }
     } else if !has("EVENT_MN_ICE_ENFORCER_DEFEATED") {
-        ("FIND ELLIS AT DISPATCH.", "VOSS GUARDS THE CELL.")
+        ("REACH THE CELL.", "VOSS GUARDS THE LATCH.")
     } else if has("EVENT_MN_ICE_HOLDING_POWER_OFF") {
         ("GET ELLIS OUT.", "CHECK THE CELL LATCH.")
     } else if !has("EVENT_MN_ICE_CARGO_FEED_OFF") {
         ("REACH THE RELAY FLOOR.", "CHECK THE CARGO BREAKER.")
     } else if !has("EVENT_MN_ICE_HQ_CARD_RECEIVED") {
-        ("FIND ADA'S CARD KEY.", "MATCH THE PAD LETTERS.")
+        ("FIND A CARD KEY.", "MATCH THE PAD LETTERS.")
     } else {
         ("CUT POWER TO CELL LOCK.", "CHECK THE RELAY FLOOR.")
     };

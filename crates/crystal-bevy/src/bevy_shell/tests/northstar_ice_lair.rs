@@ -204,7 +204,7 @@ pub(super) fn path(
     let name = &s.overworld.map_name;
     let module = &r.data().maps[name];
     let start = (s.overworld.tile.x, s.overworld.tile.y);
-    let occupied: BTreeSet<_> = s
+    let mut occupied: BTreeSet<_> = s
         .visible_objects
         .iter()
         .map(|o| {
@@ -220,6 +220,19 @@ pub(super) fn path(
             (tile.x, tile.y)
         })
         .collect();
+    // A patrol just beyond the camera can repeatedly enter and leave the
+    // snapshot at a junction. Plan around its live location on these floors.
+    if crystal_assets::timber_interiors::headquarters(name) {
+        let world = c.shell.shell.session().overworld();
+        for (index, actor) in world.objects.iter().enumerate() {
+            if world.is_object_visible(actor) {
+                let p = world
+                    .object_runtime_tile_checked(index, actor)
+                    .expect("ICE actor");
+                occupied.insert((p.x, p.y));
+            }
+        }
+    }
     let mut previous = BTreeMap::new();
     let mut seen = BTreeSet::from([start]);
     let mut todo = VecDeque::from([start]);
