@@ -249,12 +249,10 @@ pub(super) fn load(art: &Collection) -> Result<BTreeMap<String, Plan>> {
             ensure!(
                 row.split_ascii_whitespace().count() == width * 2
                     && row.split_ascii_whitespace().all(|tile| {
-                        {
-                            let (palette, tile) =
-                                tile.split_once(':').unwrap_or((&plan.palette, tile));
-                            art.palettes.contains_key(palette) && art.tiles.contains_key(tile)
-                        }
-                        || (tile == "." && art.foyer(name).is_some())
+                        let (palette, glyph) =
+                            tile.split_once(':').unwrap_or((&plan.palette, tile));
+                        (art.palettes.contains_key(palette) && art.tiles.contains_key(glyph))
+                            || (tile == "." && art.foyer(name).is_some())
                     }),
                 "invalid furniture in {name} row {row}"
             );
