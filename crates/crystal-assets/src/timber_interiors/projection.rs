@@ -430,22 +430,17 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
-    // The two Minneapolis clinics share one native interior drawing.
-    let map = match map {
-        "MnMinneapolisMillPokecenter1F" => "MnMinneapolisPokecenter1F",
-        other => other,
-    };
     let mut interior = if let Some(plan) = art.minneapolis.get(map)
         && plan.fits(tileset, width, blocks)
     {
-        let foyer = art.public.get(map)
+        let foyer = art.foyer(map)
             .and_then(|room| room.project(art, tileset, width, blocks, layout));
         plan.project(art, map, foyer)
     } else if super::headquarters(map) {
         super::hq::project(art, map, tileset, width, blocks)
     } else if let Some(room) = art.rooms.get(map) {
         super::homes::project(art, room, map, tileset, width, blocks)?.map(|(room, _)| room)
-    } else if let Some(room) = art.public.get(map) {
+    } else if let Some(room) = art.foyer(map) {
         let mut interior = room.project(art, tileset, width, blocks, layout);
         if map == "MnR01Farmhouse" && let Some(farm) = &mut interior {
             super::homes::furnish(art, farm, map, width, blocks)?;

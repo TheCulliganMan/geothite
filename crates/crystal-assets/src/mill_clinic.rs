@@ -1,13 +1,97 @@
 //! Add an independent recovery destination at the mill without renumbering
 //! the original city warps or changing the shared second-floor return script.
-use anyhow::{Context, Result};
+use std::collections::BTreeMap;
 
-use crate::GameDataSet;
+use anyhow::{Context, Result, ensure};
+use serde_json::{Value, json};
+
+use crate::trainer_rematches::command;
+use crate::{GameDataSet, MapModule};
 
 const CITY: &str = "MnMinneapolis";
 const FIRST: &str = "MnMinneapolisPokecenter1F";
 const MILL: &str = "MnMinneapolisMillPokecenter1F";
 const CONSTANT: &str = "MN_MINNEAPOLIS_MILL_POKECENTER_1F";
+
+// Only the stock conversations are interchangeable. A custom script with
+// extra actions (a gift, for example) must survive the clinic copy intact.
+fn visits(label: &str, flags: &[&str]) -> BTreeMap<String, Value> {
+    let mut scripts = BTreeMap::new();
+    let mut checks = Vec::new();
+    for (index, flag) in flags.iter().enumerate() {
+        let visit = format!("{label}Visit{index}");
+        checks.push(command("checkevent", &[flag]));
+        checks.push(command("iftrue", &[&visit]));
+        let text = format!("{visit}Text");
+        scripts.insert(visit, json!([command("jumptextfaceplayer", &[&text])]));
+    }
+    checks.push(command("jumptextfaceplayer", &[&format!("{label}Text")]));
+    scripts.insert(label.to_owned(), Value::Array(checks));
+    scripts
+}
+
+fn mill_visitors(room: &mut MapModule) -> Result<()> {
+    if room.blocks != [1, 2, 3, 64, 65, 5, 6, 7, 4, 12, 4, 66, 67, 68, 47, 18, 17, 39, 46, 47] {
+        return Ok(());
+    }
+    let flags = ["EVENT_MN_TAPE_AIRED", "EVENT_MN_ICE_CAPTIVE_RESCUED"];
+    let residents = [
+        ("MN_MP_CLINIC_PATIENT", "MN_MP_MILLWRIGHT", &flags[..], "SPRITE_POKEFAN_M", (1, 5), "RIGHT"),
+        ("MN_MP_CLINIC_VISITOR", "MN_MP_MILL_LOOKOUT", &flags[1..], "SPRITE_LASS", (7, 2), "UP"),
+    ];
+    let mut people = room
+        .map_event_section_commands
+        .iter_mut()
+        .filter(|row| row.command == "object_event")
+        .skip(1);
+    let mut changes: BTreeMap<String, Value> =
+        serde_json::from_slice(include_bytes!(concat!(env!("OUT_DIR"), "/mill_clinic.json")))?;
+    let mut originals = BTreeMap::new();
+    for (old, new, conditions, ..) in residents {
+        originals.extend(visits(old, conditions));
+        let branches = visits(new, conditions);
+        for id in branches.keys() {
+            ensure!(changes.contains_key(&format!("{id}Text")), "missing mill page for {id}");
+        }
+        changes.extend(branches);
+    }
+    if room.objects.len() != 3
+        || originals.iter().any(|(id, program)| room.scripts.get(id) != Some(program))
+        || residents.iter().enumerate().any(|(i, &(old, ..))| room.objects[i + 1].script != old)
+    {
+        return Ok(());
+    }
+    // Preserve slot numbers and object identifiers for existing saves.
+    // The script, sprite and facing travel together in both representations.
+    for (person, resident) in room.objects[1..].iter_mut().zip(residents) {
+        let (old, new, _, sprite, (x, y), facing) = resident;
+        let row = people.next().context("mill visitor event")?;
+        ensure!(row.args.len() == 13 && row.args[11] == old, "mill visitor event order");
+        person.x = x;
+        person.y = y;
+        person.sprite = sprite.into();
+        person.spritemovedata = format!("SPRITEMOVEDATA_STANDING_{facing}");
+        person.script = new.into();
+        row.args[0] = x.to_string();
+        row.args[1] = y.to_string();
+        row.args[2].clone_from(&person.sprite);
+        row.args[3].clone_from(&person.spritemovedata);
+        row.args[11].clone_from(&person.script);
+    }
+    // Labels in the split table are global. Never publish a mill line
+    // under a downtown label, even for a conditional visit.
+    for id in originals.keys() {
+        room.scripts.remove(id);
+        room.scripts.remove(&format!("{id}Text"));
+    }
+    room.scripts.extend(changes);
+    room.script_runtime_commands = crate::parse_script_runtime_commands(MILL, &room.scripts)?;
+    room.script_flag_commands = crate::parse_script_flag_commands(MILL, &room.scripts)?;
+    room.script_control_commands = crate::parse_script_control_commands(MILL, &room.scripts)?;
+    room.script_text_commands = crate::parse_script_text_commands(MILL, &room.scripts)?;
+    room.script_text_bodies = crate::parse_script_text_bodies(MILL, &room.scripts)?;
+    Ok(())
+}
 
 impl GameDataSet {
     pub(super) fn materialize_mill_clinic(&mut self) -> Result<()> {
@@ -57,6 +141,7 @@ impl GameDataSet {
         meta.name = MILL.into();
         let mut clinic = template.clone();
         clinic.id = MILL.into();
+        mill_visitors(&mut clinic)?;
         clinic.attributes.map_constant = Some(CONSTANT.into());
         let events_label = format!("{MILL}_MapEvents");
         let scripts_label = format!("{MILL}_MapScripts");

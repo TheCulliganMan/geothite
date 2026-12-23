@@ -65,12 +65,17 @@ fn main() -> Result<()> {
     let mut cabin = story["cabin_challenge"]["MnRyansHouse"].clone();
     cabin["MN_RYANText"] =
         story["dialogue_overhaul"]["texts"]["MnRyansHouse"]["MN_RYANText"].clone();
-    let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> = serde_json::from_value(cabin)?;
-    let dialogue = lines
-        .into_iter()
-        .map(|(label, text)| Ok((label, pages::compile(&text)?)))
-        .collect::<Result<BTreeMap<_, _>>>()?;
-    fs::write(out.join("ryan.json"), serde_json::to_vec(&dialogue)?)?;
+    // The mill clinic is added at runtime, after the pack dialogue pass.
+    let mill = story["mill_clinic_dialogue"]["MnMinneapolisMillPokecenter1F"].clone();
+    for (file, room) in [("ryan.json", cabin), ("mill_clinic.json", mill)] {
+        let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =
+            serde_json::from_value(room)?;
+        let dialogue = lines
+            .into_iter()
+            .map(|(label, text)| Ok((label, pages::compile(&text)?)))
+            .collect::<Result<BTreeMap<_, _>>>()?;
+        fs::write(out.join(file), serde_json::to_vec(&dialogue)?)?;
+    }
     // Only replace the exact telephone script inherited from Trails. A newer
     // edition or a custom pack can supply its own ending to the rescue.
     let clinic = |section: &str| {

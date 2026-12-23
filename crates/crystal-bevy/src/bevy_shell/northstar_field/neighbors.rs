@@ -62,6 +62,8 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MN_MP_NORTH_ARTIST"
         | "MN_MP_ARTSSTUDIO_HOST" => "mn_local_painter",
         "MN_DULUTH_X_POTTERYHOUSE_F1_HOST" => "mn_local_potter",
+        "MN_MP_INTERIOR_PATTERN_MAKER" => "mn_local_stitcher",
+        "MN_MP_INTERIOR_PRINT_APPRENTICE" => "mn_local_typesetter",
         "MN_MP_PRINTSHOP_HOST" | "MN_DL_INTERIOR_SAIL_MENDER" | "MnFairCraftVendor" => {
             "mn_local_printer"
         }
@@ -134,7 +136,6 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MN_DULUTH_X_HILLGARDENHOUSE_F1_HOST" => "mn_local_gardener",
         "MN_R02_NURSERY_HAND"
         | "MN_MOORHEAD_SHOP_GARDENER"
-        | "MN_MP_GARDENERSHOME_HOST"
         | "MN_MP_GREENHOUSE_HOST"
         | "MN_MP_GARDENSHOP_CLERK"
         | "MN_SPX_FAIRGARDENSTAND_HOST"
@@ -147,6 +148,7 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MnFairHoneyVendor" => "mn_local_seed_saver",
 
         // Dispatch, transit, heavy industry and shops.
+        "MN_MP_MILLWRIGHT" => "mn_local_shift_lead",
         "MN_MP_COURIERSDESK_HOST"
         | "MN_STAPLES_PARCEL_CLERK"
         | "MN_SPX_FAIRFESTIVALMAIL_HOST"
@@ -337,15 +339,15 @@ fn occupation(script: &str) -> Option<&'static str> {
         "MN_DL_INTERIOR_BOAT_APPRENTICE"
         | "MN_DL_INTERIOR_TALLY_APPRENTICE"
         | "MN_MP_INTERIOR_TOOL_APPRENTICE"
-        | "MN_MP_INTERIOR_PRINT_APPRENTICE"
-        | "MN_MP_INTERIOR_COURIER_HELPER"
         | "MN_SMALL_INTERIOR_R01_FARM_CHILD" => "mn_local_apprentice",
         "MN_INTERIOR_ELY_SHELTER_RUNNER"
+        | "MN_MP_INTERIOR_COURIER_HELPER"
         | "MN_ST_CLOUD_GYM_STUDENT"
         | "MnFairFourHMember"
         | "MnFairCookieRunner"
         | "MnFairGardenRunner" => "mn_local_runner",
         "MnFairIceCreamVendor"
+        | "MN_MP_MILL_LOOKOUT"
         | "MnFairLemonadeVendor"
         | "MnFairRibbonVendor"
         | "MnFairMarketSnack"
@@ -354,6 +356,7 @@ fn occupation(script: &str) -> Option<&'static str> {
         // Some returning neighbors use a fisher bank indoors. Keep their
         // original knit cap, complexion and coat without a dangling rod.
         "MN_MILL_FINN"
+        | "MN_MP_GARDENERSHOME_HOST"
         | "MN_NDRILL_FINN"
         | "MN_R13_LEIF"
         | "MN_RYAN"
@@ -373,6 +376,33 @@ fn occupation(script: &str) -> Option<&'static str> {
 
 const NEIGHBORS: &[Design] = &[
     // Clay, paper, yarn and brass.
+    field_design(
+        "mn_local_stitcher",
+        true,
+        [1.34, 0.98],
+        [
+            0xba6446, 0x412739, 0x985276, 0x362b58, 0xf4e3ac, 0x62cfbc, 0x653347,
+        ],
+        (Hair::Bun, Hat::Band, Cut::Tunic, Mark::Sash),
+    ),
+    field_design(
+        "mn_local_typesetter",
+        false,
+        [1.12, 0.94],
+        [
+            0xe19463, 0x4a2944, 0x266175, 0x382948, 0xf4deae, 0xdd773b, 0x512f35,
+        ],
+        (Hair::Shag, Hat::None, Cut::Work, Mark::Pin),
+    ),
+    field_design(
+        "mn_local_shift_lead",
+        false,
+        [1.39, 1.09],
+        [
+            0xcc7954, 0x4d2c31, 0x246375, 0x2d294b, 0xffcf83, 0xe75936, 0x583131,
+        ],
+        (Hair::Wave, Hat::Hardhat, Cut::Work, Mark::Mustache),
+    ),
     field_design(
         "mn_local_painter",
         true,

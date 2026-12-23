@@ -562,6 +562,30 @@
       ]
     }
   },
+  "mill_clinic_dialogue": {
+    "MnMinneapolisMillPokecenter1F": {
+      "MN_MP_MILLWRIGHTText": [
+        ["Hear that rumble?", "That's the mill."],
+        ["My partner can't", "nap without it!"]
+      ],
+      "MN_MP_MILLWRIGHTVisit0Text": [
+        ["The mill's back", "on. My partner"],
+        ["still wants me", "to hum!"]
+      ],
+      "MN_MP_MILLWRIGHTVisit1Text": [
+        ["We stopped the", "mill for repairs."],
+        ["I had to hum my", "partner to sleep!"]
+      ],
+      "MN_MP_MILL_LOOKOUTText": [
+        ["Dad works on a", "tugboat."],
+        ["I wave from here.", "He toots twice!"]
+      ],
+      "MN_MP_MILL_LOOKOUTVisit0Text": [
+        ["I waved at the", "wrong tugboat."],
+        ["It tooted back!"]
+      ]
+    }
+  },
   "city_invitations": {
     "MnStPaul": {
       "MN_SPX_TRAINER_1": [["Quick match before", "the shade moves?"]],

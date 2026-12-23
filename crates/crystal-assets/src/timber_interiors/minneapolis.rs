@@ -9,8 +9,21 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result, ensure};
 use serde::Deserialize;
 
-use super::{Collection, Interior};
+use super::{Collection, Interior, PublicRoom};
 use crate::GameDataSet;
+
+const MILL_CLINIC: &str = "MnMinneapolisMillPokecenter1F";
+
+impl Collection {
+    // The mill gets its own plan over the same working machine, counter
+    // and PC. It is materialized after the installed maps are loaded.
+    pub(super) fn foyer(&self, name: &str) -> Option<&PublicRoom> {
+        self.public.get(match name {
+            MILL_CLINIC => "MnMinneapolisPokecenter1F",
+            _ => name,
+        })
+    }
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,7 +71,7 @@ impl Plan {
         mut interior: Option<Interior>,
     ) -> Option<Interior> {
         let stride = self.blocks[0].len() * 2;
-        if art.public.contains_key(name) && interior.is_none() {
+        if art.foyer(name).is_some() && interior.is_none() {
             return None;
         }
         let home = art.rooms.get(name);
@@ -81,7 +94,16 @@ impl Plan {
                         block = u16::from_str_radix(&detail.2, 16).ok()?;
                     }
                 }
-                room.cells[y * stride + x] = Some(art.cell(tile, block, &self.palette)?);
+                let cell = &mut room.cells[y * stride + x];
+                if name == MILL_CLINIC {
+                    if let Some(existing) = cell {
+                        existing.set_classic(art, tile, &self.palette)?;
+                    } else {
+                        *cell = Some(art.classic_cell(tile, block, &self.palette)?);
+                    }
+                } else {
+                    *cell = Some(art.cell(tile, block, &self.palette)?);
+                }
             }
         }
         interior
@@ -111,7 +133,7 @@ pub(super) fn load(art: &Collection) -> Result<BTreeMap<String, Plan>> {
             ensure!(
                 row.split_ascii_whitespace().count() == width * 2
                     && row.split_ascii_whitespace().all(|tile| {
-                        art.tiles.contains_key(tile) || (tile == "." && art.public.contains_key(name))
+                        art.tiles.contains_key(tile) || (tile == "." && art.foyer(name).is_some())
                     }),
                 "invalid furniture in {name} row {row}"
             );
