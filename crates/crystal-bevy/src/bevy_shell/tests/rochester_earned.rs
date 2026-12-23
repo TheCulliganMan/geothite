@@ -717,9 +717,9 @@ fn play_battle(
     }
     assert!(saw_battle, "{id}: actual battle required");
     driver_trace::require_finished(c, id);
-    // Mina can open her own offer as soon as Reed walks out. The scene
-    // fixture must still be able to inspect it and choose either answer.
-    super::winona::finish_dialogue(c, id == "MN_REED_STPAUL");
+    // Both Mina's offer and the slip at Relay belong to the player after
+    // the victory. Leave those choices for the scene fixture.
+    super::winona::finish_dialogue(c, matches!(id, "MN_REED_STPAUL" | "MN_REED_RELAY"));
     let after = c.snapshot().expect("earned outcome");
     spent_pp |= spent_move_pp(&initial, &after);
     assert!(after.battle.is_none());

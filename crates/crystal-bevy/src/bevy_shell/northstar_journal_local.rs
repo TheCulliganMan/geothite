@@ -79,10 +79,10 @@ fn dispatch(flags: &BTreeSet<String>, room: &str, x: i16, y: i16) -> Option<Entr
     let off = has("EVENT_MN_ICE_HOLDING_POWER_OFF");
     let lines = match room {
         "MnMinneapolisDispatchOffice" if !has("EVENT_MN_ICE_ENFORCER_DEFEATED") => [
-            "BEAT VOSS JUST LEFT OF",
+            "BEAT VOSS TO THE LEFT OF",
             "THE DISPATCH ENTRANCE.",
-            "ELLIS IS IN THE CELL IN",
-            "THE NORTHEAST CORNER.",
+            "HE DEMANDS THE PRAIRIE",
+            "BADGE FROM MANKATO GYM.",
         ],
         "MnMinneapolisDispatchOffice" if off => [
             "BOTH LOCKS ARE CLEAR.",

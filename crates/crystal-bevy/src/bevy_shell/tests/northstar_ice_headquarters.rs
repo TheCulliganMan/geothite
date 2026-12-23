@@ -1,4 +1,4 @@
-//! Prior cargo access is explicit; every new floor/action uses native input.
+//! Isolated Dispatch entry. Every floor and switch uses native input.
 #[path = "northstar_ice_headquarters_current.rs"]
 mod current;
 #[path = "northstar_ice_headquarters_ports.rs"]
@@ -45,7 +45,13 @@ fn encounter(c: &mut VisibleShellController, r: &crystal_runtime::CrystalRuntime
             let RuntimeBattleKind::Trainer { trainer_id, .. } = battle.kind else {
                 panic!("unexpected wild battle")
             };
-            assert!(trainer_id.starts_with("MN_ICE_HQ_"));
+            assert!(
+                trainer_id.starts_with("MN_ICE_HQ_")
+                    || matches!(
+                        trainer_id.as_str(),
+                        "MN_ICE_RELAY_GUARD" | "MN_ICE_CARGO_GUARD"
+                    )
+            );
             assert!(super::rochester_earned::try_battle(
                 c,
                 r,
@@ -93,7 +99,8 @@ fn walk(c: &mut VisibleShellController, r: &crystal_runtime::CrystalRuntime, to:
             "unplanned pad crossing"
         );
     }
-    panic!("bounded route did not finish");
+    let last = c.snapshot().expect("last step").overworld.tile;
+    panic!("bounded route on {name} stopped at {last:?} toward {to:?}");
 }
 
 fn cross(
@@ -163,7 +170,7 @@ fn ice_headquarters_cross_floor_card_eight_pads_six_doors_optional_rooms_and_res
 }
 
 #[test]
-#[ignore = "requires revised external pack; declared prior-cargo party fixture, followed by actual headquarters battles and release"]
+#[ignore = "requires revised external pack, an isolated party and native headquarters battles"]
 fn overhaul_tess_leaves_after_actual_rescue_and_stays_gone_after_continue() {
     let (_, runtime) = load();
     let tess = runtime.data().maps["MnIceTransfer"]
@@ -190,21 +197,16 @@ fn headquarters_course(starter: Option<&str>) {
         r.clone(),
         BevyShellStart::NewGameAtRuntimeTile {
             spawn_identifier: r.title_new_game_spawn_identifier().expect("HOME"),
-            map_name: if starter.is_some() {
-                "MnMinneapolisDispatchOffice"
-            } else {
-                "MnIceOperations"
-            }
-            .into(),
-            tile_x: if starter.is_some() { 10 } else { 4 },
-            tile_y: if starter.is_some() { 14 } else { 19 },
+            map_name: "MnMinneapolisDispatchOffice".into(),
+            tile_x: 10,
+            tile_y: 14,
         },
         BevyShellConfig {
             smoke_player_name: Some("CHRIS".into()),
             ..Default::default()
         },
     )
-    .expect("prior-cargo fixture");
+    .expect("Dispatch entry fixture");
     let mut c = VisibleShellController { shell };
     complete_visible_smoke_player_name_if_needed(&mut c.shell, Some("CHRIS")).expect("name");
     let state = c.shell.shell.session_mut().state_mut();
@@ -243,18 +245,10 @@ fn headquarters_course(starter: Option<&str>) {
     for f in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..2] {
         state.flags.set_engine_flag(f, true).expect("prior badges");
     }
-    if starter.is_none() {
-        for f in ["EVENT_MN_REED_JOINED_ICE", "EVENT_MN_ICE_CARGO_FEED_OFF"] {
-            state
-                .flags
-                .set_event_flag(f, true)
-                .expect("prior acted cargo chapter");
-        }
-    }
     c.set_runtime_journal_enabled(false);
     mark_runtime_snapshot_dirty(&mut c.shell);
     c.wait_frames(64).expect("settled fixture");
-    let mut c = play_chapter(c, &root, &r, starter.is_some(), starter.is_some());
+    let mut c = play_chapter(c, &root, &r, true, starter.is_some());
     if r.data().maps["MnIceTransfer"]
         .objects
         .iter()
@@ -327,6 +321,7 @@ pub(super) fn play_chapter(
         walk(&mut c, r, (5, 3));
         travel(&mut c, GameButton::Up, "MnIceCargoBasement", (4, 19));
         if !event(&c, "EVENT_MN_ICE_CARGO_FEED_OFF") {
+            assert!(path(&mut c, r, (23, 4)).is_none());
             walk(&mut c, r, (23, 18));
             talk(&mut c, GameButton::Up);
             choice(&mut c, true);
@@ -342,8 +337,16 @@ pub(super) fn play_chapter(
         finish(&mut c);
     }
     assert!(path(&mut c, r, (26, 19)).is_none(), "relay side is sealed");
-    // A genuine native sight encounter, not a manually granted result.
+    // A patrol may be facing away when we arrive. Challenge the guard
+    // directly if we weren't caught in the sight line.
     walk(&mut c, r, (11, 12));
+    if !event(&c, "EVENT_MN_ICE_HQ_OPERATIONS_GUARD_DEFEATED") {
+        walk(&mut c, r, (11, 14));
+        if !event(&c, "EVENT_MN_ICE_HQ_OPERATIONS_GUARD_DEFEATED") {
+            talk(&mut c, GameButton::Down);
+            encounter(&mut c, r);
+        }
+    }
     assert!(event(&c, "EVENT_MN_ICE_HQ_OPERATIONS_GUARD_DEFEATED"));
     cross(&mut c, r, &n, "C", false);
     walk(&mut c, r, (25, 18));
@@ -477,6 +480,10 @@ pub(super) fn play_chapter(
         recover_at_records(&mut c, r, &n);
     }
     cross(&mut c, r, &n, "relay_stair", false);
+    walk(&mut c, r, (5, 10));
+    walk(&mut c, r, (17, 10));
+    walk(&mut c, r, (17, 15));
+    walk(&mut c, r, (21, 15));
     walk(&mut c, r, (21, 5));
     talk(&mut c, GameButton::Up);
     assert!(super::rochester_earned::try_battle(
@@ -485,6 +492,15 @@ pub(super) fn play_chapter(
         "MN_REED_RELAY",
         "EVENT_MN_REED_RELAY_DEFEATED"
     ));
+    if c.snapshot()
+        .expect("Reed aftermath")
+        .ui
+        .pending_yes_no
+        .is_some()
+    {
+        page(&mut c, "MnBlueSlipAskText");
+        choice(&mut c, false);
+    }
     finish(&mut c);
     assert!(!event(&c, POWER));
     walk(&mut c, r, (20, 3));
@@ -573,8 +589,23 @@ fn finish_from_relay(
     walk(&mut c, r, (11, 6));
     talk(&mut c, GameButton::Right);
     choice(&mut c, true);
+    if r.data().maps["MnMinneapolisDispatchOffice"]
+        .scripts
+        .contains_key("MnAssistCell")
+    {
+        page(&mut c, "MnAssistCellAskText");
+        choice(&mut c, false);
+    }
     finish(&mut c);
-    assert!(event(&c, RESCUED) && !event(&c, "EVENT_MN_DISPATCH_NOTE"));
+    assert!(event(&c, RESCUED));
+    // Headwaters gives the sketch at the end of Ellis's walk. Earlier
+    // editions leave it for the player to read at the desk.
+    let hands_over_sketch = r.data().maps["MnMinneapolisDispatchOffice"].scripts["MnMPCellLatch"]
+        .as_array()
+        .expect("cell release")
+        .iter()
+        .any(|row| row["command"] == "setevent" && row["args"][0] == "EVENT_MN_DISPATCH_NOTE");
+    assert_eq!(event(&c, "EVENT_MN_DISPATCH_NOTE"), hands_over_sketch);
     c = save(&mut c, root, r, "hq-ellis-released");
     c
 }

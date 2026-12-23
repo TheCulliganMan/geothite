@@ -1,4 +1,7 @@
 //! Real input, battles and persistence for the missing rival and climax scenes.
+#[path = "boundary_intake.rs"]
+mod boundary_intake;
+
 use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, LearnedMove};
 use crystal_runtime::CrystalRuntime;

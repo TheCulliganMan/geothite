@@ -1045,30 +1045,30 @@ fn intake(flags: &BTreeSet<String>) -> Entry {
         (
             "CLEAN WATER",
             [
-                "SUMP CLOSED. FROM THE",
-                "DRIVE GO FOUR STEPS",
-                "WEST. FACE NORTH AND",
-                "OPEN THE CLEAN BYPASS.",
+                "RETURN TO PANEL 1.",
+                "GO FOUR STEPS WEST.",
+                "FACE NORTH AT PANEL 3",
+                "TO OPEN THE CLEAN BYPASS.",
             ],
         )
     } else if flags.contains("EVENT_MN_VERDIGRIM_DRILL_STOPPED") {
         (
             "THE SUMP",
             [
-                "FROM THE DRIVE, GO EIGHT",
+                "FROM PANEL 1, GO EIGHT",
                 "STEPS SOUTH, FOUR EAST.",
-                "FACE NORTH AND CLOSE",
-                "THE OUTLET.",
+                "FACE NORTH AT PANEL 2",
+                "TO CLOSE THE OUTLET.",
             ],
         )
     } else if flags.contains("EVENT_MN_REED_BOUNDARY_DEFEATED") {
         (
             "THE DRIVE",
             [
-                "REED LOST. THE DRIVE IS",
-                "SOUTHEAST OF HIM AT",
-                "THE INTAKE. FACE NORTH",
-                "TO STOP THE DRIVE.",
+                "PANEL 1 IS SOUTHEAST",
+                "OF REED. STAND ON THE",
+                "ARROW BELOW THE 1 AND",
+                "FACE NORTH TO STOP IT.",
             ],
         )
     } else if flags.contains("EVENT_MN_ARC_LINK_SENT") {
