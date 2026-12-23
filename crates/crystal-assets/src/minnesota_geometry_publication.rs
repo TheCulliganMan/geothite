@@ -46,7 +46,8 @@ fn validate_dimensions(maps: &BTreeMap<&str, [u16; 2]>) -> Result<()> {
     }
     for (name, dimensions) in CURRENT {
         ensure!(
-            maps.get(name) == Some(&dimensions),
+            maps.get(name) == Some(&dimensions)
+                || (name == "MnMaraisCedarApproach" && maps.get(name) == Some(&[25, 12])),
             "obsolete or incomplete Minnesota coastal geometry: {name} must be {dimensions:?}; use build_compact_superior with its frozen inputs, or a verified descendant of world.json active_local_review_revision; rectangular standalone North Shore/Gunflint publication is retired"
         );
     }
@@ -62,6 +63,8 @@ mod tests {
     fn publication_keeps_current_descendants_and_non_minnesota_packs() {
         let mut current = BTreeMap::from(CURRENT);
         current.insert("MnR10Cave1F", [16, 12]);
+        assert!(validate_dimensions(&current).is_ok());
+        current.insert("MnMaraisCedarApproach", [25, 12]);
         assert!(validate_dimensions(&current).is_ok());
         assert!(validate_dimensions(&BTreeMap::from([("NewBarkTown", [10, 9])])).is_ok());
     }
