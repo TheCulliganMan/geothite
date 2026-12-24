@@ -101,6 +101,7 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.equal(root.coverage.mapSections,audit.maps.length);
     assert.equal(root.coverage.trainers,trainers.posts.length);
     const grids=new Map();
+    const trades=new Map();
     for(const src of audit.maps) {
       const room=await read('/guide/v1/rooms/'+src.id+'.json');
       const grid=await read(room.grid);
@@ -130,6 +131,16 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         assert.equal(event.steps.length,steps.length);
         for(const [i,step] of steps.entries()) {
           for(const key of Object.keys(step)) assert.deepEqual(event.steps[i][key],step[key]);
+          if(step.kind==='Pokemon trade') {
+            const trader=npcs.find(o=>o.script===event.label);
+            assert.equal(trader?.role,'trader',event.id);
+            assert.ok(event.context.includes(trader.id));
+            assert.deepEqual(trader.trade,step.trade);
+            const {id,playerGives,playerReceives,trader:name,nickname}=trader.trade;
+            assert.ok(playerGives && playerReceives && playerGives!==playerReceives,event.id);
+            assert.ok(!trades.has(id),'Duplicate trade '+id);
+            trades.set(id,{room:src.id,playerGives,playerReceives,name,nickname});
+          }
         }
       }
       const doors=(await rows(room.parts.exits)).filter(e=>e.kind==='warp');
@@ -271,6 +282,16 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.ok(actor.sight.some(([x,y])=>contact.x===x && contact.y===y));
     assert.ok(!forward.individual[amy.id].trainers.includes(amy.id));
     assert.ok(forward.individual[amy.id].steps>=forward.shortest.steps);
+    const offers=await load(new URL('../planning/minnesota/towns/trades.json',import.meta.url));
+    assert.equal(trades.size,offers.length,'Resident trade count');
+    const search=new Map((await rows((await read(root.search)).pages)).map(r=>[r.term,r.rooms]));
+    for(const {id,room,wants:playerGives,offers:playerReceives,trainer:name,nickname} of offers) {
+      assert.deepEqual(trades.get('NPC_TRADE_MN_'+id),{room,playerGives,playerReceives,name,nickname},id);
+      for(const term of ['trader',playerGives,playerReceives,name,nickname]) {
+        const key=term.toLowerCase().replace(/[^a-z0-9]/g,'');
+        assert.ok(search.get(key)?.includes(room),'Missing '+term+' in '+room);
+      }
+    }
     const quests=await read(root.quests);
     const canoe=(await rows(quests.pages)).find(r=>r.key==='item-CANOE'&&r.action==='reward');
     assert.equal(canoe.script,'MnCanoeShopOwner');

@@ -42,6 +42,9 @@ details { margin-top:10px }
 details details { padding-left:8px }
 dt { color:var(--dim); font-size:13px; margin-top:8px }
 dd { margin:2px 0; font:13px/1.4 monospace }
+.trade-offer { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:6px 12px; align-items:baseline; border-left:3px solid var(--mint); background:#182941; padding:10px 12px }
+.trade-offer :is(dt,dd) { margin:0; font-family:inherit; font-size:14px }
+.trade-offer dd { font-weight:700 }
 .audit-steps { padding-left:22px }
 .audit-steps li { margin:18px 0 }
 .step-kind { display:block; color:var(--gold); text-transform:capitalize }

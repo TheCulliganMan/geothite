@@ -24,8 +24,9 @@ const list=items=>({type:'array',items});
 const page=record({url,count:{type:'integer',minimum:1}});
 const appearance=record({visible:{type:'boolean'},reason:string,atlas:string,
   frames:{type:'object'},bounds:list({type:'integer'})},['visible','reason']);
+const trade=record({id:string,trader:string,playerGives:string,playerReceives:string,nickname:string});
 const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:string,
-  appearance:record({day:appearance,night:appearance})});
+  appearance:record({day:appearance,night:appearance}),trade},['id','x','y','guide','appearance']);
 const shapes={
   index:{routes:list(record({number:{type:'integer'},url})),chapters:list(record({id:string,url})),search:url,quests:url,review:url,capture:{type:'object'},scope:{type:'object'}},
   map:{id:string,width:{type:'integer'},height:{type:'integer'},rooms:list(record({id:string,url,grid:url})),renders:{type:'object'},guide:string},
@@ -36,7 +37,7 @@ const shapes={
   review:{watch:list(page),template:{type:'object'},dynamicExits:list({type:'object'})}
 };
 const itemTypes={
-  npcs:coordinate,events:record({id:string,label:string,context:list(string),steps:list(record({kind:string,id:string,at:{type:'integer'}} ,['id','kind']))}),
+  npcs:coordinate,events:record({id:string,label:string,context:list(string),steps:list(record({kind:string,id:string,at:{type:'integer'},trade},['id','kind']))}),
   dialogue:record({id:string,label:string,text:string,calls:list({type:'object'}),context:list(string)}),
   triggers:record({id:string,kind:string}),encounters:record({id:string,method:string}),
   paths:record({from:string,to:string,shortest:{type:['object','null']},bypass:{type:['object','string','null']}}),
@@ -63,6 +64,7 @@ export const contract={
     roomCollections:['npcs','dialogue','events','triggers','encounters','entries','exits']
   },
   'x-evidence':{
+    trades:'Search for trader or either species. A trader NPC and its Pokemon trade step share the trade ID. The player hands over playerGives and gets playerReceives. The Guide cannot see whether the save has used the offer.',
     actors:'Each renders[period].actors URL is a transparent overlay matching terrain dimensions. NPC and trainer appearance[period] gives native visibility, facing, view coordinates and bounds [left,top,width,height] in pixels. Frames by direction are atlas crops in the same format. Hidden previews are inspector-only. Static directions have one crop. Timed opponent entrance uses entrance.url and cell, then the regular portrait for withdrawal and result. Clip x arrays to width at tickMs per sample.',
     identity:'Require api 1 and equal release objects. Each URL is relative to the site origin. Follow the listed page URLs OR the first page and next to null. Ranges are inclusive ASCII order. Use IDs for joins, not page numbers.',
     search:'Look up a lower-case unaccented alphanumeric token or compact alias. Results list room IDs. Intersect room sets for multiple terms. Inspect matching room parts for exact words.',

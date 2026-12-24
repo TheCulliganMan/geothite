@@ -175,6 +175,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       const {sight,...state}=g.actors[i];
       const card=posts.find(p=>p.object===o.script);
       index(r.id,o.script,o.name,o.label,o.sprite);
+      if(o.trade) index(r.id,'trade','trader',o.trade.id,o.trade.trader,o.trade.nickname,o.trade.playerGives,o.trade.playerReceives);
       const appearance={};
       for (const time of ['day','night']) {
         const layer=v.actors[time];
@@ -185,7 +186,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       }
       const visible={...o,...state,appearance,schedule:v.actors.day.sources[o.id].schedule,
         guide:audit(v.id,o.id),trainer:card&&trainerHref(card.id),
-        role:card?.role||o.kind,sight:sight.map(([x,y])=>[x+s.x,y+s.y])};
+        role:card?.role||(o.trade?'trader':o.kind),sight:sight.map(([x,y])=>[x+s.x,y+s.y])};
       if(!card&&!clinicService(r,o)) append(actorStyles,[o.sprite,state.movement,o.kind].join('/'),{room:r.id,id:o.id,script:o.script});
       return visible;
     });

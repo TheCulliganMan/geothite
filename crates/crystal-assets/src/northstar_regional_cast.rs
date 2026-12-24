@@ -542,10 +542,11 @@ pub(crate) fn audit(pack: &CompiledGamePack, policy: &RegionalRoster) -> Result<
             if let Some(rows) = program.as_array() {
                 for row in rows {
                     if row["command"] == "trade" {
-                        anyhow::bail!(
-                            "regional trade needs an explicit audited binding: {}/{label}",
-                            map.id
-                        );
+                        let trade = row["args"].get(0).and_then(Value::as_str)
+                            .and_then(|id| pack.data.npc_trades.get(id))
+                            .with_context(|| format!("missing regional trade: {}/{label}", map.id))?;
+                        check(&trade.requested_species)?;
+                        check(&trade.offered_species)?;
                     }
                     if matches!(row["command"].as_str(), Some("loadtrainer" | "trainer")) {
                         let id = row["args"]

@@ -10,6 +10,9 @@ pub(super) fn fingerprint(runtime: &CrystalRuntime, manifest: &Value) -> Result<
     let data = runtime.data();
     let mut hash = Sha256::new();
     hash.update(serde_json::to_vec(&data.global_scripts)?);
+    // The map's trade command contains only an ID. Runtime overlays can
+    // change the offer without changing that command or the external pack.
+    hash.update(serde_json::to_vec(&data.npc_trades)?);
     for view in manifest["maps"].as_array().context("Guide views")? {
         for section in view["sections"].as_array().context("Guide sections")? {
             let name = section["map"].as_str().context("section map")?;
