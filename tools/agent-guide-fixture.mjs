@@ -36,7 +36,7 @@ export async function writeGuideFixture(dir,plan,source) {
     maps.push({id,route:n,name:'Route '+n,width:5,height:2,exits:[],landmarks:[],
       sections:[{map:room,x:0,y:0,width:5,height:2}],day:await art('day'),night:await art('night')});
     grids[room]={width:5,height:2,rows:['0016001e001e001e001c','0013001b001b001b0019'],legend:{0:'FLOOR'},actors:[],encounters:[],seams:[]};
-    rooms.push({id:room,view:id,objects:[],scripts:{},dialogue:{},triggers:[],doors:[]});
+    rooms.push({id:room,view:id,environment:"ROUTE",objects:[],scripts:{},dialogue:{},triggers:[],doors:[]});
   }
   const first=rooms[0],posts=[],catalog={};
   const practice={actor:'gate',completion:'done',flags:['a','b','c']};
@@ -64,5 +64,7 @@ export async function writeGuideFixture(dir,plan,source) {
     portraitSha256:await save('trainer-portraits.png'),teamSha256:await save('trainer-teams.png')});
   const coverage={mapSections:rooms.length,objects:4,dialogueLabels:0,scripts:7,storySteps:10,triggers:0,doors:0,unresolvedDialogueLabels:0};
   const worldSha256=await save('world-audit.json',{...identity,maps:rooms,coverage,flags:{}});
-  await save('review-input.json',{...identity,rooms:grids,practice,catalog,manifestSha256,trainersSha256,worldSha256});
+  const atlas={width:200,height:4,day:await save('atlas-day.png'),night:await save('atlas-night.png'),
+    slots:Object.fromEntries(maps.map((m,i)=>[m.id,[i*10,0,10,4]]))};
+  await save('review-input.json',{...identity,atlas,rooms:grids,practice,catalog,manifestSha256,trainersSha256,worldSha256});
 }

@@ -10,6 +10,8 @@ import { agentInstructions, contract } from './stage-northstar-contract.mjs';
 import { availability, compareMilestones, journeyState, leagueFights, levelBand } from './stage-northstar-progress.mjs';
 import { clinicService, repeatedRooms, roomSample } from './stage-northstar-rooms.mjs';
 
+import { worldAtlas } from './world-atlas.mjs';
+
 const base='/guide/v1/';
 const path=(kind,id)=>base+kind+'/'+id+'.json';
 const digest=data=>createHash('sha256').update(data).digest('hex');
@@ -125,7 +127,8 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   capture.actors={schema:1,periods:actorTotals,policy:'Fixed clock at map setup. Preview-only actors are omitted from the live layer.'};
   const {put,pages}=records(output,release);
   const maps=labelMaps(structuredClone(manifest.maps));
-  const groups=journeyGroups(maps);
+  const atlas=native.atlas && worldAtlas(manifest,world,native);
+  const groups=journeyGroups(maps,atlas);
   const byId=new Map(maps.map(m=>[m.id,m]));
   const rooms=new Map(world.maps.map(r=>[r.id,r]));
   const spatial=spatialIndex(maps,world.maps,native.rooms);
@@ -397,6 +400,9 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     template:{release,severity:'',map:'',room:'',npc:'',script:'',trainer:'',at:null,coordinates:[],reproduction:'',
       observed:'',basis:'',uncertainty:'',impact:'',proposedFix:'',recheck:'',links:[]}});
   put(base+'schema.json',{kind:'schema',...contract});
+  if (atlas) {
+    capture.atlas=put(base+'atlas.json',{kind:'atlas',...atlas});
+  }
   put(base+'index.json',{kind:'index',schema:base+'schema.json',coverage,chapters,capture,
     scope:{dialogue:'Indexed map and referenced script text. Unlinked labels are retained.',
       excluded:['Native Journal, radio and keepsake UI text','Live player state and random choices','Unindexed native callbacks'],

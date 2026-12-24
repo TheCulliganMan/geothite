@@ -44,7 +44,7 @@ test('staging binds the agent entry point, grid, source, pack and every generate
   for (const asset of ['explorer.css', 'guide.css', 'manifest.json'])
     assert.ok(html.includes('href="' + asset + revision + '"'));
   const entry = await explorer('explorer.js');
-  for (const source of ['guide.js', 'world-audit.js'])
+  for (const source of ['guide.js', 'world-audit.js', 'atlas.js'])
     assert.ok(entry.includes("from './" + source + revision + "'"));
   assert.ok((await explorer('world-audit.js')).includes("from './guide.js" + revision + "'"));
   const verify=()=>publishAgentGuide(site,root,true);
@@ -91,6 +91,26 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     const audit=await open('/explorer/world-audit.json');
     const manifest=await open('/explorer/manifest.json');
     const views=new Map(manifest.maps.map(v=>[v.id,v]));
+    const atlas=await read(root.capture.atlas);
+    const panels=new Map(atlas.panels.map(p=>[p.id,p]));
+    assert.deepEqual(new Set(panels.keys()),new Set(audit.maps
+      .filter(r=>['TOWN','ROUTE'].includes(r.environment)).map(r=>r.view)));
+    for(const p of panels.values()) {
+      assert.ok(p.x>=0 && p.y>=0 && p.x+p.width<=atlas.width && p.y+p.height<=atlas.height);
+      for(const q of panels.values()) if(p!==q)
+        assert.ok(p.x+p.width<=q.x || q.x+q.width<=p.x || p.y+p.height<=q.y || q.y+q.height<=p.y);
+      if(p.category==='optional') assert.equal(p.approach.at(-1),p.id);
+    }
+    for(const s of atlas.seams.filter(s=>s.joined)) {
+      const a=panels.get(s.from), b=panels.get(s.to);
+      assert.deepEqual([b.x-a.x,b.y-a.y],[s.x,s.y]);
+    }
+    assert.ok(atlas.progression.reviewed);
+    assert.ok(atlas.progression.itinerary.every(Boolean));
+    assert.equal(panels.get('route-1').category,'journey');
+    assert.equal(panels.get('moorhead').category,'optional');
+    assert.notEqual(panels.get('lake-itasca').category,'optional');
+    assert.equal(panels.get('ely').champion[0],'MnEly');
     for(const period of ['day','night']) {
       const totals=root.capture.actors.periods[period];
       assert.equal(totals.visible+totals.excluded,root.coverage.objects);

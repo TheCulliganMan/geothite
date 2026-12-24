@@ -34,6 +34,8 @@ test('world guide requires all rendered rooms and verified release identity', as
   hiddenActorLayers(manifest.maps,audit.maps);
   manifest.capture.trainerMotion=entranceFixture(['youngster']);
   await write('trainer-entrance.png','trainer-entrance.png');
+  for (const time of ['day','night']) await write('atlas-'+time+'.png','atlas-'+time+'.png');
+  await write('review-input.json',{atlas:{day:sha('atlas-day.png'),night:sha('atlas-night.png')}});
   const trainers={...identity,portraitSha256:sha('trainer-portraits.png'),teamSha256:sha('trainer-teams.png'),
     portraits:['youngster'],dex:{NIBBIN:{}},posts:[
       {id:'brook',object:'Brook',portrait:'youngster',section:'MnR1',view:'route-1',x:40,y:25,
@@ -46,7 +48,7 @@ test('world guide requires all rendered rooms and verified release identity', as
   await write('trainers.json',{...trainers,posts:[{...trainers.posts[0],x:3}]});
   await assert.rejects(verifyWorldGuide(root,plan,source),/Unmatched world trainer/);
   await write('trainers.json',trainers);
-  assert.equal((await verifyWorldGuide(root,plan,source)).length,50);
+  assert.equal((await verifyWorldGuide(root,plan,source)).length,52);
   const layer=manifest.maps[2].actors.day;
   layer.sources['MnR1:object:1'].local[0]=45;
   await write('manifest.json',manifest);

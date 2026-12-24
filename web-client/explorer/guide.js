@@ -61,7 +61,7 @@ export const itascaGate = 'room-mnitascagatehouse';
 
 // Keep the narrative milestones separate from reachable side rooms: the
 // presence of a connection does not imply its warp is currently unlocked.
-export function journeyGroups(maps) {
+export function journeyGroups(maps, atlas) {
   const byId = new Map(maps.map(m => [m.id, m]));
   const groups = legs.map((route, i) => ({
     label: i < 8 ? 'Badge ' + (i + 1) + ' · ' + (byId.get(route.at(-1))?.name || route.at(-1))
@@ -73,7 +73,7 @@ export function journeyGroups(maps) {
   groups.forEach((group, i) => group.ids.forEach(id => {
     if (!assigned.has(id)) assigned.set(id, i);
   }));
-  // Optional numbered routes have their own chapters, after the League.
+  // Branches follow the badge chapters in the directory, independent of access.
   for (const route of maps.filter(m => m.route && !assigned.has(m.id)).sort((a,b) => a.route-b.route)) {
     const ids = [route.id];
     // Keep the lake on the Bemidji side of the itinerary even though the
@@ -83,7 +83,8 @@ export function journeyGroups(maps) {
       ids.push(itascaGate, 'lake-itasca');
     }
     for (const id of ids) assigned.set(id, groups.length);
-    groups.push({label: 'Optional · ' + route.name, ids, optional:true});
+    const optional = atlas?.panels.find(p=>p.id===route.id)?.category === 'optional';
+    groups.push({label:'Branch · ' + route.name, ids, optional});
   }
   // A return trip to an early route shouldn't reveal its postgame destinations
   // alongside that route's first badge itinerary.

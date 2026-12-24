@@ -31,7 +31,7 @@ export const shellAssets = [
   'northstar/companion.css', 'northstar/home.css', 'northstar/home.js', 'northstar/lake.js',
   'northstar/cry.js', 'northstar/sounds.js',
   'explorer/index.html', 'explorer/explorer.css', 'explorer/explorer.js',
-  'explorer/guide.js', 'explorer/guide.css', 'explorer/world-audit.js',
+  'explorer/guide.js', 'explorer/guide.css', 'explorer/world-audit.js', 'explorer/atlas.js',
 ];
 const previewGuideAssets = [
   'explorer/manifest.json', 'explorer/trainers.json', 'explorer/trainer-portraits.png', 'explorer/trainer-teams.png',
@@ -64,6 +64,16 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
       || c.hostedVersion !== plan.version || c.hostedEdition !== plan.edition)
     throw new Error('World guide does not match the staged release source and pack');
   const files = ['manifest.json', 'trainers.json', 'world-audit.json', 'trainer-portraits.png', 'trainer-teams.png'];
+  // Native input stays private. The staged verifier reads the public atlas
+  // which publishAgentGuide also compares byte-for-byte with that input.
+  const atlas = existsSync(join(root,'review-input.json'))
+    ? (await json('review-input.json')).atlas
+    : (await json('../guide/v1/atlas.json')).sheet;
+  for (const time of ['day', 'night']) {
+    const file = 'atlas-' + time + '.png';
+    await verifyHash(file,atlas?.[time]);
+    files.push(file);
+  }
   const sections = new Map(), ids = new Set();
   for (const view of manifest.maps) {
     if (!/^[a-z0-9-]+$/.test(view.id) || ids.has(view.id)) throw new Error('Invalid or repeated world view');
@@ -198,11 +208,12 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
 // release's scripts. Give the entire Guide module graph one cache key.
 export async function guideRevision(guideDir) {
   const hash = createHash('sha256');
+  hash.update(await readFile(new URL('./world-atlas.mjs', import.meta.url)));
   for (const file of shellAssets) {
     hash.update(file).update(await readFile(new URL('../web-client/' + file, import.meta.url)));
   }
   if (guideDir) {
-    for (const file of ['manifest.json', 'trainers.json', 'world-audit.json']) {
+    for (const file of ['manifest.json', 'trainers.json', 'world-audit.json', 'review-input.json']) {
       hash.update(file).update(await readFile(join(guideDir, file)));
     }
   }
@@ -236,7 +247,7 @@ export async function stageClient(output, production, guideDir = process.env.NOR
     if (!(await lstat(source)).isFile()) throw new Error('Expected a regular client asset: ' + file);
     if (file.startsWith('explorer/') && /\.(html|js)$/.test(file)) {
       const text = await readFile(source, 'utf8');
-      const links = /((?:src=|href=|from )["'](?:\.\/)?(?:explorer\.(?:js|css)|guide\.(?:js|css)|world-audit\.js|manifest\.json))(?=["'])/g;
+      const links = /((?:src=|href=|from )["'](?:\.\/)?(?:explorer\.(?:js|css)|guide\.(?:js|css)|atlas\.js|world-audit\.js|manifest\.json))(?=["'])/g;
       await writeFile(join(output, file), text.replace(links, '$1?v=' + revision));
     } else {
       await copyFile(source, join(output, file));
