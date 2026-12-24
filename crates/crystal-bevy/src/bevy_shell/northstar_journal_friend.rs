@@ -92,7 +92,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "AFTER THE CARE BADGE,",
                 "TAKE ROUTE 2 WEST FROM",
                 "ROCHESTER. FIND JOSIE",
-                "AT THE BRIDGE. LV 16",
+                "AT THE BRIDGE.",
             ],
         ),
         4 => note_at(
@@ -103,7 +103,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "AFTER THE ST. PAUL GYM,",
                 "MEET JOSIE WHERE THE",
                 "BRAINERD FISHING PIER",
-                "MEETS THE SHORE. LV 28",
+                "MEETS THE SHORE.",
             ],
         ),
         5 => note_at(
@@ -114,7 +114,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "AFTER THE PINE BADGE,",
                 "FIND THE FISHER ON THE",
                 "DULUTH PIER. JOSIE IS",
-                "JUST NORTH. LV 38",
+                "JUST NORTH.",
             ],
         ),
         6 => note_at(
@@ -125,7 +125,7 @@ pub(super) fn assignment(flags: &BTreeSet<String>) -> Entry {
                 "EARN ALL EIGHT BADGES.",
                 "MEET JOSIE AT ELY,",
                 "LEFT OF THE LEAGUE",
-                "ENTRANCE. LV 47",
+                "ENTRANCE.",
             ],
         ),
         _ if has(STOPS[7].done) => note_at(

@@ -91,6 +91,7 @@ fn main() -> Result<()> {
         ("duluth_visits.json", story["duluth_landmarks"].clone()),
         ("st_cloud.json", story["st_cloud_neighborhoods"].clone()),
         ("town_neighbors.json", story["town_neighbors"].clone()),
+        ("rescue_dialogue.json", story["rescue_dialogue"].clone()),
         ("brainerd.json", story["brainerd_neighborhood"].clone()),
     ] {
         let lines: BTreeMap<String, Vec<pages::AuthoredDialoguePage>> =

@@ -4824,7 +4824,7 @@ impl RuntimeGameShell {
             opening_levels: self
                 .runtime
                 .data
-                .opening_levels(&self.session.state.storage.party),
+                .opening_levels(&self.session.state.storage.party, &self.session.state.badges.johto),
             safari: crystal_core::systems::safari::session(&self.session.state).map_err(anyhow::Error::new)?,
             safari_catch_presentation: crystal_core::systems::safari_catch_presentation::presentation(&self.session.state).map_err(anyhow::Error::new)?,
             safari_prompt: crystal_core::systems::safari_prompt::prompt(&self.session.state).map_err(anyhow::Error::new)?,

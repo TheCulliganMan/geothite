@@ -23,6 +23,34 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
     if has("EVENT_MN_LEAGUE_RUN_ACTIVE") || has(TITLE) {
         return trail(flags, badges, true);
     }
+    if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
+        if has(RESTORED) && badges[6] && !badges[7] {
+            return note_at(
+                Town("DULUTH"),
+                Harbor,
+                "THE BOATS ARE BACK",
+                [
+                    "NOREK REOPENED THE GYM.",
+                    "RETURN TO DULUTH FOR",
+                    "YOUR HARBOR BADGE.",
+                    "THEN HEAD TO ELY.",
+                ],
+            );
+        }
+        if badges[1] && !badges[2] && has(ELLIS) {
+            return note_at(
+                Town("MINNEAPOLIS"),
+                City,
+                "THE GREEN LIGHT",
+                [
+                    "ELLIS OPENED ROUTE 4.",
+                    "AVRIN CAN BATTLE NOW.",
+                    "THE MINNEAPOLIS GYM",
+                    "IS EAST OF DISPATCH.",
+                ],
+            );
+        }
+    }
     // Earlier saves could finish the intake without ever opening the cell.
     if has(RESTORED) && !has(ELLIS) {
         return rescue(flags);

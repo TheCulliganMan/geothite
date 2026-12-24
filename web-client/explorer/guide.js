@@ -44,7 +44,10 @@ const requirement = p => {
   return 'Field trainer';
 };
 
-// Return west on Route 4 for the road north. The Fair is a side trip from St. Paul.
+// The gauge and the intake both lead back to a gym. Keep the return in
+// journey order so chapter selection opens the city where the badge is won.
+const shore = ['duluth', 'route-11', 'grand-marais', 'marais-cedar-approach', 'route-12', 'boundary-waters'];
+const roundTrip = stops => [...stops, ...stops.slice(0, -1).reverse()];
 export const legs = [
   ['winona', 'route-1', 'rochester'],
   ['rochester', 'route-2', 'mankato'],
@@ -52,9 +55,9 @@ export const legs = [
   ['minneapolis', 'route-4', 'st-paul'],
   ['st-paul', 'route-4', 'minneapolis', 'route-5', 'st-cloud'],
   ['st-cloud', 'route-6', 'brainerd'],
-  ['brainerd', 'route-7', 'leech-lake', 'route-8', 'bemidji'],
-  ['bemidji', 'route-9', 'grand-rapids', 'route-10', 'duluth'],
-  ['duluth', 'route-11', 'grand-marais', 'marais-cedar-approach', 'route-12', 'boundary-waters', 'route-13', 'ely'],
+  ['brainerd', 'route-7', 'leech-lake', 'route-8', ...roundTrip(['bemidji', 'route-14', 'lake-itasca'])],
+  ['bemidji', 'route-9', 'grand-rapids', 'route-10', ...roundTrip(shore)],
+  [...shore, 'route-13', 'ely'],
 ];
 
 export const itascaGate = 'room-mnitascagatehouse';
@@ -67,7 +70,7 @@ export function journeyGroups(maps, atlas) {
     label: i < 8 ? 'Badge ' + (i + 1) + ' · ' + (byId.get(route.at(-1))?.name || route.at(-1))
       : 'League · North Shore',
     destination: route.at(-1),
-    ids: route.filter(id => byId.has(id))
+    ids: [...new Set(route.filter(id => byId.has(id)))]
   }));
   const assigned = new Map();
   groups.forEach((group, i) => group.ids.forEach(id => {

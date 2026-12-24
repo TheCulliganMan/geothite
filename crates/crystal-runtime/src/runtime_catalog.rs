@@ -115,6 +115,8 @@ impl CrystalRuntime {
         if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
             data.materialize_northstar_trades()?;
             data.materialize_western_towns()?;
+            data.materialize_rescue_routes()?;
+            data.materialize_voyageurs_start()?;
         }
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()

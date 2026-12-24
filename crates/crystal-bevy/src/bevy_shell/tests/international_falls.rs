@@ -1,5 +1,4 @@
 //! Explicit resources/defeated-trainer fixtures; all journeys and quests use input.
-use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use crystal_core::input::GameButton;
@@ -63,312 +62,186 @@ fn cross(c: &mut VisibleShellController, b: GameButton, map: &str, at: (i16, i16
     assert_eq!((s.tile.x, s.tile.y), at);
 }
 
-fn drain(c: &mut VisibleShellController) -> String {
-    let mut pages = String::new();
-    for _ in 0..240 {
-        let snapshot = c.snapshot().expect("native visible script");
-        if let Some(text) = snapshot.ui.text {
-            pages.push_str(&text.asm_text.unwrap_or_default());
-            pages.push('\n');
-        }
-        if !snapshot.ui.text_window_open && !c.has_pending_script_work() {
-            return pages;
-        }
-        press(c, GameButton::A);
-    }
-    panic!("native script did not release input: {pages}");
-}
+const STARTED: &str = "EVENT_MN_FALLS_VOYAGEURS_STARTED";
+const RIVER: &str = "MnRainyRiverIcefields";
+const WEST: &str = "MnR20C00R00";
+const EAST: &str = "MnR20C01R00";
+const CAMP: &str = "MnBoundaryWaters";
+const RANGER: (i16, i16) = (2, 3);
+const DESK: (i16, i16) = (2, 4);
 
-fn register(c: &mut VisibleShellController, yes: bool) {
+fn answer(c: &mut VisibleShellController, yes: bool) {
     press(c, GameButton::Up);
     press(c, GameButton::A);
-    for _ in 0..64 {
-        let snapshot = c
-            .shell
-            .shell
-            .snapshot()
-            .expect("authoritative ranger offer");
-        if snapshot.ui.pending_yes_no.is_some()
-            && super::super::visible_field_dialogue_is_entirely_consumed(&c.shell, &snapshot)
-        {
-            let target = usize::from(!yes);
-            for _ in 0..4 {
-                let index = c
-                    .shell
-                    .yes_no_cursor
-                    .as_ref()
-                    .expect("visible native choice")
-                    .option_index;
-                if index == target {
-                    press(c, GameButton::A);
-                    drain(c);
-                    return;
-                }
-                press(
-                    c,
-                    if index < target {
-                        GameButton::Down
-                    } else {
-                        GameButton::Up
-                    },
-                );
-            }
-            panic!("ranger choice did not reach requested native answer");
-        }
-        press(c, GameButton::A);
-    }
-    panic!("ranger offer did not finish its visible pages");
+    super::northstar_ice_lair::choice(c, yes);
+    super::r10_gallery::settle(c, "ranger or ski guide");
 }
 
-/// Plan ordinary snow/grass steps only; the production controller owns each move.
-fn dry_walk(c: &mut VisibleShellController, r: &CrystalRuntime, to: (i16, i16)) {
-    let map = c
-        .snapshot()
-        .expect("current border route")
-        .overworld
-        .map_name;
-    journey::walk(c, r, &map, to);
-}
-
-#[test]
-#[ignore = "requires CRYSTAL_INTERIOR_PACK with International Falls"]
-fn international_falls_controller_decline_each_departure_guard_and_free_inbound_care() {
-    let (root, r, _) = load();
-    let mut c = fixture(&root, &r, CLINIC, (2, 6));
-    assert!(talk(&mut c, (2, 5)).contains("seventh"));
-    assert!(!flag(&c, REPORT));
-    qualify(&mut c);
-    register(&mut c, false);
-    assert!(!flag(&c, REPORT));
-    register(&mut c, true);
-    assert!(flag(&c, REPORT));
-    assert!(!flag(&c, ARRIVED));
-    assert!(talk(&mut c, (2, 5)).contains("far camp"));
-    assert!(!flag(&c, GIVEN));
-    c = continue_save(root.clone(), r.clone(), &mut c);
-    assert!(flag(&c, REPORT));
-    let omissions = BADGE_ENGINE_FLAGS[..8]
-        .iter()
-        .copied()
-        .map(Some)
-        .chain([None, None]);
-    for (missing, badge) in omissions.enumerate() {
-        let mut gate = fixture(&root, &r, "MnRainyRiverIcefields", (60, 45));
-        qualify(&mut gate);
-        let state = gate.shell.shell.session_mut().state_mut();
-        state
-            .flags
-            .set_event_flag(REPORT, true)
-            .expect("check-in fixture");
-        if let Some(badge) = badge {
-            state.badges.johto[missing] = false;
-            state
-                .flags
-                .set_engine_flag(badge, false)
-                .expect("one missing badge");
-        } else {
-            state
-                .flags
-                .set_event_flag(if missing == 8 { REPORT } else { SIGNAL }, false)
-                .expect("one missing prerequisite");
-        }
-        mark_runtime_snapshot_dirty(&mut gate.shell);
-        for _ in 0..4 {
-            press(&mut gate, GameButton::Right);
-            if gate.snapshot().expect("gate text").ui.text_window_open {
-                break;
-            }
-        }
-        assert!(
-            gate.snapshot()
-                .expect("departure denied")
-                .ui
-                .text_window_open,
-            "missing guard {missing}"
-        );
-        let at = gate.snapshot().expect("owned gate position").overworld.tile;
-        press(&mut gate, GameButton::Down);
-        assert_eq!(
-            gate.snapshot()
-                .expect("gate dialogue owns input")
-                .overworld
-                .tile,
-            at
-        );
-        assert!(drain(&mut gate).contains("winter loop"));
-        let s = gate.snapshot().expect("safe denial return").overworld;
-        assert_eq!((s.tile.x, s.tile.y), (60, 45));
-        assert!(!flag(&gate, ARRIVED));
-        assert!(!flag(&gate, GIVEN));
-    }
-    let mut incoming = fixture(&root, &r, "MnR17C00R00", (36, 0));
-    cross(&mut incoming, GameButton::Up, CITY, (20, 27));
-    travel(&mut incoming, &r, CLINIC);
-    assert_eq!(
-        incoming
-            .snapshot()
-            .expect("unqualified inbound care")
-            .overworld
-            .map_name,
-        CLINIC
-    );
-    let mut wrong = fixture(&root, &r, "MnBoundaryWaters", (1, 24));
-    qualify(&mut wrong);
-    wrong
-        .shell
-        .shell
-        .session_mut()
-        .state_mut()
-        .flags
-        .set_event_flag(REPORT, true)
-        .expect("registered wrong-way fixture");
-    mark_runtime_snapshot_dirty(&mut wrong.shell);
-    press(&mut wrong, GameButton::Left);
-    assert!(
-        !flag(&wrong, ARRIVED),
-        "westbound approach cannot stand in for the circuit arrival"
-    );
-    let mut unregistered = fixture(&root, &r, "MnR20C01R00", (63, 36));
-    qualify(&mut unregistered);
-    cross(
-        &mut unregistered,
-        GameButton::Right,
-        "MnBoundaryWaters",
-        (0, 24),
-    );
-    assert!(
-        !flag(&unregistered, ARRIVED),
-        "actual arrival still requires the ranger check-in"
-    );
-    let mut second_lane = fixture(&root, &r, "MnR20C01R00", (63, 37));
-    qualify(&mut second_lane);
-    second_lane
-        .shell
-        .shell
-        .session_mut()
-        .state_mut()
-        .flags
-        .set_event_flag(REPORT, true)
-        .expect("registered second-lane fixture");
-    mark_runtime_snapshot_dirty(&mut second_lane.shell);
-    cross(
-        &mut second_lane,
-        GameButton::Right,
-        "MnBoundaryWaters",
-        (0, 25),
-    );
-    assert!(
-        flag(&second_lane, ARRIVED),
-        "the second real outlet lane also records arrival"
-    );
-    let mut other_road = fixture(&root, &r, "MnR12C00R00", (0, 28));
-    qualify(&mut other_road);
-    other_road
-        .shell
-        .shell
-        .session_mut()
-        .state_mut()
-        .flags
-        .set_event_flag(REPORT, true)
-        .expect("other-road registration fixture");
-    mark_runtime_snapshot_dirty(&mut other_road.shell);
-    cross(
-        &mut other_road,
-        GameButton::Left,
-        "MnBoundaryWaters",
-        (63, 24),
-    );
-    assert!(
-        !flag(&other_road, ARRIVED),
-        "another region's arrival cannot complete Voyageurs"
-    );
-    let mut loaded = fixture(&root, &r, "MnBoundaryWaters", (0, 24));
-    qualify(&mut loaded);
-    loaded
-        .shell
-        .shell
-        .session_mut()
-        .state_mut()
-        .flags
-        .set_event_flag(REPORT, true)
-        .expect("saved-edge registration fixture");
-    mark_runtime_snapshot_dirty(&mut loaded.shell);
-    loaded = continue_save(root, r.clone(), &mut loaded);
-    assert!(
-        !flag(&loaded, ARRIVED),
-        "Continue at the edge cannot invent a new-map arrival"
-    );
-}
-
-#[test]
-#[ignore = "requires CRYSTAL_INTERIOR_PACK with International Falls"]
-fn international_falls_controller_walks_the_real_border_loop_and_retries_full_pack_after_continue()
-{
-    let (root, r, _) = load();
-    let mut c = fixture(&root, &r, CLINIC, (2, 6));
-    qualify(&mut c);
-    // Optional matches are already defeated in this journey fixture. No route,
-    // check-in, arrival or reward flag is invented by the movement planner.
+fn prior(c: &mut VisibleShellController, event: &str) {
     c.shell
         .shell
         .session_mut()
         .state_mut()
         .flags
-        .set_event_flag("EVENT_MN_HEADWATERS_REPORT", true)
-        .expect("explicit prior Headwaters evidence fixture for the east road");
-    // This local border-quest case supplies already completed upstream mine
-    // access, as well as the badges and lighthouse signal. The current Grand
-    // Rapids road requires the actual depot handover before eastbound travel.
-    // The border report, far-camp arrival and reward are still earned below.
-    for name in [
-        "EVENT_MN_DEPOT_FOREMAN_DEFEATED",
-        "EVENT_MN_MINE_INSTRUMENT_RECOVERED",
-        "EVENT_MN_DEPOT_CLEARED",
-    ] {
-        c.shell
-            .shell
-            .session_mut()
-            .state_mut()
-            .flags
-            .set_event_flag(name, true)
-            .expect("declared completed upstream mine fixture");
+        .set_event_flag(event, true)
+        .expect("prior border quest progress");
+    mark_runtime_snapshot_dirty(&mut c.shell);
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with Shores"]
+fn international_falls_controller_border_public_roads_and_false_arrivals() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, CLINIC, DESK);
+    assert!(talk(&mut c, RANGER).contains("MnFallsbadge_linesText"));
+    assert!(!flag(&c, REPORT));
+    qualify(&mut c);
+    answer(&mut c, false);
+    assert!(!flag(&c, REPORT));
+    answer(&mut c, true);
+    assert!(flag(&c, REPORT));
+    assert!(!flag(&c, STARTED));
+    assert!(!flag(&c, ARRIVED));
+    assert!(!flag(&c, GIVEN));
+
+    // Even an unregistered visitor can cross freely in either direction.
+    let mut visitor = fixture(&root, &r, RIVER, (60, 45));
+    for _ in 0..5 {
+        press(&mut visitor, GameButton::Right);
+        if visitor.snapshot().expect("public edge").overworld.tile.x == 63 {
+            break;
+        }
     }
-    let defeated = r
-        .data()
-        .maps
-        .values()
-        .filter(|m| m.id.starts_with("Mn") && !m.id.contains("Gym"))
-        .flat_map(|m| m.trainer_scripts.values().map(|t| t.event_flag.clone()))
-        .collect::<BTreeSet<_>>();
-    for name in defeated {
-        c.shell
-            .shell
-            .session_mut()
-            .state_mut()
-            .flags
-            .set_event_flag(&name, true)
-            .expect("defeated optional match fixture");
+    cross(&mut visitor, GameButton::Right, WEST, (0, 45));
+    assert!(!flag(&visitor, STARTED));
+    cross(&mut visitor, GameButton::Left, RIVER, (63, 45));
+
+    let mut incoming = fixture(&root, &r, "MnR17C00R00", (36, 0));
+    cross(&mut incoming, GameButton::Up, CITY, (20, 27));
+    travel(&mut incoming, &r, CLINIC);
+    assert_eq!(incoming.snapshot().expect("inbound care").overworld.map_name, CLINIC);
+
+    for lane in 0..=1 {
+        let mut c = fixture(&root, &r, CAMP, (0, 24 + lane));
+        qualify(&mut c);
+        prior(&mut c, REPORT);
+        c = continue_save(root.clone(), r.clone(), &mut c);
+        assert!(!flag(&c, ARRIVED), "Continue at camp is not a crossing");
+        cross(&mut c, GameButton::Left, EAST, (63, 36 + lane));
+        assert!(!flag(&c, STARTED));
+        cross(&mut c, GameButton::Right, CAMP, (0, 24 + lane));
+        assert!(!flag(&c, ARRIVED), "stepping out and back earned credit");
+
+        let mut c = fixture(&root, &r, RIVER, (63, 44 + lane));
+        qualify(&mut c);
+        prior(&mut c, REPORT);
+        cross(&mut c, GameButton::Right, WEST, (0, 44 + lane));
+        assert!(flag(&c, STARTED));
+        cross(&mut c, GameButton::Left, RIVER, (63, 44 + lane));
+        assert!(!flag(&c, STARTED), "turning back must cancel the attempt");
+        assert!(!flag(&c, ARRIVED));
     }
-    let mut partner = r
-        .data()
-        .create_pokemon("POUCHID", 80, Dv::default())
-        .expect("active regional journey partner fixture");
-    partner.item = Some("SMOKE_BALL".into());
-    let state = c.shell.shell.session_mut().state_mut();
-    state.storage.party.pokemon.fill(None);
-    assert!(state.storage.party.add_pokemon(partner));
-    state.sync_party_from_storage();
-    state.repel_steps_remaining = 250;
-    state.active_repel_item = Some("MAX_REPEL".into());
+
+    // An interrupted attempt cannot be resumed by approaching from Gunflint.
+    let mut c = fixture(&root, &r, "MnR12C00R00", (0, 28));
+    qualify(&mut c);
+    prior(&mut c, REPORT);
+    prior(&mut c, STARTED);
+    cross(&mut c, GameButton::Left, CAMP, (63, 24));
+    assert!(!flag(&c, ARRIVED));
+    assert!(!flag(&c, STARTED));
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with Shores"]
+fn international_falls_controller_border_missing_prerequisites_and_old_saves() {
+    let (root, r, _) = load();
+    // Public roads remain open. The badge, check-in and lighthouse checks
+    // belong to the ranger's recognition of the crossing at the far camp.
+    for missing in BADGE_ENGINE_FLAGS[..8].iter().copied().chain([REPORT, SIGNAL]) {
+        let mut c = fixture(&root, &r, EAST, (63, 36));
+        qualify(&mut c);
+        prior(&mut c, REPORT);
+        prior(&mut c, STARTED);
+        let state = c.shell.shell.session_mut().state_mut();
+        if let Some(index) = BADGE_ENGINE_FLAGS[..8].iter().position(|&b| b == missing) {
+            state.badges.johto[index] = false;
+            state.flags.set_engine_flag(missing, false).expect("missing badge");
+        } else {
+            state.flags.clear_event_flag(missing).expect("missing report or signal");
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        cross(&mut c, GameButton::Right, CAMP, (0, 24));
+        assert!(!flag(&c, STARTED));
+        assert!(!flag(&c, ARRIVED), "recorded crossing without {missing}");
+    }
+
+    // Earlier saves can have an earned arrival but no departure marker.
+    let mut old = fixture(&root, &r, CLINIC, DESK);
+    qualify(&mut old);
+    prior(&mut old, REPORT);
+    prior(&mut old, ARRIVED);
+    let mut c = continue_save(root.clone(), r.clone(), &mut old);
+    assert!(!flag(&c, STARTED));
+    talk(&mut c, RANGER);
+    assert!(flag(&c, GIVEN));
+    let item = &r.data().items["PP_UP"];
+    assert_eq!(c.shell.shell.session().state().bag.quantity(item), 1);
+    c = continue_save(root, r.clone(), &mut c);
+    talk(&mut c, RANGER);
+    assert_eq!(c.shell.shell.session().state().bag.quantity(item), 1);
+}
+
+fn quiet_route(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    // Keep the same empty party used by the native cave geometry fixtures.
+    // No random battle or Repel timer can interrupt this crossing.
+    assert!(c.snapshot().expect("route setup").party.slots.is_empty());
+    for map in r.data().maps.values().filter(|m| m.id.starts_with("MnR20")) {
+        for trainer in map.trainer_scripts.values() {
+            prior(c, &trainer.event_flag);
+        }
+    }
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with Shores"]
+fn international_falls_controller_border_cave_and_second_lane_after_continue() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, RIVER, (63, 44));
+    qualify(&mut c);
+    prior(&mut c, REPORT);
+    quiet_route(&mut c, &r);
+    cross(&mut c, GameButton::Right, WEST, (0, 44));
+    assert!(flag(&c, STARTED));
+    journey::walk(&mut c, &r, WEST, (62, 32));
+    super::winona::travel(&mut c, GameButton::Up, "MnR20Cave1F", (3, 16));
+    c = continue_save(root, r.clone(), &mut c);
+    assert!(flag(&c, STARTED));
+    travel(&mut c, &r, EAST);
+    assert!(flag(&c, STARTED));
+    journey::walk(&mut c, &r, EAST, (63, 37));
+    assert!(!flag(&c, ARRIVED));
+    cross(&mut c, GameButton::Right, CAMP, (0, 25));
+    assert!(flag(&c, ARRIVED));
+    assert!(!flag(&c, STARTED));
+    assert!(!flag(&c, GIVEN));
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK with Shores"]
+fn international_falls_controller_border_loop_retries_full_pack_after_continue() {
+    let (root, r, _) = load();
+    let mut c = fixture(&root, &r, CLINIC, DESK);
+    qualify(&mut c);
+    // This case starts back at the desk after a credited crossing. The
+    // separate cave fixture earns the arrival with real movement.
+    prior(&mut c, REPORT);
+    prior(&mut c, ARRIVED);
     c.shell.shell.session_mut().state_mut().bag.items.clear();
     c.shell
         .shell
         .add_bag_item("POTION", 1)
         .expect("tossable fixture item");
-    c.shell
-        .shell
-        .add_bag_item("MAX_REPEL", 99)
-        .expect("carried journey Repels");
     while c.shell.shell.session().state().bag.items.len()
         < crystal_core::models::bag::ITEM_POCKET_CAPACITY
     {
@@ -378,46 +251,18 @@ fn international_falls_controller_walks_the_real_border_loop_and_retries_full_pa
             .expect("full physical pocket fixture");
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
-    register(&mut c, true);
-    assert!(flag(&c, REPORT));
-    c = continue_save(root.clone(), r.clone(), &mut c);
-    assert!(!flag(&c, ARRIVED));
-    travel(&mut c, &r, CITY);
-    journey::walk(&mut c, &r, "MnRainyRiverIcefields", (60, 45));
-    dry_walk(&mut c, &r, (63, 45));
-    cross(&mut c, GameButton::Right, "MnR20C00R00", (0, 45));
-    dry_walk(&mut c, &r, (63, 24));
-    cross(&mut c, GameButton::Right, "MnR20C01R00", (0, 24));
-    dry_walk(&mut c, &r, (63, 36));
-    assert!(!flag(&c, ARRIVED));
-    cross(&mut c, GameButton::Right, "MnBoundaryWaters", (0, 24));
-    assert!(
-        flag(&c, ARRIVED),
-        "actual eastbound native connection must record the far camp"
-    );
-    assert!(!flag(&c, GIVEN));
-    c = continue_save(root.clone(), r.clone(), &mut c);
-    assert!(flag(&c, ARRIVED));
-    cross(&mut c, GameButton::Left, "MnR20C01R00", (63, 36));
-    dry_walk(&mut c, &r, (0, 24));
-    cross(&mut c, GameButton::Left, "MnR20C00R00", (63, 24));
-    dry_walk(&mut c, &r, (0, 44));
-    cross(&mut c, GameButton::Left, "MnRainyRiverIcefields", (63, 44));
-    journey::walk(&mut c, &r, CITY, (20, 25));
-    travel(&mut c, &r, CLINIC);
-    walk(&mut c, &r, (2, 6));
-    assert!(talk(&mut c, (2, 5)).contains("full"));
+    talk(&mut c, RANGER);
     assert!(!flag(&c, GIVEN));
     let item = &r.data().items["PP_UP"];
     assert_eq!(c.shell.shell.session().state().bag.quantity(item), 0);
     c = continue_save(root.clone(), r.clone(), &mut c);
     assert!(!flag(&c, GIVEN));
     super::detroit_lakes::toss_potion(&mut c);
-    talk(&mut c, (2, 5));
+    talk(&mut c, RANGER);
     assert!(flag(&c, GIVEN));
     assert_eq!(c.shell.shell.session().state().bag.quantity(item), 1);
     c = continue_save(root, r.clone(), &mut c);
-    assert!(talk(&mut c, (2, 5)).contains("neighbors"));
+    talk(&mut c, RANGER);
     assert_eq!(c.shell.shell.session().state().bag.quantity(item), 1);
 }
 #[test]

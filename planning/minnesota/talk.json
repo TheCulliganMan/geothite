@@ -68,7 +68,11 @@
     "MnLifeOldText": ["e04c3aa58665c70dc03c22488649e05d9ce56f392f75f39b8fa5e10eebe9dfcf", [["IVY: Who's there?"], ["IVER: It's IVER!"], ["My coat's caught", "under that step!"], ["Don't pull!"]]],
     "MnLifeReadyText": ["5e835dce2132271476f65c8955fe9e5c04a5a9a328926716df3d684f438c4289", [["IVER slips free."], ["He whistles twice."], ["IVY: That's his", "signal! Pull now!"]]],
     "MnVerdigrimCaughtText": ["a1399590d5ec4b6a236aae94805131e6b929c9fbd80bf1453cf96f96b9de70ab", [["You caught", "VERDIGRIM!"], ["The BALL hums", "in your hand."]]],
-    "MnVerdigrimRetreatText": ["2b95de30d551f963644db78d95d4c1a086ac9714037fce749008aeef5c6591b4", [["The valve holds!"], ["VERDIGRIM heads", "back up to the"], ["northeast cut."]]]
+    "MnVerdigrimRetreatText": ["2b95de30d551f963644db78d95d4c1a086ac9714037fce749008aeef5c6591b4", [["The valve holds!"], ["VERDIGRIM heads", "back up to the"], ["northeast cut."]]],
+    "MnArcFinalReadyText": ["f9b0b5f7d64a1d87398f4b7f2baa64c982c1825bcadcc1867628c41e824fb361", [["IVY: REED, did you", "see FINN on that"], ["ladder?"], ["REED: Third rung", "from the top."], ["IVY: And you ran", "the drill anyway?"], ["REED: I wrote down", "'Shaft empty.'"], ["HALE knew I lied.", "He made me boss!"], ["Battle REED for", "the drill switch?"]]],
+    "MnArcFinalBeforeText": ["30a101b88f3d566c878160f0a43c269c6840aacd2f78ccbf2edfaa23acc8fb15", [["REED: Remember", "WINONA, pal?"], ["The doc wouldn't", "hire us."], ["Now we've got a", "crew of our own!"]]],
+    "MnArcFinalWonText": ["fd48f3f249c37230a6e7166d9a1dd9a818f152354f7af7876f29176b2e4864c6", [["REED: Get up, pal!", "I give the orders!"], ["REED lets go of", "the drill switch."]]],
+    "MnArcIntakeReedExitText": ["ac605db1bcfa28cc9e6875ca9e80afa09b2effbdab8f6bdb5a50b4d25c4d9430", [["IVY: REED, clear", "the stairs!"], ["REED: I'm due a", "boss's pay."], ["I'll collect it in", "ST CLOUD."], ["Then I'll buy a", "team you can't"], ["beat!"]]]
   },
   "MnBoundaryRootBeerCabin": {
     "MN_INTERIOR_CABIN_PADDLERVisit0Text": ["6779e137b9cddbc6c5e26490a36b68cafc099ed5aea54e42cb3410e1d1cd06bf", [["Everyone at the", "dock waved to"], ["DOROTHY today!"]]]
@@ -82,7 +86,7 @@
   },
   "MnBoundaryWatersSurveyShelter": {
     "MnArcLinkText": ["b43029ee151b8c7ef17fc19dcaa9ff5df0ee23870c63fdbb380ec693d6862213", [["ASSISTANT: We got", "the radio back!"], ["HALE pumped at", "dawn and noon."], ["Can you reach IVY?"], ["SKIPPER: We hit", "a rock at dawn."], ["By noon it was", "dry land!"], ["No boat can", "pass now."], ["IVY: Stop the", "drill so we can"], ["climb out!"], ["The assistant", "opens the hatch."]]],
-    "MnBoundarySurveyChiefSeenText": ["9c7b01bd2bd6549a80e7ec56366dd6fd4437d163a33ee24afe1f2057d92b495b", [["HALE: I ran both", "pumps!"], ["I keep KETTLURK", "in a cage at the"], ["intake."], ["It powers the line", "at dawn and noon."], ["Once the lake's", "dry, I can mine"], ["copper and nickel!"], ["Want a boat for", "your crew?"], ["You'll have to", "win my radio!"]]],
+    "MnBoundarySurveyChiefSeenText": ["9c7b01bd2bd6549a80e7ec56366dd6fd4437d163a33ee24afe1f2057d92b495b", [["HALE: That line on", "the rock?"], ["By noon the water", "will be below it."], ["KETTLURK pulls the", "pumps. The cage"], ["keeps it there."], ["I know what lives", "in this lake."], ["I want the copper", "under it."], ["You want my radio?", "Win it."]]],
     "MnOverhaulChiefStoppedText": ["afec93283de57723231e88189a69c22aaa795012ecae1da2dce8bf7668d9ae58", [["HALE: The drill's", "off."], ["All that ore is", "still down there!"]]],
     "MnOverhaulChiefStoppedVisit0NoText": ["59606c7cca6e93d5cc4ee224e3b5cc2114769c800c3098ee5477f861eed5d693", [["HALE: Right!"], ["Only the crew used", "the radio."]]],
     "MnOverhaulChiefStoppedVisit1Text": ["32e47c259249e98121251e0b58ea09bee53a5fb16ada21ad1090da50b87e9237", [["HALE: The radio's", "back to playing"], ["fiddle tunes."], ["Look at this map!", "Another mile of"], ["ore!"]]],
@@ -94,7 +98,9 @@
     "MN_BRAINERD_CAMPERVisit0Text": ["9efaf27080a337916759ec88d57011328ab23cb6afa593e0d43772e0d63bd5bc", [["My kid sister puts", "her mug by mine."], ["She gets to pour", "the water now."], ["I check the coals."]]],
     "MN_BRAINERD_GYM_SPECTATORText": ["de9e9fca2d8639a59b28d41fe784f3d52e71eac34273b512b8ad26451847bcb8", [["SIVREN dropped", "an oar."], ["Her team caught", "both ends!"]]],
     "MnBrainerdRangerFullText": ["f2cd01ce6fabe2e0656e09d2185ce0620a0c19b623058986b94fdbe9c6d8fd07", [["RANGER: Make room", "in your TM/HM"], ["pocket for SURF."], ["The shore trail is", "open."]]],
-    "MnOverhaulRangerComparedText": ["cbf4bd99849d4acfe78521536881f477de68bc3c473de09ef5dabcbde007a6ba", [["RANGER: See that", "notch in the post?"], ["That's how low", "the lake got."]]]
+    "MnOverhaulRangerComparedText": ["cbf4bd99849d4acfe78521536881f477de68bc3c473de09ef5dabcbde007a6ba", [["RANGER: See that", "notch in the post?"], ["That's how low", "the lake got."]]],
+    "MnJosieLakeSeenText": ["a38ada87ba3b030849a363f99b33e48966da58bf6df9d546adc7f7093e033714", [["JOSIE: The ranger", "saw my bridge"], ["print."], ["We came to check", "the nests. One"], ["blew off a post!"], ["I dropped my", "camera. We caught"], ["the nest in my", "jacket."], ["The chicks are", "safe, but my hands"], ["won't stop", "shaking."]]],
+    "MnJosieLakeAfterText": ["5bc7b46fb471d158c17409dc7ccda894e5a934ab6d781cf8c0a33418a19ee000", [["JOSIE: All healed!", "See that blur?"], ["My best jacket!", "DARTDUCK pecked"], ["the button as we", "caught the nest."], ["The ranger sent a", "print to DULUTH."], ["We need baskets", "for the chicks."], ["Win the PINE BADGE", "and meet me on"], ["DULUTH pier!"]]]
   },
   "MnBrainerdGym": {
     "MN_GYM_6_TRAINER_1LostText": ["0a8eb5313f4d20dee3feb53323a6bd4470e48202630948f3ff75e0a7d6524762", [["LORLA: We won!"], ["Tell BRAVEL we'll", "return his float"], ["after one more", "race!"]]],
@@ -154,8 +160,8 @@
     "MN_DULUTH_X_UNION_READERVisit0Text": ["15a73429bb1a6d9b012264d3e08eaffbfdf9e868bd401dc7747238d2dae7395b", [["The band stopped", "so we could hear"], ["the crew names", "upstairs!"]]],
     "MnDuluth_MN_DULUTH_ISLAND_ARTISTText": ["c2b3abae602d33206b71d13b20bec6f97ab07f144e3e12940e6395e939c772b7", [["I paint LOOBIT", "diving here."], ["I haven't seen", "one all week!"]]],
     "MnDuluth_MN_DULUTH_PIER_FISHERVisit0Text": ["6800550656e34ff13ae0119d567e4f7c094e129bfc753b7f95ef698438fa8eea", [["Hundreds of fish", "are back under"], ["the pier!"], ["I forgot to cast!"]]],
-    "MnJosieHarborAfterText": ["dbc6d69fc8fdd45a3e1122b345d8bc8425979bb5975148610d57d0fb70fd0a0a", [["JOSIE: One duck,", "three baskets!"], ["All healed up!"], ["Get eight BADGES.", "Meet me just left"], ["of the LEAGUE", "doors in ELY!"]]],
-    "MnJosieHarborSeenText": ["43dd73a9e6945fbd06b223d3f444b068501bb3c54db89b4c422c2b6c89f5ed92", [["JOSIE: The crew", "hung my nest photo"], ["by the clock."], ["REED asked what", "I got for it."], ["A jacket full of", "straw!"], ["Folks brought us", "blankets and"], ["baskets."], ["Guess who got", "the first one?"]]],
+    "MnJosieHarborAfterText": ["dbc6d69fc8fdd45a3e1122b345d8bc8425979bb5975148610d57d0fb70fd0a0a", [["JOSIE: One duck,", "three baskets!"], ["Look at him eye", "mine in the photo!"], ["All healed up!"], ["One shot left.", "Let's save it for"], ["the LEAGUE!"], ["Get eight BADGES.", "Meet me just left"], ["of the LEAGUE", "doors in ELY!"]]],
+    "MnJosieHarborSeenText": ["43dd73a9e6945fbd06b223d3f444b068501bb3c54db89b4c422c2b6c89f5ed92", [["JOSIE: The crew", "hung my nest photo"], ["by the clock."], ["By noon we had", "baskets for every"], ["nest on the pier!"], ["Three spares, too.", "Guess who claimed"], ["the biggest one?"]]],
     "MnTownPainterAfterText": ["0c9a141b2620320b16f373e7a9f3cbd5f0d5e6342d13da397d0975ca51ee83dc", [["LOOBIT's diving", "in the inlet just"], ["north of here!"], ["Pass the blue", "paint!"]]]
   },
   "MnDuluthBeachShelter": {
@@ -181,7 +187,7 @@
     "MN_GYM_8_TRAINER_3AfterVisit0Text": ["f747fd6db40d122f35636d377bdc2b61adf2d8e5290961c0be9ef5b217deca59", [["ANVER: I asked", "NOREK to sign"], ["my scarf."], ["He wrote BRAKE! in", "big red letters."]]],
     "MnDuluthGymCircuitIntroText": ["6e0df8a916ae263b868a298cfd8bc5244db1b9b28196c8c796662601be0c7670", [["GUIDE: WHITEWHIRL", "hates ROCK moves!"], ["Still to beat in", "the rematches..."]]],
     "MnDuluthGymGuideText": ["19807f0891cbf03c5b72bd7832694b97ff5b61eb620f5e6a71bcadeebd5bb88d", [["GUIDE: NOREK's ICE", "team hits hard!"], ["Try FIGHTING moves", "on LUTEBRISK."], ["It knows SURF!"], ["Save FIRE for", "PLOWZER."]]],
-    "MnDuluthGymLeaderSeenText": ["55289536fce7696ce38d9de11e5fb86742ed7cc53122769708fa3254d2a85462", [["NOREK: I teach", "kids to skate."], ["One kid taught me", "to get back up!"], ["Seven BADGES, eh?"], ["Try for eight!"]]],
+    "MnDuluthGymLeaderSeenText": ["55289536fce7696ce38d9de11e5fb86742ed7cc53122769708fa3254d2a85462", [["NOREK: See that", "rope? At dawn it"], ["held a boat off", "the rocks."], ["Now it's the edge", "of our rink again."], ["Seven BADGES, eh?", "Try for eight!"]]],
     "MnDuluthGymLeaderWonText": ["b2c392f9616652bb031228b2542a5aca5abe761b7dc0e88aeba5b4805d2a671c", [["NOREK: Oof!"], ["What did that kid", "say?"], ["Knees first!"]]],
     "MnDuluthGymProgressAnverText": ["3be3616d170d6e2d2644b66e6987248e62913114f7e5a1d26c3a63817c66d4e6", [["GUIDE: RIMEGUARD", "can use COUNTER."], ["Try a special move", "like EMBER!"]]],
     "MnDuluthGymProgressBadgeText": ["d20e915f6a84425a079ccb5f00d9523182df7947ceaf5412c08627d7392a8501", [["GUIDE: ICY WIND", "cuts your SPEED."], ["You kept your cool", "and beat NOREK!"]]],
@@ -244,8 +250,8 @@
     "MN_ELY_CHALLENGERJourneyAftermathText": ["49c9f21890b4a48dce5e8ccac2a2dfeb19223d5122b945ffa539d35c823e8985", [["I battled FERN in", "a scarf full of"], ["sneeze marks!"], ["We lost, but we'll", "be back!"]]],
     "MnElyHillAgainText": ["5506ec85126f315669c7f708759a7a74f1e15765f7b171eacd8d6a68c3f57441", [["GREYTAG crouches", "by a crack in the"], ["snow. Just like", "the start of the"], ["MANKATO race!"]]],
     "MnElyTagText": ["5ba025f3499e464b550b5d813a8f58c191c8c0cdd7ab0bc3154b4492bb435629", [["GREYTAG warms up", "beside CASEY."], ["One lap. Two laps."], ["Faster!"]]],
-    "MnJosieLeagueAfterText": ["f4e32870b6309a774963c2d602b28477cb2589ab5f09c3d74d2191db16ea8e1c", [["JOSIE: 10 seconds!", "Squeeze in!"], ["Click!"], ["The strap covered", "both our faces!"], ["Ha! I'm keeping", "that one!"], ["All healed up!"], ["Win the title and", "meet me in WINONA."], ["By the river, east", "of the lab."], ["I have a surprise!"]]],
-    "MnJosieLeagueSeenText": ["e3c58d37005fbe0e3865946e5e4547b65ac382ab32a468725373cced673b88ac", [["JOSIE: One photo", "left!"], ["I got a shell, a", "duck and a"], ["crooked bridge."], ["I'm just a blur in", "a jacket!"], ["This time I want", "us AND our teams"], ["in the picture!"]]],
+    "MnJosieLeagueAfterText": ["f4e32870b6309a774963c2d602b28477cb2589ab5f09c3d74d2191db16ea8e1c", [["JOSIE: 10 seconds!", "Squeeze in!"], ["Click!"], ["The strap covered", "both our faces!"], ["Ha! I'm keeping", "that one!"], ["All healed up!"], ["Mom found an old", "photo of us!"], ["Win the title and", "meet me in WINONA."], ["By the river, east", "of the lab!"]]],
+    "MnJosieLeagueSeenText": ["e3c58d37005fbe0e3865946e5e4547b65ac382ab32a468725373cced673b88ac", [["JOSIE: A boot, a", "beak, a bridge,"], ["a blur and a duck", "in a basket."], ["Five prints.", "Where are WE?"], ["One shot left!"], ["I want us AND our", "teams in this one!"]]],
     "MnJosieNextLeagueText": ["f62f1819741da4e4501eff7bcd67101f9ac9c9201cb70c6d9189a1e7f6333209", [["JOSIE: Win the", "title, then meet"], ["me in WINONA."], ["I'll be by the", "river, east of"], ["the FIELD STATION."], ["Let's get one with", "us both in focus!"]]]
   },
   "MnElyMart": {
@@ -375,7 +381,12 @@
     "MnNDrillCrewReadyText": ["50388b4fb9b281e7d867c0929d8321ef4295a079ef7b378285b4a4270d67ae8f", [["FINN: This meter", "logged both pump"], ["starts."], ["The survey depot", "can read it."], ["I need both hands", "to help my crew."], ["I'll wait here in", "the east aisle."], ["Take the meter to", "GRAND RAPIDS?"]]],
     "MnNDrillForemanStoppedText": ["07ae0050cf2d57777b34331e94d7d91382afa34125ffbca91b0eed7d8abd9c15", [["FOREMAN: I saw", "you cut the power!"], ["I'm telling HALE!"]]],
     "MnNDrillReedLostText": ["93794fabcf7a023b2da69b07d8fb454ab28bb292c24c9e6200ba118e9463c809", [["REED: The drill's", "still running!"], ["I earned my raise!"]]],
-    "MnNDrillReedSeenText": ["cbd0c3f4070d7e2518b5abec2d089d0d8eea06c47ff5572311d496fc7de6f615", [["REED: FINN rang", "the stop bell."], ["I took the cord", "off!"], ["HALE cuts my pay", "for every stop."], ["Keep this drill", "on and I get my"], ["own crew!"], ["Try stopping me!"]]]
+    "MnNDrillReedSeenText": ["cbd0c3f4070d7e2518b5abec2d089d0d8eea06c47ff5572311d496fc7de6f615", [["REED: Hear a stop", "bell? Me neither."], ["FINN rang it once.", "I cut the cord."], ["HALE says if I", "keep this drill"], ["on, I get my own", "crew!"], ["Try stopping me!"]]],
+    "MnNDrillReedWorkText": ["a814ab36f4b23c807438791612be254f06fe0610490d071ef089877a1e18e41b", [["REED: That meter", "belongs to LODE!"], ["Toss it up, FINN.", "Then I'll stop."], ["FINN: It logged", "both pump starts!"], ["REED: That's why", "HALE wants it."], ["Want the switch?", "Beat me first!"]]],
+    "MnNDrillReedAfterText": ["7c2cf99123654eb0385dfc96601ea2e4f5b97761e4da226705afde9ca852a10d", [["REED: I'll get my", "crew yet!"], ["HALE needs a boss", "at the BOUNDARY"], ["WATERS intake."], ["A shout comes up", "the shaft."], ["FINN: Shut off", "the DRILL MOTOR!"], ["Northeast corner!"]]],
+    "MnBlueMineGiveText": ["1c3ef2f2658ce13c9b4ade7b6b2d804a9bc0f0b39e0275711522fc660fca6155", [["REED: The slip you", "gave back got me"], ["this job. VOSS's", "signature!"], ["Wait till HALE", "hears who cost me"], ["my crew!"], ["A shout comes up", "the shaft."], ["FINN: Shut off", "the DRILL MOTOR!"], ["Northeast corner!"]]],
+    "MnBlueMineKeepText": ["78038d55c024d7a0cb944fc6ac90c86c6460bcaecb79cd1aec75789b4cd40aac", [["REED: First my pay", "slip. Now my crew!"], ["You'll pay for", "both!"], ["A shout comes up", "the shaft."], ["FINN: Shut off", "the DRILL MOTOR!"], ["Northeast corner!"]]],
+    "MnReedNorthText": ["f8b1239f236c2a828cad625095aafad5bf1b6661aed3adacc895effe8218e6bb", [["REED: That meter", "won't save you."], ["HALE needs a boss", "at the BOUNDARY"], ["WATERS intake."], ["I'll get that job."]]]
   },
   "MnIronPumpGallery": {
     "MN_LODE_ARC_PUMPAfterVisit0Text": ["11ff7a65f11f534cca42d9e64bee91bf9d413cfc0c024077657f8ef61590fe42", [["LODE: HALE told", "me to paint over"], ["the red mark on", "the gauge."], ["I left the can", "by the door."]]],
@@ -666,13 +677,14 @@
     "MN_R01_T03ReturnText": ["5634190e38fbf97d80d42d4c8164375f1a548b7adc34347ea830301acd04cd1b", [["STRING SHOT cuts", "your SPEED."], ["Switch partners to", "shake it off."]]],
     "MN_R01_T03Seen": ["92717430014a211727994d3f2d7f03d9382829e7176a411eca92b3a9b24a0ff0", [["I'm PAT. See this", "knot in my net?"], ["TESSLARV did it", "with STRING SHOT."], ["Good luck racing", "her!"]]],
     "MnDiscoveryR01ClueText": ["e014a07333c4153a6671c22063af0fabdc2cf0c166c8171fe18890c508becee9", [["I used to fish", "where I'm sitting!"], ["See the bottle in", "the flowers above"], ["the bridge?"], ["Get an OLD ROD", "from the guru."], ["Try the bend.", "It's still deep!"]]],
-    "MnJosieFarmAfterText": ["343b5ea6fe7aedf2428374848e896765207c86e17d592568accba648fe3049c4", [["JOSIE: All healed!"], ["TAPDUCK took up", "the whole photo!"], ["See my paw stamp", "on the back?"], ["That's your", "GYM VOUCHER!"], ["Check your JOURNAL", "in ROCHESTER."], ["Win the CARE BADGE", "and meet me at"], ["the ROUTE 2", "bridge!"]]],
-    "MnJosieFarmSeenText": ["847580142cd648e69bac36a474ff122a06df30ce3ee22e4d4c88d8de22f256f4", [["JOSIE: We used to", "swim to our fort."], ["Now I can walk", "there. All sand!"], ["TAPDUCK! Out of", "the picture!"], ["He always goes", "first!"]]],
+    "MnJosieFarmAfterText": ["343b5ea6fe7aedf2428374848e896765207c86e17d592568accba648fe3049c4", [["JOSIE: All healed!", "Print 02... Beak!"], ["See my paw stamp", "on the back?"], ["Your GYM VOUCHER!", "Show the JOURNAL"], ["at ROCHESTER GYM."], ["The bridge kids", "found shells too!"], ["Win the CARE BADGE", "and meet me at the"], ["ROUTE 2 bridge!"]]],
+    "MnJosieFarmSeenText": ["847580142cd648e69bac36a474ff122a06df30ce3ee22e4d4c88d8de22f256f4", [["JOSIE: I followed", "those shells all"], ["the way to our", "fort. On foot!"], ["Let's get it in", "the picture."], ["TAPDUCK! Move!"], ["He always goes", "first!"]]],
     "MnJosieNextTrailText": ["70703f746ca1febe8270122309f709d589583b58843382f60541e1effedbcab7", [["JOSIE: I'll print", "that shell photo"], ["at NELSON FARM."], ["Come see it! Go", "west through the"], ["grass, then north", "to the farmhouse."]]],
-    "MnJosieTrailHelloText": ["82c124ec844346ce3e25c440001cae25cd3b6d51e7b7c60861c199c0f526fd2e", [["JOSIE: Hold it!", "Click!"], ["Got a shell."], ["You moved!"], ["Found our old film", "in the fort."], ["Five shots left."], ["How far can we get", "on one roll?"]]]
+    "MnJosieTrailHelloText": ["82c124ec844346ce3e25c440001cae25cd3b6d51e7b7c60861c199c0f526fd2e", [["JOSIE: Hold still!", "Click!"], ["I got your boot.", "And... a shell?"], ["I found our old", "film in the fort."], ["Five shots left!", "How far can we get"], ["on one roll?"]]],
+    "MnJosieTrailPlanText": ["8ab724d27bd8da367f4c08a0e36a4a00a094a622239cc620782aeac220aa429a", [["JOSIE: See this", "little paw stamp?"], ["VAREL lent it to", "me. I'm running"], ["his ROUTE 1 test!"], ["Want a shot at", "the CARE BADGE?"], ["I'll print that", "photo inside"], ["NELSON FARM.", "Come see!"], ["West through the", "grass, then north."]]]
   },
   "MnR01Farmhouse": {
-    "MnJosieNelsonVisitText": ["342eccb5e0bd97a4b6841eff7b03fc891d934349da0469551c70ea5c08c66298", [["JOSIE: Look at the", "shells!"], ["We swam there!"], ["Beat two trainers", "on ROUTE 1."], ["Old wins count!"], ["Then beat me for a", "GYM VOUCHER!"], ["I'm on the bluff."], ["Take the steps by", "the cave west"], ["of here."], ["NELSON heals your", "team for free!"]]]
+    "MnJosieNelsonVisitText": ["342eccb5e0bd97a4b6841eff7b03fc891d934349da0469551c70ea5c08c66298", [["JOSIE: That dirt", "on your boot?"], ["Look closer.", "It's all shells!"], ["We used to swim", "there!"], ["Now for the test.", "Beat two trainers"], ["on ROUTE 1. Old", "wins count!"], ["Then beat me for", "a GYM VOUCHER!"], ["I'll be up on the", "bluff. Take the"], ["steps by the cave", "west of here."], ["NELSON heals your", "team for free!"]]]
   },
   "MnR02C00R00": {
     "MN_R02_T01ReturnText": ["6ce92baebb4780c60e29592307460ecd788058c20c9b401dc7af5a5e5f311c96", [["I watched my hand", "and lost the BALL."], ["No wonder I hit", "the barn!"]]],
@@ -683,9 +695,10 @@
     "MN_R02_T03ReturnText": ["3907b5b99517b1be32c43c76dc1ae0da118142af0c2d1dc037fe830f14273b72", [["TAPDUCK hides in", "the corn."], ["I can still see", "her tail!"]]],
     "MN_R02_T03Seen": ["df156b888333e0043bf3ef1c01ba8085cbb75e7343de751345da4d8c15d7921d", [["TAPDUCK, come out", "of the corn!"], ["It's battle time!"]]],
     "MN_R02_T03Won": ["04b8b4b19e3c906c91e3af9a16c6c6d5331fd013a364f4e3ec88d1673eb1d466", [["Oops! I got in", "your way!"]]],
-    "MnJosiePrairieAfterText": ["09aa9313a12b8831162315ddc3569a9224dfa2ff3f23c9708fc0bdf67612ffb0", [["JOSIE: You always", "gave me a hint!"], ["All healed up!"], ["One print for you,", "one for the kids."], ["Beat the ST PAUL", "GYM and meet me"], ["at the BRAINERD", "fishing pier!"]]],
-    "MnJosiePrairieSeenText": ["4d03f74f99e1c11b2d7b78b15b3466e99aaddfff3149d40ee3751f2917527612", [["JOSIE: I promised", "the kids a photo"], ["of this bridge."], ["BURROWBILL dug up", "my tripod!"], ["I got the bridge", "from underneath!"], ["See those marks?", "That's how high"], ["the creek used", "to be!"]]],
-    "MnR02GardenOfferText": ["ab7c9e3b227c10aa6f4ee23bac11c14eeaf16551b21ffe67d02a81dcf94349e5", [["This BERRY's ripe!"], ["One twist and..."], ["Here! Give it to a", "tired partner."]]]
+    "MnJosiePrairieAfterText": ["09aa9313a12b8831162315ddc3569a9224dfa2ff3f23c9708fc0bdf67612ffb0", [["JOSIE: Next time,", "eyes shut!"], ["All healed up!"], ["One print for you,", "one for the kids."], ["I'm taking one to", "the park ranger in"], ["BRAINERD."], ["Beat the ST PAUL", "GYM and meet me"], ["at the fishing", "pier there!"]]],
+    "MnJosiePrairieSeenText": ["4d03f74f99e1c11b2d7b78b15b3466e99aaddfff3149d40ee3751f2917527612", [["JOSIE: I aimed at", "the shells."], ["BURROWBILL dug up", "my tripod!"], ["I got the bridge", "from underneath!"], ["See those stripes?"], ["The kids say the", "creek used to hit"], ["the top one!"]]],
+    "MnR02GardenOfferText": ["ab7c9e3b227c10aa6f4ee23bac11c14eeaf16551b21ffe67d02a81dcf94349e5", [["This BERRY's ripe!"], ["One twist and..."], ["Here! Give it to a", "tired partner."]]],
+    "MnJosiePrairieOfferText": ["55786883546b76a29b675bbec938f92ec92614eff9d0a2cd0bfd5f46fa09b0a4", [["JOSIE: I've been", "practicing my"], ["poker face. Ready", "for a rematch?"]]]
   },
   "MnR02Farmhouse": {
     "MN_SMALL_INTERIOR_R02_SEED_HELPERInteriorText": ["7a0e2d436902e574236ee51d6c3b92bc4972e3044d6ef8d7e8d3b9da4d1b2e8b", [["We counted every", "seed bean twice."], ["Then CACHEEK", "sneezed."], ["Out came three", "more."]]]
@@ -807,7 +820,7 @@
   },
   "MnR09Cave1F": {
     "MnIronRangeForemanAfterVisit0Text": ["7ab5b7b564ee24bc6ed7b2bcd9accdf44d09e226532120bd4061ad44f3201d92", [["FOREMAN: The meter", "needle bent at 7."], ["I ordered a new", "one right away!"], ["Put that in your", "report too."]]],
-    "MnIronRangeForemanSeenText": ["48b563c64d55d1964a16807df11fda6cc6b077e9a200ad92a4d83d6255036c63", [["FOREMAN: I saw 7", "on the meter."], ["HALE wrote down 6!"], ["He'll dock my pay", "if I stop the"], ["drill."], ["You're staying", "up here!"]]],
+    "MnIronRangeForemanSeenText": ["48b563c64d55d1964a16807df11fda6cc6b077e9a200ad92a4d83d6255036c63", [["FOREMAN: The gauge", "hit seven."], ["HALE wrote six."], ["I can feel the", "rails shake from"], ["here. But if I", "stop that drill,"], ["I lose my pay."], ["You're staying up", "here!"]]],
     "MnNDrillScoutQuestText": ["e9b685cf4de92bf2bd8b6eef108485d83e2005ca4b6926965c7d46ef72602895", [["NELL: FINN's stuck", "below the drill!"], ["The lift jammed."], ["The ladder shakes", "with every hit."], ["Stop the drill so", "he can climb!"], ["Go to HAULAGE."], ["Use the northwest", "shaft to the SUMP."], ["Go north to", "VENTILATION."], ["Shut the VENT", "valve."], ["Take the northwest", "shaft from there."], ["Shut the HAUL", "valve too."], ["Go back to the", "SUMP to reach"], ["the PUMP GALLERY."]]]
   },
   "MnR10C00R00": {
@@ -1074,10 +1087,16 @@
   "MnRochesterPokecenter1F": {
     "MN_RC_PATIENTText": ["9ce8b05ac4b0ad6404a5ba1ec2747c8559ddabf4b9a19a23f544fd350b69f329", [["The nurse asked", "which of us limps."], ["We both stood up!"]]],
     "MnArcHabitatText": ["28798b631ebb2b52cb300451ef44eee44f656f20038b6faa508f6262d00366b5", [["AIDE: We put lake", "water on LOOBIT's"], ["bill. It blinked!"]]],
-    "MnArcRCBeforeText": ["8a65dc804b525b0f53941659af8742dd6110ce0b9b942b199a9632cdca125d62", [["REED: Let's go,", "CROOKIT."], ["Rent's due."]]],
+    "MnArcRCBeforeText": ["8a65dc804b525b0f53941659af8742dd6110ce0b9b942b199a9632cdca125d62", [["REED: CROOKIT,", "show off a bit!"]]],
     "MnBlueSeatYesText": ["00586d7428560205ef9163f99f74ffbe74029a762d3225a34e9cf400efc89adf", [["CROOKIT dozes off", "on your hand."], ["REED: He likes", "you!"]]],
     "MnIvyRangerText": ["c9330bd875caffe03c2c2fb10c01dc13c8e233ddcd359011db0ee437f2a35532", [["IVY: Did the lake", "drop the day the"], ["mine flooded?"], ["Take ROUTE 6 north", "from ST CLOUD"], ["to BRAINERD. Win", "the LAKE BADGE."], ["Ask the ranger at", "the pier."]]],
-    "MnLifeEchoText": ["ee3d5582874dd9f7e2481bee1de75218baf96d8b14ef7f632ec132b5625cf807", [["You whistle twice", "into the phone."], ["IVER whistles back", "from under the"], ["steps."], ["MINER: Found him!", "Grab my hand!"], ["IVER: Easy! That's", "my coat!"]]]
+    "MnLifeEchoText": ["ee3d5582874dd9f7e2481bee1de75218baf96d8b14ef7f632ec132b5625cf807", [["You whistle twice", "into the phone."], ["IVER whistles back", "from under the"], ["steps."], ["MINER: Found him!", "Grab my hand!"], ["IVER: Easy! That's", "my coat!"]]],
+    "MnArcRCWaitingText": ["7009b9355d2b43da638d9d9b8a3c4575332df7732886bff116991f7f901ccbf6", [["REED: CROOKIT's", "here for his leg."], ["How's that paw,", "pal?"], ["We've got a job", "to get to."]]],
+    "MnArcRCPathsText": ["7f5d6e2d760aaf342e5c2c4860e4f0087d34daf4e300b8a290539b7a705f0884", [["REED: The ad was", "for TEAM ICE."], ["CAPTAIN VOSS put", "me to work hauling"], ["a TEAM LODE pump."], ["I want the guard", "job. Better pay,"], ["and I get that", "trainer kit!"]]],
+    "MnArcRCChallengeText": ["44f99eebf99006ec42a8cbcf7efcf9e93fd458130b9e681a652e98f8782ced34", [["REED: VOSS wants", "my battle record."], ["I'd love to put", "your name on it!"], ["Battle me?"]]],
+    "MnArcRCDeclinedText": ["54e6fad31df3e435741eafbff35878624044dc17229638242a15a7eaa8278403", [["REED: I'll put you", "down as a forfeit."]]],
+    "MnArcRCWonText": ["09ad3dfe26230a47715f264077ec147236b2531f74c538f7c6f6b2760ce7726b", [["REED: Nurse! His", "leg!"], ["Easy, CROOKIT."], ["That pump's due at", "RAIL DISPATCH in"], ["MINNEAPOLIS."], ["I'll ask VOSS for", "the job in person."]]],
+    "MnArcRCAfterText": ["1caf9368754142b457960910bb8578208bdab4ff35f1cd73129aff5bbaa9be6b", [["REED: We head for", "RAIL DISPATCH in"], ["MINNEAPOLIS when", "he can walk."], ["I've got to sign", "him out."], ["He howls if he", "can't see me."], ["Sit with him for", "a minute?"]]]
   },
   "MnRyansHouse": {
     "MN_SMALL_INTERIOR_RYAN_CABIN_GUESTVisit0Text": ["a98e5b3d9b405d284e781a3fa798cc0aeac5c76c68b449d6de2f5d8bed52c65a", [["Rain sounds like", "the BAPTISM RIVER."], ["Except for the", "rolling stones!"]]]
@@ -1086,14 +1105,15 @@
     "MN_SPLIT_ROCK_SHORE_GRANDPAVisit0Text": ["87c53cb4b58f52ba0f9dfbc0ab2029d427f52bb7052f4c26c4a3db780c377dac", [["She sent me those", "mittens to mend."], ["Found a pebble in", "one. Hey!"], ["AGATOT blinked!"]]]
   },
   "MnStCloud": {
-    "MnArcSCBeforeText": ["b1560921c19a387fcdea2330f8ba19df2390525c40d144f45e7ce5777c24b4df", [["REED blocks", "SERA's path."], ["SERA: My brother's", "still in the mine!"], ["I saw the lift", "jam!"], ["I need the radio", "to warn the next"], ["shift!"], ["REED: No calls on", "shift. HALE's"], ["orders."], ["Give me the lamp.", "It's LODE's."]]],
+    "MnArcSCBeforeText": ["b1560921c19a387fcdea2330f8ba19df2390525c40d144f45e7ce5777c24b4df", [["REED blocks SERA's", "path."], ["SERA: FINN's stuck", "in the mine!"], ["I saw the lift", "jam! I need the"], ["radio to warn the", "next shift!"], ["REED: HALE wants", "your brother's"], ["meter before NELL", "gets there."], ["Give me the lamp.", "It's LODE's."]]],
     "MN_ST_CLOUD_OVERLOOK_ARTISTText": ["214a6580b4829938691689fe88e52e7372553b2c64775a03ed7a8ff1e620d491", [["I painted both", "banks at the dock."], ["Oops! No room for", "the river!"]]],
     "MN_ST_CLOUD_OVERLOOK_ARTISTVisit0Text": ["babc3490bbe0a6b927609984ac273b83ee60e54c0a90a20742fc5210f4b6740a", [["I cut a hole in my", "painting."], ["Now you can see", "the real river!"]]],
     "MnBlueSeraNamesText": ["06bdccc66354e5b8711b3d620d9dcc68dc56c7f41ca61dbd71c70aed791736dd", [["SERA: FINN waited", "for REED to"], ["answer, too."], ["That's my brother!"]]],
     "MnBlueSeraNamesVisit0YesText": ["61cf4d60a746b6b21ab43aafe6325eff7e15ad8b66943779feaf79cf7e4c6b3e", [["SERA: FINN sounded", "scared."], ["I know that voice."]]],
     "MnBlueSeraNumbersText": ["c77e0b57adac4251aebbfd46f658de573b0ccc64ad0ad34656a01f31028549d6", [["SERA: FINN called", "me. He read 12A."], ["IVY read 12B."], ["Two answers!"], ["I could breathe", "again."]]],
     "MnRefineSeraMineSafeText": ["15135ee8f3ce90d34ea45b18bc68561f853196887611c66bff713492770e1467", [["You tell SERA her", "brother is safe."], ["SERA: FINN's out?", "Thank you!"]]],
-    "MnRefineSeraWaitingText": ["3c66a4ec8f44b6a72a81c1035462ff6535a81694066222965fc7c6e7724c6357", [["SERA: Stop the", "drill. Listen by"], ["the ladder."], ["The pump ticks.", "FINN knocks twice."], ["Knock twice back!"]]]
+    "MnRefineSeraWaitingText": ["3c66a4ec8f44b6a72a81c1035462ff6535a81694066222965fc7c6e7724c6357", [["SERA: Stop the", "drill. Listen by"], ["the ladder."], ["The pump ticks.", "FINN knocks twice."], ["Knock twice back!"]]],
+    "MnArcSCStandText": ["ba16b5ac314b1ed300ade2e0e7d7fc958dc4784306d5da974169af51fc4efb43", [["You stand beside", "SERA."], ["SERA: See that F?", "FINN cut it there."], ["Two against one.", "Shall we call the"], ["clerk over, too?"], ["REED: Keep it!"], ["I'll tell HALE you", "quit. Your shift"], ["is mine!"]]]
   },
   "MnStCloudGym": {
     "MnStCloudGymUPPER_WEST_BANKRoutingWESTDeniedText": ["aeb63d3e1cd0eaf4f7b3e9056e3a80b604ba975a5febc9fe00955ba44b458f2c", [["Beat the trainer", "at lower left."]]],
@@ -1123,13 +1143,15 @@
   },
   "MnStCloudStation": {
     "MnBluePillowText": ["002f32b52abbc61cf6b125b33bd4993f02782013dcc4706aaee7d5953faa975b", [["CROOKVEIL puts a", "paw in your hand."], ["REED: One minute.", "Our train's due!"]]],
-    "MnBluePillowVisit0Text": ["1f35092ab0a05a613f692dd0bc5117085bad5e399ba5fd9c15c6d3e5928ac7be", [["CROOKVEIL offers a", "paw."], ["REED: He likes", "you! You gave me"], ["my pay slip back."], ["One minute. I'm", "hiring today!"]]],
-    "MnBluePillowVisit1Text": ["bde293aaa08da0ea1af91ce6bec86e648bc97bdab16cd085398d577d2cc01e3c", [["CROOKVEIL leans on", "your hand."], ["REED: That's the", "kid who kept our"], ["pay slip, pal."], ["One minute. Then", "back to work!"]]],
+    "MnBluePillowVisit0Text": ["1f35092ab0a05a613f692dd0bc5117085bad5e399ba5fd9c15c6d3e5928ac7be", [["CROOKVEIL offers", "a paw."], ["REED: One minute,", "pal."], ["You gave me my pay", "slip back. Now I"], ["sign them!"], ["Still working for", "free?"]]],
+    "MnBluePillowVisit1Text": ["bde293aaa08da0ea1af91ce6bec86e648bc97bdab16cd085398d577d2cc01e3c", [["CROOKVEIL leans", "on your hand."], ["REED: That's the", "kid who kept our"], ["pay slip, pal."], ["One minute. Then", "we've got a crew"], ["to boss around!"]]],
     "MnBluePlatformPrivateVisit0Text": ["1ca38bdb1a8ed1b91966d6fd000a43c55594eadd6bb258cee988df883a0b4b00", [["REED: JO saved us", "a seat to hear"], ["the tape."], ["I took a night", "shift. Better pay!"]]],
     "MnGlacierST_CLOUDUnknownText": ["1acdf81526edd19e95074da4c620db95b42fb32ed06b2b4b3abfd4ba6cff5e83", [["CONDUCTOR: Walk to", "that station"], ["first. Then I can", "take you back."]]],
     "MnRefineRadioClerkOrdinaryVisit0Text": ["297692344ed4dbbab1fcfa1e6c6b30ea3a9cb7b5916249b9234cd894a883ce39", [["CLERK: NELL said", "the crew's safe!"], ["SERA cried. So did", "I!"]]],
     "MnRefineReedAfterVisit0Text": ["7c1126818ba0bfa46621d8bd8c0190cb2646ce87eb5bbedf00f5c5d2e473251f", [["REED: HALE wants", "me on a LODE ad."], ["How's this? Full", "shift! Full pay!"]]],
-    "MnRefineReedAfterVisit1Text": ["75ede871b777ce40dce5a0f4f022457c3136ae3a87c5b7bd40693a2ed6bd47ce", [["REED: You won."], ["Whose face is on", "that LODE ad?"], ["Mine! HALE likes a", "guy who keeps"], ["his mouth shut."]]]
+    "MnRefineReedAfterVisit1Text": ["75ede871b777ce40dce5a0f4f022457c3136ae3a87c5b7bd40693a2ed6bd47ce", [["REED: You won."], ["Whose face is on", "that LODE ad?"], ["Mine! HALE likes a", "guy who keeps"], ["his mouth shut."]]],
+    "MnRefineReedOfferText": ["785dd683bd7356fbda16999cc7cdf4172b5b6a502f4f0017b22cb36aec1326df", [["REED: CHAMPION!", "Just who I want"], ["on my record."], ["Six partners.", "LV 57-59."], ["Battle me?"]]],
+    "MnRefineReedWonText": ["0aea95a5ff1f7ca66e02e9da78b68bf99279f7e3a5e77330a39ff6b0d543f5a6", [["REED: Keep your", "title."], ["LODE hires here.", "I still get to"], ["pick my crew."], ["Guess whose name", "I'm crossing off!"]]]
   },
   "MnStPaul": {
     "MnCanoeShopSignText": ["2270689dcb35247a72046f706517de74056452adb1fb13d54f4b55b21a46a4dd", [["CANOE SHOP", "Four steps west."], ["Free cedar CANOE", "with CAPITOL BADGE"]]],
@@ -1191,7 +1213,9 @@
     "MnBlueMinaPrivateVisit0YesText": ["a334dca1290dd46cfccde3f134d53f1c98816b9d1eb981051b6c3f0f833ff6f6", [["MINA: One cup per", "worker!"], ["JO poured IVER a", "second one"], ["when he laughed."]]],
     "MnCentralMinaCompareGivenText": ["a59c1d66276151d9bb40713b325b006b50a1b00b6410eb44847f8d566a67c728", [["MINA: Same day!"], ["The ranger hit mud", "when our mine"], ["flooded."], ["Keep my note. Now", "we have two"], ["witnesses if HALE", "blames the gauge."]]],
     "MnGlacierST_PAULUnknownText": ["1acdf81526edd19e95074da4c620db95b42fb32ed06b2b4b3abfd4ba6cff5e83", [["CONDUCTOR: Walk to", "that station"], ["first. Then I can", "take you back."]]],
-    "MnSurveyMinaSeraText": ["ba5087b37525475f7b2bcb076407e9c7e91586363129c741f3ec10809bfa31c3", [["MINA: FINN was on", "the lift when it"], ["jammed. His sister", "SERA saw it!"], ["She's got his lamp", "in ST CLOUD."], ["Help her reach", "the radio!"], ["Look just west of", "the station."], ["Go north to the", "FAIR. Its east"], ["gate leads to", "ROUTE 5 north."]]]
+    "MnSurveyMinaSeraText": ["ba5087b37525475f7b2bcb076407e9c7e91586363129c741f3ec10809bfa31c3", [["MINA: FINN was on", "the lift when it"], ["jammed. His sister", "SERA saw it!"], ["She's got his lamp", "in ST CLOUD."], ["Help her reach", "the radio!"], ["Look just west of", "the station."], ["Go north to the", "FAIR. Its east"], ["gate leads to", "ROUTE 5 north."]]],
+    "MnArcSPBeforeText": ["9af5f461428367b31d4354d7d30d40c934c30ffa016aa98e68fb57d5eb4d1de1", [["REED: Move, MINA.", "I'll load it."], ["MINA: A pump just", "like that one"], ["flooded our mine!"], ["REED: HALE pays me", "when it ships."]]],
+    "MnArcSPWonText": ["a65d5e4d61b0b8c67c2e59df1e39db25fe1fd73db2f65c4469b9e021f1e12197", [["REED: There goes", "my delivery pay!"], ["MINA: The pump", "stays here."], ["REED: HALE's got a", "better job for me."], ["Guard the radio", "in ST CLOUD."], ["Double pay if I", "keep SERA off it!"]]]
   },
   "MnStPaulWestSeventhBakery": {
     "MN_SP_INTERIOR_BAKERY_REGULARInteriorText": ["05e8fb303874b87f4ec267c7c13190c4ca6dde2bb3b9ef3c96b047e509e5368f", [["Which bun has more", "cardamom?"], ["OATLET picked the", "left. I picked the"], ["right. We may need", "a second opinion."]]]
@@ -1285,7 +1309,7 @@
   "MnWinona": {
     "MN_W_RIVER_WATCHERText": ["e8d1ffdf8ae02ad8601292b2b8b64ba52d0acd0a918502552a6fee71c95377c7", [["My kid walked off", "the last step!"], ["Dry sand all the", "way to the bar!"]]],
     "MnJosieHomeRematchText": ["044a8ee12cb793f48496c13655edc815289630b7db565d26f38dfd042a6d53db", [["JOSIE: All healed!"], ["Got another shot."], ["We both blinked!"], ["I'll be here when", "you want to"], ["battle again."]]],
-    "MnJosieHomeSeenText": ["b01eb3a31d73ef2c964f57b174268ef33846bd668cf6fe80155fd0c535ebf915", [["JOSIE: Look under", "the top print."], ["Mom took this the", "day we met!"], ["Two kids in a fort", "with a camera."], ["Mom wrote, 'Best", "pals. Terrible at"], ["holding still.'"], ["New roll! You get", "the first shot!"]]],
+    "MnJosieHomeSeenText": ["b01eb3a31d73ef2c964f57b174268ef33846bd668cf6fe80155fd0c535ebf915", [["JOSIE: Look under", "the top print."], ["Mom took this the", "day we met!"], ["Two kids in a fort", "with a camera."], ["She wrote, 'Best", "pals. Terrible at"], ["holding still.'"], ["Six shots got us", "all the way home!"], ["New roll! You get", "the first shot!"]]],
     "MnRestoreWinonaWatcherText": ["6edb3d34966da0909c42a835f4fcc46bc2913c0ba83abf73c430f3b37adef135", [["Look! The river's", "back under the"], ["steps. My kid", "wants to mark the"], ["water level again!"]]]
   },
   "MnWinonaFieldStation": {
@@ -1294,13 +1318,15 @@
     "MN_W_TOTODILEText": ["010d941ebf13c289653f8ba1edef4b23d8d3f4909c20d4ef9736d7945518a0ad", [["BIRCHIT tugs the", "cord on your bag."], ["Pop! It opens."], ["TAMARACK: Even a", "double knot!"], ["BIRCHIT is WATER."], ["Take BIRCHIT?"]]],
     "MnArcTamarackAfterText": ["ca3c4854f74c91d307083fe13cc2231b323c789e2fc3c2704151daee749f9443", [["TAMARACK: IVY says", "everyone's out"], ["of the intake!"], ["The water's up a", "bit at the nest!"]]],
     "MnNSEEggOfferText": ["94cc9bf5977f9343c5346518705bd5b90bf67dc4d03069cb47b7592008f96605", [["TAMARACK: The EGG", "REED brought us"], ["taps when it hears", "your voice."], ["It needs warmth", "and a long walk."], ["Will you carry it", "till it hatches?"]]],
-    "MnNSEReedChallengeText": ["de9a5489f787450bcaab697425e0ce1ea4f5b0c60656e59e733a614bc94ab87f", [["REED: That kid", "gets a partner?"], ["CROOKIT! Show the", "doc who to hire!"]]],
+    "MnNSEReedChallengeText": ["de9a5489f787450bcaab697425e0ce1ea4f5b0c60656e59e733a614bc94ab87f", [["REED: That kid", "gets a partner?"], ["CROOKIT, show her", "who to hire!"]]],
     "MnOverhaulOtherStarter2Text": ["10706919c0f57d20fe1e7b95fa7e8fcdbae07ab7533174a4ead79a6297ed496d", [["BIRCHIT tugs at", "TAMARACK's apron."], ["She ties another", "knot."]]],
     "MnOverhaulTamarackIntroText": ["0f0ed10f30ce42bf3b4f572f0dc1cc5f915dd91b69b86ed5bdaf73e35595fc35", [["TAMARACK: Our", "river fell today."], ["I've got chicks to", "feed."], ["Can you take my", "chart to IVY in"], ["ROCHESTER?"], ["Pick a partner for", "the trip!"]]],
     "MnRewardMasterIntroText": ["5b91d42ad0db1278546adf79f297f1b48540ce163d09c68e22d0de08d6882acb", [["TAMARACK: You", "saved a whole lake"], ["of POKEMON!"], ["I've been saving", "this MASTER BALL"], ["for you!"]]],
     "MnWReadingsText": ["22cf653574a0a1a027411c077767bcd0361b1d7ce157ca4cf2015c5bac941df9", [["TAMARACK: I had to", "paddle to this"], ["nest yesterday."], ["Today I walked!"], ["Ask IVY if her", "river fell at dawn"], ["too. We may need", "to warn the towns."]]],
     "MnWTamarackGuideChampionVisit0YesText": ["d2c30b83da7ec79c58e623825fb28371c7b856c020da74c27be19e2fb751993d", [["TAMARACK: I told", "them you lean"], ["into turns just", "like your partner!"]]],
-    "MnWTamarackGuideRestoredText": ["0e9031fc7a136c8fa24172c58b08b0b33407cbc76ade76077630a7b6b9dd98be", [["TAMARACK: Good", "news at the nest."], ["The water's back!"], ["I can hear the", "chicks splashing."]]]
+    "MnWTamarackGuideRestoredText": ["0e9031fc7a136c8fa24172c58b08b0b33407cbc76ade76077630a7b6b9dd98be", [["TAMARACK: Good", "news at the nest."], ["The water's back!"], ["I can hear the", "chicks splashing."]]],
+    "MnNSEReedDismissText": ["4e69cf20efabf46404d41fc67b33c2d84d16345e58887cb5ada6a3d183eb48f4", [["REED: Hire us for", "your field crew."], ["I'll take any", "shift that pays."]]],
+    "MnNSEReedAfterText": ["ac61f81821b43fc8ec7733f519f48b86c0d53a4cebbc8f369524c3ef8f54c418", [["REED: Look at this", "ad, pal!"], ["TRAINERS WANTED", "Join a paid crew!"], ["Free trainer kit!"], ["Let's go!"]]]
   },
   "MnWinonaHome1F": {
     "MN_W_GUARDIANVisit0Text": ["34b40e23695a0c10c9880553c189f3ae8e3c2ac1ea85b03837ace2102236fac2", [["MOM: I heard the", "lights came back"], ["on up north!"], ["I left ours on for", "you."]]],

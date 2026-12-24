@@ -13,22 +13,24 @@ pub(crate) struct CampaignBattle {
     lead: u8,
 }
 
-/// Highest opponent levels used in the introductory Journal assignments.
+/// Highest opponent levels in the current Journal assignments.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct OpeningLevels {
     /// Josie's test at the bluff.
     pub josie: u8,
-    /// Varel's first badge challenge.
-    pub varel: u8,
+    /// The next unearned badge's leader, if a first challenge is available.
+    pub leader: Option<u8>,
 }
 
 impl GameDataSet {
-    /// Returns the actual opening levels for this party, when the pack contains
-    /// both Minnesota opponents. The three starter variants share a lesson.
-    pub fn opening_levels(&self, party: &Party) -> Option<OpeningLevels> {
+    /// Returns the bluff and next leader levels for the current party.
+    /// The three Josie starter variants share a lesson.
+    pub fn opening_levels(&self, party: &Party, badges: &[bool; 8]) -> Option<OpeningLevels> {
         let level = |id: &str| {
             let trainer = self.trainers.get(id)?;
-            if let Some(lesson) = self.opening_battle(id) {
+            if let Some(team) = self.journey_team(id) {
+                team.levels.iter().copied().max()
+            } else if let Some(lesson) = self.opening_battle(id) {
                 Some(lesson.ace(party))
             } else if self.minnesota_trainer_scaling || self.trainer_rematches {
                 None
@@ -38,7 +40,13 @@ impl GameDataSet {
         };
         Some(OpeningLevels {
             josie: level("MN_JOSIE_FARM_BIRCHIT")?,
-            varel: level("MN_GYM_1")?,
+            leader: badges.iter().position(|&earned| !earned).and_then(|slot| {
+                let leaders = [
+                    "MN_GYM_1", "MN_GYM_2", "MN_GYM_3", "MN_GYM_4",
+                    "MN_GYM_5", "MN_GYM_6", "MN_GYM_7", "MN_GYM_8",
+                ];
+                level(leaders[slot])
+            }),
         })
     }
 

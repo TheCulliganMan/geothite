@@ -81,7 +81,7 @@ async function fixture(t) {
   await copyFile(join(root,'web-client/explorer/guide.js'),join(folder,'web-client/explorer/guide.js'));
   await writeFile(join(folder,'package.json'),JSON.stringify({type:'module'}));
   const verifierPath = join(tools, 'northstar-release.mjs');
-  for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths','stage-northstar-minimum','stage-northstar-progress','stage-northstar-rooms','world-atlas'])
+  for (const name of ['northstar-release','stage-northstar-client','stage-northstar-agent','stage-northstar-contract','stage-northstar-paths','stage-northstar-minimum','stage-northstar-progress','stage-northstar-rooms','world-atlas','northstar-story-route'])
     await copyFile(join(import.meta.dirname,name+'.mjs'),join(tools,name+'.mjs'));
   await writeFile(join(tools, 'northstar-release.json'), JSON.stringify(plan));
   const key = t.mock.method(crypto, 'createPublicKey', () => publicKey);
