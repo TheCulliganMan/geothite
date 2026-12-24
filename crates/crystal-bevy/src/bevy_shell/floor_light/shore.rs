@@ -46,6 +46,7 @@ pub(in crate::bevy_shell) fn resolve<'a>(
     [x, y]: [i32; 2],
     block: u16,
     glyph: u8,
+    snow: bool,
 ) -> Option<Bank<'a>> {
     if !source.map.map_name.starts_with("Mn")
         || !matches!(
@@ -85,8 +86,7 @@ pub(in crate::bevy_shell) fn resolve<'a>(
         }
     }
     let stone = art.transition_tiles.get(rock)?;
-    let winter =
-        minnesota_field_ink::winter_rock(&source.tileset.tileset_id, &source.art_key.time_of_day);
+    let winter = snow.then(|| minnesota_field_ink::winter_rock(&source.art_key.time_of_day));
     Some(Bank {
         water,
         indices: &stone.indices,

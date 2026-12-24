@@ -34,6 +34,8 @@ mod winter;
 
 use std::borrow::Cow;
 
+use super::outdoor_weather_policy::Ground;
+
 pub(super) use bridges::Crossings;
 pub(super) use canopy::Canopy;
 pub(super) use harbor::HarborView;
@@ -47,13 +49,11 @@ use super::{
 
 type Color = [u8; 3];
 
-/// Shore fragments share the snow shelf's clock lighting. Thaw maps
-/// retain the exposed stone from their own sheet.
-pub(super) fn winter_rock(bank: &str, time: &str) -> Option<Palette> {
-    if !seasonal_palette::is_winter(bank) || bank.ends_with("_thaw") {
-        return None;
-    }
-    Some(landscape::Light::for_time(time)?.illuminate(winter::ROCK))
+/// Shore fragments share the snow shelf's clock lighting.
+pub(super) fn winter_rock(time: &str) -> Palette {
+    landscape::Light::for_time(time)
+        .unwrap_or(landscape::Light::Day)
+        .illuminate(winter::ROCK)
 }
 
 // These are the shared native RGB555 banks after expansion. Match whole
@@ -323,6 +323,7 @@ pub(super) struct Sheet<'a> {
     garden: Option<landscape::Light>,
     mankato: Option<landscape::Light>,
     woods: Option<landscape::Light>,
+    snow: bool,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
@@ -341,6 +342,7 @@ impl<'a> Sheet<'a> {
             garden: None,
             mankato: None,
             woods: None,
+            snow: false,
             ground_ink: Vec::new(),
             landscape: None,
             st_paul: None,
@@ -354,7 +356,7 @@ pub(super) fn sheet<'a>(
     source: &ResolvedRenderSource<'a>,
     tiles: &'a [BattleTransitionTile],
     layout: &'a [u8],
-    time: &crystal_core::systems::time::TimeState,
+    ground: Ground,
 ) -> Sheet<'a> {
     if source.map.map_name.starts_with("Mn")
         && source.map.attributes.environment.as_deref() == Some("WATER")
@@ -379,7 +381,8 @@ pub(super) fn sheet<'a>(
         tiles,
         layout,
     );
-    classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    classic.snow = ground == Ground::Snow;
+    classic.landscape = landscape::Landscape::new(source, tiles, layout, classic.snow);
     classic.st_paul = st_paul::Streets::new(source);
     classic.fairgrounds = fairgrounds::Grounds::new(source);
     if source.map.map_name == "MnMankato"
@@ -393,15 +396,10 @@ pub(super) fn sheet<'a>(
     {
         classic.garden = landscape::Light::for_time(&source.art_key.time_of_day);
     }
-    classic.steps = stone_steps::Flights::new(source, tiles, layout);
+    classic.steps = stone_steps::Flights::new(source, tiles, layout, classic.snow);
     classic.woods = grove::northwoods(source);
-    classic.mouths = cave_mouth::entrances(source);
+    classic.mouths = cave_mouth::entrances(source, classic.snow);
     classic.minneapolis = minneapolis::Streets::new(source, &classic.tiles, layout);
-    if source.art_key.time_of_day != "dark"
-        && !seasonal_palette::is_winter(&source.tileset.tileset_id)
-    {
-        seasons::leaf_and_snow(&mut classic, tiles, &source.map.map_name, time);
-    }
     // The farm's flower underlay shares its ground with the hand-drawn straw.
     if let Some(meadow) = classic.meadow
         && let Some(colors) = classic
@@ -410,6 +408,9 @@ pub(super) fn sheet<'a>(
             .and_then(landscape::Landscape::meadow)
     {
         classic.tiles.to_mut()[meadow].palette = colors;
+    }
+    if let Some(light) = landscape::Light::for_time(&source.art_key.time_of_day) {
+        seasons::apply(&mut classic, tiles, &source.tileset.tileset_id, ground, light);
     }
     classic
 }
@@ -598,7 +599,7 @@ impl Sheet<'_> {
             && block == 5
             && !animated
         {
-            grove::mixed_stand(frame, position, light);
+            grove::mixed_stand(frame, position, light, self.snow);
             return Some(Paint {
                 slot,
                 fill: Fill::Tile,

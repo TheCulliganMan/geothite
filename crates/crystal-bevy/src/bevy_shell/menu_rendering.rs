@@ -5586,11 +5586,18 @@ fn render_playfield(
     let position_key = overworld_render_position_key(&snapshot);
     let player_art = canoe_shore::player_art(&snapshot, Some((&runtime_shell, movement_subframe)));
     let appearance_key = overworld_render_appearance_key(&snapshot, player_art.0);
+    // The cached snapshot can predate a weather change while standing still.
+    let ground = outdoor_weather_policy::Ground::at(
+        &snapshot.overworld.map_name,
+        &runtime_shell.shell.session().state().time,
+    );
+    let snow = ground == outdoor_weather_policy::Ground::Snow;
     let world_key = overworld_render_world_key_from_parts(
         snapshot.overworld.facing,
         map_block_identity,
         position_key,
         appearance_key,
+        ground,
     );
     let scene_dialog_entries = visible_scene_dialog_entries(&snapshot, &runtime_shell);
     let illustration = northstar_cast::Illustration::visible(&snapshot, &runtime_shell);
@@ -6327,6 +6334,7 @@ fn render_playfield(
                 map_block_identity.hash(&mut hasher);
                 map.attributes.tileset_name.hash(&mut hasher);
                 tileset_art_key.time_of_day.hash(&mut hasher);
+                ground.hash(&mut hasher);
                 map.attributes.border_block.hash(&mut hasher);
                 snapshot
                     .progression
@@ -6666,8 +6674,7 @@ fn render_playfield(
             .filter_map(|source| {
                 let art = tileset_art.cache.get(&source.art_key)?;
                 let classic = minnesota_field_ink::sheet(
-                    source, &art.transition_tiles, &art.metatile_layout,
-                    &runtime_shell.shell.session().state().time,
+                    source, &art.transition_tiles, &art.metatile_layout, ground,
                 );
                 Some((source.map.map_name.as_str(), (art, classic)))
             })
@@ -6690,7 +6697,7 @@ fn render_playfield(
         let mut bridge_viewport_tiles = Vec::new();
         let mut transition_tiles = Vec::new();
         let building_window = rendered.building_pixels.begin(
-            map_visual_key, &render_sources, start_x, start_y,
+            map_visual_key, &render_sources, start_x, start_y, snow,
         );
         let beacon_water = rendered.building_pixels.beacon_water(
             &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
@@ -6865,7 +6872,7 @@ fn render_playfield(
                     if let Some((art, classic)) = sheet {
                         let mut source_tile_index = source_tile_index;
                         let bank = floor_light::shore::resolve(
-                            source, art, [source_x, source_y], block, source_tile_index,
+                            source, art, [source_x, source_y], block, source_tile_index, snow,
                         );
                         if let Some(bank) = bank
                             && source_tile_index != floor_light::shore::WATER
@@ -7231,7 +7238,7 @@ fn render_playfield(
                         && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
                     {
                         surface.scenery.bind(
-                            map, tileset, [start_x, start_y], effective_time_of_day,
+                            map, tileset, [start_x, start_y], effective_time_of_day, snow,
                             &art.metatile_layout, &art.transition_tiles, data,
                         );
                     }
@@ -7267,7 +7274,7 @@ fn render_playfield(
                 &mut images,
             );
             let canopy = minnesota_field_ink::Canopy::new(
-                &snapshot, map, tileset, [start_x, start_y], effective_time_of_day,
+                &snapshot, map, tileset, [start_x, start_y], effective_time_of_day, snow,
             );
             if (rendered.building_pixels.has_eaves
                 || canopy.is_some()
@@ -8661,6 +8668,11 @@ fn render_playfield(
                     &map.blocks,
                     rustle.tile,
                 );
+                let rustle_tileset = match (snow, winter_render_behavior::grass_cache_style(rustle_tileset)) {
+                    (true, None) => "mn_winter_outdoor",
+                    (false, Some(_)) => winter_render_behavior::animation_source(rustle_tileset),
+                    _ => rustle_tileset,
+                };
                 let Some(frames) = grass_rustle_frames_for_art(
                     &mut tileset_art,
                     &runtime_shell.asset_root,

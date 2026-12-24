@@ -65,15 +65,15 @@ pub(super) fn mixed_stand(
     tile: &mut BattleTransitionTile,
     [x, y]: [i32; 2],
     light: landscape::Light,
+    snow: bool,
 ) {
     let (col, row) = (x.div_euclid(4), y.div_euclid(4));
     let (u, v) = (x.rem_euclid(4) * 8, y.rem_euclid(4) * 8);
-    tile.palette = light.illuminate([
-        [255, 243, 204],
-        [159, 210, 94],
-        [53, 138, 87],
-        [23, 74, 66],
-    ]);
+    tile.palette = light.illuminate(if snow {
+        [[246, 252, 255], [203, 230, 243], [70, 132, 138], [33, 67, 87]]
+    } else {
+        [[255, 243, 204], [159, 210, 94], [53, 138, 87], [23, 74, 66]]
+    });
     tile.indices.fill(2);
     let seed = landscape::variation(col, row);
     // Two offset ranks, with a smaller silhouette in the gap behind them.

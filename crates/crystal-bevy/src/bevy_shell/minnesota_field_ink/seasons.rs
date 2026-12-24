@@ -1,58 +1,127 @@
-//! Change only identified vegetation slots, preserving contrast, the native
-//! pattern and the darker night bank. Never recolor roofs by proximity.
-use super::{BattleTransitionTile, GREEN, NIGHT_GREEN, Sheet};
-use crystal_core::northstar::weather::{Region, Season, Sky};
-use crystal_core::systems::time::TimeState;
+//! Bind the shared ground cover to authored pigments before the field and
+//! building cutouts sample them. Stay out of water, ice and priority masks.
+use super::landscape::{Light, Surface};
+use super::{
+    BattleTransitionTile, CEDAR, GREEN, Ground, LEAVES, MAPLE, NIGHT_GREEN, ORCHARD, PINE, Palette,
+    Pattern, Sheet, pattern, seasonal_palette, winter,
+};
 
-pub(super) fn leaf_and_snow(
+pub(super) const PINES: Palette = [
+    [181, 239, 132],
+    [135, 202, 103],
+    [52, 137, 87],
+    [24, 75, 66],
+];
+const FROST: Palette = [
+    winter::POWDER,
+    [195, 224, 239],
+    [78, 137, 145],
+    [35, 72, 94],
+];
+const POWDER: Palette = [
+    winter::POWDER,
+    [226, 240, 251],
+    [193, 218, 237],
+    [82, 122, 148],
+];
+const LAWN: Palette = [PINES[0], [165, 222, 115], [115, 198, 99], PINES[3]];
+
+pub(super) fn apply(
     scene: &mut Sheet<'_>,
     source: &[BattleTransitionTile],
-    map: &str,
-    time: &TimeState,
+    bank: &str,
+    ground: Ground,
+    light: Light,
 ) {
-    let sky = Sky::at(time, map);
-    let protected = map.starts_with("MnBoundarySafari")
-        || matches!(
-            map,
-            "MnBoundaryWaters" | "MnPreservePineEntry" | "MnElyShorePass"
-        )
-        || map.starts_with("MnR20C01");
-    let strength = match sky.season {
-        Season::Summer => return,
-        Season::Spring => {
-            if sky.depth > 0 {
-                52
-            } else {
-                22
-            }
-        }
-        Season::Autumn => {
-            if time.current_date.month == 9 {
-                40
-            } else {
-                78
-            }
-        }
-        Season::Winter if protected || sky.region == Region::Superior => 20,
-        Season::Winter => 45 + u16::from(sky.depth) * 9,
-    };
-    for (i, s) in source.iter().enumerate() {
-        if !matches!(s.palette, GREEN | NIGHT_GREEN) {
+    let seasonal = seasonal_palette::is_winter(bank);
+    if ground == Ground::Green && !seasonal {
+        return;
+    }
+    for (i, tile) in source.iter().enumerate() {
+        let surface = scene
+            .landscape
+            .as_ref()
+            .map_or(Surface::Native, |s| s.surfaces[i]);
+        if matches!(surface, Surface::Lake | Surface::Ice) {
             continue;
         }
-        let swatch: [[u8; 3]; 3] = match sky.season {
-            Season::Autumn if i % 3 == 0 => [[253, 211, 119], [232, 103, 46], [126, 45, 55]],
-            Season::Autumn => [[255, 225, 141], [225, 155, 60], [117, 74, 50]],
-            Season::Spring if sky.depth == 0 => [[239, 251, 174], [138, 221, 123], [48, 122, 84]],
-            _ => [[235, 247, 253], [173, 211, 235], [62, 102, 155]],
-        };
-        let palette = &mut scene.tiles.to_mut()[i].palette;
-        for (slot, color) in palette.iter_mut().zip(swatch) {
-            for (v, target) in slot.iter_mut().zip(color) {
-                let target =
-                    u16::from(target) * (if s.palette == NIGHT_GREEN { 52 } else { 100 }) / 100;
-                *v = ((u16::from(*v) * (100 - strength) + target * strength) / 100) as u8;
+        let native_green = matches!(tile.palette, GREEN | NIGHT_GREEN);
+        let [_, a, b, c] = tile.palette;
+        let crown = matches!([a, b, c], PINE | CEDAR | LEAVES | ORCHARD | MAPLE);
+        let colors = if scene.snow {
+            let motif = pattern(bank, &[], i, tile);
+            match surface {
+                Surface::Snow => POWDER,
+                _ if native_green && motif == Pattern::Meadow => POWDER,
+                _ if native_green || crown || surface.tree() || surface == Surface::Rush => FROST,
+                _ if motif == Pattern::Trail || surface == Surface::Trail => [
+                    [208, 225, 237],
+                    [177, 201, 222],
+                    [152, 181, 208],
+                    [79, 107, 138],
+                ],
+                _ if motif == Pattern::Gravel || surface == Surface::Rock => winter::ROCK,
+                _ if motif == Pattern::Flower && scene.ground_ink[i].is_some() => {
+                    [winter::POWDER, [255, 205, 186], [211, 94, 90], [88, 76, 91]]
+                }
+                _ => continue,
             }
+        } else {
+            match surface {
+                Surface::Snow => LAWN,
+                _ if seasonal && native_green && pattern(bank, &[], i, tile) == Pattern::Meadow => {
+                    LAWN
+                }
+                Surface::Rush
+                | Surface::Fir
+                | Surface::Spruce
+                | Surface::Orchard
+                | Surface::Maple => PINES,
+                Surface::Trail => [
+                    [255, 247, 206],
+                    [231, 214, 173],
+                    [148, 123, 107],
+                    [74, 57, 66],
+                ],
+                Surface::Rock | Surface::Gravel => [
+                    [255, 222, 148],
+                    [222, 165, 82],
+                    [173, 107, 66],
+                    [82, 57, 57],
+                ],
+                _ if native_green && ground != Ground::Green => {
+                    tint(&mut scene.tiles.to_mut()[i].palette, ground, i, light);
+                    continue;
+                }
+                _ => continue,
+            }
+        };
+        scene.tiles.to_mut()[i].palette = light.illuminate(colors);
+    }
+}
+
+fn tint(palette: &mut Palette, ground: Ground, glyph: usize, light: Light) {
+    let strength: u16 = match ground {
+        Ground::Spring => 22,
+        Ground::EarlyFall => 40,
+        Ground::LateFall => 78,
+        _ => return,
+    };
+    let swatch: [[u8; 3]; 3] = match ground {
+        Ground::Spring => [[239, 251, 174], [138, 221, 123], [48, 122, 84]],
+        _ if glyph.is_multiple_of(3) => [[253, 211, 119], [232, 103, 46], [126, 45, 55]],
+        _ => [[255, 225, 141], [225, 155, 60], [117, 74, 50]],
+    };
+    for (slot, color) in palette.iter_mut().zip(swatch) {
+        for (v, target) in slot.iter_mut().zip(color) {
+            let target = u16::from(target)
+                * (if matches!(light, Light::Night) {
+                    52
+                } else {
+                    100
+                })
+                / 100;
+            *v = ((u16::from(*v) * (100 - strength) + target * strength) / 100) as u8;
         }
     }
 }

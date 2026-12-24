@@ -8,7 +8,7 @@ use bevy::prelude::{
 };
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use crystal_core::battle::damage::Weather as BattleWeather;
-use crystal_core::northstar::weather::{Season, Sky, Weather as Front};
+use crystal_core::northstar::weather::{Season, Weather as Front};
 use crystal_core::state::GameState;
 use crystal_runtime::RuntimeShellSnapshot;
 
@@ -140,14 +140,7 @@ pub(super) fn scene_weather(snapshot: &RuntimeShellSnapshot, state: &GameState) 
         .as_deref()
         .or_else(|| map.metadata.as_ref().map(|m| m.environment.as_str()))
         .unwrap_or_default();
-    outdoor_weather_policy::sample(
-        &world.map_name,
-        &map.attributes.tileset_name,
-        environment,
-        world.tile.x,
-        world.tile.y,
-        &state.time,
-    )
+    outdoor_weather_policy::sample(&world.map_name, environment, &state.time)
 }
 
 fn position(index: usize, seconds: f32, extent: Vec2, rain: bool, scroll_fall: f32) -> Vec2 {
@@ -267,7 +260,10 @@ pub(super) fn animate(
         if native && !battle && snapshot.overworld.map_name.starts_with("Mn")
             && snapshot.maps.iter().find(|m|m.map_name==snapshot.overworld.map_name)
                 .is_some_and(|m|matches!(m.attributes.environment.as_deref(),Some("ROUTE" | "TOWN" | "FOREST"))) {
-            field_sky=Some(Sky::at(&shell.shell.session().state().time,&snapshot.overworld.map_name));
+            field_sky = Some(outdoor_weather_policy::sky(
+                &snapshot.overworld.map_name,
+                &shell.shell.session().state().time,
+            ));
         }
         if !native && !battle {
             // The modeled field already has world-space snow emitters.

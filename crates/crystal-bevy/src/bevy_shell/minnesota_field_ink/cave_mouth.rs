@@ -4,7 +4,7 @@ use std::cell::OnceCell;
 
 use super::super::{cave_pixels, tileset_collision_tokens};
 use super::landscape::Light;
-use super::{BattleTransitionTile, Color, Palette, ResolvedRenderSource, seasonal_palette};
+use super::{BattleTransitionTile, Color, Palette, ResolvedRenderSource};
 
 // The crown projects onto the blocked square above the entrance.
 // Feather the shoulders into the native cliff and keep the landing clear.
@@ -78,7 +78,7 @@ pub(super) struct Mouth {
     glyphs: [OnceCell<[Color; 64]>; 18],
 }
 
-pub(super) fn entrances(source: &ResolvedRenderSource<'_>) -> Vec<Mouth> {
+pub(super) fn entrances(source: &ResolvedRenderSource<'_>, snow: bool) -> Vec<Mouth> {
     let Some(light) = Light::for_time(&source.art_key.time_of_day) else {
         return Vec::new();
     };
@@ -102,8 +102,7 @@ pub(super) fn entrances(source: &ResolvedRenderSource<'_>) -> Vec<Mouth> {
         {
             continue;
         }
-        let ice =
-            seasonal_palette::is_winter(bank) || warp.target_map_constant == "MN_VOYAGEURS_ICE_1F";
+        let ice = snow || warp.target_map_constant == "MN_VOYAGEURS_ICE_1F";
         let (rock, cap) = if ice {
             (
                 [

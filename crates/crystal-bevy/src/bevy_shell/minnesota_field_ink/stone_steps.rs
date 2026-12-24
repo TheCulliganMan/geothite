@@ -3,7 +3,7 @@
 
 use super::super::tileset_collision_tokens;
 use super::landscape::Light;
-use super::{BattleTransitionTile, Palette, ResolvedRenderSource, seasonal_palette};
+use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
 
 // Four worn stone treads. The upper end is narrower between the cheeks
 // of the cut. Keep both ends open, unlike a stairwell through a ceiling.
@@ -86,6 +86,7 @@ impl Flights {
         source: &ResolvedRenderSource<'_>,
         tiles: &[BattleTransitionTile],
         layout: &[u8],
+        snow: bool,
     ) -> Option<Self> {
         let light = Light::for_time(&source.art_key.time_of_day)?;
         let bank = source.tileset.tileset_id.as_str();
@@ -115,7 +116,7 @@ impl Flights {
         if blocks.is_empty() {
             return None;
         }
-        let stone = if seasonal_palette::is_winter(bank) || bank == "mn_iron_descent_thaw" {
+        let stone = if snow {
             [[240, 249, 252], [174, 204, 221], [95, 119, 151], [44, 55, 80]]
         } else {
             [[255, 241, 197], [221, 186, 142], [151, 105, 78], [78, 55, 59]]

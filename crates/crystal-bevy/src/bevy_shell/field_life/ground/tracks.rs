@@ -8,7 +8,7 @@ use crystal_core::world::movement::MovementMode;
 use image::{Rgba, RgbaImage};
 
 use super::{BevyRuntimeShell, Drawing, RenderedTilesetArt, SCALE, Track};
-use crate::bevy_shell::{minnesota_field_ink, outdoor_precipitation};
+use crate::bevy_shell::{minnesota_field_ink, outdoor_precipitation, outdoor_weather_policy};
 
 struct Print {
     tile: TilePosition,
@@ -97,6 +97,13 @@ impl Trail {
         let Some(mut track) = material(0) else { return };
         if ![1, 4, 5].into_iter().all(|i| material(i) == Some(track)) {
             return;
+        }
+        if self.map.starts_with("Mn") && self.map != "MnBrainerdGym" {
+            if outdoor_weather_policy::snow_cover(&shell.shell.session().state().time) {
+                track = Track::Snow;
+            } else if track == Track::Snow {
+                return;
+            }
         }
         if track == Track::Sand
             && let Some((_, snapshot)) = &shell.cached_snapshot

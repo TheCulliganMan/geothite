@@ -6,7 +6,7 @@ use super::super::{
     place_pixels::legends, tileset_collision_tokens,
 };
 use super::landscape::{Light, variation};
-use super::{BattleTransitionTile, cascade, fishing, seasonal_palette, understory, wildlife};
+use super::{BattleTransitionTile, cascade, fishing, understory, wildlife};
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
 pub(super) type Point = [i32; 2];
@@ -102,6 +102,7 @@ impl Scenery {
         tileset: &RuntimeTilesetCatalogSnapshot,
         start: [i16; 2],
         time: &str,
+        snow: bool,
         layout: &[u8],
         tiles: &[BattleTransitionTile],
         data: &mut [u8],
@@ -111,7 +112,6 @@ impl Scenery {
         let Some(light) = Light::for_time(time) else { return };
         let field = Field { map, tileset };
         self.morning = matches!(light, Light::Morning);
-        let snow = seasonal_palette::is_winter(&tileset.tileset_id);
         let mut put = |x, y, c, a| window.paint(data, x, y, c, a);
         self.docks = fishing::docks(&field, window, &mut put);
         // Include anchors just outside the texture. Otherwise half a branch

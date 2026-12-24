@@ -188,6 +188,7 @@ impl Cache {
         sources: &[ResolvedRenderSource<'_>],
         start_x: i16,
         start_y: i16,
+        snow: bool,
     ) -> bool {
         self.painted.clear();
         self.has_eaves = false;
@@ -203,7 +204,8 @@ impl Cache {
                 if source == 0 {
                     self.fields = nightlife::prairie_fields(region);
                 }
-                for plot in plots::build(region.map, region.tileset) {
+                for mut plot in plots::build(region.map, region.tileset) {
+                    plot.snow = snow;
                     self.buildings.push(Building {
                         source,
                         plot,

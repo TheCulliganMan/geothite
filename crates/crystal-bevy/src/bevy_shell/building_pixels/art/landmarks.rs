@@ -14,7 +14,15 @@ impl Sprite {
         match self.kind {
             Kind::Civic => self.civic(),
             Kind::Station => self.depot(),
-            Kind::Beacon => self.beacon(),
+            Kind::Beacon => {
+                self.beacon();
+                if self.snow {
+                    // The curved cap sheds snow onto the lip above the lantern.
+                    let c = self.w / 2;
+                    self.courses(c - 20, 23, 41, &[SNOW, ICE]);
+                    self.rect(c - 22, 39, 45, 1, SNOW);
+                }
+            }
             Kind::Mothlight => self.mothlight(),
             _ => return false,
         }
@@ -210,6 +218,11 @@ impl Sprite {
     }
 
     fn lodge_peak(&mut self, c: i32, y: i32, r: i32) {
+        let [rim, shade] = if self.snow {
+            [SNOW, ICE]
+        } else {
+            [SLATE[4], SLATE[2]]
+        };
         for dx in -r..=r {
             let x = c + dx;
             let d = dx.abs();
@@ -226,7 +239,7 @@ impl Sprite {
                 x,
                 y + d,
                 1,
-                &[LINE, SLATE[4], SLATE[2], SLATE[1], BEAM, LINE, CEDAR[4]],
+                &[LINE, rim, shade, SLATE[1], BEAM, LINE, CEDAR[4]],
             );
         }
         self.courses(
@@ -290,6 +303,9 @@ impl Sprite {
             45,
             &[LINE, SLATE[4], SLATE[2], GOLD, BEAM, LINE],
         );
+        if self.snow {
+            self.courses(c - 21, 33, 43, &[SNOW, ICE]);
+        }
         self.depth = super::EAVE;
     }
 
@@ -332,6 +348,9 @@ impl Sprite {
             self.courses(x, top, 1, &[LINE, SLATE[4], SLATE[3]]);
         }
         self.courses(c - 37, y + 2, 75, &[LINE, CEDAR[4], BEAM, LINE]);
+        if self.snow {
+            self.drift(c - 34, y, 69);
+        }
         self.depth = super::EAVE;
     }
 
