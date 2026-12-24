@@ -5,6 +5,7 @@ use super::nightlife::Fixtures;
 use super::plots::{Kind, Plot, facade_seed};
 
 mod backdrop;
+mod boundary_center;
 mod capitol;
 mod details;
 mod downtown;
@@ -217,6 +218,11 @@ fn render(
         sprite.mill_row(plot.x / 2);
     } else if plot.kind == LeagueSteps {
         sprite.league_steps();
+    } else if plot.double
+        && (w, h, plot.door) == (192, 128, 96)
+        && sprite.is_site("MN_BOUNDARY_VISITOR_CENTER")
+    {
+        sprite.boundary_center();
     } else if plot.kind == Arena
         && plot.double
         && (w, h) == (128, 96)

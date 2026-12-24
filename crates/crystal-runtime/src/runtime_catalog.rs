@@ -102,6 +102,7 @@ impl CrystalRuntime {
                 data.materialize_st_paul_fair_gate()?;
                 data.materialize_itasca_gate()?;
                 data.materialize_kettle_trail()?;
+                data.materialize_boundary_landing()?;
             }
             if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::HEADWATERS) {
                 road_portraits.extend(data.materialize_route_training()?);
@@ -4588,6 +4589,7 @@ impl CrystalRuntime {
         self.data().restore_mankato_valley_landing(&mut state);
         self.data().restore_river_valley_landing(&mut state);
         self.data().restore_neighborhood_landing(&mut state);
+        self.data().restore_boundary_landing(&mut state);
         self.data().restore_st_paul_fair_gate(&mut state);
         crate::save_compatibility::restore_fair_approach(self.data(), &mut state)?;
         crate::save_compatibility::restore_itasca_path(self.data(), &mut state)?;

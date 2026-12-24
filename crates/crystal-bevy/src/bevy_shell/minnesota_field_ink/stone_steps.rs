@@ -115,7 +115,12 @@ impl Flights {
         if blocks.is_empty() {
             return None;
         }
-        let stone = if seasonal_palette::is_winter(bank) || bank == "mn_iron_descent_thaw" {
+        let stone = if matches!(
+            seasonal_palette::Portage::for_map(&source.map.map_name, bank),
+            Some(seasonal_palette::Portage::Lowlands)
+        ) {
+            [[244, 230, 195], [198, 172, 138], [129, 106, 91], [67, 56, 61]]
+        } else if seasonal_palette::is_winter(bank) || bank == "mn_iron_descent_thaw" {
             [[240, 249, 252], [174, 204, 221], [95, 119, 151], [44, 55, 80]]
         } else {
             [[255, 241, 197], [221, 186, 142], [151, 105, 78], [78, 55, 59]]

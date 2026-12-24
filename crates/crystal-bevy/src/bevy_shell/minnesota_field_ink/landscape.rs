@@ -1,6 +1,12 @@
 //! Source-space terrain for the classic viewport. Each 8px drawing is
 //! classified once per sheet. Its neighbours come from the live map blocks.
 
+mod portage;
+
+use std::borrow::Cow;
+
+pub(super) use portage::rock;
+
 use super::super::tileset_collision_tokens;
 use super::{
     BattleTransitionTile, Palette, ResolvedRenderSource, crossing, grove, prairie,
@@ -80,6 +86,7 @@ impl Light {
 
 pub(super) struct Landscape<'a> {
     light: Light,
+    portage: Option<seasonal_palette::Portage>,
     farm: bool,
     icefield: bool,
     width: usize,
@@ -144,6 +151,7 @@ impl<'a> Landscape<'a> {
         Some(Self {
             stands,
             light,
+            portage: seasonal_palette::Portage::for_map(&source.map.map_name, bank),
             farm,
             icefield: source.map.map_name == "MnRainyRiverIcefields"
                 && bank == "mn_winter_outdoor"
@@ -179,6 +187,22 @@ impl<'a> Landscape<'a> {
 
     pub(super) fn meadow(&self) -> Option<Palette> {
         self.farm.then(|| self.light.illuminate(prairie::MEADOW))
+    }
+
+    // Roof corners sample the static sheet rather than a positioned tile.
+    // Continue the lowland clearing through those gaps behind the cabin.
+    pub(super) fn cabin_ground(&self, tiles: &mut Cow<'_, [BattleTransitionTile]>) {
+        if !matches!(self.portage, Some(seasonal_palette::Portage::Lowlands)) {
+            return;
+        }
+        for (tile, &surface) in tiles.to_mut().iter_mut().zip(&self.surfaces) {
+            if matches!(surface, Surface::Snow | Surface::Trail) {
+                let edges = Edges::around(|_, _| surface);
+                winter::draw(tile, surface, 0, 0, edges);
+                portage::expose(tile, surface, None, 0, 0, 32);
+                tile.palette = self.light.illuminate(tile.palette);
+            }
+        }
     }
 
     pub(super) fn draw(
@@ -251,6 +275,9 @@ impl<'a> Landscape<'a> {
                     winter::draw(tile, surface, x, y, edges);
                 }
             }
+        }
+        if let Some(route) = self.portage {
+            portage::expose(tile, surface, stand, x, y, route.thaw(x, y));
         }
         tile.palette = self.light.illuminate(tile.palette);
         true

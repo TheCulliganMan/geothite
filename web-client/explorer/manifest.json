@@ -981,6 +981,12 @@
           "y": 28
         },
         {
+          "dir": "west",
+          "to": "route-13",
+          "x": 0,
+          "y": 56
+        },
+        {
           "dir": "east",
           "to": "marais-cedar-approach",
           "x": 63,
@@ -991,6 +997,11 @@
       "height": 64,
       "id": "route-12",
       "landmarks": [
+        {
+          "name": "Survey and Ely trail fork",
+          "x": 47,
+          "y": 55
+        },
         {
           "name": "Loons Lake",
           "x": 49,
@@ -1052,6 +1063,12 @@
           "y": 0
         },
         {
+          "dir": "east",
+          "to": "route-12",
+          "x": 63,
+          "y": 4
+        },
+        {
           "dir": "south",
           "to": "ely",
           "x": 34,
@@ -1062,6 +1079,16 @@
       "height": 128,
       "id": "route-13",
       "landmarks": [
+        {
+          "name": "Boundary Waters Visitor Center",
+          "x": 27,
+          "y": 113
+        },
+        {
+          "name": "Gunflint portage",
+          "x": 34,
+          "y": 6
+        },
         {
           "name": "Grass Saddle",
           "x": 18,
@@ -1107,7 +1134,7 @@
           "y": 96
         }
       ],
-      "subtitle": "League Approach",
+      "subtitle": "Boundary Waters and Ely",
       "url": "/explorer/#map=route-13",
       "width": 64
     },

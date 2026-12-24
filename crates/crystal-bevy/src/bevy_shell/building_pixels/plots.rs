@@ -130,7 +130,7 @@ fn purpose(target: &str) -> Kind {
         Beacon
     } else if target.contains("MOTHLIGHT") {
         Mothlight
-    } else if has(&["RANGER_STATION", "FIELD_STATION"]) {
+    } else if has(&["RANGER_STATION", "FIELD_STATION"]) || target == "MN_BOUNDARY_VISITOR_CENTER" {
         Lodge
     } else if has(&["STATION", "DEPOT", "DISPATCH_OFFICE"]) {
         Station
@@ -219,6 +219,7 @@ fn purpose(target: &str) -> Kind {
 // Joined row houses, stepped hillside blocks and back-to-back roofs touch.
 fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
     match (map, door) {
+        ("MnR13C00R02", (27, 17)) => (5, 12, 8),
         ("MnBemidji", (10, 9))
         | ("MnBrainerd", (12, 35))
         | (
@@ -350,7 +351,11 @@ pub(super) fn build(
         let cells = tileset_collision_tokens(tileset, get(x, y)?)?;
         Some(cells.get((y % 2 * 2 + x % 2) as usize)?.as_str())
     };
-    let snow = seasonal_palette::is_winter(&tileset.tileset_id);
+    let snow = seasonal_palette::is_winter(&tileset.tileset_id)
+        && !matches!(
+            seasonal_palette::Portage::for_map(id, &tileset.tileset_id),
+            Some(seasonal_palette::Portage::Lowlands)
+        );
     let mut plots = Vec::new();
     for warp in &map.events.warps {
         let x = i32::from(warp.x);

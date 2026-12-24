@@ -102,8 +102,8 @@ pub(super) fn entrances(source: &ResolvedRenderSource<'_>) -> Vec<Mouth> {
         {
             continue;
         }
-        let ice =
-            seasonal_palette::is_winter(bank) || warp.target_map_constant == "MN_VOYAGEURS_ICE_1F";
+        let ice = seasonal_palette::snow_at(&source.map.map_name, bank, x, y)
+            || warp.target_map_constant == "MN_VOYAGEURS_ICE_1F";
         let (rock, cap) = if ice {
             (
                 [

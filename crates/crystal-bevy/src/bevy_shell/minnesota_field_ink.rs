@@ -49,11 +49,19 @@ type Color = [u8; 3];
 
 /// Shore fragments share the snow shelf's clock lighting. Thaw maps
 /// retain the exposed stone from their own sheet.
-pub(super) fn winter_rock(bank: &str, time: &str) -> Option<Palette> {
+pub(super) fn winter_rock(
+    source: &ResolvedRenderSource<'_>,
+    x: i32,
+    y: i32,
+) -> Option<(Palette, bool)> {
+    let bank = source.tileset.tileset_id.as_str();
     if !seasonal_palette::is_winter(bank) || bank.ends_with("_thaw") {
         return None;
     }
-    Some(landscape::Light::for_time(time)?.illuminate(winter::ROCK))
+    let light = landscape::Light::for_time(&source.art_key.time_of_day)?;
+    let thaw = seasonal_palette::Portage::for_map(&source.map.map_name, bank)
+        .map_or(0, |route| route.thaw(x, y));
+    Some((light.illuminate(landscape::rock(thaw)), thaw < 16))
 }
 
 // These are the shared native RGB555 banks after expansion. Match whole
@@ -382,6 +390,9 @@ pub(super) fn sheet<'a>(
         layout,
     );
     classic.landscape = landscape::Landscape::new(source, tiles, layout);
+    if let Some(landscape) = &classic.landscape {
+        landscape.cabin_ground(&mut classic.tiles);
+    }
     classic.st_paul = st_paul::Streets::new(source);
     classic.fairgrounds = fairgrounds::Grounds::new(source);
     if source.map.map_name == "MnMankato"
