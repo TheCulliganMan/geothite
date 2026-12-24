@@ -34,6 +34,15 @@ impl GameDataSet {
                 [a, b] if a.species == "SODCALF" && b.species == "VANECHICK"
                     && a.level == 23 && b.level == 23
             ) => (Practice, &[12, 12]),
+            // The new trainers between Mankato and Minneapolis use
+            // ordinary turns, even with a high-level lead in the party.
+            "MN_R03_T06" => (Practice, &[10]),
+            "MN_R03_T07" => (Practice, &[10, 10]),
+            "MN_R03_T08" => (Practice, &[10, 11]),
+            "MN_R03_T09" => (Practice, &[11]),
+            "MN_R03_T10" => (Practice, &[11, 11]),
+            "MN_R03_T11" => (Practice, &[11, 12]),
+            "MN_R03_T12" => (Practice, &[12]),
             "MN_REED_RELAY" => (Practice, &[12, 13, 14]),
             "MN_ICE_CARGO_GUARD"
             | "MN_ICE_HQ_CARGO_MANIFEST"
@@ -117,6 +126,13 @@ impl GameDataSet {
             "MN_R10_T02" => (Final, &[32, 34]),
             "MN_R10_T04" => (Final, &[33, 35]),
             "MN_R10_T05" | "MN_R10_T06" => (Final, &[34, 35]),
+            // The optional woodland pair can use Duluth's full tactics.
+            // Keep the short roadside battles at the previous road's pace.
+            "MN_R10_T09" => (Regional, &[31, 32]),
+            "MN_R10_T10" => (Regional, &[32, 32]),
+            "MN_R10_T11" | "MN_R10_T12" | "MN_R10_T13" => (Regional, &[33]),
+            "MN_R10_T14" | "MN_R10_T16" => (Regional, &[34]),
+            "MN_R10_T15" => (Final, &[34, 35]),
             "MN_R11_T01" => (Final, &[37, 38]),
             "MN_R11_T02" => (Final, &[38, 38]),
             "MN_R11_T03" | "MN_R11_T04" | "MN_R11_T05" | "MN_R11_T06" => (Final, &[38, 39]),

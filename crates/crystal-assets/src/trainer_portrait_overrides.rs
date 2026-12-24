@@ -111,6 +111,36 @@ impl TrainerPortraitOverrides {
         catalog: &TrainerCatalog,
     ) -> Result<Self> {
         let mut bindings = Self::from_runtime_files(files, catalog)?;
+        // Road recruits arrive after the portrait manifest was authored.
+        // Share the Northstar class banks of the actors they train with.
+        for (id, source) in [
+            ("MN_R03_T05", "MN_R03_T04"),
+            ("MN_R03_T06", "MN_R02_T03"),
+            ("MN_R03_T07", "MN_R06_T01"),
+            ("MN_R03_T08", "MN_R03_T02"),
+            ("MN_R03_T09", "MN_R03_T01"),
+            ("MN_R03_T10", "MN_R05_T02"),
+            ("MN_R03_T11", "MN_R05_T01"),
+            ("MN_R03_T12", "MN_R02_T02"),
+            ("MN_R10_T07", "MN_R05_T04"),
+            ("MN_R10_T08", "MN_R05_T02"),
+            ("MN_R10_T09", "MN_R04_T02"),
+            ("MN_R10_T10", "MN_R06_T02"),
+            ("MN_R10_T11", "MN_R09_T05"),
+            ("MN_R10_T12", "MN_R09_T08"),
+            ("MN_R10_T13", "MN_R08_T02"),
+            ("MN_R10_T14", "MN_R11_T05"),
+            ("MN_R10_T15", "MN_R11_T02"),
+            ("MN_R10_T16", "MN_R08_T08"),
+        ] {
+            if let Some(entry) = bindings.trainers.get(source)
+                && entry.portrait.starts_with("mn_portrait_")
+                && catalog.get(id).is_some_and(|t| t.trainer_class == entry.trainer_class)
+            {
+                let portrait = entry.clone();
+                bindings.trainers.entry(id.to_owned()).or_insert(portrait);
+            }
+        }
         // Ryan joins the trainer catalog at load time, after pack publication.
         if catalog.get("MN_RYAN_FINAL").is_some_and(|trainer| {
             trainer.trainer_id == "MN_RYAN_FINAL" && trainer.trainer_class == "FISHER"

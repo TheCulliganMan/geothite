@@ -1551,6 +1551,96 @@
       "tile": [31, 45], "facing": "UP", "range": 3, "party": [["RONDIVE",41],["SILOHAWK",42]],
       "seen": ["Two dark specks.","Which dives first?"], "won": ["A dead heat!"],
       "lost": ["Saw that coming!"], "after": ["One chases fish.","One spots dinner."]
+    },
+    {
+      "map": "MnR03C00R01", "id": "MN_R03_T06", "template": "MN_R02_T03", "name": "RENA",
+      "tile": [16, 6], "facing": "DOWN", "range": 1, "party": [["VELVAWN",10]],
+      "seen": ["See those prints?","Tiny split hooves."], "won": ["Three more sets!"],
+      "lost": ["Light on our feet!"], "after": ["We take the bend","west for berries."]
+    },
+    {
+      "map": "MnR03C00R01", "id": "MN_R03_T07", "template": "MN_R06_T01", "name": "JED",
+      "tile": [7, 8], "facing": "RIGHT", "range": 2, "party": [["TESSLARV",10],["MAYQUIP",10]],
+      "seen": ["Hold my net for","a second?"], "won": ["You caught me!"],
+      "lost": ["No holes in it!"], "after": ["MAYQUIP hatched","in my lunch pail."]
+    },
+    {
+      "map": "MnR03C00R01", "id": "MN_R03_T08", "template": "MN_R03_T02", "name": "PETRA",
+      "tile": [24, 8], "facing": "UP", "range": 3, "party": [["CLINKLAW",10],["RICELING",11]],
+      "seen": ["Guess who cuts","my wild rice?"], "won": ["Those claws work","better on stems."],
+      "lost": ["Snip, snip!"], "after": ["I steer the canoe.","CLINKLAW trims."]
+    },
+    {
+      "map": "MnR03C00R00", "id": "MN_R03_T09", "template": "MN_R03_T01", "name": "BOYD",
+      "tile": [30, 34], "facing": "UP", "range": 2, "party": [["MUDNIP",11]],
+      "seen": ["My float went","under. So did I!"], "won": ["Still got my hat."],
+      "lost": ["That's a keeper!"], "after": ["The house up here","has a GOOD ROD."]
+    },
+    {
+      "map": "MnR03C00R00", "id": "MN_R03_T10", "template": "MN_R05_T02", "name": "SILVIE",
+      "tile": [5, 14], "facing": "UP", "range": 2, "party": [["HUSHBAT",11],["BURROWBILL",11]],
+      "seen": ["Two nests in one","bank. Hear them?"], "won": ["The bank went","quiet."],
+      "lost": ["A victory chorus!"], "after": ["BURROWBILL digs.","HUSHBAT moves in."]
+    },
+    {
+      "map": "MnR03C00R00", "id": "MN_R03_T11", "template": "MN_R05_T01", "name": "MARLOW",
+      "tile": [10, 39], "facing": "RIGHT", "range": 4, "party": [["SNUGSLUG",11],["HISSIP",12]],
+      "seen": ["Mind the slime on","my boot!"], "won": ["Lost my footing!"],
+      "lost": ["Still upright!"], "after": ["SNUGSLUG leaves a","silver trail back."]
+    },
+    {
+      "map": "MnR03C00R00", "id": "MN_R03_T12", "template": "MN_R02_T02", "name": "TUCK",
+      "tile": [18, 11], "facing": "UP", "range": 3, "party": [["BURRBUD",12]],
+      "seen": ["My sock's been","tugging at me."], "won": ["There you are!"],
+      "lost": ["It won't let go!"], "after": ["I took a burr off","my sock. It waved."]
+    },
+    {
+      "map": "MnR10C00R00", "id": "MN_R10_T09", "template": "MN_R04_T02", "name": "TIMO",
+      "tile": [14, 13], "facing": "UP", "range": 1, "party": [["CARTICK",31],["PELLETOR",32]],
+      "seen": ["Hear that rattle?","Race you to it!"], "won": ["Off the rails!"],
+      "lost": ["Still on track!"], "after": ["The rails are all","buried. CARTICK","can still find","every bend."]
+    },
+    {
+      "map": "MnR10C00R00", "id": "MN_R10_T10", "template": "MN_R06_T02", "name": "VERN",
+      "tile": [28, 16], "facing": "LEFT", "range": 2, "party": [["SINKNOOK",32],["BRACLAW",32]],
+      "seen": ["Hold it! Did that","ledge just sigh?"], "won": ["I need a breath."],
+      "lost": ["Good footing!"], "after": ["That's SINKNOOK.","I heard it once","the dripping","stopped."]
+    },
+    {
+      "map": "MnR10C00R00", "id": "MN_R10_T11", "template": "MN_R09_T05", "name": "ALVIN",
+      "tile": [14, 24], "facing": "RIGHT", "range": 2, "party": [["LATCHQUILL",33]],
+      "seen": ["See that ball of","quills up there?"], "won": ["Wide awake now!"],
+      "lost": ["Back to bed!"], "after": ["I camped below it","for three nights.","It never fell","out of that tree."]
+    },
+    {
+      "map": "MnR10C00R00", "id": "MN_R10_T12", "template": "MN_R09_T08", "name": "NITA",
+      "tile": [31, 33], "facing": "RIGHT", "range": 2, "party": [["SHEDSTAG",33]],
+      "seen": ["Follow the white","tail! Hurry!"], "won": ["Lost the trail."],
+      "lost": ["There you are!"], "after": ["SHEDSTAG led two","lost fawns home.","I tagged along.","I was lost too."]
+    },
+    {
+      "map": "MnR10C00R00", "id": "MN_R10_T13", "template": "MN_R08_T02", "name": "MYRA",
+      "tile": [32, 20], "facing": "DOWN", "range": 2, "party": [["RILLBOW",33]],
+      "seen": ["Bet my fish can","clear that ledge!"], "won": ["Just short!"],
+      "lost": ["Over by a fin!"], "after": ["Watch it curl its","fins like a bow.","Then, twang!"]
+    },
+    {
+      "map": "MnR10C01R00", "id": "MN_R10_T14", "template": "MN_R11_T05", "name": "MERLE",
+      "tile": [6, 26], "facing": "UP", "range": 2, "party": [["BARBELISK",34]],
+      "seen": ["Want to see my","chart of the bay?"], "won": ["Ran aground!"],
+      "lost": ["Smooth sailing!"], "after": ["Run a finger down","its armor. See?","There's a channel","under that sand."]
+    },
+    {
+      "map": "MnR10C01R00", "id": "MN_R10_T15", "template": "MN_R11_T02", "name": "MINA",
+      "tile": [19, 8], "facing": "RIGHT", "range": 2, "party": [["SQUALLFIN",34],["INVERVEIL",35]],
+      "seen": ["See that shadow?","How big is it?"], "won": ["You saw through!"],
+      "lost": ["It fooled you!"], "after": ["A ship turned to","avoid INVERVEIL.","Up close it fits","in my tent."]
+    },
+    {
+      "map": "MnR10C01R00", "id": "MN_R10_T16", "template": "MN_R08_T08", "name": "JORI",
+      "tile": [28, 23], "facing": "DOWN", "range": 2, "party": [["LATCHUSK",34]],
+      "seen": ["A key that swims!","Take a look!"], "won": ["Wide open!"],
+      "lost": ["Locked tight!"], "after": ["LATCHUSK found a","gap in the ice.","It came up in my","fishing hole!"]
     }
   ],
   "city_invitations": {

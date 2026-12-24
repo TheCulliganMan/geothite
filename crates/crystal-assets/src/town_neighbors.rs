@@ -63,6 +63,14 @@ fn new_post(map: &str, id: &str) -> bool {
     id.starts_with("MN_NEIGHBOR_")
         || hours::mask(id) != -1
         || id.starts_with("MN_TRADE_")
+        || crate::route_training::river_valley::new_post(map, id)
+        || matches!(
+            (map, id),
+            (
+                "MnR10C00R00",
+                "MN_R10_T09" | "MN_R10_T10" | "MN_R10_T11" | "MN_R10_T12" | "MN_R10_T13"
+            ) | ("MnR10C01R00", "MN_R10_T14" | "MN_R10_T15" | "MN_R10_T16")
+        )
         || super::neighborhood_homes::is_street_neighbor(map, id)
         || (map.starts_with("MnDuluth") && super::duluth_neighborhoods::is_neighbor(id))
 }
