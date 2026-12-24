@@ -1,13 +1,14 @@
 //! Explicit pre-chapter saves. Walk, talk, battle, use the decks and take
 //! the pilot's return ride entirely through production controller input.
 use anyhow::Result;
-use crystal_core::input::GameButton::{Down, Left, Up};
-use crystal_core::models::{Dv, LearnedMove};
+use crystal_core::input::GameButton::{A, Down, Left, Up};
+use crystal_core::models::Dv;
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{RuntimeBadgeRegion, VisibleShellController, mark_runtime_snapshot_dirty};
+use super::minnesota_gyms::northstar_arc_campaign::switch_lead;
 use super::northstar_ice_lair::{choice, event, page, path, save, talk, walk};
-use super::winona::{at, finish, travel};
+use super::winona::{at, finish, press, travel};
 use super::{interior_life, minneapolis, rochester_earned};
 
 const DEPOT: &str = "MnStPaulUnionDepot";
@@ -41,29 +42,31 @@ fn prior(c: &mut VisibleShellController, r: &CrystalRuntime, map: &str, n: usize
     ] {
         state.flags.set_event_flag(flag, true)?;
     }
-    // This fixture crosses four consecutive fights without a clinic stop.
-    // Give each partner enough PP for the whole trip. The crew fixture
-    // separately covers a loss, recovery and retry with a low-level partner.
-    let water_moves = ["SURF", "STRENGTH", "HEADBUTT", "CUT"];
-    for (id, attacks) in [
-        ("BOREALYNX", ["FLAMETHROWER", "ICE_BEAM", "HEADBUTT", "SWIFT"]),
-        ("PORTABEAU", water_moves),
-        ("VOYAGEAR", water_moves),
+    // Use the sixth badge's grass starter and level range. Round out
+    // Nibbin and Bristub with Route 3's Mudnip and Route 6's Pitchwick.
+    // Use the pack's level moves without supplying TMs, held items or stat XP.
+    for (species, level) in [
+        ("SLIPPERINA", 34),
+        ("CACHEEK", 33),
+        ("BANKMAW", 32),
+        ("PITCHWICK", 33),
+        ("LATCHQUILL", 32),
     ] {
-        let mut partner = r.data().create_pokemon(id, 80, Dv::default())?;
-        partner.moves = attacks
-            .into_iter()
-            .map(|name| {
-                assert!(partner.species.tmhm_learnset.iter().any(|m| m == name));
-                LearnedMove {
-                    name: name.into(),
-                    current_pp: r.data().moves[name].pp,
-                    pp_ups: 0,
-                }
-            })
-            .collect();
+        let partner = r
+            .data()
+            .create_pokemon(species, level, Dv::from_non_hp(8, 8, 8, 8))?;
+        if map == "MnBrainerdGym" {
+            let moves: Vec<_> = partner.moves.iter().map(|m| m.name.as_str()).collect();
+            eprintln!("Lake party {species} L{level} {moves:?}");
+        }
         assert!(state.storage.party.add_pokemon(partner));
     }
+    assert!(
+        state
+            .bag
+            .add_item(&r.data().items["SUPER_POTION"], 4)
+            .expect("four ordinary Super Potions")
+    );
     state.sync_party_from_storage();
     let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
     r.data()
@@ -81,6 +84,28 @@ fn shot(mut c: VisibleShellController, name: &str) -> Result<VisibleShellControl
 
 fn check_concourse(c: &VisibleShellController, taken: bool) {
     let world = c.shell.shell.session().overworld();
+    let courier = world
+        .objects
+        .iter()
+        .find(|actor| actor.script == "MN_ST_PAUL_DEPOT_COURIER")
+        .expect("depot courier");
+    let field = super::super::northstar_models::field(
+        &c.shell.runtime,
+        DEPOT,
+        courier,
+        &courier.sprite,
+        &courier
+            .sprite
+            .trim_start_matches("SPRITE_")
+            .to_ascii_lowercase(),
+        &Default::default(),
+        &Default::default(),
+    );
+    assert_eq!(field.model, "mn_portrait_lode");
+    assert_eq!(
+        field.design.map(|design| design.source),
+        Some("mn_portrait_lode")
+    );
     for (actor, normal, emergency) in [
         ("MN_NSTP_MINA", (18, 16), (5, 13)),
         ("MN_ST_PAUL_DEPOT_CLERK", (7, 13), (14, 17)),
@@ -114,11 +139,38 @@ fn check_concourse(c: &VisibleShellController, taken: bool) {
     }
 }
 
-fn beat(c: &mut VisibleShellController, r: &CrystalRuntime, id: &str, won: &str) {
+fn attempt(c: &mut VisibleShellController, r: &CrystalRuntime, id: &str, won: &str) -> bool {
+    let start = c.shell.deterministic_battle_actions.len();
     talk(c, Up);
-    assert!(rochester_earned::try_battle(c, r, id, won), "{id}");
+    let success = rochester_earned::try_battle(c, r, id, won);
+    let turns: Vec<_> = c
+        .shell
+        .deterministic_battle_actions
+        .iter()
+        .skip(start)
+        .map(|frame| frame.action())
+        .collect();
+    let state = c.shell.shell.session().state();
+    let party: Vec<_> = state
+        .storage
+        .party
+        .pokemon
+        .iter()
+        .flatten()
+        .map(|p| (&p.species.id, p.level, p.hp, p.max_hp))
+        .collect();
+    let potions = state.bag.quantity(&r.data().items["SUPER_POTION"]);
+    eprintln!(
+        "Lake battle {id} won={success} turns={} left={potions} {party:?} {turns:?}",
+        turns.len()
+    );
     finish(c);
-    assert!(event(c, won));
+    assert_eq!(event(c, won), success);
+    success
+}
+
+fn beat(c: &mut VisibleShellController, r: &CrystalRuntime, id: &str, won: &str) {
+    assert!(attempt(c, r, id, won), "{id}");
 }
 
 #[test]
@@ -232,6 +284,94 @@ fn ice_broadcast_native_room_views() -> Result<()> {
 }
 
 #[test]
+#[ignore = "requires Basin"]
+fn ice_broadcast_dig_finishes_before_the_pack_reopens() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let mut c = interior_life::fixture(&root, &r, STUDIO, (5, 9));
+    prior(&mut c, &r, STUDIO, 6)?;
+    let state = c.shell.shell.session_mut().state_mut();
+    // Poison damage ends turn one on an animation instead of a text page.
+    state.storage.party.pokemon[1]
+        .as_mut()
+        .expect("Cacheek")
+        .status = Some(r.data().step_event_rules.poison_status.clone());
+    state.sync_party_from_storage();
+    state.flags.set_event_flag(GUARD, true)?;
+    state
+        .flags
+        .set_event_flag("EVENT_MN_RADIO_ICE_ALERT", true)?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    switch_lead(&mut c, 1);
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioTOVASeenText");
+    for _ in 0..128 {
+        if c.shell.battle_move_cursor.is_some() {
+            break;
+        }
+        press(&mut c, A);
+    }
+    let slot = c
+        .shell
+        .battle_move_cursor
+        .as_ref()
+        .expect("move list")
+        .option_index;
+    let before = c.snapshot()?.battle.expect("Tova");
+    assert_eq!(before.player_moves[slot].name, "DIG");
+    let pp = before.player_moves[slot].current_pp;
+    press(&mut c, A);
+    assert!(
+        c.shell
+            .visible_move_animations
+            .back()
+            .is_some_and(|animation| animation.move_id == "BattleAnim_Psn")
+    );
+    assert!(
+        c.snapshot()?
+            .battle
+            .expect("underground")
+            .commands
+            .player_turn_automatic
+    );
+    for _ in 0..128 {
+        if c.shell.battle_messages.is_empty() {
+            break;
+        }
+        press(&mut c, A);
+    }
+    let after = c.snapshot()?.battle.expect("Tova after Dig");
+    assert!(c.shell.battle_messages.is_empty());
+    assert!(
+        !after.commands.player_turn_automatic,
+        "Pack exposed during Dig"
+    );
+    assert!(!after.player_semi_invulnerable);
+    assert_eq!(c.shell.deterministic_battle_actions.len(), 2);
+    assert_eq!(after.player_moves[slot].current_pp, pp - 1);
+    let state = c.shell.shell.session().state();
+    assert_eq!(state.bag.quantity(&r.data().items["SUPER_POTION"]), 4);
+    Ok(())
+}
+
+fn visit_clinic(
+    mut c: VisibleShellController,
+    r: &CrystalRuntime,
+    name: &str,
+) -> Result<VisibleShellController> {
+    walk(&mut c, r, (13, 42));
+    interior_life::walk(&mut c, r, (13, 41));
+    assert_eq!(c.snapshot()?.overworld.map_name, "MnStPaulPokecenter1F");
+    rochester_earned::heal_party(&mut c, r);
+    eprintln!("Lake clinic {name} restored HP, PP and status");
+    c = shot(c, name)?;
+    interior_life::walk(&mut c, r, (3, 7));
+    at(&mut c, "MnStPaul", (13, 42));
+    walk(&mut c, r, (8, 9));
+    travel(&mut c, Up, DEPOT, (15, 21));
+    Ok(c)
+}
+
+#[test]
 #[ignore = "requires Basin and private native scene directory"]
 fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     let (root, r, _) = interior_life::load();
@@ -253,7 +393,7 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     choice(&mut c, true);
     finish(&mut c);
     at(&mut c, "MnStPaul", (8, 9));
-    travel(&mut c, Up, DEPOT, (15, 21));
+    c = visit_clinic(c, &r, "clinic")?;
     check_concourse(&c, true);
     c = shot(c, "arrival")?;
     walk(&mut c, &r, (17, 19));
@@ -285,6 +425,7 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     walk(&mut c, &r, (9, 13));
     assert!(path(&mut c, &r, (3, 4)).is_none());
     c = shot(c, "line-room")?;
+    switch_lead(&mut c, 3); // Pitchwick's Fire attacks cover both bugs.
     beat(&mut c, &r, "MN_RADIO_DAX", GUARD);
     assert!(path(&mut c, &r, (15, 4)).is_none());
     walk(&mut c, &r, (15, 10));
@@ -301,6 +442,7 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_RADIO_ICE_FIRST"));
     walk(&mut c, &r, (5, 9));
+    switch_lead(&mut c, 1); // Cacheek is immune to Psychic and Electric.
     beat(&mut c, &r, "MN_RADIO_TOVA", TECH);
     walk(&mut c, &r, (9, 6));
     c = shot(c, "studio")?;
@@ -328,6 +470,16 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     c = shot(c, "recorded")?;
     walk(&mut c, &r, (3, 10));
     travel(&mut c, Down, LINE, (3, 4));
+    // Walk back to the clinic before Bell. The solved boards and shortcut
+    // must survive leaving the station and returning through the public hall.
+    walk(&mut c, &r, (9, 14));
+    travel(&mut c, Down, DEPOT, (4, 12));
+    walk(&mut c, &r, (15, 22));
+    travel(&mut c, Down, "MnStPaul", (8, 8));
+    c = visit_clinic(c, &r, "clinic-bell")?;
+    walk(&mut c, &r, (4, 12));
+    travel(&mut c, Up, LINE, (9, 14));
+    assert!(event(&c, GUARD) && event(&c, TECH) && event(&c, FEED));
     walk(&mut c, &r, (15, 4));
     c = shot(c, "shortcut")?;
     travel(&mut c, Up, AIR, (9, 12));
@@ -338,7 +490,24 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     assert!(!event(&c, CLEAR));
     walk(&mut c, &r, (9, 8));
     c = shot(c, "bell")?;
-    beat(&mut c, &r, "MN_RADIO_BELL", "EVENT_MN_RADIO_ICE_BELL");
+    // Bankmaw covers Splitbeam and can keep attacking when Bell switches.
+    switch_lead(&mut c, 2);
+    let boss = "EVENT_MN_RADIO_ICE_BELL";
+    if !attempt(&mut c, &r, "MN_RADIO_BELL", boss) {
+        assert!(!event(&c, CLEAR) && event(&c, FEED));
+        c = save(&mut c, &root, &r, "bell-retry");
+        at(&mut c, "MnStPaulPokecenter1F", (3, 5));
+        interior_life::walk(&mut c, &r, (3, 7));
+        walk(&mut c, &r, (8, 9));
+        travel(&mut c, Up, DEPOT, (15, 21));
+        walk(&mut c, &r, (4, 12));
+        travel(&mut c, Up, LINE, (9, 14));
+        walk(&mut c, &r, (15, 4));
+        travel(&mut c, Up, AIR, (9, 12));
+        walk(&mut c, &r, (9, 8));
+        switch_lead(&mut c, 4); // Latchquill resists the opener's Normal moves.
+        beat(&mut c, &r, "MN_RADIO_BELL", boss);
+    }
     c = save(&mut c, &root, &r, "bell");
     walk(&mut c, &r, (9, 6));
     talk(&mut c, Up);
