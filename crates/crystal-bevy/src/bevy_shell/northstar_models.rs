@@ -53,13 +53,15 @@ fn field_portrait(portrait: &str) -> &str {
     }
 }
 
-// Older editions still use shared field sheets. Follow the same compiled
-// requests and two story bindings as northstar_trainers_revision::bind_fields.
+// Older editions still use shared field sheets. Some story actors start
+// battles in a separate script, so their object has no direct request.
 fn legacy_trainer(runtime: &CrystalRuntime, map: &str, script: &str) -> Option<String> {
     let room = runtime.data().maps.get(map)?;
     let id = match (map, script) {
         ("MnLeagueChampion", "MnLeagueChampionChallenge") => "MN_CHAMPION",
         ("MnBoundaryIntake", "MN_VERDIGRIM_FOREMAN") => "MN_LODE_FOREMAN",
+        // The radio alert routes the original fight through the OffAir script.
+        ("MnStPaulUnionDepot", "MN_ST_PAUL_DEPOT_COURIER") => "MN_LODE_COURIER",
         _ => {
             let request = room.trainer_scripts.get(script).or_else(|| {
                 room.scripted_trainer_battles

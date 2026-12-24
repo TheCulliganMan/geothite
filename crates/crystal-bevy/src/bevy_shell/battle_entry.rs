@@ -758,10 +758,38 @@ fn advance_visible_move_animation(runtime_shell: &mut BevyRuntimeShell) -> Resul
                 }
             }
         }
+        // A final status animation (e.g. poison during Dig) takes over
+        // from the text handler. Resume the move before reopening Pack.
+        if runtime_shell.battle_messages.is_empty()
+            && runtime_shell.visible_move_animations.is_empty()
+            && !runtime_shell.shell.session().state().is_double_battle()
+            && resume_visible_automatic_turn(runtime_shell)?
+        {
+            return Ok(());
+        }
         begin_visible_switch_page(runtime_shell);
     }
     mark_runtime_presentation_dirty(runtime_shell);
     Ok(())
+}
+
+fn resume_visible_automatic_turn(runtime_shell: &mut BevyRuntimeShell) -> Result<bool> {
+    let slot = runtime_shell
+        .shell
+        .snapshot()?
+        .battle
+        .as_ref()
+        .filter(|battle| battle.commands.player_turn_automatic && battle.enemy_pokemon.hp > 0)
+        .and_then(|battle| battle.commands.player_move_slots.first().copied());
+    let Some(slot) = slot else {
+        return Ok(false);
+    };
+    // The core replaces this input slot with the retained move or
+    // recharge before applying any effects or spending PP.
+    runtime_shell.battle_message_scene = None;
+    mark_runtime_snapshot_dirty(runtime_shell);
+    resolve_visible_battle_move(runtime_shell, slot)?;
+    Ok(true)
 }
 
 fn visible_move_animation_user_species(

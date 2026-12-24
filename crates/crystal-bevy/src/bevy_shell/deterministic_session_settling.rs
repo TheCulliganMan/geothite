@@ -956,21 +956,8 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
                 runtime_shell.battle_message_scene = None;
                 return settle_visible_battle_after_action(runtime_shell);
             }
-            let automatic_move_slot = runtime_shell
-                .shell
-                .snapshot()?
-                .battle
-                .as_ref()
-                .filter(|battle| battle.commands.player_turn_automatic && battle.enemy_pokemon.hp > 0)
-                .and_then(|battle| battle.commands.player_move_slots.first().copied());
-            if let Some(slot) = automatic_move_slot {
-                // Recharge and locked multi-turn moves resume immediately
-                // after the preceding text. The selected slot is only a
-                // structurally valid input; core replaces it with the exact
-                // retained move before PP/effect resolution.
-                runtime_shell.battle_message_scene = None;
-                mark_runtime_snapshot_dirty(runtime_shell);
-                return resolve_visible_battle_move(runtime_shell, slot);
+            if resume_visible_automatic_turn(runtime_shell)? {
+                return Ok(());
             }
             let terminal_scene = runtime_shell.battle_message_scene.is_some()
                 && runtime_shell
