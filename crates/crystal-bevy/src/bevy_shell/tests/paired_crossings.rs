@@ -1,6 +1,38 @@
 use super::{badge_trails::load, interior_life::fixture_at_tile};
 
 #[test]
+#[ignore = "requires the Snelling Avenue Fair pack in MN_BADGE_TRAILS_PACK"]
+fn route_five_and_the_fair_have_no_crossing_through_the_trees() {
+    use crystal_core::input::GameButton::{Left, Right};
+
+    use super::interior_life::fixture;
+    use super::winona::{at, press, travel};
+
+    let (root, runtime) = load();
+    for lane in 0..2 {
+        let road = "MnR05C00R02";
+        let fair = "MnStateFairgrounds";
+        let mut c = fixture(&root, &runtime, road, (18, 8 + lane));
+        // Hold west long enough to cross the entire former approach.
+        for _ in 0..24 {
+            press(&mut c, Left);
+            let world = c.snapshot().expect("Route 5 clearing").overworld;
+            assert_eq!(world.map_name, road);
+            assert!((16..=18).contains(&world.tile.x));
+            assert_eq!(world.tile.y, 8 + lane);
+        }
+        travel(&mut c, Right, road, (19, 8 + lane));
+
+        let mut c = fixture(&root, &runtime, fair, (93, 64 + lane));
+        for _ in 0..4 {
+            press(&mut c, Right);
+            at(&mut c, fair, (93, 64 + lane));
+        }
+        travel(&mut c, Left, fair, (92, 64 + lane));
+    }
+}
+
+#[test]
 #[ignore = "requires the paired Headwaters pack in MN_BADGE_TRAILS_PACK"]
 fn paired_gate_and_park_crossings() {
     use crystal_core::input::GameButton::{Down, Left, Right, Up};

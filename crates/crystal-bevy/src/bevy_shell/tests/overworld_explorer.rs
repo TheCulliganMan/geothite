@@ -281,6 +281,34 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
     }
     for view in entries.iter_mut() {
         let id = view["id"].as_str().context("view")?.to_owned();
+        // Gate 5 has two distinct arrival squares. Publish the same numbered
+        // warp targets the engine uses, so each pin focuses its own landing.
+        let fair_gate = match id.as_str() {
+            "st-paul" => Some(("MnStPaul", "MnStateFairgrounds", "north", "Fairgrounds")),
+            "fairgrounds" => Some(("MnStateFairgrounds", "MnStPaul", "south", "St. Paul")),
+            _ => None,
+        };
+        if let Some((source, target, direction, destination)) = fair_gate {
+            let (to, left, top) = &views[target];
+            let (_, x, y) = &views[source];
+            let room = &data.maps[target];
+            let exits = view["exits"].as_array_mut().context("Gate 5 exits")?;
+            exits.retain(|e| e["to"] != to.as_str());
+            for warp in &data.maps[source].events.warps {
+                if room.attributes.map_constant.as_deref() != Some(warp.target_map_constant.as_str()) {
+                    continue;
+                }
+                let index = usize::try_from(warp.target_warp_id)?
+                    .checked_sub(1)
+                    .context("Gate 5 destination is one-based")?;
+                let landing = room.events.warps.get(index).context("Gate 5 landing")?;
+                exits.push(json!({
+                    "name":format!("Gate 5 · {destination}"), "dir":direction, "to":to,
+                    "x":x + u64::from(warp.x), "y":y + u64::from(warp.y),
+                    "toX":left + u64::from(landing.x), "toY":top + u64::from(landing.y)
+                }));
+            }
+        }
         if id == "mankato" {
             let landmarks = view["landmarks"].as_array_mut().context("Mankato landmarks")?;
             // A full export discovers the homes and every reciprocal door below.

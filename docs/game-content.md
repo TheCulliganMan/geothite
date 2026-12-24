@@ -1045,9 +1045,9 @@ species can learn them.
 
 ## Northstar Afterglow
 
-Walk north through **Gate 5** in St. Paul's Fair Annex. From Minneapolis,
-take Route 5 north, then turn west at the woodland fork for the East Gate.
-Both gates open onto the same plaza. Look for red checks at the Midway,
+From Route 5, head south into Minneapolis and follow Route 4 east to
+St. Paul. Walk north on Snelling Avenue through **Gate 5** in the Fair
+Annex. Both lanes lead to the southeast plaza. Look for red checks at the Midway,
 warm brick along Food Row, wooden boards at the Barn and blue diamonds
 around Dairy. The compass arrows are part of the pavement. Walk right over
 them. Follow the lane west of the Grandstand into **Star Garden**, or
@@ -1142,8 +1142,9 @@ done
 
 ## Northstar Grandstand
 
-The State Fair has two exits on the southeast plaza. Walk south through
-Gate 5 to the St. Paul Fair Annex or east to Route 5.
+To leave the State Fair, follow the brick avenue east to the southeast
+plaza. Turn south at the directory and walk through either lane of
+Gate 5 to return to the St. Paul Fair Annex.
 At the fair, **Start → Journal** opens your Fair Passport. Left and
 Right still reach the usual pages.
 

@@ -10,9 +10,12 @@ road displays its destination, and the terminal map lists both endpoints.
 State Fair follows St Paul in the Pokégear's ALL and PLACES lists. The
 fairgrounds, barn, dairy and grandstand share one marker and travel pin.
 St Paul and Route 4 keep separate markers even though all three stops use the
-same caught-location ID. The walking guide draws the north gate from St Paul
-and the west entrance from Route 5 when the loaded maps have the corresponding
-return links. A marker shows where to walk. It grants no badge or Fly access.
+same caught-location ID. The walking guide draws Gate 5 on Snelling when
+the loaded maps link St Paul and the Fair in both directions. From Route 5,
+head south to Minneapolis, east on Route 4 to St Paul, then north to Gate 5.
+For older packs without Gate 5, the Pokégear and Dex use the Route 5 bend
+only if both maps still contain the crossing. A marker shows where to walk.
+It grants no badge or Fly access.
 
 The Pokégear card uses `northstar_gear_art.rs` for its terrain, connections,
 gate icon and selection brackets. The standalone Town Map is authored in

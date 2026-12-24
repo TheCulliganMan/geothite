@@ -30,6 +30,7 @@ fn city_consent_and_fair_lanes() -> Result<()> {
     .map(|map| (map, data.maps[map].objects.clone()));
     let josie = data.maps["MnDuluth"].scripted_trainer_battles.clone();
     data.materialize_minnesota_talk()?;
+    data.materialize_st_paul_fair_gate()?;
     for (map, actors) in unchanged {
         assert_eq!(actors, data.maps[map].objects, "{map}");
     }
@@ -192,8 +193,8 @@ fn city_consent_and_fair_lanes() -> Result<()> {
         let session = data.overworld_session(FAIR, TilePosition::new(x, y), 0)?;
         Ok(data.check_trainer_sight_after_step(&state, &session)?.map(|hit| hit.script))
     };
-    for y in [64, 65] {
-        for x in 90..=95 {
+    for y in 64..=69 {
+        for x in 92..=93 {
             assert!(sight(x, y)?.is_none(), "unsafe Fair arrival at {x},{y}");
         }
     }

@@ -4582,6 +4582,7 @@ impl CrystalRuntime {
         self.data().restore_mankato_valley_landing(&mut state);
         self.data().restore_neighborhood_landing(&mut state);
         self.data().restore_st_paul_fair_gate(&mut state);
+        crate::save_compatibility::restore_fair_approach(self.data(), &mut state)?;
         league_lobby_save::restore(self.data(), &mut state)?;
         outdoor_mods::restore_posts(self.data(), &mut state);
         self.data().restore_town_neighbors(&mut state);

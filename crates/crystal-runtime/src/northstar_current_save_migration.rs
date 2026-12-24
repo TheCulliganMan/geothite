@@ -2,10 +2,68 @@
 use anyhow::{Context, Result};
 use crystal_assets::GameDataSet;
 use crystal_core::state::{GameState, OverworldMemory, ScriptControlRuntimeKind};
-use crystal_core::world::collision::PlayerTraversalState;
+use crystal_core::systems::fair_food::FAIR_MAP;
+use crystal_core::world::collision::{self, PlayerTraversalState, Terrain};
+use crystal_core::world::map::TilePosition;
 use crystal_core::world::session::object_tile_position_checked;
 
 use super::northstar_treasure_save_migration::landing;
+
+// The old two-lane crossing and Gate 5 share a save identity. Stay on the
+// player's side of the former boundary, on the same row wherever possible.
+pub(crate) fn restore_fair_approach(data: &GameDataSet, state: &mut GameState) -> Result<()> {
+    let Some((map, saved, _, mode)) = state.overworld.snapshot_identity() else {
+        return Ok(());
+    };
+    let x = match (map, saved.x, saved.y) {
+        ("MnR05C00R02", 0..=15, 8..=9) => 18,
+        (FAIR_MAP, 94..=95, 64..=65) => 93,
+        _ => return Ok(()),
+    };
+    if mode.traversal_state() != PlayerTraversalState::Walk || data.fair_gate_landing().is_none() {
+        return Ok(());
+    }
+
+    let mut room = data.overworld_session_for_traversal_with_state(
+        map,
+        TilePosition::new(x, saved.y),
+        state.frame_counter,
+        mode.traversal_state(),
+        Some(state),
+    )?;
+    if !collision::sample_collision(&room.map, &room.tileset, saved).is_some_and(|square| {
+        collision::describe_collision(square.permission).terrain == Terrain::Wall
+    }) {
+        return Ok(());
+    }
+
+    // From the westernmost pines the main road's actors were offscreen.
+    // Keep existing slots and populate the newly visible part of the map.
+    room.set_time(state.time.registers.hours, state.time.time_of_day);
+    room.sync_event_flag_memory(&state.flags);
+    data.apply_saved_overworld_overrides(&mut room, state)?;
+    room.finish_map_object_setup()?;
+    if room
+        .occupied_tiles_checked()?
+        .iter()
+        .any(|actor| actor.tile == room.player.tile)
+    {
+        room.player.tile = landing(&room, mode.traversal_state())?
+            .with_context(|| format!("no open square at the former fair crossing on {map}"))?;
+        room.finish_map_object_setup()?;
+    }
+    if let Some(memory) = state.map_object_overrides.get_mut(map) {
+        let roster = &mut memory.object_structs;
+        roster.structs = room.object_struct_roster_memory()?.structs;
+        roster.player_last_tile = None;
+        roster.player_last_tile_occupied_remaining_frames = 0;
+        roster.last_step_direction = None;
+    }
+    if let OverworldMemory::Active { tile, .. } = &mut state.overworld {
+        *tile = room.player.tile;
+    }
+    Ok(())
+}
 
 // The Craft House moved without a pack identity change. Resume on the sidewalk
 // directly south of its new footprint before checking the saved tile for walls.

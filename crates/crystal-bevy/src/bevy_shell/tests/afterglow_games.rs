@@ -53,10 +53,15 @@ fn open(c: &mut VisibleShellController) -> Result<()> {
         current(c).round,
         Round::Guide {
             here: (11, 17),
-            stop: if gate_five { 11 } else { 10 },
+            stop: if gate_five { 10 } else { 9 },
             gate_five,
         }
     );
+    if gate_five {
+        let lines = Section::Midway(current(c)).entry(&c.snapshot()?).lines();
+        assert!(lines.iter().any(|s| s == "GATE 5 92 / 70"));
+        assert!(lines.iter().any(|s| s == "SOUTH TO ST. PAUL"));
+    }
     check_frame(c, "guide")?;
     buttons(c, &[A, B]);
     assert_eq!(

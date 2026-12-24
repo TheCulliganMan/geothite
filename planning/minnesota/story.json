@@ -1634,6 +1634,9 @@
     }
   },
   "fair_gate_dialogue": {
+    "MnR05C00R02": {
+      "MN_R05_SOUTH_SIGNText": ["41aeb2d2cae317c14e6cdebf60c9a8f23bb73c2a27fd8e72f3bdf3e8ded42c48", [["ROUTE 5", "RIVER BLUFFS"], ["NORTH TO ST CLOUD"], ["SOUTH TO", "MINNEAPOLIS"]]]
+    },
     "MnStPaul": {
       "MN_ST_PAUL_SIGN_FAIRText": ["5af603dbb4fe1df78022cf01c92211e3497e5d8da0fd7e56f13851d037ba44ae", [["STATE FAIR GATE 5", "North to the fair."], ["QUIZ PAVILION", "Southwest in town."]]],
       "MN_ST_PAUL_FAIR_GUARD_WESTText": ["b64c12abb33310aedf1c972a4798224c6ca6cbe68067d42367c096116095a932", [["Here for the fair?", "Walk right in!"], ["You can smell the", "corn from my post."]]],
@@ -1644,7 +1647,12 @@
       "MnStPaulFairInfoHouseDisplayText": ["477b9858e47354df52e2de4a44ea9931835b8164aa794cc66baf09fa30aef15e", [["ST. PAUL", "FAIR ANNEX"], ["STATE FAIR", "GATE 5 northeast."], ["Quiz here in town."]]]
     },
     "MnStateFairgrounds": {
-      "MnFairGroundsMapText": ["e3a4d2073c724d1f4eeb04d39a9afd88d7c57bd2f050c4cc55c46c3da579b4d2", [["GATE 5", "South to ST. PAUL."], ["EAST GATE", "East to ROUTE 5."], ["Open your JOURNAL", "for a passport."], ["Northwest", "GRANDSTAND"], ["Quiz and ring toss"], ["Northeast", "Food pavilion"], ["Southwest", "BARN, prize desk"], ["Southeast", "DAIRY, first aid"]]]
+      "MnFairGroundsMapText": ["e3a4d2073c724d1f4eeb04d39a9afd88d7c57bd2f050c4cc55c46c3da579b4d2", [["GATE 5", "South to ST. PAUL."], ["Open your JOURNAL", "for a passport."], ["Northwest", "GRANDSTAND"], ["Quiz and ring toss"], ["Northeast", "Food pavilion"], ["Southwest", "BARN, prize desk"], ["Southeast", "DAIRY, first aid"]]],
+      "MnGrandGateText": ["022f47f5cf1cff19ae4158ef41f2822c5e75928a4d2b2f19a1b86b33bffbf178", [["That song reached", "GATE 5!"], ["Even the turnstile", "clicked in time."]]],
+      "MnGrandKidSoloText": ["d459013ebc8ec2e425873e41dfe33afa3ea0707bba2f5b1b7e7c68a8dabe6b42", [["My high note made", "it to GATE 5!"], ["I only meant to", "top Dad's hat."]]]
+    },
+    "MnFairGrandstand": {
+      "MnGrandSkyText": ["da25fd58d604825f812d7501ed5b75218c2516d14a319dccd2371c54deeaf0eb", [["Fireworks crackle", "over the crowd."], ["The girl lowers", "her red balloon."], ["From GATE 5,", "someone sings her"], ["note back."]]]
     }
   },
   "brainerd_neighborhood": {

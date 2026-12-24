@@ -210,10 +210,15 @@ signs before adding a resident or treating it as unused.
   8 grants one canoe, 9 handles failure and 10 explains launching. The
   indexed reward uses inventory for repeat dialogue. No separate reward
   flag is evident. Compare the previous room's instructions with this door.
-- **Where is the Fair?** From [St. Paul](https://geothite.ryanculligan.com/#maps?map=st-paul)
-  doors 80 and 82 at (28,1) and (29,1) reach (92,69) and (93,69) in the
-  Fairgrounds. Neither edge proves current admission. Check `dynamicExits`
-  before giving elevator directions in Minneapolis.
+- **Where is the Fair?** From [Route 5](https://geothite.ryanculligan.com/#maps?map=route-5)
+  walk south to Minneapolis and take Route 4 east to St. Paul. Walk north on
+  Snelling to [Gate 5](https://geothite.ryanculligan.com/#maps?map=st-paul&x=28.5&y=1.5&z=2).
+  Doors 80 and 82 at (28,1) and (29,1) reach (92,69) and (93,69) in the
+  [Fairgrounds](https://geothite.ryanculligan.com/#maps?map=fairgrounds&x=92.5&y=69.5&z=2).
+  Walk south from either landing to (92,70) or (93,70) to return to
+  (28,2) or (29,2) in St. Paul. Check the story flags for current admission.
+- **Where does the Minneapolis elevator stop?** Check `dynamicExits` before
+  giving directions to a specific floor.
 - **Who speaks too early?** Search a name, intersect with the earliest
   chapter, then trace the caller's incoming branches to the introduction
   flag. Require a reachable branch before reporting a spoiler. Follow each

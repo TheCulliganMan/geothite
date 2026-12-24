@@ -28,9 +28,9 @@
   "featured": [
     "st-paul",
     "fairgrounds",
-    "route-5",
+    "route-4",
     "minneapolis",
-    "route-4"
+    "route-5"
   ],
   "maps": [
     {
@@ -102,7 +102,7 @@
         "file": "st-paul-night.png",
         "sha256": "e54729dcaa48863557b8a99a5b4659f868f68de81a9525b5747011cd221ed2ea"
       },
-      "note": "Walk north to Gate 5 for the State Fair. The west road leads through Rose Walk to Minneapolis.",
+      "note": "Walk north on Snelling to Gate 5 for the State Fair. For St. Cloud, take Route 4 west through Rose Walk to Minneapolis, then Route 5 north.",
       "sections": [
         {
           "height": 68,
@@ -369,12 +369,6 @@
       },
       "exits": [
         {
-          "dir": "west",
-          "to": "fairgrounds",
-          "x": 0,
-          "y": 104
-        },
-        {
           "dir": "north",
           "to": "st-cloud",
           "x": 24,
@@ -406,11 +400,6 @@
       "id": "route-5",
       "landmarks": [
         {
-          "name": "Woodland fork sign",
-          "x": 24,
-          "y": 106
-        },
-        {
           "name": "Mississippi View",
           "x": 50,
           "y": 18
@@ -431,7 +420,7 @@
         "file": "route-5-night.png",
         "sha256": "8a47d73618b5a2f97a82d3f814811f1f1d972bc2056ccab0ffc44f6bbecd6160"
       },
-      "note": "At the southern fork, turn west to reach the East Gate of the Fairgrounds. The north road leads to St. Cloud.",
+      "note": "Follow the river north to St. Cloud or head south to Minneapolis. For the Fair, take Route 4 east from Minneapolis to St. Paul, then walk north on Snelling to Gate 5.",
       "route": 5,
       "sections": [
         {
@@ -2340,12 +2329,6 @@
       },
       "exits": [
         {
-          "dir": "east",
-          "to": "route-5",
-          "x": 95,
-          "y": 64
-        },
-        {
           "dir": "south",
           "to": "st-paul",
           "x": 92,
@@ -2387,7 +2370,7 @@
         "file": "fairgrounds-night.png",
         "sha256": "42453bfb2d7a653798a41acd5f87bdbc5b0bf4c0fd5c47b544a963777c880fb8"
       },
-      "note": "Gate 5 links the southeast plaza to St. Paul. The East Gate opens onto Route 5. Follow the ochre avenue west and turn north for the Grandstand.",
+      "note": "From Gate 5, follow the ochre avenue west and turn north for the Grandstand. To return to St. Paul, walk south through Gate 5 in the southeast plaza.",
       "sections": [
         {
           "height": 72,

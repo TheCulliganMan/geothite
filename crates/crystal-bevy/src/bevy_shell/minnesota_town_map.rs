@@ -1,7 +1,9 @@
 //! A one-screen Minnesota composition made exclusively from native Johto tiles.
 
-// A walking destination between the Route 5 bend and St Paul.
-pub(super) const STATE_FAIR: (i16, i16) = (84, 100);
+// Gate 5 is one tile north of St Paul.
+pub(super) const STATE_FAIR: (i16, i16) = (100, 100);
+// Older packs put the entrance one tile east of the Route 5 bend.
+pub(super) const ROUTE_5_FAIR: (i16, i16) = (84, 100);
 
 // Native LCD centers of each town tile. The Town Map and Fly selector project
 // their OAM coordinates onto these same positions.
@@ -194,7 +196,6 @@ pub(super) fn tilemap() -> Vec<u8> {
         tiles[y as usize / 8 * 20 + x as usize / 8] = 0x0a;
     }
     tiles[STATE_FAIR.1 as usize / 8 * 20 + STATE_FAIR.0 as usize / 8] = 0x0c;
-    tiles[12 * 20 + 11..=12 * 20 + 12].fill(0x1d);
     for (col, row) in [(11, 4), (15, 7), (11, 13)] {
         tiles[row * 20 + col] = 0x0c;
     }
@@ -262,6 +263,13 @@ mod tests {
         assert_eq!(tiles.len(), 20 * 18);
         assert!(tiles.iter().all(|tile| *tile < 0x30));
         let mut positions = std::collections::BTreeSet::new();
+        let (x, y) = super::STATE_FAIR;
+        assert_eq!(town_position("ST PAUL"), Some((x, y + 8)));
+        assert_eq!(tiles[y as usize / 8 * 20 + x as usize / 8], 0x0c);
+        positions.insert((x, y));
+        let (x, y) = super::ROUTE_5_FAIR;
+        assert_eq!(super::position("LANDMARK_MN_RIVER_BLUFFS", "", 0, 0), (x - 8, y));
+        assert!(positions.insert((x, y)));
         for &(name, x, y) in TOWNS {
             assert!((16..=143).contains(&x) && (32..=119).contains(&y), "{name}");
             assert!(positions.insert((x, y)), "overlapping town {name}");

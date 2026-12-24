@@ -44,13 +44,13 @@ const requirement = p => {
   return 'Field trainer';
 };
 
-// Gate 5 joins the Fair plaza. Take its East Gate for Route 5.
+// Return west on Route 4 for the road north. The Fair is a side trip from St. Paul.
 export const legs = [
   ['winona', 'route-1', 'rochester'],
   ['rochester', 'route-2', 'mankato'],
   ['mankato', 'route-3', 'minneapolis'],
   ['minneapolis', 'route-4', 'st-paul'],
-  ['st-paul', 'fairgrounds', 'route-5', 'st-cloud'],
+  ['st-paul', 'route-4', 'minneapolis', 'route-5', 'st-cloud'],
   ['st-cloud', 'route-6', 'brainerd'],
   ['brainerd', 'route-7', 'leech-lake', 'route-8', 'bemidji'],
   ['bemidji', 'route-9', 'grand-rapids', 'route-10', 'duluth'],

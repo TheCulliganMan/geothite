@@ -265,7 +265,19 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     }
     const fair=await view('fairgrounds');
     assert.ok(fair.trainers.some(t=>t.status==='field'));
-    assert.ok((await rows(fair.walking.paths)).some(p=>p.from==='st-paul' && p.to==='route-5' && p.minimum));
+    const route5=await view('route-5');
+    for(const [map,other] of [[fair,'route-5'],[route5,'fairgrounds']]) {
+      assert.ok(!map.nearby.some(n=>n.id===other));
+      assert.ok(!map.places.some(p=>p.to===other));
+      assert.ok(!(await rows(map.walking.paths)).some(p=>p.from===other||p.to===other));
+    }
+    assert.equal(fair.walking.outdoorPairs,0);
+    assert.ok(fair.nearby.some(n=>n.id==='st-paul' && n.inbound && n.outbound));
+    assert.ok((await rows(route5.walking.paths)).some(p=>p.from==='minneapolis' && p.to==='st-cloud' && p.direction==='outbound'));
+    const chapter5=await read(root.chapters[4].url);
+    assert.deepEqual(chapter5.itinerary.slice(0,2),['route-4','route-5']);
+    assert.ok(!chapter5.itinerary.includes('fairgrounds'));
+    assert.equal(changes.filter(c=>c.to==='route-4').length,1);
     const practice=(await read(root.routes[0].url)).practice;
     assert.equal(practice.outcomes.filter(o=>o.target===practice.ready).length,4);
     assert.deepEqual(practice.individuallyRequired,[]);
@@ -296,6 +308,15 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     const canoe=(await rows(quests.pages)).find(r=>r.key==='item-CANOE'&&r.action==='reward');
     assert.equal(canoe.script,'MnCanoeShopOwner');
     assert.equal(canoe.room,'MnStPaulAnglerHouse');
-    const door=(await rows((await read('/guide/v1/rooms/MnStPaul.json')).parts.exits)).find(e=>e.toMap==='fairgrounds');
-    assert.deepEqual([door.x,door.y,door.toX,door.toY],[28,1,92,69]);
+    const coords=e=>[e.x,e.y,e.toX,e.toY];
+    for(const [source,room,target,lanes] of [
+      ['st-paul','MnStPaul','fairgrounds',[[28,1,92,69],[29,1,93,69]]],
+      ['fairgrounds','MnStateFairgrounds','st-paul',[[92,70,28,2],[93,70,29,2]]]
+    ]) {
+      const doors=await rows((await read('/guide/v1/rooms/'+room+'.json')).parts.exits);
+      assert.deepEqual(doors.filter(e=>e.toMap===target).map(coords),lanes);
+      const pins=views.get(source).exits.filter(e=>e.to===target);
+      assert.deepEqual(pins.map(coords),lanes);
+      assert.deepEqual((await view(source)).places.filter(e=>e.to===target),pins);
+    }
   });

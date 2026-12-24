@@ -145,7 +145,7 @@ const FAIR_PHOTOS: &[Memory] = &[
         scene: 17,
         label: "MnGrandSkyText",
         title: "THE LAST NOTE",
-        caption: "The east gate sang it all the way back.",
+        caption: "We sang it all the way to Gate 5.",
         flag: "EVENT_MN_FAIR_ENCORE",
     },
 ];

@@ -7119,41 +7119,21 @@
     {
       "id": "MN_STATE_FAIRGROUNDS",
       "file": "zones/state-fairgrounds.json",
-      "parent_hub": "MnMinneapolis",
+      "parent_hub": "MnStPaul",
       "kind": "authored_fairgrounds",
-      "status": "Local compact fair composition:255 exterior characters,35 trainers,32 shops/16 food effects,three inhabited halls/seven room interactions,six native carpets and both actual woodland lane returns verified. Wider regional acceptance remains open.",
+      "status": "Gate 5 connects Snelling Avenue and the southeast plaza in the open-roads edition.",
       "layout_file": "zones/state-fairgrounds.layout.json",
       "native_connection": {
-        "a": "MnR05C00R02",
-        "direction_a": "west",
+        "a": "MnStPaul",
+        "direction_a": "north",
         "b": "MnStateFairgrounds",
-        "direction_b": "east",
-        "offset_a": -28,
-        "offset_b": 28,
-        "road_core": [
-          [
-            0,
-            8
-          ],
-          [
-            0,
-            9
-          ]
-        ],
-        "fair_core": [
-          [
-            95,
-            64
-          ],
-          [
-            95,
-            65
-          ]
-        ],
-        "bounded_trail_metatiles": 9
-      },
-      "verified_pack": "content-packs/minnesota-interiors-fair-woodland-v02.crystalpack",
-      "runbook": "interior-life/fair-woodland-v01/README.md"
+        "direction_b": "south",
+        "kind": "paired_warps",
+        "city_core": [[28, 1], [29, 1]],
+        "city_landing_core": [[28, 2], [29, 2]],
+        "fair_core": [[92, 70], [93, 70]],
+        "fair_landing_core": [[92, 69], [93, 69]]
+      }
     }
   ],
   "transit_networks": [

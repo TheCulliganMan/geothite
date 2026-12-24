@@ -683,31 +683,30 @@ fn toss(c: &mut VisibleShellController, r: &CrystalRuntime, cancel: bool) {
 #[ignore = "requires the external native State Fair pack"]
 fn state_fair_controller_counters_food_stamps_rooms_battle_and_continue() {
     let (root, r, mut c) = fixture(false);
-    // Walk both actual woodland lanes to the existing road and back.
-    for (fair_y, road_y) in [(64, 8), (65, 9)] {
-        walk(&mut c, &r, (95, fair_y));
+    // Follow each Gate 5 lane past the officers to Snelling Avenue and back.
+    for lane in 0..2 {
+        let plaza = (92 + lane, 69);
+        let gate = (28 + lane, 2);
+        walk(&mut c, &r, plaza);
         for _ in 0..4 {
-            press(&mut c, GameButton::Right);
-            if c.snapshot().expect("road seam").overworld.map_name != FAIR {
+            press(&mut c, GameButton::Down);
+            if c.snapshot().expect("exit gate").overworld.map_name != FAIR {
                 break;
             }
         }
-        assert_eq!(
-            c.snapshot().expect("road").overworld.map_name,
-            "MnR05C00R02"
-        );
-        assert_eq!(at(&mut c), (0, road_y));
-        walk(&mut c, &r, (19, road_y));
-        walk(&mut c, &r, (0, road_y));
+        assert_eq!(c.snapshot().expect("city").overworld.map_name, "MnStPaul");
+        assert_eq!(at(&mut c), gate);
+        walk(&mut c, &r, (28 + lane, 5));
+        walk(&mut c, &r, gate);
         for _ in 0..4 {
-            press(&mut c, GameButton::Left);
-            if c.snapshot().expect("fair seam").overworld.map_name == FAIR {
+            press(&mut c, GameButton::Up);
+            if c.snapshot().expect("enter gate").overworld.map_name == FAIR {
                 break;
             }
         }
-        assert_eq!(at(&mut c), (95, fair_y));
+        assert_eq!(c.snapshot().expect("fair").overworld.map_name, FAIR);
+        assert_eq!(at(&mut c), plaza);
     }
-    assert_eq!(c.snapshot().expect("fair").overworld.map_name, FAIR);
     counter(&mut c, &r, (21, 66));
     let stand = at(&mut c);
     press(&mut c, GameButton::Left);

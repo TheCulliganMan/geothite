@@ -2,34 +2,34 @@
   "id": "MN_STATE_FAIRGROUNDS",
   "map_name": "MnStateFairgrounds",
   "name": "MINNESOTA STATE FAIRGROUNDS",
-  "parent_hub": "MnMinneapolis",
-  "status": "Local compact native 2D fair accepted: real lower Pine Country walking gate, 255 exterior characters/35 trainers, three inhabited halls with seven room interactions, both lane projections and all six carpets. Four controller cases, two crowd cases, preservation/rejection and 377 audio checks pass. Full regional campaign/interior acceptance remains open.",
+  "parent_hub": "MnStPaul",
+  "status": "The open-roads edition uses Gate 5 on Snelling Avenue. The native_city_connection below describes the original pack before runtime changes.",
   "identity": "A fair to explore and do things in: a midway, livestock and 4-H barns, dairy exhibits, food stalls, a show ring and a fairground loop. Separate map, not a fair sign or one vendor in the city.",
   "extent_policy": "Fit the actual activities and readable native player cameras before freezing dimensions. Do not reserve a huge empty rectangle or shrink every activity into one plaza.",
   "access": {
-    "from_hub": "MnR05C00R02",
-    "kind": "Two-way woodland trail from the lower Pine Country road northwest of the metro.",
+    "from_hub": "MnStPaul",
+    "kind": "Two walk-through lanes at the north end of Snelling Avenue.",
     "city_gate_anchor_core": [
       [
-        0,
-        8
+        28,
+        1
       ],
       [
-        0,
-        9
+        29,
+        1
       ]
     ],
     "city_gate_metatile": [
-      0,
-      4
+      14,
+      0
     ],
     "city_landing_metatile": [
-      9,
-      4
+      14,
+      1
     ],
-    "city_side": "W",
-    "anchor_status": "Candidate native fair east/R05 west offsets+28/-28; nine exact pine cells open onto the existing road.",
-    "rail_connection": "Walk from Minneapolis north onto Pine Country, then turn west. St Paul connects through the ordinary regional roads.",
+    "city_side": "N",
+    "anchor_status": "Gate 5 exits south from the southeast plaza. Each lane has a separate safe landing one step inside.",
+    "rail_connection": "From Minneapolis walk east on Route 4 to St. Paul. Go north through Gate 5 in the Fair Annex.",
     "admission": "No new mandatory main-story fee or rail-pass requirement. Optional shop purchases and game costs must be shown before spending.",
     "progression": "Optional regional destination. No badge, Q03 courier victory, Q06 depot flag, Safari permit or champion requirement is granted merely by entering."
   },
@@ -224,15 +224,15 @@
     ],
     "ports": [
       {
-        "route": "MN_R05",
-        "side": "E",
+        "route": "MN_ST_PAUL",
+        "side": "S",
         "gate_metatile": [
           46,
-          32
+          35
         ],
         "landing_metatile": [
-          44,
-          32
+          46,
+          34
         ]
       }
     ],
@@ -3594,7 +3594,7 @@
           "South: LIVESTOCK and DAIRY.",
           "Grass habitats: bakery, dairy, midway, growers, orchard and hotdish. All food families visit!",
           "Thirty-five trainers want a friendly battle. Visit first aid by the dairy.",
-          "Exit east for PINE COUNTRY and MINNEAPOLIS."
+          "Exit south through GATE 5 for ST. PAUL."
         ]
       },
       {

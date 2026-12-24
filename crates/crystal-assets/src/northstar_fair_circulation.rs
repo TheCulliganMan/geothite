@@ -1,4 +1,4 @@
-//! Daily visitor groups and the State Fair's east-gate-to-grandstand avenue.
+//! Daily visitor groups and the State Fair's main avenue.
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -76,7 +76,7 @@ fn schedule(room: &mut MapModule, number: u16, [first, last]: [i16; 2]) -> Resul
 fn pave(room: &mut MapModule, corners: &[[u16; 2]]) -> Result<()> {
     ensure!(
         corners.first() == Some(&[47, 32]) && corners.last() == Some(&[5, 9]),
-        "the fair avenue must join the Route 5 gate to the grandstand"
+        "the fair avenue must join the southeast plaza to the grandstand"
     );
     let mut blocks = BTreeSet::new();
     for turns in corners.windows(2) {
