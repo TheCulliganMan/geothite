@@ -32,6 +32,8 @@ mod st_paul_fair_gate;
 mod st_paul_streets;
 #[path = "rose_walk.rs"]
 mod rose_walk;
+#[path = "town_neighbors.rs"]
+mod town_neighbors;
 
 impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
@@ -46,7 +48,8 @@ impl GameDataSet {
         self.materialize_st_paul_streets()?;
         self.materialize_prairie_gift()?;
         self.materialize_rose_walk()?;
-        self.materialize_city_challenges()
+        self.materialize_city_challenges()?;
+        self.materialize_town_neighbors()
     }
 
     fn apply_minnesota_dialogue(&mut self, edits: &[u8]) -> Result<()> {
