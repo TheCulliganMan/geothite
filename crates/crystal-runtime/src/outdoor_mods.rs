@@ -3,6 +3,7 @@
 use crystal_assets::GameDataSet;
 
 mod approach_trainers;
+mod towers;
 pub(crate) use approach_trainers::restore_posts;
 
 #[cfg(test)]
@@ -10,6 +11,7 @@ mod route_training_tests;
 
 pub(super) fn apply(data: &mut GameDataSet) {
     approach_trainers::apply(data);
+    towers::restore_ground(data);
     for name in ["CherrygroveCity", "Route30"] {
         if let Some(map) = data.maps.get_mut(name) {
             replace_center_lake(

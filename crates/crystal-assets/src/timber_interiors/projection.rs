@@ -29,7 +29,7 @@ pub struct Cell {
     pub block: u16,
     pub(super) tile: &'static Tile,
     pub(super) palette: &'static Palette,
-    overhang: Option<Overhang>,
+    chair_back: Option<&'static Tile>,
     classic: Classic,
 }
 
@@ -42,12 +42,6 @@ enum Classic {
         tile: &'static Tile,
         palette: &'static Palette,
     },
-}
-
-#[derive(Clone, Copy)]
-enum Overhang {
-    Counter(&'static Tile),
-    Chair(&'static Tile),
 }
 
 /// A native 8-pixel tile with its four RGB555 colors.
@@ -100,7 +94,7 @@ impl Cell {
         } else {
             self.classic = Classic::Replacement { name, tile, palette };
         }
-        self.overhang = None;
+        self.chair_back = None;
         Some(())
     }
 
@@ -160,20 +154,17 @@ impl Cell {
         }))
     }
 
-    /// The bottom two glyphs when furniture overlaps this cell in classic view.
+    /// The bottom two glyphs when a chair overlaps this cell in classic view.
     /// Index zero leaves actors visible. The 3D view uses the bare floor
     /// and the actual height of the neighbouring furniture instead.
     pub fn overhang(self) -> Option<[Glyph; 2]> {
-        let overhang = self.overhang?;
-        let (Overhang::Counter(tile) | Overhang::Chair(tile)) = overhang;
+        let tile = self.chair_back?;
         let [_, _, mut left, mut right] = Self { tile, ..self }.glyphs();
-        if let Overhang::Chair(_) = overhang {
-            // In the background pass the transparent ink is visible floor.
-            // Keep the room's own plank colour between the chair posts.
-            let wood = self.palette[usize::from(self.tile.inks.as_bytes()[2] - b'0')];
-            for glyph in [&mut left, &mut right] {
-                glyph.colors[..3].copy_from_slice(&wood[3..6]);
-            }
+        // In the background pass the transparent ink is visible floor.
+        // Keep the room's own plank colour between the chair posts.
+        let wood = self.palette[usize::from(self.tile.inks.as_bytes()[2] - b'0')];
+        for glyph in [&mut left, &mut right] {
+            glyph.colors[..3].copy_from_slice(&wood[3..6]);
         }
         Some([left, right])
     }
@@ -198,7 +189,7 @@ impl Collection {
             block,
             tile,
             palette: self.palettes.get(palette)?,
-            overhang: None,
+            chair_back: None,
             classic: Classic::Shared,
         })
     }
@@ -250,11 +241,7 @@ impl Collection {
                 (_, 2..=7) if slot.is_none() => ("porcelain", "clinicPorcelain"),
                 _ => continue,
             };
-            let mut cell = self.cell(name, plan[y / 2][x / 2], palette)?;
-            if matches!((x, y), (3 | 4, 1)) {
-                cell.overhang = Some(Overhang::Counter(self.tiles.get("porcelainDesk")?));
-            }
-            *slot = Some(cell);
+            *slot = Some(self.cell(name, plan[y / 2][x / 2], palette)?);
         }
         Some(())
     }
@@ -284,7 +271,7 @@ impl Interior {
                 .all(|slot| slot.is_some_and(|cell| is_plank(cell.classic().name)))
             {
                 for floor in aisle.iter_mut().flatten() {
-                    floor.overhang = Some(Overhang::Chair(chair));
+                    floor.chair_back = Some(chair);
                 }
             }
         }
@@ -533,15 +520,10 @@ mod tests {
         assert_eq!(tile(3, 2), Some("deskFront"));
         assert_eq!(tile(5, 1), Some("deskPlanter"));
         assert_eq!(tile(9, 1), Some("clinicKeyboard"));
-        for (i, cell) in room.cells.iter().enumerate() {
-            let edge = cell.and_then(|cell| cell.overhang());
-            assert_eq!(edge.is_some(), matches!(i, 13 | 14), "desk at cell {i}");
-            if let Some(pair) = edge {
-                for glyph in pair {
-                    assert_eq!(glyph.indices[..40], [0; 40], "exposed floor");
-                    assert!(!glyph.indices[40..].contains(&0), "solid desk edge");
-                }
-            }
+        for cell in &room.cells[13..15] {
+            let floor = cell.context("nurse aisle")?;
+            assert_eq!(floor.name, "porcelainWall");
+            assert!(floor.overhang().is_none());
         }
         for (x, y) in [(3, 7), (4, 7), (0, 7), (3, 4), (7, 0)] {
             assert_eq!(tile(x, y), None, "installed art at {x},{y}");
@@ -659,7 +641,7 @@ mod tests {
                 let x = index % (width * 2);
                 let y = index / (width * 2);
                 let id = map.blocks[y / 2 * width + x / 2];
-                if matches!(cell.overhang, Some(super::Overhang::Chair(_))) {
+                if cell.chair_back.is_some() {
                     let collision = &data.tilesets[tileset].collision[&format!("{id:02x}")];
                     assert_eq!(collision[y % 2 * 2 + x % 2], "FLOOR", "{name} seat");
                     for mask in cell.overhang().context("chair glyphs")? {

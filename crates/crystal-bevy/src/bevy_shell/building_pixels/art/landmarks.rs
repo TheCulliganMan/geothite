@@ -81,132 +81,168 @@ impl Sprite {
     // own ground. Never paint a sky or a second waterline behind a tower.
     fn beacon(&mut self) {
         let c = self.w / 2;
-        let h = self.h;
         let split = self.seed == 0;
         self.roof = if split { SLATE } else { BERRY };
         let tower = if split {
-            [0x493c42, 0x8f775f, 0xb69a75, 0xd8bd89, 0xf4dda4]
+            [0x493c42, 0x8f7058, 0xbc9569, 0xe1b97c, 0xf6dfa4]
         } else {
-            STONE
+            [0x342d47, 0x756c84, 0xb5acb2, 0xe9d9bd, 0xfff5d4]
         };
         self.depth = super::WALL;
-        // A modest stepped base reaches the actual door, not a fake floor
-        // or a painted horizon. The brick tower has six visible edges.
-        for y in 44..h - 6 {
+        for y in 44..self.h - 32 {
             let r = if split {
-                17 + (y - 44) / 30
+                17 + (y - 44) / 24
             } else {
-                14 + (y - 44) / 35
+                13 + (y - 44) / 16
+            };
+            let daymark = !split && (76..95).contains(&y);
+            let p = if daymark {
+                [BERRY[0], 0x7c2342, 0xbd3042, BERRY[2], BERRY[3]]
+            } else {
+                tower
             };
             for dx in -r..=r {
                 let facet = dx * 20 / r;
-                let p = if !split && (72..88).contains(&y) {
-                    BERRY
-                } else {
-                    tower
-                };
                 let shade = match facet {
                     -20 | 20 => 0,
-                    -19..=-13 => 2,
-                    -12..=-9 => 3,
-                    -8..=7 => 4,
-                    8..=12 => 3,
+                    -19..=-16 | 9..=14 => 2,
+                    -15..=-9 | 1..=8 => 3,
+                    -8..=0 => 4,
                     _ => 1,
                 };
-                let course = split && y % 6 == 0 && (dx + y / 6).rem_euclid(11) < 7;
-                let mortar = split && (dx + (y / 6 % 2) * 5).rem_euclid(10) == 0 && y % 6 < 2;
-                self.dot(
-                    c + dx,
-                    y,
-                    p[if shade == 4 && (course || mortar) {
-                        3
-                    } else {
-                        shade
-                    }],
-                );
+                // Short, staggered joints suggest brick without gridding the shaft.
+                let joint = split && (dx + 6 * (y / 7 % 2)).rem_euclid(13) < 5 && y % 7 == 0;
+                let shadow = y < 55 || daymark && y == 94 || joint;
+                let shade = if shadow && shade > 1 { shade - 1 } else { shade };
+                self.dot(c + dx, y, p[shade]);
             }
         }
         self.depth = super::TRIM;
-        for y in [59, 96] {
-            self.window(c - 4, y, 9, 13, false);
-            self.courses(c - 5, y + 13, 11, &[tower[4], tower[1]]);
+        for y in [60, 100] {
+            self.courses(c - 5, y - 3, 11, &[tower[2], tower[4], tower[1]]);
+            self.window(c - 4, y, 9, 11, false);
+            self.courses(c - 6, y + 11, 13, &[tower[4], tower[2], tower[1]]);
         }
-        for dx in -23i32..=23 {
-            let x = c + dx;
-            let top = h - 12 + dx.abs() / 9;
-            self.courses(
-                x,
-                top,
-                1,
-                &[LINE, STONE[4], STONE[2], STONE[1], STONE[1], LINE],
-            );
-        }
-        // Low attached keeper entrance. Keep it behind the authentic warp,
-        // and stop the masonry at the footprint rather than the adjacent path.
+        self.beacon_foundation(tower, split);
+        self.beacon_gallery(tower, split);
+    }
+
+    fn beacon_foundation(&mut self, tower: Ramp, split: bool) {
+        let top = self.h - 32;
         let door = self.door;
-        self.rect(door - 13, h - 29, 27, 27, LINE);
-        self.rect(door - 12, h - 28, 25, 25, tower[3]);
-        if split {
-            for y in (h - 26..h - 4).step_by(5) {
-                self.courses(door - 11, y, 23, &[tower[2], tower[4]]);
+        // Two solid movement rows. A broad granite footing and coping carry
+        // the entrance and service bay all the way to the edges of the plot.
+        self.depth = super::WALL;
+        self.rect(0, top, self.w, 32, LINE);
+        for row in 0..3 {
+            let y = top + 4 + row * 7;
+            for x in 1..self.w - 1 {
+                let joint = (x + 7 * (row % 2)) % 15;
+                let shade = if joint == 0 || x >= self.w - 4 {
+                    1
+                } else if joint == 1 || x < 3 {
+                    3
+                } else {
+                    2
+                };
+                self.rect(x, y, 1, 7, STONE[1]);
+                self.rect(x, y, 1, 6, STONE[shade]);
             }
         }
+        self.courses(0, top, self.w, &[LINE, STONE[4], STONE[2], LINE]);
+        self.courses(1, self.h - 7, self.w - 2, &[LINE, STONE[3], STONE[2], STONE[1]]);
+        if split {
+            // The small brick service wing steps down from the main shaft.
+            self.rect(39, top - 5, 24, 30, LINE);
+            self.rect(40, top - 3, 22, 27, tower[3]);
+            self.rect(58, top - 3, 4, 27, tower[2]);
+            self.window(46, top + 6, 10, 12, false);
+            self.beacon_gable(39, top - 6, 25);
+        } else {
+            // One inset round light on the harbor side.
+            for dx in -6i32..=6 {
+                let r = [6, 6, 6, 5, 4, 3, 2][dx.unsigned_abs() as usize];
+                let x = 49 + dx;
+                self.rect(x, top + 14 - r, 1, 2 * r + 1, LINE);
+                self.rect(x, top + 15 - r, 1, 2 * r - 1, STONE[4]);
+                if dx.abs() < 5 {
+                    let glass = if dx < 0 { SLATE[3] } else { SLATE[1] };
+                    self.rect(x, top + 16 - r, 1, 2 * r - 3, glass);
+                }
+            }
+            self.rect(46, top + 12, 2, 2, ICE);
+        }
+        // The shared arched door and steps are drawn last, at the warp.
+        self.depth = super::TRIM;
+        self.rect(door - 14, top + 1, 28, 30, LINE);
+        self.rect(door - 13, top + 2, 26, 27, tower[3]);
+        self.rect(door + 10, top + 2, 3, 27, tower[2]);
+        self.beacon_gable(door - 16, top, 32);
+    }
+
+    fn beacon_gable(&mut self, x: i32, edge: i32, w: i32) {
         let cap = self.roof;
-        for dx in -15i32..=15 {
-            let y = h - 40 + dx.abs() / 2;
-            self.rect(door + dx, y, 1, h - 28 - y, LINE);
-            self.rect(
-                door + dx,
-                y + 1,
-                1,
-                h - 30 - y,
-                if dx < 0 { cap[3] } else { cap[1] },
-            );
+        for dx in 0..w {
+            let rise = 3 + dx.min(w - dx - 1) / 2;
+            let y = edge - rise;
+            let tile = if dx < w / 2 { cap[3] } else { cap[2] };
+            self.rect(x + dx, y, 1, rise, LINE);
+            self.rect(x + dx, y + 1, 1, rise - 1, tile);
+            self.dot(x + dx, y + 1, if dx < w / 2 { cap[4] } else { cap[1] });
         }
-        self.courses(door - 15, h - 30, 31, &[LINE, cap[4], cap[2], cap[1], LINE]);
-        if split {
-            // Split Rock has a small side service wing with matching brick.
-            self.rect(c + 15, h - 36, 16, 32, LINE);
-            self.rect(c + 16, h - 35, 14, 30, tower[3]);
-            self.window(c + 17, h - 25, 10, 10, false);
-            for dx in 0..=16 {
-                let y = h - 45 + (8i32 - dx).abs() / 2;
-                self.rect(c + 14 + dx, y, 1, h - 37 - y, cap[2]);
-                self.dot(c + 14 + dx, y, LINE);
-            }
-            self.courses(c + 14, h - 37, 17, &[LINE, cap[4], cap[1], LINE]);
-        }
-        // Gallery is drawn in front of the cylinder, with open rail gaps
-        // exposing the authentic backdrop. The lens is lit only at night.
+        self.courses(x, edge, w, &[LINE, cap[4], cap[2], cap[1], LINE]);
+    }
+
+    fn beacon_gallery(&mut self, tower: Ramp, split: bool) {
+        let c = self.w / 2;
+        let cap = self.roof;
         self.depth = super::EAVE;
         self.finial(c, 3);
         for j in 0..11 {
-            let r = [3, 5, 8, 11, 13, 15, 17, 18, 19, 20, 20][j as usize];
+            let r = if split {
+                3 + j * 17 / 10
+            } else {
+                [3, 6, 9, 12, 14, 16, 17, 18, 19, 19, 20][j as usize]
+            };
             self.rect(c - r, 12 + j, 2 * r + 1, 1, LINE);
             self.rect(c - r + 1, 12 + j, r - 1, 1, cap[3]);
             self.rect(c, 12 + j, r, 1, cap[2]);
-            self.dot(c - r / 2, 12 + j, cap[4]);
+            self.rect(c + r * 2 / 3, 12 + j, r / 3, 1, cap[1]);
+            self.rect(c - r / 2, 12 + j, 2, 1, cap[4]);
         }
         self.courses(c - 21, 23, 43, &[LINE, cap[3], cap[1], LINE]);
         self.rect(c - 16, 27, 33, 18, LINE);
         for (x, w, tint) in [
             (c - 14, 8, 0x70a9ba),
             (c - 4, 9, 0xa6d6d6),
-            (c + 7, 7, 0x4f8097),
+            (c + 7, 8, 0x4f8097),
         ] {
             let glass = if self.night { GOLD | LIT } else { tint };
-            self.rect(x, 28, w, 12, glass);
-            self.courses(x, 29, w, &[if self.night { LIGHT | LIT } else { ICE }]);
+            let gleam = if self.night { LIGHT | LIT } else { ICE };
+            self.rect(x, 28, w, 13, glass);
+            self.rect(x, 28, w, 2, if self.night { BRASS | LIT } else { SLATE[2] });
+            for d in 0..5 {
+                self.rect(x + 5 - d, 30 + d, 2, 1, gleam);
+            }
         }
+        // Keep the light centered on the beam origin at (c, 35).
         let lantern = if self.night { LIGHT | LIT } else { IVORY[4] };
         self.rect(c - 3, 32, 7, 7, BRASS);
         self.rect(c - 2, 33, 5, 5, lantern);
-        self.courses(c - 24, 44, 49, &[LINE, STONE[4], SLATE[2], LINE]);
-        for dx in (-23..=23).step_by(5) {
-            self.rect(c + dx, 39, 1, 6, LINE);
+        self.courses(c - 25, 45, 51, &[LINE, STONE[4], SLATE[2], LINE]);
+        for dx in (-24..=24).step_by(6) {
+            self.rect(c + dx, 40, 1, 5, LINE);
         }
-        self.courses(c - 23, 38, 47, &[LINE, SLATE[4]]);
-        self.courses(c - 20, 48, 41, &[LINE, tower[3], tower[1], LINE]);
+        self.courses(c - 24, 39, 49, &[LINE, SLATE[3]]);
+        let reach = if split { 7 } else { 11 };
+        for side in [-1, 1] {
+            for d in 0..reach {
+                let x = c + side * (23 - d);
+                self.rect(x, 49 + d, 1, 3, LINE);
+                self.dot(x, 49 + d, SLATE[2]);
+            }
+        }
+        self.courses(c - 19, 49, 39, &[LINE, tower[3], tower[2], tower[1], LINE]);
     }
 
     fn lodge_peak(&mut self, c: i32, y: i32, r: i32) {

@@ -12,7 +12,7 @@ pub(super) const INKS: [[u8; 3]; 16] = [
 #[derive(Clone, Copy)]
 pub(super) enum Scene {
     Art, Bottles, Canoe, Clay, Clock, Falls, Family, Fish, Garden, Hearth, Lake,
-    Letters, Magnets, Maps, Mending, Net, Prairie, Press, Quilt, Rails, Supper,
+    Letters, Magnets, Maps, Mending, Net, Prairie, Press, Quilt, Rails,
     Tea, Wheel,
 }
 
@@ -164,23 +164,15 @@ impl Scene {
                     p.stamp(x + 2, 8, &[color]);
                 }
             }
-            Self::Tea | Self::Supper => {
+            Self::Tea => {
                 p.stamp(2, 5, CUP);
-                if matches!(self, Self::Tea) {
-                    p.stamp(9, 2, &[
-                        ".....####.....", "....#....#....", "....#.yy.#....",
-                        "....######....", "##.#wwssmb###.", "#s#wssssmb#.#.",
-                        ".#wssmmmmm#.#.", "..#mmmmmbb##..", "...#bbbbbb#...",
-                        "....######....",
-                    ]);
-                    p.stamp(24, 5, CUP);
-                } else {
-                    p.stamp(10, 4, &[
-                        "...g....gg...", "..rrg.glyygg.", ".ryrrgyyyarg.", "#############",
-                        "#wssssssssmb#", ".#mmmmmmmmb#.", "..#bbbbbbb#..", "...#######...",
-                    ]);
-                    p.stamp(24, 2, &[".###.", ".#w#.", ".#s#.", ".#s#.", "#www#", "#mmm#", "#swm#", "#swm#", "#mmb#", "#####"]);
-                }
+                p.stamp(9, 2, &[
+                    ".....####.....", "....#....#....", "....#.yy.#....",
+                    "....######....", "##.#wwssmb###.", "#s#wssssmb#.#.",
+                    ".#wssmmmmm#.#.", "..#mmmmmbb##..", "...#bbbbbb#...",
+                    "....######....",
+                ]);
+                p.stamp(24, 5, CUP);
             }
             Self::Canoe => {
                 p.stamp(1, 2, &[
