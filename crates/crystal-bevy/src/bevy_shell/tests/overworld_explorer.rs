@@ -269,7 +269,11 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         let width = room.attributes.width*2;
         let height = room.attributes.height*2;
         let mut title = String::new();
-        for ch in name.strip_prefix("Mn").unwrap_or(&name).chars() {
+        let caption = match name.as_str() {
+            "MnBoundaryVisitorCenter" => "BoundaryWatersVisitorCenter",
+            _ => name.strip_prefix("Mn").unwrap_or(&name),
+        };
+        for ch in caption.chars() {
             if ch.is_ascii_uppercase() && !title.is_empty() {title.push(' ');}
             title.push(ch);
         }
@@ -281,6 +285,29 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
     }
     for view in entries.iter_mut() {
         let id = view["id"].as_str().context("view")?.to_owned();
+        if id == "room-mnboundaryvisitorcenter" {
+            let hall = &data.maps["MnBoundaryVisitorCenter"];
+            let mut places = Vec::new();
+            for actor in &hall.objects {
+                let label = match actor.script.as_str() {
+                    "MnBoundaryVisitorNurse" => "Free healing",
+                    "MnBoundaryWelcome" => "Trail information",
+                    "MnBoundaryVisitorClerk" => "Supplies",
+                    _ => continue,
+                };
+                places.push(json!({"name":label,"x":actor.x,"y":actor.y + 1}));
+            }
+            for display in &hall.events.bg_events {
+                let label = match display.script.as_str() {
+                    "MnBoundaryLakeChart" => "Lake chart",
+                    "MnBoundaryCanoeRack" => "Canoe rack",
+                    _ => continue,
+                };
+                places.push(json!({"name":label,"x":display.x,"y":display.y}));
+            }
+            view["landmarks"] = json!(places);
+            view["note"] = json!("The center lies just north of Ely. Follow the trail north to basecamp, or turn east at the fork for Grand Marais.");
+        }
         if id == "mankato" {
             let landmarks = view["landmarks"].as_array_mut().context("Mankato landmarks")?;
             // A full export discovers the homes and every reciprocal door below.
@@ -308,9 +335,10 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 .find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target))
                 .and_then(|(key,_)|views.get(key)));
             for warp in &room.events.warps {
-                // The matched Ely and League floor anchors receive arrivals.
-                // Only the entrance and the south carpets take a visitor out.
-                if (name == "MnLeagueLobby"
+                // Both Ely halls use floor anchors to receive arrivals.
+                // Only doors and south carpets take a visitor out.
+                if (matches!(name, "MnLeagueLobby" | "MnBoundaryVisitorCenter")
+                    || (name == "MnR13C00R02" && warp.target_map_constant == "MN_BOUNDARY_VISITOR_CENTER")
                     || (name == "MnEly" && warp.target_map_constant == "MN_LEAGUE_LOBBY"))
                     && interior_life::collision(runtime, room, (warp.x as i16, warp.y as i16))
                         == Some("FLOOR")

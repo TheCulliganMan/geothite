@@ -11,6 +11,7 @@ mod mankato;
 mod neighborhood_homes;
 mod shop;
 mod station;
+mod visitor;
 
 /// Matching furniture and floor cells in row-major order at movement resolution.
 pub struct Interior {
@@ -475,6 +476,8 @@ pub fn resolve(
         plan.project(art, map, foyer)
     } else if map == "MnBrainerdRangerStation" {
         station::project(art, tileset, width, blocks)?
+    } else if map == "MnBoundaryVisitorCenter" {
+        visitor::project(art, tileset, width, blocks)?
     } else if super::headquarters(map) {
         super::hq::project(art, map, tileset, width, blocks)
     } else if let Some(template) = interiors::template(map, blocks) {

@@ -7290,10 +7290,13 @@ fn spawn_visible_heal_machine(
     // source viewport into the same viewport used to draw the machine.
     // The compact tray sits two squares left of the nurse, inset by
     // one walking square relative to the standard clinic tray.
-    let league_tray = animation.kind == 0
-        && map.map_name == "MnLeagueLobby"
-        && map.objects.iter().any(|actor| actor.script == "MnLeagueNurse");
-    let tray_x = if league_tray { 16.0 } else { 0.0 };
+    let compact_tray = animation.kind == 0
+        && map.objects.iter().any(|actor| matches!(
+            (map.map_name.as_str(), actor.script.as_str()),
+            ("MnLeagueLobby", "MnLeagueNurse")
+                | ("MnBoundaryVisitorCenter", "MnBoundaryVisitorNurse")
+        ));
+    let tray_x = if compact_tray { 16.0 } else { 0.0 };
     let camera_x = f32::from(player_x - start_x) * SOURCE_TILE_SIZE as f32 - 64.0 + tray_x;
     let camera_y = f32::from(player_y - start_y) * SOURCE_TILE_SIZE as f32 - 64.0;
     if rendered_art.heal_machine_ball_cache.is_none() {
@@ -7382,7 +7385,7 @@ Transform::from_xyz(x, y, 3.8),),
         // The ball occupies columns 2..=7, or 0..=5 when mirrored. Only the
         // mirrored ball needs one pixel of inset on the illustrated tray.
         // A sprite anchor leaves the transform used by the 3D cabinet intact.
-        let anchor = if (clinic_tray || league_tray) && flip_x {
+        let anchor = if (clinic_tray || compact_tray) && flip_x {
             Anchor(Vec2::new(-1.0 / SOURCE_TILE_SIZE as f32, 0.0))
         } else {
             Anchor::CENTER

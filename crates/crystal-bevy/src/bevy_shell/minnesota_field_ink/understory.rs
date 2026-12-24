@@ -3,6 +3,7 @@
 //! an invisible boundary, an occupied plot or a carved trail.
 use super::landscape::variation;
 use super::scenery::{Field, Pen, Point};
+use super::seasonal_palette::Portage;
 use super::{BattleTransitionTile, PINE};
 
 pub(super) struct Plants {
@@ -72,16 +73,18 @@ impl Plants {
         let bank = |x, y| on(&self.ground, x, y)
             && matches!(field.cell(x, y), Some("FLOOR" | "TALL_GRASS"));
         let (u, v) = (x * 16, y * 16);
+        let snow = self.snow
+            && !Portage::bare(&field.map.map_name, &field.tileset.tileset_id, x, y);
         let mut drift = false;
         match cell {
             "WALL" if forest(x, y) && bank(x, y + 1) => {
                 if x % 2 == 0 && forest(x + 1, y) && !field.reserved(x + 1, y) && seed % 6 == 0 {
-                    snag(u + 2, v + 15, self.snow, put);
-                } else if x % 2 == 0 && !self.snow && seed % 3 == 1 {
+                    snag(u + 2, v + 15, snow, put);
+                } else if x % 2 == 0 && !snow && seed % 3 == 1 {
                     mushrooms(u + 4, v + 15, put);
                 }
             }
-            "WATER" if !self.snow && seed % 3 != 2 && matches!(id, 0x35 | 0x54 | 0x58 | 0x59 | 0x76 | 0x97) => {
+            "WATER" if !snow && seed % 3 != 2 && matches!(id, 0x35 | 0x54 | 0x58 | 0x59 | 0x76 | 0x97) => {
                 let side = if bank(x - 1, y) { 4 } else if bank(x + 1, y) { 11 }
                     else if bank(x, y - 1) { 8 } else { return None };
                 cattails(u + side, v + if side == 8 { 8 } else { 13 }, seed, put);
@@ -97,7 +100,7 @@ impl Plants {
                 if north || west {
                     shade([u, v], seed, north, west, self.morning, put);
                 }
-                if self.snow {
+                if snow {
                     return None;
                 }
                 if !grass && on(&self.meadow, x, y)

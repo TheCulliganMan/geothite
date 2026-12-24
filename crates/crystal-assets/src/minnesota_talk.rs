@@ -8,6 +8,8 @@ use sha2::{Digest, Sha256};
 
 use crate::GameDataSet;
 
+#[path = "boundary_landing.rs"]
+pub(crate) mod boundary_landing;
 #[path = "brainerd_streets.rs"]
 mod brainerd_streets;
 #[path = "city_challenges.rs"]

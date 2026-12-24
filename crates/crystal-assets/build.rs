@@ -85,6 +85,7 @@ fn main() -> Result<()> {
         ("mankato_valley.json", story["mankato_valley_dialogue"].clone()),
         ("neighborhood_homes.json", story["neighborhood_home_dialogue"].clone()),
         ("league_lobby.json", league),
+        ("boundary_landing.json", story["boundary_landing"].clone()),
         ("duluth.json", story["duluth_neighborhoods"].clone()),
         ("st_cloud.json", story["st_cloud_neighborhoods"].clone()),
         ("town_neighbors.json", story["town_neighbors"].clone()),
@@ -160,6 +161,10 @@ fn main() -> Result<()> {
         Ok(())
     };
     compile_talk("talk.json", rooms)?;
+    compile_talk(
+        "boundary_directions.json",
+        serde_json::from_value(story["boundary_directions"].clone())?,
+    )?;
     compile_talk("fair_gate.json", serde_json::from_value(story["fair_gate_dialogue"].clone())?)?;
     let npcs = root.join("planning/minnesota/npcs");
     let mut portraits = BTreeMap::new();

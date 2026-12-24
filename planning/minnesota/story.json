@@ -766,6 +766,105 @@
       ["that greenhouse."]
     ]
   },
+  "boundary_landing": {
+    "MnBoundaryWelcomeText": [
+      ["Welcome to the", "BOUNDARY WATERS!"],
+      ["Follow the trail", "north to the fork."],
+      ["East takes you to", "GRAND MARAIS."],
+      ["Keep north for", "the public dock"],
+      ["and the SURVEY", "shelter."]
+    ],
+    "MnBoundaryLakeChartText": [
+      ["BOUNDARY WATERS", "You are near ELY."],
+      ["BASECAMP is north.", "At camp, turn"],
+      ["east for SURVEY", "or west for the"],
+      ["VOYAGEURS trail.", "SAFARI lies north."]
+    ],
+    "MnBoundaryCanoeRackText": [
+      ["See that worn spot", "on the yoke?"],
+      ["That's where your", "shoulders go when"],
+      ["you carry a CANOE", "between lakes."],
+      ["At camp, the dock", "is west of the"],
+      ["shelter. The foot", "trail is free."]
+    ],
+    "MnBoundaryPaddlerText": [
+      ["My son picked out", "a paddle taller"],
+      ["than I am. Now I", "have to use it."]
+    ],
+    "MnBoundaryHikerText": [
+      ["The lake was flat", "when we put in."],
+      ["By lunch the wind", "had us carrying"],
+      ["the boat home on", "the portage."]
+    ],
+    "MnBoundaryPortageText": [
+      ["SURVEY SHELTER", "North past the hut"],
+      ["ELY", "West to ROUTE 13"],
+      ["GRAND MARAIS east"]
+    ],
+    "MnBoundaryForkText": [
+      ["BOUNDARY WATERS", "BASECAMP north"],
+      ["ELY south", "GRAND MARAIS east"]
+    ]
+  },
+  "boundary_directions": {
+    "MnGrandMarais": {
+      "MnGrandMaraisSign1Text": ["0adaea53df053a71bf70b4ee4eeddb1ccebc4dc070f8088d3e4c37237852ed8a", [
+        ["NORTH SHORE west", "GUNFLINT north"],
+        ["For ELY and the", "BOUNDARY WATERS,"],
+        ["go north through", "the cedars, then"],
+        ["west to the fork", "below the hut."]
+      ]]
+    },
+    "MnR12C00R01": {
+      "MN_R12_SIGN_01Text": ["05ca8cc1e282e52d82497232ead8f49bee6eb6f92af78b9d75a372102a416b21", [
+        ["GUNFLINT TRAIL", "GRAND MARAIS east"],
+        ["ELY west", "BASECAMP north"],
+        ["past the hut."]
+      ]],
+      "MN_R12_N01Text": ["9acf21681ce6fb7e3acae7e9264be0fd2edef2a5f6c893a7bad75afe15eba11d", [
+        ["My first trip, I", "hauled my CANOE"],
+        ["all the way round", "the north lake."],
+        ["Now I take the", "trail by the hut."],
+        ["See those tracks?", "They run along"],
+        ["the south bank", "right to camp."]
+      ]]
+    },
+    "MnR13C00R00": {
+      "MN_R13_SIGN_01Text": ["8349c8be73a937bfbf7f5e87856775217ac233577a2bc154ae4c229c481e824c", [
+        ["North to BASECAMP", "East to GUNFLINT"],
+        ["South to the", "VISITOR CENTER"],
+        ["and ELY."]
+      ]],
+      "MN_R13_SIGN_03Text": ["27138c91c4cd131b9330bebeb8acdeef2b78f1b1ce37ca422cff3089b4df8c3e", [
+        ["CEDAR SHELTER", "and ELY south"],
+        ["BASECAMP north", "via the lake fork"]
+      ]]
+    },
+    "MnR13C00R02": {
+      "MN_R13_SIGN_06Text": ["94f0af5ff4585753bb18228b16859a8d64f5ba5b8dcf9f385b69d75a9d3461a8", [
+        ["BOUNDARY WATERS", "VISITOR CENTER"],
+        ["Northwest for", "maps and supplies."],
+        ["ELY and the", "LEAGUE lie south."]
+      ]]
+    },
+    "MnEly": {
+      "MnElyTrailSignText": ["2a2a4383cd4e5145c0524a4de22bfbacf641bd4f008471038a1450db0d62086e", [
+        ["BOUNDARY WATERS", "North to the"],
+        ["VISITOR CENTER", "and BASECAMP."],
+        ["ELY LEAGUE", "Show eight BADGES"],
+        ["at the lobby desk.", "Matches start when"],
+        ["the intake", "crew is safe."]
+      ]]
+    },
+    "MnElyShorePass": {
+      "MnElyShorePassTrailGuideText": ["0393ac2fc86c3dc95cbf0f4e38e798cc57a6ee00a1800e21cfb2b3815cb854be", [
+        ["SPLIT ROCK east.", "ELY west."],
+        ["Look for the trail", "going north out"],
+        ["of town. You can", "read a map and"],
+        ["rest at the big", "VISITOR CENTER."]
+      ]]
+    }
+  },
   "league_lobby_dialogue": {
     "MnLeagueLobby": {
       "MnLeagueChallengerText": [

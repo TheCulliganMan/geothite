@@ -47,6 +47,49 @@ pub(super) fn is_prairie(tileset: &str) -> bool {
     matches!(tileset, "mn_prairie_kanto" | "mn_prairie_headwaters")
 }
 
+// Winter sheets include both the ice collision drawings and the woods
+// beside them. The native alias alone does not locate the snowline.
+#[derive(Clone, Copy)]
+pub(super) enum Portage {
+    Lowlands,
+    ElyRise,
+    ShorePass,
+}
+
+impl Portage {
+    pub(super) fn for_map(map: &str, bank: &str) -> Option<Self> {
+        match (map, bank) {
+            ("MnR12C00R00" | "MnR12C00R01", "mn_winter_gunflint")
+            | ("MnR13C00R00", "mn_outdoor_winter_stairs") => Some(Self::Lowlands),
+            ("MnR13C00R01", "mn_winter_north_shore") => Some(Self::ElyRise),
+            ("MnElyShorePass", "mn_winter_north_shore") => Some(Self::ShorePass),
+            _ => None,
+        }
+    }
+
+    /// Exposure of the soil, from zero under snow to 32 on bare ground.
+    /// Coordinates are map-local 8px glyphs even in a neighbouring camera.
+    pub(super) fn thaw(self, x: i32, y: i32) -> u16 {
+        match self {
+            Self::Lowlands => 32,
+            // Leave eight walking squares at either end fully matched
+            // to the adjoining forest, with 32 steps of thaw between.
+            Self::ElyRise => ((80 - y).clamp(0, 64) / 2) as u16,
+            // The short pass climbs west from Superior to the Ely rim.
+            Self::ShorePass => ((x - 6).clamp(0, 16) * 2) as u16,
+        }
+    }
+
+    /// Use walking squares for sprites, footprints and entry hints.
+    pub(super) fn bare(map: &str, bank: &str, x: i32, y: i32) -> bool {
+        Self::for_map(map, bank).is_some_and(|route| route.thaw(x * 2, y * 2) >= 16)
+    }
+}
+
+pub(super) fn snow_at(map: &str, bank: &str, x: i32, y: i32) -> bool {
+    is_winter(bank) && !Portage::bare(map, bank, x, y)
+}
+
 pub(super) fn is_winter(tileset: &str) -> bool {
     matches!(
         tileset,

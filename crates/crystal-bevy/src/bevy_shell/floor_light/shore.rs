@@ -85,13 +85,13 @@ pub(in crate::bevy_shell) fn resolve<'a>(
         }
     }
     let stone = art.transition_tiles.get(rock)?;
-    let winter =
-        minnesota_field_ink::winter_rock(&source.tileset.tileset_id, &source.art_key.time_of_day);
+    let (ramp, snow) = minnesota_field_ink::winter_rock(source, x, y)
+        .unwrap_or((stone.palette, false));
     Some(Bank {
         water,
         indices: &stone.indices,
-        ramp: winter.unwrap_or(stone.palette),
-        snow: winter.is_some(),
+        ramp,
+        snow,
         night: matches!(source.art_key.time_of_day.as_str(), "nite" | "night"),
     })
 }

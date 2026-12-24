@@ -8655,12 +8655,19 @@ fn render_playfield(
                         .is_none_or(|jump| jump.frame >= WALK_FRAME_HOLD_TICKS)
             }) {
                 let time_of_day = effective_time_of_day;
-                let rustle_tileset = winter_render_behavior::rustle_tileset_at(
-                    &tileset_art_key.tileset_id,
-                    map.attributes.width,
-                    &map.blocks,
-                    rustle.tile,
-                );
+                let bank = &tileset_art_key.tileset_id;
+                let rustle_tileset = if seasonal_palette::Portage::bare(
+                    &map.map_name,
+                    bank,
+                    i32::from(rustle.tile.x),
+                    i32::from(rustle.tile.y),
+                ) {
+                    winter_render_behavior::animation_source(bank)
+                } else {
+                    winter_render_behavior::rustle_tileset_at(
+                        bank, map.attributes.width, &map.blocks, rustle.tile,
+                    )
+                };
                 let Some(frames) = grass_rustle_frames_for_art(
                     &mut tileset_art,
                     &runtime_shell.asset_root,

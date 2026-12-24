@@ -94,7 +94,7 @@ pub(super) fn warp(x: u16, y: u16, map: &str, target: u16) -> Value {
     )
 }
 
-fn blocks(values: &[u16]) -> Result<String> {
+pub(super) fn blocks(values: &[u16]) -> Result<String> {
     let bytes = values
         .iter()
         .copied()
