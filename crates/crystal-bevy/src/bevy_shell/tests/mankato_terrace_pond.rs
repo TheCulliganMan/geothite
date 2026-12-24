@@ -83,7 +83,13 @@ fn valley_doors_residents_and_both_mats() {
     let (root, runtime) = super::badge_trails::load();
     let town = &runtime.data().maps[CITY];
     assert_eq!(town.events.warps.len(), 28);
-    assert_eq!(town.objects.len(), 11);
+    // The four original Valley residents keep their positions in the roster.
+    // Later visitors can wander, so check their own conversations separately.
+    let neighbors = &town.objects[7..11];
+    assert_eq!(
+        neighbors.iter().map(|a| a.script.as_str()).collect::<Vec<_>>(),
+        ["MN_MK_WHISTLER", "MN_MK_CLASSMATE", "MN_MK_NEWSIE", "MN_MK_GROWER"]
+    );
     // A new local fixture on each ingress keeps this independent of the
     // campaign, trainer flags and any player save. No movement uses field moves.
     let mut c = fixture(&root, &runtime, CITY, (47, 18));
@@ -102,8 +108,8 @@ fn valley_doors_residents_and_both_mats() {
             walk(&mut c, &runtime, outside);
             travel(&mut c, GameButton::Up, &name, inside);
             if i >= 4 && side == 0 {
-                assert_eq!(room.objects.len(), 1);
                 let person = &room.objects[0];
+                assert!(person.script.starts_with("MN_MK_"));
                 assert_eq!(person.object_type, "OBJECTTYPE_SCRIPT");
                 let (x, y) = (person.x as i16, person.y as i16);
                 let stand = [(x, y + 1), (x - 1, y), (x + 1, y), (x, y - 1)]
@@ -118,7 +124,7 @@ fn valley_doors_residents_and_both_mats() {
         }
     }
     let mut c = fixture(&root, &runtime, CITY, (24, 0));
-    for person in &town.objects[7..] {
+    for person in neighbors {
         assert_eq!(person.object_type, "OBJECTTYPE_SCRIPT");
         let tile = (person.x as i16, person.y as i16);
         walk(&mut c, &runtime, (tile.0 - 1, tile.1));

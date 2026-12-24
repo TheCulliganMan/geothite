@@ -1,0 +1,377 @@
+{
+  "MnStPaul": {
+    "size": [80, 68],
+    "people": [
+      {"id": "ST_PAUL_POCKETS", "at": [9, 16], "sprite": "SPRITE_YOUNGSTER", "motion": "RIGHT"},
+      {"id": "ST_PAUL_PIE", "at": [22, 12], "sprite": "SPRITE_GRANNY", "motion": "LEFT"},
+      {"id": "ST_PAUL_AUDITION", "at": [61, 11], "sprite": "SPRITE_BEAUTY", "motion": "RIGHT"},
+      {"id": "ST_PAUL_HILL", "at": [59, 22], "sprite": "SPRITE_COOLTRAINER_M", "motion": "WALK_UP_DOWN"},
+      {"id": "ST_PAUL_STEPS", "at": [38, 42], "sprite": "SPRITE_POKEFAN_M", "motion": "LEFT"},
+      {"id": "ST_PAUL_CARGO", "at": [67, 49], "sprite": "SPRITE_SAILOR", "motion": "DOWN"},
+      {"id": "ST_PAUL_FOLD", "at": [38, 60], "sprite": "SPRITE_TEACHER", "motion": "RIGHT"},
+      {"id": "ST_PAUL_BUTTER", "at": [13, 11], "sprite": "SPRITE_GRANNY", "motion": "LEFT"},
+      {"id": "ST_PAUL_RACE", "at": [14, 25], "sprite": "SPRITE_YOUNGSTER", "motion": "DOWN"},
+      {"id": "ST_PAUL_REPEL", "at": [26, 31], "sprite": "SPRITE_POKEFAN_M", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "ST_PAUL_BOOKMARK", "at": [11, 37], "sprite": "SPRITE_LASS", "motion": "LEFT"},
+      {"id": "ST_PAUL_CAFE", "at": [49, 42], "sprite": "SPRITE_GENTLEMAN", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "ST_PAUL_PARK", "at": [73, 43], "sprite": "SPRITE_TEACHER", "motion": "LEFT"},
+      {"id": "ST_PAUL_ROD", "at": [23, 47], "sprite": "SPRITE_FISHER", "motion": "DOWN"},
+      {"id": "ST_PAUL_CRATES", "at": [46, 56], "sprite": "SPRITE_SAILOR", "motion": "UP"},
+      {"id": "ST_PAUL_ECHO", "at": [14, 58], "sprite": "SPRITE_ROCKER", "motion": "RIGHT"},
+      {"id": "ST_PAUL_ARENA", "at": [33, 64], "sprite": "SPRITE_COOLTRAINER_M", "motion": "LEFT"},
+      {"id": "ST_PAUL_MIST", "at": [68, 57], "sprite": "SPRITE_POKEFAN_F", "motion": "WALK_UP_DOWN"},
+      {"id": "ST_PAUL_ARCHES", "at": [42, 4], "sprite": "SPRITE_GRAMPS", "motion": "UP"}
+    ]
+  },
+  "MnStPaulFairQuizPavilion": {
+    "size": [14, 8],
+    "people": [
+      {"id": "ST_PAUL_QUIZ_KID", "at": [11, 5], "sprite": "SPRITE_TWIN", "motion": "LEFT"}
+    ]
+  },
+  "MnStPaulCapitolLibrary": {
+    "size": [16, 12],
+    "people": [
+      {"id": "ST_PAUL_ATLAS", "at": [12, 9], "sprite": "SPRITE_POKEFAN_M", "motion": "UP"}
+    ]
+  },
+  "MnStPaulSouthLandingInn": {
+    "size": [16, 12],
+    "people": [
+      {"id": "ST_PAUL_TRAVEL", "at": [11, 8], "sprite": "SPRITE_BEAUTY", "motion": "LEFT"}
+    ]
+  },
+  "MnStPaulLowertownExchange3F": {
+    "size": [16, 8],
+    "people": [
+      {"id": "ST_PAUL_EAR", "at": [3, 6], "sprite": "SPRITE_SUPER_NERD", "motion": "RIGHT"}
+    ]
+  },
+  "MnBemidji": {
+    "size": [48, 48],
+    "people": [
+      {"id": "BEMIDJI_SAPLING", "at": [15, 16], "sprite": "SPRITE_BUG_CATCHER", "motion": "LEFT"},
+      {"id": "BEMIDJI_BOW", "at": [28, 9], "sprite": "SPRITE_GRANNY", "motion": "RIGHT"},
+      {"id": "BEMIDJI_FORT", "at": [32, 22], "sprite": "SPRITE_LASS", "motion": "DOWN"},
+      {"id": "BEMIDJI_LOGS", "at": [21, 29], "sprite": "SPRITE_YOUNGSTER", "motion": "DOWN"},
+      {"id": "BEMIDJI_PICKER", "at": [13, 40], "sprite": "SPRITE_POKEFAN_F", "motion": "RIGHT"},
+      {"id": "BEMIDJI_BIRDER", "at": [18, 8], "sprite": "SPRITE_TEACHER", "motion": "LEFT"},
+      {"id": "BEMIDJI_HONEY", "at": [8, 30], "sprite": "SPRITE_GRAMPS", "motion": "RIGHT"},
+      {"id": "BEMIDJI_CAST", "at": [39, 35], "sprite": "SPRITE_FISHER", "motion": "RIGHT"}
+    ]
+  },
+  "MnBemidjiShelfHouse": {
+    "size": [12, 8],
+    "people": [
+      {"id": "BEMIDJI_POST", "at": [4, 5], "sprite": "SPRITE_TWIN", "motion": "LEFT"}
+    ]
+  },
+  "MnBemidjiMart": {
+    "size": [12, 8],
+    "people": [
+      {"id": "BEMIDJI_ULTRA", "at": [6, 2], "sprite": "SPRITE_COOLTRAINER_F", "motion": "UP"}
+    ]
+  },
+  "MnBemidjiHeritageHouse": {
+    "size": [16, 12],
+    "people": [
+      {"id": "BEMIDJI_BOOTS", "at": [9, 5], "sprite": "SPRITE_GAMEBOY_KID", "motion": "UP"}
+    ]
+  },
+  "MnBoundaryWaters": {
+    "size": [64, 48],
+    "people": [
+      {"id": "BW_PERMIT", "at": [36, 10], "sprite": "SPRITE_TEACHER", "motion": "LEFT"},
+      {"id": "BW_LANDING", "at": [27, 15], "sprite": "SPRITE_FISHER", "motion": "LEFT"},
+      {"id": "BW_STEW", "at": [49, 23], "sprite": "SPRITE_POKEFAN_M", "motion": "DOWN"},
+      {"id": "BW_NEEDLES", "at": [23, 31], "sprite": "SPRITE_YOUNGSTER", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "BW_CAMPER", "at": [37, 27], "sprite": "SPRITE_GRANNY", "motion": "RIGHT"},
+      {"id": "BW_BARK", "at": [12, 16], "sprite": "SPRITE_POKEFAN_F", "motion": "LEFT"},
+      {"id": "BW_STRAPS", "at": [14, 26], "sprite": "SPRITE_GENTLEMAN", "motion": "WALK_UP_DOWN"},
+      {"id": "BW_FERN", "at": [43, 32], "sprite": "SPRITE_BUG_CATCHER", "motion": "RIGHT"},
+      {"id": "BW_LAST_PP", "at": [34, 32], "sprite": "SPRITE_COOLTRAINER_M", "motion": "LEFT"}
+    ]
+  },
+  "MnBrainerd": {
+    "size": [64, 48],
+    "people": [
+      {"id": "BRAINERD_BIRD", "at": [16, 12], "sprite": "SPRITE_GRANNY", "motion": "UP"},
+      {"id": "BRAINERD_MIST", "at": [13, 23], "sprite": "SPRITE_YOUNGSTER", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "BRAINERD_ROD", "at": [29, 17], "sprite": "SPRITE_FISHER", "motion": "RIGHT"},
+      {"id": "BRAINERD_WEEDS", "at": [49, 36], "sprite": "SPRITE_SAILOR", "motion": "RIGHT"},
+      {"id": "BRAINERD_BOOTS", "at": [35, 39], "sprite": "SPRITE_POKEFAN_M", "motion": "WALK_UP_DOWN"},
+      {"id": "BRAINERD_CREEL", "at": [20, 14], "sprite": "SPRITE_GRAMPS", "motion": "UP"},
+      {"id": "BRAINERD_PIN", "at": [15, 20], "sprite": "SPRITE_LASS", "motion": "DOWN"},
+      {"id": "BRAINERD_BREATH", "at": [35, 14], "sprite": "SPRITE_POKEFAN_F", "motion": "RIGHT"},
+      {"id": "BRAINERD_UMBRELLA", "at": [8, 31], "sprite": "SPRITE_GENTLEMAN", "motion": "RIGHT"},
+      {"id": "BRAINERD_SNACK", "at": [23, 37], "sprite": "SPRITE_COOLTRAINER_F", "motion": "LEFT"},
+      {"id": "BRAINERD_CORD", "at": [42, 35], "sprite": "SPRITE_POKEFAN_M", "motion": "WALK_UP_DOWN"}
+    ]
+  },
+  "MnBrainerdRangerStation": {
+    "size": [16, 12],
+    "people": [
+      {"id": "BRAINERD_DUCKS", "at": [5, 5], "sprite": "SPRITE_TEACHER", "motion": "LEFT"}
+    ]
+  },
+  "MnBrainerdTrailCafe": {
+    "size": [10, 8],
+    "people": [
+      {"id": "BRAINERD_CHERRIES", "at": [1, 3], "sprite": "SPRITE_LASS", "motion": "DOWN"}
+    ]
+  },
+  "MnDetroitLakes": {
+    "size": [48, 36],
+    "people": [
+      {"id": "DETROIT_LAKES_CARPET", "at": [8, 9], "sprite": "SPRITE_POKEFAN_M", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "DETROIT_LAKES_WIND", "at": [37, 6], "sprite": "SPRITE_TEACHER", "motion": "RIGHT"},
+      {"id": "DETROIT_LAKES_TIN", "at": [44, 14], "sprite": "SPRITE_GRAMPS", "motion": "DOWN"},
+      {"id": "DETROIT_LAKES_STONES", "at": [16, 22], "sprite": "SPRITE_YOUNGSTER", "motion": "DOWN"},
+      {"id": "DETROIT_LAKES_SPOON", "at": [28, 27], "sprite": "SPRITE_SAILOR", "motion": "LEFT"},
+      {"id": "DETROIT_LAKES_TAIL", "at": [43, 30], "sprite": "SPRITE_LASS", "motion": "LEFT"},
+      {"id": "DETROIT_LAKES_WATCH", "at": [11, 13], "sprite": "SPRITE_LASS", "motion": "LEFT"},
+      {"id": "DETROIT_LAKES_TRAVEL", "at": [30, 5], "sprite": "SPRITE_POKEFAN_F", "motion": "RIGHT"},
+      {"id": "DETROIT_LAKES_TREES", "at": [37, 24], "sprite": "SPRITE_COOLTRAINER_M", "motion": "RIGHT"}
+    ]
+  },
+  "MnDetroitLakesStation": {
+    "size": [24, 20],
+    "people": [
+      {"id": "DETROIT_LAKES_TRANSFER", "at": [15, 12], "sprite": "SPRITE_GENTLEMAN", "motion": "LEFT"}
+    ]
+  },
+  "MnEly": {
+    "size": [40, 36],
+    "people": [
+      {"id": "ELY_ICE", "at": [13, 12], "sprite": "SPRITE_LASS", "motion": "LEFT"},
+      {"id": "ELY_FLOWERS", "at": [10, 26], "sprite": "SPRITE_GRANNY", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "ELY_RADIO_REPAIR", "at": [34, 22], "sprite": "SPRITE_POKEFAN_M", "motion": "RIGHT"},
+      {"id": "ELY_PRACTICE", "at": [24, 30], "sprite": "SPRITE_COOLTRAINER_F", "motion": "RIGHT"},
+      {"id": "ELY_BREATH", "at": [18, 7], "sprite": "SPRITE_YOUNGSTER", "motion": "DOWN"},
+      {"id": "ELY_LAST_HP", "at": [36, 11], "sprite": "SPRITE_BLACK_BELT", "motion": "LEFT"}
+    ]
+  },
+  "MnElyMart": {
+    "size": [12, 8],
+    "people": [
+      {"id": "ELY_MEDICINE", "at": [8, 2], "sprite": "SPRITE_POKEFAN_F", "motion": "UP"}
+    ]
+  },
+  "MnGrandMarais": {
+    "size": [40, 38],
+    "people": [
+      {"id": "MARAIS_GREEN", "at": [10, 7], "sprite": "SPRITE_BUG_CATCHER", "motion": "RIGHT"},
+      {"id": "MARAIS_GULL", "at": [35, 18], "sprite": "SPRITE_SAILOR", "motion": "RIGHT"},
+      {"id": "MARAIS_ROCKS", "at": [19, 25], "sprite": "SPRITE_LASS", "motion": "UP"},
+      {"id": "MARAIS_PALETTE", "at": [33, 31], "sprite": "SPRITE_BEAUTY", "motion": "DOWN"},
+      {"id": "MARAIS_MORNING", "at": [5, 21], "sprite": "SPRITE_SAILOR", "motion": "LEFT"}
+    ]
+  },
+  "MnGrandMaraisFieldStation": {
+    "size": [10, 8],
+    "people": [
+      {"id": "MARAIS_BALANCE", "at": [7, 5], "sprite": "SPRITE_POKEFAN_F", "motion": "RIGHT"}
+    ]
+  },
+  "MnGrandMaraisLighthouse": {
+    "size": [10, 10],
+    "people": [
+      {"id": "MARAIS_LENS", "at": [3, 5], "sprite": "SPRITE_YOUNGSTER", "motion": "RIGHT"}
+    ]
+  },
+  "MnGrandRapids": {
+    "size": [48, 48],
+    "people": [
+      {"id": "RAPIDS_PAIL", "at": [6, 14], "sprite": "SPRITE_LASS", "motion": "DOWN"},
+      {"id": "RAPIDS_DRAWING", "at": [40, 13], "sprite": "SPRITE_POKEFAN_F", "motion": "RIGHT"},
+      {"id": "RAPIDS_NAILS", "at": [16, 30], "sprite": "SPRITE_BLACK_BELT", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "RAPIDS_PRINTS", "at": [36, 35], "sprite": "SPRITE_GRAMPS", "motion": "DOWN"},
+      {"id": "RAPIDS_REMINDER", "at": [28, 22], "sprite": "SPRITE_SUPER_NERD", "motion": "LEFT"},
+      {"id": "RAPIDS_FURNACE", "at": [15, 19], "sprite": "SPRITE_GRAMPS", "motion": "RIGHT"},
+      {"id": "RAPIDS_SPARK", "at": [37, 26], "sprite": "SPRITE_LASS", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "RAPIDS_MEDIC", "at": [10, 26], "sprite": "SPRITE_TEACHER", "motion": "RIGHT"},
+      {"id": "RAPIDS_LINES", "at": [21, 34], "sprite": "SPRITE_SAILOR", "motion": "DOWN"},
+      {"id": "RAPIDS_BELL", "at": [24, 38], "sprite": "SPRITE_POKEFAN_M", "motion": "LEFT"}
+    ]
+  },
+  "MnGrandRapidsMart": {
+    "size": [12, 8],
+    "people": [
+      {"id": "RAPIDS_FULL_HEAL", "at": [5, 2], "sprite": "SPRITE_GENTLEMAN", "motion": "UP"}
+    ]
+  },
+  "MnGrandRapidsSurveyDepot": {
+    "size": [24, 20],
+    "people": [
+      {"id": "RAPIDS_CLOCK", "at": [9, 6], "sprite": "SPRITE_GENTLEMAN", "motion": "UP"},
+      {"id": "RAPIDS_MILLHAND", "at": [14, 5], "sprite": "SPRITE_POKEFAN_M", "motion": "RIGHT"}
+    ]
+  },
+  "MnInternationalFalls": {
+    "size": [32, 28],
+    "people": [
+      {"id": "FALLS_BEARD", "at": [6, 9], "sprite": "SPRITE_GENTLEMAN", "motion": "RIGHT"},
+      {"id": "FALLS_GROCER", "at": [21, 11], "sprite": "SPRITE_POKEFAN_F", "motion": "WALK_UP_DOWN"},
+      {"id": "FALLS_TRACKS", "at": [11, 15], "sprite": "SPRITE_YOUNGSTER", "motion": "LEFT"},
+      {"id": "FALLS_KNITTER", "at": [22, 22], "sprite": "SPRITE_BEAUTY", "motion": "LEFT"}
+    ]
+  },
+  "MnInternationalFallsMart": {
+    "size": [12, 8],
+    "people": [
+      {"id": "FALLS_CAVER", "at": [6, 2], "sprite": "SPRITE_COOLTRAINER_F", "motion": "UP"}
+    ]
+  },
+  "MnLeechLake": {
+    "size": [64, 48],
+    "people": [
+      {"id": "LEECH_LAKE_PATCH", "at": [10, 16], "sprite": "SPRITE_YOUNGSTER", "motion": "RIGHT"},
+      {"id": "LEECH_LAKE_FLIP", "at": [13, 28], "sprite": "SPRITE_POKEFAN_F", "motion": "RIGHT"},
+      {"id": "LEECH_LAKE_ECHO", "at": [12, 38], "sprite": "SPRITE_GENTLEMAN", "motion": "UP"},
+      {"id": "LEECH_LAKE_SPELL", "at": [31, 23], "sprite": "SPRITE_LASS", "motion": "RIGHT"},
+      {"id": "LEECH_LAKE_CAST", "at": [41, 20], "sprite": "SPRITE_SAILOR", "motion": "DOWN"},
+      {"id": "LEECH_LAKE_SHINE", "at": [52, 36], "sprite": "SPRITE_POKEFAN_F", "motion": "DOWN"}
+    ]
+  },
+  "MnMankato": {
+    "size": [48, 36],
+    "people": [
+      {"id": "MANKATO_STOMP", "at": [9, 14], "sprite": "SPRITE_POKEFAN_M", "motion": "WALK_UP_DOWN"},
+      {"id": "MANKATO_FLUFF", "at": [33, 5], "sprite": "SPRITE_BUG_CATCHER", "motion": "LEFT"},
+      {"id": "MANKATO_POND", "at": [38, 12], "sprite": "SPRITE_LASS", "motion": "UP"},
+      {"id": "MANKATO_INK", "at": [12, 21], "sprite": "SPRITE_TEACHER", "motion": "RIGHT"},
+      {"id": "MANKATO_RICE", "at": [35, 31], "sprite": "SPRITE_FISHER", "motion": "UP"},
+      {"id": "MANKATO_STITCH", "at": [16, 7], "sprite": "SPRITE_LASS", "motion": "DOWN"},
+      {"id": "MANKATO_SPRAY", "at": [42, 20], "sprite": "SPRITE_FISHER", "motion": "LEFT"},
+      {"id": "MANKATO_WIND", "at": [22, 32], "sprite": "SPRITE_GENTLEMAN", "motion": "LEFT"}
+    ]
+  },
+  "MnMankatoPrairieLab": {
+    "size": [12, 12],
+    "people": [
+      {"id": "MANKATO_LEAF", "at": [8, 6], "sprite": "SPRITE_BUG_CATCHER", "motion": "LEFT"}
+    ]
+  },
+  "MnMankatoCampusHall": {
+    "size": [16, 12],
+    "people": [
+      {"id": "MANKATO_SHELL", "at": [12, 5], "sprite": "SPRITE_SUPER_NERD", "motion": "LEFT"}
+    ]
+  },
+  "MnMankatoBakery": {
+    "size": [16, 12],
+    "people": [
+      {"id": "MANKATO_CRUST", "at": [3, 5], "sprite": "SPRITE_GENTLEMAN", "motion": "DOWN"}
+    ]
+  },
+  "MnMankatoRiverHouse": {
+    "size": [12, 12],
+    "people": [
+      {"id": "MANKATO_FINS", "at": [8, 4], "sprite": "SPRITE_YOUNGSTER", "motion": "LEFT"}
+    ]
+  },
+  "MnMinneapolis": {
+    "size": [80, 64],
+    "people": [
+      {"id": "MPLS_FLOUR", "at": [30, 10], "sprite": "SPRITE_POKEFAN_F", "motion": "LEFT"},
+      {"id": "MPLS_POST", "at": [20, 31], "sprite": "SPRITE_TEACHER", "motion": "LEFT"},
+      {"id": "MPLS_LINE", "at": [9, 37], "sprite": "SPRITE_FISHER", "motion": "DOWN"},
+      {"id": "MPLS_GLASS", "at": [43, 22], "sprite": "SPRITE_LASS", "motion": "UP"},
+      {"id": "MPLS_BEAT", "at": [38, 39], "sprite": "SPRITE_ROCKER", "motion": "LEFT"},
+      {"id": "MPLS_POSTCARD", "at": [16, 55], "sprite": "SPRITE_GENTLEMAN", "motion": "RIGHT"},
+      {"id": "MPLS_SUPPLIES", "at": [6, 12], "sprite": "SPRITE_GRAMPS", "motion": "RIGHT"},
+      {"id": "MPLS_MUSEUM", "at": [3, 17], "sprite": "SPRITE_YOUNGSTER", "motion": "DOWN"},
+      {"id": "MPLS_NE_READER", "at": [76, 11], "sprite": "SPRITE_BEAUTY", "motion": "LEFT"},
+      {"id": "MPLS_PIER", "at": [16, 32], "sprite": "SPRITE_SAILOR", "motion": "LEFT"},
+      {"id": "MPLS_LAKE", "at": [5, 47], "sprite": "SPRITE_POKEFAN_F", "motion": "UP"},
+      {"id": "MPLS_REELS", "at": [56, 47], "sprite": "SPRITE_COOLTRAINER_F", "motion": "LEFT"},
+      {"id": "MPLS_VITAMIN", "at": [50, 60], "sprite": "SPRITE_SUPER_NERD", "motion": "DOWN"}
+    ]
+  },
+  "MnMinneapolisSupplyCoop": {
+    "size": [16, 8],
+    "people": [
+      {"id": "MPLS_MATERIAL", "at": [13, 3], "sprite": "SPRITE_GRAMPS", "motion": "DOWN"}
+    ]
+  },
+  "MnMinneapolisArtsStudio": {
+    "size": [12, 8],
+    "people": [
+      {"id": "MPLS_INK", "at": [9, 2], "sprite": "SPRITE_SUPER_NERD", "motion": "RIGHT"}
+    ]
+  },
+  "MnMinneapolisGardenShop": {
+    "size": [18, 8],
+    "people": [
+      {"id": "MPLS_WINDOW_BOX", "at": [15, 3], "sprite": "SPRITE_GRANNY", "motion": "LEFT"}
+    ]
+  },
+  "MnMinneapolisMillWorkersHouse": {
+    "size": [16, 8],
+    "people": [
+      {"id": "MPLS_SHIFT", "at": [11, 5], "sprite": "SPRITE_POKEFAN_F", "motion": "LEFT"}
+    ]
+  },
+  "MnMoorhead": {
+    "size": [32, 24],
+    "people": [
+      {"id": "MOORHEAD_SPOUT", "at": [11, 6], "sprite": "SPRITE_FISHER", "motion": "LEFT"},
+      {"id": "MOORHEAD_SPIN", "at": [22, 4], "sprite": "SPRITE_YOUNGSTER", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "MOORHEAD_NURSERY", "at": [21, 10], "sprite": "SPRITE_GRANNY", "motion": "LEFT"},
+      {"id": "MOORHEAD_SOWING", "at": [16, 19], "sprite": "SPRITE_LASS", "motion": "RIGHT"},
+      {"id": "MOORHEAD_PRIZE", "at": [27, 5], "sprite": "SPRITE_POKEFAN_M", "motion": "LEFT"},
+      {"id": "MOORHEAD_RAFT", "at": [18, 16], "sprite": "SPRITE_TEACHER", "motion": "LEFT"}
+    ]
+  },
+  "MnMoorheadMart": {
+    "size": [12, 8],
+    "people": [
+      {"id": "MOORHEAD_RACE", "at": [8, 3], "sprite": "SPRITE_POKEFAN_F", "motion": "DOWN"}
+    ]
+  },
+  "MnStCloud": {
+    "size": [48, 36],
+    "people": [
+      {"id": "ST_CLOUD_SKIP", "at": [7, 14], "sprite": "SPRITE_YOUNGSTER", "motion": "DOWN"},
+      {"id": "ST_CLOUD_BOOK", "at": [10, 5], "sprite": "SPRITE_SUPER_NERD", "motion": "RIGHT"},
+      {"id": "ST_CLOUD_BELL", "at": [34, 9], "sprite": "SPRITE_GRANNY", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "ST_CLOUD_BITE", "at": [41, 14], "sprite": "SPRITE_FISHER", "motion": "DOWN"},
+      {"id": "ST_CLOUD_QUARRY", "at": [41, 27], "sprite": "SPRITE_GENTLEMAN", "motion": "LEFT"},
+      {"id": "ST_CLOUD_CHALK", "at": [8, 32], "sprite": "SPRITE_LASS", "motion": "UP"},
+      {"id": "ST_CLOUD_PAPER", "at": [20, 11], "sprite": "SPRITE_POKEFAN_F", "motion": "WALK_LEFT_RIGHT"},
+      {"id": "ST_CLOUD_RUBBING", "at": [13, 25], "sprite": "SPRITE_COOLTRAINER_F", "motion": "DOWN"},
+      {"id": "ST_CLOUD_SUGAR", "at": [32, 14], "sprite": "SPRITE_YOUNGSTER", "motion": "LEFT"}
+    ]
+  },
+  "MnStCloudCampusLibrary": {
+    "size": [14, 10],
+    "people": [
+      {"id": "ST_CLOUD_ATLAS", "at": [9, 7], "sprite": "SPRITE_LASS", "motion": "RIGHT"}
+    ]
+  },
+  "MnStCloudStudentFlat": {
+    "size": [12, 8],
+    "people": [
+      {"id": "ST_CLOUD_TUTOR", "at": [9, 5], "sprite": "SPRITE_POKEFAN_F", "motion": "LEFT"}
+    ]
+  },
+  "MnStCloudStoneWorks": {
+    "size": [12, 10],
+    "people": [
+      {"id": "ST_CLOUD_CUTTER", "at": [8, 7], "sprite": "SPRITE_GENTLEMAN", "motion": "RIGHT"}
+    ]
+  },
+  "MnStCloudRiverCafe": {
+    "size": [12, 10],
+    "people": [
+      {"id": "ST_CLOUD_ROLL", "at": [3, 6], "sprite": "SPRITE_YOUNGSTER", "motion": "RIGHT"}
+    ]
+  },
+  "MnStaplesRailJunction": {
+    "size": [32, 20],
+    "people": [
+      {"id": "STAPLES_PARCEL", "at": [8, 10], "sprite": "SPRITE_TEACHER", "motion": "RIGHT"},
+      {"id": "STAPLES_LIGHT", "at": [24, 8], "sprite": "SPRITE_GRAMPS", "motion": "WALK_LEFT_RIGHT"}
+    ]
+  }
+}

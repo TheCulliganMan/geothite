@@ -97860,5 +97860,749 @@
         ["See where they", "meet?"]
       ]
     }
+  },
+  "town_neighbors": {
+    "MN_NEIGHBOR_ST_PAUL_POCKETSText": [
+      ["Five tickets!", "Count 'em!"],
+      ["Four."],
+      ["NIBBIN! Open up!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_PIEText": [
+      ["I entered my pie", "at the fair."],
+      ["My DOUGHLIN got", "the blue ribbon!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_AUDITIONText": [
+      ["I auditioned", "with my LOOBIT."],
+      ["They called back", "for the bird."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_HILLText": [
+      ["I gave my partner", "CARBOS for SPEED."],
+      ["Now he gets to", "the top first."],
+      ["I get to wave."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_STEPSText": [
+      ["Just two words", "fit on my sign."],
+      ["ICE OUT!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_CARGOText": [
+      ["Hear that hiss?"],
+      ["TUGGET just towed", "its first barge."],
+      ["It's proud!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_FOLDText": [
+      ["JOTLET's stuck", "to my map."],
+      ["Right on my house!"],
+      ["I think he wants", "to go home."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_BUTTERText": [
+      ["Best thing at the", "fair? CHISLET!"],
+      ["I sat for a butter", "portrait once."],
+      ["Cold nose."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_RACEText": [
+      ["I bet on TAPDUCK", "in the footrace."],
+      ["First by a bill!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_REPELText": [
+      ["My walking kit?", "Good shoes."],
+      ["A bottle of REPEL."],
+      ["And a second pair", "of socks!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_BOOKMARKText": [
+      ["My teacher gave", "me FLOWER MAIL."],
+      ["I'm keeping it in", "my favorite book."],
+      ["Page one."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_CAFEText": [
+      ["That cafe has a", "table for one."],
+      ["Then SNUGSLUG", "moved in."],
+      ["Now we share."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_PARKText": [
+      ["I hate TEAM ICE."],
+      ["Kids ask which", "doors are safe to"],
+      ["knock on now.", "Mine always is."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_RODText": [
+      ["My best catch?", "A PIKELING."],
+      ["Hooked it with my", "GOOD ROD."],
+      ["One LURE BALL and", "it was mine."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_CRATESText": [
+      ["Hear that clack?"],
+      ["CLINKLAW's got my", "boot again."],
+      ["What a grip!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_ECHOText": [
+      ["My PIPBOOM likes", "this wall."],
+      ["He gets a drum", "solo AND an echo."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_ARENAText": [
+      ["Let your partner", "hold a MINT BERRY."],
+      ["Mine woke right", "up in battle!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_MISTText": [
+      ["I like the river", "before the boats."],
+      ["HISSIP makes tiny", "clouds on it."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_ARCHESText": [
+      ["I helped lay the", "track up there."],
+      ["Best tool we had?", "A MAGNET."],
+      ["Found every nail."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_QUIZ_KIDText": [
+      ["Dad wants that", "SILVERPOWDER."],
+      ["He whispered to", "his RUSTLEBEE."],
+      ["No hints, Dad!"]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_ATLASText": [
+      ["I found our old", "street in here."],
+      ["Right under the", "fold."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_TRAVELText": [
+      ["Best thing in my", "bag? A BICYCLE."],
+      ["Worst thing to", "carry upstairs."]
+    ],
+    "MN_NEIGHBOR_ST_PAUL_EARText": [
+      ["Hear PIPBOOM?"],
+      ["Even the shelves", "rattle over here."],
+      ["I like the beat!"]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_SAPLINGText": [
+      ["See that pine cone", "moving uphill?"],
+      ["PINIT! I planted", "one in a pot once."],
+      ["It walked home."]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_BOWText": [
+      ["I put a red bow", "on FLURRIT."],
+      ["So I'd find her", "in the snow."],
+      ["I found the bow."]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_FORTText": [
+      ["Our snow fort has", "a lookout."],
+      ["OWLETCH sleeps", "all day up there."],
+      ["We lose a lot of", "snowball fights."]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_LOGSText": [
+      ["BABEHEMOTH could", "pull all those"],
+      ["logs at once!"],
+      ["How big was his", "collar?"]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_PICKERText": [
+      ["One BERRY for me.", "One for my pal."],
+      ["He holds his.", "I'm always hungry."],
+      ["Guess who gets", "HP back."]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_BIRDERText": [
+      ["GLOAMOWL's my", "favorite."],
+      ["She folds her", "wings, and the"],
+      ["branches all fit", "together."]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_HONEYText": [
+      ["RUSTLEBEE spent a", "whole day on my"],
+      ["apple tree."],
+      ["I saved the first", "apple for her."]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_CASTText": [
+      ["I like my GOOD ROD", "best."],
+      ["Feel that tap?"],
+      ["One more. Now", "lift!"]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_POSTText": [
+      ["Grandpa sends me", "a leaf every fall."],
+      ["This one has a", "BURRBUD print!"],
+      ["I'm sending him a", "drawing of mine."]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_ULTRAText": [
+      ["My first ULTRA", "BALL took all my"],
+      ["savings."],
+      ["Now I can buy a", "whole dozen!"]
+    ],
+    "MN_NEIGHBOR_BEMIDJI_BOOTSText": [
+      ["BUNJANT wore out", "a pair of boots"],
+      ["every day!"],
+      ["Did he have to", "break them in?"]
+    ],
+    "MN_NEIGHBOR_BW_PERMITText": [
+      ["Class favorite?", "LOOBIT!"],
+      ["Won by one vote."],
+      ["The last ballot's", "a wet footprint."]
+    ],
+    "MN_NEIGHBOR_BW_LANDINGText": [
+      ["KNOTLET tied up", "my canoe for me."],
+      ["And my paddle."],
+      ["And my lunch."]
+    ],
+    "MN_NEIGHBOR_BW_STEWText": [
+      ["TOTLIT waits till", "we all sit down."],
+      ["Last night we set", "a place for our"],
+      ["paddle."]
+    ],
+    "MN_NEIGHBOR_BW_NEEDLESText": [
+      ["BRISTUB climbed", "up after my hat."],
+      ["That was nice."],
+      ["I can see through", "my hat now."]
+    ],
+    "MN_NEIGHBOR_BW_CAMPERText": [
+      ["MAX REPEL for", "the tall grass."],
+      ["For the bugs in", "my tent?"],
+      ["I gave them the", "tent."]
+    ],
+    "MN_NEIGHBOR_BW_BARKText": [
+      ["BIRCHIT can turn", "a canoe with one"],
+      ["slap of his tail."],
+      ["We paddle together", "every spring."]
+    ],
+    "MN_NEIGHBOR_BW_STRAPSText": [
+      ["My old PACK tore", "before we put in."],
+      ["PATCHEBEE fixed", "both straps."],
+      ["I still carry it."]
+    ],
+    "MN_NEIGHBOR_BW_FERNText": [
+      ["MAYQUIP's my pick."],
+      ["You wait all year.", "Then one evening"],
+      ["the air is full", "of silver wings."]
+    ],
+    "MN_NEIGHBOR_BW_LAST_PPText": [
+      ["One ETHER. PP for", "one move."],
+      ["My WAYWOLF knows", "which one!"]
+    ],
+    "MN_NEIGHBOR_BRAINERD_BIRDText": [
+      ["LOOBIT won't nap", "without an echo."],
+      ["My grandson cups", "his hands and"],
+      ["answers her."]
+    ],
+    "MN_NEIGHBOR_BRAINERD_MISTText": [
+      ["SUPER REPEL keeps", "weak POKEMON away."],
+      ["Does it work on", "little brothers?"]
+    ],
+    "MN_NEIGHBOR_BRAINERD_RODText": [
+      ["A SCUTLET can find", "food in the dark"],
+      ["with its whiskers."],
+      ["I need glasses to", "bait a hook!"]
+    ],
+    "MN_NEIGHBOR_BRAINERD_WEEDSText": [
+      ["Weeds parted.", "No ripples."],
+      ["PIKELING did it."],
+      ["I'd love to paddle", "that quietly."]
+    ],
+    "MN_NEIGHBOR_BRAINERD_BOOTSText": [
+      ["We cut a notch", "in the pier post."],
+      ["I could reach it", "from our boat."],
+      ["Now it takes two", "of us and a pole."]
+    ],
+    "MN_NEIGHBOR_BRAINERD_CREELText": [
+      ["Dad's old rod", "still works!"],
+      ["JIGLET pulled so", "hard, I had to"],
+      ["sit on the reel."]
+    ],
+    "MN_NEIGHBOR_BRAINERD_PINText": [
+      ["I let my partner", "hold a MAGNET."],
+      ["Gives ELECTRIC", "moves a boost."],
+      ["Now where did my", "hairpins go?"]
+    ],
+    "MN_NEIGHBOR_BRAINERD_BREATHText": [
+      ["SURF looks easy", "from shore."],
+      ["My first time out", "I held my breath"],
+      ["the whole way."]
+    ],
+    "MN_NEIGHBOR_BRAINERD_UMBRELLAText": [
+      ["My partner knows", "RAIN DANCE."],
+      ["Won our first", "battle with it!"],
+      ["Now I bring an", "umbrella."]
+    ],
+    "MN_NEIGHBOR_BRAINERD_SNACKText": [
+      ["LEFTOVERS! I love", "that little bit of"],
+      ["HP every turn."],
+      ["Won by 1 HP once.", "That's enough!"]
+    ],
+    "MN_NEIGHBOR_BRAINERD_CORDText": [
+      ["I hate TEAM ICE."],
+      ["Made Dad untie", "his whole PACK."],
+      ["His hands shake.", "I tied it back."]
+    ],
+    "MN_NEIGHBOR_BRAINERD_DUCKSText": [
+      ["I took my class", "to see TAPDUCK."],
+      ["It tapped me twice", "and ran."],
+      ["Was I supposed to", "chase it?"]
+    ],
+    "MN_NEIGHBOR_BRAINERD_CHERRIESText": [
+      ["Two cherries in", "my LEMONADE."],
+      ["I told TAPDUCK", "we'd go halves."],
+      ["He took both.", "Left me the ice."]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_CARPETText": [
+      ["I bought a ticket", "for my PINIT."],
+      ["They charged me", "for a pine cone!"]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_WINDText": [
+      ["Wind in the pines?", "Listen again."],
+      ["That's a HOLLOWL.", "The wind goes"],
+      ["right through", "its wings."]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_TINText": [
+      ["See this old tin?", "False bottom."],
+      ["I keep a LURE BALL", "under there."],
+      ["One good bite and", "out it comes!"]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_STONESText": [
+      ["TESSLARV builds", "its case with"],
+      ["tiny pebbles."],
+      ["I put out bigger", "ones every summer."]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_SPOONText": [
+      ["See that flash?", "TROLLURE's fins."],
+      ["A bigger fish is", "closing in..."],
+      ["Oh! Wrong fish", "was hunting!"]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_TAILText": [
+      ["BRISTUB climbs a", "tree with its tail"],
+      ["braced against", "the bark."],
+      ["I tried it. I", "need a tail."]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_WATCHText": [
+      ["I asked for a", "GOOD ROD."],
+      ["Dad tied some line", "to a stick."],
+      ["'It's a good rod,'", "he said."]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_TRAVELText": [
+      ["A FULL HEAL once", "saved my trip."],
+      ["I packed three", "pairs of socks."],
+      ["Forgot the whole", "medicine bag!"]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_TREESText": [
+      ["HATCHRUSH gets my", "vote. One bug,"],
+      ["a whole swarm of", "shadows!"],
+      ["The fish go for", "the shadows."]
+    ],
+    "MN_NEIGHBOR_DETROIT_LAKES_TRANSFERText": [
+      ["TEAM ICE asked me", "who got off here."],
+      ["I hate those guys."],
+      ["All I told 'em", "was the time."]
+    ],
+    "MN_NEIGHBOR_ELY_ICEText": [
+      ["My PUCKLET slid", "clear across that"],
+      ["pond last winter."],
+      ["I had to learn", "to skate fast."]
+    ],
+    "MN_NEIGHBOR_ELY_FLOWERSText": [
+      ["First red petals", "of spring!"],
+      ["...Oh. PASQUIB's", "feet again."]
+    ],
+    "MN_NEIGHBOR_ELY_RADIO_REPAIRText": [
+      ["TEAM ICE took my", "radio apart."],
+      ["Wanted to know", "who I talked to."],
+      ["My DAUGHTER!"]
+    ],
+    "MN_NEIGHBOR_ELY_PRACTICEText": [
+      ["I can do fifty", "push-ups now!"],
+      ["My TRAPNACK", "claps its claws"],
+      ["at every ten."]
+    ],
+    "MN_NEIGHBOR_ELY_BREATHText": [
+      ["SNOWPIP rides in", "my coat hood."],
+      ["Whenever I stop", "to catch my breath"],
+      ["I hear him sing."]
+    ],
+    "MN_NEIGHBOR_ELY_LAST_HPText": [
+      ["I used my last", "REVIVE on PIPBOOM."],
+      ["That little bird", "won us the match."],
+      ["Still my favorite."]
+    ],
+    "MN_NEIGHBOR_ELY_MEDICINEText": [
+      ["MAX POTION fills", "HP right up."],
+      ["Good thing, too."],
+      ["Ever tried to fill", "a GOALOSSUS?"]
+    ],
+    "MN_NEIGHBOR_MARAIS_GREENText": [
+      ["TESSLARV put one", "blue stone on its"],
+      ["case. Now I save", "every blue one."]
+    ],
+    "MN_NEIGHBOR_MARAIS_GULLText": [
+      ["Hear that gull?", "Now listen."],
+      ["YODELOON does it", "better than the"],
+      ["gull does!"]
+    ],
+    "MN_NEIGHBOR_MARAIS_ROCKSText": [
+      ["AGATOT's my pick!"],
+      ["See the bands?", "No two alike."],
+      ["I know mine by", "that little curl."]
+    ],
+    "MN_NEIGHBOR_MARAIS_PALETTEText": [
+      ["I want a dress", "the color of this"],
+      ["lake at dusk."],
+      ["RIMEFOIL's wings", "come close."]
+    ],
+    "MN_NEIGHBOR_MARAIS_MORNINGText": [
+      ["I was homesick", "till I heard that"],
+      ["YODELOON call."],
+      ["My dad whistles", "it every morning."]
+    ],
+    "MN_NEIGHBOR_MARAIS_BALANCEText": [
+      ["PORTABEAU keeps", "our boat level."],
+      ["He moved my lunch", "three times."],
+      ["Then he ate it."]
+    ],
+    "MN_NEIGHBOR_MARAIS_LENSText": [
+      ["WICKIT sits by", "the lamp."],
+      ["I told him that's", "a big job."],
+      ["He stood taller."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_PAILText": [
+      ["OATLET eats the", "crumbs from my"],
+      ["lunch pail."],
+      ["It's polished", "the bottom shiny."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_DRAWINGText": [
+      ["I hate TEAM ICE!"],
+      ["They searched my", "son's schoolbag."],
+      ["Tore his drawing", "right in half."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_NAILSText": [
+      ["TACONIB likes to", "help at the mill."],
+      ["Takes me an hour", "to pry the nails"],
+      ["off his back."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_PRINTSText": [
+      ["SCUTLET used to", "swim by my boots."],
+      ["Now I can see", "last year's"],
+      ["footprints."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_REMINDERText": [
+      ["My JOTLET sticks", "a note on me"],
+      ["when it's hungry."],
+      ["Both sleeves are", "full. Gotta go!"]
+    ],
+    "MN_NEIGHBOR_RAPIDS_FURNACEText": [
+      ["I miss the hum of", "the old furnace."],
+      ["My CINDORE hums", "the same low note"],
+      ["in his sleep."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_SPARKText": [
+      ["My favorite color?", "AURORILL green."],
+      ["We shut off the", "porch light and"],
+      ["watch her glow."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_MEDICText": [
+      ["I put a BERRY in", "my partner's paw."],
+      ["He can eat it in", "battle when his"],
+      ["HP gets low."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_LINESText": [
+      ["I take PINGLET", "out in the dark."],
+      ["One twitch of its", "snout and I know"],
+      ["there are fish", "down there."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_BELLText": [
+      ["I knew every tug", "by its whistle."],
+      ["Now I listen for", "TUGGET's little"],
+      ["puff, puff, puff!"]
+    ],
+    "MN_NEIGHBOR_RAPIDS_FULL_HEALText": [
+      ["One FULL HEAL can", "cure sleep or"],
+      ["poison. That saves", "space for lunch!"]
+    ],
+    "MN_NEIGHBOR_RAPIDS_CLOCKText": [
+      ["I brought a clock", "in for repairs."],
+      ["CLICKIT heard it", "tick and answered."],
+      ["Back and forth.", "All the way here."]
+    ],
+    "MN_NEIGHBOR_RAPIDS_MILLHANDText": [
+      ["Our MILLIMP knew", "when I had bread."],
+      ["He could smell it", "right through my"],
+      ["lunch tin!"]
+    ],
+    "MN_NEIGHBOR_FALLS_BEARDText": [
+      ["My beard froze", "to my scarf."],
+      ["MISPAIR won't let", "me take it off."],
+      ["Says we match."]
+    ],
+    "MN_NEIGHBOR_FALLS_GROCERText": [
+      ["I buy ICE HEAL", "by the dozen."],
+      ["It's cheaper than", "FULL HEAL."],
+      ["Guess what keeps", "happening here."]
+    ],
+    "MN_NEIGHBOR_FALLS_TRACKSText": [
+      ["SCRAPLOW cleared", "a path to school."],
+      ["On a Saturday!"],
+      ["Whose side is it", "on?"]
+    ],
+    "MN_NEIGHBOR_FALLS_KNITTERText": [
+      ["I knit a scarf", "for WHITEWHIRL."],
+      ["It took off."],
+      ["That stripe in", "the sky is mine!"]
+    ],
+    "MN_NEIGHBOR_FALLS_CAVERText": [
+      ["ESCAPE ROPE!"],
+      ["I went one ladder", "too deep once."],
+      ["Now I buy two."]
+    ],
+    "MN_NEIGHBOR_LEECH_LAKE_PATCHText": [
+      ["Hands off those", "berries!"],
+      ["That bush blinked", "at me."],
+      ["BITTERRY fooled", "me once already."]
+    ],
+    "MN_NEIGHBOR_LEECH_LAKE_FLIPText": [
+      ["FLAPIP turns over", "in its sleep to"],
+      ["keep both sides", "warm."],
+      ["I know. I shared", "a sleeping bag."]
+    ],
+    "MN_NEIGHBOR_LEECH_LAKE_ECHOText": [
+      ["Wait for YODELOON", "to dive."],
+      ["You can still", "hear the call!"],
+      ["It's coming up", "through my boots."]
+    ],
+    "MN_NEIGHBOR_LEECH_LAKE_SPELLText": [
+      ["I keep a PP UP", "for my best move."],
+      ["More uses, fewer", "trips to shore!"]
+    ],
+    "MN_NEIGHBOR_LEECH_LAKE_CASTText": [
+      ["PIKELING's my pal."],
+      ["He knows my lure.", "He nudges it"],
+      ["back to shore."]
+    ],
+    "MN_NEIGHBOR_LEECH_LAKE_SHINEText": [
+      ["I gave LOOBIT my", "MYSTIC WATER."],
+      ["Her WATER moves", "got stronger."],
+      ["Her singing? Well,", "I still love her."]
+    ],
+    "MN_NEIGHBOR_MANKATO_STOMPText": [
+      ["Ever heard a", "PIPBOOM dance?"],
+      ["You feel it", "in your shoes!"]
+    ],
+    "MN_NEIGHBOR_MANKATO_FLUFFText": [
+      ["Hold still!", "See that fluff?"],
+      ["Right on your hat."],
+      ["It's a PODLET!"]
+    ],
+    "MN_NEIGHBOR_MANKATO_PONDText": [
+      ["RONDIVE sees the", "pond AND the sky."],
+      ["Imagine watching", "a fish and a bird"],
+      ["at the same time!"]
+    ],
+    "MN_NEIGHBOR_MANKATO_INKText": [
+      ["I draw the farm", "page."],
+      ["TUSSNIP cut out", "the grass for me."]
+    ],
+    "MN_NEIGHBOR_MANKATO_RICEText": [
+      ["My favorite?", "RICELING!"],
+      ["He bows his head", "when the rice"],
+      ["gets heavy, too."]
+    ],
+    "MN_NEIGHBOR_MANKATO_STITCHText": [
+      ["I tied my lunch", "bag in a knot."],
+      ["KNOTLET tied a", "better one."],
+      ["I miss my lunch."]
+    ],
+    "MN_NEIGHBOR_MANKATO_SPRAYText": [
+      ["Give me an OLD ROD", "any day."],
+      ["I know how every", "nick got there."]
+    ],
+    "MN_NEIGHBOR_MANKATO_WINDText": [
+      ["I watch VANECHICK", "before I hang my"],
+      ["laundry."],
+      ["Tail points west?", "Double the pins."]
+    ],
+    "MN_NEIGHBOR_MANKATO_LEAFText": [
+      ["I let CRISPIP", "hold MIRACLE SEED."],
+      ["Its GRASS moves", "really bite!"]
+    ],
+    "MN_NEIGHBOR_MANKATO_SHELLText": [
+      ["One vote for", "SIPHLET!"],
+      ["See the chambers", "in that shell?"],
+      ["I drew every one."]
+    ],
+    "MN_NEIGHBOR_MANKATO_CRUSTText": [
+      ["A GOLD BERRY pie?", "No, thanks."],
+      ["I'm saving mine", "for my team."]
+    ],
+    "MN_NEIGHBOR_MANKATO_FINSText": [
+      ["SCUTLET made that", "splash!"],
+      ["Look at the fluff", "on his nose!"]
+    ],
+    "MN_NEIGHBOR_MPLS_FLOURText": [
+      ["We swept the mill", "three times."],
+      ["OATLET sneezed."],
+      ["Get the broom."]
+    ],
+    "MN_NEIGHBOR_MPLS_POSTText": [
+      ["TEAM ICE wanted", "my tenants' names."],
+      ["I gave them mine."],
+      ["They can knock", "on my door."]
+    ],
+    "MN_NEIGHBOR_MPLS_LINEText": [
+      ["Feel that tug?"],
+      ["It's a JIGLET."],
+      ["Been trying to", "reel ME in."]
+    ],
+    "MN_NEIGHBOR_MPLS_GLASSText": [
+      ["My POUCHID likes", "the glass here."],
+      ["She sees a second", "one dancing!"]
+    ],
+    "MN_NEIGHBOR_MPLS_BEATText": [
+      ["RIFFBIT plays", "the rapids."],
+      ["I do the slow", "parts."]
+    ],
+    "MN_NEIGHBOR_MPLS_POSTCARDText": [
+      ["I drew a rose on", "FLOWER MAIL."],
+      ["My wife mailed it", "back with a bee!"]
+    ],
+    "MN_NEIGHBOR_MPLS_SUPPLIESText": [
+      ["I still buy every", "POTION here."],
+      ["See those bricks?", "I own two."],
+      ["It's a co-op!"]
+    ],
+    "MN_NEIGHBOR_MPLS_MUSEUMText": [
+      ["MILLIMP is my", "favorite."],
+      ["When it runs, I", "can hear the mill!"]
+    ],
+    "MN_NEIGHBOR_MPLS_NE_READERText": [
+      ["I mail my sister", "a book each month."],
+      ["She sends it back", "with a new ending."]
+    ],
+    "MN_NEIGHBOR_MPLS_PIERText": [
+      ["MYSTIC WATER!", "My BIRCHIT holds"],
+      ["it for stronger", "WATER moves."],
+      ["You should see", "the spray!"]
+    ],
+    "MN_NEIGHBOR_MPLS_LAKEText": [
+      ["That POKE DOLL", "got me out of a"],
+      ["wild battle."],
+      ["I miss its little", "pink ears."]
+    ],
+    "MN_NEIGHBOR_MPLS_REELSText": [
+      ["I'm saving coins", "for a QUICK CLAW."],
+      ["It might let me", "go first."],
+      ["Just once!"]
+    ],
+    "MN_NEIGHBOR_MPLS_VITAMINText": [
+      ["PROTEIN helps", "ATTACK."],
+      ["Me? I like IRON.", "For DEFENSE!"]
+    ],
+    "MN_NEIGHBOR_MPLS_MATERIALText": [
+      ["I buy an ESCAPE", "ROPE before every"],
+      ["cave trip."],
+      ["Never had to use", "one yet!"]
+    ],
+    "MN_NEIGHBOR_MPLS_INKText": [
+      ["Hardest color to", "mix?"],
+      ["The blue stripe", "on a RILLBOW."],
+      ["It keeps moving!"]
+    ],
+    "MN_NEIGHBOR_MPLS_WINDOW_BOXText": [
+      ["A POTION for my", "flowers, please!"],
+      ["...Just water?"]
+    ],
+    "MN_NEIGHBOR_MPLS_SHIFTText": [
+      ["Mill whistle's", "broken."],
+      ["My PIPULSE taps", "the hour instead."],
+      ["On my forehead."]
+    ],
+    "MN_NEIGHBOR_MOORHEAD_SPOUTText": [
+      ["Hear a kettle?", "That's HISSIP."],
+      ["He whistles when", "he's all alone."],
+      ["I whistle back."]
+    ],
+    "MN_NEIGHBOR_MOORHEAD_SPINText": [
+      ["RONDIVE has four", "eyes. All four"],
+      ["want to go a", "different way."],
+      ["Watch him spin!"]
+    ],
+    "MN_NEIGHBOR_MOORHEAD_NURSERYText": [
+      ["REEDRAFT's my", "favorite."],
+      ["Tiny fish clean", "its roots. Guess"],
+      ["where they hide", "their eggs!"]
+    ],
+    "MN_NEIGHBOR_MOORHEAD_SOWINGText": [
+      ["Wild rice takes", "patience."],
+      ["My RICELING and I", "watch it grow."],
+      ["He's the patient", "one."]
+    ],
+    "MN_NEIGHBOR_MOORHEAD_PRIZEText": [
+      ["That PRAIRIE RUN", "prize? A NUGGET!"],
+      ["I'd sell it.", "Dad says he'd buy"],
+      ["it back from me."]
+    ],
+    "MN_NEIGHBOR_MOORHEAD_RAFTText": [
+      ["Our class voted", "for best swimmer."],
+      ["RONDIVE won!"],
+      ["I voted for", "HISSIP. Twice."]
+    ],
+    "MN_NEIGHBOR_MOORHEAD_RACEText": [
+      ["One SUPER POTION!", "For my partner."],
+      ["Me? To finish the", "PRAIRIE RUN, I'll"],
+      ["need better shoes."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_SKIPText": [
+      ["I tried to skip", "a striped stone."],
+      ["It blinked."],
+      ["Sorry, AGATOT!"]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_BOOKText": [
+      ["I lent my book", "to an OWLETCH."],
+      ["She reads all", "night."],
+      ["I've got a test", "at eight."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_BELLText": [
+      ["My favorite sound?", "A BICYCLE bell."],
+      ["Means my girl's", "home from class."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_BITEText": [
+      ["Don't yank yet!"],
+      ["That's RILLBOW", "bending its tail."],
+      ["There it goes!"]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_QUARRYText": [
+      ["My HARD STONE", "boosts ROCK moves."],
+      ["Dad put his under", "the table leg."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_CHALKText": [
+      ["My PUCKLET and I", "drew a rink here."],
+      ["Chalk's gone."],
+      ["He still knows", "where to stop."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_PAPERText": [
+      ["My favorite TM?", "DIG!"],
+      ["One turn under", "the ground."],
+      ["Then up we come!"]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_RUBBINGText": [
+      ["My AGATOT likes", "the quarry."],
+      ["I have to wait", "for him to blink"],
+      ["to find him!"]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_SUGARText": [
+      ["ZAPSAP gets my", "last BERRY."],
+      ["The little spark", "he saves for me"],
+      ["lights the way", "home."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_ATLASText": [
+      ["I pressed a leaf", "in my atlas."],
+      ["BURRBUD brings me", "a new one every"],
+      ["time I turn a", "page."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_TUTORText": [
+      ["My roommate plays", "till midnight."],
+      ["My HUSHBAT sleeps", "right through it."],
+      ["How?"]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_CUTTERText": [
+      ["My first carving", "was a TRILUME."],
+      ["Every little eye", "took all morning."]
+    ],
+    "MN_NEIGHBOR_ST_CLOUD_ROLLText": [
+      ["FLAPIP flips", "itself!"],
+      ["My roll just", "hits the floor."]
+    ],
+    "MN_NEIGHBOR_STAPLES_PARCELText": [
+      ["I send Dad FLOWER", "MAIL from here."],
+      ["He pins it up", "in his kitchen."],
+      ["Says his garden", "blooms all winter."]
+    ],
+    "MN_NEIGHBOR_STAPLES_LIGHTText": [
+      ["I used to count", "the train lights."],
+      ["Then PITCHWICK", "lit up the trees."],
+      ["Even in the rain!"]
+    ]
   }
 }

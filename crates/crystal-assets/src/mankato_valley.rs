@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
-use crystal_core::map::ObjectEvent;
 use crystal_core::state::{GameState, OverworldMemory};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
+use super::town_neighbors::resident;
 use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule};
 
@@ -135,48 +135,6 @@ const NEIGHBORS: [(&str, &str, (u16, u16), &str); 4] = [
     ("MN_MK_NEWSIE", "SPRITE_BUG_CATCHER", (37, 20), "DOWN"),
     ("MN_MK_GROWER", "SPRITE_POKEFAN_F", (17, 29), "UP"),
 ];
-
-fn resident(script: &str, sprite: &str, (x, y): (u16, u16), facing: &str) -> (ObjectEvent, Value) {
-    let movement = format!("SPRITEMOVEDATA_STANDING_{facing}");
-    let event = command(
-        "object_event",
-        &[
-            &x.to_string(),
-            &y.to_string(),
-            sprite,
-            &movement,
-            "0",
-            "0",
-            "-1",
-            "-1",
-            "0",
-            "OBJECTTYPE_SCRIPT",
-            "0",
-            script,
-            "-1",
-        ],
-    );
-    let actor = ObjectEvent {
-        sprite: sprite.into(),
-        sprite_has_facings: true,
-        x,
-        y,
-        spritemovedata: movement,
-        move_range_x: 0,
-        move_range_y: 0,
-        hram_x: -1,
-        hram_y: -1,
-        pal: 0,
-        object_type: "OBJECTTYPE_SCRIPT".into(),
-        radius: 0,
-        script: script.into(),
-        label: None,
-        event_flag: "-1".into(),
-        object_identifier: Some(script.into()),
-        sightline_direction_override: None,
-    };
-    (actor, event)
-}
 
 fn warp(x: u16, y: u16, map: &str, target: u16) -> Value {
     command(

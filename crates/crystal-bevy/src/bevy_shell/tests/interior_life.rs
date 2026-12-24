@@ -615,3 +615,57 @@ fn interior_life_dorothy_restores_hp_pp_and_status_for_free() {
         "MnBoundarySafariC01R01"
     );
 }
+
+/// Walk to a sidewalk, a station lawn, a shop and a home. Each neighbor
+/// must leave the player free to turn back and keep the same party and bag.
+#[test]
+#[ignore = "requires the Shores pack in CRYSTAL_INTERIOR_PACK"]
+fn town_neighbors_answer_and_release_the_walk() {
+    let (root, runtime, _) = load();
+    for (map, start, stand, neighbor, word) in [
+        ("MnStPaul", (5, 16), (8, 16), (9, 16), "NIBBIN"),
+        ("MnDetroitLakes", (37, 10), (37, 7), (37, 6), "HOLLOWL"),
+        ("MnMoorheadMart", (5, 3), (7, 3), (8, 3), "SUPER POTION"),
+        ("MnMankatoRiverHouse", (6, 4), (7, 4), (8, 4), "SCUTLET"),
+    ] {
+        let mut c = fixture(&root, &runtime, map, start);
+        let initial = c.snapshot().expect("arrival");
+        // A pre-expansion save can put the player on today's talking tile.
+        // Keep that position, with only the new arrival hidden for this visit.
+        let mut previous = c.shell.shell.session().state().clone();
+        let crystal_core::state::OverworldMemory::Active { tile, .. } = &mut previous.overworld
+        else {
+            panic!("expected active town");
+        };
+        *tile = crystal_core::world::map::TilePosition::new(neighbor.0, neighbor.1);
+        let post = *tile;
+        let memory = previous.map_object_overrides.entry(map.into()).or_default();
+        memory.objects.retain(|id, _| !id.starts_with("MN_NEIGHBOR_"));
+        let room = &runtime.data().maps[map];
+        memory.object_structs.structs.retain(|slot| {
+            !room.objects[usize::from(slot.map_object_index) - 1]
+                .script
+                .starts_with("MN_NEIGHBOR_")
+        });
+        let original = memory.clone();
+        runtime.data().restore_town_neighbors(&mut previous);
+        let restored = &previous.map_object_overrides[map];
+        assert_eq!(previous.overworld.snapshot_identity().expect("town").1, post);
+        assert_eq!(restored.object_structs, original.object_structs);
+        assert_eq!(restored.objects, original.objects);
+        assert!(room.objects.iter().any(|a| {
+            (a.x as i16, a.y as i16) == neighbor
+                && restored.hidden_object_identifiers.contains(&a.script)
+        }));
+        walk(&mut c, &runtime, stand);
+        let pages = talk(&mut c, neighbor);
+        assert!(pages.contains(word), "{map} conversation: {pages}");
+        walk(&mut c, &runtime, start);
+        assert_eq!(at(&mut c), start);
+        let end = c.snapshot().expect("departure");
+        assert_eq!(end.overworld.map_name, map);
+        assert!(end.battle.is_none());
+        assert_eq!(end.bag, initial.bag);
+        assert_eq!(end.party, initial.party);
+    }
+}

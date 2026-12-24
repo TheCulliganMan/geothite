@@ -4580,6 +4580,7 @@ impl CrystalRuntime {
         self.data().restore_st_paul_fair_gate(&mut state);
         league_lobby_save::restore(self.data(), &mut state)?;
         outdoor_mods::restore_posts(self.data(), &mut state);
+        self.data().restore_town_neighbors(&mut state);
         crate::save_compatibility::restore_portabeau(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;
         if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {
