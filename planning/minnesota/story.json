@@ -608,8 +608,8 @@
       ["I leave a BERRY", "there now."]
     ],
     "MN_RC_RESEARCHERText": [
-      ["I love SIPHLET!", "That long shell"],
-      ["used to be part", "of a rock."]
+      ["A SIPHLET shell", "has little ribs."],
+      ["Run your thumb", "across them!"]
     ],
     "MN_RC_COLLECTORText": [
       ["An EVERSTONE can", "stop evolution."],
@@ -696,8 +696,8 @@
       ["She holds on to", "her GILLPUP."]
     ],
     "MN_RC_FOSSIL_KIDText": [
-      ["TRILUME came", "from a fossil."],
-      ["Imagine finding", "one in a rock!"]
+      ["I dug up a fossil", "like TRILUME!"],
+      ["Dad says it's", "a pie tin."]
     ],
     "MN_RC_POND_WATCHText": [
       ["I lost my lure.", "See that bobber?"],

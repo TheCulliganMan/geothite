@@ -2,6 +2,9 @@
 //! positions. No playthrough, player files, trainer battles or field moves.
 use std::path::{Path, PathBuf};
 
+#[path = "neighborhood_hours.rs"]
+mod hours;
+
 use bevy::prelude::{Assets, Image, Mut};
 use crystal_core::input::GameButton;
 use crystal_core::save;
@@ -166,12 +169,30 @@ fn doors_and_conversations() {
             assert_eq!(person.object_type, "OBJECTTYPE_SCRIPT");
             let tile = (person.x as i16, person.y as i16);
             street_walk(&mut c, &r, (tile.0 - 1, tile.1));
+            // Walking samples the real system clock at every controller input.
+            // Set up the visit at the chosen hour once we reach the doorstep.
+            let hour = match person.hram_y {
+                1 => 7,
+                4 => 22,
+                _ => 12,
+            };
+            hours::enter_at_hour(&mut c, hour);
+            assert!(
+                c.shell
+                    .shell
+                    .session()
+                    .overworld()
+                    .object_struct_slot(&person.script)
+                    .is_some(),
+                "{} missing at {hour}h",
+                person.script
+            );
             let reply = talk(&mut c, tile);
             assert!(
                 reply.contains(&format!("{}Text", person.script)),
                 "{map} {reply}"
             );
-            println!("{map} {tile:?} {} talked", person.script);
+            println!("{map} {hour}h {tile:?} {} talked", person.script);
         }
         for pair in town.events.warps[..warps].chunks_exact(2) {
             let here = (pair[1].x as i16, pair[1].y as i16);
@@ -210,6 +231,11 @@ fn prior_street_checkpoints() {
             .chain([(start, start)])
         {
             let prior = c.shell.shell.session().overworld();
+            let present = town.objects[actors..]
+                .iter()
+                .find(|o| (o.x as i16, o.y as i16) == from)
+                .map(|o| prior.is_object_visible(o));
+            let to = if present == Some(false) { from } else { to };
             let mut roster = OverworldSession::with_events_and_objects(
                 prior.map.clone(),
                 prior.map_events.clone(),
@@ -252,12 +278,13 @@ fn prior_street_checkpoints() {
                 .iter()
                 .find(|a| (a.x as i16, a.y as i16) == from)
             {
-                assert!(
+                assert_eq!(
                     resumed
                         .overworld()
                         .object_struct_slot(&person.script)
                         .is_some(),
-                    "{} missing from the live roster on Continue",
+                    present.expect("street resident"),
+                    "{} has the wrong schedule on Continue",
                     person.script
                 );
             }

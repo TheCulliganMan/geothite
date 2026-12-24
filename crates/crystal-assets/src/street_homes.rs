@@ -1,5 +1,6 @@
 //! Shared one-storey homes. Keep the cached map, exterior warp section,
 //! split map tables and the Gear landmark in sync on every installation.
+use super::town_neighbors::hours;
 use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
@@ -47,6 +48,7 @@ pub(super) fn resident_event(
     movement: String,
     (dx, dy): (u16, u16),
 ) -> (ObjectEvent, Value) {
+    let hours = hours::mask(script);
     let event = command(
         "object_event",
         &[
@@ -57,7 +59,7 @@ pub(super) fn resident_event(
             &dx.to_string(),
             &dy.to_string(),
             "-1",
-            "-1",
+            &hours.to_string(),
             "0",
             "OBJECTTYPE_SCRIPT",
             "0",
@@ -74,7 +76,7 @@ pub(super) fn resident_event(
         move_range_x: dx,
         move_range_y: dy,
         hram_x: -1,
-        hram_y: -1,
+        hram_y: hours,
         pal: 0,
         object_type: "OBJECTTYPE_SCRIPT".into(),
         radius: 0,
