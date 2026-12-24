@@ -125,6 +125,10 @@ name = "pack_badge_trails"
 required-features = ["pack-authoring"]
 
 [[example]]
+name = "pack_mille_lacs_basin"
+required-features = ["pack-authoring"]
+
+[[example]]
 name = "pack_shore_watch"
 required-features = ["pack-authoring"]
 

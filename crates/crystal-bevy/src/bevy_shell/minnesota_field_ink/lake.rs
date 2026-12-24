@@ -11,6 +11,54 @@ pub(super) fn native_water(tile: &BattleTransitionTile) -> bool {
     tile.palette[1..] == WATER[1..] || tile.palette[1..] == [[41, 41, 140], [24, 24, 82], [0, 0, 0]]
 }
 
+// The shoreline clip reserves ink zero for dry pixels, but a moving crest
+// can also use zero. Use the same authored mask as the pack builder.
+#[derive(Clone, Copy)]
+pub(super) struct WaterMask {
+    rows: [u8; 8],
+    ramp: Option<Palette>,
+}
+
+impl WaterMask {
+    pub(super) const OPEN: Self = Self {
+        rows: [u8::MAX; 8],
+        ramp: None,
+    };
+
+    pub(super) fn wet(self, x: usize, y: usize) -> bool {
+        self.rows[y] & (0x80 >> x) != 0
+    }
+
+    pub(super) fn palette<'a>(&'a self, open: &'a Palette) -> &'a Palette {
+        self.ramp.as_ref().unwrap_or(open)
+    }
+}
+
+pub(super) fn mille_lacs_mask(glyph: u8, ramp: Palette) -> Option<WaterMask> {
+    #[derive(serde::Deserialize)]
+    struct Shore {
+        masks: Vec<Mask>,
+    }
+
+    #[derive(serde::Deserialize)]
+    struct Mask {
+        wet: [u8; 8],
+    }
+
+    static SHORE: std::sync::OnceLock<Shore> = std::sync::OnceLock::new();
+    let index = usize::from(glyph.checked_sub(0x60)?);
+    let shore = SHORE.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../../../../planning/minnesota/revisions/shore-watch-v01/route-terrain.json"
+        ))
+        .expect("embedded Mille Lacs shoreline masks")
+    });
+    Some(WaterMask {
+        rows: shore.masks.get(index)?.wet,
+        ramp: Some(ramp),
+    })
+}
+
 type Strokes = [&'static [u8; 32]; 8];
 
 const SWELL: Strokes = [

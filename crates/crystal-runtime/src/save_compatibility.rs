@@ -37,7 +37,9 @@ mod northstar_friend_save_migration;
 
 #[path = "northstar_current_save_migration.rs"]
 mod northstar_current_save_migration;
-pub(crate) use northstar_current_save_migration::{restore_craft_house_landing, restore_exhibit_aisle};
+pub(crate) use northstar_current_save_migration::{
+    restore_craft_house_landing, restore_exhibit_aisle,
+};
 
 #[path = "northstar_treasure_save_migration.rs"]
 mod northstar_treasure_save_migration;
@@ -112,7 +114,7 @@ fn parse_compatibility(bytes: &[u8], target_id: &str) -> Result<Compatibility> {
         schema_version: u8,
     }
     let header: Header = serde_json::from_slice(bytes).context("save compatibility version")?;
-    if matches!(header.schema_version, 13..=40) {
+    if matches!(header.schema_version, 13..=41) {
         return northstar_journey_save_migration::parse(bytes, target_id);
     }
     if header.schema_version == 12 {
