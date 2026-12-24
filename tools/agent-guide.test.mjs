@@ -166,7 +166,20 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         }
       }
       const doors=(await rows(room.parts.exits)).filter(e=>e.kind==='warp');
+      // Closed stairs are floor in the initial grid. Verify both ends and the
+      // exact tile callback before counting these two conditional departures.
+      const stairs={
+        MnStPaulUnionDepot:[4,11,'MnIceLineRoom',9,14,'MnRadioHatch','ENGINE_MINERALBADGE'],
+        MnIceLineRoom:[15,3,'MnIceTransmitter',9,12,'MnRadioLineDoors','EVENT_MN_RADIO_ICE_FEED'],
+      }[src.id];
+      if(stairs) {
+        const [x,y,toRoom,toX,toY,script,flag]=stairs;
+        const stair=doors.find(d=>d.x===x && d.y===y);
+        assert.deepEqual([stair.toRoom,stair.toX,stair.toY,stair.script,stair.requires],
+          [toRoom,toX,toY,script,[flag]]);
+      }
       const departures=src.doors.filter(d=>{
+        if(stairs && d.x===stairs[0] && d.y===stairs[1] && d.toMap===stairs[2]) return true;
         const x=(d.x-grid.origin[0])*4;
         const code=parseInt(grid.rows[d.y-grid.origin[1]].slice(x,x+2),16);
         return (code>=112 && code<=127) || grid.legend[code].startsWith('PIT');
@@ -303,6 +316,15 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.equal(witness.wins,5);
     assert.equal(witness.flags.filter(f=>/^ENGINE_.*BADGE$/.test(f)).length,8);
     assert.ok(witness.flags.includes('EVENT_MN_LEAGUE_CHAMPION'));
+    const chapter=witness.steps.map(s=>s.stage);
+    assert.deepEqual(chapter.filter(id=>id.startsWith('radio-') || ['badge-6','badge-7'].includes(id)),
+      ['badge-6','radio-hatch','radio-guard','radio-tech','radio-middle','radio-right',
+        'radio-tune','radio-feed','radio-bell','radio-clear','badge-7']);
+    assert.ok(witness.flags.includes('EVENT_MN_RADIO_ICE_CLEAR'));
+    assert.ok(story.stages.find(s=>s.id==='badge-7').requires.includes('EVENT_MN_RADIO_ICE_CLEAR'));
+    assert.deepEqual(atlas.progression.radio.stops,['brainerd','st-paul','room-mnstpauluniondepot',
+      'room-mnicelineroom','room-mnicestudio','room-mnicelineroom','room-mnicetransmitter',
+      'room-mnicelineroom','room-mnstpauluniondepot','st-paul','brainerd']);
     for(const panel of panels.values()) if(panel.category==='optional')
       assert.ok(!witness.visited.includes(panel.id));
     for(const gate of story.routes.flatMap(r=>r.gates)) {
