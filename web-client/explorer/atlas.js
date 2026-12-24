@@ -59,9 +59,9 @@ export function displayAtlas(data, maps, period, focus) {
       row.append(find);
       const evidence=document.createElement('small');
       evidence.className='evidence';
-      const info={journey:'Badge journey',optional:'Optional branch',review:'Review access'};
+      const info={journey:'Badge journey',optional:'Optional branch',postgame:'After the League',review:'Review access'};
       const route=p.approach?.map(id=>views.get(id).name).join(' → ');
-      evidence.textContent=[info[p.category],route,view.note].filter(Boolean).join(' · ');
+      evidence.textContent=[info[p.category],p.access,route,view.note].filter(Boolean).join(' · ');
       for (const action of p.actions || []) {
         const script=document.createElement('a');
         script.href='/#maps?'+new URLSearchParams({map:action.view,time:period,guide:'audit',audit:action.room+':script:'+action.script});

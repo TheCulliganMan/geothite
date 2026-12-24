@@ -16,6 +16,8 @@ const branches = [
   ['boundary-waters','route-20','rainy-river-icefields'],
   ['boundary-waters','preserve-pine-entry','boundary-preserve'],
   ['marais-cedar-approach','devils-kettle'],
+  ['st-paul','fairgrounds'], ['route-11','ely-shore-pass'],
+
 ];
 
 function progression(panels,links,world,story) {
@@ -36,6 +38,15 @@ function progression(panels,links,world,story) {
       paths.set(branch[i],branch.slice(0,i+1));
     }
   }
+  // These crossings require water travel. They are never evidence for a
+  // walking itinerary, even if both banks appear in the same chapter.
+  const waterways = new Map([
+    ['mississippi-confluence','route-3'], ['lower-woods','st-paul'],
+    ['winona-river-mouth','winona'], ['upstream-woods','route-5'],
+  ]);
+  for (const [to,from] of waterways) {
+    if (links.some(l=>l.from===from && l.to===to && l.kind==='water')) paths.set(to,[from,to]);
+  }
   for (const p of panels) {
     const rooms=world.maps.filter(r=>r.view===p.id);
     const scripts=rooms.flatMap(r=>Object.entries(r.scripts).map(([id,ops])=>({room:r.id,id,ops})));
@@ -43,6 +54,15 @@ function progression(panels,links,world,story) {
     const category=journey.has(p.id)?'journey':reviewed && !story.witness.visited.includes(p.id) && paths.has(p.id) && !grants?'optional':'review';
     const champion=scripts.find(s=>s.ops.some(o=>o.action==='requires/checks' && o.flag==='EVENT_MN_LEAGUE_CHAMPION'));
     p.category=category;
+    if (category==='optional' && waterways.has(p.id)) p.access='Water crossing';
+    if (p.id==='room-mnstillrootgrove') {
+      const trail=world.maps.find(m=>m.id==='MnR08C00R00')?.scripts.MnStillrootTrail;
+      if (trail?.some(o=>o.predicate?.flag==='EVENT_MN_LEAGUE_CHAMPION' &&
+          o.condition==='false / no' && o.target==='MnStillrootClosed')) {
+        p.category='postgame';
+        p.entry={room:'MnR08C00R00',script:'MnStillrootTrail',requires:['EVENT_MN_LEAGUE_CHAMPION']};
+      }
+    }
     // These are checks made by named actions, never a claim about walking
     // across the boundary. Unknown and dynamic dispatch stays in local Guide.
     const actions = {MnFallsArrivalQualify:'Winter arrival credit',

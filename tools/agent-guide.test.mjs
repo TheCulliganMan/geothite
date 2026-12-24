@@ -108,7 +108,9 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.ok(atlas.progression.reviewed);
     assert.ok(atlas.progression.itinerary.every(Boolean));
     assert.equal(panels.get('route-1').category,'journey');
-    assert.equal(panels.get('moorhead').category,'optional');
+    for (const id of ['moorhead','fairgrounds','ely-shore-pass','lower-woods','upstream-woods',
+      'winona-river-mouth','mississippi-confluence']) assert.equal(panels.get(id).category,'optional',id);
+    assert.equal(panels.get('room-mnstillrootgrove').category,'postgame');
     assert.notEqual(panels.get('lake-itasca').category,'optional');
     assert.equal(panels.get('ely').champion[0],'MnEly');
     for(const period of ['day','night']) {
