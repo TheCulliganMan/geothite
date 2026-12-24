@@ -36,6 +36,20 @@ export function spatialIndex(views, rooms, geometry) {
     r.doors.forEach((d,i)=>{
       assert.ok(d.dynamic || sections.get(d.toMap)?.view===d.toView,'Invalid warp '+r.id);
       if(d.arrivalOnly) return;
+      // Both stairs have real warp destinations. Their approaches are opened
+      // by tile callbacks, so a snapshot of the closed floor is insufficient.
+      const hatch = r.id==='MnStPaulUnionDepot' && d.toMap==='MnIceLineRoom';
+      const tower = r.id==='MnIceLineRoom' && d.toMap==='MnIceTransmitter';
+      if(hatch || tower) {
+        const script=hatch?'MnRadioHatch':'MnRadioLineDoors';
+        const flag=hatch?'ENGINE_MINERALBADGE':'EVENT_MN_RADIO_ICE_FEED';
+        const check=r.scripts[script]?.find(s=>s.action==='requires/checks' && s.flag===flag);
+        assert.ok(check && r.triggers.some(t=>t.script===script && t.scene==='MAPCALLBACK_TILES'),
+          'Missing radio door callback '+script);
+        connect(r.id,'warp',d.x,d.y,d.toMap,d.toX,d.toY,
+          {id:r.id+':door:'+i,script,at:check.at,requires:[flag],targetWarp:d.targetWarp});
+        return;
+      }
       if(d.walkTrigger!=null) {
         const t=r.triggers[d.walkTrigger];
         assert.ok(t.kind==='walk over' && t.x===d.x && t.y===d.y && t.toMap===d.toMap,'Stale trail trigger '+r.id);

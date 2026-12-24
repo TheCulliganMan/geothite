@@ -317,6 +317,16 @@ fn rescue_routes_other_courts_still_check_the_previous_leg() {
             }
         }
         mark_runtime_snapshot_dirty(&mut c.shell);
+        if slot == 7 && runtime.data().maps.contains_key("MnIceLineRoom") {
+            // Reaching Itasca early, collecting the report and opening the
+            // whole court still cannot substitute for the on-air correction.
+            earned(&mut c, REPORT);
+            earned(&mut c, "EVENT_MN_RADIO_ICE_BELL");
+            minnesota_gyms::interact(&mut c, &runtime, tile);
+            page(&mut c, "MnRescueBroadcastText");
+            r10_gallery::settle(&mut c, "shelter");
+            earned(&mut c, "EVENT_MN_RADIO_ICE_CLEAR");
+        }
         minnesota_gyms::interact(&mut c, &runtime, tile);
         let ready = format!("{map}LeaderSeenText");
         page(

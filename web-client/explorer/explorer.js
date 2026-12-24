@@ -695,7 +695,7 @@ async function init() {
   tile = data.capture.tilePixels;
   atlas = await loadAtlas(data.capture).catch(()=>null);
   chapters = journeyGroups(maps,atlas);
-  ordered = journeyOrder(maps);
+  ordered = journeyOrder(maps,atlas);
   const placeholder = new Option('Journey chapters','');
   placeholder.disabled = true;
   chapter.add(placeholder);

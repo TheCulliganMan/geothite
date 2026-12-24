@@ -468,6 +468,8 @@ mod northstar_trades;
 mod western_towns;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
+mod ice_broadcast;
+mod native_tile_png;
 mod voyageurs_start;
 pub use lakelight::LAKELIGHT_MOVES;
 mod minnesota_clinic_recovery;

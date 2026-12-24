@@ -137,6 +137,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const first=world.maps.find(r=>r.objects.some(o=>o.script===native.practice.actor));
   const practice=practiceProof(native.practice,first,trainers.posts.filter(p=>p.role==='practice'),world.flags);
   const story=storyRoute(world,spatial,practice);
+  const radioHatch=story?.stages.find(s=>s.id==='radio-hatch');
   const atlas=native.atlas && worldAtlas(manifest,world,native,story);
   const groups=journeyGroups(maps,atlas);
   const roads=new Map(story?.routes.map(road=>[road.view,road]));
@@ -155,6 +156,15 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     if(v.postgame) return journeyState(8,true);
     const leader=postsByMap.get(v.id)?.find(p=>p.role==='leader');
     if(leader) return journeyState(Number(leader.id.split('_').at(-1))-1);
+    // Model the first challenge, before its victory callback hides the actor.
+    const opponent=postsByMap.get(v.id)?.find(p=>p.role==='story');
+    const duel=opponent && story?.stages.find(s=>s.view===v.id && s.script===opponent.object);
+    if(duel) {
+      const state=journeyState(duel.chapter-1);
+      for(const flag of duel.requires) state.flags[flag]=true;
+      for(const flag of duel.grants) state.flags[flag]=false;
+      return state;
+    }
     const road=roads.get(v.id);
     if(road) return journeyState(road.chapter-1);
     if(stops.has(v.id)) return journeyState(stops.get(v.id)-1);
@@ -212,10 +222,16 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     });
     for(const p of posts) {
       index(r.id,p.name,p.class,p.id,...p.teams.flatMap(t=>t.members.map(m=>m.species)));
+      const late=journeyState(8,true);
+      const postgame=availability(p,r,late);
+      if (radioHatch && p.object.startsWith('MN_RADIO_')) {
+        postgame.blockedBy=radioHatch.until.filter(f=>late.flags[f]);
+        if (postgame.blockedBy.length) postgame.status='locked';
+      }
       put(trainerHref(p.id),{kind:'trainer',id:p.id,record:{...battle(p,actors,trainers,native,r),
         entrance:{url:'/explorer/'+motion.file,cell:motion.portraits.indexOf(p.portrait),columns:motion.columns,
           tickMs:motion.tickMs,width:motion.width,introX:motion.introX,exitX:motion.exitX,resultX:motion.resultX},
-        firstVisit:availability(p,r,stateFor(v)),postgame:availability(p,r,journeyState(8,true))}});
+        firstVisit:availability(p,r,stateFor(v)),postgame}});
       coverage.trainers++;
     }
     const {scripts,sources,textCalls}=triggerOrder(r,actors);
@@ -296,7 +312,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const road=roads.get(id);
     const state=stateFor(v), league=leagueByMap.get(id);
 
-    const eligible=posts.filter(p=>['field','gym-challenge'].includes(availability(p,rooms.get(p.section),state).status));
+    const eligible=posts.filter(p=>['field','gym-challenge','story-battle'].includes(availability(p,rooms.get(p.section),state).status));
     const summary={id,name:v.name,url:mapHref(id),guide:guideHref(id),requires:v.requires,level:levelBand(eligible,league?.[0].battles)};
     const excluded=posts.filter(p=>!eligible.includes(p)).map(p=>({id:p.id,reason:availability(p,rooms.get(p.section),state).status}));
     summaries.set(id,summary);
@@ -367,8 +383,11 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const milestones=[];
   const chapters=groups.map((group,i)=>{
     const id=String(i+1),cards=group.ids.map(k=>summaries.get(k));
+    const radio=atlas?.progression?.radio;
+    const loop=radio?.chapter===i+1?radio.stops:[];
     // A return over the same road does not award another set of first wins.
     const order=unique(legs[i]||[]).filter(k=>byId.get(k)?.route);
+    order.unshift(...unique(loop).filter(k=>postsByMap.get(k)?.some(p=>p.role==='story')));
     const leader=trainers.posts.find(p=>p.id==='MN_GYM_'+id);
     const badge=story?.stages.find(s=>s.id==='badge-'+id);
     if(leader) order.push(leader.view);
@@ -379,7 +398,8 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const firstVisits=timeline.filter(c=>!milestones.includes(c));
     milestones.push(...firstVisits);
     const url=put(path('chapters',id),{id,kind:'chapter',name:group.label,locations:cards,
-      itinerary:timeline.map(c=>c.id),badgeCount:i<9?i:null,optional:Boolean(group.optional),
+      itinerary:[...loop,...timeline.map(c=>c.id).filter(k=>!loop.includes(k))],
+      badgeCount:i<9?i:null,optional:Boolean(group.optional),
       objective:leader?{trainer:leader.id,script:leader.object,
         checks:badge?badge.evidence.filter(s=>badge.requires.includes(s.flag)):
           rooms.get(leader.section).scripts[leader.object].filter(s=>s.action==='requires/checks').map(s=>({flag:s.flag,at:s.at})),

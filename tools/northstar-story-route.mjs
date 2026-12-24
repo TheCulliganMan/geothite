@@ -95,10 +95,15 @@ export function storyRoute(world, spatial, practice) {
   });
 
   const stages = [];
+  const broadcast = rooms.has('MnIceLineRoom');
   function stage(chapter, id, title, map, script, grants, requires = [], details = {}) {
     const {category = 'required', via = [], ...extra} = details;
     const room = rooms.get(map);
     const labels = [script, ...via, ...(extra.choices ?? [])];
+    // The temporary depot conversations dispatch back to the original
+    // chapter 4 script outside the broadcast window.
+    const normal = script + 'OffAir';
+    if (room?.scripts[script]?.some(s => s.target === normal)) labels.push(normal);
     for (const label of labels) assert.ok(room?.scripts[label], 'Missing story script ' + map + '/' + label);
     for (const item of extra.items ?? []) {
       assert.ok(room.scripts[script].some(s => s.kind === 'item gate' && s.item === item), 'Missing item check ' + script);
@@ -119,6 +124,7 @@ export function storyRoute(world, spatial, practice) {
     for (const flag of requires) locate(flag, 'requires/checks');
     for (const flag of grants) locate(flag, 'sets');
     for (const flag of extra.legacy?.anyOf ?? []) locate(flag, 'requires/checks');
+    for (const flag of extra.until ?? []) locate(flag, 'requires/checks');
     stages.push({id, chapter, category, title, map, view:room.view, script, requires, grants, evidence, ...extra});
   }
 
@@ -205,6 +211,53 @@ export function storyRoute(world, spatial, practice) {
   badge(5, 'StCloud');
   badge(6, 'Brainerd');
 
+  if (broadcast) {
+    const line = 'MnIceLineRoom', studio = 'MnIceStudio', tower = 'MnIceTransmitter';
+    const lake = badgeFlags[5];
+    const gym = rooms.get('MnBrainerdGym');
+    // The award can finish through the TM or full-pocket branch.
+    const award = new Set(['MnBrainerdGymLeader']);
+    for (const label of award) for (const step of gym.scripts[label] ?? []) {
+      if (step.kind === 'branch' && step.target) award.add(step.target);
+    }
+    assert.ok(award.has('MnRadioAlert'), 'Missing Lake Badge alert');
+    stage(7, 'radio-alert', 'Hear the false warning after the Lake Badge', gym.id, 'MnRadioAlert',
+      'RADIO_ICE_ALERT', [lake], {category:'optional', automatic:true});
+    function flight(id, title, map, script, offer) {
+      const room = rooms.get(map);
+      const actor = room.objects.find(o => o.script === script);
+      const jump = room.scripts[offer]?.find(s => s.kind === 'map transition' && !s.dynamic);
+      const steps = room.scripts[script];
+      assert.ok(actor && jump?.toView && steps.some(s => s.target === offer), 'Missing radio flight ' + offer);
+      const until = steps.filter(s => s.condition === 'true / yes' && s.target !== offer).map(s => s.predicate.flag);
+      stage(7, 'radio-flight-' + id, title, map, script, [], [lake], {category:'alternate', until,
+        flight:{from:room.view, to:jump.toView, kind:'flight', actor:actor.id, position:[actor.x, actor.y],
+          script:offer, at:jump.at, landing:[jump.x, jump.y]}});
+    }
+    flight('south', 'Ask Josie for a flight to Union Depot', 'MnBrainerd', 'MN_RADIO_JOSIE', 'MnRadioFlightSouth');
+    // The CLEAR branch affects the waiting area after the stairs are opened.
+    const closed = branchFlags(rooms.get(station).scripts.MnRadioHatch, 'true / yes', 'MnRadioDone')
+      .filter(flag => flag !== flagId('RADIO_ICE_CLEAR'));
+    stage(7, 'radio-hatch', 'Take the west stairs in Union Depot', station, 'MnRadioHatch',
+      [], [lake], {automatic:true, until:closed});
+    stage(7, 'radio-guard', 'Defeat Dax in the line room', line, 'MN_RADIO_DAX', 'RADIO_ICE_GUARD');
+    stage(7, 'radio-tech', 'Defeat Tova in the studio', studio, 'MN_RADIO_TOVA', 'RADIO_ICE_TECH', ['RADIO_ICE_GUARD']);
+    stage(7, 'radio-middle', 'Start with the middle switch', studio, 'MnRadioMiddle',
+      'RADIO_ICE_FIRST', ['RADIO_ICE_TECH']);
+    stage(7, 'radio-right', 'Press the right switch next', studio, 'MnRadioRight',
+      'RADIO_ICE_SECOND', ['RADIO_ICE_TECH', 'RADIO_ICE_FIRST']);
+    stage(7, 'radio-tune', 'Finish with the left switch', studio, 'MnRadioLeft',
+      'RADIO_ICE_TUNED', ['RADIO_ICE_TECH', 'RADIO_ICE_SECOND']);
+    stage(7, 'radio-feed', 'Connect the dam keeper at the recorder', studio, 'MnRadioMaster',
+      'RADIO_ICE_FEED', ['RADIO_ICE_GUARD', 'RADIO_ICE_TECH', 'RADIO_ICE_TUNED']);
+    stage(7, 'radio-bell', 'Defeat Bell at the transmitter', tower, 'MN_RADIO_BELL',
+      'RADIO_ICE_BELL', ['RADIO_ICE_FEED']);
+    stage(7, 'radio-clear', 'Broadcast the all clear at the microphone', tower, 'MnRadioMic',
+      'RADIO_ICE_CLEAR', ['RADIO_ICE_BELL', 'RADIO_ICE_FEED']);
+    flight('north', 'Ask the passenger outside Union Depot for a flight to Brainerd', 'MnStPaul',
+      'MN_ST_PAUL_DEPOT_PASSENGER', 'MnRadioFlightNorth');
+  }
+
   stage(7, 'ranger', 'Ask the Brainerd ranger for the lake date', 'MnBrainerd', 'MN_BRAINERD_RANGER',
     'BRAINERD_REPORT', [badgeFlags[5]], {category:'optional'});
   stage(7, 'itasca', 'Read the bridge gauge or ask a witness at Lake Itasca', 'MnLakeItasca', 'MN_ITASCA_MARKER',
@@ -221,6 +274,7 @@ export function storyRoute(world, spatial, practice) {
       'HEADWATERS_REPORT', ['SURVEY_PROVEN', ...witnesses], {category:'alternate'});
   }
   badge(7, 'Bemidji');
+  if (broadcast) assert.ok(stages.at(-1).requires.includes(flagId('RADIO_ICE_CLEAR')), 'Orlis missing the broadcast check');
 
   stage(8, 'foreman', 'Challenge the foreman inside the Route 9 cave', 'MnR09Cave1F', 'MN_R09_DEPOT_FOREMAN',
     'DEPOT_FOREMAN_DEFEATED', [badgeFlags[6], 'HEADWATERS_REPORT']);
@@ -323,6 +377,7 @@ export function storyRoute(world, spatial, practice) {
     }
   }
   const boards = {3:'MN_MP_GYM_SIGN', 5:'MN_ST_CLOUD_GYM', 8:'MnDuluth_GYM_SIGN'};
+  if (broadcast) boards[7] = 'MN_BEMIDJI_GYM';
   for (const [key,script] of Object.entries(boards)) {
     const s = stages.find(s=>s.id==='badge-'+key);
     const city = rooms.get(s.map.slice(0,-3));
@@ -420,6 +475,7 @@ function journeyWitness(rooms, spatial, stages, routes) {
       }
     }
     for (const flag of s.requires) if (!flags.has(flag)) missing.push({stage:s.id,flag});
+    for (const flag of s.until ?? []) if (flags.has(flag)) missing.push({stage:s.id,blockedBy:flag});
     if (s.run !== undefined && wins !== s.run) missing.push({stage:s.id,wins});
     if (s.run !== undefined && s.id !== 'champion') {
       const script = s.map+'BattleStart', ops = room.scripts[script] ?? [];

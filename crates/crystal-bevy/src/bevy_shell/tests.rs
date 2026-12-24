@@ -525,6 +525,10 @@ mod minnesota_fishing_rods;
 mod minnesota_gyms;
 #[path = "tests/rescue_routes.rs"]
 mod rescue_routes;
+#[path = "tests/ice_broadcast.rs"]
+mod ice_broadcast;
+#[path = "tests/ice_broadcast_crew.rs"]
+mod ice_broadcast_crew;
 #[path = "tests/minnesota_hm_progression.rs"]
 mod minnesota_hm_progression;
 #[path = "tests/moorhead.rs"]

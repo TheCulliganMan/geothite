@@ -162,6 +162,7 @@ fn depot(block: u16, x: usize, y: usize) -> Option<&'static str> {
         (0x5f, 15, 12) => "depotClockL",
         (0x5f, 16, 12) => "depotClockR",
         (0x5f, 17, 12) => "depotBoardR",
+        (0x74 | 0x75, 14..=17, 13) => "capitolTile",
         // Inlaid wings and a locomotive on the approach, below the actors.
         (0x5e, 14, 16) => "depotWingL",
         (0x5e, 15, 16) => "depotEngineL",
