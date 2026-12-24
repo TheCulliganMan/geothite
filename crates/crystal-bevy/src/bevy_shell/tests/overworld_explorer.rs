@@ -181,14 +181,20 @@ fn export_view(
 /// Capture only the two public League views, using the same terrain, actor
 /// layers and time samples as the website. No release manifest is published.
 pub(super) fn league_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path) -> Result<()> {
+    review_views(root, runtime, dir, &["ely", "room-mnleaguelobby"])
+}
+
+/// Render selected views and their actual links, without creating release artifacts.
+pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path, slugs: &[&str]) -> Result<()> {
     let out = dir.join("guide");
     fs::create_dir_all(&out)?;
     let input = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
     let mut manifest: Value = serde_json::from_slice(&fs::read(input)?)?;
     extend_world(&mut manifest, runtime)?;
     let entries = manifest["maps"].as_array_mut().context("guide views")?;
-    for slug in ["ely", "room-mnleaguelobby"] {
-        let view = entries.iter_mut().find(|v| v["id"] == slug).context("League view")?;
+    entries.retain(|v| v["id"].as_str().is_some_and(|id| slugs.contains(&id)));
+    for &slug in slugs {
+        let view = entries.iter_mut().find(|v| v["id"] == slug).context("Guide view")?;
         export_view(root, runtime, &out, slug, view)?;
         let navigation = json!({
             "name": view["name"], "sections": view["sections"],
@@ -196,14 +202,18 @@ pub(super) fn league_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
         });
         fs::write(out.join(format!("{slug}-navigation.json")), serde_json::to_vec_pretty(&navigation)?)?;
         for hour in ["day", "night"] {
-            let terrain = view[hour]["file"].as_str().context("League terrain")?;
-            let actors = view["actors"][hour]["file"].as_str().context("League actors")?;
+            let terrain = view[hour]["file"].as_str().context("Guide terrain")?;
+            let actors = view["actors"][hour]["file"].as_str().context("Guide actors")?;
             let mut preview = image::open(out.join(terrain))?.to_rgba8();
             let people = image::open(out.join(actors))?.to_rgba8();
             imageops::overlay(&mut preview, &people, 0, 0);
             write_png(&out.join(format!("{slug}-preview-{hour}.png")), preview)?;
         }
     }
+    let catalog = guide_catalog::fingerprint(runtime, &manifest)?;
+    fs::write(out.join("review-catalog.json"), serde_json::to_vec(&json!({
+        "views": manifest["maps"], "reviewCatalogSha256": catalog
+    }))?)?;
     Ok(())
 }
 

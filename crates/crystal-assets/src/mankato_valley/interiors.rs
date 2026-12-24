@@ -1,12 +1,7 @@
 //! Mankato's single-floor rooms. Each plan keeps the private sheet's footprint
 //! and the two carpet cells immediately below its third (arrival) warp.
 
-pub(super) struct Layout {
-    pub(super) template: &'static str,
-    pub(super) blocks: &'static [u16],
-    pub(super) resident: (u16, u16),
-    pub(super) facing: &'static str,
-}
+use super::super::street_homes::Layout;
 
 pub(super) fn layout(suffix: &str) -> Layout {
     plan(suffix).expect("each Mankato door has a room plan")

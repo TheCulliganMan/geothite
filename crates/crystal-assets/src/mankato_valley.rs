@@ -2,12 +2,12 @@
 //! seven object slots, story triggers and two connections retain their meaning.
 use std::collections::BTreeMap;
 
+use super::street_homes::{Home, resident, warp};
 use anyhow::{Context, Result, ensure};
 use crystal_core::state::{GameState, OverworldMemory};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-use super::town_neighbors::resident;
 use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule};
 
@@ -136,22 +136,6 @@ const NEIGHBORS: [(&str, &str, (u16, u16), &str); 4] = [
     ("MN_MK_GROWER", "SPRITE_POKEFAN_F", (17, 29), "UP"),
 ];
 
-fn warp(x: u16, y: u16, map: &str, target: u16) -> Value {
-    command(
-        "warp_event",
-        &[&x.to_string(), &y.to_string(), map, &target.to_string()],
-    )
-}
-
-fn blocks(values: &[u16]) -> Result<String> {
-    let bytes = values
-        .iter()
-        .copied()
-        .map(u8::try_from)
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(crate::encode_base64_bytes(&bytes))
-}
-
 impl GameDataSet {
     pub(super) fn materialize_mankato_valley(&mut self) -> Result<()> {
         let Some(city) = self.maps.get(CITY) else {
@@ -252,7 +236,18 @@ impl GameDataSet {
             address.install(&mut city);
             additions.push(warp(x, y, address.constant, 3));
             additions.push(warp(x, y + 1, TOWN, sidewalk));
-            self.install_mankato_interior(&city, address, sidewalk)?;
+            self.install_street_home(
+                &city,
+                Home {
+                    name: address.name(),
+                    constant: address.constant,
+                    script: address.script,
+                    sprite: address.sprite,
+                    layout: interiors::layout(address.suffix),
+                    guest: None,
+                },
+                sidewalk,
+            )?;
         }
         // Remove flower animation from the paved rows only. Each replaced
         // group has four floor cells. Leave all neighboring beds in bloom.
@@ -283,134 +278,7 @@ impl GameDataSet {
                     .insert(key.clone(), self.map_scripts[&key].clone());
             }
         }
-        let events = Value::Array(events);
-        let attrs = &city.attributes;
-        let label = attrs
-            .map_events_label
-            .as_deref()
-            .context("Mankato event label")?;
-        city.map_event_section_commands =
-            crate::parse_map_event_section_commands(CITY, label, &events)?;
-        city.events = crate::parse_map_events(CITY, &events)?;
-        city.script_runtime_commands = crate::parse_script_runtime_commands(CITY, &city.scripts)?;
-        city.script_control_commands = crate::parse_script_control_commands(CITY, &city.scripts)?;
-        city.script_text_commands = crate::parse_script_text_commands(CITY, &city.scripts)?;
-        city.script_text_bodies = crate::parse_script_text_bodies(CITY, &city.scripts)?;
-        self.map_blocks.insert(
-            attrs.blocks_label.clone().context("Mankato blocks")?,
-            blocks(&city.blocks)?,
-        );
-        crate::insert_compiled_map_split_payloads(
-            &mut self.map_scripts,
-            &mut self.npcs,
-            CITY,
-            attrs
-                .map_scripts_label
-                .as_deref()
-                .context("Mankato scripts")?,
-            label,
-            &city,
-        )?;
-        self.maps.insert(CITY.into(), city);
-        Ok(())
-    }
-
-    fn install_mankato_interior(
-        &mut self,
-        city: &MapModule,
-        address: &Address,
-        sidewalk: u16,
-    ) -> Result<()> {
-        let layout = interiors::layout(address.suffix);
-        let template = &self.maps[layout.template];
-        let mut attrs = template.attributes.clone();
-        let name = address.name();
-        let constant = address.constant;
-        let scripts = format!("{name}_MapScripts");
-        let events = format!("{name}_MapEvents");
-        let bank = format!("{name}_Blocks");
-        attrs
-            .map_group_constant
-            .clone_from(&city.attributes.map_group_constant);
-        attrs.location.clone_from(&city.attributes.location);
-        attrs.music.clone_from(&city.attributes.music);
-        attrs.map_constant = Some(constant.into());
-        attrs.blocks_label = Some(bank.clone());
-        attrs.map_scripts_label = Some(scripts.clone());
-        attrs.map_events_label = Some(events.clone());
-
-        let mut meta = self
-            .runtime_map_metadata
-            .get(TOWN)
-            .context("Mankato group")?
-            .clone();
-        meta.map_id = self
-            .runtime_map_metadata
-            .values()
-            .filter(|m| m.group_id == meta.group_id)
-            .map(|m| m.map_id)
-            .max()
-            .and_then(|id| id.checked_add(1))
-            .context("Mankato group full")?;
-        meta.name.clone_from(&name);
-        meta.constant = constant.into();
-        meta.environment = attrs
-            .environment
-            .clone()
-            .context("Mankato interior environment")?;
-        meta.phone_service = attrs.phone_service;
-        meta.width = attrs.width;
-        meta.height = attrs.height;
-        ensure!(
-            layout.blocks.len() == usize::from(attrs.width) * usize::from(attrs.height),
-            "wrong block count for {name}"
-        );
-        let [left, right, landing, ..] = template.events.warps.as_slice() else {
-            anyhow::bail!("missing double carpet in {}", layout.template);
-        };
-        let (actor, object) = resident(
-            address.script,
-            address.sprite,
-            layout.resident,
-            layout.facing,
-        );
-        self.map_scripts.insert(
-            scripts,
-            json!([
-                command("def_scene_scripts", &[]),
-                command("def_callbacks", &[]),
-            ]),
-        );
-        self.map_scripts.insert(
-            events,
-            json!([
-                command("db", &["0", "0"]),
-                command("def_warp_events", &[]),
-                warp(left.x, left.y, TOWN, sidewalk),
-                warp(right.x, right.y, TOWN, sidewalk),
-                warp(landing.x, landing.y, constant, 3),
-                command("def_coord_events", &[]),
-                command("def_bg_events", &[]),
-                command("def_object_events", &[]),
-                object,
-            ]),
-        );
-        self.npcs.insert(name.clone(), json!([actor]));
-        self.map_dimensions.insert(
-            constant.into(),
-            json!({"width": attrs.width, "height": attrs.height}),
-        );
-        self.runtime_map_metadata.insert(constant.into(), meta);
-        self.map_attributes.insert(name.clone(), attrs);
-        self.map_blocks.insert(bank, blocks(layout.blocks)?);
-        if let Some(landmark) = self.pokegear_landmarks.map_to_landmark.get(CITY).cloned() {
-            self.pokegear_landmarks
-                .map_to_landmark
-                .insert(name.clone(), landmark);
-        }
-        let room = self.assemble_map_module_from_compiled_payloads(&name)?;
-        self.maps.insert(name, room);
-        Ok(())
+        self.publish_street(city, events)
     }
 
     /// Move only a saved player covered by a new footprint to its public sidewalk.

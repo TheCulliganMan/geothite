@@ -66,7 +66,7 @@ impl Sprite {
 
     // A gambrel's lower slope is steeper and darker than its crown. Wooden
     // shakes laid in alternating courses hang over the rafters below it.
-    pub(super) fn shakes(&mut self, y: i32) {
+    pub(in super::super) fn shakes(&mut self, y: i32) {
         let p = self.roof;
         let w = self.w;
         let knee = y / 3 + 2;

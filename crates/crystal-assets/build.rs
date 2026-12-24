@@ -83,6 +83,7 @@ fn main() -> Result<()> {
         ("adena_text.json", adena),
         ("mill_clinic.json", mill),
         ("mankato_valley.json", story["mankato_valley_dialogue"].clone()),
+        ("neighborhood_homes.json", story["neighborhood_home_dialogue"].clone()),
         ("league_lobby.json", league),
         ("st_cloud.json", story["st_cloud_neighborhoods"].clone()),
         ("town_neighbors.json", story["town_neighbors"].clone()),

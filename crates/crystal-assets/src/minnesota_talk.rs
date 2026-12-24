@@ -16,6 +16,10 @@ mod city_challenges;
 mod glacier_home;
 #[path = "mankato_valley.rs"]
 pub(crate) mod mankato_valley;
+#[path = "neighborhood_homes.rs"]
+pub(crate) mod neighborhood_homes;
+#[path = "street_homes.rs"]
+mod street_homes;
 #[path = "league_lobby.rs"]
 mod league_lobby;
 #[path = "minneapolis_streets.rs"]
@@ -41,6 +45,7 @@ impl GameDataSet {
         self.materialize_brainerd_streets()?;
         self.materialize_glacier_home()?;
         self.materialize_mankato_valley()?;
+        self.materialize_neighborhood_homes()?;
         self.materialize_league_lobby()?;
         self.materialize_mill_clinic()?;
         self.materialize_minneapolis_streets()?;

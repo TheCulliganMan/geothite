@@ -4,14 +4,13 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
-use crystal_core::map::ObjectEvent;
 use crystal_core::state::GameState;
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
 use crystal_core::world::session::object_tile_position_checked;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::trainer_rematches::command;
+use super::street_homes::resident;
 use crate::{GameDataSet, MapModule, TilesetDefinition};
 
 #[derive(Deserialize)]
@@ -26,58 +25,6 @@ struct Neighbor {
     sprite: String,
     at: (u16, u16),
     motion: String,
-}
-
-pub(super) fn resident(
-    script: &str,
-    sprite: &str,
-    (x, y): (u16, u16),
-    facing: &str,
-) -> (ObjectEvent, Value) {
-    // The native movement limit is exclusive. Radius two leaves a three-tile walk.
-    let (movement, dx, dy) = match facing {
-        "WALK_LEFT_RIGHT" => ("SPRITEMOVEDATA_WALK_LEFT_RIGHT".to_owned(), 2, 0),
-        "WALK_UP_DOWN" => ("SPRITEMOVEDATA_WALK_UP_DOWN".to_owned(), 0, 2),
-        _ => (format!("SPRITEMOVEDATA_STANDING_{facing}"), 0, 0),
-    };
-    let event = command(
-        "object_event",
-        &[
-            &x.to_string(),
-            &y.to_string(),
-            sprite,
-            &movement,
-            &dx.to_string(),
-            &dy.to_string(),
-            "-1",
-            "-1",
-            "0",
-            "OBJECTTYPE_SCRIPT",
-            "0",
-            script,
-            "-1",
-        ],
-    );
-    let actor = ObjectEvent {
-        sprite: sprite.into(),
-        sprite_has_facings: true,
-        x,
-        y,
-        spritemovedata: movement,
-        move_range_x: dx,
-        move_range_y: dy,
-        hram_x: -1,
-        hram_y: -1,
-        pal: 0,
-        object_type: "OBJECTTYPE_SCRIPT".into(),
-        radius: 0,
-        script: script.into(),
-        label: None,
-        event_flag: "-1".into(),
-        object_identifier: Some(script.into()),
-        sightline_direction_override: None,
-    };
-    (actor, event)
 }
 
 // A modified pack can use the same map name. Check the actual floor and

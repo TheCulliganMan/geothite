@@ -125,6 +125,9 @@ mod northstar_dispatch_course;
 #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
 #[path = "tests/overworld_explorer.rs"]
 mod overworld_explorer;
+#[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+#[path = "tests/neighborhood_homes.rs"]
+mod neighborhood_homes;
 #[path = "tests/r02_working_farmyard.rs"]
 mod r02_working_farmyard;
 include!("tests/multiplayer_rendering.rs");
