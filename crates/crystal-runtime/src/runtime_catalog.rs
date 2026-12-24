@@ -108,6 +108,9 @@ impl CrystalRuntime {
         data.materialize_cabin_guest(&mut runtime_files)?;
         data.materialize_ryan_challenge()?;
         data.materialize_npc_walks()?;
+        if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
+            data.materialize_northstar_trades()?;
+        }
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()
             && audio_manifest.sound_effects.is_empty()
@@ -4578,6 +4581,7 @@ impl CrystalRuntime {
         crate::save_compatibility::restore_exhibit_aisle(self.data(), &mut state);
         self.data().restore_mankato_valley_landing(&mut state);
         self.data().restore_neighborhood_landing(&mut state);
+        self.data().restore_northstar_trade_post(&mut state);
         self.data().restore_st_paul_fair_gate(&mut state);
         league_lobby_save::restore(self.data(), &mut state)?;
         outdoor_mods::restore_posts(self.data(), &mut state);

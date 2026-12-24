@@ -47,6 +47,8 @@ mod northstar_campaign_pine;
 mod northstar_campaign_review;
 #[path = "northstar_campaign_wind.rs"]
 mod northstar_campaign_wind;
+#[path = "northstar_city_trades.rs"]
+mod northstar_city_trades;
 #[path = "northstar_earned_return.rs"]
 mod northstar_earned_return;
 #[path = "northstar_earned_services.rs"]

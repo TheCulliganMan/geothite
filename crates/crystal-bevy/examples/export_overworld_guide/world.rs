@@ -243,6 +243,25 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
         }
         for operation in commands!(script_runtime_commands) {
             let op=operation.command.as_str();
+            if op == "trade" {
+                let id = operation.args.first().context("missing NPC trade ID")?;
+                let rule = data.npc_trades.get(id).with_context(|| {
+                    format!("missing trade {id} at {map_id}/{}", operation.source_script)
+                })?;
+                // Use the player's perspective in both the event and the resident card.
+                let step = json!({
+                    "at": operation.command_index,
+                    "kind": "Pokemon trade",
+                    "trade": {
+                        "id": id,
+                        "trader": rule.original_trainer_name,
+                        "playerGives": rule.requested_species,
+                        "playerReceives": rule.offered_species,
+                        "nickname": rule.nickname
+                    }
+                });
+                push(&mut scripts, &operation.source_script, step);
+            }
             if matches!(op,"special"|"callasm"|"halloffame"|"blackoutmod"|"elevator"|"specialcall") {
                 push(&mut scripts,&operation.source_script,json!({"at":operation.command_index,"kind":"runtime event",
                     "action":match op{"halloffame"=>"Hall of Fame","blackoutmod"=>"Set recovery location","elevator"=>"Choose floor",_=>"Runtime routine"},
@@ -278,7 +297,7 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
                 let predicate = if conditional {
                     scripts.get(&c.source_script).into_iter().flatten().filter(|event|
                         event["at"].as_u64().is_some_and(|at|at<c.command_index as u64)
-                        && (matches!(event["kind"].as_str(),Some("item gate"|"choice"|"reward"|"Pokemon gift"|"runtime event"))
+                        && (matches!(event["kind"].as_str(),Some("item gate"|"choice"|"reward"|"Pokemon gift"|"Pokemon trade"|"runtime event"))
                             ||matches!(event["kind"].as_str(),Some("flag"|"scene"|"variable"|"balance"))&&matches!(event["action"].as_str(),Some("requires/checks"|"checks"|"reads"|"checks time"))))
                         .max_by_key(|event|event["at"].as_u64().unwrap_or_default()).cloned()
                 } else {None};
@@ -304,10 +323,19 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
             let name=trainer.and_then(|r|data.trainers.get(&r.trainer_id)).map(|t|t.name.as_str())
                 .or_else(|| (o.sprite == "SPRITE_MN_CABIN_ADENA").then_some("Adena"))
                 .or_else(|| (o.script == "MnCanoeShopOwner").then_some("Canoe Shop owner"));
-            json!({"id":format!("{map_id}:object:{}",i+1),"label":o.label.as_ref().or(o.object_identifier.as_ref()).unwrap_or(&o.script),
+            let mut actor = json!({"id":format!("{map_id}:object:{}",i+1),"label":o.label.as_ref().or(o.object_identifier.as_ref()).unwrap_or(&o.script),
                 "name":name,"sprite":o.sprite,"kind":o.object_type,"script":o.script,
                 "x":u64::from(o.x)+offset_x,"y":u64::from(o.y)+offset_y,"localX":o.x,"localY":o.y,
-                "visibilityFlag":flag,"sightRange":o.radius,"movement":o.spritemovedata})
+                "visibilityFlag":flag,"sightRange":o.radius,"movement":o.spritemovedata});
+            if let Some(trade) = scripts.get(&o.script)
+                .and_then(|steps| steps.iter().find_map(|step| step.get("trade")))
+            {
+                actor["trade"] = trade.clone();
+                if name.is_none() {
+                    actor["name"] = trade["trader"].clone();
+                }
+            }
+            actor
         }).collect();
 
         let mut triggers:Vec<Value>=room.events.coord_events.iter().map(|e|json!({"kind":"walk over","script":e.script_name,"scene":e.scene_id,"x":u64::from(e.x)+offset_x,"y":u64::from(e.y)+offset_y}))

@@ -15,6 +15,13 @@ const textOf = value => typeof value === 'string' ? value :
 const normalize = text => String(text ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().replaceAll('_',' ');
 const hasPosition = record => Number.isFinite(record?.x) && Number.isFinite(record?.y);
 
+function tradeOffer(trade) {
+  const offer = el('dl', null, 'trade-offer');
+  offer.append(el('dt','You give'), el('dd',readable(trade.playerGives)),
+    el('dt','You receive'), el('dd',readable(trade.playerReceives)));
+  return offer;
+}
+
 export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuide) {
   const results = byId('audit-results');
   const details = byId('audit-detail');
@@ -74,7 +81,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   }
   const records = data.maps.flatMap(room => [
     ...(room.objects || []).map(o => entry(room,'NPCs',o.id,o.name || o.label || o.script,
-      [o.label,o.script,o.sprite,o.visibilityFlag],o.x,o.y,o.script,o)),
+      [o.label,o.script,o.sprite,o.visibilityFlag,...(o.trade ? ['trade','trader',textOf(o.trade)] : [])],o.x,o.y,o.script,o)),
     ...(room.triggers || []).map((t,i) => entry(room,'Events',room.id+':trigger:'+i,t.script || t.kind,
       [t.kind,t.scene],t.x,t.y,t.script,t)),
     ...(room.doors || []).map((d,i) => entry(room,'Events',room.id+':door:'+i,
@@ -205,12 +212,15 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
       } else if (s.kind === 'branch') {
         const heading = branchTitle(s);
         row.append(el('strong',heading));
-        if (s.predicate && heading.startsWith('conditional')) row.append(el('p',textOf(s.predicate),'audit-text'));
+        if (s.predicate && heading.startsWith('conditional')) row.append(el('p',s.predicate.trade ? 'Trade result' : textOf(s.predicate),'audit-text'));
         if (s.branch === 'conditional' && !s.predicate) row.append(el('p','Depends on the previous script result.','audit-text'));
         const target = recById.get(scriptId(record.room,s.target));
         const label = '→ '+(s.target || 'Unresolved target');
         if (target) row.append(link(label,target,'audit-link branch-link'));
         else row.append(el('p',label+(s.targetScope ? ' · '+s.targetScope : '')));
+      } else if (s.trade) {
+        if (record.payload?.trade?.id !== s.trade.id) row.append(tradeOffer(s.trade));
+        row.append(el('p','Original Trainer · '+s.trade.trader+' · Nickname · '+s.trade.nickname));
       } else if (s.kind === 'item gate') {
         row.append(el('strong','Check your Pack for ' + readable(s.item)));
       } else if (s.kind === 'reward') {
@@ -320,9 +330,12 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
       guideAction(door,guideHref(toView,{x:toX+.5,y:toY+.5,z:2}),()=>navigate(toView,'',{x:toX,y:toY}));
       details.append(door);
     }
+    // Show the exchange once. Its spoken pitch stays in the dialogue drawer.
+    const trade = record.payload?.trade;
+    if (trade) details.append(el('h4','Pokémon trade · Once per save'),tradeOffer(trade));
     // Follow only unconditional transfers. Never guess the player's flags.
     const seen = new Set();
-    let script = record.source;
+    let script = trade ? null : record.source;
     while (script && !seen.has(script)) {
       seen.add(script);
       const steps = record.room.scripts?.[script] || [];
@@ -392,7 +405,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
         if (r.kind==='NPCs' && snapshot(r.room.view) && !sprite(r)) button.append(el('small','Hidden'));
         if (post) button.classList.add('trainer');
         if (r.id === selection) button.setAttribute('aria-current','true');
-        const kind = post ? 'Trainer' : r.kind==='NPCs' ? readable(r.payload.kind).replace('SCRIPT','Resident').replace('ITEMBALL','Item').toLowerCase() : r.kind;
+        const kind = post ? 'Trainer' : r.payload?.trade ? 'Trader' : r.kind==='NPCs' ? readable(r.payload.kind).replace('SCRIPT','Resident').replace('ITEMBALL','Item').toLowerCase() : r.kind;
         button.append(el('small',local ? kind : kind+' · '+title(r.room.view)));
         if (r.kind === 'Dialogue') button.append(el('span',textOf(r.content[0]).slice(0,150),'audit-preview'));
         page.append(button);

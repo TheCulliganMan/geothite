@@ -8,9 +8,10 @@ use crystal_core::state::GameState;
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
 use crystal_core::world::session::object_tile_position_checked;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::street_homes::resident;
+use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule, TilesetDefinition};
 
 #[derive(Deserialize)]
