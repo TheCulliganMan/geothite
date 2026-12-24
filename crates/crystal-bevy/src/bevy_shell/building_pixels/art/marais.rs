@@ -2,7 +2,7 @@
 //! sees the full elevation. The mesh borrows the same windows, signs and
 //! doors, with the bracket lights and life ring mounted in real relief.
 
-use super::{EAVE, Ink, Kind, LINE, LIT, PORCH, Plot, Sprite, TRIM, WALL, facade_seed};
+use super::{EAVE, ICE, Ink, Kind, LINE, LIT, PORCH, Plot, SNOW, Sprite, TRIM, WALL, facade_seed};
 
 mod elevations;
 
@@ -53,6 +53,9 @@ impl Front {
             };
             stamp(sprite, 0, y as i32, &[*row]);
         }
+        if sprite.snow {
+            self.snow_caps(sprite);
+        }
         if sprite.night {
             self.sign_light(sprite);
         }
@@ -66,6 +69,39 @@ impl Front {
             if self == Self::Fish {
                 stamp(sprite, 44, 46, RING);
             }
+        }
+    }
+
+    // Split the drifts around the flagpole, signs and skylights. The narrow
+    // ledges collect just a rim of powder above a blue shadow.
+    fn snow_caps(self, sprite: &mut Sprite) {
+        sprite.depth = EAVE;
+        let ledges: &[(i32, i32, i32)] = match self {
+            Self::Station => {
+                sprite.drift(13, 14, 34);
+                sprite.drift(49, 14, 34);
+                &[(13, 21, 16), (65, 21, 16), (3, 31, 27), (50, 31, 43)]
+            }
+            Self::Clinic => {
+                sprite.drift(14, 9, 36);
+                &[(34, 17, 8), (46, 17, 8), (5, 26, 11), (36, 26, 23)]
+            }
+            Self::Market => {
+                sprite.drift(33, 29, 23);
+                &[(6, 12, 52), (7, 28, 9)]
+            }
+            Self::Studio => {
+                sprite.drift(34, 31, 24);
+                &[(44, 5, 8), (17, 10, 27), (4, 31, 12)]
+            }
+            Self::Fish => {
+                sprite.drift(4, 30, 12);
+                sprite.drift(33, 30, 27);
+                &[(17, 17, 14), (35, 19, 19)]
+            }
+        };
+        for &(x, y, width) in ledges {
+            sprite.courses(x, y, width, &[SNOW, ICE]);
         }
     }
 

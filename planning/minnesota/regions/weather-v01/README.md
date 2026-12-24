@@ -1,47 +1,37 @@
-# Minnesota outdoor weather and the inland winter belt
+# Minnesota outdoor weather
 
-Boundary Waters remains green, including all six Safari chunks and the preserve
-entrance. Keep open connected lakes, grassy portages, pines, campsites and the
-Root Beer Lady. Do not recolor this area as winter. The native precipitation
-policy explicitly excludes these maps from snow even if a future shared art
-alias contains winter graphics. Ordinary occasional rain remains enabled.
-North Shore and Grand Marais also stay warm. The user confirmed Bemidji and
-Grand Rapids for the connected inland winter belt. That complete terrain
-continuation now has a [verified combined candidate](../../revisions/reviewed-maps-v01/README.md),
-including the snowlines and Ely, now selected for local map review. The older
-verification epochs below describe this weather effect's original introduction.
+The field, camera and fishing share the six-hour forecast in
+`crates/crystal-core/src/northstar/weather.rs`. Rain and thunderstorms account
+for 3% of forecast rolls from spring through fall. In winter, 2% of rolls
+bring snow and another 3% bring flurries.
 
-The field, camera and fishing share the six-hour regional forecast in
-`crates/crystal-core/src/northstar/weather.rs`. From spring through fall, 12% of
-forecast rolls bring rain, including thunderstorms in spring and summer.
+The field also gets one 90-second local shower per hour with 12-second fades.
+These showers follow the saved or synchronized clock, including at midnight.
+In winter the brief showers fall as flakes. Only regional snowfall settles on
+the ground. Battle moves can override the outdoor precipitation.
 
-`crates/crystal-bevy/src/bevy_shell/outdoor_weather_policy.rs` schedules one
-90-second local shower per 15 minutes of game time, with 12-second fades.
-The schedule follows the saved or synchronized clock across map boundaries.
-Morning fog brings drizzle only during a shower. On the coast and in the
-preserve, full snow fronts bring steady rain while flurries leave the local
-shower schedule in place. Battle moves can override the outdoor weather.
+## Connected landscapes
 
-Four actual Bevy policy tests passed in `.local/weather-policy-v995.log`,
-including Boundary Waters snow exclusion with warm-area rain retained. The
-bounded particle motion test also passed. The selected-pack read-only audit
-found all eight Boundary Waters exteriors use warm native art and contain zero
-ICE quadrants; its receipt is `.local/boundary-waters-no-winter-v995.json`.
+The prairie sees a front first. It reaches Superior four hours later. Snow
+cover appears across the connected field on the first snowfall and lasts
+until three dry six-hour fronts have passed the eastern shore. A fresh snow
+front extends that interval. The same forecast history determines cover on
+Continue, so the field needs no extra save data or random draws.
 
-Both untouched headless GPU screenshots in
-`../../renders/boundary-waters-weather-v1001/` were visually inspected. The
-fixed clock fixtures use Boundary Waters(6,24), Jan1 2000, 10:00 clear and 12:00
-rain. Pines and lake remain green/open in both. Same-view light ground changes
-from RGB222,255,222 to209,240,209 during rain. These are explicit visual fixtures,
-not earned gameplay travel. The renderer is frozen at
-`.local/weather-native-renderer-v995`; the capture receipt records its hash.
-A subsequent behavior-preserving SystemParam/query-alias cleanup passes
-all-target Clippy with no warnings in the weather modules. Scoped formatting
-passes. Workspace formatting still has unrelated existing differences, recorded
-in `.local/weather-workspace-format-v1002.log`. The earlier frozen executable
-does not contain that parameter-only cleanup.
+Grand Marais, Route 13, the Boundary Waters and the preserve share that
+cover. Winter tileset names identify source artwork. They no longer lock
+a trail into permanent snow. The field uses the same cover for the current
+map, visible neighbors, tree crowns, roofs, ground and short-lived tracks.
+Native ice puzzles keep their ice. The weather overlay leaves lake navigation,
+collision, progression and encounter tables alone.
 
-The [combined regional review](../../revisions/reviewed-maps-v01/REGIONAL-REVIEW.md)
-records the later winter/icy-grass terrain, current weather cases and river
-journey. The clear/rain screenshots alone do not establish those mechanics or
-an earned full regional campaign. Broader visual and story review remains open.
+## Local image fixture
+
+The ignored `regional_snow::native_snow_views` fixture in `crystal-bevy`
+uses `MN_BADGE_TRAILS_PACK` and an ignored `NORTHSTAR_SNOW_DIR`. It takes
+native 2D sprite composites at the same Grand Marais camera, checks Continue
+and the Route 13 crossing, and produces selected Guide day and night previews.
+On Route 10 it frames both sides of the old snow line in one image and
+checks for matching ground, rock and open water on each side.
+The test uses the standalone and fullscreen-scaling features without voxel-view.
+The sprite compositor samples the actual textures without GPU rotation.

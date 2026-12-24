@@ -68,6 +68,7 @@ pub(in crate::bevy_shell) fn capture(name: &str, frame: u32) -> Vec<u8> {
                     depth: u8::from(near == Shore::Snow),
                 },
                 snowy: near == Shore::Snow,
+                flakes: near == Shore::Snow,
                 rain: false,
                 near,
                 far: near,

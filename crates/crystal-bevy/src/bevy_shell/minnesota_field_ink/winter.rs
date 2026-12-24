@@ -17,7 +17,13 @@ pub(super) const WATER: Palette = [
     [37, 70, 115],
 ];
 
-const WINTER: [([Color; 3], Surface); 10] = [
+// The warm and frost-painted variants on the two sides of Route 10
+// represent the same trees. Classify both before assembling whole stands.
+const WINTER: [([Color; 3], Surface); 14] = [
+    (super::PINE, Surface::Fir),
+    (super::CEDAR, Surface::Spruce),
+    (super::ORCHARD, Surface::Orchard),
+    (super::MAPLE, Surface::Maple),
     (
         [[243, 213, 155], [192, 140, 79], [76, 52, 55]],
         Surface::Snowshoe,
@@ -74,6 +80,10 @@ pub(super) fn surfaces(bank: &str, time: &str, tiles: &[BattleTransitionTile]) -
         day
     };
     let current = seasonal_palette::light_color(reference, light, day);
+    // Ely replaces the entire green bank, including both the meadow and
+    // the shakeable trees. Recover those shapes in clear weather too.
+    let ely_green = [[255; 3], [222, 239, 255], [115, 165, 189]]
+        .map(|color| seasonal_palette::light_color(color, light, day));
     let foregrounds = WINTER.map(|(colors, kind)| {
         (
             colors.map(|c| seasonal_palette::light_color(c, current, reference)),
@@ -85,6 +95,9 @@ pub(super) fn surfaces(bank: &str, time: &str, tiles: &[BattleTransitionTile]) -
         .enumerate()
         .map(|(glyph, tile)| {
             let [base, a, b, c] = tile.palette;
+            if bank == "mn_ely_snow" && [base, a, b] == ely_green {
+                return if glyph == 0x2c { Surface::Snow } else { Surface::Rush };
+            }
             if let Some((_, kind)) = foregrounds.iter().find(|(colors, _)| *colors == [a, b, c]) {
                 return *kind;
             }
@@ -101,9 +114,7 @@ pub(super) fn surfaces(bank: &str, time: &str, tiles: &[BattleTransitionTile]) -
                 [[66, 99, 255], [8, 33, 255], [57, 57, 57]]
                 | [[41, 41, 140], [24, 24, 82], [0, 0, 0]] => Surface::Lake,
                 [[198, 148, 57], [165, 123, 24], [57, 57, 57]]
-                | [[99, 74, 123], [66, 33, 41], [0, 0, 0]]
-                    if !bank.ends_with("_thaw") =>
-                {
+                | [[99, 74, 123], [66, 33, 41], [0, 0, 0]] => {
                     if matches!(glyph, 0x3c | 0x2f | 0x60 | 0x61) && !tile.indices.contains(&3) {
                         Surface::Gravel
                     } else {
@@ -112,9 +123,8 @@ pub(super) fn surfaces(bank: &str, time: &str, tiles: &[BattleTransitionTile]) -
                 }
                 [[173, 173, 173], [107, 107, 107], [57, 57, 57]]
                 | [[90, 90, 156], [57, 57, 99], [0, 0, 0]]
-                    if matches!(glyph, 6 | 0x39 | 0x41)
-                        && tile.indices.iter().filter(|&&i| i == 0).count() == 58
-                        && (!bank.ends_with("_thaw") || base == current) =>
+                    if (matches!(glyph, 6 | 0x39 | 0x41) || bank.ends_with("_thaw"))
+                        && tile.indices.iter().filter(|&&i| i == 0).count() == 58 =>
                 {
                     Surface::Trail
                 }

@@ -5,8 +5,6 @@ mod portage;
 
 use std::borrow::Cow;
 
-pub(super) use portage::rock;
-
 use super::super::tileset_collision_tokens;
 use super::{
     BattleTransitionTile, Palette, ResolvedRenderSource, crossing, grove, prairie,
@@ -88,11 +86,12 @@ pub(super) struct Landscape<'a> {
     light: Light,
     portage: Option<seasonal_palette::Portage>,
     farm: bool,
+    snow: bool,
     icefield: bool,
     width: usize,
     blocks: &'a [u16],
     layout: &'a [u8],
-    surfaces: Vec<Surface>,
+    pub(super) surfaces: Vec<Surface>,
     stands: Vec<[Option<Stand>; 4]>,
 }
 
@@ -101,6 +100,7 @@ impl<'a> Landscape<'a> {
         source: &ResolvedRenderSource<'a>,
         tiles: &[BattleTransitionTile],
         layout: &'a [u8],
+        snow: bool,
     ) -> Option<Self> {
         let bank = source.tileset.tileset_id.as_str();
         let farm = bank == "mn_prairie_kanto" && source.map.map_name == "MnR02C00R00";
@@ -109,7 +109,7 @@ impl<'a> Landscape<'a> {
         }
         let time = source.art_key.time_of_day.as_str();
         let light = Light::for_time(time)?;
-        let surfaces = if farm {
+        let mut surfaces: Vec<Surface> = if farm {
             tiles
                 .iter()
                 .enumerate()
@@ -118,6 +118,23 @@ impl<'a> Landscape<'a> {
         } else {
             winter::surfaces(bank, time, tiles)
         };
+        // The original forest and its packed snow copies can be adjacent
+        // on the same descent. Both use the staggered full-forest footprint.
+        if bank.ends_with("_thaw")
+            && let Some(trees) = layout.get(80..96)
+            && trees.starts_with(&[0x1e, 0x1f, 0x1e, 0x1f])
+            && trees.ends_with(&[0x3e, 0x3f])
+        {
+            for &glyph in trees {
+                let i = usize::from(glyph);
+                if tiles
+                    .get(i)
+                    .is_some_and(|t| matches!(t.palette, super::GREEN | super::NIGHT_GREEN))
+                {
+                    surfaces[i] = Surface::Spruce;
+                }
+            }
+        }
         let stands = layout
             .as_chunks::<16>()
             .0
@@ -151,8 +168,13 @@ impl<'a> Landscape<'a> {
         Some(Self {
             stands,
             light,
-            portage: seasonal_palette::Portage::for_map(&source.map.map_name, bank),
+            portage: if snow {
+                None
+            } else {
+                seasonal_palette::Portage::for_map(&source.map.map_name, bank)
+            },
             farm,
+            snow,
             icefield: source.map.map_name == "MnRainyRiverIcefields"
                 && bank == "mn_winter_outdoor"
                 && tileset_collision_tokens(source.tileset, 0x3e)
@@ -239,7 +261,7 @@ impl<'a> Landscape<'a> {
             .and_then(|s| s[q as usize]);
         match stand {
             Some(Stand::Tree) => {
-                grove::draw(tile, !self.farm, x, y, |col, row| {
+                grove::draw(tile, self.snow || !self.farm, x, y, |col, row| {
                     if col == x.div_euclid(2) && row == y.div_euclid(2) {
                         return true;
                     }
@@ -256,11 +278,45 @@ impl<'a> Landscape<'a> {
                             )
                         })
                 });
+                if !self.snow && !self.farm {
+                    tile.palette = super::seasons::PINES;
+                }
             }
-            Some(Stand::Headbutt) => grove::headbutt(tile, x, y),
-            Some(Stand::Detail(detail)) => winter::draw_detail(tile, detail, x, y),
+            Some(Stand::Headbutt) => {
+                grove::headbutt(tile, x, y);
+                if !self.snow {
+                    tile.palette = super::seasons::PINES;
+                }
+            }
+            Some(Stand::Detail(detail)) => {
+                winter::draw_detail(tile, detail, x, y);
+                if !self.snow {
+                    for c in &mut tile.palette {
+                        if *c == winter::POWDER {
+                            *c = super::seasons::PINES[0];
+                        }
+                    }
+                }
+            }
             None => {
+                // Blend into the adjoining clear-weather sheet, never into
+                // permanent snow. Fresh cover uses the regional terrain above.
+                if let Some(route) = self.portage
+                    && matches!(surface, Surface::Snow | Surface::Trail | Surface::Gravel | Surface::Rock | Surface::Rush)
+                {
+                    let weight = route.thaw(x, y);
+                    if weight == 0 {
+                        return false;
+                    }
+                    let original = tile.palette;
+                    let edges = Edges::around(|dx, dy| self.neighbour(x + dx, y + dy));
+                    winter::draw(tile, surface, x, y, edges);
+                    portage::expose(tile, surface, None, x, y, 32);
+                    tile.palette = portage::mix(original, self.light.illuminate(tile.palette), weight);
+                    return true;
+                }
                 if surface.tree()
+                    || (!self.farm && !self.snow && surface != Surface::Ice)
                     || matches!(
                         surface,
                         Surface::Native | Surface::Wood | Surface::Berry | Surface::Snowshoe
@@ -269,7 +325,13 @@ impl<'a> Landscape<'a> {
                     return false;
                 }
                 let edges = Edges::around(|dx, dy| self.neighbour(x + dx, y + dy));
-                if self.farm {
+                if self.farm && self.snow {
+                    let kind = match surface {
+                        Surface::Road | Surface::Soil => Surface::Trail,
+                        _ => Surface::Snow,
+                    };
+                    winter::draw(tile, kind, x, y, edges);
+                } else if self.farm {
                     prairie::draw(tile, surface, x, y, edges);
                 } else {
                     winter::draw(tile, surface, x, y, edges);

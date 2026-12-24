@@ -19,7 +19,6 @@ pub(super) use preview::{capture, ryan_portrait, with_portraits};
 pub(super) use stage::animate;
 use stage::{Setting, Stage};
 
-use crystal_core::northstar::weather::Sky;
 use crystal_core::world::encounters::TimeOfDay;
 use crystal_core::world::movement::MovementMode;
 use crystal_runtime::RuntimeShellSnapshot;
@@ -59,19 +58,10 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
         Setting::Tunnel
     } else {
         let time = &snapshot.progression.time;
-        let weather = map.map(|map| {
-            outdoor_weather_policy::sample(
-                name,
-                &map.attributes.tileset_name,
-                environment,
-                world.tile.x,
-                world.tile.y,
-                time,
-            )
-        }).unwrap_or_default();
+        let weather = outdoor_weather_policy::sample(name, environment, time);
         let snowy = name.starts_with("MnVoyageursIce")
             || name.contains("Icefields")
-            || weather.snow >= 0.5;
+            || outdoor_weather_policy::snow_cover(time);
         let afloat = environment == "WATER"
             || matches!(world.mode, MovementMode::Surf | MovementMode::SurfPika);
         let fishing = snapshot
@@ -98,8 +88,9 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
         Setting::Outdoor {
             landscape,
             period: time.time_of_day,
-            sky: Sky::at(time, name),
+            sky: outdoor_weather_policy::sky(name, time),
             snowy,
+            flakes: weather.snow >= 0.5,
             rain: weather.rain >= 0.5,
             near: if afloat { Shore::Water } else { shore },
             far: if afloat || fishing { Shore::Water } else { shore },

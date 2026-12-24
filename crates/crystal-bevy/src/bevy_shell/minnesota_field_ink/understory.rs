@@ -3,7 +3,6 @@
 //! an invisible boundary, an occupied plot or a carved trail.
 use super::landscape::variation;
 use super::scenery::{Field, Pen, Point};
-use super::seasonal_palette::Portage;
 use super::{BattleTransitionTile, PINE};
 
 pub(super) struct Plants {
@@ -73,8 +72,7 @@ impl Plants {
         let bank = |x, y| on(&self.ground, x, y)
             && matches!(field.cell(x, y), Some("FLOOR" | "TALL_GRASS"));
         let (u, v) = (x * 16, y * 16);
-        let snow = self.snow
-            && !Portage::bare(&field.map.map_name, &field.tileset.tileset_id, x, y);
+        let snow = self.snow;
         let mut drift = false;
         match cell {
             "WALL" if forest(x, y) && bank(x, y + 1) => {

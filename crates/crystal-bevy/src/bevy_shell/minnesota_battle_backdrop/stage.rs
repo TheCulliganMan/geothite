@@ -27,6 +27,7 @@ pub(super) enum Setting {
         period: TimeOfDay,
         sky: Sky,
         snowy: bool,
+        flakes: bool,
         rain: bool,
         near: Shore,
         far: Shore,
@@ -61,6 +62,7 @@ impl Setting {
                 period,
                 sky,
                 snowy,
+                flakes,
                 rain,
                 near,
                 far,
@@ -77,7 +79,7 @@ impl Setting {
                 if weather == Weather::None {
                     atmosphere::forecast(scene, *sky, *near);
                 }
-                falling_snow = *snowy;
+                falling_snow = *flakes;
                 shower = *rain;
             }
         }

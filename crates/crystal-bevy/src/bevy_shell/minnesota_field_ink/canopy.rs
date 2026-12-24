@@ -3,7 +3,6 @@
 
 use super::super::RuntimeShellSnapshot;
 use super::scenery::{Field, Point, Window};
-use super::seasonal_palette;
 use crate::{RuntimeMapCatalogSnapshot, RuntimeTilesetCatalogSnapshot};
 
 const BRANCHES: [&str; 19] = [
@@ -41,6 +40,7 @@ impl Canopy {
         tileset: &RuntimeTilesetCatalogSnapshot,
         start: [i16; 2],
         time: &str,
+        snow: bool,
     ) -> Option<Self> {
         let zone = snapshot.encounters.wild.get(&map.map_name)?.zones.iter()
             .find(|z| z.id.starts_with("MN_GLADE_"))?;
@@ -56,7 +56,7 @@ impl Canopy {
             [x - 1, y], [x - 1, y + 1], [x + 2, y], [x + 2, y + 1],
             [x, y - 1], [x + 1, y - 1], [x, y + 2], [x + 1, y + 2],
         ].into_iter().find(|&[u, v]| field.cell(u, v) == Some("FLOOR"))?;
-        let palette = if seasonal_palette::snow_at(&map.map_name, &tileset.tileset_id, u, v) {
+        let palette = if snow {
             [0x203958, 0x325575, 0x6088a3, 0xb3dcf1, 0xfaffff, 0x6f9bad]
         } else {
             [0x153e38, 0x20604b, 0x368056, 0x69aa66, 0xb2d574, 0xb8833b]

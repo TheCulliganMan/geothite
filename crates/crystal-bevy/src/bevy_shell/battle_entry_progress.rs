@@ -4430,6 +4430,7 @@ fn overworld_render_world_key(snapshot: &RuntimeShellSnapshot) -> u64 {
         map_block_identity,
         position_key,
         appearance_key,
+        outdoor_weather_policy::Ground::at(&snapshot.overworld.map_name, &snapshot.progression.time),
     )
 }
 
@@ -4438,8 +4439,10 @@ fn overworld_render_world_key_from_parts(
     map_block_identity: u64,
     position_key: u64,
     appearance_key: u64,
+    ground: outdoor_weather_policy::Ground,
 ) -> u64 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    ground.hash(&mut hasher);
     map_block_identity.hash(&mut hasher);
     position_key.hash(&mut hasher);
     appearance_key.hash(&mut hasher);

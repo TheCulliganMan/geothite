@@ -7,7 +7,7 @@ use super::{BattleTransitionTile, Palette, Stand, Surface, variation, winter};
 const MOSS: [u8; 3] = [177, 230, 139];
 const SHADE: [u8; 3] = [121, 187, 118];
 
-fn mix(cold: Palette, bare: Palette, thaw: u16) -> Palette {
+pub(super) fn mix(cold: Palette, bare: Palette, thaw: u16) -> Palette {
     if thaw == 0 {
         return cold;
     }
@@ -23,7 +23,7 @@ fn mix(cold: Palette, bare: Palette, thaw: u16) -> Palette {
     })
 }
 
-pub(in crate::bevy_shell::minnesota_field_ink) fn rock(thaw: u16) -> Palette {
+fn rock(thaw: u16) -> Palette {
     mix(
         winter::ROCK,
         [

@@ -128,6 +128,9 @@ mod overworld_explorer;
 #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
 #[path = "tests/stillroot_views.rs"]
 mod stillroot_views;
+
+#[path = "tests/regional_snow.rs"]
+mod regional_snow;
 #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
 #[path = "tests/neighborhood_homes.rs"]
 mod neighborhood_homes;

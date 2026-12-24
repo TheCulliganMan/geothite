@@ -158,7 +158,7 @@ pub struct Sky {
     pub season: Season,
     pub weather: Weather,
     pub hour: u8,
-    /// Snow cover persists between flurries and begins to melt in March.
+    /// Number of recent snow fronts still on the ground across Minnesota.
     pub depth: u8,
 }
 
@@ -195,7 +195,8 @@ impl Sky {
             Region::Superior | Region::Boundary => 4,
             _ => 2,
         };
-        let front = (super::day_index(date) * 24 + u32::from(hour) - delay) / 6;
+        let clock = super::day_index(date) * 24 + u32::from(hour);
+        let front = (clock - delay) / 6;
         let roll = |n: u32| {
             let mut x = n.wrapping_mul(0x9e37_79b9);
             x ^= x >> 16;
@@ -215,12 +216,22 @@ impl Sky {
             58..=61 => Weather::Wind,
             _ => Weather::Fair,
         };
-        let depth = if winter {
-            1 + (0..4)
-                .filter(|n| roll(front.saturating_sub(*n)) < WINTER_PRECIPITATION)
+        // A front reaches the prairie first and Superior four hours later.
+        // Dress the connected landscape together, from first snowfall until
+        // three dry fronts have passed the eastern shore. Reconstruct this
+        // from the clock on Continue, without recording weather in a save.
+        let depth = if winter || (date.month == 3 && date.day == 1) {
+            let mut oldest = (clock - 4) / 6 - 3;
+            let mut newest = clock / 6;
+            let midnight = (clock - u32::from(hour)) / 6;
+            if date.month == 12 && date.day == 1 {
+                oldest = oldest.max(midnight - 1);
+            } else if !winter {
+                newest = midnight - 1;
+            }
+            (oldest..=newest)
+                .filter(|&n| roll(n) < WINTER_PRECIPITATION)
                 .count() as u8
-        } else if northern && date.month == 3 && date.day < 15 {
-            1
         } else {
             0
         };

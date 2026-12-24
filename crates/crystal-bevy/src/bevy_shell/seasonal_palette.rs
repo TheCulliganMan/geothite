@@ -80,14 +80,6 @@ impl Portage {
         }
     }
 
-    /// Use walking squares for sprites, footprints and entry hints.
-    pub(super) fn bare(map: &str, bank: &str, x: i32, y: i32) -> bool {
-        Self::for_map(map, bank).is_some_and(|route| route.thaw(x * 2, y * 2) >= 16)
-    }
-}
-
-pub(super) fn snow_at(map: &str, bank: &str, x: i32, y: i32) -> bool {
-    is_winter(bank) && !Portage::bare(map, bank, x, y)
 }
 
 pub(super) fn is_winter(tileset: &str) -> bool {

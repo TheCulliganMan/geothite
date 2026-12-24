@@ -4868,14 +4868,7 @@ fn rain_is_hidden_until_retained_battle_presentation_finishes() {
     let field_at = |date, minute| {
         let mut time = TimeState::default();
         time.update_server_datetime(date, 12, minute, 0);
-        let weather = outdoor_weather_policy::sample(
-            &field.overworld.map_name,
-            "johto",
-            "ROUTE",
-            0,
-            0,
-            &time,
-        );
+        let weather = outdoor_weather_policy::sample(&field.overworld.map_name, "ROUTE", &time);
         (time, weather.rain)
     };
     let dry = (1..=28)
