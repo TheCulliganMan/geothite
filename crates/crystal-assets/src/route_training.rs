@@ -95,10 +95,11 @@ impl Post {
 impl GameDataSet {
     /// Install the road roster after the garden and fixed approach posts,
     /// before the phone derives its list of available rematches.
+    /// Returns the installed trainer IDs and their portrait templates.
     ///
     /// # Errors
     /// Reports malformed native trainer data or conflicting script identities.
-    pub fn materialize_route_training(&mut self) -> Result<()> {
+    pub fn materialize_route_training(&mut self) -> Result<Vec<(String, String)>> {
         let posts: Posts = serde_json::from_str(include_str!(
             "../../../planning/minnesota/routes/trainer-movement.json"
         ))?;
@@ -144,6 +145,6 @@ impl GameDataSet {
                 post.install(map, &id)?;
             }
         }
-        Ok(())
+        Ok(additions.into_iter().map(|row| (row.id, row.template)).collect())
     }
 }

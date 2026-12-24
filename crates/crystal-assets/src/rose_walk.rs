@@ -36,7 +36,10 @@ struct Visitor {
 }
 
 impl GameDataSet {
-    pub(super) fn materialize_rose_walk(&mut self) -> Result<()> {
+    pub(super) fn materialize_rose_walk(
+        &mut self,
+        portraits: &mut Vec<(String, String)>,
+    ) -> Result<()> {
         let Some(room) = self.maps.get(PARK) else {
             return Ok(());
         };
@@ -163,7 +166,8 @@ impl GameDataSet {
             row.args[2].clone_from(&actor.sprite);
             row.args[3].clone_from(&actor.spritemovedata);
             row.args[10] = actor.radius.to_string();
-            row.args[11] = id;
+            row.args[11].clone_from(&id);
+            portraits.push((id, v.template));
             additions.push((team, actor, row));
         }
         let room = self.maps.get_mut(PARK).context("river park")?;

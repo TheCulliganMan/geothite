@@ -1,25 +1,19 @@
-//! The guide uses the same color revisions and white-ink masks as the 2D client.
+//! The team sheet uses the 2D client's white-ink masks for Pokémon fronts.
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
-use crystal_assets::{sprite_mask, trainer_portraits};
+use crystal_assets::sprite_mask;
 use crystal_runtime::CrystalRuntime;
 use image::{RgbaImage, imageops};
 
-const CELL: u32 = 56;
+pub(super) const CELL: u32 = 56;
 pub(super) const COLUMNS: u32 = 10;
 
-pub(super) fn sheet(
-    runtime: &CrystalRuntime,
-    names: &[String],
-    trainers: bool,
-    path: &Path,
-) -> Result<()> {
+pub(super) fn teams(runtime: &CrystalRuntime, names: &[String], path: &Path) -> Result<()> {
     let rows = u32::try_from(names.len())?.div_ceil(COLUMNS);
     let mut sheet = RgbaImage::new(CELL * COLUMNS, CELL * rows);
     for (i, name) in names.iter().enumerate() {
-        let frame =
-            portrait(runtime, name, trainers).with_context(|| format!("portrait {name}"))?;
+        let frame = portrait(runtime, name).with_context(|| format!("portrait {name}"))?;
         let i = u32::try_from(i)?;
         let x = CELL * (i % COLUMNS) + (CELL - frame.width()) / 2;
         let y = CELL * (i / COLUMNS) + CELL - frame.height();
@@ -29,26 +23,10 @@ pub(super) fn sheet(
     Ok(())
 }
 
-fn portrait(runtime: &CrystalRuntime, name: &str, trainer: bool) -> Result<RgbaImage> {
+fn portrait(runtime: &CrystalRuntime, name: &str) -> Result<RgbaImage> {
     let stem = name.to_ascii_lowercase();
-    if trainer && let Some(bytes) = runtime.runtime_file(&format!("gfx/trainers/{stem}.color.png"))
-    {
-        let mut frame = image::load_from_memory(bytes)?.into_rgba8();
-        ensure!(frame.dimensions() == (CELL, CELL));
-        trainer_portraits::refresh(&stem, &mut frame, None);
-        return Ok(frame);
-    }
-    let (png, pal) = if trainer {
-        (
-            format!("gfx/trainers/{stem}.png"),
-            format!("gfx/trainers/{stem}.gbcpal"),
-        )
-    } else {
-        (
-            format!("gfx/pokemon/{stem}/front.png"),
-            format!("gfx/pokemon/{stem}/normal.gbcpal"),
-        )
-    };
+    let png = format!("gfx/pokemon/{stem}/front.png");
+    let pal = format!("gfx/pokemon/{stem}/normal.gbcpal");
     let raw = runtime.runtime_file(&pal).context("missing palette")?;
     ensure!(raw.len() >= 8);
     let palette: [[u8; 3]; 4] = std::array::from_fn(|i| {
@@ -63,9 +41,6 @@ fn portrait(runtime: &CrystalRuntime, name: &str, trainer: bool) -> Result<RgbaI
     let w = src.width();
     ensure!(w <= CELL && src.height() >= w);
     let mut frame = imageops::crop_imm(&src, 0, 0, w, w).to_image();
-    if trainer && trainer_portraits::refresh(&stem, &mut frame, Some(&palette)) {
-        return Ok(frame);
-    }
     let mut ink: Vec<_> = frame
         .pixels()
         .map(|p| {
@@ -83,8 +58,6 @@ fn portrait(runtime: &CrystalRuntime, name: &str, trainer: bool) -> Result<RgbaI
     let w = w as usize;
     let clear = if frame.pixels().any(|p| p[3] < 255) {
         vec![false; ink.len()]
-    } else if trainer {
-        sprite_mask::trainer_background(w, w, &stem, |i| ink[i] == 0)
     } else {
         let mut mask = sprite_mask::background(w, w, Some(&stem), |i| ink[i] == 0);
         sprite_mask::finish_portrait(&stem, &mut ink, [0, 1, 2, 3], Some(&mut mask));

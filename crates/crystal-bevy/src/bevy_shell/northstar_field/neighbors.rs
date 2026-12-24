@@ -4,6 +4,17 @@
 use crystal_core::map::ObjectEvent;
 use crystal_render_api::northstar_cast::{Cut, Design, Hair, Hat, Mark, field_design};
 
+// Adena has her own walking bank, separate from the shared resident slots.
+pub(in crate::bevy_shell) const ADENA: Design = field_design(
+    "mn_cabin_adena",
+    true,
+    [1.38, 0.95],
+    [
+        0xefaf84, 0x452519, 0x9e2847, 0x292a3a, 0x731e39, 0xbd4359, 0x563228,
+    ],
+    (Hair::Mane, Hat::None, Cut::Tunic, Mark::Pin),
+);
+
 pub(super) fn look(base: &Design, map: &str, object: &ObjectEvent) -> Option<&'static Design> {
     if !map.starts_with("Mn") || !base.source.starts_with("mn_resident_") {
         return None;
@@ -54,6 +65,109 @@ fn fair_guest(base: &str, ticket: u16) -> Option<&'static str> {
 
 fn occupation(script: &str) -> Option<&'static str> {
     Some(match script {
+        "MN_RYAN" => "mn_cabin_ryan",
+
+        // Civilian children on the legacy bug-catcher bank. These are
+        // neighborhood encounters and a trade, with no battle equipment.
+        "MN_NEIGHBOR_BEMIDJI_SAPLING" | "MN_NEIGHBOR_MANKATO_LEAF" => "mn_local_garden_kid",
+        "MN_NEIGHBOR_BW_FERN" | "MN_NEIGHBOR_MANKATO_FLUFF" => "mn_local_camper",
+        "MN_DL_LAKEWALK" => "mn_local_photo_kid",
+        "MN_DL_SHELLS" | "MN_NEIGHBOR_MARAIS_GREEN" => "mn_local_beachcomber",
+        "MN_MK_NEWSIE" => "mn_local_typesetter",
+        "MN_RC_BALL_KID" => "mn_local_gift_kid",
+        "MN_TRADE_STPAUL_DUCK" => "mn_local_runner",
+        "MN_W_BERRY_KID" => "mn_local_juice_kid",
+        "MnFairBalloonKid" => "mn_local_balloon_kid",
+
+        // Mill, press, campus and river shops along the Mankato hills.
+        "MN_MK_BUILDER" | "MnBrainerdPaddleHomeTalk" => "mn_local_shipwright",
+        "MN_MK_GEOLOGIST" => "mn_local_geologist",
+        "MN_MK_BAKER" => "mn_local_baker",
+        "MN_MK_PRINTER" | "MN_SPX_SUMMITPRESSHOUSE_HOST" => "mn_local_press_operator",
+        "MN_MK_GROWER" => "mn_local_seed_saver",
+        "MN_MK_SEEDER" | "MnFairFlorist" => "mn_local_nature_kid",
+        "MN_MK_CLASSMATE" => "mn_local_school_kid",
+        "MN_MK_STUDENT" | "MnFairRingSpectatorC" => "mn_local_spectator",
+        "MN_MK_MASON" | "MN_WINONA_STATION_MASON" | "MN_DL_COPPER" => "mn_local_mason",
+        "MnFallsSkiGuide" => "mn_local_ski_guide",
+
+        // Keep the older guides' silver hair and whiskers along the routes.
+        "MN_R01_FARMER" | "MN_R02_FARMER" | "MN_R04_GARDENER" | "MN_RC_GARDENER"
+        | "MN_ST_PAUL_DEPOT_GARDENER" => "mn_local_farmer",
+        "MN_R02_GARDEN_GROWER" | "MN_DL_TULIP" | "MN_NEIGHBOR_ELY_FLOWERS"
+        | "MN_NEIGHBOR_MPLS_WINDOW_BOX" | "MN_NEIGHBOR_MOORHEAD_NURSERY"
+        | "MnBrainerdGrowerHomeTalk" | "MnDuluth_MN_DULUTH_GARDEN_HOST"
+        | "MnFairHerbVendor" => "mn_local_garden_elder",
+        "MN_R05_LOOKOUT" | "MN_R10_LAKE_WATCHER" | "MN_DL_CLOCKMAKER"
+        | "MN_BEMIDJI_ARCHIVIST" => "mn_local_draftsman",
+        "MN_R06_PINE_WATCHER" | "MN_R07_BIRDER" | "MN_R11_N02" | "MN_R14_POND_WATCHER"
+        | "MN_R18_WATCH_BEACH" | "MN_DULUTH_X_OBSERVATION_VIEW" => "mn_local_bird_elder",
+        "MN_R08_BIRCH_WALKER" | "MN_R12_N01" | "MN_R15_ROAD_WALKER" | "MN_R16_TRAIL_GUIDE"
+        | "MN_R19_PRAIRIE_WALKER" | "MN_ST_PAUL_BLUFF_WALKER" | "MnGrandMaraisWalker"
+        | "MnDuluth_MN_DULUTH_HILL_WALKER" => "mn_local_trail_elder",
+        "MN_R06_CABIN_KEEPER" => "mn_local_innkeeper",
+        "MN_R11_N03" => "mn_local_deckhand",
+        "MN_R15_PIER_WATCHER" | "MN_MK_ANGLER" => "mn_local_lake_fisher",
+        "MN_SMALL_INTERIOR_GRAND_MARAIS_NET_MENDER" => "mn_local_net_elder",
+
+        // Houses and nearby streets use the same sprite banks for very
+        // different jobs. Follow the resident's script across doorways.
+        "MN_W_NET_MENDER" => "mn_local_net_mender",
+        "MN_W_QUILTER" | "MN_DL_WEAVER" | "MN_DL_SWEATER" | "MN_MK_WEAVER"
+        | "MN_SMALL_INTERIOR_R06_KNITTER" | "MN_SMALL_INTERIOR_RAINY_MITTEN_MENDER"
+        | "MN_TRADE_MARAIS" => "mn_local_quilter",
+        "MN_RC_NIGHT_NURSE" => "mn_local_night_nurse",
+        "MN_RC_PHOTOGRAPHER" => "mn_local_photographer",
+        "MN_RC_RIDER" => "mn_local_rider",
+        "MN_DL_CYCLIST" => "mn_local_cyclist",
+        "MN_RC_DRUMMER" => "mn_local_drummer",
+        "MN_SC_SKETCHER" | "MN_DL_PRINTMAKER" => "mn_local_sketcher",
+        "MN_SC_BRIDGE_TENDER" | "MN_NEIGHBOR_ELY_RADIO_REPAIR" | "MN_TRADE_FALLS" => {
+            "mn_local_repairer"
+        }
+        "MN_SC_GEOLOGY_MAJOR" | "MN_TRADE_RAPIDS" | "MnFairRockhound" => "mn_local_spelunker",
+        "MN_DL_FOREMAN" | "MN_DL_LOADER" | "MN_NEIGHBOR_RAPIDS_MILLHAND" => "mn_local_shift_lead",
+        "MN_DL_ORE" | "MN_BEMIDJI_LOGGER" | "MN_DL_INTERIOR_WAREHOUSE_WORKER" => "mn_local_millwright",
+        "MN_DL_CLAY" | "MN_SC_ENGRAVER" | "MN_NEIGHBOR_RAPIDS_NAILS" => "mn_local_artisan",
+        "MN_DL_CARGO" | "MN_NEIGHBOR_ST_PAUL_CARGO" | "MN_SC_NIGHT_PORTER" => "mn_local_porter",
+        "MN_DL_SUITCASE" | "MN_DL_LODGE" | "MN_MOORHEAD_COMMUTER" => "mn_local_traveler",
+        "MN_DL_COURIER" => "mn_local_courier",
+        "MN_DL_PAGES" | "MN_DL_READER" | "MN_NEIGHBOR_ST_CLOUD_BOOK" => "mn_local_archivist",
+        "MN_DL_SKETCH" | "MN_NEIGHBOR_MARAIS_PALETTE" | "MN_NEIGHBOR_RAPIDS_DRAWING" => {
+            "mn_local_painter"
+        }
+        "MN_SC_LIBRARIAN" | "MN_NEIGHBOR_MPLS_NE_READER" | "MN_MP_LIBRARY_ARCHIVIST"
+        | "MN_DULUTH_X_READINGHALL_F2_HOST" => "mn_local_reader",
+        "MN_SC_BAKER" | "MN_NEIGHBOR_MPLS_FLOUR" => "mn_local_baker",
+        "MN_DL_GROWER" | "MN_NEIGHBOR_BEMIDJI_PICKER" => "mn_local_seed_saver",
+        "MN_DL_GEOLOGIST" | "MN_DL_SAND" | "MN_SC_CARVER" | "MN_NEIGHBOR_FALLS_CAVER" => {
+            "mn_local_geologist"
+        }
+        "MN_W_BOATMAN" | "MN_DL_CABLE" | "MN_NEIGHBOR_ST_PAUL_CRATES" => "mn_local_deckhand",
+        "MN_DL_CAPTAIN" => "mn_local_keeper",
+        "MN_DL_CANOE" => "mn_local_canoeist",
+        "MN_TRADE_MPLS_CART" => "mn_local_snack_vendor",
+        "MN_TRADE_BRAINERD" | "MN_TRADE_BOUNDARY" => "mn_local_naturalist",
+        "MN_TRADE_WINONA" | "MN_TRADE_ITASCA" => "mn_local_nature_kid",
+        "MN_TRADE_MANKATO" => "mn_local_apprentice",
+        "MN_TRADE_FAIR" => "mn_local_fairgoer",
+        "MN_W_COMMUTER" | "MN_DL_ANGLER" | "MN_NEIGHBOR_BEMIDJI_CAST"
+        | "MN_NEIGHBOR_ST_CLOUD_BITE" => "mn_local_angler",
+        "MN_DL_WAIT" | "MN_NEIGHBOR_MPLS_LINE" | "MN_NEIGHBOR_LEECH_LAKE_CAST" => {
+            "mn_local_fly_fisher"
+        }
+        "MN_DL_HIKER" | "MN_W_TRAVELER" | "MN_NEIGHBOR_DETROIT_LAKES_TRAVEL" => {
+            "mn_local_daytripper"
+        }
+        "MN_RC_POND_WATCH" | "MN_DL_FOSSIL" | "MN_NEIGHBOR_MANKATO_SHELL" => "mn_local_naturalist",
+        "MN_NEIGHBOR_BEMIDJI_BIRDER" | "MN_NEIGHBOR_BRAINERD_DUCKS" => "mn_local_birder",
+        "MN_W_BIRDER" | "MN_DL_GARDEN" | "MN_NEIGHBOR_MOORHEAD_SOWING" => "mn_local_nature_kid",
+        "MN_W_TREE_FAN" | "MN_NEIGHBOR_ST_PAUL_RACE" => "mn_local_runner",
+        "MN_W_PATCH_KID" | "MN_SC_APPRENTICE" | "MN_DL_MODEL_BUILDER" => "mn_local_apprentice",
+        "MN_DL_RETURN_BOOK" | "MN_NEIGHBOR_ST_PAUL_BOOKMARK" | "MN_NEIGHBOR_ST_CLOUD_ATLAS" => {
+            "mn_local_school_kid"
+        }
+
         // Studios, libraries and print shops.
         "MnDuluth_MN_DULUTH_ISLAND_ARTIST"
         | "MnGrandMaraisPainter"
@@ -359,7 +473,6 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MN_MP_GARDENERSHOME_HOST"
         | "MN_NDRILL_FINN"
         | "MN_R13_LEIF"
-        | "MN_RYAN"
         | "MN_R15_ELI"
         | "MN_ICE_HQ_OLLIE"
         | "MN_FALLS_THERMOMETER_KEEPER"
@@ -375,6 +488,248 @@ fn occupation(script: &str) -> Option<&'static str> {
 }
 
 const NEIGHBORS: &[Design] = &[
+    // Match the cabin portrait's orange coat, mint knitwear and river boots.
+    field_design(
+        "mn_cabin_ryan",
+        false,
+        [1.38, 1.06],
+        [
+            0xe69663, 0x79412c, 0xc36531, 0x214653, 0x98c6b4, 0xe4bd4a, 0x364139,
+        ],
+        (Hair::Crop, Hat::Knit, Cut::Jacket, Mark::Pin),
+    ),
+
+    // Lakewalk, riverbank and neighborhood children.
+    field_design(
+        "mn_local_photo_kid",
+        false,
+        [1.09, 0.96],
+        [
+            0x995330, 0x312237, 0xea9a36, 0x29435f, 0xb5ebd2, 0x338077, 0x783740,
+        ],
+        (Hair::Shag, Hat::None, Cut::Shorts, Mark::Pin),
+    ),
+    field_design(
+        "mn_local_beachcomber",
+        false,
+        [1.07, 0.95],
+        [
+            0xe69663, 0x663933, 0x1f7992, 0x283856, 0xffe8b8, 0xf47c52, 0x534038,
+        ],
+        (Hair::Crop, Hat::Bucket, Cut::Shorts, Mark::Pin),
+    ),
+    field_design(
+        "mn_local_garden_kid",
+        false,
+        [1.09, 0.94],
+        [
+            0xbb7348, 0x373040, 0x418550, 0x314d65, 0xd7e884, 0xf3b535, 0x723938,
+        ],
+        (Hair::Shag, Hat::Backcap, Cut::Work, Mark::Pin),
+    ),
+    field_design(
+        "mn_local_gift_kid",
+        false,
+        [1.05, 0.95],
+        [
+            0xf0ad77, 0x522a38, 0x4779af, 0x3c3252, 0xffedce, 0xe6495c, 0x913a48,
+        ],
+        (Hair::Wave, Hat::None, Cut::Jersey, Mark::Pin),
+    ),
+    field_design(
+        "mn_local_juice_kid",
+        false,
+        [1.10, 0.96],
+        [
+            0x995232, 0x3b2235, 0xb14670, 0x3a395c, 0xffde94, 0x66cdb9, 0x6b3b34,
+        ],
+        (Hair::Crop, Hat::Visor, Cut::Shorts, Mark::Pin),
+    ),
+    field_design(
+        "mn_local_balloon_kid",
+        false,
+        [1.05, 0.93],
+        [
+            0x81402b, 0x312337, 0xf7b240, 0x304f6e, 0xf7e7bc, 0xbf503e, 0x3d4f69,
+        ],
+        (Hair::Crop, Hat::Backcap, Cut::Shorts, Mark::Sash),
+    ),
+    // The elders' route and neighborhood activities.
+    field_design(
+        "mn_local_farmer",
+        false,
+        [1.32, 1.08],
+        [
+            0xffbc8b, 0xdad4ca, 0x3f734f, 0x344f6e, 0xc5db7d, 0xdc773c, 0x573737,
+        ],
+        (Hair::Fringe, Hat::Straw, Cut::Work, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_garden_elder",
+        true,
+        [1.25, 1.02],
+        [
+            0xbc714b, 0xe3dcdb, 0x317455, 0x453663, 0xd4e77a, 0xf27f76, 0x503a3d,
+        ],
+        (Hair::Bun, Hat::None, Cut::Tunic, Mark::Spectacles),
+    ),
+    field_design(
+        "mn_local_draftsman",
+        false,
+        [1.32, 1.01],
+        [
+            0xffbc8b, 0xdad4ca, 0x83454a, 0x323550, 0xeac47c, 0x4b98a8, 0x5b4034,
+        ],
+        (Hair::Fringe, Hat::None, Cut::Vest, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_bird_elder",
+        false,
+        [1.32, 1.01],
+        [
+            0xffbc8b, 0xdad4ca, 0x346381, 0x334457, 0xf7d484, 0xda8137, 0x554031,
+        ],
+        (Hair::Fringe, Hat::Cap, Cut::Vest, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_trail_elder",
+        false,
+        [1.32, 1.01],
+        [
+            0xffbc8b, 0xdad4ca, 0x9b503e, 0x36365b, 0xd9e2c1, 0x60ac91, 0x593740,
+        ],
+        (Hair::Fringe, Hat::Knit, Cut::Jacket, Mark::Beard),
+    ),
+    field_design(
+        "mn_local_net_elder",
+        false,
+        [1.32, 1.01],
+        [
+            0xffbc8b, 0xdad4ca, 0x7f443d, 0x37344d, 0xa8dce1, 0xce9844, 0x5b4034,
+        ],
+        (Hair::Fringe, Hat::Bucket, Cut::Shirt, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_mason",
+        false,
+        [1.32, 1.01],
+        [
+            0xffbc8b, 0xdad4ca, 0x7f443d, 0x37344d, 0xf0d1a5, 0xce9844, 0x5b4034,
+        ],
+        (Hair::Fringe, Hat::Hardhat, Cut::Work, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_press_operator",
+        false,
+        [1.44, 0.99],
+        [
+            0xffbc8b, 0x605064, 0x36597a, 0x303452, 0xf1eee5, 0xb45142, 0x4e3432,
+        ],
+        (Hair::Crop, Hat::None, Cut::Work, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_ski_guide",
+        false,
+        [1.39, 1.02],
+        [
+            0xe69663, 0x2e354a, 0x237978, 0x233551, 0xe2edd6, 0xf6b453, 0x22616d,
+        ],
+        (Hair::Windswept, Hat::Goggles, Cut::Peacoat, Mark::Ski),
+    ),
+
+    // River gear, patchwork and the bluff guides' helmet lamps.
+    field_design(
+        "mn_local_net_mender",
+        false,
+        [1.38, 1.06],
+        [
+            0xe69663, 0x79412c, 0x22647c, 0x33415a, 0xb0e0d4, 0xe68b37, 0x364139,
+        ],
+        (Hair::Crop, Hat::Knit, Cut::Work, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_quilter",
+        true,
+        [1.25, 1.02],
+        [
+            0xbc714b, 0xe3dcdb, 0x884e82, 0x443766, 0xf4dbb7, 0x407ac1, 0x4a3543,
+        ],
+        (Hair::Bun, Hat::None, Cut::Dress, Mark::Spectacles),
+    ),
+    field_design(
+        "mn_local_spelunker",
+        false,
+        [1.36, 1.09],
+        [
+            0xbc714b, 0x3a2931, 0xdc7529, 0x304369, 0xffdc85, 0x337574, 0x624038,
+        ],
+        (Hair::Shag, Hat::Hardhat, Cut::Jacket, Mark::Lamp),
+    ),
+    field_design(
+        "mn_local_repairer",
+        false,
+        [1.40, 1.05],
+        [
+            0xffbc8b, 0x71402a, 0x336679, 0x273d57, 0xe9b54d, 0xab4932, 0x423036,
+        ],
+        (Hair::Wave, Hat::Backcap, Cut::Work, Mark::Mustache),
+    ),
+    field_design(
+        "mn_local_sketcher",
+        false,
+        [1.37, 1.00],
+        [
+            0xbc714b, 0x3a3052, 0x5d4f8c, 0x2f334a, 0xffe8c5, 0xef7298, 0x5d3344,
+        ],
+        (Hair::Windswept, Hat::None, Cut::Vest, Mark::Pin),
+    ),
+    // Rochester homes, the bike path and the gym's sidewalk beat.
+    field_design(
+        "mn_local_night_nurse",
+        true,
+        [1.35, 0.96],
+        [
+            0xe69663, 0x673735, 0x387a8b, 0x285062, 0xf8ecd5, 0xea6973, 0x533a43,
+        ],
+        (Hair::Bun, Hat::None, Cut::Shirt, Mark::Badge),
+    ),
+    field_design(
+        "mn_local_photographer",
+        false,
+        [1.36, 1.09],
+        [
+            0xbc714b, 0x3a2931, 0x386a94, 0x303b56, 0xffe0ad, 0xe7953a, 0x6a3f31,
+        ],
+        (Hair::Wave, Hat::Backcap, Cut::Jacket, Mark::Pin),
+    ),
+    field_design(
+        "mn_local_rider",
+        false,
+        [1.25, 0.94],
+        [
+            0xbc714b, 0x2f313e, 0x27847f, 0x2a3553, 0xfceab7, 0xf4ac38, 0xd35a34,
+        ],
+        (Hair::Crop, Hat::Hardhat, Cut::Track, Mark::Spectacles),
+    ),
+    field_design(
+        "mn_local_cyclist",
+        true,
+        [1.36, 0.98],
+        [
+            0xbc714b, 0x38293f, 0x855192, 0x2a2e52, 0xf3dccf, 0x5ed2c8, 0x5a386d,
+        ],
+        (Hair::Pony, Hat::Hardhat, Cut::Track, Mark::Cuffs),
+    ),
+    field_design(
+        "mn_local_drummer",
+        false,
+        [1.37, 1.00],
+        [
+            0xbc714b, 0x3a3052, 0x373753, 0x282432, 0xe6dbaf, 0xd8494b, 0x822644,
+        ],
+        (Hair::Hawk, Hat::None, Cut::Jersey, Mark::Cuffs),
+    ),
+
     // Clay, paper, yarn and brass.
     field_design(
         "mn_local_stitcher",

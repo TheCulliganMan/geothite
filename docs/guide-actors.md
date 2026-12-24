@@ -16,8 +16,12 @@ Inspector API v1. Each period has `atlas` (filename relative to /explorer/)
 and `atlasSha256`. Each sprite has `frames` keyed by `down,left,up,right`.
 Each direction is a list of source-pixel crop rectangles [x,y,w,h] in
 playback order. One rectangle means static. Use nearest-neighbor integer zoom.
-For battle art use the existing 56px trainer portrait sheet and post.portrait
-index in trainers.portraits. The native trainer front is a static frame.
+The optional `design` on each sprite or preview identifies the costume
+actually applied by the 2D renderer. The compiled sprite key remains in
+`sources` even when several jobs or named actors share that key.
+For battle art use the 56px trainer portrait sheet and the `post.portrait`
+index in `trainers.portraits`. A scripted opponent without a team card can
+also carry `portrait` on the world-audit object. The native front is static.
 Walking poses are for inspection. A preview rate is independent of live movement.
 For hidden actors use `period.previews[id]` if present. This supplies frames and
 facing for inspection only. Never paint them on the map. `period.excluded[id]`
@@ -26,6 +30,8 @@ gives the reason. Missing previews mean art could not be sampled.
 Use `manifest.capture.trainerMotion` for native opponent movement. Its
 `file` identifies the actual blackout entrance sheet under /explorer/ with
 56px cells, 10 columns, indexed by `trainerMotion.portraits.indexOf(post.portrait)`.
+The renderer captures `trainer-portraits.png` in the same order. The trainer
+export checks `trainerMotion.frontSha256` before indexing the front sheet.
 Clip to a 160px-wide field. Each `introX` entry gives the absolute left edge
 of that cell at y=0 for one `tickMs` tick. Reveal the regular portrait at x=96
 after entry. `exitX` and `resultX` use regular portrait art and the same timing.
@@ -55,3 +61,33 @@ Otherwise read an inclusive hour range, wrapping across midnight when the
 end precedes the start. Equal endpoints allow any hour. Visibility flags
 and callbacks still apply. These captures sample noon and 22:00 on January 1,
 2000. No published state reflects a player's progress.
+
+## Focused sprite review
+
+For a visual change, use the external pack and stack size from
+[the map exporter](overworld-explorer.md#refreshing-the-artwork). Select
+an empty ignored review directory separate from release output.
+
+```sh
+export NORTHSTAR_CAST_DIR="$PWD/target/cast-review"
+export NORTHSTAR_CAST_VIEWS=route-1,route-4
+cargo test --locked --offline -p crystal-bevy --lib --no-default-features \
+  --features standalone,fullscreen-scaling \
+  bevy_shell::tests::overworld_explorer::export_cast -- --exact --ignored --nocapture
+```
+
+`cast.json` indexes the native front and entrance sheets and `cast-poses.png`.
+The roster includes hidden objects, using the starting appearance and variable
+sprites. Compare `requested` with `design` for a costume that fell back to a
+pack sheet. A pack sheet can itself contain original art. The optional
+`NORTHSTAR_CAST_VIEWS` adds day and night captures under `guide/` with the
+actual map-entry actors and pose rectangles in `review-catalog.json`.
+Omit that variable to skip terrain. Publish only a full Guide export.
+
+For the isolated Route 1 encounter, set `POKEGEAR_PC_RENDER_DIR` to the
+same directory and use the filter
+`bevy_shell::tests::original_ranger::local_cast_entry`. The fixture takes
+the tile north of Kit on Shores and enters through the conversation. It
+captures the approach, the ten distinct resting and walking poses in the
+grass and the first battle screen. The actor stays on the authored tile
+during pose selection. It never writes a save or takes a battle turn.

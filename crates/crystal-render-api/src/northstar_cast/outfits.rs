@@ -179,6 +179,14 @@ fn arms(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right
 }
 
 fn gear(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right: bool) {
+    // These bags and packs reach above the collar. Draw them with the
+    // matching hands and straps in route_looks after the head is in place.
+    if matches!(
+        d.source,
+        "mn_portrait_camper" | "mn_portrait_fisher" | "mn_portrait_schoolboy"
+    ) {
+        return;
+    }
     let side = facing == Facing::Profile;
     let back = facing == Facing::Back;
     if d.source == "mn_trail_photographer" && facing == Facing::Front {
@@ -269,11 +277,6 @@ fn gear(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right
                 ],
             );
         }
-        Mark::Net => canvas.layer(
-            11,
-            5,
-            &[".###", "#wmw#", "#mqw#", ".#m#", "..##", "..#z#", ".#z#", ".#z#", ".##"],
-        ),
         Mark::Ski => canvas.layer(
             11,
             7,
@@ -307,7 +310,6 @@ fn gear(canvas: &mut Canvas, d: &Design, facing: Facing, step: bool, raise_right
         Mark::Ball if !back => {
             canvas.layer(2, 11, &[".pp", "#wn#", ".qq", ".##"]);
         }
-        Mark::Cage if !side => canvas.layer(11, 11, &[".##", "#ggg#", "#znz#", ".###"]),
         _ => (),
     }
 }
@@ -335,7 +337,12 @@ fn signature(canvas: &mut Canvas, design: &Design, facing: Facing, step: bool) {
                 canvas.layer(2, 11, &["#nq#", "#nn#", ".##"]);
             }
         }
-        ("mn_leader_brannic", _) => {
+        ("mn_leader_brannic", Profile) => {
+            // Plant the cane ahead of the toe. The far sleeve connects the
+            // grip to the jacket while the near hand swings past it.
+            canvas.layer(0, 10, &["..###", "#tgzvc", "#sScC#", ".e###", ".q#"]);
+        }
+        ("mn_leader_brannic", Front | Back) => {
             // A broad knob and a narrow, silver-tipped cane.
             let x = if facing == Back { 0 } else { 12 };
             canvas.layer(x, 11, &["#tg#", "#sS#", ".e#", ".q#"]);
@@ -376,7 +383,7 @@ fn signature(canvas: &mut Canvas, design: &Design, facing: Facing, step: bool) {
             canvas.layer(5, 10, &["czwwzc", "vcaCyy", "CcACcC"]);
         }
         ("mn_resident_nurse", Front) => canvas.layer(5, 10, &["zwwwwz", "cwggwC", "zwwwwz"]),
-        ("mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_portrait_ice_enforcer", Back) => {
+        ("mn_portrait_ice_agent" | "mn_portrait_ice_operative", Back) => {
             canvas.layer(6, 10, &[".mq", "mwwm", ".qm"]);
         }
         _ => {}
@@ -404,7 +411,7 @@ fn carry(canvas: &mut Canvas, mark: Mark, facing: Facing, lifted: bool) {
     let rows = match mark {
         Mark::Tackle => [".#ss#", "#ZZzz#", "#AqqA#", ".####"],
         Mark::Basket => [".#ss#", "#wpwp#", "#gege#", ".#ee#"],
-        Mark::Case => [".#ss#", "#aaaA#", "#AgAg#", "######"],
+        Mark::Case => [".#ss#", "#oerR#", "#rggr#", ".####"],
         Mark::Satchel => ["..ta", "#taaA#", "#AgaA#", ".####"],
         Mark::Bag => [".#aA#", "#tatA#", "#aaAA#", ".###"],
         _ => return,

@@ -1,0 +1,112 @@
+//! Produce the Guide's native art without rendering every map. This includes
+//! authored actors regardless of their visibility flags or schedule.
+use std::env;
+use std::fs;
+use std::path::Path;
+
+use anyhow::Result;
+use bevy::prelude::Assets;
+use crystal_assets::AssetRoot;
+use crystal_core::world::map::Direction;
+use crystal_runtime::CrystalRuntime;
+use serde_json::{Value, json};
+
+use super::{actors, digest, guide_catalog, interior_life};
+use crate::bevy_shell::{
+    RenderedTilesetArt, northstar_field, northstar_models, object_walking_frame,
+    resolve_visible_object_palette, resolve_visible_object_sprite_asset_id,
+};
+
+pub(super) fn export(root: &AssetRoot, runtime: &CrystalRuntime, out: &Path) -> Result<()> {
+    let motion = actors::trainer_motion(runtime, out)?;
+    let data = runtime.data();
+    let mut trainers = Vec::new();
+    for (id, trainer) in &data.trainers.trainers {
+        if id.starts_with("MN_") {
+            trainers.push(json!({
+                "id":id, "class":trainer.trainer_class, "name":trainer.name,
+                "portrait":runtime.trainer_portrait(id, &trainer.trainer_class)
+            }));
+        }
+    }
+    // Mount once for the default appearance, variable sprites and palette banks.
+    // The source records come from the installed maps, including runtime overlays.
+    let shell = interior_life::fixture(root, runtime, "MnWinonaHome1F", (8, 4)).shell;
+    let snapshot = shell.shell.presentation_snapshot()?;
+    let assets = &shell.asset_root;
+    let variables = &snapshot.script_events.variable_sprites;
+    let icons = &snapshot.presentation.menu_icons;
+    let mut cache = RenderedTilesetArt::default();
+    cache.northstar_windows.active = true;
+    let mut images = Assets::default();
+    let mut atlas = actors::Atlas::default();
+    let mut actors = Vec::new();
+    for (map, room) in data.maps.iter().filter(|(id, _)| id.starts_with("Mn")) {
+        for (index, object) in room.objects.iter().enumerate() {
+            let slot = index + 1;
+            let bitmap = resolve_visible_object_sprite_asset_id(assets, &object.sprite, variables, icons);
+            let field = northstar_models::field(
+                runtime, map, object, &object.sprite, &bitmap, variables, icons,
+            );
+            let look = northstar_field::Look::for_actor(field.design, object, map, &snapshot.trainer);
+            let palette = resolve_visible_object_palette(
+                &object.sprite, object.pal, &snapshot.presentation.sprite_palette_defaults,
+            );
+            let art = northstar_field::art(
+                &mut cache, assets, &bitmap, look, palette, "day", &mut images,
+            );
+            let requested = match look {
+                Some(northstar_field::Look::Person { design, .. }) => Some(design.source),
+                _ => None,
+            };
+            let design = requested.filter(|_| art.as_ref().is_some_and(|a| a.strides.is_some()));
+            let source = match look {
+                _ if art.is_none() => "missing",
+                _ if design.is_some() => "design",
+                Some(northstar_field::Look::Legend(_)) => "legend",
+                Some(northstar_field::Look::Pickup) => "pickup",
+                _ => "pack",
+            };
+            let frames = if let Some(art) = art {
+                let directions = [Direction::Down, Direction::Left, Direction::Up, Direction::Right]
+                    .map(|dir| {
+                        let pose = art.views.direction(dir);
+                        let walking = object_walking_frame(pose, &object.spritemovedata);
+                        (
+                            pose.standing.handle.clone(),
+                            walking.map(|f| f.handle),
+                            pose.alternate_walking.as_ref().map(|f| f.handle.clone()),
+                        )
+                    });
+                atlas.capture(&directions, art.strides, &images)?
+            } else {
+                Value::Null
+            };
+            let battles = guide_catalog::trainer_ids(room, &object.script);
+            let mut entry = json!({
+                "id":format!("{map}:object:{slot}"), "map":map, "slot":slot,
+                "script":object.script, "kind":object.object_type, "sprite":object.sprite,
+                "local":[object.x,object.y], "movement":object.spritemovedata, "palette":palette,
+                "bitmap":bitmap, "model":field.model, "requested":requested,
+                "design":design, "source":source, "frames":frames, "battles":battles,
+            });
+            if let Some(&id) = battles.first()
+                && let Some(trainer) = data.trainers.get(id)
+            {
+                entry["class"] = json!(trainer.trainer_class);
+                entry["portrait"] = json!(runtime.trainer_portrait(id, &trainer.trainer_class));
+            }
+            actors.push(entry);
+        }
+    }
+    let path = out.join("cast-poses.png");
+    atlas.save(&path)?;
+    let pack = env::var_os("MN_BADGE_TRAILS_PACK").expect("loaded archive");
+    let receipt = json!({
+        "packSha256":digest(Path::new(&pack))?, "contentSha256":runtime.pack_identity().content_hash,
+        "atlas":"cast-poses.png", "atlasSha256":digest(&path)?, "trainerMotion":motion,
+        "actors":actors, "trainers":trainers,
+    });
+    fs::write(out.join("cast.json"), serde_json::to_vec(&receipt)?)?;
+    Ok(())
+}

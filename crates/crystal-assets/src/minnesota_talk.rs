@@ -42,7 +42,12 @@ mod rose_walk;
 mod town_neighbors;
 
 impl GameDataSet {
-    pub fn materialize_minnesota_talk(&mut self) -> Result<()> {
+    /// Apply regional dialogue and visitors, returning the newly installed
+    /// garden trainers and their portrait templates.
+    ///
+    /// # Errors
+    /// Reports malformed room, script or encounter data.
+    pub fn materialize_minnesota_talk(&mut self) -> Result<Vec<(String, String)>> {
         self.apply_minnesota_dialogue(include_bytes!(concat!(env!("OUT_DIR"), "/talk.json")))?;
         self.materialize_brainerd_streets()?;
         self.materialize_duluth_neighborhoods()?;
@@ -55,9 +60,11 @@ impl GameDataSet {
         self.materialize_st_cloud_neighborhoods()?;
         self.materialize_st_paul_streets()?;
         self.materialize_prairie_gift()?;
-        self.materialize_rose_walk()?;
+        let mut portraits = Vec::new();
+        self.materialize_rose_walk(&mut portraits)?;
         self.materialize_city_challenges()?;
-        self.materialize_town_neighbors()
+        self.materialize_town_neighbors()?;
+        Ok(portraits)
     }
 
     fn apply_minnesota_dialogue(&mut self, edits: &[u8]) -> Result<()> {

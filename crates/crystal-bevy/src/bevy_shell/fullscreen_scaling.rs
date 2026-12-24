@@ -873,6 +873,7 @@ fn sync_fullscreen_world_layout(
             With<ObjectMarker>,
             With<JumpShadowMarker>,
             With<GrassRustleMarker>,
+            With<minnesota_grass_priority::ForegroundPiece>,
             With<HealMachineWorldSprite>,
         )>,
     >,

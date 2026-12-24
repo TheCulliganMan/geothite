@@ -159,10 +159,18 @@ pub(super) fn field(
         model
     } else if shared {
         format!("mn_resident_{bitmap}")
+    } else if bitmap == "bug_catcher" {
+        // Several neighborhood children and a trade use this event sheet
+        // without a battle. Their scripts select civilian outfits.
+        "mn_resident_youngster".to_owned()
     } else {
         source
     };
-    let design = northstar_cast::find(&model).filter(|d| !d.source.starts_with("mn_player_"));
+    let design = if model == super::northstar_field::ADENA.source {
+        Some(&super::northstar_field::ADENA)
+    } else {
+        northstar_cast::find(&model).filter(|d| !d.source.starts_with("mn_player_"))
+    };
     Field { model, design }
 }
 

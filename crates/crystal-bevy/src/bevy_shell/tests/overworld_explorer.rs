@@ -2,6 +2,8 @@
 
 #[path = "guide_actors.rs"]
 mod actors;
+#[path = "guide_cast.rs"]
+mod cast;
 #[path = "../../guide_catalog.rs"]
 mod guide_catalog;
 
@@ -35,6 +37,19 @@ const STEP: i32 = SOURCE_TILE_SIZE as i32 * RENDER_TILES_PER_RUNTIME_TILE as i32
 
 fn digest(path: &Path) -> Result<String> {
     Ok(format!("{:x}", Sha256::digest(fs::read(path)?)))
+}
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_CAST_DIR"]
+fn export_cast() -> Result<()> {
+    let out = PathBuf::from(env::var("NORTHSTAR_CAST_DIR")?);
+    fs::create_dir_all(&out)?;
+    let (root, runtime) = badge_trails::load();
+    cast::export(&root, &runtime, &out)?;
+    if let Ok(views) = env::var("NORTHSTAR_CAST_VIEWS") {
+        review_views(&root, &runtime, &out, &views.split(',').collect::<Vec<_>>())?;
+    }
+    Ok(())
 }
 
 #[test]
@@ -203,10 +218,11 @@ pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
         fs::write(out.join(format!("{slug}-navigation.json")), serde_json::to_vec_pretty(&navigation)?)?;
         for hour in ["day", "night"] {
             let terrain = view[hour]["file"].as_str().context("Guide terrain")?;
-            let actors = view["actors"][hour]["file"].as_str().context("Guide actors")?;
             let mut preview = image::open(out.join(terrain))?.to_rgba8();
-            let people = image::open(out.join(actors))?.to_rgba8();
-            imageops::overlay(&mut preview, &people, 0, 0);
+            if let Some(actors) = view["actors"][hour]["file"].as_str() {
+                let people = image::open(out.join(actors))?.to_rgba8();
+                imageops::overlay(&mut preview, &people, 0, 0);
+            }
             write_png(&out.join(format!("{slug}-preview-{hour}.png")), preview)?;
         }
     }

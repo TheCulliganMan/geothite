@@ -3577,6 +3577,7 @@ fn integrated_shell_test_app(runtime_shell: BevyRuntimeShell) -> App {
             Update,
             minnesota_grass_priority::draw
                 .after(sync_visible_player_sprite)
+                .after(sync_visible_object_sprites)
                 .after(render_playfield),
         )
         .add_systems(Update, refresh_status_text.after(render_playfield))

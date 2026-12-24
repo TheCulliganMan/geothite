@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 use super::{STEP, Section, digest, write_png};
 use crate::bevy_shell::{
     BevyRuntimeShell, CLASSIC_SCROLL_HALO_TILES, PLAYFIELD_LEFT, PLAYFIELD_TOP, RenderedViewport,
-    SOURCE_TILE_SIZE, TILE_SIZE, VisibleObjectSprite, mark_runtime_snapshot_dirty, player_field,
+    SOURCE_TILE_SIZE, TILE_SIZE, VisibleObjectSprite, mark_runtime_snapshot_dirty,
+    minnesota_grass_priority, player_field,
 };
 
 struct Stamp {
@@ -32,7 +33,7 @@ pub(super) fn trainer_motion(
 ) -> Result<Value> {
     use crate::bevy_shell::{
         BATTLE_SLIDING_INTRO_FRAMES, BattlePortraitTravel, RenderedTilesetArt,
-        VisibleTrainerExitAnimation, battle_sliding_intro_art,
+        VisibleTrainerExitAnimation, battle_sliding_intro_art, northstar_cast,
     };
     use crystal_core::battle::turn::BattleSide;
     use crystal_core::timing::GB_FRAME_DURATION_MS;
@@ -51,13 +52,14 @@ pub(super) fn trainer_motion(
     let mut cache = RenderedTilesetArt::default();
     let mut images = Assets::default();
     let mut sheet = RgbaImage::new(560, 56 * (names.len() as u32).div_ceil(10));
+    let mut fronts = RgbaImage::new(sheet.width(), sheet.height());
     for (i, name) in names.iter().enumerate() {
-        let entry = battle_sliding_intro_art(
-            &mut cache,
-            &root,
-            &mut images,
-            &format!("battle-trainer:{name}"),
-        )?;
+        let id = format!("battle-trainer:{name}");
+        let entry = battle_sliding_intro_art(&mut cache, &root, &mut images, &id)?;
+        let front = northstar_cast::battle_frame(&mut cache, &root, &id, &mut images)?;
+        let frame = raster(&images, &front.handle, false)?;
+        ensure!(frame.dimensions() == (56, 56), "unexpected portrait {name}");
+        imageops::replace(&mut fronts, &frame, (i % 10 * 56) as i64, (i / 10 * 56) as i64);
         let pixels = raster(&images, &entry.handle, false)?;
         ensure!(pixels.dimensions() == (56, 56), "unexpected entry {name}");
         imageops::replace(
@@ -69,6 +71,8 @@ pub(super) fn trainer_motion(
     }
     let file = "trainer-entrance.png";
     write_png(&out.join(file), sheet)?;
+    let portraits = out.join("trainer-portraits.png");
+    write_png(&portraits, fronts)?;
     let intro = (0..BATTLE_SLIDING_INTRO_FRAMES)
         .map(|i| BattlePortraitTravel::Northstar.intro(i).1)
         .collect::<Vec<_>>();
@@ -90,6 +94,7 @@ pub(super) fn trainer_motion(
         .collect::<Vec<_>>();
     Ok(
         json!({"schema":1,"file":file,"sha256":digest(&out.join(file))?,"portraits":names,
+        "frontSha256":digest(&portraits)?,
         "columns":10,"cell":56,"width":160,"tickMs":GB_FRAME_DURATION_MS,
         "introX":intro,"exitX":withdrawal,"resultX":result,"throw":null}),
     )
@@ -101,8 +106,11 @@ pub(super) struct Layer {
     missing: BTreeMap<String, String>,
     previews: BTreeMap<String, Value>,
     sources: BTreeMap<String, Value>,
-    frames: Vec<RgbaImage>,
+    atlas: Atlas,
 }
+
+#[derive(Default)]
+pub(super) struct Atlas(Vec<RgbaImage>);
 
 fn raster(images: &Assets<Image>, handle: &Handle<Image>, flip: bool) -> Result<RgbaImage> {
     let src = images.get(handle).context("missing sprite")?;
@@ -126,24 +134,35 @@ impl Layer {
             missing: BTreeMap::new(),
             previews: BTreeMap::new(),
             sources: BTreeMap::new(),
-            frames: Vec::new(),
+            atlas: Atlas::default(),
         }
     }
+}
 
+impl Atlas {
     fn rect(&mut self, img: RgbaImage) -> [u32; 4] {
         let (w, h) = img.dimensions();
         let i = self
-            .frames
+            .0
             .iter()
             .position(|f| *f == img)
             .unwrap_or_else(|| {
-                self.frames.push(img);
-                self.frames.len() - 1
+                self.0.push(img);
+                self.0.len() - 1
             }) as u32;
         [i % 16 * 64, i / 16 * 64, w, h]
     }
 
     fn poses(&mut self, actor: &VisibleObjectSprite, images: &Assets<Image>) -> Result<Value> {
+        self.capture(&actor.directional_frames, actor.strides.as_ref(), images)
+    }
+
+    pub(super) fn capture(
+        &mut self,
+        frames: &[(Handle<Image>, Option<Handle<Image>>, Option<Handle<Image>>)],
+        strides: Option<&player_field::VerticalStrides>,
+        images: &Assets<Image>,
+    ) -> Result<Value> {
         let mut poses = json!({});
         let directions = [
             Direction::Down,
@@ -151,7 +170,7 @@ impl Layer {
             Direction::Up,
             Direction::Right,
         ];
-        for (dir, (stand, walk, other)) in directions.into_iter().zip(&actor.directional_frames) {
+        for (dir, (stand, walk, other)) in directions.into_iter().zip(frames) {
             let idle = self.rect(raster(images, stand, false)?);
             let mut frames = vec![idle];
             if let Some(walk) = walk {
@@ -160,7 +179,7 @@ impl Layer {
                 let (second, flip) = player_field::stride(
                     other.as_ref().unwrap_or(walk),
                     mirror,
-                    actor.strides.as_ref(),
+                    strides,
                     dir,
                 );
                 let b = self.rect(raster(images, second, flip)?);
@@ -176,6 +195,17 @@ impl Layer {
         Ok(poses)
     }
 
+    pub(super) fn save(&self, path: &Path) -> Result<()> {
+        let mut sheet = RgbaImage::new(16 * 64, 64 * (self.0.len() as u32).div_ceil(16));
+        for (i, img) in self.0.iter().enumerate() {
+            ensure!(img.width() <= 64 && img.height() <= 64, "pose too large");
+            imageops::replace(&mut sheet, img, (i % 16 * 64) as i64, (i / 16 * 64) as i64);
+        }
+        write_png(path, sheet)
+    }
+}
+
+impl Layer {
     pub(super) fn collect(
         &mut self,
         section: &Section,
@@ -288,12 +318,13 @@ impl Layer {
                     actor.object_identifier == objects[i].object_identifier,
                     "sprite identity {name}/{i}"
                 );
+                let design = actor.field_design.map(|look| look.source);
                 if preview {
                     if i == slot {
-                        let frames = self.poses(actor, images)?;
+                        let frames = self.atlas.poses(actor, images)?;
                         self.previews.insert(
                             id.clone(),
-                            json!({"frames":frames,"facing":actor.world_facing}),
+                            json!({"frames":frames,"facing":actor.world_facing,"design":design}),
                         );
                     }
                     continue;
@@ -321,6 +352,7 @@ impl Layer {
                         imageops::resize(&pixels, width, height, imageops::FilterType::Nearest);
                 }
                 let tint = sprite.color.to_srgba();
+                let person = minnesota_grass_priority::regional_person(actor, sprite);
                 for (x, y, pixel) in pixels.enumerate_pixels_mut() {
                     for (c, t) in pixel
                         .0
@@ -335,6 +367,14 @@ impl Layer {
                         || !(0..section.height * STEP).contains(&py)
                     {
                         pixel[3] = 0;
+                    } else if person
+                        && y < minnesota_grass_priority::HUMAN_ROWS as u32
+                        && minnesota_grass_priority::tall_grass(
+                            w, (px / STEP) as i16, (py / STEP) as i16,
+                        )
+                    {
+                        // The LCD redraws this part of the person over the blades.
+                        continue;
                     } else if !actor.above_priority {
                         let sx = px
                             - i32::from(vx - CLASSIC_SCROLL_HALO_TILES) * SOURCE_TILE_SIZE as i32;
@@ -368,8 +408,11 @@ impl Layer {
                         && (top + height as i32 - (y + 1) * STEP).abs() <= STEP,
                     "anchor {key} {left},{top} {x},{y}"
                 );
-                let frames = self.poses(actor, images)?;
-                let info = json!({"id":key,"x":x,"y":y,"bounds":[left,top,width,height],"facing":actor.world_facing,"frames":frames});
+                let frames = self.atlas.poses(actor, images)?;
+                let info = json!({
+                    "id":key, "x":x, "y":y, "bounds":[left,top,width,height],
+                    "facing":actor.world_facing, "frames":frames, "design":design
+                });
                 self.stamps.push(Stamp {
                     info,
                     pixels,
@@ -406,20 +449,15 @@ impl Layer {
         if period == "day" {
             data["sources"] = json!(self.sources);
         }
-        if !self.frames.is_empty() {
+        if !self.atlas.0.is_empty() {
             let file = format!("{slug}-actors-{period}.png");
             let atlas = format!("{slug}-poses-{period}.png");
-            let mut sheet = RgbaImage::new(16 * 64, 64 * (self.frames.len() as u32).div_ceil(16));
-            for (i, img) in self.frames.iter().enumerate() {
-                ensure!(img.width() <= 64 && img.height() <= 64, "pose too large");
-                imageops::replace(&mut sheet, img, (i % 16 * 64) as i64, (i / 16 * 64) as i64);
-            }
             if visible > 0 {
                 write_png(&out.join(&file), self.canvas)?;
                 data["file"] = json!(file);
                 data["sha256"] = json!(digest(&out.join(&file))?);
             }
-            write_png(&out.join(&atlas), sheet)?;
+            self.atlas.save(&out.join(&atlas))?;
             data["atlas"] = json!(atlas);
             data["atlasSha256"] = json!(digest(&out.join(&atlas))?);
         }

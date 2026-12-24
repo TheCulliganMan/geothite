@@ -1,9 +1,12 @@
 //! Northstar character designs for field sprites and articulated models.
+mod bug_catcher;
 mod designs;
 mod duty;
 mod field_details;
 mod heads;
 mod outfits;
+mod resident_looks;
+mod route_looks;
 mod walking;
 
 #[cfg(test)]
