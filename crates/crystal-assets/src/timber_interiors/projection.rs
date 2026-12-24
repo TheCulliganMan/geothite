@@ -5,8 +5,10 @@ use anyhow::{Context, Result};
 
 use super::{Collection, Palette, PublicRoom, Room, Tile, drawings};
 use crate::minnesota_talk::mankato_valley::interiors;
+use crate::minnesota_talk::neighborhood_homes::interiors as neighborhood;
 
 mod mankato;
+mod neighborhood_homes;
 mod shop;
 mod station;
 
@@ -477,6 +479,8 @@ pub fn resolve(
         super::hq::project(art, map, tileset, width, blocks)
     } else if let Some(template) = interiors::template(map, blocks) {
         mankato::project(art, map, template, tileset, width, blocks)?
+    } else if let Some(template) = neighborhood::template(map, width, blocks) {
+        neighborhood_homes::project(art, map, template, tileset, width, blocks)?
     } else if let Some(room) = art.rooms.get(map) {
         super::homes::project(art, room, map, tileset, width, blocks)?.map(|(room, _)| room)
     } else if let Some(room) = art.foyer(map) {

@@ -562,6 +562,148 @@
       ]
     }
   },
+  "neighborhood_home_dialogue": {
+    "MN_W_KNOT_KIDText": [
+      ["I can tie three", "kinds of knots!"],
+      ["Four, if you count", "this mess."]
+    ],
+    "MN_W_PATCH_KIDText": [
+      ["My square has a", "WHIRLNUT on it."],
+      ["I did the tail!"]
+    ],
+    "MN_W_RAIL_KIDText": [
+      ["I wave at the", "train every day."],
+      ["A GILLPUP waved", "back once!"]
+    ],
+    "MN_W_SILK_FANText": [
+      ["My TESSLARV picks", "up tiny stones."],
+      ["Only white ones.", "Isn't that odd?"]
+    ],
+    "MN_W_TRAVELERText": [
+      ["I gave my BERRY", "to DRIPTIP."],
+      ["It held on to it", "all the way here."]
+    ],
+    "MN_W_BOATMANText": [
+      ["Watch the bank.", "See those holes?"],
+      ["BURROWBILL flies", "out of them."]
+    ],
+    "MN_W_MART_FANText": [
+      ["An ESCAPE ROPE", "got me out of a"],
+      ["cave in no time!"]
+    ],
+    "MN_W_KITE_KIDText": [
+      ["My kite went up", "with a BANKWING!"],
+      ["For a second, we", "were even."]
+    ],
+    "MN_RC_PORTRAIT_KIDText": [
+      ["SCUTLET ran off", "with my ribbon."],
+      ["Dad got a photo", "of the ribbon!"]
+    ],
+    "MN_RC_BIKE_DADText": [
+      ["My kid can fix a", "flat in a minute."],
+      ["Takes me longer", "to find my pump."]
+    ],
+    "MN_RC_WINDOW_FANText": [
+      ["A tiny PIPULSE", "sat on my sill."],
+      ["I leave a BERRY", "there now."]
+    ],
+    "MN_RC_RESEARCHERText": [
+      ["I love SIPHLET!", "That long shell"],
+      ["used to be part", "of a rock."]
+    ],
+    "MN_RC_COLLECTORText": [
+      ["An EVERSTONE can", "stop evolution."],
+      ["I want my little", "DRIPTIP to stay!"]
+    ],
+    "MN_RC_RUNNERText": [
+      ["I jog to the GYM."],
+      ["My HUSHISS takes", "the sunny path."]
+    ],
+    "MN_RC_DANCERText": [
+      ["My CADENSET keeps", "a steady beat."],
+      ["I still step on", "my own toes!"]
+    ],
+    "MN_RC_DRUMMERText": [
+      ["That beat coming", "from the GYM?"],
+      ["I tap it out on", "my lunch box."]
+    ],
+    "MN_RC_BALL_KIDText": [
+      ["I wrapped up a", "FRIEND BALL."],
+      ["It's my best", "friend's birthday!"]
+    ],
+    "MN_RC_TIMEKEEPERText": [
+      ["I set my watch", "by that clock."],
+      ["My OWLETCH wakes", "me up first."]
+    ],
+    "MN_RC_PICNIC_FANText": [
+      ["I packed a lunch", "for two."],
+      ["My CHORIP brought", "a friend."]
+    ],
+    "MN_RC_STREAM_FANText": [
+      ["I saw a RILLBOW", "leap upstream."],
+      ["Been my favorite", "ever since."]
+    ],
+    "MN_W_NET_MENDERText": [
+      ["A PINGLET slipped", "through my net."],
+      ["I still like it", "best of all!"]
+    ],
+    "MN_W_QUILTERText": [
+      ["I sew a square", "for each catch."],
+      ["See the blue one?", "That's GILLPUP!"]
+    ],
+    "MN_W_BIRDERText": [
+      ["BURROWBILL nests", "in the bank."],
+      ["I made a box...", "for OWLETCH!"]
+    ],
+    "MN_W_TREE_FANText": [
+      ["WHIRLNUT glides", "from tree to tree."],
+      ["I run underneath", "with my arms out!"]
+    ],
+    "MN_W_COMMUTERText": [
+      ["See my OLD ROD?", "It folds up."],
+      ["Fits right under", "my train seat!"]
+    ],
+    "MN_W_BERRY_KIDText": [
+      ["BERRY JUICE is", "my favorite!"],
+      ["Oh, you meant", "which POKEMON?"]
+    ],
+    "MN_W_DOCK_FANText": [
+      ["I love CHORIP.", "When one calls,"],
+      ["I can hear three", "more answer!"]
+    ],
+    "MN_RC_NIGHT_NURSEText": [
+      ["After my shift,", "I make tea."],
+      ["PIPULSE curls up", "by the warm pot."]
+    ],
+    "MN_RC_PHOTOGRAPHERText": [
+      ["I tried to take", "a family photo."],
+      ["Our SCUTLET came", "out as a blur!"]
+    ],
+    "MN_RC_RIDERText": [
+      ["A QUICK CLAW on", "a bike? Ha!"],
+      ["I let SCUTLET", "hold it instead."]
+    ],
+    "MN_RC_HEART_FANText": [
+      ["PIPULSE is my", "favorite!"],
+      ["It keeps time", "with my heart."]
+    ],
+    "MN_RC_CLINIC_VISITORText": [
+      ["I keep a POTION", "in my coat."],
+      ["And one in my", "other coat, too!"]
+    ],
+    "MN_RC_BACKERText": [
+      ["TEAM ICE scares", "my little girl."],
+      ["She holds on to", "her GILLPUP."]
+    ],
+    "MN_RC_FOSSIL_KIDText": [
+      ["TRILUME came", "from a fossil."],
+      ["Imagine finding", "one in a rock!"]
+    ],
+    "MN_RC_POND_WATCHText": [
+      ["I lost my lure.", "See that bobber?"],
+      ["Oops! That's a", "BOBCAST!"]
+    ]
+  },
   "mankato_valley_dialogue": {
     "MN_MK_MASONText": [
       ["Tap the stone.", "Hear that ring?"],

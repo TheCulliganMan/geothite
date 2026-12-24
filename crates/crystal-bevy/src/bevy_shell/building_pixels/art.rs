@@ -19,6 +19,7 @@ mod light;
 mod mankato;
 mod marais;
 mod minneapolis;
+mod neighborhood_homes;
 mod roofs;
 mod scenery;
 mod services;
@@ -240,10 +241,13 @@ fn render(
         }
         let saint_paul = street.is_some_and(|s| s.map.map_name == "MnStPaul");
         let saint_cloud = street.is_some_and(|s| s.map.map_name == "MnStCloud");
+        let neighborhood = plot.kind == House
+            && street.is_some_and(|s| matches!(s.map.map_name.as_str(), "MnWinona" | "MnRochester"));
         if !(city && sprite.city_block())
             && !(saint_paul && (sprite.st_paul() || sprite.south_bank()))
             && !(street.is_some_and(|s| s.map.map_name == "MnMankato") && sprite.mankato())
             && !(saint_cloud && sprite.st_cloud())
+            && !(neighborhood && sprite.neighborhood_home())
             && !sprite.service()
             && !sprite.landmark()
         {

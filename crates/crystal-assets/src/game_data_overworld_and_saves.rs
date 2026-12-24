@@ -939,7 +939,11 @@ impl GameDataSet {
         crystal_core::systems::map_name_sign::force_hide_next_map_name_sign(
             &mut state.map_name_sign,
         );
+        let neighbors = Self::arriving_neighbors(&overworld, &state);
         self.apply_saved_overworld_overrides(&mut overworld, &state)?;
+        for id in neighbors {
+            overworld.copy_object_struct_for_appear(id)?;
+        }
         let mode = self.map_entry_movement_mode(&state, &overworld, mode)?;
         overworld.player.mode = mode;
         self.sync_current_map_music(&mut state, &map_name, mode, music_ids)?;
