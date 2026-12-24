@@ -470,3 +470,22 @@ fn grand_marais_harbor_controller_rejects_all_south_lanes_continues_and_dismount
     );
     capture(&mut c, "bank-after-dismount");
 }
+
+#[test]
+#[ignore = "requires the Basin pack in CRYSTAL_MINNEAPOLIS_FALLS_CONTROLLER_PACK"]
+fn grand_marais_radio_call_preserves_surf_behind_the_lighthouse() {
+    let (_, r, mut c) = fixture_with_items(TOWN, (14, 15), false, false, false, &[(REPEL, 1)]);
+    use_max_repel(&mut c, &r);
+    mount(&mut c, GameButton::Down, TOWN, (14, 16));
+    for y in 17..=25 {
+        harbor_step(&mut c, GameButton::Down, TOWN, (14, y), "behind the tower");
+    }
+    blocked(&mut c, GameButton::Down, (14, 25), "tower foundation");
+    for y in (15..25).rev() {
+        harbor_step(&mut c, GameButton::Up, TOWN, (14, y), "back to the dock");
+    }
+    assert_eq!(
+        c.snapshot().expect("return to shore").overworld.mode,
+        MovementMode::Normal
+    );
+}

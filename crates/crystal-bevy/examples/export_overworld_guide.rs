@@ -179,6 +179,16 @@ impl Guide<'_> {
             .get(class)
             .context("trainer class")?
             .replace('#', "Poké");
+        // The depot and waterworks reuse a legacy battle class for tactics.
+        // Preserve its class ID but show the actual faction on Guide cards.
+        let name = match (name.as_str(), id.as_str()) {
+            ("ROCKET", "MN_RADIO_PAX" | "MN_RADIO_ROOK" | "MN_RADIO_MOSS") => "ICE AGENT",
+            ("ROCKET", "MN_BASIN_GUARD" | "MN_BASIN_WATCH") => "LODE GUARD",
+            ("ROCKET", "MN_BASIN_FOREMAN") => "LODE FOREMAN",
+            ("ROCKET", _) if section == "MnBoundaryIntake"
+                && matches!(trainer.name.as_str(), "ICE" | "LODE") => "TEAM",
+            _ => name.as_str(),
+        };
         let mut card = json!({
             "id": if role == "friend" { &actor.script } else { id },
             "view": view, "section": section, "object": actor.script,

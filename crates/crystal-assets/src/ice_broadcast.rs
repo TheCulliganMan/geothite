@@ -222,10 +222,15 @@ impl GameDataSet {
             "MnBoundarySluice",
             "MnBoundaryTurbine",
         ] {
-            self.maps.remove(id);
-            let room = self
+            let previous = self.maps.remove(id);
+            let mut room = self
                 .assemble_map_module_from_compiled_payloads(id)
                 .with_context(|| format!("build broadcast chapter in {id}"))?;
+            if id == LAKE {
+                // The call and Josie change events only. Keep the runtime shoreline
+                // under the lighthouse instead of reloading the buried tower walls.
+                room.blocks = previous.context("Grand Marais before the call")?.blocks;
+            }
             self.maps.insert(id.into(), room);
         }
         Ok(())
