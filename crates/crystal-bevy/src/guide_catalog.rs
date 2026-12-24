@@ -2,9 +2,55 @@
 //! A pack hash alone cannot identify overlays applied when the runtime opens it.
 
 use anyhow::{Context, Result, ensure};
+use crystal_assets::{GameDataSet, MapModule};
+use crystal_core::map::WarpEvent;
+use crystal_core::state::GameState;
+use crystal_core::world::collision::{directional_warp_facing, sample_collision};
+use crystal_core::world::map::{Direction, TilePosition};
+use crystal_core::world::session::{WarpTrigger, warp_tile_position_checked};
 use crystal_runtime::CrystalRuntime;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+
+pub(super) enum GateWarp {
+    Other,
+    ArrivalOnly,
+    Exit { direction: &'static str, landing: TilePosition },
+}
+
+// The two outdoor doors and the gatehouse have numbered floor anchors.
+// Resolve each carpet independently, using the player's actual entry mat.
+pub(super) fn itasca_warp(
+    data: &GameDataSet,
+    room: &MapModule,
+    warp: &WarpEvent,
+) -> Result<GateWarp> {
+    if !matches!(room.id.as_str(), "MnLakeItasca" | "MnR14C00R00" | "MnItascaGatehouse")
+        || !matches!(
+            warp.target_map_constant.as_str(),
+            "MN_ITASCA_GATEHOUSE" | "MN_LAKE_ITASCA" | "MnR14C00R00"
+        )
+    {
+        return Ok(GateWarp::Other);
+    }
+    let tile = warp_tile_position_checked(warp).context("Itasca warp tile")?;
+    let map = data.overworld_map(&room.id)?;
+    let tiles = data.tileset_collision(&room.attributes.tileset_name)?;
+    let permission = sample_collision(&map, &tiles, tile).context("Itasca carpet")?.permission;
+    let direction = match directional_warp_facing(permission) {
+        Some(Direction::Left) => "west",
+        Some(Direction::Right) => "east",
+        _ => return Ok(GateWarp::ArrivalOnly),
+    };
+    let transition = data.resolve_warp_transition(&WarpTrigger {
+        map_name: room.id.clone(),
+        tile,
+        permission,
+        warp: warp.clone(),
+    })?;
+    let arrival = data.player_warp_arrival(&GameState::default(), &transition)?;
+    Ok(GateWarp::Exit { direction, landing: arrival.tile })
+}
 
 pub(super) fn fingerprint(runtime: &CrystalRuntime, manifest: &Value) -> Result<String> {
     let data = runtime.data();

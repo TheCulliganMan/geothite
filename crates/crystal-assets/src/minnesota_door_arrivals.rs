@@ -11,9 +11,14 @@ use crystal_core::world::session::{self, WarpTransition};
 use crate::{GameDataSet, MapModule};
 
 impl GameDataSet {
-    /// Keep the indexed destination for scripts and return links. Only player
-    /// movement uses the paired exit mat as the actual point of entry.
-    pub(super) fn player_warp_arrival(
+    /// Resolves where a walking player lands and faces, preserving the indexed
+    /// destination for scripts and return links. A paired entrance can place
+    /// the player on the exit mat instead of the indexed floor anchor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the transition's maps or collision data cannot be loaded.
+    pub fn player_warp_arrival(
         &self,
         state: &GameState,
         transition: &WarpTransition,

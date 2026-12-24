@@ -169,6 +169,9 @@ fn atlas(lcd: &mut Screen, shell: &BevyRuntimeShell, here: &Stop, trip: &Guide) 
         if let Some(n) = selected.route {
             let (a, b) = super::super::minnesota_atlas_routes::endpoints(n);
             lcd.labels.push(format!("Route {n}: {a} - {b}"));
+            if selected.itasca_gate {
+                lcd.labels.push("WEST VIA ITASCA GATE".into());
+            }
         } else if selected.fair.is_some_and(|gates| gates.st_paul) {
             lcd.labels.push("ST PAUL GATE 5 / SNELLING".into());
         } else if selected.fair.is_some_and(|gates| gates.route_5) {

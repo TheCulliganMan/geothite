@@ -1119,12 +1119,6 @@
       },
       "exits": [
         {
-          "dir": "west",
-          "to": "lake-itasca",
-          "x": 0,
-          "y": 38
-        },
-        {
           "dir": "east",
           "to": "bemidji",
           "x": 95,
@@ -1166,6 +1160,7 @@
         "file": "route-14-night.png",
         "sha256": "59553aba54872d76f2d43bc32d5e9799a2131c6892d1b68eb12ee0c892dc0f91"
       },
+      "note": "Follow the trail west from Bemidji to the Itasca Gatehouse. Walk west through either lane to reach Lake Itasca.",
       "route": 14,
       "sections": [
         {
@@ -1533,7 +1528,7 @@
         "file": "route-19-night.png",
         "sha256": "87d5e57f31c334e177c711f2d278a16b38c1cbd14c7d442e9346ccdfdffbde7a"
       },
-      "note": "The southern link to Detroit Lakes passes through a gatehouse.",
+      "note": "Head east to Lake Itasca. The southern link to Detroit Lakes passes through the Detroit Gate.",
       "route": 19,
       "sections": [
         {
@@ -2585,12 +2580,6 @@
           "to": "route-19",
           "x": 0,
           "y": 28
-        },
-        {
-          "dir": "east",
-          "to": "route-14",
-          "x": 47,
-          "y": 20
         }
       ],
       "group": "Trails and waterways",
@@ -2598,12 +2587,28 @@
       "id": "lake-itasca",
       "landmarks": [
         {
-          "name": "Itasca Gatehouse",
-          "x": 43,
+          "name": "Headwaters marker",
+          "x": 19,
+          "y": 21
+        },
+        {
+          "name": "Water gauge",
+          "x": 22,
+          "y": 21
+        },
+        {
+          "name": "Timber footbridge",
+          "x": 22,
+          "y": 25
+        },
+        {
+          "name": "Gatehouse trail sign",
+          "x": 38,
           "y": 24
         }
       ],
       "name": "Lake Itasca",
+      "note": "Cross the footbridge to the east bank for the Itasca Gatehouse and Route 14 to Bemidji. The trail west of the lake leads to Route 19.",
       "night": {
         "file": "lake-itasca-night.png",
         "sha256": "6a80148c3f476010d3286f81b117cbe8c26a085de558ffc4df8a841b40718913"

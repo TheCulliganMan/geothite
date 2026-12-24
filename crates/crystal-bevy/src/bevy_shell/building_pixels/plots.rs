@@ -418,6 +418,10 @@ pub(super) fn build(
             && (y..y + h).all(|ty| {
                 (x..x + w).all(|tx| {
                     let surface = match (kind, tx - x, ty - y) {
+                        (Kind::ParkGate, 1, 4..=5) if x == 42 => "WARP_CARPET_RIGHT",
+                        (Kind::ParkGate, 4, 4..=5) if x == 0 => "WARP_CARPET_LEFT",
+                        (Kind::ParkGate, 0, 4..=5) if x == 42 => "FLOOR",
+                        (Kind::ParkGate, 5, 4..=5) if x == 0 => "FLOOR",
                         (Kind::FairEntrance, 4..=5, 0..=1)
                         | (Kind::FairReturn, 2..=3, _) => "LADDER",
                         (Kind::FairEntrance, 4..=5 | 8..=9, 2..=3) => "FLOOR",
@@ -457,6 +461,30 @@ pub(super) fn build(
                 (warp.x, warp.y) == (lane, y) && warp.target_map == target
             })
         })
+    };
+    // The Itasca lodge surrounds both lanes of a side entrance. Only extend
+    // over the new wall courses when the original facade and warps still fit.
+    let ranger_gate = |x: i32, y: i32| {
+        let (blocks, trigger) = if x == 0 {
+            ([[8, 9, 5], [0x10, 0x11, 0x0b]], 4)
+        } else {
+            ([[5, 8, 9], [0x0e, 0x10, 0x11]], 43)
+        };
+        [[5; 3], blocks[0], blocks[1], [5; 3]]
+            .iter()
+            .enumerate()
+            .all(|(j, row)| {
+                row.iter().enumerate().all(|(i, &block)| {
+                    get(x + 2 * i as i32, y + 2 * j as i32) == Some(block)
+                })
+            })
+            && (y + 4..=y + 5).all(|lane| {
+                map.events.warps.iter().any(|warp| {
+                    warp.x == trigger
+                        && i32::from(warp.y) == lane
+                        && warp.target_map == "MN_ITASCA_GATEHOUSE"
+                })
+            })
     };
     if id == "MnStPaul" && gate(28, 1, "MN_STATE_FAIRGROUNDS") {
         add(24, 0, 10, 4, 0x13, 0x01, Kind::FairEntrance, -1, 64);
@@ -539,10 +567,15 @@ pub(super) fn build(
         "MnWinona" => add(0, 10, 4, 8, 5, 0x89, Kind::SugarLoaf, -1, 128),
         "MnR09C00R00" => add(36, 8, 4, 6, 0xa8, 0x91, Kind::Headframe, -1, 96),
         "MnLakeItasca" => {
-            add(44, 22, 4, 4, 8, 0x11, Kind::ParkGate, -1, 64);
+            if ranger_gate(42, 20) {
+                add(42, 20, 6, 8, 5, 5, Kind::ParkGate, -1, 128);
+            } else {
+                add(44, 22, 4, 4, 8, 0x11, Kind::ParkGate, -1, 64);
+            }
             add(19, 20, 1, 2, 0x78, 0x78, Kind::HeadwatersPost, -1, 32);
             add(22, 24, 2, 4, 0x91, 0x92, Kind::Crossing, -1, 64);
         }
+        "MnR14C00R00" if ranger_gate(0, 38) => add(0, 38, 6, 8, 5, 5, Kind::ParkGate, -1, 128),
         "MnR14C00R00" => add(0, 40, 4, 4, 8, 0x11, Kind::ParkGate, -1, 64),
         "MnMaraisCedarApproach" => add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
         "MnR19C00R01" => add(24, 10, 4, 2, 8, 9, Kind::Pavilion, -1, 32),

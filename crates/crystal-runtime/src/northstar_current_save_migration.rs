@@ -3,10 +3,13 @@ use anyhow::{Context, Result};
 use crystal_assets::GameDataSet;
 use crystal_core::state::{GameState, OverworldMemory, ScriptControlRuntimeKind};
 use crystal_core::systems::fair_food::FAIR_MAP;
-use crystal_core::world::collision::{self, PlayerTraversalState, Terrain};
-use crystal_core::world::map::TilePosition;
-use crystal_core::world::session::object_tile_position_checked;
+use crystal_core::world::collision::{self, PlayerTraversalState, Terrain, permissions};
+use crystal_core::world::map::{Direction, TilePosition};
+use crystal_core::world::session::{
+    OverworldSession, object_tile_position_checked, raw_event_tile_to_runtime_tile_checked,
+};
 
+use super::fair_save_migration::nearest_reachable_landing;
 use super::northstar_treasure_save_migration::landing;
 
 // The old two-lane crossing and Gate 5 share a save identity. Stay on the
@@ -52,7 +55,98 @@ pub(crate) fn restore_fair_approach(data: &GameDataSet, state: &mut GameState) -
             .with_context(|| format!("no open square at the former fair crossing on {map}"))?;
         room.finish_map_object_setup()?;
     }
-    if let Some(memory) = state.map_object_overrides.get_mut(map) {
+    save_new_footing(state, &room)
+}
+
+// Follow the original trail back from the closed Itasca bypass. The shortest
+// geometric jump could put the player across a lake, ledge or gatehouse.
+pub(crate) fn restore_itasca_path(data: &GameDataSet, state: &mut GameState) -> Result<()> {
+    const DIRECTIONS: [Direction; 4] = [
+        Direction::Left,
+        Direction::Right,
+        Direction::Up,
+        Direction::Down,
+    ];
+    let Some((map, saved, _, mode)) = state.overworld.snapshot_identity() else {
+        return Ok(());
+    };
+    if !matches!(map, "MnLakeItasca" | "MnR14C00R00")
+        || mode.traversal_state() != PlayerTraversalState::Walk
+    {
+        return Ok(());
+    }
+    let edits = state.map_block_overrides.get(map);
+    let previous_block = |p: TilePosition| {
+        let (x, y) = (u16::try_from(p.x).ok()?, u16::try_from(p.y).ok()?);
+        if edits.is_some_and(|blocks| blocks.contains_key(&(x / 2, y / 2))) {
+            return None;
+        }
+        data.itasca_previous_block(map, x, y)
+    };
+    if previous_block(saved).is_none() {
+        return Ok(());
+    }
+
+    let module = data.map_module(map)?;
+    let mut room = OverworldSession::with_events_and_objects(
+        data.overworld_map(map)?,
+        module.events.clone(),
+        module.objects.clone(),
+        data.tileset_collision(&module.attributes.tileset_name)?,
+        saved,
+    );
+    room.frame = state.frame_counter;
+    room.set_time(state.time.registers.hours, state.time.time_of_day);
+    room.sync_event_flag_memory(&state.flags);
+    data.apply_saved_overworld_overrides(&mut room, state)?;
+    let current = |p| collision::sample_collision(&room.map, &room.tileset, p);
+    let previous = |p| {
+        let now = current(p)?;
+        let Some(id) = previous_block(p) else {
+            return Some(now.permission);
+        };
+        let block = room.tileset.metatiles.get(usize::from(id))?;
+        Some(block.collision[now.quadrant])
+    };
+    let trail = |permission| matches!(permission, permissions::FLOOR | permissions::TALL_GRASS);
+    // A cove can replace dry ground just as the new tree line can. Leave
+    // every valid square, including the two-layer footbridge, alone.
+    if !previous(saved).is_some_and(trail)
+        || DIRECTIONS.into_iter().any(|direction| {
+            collision::can_enter_tile(
+                &room.map,
+                &room.tileset,
+                saved,
+                direction,
+                mode.traversal_state(),
+            )
+        })
+    {
+        return Ok(());
+    }
+
+    let occupied = room.occupied_tiles_checked()?;
+    let clear = |p: TilePosition| {
+        let at = |x, y| raw_event_tile_to_runtime_tile_checked(x, y) == Some(p);
+        current(p).is_some_and(|square| trail(square.permission))
+            && !room.map_events.warps.iter().any(|w| at(w.x, w.y))
+            && !room.map_events.coord_events.iter().any(|e| at(e.x, e.y))
+            && !room
+                .objects
+                .iter()
+                .any(|o| object_tile_position_checked(o) == Some(p))
+            && !occupied.iter().any(|actor| actor.tile == p)
+    };
+    room.player.tile = nearest_reachable_landing(saved, mode.traversal_state(), previous, |p| {
+        clear(p) && DIRECTIONS.into_iter().any(|dir| clear(p.moved(dir)))
+    })
+    .with_context(|| format!("no surviving trail on {map} from {saved:?}"))?;
+    room.finish_map_object_setup()?;
+    save_new_footing(state, &room)
+}
+
+fn save_new_footing(state: &mut GameState, room: &OverworldSession) -> Result<()> {
+    if let Some(memory) = state.map_object_overrides.get_mut(&room.map.name) {
         let roster = &mut memory.object_structs;
         roster.structs = room.object_struct_roster_memory()?.structs;
         roster.player_last_tile = None;

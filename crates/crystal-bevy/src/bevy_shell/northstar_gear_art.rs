@@ -438,6 +438,21 @@ pub(in crate::bevy_shell) fn map(
             stroke(lcd, leg[0], leg[1], radius, ink);
         }
     }
+    // Keep the gate between the two selection brackets. The road remains
+    // visible through its arch even when the route is highlighted.
+    if let Some(road) = stops.iter().find(|s| s.itasca_gate)
+        && let Some(lake) = town(14)
+    {
+        let (rx, ry) = point(road);
+        let (lx, ly) = point(lake);
+        let (x, y) = ((rx + lx) / 2, (ry + ly) / 2);
+        for dx in [-2, 2] {
+            line(lcd, (x + dx, y - 1), (x + dx, y + 2), NIGHT);
+            dot(lcd, (x + dx, y), GOLD);
+        }
+        line(lcd, (x - 2, y - 2), (x + 2, y - 2), NIGHT);
+        line(lcd, (x - 1, y - 3), (x + 1, y - 3), GOLD);
+    }
     for stop in stops {
         let (x, y) = point(stop);
         if stop.fair.is_some() {

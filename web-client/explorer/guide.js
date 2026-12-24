@@ -57,6 +57,8 @@ export const legs = [
   ['duluth', 'route-11', 'grand-marais', 'marais-cedar-approach', 'route-12', 'boundary-waters', 'route-13', 'ely'],
 ];
 
+export const itascaGate = 'room-mnitascagatehouse';
+
 // Keep the narrative milestones separate from reachable side rooms: the
 // presence of a connection does not imply its warp is currently unlocked.
 export function journeyGroups(maps) {
@@ -73,8 +75,15 @@ export function journeyGroups(maps) {
   }));
   // Optional numbered routes have their own chapters, after the League.
   for (const route of maps.filter(m => m.route && !assigned.has(m.id)).sort((a,b) => a.route-b.route)) {
-    assigned.set(route.id, groups.length);
-    groups.push({label: 'Optional · ' + route.name, ids:[route.id], optional:true});
+    const ids = [route.id];
+    // Keep the lake on the Bemidji side of the itinerary even though the
+    // gatehouse makes it one room farther from Route 14 than from Route 19.
+    if (route.route === 14 && route.exits?.some(e => e.to === itascaGate) &&
+        byId.get(itascaGate)?.exits.some(e => e.to === 'lake-itasca') && byId.has('lake-itasca')) {
+      ids.push(itascaGate, 'lake-itasca');
+    }
+    for (const id of ids) assigned.set(id, groups.length);
+    groups.push({label: 'Optional · ' + route.name, ids, optional:true});
   }
   // Walk the actual bidirectional location graph to group every interior,
   // side trail and gate with a nearby named stop. Stable order resolves ties.

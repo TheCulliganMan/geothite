@@ -17,6 +17,11 @@ For older packs without Gate 5, the Pokégear and Dex use the Route 5 bend
 only if both maps still contain the crossing. A marker shows where to walk.
 It grants no badge or Fly access.
 
+On Route 14, the small arch between Headwaters Trail and Lake Itasca marks
+the Itasca Gatehouse. The walking guide names it when the trip passes
+through the gate. From the lake, walk east through the gate to reach Route
+14 and Bemidji. Route 19 leaves the west bank for Detroit Lakes.
+
 The Pokégear card uses `northstar_gear_art.rs` for its terrain, connections,
 gate icon and selection brackets. The standalone Town Map is authored in
 `crates/crystal-bevy/src/bevy_shell/minnesota_town_map.rs` as a native 20×18

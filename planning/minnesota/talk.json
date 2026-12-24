@@ -386,10 +386,14 @@
     "MN_LODE_ARC_SUMPAfterVisit0Text": ["20488b1736970b5f56f244477fbb8e6ee4f2c91be9e21bfdd6563f45a61a7baf", [["LODE: Water came", "up over the rock!"], ["Good thing I put", "my lunch up high."]]]
   },
   "MnItascaGatehouse": {
+    "MN_ITASCA_GATE_ATTENDANTText": ["b787bf34f31336de1336516d955628527a6b03f4cd1d627d0becb3315c377676", [["LAKE ITASCA", "East Station"], ["West door here.", "Take the bridge."], ["See the striped", "post on the bank?"], ["That's our gauge.", "The lines on the"], ["shore show where", "the water stood."], ["East door goes to", "ROUTE 14."]]],
+    "MN_ITASCA_GATE_ATTENDANTVisit0Text": ["e3de82921b8b43a64a910447a436d1b8c70221fa2bbf5fd304f6a883304f0b35", [["Both readings?", "I'll log the date."], ["Take your copy out", "the east door."], ["Follow ROUTE 14", "to BEMIDJI."], ["The field officer", "can compare them."]]],
     "MN_ITASCA_GATE_WALKERText": ["b819fa77334e8b7e61dc40402b30e9211a2ec1d80bbf337fa934fe26bdd9b8a5", [["I took the bridge", "this time."], ["Last time I tried", "to cross the logs."], ["Lost my lunch to", "the current."]]],
     "MN_ITASCA_GATE_WALKERVisit0Text": ["1bc83ba16fabe1df498d7820ff0e495de7f8c47c9fc3fde72a78439d7218a5d7", [["Some folks cross", "the bridge for"], ["the view."], ["I look for my old", "lunch tin."]]]
   },
   "MnLakeItasca": {
+    "MN_ITASCA_ENTRYText": ["6665c0cb0644f4eedd6591cbcd540b3d63c3d49699c6e19052b44309437f80fd", [["LAKE ITASCA", "East Station"], ["East through gate", "ROUTE 14, BEMIDJI"], ["West over bridge", "to striped gauge."], ["Canoe carving on", "the north bank."], ["SURF north.", "Clear the eddy."], ["Read the rock", "to its right."]]],
+    "MN_ITASCA_WEST_CLOSEDText": ["4fd2508d91b3e50195ecb125fca890f0b2e524ada1e60ddc5d5c95734d19b2de", [["DETROIT LAKES", "West on ROUTE 19."], ["Turn south at the", "prairie flowers."], ["BEMIDJI", "East over bridge,"], ["then through the", "ranger station."]]],
     "MN_ITASCA_OBSERVERVisit0Text": ["88154b63100c440200f84738904d87a27f0631dcf4b49abcaf3dd353bb7fdf98", [["I went to touch up", "the gauge."], ["Mud clear to my", "elbows!"], ["Never been so glad", "to get dirty!"]]],
     "MnOverhaulItascaComparedText": ["7697adc02645c8db56c08846d8983aaf4d36e089a16bbf9916811aa3be254b19", [["You test the", "bolts. Both hold."], ["The marks show how", "far the lake fell."]]],
     "MnSurveyPostText": ["489ae2c45d4e1558614537be0672594358665ff789bc794a130ad61fda15b53c", [["You lean back with", "both hands on"], ["the gauge. The", "post holds."], ["Both bolts are", "tight."], ["The lake fell", "twice."], ["You copy the date", "and both levels."]]]

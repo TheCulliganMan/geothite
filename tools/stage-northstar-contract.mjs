@@ -8,6 +8,7 @@ export const agentInstructions = `# Northstar world guide
 - [Search](/guide/v1/search.json) lists sorted word ranges. Read the page containing a lowercase token such as canoe, then its rooms.
 - [Quest evidence](/guide/v1/quests.json) lists inclusive key ranges for item-CANOE, ENGINE_FOGBADGE and other checks or effects. Read every matching range.
 - [Route 1](/guide/v1/maps/route-1.json) includes practice outcomes and links to walking paths, NPCs, trainer teams and native images.
+- [Route 14](/guide/v1/maps/route-14.json) reaches [Lake Itasca](/guide/v1/maps/lake-itasca.json) through the [Itasca Gatehouse](/guide/v1/maps/room-mnitascagatehouse.json). Follow the lake's west trail to [Route 19](/guide/v1/maps/route-19.json).
 - [Canoe Shop](/guide/v1/rooms/MnStPaulAnglerHouse.json) links actors, ordered script steps, dialogue and exits.
 - [Amy on Route 2](/guide/v1/trainers/MN_R02_T03.json) links initial sight, first battle, Field Line tiers and the actor's room. Compare individual bypasses in [Route 2 paths](/guide/v1/paths/route-2.json).
 - [Interactive Guide](/#maps) uses the same map IDs. Guide links are for browsers. Fetch JSON URLs for evidence.

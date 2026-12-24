@@ -99,6 +99,7 @@ impl CrystalRuntime {
             // Earlier releases still gate Routes 4 and 5 separately by badge.
             if modpack.id().split('+').any(|part| part == "northstar-open-public-roads-v1") {
                 data.materialize_st_paul_fair_gate()?;
+                data.materialize_itasca_gate()?;
             }
             if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::HEADWATERS) {
                 data.materialize_route_training()?;
@@ -4583,6 +4584,7 @@ impl CrystalRuntime {
         self.data().restore_neighborhood_landing(&mut state);
         self.data().restore_st_paul_fair_gate(&mut state);
         crate::save_compatibility::restore_fair_approach(self.data(), &mut state)?;
+        crate::save_compatibility::restore_itasca_path(self.data(), &mut state)?;
         league_lobby_save::restore(self.data(), &mut state)?;
         outdoor_mods::restore_posts(self.data(), &mut state);
         self.data().restore_town_neighbors(&mut state);

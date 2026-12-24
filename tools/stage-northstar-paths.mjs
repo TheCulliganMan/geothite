@@ -35,6 +35,7 @@ export function spatialIndex(views, rooms, geometry) {
     }
     r.doors.forEach((d,i)=>{
       assert.ok(d.dynamic || sections.get(d.toMap)?.view===d.toView,'Invalid warp '+r.id);
+      if(d.arrivalOnly) return;
       // A numbered return destination can be an ordinary walkable mat.
       // Mirror the session's warp/pit collision check on departure only.
       const offset=(d.x-s.x)*4;

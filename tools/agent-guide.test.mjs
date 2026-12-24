@@ -309,14 +309,40 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.equal(canoe.script,'MnCanoeShopOwner');
     assert.equal(canoe.room,'MnStPaulAnglerHouse');
     const coords=e=>[e.x,e.y,e.toX,e.toY];
+    const gate='room-mnitascagatehouse';
     for(const [source,room,target,lanes] of [
       ['st-paul','MnStPaul','fairgrounds',[[28,1,92,69],[29,1,93,69]]],
-      ['fairgrounds','MnStateFairgrounds','st-paul',[[92,70,28,2],[93,70,29,2]]]
+      ['fairgrounds','MnStateFairgrounds','st-paul',[[92,70,28,2],[93,70,29,2]]],
+      ['route-14','MnR14C00R00',gate,[[4,42,9,4],[4,43,9,5]]],
+      ['lake-itasca','MnLakeItasca',gate,[[43,24,0,4],[43,25,0,5]]],
+      [gate,'MnItascaGatehouse','route-14',[[9,4,5,42],[9,5,5,43]]],
+      [gate,'MnItascaGatehouse','lake-itasca',[[0,4,42,24],[0,5,42,25]]]
     ]) {
       const doors=await rows((await read('/guide/v1/rooms/'+room+'.json')).parts.exits);
       assert.deepEqual(doors.filter(e=>e.toMap===target).map(coords),lanes);
       const pins=views.get(source).exits.filter(e=>e.to===target);
       assert.deepEqual(pins.map(coords),lanes);
       assert.deepEqual((await view(source)).places.filter(e=>e.to===target),pins);
+    }
+    const gatehouse=await view(gate);
+    assert.equal(gatehouse.places.length,4);
+    assert.deepEqual(audit.maps.find(r=>r.id==='MnItascaGatehouse').doors
+      .filter(d=>d.arrivalOnly).map(d=>[d.x,d.y]),[[1,4],[1,5],[8,4],[8,5]]);
+    const route14=await view('route-14'), lake=await view('lake-itasca');
+    assert.deepEqual(gatehouse.chapters,route14.chapters);
+    assert.deepEqual(lake.chapters,route14.chapters);
+    for(const [map,other] of [[lake,route14],[route14,lake]]) {
+      assert.ok(!map.places.some(e=>e.to===other.id));
+      assert.ok(!map.nearby.some(e=>e.id===other.id));
+      assert.ok(map.nearby.some(e=>e.id===gate && e.inbound && e.outbound));
+    }
+    for(const [map,a,b] of [[route14,'bemidji',gate],[gatehouse,'route-14','lake-itasca'],
+      [lake,gate,'route-19']]) {
+      const paths=await rows(map.walking.paths);
+      for(const [from,to] of [[a,b],[b,a]]) {
+        const journey=paths.find(p=>p.from===from && p.to===to);
+        assert.ok(journey?.minimum,from+' through '+map.id+' to '+to);
+        if(map===gatehouse) assert.equal(journey.minimum.steps,9);
+      }
     }
   });

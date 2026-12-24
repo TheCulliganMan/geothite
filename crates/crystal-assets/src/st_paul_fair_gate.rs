@@ -7,6 +7,7 @@ use crystal_core::state::{GameState, OverworldMemory};
 use crystal_core::systems::fair_food::FAIR_MAP;
 use crystal_core::world::map::TilePosition;
 
+use super::disconnect;
 use crate::{GameDataSet, MapModule};
 
 const CITY: &str = "MnStPaul";
@@ -199,17 +200,6 @@ fn annex(city: &MapModule) -> bool {
                     && guard.script == id && (guard.x, guard.y) == (old_x, 2)
             })
         })
-}
-
-fn disconnect(room: &mut MapModule, target: &str) {
-    let attrs = &mut room.attributes;
-    attrs.connections.retain(|link| link.target_map != target);
-    attrs.connection_flags = (!attrs.connections.is_empty()).then(|| {
-        attrs.connections.iter()
-            .map(|link| link.direction.to_ascii_uppercase())
-            .collect::<Vec<_>>()
-            .join(" | ")
-    });
 }
 
 fn woodland_spur(road: &MapModule) -> bool {

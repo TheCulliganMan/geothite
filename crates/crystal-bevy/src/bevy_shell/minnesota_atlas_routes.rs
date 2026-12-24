@@ -95,6 +95,8 @@ pub(super) struct Stop {
     pub(super) landmark: PokegearLandmark,
     pub(super) route: Option<usize>,
     pub(super) fair: Option<FairGates>,
+    /// Route 14 crosses the installed gatehouse at its Lake Itasca end.
+    pub(super) itasca_gate: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -143,21 +145,28 @@ fn add(
         landmark,
         route,
         fair: (route.is_none() && name == "STATE FAIR").then_some(FairGates::default()),
+        itasca_gate: false,
     });
 }
 
-// Show Gate 5 only when the loaded maps provide both entry and return.
+// Draw gates only when the loaded maps provide both entry and return.
 pub(super) fn walking_stops(data: &GameDataSet) -> Vec<Stop> {
     let mut atlas = stops(&data.pokegear_landmarks);
+    let has_warp = |map: &str, target: &str| {
+        data.maps.get(map).is_some_and(|m| {
+            m.events
+                .warps
+                .iter()
+                .any(|w| w.target_map_constant == target)
+        })
+    };
+    if let Some(road) = atlas.iter_mut().find(|s| s.route == Some(14)) {
+        road.itasca_gate = has_warp("MnR14C00R00", "MN_ITASCA_GATEHOUSE")
+            && has_warp("MnLakeItasca", "MN_ITASCA_GATEHOUSE")
+            && has_warp("MnItascaGatehouse", "MN_LAKE_ITASCA")
+            && has_warp("MnItascaGatehouse", "MnR14C00R00");
+    }
     if let Some(stop) = atlas.iter_mut().find(|s| s.fair.is_some()) {
-        let has_warp = |map: &str, target: &str| {
-            data.maps.get(map).is_some_and(|m| {
-                m.events
-                    .warps
-                    .iter()
-                    .any(|w| w.target_map_constant == target)
-            })
-        };
         let st_paul = has_warp("MnStPaul", "MN_STATE_FAIRGROUNDS")
             && has_warp("MnStateFairgrounds", "MN_ST_PAUL");
         // Packs predating Gate 5 can still have a reciprocal Route 5 seam.

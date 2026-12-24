@@ -204,6 +204,16 @@ signs before adding a resident or treating it as unused.
 
 ### Other questions worth asking
 
+- **How do I reach Lake Itasca?** From [Route 14](https://geothite.ryanculligan.com/#maps?map=route-14&x=4.5&y=42.5&z=2),
+  walk west at (4,42) or (4,43) into the [Itasca Gatehouse](https://geothite.ryanculligan.com/#maps?map=room-mnitascagatehouse).
+  Both rows cross the room. Enter at x9 on row 4 or 5 and leave at x0 to
+  reach [Lake Itasca](https://geothite.ryanculligan.com/#maps?map=lake-itasca) at
+  (42,24) or (42,25). Continue west across the footbridge for Route 19.
+  To return, walk east at (43,24) or (43,25), cross the gatehouse from x0
+  to x9 and arrive at (5,42) or (5,43) on Route 14. The room's floor
+  anchors at x1 and x8 are indexed destinations for scripts. Use the
+  player landings in `parts.exits` and follow each map's `walking.paths`.
+
 - **Where is the canoe?** St. Paul door 66 at (11,63) lands at (3,10).
   The [owner](https://geothite.ryanculligan.com/#maps?map=room-mnstpaulanglerhouse&guide=audit&audit=MnStPaulAnglerHouse%3Ascript%3AMnCanoeShopOwner)
   stands at (5,3). Steps 1–2 check possession, 3–4 check `ENGINE_FOGBADGE`,

@@ -6,7 +6,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::GameDataSet;
+use crate::{GameDataSet, MapModule};
 
 #[path = "brainerd_streets.rs"]
 mod brainerd_streets;
@@ -16,6 +16,8 @@ mod city_challenges;
 mod duluth_neighborhoods;
 #[path = "glacier_home.rs"]
 mod glacier_home;
+#[path = "itasca_station.rs"]
+mod itasca_station;
 #[path = "mankato_valley.rs"]
 pub(crate) mod mankato_valley;
 #[path = "neighborhood_homes.rs"]
@@ -40,6 +42,19 @@ mod st_paul_streets;
 mod rose_walk;
 #[path = "town_neighbors.rs"]
 mod town_neighbors;
+
+// A walk-through gate replaces both map edges. Keep the serialized flags
+// in the same order as the remaining live connections.
+fn disconnect(room: &mut MapModule, target: &str) {
+    let attrs = &mut room.attributes;
+    attrs.connections.retain(|link| link.target_map != target);
+    attrs.connection_flags = (!attrs.connections.is_empty()).then(|| {
+        attrs.connections.iter()
+            .map(|link| link.direction.to_ascii_uppercase())
+            .collect::<Vec<_>>()
+            .join(" | ")
+    });
+}
 
 impl GameDataSet {
     pub fn materialize_minnesota_talk(&mut self) -> Result<()> {

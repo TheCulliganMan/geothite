@@ -43,6 +43,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     const view = byView.get(room.view);
     if (!view.generatedRoom) continue;
     for (const door of room.doors || []) {
+      if (door.arrivalOnly) continue;
       const exit = view.exits.find(e => e.x === door.x && e.y === door.y && e.to === door.toView);
       if (!exit) continue;
       if (door.dynamic) exit.dynamic = true;
@@ -84,8 +85,8 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
       [o.label,o.script,o.sprite,o.visibilityFlag,...(o.trade ? ['trade','trader',textOf(o.trade)] : [])],o.x,o.y,o.script,o)),
     ...(room.triggers || []).map((t,i) => entry(room,'Events',room.id+':trigger:'+i,t.script || t.kind,
       [t.kind,t.scene],t.x,t.y,t.script,t)),
-    ...(room.doors || []).map((d,i) => entry(room,'Events',room.id+':door:'+i,
-      'Door → '+title(d.toView || d.toMap),[d.toMap,d.targetWarp],d.x,d.y,null,d)),
+    ...(room.doors || []).flatMap((d,i) => d.arrivalOnly ? [] : [entry(room,'Events',room.id+':door:'+i,
+      'Door → '+title(d.toView || d.toMap),[d.toMap,d.targetWarp],d.x,d.y,null,d)]),
     ...Object.entries(room.dialogue || {}).map(([label,text]) => entry(room,'Dialogue',room.id+':text:'+label,label,[text],null,null,label)),
     ...Object.entries(room.scripts || {}).map(([label, steps]) => entry(room,'Story',room.id+':script:'+label,label,steps.map(textOf),null,null,label)),
   ]);

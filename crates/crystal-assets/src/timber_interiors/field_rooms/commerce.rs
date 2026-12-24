@@ -1,15 +1,22 @@
 //! Furniture facing the service aisles and entrances in small businesses.
 
-use super::{BARN, CANOE, FIELD, Finish, HARBOR, LAKE, LODGE, PINE, base, boards, exit};
+use super::{BARN, CANOE, CHART, FIELD, Finish, HARBOR, LAKE, LODGE, PINE, base, boards, exit};
 
 pub(super) fn gate(map: &str, x: usize, y: usize, _: usize, _: u16) -> Option<Finish> {
     let vertical = map == "MnR19DetroitGate";
+    let itasca = map == "MnItascaGatehouse";
     let view = match map {
+        "MnItascaGatehouse" => CANOE,
         "MnGrandMaraisShoreGate" => LAKE,
         "MnR19DetroitGate" => FIELD,
         _ => PINE,
     };
     let tile = match (x, y) {
+        // The station's two-way runner meets the side mats. The survey
+        // chart rests on the solid counter opposite the ranger.
+        (1..=8, 4) if itasca => "itascaRunnerNorth",
+        (1..=8, 5) if itasca => "itascaRunnerSouth",
+        (3..=6, 6) if itasca => CHART[x - 3],
         (4 | 5, 0) if vertical => return None,
         (4 | 5, 7) if vertical => exit(x),
         (0 | 9, 2 | 5) if vertical => "rangerCounter",

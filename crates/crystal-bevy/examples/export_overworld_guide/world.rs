@@ -10,6 +10,8 @@ use crystal_core::battle::start::{TrainerBattleRequest, TrainerBattleStartStatus
 use crystal_core::state::GameState;
 use serde_json::{Value, json};
 
+use super::guide_catalog::{GateWarp, itasca_warp};
+
 type Scripts = BTreeMap<String, Vec<Value>>;
 type Sections<'a> = BTreeMap<String, (&'a str, u64, u64)>;
 
@@ -368,8 +370,18 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
             } else { None };
             let to_x=dest.zip(target_view).map(|(w,v)|u64::from(w.x)+v.1);
             let to_y=dest.zip(target_view).map(|(w,v)|u64::from(w.y)+v.2);
-            doors.push(json!({"x":u64::from(w.x)+offset_x,"y":u64::from(w.y)+offset_y,"toMap":target.unwrap_or(&w.target_map),
-                "toView":target_view.map(|v|v.0),"targetWarp":w.target_warp_id,"toX":to_x,"toY":to_y,"dynamic":target.is_none()||w.target_warp_id<1}));
+            let mut door = json!({"x":u64::from(w.x)+offset_x,"y":u64::from(w.y)+offset_y,"toMap":target.unwrap_or(&w.target_map),
+                "toView":target_view.map(|v|v.0),"targetWarp":w.target_warp_id,"toX":to_x,"toY":to_y,"dynamic":target.is_none()||w.target_warp_id<1});
+            match itasca_warp(data, room, w)? {
+                GateWarp::Other => {}
+                GateWarp::ArrivalOnly => door["arrivalOnly"] = json!(true),
+                GateWarp::Exit { landing, .. } => {
+                    let (_, left, top) = target_view.context("Itasca landing view")?;
+                    door["toX"] = json!(left + u64::try_from(landing.x)?);
+                    door["toY"] = json!(top + u64::try_from(landing.y)?);
+                }
+            }
+            doors.push(door);
         }
         // Retain every script referenced by an actor or scene even if it uses
         // a native built-in handler rather than a local scripted action.

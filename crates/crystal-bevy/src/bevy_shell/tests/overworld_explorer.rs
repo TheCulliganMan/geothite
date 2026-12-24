@@ -281,6 +281,9 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
     }
     for view in entries.iter_mut() {
         let id = view["id"].as_str().context("view")?.to_owned();
+        if id == "room-mnitascagatehouse" {
+            view["note"] = json!("Walk west through either lane to Lake Itasca or east to Route 14 and Bemidji.");
+        }
         // Gate 5 has two distinct arrival squares. Publish the same numbered
         // warp targets the engine uses, so each pin focuses its own landing.
         let fair_gate = match id.as_str() {
@@ -346,13 +349,23 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                     continue;
                 }
                 let target = target_view(&warp.target_map).or_else(|| target_view(&warp.target_map_constant));
-                let Some((to,_,_))=target else {
+                let Some((to,left,top))=target else {
                     ensure!(matches!(warp.target_map.as_str(), "LAST_MAP" | "MAP_NONE" | "0" | "MAP_DYNAMIC"),
                         "no view for door from {name} to {}", warp.target_map);
                     continue;
                 };
                 if *to==id { continue; }
-                doors.push(json!({"dir":"gate","to":to,"x":x+u64::from(warp.x),"y":y+u64::from(warp.y),"generatedWarp":true}));
+                let mut door = json!({"dir":"gate","to":to,"x":x+u64::from(warp.x),"y":y+u64::from(warp.y),"generatedWarp":true});
+                match guide_catalog::itasca_warp(data, room, warp)? {
+                    guide_catalog::GateWarp::Other => {}
+                    guide_catalog::GateWarp::ArrivalOnly => continue,
+                    guide_catalog::GateWarp::Exit { direction, landing } => {
+                        door["dir"] = json!(direction);
+                        door["toX"] = json!(left + u64::try_from(landing.x)?);
+                        door["toY"] = json!(top + u64::try_from(landing.y)?);
+                    }
+                }
+                doors.push(door);
             }
             // Native map seams use an offset in metatiles; the displayed map
             // uses runtime tiles. Choose the midpoint of the overlapping lane.
@@ -377,7 +390,15 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         }
         let exits=view["exits"].as_array_mut().context("exits")?;
         for door in doors {
-            if !exits.iter().any(|e|e["to"]==door["to"]&&((door["dir"]!="gate"&&e["dir"]==door["dir"])||(e["x"]==door["x"]&&e["y"]==door["y"]))) { exits.push(door); }
+            // A boundary seam needs one pin. Directional doors have a separate
+            // landing per lane, so only merge pins on the same trigger tile.
+            let seam = door["dir"] != "gate" && door["toX"].is_null();
+            if !exits.iter().any(|e| {
+                e["to"] == door["to"] && ((seam && e["dir"] == door["dir"])
+                    || (e["x"] == door["x"] && e["y"] == door["y"]))
+            }) {
+                exits.push(door);
+            }
         }
     }
     league_services(runtime, entries, &views)?;
