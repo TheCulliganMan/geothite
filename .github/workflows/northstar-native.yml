@@ -141,6 +141,30 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           key: ${{ matrix.target }}
+      - name: Reclaim unused SDKs only on a space-constrained hosted Mac
+        if: runner.os == 'macOS' && runner.environment == 'github-hosted'
+        run: |
+          set -euo pipefail
+          df -h .
+          enough_space() {
+            df -k . | awk 'NR==2 { exit !($4 >= $2 * .15 && ($2 < 524288000 || $4 >= 104857600)) }'
+          }
+          if ! enough_space; then
+            # This is a disposable macOS desktop job. Keep the selected Xcode
+            # and all its toolchains. No simulator or Android build runs here.
+            active=$(cd "$(xcode-select -p)/../.." && pwd -P)
+            [[ "$active" == /Applications/Xcode*.app && -x "$active/Contents/Developer/usr/bin/xcodebuild" ]]
+            if [[ -d "$HOME/Library/Android/sdk" ]]; then
+              rm -rf "$HOME/Library/Android/sdk"
+            fi
+            for other in /Applications/Xcode_*.app; do
+              enough_space && break
+              [[ -d "$other" && ! -L "$other" && "$other" != "$active" && ! "$other" -ef "$active" ]] || continue
+              sudo rm -rf "$other"
+            done
+            df -h .
+            enough_space
+          fi
       - name: Build 2D single-player client
         run: |
           df -h .
