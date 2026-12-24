@@ -91,7 +91,7 @@
         59
       ],
       "water": true,
-      "optional_battle": true,
+      "optional_battle": false,
       "id": "MN_EXTRA_LAKE_TESS",
       "display_name": "Tess",
       "trainer_class": "SWIMMERF",
@@ -116,7 +116,7 @@
       "before_lines": [
         "The water warms",
         "by the shoals.",
-        "Battle out here?"
+        "I saw your wake!"
       ],
       "after_lines": [
         "I needed a float."
@@ -216,7 +216,7 @@
         26
       ],
       "water": true,
-      "optional_battle": true,
+      "optional_battle": false,
       "id": "MN_EXTRA_LAKE_IVA",
       "display_name": "Iva",
       "trainer_class": "SWIMMERF",
@@ -241,7 +241,7 @@
       "before_lines": [
         "I can see my feet",
         "in the water.",
-        "Want a match?"
+        "And here you are!"
       ],
       "after_lines": [
         "Good place to",
@@ -258,7 +258,7 @@
         17
       ],
       "water": true,
-      "optional_battle": true,
+      "optional_battle": false,
       "id": "MN_EXTRA_LAKE_KIT",
       "display_name": "Kit",
       "trainer_class": "SWIMMERF",
@@ -283,7 +283,7 @@
       "before_lines": [
         "Hear that loon?",
         "It is close.",
-        "Want to battle?"
+        "So are you!"
       ],
       "after_lines": [
         "There it goes."

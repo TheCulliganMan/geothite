@@ -6,7 +6,7 @@ use crystal_core::models::TrainerPartyPokemon;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::authored_route_design::RouteTrainer;
+use crate::authored_route_design::{Facing, RouteTrainer};
 use crate::grand_marais_modpack::authoring;
 use crate::{CompiledGamePack, MapModule, authored_town_publication};
 
@@ -191,10 +191,24 @@ pub(crate) fn build_trainers(
             .remove(&placement.map)
             .or_else(|| pack.data.maps.get(&placement.map).cloned())
             .context("trainer map missing")?;
+        let water_sight = placement.water && !placement.optional_battle;
         ensure!(
-            !placement.water || (placement.optional_battle && placement.movement.is_none()),
-            "water encounters require stationary, talk-initiated trainers"
+            !placement.water || placement.movement.is_none(),
+            "water trainers must stay on their authored square"
         );
+        if water_sight {
+            let [x, y] = t.tile.map(i32::from);
+            let [dx, dy] = match t.facing {
+                Facing::North => [0, -1],
+                Facing::South => [0, 1],
+                Facing::East => [1, 0],
+                Facing::West => [-1, 0],
+            };
+            ensure!(
+                t.sight_range == 1 && placement.approach.map(i32::from) == [x + dx, y + dy],
+                "water sight requires one ordinary Water square directly ahead"
+            );
+        }
         validate_placement(&pack, &map, t.tile, placement.approach, placement.water)?;
         ensure!(
             !pack.data.trainers.trainers.contains_key(&t.id),
@@ -359,6 +373,16 @@ pub(crate) fn build_trainers(
         }
         .into();
         object.spritemovedata = t.facing.movement().into();
+        if water_sight {
+            // The authored endpoint uses the player's Surf collision. At
+            // distance one the native approach has zero movement steps.
+            object.sightline_direction_override = Some(
+                t.facing
+                    .movement()
+                    .trim_start_matches("SPRITEMOVEDATA_STANDING_")
+                    .into(),
+            );
+        }
         match placement.movement.as_deref() {
             None => {}
             Some("walk_x") => {
