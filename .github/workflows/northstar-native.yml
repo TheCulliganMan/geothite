@@ -6,7 +6,10 @@ on:
         description: Browser builds renderer and audio. Desktop builds Linux and both Mac architectures.
         type: choice
         default: browser
-        options: [browser, renderer, audio, desktop, linux, macos]
+        options: [browser, renderer, audio, desktop, linux, macos, recover-apple-silicon]
+      desktop_run:
+        description: Prior desktop run with successful Linux and Intel builds for Apple Silicon recovery
+        type: string
       version:
         description: Monotonically increasing Northstar release number
         required: true
@@ -17,6 +20,7 @@ on:
         type: string
 permissions:
   contents: read
+  actions: read
 env:
   NORTHSTAR_RELEASE: ${{ inputs.version }}
   MACOSX_DEPLOYMENT_TARGET: '12.0'
@@ -76,7 +80,7 @@ jobs:
           if-no-files-found: error
           retention-days: 2
   native:
-    if: inputs.target == 'desktop' || inputs.target == 'macos' || inputs.target == 'linux'
+    if: inputs.target == 'desktop' || inputs.target == 'macos' || inputs.target == 'linux' || inputs.target == 'recover-apple-silicon'
     strategy:
       fail-fast: false
       matrix:
@@ -86,7 +90,9 @@ jobs:
           - {platform: linux, target: aarch64-apple-darwin}
           - {platform: linux, target: x86_64-apple-darwin}
           - {platform: macos, target: x86_64-unknown-linux-gnu}
-    runs-on: ${{ endsWith(matrix.target, '-apple-darwin') && 'macos-15-intel' || 'ubuntu-22.04' }}
+          - {platform: recover-apple-silicon, target: x86_64-apple-darwin}
+          - {platform: recover-apple-silicon, target: x86_64-unknown-linux-gnu}
+    runs-on: ${{ matrix.target == 'aarch64-apple-darwin' && 'macos-15' || endsWith(matrix.target, '-apple-darwin') && 'macos-15-intel' || 'ubuntu-22.04' }}
     timeout-minutes: 115
     env:
       BINARY: ${{ endsWith(matrix.target, '-apple-darwin') && matrix.target || 'Northstar' }}
@@ -94,6 +100,27 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Check the original desktop source before Apple Silicon recovery
+        if: inputs.target == 'recover-apple-silicon'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.desktop_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          api="repos/$GITHUB_REPOSITORY"
+          old=$(gh api "$api/actions/runs/$RUN" | jq -er '
+            select(.path == ".github/workflows/northstar-native.yml" and
+                   .head_branch == "main" and .event == "workflow_dispatch") | .head_sha')
+          [[ "$old" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$old" != "$GITHUB_SHA" ]]; then
+            gh api "$api/compare/$old...$GITHUB_SHA" | jq -e '
+              .status == "ahead" and [.files[].filename] == [".github/workflows/northstar-native.yml"]'
+          fi
+          gh api "$api/actions/runs/$RUN/jobs" | jq -e '
+            any(.jobs[]; .name == "native (aarch64-apple-darwin, desktop)" and
+              .conclusion == "cancelled" and (.steps | length) == 0)'
+          echo "Original desktop source $old, run $RUN"
       - name: Select the signed desktop release inputs
         env:
           EXPECTED: ${{ inputs.pack_sha256 }}
@@ -212,3 +239,70 @@ jobs:
           path: ${{ env.BINARY }}
           if-no-files-found: error
           retention-days: 2
+
+  recover:
+    needs: native
+    if: inputs.target == 'recover-apple-silicon'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - name: Recover only verified sibling binaries and pack
+        if: inputs.target == 'recover-apple-silicon'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.desktop_run }}
+          EXPECTED: ${{ inputs.pack_sha256 }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/runs/$RUN"
+          for n in {1..60}; do
+            state=$(gh api "$api/jobs" --jq '.jobs[] | select(.name=="native (x86_64-apple-darwin, desktop)") | .status')
+            [[ "$state" == "in_progress" ]] || break
+            sleep 30
+          done
+          gh api "$api/jobs" | jq -e '
+            [.jobs[] | select(.conclusion == "success") | .name] | sort ==
+              ["native (x86_64-apple-darwin, desktop)", "native (x86_64-unknown-linux-gnu, desktop)"]'
+          cd "$RUNNER_TEMP"
+          gh api "$api/artifacts" > original.json
+          for pair in x86_64-apple-darwin:x86_64-apple-darwin x86_64-unknown-linux-gnu:Northstar verified-desktop-pack:core-modular.crystalpack; do
+            name=${pair%:*}
+            file=${pair#*:}
+            id=$(jq -er --arg n "$name" '[.artifacts[] | select(.name==$n and (.expired|not))] | select(length==1) | .[0].id' original.json)
+            digest=$(jq -er --arg n "$name" '.artifacts[] | select(.name==$n) | .digest' original.json)
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$name.zip"
+            [[ "$digest" == "sha256:$(shasum -a 256 "$name.zip" | cut -d' ' -f1)" ]]
+            [[ "$(unzip -Z1 "$name.zip")" == "$file" ]]
+            unzip -p "$name.zip" "$file" > "$file"
+            shasum -a 256 "$file"
+          done
+          echo "$EXPECTED  core-modular.crystalpack" | shasum -a 256 -c -
+          file x86_64-apple-darwin | grep -E 'Mach-O.*x86_64'
+          file Northstar | grep -E 'ELF.*x86-64'
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.target == 'recover-apple-silicon'
+        with:
+          name: x86_64-apple-darwin
+          path: ${{ runner.temp }}/x86_64-apple-darwin
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.target == 'recover-apple-silicon'
+        with:
+          name: x86_64-unknown-linux-gnu
+          path: ${{ runner.temp }}/Northstar
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.target == 'recover-apple-silicon'
+        with:
+          name: verified-desktop-pack
+          path: ${{ runner.temp }}/core-modular.crystalpack
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
