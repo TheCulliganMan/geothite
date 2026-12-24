@@ -220,6 +220,16 @@ impl Guide<'_> {
                 };
                 let team = self.team(r, "first")?;
                 self.add(view, name, actor, point, r, role, vec![team])?;
+            } else if matches!(actor.script.as_str(), "MN_RADIO_DAX" | "MN_RADIO_TOVA" | "MN_RADIO_BELL") {
+                // These actors battle in their conversations. They have no
+                // trainer sight line, and their script owns the victory flag.
+                let battle = room
+                    .scripted_trainer_battles
+                    .iter()
+                    .find(|b| b.source_script == actor.script && b.request.trainer_id == actor.script)
+                    .with_context(|| format!("missing radio battle for {}", actor.script))?;
+                let team = self.team(&battle.request, "first")?;
+                self.add(view, name, actor, point, &battle.request, "story", vec![team])?;
             } else if let Some(prefix) = guide_catalog::josie_team_prefix(&actor.script) {
                 let mut teams = Vec::new();
                 let mut first = None;
@@ -302,13 +312,14 @@ fn pack_index(manifest: &Value, pack: &GameDataSet) -> Result<PackIndex> {
 fn coverage(index: &Value, mut pack: PackIndex) -> Result<Value> {
     let posts = index["posts"].as_array().context("posts")?;
     let (mut teams, mut same, mut levels, mut substitutions) = (0, 0, 0, 0);
-    let (mut placed, mut friends, mut leaders, mut contacts) = (0, 0, 0, 0);
+    let (mut placed, mut friends, mut leaders, mut contacts, mut story) = (0, 0, 0, 0, 0);
     for post in posts {
         let map = post["section"].as_str().context("post map")?;
         let object = post["object"].as_str().context("post script")?;
         match post["role"].as_str() {
             Some("friend") => friends += 1,
             Some("leader") => leaders += 1,
+            Some("story") => story += 1,
             _ => {
                 ensure!(
                     pack.outdoor.remove(&(map.to_owned(), object.to_owned())),
@@ -354,6 +365,7 @@ fn coverage(index: &Value, mut pack: PackIndex) -> Result<Value> {
         "renderer": index["source"], "edition": index["edition"], "version": index["version"],
         "packSha256": index["packSha256"], "contentSha256": index["contentSha256"],
         "posts": posts.len(), "trainerObjects": placed, "outdoorTrainerObjects": placed, "scriptedFriendStops": friends,
+        "scriptedStoryTrainers": story,
         "leaderRooms": leaders, "leaderDoors": leaders, "phoneContacts": contacts, "routeTrainerObjects": pack.routes,
         "partyVariants": teams, "slots": same + levels + substitutions,
         "matchesPackAtBothEndpoints": same, "runtimeLevelAdjustments": levels,

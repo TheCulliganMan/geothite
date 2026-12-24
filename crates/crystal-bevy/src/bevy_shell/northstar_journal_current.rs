@@ -23,6 +23,20 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
     if has("EVENT_MN_LEAGUE_RUN_ACTIVE") || has(TITLE) {
         return trail(flags, badges, true);
     }
+    if badges[5] && !badges[6] && radio_due(flags, pack) {
+        let (title, clues) = if has("EVENT_MN_RADIO_ICE_BELL") {
+            ("GO LIVE", ["THE DAM KEEPER IS READY.", "USE THE MICROPHONE IN", "THE EAST BOOTH BELOW", "ST PAUL UNION DEPOT."])
+        } else if has("EVENT_MN_RADIO_ICE_FEED") {
+            ("THE LAKE LINE", ["THE SHUTTERS ARE OPEN.", "RETURN TO THE LINE ROOM.", "TAKE THE EAST STAIRS", "TO THE TRANSMITTER."])
+        } else if has("EVENT_MN_RADIO_ICE_TUNED") {
+            ("THE RECORDER", ["THE THREE DECKS ARE LIT.", "PATCH THE LAKE THROUGH", "AT THE TOP RIGHT OF", "THE STUDIO."])
+        } else if has("EVENT_MN_RADIO_ICE_GUARD") {
+            ("A STOLEN SIGNAL", ["WEST STAIRS TO THE", "STUDIO. READ THE NOTE", "ON THE RECORDER AT THE", "TOP RIGHT."])
+        } else {
+            ("THE DAM WARNING", ["ST PAUL UNION DEPOT.", "TAKE THE WEST STAIRS.", "JOSIE HAS A RIDE BY", "THE BRAINERD GYM."])
+        };
+        return note_at(Town("ST PAUL"),Rail,title,clues);
+    }
     if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
         if has(RESTORED) && badges[6] && !badges[7] {
             return note_at(
@@ -250,6 +264,12 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             ],
         )
     }
+}
+
+pub(super) fn radio_due(flags: &BTreeSet<String>, pack: &str) -> bool {
+    pack.split('+').any(|v| v == "northstar-mille-lacs-basin-v1")
+        && !["EVENT_MN_RADIO_ICE_CLEAR", "EVENT_MN_GYM_7_DEFEATED",
+            "EVENT_MN_DEPOT_FOREMAN_DEFEATED", RESTORED].iter().any(|f|flags.contains(*f))
 }
 
 fn rescue(flags: &BTreeSet<String>) -> Entry {

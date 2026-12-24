@@ -25,7 +25,7 @@ pub(super) struct Home {
     pub guest: Option<Neighbor>,
 }
 
-pub(super) fn resident(
+pub(crate) fn resident(
     script: &str,
     sprite: &str,
     (x, y): (u16, u16),
@@ -89,7 +89,7 @@ pub(super) fn resident_event(
     (actor, event)
 }
 
-pub(super) fn warp(x: u16, y: u16, map: &str, target: u16) -> Value {
+pub(crate) fn warp(x: u16, y: u16, map: &str, target: u16) -> Value {
     command(
         "warp_event",
         &[&x.to_string(), &y.to_string(), map, &target.to_string()],

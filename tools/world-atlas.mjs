@@ -20,14 +20,46 @@ const branches = [
 
 ];
 
+// The two flights shorten the return to St. Paul. The walking witness still
+// has to reach the depot, use each real stair and come back outside.
+function radioTrip(world,story,links) {
+  const south=story?.stages.find(s=>s.id==='radio-flight-south')?.flight;
+  if (!south || !story.witness.complete) return;
+  const north=story.stages.find(s=>s.id==='radio-flight-north').flight;
+  const station=story.stages.find(s=>s.id==='radio-hatch');
+  const steps=story.witness.steps;
+  const start=steps.findIndex(s=>s.stage==='radio-hatch');
+  const end=steps.findIndex(s=>s.stage==='radio-clear');
+  const route=steps.slice(start,end+2).flatMap(s=>s.via);
+  const views=new Map(world.maps.map(r=>[r.id,r.view]));
+  const first=route.findIndex(e=>views.get(e.from)===south.to && e.to===station.map);
+  const last=route.findIndex(e=>e.from===station.map && views.get(e.to)===north.from);
+  assert.ok(first>=0 && last>first && north.to===south.from, 'Incomplete Union Depot return');
+  links.push(south,north);
+  const stops=[south.from,south.to];
+  for (const edge of route.slice(first,last+1)) {
+    const from=views.get(edge.from), to=views.get(edge.to);
+    assert.equal(stops.at(-1),from);
+    if (!links.some(l=>l.from===from && l.to===to && l.kind==='door'))
+      links.push({from,to,kind:'door',requires:edge.requires});
+    stops.push(to);
+  }
+  stops.push(north.to);
+  return {chapter:station.chapter, city:south.to, depot:station.view, stops};
+}
+
 function progression(panels,links,world,story) {
+  const radio=radioTrip(world,story,links);
   const journey=new Set(legs.flat());
   const lobby=world.maps.find(r=>r.id==='MnLeagueLobby')?.scripts;
   const register=lobby?.MnElyRegister || [];
   const required=new Set([...register,...(lobby?.MnElySurveyDenied||[])]
     .filter(s=>s.action==='requires/checks' && s.flag).map(s=>s.flag));
   const travel=(from,to)=>links.find(l=>l.from===from && l.to===to && !['exit','water'].includes(l.kind));
-  const itinerary=legs.flatMap(leg=>leg.slice(1).map((to,i)=>travel(leg[i],to)));
+  const itinerary=legs.flatMap((leg,i)=>{
+    const path=radio?.chapter===i+1 ? [...radio.stops,...leg.slice(1)] : leg;
+    return path.slice(1).map((to,j)=>travel(path[j],to));
+  });
   const reviewed=Boolean(story?.witness.complete) && itinerary.every(Boolean) && required.has('EVENT_MN_SURVEY_RESTORED') &&
     [...required].filter(f=>/^ENGINE_.*BADGE$/.test(f)).length===8 &&
     required.has('EVENT_MN_HEADWATERS_READING');
@@ -54,6 +86,11 @@ function progression(panels,links,world,story) {
     const category=journey.has(p.id)?'journey':reviewed && !story.witness.visited.includes(p.id) && paths.has(p.id) && !grants?'optional':'review';
     const champion=scripts.find(s=>s.ops.some(o=>o.action==='requires/checks' && o.flag==='EVENT_MN_LEAGUE_CHAMPION'));
     p.category=category;
+    if (radio) {
+      const ride=story.stages.find(s=>s.flight?.from===p.id);
+      if (ride) p.access=ride.title+(ride.until.includes('EVENT_MN_RADIO_ICE_CLEAR')
+        ? ' · After badge 6, before the all clear' : ' · After badge 6, before badge 7');
+    }
     if (category==='optional' && waterways.has(p.id)) p.access='Water crossing';
     if (p.id==='room-mnstillrootgrove') {
       const trail=world.maps.find(m=>m.id==='MnR08C00R00')?.scripts.MnStillrootTrail;
@@ -78,7 +115,7 @@ function progression(panels,links,world,story) {
     if (champion) p.champion=[champion.room,champion.id];
   }
   return {registration:register.length?'MnLeagueLobby:MnElyRegister':null,
-    checks:[...required],reviewed,itinerary};
+    checks:[...required],reviewed,itinerary,radio};
 }
 
 const steps = {west:[-1,0], east:[1,0], north:[0,-1], south:[0,1]};

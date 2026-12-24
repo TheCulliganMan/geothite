@@ -485,7 +485,6 @@ mod north_shore_art;
 pub use north_shore_art::build_north_shore_art_pack;
 mod gunflint_art;
 mod native_field_scripts_modpack;
-mod native_tile_png;
 pub use gunflint_art::build_gunflint_art_pack;
 pub use native_field_scripts_modpack::build_native_field_scripts_modpack;
 mod north_shore_modpack;

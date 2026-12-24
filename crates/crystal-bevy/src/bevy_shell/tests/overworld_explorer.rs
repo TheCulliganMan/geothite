@@ -394,10 +394,25 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             }
         }
         let mut doors = Vec::new();
+        let mut radio_controls = Vec::new();
         for section in view["sections"].as_array().context("sections")? {
             let name=section["map"].as_str().context("map")?;
             let (_,x,y)=&views[name];
             let room = &data.maps[name];
+            for event in &room.events.bg_events {
+                let label = match event.script.as_str() {
+                    "MnRadioPanel" => "Line panel",
+                    "MnRadioLeft" => "Left switch",
+                    "MnRadioMiddle" => "Middle switch",
+                    "MnRadioRight" => "Right switch",
+                    "MnRadioMaster" => "Master recorder",
+                    "MnRadioMic" => "Microphone",
+                    _ => continue,
+                };
+                radio_controls.push(json!({
+                    "name": label, "x": x + u64::from(event.x), "y": y + u64::from(event.y)
+                }));
+            }
             let target_view = |target: &str| views.get(target).or_else(|| data.maps.iter()
                 .find(|(_,m)|m.attributes.map_constant.as_deref()==Some(target))
                 .and_then(|(key,_)|views.get(key)));
@@ -432,6 +447,9 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                         }
                     }
                 }
+                if name == "MnStPaulUnionDepot" && warp.target_map_constant == "MN_ICE_LINE_ROOM" {
+                    door["name"] = json!("Radio station · Lake Badge");
+                }
                 doors.push(door);
             }
             // Native map seams use an offset in metatiles; the displayed map
@@ -454,6 +472,10 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 };
                 doors.push(json!({"dir":edge.direction,"to":to,"x":x+sx as u64,"y":y+sy as u64,"generatedWarp":true}));
             }
+        }
+        if !radio_controls.is_empty() {
+            view["subtitle"] = json!("St. Paul · Below Union Depot");
+            view["landmarks"].as_array_mut().context("radio controls")?.extend(radio_controls);
         }
         let exits=view["exits"].as_array_mut().context("exits")?;
         for door in doors {

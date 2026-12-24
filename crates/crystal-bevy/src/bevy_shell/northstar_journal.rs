@@ -1195,6 +1195,9 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
 // Use the same receipts that drive the gates. A visit alone cannot complete
 // a lesson, and toggling a feeder back off must also change the hint.
 fn course_hint(flags: &BTreeSet<String>, gym: usize, pack: &str) -> Option<[&'static str; 2]> {
+    if gym == 7 && current::radio_due(flags, pack) {
+        return Some(["GYM NOW A SHELTER. SEE", "ST PAUL UNION DEPOT."]);
+    }
     if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES)
         && !flags.contains("EVENT_MN_SURVEY_RESTORED")
     {
@@ -2072,6 +2075,29 @@ mod tests {
         assert!(text.contains("ELLIS") && text.contains("HOME"), "{text}");
         assert!(text.contains("ROCHESTER GYM"));
         native(&rescued);
+    }
+
+    #[test]
+    fn ice_broadcast_notes_follow_the_lake_line_until_the_correction() {
+        let pack = format!("{CURRENT}+northstar-halls-v1+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 6);
+        let mut flags = BTreeSet::from(["EVENT_MN_HEADWATERS_REPORT".to_string()]);
+        for (receipt, heading) in [
+            ("ALERT", "THE DAM WARNING"),
+            ("GUARD", "A STOLEN SIGNAL"),
+            ("TUNED", "THE RECORDER"),
+            ("FEED", "THE LAKE LINE"),
+            ("BELL", "GO LIVE"),
+        ] {
+            flags.insert(format!("EVENT_MN_RADIO_ICE_{receipt}"));
+            let page = field_notes(&flags, &badges, &pack);
+            native(&page);
+            assert_eq!(page.heading, heading);
+            assert!(super::gym_circuit(&flags, &badges, &pack).body[2].contains("SHELTER"));
+        }
+        flags.insert("EVENT_MN_RADIO_ICE_CLEAR".into());
+        assert_ne!(field_notes(&flags, &badges, &pack).heading, "GO LIVE");
+        assert!(!super::gym_circuit(&flags, &badges, &pack).body[2].contains("SHELTER"));
     }
 
     #[test]

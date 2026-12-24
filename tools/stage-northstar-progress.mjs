@@ -79,7 +79,8 @@ export function availability(post,room,state) {
   const actor=room.objects.find(o=>o.script===post.object);
   const visibility=actorVisibility(room,actor,state);
   const steps=room.scripts[post.object]||[];
-  const defeat=steps.find(s=>s.defeatFlag)?.defeatFlag;
+  const defeat=steps.find(s=>s.defeatFlag)?.defeatFlag ??
+    (post.role==='story'?steps.find(s=>s.action==='sets' && s.flag)?.flag:undefined);
   const defeated=Boolean(defeat && state.flags[defeat]);
   const guards=steps.filter(s=>s.kind==='branch' && s.predicate?.flag)
     .map(s=>({flag:s.predicate.flag,set:state.flags[s.predicate.flag]??null,at:s.at,target:s.target}));
@@ -88,7 +89,7 @@ export function availability(post,room,state) {
   const cleared=post.role==='leader' && state.flags['EVENT_'+post.id+'_DEFEATED'];
   const status=defeated||cleared?'defeated':visibility.visible===false?'hidden':locked?'locked':
     visibility.visible===null?'unknown':post.double&&!state.twoReady?'party-dependent':
-    post.role==='friend'?'story-choice':post.role==='leader'?'gym-challenge':
+    post.role==='story'?'story-battle':post.role==='friend'?'story-choice':post.role==='leader'?'gym-challenge':
     ['minneapolis','st-paul'].includes(post.view)?'opt-in':'field';
   return {...visibility,status,defeat,guards};
 }

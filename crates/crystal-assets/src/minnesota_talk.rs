@@ -27,7 +27,7 @@ pub(crate) mod mankato_valley;
 #[path = "neighborhood_homes.rs"]
 pub(crate) mod neighborhood_homes;
 #[path = "street_homes.rs"]
-mod street_homes;
+pub(crate) mod street_homes;
 #[path = "league_lobby.rs"]
 mod league_lobby;
 #[path = "minneapolis_streets.rs"]

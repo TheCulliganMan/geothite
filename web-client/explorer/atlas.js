@@ -62,6 +62,17 @@ export function displayAtlas(data, maps, period, focus) {
       const info={journey:'Badge journey',optional:'Optional branch',postgame:'After the League',review:'Review access'};
       const route=p.approach?.map(id=>views.get(id).name).join(' → ');
       evidence.textContent=[info[p.category],p.access,route,view.note].filter(Boolean).join(' · ');
+      const radio=data.progression?.radio;
+      if (radio?.city===p.id) {
+        for (const id of new Set(radio.stops)) {
+          if (locations.has(id)) continue;
+          const room=document.createElement('a');
+          room.dataset.map=id;
+          room.dataset.chapter=radio.chapter-1;
+          room.textContent=views.get(id).name;
+          evidence.append(room);
+        }
+      }
       for (const action of p.actions || []) {
         const script=document.createElement('a');
         script.href='/#maps?'+new URLSearchParams({map:action.view,time:period,guide:'audit',audit:action.room+':script:'+action.script});
@@ -81,7 +92,8 @@ export function displayAtlas(data, maps, period, focus) {
         evidence.append(gate);
       }
       row.append(evidence);
-      const exits = new Set(data.links.filter(l=>l.from===p.id&&locations.has(l.to)).map(l=>views.get(l.to).name));
+      const exits = new Set(data.links.filter(l=>l.from===p.id&&locations.has(l.to))
+        .map(l=>(l.kind==='flight'?'Flight to ':'')+views.get(l.to).name));
       if (exits.size) {
         const small = document.createElement('small');
         small.textContent = '→ '+[...exits].join(' · ');

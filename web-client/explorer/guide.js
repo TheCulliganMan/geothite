@@ -37,6 +37,7 @@ export const trainerName = p => title(p.class) + ' ' + title(p.name);
 const requirement = p => {
   if (p.role === 'practice') return 'Win 2 of 3';
   if (p.role === 'leader') return 'Badge challenge';
+  if (p.role === 'story') return 'Story battle';
   if (p.id === 'MN_FRIEND_BLUFF') return 'First Gym test';
   if (p.view === 'fairgrounds') return 'Fair challenge';
   if (p.view === 'minneapolis' || p.view === 'st-paul') return 'Ask first';
@@ -72,6 +73,15 @@ export function journeyGroups(maps, atlas) {
     destination: route.at(-1),
     ids: [...new Set(route.filter(id => byId.has(id)))]
   }));
+  const radio = atlas?.progression?.radio;
+  if (radio) {
+    // Keep the first Union Depot visit with St. Paul and put the rooms
+    // below the station with the later visit that opens them.
+    groups[3].ids.push(radio.depot);
+    const chapter = groups[radio.chapter - 1];
+    chapter.label = 'Badge ' + radio.chapter + ' · ' + byId.get(radio.city).name + ' return → ' + byId.get(chapter.destination).name;
+    chapter.ids = [...new Set([...radio.stops, ...chapter.ids])];
+  }
   const assigned = new Map();
   groups.forEach((group, i) => group.ids.forEach(id => {
     if (!assigned.has(id)) assigned.set(id, i);
@@ -129,8 +139,8 @@ export function journeyGroups(maps, atlas) {
   return groups.filter(g => g.ids.length);
 }
 
-export function journeyOrder(maps) {
-  return [...new Set(journeyGroups(maps).flatMap(g => g.ids))];
+export function journeyOrder(maps, atlas) {
+  return [...new Set(journeyGroups(maps, atlas).flatMap(g => g.ids))];
 }
 
 export function trainerGuide(index, element) {
