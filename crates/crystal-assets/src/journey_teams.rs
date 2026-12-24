@@ -34,6 +34,15 @@ impl GameDataSet {
                 [a, b] if a.species == "SODCALF" && b.species == "VANECHICK"
                     && a.level == 23 && b.level == 23
             ) => (Practice, &[12, 12]),
+            // The new trainers between Mankato and Minneapolis use
+            // ordinary turns, even with a high-level lead in the party.
+            "MN_R03_T06" => (Practice, &[10]),
+            "MN_R03_T07" => (Practice, &[10, 10]),
+            "MN_R03_T08" => (Practice, &[10, 11]),
+            "MN_R03_T09" => (Practice, &[11]),
+            "MN_R03_T10" => (Practice, &[11, 11]),
+            "MN_R03_T11" => (Practice, &[11, 12]),
+            "MN_R03_T12" => (Practice, &[12]),
             "MN_REED_RELAY" => (Practice, &[12, 13, 14]),
             "MN_ICE_CARGO_GUARD"
             | "MN_ICE_HQ_CARGO_MANIFEST"

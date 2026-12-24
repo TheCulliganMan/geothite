@@ -2,6 +2,7 @@
 //! defeat callbacks stay intact. Movement starts at each native event tile.
 
 mod recruits;
+pub(crate) mod river_valley;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -106,10 +107,12 @@ impl GameDataSet {
             env!("OUT_DIR"),
             "/route_recruits.json"
         )))?;
+        let valley = river_valley::install(self)?;
         // An edited pack can replace a road or supply its own encounter.
         // Only append to compatible sections. Never displace an occupant.
         additions.retain(|row| {
-            self.trainers.get(&row.id).is_none()
+            (valley || !river_valley::new_post(&row.map, &row.id))
+                && self.trainers.get(&row.id).is_none()
                 && self.maps.get(&row.map).is_some_and(|map| {
                     footing(self, map, row.tile)
                         && !map.objects.iter().any(|o| [o.x, o.y] == row.tile)
@@ -143,6 +146,9 @@ impl GameDataSet {
             for (id, post) in plans {
                 post.install(map, &id)?;
             }
+        }
+        if valley {
+            river_valley::publish(self)?;
         }
         Ok(())
     }

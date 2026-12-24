@@ -57,6 +57,7 @@ fn open(room: &MapModule, tiles: &TilesetDefinition, x: u16, y: u16) -> bool {
 fn new_post(map: &str, id: &str) -> bool {
     id.starts_with("MN_NEIGHBOR_")
         || id.starts_with("MN_TRADE_")
+        || crate::route_training::river_valley::new_post(map, id)
         || super::neighborhood_homes::is_street_neighbor(map, id)
         || (map.starts_with("MnDuluth") && super::duluth_neighborhoods::is_neighbor(id))
 }
