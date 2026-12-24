@@ -14,6 +14,8 @@ use crate::{GameDataSet, MapModule};
 
 #[path = "duluth_neighborhoods/addresses.rs"]
 mod addresses;
+#[path = "duluth_neighborhoods/landmarks.rs"]
+mod landmarks;
 use addresses::{HOMES, Home, OUTSIDE, PARKS, Resident, Tile, VISITORS, WALKS};
 
 const TOWN: &str = "MnDuluth";
@@ -251,6 +253,7 @@ impl GameDataSet {
             return Ok(());
         }
         streets(&mut blocks);
+        let mut visits = landmarks::install(self, &mut blocks)?;
         self.map_blocks
             .insert(label, crate::encode_base64_bytes(&blocks));
         self.maps.get_mut(TOWN).context("Duluth")?.blocks =
@@ -272,6 +275,7 @@ impl GameDataSet {
                 outside.push(walker);
             }
         }
+        doors.append(&mut visits);
         add_neighbors(self, TOWN, &outside, doors, &words)?;
         for &(name, person) in VISITORS {
             if self
@@ -285,16 +289,13 @@ impl GameDataSet {
         Ok(())
     }
 
-    fn add_duluth_home(
+    fn register_duluth_room(
         &mut self,
-        home: &Home,
+        name: &str,
+        constant: &str,
         id: u16,
-        return_slot: u16,
-        words: &BTreeMap<String, Value>,
-    ) -> Result<()> {
-        let name = home.name;
-        let constant = home.constant;
-        let plan = duluth::plan(name).context("Duluth house plan")?;
+        plan: &crate::timber_interiors::st_cloud::Plan,
+    ) -> Result<String> {
         let width = plan.width;
         let height = u16::try_from(plan.blocks.len() / usize::from(width))?;
         let bytes = plan
@@ -332,6 +333,26 @@ impl GameDataSet {
                 .map_to_landmark
                 .insert(name.into(), mark);
         }
+        self.map_scripts.insert(
+            scripts,
+            json!([
+                command("def_scene_scripts", &[]),
+                command("def_callbacks", &[])
+            ]),
+        );
+        Ok(events)
+    }
+
+    fn add_duluth_home(
+        &mut self,
+        home: &Home,
+        id: u16,
+        return_slot: u16,
+        words: &BTreeMap<String, Value>,
+    ) -> Result<()> {
+        let name = home.name;
+        let plan = duluth::plan(name).context("Duluth house plan")?;
+        let events = self.register_duluth_room(name, home.constant, id, &plan)?;
         let (x, y) = plan.exit;
         let ((fx, fy), fixture) = home.fixture;
         let mut rows = vec![
@@ -357,13 +378,6 @@ impl GameDataSet {
         }
         self.npcs.insert(name.into(), serde_json::to_value(people)?);
         self.map_scripts.insert(events, Value::Array(rows));
-        self.map_scripts.insert(
-            scripts,
-            json!([
-                command("def_scene_scripts", &[]),
-                command("def_callbacks", &[])
-            ]),
-        );
         let room = self.assemble_map_module_from_compiled_payloads(name)?;
         ensure!(
             room.script_text_bodies.len() == home.people.len() + 1,

@@ -46,6 +46,38 @@ fn district(x: i32, y: i32) -> Option<usize> {
     }
 }
 
+// A worn garden path bends from the Lakewalk through the two pines.
+// Each pair is an eight-pixel origin, independent of camera scroll.
+const GARDEN: [(i32, i32); 9] = [
+    (166, 60),
+    (167, 62),
+    (168, 64),
+    (169, 66),
+    (169, 68),
+    (171, 69),
+    (173, 69),
+    (175, 68),
+    (177, 68),
+];
+const STONES: [&str; 16] = [
+    "...111111111....",
+    "..13333233331...",
+    ".1322222122221..",
+    ".1222222212221..",
+    "..12222322221...",
+    "...011111110....",
+    ".....0.00.......",
+    "................",
+    ".......111111...",
+    "..111113333331..",
+    ".13333122222221.",
+    ".12222122223221.",
+    "..122210111110..",
+    "...0110....0....",
+    "................",
+    "................",
+];
+
 pub(super) fn paint(
     source: &ResolvedRenderSource<'_>,
     col: i32,
@@ -77,6 +109,37 @@ pub(super) fn paint(
         ],
     ]
     .map(|p| p.map(|c| pigment(c, &source.art_key.time_of_day)));
+    if map
+        .events
+        .warps
+        .iter()
+        .any(|w| w.target_map == "MN_DULUTH_MANOR_HALL")
+    {
+        for (left, top) in GARDEN {
+            for y in 0..2 {
+                for x in 0..2 {
+                    let (u, v) = (left + x, top + y);
+                    let (sx, sy) = (u + col, v + row);
+                    if !(0..COLUMNS as i32).contains(&sx)
+                        || !(0..ROWS as i32).contains(&sy)
+                        || !open_surface(source, u, v)
+                    {
+                        continue;
+                    }
+                    let slot = sy as usize * COLUMNS + sx as usize;
+                    let start = y as usize * 8;
+                    paint_tile(
+                        data,
+                        slot,
+                        &mut tiles[slot],
+                        &STONES[start..start + 8],
+                        x as usize * 8,
+                        &palette[1],
+                    );
+                }
+            }
+        }
+    }
     let paved = |u: i32, v: i32| {
         let index = (v / 4) * i32::from(map.attributes.width) + u / 4;
         if map.blocks.get(index as usize) == Some(&1) {

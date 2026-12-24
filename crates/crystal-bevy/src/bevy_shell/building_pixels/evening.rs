@@ -84,6 +84,16 @@ impl Street<'_> {
             return None;
         }
         match plot.kind {
+            Kind::OreCarrier => {
+                self.pool(left + plot.door, bottom, 19, 10, WARM, 92);
+                for x in [26, 89, 394, 433] {
+                    self.pool(left + x, bottom - 6, 11, 5, GOLD, 46);
+                }
+            }
+            Kind::Manor => {
+                self.pool(left + plot.door, bottom - 12, 21, 16, MINT, 66);
+                self.pool(left + plot.door, bottom + 1, 14, 7, MINT, 48);
+            }
             Kind::LiftBridge => {
                 for (x, ink) in [(left + 10, ROSE), (left + w - 11, MINT)] {
                     self.pool(x, top + 7, 13, 10, ink, 112);

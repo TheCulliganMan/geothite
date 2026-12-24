@@ -297,6 +297,16 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             if ch.is_ascii_uppercase() && !title.is_empty() {title.push(' ');}
             title.push(ch);
         }
+        let title = match name.as_str() {
+            "MnDuluthOreDeck" => "North Bell Deck",
+            "MnDuluthOreBridge" => "North Bell Wheelhouse",
+            "MnDuluthOreMess" => "North Bell Crew Mess",
+            "MnDuluthOreHold" => "North Bell Ore Hold",
+            "MnDuluthManorHall" => "Haunted Mansion Hall",
+            "MnDuluthManorGallery" => "Haunted Mansion Gallery",
+            "MnDuluthManorAttic" => "Haunted Mansion Attic",
+            _ => &title,
+        };
         entries.push(json!({"id":id,"generatedRoom":true,"name":title,"group":"Interiors and other rooms",
             "width":width,"height":height,"landmarks":[],"exits":[],
             "sections":[{"map":name,"x":0,"y":0,"width":width,"height":height}],
@@ -362,12 +372,15 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             view["landmarks"] = json!(places);
             view["note"] = json!("The center lies just north of Ely. Follow the trail north to basecamp, or turn east at the fork for Grand Marais.");
         }
-        if id == "mankato" {
-            let landmarks = view["landmarks"].as_array_mut().context("Mankato landmarks")?;
+        if matches!(id.as_str(), "mankato" | "duluth") {
+            let city = if id == "duluth" { "MnDuluth" } else { "MnMankato" };
+            let landmarks = view["landmarks"].as_array_mut().context("city landmarks")?;
             // A full export discovers the homes and every reciprocal door below.
             // Use the installed entrances for public labels as well.
-            for door in &data.maps["MnMankato"].events.warps {
+            for door in &data.maps[city].events.warps {
                 let name = match door.target_map.as_str() {
+                    "MN_DULUTH_ORE_DECK" => "North Bell ore ship",
+                    "MN_DULUTH_MANOR_HALL" => "Haunted mansion",
                     "MN_MANKATO_PRAIRIE_LAB" => "Prairie greenhouse",
                     "MN_MANKATO_CAMPUS_HALL" => "Campus geology hall",
                     "MN_MANKATO_PRESS" => "Print shop",

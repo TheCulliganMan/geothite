@@ -18,6 +18,7 @@ mod homes;
 mod landmarks;
 mod league;
 mod light;
+mod manor;
 mod mankato;
 mod marais;
 mod minneapolis;
@@ -125,6 +126,8 @@ fn render(
         SugarLoaf | Headframe | GiantWheel | LiftBridge | Counterweight | WaterTower => {
             (SLATE, STONE)
         }
+        OreCarrier => (SLATE, BERRY),
+        Manor => (PLUM, STONE),
         FlourMill | ClockTower => (COPPER, BRICK),
         LogSled | WindPump => (BERRY, CEDAR),
         Tractor | Paddock => (CLAY, IVORY),
@@ -195,6 +198,7 @@ fn render(
             | GiantWheel
             | LiftBridge
             | Counterweight
+            | OreCarrier
             | FlourMill
             | WaterTower
             | ClockTower
@@ -211,6 +215,8 @@ fn render(
             | HeadwatersPost
     ) {
         sprite.scenery(plot, street, morning);
+    } else if plot.kind == Manor {
+        sprite.manor();
     } else if plot.kind == House
         && plot.door < 0
         && street.is_some_and(|s| s.map.map_name == "MnMinneapolis")
@@ -271,7 +277,7 @@ fn render(
     }
     if street.is_some()
         && plot.height * 8 == h
-        && plot.kind != Beacon
+        && !matches!(plot.kind, Beacon | OreCarrier | Manor)
         && (plot.door >= 0 || matches!(plot.kind, Pavilion | House | Lodge | Hall))
     {
         sprite.wall_plantings(plot);

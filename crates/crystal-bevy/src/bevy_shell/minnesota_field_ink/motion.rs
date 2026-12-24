@@ -126,10 +126,11 @@ impl Motion {
         self.traffic.bind(harbor, data);
         self.surface = surface;
         for &Paint { slot, fill } in slots {
-            let Fill::Lake(wave, mask) = fill else {
-                continue;
+            let (wave, tile, mask) = match fill {
+                Fill::Lake(wave, mask) => (wave, &tiles[slot], mask),
+                Fill::MaskedLake(wave, mask, frame) => (wave, frame, mask),
+                _ => continue,
             };
-            let tile = &tiles[slot];
             if tile.priority_from_row.is_some() {
                 continue;
             }

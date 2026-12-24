@@ -21,6 +21,7 @@ pub(in crate::bevy_shell) struct HarborView {
     top: i32,
     night: bool,
     floating: bool,
+    freighter: bool,
 }
 
 impl HarborView {
@@ -43,6 +44,9 @@ impl HarborView {
         // Lake Country has water-backed pontoons. The original raised
         // decks still exist in earlier packs, with a wider fenced pier.
         let floating = at(23, 30) == 0x91;
+        let freighter = at(16, 42) == 0x1a
+            && (11..=16).all(|x| at(x, 43) == 0x9a)
+            && map.events.warps.iter().any(|w| w.target_map == "MN_DULUTH_ORE_DECK");
         let deck = |x, y| {
             let footprint = if floating {
                 [[0x9d, 0x98, 0x99], [0x92, 0x9a, 0x95], [0x93, 0x9c, 0x96]]
@@ -72,7 +76,7 @@ impl HarborView {
             || !deck(34, 39)
             || !(27..45).all(|y| at(32, y) == 0x35 && at(33, y) == 0x35)
             || !(33..36).all(|y| (20..32).all(|x| at(x, y) == 0x35))
-            || !(36..45).all(|y| at(20, y) == 0x35 && at(21, y) == 0x35)
+            || (!freighter && !(36..45).all(|y| at(20, y) == 0x35 && at(21, y) == 0x35))
         {
             return None;
         }
@@ -82,6 +86,7 @@ impl HarborView {
             top: offset(start_y),
             night: matches!(time, "nite" | "night"),
             floating,
+            freighter,
         })
     }
 }
@@ -188,6 +193,9 @@ impl Traffic {
         self.view = view;
         if let Some(view) = view {
             pier::draw(view.left, view.top, view.night, view.floating, data);
+            if view.freighter {
+                pier::gangway(view.left, view.top, view.night, data);
+            }
         } else {
             self.visit = None;
         }
@@ -252,7 +260,11 @@ impl Traffic {
             && view.top < 67 * 16 && view.top + HEIGHT > 62 * 16;
         let span_visible = view.left < 72 * 16 && view.left + WIDTH > 64 * 16
             && view.top < 54 * 16 && view.top + HEIGHT > 48 * 16;
-        let Some(passage) = voyage(vessel, lift, t) else {
+        // The west outbound lane now ends at the moored ship. Back out
+        // along the inbound curve, keeping the bow and pier ropes aligned.
+        let astern = view.freighter && !lift && t >= 224;
+        let phase = if astern { 368_usize.checked_sub(t) } else { Some(t) };
+        let Some(mut passage) = phase.and_then(|phase| voyage(vessel, lift, phase)) else {
             if span_visible {
                 dockyard::bridge(0, tick, &mut put);
             }
@@ -261,6 +273,9 @@ impl Traffic {
             }
             return;
         };
+        if astern {
+            passage.ship.throttle = -passage.ship.throttle;
+        }
         let x = (passage.x * 16.0).round() as i32;
         let y =
             (passage.y * 16.0).round() as i32 + [0, 0, 1, 1, 1, 0, 0, -1, -1, -1][tick / 2 % 10];

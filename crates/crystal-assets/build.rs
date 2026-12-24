@@ -88,6 +88,7 @@ fn main() -> Result<()> {
         ("league_lobby.json", league),
         ("boundary_landing.json", story["boundary_landing"].clone()),
         ("duluth.json", story["duluth_neighborhoods"].clone()),
+        ("duluth_visits.json", story["duluth_landmarks"].clone()),
         ("st_cloud.json", story["st_cloud_neighborhoods"].clone()),
         ("town_neighbors.json", story["town_neighbors"].clone()),
         ("brainerd.json", story["brainerd_neighborhood"].clone()),

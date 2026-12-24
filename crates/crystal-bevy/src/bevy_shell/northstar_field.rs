@@ -2,6 +2,7 @@
 //! so the selected regional design and the source bitmap have separate caches.
 
 mod legends;
+mod north_bell;
 mod neighbors;
 mod posts;
 
@@ -54,6 +55,9 @@ impl<'a> Look<'a> {
             && object.sprite == "SPRITE_POKE_BALL"
         {
             return Some(Self::Pickup);
+        }
+        if let Some(design) = north_bell::uniform(map, &object.script) {
+            return Some(Self::Person { design, skin: None });
         }
         let design = design?;
         let design = if map.starts_with("Mn") {

@@ -535,8 +535,25 @@ pub(super) struct Paint<'a> {
 enum Fill<'a> {
     Tile,
     Lake(lake::Ripples, lake::WaterMask),
+    MaskedLake(lake::Ripples, lake::WaterMask, &'a BattleTransitionTile),
     Meadow(u8, &'a BattleTransitionTile),
     Cave(&'a [Color; 64]),
+}
+
+impl<'a> Paint<'a> {
+    /// Keep the original wave inks separate from the four-color battle
+    /// approximation of a cell that also contains the hull or rigging.
+    pub(super) fn masked_lake(
+        slot: usize,
+        position: [i32; 2],
+        wet: u64,
+        frame: &'a BattleTransitionTile,
+    ) -> Self {
+        Self {
+            slot,
+            fill: Fill::MaskedLake(lake::Ripples::at(position), lake::WaterMask::ship(wet), frame),
+        }
+    }
 }
 
 /// The expanded desktop camera sees padding beyond small rooms. Leave
@@ -726,6 +743,13 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
                     let color = match fill {
                         Fill::Lake(ripples, mask) if mask.wet(x, y) => {
                             ripples.color(x, y, ink, mask.palette(&tile.palette))
+                        }
+                        Fill::MaskedLake(ripples, wet, wave) => {
+                            let i = y * 8 + x;
+                            if !wet.wet(x, y) {
+                                continue;
+                            }
+                            ripples.color(x, y, wave.indices[i], &wave.palette)
                         }
                         Fill::Cave(drawing) => drawing[y * 8 + x],
                         Fill::Meadow(clear, meadow) if ink == clear => {

@@ -10,6 +10,7 @@ mod evening;
 mod nightlife;
 mod plots;
 mod shadows;
+mod water;
 
 pub(super) use nightlife::Nightlife;
 
