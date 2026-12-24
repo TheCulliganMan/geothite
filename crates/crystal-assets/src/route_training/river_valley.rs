@@ -1,18 +1,15 @@
 //! The Minnesota Valley bends around a grove above Mankato. On the north
 //! bank the trail climbs west of the shelf. The southbound ledge returns
 //! directly to the footbridge. Both sections retain their original seams.
-use anyhow::{Context, Result};
+use anyhow::Result;
 use crystal_core::state::{GameState, OverworldMemory};
 use crystal_core::world::map::TilePosition;
 
-use crate::{GameDataSet, MapModule};
+use super::terrain::{self, Strip};
+use crate::GameDataSet;
 
 const SOUTH: &str = "MnR03C00R01";
 const NORTH: &str = "MnR03C00R00";
-
-// Local walking coordinates of the northwest corner, then contiguous
-// two-by-two blocks before and after. Leave modified roads alone.
-type Strip = (u16, u16, &'static [u16], &'static [u16]);
 
 const MEADOW: &[Strip] = &[
     (4, 4, &[0xc3, 0x02, 0x02], &[0xc9, 0xbf, 0xbd]),
@@ -95,74 +92,18 @@ const BLUFF: &[Strip] = &[
     (32, 44, &[0x02, 0x02, 0x02], &[0xf5, 0xeb, 0xf3]),
 ];
 
-fn offset(room: &MapModule, x: u16, y: u16) -> usize {
-    usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(x / 2)
-}
-
-fn matches_road(room: &MapModule, strips: &[Strip]) -> bool {
-    strips.iter().all(|&(x, y, old, new)| {
-        let i = offset(room, x, y);
-        old.len() == new.len() && room.blocks.get(i..i + old.len()) == Some(old)
-    })
-}
-
 pub(super) fn install(data: &mut GameDataSet) -> Result<bool> {
-    let sections = [
-        (SOUTH, 21, 8, "mn_headwaters", MEADOW),
-        (NORTH, 24, 24, "mn_outdoor_headwaters_stairs", BLUFF),
-    ];
-    if !sections.iter().all(|&(id, w, h, tileset, strips)| {
-        data.maps.get(id).is_some_and(|room| {
-            room.attributes.width == w
-                && room.attributes.height == h
-                && room.attributes.tileset_name == tileset
-                && matches_road(room, strips)
-        })
-    }) {
-        return Ok(false);
-    }
-    for (id, _, _, _, strips) in sections {
-        let room = data.maps.get_mut(id).context("Minnesota Valley section")?;
-        for &(x, y, _, blocks) in strips {
-            let i = offset(room, x, y);
-            room.blocks[i..i + blocks.len()].copy_from_slice(blocks);
-        }
-        let bytes = room
-            .blocks
-            .iter()
-            .copied()
-            .map(u8::try_from)
-            .collect::<Result<Vec<_>, _>>()?;
-        let label = room
-            .attributes
-            .blocks_label
-            .as_ref()
-            .context("valley blocks")?;
-        data.map_blocks
-            .insert(label.clone(), crate::encode_base64_bytes(&bytes));
-    }
-    Ok(true)
+    terrain::install(
+        data,
+        &[
+            (SOUTH, 21, 8, "mn_headwaters", MEADOW),
+            (NORTH, 24, 24, "mn_outdoor_headwaters_stairs", BLUFF),
+        ],
+    )
 }
 
 pub(super) fn publish(data: &mut GameDataSet) -> Result<()> {
-    for name in [SOUTH, NORTH] {
-        let room = &data.maps[name];
-        crate::insert_compiled_map_split_payloads(
-            &mut data.map_scripts,
-            &mut data.npcs,
-            name,
-            room.attributes
-                .map_scripts_label
-                .as_deref()
-                .context("valley scripts")?,
-            room.attributes
-                .map_events_label
-                .as_deref()
-                .context("valley events")?,
-            room,
-        )?;
-    }
-    Ok(())
+    terrain::publish(data, [SOUTH, NORTH])
 }
 
 pub(crate) fn new_post(map: &str, id: &str) -> bool {

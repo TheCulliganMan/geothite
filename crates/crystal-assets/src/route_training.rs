@@ -1,8 +1,10 @@
 //! Headwaters road encounters. Existing event indices, trainer parties and
 //! defeat callbacks stay intact. Movement starts at each native event tile.
 
+mod iron_descent;
 mod recruits;
 pub(crate) mod river_valley;
+mod terrain;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -108,6 +110,7 @@ impl GameDataSet {
             "/route_recruits.json"
         )))?;
         let valley = river_valley::install(self)?;
+        let descent = iron_descent::install(self)?;
         // An edited pack can replace a road or supply its own encounter.
         // Only append to compatible sections. Never displace an occupant.
         additions.retain(|row| {
@@ -149,6 +152,9 @@ impl GameDataSet {
         }
         if valley {
             river_valley::publish(self)?;
+        }
+        if descent {
+            iron_descent::publish(self)?;
         }
         Ok(())
     }

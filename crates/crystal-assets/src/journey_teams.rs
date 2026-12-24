@@ -126,6 +126,13 @@ impl GameDataSet {
             "MN_R10_T02" => (Final, &[32, 34]),
             "MN_R10_T04" => (Final, &[33, 35]),
             "MN_R10_T05" | "MN_R10_T06" => (Final, &[34, 35]),
+            // The optional woodland pair can use Duluth's full tactics.
+            // Keep the short roadside battles at the previous road's pace.
+            "MN_R10_T09" => (Regional, &[31, 32]),
+            "MN_R10_T10" => (Regional, &[32, 32]),
+            "MN_R10_T11" | "MN_R10_T12" | "MN_R10_T13" => (Regional, &[33]),
+            "MN_R10_T14" | "MN_R10_T16" => (Regional, &[34]),
+            "MN_R10_T15" => (Final, &[34, 35]),
             "MN_R11_T01" => (Final, &[37, 38]),
             "MN_R11_T02" => (Final, &[38, 38]),
             "MN_R11_T03" | "MN_R11_T04" | "MN_R11_T05" | "MN_R11_T06" => (Final, &[38, 39]),

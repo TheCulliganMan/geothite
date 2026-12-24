@@ -1,0 +1,61 @@
+//! Terrain beside the mine road and the trail over the Duluth landing.
+//! The western walk runs along the edge of snowdrifts. The pine branch
+//! above the canal runs through clearings, with room to flank the patrol.
+use anyhow::Result;
+
+use super::terrain::{self, Strip};
+use crate::GameDataSet;
+
+const WEST: &str = "MnR10C00R00";
+const EAST: &str = "MnR10C01R00";
+
+// Keep open snow beneath the rock steps, around the mine mouth and along
+// the way to the survey markers. Leave the two ore ledges intact.
+const SNOW: &[Strip] = &[
+    (4, 18, &[0x87, 0x87], &[0x88, 0xff]),
+    (30, 18, &[0x87, 0x88], &[0x88, 0xff]),
+    (4, 20, &[0x87], &[0xff]),
+    (30, 20, &[0x87], &[0xff]),
+    (34, 20, &[0x87], &[0x89]),
+    (44, 18, &[0xab], &[0xac]),
+    (46, 20, &[0xac], &[0xab]),
+    (54, 20, &[0xac], &[0xab]),
+    (12, 24, &[0x87, 0x87, 0x87, 0x87], &[0xfd, 0x86, 0xfd, 0x89]),
+    (8, 28, &[0x87, 0x87, 0x87, 0x87], &[0xff, 0x88, 0x86, 0xfd]),
+    (
+        8,
+        30,
+        &[0x87, 0x87, 0x87, 0x87, 0x87],
+        &[0x88, 0x88, 0xff, 0x86, 0x86],
+    ),
+    (18, 30, &[0x87], &[0xff]),
+    (16, 32, &[0x88], &[0x87]),
+    (30, 34, &[0x86], &[0x89]),
+];
+
+const PINES: &[Strip] = &[
+    (6, 4, &[0xf9, 0xfa, 0xfc], &[0x02, 0x03, 0xf9]),
+    (22, 4, &[0xfa, 0xf9, 0xfc, 0x03], &[0xf9, 0x03, 0x03, 0x02]),
+    (18, 6, &[0x03, 0xf9, 0xfc], &[0x02, 0xf9, 0x03]),
+    (8, 8, &[0x04, 0x02], &[0x03, 0xfc]),
+    (18, 10, &[0xf9, 0x03, 0x03, 0x02], &[0x03, 0x03, 0x02, 0x04]),
+    (6, 12, &[0xf9, 0xfc], &[0xf9, 0x03]),
+    (18, 16, &[0x03], &[0x02]),
+    (14, 18, &[0x03, 0x03, 0x03, 0x02], &[0x02, 0x03, 0x03, 0x03]),
+    (24, 18, &[0xf9, 0x02, 0x02], &[0x02, 0x03, 0x03]),
+    (28, 20, &[0x02], &[0x03]),
+];
+
+pub(super) fn install(data: &mut GameDataSet) -> Result<bool> {
+    terrain::install(
+        data,
+        &[
+            (WEST, 32, 20, "mn_iron_descent_thaw", SNOW),
+            (EAST, 16, 20, "mn_iron_descent_thaw", PINES),
+        ],
+    )
+}
+
+pub(super) fn publish(data: &mut GameDataSet) -> Result<()> {
+    terrain::publish(data, [WEST, EAST])
+}
