@@ -57,7 +57,8 @@ pub(super) fn furnish(
             | "capitolFern" => "generalStore",
             "domeView4x0A" | "domeView4x0B" | "domeView4x0C" | "domeView4x0D" => "timberPrint",
             "depotBoardL" | "depotClockL" | "depotClockR" | "depotBoardR" | "depotWingL"
-            | "depotEngineL" | "depotEngineR" | "depotWingR" => "unionDepot",
+            | "depotEngineL" | "depotEngineR" | "depotWingR" | "depotBrick" | "depotBay"
+            | "depotPillar" | "depotLight" | "depotSteps" | "depotCordon" | "depotCases" => "unionDepot",
             _ => "capitolWalnut",
         };
         if let Some(existing) = cell {
@@ -156,6 +157,17 @@ fn depot(block: u16, x: usize, y: usize) -> Option<&'static str> {
     // garden, post boxes and timetable retain their own art. Only the north
     // edge of each waiting bench stops a step. Keep the aisle below it clear.
     Some(match (block, x, y) {
+        // The west mail wing ends in a brick return, with the original
+        // solid backing intact. The stair opens between the two lamps.
+        (0x0f, 3, 10 | 14) => "depotLight",
+        (0x0f, 3, 11..=15) => "depotPillar",
+        (0x0f, 1 | 2, 11 | 14) => "depotBay",
+        (0x0f, 0..=3, 10..=17) => "depotBrick",
+        (0x73, 4, 11) => "depotSteps",
+        (0x73, 5, 11) | (0x24 | 0x25, 4..=9, 11) | (0x1c, 4..=11, 12..=15) => "capitolTile",
+        (0x76, 14..=17, 14) => "depotCordon",
+        (0x77, 12..=13 | 18..=19, 18) => "depotCases",
+        (0x76 | 0x77, _, 15 | 19) => "capitolTile",
         // The freestanding station clock occupies the four solid squares
         // behind the long bench. Leave both routes to the conductor clear.
         (0x5f, 14, 12) => "depotBoardL",

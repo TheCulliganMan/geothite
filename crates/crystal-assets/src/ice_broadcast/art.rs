@@ -1,9 +1,12 @@
 //! Native two-bank radio equipment, including collision for each 16px cell.
 //! The same metatiles drive movement, the room image and the terminal view.
+mod booth;
 mod console;
 mod fixtures;
+mod lines;
 mod pixels;
 mod station;
+mod transmitter;
 
 use std::collections::BTreeMap;
 
@@ -25,22 +28,12 @@ struct Room {
     palette: &'static str,
 }
 
-// Each character is one 32px block. The brass signal trunk leads through
+// Each character is one 32px block. The twin signal lines lead through
 // the western racks. Closing both X shutters isolates only the transmitter.
 const LINE: Room = Room {
     name: "MnIceLineRoom",
     bank: "mn_ice_line",
-    rows: &[
-        "#VVTVVTVV#",
-        "|A..pWrBr!",
-        "|.---X--.!",
-        "|vI..WpIv!",
-        "|.IrpWrXr!",
-        "|.L----J.!",
-        "|rWvGrWpW!",
-        "|p..U..Wr!",
-        "#________#",
-    ],
+    rows: lines::ROWS,
     palette: "RGB 23,28,28, 17,22,24, 13,17,20, 4,6,10",
 };
 
@@ -48,15 +41,7 @@ const LINE: Room = Room {
 const STUDIO: Room = Room {
     name: "MnIceStudio",
     bank: "mn_ice_studio",
-    rows: &[
-        "#VaVVVaV#",
-        "|r..N..M!",
-        "|.s.s.s.!",
-        "|.1-2-3.!",
-        "|a.raara!",
-        "|U..r..a!",
-        "#_______#",
-    ],
+    rows: booth::ROWS,
     palette: "RGB 31,26,20, 26,19,16, 21,14,13, 7,5,10",
 };
 
@@ -64,22 +49,13 @@ const STUDIO: Room = Room {
 const AIR: Room = Room {
     name: "MnIceTransmitter",
     bank: "mn_ice_transmitter",
-    rows: &[
-        "#VVaTaVV#",
-        "|p--N--v!",
-        "|r.DMD.r!",
-        "|L--C--J!",
-        "|vWrIrWp!",
-        "|.p.I.v.!",
-        "|W..U..r!",
-        "#_______#",
-    ],
+    rows: transmitter::ROWS,
     palette: "RGB 22,27,31, 16,20,26, 12,15,22, 3,4,11",
 };
 
-// IDs 1–6 are also used by changeblock. Do not derive them from discovery
+// IDs 1–6 and 34–35 are used by changeblock. Do not derive them from discovery
 // order, since block overrides are persisted by numeric ID in saves.
-const SYMBOLS: &[u8] = b"#+OsQmf.U|!V_IT-rWABXGLJNaMD123pvC";
+const SYMBOLS: &[u8] = b"#+OsQmf.U|!V_IT-rWABXGLJNaMD123pvCntEHKPYZgdkheq";
 
 pub(super) fn floor(map: &str) -> (String, u16, Vec<u8>, u8) {
     let room = [LINE, STUDIO, AIR]
@@ -90,9 +66,7 @@ pub(super) fn floor(map: &str) -> (String, u16, Vec<u8>, u8) {
         .rows
         .iter()
         .flat_map(|row| row.bytes())
-        .map(|ch| {
-            SYMBOLS.iter().position(|&s| s == ch).expect("radio block") as u8
-        })
+        .map(|ch| SYMBOLS.iter().position(|&s| s == ch).expect("radio block") as u8)
         .collect();
     (room.bank.into(), room.rows[0].len() as u16, blocks, 0)
 }
@@ -104,14 +78,17 @@ pub(super) fn install(data: &mut GameDataSet, files: &mut Files) -> Result<()> {
             "ragged broadcast room {}",
             room.name
         );
-        ensure!(!data.tilesets.contains_key(room.bank), "occupied radio bank");
+        ensure!(
+            !data.tilesets.contains_key(room.bank),
+            "occupied radio bank"
+        );
         let mut sheet = Sheet::new();
         for &symbol in SYMBOLS {
             let needed = room.rows.iter().any(|row| row.as_bytes().contains(&symbol))
                 || match room.name {
                     "MnIceLineRoom" => symbol == b'+',
                     "MnIceStudio" => matches!(symbol, b'O' | b'Q'),
-                    _ => matches!(symbol, b'm' | b'f'),
+                    _ => matches!(symbol, b'm' | b'f' | b'n' | b't'),
                 };
             let block = if needed {
                 draw(&room, symbol).context("draw radio block")?
@@ -143,32 +120,28 @@ pub(super) fn install(data: &mut GameDataSet, files: &mut Files) -> Result<()> {
 
 fn draw(room: &Room, symbol: u8) -> Result<Block> {
     let studio = room.name == STUDIO.name;
-    let air = room.name == AIR.name;
+    let specialized = match room.name {
+        "MnIceLineRoom" => lines::draw(symbol),
+        "MnIceStudio" => booth::draw(symbol),
+        _ => transmitter::draw(symbol),
+    };
+    if let Some(block) = specialized {
+        return Ok(block);
+    }
     Ok(match symbol {
         b'#' => Block::solid(1, 3),
         b'.' | b'-' | b'I' | b'L' | b'J' | b'+' | b'C' => fixtures::deck(symbol, studio),
         b'|' | b'!' => fixtures::riser(symbol == b'!', studio),
-        b'V' => fixtures::ceiling(studio),
+        b'V' => fixtures::ceiling(),
         b'_' => fixtures::rail(),
         b'A' | b'B' | b'U' => fixtures::stairs(symbol, studio),
         b'X' => fixtures::shutter(),
         b'G' => fixtures::post(),
         b'T' => fixtures::mast(),
-        b'r' if studio => console::reels(false),
-        b'r' if air => fixtures::coils(),
-        b'r' => fixtures::rack(),
-        b'p' => fixtures::scope(),
-        b'v' => fixtures::gauges(),
-        b'W' => fixtures::compressor(),
-        b'a' => fixtures::speaker(studio),
+        b'a' => fixtures::speaker(),
         b'N' if studio => console::order(),
-        b'N' => console::beacon(),
-        b'1'..=b'3' => console::channel(symbol),
-        b's' | b'O' => console::patch(symbol == b'O'),
         b'M' if studio => console::recorder(false),
         b'Q' => console::recorder(true),
-        b'M' | b'm' => console::mic(symbol == b'm'),
-        b'D' | b'f' => console::levels(symbol == b'f'),
         _ => anyhow::bail!("unrecognized broadcast block {symbol}"),
     })
 }

@@ -1,4 +1,4 @@
-//! Only the depot scripts select these three additional station blocks.
+//! Only the depot scripts select these additional station blocks.
 //! Existing blocks keep the same artwork, numbering and movement permissions.
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -9,7 +9,10 @@ use super::pixels::{Block, FLOOR, LADDER, Sheet, WALL};
 use crate::GameDataSet;
 
 pub(super) fn install(data: &mut GameDataSet, files: &mut Files) -> Result<()> {
-    let source = data.tilesets.get("train_station").context("station artwork")?;
+    let source = data
+        .tilesets
+        .get("train_station")
+        .context("station artwork")?;
     let mut sheet = Sheet {
         layout: files
             .get("data/tilesets/train_station_metatiles.bin")
@@ -63,6 +66,15 @@ pub(super) fn install(data: &mut GameDataSet, files: &mut Files) -> Result<()> {
         for i in 8..16 {
             sheet.layout[id * 16 + i] = sheet.layout[0x5f * 16 + i];
         }
+    }
+    // Attach the cordon and luggage to the existing bench footprint.
+    // The lower aisle stays walkable and the original bench remains the
+    // fallback in clients that don't draw the concourse detailing.
+    for id in [118, 119] {
+        sheet.layout.extend_from_within(0x60 * 16..0x61 * 16);
+        sheet
+            .collision
+            .insert(format!("{id:02x}"), source.collision["60"].clone());
     }
     sheet.publish(data, files, "train_station")
 }
