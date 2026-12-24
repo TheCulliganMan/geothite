@@ -31,7 +31,7 @@ fn home_furnishings_reach_the_native_viewport() {
         ("MnGrandMaraisArtistHouse", 2, 3, true),
         ("MnDuluthForemanHome", 4, 7, true),
         ("MnR01Farmhouse", 6, 5, false),
-        ("MnR02Farmhouse", 4, 5, true),
+        ("MnR02Farmhouse", 4, 5, false),
         ("MnMinneapolisGardenersHome", 4, 4, false),
     ] {
         let controller = fixture(&root, &runtime, map, (x, y - 1));
@@ -56,7 +56,7 @@ fn home_furnishings_reach_the_native_viewport() {
         .expect("home drawings")
         .expect("matching floor plan");
         let index = y as usize * width * 2 + x as usize;
-        let furniture = room.cells[index].expect("furniture drawing");
+        let furniture = room.cells[index].expect("furniture drawing").classic();
         let col = (2 * x - left + CLASSIC_SCROLL_HALO_TILES) as usize;
         let row = (2 * y - top + CLASSIC_SCROLL_HALO_TILES) as usize;
         let tile =
@@ -69,7 +69,9 @@ fn home_furnishings_reach_the_native_viewport() {
                 furniture.name
             );
         }
-        let floor = room.cells[index - width * 2].expect("floor behind furniture");
+        let floor = room.cells[index - width * 2]
+            .expect("floor behind furniture")
+            .classic();
         assert_eq!(floor.overhang().is_some(), chair, "{map} chair placement");
         if let Some(edge) = floor.overhang() {
             for (dx, glyph) in edge.iter().enumerate() {

@@ -1,7 +1,7 @@
 //! Use the north elevation for views. Leave interactive charts and radios
 //! on their actual tiles, and finish solid side runs as edge-on posts.
 
-use super::{BARN, CANOE, CHART, FIELD, Finish, LAKE, LODGE, PINE, base, boards};
+use super::{BARN, CANOE, CHART, Finish, LAKE, LODGE, PINE, base, boards};
 
 pub(super) fn fits(map: &str, cols: usize, rows: usize) -> bool {
     matches!(
@@ -12,8 +12,7 @@ pub(super) fn fits(map: &str, cols: usize, rows: usize) -> bool {
                 12,
                 8
             )
-            | ("MnR12RangerHut" | "MnR01Farmhouse", 12, 10)
-            | ("MnR02Farmhouse", 10, 10)
+            | ("MnR12RangerHut", 12, 10)
             | (
                 "MnR02ToolShed"
                     | "MnBoundaryRootBeerCabin"
@@ -43,15 +42,8 @@ pub(super) fn fits(map: &str, cols: usize, rows: usize) -> bool {
 
 pub(super) fn home(map: &str, x: usize, y: usize, cols: usize, _: u16) -> Option<Finish> {
     let trout = ["workTroutA", "workTroutB", "workTroutC", "workTroutD"];
-    let bread = ["workBreadA", "workBreadB", "workBreadC", "workBreadD"];
     let paint = ["workPaintA", "workPaintB", "workPaintC", "workPaintD"];
     let tile = match (map, x, y) {
-        ("MnR01Farmhouse", 5 | 6, 5 | 6) => bread[(y - 5) * 2 + x - 5],
-        ("MnR02Farmhouse", 3 | 4, 5 | 6) => bread[(y - 5) * 2 + x - 3],
-        ("MnR01Farmhouse" | "MnR02Farmhouse", 0 | 1, 0) => "rangerWall",
-        ("MnR01Farmhouse", 0, 2..=9) | ("MnR02Farmhouse", 0, 2..=4) => "rangerLeft",
-        ("MnR01Farmhouse", 11, 2..=9) | ("MnR02Farmhouse", 9, 2..=4) => "rangerRight",
-        ("MnR01Farmhouse", 7..=10, 0) => FIELD[x - 7],
         ("MnR02ToolShed", 0 | 1, 2) => return Some(("gardenTools", "capitolWalnut")),
         ("MnR02ToolShed", 0 | 1, 3) => base(x),
         ("MnR02ToolShed", 0 | 1, 4..=7) => {
@@ -111,7 +103,7 @@ pub(super) fn home(map: &str, x: usize, y: usize, cols: usize, _: u16) -> Option
         ) => PINE[x - 2],
         ("MnR02ToolShed", 2..=7, 2..=6) => boards(x, y),
         (_, 0 | 1, 0) if cols == 10 => "rangerWall",
-        (_, 8 | 9, 0) if cols == 10 && map != "MnR02Farmhouse" => "rangerWall",
+        (_, 8 | 9, 0) if cols == 10 => "rangerWall",
         _ => return None,
     };
     Some((tile, if map == "MnR02ToolShed" { BARN } else { LODGE }))

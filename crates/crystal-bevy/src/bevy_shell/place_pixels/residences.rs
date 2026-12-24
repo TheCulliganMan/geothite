@@ -12,7 +12,7 @@ type Display = (i32, i32, Scene);
 fn household(map: &str) -> &'static [Display] {
     use Scene::{
         Art, Bottles, Canoe, Clay, Clock, Falls, Family, Fish, Garden, Hearth, Lake, Letters,
-        Magnets, Maps, Mending, Net, Prairie, Press, Quilt, Rails, Supper, Tea, Wheel,
+        Magnets, Maps, Mending, Net, Prairie, Press, Quilt, Rails, Tea, Wheel,
     };
     match map {
         "MnWinonaHome1F" => &[(2, 0, Magnets), (6, 0, Lake)],
@@ -31,7 +31,6 @@ fn household(map: &str) -> &'static [Display] {
         "MnGrandMaraisArtistHouse" => &[(0, 0, Art), (3, 0, Lake)],
         "MnGrandMaraisFisherHouse" => &[(4, 0, Net), (6, 0, Fish)],
         "MnLeechLakeFisherHouse" => &[(0, 0, Fish), (6, 0, Press)],
-        "MnR02Farmhouse" => &[(0, 0, Prairie), (8, 0, Supper)],
         "MnR06NeedleCabin" => &[(0, 0, Mending), (6, 0, Tea)],
         "MnR12RangerHut" => &[(2, 0, Maps)],
         "MnR15LakeCabin" => &[(0, 0, Canoe), (6, 0, Tea)],

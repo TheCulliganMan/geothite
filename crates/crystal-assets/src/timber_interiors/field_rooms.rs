@@ -7,6 +7,7 @@ use anyhow::{Context, Result};
 use super::{Collection, Interior};
 
 mod commerce;
+mod farmhouses;
 mod homesteads;
 
 const LODGE: &str = "fieldLodge";
@@ -104,6 +105,12 @@ pub(super) fn furnish(
             18,
         ) => commerce::challenge,
         ("MnLeagueHallOfFame", "mn_ely_register", 14, 14) => commerce::register,
+        ("MnR01Farmhouse", "mn_echo_farm", 12, 10)
+        | ("MnR02Farmhouse", "mn_home_house_r02farmhouse", 10, 10)
+            if interior.is_some() =>
+        {
+            farmhouses::kitchen
+        }
         (_, _, _, _) if interior.is_some() && homesteads::fits(map, cols, rows) => homesteads::home,
         _ => return Ok(()),
     };
