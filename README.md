@@ -165,8 +165,9 @@ The [local build](docs/game-content.md#local-build) uses both Grandstand
 archives and the desktop client with its external artwork.
 
 **[Northstar Grandstand](docs/game-content.md#northstar-grandstand)** brings
-*The Last Note* to the Minnesota State Fair. Take Route 5 north from
-Minneapolis and turn west at the woodland fork. Open **Start → Journal**
+*The Last Note* to the Minnesota State Fair. From Minneapolis, take Route 4
+east to St. Paul and walk north through **Gate 5** on Snelling Avenue.
+Open **Start → Journal**
 for your Fair Passport. In the northwest Grandstand, look for the fiddler
 and the Iron Range choir. Listen for two heel taps.
 
@@ -226,7 +227,7 @@ to the Pump Gallery. [Minnesota wayfinding maps and design notes](planning/minne
 The [regional design release](docs/deployment.md#minnesota-regional-design-release-2026-11-18),
 `regional-design-20261118`, gives all 125 numbered-road trainers individual
 sightlines, opens two routes around the Border Pines ice, and marks the State
-Fair avenue from the east gate to the grandstand. The
+Fair avenue from the southeast plaza to the grandstand. The
 [regional design review](planning/minnesota/reviews/regional-design-20261118/README.md)
 covers the new cave rewards, native artwork and remaining design priorities.
 

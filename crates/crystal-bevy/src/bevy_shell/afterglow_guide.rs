@@ -31,6 +31,10 @@ impl Canvas {
         if gate_five {
             self.guide_block(92, 64, 2, 6, OCHRE);
             self.guide_block(92, 70, 2, 2, PAPER);
+            for x in [117, 122] {
+                self.rect(x, 104, 2, 4, BLUE);
+                self.rect(x, 104, 2, 1, CORAL);
+            }
         }
         self.guide_venues();
         self.rect(20, 22, 5, 5, BLUE);
@@ -48,7 +52,7 @@ impl Canvas {
     }
 
     fn guide_streets(&mut self) {
-        // Cream is the street grid, gold the permanent east gate avenue.
+        // The gold walk turns south at the end of the plaza for Gate 5.
         for (x, y, w, h) in [
             (6, 6, 16, 2),
             (6, 6, 2, 14),
@@ -82,7 +86,7 @@ impl Canvas {
             self.guide_block(x, y, w, h, PAPER);
         }
         for (x, y, w, h) in [
-            (48, 64, 48, 2),
+            (48, 64, 46, 2),
             (48, 34, 2, 32),
             (20, 34, 28, 2),
             (20, 18, 2, 16),
@@ -90,7 +94,6 @@ impl Canvas {
         ] {
             self.guide_block(x, y, w, h, OCHRE);
         }
-        self.guide_block(94, 64, 2, 2, PAPER);
     }
 
     fn guide_block(&mut self, x: i16, y: i16, w: i16, h: i16, color: Ink) {
@@ -231,11 +234,6 @@ impl Canvas {
             self.rect(x, 44, 1, 4, NAVY);
         }
         self.rect(24, 45, 5, 1, OCHRE);
-        // The east woodland gate.
-        self.rect(119, 94, 2, 4, BLUE);
-        self.rect(119, 101, 2, 4, BLUE);
-        self.rect(119, 94, 2, 1, CORAL);
-        self.rect(119, 101, 2, 1, CORAL);
         for (x, y) in [
             (20, 61),
             (38, 54),

@@ -1,6 +1,70 @@
 use super::{badge_trails::load, interior_life::fixture_at_tile};
 
 #[test]
+#[ignore = "requires the Shores pack in MN_BADGE_TRAILS_PACK"]
+fn itasca_contact_station_is_the_through_trail() {
+    use crystal_core::input::GameButton::{Left, Right};
+
+    use super::interior_life::fixture;
+    use super::winona::travel;
+
+    let (root, runtime) = load();
+    let lake = "MnLakeItasca";
+    let road = "MnR14C00R00";
+    let gate = "MnItascaGatehouse";
+    for (map, side) in [(lake, "east"), (road, "west")] {
+        let room = &runtime.data().maps[map];
+        assert!(!room.attributes.connections.iter().any(|edge| edge.direction == side));
+        assert_eq!(runtime.data().map_attributes[map], room.attributes);
+    }
+    for lane in 0..2 {
+        let mut c = fixture(&root, &runtime, road, (6, 42 + lane));
+        // No prerequisites. Walk the full width, turn around outside, and
+        // enter again. Stop on each mat to catch a misplaced return anchor.
+        travel(&mut c, Left, gate, (9, 4 + lane));
+        travel(&mut c, Left, gate, (1, 4 + lane));
+        travel(&mut c, Left, lake, (42, 24 + lane));
+        travel(&mut c, Left, lake, (40, 24 + lane));
+        travel(&mut c, Right, gate, (0, 4 + lane));
+        travel(&mut c, Right, gate, (8, 4 + lane));
+        travel(&mut c, Right, road, (5, 42 + lane));
+        travel(&mut c, Right, road, (14, 42 + lane));
+    }
+}
+
+#[test]
+#[ignore = "requires the Snelling Avenue Fair pack in MN_BADGE_TRAILS_PACK"]
+fn route_five_and_the_fair_have_no_crossing_through_the_trees() {
+    use crystal_core::input::GameButton::{Left, Right};
+
+    use super::interior_life::fixture;
+    use super::winona::{at, press, travel};
+
+    let (root, runtime) = load();
+    for lane in 0..2 {
+        let road = "MnR05C00R02";
+        let fair = "MnStateFairgrounds";
+        let mut c = fixture(&root, &runtime, road, (18, 8 + lane));
+        // Hold west long enough to cross the entire former approach.
+        for _ in 0..24 {
+            press(&mut c, Left);
+            let world = c.snapshot().expect("Route 5 clearing").overworld;
+            assert_eq!(world.map_name, road);
+            assert!((16..=18).contains(&world.tile.x));
+            assert_eq!(world.tile.y, 8 + lane);
+        }
+        travel(&mut c, Right, road, (19, 8 + lane));
+
+        let mut c = fixture(&root, &runtime, fair, (93, 64 + lane));
+        for _ in 0..4 {
+            press(&mut c, Right);
+            at(&mut c, fair, (93, 64 + lane));
+        }
+        travel(&mut c, Left, fair, (92, 64 + lane));
+    }
+}
+
+#[test]
 #[ignore = "requires the paired Headwaters pack in MN_BADGE_TRAILS_PACK"]
 fn paired_gate_and_park_crossings() {
     use crystal_core::input::GameButton::{Down, Left, Right, Up};

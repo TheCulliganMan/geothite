@@ -35,6 +35,14 @@ export function spatialIndex(views, rooms, geometry) {
     }
     r.doors.forEach((d,i)=>{
       assert.ok(d.dynamic || sections.get(d.toMap)?.view===d.toView,'Invalid warp '+r.id);
+      if(d.arrivalOnly) return;
+      if(d.walkTrigger!=null) {
+        const t=r.triggers[d.walkTrigger];
+        assert.ok(t.kind==='walk over' && t.x===d.x && t.y===d.y && t.toMap===d.toMap,'Stale trail trigger '+r.id);
+        connect(r.id,'walk',t.x,t.y,t.toMap,t.toX,t.toY,
+          {id:r.id+':trigger:'+d.walkTrigger,script:t.script,direction:d.direction,targetWarp:d.targetWarp});
+        return;
+      }
       // A numbered return destination can be an ordinary walkable mat.
       // Mirror the session's warp/pit collision check on departure only.
       const offset=(d.x-s.x)*4;
@@ -130,7 +138,7 @@ export function crossings(route, index, rooms, geometry, posts, state, mouths=fa
     }
     for(const e of index.exits.get(s.map)) {
       // A self-target at identical coordinates marks the arrival mat.
-      if (e.kind==='warp' && (e.dynamic||e.toRoom!==room.id||e.x!==e.toX||e.y!==e.toY))
+      if ((e.kind==='warp'||e.kind==='walk') && (e.dynamic||e.toRoom!==room.id||e.x!==e.toX||e.y!==e.toY))
         warps.add(pos(e.x,e.y));
       if (e.dynamic) continue;
       if (e.toMap!==route.id) add(ends,e.toMap,pos(e.x,e.y));

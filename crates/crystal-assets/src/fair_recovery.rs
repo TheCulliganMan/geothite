@@ -16,12 +16,15 @@ pub(super) fn entering(from: &str, to: &str) -> bool {
     inside(to) && !inside(from)
 }
 
-/// Both published layouts have a validated two-lane floor entrance. Keep
-/// the clinic in spawn memory so losses outside the fair still use it.
+/// Keep the clinic in spawn memory so losses outside the fair still use it.
 pub(super) fn entrance(data: &GameDataSet, from: &str) -> Option<(String, TilePosition)> {
     if !inside(from) {
         return None;
     }
+    if let Some(tile) = data.fair_gate_landing() {
+        return Some((FAIR_MAP.to_owned(), tile));
+    }
+    // Older releases used a map boundary instead of the Snelling warps.
     let grounds = data.maps.get(FAIR_MAP)?;
     for edge in &grounds.attributes.connections {
         let tile = match (edge.direction.as_str(), edge.target_map.as_str()) {
@@ -46,15 +49,20 @@ mod tests {
     use crate::{RuntimeMutationCommand, RuntimeMutationResult, read_verified_compiled_game_pack};
 
     #[test]
-    #[ignore = "requires CRYSTAL_FAIR_TEST_PACK with the eastern Fair approach"]
+    #[ignore = "requires an open-roads CRYSTAL_FAIR_TEST_PACK"]
     fn fair_boundary_and_recovery() -> Result<()> {
-        let pack = read_verified_compiled_game_pack(env::var("CRYSTAL_FAIR_TEST_PACK")?)?;
+        let mut pack = read_verified_compiled_game_pack(env::var("CRYSTAL_FAIR_TEST_PACK")?)?;
+        pack.data.materialize_minnesota_talk()?;
+        pack.data.materialize_st_paul_fair_gate()?;
         let data = &pack.data;
         let ids = data.audio_ids().into_iter().map(str::to_owned).collect();
-        let road = "MnR05C00R02";
-        let entrance = TilePosition::new(95, 64);
+        let entrance = TilePosition::new(92, 69);
+        assert_eq!(data.fair_gate_landing(), Some(entrance));
+        for name in [FAIR_MAP, "MnFairBarn", "MnFairDairy", "MnFairGrandstand"] {
+            assert_eq!(super::entrance(data, name), Some((FAIR_MAP.to_owned(), entrance)));
+        }
         let (mut state, mut session) = data.start_overworld_session_at_runtime_tile(
-            road, TilePosition::new(0, 8), &ids,
+            "MnStPaul", TilePosition::new(28, 2), &ids,
         )?;
         let home = data.runtime_spawn_point(data.home_spawn_identifier()?)?;
         state.last_spawn_map_constant = Some(home.map_constant.clone());
@@ -103,7 +111,7 @@ mod tests {
                 assert!(state.flags.is_event_flag_set(flag).expect("valid Fair flag"));
             }
         }
-        assert!(super::entrance(data, road).is_none());
+        assert!(super::entrance(data, "MnStPaul").is_none());
         Ok(())
     }
 }

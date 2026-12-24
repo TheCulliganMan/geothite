@@ -1,11 +1,54 @@
 //! Devil's Kettle is a split river, not an illustration pasted over a room.
 //! Every painted 8px tile is authenticated against the native collision role.
 //! The two channels and the bluff follow the existing 20x18 coastal map.
+use std::sync::LazyLock;
+
 use super::{ResolvedRenderSource, Tile};
 use crate::bevy_shell::tileset_collision_tokens;
 
+mod trail;
+
 type Pixel = [u8; 4];
 const CLEAR: Pixel = [0; 4];
+
+/// Bind each drawing to both live warp lanes and the walkable shape of
+/// its approach. A changed or older trail keeps its native ground.
+pub(super) fn trail_tiles(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
+    static CEDAR: LazyLock<Vec<Tile>> = LazyLock::new(trail::cedar);
+    static KETTLE: LazyLock<Vec<Tile>> = LazyLock::new(trail::return_path);
+    let map = source.map;
+    let warp = |x, y, target: &str| {
+        map.events
+            .warps
+            .iter()
+            .any(|w| w.x == x && w.y == y && w.target_map == target)
+    };
+    let block = |x: usize, y: usize, floor: bool| {
+        let Some(&id) = map.blocks.get(y * usize::from(map.attributes.width) + x) else {
+            return false;
+        };
+        let role = if floor { "FLOOR" } else { "WALL" };
+        tileset_collision_tokens(source.tileset, id)
+            .is_some_and(|cells| cells.len() == 4 && cells.iter().all(|s| s == role))
+    };
+    match (map.map_name.as_str(), map.attributes.width, map.attributes.height) {
+        ("MnMaraisCedarApproach", 25, 12)
+            if [12, 13].iter().all(|&x| warp(x, 4, "MN_DEVILS_KETTLE"))
+                && (0..5).all(|y| {
+                    (4..9).all(|x| block(x, y, (x == 6 && y >= 2) || (x == 7 && y == 4)))
+                }) =>
+        {
+            &CEDAR
+        }
+        ("MnDevilsKettle", 20, 18)
+            if [32, 33].iter().all(|&y| warp(28, y, "MN_MARAIS_CEDAR_APPROACH"))
+                && (15..18).all(|y| (11..15).all(|x| block(x, y, x == 14 && y < 17))) =>
+        {
+            &KETTLE
+        }
+        _ => &[],
+    }
+}
 
 #[derive(Clone, Copy)]
 pub(super) enum Guard {

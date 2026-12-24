@@ -338,10 +338,7 @@ fn legendary_master_ball_static_pending_catch_party_pc_and_repeated_continue_onc
         );
         mark_runtime_snapshot_dirty(&mut c.shell);
         // No mutations after declared setup; enter through the real falls trail.
-        walk(&mut c, &r, (14, 8));
-        travel(&mut c, GameButton::Left, "MnDevilsKettle", (30, 32));
-        travel(&mut c, GameButton::Up, "MnDevilsKettle", (30, 30));
-        walk(&mut c, &r, (21, 12));
+        super::devils_kettle::enter(&mut c, &r);
         press(&mut c, GameButton::Left);
         press(&mut c, GameButton::A);
         super::northstar_ice_lair::choice(&mut c, true);

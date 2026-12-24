@@ -37,7 +37,9 @@ mod northstar_friend_save_migration;
 
 #[path = "northstar_current_save_migration.rs"]
 mod northstar_current_save_migration;
-pub(crate) use northstar_current_save_migration::{restore_craft_house_landing, restore_exhibit_aisle};
+pub(crate) use northstar_current_save_migration::{
+    restore_craft_house_landing, restore_exhibit_aisle, restore_fair_approach, restore_itasca_path,
+};
 
 #[path = "northstar_treasure_save_migration.rs"]
 mod northstar_treasure_save_migration;
@@ -535,6 +537,9 @@ fn read_prior_checkpoint(
             journey_parent.then_some(northstar_journey_save_migration::DRILL_ROOM),
         )?;
     }
+    // Older pickups and shift changes construct a session at the saved tile.
+    // Recover the retired path before those migrations validate its collision.
+    restore_itasca_path(runtime.data(), &mut upgraded)?;
     if northstar_journey_save_migration::is_treasure_release(runtime.modpack().id()) {
         northstar_treasure_save_migration::reconcile(runtime.data(), &mut upgraded)?;
     }

@@ -204,16 +204,40 @@ signs before adding a resident or treating it as unused.
 
 ### Other questions worth asking
 
+- **How do I reach Devil’s Kettle?** Walk north from Grand Marais to Cedar
+  Approach, then west through the [Shore Gate](https://geothite.ryanculligan.com/#maps?map=room-mngrandmaraisshoregate).
+  Climb either lane of the [stone steps](https://geothite.ryanculligan.com/#maps?map=marais-cedar-approach&x=12.5&y=6.5&z=2)
+  to (12,4) or (13,4). Both reach (30,32) at [Devil’s Kettle](https://geothite.ryanculligan.com/#maps?map=devils-kettle&x=30.5&y=32.5&z=2).
+  Return west across (28,32) or (28,33) to (12,5) on Cedar Approach. The
+  two trail scripts appear as `walk` exits. The trail is open even before
+  the encounter becomes available. Continue west for Route 12 or east
+  through the gate to head back to town.
+
+- **How do I reach Lake Itasca?** From [Route 14](https://geothite.ryanculligan.com/#maps?map=route-14&x=4.5&y=42.5&z=2),
+  walk west at (4,42) or (4,43) into the [Itasca Gatehouse](https://geothite.ryanculligan.com/#maps?map=room-mnitascagatehouse).
+  Both rows cross the room. Enter at x9 on row 4 or 5 and leave at x0 to
+  reach [Lake Itasca](https://geothite.ryanculligan.com/#maps?map=lake-itasca) at
+  (42,24) or (42,25). Continue west across the footbridge for Route 19.
+  To return, walk east at (43,24) or (43,25), cross the gatehouse from x0
+  to x9 and arrive at (5,42) or (5,43) on Route 14. The room's floor
+  anchors at x1 and x8 are indexed destinations for scripts. Use the
+  player landings in `parts.exits` and follow each map's `walking.paths`.
+
 - **Where is the canoe?** St. Paul door 66 at (11,63) lands at (3,10).
   The [owner](https://geothite.ryanculligan.com/#maps?map=room-mnstpaulanglerhouse&guide=audit&audit=MnStPaulAnglerHouse%3Ascript%3AMnCanoeShopOwner)
   stands at (5,3). Steps 1–2 check possession, 3–4 check `ENGINE_FOGBADGE`,
   8 grants one canoe, 9 handles failure and 10 explains launching. The
   indexed reward uses inventory for repeat dialogue. No separate reward
   flag is evident. Compare the previous room's instructions with this door.
-- **Where is the Fair?** From [St. Paul](https://geothite.ryanculligan.com/#maps?map=st-paul)
-  doors 80 and 82 at (28,1) and (29,1) reach (92,69) and (93,69) in the
-  Fairgrounds. Neither edge proves current admission. Check `dynamicExits`
-  before giving elevator directions in Minneapolis.
+- **Where is the Fair?** From [Route 5](https://geothite.ryanculligan.com/#maps?map=route-5)
+  walk south to Minneapolis and take Route 4 east to St. Paul. Walk north on
+  Snelling to [Gate 5](https://geothite.ryanculligan.com/#maps?map=st-paul&x=28.5&y=1.5&z=2).
+  Doors 80 and 82 at (28,1) and (29,1) reach (92,69) and (93,69) in the
+  [Fairgrounds](https://geothite.ryanculligan.com/#maps?map=fairgrounds&x=92.5&y=69.5&z=2).
+  Walk south from either landing to (92,70) or (93,70) to return to
+  (28,2) or (29,2) in St. Paul. Check the story flags for current admission.
+- **Where does the Minneapolis elevator stop?** Check `dynamicExits` before
+  giving directions to a specific floor.
 - **Who speaks too early?** Search a name, intersect with the earliest
   chapter, then trace the caller's incoming branches to the introduction
   flag. Require a reachable branch before reporting a spoiler. Follow each

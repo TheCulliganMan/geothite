@@ -28,9 +28,9 @@
   "featured": [
     "st-paul",
     "fairgrounds",
-    "route-5",
+    "route-4",
     "minneapolis",
-    "route-4"
+    "route-5"
   ],
   "maps": [
     {
@@ -102,7 +102,7 @@
         "file": "st-paul-night.png",
         "sha256": "e54729dcaa48863557b8a99a5b4659f868f68de81a9525b5747011cd221ed2ea"
       },
-      "note": "Walk north to Gate 5 for the State Fair. The west road leads through Rose Walk to Minneapolis.",
+      "note": "Walk north on Snelling to Gate 5 for the State Fair. For St. Cloud, take Route 4 west through Rose Walk to Minneapolis, then Route 5 north.",
       "sections": [
         {
           "height": 68,
@@ -369,12 +369,6 @@
       },
       "exits": [
         {
-          "dir": "west",
-          "to": "fairgrounds",
-          "x": 0,
-          "y": 104
-        },
-        {
           "dir": "north",
           "to": "st-cloud",
           "x": 24,
@@ -406,11 +400,6 @@
       "id": "route-5",
       "landmarks": [
         {
-          "name": "Woodland fork sign",
-          "x": 24,
-          "y": 106
-        },
-        {
           "name": "Mississippi View",
           "x": 50,
           "y": 18
@@ -431,7 +420,7 @@
         "file": "route-5-night.png",
         "sha256": "8a47d73618b5a2f97a82d3f814811f1f1d972bc2056ccab0ffc44f6bbecd6160"
       },
-      "note": "At the southern fork, turn west to reach the East Gate of the Fairgrounds. The north road leads to St. Cloud.",
+      "note": "Follow the river north to St. Cloud or head south to Minneapolis. For the Fair, take Route 4 east from Minneapolis to St. Paul, then walk north on Snelling to Gate 5.",
       "route": 5,
       "sections": [
         {
@@ -1130,12 +1119,6 @@
       },
       "exits": [
         {
-          "dir": "west",
-          "to": "lake-itasca",
-          "x": 0,
-          "y": 38
-        },
-        {
           "dir": "east",
           "to": "bemidji",
           "x": 95,
@@ -1177,6 +1160,7 @@
         "file": "route-14-night.png",
         "sha256": "59553aba54872d76f2d43bc32d5e9799a2131c6892d1b68eb12ee0c892dc0f91"
       },
+      "note": "Follow the trail west from Bemidji to the Itasca Gatehouse. Walk west through either lane to reach Lake Itasca.",
       "route": 14,
       "sections": [
         {
@@ -1544,7 +1528,7 @@
         "file": "route-19-night.png",
         "sha256": "87d5e57f31c334e177c711f2d278a16b38c1cbd14c7d442e9346ccdfdffbde7a"
       },
-      "note": "The southern link to Detroit Lakes passes through a gatehouse.",
+      "note": "Head east to Lake Itasca. The southern link to Detroit Lakes passes through the Detroit Gate.",
       "route": 19,
       "sections": [
         {
@@ -2153,19 +2137,13 @@
         "file": "devils-kettle-day.png",
         "sha256": "3a6e0019410dfae2721184bc841e5831c95483fc9a7f9d5a87a6b6027126587b"
       },
-      "exits": [
-        {
-          "dir": "path",
-          "to": "marais-cedar-approach",
-          "x": 28,
-          "y": 32
-        }
-      ],
+      "exits": [],
       "group": "Trails and waterways",
       "height": 36,
       "id": "devils-kettle",
       "landmarks": [],
       "name": "Devil’s Kettle",
+      "note": "Follow the trail south to the stone steps in the southeast. Walk west across either row to return to Cedar Approach.",
       "night": {
         "file": "devils-kettle-night.png",
         "sha256": "830a02eac6ae0d4fadd49d75bd157a0c904a38e8f5efeb6f6ec0c44e897f2309"
@@ -2340,12 +2318,6 @@
       },
       "exits": [
         {
-          "dir": "east",
-          "to": "route-5",
-          "x": 95,
-          "y": 64
-        },
-        {
           "dir": "south",
           "to": "st-paul",
           "x": 92,
@@ -2387,7 +2359,7 @@
         "file": "fairgrounds-night.png",
         "sha256": "42453bfb2d7a653798a41acd5f87bdbc5b0bf4c0fd5c47b544a963777c880fb8"
       },
-      "note": "Gate 5 links the southeast plaza to St. Paul. The East Gate opens onto Route 5. Follow the ochre avenue west and turn north for the Grandstand.",
+      "note": "From Gate 5, follow the ochre avenue west and turn north for the Grandstand. To return to St. Paul, walk south through Gate 5 in the southeast plaza.",
       "sections": [
         {
           "height": 72,
@@ -2602,12 +2574,6 @@
           "to": "route-19",
           "x": 0,
           "y": 28
-        },
-        {
-          "dir": "east",
-          "to": "route-14",
-          "x": 47,
-          "y": 20
         }
       ],
       "group": "Trails and waterways",
@@ -2615,12 +2581,28 @@
       "id": "lake-itasca",
       "landmarks": [
         {
-          "name": "Itasca Gatehouse",
-          "x": 43,
+          "name": "Headwaters marker",
+          "x": 19,
+          "y": 21
+        },
+        {
+          "name": "Water gauge",
+          "x": 22,
+          "y": 21
+        },
+        {
+          "name": "Timber footbridge",
+          "x": 22,
+          "y": 25
+        },
+        {
+          "name": "Gatehouse trail sign",
+          "x": 38,
           "y": 24
         }
       ],
       "name": "Lake Itasca",
+      "note": "Cross the footbridge to the east bank for the Itasca Gatehouse and Route 14 to Bemidji. The trail west of the lake leads to Route 19.",
       "night": {
         "file": "lake-itasca-night.png",
         "sha256": "6a80148c3f476010d3286f81b117cbe8c26a085de558ffc4df8a841b40718913"
@@ -2837,19 +2819,20 @@
           "to": "grand-marais",
           "x": 26,
           "y": 23
-        },
-        {
-          "dir": "path",
-          "to": "devils-kettle",
-          "x": 12,
-          "y": 8
         }
       ],
       "group": "Trails and waterways",
       "height": 24,
       "id": "marais-cedar-approach",
-      "landmarks": [],
+      "landmarks": [
+        {
+          "name": "Devil’s Kettle steps",
+          "x": 12,
+          "y": 9
+        }
+      ],
       "name": "Marais Cedar Approach",
+      "note": "From Grand Marais, cross the Shore Gate to the west. Climb the stone steps north for Devil’s Kettle or continue west to Route 12.",
       "night": {
         "file": "marais-cedar-approach-night.png",
         "sha256": "bd1cdc9ad21e41fe34e676d3afc4b73af00290ed005335b44876c241aae42137"
@@ -2858,13 +2841,13 @@
         {
           "height": 24,
           "map": "MnMaraisCedarApproach",
-          "width": 40,
+          "width": 50,
           "x": 0,
           "y": 0
         }
       ],
       "url": "/explorer/#map=marais-cedar-approach",
-      "width": 40
+      "width": 50
     },
     {
       "build": "50567f1e0ef0",

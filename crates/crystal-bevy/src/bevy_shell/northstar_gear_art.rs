@@ -197,6 +197,10 @@ pub(in crate::bevy_shell) fn point(stop: &Stop) -> Point {
     }
     let x = stop.landmark.x - 8;
     let y = 24 + (stop.landmark.y - 52) * 15 / 16;
+    // Leave space for St Paul's selection brackets and the Fair awning.
+    if stop.fair.is_some_and(|gates| gates.st_paul) {
+        return (x, y - 3);
+    }
     (x, y)
 }
 
@@ -325,7 +329,7 @@ fn base(lcd: &mut Screen) {
     line(lcd, (137, 46), (147, 46), CREAM);
 }
 
-// Striped awning and a dark walk-through arch at the Twin Cities bend.
+// Striped awning and a dark walk-through arch above St Paul.
 fn fair_gate(lcd: &mut Screen, (x, y): Point) {
     for (row, pixels) in [
         "..###..", ".#ggg#.", "#rwrwr#", "#wwgww#", "#g###g#", "#w#.#w#", "###.###",
@@ -351,8 +355,7 @@ pub(super) fn fair_label(lcd: &mut Screen, fair: &Stop, focused: bool) -> anyhow
     let (x, y) = point(fair);
     let accent = if focused { GOLD } else { CREAM };
     for (dy, ink) in [(1, NIGHT), (0, accent)] {
-        line(lcd, (x + 6, y - 2 + dy), (103, 82 + dy), ink);
-        line(lcd, (103, 82 + dy), (120, 65 + dy), ink);
+        line(lcd, (x + 6, y - 2 + dy), (120, 65 + dy), ink);
     }
     lcd.rect(119, 55, 39, 21, NIGHT);
     lcd.rect(120, 56, 37, 19, if focused { GOLD } else { LAKE });
@@ -414,13 +417,14 @@ pub(in crate::bevy_shell) fn map(
                 && let Some(entry) = town(12)
             {
                 stroke(lcd, point(stop), point(entry), radius, ink);
-            } else if let Some(gates) = stop.fair {
-                if gates.st_paul && let Some(city) = town(4) {
-                    stroke(lcd, point(stop), point(city), radius, ink);
-                }
-                if gates.route_5 && let Some(road) = stops.iter().find(|s| s.route == Some(5)) {
-                    stroke(lcd, point(stop), point(road), radius, ink);
-                }
+            } else if stop.fair.is_some_and(|gates| gates.st_paul)
+                && let Some(city) = town(4)
+            {
+                stroke(lcd, point(stop), point(city), radius, ink);
+            } else if stop.fair.is_some_and(|gates| gates.route_5)
+                && let Some(road) = stops.iter().find(|s| s.route == Some(5))
+            {
+                stroke(lcd, point(stop), point(road), radius, ink);
             }
         }
     }
@@ -433,6 +437,21 @@ pub(in crate::bevy_shell) fn map(
         for leg in route.windows(2) {
             stroke(lcd, leg[0], leg[1], radius, ink);
         }
+    }
+    // Keep the gate between the two selection brackets. The road remains
+    // visible through its arch even when the route is highlighted.
+    if let Some(road) = stops.iter().find(|s| s.itasca_gate)
+        && let Some(lake) = town(14)
+    {
+        let (rx, ry) = point(road);
+        let (lx, ly) = point(lake);
+        let (x, y) = ((rx + lx) / 2, (ry + ly) / 2);
+        for dx in [-2, 2] {
+            line(lcd, (x + dx, y - 1), (x + dx, y + 2), NIGHT);
+            dot(lcd, (x + dx, y), GOLD);
+        }
+        line(lcd, (x - 2, y - 2), (x + 2, y - 2), NIGHT);
+        line(lcd, (x - 1, y - 3), (x + 1, y - 3), GOLD);
     }
     for stop in stops {
         let (x, y) = point(stop);

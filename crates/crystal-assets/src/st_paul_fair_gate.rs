@@ -1,15 +1,23 @@
-//! Gate 5 meets the existing Route 5 plaza inside the fair's trainer perimeter.
+//! Snelling Avenue meets the southeast plaza inside the fair's trainer perimeter.
+use std::ops::RangeInclusive;
+
 use anyhow::{Context, Result};
 use crystal_core::map::{BackgroundEvent, MapEventSectionCommand, WarpEvent};
 use crystal_core::state::{GameState, OverworldMemory};
 use crystal_core::systems::fair_food::FAIR_MAP;
 use crystal_core::world::map::TilePosition;
 
+use super::disconnect;
 use crate::{GameDataSet, MapModule};
 
 const CITY: &str = "MnStPaul";
 const CITY_ID: &str = "MN_ST_PAUL";
 const FAIR_ID: &str = "MN_STATE_FAIRGROUNDS";
+const ROAD: &str = "MnR05C00R02";
+const SPUR: usize = 4 * 32;
+// Continue the mixed pine canopy down to the bluff. Leave the grassy
+// shoulder at column 8 and the warden's north-south road in place.
+const GROVE: [u16; 8] = [0xc1, 0xc8, 0xc5, 0xc4, 0xbc, 0xc2, 0xac, 0xbe];
 const DIRECTORY: &str = "MnFairGroundsMap";
 // One-based actor slot, script, old x on row 2, new x on row 4.
 const GUARDS: [(u8, &str, u16, u16); 2] = [
@@ -18,15 +26,17 @@ const GUARDS: [(u8, &str, u16, u16); 2] = [
 ];
 
 impl GameDataSet {
-    /// Connect the open-roads edition's annex to the fair's east plaza.
+    /// Replace the open-roads edition's woodland shortcut with Gate 5.
     /// Unrecognized layouts retain their original directions and exits.
     ///
     /// Returns an error if a changed map or its dialogue cannot be encoded.
     pub fn materialize_st_paul_fair_gate(&mut self) -> Result<()> {
-        let (Some(city), Some(fair)) = (self.maps.get(CITY), self.maps.get(FAIR_MAP)) else {
+        let (Some(city), Some(fair), Some(road)) =
+            (self.maps.get(CITY), self.maps.get(FAIR_MAP), self.maps.get(ROAD))
+        else {
             return Ok(());
         };
-        if !annex(city) || !east_plaza(fair) {
+        if !annex(city) || !east_plaza(fair) || !woodland_spur(road) {
             return Ok(());
         }
         let collision = |room: &MapModule, block: &str, kind: &str| {
@@ -41,6 +51,8 @@ impl GameDataSet {
             || !collision(fair, "06", "LADDER")
             || !collision(fair, "71", "FLOOR")
             || !collision(fair, "05", "WALL")
+            || !collision(road, "02", "FLOOR")
+            || GROVE.iter().any(|block| !collision(road, &format!("{block:02x}"), "WALL"))
         {
             return Ok(());
         }
@@ -70,7 +82,7 @@ impl GameDataSet {
         fair.blocks[35 * 48 + 46] = 0x06;
         add_lane(fair, (92, 70), 69, CITY_ID, 82)?;
         add_lane(fair, (93, 70), 69, CITY_ID, 84)?;
-        // Read from either path. The sign sits on the existing wall.
+        // The directory faces the two-lane walk to the gate.
         fair.events.bg_events.push(BackgroundEvent {
             x: 94,
             y: 66,
@@ -79,25 +91,35 @@ impl GameDataSet {
         });
         insert_event(fair, "def_object_events", "bg_event", ["94", "66", "BGEVENT_READ", DIRECTORY])?;
 
-        for name in [CITY, FAIR_MAP] {
-            let room = self.maps.get_mut(name).context("fair gate map")?;
-            for (index, row) in room.map_event_section_commands.iter_mut().enumerate() {
-                row.command_index = index;
-            }
-            let attributes = &room.attributes;
-            crate::insert_compiled_map_split_payloads(
-                &mut self.map_scripts,
-                &mut self.npcs,
-                name,
-                attributes.map_scripts_label.as_deref().context("gate scripts")?,
-                attributes.map_events_label.as_deref().context("gate events")?,
-                room,
-            )?;
-            let bytes = room.blocks.iter().copied().map(u8::try_from).collect::<Result<Vec<_>, _>>()?;
-            let label = attributes.blocks_label.as_ref().context("gate blocks")?;
-            self.map_blocks.insert(label.clone(), crate::encode_base64_bytes(&bytes));
+        // Retire both halves only after installing both return lanes. Earlier
+        // badge-gated packs still need their original entrance.
+        fair.blocks[32 * 48 + 47] = 0x05;
+        disconnect(fair, ROAD);
+        let road = self.maps.get_mut(ROAD).context("Route 5 south")?;
+        road.blocks[SPUR..SPUR + GROVE.len()].copy_from_slice(&GROVE);
+        disconnect(road, FAIR_MAP);
+
+        for name in [CITY, FAIR_MAP, ROAD] {
+            self.publish_approach(name)?;
         }
         self.apply_minnesota_dialogue(include_bytes!(concat!(env!("OUT_DIR"), "/fair_gate.json")))
+    }
+
+    /// The safe floor just inside Gate 5, for recovery and old-save relocation.
+    /// Original packs with a woodland crossing retain their own landing.
+    pub fn fair_gate_landing(&self) -> Option<TilePosition> {
+        let fair = self.maps.get(FAIR_MAP)?;
+        let city = self.maps.get(CITY)?;
+        let road = self.maps.get(ROAD)?;
+        let entry = city.events.warps.get(80)?;
+        let anchor = fair.events.warps.get(7)?;
+        let exit = fair.events.warps.get(6)?;
+        (entry.target_map == FAIR_ID && (entry.x, entry.y, entry.target_warp_id) == (28, 1, 8)
+            && anchor.target_map == FAIR_ID && (anchor.x, anchor.y) == (92, 69)
+            && exit.target_map == CITY_ID && (exit.x, exit.y, exit.target_warp_id) == (92, 70, 82)
+            && !fair.attributes.connections.iter().any(|link| link.target_map == ROAD)
+            && !road.attributes.connections.iter().any(|link| link.target_map == FAIR_MAP))
+            .then_some(TilePosition::new(92, 69))
     }
 
     /// Move only the two old stationary gate officers in saved object memory.
@@ -164,12 +186,32 @@ fn annex(city: &MapModule) -> bool {
         })
 }
 
+fn woodland_spur(road: &MapModule) -> bool {
+    road.attributes.tileset_name == "mn_headwaters"
+        && (road.attributes.width, road.attributes.height) == (32, 8)
+        && road.attributes.connections.iter().any(|link| {
+            link.direction == "west" && link.target_map == FAIR_MAP && link.offset == -28
+        })
+        && road.blocks.len() == 32 * 8
+        && road.blocks[SPUR..SPUR + GROVE.len()] == [0x01; GROVE.len()]
+        && road.blocks[SPUR + 9] == 0x02
+        && !occupied(road, 0..=15, 8..=9)
+}
+
+fn occupied(room: &MapModule, xs: RangeInclusive<u16>, ys: RangeInclusive<u16>) -> bool {
+    let inside = |x, y| xs.contains(&x) && ys.contains(&y);
+    room.objects.iter().any(|o| inside(o.x, o.y))
+        || room.events.warps.iter().any(|w| inside(w.x, w.y))
+        || room.events.bg_events.iter().any(|e| inside(e.x, e.y))
+        || room.events.coord_events.iter().any(|e| inside(e.x, e.y))
+}
+
 fn east_plaza(fair: &MapModule) -> bool {
     fair.attributes.tileset_name == "mn_state_fair_native"
         && fair.attributes.map_constant.as_deref() == Some(FAIR_ID)
         && (fair.attributes.width, fair.attributes.height) == (48, 36)
         && fair.attributes.connections.iter().any(|link| {
-            link.direction == "east" && link.target_map == "MnR05C00R02" && link.offset == 28
+            link.direction == "east" && link.target_map == ROAD && link.offset == 28
         })
         && fair.blocks.len() == 48 * 36
         && fair.blocks[32 * 48 + 46..32 * 48 + 48] == [0x71; 2]
@@ -178,7 +220,7 @@ fn east_plaza(fair: &MapModule) -> bool {
         && fair.blocks[35 * 48 + 45..35 * 48 + 48] == [0x05; 3]
         && fair.events.warps.len() == 6
         && fair.scripts.contains_key(DIRECTORY)
-        && !fair.objects.iter().any(|o| matches!((o.x, o.y), (92..=93, 64..=69)))
+        && !occupied(fair, 92..=95, 64..=71)
 }
 
 fn add_lane(

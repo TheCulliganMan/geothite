@@ -335,7 +335,7 @@ pub(super) fn reconcile(
     Ok(())
 }
 
-fn nearest_reachable_landing(
+pub(super) fn nearest_reachable_landing(
     start: TilePosition,
     mode: PlayerTraversalState,
     old: impl Fn(TilePosition) -> Option<u8>,

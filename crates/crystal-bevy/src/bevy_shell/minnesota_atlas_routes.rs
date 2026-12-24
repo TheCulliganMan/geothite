@@ -95,6 +95,8 @@ pub(super) struct Stop {
     pub(super) landmark: PokegearLandmark,
     pub(super) route: Option<usize>,
     pub(super) fair: Option<FairGates>,
+    /// Route 14 crosses the installed gatehouse at its Lake Itasca end.
+    pub(super) itasca_gate: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -143,35 +145,49 @@ fn add(
         landmark,
         route,
         fair: (route.is_none() && name == "STATE FAIR").then_some(FairGates::default()),
+        itasca_gate: false,
     });
 }
 
-// The landmark catalog alone cannot tell us which gates are walkable.
-// In particular, older editions only have the Route 5 side entrance.
+// Draw gates only when the loaded maps provide both entry and return.
 pub(super) fn walking_stops(data: &GameDataSet) -> Vec<Stop> {
     let mut atlas = stops(&data.pokegear_landmarks);
-    if let Some(gates) = atlas.iter_mut().find_map(|s| s.fair.as_mut())
-        && let Some(grounds) = data.maps.get("MnStateFairgrounds")
-    {
-        let has_warp = |map: &str, target: &str| {
-            data.maps.get(map).is_some_and(|m| {
-                m.events
-                    .warps
-                    .iter()
-                    .any(|w| w.target_map_constant == target)
-            })
-        };
-        gates.st_paul = has_warp("MnStPaul", "MN_STATE_FAIRGROUNDS")
+    let has_warp = |map: &str, target: &str| {
+        data.maps.get(map).is_some_and(|m| {
+            m.events
+                .warps
+                .iter()
+                .any(|w| w.target_map_constant == target)
+        })
+    };
+    if let Some(road) = atlas.iter_mut().find(|s| s.route == Some(14)) {
+        road.itasca_gate = has_warp("MnR14C00R00", "MN_ITASCA_GATEHOUSE")
+            && has_warp("MnLakeItasca", "MN_ITASCA_GATEHOUSE")
+            && has_warp("MnItascaGatehouse", "MN_LAKE_ITASCA")
+            && has_warp("MnItascaGatehouse", "MnR14C00R00");
+    }
+    if let Some(stop) = atlas.iter_mut().find(|s| s.fair.is_some()) {
+        let st_paul = has_warp("MnStPaul", "MN_STATE_FAIRGROUNDS")
             && has_warp("MnStateFairgrounds", "MN_ST_PAUL");
-        gates.route_5 = grounds.attributes.connections.iter().any(|exit| {
-            exit.direction == "east"
-                && exit.target_map.starts_with("MnR05C")
-                && data.maps.get(&exit.target_map).is_some_and(|road| {
-                    road.attributes.connections.iter().any(|entry| {
-                        entry.direction == "west" && entry.target_map == "MnStateFairgrounds"
+        // Packs predating Gate 5 can still have a reciprocal Route 5 seam.
+        // A missing gate alone is never evidence that the old path exists.
+        let route_5 = !st_paul && data.maps.get("MnStateFairgrounds").is_some_and(|grounds| {
+            grounds.attributes.connections.iter().any(|exit| {
+                exit.direction == "east"
+                    && exit.target_map.starts_with("MnR05C")
+                    && data.maps.get(&exit.target_map).is_some_and(|road| {
+                        road.attributes.connections.iter().any(|entry| {
+                            entry.direction == "west" && entry.target_map == "MnStateFairgrounds"
+                        })
                     })
-                })
+            })
         });
+        stop.fair = Some(FairGates { st_paul, route_5 });
+        if route_5 {
+            let (x, y) = minnesota_town_map::ROUTE_5_FAIR;
+            stop.landmark.x = x + 8;
+            stop.landmark.y = y + 16;
+        }
     }
     atlas
 }
@@ -291,15 +307,9 @@ pub(super) fn player_cursor(stops: &[Stop], map: &str, constant: &str) -> Option
     if matches!(
         map,
         "MnStateFairgrounds" | "MnFairGrandstand" | "MnFairBarn" | "MnFairDairy"
-    ) {
-        if let Some(fair) = stops.iter().find(|s| s.fair.is_some()) {
-            return Some(fair.cursor);
-        }
-        if constant == "LANDMARK_MN_TWIN_CITIES"
-            && let Some(road) = stops.iter().find(|s| s.route == Some(5))
-        {
-            return Some(road.cursor);
-        }
+    ) && let Some(fair) = stops.iter().find(|s| s.fair.is_some())
+    {
+        return Some(fair.cursor);
     }
     // Some branch maps borrow a town's caught-location ID even though the
     // entrance is on a different road. Keep dedicated landmarks in older
@@ -449,16 +459,13 @@ mod tests {
         let cursor = |stops: &[Stop], map: &str| {
             player_cursor(stops, map, &catalog.map_to_landmark[map]).expect("known map")
         };
-        let mut all = stops(&catalog);
-        for (branch, town, road) in [
-            ("MnFairBarn", "MnStPaul", "MnR05C00R00"),
-            ("MnSplitRockPokecenter1F", "MnEly", "MnR11C00R00"),
-        ] {
-            assert_ne!(cursor(&all, branch), cursor(&all, town));
-            assert_eq!(cursor(&all, branch), cursor(&all, road));
-        }
-        all.retain(|stop| stop.route.is_none());
+        let all = stops(&catalog);
+        let center = cursor(&all, "MnSplitRockPokecenter1F");
+        assert_ne!(center, cursor(&all, "MnEly"));
+        assert_eq!(center, cursor(&all, "MnR11C00R00"));
+        // Without a dedicated Fair stop, use the shared St Paul landmark.
         assert_eq!(cursor(&all, "MnFairBarn"), cursor(&all, "MnStPaul"));
+        assert_ne!(cursor(&all, "MnFairBarn"), cursor(&all, "MnR05C00R00"));
     }
 
     #[test]

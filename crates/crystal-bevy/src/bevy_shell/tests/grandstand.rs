@@ -551,26 +551,26 @@ fn grandstand_signed_card_and_fair_line() {
 #[test]
 #[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
 fn grandstand_both_gate_lanes_offer_the_passport_without_stopping_walkers() {
-    for y in [8, 9] {
-        let mut c = setup("MnR05C00R02", (0, y), &[]);
-        // Sample the transition before advancing another released input frame.
-        for _ in 0..4 {
-            c.press(GameButton::Left).expect("enter fair");
-            if c.snapshot().expect("gate step").overworld.map_name == GROUNDS {
-                break;
-            }
-        }
+    use super::super::{RenderedViewport, field_arrival_sign, northstar_journal};
+    use super::winona::travel;
+
+    for lane in 0..2 {
+        let mut c = setup("MnStPaul", (28 + lane, 5), &[]);
+        travel(&mut c, GameButton::Up, "MnStPaul", (28 + lane, 2));
+        // Both destinations share a landmark. Track the actual map change
+        // so the test exercises the arrival trigger as well as the ticket.
+        let mut rendered = RenderedViewport::default();
+        let city = c.snapshot().expect("Snelling Avenue");
+        assert!(field_arrival_sign(&mut rendered, &mut c.shell, &city).is_none());
+        rendered.map_name = Some(city.overworld.map_name);
+        travel(&mut c, GameButton::Up, GROUNDS, (92 + lane, 69));
         let arrival = c.snapshot().expect("Fair gate");
-        assert_eq!(arrival.overworld.map_name, GROUNDS);
-        assert_eq!(
-            (arrival.overworld.tile.x, arrival.overworld.tile.y),
-            (95, y + 56)
-        );
-        super::super::sync_visible_map_name_sign(&mut c.shell, &arrival);
-        let sign = c.shell.visible_map_name_sign.as_ref().expect("gate sign");
+        assert!(northstar_journal::at_fair_gate(&arrival));
+        let sign = field_arrival_sign(&mut rendered, &mut c.shell, &arrival).expect("gate sign");
+        assert_eq!(sign.map, GROUNDS);
         assert_eq!(sign.label, "STATE FAIR");
         assert_eq!(sign.landmark, "LANDMARK_MN_TWIN_CITIES");
-        super::winona::travel(&mut c, GameButton::Left, GROUNDS, (94, y + 56));
+        travel(&mut c, GameButton::Up, GROUNDS, (92 + lane, 68));
     }
 }
 

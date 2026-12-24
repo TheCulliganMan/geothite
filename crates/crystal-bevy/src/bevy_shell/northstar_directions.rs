@@ -86,10 +86,10 @@ fn fair_gate(from: Place, to: Place) -> Option<&'static str> {
     use Place::{Road, StateFair, Town};
     match (from, to) {
         (Town(i), StateFair(g)) if g.st_paul && town(i) == "ST PAUL" => {
-            Some("NORTH GATE > STATE FAIR")
+            Some("GATE 5 N > STATE FAIR")
         }
         (StateFair(g), Town(i)) if g.st_paul && town(i) == "ST PAUL" => {
-            Some("SOUTH GATE > ST PAUL")
+            Some("GATE 5 S > ST PAUL")
         }
         (Road(5), StateFair(g)) if g.route_5 => Some("R05 WEST > STATE FAIR"),
         (StateFair(g), Road(5)) if g.route_5 => Some("EAST GATE > ROUTE 5"),
@@ -155,7 +155,16 @@ fn exit(road: usize, from: usize) -> (char, &'static str) {
     }
 }
 
-fn exits(places: &BTreeSet<Place>, here: Place) -> Vec<String> {
+fn itasca_crossing(from: Place, to: Place) -> bool {
+    match (from, to) {
+        (Place::Town(i), Place::Road(14)) | (Place::Road(14), Place::Town(i)) => {
+            town(i) == "LAKE ITASCA"
+        }
+        _ => false,
+    }
+}
+
+fn exits(places: &BTreeSet<Place>, here: Place, itasca_gate: bool) -> Vec<String> {
     use Place::{Preserve, Road, Town};
     let mut rows = Vec::new();
     for &next in places {
@@ -176,11 +185,14 @@ fn exits(places: &BTreeSet<Place>, here: Place) -> Vec<String> {
             (Preserve, Town(_)) => "SOUTH > BOUNDARY WATERS".into(),
             _ => continue,
         });
+        if itasca_gate && itasca_crossing(here, next) {
+            rows.push("R14 VIA ITASCA GATE".into());
+        }
     }
     rows
 }
 
-fn directions(chain: &[Place]) -> Vec<String> {
+fn directions(chain: &[Place], itasca_gate: bool) -> Vec<String> {
     use Place::{Preserve, Road, StateFair, Town};
     let mut rows = Vec::new();
     for (i, pair) in chain.windows(2).enumerate() {
@@ -206,6 +218,9 @@ fn directions(chain: &[Place]) -> Vec<String> {
             [Town(_), Preserve] => rows.push("NORTH VIA PINE ENTRY".into()),
             [Preserve, Town(_)] => rows.push("SOUTH > BOUNDARY WATERS".into()),
             _ => {}
+        }
+        if itasca_gate && itasca_crossing(pair[0], pair[1]) {
+            rows.push("R14 VIA ITASCA GATE".into());
         }
     }
     rows
@@ -316,16 +331,13 @@ pub(super) fn guide(stops: &[Stop], here: usize, selected: usize) -> Option<Guid
         return Some(result);
     };
     let mut places: BTreeSet<_> = stops.iter().filter_map(Place::at).collect();
+    let itasca_gate = stops.iter().any(|s| s.itasca_gate);
     if from == to {
-        let rows = exits(&places, from);
+        let rows = exits(&places, from, itasca_gate);
         if !rows.is_empty() {
             result.rows = rows;
         }
     } else {
-        // Do not route unrelated through trips across the midway.
-        if start.fair.is_none() && end.fair.is_none() {
-            places.retain(|p| !matches!(p, Place::StateFair(_)));
-        }
         // The optional border loop involves a ski transfer. Prefer walking
         // via Duluth for through trips, retaining the crossing for the Falls.
         let at_border = |p| {
@@ -342,7 +354,7 @@ pub(super) fn guide(stops: &[Stop], here: usize, selected: usize) -> Option<Guid
         }) else {
             return Some(result);
         };
-        result.rows = directions(&chain);
+        result.rows = directions(&chain, itasca_gate);
         result.path = chain
             .iter()
             .filter_map(|place| stops.iter().find(|s| Place::at(s) == Some(*place)))
@@ -378,6 +390,7 @@ mod tests {
             cursor,
             route,
             fair: None,
+            itasca_gate: route == Some(14),
             landmark: PokegearLandmark {
                 id: 100,
                 constant: "LANDMARK_MN_TWIN_CITIES".into(),
@@ -407,7 +420,7 @@ mod tests {
         let mut fair = stop(201, "STATE FAIR", None);
         fair.fair = Some(FairGates {
             st_paul: true,
-            route_5: true,
+            route_5: false,
         });
         stops.push(fair);
         stops
@@ -418,17 +431,56 @@ mod tests {
         let mut stops = atlas();
         let enter = guide(&stops, 4, 201).expect("St Paul to the fair");
         assert_eq!(enter.path, [4, 201]);
-        assert_eq!(enter.rows, ["NORTH GATE > STATE FAIR"]);
+        assert_eq!(enter.rows, ["GATE 5 N > STATE FAIR"]);
         let exits = guide(&stops, 201, 201).expect("fair gates");
-        assert_eq!(exits.rows, ["SOUTH GATE > ST PAUL", "EAST GATE > ROUTE 5"]);
-        let west = guide(&stops, 3, 201).expect("Minneapolis to the fair");
-        assert_eq!(west.rows, ["R05 N AT MINNEAPOLIS", "R05 WEST > STATE FAIR"]);
-        let east = guide(&stops, 201, 5).expect("fair to St Cloud");
-        assert_eq!(east.rows, ["EAST GATE > ROUTE 5", "R05 > ST CLOUD"]);
+        assert_eq!(exits.rows, ["GATE 5 S > ST PAUL"]);
+        let inbound = guide(&stops, 105, 201).expect("Route 5 to the fair");
+        assert_eq!(inbound.path, [105, 3, 104, 4, 201]);
+        assert_eq!(
+            inbound.rows,
+            ["R05 > MINNEAPOLIS", "R04 E > ST PAUL", "GATE 5 N > STATE FAIR"]
+        );
+        let outbound = guide(&stops, 201, 5).expect("fair to St Cloud");
+        assert_eq!(outbound.path, [201, 4, 104, 3, 105, 5]);
+        assert_eq!(
+            outbound.rows,
+            ["GATE 5 S > ST PAUL", "R04 W > MINNEAPOLIS", "R05 N > ST CLOUD"]
+        );
         let gates = stops.iter_mut().find_map(|s| s.fair.as_mut()).expect("fair");
         gates.st_paul = false;
-        let via_road = guide(&stops, 4, 201).expect("Route 5 only");
-        assert_eq!(via_road.path, [4, 104, 3, 105, 201]);
+        let disconnected = guide(&stops, 105, 201).expect("no Gate 5");
+        assert!(disconnected.path.is_empty());
+        assert_eq!(disconnected.rows, ["NO MAPPED ROAD"]);
+    }
+
+    #[test]
+    fn older_road_only_packs_use_their_installed_connection() {
+        let mut stops = atlas();
+        let gates = stops.iter_mut().find_map(|s| s.fair.as_mut()).expect("fair");
+        gates.st_paul = false;
+        gates.route_5 = true;
+        let inbound = guide(&stops, 4, 201).expect("from St Paul");
+        assert_eq!(inbound.path, [4, 104, 3, 105, 201]);
+        let outbound = guide(&stops, 201, 5).expect("to St Cloud");
+        assert_eq!(outbound.rows, ["EAST GATE > ROUTE 5", "R05 > ST CLOUD"]);
+    }
+
+    #[test]
+    fn only_the_lake_end_of_route_14_uses_itasca_gate() {
+        let stops = atlas();
+        let west = guide(&stops, 8, 119).expect("Bemidji to Route 19");
+        assert_eq!(west.path, [8, 114, 14, 119]);
+        assert_eq!(&west.rows[..2], ["R14 W > LAKE ITASCA", "R14 VIA ITASCA GATE"]);
+        let east = guide(&stops, 119, 8).expect("Route 19 to Bemidji");
+        assert_eq!(east.path, [119, 14, 114, 8]);
+        assert_eq!(&east.rows[1..3], ["R14 E > BEMIDJI", "R14 VIA ITASCA GATE"]);
+        let local = guide(&stops, 14, 14).expect("lake exits");
+        assert_eq!(
+            local.rows,
+            ["R14 E > BEMIDJI", "R14 VIA ITASCA GATE", "R19 W > DETROIT LAKES"]
+        );
+        let road = guide(&stops, 114, 8).expect("Route 14 to Bemidji");
+        assert_eq!(road.rows, ["R14 > BEMIDJI"]);
     }
 
     #[test]

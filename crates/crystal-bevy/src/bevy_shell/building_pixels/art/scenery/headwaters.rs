@@ -1,4 +1,6 @@
-//! The west-bank marker and the two dry rows of the headwaters crossing.
+//! The park entrances, west-bank marker and dry rows of the headwaters crossing.
+
+mod ranger;
 
 use super::super::{
     BEAM, BRASS, CEDAR, COPPER, EAVE, GOLD, ICE, IVORY, LIGHT, LINE, LIT, PINE, PORCH, SLATE, SNOW,
@@ -7,6 +9,10 @@ use super::super::{
 
 impl Sprite {
     pub(in crate::bevy_shell::building_pixels::art) fn park_gate(&mut self, east: bool) {
+        if (self.w, self.h) == (96, 128) {
+            self.ranger_gate(east);
+            return;
+        }
         // Both elevations have a side entrance. Keep the front wall solid
         // and face the open porch and illuminated brackets into the lane.
         self.front(32);

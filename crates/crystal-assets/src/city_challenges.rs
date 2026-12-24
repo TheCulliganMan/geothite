@@ -1,4 +1,4 @@
-//! Voluntary town and Battle Club challenges, and the Fair's east gate.
+//! Voluntary town and Battle Club challenges, and the Fair's entrance plaza.
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
@@ -133,7 +133,7 @@ impl GameDataSet {
             room.scripts.extend(additions);
         }
         if let Some(room) = self.maps.get_mut(FAIR) {
-            east_gate(room);
+            fair_plaza(room);
         }
         Ok(())
     }
@@ -172,14 +172,12 @@ impl GameDataSet {
     }
 }
 
-// The east road and St. Paul's south gate both arrive inside the plaza.
-// The two perpendicular lanes seal the west and north sides of the plaza.
-// Neither trainer sees the landing or the first steps away from it.
-fn east_gate(room: &mut MapModule) {
+// The two perpendicular sight lines cover the west and north approaches.
+// Key them to the plaza itself so Gate 5 and its landing stay clear.
+fn fair_plaza(room: &mut MapModule) {
     if room.attributes.width != 48 || room.attributes.height != 36
-        || !room.attributes.connections.iter().any(|link| {
-            link.direction == "east" && link.target_map == "MnR05C00R02"
-        })
+        || room.attributes.tileset_name != "mn_state_fair_native"
+        || room.blocks.get(32 * 48 + 46) != Some(&0x71)
         || ![DAIRY, RING].iter().all(|id| room.trainer_scripts.contains_key(*id))
         || room.objects.iter().any(|actor| matches!((actor.x, actor.y), (89, 61) | (93, 60)))
     {

@@ -45,20 +45,21 @@ def check():
             assert layout['id']==native['id'] and layout['dimensions_metatiles']==native['dimensions_metatiles']
             seam=entry['native_connection']
             assert seam['a']==access['from_hub'] and seam['b']==native['id']
-            road=chunks[seam['a']]
-            assert (seam['direction_a'],seam['direction_b'],access['city_side'])==('west','east','W')
+            assert seam['kind']=='paired_warps' and seam['a']==entry['parent_hub']=='MnStPaul'
+            assert (seam['direction_a'],seam['direction_b'],access['city_side'])==('north','south','N')
             assert len(native['ports'])==1
             port=native['ports'][0]
-            assert (port['route'],port['side'])==(road['route'],'E')
-            gates=access['city_gate_anchor_core']
-            assert gates==seam['road_core']==[[0,2*access['city_gate_metatile'][1]+dy] for dy in (0,1)]
-            assert 0<=gates[0][1]<gates[1][1]<2*road['dimensions_metatiles'][1]
-            assert seam['offset_a']==-seam['offset_b']
+            assert (port['route'],port['side'])==('MN_ST_PAUL','S')
+            def lanes(block, row):
+                return [[2*block[0]+dx,2*block[1]+row] for dx in (0,1)]
+            assert seam['city_core']==access['city_gate_anchor_core']==lanes(access['city_gate_metatile'],1)
+            assert seam['city_landing_core']==lanes(access['city_landing_metatile'],0)
+            assert seam['fair_core']==lanes(port['gate_metatile'],0)
+            assert seam['fair_landing_core']==lanes(port['landing_metatile'],1)
+            assert seam['city_landing_core']==[[x,y+1] for x,y in seam['city_core']]
+            assert seam['fair_landing_core']==[[x,y-1] for x,y in seam['fair_core']]
             width,height=native['dimensions_metatiles']
-            assert seam['fair_core']==[[2*width-1,y-2*seam['offset_a']] for _,y in gates]
-            assert [y for _,y in seam['fair_core']]==[2*port['gate_metatile'][1]+dy for dy in (0,1)]
-            assert all(0<=y<2*height for _,y in seam['fair_core'])
-            assert access['city_landing_metatile']==[seam['bounded_trail_metatiles'],gates[0][1]//2]
+            assert all(0<=x<2*width and 0<=y<2*height for x,y in seam['fair_core'])
             registry={c['interior']:c for c in read(ROOT/'interiors.json')['contracts']}
             for room in native['interiors']:
                 door=next(d for d in native['doors'] if d['target']==room['id'])

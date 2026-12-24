@@ -265,7 +265,19 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     }
     const fair=await view('fairgrounds');
     assert.ok(fair.trainers.some(t=>t.status==='field'));
-    assert.ok((await rows(fair.walking.paths)).some(p=>p.from==='st-paul' && p.to==='route-5' && p.minimum));
+    const route5=await view('route-5');
+    for(const [map,other] of [[fair,'route-5'],[route5,'fairgrounds']]) {
+      assert.ok(!map.nearby.some(n=>n.id===other));
+      assert.ok(!map.places.some(p=>p.to===other));
+      assert.ok(!(await rows(map.walking.paths)).some(p=>p.from===other||p.to===other));
+    }
+    assert.equal(fair.walking.outdoorPairs,0);
+    assert.ok(fair.nearby.some(n=>n.id==='st-paul' && n.inbound && n.outbound));
+    assert.ok((await rows(route5.walking.paths)).some(p=>p.from==='minneapolis' && p.to==='st-cloud' && p.direction==='outbound'));
+    const chapter5=await read(root.chapters[4].url);
+    assert.deepEqual(chapter5.itinerary.slice(0,2),['route-4','route-5']);
+    assert.ok(!chapter5.itinerary.includes('fairgrounds'));
+    assert.equal(changes.filter(c=>c.to==='route-4').length,1);
     const practice=(await read(root.routes[0].url)).practice;
     assert.equal(practice.outcomes.filter(o=>o.target===practice.ready).length,4);
     assert.deepEqual(practice.individuallyRequired,[]);
@@ -296,6 +308,60 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     const canoe=(await rows(quests.pages)).find(r=>r.key==='item-CANOE'&&r.action==='reward');
     assert.equal(canoe.script,'MnCanoeShopOwner');
     assert.equal(canoe.room,'MnStPaulAnglerHouse');
-    const door=(await rows((await read('/guide/v1/rooms/MnStPaul.json')).parts.exits)).find(e=>e.toMap==='fairgrounds');
-    assert.deepEqual([door.x,door.y,door.toX,door.toY],[28,1,92,69]);
+    const coords=e=>[e.x,e.y,e.toX,e.toY];
+    const gate='room-mnitascagatehouse';
+    const cedar='marais-cedar-approach', shore='room-mngrandmaraisshoregate', kettle='devils-kettle';
+    for(const [source,room,target,lanes] of [
+      ['st-paul','MnStPaul','fairgrounds',[[28,1,92,69],[29,1,93,69]]],
+      ['fairgrounds','MnStateFairgrounds','st-paul',[[92,70,28,2],[93,70,29,2]]],
+      ['route-14','MnR14C00R00',gate,[[4,42,9,4],[4,43,9,5]]],
+      ['lake-itasca','MnLakeItasca',gate,[[43,24,0,4],[43,25,0,5]]],
+      [gate,'MnItascaGatehouse','route-14',[[9,4,5,42],[9,5,5,43]]],
+      [gate,'MnItascaGatehouse','lake-itasca',[[0,4,42,24],[0,5,42,25]]],
+      [cedar,'MnMaraisCedarApproach',shore,[[19,14,0,4],[19,15,0,5],[24,14,9,4],[24,15,9,5]]],
+      [shore,'MnGrandMaraisShoreGate',cedar,[[0,4,18,14],[0,5,18,15],[9,4,25,14],[9,5,25,15]]],
+      [cedar,'MnMaraisCedarApproach',kettle,[[12,4,30,32],[13,4,30,32]]],
+      [kettle,'MnDevilsKettle',cedar,[[28,32,12,5],[28,33,12,5]]]
+    ]) {
+      const doors=await rows((await read('/guide/v1/rooms/'+room+'.json')).parts.exits);
+      const links=doors.filter(e=>e.toMap===target);
+      assert.deepEqual(links.map(coords),lanes);
+      if(source===kettle||target===kettle) {
+        const script=source===kettle?'MnKettleTrailExit':'MnKettleTrailEntry';
+        assert.ok(links.every(e=>e.kind==='walk' && e.script===script && e.triggers.includes(e.id)));
+      }
+      const pins=views.get(source).exits.filter(e=>e.to===target);
+      assert.deepEqual(pins.map(coords),lanes);
+      assert.deepEqual((await view(source)).places.filter(e=>e.to===target),pins);
+    }
+    const approach=await view(cedar);
+    for(const id of [shore,kettle]) {
+      const side=await view(id);
+      assert.deepEqual(side.chapters,approach.chapters);
+      assert.ok(approach.nearby.some(e=>e.id===id && e.inbound && e.outbound));
+      assert.ok(side.nearby.some(e=>e.id===cedar && e.inbound && e.outbound));
+    }
+    assert.equal((await view(shore)).places.length,4);
+    assert.equal((await view(kettle)).places.length,2);
+    const gatehouse=await view(gate);
+    assert.equal(gatehouse.places.length,4);
+    assert.deepEqual(audit.maps.find(r=>r.id==='MnItascaGatehouse').doors
+      .filter(d=>d.arrivalOnly).map(d=>[d.x,d.y]),[[1,4],[1,5],[8,4],[8,5]]);
+    const route14=await view('route-14'), lake=await view('lake-itasca');
+    assert.deepEqual(gatehouse.chapters,route14.chapters);
+    assert.deepEqual(lake.chapters,route14.chapters);
+    for(const [map,other] of [[lake,route14],[route14,lake]]) {
+      assert.ok(!map.places.some(e=>e.to===other.id));
+      assert.ok(!map.nearby.some(e=>e.id===other.id));
+      assert.ok(map.nearby.some(e=>e.id===gate && e.inbound && e.outbound));
+    }
+    for(const [map,a,b] of [[route14,'bemidji',gate],[gatehouse,'route-14','lake-itasca'],
+      [lake,gate,'route-19']]) {
+      const paths=await rows(map.walking.paths);
+      for(const [from,to] of [[a,b],[b,a]]) {
+        const journey=paths.find(p=>p.from===from && p.to===to);
+        assert.ok(journey?.minimum,from+' through '+map.id+' to '+to);
+        if(map===gatehouse) assert.equal(journey.minimum.steps,9);
+      }
+    }
   });

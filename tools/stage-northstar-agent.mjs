@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { guideHref, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
+import { guideHref, itascaGate, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
 import { caveDetour, crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
 import { agentInstructions, contract } from './stage-northstar-contract.mjs';
 
@@ -138,7 +138,8 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     if(leader) return journeyState(Number(leader.id.split('_').at(-1))-1);
     const index=legs.findIndex(leg=>leg.includes(v.id));
     const n=index<0?Math.min(8,(chapterOf(v.id)[0]||1)-1):index;
-    return journeyState(v.route>=14?[6,6,6,7,6,6,8][v.route-14]:n);
+    const route=v.id===itascaGate || v.id==='lake-itasca' ? 14 : v.route;
+    return journeyState(route>=14?[6,6,6,7,6,6,8][route-14]:n);
   };
   const postsByMap=new Map(), reviewByMap=new Map();
   const coverage={...world.coverage,views:maps.length,routes:0,trainers:0,wildTables:0,scriptedBattles:0,
@@ -293,7 +294,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const neighbors=unique([...entrances,...destinations]).map(other=>({id:other,url:mapHref(other),
       inbound:entrances.includes(other),outbound:destinations.includes(other)}));
     let walking;
-    if(v.route || id==='fairgrounds') {
+    if(v.route || id==='fairgrounds' || id===itascaGate || id==='lake-itasca') {
       if(v.route) coverage.routes++;
       const graph=crossings(v,spatial,rooms,native.rooms,posts,state);
       if(id==='route-20' && byId.has('room-mnr20cave1f')) {
@@ -301,7 +302,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
         notes.push('Surface minima stay on Route 20. The cave detour lists its own battles and steps for each leg.');
       }
       if(v.route) coverage.crossings+=graph.pairs.length;
-      else coverage.fairCrossings=graph.pairs.length;
+      else if(id==='fairgrounds') coverage.fairCrossings=graph.pairs.length;
       for(const pair of graph.pairs) {
         const leg=legs.find(l=>l.includes(id));
         const index=leg?.indexOf(id);
@@ -309,7 +310,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
           !leg?'optional':pair.from===leg[index-1]&&pair.to===leg[index+1]?'outbound':
           pair.from===leg[index+1]&&pair.to===leg[index-1]?'return':'alternate';
         pair.entry={badges:state.badges,access:'conditional on reaching this entrance',initialDefeats:[]};
-        if(pair.direction!=='door'||id==='route-19') {
+        if(pair.direction!=='door'||id==='route-19'||pair.from===itascaGate||pair.to===itascaGate) {
           const witness=pair.minimum;
           const encountered=witness?.battles.map(b=>posts.find(p=>p.id===b.id));
           if(encountered) witness.level=levelBand(encountered);
@@ -322,7 +323,8 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       const paths=pages('paths',id,pairs);
       const roadPairs=pairs.filter(p=>!roomViews.has(p.from)&&!roomViews.has(p.to));
       walking={...stats,paths,outdoorPairs:roadPairs.length,withBypass:roadPairs.filter(p=>p.bypass).length};
-      if(!roadPairs.length) notes.push('Inspect the intermediate gates. No direct pair of outdoor maps was resolved.');
+      if(v.route && !roadPairs.length && !pairs.some(p=>p.from===itascaGate||p.to===itascaGate))
+        notes.push('Inspect the intermediate gates. No direct pair of outdoor maps was resolved.');
       for(const p of roadPairs) {
         if(!p.shortest) notes.push('No static crossing from '+p.from+' to '+p.to+'. Check movement modes, gates and actors.');
         else if(!p.bypass && p.detour?.count!==0) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
@@ -331,7 +333,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     }
     if(v.generatedRoom && !members.some(r=>r.actors||r.dialogue)) notes.push('No actors or dialogue. Check this room’s purpose, landmarks and return path.');
     if(notes.length) risk.push({id,notes,url:summary.url});
-    const nearby=neighbors.filter(n=>!roomViews.has(n.id));
+    const nearby=neighbors.filter(n=>!roomViews.has(n.id)||n.id===itascaGate||n.id==='room-mngrandmaraisshoregate');
     const review={kind:'map',...summary,subtitle,route:v.route,chapters:chapterOf(id),width,height,landmarks,capture,
       firstVisit:{badges:state.badges,excluded,optional:groups[chapterOf(id)[0]-1]?.optional||false,
         scope:'On foot from the specified arrival. Fresh local defeat flags, single-ready party, fixed actors. No global access assertion.'},
@@ -344,18 +346,21 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const milestones=[];
   const chapters=groups.map((group,i)=>{
     const id=String(i+1),cards=group.ids.map(k=>summaries.get(k));
-    const order=(legs[i]||[]).filter(k=>byId.get(k)?.route||k==='fairgrounds');
+    const order=(legs[i]||[]).filter(k=>byId.get(k)?.route);
     const leader=trainers.posts.find(p=>p.id==='MN_GYM_'+id);
     if(leader) order.push(leader.view);
     if(i===8) for(const [view] of [...leagueByMap].sort((a,b)=>a[1][0].run-b[1][0].run)) order.push(view);
     const timeline=order.map(k=>summaries.get(k)).filter(Boolean);
-    milestones.push(...timeline);
+    // Route 4 is walked in reverse after St. Paul. Keep the return in the
+    // itinerary without counting its first-visit teams as fresh encounters.
+    const firstVisits=timeline.filter(c=>!milestones.includes(c));
+    milestones.push(...firstVisits);
     const url=put(path('chapters',id),{id,kind:'chapter',name:group.label,locations:cards,
       itinerary:timeline.map(c=>c.id),badgeCount:i<9?i:null,optional:Boolean(group.optional),
       objective:leader?{trainer:leader.id,script:leader.object,
         checks:rooms.get(leader.section).scripts[leader.object].filter(s=>s.action==='requires/checks').map(s=>({flag:s.flag,at:s.at})),
         practice:i===0?{any:practice.any,of:practice.of,then:practice.actor,victory:practice.victory}:undefined}:undefined,
-      changes:compareMilestones(timeline)});
+      changes:compareMilestones(firstVisits)});
     return {id,name:group.label,url,maps:cards.length};
   });
   const progression=compareMilestones(milestones);
@@ -379,8 +384,9 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   put(base+'review.json',{kind:'review',progression,
     crossings:pages('crossings','journey',journey),
     scope:{arrival:'Badges describe journey order. Entry from a neighbor is assumed, not unlocked by this model.',
-      alternatives:['Route 5 also starts in Minneapolis.','Ely Shore Pass links Route 11 to Ely without Routes 12 and 13.',
-        'Route 19 uses the Detroit gatehouse. Return trains require prior visits.'],
+      alternatives:['Visit the Fair through Gate 5 on Snelling in St. Paul and return through the same gate. Take Route 4 west to Minneapolis for Route 5 north.','Ely Shore Pass links Route 11 to Ely without Routes 12 and 13.',
+        'Walk west from Route 14 through the Itasca Gatehouse to Lake Itasca. Route 19 leaves the west bank and uses the Detroit gatehouse at its southern end.',
+        'Return trains require prior visits.'],
       excluded:['Canoe and Surf','Changes to the world during a walk','Movement of other actors','Rail and cross-map detours']},
     watch:pages('watch','maps',risk),
     repeatedRooms:pages('layouts','interiors',repeatedRooms(interiors)),

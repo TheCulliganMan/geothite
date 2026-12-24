@@ -105,7 +105,7 @@ pub(super) struct Game {
 
 /// Landmark pins in exterior collision tiles. The hall pins sit on their
 /// door warps and the vendor pins sit on the people, not their approaches.
-pub(super) const STOPS: [(&str, (i16, i16), &str); 12] = [
+pub(super) const STOPS: [(&str, (i16, i16), &str); 11] = [
     ("GRANDSTAND", (11, 17), "CONDUCT THE LAST NOTE"),
     ("GIANT WHEEL", (9, 24), "QUIZ FOR A STAMP"),
     ("RING TOSS", (17, 24), "TRY FOR A PRIZE"),
@@ -116,7 +116,6 @@ pub(super) const STOPS: [(&str, (i16, i16), &str); 12] = [
     ("RED BALLOON", (24, 42), "THREE WINS AND THE SHOW"),
     ("STAR GARDEN", (14, 4), "CHECK THE FOUNTAIN"),
     ("LEMONADE LOOKOUT", (92, 6), "CHECK THE BENCH"),
-    ("EAST GATE", (95, 65), "EXIT TO ROUTE 5"),
     ("GATE 5", (92, 70), "SOUTH TO ST. PAUL"),
 ];
 

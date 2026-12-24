@@ -1380,3 +1380,232 @@ fn continue_from_former_exhibit_aisles() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires the current open-roads pack via CRYSTAL_CURRENT_TARGET"]
+fn continue_on_either_side_of_the_retired_fair_crossing() -> Result<()> {
+    use crystal_core::input::GameButton::{Down, Left, Right, Up};
+    use crystal_core::systems::fair_food::FAIR_MAP;
+    use crystal_core::systems::map_context;
+
+    const ROAD: &str = "MnR05C00R02";
+    const CITY: &str = "MnStPaul";
+    const STAMP: &str = "EVENT_MN_FAIR_BARN_STAMP";
+    let (root, runtime) = load("CRYSTAL_CURRENT_TARGET")?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let slots = TemporarySlots(env::temp_dir().join(format!("fair-crossing-{nonce}")));
+    fs::create_dir(&slots.0)?;
+    let music = runtime.audio().music_ids();
+    // Former boundary, last closed square, retained path, both lanes of
+    // Gate 5, and the three indoor returns using the original warp numbers.
+    for (map, x, y, resume_x, button, destination, next) in [
+        (ROAD, 0, 8, 18, Right, ROAD, (19, 8)),
+        (ROAD, 0, 9, 18, Right, ROAD, (19, 9)),
+        (ROAD, 15, 8, 18, Right, ROAD, (19, 8)),
+        (ROAD, 15, 9, 18, Right, ROAD, (19, 9)),
+        (ROAD, 16, 8, 16, Right, ROAD, (17, 8)),
+        (ROAD, 17, 9, 17, Right, ROAD, (18, 9)),
+        (FAIR_MAP, 95, 64, 93, Left, FAIR_MAP, (92, 64)),
+        (FAIR_MAP, 95, 65, 93, Left, FAIR_MAP, (92, 65)),
+        (FAIR_MAP, 94, 64, 93, Left, FAIR_MAP, (92, 64)),
+        (FAIR_MAP, 94, 65, 93, Left, FAIR_MAP, (92, 65)),
+        (FAIR_MAP, 93, 64, 93, Left, FAIR_MAP, (92, 64)),
+        (CITY, 28, 2, 28, Up, FAIR_MAP, (92, 69)),
+        (CITY, 29, 2, 29, Up, FAIR_MAP, (93, 69)),
+        (FAIR_MAP, 92, 69, 92, Down, CITY, (28, 2)),
+        (FAIR_MAP, 93, 69, 93, Down, CITY, (29, 2)),
+        ("MnFairGrandstand", 5, 13, 5, Down, FAIR_MAP, (11, 18)),
+        ("MnFairGrandstand", 6, 13, 6, Down, FAIR_MAP, (11, 18)),
+        ("MnFairBarn", 3, 7, 3, Down, FAIR_MAP, (7, 52)),
+        ("MnFairBarn", 4, 7, 4, Down, FAIR_MAP, (7, 52)),
+        ("MnFairDairy", 2, 7, 2, Down, FAIR_MAP, (75, 52)),
+        ("MnFairDairy", 4, 7, 4, Down, FAIR_MAP, (75, 52)),
+    ] {
+        let landing = TilePosition::new(resume_x, y);
+        let (mut state, mut world) = runtime
+            .data()
+            .start_overworld_session_at_runtime_tile(map, landing, &music)?;
+        state.flags.set_event_flag(STAMP, true)?;
+        // Recreate the saved viewport at the old tile, including offscreen
+        // actors. The external pack and save identity have not changed.
+        world.player.tile = TilePosition::new(x, y);
+        let facing = if map == ROAD { Direction::Left } else { Direction::Right };
+        world.player.facing = facing;
+        if x != resume_x {
+            let from = if map == ROAD { x + 1 } else { x - 1 };
+            world.player_last_runtime_tile = Some(TilePosition::new(from, y));
+            world.last_step_direction = Some(facing);
+        }
+        world.sync_event_flag_memory(&state.flags);
+        world.begin_map_object_setup();
+        world.finish_map_object_setup()?;
+        map_context::sync_state_object_overrides(&mut state, &world)?;
+        let path = slots.0.join(format!("{map}-{x}-{y}.crystalsave"));
+        write_save_game_for_modpack(
+            &path,
+            state,
+            runtime.modpack(),
+            &runtime.pack_identity().content_hash,
+        )?;
+        let bytes = fs::read(&path)?;
+        let saved = runtime.load_save(&path)?;
+        let imported = crystal_runtime::read_runtime_save_import(&runtime, &bytes)?;
+        assert_eq!(imported.overworld, saved.overworld);
+        assert_eq!(
+            saved.overworld.snapshot_identity(),
+            Some((map, landing, facing, world.player.mode))
+        );
+        let roster = &saved.map_object_overrides[map].object_structs;
+        assert_eq!(roster.player_last_tile, None);
+        assert_eq!(roster.last_step_direction, None);
+        let mut session = runtime.resume_overworld_session(&root, saved)?;
+        assert_eq!(session.overworld().player.tile, landing);
+        for _ in 0..12 {
+            session.apply_buttons(&runtime, &root, [button])?;
+            if session.overworld().player.tile != landing {
+                break;
+            }
+        }
+        assert_eq!(session.overworld().map.name, destination, "{map} at {x},{y}");
+        assert_eq!(session.overworld().player.tile, TilePosition::new(next.0, next.1));
+        assert!(session.state().flags.is_event_flag_set(STAMP)?);
+        assert_eq!(fs::read(&path)?, bytes);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the current hosted pack via CRYSTAL_CURRENT_TARGET"]
+fn continue_from_itasca_bypass_and_gatehouse() -> Result<()> {
+    use crystal_core::input::GameButton;
+    use crystal_core::systems::map_context;
+
+    const LAKE: &str = "MnLakeItasca";
+    const ROAD: &str = "MnR14C00R00";
+    const GATE: &str = "MnItascaGatehouse";
+    const READING: &str = "EVENT_MN_HEADWATERS_READING";
+    let path = PathBuf::from(env::var_os("CRYSTAL_CURRENT_TARGET").context("hosted pack")?);
+    let root = AssetRoot::new(path.parent().context("pack directory")?);
+    let loaded = crystal_assets::read_loaded_verified_compiled_game_pack(path)?;
+    let old = loaded.pack().data();
+    let music = old.audio_ids().into_iter().map(str::to_owned).collect();
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let slots = TemporarySlots(env::temp_dir().join(format!("itasca-{nonce}")));
+    fs::create_dir(&slots.0)?;
+
+    // Take snapshots from the original external maps before the client
+    // closes the bypass. No player slot or alternate archive is needed.
+    let mut fixtures = Vec::new();
+    for (map, x, y, blocked) in [
+        (LAKE, 47, 20, true),
+        (LAKE, 47, 21, true),
+        (ROAD, 0, 38, true),
+        (ROAD, 0, 39, true),
+        (LAKE, 18, 14, true), // new cove
+        (LAKE, 19, 22, false), // gauge
+        (LAKE, 22, 25, false), // bridge deck
+        (LAKE, 23, 25, false), // canoe under the bridge
+        (LAKE, 42, 24, false), // Fly and upper return
+        (LAKE, 42, 25, false),
+        (ROAD, 5, 42, false),
+        (ROAD, 5, 43, false),
+        (GATE, 0, 4, false),
+        (GATE, 0, 5, false),
+        (GATE, 9, 4, false),
+        (GATE, 9, 5, false),
+    ] {
+        let origin = TilePosition::new(x, y);
+        let (mut state, mut world) =
+            old.start_overworld_session_at_runtime_tile(map, origin, &music)?;
+        state.flags.set_event_flag(READING, y % 2 == 1)?;
+        if (map, x, y) == (LAKE, 23, 25) {
+            world.player.mode = MovementMode::Surf;
+            assert!(state.bag.add_item(old.item(CANOE_ITEM)?, 1).map_err(anyhow::Error::msg)?);
+            state.script_runtime.memory.insert(CANOE_ACTIVE_MEMORY.into(), "1".into());
+        } else if blocked && y % 2 == 1 {
+            world.player.mode = MovementMode::Bike;
+        }
+        world.player.facing = if x == 0 {
+            Direction::Left
+        } else {
+            Direction::Right
+        };
+        map_context::sync_state_object_overrides(&mut state, &world)?;
+        fixtures.push((map, origin, world.player, blocked, state));
+    }
+
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+    for (map, origin, player, blocked, state) in fixtures {
+        let path = slots.0.join(format!("{map}-{}-{}.crystalsave", origin.x, origin.y));
+        write_save_game_for_modpack(
+            &path,
+            state,
+            runtime.modpack(),
+            &runtime.pack_identity().content_hash,
+        )?;
+        let bytes = fs::read(&path)?;
+        let saved = runtime.load_save(&path)?;
+        let imported = crystal_runtime::read_runtime_save_import(&runtime, &bytes)?;
+        assert_eq!(imported.overworld, saved.overworld);
+        let (room, tile, facing, mode) = saved.overworld.snapshot_identity().context("active")?;
+        assert_eq!((room, facing, mode), (map, player.facing, player.mode));
+        assert_eq!(tile != origin, blocked, "{map} {origin:?}");
+        let mut resumed = runtime.resume_overworld_session(&root, saved)?;
+        let world = resumed.overworld();
+        assert_eq!(world.player.tile, tile);
+        if blocked {
+            let occupied = world.occupied_tiles_checked()?;
+            assert!(!occupied.iter().any(|o| o.tile == tile));
+            assert!(!world
+                .map_events
+                .warps
+                .iter()
+                .any(|warp| session::warp_tile_position_checked(warp) == Some(tile)));
+            let exits = [
+                (Direction::Left, GameButton::Left),
+                (Direction::Right, GameButton::Right),
+                (Direction::Up, GameButton::Up),
+                (Direction::Down, GameButton::Down),
+            ];
+            let (_, step) = exits
+                .into_iter()
+                .find(|&(direction, _)| {
+                    let next = tile.moved(direction);
+                    collision::can_enter_tile(
+                        &world.map,
+                        &world.tileset,
+                        next,
+                        direction,
+                        mode.traversal_state(),
+                    ) && !occupied.iter().any(|o| o.tile == next)
+                })
+                .context("no free step from restored trail")?;
+            for _ in 0..12 {
+                resumed.apply_buttons(&runtime, &root, [step])?;
+                if resumed.overworld().player.tile != tile {
+                    break;
+                }
+            }
+            assert_eq!(resumed.overworld().map.name, map);
+            assert_ne!(resumed.overworld().player.tile, tile);
+        } else if map == GATE {
+            let (step, outside, x, y) = if tile.x == 0 {
+                (GameButton::Left, LAKE, 42, 24)
+            } else {
+                (GameButton::Right, ROAD, 5, 42)
+            };
+            resumed.apply_buttons(&runtime, &root, [step])?;
+            assert_eq!(resumed.overworld().map.name, outside);
+            assert_eq!(
+                resumed.overworld().player.tile,
+                TilePosition::new(x, y + tile.y - 4)
+            );
+        }
+        assert_eq!(
+            resumed.state().flags.is_event_flag_set(READING)?,
+            origin.y % 2 == 1
+        );
+        assert_eq!(fs::read(&path)?, bytes);
+    }
+    Ok(())
+}
