@@ -1,6 +1,6 @@
 //! Match floorboards to the installed merchandise, inlays and checkout.
 
-use super::{Cell, Collection, Overhang};
+use super::{Cell, Collection};
 
 // A movement cell is a 2×2 group of glyphs inside a 4×4 metatile. A split
 // can put the same plain floor beside an exit, stair, shelf or enamel corner.
@@ -25,7 +25,6 @@ pub(super) fn furnish(
     if floor == [0; 4] {
         return None;
     }
-    let mut rail = 0..0;
     let mut back_aisle = None;
     if side_counter {
         // Duluth's stores have an extra border. Check the entire column.
@@ -39,7 +38,6 @@ pub(super) fn furnish(
         let start = till / width * 2 * stride + col;
         // A freestanding planter leaves the clerk's southern passage clear.
         let end = if col >= 2 && cells[start + 2 * stride - 1].is_some() {
-            rail = start + stride - 2..start + stride;
             "storeBell"
         } else {
             "storeFern"
@@ -71,11 +69,7 @@ pub(super) fn furnish(
             (false, 0) => "storeOak",
             (false, _) => "storeOakEnd",
         };
-        let mut cell = art.cell(name, block, "shopFloor")?;
-        if rail.contains(&index) {
-            cell.overhang = Some(Overhang::Counter(art.tiles.get("storeOakLedge")?));
-        }
-        cells[index] = Some(cell);
+        cells[index] = Some(art.cell(name, block, "shopFloor")?);
     }
     Some(())
 }
@@ -87,7 +81,7 @@ mod tests {
     use super::super::resolve;
 
     #[test]
-    fn ely_checkout_wraps_in_front_of_the_clerk_on_both_sheets() -> Result<()> {
+    fn ely_checkout_leaves_the_clerk_aisle_clear_on_both_sheets() -> Result<()> {
         let local = [
             0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x2b, 0x22, 0x2b, 0x48, 0x2b, 0x2b, 0x49, 0x29,
             0x4a, 0x4b, 0x4c, 0x4d, 0x2b, 0x2a, 0x2b, 0x2b, 0x2b, 0x4e,
@@ -123,11 +117,10 @@ mod tests {
             for (x, y) in [(0, 0), (4, 5), (11, 5), (2, 7), (3, 7)] {
                 assert_eq!(tile(x, y), None, "native art at {x},{y}");
             }
-            for (i, cell) in room.cells.iter().enumerate() {
-                assert_eq!(
-                    cell.and_then(|c| c.overhang()).is_some(),
-                    matches!(i, 36 | 37)
-                );
+            for cell in &room.cells[36..38] {
+                let floor = cell.context("clerk aisle")?;
+                assert!(floor.name.starts_with("storeOak"));
+                assert!(floor.overhang().is_none());
             }
             blocks[13] = 0x2b;
             assert!(plan(sheet, &blocks)?.is_none(), "missing end of counter");

@@ -24,9 +24,13 @@ pub(super) fn gate(map: &str, x: usize, y: usize, _: usize, _: u16) -> Option<Fi
         (3..=6, 0) => view[x - 3],
         (_, 0) => "rangerWall",
         (2 | 7, 1 | 2 | 7) => "rangerReturn",
+        // Close the ends against the posts. Leave the service window at
+        // x=5 clear, with the ledger and bell on either side of the clerk.
+        (2, 3 | 6) => return Some(("storeEnd", "generalStore")),
         (3, 3) => return Some(("storeWriting", "generalStore")),
-        (6, 3) => return Some(("storeChime", "generalStore")),
-        (2..=7, 3 | 6) => "rangerCounter",
+        (7, 3) => return Some(("storeChime", "generalStore")),
+        (7, 6) => return Some(("storeSprig", "generalStore")),
+        (3..=6, 3 | 6) => "rangerCounter",
         (0, 4 | 5) => "rangerDoorL",
         (9, 4 | 5) => "rangerDoorR",
         _ => boards(x, y),
@@ -53,7 +57,8 @@ pub(super) fn fair(map: &str, x: usize, y: usize, _: usize, _: u16) -> Option<Fi
         ("MnFairDairy", _, 0) => "rangerWall",
         ("MnFairDairy", 0 | 1 | 8 | 9, 1) => base(x),
         ("MnFairDairy", 2 | 7, 1) => "rangerReturn",
-        ("MnFairDairy", 2 | 7, 2) => return Some(("storeChime", "generalStore")),
+        ("MnFairDairy", 2, 2) => return Some(("storeEnd", "generalStore")),
+        ("MnFairDairy", 7, 2) => return Some(("storeChime", "generalStore")),
         ("MnFairDairy", 3..=6, 2) => "rangerCounter",
         ("MnFairDairy", 0 | 1, 4 | 5) => {
             ["fairMilkA", "fairMilkB", "fairMilkC", "fairMilkD"][(y - 4) * 2 + x]

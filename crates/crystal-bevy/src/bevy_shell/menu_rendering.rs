@@ -7035,9 +7035,19 @@ fn render_playfield(
                             source, art, block, sub_x, sub_y, source_tile_index,
                         )
                     });
+                // Custom desks end at their own tile. A pair of counters
+                // under open floor also matches the facade eave pattern.
+                // Never paint that last strip of floor over a clerk's feet.
+                let counter_floor = foreground_bottom && sub_y == 1
+                    && tileset_collision_tokens(source.tileset, block).is_some_and(|row| {
+                        matches!(row[2 + sub_x / 2].as_str(), "COUNTER" | "COUNTER_98")
+                    })
+                    && source_art.is_some_and(|art| {
+                        art.rooms.classic_drawing(source, source_x, source_y).is_some()
+                    });
                 let priority_spec = if room_overhang.is_some() {
                     room_overhang
-                } else if priority && !cleared && !short_grass && !cave_shelf {
+                } else if priority && !cleared && !short_grass && !cave_shelf && !counter_floor {
                     let Some(handle) = source_art.and_then(|art| {
                         art.rooms
                             .classic_drawing(source, source_x, source_y)
