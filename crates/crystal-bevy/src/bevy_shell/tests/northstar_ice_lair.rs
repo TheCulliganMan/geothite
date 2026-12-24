@@ -619,6 +619,7 @@ fn dispatch_latch_requires_both_and_rescue_is_final() -> anyhow::Result<()> {
         page(&mut c, "MnAssistCellAskText");
         choice(&mut c, false);
         page(&mut c, "MnFlowEllisAtDeskText");
+        c = super::minneapolis::capture(c, "CRYSTAL_RESCUE_CAPTURE", "ellis-bridge")?;
         finish(&mut c);
         assert!(event(&c, RESCUED) && event(&c, NOTE));
         assert!(

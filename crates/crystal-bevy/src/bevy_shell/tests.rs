@@ -515,6 +515,8 @@ mod mille_lacs_shore;
 mod minnesota_fishing_rods;
 #[path = "tests/minnesota_gyms.rs"]
 mod minnesota_gyms;
+#[path = "tests/rescue_routes.rs"]
+mod rescue_routes;
 #[path = "tests/minnesota_hm_progression.rs"]
 mod minnesota_hm_progression;
 #[path = "tests/moorhead.rs"]

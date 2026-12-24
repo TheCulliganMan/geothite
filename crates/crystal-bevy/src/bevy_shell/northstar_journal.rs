@@ -412,8 +412,8 @@ impl Section {
             {
                 page.body[2] = format!("BEAT JOSIE'S TEAM. LV {}", levels.josie);
             }
-            if self == Self::Gyms && !badges[0] {
-                page.body[0] = format!("VAREL / NORMAL LV.{}", levels.varel);
+            if self == Self::Gyms && let Some(leader) = levels.leader {
+                page.body[0].push_str(&format!(" LV.{leader}"));
             }
         }
         if matches!(self, Self::Trail | Self::Hint(_)) {
@@ -1195,6 +1195,24 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
 // Use the same receipts that drive the gates. A visit alone cannot complete
 // a lesson, and toggling a feeder back off must also change the hint.
 fn course_hint(flags: &BTreeSet<String>, gym: usize, pack: &str) -> Option<[&'static str; 2]> {
+    if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES)
+        && !flags.contains("EVENT_MN_SURVEY_RESTORED")
+    {
+        let signed = flags.contains("EVENT_MN_HEADWATERS_REPORT");
+        match gym {
+            3 if !signed && !flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") => {
+                return Some(["BRIDGE ALARM. CHECK RAIL", "DISPATCH WEST OF THE GYM."]);
+            }
+            5 if !signed && !flags.contains("EVENT_MN_DEEP_BORE_MANIFEST_READ") => {
+                return Some(["GET THE FLOOD DATE AT", "UNION DEPOT IN ST PAUL."]);
+            }
+            5 if !signed && !flags.contains("EVENT_MN_REED_WORKER_RELEASED") => {
+                return Some(["FIND SERA JUST WEST OF", "ST CLOUD STATION."]);
+            }
+            8 => return Some(["NOREK IS ON RESCUE DUTY.", "FOLLOW YOUR FIELD NOTES."]),
+            _ => {}
+        }
+    }
     let has = |suffix: &str| flags.contains(&format!("EVENT_MN_GYM_{gym}_{suffix}"));
     let first = has("TRAINER_1_DEFEATED");
     let second = has("TRAINER_2_DEFEATED");
@@ -1313,37 +1331,37 @@ fn gyms(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
         ),
         Some(1) => (
             GYM_TOWNS[1],
-            "TORVEN / GROUND LV.16",
+            "TORVEN / GROUND",
             ["CLIMB WEST. DROP INTO", "THE PIT TO FIND JOREL."],
         ),
         Some(2) => (
             GYM_TOWNS[2],
-            "AVRIN / ELECTRIC LV.22",
+            "AVRIN / ELECTRIC",
             ["WEST FEEDER FIRST. KEEP", "BOTH BRIDGES POWERED."],
         ),
         Some(3) => (
             GYM_TOWNS[3],
-            "BRANNIC / STEEL LV.25",
+            "BRANNIC / STEEL",
             ["WIN IN BOTH WINGS.", "THEN TAKE THE CENTER."],
         ),
         Some(4) => (
             GYM_TOWNS[4],
-            "SAVEN / FLYING LV.30",
+            "SAVEN / FLYING",
             ["BEAT WYREL. RIDE EAST", "BELOW TO REACH HALLEN."],
         ),
         Some(5) => (
             GYM_TOWNS[5],
-            "SIVREN / WATER LV.35",
+            "SIVREN / WATER",
             ["WIN ON BOTH SHORES.", "LIGHT BOTH BUOYS."],
         ),
         Some(6) => (
             GYM_TOWNS[6],
-            "ORLIS / GRASS LV.40",
+            "ORLIS / GRASS",
             ["ASK FOR CUT. FIND BOTH", "KEEPERS PAST THE TREES."],
         ),
         Some(7) => (
             GYM_TOWNS[7],
-            "NOREK / ICE LV.45",
+            "NOREK / ICE",
             ["BEAT LIVRA, TORDEL AND", "ANVER. AIM FOR ROUGH ICE."],
         ),
         _ => (
@@ -2525,12 +2543,8 @@ mod tests {
         for i in 0..8 {
             let page = gyms(&flags, &badges);
             native(&page);
-            if i == 0 {
-                // The party-dependent level is added when projecting the live snapshot.
-                assert_eq!(page.body[0], "VAREL / NORMAL");
-            } else {
-                assert!(page.body[0].contains("LV."));
-            }
+            // The live snapshot supplies the actual team level.
+            assert!(!page.body[0].contains("LV."));
             flags.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".into());
             badges[i] = true;
         }

@@ -96,10 +96,20 @@ pub(super) fn talk(c: &mut VisibleShellController, target: (i16, i16)) -> String
     panic!("HM gift/original service did not release input: {pages}");
 }
 
+fn fly_teacher(runtime: &crystal_runtime::CrystalRuntime) -> (i16, i16) {
+    let guide = runtime.data().maps["MnStCloud"]
+        .objects
+        .iter()
+        .find(|o| o.script == "MN_ST_CLOUD_DEPOT_GUIDEFieldHM")
+        .expect("St. Cloud Fly teacher");
+    (guide.x as i16, guide.y as i16)
+}
+
 #[test]
 #[ignore = "requires CRYSTAL_INTERIOR_PACK with staged Minnesota HMs"]
 fn minnesota_hm_progression_controller_all_seven_badge_denials_gifts_repeats_and_continue() {
     let (root, runtime, _) = load();
+    let teacher = fly_teacher(&runtime);
     for (map, at, target, item, badge, badge_name) in [
         ("MnR01Cave1F", (5, 6), (5, 5), "HM_FLASH", 0, "CARE"),
         ("MnR02ToolShed", (6, 4), (6, 3), "HM_CUT", 1, "PRAIRIE"),
@@ -119,7 +129,7 @@ fn minnesota_hm_progression_controller_all_seven_badge_denials_gifts_repeats_and
             3,
             "CAPITOL",
         ),
-        ("MnStCloud", (37, 14), (37, 13), "HM_FLY", 4, "WIND"),
+        ("MnStCloud", (teacher.0, teacher.1 + 1), teacher, "HM_FLY", 4, "WIND"),
         ("MnBemidji", (34, 36), (34, 35), "HM_WHIRLPOOL", 6, "PINE"),
         // Talk west over the outfitter counter at (4,5) to its host at (3,5).
         (
@@ -348,7 +358,8 @@ fn minnesota_hm_progression_controller_town_visit_unlocks_only_its_fly_point() {
 fn minnesota_hm_progression_controller_fly_uses_visited_towns_and_a_real_safe_landing() {
     use super::super::{PartyAction, PartyFieldMove, StartMenuOption};
     let (root, runtime, _) = load();
-    let mut c = fixture(&root, &runtime, "MnStCloud", (37, 14));
+    let teacher = fly_teacher(&runtime);
+    let mut c = fixture(&root, &runtime, "MnStCloud", (teacher.0, teacher.1 + 1));
     // Initial location, Wind Badge, legal party and a previously visited Winona
     // are fixtures. HM acquisition and every menu/travel action use real input.
     let pokemon = runtime
@@ -368,7 +379,7 @@ fn minnesota_hm_progression_controller_fly_uses_visited_towns_and_a_real_safe_la
         .set_engine_flag("ENGINE_FLYPOINT_MN_WINONA", true)
         .expect("previous visit fixture");
     super::super::mark_runtime_snapshot_dirty(&mut c.shell);
-    talk(&mut c, (37, 13));
+    talk(&mut c, teacher);
     runtime
         .data()
         .use_bag_tmhm_on_party_pokemon(

@@ -1,6 +1,23 @@
 {
   "schema_version": 1,
   "title": "The Northstar Survey",
+  "rescue_dialogue": {
+    "MnRescueEast4KeeperText": [["The east gate's", "down. Look!"], ["That freight train", "ran a red light!"], ["ELLIS runs the", "signals at RAIL"], ["DISPATCH back in", "MINNEAPOLIS."]],
+    "MnRescueEast9KeeperText": [["Hear the rails", "rattle? That's no"], ["train. It's the", "drill in the mine."], ["The entrance is", "back west, south"], ["of the ore ridge.", "Mind the tracks!"]],
+    "MnRescueDispatchText": [["AVRIN: I shut down", "the court."], ["The last train", "went through on"], ["a red light!"], ["ELLIS never misses", "a signal."], ["RAIL DISPATCH is", "west of the GYM."]],
+    "MnRescueRadioText": [["SAVEN: Hear that", "hiss?"], ["I'm trying to get", "RAIL DISPATCH in"], ["MINNEAPOLIS."], ["No word from", "ELLIS all day."]],
+    "MnRescueDepotText": [["SAVEN: A mine crew", "is missing."], ["We need the date", "of their shift."], ["The courier signs", "for each load at"], ["UNION DEPOT in", "ST PAUL."]],
+    "MnRescueMinaText": [["SAVEN: MINA called", "from UNION DEPOT."], ["Someone's after", "her shift book."], ["She's left of the", "courier's desk."]],
+    "MnRescueDateText": [["SAVEN: We've got", "the rescue radio."], ["We need the date", "the mine flooded."], ["MINA kept it at", "UNION DEPOT in"], ["ST PAUL."]],
+    "MnRescueStationText": [["SAVEN: The GYM is", "on radio duty."], ["SERA was on that", "lift. She's just"], ["west of ST CLOUD", "STATION."], ["Why won't that boy", "let her through?"]],
+    "MnRescueReportText": [["NOREK: We're out", "hauling boats off"], ["the mud. No bouts", "till it's safe."], ["BEMIDJI's field", "officer is testing"], ["the water marks."]],
+    "MnRescueMineText": [["NOREK: Our crew", "needs a meter."], ["FINN took one down", "the ROUTE 9 mine."], ["Check the tunnel", "west of the rails."]],
+    "MnRescueMeterText": [["NOREK: The survey", "depot reads those"], ["meters. It's in", "GRAND RAPIDS, west"], ["on ROUTE 10."]],
+    "MnRescueHarborText": [["NOREK: Our boats", "are on the rocks."], ["Across the canal,", "HARBOR WORKSHOP"], ["has a radio. The", "crew's on watch."]],
+    "MnRescueBoatsText": [["NOREK: My crew is", "on rescue duty."], ["IVY's still at the", "BOUNDARY WATERS!"], ["ROUTE 11 leads to", "GRAND MARAIS."], ["Take 12 to the", "survey shelter."]],
+    "MnRescueEast4Text": [["The bridge bell", "won't stop!"], ["The gate reads..."], ["East lane shut.", "Signal stuck."], ["Call ELLIS at RAIL", "DISPATCH, west of"], ["MINNEAPOLIS GYM."]],
+    "MnRescueEast9Text": [["The ground shakes!", "The pines sway."], ["The crossing bell", "rings twice."], ["DRILL RUNNING", "EAST TRACK CLOSED"], ["Shutoff in the", "ROUTE 9 mine."]]
+  },
   "trail_shifts": {
     "MN_BEMIDJI_WEST_WARDEN_NORTH": {
       "at": [4, 22],
@@ -1662,6 +1679,29 @@
     "MnBrainerdCreelHomeReadText": [["First catch...", "A RILLBOW!"], ["Second catch...", "My own hat."]]
   },
   "regional_talk": {
+    "MnR09C01R00": {
+      "MN_R09_RAIL_KEEPERText": ["46ec86ad0b9efd277fe00d519b8b9c6fe621cfb6dc682de486b0c33a1ee066a1", [["The rails are", "still at last."], ["GRAND RAPIDS is", "just east of here."], ["Safe crossing!"]]]
+    },
+    "MnR04C00R00": {
+      "MN_R04_BRIDGE_KEEPERText": ["860511e396ec20c5abd0d3ee80dd128f64a04934c1a83bf6c3b06e066f75f15d", [["Two bells! That's", "the all clear."], ["East to ST PAUL.", "Mind the gap!"]]]
+    },
+    "MnDuluthGym": {
+      "MnDuluthGymLeaderGiftText": ["e1b10e2e19fa86fc54125d5f90af57d4d3e6bcaab15493bb32a98d26c14be15c", [["The HARBOR BADGE", "clicks into place."], ["NOREK: Eight!", "Here's my TM for"], ["ICY WIND. Take the", "west lane out."], ["LAKE OUTFITTER has", "HM WATERFALL."], ["For the LEAGUE,", "head to ELY!"]]],
+      "MnDuluthGymLeaderAfterText": ["d7a167543cf255922daa43a88787d7291fbdf2e832dc09273deb1176fdbc17ab", [["NOREK: The rescue", "boats came home."], ["The kids took the", "first one out."], ["They found three", "of my hats!"]]]
+    },
+    "MnBoundaryIntake": {
+      "MnArcIntakeDoneText": ["3846bbb5364f8c18b59919e03cbe1b894c9a0d7fff66e29e0c983312d0710c1e", [["IVY: All here."], ["IVER: Count us", "again."], ["IVY takes his hand", "and starts at one."], ["FINN: Meet me by", "the mill bell in"], ["GRAND RAPIDS,", "past the CENTER."], ["A radio crackles."], ["NOREK: The boats", "are afloat!"], ["The DULUTH GYM is", "open again."], ["IVY: Eight BADGES", "for ELY. ROUTE 13"], ["goes south from", "here."]]]
+    },
+    "MnIronDrillCore": {
+      "MnNDrillPowerDoneText": ["b26e1bfd8627514a3cc0f273912a109f5d9640ac6473fccceebd4ec01188e235", [["FINN climbs out."], ["FINN: The rails", "stopped shaking!"], ["The crew can use", "the ladder now."], ["The crossing into", "GRAND RAPIDS is"], ["safe. Here, I've", "got the meter."]]],
+      "MnNDrillMeterQuestText": ["427fe8dd843c4080e6f5acb827be4ab1815edf042945b3656a5d7db88332db2f", [["FINN: Keep this", "meter latched."], ["The tech in GRAND", "RAPIDS can read"], ["it. Take it to the", "survey depot."], ["I'll get the crew."]]]
+    },
+    "MnBemidji": {
+      "MnSurveySignedText": ["33f7437cfdae497503185a083c7df8e653850999ef1b96debd3097899a5346b8", [["OFFICER: The date", "matches. SERA saw"], ["the lift jam."], ["The officer signs", "both sheets."], ["OFFICER: With this", "and a PINE BADGE,"], ["you can confront", "the foreman at the"], ["ROUTE 9 mine."]]]
+    },
+    "MnStCloudGym": {
+      "MnStCloudGymLeaderSeenText": ["3f78e00ca8992a41245e6167416bb2035d110ee8ad17e9d4b7f667d1af8759ba", [["SAVEN: The company", "told us the lift"], ["was empty. Then we", "heard from SERA."], ["I sent my crew to", "the mine."], ["That leaves me to", "defend the GYM!"]]]
+    },
     "MnDriftlessFishingGuruHouse": {
       "MnDriftlessFishingGuruHouseGuruText": ["4c96b47f9f7659f19616c9426721c5cd664fa0a8de292fa4c416b3df60f24558", [["GURU: That groove", "in my OLD ROD?"], ["My thumb. Forty", "summers of casts."], ["It's yours now!"], ["Face water. Use it", "from KEY ITEMS."]]],
       "MnDriftlessFishingGuruHouseGuruAfterText": ["16bc084c0f5976cbe6af7744d02f8a9d13ce68c850a81a30d1d6f248de4290a0", [["I still use my", "first float."], ["Want a GOOD ROD?", "Ask at the fishing"], ["house on ROUTE 3", "in RIVER VALLEY."], ["Tell them I sent", "you!"]]]
@@ -1913,6 +1953,9 @@
       "MN_SP_INTERIOR_TRANSIT_RETIREEInteriorText": ["541b50b2e56978326deac2f672cd4f4ebb17b430e3348c9cd22dc2d1e1f8e673", [["I used to shout,", "'Late train!'"], ["Nobody moved."], ["'Hotdish!' got the", "whole platform."], ["And one TOTLIT."]]]
     },
     "MnStPaulUnionDepot": {
+      "MnSPCourierSeenText": ["46bc409e0c20a8360e0fcbfa8bf387f634f868059fda8e9543505ce020e61d5c", [["COURIER: Hold on.", "That split O..."], ["You know which", "pump I'm moving?"], ["HALE pays me when", "I ship it out."], ["Move aside!"]]],
+      "MnSPCourierWonText": ["6f0956725b5f0a868d4293a48da3905cf9d0a90b9a7f4e1c8330014fb136e934", [["The brake catches."], ["COURIER: Fine!", "The pump stays."], ["Passenger trains", "can go through."]]],
+      "MnNSTPMinaQuestText": ["0a409ed5277241f44d89e3c1f9110541d1d2a28d81ec322cd3231f4188ca858a", [["MINA: Keep the", "flood date."], ["SERA was on the", "lift that day."], ["She called from", "ST CLOUD STATION."], ["I heard REED. Then", "a click. Nothing."], ["ROUTE 5 runs north", "from MINNEAPOLIS."]]],
       "MN_ST_PAUL_DEPOT_WAITING_PASSENGERText": ["592f11cadfb24cb5dc0f91057cd5581736c813e004e314c4a15a47139c82d126", [["My brother and I", "go fishing."], ["A LOOBIT called.", "He called back."], ["That was our day.", "Bait's in the tin."]]]
     },
     "MnStPaulWestSeventhBakery": {
@@ -2114,8 +2157,8 @@
     },
     "MnMankatoGym": {
       "MnMankatoGymGuideText": ["1f1b8c58364b19957c7f1f6c026d6c46befb7d3f2e7573a41ac6f6b0ac798da6", [["GUIDE: TORVEN digs", "GROUND types!"], ["Try GRASS moves on", "MUDNIP."], ["It's WATER and", "GROUND."], ["Both weak to", "GRASS!"]]],
-      "MnMankatoGymLeaderGiftText": ["b26c056698dc832db3c7d59ad1248aecc1cfbcd03e7af60f3b706754654763e1", [["TORVEN: Here's the", "PRAIRIE BADGE!"], ["Take my MUD-SLAP", "TM too."], ["Heading north to", "MINNEAPOLIS?"], ["I'll leave a SUPER", "POTION for you"], ["on the north road."]]],
-      "MnMankatoGymLeaderFullText": ["02d92821a1ec2b56ec1de4b492c42de2309b04467bbb654ba7da5e0709116ec2", [["TORVEN: You won", "the PRAIRIE BADGE!"], ["Clear a TM slot", "for MUD-SLAP."], ["I'll leave a SUPER", "POTION for you"], ["on the north road."]]]
+      "MnMankatoGymLeaderGiftText": ["b26c056698dc832db3c7d59ad1248aecc1cfbcd03e7af60f3b706754654763e1", [["TORVEN: You won", "the PRAIRIE BADGE!"], ["Here's my TM for", "MUD-SLAP."], ["A radio crackles."], ["...ROUTE 4 bridge", "signal out..."], ["TORVEN: Odd. They", "always call from"], ["RAIL DISPATCH in", "MINNEAPOLIS first."], ["Going north? I", "left you a SUPER"], ["POTION on ROUTE 3."]]],
+      "MnMankatoGymLeaderFullText": ["02d92821a1ec2b56ec1de4b492c42de2309b04467bbb654ba7da5e0709116ec2", [["TORVEN: You won", "the PRAIRIE BADGE!"], ["Make room for my", "MUD-SLAP TM."], ["Radio says the", "bridge is out by"], ["MINNEAPOLIS. Ask", "at RAIL DISPATCH."], ["I left you a SUPER", "POTION on ROUTE 3."]]]
     },
     "MnBemidjiMart": {
       "MN_BEMIDJI_CUSTOMERText": ["239a6427a66766240b7e7ee81d8a3780577b172da155fe4925362703fedc93ef", [["Off to ITASCA!", "NIBBIN's packed"], ["lunch in her", "cheeks."], ["One for each of", "us, I hope."]]],
@@ -2310,13 +2353,13 @@
       "MN_GYM_3_TRAINER_2WonText": ["0cde0c7bf986a9a02411dd2b8a1766637b38f654d007ef031c1f032a83003b16", [["JOSSA: Easy there!", "Save some juice!"]]],
       "MN_GYM_3_TRAINER_2AfterText": ["22a7c3c606819a9cc7b27034302e76ff28b8116966bb9c8a943fea3cd1738b66", [["JOSSA: EAST opens", "a way to the door."], ["Both ON open the", "north bridge."]]],
       "MN_GYM_3_TRAINER_2AfterVisit0Text": ["954b1fb0d0219a94b542c2bf33245fb766a4dd6148d754cb6673f9c37d508be6", [["JOSSA: My PIPULSE", "sleeps by my bed."], ["Best night light", "I ever had!"]]],
-      "MnMinneapolisGymLeaderSeenText": ["83405cfcaee029685a5357d19f3489bc306130a1574a8f942bcd5bd2dff13278", [["AVRIN: I'm the GYM", "LEADER here."], ["Hear that hum?", "That's my team!"], ["PIPULSE, turn it", "up!"]]],
+      "MnMinneapolisGymLeaderSeenText": ["83405cfcaee029685a5357d19f3489bc306130a1574a8f942bcd5bd2dff13278", [["AVRIN: Hear that?", "No alarm."], ["It's the first", "time all day I can"], ["hear PIPULSE hum."], ["Ready, partner?", "Light it up!"]]],
       "MnMinneapolisGymLeaderWonText": ["950f025decd2a83fd32c10cba91315453b1016f331845934d0c0968bbd6eb04c", [["AVRIN: We gave it", "every last volt!"]]],
       "MnMinneapolisGymLeaderLostText": ["925e27d4bbcd95de496a0457cce3b86cb673ff16700e1ff19313f0f5ed8b5ffe", [["AVRIN: Try hitting", "through LIGHT"], ["SCREEN with a", "physical move."]]],
       "MnMinneapolisGymLeaderGiftText": ["d689837826726dafc9529998b88118c2f689663c100abb8e91b66411073bea6e", [["AVRIN: You won the", "CURRENT BADGE!"], ["Here's my TM for", "THUNDERPUNCH."], ["Show the badge to", "the mill foreman"], ["at home south of", "here for STRENGTH."]]],
       "MnMinneapolisGymLeaderFullText": ["20d8f663b4b84af6f450147136833bbd30e9c340672b83deef1fe59874e0389c", [["AVRIN: The CURRENT", "BADGE is yours!"], ["Clear a TM slot", "for THUNDERPUNCH."]]],
       "MnBadgeAvrinDispatchText": ["fd97aa9fea7930af54b552b503048515f4ad56827d32eb004a2b87c257ce2d78", [["AVRIN: TEAM ICE", "took ELLIS!"], ["Find him at RAIL", "DISPATCH."], ["It's west of here.", "Hurry!"]]],
-      "MnBadgeAvrinMinaText": ["b7b0c9433816eddd2733806ff72e9ab54600e994d1008b0e3d69de29474e140b", [["AVRIN: That sketch", "matches a pump"], ["at UNION DEPOT in", "ST PAUL."], ["Show the courier.", "Then talk to MINA"], ["beside him."]]],
+      "MnBadgeAvrinMinaText": ["b7b0c9433816eddd2733806ff72e9ab54600e994d1008b0e3d69de29474e140b", [["AVRIN: ELLIS says", "the train crossed."], ["Take ROUTE 4 east", "to ST PAUL."], ["At UNION DEPOT,", "show the courier"], ["that split O. MINA", "works beside him."]]],
       "MnMinneapolisGymLeaderAfterText": ["6b15229e6957a47f03f18239cc290707a19d430383b3e07cdcdf1435398e9624", [["AVRIN: Need the", "sketch? Ask ELLIS"], ["at home south of", "RAIL DISPATCH."], ["Show the courier", "at UNION DEPOT in"], ["ST PAUL. MINA's", "right beside him."]]],
       "MnSurveyAvrinSketchText": ["d79fbab7abaffdde76d7b45400f53afb75836c51c2d9a77128e40f33cddc079c", [["AVRIN: Ask ELLIS", "about the ring."], ["He lives south of", "RAIL DISPATCH."]]],
       "MnMinneapolisGymRematchOfferText": ["adf9a5599c07c5d46be1f9a03d6832e2bf64178830a595cc5af100d64cd9350d", [["AVRIN: Ready for", "another round?"], ["Five partners.", "LV 55-57. Game?"]]],
@@ -2367,13 +2410,13 @@
       "MnNICEEllisObjectsText": ["aca9979d3b31ece203fcb46262089216035e9c8898311c648f2f67a4c890733b", [["ELLIS: I'm the", "dispatcher!"], ["A bad pump seal", "flooded the mine!"], ["This pump has that", "same seal."], ["I tried to stop", "the train!"]]],
       "MnSurveyEarlyLineText": ["347bf07443977bfd087055db887a59d063ad67300aa620fab746af7da098f2b2", [["ELLIS: I'm the", "dispatcher!"], ["A miner called. A", "pump seal split!"], ["There's another on", "that train!"], ["Same bad seal!"]]],
       "MnNICECaptainAnswerText": ["66f66693078cad036488f0fc3b73d8a44684b1ec315bbc6b8fb7efce48f32020", [["VOSS: No permit."], ["ELLIS: That's my", "permit!"], ["VOSS slips it into", "his pocket."], ["VOSS: No permit."]]],
-      "MnNICEReedAcceptText": ["91c13a1cb6726ca191911f7e73e1dab1d95af790241e705fe37cf2e2dfe59b3f", [["REED: So I keep", "him locked up..."], ["And you pay me by", "the hour?"], ["Deal!"]]],
+      "MnNICEReedAcceptText": ["91c13a1cb6726ca191911f7e73e1dab1d95af790241e705fe37cf2e2dfe59b3f", [["REED: So I lock", "him up for you."], ["Do I get a spot", "on your crew?"], ["VOSS: And the kit."], ["REED: Deal!"]]],
       "MnNICECaptainBadgeText": ["8d301873eccbd9d7c2bbef5921e2db2546343e702df53c6f0a16eade10b49e1f", [["VOSS pins a POLICE", "badge on REED."], ["VOSS: Welcome to", "TEAM ICE."], ["Guard CELL LOCK on", "the RELAY floor."], ["DIRECTOR HALE pays", "when we ship it."]]],
-      "MnNICEReedPlayerText": ["fd9c080221b98b242fb8542c38b835e96ee918f422af4ae07a668fec1c6c0ecf", [["REED: Still doing", "errands for free?"], ["One night in that", "cell for him..."], ["A stronger team", "for me!"]]],
-      "MnSurveyLateReedText": ["8c3c6204844061930cb18423f1887a5d2cf585892d84bb34ea93f154a4a62ed0", [["REED: Double pay!"], ["One more shift and", "I'll buy a team"], ["you can't touch."]]],
+      "MnNICEReedPlayerText": ["fd9c080221b98b242fb8542c38b835e96ee918f422af4ae07a668fec1c6c0ecf", [["REED: Look at all", "these POTIONS!"], ["And a whole row", "of new BALLS!"], ["All for keeping", "one man in a cell!"], ["Still running", "errands for free?"]]],
+      "MnSurveyLateReedText": ["8c3c6204844061930cb18423f1887a5d2cf585892d84bb34ea93f154a4a62ed0", [["REED: Double pay!", "I'll buy a team"], ["that can take", "yours apart."]]],
       "MnNICEEllisCallText": ["36c3262c6c7c653ed02558af3ab8c61f91ce25d671b8d57540d6b66070f5fcc7", [["ELLIS: Please! I", "need that phone!"], ["REED took the NW", "stairs to CARGO."], ["The breaker there", "opens the stairs"], ["to OPERATIONS."]]],
       "MnMPICEWonText": ["c3288e5f601a594b8c5a6a53c2358ac7df3e6f8fdbc11c1579f9c386fd1083e3", [["A whistle blows."], ["VOSS: Right on", "time."]]],
-      "MnMPICESeenText": ["000356a6f3103ffa72fa5fd5a5d44fcb4332c2aa96924bdd76f15f088761c45a", [["VOSS: A PRAIRIE", "BADGE. All right."], ["Outside, the crowd", "chants..."], ["ICE OUT OF", "MINNEAPOLIS!"], ["VOSS: A battle", "will give them"], ["time to load the", "train."]]],
+      "MnMPICESeenText": ["000356a6f3103ffa72fa5fd5a5d44fcb4332c2aa96924bdd76f15f088761c45a", [["VOSS: Hear that", "bridge bell?"], ["I cut the signal.", "Our freight has"], ["the whole track."], ["Go on. Battle me.", "My men are loading"], ["the pump as we", "speak."]]],
       "MnMPICEAfterVisit1Text": ["6427148180dec74df0912eb1128816d3079861ec5474b2eb1cf267dbe5f1e601", [["VOSS crosses out a", "name."], ["VOSS: ELLIS?"], ["We never held him."]]],
       "MnMPICEAfterText": ["2c86871ff6c671ad1dc0d9594827f44dd363d256369e8142169f1fef1f9f0d1e", [["VOSS: Sign here."], ["I SAW THE MAN", "LEAVE FREELY."], ["You hear tapping", "from the cell."]]],
       "MnMPICELostText": ["1932cbebc1e9f77083b1d0c251a7ec6c954238701134b7d5922df10b3259c12e", [["VOSS: Get out."], ["I'll add your name", "to the list."]]],
@@ -2384,7 +2427,7 @@
       "MnMPCellReadyText": ["facc476b5c28b0f36597800cbc8c11b14ae0b32bb1996cbf8d015ca2e33327bf", [["ELLIS: Hear that?", "No hum!"], ["Lift the latch", "while I push?"]]],
       "MnMPCellDeclinedText": ["3d1e0e671c74ad466f621308d091667cdf61308332ff56473c97c9fe2a06e9be", [["ELLIS: I'll wait", "for your signal."]]],
       "MnMPCellReleaseText": ["d0da1c0d458df1cfe92ca2f0c2528d0b987e3b2cf51dd9da644ba7ad55a11c4e", [["ELLIS: My knees..."], ["I asked VOSS for a", "medic hours ago."], ["Please... Help me", "to the phone."]]],
-      "MnFlowEllisAtDeskText": ["26c3cfefd87092a14f49d5f60c029c2bcddc5bf4b5baf3f72d8fef88115d1128", [["ELLIS: Yard? Hold", "that pump!"], ["...It left?"], ["Next stop, UNION", "DEPOT in ST PAUL."], ["The O in DEEP BORE", "is split. See?"], ["I drew it here.", "Show the courier."], ["He needs proof!"]]],
+      "MnFlowEllisAtDeskText": ["26c3cfefd87092a14f49d5f60c029c2bcddc5bf4b5baf3f72d8fef88115d1128", [["ELLIS: I'm back!", "East bridge..."], ["Two bells sound.", "The light's green!"], ["ELLIS: ROUTE 4 is", "clear. The pump"], ["got through first."], ["See that split O", "in DEEP BORE?"], ["Take my sketch to", "the courier at"], ["UNION DEPOT in", "ST PAUL."]]],
       "MnSurveyLateSketchText": ["79afae4fe85076d0d3ecd5b99cc097dca4e8c131712e28307ba54746b9f16a75", [["ELLIS: Yard? The", "crew's safe?"], ["...Good. Hold the", "next pump!"], ["The O in DEEP BORE", "is split. See?"], ["I drew it here.", "Show the courier"], ["at UNION DEPOT in", "ST PAUL."]]],
       "MnMPCellAlreadyText": ["d5a0676e4ed94b2ad0a999a277cad441f30a10e7eb7f48c3646cbf05cef6fc95", [["The cell is empty.", "A chair sits by"], ["the phone."]]],
       "MnMPDispatchDoneText": ["f7c1a312866bd1dff0a70f823062fe005c068bd63d21a701478e91a03226c6ae", [["DEEP BORE."], ["The crack runs", "through the O,"], ["just like the one", "on your sketch."]]],
@@ -2452,11 +2495,11 @@
       "MnIceEvidenceTransferText": ["cfbd007cea7beb73c2af74a27f927e35c8357e87defb6ac753beb9366daab770", [["A tag on the bars."], ["TESS", "Asked for ELLIS."], ["Hold for transfer."], ["No calls. - VOSS"]]]
     },
     "MnIceRelayFloor": {
-      "MnNICEReedSeenText": ["8ceae6ebfe0f17ca25cabc639833f09e3072deefee9ba33adf08171f8312e861", [["REED: Hear that?"], ["Tap, tap... TAP!"], ["That's ELLIS on", "the intercom."], ["He thinks I'm here", "to let him out!"], ["VOSS pays me by", "the hour."], ["Take your time!"]]],
+      "MnNICEReedSeenText": ["8ceae6ebfe0f17ca25cabc639833f09e3072deefee9ba33adf08171f8312e861", [["REED: Tap, tap...", "TAP!"], ["Hear ELLIS on the", "intercom?"], ["He thinks I went", "to get the key!"], ["VOSS pays by the", "hour. Let him tap."]]],
       "MnNICEReedWonText": ["41952712ac2435dcd87dece1c7b4a08f8852825df6aff521898e015226794324", [["REED: My pay slip!"], ["Keep your hands", "off it!"]]],
       "MnNICEReedAfterText": ["f75d2faadc3961186576141a3367a17cb25f1ab07316423a72f1ef2b48ceb873", [["REED: Touch that", "switch and you're"], ["next in line for a", "cell!"]]],
       "MnNICEHoldingText": ["b094461af7764ab6fcd238e25722a62a2eeb796b03438c6abcab85da4aadf1d7", [["CELL LOCK"], ["Cut power to the", "dispatch cell?"]]],
-      "MnNICEHoldingDoneText": ["7f3a900861199b02524edfa29fca6223d87e01f45a3949500495aecee6c5ecd2", [["The light dies."], ["REED: VOSS can", "keep his badge!"], ["TEAM LODE pays", "more!"], ["The intercom", "crackles."], ["ELLIS: The bolt's", "free!"], ["Try the west latch", "on my cell!"]]],
+      "MnNICEHoldingDoneText": ["7f3a900861199b02524edfa29fca6223d87e01f45a3949500495aecee6c5ecd2", [["The light dies."], ["REED: VOSS can", "keep his badge!"], ["HALE pays more to", "guard a pump at"], ["UNION DEPOT in", "ST PAUL!"], ["The intercom", "crackles."], ["ELLIS: The bolt's", "free! Try the west"], ["latch on my cell!"]]],
       "MnNICEHoldingAfterText": ["00eef604ed318d094160c36e06fdd96e174bed3606ddcd45df54807a50db0fea", [["CELL LOCK", "OFF"], ["The latch is on", "the west side of"], ["the cell in RAIL", "DISPATCH."]]],
       "MN_ICE_RELAY_GUARDWonText": ["476c8100078a4323484f83b6113f7922b9e45edc876d9df7341319e108b36352", [["ICE: It still", "rings."], ["How do I tape over", "a bell?"]]],
       "MN_ICE_RELAY_GUARDLostText": ["bd9bb02453a7c46c6962812de9c4907421703f73713bea0155a1fd186f0c5991", [["ICE: Got a call to", "ignore. Move!"]]],

@@ -72,7 +72,7 @@ fn boundary_intake_radio_controls_escape_and_return() {
             "EVENT_MN_LIGHTHOUSE_SIGNAL",
             "EVENT_MN_SURVEY_CHIEF_DEFEATED",
         ],
-        8,
+        7,
     );
     // The closed shutter blocks the stair. Only the radio has a read event.
     assert_eq!(block(&c, 6, 4), 0x0b);
@@ -132,6 +132,8 @@ fn boundary_intake_radio_controls_escape_and_return() {
     }
     operate(&mut c, &r, (13, 12), BYPASS);
     page(&mut c, "MnVerdigrimBypassDoneText");
+    c = super::super::minneapolis::capture(c, "CRYSTAL_RESCUE_CAPTURE", "clean-water")
+        .expect("intake release");
     at(&mut c, INTAKE, (19, 11));
     assert!(event(&c, BYPASS));
     page(&mut c, "MnArcIntakeOpenText");

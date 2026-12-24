@@ -465,6 +465,8 @@ pub mod lakelight;
 pub mod lakecountry_lessons;
 mod northstar_species;
 mod northstar_trades;
+mod rescue_routes;
+mod voyageurs_start;
 pub use lakelight::LAKELIGHT_MOVES;
 mod minnesota_clinic_recovery;
 mod minnesota_cues;

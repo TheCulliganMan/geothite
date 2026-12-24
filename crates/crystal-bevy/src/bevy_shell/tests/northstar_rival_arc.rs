@@ -247,6 +247,14 @@ fn rival_arc_depot_win_does_not_accept_minas_request_three_starters() {
         choice(&mut c, true);
         page(&mut c, "MnNSTPMinaQuestText");
         assert!(!event(&c, "EVENT_MN_DEEP_BORE_MANIFEST_READ"));
+        if r.data().maps["MnStPaulUnionDepot"].scripts.contains_key("MnBlueRollAsk") {
+            // Accepting the date never decides whether to publish the names.
+            page(&mut c, "MnBlueRollAskText");
+            assert!(event(&c, "EVENT_MN_DEEP_BORE_MANIFEST_READ"));
+            assert!(!event(&c, "EVENT_MN_ROLL_DECIDED"));
+            choice(&mut c, false);
+            page(&mut c, "MnBlueNumbersText");
+        }
         finish(&mut c);
         assert!(event(&c, "EVENT_MN_DEEP_BORE_MANIFEST_READ"));
         let _ = save(&mut c, &root, &r, &format!("arc-depot-complete-{starter}"));
@@ -269,6 +277,11 @@ fn rival_arc_stcloud_both_lanes_refusal_worker_movement_and_continue() {
                 break;
             }
         }
+        page(&mut c, "MnArcSCBeforeText");
+        if x == 24 {
+            c = super::minneapolis::capture(c, "CRYSTAL_RESCUE_CAPTURE", "reed-station")
+                .expect("station arrival");
+        }
         choice(&mut c, false);
         finish(&mut c);
         assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
@@ -276,6 +289,11 @@ fn rival_arc_stcloud_both_lanes_refusal_worker_movement_and_continue() {
         press(&mut c, GameButton::Up);
         press(&mut c, GameButton::Up);
         choice(&mut c, true);
+        page(&mut c, "MnArcSCStandText");
+        if x == 24 {
+            c = super::minneapolis::capture(c, "CRYSTAL_RESCUE_CAPTURE", "sera-stands")
+                .expect("Sera and Reed");
+        }
         page(&mut c, "MnArcSCReleasedText");
         assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
         finish(&mut c);
@@ -296,7 +314,11 @@ fn rival_arc_stcloud_both_lanes_refusal_worker_movement_and_continue() {
             .overworld()
             .object_runtime_tile_by_id("MN_ARC_SC_SERA")
             .expect("Sera remains in town");
-        assert_eq!((sera.x, sera.y), (24, 9));
+        // The station window is east of the original encounter. Her radio
+        // exchange runs during the rescue and must not replay on Continue.
+        assert_eq!((sera.x, sera.y), (38, 6));
+        assert!(event(&c, "EVENT_MN_SERA_RADIO_REPORTED"));
+        walk(&mut c, &r, (38, 7));
         assert!(
             c.snapshot()
                 .expect("Sera visible after Continue")
@@ -304,9 +326,8 @@ fn rival_arc_stcloud_both_lanes_refusal_worker_movement_and_continue() {
                 .iter()
                 .any(|o| o.object_identifier.as_deref() == Some("MN_ARC_SC_SERA"))
         );
-        walk(&mut c, &r, (24, 8));
-        talk(&mut c, GameButton::Down);
-        page(&mut c, "MnArcSCAfterText");
+        talk(&mut c, GameButton::Up);
+        page(&mut c, "MnRefineSeraWaitingText");
         finish(&mut c);
     }
 }

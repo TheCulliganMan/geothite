@@ -156,48 +156,28 @@ fn public_roads_keep_the_initial_partner_safeguard() {
         .data()
         .map_module("MnWinona")
         .expect("current hometown");
-    let gate = map
-        .objects
-        .iter()
-        .find(|o| o.script == "MnWTrailCheck")
-        .expect("retained partner safeguard");
-    let (x, y) = (
-        i16::try_from(gate.x).expect("x"),
-        i16::try_from(gate.y).expect("y"),
-    );
-    // Begin one tile inside the interception plane, then actually walk onto
-    // it. Starting on the plane and walking into the actor never enters a
-    // coordinate event, irrespective of the party condition.
-    let (_, _, mut c) = partyless_fixture("MnWinona", (x + 2, y));
-    assert!(
-        c.shell
-            .shell
-            .session()
-            .state()
-            .storage
-            .party
-            .pokemon
+    for name in ["MnWTrailWardenNorth", "MnWTrailWardenSouth"] {
+        let gate = map
+            .events
+            .coord_events
             .iter()
-            .all(Option::is_none),
-        "initial safeguard fixture must be partyless"
-    );
-    for _ in 0..4 {
-        if c.snapshot().expect("partner gate").ui.text_window_open {
-            break;
+            .find(|e| e.script_name == name)
+            .expect("warden approach");
+        // Approach the actual step trigger from the town side.
+        let from = (gate.x as i16 + 1, gate.y as i16);
+        let (_, _, mut c) = partyless_fixture("MnWinona", from);
+        assert!(c.snapshot().expect("empty party").party.slots.is_empty());
+        for _ in 0..4 {
+            if c.snapshot().expect("partner gate").ui.text_window_open {
+                break;
+            }
+            press(&mut c, GameButton::Left);
         }
-        press(&mut c, GameButton::Left);
+        assert!(c.snapshot().expect("partner guidance").ui.text_window_open);
+        finish(&mut c);
+        at(&mut c, "MnWinona", from);
+        assert!(!super::northstar_ice_lair::event(&c, "EVENT_MN_STARTER_RECEIVED"));
     }
-    assert!(c.snapshot().expect("partner guidance").ui.text_window_open);
-    assert!(c.snapshot().expect("stopped before road").overworld.tile.x > x);
-    assert!(
-        !c.shell
-            .shell
-            .session()
-            .state()
-            .flags
-            .is_event_flag_set("EVENT_MN_STARTER_RECEIVED")
-            .expect("starter flag")
-    );
 }
 
 #[test]
