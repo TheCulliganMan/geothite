@@ -6,14 +6,14 @@
   "content": "e2615e4cb2c9645031129f28627afe0b1ea2a4d501b29f696797e854e5af7f6a",
   "previousVersion": 2026122007,
   "desktop": {
-    "version": 2026122304,
+    "version": 2026122305,
     "raw": "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
     "checksums": "041bd6bef38976d7c5e4b0a28417b32f18feef09a5c849ad42201bfa307cad38",
-    "previousVersion": 2026122303,
-    "previousWindowsClient": "69d20fd0d37c28654060a99f0742bf598d0a6cb53d0c976e3016e2f46b304cb2",
-    "previousPack": "0551402e233a6e4ceeb2851395b7ee40c3a519395c99f7c6c1cf197e6d4b92b0",
-    "previousRelease": "northstar-streets-2d-2026122303-2af5839a",
-    "previousChecksums": "6070a871d42e7806a20dcbe354e727091aac263df883dd4cb9c3f391ba913d32"
+    "previousVersion": 2026122304,
+    "previousWindowsClient": "e942b05acb458c1f97ac01f5132bd0f3ddd947e08d493eb0075666e1132bbc1b",
+    "previousPack": "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
+    "previousRelease": "northstar-shores-2d-2026122304-6e807a66",
+    "previousChecksums": "041bd6bef38976d7c5e4b0a28417b32f18feef09a5c849ad42201bfa307cad38"
   },
-  "rendererSha256": "7586b525adf02b6f9be91bec039d089bfda707f83bf9d59da7f9db705be6525b"
+  "rendererSha256": "9599487af90b82033c563b7873b6bc9ac5108e9732d208bc722e9016a2c2c70a"
 }
