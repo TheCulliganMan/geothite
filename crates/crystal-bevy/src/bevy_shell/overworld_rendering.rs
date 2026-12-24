@@ -560,7 +560,8 @@ fn field_warp_prompt_label(warp: &crate::core::map::WarpEvent) -> String {
 /// full-screen surface. The presenter is retired only after these states
 /// close and the complete overworld replacement has been staged.
 fn retained_field_fullscreen_active(runtime_shell: &BevyRuntimeShell) -> bool {
-    runtime_shell
+    npc_trade::active(runtime_shell)
+        || runtime_shell
         .visible_bug_contest_replacement
         .as_ref()
         .is_some_and(|replacement| {

@@ -992,6 +992,24 @@ pub struct NpcTradeRule {
     pub gender_requirement: String,
 }
 
+impl NpcTradeRule {
+    /// Whether a selected partner meets this trade's species and gender requirements.
+    /// Eggs cannot be offered, even if their future species matches.
+    pub fn accepts(&self, pokemon: &Pokemon) -> bool {
+        use crystal_core::systems::special_routines::pokemon_gender_code;
+
+        if pokemon.is_egg || pokemon.species.id != self.requested_species {
+            return false;
+        }
+        match self.gender_requirement.as_str() {
+            "TRADE_GENDER_EITHER" => true,
+            "TRADE_GENDER_FEMALE" => pokemon_gender_code(pokemon) == Some(true),
+            "TRADE_GENDER_MALE" => pokemon_gender_code(pokemon) == Some(false),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct SpecialRoutineRule {}

@@ -3241,7 +3241,11 @@ fn open_visible_script_party_selection_for_command(
         let rule = snapshot.special.npc_trades.get(trade_id).with_context(|| {
             format!("NPC trade {trade_id} is missing from the runtime snapshot")
         })?;
-        runtime_shell.pc_notice = Some(visible_npc_trade_intro_text(rule));
+        runtime_shell.pc_notice = Some(if minnesota_map_active(&snapshot) {
+            npc_trade::offer(rule)
+        } else {
+            visible_npc_trade_intro_text(rule)
+        });
         runtime_shell.pc_confirmation = Some(VisiblePcConfirmation::NpcTrade(pending));
         runtime_shell.yes_no_cursor = Some(MenuCursor {
             surface_id: "pc:confirmation".to_string(),

@@ -5425,6 +5425,22 @@ fn render_playfield(
     let Ok(current_snapshot) = cached_runtime_snapshot(&mut runtime_shell) else {
         return;
     };
+    if npc_trade::active(&runtime_shell) {
+        // One retained, opaque LCD owns the offer, party, consent and movie.
+        // Keep the field intact underneath it and retire the NPC's text once.
+        for entity in scene_dialogs.iter().chain(field_commands.iter()).chain(prompts.iter()) {
+            queue_existing_entity_despawn(&mut commands, &mut queued_despawns, entity);
+        }
+        if let Err(error) = npc_trade::render(
+            &mut commands, &runtime_shell, &current_snapshot, &mut tileset_art, &mut images,
+        ) {
+            record_visible_render_error(&mut commands, &mut runtime_shell, error);
+        }
+        rendered.snapshot_revision = Some(runtime_shell.snapshot_revision);
+        rendered.world_key = None;
+        rendered.dialog_key = None;
+        return;
+    }
     let scripted_movement_snapshot = runtime_shell
         .visible_script_movement_scene
         .clone()
