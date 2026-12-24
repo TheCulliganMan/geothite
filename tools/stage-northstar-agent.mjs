@@ -333,7 +333,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     }
     if(v.generatedRoom && !members.some(r=>r.actors||r.dialogue)) notes.push('No actors or dialogue. Check this room’s purpose, landmarks and return path.');
     if(notes.length) risk.push({id,notes,url:summary.url});
-    const nearby=neighbors.filter(n=>!roomViews.has(n.id)||n.id===itascaGate);
+    const nearby=neighbors.filter(n=>!roomViews.has(n.id)||n.id===itascaGate||n.id==='room-mngrandmaraisshoregate');
     const review={kind:'map',...summary,subtitle,route:v.route,chapters:chapterOf(id),width,height,landmarks,capture,
       firstVisit:{badges:state.badges,excluded,optional:groups[chapterOf(id)[0]-1]?.optional||false,
         scope:'On foot from the specified arrival. Fresh local defeat flags, single-ready party, fixed actors. No global access assertion.'},

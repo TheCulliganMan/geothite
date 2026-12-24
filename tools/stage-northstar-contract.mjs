@@ -9,6 +9,7 @@ export const agentInstructions = `# Northstar world guide
 - [Quest evidence](/guide/v1/quests.json) lists inclusive key ranges for item-CANOE, ENGINE_FOGBADGE and other checks or effects. Read every matching range.
 - [Route 1](/guide/v1/maps/route-1.json) includes practice outcomes and links to walking paths, NPCs, trainer teams and native images.
 - [Route 14](/guide/v1/maps/route-14.json) reaches [Lake Itasca](/guide/v1/maps/lake-itasca.json) through the [Itasca Gatehouse](/guide/v1/maps/room-mnitascagatehouse.json). Follow the lake's west trail to [Route 19](/guide/v1/maps/route-19.json).
+- [Devil’s Kettle](/guide/v1/maps/devils-kettle.json) is a side trip from [Cedar Approach](/guide/v1/maps/marais-cedar-approach.json), west of the [Shore Gate](/guide/v1/maps/room-mngrandmaraisshoregate.json). Follow the walk triggers at the north end of the stone steps.
 - [Canoe Shop](/guide/v1/rooms/MnStPaulAnglerHouse.json) links actors, ordered script steps, dialogue and exits.
 - [Amy on Route 2](/guide/v1/trainers/MN_R02_T03.json) links initial sight, first battle, Field Line tiers and the actor's room. Compare individual bypasses in [Route 2 paths](/guide/v1/paths/route-2.json).
 - [Interactive Guide](/#maps) uses the same map IDs. Guide links are for browsers. Fetch JSON URLs for evidence.
@@ -65,6 +66,7 @@ export const contract={
     roomCollections:['npcs','dialogue','events','triggers','encounters','entries','exits']
   },
   'x-evidence':{
+    trails:'A walk exit is a fixed transfer owned by a walk-over script. Its id links to the trigger at that tile. The return anchor is a landing point. Walking the trail and starting a local encounter have separate requirements.',
     trades:'Search for trader or either species. A trader NPC and its Pokemon trade step share the trade ID. The player hands over playerGives and gets playerReceives. The Guide cannot see whether the save has used the offer.',
     actors:'Each renders[period].actors URL is a transparent overlay matching terrain dimensions. NPC and trainer appearance[period] gives native visibility, facing, view coordinates and bounds [left,top,width,height] in pixels. Frames by direction are atlas crops in the same format. Hidden previews are inspector-only. Static directions have one crop. Timed opponent entrance uses entrance.url and cell, then the regular portrait for withdrawal and result. Clip x arrays to width at tickMs per sample.',
     identity:'Require api 1 and equal release objects. Each URL is relative to the site origin. Follow the listed page URLs OR the first page and next to null. Ranges are inclusive ASCII order. Use IDs for joins, not page numbers.',

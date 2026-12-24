@@ -2137,19 +2137,13 @@
         "file": "devils-kettle-day.png",
         "sha256": "3a6e0019410dfae2721184bc841e5831c95483fc9a7f9d5a87a6b6027126587b"
       },
-      "exits": [
-        {
-          "dir": "path",
-          "to": "marais-cedar-approach",
-          "x": 28,
-          "y": 32
-        }
-      ],
+      "exits": [],
       "group": "Trails and waterways",
       "height": 36,
       "id": "devils-kettle",
       "landmarks": [],
       "name": "Devil’s Kettle",
+      "note": "Follow the trail south to the stone steps in the southeast. Walk west across either row to return to Cedar Approach.",
       "night": {
         "file": "devils-kettle-night.png",
         "sha256": "830a02eac6ae0d4fadd49d75bd157a0c904a38e8f5efeb6f6ec0c44e897f2309"
@@ -2825,19 +2819,20 @@
           "to": "grand-marais",
           "x": 26,
           "y": 23
-        },
-        {
-          "dir": "path",
-          "to": "devils-kettle",
-          "x": 12,
-          "y": 8
         }
       ],
       "group": "Trails and waterways",
       "height": 24,
       "id": "marais-cedar-approach",
-      "landmarks": [],
+      "landmarks": [
+        {
+          "name": "Devil’s Kettle steps",
+          "x": 12,
+          "y": 9
+        }
+      ],
       "name": "Marais Cedar Approach",
+      "note": "From Grand Marais, cross the Shore Gate to the west. Climb the stone steps north for Devil’s Kettle or continue west to Route 12.",
       "night": {
         "file": "marais-cedar-approach-night.png",
         "sha256": "bd1cdc9ad21e41fe34e676d3afc4b73af00290ed005335b44876c241aae42137"
@@ -2846,13 +2841,13 @@
         {
           "height": 24,
           "map": "MnMaraisCedarApproach",
-          "width": 40,
+          "width": 50,
           "x": 0,
           "y": 0
         }
       ],
       "url": "/explorer/#map=marais-cedar-approach",
-      "width": 40
+      "width": 50
     },
     {
       "build": "50567f1e0ef0",

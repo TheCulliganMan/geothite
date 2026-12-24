@@ -100,23 +100,7 @@ impl GameDataSet {
         disconnect(road, FAIR_MAP);
 
         for name in [CITY, FAIR_MAP, ROAD] {
-            let room = self.maps.get_mut(name).context("fair gate map")?;
-            for (index, row) in room.map_event_section_commands.iter_mut().enumerate() {
-                row.command_index = index;
-            }
-            let attributes = &room.attributes;
-            self.map_attributes.insert(name.to_owned(), attributes.clone());
-            crate::insert_compiled_map_split_payloads(
-                &mut self.map_scripts,
-                &mut self.npcs,
-                name,
-                attributes.map_scripts_label.as_deref().context("gate scripts")?,
-                attributes.map_events_label.as_deref().context("gate events")?,
-                room,
-            )?;
-            let bytes = room.blocks.iter().copied().map(u8::try_from).collect::<Result<Vec<_>, _>>()?;
-            let label = attributes.blocks_label.as_ref().context("gate blocks")?;
-            self.map_blocks.insert(label.clone(), crate::encode_base64_bytes(&bytes));
+            self.publish_approach(name)?;
         }
         self.apply_minnesota_dialogue(include_bytes!(concat!(env!("OUT_DIR"), "/fair_gate.json")))
     }

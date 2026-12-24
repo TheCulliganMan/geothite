@@ -14,6 +14,7 @@ use super::winona::{at, load, press, travel};
 
 const MAP: &str = "MnDevilsKettle";
 const OUTSIDE: &str = "MnMaraisCedarApproach";
+const LANDING: (i16, i16) = (12, 5);
 const ACTOR: &str = "MN_DEVILS_KETTLURK";
 const CAUGHT: &str = "EVENT_MN_DEVILS_KETTLE_CAUGHT";
 
@@ -135,9 +136,9 @@ fn setup_party(
     (root, runtime, c)
 }
 
-fn enter(c: &mut VisibleShellController, runtime: &CrystalRuntime) {
-    walk(c, runtime, (14, 8));
-    travel(c, GameButton::Left, MAP, (30, 32));
+pub(super) fn enter(c: &mut VisibleShellController, runtime: &CrystalRuntime) {
+    walk(c, runtime, LANDING);
+    travel(c, GameButton::Up, MAP, (30, 32));
     // Ascend past the exit landing before planning the walk into the valley.
     // A floor-only shortest path otherwise walks left over that active exit.
     travel(c, GameButton::Up, MAP, (30, 30));
@@ -155,7 +156,7 @@ fn visible(c: &mut VisibleShellController) -> bool {
 fn leave(c: &mut VisibleShellController, runtime: &CrystalRuntime) {
     walk(c, runtime, (30, 31));
     travel(c, GameButton::Down, MAP, (30, 32));
-    travel(c, GameButton::Left, OUTSIDE, (14, 9));
+    travel(c, GameButton::Left, OUTSIDE, LANDING);
 }
 
 fn ask(c: &mut VisibleShellController, yes: bool) {
@@ -178,6 +179,44 @@ fn battle(c: &mut VisibleShellController) {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Cedar trail stairs"]
+fn devils_kettle_controller_walks_both_stair_lanes_and_returns_after_continue() {
+    for (column, row, restored) in [(12, 32, false), (13, 33, true)] {
+        let (root, runtime, mut c) = setup(restored, restored);
+        // Walk from the former return point. Neither old trigger may whisk
+        // the player past the stairs, including when resuming on that tile.
+        travel(&mut c, GameButton::Left, OUTSIDE, (column, 9));
+        travel(&mut c, GameButton::Up, OUTSIDE, (column, 8));
+        c = continue_save(root.clone(), runtime.clone(), &mut c);
+        for y in (5..=7).rev() {
+            travel(&mut c, GameButton::Up, OUTSIDE, (column, y));
+        }
+        travel(&mut c, GameButton::Up, MAP, (30, 32));
+        let world = c.shell.shell.session().overworld();
+        let kettlurk = world
+            .objects
+            .iter()
+            .find(|object| object.object_identifier.as_deref() == Some(ACTOR))
+            .expect("Kettlurk map event");
+        assert_eq!(world.is_object_visible(kettlurk), restored);
+
+        // Both returns must be approachable from the east. The lower
+        // approach used to be blocked by a rock at (29, 33).
+        if row == 33 {
+            travel(&mut c, GameButton::Down, MAP, (30, row));
+        }
+        travel(&mut c, GameButton::Left, MAP, (29, row));
+        travel(&mut c, GameButton::Left, OUTSIDE, LANDING);
+        c = continue_save(root, runtime, &mut c);
+        at(&mut c, OUTSIDE, LANDING);
+        travel(&mut c, GameButton::Down, OUTSIDE, (12, 9));
+        assert_eq!(event(&c, "EVENT_MN_KETTLURK_RELEASED"), restored);
+        assert_eq!(event(&c, "EVENT_MN_SURVEY_RESTORED"), restored);
+        assert!(!event(&c, CAUGHT));
+    }
+}
+
+#[test]
 #[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the Devil's Kettle branch"]
 fn devils_kettle_controller_stairs_both_story_requirements_and_continue() {
     for (released, restored) in [(false, false), (true, false), (false, true), (true, true)] {
@@ -189,7 +228,7 @@ fn devils_kettle_controller_stairs_both_story_requirements_and_continue() {
         c = continue_save(root, runtime.clone(), &mut c);
         assert_eq!(visible(&mut c), released && restored);
         leave(&mut c, &runtime);
-        at(&mut c, OUTSIDE, (14, 9));
+        at(&mut c, OUTSIDE, LANDING);
     }
 }
 

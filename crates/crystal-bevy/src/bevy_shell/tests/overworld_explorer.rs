@@ -284,6 +284,9 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         if id == "room-mnitascagatehouse" {
             view["note"] = json!("Walk west through either lane to Lake Itasca or east to Route 14 and Bemidji.");
         }
+        if id == "room-mngrandmaraisshoregate" {
+            view["note"] = json!("Walk west for the Devil’s Kettle steps and Route 12. The east door leads back toward Grand Marais.");
+        }
         // Gate 5 has two distinct arrival squares. Publish the same numbered
         // warp targets the engine uses, so each pin focuses its own landing.
         let fair_gate = match id.as_str() {
@@ -356,13 +359,16 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 };
                 if *to==id { continue; }
                 let mut door = json!({"dir":"gate","to":to,"x":x+u64::from(warp.x),"y":y+u64::from(warp.y),"generatedWarp":true});
-                match guide_catalog::itasca_warp(data, room, warp)? {
+                match guide_catalog::guide_warp(data, room, warp)? {
                     guide_catalog::GateWarp::Other => {}
                     guide_catalog::GateWarp::ArrivalOnly => continue,
-                    guide_catalog::GateWarp::Exit { direction, landing } => {
+                    guide_catalog::GateWarp::Exit { direction, landing, walk_trigger } => {
                         door["dir"] = json!(direction);
                         door["toX"] = json!(left + u64::try_from(landing.x)?);
                         door["toY"] = json!(top + u64::try_from(landing.y)?);
+                        if let Some(index) = walk_trigger {
+                            door["walkTrigger"] = json!(index);
+                        }
                     }
                 }
                 doors.push(door);

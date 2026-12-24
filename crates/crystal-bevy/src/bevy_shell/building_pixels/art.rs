@@ -24,6 +24,7 @@ mod neighborhood_homes;
 mod roofs;
 mod scenery;
 mod services;
+mod shore_gate;
 mod signs;
 mod south_bank;
 mod st_cloud;
@@ -127,7 +128,7 @@ fn render(
         LogSled | WindPump => (BERRY, CEDAR),
         Tractor | Paddock => (CLAY, IVORY),
         PressureRidge | Crossing => (LAKE, STONE),
-        Granite | Portage | FallenCedar | ParkGate | HeadwatersPost => (PINE, CEDAR),
+        Granite | Portage | FallenCedar | ParkGate | ShoreGate | HeadwatersPost => (PINE, CEDAR),
         Clinic => (BERRY, IVORY),
         Market => (LAKE, IVORY),
         Arena => ([PLUM, LAKE, PINE, BERRY][seed % 4], STONE),
@@ -228,6 +229,8 @@ fn render(
         sprite.fair_gate();
     } else if plot.kind == ParkGate {
         sprite.park_gate(plot.x == 0);
+    } else if plot.kind == ShoreGate {
+        sprite.shore_gate();
     } else if let Some(front) = front {
         front.paint(&mut sprite, fixtures);
     } else if plot.kind == Stall {

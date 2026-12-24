@@ -49,10 +49,7 @@ impl GameDataSet {
                 row.apply(room);
             }
             disconnect(room, other);
-            self.map_attributes.insert(name.to_owned(), room.attributes.clone());
-            let label = room.attributes.blocks_label.as_ref().context("Itasca block label")?;
-            let bytes = room.blocks.iter().copied().map(u8::try_from).collect::<Result<Vec<_>, _>>()?;
-            self.map_blocks.insert(label.clone(), crate::encode_base64_bytes(&bytes));
+            self.publish_approach(name)?;
         }
         Ok(())
     }

@@ -18,6 +18,8 @@ mod duluth_neighborhoods;
 mod glacier_home;
 #[path = "itasca_station.rs"]
 mod itasca_station;
+#[path = "kettle_trail.rs"]
+mod kettle_trail;
 #[path = "mankato_valley.rs"]
 pub(crate) mod mankato_valley;
 #[path = "neighborhood_homes.rs"]
@@ -73,6 +75,29 @@ impl GameDataSet {
         self.materialize_rose_walk()?;
         self.materialize_city_challenges()?;
         self.materialize_town_neighbors()
+    }
+
+    // Mirror the live room into the split catalogs used for map loads and
+    // exports, including any changed warp, coordinate event or script.
+    fn publish_approach(&mut self, name: &str) -> Result<()> {
+        let room = self.maps.get_mut(name).context("approach map")?;
+        for (index, row) in room.map_event_section_commands.iter_mut().enumerate() {
+            row.command_index = index;
+        }
+        let attributes = &room.attributes;
+        self.map_attributes.insert(name.to_owned(), attributes.clone());
+        crate::insert_compiled_map_split_payloads(
+            &mut self.map_scripts,
+            &mut self.npcs,
+            name,
+            attributes.map_scripts_label.as_deref().context("approach scripts")?,
+            attributes.map_events_label.as_deref().context("approach events")?,
+            room,
+        )?;
+        let bytes = room.blocks.iter().copied().map(u8::try_from).collect::<Result<Vec<_>, _>>()?;
+        let label = attributes.blocks_label.as_ref().context("approach blocks")?;
+        self.map_blocks.insert(label.clone(), crate::encode_base64_bytes(&bytes));
+        Ok(())
     }
 
     fn apply_minnesota_dialogue(&mut self, edits: &[u8]) -> Result<()> {

@@ -496,6 +496,7 @@
     "MnPrairieWestText": ["d5800827d54253c50f5578ddb0fef614c18c25b77c5e9e8f960f93cef91ee2a8", [["KIT: I mixed up", "the garden tags!"], ["Try both trays by", "the door."], ["Start on the left."], ["Which plant likes", "dry ground?"]]]
   },
   "MnMaraisCedarApproach": {
+    "MN_COHESION_MARAIS_SIGNText": ["b5072a4da68fdf44277fbd1775185d025527f4bdb4ccf253380bf93de47f8749", [["CEDAR APPROACH", "GUNFLINT west."], ["GRAND MARAIS", "South past gate."], ["DEVIL'S KETTLE", "Climb the steps"], ["northeast of here.", "Listen for water."]]],
     "MN_COHESION_MARAIS_KEEPERLost": ["e8c1ffbd0a5a9c4c52c87555d65397d5950cc57d15e8ae16a940e9c7215b5c40", [["I won! See that", "root?"], ["Only dry spot on", "the trail."]]]
   },
   "MnMinneapolis": {

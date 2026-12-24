@@ -204,6 +204,15 @@ signs before adding a resident or treating it as unused.
 
 ### Other questions worth asking
 
+- **How do I reach Devil’s Kettle?** Walk north from Grand Marais to Cedar
+  Approach, then west through the [Shore Gate](https://geothite.ryanculligan.com/#maps?map=room-mngrandmaraisshoregate).
+  Climb either lane of the [stone steps](https://geothite.ryanculligan.com/#maps?map=marais-cedar-approach&x=12.5&y=6.5&z=2)
+  to (12,4) or (13,4). Both reach (30,32) at [Devil’s Kettle](https://geothite.ryanculligan.com/#maps?map=devils-kettle&x=30.5&y=32.5&z=2).
+  Return west across (28,32) or (28,33) to (12,5) on Cedar Approach. The
+  two trail scripts appear as `walk` exits. The trail is open even before
+  the encounter becomes available. Continue west for Route 12 or east
+  through the gate to head back to town.
+
 - **How do I reach Lake Itasca?** From [Route 14](https://geothite.ryanculligan.com/#maps?map=route-14&x=4.5&y=42.5&z=2),
   walk west at (4,42) or (4,43) into the [Itasca Gatehouse](https://geothite.ryanculligan.com/#maps?map=room-mnitascagatehouse).
   Both rows cross the room. Enter at x9 on row 4 or 5 and leave at x0 to

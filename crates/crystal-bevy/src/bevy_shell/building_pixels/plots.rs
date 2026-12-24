@@ -52,6 +52,7 @@ pub(super) enum Kind {
     HeadwatersPost,
     Crossing,
     ParkGate,
+    ShoreGate,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -77,6 +78,10 @@ impl Plot {
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
+        // The open cedar porch projects over the two side carpets only.
+        if self.kind == Kind::ShoreGate && y < self.y + 4 {
+            return (4..12).contains(&(x - self.x));
+        }
         // Only the ticket windows extend south of the marquee. Keep the
         // passage and the surrounding street on the scrolling map layer.
         if self.kind == Kind::FairEntrance && y >= self.y + 4 {
@@ -418,6 +423,9 @@ pub(super) fn build(
             && (y..y + h).all(|ty| {
                 (x..x + w).all(|tx| {
                     let surface = match (kind, tx - x, ty - y) {
+                        (Kind::ShoreGate, 1, 2..=3) => "WARP_CARPET_RIGHT",
+                        (Kind::ShoreGate, 6, 2..=3) => "WARP_CARPET_LEFT",
+                        (Kind::ShoreGate, 0..=1 | 6..=7, _) => "FLOOR",
                         (Kind::ParkGate, 1, 4..=5) if x == 42 => "WARP_CARPET_RIGHT",
                         (Kind::ParkGate, 4, 4..=5) if x == 0 => "WARP_CARPET_LEFT",
                         (Kind::ParkGate, 0, 4..=5) if x == 42 => "FLOOR",
@@ -577,7 +585,22 @@ pub(super) fn build(
         }
         "MnR14C00R00" if ranger_gate(0, 38) => add(0, 38, 6, 8, 5, 5, Kind::ParkGate, -1, 128),
         "MnR14C00R00" => add(0, 40, 4, 4, 8, 0x11, Kind::ParkGate, -1, 64),
-        "MnMaraisCedarApproach" => add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64),
+        "MnMaraisCedarApproach" => {
+            if let Some(first @ (0x01 | 0x83)) = get(18, 12)
+                && [19, 24].iter().all(|&x| {
+                    (14..=15).all(|y| {
+                        map.events.warps.iter().any(|warp| {
+                            (warp.x, warp.y) == (x, y)
+                                && warp.target_map == "MN_GRAND_MARAIS_SHORE_GATE"
+                        })
+                    })
+                })
+            {
+                add(18, 12, 8, 4, first, 0x0b, Kind::ShoreGate, -1, 64);
+            } else {
+                add(20, 12, 4, 4, 8, 0x11, Kind::Lodge, -1, 64);
+            }
+        }
         "MnR19C00R01" => add(24, 10, 4, 2, 8, 9, Kind::Pavilion, -1, 32),
         "MnStateFairgrounds" => {
             // The actual midway wheel occupies the wooded northwest corner,

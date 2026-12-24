@@ -100,6 +100,7 @@ impl CrystalRuntime {
             if modpack.id().split('+').any(|part| part == "northstar-open-public-roads-v1") {
                 data.materialize_st_paul_fair_gate()?;
                 data.materialize_itasca_gate()?;
+                data.materialize_kettle_trail()?;
             }
             if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::HEADWATERS) {
                 data.materialize_route_training()?;
