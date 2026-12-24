@@ -73,3 +73,40 @@ dd { margin:2px 0; font:13px/1.4 monospace }
 .clips input { width:100%; accent-color:var(--mint); min-height:30px }
 .travel { position:relative; overflow:hidden; background:#d4e5dc; border-radius:4px }
 .travel > span { position:absolute; top:0 }
+#atlas-link { font-weight:750; color:var(--mint); padding:10px; border:1px solid #356359; border-radius:9px; white-space:nowrap }
+#atlas-link[aria-current] { background:#154339 }
+.overview-mode #scene { box-shadow:none }
+.overview-mode :is(#art,#finder,#markers,#actors,#position) { display:none }
+.overview-mode #stops { padding:10px; color:var(--dim); font-size:13px }
+.atlas-cell { position:absolute; display:block; background-repeat:no-repeat; cursor:pointer }
+.atlas-cell.inset { outline:1px dashed #a4b9d8; outline-offset:2px }
+.atlas-cell img { width:100%; height:100%; display:block; pointer-events:none; image-rendering:pixelated }
+.atlas-cell:is(:focus-visible,:hover) { z-index:4; outline:2px solid var(--gold) }
+.atlas-cell span { position:absolute; z-index:2; top:50%; left:50%; transform:translate(-50%,-50%); white-space:nowrap; font:700 12px/20px system-ui; color:#ffdd8e; background:#041124da; box-shadow:0 1px 4px #0006; border-radius:5px; padding:0 6px }
+.atlas-cell.town span { color:white }
+#regions input { width:100%; position:sticky; top:0; z-index:2 }
+#areas div { display:grid; grid-template-columns:1fr auto; border-bottom:1px solid var(--line); padding:6px 0 }
+#areas a { display:flex; align-items:center; min-height:44px }
+#areas small { grid-column:1/-1; font-size:12px; padding-bottom:4px }
+#areas button { color:var(--mint); font-size:13px; min-height:44px }
+@media(max-width:1120px) {
+  .rail-head { gap:4px }
+  .overview-mode #stops { white-space:nowrap; align-items:center }
+}
+@media(max-width:840px) {
+  .overview-mode main { grid-template-rows:minmax(0,76%) minmax(0,1fr) }
+  #regions p { font-size:12px; margin:0 0 6px }
+  .overview-mode #stops { font-size:12px }
+}
+
+#areas .evidence { display:none; color:var(--mint) }
+#areas.audit .evidence { display:block }
+#areas .evidence a { font-size:12px; text-decoration:underline }
+#area-kind { width:100% }
+#audit-areas summary { padding:12px 0 }
+.atlas-cell.dim { opacity:.22 }
+.atlas-cell span:is(.east,.west)::before { content:""; position:absolute; top:9px; width:10px; height:1px; background:#83adbf }
+.atlas-cell .east::before { right:100% }
+.atlas-cell .west::before { left:100% }
+@media(min-width:1121px) { .overview-mode #stops a { margin-top:8px; background:#131f33 } }
+@media(max-width:1120px) { .overview-mode #stops a {display:none} }

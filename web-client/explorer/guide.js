@@ -59,7 +59,7 @@ export const legs = [
 
 // Keep the narrative milestones separate from reachable side rooms: the
 // presence of a connection does not imply its warp is currently unlocked.
-export function journeyGroups(maps) {
+export function journeyGroups(maps, atlas) {
   const byId = new Map(maps.map(m => [m.id, m]));
   const groups = legs.map((route, i) => ({
     label: i < 8 ? 'Badge ' + (i + 1) + ' · ' + (byId.get(route.at(-1))?.name || route.at(-1))
@@ -71,10 +71,11 @@ export function journeyGroups(maps) {
   groups.forEach((group, i) => group.ids.forEach(id => {
     if (!assigned.has(id)) assigned.set(id, i);
   }));
-  // Optional numbered routes have their own chapters, after the League.
+  // Branches follow the badge chapters in the directory, independent of access.
   for (const route of maps.filter(m => m.route && !assigned.has(m.id)).sort((a,b) => a.route-b.route)) {
     assigned.set(route.id, groups.length);
-    groups.push({label: 'Optional · ' + route.name, ids:[route.id], optional:true});
+    const optional = atlas?.panels.find(p=>p.id===route.id)?.category === 'optional';
+    groups.push({label:'Branch · ' + route.name, ids:[route.id], optional});
   }
   // Walk the actual bidirectional location graph to group every interior,
   // side trail and gate with a nearby named stop. Stable order resolves ties.

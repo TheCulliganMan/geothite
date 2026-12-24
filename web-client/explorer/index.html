@@ -14,7 +14,7 @@
 </head>
 <body>
   <nav id="itinerary" aria-label="Journey chapters and locations">
-    <div class="rail-head"><h1>Journey</h1><button id="browse" aria-haspopup="dialog" aria-controls="directory">All maps</button></div>
+    <div class="rail-head"><a id="atlas-link" data-map="atlas" href="/#maps?map=atlas">World</a><button id="browse" aria-haspopup="dialog" aria-controls="directory">All maps</button></div>
     <select id="leg" aria-label="Choose a journey chapter"></select>
     <div id="stops" aria-label="Locations in this chapter"></div>
   </nav>
@@ -52,6 +52,7 @@
         <div id="scene" hidden>
           <img id="art" alt="" draggable="false">
           <img id="actor-layer" alt="" draggable="false" hidden>
+          <div id="atlas"></div>
           <div id="pins"></div>
           <div id="targets"></div>
         </div>
@@ -59,6 +60,7 @@
         <noscript>Enable JavaScript or open the <a href="manifest.json">map files</a>.</noscript>
       </div>
       <div class="tools">
+        <button id="labels" hidden aria-pressed="true">Labels</button>
         <button id="actors" aria-pressed="true" title="Show people at their starting positions">People</button>
         <button id="markers" aria-pressed="true" title="Show or hide map markers">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M6 1h8v2h2v2h2v7h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2V5h2V3h2zm1 5v5h6V6z"/></svg>
@@ -76,6 +78,19 @@
       </div>
     </section>
     <aside aria-label="Map details">
+      <section id="regions" hidden>
+        <p>Choose a map to explore its people and doors. Dashed outlines mark separate insets. Gaps have no implied crossing.</p>
+        <input type="search" id="area-search" placeholder="Find a route, town or room" aria-label="Find a route, town or room">
+        <details id="audit-areas"><summary>Audit progression · spoilers</summary>
+          <select id="area-kind" aria-label="Highlight areas">
+            <option value="">All areas</option><option value="journey">Badge journey</option>
+            <option value="optional">Optional branches</option><option value="champion">Champion checks</option>
+            <option value="review">Other areas to review</option>
+          </select>
+          <p>Optional means outside the reviewed badge itinerary. Champion checks may change dialogue alone. Script checks do not prove a road is locked.</p>
+        </details>
+        <nav id="areas" aria-label="Atlas locations"></nav>
+      </section>
       <div id="audit-detail" tabindex="-1"></div>
       <div id="finder">
         <input id="audit-search" type="search" placeholder="Find people, dialogue, events…" aria-label="Search people, trainers, dialogue and events">

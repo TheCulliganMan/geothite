@@ -1,4 +1,5 @@
 import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups } from './guide.js';
+import { loadAtlas, displayAtlas } from './atlas.js';
 import { loadWorldAudit } from './world-audit.js';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';
@@ -47,6 +48,7 @@ let fitting = true;
 let markers = true;
 let guide, worldAudit, selection, people = true;
 const trail = [];
+let atlas, drawAtlas, labels = true;
 const layer = byId('actor-layer');
 const targets = byId('targets');
 
@@ -61,7 +63,7 @@ function link(id, view = false) {
     if (trainer) params.set('trainer', trainer.id);
   }
   if (period === 'night') params.set('time', period);
-  if (!markers) params.set('pins', 'off');
+  if (id === 'atlas' ? !labels : !markers) params.set('pins', 'off');
   if (view && !fitting) {
     params.set('x', x.toFixed(3));
     params.set('y', y.toFixed(3));
@@ -101,6 +103,7 @@ function showImage() {
 }
 
 art.onload = () => {
+  if (map === atlas) return;
   if (art.naturalWidth !== map.width * tile || art.naturalHeight !== map.height * tile) {
     message.textContent = 'This image does not match the map dimensions.';
     return;
@@ -108,7 +111,7 @@ art.onload = () => {
   scene.hidden = false;
   message.hidden = true;
 };
-art.onerror = () => { message.textContent = 'Map image unavailable. Choose another map or time.'; };
+art.onerror = () => { if (map === atlas) return; message.textContent = 'Map image unavailable. Choose another map or time.'; };
 
 function draw() {
   const w = stage.clientWidth, h = stage.clientHeight;
@@ -133,6 +136,7 @@ function draw() {
   byId('less').disabled = zoom <= fit;
   byId('more').disabled = zoom >= 8;
   pins.hidden = !markers;
+  if (map === atlas) drawAtlas(unit,x,y,w,h,labels);
   scene.style.setProperty('--tile', unit + 'px');
   byId('markers').setAttribute('aria-pressed', markers);
   // Mobile Safari rate limits history updates during pinches and trackpad scrolls.
@@ -289,7 +293,7 @@ function openView() {
   clearTimeout(saveTimer);
   const params = new URLSearchParams(currentRoute());
   const prior = map;
-  map = maps.find(m => m.id === params.get('map')) ?? maps.find(m => m.id === 'winona') ?? maps[0];
+  map = (params.get('map') === 'atlas' ? atlas : null) ?? maps.find(m => m.id === params.get('map')) ?? maps.find(m => m.id === 'winona') ?? maps[0];
   if (prior && prior !== map) {
     if (trail.at(-1)?.map === map) trail.pop();
     else trail.push({map:prior, hash:link(prior.id,true)});
@@ -312,12 +316,31 @@ function openView() {
     stage.focus({preventScroll:true});
   };
   period = params.get('time') === 'night' ? 'night' : 'day';
-  markers = params.get('pins') !== 'off';
+  const overview = map === atlas;
+  if (overview) labels = params.get('pins') !== 'off';
+  else markers = params.get('pins') !== 'off';
+  document.body.classList.toggle('overview-mode',overview);
+  byId('atlas').replaceChildren();
+  byId('regions').hidden = byId('labels').hidden = !overview;
+  byId('labels').setAttribute('aria-pressed',labels);
+  if (!overview) {
+    byId('areas').replaceChildren();
+    drawAtlas = null;
+  }
   people = params.get('actors') !== 'off';
   selection = params.get('audit') || worldAudit?.trainerId(params.get('trainer')) || '';
   if (params.get('guide') === 'trainers' && !selection) byId('audit-mode').value = 'Trainers';
   document.title = map.name + ' · Northstar Guide';
   byId('city').textContent = map.name;
+  if (overview) {
+    drawAtlas = displayAtlas(map,maps,period,p=>{
+      x=p.x+p.width/2; y=p.y+p.height/2;
+      zoom=Math.min(1,stage.clientWidth/(p.width*24),stage.clientHeight/(p.height*24));
+      fitting=false;
+      draw();
+      stage.focus({preventScroll:true});
+    });
+  }
   byId('review').href = '/guide/v1/maps/' + map.id + '.json';
   byId('subtitle').textContent = map.subtitle || '';
   byId('sequence').hidden = false;
@@ -347,7 +370,7 @@ function openView() {
   x = fitting ? map.width / 2 : Number(params.get('x'));
   y = fitting ? map.height / 2 : Number(params.get('y'));
   selectPlace(Number(params.get('place')));
-  if (fitting && Math.min(stage.clientWidth/map.width,stage.clientHeight/map.height) < 14) {
+  if (!overview && fitting && Math.min(stage.clientWidth/map.width,stage.clientHeight/map.height) < 14) {
     fitting = false;
     zoom = 1;
   }
@@ -367,7 +390,11 @@ function openView() {
       stops.scrollTop = current.offsetTop - 50;
   }
   document.querySelector('aside').scrollTop = 0;
-  showImage();
+  if (overview) {
+    scene.hidden = false;
+    message.hidden = true;
+    for (const id of ['day','night']) byId(id).setAttribute('aria-pressed',id===period);
+  } else showImage();
   draw();
 }
 
@@ -375,8 +402,18 @@ function showChapter(preferred) {
   const index = Number(preferred ?? -1);
   const choice = Number.isInteger(index) && chapters[index]?.ids.includes(map.id)
     ? index : chapters.findIndex(g => g.ids.includes(map.id));
-  chapter.value = String(choice);
+  chapter.value = map === atlas ? '' : String(choice);
   stops.replaceChildren();
+  if (map === atlas) {
+    stops.textContent = map.panels.length+' areas · Zoom or select a map';
+    chapters.forEach((group,i)=>{
+      const a=element('a','city',group.label);
+      a.dataset.map=group.destination ?? group.ids[0];
+      a.dataset.chapter=i;
+      stops.append(a);
+    });
+    return;
+  }
   for (const id of chapters[choice]?.ids || []) {
     const entry = maps.find(m => m.id === id);
     const a = element('a', '', entry.name);
@@ -470,9 +507,14 @@ function controls() {
     if (event.key === '/' && event.target.tagName !== 'INPUT') {
       event.preventDefault();
       if (selection) changeAudit();
-      byId('audit-search').focus();
+      byId(map === atlas ? 'area-search' : 'audit-search').focus();
     }
   });
+  byId('labels').onclick = () => {
+    labels = !labels;
+    byId('labels').setAttribute('aria-pressed',labels);
+    draw();
+  };
   byId('markers').onclick = () => {
     markers = !markers;
     updateLinks();
@@ -509,7 +551,7 @@ function controls() {
     if (!touches.size) start = pos;
     dragged = touches.size > 0;
     touches.set(event.pointerId, pos);
-    (event.target.closest('.pin') ?? stage).setPointerCapture(event.pointerId);
+    (event.target.closest('.pin,.atlas-cell') ?? stage).setPointerCapture(event.pointerId);
   };
   stage.onpointermove = event => {
     if (!touches.has(event.pointerId)) return;
@@ -651,10 +693,15 @@ async function init() {
     room.name = room.name.replace(/^R0?(\d+) /, 'Route $1 · ').replace(/([a-z])(\d+F)\b/, '$1 $2');
   }
   tile = data.capture.tilePixels;
-  chapters = journeyGroups(maps);
+  atlas = await loadAtlas(data.capture).catch(()=>null);
+  chapters = journeyGroups(maps,atlas);
   ordered = journeyOrder(maps);
+  const placeholder = new Option('Journey chapters','');
+  placeholder.disabled = true;
+  chapter.add(placeholder);
   chapters.forEach((group, i) => chapter.add(new Option(group.label, i)));
   setupDirectory();
+  byId('atlas-link').hidden = !atlas;
   const audit = loadWorldAudit(data.capture,maps,changeAudit,(cx,cy)=>{
     x=cx;y=cy;fitting=false;zoom=Math.max(2,zoom);draw();stage.focus({preventScroll:true});
   }, () => guide).catch(() => null);

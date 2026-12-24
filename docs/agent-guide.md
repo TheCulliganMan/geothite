@@ -252,3 +252,34 @@ the Guide and cross-checks Brook's revealed team. The isolated native
 The existing `continue_keeps_road_progress_at_the_new_post` regression
 covers stale Route 1 posts with both victory states. Keep these fixtures
 separate from player saves.
+
+## World atlas
+
+Open `/#maps?map=atlas` or choose **World** in the Guide. Read the
+`capture.atlas` URL from `/guide/v1/index.json`. Its release matches the
+other Guide shards. North is up and coordinates count walking tiles.
+The two preview sheets use two pixels per tile. The local map PNGs use
+the native scale in the manifest. Sheet slots are pixel rectangles
+`[left, top, width, height]` and panel positions are in atlas tiles.
+
+A joined seam preserves the runtime crossing displacement. To inspect
+an individual lane, use the source room grid and its section offset.
+For an east crossing add one tile to source x, then subtract the target
+tile and destination section offset. The same rule uses the direction
+vector for other crossings. A region number identifies maps that could
+be drawn together. Separate regions are insets. Distance across gaps
+has no gameplay meaning. The links list distinguishes authored exits,
+water routes, doors, intermediate gates and resolved boundary crossings.
+Consult the room and grid shards for unknown exits and individual warps.
+
+The progression filter compares reviewed branches with the badge
+itinerary, resolved connections and League script checks. An optional
+branch is outside that itinerary. It may contain required steps for a
+side quest. A Champion check records a script that tests the flag, which
+can simply change a line of dialogue. Action checks apply to the named
+script only. Inspect its branches before asserting a route is blocked.
+New or ambiguous areas stay in review until classified.
+
+The existing native Guide data exporter samples the original terrain
+when writing its review input. Stage that export together with the map
+images. Never reuse the previous release's sheets or review input.
