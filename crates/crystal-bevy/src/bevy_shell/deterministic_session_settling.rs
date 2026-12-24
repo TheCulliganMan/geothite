@@ -358,6 +358,9 @@ fn visible_pc_printer_status(runtime_shell: &BevyRuntimeShell) -> bool {
 }
 
 fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if npc_trade::active(runtime_shell) {
+        return npc_trade::press(runtime_shell, true);
+    }
     if runtime_shell.visible_evolution.is_some() {
         return Ok(());
     }
@@ -1614,6 +1617,7 @@ fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
 }
 
 fn has_visible_shell_a_action(runtime_shell: &mut BevyRuntimeShell) -> Result<bool> {
+    if npc_trade::active(runtime_shell) { return Ok(true); }
     if safari_visible::owns(runtime_shell) { return Ok(true); }
     if runtime_shell.mailbox_cursor.is_some() || runtime_shell.mailbox_action_cursor.is_some() {
         return Ok(true);
@@ -1949,6 +1953,9 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
 }
 
 fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if npc_trade::active(runtime_shell) {
+        return npc_trade::press(runtime_shell, false);
+    }
     if runtime_shell.visible_evolution.is_some() {
         return northstar_evolution::advance(runtime_shell, 0, true);
     }
@@ -5626,6 +5633,9 @@ fn visible_quick_save_blockers(
     }
     if northstar_evolution::blocks_save(runtime_shell) {
         blockers.push("evolution");
+    }
+    if npc_trade::active(runtime_shell) {
+        blockers.push("trade");
     }
     if runtime_shell.intro_screen.is_some() {
         blockers.push("intro");

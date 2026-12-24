@@ -5773,7 +5773,6 @@ impl GameDataSet {
             set_npc_trade_result(state, 0);
             return Ok(());
         };
-        let requested = rule.requested_species.as_str();
         let Some(requested_mon) = state
             .storage
             .party
@@ -5784,7 +5783,7 @@ impl GameDataSet {
             set_npc_trade_result(state, 0);
             return Ok(());
         };
-        if requested_mon.species.id != requested {
+        if !rule.accepts(requested_mon) {
             set_npc_trade_result(state, 1);
             return Ok(());
         }
@@ -5794,15 +5793,6 @@ impl GameDataSet {
                 rule.offered_species
             )
         })?;
-        if rule.gender_requirement.ends_with("FEMALE")
-            && !(requested_mon.species.gender_ratio == 254
-                || (requested_mon.species.gender_ratio != 0
-                    && requested_mon.dvs.attack.saturating_mul(17)
-                        < requested_mon.species.gender_ratio))
-        {
-            set_npc_trade_result(state, 1);
-            return Ok(());
-        }
         let level = requested_mon.level;
         let dvs = rule.dvs.as_slice();
         if dvs.len() != 2 {
@@ -5819,7 +5809,10 @@ impl GameDataSet {
         )
         .map_err(|error| anyhow::anyhow!("build NPC trade {trade_id} Pokémon: {error}"))?;
         traded.nickname = rule.nickname.clone();
-        traded.item = (!rule.held_item.is_empty()).then(|| rule.held_item.clone());
+        traded.item = match rule.held_item.as_str() {
+            "" | NO_ITEM => None,
+            item => Some(item.to_owned()),
+        };
         traded.original_trainer_name = rule.original_trainer_name.clone();
         traded.original_trainer_id = rule.original_trainer_id;
         traded.caught_data = Some(crystal_core::models::pokemon::CaughtData {
@@ -5831,6 +5824,12 @@ impl GameDataSet {
             original_trainer_gender: u8::from(rule.dialog_set.ends_with("GIRL")),
             location: 0x7e,
         });
+        // A bad offer (for example an unknown held item) must fail before
+        // the exchange instead of leaving a party that Continue cannot load.
+        traded
+            .validate_saved_state()
+            .map_err(|error| anyhow::anyhow!("invalid NPC trade {trade_id}: {error}"))?;
+        self.validate_saved_pokemon_reference(trade_id, &traded)?;
         let last_party_index = state
             .storage
             .party
@@ -5841,6 +5840,7 @@ impl GameDataSet {
         for slot in party_index..last_party_index {
             state.storage.party.pokemon[slot] = state.storage.party.pokemon[slot + 1].take();
         }
+        state.pokedex.record_caught_pokemon(&traded);
         state.storage.party.pokemon[last_party_index] = Some(traded);
         state.sync_party_from_storage();
         state

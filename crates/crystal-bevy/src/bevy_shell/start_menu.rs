@@ -321,6 +321,22 @@ fn visible_party_menu_entries(
         runtime_shell.party_cursor
     );
     let selected_party_slot = runtime_shell.party_cursor;
+    if let Some(trade) = npc_trade::party_offer(runtime_shell, snapshot) {
+        return Ok(windowed_index_range(selected_party_slot, row_count)
+            .map(|row| {
+                let Some(slot) = snapshot.party.slots.get(row) else {
+                    return party_cancel_entry(row == selected_party_slot);
+                };
+                let marker = if row == selected_party_slot { ">" } else { " " };
+                let matched = if trade.accepts(&slot.pokemon) { " MATCH" } else { "" };
+                if slot.pokemon.is_egg {
+                    format!("{marker}EGG")
+                } else {
+                    format!("{marker}{} L{}{matched}", slot.pokemon.nickname, slot.pokemon.level)
+                }
+            })
+            .collect());
+    }
     if runtime_shell.party_move_reorder_open {
         let slot = snapshot
             .party
@@ -1087,7 +1103,7 @@ fn visible_special_boundary_display_entries(boundary: &SpecialBoundaryDisplay) -
     }
     if matches!(
         boundary.label.as_str(),
-        "PokecenterPCCantUseText" | "ProfOaksPcBoot" | "BugContestJudging"
+        "PokecenterPCCantUseText" | "ProfOaksPcBoot" | "BugContestJudging" | "MnNpcTradeReveal"
     ) {
         return boundary
             .details

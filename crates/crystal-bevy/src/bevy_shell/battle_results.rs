@@ -3785,7 +3785,11 @@ fn open_visible_script_runtime_boundary_if_needed(
                 .with_context(|| {
                     format!("NPC trade {trade_id} is missing from the runtime snapshot")
                 })?;
-            runtime_shell.pc_notice = Some(visible_completed_npc_trade_text(rule));
+            runtime_shell.pc_notice = Some(if minnesota_map_active(&snapshot) {
+                format!("How's {}\ngetting along?", rule.nickname)
+            } else {
+                visible_completed_npc_trade_text(rule)
+            });
             set_shell_action_status(runtime_shell, "TRADE COMPLETE");
             Ok(true)
         }

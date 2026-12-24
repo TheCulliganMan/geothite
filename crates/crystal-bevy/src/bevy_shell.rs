@@ -65,6 +65,7 @@ mod northstar_rescue;
 mod northstar_shop;
 mod northstar_stats;
 mod northstar_window;
+mod npc_trade;
 mod party_follower;
 mod player_creator;
 mod player_field;
@@ -969,6 +970,9 @@ impl VisibleShellController {
             casino::text_turn(&mut self.shell);
         }
         self.complete_overworld_outcome(outcome)?;
+        // Text clients already have the outcome in the script boundary.
+        // Do not require an extra press to skip an invisible exchange.
+        npc_trade::finish_text_reveal(&mut self.shell);
         field_fly::advance(&mut self.shell, 1)?;
         // Text/MCP hosts have no Bevy update schedule. Advance the same native
         // minigame clocks once per input frame, including neutral wait frames.
@@ -1424,6 +1428,7 @@ struct BevyRuntimeShell {
     pending_linked_friend_wait: bool,
     pending_link_room_session: bool,
     pending_npc_trade_commit: Option<PendingNpcTradeCommit>,
+    npc_trade_reveal: Option<npc_trade::Reveal>,
     pending_photo_studio_commit: Option<usize>,
     kurt_apricorn_cursor: Option<MenuCursor>,
     kurt_apricorn_quantity: Option<u16>,
@@ -4569,6 +4574,7 @@ enum VisiblePcConfirmation {
     },
     PutMailInPack(usize),
     NpcTrade(PendingScriptPartySelection),
+    NpcTradeExchange(PendingNpcTradeCommit),
     ScriptPartyIntro(PendingScriptPartySelection),
     NameRaterRename,
     MoveDeletion {
@@ -9713,6 +9719,7 @@ fn initialize_bevy_runtime_shell(
         pending_linked_friend_wait: false,
         pending_link_room_session: false,
         pending_npc_trade_commit: None,
+        npc_trade_reveal: None,
         pending_photo_studio_commit: None,
         kurt_apricorn_cursor: None,
         kurt_apricorn_quantity: None,

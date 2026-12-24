@@ -1546,21 +1546,37 @@ fn resolve_visible_script_party_selection(
             };
             if stages_trade {
                 let party_index = party_index.expect("matching NPC trade has a party index");
-                runtime_shell.pending_npc_trade_commit = Some(PendingNpcTradeCommit {
+                let exchange = PendingNpcTradeCommit {
                     origin_map_name,
                     source_script,
                     command_index,
                     trade_id,
                     party_index,
-                });
-                runtime_shell.special_boundary = Some(SpecialBoundaryDisplay {
-                    label: "NPCTradeCableText".to_string(),
-                    details: vec![
-                        "OK, connect the".to_string(),
-                        "Game Link Cable.".to_string(),
-                    ],
-                });
-                set_shell_action_status(runtime_shell, "CONNECT GAME LINK CABLE");
+                };
+                if exchange.origin_map_name.starts_with("Mn") {
+                    npc_trade::confirm(runtime_shell, exchange)?;
+                } else {
+                    runtime_shell.pending_npc_trade_commit = Some(exchange);
+                    runtime_shell.special_boundary = Some(SpecialBoundaryDisplay {
+                        label: "NPCTradeCableText".to_string(),
+                        details: vec![
+                            "OK, connect the".to_string(),
+                            "Game Link Cable.".to_string(),
+                        ],
+                    });
+                    set_shell_action_status(runtime_shell, "CONNECT GAME LINK CABLE");
+                }
+            } else if origin_map_name.starts_with("Mn") && party_index.is_some() {
+                // A dimmed row never consumes the trader's command.
+                runtime_shell.pending_script_party_selection =
+                    Some(PendingScriptPartySelection::NpcTrade {
+                        origin_map_name,
+                        source_script,
+                        command_index,
+                        trade_id,
+                    });
+                set_shell_action_status(runtime_shell, "CHOOSE A MATCH");
+                return Ok(());
             } else {
                 apply_visible_npc_trade_selection(
                     runtime_shell,
@@ -1969,7 +1985,11 @@ fn apply_visible_npc_trade_selection(
         .npc_trades
         .get(&trade_id)
         .with_context(|| format!("NPC trade {trade_id} is missing from the runtime snapshot"))?;
-    runtime_shell.pc_notice = Some(visible_npc_trade_result_text(rule, result));
+    runtime_shell.pc_notice = Some(if minnesota_map_active(&snapshot) {
+        npc_trade::reply(rule, result)
+    } else {
+        visible_npc_trade_result_text(rule, result)
+    });
     mark_runtime_snapshot_dirty(runtime_shell);
     Ok(())
 }
@@ -1991,21 +2011,7 @@ fn visible_npc_trade_selection_matches(
         .find(|slot| slot.index == party_index)
         .map(|slot| &slot.pokemon)
         .with_context(|| format!("NPC trade selected empty party slot {party_index}"))?;
-    if pokemon.species.id != rule.requested_species {
-        return Ok(false);
-    }
-    let female = match pokemon.species.gender_ratio {
-        255 => None,
-        254 => Some(true),
-        0 => Some(false),
-        ratio => Some(pokemon.dvs.attack.saturating_mul(17) < ratio),
-    };
-    match rule.gender_requirement.as_str() {
-        "TRADE_GENDER_EITHER" => Ok(true),
-        "TRADE_GENDER_FEMALE" => Ok(female == Some(true)),
-        "TRADE_GENDER_MALE" => Ok(female == Some(false)),
-        other => anyhow::bail!("NPC trade {trade_id} has unknown gender requirement {other}"),
-    }
+    Ok(rule.accepts(pokemon))
 }
 
 fn visible_npc_trade_intro_text(rule: &crystal_assets::NpcTradeRule) -> String {
@@ -4046,6 +4052,7 @@ fn shell_render_key(runtime_shell: &BevyRuntimeShell) -> u64 {
     runtime_shell.pending_linked_friend_wait.hash(&mut hasher);
     runtime_shell.pending_link_room_session.hash(&mut hasher);
     runtime_shell.pending_npc_trade_commit.hash(&mut hasher);
+    runtime_shell.npc_trade_reveal.hash(&mut hasher);
     runtime_shell.pending_photo_studio_commit.hash(&mut hasher);
     runtime_shell.kurt_apricorn_cursor.hash(&mut hasher);
     runtime_shell.kurt_apricorn_quantity.hash(&mut hasher);

@@ -8648,6 +8648,7 @@ fn resolve_visible_pc_confirmation(
             VisiblePcConfirmation::LinkTrade
                 | VisiblePcConfirmation::OakRating
                 | VisiblePcConfirmation::NpcTrade(_)
+                | VisiblePcConfirmation::NpcTradeExchange(_)
                 | VisiblePcConfirmation::ScriptPartyIntro(_)
                 | VisiblePcConfirmation::NameRaterRename
                 | VisiblePcConfirmation::MoveDeletion { .. }
@@ -8711,6 +8712,9 @@ fn resolve_visible_pc_confirmation(
             runtime_shell.mailbox_action_cursor = None;
             restore_visible_mailbox_position(runtime_shell, mailbox_index)?;
         }
+        VisiblePcConfirmation::NpcTradeExchange(exchange) => {
+            npc_trade::answer(runtime_shell, exchange, accepted)?;
+        }
         VisiblePcConfirmation::NpcTrade(pending) => {
             let PendingScriptPartySelection::NpcTrade {
                 origin_map_name,
@@ -8721,7 +8725,13 @@ fn resolve_visible_pc_confirmation(
             else {
                 anyhow::bail!("NPC trade confirmation contains a non-trade party request");
             };
-            if accepted {
+            let first = if accepted && origin_map_name.starts_with("Mn") {
+                npc_trade::first_match(runtime_shell, &trade_id)?
+            } else {
+                None
+            };
+            let regional = origin_map_name.starts_with("Mn");
+            if accepted && (!regional || first.is_some()) {
                 runtime_shell.pending_script_party_selection =
                     Some(PendingScriptPartySelection::NpcTrade {
                         origin_map_name,
@@ -8730,8 +8740,16 @@ fn resolve_visible_pc_confirmation(
                         trade_id,
                     });
                 open_visible_party_menu(runtime_shell)?;
+                if let Some(row) = first {
+                    runtime_shell.party_cursor = row;
+                }
                 set_shell_action_status(runtime_shell, "CHOOSE A POKEMON");
             } else {
+                let no_match = if accepted && regional {
+                    Some(npc_trade::no_match(runtime_shell, &trade_id)?)
+                } else {
+                    None
+                };
                 apply_visible_npc_trade_selection(
                     runtime_shell,
                     origin_map_name,
@@ -8740,6 +8758,9 @@ fn resolve_visible_pc_confirmation(
                     trade_id,
                     None,
                 )?;
+                if no_match.is_some() {
+                    runtime_shell.pc_notice = no_match;
+                }
             }
         }
         VisiblePcConfirmation::ScriptPartyIntro(pending) => {

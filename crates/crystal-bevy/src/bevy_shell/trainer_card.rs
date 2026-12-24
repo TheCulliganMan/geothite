@@ -2813,6 +2813,9 @@ fn close_visible_options_menu(runtime_shell: &mut BevyRuntimeShell) {
 }
 
 fn close_visible_special_boundary(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if npc_trade::acknowledge(runtime_shell) {
+        return Ok(());
+    }
     let Some(boundary) = runtime_shell.special_boundary.take() else {
         record_visible_runtime_action(runtime_shell, "special:ack:none")?;
         runtime_shell

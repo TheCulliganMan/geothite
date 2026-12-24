@@ -310,6 +310,7 @@ fn apply_keyboard_input(
         }
     }
     if (keys.just_pressed(KeyCode::KeyZ) || keys.just_pressed(KeyCode::KeyX))
+        && !npc_trade::active(&runtime_shell)
         // Input ownership must use authoritative state. A retained render
         // scene may still contain the just-closed textbox while an actor
         // finishes moving; letting that stale frame claim A strands the
@@ -408,6 +409,12 @@ fn apply_keyboard_input(
     // Modal profile editing blocks gameplay input, while the presentation clock
     // keeps input release, browser observation, and real-time clock updates live.
     if customization_is_open() || save_manager_is_open() { return; }
+    if npc_trade::active(&runtime_shell) {
+        // The opening conversation stays suspended behind the trade. Don't
+        // let its printer start over or its script consume the next key.
+        npc_trade::advance(&mut runtime_shell, elapsed_input_ticks);
+        return;
+    }
     if runtime_shell.visible_evolution.is_some() {
         if let Err(error) = northstar_evolution::advance(
             &mut runtime_shell, elapsed_input_ticks, keys.just_pressed(KeyCode::KeyX),
@@ -3490,7 +3497,9 @@ fn log_visible_key_presses(runtime_shell: &mut BevyRuntimeShell, keys: &ButtonIn
         .as_ref()
         .filter(|(label, _)| label == dialogue)
         .map(|(_, page_index)| page_index + 1);
-    let owner = if runtime_shell.pending_name_input.is_some() {
+    let owner = if npc_trade::active(runtime_shell) {
+        "npc-trade"
+    } else if runtime_shell.pending_name_input.is_some() {
         "name-entry"
     } else if runtime_shell.pending_name_choice.is_some() {
         "name-choice"

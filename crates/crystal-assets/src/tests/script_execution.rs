@@ -1,4 +1,96 @@
 #[test]
+fn npc_trade_uses_the_same_eligibility_for_selection_and_exchange() {
+    let mut data = GameDataSet::default();
+    add_runtime_species_and_move(&mut data);
+    let mut partner = data
+        .create_pokemon("NEW_MON", 10, Dv::default())
+        .expect("requested partner");
+    let mut rule = NpcTradeRule {
+        requested_species: "NEW_MON".into(),
+        gender_requirement: "TRADE_GENDER_MALE".into(),
+        ..NpcTradeRule::default()
+    };
+    partner.species.gender_ratio = 254;
+    assert!(!rule.accepts(&partner));
+    rule.gender_requirement = "TRADE_GENDER_FEMALE".into();
+    assert!(rule.accepts(&partner));
+    partner.species.gender_ratio = 255;
+    assert!(!rule.accepts(&partner));
+    rule.gender_requirement = "TRADE_GENDER_EITHER".into();
+    assert!(rule.accepts(&partner));
+    partner.is_egg = true;
+    assert!(!rule.accepts(&partner));
+}
+
+#[test]
+fn npc_trade_commits_party_dex_and_completion_together_once() {
+    const ID: &str = "NPC_TRADE_TEST";
+    let mut map = test_map_module("TradeRoom", "TRADE_ROOM", None);
+    map.script_runtime_commands.push(ScriptRuntimeCommand {
+        command: "trade".into(),
+        args: vec![ID.into()],
+        source_script: "Trader".into(),
+        command_index: 0,
+    });
+    let mut data = GameDataSet {
+        maps: map_payload(vec![map]),
+        tilesets: BTreeMap::from([("johto".into(), test_tileset_definition())]),
+        ..GameDataSet::default()
+    };
+    add_runtime_species_and_move(&mut data);
+    let mut room = data
+        .overworld_session("TradeRoom", TilePosition::new(0, 0), 0)
+        .expect("trade room");
+    let mut exchange = |data: &GameDataSet, state: &mut GameState| {
+        data.apply_script_runtime_command_in_session(
+            state,
+            &mut room,
+            "TradeRoom",
+            "Trader",
+            0,
+            ScriptRuntimeInputs {
+                selected_party_index: Some(0),
+                ..ScriptRuntimeInputs::default()
+            },
+        )
+    };
+    for count in [1, 6] {
+        let mut state = GameState::default();
+        for _ in 0..count {
+            let partner = data.create_pokemon("NEW_MON", 10, Dv::default()).expect("partner");
+            assert!(state.storage.party.add_pokemon(partner));
+        }
+        state.sync_party_from_storage();
+        data.npc_trades.insert(ID.into(), NpcTradeRule {
+            requested_species: "NEW_MON".into(),
+            offered_species: "RATTATA".into(),
+            gender_requirement: "TRADE_GENDER_EITHER".into(),
+            nickname: "SCOUT".into(),
+            original_trainer_name: "KIM".into(),
+            held_item: "MISSING_ITEM".into(),
+            dvs: vec![0x87, 0x76],
+            ..NpcTradeRule::default()
+        });
+        let before = state.clone();
+        exchange(&data, &mut state).expect_err("unsaveable offer");
+        assert_eq!(state, before);
+        data.npc_trades.get_mut(ID).expect("offer").held_item = NO_ITEM.into();
+        exchange(&data, &mut state).expect("exchange");
+        assert_eq!(state.script_runtime.variables["_npc_trade_result"], "2");
+        assert!(state.pokedex.has_seen("RATTATA"));
+        assert!(state.pokedex.has_caught("RATTATA"));
+        let party = state.storage.party.clone();
+        assert_eq!(party.filled_slots(), count);
+        let received = party.pokemon[count - 1].as_ref().expect("appended partner");
+        assert_eq!(received.species.id, "RATTATA");
+        assert!(received.item.is_none());
+        exchange(&data, &mut state).expect("return to trader");
+        assert_eq!(state.storage.party, party);
+        assert_eq!(state.script_runtime.completed_trades, [ID]);
+    }
+}
+
+#[test]
 fn scene_table_constants_resolve_all_external_pack_scenes_and_research_callback() {
     let Some(path) = std::env::var_os("CRYSTAL_RENDER_TEST_PACK") else {
         return;
