@@ -76,7 +76,13 @@ pub(super) fn docks(field: &Field<'_>, window: Window, put: &mut Pen<'_>) -> Vec
             add([15, 17], 0x86, 8, [12, 19], Some([18, 14]), 0x3c9473)
         }
         ("MnDuluth", "mn_duluth_expanded") => {
-            add([56, 76], 0x96, 0, [55, 80], Some([59, 79]), 0xf16d34);
+            // Cast from the same post into the eastern gap when the
+            // North Bell is alongside. Keep the skiff off its bow.
+            if field.block(33, 85) == Some(0x1a) {
+                add([56, 76], 0x96, 0, [60, 76], Some([59, 74]), 0xf16d34);
+            } else {
+                add([56, 76], 0x96, 0, [55, 80], Some([59, 79]), 0xf16d34);
+            }
             add([72, 82], 0x96, 0, [71, 86], Some([75, 85]), 0x388c8a);
         }
         _ => {}

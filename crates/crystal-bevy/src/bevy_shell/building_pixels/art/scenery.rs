@@ -11,6 +11,7 @@ mod windpump;
 mod farm;
 mod headwaters;
 mod northern;
+mod ore_carrier;
 
 use super::super::Street;
 use super::{
@@ -48,7 +49,13 @@ impl Sprite {
                 for x in 0..plot.width {
                     let u = (x + plot.x) as usize;
                     let v = (y + plot.y) as usize;
-                    let block = street.map.blocks[v / 4 * stride + u / 4];
+                    // The ship's solid collision blocks carry tree glyphs.
+                    // Continue Duluth's open-water metatile under its rigging.
+                    let block = if plot.kind == Kind::OreCarrier {
+                        0x35
+                    } else {
+                        street.map.blocks[v / 4 * stride + u / 4]
+                    };
                     let index = usize::from(block) * 16 + v % 4 * 4 + u % 4;
                     let Some(tile) = street.layout.get(index).and_then(|&g| street.tiles.get(usize::from(g))) else {
                         continue;
@@ -66,6 +73,14 @@ impl Sprite {
         }
         self.depth = super::EAVE;
         match plot.kind {
+            Kind::OreCarrier => {
+                self.ore_carrier();
+                self.fixtures.beacon_water_mask = self
+                    .pixels
+                    .iter()
+                    .map(|&ink| ink & !0xffffff == PAVING)
+                    .collect();
+            }
             Kind::FlourMill => self.flour_mill(),
             Kind::WaterTower => self.water_tower(),
             Kind::ClockTower => self.clock_tower(),

@@ -775,6 +775,141 @@
       ]
     }
   },
+  "duluth_landmarks": {
+    "MnBellDeckhandText": [
+      ["Welcome aboard", "the NORTH BELL!"],
+      ["Mess on the left.", "Hold at center."],
+      ["The wheelhouse is", "up at the bow."]
+    ],
+    "MnBellMateText": [
+      ["See that bridge?", "When it goes up,"],
+      ["even my TUGGET", "stands still."]
+    ],
+    "MnBellHatchText": [
+      ["A hatch cover.", "Rusty red dust"],
+      ["comes off on your", "fingers."]
+    ],
+    "MnBellCookText": [
+      ["I make two pans", "of apple crisp."],
+      ["One for the crew.", "One for me!"]
+    ],
+    "MnBellGreaserText": [
+      ["The ship rolls.", "My soup rolls."],
+      ["How does the cook", "keep it in there?"]
+    ],
+    "MnBellShelfText": [
+      ["Eight tin cups.", "Each hangs on"],
+      ["its own hook.", "One says CAPT."]
+    ],
+    "MnBellCaptainText": [
+      ["I learned to steer", "on a little tug."],
+      ["Want to try our", "signal game?"],
+      ["Read the chart", "here. Then try"],
+      ["the switches down", "in the hold."]
+    ],
+    "MnBellLookoutText": [
+      ["Whitecaps? Look", "again."],
+      ["Those are LOOBIT", "diving for fish!"]
+    ],
+    "MnBellWheelText": [
+      ["The brass is worn", "smooth at the top."]
+    ],
+    "MnBellChartText": [
+      ["ORE HOLD", "SIGNAL DRILL"],
+      ["GOLD, RED, GREEN."],
+      ["Count the marks", "on the switches."],
+      ["Two, one, three."]
+    ],
+    "MnBellLoaderText": [
+      ["These switches", "run the practice"],
+      ["lamps. I left the", "order on a chart"],
+      ["in the wheelhouse."]
+    ],
+    "MnBellCadetText": [
+      ["I got it once!", "Then I tried it"],
+      ["backwards. All the", "lights went out."]
+    ],
+    "MnBellFirstText": [
+      ["GOLD lights up!", "Two to go."]
+    ],
+    "MnBellSecondText": [
+      ["GOLD and RED!", "One to go."]
+    ],
+    "MnBellWrongText": [
+      ["Click...", "The lamps go out."],
+      ["Try again."]
+    ],
+    "MnBellDoneText": [
+      ["Three steady", "lights."],
+      ["You know the", "signal by heart."]
+    ],
+    "MnBellPrizeText": [
+      ["GREEN! All three", "lamps are lit!"],
+      ["The prize drawer", "slides open."],
+      ["You got a", "METAL COAT!"]
+    ],
+    "MnBellFullText": [
+      ["The prize drawer", "is open. Your"],
+      ["PACK is full.", "Try GREEN again."]
+    ],
+    "MnManorKeeperText": [
+      ["I used to lock", "the attic."],
+      ["Each morning I'd", "find a toy boat"],
+      ["halfway down the", "stairs."],
+      ["I leave it open", "now."]
+    ],
+    "MnManorPortraitText": [
+      ["CAPTAIN NELL"],
+      ["She's holding a", "little steamer."],
+      ["One hand wears a", "red mitten."]
+    ],
+    "MnManorOrganText": [
+      ["One key is stuck."],
+      ["A red mitten!", "You ease it out."],
+      ["Upstairs, a tiny", "whistle answers."]
+    ],
+    "MnManorKeysText": [
+      ["All the keys move", "freely now."]
+    ],
+    "MnManorModelText": [
+      ["The paddle wheel", "turns by itself."],
+      ["A tiny key drops", "out!"],
+      ["It looks like it", "winds up a toy."]
+    ],
+    "MnManorWheelText": [
+      ["Even with the key", "gone, the wheel"],
+      ["turns slowly."]
+    ],
+    "MnManorColdText": [
+      ["The toy boat rocks", "on the dry floor."],
+      ["One red mitten", "reaches out."],
+      ["A low note hangs", "in the hall."]
+    ],
+    "MnManorWindText": [
+      ["Your mitten tugs", "at the little"],
+      ["boat's keyhole."],
+      ["A paddle wheel", "turns downstairs."]
+    ],
+    "MnManorPrizeText": [
+      ["You wind the boat.", "The light stirs."],
+      ["A MITWIST slips", "out of the bow!"],
+      ["It takes the other", "mitten. A pair!"],
+      ["The two of them", "wave at you."],
+      ["The boat tips out", "a SPELL TAG!"],
+      ["You picked it up."]
+    ],
+    "MnManorFullText": [
+      ["Something shines", "under the boat."],
+      ["Your PACK is full.", "Come back for it."]
+    ],
+    "MnManorQuietText": [
+      ["Two tiny mittens", "wave from the bow."]
+    ],
+    "MnManorAfterText": [
+      ["I heard the little", "boat whistle."],
+      ["First from here.", "Then at the lake."]
+    ]
+  },
   "duluth_neighborhoods": {
     "MN_DL_RAILFANText": [
       ["I count ore cars.", "My kid counts"],

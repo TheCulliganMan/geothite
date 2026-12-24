@@ -462,8 +462,12 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
-    if let Some(plan) = super::st_cloud::plan(map).or_else(|| super::duluth::plan(map)) {
-        return plan.project(art, tileset, width, blocks);
+    if let Some(plan) = super::st_cloud::plan(map)
+        .or_else(|| super::duluth::plan(map))
+        .or_else(|| super::ore_ship::plan(map))
+        .or_else(|| super::manor::plan(map))
+    {
+        return plan.project(map, art, tileset, width, blocks);
     }
     let mut interior = if let Some(home) = super::brainerd::home(map) {
         home.project(art, tileset, width, blocks)?

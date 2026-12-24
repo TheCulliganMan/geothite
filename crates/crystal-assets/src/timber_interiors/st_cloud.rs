@@ -34,6 +34,7 @@ pub(crate) fn plan(name: &str) -> Option<Plan> {
 impl Plan {
     pub(super) fn project(
         &self,
+        map: &str,
         art: &'static Collection,
         bank: &str,
         width: usize,
@@ -47,12 +48,12 @@ impl Plan {
             let tiles = row.split_ascii_whitespace();
             ensure!(
                 tiles.clone().count() == width * 2,
-                "St. Cloud row {y} width"
+                "{map} row {y} width"
             );
             for (x, tile) in tiles.enumerate() {
                 let block = blocks
                     .get(y / 2 * width + x / 2)
-                    .context("St. Cloud block")?;
+                    .with_context(|| format!("{map} block at ({x},{y})"))?;
                 let tile = if tile == "." {
                     self.floor[(x + y) % 2]
                 } else {
@@ -60,11 +61,11 @@ impl Plan {
                 };
                 let cell = art
                     .classic_cell(tile, *block, self.palette)
-                    .with_context(|| format!("St. Cloud tile {tile} at ({x},{y})"))?;
+                    .with_context(|| format!("{map} tile {tile} at ({x},{y})"))?;
                 cells.push(Some(cell));
             }
         }
-        ensure!(cells.len() == blocks.len() * 4, "St. Cloud room height");
+        ensure!(cells.len() == blocks.len() * 4, "{map} room height");
         Ok(Some(Interior { sheet: None, cells }))
     }
 }

@@ -6694,6 +6694,7 @@ fn render_playfield(
         );
         let beacon_water = rendered.building_pixels.beacon_water(
             &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
+            source_art_by_map.get("MnDuluth").map(|(_, classic)| classic),
         );
         let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
         if map.map_name == "MnStPaul"
@@ -7215,8 +7216,10 @@ fn render_playfield(
                 minnesota_field_ink::blit(&field_slots, &transition_tiles, data);
                 rendered.cave_pixels.blit(CLASSIC_SCROLL_TILES_X as usize, data);
                 rendered.building_pixels.blit(data, false);
-                if let Some(water) = beacon_water {
-                    rendered.building_pixels.animate_beacon_water(water, data, &mut transition_tiles);
+                if let Some(water) = &beacon_water {
+                    rendered.building_pixels.animate_beacon_water(
+                        water, data, &mut transition_tiles, &mut field_slots,
+                    );
                 }
                 floor_light::paint(
                     &render_sources, &rendered.building_pixels, start_x, start_y, data,

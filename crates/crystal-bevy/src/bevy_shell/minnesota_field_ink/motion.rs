@@ -124,8 +124,11 @@ impl Motion {
         self.traffic.bind(harbor, data);
         self.surface = surface;
         for &Paint { slot, fill } in slots {
-            let Fill::Lake(wave) = fill else { continue };
-            let tile = &tiles[slot];
+            let (wave, tile, mask) = match fill {
+                Fill::Lake(wave) => (wave, &tiles[slot], u64::MAX),
+                Fill::MaskedLake(wave, mask, frame) => (wave, frame, mask),
+                _ => continue,
+            };
             if tile.priority_from_row.is_some() {
                 continue;
             }
@@ -139,6 +142,9 @@ impl Motion {
                 // Protect the later passes, including lily pads, shoreline
                 // shading, bridge supports, lights and the breakwater mural.
                 for (x, pixel) in data[offset..offset + 32].chunks_exact(4).enumerate() {
+                    if mask & (1 << (y * 8 + x)) == 0 {
+                        continue;
+                    }
                     let ink = tile.indices[y * 8 + x];
                     if pixel[3] != 0 && pixel[..3] == wave.color(x, y, ink, &tile.palette) {
                         wet |= 1 << x;

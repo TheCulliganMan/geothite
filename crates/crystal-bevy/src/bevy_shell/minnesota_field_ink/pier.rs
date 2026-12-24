@@ -140,6 +140,44 @@ impl Pier<'_> {
     }
 }
 
+/// The western slip has two open lanes, with the last northern panel
+/// lifted against the hull. The east lamp marks the end of the planks.
+pub(super) fn gangway(left: i32, top: i32, night: bool, data: &mut [u8]) {
+    let mut p = Pier {
+        left: 22 * 16 - left,
+        top: 86 * 16 - top,
+        night,
+        data,
+    };
+    if p.left + 192 <= 0
+        || p.left >= CLASSIC_SCROLL_TILES_X as i32 * 8
+        || p.top + 40 <= 0
+        || p.top >= CLASSIC_SCROLL_TILES_Y as i32 * 8
+    {
+        return;
+    }
+    p.boards(0, 0, 192, 32);
+    for (y, len) in [(0, 175), (29, 192)] {
+        p.rect(0, y, len, 3, LINE);
+        p.rect(0, y + 1, len, 1, CREAM);
+    }
+    for x in [6, 47, 89, 131, 172] {
+        for y in [0, 29] {
+            p.rect(x - 2, y - 1, 5, 5, LINE);
+            p.rect(x - 1, y, 3, 2, IRON);
+            p.rect(x - 1, y, 2, 1, CREAM);
+        }
+    }
+    p.ring(74, 2);
+    p.post(185, 31);
+    p.rect(182, 22, 7, 5, LINE);
+    p.rect(183, 23, 5, 3, LIGHT);
+    for y in (1..15).step_by(4) {
+        p.rect(177, y, 14, 3, IRON);
+        p.rect(177, y, 14, 1, CREAM);
+    }
+}
+
 pub(super) fn draw(left: i32, top: i32, night: bool, floating: bool, data: &mut [u8]) {
     for (x, y) in [(46, 60), (52, 72), (68, 78)] {
         let u = x * 16 - left;

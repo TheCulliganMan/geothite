@@ -175,6 +175,7 @@ impl GameDataSet {
     /// Keep the player's exact Continue tile and the old roster's live positions.
     /// A newly occupied post stays vacant until the next normal map entry.
     pub fn restore_town_neighbors(&self, state: &mut GameState) {
+        self.restore_duluth_berth(state);
         let Some((name, tile, _, _)) = state.overworld.snapshot_identity() else {
             return;
         };

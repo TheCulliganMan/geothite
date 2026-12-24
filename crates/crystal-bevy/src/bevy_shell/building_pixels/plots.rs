@@ -37,6 +37,8 @@ pub(super) enum Kind {
     GiantWheel,
     LiftBridge,
     Counterweight,
+    OreCarrier,
+    Manor,
     FlourMill,
     WaterTower,
     ClockTower,
@@ -347,7 +349,14 @@ pub(super) fn build(
             continue;
         }
         let double = terrain(x + 1, y) == Some("DOOR");
-        let (offset, width, height) = elevation(id, (x, y));
+        let (offset, width, height, kind) = match (id, x, y, warp.target_map.as_str()) {
+            ("MnDuluth", 33, 85, "MN_DULUTH_ORE_DECK") if !double => (3, 30, 8, Kind::OreCarrier),
+            ("MnDuluth", 83, 29, "MN_DULUTH_MANOR_HALL") if !double => (5, 14, 8, Kind::Manor),
+            _ => {
+                let (offset, width, height) = elevation(id, (x, y));
+                (offset, width, height, purpose(&warp.target_map))
+            }
+        };
         let left = x - offset;
         let height = match (id, x, y, warp.target_map.as_str()) {
             ("MnStPaul", 40, 11, "MN_ST_PAUL_CAPITOL_HALL") if get(38, 6) == Some(0x0f) => 4,
@@ -406,7 +415,7 @@ pub(super) fn build(
             double,
             seed,
             snow,
-            kind: purpose(&warp.target_map),
+            kind,
         });
     }
     // Blank walls, side gates and fair canopies have no south-facing door.
