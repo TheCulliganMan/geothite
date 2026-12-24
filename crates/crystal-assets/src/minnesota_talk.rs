@@ -42,6 +42,8 @@ mod st_paul_fair_gate;
 mod st_paul_streets;
 #[path = "rose_walk.rs"]
 mod rose_walk;
+#[path = "stillroot_grove.rs"]
+mod stillroot_grove;
 #[path = "town_neighbors.rs"]
 mod town_neighbors;
 
@@ -81,6 +83,7 @@ impl GameDataSet {
         self.materialize_rose_walk(&mut portraits)?;
         self.materialize_city_challenges()?;
         self.materialize_town_neighbors()?;
+        self.materialize_stillroot_grove()?;
         Ok(portraits)
     }
 

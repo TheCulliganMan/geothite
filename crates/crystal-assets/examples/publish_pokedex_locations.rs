@@ -13,5 +13,5 @@ fn main() -> Result<()> {
         "usage: publish_pokedex_locations PACK BASELINE_RELEASE NEW_RELEASE"
     );
     let pack = crystal_assets::read_verified_compiled_game_pack(Path::new(&args[0]))?;
-    locations::publish(&pack, Path::new(&args[1]), Path::new(&args[2]))
+    locations::publish(pack, Path::new(&args[1]), Path::new(&args[2]))
 }

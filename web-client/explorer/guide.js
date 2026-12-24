@@ -85,6 +85,13 @@ export function journeyGroups(maps) {
     for (const id of ids) assigned.set(id, groups.length);
     groups.push({label: 'Optional · ' + route.name, ids, optional:true});
   }
+  // A return trip to an early route shouldn't reveal its postgame destinations
+  // alongside that route's first badge itinerary.
+  const postgame = maps.filter(m => m.postgame && !assigned.has(m.id)).map(m => m.id);
+  if (postgame.length) {
+    for (const id of postgame) assigned.set(id, groups.length);
+    groups.push({label:'After the League', ids:postgame, optional:true});
+  }
   // Walk the actual bidirectional location graph to group every interior,
   // side trail and gate with a nearby named stop. Stable order resolves ties.
   const adjacency = new Map(maps.map(m => [m.id, new Set()]));

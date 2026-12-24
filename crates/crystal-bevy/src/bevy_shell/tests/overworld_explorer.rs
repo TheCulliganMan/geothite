@@ -219,9 +219,13 @@ pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
         for hour in ["day", "night"] {
             let terrain = view[hour]["file"].as_str().context("Guide terrain")?;
             let mut preview = image::open(out.join(terrain))?.to_rgba8();
-            if let Some(actors) = view["actors"][hour]["file"].as_str() {
+            // A hidden encounter has an audit pose but no visible actor layer.
+            let layer = &view["actors"][hour];
+            if let Some(actors) = layer["file"].as_str() {
                 let people = image::open(out.join(actors))?.to_rgba8();
                 imageops::overlay(&mut preview, &people, 0, 0);
+            } else {
+                ensure!(layer["visible"] == 0, "missing visible actors for {slug}");
             }
             write_png(&out.join(format!("{slug}-preview-{hour}.png")), preview)?;
         }
@@ -424,6 +428,98 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         }
     }
     league_services(runtime, entries, &views)?;
+    stillroot_trail(runtime, entries, &views)?;
+    Ok(())
+}
+
+// Both ends use scripts. Pin the actual trigger and landing rather than
+// inventing a walkable door on the Route 8 approach.
+fn stillroot_trail(
+    runtime: &CrystalRuntime,
+    entries: &mut [Value],
+    views: &BTreeMap<String, (String, u64, u64)>,
+) -> Result<()> {
+    const ROUTE: &str = "MnR08C00R00";
+    const GROVE: &str = "MnStillrootGrove";
+    let data = runtime.data();
+    if !data.maps.contains_key(GROVE) {
+        return Ok(());
+    }
+    let champion = data.maps[ROUTE]
+        .script_flag_commands
+        .iter()
+        .find(|c| {
+            c.source_script == "MnStillrootTrail"
+                && c.command == "checkevent"
+                && c.flag_id == "EVENT_MN_LEAGUE_CHAMPION"
+        })
+        .context("Stillroot trail League gate")?;
+    for (from, target, script, label) in [
+        (ROUTE, GROVE, "MnStillrootTrail", "Trailhead · After the League"),
+        (GROVE, ROUTE, "MnStillrootExit", "Route 8 · Birch Bank"),
+    ] {
+        let room = &data.maps[from];
+        let (id, left, top) = &views[from];
+        let (to, dest_left, dest_top) = &views[target];
+        let view = entries
+            .iter_mut()
+            .find(|v| v["id"] == id.as_str())
+            .context("trail view")?;
+        let constant = data.maps[target].attributes.map_constant.as_deref();
+        let warp = room
+            .script_map_commands
+            .iter()
+            .find(|c| {
+                c.source_script == script
+                    && matches!(c.command.as_str(), "warp" | "warpfacing")
+                    && c.target_map.as_deref()
+                        .is_some_and(|map| map == target || Some(map) == constant)
+            })
+            .context("Stillroot trail landing")?;
+        let to_x = dest_left + u64::from(warp.x.context("trail landing x")?);
+        let to_y = dest_top + u64::from(warp.y.context("trail landing y")?);
+        if from == GROVE {
+            view["requires"] = json!(champion.flag_id);
+            view["postgame"] = json!(true);
+            view["subtitle"] = json!("After the League · Route 8");
+            view["note"] = json!(
+                "Win the League in Ely, then check the trailhead northeast of Birch Bank on \
+                 Route 8. Inspect any one clue and look by the pool. Take the south trail back."
+            );
+            let clues = view["landmarks"].as_array_mut().context("grove clues")?;
+            for event in &room.events.bg_events {
+                let name = match event.script.as_str() {
+                    "MnAncientClue0" => "Fallen timber",
+                    "MnAncientClue1" => "Footprint",
+                    "MnAncientClue2" => "Mossy stone",
+                    _ => continue,
+                };
+                clues.push(json!({
+                    "name": name, "x": left + u64::from(event.x), "y": top + u64::from(event.y)
+                }));
+            }
+        }
+        let interactions = room.events.bg_events.iter()
+            .filter(|e| e.script == script)
+            .map(|e| (e.x, e.y));
+        let steps = room.events.coord_events.iter()
+            .filter(|e| e.script_name == script)
+            .map(|e| (e.x, e.y));
+        let exits = view["exits"].as_array_mut().context("trail exits")?;
+        let count = exits.len();
+        for (x, y) in interactions.chain(steps) {
+            let mut path = json!({
+                "name": label, "dir": "path", "room": from, "script": script,
+                "x": left + u64::from(x), "y": top + u64::from(y),
+                "to": to, "toRoom": target, "toX": to_x, "toY": to_y
+            });
+            if from == ROUTE {
+                path["requires"] = json!(champion.flag_id);
+            }
+            exits.push(path);
+        }
+        ensure!(exits.len() > count, "missing Stillroot trail trigger {script}");
+    }
     Ok(())
 }
 

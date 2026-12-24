@@ -314,7 +314,7 @@ fn main() -> Result<()> {
             "usage: export_minnesota_pokedex_web --locations PACK BASELINE_RELEASE NEW_RELEASE"
         );
         let pack = crystal_assets::read_verified_compiled_game_pack(Path::new(&args[1]))?;
-        return locations::publish(&pack, Path::new(&args[2]), Path::new(&args[3]));
+        return locations::publish(pack, Path::new(&args[2]), Path::new(&args[3]));
     }
     if args.first().is_some_and(|arg| arg == "--machines") {
         ensure!(

@@ -155,7 +155,8 @@ impl Landscape {
                 Self::Prairie
             }
             ("MnSplitRock" | "MnMaraisCedarApproach", _) | (_, Some("MnR11")) => Self::Superior,
-            ("MnEly" | "MnPreservePineEntry" | "MnBemidjiNorthwoods" | "MnTallTaleTrail", _)
+            ("MnStillrootGrove", _)
+            | ("MnEly" | "MnPreservePineEntry" | "MnBemidjiNorthwoods" | "MnTallTaleTrail", _)
             | (_, Some("MnR06" | "MnR12" | "MnR17")) => Self::Pines,
             _ if name.contains("Woods") || name.contains("Forest") => Self::Pines,
             _ => Self::Lake,

@@ -168,7 +168,7 @@ pub(super) fn sample(
     }
     // Snow on the ground only changes the kind of precipitation. Clear
     // weather stays clear all the way across the snowline.
-    let inland_sky = if map.starts_with("MnR08C") {
+    let inland_sky = if map.starts_with("MnR08C") || map == "MnStillrootGrove" {
         Sky::at(time, "MnBemidji")
     } else if map != zone {
         Sky::at(time, map)

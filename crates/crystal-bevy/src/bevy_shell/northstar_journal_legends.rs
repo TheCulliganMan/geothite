@@ -8,6 +8,7 @@ use super::Landscape::{Mine, Pines};
 use super::{Road, Town, Trip};
 
 const TRACKS: &str = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
+const VERGLOOM_CAUGHT: &str = "EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT";
 const CONTAINED: &str = "EVENT_MN_VERDIGRIM_CONTAINED";
 pub(super) const PAIR: &str = "EVENT_MN_TALL_TALE_OX_REVEALED";
 pub(super) const KETTLE: &str = "EVENT_MN_DEVILS_KETTLE_CAUGHT";
@@ -18,7 +19,7 @@ pub(super) fn enabled(pack: &str) -> bool {
 
 pub(super) fn nearby_flag(map: &str) -> Option<&'static str> {
     match map {
-        "MnR08C00R01" | "MnR08C00R00" => Some(TRACKS),
+        "MnR08C00R01" | "MnR08C00R00" | "MnStillrootGrove" => Some(VERGLOOM_CAUGHT),
         "MnBemidjiHeritageHouse" | "MnBemidjiNorthwoods" | "MnTallTaleForestGate"
         | "MnTallTaleTrail" => Some(PAIR),
         "MnBoundaryWaters" | "MnBoundaryWatersSurveyShelter" | "MnBoundaryIntake" => {
@@ -29,34 +30,42 @@ pub(super) fn nearby_flag(map: &str) -> Option<&'static str> {
     }
 }
 
-pub(super) fn mire(flags: &BTreeSet<String>, _pack: &str) -> Trip {
-    let clues = if flags.contains("EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT") {
+pub(super) fn stillroot(flags: &BTreeSet<String>, _pack: &str) -> Trip {
+    let clues = if flags.contains(VERGLOOM_CAUGHT) {
         [
             "YOU CAUGHT VERGLOOM.",
             "THE WARDEN CAN COUNT",
             "THE BIRCHES ON THE WAY",
             "HOME AGAIN.",
         ]
+    } else if !flags.contains("EVENT_MN_LEAGUE_CHAMPION") {
+        // Older saves can have tracks from Route 8 before the League.
+        [
+            "BEYOND BIRCH BANK ON",
+            "ROUTE 8, THE GROVE IS",
+            "CLOSED. COME BACK AFTER",
+            "YOU WIN THE LEAGUE.",
+        ]
     } else if flags.contains(TRACKS) {
         [
-            "VERGLOOM WALKS WITHOUT",
-            "A RIPPLE. LOOK BY THE",
-            "POOLS NORTHEAST OF THE",
-            "WALKER ON ROUTE 8.",
+            "VERGLOOM WALKS BY THE",
+            "POOL IN STILLROOT GROVE.",
+            "IF IT SLIPS AWAY, LEAVE",
+            "THE GROVE AND COME BACK.",
         ]
     } else {
         [
-            "A BIRCH WALKS ON ROUTE 8.",
-            "ASK THE WALKER SOUTH OF",
-            "BEMIDJI OR LOOK FOR A",
-            "PRINT BY THE PEAT POOLS.",
+            "ON ROUTE 8, ASK THE BIRCH",
+            "WALKER OR CHECK THE",
+            "TRAILHEAD. INSPECT ONE",
+            "CLUE IN STILLROOT GROVE.",
         ]
     };
     Trip {
         destination: Road(8),
         view: Pines,
         title: "THE WALKING BIRCH",
-        flag: Some(TRACKS),
+        flag: Some(VERGLOOM_CAUGHT),
         clues,
     }
 }
