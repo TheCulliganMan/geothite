@@ -159,27 +159,40 @@ fn station(s: &mut Scripts) -> Result<()> {
     hatch.extend([
         op("changeblock", &["14", "12", "116"]),
         op("changeblock", &["16", "12", "117"]),
+        op("changeblock", &["14", "14", "118"]),
+        op("changeblock", &["16", "14", "118"]),
+        op("changeblock", &["12", "18", "119"]),
+        op("changeblock", &["18", "18", "119"]),
         op("endcallback", &[]),
     ]);
     put(s, "MnRadioHatch", hatch);
     let mut staff = outside("MnRadioDone");
     staff.extend(when(CLEAR, "MnRadioDone"));
-    staff.extend([
-        op("disappear", &["MN_NSTP_MINA"]),
-        op("moveobject", &["MN_NSTP_MINA", "5", "13"]),
-        op("appear", &["MN_NSTP_MINA"]),
-        op("turnobject", &["MN_NSTP_MINA", "DOWN"]),
-        op("disappear", &["MN_ARC_SP_REED"]),
-        op("moveobject", &["MN_ARC_SP_REED", "16", "16"]),
-        op("appear", &["MN_ARC_SP_REED"]),
-        op("turnobject", &["MN_ARC_SP_REED", "DOWN"]),
-        op("endcallback", &[]),
-    ]);
+    // The courier watches the east bench while the clerk holds the crowd
+    // back. The middle aisle and both approaches to the conductor stay open.
+    for (person, x, y, facing) in [
+        ("MN_NSTP_MINA", "5", "13", "DOWN"),
+        ("MN_ARC_SP_REED", "16", "16", "DOWN"),
+        ("MN_ST_PAUL_DEPOT_COURIER", "17", "18", "DOWN"),
+        ("MN_ST_PAUL_DEPOT_CLERK", "14", "17", "RIGHT"),
+        ("MN_ST_PAUL_DEPOT_WAITING_PASSENGER", "13", "16", "RIGHT"),
+        ("MN_ST_PAUL_DEPOT_GARDENER", "12", "17", "RIGHT"),
+    ] {
+        staff.extend([
+            op("disappear", &[person]),
+            op("moveobject", &[person, x, y]),
+            op("appear", &[person]),
+            op("turnobject", &[person, facing]),
+        ]);
+    }
+    staff.push(op("endcallback", &[]));
     put(s, "MnRadioStaff", staff);
     for (npc, active, normal) in [
         ("MN_NSTP_MINA", "MnRadioMina", Some("MnRadioMinaSafe")),
         ("MN_ARC_SP_REED", "MnRadioLookout", None),
         ("MN_ST_PAUL_DEPOT_CLERK", "MnRadioClerk", None),
+        ("MN_ST_PAUL_DEPOT_COURIER", "MnRadioGuardDuty", None),
+        ("MN_ST_PAUL_DEPOT_GARDENER", "MnRadioGardener", None),
         (
             "MN_ST_PAUL_DEPOT_WAITING_PASSENGER",
             "MnRadioWaiting",

@@ -106,8 +106,8 @@ pub(super) fn riser(right: bool, wood: bool) -> Block {
     b
 }
 
-pub(super) fn ceiling(studio: bool) -> Block {
-    let mut b = Block::solid(if studio { 6 } else { 1 }, 3);
+pub(super) fn ceiling() -> Block {
+    let mut b = Block::solid(1, 3);
     for x in [0, 16] {
         b.fill(x, 4, 16, 7, 2);
         b.fill(x, 5, 16, 2, 1);
@@ -133,7 +133,7 @@ pub(super) fn rail() -> Block {
     b
 }
 
-pub(super) fn rack() -> Block {
+fn rack() -> Block {
     let mut b = Block::solid(1, 3);
     for x in [0, 16] {
         b.rim(x, 0, 16, 30, 2);
@@ -152,53 +152,6 @@ pub(super) fn rack() -> Block {
 
 // The modulation monitor has a single wide CRT over a ventilated chassis.
 // The graticule stays dark behind the bright carrier trace.
-pub(super) fn scope() -> Block {
-    let mut b = Block::solid(1, 3);
-    b.rim(0, 0, 32, 30, 2);
-    b.ink[..8].fill(4);
-    b.fill(3, 3, 26, 13, 3);
-    for x in (6..28).step_by(4) {
-        for y in [5, 9, 13] {
-            b.dot(x, y, 2);
-        }
-    }
-    let trace = [9, 9, 8, 7, 8, 10, 10, 8, 5, 4, 6, 10, 13, 14, 11, 8, 7, 8, 10, 11, 10, 9, 9, 9];
-    for (i, &y) in trace.iter().enumerate() {
-        let last: usize = trace[i.saturating_sub(1)];
-        b.fill(i + 4, last.min(y), 1, last.abs_diff(y) + 1, 1);
-    }
-    for x in [4, 10] {
-        b.stamp(x, 19, &[".333.", "31013", "31113", "32223", ".333."]);
-    }
-    for x in (17..29).step_by(2) {
-        b.fill(x, 19, 1, 7, 3);
-    }
-    b
-}
-
-pub(super) fn gauges() -> Block {
-    let mut b = Block::solid(1, 3);
-    b.rim(0, 0, 32, 30, 2);
-    b.ink[..8].fill(2);
-    for x in [2, 16] {
-        b.fill(x, 3, 14, 13, 3);
-        b.fill(x + 1, 5, 12, 9, 1);
-        b.fill(x + 2, 4, 10, 9, 0);
-        for dx in [3, 5, 7, 9, 11] {
-            b.fill(x + dx, 5, 1, if dx == 7 { 3 } else { 2 }, 2);
-        }
-        for n in 0..6 {
-            b.dot(x + if x == 2 { 7 - n / 2 } else { 7 + n / 2 }, 12 - n, 3);
-        }
-        b.fill(x + 5, 12, 5, 2, 3);
-        for y in [18, 21, 24] {
-            b.fill(x + 1, y, 12, 2, 3);
-            b.fill(x + 2, y, 10, 1, 1);
-        }
-    }
-    b
-}
-
 pub(super) fn post() -> Block {
     let mut b = rack();
     b.collision = [WALL, FLOOR, WALL, FLOOR];
@@ -227,11 +180,24 @@ pub(super) fn shutter() -> Block {
     b.ink[5..7].fill(3);
     b.ink[9..11].fill(3);
     b.fill(8, 8, 16, 16, 3);
-    b.stamp(10, 9, &[
-        "...111111...", "..11....11..", "..10....11..", "..11....11..",
-        "..11....11..", "111111111111", "100000000001", "111113311111",
-        "111133331111", "111113311111", "111113311111", "111111111111",
-    ]);
+    b.stamp(
+        10,
+        9,
+        &[
+            "...111111...",
+            "..11....11..",
+            "..10....11..",
+            "..11....11..",
+            "..11....11..",
+            "111111111111",
+            "100000000001",
+            "111113311111",
+            "111133331111",
+            "111113311111",
+            "111113311111",
+            "111111111111",
+        ],
+    );
     b.ink[12..16].fill(2);
     for x in 0..32 {
         for y in 26..30 {
@@ -243,51 +209,31 @@ pub(super) fn shutter() -> Block {
     b
 }
 
-pub(super) fn compressor() -> Block {
-    let mut b = Block::solid(1, 3);
-    b.rim(0, 0, 32, 30, 2);
-    for x in [3, 17] {
-        b.stamp(x, 5, &[
-            "...333333...", ".3322112233.", ".3222101223.", "322222112223",
-            "311223322223", "301133332213", "311233331103", "322223322113",
-            "322211222223", ".3221012223.", ".3322112233.", "...333333...",
-        ]);
-        b.fill(x, 21, 12, 5, 3);
-        for n in (1..11).step_by(2) {
-            b.fill(x + n, 22, 1, 3, 1);
-        }
-    }
-    b
-}
-
-pub(super) fn speaker(studio: bool) -> Block {
-    let mut b = Block::solid(if studio { 6 } else { 7 }, 3);
+pub(super) fn speaker() -> Block {
+    let mut b = Block::solid(6, 3);
     for x in [0, 16] {
         b.rim(x, 0, 16, 30, 3);
         b.stamp(x + 5, 4, &[".1111.", "12..21", "12..21", ".1111."]);
-        b.stamp(x + 2, 11, &[
-            "...111111...", "..12222221..", ".12......21.", "12..2222..21",
-            "12.221122.21", "12.210012.21", "12.211112.21", "12.221122.21",
-            "12..2222..21", ".12......21.", "..12222221..", "...111111...",
-        ]);
+        b.stamp(
+            x + 2,
+            11,
+            &[
+                "...111111...",
+                "..12222221..",
+                ".12......21.",
+                "12..2222..21",
+                "12.221122.21",
+                "12.210012.21",
+                "12.211112.21",
+                "12.221122.21",
+                "12..2222..21",
+                ".12......21.",
+                "..12222221..",
+                "...111111...",
+            ],
+        );
         b.fill(x + 5, 25, 6, 1, 1);
     }
-    b
-}
-
-pub(super) fn coils() -> Block {
-    let mut b = Block::solid(1, 3);
-    for x in [0, 16] {
-        b.rim(x, 0, 16, 30, 3);
-        b.fill(x + 5, 3, 6, 22, 2);
-        for y in [5, 9, 13, 17, 21] {
-            b.fill(x + 3, y, 10, 3, 2);
-            b.fill(x + 4, y, 8, 1, 1);
-            b.fill(x + 6, y, 2, 2, 0);
-        }
-        b.fill(x + 4, 25, 8, 2, 1);
-    }
-    b.ink[4..12].fill(2);
     b
 }
 

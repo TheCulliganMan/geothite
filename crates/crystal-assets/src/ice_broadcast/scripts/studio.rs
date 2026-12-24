@@ -105,6 +105,8 @@ pub(super) fn install(s: &mut Scripts) {
         s,
         "MnRadioLights",
         [
+            op("changeblock", &["8", "0", "35"]),
+            op("changeblock", &["8", "2", "34"]),
             op("changeblock", &["8", "4", "5"]),
             op("changeblock", &["6", "4", "6"]),
             op("changeblock", &["10", "4", "6"]),

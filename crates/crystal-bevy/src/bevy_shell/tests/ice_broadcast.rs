@@ -2,7 +2,7 @@
 //! the pilot's return ride entirely through production controller input.
 use anyhow::Result;
 use crystal_core::input::GameButton::{Down, Left, Up};
-use crystal_core::models::Dv;
+use crystal_core::models::{Dv, LearnedMove};
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{RuntimeBadgeRegion, VisibleShellController, mark_runtime_snapshot_dirty};
@@ -41,13 +41,28 @@ fn prior(c: &mut VisibleShellController, r: &CrystalRuntime, map: &str, n: usize
     ] {
         state.flags.set_event_flag(flag, true)?;
     }
-    for id in ["BOREALYNX", "PORTABEAU", "VOYAGEAR"] {
-        assert!(
-            state
-                .storage
-                .party
-                .add_pokemon(r.data().create_pokemon(id, 44, Dv::default())?)
-        );
+    // This fixture crosses four consecutive fights without a clinic stop.
+    // Give each partner enough PP for the whole trip. The crew fixture
+    // separately covers a loss, recovery and retry with a low-level partner.
+    let water_moves = ["SURF", "STRENGTH", "HEADBUTT", "CUT"];
+    for (id, attacks) in [
+        ("BOREALYNX", ["FLAMETHROWER", "ICE_BEAM", "HEADBUTT", "SWIFT"]),
+        ("PORTABEAU", water_moves),
+        ("VOYAGEAR", water_moves),
+    ] {
+        let mut partner = r.data().create_pokemon(id, 80, Dv::default())?;
+        partner.moves = attacks
+            .into_iter()
+            .map(|name| {
+                assert!(partner.species.tmhm_learnset.iter().any(|m| m == name));
+                LearnedMove {
+                    name: name.into(),
+                    current_pp: r.data().moves[name].pp,
+                    pp_ups: 0,
+                }
+            })
+            .collect();
+        assert!(state.storage.party.add_pokemon(partner));
     }
     state.sync_party_from_storage();
     let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
@@ -62,6 +77,41 @@ fn shot(mut c: VisibleShellController, name: &str) -> Result<VisibleShellControl
     c.wait_frames(30)?;
     mark_runtime_snapshot_dirty(&mut c.shell);
     minneapolis::capture(c, "CRYSTAL_RADIO_ART", name)
+}
+
+fn check_concourse(c: &VisibleShellController, taken: bool) {
+    let world = c.shell.shell.session().overworld();
+    for (actor, normal, emergency) in [
+        ("MN_NSTP_MINA", (18, 16), (5, 13)),
+        ("MN_ST_PAUL_DEPOT_CLERK", (7, 13), (14, 17)),
+        ("MN_ST_PAUL_DEPOT_COURIER", (20, 16), (17, 18)),
+        ("MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (12, 20), (13, 16)),
+        ("MN_ST_PAUL_DEPOT_GARDENER", (25, 15), (12, 17)),
+        ("MN_ST_PAUL_GLACIER_CONDUCTOR", (17, 9), (17, 9)),
+    ] {
+        let tile = world
+            .object_runtime_tile_by_id(actor)
+            .expect("station staff");
+        assert_eq!(
+            (tile.x, tile.y),
+            if taken { emergency } else { normal },
+            "{actor}"
+        );
+    }
+    for (x, y, old, new) in [
+        (14, 12, 95, 116),
+        (16, 12, 95, 117),
+        (14, 14, 96, 118),
+        (16, 14, 96, 118),
+        (12, 18, 96, 119),
+        (18, 18, 96, 119),
+    ] {
+        assert_eq!(
+            world.map.metatile_ids[y / 2 * world.map.width as usize + x / 2],
+            if taken { new } else { old },
+            "station detail at {x},{y}"
+        );
+    }
 }
 
 fn beat(c: &mut VisibleShellController, r: &CrystalRuntime, id: &str, won: &str) {
@@ -86,6 +136,7 @@ fn ice_broadcast_depot_early_migrating_and_pine_winners() -> Result<()> {
             .iter()
             .any(|actor| actor.object_identifier.as_deref() == Some("MN_ARC_SP_REED"));
         assert_eq!(reed, n == 6);
+        check_concourse(&c, n == 6);
         if n == 5 {
             c = shot(c, "before")?;
         }
@@ -203,6 +254,14 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     finish(&mut c);
     at(&mut c, "MnStPaul", (8, 9));
     travel(&mut c, Up, DEPOT, (15, 21));
+    check_concourse(&c, true);
+    c = shot(c, "arrival")?;
+    walk(&mut c, &r, (17, 19));
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioGuardDutyText");
+    c = shot(c, "courier")?;
+    finish(&mut c);
+    walk(&mut c, &r, (17, 10));
     walk(&mut c, &r, (16, 15));
     c = shot(c, "sign")?;
     walk(&mut c, &r, (16, 17));
@@ -210,6 +269,10 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     talk(&mut c, Up);
     page(&mut c, "MnRadioLookoutText");
     c = shot(c, "reed")?;
+    finish(&mut c);
+    walk(&mut c, &r, (15, 17));
+    talk(&mut c, Left);
+    page(&mut c, "MnRadioClerkText");
     finish(&mut c);
     walk(&mut c, &r, (5, 14));
     talk(&mut c, Up);
@@ -230,6 +293,8 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     finish(&mut c);
     walk(&mut c, &r, (3, 4));
     travel(&mut c, Up, STUDIO, (3, 10));
+    walk(&mut c, &r, (7, 10));
+    c = shot(c, "sound-desk")?;
     walk(&mut c, &r, (9, 6));
     talk(&mut c, Up);
     page(&mut c, "MnRadioLockedText");
@@ -291,12 +356,16 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     travel(&mut c, Down, LINE, (15, 4));
     walk(&mut c, &r, (9, 14));
     travel(&mut c, Down, DEPOT, (4, 12));
+    check_concourse(&c, false);
+    c = shot(c, "restored-stair")?;
     walk(&mut c, &r, (16, 17));
     c = shot(c, "restored")?;
     walk(&mut c, &r, (18, 17));
     talk(&mut c, Up);
     page(&mut c, "MnRadioMinaSafeText");
     finish(&mut c);
+    walk(&mut c, &r, (15, 21));
+    c = shot(c, "quiet")?;
     walk(&mut c, &r, (15, 22));
     travel(&mut c, Down, "MnStPaul", (8, 8));
     walk(&mut c, &r, (7, 9));
