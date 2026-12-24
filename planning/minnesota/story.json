@@ -775,6 +775,386 @@
       ]
     }
   },
+  "duluth_neighborhoods": {
+    "MN_DL_RAILFANText": [
+      ["I count ore cars.", "My kid counts"],
+      ["the CINDORE riding", "on top."]
+    ],
+    "MN_DL_JEWELText": [
+      ["My AGATOT sat for", "a portrait here."],
+      ["The whole window", "lights up at dawn!"]
+    ],
+    "MN_DL_COPPERText": [
+      ["My girl drew fish", "in the sand."],
+      ["She makes them out", "of glass now."]
+    ],
+    "MN_DL_WHISTLERText": [
+      ["I can whistle", "LOOBIT's call."],
+      ["I can't do both", "parts at once!"]
+    ],
+    "MN_DL_WATCHText": [
+      ["This watch stopped", "at six."],
+      ["That's when my", "ZAPSAP hugged me."]
+    ],
+    "MN_DL_KITEText": [
+      ["My kite went out", "over the lake."],
+      ["KNOTLET still has", "the string."]
+    ],
+    "MN_DL_WHEELSText": [
+      ["Every time I ring", "my bike bell,"],
+      ["TAPDUCK tags my", "back wheel!"]
+    ],
+    "MN_DL_FOSSILText": [
+      ["I brought home a", "rock with a fin."],
+      ["My wife tossed it", "back!"]
+    ],
+    "MN_DL_TULIPText": [
+      ["The tulips came up", "in a long line."],
+      ["RICELING followed", "the path."]
+    ],
+    "MN_DL_BAYText": [
+      ["My little one", "calls that island"],
+      ["a big SCUTLET!"]
+    ],
+    "MN_DL_SKIPPERText": [
+      ["A stone skipped", "eight times!"],
+      ["The ninth splash", "was a RILLBOW."]
+    ],
+    "MN_DL_STARText": [
+      ["Look! The sun's", "on the water."],
+      ["I'm trying to", "catch it."]
+    ],
+    "MN_DL_CABLEText": [
+      ["I let PORTABEAU", "carry the rope."],
+      ["All I got was", "the loose end."]
+    ],
+    "MN_DL_SANDText": [
+      ["See the black sand", "near the waves?"],
+      ["Try a MAGNET.", "Up it comes!"]
+    ],
+    "MN_DL_FRIENDText": [
+      ["I gave my LOOBIT", "a FOCUS BAND."],
+      ["Sometimes it hangs", "on with just 1 HP!"]
+    ],
+    "MN_DL_SUITCASEText": [
+      ["I can't close my", "suitcase."],
+      ["KNOTLET's asleep", "on the zipper."]
+    ],
+    "MN_DL_HIKERText": [
+      ["I climbed all the", "way up here."],
+      ["My BIRCHIT wanted", "THAT twig."]
+    ],
+    "MN_DL_RETURN_BOOKText": [
+      ["My library book's", "a day late."],
+      ["KNOTLET was asleep", "around it."]
+    ],
+    "MN_DL_GUESTText": [
+      ["I yelled across", "the valley."],
+      ["Six LOOBIT yelled", "back!"]
+    ],
+    "MN_DL_RECOVERYText": [
+      ["I let my old pal", "hold a GOLD BERRY."],
+      ["It gets 30 HP back", "when it's weak."]
+    ],
+    "MN_DL_RUNNERText": [
+      ["GREYTAG waits at", "the top for me."],
+      ["Then we race back", "down to the lake!"]
+    ],
+    "MN_DL_INSPECTORText": [
+      ["My SCOPE LENS?", "It helps land"],
+      ["critical hits.", "I use it to read"],
+      ["the tiny numbers", "on freight cars."]
+    ],
+    "MN_DL_COURIERText": [
+      ["I tie the mail up", "with string."],
+      ["KNOTLET thinks", "it's an invite."]
+    ],
+    "MN_DL_SHELLSText": [
+      ["I found a shell!"],
+      ["Oh! A little", "SCUTLET was"],
+      ["hiding under it."]
+    ],
+    "MN_DL_LODGEText": [
+      ["See that wake?", "Watch the end."],
+      ["TORROUT! Told you", "it would jump!"]
+    ],
+    "MN_DL_POTTERYText": [
+      ["I made a little", "TAPDUCK in class."],
+      ["It floats! Well,", "for a second."]
+    ],
+    "MN_DL_PAGESText": [
+      ["I press leaves", "between the pages."],
+      ["That ZAPSAP leaf", "still gives me"],
+      ["a little shock."]
+    ],
+    "MN_DL_PACKText": [
+      ["I bring a SMOKE", "BALL on hikes."],
+      ["It lets me flee", "from wild battles."]
+    ],
+    "MN_DL_WINDText": [
+      ["When BOBCAST dips", "like that, I bring"],
+      ["the laundry in."]
+    ],
+    "MN_DL_CLINICText": [
+      ["My PIPCORN fell", "asleep in class."],
+      ["Its MINT BERRY", "woke it right up!"]
+    ],
+    "MN_DL_BURNText": [
+      ["An ICE BERRY can", "heal a burn."],
+      ["Wish I'd had one", "at the cookout!"]
+    ],
+    "MN_DL_LOADERText": [
+      ["PORTABEAU balances", "boxes on its tail."],
+      ["I tried it on my", "head. Ouch!"]
+    ],
+    "MN_DL_TOOLText": [
+      ["That HARD STONE", "looks so plain."],
+      ["It powers up ROCK", "moves, though!"]
+    ],
+    "MN_DL_GARDENText": [
+      ["I lent RICELING", "my MIRACLE SEED."],
+      ["Its GRASS moves", "are stronger!"]
+    ],
+    "MN_DL_SKETCHText": [
+      ["Stay still for a", "second, LOOBIT!"],
+      ["I keep drawing", "just the ripples."]
+    ],
+    "MN_DL_COOPText": [
+      ["Try a SHARP BEAK", "for FLYING moves."],
+      ["It gives them a", "little extra kick."]
+    ],
+    "MN_DL_BOOTSText": [
+      ["SCUTLET keeps", "tickling my toes."],
+      ["Next time I'm", "wearing boots."]
+    ],
+    "MN_DL_GREENText": [
+      ["DARTDUCK can turn", "on a dime."],
+      ["My TAPDUCK just", "runs into my legs."]
+    ],
+    "MN_DL_CARGOText": [
+      ["I've got a METAL", "COAT in my bag."],
+      ["It powers up STEEL", "moves. Heavy, too!"]
+    ],
+    "MN_DL_SAILText": [
+      ["I know that boat!", "My dad's TUGGET"],
+      ["is out in front!"]
+    ],
+    "MN_DL_WAKEText": [
+      ["BARBELISK's out", "there somewhere."],
+      ["I've seen its back", "in the moonlight."]
+    ],
+    "MN_DL_TACKLEText": [
+      ["Once, I reeled in", "a PINK BOW."],
+      ["It makes NORMAL", "moves stronger!"]
+    ],
+    "MN_DL_SHOREText": [
+      ["SOFT SAND makes", "GROUND moves hit"],
+      ["harder. I've got", "some in my shoes!"]
+    ],
+    "MN_DL_CANOEText": [
+      ["BIRCHIT loves the", "taste of my canoe."],
+      ["That's the third", "patch this week."]
+    ],
+    "MN_DL_ROLLSText": [
+      ["I share my rolls", "with PIPCORN."],
+      ["It likes the", "burnt bits."]
+    ],
+    "MN_DL_SWEATERText": [
+      ["My sweater had", "two sleeves when"],
+      ["KNOTLET started", "helping."]
+    ],
+    "MN_DL_HORNText": [
+      ["At dawn the ship", "blows its horn."],
+      ["My YODELOON takes", "the next shift."]
+    ],
+    "MN_DL_SKYLINEText": [
+      ["I drew the bridge", "down, then up."],
+      ["Flip the pages!"]
+    ],
+    "MN_DL_FOGText": [
+      ["I read that LOOBIT", "listens for its"],
+      ["echo in the fog.", "I listen for it."]
+    ],
+    "MN_DL_WAITText": [
+      ["My SCUTLET knows", "when supper's on."],
+      ["It tugs twice on", "my line!"]
+    ],
+    "MN_DL_CARDSText": [
+      ["I won a LUCKY EGG", "at cards."],
+      ["The one holding it", "gets extra EXP."]
+    ],
+    "MN_DL_GALEText": [
+      ["I watch BOBCAST", "before I set sail."],
+      ["The weather report", "comes out later."]
+    ],
+    "MN_DL_FAMILYText": [
+      ["My kid's first", "word was TUGGET."],
+      ["Well... TOOT!"]
+    ],
+    "MN_DL_WEAVERText": [
+      ["KNOTLET fell", "asleep in my yarn."],
+      ["I called its name.", "One knot came"],
+      ["loose and yawned!"]
+    ],
+    "MN_DL_LOOMText": [
+      ["Blue wool makes", "a row of waves."],
+      ["One green thread", "goes against them."]
+    ],
+    "MN_DL_PRINTMAKERText": [
+      ["I put BARBELISK", "in the corner"],
+      ["of my lake map.", "Its back is a"],
+      ["better map than", "mine!"]
+    ],
+    "MN_DL_PRINTText": [
+      ["A wet print.", "Mind your sleeves!"]
+    ],
+    "MN_DL_GROWERText": [
+      ["My PORTABEAU can", "carry six baskets"],
+      ["down this hill.", "I can carry two."]
+    ],
+    "MN_DL_PICKERText": [
+      ["I gave my BERRY", "to RICELING."],
+      ["It buried it.", "Now we wait!"]
+    ],
+    "MN_DL_PRESERVESText": [
+      ["APPLE BUTTER"],
+      ["One jar has a", "tiny bite mark."]
+    ],
+    "MN_DL_GEOLOGISTText": [
+      ["That's AGATOT", "on my windowsill."],
+      ["Oh! Just a rock.", "Fooled me again."]
+    ],
+    "MN_DL_AGATESText": [
+      ["The striped one", "has a paper tag."],
+      ["FOUND IN MY SHOE"]
+    ],
+    "MN_DL_PILOTText": [
+      ["That channel on", "BARBELISK's back?"],
+      ["I used to steer", "a tug through it."],
+      ["It's all sand now."]
+    ],
+    "MN_DL_CHARTText": [
+      ["The depths are in", "fathoms."],
+      ["Someone drew a", "SCUTLET at six."]
+    ],
+    "MN_DL_CYCLISTText": [
+      ["GREYTAG picked me", "for a race."],
+      ["I was on my bike.", "Going downhill!"],
+      ["I came in second."]
+    ],
+    "MN_DL_BICYCLEText": [
+      ["Two new tires.", "One muddy bell."]
+    ],
+    "MN_DL_CLOCKMAKERText": [
+      ["My TUGGET's slow.", "So I gave it a"],
+      ["QUICK CLAW. Now", "it sometimes"],
+      ["moves first!"]
+    ],
+    "MN_DL_GEARSText": [
+      ["A brass gear fits", "over your finger."]
+    ],
+    "MN_DL_MODEL_BUILDERText": [
+      ["My engine runs", "on a battery."],
+      ["My CINDORE runs", "on iron ore!"]
+    ],
+    "MN_DL_MODEL_TRAINText": [
+      ["Three ore cars.", "The last one's"],
+      ["full of crumbs."]
+    ],
+    "MN_DL_PIANISTText": [
+      ["I play a note.", "LOOBIT answers."],
+      ["I wait too long", "and it starts"],
+      ["without me!"]
+    ],
+    "MN_DL_DUETText": [
+      ["YODELOON's my", "favorite singer."],
+      ["Try singing under", "water. Go on!"]
+    ],
+    "MN_DL_PIANOText": [
+      ["A feather lies", "between two keys."]
+    ],
+    "MN_DL_GLAZIERText": [
+      ["I used four blues", "for TORROUT."],
+      ["By sunset it", "turns gold."]
+    ],
+    "MN_DL_APPRENTICEText": [
+      ["I like SCUTLET.", "I made its long"],
+      ["whiskers out of", "copper wire."]
+    ],
+    "MN_DL_GLASSText": [
+      ["The lake shines", "through the fins."]
+    ],
+    "MN_DL_SCARFText": [
+      ["My TAPDUCK likes", "to play tag."],
+      ["It taps the ends", "of my scarf!"]
+    ],
+    "MN_DL_OREText": [
+      ["LAKERNAUT lifted", "a whole ore cart!"],
+      ["I asked it to", "move ONE wheel."]
+    ],
+    "MN_DL_FOREMANText": [
+      ["I pack CHARCOAL", "for CINDORE."],
+      ["Its FIRE moves hit", "harder with it."]
+    ],
+    "MN_DL_MAGNETText": [
+      ["My ZAPSAP holds", "a MAGNET."],
+      ["Its ELECTRIC moves", "get a boost!"]
+    ],
+    "MN_DL_MEDICText": [
+      ["My LOOBIT holds", "a PRZCUREBERRY."],
+      ["It eats it if it", "gets paralyzed."]
+    ],
+    "MN_DL_ANGLERText": [
+      ["RILLBOW's my pick.", "Look in the water"],
+      ["here in the", "morning."]
+    ],
+    "MN_DL_ON_THE_POINTText": [
+      ["I like BOBCAST.", "When it bobs in"],
+      ["calm water, I go", "get my raincoat."]
+    ],
+    "MN_DL_APPLE_PIEText": [
+      ["There's a tree in", "BUNJANT's beard!"],
+      ["Think it'll grow", "apples?"]
+    ],
+    "MN_DL_LAKEWALKText": [
+      ["TORROUT leapt up", "a waterfall!"],
+      ["I nearly dropped", "my camera."]
+    ],
+    "MN_DL_CHOIRText": [
+      ["My LOOBIT calls", "into that alley."],
+      ["It thinks there's", "a friend in there."]
+    ],
+    "MN_DL_WHISTLEText": [
+      ["That high whistle", "means TUGGET"],
+      ["needs more water.", "Same as my kettle."]
+    ],
+    "MN_DL_CLAYText": [
+      ["CHISLET carves", "itself."],
+      ["I can barely make", "a decent mug."]
+    ],
+    "MN_DL_MART_GUESTText": [
+      ["A FULL HEAL fixes", "a burn or poison."],
+      ["I always pack two", "for the shore."]
+    ],
+    "MN_DL_DINERText": [
+      ["LEFTOVERS give a", "little HP back"],
+      ["each turn."],
+      ["Mine? I'm taking", "mine home."]
+    ],
+    "MN_DL_CAPTAINText": [
+      ["My TUGGET holds", "MYSTIC WATER."],
+      ["Its WATER moves", "pack a punch!"]
+    ],
+    "MN_DL_READERText": [
+      ["SCUTLET can feel", "the lake bottom"],
+      ["with its whiskers.", "I read that here!"]
+    ],
+    "MN_DL_LURESText": [
+      ["I label my BERRY", "JUICE bottles."],
+      ["One says 20 HP.", "The other says"],
+      ["DAD."]
+    ]
+  },
   "st_cloud_neighborhoods": {
     "MN_SC_LIBRARIANText": [
       ["One book fits in", "a bike basket."],

@@ -13,9 +13,9 @@ pub(crate) struct Plan {
     pub(crate) blocks: &'static [u16],
     /// Left half of the return mat in movement squares.
     pub(crate) exit: (u16, u16),
-    palette: &'static str,
-    floor: [&'static str; 2],
-    drawing: &'static [&'static str],
+    pub(super) palette: &'static str,
+    pub(super) floor: [&'static str; 2],
+    pub(super) drawing: &'static [&'static str],
 }
 
 pub(crate) fn plan(name: &str) -> Option<Plan> {

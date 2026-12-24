@@ -106,7 +106,7 @@ fn purpose(target: &str) -> Kind {
         return House;
     }
     let has = |words: &[&str]| words.iter().any(|word| target.contains(word));
-    if target == "MN_MANKATO_MUSIC_HOUSE" {
+    if matches!(target, "MN_DULUTH_MUSIC_HOUSE" | "MN_MANKATO_MUSIC_HOUSE") {
         House
     } else if has(&["POKECENTER", "CLINIC", "CARE_CABIN"]) {
         Clinic
@@ -268,6 +268,7 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         ) => (2, 8, 6),
         ("MnDuluth", (102, 37) | (6, 51)) => (2, 8, 4),
         ("MnMinneapolis", (50, 43)) => (2, 4, 4),
+        ("MnDuluth", (87, 77)) => (3, 4, 4),
         ("MnDuluth", (6, 29)) | ("MnStPaul", (18, 9) | (60, 31) | (18, 61)) => (2, 10, 6),
         ("MnDuluth", (18, 37)) | ("MnStPaul", (6, 23)) => (2, 12, 6),
         ("MnDuluth", (106, 57)) => (2, 12, 12),
@@ -275,7 +276,8 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         ("MnGrandMarais", (15, 27)) | ("MnR11C00R02", (51, 3)) => (1, 4, 10),
         ("MnMaraisCedarApproach", (30, 9)) => (8, 16, 8),
         ("MnMinneapolis", (25, 33)) => (3, 6, 6),
-        (
+        ("MnDuluth", (75, 31) | (113, 35))
+        | (
             "MnMinneapolis",
             (9, 11) | (47, 9) | (19, 21) | (47, 17) | (7, 45) | (63, 51) | (71, 59),
         )
@@ -346,15 +348,20 @@ pub(super) fn build(
         }
         let double = terrain(x + 1, y) == Some("DOOR");
         let (offset, width, height) = elevation(id, (x, y));
-        let height = if (id, x, y) == ("MnStPaul", 40, 11)
-            && get(38, 6) == Some(0x0f)
-            && warp.target_map == "MN_ST_PAUL_CAPITOL_HALL"
-        {
-            4
-        } else {
-            height
-        };
         let left = x - offset;
+        let height = match (id, x, y, warp.target_map.as_str()) {
+            ("MnStPaul", 40, 11, "MN_ST_PAUL_CAPITOL_HALL") if get(38, 6) == Some(0x0f) => 4,
+            // Extend over the solid back course only. Keep the original
+            // two-row fronts if a pack has an interactive tree or a lane.
+            ("MnDuluth", 19, 9, "MN_DULUTH_X_POTTERYHOUSE")
+            | ("MnDuluth", 51, 49, "MN_DULUTH_HISTORY_HOUSE")
+                if (y - 3..y - 1)
+                    .all(|ty| (left..left + width).all(|tx| terrain(tx, ty) == Some("WALL"))) =>
+            {
+                4
+            }
+            _ => height,
+        };
         let top = y + 1 - height;
         let split = matches!((id, x, y), ("MnR11C00R02", 51, 3) | ("MnR17C00R01", 45, 1));
         if top < 0 && !split {

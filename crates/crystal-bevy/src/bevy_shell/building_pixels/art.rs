@@ -8,6 +8,7 @@ mod backdrop;
 mod capitol;
 mod details;
 mod downtown;
+mod duluth;
 mod fair;
 mod fair_gate;
 mod fronts;
@@ -244,6 +245,7 @@ fn render(
         let neighborhood = plot.kind == House
             && street.is_some_and(|s| matches!(s.map.map_name.as_str(), "MnWinona" | "MnRochester"));
         if !(city && sprite.city_block())
+            && !(street.is_some_and(|s| s.map.map_name == "MnDuluth") && sprite.duluth_home())
             && !(saint_paul && (sprite.st_paul() || sprite.south_bank()))
             && !(street.is_some_and(|s| s.map.map_name == "MnMankato") && sprite.mankato())
             && !(saint_cloud && sprite.st_cloud())

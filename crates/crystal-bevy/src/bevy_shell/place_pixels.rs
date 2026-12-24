@@ -10,6 +10,7 @@ use super::{
 
 #[cfg(test)]
 mod coverage;
+mod duluth;
 pub(super) mod legends;
 mod residences;
 mod spoon;
@@ -88,6 +89,8 @@ pub(super) fn paint(
         spoon::paint(source, col, row, data, tiles);
         if source.map.map_name == "MnStCloud" {
             st_cloud::paint(source, col, row, data, tiles);
+        } else if source.map.map_name == "MnDuluth" {
+            duluth::paint(source, col, row, data, tiles);
         }
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
