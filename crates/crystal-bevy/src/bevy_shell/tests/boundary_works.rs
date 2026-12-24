@@ -164,6 +164,7 @@ fn boundary_works_signal_and_legacy_saves() -> Result<()> {
     let mut c = checkpoint(&root, &r, SHELTER, (13, 7), &[CHIEF, LINK, ALERT])?;
     c = save(&mut c, &root, &r, "works-old-link");
     sealed(&mut c, &r);
+    shot(c, "lift-shut")?;
     let mut c = checkpoint(&root, &r, "MnStPaulUnionDepot", (4, 12), &[ALERT])?;
     travel(&mut c, Up, "MnDepotSorting", (15, 22));
     let mut c = checkpoint(&root, &r, "MnIceTransmitter", (9, 6), AIR)?;
@@ -214,6 +215,10 @@ fn boundary_works_unseen_legacy_escape() -> Result<()> {
 #[ignore = "requires Basin and isolated event saves"]
 fn boundary_works_shelter_and_intake() -> Result<()> {
     let (root, r, _) = interior_life::load();
+    let open = checkpoint(&root, &r, SHELTER, (13, 7), &[CHIEF, LINK, CLEAR])?;
+    let mut open = shot(open, "lift-open")?;
+    enter(&mut open, &r);
+
     // These legacy players earned the passage before the broadcast existed.
     for proof in [RESTORED, "EVENT_MN_GYM_8_DEFEATED", "ENGINE_RISINGBADGE"] {
         let mut flags = vec![CHIEF, LINK];
@@ -228,11 +233,29 @@ fn boundary_works_shelter_and_intake() -> Result<()> {
                 .apply_map_setup_callbacks(state, world, SHELTER, "MAPSETUP_WARP")?;
             mark_runtime_snapshot_dirty(&mut c.shell);
         }
+        if proof == RESTORED {
+            let map = &c.shell.shell.session().overworld().map;
+            assert_eq!(map.metatile_at(6, 1), Some(9));
+            let room = crystal_assets::timber_interiors::resolve(
+                SHELTER,
+                &r.data().maps[SHELTER].attributes.tileset_name,
+                usize::from(map.width),
+                &map.metatile_ids,
+                &[],
+            )?
+            .expect("returning to the shelter keeps the lodge interior");
+            assert!(room.cells[5 * 16 + 8].is_some());
+            assert!(room.cells[3 * 16 + 12].is_none(), "keep the unlit radio");
+            c = shot(c, "lift-restored")?;
+        }
         enter(&mut c, &r);
         walk(&mut c, &r, (23, 4));
         travel(&mut c, Up, TURBINE, (3, 20));
         walk(&mut c, &r, (25, 4));
         travel(&mut c, Up, INTAKE, (4, 19));
+        if proof == RESTORED {
+            c = shot(c, "motor-stair")?;
+        }
         assert!(
             [
                 CLEAR, GUARD, WORKER, DIVERTED, RESCUE, WATCH, POWER, DRAINED, PONTOON, EVAC,

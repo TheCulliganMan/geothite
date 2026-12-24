@@ -37,7 +37,7 @@
     "MnRadioOrderText": [["A note on the", "recorder reads..."], ["2  STOP TAPE", "3  LAKE LINE"], ["1  PREVIEW"], ["Count from the", "left."]],
     "MnRadioMiddleText": [["Deck 2 clicks."], ["The warning stops", "in the headphones."]],
     "MnRadioRightText": [["Deck 3 lights up."], ["A bird squawks", "over the lake mic."]],
-    "MnRadioLeftText": [["Deck 1 lights up."], ["JOSIE: Shoo!"], ["...Can you hear", "me now?"], ["A light blinks on", "the recorder."]],
+    "MnRadioLeftText": [["Deck 1 lights up."], ["JOSIE: Shoo!"], ["...Can you hear", "me now?"], ["The recorder is", "marked REC."]],
     "MnRadioResetText": [["A shrill whistle!"], ["The decks cut out.", "Try 2 first."]],
     "MnRadioLitText": [["This deck is lit."]],
     "MnRadioMasterText": [["JOSIE: I've got","the dam keeper!"],["Send the call","down to B8?"]],
@@ -46,7 +46,7 @@
     "MnRadioBELLSeenText": [["BELL: Do you know", "what one minute"], ["off the air costs", "me?"], ["HALE has two more", "barges to get past"], ["that patrol."], ["I only have to", "keep you busy."]],
     "MnRadioBELLWonText": [["BELL: Cut the mic!", "Somebody!"]],
     "MnRadioBELLLostText": [["BELL: Let the last", "barge through."]],
-    "MnRadioBellText": [["BELL: REED! Take", "the tape and run!"], ["The red button on", "the desk flashes."]],
+    "MnRadioBellText": [["BELL: REED! Take", "the tape and run!"], ["The silver mic is", "under ON AIR."]],
     "MnRadioUnreadyText": [["BELL is still at", "the controls."]],
     "MnRadioMicText": [["The dam keeper's", "on the lake line."], ["Put him on the", "air?"]],
     "MnRadioLiveText": [["KEEPER: False", "alarm! Dam's safe!"], ["PATROL: Two barges", "off the point!"], ["JOSIE: They're", "turning back!"], ["IVY: Hello? The", "line's clear!"], ["HALE's still at", "the BOUNDARY"], ["WATERS shelter!"], ["I can hear motors", "under the lake!"]],
@@ -121,7 +121,7 @@
     "MnRadioMOSSSeenText": [["MOSS: Need a lift?"], ["Too bad! I've got", "the last token!"]],
     "MnRadioMOSSWonText": [["MOSS: My pocket!"]],
     "MnRadioMOSSLostText": [["MOSS: End of line."]],
-    "MnRadioMOSSAfterText": [["A token rolls out!"], ["Stamped on it:", "B5 MAIL TRAIN"]],
+    "MnRadioMOSSAfterText": [["A token rolls out!"], ["Stamped on it:", "B5 MAIL TRAIN"], ["A gate clicks open", "on B6."]],
     "MnRadioShuntText": [["A slot marked", "B5 MAIL TRAIN."], ["Drop in the token?"]],
     "MnRadioNoTokenText": [["No token."], ["The last driver", "is in the east"], ["part of B7. Take", "lift E from B6."]],
     "MnRadioYardClearText": [["The train rolls", "on down the track!"], ["The bridge is", "open."]],
@@ -132,7 +132,7 @@
     "MnRadioParcelText": [["A parcel marked", "FIRST AID."]],
     "MnRadioEmptyBoxText": [["The box is empty."]],
     "MnRadioFullBoxText": [["No room for it!"]],
-    "MnRadioBoothText": [["The train's here."],["The token slot is","east of here."]]
+    "MnRadioBoothText": [["The red token slot","is at the east"],["end of the south","platform."]]
   },
   "stillroot_grove": {
     "MnDiscoveryR08ClueText": [

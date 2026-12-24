@@ -57,7 +57,7 @@ pub(super) fn furnish(
     let rows = blocks.len() / width * 2;
     let plan: fn(&str, usize, usize, usize, u16) -> Option<Finish> = match (map, bank, cols, rows) {
         ("MnBoundaryWatersSurveyShelter", "mn_echo_shelter", 16, 12)
-            if blocks[14] == 0x06 && blocks[44] == 0x2c =>
+            if matches!(blocks[14], 0x06 | 0x09) && blocks[44] == 0x2c =>
         {
             shelter
         }
@@ -178,6 +178,9 @@ fn shelter(_: &str, x: usize, y: usize, _: usize, block: u16) -> Option<Finish> 
         (4..=7, 0) => PINE[x - 4],
         (8 | 9, 0) => "fieldPanel",
         (10..=13, 0) => CANOE[x - 10],
+        // Restoration shuts down the receiver. Keep the unlit pack console
+        // without dropping the lodge walls and furnishings on a fresh load.
+        (12 | 13, 2 | 3) if block == 0x09 => return None,
         (12 | 13, 2 | 3) => RADIO[(y - 2) * 2 + x - 12],
         (2 | 3, 4 | 5) => CHART[(y - 4) * 2 + x - 2],
         (6..=9, 5 | 6) => weave(x - 6, y - 5),

@@ -175,7 +175,12 @@ fn rail_route(
     c = shot(c, "loop-open")?;
     walk(&mut c, r, (5, 30));
     travel(&mut c, Down, YARD, (5, 20));
+    walk(&mut c, r, (13, 20));
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioBoothText");
+    finish(&mut c);
     walk(&mut c, r, (43, 20));
+    c = shot(c, "token-slot")?;
     for yes in [false, true] {
         talk(&mut c, Up);
         choice(&mut c, yes);
@@ -454,31 +459,37 @@ fn ice_broadcast_clinic_and_pc_stay_open() -> Result<()> {
 fn ice_broadcast_native_room_views() -> Result<()> {
     let (root, r, _) = interior_life::load();
     let out = std::path::PathBuf::from(std::env::var("CRYSTAL_RADIO_ART")?);
-    super::overworld_explorer::review_views(
-        &root,
-        &r,
-        &out,
-        &[
-            "room-mnstpauluniondepot",
-            "room-mndepotsorting",
-            "room-mndepotexchange",
-            "room-mndepotvault",
-            "room-mndepotyard",
-            "room-mndepotrings",
-            "room-mndepotuplink",
-            "room-mnboundarywaterssurveyshelter",
-            "room-mnboundarylift",
-            "room-mnboundarysluice",
-            "room-mnboundarycistern",
-            "room-mnboundarysubstation",
-            "room-mnboundarydocks",
-            "room-mnboundaryturbine",
-            "room-mnboundaryintake",
-            "room-mnicelineroom",
-            "room-mnicestudio",
-            "room-mnicetransmitter",
-        ],
-    )
+    let rooms = [
+        "room-mnstpauluniondepot",
+        "room-mndepotsorting",
+        "room-mndepotexchange",
+        "room-mndepotvault",
+        "room-mndepotyard",
+        "room-mndepotrings",
+        "room-mndepotuplink",
+        "room-mnboundarywaterssurveyshelter",
+        "room-mnboundarylift",
+        "room-mnboundarysluice",
+        "room-mnboundarycistern",
+        "room-mnboundarysubstation",
+        "room-mnboundarydocks",
+        "room-mnboundaryturbine",
+        "room-mnboundaryintake",
+        "room-mnicelineroom",
+        "room-mnicestudio",
+        "room-mnicetransmitter",
+    ];
+    let selected = std::env::var("CRYSTAL_RADIO_ROOMS").ok();
+    let views: Vec<_> = rooms
+        .into_iter()
+        .filter(|room| {
+            selected
+                .as_deref()
+                .is_none_or(|list| list.split(',').any(|id| id == *room))
+        })
+        .collect();
+    assert!(!views.is_empty(), "no matching rooms");
+    super::overworld_explorer::review_views(&root, &r, &out, &views)
 }
 
 #[test]
@@ -653,14 +664,20 @@ fn ice_broadcast_return_flight_nine_rooms_and_all_clear() -> Result<()> {
     beat(&mut c, &r, "MN_RADIO_TOVA", TECH);
     walk(&mut c, &r, (9, 6));
     c = shot(c, "studio")?;
-    for x in [9, 5, 9, 13, 5] {
+    // Standing under the printed numbers reaches the same decks as
+    // standing under the lamps. The recorder has a readable order slip.
+    walk(&mut c, &r, (14, 4));
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioOrderText");
+    finish(&mut c);
+    for x in [9, 5, 8, 12, 4] {
         walk(&mut c, &r, (x, 6));
         talk(&mut c, Up);
         finish(&mut c);
         if x == 5 && !event(&c, "EVENT_MN_RADIO_ICE_TUNED") {
             assert!(!event(&c, "EVENT_MN_RADIO_ICE_FIRST"));
         }
-        if x == 13 {
+        if x == 12 {
             c = save(&mut c, &root, &r, "studio-mid");
         }
     }

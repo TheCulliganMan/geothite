@@ -351,7 +351,7 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
                 "THE TOKEN SAYS B5.",
                 "RETURN THROUGH LIFT E",
                 "AND THE B6 LOOP. FIND",
-                "THE SLOT BY THE TRAIN.",
+                "THE RED SLOT FAR EAST.",
             ],
         );
     }
@@ -375,7 +375,7 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             "THE RECORDER",
             [
                 "JOSIE CAN HEAR YOU.",
-                "CHECK THE BLINKING LIGHT",
+                "LOOK FOR THE RED REC TAG",
                 "ON THE RECORDER AT THE",
                 "BACK OF THE STUDIO.",
             ],

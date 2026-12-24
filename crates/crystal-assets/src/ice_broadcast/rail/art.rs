@@ -6,16 +6,35 @@ use super::super::{
     },
     mail::fittings,
 };
+use super::platform;
 pub(super) fn draw(key: u8) -> Block {
     match key {
         b'#' => Block::solid(1, 3),
-        b'.' | b'I' | b'-' => fixtures::deck(key, false),
+        b'.' | b'I' | b'-' | b':' | b',' | b'+' => platform::pavement(key),
+        b'^' => platform::light(),
+        b'B' | b'D' | b'F' | b'K' | b'L' => platform::bulkhead(key),
+        b'M' => platform::signal(),
+        b'0' | b'1' | b'2' => sorter(key),
+        b'4' | b'5' => mail(key),
+        b'3' => dish(),
         b'|' | b'!' => fixtures::riser(key == b'!', false),
         b'_' => fixtures::rail(),
         b'V' => fixtures::ceiling(),
         b'U' => fixtures::stairs(b'U', false),
         b'X' => fixtures::shutter(),
-        b'S' | b'P' | b'Q' => fittings::desk(key),
+        b'S' => fittings::desk(key),
+        b'Q' => {
+            let mut b = fittings::desk(key);
+            b.ink[4..12].fill(3);
+            b.rim(3, 7, 26, 17, 0);
+            b.fill(13, 9, 6, 13, 1);
+            b.fill(9, 13, 14, 5, 1);
+            b
+        }
+        b'P' => platform::switch(),
+        b'<' | b'>' | b'@' => platform::pavement(key),
+        b'(' | b')' | b'{' | b'}' => platform::chute(key),
+        b'Y' | b'y' => platform::aerial(key),
         b'E' => fittings::lift(b'E'),
         b'e' => {
             // The return landing is above this car. Keep the plate beside
@@ -60,7 +79,7 @@ pub(super) fn draw(key: u8) -> Block {
         b'r' | b's' => relay(key),
         b'N' | b'W' => scope(key),
         b'A' => amplifier(),
-        b'~' | b'=' | b'l' | b'm' | b'o' => rail(key),
+        b'~' | b'=' | b'l' | b'm' | b'o' | b'u' => rail(key),
         _ => unreachable!("rail glyph"),
     }
 }
@@ -69,6 +88,12 @@ fn rail(key: u8) -> Block {
     let mut b = Block::solid(1, 3);
     for x in (1..32).step_by(8) {
         b.fill(x, 2, 5, 29, 2);
+        b.fill(x, 2, 1, 29, 1);
+        for y in [4, 12, 19, 23] {
+            b.dot(x + 6, y, 1);
+            b.dot(x + 5, y + 2, 2);
+            b.dot(x + 6, y + 3, 2);
+        }
     }
     for y in [7, 26] {
         b.fill(0, y, 32, 4, 3);
@@ -103,6 +128,10 @@ fn rail(key: u8) -> Block {
         b.fill(x, 23, 9, 6, 3);
         b.fill(x + 2, 24, 5, 4, 1);
         b.fill(x + 3, 25, 3, 2, 2);
+    }
+    if key == b'u' {
+        b.rim(0, 8, 32, 10, 2);
+        b.word(6, 11, "UNION", 0);
     }
     if key == b'o' {
         b.ink[7] = 2;
@@ -214,7 +243,7 @@ fn wagon(key: u8) -> Block {
 }
 
 fn platform(key: u8) -> Block {
-    let mut b = fixtures::deck(b'.', false);
+    let mut b = platform::pavement(b'.');
     let y = if key == b'[' { 24 } else { 0 };
     b.ink[y / 2..y / 2 + 4].fill(2);
     b.fill(0, y, 32, 8, 3);
@@ -394,5 +423,99 @@ fn amplifier() -> Block {
         b.fill(x, 4, 2, 2, 0);
         b.fill(x, 26, 2, 2, 3);
     }
+    b
+}
+
+// The outer belt carries canvas mail sacks. The inner conveyors sort
+// addressed letters, with the emergency parcel in its own marked bay.
+fn mail(key: u8) -> Block {
+    let mut b = belt(if key == b'4' { b'h' } else { b'v' });
+    b.ink[5..7].fill(6);
+    b.ink[9..11].fill(6);
+    b.stamp(
+        8,
+        8,
+        &[
+            ".....11111......",
+            "......121.......",
+            ".....33333......",
+            "....2111112.....",
+            "...201111112....",
+            "..20111111112...",
+            ".2011111111112..",
+            ".2010000111112..",
+            "211100001111112.",
+            "211111111111112.",
+            "211111111111122.",
+            ".21111111111222.",
+            ".2211111111222..",
+            "..22222222222...",
+            "...333333333....",
+        ],
+    );
+    b
+}
+
+fn sorter(key: u8) -> Block {
+    let mut b = Block::solid(1, 3);
+    if key == b'0' {
+        for y in [1, 29] {
+            b.fill(0, y, 32, 2, 1);
+        }
+        for y in [5, 11, 17, 23] {
+            b.fill(2, y, 28, 4, 2);
+            b.fill(2, y, 28, 1, 1);
+        }
+        b.rim(5, 8, 22, 16, 0);
+        for x in 0..9 {
+            b.dot(7 + x, 10 + x * 2 / 3, 2);
+            b.dot(24 - x, 10 + x * 2 / 3, 2);
+        }
+    } else if key == b'1' {
+        b.rim(0, 0, 32, 31, 2);
+        b.ink[0..4].fill(2);
+        for x in [3, 11, 19] {
+            for i in 0..6 {
+                b.fill(x + i, i + 2, 3, 1, 1);
+            }
+        }
+        b.fill(3, 9, 26, 13, 3);
+        for y in [11, 15, 19] {
+            b.fill(4, y, 24, 1, 2);
+        }
+        b.fill(4, 24, 24, 3, 1);
+        b.fill(7, 24, 18, 2, 0);
+    } else {
+        // Ahead of each spur the scanner beam passes over the belt.
+        b.rim(0, 0, 32, 32, 2);
+        b.ink[4..12].fill(5);
+        b.fill(2, 8, 28, 16, 3);
+        b.fill(3, 13, 26, 5, 2);
+        b.fill(3, 15, 26, 1, 1);
+        b.fill(9, 14, 12, 3, 0);
+        for x in [3, 25] {
+            b.rim(x, 4, 5, 24, 2);
+        }
+    }
+    b
+}
+
+fn dish() -> Block {
+    let mut b = Block::solid(1, 3);
+    b.fill(13, 15, 6, 14, 2);
+    b.rim(1, 25, 30, 7, 2);
+    for x in 0..26 {
+        let y = 20 - (x as i32 - 13).pow(2) as usize / 18;
+        b.fill(3 + x, 11, 1, y - 8, 2);
+        b.fill(3 + x, y, 1, 2, 1);
+        b.dot(3 + x, y + 2, 2);
+        b.dot(3 + x, 11, 0);
+        if x % 6 == 0 {
+            b.fill(3 + x, 12, 1, y - 9, 1);
+        }
+    }
+    b.fill(15, 2, 2, 13, 0);
+    b.ink[1..3].fill(3);
+    b.rim(12, 0, 8, 7, 1);
     b
 }

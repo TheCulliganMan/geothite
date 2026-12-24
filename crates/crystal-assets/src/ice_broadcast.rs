@@ -172,9 +172,13 @@ impl GameDataSet {
             ("MN_RADIO_TOVA", "SPRITE_MN_ICE_TOVA", (5, 8)),
             vec![warp(3, 11, LINE_ID, 4), warp(3, 10, LINE_ID, 4)],
             &[
+                (4, 5, "MnRadioLeft"),
                 (5, 5, "MnRadioLeft"),
+                (8, 5, "MnRadioMiddle"),
                 (9, 5, "MnRadioMiddle"),
+                (12, 5, "MnRadioRight"),
                 (13, 5, "MnRadioRight"),
+                (14, 3, "MnRadioMaster"),
                 (15, 3, "MnRadioMaster"),
             ],
             &[("MAPCALLBACK_TILES", "MnRadioDials")],

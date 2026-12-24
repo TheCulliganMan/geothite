@@ -11,6 +11,7 @@ use super::{
 
 mod ambient;
 mod kettle;
+mod landings;
 mod stillroot;
 mod works;
 
@@ -175,7 +176,11 @@ pub(in crate::bevy_shell) fn paint(
         {
             view.bind_effects(sources, source, [col * 8, row * 8]);
         }
-        for tile in base.iter().chain(kettle::trail_tiles(source)) {
+        for tile in base
+            .iter()
+            .chain(kettle::trail_tiles(source))
+            .chain(landings::tiles(source))
+        {
             if tile
                 .guard
                 .is_some_and(|guard| !guard.accepts(source, tile.x, tile.y))

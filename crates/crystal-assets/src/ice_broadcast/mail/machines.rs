@@ -34,22 +34,18 @@ pub(super) fn draw(map: &str, key: u8) -> Block {
 }
 
 fn freight() -> Block {
-    let mut b = Block::solid(6, 3);
-    b.rim(1, 1, 30, 29, 2);
-    for y in [3, 8, 14, 20, 26] {
-        b.fill(3, y, 26, 2, 1);
+    let mut b = super::fittings::bay();
+    b.ink[4..12].fill(6);
+    for (x, w) in [(1, 18), (20, 11)] {
+        b.fill(x, 9, w, 14, 2);
+        b.fill(x, 9, w, 3, 1);
+        b.fill(x + 1, 9, w - 2, 1, 0);
+        b.fill(x + 1, 20, w - 2, 2, 1);
+        b.fill(x + 2, 9, 2, 13, 1);
+        b.fill(x + w - 4, 9, 2, 13, 1);
     }
-    for x in [5, 23] {
-        b.fill(x - 1, 2, 6, 27, 3);
-        b.fill(x, 2, 4, 27, 1);
-        for y in [4, 25] {
-            b.dot(x + 1, y, 0);
-        }
-    }
-    b.ink[5..7].fill(2);
-    b.rim(10, 8, 12, 8, 0);
-    b.fill(13, 11, 6, 1, 2);
-    b.fill(13, 13, 3, 1, 2);
+    b.fill(7, 13, 7, 5, 0);
+    b.fill(8, 15, 4, 1, 2);
     b
 }
 
@@ -130,7 +126,7 @@ fn pipes(vertical: bool) -> Block {
     let mut b = Block::solid(1, 3);
     for i in 0..32 {
         for j in 0..32 {
-            let shade = match (i % 16, j % 16) {
+            let shade = match (i, j % 16) {
                 (0 | 5, _) => 3,
                 (1, 2..=13) => 0,
                 (2..=4, 1..=14) => 1,
@@ -147,20 +143,26 @@ fn pipes(vertical: bool) -> Block {
         }
     }
     for n in 0..8 {
-        b.ink[if vertical { n / 2 * 4 + n % 2 } else { n }] = 4;
+        b.ink[if vertical { n / 2 * 4 + n % 2 } else { n }] = 6;
     }
     b
 }
 
 fn distributor() -> Block {
     let mut b = Block::solid(1, 3);
-    b.rim(0, 0, 32, 31, 2);
-    for x in [3, 25] {
-        b.fill(x, 5, 4, 20, 3);
-        for y in [6, 10, 14, 18, 22] {
-            b.fill(x, y, 4, 1, 1);
-        }
+    // Twin inlets continue the pair of services into the valve body.
+    for x in [3, 19] {
+        b.fill(x, 0, 10, 32, 2);
+        b.fill(x + 1, 0, 5, 32, 1);
+        b.fill(x + 2, 0, 2, 32, 0);
+        b.fill(0, x, 32, 10, 2);
+        b.fill(0, x + 1, 32, 5, 1);
+        b.fill(0, x + 2, 32, 2, 0);
     }
+    b.ink[0..4].fill(6);
+    b.ink[4] = 6;
+    b.ink[7] = 6;
+    b.rim(5, 5, 22, 22, 2);
     for i in [5, 6, 9, 10] {
         b.ink[i] = 2;
     }
@@ -180,29 +182,33 @@ fn distributor() -> Block {
 }
 
 fn archive(tall: bool) -> Block {
-    let mut b = Block::solid(7, 3);
-    b.rim(0, 0, 32, 31, 2);
+    let mut b = super::fittings::bay();
     if tall {
-        for x in [2, 16] {
-            b.rim(x, 2, 14, 27, 2);
-            for y in [6, 8, 10, 24] {
-                b.fill(x + 3, y, 8, 1, 3);
+        // Vertical lock bars carry through adjoining storage levels.
+        for x in [0, 24] {
+            for (offset, w, s) in [(0, 8, 3), (1, 6, 2), (2, 3, 1), (2, 1, 0)] {
+                b.fill(x + offset, 0, w, 32, s);
             }
-            b.fill(x + 3, 14, 8, 3, 0);
-            b.fill(x + 4, 15, 4, 1, 1);
-            b.fill(x + 3, 19, 2, 3, 1);
+            for y in [6, 22] {
+                b.fill(x, y, 8, 4, 3);
+                b.fill(x + 1, y + 1, 6, 2, 1);
+            }
+        }
+        for y in [9, 16] {
+            b.fill(9, y, 14, 6, 2);
+            b.fill(9, y, 14, 1, 1);
+            b.fill(13, y + 2, 6, 2, 3);
+            b.fill(14, y + 2, 4, 1, 0);
         }
     } else {
         b.ink[4..12].fill(6);
-        for y in [5, 15] {
-            b.fill(2, y, 28, 9, 3);
-            for (x, w) in [(3, 5), (9, 3), (13, 6), (21, 3), (25, 4)] {
-                b.fill(x, y + 1, w, 7, 1);
-                b.fill(x, y + 2, w, 1, 0);
-                b.fill(x, y + 6, w, 1, 2);
-            }
+        for (x, w, y) in [(0, 5, 10), (6, 3, 13), (10, 6, 9), (18, 3, 12), (22, 7, 11)] {
+            b.fill(x, y, w, 24 - y, 2);
+            b.fill(x, y, w, 3, 1);
+            b.fill(x, y + 1, w, 1, 0);
+            b.fill(x, 20, w, 2, 1);
         }
-        b.fill(4, 26, 24, 1, 1);
+        b.fill(30, 8, 2, 16, 1);
     }
     b
 }

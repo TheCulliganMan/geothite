@@ -9,10 +9,10 @@ use super::machines;
 pub(super) fn draw(map: &str, key: u8) -> Block {
     match key {
         b'#' => Block::solid(1, 3),
-        b'.' | b'~' | b',' | b'+' => paving(key),
+        b'.' | b'~' | b',' | b'+' | b'-' | b'l' | b'r' | b'i' | b'h' | b'n' => paving(key),
         b':' | b'=' => girder(key == b':'),
-        b'*' => light(),
-        b'|' | b'!' => fixtures::riser(key == b'!', false),
+        b'*' | b'M' => light(map, key),
+        b'|' | b'!' => fixtures::riser(key == b'!', true),
         b'_' => fixtures::rail(),
         b'V' => fixtures::ceiling(),
         b'X' => fixtures::shutter(),
@@ -33,25 +33,71 @@ pub(super) fn draw(map: &str, key: u8) -> Block {
             b
         }
         b'A' | b'B' | b'C' | b'D' => lift(key),
-        b'R' => mail(),
-        b'K' => boxes(),
+        b'R' | b'K' => storage(key),
         b'S' | b'P' | b'Q' => desk(key),
         _ => machines::draw(map, key),
     }
 }
 
 fn paving(key: u8) -> Block {
-    let mut b = fixtures::deck(b'.', false);
+    let mut b = Block::solid(0, 1);
+    b.collision = [FLOOR; 4];
+    // Wide cast plates with sunken joints and a lit lip at the loading edge.
+    b.fill(0, 0, 32, 1, 2);
+    b.fill(0, 1, 1, 31, 2);
+    b.fill(2, 2, 2, 1, 2);
+    b.fill(28, 30, 2, 1, 2);
     if matches!(key, b'~' | b'+') {
-        b.fill(0, 0, 32, 4, 2);
-        b.fill(0, 0, 32, 1, 3);
-        for x in [2, 18] {
-            b.fill(x, 4, 9, 1, 0);
+        b.fill(0, 0, 32, 7, 2);
+        b.fill(0, 0, 32, 3, 3);
+        for x in [5, 21] {
+            b.fill(x, 3, 5, 2, 3);
         }
     }
     if matches!(key, b',' | b'+') {
-        b.fill(0, 0, 3, 32, 2);
-        b.fill(0, 0, 1, 32, 3);
+        b.fill(0, 0, 5, 32, 2);
+        b.fill(0, 0, 2, 32, 3);
+    }
+    match key {
+        b'h' | b'n' => {
+            for i in 0..32 {
+                let grille = if i % 4 < 2 { 2 } else { 3 };
+                for (j, s) in [2, 3, 1, grille, grille, grille, grille, 3]
+                    .into_iter()
+                    .enumerate()
+                {
+                    if key == b'h' {
+                        b.dot(i, 16 + j, s);
+                    } else {
+                        b.dot(16 + j, i, s);
+                    }
+                }
+            }
+        }
+        b'-' | b'l' | b'r' | b'i' => {
+            for edge in [5, 26] {
+                for n in [2, 18] {
+                    if key == b'i' {
+                        b.fill(edge, n, 1, 10, 0);
+                    } else {
+                        b.fill(n, edge, 10, 1, 0);
+                    }
+                }
+            }
+            if key != b'-' {
+                for j in 0..10 {
+                    for n in [11, 16] {
+                        let p = n + j.min(9 - j);
+                        match key {
+                            b'r' => b.fill(p, 11 + j, 2, 1, 0),
+                            b'l' => b.fill(30 - p, 11 + j, 2, 1, 0),
+                            _ => b.fill(11 + j, 30 - p, 1, 2, 0),
+                        }
+                    }
+                }
+            }
+        }
+        _ => {}
     }
     b
 }
@@ -61,10 +107,11 @@ fn girder(vertical: bool) -> Block {
     for i in 0..32 {
         for j in 0..32 {
             let shade = match j {
-                2 | 26 => 0,
-                3 | 4 | 27 | 28 => 1,
-                8..=23 if i % 16 == 0 || j == 8 + i % 16 || j == 23 - i % 16 => 1,
-                7..=24 => 2,
+                2 | 10 => 0,
+                3 | 4 | 11 | 12 | 26 => 1,
+                14..=22 if i % 8 < 2 => 3,
+                14..=22 if i % 8 == 2 => 1,
+                5..=7 | 13..=24 | 27..=28 => 2,
                 _ => 3,
             };
             if vertical {
@@ -74,13 +121,29 @@ fn girder(vertical: bool) -> Block {
             }
         }
     }
+    if vertical {
+        for i in 0..4 {
+            b.ink[i * 4 + 1] = 6;
+        }
+    } else {
+        b.ink[4..8].fill(6);
+    }
     b
 }
 
-fn light() -> Block {
+fn light(map: &str, key: u8) -> Block {
     let mut b = fixtures::ceiling();
-    b.ink[4..12].fill(4);
+    b.ink[4..12].fill(2);
     b.rim(0, 8, 32, 16, 3);
+    if key == b'M' {
+        let name = match map {
+            super::SORTING => "SORT",
+            super::EXCHANGE => "TUBES",
+            _ => "VAULT",
+        };
+        b.word(16 - name.len() * 2, 14, name, 0);
+        return b;
+    }
     for x in [3, 17] {
         b.fill(x, 12, 12, 8, 2);
         b.fill(x, 13, 12, 6, 1);
@@ -118,40 +181,48 @@ pub(in crate::ice_broadcast) fn lift(key: u8) -> Block {
     b
 }
 
-fn mail() -> Block {
-    let mut b = Block::solid(6, 3);
-    b.rim(0, 0, 32, 31, 2);
-    for y in [5, 13, 21] {
-        for (i, x) in [2, 12, 22].into_iter().enumerate() {
-            b.fill(x, y, 8, 7, 3);
-            if (y / 8 + i) % 3 == 0 {
-                continue;
-            }
-            b.fill(x, y + 2, 7, 4, 1);
-            b.fill(x, y + 2, 7, 1, 0);
-            b.dot(x + 2, y + 3, 0);
-            b.dot(x + 3, y + 4, 0);
-            b.dot(x + 4, y + 3, 0);
-        }
+// All shelving sits on the same continuous steel lintel and sill. A
+// recessed opening above a solid kick plate links adjacent bays together.
+pub(super) fn bay() -> Block {
+    let mut b = Block::solid(1, 3);
+    for (y, h, s) in [(1, 1, 0), (2, 3, 1), (5, 2, 2), (24, 1, 1), (25, 4, 2)] {
+        b.fill(0, y, 32, h, s);
     }
-    b.ink[8..12].fill(1);
+    for x in [1, 17] {
+        b.fill(x, 2, 2, 2, 2);
+        b.fill(x + 2, 26, 10, 1, 3);
+        b.fill(x + 2, 27, 4, 1, 1);
+    }
     b
 }
 
-fn boxes() -> Block {
-    let mut b = Block::solid(1, 3);
-    for x in [0, 16] {
-        for y in [0, 16] {
-            b.rim(x, y, 16, 16, 2);
-            b.fill(x + 3, y + 4, 9, 3, 3);
-            b.fill(x + 4, y + 4, 7, 2, 0);
-            b.fill(x + 5, y + 5, 4, 1, 1);
-            b.fill(x + 6, y + 9, 4, 3, 1);
-            b.fill(x + 7, y + 9, 2, 2, 3);
-            b.dot(x + 7, y + 11, 3);
+fn storage(key: u8) -> Block {
+    let mut b = bay();
+    if key == b'R' {
+        b.ink[4..12].fill(6);
+        for y in [8, 16] {
+            for x in [0, 8, 16, 24] {
+                b.fill(x, y, 1, 8, 2);
+                b.fill(x, y + 7, 8, 1, 1);
+                if (x + y) % 24 != 0 {
+                    b.fill(x + 1, y + 2, 6, 5, 1);
+                    b.fill(x + 1, y + 2, 6, 1, 0);
+                    b.stamp(x + 2, y + 3, &["2..2", ".22."]);
+                }
+            }
+        }
+    } else {
+        b.ink[4..12].fill(7);
+        for x in [0, 16] {
+            b.rim(x, 8, 16, 16, 2);
+            b.fill(x + 3, 12, 10, 4, 3);
+            b.fill(x + 4, 12, 8, 2, 0);
+            b.fill(x + 5, 13, 5, 1, 1);
+            b.fill(x + 6, 18, 4, 3, 1);
+            b.fill(x + 7, 18, 2, 2, 3);
+            b.dot(x + 7, 20, 3);
         }
     }
-    b.ink[8..].fill(7);
     b
 }
 
