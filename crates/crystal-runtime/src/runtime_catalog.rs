@@ -94,8 +94,9 @@ impl CrystalRuntime {
         crystal_assets::timber_interiors::open_residential_aisles(&mut data)?;
         northstar_balls::apply(&mut data);
         data.materialize_clinic_rescue()?;
+        let mut road_portraits = Vec::new();
         if modpack.id().split('+').any(|part| part == "northstar-echoes-v1") {
-            data.materialize_minnesota_talk()?;
+            road_portraits = data.materialize_minnesota_talk()?;
             // Earlier releases still gate Routes 4 and 5 separately by badge.
             if modpack.id().split('+').any(|part| part == "northstar-open-public-roads-v1") {
                 data.materialize_st_paul_fair_gate()?;
@@ -103,7 +104,7 @@ impl CrystalRuntime {
                 data.materialize_kettle_trail()?;
             }
             if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::HEADWATERS) {
-                data.materialize_route_training()?;
+                road_portraits.extend(data.materialize_route_training()?);
             }
             data.materialize_field_invitations()?;
         }
@@ -136,8 +137,11 @@ impl CrystalRuntime {
             audio_compression.as_deref(),
         )?;
         let map_catalog = Self::base_map_catalog_snapshot(&data);
-        let trainer_portraits =
+        let mut trainer_portraits =
             crystal_assets::TrainerPortraitOverrides::for_display(&runtime_files, &data.trainers)?;
+        for (id, template) in road_portraits {
+            trainer_portraits.inherit(&data.trainers, &id, &template);
+        }
         let runtime = Self {
             modpack,
             pack_identity,

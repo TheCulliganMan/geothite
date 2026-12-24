@@ -158,7 +158,7 @@ mod tests {
         for (name, x, y, alpha) in [
             ("bird_keeper", 40, 44, 0),
             ("bird_keeper", 41, 45, 255),
-            ("bug_catcher", 33, 29, 0),
+            ("bug_catcher", 36, 7, 0),
             ("officer", 44, 36, 0),
             ("picnicker", 29, 30, 0),
             ("city_cyclist_f", 27, 19, 255),
@@ -244,10 +244,14 @@ mod tests {
             "mn_rival_reed",
             "mn_portrait_champion",
             "mn_leader_varel",
+            "mn_portrait_bug_catcher",
             "mn_portrait_camper",
+            "mn_portrait_cooltrainer_m",
+            "mn_portrait_fisher",
             "mn_portrait_juggler",
             "mn_portrait_picnicker",
             "mn_portrait_schoolboy",
+            "mn_portrait_swimmer_f",
         ] {
             let mut rgba = if id == "mn_trail_photographer" {
                 let source = fs::read_to_string(npcs.join(

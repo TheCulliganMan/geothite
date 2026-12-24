@@ -182,7 +182,19 @@ impl TrainerPortraitOverrides {
                 }
             }
         }
+        bindings.inherit(catalog, "MN_CHAMPION_REMATCH", "MN_CHAMPION");
         Ok(bindings)
+    }
+
+    /// Give an installed trainer the same artwork as its same-class template.
+    /// Explicit pack bindings always win, including custom portraits.
+    pub fn inherit(&mut self, catalog: &TrainerCatalog, id: &str, template: &str) {
+        if !self.trainers.contains_key(id)
+            && let Some(binding) = self.trainers.get(template)
+            && catalog.get(id).is_some_and(|trainer| trainer.trainer_class == binding.trainer_class)
+        {
+            self.trainers.insert(id.to_owned(), binding.clone());
+        }
     }
 
     /// Resolve only an exact ID/class binding; other trainers retain class artwork.

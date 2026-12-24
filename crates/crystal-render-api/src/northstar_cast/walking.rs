@@ -1,6 +1,6 @@
 //! Indexed 16×16 art. A palette is shared by all six poses of one actor.
 use super::outfits::Stride;
-use super::{Design, duty, heads, outfits};
+use super::{Design, bug_catcher, duty, heads, outfits, resident_looks, route_looks};
 
 /// The three drawings in a walking bank. Right-facing profiles mirror left.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -58,11 +58,6 @@ pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
         paint(mid, color);
         paint(light, mix(color, 0xffefd8, 36));
     }
-    if let Some(colors) = skin {
-        for (ink, color) in (*b"Ssl").into_iter().zip(colors) {
-            paint(ink, color);
-        }
-    }
     paint(b'j', mix(d.hair_color, 0xedf6ff, 67));
     paint(b'k', mix(d.boots, 0xfff4d8, 62));
     paint(b'f', mix(d.hair_color, 0x251332, 58));
@@ -79,6 +74,16 @@ pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
         (b'm', 0x79d5f2),
     ] {
         paint(ink, color);
+    }
+    if d.source == bug_catcher::ID {
+        for (ink, color) in bug_catcher::INKS {
+            paint(ink, color);
+        }
+    }
+    if let Some(colors) = skin {
+        for (ink, color) in (*b"Ssl").into_iter().zip(colors) {
+            paint(ink, color);
+        }
     }
     colors
 }
@@ -114,16 +119,22 @@ impl Design {
 
     fn frame(&self, inks: &[[u8; 4]; 128], facing: Facing, stride: Stride) -> [u8; 1024] {
         let mut canvas = Canvas([[b'.'; 16]; 16]);
-        outfits::draw(&mut canvas, self, facing, stride);
-        heads::draw(&mut canvas, self, facing);
-        if self.source.starts_with("mn_duty_") {
-            duty::uniform(&mut canvas, self, facing);
-        }
-        if self.small_frame() {
-            // Let the chin cover the collar. Keep the same shoe line and
-            // the full width of hats and pigtails.
-            canvas.0.copy_within(0..10, 1);
-            canvas.0[0].fill(b'.');
+        if self.source == bug_catcher::ID {
+            bug_catcher::draw(&mut canvas, facing, stride);
+        } else {
+            outfits::draw(&mut canvas, self, facing, stride);
+            heads::draw(&mut canvas, self, facing);
+            if self.source.starts_with("mn_duty_") {
+                duty::uniform(&mut canvas, self, facing);
+            }
+            route_looks::draw(&mut canvas, self, facing, stride);
+            resident_looks::draw(&mut canvas, self, facing, stride);
+            if self.small_frame() {
+                // Let the chin cover the collar. Keep the same shoe line and
+                // the full width of hats and pigtails.
+                canvas.0.copy_within(0..10, 1);
+                canvas.0[0].fill(b'.');
+            }
         }
         let mut rgba = [0; 1024];
         for (pixel, &ink) in rgba

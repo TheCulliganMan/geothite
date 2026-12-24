@@ -16,6 +16,7 @@ use crystal_runtime::RuntimeTrainerSnapshot;
 use image::{RgbaImage, imageops};
 use sha2::{Digest, Sha256};
 
+pub(super) use self::neighbors::ADENA;
 use super::player_field::{Art, VerticalStrides};
 use super::{RenderedTilesetArt, SOURCE_TILE_SIZE, SpriteArt, TILE_SIZE, field_pickups, northstar_cast};
 

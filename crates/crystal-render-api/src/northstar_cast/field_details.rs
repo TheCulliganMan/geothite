@@ -108,7 +108,14 @@ impl Design {
             Gesture::Blink => {
                 let eyes = 6 + usize::from(self.small_frame());
                 let beard = matches!(self.mark, Mark::Beard | Mark::Mustache | Mark::Case);
-                if self.mark == Mark::Spectacles {
+                if self.source == super::bug_catcher::ID {
+                    // Keep the brow clear of the survey net's upright.
+                    if facing == Facing::Front {
+                        art.layer(5, eyes, &["lssssS", "##ss##"]);
+                    } else if facing == Facing::Profile {
+                        art.layer(5, eyes, &["ls", "##"]);
+                    }
+                } else if self.mark == Mark::Spectacles {
                     if facing == Facing::Front {
                         art.layer(5, eyes, &["wm..mw", "nn..nn"]);
                     } else if facing == Facing::Profile {

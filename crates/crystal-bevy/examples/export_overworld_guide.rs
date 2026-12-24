@@ -220,12 +220,7 @@ impl Guide<'_> {
                 };
                 let team = self.team(r, "first")?;
                 self.add(view, name, actor, point, r, role, vec![team])?;
-            } else if let Some(stop) = northstar_friend::STOPS
-                .iter()
-                .skip(2)
-                .find(|s| s.actor == actor.script)
-            {
-                let prefix = format!("MN_JOSIE_{}_", stop.name.to_ascii_uppercase());
+            } else if let Some(prefix) = guide_catalog::josie_team_prefix(&actor.script) {
                 let mut teams = Vec::new();
                 let mut first = None;
                 for battle in &room.scripted_trainer_battles {
@@ -428,7 +423,21 @@ fn main() -> Result<()> {
     }
     ensure!(guide.invitations.is_empty(), "unmapped invitations");
     let names = roster(&root.join("planning/minnesota/pokemon"))?;
-    let portraits: Vec<_> = guide.portraits.into_iter().collect();
+    // The native battle renderer owns both sheets, including runtime-only
+    // portraits. Keep its cell order even for opponents without a team card.
+    let motion = &capture["trainerMotion"];
+    let portraits: Vec<String> = serde_json::from_value(motion["portraits"].clone())?;
+    ensure!(
+        motion["columns"] == art::COLUMNS
+            && motion["cell"] == art::CELL
+            && guide.portraits.iter().all(|id| portraits.contains(id)),
+        "trainer cards disagree with the native portrait atlas"
+    );
+    let portrait_hash = hash(&output.join("trainer-portraits.png"))?;
+    ensure!(
+        motion["frontSha256"] == portrait_hash,
+        "trainer fronts differ from the native capture"
+    );
     let species: Vec<_> = guide.species.into_iter().collect();
     let mut dex = BTreeMap::new();
     for (i, id) in species.iter().enumerate() {
@@ -441,15 +450,13 @@ fn main() -> Result<()> {
         dex.insert(id, json!({"name": name, "types": types, "cell": i}));
     }
     fs::create_dir_all(&output)?;
-    let trainers = output.join("trainer-portraits.png");
     let partners = output.join("trainer-teams.png");
-    art::sheet(&runtime, &portraits, true, &trainers)?;
-    art::sheet(&runtime, &species, false, &partners)?;
+    art::teams(&runtime, &species, &partners)?;
     let index = json!({
         "schema": 1, "source": capture["source"], "packSha256": capture["packSha256"],
         "contentSha256": capture["contentSha256"], "edition": capture["hostedEdition"],
         "version": capture["hostedVersion"], "columns": art::COLUMNS,
-        "portraitSha256": hash(&trainers)?, "teamSha256": hash(&partners)?,
+        "portraitSha256": portrait_hash, "teamSha256": hash(&partners)?,
         "portraits": portraits, "dex": dex, "posts": guide.cards,
     });
     let receipt = coverage(&index, original)?;
@@ -458,7 +465,7 @@ fn main() -> Result<()> {
         serde_json::to_vec_pretty(&receipt)?,
     )?;
     fs::write(output.join("trainers.json"), serde_json::to_vec(&index)?)?;
-    world::export(data, &manifest, &output)?;
+    world::export(&runtime, &manifest, &output)?;
     review::export(data, &manifest, &index, &output)?;
     eprintln!(
         "{} posts, {} slots, {} portraits, {} species",

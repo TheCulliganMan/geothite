@@ -316,7 +316,9 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
         details.append(el('p',hiddenReasons[reason] || fallback));
       }
       if (layer && !preview) details.append(el('p','Field sprite unavailable.'));
-      stopAnimation = inspectArt(details,layer,preview,post,trainerGuide(),capture.trainerMotion);
+      // Scripted encounters can have a native opponent without a team card.
+      const opponent = post ?? (record.payload.portrait ? record.payload : null);
+      stopAnimation = inspectArt(details,layer,preview,opponent,trainerGuide(),capture.trainerMotion);
     }
     if (post) {
       const card = el('section');
@@ -353,9 +355,10 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
     if (record.kind==='NPCs') {
       const obj=record.payload;
       const fields=[
-        ['Object',record.id],['Script',record.source],['Field sprite',obj.sprite],
+        ['Object',record.id],['Script',record.source],['Source sprite',obj.sprite],
+        ['Field design',(actor || snapshot(activeView)?.previews?.[record.id])?.design],
         ['Spawn in room',obj.localX+', '+obj.localY],['Movement',obj.movement],['Visibility flag',obj.visibilityFlag],
-        ['Trainer',post?.id],['Battle front',post?.portrait],
+        ['Trainer',post?.id],['Battle front',post?.portrait ?? obj.portrait],
         ['Sight range',obj.sightRange || null],
       ];
       const properties=el('dl');
@@ -486,7 +489,7 @@ function inspectArt(details,snapshot,actor,post,guide,travel) {
   const walk=el('div'), battle=el('div');
   const pose=el('div',null,'pose');
   const caption=el('small');
-  const portrait=post && guide.portrait(post);
+  const portrait=post && guide?.portrait(post);
   if (portrait) portrait.title=post.portrait;
   const controls=el('div',null,'playback');
   const dir=el('select');

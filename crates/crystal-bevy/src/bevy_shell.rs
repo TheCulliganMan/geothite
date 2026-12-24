@@ -6872,6 +6872,9 @@ pub fn run_bevy_shell(
             Update,
             minnesota_grass_priority::draw
                 .after(sync_visible_player_sprite)
+                .after(sync_visible_object_sprites)
+                .after(sync_visible_script_jump)
+                .after(sync_visible_stationary_movement_effect)
                 .after(render_playfield),
         )
         .add_systems(

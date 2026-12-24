@@ -169,6 +169,15 @@ pub(super) fn compile(root: &Path, out: &Path) -> Result<()> {
     inks[0] = [0; 4];
     let pixels = friend.pixels(&inks, Bank::Field)?;
     sheets.insert(friend.id, vec![Sha256::digest(pixels.as_raw()).into()]);
+    // The cabin guest's original six poses are installed at load time.
+    let mut cabin: serde_json::Value = cast_sources::read(
+        &root.join("planning/minnesota/revisions/ryans-cabin-timber-v01/residents.json"),
+    )?;
+    let guest = &mut cabin["adena"];
+    guest["id"] = "mn_cabin_adena".into();
+    guest["overworld_frames"] = guest["frames"].take();
+    let adena: Drawing = serde_json::from_value(guest.take())?;
+    sheets.insert(adena.id.clone(), vec![adena.field_fingerprint()?]);
     let mut source = String::from("&[\n");
     for (id, hashes) in sheets {
         source.push_str(&format!("({id:?}, &{hashes:?}),\n"));

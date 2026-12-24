@@ -134,6 +134,12 @@ pub(super) fn look(map: &str, actor: &ObjectEvent) -> Option<&'static Design> {
     let id = actor.object_identifier.as_deref().unwrap_or(&actor.script);
     // Several naturalists use a shared villager bank. Match the named person
     // here so the same bank still supplies ordinary neighbors elsewhere.
+    match actor.script.as_str() {
+        "MnDevilsKettleRanger" | "MN_DULUTH_X_HILLRANGER_F1_HOST" => return Some(&RANGER[0]),
+        "MnElyRanger" => return Some(&RANGER[1]),
+        "MnFallsTrailWarden" => return Some(&TRAIL[0]),
+        _ => {}
+    }
     match id {
         "BWS_GRANITE_RETURN_RANGER" | "MN_R20_RANGER" => return Some(&RANGER[0]),
         "BWS_QUIET_RETURN_RANGER" | "MN_ML_PARK_RANGER" => return Some(&RANGER[1]),
@@ -144,6 +150,9 @@ pub(super) fn look(map: &str, actor: &ObjectEvent) -> Option<&'static Design> {
     }
     if id.starts_with("MN_ICE_HQ_") || id.starts_with("MN_ICE_ARC_INTAKE_") {
         return Some(match id {
+            // These roving operatives carry their own radio and wear the
+            // field uniform shown in their portrait.
+            "MN_ICE_HQ_CARGO_SEARCH" | "MN_ICE_HQ_RELAY_PATROL" => return None,
             "MN_ICE_HQ_OPERATIONS_PATROL" => &ICE[2],
             "MN_ICE_HQ_CARGO_MANIFEST" | "MN_ICE_HQ_WORKSHOP" | "MN_ICE_HQ_DISPATCH"
             | "MN_ICE_HQ_ARCHIVE" | "MN_ICE_HQ_ESCORT" | "MN_ICE_ARC_INTAKE_RECORDS" => &ICE[1],
@@ -170,7 +179,6 @@ pub(super) fn look(map: &str, actor: &ObjectEvent) -> Option<&'static Design> {
 fn individual(map: &str, id: &str) -> Option<&'static Design> {
     Some(match id {
         "MN_BEMIDJI_OFFICER" | "MN_ST_PAUL_RECORDS_OFFICER" => &CITY[1],
-        "MN_R20_T01" => &CITY[0],
         "MN_R05_WARDEN" | "MN_DULUTH_NORTH_GUARD" => &PATROL[0],
         "MN_BOUNDARY_BORDER_RANGER" | "MN_R06_CAMP_WARDEN" => &RANGER[0],
         "MN_BOUNDARY_ADMISSION_RANGER" | "MN_BRAINERD_RANGER" => &RANGER[1],

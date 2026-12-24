@@ -8,6 +8,7 @@ use anyhow::{Context, Result, ensure};
 use crystal_assets::GameDataSet;
 use crystal_core::battle::start::{TrainerBattleRequest, TrainerBattleStartStatus};
 use crystal_core::state::GameState;
+use crystal_runtime::CrystalRuntime;
 use serde_json::{Value, json};
 
 use super::guide_catalog::{GateWarp, guide_warp};
@@ -113,7 +114,8 @@ fn battle_event(data: &GameDataSet, request: &TrainerBattleRequest, at: usize, e
         "winText":request.win_text,"lossText":request.loss_text,"callback":request.callback,"defeatFlag":request.event_flag}))
 }
 
-pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Result<()> {
+pub(super) fn export(runtime: &CrystalRuntime, manifest: &Value, output: &Path) -> Result<()> {
+    let data = runtime.data();
     let capture = &manifest["capture"];
     let mut sections = Sections::new();
     for view in manifest["maps"].as_array().context("map views")? {
@@ -321,14 +323,18 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
         let objects:Vec<_>=room.objects.iter().enumerate().map(|(i,o)| {
             let flag=(!o.event_flag.is_empty()&&o.event_flag!="-1").then_some(o.event_flag.as_str());
             if let Some(flag)=flag {flag_ref(&mut flag_refs,map_id,view,&o.script,flag,"object visibility",None);}
-            let trainer=room.trainer_scripts.get(&o.script).or_else(||room.scripted_trainer_battles.iter().find(|b|b.source_script==o.script).map(|b|&b.request));
-            let name=trainer.and_then(|r|data.trainers.get(&r.trainer_id)).map(|t|t.name.as_str())
+            let ids = super::guide_catalog::trainer_ids(room, &o.script);
+            let trainer = ids.first().and_then(|id| data.trainers.get(id));
+            let name=trainer.map(|t|t.name.as_str())
                 .or_else(|| (o.sprite == "SPRITE_MN_CABIN_ADENA").then_some("Adena"))
                 .or_else(|| (o.script == "MnCanoeShopOwner").then_some("Canoe Shop owner"));
             let mut actor = json!({"id":format!("{map_id}:object:{}",i+1),"label":o.label.as_ref().or(o.object_identifier.as_ref()).unwrap_or(&o.script),
                 "name":name,"sprite":o.sprite,"kind":o.object_type,"script":o.script,
                 "x":u64::from(o.x)+offset_x,"y":u64::from(o.y)+offset_y,"localX":o.x,"localY":o.y,
                 "visibilityFlag":flag,"sightRange":o.radius,"movement":o.spritemovedata});
+            if let Some(t) = trainer.filter(|t| t.trainer_id.starts_with("MN_")) {
+                actor["portrait"] = json!(runtime.trainer_portrait(&t.trainer_id, &t.trainer_class));
+            }
             if let Some(trade) = scripts.get(&o.script)
                 .and_then(|steps| steps.iter().find_map(|step| step.get("trade")))
             {

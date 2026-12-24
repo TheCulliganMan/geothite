@@ -781,3 +781,99 @@ fn original_npc_controller_talk_battle_turn_and_save() {
         let _ = std::fs::remove_file(crystal_core::save::save_backup_path(&path));
     }
 }
+
+/// Inspect a road recruit before and during the native battle introduction.
+/// The pose strip changes just the drawn frame, keeping the event on its
+/// actual grass tile. No campaign progress, turns or save writes are needed.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and POKEGEAR_PC_RENDER_DIR"]
+fn local_cast_entry() -> anyhow::Result<()> {
+    use anyhow::{Context, ensure};
+    use bevy::prelude::Sprite;
+
+    use crate::bevy_shell::{VisibleObjectSprite, player_field};
+
+    let directory = std::path::PathBuf::from(std::env::var("POKEGEAR_PC_RENDER_DIR")?);
+    std::fs::create_dir_all(&directory)?;
+    let (_, runtime) = super::badge_trails::load();
+    let root = runtime.materialize_runtime_files()?;
+    let id = "MN_R01_T04";
+    let (map, kit) = runtime
+        .data()
+        .maps
+        .iter()
+        .find_map(|(map, room)| {
+            room.objects.iter().find(|o| o.script == id).map(|o| (map, o))
+        })
+        .context("Route 1 surveyor")?;
+    let mut c = fixture(&root, &runtime, map, (kit.x as i16, kit.y as i16 - 1));
+    {
+        let (state, overworld) = c.shell.shell.session_mut().state_and_overworld_mut();
+        state.storage.party.pokemon[0] = Some(
+            runtime.data().create_pokemon("BOREALYNX", 70, Dv::default())
+                .context("Minnesota inspection partner")?,
+        );
+        state.sync_party_from_storage();
+        overworld.set_player_facing(Direction::Down);
+        state.overworld = OverworldMemory::from_snapshot(&overworld.snapshot());
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let mut app = menu_render_test_app(c.shell);
+    app.update();
+    let world = app.world_mut();
+    let images = world.remove_resource::<Assets<Image>>().context("CPU art")?;
+    super::pokemon_overworld_context_canvas(world, &images).save(directory.join("kit-field.png"))?;
+    let mut query = world.query::<(&VisibleObjectSprite, &mut Sprite)>();
+    for (i, (name, dir)) in [
+        ("down", Direction::Down),
+        ("left", Direction::Left),
+        ("up", Direction::Up),
+        ("right", Direction::Right),
+    ].into_iter().enumerate() {
+        for step in [0, 1, 3] {
+            if step == 3 && matches!(dir, Direction::Left | Direction::Right) {
+                continue;
+            }
+            {
+                let (actor, mut sprite) = query.iter_mut(world)
+                    .find(|(actor, _)| actor.object_identifier.as_deref() == Some(id))
+                    .context("visible Route 1 surveyor")?;
+                let (stand, walk, other) = &actor.directional_frames[i];
+                let walk = walk.as_ref().context("patrol contact frame")?;
+                let (frame, mirror) = match step {
+                    0 => (stand, false),
+                    1 => (walk, false),
+                    _ => player_field::stride(
+                        other.as_ref().unwrap_or(walk), other.is_none(), actor.strides.as_ref(), dir,
+                    ),
+                };
+                sprite.image = frame.clone();
+                sprite.flip_x = mirror;
+            }
+            bevy::ecs::system::RunSystemOnce::run_system_once(
+                &mut *world,
+                crate::bevy_shell::minnesota_grass_priority::draw,
+            ).expect("refresh grass overlay");
+            super::pokemon_overworld_context_canvas_scaled(world, &images, 4)
+                .save(directory.join(format!("kit-{name}-{step}.png")))?;
+        }
+    }
+    c.shell = world.remove_resource::<BevyRuntimeShell>().context("retain controller")?;
+    c.press(GameButton::A)?;
+    for _ in 0..200 {
+        let scene = c.snapshot()?;
+        if scene.battle.is_some() {
+            break;
+        }
+        if scene.ui.pending_yes_no.is_some() && c.text_view_selection_indices(&scene).1 != 0 {
+            c.press(GameButton::Up)?;
+        }
+        c.press(GameButton::A)?;
+    }
+    c.wait_frames(60)?;
+    let scene = c.snapshot()?;
+    let battle = scene.battle.as_ref().context("Route 1 battle entry")?;
+    ensure!(battle.trainer_portrait.as_deref() == Some("mn_portrait_bug_catcher"));
+    capture_battle(c, "kit-entry.png");
+    Ok(())
+}

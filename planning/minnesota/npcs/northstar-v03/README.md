@@ -1,12 +1,18 @@
 # Northstar battle portraits
 
-These [eight drawings](portraits) use the same 56×56 grid and palette
+These [drawings](portraits) use the same 56×56 grid and palette
 format as [Cast](../northstar-v02/BUILD.md). A dot is transparent. Each
 other character is a base-36 palette index.
 
 Josie shares one camera pose across all of her team variants. This set also
 updates Reed, Casey, Varel, the Camper, the Picnicker and the Schoolboy.
-The Minneapolis riders use their existing cyclist drawings.
+The Minneapolis riders use their existing cyclist drawings. This set
+also includes the Ice Agent and the [Bug Catcher](portraits/mn_portrait_bug_catcher.json).
+The latter carries a survey net in all of his [walking poses](../../../../crates/crystal-render-api/src/northstar_cast/bug_catcher.rs).
+See the [cast ledger](CAST.md) for the current field and battle bindings.
+The Fisher and Swimmer retain their Cast drawings with native pupil
+corrections. Ivar holds a ball in his raised hand. These three revisions
+come directly from the original Northstar grids.
 
 [Cole](portraits/mn_portrait_juggler.json), the Route 4 Juggler, performs
 in a blue and gold fair jacket. His 16×16 walking poses show him carrying
@@ -24,6 +30,12 @@ The archived Cast and Friend sources still reproduce their original packs.
 The built-in image generator used the following prompts for the reference
 art. The game uses the indexed drawings, with faces, hands, equipment and
 outlines refined on the native grid.
+
+### Bug Catcher
+
+```text
+Design an original pixel sprite of Kit, a young Minnesota butterfly surveyor for the Northstar handheld RPG, shown as a single full-body battle character. No existing game character. A rich warm tawny-brown skin tone, friendly grin, bright black pupils and bold brows visible, tousled chestnut dark brown curls showing beneath a distinctive backwards vermilion-red baseball cap with golden strap. Vivid teal park volunteer vest over warm cream rolled-up sleeves, brass buttons, bright golden-yellow field satchel across the chest resting at his hip with a strap, slate blue cuffed hiking pants and russet hiking boots. Excited poised athletic stance turned 3/4 toward the viewer's left. Torso upright, one hand at his satchel, opposite hand confidently grasping a long straight wooden insect net handle like a hiking pole to the LEFT of his body. At upper LEFT above that fist reaching slightly above his cap, a very obvious large OVAL rimmed bug net with a loose pear-shaped gossamer pale blue net bag sagging to one side of the hoop. Separate the net from his face. Strong asymmetric clean silhouette. No other props or animals, no motion swishes, no ground/shadow. Transparent background, the entire sprite takes up a square. Authentic low-res native 56 by 56 grid pixel design as for a 1990s 16-bit handheld adventure at 16x nearest-neighbor enlargement, around 3.2 heads tall, large expressive face 12 logical pixels across, clear outline of deep dark navy 1 pixel thick. Crisp clean staircase edges, strong flat cel-shaded pixel clusters, two shade tones per fabric, absolutely no gradients, soft shadows, antialiasing, shiny vector effects or fine detail. No letters.
+```
 
 ### Josie
 

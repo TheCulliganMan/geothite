@@ -5,11 +5,12 @@ use bevy::prelude::{
 };
 use crystal_core::world::collision::{permissions, sample_collision};
 use crystal_core::world::map::TilePosition;
+use crystal_core::world::session::OverworldSession;
 
 use super::{
     BevyRuntimeShell, PLAYFIELD_LEFT, PLAYFIELD_TOP, PlayerMarker, PlayerSpriteFrames,
     PlayfieldBridgeTile, PlayfieldPriorityTile, PlayfieldTile, RenderedViewport,
-    ResolvedRenderSource, SOURCE_TILE_SIZE, TILE_SIZE, TilesetArt,
+    ResolvedRenderSource, SOURCE_TILE_SIZE, TILE_SIZE, TilesetArt, VisibleObjectSprite,
 };
 
 // Match the ground to a blade in the same 16px square. A seasonal sheet
@@ -83,13 +84,27 @@ type Ground = (
     Without<PlayfieldBridgeTile>,
 );
 
+// Ten rows for the head and three for the jacket. The last three rows
+// keep the blades in front of the legs and boots on both contact poses.
+pub(super) const HUMAN_ROWS: i16 = 13;
+
+pub(super) fn regional_person(actor: &VisibleObjectSprite, sprite: &Sprite) -> bool {
+    !actor.above_priority
+        && actor.field_design.is_some()
+        && sprite.custom_size == Some(Vec2::splat(2.0 * TILE_SIZE))
+        && sprite.rect.is_none()
+}
+
+pub(super) fn tall_grass(world: &OverworldSession, gx: i16, gy: i16) -> bool {
+    sample_collision(&world.map, &world.tileset, TilePosition::new(gx, gy))
+        .is_some_and(|sample| sample.permission == permissions::TALL_GRASS)
+}
+
 fn protected_rows(sprite: &str, custom: bool) -> i16 {
     match sprite {
-        // Ten rows for the head and three for the jacket. Leave the legs
-        // and boots among the blades, even on the shorter contact pose.
         "chris" | "kris" | "chris_bike" | "kris_bike" => {
             if custom {
-                13
+                HUMAN_ROWS
             } else {
                 8
             }
@@ -100,7 +115,7 @@ fn protected_rows(sprite: &str, custom: bool) -> i16 {
 }
 
 /// Clip against movement squares so different sheets can use different blades.
-/// Each piece is a rectangle of the currently displayed player texture. This
+/// Each piece is a rectangle of the currently displayed actor texture. This
 /// keeps the real stride, flip and palette, and needs no second sprite atlas.
 pub(super) fn draw(
     mut commands: Commands,
@@ -108,41 +123,30 @@ pub(super) fn draw(
     viewport: Res<RenderedViewport>,
     ground: Query<&Transform, Ground>,
     players: Query<(&Transform, &Sprite, &PlayerSpriteFrames, &Visibility), With<PlayerMarker>>,
+    people: Query<(&Transform, &Sprite, &VisibleObjectSprite, &Visibility)>,
     pieces: Query<Entity, With<ForegroundPiece>>,
 ) {
     let world = shell.shell.session().overworld();
     let mut retained = pieces.iter();
     if world.map.name.starts_with("Mn")
         && viewport.map_name.as_deref() == Some(world.map.name.as_str())
-        && [Some(world.player.tile), shell.player_walk_from]
-            .into_iter()
-            .flatten()
-            .any(|tile| {
-                sample_collision(&world.map, &world.tileset, tile)
-                    .is_some_and(|sample| sample.permission == permissions::TALL_GRASS)
-            })
         && let Some((left, top)) = viewport.viewport_origin
         && let Ok(ground) = ground.single()
-        && let Ok((player, sprite, frames, visibility)) = players.single()
-        && *visibility != Visibility::Hidden
     {
-        let custom = frames.strides.is_some();
-        let protected = protected_rows(&frames.source_id, custom);
         let scale = TILE_SIZE / SOURCE_TILE_SIZE as f32;
-        let center = player.translation - ground.translation;
-        let x0 = (f32::from(left) * 8.0 + (center.x - PLAYFIELD_LEFT) / scale - 8.0).round() as i16;
-        let y0 = (f32::from(top) * 8.0 + (PLAYFIELD_TOP - center.y) / scale - 8.0).round() as i16;
-        let mut y = 0;
-        while y < protected {
-            let gy = (y0 + y).div_euclid(16);
-            let bottom = protected.min((gy + 1) * 16 - y0);
-            let mut x = 0;
-            while x < 16 {
-                let gx = (x0 + x).div_euclid(16);
-                let right = 16.min((gx + 1) * 16 - x0);
-                if sample_collision(&world.map, &world.tileset, TilePosition::new(gx, gy))
-                    .is_some_and(|sample| sample.permission == permissions::TALL_GRASS)
-                {
+        let mut paint = |actor: &Transform, sprite: &Sprite, visibility: Visibility, rows: i16, depth: f32| {
+            let center = actor.translation - ground.translation;
+            let x0 = (f32::from(left) * 8.0 + (center.x - PLAYFIELD_LEFT) / scale - 8.0).round() as i16;
+            let y0 = (f32::from(top) * 8.0 + (PLAYFIELD_TOP - center.y) / scale - 8.0).round() as i16;
+            for gy in y0.div_euclid(16)..=(y0 + rows - 1).div_euclid(16) {
+                let y = (gy * 16 - y0).max(0);
+                let bottom = ((gy + 1) * 16 - y0).min(rows);
+                for gx in x0.div_euclid(16)..=(x0 + 15).div_euclid(16) {
+                    if !tall_grass(world, gx, gy) {
+                        continue;
+                    }
+                    let x = (gx * 16 - x0).max(0);
+                    let right = ((gx + 1) * 16 - x0).min(16);
                     let (src_left, src_right) = if sprite.flip_x {
                         (16 - right, 16 - x)
                     } else {
@@ -158,22 +162,40 @@ pub(super) fn draw(
                     piece.custom_size =
                         Some(Vec2::new((right - x).into(), (bottom - y).into()) * scale);
                     let transform = Transform::from_xyz(
-                        player.translation.x + (f32::from(x + right) * 0.5 - 8.0) * scale,
-                        player.translation.y - (f32::from(y + bottom) * 0.5 - 8.0) * scale,
-                        // Above the moving grass, below the rain shade at 2.60.
-                        if custom { 2.59 } else { 2.41 },
+                        actor.translation.x + (f32::from(x + right) * 0.5 - 8.0) * scale,
+                        actor.translation.y - (f32::from(y + bottom) * 0.5 - 8.0) * scale,
+                        depth,
                     );
                     if let Some(entity) = retained.next() {
                         commands
                             .entity(entity)
-                            .insert((piece, transform, *visibility));
+                            .insert((piece, transform, visibility));
                     } else {
-                        commands.spawn((ForegroundPiece, piece, transform, *visibility));
+                        commands.spawn((ForegroundPiece, piece, transform, visibility));
                     }
                 }
-                x = right;
             }
-            y = bottom;
+        };
+        // Test each actor independently. A patrol can cross a patch even
+        // when the player stays on the path throughout the encounter.
+        for (actor, sprite, person, visibility) in &people {
+            if *visibility != Visibility::Hidden && regional_person(person, sprite) {
+                paint(actor, sprite, *visibility, HUMAN_ROWS, 2.59);
+            }
+        }
+        if let Ok((player, sprite, frames, visibility)) = players.single()
+            && *visibility != Visibility::Hidden
+            && [Some(world.player.tile), shell.player_walk_from]
+                .into_iter()
+                .flatten()
+                .any(|tile| tall_grass(world, tile.x, tile.y))
+        {
+            let custom = frames.strides.is_some();
+            let rows = protected_rows(&frames.source_id, custom);
+            if rows > 0 {
+                // Above the moving grass, below the rain shade at 2.60.
+                paint(player, sprite, *visibility, rows, if custom { 2.59 } else { 2.41 });
+            }
         }
     }
     for unused in retained {
