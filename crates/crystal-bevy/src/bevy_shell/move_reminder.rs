@@ -247,6 +247,14 @@ fn spawn_visible_script_move_menu(
             3.8,
         );
     }
+    // The field dialogue already draws the tutor's forget prompt along
+    // the bottom. A second PC notice would overlap it and the CANCEL row.
+    if matches!(
+        runtime_shell.pending_script_party_selection,
+        Some(PendingScriptPartySelection::MoveTutor { reminder: false, .. })
+    ) {
+        return Ok(());
+    }
     spawn_pc_notice(commands, runtime_shell, rendered_art, asset_root, images)
 }
 

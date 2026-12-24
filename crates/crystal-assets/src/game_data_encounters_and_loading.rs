@@ -3251,6 +3251,9 @@ impl GameDataSet {
             .insert("wBattleScriptFlags".to_string(), "0".to_string());
         activate_wild_battle_start(state, &battle, &self.items)
             .context("activate exact fishing battle")?;
+        if let Some(group) = self.map_fishing_group(map_name)? {
+            crate::record_pier_landing(state, group);
+        }
         // Only credit a bite that actually starts a fishing battle here.
         // The cast transaction commits this together with the battle and RNG.
         if map_name == "MnMilleLacs"

@@ -269,6 +269,13 @@ fn terrain<'a>(pack: &'a CompiledGamePack, map: &str, x: usize, y: usize) -> Opt
 
 fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
     let mut rows = BTreeMap::new();
+    let pier = pack
+        .report()
+        .manifests
+        .iter()
+        .any(|id| id == crystal_assets::northstar_friend::SHORES)
+        .then(|| pack.data().detroit_lakes_fishing())
+        .transpose()?;
     for (map, room) in &pack.data().maps {
         if !map.starts_with("Mn") {
             continue;
@@ -388,13 +395,15 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                 terrain(pack, map, x, y).is_some_and(|k| k == "WATER" || k.starts_with("WATER_"))
             })
         });
-        if has_water
-            && let Some(group) = room
-                .attributes
+        let group = if map == "MnDetroitLakes" && pier.is_some() {
+            pier.as_ref()
+        } else {
+            room.attributes
                 .fishing_group
                 .as_ref()
                 .and_then(|g| pack.data().fishing.groups.get(g))
-        {
+        };
+        if has_water && let Some(group) = group {
             for (rod, table) in &group.rod_tables {
                 let mut previous = 0;
                 for slot in &table.slots {

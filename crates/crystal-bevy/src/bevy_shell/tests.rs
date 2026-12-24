@@ -460,6 +460,8 @@ mod city_refinement;
 mod compact_interior_stories;
 #[path = "tests/detroit_lakes.rs"]
 mod detroit_lakes;
+#[path = "tests/detroit_pier.rs"]
+mod detroit_pier;
 #[path = "tests/earned_rod_visits.rs"]
 mod earned_rod_visits;
 #[path = "tests/earned_route_machines.rs"]
@@ -519,6 +521,8 @@ mod minnesota_gyms;
 mod minnesota_hm_progression;
 #[path = "tests/moorhead.rs"]
 mod moorhead;
+#[path = "tests/moorhead_press.rs"]
+mod moorhead_press;
 #[path = "tests/northern_lakes.rs"]
 mod northern_lakes;
 #[path = "tests/pine_country.rs"]
