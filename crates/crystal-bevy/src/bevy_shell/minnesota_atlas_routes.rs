@@ -53,6 +53,7 @@ pub(super) fn branch_name(map: &str) -> Option<&'static str> {
         "MnBemidjiNorthwoods" => "BEMIDJI NORTHWOODS",
         "MnDetroitLakesApproach" => "DETROIT LAKES APPROACH",
         "MnDevilsKettle" => "DEVIL'S KETTLE",
+        "MnStillrootGrove" => "STILLROOT GROVE",
         "MnElyShorePass" => "ELY SHORE PASS",
         "MnFieldMargin" => "PRAIRIE FIELD MARGIN",
         "MnFormerShores" => "FORMER SHORES",

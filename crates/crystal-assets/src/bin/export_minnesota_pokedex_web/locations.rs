@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 use crystal_assets::northstar_friend::HEADWATERS;
-use crystal_assets::{CompiledGamePack, StarterHabitats};
+use crystal_assets::{CompiledGamePack, GameDataSet, StarterHabitats};
 use crystal_core::systems::gift_pokemon::GiftPokemonScript;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -48,7 +48,7 @@ fn words(token: &str) -> String {
         .join(" ")
 }
 
-fn place(pack: &CompiledGamePack, map: &str) -> String {
+fn place(world: &GameDataSet, map: &str) -> String {
     match map {
         "MnMoorhead" => return "Moorhead · Red River".into(),
         "MnStCloud" => return "St Cloud · Riverfront".into(),
@@ -60,6 +60,7 @@ fn place(pack: &CompiledGamePack, map: &str) -> String {
         "MnIronSump" => return "Iron Range Pump Sump".into(),
         "MnBoundaryIntake" => return "Boundary Intake Channel".into(),
         "MnDevilsKettle" => return "Devil's Kettle".into(),
+        "MnStillrootGrove" => return "Stillroot Grove".into(),
         "MnTallTaleTrail" => return "Bemidji · Tall Tale Trail".into(),
         "MnFieldMargin" => return "Prairie Field Margin".into(),
         "MnInnerBasin" => return "Former Shores · Inner Basin".into(),
@@ -80,7 +81,7 @@ fn place(pack: &CompiledGamePack, map: &str) -> String {
     if map == "MnGrandMaraisFieldStation" {
         return "Grand Marais Field Station".into();
     }
-    let location = pack.data().maps[map]
+    let location = world.maps[map]
         .attributes
         .location
         .as_deref()
@@ -95,7 +96,7 @@ fn place(pack: &CompiledGamePack, map: &str) -> String {
         .and_then(|rest| rest.get(..2))
         .filter(|route| route.bytes().all(|b| b.is_ascii_digit()))
     {
-        let cave = if pack.data().maps[map].attributes.environment.as_deref() == Some("CAVE") {
+        let cave = if world.maps[map].attributes.environment.as_deref() == Some("CAVE") {
             " · Cave"
         } else {
             ""
@@ -127,9 +128,9 @@ fn discovery_note(species: &str, map: &str) -> String {
             "Listen for the mill in River Pocket Cave on Route 3. Bring Strength and follow the \
              paired grooves from the pool to the pillar and the branch on the dry bank."
         }
-        ("VERGLOOM", "MnR08C00R00") => {
-            "Which birch walks? On Route 8 south of Bemidji, talk to the walker or inspect the \
-             fallen timber, footprint or moss. Any one clue reveals Vergloom by the peat pools."
+        ("VERGLOOM", "MnStillrootGrove") => {
+            "After becoming Champion in Ely, check the trailhead northeast of Birch Bank on \
+             Route 8. Inspect one clue in Stillroot Grove to find Vergloom by the pool."
         }
         ("BABEHEMOTH" | "BUNJANT", "MnTallTaleTrail") => {
             let spot = if species == "BABEHEMOTH" {
@@ -198,11 +199,10 @@ fn add(
     }
 }
 
-fn gift_location(pack: &CompiledGamePack, base: &Location, gift: &GiftPokemonScript) -> Location {
+fn gift_location(manifests: &[String], base: &Location, gift: &GiftPokemonScript) -> Location {
     let species = gift.species_id.as_str();
     let map = base.map.as_str();
     let script = gift.source_script.as_str();
-    let manifests = &pack.report().manifests;
     let headwaters = manifests.iter().any(|id| id == HEADWATERS);
     let early = manifests
         .iter()
@@ -258,27 +258,27 @@ fn gift_location(pack: &CompiledGamePack, base: &Location, gift: &GiftPokemonScr
     row
 }
 
-fn terrain<'a>(pack: &'a CompiledGamePack, map: &str, x: usize, y: usize) -> Option<&'a str> {
-    let room = &pack.data().maps[map];
+fn terrain<'a>(world: &'a GameDataSet, map: &str, x: usize, y: usize) -> Option<&'a str> {
+    let room = &world.maps[map];
     let block = room.blocks[y / 2 * usize::from(room.attributes.width) + x / 2];
-    pack.data().tilesets[&room.attributes.tileset_name]
+    world.tilesets[&room.attributes.tileset_name]
         .collision
         .get(&format!("{block:02x}"))
         .map(|c| c[y % 2 * 2 + x % 2].as_str())
 }
 
-fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
+fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String, Vec<Location>>> {
     let mut rows = BTreeMap::new();
-    for (map, room) in &pack.data().maps {
+    for (map, room) in &world.maps {
         if !map.starts_with("Mn") {
             continue;
         }
         let base = Location {
             map: map.clone(),
-            place: place(pack, map),
+            place: place(world, map),
             ..Default::default()
         };
-        if let Some(data) = pack.data().wild_encounters.get(map) {
+        if let Some(data) = world.wild_encounters.get(map) {
             let cave = room.attributes.environment.as_deref() == Some("CAVE");
             for (method, table) in [
                 (if cave { "Cave" } else { "Grass" }, data.grass.as_ref()),
@@ -289,7 +289,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                 };
                 let has_surface = (0..usize::from(room.attributes.height) * 2).any(|y| {
                     (0..usize::from(room.attributes.width) * 2).any(|x| {
-                        let kind = terrain(pack, map, x, y).unwrap_or("");
+                        let kind = terrain(world, map, x, y).unwrap_or("");
                         if method == "Surf" {
                             kind == "WATER" || kind.starts_with("WATER_")
                         } else {
@@ -361,7 +361,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                                 && y >= 0
                                 && x < room.attributes.width as i16 * 2
                                 && y < room.attributes.height as i16 * 2
-                                && terrain(pack, map, x as usize, y as usize) == Some("TALL_GRASS")
+                                && terrain(world, map, x as usize, y as usize) == Some("TALL_GRASS")
                         })
                     });
                     if !surface_exists {
@@ -385,7 +385,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
         }
         let has_water = (0..usize::from(room.attributes.height) * 2).any(|y| {
             (0..usize::from(room.attributes.width) * 2).any(|x| {
-                terrain(pack, map, x, y).is_some_and(|k| k == "WATER" || k.starts_with("WATER_"))
+                terrain(world, map, x, y).is_some_and(|k| k == "WATER" || k.starts_with("WATER_"))
             })
         });
         if has_water
@@ -393,7 +393,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                 .attributes
                 .fishing_group
                 .as_ref()
-                .and_then(|g| pack.data().fishing.groups.get(g))
+                .and_then(|g| world.fishing.groups.get(g))
         {
             for (rod, table) in &group.rod_tables {
                 let mut previous = 0;
@@ -412,7 +412,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                     } else if let Some(entry) = slot
                         .time_group
                         .as_ref()
-                        .and_then(|g| pack.data().fishing.time_groups.get(g))
+                        .and_then(|g| world.fishing.time_groups.get(g))
                     {
                         add(
                             &mut rows,
@@ -432,10 +432,10 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                 }
             }
         }
-        if let Some(field) = pack.data().field_encounters.get(map) {
+        if let Some(field) = world.field_encounters.get(map) {
             let has_tree = (0..usize::from(room.attributes.height) * 2).any(|y| {
                 (0..usize::from(room.attributes.width) * 2).any(|x| {
-                    terrain(pack, map, x, y).is_some_and(|kind| kind.starts_with("HEADBUTT_TREE"))
+                    terrain(world, map, x, y).is_some_and(|kind| kind.starts_with("HEADBUTT_TREE"))
                 })
             });
             if has_tree && let Some(table) = field.tables.get("headbutt") {
@@ -452,7 +452,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
             add(
                 &mut rows,
                 &gift.species_id,
-                gift_location(pack, &base, gift),
+                gift_location(manifests, &base, gift),
                 gift.level,
                 "story conditions",
             );
@@ -478,7 +478,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
             }
         }
     }
-    if pack.report().manifests.iter().any(|id| id == HEADWATERS) {
+    if manifests.iter().any(|id| id == HEADWATERS) {
         for (species, sources) in &mut rows {
             let Some(starter) = StarterHabitats::starter(species) else {
                 continue;
@@ -496,9 +496,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
             }
         }
     }
-    if pack
-        .report()
-        .manifests
+    if manifests
         .iter()
         .any(|id| id == "minnesota-encounter-progression-v1")
     {
@@ -531,7 +529,7 @@ fn collect(pack: &CompiledGamePack) -> Result<BTreeMap<String, Vec<Location>>> {
                 .or(match source.map.as_str() {
                     "MnWinonaFieldStation" | "MnRochesterPatientHouse" => Some(0),
                     "MnRochesterFossilLab" => Some(1),
-                    "MnGrandMaraisFieldStation" => Some(8),
+                    "MnGrandMaraisFieldStation" | "MnStillrootGrove" => Some(8),
                     _ => None,
                 });
             if source.method == "Surf" {
@@ -672,7 +670,7 @@ fn panel(sources: &[Location], evolution: &[Value], available: bool) -> String {
 }
 
 fn evolution_locations(
-    pack: &CompiledGamePack,
+    world: &GameDataSet,
     sources: &BTreeMap<String, Vec<Location>>,
     species: &str,
 ) -> Vec<Location> {
@@ -683,7 +681,7 @@ fn evolution_locations(
         if !visited.insert(current.clone()) {
             continue;
         }
-        for (parent, edges) in &pack.data().evolutions.0 {
+        for (parent, edges) in &world.evolutions.0 {
             for edge in edges
                 .iter()
                 .filter(|e| e.species == current && e.method == "LEVEL")
@@ -737,7 +735,7 @@ fn evolution_locations(
 /// # Errors
 /// Rejects occupied outputs, malformed releases, catalog/roster mismatch and
 /// invalid installed game content. This never modifies the supplied game pack.
-pub(crate) fn publish(pack: &CompiledGamePack, baseline: &Path, output: &Path) -> Result<()> {
+pub(crate) fn publish(pack: CompiledGamePack, baseline: &Path, output: &Path) -> Result<()> {
     ensure!(!output.exists(), "location release must be fresh");
     let baseline = baseline.canonicalize()?;
     let output = output
@@ -766,7 +764,17 @@ pub(crate) fn publish(pack: &CompiledGamePack, baseline: &Path, output: &Path) -
     let mut catalog: Value = serde_json::from_str(
         &fs::read_to_string(baseline.join("pokedex.json"))?.replace(&old, &new),
     )?;
-    let sources = collect(pack)?;
+    // Runtime overlays can move an encounter into a new map without changing
+    // the installed pack. Use those maps and retain the verified pack identity.
+    let (_, mut world, _, _, _, _, report, identity) = pack.into_parts();
+    if identity
+        .runtime_modpack_id
+        .split('+')
+        .any(|id| id == "northstar-echoes-v1")
+    {
+        world.materialize_minnesota_talk()?;
+    }
+    let sources = collect(&world, &report.manifests)?;
     let active: BTreeSet<_> = catalog["species"]
         .as_array()
         .context("active species")?
@@ -815,7 +823,7 @@ pub(crate) fn publish(pack: &CompiledGamePack, baseline: &Path, output: &Path) -
     loop {
         let more: BTreeSet<_> = available
             .iter()
-            .flat_map(|s| pack.data().evolutions.0.get(s).into_iter().flatten())
+            .flat_map(|s| world.evolutions.0.get(s).into_iter().flatten())
             .filter(|e| active.contains(&e.species))
             .map(|e| e.species.clone())
             .collect();
@@ -834,12 +842,11 @@ pub(crate) fn publish(pack: &CompiledGamePack, baseline: &Path, output: &Path) -
             .to_ascii_uppercase();
         let locations = sources.get(&species).cloned().unwrap_or_default();
         let evolution_sources = if locations.is_empty() {
-            evolution_locations(pack, &sources, &species)
+            evolution_locations(&world, &sources, &species)
         } else {
             Vec::new()
         };
-        let evolution: Vec<_> = pack
-            .data()
+        let evolution: Vec<_> = world
             .evolutions
             .0
             .iter()
@@ -855,7 +862,7 @@ pub(crate) fn publish(pack: &CompiledGamePack, baseline: &Path, output: &Path) -
             "direct_sources":locations,"evolution_sources":evolution_sources,"evolutions":evolution});
         let path = output.join(format!("species/{}.html", species.to_ascii_lowercase()));
         let mut html = fs::read_to_string(&path)?;
-        if pack.data().maps.contains_key("MnRochesterFossilLab")
+        if world.maps.contains_key("MnRochesterFossilLab")
             && matches!(
                 species.as_str(),
                 "TRILUME" | "PANOPLITE" | "SIPHLET" | "OBELURK"
@@ -941,7 +948,7 @@ pub(crate) fn publish(pack: &CompiledGamePack, baseline: &Path, output: &Path) -
             index.insert_str(tag_end, &format!(" {attribute}{}\"", escape(&extra)));
         }
     }
-    catalog["acquisition_source"] = json!({"pack_content_hash":pack.identity()?.content_hash,
+    catalog["acquisition_source"] = json!({"pack_content_hash":identity.content_hash,
         "description":"Installed local Minnesota habitats and conditional gifts; earned access is not inferred from tables.",
         "available_species":available.len(),"pending_species":active.difference(&available).collect::<Vec<_>>()});
     fs::write(

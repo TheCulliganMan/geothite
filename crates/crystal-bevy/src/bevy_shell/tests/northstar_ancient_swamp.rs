@@ -1,5 +1,4 @@
-//! Explicit optional-chapter fixtures, followed only by production input.
-use std::collections::BTreeMap;
+//! Isolated Route 8 fixtures, followed only by production input.
 
 use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, LearnedMove};
@@ -10,22 +9,19 @@ use super::super::{
     complete_visible_smoke_player_name_if_needed, initialize_bevy_runtime_shell,
     mark_runtime_snapshot_dirty,
 };
-use super::authored_route_fixture::{RouteGrid, RouteSpec};
 use super::northstar_ice_lair::{choice, event, page, save, talk};
 use super::winona::{at, finish, load, press, travel};
 
-const MAP: &str = "MnR08C00R00";
+const ROUTE: &str = "MnR08C00R00";
+const GROVE: &str = "MnStillrootGrove";
+const CHAMPION: &str = "EVENT_MN_LEAGUE_CHAMPION";
 const READY: &str = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
 const CAUGHT: &str = "EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT";
 const ACTOR: &str = "MN_ANCIENT_MIRE_VERGLOOM";
-const CLUES: [&str; 3] = [
-    "EVENT_MN_ANCIENT_MIRE_TIMBER",
-    "EVENT_MN_ANCIENT_MIRE_FOOTPRINT",
-    "EVENT_MN_ANCIENT_MIRE_MOSS",
-];
+const FOOTPRINT: &str = "EVENT_MN_ANCIENT_MIRE_FOOTPRINT";
 
 fn setup(
-    ready: bool,
+    prior_flags: &[&str],
     weak: bool,
     ball: bool,
 ) -> (
@@ -39,9 +35,9 @@ fn setup(
         r.clone(),
         BevyShellStart::NewGameAtRuntimeTile {
             spawn_identifier: r.title_new_game_spawn_identifier().expect("HOME"),
-            map_name: MAP.into(),
-            tile_x: if ready { 59 } else { 45 },
-            tile_y: if ready { 24 } else { 37 },
+            map_name: ROUTE.into(),
+            tile_x: 58,
+            tile_y: 22,
         },
         BevyShellConfig {
             smoke_player_name: Some("CHRIS".into()),
@@ -88,17 +84,15 @@ fn setup(
             .add_item(&r.data().items["MASTER_BALL"], 1)
             .expect("declared capture item");
     }
-    if ready {
-        for flag in CLUES.into_iter().chain([READY]) {
-            state
-                .flags
-                .set_event_flag(flag, true)
-                .expect("declared prior observations");
-        }
+    for &flag in prior_flags {
+        state
+            .flags
+            .set_event_flag(flag, true)
+            .expect("declared prior progress");
     }
     let (state, overworld) = c.shell.shell.session_mut().state_and_overworld_mut();
     r.data()
-        .apply_map_setup_callbacks(state, overworld, MAP, "MAPSETUP_WARP")
+        .apply_map_setup_callbacks(state, overworld, ROUTE, "MAPSETUP_WARP")
         .expect("native entry object roster");
     c.set_runtime_journal_enabled(false);
     mark_runtime_snapshot_dirty(&mut c.shell);
@@ -114,70 +108,31 @@ fn visible(c: &mut VisibleShellController) -> bool {
         .iter()
         .any(|o| o.object_identifier.as_deref() == Some(ACTOR))
 }
-fn settle(c: &mut VisibleShellController, r: &CrystalRuntime) {
-    if let Some(b) = c.snapshot().expect("walking encounter").battle {
-        match b.kind {
-            RuntimeBattleKind::Wild { .. } | RuntimeBattleKind::StaticWild { .. } => {
-                super::rochester::flee(c)
-            }
-            RuntimeBattleKind::Trainer { trainer_id, .. } => {
-                let flag = r
-                    .data()
-                    .maps
-                    .values()
-                    .flat_map(|m| m.trainer_scripts.values())
-                    .find(|t| t.trainer_id == trainer_id)
-                    .expect("actual trainer event")
-                    .event_flag
-                    .clone();
-                assert!(super::rochester_earned::try_battle(
-                    c,
-                    r,
-                    &trainer_id,
-                    &flag
-                ));
-            }
-        }
-    }
-    if c.snapshot().expect("walking page").ui.text_window_open || c.has_pending_script_work() {
-        finish(c);
-    }
+
+fn enter(c: &mut VisibleShellController) {
+    at(c, ROUTE, (58, 22));
+    talk(c, GameButton::Up);
+    choice(c, true);
+    finish(c);
+    at(c, GROVE, (16, 28));
+    travel(c, GameButton::Up, GROVE, (16, 21));
 }
-fn walk(c: &mut VisibleShellController, r: &CrystalRuntime, to: (i16, i16)) {
-    let grid = RouteGrid::new_with_grass(
-        r,
-        RouteSpec {
-            prefix: "MnR08",
-            columns: 2,
-            rows: 2,
-            tileset: "mn_headwaters",
-            start: (45, 37),
-            doors: BTreeMap::new(),
-        },
-    );
-    let s = c.snapshot().expect("mire trail");
-    assert_eq!(s.overworld.map_name, MAP);
-    for button in grid.path((s.overworld.tile.x, s.overworld.tile.y), to) {
-        let old = c.snapshot().expect("before step").overworld.tile;
-        for _ in 0..8 {
-            press(c, button);
-            settle(c, r);
-            if c.snapshot().expect("native step").overworld.tile != old {
-                break;
-            }
-        }
-        assert_ne!(c.snapshot().expect("actual movement").overworld.tile, old);
-    }
-    at(c, MAP, to);
+
+fn leave(c: &mut VisibleShellController) {
+    travel(c, GameButton::Down, GROVE, (16, 21));
+    travel(c, GameButton::Down, GROVE, (16, 28));
+    press(c, GameButton::Down);
+    finish(c);
+    at(c, ROUTE, (58, 22));
+    assert!(!visible(c));
 }
-fn reenter(c: &mut VisibleShellController, r: &CrystalRuntime) {
-    walk(c, r, (45, 47));
-    travel(c, GameButton::Down, "MnR08C00R01", (45, 0));
-    settle(c, r);
-    travel(c, GameButton::Up, MAP, (45, 47));
-    settle(c, r);
-    walk(c, r, (59, 24));
+
+fn reenter(c: &mut VisibleShellController) {
+    leave(c);
+    enter(c);
+    travel(c, GameButton::Up, GROVE, (16, 13));
 }
+
 fn encounter(c: &mut VisibleShellController, r: &CrystalRuntime) {
     let party = c
         .snapshot()
@@ -229,37 +184,59 @@ fn encounter(c: &mut VisibleShellController, r: &CrystalRuntime) {
 }
 
 #[test]
-#[ignore = "requires regional ancient-mire pack and isolated Save/Continue directory"]
-fn ancient_swamp_three_real_clues_refusal_flee_reentry_capture_and_continue() {
-    let (root, r, mut c) = setup(false, false, true);
-    assert!(!event(&c, READY) && !event(&c, CAUGHT));
-    walk(&mut c, &r, (59, 24));
-    assert!(!visible(&mut c));
-    let observations = [
-        ((48, 33), GameButton::Left, "MnAncientTimberText"),
-        ((56, 29), GameButton::Left, "MnAncientFootprintText"),
-        ((59, 25), GameButton::Right, "MnAncientMossText"),
-    ];
-    for (i, (tile, direction, label)) in observations.into_iter().enumerate() {
-        walk(&mut c, &r, tile);
-        talk(&mut c, direction);
-        page(&mut c, label);
+#[ignore = "requires regional Stillroot Grove pack"]
+fn ancient_swamp_trail_blocks_non_champions_even_with_legacy_tracks() {
+    for flags in [&[][..], &[FOOTPRINT, READY][..]] {
+        let (root, r, mut c) = setup(flags, false, false);
+        assert!(!event(&c, CHAMPION) && !visible(&mut c));
         assert!(
-            !event(&c, CLUES[i]),
-            "unacknowledged text cannot grant an observation"
+            r.data().maps[ROUTE]
+                .objects
+                .iter()
+                .all(|o| o.object_identifier.as_deref() != Some(ACTOR))
         );
-        if i < 2 {
-            finish(&mut c);
-            assert!(event(&c, CLUES[i]) && !event(&c, READY));
-            c = save(&mut c, &root, &r, &format!("mire-clue-{i}"));
-        } else {
-            page(&mut c, "MnAncientRevealedText");
-            assert!(!event(&c, READY));
-            finish(&mut c);
+        talk(&mut c, GameButton::Up);
+        page(&mut c, "MnStillrootClosedText");
+        finish(&mut c);
+        at(&mut c, ROUTE, (58, 22));
+        assert_eq!(event(&c, READY), flags.contains(&READY));
+        assert!(!visible(&mut c) && !event(&c, CAUGHT));
+        assert!(c.snapshot().expect("closed trail").battle.is_none());
+        let grove = &r.data().maps[GROVE];
+        assert!(grove.attributes.connections.is_empty() && grove.events.warps.is_empty());
+        assert!(r.data().maps[ROUTE].scripted_wild_battles.is_empty());
+        if flags.contains(&READY) {
+            // Continue facing the former encounter from the original approach.
+            travel(&mut c, GameButton::Down, ROUTE, (58, 24));
+            travel(&mut c, GameButton::Right, ROUTE, (59, 24));
+            c = save(&mut c, &root, &r, "legacy-bank");
+            travel(&mut c, GameButton::Up, ROUTE, (59, 23));
+            assert!(!visible(&mut c) && c.snapshot().expect("old bank").battle.is_none());
+            travel(&mut c, GameButton::Up, ROUTE, (59, 22));
+            travel(&mut c, GameButton::Left, ROUTE, (58, 22));
         }
     }
-    assert!(event(&c, READY) && !event(&c, CAUGHT));
-    walk(&mut c, &r, (59, 24));
+}
+
+#[test]
+#[ignore = "requires regional Stillroot Grove pack and isolated Save/Continue directory"]
+fn ancient_swamp_one_clue_refusal_flee_reentry_capture_and_continue() {
+    let (root, r, mut c) = setup(&[CHAMPION], false, true);
+    talk(&mut c, GameButton::Up);
+    choice(&mut c, false);
+    finish(&mut c);
+    at(&mut c, ROUTE, (58, 22));
+    enter(&mut c);
+    assert!(!event(&c, READY) && !event(&c, CAUGHT) && !visible(&mut c));
+    talk(&mut c, GameButton::Left);
+    page(&mut c, "MnAncientFootprintText");
+    assert!(!event(&c, FOOTPRINT));
+    page(&mut c, "MnAncientRevealedText");
+    finish(&mut c);
+    assert!(event(&c, FOOTPRINT) && event(&c, READY) && !event(&c, CAUGHT));
+    assert!(!event(&c, "EVENT_MN_ANCIENT_MIRE_TIMBER"));
+    assert!(!event(&c, "EVENT_MN_ANCIENT_MIRE_MOSS"));
+    travel(&mut c, GameButton::Up, GROVE, (16, 13));
     assert!(visible(&mut c));
     c = save(&mut c, &root, &r, "mire-revealed");
     assert!(visible(&mut c));
@@ -272,7 +249,7 @@ fn ancient_swamp_three_real_clues_refusal_flee_reentry_capture_and_continue() {
     assert!(!event(&c, CAUGHT));
     c = save(&mut c, &root, &r, "mire-fled");
     assert!(!visible(&mut c));
-    reenter(&mut c, &r);
+    reenter(&mut c);
     assert!(visible(&mut c));
     encounter(&mut c, &r);
     assert!(super::rochester_earned::try_recruit_with_ball(
@@ -297,15 +274,35 @@ fn ancient_swamp_three_real_clues_refusal_flee_reentry_capture_and_continue() {
             .all(|b| b.item_id != "MASTER_BALL" || b.quantity == 0)
     );
     c = save(&mut c, &root, &r, "mire-captured");
-    reenter(&mut c, &r);
+    leave(&mut c);
+    enter(&mut c);
+    talk(&mut c, GameButton::Left);
+    finish(&mut c);
+    travel(&mut c, GameButton::Up, GROVE, (16, 13));
     assert!(event(&c, CAUGHT) && !visible(&mut c));
+    let continued = c
+        .snapshot()
+        .expect("captured save after revisiting the clue");
+    assert_eq!(
+        continued
+            .party
+            .slots
+            .iter()
+            .filter(|p| p.pokemon.species.id == "VERGLOOM")
+            .count(),
+        1
+    );
+    leave(&mut c);
     assert!(!event(&c, "EVENT_MN_SURVEY_RESTORED"));
 }
 
 #[test]
-#[ignore = "requires regional ancient-mire pack and isolated Save/Continue directory"]
+#[ignore = "requires regional Stillroot Grove pack and isolated Save/Continue directory"]
 fn ancient_swamp_knockout_and_native_loss_do_not_consume_capture() {
-    let (root, r, mut c) = setup(true, false, false);
+    let (root, r, mut c) = setup(&[CHAMPION, FOOTPRINT, READY], false, false);
+    enter(&mut c);
+    travel(&mut c, GameButton::Up, GROVE, (16, 13));
+    assert!(visible(&mut c));
     encounter(&mut c, &r);
     let before = c.snapshot().expect("initial native PP").party.slots[0]
         .pokemon
@@ -321,9 +318,11 @@ fn ancient_swamp_knockout_and_native_loss_do_not_consume_capture() {
     }));
     assert!(!event(&c, CAUGHT) && event(&c, READY) && !visible(&mut c));
     c = save(&mut c, &root, &r, "mire-knockout");
-    reenter(&mut c, &r);
+    reenter(&mut c);
     assert!(visible(&mut c) && !event(&c, CAUGHT));
-    let (root, r, mut weak) = setup(true, true, false);
+    let (root, r, mut weak) = setup(&[CHAMPION, FOOTPRINT, READY], true, false);
+    enter(&mut weak);
+    travel(&mut weak, GameButton::Up, GROVE, (16, 13));
     encounter(&mut weak, &r);
     assert!(!super::rochester_earned::try_battle(
         &mut weak, &r, "WILD", ""

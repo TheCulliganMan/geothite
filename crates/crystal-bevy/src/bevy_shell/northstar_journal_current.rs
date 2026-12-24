@@ -327,7 +327,7 @@ const NEIGHBORHOODS: [([&str; 3], TripPage); 3] = [
     ),
 ];
 const FIRST_LEGEND: usize = FIRST_NEIGHBORHOOD + NEIGHBORHOODS.len();
-const LEGENDS: [TripPage; 2] = [legends::mire, legends::intake];
+const LEGENDS: [TripPage; 2] = [legends::stillroot, legends::intake];
 
 fn beacon(pack: &str) -> bool {
     beacon_midway_or_later(pack) || pack.split('+').any(|id| id == BEACON_V1)

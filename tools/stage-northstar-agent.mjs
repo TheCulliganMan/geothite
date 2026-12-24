@@ -134,6 +134,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const interiors=[], leagueByMap=new Map();
   const chapterOf=id=>groups.flatMap((g,i)=>g.ids.includes(id)?[i+1]:[]);
   const stateFor=v=>{
+    if(v.postgame) return journeyState(8,true);
     const leader=postsByMap.get(v.id)?.find(p=>p.role==='leader');
     if(leader) return journeyState(Number(leader.id.split('_').at(-1))-1);
     const index=legs.findIndex(leg=>leg.includes(v.id));
@@ -223,7 +224,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
           for(const field of ['seenText','winText','lossText']) if(step[field]) lines[field]=r.dialogue[step[field]];
           row.lines=lines;
           encounters.push({id:row.id,method:step.kind,script:label,at:step.at,trainer:step.trainer,
-            species:step.species,guide:audit(v.id,id)});
+            species:step.species,level:step.level,requires:v.requires,guide:audit(v.id,id)});
         }
         if(step.branch==='conditional') {
           coverage.conditionalBranches++;
@@ -264,7 +265,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const summary={id:r.id,url:roomHref(r.id),grid,actors:actors.length,trainers:posts.length,scriptedChallenges:league[0]?.battles.length||0,
       dialogue:texts.length,doors:exits.filter(e=>e.kind==='warp').length,story:events.filter(e=>e.steps.length).length};
     append(reviewByMap,v.id,summary);
-    put(summary.url,{kind:'room',...summary,map:mapHref(v.id),view:v.id,name:v.name,environment:r.environment,
+    put(summary.url,{kind:'room',...summary,map:mapHref(v.id),view:v.id,name:v.name,requires:v.requires,environment:r.environment,
       aliases:[r.name,v.subtitle].filter(Boolean),section:s,parts,guide:guideHref(v.id),cards:posts.map(p=>trainerHref(p.id))});
   }
   const routes=[],summaries=new Map(),risk=[],journey=[];
@@ -276,7 +277,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const state=stateFor(v), league=leagueByMap.get(id);
 
     const eligible=posts.filter(p=>['field','gym-challenge'].includes(availability(p,rooms.get(p.section),state).status));
-    const summary={id,name:v.name,url:mapHref(id),guide:guideHref(id),level:levelBand(eligible,league?.[0].battles)};
+    const summary={id,name:v.name,url:mapHref(id),guide:guideHref(id),requires:v.requires,level:levelBand(eligible,league?.[0].battles)};
     const excluded=posts.filter(p=>!eligible.includes(p)).map(p=>({id:p.id,reason:availability(p,rooms.get(p.section),state).status}));
     summaries.set(id,summary);
     const notes=[];
@@ -333,7 +334,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     if(notes.length) risk.push({id,notes,url:summary.url});
     const nearby=neighbors.filter(n=>!roomViews.has(n.id));
     const review={kind:'map',...summary,subtitle,route:v.route,chapters:chapterOf(id),width,height,landmarks,capture,
-      firstVisit:{badges:state.badges,excluded,optional:groups[chapterOf(id)[0]-1]?.optional||false,
+      firstVisit:{badges:state.badges,postgame:v.postgame,excluded,optional:groups[chapterOf(id)[0]-1]?.optional||false,
         scope:'On foot from the specified arrival. Fresh local defeat flags, single-ready party, fixed actors. No global access assertion.'},
       league,inventory:levelBand(posts),note:v.note,rooms:members,renders,nearby,places:v.exits,walking,notes,
       practice:v.id===first.view?practice:undefined,

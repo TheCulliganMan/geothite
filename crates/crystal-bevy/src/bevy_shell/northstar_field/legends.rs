@@ -28,7 +28,9 @@ impl Sheet {
             ("MnBoundaryIntake", "MN_ARC_KETTLURK", "SPRITE_KETTLURK") => {
                 Some(Self::KettlurkIntake)
             }
-            ("MnR08C00R00", "MN_ANCIENT_MIRE_VERGLOOM", "SPRITE_VERGLOOM") => Some(Self::Vergloom),
+            ("MnStillrootGrove", "MN_ANCIENT_MIRE_VERGLOOM", "SPRITE_VERGLOOM") => {
+                Some(Self::Vergloom)
+            }
             ("MnBoundaryIntake", "MN_VERDIGRIM_INTAKE", "SPRITE_VERDIGRIM") => Some(Self::Verdigrim),
             _ => None,
         }

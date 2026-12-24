@@ -44,6 +44,17 @@ export function spatialIndex(views, rooms, geometry) {
         {id:r.id+':door:'+i,dynamic:d.dynamic,targetWarp:d.targetWarp,...(d.dynamic?{declared:d.toMap}:{})});
     });
   }
+  // Scripted paths have separate interaction tiles and landings. Preserve the
+  // trigger and its condition in both room indexes without adding a floor warp.
+  for (const view of views) for (const path of view.exits) {
+    if (!path.script) continue;
+    const {room,script,x,y,toRoom,toX,toY,requires}=path;
+    assert.equal(sections.get(room)?.view,view.id,'Invalid script origin '+script);
+    assert.equal(sections.get(toRoom)?.view,path.to,'Invalid script destination '+script);
+    assert.ok(byId.get(room).triggers.some(t=>t.script===script && t.x===x && t.y===y),
+      'Missing trail trigger '+script);
+    connect(room,'script',x,y,toRoom,toX,toY,{script,requires});
+  }
   return {sections,entries,exits};
 }
 
@@ -126,9 +137,11 @@ export function crossings(route, index, rooms, geometry, posts, state, mouths=fa
       for(const [x,y] of actor.sight) add(sight,pos(x+s.x,y+s.y),p.id);
     }
     for(const e of index.entries.get(s.map)) {
+      if (e.kind==='script') continue;
       if (e.map!==route.id) add(starts,e.map,pos(e.toX,e.toY));
     }
     for(const e of index.exits.get(s.map)) {
+      if (e.kind==='script') continue;
       // A self-target at identical coordinates marks the arrival mat.
       if (e.kind==='warp' && (e.dynamic||e.toRoom!==room.id||e.x!==e.toX||e.y!==e.toY))
         warps.add(pos(e.x,e.y));

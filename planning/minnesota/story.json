@@ -1,6 +1,66 @@
 {
   "schema_version": 1,
   "title": "The Northstar Survey",
+  "stillroot_grove": {
+    "MnDiscoveryR08ClueText": [
+      ["Take the steps to", "the south pines."],
+      ["I hid a big seed", "among the cones."]
+    ],
+    "MN_R08_BIRCH_WALKERText": [
+      ["I cut those steps", "in waist-high ice."]
+    ],
+    "MnStillrootRumorText": [
+      ["A birch walked by.", "Bare feet, too!"],
+      ["I followed it to", "the blue gate up"],
+      ["northeast. Only a", "CHAMPION gets in."]
+    ],
+    "MnStillrootTipText": [
+      ["CHAMPION! See the", "blue gate to the"],
+      ["northeast? Find a", "print past it."],
+      ["Count the toes.", "I counted five!"]
+    ],
+    "MnStillrootThanksText": [
+      ["Five toes! And my", "nephew still says"],
+      ["I saw a snowshoe."]
+    ],
+    "MnStillrootClosedText": [
+      ["STILLROOT GROVE", "Wildlife refuge"],
+      ["Only a LEAGUE", "CHAMPION may pass."],
+      ["Bare tracks lead", "under the gate."]
+    ],
+    "MnStillrootOpenText": [
+      ["STILLROOT GROVE", "Champions' trail"],
+      ["Tracks lead past", "the blue gate."],
+      ["Follow the trail?"]
+    ],
+    "MnAncientTimberText": [
+      ["A fallen birch.", "Five toes dug in"],
+      ["on the far side.", "It stepped over!"]
+    ],
+    "MnAncientFootprintText": [
+      ["One bare print", "in fresh snow."],
+      ["Five long toes.", "Birch seeds, too."]
+    ],
+    "MnAncientMossText": [
+      ["A long braid of", "moss hangs loose."],
+      ["It pulls back as", "you reach for it."]
+    ],
+    "MnAncientRevealedText": [
+      ["Crunch."],
+      ["A birch steps out", "by the pool."],
+      ["VERGLOOM shakes", "snow off one foot."]
+    ],
+    "MnAncientRetreatText": [
+      ["VERGLOOM melts", "into the birches."],
+      ["Leave the grove", "and come back to"],
+      ["try again."]
+    ],
+    "MnAncientCaughtText": [
+      ["The BALL clicks."],
+      ["Two sets of prints", "lead to the pool."],
+      ["Only yours lead", "back to the gate."]
+    ]
+  },
   "trail_shifts": {
     "MN_BEMIDJI_WEST_WARDEN_NORTH": {
       "at": [4, 22],

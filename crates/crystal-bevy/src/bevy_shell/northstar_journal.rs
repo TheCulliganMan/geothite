@@ -1893,10 +1893,30 @@ mod tests {
             assert!(text.contains(remaining));
         }
 
-        let mire = "MnR08C00R00";
-        assert!(!card(mire, &flags).contains("VERGLOOM"));
-        flags.insert("EVENT_MN_ANCIENT_MIRE_TRACKS_READ".into());
-        assert!(card(mire, &flags).contains("VERGLOOM"));
+        let route = "MnR08C00R00";
+        let grove = "MnStillrootGrove";
+        let tracks = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
+        let caught = "EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT";
+        let mut visit = BTreeSet::new();
+        let closed = card(route, &visit);
+        assert!(closed.contains("BIRCH BANK") && closed.contains("WIN THE LEAGUE"));
+        assert!(!closed.contains("VERGLOOM"));
+        visit.insert(tracks.into());
+        assert_eq!(card(route, &visit), closed);
+        visit.insert(caught.into());
+        assert!(card(route, &visit).contains("YOU CAUGHT VERGLOOM"));
+
+        let mut champion = BTreeSet::from(["EVENT_MN_LEAGUE_CHAMPION".to_owned()]);
+        let directions = card(route, &champion);
+        assert!(directions.contains("TRAILHEAD") && directions.contains("STILLROOT GROVE"));
+        assert!(!directions.contains("VERGLOOM"));
+        champion.insert(tracks.into());
+        assert!(current::nearby_trip(&pack, grove, &champion).is_some());
+        assert!(card(grove, &champion).contains("VERGLOOM"));
+        champion.insert(caught.into());
+        assert!(current::nearby_trip(&pack, grove, &champion).is_none());
+        assert!(card(grove, &champion).contains("YOU CAUGHT VERGLOOM"));
+
         let intake = "MnBoundaryIntake";
         assert!(!card(intake, &flags).contains("VERDIGRIM"));
         flags.insert("EVENT_MN_VERDIGRIM_EXPOSED".into());
