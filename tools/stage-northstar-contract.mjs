@@ -3,6 +3,7 @@ export const agentInstructions = `# Northstar world guide
 > Read-only game and route review. No sign-in or game session. GET static JSON relative to this origin. Data includes spoilers.
 
 - [Start here](/guide/v1/index.json) links all chapters and 20 routes. Compare release.source and release.packSha256 on every read.
+- [Story progression](/guide/v1/progression.json) separates the recommended journey, local road closures, optional trips and activity prerequisites. Use the map and script IDs to follow evidence in room events.
 - [Schema, field meanings and examples](/guide/v1/schema.json)
 - [Review queue and report template](/guide/v1/review.json)
 - [Search](/guide/v1/search.json) lists sorted word ranges. Read the page containing a lowercase token such as canoe, then its rooms.
@@ -27,8 +28,14 @@ const appearance=record({visible:{type:'boolean'},reason:string,atlas:string,
 const trade=record({id:string,trader:string,playerGives:string,playerReceives:string,nickname:string});
 const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:string,
   appearance:record({day:appearance,night:appearance}),trade},['id','x','y','guide','appearance']);
+const chapter={type:'integer',minimum:1};
+const category={enum:['main','required','alternate','optional','postgame']};
 const shapes={
   index:{routes:list(record({number:{type:'integer'},url})),chapters:list(record({id:string,url})),search:url,quests:url,review:url,capture:{type:'object'},scope:{type:'object'}},
+  progression:{
+    routes:list(record({number:{type:'integer'},chapter,category,view:string,maps:list(string),from:string,to:string,exits:list(string),gates:list(record({map:string,script:string,direction:string,requires:list(string)}))})),
+    stages:list(record({id:string,chapter,category,title:string,view:string,map:string,script:string,requires:list(string),grants:list(string),evidence:list(record({script:string,at:{type:'integer'},flag:string,action:string}))})),
+  },
   map:{id:string,width:{type:'integer'},height:{type:'integer'},rooms:list(record({id:string,url,grid:url})),renders:{type:'object'},guide:string},
   room:{id:string,view:string,map:url,grid:url,parts:{type:'object',additionalProperties:list(page)}},
   grid:{id:string,origin:xy,rows:list({type:'string',pattern:'^(?:[0-9a-f]{4})+$'}),legend:{type:'object'}},
@@ -58,12 +65,13 @@ export const contract={
     record({kind:{const:'schema'}})
   ],
   'x-resources':{
-    start:'/guide/v1/index.json',map:'/guide/v1/maps/{slug}.json',room:'/guide/v1/rooms/{room}.json',
+    start:'/guide/v1/index.json',progression:'/guide/v1/progression.json',map:'/guide/v1/maps/{slug}.json',room:'/guide/v1/rooms/{room}.json',
     grid:'/guide/v1/grid/{room}.json',trainer:'/guide/v1/trainers/{trainer}.json',chapter:'/guide/v1/chapters/{number}.json',
     catalogs:['maps','rooms','trainers','search','quests'].map(k=>'/guide/v1/'+k+'.json'),
     roomCollections:['npcs','dialogue','events','triggers','encounters','entries','exits']
   },
   'x-evidence':{
+    progression:'Follow index.progression for the Journal itinerary. A route category describes its role in the journey. Gates apply only to the listed directions. Stage requires and grants are local flag checks and effects. A legacy.anyOf match replaces only the named checks. Resolve evidence by map, script and at in room events.',
     trades:'Search for trader or either species. A trader NPC and its Pokemon trade step share the trade ID. The player hands over playerGives and gets playerReceives. The Guide cannot see whether the save has used the offer.',
     actors:'Each renders[period].actors URL is a transparent overlay matching terrain dimensions. NPC and trainer appearance[period] gives native visibility, facing, view coordinates and bounds [left,top,width,height] in pixels. Frames by direction are atlas crops in the same format. Hidden previews are inspector-only. Static directions have one crop. Timed opponent entrance uses entrance.url and cell, then the regular portrait for withdrawal and result. Clip x arrays to width at tickMs per sample.',
     identity:'Require api 1 and equal release objects. Each URL is relative to the site origin. Follow the listed page URLs OR the first page and next to null. Ranges are inclusive ASCII order. Use IDs for joins, not page numbers.',

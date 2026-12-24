@@ -1,0 +1,307 @@
+// Chapter order follows the Journal. A road's role describes that itinerary,
+// never permission to cross it. Check flags on the particular activity instead.
+import assert from 'node:assert/strict';
+import { legs } from '../web-client/explorer/guide.js';
+
+const detours = {
+  15: [7, 'brainerd', 'detroit-lakes', 'optional'],
+  16: [7, 'detroit-lakes-approach', 'moorhead', 'optional'],
+  17: [8, 'bemidji-northwoods', 'international-falls', 'optional'],
+  18: [7, 'brainerd', 'mille-lacs', 'optional'],
+  19: [7, 'room-mnr19detroitgate', 'lake-itasca', 'alternate'],
+  20: [9, 'rainy-river-icefields', 'boundary-waters', 'optional'],
+};
+const notes = {
+  1: 'Meet Josie, visit the farm and return for the field test.',
+  5: 'Enter through the State Fair from St. Paul or directly from Minneapolis. The prize is optional.',
+  9: 'Meet the foreman in the Route 9 cave. Bring the meter to the survey depot.',
+  10: 'Send the lighthouse signal at the harbor workshop.',
+  11: 'Return to Duluth for badge 8 after the intake. Ely Shore Pass also connects this road to Ely.',
+  12: 'Follow the cedar approach from Grand Marais to the survey shelter.',
+  13: 'The League registrar checks eligibility inside the lobby. Ely Shore Pass also reaches Ely.',
+  14: 'Read the bridge gauge at Lake Itasca and return to Bemidji. Route 19 is another approach.',
+  19: 'The Detroit gatehouse connects this approach to the headwaters.',
+  20: 'Travel west to Rainy River first. Only the border circuit checks for a qualifying eastbound arrival.',
+};
+
+function routeOrder(number, view) {
+  const i = legs.findIndex(leg => leg.includes(view));
+  if (i < 0) return detours[number];
+  const at = legs[i].indexOf(view);
+  return [i+1, legs[i][at-1], legs[i][at+1], 'main'];
+}
+
+const badgeFlags = ['ZEPHYR', 'HIVE', 'PLAIN', 'FOG', 'STORM', 'MINERAL', 'GLACIER', 'RISING']
+  .map(name => 'ENGINE_' + name + 'BADGE');
+const flagId = name => /^(EVENT_|ENGINE_)/.test(name) ? name : 'EVENT_MN_' + name;
+
+// A false result denies the action. A true result can bypass that particular
+// check on a returning save. Read the branch, not other flags in its hint text.
+function branchFlags(steps, condition, target) {
+  return steps.filter(s => s.condition === condition && s.target === target).map(s => {
+    assert.ok(s.predicate?.flag, 'Missing guard predicate for ' + target);
+    return s.predicate.flag;
+  });
+}
+
+function crossing(room, number) {
+  const script = 'MnRescueEast' + number;
+  const tiles = room.triggers.filter(t => t.kind === 'walk over' && t.script === script).map(t => [t.x, t.y]);
+  if (!tiles.length) return [];
+  const steps = room.scripts[script], open = script + 'Open';
+  assert.ok(steps.some(s => s.condition === 'does not equal RIGHT' && s.target === open),
+    'Changed crossing direction ' + script);
+  const [first, ...anyOf] = branchFlags(steps, 'true / yes', open);
+  assert.ok(first, 'No clearance condition ' + script);
+  return [{map:room.id, script, direction:'east', tiles, requires:[first], legacy:{anyOf, replaces:[first]}}];
+}
+
+// Publish only authored prerequisites, not every conditional in a conversation.
+// Repeat dialogue, reminders and optional shortcuts often read unrelated flags.
+export function storyRoute(world, spatial, practice) {
+  const rooms = new Map(world.maps.map(room => [room.id, room]));
+  if (!rooms.has('MnWinona')) return;
+
+  const routes = Array.from({length:20}, (_, i) => {
+    const number = i + 1, view = 'route-' + number;
+    const [chapter, from, to, category] = routeOrder(number, view);
+    const maps = world.maps.filter(room => room.view === view).map(room => room.id);
+    assert.ok(maps.length, 'Missing road ' + view);
+    const gates = maps.flatMap(map => crossing(rooms.get(map), number));
+    const exits = new Set();
+    for (const map of maps) {
+      for (const edge of spatial.exits.get(map)) {
+        if (!edge.dynamic && edge.toMap && edge.toMap !== view) exits.add(edge.toMap);
+      }
+    }
+    for (const end of [from, to]) assert.ok(exits.has(end), 'No exit from ' + view + ' to ' + end);
+    return {number, view, maps, chapter, category, from, to, exits:[...exits].sort(), gates, note:notes[number]};
+  });
+
+  const stages = [];
+  function stage(chapter, id, title, map, script, grants, requires = [], details = {}) {
+    const {category = 'required', via = [], ...extra} = details;
+    const room = rooms.get(map);
+    const labels = [script, ...via, ...(extra.choices ?? [])];
+    for (const label of labels) assert.ok(room?.scripts[label], 'Missing story script ' + map + '/' + label);
+    for (const item of extra.items ?? []) {
+      assert.ok(room.scripts[script].some(s => s.kind === 'item gate' && s.item === item), 'Missing item check ' + script);
+    }
+    const evidence = [];
+    function locate(flag, action) {
+      for (const label of labels) {
+        const step = room.scripts[label].find(s => s.flag === flag && s.action === action);
+        if (step) {
+          evidence.push({script:label, at:step.at, flag, action});
+          return;
+        }
+      }
+      assert.fail([map, script, 'no longer', action, flag].join(' '));
+    }
+    requires = requires.map(flagId);
+    grants = [grants].flat().map(flagId);
+    for (const flag of requires) locate(flag, 'requires/checks');
+    for (const flag of grants) locate(flag, 'sets');
+    for (const flag of extra.legacy?.anyOf ?? []) locate(flag, 'requires/checks');
+    stages.push({id, chapter, category, title, map, view:room.view, script, requires, grants, evidence, ...extra});
+  }
+
+  function badge(n, town) {
+    const map = 'Mn' + town + 'Gym', script = map + 'Leader';
+    const scripts = rooms.get(map).scripts;
+    const court = 'GYM_' + n + '_COURT_OPEN';
+    const prior = n === 1 ? ['DELIVERED_ROCHESTER_PARCEL', 'JOSIE_BLUFF_WON'] : [badgeFlags[n-2]];
+    const prefix = 'MnRescue' + n, ready = prefix + 'Ready';
+    const via = n === 4 ? ['MnCapitolWon'] : [];
+    let legacy, current = [];
+    if (scripts[script].some(s => s.branch === 'call' && s.target === ready)) {
+      via.push(ready, prefix + 'Court');
+      current = branchFlags(scripts[ready], 'false / no', prefix + 'Hold');
+      const anyOf = branchFlags(scripts[ready], 'true / yes', prefix + 'Court');
+      assert.ok(current.length, 'Missing rescue guard ' + ready);
+      if (anyOf.length) legacy = {anyOf, replaces:current};
+    }
+    const qualification = map + 'V2Qualify';
+    assert.ok(scripts[qualification], 'Missing gym court check ' + qualification);
+    stage(n, 'badge-' + n, 'Badge ' + n + ' at ' + town.replace(/([a-z])([A-Z])/g, '$1 $2'),
+      map, script, [badgeFlags[n-1], 'GYM_' + n + '_DEFEATED'], [...prior, court, ...current],
+      {via, legacy, qualification});
+  }
+
+  stage(1, 'home', 'Talk to Mom before leaving Winona', 'MnWinonaHome1F', 'MnOverhaulMomTalk', 'HOME_INTRO');
+  stage(1, 'starter', 'Choose a partner at the Field Station', 'MnWinonaFieldStation', 'MN_W_CHIKORITA',
+    ['STARTER_RECEIVED', 'R01_PARCEL_RECEIVED'], ['HOME_INTRO'],
+    {via:['MnWFollowup'], choices:['MN_W_CHIKORITA', 'MN_W_CYNDAQUIL', 'MN_W_TOTODILE']});
+  stage(1, 'first-reed', 'Meet Reed at the Field Station. A loss still counts as meeting him.',
+    'MnWinonaFieldStation', 'MnNSEReedEncounter', 'REED_FIRST_MET', [], {automatic:true});
+  stage(1, 'warden', 'Leave Winona for Route 1', 'MnWinona', 'MnWTrailWardenNorth',
+    [], ['STARTER_RECEIVED'], {via:['MnWTrailWardenSouth']});
+  stage(1, 'trail', 'Meet Josie on Route 1', 'MnR01C00R00', 'MN_FRIEND_TRAIL', 'JOSIE_MET', [],
+    {via:['MnJosieTrailPlan']});
+  stage(1, 'farm', 'Find Nelson in the farmhouse', 'MnR01Farmhouse', 'MN_FRIEND_NELSON',
+    'JOSIE_FARM_VISIT', ['JOSIE_MET'], {via:['MnJosieNelsonActors']});
+  stage(1, 'field-test', 'Win two practice battles and challenge Josie', 'MnR01C00R00', 'MN_FRIEND_BLUFF',
+    'JOSIE_BLUFF_WON', ['JOSIE_FARM_VISIT'], {via:['MnJosieFarmActors', 'MnJosieFarmVictory'],
+      practice:practice && {any:practice.any, of:practice.of}});
+  stage(1, 'parcel', 'Deliver the parcel to Ivy', 'MnRochesterPokecenter1F', 'MN_ROCHESTER_RECIPIENT',
+    'DELIVERED_ROCHESTER_PARCEL', ['STARTER_RECEIVED', 'R01_PARCEL_RECEIVED'], {via:['MnLifeCut']});
+  stage(1, 'clinic-reed', 'Accept Reed’s challenge at the Rochester clinic',
+    'MnRochesterPokecenter1F', 'MN_ARC_RC_REED', 'REED_ROCHESTER_DEFEATED',
+    ['DELIVERED_ROCHESTER_PARCEL'], {category:'optional', via:['MnArcRCBattle']});
+  badge(1, 'Rochester');
+  stage(2, 'prairie', 'Challenge Josie on Route 2', 'MnR02C00R00', 'MN_FRIEND_PRAIRIE',
+    'JOSIE_PRAIRIE_WON', ['JOSIE_BLUFF_WON', 'GYM_1_DEFEATED'],
+    {category:'optional', via:['MnJosiePrairieActors', 'MnJosiePrairieVictory']});
+  stage(2, 'notebook', 'Collect a sample for the ink comparison', 'MnMankato', 'MN_MANKATO_NOTEBOOK',
+    'PRAIRIE_NOTEBOOK', [], {category:'optional'});
+  badge(2, 'Mankato');
+
+  stage(3, 'recruitment', 'See Reed join Team Ice at Rail Dispatch', 'MnMinneapolisDispatchOffice',
+    'MnNICEJoin', 'REED_JOINED_ICE', [], {automatic:true, via:['MnNICEJoinRight']});
+  stage(3, 'cargo', 'Cut the cargo feed', 'MnIceCargoBasement', 'MnNICEBreaker', 'ICE_CARGO_FEED_OFF');
+  stage(3, 'card', 'Ask Ada for the Card Key', 'MnIceRecords', 'MN_ICE_HQ_ADA', 'ICE_HQ_CARD_RECEIVED');
+  for (const door of ['RETURN', 'OPERATIONS']) {
+    stage(3, 'door-' + door.toLowerCase(), 'Open the ' + door + ' shutter', 'MnIceOperations', 'MnIceHQDoor' + door,
+      'ICE_HQ_DOOR_' + door, ['ICE_HQ_CARD_RECEIVED'], {items:['CARD_KEY'], category:'alternate'});
+  }
+  stage(3, 'relay', 'Challenge Reed at the relay', 'MnIceRelayFloor', 'MN_NICE_RELAY_REED', 'REED_RELAY_DEFEATED');
+  stage(3, 'holding', 'Cut power to the cell', 'MnIceRelayFloor', 'MnNICEHolding',
+    'ICE_HOLDING_POWER_OFF', ['REED_RELAY_DEFEATED', 'ICE_CARGO_FEED_OFF']);
+  const office = 'MnMinneapolisDispatchOffice';
+  stage(3, 'enforcer', 'Defeat the Dispatch enforcer', office, 'MN_ICE_ENFORCER', 'ICE_ENFORCER_DEFEATED', [badgeFlags[1]]);
+  stage(3, 'rescue', 'Free Ellis and take the sketch', office, 'MnMPCellLatch',
+    ['ICE_CAPTIVE_RESCUED', 'DISPATCH_NOTE'], ['ICE_HOLDING_POWER_OFF', 'ICE_ENFORCER_DEFEATED']);
+  badge(3, 'Minneapolis');
+
+  const station = 'MnStPaulUnionDepot';
+  stage(4, 'courier', 'Show the sketch to the Union Depot courier', station, 'MN_ST_PAUL_DEPOT_COURIER',
+    'COURIER_DEFEATED', ['DISPATCH_NOTE']);
+  stage(4, 'reed', 'Challenge Reed at Union Depot', station, 'MN_ARC_SP_REED',
+    'REED_STPAUL_DEFEATED', ['COURIER_DEFEATED'], {via:['MnArcSPBattle']});
+  stage(4, 'manifest', 'Get the flood date from Mina', station, 'MN_NSTP_MINA',
+    'DEEP_BORE_MANIFEST_READ', ['COURIER_DEFEATED', 'REED_STPAUL_DEFEATED'],
+    {via:['MnSurveyMinaReturn', 'MnFlowMinaOfferDate']});
+  badge(4, 'StPaul');
+  stage(5, 'fair', 'Collect three State Fair stamps for the prize', 'MnStateFairgrounds', 'MnFairPrizeClerk',
+    'FAIR_PRIZE_CLAIMED', ['FAIR_BARN_STAMP', 'FAIR_DAIRY_STAMP', 'FAIR_MIDWAY_STAMP'], {category:'optional'});
+  stage(5, 'sera', 'Meet Sera outside the station', 'MnStCloud', 'MN_ARC_SC_SERA',
+    'REED_WORKER_RELEASED', ['REED_STPAUL_DEFEATED'], {via:['MnArcSCScene']});
+  badge(5, 'StCloud');
+  badge(6, 'Brainerd');
+
+  stage(7, 'ranger', 'Ask the Brainerd ranger for the lake date', 'MnBrainerd', 'MN_BRAINERD_RANGER',
+    'BRAINERD_REPORT', [badgeFlags[5]], {category:'optional'});
+  stage(7, 'itasca', 'Read the bridge gauge or ask a witness at Lake Itasca', 'MnLakeItasca', 'MN_ITASCA_MARKER',
+    'HEADWATERS_READING', [], {via:['MnFlowItascaCopy'],
+      choices:['MN_ITASCA_MARKER', 'MN_ITASCA_OBSERVER', 'MN_ITASCA_TRAIL_WALKER']});
+  stage(7, 'proof', 'Compare reports with the Bemidji field officer', 'MnBemidji', 'MN_BEMIDJI_OFFICER',
+    'SURVEY_PROVEN', ['HEADWATERS_READING'], {via:['MnSurveyProof']});
+  const witnesses = ['ICE_CAPTIVE_RESCUED', 'DISPATCH_NOTE', 'COURIER_DEFEATED', 'REED_STPAUL_DEFEATED',
+    'DEEP_BORE_MANIFEST_READ', 'REED_WORKER_RELEASED'];
+  stage(7, 'report', 'Get the signed headwaters report', 'MnBemidji', 'MnSurveyWitnesses',
+    'HEADWATERS_REPORT', ['SURVEY_PROVEN', ...witnesses], {via:['MN_BEMIDJI_OFFICER']});
+  for (const [id, map, script] of [['mina', station, 'MnSurveyMinaSigns'], ['sera', 'MnStCloud', 'MnSurveySeraSigns']]) {
+    stage(7, 'report-' + id, 'Finish a pending report with the last witness', map, script,
+      'HEADWATERS_REPORT', ['SURVEY_PROVEN', ...witnesses], {category:'alternate'});
+  }
+  badge(7, 'Bemidji');
+
+  stage(8, 'foreman', 'Challenge the foreman inside the Route 9 cave', 'MnR09Cave1F', 'MN_R09_DEPOT_FOREMAN',
+    'DEPOT_FOREMAN_DEFEATED', [badgeFlags[6], 'HEADWATERS_REPORT']);
+  stage(8, 'mine', 'Enter the mine from the cave', 'MnR09Cave1F', 'MnNDrillPublicTiles',
+    [], ['DEPOT_FOREMAN_DEFEATED']);
+  stage(8, 'haul', 'Release haulage pressure', 'MnIronHaulage', 'MnIronPressureHAUL', 'IRON_HAUL_PRESSURE_OFF');
+  stage(8, 'vent', 'Release ventilation pressure', 'MnIronVentilation', 'MnIronPressureVENT', 'IRON_VENT_PRESSURE_OFF');
+  stage(8, 'sump', 'Pass through the sump', 'MnIronSump', 'MnIronSumpGate',
+    [], ['IRON_HAUL_PRESSURE_OFF', 'IRON_VENT_PRESSURE_OFF']);
+  stage(8, 'feed', 'Isolate the drill feed', 'MnIronPumpGallery', 'MnNDrillGalleryFeed', 'DRILL_FEED_ISOLATED');
+  const core = 'MnIronDrillCore';
+  stage(8, 'drill-test', 'Witness the drill test', core, 'MnNDrillWitness', 'DRILL_TEST_WITNESSED');
+  stage(8, 'mine-reed', 'Challenge Reed at the drill', core, 'MN_NDRILL_REED', 'REED_MINE_DEFEATED');
+  stage(8, 'drill', 'Stop the drill', core, 'MnNDrillStop',
+    'DRILL_STOPPED', ['DRILL_FEED_ISOLATED', 'REED_MINE_DEFEATED', 'DRILL_TEST_WITNESSED']);
+  stage(8, 'meter', 'Recover the meter from Finn', core, 'MN_NDRILL_FINN',
+    'MINE_INSTRUMENT_RECOVERED', ['DRILL_STOPPED']);
+  stage(8, 'depot', 'Bring the meter to the Grand Rapids survey depot', 'MnGrandRapidsSurveyDepot',
+    'MN_DEPOT_RECIPIENT', 'DEPOT_CLEARED', ['DEPOT_FOREMAN_DEFEATED', 'MINE_INSTRUMENT_RECOVERED']);
+  stage(8, 'signal', 'Send the lighthouse signal from Duluth', 'MnDuluthHarborWorkshop', 'MN_HARBOR_RECEIVER',
+    'LIGHTHOUSE_SIGNAL', ['DEPOT_CLEARED']);
+  const shelter = 'MnBoundaryWatersSurveyShelter';
+  stage(8, 'chief', 'Challenge Hale at the survey shelter', shelter, 'MN_SURVEY_CHIEF',
+    'SURVEY_CHIEF_DEFEATED', ['LIGHTHOUSE_SIGNAL']);
+  stage(8, 'link', 'Hear the rescue call after Hale. Use the receiver if the call is still pending.',
+    shelter, 'MN_SURVEY_CHIEF', 'ARC_LINK_SENT', ['SURVEY_CHIEF_DEFEATED'],
+    {via:['MnBoundarySurveyChiefAfter', 'MnShelterBoat', 'MN_BOUNDARY_SURVEY_RECEIVER']});
+  stage(8, 'hatch', 'Take the hatch down to the intake', shelter, 'MnArcShelterHatch', [], ['ARC_LINK_SENT']);
+  const intake = 'MnBoundaryIntake';
+  stage(8, 'landing', 'Enter the intake from the shelter', intake, 'MnArcIntakeEntry',
+    'VERDIGRIM_COUNTER_CURRENT', [], {via:['MnVerdigrimExposure']});
+  stage(8, 'intake-reed', 'Challenge Reed at the intake', intake, 'MN_ARC_INTAKE_REED',
+    'REED_BOUNDARY_DEFEATED', ['ARC_LINK_SENT'], {via:['MnArcFinalBattle']});
+  const controls = ['VERDIGRIM_COUNTER_CURRENT', 'REED_BOUNDARY_DEFEATED'];
+  stage(8, 'drive', 'Stop the intake drill', intake, 'MnArcIntakeStop',
+    'VERDIGRIM_DRILL_STOPPED', [...controls, 'ARC_LINK_SENT']);
+  stage(8, 'outlet', 'Close the outlet', intake, 'MnVerdigrimOutlet',
+    'VERDIGRIM_OUTLET_CLOSED', [...controls, 'VERDIGRIM_DRILL_STOPPED']);
+  stage(8, 'intake', 'Open the clean bypass', intake, 'MnVerdigrimBypass',
+    'SURVEY_RESTORED', [...controls, 'VERDIGRIM_DRILL_STOPPED', 'VERDIGRIM_OUTLET_CLOSED']);
+  badge(8, 'Duluth');
+
+  stage(9, 'league', 'Register in Ely', 'MnLeagueLobby', 'MnElyRegister',
+    'LEAGUE_RUN_ACTIVE', [...badgeFlags, 'SURVEY_RESTORED']);
+  for (const [run, suffix] of ['Room1', 'Room2', 'Room3', 'Room4', 'Champion'].entries()) {
+    const map = 'MnLeague' + suffix;
+    stage(9, 'league-' + (run+1), 'League battle ' + (run+1), map, map + 'Challenge',
+      [], ['LEAGUE_RUN_ACTIVE'], {run});
+  }
+  stage(9, 'champion', 'Record the title in the Hall of Fame', 'MnLeagueHallOfFame', 'MnElyRecordVictory',
+    'LEAGUE_CHAMPION', ['LEAGUE_RUN_ACTIVE'], {run:5});
+
+  const optional = {category:'optional'};
+  for (const [chapter, city, photo, previous, badge] of [
+    [6, 'Brainerd', 'Lake', 'PRAIRIE', 4],
+    [8, 'Duluth', 'Harbor', 'LAKE', 7],
+    [9, 'Ely', 'League', 'HARBOR', 8],
+    [10, 'Winona', 'Home', 'LEAGUE', null],
+  ]) {
+    const name = photo.toUpperCase();
+    stage(chapter, 'josie-' + photo.toLowerCase(), 'Meet Josie in ' + city, 'Mn' + city,
+      'MN_FRIEND_' + (badge ? name : 'WINONA'), 'JOSIE_' + name + '_WON',
+      ['JOSIE_' + previous + '_WON', badge ? 'GYM_' + badge + '_DEFEATED' : 'LEAGUE_CHAMPION'],
+      {category:badge ? 'optional' : 'postgame', via:['MnJosie' + photo + 'Actors', 'MnJosie' + photo + 'Victory']});
+  }
+  stage(7, 'observations', 'Report three Route 19 observations', 'MnDetroitLakesRangerCabin', 'MN_DETROIT_LAKE_RANGER',
+    'LAKE_OBSERVATIONS_REWARDED', [badgeFlags[5], 'LAKE_OBSERVATION_01', 'LAKE_OBSERVATION_02', 'LAKE_OBSERVATION_03'], optional);
+  stage(7, 'levee', 'Report three Route 16 wins in Moorhead', 'MnMoorhead', 'MN_MOORHEAD_LEVEE_HELPER',
+    'PRAIRIE_CIRCUIT_REWARDED', ['R16_TRAINER_01', 'R16_TRAINER_04', 'R16_TRAINER_09'], optional);
+  stage(7, 'shore', 'Report three sightings on Route 18', 'MnR18C00R00', 'MN_R18_DOCK_RANGER',
+    'SHORE_WATCH_REWARDED', [badgeFlags[5], 'SHORE_WATCH_01', 'SHORE_WATCH_02', 'SHORE_WATCH_03'], optional);
+  stage(7, 'derby', 'Enter the Mille Lacs derby', 'MnMilleLacs', 'MnLakeJudge', 'LAKE_DERBY', [], optional);
+  const falls = 'MnInternationalFallsPokecenter1F';
+  stage(8, 'border', 'Register with the International Falls ranger', falls, 'MN_FALLS_RANGER',
+    'BORDER_REPORT', [badgeFlags[6]], {...optional, via:['MnFallsRegister']});
+  const start = rooms.get('MnR20C00R00').scripts.MnVoyageursStartLane;
+  if (start) {
+    stage(9, 'crossing', 'Enter Route 20 eastbound from Rainy River', 'MnR20C00R00', 'MnVoyageursStartLane',
+      'FALLS_VOYAGEURS_STARTED', ['BORDER_REPORT'], optional);
+  }
+  stage(9, 'arrival', 'Arrive eastbound at Boundary Waters from Route 20', 'MnBoundaryWaters', 'MnFallsArrivalQualify',
+    'FALLS_VOYAGEURS_ARRIVAL', [...badgeFlags, 'BORDER_REPORT', 'LIGHTHOUSE_SIGNAL', ...(start ? ['FALLS_VOYAGEURS_STARTED'] : [])],
+    {...optional, via:start ? ['MnVoyageursFinish'] : []});
+  stage(9, 'border-return', 'Return to the ranger in International Falls', falls, 'MN_FALLS_RANGER',
+    'BORDER_CIRCUIT_REWARDED', [badgeFlags[6], 'BORDER_REPORT', 'FALLS_VOYAGEURS_ARRIVAL'], optional);
+  stage(10, 'supper', 'Go home for supper', 'MnWinonaHome1F', 'MnWinonaSupper',
+    'WINONA_CHAMPION_SUPPER', ['LEAGUE_CHAMPION'], {category:'postgame'});
+  stage(10, 'rematch', 'Meet Reed again at St. Cloud Station', 'MnStCloudStation', 'MN_ARC_AFTERMATH_REED',
+    'REED_CHAMPION_DEFEATED', ['LEAGUE_CHAMPION'], {category:'postgame'});
+
+  return {
+    kind:'progression',
+    scope:{
+      chapter:'Recommended order only. Stages 1–8 lead to badges, 9 to Ely and 10 marks postgame activities. Optional menu groups have separate IDs.',
+      routes:'Main marks the recommended road. Other approaches and return trips are possible. Exits show local connections. Gates apply only at the listed view tiles in the indicated direction.',
+      stages:'Each activity lists local flag prerequisites and effects. Read evidence in the named room for choices, repeated visits and other conditions. Run is the number of completed League battles.',
+    },
+    routes, stages,
+  };
+}

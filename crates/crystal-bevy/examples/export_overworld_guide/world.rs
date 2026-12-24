@@ -294,7 +294,12 @@ pub(super) fn export(data: &GameDataSet, manifest: &Value, output: &Path) -> Res
             if let Some(target) = c.resolved_target_script.as_ref().or(c.target_label.as_ref()) {
                 let conditional=c.command.starts_with("if");
                 let branch=if conditional { "conditional" } else if c.command.contains("call") { "call" } else { "transfer" };
-                let predicate = if conditional {
+                // A subroutine may return its own result. The badge check
+                // before the call does not describe the returned value.
+                let after_call = c.command_index.checked_sub(1)
+                    .and_then(|i| room.scripts.get(&c.source_script)?.get(i))
+                    .is_some_and(|op| op["command"] == "scall");
+                let predicate = if conditional && !after_call {
                     scripts.get(&c.source_script).into_iter().flatten().filter(|event|
                         event["at"].as_u64().is_some_and(|at|at<c.command_index as u64)
                         && (matches!(event["kind"].as_str(),Some("item gate"|"choice"|"reward"|"Pokemon gift"|"Pokemon trade"|"runtime event"))

@@ -6,7 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { guideHref, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
 import { caveDetour, crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
 import { agentInstructions, contract } from './stage-northstar-contract.mjs';
-
+import { storyRoute } from './northstar-story-route.mjs';
 import { availability, compareMilestones, journeyState, leagueFights, levelBand } from './stage-northstar-progress.mjs';
 import { clinicService, repeatedRooms, roomSample } from './stage-northstar-rooms.mjs';
 
@@ -133,18 +133,33 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const search=new Map(), dependencies=new Map(), dialogue=new Map(), actorStyles=new Map();
   const interiors=[], leagueByMap=new Map();
   const chapterOf=id=>groups.flatMap((g,i)=>g.ids.includes(id)?[i+1]:[]);
+  const first=world.maps.find(r=>r.objects.some(o=>o.script===native.practice.actor));
+  const practice=practiceProof(native.practice,first,trainers.posts.filter(p=>p.role==='practice'),world.flags);
+  const story=storyRoute(world,spatial,practice);
+  const roads=new Map(story?.routes.map(road=>[road.view,road]));
+  const storyUrl=story && put(base+'progression.json',story);
+  // A location can serve more than one activity. Use its earliest main stop
+  // for badge estimates, keeping optional return visits separate.
+  const stops=new Map();
+  for(const step of story?[...story.routes,...story.stages]:[]) {
+    if(step.category!=='required' && step.category!=='main') continue;
+    for(const id of step.number?[step.from,step.view,step.to]:[step.view]) {
+      stops.set(id,Math.min(stops.get(id)??Infinity,step.chapter));
+    }
+  }
   const stateFor=v=>{
     const leader=postsByMap.get(v.id)?.find(p=>p.role==='leader');
     if(leader) return journeyState(Number(leader.id.split('_').at(-1))-1);
+    const road=roads.get(v.id);
+    if(road) return journeyState(road.chapter-1);
+    if(stops.has(v.id)) return journeyState(stops.get(v.id)-1);
     const index=legs.findIndex(leg=>leg.includes(v.id));
     const n=index<0?Math.min(8,(chapterOf(v.id)[0]||1)-1):index;
-    return journeyState(v.route>=14?[6,6,6,7,6,6,8][v.route-14]:n);
+    return journeyState(n);
   };
   const postsByMap=new Map(), reviewByMap=new Map();
   const coverage={...world.coverage,views:maps.length,routes:0,trainers:0,wildTables:0,scriptedBattles:0,
     conditionalBranches:0,unknownPredicates:0,dynamicDoors:0,crossings:0};
-  const first=world.maps.find(r=>r.objects.some(o=>o.script===native.practice.actor));
-  const practice=practiceProof(native.practice,first,trainers.posts.filter(p=>p.role==='practice'),world.flags);
   const storyKey=(room,label)=>room+':script:'+label;
   function index(room,...aliases) {
     for(const text of aliases.filter(v=>typeof v==='string'&&v)) {
@@ -273,6 +288,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   assert.equal(timeline.length,maps.length,'Incomplete chapters');
   for (const id of timeline) {
     const v=byId.get(id),posts=postsByMap.get(id)||[],members=reviewByMap.get(id);
+    const road=roads.get(id);
     const state=stateFor(v), league=leagueByMap.get(id);
 
     const eligible=posts.filter(p=>['field','gym-challenge'].includes(availability(p,rooms.get(p.section),state).status));
@@ -327,13 +343,14 @@ export function buildAgentGuide(manifest,world,trainers,native) {
         if(!p.shortest) notes.push('No static crossing from '+p.from+' to '+p.to+'. Check movement modes, gates and actors.');
         else if(!p.bypass && p.detour?.count!==0) notes.push('No all-sight bypass from '+p.from+' to '+p.to+' in this snapshot. Check moving actors and alternate doors.');
       }
-      if(v.route) routes.push({...summary,number:v.route,chapters:chapterOf(id),paths});
+      if(v.route) routes.push({...summary,number:v.route,chapters:chapterOf(id),category:road?.category,paths});
     }
     if(v.generatedRoom && !members.some(r=>r.actors||r.dialogue)) notes.push('No actors or dialogue. Check this room’s purpose, landmarks and return path.');
     if(notes.length) risk.push({id,notes,url:summary.url});
     const nearby=neighbors.filter(n=>!roomViews.has(n.id));
+    const optional=road?road.category!=='main':!stops.has(id)&&Boolean(groups[chapterOf(id)[0]-1]?.optional);
     const review={kind:'map',...summary,subtitle,route:v.route,chapters:chapterOf(id),width,height,landmarks,capture,
-      firstVisit:{badges:state.badges,excluded,optional:groups[chapterOf(id)[0]-1]?.optional||false,
+      gates:road?.gates,firstVisit:{badges:state.badges,excluded,optional,
         scope:'On foot from the specified arrival. Fresh local defeat flags, single-ready party, fixed actors. No global access assertion.'},
       league,inventory:levelBand(posts),note:v.note,rooms:members,renders,nearby,places:v.exits,walking,notes,
       practice:v.id===first.view?practice:undefined,
@@ -344,8 +361,11 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const milestones=[];
   const chapters=groups.map((group,i)=>{
     const id=String(i+1),cards=group.ids.map(k=>summaries.get(k));
-    const order=(legs[i]||[]).filter(k=>byId.get(k)?.route||k==='fairgrounds');
+    // A return over the same road does not award another set of first wins.
+    const order=unique(legs[i]||[]).filter(k=>k==='fairgrounds' ||
+      (byId.get(k)?.route && legs.findIndex(leg=>leg.includes(k))===i));
     const leader=trainers.posts.find(p=>p.id==='MN_GYM_'+id);
+    const badge=story?.stages.find(s=>s.id==='badge-'+id);
     if(leader) order.push(leader.view);
     if(i===8) for(const [view] of [...leagueByMap].sort((a,b)=>a[1][0].run-b[1][0].run)) order.push(view);
     const timeline=order.map(k=>summaries.get(k)).filter(Boolean);
@@ -353,7 +373,9 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const url=put(path('chapters',id),{id,kind:'chapter',name:group.label,locations:cards,
       itinerary:timeline.map(c=>c.id),badgeCount:i<9?i:null,optional:Boolean(group.optional),
       objective:leader?{trainer:leader.id,script:leader.object,
-        checks:rooms.get(leader.section).scripts[leader.object].filter(s=>s.action==='requires/checks').map(s=>({flag:s.flag,at:s.at})),
+        checks:badge?badge.evidence.filter(s=>badge.requires.includes(s.flag)):
+          rooms.get(leader.section).scripts[leader.object].filter(s=>s.action==='requires/checks').map(s=>({flag:s.flag,at:s.at})),
+        legacy:badge?.legacy,qualification:badge?.qualification,
         practice:i===0?{any:practice.any,of:practice.of,then:practice.actor,victory:practice.victory}:undefined}:undefined,
       changes:compareMilestones(timeline)});
     return {id,name:group.label,url,maps:cards.length};
@@ -390,7 +412,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     template:{release,severity:'',map:'',room:'',npc:'',script:'',trainer:'',at:null,coordinates:[],reproduction:'',
       observed:'',basis:'',uncertainty:'',impact:'',proposedFix:'',recheck:'',links:[]}});
   put(base+'schema.json',{kind:'schema',...contract});
-  put(base+'index.json',{kind:'index',schema:base+'schema.json',coverage,chapters,capture,
+  put(base+'index.json',{kind:'index',schema:base+'schema.json',coverage,chapters,capture,progression:storyUrl,
     scope:{dialogue:'Indexed map and referenced script text. Unlinked labels are retained.',
       excluded:['Native Journal, radio and keepsake UI text','Live player state and random choices','Unindexed native callbacks'],
       predicates:'Inferred from the nearest indexed result. Verify against runtime code or a focused controller receipt.'},
