@@ -3,9 +3,7 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
-use crystal_core::state::GameState;
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
-use crystal_core::world::session::object_tile_position_checked;
 use serde::Deserialize;
 use serde_json::json;
 
@@ -195,39 +193,5 @@ impl GameDataSet {
             );
         }
         Ok(())
-    }
-
-    /// A save from before traders were added can occupy a new post. Leave
-    /// that post empty for this visit instead of moving the saved party.
-    pub fn restore_northstar_trade_post(&self, state: &mut GameState) {
-        let Some((map, tile, _, _)) = state.overworld.snapshot_identity() else {
-            return;
-        };
-        let Some(room) = self.maps.get(map) else {
-            return;
-        };
-        for o in &room.objects {
-            if !o.script.starts_with("MN_TRADE_") {
-                continue;
-            }
-            let Some(post) = object_tile_position_checked(o) else {
-                continue;
-            };
-            let saved = state.map_object_overrides.get(map);
-            if saved.is_some_and(|m| m.objects.contains_key(&o.script)) {
-                continue;
-            }
-            if post == tile
-                || saved
-                    .is_some_and(|m| m.object_structs.structs.iter().any(|s| s.live_tile == post))
-            {
-                state
-                    .map_object_overrides
-                    .entry(map.to_owned())
-                    .or_default()
-                    .hidden_object_identifiers
-                    .insert(o.script.clone());
-            }
-        }
     }
 }

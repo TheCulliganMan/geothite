@@ -37,6 +37,16 @@ pub(super) fn resident(
         "WALK_UP_DOWN" => ("SPRITEMOVEDATA_WALK_UP_DOWN".to_owned(), 0, 2),
         _ => (format!("SPRITEMOVEDATA_STANDING_{facing}"), 0, 0),
     };
+    resident_event(script, sprite, (x, y), movement, (dx, dy))
+}
+
+pub(super) fn resident_event(
+    script: &str,
+    sprite: &str,
+    (x, y): (u16, u16),
+    movement: String,
+    (dx, dy): (u16, u16),
+) -> (ObjectEvent, Value) {
     let event = command(
         "object_event",
         &[

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 use crystal_core::state::GameState;
 use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
-use crystal_core::world::session::object_tile_position_checked;
+use crystal_core::world::session::{OverworldSession, object_tile_position_checked};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -54,7 +54,37 @@ fn open(room: &MapModule, tiles: &TilesetDefinition, x: u16, y: u16) -> bool {
         })
 }
 
+fn new_post(map: &str, id: &str) -> bool {
+    id.starts_with("MN_NEIGHBOR_")
+        || id.starts_with("MN_TRADE_")
+        || super::neighborhood_homes::is_street_neighbor(map, id)
+        || (map.starts_with("MnDuluth") && super::duluth_neighborhoods::is_neighbor(id))
+}
+
 impl GameDataSet {
+    // Continue restores the saved live slots verbatim. Only add posts absent
+    // from that save which were already in the ordinary spawn viewport.
+    pub(crate) fn arriving_neighbors(world: &OverworldSession, state: &GameState) -> Vec<String> {
+        let name = &world.map.name;
+        let Some(saved) = state.map_object_overrides.get(name) else {
+            return Vec::new();
+        };
+        world
+            .objects
+            .iter()
+            .filter_map(|actor| {
+                let id = actor.object_identifier.as_ref()?;
+                if !new_post(name, id)
+                    || saved.objects.contains_key(id)
+                    || saved.hidden_object_identifiers.contains(id)
+                {
+                    return None;
+                }
+                world.object_struct_slot(id).map(|_| id.clone())
+            })
+            .collect()
+    }
+
     pub(super) fn materialize_town_neighbors(&mut self) -> Result<()> {
         let towns: BTreeMap<String, Neighborhood> = serde_json::from_slice(include_bytes!(
             "../../../planning/minnesota/towns/neighbors.json"
@@ -153,7 +183,7 @@ impl GameDataSet {
         };
         for actor in &room.objects {
             let id = &actor.script;
-            if !id.starts_with("MN_NEIGHBOR_") {
+            if !new_post(name, id) {
                 continue;
             }
             let Some(post) = object_tile_position_checked(actor) else {

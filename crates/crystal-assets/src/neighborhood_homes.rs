@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
 use crystal_core::state::{GameState, OverworldMemory};
-use crystal_core::world::session::OverworldSession;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
@@ -189,6 +188,12 @@ impl Street {
     }
 }
 
+pub(super) fn is_street_neighbor(map: &str, id: &str) -> bool {
+    STREETS
+        .iter()
+        .any(|street| street.name == map && street.neighbors.iter().any(|person| person.0 == id))
+}
+
 impl GameDataSet {
     pub(super) fn materialize_neighborhood_homes(&mut self) -> Result<()> {
         let dialogue: BTreeMap<String, Value> = serde_json::from_slice(include_bytes!(concat!(
@@ -313,31 +318,6 @@ impl GameDataSet {
             self.publish_street(town, events)?;
         }
         Ok(())
-    }
-
-    // A prior save replaces the freshly initialized live slots with its old
-    // list. Keep only newcomers already in the normal spawn viewport, so they
-    // are solid and can answer A on the first frame after Continue.
-    pub(crate) fn arriving_neighbors(
-        world: &OverworldSession,
-        state: &GameState,
-    ) -> Vec<&'static str> {
-        let Some(street) = STREETS.iter().find(|s| s.name == world.map.name) else {
-            return Vec::new();
-        };
-        let Some(saved) = state.map_object_overrides.get(street.name) else {
-            return Vec::new();
-        };
-        street
-            .neighbors
-            .iter()
-            .filter_map(|&(id, _, _, _)| {
-                if saved.objects.contains_key(id) || saved.hidden_object_identifiers.contains(id) {
-                    return None;
-                }
-                world.object_struct_slot(id).map(|_| id)
-            })
-            .collect()
     }
 
     /// Move an old outdoor position only if a new home or neighbor now occupies it.

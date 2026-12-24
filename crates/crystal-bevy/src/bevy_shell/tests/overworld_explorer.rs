@@ -654,3 +654,62 @@ fn frame(
     }
     Ok((base, origin(x), origin(y)))
 }
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn duluth_entrances() -> Result<()> {
+    use crate::bevy_shell::tests::interior_life::fixture_at_tile;
+    use crystal_core::input::GameButton;
+    let (root, runtime) = badge_trails::load();
+    let data = runtime.data();
+    ensure!(data.maps["MnDuluth"].events.warps.len() == 96);
+    for pair in data.maps["MnDuluth"].events.warps[76..].chunks_exact(2) {
+        let start = TilePosition::new(pair[1].x as i16, pair[1].y as i16);
+        let mut c = fixture_at_tile(&root, &runtime, "MnDuluth", (start.x, start.y));
+        for _ in 0..2 {
+            c.press(GameButton::Up).expect("Duluth door input");
+            c.wait_frames(24).expect("Duluth door input");
+            if c.snapshot().expect("Duluth door state").overworld.map_name != "MnDuluth" {
+                break;
+            }
+        }
+        let s = c.snapshot().expect("Duluth door input");
+        let name = &s.overworld.map_name;
+        ensure!(
+            name.starts_with("MnDuluth") && name != "MnDuluth",
+            "no entry {start:?} {:?}",
+            s.overworld.tile
+        );
+        let room = &data.maps[name];
+        let mat = &room.events.warps[0];
+        ensure!(
+            s.overworld.tile == TilePosition::new(mat.x as i16, mat.y as i16),
+            "entry {name} {:?}",
+            s.overworld.tile
+        );
+        for (i, exit) in room.events.warps[..2].iter().enumerate() {
+            if i == 1 {
+                c = fixture_at_tile(&root, &runtime, name, (exit.x as i16, exit.y as i16));
+            }
+            for _ in 0..2 {
+                c.press(GameButton::Down).expect("Duluth door input");
+                c.wait_frames(24).expect("Duluth door input");
+                if c.snapshot().expect("Duluth door state").overworld.map_name == "MnDuluth" {
+                    break;
+                }
+            }
+            let back = c.snapshot().expect("Duluth door input");
+            ensure!(
+                back.overworld.tile == start && back.overworld.map_name == "MnDuluth",
+                "back {name} {i} {:?} {:?}",
+                back.overworld.map_name,
+                back.overworld.tile
+            );
+        }
+        println!(
+            "{name} Up to entry mat, Down on both carpets to {},{}",
+            start.x, start.y
+        );
+    }
+    Ok(())
+}

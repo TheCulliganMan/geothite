@@ -75,6 +75,17 @@ fn streets(blocks: &mut [u8]) {
     }
 }
 
+pub(super) fn is_neighbor(id: &str) -> bool {
+    id.starts_with("MN_DL_")
+        && OUTSIDE
+            .iter()
+            .chain(PARKS)
+            .chain(WALKS.iter().map(|(person, _)| person))
+            .chain(VISITORS.iter().map(|(_, person)| person))
+            .chain(HOMES.iter().flat_map(|home| home.people))
+            .any(|person| person.3 == id)
+}
+
 fn talker(((x, y), sprite, facing, id): Resident, events: &mut Vec<Value>) -> ObjectEvent {
     let sprite = format!("SPRITE_{sprite}");
     let (pose, (move_range_x, move_range_y)) = match WALKS.iter().find(|(walker, _)| walker.3 == id)
@@ -82,43 +93,15 @@ fn talker(((x, y), sprite, facing, id): Resident, events: &mut Vec<Value>) -> Ob
         Some((_, range)) => ("SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW".into(), *range),
         None => (format!("SPRITEMOVEDATA_STANDING_{facing}"), (0, 0)),
     };
-    events.push(command(
-        "object_event",
-        &[
-            &x.to_string(),
-            &y.to_string(),
-            &sprite,
-            &pose,
-            &move_range_x.to_string(),
-            &move_range_y.to_string(),
-            "-1",
-            "-1",
-            "0",
-            "OBJECTTYPE_SCRIPT",
-            "0",
-            id,
-            "-1",
-        ],
-    ));
-    ObjectEvent {
-        x,
-        y,
-        sprite,
-        sprite_has_facings: true,
-        spritemovedata: pose,
-        move_range_x,
-        move_range_y,
-        hram_x: -1,
-        hram_y: -1,
-        pal: 0,
-        object_type: "OBJECTTYPE_SCRIPT".into(),
-        radius: 0,
-        script: id.into(),
-        label: None,
-        event_flag: "-1".into(),
-        object_identifier: Some(id.into()),
-        sightline_direction_override: None,
-    }
+    let (actor, event) = super::street_homes::resident_event(
+        id,
+        &sprite,
+        (x, y),
+        pose,
+        (move_range_x, move_range_y),
+    );
+    events.push(event);
+    actor
 }
 
 fn lines(id: &str, action: &str, words: &BTreeMap<String, Value>) -> Result<[(String, Value); 2]> {
