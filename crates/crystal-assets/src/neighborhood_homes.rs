@@ -352,10 +352,11 @@ impl GameDataSet {
         }
         if street.neighbors.iter().any(|n| {
             n.2 == (x, y)
-                && town
-                    .objects
-                    .iter()
-                    .any(|a| a.script == n.0 && (a.x, a.y) == (x, y))
+                && town.objects.iter().any(|a| {
+                    a.script == n.0
+                        && (a.x, a.y) == (x, y)
+                        && super::town_neighbors::hours::is_scheduled(a, state.time.time_of_day)
+                })
         }) {
             tile.x -= 1;
         }

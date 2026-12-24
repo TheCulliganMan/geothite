@@ -14,6 +14,9 @@ use super::street_homes::resident;
 use crate::trainer_rematches::command;
 use crate::{GameDataSet, MapModule, TilesetDefinition};
 
+#[path = "town_neighbors/hours.rs"]
+pub(super) mod hours;
+
 #[derive(Deserialize)]
 struct Neighborhood {
     size: [u16; 2],
@@ -26,6 +29,8 @@ struct Neighbor {
     sprite: String,
     at: (u16, u16),
     motion: String,
+    #[serde(skip)]
+    day_visit: bool,
 }
 
 // A modified pack can use the same map name. Check the actual floor and
@@ -56,6 +61,7 @@ fn open(room: &MapModule, tiles: &TilesetDefinition, x: u16, y: u16) -> bool {
 
 fn new_post(map: &str, id: &str) -> bool {
     id.starts_with("MN_NEIGHBOR_")
+        || hours::mask(id) != -1
         || id.starts_with("MN_TRADE_")
         || super::neighborhood_homes::is_street_neighbor(map, id)
         || (map.starts_with("MnDuluth") && super::duluth_neighborhoods::is_neighbor(id))
@@ -75,7 +81,7 @@ impl GameDataSet {
             .filter_map(|actor| {
                 let id = actor.object_identifier.as_ref()?;
                 if !new_post(name, id)
-                    || saved.objects.contains_key(id)
+                    || (saved.objects.contains_key(id) && hours::mask(id) == -1)
                     || saved.hidden_object_identifiers.contains(id)
                 {
                     return None;
@@ -89,9 +95,19 @@ impl GameDataSet {
         let towns: BTreeMap<String, Neighborhood> = serde_json::from_slice(include_bytes!(
             "../../../planning/minnesota/towns/neighbors.json"
         ))?;
-        let mut dialogue: BTreeMap<String, Value> = serde_json::from_slice(include_bytes!(
-            concat!(env!("OUT_DIR"), "/town_neighbors.json")
-        ))?;
+        let dialogue: BTreeMap<String, Value> = serde_json::from_slice(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/town_neighbors.json"
+        )))?;
+        self.install_neighbors(towns, dialogue)?;
+        self.install_day_visits()
+    }
+
+    fn install_neighbors(
+        &mut self,
+        towns: BTreeMap<String, Neighborhood>,
+        mut dialogue: BTreeMap<String, Value>,
+    ) -> Result<()> {
         for (name, town) in towns {
             let Some(room) = self.maps.get_mut(&name) else {
                 continue;
@@ -111,17 +127,27 @@ impl GameDataSet {
             let mut scripts = BTreeMap::new();
             let mut events = Vec::new();
             for person in town.people {
-                let id = format!("MN_NEIGHBOR_{}", person.id);
+                let id = if person.day_visit {
+                    person.id
+                } else {
+                    format!("MN_NEIGHBOR_{}", person.id)
+                };
                 let text = format!("{id}Text");
                 if room.objects.len() >= MAX_MAP_OBJECTS
-                    || self.map_scripts.contains_key(&id)
-                    || self.map_scripts.contains_key(&text)
+                    || (!person.day_visit
+                        && (self.map_scripts.contains_key(&id)
+                            || self.map_scripts.contains_key(&text)))
                     || room.scripts.contains_key(&id)
                     || room.scripts.contains_key(&text)
                 {
                     continue;
                 }
-                let (actor, event) = resident(&id, &person.sprite, person.at, &person.motion);
+                let (mut actor, mut event) =
+                    resident(&id, &person.sprite, person.at, &person.motion);
+                if person.day_visit {
+                    actor.hram_y = hours::DAY;
+                    event["args"][7] = json!(hours::DAY.to_string());
+                }
                 let (x, y) = person.at;
                 let dx = actor.move_range_x.saturating_sub(1);
                 let dy = actor.move_range_y.saturating_sub(1);
@@ -181,7 +207,26 @@ impl GameDataSet {
         let Some(room) = self.maps.get(name) else {
             return;
         };
-        for actor in &room.objects {
+        // Continue restores live slots by one-based map index. Release only
+        // off-shift optional talks and leave every other slot number intact.
+        let now = state.time.time_of_day;
+        if let Some(saved) = state.map_object_overrides.get_mut(name) {
+            saved.object_structs.structs.retain(|slot| {
+                let Some(index) = slot.map_object_index.checked_sub(1) else {
+                    return true;
+                };
+                room.objects
+                    .get(usize::from(index))
+                    .is_none_or(|actor| hours::is_scheduled(actor, now))
+            });
+            saved.shown_object_identifiers.retain(|id| {
+                room.objects
+                    .iter()
+                    .find(|o| o.script == *id)
+                    .is_none_or(|actor| hours::is_scheduled(actor, now))
+            });
+        }
+        for (index, actor) in room.objects.iter().enumerate() {
             let id = &actor.script;
             if !new_post(name, id) {
                 continue;
@@ -190,15 +235,14 @@ impl GameDataSet {
                 continue;
             };
             let saved = state.map_object_overrides.get(name);
-            if saved.is_some_and(|m| m.objects.contains_key(id)) {
+            if saved.is_some_and(|m| m.objects.contains_key(id)) && hours::mask(id) == -1 {
                 continue;
             }
             if post == tile
                 || saved.is_some_and(|m| {
-                    m.object_structs
-                        .structs
-                        .iter()
-                        .any(|slot| slot.live_tile == post)
+                    m.object_structs.structs.iter().any(|slot| {
+                        usize::from(slot.map_object_index) != index + 1 && slot.live_tile == post
+                    })
                 })
             {
                 state

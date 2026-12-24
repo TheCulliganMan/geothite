@@ -555,6 +555,16 @@ pub(super) fn field_fixture(
     })
 }
 
+/// Snapshot map entry at the selected hour. A normal in-place clock tick
+/// deliberately retains people who were already on camera.
+pub(super) fn refresh_street_roster(c: &mut super::super::VisibleShellController) {
+    let session = c.shell.shell.session_mut();
+    let flags = session.state().flags.clone();
+    let fresh = session.overworld().clone().with_event_flag_memory(&flags);
+    *session.overworld_mut() = fresh;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+}
+
 fn frame(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
@@ -602,7 +612,14 @@ fn frame(
         .shell
         .shell
         .update_clock_from_datetime(date, hour, 0, 0)?;
-    mark_runtime_snapshot_dirty(&mut fixture.shell);
+    if map.objects.iter().any(|actor| {
+        actor.hram_y != -1 && (actor.script.starts_with("MN_NEIGHBOR_")
+            || actor.script.starts_with("MN_RC_") || actor.script.starts_with("MN_W_"))
+    }) {
+        refresh_street_roster(&mut fixture);
+    } else {
+        mark_runtime_snapshot_dirty(&mut fixture.shell);
+    }
     let mut app = menu_render_test_app(fixture.shell);
     app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
         date,
