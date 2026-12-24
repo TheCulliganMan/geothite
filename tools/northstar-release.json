@@ -6,13 +6,14 @@
   "content": "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72",
   "previousVersion": 2026122304,
   "desktop": {
-    "version": 2026122305,
-    "raw": "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
+    "version": 2026122306,
+    "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
     "checksums": "1b8dc9ae9578331deb02524d1b9d08e4a1c1d493da5a480ab8383341106ce99f",
-    "previousVersion": 2026122304,
-    "previousWindowsClient": "e942b05acb458c1f97ac01f5132bd0f3ddd947e08d493eb0075666e1132bbc1b",
+    "previousVersion": 2026122305,
+    "previousWindowsClient": "096ee7da30627036a4a66a0a0829b5d0aae15b6cce098e26c43057df1749f5b0",
     "previousPack": "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
-    "previousRelease": "northstar-shores-2d-2026122304-6e807a66",
-    "previousChecksums": "041bd6bef38976d7c5e4b0a28417b32f18feef09a5c849ad42201bfa307cad38"
-  }
+    "previousRelease": "northstar-neighborhood-2d-2026122305-4cc9000a",
+    "previousChecksums": "1b8dc9ae9578331deb02524d1b9d08e4a1c1d493da5a480ab8383341106ce99f"
+  },
+  "rendererSha256": "28e7b1fc9ba838988a854e323e69062ec1be8b650bc26f9a08edb03b8a85ca09"
 }

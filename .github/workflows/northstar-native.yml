@@ -153,8 +153,8 @@ jobs:
             df -h .
             du -sh target
             df -k . | awk 'NR==2 { if ($4 < $2 * .15 || ($2 >= 524288000 && $4 < 104857600)) exit 1 }'
-            cargo run --locked -p crystal-assets --bin pack_northstar_dialogue_revision -- \
-              --shores "$RUNNER_TEMP/previous.crystalpack" "$RUNNER_TEMP/previous-hosted.crystalpack" \
+            cargo run --locked -p crystal-assets --example pack_mille_lacs_basin -- \
+              "$RUNNER_TEMP/previous.crystalpack" "$RUNNER_TEMP/previous-hosted.crystalpack" \
               target/standard.crystalpack target/hosted.crystalpack
             echo "$(jq -er .hosted tools/northstar-release.json)  target/hosted.crystalpack" | sha256sum -c -
             mv target/standard.crystalpack "$RUNNER_TEMP/core-modular.crystalpack"
