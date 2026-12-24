@@ -1,7 +1,10 @@
 //! The pirate transmitter below Union Depot. Keep the existing depot warps,
 //! map IDs and event values stable so an in-progress journey can return.
 mod art;
+mod basin;
 mod crew;
+mod mail;
+mod rail;
 mod scripts;
 
 use std::collections::BTreeMap;
@@ -16,9 +19,29 @@ use crate::trainer_rematches::command as op;
 const DEPOT: &str = "MnStPaulUnionDepot";
 const UNION: &str = "MN_ST_PAUL_UNION_DEPOT";
 const TOWN: &str = "MnStPaul";
-const LAKE: &str = "MnBrainerd";
-const GYM: &str = "MnBrainerdGym";
-pub(crate) const LINE: &str = "MnIceLineRoom";
+const LAKE: &str = "MnGrandMarais";
+const SHELTER: &str = "MnBoundaryWatersSurveyShelter";
+const INTAKE: &str = "MnBoundaryIntake";
+const SORTING: &str = "MnDepotSorting";
+const EXCHANGE: &str = "MnDepotExchange";
+const VAULT: &str = "MnDepotVault";
+const SORTING_ID: &str = "MN_DEPOT_SORTING";
+const EXCHANGE_ID: &str = "MN_DEPOT_EXCHANGE";
+const VAULT_ID: &str = "MN_DEPOT_VAULT";
+const PASS: &str = "EVENT_MN_RADIO_ICE_PASS";
+const ROOK: &str = "EVENT_MN_RADIO_ICE_ROOK";
+const TOKEN: &str = "EVENT_MN_RADIO_ICE_TOKEN";
+const TRAIN: &str = "EVENT_MN_RADIO_ICE_TRAIN";
+const PARCEL: &str = "EVENT_MN_RADIO_ICE_PARCEL";
+const YARD: &str = "MnDepotYard";
+const RINGS: &str = "MnDepotRings";
+const UPLINK: &str = "MnDepotUplink";
+const YARD_ID: &str = "MN_DEPOT_YARD";
+const RINGS_ID: &str = "MN_DEPOT_RINGS";
+const UPLINK_ID: &str = "MN_DEPOT_UPLINK";
+const POWER: &str = "EVENT_MN_RADIO_ICE_POWER";
+const MEDIC: &str = "EVENT_MN_RADIO_ICE_MEDIC";
+const LINE: &str = "MnIceLineRoom";
 const STUDIO: &str = "MnIceStudio";
 const TOWER: &str = "MnIceTransmitter";
 const LINE_ID: &str = "MN_ICE_LINE_ROOM";
@@ -32,7 +55,7 @@ const SECOND: &str = "EVENT_MN_RADIO_ICE_SECOND";
 const TUNED: &str = "EVENT_MN_RADIO_ICE_TUNED";
 const FEED: &str = "EVENT_MN_RADIO_ICE_FEED";
 const BELL: &str = "EVENT_MN_RADIO_ICE_BELL";
-pub(crate) const CLEAR: &str = "EVENT_MN_RADIO_ICE_CLEAR";
+const CLEAR: &str = "EVENT_MN_RADIO_ICE_CLEAR";
 
 impl GameDataSet {
     /// Install the St. Paul chapter on the Basin edition. The original maps
@@ -60,9 +83,38 @@ impl GameDataSet {
             .filter_map(|(_, v)| u16::try_from(*v).ok())
             .max()
             .context("regional events")?;
-        for (index, key) in [ALERT, GUARD, TECH, FIRST, SECOND, TUNED, FEED, BELL, CLEAR]
-            .into_iter()
-            .enumerate()
+        for (index, key) in [
+            ALERT,
+            GUARD,
+            TECH,
+            FIRST,
+            SECOND,
+            TUNED,
+            FEED,
+            BELL,
+            CLEAR,
+            PASS,
+            ROOK,
+            POWER,
+            MEDIC,
+            "EVENT_MN_BASIN_GUARD",
+            "EVENT_MN_BASIN_WORKER",
+            "EVENT_MN_BASIN_DIVERTED",
+            "EVENT_MN_BASIN_RESCUE",
+            "EVENT_MN_BASIN_FOREMAN",
+            TOKEN,
+            TRAIN,
+            PARCEL,
+            "EVENT_MN_BASIN_WATCH",
+            "EVENT_MN_BASIN_ISOLATED",
+            "EVENT_MN_BASIN_POWER",
+            "EVENT_MN_BASIN_DRAINED",
+            "EVENT_MN_BASIN_PONTOON",
+            "EVENT_MN_BASIN_EVAC",
+            "EVENT_MN_BASIN_BACKSTAIR",
+        ]
+        .into_iter()
+        .enumerate()
         {
             let id = last
                 .checked_add(u16::try_from(index + 1)?)
@@ -74,7 +126,7 @@ impl GameDataSet {
         }
         // Preserve the current talk, trade and service overlays, including
         // the optional pier photo and rail passengers, before adding events.
-        for id in [LAKE, GYM, TOWN, DEPOT] {
+        for id in [LAKE, TOWN, DEPOT, SHELTER, INTAKE] {
             let room = self.maps.get(id).with_context(|| id)?;
             let attrs = &room.attributes;
             crate::insert_compiled_map_split_payloads(
@@ -93,17 +145,20 @@ impl GameDataSet {
         art::depot(self, files)?;
         crew::install(self, files)?;
         self.radio_approach()?;
+        self.mail_rooms(files)?;
+        self.rail_rooms(files)?;
+        basin::install(self, files)?;
         self.radio_room(
             LINE,
             LINE_ID,
             ("MN_RADIO_DAX", "SPRITE_MN_ICE_DAX", (9, 12)),
             vec![
-                warp(9, 15, UNION, 7),
-                warp(9, 14, UNION, 7),
+                warp(9, 15, VAULT_ID, 4),
+                warp(9, 14, VAULT_ID, 4),
                 warp(3, 3, STUDIO_ID, 2),
                 warp(3, 4, STUDIO_ID, 2),
-                warp(15, 3, TOWER_ID, 2),
-                warp(15, 4, TOWER_ID, 2),
+                warp(15, 3, YARD_ID, 2),
+                warp(15, 4, YARD_ID, 2),
             ],
             &[(15, 9, "MnRadioPanel")],
             &[
@@ -128,7 +183,7 @@ impl GameDataSet {
             TOWER,
             TOWER_ID,
             ("MN_RADIO_BELL", "SPRITE_MN_ICE_BELL", (9, 7)),
-            vec![warp(9, 13, LINE_ID, 6), warp(9, 12, LINE_ID, 6)],
+            vec![warp(9, 13, UPLINK_ID, 6), warp(9, 12, UPLINK_ID, 6)],
             &[(9, 5, "MnRadioMic")],
             &[
                 ("MAPCALLBACK_TILES", "MnRadioTowerLights"),
@@ -140,7 +195,29 @@ impl GameDataSet {
                 include_bytes!(concat!(env!("OUT_DIR"), "/ice_broadcast.json")),
             )?);
         scripts::install(&mut self.map_scripts)?;
-        for id in [LAKE, GYM, TOWN, DEPOT, LINE, STUDIO, TOWER] {
+        rail::scripts(&mut self.map_scripts);
+        for id in [
+            LAKE,
+            TOWN,
+            DEPOT,
+            SHELTER,
+            INTAKE,
+            LINE,
+            STUDIO,
+            TOWER,
+            SORTING,
+            EXCHANGE,
+            VAULT,
+            YARD,
+            RINGS,
+            UPLINK,
+            "MnBoundaryCistern",
+            "MnBoundarySubstation",
+            "MnBoundaryDocks",
+            "MnBoundaryLift",
+            "MnBoundarySluice",
+            "MnBoundaryTurbine",
+        ] {
             self.maps.remove(id);
             let room = self
                 .assemble_map_module_from_compiled_payloads(id)
@@ -162,8 +239,57 @@ impl GameDataSet {
             .context("warp section")?;
         depot.splice(
             index..index,
-            [warp(4, 11, LINE_ID, 2), warp(4, 12, LINE_ID, 2)],
+            [warp(4, 11, SORTING_ID, 2), warp(4, 12, SORTING_ID, 2)],
         );
+        let sign = depot
+            .iter()
+            .position(|row| row["command"] == "def_object_events")
+            .context("depot signs")?;
+        depot.insert(
+            sign,
+            op(
+                "bg_event",
+                &["4", "11", "BGEVENT_READ", "MnRadioStudioDoor"],
+            ),
+        );
+        self.story_event_script_constants
+            .maps
+            .entry(LAKE.into())
+            .or_default()
+            .insert("SCENE_MN_MARAIS_CALL".into(), 0);
+        self.map_scripts
+            .get_mut("MnGrandMarais_MapScripts")
+            .and_then(Value::as_array_mut)
+            .context("shore entry")?
+            .insert(
+                1,
+                op("scene_script", &["MnRadioAlert", "SCENE_MN_MARAIS_CALL"]),
+            );
+        // Keep the old stair numbers. Only the destination changes.
+        for (map, old, new, to) in [
+            (SHELTER, "MN_BOUNDARY_INTAKE", "MN_BOUNDARY_LIFT", "2"),
+            (
+                INTAKE,
+                "MN_BOUNDARY_WATERS_SURVEY_SHELTER",
+                "MN_BOUNDARY_TURBINE",
+                "4",
+            ),
+        ] {
+            let events = self
+                .map_scripts
+                .get_mut(&format!("{map}_MapEvents"))
+                .and_then(Value::as_array_mut)
+                .context("works entrances")?;
+            let mut changed = 0;
+            for entry in events {
+                if entry["command"] == "warp_event" && entry["args"][2] == old {
+                    entry["args"][2] = json!(new);
+                    entry["args"][3] = json!(to);
+                    changed += 1;
+                }
+            }
+            ensure!(changed == 2, "unexpected works stairs in {map}");
+        }
         for (room, kind, script) in [
             (DEPOT, "MAPCALLBACK_TILES", "MnRadioHatch"),
             (DEPOT, "MAPCALLBACK_OBJECTS", "MnRadioStaff"),
@@ -178,7 +304,7 @@ impl GameDataSet {
         let (actor, object) = resident(
             "MN_RADIO_JOSIE",
             "SPRITE_MN_TRAIL_PHOTOGRAPHER",
-            (10, 37),
+            (14, 11),
             "RIGHT",
         );
         self.npcs
@@ -187,7 +313,7 @@ impl GameDataSet {
             .context("lake cast")?
             .push(serde_json::to_value(actor)?);
         self.map_scripts
-            .get_mut("MnBrainerd_MapEvents")
+            .get_mut("MnGrandMarais_MapEvents")
             .and_then(Value::as_array_mut)
             .context("lake actors")?
             .push(object);
@@ -203,7 +329,11 @@ impl GameDataSet {
         panels: &[(u16, u16, &str)],
         callbacks: &[(&str, &str)],
     ) -> Result<()> {
-        let (sheet, width, blocks, border) = art::floor(name);
+        let (sheet, width, blocks, border) = match name {
+            SORTING | EXCHANGE | VAULT => mail::floor(name),
+            YARD | RINGS | UPLINK => rail::floor(name),
+            _ => art::floor(name),
+        };
         ensure!(
             width > 0 && blocks.len().is_multiple_of(usize::from(width)),
             "radio floor {name}"

@@ -1,4 +1,4 @@
-//! Two unsafe crossings and four Gym challenges on the installed Shores maps.
+//! Two unsafe crossings and three Gym challenges on the installed Shores maps.
 //! Travel is never evidence of a rescue. Routes check the eastbound approach
 //! only, so returning from the far side is safe even on an older save.
 use std::collections::{BTreeMap, BTreeSet};
@@ -54,14 +54,6 @@ const CHALLENGES: &[Challenge] = &[
             (DATE, "MnRescueDateText"),
             (SERA, "MnRescueStationText"),
         ],
-    },
-    Challenge {
-        city: "MnBemidji",
-        sign: "MN_BEMIDJI_GYM",
-        slot: 7,
-        legacy: &["EVENT_MN_DEPOT_FOREMAN_DEFEATED", WATER],
-        needs: &[crate::ice_broadcast::CLEAR],
-        leads: &[(crate::ice_broadcast::CLEAR, "MnRescueBroadcastText")],
     },
     Challenge {
         city: "MnDuluth",
@@ -166,10 +158,6 @@ impl Challenge {
         let won = format!("EVENT_MN_GYM_{}_DEFEATED", self.slot);
         let mut steps = Vec::new();
         check(&mut steps, &won, "iftrue", &open);
-        if self.slot == 7 {
-            steps.push(command("checkflag", &["ENGINE_MINERALBADGE"]));
-            steps.push(command("iffalse", &[&open]));
-        }
         let status = format!("MnRescue{}Status", self.slot);
         steps.push(command("sjump", &[&status]));
         let notice = self.notice(&open, lines, &mut scripts)?;
@@ -362,9 +350,6 @@ impl GameDataSet {
             "/rescue_dialogue.json"
         )))?;
         for gate in CHALLENGES {
-            if gate.slot == 7 && !self.maps.contains_key(crate::ice_broadcast::LINE) {
-                continue;
-            }
             let gym = format!("{}Gym", gate.city);
             if let Some(room) = self.maps.get(&gym) {
                 let changes = gate.leader(room, &lines)?;

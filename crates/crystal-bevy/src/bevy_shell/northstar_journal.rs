@@ -1195,9 +1195,6 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
 // Use the same receipts that drive the gates. A visit alone cannot complete
 // a lesson, and toggling a feeder back off must also change the hint.
 fn course_hint(flags: &BTreeSet<String>, gym: usize, pack: &str) -> Option<[&'static str; 2]> {
-    if gym == 7 && current::radio_due(flags, pack) {
-        return Some(["GYM NOW A SHELTER. SEE", "ST PAUL UNION DEPOT."]);
-    }
     if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES)
         && !flags.contains("EVENT_MN_SURVEY_RESTORED")
     {
@@ -2078,26 +2075,96 @@ mod tests {
     }
 
     #[test]
-    fn ice_broadcast_notes_follow_the_lake_line_until_the_correction() {
-        let pack = format!("{CURRENT}+northstar-halls-v1+northstar-mille-lacs-basin-v1");
-        let badges = std::array::from_fn(|i| i < 6);
-        let mut flags = BTreeSet::from(["EVENT_MN_HEADWATERS_REPORT".to_string()]);
+    fn ice_broadcast_notes_follow_the_alarm_through_the_works() {
+        let pack = format!(
+            "{CURRENT}+northstar-halls-v1+northstar-shores-v1+northstar-mille-lacs-basin-v1"
+        );
+        let mut badges = std::array::from_fn(|i| i < 6);
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_HEADWATERS_REPORT".to_string(),
+            "EVENT_MN_ICE_CAPTIVE_RESCUED".into(),
+        ]);
+        let gym = super::gym_circuit(&flags, &badges, &pack);
+        assert!(gym.body[0].contains("ORLIS"));
+        assert!(!gym.body.join(" ").contains("SHELTER"));
+        assert_eq!(
+            field_notes(&flags, &badges, &pack).heading,
+            "THE SIGNED REPORT"
+        );
+        badges[6] = true;
+        flags.insert("EVENT_MN_GYM_7_DEFEATED".into());
+        flags.insert("EVENT_MN_DEPOT_FOREMAN_DEFEATED".into());
+        flags.insert("EVENT_MN_DEPOT_CLEARED".into());
+        assert_eq!(field_notes(&flags, &badges, &pack).heading, "THE TWO TIMES");
         for (receipt, heading) in [
-            ("ALERT", "THE DAM WARNING"),
-            ("GUARD", "A STOLEN SIGNAL"),
-            ("TUNED", "THE RECORDER"),
-            ("FEED", "THE LAKE LINE"),
-            ("BELL", "GO LIVE"),
+            ("LIGHTHOUSE_SIGNAL", "THE NORTH SHORE"),
+            ("RADIO_ICE_ALERT", "ST. PAUL UNION DEPOT"),
+            ("RADIO_ICE_PASS", "THE CREW PASS"),
+            ("RADIO_ICE_ROOK", "THE BREAKER"),
+            ("RADIO_ICE_POWER", "UNION RADIO"),
+            ("RADIO_ICE_GUARD", "THE WEST STAIRS"),
+            ("RADIO_ICE_TECH", "THE THREE DECKS"),
+            ("RADIO_ICE_FIRST", "SILENT TAPE"),
+            ("RADIO_ICE_SECOND", "THE LAKE LINE"),
+            ("RADIO_ICE_TUNED", "THE RECORDER"),
+            ("RADIO_ICE_FEED", "THE MAIL YARD"),
+            ("RADIO_ICE_TOKEN", "THE TRAIN TOKEN"),
+            ("RADIO_ICE_TRAIN", "ACROSS THE TRACKS"),
+            ("RADIO_ICE_BELL", "GO LIVE"),
+            ("RADIO_ICE_CLEAR", "IVY'S CALL"),
+            ("SURVEY_CHIEF_DEFEATED", "RESCUE BOAT"),
+            ("ARC_LINK_SENT", "THE HATCH"),
+            ("BASIN_GUARD", "THE LIFT WORKER"),
+            ("BASIN_WORKER", "THE WEST GATE"),
+            ("BASIN_DIVERTED", "SLACK WATER"),
+            ("BASIN_RESCUE", "THE CISTERN"),
+            ("BASIN_WATCH", "TWO SWITCHES"),
+            ("BASIN_ISOLATED", "THE WEST LAMP"),
+            ("BASIN_POWER", "THE DRAIN"),
+            ("BASIN_DRAINED", "THE DOCKS"),
+            ("BASIN_PONTOON", "THE NORTHWEST PIER"),
+            ("BASIN_EVAC", "THE MOTOR GATE"),
+            ("BASIN_FOREMAN", "THE INTAKE"),
+            ("INTAKE_FIRST_SEEN", "AT THE CONTROLS"),
+            ("REED_BOUNDARY_DEFEATED", "THE DRIVE"),
+            ("VERDIGRIM_DRILL_STOPPED", "THE SUMP"),
+            ("VERDIGRIM_OUTLET_CLOSED", "CLEAN WATER"),
+            ("SURVEY_RESTORED", "THE BOATS ARE BACK"),
         ] {
-            flags.insert(format!("EVENT_MN_RADIO_ICE_{receipt}"));
+            flags.insert(format!("EVENT_MN_{receipt}"));
             let page = field_notes(&flags, &badges, &pack);
             native(&page);
-            assert_eq!(page.heading, heading);
-            assert!(super::gym_circuit(&flags, &badges, &pack).body[2].contains("SHELTER"));
+            assert_eq!(page.heading, heading, "{receipt}");
         }
+    }
+
+    #[test]
+    fn ice_broadcast_notes_respect_old_passage_and_reset_switches() {
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 7);
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_LIGHTHOUSE_SIGNAL".into(),
+            "EVENT_MN_SURVEY_CHIEF_DEFEATED".into(),
+            "EVENT_MN_ARC_LINK_SENT".into(),
+        ]);
+        let heading = |flags: &BTreeSet<String>| field_notes(flags, &badges, &pack).heading;
+        assert_eq!(heading(&flags), "THE NORTH SHORE");
+        assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "THE INTAKE");
+        for bypass in ["EVENT_MN_GYM_8_DEFEATED", "EVENT_MN_BASIN_BACKSTAIR"] {
+            flags.insert(bypass.into());
+            assert_eq!(heading(&flags), "THE INTAKE");
+            flags.remove(bypass);
+        }
+        assert_eq!(field_notes(&flags, &[true; 8], &pack).heading, "THE INTAKE");
+        flags.insert("EVENT_MN_INTAKE_FIRST_SEEN".into());
+        assert_eq!(heading(&flags), "AT THE CONTROLS");
+        flags.remove("EVENT_MN_INTAKE_FIRST_SEEN");
         flags.insert("EVENT_MN_RADIO_ICE_CLEAR".into());
-        assert_ne!(field_notes(&flags, &badges, &pack).heading, "GO LIVE");
-        assert!(!super::gym_circuit(&flags, &badges, &pack).body[2].contains("SHELTER"));
+        flags.insert("EVENT_MN_BASIN_WATCH".into());
+        flags.insert("EVENT_MN_BASIN_ISOLATED".into());
+        assert_eq!(heading(&flags), "THE WEST LAMP");
+        flags.remove("EVENT_MN_BASIN_ISOLATED");
+        assert_eq!(heading(&flags), "TWO SWITCHES");
     }
 
     #[test]

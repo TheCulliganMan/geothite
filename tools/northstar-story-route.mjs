@@ -16,8 +16,8 @@ const notes = {
   5: 'Return west through the park to Minneapolis, then take the north road. The Fair is a side trip from St. Paul.',
   9: 'Meet the foreman in the Route 9 cave. Bring the meter to the survey depot.',
   10: 'Send the lighthouse signal at the harbor workshop.',
-  11: 'Return to Duluth for badge 8 after the intake. Ely Shore Pass also connects this road to Ely.',
-  12: 'Follow the cedar approach from Grand Marais to the survey shelter.',
+  11: 'After the harbor signal, hear the alert in Grand Marais. Return to Duluth after the intake for badge 8.',
+  12: 'Follow the cedar approach to the shelter. The all clear is needed for Hale, not the road.',
   13: 'The League registrar checks eligibility inside the lobby. Ely Shore Pass also reaches Ely.',
   14: 'Read the bridge gauge at Lake Itasca and return to Bemidji. Route 19 is another approach.',
   19: 'The Detroit gatehouse connects this approach to the headwaters.',
@@ -95,15 +95,16 @@ export function storyRoute(world, spatial, practice) {
   });
 
   const stages = [];
-  const broadcast = rooms.has('MnIceLineRoom');
   function stage(chapter, id, title, map, script, grants, requires = [], details = {}) {
     const {category = 'required', via = [], ...extra} = details;
     const room = rooms.get(map);
     const labels = [script, ...via, ...(extra.choices ?? [])];
-    // The temporary depot conversations dispatch back to the original
-    // chapter 4 script outside the broadcast window.
-    const normal = script + 'OffAir';
-    if (room?.scripts[script]?.some(s => s.target === normal)) labels.push(normal);
+    // Station staff resume their ordinary tasks off air. The shelter's
+    // former scripts run only through the clearance branch.
+    for (const entry of [...labels]) for (const suffix of ['OffAir','OnAir']) {
+      const original = entry + suffix;
+      if (room?.scripts[entry]?.some(s => s.target === original)) labels.push(original);
+    }
     for (const label of labels) assert.ok(room?.scripts[label], 'Missing story script ' + map + '/' + label);
     for (const item of extra.items ?? []) {
       assert.ok(room.scripts[script].some(s => s.kind === 'item gate' && s.item === item), 'Missing item check ' + script);
@@ -211,53 +212,6 @@ export function storyRoute(world, spatial, practice) {
   badge(5, 'StCloud');
   badge(6, 'Brainerd');
 
-  if (broadcast) {
-    const line = 'MnIceLineRoom', studio = 'MnIceStudio', tower = 'MnIceTransmitter';
-    const lake = badgeFlags[5];
-    const gym = rooms.get('MnBrainerdGym');
-    // The award can finish through the TM or full-pocket branch.
-    const award = new Set(['MnBrainerdGymLeader']);
-    for (const label of award) for (const step of gym.scripts[label] ?? []) {
-      if (step.kind === 'branch' && step.target) award.add(step.target);
-    }
-    assert.ok(award.has('MnRadioAlert'), 'Missing Lake Badge alert');
-    stage(7, 'radio-alert', 'Hear the false warning after the Lake Badge', gym.id, 'MnRadioAlert',
-      'RADIO_ICE_ALERT', [lake], {category:'optional', automatic:true});
-    function flight(id, title, map, script, offer) {
-      const room = rooms.get(map);
-      const actor = room.objects.find(o => o.script === script);
-      const jump = room.scripts[offer]?.find(s => s.kind === 'map transition' && !s.dynamic);
-      const steps = room.scripts[script];
-      assert.ok(actor && jump?.toView && steps.some(s => s.target === offer), 'Missing radio flight ' + offer);
-      const until = steps.filter(s => s.condition === 'true / yes' && s.target !== offer).map(s => s.predicate.flag);
-      stage(7, 'radio-flight-' + id, title, map, script, [], [lake], {category:'alternate', until,
-        flight:{from:room.view, to:jump.toView, kind:'flight', actor:actor.id, position:[actor.x, actor.y],
-          script:offer, at:jump.at, landing:[jump.x, jump.y]}});
-    }
-    flight('south', 'Ask Josie for a flight to Union Depot', 'MnBrainerd', 'MN_RADIO_JOSIE', 'MnRadioFlightSouth');
-    // The CLEAR branch affects the waiting area after the stairs are opened.
-    const closed = branchFlags(rooms.get(station).scripts.MnRadioHatch, 'true / yes', 'MnRadioDone')
-      .filter(flag => flag !== flagId('RADIO_ICE_CLEAR'));
-    stage(7, 'radio-hatch', 'Take the west stairs in Union Depot', station, 'MnRadioHatch',
-      [], [lake], {automatic:true, until:closed});
-    stage(7, 'radio-guard', 'Defeat Dax in the line room', line, 'MN_RADIO_DAX', 'RADIO_ICE_GUARD');
-    stage(7, 'radio-tech', 'Defeat Tova in the studio', studio, 'MN_RADIO_TOVA', 'RADIO_ICE_TECH', ['RADIO_ICE_GUARD']);
-    stage(7, 'radio-middle', 'Start with the middle switch', studio, 'MnRadioMiddle',
-      'RADIO_ICE_FIRST', ['RADIO_ICE_TECH']);
-    stage(7, 'radio-right', 'Press the right switch next', studio, 'MnRadioRight',
-      'RADIO_ICE_SECOND', ['RADIO_ICE_TECH', 'RADIO_ICE_FIRST']);
-    stage(7, 'radio-tune', 'Finish with the left switch', studio, 'MnRadioLeft',
-      'RADIO_ICE_TUNED', ['RADIO_ICE_TECH', 'RADIO_ICE_SECOND']);
-    stage(7, 'radio-feed', 'Connect the dam keeper at the recorder', studio, 'MnRadioMaster',
-      'RADIO_ICE_FEED', ['RADIO_ICE_GUARD', 'RADIO_ICE_TECH', 'RADIO_ICE_TUNED']);
-    stage(7, 'radio-bell', 'Defeat Bell at the transmitter', tower, 'MN_RADIO_BELL',
-      'RADIO_ICE_BELL', ['RADIO_ICE_FEED']);
-    stage(7, 'radio-clear', 'Broadcast the all clear at the microphone', tower, 'MnRadioMic',
-      'RADIO_ICE_CLEAR', ['RADIO_ICE_BELL', 'RADIO_ICE_FEED']);
-    flight('north', 'Ask the passenger outside Union Depot for a flight to Brainerd', 'MnStPaul',
-      'MN_ST_PAUL_DEPOT_PASSENGER', 'MnRadioFlightNorth');
-  }
-
   stage(7, 'ranger', 'Ask the Brainerd ranger for the lake date', 'MnBrainerd', 'MN_BRAINERD_RANGER',
     'BRAINERD_REPORT', [badgeFlags[5]], {category:'optional'});
   stage(7, 'itasca', 'Read the bridge gauge or ask a witness at Lake Itasca', 'MnLakeItasca', 'MN_ITASCA_MARKER',
@@ -274,7 +228,7 @@ export function storyRoute(world, spatial, practice) {
       'HEADWATERS_REPORT', ['SURVEY_PROVEN', ...witnesses], {category:'alternate'});
   }
   badge(7, 'Bemidji');
-  if (broadcast) assert.ok(stages.at(-1).requires.includes(flagId('RADIO_ICE_CLEAR')), 'Orlis missing the broadcast check');
+  assert.deepEqual(stages.at(-1).requires, [badgeFlags[5], flagId('GYM_7_COURT_OPEN')], 'Unexpected Orlis check');
 
   stage(8, 'foreman', 'Challenge the foreman inside the Route 9 cave', 'MnR09Cave1F', 'MN_R09_DEPOT_FOREMAN',
     'DEPOT_FOREMAN_DEFEATED', [badgeFlags[6], 'HEADWATERS_REPORT']);
@@ -296,15 +250,104 @@ export function storyRoute(world, spatial, practice) {
     'MN_DEPOT_RECIPIENT', 'DEPOT_CLEARED', ['DEPOT_FOREMAN_DEFEATED', 'MINE_INSTRUMENT_RECOVERED']);
   stage(8, 'signal', 'Send the lighthouse signal from Duluth', 'MnDuluthHarborWorkshop', 'MN_HARBOR_RECEIVER',
     'LIGHTHOUSE_SIGNAL', ['DEPOT_CLEARED']);
+
+  const alert = flagId('RADIO_ICE_ALERT'), clear = flagId('RADIO_ICE_CLEAR');
+  const marais = 'MnGrandMarais';
+  const briefing = [badgeFlags[6], flagId('LIGHTHOUSE_SIGNAL')];
+  const hatch = spatial.exits.get(station).find(e => e.script === 'MnRadioHatch');
+  assert.ok(hatch && [...briefing, alert].every(f => hatch.requires.includes(f)), 'Missing west stair guard');
+  const until = branchFlags(rooms.get(marais).scripts.MnRadioAlert, 'true / yes', 'MnRadioEnd');
+  assert.ok(rooms.get(marais).scripts.MN_RADIO_JOSIE.some(s => s.target === 'MnRadioAlert'));
+  stage(8, 'radio-alert', 'Hear the false warning in Grand Marais', marais, 'MnRadioAlert',
+    alert, briefing, {automatic:true, until, choices:['MN_RADIO_JOSIE']});
+  function flight(id, title, map, script, offer) {
+    const room = rooms.get(map);
+    const actor = room.objects.find(o => o.script === script);
+    const jump = room.scripts[offer]?.find(s => s.kind === 'map transition' && !s.dynamic);
+    const steps = room.scripts[script];
+    assert.ok(actor && jump?.toView && steps.some(s => s.target === offer), 'Missing radio flight ' + offer);
+    const until = steps.filter(s => s.condition === 'true / yes' && s.target !== offer).map(s => s.predicate.flag);
+    const requires = steps.filter(s => s.condition === 'false / no').map(s => s.predicate.flag);
+    assert.ok(briefing.every(f => requires.includes(f)), 'Missing flight guard '+offer);
+    stage(8, 'radio-flight-' + id, title, map, script, [], requires, {category:'alternate', until,
+      flight:{from:room.view, to:jump.toView, kind:'flight', actor:actor.id, position:[actor.x, actor.y],
+        script:offer, at:jump.at, landing:[jump.x, jump.y]}});
+  }
+  flight('south', 'Fly to St. Paul with Josie at the Grand Marais clinic', marais,
+    'MN_RADIO_JOSIE', 'MnRadioFlightSouth');
+  stage(8, 'radio-hatch', 'Take the west stairs in Union Depot', station, hatch.script,
+    [], hatch.requires, {automatic:true, until:hatch.until});
+  const vault = 'MnDepotVault', exchange = 'MnDepotExchange';
+  stage(8, 'radio-pass', 'Take A through the sorting annex, then B to challenge Pax', vault,
+    'MN_RADIO_PAX', 'RADIO_ICE_PASS', [], {wing:'east'});
+  stage(8, 'radio-rook', 'Return to Sorting and take C to challenge Rook', exchange,
+    'MN_RADIO_ROOK', 'RADIO_ICE_ROOK', ['RADIO_ICE_PASS'], {wing:'east'});
+  stage(8, 'radio-power', 'Use the exchange breaker to restore power', exchange,
+    'MnRadioBreaker', 'RADIO_ICE_POWER', ['RADIO_ICE_PASS','RADIO_ICE_ROOK'], {wing:'east'});
+  stage(8, 'radio-medic', 'Ask the exchange nurse for a one-time heal', exchange,
+    'MN_RADIO_MEDIC', 'RADIO_ICE_MEDIC', ['RADIO_ICE_POWER'], {category:'optional'});
+  const line = 'MnIceLineRoom', studio = 'MnIceStudio', tower = 'MnIceTransmitter';
+  stage(8, 'radio-guard', 'Defeat Dax in the line room', line, 'MN_RADIO_DAX', 'RADIO_ICE_GUARD', ['RADIO_ICE_POWER']);
+  stage(8, 'radio-tech', 'Defeat Tova in the studio', studio, 'MN_RADIO_TOVA', 'RADIO_ICE_TECH', ['RADIO_ICE_GUARD']);
+  stage(8, 'radio-middle', 'Start with the middle switch', studio, 'MnRadioMiddle',
+    'RADIO_ICE_FIRST', ['RADIO_ICE_TECH']);
+  stage(8, 'radio-right', 'Press the right switch next', studio, 'MnRadioRight',
+    'RADIO_ICE_SECOND', ['RADIO_ICE_TECH', 'RADIO_ICE_FIRST']);
+  stage(8, 'radio-tune', 'Finish with the left switch', studio, 'MnRadioLeft',
+    'RADIO_ICE_TUNED', ['RADIO_ICE_TECH', 'RADIO_ICE_SECOND']);
+  stage(8, 'radio-feed', 'Connect the dam keeper at the recorder', studio, 'MnRadioMaster',
+    'RADIO_ICE_FEED', ['RADIO_ICE_GUARD', 'RADIO_ICE_TECH', 'RADIO_ICE_TUNED']);
+  stage(8, 'radio-parcel', 'Collect the Hyper Potion in the rings', 'MnDepotRings',
+    'MnRadioParcel', 'RADIO_ICE_PARCEL', [], {category:'optional'});
+  stage(8, 'radio-token', 'Reach the east uplink through the rings and defeat Moss', 'MnDepotUplink',
+    'MN_RADIO_MOSS', 'RADIO_ICE_TOKEN', ['RADIO_ICE_FEED'], {wing:'east'});
+  stage(8, 'radio-train', 'Return to the yard and use the token to move the train', 'MnDepotYard',
+    'MnRadioShunt', 'RADIO_ICE_TRAIN', ['RADIO_ICE_TOKEN']);
+  stage(8, 'radio-bell', 'Defeat Bell at the transmitter', tower, 'MN_RADIO_BELL',
+    'RADIO_ICE_BELL', ['RADIO_ICE_FEED','RADIO_ICE_TRAIN']);
+  stage(8, 'radio-clear', 'Broadcast the all clear at the microphone', tower, 'MnRadioMic',
+    'RADIO_ICE_CLEAR', ['RADIO_ICE_BELL', 'RADIO_ICE_FEED']);
+  flight('north', 'Ask the pilot outside Union Depot to fly back to Grand Marais', 'MnStPaul',
+    'MN_ST_PAUL_DEPOT_PASSENGER', 'MnRadioFlightNorth');
+
   const shelter = 'MnBoundaryWatersSurveyShelter';
+  stage(8, 'radio-shelter', 'Hear the missed alert from Hale, the receiver or the assistant', shelter,
+    'MnRadioAlert', alert, briefing, {category:'alternate', until,
+      choices:['MN_SURVEY_CHIEF','MN_BOUNDARY_SURVEY_RECEIVER','MN_BOUNDARY_SURVEY_ASSISTANT']});
+  const clearance = {anyOf:hatch.until, replaces:[clear]};
   stage(8, 'chief', 'Challenge Hale at the survey shelter', shelter, 'MN_SURVEY_CHIEF',
-    'SURVEY_CHIEF_DEFEATED', ['LIGHTHOUSE_SIGNAL']);
+    'SURVEY_CHIEF_DEFEATED', ['LIGHTHOUSE_SIGNAL', clear], {legacy:clearance});
   stage(8, 'link', 'Hear the rescue call after Hale. Use the receiver if the call is still pending.',
-    shelter, 'MN_SURVEY_CHIEF', 'ARC_LINK_SENT', ['SURVEY_CHIEF_DEFEATED'],
-    {via:['MnBoundarySurveyChiefAfter', 'MnShelterBoat', 'MN_BOUNDARY_SURVEY_RECEIVER']});
-  stage(8, 'hatch', 'Take the hatch down to the intake', shelter, 'MnArcShelterHatch', [], ['ARC_LINK_SENT']);
+    shelter, 'MnShelterBoat', 'ARC_LINK_SENT', ['SURVEY_CHIEF_DEFEATED', clear],
+    {legacy:clearance, via:['MN_SURVEY_CHIEF', 'MnBoundarySurveyChiefAfter', 'MN_BOUNDARY_SURVEY_RECEIVER']});
+  stage(8, 'hatch', 'Take the shelter hatch down to the freight lift', shelter, 'MnArcShelterHatch',
+    [], ['ARC_LINK_SENT',clear], {legacy:clearance});
+  const lift = 'MnBoundaryLift', sluice = 'MnBoundarySluice';
+  const basin = {until:hatch.until};
+  stage(8, 'basin-guard', 'Beat the guard at the freight lift', lift, 'MN_BASIN_GUARD', 'BASIN_GUARD', [], basin);
+  stage(8, 'basin-worker', 'Speak to the worker to open the west gate', lift, 'MN_BASIN_WORKER',
+    'BASIN_WORKER', ['BASIN_GUARD'], basin);
+  stage(8, 'basin-valve', 'Divert the water at the sluice valve', sluice, 'MnBasinValve',
+    'BASIN_DIVERTED', ['BASIN_WORKER'], basin);
+  stage(8, 'basin-rescue', 'Free the trapped Barbelisk', sluice, 'MN_BASIN_FISH',
+    'BASIN_RESCUE', ['BASIN_DIVERTED'], basin);
+  const power = 'MnBoundarySubstation', docks = 'MnBoundaryDocks';
+  stage(8, 'basin-watch', 'Go through the cistern to defeat the substation watch', power,
+    'MN_BASIN_WATCH', 'BASIN_WATCH', ['BASIN_RESCUE'], basin);
+  stage(8, 'basin-cut', 'Isolate the circuit before starting the power', power,
+    'MnBasinCut', 'BASIN_ISOLATED', ['BASIN_WATCH'], basin);
+  stage(8, 'basin-power', 'Restart the substation', power, 'MnBasinStart',
+    'BASIN_POWER', ['BASIN_WATCH','BASIN_ISOLATED'], basin);
+  stage(8, 'basin-drain', 'Drain the cistern to uncover the east bridge', 'MnBoundaryCistern',
+    'MnBasinDrain', 'BASIN_DRAINED', ['BASIN_POWER'], basin);
+  stage(8, 'basin-winch', 'Use the winch to bring the pontoon alongside', docks,
+    'MnBasinWinch', 'BASIN_PONTOON', ['BASIN_DRAINED'], basin);
+  stage(8, 'basin-evac', 'Talk to the pilot to evacuate the crew', docks,
+    'MN_BASIN_PILOT', 'BASIN_EVAC', ['BASIN_PONTOON'], basin);
+  stage(8, 'basin-foreman', 'Return to the lift and go east to face the turbine foreman',
+    'MnBoundaryTurbine', 'MN_BASIN_FOREMAN', 'BASIN_FOREMAN', ['BASIN_EVAC'], basin);
   const intake = 'MnBoundaryIntake';
-  stage(8, 'landing', 'Enter the intake from the shelter', intake, 'MnArcIntakeEntry',
+  stage(8, 'landing', 'Descend to the intake from the turbine hall', intake, 'MnArcIntakeEntry',
     'VERDIGRIM_COUNTER_CURRENT', [], {via:['MnVerdigrimExposure']});
   stage(8, 'intake-reed', 'Challenge Reed at the intake', intake, 'MN_ARC_INTAKE_REED',
     'REED_BOUNDARY_DEFEATED', ['ARC_LINK_SENT'], {via:['MnArcFinalBattle']});
@@ -377,7 +420,6 @@ export function storyRoute(world, spatial, practice) {
     }
   }
   const boards = {3:'MN_MP_GYM_SIGN', 5:'MN_ST_CLOUD_GYM', 8:'MnDuluth_GYM_SIGN'};
-  if (broadcast) boards[7] = 'MN_BEMIDJI_GYM';
   for (const [key,script] of Object.entries(boards)) {
     const s = stages.find(s=>s.id==='badge-'+key);
     const city = rooms.get(s.map.slice(0,-3));
@@ -409,16 +451,17 @@ function journeyWitness(rooms, spatial, stages, routes) {
   const flags = new Set(), steps = [], missing = [];
   const main = new Set(legs.flat());
   const allowed = new Set([...main, 'room-mnirondrillapproach', 'room-mnitascagatehouse', 'room-mngrandmaraisshoregate']);
+  // Sorting and the rings are through routes. Neither requires an interaction.
+  for (const transit of ['MnDepotSorting', 'MnDepotRings']) allowed.add(rooms.get(transit).view);
   const objectives = stages.filter(s => s.category === 'required' || s.id === 'door-operations');
   for (const stage of objectives) allowed.add(stage.view);
   const crossings = routes.flatMap(r => r.gates.map(g => ({...g, to:r.to})));
-  let here = objectives[0].map, wins = 0;
+  let here = objectives[0].map, wing, wins = 0;
   // Sealed stairs have a passive landing on the reverse trip. Never treat
   // that landing as a trigger, even when the story predicate is satisfied.
   const hatches = new Map([
     ['MnMinneapolisDispatchOffice', ['MnNICEOfficeTiles', 5, 2]],
     ['MnR09Cave1F', ['MnNDrillPublicTiles', 25, 9]],
-    ['MnBoundaryWatersSurveyShelter', ['MnArcShelterHatch', 13, 8]],
   ]);
   function unlocked(room) {
     const r = rooms.get(room);
@@ -440,25 +483,47 @@ function journeyWitness(rooms, spatial, stages, routes) {
       ...d, kind:'unlocked door', script, requires:[gate], toRoom:d.toMap, toMap:d.toView,
     }));
   }
+  // A and B share a sealed sorting annex. The split floors below have
+  // separate entrances until the pass or the breaker opens a shortcut.
+  const shortcuts = new Map([
+    ['MnDepotVault', ['MnRadioVaultDoors', flagId('RADIO_ICE_PASS'), 'MnRadioVaultPass']],
+    ['MnDepotExchange', ['MnRadioExchangeDoors', flagId('RADIO_ICE_POWER')]],
+  ]);
   function path(target) {
-    const queue = [here], seen = new Map([[here, []]]);
-    for (const room of queue) {
-      if (room === target) return seen.get(room);
+    const key = (id, part) => id + '/' + (part ?? 'main');
+    const queue = [{room:here, part:wing, via:[]}], seen = new Set([key(here,wing)]);
+    for (const {room,part,via} of queue) {
+      if (room === target.map && part === target.wing) return via;
       for (const e of [...spatial.exits.get(room), ...unlocked(room)]) {
-        if (!e.toRoom || e.dynamic || seen.has(e.toRoom) || !allowed.has(e.toMap)) continue;
+        const next = key(e.toRoom,e.toWing);
+        if (!e.toRoom || e.dynamic || seen.has(next) || !allowed.has(e.toMap)) continue;
+        let shortcut;
+        if (part !== e.wing) {
+          const [callback,flag,script=callback] = shortcuts.get(room) ?? [];
+          if (!flags.has(flag)) continue;
+          const r = rooms.get(room);
+          const check = r.scripts[script]?.find(s => s.flag === flag && s.action === 'requires/checks');
+          assert.ok(check && r.triggers.some(t => t.scene === 'MAPCALLBACK_TILES' && t.script === callback) &&
+            (callback === script || r.scripts[callback].some(s=>s.target===script)),
+            'Missing shortcut callback ' + script);
+          shortcut = {callback, script, flag, at:check.at};
+        }
         if (e.requires?.length && ![e.requires].flat().every(f => flags.has(f))) continue;
+        if (e.until?.some(f => flags.has(f))) continue;
         if (crossings.some(g => g.map === room && g.to === e.toMap && !g.requires.every(f => flags.has(f)))) continue;
-        seen.set(e.toRoom, [...seen.get(room), {from:room, to:e.toRoom, kind:e.kind,
-          requires:e.requires, at:e.x===undefined?undefined:[e.x,e.y], landing:[e.toX,e.toY], script:e.script}]);
-        queue.push(e.toRoom);
+        seen.add(next);
+        queue.push({room:e.toRoom,part:e.toWing,via:[...via,{from:room, to:e.toRoom, kind:e.kind,
+          requires:e.requires, until:e.until, at:e.x===undefined?undefined:[e.x,e.y],
+          landing:[e.toX,e.toY], script:e.script, wing:e.wing, toWing:e.toWing, shortcut}]});
       }
     }
     return null;
   }
   for (const s of objectives) {
-    const room = rooms.get(s.map), via = path(s.map), local = [];
+    const room = rooms.get(s.map), via = path(s), local = [];
     if (!via) missing.push({from:here,to:s.map,stage:s.id});
     here = s.map;
+    wing = s.wing;
     if (s.qualification) {
       const court = s.requires.find(f => f.endsWith('_COURT_OPEN'));
       const checks = branchFlags(room.scripts[s.qualification], 'false / no', s.qualification+'Denied');
@@ -490,6 +555,7 @@ function journeyWitness(rooms, spatial, stages, routes) {
   const complete = !missing.length && wins===5 && flags.has('EVENT_MN_LEAGUE_CHAMPION') &&
     badgeFlags.every(f => flags.has(f)) && flags.has('EVENT_MN_SURVEY_RESTORED');
   const visited = new Set(steps.flatMap(s => s.via?.flatMap(e => [rooms.get(e.from).view,rooms.get(e.to).view]) ?? []));
-  return {scope:'Directed static rooms and named script prerequisites, assuming successful interactions and battles. No dynamic exits, legacy exemptions or tile-level gameplay simulation.',
-    complete, missing, wins, steps, visited:[...visited], flags:[...flags]};
+  const skipped = stages.filter(s => !objectives.includes(s)).map(s => s.id);
+  return {scope:'Directed rooms, depot wings and script prerequisites, assuming successful interactions and battles. Skipped activities were not needed for this route. No dynamic exits, legacy exemptions or tile-level gameplay simulation.',
+    complete, missing, wins, steps, skipped, visited:[...visited], flags:[...flags]};
 }

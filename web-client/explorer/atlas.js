@@ -62,13 +62,13 @@ export function displayAtlas(data, maps, period, focus) {
       const info={journey:'Badge journey',optional:'Optional branch',postgame:'After the League',review:'Review access'};
       const route=p.approach?.map(id=>views.get(id).name).join(' → ');
       evidence.textContent=[info[p.category],p.access,route,view.note].filter(Boolean).join(' · ');
-      const radio=data.progression?.radio;
-      if (radio?.city===p.id) {
-        for (const id of new Set(radio.stops)) {
+      for (const trip of [data.progression?.radio, data.progression?.basin]) {
+        if (trip?.city!==p.id) continue;
+        for (const id of new Set(trip.stops)) {
           if (locations.has(id)) continue;
           const room=document.createElement('a');
           room.dataset.map=id;
-          room.dataset.chapter=radio.chapter-1;
+          room.dataset.chapter=trip.chapter-1;
           room.textContent=views.get(id).name;
           evidence.append(room);
         }

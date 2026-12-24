@@ -2,9 +2,9 @@
 //! The same metatiles drive movement, the room image and the terminal view.
 mod booth;
 mod console;
-mod fixtures;
+pub(super) mod fixtures;
 mod lines;
-mod pixels;
+pub(super) mod pixels;
 mod station;
 mod transmitter;
 
@@ -29,7 +29,7 @@ struct Room {
 }
 
 // Each character is one 32px block. The twin signal lines lead through
-// the western racks. Closing both X shutters isolates only the transmitter.
+// the western racks. The two shutters isolate the studio and the rail yard.
 const LINE: Room = Room {
     name: "MnIceLineRoom",
     bank: "mn_ice_line",

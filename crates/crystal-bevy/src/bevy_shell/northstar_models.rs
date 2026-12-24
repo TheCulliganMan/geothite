@@ -60,7 +60,8 @@ fn legacy_trainer(runtime: &CrystalRuntime, map: &str, script: &str) -> Option<S
     let id = match (map, script) {
         ("MnLeagueChampion", "MnLeagueChampionChallenge") => "MN_CHAMPION",
         ("MnBoundaryIntake", "MN_VERDIGRIM_FOREMAN") => "MN_LODE_FOREMAN",
-        // The radio alert routes the original fight through the OffAir script.
+        // Keep the original uniforms when the broadcast wraps a battle script.
+        ("MnBoundaryWatersSurveyShelter", "MN_SURVEY_CHIEF") => "MN_LODE_CHIEF",
         ("MnStPaulUnionDepot", "MN_ST_PAUL_DEPOT_COURIER") => "MN_LODE_COURIER",
         _ => {
             let request = room.trainer_scripts.get(script).or_else(|| {

@@ -1,7 +1,7 @@
 //! Explicit pre-chapter saves. Walk, talk, battle, use the decks and take
 //! the pilot's return ride entirely through production controller input.
 use anyhow::Result;
-use crystal_core::input::GameButton::{A, Down, Left, Up};
+use crystal_core::input::GameButton::{A, Down, Left, Right, Up};
 use crystal_core::models::Dv;
 use crystal_runtime::CrystalRuntime;
 
@@ -11,6 +11,188 @@ use super::northstar_ice_lair::{choice, event, page, path, save, talk, walk};
 use super::winona::{at, finish, press, travel};
 use super::{interior_life, minneapolis, rochester_earned};
 
+const SORTING: &str = "MnDepotSorting";
+const EXCHANGE: &str = "MnDepotExchange";
+const VAULT: &str = "MnDepotVault";
+const YARD: &str = "MnDepotYard";
+const RINGS: &str = "MnDepotRings";
+const UPLINK: &str = "MnDepotUplink";
+const PASS: &str = "EVENT_MN_RADIO_ICE_PASS";
+const ROOK: &str = "EVENT_MN_RADIO_ICE_ROOK";
+const POWER: &str = "EVENT_MN_RADIO_ICE_POWER";
+const TOKEN: &str = "EVENT_MN_RADIO_ICE_TOKEN";
+const TRAIN: &str = "EVENT_MN_RADIO_ICE_TRAIN";
+const ALERT: &str = "EVENT_MN_RADIO_ICE_ALERT";
+const SIGNAL: &str = "EVENT_MN_LIGHTHOUSE_SIGNAL";
+
+pub(super) fn main_lift(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    walk(c, r, (4, 12));
+    travel(c, Up, SORTING, (15, 22));
+    walk(c, r, (5, 20));
+    travel(c, Up, VAULT, (3, 4));
+    walk(c, r, (15, 4));
+    travel(c, Up, LINE, (9, 14));
+}
+
+fn public_hall(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    walk(c, r, (9, 14));
+    travel(c, Down, VAULT, (15, 4));
+    walk(c, r, (3, 4));
+    travel(c, Up, SORTING, (5, 20));
+    walk(c, r, (15, 22));
+    travel(c, Down, DEPOT, (4, 12));
+}
+
+fn studios(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    walk(c, r, (15, 4));
+    travel(c, Up, YARD, (23, 30));
+    walk(c, r, (41, 4));
+    travel(c, Up, UPLINK, (5, 30));
+    walk(c, r, (21, 4));
+    travel(c, Up, AIR, (9, 12));
+}
+
+fn lead(c: &mut VisibleShellController, id: &str) {
+    let slot = c
+        .shell
+        .shell
+        .session()
+        .state()
+        .storage
+        .party
+        .pokemon
+        .iter()
+        .position(|p| p.as_ref().is_some_and(|p| p.species.id == id && p.hp > 0))
+        .expect("healthy partner");
+    if slot != 0 {
+        switch_lead(c, slot);
+    }
+}
+
+fn mail_route(
+    mut c: VisibleShellController,
+    r: &CrystalRuntime,
+    root: &crystal_assets::AssetRoot,
+) -> Result<VisibleShellController> {
+    travel(&mut c, Up, SORTING, (15, 22));
+    assert!(path(&mut c, r, (29, 20)).is_none());
+    assert!(path(&mut c, r, (23, 4)).is_none());
+    c = shot(c, "sorting")?;
+    walk(&mut c, r, (25, 15));
+    c = shot(c, "pass-lock")?;
+    walk(&mut c, r, (5, 20));
+    travel(&mut c, Up, VAULT, (3, 4));
+    assert!(path(&mut c, r, (15, 4)).is_none() && path(&mut c, r, (25, 4)).is_none());
+    walk(&mut c, r, (19, 17));
+    c = shot(c, "vault-lock")?;
+    walk(&mut c, r, (3, 4));
+    travel(&mut c, Up, SORTING, (5, 20));
+    walk(&mut c, r, (3, 4));
+    travel(&mut c, Up, EXCHANGE, (3, 22));
+    assert!(path(&mut c, r, (29, 4)).is_none());
+    walk(&mut c, r, (3, 4));
+    c = shot(c, "lift-a")?;
+    travel(&mut c, Up, SORTING, (23, 4));
+    assert!(path(&mut c, r, (15, 22)).is_none());
+    walk(&mut c, r, (31, 8));
+    c = shot(c, "lift-b")?;
+    travel(&mut c, Up, VAULT, (25, 4));
+    assert!(path(&mut c, r, (3, 4)).is_none());
+    walk(&mut c, r, (25, 18));
+    lead(&mut c, "BANKMAW");
+    beat(&mut c, r, "MN_RADIO_PAX", PASS);
+    c = save(&mut c, root, r, "vault-pass");
+    assert!(path(&mut c, r, (15, 4)).is_none());
+    walk(&mut c, r, (3, 4));
+    travel(&mut c, Up, SORTING, (5, 20));
+    walk(&mut c, r, (25, 15));
+    c = shot(c, "pass-open")?;
+    walk(&mut c, r, (29, 20));
+    travel(&mut c, Up, EXCHANGE, (29, 4));
+    assert!(path(&mut c, r, (3, 4)).is_none());
+    walk(&mut c, r, (27, 15));
+    c = shot(c, "exchange")?;
+    lead(&mut c, "PITCHWICK");
+    beat(&mut c, r, "MN_RADIO_ROOK", ROOK);
+    walk(&mut c, r, (27, 14));
+    for yes in [false, true] {
+        talk(&mut c, Up);
+        choice(&mut c, yes);
+        finish(&mut c);
+        assert_eq!(event(&c, POWER), yes);
+    }
+    c = save(&mut c, root, r, "exchange-power");
+    assert!(path(&mut c, r, (3, 4)).is_some());
+    walk(&mut c, r, (25, 22));
+    talk(&mut c, Up);
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_RADIO_ICE_MEDIC"));
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioEmptyText");
+    finish(&mut c);
+    walk(&mut c, r, (15, 4));
+    travel(&mut c, Up, VAULT, (15, 22));
+    walk(&mut c, r, (15, 4));
+    travel(&mut c, Up, LINE, (9, 14));
+    Ok(c)
+}
+
+fn rail_route(
+    mut c: VisibleShellController,
+    r: &CrystalRuntime,
+    root: &crystal_assets::AssetRoot,
+) -> Result<VisibleShellController> {
+    travel(&mut c, Up, YARD, (23, 30));
+    assert!(path(&mut c, r, (41, 4)).is_none());
+    walk(&mut c, r, (23, 18));
+    c = shot(c, "train")?;
+    walk(&mut c, r, (43, 20));
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioNoTokenText");
+    finish(&mut c);
+    walk(&mut c, r, (5, 20));
+    travel(&mut c, Up, RINGS, (5, 30));
+    walk(&mut c, r, (29, 14));
+    talk(&mut c, Right);
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_RADIO_ICE_PARCEL"));
+    talk(&mut c, Right);
+    page(&mut c, "MnRadioEmptyBoxText");
+    finish(&mut c);
+    c = shot(c, "sorting-loop")?;
+    walk(&mut c, r, (41, 4));
+    travel(&mut c, Up, UPLINK, (41, 30));
+    assert!(path(&mut c, r, (21, 4)).is_none());
+    walk(&mut c, r, (37, 12));
+    c = shot(c, "driver")?;
+    lead(&mut c, "PITCHWICK");
+    beat(&mut c, r, "MN_RADIO_MOSS", TOKEN);
+    c = save(&mut c, root, r, "train-token");
+    walk(&mut c, r, (41, 30));
+    travel(&mut c, Down, RINGS, (41, 4));
+    walk(&mut c, r, (22, 30));
+    c = shot(c, "loop-open")?;
+    walk(&mut c, r, (5, 30));
+    travel(&mut c, Down, YARD, (5, 20));
+    walk(&mut c, r, (43, 20));
+    for yes in [false, true] {
+        talk(&mut c, Up);
+        choice(&mut c, yes);
+        finish(&mut c);
+        assert_eq!(event(&c, TRAIN), yes);
+    }
+    c = save(&mut c, root, r, "train-crossing");
+    walk(&mut c, r, (23, 18));
+    c = shot(c, "crossing")?;
+    walk(&mut c, r, (41, 4));
+    travel(&mut c, Up, UPLINK, (5, 30));
+    assert!(path(&mut c, r, (41, 30)).is_none());
+    walk(&mut c, r, (21, 4));
+    c = shot(c, "uplink")?;
+    travel(&mut c, Up, AIR, (9, 12));
+    Ok(c)
+}
 const DEPOT: &str = "MnStPaulUnionDepot";
 const LINE: &str = "MnIceLineRoom";
 const STUDIO: &str = "MnIceStudio";
@@ -42,20 +224,20 @@ fn prior(c: &mut VisibleShellController, r: &CrystalRuntime, map: &str, n: usize
     ] {
         state.flags.set_event_flag(flag, true)?;
     }
-    // Use the sixth badge's grass starter and level range. Round out
-    // Nibbin and Bristub with Route 3's Mudnip and Route 6's Pitchwick.
-    // Use the pack's level moves without supplying TMs, held items or stat XP.
+    // Five local partners and the Route 11 lighthouse catch. No TMs,
+    // held items, stat experience or manually selected moves.
     for (species, level) in [
-        ("SLIPPERINA", 34),
-        ("CACHEEK", 33),
-        ("BANKMAW", 32),
-        ("PITCHWICK", 33),
-        ("LATCHQUILL", 32),
+        ("CYPRIELLE", 39),
+        ("CACHEEK", if map == STUDIO { 33 } else { 37 }),
+        ("BANKMAW", 39),
+        ("PITCHWICK", 38),
+        ("LATCHQUILL", 38),
+        ("SPLITBEAM", 40),
     ] {
         let partner = r
             .data()
             .create_pokemon(species, level, Dv::from_non_hp(8, 8, 8, 8))?;
-        if map == "MnBrainerdGym" {
+        if map == "MnGrandMaraisPokecenter" {
             let moves: Vec<_> = partner.moves.iter().map(|m| m.name.as_str()).collect();
             eprintln!("Lake party {species} L{level} {moves:?}");
         }
@@ -177,7 +359,7 @@ fn beat(c: &mut VisibleShellController, r: &CrystalRuntime, id: &str, won: &str)
 #[ignore = "requires Basin and a private capture directory"]
 fn ice_broadcast_depot_early_migrating_and_pine_winners() -> Result<()> {
     let (root, r, _) = interior_life::load();
-    for n in [5, 7, 6] {
+    for n in [4, 6, 7, 8] {
         let mut c = interior_life::fixture(&root, &r, DEPOT, (16, 17));
         prior(&mut c, &r, DEPOT, n)?;
         assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
@@ -187,25 +369,27 @@ fn ice_broadcast_depot_early_migrating_and_pine_winners() -> Result<()> {
             .visible_objects
             .iter()
             .any(|actor| actor.object_identifier.as_deref() == Some("MN_ARC_SP_REED"));
-        assert_eq!(reed, n == 6);
-        check_concourse(&c, n == 6);
-        if n == 5 {
+        assert!(!reed);
+        check_concourse(&c, false);
+        if n == 4 {
             c = shot(c, "before")?;
         }
         if n == 6 {
             c = shot(c, "legacy-six")?;
         }
         walk(&mut c, &r, (4, 12));
-        if n == 5 {
+        if n == 4 {
             c = save(&mut c, &root, &r, "before-hatch");
             c = shot(c, "before-hatch")?;
         }
-        if n == 6 {
-            travel(&mut c, Up, LINE, (9, 14));
-            travel(&mut c, Down, DEPOT, (4, 12));
-        } else {
-            travel(&mut c, Up, DEPOT, (4, 11));
+        press(&mut c, Up);
+        at(&mut c, DEPOT, (4, 12));
+        talk(&mut c, Up);
+        page(&mut c, "MnRadioStudioDoorText");
+        if n == 4 {
+            c = shot(c, "sealed")?;
         }
+        finish(&mut c);
         assert!(!event(&c, CLEAR));
     }
     Ok(())
@@ -276,6 +460,20 @@ fn ice_broadcast_native_room_views() -> Result<()> {
         &out,
         &[
             "room-mnstpauluniondepot",
+            "room-mndepotsorting",
+            "room-mndepotexchange",
+            "room-mndepotvault",
+            "room-mndepotyard",
+            "room-mndepotrings",
+            "room-mndepotuplink",
+            "room-mnboundarywaterssurveyshelter",
+            "room-mnboundarylift",
+            "room-mnboundarysluice",
+            "room-mnboundarycistern",
+            "room-mnboundarysubstation",
+            "room-mnboundarydocks",
+            "room-mnboundaryturbine",
+            "room-mnboundaryintake",
             "room-mnicelineroom",
             "room-mnicestudio",
             "room-mnicetransmitter",
@@ -373,22 +571,31 @@ fn visit_clinic(
 
 #[test]
 #[ignore = "requires Basin and private native scene directory"]
-fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
+fn ice_broadcast_return_flight_nine_rooms_and_all_clear() -> Result<()> {
     let (root, r, _) = interior_life::load();
-    let mut c = interior_life::fixture(&root, &r, "MnBrainerdGym", (8, 3));
-    prior(&mut c, &r, "MnBrainerdGym", 5)?;
-    beat(&mut c, &r, "MN_GYM_6", "EVENT_MN_GYM_6_DEFEATED");
-    assert!(event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
-    assert!(event(&c, "EVENT_MN_GYM_6_TM_RECEIVED"));
-    walk(&mut c, &r, (8, 12));
-    travel(&mut c, Down, "MnBrainerd", (12, 36));
-    walk(&mut c, &r, (11, 37));
+    let clinic = "MnGrandMaraisPokecenter";
+    let mut c = interior_life::fixture(&root, &r, clinic, (3, 6));
+    prior(&mut c, &r, clinic, 7)?;
+    c.shell
+        .shell
+        .session_mut()
+        .state_mut()
+        .flags
+        .set_event_flag(SIGNAL, true)?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    assert!(!event(&c, ALERT));
+    travel(&mut c, Down, "MnGrandMarais", (15, 9));
+    page(&mut c, "MnRadioAlarmText");
+    c = shot(c, "call")?;
+    finish(&mut c);
+    assert!(event(&c, ALERT));
+    walk(&mut c, &r, (15, 11));
     talk(&mut c, Left);
     page(&mut c, "MnRadioPhotoText");
     c = shot(c, "josie")?;
     choice(&mut c, false);
     finish(&mut c);
-    at(&mut c, "MnBrainerd", (11, 37));
+    at(&mut c, "MnGrandMarais", (15, 11));
     talk(&mut c, Left);
     choice(&mut c, true);
     finish(&mut c);
@@ -421,11 +628,11 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     finish(&mut c);
     walk(&mut c, &r, (4, 12));
     c = shot(c, "hatch")?;
-    travel(&mut c, Up, LINE, (9, 14));
+    c = mail_route(c, &r, &root)?;
     walk(&mut c, &r, (9, 13));
     assert!(path(&mut c, &r, (3, 4)).is_none());
     c = shot(c, "line-room")?;
-    switch_lead(&mut c, 3); // Pitchwick's Fire attacks cover both bugs.
+    lead(&mut c, "PITCHWICK"); // Pitchwick's Fire attacks cover both bugs.
     beat(&mut c, &r, "MN_RADIO_DAX", GUARD);
     assert!(path(&mut c, &r, (15, 4)).is_none());
     walk(&mut c, &r, (15, 10));
@@ -442,7 +649,7 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_RADIO_ICE_FIRST"));
     walk(&mut c, &r, (5, 9));
-    switch_lead(&mut c, 1); // Cacheek is immune to Psychic and Electric.
+    lead(&mut c, "CACHEEK"); // Cacheek is immune to Psychic and Electric.
     beat(&mut c, &r, "MN_RADIO_TOVA", TECH);
     walk(&mut c, &r, (9, 6));
     c = shot(c, "studio")?;
@@ -472,17 +679,15 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     travel(&mut c, Down, LINE, (3, 4));
     // Walk back to the clinic before Bell. The solved boards and shortcut
     // must survive leaving the station and returning through the public hall.
-    walk(&mut c, &r, (9, 14));
-    travel(&mut c, Down, DEPOT, (4, 12));
+    public_hall(&mut c, &r);
     walk(&mut c, &r, (15, 22));
     travel(&mut c, Down, "MnStPaul", (8, 8));
     c = visit_clinic(c, &r, "clinic-bell")?;
-    walk(&mut c, &r, (4, 12));
-    travel(&mut c, Up, LINE, (9, 14));
+    main_lift(&mut c, &r);
     assert!(event(&c, GUARD) && event(&c, TECH) && event(&c, FEED));
     walk(&mut c, &r, (15, 4));
     c = shot(c, "shortcut")?;
-    travel(&mut c, Up, AIR, (9, 12));
+    c = rail_route(c, &r, &root)?;
     walk(&mut c, &r, (9, 6));
     talk(&mut c, Up);
     page(&mut c, "MnRadioUnreadyText");
@@ -491,7 +696,7 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     walk(&mut c, &r, (9, 8));
     c = shot(c, "bell")?;
     // Bankmaw covers Splitbeam and can keep attacking when Bell switches.
-    switch_lead(&mut c, 2);
+    lead(&mut c, "BANKMAW");
     let boss = "EVENT_MN_RADIO_ICE_BELL";
     if !attempt(&mut c, &r, "MN_RADIO_BELL", boss) {
         assert!(!event(&c, CLEAR) && event(&c, FEED));
@@ -500,12 +705,10 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
         interior_life::walk(&mut c, &r, (3, 7));
         walk(&mut c, &r, (8, 9));
         travel(&mut c, Up, DEPOT, (15, 21));
-        walk(&mut c, &r, (4, 12));
-        travel(&mut c, Up, LINE, (9, 14));
-        walk(&mut c, &r, (15, 4));
-        travel(&mut c, Up, AIR, (9, 12));
+        main_lift(&mut c, &r);
+        studios(&mut c, &r);
         walk(&mut c, &r, (9, 8));
-        switch_lead(&mut c, 4); // Latchquill resists the opener's Normal moves.
+        lead(&mut c, "LATCHQUILL"); // Latchquill resists the opener's Normal moves.
         beat(&mut c, &r, "MN_RADIO_BELL", boss);
     }
     c = save(&mut c, &root, &r, "bell");
@@ -522,9 +725,12 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     c = save(&mut c, &root, &r, "clear");
     assert!(event(&c, CLEAR));
     walk(&mut c, &r, (9, 12));
+    travel(&mut c, Down, UPLINK, (21, 4));
+    walk(&mut c, &r, (5, 30));
+    travel(&mut c, Down, YARD, (41, 4));
+    walk(&mut c, &r, (23, 30));
     travel(&mut c, Down, LINE, (15, 4));
-    walk(&mut c, &r, (9, 14));
-    travel(&mut c, Down, DEPOT, (4, 12));
+    public_hall(&mut c, &r);
     check_concourse(&c, false);
     c = shot(c, "restored-stair")?;
     walk(&mut c, &r, (16, 17));
@@ -541,7 +747,7 @@ fn ice_broadcast_return_flight_three_rooms_and_all_clear() -> Result<()> {
     talk(&mut c, Left);
     choice(&mut c, true);
     finish(&mut c);
-    at(&mut c, "MnBrainerd", (12, 37));
-    assert!(event(&c, CLEAR) && !event(&c, "EVENT_MN_GYM_7_DEFEATED"));
+    at(&mut c, "MnGrandMarais", (15, 11));
+    assert!(event(&c, CLEAR) && !event(&c, "EVENT_MN_GYM_8_DEFEATED"));
     Ok(())
 }

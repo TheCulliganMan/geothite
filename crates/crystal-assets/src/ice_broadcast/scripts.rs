@@ -2,21 +2,22 @@
 //! battles keep the same input and save rules as the rest of the journey.
 use std::collections::BTreeMap;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result};
 use serde_json::Value;
 
 use super::{ALERT, BELL, CLEAR, FEED, FIRST, GUARD, SECOND, TECH, TUNED};
 use crate::trainer_rematches::command as op;
 
+mod sorting;
 mod studio;
 
-type Scripts = BTreeMap<String, Value>;
+pub(super) type Scripts = BTreeMap<String, Value>;
 
-fn put(s: &mut Scripts, label: &str, steps: impl IntoIterator<Item = Value>) {
+pub(super) fn put(s: &mut Scripts, label: &str, steps: impl IntoIterator<Item = Value>) {
     s.insert(label.into(), Value::Array(steps.into_iter().collect()));
 }
 
-fn say(text: &str) -> [Value; 4] {
+pub(super) fn say(text: &str) -> [Value; 4] {
     [
         op("opentext", &[]),
         op("writetext", &[text]),
@@ -25,30 +26,46 @@ fn say(text: &str) -> [Value; 4] {
     ]
 }
 
-fn unless(flag: &str, target: &str) -> [Value; 2] {
+pub(super) fn unless(flag: &str, target: &str) -> [Value; 2] {
     [op("checkevent", &[flag]), op("iffalse", &[target])]
 }
 
-fn when(flag: &str, target: &str) -> [Value; 2] {
+pub(super) fn when(flag: &str, target: &str) -> [Value; 2] {
     [op("checkevent", &[flag]), op("iftrue", &[target])]
 }
 
-// Only the badge starts the emergency. The alert is a receipt for hearing
-// the news, never a second prerequisite for somebody already in the city.
-fn outside(target: &str) -> Vec<Value> {
+// The source of the alarm is Duluth's confirmed distress signal, not the
+// optional light repair in Grand Marais. Earlier visits never start the raid.
+pub(super) fn retired(target: &str) -> Vec<Value> {
     let mut steps = vec![
-        op("checkflag", &["ENGINE_MINERALBADGE"]),
-        op("iffalse", &[target]),
-        op("checkflag", &["ENGINE_GLACIERBADGE"]),
+        op("checkflag", &["ENGINE_RISINGBADGE"]),
         op("iftrue", &[target]),
     ];
-    for proof in [
-        "EVENT_MN_GYM_7_DEFEATED",
-        "EVENT_MN_DEPOT_FOREMAN_DEFEATED",
+    for flag in [
+        "EVENT_MN_GYM_8_DEFEATED",
         "EVENT_MN_SURVEY_RESTORED",
+        "EVENT_MN_INTAKE_FIRST_SEEN",
+        "EVENT_MN_REED_BOUNDARY_DEFEATED",
+        "EVENT_MN_BASIN_BACKSTAIR",
     ] {
-        steps.extend(when(proof, target));
+        steps.extend(when(flag, target));
     }
+    steps
+}
+
+fn eligible(target: &str) -> Vec<Value> {
+    let mut steps = retired(target);
+    steps.extend([
+        op("checkflag", &["ENGINE_GLACIERBADGE"]),
+        op("iffalse", &[target]),
+    ]);
+    steps.extend(unless("EVENT_MN_LIGHTHOUSE_SIGNAL", target));
+    steps
+}
+
+fn outside(target: &str) -> Vec<Value> {
+    let mut steps = eligible(target);
+    steps.extend(unless(ALERT, target));
     steps
 }
 
@@ -66,19 +83,7 @@ fn during(name: &str, s: &mut Scripts, active: &str, after: Option<&str>) -> Res
 }
 
 pub(super) fn install(s: &mut Scripts) -> Result<()> {
-    // Let Sivren finish presenting the badge and the TM before the radio
-    // interrupts. The full-pocket branch must still deliver the same alert.
-    let reward = s
-        .get_mut("MnBrainerdGymLeaderReward")
-        .and_then(Value::as_array_mut)
-        .and_then(|steps| steps.last_mut())
-        .context("Sivren's award")?;
-    ensure!(*reward == op("end", &[]), "unexpected Lake Gym award");
-    *reward = op("sjump", &["MnRadioAlert"]);
-    let mut full = say("MnBrainerdGymLeaderFullText").to_vec();
-    full.push(op("sjump", &["MnRadioAlert"]));
-    put(s, "MnBrainerdGymLeaderFull", full);
-    let mut alert = outside("MnRadioEnd");
+    let mut alert = eligible("MnRadioEnd");
     alert.extend(when(CLEAR, "MnRadioEnd"));
     alert.extend(when(ALERT, "MnRadioEnd"));
     alert.extend(say("MnRadioAlarmText"));
@@ -87,24 +92,23 @@ pub(super) fn install(s: &mut Scripts) -> Result<()> {
     put(s, "MnRadioEnd", [op("end", &[])]);
     put(s, "MnRadioDone", [op("endcallback", &[])]);
 
-    // Josie puts down the optional photo job until the warning is lifted.
-    // The original callback will place her back by the pier if still due.
-    let mut actor = outside("MnRadioNoPhoto");
+    // A scene fires on entering the town. The photographer can repeat the
+    // call for a Continue in town, or if a player comes from a side trail.
+    let mut actor = eligible("MnRadioNoPhoto");
     actor.extend(when(CLEAR, "MnRadioNoPhoto"));
-    actor.extend([
-        op("disappear", &["MN_FRIEND_LAKE"]),
-        op("appear", &["MN_RADIO_JOSIE"]),
-        op("endcallback", &[]),
-    ]);
+    actor.extend([op("appear", &["MN_RADIO_JOSIE"]), op("endcallback", &[])]);
     put(s, "MnRadioPhotographer", actor);
     put(
         s,
         "MnRadioNoPhoto",
         [op("disappear", &["MN_RADIO_JOSIE"]), op("endcallback", &[])],
     );
-    let mut josie = outside("MnRadioEnd");
+    let mut josie = eligible("MnRadioEnd");
     josie.extend(when(CLEAR, "MnRadioEnd"));
-    josie.push(op("sjump", &["MnRadioFlightSouth"]));
+    josie.extend([
+        op("scall", &["MnRadioAlert"]),
+        op("sjump", &["MnRadioFlightSouth"]),
+    ]);
     put(s, "MN_RADIO_JOSIE", josie);
     during(
         "MN_ST_PAUL_DEPOT_PASSENGER",
@@ -123,9 +127,9 @@ pub(super) fn install(s: &mut Scripts) -> Result<()> {
         (
             "MnRadioFlightNorth",
             "MnRadioPilotText",
-            "MN_BRAINERD",
-            "12",
-            "37",
+            "MN_GRAND_MARAIS",
+            "15",
+            "11",
         ),
     ] {
         put(
@@ -145,15 +149,67 @@ pub(super) fn install(s: &mut Scripts) -> Result<()> {
     }
     put(s, "MnRadioStay", [op("closetext", &[]), op("end", &[])]);
     station(s)?;
+    shelter(s)?;
     battles(s);
+    sorting::install(s);
     studio::install(s);
     Ok(())
 }
 
+fn shelter(s: &mut Scripts) -> Result<()> {
+    // The receiver, assistant and Hale all converge on the same call. The
+    // physical hatch checks separately, including on a pre-update LINK save.
+    for name in [
+        "MN_SURVEY_CHIEF",
+        "MN_BOUNDARY_SURVEY_RECEIVER",
+        "MN_BOUNDARY_SURVEY_ASSISTANT",
+        "MnShelterBoat",
+        "MnArcShelterHatch",
+    ] {
+        let original = s
+            .remove(name)
+            .with_context(|| format!("missing shelter script {name}"))?;
+        let open = format!("{name}OnAir");
+        s.insert(open.clone(), original);
+        let mut gate = retired(&open);
+        gate.extend(when(CLEAR, &open));
+        if name == "MnArcShelterHatch" {
+            gate.extend([
+                op("changeblock", &["12", "8", "11"]),
+                op("endcallback", &[]),
+            ]);
+        } else {
+            gate.extend(unless("EVENT_MN_LIGHTHOUSE_SIGNAL", &open));
+            gate.extend([
+                op("checkflag", &["ENGINE_GLACIERBADGE"]),
+                op("iffalse", &["MnBoundarySurveyChiefSignalDenied"]),
+            ]);
+            gate.extend(unless(ALERT, "MnRadioAlert"));
+            gate.push(op("jumptext", &["MnRadioStandbyText"]));
+        }
+        put(s, name, gate);
+    }
+    Ok(())
+}
+
 fn station(s: &mut Scripts) -> Result<()> {
-    // The floor on the ordinary platform never activates the ladder warp.
-    // A cleared player can revisit until the next badge without a second raid.
-    let mut hatch = outside("MnRadioDone");
+    put(
+        s,
+        "MnRadioShut",
+        [
+            op("changeblock", &["4", "10", "120"]),
+            op("endcallback", &[]),
+        ],
+    );
+    let mut door = outside("MnRadioDoorLocked");
+    door.push(op("jumptext", &["MnRadioOpenDoorText"]));
+    put(s, "MnRadioStudioDoor", door);
+    put(
+        s,
+        "MnRadioDoorLocked",
+        [op("jumptext", &["MnRadioStudioDoorText"])],
+    );
+    let mut hatch = outside("MnRadioShut");
     hatch.push(op("changeblock", &["4", "10", "115"]));
     hatch.extend(when(CLEAR, "MnRadioDone"));
     hatch.extend([
@@ -231,11 +287,15 @@ fn battles(s: &mut Scripts) {
         let trainer = format!("MN_RADIO_{name}");
         let mut fight = vec![op("faceplayer", &[])];
         fight.extend(when(won, after));
+        if name == "DAX" {
+            fight.extend(unless(super::POWER, "MnRadioPowerFirst"));
+        }
         if name == "TOVA" {
             fight.extend(unless(GUARD, "MnRadioGuardFirst"));
         }
         if name == "BELL" {
             fight.extend(unless(FEED, "MnRadioFeedFirst"));
+            fight.extend(unless(super::TRAIN, "MnRadioNoToken"));
         }
         fight.extend(say(&format!("MnRadio{name}SeenText")));
         fight.extend([

@@ -34,7 +34,7 @@ fn ice_broadcast_crew_blackout_retry_and_three_persistent_wins() -> anyhow::Resu
             "DAX",
             GUARD,
             1,
-            &[29, 30][..],
+            &[35, 36][..],
             true,
         ),
         (
@@ -43,17 +43,17 @@ fn ice_broadcast_crew_blackout_retry_and_three_persistent_wins() -> anyhow::Resu
             "DAX",
             GUARD,
             1,
-            &[29, 30][..],
+            &[35, 36][..],
             false,
         ),
-        ("MnIceStudio", (5, 9), "TOVA", TECH, 2, &[30, 31][..], false),
+        ("MnIceStudio", (5, 9), "TOVA", TECH, 2, &[36, 37][..], false),
         (
             "MnIceTransmitter",
             (9, 8),
             "BELL",
             BELL,
             7,
-            &[32, 33, 34, 35][..],
+            &[36, 37, 38, 39][..],
             false,
         ),
     ] {
@@ -71,6 +71,10 @@ fn ice_broadcast_crew_blackout_retry_and_three_persistent_wins() -> anyhow::Resu
         let state = c.shell.shell.session_mut().state_mut();
         state.last_spawn_map_constant = Some("MN_ST_PAUL_POKECENTER_1F".into());
         for progress in [
+            "EVENT_MN_LIGHTHOUSE_SIGNAL",
+            "EVENT_MN_RADIO_ICE_PASS",
+            "EVENT_MN_RADIO_ICE_ROOK",
+            "EVENT_MN_RADIO_ICE_POWER",
             "EVENT_MN_COURIER_DEFEATED",
             "EVENT_MN_REED_STPAUL_DEFEATED",
             "EVENT_MN_DEEP_BORE_MANIFEST_READ",
@@ -80,12 +84,17 @@ fn ice_broadcast_crew_blackout_retry_and_three_persistent_wins() -> anyhow::Resu
         }
         assert!(state.storage.party.add_pokemon(lead));
         state.sync_party_from_storage();
-        for (index, badge) in BADGE_ENGINE_FLAGS.iter().take(6).enumerate() {
+        for (index, badge) in BADGE_ENGINE_FLAGS.iter().take(7).enumerate() {
             state.badges.johto[index] = true;
             state.flags.set_engine_flag(badge, true)?;
             state
                 .flags
                 .set_event_flag(&format!("EVENT_MN_GYM_{}_DEFEATED", index + 1), true)?;
+        }
+        if won == BELL {
+            for f in ["EVENT_MN_RADIO_ICE_TOKEN", "EVENT_MN_RADIO_ICE_TRAIN"] {
+                state.flags.set_event_flag(f, true)?;
+            }
         }
         for flag in &PROGRESS[..prior] {
             state.flags.set_event_flag(flag, true)?;
@@ -152,7 +161,7 @@ fn ice_broadcast_crew_blackout_retry_and_three_persistent_wins() -> anyhow::Resu
             walk(&mut loaded, &runtime, (8, 8));
             winona::travel(&mut loaded, Up, "MnStPaulUnionDepot", (15, 21));
             walk(&mut loaded, &runtime, (4, 12));
-            winona::travel(&mut loaded, Up, map, (9, 14));
+            super::ice_broadcast::main_lift(&mut loaded, &runtime);
             walk(&mut loaded, &runtime, stand);
             assert!(visible(&mut loaded));
             talk(&mut loaded, Up);

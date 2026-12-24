@@ -63,6 +63,20 @@ export const legs = [
 
 export const itascaGate = 'room-mnitascagatehouse';
 
+// Insert the two out-and-back trips on the first pass through each stop.
+// The League journey shares the North Shore roads after the rescue.
+export function chapterRoute(index, progression) {
+  const path = [...(legs[index] ?? [])];
+  for (const trip of [progression?.radio, progression?.basin]) {
+    if (trip?.chapter !== index + 1) continue;
+    const at = path.indexOf(trip.stops[0]);
+    if (at < 0 || trip.stops[0] !== trip.stops.at(-1))
+      throw new Error('Disconnected chapter trip at ' + trip.stops[0]);
+    path.splice(at, 1, ...trip.stops);
+  }
+  return path;
+}
+
 // Keep the narrative milestones separate from reachable side rooms: the
 // presence of a connection does not imply its warp is currently unlocked.
 export function journeyGroups(maps, atlas) {
@@ -71,7 +85,7 @@ export function journeyGroups(maps, atlas) {
     label: i < 8 ? 'Badge ' + (i + 1) + ' · ' + (byId.get(route.at(-1))?.name || route.at(-1))
       : 'League · North Shore',
     destination: route.at(-1),
-    ids: [...new Set(route.filter(id => byId.has(id)))]
+    ids: [...new Set(chapterRoute(i, atlas?.progression).filter(id => byId.has(id)))]
   }));
   const radio = atlas?.progression?.radio;
   if (radio) {
@@ -80,7 +94,6 @@ export function journeyGroups(maps, atlas) {
     groups[3].ids.push(radio.depot);
     const chapter = groups[radio.chapter - 1];
     chapter.label = 'Badge ' + radio.chapter + ' · ' + byId.get(radio.city).name + ' return → ' + byId.get(chapter.destination).name;
-    chapter.ids = [...new Set([...radio.stops, ...chapter.ids])];
   }
   const assigned = new Map();
   groups.forEach((group, i) => group.ids.forEach(id => {

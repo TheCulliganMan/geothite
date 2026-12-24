@@ -146,6 +146,16 @@ impl CrystalRuntime {
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let mut trainer_portraits =
             crystal_assets::TrainerPortraitOverrides::for_display(&runtime_files, &data.trainers)?;
+        for (id, template) in [
+            ("MN_BASIN_WATCH", "MN_LODE_COURIER"),
+            ("MN_RADIO_MOSS", "MN_ICE_HQ_OPERATIONS_GUARD"),
+            ("MN_RADIO_PAX", "MN_ICE_HQ_OPERATIONS_GUARD"),
+            ("MN_RADIO_ROOK", "MN_ICE_HQ_RELAY_PATROL"),
+            ("MN_BASIN_GUARD", "MN_LODE_COURIER"),
+            ("MN_BASIN_FOREMAN", "MN_LODE_FOREMAN"),
+        ] {
+            trainer_portraits.inherit(&data.trainers, id, template);
+        }
         for (id, template) in road_portraits {
             trainer_portraits.inherit(&data.trainers, &id, &template);
         }

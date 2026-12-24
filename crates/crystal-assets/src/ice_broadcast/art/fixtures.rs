@@ -2,7 +2,7 @@
 //! on walls. Only flush inlaid conduits run beneath the player's feet.
 use super::pixels::{Block, FLOOR, LADDER, WALL};
 
-pub(super) fn deck(kind: u8, wood: bool) -> Block {
+pub(in crate::ice_broadcast) fn deck(kind: u8, wood: bool) -> Block {
     let mut b = Block::solid(0, 1);
     b.collision = [FLOOR; 4];
     for y in [0, 16] {
@@ -64,13 +64,13 @@ pub(super) fn deck(kind: u8, wood: bool) -> Block {
     b
 }
 
-pub(super) fn stairs(kind: u8, wood: bool) -> Block {
+pub(in crate::ice_broadcast) fn stairs(kind: u8, wood: bool) -> Block {
     let mut b = deck(b'.', wood);
     if kind != b'U' {
         b.collision = [WALL, WALL, FLOOR, LADDER];
         b.ink[..8].fill(if kind == b'A' { 4 } else { 3 });
         b.rim(0, 0, 32, 15, 3);
-        b.word(11, 5, if kind == b'A' { "REC" } else { "AIR" }, 0);
+        b.word(11, 5, if kind == b'A' { "REC" } else { "B5" }, 0);
         for x in [4, 25] {
             b.fill(x, 5, 3, 5, 1);
             b.dot(x + 1, 6, 0);
@@ -90,7 +90,7 @@ pub(super) fn stairs(kind: u8, wood: bool) -> Block {
     b
 }
 
-pub(super) fn riser(right: bool, wood: bool) -> Block {
+pub(in crate::ice_broadcast) fn riser(right: bool, wood: bool) -> Block {
     let mut b = Block::solid(if wood { 6 } else { 1 }, 3);
     let x = if right { 0 } else { 16 };
     for (dx, w, s) in [(1, 14, 2), (3, 2, 1), (7, 1, 3), (10, 3, 1), (11, 1, 0)] {
@@ -106,7 +106,7 @@ pub(super) fn riser(right: bool, wood: bool) -> Block {
     b
 }
 
-pub(super) fn ceiling() -> Block {
+pub(in crate::ice_broadcast) fn ceiling() -> Block {
     let mut b = Block::solid(1, 3);
     for x in [0, 16] {
         b.fill(x, 4, 16, 7, 2);
@@ -121,7 +121,7 @@ pub(super) fn ceiling() -> Block {
     b
 }
 
-pub(super) fn rail() -> Block {
+pub(in crate::ice_broadcast) fn rail() -> Block {
     let mut b = Block::solid(1, 3);
     for x in [0, 16] {
         b.fill(x, 1, 16, 9, 2);
@@ -152,7 +152,7 @@ fn rack() -> Block {
 
 // The modulation monitor has a single wide CRT over a ventilated chassis.
 // The graticule stays dark behind the bright carrier trace.
-pub(super) fn post() -> Block {
+pub(in crate::ice_broadcast) fn post() -> Block {
     let mut b = rack();
     b.collision = [WALL, FLOOR, WALL, FLOOR];
     for y in 0..4 {
@@ -169,7 +169,7 @@ pub(super) fn post() -> Block {
     b
 }
 
-pub(super) fn shutter() -> Block {
+pub(in crate::ice_broadcast) fn shutter() -> Block {
     let mut b = Block::solid(1, 3);
     for x in [0, 16] {
         for y in (2..26).step_by(4) {
@@ -209,7 +209,7 @@ pub(super) fn shutter() -> Block {
     b
 }
 
-pub(super) fn speaker() -> Block {
+pub(in crate::ice_broadcast) fn speaker() -> Block {
     let mut b = Block::solid(6, 3);
     for x in [0, 16] {
         b.rim(x, 0, 16, 30, 3);
@@ -237,7 +237,7 @@ pub(super) fn speaker() -> Block {
     b
 }
 
-pub(super) fn mast() -> Block {
+pub(in crate::ice_broadcast) fn mast() -> Block {
     let mut b = Block::solid(4, 3);
     b.rim(0, 1, 32, 29, 3);
     b.ink[5..7].fill(3);

@@ -220,14 +220,18 @@ impl Guide<'_> {
                 };
                 let team = self.team(r, "first")?;
                 self.add(view, name, actor, point, r, role, vec![team])?;
-            } else if matches!(actor.script.as_str(), "MN_RADIO_DAX" | "MN_RADIO_TOVA" | "MN_RADIO_BELL") {
+            } else if matches!(
+                actor.script.as_str(),
+                "MN_RADIO_PAX" | "MN_RADIO_ROOK" | "MN_RADIO_DAX" | "MN_RADIO_TOVA" | "MN_RADIO_BELL"
+                    | "MN_RADIO_MOSS" | "MN_BASIN_GUARD" | "MN_BASIN_FOREMAN" | "MN_BASIN_WATCH"
+            ) {
                 // These actors battle in their conversations. They have no
                 // trainer sight line, and their script owns the victory flag.
                 let battle = room
                     .scripted_trainer_battles
                     .iter()
                     .find(|b| b.source_script == actor.script && b.request.trainer_id == actor.script)
-                    .with_context(|| format!("missing radio battle for {}", actor.script))?;
+                    .with_context(|| format!("missing story battle for {}", actor.script))?;
                 let team = self.team(&battle.request, "first")?;
                 self.add(view, name, actor, point, &battle.request, "story", vec![team])?;
             } else if let Some(prefix) = guide_catalog::josie_team_prefix(&actor.script) {

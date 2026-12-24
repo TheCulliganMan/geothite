@@ -76,6 +76,16 @@ pub(super) fn install(data: &mut GameDataSet, files: &mut Files) -> Result<()> {
             .collision
             .insert(format!("{id:02x}"), source.collision["60"].clone());
     }
+    // Retain the STUDIO nameplate above the closed mail hatch. Reuse
+    // the existing ironwork for the two lower rows of the shutter.
+    sheet.layout.extend_from_within(115 * 16..116 * 16);
+    for (i, from) in [(8, 0), (9, 3), (12, 4), (13, 7)] {
+        sheet.layout[120 * 16 + i] = sheet.layout[115 * 16 + from];
+    }
+    sheet.collision.insert(
+        "78".into(),
+        [WALL, WALL, WALL, FLOOR].map(str::to_owned).into(),
+    );
     sheet.publish(data, files, "train_station")
 }
 

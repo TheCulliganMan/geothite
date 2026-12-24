@@ -30,23 +30,33 @@ pub(super) fn guide_warp(
     warp: &WarpEvent,
 ) -> Result<GateWarp> {
     let target = warp.target_map_constant.as_str();
-    // At the radio station a ladder and its adjacent landing both point
-    // across the same doorway. Only the opposite room's destination index
-    // distinguishes the landing while the depot hatch is still covered.
-    if matches!(room.id.as_str(), "MnIceLineRoom" | "MnIceStudio" | "MnIceTransmitter")
-        || (room.id == "MnStPaulUnionDepot" && target == "MN_ICE_LINE_ROOM")
+    // The ladder and its adjacent landing both point across the same doorway.
+    // Use the reverse destination index even while a hatch is covered.
+    if matches!(
+        room.id.as_str(),
+        "MnDepotSorting" | "MnDepotExchange" | "MnDepotVault"
+            | "MnDepotYard" | "MnDepotRings" | "MnDepotUplink"
+            | "MnIceLineRoom" | "MnIceStudio" | "MnIceTransmitter"
+            | "MnBoundaryLift" | "MnBoundarySluice" | "MnBoundaryTurbine"
+            | "MnBoundaryCistern" | "MnBoundarySubstation" | "MnBoundaryDocks"
+    ) || matches!(
+        (room.id.as_str(), target),
+        ("MnStPaulUnionDepot", "MN_DEPOT_SORTING")
+            | ("MnBoundaryWatersSurveyShelter", "MN_BOUNDARY_LIFT")
+            | ("MnBoundaryIntake", "MN_BOUNDARY_TURBINE")
+    )
     {
         let other = data.maps.get(&warp.target_map).or_else(|| {
             data.maps.values().find(|m| m.attributes.map_constant.as_deref() == Some(target))
-        }).context("radio ladder destination")?;
-        let source = room.attributes.map_constant.as_deref().context("radio room ID")?;
+        }).context("ladder destination")?;
+        let source = room.attributes.map_constant.as_deref().context("ladder room ID")?;
         for back in &other.events.warps {
             if back.target_map_constant == source && warp_landing(room, back)? == warp {
                 return Ok(GateWarp::ArrivalOnly);
             }
         }
         let landing = warp_tile_position_checked(warp_landing(other, warp)?)
-            .context("radio ladder landing")?;
+            .context("ladder landing")?;
         return Ok(GateWarp::Exit { direction: "gate", landing, walk_trigger: None });
     }
     let trail = match (room.id.as_str(), target) {
@@ -106,8 +116,8 @@ pub(super) fn guide_warp(
 fn warp_landing<'a>(room: &'a MapModule, warp: &WarpEvent) -> Result<&'a WarpEvent> {
     let index = usize::try_from(warp.target_warp_id)?
         .checked_sub(1)
-        .context("one-based radio warp index")?;
-    room.events.warps.get(index).context("missing radio landing")
+        .context("one-based ladder warp index")?;
+    room.events.warps.get(index).context("missing ladder landing")
 }
 
 pub(super) fn josie_team_prefix(script: &str) -> Option<String> {

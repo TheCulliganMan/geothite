@@ -1,7 +1,7 @@
 // Coordinates are runtime walking tiles, north up. Only an actual boundary
 // crossing constrains geography. Doors never imply a shared edge.
 import assert from 'node:assert/strict';
-import { legs } from '../web-client/explorer/guide.js';
+import { chapterRoute, legs } from '../web-client/explorer/guide.js';
 
 // Reviewed side trips off the earned-party itinerary. Never classify an
 // unfamiliar area from its shape. In particular, the headwaters field trip
@@ -20,46 +20,62 @@ const branches = [
 
 ];
 
-// The two flights shorten the return to St. Paul. The walking witness still
-// has to reach the depot, use each real stair and come back outside.
-function radioTrip(world,story,links) {
-  const south=story?.stages.find(s=>s.id==='radio-flight-south')?.flight;
-  if (!south || !story.witness.complete) return;
-  const north=story.stages.find(s=>s.id==='radio-flight-north').flight;
-  const station=story.stages.find(s=>s.id==='radio-hatch');
-  const steps=story.witness.steps;
-  const start=steps.findIndex(s=>s.stage==='radio-hatch');
-  const end=steps.findIndex(s=>s.stage==='radio-clear');
-  const route=steps.slice(start,end+2).flatMap(s=>s.via);
+// Keep each walk through the actual doors, including backtracking to the
+// freight lift. The optional flights shorten only the outdoor part of the trip.
+function interiorTrips(world,story,links,passages) {
+  if (!story?.witness.complete) return {};
+  const stage=id=>story.stages.find(s=>s.id===id);
   const views=new Map(world.maps.map(r=>[r.id,r.view]));
-  const first=route.findIndex(e=>views.get(e.from)===south.to && e.to===station.map);
-  const last=route.findIndex(e=>e.from===station.map && views.get(e.to)===north.from);
-  assert.ok(first>=0 && last>first && north.to===south.from, 'Incomplete Union Depot return');
-  links.push(south,north);
-  const stops=[south.from,south.to];
-  for (const edge of route.slice(first,last+1)) {
-    const from=views.get(edge.from), to=views.get(edge.to);
-    assert.equal(stops.at(-1),from);
-    if (!links.some(l=>l.from===from && l.to===to && l.kind==='door'))
-      links.push({from,to,kind:'door',requires:edge.requires});
-    stops.push(to);
+  function trip(city,enter,finish) {
+    const room=stage(enter);
+    const steps=story.witness.steps;
+    const start=steps.findIndex(s=>s.stage===enter), end=steps.findIndex(s=>s.stage===finish);
+    const route=steps.slice(start,end+2).flatMap(s=>s.via);
+    const first=route.findIndex(e=>views.get(e.from)===city && e.to===room.map);
+    const last=route.findLastIndex(e=>e.from===room.map && views.get(e.to)===city);
+    assert.ok(start>=0 && end>start && first>=0 && last>first, 'Incomplete return from '+room.map);
+    const stops=[city];
+    for (const edge of route.slice(first,last+1)) {
+      const from=views.get(edge.from), to=views.get(edge.to);
+      assert.equal(stops.at(-1),from);
+      // Several depot ladders share a pair of floor names. Keep the exact
+      // departure and landing selected by the witness in travel order.
+      passages.push({...edge,from,to,kind:'door'});
+      if (!links.some(l=>l.from===from && l.to===to && l.kind==='door'))
+        links.push({from,to,kind:'door'});
+      stops.push(to);
+    }
+    return {chapter:room.chapter,city,stops};
   }
-  stops.push(north.to);
-  return {chapter:station.chapter, city:south.to, depot:station.view, stops};
+  const south=stage('radio-flight-south').flight, north=stage('radio-flight-north').flight;
+  assert.ok(south.from===stage('radio-alert').view && north.from===south.to && north.to===south.from,
+    'Broken radio flight return');
+  links.push(south,north);
+  const radio=trip(south.to,'radio-hatch','radio-clear');
+  radio.depot=stage('radio-hatch').view;
+  radio.stops=[south.from,...radio.stops,north.to];
+  const basin=trip(views.get('MnBoundaryWaters'),'chief','intake');
+  return {radio,basin};
 }
 
 function progression(panels,links,world,story) {
-  const radio=radioTrip(world,story,links);
+  const passages=[];
+  const trips=interiorTrips(world,story,links,passages);
   const journey=new Set(legs.flat());
   const lobby=world.maps.find(r=>r.id==='MnLeagueLobby')?.scripts;
   const register=lobby?.MnElyRegister || [];
   const required=new Set([...register,...(lobby?.MnElySurveyDenied||[])]
     .filter(s=>s.action==='requires/checks' && s.flag).map(s=>s.flag));
   const travel=(from,to)=>links.find(l=>l.from===from && l.to===to && !['exit','water'].includes(l.kind));
-  const itinerary=legs.flatMap((leg,i)=>{
-    const path=radio?.chapter===i+1 ? [...radio.stops,...leg.slice(1)] : leg;
-    return path.slice(1).map((to,j)=>travel(path[j],to));
+  const itinerary=legs.flatMap((_,i)=>{
+    const path=chapterRoute(i,trips);
+    return path.slice(1).map((to,j)=>{
+      const from=path[j];
+      if (passages[0]?.from===from && passages[0].to===to) return passages.shift();
+      return travel(from,to);
+    });
   });
+  assert.equal(passages.length,0,'Missing indoor waypoint in badge journey');
   const reviewed=Boolean(story?.witness.complete) && itinerary.every(Boolean) && required.has('EVENT_MN_SURVEY_RESTORED') &&
     [...required].filter(f=>/^ENGINE_.*BADGE$/.test(f)).length===8 &&
     required.has('EVENT_MN_HEADWATERS_READING');
@@ -86,10 +102,11 @@ function progression(panels,links,world,story) {
     const category=journey.has(p.id)?'journey':reviewed && !story.witness.visited.includes(p.id) && paths.has(p.id) && !grants?'optional':'review';
     const champion=scripts.find(s=>s.ops.some(o=>o.action==='requires/checks' && o.flag==='EVENT_MN_LEAGUE_CHAMPION'));
     p.category=category;
-    if (radio) {
+    if (trips.radio) {
       const ride=story.stages.find(s=>s.flight?.from===p.id);
       if (ride) p.access=ride.title+(ride.until.includes('EVENT_MN_RADIO_ICE_CLEAR')
-        ? ' · After badge 6, before the all clear' : ' · After badge 6, before badge 7');
+        ? ' · After the Duluth signal, before the all clear' : ' · After the alert, until the intake rescue');
+      if (p.id===trips.basin.city) p.access='Broadcast the all clear before confronting Hale';
     }
     if (category==='optional' && waterways.has(p.id)) p.access='Water crossing';
     if (p.id==='room-mnstillrootgrove') {
@@ -115,7 +132,7 @@ function progression(panels,links,world,story) {
     if (champion) p.champion=[champion.room,champion.id];
   }
   return {registration:register.length?'MnLeagueLobby:MnElyRegister':null,
-    checks:[...required],reviewed,itinerary,radio};
+    checks:[...required],reviewed,itinerary,...trips};
 }
 
 const steps = {west:[-1,0], east:[1,0], north:[0,-1], south:[0,1]};

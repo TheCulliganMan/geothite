@@ -394,22 +394,51 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             }
         }
         let mut doors = Vec::new();
-        let mut radio_controls = Vec::new();
+        let mut controls = Vec::new();
+        let mut subtitle = None;
         for section in view["sections"].as_array().context("sections")? {
             let name=section["map"].as_str().context("map")?;
             let (_,x,y)=&views[name];
             let room = &data.maps[name];
+            match name {
+                "MnDepotSorting" | "MnDepotExchange" | "MnDepotVault"
+                | "MnDepotYard" | "MnDepotRings" | "MnDepotUplink"
+                | "MnIceLineRoom" | "MnIceStudio" | "MnIceTransmitter" => {
+                    subtitle = Some("St. Paul · Below Union Depot");
+                }
+                "MnBoundaryLift" | "MnBoundarySluice" | "MnBoundaryTurbine"
+                | "MnBoundaryCistern" | "MnBoundarySubstation" | "MnBoundaryDocks" => {
+                    subtitle = Some("Boundary Waters · Below the survey shelter");
+                }
+                _ => {}
+            }
             for event in &room.events.bg_events {
                 let label = match event.script.as_str() {
                     "MnRadioPanel" => "Line panel",
+                    "MnRadioBreaker" => "Power breaker",
+                    "MnRadioDirectory" => "Sorting directory",
+                    "MnRadioAid" => "First aid",
+                    "MnRadioVaultGate" => "Pass gate",
+                    "MnRadioParcel" => "Parcel",
+                    "MnRadioShunt" => "Yard switch",
+                    "MnRadioStudioDoor" => "West stair notice",
                     "MnRadioLeft" => "Left switch",
                     "MnRadioMiddle" => "Middle switch",
                     "MnRadioRight" => "Right switch",
                     "MnRadioMaster" => "Master recorder",
                     "MnRadioMic" => "Microphone",
+                    "MnBasinValve" => "Sluice valve",
+                    "MnBasinEastGate" => "East gate",
+                    "MnBasinCut" => "Isolation switch",
+                    "MnBasinStart" => "Power switch",
+                    "MnBasinDrain" => "Cistern drain",
+                    "MnBasinWinch" => "Pontoon winch",
                     _ => continue,
                 };
-                radio_controls.push(json!({
+                if controls.iter().any(|pin: &Value| pin["name"] == label) {
+                    continue;
+                }
+                controls.push(json!({
                     "name": label, "x": x + u64::from(event.x), "y": y + u64::from(event.y)
                 }));
             }
@@ -447,8 +476,24 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                         }
                     }
                 }
-                if name == "MnStPaulUnionDepot" && warp.target_map_constant == "MN_ICE_LINE_ROOM" {
-                    door["name"] = json!("Radio station · Lake Badge");
+                // Multiple pads link the same floors. The target index
+                // distinguishes the separate wings and their return pads.
+                let label = match (name, warp.target_map_constant.as_str(), warp.target_warp_id) {
+                    ("MnStPaulUnionDepot", "MN_DEPOT_SORTING", _) => "West stairs · After the alert",
+                    ("MnDepotSorting", "MN_DEPOT_EXCHANGE", 4) => "A · West exchange",
+                    ("MnDepotExchange", "MN_DEPOT_SORTING", 6) => "A · Sorting annex",
+                    ("MnDepotSorting", "MN_DEPOT_VAULT", 6) => "B · East vault",
+                    ("MnDepotVault", "MN_DEPOT_SORTING", 8) => "B · Sorting annex",
+                    ("MnDepotSorting", "MN_DEPOT_EXCHANGE", 8) => "C · East exchange",
+                    ("MnDepotExchange", "MN_DEPOT_SORTING", 10) => "C · Sorting floor",
+                    ("MnDepotSorting", "MN_DEPOT_VAULT", 8) => "D · West vault",
+                    ("MnDepotVault", "MN_DEPOT_SORTING", 12) => "D · Sorting floor",
+                    ("MnDepotRings", "MN_DEPOT_UPLINK", _) => "East uplink",
+                    ("MnDepotYard", "MN_DEPOT_UPLINK", _) => "West uplink",
+                    _ => "",
+                };
+                if !label.is_empty() {
+                    door["name"] = json!(label);
                 }
                 doors.push(door);
             }
@@ -473,9 +518,11 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 doors.push(json!({"dir":edge.direction,"to":to,"x":x+sx as u64,"y":y+sy as u64,"generatedWarp":true}));
             }
         }
-        if !radio_controls.is_empty() {
-            view["subtitle"] = json!("St. Paul · Below Union Depot");
-            view["landmarks"].as_array_mut().context("radio controls")?.extend(radio_controls);
+        if let Some(text) = subtitle {
+            view["subtitle"] = json!(text);
+        }
+        if !controls.is_empty() {
+            view["landmarks"].as_array_mut().context("room controls")?.extend(controls);
         }
         let exits=view["exits"].as_array_mut().context("exits")?;
         for door in doors {

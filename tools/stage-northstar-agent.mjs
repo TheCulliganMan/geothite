@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { lstat, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
-import { guideHref, itascaGate, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
+import { chapterRoute, guideHref, itascaGate, journeyGroups, labelMaps, legs } from '../web-client/explorer/guide.js';
 import { caveDetour, crossings, practiceProof, spatialIndex } from './stage-northstar-paths.mjs';
 import { agentInstructions, contract } from './stage-northstar-contract.mjs';
 import { storyRoute } from './northstar-story-route.mjs';
@@ -142,7 +142,17 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const groups=journeyGroups(maps,atlas);
   const roads=new Map(story?.routes.map(road=>[road.view,road]));
   const witnessUrl=story && put(base+'witness.json',{kind:'witness',...story.witness});
-  const storyUrl=story && put(base+'progression.json',{...story,witness:witnessUrl});
+  // Keep the complete route and all stage flags in one bounded resource.
+  // Link verbose script offsets by stable stage ID, independent of page size.
+  let storyUrl;
+  if (story) {
+    const proofs=story.stages.map(({id,map,evidence})=>({id,map,steps:evidence}))
+      .sort((a,b)=>order(a.id,b.id));
+    const evidencePages=pages('evidence','story',proofs,'id');
+    const stages=story.stages.map(s=>({...s,
+      evidence:evidencePages.find(page=>page.first<=s.id && s.id<=page.last).url}));
+    storyUrl=put(base+'progression.json',{...story,stages,evidencePages,witness:witnessUrl});
+  }
   // A location can serve more than one activity. Use its earliest main stop
   // for badge estimates, keeping optional return visits separate.
   const stops=new Map();
@@ -163,6 +173,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       const state=journeyState(duel.chapter-1);
       for(const flag of duel.requires) state.flags[flag]=true;
       for(const flag of duel.grants) state.flags[flag]=false;
+      for(const flag of duel.until??[]) state.flags[flag]=false;
       return state;
     }
     const road=roads.get(v.id);
@@ -383,11 +394,9 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const milestones=[];
   const chapters=groups.map((group,i)=>{
     const id=String(i+1),cards=group.ids.map(k=>summaries.get(k));
-    const radio=atlas?.progression?.radio;
-    const loop=radio?.chapter===i+1?radio.stops:[];
+    const route=chapterRoute(i,atlas?.progression);
     // A return over the same road does not award another set of first wins.
-    const order=unique(legs[i]||[]).filter(k=>byId.get(k)?.route);
-    order.unshift(...unique(loop).filter(k=>postsByMap.get(k)?.some(p=>p.role==='story')));
+    const order=unique(route).filter(k=>byId.get(k)?.route || postsByMap.get(k)?.some(p=>p.role==='story'));
     const leader=trainers.posts.find(p=>p.id==='MN_GYM_'+id);
     const badge=story?.stages.find(s=>s.id==='badge-'+id);
     if(leader) order.push(leader.view);
@@ -398,7 +407,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     const firstVisits=timeline.filter(c=>!milestones.includes(c));
     milestones.push(...firstVisits);
     const url=put(path('chapters',id),{id,kind:'chapter',name:group.label,locations:cards,
-      itinerary:[...loop,...timeline.map(c=>c.id).filter(k=>!loop.includes(k))],
+      itinerary:atlas?.progression?.radio?.chapter===i+1 && leader ? [...route,leader.view] : timeline.map(c=>c.id),
       badgeCount:i<9?i:null,optional:Boolean(group.optional),
       objective:leader?{trainer:leader.id,script:leader.object,
         checks:badge?badge.evidence.filter(s=>badge.requires.includes(s.flag)):

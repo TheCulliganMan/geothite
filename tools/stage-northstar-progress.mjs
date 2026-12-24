@@ -83,9 +83,9 @@ export function availability(post,room,state) {
     (post.role==='story'?steps.find(s=>s.action==='sets' && s.flag)?.flag:undefined);
   const defeated=Boolean(defeat && state.flags[defeat]);
   const guards=steps.filter(s=>s.kind==='branch' && s.predicate?.flag)
-    .map(s=>({flag:s.predicate.flag,set:state.flags[s.predicate.flag]??null,at:s.at,target:s.target}));
+    .map(s=>({flag:s.predicate.flag,set:state.flags[s.predicate.flag]??null,at:s.at,target:s.target,condition:s.condition}));
   const locked=(post.id===home && !state.flags[champion]) ||
-    guards.some(g=>badgeFlags.includes(g.flag)&&g.set===false);
+    guards.some(g=>badgeFlags.includes(g.flag) && g.set===false && g.condition==='false / no');
   const cleared=post.role==='leader' && state.flags['EVENT_'+post.id+'_DEFEATED'];
   const status=defeated||cleared?'defeated':visibility.visible===false?'hidden':locked?'locked':
     visibility.visible===null?'unknown':post.double&&!state.twoReady?'party-dependent':

@@ -527,6 +527,10 @@ mod minnesota_gyms;
 mod rescue_routes;
 #[path = "tests/ice_broadcast.rs"]
 mod ice_broadcast;
+#[path = "tests/boundary_works.rs"]
+mod boundary_works;
+#[path = "tests/ice_broadcast_fly.rs"]
+mod ice_broadcast_fly;
 #[path = "tests/ice_broadcast_crew.rs"]
 mod ice_broadcast_crew;
 #[path = "tests/minnesota_hm_progression.rs"]

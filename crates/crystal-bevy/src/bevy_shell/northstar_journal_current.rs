@@ -23,19 +23,54 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
     if has("EVENT_MN_LEAGUE_RUN_ACTIVE") || has(TITLE) {
         return trail(flags, badges, true);
     }
-    if badges[5] && !badges[6] && radio_due(flags, pack) {
-        let (title, clues) = if has("EVENT_MN_RADIO_ICE_BELL") {
-            ("GO LIVE", ["THE DAM KEEPER IS READY.", "USE THE MICROPHONE IN", "THE EAST BOOTH BELOW", "ST PAUL UNION DEPOT."])
-        } else if has("EVENT_MN_RADIO_ICE_FEED") {
-            ("THE LAKE LINE", ["THE SHUTTERS ARE OPEN.", "RETURN TO THE LINE ROOM.", "TAKE THE EAST STAIRS", "TO THE TRANSMITTER."])
-        } else if has("EVENT_MN_RADIO_ICE_TUNED") {
-            ("THE RECORDER", ["THE THREE DECKS ARE LIT.", "PATCH THE LAKE THROUGH", "AT THE TOP RIGHT OF", "THE STUDIO."])
-        } else if has("EVENT_MN_RADIO_ICE_GUARD") {
-            ("A STOLEN SIGNAL", ["WEST STAIRS TO THE", "STUDIO. READ THE NOTE", "ON THE RECORDER AT THE", "TOP RIGHT."])
-        } else {
-            ("THE DAM WARNING", ["ST PAUL UNION DEPOT.", "TAKE THE WEST STAIRS.", "JOSIE HAS A RIDE BY", "THE BRAINERD GYM."])
-        };
-        return note_at(Town("ST PAUL"),Rail,title,clues);
+    // A visit to St. Paul before Mina's call is still an ordinary visit.
+    // Earlier saves can already be in the Intake or have finished the raid.
+    if pack
+        .split('+')
+        .any(|id| id == "northstar-mille-lacs-basin-v1")
+        && has("EVENT_MN_LIGHTHOUSE_SIGNAL")
+        && !has(RESTORED)
+        && !has("EVENT_MN_REED_BOUNDARY_DEFEATED")
+    {
+        let legacy = badges[7]
+            || has("EVENT_MN_GYM_8_DEFEATED")
+            || has("EVENT_MN_INTAKE_FIRST_SEEN")
+            || has("EVENT_MN_BASIN_BACKSTAIR");
+        if !legacy && !has("EVENT_MN_RADIO_ICE_CLEAR") {
+            if !badges[6] {
+                return note_at(
+                    Town("BEMIDJI"),
+                    Pines,
+                    "THE PINE BADGE",
+                    [
+                        "ORLIS RUNS THE GYM IN",
+                        "BEMIDJI. WIN THE PINE",
+                        "BADGE BEFORE HEADING",
+                        "TO THE NORTH SHORE.",
+                    ],
+                );
+            }
+            return broadcast(flags);
+        }
+        if has("EVENT_MN_ARC_LINK_SENT") {
+            if legacy && !has("EVENT_MN_INTAKE_FIRST_SEEN") {
+                return note_at(
+                    Town("BOUNDARY WATERS"),
+                    Harbor,
+                    "THE INTAKE",
+                    [
+                        "THE MOTOR GATE IS OPEN.",
+                        "FROM THE FREIGHT LIFT,",
+                        "GO EAST TO THE MOTOR",
+                        "AND ON TO THE INTAKE.",
+                    ],
+                );
+            }
+            return waterworks(flags);
+        }
+        if !legacy && !has("EVENT_MN_SURVEY_CHIEF_DEFEATED") {
+            return broadcast(flags);
+        }
     }
     if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
         if has(RESTORED) && badges[6] && !badges[7] {
@@ -266,10 +301,372 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
     }
 }
 
-pub(super) fn radio_due(flags: &BTreeSet<String>, pack: &str) -> bool {
-    pack.split('+').any(|v| v == "northstar-mille-lacs-basin-v1")
-        && !["EVENT_MN_RADIO_ICE_CLEAR", "EVENT_MN_GYM_7_DEFEATED",
-            "EVENT_MN_DEPOT_FOREMAN_DEFEATED", RESTORED].iter().any(|f|flags.contains(*f))
+fn broadcast(flags: &BTreeSet<String>) -> Entry {
+    let has = |flag: &str| flags.contains(flag);
+    if has("EVENT_MN_RADIO_ICE_CLEAR") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "IVY'S CALL",
+            [
+                "THE DEPOT PILOT CAN FLY",
+                "YOU TO GRAND MARAIS.",
+                "TAKE ROUTE 12 TO HALE",
+                "AT THE BOUNDARY SHELTER.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_BELL") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "GO LIVE",
+            [
+                "BELL LOST. THE KEEPER",
+                "IS STILL ON THE LINE.",
+                "USE THE MICROPHONE AT",
+                "THE TRANSMITTER.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_TRAIN") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "ACROSS THE TRACKS",
+            [
+                "THE TRAIN MOVED. FOLLOW",
+                "THE B5 TRACK NORTH TO",
+                "WEST B7. LOOK FOR THE",
+                "TRANSMITTER STAIRS.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_TOKEN") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE TRAIN TOKEN",
+            [
+                "THE TOKEN SAYS B5.",
+                "RETURN THROUGH LIFT E",
+                "AND THE B6 LOOP. FIND",
+                "THE SLOT BY THE TRAIN.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_FEED") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE MAIL YARD",
+            [
+                "EAST STAIRS TO B5, THEN",
+                "WEST STAIRS TO B6. LOOK",
+                "FOR LIFT E ON THE LOOP.",
+                "THE DRIVER IS IN EAST B7.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_TUNED") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE RECORDER",
+            [
+                "JOSIE CAN HEAR YOU.",
+                "CHECK THE BLINKING LIGHT",
+                "ON THE RECORDER AT THE",
+                "BACK OF THE STUDIO.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_SECOND") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE LAKE LINE",
+            [
+                "A BIRD ON THE LAKE MIC!",
+                "THE NOTE MENTIONS A",
+                "PREVIEW. WHICH DECK",
+                "IS STILL DARK?",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_FIRST") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "SILENT TAPE",
+            [
+                "THE WARNING STOPPED IN",
+                "THE HEADPHONES. CHECK",
+                "THE NOTE FOR THE LAKE",
+                "LINE. COUNT FROM LEFT.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_TECH") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE THREE DECKS",
+            [
+                "TOVA CUT THE WORD DRILL",
+                "OFF THE TAPE. LOOK FOR",
+                "A NOTE ON THE RECORDER",
+                "IN THE NORTHEAST.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_GUARD") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE WEST STAIRS",
+            [
+                "DAX IS OUT OF THE WAY.",
+                "A CABLE RUNS FROM THE",
+                "EAST SHUTTER TO THE",
+                "STUDIO ON THE WEST.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_POWER") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "UNION RADIO",
+            [
+                "THE STUDIO LAMP IS ON.",
+                "BACK IN THE B3 VAULT,",
+                "LOOK FOR THE B4 STAIRS",
+                "ON THE NORTH WALL.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_ROOK") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE BREAKER",
+            [
+                "ROOK'S GONE. CHECK THE",
+                "SWITCH HE WAS GUARDING",
+                "ON B2. THE LAMP SAYS",
+                "STUDIO LIFT.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_PASS") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "THE CREW PASS",
+            [
+                "THE PASS FROM THE VAULT",
+                "IS STAMPED B1, LIFT C.",
+                "THE POWER SWITCH IS ON",
+                "THE EAST SIDE OF B2.",
+            ],
+        );
+    }
+    if has("EVENT_MN_RADIO_ICE_ALERT") {
+        return note_at(
+            Town("ST PAUL"),
+            Rail,
+            "ST. PAUL UNION DEPOT",
+            [
+                "JOSIE HAS A RIDE BY THE",
+                "GRAND MARAIS CENTER.",
+                "DEPOT WEST STAIRS TO B1.",
+                "ASK ABOUT THE MAIL LIFTS.",
+            ],
+        );
+    }
+    note_at(
+        Town("GRAND MARAIS"),
+        Harbor,
+        "THE NORTH SHORE",
+        [
+            "IVY CALLED FROM THE",
+            "BOUNDARY WATERS. FOLLOW",
+            "ROUTE 11 FROM DULUTH",
+            "TO GRAND MARAIS.",
+        ],
+    )
+}
+
+fn waterworks(flags: &BTreeSet<String>) -> Entry {
+    let has = |flag: &str| flags.contains(flag);
+    if has("EVENT_MN_INTAKE_FIRST_SEEN") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "AT THE CONTROLS",
+            [
+                "REED IS GUARDING THE",
+                "DRILL SWITCH. FIND HIM",
+                "NORTH OF THE CONTROLS",
+                "IN THE INTAKE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_FOREMAN") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE INTAKE",
+            [
+                "RUSK CALLED TO REED.",
+                "TAKE THE NORTH STAIRS",
+                "PAST THE MOTOR. LISTEN",
+                "FOR IVY AT THE INTAKE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_EVAC") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE MOTOR GATE",
+            [
+                "THE CREW IS ABOARD.",
+                "TAKE THE LIFT AT THE",
+                "NORTHEAST DOCK. LOOK",
+                "FOR THE MOTOR GATE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_PONTOON") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE NORTHWEST PIER",
+            [
+                "THE PONTOON IS AFLOAT.",
+                "SOMEONE IS WAVING ON",
+                "THE NORTHWEST PIER.",
+                "GO SEE WHO IT IS.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_DRAINED") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE DOCKS",
+            [
+                "THE WALKWAY IS DRY.",
+                "CROSS EAST TO THE DOCKS.",
+                "LOOK FOR A WINCH BY",
+                "THE PONTOON.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_POWER") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE DRAIN",
+            [
+                "THE SUBSTATION IS ON.",
+                "RETURN TO THE CISTERN.",
+                "TRY THE DRAIN BESIDE",
+                "THE FLOODED WALKWAY.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_ISOLATED") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE WEST LAMP",
+            [
+                "THE EAST LAMP WENT DARK.",
+                "A SWITCH ON THE WEST",
+                "SIDE OF THE SUBSTATION",
+                "STARTED HUMMING.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_WATCH") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "TWO SWITCHES",
+            [
+                "WICK LEFT THE POWER OFF.",
+                "CHECK THE LAMPS AT BOTH",
+                "ENDS OF THE SUBSTATION.",
+                "ONE LINE IS STILL LIVE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_RESCUE") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE CISTERN",
+            [
+                "BARBELISK SWAM FREE.",
+                "TAKE THE EAST GATE TO",
+                "THE CISTERN. THE CABLE",
+                "LEADS TO THE SUBSTATION.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_DIVERTED") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "SLACK WATER",
+            [
+                "THE CURRENT HAS SLOWED.",
+                "CROSS THE SLUICE BRIDGE",
+                "AND CHECK THE MESH ON",
+                "THE WEST SIDE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_WORKER") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE WEST GATE",
+            [
+                "A BARBELISK IS CAUGHT",
+                "IN THE SLUICE. TAKE THE",
+                "WEST GATE AND CHECK THE",
+                "WHEEL ON THE FAR BANK.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_GUARD") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE LIFT WORKER",
+            [
+                "GRIT LEFT HIS POST, BUT",
+                "THE GATES ARE STILL SHUT.",
+                "TALK TO THE WORKER",
+                "NORTH OF THE LIFT.",
+            ],
+        );
+    }
+    note_at(
+        Town("BOUNDARY WATERS"),
+        Harbor,
+        "THE HATCH",
+        [
+            "THE BOAT CAN'T LAND.",
+            "TAKE THE HATCH BY THE",
+            "SHELTER RADIO. LOOK FOR",
+            "THE FREIGHT LIFT.",
+        ],
+    )
 }
 
 fn rescue(flags: &BTreeSet<String>) -> Entry {

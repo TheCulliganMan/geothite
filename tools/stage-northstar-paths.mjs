@@ -6,8 +6,70 @@ import { minimumBattles } from './stage-northstar-minimum.mjs';
 import { actorVisibility, availability } from './stage-northstar-progress.mjs';
 
 const steps = [[0,-1],[1,0],[0,1],[-1,0]];
+
+// Each depot ladder has a separate arrival anchor. Some are in isolated
+// parts of the same map. Entering one does not reach every other ladder.
+function depotWing(room, warp) {
+  const pair=Math.ceil(warp/2);
+  if (room==='MnDepotSorting' && (pair===3 || pair===4)) return 'annex';
+  if (room==='MnDepotExchange' && pair===4) return 'east';
+  if (room==='MnDepotVault' && pair===3) return 'east';
+  if (room==='MnDepotUplink' && pair===2) return 'east';
+}
+
+function passage(room, door, retired) {
+  function gate(script, requires, details={}) {
+    const callback=room.triggers.find(t=>t.script===script && t.scene?.startsWith('MAPCALLBACK_'));
+    const ops=room.scripts[script];
+    assert.ok(callback && ops, 'Missing passage callback '+script);
+    const labels=ops.some(s=>s.target===script+'OnAir')?[script,script+'OnAir']:[script];
+    const checks=requires.map(flag=>labels.flatMap(id=>room.scripts[id]).find(s=>s.action==='requires/checks' && s.flag===flag));
+    assert.ok(checks.every(Boolean),'Missing passage requirement in '+script);
+    return {script,at:checks[0].at,requires,...details};
+  }
+  function guarded(script, requirements, replaces=requirements) {
+    const ops=room.scripts[script];
+    assert.ok(retired.length && retired.every(flag=>ops.some(s=>
+      s.condition==='true / yes' && s.predicate?.flag===flag)), 'Missing return path in '+script);
+    return gate(script,requirements,{legacy:{anyOf:retired,replaces}});
+  }
+  switch (room.id+'>'+door.toMap) {
+    case 'MnStPaulUnionDepot>MnDepotSorting':
+      return gate('MnRadioHatch',['ENGINE_GLACIERBADGE','EVENT_MN_LIGHTHOUSE_SIGNAL','EVENT_MN_RADIO_ICE_ALERT'],
+        {until:retired});
+    case 'MnDepotSorting>MnDepotExchange':
+      if (door.targetWarp===8) return gate('MnRadioSortingDoors',['EVENT_MN_RADIO_ICE_PASS']);
+      break;
+    case 'MnDepotVault>MnIceLineRoom':
+      return gate('MnRadioVaultDoors',['EVENT_MN_RADIO_ICE_POWER']);
+    case 'MnIceLineRoom>MnDepotYard':
+      return gate('MnRadioLineDoors',['EVENT_MN_RADIO_ICE_FEED']);
+    case 'MnDepotYard>MnDepotUplink':
+      return gate('MnRadioYardTracks',['EVENT_MN_RADIO_ICE_TRAIN']);
+    case 'MnBoundaryWatersSurveyShelter>MnBoundaryLift':
+      return guarded('MnArcShelterHatch',['EVENT_MN_RADIO_ICE_CLEAR','EVENT_MN_ARC_LINK_SENT'],['EVENT_MN_RADIO_ICE_CLEAR']);
+    case 'MnBoundaryLift>MnBoundarySluice':
+      return guarded('MnBasinLiftTiles',['EVENT_MN_BASIN_WORKER']);
+    case 'MnBoundaryLift>MnBoundaryCistern':
+      return guarded('MnBasinLiftTiles',['EVENT_MN_BASIN_RESCUE']);
+    case 'MnBoundaryCistern>MnBoundaryDocks':
+      return guarded('MnBasinCisternTiles',['EVENT_MN_BASIN_DRAINED']);
+    case 'MnBoundaryDocks>MnBoundaryLift':
+      return guarded('MnBasinDocksTiles',['EVENT_MN_BASIN_EVAC']);
+    case 'MnBoundaryLift>MnBoundaryDocks':
+    case 'MnBoundaryLift>MnBoundaryTurbine':
+      return guarded('MnBasinLiftTiles',['EVENT_MN_BASIN_EVAC']);
+    case 'MnBoundaryTurbine>MnBoundaryIntake':
+      return guarded('MnBasinTurbineObjects',['EVENT_MN_BASIN_FOREMAN']);
+  }
+}
+
 export function spatialIndex(views, rooms, geometry) {
   const byId = new Map(rooms.map(room => [room.id,room]));
+  // The conditions that retire the depot stair also let returning players
+  // back through the basin. The local gate flags differ from room to room.
+  const retired=(byId.get('MnStPaulUnionDepot')?.scripts.MnRadioHatch ?? [])
+    .filter(s=>s.condition==='true / yes' && s.target==='MnRadioShut').map(s=>s.predicate.flag);
   const sections = new Map(), entries = new Map(), exits = new Map();
   for (const v of views) for (const s of v.sections) {
     sections.set(s.map,{...s,view:v.id});
@@ -36,20 +98,6 @@ export function spatialIndex(views, rooms, geometry) {
     r.doors.forEach((d,i)=>{
       assert.ok(d.dynamic || sections.get(d.toMap)?.view===d.toView,'Invalid warp '+r.id);
       if(d.arrivalOnly) return;
-      // Both stairs have real warp destinations. Their approaches are opened
-      // by tile callbacks, so a snapshot of the closed floor is insufficient.
-      const hatch = r.id==='MnStPaulUnionDepot' && d.toMap==='MnIceLineRoom';
-      const tower = r.id==='MnIceLineRoom' && d.toMap==='MnIceTransmitter';
-      if(hatch || tower) {
-        const script=hatch?'MnRadioHatch':'MnRadioLineDoors';
-        const flag=hatch?'ENGINE_MINERALBADGE':'EVENT_MN_RADIO_ICE_FEED';
-        const check=r.scripts[script]?.find(s=>s.action==='requires/checks' && s.flag===flag);
-        assert.ok(check && r.triggers.some(t=>t.script===script && t.scene==='MAPCALLBACK_TILES'),
-          'Missing radio door callback '+script);
-        connect(r.id,'warp',d.x,d.y,d.toMap,d.toX,d.toY,
-          {id:r.id+':door:'+i,script,at:check.at,requires:[flag],targetWarp:d.targetWarp});
-        return;
-      }
       if(d.walkTrigger!=null) {
         const t=r.triggers[d.walkTrigger];
         assert.ok(t.kind==='walk over' && t.x===d.x && t.y===d.y && t.toMap===d.toMap,'Stale trail trigger '+r.id);
@@ -61,9 +109,11 @@ export function spatialIndex(views, rooms, geometry) {
       // Mirror the session's warp/pit collision check on departure only.
       const offset=(d.x-s.x)*4;
       const tile=parseInt(g.rows[d.y-s.y].slice(offset,offset+2),16);
-      if ((tile&0xf0)!==0x70 && !g.legend[tile]?.startsWith('PIT')) return;
+      const gate=passage(r,d,retired);
+      if (!gate && (tile&0xf0)!==0x70 && !g.legend[tile]?.startsWith('PIT')) return;
       connect(r.id,'warp',d.x,d.y,d.dynamic?null:d.toMap,d.toX,d.toY,
-        {id:r.id+':door:'+i,dynamic:d.dynamic,targetWarp:d.targetWarp,...(d.dynamic?{declared:d.toMap}:{})});
+        {id:r.id+':door:'+i,dynamic:d.dynamic,targetWarp:d.targetWarp,...(d.dynamic?{declared:d.toMap}:{}),
+          wing:depotWing(r.id,i+1),toWing:depotWing(d.toMap,d.targetWarp),...gate});
     });
   }
   // Scripted paths have separate interaction tiles and landings. Preserve the

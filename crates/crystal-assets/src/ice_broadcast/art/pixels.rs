@@ -7,11 +7,11 @@ use anyhow::{Context, Result, ensure};
 use super::Files;
 use crate::{GameDataSet, TilesetDefinition, native_tile_png};
 
-pub(super) const WALL: &str = "WALL";
-pub(super) const FLOOR: &str = "FLOOR";
-pub(super) const LADDER: &str = "LADDER";
+pub(in crate::ice_broadcast) const WALL: &str = "WALL";
+pub(in crate::ice_broadcast) const FLOOR: &str = "FLOOR";
+pub(in crate::ice_broadcast) const LADDER: &str = "LADDER";
 
-pub(super) struct Block {
+pub(in crate::ice_broadcast) struct Block {
     pub collision: [&'static str; 4],
     pub ink: [u8; 16],
     pixels: [[u8; 32]; 32],
@@ -58,6 +58,12 @@ impl Block {
         for (index, ch) in text.bytes().enumerate() {
             // Each octal digit is a three-pixel row, from top to bottom.
             let shape: u16 = match ch {
+                b'5' => 0o74717,
+                b'6' => 0o34757,
+                b'7' => 0o71122,
+                b'8' => 0o75757,
+                b'4' => 0o55711,
+                b'B' => 0o65656,
                 b'1' => 0o26227,
                 b'2' => 0o71747,
                 b'3' => 0o71717,
@@ -67,6 +73,7 @@ impl Block {
                 b'E' => 0o74647,
                 b'F' => 0o74644,
                 b'I' => 0o72227,
+                b'K' => 0o55655,
                 b'L' => 0o44447,
                 b'M' => 0o57755,
                 b'N' => 0o57555,
@@ -75,6 +82,7 @@ impl Block {
                 b'S' => 0o34716,
                 b'T' => 0o72222,
                 b'U' => 0o55557,
+                b'Y' => 0o55222,
                 b'V' => 0o55552,
                 b'>' => 0o42124,
                 b' ' => 0,
@@ -104,7 +112,7 @@ impl Block {
 }
 
 #[derive(Default)]
-pub(super) struct Sheet {
+pub(in crate::ice_broadcast) struct Sheet {
     pub layout: Vec<u8>,
     pub colors: Vec<u8>,
     pub graphics: Vec<u8>,
@@ -126,8 +134,12 @@ impl Sheet {
     pub fn append(&mut self, block: &Block) -> Result<()> {
         let id = self.layout.len() / 16;
         let key = format!("{id:02x}");
-        ensure!(id < 256 && !self.collision.contains_key(&key), "occupied radio block {id}");
-        self.collision.insert(key, block.collision.map(str::to_owned).into());
+        ensure!(
+            id < 256 && !self.collision.contains_key(&key),
+            "occupied radio block {id}"
+        );
+        self.collision
+            .insert(key, block.collision.map(str::to_owned).into());
         for (index, &ink) in block.ink.iter().enumerate() {
             let glyph = block.glyph(index);
             let id = if let Some(&existing) = self.known.get(&(ink, glyph)) {
