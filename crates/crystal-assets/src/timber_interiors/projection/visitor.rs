@@ -28,7 +28,7 @@ pub(super) fn project(
                     tile,
                     block,
                     palette: &panels::COLORS,
-                    overhang: None,
+                    chair_back: None,
                     classic: Classic::Shared,
                 }
             } else if (2..=3).contains(&x) && (5..=6).contains(&y) {
