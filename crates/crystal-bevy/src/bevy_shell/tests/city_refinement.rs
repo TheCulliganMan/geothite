@@ -34,7 +34,7 @@ fn st_paul_refinement_surf_passes_both_bridges_and_river_seams_and_continues() {
     let mut c = fixture(&root, &r, CITY, (9, 51));
     let mut partner = r
         .data()
-        .create_pokemon("MEW", 80, Dv::default())
+        .create_pokemon("DARTDUCK", 80, Dv::default())
         .expect("legal Surf partner");
     partner.moves = vec![LearnedMove {
         name: "SURF".into(),
@@ -43,6 +43,15 @@ fn st_paul_refinement_surf_passes_both_bridges_and_river_seams_and_continues() {
     }];
     let state = c.shell.shell.session_mut().state_mut();
     assert!(state.storage.party.add_pokemon(partner));
+    // A solo lead can draw equal-level wilds through Repel. Use a mixed
+    // party so this crossing tests the bridges without suppressing encounters.
+    for species in ["VOYAGEAR", "DOZEBEAR"] {
+        let companion = r
+            .data()
+            .create_pokemon(species, 40, Dv::default())
+            .expect("regional river companion");
+        assert!(state.storage.party.add_pokemon(companion));
+    }
     state.sync_party_from_storage();
     state.repel_steps_remaining = 200; // Explicit active Repel fixture.
     state.active_repel_item = Some("MAX_REPEL".into());

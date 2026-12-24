@@ -56,6 +56,16 @@ fn route_five_and_the_fair_have_no_crossing_through_the_trees() {
         travel(&mut c, Right, road, (19, 8 + lane));
 
         let mut c = fixture(&root, &runtime, fair, (93, 64 + lane));
+        // The ring fan can spot either lane while we face the trees. Test
+        // the retired crossing on a revisit after that battle is complete.
+        c.shell
+            .shell
+            .session_mut()
+            .state_mut()
+            .flags
+            .set_event_flag("EVENT_MN_FAIR_RING_FAN_DEFEATED", true)
+            .expect("completed ring fan battle");
+        super::super::mark_runtime_snapshot_dirty(&mut c.shell);
         for _ in 0..4 {
             press(&mut c, Right);
             at(&mut c, fair, (93, 64 + lane));
