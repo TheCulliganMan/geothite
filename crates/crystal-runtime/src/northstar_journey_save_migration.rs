@@ -76,6 +76,7 @@ const LAKECOUNTRY_V1: &str = "+lakecountry-moves-v1";
 const LAKECOUNTRY: &str = "+lakecountry-moves-v2";
 const TRAILS: &str = "+northstar-trails-v1";
 const VOUCHER: &str = "+northstar-voucher-v1";
+const MILLE_LACS_BASIN: &str = "+northstar-mille-lacs-basin-v1";
 const SHORES: &str = "+northstar-shores-v1";
 const HEADWATERS: &str = "+northstar-headwaters-v1";
 const BEACON_V7: &str = "+northstar-beacon-v7";
@@ -300,6 +301,18 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
                 "03c7709a4f7a195b83eb828da566a2b319aa7b4c6a40edf4a46834dec1385368",
             ],
         ),
+        41 => (
+            MILLE_LACS_BASIN,
+            SHORES,
+            [
+                "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
+                "c8b25ff92c9a7951c4d7f81deeb2d0a310dc2b997781b17bd09cd5646080dac0",
+            ],
+            [
+                "e8ff000c6027871d300343752d7016b10a98a0fce1e0a01079364e1c6562d8dd",
+                "e2615e4cb2c9645031129f28627afe0b1ea2a4d501b29f696797e854e5af7f6a",
+            ],
+        ),
         40 => (
             SHORES,
             HEADWATERS,
@@ -510,6 +523,7 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
             | VOUCHER
             | HEADWATERS
             | SHORES
+            | MILLE_LACS_BASIN
             | LAKELIGHT
     ) && target_base != target
     {
@@ -568,6 +582,7 @@ fn split_beacon(base: &str) -> Option<(&str, &'static str)> {
 }
 
 fn lakecountry_base(base: &str) -> &str {
+    let base = base.strip_suffix(MILLE_LACS_BASIN).unwrap_or(base);
     let base = base.strip_suffix(SHORES).unwrap_or(base);
     let base = base.strip_suffix(HEADWATERS).unwrap_or(base);
     let base = base.strip_suffix(VOUCHER).unwrap_or(base);

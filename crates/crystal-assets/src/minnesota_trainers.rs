@@ -6,7 +6,7 @@ use crystal_core::models::TrainerPartyPokemon;
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::authored_route_design::RouteTrainer;
+use crate::authored_route_design::{Facing, RouteTrainer};
 use crate::grand_marais_modpack::authoring;
 use crate::{CompiledGamePack, MapModule, authored_town_publication};
 
@@ -36,6 +36,8 @@ struct Placement {
     optional_battle: bool,
     #[serde(default)]
     class_name: Option<String>,
+    #[serde(default)]
+    water: bool,
     #[serde(flatten)]
     trainer: RouteTrainer,
 }
@@ -189,7 +191,25 @@ pub(crate) fn build_trainers(
             .remove(&placement.map)
             .or_else(|| pack.data.maps.get(&placement.map).cloned())
             .context("trainer map missing")?;
-        validate_placement(&pack, &map, t.tile, placement.approach)?;
+        let water_sight = placement.water && !placement.optional_battle;
+        ensure!(
+            !placement.water || placement.movement.is_none(),
+            "water trainers must stay on their authored square"
+        );
+        if water_sight {
+            let [x, y] = t.tile.map(i32::from);
+            let [dx, dy] = match t.facing {
+                Facing::North => [0, -1],
+                Facing::South => [0, 1],
+                Facing::East => [1, 0],
+                Facing::West => [-1, 0],
+            };
+            ensure!(
+                t.sight_range == 1 && placement.approach.map(i32::from) == [x + dx, y + dy],
+                "water sight requires one ordinary Water square directly ahead"
+            );
+        }
+        validate_placement(&pack, &map, t.tile, placement.approach, placement.water)?;
         ensure!(
             !pack.data.trainers.trainers.contains_key(&t.id),
             "trainer identity occupied: {}",
@@ -353,6 +373,16 @@ pub(crate) fn build_trainers(
         }
         .into();
         object.spritemovedata = t.facing.movement().into();
+        if water_sight {
+            // The authored endpoint uses the player's Surf collision. At
+            // distance one the native approach has zero movement steps.
+            object.sightline_direction_override = Some(
+                t.facing
+                    .movement()
+                    .trim_start_matches("SPRITEMOVEDATA_STANDING_")
+                    .into(),
+            );
+        }
         match placement.movement.as_deref() {
             None => {}
             Some("walk_x") => {
@@ -700,9 +730,10 @@ fn validate_placement(
     map: &MapModule,
     tile: [u16; 2],
     approach: [u16; 2],
+    water: bool,
 ) -> Result<()> {
     let occupied: BTreeSet<_> = map.objects.iter().map(|o| [o.x, o.y]).collect();
-    let floor = |tile: [u16; 2]| -> bool {
+    let passable = |tile: [u16; 2]| -> bool {
         tile[0] < map.attributes.width * 2
             && tile[1] < map.attributes.height * 2
             && crate::authored_route_modpack::collision(
@@ -712,15 +743,21 @@ fn validate_placement(
                 tile,
                 &map.attributes.tileset_name,
             )
-            .is_ok_and(|collision| matches!(collision, "FLOOR" | "TALL_GRASS"))
+            .is_ok_and(|collision| {
+                if water {
+                    collision == "WATER"
+                } else {
+                    matches!(collision, "FLOOR" | "TALL_GRASS")
+                }
+            })
     };
     ensure!(
-        floor(tile)
-            && floor(approach)
+        passable(tile)
+            && passable(approach)
             && !occupied.contains(&tile)
             && !occupied.contains(&approach)
             && neighbors(tile).any(|n| n == approach),
-        "trainer and adjacent approach must be walkable and empty: {} {tile:?}",
+        "trainer and adjacent approach must be walkable and empty on the chosen surface: {} {tile:?}",
         map.id
     );
     ensure!(
@@ -750,20 +787,20 @@ fn validate_placement(
     // Removing a non-articulation tile cannot split an existing walking path.
     // Include previous new actors, so several placements cannot form a wall.
     let adjacent: Vec<_> = neighbors(tile)
-        .filter(|n| floor(*n) && !occupied.contains(n))
+        .filter(|n| passable(*n) && !occupied.contains(n))
         .collect();
     let mut reached = BTreeSet::from([approach]);
     let mut queue = VecDeque::from([approach]);
     while let Some(next) = queue.pop_front() {
         for n in neighbors(next) {
-            if n != tile && floor(n) && !occupied.contains(&n) && reached.insert(n) {
+            if n != tile && passable(n) && !occupied.contains(&n) && reached.insert(n) {
                 queue.push_back(n);
             }
         }
     }
     ensure!(
         adjacent.len() >= 2 && adjacent.iter().all(|n| reached.contains(n)),
-        "trainer blocks a walking lane: {} {tile:?}",
+        "trainer blocks a travel lane: {} {tile:?}",
         map.id
     );
     Ok(())

@@ -5,9 +5,9 @@ mod bridges;
 mod canopy;
 mod cascade;
 mod cave_mouth;
+mod city_trees;
 mod countryside;
 mod crossing;
-mod city_trees;
 mod dockyard;
 mod fairgrounds;
 mod fishing;
@@ -320,6 +320,7 @@ pub(super) struct Sheet<'a> {
     fairgrounds: Option<fairgrounds::Grounds<'a>>,
     meadow: Option<usize>,
     lake: Option<u8>,
+    masked_water: bool,
     garden: Option<landscape::Light>,
     mankato: Option<landscape::Light>,
     woods: Option<landscape::Light>,
@@ -338,6 +339,7 @@ impl<'a> Sheet<'a> {
             fairgrounds: None,
             meadow: None,
             lake: None,
+            masked_water: false,
             garden: None,
             mankato: None,
             woods: None,
@@ -383,7 +385,12 @@ pub(super) fn sheet<'a>(
     classic.st_paul = st_paul::Streets::new(source);
     classic.fairgrounds = fairgrounds::Grounds::new(source);
     if source.map.map_name == "MnMankato"
-        && source.map.events.warps.get(8).is_some_and(|w| w.target_map == "MN_MANKATO_STONE_HOUSE")
+        && source
+            .map
+            .events
+            .warps
+            .get(8)
+            .is_some_and(|w| w.target_map == "MN_MANKATO_STONE_HOUSE")
     {
         classic.mankato = landscape::Light::for_time(&source.art_key.time_of_day);
     }
@@ -434,6 +441,7 @@ fn outdoor_sheet<'a>(
             .get(usize::from(glyph))
             .is_some_and(lake::native_water)
     });
+    classic.masked_water = bank == "mn_r18_shore";
     let winter = seasonal_palette::is_winter(bank);
     // Block 05 uses the lightest ink between the trees on the shared
     // forest sheets. Other sheets reuse those slots for different objects.
@@ -522,7 +530,7 @@ pub(super) struct Paint<'a> {
 #[derive(Clone, Copy)]
 enum Fill<'a> {
     Tile,
-    Lake(lake::Ripples),
+    Lake(lake::Ripples, lake::WaterMask),
     Meadow(u8, &'a BattleTransitionTile),
     Cave(&'a [Color; 64]),
 }
@@ -569,7 +577,10 @@ impl Sheet<'_> {
             && !animated
             && grounds.draw(position, block, frame)
         {
-            return Some(Paint { slot, fill: Fill::Tile });
+            return Some(Paint {
+                slot,
+                fill: Fill::Tile,
+            });
         }
         if let Some(streets) = &self.st_paul
             && streets.draw(position, block, frame)
@@ -583,7 +594,10 @@ impl Sheet<'_> {
             && !animated
             && mankato::draw(frame, position, block, light)
         {
-            return Some(Paint { slot, fill: Fill::Tile });
+            return Some(Paint {
+                slot,
+                fill: Fill::Tile,
+            });
         }
         if let Some(light) = self.garden
             && !animated
@@ -636,7 +650,17 @@ impl Sheet<'_> {
         if animated && self.lake == Some(glyph) {
             return Some(Paint {
                 slot,
-                fill: Fill::Lake(lake::Ripples::at(position)),
+                fill: Fill::Lake(lake::Ripples::at(position), lake::WaterMask::OPEN),
+            });
+        }
+        if animated
+            && self.masked_water
+            && let Some(open) = self.lake
+            && let Some(mask) = lake::mille_lacs_mask(glyph, self.tiles[usize::from(open)].palette)
+        {
+            return Some(Paint {
+                slot,
+                fill: Fill::Lake(lake::Ripples::at(position), mask),
             });
         }
         if !animated
@@ -696,7 +720,9 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
             for (x, (&ink, dst)) in row.iter().zip(pixels).enumerate() {
                 if dst[3] != 0 {
                     let color = match fill {
-                        Fill::Lake(ripples) => ripples.color(x, y, ink, &tile.palette),
+                        Fill::Lake(ripples, mask) if mask.wet(x, y) => {
+                            ripples.color(x, y, ink, mask.palette(&tile.palette))
+                        }
                         Fill::Cave(drawing) => drawing[y * 8 + x],
                         Fill::Meadow(clear, meadow) if ink == clear => {
                             meadow.palette[usize::from(meadow.indices[y * 8 + x])]

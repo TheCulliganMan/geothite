@@ -6,7 +6,9 @@ use super::super::{
     BevyRuntimeShell, CLASSIC_SCROLL_TILES_Y, RenderedViewport, northstar_opening,
     outdoor_precipitation, place_pixels::legends, retained_field_fullscreen_active,
 };
-use super::{BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, Paint, Palette, harbor, lake, wildlife};
+use super::{
+    BattleTransitionTile, CLASSIC_SCROLL_TILES_X, Fill, Paint, Palette, harbor, lake, wildlife,
+};
 
 const WIDTH: usize = CLASSIC_SCROLL_TILES_X as usize * 8;
 const HEIGHT: usize = CLASSIC_SCROLL_TILES_Y as usize * 8;
@@ -124,11 +126,14 @@ impl Motion {
         self.traffic.bind(harbor, data);
         self.surface = surface;
         for &Paint { slot, fill } in slots {
-            let Fill::Lake(wave) = fill else { continue };
+            let Fill::Lake(wave, mask) = fill else {
+                continue;
+            };
             let tile = &tiles[slot];
             if tile.priority_from_row.is_some() {
                 continue;
             }
+            let palette = mask.palette(&tile.palette);
             let left = slot % (WIDTH / 8) * 8;
             let top = slot / (WIDTH / 8) * 8;
             for y in 0..8 {
@@ -140,7 +145,10 @@ impl Motion {
                 // shading, bridge supports, lights and the breakwater mural.
                 for (x, pixel) in data[offset..offset + 32].chunks_exact(4).enumerate() {
                     let ink = tile.indices[y * 8 + x];
-                    if pixel[3] != 0 && pixel[..3] == wave.color(x, y, ink, &tile.palette) {
+                    if mask.wet(x, y)
+                        && pixel[3] != 0
+                        && pixel[..3] == wave.color(x, y, ink, palette)
+                    {
                         wet |= 1 << x;
                         if ink < 2 {
                             crest |= 1 << x;
@@ -154,7 +162,7 @@ impl Motion {
                         offset,
                         wet,
                         crest,
-                        palette: tile.palette,
+                        palette: *palette,
                     });
                 }
             }
@@ -248,6 +256,8 @@ pub(in crate::bevy_shell) fn animate(
     if let Some(beam) = &motion.beam {
         beam.paint(data, tick);
     }
-    motion.surface.paint(data, tick, rain, street, &mut motion.album, &shell);
+    motion
+        .surface
+        .paint(data, tick, rain, street, &mut motion.album, &shell);
     motion.traffic.paint(data, tick, still);
 }

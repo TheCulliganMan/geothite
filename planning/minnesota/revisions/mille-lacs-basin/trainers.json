@@ -1,0 +1,338 @@
+{
+  "schema_version": 1,
+  "trainers": [
+    {
+      "map": "MnR18C00R00",
+      "approach": [
+        15,
+        68
+      ],
+      "water": false,
+      "optional_battle": true,
+      "id": "MN_EXTRA_LAKE_MAE",
+      "display_name": "Mae",
+      "trainer_class": "FISHER",
+      "sprite": "SPRITE_MN_PORTRAIT_FISHER",
+      "tile": [
+        16,
+        68
+      ],
+      "facing": "east",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_MAE",
+      "party": [
+        {
+          "species": "JIGLET",
+          "level": 31
+        },
+        {
+          "species": "PIKEMAN",
+          "level": 33
+        }
+      ],
+      "before_lines": [
+        "The wind shifted.",
+        "Got time for a",
+        "battle?"
+      ],
+      "after_lines": [
+        "That woke me up."
+      ],
+      "loss_lines": [
+        "Back to my line."
+      ]
+    },
+    {
+      "map": "MnR18C01R00",
+      "approach": [
+        7,
+        18
+      ],
+      "water": false,
+      "optional_battle": true,
+      "id": "MN_EXTRA_LAKE_CAL",
+      "display_name": "Cal",
+      "trainer_class": "FISHER",
+      "sprite": "SPRITE_MN_PORTRAIT_FISHER",
+      "tile": [
+        7,
+        19
+      ],
+      "facing": "south",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_CAL",
+      "party": [
+        {
+          "species": "PIKELING",
+          "level": 30
+        },
+        {
+          "species": "LEECHURGE",
+          "level": 32
+        }
+      ],
+      "before_lines": [
+        "I cast short when",
+        "the wind picks up.",
+        "Want to battle?"
+      ],
+      "after_lines": [
+        "The wind picked",
+        "up while we fought."
+      ],
+      "loss_lines": [
+        "My line is out."
+      ]
+    },
+    {
+      "map": "MnR18C00R00",
+      "approach": [
+        46,
+        59
+      ],
+      "water": true,
+      "optional_battle": false,
+      "id": "MN_EXTRA_LAKE_TESS",
+      "display_name": "Tess",
+      "trainer_class": "SWIMMERF",
+      "sprite": "SPRITE_MN_PORTRAIT_SWIMMER_F",
+      "tile": [
+        46,
+        60
+      ],
+      "facing": "north",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_TESS",
+      "party": [
+        {
+          "species": "SCUTLET",
+          "level": 32
+        },
+        {
+          "species": "SQUALLFIN",
+          "level": 33
+        }
+      ],
+      "before_lines": [
+        "The water warms",
+        "by the shoals.",
+        "I saw your wake!"
+      ],
+      "after_lines": [
+        "I needed a float."
+      ],
+      "loss_lines": [
+        "I swim this loop",
+        "every morning."
+      ]
+    },
+    {
+      "map": "MnR18C01R00",
+      "approach": [
+        6,
+        71
+      ],
+      "water": true,
+      "optional_battle": true,
+      "id": "MN_EXTRA_LAKE_JO",
+      "display_name": "Jo",
+      "trainer_class": "SWIMMERF",
+      "sprite": "SPRITE_MN_PORTRAIT_SWIMMER_F",
+      "tile": [
+        5,
+        71
+      ],
+      "facing": "east",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_JO",
+      "party": [
+        {
+          "species": "TROLLURE",
+          "level": 33
+        },
+        {
+          "species": "RIMEFOIL",
+          "level": 34
+        }
+      ],
+      "before_lines": [
+        "I just swam past",
+        "the low island.",
+        "Up for a match?"
+      ],
+      "after_lines": [
+        "I will rest there."
+      ],
+      "loss_lines": [
+        "Nice break from",
+        "swimming laps."
+      ]
+    },
+    {
+      "map": "MnR07C00R00",
+      "approach": [
+        56,
+        39
+      ],
+      "water": false,
+      "optional_battle": true,
+      "id": "MN_EXTRA_LAKE_NELL",
+      "display_name": "Nell",
+      "trainer_class": "FISHER",
+      "sprite": "SPRITE_MN_PORTRAIT_FISHER",
+      "tile": [
+        57,
+        39
+      ],
+      "facing": "south",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_NELL",
+      "party": [
+        {
+          "species": "LOOBIT",
+          "level": 32
+        },
+        {
+          "species": "SCUTLET",
+          "level": 33
+        }
+      ],
+      "before_lines": [
+        "The weeds tug",
+        "harder than fish.",
+        "Want a battle?"
+      ],
+      "after_lines": [
+        "My line is slack."
+      ],
+      "loss_lines": [
+        "I will reel in."
+      ]
+    },
+    {
+      "map": "MnR07C00R00",
+      "approach": [
+        34,
+        26
+      ],
+      "water": true,
+      "optional_battle": false,
+      "id": "MN_EXTRA_LAKE_IVA",
+      "display_name": "Iva",
+      "trainer_class": "SWIMMERF",
+      "sprite": "SPRITE_MN_PORTRAIT_SWIMMER_F",
+      "tile": [
+        34,
+        25
+      ],
+      "facing": "south",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_IVA",
+      "party": [
+        {
+          "species": "LEECHURGE",
+          "level": 32
+        },
+        {
+          "species": "DARTDUCK",
+          "level": 34
+        }
+      ],
+      "before_lines": [
+        "I can see my feet",
+        "in the water.",
+        "And here you are!"
+      ],
+      "after_lines": [
+        "Good place to",
+        "catch my breath."
+      ],
+      "loss_lines": [
+        "Still clear here."
+      ]
+    },
+    {
+      "map": "MnR13C00R00",
+      "approach": [
+        16,
+        17
+      ],
+      "water": true,
+      "optional_battle": false,
+      "id": "MN_EXTRA_LAKE_KIT",
+      "display_name": "Kit",
+      "trainer_class": "SWIMMERF",
+      "sprite": "SPRITE_MN_PORTRAIT_SWIMMER_F",
+      "tile": [
+        16,
+        16
+      ],
+      "facing": "south",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_KIT",
+      "party": [
+        {
+          "species": "YODELOON",
+          "level": 42
+        },
+        {
+          "species": "PIKEMAN",
+          "level": 44
+        }
+      ],
+      "before_lines": [
+        "Hear that loon?",
+        "It is close.",
+        "So are you!"
+      ],
+      "after_lines": [
+        "There it goes."
+      ],
+      "loss_lines": [
+        "Quiet again."
+      ]
+    },
+    {
+      "map": "MnR11C01R01",
+      "approach": [
+        8,
+        39
+      ],
+      "water": true,
+      "optional_battle": true,
+      "id": "MN_EXTRA_LAKE_BEA",
+      "display_name": "Bea",
+      "trainer_class": "SWIMMERF",
+      "sprite": "SPRITE_MN_PORTRAIT_SWIMMER_F",
+      "tile": [
+        8,
+        38
+      ],
+      "facing": "south",
+      "sight_range": 1,
+      "defeated_flag": "EVENT_MN_EXTRA_LAKE_BEA",
+      "party": [
+        {
+          "species": "KEYPOUT",
+          "level": 41
+        },
+        {
+          "species": "RILLBOW",
+          "level": 43
+        }
+      ],
+      "before_lines": [
+        "The current eases",
+        "behind this point.",
+        "Care for a match?"
+      ],
+      "after_lines": [
+        "Time to warm up."
+      ],
+      "loss_lines": [
+        "I stick close",
+        "to the shore."
+      ]
+    }
+  ]
+}

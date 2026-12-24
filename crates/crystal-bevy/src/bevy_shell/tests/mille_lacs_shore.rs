@@ -809,3 +809,113 @@ fn mille_lacs_shore_controller_surfs_to_optional_revive_continues_and_returns() 
     assert_eq!(quantity(&loaded, &runtime, "GOOD_ROD"), 0);
     std::fs::remove_file(path).expect("remove owned temporary islet save");
 }
+
+/// A real player step into the swimmer's short lane starts and resolves a battle.
+#[test]
+#[ignore = "requires the external Mille Lacs Basin pack"]
+fn mille_lacs_swimmer_sees_only_the_front_water_square_and_returns_to_surf() {
+    const TESS: &str = "MN_EXTRA_LAKE_TESS";
+    const DEFEATED: &str = "EVENT_MN_EXTRA_LAKE_TESS";
+    let (root, runtime) = runtime();
+    let shell = initialize_bevy_runtime_shell(
+        root,
+        runtime.clone(),
+        BevyShellStart::NewGameAtRuntimeTile {
+            spawn_identifier: runtime.title_new_game_spawn_identifier().expect("HOME"),
+            map_name: "MnR18C00R00".into(),
+            tile_x: 45,
+            tile_y: 60,
+        },
+        BevyShellConfig {
+            smoke_player_name: Some("CHRIS".into()),
+            ..Default::default()
+        },
+    )
+    .expect("isolated new basin fixture");
+    let mut controller = VisibleShellController { shell };
+    complete_visible_smoke_player_name_if_needed(&mut controller.shell, Some("CHRIS"))
+        .expect("fixture trainer name");
+    let mut partner = runtime
+        .data()
+        .create_pokemon("DARTDUCK", 85, Dv::default())
+        .expect("regional Surf partner");
+    partner.moves = vec![LearnedMove {
+        name: "SURF".into(),
+        current_pp: runtime.data().moves["SURF"].pp,
+        pp_ups: 0,
+    }];
+    let session = controller.shell.shell.session_mut();
+    let state = session.state_mut();
+    assert!(state.storage.party.add_pokemon(partner));
+    state.sync_party_from_storage();
+    state.badges.johto = [true; 8];
+    state.active_repel_item = Some("MAX_REPEL".into());
+    state.repel_steps_remaining = 100;
+    session.overworld_mut().player.mode = MovementMode::Surf;
+    mark_runtime_snapshot_dirty(&mut controller.shell);
+
+    let actor_tile = |controller: &VisibleShellController| {
+        controller
+            .shell
+            .shell
+            .session()
+            .overworld()
+            .object_runtime_tile_by_id(TESS)
+            .expect("Tess on the loaded basin map")
+    };
+    let anchor = actor_tile(&controller);
+    assert_eq!((anchor.x, anchor.y), (46, 60));
+    press(&mut controller, GameButton::Up);
+    assert_eq!(position(&mut controller), (45, 59));
+    assert_eq!(
+        controller.snapshot().expect("side approach").phase,
+        RuntimeShellPhase::Overworld
+    );
+
+    press(&mut controller, GameButton::Right);
+    assert_eq!(position(&mut controller), (46, 59));
+    let mut saw_battle = false;
+    for _ in 0..256 {
+        let snapshot = controller.snapshot().expect("swimmer encounter state");
+        assert_eq!(
+            actor_tile(&controller),
+            anchor,
+            "Tess slides off her station"
+        );
+        if let Some(battle) = snapshot.battle {
+            assert!(matches!(
+                battle.kind,
+                RuntimeBattleKind::Trainer { ref trainer_id, .. } if trainer_id == TESS
+            ));
+            saw_battle = true;
+        } else if saw_battle
+            && event(&controller, DEFEATED)
+            && snapshot.phase == RuntimeShellPhase::Overworld
+            && !controller.has_pending_script_work()
+            && controller.shell.battle_messages.is_empty()
+        {
+            break;
+        } else if !saw_battle && snapshot.phase == RuntimeShellPhase::Overworld {
+            // Advance the alert and approach. Do not press A in the field to
+            // start the battle via the adjacent-talk path.
+            controller.wait_frames(1).expect("automatic trainer alert");
+            continue;
+        }
+        press(&mut controller, GameButton::A);
+    }
+    assert!(saw_battle && event(&controller, DEFEATED));
+    let won = controller.snapshot().expect("surfing after victory");
+    assert_eq!(won.phase, RuntimeShellPhase::Overworld);
+    assert_eq!(won.overworld.mode, MovementMode::Surf);
+    assert_eq!(won.overworld.map_name, "MnR18C00R00");
+    assert_eq!(position(&mut controller), (46, 59));
+
+    press(&mut controller, GameButton::Left);
+    assert_eq!(position(&mut controller), (45, 59));
+    press(&mut controller, GameButton::Right);
+    assert_eq!(position(&mut controller), (46, 59));
+    assert_eq!(
+        controller.snapshot().expect("defeated trainer lane").phase,
+        RuntimeShellPhase::Overworld
+    );
+}

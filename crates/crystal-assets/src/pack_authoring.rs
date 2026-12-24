@@ -200,6 +200,8 @@ mod northstar_league_journey;
 mod northstar_league_rooms_pass;
 pub use northstar_league_journey::revise_league_journey;
 mod northstar_mille_lacs_shore;
+mod mille_lacs_basin;
+pub use mille_lacs_basin::build_mille_lacs_basin;
 mod northstar_shore_watch;
 mod northstar_shore_watch_reports;
 mod northstar_shore_watch_route;
