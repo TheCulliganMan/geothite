@@ -48,6 +48,18 @@ pub const HEADWATERS: &str = "northstar-headwaters-v1";
 /// Coastal maps and the matching inherited Headwaters save policy.
 pub const SHORES: &str = "northstar-shores-v1";
 
+/// Published Shores archive and content identities, standard then hosted.
+pub const SHORES_PAIR: [(&str, &str); 2] = [
+    (
+        "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
+        "e8ff000c6027871d300343752d7016b10a98a0fce1e0a01079364e1c6562d8dd",
+    ),
+    (
+        "c8b25ff92c9a7951c4d7f81deeb2d0a310dc2b997781b17bd09cd5646080dac0",
+        "e2615e4cb2c9645031129f28627afe0b1ea2a4d501b29f696797e854e5af7f6a",
+    ),
+];
+
 /// Published Headwaters archive and content identities, standard then hosted.
 pub const HEADWATERS_PAIR: [(&str, &str); 2] = [
     (

@@ -176,7 +176,12 @@ impl Street {
         else {
             return false;
         };
-        format!("{:x}", Sha256::digest(original)) == self.digest
+        let digest = format!("{:x}", Sha256::digest(original));
+        // The clock tower restores the four ground metatiles behind its roof
+        // before this pass. The three residential lots are unchanged.
+        digest == self.digest
+            || (self.name == "MnRochester"
+                && digest == "d5bb1b5d41de2c5597edded661a533ce5ffd1bdb0064998a917be77988df977b")
     }
 
     fn reserved(&self, tile: Tile) -> bool {

@@ -304,14 +304,8 @@ pub(super) fn parse(bytes: &[u8], target: &str) -> Result<Compatibility> {
         41 => (
             MILLE_LACS_BASIN,
             SHORES,
-            [
-                "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
-                "c8b25ff92c9a7951c4d7f81deeb2d0a310dc2b997781b17bd09cd5646080dac0",
-            ],
-            [
-                "e8ff000c6027871d300343752d7016b10a98a0fce1e0a01079364e1c6562d8dd",
-                "e2615e4cb2c9645031129f28627afe0b1ea2a4d501b29f696797e854e5af7f6a",
-            ],
+            crystal_assets::northstar_friend::SHORES_PAIR.map(|p| p.0),
+            crystal_assets::northstar_friend::SHORES_PAIR.map(|p| p.1),
         ),
         40 => (
             SHORES,

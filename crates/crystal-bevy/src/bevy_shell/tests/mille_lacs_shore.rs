@@ -865,15 +865,13 @@ fn mille_lacs_swimmer_sees_only_the_front_water_square_and_returns_to_surf() {
     };
     let anchor = actor_tile(&controller);
     assert_eq!((anchor.x, anchor.y), (46, 60));
-    press(&mut controller, GameButton::Up);
-    assert_eq!(position(&mut controller), (45, 59));
+    super::winona::travel(&mut controller, GameButton::Up, "MnR18C00R00", (45, 59));
     assert_eq!(
         controller.snapshot().expect("side approach").phase,
         RuntimeShellPhase::Overworld
     );
 
-    press(&mut controller, GameButton::Right);
-    assert_eq!(position(&mut controller), (46, 59));
+    super::winona::travel(&mut controller, GameButton::Right, "MnR18C00R00", (46, 59));
     let mut saw_battle = false;
     for _ in 0..256 {
         let snapshot = controller.snapshot().expect("swimmer encounter state");
@@ -910,10 +908,8 @@ fn mille_lacs_swimmer_sees_only_the_front_water_square_and_returns_to_surf() {
     assert_eq!(won.overworld.map_name, "MnR18C00R00");
     assert_eq!(position(&mut controller), (46, 59));
 
-    press(&mut controller, GameButton::Left);
-    assert_eq!(position(&mut controller), (45, 59));
-    press(&mut controller, GameButton::Right);
-    assert_eq!(position(&mut controller), (46, 59));
+    super::winona::travel(&mut controller, GameButton::Left, "MnR18C00R00", (45, 59));
+    super::winona::travel(&mut controller, GameButton::Right, "MnR18C00R00", (46, 59));
     assert_eq!(
         controller.snapshot().expect("defeated trainer lane").phase,
         RuntimeShellPhase::Overworld

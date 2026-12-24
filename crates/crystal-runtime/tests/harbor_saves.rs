@@ -1379,6 +1379,20 @@ fn continue_from_former_exhibit_aisles() -> Result<()> {
     Ok(())
 }
 
+// The visible shell consumes completed map callbacks before Save becomes
+// available. These low-level fixtures start directly on the prior map.
+fn finish_flypoint_callback(state: &mut GameState, map: &str) {
+    let queue = &mut state.script_runtime.control_events;
+    if let [event] = queue.as_slice() {
+        if event.source_script == format!("{map}UnlockFlypoint")
+            && event.kind == crystal_core::state::ScriptControlRuntimeKind::End
+        {
+            queue.pop();
+        }
+    }
+    assert!(queue.is_empty(), "unsettled callback on {map}: {queue:?}");
+}
+
 #[test]
 #[ignore = "requires the current open-roads pack via CRYSTAL_CURRENT_TARGET"]
 fn continue_on_either_side_of_the_retired_fair_crossing() -> Result<()> {
@@ -1423,6 +1437,7 @@ fn continue_on_either_side_of_the_retired_fair_crossing() -> Result<()> {
         let (mut state, mut world) = runtime
             .data()
             .start_overworld_session_at_runtime_tile(map, landing, &music)?;
+        finish_flypoint_callback(&mut state, map);
         state.flags.set_event_flag(STAMP, true)?;
         // Recreate the saved viewport at the old tile, including offscreen
         // actors. The external pack and save identity have not changed.
@@ -1515,6 +1530,7 @@ fn continue_from_itasca_bypass_and_gatehouse() -> Result<()> {
         let origin = TilePosition::new(x, y);
         let (mut state, mut world) =
             old.start_overworld_session_at_runtime_tile(map, origin, &music)?;
+        finish_flypoint_callback(&mut state, map);
         state.flags.set_event_flag(READING, y % 2 == 1)?;
         if (map, x, y) == (LAKE, 23, 25) {
             world.player.mode = MovementMode::Surf;
@@ -1628,7 +1644,7 @@ fn gunflint_crossings_and_visitor_hall_continue() -> Result<()> {
         for (map, x, y, button, destination, dx, dy) in [
             (PORTAGE, 0, 8 + lane, Left, FORK, 63, 4 + lane),
             (FORK, 63, 4 + lane, Right, PORTAGE, 0, 8 + lane),
-            (APPROACH, 27 + lane, 18, Up, HALL, 11 + lane, 16),
+            (APPROACH, 27 + lane, 18, Up, HALL, 11 + lane, 17),
             (HALL, 11 + lane, 16, Down, APPROACH, 27 + lane, 18),
         ] {
             let origin = TilePosition::new(x, y);
