@@ -357,7 +357,50 @@ fn visible_pc_printer_status(runtime_shell: &BevyRuntimeShell) -> bool {
     })
 }
 
+// The caller's cursor already points past the tutor. Do not run that
+// successor while A/B still belong to the party, move list or lesson text.
+fn press_visible_tutor_modal(shell: &mut BevyRuntimeShell, confirm: bool) -> Result<bool> {
+    if shell.special_boundary.is_none() && !shell.party_menu_open {
+        return Ok(false);
+    }
+    let Some(cursor) = shell.active_script_cursor.as_ref() else {
+        return Ok(false);
+    };
+    let Some(index) = cursor.next_command_index.checked_sub(1) else {
+        return Ok(false);
+    };
+    if compiled_special_routine_at(shell, &cursor.source_script, index)?.as_deref()
+        != Some("MoveTutor")
+    {
+        return Ok(false);
+    }
+    if shell.special_boundary.is_some() {
+        close_visible_special_boundary(shell)?;
+        return Ok(true);
+    }
+    // The ordinary confirmation handler owns the yes/no cursor.
+    if shell.pc_confirmation.is_some()
+        || !matches!(
+            shell.pending_script_party_selection,
+            Some(PendingScriptPartySelection::MoveTutor { .. })
+        )
+    {
+        return Ok(false);
+    }
+    let choice = if confirm {
+        let snapshot = shell.shell.presentation_snapshot()?;
+        snapshot.party.slots.get(shell.party_cursor).map(|slot| slot.index)
+    } else {
+        None
+    };
+    resolve_visible_script_party_selection(shell, choice)?;
+    Ok(true)
+}
+
 fn press_visible_a_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if press_visible_tutor_modal(runtime_shell, true)? {
+        return Ok(());
+    }
     if npc_trade::active(runtime_shell) {
         return npc_trade::press(runtime_shell, true);
     }
@@ -1953,6 +1996,9 @@ fn press_visible_pokedex_a_button(runtime_shell: &mut BevyRuntimeShell) -> Resul
 }
 
 fn press_visible_b_button(runtime_shell: &mut BevyRuntimeShell) -> Result<()> {
+    if press_visible_tutor_modal(runtime_shell, false)? {
+        return Ok(());
+    }
     if npc_trade::active(runtime_shell) {
         return npc_trade::press(runtime_shell, false);
     }

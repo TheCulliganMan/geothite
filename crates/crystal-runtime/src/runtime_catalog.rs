@@ -114,6 +114,7 @@ impl CrystalRuntime {
         data.materialize_npc_walks()?;
         if modpack.id().split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
             data.materialize_northstar_trades()?;
+            data.materialize_western_towns()?;
         }
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()

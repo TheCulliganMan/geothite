@@ -13090,6 +13090,16 @@ fn scene_dialog_surface_active(
     runtime_shell: &BevyRuntimeShell,
 ) -> bool {
     // These surfaces replace the dialogue while retaining its script cursor.
+    if runtime_shell.party_menu_open
+        && runtime_shell.special_boundary.is_none()
+        && runtime_shell.pc_confirmation.is_none()
+        && matches!(
+            runtime_shell.pending_script_party_selection,
+            Some(PendingScriptPartySelection::MoveTutor { .. })
+        )
+    {
+        return false;
+    }
     if runtime_shell.kurt_apricorn_cursor.is_some() || runtime_shell.ring_toss.is_some()
         || casino::active(runtime_shell) || outings::active(runtime_shell)
     {

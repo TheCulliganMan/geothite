@@ -212,6 +212,7 @@ impl Fishing {
                 derby::enter(state);
                 let line = self.line.as_ref().expect("landed line");
                 self.card = derby::register(&mut state.northstar.fishing, line);
+                crystal_assets::record_pier_landing(state, &line.catch().group);
                 self.record = state
                     .northstar
                     .fishing

@@ -2434,6 +2434,8 @@ pub enum RuntimeCompiledScriptBoundary {
     NpcTrade,
     DayOfWeekPrompt,
     NameRaterPrompt,
+    /// Every lesson needs a fresh party selection and possibly a move to forget.
+    MoveTutorPrompt,
     /// The controller must present this visit's daycare choices before mutation.
     DayCarePrompt,
     PhoneNumberPrompt,

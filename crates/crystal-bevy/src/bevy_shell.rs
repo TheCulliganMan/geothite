@@ -9056,6 +9056,21 @@ fn settle_visible_shell_controller(
             select_visible_elevator_floor(runtime_shell)?;
             continue;
         }
+        // The tutor advances the map cursor when the picker opens. Its
+        // successor reads the result, so wait for the actual party choice
+        // and any replacement prompt before settling the next command.
+        if runtime_shell.party_menu_open
+            && (matches!(
+                runtime_shell.pending_script_party_selection,
+                Some(PendingScriptPartySelection::MoveTutor { .. })
+            ) || matches!(
+                runtime_shell.pc_confirmation,
+                Some(VisiblePcConfirmation::MoveTutorForget { .. }
+                    | VisiblePcConfirmation::MoveTutorStop { .. })
+            ))
+        {
+            return Ok(());
+        }
         if !has_visible_auto_script_action(runtime_shell, &snapshot) {
             return Ok(());
         }

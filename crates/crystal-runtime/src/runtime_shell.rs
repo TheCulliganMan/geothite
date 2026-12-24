@@ -1405,6 +1405,9 @@ impl RuntimeGameShell {
                 // service left a party-slot variable behind. The production
                 // controller must ask this visit's player for every choice.
                 Some("NameRater") => Some(RuntimeCompiledScriptBoundary::NameRaterPrompt),
+                // Accepting a lesson is not a party choice. Keep the move
+                // selector from setval, then let the controller pick a slot.
+                Some("MoveTutor") => Some(RuntimeCompiledScriptBoundary::MoveTutorPrompt),
                 // Deposits, withdrawals and egg collection require a fresh
                 // visible offer. Composed runs must not execute the service
                 // before the controller has obtained that visit's choices.
