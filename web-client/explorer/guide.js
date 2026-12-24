@@ -115,6 +115,15 @@ export function journeyGroups(maps, atlas) {
       queue.push(to);
     }
   }
+  // The Cedar crossing is used on the badge trip and again on the way to
+  // Ely. Keep its two linked stops visible in both chapters.
+  for (const group of groups) {
+    if (!group.ids.includes('marais-cedar-approach')) continue;
+    for (const id of ['room-mngrandmaraisshoregate', 'devils-kettle']) {
+      if (adjacency.get('marais-cedar-approach')?.has(id) && !group.ids.includes(id))
+        group.ids.push(id);
+    }
+  }
   const other = maps.filter(m => !assigned.has(m.id)).map(m => m.id);
   if (other.length) groups.push({label:'Other locations', ids:other});
   return groups.filter(g => g.ids.length);
