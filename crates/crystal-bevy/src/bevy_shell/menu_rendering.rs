@@ -6692,9 +6692,6 @@ fn render_playfield(
         let building_window = rendered.building_pixels.begin(
             map_visual_key, &render_sources, start_x, start_y,
         );
-        let beacon_water = rendered.building_pixels.beacon_water(
-            &render_sources, &tileset_art, &images, runtime_shell.lcd_animation_frame,
-        );
         let mut railway = glacier_classic::Window::at(&map.map_name, start_x, start_y);
         if map.map_name == "MnStPaul"
             && let Some(track) = &mut railway
@@ -6776,7 +6773,6 @@ fn render_playfield(
             && render_sources.len() == 1
             && !rendered.bridge_scene
             && !building_window
-            && beacon_water.is_none()
             && railway.is_none()
             && cave_style.is_none()
             && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
@@ -7153,9 +7149,6 @@ fn render_playfield(
             }
             // Matching tile handles may have different neighbours or inlays.
             (map_visual_key, start_x, start_y).hash(&mut hasher);
-            if let Some(water) = &beacon_water {
-                water.phase.hash(&mut hasher);
-            }
             for handle in &viewport_tile_handles {
                 handle.id().hash(&mut hasher);
             }
@@ -7225,9 +7218,6 @@ fn render_playfield(
                 minnesota_field_ink::blit(&field_slots, &transition_tiles, data);
                 rendered.cave_pixels.blit(CLASSIC_SCROLL_TILES_X as usize, data);
                 rendered.building_pixels.blit(data, false);
-                if let Some(water) = beacon_water {
-                    rendered.building_pixels.animate_beacon_water(water, data, &mut transition_tiles);
-                }
                 floor_light::paint(
                     &render_sources, &rendered.building_pixels, start_x, start_y, data,
                     &mut transition_tiles, &banks,
@@ -7260,6 +7250,7 @@ fn render_playfield(
                 let harbor = minnesota_field_ink::HarborView::new(map, start_x, start_y, effective_time_of_day);
                 rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, harbor, surface, data);
                 landmark_foreground = rendered.water_motion.landmarks().finish(data, &mut transition_tiles);
+                rendered.building_pixels.finish_overhead(data, &mut transition_tiles);
             }
             base
         };

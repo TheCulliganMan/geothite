@@ -267,6 +267,11 @@ fn render(
     {
         sprite.wall_plantings(plot);
     }
+    // Sample the actual drawing before paving the spaces between walls.
+    // Existing road, sand and water colors are at relief zero or one.
+    if plot.overhead(0) {
+        sprite.fixtures.silhouette = sprite.pixels.iter().map(|ink| *ink >> 26 >= 3).collect();
+    }
     if !edges.is_empty() {
         sprite.paving(&edges);
     }

@@ -10,7 +10,6 @@ mod evening;
 mod nightlife;
 mod plots;
 mod shadows;
-mod water;
 
 pub(super) use nightlife::Nightlife;
 
@@ -50,7 +49,7 @@ pub(super) fn waterfront(
 struct Cell {
     rgba: [[u8; 4]; 64],
     transition: BattleTransitionTile,
-    water: u64,
+    overhead: bool,
 }
 
 impl Cell {
@@ -76,7 +75,13 @@ impl Cell {
         for (i, row) in self.rgba.as_chunks::<8>().0.iter().enumerate() {
             let dest = ((top + i) * columns * 8 + left) * 4;
             let target = &mut data[dest..dest + 32];
-            if priority_only {
+            if self.overhead {
+                for (dst, src) in target.as_chunks_mut::<4>().0.iter_mut().zip(row) {
+                    if src[3] != 0 {
+                        dst.copy_from_slice(src);
+                    }
+                }
+            } else if priority_only {
                 for (dst, src) in target.as_chunks_mut::<4>().0.iter_mut().zip(row) {
                     if dst[3] != 0 {
                         dst[..3].copy_from_slice(&src[..3]);
@@ -105,7 +110,8 @@ struct Building {
 
 impl Building {
     fn draw(&mut self, time: &str, street: &Street<'_>) {
-        let (pixels, fixtures) = art::on_street(self.plot, time, street);
+        let (pixels, mut fixtures) = art::on_street(self.plot, time, street);
+        let silhouette = std::mem::take(&mut fixtures.silhouette);
         self.fixtures = Some(std::sync::Arc::new(fixtures));
         let width = self.plot.width as usize;
         let height = self.plot.height as usize;
@@ -120,31 +126,16 @@ impl Building {
                     palette: [[0; 3]; 4],
                 };
                 cave_pixels::reduce(&rgb, &mut transition);
-                let water = self
-                    .fixtures
-                    .as_ref()
-                    .filter(|fixtures| !fixtures.beacon_water_mask.is_empty())
-                    .map_or(0, |fixtures| {
-                        (0..64).fold(0u64, |bits, i| {
-                            let index = (self.plot.crop as usize + y * 8 + i / 8) * width * 8
-                                + x * 8
-                                + i % 8;
-                            if fixtures
-                                .beacon_water_mask
-                                .get(index)
-                                .copied()
-                                .unwrap_or(false)
-                            {
-                                bits | (1u64 << i)
-                            } else {
-                                bits
-                            }
-                        })
-                    });
+                let overhead = self.plot.overhead(y as i32);
+                let rgba = std::array::from_fn(|i| {
+                    let [r, g, b] = rgb[i];
+                    let at = (self.plot.crop as usize + y * 8 + i / 8) * width * 8 + x * 8 + i % 8;
+                    [r, g, b, if !overhead || silhouette[at] { 255 } else { 0 }]
+                });
                 self.cells.push(Cell {
-                    rgba: rgb.map(|[r, g, b]| [r, g, b, 255]),
+                    rgba,
                     transition,
-                    water,
+                    overhead,
                 });
             }
         }
@@ -282,14 +273,44 @@ impl Cache {
         let plot = building.plot;
         let (x, y) = position;
         let offset = ((y - plot.y) * plot.width + x - plot.x) as usize;
+        let cell = &building.cells[offset];
+        // Keep the underlying lake or path intact for the surface painter.
+        // The two layers share the same pixel silhouette over moving actors.
+        if !cell.overhead {
+            cell.transfer(tile, priority);
+        }
+        let priority = priority || cell.overhead;
         self.has_eaves |= priority;
-        building.cells[offset].transfer(tile, priority);
         self.painted.push(Blit {
             slot,
             building: id,
             offset,
             priority,
         });
+    }
+
+    /// After waves bind to the real lake, give battle transitions the same
+    /// foreground shape as the overworld. Index zero passes the actor through.
+    pub(super) fn finish_overhead(&self, data: &[u8], tiles: &mut [BattleTransitionTile]) {
+        let columns = CLASSIC_SCROLL_TILES_X as usize;
+        for paint in &self.painted {
+            let cell = &self.buildings[paint.building].cells[paint.offset];
+            if !cell.overhead || cell.rgba.iter().all(|pixel| pixel[3] == 0) {
+                continue;
+            }
+            let top = paint.slot / columns * 8;
+            let left = paint.slot % columns * 8;
+            let colors = std::array::from_fn(|i| {
+                let at = ((top + i / 8) * columns * 8 + left + i % 8) * 4;
+                [data[at], data[at + 1], data[at + 2]]
+            });
+            let tile = &mut tiles[paint.slot];
+            cave_pixels::reduce(&colors, tile);
+            tile.priority_from_row = Some(0);
+            for (ink, pixel) in tile.indices.iter_mut().zip(&cell.rgba) {
+                *ink = if pixel[3] == 0 { 0 } else { (*ink).max(1) };
+            }
+        }
     }
 
     pub(super) fn blit(&self, data: &mut [u8], priority_only: bool) {
@@ -361,10 +382,34 @@ mod tests {
     }
 
     #[test]
+    fn tower_rails_leave_the_same_openings_over_water_and_actors() {
+        let ink = [73, 60, 66, 255];
+        let cell = Cell {
+            rgba: std::array::from_fn(|i| if i % 8 == 3 { ink } else { [0; 4] }),
+            overhead: true,
+            transition: BattleTransitionTile {
+                priority_from_row: None,
+                indices: [0; 64],
+                palette: [[0; 3]; 4],
+            },
+        };
+        let stride = CLASSIC_SCROLL_TILES_X as usize * 8 * 4;
+        for (priority, ground) in [(false, [41, 89, 133, 255]), (true, [0; 4])] {
+            let mut layer = ground.repeat(stride * 2);
+            cell.blit(0, &mut layer, priority);
+            for row in layer.chunks_exact(stride) {
+                assert_eq!(row[..12], ground.repeat(3));
+                assert_eq!(row[12..16], ink);
+                assert_eq!(row[16..32], ground.repeat(4));
+            }
+        }
+    }
+
+    #[test]
     fn farm_eave_keeps_its_native_mask_on_the_lcd_and_during_a_flash() {
         let cell = Cell {
             rgba: [[94, 47, 32, 255]; 64],
-            water: 0,
+            overhead: false,
             transition: BattleTransitionTile {
                 priority_from_row: None,
                 indices: [0; 64],

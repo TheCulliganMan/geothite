@@ -11,7 +11,7 @@ use super::{CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X, CLASSIC_SCROLL_TI
 #[derive(Default)]
 pub(super) struct Fixtures {
     pub(super) pavement: Vec<super::shadows::Patch>,
-    pub(super) beacon_water_mask: Vec<bool>,
+    pub(super) silhouette: Vec<bool>,
     pub(super) eave: Option<i32>,
     pub(super) chimneys: Vec<[i32; 2]>,
     pub(super) signs: Vec<[i32; 2]>,

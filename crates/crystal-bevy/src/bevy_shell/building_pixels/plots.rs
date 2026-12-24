@@ -74,6 +74,13 @@ pub(super) struct Plot {
 }
 
 impl Plot {
+    // A split tower is one elevation with a different crop on each map.
+    // Leave its two bottom walk rows at ground level, including the door.
+    pub(super) fn overhead(self, row: i32) -> bool {
+        matches!(self.kind, Kind::Beacon | Kind::ClockTower)
+            && self.crop + row * 8 < self.full_height - 32
+    }
+
     /// At a fair stand the vendor and their floor occupy the opening between
     /// the two posts. Leave those tiles in the original scrolling layer.
     pub(super) fn covers(self, x: i32, y: i32) -> bool {
@@ -382,6 +389,18 @@ pub(super) fn build(
                 if ty < top + 2 && tx >= left + width - rear_inset {
                     return terrain(tx, ty) == Some("FLOOR");
                 }
+                if ty < y - 1 {
+                    match (id, x, y, warp.target_map.as_str()) {
+                        ("MnGrandMarais", 15, 27, "MN_GRAND_MARAIS_LIGHTHOUSE") => {
+                            let sand = tx >= 16 && ty >= 24;
+                            return terrain(tx, ty) == Some(if sand { "FLOOR" } else { "WATER" });
+                        }
+                        ("MnR11C00R02", 51, 3, "MN_R11_SPLIT_ROCK_LIGHTHOUSE") => {
+                            return terrain(tx, ty) == Some("FLOOR");
+                        }
+                        _ => {}
+                    }
+                }
                 let entrance = ty == y && (tx == x || double && tx == x + 1);
                 terrain(tx, ty) == Some(if entrance { "DOOR" } else { "WALL" })
             })
@@ -418,6 +437,7 @@ pub(super) fn build(
             && (y..y + h).all(|ty| {
                 (x..x + w).all(|tx| {
                     let surface = match (kind, tx - x, ty - y) {
+                        (Kind::Beacon, _, _) | (Kind::ClockTower, _, 0..=3) => "FLOOR",
                         (Kind::FairEntrance, 4..=5, 0..=1)
                         | (Kind::FairReturn, 2..=3, _) => "LADDER",
                         (Kind::FairEntrance, 4..=5 | 8..=9, 2..=3) => "FLOOR",
@@ -474,7 +494,7 @@ pub(super) fn build(
         "MnStPaul" if get(40, 10) == Some(0xad) && get(40, 14) == Some(0x55) => {
             add(32, 12, 12, 6, 1, 1, Kind::CapitolMall, -1, 96);
         }
-        "MnRochester" => add(10, 20, 4, 6, 5, 5, Kind::ClockTower, -1, 96),
+        "MnRochester" => add(10, 20, 4, 6, 1, 5, Kind::ClockTower, -1, 96),
         "MnR01C00R00" => add(44, 4, 6, 8, 0xb5, 0x8e, Kind::NelsonFarm, -1, 128),
         "MnMinneapolis" => {
             add(42, 28, 6, 8, 5, 5, Kind::FlourMill, -1, 128);
@@ -528,7 +548,7 @@ pub(super) fn build(
             add(28, 32, 6, 4, 0x4a, 0x56, Kind::PressureRidge, -1, 64);
             add(44, 42, 8, 2, 0x49, 0x49, Kind::PressureRidge, -1, 32);
         }
-        "MnR11C00R01" => add(50, 42, 4, 6, 8, 0x0f, Kind::Beacon, 24, 160),
+        "MnR11C00R01" => add(50, 42, 4, 6, 1, 1, Kind::Beacon, 24, 160),
         "MnR17C00R00" => add(44, 44, 6, 4, 0x1d, 0x23, Kind::Lodge, 24, 96),
         "MnDuluth" => {
             add(10, 30, 6, 6, 0x82, 0x88, Kind::Hall, -1, 96);
