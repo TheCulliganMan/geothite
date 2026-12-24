@@ -209,6 +209,7 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
 export async function guideRevision(guideDir) {
   const hash = createHash('sha256');
   hash.update(await readFile(new URL('./world-atlas.mjs', import.meta.url)));
+  hash.update(await readFile(new URL('./northstar-story-route.mjs', import.meta.url)));
   for (const file of shellAssets) {
     hash.update(file).update(await readFile(new URL('../web-client/' + file, import.meta.url)));
   }

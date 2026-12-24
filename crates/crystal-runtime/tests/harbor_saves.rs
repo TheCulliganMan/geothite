@@ -316,15 +316,13 @@ fn desktop_update_imports_previous_checkpoint() -> Result<()> {
     let id = parent.modpack().id();
     let standard = id.strip_suffix(suffix).unwrap_or(id);
     let hosted = standard != id;
-    anyhow::ensure!(standard.ends_with("+northstar-headwaters-v1"), "unexpected prior campaign");
-    let (archive, content) = northstar_friend::HEADWATERS_PAIR[usize::from(hosted)];
-    assert_eq!(parent.modpack().hash(), archive);
-    assert_eq!(parent.pack_identity().content_hash, content);
+    anyhow::ensure!(standard.ends_with("+northstar-shores-v1"), "unexpected prior campaign");
     let edition = if hosted { suffix } else { "" };
     assert_eq!(
         target.modpack().id(),
-        format!("{standard}+{}{edition}", northstar_friend::SHORES)
+        format!("{standard}+northstar-mille-lacs-basin-v1{edition}")
     );
+    // The target's validated schema 41 pins both exact parent hashes.
     check_sources(&parent, &target)?;
 
     let state = desktop_checkpoint(&parent)?;
@@ -1606,6 +1604,60 @@ fn continue_from_itasca_bypass_and_gatehouse() -> Result<()> {
             origin.y % 2 == 1
         );
         assert_eq!(fs::read(&path)?, bytes);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the integrated CRYSTAL_CURRENT_TARGET"]
+fn gunflint_crossings_and_visitor_hall_continue() -> Result<()> {
+    use crystal_core::input::GameButton::{Down, Left, Right, Up};
+    use crystal_core::systems::map_context;
+
+    const PORTAGE: &str = "MnR12C00R01";
+    const FORK: &str = "MnR13C00R00";
+    const APPROACH: &str = "MnR13C00R02";
+    const HALL: &str = "MnBoundaryVisitorCenter";
+    const SIGNAL: &str = "EVENT_MN_LIGHTHOUSE_SIGNAL";
+    let (root, runtime) = load("CRYSTAL_CURRENT_TARGET")?;
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+    let slots = TemporarySlots(env::temp_dir().join(format!("gunflint-{nonce}")));
+    fs::create_dir(&slots.0)?;
+    let music = runtime.audio().music_ids();
+    for lane in 0..2 {
+        for (map, x, y, button, destination, dx, dy) in [
+            (PORTAGE, 0, 8 + lane, Left, FORK, 63, 4 + lane),
+            (FORK, 63, 4 + lane, Right, PORTAGE, 0, 8 + lane),
+            (APPROACH, 27 + lane, 18, Up, HALL, 11 + lane, 16),
+            (HALL, 11 + lane, 16, Down, APPROACH, 27 + lane, 18),
+        ] {
+            let origin = TilePosition::new(x, y);
+            let (mut state, mut world) = runtime.data()
+                .start_overworld_session_at_runtime_tile(map, origin, &music)?;
+            state.flags.set_event_flag(SIGNAL, true)?;
+            world.sync_event_flag_memory(&state.flags);
+            world.begin_map_object_setup();
+            world.finish_map_object_setup()?;
+            map_context::sync_state_object_overrides(&mut state, &world)?;
+            let path = slots.0.join(format!("{map}-{lane}.crystalsave"));
+            runtime.save_game(&path, state)?;
+            let bytes = fs::read(&path)?;
+            let mut session = runtime.resume_overworld_session(&root, runtime.load_save(&path)?)?;
+            assert_eq!(session.overworld().player.tile, origin);
+            for _ in 0..12 {
+                session.apply_buttons(&runtime, &root, [button])?;
+                if session.overworld().map.name != map {
+                    break;
+                }
+            }
+            let world = session.overworld();
+            assert_eq!(world.map.name, destination, "{map} {origin:?}");
+            assert_eq!(world.player.tile, TilePosition::new(dx, dy), "{map} {origin:?}");
+            assert!(session.state().flags.is_event_flag_set(SIGNAL)?);
+            assert!(!session.state().flags.is_event_flag_set("EVENT_MN_SURVEY_RESTORED")?);
+            assert_eq!(fs::read(&path)?, bytes);
+            println!("{map} ({x},{y}) -> {destination} ({dx},{dy})");
+        }
     }
     Ok(())
 }

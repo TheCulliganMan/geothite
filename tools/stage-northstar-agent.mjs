@@ -127,8 +127,6 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   capture.actors={schema:1,periods:actorTotals,policy:'Fixed clock at map setup. Preview-only actors are omitted from the live layer.'};
   const {put,pages}=records(output,release);
   const maps=labelMaps(structuredClone(manifest.maps));
-  const atlas=native.atlas && worldAtlas(manifest,world,native);
-  const groups=journeyGroups(maps,atlas);
   const byId=new Map(maps.map(m=>[m.id,m]));
   const rooms=new Map(world.maps.map(r=>[r.id,r]));
   const spatial=spatialIndex(maps,world.maps,native.rooms);
@@ -139,8 +137,11 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const first=world.maps.find(r=>r.objects.some(o=>o.script===native.practice.actor));
   const practice=practiceProof(native.practice,first,trainers.posts.filter(p=>p.role==='practice'),world.flags);
   const story=storyRoute(world,spatial,practice);
+  const atlas=native.atlas && worldAtlas(manifest,world,native,story);
+  const groups=journeyGroups(maps,atlas);
   const roads=new Map(story?.routes.map(road=>[road.view,road]));
-  const storyUrl=story && put(base+'progression.json',story);
+  const witnessUrl=story && put(base+'witness.json',{kind:'witness',...story.witness});
+  const storyUrl=story && put(base+'progression.json',{...story,witness:witnessUrl});
   // A location can serve more than one activity. Use its earliest main stop
   // for badge estimates, keeping optional return visits separate.
   const stops=new Map();
@@ -353,7 +354,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     if(v.generatedRoom && !members.some(r=>r.actors||r.dialogue)) notes.push('No actors or dialogue. Check this room’s purpose, landmarks and return path.');
     if(notes.length) risk.push({id,notes,url:summary.url});
     const nearby=neighbors.filter(n=>!roomViews.has(n.id)||n.id===itascaGate||n.id==='room-mngrandmaraisshoregate');
-    const optional=road?road.category!=='main':!stops.has(id)&&Boolean(groups[chapterOf(id)[0]-1]?.optional);
+    const optional=road?(road.category==='optional'?true:road.category==='main'?false:undefined):!stops.has(id)&&Boolean(groups[chapterOf(id)[0]-1]?.optional);
     const review={kind:'map',...summary,subtitle,route:v.route,chapters:chapterOf(id),width,height,landmarks,capture,
       gates:road?.gates,firstVisit:{badges:state.badges,postgame:v.postgame,excluded,optional,
         scope:'On foot from the specified arrival. Fresh local defeat flags, single-ready party, fixed actors. No global access assertion.'},
@@ -367,8 +368,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   const chapters=groups.map((group,i)=>{
     const id=String(i+1),cards=group.ids.map(k=>summaries.get(k));
     // A return over the same road does not award another set of first wins.
-    const order=unique(legs[i]||[]).filter(k=>k==='fairgrounds' ||
-      (byId.get(k)?.route && legs.findIndex(leg=>leg.includes(k))===i));
+    const order=unique(legs[i]||[]).filter(k=>byId.get(k)?.route);
     const leader=trainers.posts.find(p=>p.id==='MN_GYM_'+id);
     const badge=story?.stages.find(s=>s.id==='badge-'+id);
     if(leader) order.push(leader.view);

@@ -18,7 +18,7 @@ const branches = [
   ['marais-cedar-approach','devils-kettle'],
 ];
 
-function progression(panels,links,world) {
+function progression(panels,links,world,story) {
   const journey=new Set(legs.flat());
   const lobby=world.maps.find(r=>r.id==='MnLeagueLobby')?.scripts;
   const register=lobby?.MnElyRegister || [];
@@ -26,7 +26,7 @@ function progression(panels,links,world) {
     .filter(s=>s.action==='requires/checks' && s.flag).map(s=>s.flag));
   const travel=(from,to)=>links.find(l=>l.from===from && l.to===to && !['exit','water'].includes(l.kind));
   const itinerary=legs.flatMap(leg=>leg.slice(1).map((to,i)=>travel(leg[i],to)));
-  const reviewed=itinerary.every(Boolean) && required.has('EVENT_MN_SURVEY_RESTORED') &&
+  const reviewed=Boolean(story?.witness.complete) && itinerary.every(Boolean) && required.has('EVENT_MN_SURVEY_RESTORED') &&
     [...required].filter(f=>/^ENGINE_.*BADGE$/.test(f)).length===8 &&
     required.has('EVENT_MN_HEADWATERS_READING');
   const paths=new Map();
@@ -40,7 +40,7 @@ function progression(panels,links,world) {
     const rooms=world.maps.filter(r=>r.view===p.id);
     const scripts=rooms.flatMap(r=>Object.entries(r.scripts).map(([id,ops])=>({room:r.id,id,ops})));
     const grants=scripts.some(s=>s.ops.some(o=>o.action==='sets' && required.has(o.flag)));
-    const category=journey.has(p.id)?'journey':reviewed && paths.has(p.id) && !grants?'optional':'review';
+    const category=journey.has(p.id)?'journey':reviewed && !story.witness.visited.includes(p.id) && paths.has(p.id) && !grants?'optional':'review';
     const champion=scripts.find(s=>s.ops.some(o=>o.action==='requires/checks' && o.flag==='EVENT_MN_LEAGUE_CHAMPION'));
     p.category=category;
     // These are checks made by named actions, never a claim about walking
@@ -66,7 +66,7 @@ const overlaps = (a,b,gap=0) => a.x < b.x+b.width+gap && b.x < a.x+a.width+gap &
   a.y < b.y+b.height+gap && b.y < a.y+a.height+gap;
 const shift = (p,x,y) => ({...p,x:p.x+x,y:p.y+y});
 
-export function worldAtlas(manifest,world,native) {
+export function worldAtlas(manifest,world,native,story) {
   const {atlas,rooms} = native;
   const views = new Map(manifest.maps.map(v=>[v.id,v]));
   const sections = new Map();
@@ -92,7 +92,7 @@ export function worldAtlas(manifest,world,native) {
   for (const room of world.maps) {
     const a=sections.get(room.id);
     if (!outside.has(a.id)) continue;
-    for (const door of room.doors) if (!door.dynamic) add(a.id,door.toView,'door');
+    for (const door of room.doors) if (!door.dynamic && !door.arrivalOnly) add(a.id,door.toView,'door');
     for (const e of rooms[room.id].seams) {
       const b=sections.get(e.to);
       if (!b || !outside.has(b.id) || a.id===b.id) continue;
@@ -107,7 +107,7 @@ export function worldAtlas(manifest,world,native) {
   // abbreviates a pair of warps as a town-to-town link.
   for (const gate of world.maps.filter(r=>r.environment==='GATE')) {
     for (const incoming of links.filter(l=>l.kind==='door' && l.to===gate.view)) {
-      for (const d of gate.doors) if (!d.dynamic && outside.has(d.toView) && d.toView!==incoming.from)
+      for (const d of gate.doors) if (!d.dynamic && !d.arrivalOnly && outside.has(d.toView) && d.toView!==incoming.from)
         add(incoming.from,d.toView,'gate',gate.view);
     }
   }
@@ -148,6 +148,6 @@ export function worldAtlas(manifest,world,native) {
     add(a.id,b.id,e.joined?'seam':'inset');
   }
   for (const p of panels) assert(!panels.some(q=>p!==q&&overlaps(p,q)));
-  return {progression:progression(panels,links,world),id:'atlas',name:'World atlas',width:Math.max(...panels.map(p=>p.x+p.width)),
+  return {progression:progression(panels,links,world,story),id:'atlas',name:'World atlas',width:Math.max(...panels.map(p=>p.x+p.width)),
     height:Math.max(...panels.map(p=>p.y+p.height)),panels,links,seams:[...seams.values()],sheet:atlas};
 }

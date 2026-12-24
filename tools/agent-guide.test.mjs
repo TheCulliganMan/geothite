@@ -294,6 +294,20 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.equal(fair.walking.outdoorPairs,0);
     assert.ok(fair.nearby.some(n=>n.id==='st-paul' && n.inbound && n.outbound));
     assert.ok((await rows(route5.walking.paths)).some(p=>p.from==='minneapolis' && p.to==='st-cloud' && p.direction==='outbound'));
+    const story=await read(root.progression);
+    const witness=await read(story.witness);
+    assert.deepEqual(witness.missing,[]);
+    assert.equal(witness.complete,true);
+    assert.equal(witness.wins,5);
+    assert.equal(witness.flags.filter(f=>/^ENGINE_.*BADGE$/.test(f)).length,8);
+    assert.ok(witness.flags.includes('EVENT_MN_LEAGUE_CHAMPION'));
+    for(const panel of panels.values()) if(panel.category==='optional')
+      assert.ok(!witness.visited.includes(panel.id));
+    for(const gate of story.routes.flatMap(r=>r.gates)) {
+      assert.ok(gate.keeper && gate.reopened && gate.affectedExits.length);
+      const source=story.stages.find(s=>s.id===gate.resolution);
+      assert.ok(source && gate.requires.every(f=>source.grants.includes(f)));
+    }
     const chapter5=await read(root.chapters[4].url);
     assert.deepEqual(chapter5.itinerary.slice(0,2),['route-4','route-5']);
     assert.ok(!chapter5.itinerary.includes('fairgrounds'));

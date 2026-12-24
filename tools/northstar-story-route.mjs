@@ -13,7 +13,7 @@ const detours = {
 };
 const notes = {
   1: 'Meet Josie, visit the farm and return for the field test.',
-  5: 'Enter through the State Fair from St. Paul or directly from Minneapolis. The prize is optional.',
+  5: 'Return west through the park to Minneapolis, then take the north road. The Fair is a side trip from St. Paul.',
   9: 'Meet the foreman in the Route 9 cave. Bring the meter to the survey depot.',
   10: 'Send the lighthouse signal at the harbor workshop.',
   11: 'Return to Duluth for badge 8 after the intake. Ely Shore Pass also connects this road to Ely.',
@@ -53,7 +53,16 @@ function crossing(room, number) {
     'Changed crossing direction ' + script);
   const [first, ...anyOf] = branchFlags(steps, 'true / yes', open);
   assert.ok(first, 'No clearance condition ' + script);
-  return [{map:room.id, script, direction:'east', tiles, requires:[first], legacy:{anyOf, replaces:[first]}}];
+  const keeper = number === 4 ? 'MN_R04_BRIDGE_KEEPER' : 'MN_R09_RAIL_KEEPER';
+  const actor = room.objects.find(o => o.script === keeper);
+  const signal = number === 4 ? 'Bridge bell' : 'Rail crossing';
+  const redirect = number === 4 ? 'Minneapolis dispatch office' : 'Route 9 mine';
+  const warning = script+'KeeperText', reopened = script+'KeeperClear';
+  assert.ok(actor && room.scripts[keeper] && room.scripts[reopened], 'Missing crossing keeper '+keeper);
+  return [{map:room.id, script, signal, redirect, actor:actor.id, keeper, reopened, position:[actor.x,actor.y],
+    warning:room.scripts[keeper]?.some(o=>JSON.stringify(o).includes(warning)) ? warning : script+'Text',
+    cleared:keeper+'Text', alternative:'Westbound return stays open.',
+    direction:'east', tiles, requires:[first], legacy:{anyOf, replaces:[first]}}];
 }
 
 // Publish only authored prerequisites, not every conditional in a conversation.
@@ -73,6 +82,13 @@ export function storyRoute(world, spatial, practice) {
       for (const edge of spatial.exits.get(map)) {
         if (!edge.dynamic && edge.toMap && edge.toMap !== view) exits.add(edge.toMap);
       }
+    }
+    const gate = 'room-mnitascagatehouse';
+    if (number===14 && exits.has(gate)) {
+      const through = spatial.exits.get('MnItascaGatehouse');
+      assert.ok(through.some(e=>e.toMap===to && !e.dynamic));
+      assert.ok(through.some(e=>e.toMap===view && !e.dynamic));
+      return {number, view, maps, chapter, category, from, to, via:gate, exits:[...exits].sort(), gates, note:notes[number]};
     }
     for (const end of [from, to]) assert.ok(exits.has(end), 'No exit from ' + view + ' to ' + end);
     return {number, view, maps, chapter, category, from, to, exits:[...exits].sort(), gates, note:notes[number]};
@@ -295,8 +311,34 @@ export function storyRoute(world, spatial, practice) {
   stage(10, 'rematch', 'Meet Reed again at St. Cloud Station', 'MnStCloudStation', 'MN_ARC_AFTERMATH_REED',
     'REED_CHAMPION_DEFEATED', ['LEAGUE_CHAMPION'], {category:'postgame'});
 
+  const witness = journeyWitness(rooms, spatial, stages, routes);
+  for (const road of routes) {
+    if (road.category==='optional' && (!witness.complete || witness.visited.includes(road.view)))
+      road.category='unclassified';
+    for (const gate of road.gates) {
+      gate.resolution = stages.find(s=>s.grants.includes(gate.requires[0]))?.id;
+      gate.next = road.to;
+      gate.affectedExits = spatial.exits.get(gate.map).filter(e => !e.dynamic && e.toMap===road.to)
+        .map(e => ({at:[e.x,e.y], to:e.toRoom}));
+    }
+  }
+  const boards = {3:'MN_MP_GYM_SIGN', 5:'MN_ST_CLOUD_GYM', 8:'MnDuluth_GYM_SIGN'};
+  for (const [key,script] of Object.entries(boards)) {
+    const s = stages.find(s=>s.id==='badge-'+key);
+    const city = rooms.get(s.map.slice(0,-3));
+    const status = 'MnRescue'+key+'Status';
+    const normal = 'MnRescue'+key+'Sign';
+    assert.ok(city?.scripts[status] && city.scripts[script] && city.scripts[normal], 'Missing board '+script);
+    {
+      s.board={map:city.id,script,status,normal,scope:'Leader challenge only. City exits remain open.',
+        leads:city.scripts[status].filter(o=>o.predicate?.flag).map(o=>({
+          flag:o.predicate.flag, target:o.target, at:o.at,
+          resolution:stages.find(stage=>stage.grants.includes(o.predicate.flag))?.id
+        }))};
+    }
+  }
   return {
-    kind:'progression',
+    kind:'progression', witness,
     scope:{
       chapter:'Recommended order only. Stages 1–8 lead to badges, 9 to Ely and 10 marks postgame activities. Optional menu groups have separate IDs.',
       routes:'Main marks the recommended road. Other approaches and return trips are possible. Exits show local connections. Gates apply only at the listed view tiles in the indicated direction.',
@@ -304,4 +346,94 @@ export function storyRoute(world, spatial, practice) {
     },
     routes, stages,
   };
+}
+
+// A witness is an ordered walk through installed rooms and authored state
+// transitions. It is not a substitute for controller or tile-level evidence.
+function journeyWitness(rooms, spatial, stages, routes) {
+  const flags = new Set(), steps = [], missing = [];
+  const main = new Set(legs.flat());
+  const allowed = new Set([...main, 'room-mnirondrillapproach', 'room-mnitascagatehouse', 'room-mngrandmaraisshoregate']);
+  const objectives = stages.filter(s => s.category === 'required' || s.id === 'door-operations');
+  for (const stage of objectives) allowed.add(stage.view);
+  const crossings = routes.flatMap(r => r.gates.map(g => ({...g, to:r.to})));
+  let here = objectives[0].map, wins = 0;
+  // Sealed stairs have a passive landing on the reverse trip. Never treat
+  // that landing as a trigger, even when the story predicate is satisfied.
+  const hatches = new Map([
+    ['MnMinneapolisDispatchOffice', ['MnNICEOfficeTiles', 5, 2]],
+    ['MnR09Cave1F', ['MnNDrillPublicTiles', 25, 9]],
+    ['MnBoundaryWatersSurveyShelter', ['MnArcShelterHatch', 13, 8]],
+  ]);
+  function unlocked(room) {
+    const r = rooms.get(room);
+    if (room === 'MnLeagueLobby') {
+      const script = 'MnElyRegister';
+      const move = r.scripts[script].find(o => o.kind === 'map transition' && !o.dynamic);
+      if (!move || !flags.has('EVENT_MN_LEAGUE_RUN_ACTIVE')) return [];
+      return [{kind:'registration', script, toRoom:move.destination, toMap:move.toView,
+        toX:move.x, toY:move.y, requires:badgeFlags}];
+    }
+    const league = /^MnLeague(Room[1-4]|Champion)$/.test(room);
+    if (!league && !hatches.has(room)) return [];
+    const [script,x,y] = hatches.get(room) ?? [room+'RefreshDoor', 4, room==='MnLeagueChampion'?1:2];
+    const ops = r.scripts[script] ?? [];
+    const gate = ops.find(o => o.condition === 'false / no')?.predicate?.flag;
+    const count = ops.find(o => o.predicate?.variable === 'wMnLeagueRun');
+    if (!gate || !flags.has(gate) || (league && count?.condition !== 'less than '+wins)) return [];
+    return r.doors.filter(d => !d.dynamic && d.x===x && d.y===y).map(d => ({
+      ...d, kind:'unlocked door', script, requires:[gate], toRoom:d.toMap, toMap:d.toView,
+    }));
+  }
+  function path(target) {
+    const queue = [here], seen = new Map([[here, []]]);
+    for (const room of queue) {
+      if (room === target) return seen.get(room);
+      for (const e of [...spatial.exits.get(room), ...unlocked(room)]) {
+        if (!e.toRoom || e.dynamic || seen.has(e.toRoom) || !allowed.has(e.toMap)) continue;
+        if (e.requires?.length && ![e.requires].flat().every(f => flags.has(f))) continue;
+        if (crossings.some(g => g.map === room && g.to === e.toMap && !g.requires.every(f => flags.has(f)))) continue;
+        seen.set(e.toRoom, [...seen.get(room), {from:room, to:e.toRoom, kind:e.kind,
+          requires:e.requires, at:e.x===undefined?undefined:[e.x,e.y], landing:[e.toX,e.toY], script:e.script}]);
+        queue.push(e.toRoom);
+      }
+    }
+    return null;
+  }
+  for (const s of objectives) {
+    const room = rooms.get(s.map), via = path(s.map), local = [];
+    if (!via) missing.push({from:here,to:s.map,stage:s.id});
+    here = s.map;
+    if (s.qualification) {
+      const court = s.requires.find(f => f.endsWith('_COURT_OPEN'));
+      const checks = branchFlags(room.scripts[s.qualification], 'false / no', s.qualification+'Denied');
+      for (const flag of [...checks, court]) {
+        const source = Object.entries(room.scripts).find(([,ops]) =>
+          ops.some(o => o.action === 'sets' && o.flag === flag));
+        const trainer = room.objects.find(o => o.kind === 'OBJECTTYPE_TRAINER' &&
+          'EVENT_'+o.script+'_DEFEATED' === flag);
+        if (!source && !trainer) { missing.push({stage:s.id,flag}); continue; }
+        local.push({flag,script:source?.[0] ?? trainer.script,
+          at:source?.[1].find(o => o.flag===flag && o.action==='sets').at,
+          trainer:trainer?.id});
+        flags.add(flag);
+      }
+    }
+    for (const flag of s.requires) if (!flags.has(flag)) missing.push({stage:s.id,flag});
+    if (s.run !== undefined && wins !== s.run) missing.push({stage:s.id,wins});
+    if (s.run !== undefined && s.id !== 'champion') {
+      const script = s.map+'BattleStart', ops = room.scripts[script] ?? [];
+      const battle = ops.find(o => o.kind === 'battle');
+      const result = ops.find(o => o.variable === 'wMnLeagueRun' && o.action === 'sets');
+      if (!battle || Number(result?.values[0]) !== wins+1 || battle.at >= result.at) missing.push({script});
+      else local.push({script, trainer:battle.trainer, at:battle.at, wins:++wins});
+    }
+    s.grants.forEach(f => flags.add(f));
+    steps.push({stage:s.id, via, local, grants:s.grants});
+  }
+  const complete = !missing.length && wins===5 && flags.has('EVENT_MN_LEAGUE_CHAMPION') &&
+    badgeFlags.every(f => flags.has(f)) && flags.has('EVENT_MN_SURVEY_RESTORED');
+  const visited = new Set(steps.flatMap(s => s.via?.flatMap(e => [rooms.get(e.from).view,rooms.get(e.to).view]) ?? []));
+  return {scope:'Directed static rooms and named script prerequisites, assuming successful interactions and battles. No dynamic exits, legacy exemptions or tile-level gameplay simulation.',
+    complete, missing, wins, steps, visited:[...visited], flags:[...flags]};
 }

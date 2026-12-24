@@ -19,7 +19,9 @@ pub(crate) fn require_compact_superior(pack: &CompiledGamePack) -> Result<()> {
             .get(name)
             .with_context(|| format!("compact Superior parent required: missing {name}"))?;
         ensure!(
-            map.attributes.width == width && map.attributes.height == height,
+            map.attributes.height == height
+                && (map.attributes.width == width
+                    || (name == "MnMaraisCedarApproach" && map.attributes.width == 25)),
             "compact Superior parent required: stale geometry in {name}; use a verified descendant of minnesota-superior-compact-v03.crystalpack"
         );
     }

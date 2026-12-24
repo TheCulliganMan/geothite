@@ -1,10 +1,10 @@
 {
-  "version": 2026122304,
-  "edition": "minnesota-shores-v01",
-  "raw": "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
-  "hosted": "c8b25ff92c9a7951c4d7f81deeb2d0a310dc2b997781b17bd09cd5646080dac0",
-  "content": "e2615e4cb2c9645031129f28627afe0b1ea2a4d501b29f696797e854e5af7f6a",
-  "previousVersion": 2026122007,
+  "version": 2026122306,
+  "edition": "minnesota-mille-lacs-basin-v01",
+  "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
+  "hosted": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "content": "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72",
+  "previousVersion": 2026122304,
   "desktop": {
     "version": 2026122305,
     "raw": "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
@@ -14,6 +14,5 @@
     "previousPack": "5c58497628cb82855a57bfa0b4003b95b102e864a32cb6d7290b8b129f0e95cd",
     "previousRelease": "northstar-shores-2d-2026122304-6e807a66",
     "previousChecksums": "041bd6bef38976d7c5e4b0a28417b32f18feef09a5c849ad42201bfa307cad38"
-  },
-  "rendererSha256": "9599487af90b82033c563b7873b6bc9ac5108e9732d208bc722e9016a2c2c70a"
+  }
 }
