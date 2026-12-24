@@ -230,7 +230,7 @@
       {"id": "LEECH_LAKE_ECHO", "at": [12, 38], "sprite": "SPRITE_GENTLEMAN", "motion": "UP"},
       {"id": "LEECH_LAKE_SPELL", "at": [31, 23], "sprite": "SPRITE_LASS", "motion": "RIGHT"},
       {"id": "LEECH_LAKE_CAST", "at": [41, 20], "sprite": "SPRITE_SAILOR", "motion": "DOWN"},
-      {"id": "LEECH_LAKE_SHINE", "at": [52, 36], "sprite": "SPRITE_POKEFAN_F", "motion": "DOWN"}
+      {"id": "LEECH_LAKE_SHINE", "at": [53, 37], "sprite": "SPRITE_POKEFAN_F", "motion": "LEFT"}
     ]
   },
   "MnMankato": {

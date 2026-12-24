@@ -669,3 +669,20 @@ fn town_neighbors_answer_and_release_the_walk() {
         assert_eq!(end.party, initial.party);
     }
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK"]
+fn leech_neighbor_leaves_the_island_drop_clear() {
+    use super::minneapolis_falls::step;
+
+    let (root, runtime, _) = load();
+    let map = "MnLeechLake";
+    let mut c = fixture_at_tile(&root, &runtime, map, (52, 34));
+    step(&mut c, GameButton::Down, map, (52, 36), "island landing");
+    press(&mut c, GameButton::Up);
+    assert_eq!(at(&mut c), (52, 36));
+    step(&mut c, GameButton::Down, map, (52, 37), "island visitor");
+    assert!(talk(&mut c, (53, 37)).contains("LOOBIT"));
+    walk(&mut c, &runtime, (49, 35));
+    assert_eq!(at(&mut c), (49, 35));
+}
