@@ -84,7 +84,7 @@ export const contract={
     roomCollections:['npcs','dialogue','events','triggers','encounters','entries','exits']
   },
   'x-evidence':{
-    forks:'After basin-evac the witness takes the west fork first. Its eastFirst steps show the other order through basin-keeper. The two paths cross to opposite banks. Check wing and toWing for each stair. Both switches are needed to enter the Locks.',
+    crossing:'After basin-evac the witness returns to the Landing and descends to the Crossing. It turns the west wheel before raising the east fish ladder. Its eastFirst steps show the reverse order. Both controls and the challenge at the center bridge are on the same floor.',
     trails:'A walk exit is a fixed transfer owned by a walk-over script. Its id links to the trigger at that tile. The return anchor is a landing point. Walking the trail and starting a local encounter have separate requirements.',
     progression:'Follow index.progression for the Journal itinerary and its witness URL for a directed room and flag trace through all five League battles. Check complete and missing before inferring optional branches. A route category describes its role in the journey. Gates apply only to the listed directions. Stage requires and grants are local flag checks and effects. Any set flag in until closes a temporary action. A legacy.anyOf match replaces only the named checks. Read the stage evidence URL and select the item with the same stage ID. Resolve its steps by map, script and at in room events.',
     trades:'Search for trader or either species. A trader NPC and its Pokemon trade step share the trade ID. The player hands over playerGives and gets playerReceives. The Guide cannot see whether the save has used the offer.',

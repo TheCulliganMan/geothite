@@ -299,7 +299,6 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
         }
         let title = match name.as_str() {
             "MnBoundaryWatersSurveyShelter" => "Cedar Tackle",
-            "MnBoundaryForkHall" => "Boundary Fork",
             "MnDuluthOreDeck" => "North Bell Deck",
             "MnDuluthOreBridge" => "North Bell Wheelhouse",
             "MnDuluthOreMess" => "North Bell Crew Mess",
@@ -408,12 +407,11 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                 | "MnIceLineRoom" | "MnIceStudio" | "MnIceTransmitter" => {
                     subtitle = Some("St. Paul · Below Union Depot");
                 }
-                "MnBoundaryWatersSurveyShelter"
-                | "MnBoundaryLift" | "MnBoundarySluice" | "MnBoundaryTurbine"
-                | "MnBoundaryCistern" | "MnBoundarySubstation" | "MnBoundaryDocks"
-                | "MnBoundaryForkHall" | "MnBoundaryNarrows" | "MnBoundaryFalls" | "MnBoundaryLocks" => {
-                    subtitle = Some("Boundary Waters");
-                }
+                "MnBoundaryWatersSurveyShelter" => subtitle = Some("Boundary Waters"),
+                "MnBoundaryLanding" => subtitle = Some("Boundary Waters · B1"),
+                "MnBoundaryReservoir" => subtitle = Some("Boundary Waters · B2"),
+                "MnBoundaryCrossing" => subtitle = Some("Boundary Waters · B3"),
+                "MnBoundaryIntake" => subtitle = Some("Boundary Waters · B4"),
                 _ => {}
             }
             for event in &room.events.bg_events {
@@ -436,20 +434,29 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                     "MnCedarKit" => "First aid",
                     "MN_BOUNDARY_SURVEY_RECEIVER" => "Radio",
                     "MnBasinValve" => "Sluice valve",
-                    "MnBasinEastGate" => "East gate",
+                    "MnBasinFreightPlan" => "Freight plan",
+                    "MnBasinCrates" => "Cargo crates",
+                    "MnBasinWestGate" => "West gate",
+                    // The two interlocks covering stairheads already have exit pins.
+                    "MnBasinInterlock" if !room.events.warps.iter().any(|warp| {
+                        warp.y == event.y && warp.x / 2 == event.x / 2
+                    }) => "Interlock",
                     "MnBasinCut" => "Isolation switch",
                     "MnBasinStart" => "Power switch",
-                    "MnBasinDrain" => "Cistern drain",
+                    "MnBasinDrain" => "Reservoir drain",
                     "MnBasinWinch" => "Pontoon winch",
                     "MnBasinForkPlan" => "Channel plan",
-                    "MnBasinFloatWest" if name == "MnBoundaryForkHall" => "West gauge",
-                    "MnBasinFloatEast" if name == "MnBoundaryForkHall" => "East gauge",
-                    "MnBasinWestNotice" => "West tunnel notice",
-                    "MnBasinEastNotice" => "East tunnel notice",
+                    "MnBasinFloatWest" => "West gauge",
+                    "MnBasinFloatEast" => "East gauge",
+                    "MnBasinWestNotice" => "West notice",
+                    "MnBasinEastNotice" => "East notice",
                     "MnBasinWest" => "Brass wheel",
                     "MnBasinEast" => "Fish ladder",
                     "MnBasinKit" => "First aid kit",
-                    "MnBasinKeeperNote" => "Keeper’s note",
+                    // The map width in blocks is half the event grid width.
+                    "MnBasinKeeperNote" if event.x < room.attributes.width => "Keeper’s note · West",
+                    "MnBasinKeeperNote" => "Keeper’s note · East",
+                    "MnBasinGap" => "Sunken walkway",
                     "MnBasinDiagram" => "Lock diagram",
                     "MnBasinReedbed" => "Reeds switch",
                     "MnBasinLake" => "Lake switch",
@@ -511,20 +518,16 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                     ("MnDepotRings", "MN_DEPOT_UPLINK", _) => "East uplink",
                     ("MnDepotYard", "MN_DEPOT_UPLINK", _) => "West uplink",
                     ("MnBoundaryWaters", "MN_BOUNDARY_WATERS_SURVEY_SHELTER", _) => "Cedar Tackle",
-                    ("MnBoundaryWatersSurveyShelter", "MN_BOUNDARY_LIFT", _) => "Paddle rack",
-                    ("MnBoundaryTurbine", "MN_BOUNDARY_FORK_HALL", _) => "Fork",
-                    ("MnBoundaryForkHall", "MN_BOUNDARY_NARROWS", 2) => "West narrows",
-                    ("MnBoundaryForkHall", "MN_BOUNDARY_NARROWS", 4) => "East narrows",
-                    ("MnBoundaryNarrows", "MN_BOUNDARY_FORK_HALL", 4) => "West fork",
-                    ("MnBoundaryNarrows", "MN_BOUNDARY_FORK_HALL", 6) => "East fork",
-                    ("MnBoundaryNarrows", "MN_BOUNDARY_FALLS", 4) => "East falls",
-                    ("MnBoundaryNarrows", "MN_BOUNDARY_FALLS", 2) => "West falls",
-                    ("MnBoundaryFalls", "MN_BOUNDARY_NARROWS", 6) => "West narrows",
-                    ("MnBoundaryFalls", "MN_BOUNDARY_NARROWS", 8) => "East narrows",
-                    ("MnBoundaryForkHall", "MN_BOUNDARY_FALLS", 6) => "Shortcut to east falls",
-                    ("MnBoundaryForkHall", "MN_BOUNDARY_FALLS", 8) => "Shortcut to west falls",
-                    ("MnBoundaryFalls", "MN_BOUNDARY_FORK_HALL", 10) => "Shortcut to west fork",
-                    ("MnBoundaryFalls", "MN_BOUNDARY_FORK_HALL", 12) => "Shortcut to east fork",
+                    ("MnBoundaryWatersSurveyShelter", "MN_BOUNDARY_LANDING", _) => "Paddle rack",
+                    ("MnBoundaryLanding", "MN_BOUNDARY_WATERS_SURVEY_SHELTER", _) => "Cedar Tackle",
+                    ("MnBoundaryLanding", "MN_BOUNDARY_RESERVOIR", 2) => "B2 · Reservoir",
+                    ("MnBoundaryLanding", "MN_BOUNDARY_RESERVOIR", 4) => "B2 · Reservoir shortcut",
+                    ("MnBoundaryReservoir", "MN_BOUNDARY_LANDING", 4) => "B1 · Landing",
+                    ("MnBoundaryReservoir", "MN_BOUNDARY_LANDING", 6) => "B1 · Landing shortcut",
+                    ("MnBoundaryLanding", "MN_BOUNDARY_CROSSING", _) => "B3 · Crossing",
+                    ("MnBoundaryCrossing", "MN_BOUNDARY_LANDING", _) => "B1 · Landing",
+                    ("MnBoundaryLanding", "MN_BOUNDARY_INTAKE", _) => "B4 · Intake",
+                    ("MnBoundaryIntake", "MN_BOUNDARY_LANDING", _) => "B1 · Landing",
                     _ => "",
                 };
                 if !label.is_empty() {

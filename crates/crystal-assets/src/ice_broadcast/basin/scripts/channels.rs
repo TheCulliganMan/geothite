@@ -1,5 +1,5 @@
 //! Each bank has a separate float. Either can be raised first. Return
-//! stairs, bridge sections and the current in the locks follow the same
+//! spans, bridge sections and the current in the locks follow the same
 //! persistent flags as the player's choices.
 use serde_json::Value;
 
@@ -35,7 +35,6 @@ pub(super) fn install(s: &mut Scripts) {
         "ForkPlan",
         "WestNotice",
         "EastNotice",
-        "KeeperNote",
         "Diagram",
         "MotorFlooded",
         "WestLow",
@@ -59,40 +58,39 @@ pub(super) fn install(s: &mut Scripts) {
         put(s, &format!("MnBasinFloat{side}"), check);
     }
 
-    // The middle stair and the two routes home are actual collision
-    // changes. An untouched shortcut is a shutter on both floors.
-    for (room, west, east) in [
-        ("Fork", fork_half(true), fork_half(false)),
-        ("Falls", falls_half(true), falls_half(false)),
-    ] {
-        let all = format!("MnBasin{room}Both");
-        let first = format!("MnBasin{room}West");
-        let second = format!("MnBasin{room}East");
-        let mut on_entry = past(&all);
-        on_entry.extend(when(WEST, &first));
-        on_entry.extend(when(EAST, &second));
-        on_entry.push(op("endcallback", &[]));
-        put(s, &format!("MnBasin{room}Tiles"), on_entry);
+    let mut note = past(QUIET);
+    note.extend(when(KEEPER, QUIET));
+    note.push(op("jumptext", &["MnBasinKeeperNoteText"]));
+    put(s, "MnBasinKeeperNote", note);
+    let mut silt = past(QUIET);
+    silt.extend(when(REEDBED, QUIET));
+    silt.push(op("sjump", &["MnBasinSilt"]));
+    put(s, "MnBasinGap", silt);
 
-        let mut left = when(EAST, &all).to_vec();
-        left.extend_from_slice(&west);
-        left.push(op("endcallback", &[]));
-        put(s, &first, left);
-        let mut both = west;
-        both.extend_from_slice(&east);
-        if room == "Fork" {
-            both.push(change(12, 1, "3")); // LOCKS
-        }
-        both.push(op("endcallback", &[]));
-        put(s, &all, both);
-        put(s, &second, east.into_iter().chain([op("endcallback", &[])]));
-    }
+    // Both approaches are visible from the landing. Lift only the
+    // completed half, so a lone float never gives access to Vale.
+    let mut entry = past("MnBasinForkBoth");
+    entry.extend(when(WEST, "MnBasinForkWest"));
+    entry.extend(when(EAST, "MnBasinForkEast"));
+    entry.push(op("endcallback", &[]));
+    put(s, "MnBasinForkTiles", entry);
+    let mut left = when(EAST, "MnBasinForkBoth").to_vec();
+    left.extend(fork_half(true));
+    left.push(op("endcallback", &[]));
+    put(s, "MnBasinForkWest", left);
+    let mut right = fork_half(false);
+    right.push(op("endcallback", &[]));
+    put(s, "MnBasinForkEast", right);
+    let mut both = fork_half(true);
+    both.extend(fork_half(false));
+    both.push(op("endcallback", &[]));
+    put(s, "MnBasinForkBoth", both);
     for (name, flag, west) in [("West", WEST, true), ("East", EAST, false)] {
         let mut choice = past("MnBasinAllHigh");
         choice.extend(when(flag, &format!("MnBasin{name}High")));
         choice.extend(unless(EVAC, "MnBasinInterlock"));
         choice.extend(ask(&format!("MnBasin{name}Text")));
-        choice.extend(falls_half(west));
+        choice.extend(fork_half(west));
         choice.extend([op("setevent", &[flag]), op("refreshmap", &[])]);
         if !west {
             choice.push(op("disappear", &["MN_BASIN_SCHOOL"]));
@@ -135,45 +133,50 @@ fn hide(s: &mut Scripts, label: &str, actor: &str, won: &str) {
 }
 
 fn fork_half(west: bool) -> Vec<Value> {
-    let (stair, gauge, part, high) = if west {
-        (8, 11, 8..12, "4")
+    let (column, walkway, gauge, part) = if west {
+        (13, 22..=27, 23, 25..=28)
     } else {
-        (16, 13, 4..8, "5")
+        (35, 21..=28, 25, 21..=24)
     };
-    let mut tiles = vec![change(stair, 7, "2"), change(gauge, 11, high)];
-    tiles.extend(part.map(|y| change(12, y, "1")));
+    let mut tiles = vec![change(gauge, 29, "9")];
+    tiles.extend(part.map(|y| change(24, y, "1")));
+    tiles.extend(walkway.map(|y| change(column, y, "1")));
+    if west {
+        tiles.push(change(12, 19, "6"));
+    } else {
+        tiles.push(change(36, 18, "7"));
+        tiles.extend((37..=39).map(|x| change(x, 18, "8")));
+        tiles.extend((19..=25).map(|y| change(39, y, "8")));
+    }
     tiles
 }
 
-fn falls_half(west: bool) -> Vec<Value> {
-    if west {
-        vec![change(19, 2, "1"), change(17, 5, "2")]
-    } else {
-        let mut tiles = vec![change(4, 2, "1"), change(6, 5, "3")];
-        // Opening the fish ladder washes the blocked channel clear.
-        tiles.extend((7..=9).map(|x| change(x, 5, "4")));
-        tiles.extend((6..=14).map(|y| change(9, y, "5")));
-        tiles
-    }
-}
-
 fn gates() -> [Value; 2] {
-    [change(4, 13, "1"), change(21, 13, "1")]
+    [change(19, 17, "1"), change(29, 17, "1")]
 }
 
 fn beds() -> Vec<Value> {
-    let mut tiles = vec![change(9, 3, "2")];
-    tiles.extend((17..=20).map(|x| change(x, 9, "1")));
-    for y in [4, 5, 7, 8] {
-        tiles.extend((11..=13).map(|x| change(x, y, "5")));
+    let mut tiles = vec![change(20, 4, "2")];
+    tiles.extend((30..=32).map(|x| change(x, 12, "1")));
+    // A meandering strip of open water between the two beds.
+    for (y, gap) in [
+        (7, 23),
+        (8, 24),
+        (9, 24),
+        (11, 25),
+        (12, 24),
+        (13, 23),
+        (15, 24),
+    ] {
+        tiles.extend((22..=26).map(|x| change(x, y, if x == gap { "4" } else { "5" })));
     }
     tiles
 }
 
 fn lake() -> Vec<Value> {
-    let mut tiles = vec![change(17, 4, "3")];
-    for y in [6, 9] {
-        tiles.extend((11..=13).map(|x| change(x, y, "4")));
+    let mut tiles = vec![change(28, 5, "3")];
+    for y in [10, 14] {
+        tiles.extend((22..=26).map(|x| change(x, y, "4")));
     }
     tiles
 }

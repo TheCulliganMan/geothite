@@ -325,48 +325,44 @@ export function storyRoute(world, spatial, practice) {
     {legacy:clearance, via:['MnCedarLatch','MnCedarSlide']});
   stage(8, 'hatch', 'Take the stairs revealed when the paddle rack moves', shelter, 'MnArcShelterHatch',
     [], ['ARC_LINK_SENT',clear], {legacy:clearance});
-  const lift = 'MnBoundaryLift', sluice = 'MnBoundarySluice';
+  const landing = 'MnBoundaryLanding', reservoir = 'MnBoundaryReservoir', maze = 'MnBoundaryCrossing';
   const basin = {until:hatch.until};
-  stage(8, 'basin-guard', 'Beat the guard at the freight lift', lift, 'MN_BASIN_GUARD', 'BASIN_GUARD', [], basin);
-  stage(8, 'basin-worker', 'Speak to the worker to open the west gate', lift, 'MN_BASIN_WORKER',
+  stage(8, 'basin-guard', 'Defeat Grit on the Landing', landing, 'MN_BASIN_GUARD', 'BASIN_GUARD', [], basin);
+  stage(8, 'basin-worker', 'Speak to the worker to open the west gate', landing, 'MN_BASIN_WORKER',
     'BASIN_WORKER', ['BASIN_GUARD'], basin);
-  stage(8, 'basin-valve', 'Divert the water at the sluice valve', sluice, 'MnBasinValve',
+  stage(8, 'basin-valve', 'Divert the water at the sluice valve', landing, 'MnBasinValve',
     'BASIN_DIVERTED', ['BASIN_WORKER'], basin);
-  stage(8, 'basin-rescue', 'Free the trapped Barbelisk', sluice, 'MN_BASIN_FISH',
+  stage(8, 'basin-rescue', 'Free the trapped Barbelisk', landing, 'MN_BASIN_FISH',
     'BASIN_RESCUE', ['BASIN_DIVERTED'], basin);
-  const power = 'MnBoundarySubstation', docks = 'MnBoundaryDocks';
-  stage(8, 'basin-watch', 'Go through the cistern to defeat the substation watch', power,
+  stage(8, 'basin-watch', 'Take the northwest stairs to the Reservoir and beat Wick', reservoir,
     'MN_BASIN_WATCH', 'BASIN_WATCH', ['BASIN_RESCUE'], basin);
-  stage(8, 'basin-cut', 'Isolate the circuit before starting the power', power,
+  stage(8, 'basin-cut', 'Isolate the circuit before starting the power', reservoir,
     'MnBasinCut', 'BASIN_ISOLATED', ['BASIN_WATCH'], basin);
-  stage(8, 'basin-power', 'Restart the substation', power, 'MnBasinStart',
+  stage(8, 'basin-power', 'Restore power to the pumps', reservoir, 'MnBasinStart',
     'BASIN_POWER', ['BASIN_WATCH','BASIN_ISOLATED'], basin);
-  stage(8, 'basin-drain', 'Drain the cistern to uncover the east bridge', 'MnBoundaryCistern',
+  stage(8, 'basin-drain', 'Lower the water at the drain', reservoir,
     'MnBasinDrain', 'BASIN_DRAINED', ['BASIN_POWER'], basin);
-  stage(8, 'basin-winch', 'Use the winch to bring the pontoon alongside', docks,
+  stage(8, 'basin-winch', 'Use the winch to bring the pontoon alongside', reservoir,
     'MnBasinWinch', 'BASIN_PONTOON', ['BASIN_DRAINED'], basin);
-  stage(8, 'basin-evac', 'Talk to the pilot to evacuate the crew', docks,
+  stage(8, 'basin-evac', 'Speak to the pilot, then return to the Landing and take the center stairs', reservoir,
     'MN_BASIN_PILOT', 'BASIN_EVAC', ['BASIN_PONTOON'], basin);
-  const boundaryFalls = 'MnBoundaryFalls', locks = 'MnBoundaryLocks';
   const channels = {until:[...basin.until, flagId('BASIN_FOREMAN')]};
-  stage(8, 'basin-kit', 'Pick up the Hyper Potion in the west narrows', 'MnBoundaryNarrows',
-    'MnBasinKit', 'BASIN_KIT', [], {category:'optional', wing:'west'});
-  // Stage names refer to the approach taken at the Fork. The two paths
-  // cross on the way to the Falls. Both start from the same evacuation.
-  stage(8, 'basin-west', 'Take the west fork through the Narrows and turn the brass wheel at the east falls',
-    boundaryFalls, 'MnBasinWest', 'BASIN_WEST', ['BASIN_EVAC'], {...channels, wing:'east'});
-  stage(8, 'basin-east', 'Take the east fork and raise the fish ladder for Barbelisk at the west falls',
-    boundaryFalls, 'MnBasinEast', 'BASIN_EAST', ['BASIN_EVAC'], {...channels, wing:'west'});
-  stage(8, 'basin-keeper', 'After clearing both forks in either order, take the center stairs and challenge Vale',
-    locks, 'MN_BASIN_KEEPER', 'BASIN_KEEPER', ['BASIN_WEST','BASIN_EAST'], channels);
-  stage(8, 'basin-reedbed', 'Restore the reed bed with the REEDS switch', locks,
+  stage(8, 'basin-kit', 'Pick up the Hyper Potion on the west side of the Crossing', maze,
+    'MnBasinKit', 'BASIN_KIT', [], {category:'optional'});
+  stage(8, 'basin-west', 'Turn the brass wheel on the west side of the Crossing',
+    maze, 'MnBasinWest', 'BASIN_WEST', ['BASIN_EVAC'], channels);
+  stage(8, 'basin-east', 'Raise the fish ladder for Barbelisk on the east side of the Crossing',
+    maze, 'MnBasinEast', 'BASIN_EAST', ['BASIN_EVAC'], channels);
+  stage(8, 'basin-keeper', 'Once both sides are clear, cross the center bridge and challenge Vale',
+    maze, 'MN_BASIN_KEEPER', 'BASIN_KEEPER', ['BASIN_WEST','BASIN_EAST'], channels);
+  stage(8, 'basin-reedbed', 'Restore the reed bed with the REEDS switch', maze,
     'MnBasinReedbed', 'BASIN_REEDBED', ['BASIN_KEEPER'], channels);
-  stage(8, 'basin-lake', 'Use the LAKE switch to divert the channel into the lake', locks,
+  stage(8, 'basin-lake', 'Use the LAKE switch to divert the channel into the lake', maze,
     'MnBasinLake', 'BASIN_LAKE', ['BASIN_KEEPER','BASIN_REEDBED'], channels);
-  stage(8, 'basin-foreman', 'Return through the Fork to face Rusk in the turbine hall',
-    'MnBoundaryTurbine', 'MN_BASIN_FOREMAN', 'BASIN_FOREMAN', ['BASIN_EVAC','BASIN_LAKE'], basin);
+  stage(8, 'basin-foreman', 'Take the south stairs back to the Landing and face Rusk',
+    landing, 'MN_BASIN_FOREMAN', 'BASIN_FOREMAN', ['BASIN_EVAC','BASIN_LAKE'], basin);
   const intake = 'MnBoundaryIntake';
-  stage(8, 'landing', 'Descend to the intake from the turbine hall', intake, 'MnArcIntakeEntry',
+  stage(8, 'landing', 'Take the stairs past Rusk to the Intake', intake, 'MnArcIntakeEntry',
     'VERDIGRIM_COUNTER_CURRENT', [], {via:['MnVerdigrimExposure']});
   stage(8, 'intake-reed', 'Challenge Reed at the intake', intake, 'MN_ARC_INTAKE_REED',
     'REED_BOUNDARY_DEFEATED', ['ARC_LINK_SENT'], {via:['MnArcFinalBattle']});
@@ -428,15 +424,14 @@ export function storyRoute(world, spatial, practice) {
     'REED_CHAMPION_DEFEATED', ['LEAGUE_CHAMPION'], {category:'postgame'});
 
   const witness = journeyWitness(rooms, spatial, stages, routes);
-  // Recompute from the start so the second order cannot borrow an open
-  // return stair or completed switch from the recommended route.
+  // Neither control at the Crossing should require the other one.
   const west = stages.findIndex(s => s.id === 'basin-west');
   const east = stages.findIndex(s => s.id === 'basin-east');
   const reverse = [...stages];
   [reverse[west],reverse[east]] = [stages[east],stages[west]];
   const alternate = journeyWitness(rooms, spatial, reverse, routes);
   witness.eastFirst = alternate.steps.filter(s => ['basin-east','basin-west','basin-keeper'].includes(s.stage));
-  if (witness.complete) assert.ok(alternate.complete, 'East fork cannot be cleared first: '+JSON.stringify(alternate.missing));
+  if (witness.complete) assert.ok(alternate.complete, 'Fish ladder cannot be raised first: '+JSON.stringify(alternate.missing));
   for (const road of routes) {
     if (road.category==='optional' && (!witness.complete || witness.visited.includes(road.view)))
       road.category='unclassified';
@@ -480,7 +475,7 @@ function journeyWitness(rooms, spatial, stages, routes) {
   const main = new Set(legs.flat());
   const allowed = new Set([...main, 'room-mnirondrillapproach', 'room-mnitascagatehouse', 'room-mngrandmaraisshoregate']);
   // A through route may have optional items but no required interaction.
-  for (const transit of ['MnDepotSorting','MnDepotRings','MnBoundaryForkHall','MnBoundaryNarrows'])
+  for (const transit of ['MnDepotSorting','MnDepotRings'])
     allowed.add(rooms.get(transit).view);
   const objectives = stages.filter(s => s.category === 'required' || s.id === 'door-operations');
   for (const stage of objectives) allowed.add(stage.view);
@@ -585,6 +580,6 @@ function journeyWitness(rooms, spatial, stages, routes) {
     badgeFlags.every(f => flags.has(f)) && flags.has('EVENT_MN_SURVEY_RESTORED');
   const visited = new Set(steps.flatMap(s => s.via?.flatMap(e => [rooms.get(e.from).view,rooms.get(e.to).view]) ?? []));
   const skipped = stages.filter(s => !objectives.includes(s)).map(s => s.id);
-  return {scope:'Directed rooms, depot wings, separate river banks and script prerequisites, assuming successful interactions and battles. Skipped activities were not needed for this route. No dynamic exits, legacy exemptions or tile-level gameplay simulation.',
+  return {scope:'Directed rooms, depot wings and script prerequisites, assuming successful interactions and battles. Skipped activities were not needed for this route. No dynamic exits, legacy exemptions or tile-level gameplay simulation.',
     complete, missing, wins, steps, skipped, visited:[...visited], flags:[...flags]};
 }

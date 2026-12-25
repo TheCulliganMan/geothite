@@ -37,14 +37,12 @@ pub(super) fn guide_warp(
         "MnDepotSorting" | "MnDepotExchange" | "MnDepotVault"
             | "MnDepotYard" | "MnDepotRings" | "MnDepotUplink"
             | "MnIceLineRoom" | "MnIceStudio" | "MnIceTransmitter"
-            | "MnBoundaryLift" | "MnBoundarySluice" | "MnBoundaryTurbine"
-            | "MnBoundaryCistern" | "MnBoundarySubstation" | "MnBoundaryDocks"
-            | "MnBoundaryForkHall" | "MnBoundaryNarrows" | "MnBoundaryFalls" | "MnBoundaryLocks"
+            | "MnBoundaryLanding" | "MnBoundaryReservoir" | "MnBoundaryCrossing"
     ) || matches!(
         (room.id.as_str(), target),
         ("MnStPaulUnionDepot", "MN_DEPOT_SORTING")
-            | ("MnBoundaryWatersSurveyShelter", "MN_BOUNDARY_LIFT")
-            | ("MnBoundaryIntake", "MN_BOUNDARY_TURBINE")
+            | ("MnBoundaryWatersSurveyShelter", "MN_BOUNDARY_LANDING")
+            | ("MnBoundaryIntake", "MN_BOUNDARY_LANDING")
     )
     {
         let other = data.maps.get(&warp.target_map).or_else(|| {

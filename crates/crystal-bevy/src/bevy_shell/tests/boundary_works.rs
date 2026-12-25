@@ -1,9 +1,15 @@
 //! Isolated seven-badge checkpoints. Inside the works, all movement, battles,
 //! recovery and rescue choices use the production controller.
+use std::path::PathBuf;
+
 use anyhow::Result;
 use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton::{A, B, Down, Left, Right, Up};
 use crystal_core::models::Dv;
+use crystal_core::save::write_save_game_for_modpack;
+use crystal_core::state::OverworldMemory;
+use crystal_core::world::map::{Direction, TilePosition};
+use crystal_core::world::movement::MovementMode;
 use crystal_runtime::{CrystalRuntime, RuntimeBattleKind};
 
 use super::super::{
@@ -17,16 +23,9 @@ use super::winona::{at, finish, press, travel};
 use super::{boundary_waters, interior_life, minneapolis, rochester_earned};
 
 const SHELTER: &str = "MnBoundaryWatersSurveyShelter";
-const LIFT: &str = "MnBoundaryLift";
-const SLUICE: &str = "MnBoundarySluice";
-const CISTERN: &str = "MnBoundaryCistern";
-const SUBSTATION: &str = "MnBoundarySubstation";
-const DOCKS: &str = "MnBoundaryDocks";
-const TURBINE: &str = "MnBoundaryTurbine";
-const FORK: &str = "MnBoundaryForkHall";
-const NARROWS: &str = "MnBoundaryNarrows";
-const FALLS: &str = "MnBoundaryFalls";
-const LOCKS: &str = "MnBoundaryLocks";
+const LANDING: &str = "MnBoundaryLanding";
+const RESERVOIR: &str = "MnBoundaryReservoir";
+const CROSSING: &str = "MnBoundaryCrossing";
 const INTAKE: &str = "MnBoundaryIntake";
 const ALERT: &str = "EVENT_MN_RADIO_ICE_ALERT";
 const CLEAR: &str = "EVENT_MN_RADIO_ICE_CLEAR";
@@ -135,7 +134,7 @@ fn shot(mut c: VisibleShellController, label: &str) -> Result<VisibleShellContro
 
 fn enter(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk(c, r, (13, 7));
-    travel(c, Down, LIFT, (13, 18));
+    travel(c, Down, LANDING, (43, 68));
 }
 
 fn sealed(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -177,8 +176,13 @@ fn boundary_works_cedar_tackle_counter_and_rack() -> Result<()> {
         assert_eq!(
             shop.inventory,
             [
-                "GREAT_BALL", "ULTRA_BALL", "SUPER_REPEL", "FRESH_WATER",
-                "SUPER_POTION", "FULL_HEAL", "REVIVE",
+                "GREAT_BALL",
+                "ULTRA_BALL",
+                "SUPER_REPEL",
+                "FRESH_WATER",
+                "SUPER_POTION",
+                "FULL_HEAL",
+                "REVIVE",
             ]
         );
         press(&mut c, A);
@@ -275,11 +279,132 @@ fn boundary_works_signal_and_legacy_saves() -> Result<()> {
 
 fn leave_works(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk(c, r, (4, 18));
-    travel(c, Right, TURBINE, (25, 4));
-    walk(c, r, (3, 20));
-    travel(c, Down, LIFT, (23, 4));
-    walk(c, r, (13, 18));
+    travel(c, Right, LANDING, (71, 4));
+    walk(c, r, (43, 68));
     travel(c, Down, SHELTER, (12, 7));
+}
+
+fn enter_intake(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    walk(c, r, (71, 4));
+    travel(c, Up, INTAKE, (4, 19));
+}
+
+#[test]
+#[ignore = "requires Basin and isolated event saves"]
+fn boundary_works_continue_retired_rooms() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let dir = PathBuf::from(
+        std::env::var_os("CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR").expect("isolated checkpoint folder"),
+    );
+    std::fs::create_dir_all(&dir)?;
+    let base = checkpoint(&root, &r, SHELTER, (13, 7), &[CLEAR, CHIEF, LINK])?;
+    let first = r.data().runtime_map_metadata_for_name(LANDING)?;
+    let group = u8::try_from(first.group_id)?;
+    let start = u8::try_from(first.map_id)?;
+    let progress = [
+        GUARD, WORKER, DIVERTED, RESCUE, WATCH, ISOLATED, POWER, DRAINED, PONTOON, EVAC, FOREMAN,
+    ];
+    // Recreate individual checkpoints in the shipped numeric room order.
+    // Only the envelope writer can still encode those old room references.
+    for (offset, (name, from, count, destination)) in [
+        ("MnBoundaryLift", (13, 11), 2, LANDING),
+        ("MnBoundarySluice", (23, 6), 3, LANDING),
+        ("MnBoundaryTurbine", (21, 9), 11, LANDING),
+        ("MnBoundaryCistern", (15, 20), 7, RESERVOIR),
+        ("MnBoundarySubstation", (9, 25), 5, RESERVOIR),
+        ("MnBoundaryDocks", (9, 8), 10, RESERVOIR),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut old = base.shell.shell.session().state().clone();
+        for flag in &progress[..count] {
+            old.flags.set_event_flag(flag, true)?;
+        }
+        assert!(
+            old.bag
+                .add_item(&r.data().items["SUPER_POTION"], 2)
+                .expect("medicine in previous save")
+        );
+        old.overworld = OverworldMemory::Active {
+            map_name: name.into(),
+            tile: TilePosition::new(from.0, from.1),
+            facing: Direction::Left,
+            mode: MovementMode::Normal,
+        };
+        old.map_object_overrides.clear();
+        old.map_object_overrides.entry(name.into()).or_default();
+        old.map_block_overrides
+            .entry(name.into())
+            .or_default()
+            .insert((1, 1), 1);
+        old.previous_warp_map_name = Some("MnBoundaryLift".into());
+        old.previous_warp_index = Some(3);
+        old.backup_warp_map_name = Some("MnBoundaryLift".into());
+        old.roaming_map_history.current_map_group = group;
+        old.roaming_map_history.current_map_number = start + u8::try_from(offset)?;
+        let file = dir.join(format!("works-prior-{name}.crystalsave"));
+        write_save_game_for_modpack(
+            &file,
+            old.clone(),
+            r.modpack(),
+            &r.pack_identity().content_hash,
+        )?;
+        let loaded = r.load_save(&file)?;
+        assert_eq!(loaded.flags, old.flags);
+        assert_eq!(loaded.storage, old.storage);
+        assert_eq!(loaded.bag, old.bag);
+        assert!(!loaded.map_block_overrides.contains_key(name));
+        assert!(!loaded.map_object_overrides.contains_key(name));
+        assert!(loaded.previous_warp_map_name.is_none() && loaded.previous_warp_index.is_none());
+        assert!(loaded.backup_warp_map_name.is_none() && loaded.backup_warp_index.is_none());
+        let number = r.data().runtime_map_metadata_for_name(destination)?.map_id;
+        assert_eq!(
+            u16::from(loaded.roaming_map_history.current_map_number),
+            number
+        );
+        let resumed = r.resume_overworld_session(&root, loaded)?;
+        let room = resumed.overworld();
+        assert_eq!(room.map.name, destination);
+        let x = if destination == LANDING { 43 } else { 7 };
+        assert_eq!(room.player.tile, TilePosition::new(x, 68));
+        assert_eq!(room.player.facing, Direction::Up);
+        for actor in &room.objects {
+            let hidden = match actor.script.as_str() {
+                "MN_BASIN_GUARD" => true,
+                "MN_BASIN_FISH" => count >= 4,
+                "MN_BASIN_WATCH" => count >= 5,
+                "MN_BASIN_FOREMAN" => count == 11,
+                _ => continue,
+            };
+            assert_eq!(
+                room.is_object_visible(actor),
+                !hidden,
+                "{name}: {}",
+                actor.script
+            );
+        }
+    }
+    // Trainer battles can also leave an old numeric room in roaming history
+    // after the player returns upstairs. Do not reinterpret a live reused ID.
+    let mut outside = base.shell.shell.session().state().clone();
+    outside.roaming_map_history.current_map_group = group;
+    outside.roaming_map_history.current_map_number = start + 5;
+    outside.roaming_map_history.last_map_group = group;
+    outside.roaming_map_history.last_map_number = start + 2;
+    let file = dir.join("works-prior-history.crystalsave");
+    write_save_game_for_modpack(
+        &file,
+        outside.clone(),
+        r.modpack(),
+        &r.pack_identity().content_hash,
+    )?;
+    let loaded = r.load_save(&file)?;
+    assert_eq!(loaded.roaming_map_history.current_map_number, start + 5);
+    assert_eq!(loaded.roaming_map_history.last_map_number, start);
+    assert_eq!(loaded.overworld, outside.overworld);
+    assert_eq!(loaded.map_object_overrides, outside.map_object_overrides);
+    Ok(())
 }
 
 #[test]
@@ -295,8 +420,8 @@ fn boundary_works_unseen_legacy_escape() -> Result<()> {
     assert!(event(&c, CHIEF) && event(&c, LINK));
     assert!(event(&c, "EVENT_MN_BASIN_BACKSTAIR"));
     for flag in [
-        CLEAR, SEEN, GUARD, RESCUE, WATCH, EVAC, WEST, EAST, KEEPER, REEDBED, LAKE,
-        FOREMAN, REED, RESTORED,
+        CLEAR, SEEN, GUARD, RESCUE, WATCH, EVAC, WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN, REED,
+        RESTORED,
     ] {
         assert!(!event(&c, flag), "unexpected {flag} on retreat");
     }
@@ -352,17 +477,14 @@ fn boundary_works_shelter_and_intake() -> Result<()> {
             c = shot(c, "lift-restored")?;
         }
         enter(&mut c, &r);
-        walk(&mut c, &r, (23, 4));
-        travel(&mut c, Up, TURBINE, (3, 20));
-        walk(&mut c, &r, (25, 4));
-        travel(&mut c, Up, INTAKE, (4, 19));
+        enter_intake(&mut c, &r);
         if proof == RESTORED {
             c = shot(c, "motor-stair")?;
         }
         assert!(
             [
-                CLEAR, GUARD, WORKER, DIVERTED, RESCUE, WATCH, POWER, DRAINED, PONTOON, EVAC,
-                WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN
+                CLEAR, GUARD, WORKER, DIVERTED, RESCUE, WATCH, POWER, DRAINED, PONTOON, EVAC, WEST,
+                EAST, KEEPER, REEDBED, LAKE, FOREMAN
             ]
             .iter()
             .all(|f| !event(&c, f))
@@ -392,15 +514,14 @@ fn boundary_works_shelter_and_intake() -> Result<()> {
     leave_works(&mut c, &r);
     c = save(&mut c, &root, &r, "works-old-escape");
     enter(&mut c, &r);
-    walk(&mut c, &r, (23, 4));
-    travel(&mut c, Up, TURBINE, (3, 20));
-    walk(&mut c, &r, (25, 4));
-    travel(&mut c, Up, INTAKE, (4, 19));
+    enter_intake(&mut c, &r);
     assert!(event(&c, DRIVE) && event(&c, REED));
     assert!(
-        [CLEAR, GUARD, WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN, OUTLET, BYPASS, RESTORED]
-            .iter()
-            .all(|f| !event(&c, f))
+        [
+            CLEAR, GUARD, WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN, OUTLET, BYPASS, RESTORED
+        ]
+        .iter()
+        .all(|f| !event(&c, f))
     );
     walk(&mut c, &r, (21, 20));
     talk(&mut c, Up);
@@ -480,7 +601,7 @@ fn healthy(c: &mut VisibleShellController, r: &CrystalRuntime) -> Result<()> {
 #[ignore = "requires Basin and isolated event saves"]
 fn boundary_works_guard_blackout() -> Result<()> {
     let (root, r, _) = interior_life::load();
-    let mut c = checkpoint(&root, &r, LIFT, (13, 15), &[CLEAR, CHIEF, LINK])?;
+    let mut c = checkpoint(&root, &r, LANDING, (43, 59), &[CLEAR, CHIEF, LINK])?;
     let state = c.shell.shell.session_mut().state_mut();
     state.last_spawn_map_constant = Some("MN_BOUNDARY_WATERS_SURVEY_SHELTER".into());
     state.storage.party.pokemon[0]
@@ -502,7 +623,7 @@ fn boundary_works_guard_blackout() -> Result<()> {
     assert!(!event(&c, GUARD) && !event(&c, WORKER));
     healthy(&mut c, &r)?;
     enter(&mut c, &r);
-    walk(&mut c, &r, (13, 15));
+    walk(&mut c, &r, (43, 59));
     talk(&mut c, Up);
     page(&mut c, "MnBasinGuardSeenText");
     assert!(!event(&c, GUARD));
@@ -558,72 +679,72 @@ fn open_paddle_rack(
     shot(c, "cedar-stairs")
 }
 
-fn service_lift(
+fn reservoir(
     mut c: VisibleShellController,
     root: &AssetRoot,
     r: &CrystalRuntime,
 ) -> Result<VisibleShellController> {
-    walk(&mut c, r, (23, 4));
+    walk(&mut c, r, (43, 42));
     talk(&mut c, Up);
     page(&mut c, "MnBasinMotorLockedText");
     finish(&mut c);
-    walk(&mut c, r, (21, 4));
-    travel(&mut c, Up, CISTERN, (3, 30));
-    walk(&mut c, r, (15, 20));
+    assert!(path(&mut c, r, (59, 49)).is_none());
+    assert!(path(&mut c, r, (43, 39)).is_none());
+    walk(&mut c, r, (7, 4));
+    travel(&mut c, Up, RESERVOIR, (7, 68));
+    walk(&mut c, r, (17, 49));
+    assert!(path(&mut c, r, (33, 36)).is_none());
+    // Keep Bankmaw in front for Canalarm's electric attacks.
+    c = shot(c, "watch-post")?;
+    talk(&mut c, Up);
+    c = battle(c, r, "MN_BASIN_WATCH", WATCH, "watch")?;
+    walk(&mut c, r, (35, 22));
     talk(&mut c, Up);
     page(&mut c, "MnBasinDrainColdText");
     c = shot(c, "cistern")?;
     finish(&mut c);
     assert!(!event(&c, DRAINED));
-    walk(&mut c, r, (5, 4));
-    travel(&mut c, Up, SUBSTATION, (3, 30));
-    walk(&mut c, r, (9, 25));
-    // Keep Bankmaw in front for Canalarm's electric attacks.
-    c = shot(c, "watch-post")?;
-    talk(&mut c, Up);
-    c = battle(c, r, "MN_BASIN_WATCH", WATCH, "watch")?;
-    walk(&mut c, r, (11, 8));
+    assert!(path(&mut c, r, (75, 42)).is_none());
+    walk(&mut c, r, (9, 26));
     talk(&mut c, Up);
     page(&mut c, "MnBasinOverloadText");
     c = shot(c, "overload")?;
     finish(&mut c);
     assert!(!event(&c, POWER) && !event(&c, ISOLATED));
-    walk(&mut c, r, (33, 24));
+    walk(&mut c, r, (33, 36));
     talk(&mut c, Up);
     finish(&mut c);
     c = save(&mut c, root, r, "works-isolated");
     assert!(event(&c, ISOLATED) && !event(&c, POWER));
-    walk(&mut c, r, (11, 8));
+    walk(&mut c, r, (9, 26));
     talk(&mut c, Up);
     finish(&mut c);
     c = shot(c, "substation")?;
     assert!(event(&c, POWER));
-    walk(&mut c, r, (3, 30));
-    travel(&mut c, Down, CISTERN, (5, 4));
-    walk(&mut c, r, (15, 20));
+    walk(&mut c, r, (35, 22));
     talk(&mut c, Up);
     choice(&mut c, true);
     finish(&mut c);
     c = save(&mut c, root, r, "works-drained");
     assert!(event(&c, DRAINED) && !event(&c, PONTOON));
     c = shot(c, "drained")?;
-    walk(&mut c, r, (37, 4));
-    travel(&mut c, Up, DOCKS, (3, 30));
-    walk(&mut c, r, (33, 24));
+    walk(&mut c, r, (75, 42));
+    assert!(path(&mut c, r, (57, 10)).is_none());
     c = shot(c, "docks")?;
     talk(&mut c, Up);
     choice(&mut c, true);
     finish(&mut c);
     assert!(event(&c, PONTOON) && !event(&c, EVAC));
-    walk(&mut c, r, (9, 8));
+    walk(&mut c, r, (57, 10));
+    assert!(path(&mut c, r, (79, 3)).is_none());
     talk(&mut c, Up);
     page(&mut c, "MnBasinPilotText");
     c = shot(c, "pilot")?;
     finish(&mut c);
     c = save(&mut c, root, r, "works-pilot");
     assert!(event(&c, EVAC) && !event(&c, FOREMAN));
-    walk(&mut c, r, (37, 4));
-    travel(&mut c, Up, LIFT, (25, 4));
+    walk(&mut c, r, (79, 4));
+    travel(&mut c, Up, LANDING, (79, 4));
     Ok(c)
 }
 
@@ -638,54 +759,59 @@ fn raise_floats(
     } else {
         "east-first"
     };
-    assert!(path(&mut c, r, (25, 3)).is_none());
+    assert!(path(&mut c, r, (49, 41)).is_none());
     for (index, flag) in order.into_iter().enumerate() {
-        // The tunnels cross. Each end at the Falls is on the opposite
-        // bank, but the short stair returns to the original gauge.
-        let (entry, exit, landing, control, stair, gauge, side) = match flag {
-            WEST => (3, 5, 47, 35, 39, 17, "West"),
-            EAST => (47, 45, 3, 13, 9, 33, "East"),
+        // Each outer walk restores a shortcut and one half of the central span.
+        let (control, bridge, top, bottom, gauge, side) = match flag {
+            WEST => ((25, 40), 27, 44, 55, 47, "West"),
+            EAST => ((73, 38), 71, 42, 57, 51, "East"),
             _ => unreachable!("unknown float"),
         };
-        assert!(path(&mut c, r, (gauge, 15)).is_none());
-        walk(&mut c, r, (entry, 4));
-        travel(&mut c, Up, NARROWS, (entry, 38));
-        assert!(path(&mut c, r, (landing, 38)).is_none());
+        walk(&mut c, r, (gauge, 60));
+        talk(&mut c, Up);
+        page(&mut c, &format!("MnBasin{side}LowText"));
+        finish(&mut c);
+        assert!(path(&mut c, r, (bridge, bottom)).is_none());
         if flag == WEST && index == 1 {
             // Optional supplies are off the main rescue route.
-            walk(&mut c, r, (3, 20));
+            walk(&mut c, r, (21, 52));
             let item = &r.data().items["HYPER_POTION"];
             let before = c.shell.shell.session().state().bag.quantity(item);
             for _ in 0..2 {
                 talk(&mut c, Up);
                 finish(&mut c);
                 assert!(event(&c, KIT));
-                assert_eq!(c.shell.shell.session().state().bag.quantity(item), before + 1);
+                assert_eq!(
+                    c.shell.shell.session().state().bag.quantity(item),
+                    before + 1
+                );
             }
         }
-        walk(&mut c, r, (exit, 4));
+        walk(&mut c, r, control);
         if index == 0 {
             c = shot(c, &format!("narrows-{route}"))?;
         }
-        travel(&mut c, Up, FALLS, (landing, 38));
-        assert!(path(&mut c, r, (stair, 5)).is_none());
-        walk(&mut c, r, (control, 12));
         talk(&mut c, Up);
         page(&mut c, &format!("MnBasin{side}Text"));
         choice(&mut c, false);
         finish(&mut c);
-        assert!(!event(&c, flag) && path(&mut c, r, (stair, 5)).is_none());
+        assert!(!event(&c, flag) && path(&mut c, r, (bridge, top)).is_none());
         talk(&mut c, Up);
         choice(&mut c, true);
         page(&mut c, &format!("MnBasin{side}DoneText"));
         finish(&mut c);
+        assert!(path(&mut c, r, (bridge, bottom)).is_some());
         c = save(&mut c, root, r, &format!("works-{route}-{index}"));
+        at(&mut c, CROSSING, control);
         assert!(event(&c, flag) && !event(&c, KEEPER));
         c = shot(c, &format!("falls-{route}-{index}"))?;
-        walk(&mut c, r, (stair, 6));
-        travel(&mut c, Up, FORK, (gauge, 16));
-        assert!(path(&mut c, r, (gauge, 15)).is_some());
-        assert_eq!(path(&mut c, r, (25, 3)).is_some(), index == 1);
+        walk(&mut c, r, (bridge, top));
+        walk(&mut c, r, (bridge, bottom));
+        walk(&mut c, r, (gauge, 60));
+        talk(&mut c, Up);
+        page(&mut c, &format!("MnBasin{side}HighText"));
+        finish(&mut c);
+        assert_eq!(path(&mut c, r, (49, 41)).is_some(), index == 1);
     }
     assert!(event(&c, WEST) && event(&c, EAST));
     Ok(c)
@@ -696,27 +822,28 @@ fn raise_floats(
 fn boundary_works_reverse_floats_and_old_foreman() -> Result<()> {
     let (root, r, _) = interior_life::load();
     let mut flags = vec![
-        CLEAR, CHIEF, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH, ISOLATED, POWER,
-        DRAINED, PONTOON, EVAC,
+        CLEAR, CHIEF, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH, ISOLATED, POWER, DRAINED,
+        PONTOON, EVAC,
     ];
-    let mut c = checkpoint(&root, &r, TURBINE, (3, 10), &flags)?;
-    travel(&mut c, Up, FORK, (25, 38));
+    let mut c = checkpoint(&root, &r, LANDING, (43, 4), &flags)?;
+    travel(&mut c, Up, CROSSING, (49, 76));
     c = raise_floats(c, &root, &r, [EAST, WEST])?;
-    for (gauge, stair) in [(17, 39), (33, 9)] {
-        walk(&mut c, &r, (gauge, 16));
-        travel(&mut c, Up, FALLS, (stair, 6));
-        travel(&mut c, Up, FORK, (gauge, 16));
+    walk(&mut c, &r, (49, 76));
+    travel(&mut c, Down, LANDING, (43, 4));
+    travel(&mut c, Up, CROSSING, (49, 76));
+    for (x, top, bottom) in [(27, 44, 55), (71, 42, 57)] {
+        walk(&mut c, &r, (x, bottom));
+        walk(&mut c, &r, (x, top));
+        walk(&mut c, &r, (x, bottom));
     }
-    walk(&mut c, &r, (25, 4));
-    travel(&mut c, Up, LOCKS, (25, 38));
+    walk(&mut c, &r, (49, 41));
     assert!(event(&c, KIT) && !event(&c, KEEPER) && !event(&c, FOREMAN));
 
     // A save after Rusk but before the Intake scene already earned passage.
     flags.push(FOREMAN);
-    let mut old = checkpoint(&root, &r, TURBINE, (21, 9), &flags)?;
+    let mut old = checkpoint(&root, &r, LANDING, (71, 13), &flags)?;
     old = save(&mut old, &root, &r, "works-old-foreman");
-    walk(&mut old, &r, (25, 4));
-    travel(&mut old, Up, INTAKE, (4, 19));
+    enter_intake(&mut old, &r);
     assert!(event(&old, FOREMAN));
     for flag in [LATCH, WEST, EAST, KEEPER, REEDBED, LAKE, REED] {
         assert!(!event(&old, flag), "legacy passage gave {flag}");
@@ -729,28 +856,31 @@ fn waterworks_locks(
     root: &AssetRoot,
     r: &CrystalRuntime,
 ) -> Result<VisibleShellController> {
-    walk(&mut c, r, (21, 9));
+    walk(&mut c, r, (71, 13));
     talk(&mut c, Up);
     page(&mut c, "MnBasinMotorFloodedText");
     finish(&mut c);
     assert!(!event(&c, FOREMAN) && !event(&c, LAKE));
-    walk(&mut c, r, (3, 10));
-    travel(&mut c, Up, FORK, (25, 38));
+    walk(&mut c, r, (43, 4));
+    travel(&mut c, Up, CROSSING, (49, 76));
     c = shot(c, "fork")?;
     c = raise_floats(c, root, r, [WEST, EAST])?;
     assert!(!event(&c, KIT));
-    walk(&mut c, r, (25, 4));
+    walk(&mut c, r, (49, 47));
     c = shot(c, "fork-span")?;
-    travel(&mut c, Up, LOCKS, (25, 38));
-    walk(&mut c, r, (25, 27));
-    assert!(path(&mut c, r, (19, 8)).is_none());
+    walk(&mut c, r, (49, 41));
+    assert!(path(&mut c, r, (41, 10)).is_none());
     talk(&mut c, Up);
     page(&mut c, "MnBasinKeeperSeenText");
     c = battle(c, r, "MN_BASIN_KEEPER", KEEPER, "vale")?;
     c = save(&mut c, root, r, "works-keeper");
     assert!(event(&c, KEEPER) && !event(&c, REEDBED));
-    assert!(path(&mut c, r, (35, 10)).is_none());
-    for (tile, flag, lever) in [((19, 8), REEDBED, "Reedbed"), ((35, 10), LAKE, "Lake")] {
+    assert!(path(&mut c, r, (57, 12)).is_none());
+    walk(&mut c, r, (63, 26));
+    talk(&mut c, Up);
+    page(&mut c, "MnBasinSiltText");
+    finish(&mut c);
+    for (tile, flag, lever) in [((41, 10), REEDBED, "Reedbed"), ((57, 12), LAKE, "Lake")] {
         walk(&mut c, r, tile);
         talk(&mut c, Up);
         page(&mut c, &format!("MnBasin{lever}Text"));
@@ -765,10 +895,8 @@ fn waterworks_locks(
         assert!(event(&c, flag) && !event(&c, FOREMAN));
         c = shot(c, &format!("locks-{lever}"))?;
     }
-    walk(&mut c, r, (25, 38));
-    travel(&mut c, Down, FORK, (25, 4));
-    walk(&mut c, r, (25, 38));
-    travel(&mut c, Down, TURBINE, (3, 10));
+    walk(&mut c, r, (49, 76));
+    travel(&mut c, Down, LANDING, (43, 4));
     Ok(c)
 }
 
@@ -900,20 +1028,21 @@ fn boundary_works_six_battles_and_restoration() -> Result<()> {
     // Water hits Pelletor twice over. Bankmaw also withstands Braclaw.
     lead(&mut c, "BANKMAW")?;
     enter(&mut c, &r);
-    walk(&mut c, &r, (13, 15));
-    c = shot(c, "lift")?;
+    walk(&mut c, &r, (43, 59));
+    assert!(path(&mut c, &r, (39, 50)).is_none());
+    c = shot(c, "landing")?;
     talk(&mut c, Up);
     c = battle(c, &r, "MN_BASIN_GUARD", GUARD, "grit")?;
-    walk(&mut c, &r, (13, 11));
+    walk(&mut c, &r, (39, 50));
+    assert!(path(&mut c, &r, (15, 10)).is_none());
     talk(&mut c, Up);
     page(&mut c, "MnBasinWorkerText");
     finish(&mut c);
     c = save(&mut c, &root, &r, "works-worker");
     assert!(event(&c, WORKER) && !event(&c, DIVERTED));
-    assert!(path(&mut c, &r, (23, 4)).is_none());
-    walk(&mut c, &r, (3, 4));
-    travel(&mut c, Up, SLUICE, (27, 18));
-    walk(&mut c, &r, (23, 6));
+    assert!(path(&mut c, &r, (7, 3)).is_none());
+    assert!(path(&mut c, &r, (27, 39)).is_none());
+    walk(&mut c, &r, (15, 10));
     c = shot(c, "sluice")?;
     talk(&mut c, Up);
     choice(&mut c, false);
@@ -924,7 +1053,9 @@ fn boundary_works_six_battles_and_restoration() -> Result<()> {
     finish(&mut c);
     c = save(&mut c, &root, &r, "works-valve");
     assert!(event(&c, DIVERTED) && !event(&c, RESCUE));
-    walk(&mut c, &r, (9, 12));
+    assert!(path(&mut c, &r, (27, 39)).is_some());
+    assert!(path(&mut c, &r, (7, 3)).is_none());
+    walk(&mut c, &r, (19, 30));
     c = shot(c, "barbelisk")?;
     talk(&mut c, Up);
     page(&mut c, "MnBasinFishFreeText");
@@ -934,26 +1065,24 @@ fn boundary_works_six_battles_and_restoration() -> Result<()> {
     finish(&mut c);
     c = save(&mut c, &root, &r, "works-fish");
     assert!(event(&c, RESCUE) && !event(&c, FOREMAN));
-    walk(&mut c, &r, (27, 18));
-    travel(&mut c, Down, LIFT, (3, 4));
-    walk(&mut c, &r, (13, 11));
+    walk(&mut c, &r, (27, 39));
+    walk(&mut c, &r, (39, 50));
     talk(&mut c, Up);
     choice(&mut c, true);
     finish(&mut c);
     healthy(&mut c, &r)?;
-    c = service_lift(c, &root, &r)?;
+    c = reservoir(c, &root, &r)?;
     lead(&mut c, "SPLITBEAM")?;
-    walk(&mut c, &r, (23, 4));
+    walk(&mut c, &r, (59, 49));
     c = shot(c, "east")?;
-    travel(&mut c, Up, TURBINE, (3, 20));
+    walk(&mut c, &r, (43, 39));
     c = waterworks_locks(c, &root, &r)?;
-    walk(&mut c, &r, (21, 9));
+    walk(&mut c, &r, (71, 13));
     c = shot(c, "turbine")?;
     talk(&mut c, Up);
     c = battle(c, &r, "MN_BASIN_FOREMAN", FOREMAN, "rusk")?;
     c = save(&mut c, &root, &r, "works-rusk");
-    walk(&mut c, &r, (25, 4));
-    travel(&mut c, Up, INTAKE, (4, 19));
+    enter_intake(&mut c, &r);
     for _ in 0..8 {
         press(&mut c, Up);
         if c.snapshot()?.ui.text_window_open {

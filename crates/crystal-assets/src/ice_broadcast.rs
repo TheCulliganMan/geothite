@@ -203,7 +203,6 @@ impl GameDataSet {
                 ("MAPCALLBACK_OBJECTS", "MnRadioBossPost"),
             ],
         )?;
-        basin::install_channels(self, files)?;
         self.map_scripts
             .extend(serde_json::from_slice::<BTreeMap<String, Value>>(
                 include_bytes!(concat!(env!("OUT_DIR"), "/ice_broadcast.json")),
@@ -226,16 +225,9 @@ impl GameDataSet {
             YARD,
             RINGS,
             UPLINK,
-            "MnBoundaryCistern",
-            "MnBoundarySubstation",
-            "MnBoundaryDocks",
-            "MnBoundaryLift",
-            "MnBoundarySluice",
-            "MnBoundaryTurbine",
-            "MnBoundaryForkHall",
-            "MnBoundaryNarrows",
-            "MnBoundaryFalls",
-            "MnBoundaryLocks",
+            "MnBoundaryLanding",
+            "MnBoundaryReservoir",
+            "MnBoundaryCrossing",
         ] {
             let previous = self.maps.remove(id);
             let mut room = self
@@ -293,12 +285,12 @@ impl GameDataSet {
             );
         // Keep the old stair numbers. Only the destination changes.
         for (map, old, new, to) in [
-            (SHELTER, "MN_BOUNDARY_INTAKE", "MN_BOUNDARY_LIFT", "2"),
+            (SHELTER, "MN_BOUNDARY_INTAKE", "MN_BOUNDARY_LANDING", "2"),
             (
                 INTAKE,
                 "MN_BOUNDARY_WATERS_SURVEY_SHELTER",
-                "MN_BOUNDARY_TURBINE",
-                "4",
+                "MN_BOUNDARY_LANDING",
+                "10",
             ),
         ] {
             let events = self

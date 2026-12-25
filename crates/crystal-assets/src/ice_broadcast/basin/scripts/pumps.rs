@@ -1,7 +1,9 @@
-//! Drains have no reset once the walkway is exposed. Only the unpowered
-//! breaker pair trips on a bad input, with both stations still reachable.
-use super::{EVAC, Scripts, WATCH, ask, bypass, op, put, unless, when};
+//! One map now holds both switch bays, the drawdown bridge and the quay.
+//! Restore from the furthest receipt backwards, without granting anything
+//! to a traveller arriving on the old side of the intake.
 use serde_json::Value;
+
+use super::{EVAC, Scripts, WATCH, ask, bypass, op, put, unless, when};
 
 const ISOLATED: &str = "EVENT_MN_BASIN_ISOLATED";
 const POWER: &str = "EVENT_MN_BASIN_POWER";
@@ -13,34 +15,33 @@ fn block(x: u16, y: u16, id: &str) -> Value {
 }
 
 fn lower() -> Vec<Value> {
-    let mut changes = vec![block(14, 18, "2")];
-    for x in (16..=32).step_by(2) {
-        changes.push(block(x, 20, "1"));
+    let mut changes = vec![block(34, 20, "3")];
+    for x in (36..=52).step_by(2) {
+        changes.push(block(x, 22, "1"));
     }
-    for x in (16..=24).step_by(2) {
-        changes.push(block(x, 24, "3"));
-        changes.push(block(x, 26, "3"));
+    // The cascade next to the control drains through the exposed grating.
+    for x in [36, 38, 40] {
+        for y in [16, 18, 20] {
+            changes.push(block(x, y, "8"));
+        }
     }
     changes
 }
 
 fn bridge() -> Vec<Value> {
-    let mut changes = vec![block(32, 22, "2")];
-    for y in [14, 16, 18] {
-        changes.push(block(8, y, "1"));
+    let mut changes = vec![block(74, 40, "3")];
+    for y in (12..=18).step_by(2) {
+        changes.push(block(56, y, "4"));
     }
     changes
 }
 
-fn lights() -> Vec<Value> {
-    let mut changes = vec![block(32, 22, "2"), block(10, 6, "3")];
-    for y in (14..=26).step_by(2) {
-        changes.push(block(4, y, "1"));
-    }
-    changes
+fn lights() -> [Value; 2] {
+    [block(32, 34, "2"), block(8, 24, "3")]
 }
 
 pub(super) fn install(s: &mut Scripts) {
+    restore(s);
     breakers(s);
     for id in ["Powered", "Dry", "Afloat", "PilotSafe", "DrainCold"] {
         put(
@@ -49,24 +50,6 @@ pub(super) fn install(s: &mut Scripts) {
             [op("jumptext", &[&format!("MnBasin{id}Text")])],
         );
     }
-    let mut cistern = bypass("MnBasinLow");
-    cistern.extend(unless(DRAINED, "MnBasinReady"));
-    cistern.push(op("sjump", &["MnBasinLow"]));
-    put(s, "MnBasinCisternTiles", cistern);
-    let mut low = lower();
-    low.push(op("endcallback", &[]));
-    put(s, "MnBasinLow", low);
-
-    let mut dock = bypass("MnBasinDockOpen");
-    dock.extend(when(EVAC, "MnBasinDockOpen"));
-    dock.extend(unless(PONTOON, "MnBasinReady"));
-    dock.extend(bridge());
-    dock.push(op("endcallback", &[]));
-    put(s, "MnBasinDocksTiles", dock);
-    let mut open = bridge();
-    open.extend([block(36, 2, "3"), op("endcallback", &[])]);
-    put(s, "MnBasinDockOpen", open);
-
     for (name, needed, flag, repeat, done, changes) in [
         (
             "Drain",
@@ -103,23 +86,39 @@ pub(super) fn install(s: &mut Scripts) {
     pilot.extend(unless(PONTOON, "MnBasinIdle"));
     pilot.extend([
         op("setevent", &[EVAC]),
-        block(36, 2, "3"),
+        block(78, 2, "5"),
         op("refreshmap", &[]),
         op("jumptext", &["MnBasinPilotText"]),
     ]);
     put(s, "MN_BASIN_PILOT", pilot);
 }
 
-fn breakers(s: &mut Scripts) {
-    let mut callback = bypass("MnBasinLit");
+fn restore(s: &mut Scripts) {
+    let mut callback = bypass("MnBasinDockOpen");
+    callback.extend(when(EVAC, "MnBasinDockOpen"));
+    callback.extend(when(PONTOON, "MnBasinPontoonUp"));
+    callback.extend(when(DRAINED, "MnBasinLow"));
     callback.extend(when(POWER, "MnBasinLit"));
     callback.extend(unless(ISOLATED, "MnBasinReady"));
-    callback.extend([block(32, 22, "2"), op("endcallback", &[])]);
-    put(s, "MnBasinSubstationTiles", callback);
-    let mut lit = lights();
+    callback.extend([block(32, 34, "2"), op("endcallback", &[])]);
+    put(s, "MnBasinCisternTiles", callback);
+    put(
+        s,
+        "MnBasinDockOpen",
+        [block(78, 2, "5"), op("sjump", &["MnBasinPontoonUp"])],
+    );
+    let mut raised = bridge();
+    raised.push(op("sjump", &["MnBasinLow"]));
+    put(s, "MnBasinPontoonUp", raised);
+    let mut drained = lower();
+    drained.push(op("sjump", &["MnBasinLit"]));
+    put(s, "MnBasinLow", drained);
+    let mut lit = lights().to_vec();
     lit.push(op("endcallback", &[]));
     put(s, "MnBasinLit", lit);
+}
 
+fn breakers(s: &mut Scripts) {
     let mut cut = bypass("MnBasinPowered");
     cut.extend(when(POWER, "MnBasinPowered"));
     cut.extend(unless(WATCH, "MnBasinIdle"));
@@ -127,7 +126,7 @@ fn breakers(s: &mut Scripts) {
     cut.extend(when(ISOLATED, "MnBasinTrip"));
     cut.extend([
         op("setevent", &[ISOLATED]),
-        block(32, 22, "2"),
+        block(32, 34, "2"),
         op("refreshmap", &[]),
         op("jumptext", &["MnBasinCutText"]),
     ]);
@@ -145,7 +144,7 @@ fn breakers(s: &mut Scripts) {
         "MnBasinTrip",
         [
             op("clearevent", &[ISOLATED]),
-            block(32, 22, "19"),
+            block(32, 34, "6"),
             op("refreshmap", &[]),
             op("jumptext", &["MnBasinOverloadText"]),
         ],

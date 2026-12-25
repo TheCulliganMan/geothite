@@ -59,9 +59,9 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
                     Harbor,
                     "THE INTAKE",
                     [
-                        "THE MOTOR GATE IS OPEN.",
+                        "THE LANDING IS CLEAR.",
                         "FROM THE FREIGHT LIFT,",
-                        "GO EAST TO THE MOTOR",
+                        "GO NORTHEAST TO THE MOTOR",
                         "AND ON TO THE INTAKE.",
                     ],
                 );
@@ -74,7 +74,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
                 Harbor,
                 "THE SHORT PADDLE",
                 [
-                    "IVY HEARD THE CLERK.",
+                    "IVY SAW REED GET IN.",
                     "LOOK FOR A SHORT PADDLE",
                     "ON THE RACK BY THE DOOR",
                     "INSIDE CEDAR TACKLE.",
@@ -547,8 +547,8 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "THE LAKE IS FILLING.",
                 "THE DRILL IS STILL ON.",
-                "HEAD SOUTH THROUGH THE",
-                "FORK TO FACE RUSK.",
+                "TAKE THE SOUTH STAIRS.",
+                "RUSK IS BY THE MOTOR.",
             ],
         );
     }
@@ -587,7 +587,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE CENTER BRIDGE",
             [
                 "BOTH FLOATS ARE UP.",
-                "TAKE THE SHORT STAIRS",
+                "FOLLOW THE NEW WALKWAY",
                 "BACK TO THE FORK. CROSS",
                 "NORTH TO THE LOCKS.",
             ],
@@ -599,7 +599,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "THE OTHER CREEK",
             [
-                "THE SHORT STAIR LEADS",
+                "THE NEW WALKWAY LEADS",
                 "BACK TO THE FORK.",
                 if west { "EAST FLOAT STILL LOW." } else { "WEST FLOAT STILL LOW." },
                 if west { "FIND THE FISH LADDER." } else { "FIND THE BRASS WHEEL." },
@@ -613,9 +613,9 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE MOTOR GATE",
             [
                 "THE CREW IS ABOARD.",
-                "NE DOCK LIFT TO MOTOR.",
-                "LOOK FOR THE FORK STAIRS",
-                "INSIDE THE WEST WALL.",
+                "RIDE THE NORTHEAST LIFT.",
+                "THE FORK IS WEST OF THE",
+                "MOTOR ON THE LANDING.",
             ],
         );
     }
@@ -623,11 +623,11 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
         return note_at(
             Town("BOUNDARY WATERS"),
             Harbor,
-            "THE NORTHWEST PIER",
+            "THE NORTH PIER",
             [
                 "THE PONTOON IS AFLOAT.",
                 "SOMEONE IS WAVING ON",
-                "THE NORTHWEST PIER.",
+                "THE NORTH PIER.",
                 "GO SEE WHO IT IS.",
             ],
         );
@@ -652,7 +652,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE DRAIN",
             [
                 "THE SUBSTATION IS ON.",
-                "RETURN TO THE CISTERN.",
+                "CROSS TO THE DAM.",
                 "TRY THE DRAIN BESIDE",
                 "THE FLOODED WALKWAY.",
             ],
@@ -688,12 +688,12 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
         return note_at(
             Town("BOUNDARY WATERS"),
             Harbor,
-            "THE CISTERN",
+            "THE RESERVOIR",
             [
                 "BARBELISK SWAM FREE.",
-                "TAKE THE EAST GATE TO",
-                "THE CISTERN. THE CABLE",
-                "LEADS TO THE SUBSTATION.",
+                "TAKE THE DAM STAIRS IN",
+                "THE NORTHWEST. FOLLOW THE",
+                "CABLE TO THE SWITCHES.",
             ],
         );
     }
@@ -705,8 +705,8 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "THE CURRENT HAS SLOWED.",
                 "CROSS THE SLUICE BRIDGE",
-                "AND CHECK THE MESH ON",
-                "THE WEST SIDE.",
+                "AND CHECK THE NET BELOW",
+                "THE FALLS.",
             ],
         );
     }

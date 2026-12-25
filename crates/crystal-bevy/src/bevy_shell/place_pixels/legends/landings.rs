@@ -1,6 +1,7 @@
 //! The two edges of the Boundary pump works. Earlier journeys used a short
 //! stair between these same rooms, so the live destination selects the art.
 
+mod machinery;
 mod outfitter;
 
 use std::sync::LazyLock;
@@ -9,6 +10,8 @@ use super::{ResolvedRenderSource, Tile};
 
 static SHUT: LazyLock<Vec<Tile>> = LazyLock::new(|| outfitter::shop(false));
 static OPEN: LazyLock<Vec<Tile>> = LazyLock::new(|| outfitter::shop(true));
+static FREIGHT: LazyLock<Vec<Tile>> = LazyLock::new(machinery::landing);
+static MARSH: LazyLock<Vec<Tile>> = LazyLock::new(machinery::crossing);
 static RETURN: LazyLock<Vec<Tile>> = LazyLock::new(motor);
 
 pub(super) fn tiles(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
@@ -27,7 +30,7 @@ pub(super) fn tiles(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
         attrs.height,
     ) {
         ("MnBoundaryWatersSurveyShelter", "mn_echo_shelter", 8, 6)
-            if links(13, 8, "MN_BOUNDARY_LIFT") =>
+            if links(13, 8, "MN_BOUNDARY_LANDING") =>
         {
             match map.blocks.get(4 * 8 + 6) {
                 Some(0x0b) => &SHUT,
@@ -35,8 +38,10 @@ pub(super) fn tiles(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
                 _ => &[],
             }
         }
+        ("MnBoundaryLanding", "mn_boundary_landing", 44, 36) => &FREIGHT,
+        ("MnBoundaryCrossing", "mn_boundary_crossing", 50, 40) => &MARSH,
         ("MnBoundaryIntake", "mn_verdigrim_intake", 16, 12)
-            if map.blocks.get(9 * 16 + 2) == Some(&0x77) && links(5, 18, "MN_BOUNDARY_TURBINE") =>
+            if map.blocks.get(9 * 16 + 2) == Some(&0x77) && links(5, 18, "MN_BOUNDARY_LANDING") =>
         {
             &RETURN
         }
@@ -83,6 +88,10 @@ impl Plate {
                 tile.pixels[v % 8 * 8 + u % 8] = [r, g, b, 255];
             }
         }
+    }
+
+    fn dot(&mut self, x: usize, y: usize, color: u32) {
+        self.fill(x, y, 1, 1, color);
     }
 
     fn sign(&mut self, x: usize, y: usize, letters: &[u16]) {

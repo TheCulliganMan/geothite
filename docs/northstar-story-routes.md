@@ -33,15 +33,15 @@ Ordinary roads stay open. Three first Gym challenges and two eastbound crossings
 ## Cedar Tackle and the waterworks
 
 1. After the rescue call, inspect the paddle rack in the southeast corner of Cedar Tackle. Pull the short paddle to reveal the stairs.
-2. Take the freight lift. Beat the guard and free the worker to open the west gate. Divert the sluice and help Barbelisk back into the water.
-3. Return to the lift and take the cistern stair. Defeat the substation watch, isolate the circuit and restore power. Return to drain the cistern and cross the east bridge.
-4. Winch the pontoon into position and speak to the pilot. Evacuation opens the return to the lift and the turbine stair. In the turbine hall, take the west stairs to the Fork.
-5. Clear both sides of the Fork in either order. Each tunnel in the Narrows crosses to the opposite bank of the Falls. The **west fork** reaches the brass wheel on the east bank. The **east fork** reaches the fish ladder on the west bank. Turn the wheel and raise the ladder for the school of Barbelisk. Each action opens a shortcut back to the Fork. The Hyper Potion in the west narrows is optional.
-6. Take the center stairs to the Locks. Defeat Vale, then use **REEDS** before **LAKE** to send water back through the reed bed. Return through the Fork to the turbine hall and defeat Rusk to reach the intake.
+2. On **B1, the Landing**, defeat Grit and speak to the worker. Use the sluice valve and help Barbelisk back into the water. The northwest stairs now lead to the Reservoir.
+3. On **B2, the Reservoir**, defeat Wick, isolate the circuit and restore power. Lower the water at the drain. Winch the pontoon into position and speak to the pilot. Evacuating the crew opens the northeast shortcut to the Landing.
+4. Take the center stairs on the Landing to **B3, the Crossing**. Turn the brass wheel in the west and raise the fish ladder for Barbelisk in the east. Either order works. The Hyper Potion on the west side is optional.
+5. Cross the center bridge, defeat Vale and use **REEDS** before **LAKE** to return water to the reed bed. The south stairs lead back to the Landing.
+6. Defeat Rusk on the Landing and take the stairs behind him to **B4, the Intake**.
 
 ## Runtime checks
 
-Names below omit `EVENT_MN_`. The Guide’s `/guide/v1/progression.json` lists the full names, scripts and alternatives. Follow a stage’s `evidence` URL and find its ID for exact script offsets. The `witness` link traces one route through eight badges and the League. Its `eastFirst` steps show the other order through the Fork. Its `skipped` list identifies activities left out of the journey. The model tracks room connections, separate wings and named checks. It assumes successful interactions and battles.
+Names below omit `EVENT_MN_`. The Guide’s `/guide/v1/progression.json` lists the full names, scripts and alternatives. Follow a stage’s `evidence` URL and find its ID for exact script offsets. The `witness` link traces one route through eight badges and the League. Its `eastFirst` steps show how to raise the fish ladder before turning the wheel. Its `skipped` list identifies activities left out of the journey. The model tracks room connections, separate depot wings and named checks. It assumes successful interactions and battles.
 
 | Local check | First journey | Earlier progress honored |
 | --- | --- | --- |
@@ -51,7 +51,8 @@ Names below omit `EVENT_MN_`. The Guide’s `/guide/v1/progression.json` lists t
 | Route 9 east, `MnR09C01R00` at x62, y24–25, Guide x126 | `DRILL_STOPPED` | Meter recovered, depot cleared, signal sent or restored water |
 | Union Depot west stairs and return flight | Pine Badge, `LIGHTHOUSE_SIGNAL` from Duluth and `RADIO_ICE_ALERT`. Josie’s outbound flight ends at the all clear. | The stairs and return flight remain available after the broadcast until the intake visit or later progress. |
 | Cedar Tackle | `RADIO_ICE_CLEAR` for Hale. The call sets `BASIN_LATCH`. Pulling the short paddle sets `ARC_LINK_SENT`, which opens the stairs with radio clearance. | An existing `ARC_LINK_SENT` still counts without repeating the paddle puzzle. Old saves retain radio clearance for an intake visit, a win over Reed there, restored water or a Duluth win or badge. Returning up the intake stairs with the link set also protects older saves from before the entry scene. The Pine Badge alone grants no clearance. |
-| Fork and Locks | `BASIN_EVAC` allows each side to be cleared. `BASIN_WEST` and `BASIN_EAST` open the center stairs. `BASIN_KEEPER` permits `BASIN_REEDBED`, then `BASIN_LAKE`. Rusk checks both evacuation and lake flow. | Players who already beat Rusk (`BASIN_FOREMAN`) or reached the intake retain passage. |
+| Landing and Reservoir | `BASIN_RESCUE` opens the northwest stairs. `BASIN_EVAC` opens the return shortcut and the center stairs to the Crossing. | Prior intake progress keeps the stairs open. |
+| Crossing and Intake | `BASIN_WEST` and `BASIN_EAST` allow the challenge against Vale. `BASIN_KEEPER` permits `BASIN_REEDBED`, then `BASIN_LAKE`. Rusk checks both evacuation and lake flow. | Players who already beat Rusk (`BASIN_FOREMAN`) or reached the intake retain passage. |
 | Duluth first challenge | `SURVEY_RESTORED` | Existing winners keep their TM claim and rematches |
 | Route 20 ranger credit | Register in International Falls. Enter from Rainy River eastbound at x0, y44–45. Arrive eastbound at camp at x0, y24–25 with all eight badges, signal and report. | Prior arrivals and prizes count. Starting at camp and stepping out and back earns nothing. |
 

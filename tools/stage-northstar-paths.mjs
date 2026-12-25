@@ -9,16 +9,12 @@ const steps = [[0,-1],[1,0],[0,1],[-1,0]];
 
 // Each ladder has a separate arrival anchor. Some are in isolated parts
 // of the same map. Entering one does not reach every other ladder.
-function stairWing(room, warp) {
+function depotWing(room, warp) {
   const pair=Math.ceil(warp/2);
   if (room==='MnDepotSorting' && (pair===3 || pair===4)) return 'annex';
   if (room==='MnDepotExchange' && pair===4) return 'east';
   if (room==='MnDepotVault' && pair===3) return 'east';
   if (room==='MnDepotUplink' && pair===2) return 'east';
-  // The Narrows cross under the river. The two return stairs at the
-  // Falls lead directly to the Fork and stay on their respective banks.
-  if (room==='MnBoundaryNarrows') return pair===1 || pair===3 ? 'west' : 'east';
-  if (room==='MnBoundaryFalls') return pair===1 || pair===4 ? 'west' : 'east';
 }
 
 function passage(room, door, retired) {
@@ -33,11 +29,9 @@ function passage(room, door, retired) {
   }
   function guarded(script, requirements, replaces=requirements) {
     const ops=room.scripts[script];
-    const anyOf=ops.some(s=>s.condition==='true / yes' && s.predicate?.flag==='EVENT_MN_BASIN_FOREMAN')
-      && !requirements.includes('EVENT_MN_BASIN_FOREMAN') ? [...retired,'EVENT_MN_BASIN_FOREMAN'] : retired;
-    assert.ok(retired.length && anyOf.every(flag=>ops.some(s=>
+    assert.ok(retired.length && retired.every(flag=>ops.some(s=>
       s.condition==='true / yes' && s.predicate?.flag===flag)), 'Missing return path in '+script);
-    return gate(script,requirements,{legacy:{anyOf,replaces}});
+    return gate(script,requirements,{legacy:{anyOf:retired,replaces}});
   }
   switch (room.id+'>'+door.toMap) {
     case 'MnStPaulUnionDepot>MnDepotSorting':
@@ -52,26 +46,16 @@ function passage(room, door, retired) {
       return gate('MnRadioLineDoors',['EVENT_MN_RADIO_ICE_FEED']);
     case 'MnDepotYard>MnDepotUplink':
       return gate('MnRadioYardTracks',['EVENT_MN_RADIO_ICE_TRAIN']);
-    case 'MnBoundaryWatersSurveyShelter>MnBoundaryLift':
+    case 'MnBoundaryWatersSurveyShelter>MnBoundaryLanding':
       return guarded('MnArcShelterHatch',['EVENT_MN_RADIO_ICE_CLEAR','EVENT_MN_ARC_LINK_SENT'],['EVENT_MN_RADIO_ICE_CLEAR']);
-    case 'MnBoundaryLift>MnBoundarySluice':
-      return guarded('MnBasinLiftTiles',['EVENT_MN_BASIN_WORKER']);
-    case 'MnBoundaryLift>MnBoundaryCistern':
-      return guarded('MnBasinLiftTiles',['EVENT_MN_BASIN_RESCUE']);
-    case 'MnBoundaryCistern>MnBoundaryDocks':
-      return guarded('MnBasinCisternTiles',['EVENT_MN_BASIN_DRAINED']);
-    case 'MnBoundaryDocks>MnBoundaryLift':
-      return guarded('MnBasinDocksTiles',['EVENT_MN_BASIN_EVAC']);
-    case 'MnBoundaryLift>MnBoundaryDocks':
-    case 'MnBoundaryLift>MnBoundaryTurbine':
+    case 'MnBoundaryLanding>MnBoundaryReservoir':
+      return guarded('MnBasinLiftTiles',[door.targetWarp===2 ? 'EVENT_MN_BASIN_RESCUE' : 'EVENT_MN_BASIN_EVAC']);
+    case 'MnBoundaryReservoir>MnBoundaryLanding':
+      if (door.targetWarp===6) return guarded('MnBasinCisternTiles',['EVENT_MN_BASIN_EVAC']);
+      break;
+    case 'MnBoundaryLanding>MnBoundaryCrossing':
       return guarded('MnBasinLiftTiles',['EVENT_MN_BASIN_EVAC']);
-    case 'MnBoundaryForkHall>MnBoundaryLocks':
-      return guarded('MnBasinForkTiles',['EVENT_MN_BASIN_WEST','EVENT_MN_BASIN_EAST']);
-    case 'MnBoundaryForkHall>MnBoundaryFalls':
-      return guarded('MnBasinForkTiles',[door.targetWarp===6 ? 'EVENT_MN_BASIN_WEST' : 'EVENT_MN_BASIN_EAST']);
-    case 'MnBoundaryFalls>MnBoundaryForkHall':
-      return guarded('MnBasinFallsTiles',[door.targetWarp===10 ? 'EVENT_MN_BASIN_WEST' : 'EVENT_MN_BASIN_EAST']);
-    case 'MnBoundaryTurbine>MnBoundaryIntake':
+    case 'MnBoundaryLanding>MnBoundaryIntake':
       return guarded('MnBasinTurbineObjects',['EVENT_MN_BASIN_FOREMAN']);
   }
 }
@@ -125,7 +109,7 @@ export function spatialIndex(views, rooms, geometry) {
       if (!gate && (tile&0xf0)!==0x70 && !g.legend[tile]?.startsWith('PIT')) return;
       connect(r.id,'warp',d.x,d.y,d.dynamic?null:d.toMap,d.toX,d.toY,
         {id:r.id+':door:'+i,dynamic:d.dynamic,targetWarp:d.targetWarp,...(d.dynamic?{declared:d.toMap}:{}),
-          wing:stairWing(r.id,i+1),toWing:stairWing(d.toMap,d.targetWarp),...gate});
+          wing:depotWing(r.id,i+1),toWing:depotWing(d.toMap,d.targetWarp),...gate});
     });
   }
   // Scripted paths have separate interaction tiles and landings. Preserve the

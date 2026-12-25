@@ -166,14 +166,24 @@ export function buildAgentGuide(manifest,world,trainers,native) {
     if(v.postgame) return journeyState(8,true);
     const leader=postsByMap.get(v.id)?.find(p=>p.role==='leader');
     if(leader) return journeyState(Number(leader.id.split('_').at(-1))-1);
-    // Model the first challenge, before its victory callback hides the actor.
-    const opponent=postsByMap.get(v.id)?.find(p=>p.role==='story');
-    const duel=opponent && story?.stages.find(s=>s.view===v.id && s.script===opponent.object);
+    // Use story order, not sprite order. On the Landing, Grit and Rusk
+    // share the floor but the player can only face Rusk on a return visit.
+    const opponents=postsByMap.get(v.id)?.filter(p=>p.role==='story');
+    const [duel,...later]=story?.stages.filter(s=>s.view===v.id && opponents?.some(p=>p.object===s.script))??[];
     if(duel) {
       const state=journeyState(duel.chapter-1);
       for(const flag of duel.requires) state.flags[flag]=true;
       for(const flag of duel.grants) state.flags[flag]=false;
       for(const flag of duel.until??[]) state.flags[flag]=false;
+      if(later.length) {
+        const pending=new Set(story.stages.slice(story.stages.indexOf(duel)).flatMap(s=>s.grants));
+        state.deferred=new Map();
+        for(const step of later) {
+          const missing=step.requires.filter(f=>pending.has(f) && !state.flags[f]);
+          for(const flag of missing) state.flags[flag]=false;
+          if(missing.length) state.deferred.set(step.script,missing);
+        }
+      }
       return state;
     }
     const road=roads.get(v.id);

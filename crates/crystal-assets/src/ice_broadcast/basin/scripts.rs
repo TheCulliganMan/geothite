@@ -38,20 +38,6 @@ pub(super) fn install(s: &mut Scripts) {
     ] {
         let clear = format!("MnBasin{room}Clear");
         let mut callback = bypass(&clear);
-        // An older save on the original Intake landing might predate its
-        // entry scene. Only that back stair can land here without a win.
-        if flag == FOREMAN {
-            callback.extend(when(FOREMAN, &clear));
-            callback.extend(unless("EVENT_MN_ARC_LINK_SENT", "MnBasinReady"));
-            callback.extend([
-                op("readvar", &["VAR_XCOORD"]),
-                op("ifnotequal", &["25", "MnBasinReady"]),
-                op("readvar", &["VAR_YCOORD"]),
-                op("ifnotequal", &["4", "MnBasinReady"]),
-                op("setevent", &["EVENT_MN_BASIN_BACKSTAIR"]),
-                op("sjump", &[&clear]),
-            ]);
-        }
         callback.extend(unless(flag, "MnBasinReady"));
         callback.push(op("sjump", &[&clear]));
         put(s, &format!("MnBasin{room}Objects"), callback);
@@ -96,15 +82,30 @@ pub(super) fn install(s: &mut Scripts) {
         ]);
         put(s, id, steps);
     }
-    lift(s);
+    landing(s);
     sluice(s);
     pumps::install(s);
     channels::install(s);
 }
 
-fn lift(s: &mut Scripts) {
-    let west = op("changeblock", &["2", "6", "1"]);
-    let east = op("changeblock", &["22", "6", "1"]);
+fn landing(s: &mut Scripts) {
+    // An old save one step off the original Intake stair may predate its
+    // scene. Open the return walk before the object callbacks place guards.
+    let west = op("changeblock", &["32", "50", "1"]);
+    let dam = op("changeblock", &["6", "2", "2"]);
+    let mut back = bypass("MnBasinReady");
+    back.extend(when(FOREMAN, "MnBasinReady"));
+    back.extend(unless("EVENT_MN_ARC_LINK_SENT", "MnBasinReady"));
+    back.extend([
+        op("readvar", &["VAR_XCOORD"]),
+        op("ifnotequal", &["71", "MnBasinReady"]),
+        op("readvar", &["VAR_YCOORD"]),
+        op("ifnotequal", &["4", "MnBasinReady"]),
+        op("setevent", &["EVENT_MN_BASIN_BACKSTAIR"]),
+        op("endcallback", &[]),
+    ]);
+    put(s, "MnBasinReturnLanding", back);
+
     let mut tiles = bypass("MnBasinAllGates");
     tiles.extend(when(EVAC, "MnBasinAllGates"));
     tiles.extend(when(RESCUE, "MnBasinBothGates"));
@@ -114,19 +115,33 @@ fn lift(s: &mut Scripts) {
     put(
         s,
         "MnBasinBothGates",
-        [west.clone(), east.clone(), op("endcallback", &[])],
+        [west.clone(), dam.clone(), op("endcallback", &[])],
     );
-    put(
-        s,
-        "MnBasinAllGates",
-        [
-            west.clone(),
-            east,
-            op("changeblock", &["22", "2", "2"]),
-            op("changeblock", &["24", "2", "3"]),
-            op("endcallback", &[]),
-        ],
-    );
+    let mut open = vec![
+        west.clone(),
+        dam,
+        op("changeblock", &["42", "2", "3"]),
+        op("changeblock", &["78", "2", "4"]),
+    ];
+    for y in (32..=40).step_by(2) {
+        open.push(op("changeblock", &["42", &y.to_string(), "7"]));
+    }
+    for x in (58..=64).step_by(2) {
+        open.push(op("changeblock", &[&x.to_string(), "48", "7"]));
+    }
+    open.push(op("endcallback", &[]));
+    put(s, "MnBasinAllGates", open);
+    let mut label = bypass("MnBasinIdle");
+    label.extend(when(WORKER, "MnBasinIdle"));
+    label.push(op("jumptext", &["MnBasinWestGateText"]));
+    put(s, "MnBasinWestGate", label);
+    for name in ["FreightPlan", "Crates"] {
+        put(
+            s,
+            &format!("MnBasin{name}"),
+            [op("jumptext", &[&format!("MnBasin{name}Text")])],
+        );
+    }
     let mut lock = bypass("MnBasinIdle");
     lock.extend(when(EVAC, "MnBasinIdle"));
     lock.push(op("jumptext", &["MnBasinMotorLockedText"]));
@@ -165,26 +180,33 @@ fn lift(s: &mut Scripts) {
 
 // Match the sluice's reserved metatiles. Stop the falling sheets of water
 // and restore the open channel independently of the captive's visibility.
-fn divert() -> [Value; 5] {
-    [
-        op("changeblock", &["22", "4", "1"]),
-        op("changeblock", &["8", "4", "2"]),
-        op("changeblock", &["10", "4", "2"]),
-        op("changeblock", &["8", "6", "3"]),
-        op("changeblock", &["10", "6", "3"]),
-    ]
+fn divert() -> Vec<Value> {
+    let mut tiles = vec![
+        op("changeblock", &["14", "8", "5"]),
+        op("changeblock", &["26", "38", "7"]),
+    ];
+    for x in ["16", "18"] {
+        for y in ["22", "24", "26"] {
+            tiles.push(op("changeblock", &[x, y, "6"]));
+        }
+    }
+    tiles
 }
 
 fn sluice(s: &mut Scripts) {
-    let screen = op("changeblock", &["8", "10", "3"]);
+    let screen = [
+        op("changeblock", &["16", "28", "6"]),
+        op("changeblock", &["18", "28", "6"]),
+    ];
     let mut callback = bypass("MnBasinOutflow");
     callback.extend(when(RESCUE, "MnBasinOutflow"));
     callback.extend(unless(DIVERTED, "MnBasinReady"));
     callback.extend(divert());
     callback.push(op("endcallback", &[]));
     put(s, "MnBasinSluiceTiles", callback);
-    let mut clear = divert().to_vec();
-    clear.extend([screen.clone(), op("endcallback", &[])]);
+    let mut clear = divert();
+    clear.extend(screen.clone());
+    clear.push(op("endcallback", &[]));
     put(s, "MnBasinOutflow", clear);
 
     let mut wheel = bypass("MnBasinQuiet");
@@ -208,8 +230,9 @@ fn sluice(s: &mut Scripts) {
     fish.extend(when(RESCUE, "MnBasinIdle"));
     fish.extend(unless(DIVERTED, "MnBasinPinned"));
     fish.extend(ask("MnBasinFishFreeText"));
+    fish.extend(screen);
     fish.extend([
-        screen,
+        op("changeblock", &["6", "2", "2"]),
         op("refreshmap", &[]),
         op("applymovement", &["MN_BASIN_FISH", "MnBasinSwim"]),
         op("disappear", &["MN_BASIN_FISH"]),
@@ -222,7 +245,7 @@ fn sluice(s: &mut Scripts) {
         "MnBasinPinned",
         [op("jumptext", &["MnBasinFishPinnedText"])],
     );
-    let mut swim = ["UP", "UP", "LEFT", "LEFT", "LEFT", "LEFT", "LEFT", "LEFT"]
+    let mut swim = ["UP", "UP", "LEFT", "LEFT", "LEFT", "UP"]
         .map(|direction| op("step", &[direction]))
         .to_vec();
     swim.push(op("step_end", &[]));

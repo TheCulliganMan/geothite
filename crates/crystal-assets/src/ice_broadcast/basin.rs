@@ -1,12 +1,11 @@
 //! Boundary Basecamp's freight and waterworks levels. The lower rooms
 //! share the Intake landmark, return music and indoor escape rules.
-mod deep;
+mod crossing;
 mod floor;
-mod lift;
-mod lower;
+mod landing;
+mod reservoir;
+mod scenery;
 mod scripts;
-mod sluice;
-mod turbine;
 
 use std::collections::BTreeMap;
 
@@ -15,12 +14,12 @@ use serde_json::{Value, json};
 
 use super::art::pixels::Block;
 use crate::GameDataSet;
-use crate::minnesota_talk::street_homes::{resident, warp};
+use crate::minnesota_talk::street_homes::resident;
 use crate::trainer_rematches::command as op;
 
-const LIFT: &str = "MN_BOUNDARY_LIFT";
-const SLUICE: &str = "MN_BOUNDARY_SLUICE";
-const TURBINE: &str = "MN_BOUNDARY_TURBINE";
+const LANDING: &str = "MN_BOUNDARY_LANDING";
+const RESERVOIR: &str = "MN_BOUNDARY_RESERVOIR";
+const CROSSING: &str = "MN_BOUNDARY_CROSSING";
 const SHELTER: &str = "MN_BOUNDARY_WATERS_SURVEY_SHELTER";
 const INTAKE: &str = "MN_BOUNDARY_INTAKE";
 
@@ -30,7 +29,7 @@ struct Level {
     rows: &'static [&'static str],
     symbols: &'static [u8],
     draw: fn(u8) -> Option<Block>,
-    floor_color: &'static str,
+    ramps: [&'static str; 8],
     warps: Vec<Value>,
     panels: &'static [(u16, u16, &'static str)],
     actors: &'static [(&'static str, &'static str, u16, u16)],
@@ -38,94 +37,16 @@ struct Level {
 }
 
 pub(super) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
-    for room in [
-        Level {
-            name: "MnBoundaryLift",
-            id: LIFT,
-            rows: lift::ROWS,
-            symbols: lift::SYMBOLS,
-            draw: lift::draw,
-            floor_color: "RGB 31,28,20, 23,21,17, 17,15,13, 6,6,9",
-            warps: vec![
-                warp(13, 19, SHELTER, 5),
-                warp(13, 18, SHELTER, 5),
-                warp(3, 3, SLUICE, 2),
-                warp(3, 4, SLUICE, 2),
-                warp(23, 3, TURBINE, 2),
-                warp(23, 4, TURBINE, 2),
-                warp(21, 3, lower::CISTERN, 2),
-                warp(21, 4, lower::CISTERN, 2),
-                warp(25, 3, lower::DOCKS, 4),
-                warp(25, 4, lower::DOCKS, 4),
-            ],
-            panels: &[
-                (22, 7, "MnBasinEastGate"),
-                (23, 7, "MnBasinEastGate"),
-                (23, 3, "MnBasinInterlock"),
-                (25, 3, "MnBasinInterlock"),
-            ],
-            actors: &[
-                ("MN_BASIN_GUARD", "SPRITE_ROCKET", 13, 14),
-                ("MN_BASIN_WORKER", "SPRITE_SAILOR", 13, 10),
-            ],
-            callbacks: &[
-                ("MAPCALLBACK_TILES", "MnBasinLiftTiles"),
-                ("MAPCALLBACK_OBJECTS", "MnBasinLiftObjects"),
-            ],
-        },
-        Level {
-            name: "MnBoundarySluice",
-            id: SLUICE,
-            rows: sluice::ROWS,
-            symbols: sluice::SYMBOLS,
-            draw: sluice::draw,
-            floor_color: "RGB 25,31,26, 17,24,21, 13,19,17, 4,6,9",
-            warps: vec![warp(27, 19, LIFT, 4), warp(27, 18, LIFT, 4)],
-            panels: &[(22, 5, "MnBasinValve"), (23, 5, "MnBasinValve")],
-            actors: &[("MN_BASIN_FISH", "SPRITE_BARBELISK", 9, 11)],
-            callbacks: &[
-                ("MAPCALLBACK_TILES", "MnBasinSluiceTiles"),
-                ("MAPCALLBACK_OBJECTS", "MnBasinSluiceObjects"),
-            ],
-        },
-        Level {
-            name: "MnBoundaryTurbine",
-            id: TURBINE,
-            rows: turbine::ROWS,
-            symbols: turbine::SYMBOLS,
-            draw: turbine::draw,
-            floor_color: "RGB 28,30,31, 19,22,26, 13,16,21, 4,5,10",
-            warps: vec![
-                warp(3, 21, LIFT, 6),
-                warp(3, 20, LIFT, 6),
-                warp(25, 3, INTAKE, 2),
-                warp(25, 4, INTAKE, 2),
-                warp(3, 9, deep::FORK, 2),
-                warp(3, 10, deep::FORK, 2),
-            ],
-            panels: &[],
-            actors: &[("MN_BASIN_FOREMAN", "SPRITE_ROCKET", 21, 8)],
-            callbacks: &[("MAPCALLBACK_OBJECTS", "MnBasinTurbineObjects")],
-        },
+    // Older releases registered six floors here. Keep the following
+    // radio rooms at their original indices even in a shared map group.
+    for (room, step) in [
+        (landing::level(), 1),
+        (reservoir::level(), 1),
+        (crossing::level(), 4),
     ] {
-        install_level(data, files, room)?;
-    }
-    for room in lower::levels() {
-        install_level(data, files, room)?;
+        install_level(data, files, room, step)?;
     }
     scripts::install(&mut data.map_scripts);
-    Ok(())
-}
-
-// Map numbers follow registration order within a group. Append these
-// rooms only after every existing station and Basin floor has its ID.
-pub(super) fn install_channels(
-    data: &mut GameDataSet,
-    files: &mut BTreeMap<String, Vec<u8>>,
-) -> Result<()> {
-    for room in deep::levels() {
-        install_level(data, files, room)?;
-    }
     Ok(())
 }
 
@@ -133,6 +54,7 @@ fn install_level(
     data: &mut GameDataSet,
     files: &mut BTreeMap<String, Vec<u8>>,
     room: Level,
+    step: u16,
 ) -> Result<()> {
     let name = room.name;
     ensure!(!data.map_attributes.contains_key(name), "occupied {name}");
@@ -163,7 +85,7 @@ fn install_level(
         .filter(|m| m.group_id == meta.group_id)
         .map(|m| m.map_id)
         .max()
-        .and_then(|last| last.checked_add(1))
+        .and_then(|last| last.checked_add(step))
         .context("Boundary map capacity")?;
     meta.name = name.into();
     meta.constant = room.id.into();
@@ -189,9 +111,14 @@ fn install_level(
     events.extend(room.warps);
     events.extend([op("def_coord_events", &[]), op("def_bg_events", &[])]);
     for &(x, y, script) in room.panels {
+        let facing = if matches!(script, "MnBasinWestGate" | "MnBasinKeeperNote") {
+            "BGEVENT_READ"
+        } else {
+            "BGEVENT_UP"
+        };
         events.push(op(
             "bg_event",
-            &[&x.to_string(), &y.to_string(), "BGEVENT_UP", script],
+            &[&x.to_string(), &y.to_string(), facing, script],
         ));
     }
     events.push(op("def_object_events", &[]));

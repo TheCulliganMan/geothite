@@ -21,7 +21,7 @@ const branches = [
 ];
 
 // Keep each walk through the actual doors, including backtracking to the
-// freight lift. The optional flights shorten only the outdoor part of the trip.
+// Landing. The optional flights shorten only the outdoor part of the trip.
 function interiorTrips(world,story,links,passages) {
   if (!story?.witness.complete) return {};
   const stage=id=>story.stages.find(s=>s.id===id);

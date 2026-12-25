@@ -175,22 +175,13 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         MnDepotVault:[[15,3,'MnIceLineRoom',9,14,'MnRadioVaultDoors','EVENT_MN_RADIO_ICE_POWER']],
         MnIceLineRoom:[[15,3,'MnDepotYard',23,30,'MnRadioLineDoors','EVENT_MN_RADIO_ICE_FEED']],
         MnDepotYard:[[41,3,'MnDepotUplink',5,30,'MnRadioYardTracks','EVENT_MN_RADIO_ICE_TRAIN']],
-        MnBoundaryWatersSurveyShelter:[[13,8,'MnBoundaryLift',13,18,'MnArcShelterHatch',
+        MnBoundaryWatersSurveyShelter:[[13,8,'MnBoundaryLanding',43,68,'MnArcShelterHatch',
           'EVENT_MN_RADIO_ICE_CLEAR','EVENT_MN_ARC_LINK_SENT']],
-        MnBoundaryLift:[[3,3,'MnBoundarySluice',27,18,'MnBasinLiftTiles','EVENT_MN_BASIN_WORKER'],
-          [21,3,'MnBoundaryCistern',3,30,'MnBasinLiftTiles','EVENT_MN_BASIN_RESCUE'],
-          [23,3,'MnBoundaryTurbine',3,20,'MnBasinLiftTiles','EVENT_MN_BASIN_EVAC'],
-          [25,3,'MnBoundaryDocks',37,4,'MnBasinLiftTiles','EVENT_MN_BASIN_EVAC']],
-        MnBoundaryCistern:[[37,3,'MnBoundaryDocks',3,30,'MnBasinCisternTiles','EVENT_MN_BASIN_DRAINED']],
-        MnBoundaryDocks:[[37,3,'MnBoundaryLift',25,4,'MnBasinDocksTiles','EVENT_MN_BASIN_EVAC']],
-        MnBoundaryForkHall:[
-          [25,3,'MnBoundaryLocks',25,38,'MnBasinForkTiles','EVENT_MN_BASIN_WEST','EVENT_MN_BASIN_EAST'],
-          [17,15,'MnBoundaryFalls',39,6,'MnBasinForkTiles','EVENT_MN_BASIN_WEST'],
-          [33,15,'MnBoundaryFalls',9,6,'MnBasinForkTiles','EVENT_MN_BASIN_EAST']],
-        MnBoundaryFalls:[
-          [39,5,'MnBoundaryForkHall',17,16,'MnBasinFallsTiles','EVENT_MN_BASIN_WEST'],
-          [9,5,'MnBoundaryForkHall',33,16,'MnBasinFallsTiles','EVENT_MN_BASIN_EAST']],
-        MnBoundaryTurbine:[[25,3,'MnBoundaryIntake',4,19,'MnBasinTurbineObjects','EVENT_MN_BASIN_FOREMAN']],
+        MnBoundaryLanding:[[7,3,'MnBoundaryReservoir',7,68,'MnBasinLiftTiles','EVENT_MN_BASIN_RESCUE'],
+          [79,3,'MnBoundaryReservoir',79,4,'MnBasinLiftTiles','EVENT_MN_BASIN_EVAC'],
+          [43,3,'MnBoundaryCrossing',49,76,'MnBasinLiftTiles','EVENT_MN_BASIN_EVAC'],
+          [71,3,'MnBoundaryIntake',4,19,'MnBasinTurbineObjects','EVENT_MN_BASIN_FOREMAN']],
+        MnBoundaryReservoir:[[79,3,'MnBoundaryLanding',79,4,'MnBasinCisternTiles','EVENT_MN_BASIN_EVAC']],
       }[src.id]??[];
       for(const [x,y,toRoom,toX,toY,script,...flags] of stairs) {
         const stair=doors.find(d=>d.x===x && d.y===y);
@@ -370,8 +361,14 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.deepEqual(stageById('link').grants,['EVENT_MN_ARC_LINK_SENT']);
     assert.ok(!stageById('hatch').requires.includes('EVENT_MN_BASIN_LATCH'));
     const keeper=trainers.posts.find(p=>p.id==='MN_BASIN_KEEPER');
-    assert.deepEqual([keeper.section,keeper.role,keeper.class,keeper.name],['MnBoundaryLocks','story','LODE GUARD','VALE']);
+    assert.deepEqual([keeper.section,keeper.role,keeper.class,keeper.name],['MnBoundaryCrossing','story','LODE GUARD','VALE']);
     assert.deepEqual(stageById('basin-foreman').requires,['EVENT_MN_BASIN_EVAC','EVENT_MN_BASIN_LAKE']);
+    const foreman=(await read('/guide/v1/trainers/MN_BASIN_FOREMAN.json')).record;
+    assert.equal(foreman.firstVisit.status,'locked');
+    assert.deepEqual(foreman.firstVisit.blockedBy,stageById('basin-foreman').requires);
+    const firstLanding=(await view(stageById('basin-guard').view)).trainers;
+    assert.equal(firstLanding.find(p=>p.id==='MN_BASIN_FOREMAN').status,'locked');
+    assert.equal(firstLanding.find(p=>p.id==='MN_BASIN_GUARD').status,'story-battle');
     assert.deepEqual(stageById('basin-lake').requires,['EVENT_MN_BASIN_KEEPER','EVENT_MN_BASIN_REEDBED']);
     assert.ok(witness.skipped.includes('basin-kit'));
     assert.ok(!witness.flags.includes('EVENT_MN_BASIN_KIT'));
@@ -382,21 +379,21 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       [['basin-east','basin-west','basin-keeper'],witness.eastFirst],
     ]) {
       assert.deepEqual(steps.map(s=>s.stage),order);
-      assert.deepEqual(steps[0].via.map(e=>e.to),['MnBoundaryLift','MnBoundaryTurbine','MnBoundaryForkHall','MnBoundaryNarrows','MnBoundaryFalls']);
-      assert.deepEqual(steps[1].via.map(e=>e.to),['MnBoundaryForkHall','MnBoundaryNarrows','MnBoundaryFalls']);
-      assert.deepEqual(steps[2].via.map(e=>e.to),['MnBoundaryForkHall','MnBoundaryLocks']);
-      for(const [i,step] of steps.slice(0,2).entries()) {
-        const west=step.stage==='basin-west';
-        const [narrows,falls]=step.via.slice(-2);
-        assert.deepEqual([narrows.toWing,falls.wing,falls.toWing],west?['west','west','east']:['east','east','west']);
-        assert.deepEqual([falls.at,falls.landing],west?[[5,3],[47,38]]:[[45,3],[3,38]]);
-        const exit=steps[i+1].via[0];
-        assert.equal(exit.wing,falls.toWing);
-        assert.deepEqual(exit.requires,step.grants);
+      assert.deepEqual(steps[0].via.map(e=>e.to),['MnBoundaryLanding','MnBoundaryCrossing']);
+      assert.deepEqual(steps[0].via.at(-1).landing,[49,76]);
+      assert.deepEqual(steps[1].via,[]);
+      assert.deepEqual(steps[2].via,[]);
+      for(const step of steps.slice(0,2)) {
         assert.deepEqual(stageById(step.stage).requires,['EVENT_MN_BASIN_EVAC']);
+        assert.equal(stageById(step.stage).wing,undefined);
       }
-      assert.deepEqual(steps[2].via.at(-1).requires,stageById('basin-keeper').requires);
     }
+    assert.deepEqual(stageById('basin-keeper').requires,['EVENT_MN_BASIN_WEST','EVENT_MN_BASIN_EAST']);
+    for(const id of ['basin-worker','basin-valve','basin-rescue','basin-cut','basin-power','basin-drain',
+      'basin-winch','basin-evac','basin-reedbed','basin-lake']) assert.deepEqual(via(id),[],id);
+    assert.deepEqual(via('basin-watch').map(e=>e.to),['MnBoundaryReservoir']);
+    assert.deepEqual(via('basin-foreman').map(e=>[e.to,e.at,e.landing]),[['MnBoundaryLanding',[49,77],[43,4]]]);
+    assert.deepEqual(via('landing').map(e=>e.to),['MnBoundaryIntake']);
     for(const stage of story.stages.filter(s=>['optional','postgame'].includes(s.category)))
       assert.ok(witness.skipped.includes(stage.id));
     assert.ok(witness.flags.includes('EVENT_MN_RADIO_ICE_CLEAR'));
@@ -422,13 +419,9 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       'room-mndepotrings','room-mndepotyard','room-mndepotuplink','room-mnicetransmitter',
       'room-mndepotuplink','room-mndepotyard','room-mnicelineroom',
       'room-mndepotvault','room-mndepotsorting','room-mnstpauluniondepot','st-paul','grand-marais']);
-    assert.deepEqual(basin.stops,['boundary-waters',stageById('chief').view,'room-mnboundarylift',
-      'room-mnboundarysluice','room-mnboundarylift','room-mnboundarycistern','room-mnboundarysubstation',
-      'room-mnboundarycistern','room-mnboundarydocks','room-mnboundarylift','room-mnboundaryturbine',
-      'room-mnboundaryforkhall','room-mnboundarynarrows','room-mnboundaryfalls',
-      'room-mnboundaryforkhall','room-mnboundarynarrows','room-mnboundaryfalls',
-      'room-mnboundaryforkhall','room-mnboundarylocks','room-mnboundaryforkhall','room-mnboundaryturbine',stageById('intake').view,
-      'room-mnboundaryturbine','room-mnboundarylift',stageById('chief').view,'boundary-waters']);
+    assert.deepEqual(basin.stops,['boundary-waters',stageById('chief').view,'room-mnboundarylanding',
+      'room-mnboundaryreservoir','room-mnboundarylanding','room-mnboundarycrossing','room-mnboundarylanding',
+      stageById('intake').view,'room-mnboundarylanding',stageById('chief').view,'boundary-waters']);
     const chapter8=await read(root.chapters[7].url);
     for(const trip of [radio,basin]) {
       const start=chapter8.itinerary.indexOf(trip.stops[0]);
