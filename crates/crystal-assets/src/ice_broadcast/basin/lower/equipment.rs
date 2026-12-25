@@ -3,7 +3,7 @@
 use super::super::super::art::pixels::FLOOR;
 use super::super::{Block, floor};
 
-pub(super) fn draw(ch: u8) -> Option<Block> {
+pub(in crate::ice_broadcast::basin) fn draw(ch: u8) -> Option<Block> {
     Some(match ch {
         b'B' => floor::stairs("SUB"),
         b'Y' => floor::stairs("DOCKS"),
@@ -24,7 +24,7 @@ pub(super) fn draw(ch: u8) -> Option<Block> {
     })
 }
 
-fn switch(name: &str, on: bool) -> Block {
+pub(in crate::ice_broadcast::basin) fn switch(name: &str, on: bool) -> Block {
     let mut b = Block::solid(1, 3);
     b.rim(0, 0, 32, 31, 2);
     b.ink[..8].fill(if on { 5 } else { 2 });

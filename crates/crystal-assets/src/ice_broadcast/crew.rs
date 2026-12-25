@@ -90,6 +90,13 @@ pub(super) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
             [("JIGLET", 37), ("CANALARM", 38)],
             70,
         ),
+        (
+            "MN_BASIN_KEEPER",
+            "VALE",
+            "MN_LODE_COURIER",
+            [("TRAPNACK", 37), ("DEEPULSE", 38)],
+            71,
+        ),
     ] {
         let mut trainer = data.trainers.get(template).context(template)?.clone();
         let dvs = trainer.party.first().context("crew DVs")?.dvs;

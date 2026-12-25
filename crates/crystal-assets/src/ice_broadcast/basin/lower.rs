@@ -1,6 +1,6 @@
 //! Flooded works. The first slots in each bank are saved visual changes.
 mod dock;
-mod equipment;
+pub(super) mod equipment;
 mod switchyard;
 use super::{LIFT, Level, warp};
 pub(super) const CISTERN: &str = "MN_BOUNDARY_CISTERN";

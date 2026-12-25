@@ -39,6 +39,7 @@ pub(super) fn guide_warp(
             | "MnIceLineRoom" | "MnIceStudio" | "MnIceTransmitter"
             | "MnBoundaryLift" | "MnBoundarySluice" | "MnBoundaryTurbine"
             | "MnBoundaryCistern" | "MnBoundarySubstation" | "MnBoundaryDocks"
+            | "MnBoundaryForkHall" | "MnBoundaryNarrows" | "MnBoundaryFalls" | "MnBoundaryLocks"
     ) || matches!(
         (room.id.as_str(), target),
         ("MnStPaulUnionDepot", "MN_DEPOT_SORTING")

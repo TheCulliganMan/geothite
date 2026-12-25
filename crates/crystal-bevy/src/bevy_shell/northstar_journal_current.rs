@@ -68,6 +68,19 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             }
             return waterworks(flags);
         }
+        if has("EVENT_MN_BASIN_LATCH") {
+            return note_at(
+                Town("BOUNDARY WATERS"),
+                Harbor,
+                "THE SHORT PADDLE",
+                [
+                    "IVY HEARD THE CLERK.",
+                    "LOOK FOR A SHORT PADDLE",
+                    "ON THE RACK BY THE DOOR",
+                    "INSIDE CEDAR TACKLE.",
+                ],
+            );
+        }
         if !legacy && !has("EVENT_MN_SURVEY_CHIEF_DEFEATED") {
             return broadcast(flags);
         }
@@ -311,8 +324,8 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             [
                 "THE DEPOT PILOT CAN FLY",
                 "YOU TO GRAND MARAIS.",
-                "TAKE ROUTE 12 TO HALE",
-                "AT THE BOUNDARY SHELTER.",
+                "ROUTE 12 TO CEDAR TACKLE",
+                "AT THE SURVEY SHELTER.",
             ],
         );
     }
@@ -526,6 +539,73 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             ],
         );
     }
+    if has("EVENT_MN_BASIN_LAKE") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "BACK TO THE MOTOR",
+            [
+                "THE LAKE IS FILLING.",
+                "THE DRILL IS STILL ON.",
+                "HEAD SOUTH THROUGH THE",
+                "FORK TO FACE RUSK.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_REEDBED") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "CLEAR WATER",
+            [
+                "THE REEDS CAUGHT THE MUD.",
+                "A WALKWAY HAS RISEN IN",
+                "THE EAST. FIND THE GATE",
+                "MARKED LAKE.",
+            ],
+        );
+    }
+    if has("EVENT_MN_BASIN_KEEPER") {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE OLD MARSH",
+            [
+                "VALE LEFT THE GATES OPEN.",
+                "THE WATER IS STILL BROWN.",
+                "CHECK THE DRAWING BEHIND",
+                "HIS POST AT THE LOCKS.",
+            ],
+        );
+    }
+    let west = has("EVENT_MN_BASIN_WEST");
+    let east = has("EVENT_MN_BASIN_EAST");
+    if west && east {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE CENTER BRIDGE",
+            [
+                "BOTH FLOATS ARE UP.",
+                "TAKE THE SHORT STAIRS",
+                "BACK TO THE FORK. CROSS",
+                "NORTH TO THE LOCKS.",
+            ],
+        );
+    }
+    if west || east {
+        return note_at(
+            Town("BOUNDARY WATERS"),
+            Harbor,
+            "THE OTHER CREEK",
+            [
+                "THE SHORT STAIR LEADS",
+                "BACK TO THE FORK.",
+                if west { "EAST FLOAT STILL LOW." } else { "WEST FLOAT STILL LOW." },
+                if west { "FIND THE FISH LADDER." } else { "FIND THE BRASS WHEEL." },
+            ],
+        );
+    }
     if has("EVENT_MN_BASIN_EVAC") {
         return note_at(
             Town("BOUNDARY WATERS"),
@@ -533,9 +613,9 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE MOTOR GATE",
             [
                 "THE CREW IS ABOARD.",
-                "TAKE THE LIFT AT THE",
-                "NORTHEAST DOCK. LOOK",
-                "FOR THE MOTOR GATE.",
+                "NE DOCK LIFT TO MOTOR.",
+                "LOOK FOR THE FORK STAIRS",
+                "INSIDE THE WEST WALL.",
             ],
         );
     }
@@ -662,8 +742,8 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
         "THE HATCH",
         [
             "THE BOAT CAN'T LAND.",
-            "TAKE THE HATCH BY THE",
-            "SHELTER RADIO. LOOK FOR",
+            "TAKE THE STAIRS BEHIND",
+            "THE PADDLE RACK TO",
             "THE FREIGHT LIFT.",
         ],
     )

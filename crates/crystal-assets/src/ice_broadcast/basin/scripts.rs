@@ -5,6 +5,7 @@ use serde_json::Value;
 use super::super::scripts::{Scripts, put, retired as bypass, unless, when};
 use crate::trainer_rematches::command as op;
 
+mod channels;
 mod pumps;
 const WATCH: &str = "EVENT_MN_BASIN_WATCH";
 const EVAC: &str = "EVENT_MN_BASIN_EVAC";
@@ -12,6 +13,7 @@ const GUARD: &str = "EVENT_MN_BASIN_GUARD";
 const WORKER: &str = "EVENT_MN_BASIN_WORKER";
 const DIVERTED: &str = "EVENT_MN_BASIN_DIVERTED";
 const RESCUE: &str = "EVENT_MN_BASIN_RESCUE";
+const LAKE: &str = "EVENT_MN_BASIN_LAKE";
 const FOREMAN: &str = "EVENT_MN_BASIN_FOREMAN";
 
 fn ask(text: &str) -> [Value; 5] {
@@ -71,6 +73,7 @@ pub(super) fn install(s: &mut Scripts) {
             steps.extend(unless(RESCUE, "MnBasinEastLocked"));
         } else if won == FOREMAN {
             steps.extend(unless(EVAC, "MnBasinInterlock"));
+            steps.extend(unless(LAKE, "MnBasinMotorFlooded"));
         }
         steps.extend([
             op("opentext", &[]),
@@ -96,6 +99,7 @@ pub(super) fn install(s: &mut Scripts) {
     lift(s);
     sluice(s);
     pumps::install(s);
+    channels::install(s);
 }
 
 fn lift(s: &mut Scripts) {

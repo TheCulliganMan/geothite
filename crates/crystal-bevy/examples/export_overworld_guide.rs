@@ -183,7 +183,7 @@ impl Guide<'_> {
         // Preserve its class ID but show the actual faction on Guide cards.
         let name = match (name.as_str(), id.as_str()) {
             ("ROCKET", "MN_RADIO_PAX" | "MN_RADIO_ROOK" | "MN_RADIO_MOSS") => "ICE AGENT",
-            ("ROCKET", "MN_BASIN_GUARD" | "MN_BASIN_WATCH") => "LODE GUARD",
+            ("ROCKET", "MN_BASIN_GUARD" | "MN_BASIN_WATCH" | "MN_BASIN_KEEPER") => "LODE GUARD",
             ("ROCKET", "MN_BASIN_FOREMAN") => "LODE FOREMAN",
             ("ROCKET", _) if section == "MnBoundaryIntake"
                 && matches!(trainer.name.as_str(), "ICE" | "LODE") => "TEAM",
@@ -234,6 +234,7 @@ impl Guide<'_> {
                 actor.script.as_str(),
                 "MN_RADIO_PAX" | "MN_RADIO_ROOK" | "MN_RADIO_DAX" | "MN_RADIO_TOVA" | "MN_RADIO_BELL"
                     | "MN_RADIO_MOSS" | "MN_BASIN_GUARD" | "MN_BASIN_FOREMAN" | "MN_BASIN_WATCH"
+                    | "MN_BASIN_KEEPER"
             ) {
                 // These actors battle in their conversations. They have no
                 // trainer sight line, and their script owns the victory flag.

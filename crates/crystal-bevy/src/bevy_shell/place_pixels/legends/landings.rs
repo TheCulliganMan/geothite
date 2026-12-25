@@ -1,12 +1,14 @@
 //! The two edges of the Boundary pump works. Earlier journeys used a short
 //! stair between these same rooms, so the live destination selects the art.
 
+mod outfitter;
+
 use std::sync::LazyLock;
 
 use super::{ResolvedRenderSource, Tile};
 
-static SHUT: LazyLock<Vec<Tile>> = LazyLock::new(|| freight(false));
-static OPEN: LazyLock<Vec<Tile>> = LazyLock::new(|| freight(true));
+static SHUT: LazyLock<Vec<Tile>> = LazyLock::new(|| outfitter::shop(false));
+static OPEN: LazyLock<Vec<Tile>> = LazyLock::new(|| outfitter::shop(true));
 static RETURN: LazyLock<Vec<Tile>> = LazyLock::new(motor);
 
 pub(super) fn tiles(source: &ResolvedRenderSource<'_>) -> &'static [Tile] {
@@ -49,7 +51,6 @@ const ICE: u32 = 0x3bcdd3;
 const WHITE: u32 = 0xf0fff2;
 const GOLD: u32 = 0xffda74;
 const BRASS: u32 = 0xcf773d;
-const RED: u32 = 0xff5345;
 const GREEN: u32 = 0x66ef9c;
 
 // A small tile-aligned cutout. Transparent samples leave the original
@@ -105,54 +106,6 @@ impl Plate {
             }
         }
     }
-}
-
-fn freight(open: bool) -> Vec<Tile> {
-    let mut b = Plate::new(192, 128, 4, 4);
-    b.fill(0, 0, 32, 32, INK);
-    b.fill(0, 0, 16, 1, STEEL);
-    b.sign(1, 3, &[0o44447, 0o72227, 0o74644, 0o72222]); // LIFT
-    b.fill(1, 10, 14, 5, IRON);
-    b.fill(2, 11, 12, 3, if open { GREEN } else { RED });
-    b.fill(4, 11, 8, 1, WHITE);
-    for x in [16, 30] {
-        b.fill(x, 0, 2, 16, BRASS);
-        b.fill(x, 1, 1, 13, GOLD);
-    }
-    if open {
-        // The top-right square alone warps. Three walkable approach
-        // quadrants share a flat sill, with the arrow just below the flight.
-        for n in 0..4 {
-            b.fill(19 + n, 2 + 3 * n, 10 - n * 2, 2, BRASS);
-            b.fill(19 + n, 2 + 3 * n, 10 - n * 2, 1, WHITE);
-        }
-        b.fill(0, 16, 32, 16, STEEL);
-        for y in [17, 22, 27] {
-            for x in [1, 6, 11] {
-                b.fill(x, y, 3, 1, IRON);
-                b.fill(x, y + 1, 3, 1, 0x9cbcc8);
-            }
-        }
-        for n in 0..4 {
-            b.fill(23 - n, 19 + n, 2 + n * 2, 1, INK);
-        }
-        b.fill(22, 23, 4, 4, INK);
-        b.fill(17, 29, 14, 2, WHITE);
-    } else {
-        b.fill(20, 2, 8, 6, STEEL);
-        b.fill(22, 4, 4, 4, INK);
-        b.fill(19, 7, 10, 7, RED);
-        b.fill(20, 7, 8, 1, WHITE);
-        b.fill(23, 9, 2, 4, INK);
-        for x in [1, 17] {
-            b.fill(x, 16, 14, 10, IRON);
-            for y in [17, 20, 23] {
-                b.fill(x + 1, y, 12, 1, STEEL);
-            }
-        }
-        b.tread(0, 27, 32);
-    }
-    b.tiles
 }
 
 fn motor() -> Vec<Tile> {

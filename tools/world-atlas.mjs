@@ -38,9 +38,9 @@ function interiorTrips(world,story,links,passages) {
     for (const edge of route.slice(first,last+1)) {
       const from=views.get(edge.from), to=views.get(edge.to);
       assert.equal(stops.at(-1),from);
-      // Several depot ladders share a pair of floor names. Keep the exact
-      // departure and landing selected by the witness in travel order.
-      passages.push({...edge,from,to,kind:'door'});
+      // The same two floors can have several distinct stairs. Keep their
+      // positions in travel order. Detailed guards remain in the witness.
+      passages.push({from,to,kind:'door',at:edge.at,landing:edge.landing});
       if (!links.some(l=>l.from===from && l.to===to && l.kind==='door'))
         links.push({from,to,kind:'door'});
       stops.push(to);
@@ -106,7 +106,7 @@ function progression(panels,links,world,story) {
       const ride=story.stages.find(s=>s.flight?.from===p.id);
       if (ride) p.access=ride.title+(ride.until.includes('EVENT_MN_RADIO_ICE_CLEAR')
         ? ' · After the Duluth signal, before the all clear' : ' · After the alert, until the intake rescue');
-      if (p.id===trips.basin.city) p.access='Broadcast the all clear before confronting Hale';
+      if (p.id===trips.basin.city) p.access='After the all clear, visit Cedar Tackle';
     }
     if (category==='optional' && waterways.has(p.id)) p.access='Water crossing';
     if (p.id==='room-mnstillrootgrove') {

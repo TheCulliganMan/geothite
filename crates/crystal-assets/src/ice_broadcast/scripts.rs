@@ -8,8 +8,11 @@ use serde_json::Value;
 use super::{ALERT, BELL, CLEAR, FEED, FIRST, GUARD, SECOND, TECH, TUNED};
 use crate::trainer_rematches::command as op;
 
+mod outfitter;
 mod sorting;
 mod studio;
+
+pub(super) use outfitter::stock;
 
 pub(super) type Scripts = BTreeMap<String, Value>;
 
@@ -189,7 +192,7 @@ fn shelter(s: &mut Scripts) -> Result<()> {
         }
         put(s, name, gate);
     }
-    Ok(())
+    outfitter::install(s)
 }
 
 fn station(s: &mut Scripts) -> Result<()> {

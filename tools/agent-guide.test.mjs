@@ -183,6 +183,13 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
           [25,3,'MnBoundaryDocks',37,4,'MnBasinLiftTiles','EVENT_MN_BASIN_EVAC']],
         MnBoundaryCistern:[[37,3,'MnBoundaryDocks',3,30,'MnBasinCisternTiles','EVENT_MN_BASIN_DRAINED']],
         MnBoundaryDocks:[[37,3,'MnBoundaryLift',25,4,'MnBasinDocksTiles','EVENT_MN_BASIN_EVAC']],
+        MnBoundaryForkHall:[
+          [25,3,'MnBoundaryLocks',25,38,'MnBasinForkTiles','EVENT_MN_BASIN_WEST','EVENT_MN_BASIN_EAST'],
+          [17,15,'MnBoundaryFalls',39,6,'MnBasinForkTiles','EVENT_MN_BASIN_WEST'],
+          [33,15,'MnBoundaryFalls',9,6,'MnBasinForkTiles','EVENT_MN_BASIN_EAST']],
+        MnBoundaryFalls:[
+          [39,5,'MnBoundaryForkHall',17,16,'MnBasinFallsTiles','EVENT_MN_BASIN_WEST'],
+          [9,5,'MnBoundaryForkHall',33,16,'MnBasinFallsTiles','EVENT_MN_BASIN_EAST']],
         MnBoundaryTurbine:[[25,3,'MnBoundaryIntake',4,19,'MnBasinTurbineObjects','EVENT_MN_BASIN_FOREMAN']],
       }[src.id]??[];
       for(const [x,y,toRoom,toX,toY,script,...flags] of stairs) {
@@ -343,19 +350,53 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     const stageById=id=>story.stages.find(s=>s.id===id);
     const via=id=>witness.steps.find(s=>s.stage===id).via;
     assert.deepEqual(chapter.filter(id=>/^(radio-|basin-)/.test(id) ||
-      ['badge-6','badge-7','signal','chief','link','hatch','landing','intake','badge-8'].includes(id)),
+      ['badge-6','badge-7','signal','chief','cedar-latch','link','hatch','landing','intake','badge-8'].includes(id)),
       ['badge-6','badge-7','signal','radio-alert','radio-hatch','radio-pass','radio-rook','radio-power',
         'radio-guard','radio-tech','radio-middle','radio-right','radio-tune','radio-feed',
         'radio-token','radio-train','radio-bell',
-        'radio-clear','chief','link','hatch','basin-guard','basin-worker','basin-valve','basin-rescue',
+        'radio-clear','chief','cedar-latch','link','hatch','basin-guard','basin-worker','basin-valve','basin-rescue',
         'basin-watch','basin-cut','basin-power','basin-drain','basin-winch','basin-evac',
-        'basin-foreman','landing','intake','badge-8']);
+        'basin-west','basin-east','basin-keeper','basin-reedbed','basin-lake','basin-foreman','landing','intake','badge-8']);
     assert.deepEqual(via('radio-pass').map(e=>e.at),[[4,11],[3,3],[3,3],[31,7]]);
     assert.deepEqual(via('radio-rook').map(e=>e.at),[[3,3],[29,19]]);
     assert.equal(via('radio-guard')[0].shortcut.flag,'EVENT_MN_RADIO_ICE_POWER');
     assert.equal(via('radio-token').at(-1).toWing,'east');
     assert.deepEqual(via('radio-train').map(e=>e.to),['MnDepotRings','MnDepotYard']);
     assert.deepEqual(via('radio-bell').map(e=>e.to),['MnDepotUplink','MnIceTransmitter']);
+    assert.equal(views.get(stageById('chief').view).name,'Cedar Tackle');
+    assert.deepEqual(stageById('cedar-latch').grants,['EVENT_MN_BASIN_LATCH']);
+    assert.equal(stageById('link').script,'MnCedarPaddles');
+    assert.ok(stageById('link').requires.includes('EVENT_MN_BASIN_LATCH'));
+    assert.deepEqual(stageById('link').grants,['EVENT_MN_ARC_LINK_SENT']);
+    assert.ok(!stageById('hatch').requires.includes('EVENT_MN_BASIN_LATCH'));
+    const keeper=trainers.posts.find(p=>p.id==='MN_BASIN_KEEPER');
+    assert.deepEqual([keeper.section,keeper.role,keeper.class,keeper.name],['MnBoundaryLocks','story','LODE GUARD','VALE']);
+    assert.deepEqual(stageById('basin-foreman').requires,['EVENT_MN_BASIN_EVAC','EVENT_MN_BASIN_LAKE']);
+    assert.deepEqual(stageById('basin-lake').requires,['EVENT_MN_BASIN_KEEPER','EVENT_MN_BASIN_REEDBED']);
+    assert.ok(witness.skipped.includes('basin-kit'));
+    assert.ok(!witness.flags.includes('EVENT_MN_BASIN_KIT'));
+    for(const id of ['basin-west','basin-east','basin-keeper','basin-reedbed','basin-lake'])
+      assert.ok(stageById(id).until.includes('EVENT_MN_BASIN_FOREMAN'));
+    for(const [order,steps] of [
+      [['basin-west','basin-east','basin-keeper'],witness.steps.filter(s=>['basin-west','basin-east','basin-keeper'].includes(s.stage))],
+      [['basin-east','basin-west','basin-keeper'],witness.eastFirst],
+    ]) {
+      assert.deepEqual(steps.map(s=>s.stage),order);
+      assert.deepEqual(steps[0].via.map(e=>e.to),['MnBoundaryLift','MnBoundaryTurbine','MnBoundaryForkHall','MnBoundaryNarrows','MnBoundaryFalls']);
+      assert.deepEqual(steps[1].via.map(e=>e.to),['MnBoundaryForkHall','MnBoundaryNarrows','MnBoundaryFalls']);
+      assert.deepEqual(steps[2].via.map(e=>e.to),['MnBoundaryForkHall','MnBoundaryLocks']);
+      for(const [i,step] of steps.slice(0,2).entries()) {
+        const west=step.stage==='basin-west';
+        const [narrows,falls]=step.via.slice(-2);
+        assert.deepEqual([narrows.toWing,falls.wing,falls.toWing],west?['west','west','east']:['east','east','west']);
+        assert.deepEqual([falls.at,falls.landing],west?[[5,3],[47,38]]:[[45,3],[3,38]]);
+        const exit=steps[i+1].via[0];
+        assert.equal(exit.wing,falls.toWing);
+        assert.deepEqual(exit.requires,step.grants);
+        assert.deepEqual(stageById(step.stage).requires,['EVENT_MN_BASIN_EVAC']);
+      }
+      assert.deepEqual(steps[2].via.at(-1).requires,stageById('basin-keeper').requires);
+    }
     for(const stage of story.stages.filter(s=>['optional','postgame'].includes(s.category)))
       assert.ok(witness.skipped.includes(stage.id));
     assert.ok(witness.flags.includes('EVENT_MN_RADIO_ICE_CLEAR'));
@@ -366,7 +407,7 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.ok(south.until.includes('EVENT_MN_RADIO_ICE_CLEAR'));
     assert.deepEqual(north.until,stageById('radio-hatch').until);
     assert.ok(!north.until.includes('EVENT_MN_RADIO_ICE_CLEAR'));
-    for(const id of ['chief','link','hatch']) {
+    for(const id of ['chief','cedar-latch','link','hatch']) {
       assert.ok(stageById(id).requires.includes('EVENT_MN_RADIO_ICE_CLEAR'));
       assert.deepEqual(stageById(id).legacy.anyOf,north.until);
       assert.ok(stageById(id).legacy.anyOf.includes('EVENT_MN_BASIN_BACKSTAIR'));
@@ -383,7 +424,10 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       'room-mndepotvault','room-mndepotsorting','room-mnstpauluniondepot','st-paul','grand-marais']);
     assert.deepEqual(basin.stops,['boundary-waters',stageById('chief').view,'room-mnboundarylift',
       'room-mnboundarysluice','room-mnboundarylift','room-mnboundarycistern','room-mnboundarysubstation',
-      'room-mnboundarycistern','room-mnboundarydocks','room-mnboundarylift','room-mnboundaryturbine',stageById('intake').view,
+      'room-mnboundarycistern','room-mnboundarydocks','room-mnboundarylift','room-mnboundaryturbine',
+      'room-mnboundaryforkhall','room-mnboundarynarrows','room-mnboundaryfalls',
+      'room-mnboundaryforkhall','room-mnboundarynarrows','room-mnboundaryfalls',
+      'room-mnboundaryforkhall','room-mnboundarylocks','room-mnboundaryforkhall','room-mnboundaryturbine',stageById('intake').view,
       'room-mnboundaryturbine','room-mnboundarylift',stageById('chief').view,'boundary-waters']);
     const chapter8=await read(root.chapters[7].url);
     for(const trip of [radio,basin]) {

@@ -2,13 +2,13 @@
 //! behind the flywheel, below the upper service catwalk.
 use super::Block;
 
-pub(super) const SYMBOLS: &[u8] = b"#.|!=_-:UIPchbk~ABCDEFGHMNR";
+pub(super) const SYMBOLS: &[u8] = b"#.|!=_-:UIPchbk~ABCDEFGHMNRQ";
 pub(super) const ROWS: &[&str] = &[
     "#=============#",
     "|hccbhccbh..I.!",
     "|~kk~kk~kk...:!",
     "|~cc~cc~cc:.cc!",
-    "|=========P===!",
+    "|Q========P===!",
     "|-------------!",
     "|:..hbbh...:..!",
     "|:..ABCDRRRRM.!",
@@ -20,6 +20,7 @@ pub(super) const ROWS: &[&str] = &[
 
 pub(super) fn draw(ch: u8) -> Option<Block> {
     Some(match ch {
+        b'Q' => super::floor::stairs("FORK"),
         b'A'..=b'H' => armature(usize::from(ch - b'A')),
         b'h' => terminals(),
         b'c' | b'k' => windings(ch == b'k'),

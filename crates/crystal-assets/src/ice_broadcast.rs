@@ -20,6 +20,7 @@ const DEPOT: &str = "MnStPaulUnionDepot";
 const UNION: &str = "MN_ST_PAUL_UNION_DEPOT";
 const TOWN: &str = "MnStPaul";
 const LAKE: &str = "MnGrandMarais";
+const SHORE: &str = "MnBoundaryWaters";
 const SHELTER: &str = "MnBoundaryWatersSurveyShelter";
 const INTAKE: &str = "MnBoundaryIntake";
 const SORTING: &str = "MnDepotSorting";
@@ -112,6 +113,13 @@ impl GameDataSet {
             "EVENT_MN_BASIN_PONTOON",
             "EVENT_MN_BASIN_EVAC",
             "EVENT_MN_BASIN_BACKSTAIR",
+            "EVENT_MN_BASIN_WEST",
+            "EVENT_MN_BASIN_EAST",
+            "EVENT_MN_BASIN_KEEPER",
+            "EVENT_MN_BASIN_REEDBED",
+            "EVENT_MN_BASIN_LAKE",
+            "EVENT_MN_BASIN_KIT",
+            "EVENT_MN_BASIN_LATCH",
         ]
         .into_iter()
         .enumerate()
@@ -126,7 +134,7 @@ impl GameDataSet {
         }
         // Preserve the current talk, trade and service overlays, including
         // the optional pier photo and rail passengers, before adding events.
-        for id in [LAKE, TOWN, DEPOT, SHELTER, INTAKE] {
+        for id in [LAKE, TOWN, DEPOT, SHORE, SHELTER, INTAKE] {
             let room = self.maps.get(id).with_context(|| id)?;
             let attrs = &room.attributes;
             crate::insert_compiled_map_split_payloads(
@@ -144,6 +152,7 @@ impl GameDataSet {
         art::install(self, files)?;
         art::depot(self, files)?;
         crew::install(self, files)?;
+        scripts::stock(self)?;
         self.radio_approach()?;
         self.mail_rooms(files)?;
         self.rail_rooms(files)?;
@@ -194,6 +203,7 @@ impl GameDataSet {
                 ("MAPCALLBACK_OBJECTS", "MnRadioBossPost"),
             ],
         )?;
+        basin::install_channels(self, files)?;
         self.map_scripts
             .extend(serde_json::from_slice::<BTreeMap<String, Value>>(
                 include_bytes!(concat!(env!("OUT_DIR"), "/ice_broadcast.json")),
@@ -204,6 +214,7 @@ impl GameDataSet {
             LAKE,
             TOWN,
             DEPOT,
+            SHORE,
             SHELTER,
             INTAKE,
             LINE,
@@ -221,15 +232,21 @@ impl GameDataSet {
             "MnBoundaryLift",
             "MnBoundarySluice",
             "MnBoundaryTurbine",
+            "MnBoundaryForkHall",
+            "MnBoundaryNarrows",
+            "MnBoundaryFalls",
+            "MnBoundaryLocks",
         ] {
             let previous = self.maps.remove(id);
             let mut room = self
                 .assemble_map_module_from_compiled_payloads(id)
                 .with_context(|| format!("build broadcast chapter in {id}"))?;
-            if id == LAKE {
-                // The call and Josie change events only. Keep the runtime shoreline
-                // under the lighthouse instead of reloading the buried tower walls.
-                room.blocks = previous.context("Grand Marais before the call")?.blocks;
+            if matches!(id, LAKE | SHORE) {
+                // Reload only the call and shop sign. Preserve live shoreline
+                // geometry, including the Surf lane beside the lighthouse.
+                let prior = previous.context("shore before radio setup")?;
+                room.blocks = prior.blocks;
+                room.attributes = prior.attributes;
             }
             self.maps.insert(id.into(), room);
         }

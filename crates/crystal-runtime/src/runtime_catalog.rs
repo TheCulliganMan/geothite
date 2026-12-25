@@ -148,6 +148,7 @@ impl CrystalRuntime {
             crystal_assets::TrainerPortraitOverrides::for_display(&runtime_files, &data.trainers)?;
         for (id, template) in [
             ("MN_BASIN_WATCH", "MN_LODE_COURIER"),
+            ("MN_BASIN_KEEPER", "MN_LODE_COURIER"),
             ("MN_RADIO_MOSS", "MN_ICE_HQ_OPERATIONS_GUARD"),
             ("MN_RADIO_PAX", "MN_ICE_HQ_OPERATIONS_GUARD"),
             ("MN_RADIO_ROOK", "MN_ICE_HQ_RELAY_PATROL"),

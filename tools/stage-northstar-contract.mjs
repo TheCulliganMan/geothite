@@ -32,6 +32,8 @@ const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:s
   appearance:record({day:appearance,night:appearance}),trade},['id','x','y','guide','appearance']);
 const chapter={type:'integer',minimum:1};
 const category={enum:['main','required','alternate','optional','postgame']};
+const witnessSteps=list(record({stage:string,via:{anyOf:[{type:'null'},list(record({from:string,to:string,kind:string}))]},
+  local:list({type:'object'}),grants:list(string)}));
 const shapes={
   index:{routes:list(record({number:{type:'integer'},url})),chapters:list(record({id:string,url})),search:url,quests:url,review:url,capture:{type:'object'},scope:{type:'object'}},
   progression:{
@@ -42,8 +44,7 @@ const shapes={
   witness:{
     complete:{type:'boolean'},missing:list({type:'object'}),wins:{type:'integer'},
     visited:list(string),flags:list(string),skipped:list(string),
-    steps:list(record({stage:string,via:{anyOf:[{type:'null'},list(record({from:string,to:string,kind:string}))]},
-      local:list({type:'object'}),grants:list(string)})),
+    steps:witnessSteps,eastFirst:witnessSteps,
   },
   atlas:{panels:list(record({id:string,category:string})),links:list(record({from:string,to:string,kind:string})),
     progression:record({reviewed:{type:'boolean'},itinerary:list({type:['object','null']})})},
@@ -83,6 +84,7 @@ export const contract={
     roomCollections:['npcs','dialogue','events','triggers','encounters','entries','exits']
   },
   'x-evidence':{
+    forks:'After basin-evac the witness takes the west fork first. Its eastFirst steps show the other order through basin-keeper. The two paths cross to opposite banks. Check wing and toWing for each stair. Both switches are needed to enter the Locks.',
     trails:'A walk exit is a fixed transfer owned by a walk-over script. Its id links to the trigger at that tile. The return anchor is a landing point. Walking the trail and starting a local encounter have separate requirements.',
     progression:'Follow index.progression for the Journal itinerary and its witness URL for a directed room and flag trace through all five League battles. Check complete and missing before inferring optional branches. A route category describes its role in the journey. Gates apply only to the listed directions. Stage requires and grants are local flag checks and effects. Any set flag in until closes a temporary action. A legacy.anyOf match replaces only the named checks. Read the stage evidence URL and select the item with the same stage ID. Resolve its steps by map, script and at in room events.',
     trades:'Search for trader or either species. A trader NPC and its Pokemon trade step share the trade ID. The player hands over playerGives and gets playerReceives. The Guide cannot see whether the save has used the offer.',

@@ -1,5 +1,6 @@
 //! Boundary Basecamp's freight and waterworks levels. The lower rooms
 //! share the Intake landmark, return music and indoor escape rules.
+mod deep;
 mod floor;
 mod lift;
 mod lower;
@@ -99,6 +100,8 @@ pub(super) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
                 warp(3, 20, LIFT, 6),
                 warp(25, 3, INTAKE, 2),
                 warp(25, 4, INTAKE, 2),
+                warp(3, 9, deep::FORK, 2),
+                warp(3, 10, deep::FORK, 2),
             ],
             panels: &[],
             actors: &[("MN_BASIN_FOREMAN", "SPRITE_ROCKET", 21, 8)],
@@ -111,6 +114,18 @@ pub(super) fn install(data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u
         install_level(data, files, room)?;
     }
     scripts::install(&mut data.map_scripts);
+    Ok(())
+}
+
+// Map numbers follow registration order within a group. Append these
+// rooms only after every existing station and Basin floor has its ID.
+pub(super) fn install_channels(
+    data: &mut GameDataSet,
+    files: &mut BTreeMap<String, Vec<u8>>,
+) -> Result<()> {
+    for room in deep::levels() {
+        install_level(data, files, room)?;
+    }
     Ok(())
 }
 

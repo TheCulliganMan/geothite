@@ -2,7 +2,7 @@
 //! recovery and rescue choices use the production controller.
 use anyhow::Result;
 use crystal_assets::AssetRoot;
-use crystal_core::input::GameButton::{A, Down, Left, Right, Up};
+use crystal_core::input::GameButton::{A, B, Down, Left, Right, Up};
 use crystal_core::models::Dv;
 use crystal_runtime::{CrystalRuntime, RuntimeBattleKind};
 
@@ -14,7 +14,7 @@ use super::minnesota_gyms::northstar_arc_campaign::switch_lead;
 use super::minnesota_research_access::choices;
 use super::northstar_ice_lair::{choice, event, page, path, save, talk, walk};
 use super::winona::{at, finish, press, travel};
-use super::{interior_life, minneapolis, rochester_earned};
+use super::{boundary_waters, interior_life, minneapolis, rochester_earned};
 
 const SHELTER: &str = "MnBoundaryWatersSurveyShelter";
 const LIFT: &str = "MnBoundaryLift";
@@ -23,10 +23,15 @@ const CISTERN: &str = "MnBoundaryCistern";
 const SUBSTATION: &str = "MnBoundarySubstation";
 const DOCKS: &str = "MnBoundaryDocks";
 const TURBINE: &str = "MnBoundaryTurbine";
+const FORK: &str = "MnBoundaryForkHall";
+const NARROWS: &str = "MnBoundaryNarrows";
+const FALLS: &str = "MnBoundaryFalls";
+const LOCKS: &str = "MnBoundaryLocks";
 const INTAKE: &str = "MnBoundaryIntake";
 const ALERT: &str = "EVENT_MN_RADIO_ICE_ALERT";
 const CLEAR: &str = "EVENT_MN_RADIO_ICE_CLEAR";
 const CHIEF: &str = "EVENT_MN_SURVEY_CHIEF_DEFEATED";
+const LATCH: &str = "EVENT_MN_BASIN_LATCH";
 const LINK: &str = "EVENT_MN_ARC_LINK_SENT";
 const GUARD: &str = "EVENT_MN_BASIN_GUARD";
 const WORKER: &str = "EVENT_MN_BASIN_WORKER";
@@ -38,6 +43,12 @@ const POWER: &str = "EVENT_MN_BASIN_POWER";
 const DRAINED: &str = "EVENT_MN_BASIN_DRAINED";
 const PONTOON: &str = "EVENT_MN_BASIN_PONTOON";
 const EVAC: &str = "EVENT_MN_BASIN_EVAC";
+const WEST: &str = "EVENT_MN_BASIN_WEST";
+const EAST: &str = "EVENT_MN_BASIN_EAST";
+const KEEPER: &str = "EVENT_MN_BASIN_KEEPER";
+const REEDBED: &str = "EVENT_MN_BASIN_REEDBED";
+const LAKE: &str = "EVENT_MN_BASIN_LAKE";
+const KIT: &str = "EVENT_MN_BASIN_KIT";
 const FOREMAN: &str = "EVENT_MN_BASIN_FOREMAN";
 const SEEN: &str = "EVENT_MN_INTAKE_FIRST_SEEN";
 const REED: &str = "EVENT_MN_REED_BOUNDARY_DEFEATED";
@@ -136,7 +147,80 @@ fn sealed(c: &mut VisibleShellController, r: &CrystalRuntime) {
     press(c, Down);
     press(c, Down);
     at(c, SHELTER, (13, 7));
-    assert!(!event(c, CLEAR) && !event(c, SEEN));
+    assert!(!event(c, SEEN));
+}
+
+#[test]
+#[ignore = "requires Basin and isolated event saves"]
+fn boundary_works_cedar_tackle_counter_and_rack() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let mut c = checkpoint(&root, &r, SHELTER, (8, 5), &[ALERT])?;
+    let funds = c.shell.shell.session().state().money;
+    // The counter backs onto the south wall. Both ends face the aisle.
+    for x in [2, 4] {
+        let tile = (x, 8);
+        walk(&mut c, &r, tile);
+        talk(&mut c, Down);
+        page(&mut c, "MN_BOUNDARY_SURVEY_SUPPLIESText");
+        for _ in 0..64 {
+            if c.shell.shop_top_cursor.is_some()
+                && c.shell.shop_welcome_seen
+                && c.shell.shop_notice.is_none()
+            {
+                break;
+            }
+            press(&mut c, A);
+        }
+        assert!(c.shell.shop_top_cursor.is_some());
+        let shop = c.snapshot()?.pending_shop.expect("Cedar Tackle counter");
+        assert_eq!(shop.mart_id, "MART_MN_CEDAR_TACKLE");
+        assert_eq!(
+            shop.inventory,
+            [
+                "GREAT_BALL", "ULTRA_BALL", "SUPER_REPEL", "FRESH_WATER",
+                "SUPER_POTION", "FULL_HEAL", "REVIVE",
+            ]
+        );
+        press(&mut c, A);
+        assert!(c.shell.shop_top_cursor.is_none() && c.snapshot()?.pending_shop.is_some());
+        if x == 2 {
+            c = shot(c, "cedar-stock")?;
+        }
+        press(&mut c, B);
+        boundary_waters::close_service(&mut c);
+        assert_eq!(c.shell.shell.session().state().money, funds);
+        at(&mut c, SHELTER, tile);
+    }
+    for (tile, direction, label) in [
+        ((5, 8), Down, "MnCedarKitText"),
+        ((4, 3), Left, "MnCedarClerkWaitingText"),
+        ((11, 8), Right, "MnCedarPaddlesText"),
+        ((13, 7), Down, "MnCedarPaddlesText"),
+    ] {
+        walk(&mut c, &r, tile);
+        talk(&mut c, direction);
+        page(&mut c, label);
+        finish(&mut c);
+        at(&mut c, SHELTER, tile);
+    }
+    sealed(&mut c, &r);
+    assert!([CHIEF, CLEAR, LATCH, LINK].iter().all(|f| !event(&c, f)));
+    shot(c, "cedar-shop")?;
+
+    // On a save between winning the radio and making the call, it is
+    // still possible to recover the clue at either half of the receiver.
+    let mut c = checkpoint(&root, &r, SHELTER, (13, 7), &[CLEAR, CHIEF])?;
+    talk(&mut c, Down);
+    page(&mut c, "MnCedarPaddlesText");
+    finish(&mut c);
+    assert!(!event(&c, LATCH) && !event(&c, LINK));
+    walk(&mut c, &r, (13, 4));
+    talk(&mut c, Up);
+    page(&mut c, "MnArcLinkText");
+    finish(&mut c);
+    assert!(event(&c, LATCH) && !event(&c, LINK));
+    sealed(&mut c, &r);
+    Ok(())
 }
 
 #[test]
@@ -144,7 +228,10 @@ fn sealed(c: &mut VisibleShellController, r: &CrystalRuntime) {
 fn boundary_works_signal_and_legacy_saves() -> Result<()> {
     let (root, r, _) = interior_life::load();
     // Unalerted old saves can hear the warning from either end of the room.
-    for (tile, facing, label) in [((8, 5), Right, "hale"), ((12, 4), Up, "receiver")] {
+    for (tile, facing, label, repeat) in [
+        ((8, 5), Right, "hale", "MnCedarHaleWaitingText"),
+        ((12, 4), Up, "receiver", "MnRadioStandbyText"),
+    ] {
         let mut c = checkpoint(&root, &r, SHELTER, tile, &[])?;
         talk(&mut c, facing);
         page(&mut c, "MnRadioAlarmText");
@@ -153,9 +240,9 @@ fn boundary_works_signal_and_legacy_saves() -> Result<()> {
         c = save(&mut c, &root, &r, &format!("works-alarm-{label}"));
         assert!(event(&c, ALERT));
         talk(&mut c, facing);
-        page(&mut c, "MnRadioStandbyText");
+        page(&mut c, repeat);
         finish(&mut c);
-        assert!(!event(&c, CHIEF) && !event(&c, LINK));
+        assert!(!event(&c, CHIEF) && !event(&c, LINK) && !event(&c, CLEAR));
         sealed(&mut c, &r);
     }
 
@@ -164,6 +251,10 @@ fn boundary_works_signal_and_legacy_saves() -> Result<()> {
     let mut c = checkpoint(&root, &r, SHELTER, (13, 7), &[CHIEF, LINK, ALERT])?;
     c = save(&mut c, &root, &r, "works-old-link");
     sealed(&mut c, &r);
+    press(&mut c, A);
+    page(&mut c, "MnCedarPaddlesText");
+    finish(&mut c);
+    assert!(event(&c, LINK) && !event(&c, CLEAR) && !event(&c, LATCH));
     shot(c, "lift-shut")?;
     let mut c = checkpoint(&root, &r, "MnStPaulUnionDepot", (4, 12), &[ALERT])?;
     travel(&mut c, Up, "MnDepotSorting", (15, 22));
@@ -204,7 +295,8 @@ fn boundary_works_unseen_legacy_escape() -> Result<()> {
     assert!(event(&c, CHIEF) && event(&c, LINK));
     assert!(event(&c, "EVENT_MN_BASIN_BACKSTAIR"));
     for flag in [
-        CLEAR, SEEN, GUARD, RESCUE, WATCH, EVAC, FOREMAN, REED, RESTORED,
+        CLEAR, SEEN, GUARD, RESCUE, WATCH, EVAC, WEST, EAST, KEEPER, REEDBED, LAKE,
+        FOREMAN, REED, RESTORED,
     ] {
         assert!(!event(&c, flag), "unexpected {flag} on retreat");
     }
@@ -215,8 +307,19 @@ fn boundary_works_unseen_legacy_escape() -> Result<()> {
 #[ignore = "requires Basin and isolated event saves"]
 fn boundary_works_shelter_and_intake() -> Result<()> {
     let (root, r, _) = interior_life::load();
-    let open = checkpoint(&root, &r, SHELTER, (13, 7), &[CHIEF, LINK, CLEAR])?;
+    let mut open = checkpoint(&root, &r, SHELTER, (13, 7), &[CHIEF, LINK, CLEAR])?;
+    let open = save(&mut open, &root, &r, "works-link-without-latch");
+    assert!(!event(&open, LATCH));
+    assert_eq!(
+        open.shell.shell.session().overworld().map.metatile_at(6, 4),
+        Some(10)
+    );
     let mut open = shot(open, "lift-open")?;
+    walk(&mut open, &r, (13, 4));
+    talk(&mut open, Up);
+    page(&mut open, "MnArcLinkAfterText");
+    finish(&mut open);
+    assert!(event(&open, LINK) && !event(&open, LATCH));
     enter(&mut open, &r);
 
     // These legacy players earned the passage before the broadcast existed.
@@ -259,7 +362,7 @@ fn boundary_works_shelter_and_intake() -> Result<()> {
         assert!(
             [
                 CLEAR, GUARD, WORKER, DIVERTED, RESCUE, WATCH, POWER, DRAINED, PONTOON, EVAC,
-                FOREMAN
+                WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN
             ]
             .iter()
             .all(|f| !event(&c, f))
@@ -295,7 +398,7 @@ fn boundary_works_shelter_and_intake() -> Result<()> {
     travel(&mut c, Up, INTAKE, (4, 19));
     assert!(event(&c, DRIVE) && event(&c, REED));
     assert!(
-        [CLEAR, GUARD, FOREMAN, OUTLET, BYPASS, RESTORED]
+        [CLEAR, GUARD, WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN, OUTLET, BYPASS, RESTORED]
             .iter()
             .all(|f| !event(&c, f))
     );
@@ -326,6 +429,11 @@ fn battle(
         matches!(&battle.kind, RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == id)
     );
     let levels: Vec<_> = battle.enemy_party.iter().map(|p| p.level).collect();
+    if won == KEEPER {
+        assert_eq!(levels, [37, 38]);
+        assert_eq!(battle.enemy_party[0].species.id, "TRAPNACK");
+        assert_eq!(battle.enemy_party[1].species.id, "DEEPULSE");
+    }
     assert!(!event(&c, won));
     c = shot(c, label)?;
     let first_turn = c.shell.deterministic_battle_actions.len();
@@ -413,6 +521,43 @@ fn lead(c: &mut VisibleShellController, species: &str) -> Result<()> {
     Ok(())
 }
 
+fn open_paddle_rack(
+    mut c: VisibleShellController,
+    root: &AssetRoot,
+    r: &CrystalRuntime,
+) -> Result<VisibleShellController> {
+    c = save(&mut c, root, r, "works-hale");
+    assert!(event(&c, CHIEF) && event(&c, LATCH) && !event(&c, LINK));
+    walk(&mut c, r, (12, 4));
+    talk(&mut c, Up);
+    page(&mut c, "MnCedarHintText");
+    finish(&mut c);
+    sealed(&mut c, r);
+    press(&mut c, A);
+    page(&mut c, "MnCedarPullText");
+    c = shot(c, "cedar-latch")?;
+    choice(&mut c, false);
+    finish(&mut c);
+    c = save(&mut c, root, r, "works-leave-paddles");
+    assert!(event(&c, LATCH) && !event(&c, LINK));
+    sealed(&mut c, r);
+    press(&mut c, A);
+    choice(&mut c, true);
+    page(&mut c, "MnCedarOpenedText");
+    assert!(event(&c, LINK) && !event(&c, GUARD));
+    finish(&mut c);
+    press(&mut c, A);
+    page(&mut c, "MnCedarStepsText");
+    finish(&mut c);
+    c = save(&mut c, root, r, "works-open-paddles");
+    at(&mut c, SHELTER, (13, 7));
+    assert_eq!(
+        c.shell.shell.session().overworld().map.metatile_at(6, 4),
+        Some(10)
+    );
+    shot(c, "cedar-stairs")
+}
+
 fn service_lift(
     mut c: VisibleShellController,
     root: &AssetRoot,
@@ -482,6 +627,151 @@ fn service_lift(
     Ok(c)
 }
 
+fn raise_floats(
+    mut c: VisibleShellController,
+    root: &AssetRoot,
+    r: &CrystalRuntime,
+    order: [&str; 2],
+) -> Result<VisibleShellController> {
+    let route = if order[0] == WEST {
+        "west-first"
+    } else {
+        "east-first"
+    };
+    assert!(path(&mut c, r, (25, 3)).is_none());
+    for (index, flag) in order.into_iter().enumerate() {
+        // The tunnels cross. Each end at the Falls is on the opposite
+        // bank, but the short stair returns to the original gauge.
+        let (entry, exit, landing, control, stair, gauge, side) = match flag {
+            WEST => (3, 5, 47, 35, 39, 17, "West"),
+            EAST => (47, 45, 3, 13, 9, 33, "East"),
+            _ => unreachable!("unknown float"),
+        };
+        assert!(path(&mut c, r, (gauge, 15)).is_none());
+        walk(&mut c, r, (entry, 4));
+        travel(&mut c, Up, NARROWS, (entry, 38));
+        assert!(path(&mut c, r, (landing, 38)).is_none());
+        if flag == WEST && index == 1 {
+            // Optional supplies are off the main rescue route.
+            walk(&mut c, r, (3, 20));
+            let item = &r.data().items["HYPER_POTION"];
+            let before = c.shell.shell.session().state().bag.quantity(item);
+            for _ in 0..2 {
+                talk(&mut c, Up);
+                finish(&mut c);
+                assert!(event(&c, KIT));
+                assert_eq!(c.shell.shell.session().state().bag.quantity(item), before + 1);
+            }
+        }
+        walk(&mut c, r, (exit, 4));
+        if index == 0 {
+            c = shot(c, &format!("narrows-{route}"))?;
+        }
+        travel(&mut c, Up, FALLS, (landing, 38));
+        assert!(path(&mut c, r, (stair, 5)).is_none());
+        walk(&mut c, r, (control, 12));
+        talk(&mut c, Up);
+        page(&mut c, &format!("MnBasin{side}Text"));
+        choice(&mut c, false);
+        finish(&mut c);
+        assert!(!event(&c, flag) && path(&mut c, r, (stair, 5)).is_none());
+        talk(&mut c, Up);
+        choice(&mut c, true);
+        page(&mut c, &format!("MnBasin{side}DoneText"));
+        finish(&mut c);
+        c = save(&mut c, root, r, &format!("works-{route}-{index}"));
+        assert!(event(&c, flag) && !event(&c, KEEPER));
+        c = shot(c, &format!("falls-{route}-{index}"))?;
+        walk(&mut c, r, (stair, 6));
+        travel(&mut c, Up, FORK, (gauge, 16));
+        assert!(path(&mut c, r, (gauge, 15)).is_some());
+        assert_eq!(path(&mut c, r, (25, 3)).is_some(), index == 1);
+    }
+    assert!(event(&c, WEST) && event(&c, EAST));
+    Ok(c)
+}
+
+#[test]
+#[ignore = "requires Basin and isolated event saves"]
+fn boundary_works_reverse_floats_and_old_foreman() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let mut flags = vec![
+        CLEAR, CHIEF, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH, ISOLATED, POWER,
+        DRAINED, PONTOON, EVAC,
+    ];
+    let mut c = checkpoint(&root, &r, TURBINE, (3, 10), &flags)?;
+    travel(&mut c, Up, FORK, (25, 38));
+    c = raise_floats(c, &root, &r, [EAST, WEST])?;
+    for (gauge, stair) in [(17, 39), (33, 9)] {
+        walk(&mut c, &r, (gauge, 16));
+        travel(&mut c, Up, FALLS, (stair, 6));
+        travel(&mut c, Up, FORK, (gauge, 16));
+    }
+    walk(&mut c, &r, (25, 4));
+    travel(&mut c, Up, LOCKS, (25, 38));
+    assert!(event(&c, KIT) && !event(&c, KEEPER) && !event(&c, FOREMAN));
+
+    // A save after Rusk but before the Intake scene already earned passage.
+    flags.push(FOREMAN);
+    let mut old = checkpoint(&root, &r, TURBINE, (21, 9), &flags)?;
+    old = save(&mut old, &root, &r, "works-old-foreman");
+    walk(&mut old, &r, (25, 4));
+    travel(&mut old, Up, INTAKE, (4, 19));
+    assert!(event(&old, FOREMAN));
+    for flag in [LATCH, WEST, EAST, KEEPER, REEDBED, LAKE, REED] {
+        assert!(!event(&old, flag), "legacy passage gave {flag}");
+    }
+    Ok(())
+}
+
+fn waterworks_locks(
+    mut c: VisibleShellController,
+    root: &AssetRoot,
+    r: &CrystalRuntime,
+) -> Result<VisibleShellController> {
+    walk(&mut c, r, (21, 9));
+    talk(&mut c, Up);
+    page(&mut c, "MnBasinMotorFloodedText");
+    finish(&mut c);
+    assert!(!event(&c, FOREMAN) && !event(&c, LAKE));
+    walk(&mut c, r, (3, 10));
+    travel(&mut c, Up, FORK, (25, 38));
+    c = shot(c, "fork")?;
+    c = raise_floats(c, root, r, [WEST, EAST])?;
+    assert!(!event(&c, KIT));
+    walk(&mut c, r, (25, 4));
+    c = shot(c, "fork-span")?;
+    travel(&mut c, Up, LOCKS, (25, 38));
+    walk(&mut c, r, (25, 27));
+    assert!(path(&mut c, r, (19, 8)).is_none());
+    talk(&mut c, Up);
+    page(&mut c, "MnBasinKeeperSeenText");
+    c = battle(c, r, "MN_BASIN_KEEPER", KEEPER, "vale")?;
+    c = save(&mut c, root, r, "works-keeper");
+    assert!(event(&c, KEEPER) && !event(&c, REEDBED));
+    assert!(path(&mut c, r, (35, 10)).is_none());
+    for (tile, flag, lever) in [((19, 8), REEDBED, "Reedbed"), ((35, 10), LAKE, "Lake")] {
+        walk(&mut c, r, tile);
+        talk(&mut c, Up);
+        page(&mut c, &format!("MnBasin{lever}Text"));
+        choice(&mut c, false);
+        finish(&mut c);
+        assert!(!event(&c, flag) && !event(&c, LAKE));
+        talk(&mut c, Up);
+        choice(&mut c, true);
+        page(&mut c, &format!("MnBasin{lever}DoneText"));
+        finish(&mut c);
+        c = save(&mut c, root, r, &format!("works-{lever}"));
+        assert!(event(&c, flag) && !event(&c, FOREMAN));
+        c = shot(c, &format!("locks-{lever}"))?;
+    }
+    walk(&mut c, r, (25, 38));
+    travel(&mut c, Down, FORK, (25, 4));
+    walk(&mut c, r, (25, 38));
+    travel(&mut c, Down, TURBINE, (3, 10));
+    Ok(c)
+}
+
 fn rescue(
     mut c: VisibleShellController,
     root: &AssetRoot,
@@ -539,6 +829,7 @@ fn rescue(
     for flag in [
         CLEAR,
         CHIEF,
+        LATCH,
         LINK,
         GUARD,
         WORKER,
@@ -549,6 +840,11 @@ fn rescue(
         DRAINED,
         PONTOON,
         EVAC,
+        WEST,
+        EAST,
+        KEEPER,
+        REEDBED,
+        LAKE,
         FOREMAN,
         SEEN,
         REED,
@@ -566,7 +862,7 @@ fn rescue(
 
 #[test]
 #[ignore = "requires Basin and isolated event saves"]
-fn boundary_works_five_battles_and_restoration() -> Result<()> {
+fn boundary_works_six_battles_and_restoration() -> Result<()> {
     let (root, r, _) = interior_life::load();
     let mut c = checkpoint(&root, &r, SHELTER, (8, 5), &[CLEAR])?;
     // Grass starter plus Mudnip (R3), Bristub (R5), Vanechick (R2)
@@ -596,8 +892,7 @@ fn boundary_works_five_battles_and_restoration() -> Result<()> {
     talk(&mut c, Right);
     page(&mut c, "MnBoundarySurveyChiefSeenText");
     c = battle(c, &r, "MN_LODE_CHIEF", CHIEF, "hale")?;
-    c = save(&mut c, &root, &r, "works-hale");
-    assert!(event(&c, LINK) && !event(&c, GUARD));
+    c = open_paddle_rack(c, &root, &r)?;
     walk(&mut c, &r, (4, 7));
     talk(&mut c, Left);
     finish(&mut c);
@@ -651,6 +946,7 @@ fn boundary_works_five_battles_and_restoration() -> Result<()> {
     walk(&mut c, &r, (23, 4));
     c = shot(c, "east")?;
     travel(&mut c, Up, TURBINE, (3, 20));
+    c = waterworks_locks(c, &root, &r)?;
     walk(&mut c, &r, (21, 9));
     c = shot(c, "turbine")?;
     talk(&mut c, Up);
@@ -688,6 +984,10 @@ fn boundary_works_five_battles_and_restoration() -> Result<()> {
     page(&mut c, "MnBoundarySurveyReceiverAlreadyText");
     c = shot(c, "safe")?;
     finish(&mut c);
+    walk(&mut c, &r, (3, 8));
+    talk(&mut c, Down);
+    page(&mut c, "MnCedarReopenedText");
+    boundary_waters::close_service(&mut c);
     assert_eq!(
         c.shell.shell.session().state().badges.johto,
         [true, true, true, true, true, true, true, false]
