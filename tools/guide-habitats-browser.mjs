@@ -27,12 +27,13 @@ try {
     const matched=method=>(!method.weather||method.weather==='green') &&
       (!method.time||method.time==='day') &&
       ['All journeys','After the League'].includes(method.story);
-    function find(predicate) {
+    function find(predicate,weather="green") {
       for (const view of manifest.maps) for (const section of view.sections) {
         const room=encounters.rooms[section.map];
         for (let yy=0;yy<room.height;yy++) for (let xx=0;xx<room.width;xx++) {
-          const group=room.groups[parseInt(room.rows[yy].slice(xx*2,xx*2+2),16)];
-          if (predicate(group.methods.filter(matched),view,room)) return {view,
+          const rows=weather==="snow"&&room.snowRows?room.snowRows:room.rows;
+          const group=room.groups[parseInt(rows[yy].slice(xx*2,xx*2+2),16)];
+          if (predicate(group.methods.filter(matched),view,room,group,xx,yy)) return {view,
             x:section.x+xx,y:section.y+yy,group};
         }
       }
@@ -43,7 +44,17 @@ try {
       && methods.some(m=>m.method.endsWith('Rod')&&m.entries.length));
     const empty=find((methods,view,room)=>!methods.length && view.id===grass?.view.id
       && room.groups.some(g=>g.methods.length));
-    assert.ok(grass&&cave&&water&&empty,'Missing native coverage for key habitat types');
+    const hole=find((methods,view,room,group)=>view.id==='mille-lacs'&&group.label==='Ice fishing hole'&&methods.some(m=>m.method.endsWith('Rod')&&m.entries.length),'snow');
+    const ice=find((methods,view,room,group,xx,yy)=>view.id==='mille-lacs'&&!methods.length&&
+      room.groups[parseInt(room.rows[yy].slice(xx*2,xx*2+2),16)]?.methods.some(m=>m.method==='Surf'),'snow');
+    assert.ok(grass&&cave&&water&&empty&&hole&&ice,'Missing native coverage for key habitat types, including winter');
+    const lake=manifest.maps.find(v=>v.id==='mille-lacs');
+    const iceFisherIds=Object.entries(lake.actors.day.sources).filter(([,src])=>src.script.startsWith('MN_ICE_FISHER_')).map(([id])=>id);
+    assert.ok(iceFisherIds.length>0,'No winter-only fishermen');
+    for(const id of iceFisherIds){
+      assert.ok(!lake.actors.day.sprites.some(actor=>actor.id===id),'Ice fisher in summer');
+      assert.ok(lake.actors['snow-day'].sprites.some(actor=>actor.id===id),'Missing ice fisher in winter');
+    }
     const guide=page.frameLocator('iframe[data-section=maps]');
     async function mapView(view,weather='green',time='day',tile) {
       const params=new URLSearchParams({map:view.id,weather,time,actors:'off',pins:'off'});
@@ -57,8 +68,8 @@ try {
       assert.ok((await art.getAttribute('src')).includes(expected.file));
       return art;
     }
-    for (const [id,sample] of [['grass',grass],['cave',cave],['water',water],['empty',empty]]) {
-      await mapView(sample.view,'green','day',sample);
+    for (const [id,sample] of [['grass',grass],['cave',cave],['water',water],['empty',empty],['ice-hole',hole],['ice-surface',ice]]) {
+      await mapView(sample.view,id.startsWith('ice-')?'snow':'green','day',sample);
       const rect=await guide.locator('#scene').boundingBox();
       const stage=await guide.locator('#stage').boundingBox();
       const x=rect.x+(sample.x+.5)/sample.view.width*rect.width;
@@ -69,7 +80,7 @@ try {
       const panel=guide.locator('#habit-detail:not([hidden])');
       await panel.getByRole('heading',{name:sample.group.label,exact:true}).waitFor();
       const rows=panel.locator('.habitat-table tbody tr');
-      if(id==='empty') assert.equal(await rows.count(),0);
+      if(id==='empty'||id==='ice-surface') assert.equal(await rows.count(),0);
       else {
         await rows.first().waitFor();
         const names=(await rows.allTextContents()).join(' ');
@@ -80,7 +91,11 @@ try {
         await mkdir(out,{recursive:true});await page.screenshot({path:join(out,(mobile?'mobile':'desktop')+'-water.png')});
       }
     }
-    for(const id of ['bemidji-tall-tale-trail','marais-cedar-approach']) {
+    const grove=manifest.maps.find(v=>v.id==='room-mnstillrootgrove');
+    await mapView(grove,'snow','day');
+    assert.equal(await guide.locator('#weather').isDisabled(),true);
+    assert.equal(await guide.locator('#weather option:checked').textContent(),'Always winter');
+    for(const id of ['bemidji-tall-tale-trail','bemidji-layered-fen','marais-cedar-approach']) {
       const view=manifest.maps.find(v=>v.id===id);
       assert.ok(view?.snowPreview,id+' has no winter preview');
       await mapView(view,'snow','day');
@@ -96,7 +111,7 @@ try {
       }
     }
     results.push({mobile,grass:grass.view.id,cave:cave.view.id,water:water.view.id,
-      empty:empty.view.id,weather:['bemidji-tall-tale-trail','marais-cedar-approach']});
+      empty:empty.view.id,weather:['bemidji-tall-tale-trail','bemidji-layered-fen','marais-cedar-approach']});
     await context.close();
   }
 } finally {await browser.close();}

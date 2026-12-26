@@ -96,7 +96,7 @@ function updateLinks() {
 }
 
 function imagePeriod(view) {
-  return weather==='snow' && view?.['snow-'+period]?.file ? 'snow-'+period : period;
+  return (weather==='snow'||view?.permanentWinter) && view?.['snow-'+period]?.file ? 'snow-'+period : period;
 }
 
 function terrainFile(view) {
@@ -354,9 +354,11 @@ function openView() {
     stage.focus({preventScroll:true});
   };
   period = params.get('time') === 'night' ? 'night' : 'day';
-  weather = weatherAvailable && params.get('weather')!=='green' ? 'snow' : 'green';
+  weather = map.permanentWinter || (weatherAvailable && params.get('weather')!=='green') ? 'snow' : 'green';
   byId('weather').hidden = !weatherAvailable;
   byId('weather').value = weather;
+  byId('weather').disabled=Boolean(map.permanentWinter);
+  byId('weather').options[0].text=map.permanentWinter?'Always winter':'Snow';
   habitat=null;
   habitats?.clear();
   const overview = map === atlas;

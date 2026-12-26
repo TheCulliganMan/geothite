@@ -121,9 +121,9 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
     for (const view of manifest.maps) for (const part of view.sections) {
       const room=habitats.rooms[part.map];
       if (!room || room.width!==part.width || room.height!==part.height ||
-          room.rows?.length!==room.height || !room.groups?.length || room.groups[0].methods?.length)
+          room.rows?.length!==room.height || (room.snowRows && room.snowRows.length!==room.height) || !room.groups?.length || room.groups[0].methods?.length)
         throw new Error('Invalid habitat geometry: '+part.map);
-      for (const row of room.rows) {
+      for (const row of [...room.rows,...(room.snowRows||[])]) {
         if (row.length!==room.width*2 || !/^[a-f0-9]+$/.test(row))
           throw new Error('Invalid habitat row: '+part.map);
         for(let i=0;i<row.length;i+=2) if (!room.groups[Number.parseInt(row.slice(i,i+2),16)])

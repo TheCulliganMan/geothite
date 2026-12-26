@@ -218,6 +218,7 @@ fn export_view(
         s.map.starts_with("Mn") && matches!(environment, Some("TOWN" | "ROUTE" | "FOREST"))
     });
     entry["snowPreview"] = json!(outdoor);
+    entry["permanentWinter"] = json!(sections.iter().all(|s| s.map == "MnStillrootGrove"));
     let mut samples = vec![("day", 12, green), ("night", 22, green)];
     if outdoor {
         samples.extend([("snow-day", 12, snow), ("snow-night", 22, snow)]);
@@ -945,6 +946,23 @@ pub(super) fn refresh_street_roster(c: &mut super::super::VisibleShellController
     mark_runtime_snapshot_dirty(&mut c.shell);
 }
 
+fn guide_camera(world: &mut crystal_core::world::session::OverworldSession, tile: TilePosition) {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    use crystal_core::world::{collision::sample_raw_collision, movement::MovementMode};
+    world.player.tile = tile;
+    if winter_water::seasonal_water_map(&world.map.name) {
+        // A dry camera teleported over warm water is not a walking player.
+        // Avoid triggering the native safe-thaw protection while exporting.
+        let water = sample_raw_collision(&world.map, &world.tileset, tile)
+            .is_some_and(|s| winter_water::seasonal_raw(&world.map.name, s.permission));
+        world.player.mode = if water && world.map.seasonal_water == Phase::Open {
+            MovementMode::Surf
+        } else {
+            MovementMode::Normal
+        };
+    }
+}
+
 fn frame(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
@@ -981,17 +999,36 @@ fn frame(
             .find(|&(x,y)| runtime.data().overworld_session(name, TilePosition::new(x,y),0).is_ok()))
         .with_context(|| format!("no camera anchor on {name}"))?;
     let mut fixture = field_fixture(root, runtime, name, start)?;
-    fixture
-        .shell
-        .shell
-        .session_mut()
-        .overworld_mut()
-        .player
-        .tile = at;
+    // The read-only Guide shows the accessible winter lake, after the native
+    // Surf badge unlocks ice walking. No flag is written to a player's save.
+    if crystal_core::northstar::winter_water::seasonal_water_map(name) {
+        let req = &runtime.data().field_moves.surf.badge;
+        let state = fixture.shell.shell.session_mut().state_mut();
+        let badges = if req.region.eq_ignore_ascii_case("kanto") {
+            &mut state.badges.kanto
+        } else {
+            &mut state.badges.johto
+        };
+        if let Some(badge) = badges.get_mut(req.index) { *badge = true; }
+    }
     fixture
         .shell
         .shell
         .update_clock_from_datetime(date, hour, 0, 0)?;
+    {
+        let world = fixture.shell.shell.session_mut().overworld_mut();
+        if crystal_core::northstar::winter_water::seasonal_water_map(name) {
+            let mut clock = TimeState::default();
+            clock.update_server_datetime(date, hour, 0, 0);
+            use crystal_core::northstar::winter_water::{self, Phase};
+            world.map.seasonal_water = if winter_water::snow_cover(&clock) {
+                Phase::Frozen
+            } else {
+                Phase::Open
+            };
+        }
+        guide_camera(world, at);
+    }
     if map.objects.iter().any(|actor| {
         actor.hram_y != -1 && (actor.script.starts_with("MN_NEIGHBOR_")
             || actor.script.starts_with("MN_RC_") || actor.script.starts_with("MN_W_"))
