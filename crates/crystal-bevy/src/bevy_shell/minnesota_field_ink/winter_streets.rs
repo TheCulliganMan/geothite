@@ -13,16 +13,16 @@ pub(super) enum Material {
 }
 
 const STREET: Palette = [
-    [241, 247, 252],
-    [210, 224, 236],
-    [168, 189, 211],
-    [101, 124, 154],
+    [214, 229, 240],
+    [185, 207, 224],
+    [148, 177, 202],
+    [93, 123, 151],
 ];
 const DECK: Palette = [
-    [234, 242, 248],
-    [196, 206, 214],
-    [148, 166, 180],
-    [92, 112, 136],
+    [239, 245, 248],
+    [205, 218, 226],
+    [158, 172, 184],
+    [92, 108, 130],
 ];
 const LAWN: Palette = [
     [239, 249, 255],
@@ -85,6 +85,25 @@ impl<'a> Native<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let (x, y) = (u.div_euclid(2), v.div_euclid(2));
+        // Exact native raised-granite recipe, shared by the Minnesota Johto
+        // outdoor banks. The top cap collects powder and the vertical face
+        // retains a muted, exposed granite grain. Do not classify by brown
+        // palette alone: that would also repaint doors, houses and docks.
+        let granite = [0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d,
+            0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c, 0x4c, 0x4d];
+        if self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+            .is_some_and(|art| art == granite)
+            && self.field.cell(x, y) == Some("WALL")
+            && matches!(glyph, 0x2b..=0x2d | 0x3b..=0x3d | 0x4b..=0x4d)
+        {
+            let cap = if v.rem_euclid(4) == 0 {
+                [[232, 246, 252], [205, 222, 230], [137, 157, 170], [82, 104, 125]]
+            } else {
+                [[197, 205, 204], [166, 168, 165], [126, 133, 137], [73, 91, 108]]
+            };
+            tile.palette = self.light.illuminate(cap);
+            return true;
+        }
         if self.field.cell(x, y) != Some("FLOOR") || tile.priority_from_row.is_some() {
             return false;
         }

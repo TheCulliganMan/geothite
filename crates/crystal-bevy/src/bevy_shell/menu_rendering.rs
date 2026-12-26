@@ -7281,7 +7281,7 @@ fn render_playfield(
                 }
                 // Water reflections and road markings lie below the girders.
                 if let Some(track) = &railway {
-                    track.paint(data, &mut transition_tiles, effective_time_of_day);
+                    track.paint(data, &mut transition_tiles, effective_time_of_day, snow);
                 }
                 let beacon = rendered.building_pixels.evening(&render_sources, data);
                 let harbor = minnesota_field_ink::HarborView::new(map, start_x, start_y, effective_time_of_day);

@@ -75,6 +75,42 @@ impl Surface {
         }
     }
 
+    fn winter_palette(self) -> Palette {
+        // Retain the distinct geode, board joints, grit and brick seams. A
+        // brushed road has compressed blue-grey snow; the lip is fresh powder.
+        match self {
+            Self::Limestone => [[240, 249, 253], [214, 226, 237], [178, 199, 216], [128, 157, 182]],
+            Self::Campus => [[228, 240, 249], [190, 207, 224], [198, 162, 95], [89, 95, 137]],
+            Self::Brick => [[241, 247, 251], [212, 218, 225], [163, 184, 201], [120, 147, 173]],
+            Self::Planks => [[246, 250, 252], [218, 221, 219], [178, 175, 177], [120, 121, 138]],
+            Self::Gravel => [[241, 249, 253], [216, 228, 235], [180, 200, 213], [136, 162, 183]],
+        }
+    }
+
+    fn winter_pixel(self, u: i32, v: i32, edge: i32) -> u8 {
+        if self == Self::Campus {
+            return self.pixel(u, v, edge);
+        }
+        let noise = super::landscape::variation(u.div_euclid(5), v.div_euclid(3));
+        // The irregular bank is connected across the 8px glyph boundary,
+        // with a soft compressed edge. No painted line across intersections.
+        let lip = 1 + (noise % 3) as i32;
+        if edge < lip {
+            return 0;
+        }
+        if edge == lip {
+            return if noise % 4 == 0 { 2 } else { 0 };
+        }
+        let old = self.pixel(u, v, edge);
+        match self {
+            Self::Planks if old >= 2 => old,
+            Self::Planks => if noise % 5 == 0 { 0 } else { 1 },
+            _ if old >= 1 => old.saturating_add(1).min(3),
+            _ if (u + v * 7).rem_euclid(43) == 0 => 0,
+            _ => 1,
+        }
+    }
+
     fn pixel(self, u: i32, v: i32, edge: i32) -> u8 {
         // A narrow flush border turns the corner with each street. Crossing
         // a material boundary stays level, with no shadow resembling a ledge.
@@ -153,6 +189,7 @@ pub(super) fn draw(
     [tx, ty]: [i32; 2],
     block: u16,
     light: Light,
+    snow: bool,
 ) -> bool {
     // Only full-floor groups. Ledge, signs, pond banks, roofs and thresholds
     // always retain their native collision-specific treatment.
@@ -169,8 +206,8 @@ pub(super) fn draw(
         surface(x, y - 1).is_none(),
         surface(x, y + 1).is_none(),
     ];
-    tile.palette = light.illuminate(paving.palette());
-    if paving == Surface::Campus && matches!(light, Light::Night) {
+    tile.palette = light.illuminate(if snow { paving.winter_palette() } else { paving.palette() });
+    if !snow && paving == Surface::Campus && matches!(light, Light::Night) {
         tile.palette[2] = [241, 187, 95];
     }
     for (i, index) in tile.indices.iter_mut().enumerate() {
@@ -182,7 +219,7 @@ pub(super) fn draw(
             .filter_map(|(distance, border)| border.then_some(distance))
             .min()
             .unwrap_or(16);
-        *index = paving.pixel(u, v, edge);
+        *index = if snow { paving.winter_pixel(u, v, edge) } else { paving.pixel(u, v, edge) };
     }
     true
 }

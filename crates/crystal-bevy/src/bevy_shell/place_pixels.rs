@@ -92,7 +92,7 @@ pub(super) fn paint(
         }
         spoon::paint(source, col, row, data, tiles);
         if source.map.map_name == "MnStCloud" {
-            st_cloud::paint(source, col, row, data, tiles);
+            st_cloud::paint(source, col, row, data, tiles, ground_snow);
         } else if source.map.map_name == "MnDuluth" {
             duluth::paint(source, col, row, data, tiles, ground_snow);
         }
@@ -136,7 +136,12 @@ pub(super) fn paint(
                 return;
             }
             let palette = cave.map_or_else(
-                || print.inks.map(|color| pigment(color, time)),
+                || {
+                    let inks = if ground_snow {
+                        minnesota_places::winter_vegetation_inks(&print).unwrap_or(print.inks)
+                    } else { print.inks };
+                    inks.map(|color| pigment(color, time))
+                },
                 cave_pixels::Style::floor_inks,
             );
             for (dy, strip) in print.art.chunks_exact(8).enumerate() {

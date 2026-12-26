@@ -8,7 +8,7 @@ use super::{
 
 pub(super) const POWDER: Color = [236, 247, 254];
 pub(super) const BANK: Color = [181, 210, 233];
-const PACKED: Color = [208, 225, 237];
+const PACKED: Color = [209, 226, 238];
 pub(super) const ROCK: Palette = [POWDER, [154, 164, 185], [109, 123, 154], [62, 73, 103]];
 pub(super) const WATER: Palette = [
     [137, 209, 231],
