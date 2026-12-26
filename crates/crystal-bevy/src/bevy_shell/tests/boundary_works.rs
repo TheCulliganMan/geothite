@@ -679,6 +679,79 @@ fn open_paddle_rack(
     shot(c, "cedar-stairs")
 }
 
+#[test]
+#[ignore = "requires Basin and isolated event saves"]
+fn boundary_works_signs_and_cut_checkpoint() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let base = [CLEAR, CHIEF, LINK];
+    // The directory is next to the actual arrival aisle. Approaching
+    // from the east, rather than below the sign, still reads its face.
+    for (progress, label) in [
+        (vec![], "MnBasinFreightPlanText"),
+        (vec![GUARD, WORKER, DIVERTED], "MnBasinNetReadyText"),
+        (
+            vec![GUARD, WORKER, DIVERTED, RESCUE],
+            "MnBasinReservoirReadyText",
+        ),
+    ] {
+        let flags = base.into_iter().chain(progress).collect::<Vec<_>>();
+        let mut c = checkpoint(&root, &r, LANDING, (40, 67), &flags)?;
+        talk(&mut c, Left);
+        page(&mut c, label);
+        finish(&mut c);
+        for flag in [GUARD, WORKER, DIVERTED, RESCUE, WATCH, FOREMAN] {
+            assert_eq!(event(&c, flag), flags.contains(&flag));
+        }
+    }
+    // The dam's WEST sign is placed at the east-facing side of the deck.
+    // It must be readable even though its bottom-left face has no path.
+    let flags = [CLEAR, CHIEF, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH];
+    let mut c = checkpoint(&root, &r, RESERVOIR, (8, 29), &flags)?;
+    talk(&mut c, Left);
+    page(&mut c, "MnBasinSwitchOrderText");
+    finish(&mut c);
+    assert!(!event(&c, ISOLATED) && !event(&c, POWER));
+    walk(&mut c, &r, (32, 36));
+    talk(&mut c, Up);
+    page(&mut c, "MnBasinCutText");
+    finish(&mut c);
+    assert!(event(&c, ISOLATED) && !event(&c, POWER));
+    // Reading a completed switch twice is safe. Starting the WEST line
+    // before cutting EAST still trips the relay in the main fixture.
+    talk(&mut c, Up);
+    page(&mut c, "MnBasinAlreadyCutText");
+    finish(&mut c);
+    assert!(event(&c, ISOLATED) && !event(&c, POWER));
+    walk(&mut c, &r, (9, 26));
+    talk(&mut c, Up);
+    page(&mut c, "MnBasinStartText");
+    finish(&mut c);
+    assert!(event(&c, POWER) && !event(&c, DRAINED));
+
+    // Either branch remains the same maze, but the map at the fork can
+    // tell the player where work remains on a return to this location.
+    for (progress, label) in [
+        (vec![], "MnBasinForkPlanText"),
+        (vec![WEST], "MnBasinEastNoticeText"),
+        (vec![EAST], "MnBasinWestNoticeText"),
+        (vec![WEST, EAST], "MnBasinBothFloatsText"),
+    ] {
+        let flags = flags
+            .into_iter()
+            .chain([ISOLATED, POWER, DRAINED, PONTOON, EVAC])
+            .chain(progress)
+            .collect::<Vec<_>>();
+        let mut c = checkpoint(&root, &r, CROSSING, (49, 69), &flags)?;
+        talk(&mut c, Right);
+        page(&mut c, label);
+        finish(&mut c);
+        assert_eq!(event(&c, WEST), flags.contains(&WEST));
+        assert_eq!(event(&c, EAST), flags.contains(&EAST));
+        assert!(!event(&c, KEEPER));
+    }
+    Ok(())
+}
+
 fn reservoir(
     mut c: VisibleShellController,
     root: &AssetRoot,

@@ -22,7 +22,7 @@ pub(super) fn draw(ch: u8) -> Option<Block> {
     })
 }
 
-pub(super) fn notice() -> Block {
+pub(super) fn notice(label: &str) -> Block {
     let mut b = Block::solid(1, 3);
     for x in [4, 24] {
         b.fill(x, 4, 4, 26, 2);
@@ -31,10 +31,13 @@ pub(super) fn notice() -> Block {
     b.rim(0, 2, 32, 23, 2);
     b.ink[5..7].fill(2);
     b.ink[9..11].fill(2);
-    b.fill(8, 8, 16, 14, 0);
-    for (y, width) in [(10, 9), (13, 12), (16, 11), (19, 6)] {
-        b.fill(10, y, width, 1, 2);
-    }
+    // A standard yellow operating sign, rather than a tiny paper scrap.
+    // The heading identifies the destination even without the dialogue.
+    b.fill(3, 6, 26, 12, 3);
+    b.ink[4..8].fill(2);
+    b.word(16 - 2 * label.len(), 9, label, 0);
+    b.fill(4, 19, 24, 2, 0);
+    b.fill(8, 22, 16, 3, 2);
     b
 }
 

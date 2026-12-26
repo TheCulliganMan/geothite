@@ -32,7 +32,6 @@ fn change(x: u8, y: u8, tile: &str) -> Value {
 
 pub(super) fn install(s: &mut Scripts) {
     for name in [
-        "ForkPlan",
         "WestNotice",
         "EastNotice",
         "Diagram",
@@ -46,10 +45,25 @@ pub(super) fn install(s: &mut Scripts) {
         "LakeSafe",
         "School",
         "Silt",
+        "BothFloats",
+        "ReturnIntake",
+        "WorksSafe",
     ] {
         let label = format!("MnBasin{name}");
         put(s, &label, [op("jumptext", &[&format!("{label}Text")])]);
     }
+    let mut plan = when("EVENT_MN_SURVEY_RESTORED", "MnBasinWorksSafe").to_vec();
+    plan.extend(past("MnBasinReturnIntake"));
+    plan.extend(when(LAKE, "MnBasinLakeSafe"));
+    plan.extend(when(REEDBED, "MnBasinReedsFull"));
+    plan.extend(when(KEEPER, "MnBasinDiagram"));
+    plan.extend(when(WEST, "MnBasinCheckEast"));
+    plan.extend(when(EAST, "MnBasinWestNotice"));
+    plan.push(op("jumptext", &["MnBasinForkPlanText"]));
+    put(s, "MnBasinForkPlan", plan);
+    let mut check_east = when(EAST, "MnBasinBothFloats").to_vec();
+    check_east.push(op("sjump", &["MnBasinEastNotice"]));
+    put(s, "MnBasinCheckEast", check_east);
     for (side, flag) in [("West", WEST), ("East", EAST)] {
         let full = format!("MnBasin{side}High");
         let mut check = past("MnBasinAllHigh");
@@ -59,7 +73,7 @@ pub(super) fn install(s: &mut Scripts) {
     }
 
     let mut note = past(QUIET);
-    note.extend(when(KEEPER, QUIET));
+    note.extend(when(KEEPER, "MnBasinDiagram"));
     note.push(op("jumptext", &["MnBasinKeeperNoteText"]));
     put(s, "MnBasinKeeperNote", note);
     let mut silt = past(QUIET);

@@ -3,7 +3,7 @@
 //! to a traveller arriving on the old side of the intake.
 use serde_json::Value;
 
-use super::{EVAC, Scripts, WATCH, ask, bypass, op, put, unless, when};
+use super::{EVAC, Scripts, WATCH, ask, bypass, directory, op, put, unless, when};
 
 const ISOLATED: &str = "EVENT_MN_BASIN_ISOLATED";
 const POWER: &str = "EVENT_MN_BASIN_POWER";
@@ -43,19 +43,52 @@ fn lights() -> [Value; 2] {
 pub(super) fn install(s: &mut Scripts) {
     restore(s);
     breakers(s);
-    for id in ["Powered", "Dry", "Afloat", "PilotSafe", "DrainCold"] {
+    for id in [
+        "Powered",
+        "Dry",
+        "Afloat",
+        "PilotSafe",
+        "DrainCold",
+        "WinchFlooded",
+        "PilotWaiting",
+        "SwitchLocked",
+        "AlreadyCut",
+    ] {
         put(
             s,
             &format!("MnBasin{id}"),
             [op("jumptext", &[&format!("MnBasin{id}Text")])],
         );
     }
-    for (name, needed, flag, repeat, done, changes) in [
+    directory(
+        s,
+        "MnBasinReservoirPlan",
+        "MnBasinReservoirPlanText",
+        &[
+            ("EVENT_MN_SURVEY_RESTORED", "MnBasinWorksSafeText"),
+            (EVAC, "MnBasinPilotSafeText"),
+            (PONTOON, "MnBasinAfloatText"),
+            (DRAINED, "MnBasinDryText"),
+            (POWER, "MnBasinPoweredText"),
+            (ISOLATED, "MnBasinAlreadyCutText"),
+            (WATCH, "MnBasinSwitchOrderText"),
+        ],
+    );
+    // The named signs around the dam repeat the same current work order.
+    for label in [
+        "MnBasinSwitchNotice",
+        "MnBasinDamNotice",
+        "MnBasinDockNotice",
+    ] {
+        put(s, label, [op("sjump", &["MnBasinReservoirPlan"])]);
+    }
+    for (name, needed, flag, repeat, blocked, done, changes) in [
         (
             "Drain",
             POWER,
             DRAINED,
             "MnBasinDry",
+            "MnBasinDrainCold",
             "MnBasinDrainedText",
             lower(),
         ),
@@ -64,13 +97,14 @@ pub(super) fn install(s: &mut Scripts) {
             DRAINED,
             PONTOON,
             "MnBasinAfloat",
+            "MnBasinWinchFlooded",
             "MnBasinFloatedText",
             bridge(),
         ),
     ] {
         let mut steps = bypass(repeat);
         steps.extend(when(flag, repeat));
-        steps.extend(unless(needed, "MnBasinDrainCold"));
+        steps.extend(unless(needed, blocked));
         steps.extend(ask(&format!("MnBasin{name}Text")));
         steps.extend(changes);
         steps.extend([
@@ -83,7 +117,7 @@ pub(super) fn install(s: &mut Scripts) {
     let mut pilot = vec![op("faceplayer", &[])];
     pilot.extend(bypass("MnBasinPilotSafe"));
     pilot.extend(when(EVAC, "MnBasinPilotSafe"));
-    pilot.extend(unless(PONTOON, "MnBasinIdle"));
+    pilot.extend(unless(PONTOON, "MnBasinPilotWaiting"));
     pilot.extend([
         op("setevent", &[EVAC]),
         block(78, 2, "5"),
@@ -121,9 +155,11 @@ fn restore(s: &mut Scripts) {
 fn breakers(s: &mut Scripts) {
     let mut cut = bypass("MnBasinPowered");
     cut.extend(when(POWER, "MnBasinPowered"));
-    cut.extend(unless(WATCH, "MnBasinIdle"));
+    cut.extend(unless(WATCH, "MnBasinSwitchLocked"));
     let mut start = cut.clone();
-    cut.extend(when(ISOLATED, "MnBasinTrip"));
+    // A second A press at CUT just reads the existing state. Only
+    // trying to START before CUT faults the relay.
+    cut.extend(when(ISOLATED, "MnBasinAlreadyCut"));
     cut.extend([
         op("setevent", &[ISOLATED]),
         block(32, 34, "2"),

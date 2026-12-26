@@ -434,15 +434,20 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
                     "MnCedarKit" => "First aid",
                     "MN_BOUNDARY_SURVEY_RECEIVER" => "Radio",
                     "MnBasinValve" => "Sluice valve",
+                    "MnBasinFreightPlan" if event.y > 60 => "Landing entry plan",
                     "MnBasinFreightPlan" => "Freight plan",
                     "MnBasinCrates" => "Cargo crates",
                     "MnBasinWestGate" => "West gate",
                     // The two interlocks covering stairheads already have exit pins.
                     "MnBasinInterlock" if !room.events.warps.iter().any(|warp| {
-                        warp.y == event.y && warp.x / 2 == event.x / 2
+                        warp.y / 2 == event.y / 2 && warp.x / 2 == event.x / 2
                     }) => "Interlock",
-                    "MnBasinCut" => "Isolation switch",
-                    "MnBasinStart" => "Power switch",
+                    "MnBasinReservoirPlan" => "Reservoir entry plan",
+                    "MnBasinSwitchNotice" => "Switch bay notice",
+                    "MnBasinDamNotice" => "Dam notice",
+                    "MnBasinDockNotice" => "Dock notice",
+                    "MnBasinCut" => "East isolation (E CUT)",
+                    "MnBasinStart" => "West start (W START)",
                     "MnBasinDrain" => "Reservoir drain",
                     "MnBasinWinch" => "Pontoon winch",
                     "MnBasinForkPlan" => "Channel plan",

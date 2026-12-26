@@ -111,15 +111,16 @@ fn install_level(
     events.extend(room.warps);
     events.extend([op("def_coord_events", &[]), op("def_bg_events", &[])]);
     for &(x, y, script) in room.panels {
-        let facing = if matches!(script, "MnBasinWestGate" | "MnBasinKeeperNote") {
-            "BGEVENT_READ"
-        } else {
-            "BGEVENT_UP"
-        };
-        events.push(op(
-            "bg_event",
-            &[&x.to_string(), &y.to_string(), facing, script],
-        ));
+        // Signs and machines occupy a full 2x2 metatile. Both listed
+        // bottom quadrants and both upper quadrants can be inspected
+        // from any accessible side. This does not change collision or
+        // prerequisites; it eliminates the hidden facing/pixel puzzle.
+        for face_y in [y, y - 1] {
+            events.push(op(
+                "bg_event",
+                &[&x.to_string(), &face_y.to_string(), "BGEVENT_READ", script],
+            ));
+        }
     }
     events.push(op("def_object_events", &[]));
     let mut cast = Vec::new();
