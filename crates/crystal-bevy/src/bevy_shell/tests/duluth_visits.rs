@@ -10,8 +10,18 @@ use crystal_core::world::movement::MovementMode;
 use super::super::badge_trails;
 use super::{
     CrystalRuntime, Point, VisibleShellController, at, fixture_at_tile,
-    mark_runtime_snapshot_dirty, talk, walk,
+    mark_runtime_snapshot_dirty, talk, walk_with_encounters,
 };
+
+fn walk(c: &mut VisibleShellController, r: &CrystalRuntime, target: Point) {
+    walk_with_encounters(c, r, target, |c| {
+        let b = c.snapshot().expect("native encounter").battle.expect("battle");
+        let mon = &b.enemy_pokemon.species;
+        assert!(mon.type1 == "GHOST" || mon.type2 == "GHOST");
+        println!("Encounter while exploring: {}", mon.id);
+        super::super::rochester::flee(c);
+    });
+}
 
 fn cross(
     c: &mut VisibleShellController,
@@ -281,8 +291,8 @@ fn duluth_manor_native_ghost_encounters_and_continue_repair() {
         assert!(encounter.zone_at(q.0, q.1).is_some());
         assert!(encounter.zone_at(12, 18).is_none());
         let mut found = false;
-        for i in 0..512 {
-            let button = if i % 2 == 0 {
+        for _ in 0..512 {
+            let button = if at(&mut c) == p {
                 GameButton::Right
             } else {
                 GameButton::Left
