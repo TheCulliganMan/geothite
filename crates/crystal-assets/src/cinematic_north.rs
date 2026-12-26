@@ -1,0 +1,858 @@
+use std::collections::{BTreeMap, BTreeSet};
+
+use anyhow::{Context, Result, ensure};
+use crystal_core::map::{MapScene, MapScriptSectionCommand};
+use serde_json::Value;
+
+use crate::grand_marais_modpack::authoring::{command as c, text};
+use crate::minnesota_talk::street_homes::resident;
+use crate::runtime_script_authoring::refresh_event_section;
+use crate::{GameDataSet, MapModule};
+
+const CRISIS: &str = "EVENT_MN_N2_BRAINERD_CRISIS";
+const EXPEDITION: &str = "EVENT_MN_N2_NORTH_EXPEDITION";
+const LEECH: &str = "EVENT_MN_N2_LEECH_HANDOFF";
+const REQUEST: &str = "EVENT_MN_N2_ITASCA_REQUEST";
+const WITNESS: &str = "EVENT_MN_N2_ITASCA_WITNESSED";
+const CALL: &str = "EVENT_MN_N2_DULUTH_WITNESS_CALL";
+const RAIL: &str = "EVENT_MN_N2_RAIL_WARNING";
+const NELL: &str = "EVENT_MN_N2_NELL_WARNING";
+const CREW: &str = "EVENT_MN_N2_MINE_CREW";
+const RAPIDS: &str = "EVENT_MN_N2_RAPIDS_ARRIVAL";
+const REPORT: &str = "EVENT_MN_HEADWATERS_REPORT";
+const READING: &str = "EVENT_MN_HEADWATERS_READING";
+const PROOF: &str = "EVENT_MN_SURVEY_PROVEN";
+const STOPPED: &str = "EVENT_MN_DRILL_STOPPED";
+const METER: &str = "EVENT_MN_MINE_INSTRUMENT_RECOVERED";
+const DEPOT: &str = "EVENT_MN_DEPOT_CLEARED";
+const RELEASED: &str = "EVENT_MN_REED_WORKER_RELEASED";
+const LAKE: &str = "ENGINE_MINERALBADGE";
+const PINE: &str = "ENGINE_GLACIERBADGE";
+const DONE: &str = "MnN2NorthEnd";
+
+fn put(m: &mut MapModule, key: &str, rows: Vec<Value>) {
+    m.scripts.insert(key.into(), Value::Array(rows));
+}
+fn guard(flag: &str, yes: bool, target: &str) -> [Value; 2] {
+    [
+        c(
+            if flag.starts_with("ENGINE_") {
+                "checkflag"
+            } else {
+                "checkevent"
+            },
+            &[flag],
+        ),
+        c(if yes { "iftrue" } else { "iffalse" }, &[target]),
+    ]
+}
+fn say(m: &mut MapModule, label: &str, lines: &[&str]) -> Vec<Value> {
+    text(m, label, lines);
+    vec![
+        c("opentext", &[]),
+        c("writetext", &[label]),
+        c("waitbutton", &[]),
+        c("closetext", &[]),
+    ]
+}
+fn legacy(m: &mut MapModule, label: &str, replacement: Vec<Value>) -> Result<()> {
+    let original = m.scripts.get(label).context(label)?.clone();
+    m.scripts.insert(format!("MnN2NorthOld{label}"), original);
+    put(m, label, replacement);
+    Ok(())
+}
+fn end() -> Value {
+    c("end", &[])
+}
+
+// Determine actual clear stage tiles from the final materialized geometry.
+// No placements are hardcoded against the pre-expansion city grid.
+fn clear_tiles(d: &GameDataSet, m: &MapModule) -> Vec<(u16, u16)> {
+    let w = m.attributes.width * 2;
+    let h = m.attributes.height * 2;
+    let Some(set) = d.tilesets.get(&m.attributes.tileset_name) else {
+        return vec![];
+    };
+    let mut free = Vec::new();
+    for y in 1..h.saturating_sub(1) {
+        for x in 1..w.saturating_sub(1) {
+            let Some(block) = m
+                .blocks
+                .get(usize::from(y / 2) * usize::from(m.attributes.width) + usize::from(x / 2))
+            else {
+                continue;
+            };
+            if !set
+                .collision
+                .get(&format!("{block:02x}"))
+                .and_then(|q| q.get(usize::from(y % 2 * 2 + x % 2)))
+                .is_some_and(|v| v == "FLOOR")
+            {
+                continue;
+            }
+            if m.objects
+                .iter()
+                .any(|o| o.x.abs_diff(x) <= o.move_range_x && o.y.abs_diff(y) <= o.move_range_y)
+                || m.events.warps.iter().any(|o| o.x == x && o.y == y)
+                || m.events.coord_events.iter().any(|o| o.x == x && o.y == y)
+                || m.events.bg_events.iter().any(|o| o.x == x && o.y == y)
+            {
+                continue;
+            }
+            free.push((x, y));
+        }
+    }
+    free
+}
+
+fn scene_section(d: &mut GameDataSet, m: &mut MapModule, label: &str) -> Result<()> {
+    let scenes = m
+        .map_script_section_commands
+        .iter_mut()
+        .filter(|v| v.command == "scene_script")
+        .collect::<Vec<_>>();
+    if scenes.is_empty() {
+        let id = "SCENE_MN_N2_NORTH_ENTRY";
+        d.story_event_script_constants
+            .maps
+            .entry(m.id.clone())
+            .or_default()
+            .insert(id.into(), 0);
+        let at = m
+            .map_script_section_commands
+            .iter()
+            .position(|v| v.command == "def_scene_scripts")
+            .context("scene table")?
+            + 1;
+        m.map_script_section_commands.insert(
+            at,
+            MapScriptSectionCommand {
+                command: "scene_script".into(),
+                args: vec![label.into(), id.into()],
+                command_index: at,
+            },
+        );
+        m.scenes.scenes.push(MapScene {
+            scene_id: id.into(),
+            script_name: Some(label.into()),
+        });
+    } else {
+        let mut wraps = Vec::new();
+        for (i, v) in scenes.into_iter().enumerate() {
+            let old = v.args[0].clone();
+            let wrapper = format!("MnN2NorthEntry{i}");
+            v.args[0] = wrapper.clone();
+            if let Some(s) = m.scenes.scenes.iter_mut().find(|s| s.scene_id == v.args[1]) {
+                s.script_name = Some(wrapper.clone());
+            }
+            wraps.push((wrapper, old));
+        }
+        for (wrapper, old) in wraps {
+            put(m, &wrapper, vec![c("scall", &[label]), c("sjump", &[&old])]);
+        }
+    }
+    for (i, v) in m.map_script_section_commands.iter_mut().enumerate() {
+        v.command_index = i
+    }
+    Ok(())
+}
+fn hide_callback(m: &mut MapModule, actors: &[String]) -> Result<()> {
+    let mut rows = actors
+        .iter()
+        .map(|a| c("disappear", &[a]))
+        .collect::<Vec<_>>();
+    rows.push(c("endcallback", &[]));
+    put(m, "MnN2NorthHideCast", rows);
+    let at = m
+        .map_script_section_commands
+        .iter()
+        .position(|v| v.command == "def_callbacks")
+        .context("callback table")?
+        + 1;
+    m.map_script_section_commands.insert(
+        at,
+        MapScriptSectionCommand {
+            command: "callback".into(),
+            args: vec!["MAPCALLBACK_OBJECTS".into(), "MnN2NorthHideCast".into()],
+            command_index: at,
+        },
+    );
+    for (i, v) in m.map_script_section_commands.iter_mut().enumerate() {
+        v.command_index = i
+    }
+    Ok(())
+}
+
+// Arrival actors enter the player's local camera from certified walkable floor.
+// 3x3 coordinate buckets make this work on foot, via Fly, and alternate entries.
+fn stage(
+    m: &mut MapModule,
+    free: &[(u16, u16)],
+    prefix: &str,
+    actor: &str,
+    body: &str,
+) -> Result<()> {
+    let (w, h) = (m.attributes.width * 2, m.attributes.height * 2);
+    let mut xs = vec![c("readvar", &["VAR_XCOORD"])];
+    let mut count = 0;
+    let floor: BTreeSet<_> = free.iter().copied().collect();
+    for x in (0..w).step_by(3) {
+        let col = format!("{prefix}X{x}");
+        xs.push(c("ifless", &[&(x + 3).to_string(), &col]));
+
+        for y in (0..h).step_by(3) {
+            let center = (x + 1, y + 1);
+            let inside = |(a, b): (u16, u16)| a >= x && a < x + 3 && b >= y && b < y + 3;
+            let mut best = None;
+            for a in center.0.saturating_sub(4)..=center.0.saturating_add(4) {
+                for b in center.1.saturating_sub(3)..=center.1.saturating_add(3) {
+                    if !floor.contains(&(a, b)) {
+                        continue;
+                    }
+                    if inside((a, b)) || a.abs_diff(center.0) > 4 || b.abs_diff(center.1) > 3 {
+                        continue;
+                    }
+                    for (dir, (dx, dy)) in [
+                        ("LEFT", (-1, 0)),
+                        ("RIGHT", (1, 0)),
+                        ("UP", (0, -1)),
+                        ("DOWN", (0, 1)),
+                    ] {
+                        let p = ((i32::from(a) + dx) as u16, (i32::from(b) + dy) as u16);
+                        if inside(p)
+                            || !floor.contains(&p)
+                            || p.0.abs_diff(center.0) > 3
+                            || p.1.abs_diff(center.1) > 2
+                        {
+                            continue;
+                        }
+                        let score = p.0.abs_diff(center.0) + p.1.abs_diff(center.1);
+                        if best.as_ref().is_none_or(|(s, _, _, _)| score < *s) {
+                            best = Some((score, a, b, dir))
+                        }
+                    }
+                }
+            }
+            let Some((_, a, b, dir)) = best else { continue };
+            let cell = format!("{col}Y{y}");
+            let movement = format!("{cell}Walk");
+
+            put(m, &movement, vec![c("step", &[dir]), c("step_end", &[])]);
+            put(
+                m,
+                &cell,
+                vec![
+                    c("disappear", &[actor]),
+                    c("moveobject", &[actor, &a.to_string(), &b.to_string()]),
+                    c("appear", &[actor]),
+                    c("applymovement", &[actor, &movement]),
+                    c("faceobject", &[actor, "PLAYER"]),
+                    c("showemote", &["EMOTE_SHOCK", actor, "15"]),
+                    c("setlasttalked", &[actor]),
+                    c("sjump", &[body]),
+                ],
+            );
+            count += 1;
+        }
+        // Gaps in the bucket table may never fall through into another row.
+        // Every missing bucket must explicitly return without earning a flag.
+        let mut exact = vec![c("readvar", &["VAR_YCOORD"])];
+        for y in (0..h).step_by(3) {
+            let cell = format!("{col}Y{y}");
+            exact.push(c(
+                "ifless",
+                &[
+                    &(y + 3).to_string(),
+                    if m.scripts.contains_key(&cell) {
+                        &cell
+                    } else {
+                        DONE
+                    },
+                ],
+            ));
+        }
+        exact.push(c("sjump", &[DONE]));
+        put(m, &col, exact);
+    }
+    ensure!(count > 0, "no clear stage in {}", m.id);
+    xs.push(c("sjump", &[DONE]));
+    put(m, prefix, xs);
+    Ok(())
+}
+
+fn cast(
+    m: &mut MapModule,
+    free: &[(u16, u16)],
+    id: &str,
+    sprite: &str,
+    actors: &mut Vec<String>,
+) -> Result<()> {
+    let (x, y) = *free.first().context("safe concealed actor anchor")?;
+    ensure!(m.objects.len() < 255, "cast exceeds map capacity {}", m.id);
+    let (obj, _) = resident(id, sprite, (x, y), "DOWN");
+    m.objects.push(obj);
+    put(m, id, vec![end()]);
+    actors.push(id.into());
+    Ok(())
+}
+
+// Each scene receives an independently saved receipt. The gameplay reward
+// flags are changed on the witnessed handoff, not from visiting a map.
+fn beat(
+    m: &mut MapModule,
+    free: &[(u16, u16)],
+    name: &str,
+    actor: &str,
+    guards: &[(&str, bool)],
+    lines: &[&str],
+    set: &[&str],
+    next: Option<&str>,
+) -> Result<()> {
+    let body = format!("{name}Body");
+    let stage_id = format!("{name}Stage");
+    let mut start = Vec::new();
+    for &(flag, yes) in guards {
+        start.extend(guard(flag, yes, DONE));
+    }
+    start.push(c("sjump", &[&stage_id]));
+    put(m, name, start);
+    stage(m, free, &stage_id, actor, &body)?;
+    let mut rows = say(m, &format!("{name}Text"), lines);
+    rows.push(c("disappear", &[actor]));
+    for f in set {
+        rows.push(c("setevent", &[f]));
+    }
+    rows.push(if let Some(n) = next {
+        c("sjump", &[n])
+    } else {
+        end()
+    });
+    put(m, &body, rows);
+    Ok(())
+}
+impl GameDataSet {
+    pub fn materialize_cinematic_north(
+        &mut self,
+        _files: &mut BTreeMap<String, Vec<u8>>,
+    ) -> Result<()> {
+        if self
+            .story_event_script_constants
+            .global
+            .contains_key(CRISIS)
+        {
+            return Ok(());
+        }
+        let k = &mut self.story_event_script_constants;
+        let last = k
+            .global
+            .iter()
+            .chain(k.maps.values().flatten())
+            .filter(|(n, _)| n.starts_with("EVENT_"))
+            .map(|(_, v)| *v)
+            .max()
+            .context("story event allocation")?;
+        for (i, f) in [
+            CRISIS, EXPEDITION, LEECH, REQUEST, WITNESS, CALL, RAIL, NELL, CREW, RAPIDS,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            ensure!(
+                k.global.insert(f.into(), last + i as i64 + 1).is_none(),
+                "duplicate {f}"
+            );
+        }
+        for id in [
+            "MnStCloud",
+            "MnBrainerd",
+            "MnLeechLake",
+            "MnBemidji",
+            "MnLakeItasca",
+            "MnBemidjiGym",
+            "MnR09C01R00",
+            "MnR09Cave1F",
+            "MnIronDrillApproach",
+            "MnIronDrillCore",
+            "MnGrandRapids",
+            "MnGrandRapidsSurveyDepot",
+        ] {
+            let mut m = self
+                .maps
+                .get(id)
+                .with_context(|| format!("missing north scene map {id}"))?
+                .clone();
+            let free = clear_tiles(self, &m);
+            let mut actors = Vec::new();
+            put(&mut m, DONE, vec![end()]);
+            let arrival = "MnN2NorthArrival";
+            let mut install_arrival = true;
+            match id {
+                "MnStCloud" => {
+                    let a = "MnN2NorthSera";
+                    cast(&mut m, &free, a, "SPRITE_POKEFAN_F", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[
+                            ("EVENT_MN_REED_STPAUL_DEFEATED", true),
+                            (RELEASED, false),
+                            (STOPPED, false),
+                            ("EVENT_MN_SURVEY_RESTORED", false),
+                        ],
+                        &[
+                            "SERA: Wait! Reed took the north road.",
+                            "He let me go, but ICE is sending a drill north.",
+                            "I radioed Brainerd. Find the ranger at the lake!",
+                        ],
+                        &[RELEASED, "EVENT_MN_SERA_RADIO_SENT"],
+                        Some("MnN2NorthCloudRestore"),
+                    )?;
+                    // The original captive and Reed must not remain on the road after release.
+                    put(
+                        &mut m,
+                        "MnN2NorthCloudRestore",
+                        vec![
+                            c("disappear", &["MN_ARC_SC_REED"]),
+                            c("disappear", &["MN_ARC_SC_SERA"]),
+                            c("moveobject", &["MN_ARC_SC_SERA", "38", "6"]),
+                            c("appear", &["MN_ARC_SC_SERA"]),
+                            end(),
+                        ],
+                    );
+                    let mut rows = m
+                        .scripts
+                        .get("MnArcSCScene")
+                        .and_then(Value::as_array)
+                        .context("St Cloud rescue")?
+                        .clone();
+                    // Retain the authored Reed confrontation as a retry if the entry has no clear stage.
+                    if let Some(i) = rows.iter().position(|r| r["command"] == "yesorno") {
+                        rows.splice(i..i + 2, [c("promptbutton", &[])]);
+                    }
+                    put(&mut m, "MnArcSCScene", rows);
+                }
+                "MnBrainerd" => {
+                    let a = "MnN2NorthRanger";
+                    cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        "MnN2NorthCrisis",
+                        a,
+                        &[
+                            ("ENGINE_STORMBADGE", true),
+                            (CRISIS, false),
+                            (LAKE, false),
+                            (REPORT, false),
+                        ],
+                        &[
+                            "RANGER: Help! Our survey boat is stranded.",
+                            "The lake fell overnight. Fish are trapped in the shallows.",
+                            "I've logged the date. Beat Sivren, then meet me again.",
+                        ],
+                        &[CRISIS, "EVENT_MN_BRAINERD_REPORT"],
+                        None,
+                    )?;
+                    beat(
+                        &mut m,
+                        &free,
+                        "MnN2NorthExpedition",
+                        a,
+                        &[
+                            (LAKE, true),
+                            (EXPEDITION, false),
+                            (PINE, false),
+                            (REPORT, false),
+                        ],
+                        &[
+                            "RANGER: You beat Sivren! The same thing happened at Leech Lake.",
+                            "Sivren went north. Find Elle on the shore. She saw the survey boat.",
+                            "Talk to me for SURF before you go.",
+                        ],
+                        &[EXPEDITION, "EVENT_MN_BRAINERD_REPORT"],
+                        None,
+                    )?;
+                    put(
+                        &mut m,
+                        arrival,
+                        vec![
+                            c("checkflag", &[LAKE]),
+                            c("iftrue", &["MnN2NorthExpedition"]),
+                            c("sjump", &["MnN2NorthCrisis"]),
+                        ],
+                    );
+                }
+                "MnLeechLake" => {
+                    let a = "MnN2NorthElle";
+                    cast(&mut m, &free, a, "SPRITE_LASS", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[(LAKE, true), (LEECH, false), (REPORT, false), (PINE, false)],
+                        &[
+                            "ELLE: Look! That LOOBIT hurt its wing.",
+                            "A big ICE truck drove past as the water fell.",
+                            "Josie went after it. Find Officer Mina in Bemidji!",
+                        ],
+                        &[LEECH],
+                        None,
+                    )?;
+                }
+                "MnBemidji" => {
+                    let a = "MnN2NorthMina";
+                    cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        "MnN2NorthRequest",
+                        a,
+                        &[
+                            (LAKE, true),
+                            (REQUEST, false),
+                            (PINE, false),
+                            (REPORT, false),
+                        ],
+                        &[
+                            "MINA: We have reports from Brainerd and Leech.",
+                            "The dates don't match ICE's story. Go to Itasca through Route 14.",
+                            "Find the keeper at the headwaters. Come back here with her reading.",
+                        ],
+                        &[REQUEST],
+                        None,
+                    )?;
+                    beat(
+                        &mut m,
+                        &free,
+                        "MnN2NorthSigned",
+                        a,
+                        &[(WITNESS, true), (REPORT, false), (PINE, false)],
+                        &[
+                            "MINA: The keeper saw the water fall before ICE's survey started!",
+                            "That proves they lied. Let me check the other witnesses.",
+                        ],
+                        &[PROOF],
+                        Some("MnSurveyWitnesses"),
+                    )?;
+                    put(
+                        &mut m,
+                        arrival,
+                        vec![
+                            c("checkevent", &[REPORT]),
+                            c("iftrue", &[DONE]),
+                            c("checkevent", &[WITNESS]),
+                            c("iftrue", &["MnN2NorthSigned"]),
+                            c("sjump", &["MnN2NorthRequest"]),
+                        ],
+                    );
+                    let mut officer = vec![c("faceplayer", &[])];
+                    officer.extend(guard(REPORT, true, "MnBemidjiReportAfter"));
+                    officer.extend(guard(PROOF, true, "MnSurveyWitnesses"));
+                    officer.extend(guard(WITNESS, true, "MnN2NorthOfficerProof"));
+                    officer.extend(guard(LAKE, false, "MnBemidjiNeedReading"));
+                    officer.push(c("setevent", &[REQUEST]));
+                    officer.push(c("jumptext", &["MnN2NorthRequestText"]));
+                    legacy(&mut m, "MN_BEMIDJI_OFFICER", officer)?;
+                    let mut proof = say(
+                        &mut m,
+                        "MnN2NorthOfficerProofText",
+                        &[
+                            "The keeper confirms it. ICE lied about the dates!",
+                            "I'll check the other witnesses and sign the report.",
+                        ],
+                    );
+                    proof.extend([c("setevent", &[PROOF]), c("sjump", &["MnSurveyWitnesses"])]);
+                    put(&mut m, "MnN2NorthOfficerProof", proof);
+                }
+                "MnLakeItasca" => {
+                    let a = "MnN2NorthKeeper";
+                    cast(&mut m, &free, a, "SPRITE_TEACHER", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[
+                            (REQUEST, true),
+                            (WITNESS, false),
+                            (REPORT, false),
+                            (PINE, false),
+                        ],
+                        &[
+                            "KEEPER: Mina sent you? Good.",
+                            "I watched the river fall before dawn. ICE's survey began at noon.",
+                            "Take my reading to Mina in Bemidji. She must sign it!",
+                        ],
+                        &[READING, WITNESS],
+                        None,
+                    )?;
+                    let mut rows = Vec::new();
+                    rows.extend(guard(REQUEST, false, "MnN2NorthOldMN_ITASCA_OBSERVER"));
+                    rows.extend(guard(REPORT, true, "MnN2NorthOldMN_ITASCA_OBSERVER"));
+                    rows.extend(guard(WITNESS, true, "MnN2NorthOldMN_ITASCA_OBSERVER"));
+                    rows.extend(say(
+                        &mut m,
+                        "MnN2NorthKeeperDirect",
+                        &[
+                            "I watched the river fall before dawn. ICE's survey began at noon.",
+                            "Bring my reading back to Mina in Bemidji.",
+                        ],
+                    ));
+                    rows.extend([c("setevent", &[READING]), c("setevent", &[WITNESS]), end()]);
+                    legacy(&mut m, "MN_ITASCA_OBSERVER", rows)?;
+                }
+                "MnBemidjiGym" => {
+                    install_arrival = false;
+                    let old = "MnN2NorthOldMnBemidjiGymLeader";
+                    let mut rows = Vec::new();
+                    rows.extend(guard("EVENT_MN_GYM_7_DEFEATED", true, old));
+                    rows.extend(guard(PINE, true, old));
+                    rows.extend(guard(LAKE, false, old));
+                    rows.extend(guard(REPORT, true, old));
+                    rows.push(c("jumptext", &["MnN2NorthNeedSignature"]));
+                    text(
+                        &mut m,
+                        "MnN2NorthNeedSignature",
+                        &[
+                            "ORLIS: Mina needs the keeper's statement first.",
+                            "Go to Itasca by Route 14, then return to Mina in town.",
+                        ],
+                    );
+                    legacy(&mut m, "MnBemidjiGymLeader", rows)?;
+                }
+                "MnR09C01R00" => {
+                    let a = "MnN2NorthRailKeeper";
+                    cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[
+                            (PINE, true),
+                            (REPORT, true),
+                            (RAIL, false),
+                            (STOPPED, false),
+                        ],
+                        &[
+                            "KEEPER: Stop! The railway ahead is unsafe.",
+                            "ICE's drill is shaking the tracks. No trains can pass.",
+                            "Find Nell at the Route 9 survey cave west of here.",
+                        ],
+                        &[RAIL],
+                        None,
+                    )?;
+                }
+                "MnR09Cave1F" => {
+                    let a = "MnN2NorthNell";
+                    cast(&mut m, &free, a, "SPRITE_POKEFAN_F", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[
+                            (PINE, true),
+                            (REPORT, true),
+                            (NELL, false),
+                            (STOPPED, false),
+                        ],
+                        &[
+                            "NELL: My crew is trapped below! The foreman won't help.",
+                            "Beat the foreman. Take the stairs to the drill.",
+                            "Please bring Finn back alive!",
+                        ],
+                        &[NELL],
+                        None,
+                    )?;
+                }
+                "MnIronDrillApproach" => {
+                    let a = "MnN2NorthWorker";
+                    cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[
+                            ("EVENT_MN_DEPOT_FOREMAN_DEFEATED", true),
+                            (CREW, false),
+                            (STOPPED, false),
+                        ],
+                        &[
+                            "WORKER: Stop the feed before touching the motor.",
+                            "Close the haulage and ventilation valves. Either order.",
+                            "Then open the sump gate and isolate the feed at the pump gallery.",
+                            "Reed is at the core. Finn is trapped behind him!",
+                        ],
+                        &[CREW],
+                        None,
+                    )?;
+                }
+                "MnIronDrillCore" => {
+                    install_arrival = false;
+                    for label in ["MnNDrillStop", "MN_NDRILL_FINN"] {
+                        let mut rows = m
+                            .scripts
+                            .get(label)
+                            .and_then(Value::as_array)
+                            .context(label)?
+                            .clone();
+                        if let Some(i) = rows.iter().position(|r| r["command"] == "yesorno") {
+                            rows.splice(i..i + 2, [c("promptbutton", &[])]);
+                        }
+                        if label == "MnNDrillStop" {
+                            rows.retain(|r| *r != c("scall", &["MnFindFinn"]));
+                        }
+                        put(&mut m, label, rows);
+                    }
+                    text(
+                        &mut m,
+                        "MnNDrillMeterQuestText",
+                        &[
+                            "FINN: Thanks! Take my meter. It recorded the drill's first pulse.",
+                            "Bring it to the Survey Depot in Grand Rapids. They can read it!",
+                        ],
+                    );
+                    text(
+                        &mut m,
+                        "MnNDrillPowerText",
+                        &["The feed is isolated. Shut down the drill!"],
+                    );
+                }
+                "MnGrandRapids" => {
+                    let a = "MnN2NorthTech";
+                    cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[(METER, true), (RAPIDS, false), (DEPOT, false)],
+                        &[
+                            "TECH: Nell told me you rescued Finn! Is that his meter?",
+                            "Come to the Survey Depot. We can read it there.",
+                        ],
+                        &[RAPIDS],
+                        None,
+                    )?;
+                }
+                "MnGrandRapidsSurveyDepot" => {
+                    let a = "MnN2NorthReader";
+                    cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
+                    let lines = [
+                        "TECH: Finn's meter recorded ICE's drill pulses.",
+                        "The pulses came from the Duluth harbor! They're loading the North Bell.",
+                        "Go to the Harbor Workshop in Duluth, by Route 10. Tell them what you saw!",
+                    ];
+                    beat(
+                        &mut m,
+                        &free,
+                        arrival,
+                        a,
+                        &[
+                            ("EVENT_MN_DEPOT_FOREMAN_DEFEATED", true),
+                            (METER, true),
+                            (DEPOT, false),
+                        ],
+                        &lines,
+                        &[DEPOT, CALL],
+                        None,
+                    )?;
+                    let mut rows = vec![c("faceplayer", &[])];
+                    rows.extend(guard(DEPOT, true, "MnGrandRapidsDepotDone"));
+                    rows.extend(guard(
+                        "EVENT_MN_DEPOT_FOREMAN_DEFEATED",
+                        false,
+                        "MnGrandRapidsDepotMissing",
+                    ));
+                    rows.extend(guard(METER, false, "MnGrandRapidsDepotMissing"));
+                    rows.extend(say(&mut m, "MnN2NorthMeterRead", &lines));
+                    rows.extend([c("setevent", &[DEPOT]), c("setevent", &[CALL]), end()]);
+                    legacy(&mut m, "MN_DEPOT_RECIPIENT", rows)?;
+                }
+                _ => unreachable!(),
+            }
+            if install_arrival {
+                hide_callback(&mut m, &actors)?;
+                scene_section(self, &mut m, arrival)?;
+            }
+            uniquify(&mut m);
+            refresh_event_section(&mut m);
+            let attrs = &m.attributes;
+            crate::insert_compiled_map_split_payloads(
+                &mut self.map_scripts,
+                &mut self.npcs,
+                id,
+                attrs
+                    .map_scripts_label
+                    .as_deref()
+                    .context("script section")?,
+                attrs.map_events_label.as_deref().context("event section")?,
+                &m,
+            )?;
+            let mut next = self
+                .assemble_map_module_from_compiled_payloads(id)
+                .with_context(|| format!("north cinematic rebuild {id}"))?;
+            next.blocks = m.blocks;
+            next.attributes = m.attributes;
+            self.maps.insert(id.into(), next);
+        }
+        Ok(())
+    }
+}
+
+/// Split script payloads are a global label table, so each room must retain
+/// its own stage/program names even after reassembling the entire dataset.
+fn uniquify(m: &mut MapModule) {
+    let rename = |s: &str| {
+        s.starts_with("MnN2North")
+            .then(|| format!("MnN2North{}{}", m.id, &s[9..]))
+    };
+    let names: Vec<_> = m
+        .scripts
+        .keys()
+        .filter_map(|k| rename(k).map(|n| (k.clone(), n)))
+        .collect();
+    let table: BTreeMap<_, _> = names.iter().cloned().collect();
+    let replace = |s: &mut String| {
+        if let Some(n) = table.get(s) {
+            *s = n.clone();
+        }
+    };
+    for (old, new) in names {
+        if let Some(rows) = m.scripts.remove(&old) {
+            m.scripts.insert(new, rows);
+        }
+    }
+    for rows in m.scripts.values_mut().filter_map(Value::as_array_mut) {
+        for row in rows {
+            if let Some(args) = row.get_mut("args").and_then(Value::as_array_mut) {
+                for arg in args {
+                    if let Some(n) = arg.as_str().and_then(|s| table.get(s)) {
+                        *arg = Value::String(n.clone());
+                    }
+                }
+            }
+        }
+    }
+    for section in &mut m.map_script_section_commands {
+        for arg in &mut section.args {
+            replace(arg);
+        }
+    }
+    for scene in &mut m.scenes.scenes {
+        if let Some(s) = &mut scene.script_name {
+            replace(s);
+        }
+    }
+    for obj in &mut m.objects {
+        replace(&mut obj.script);
+        if let Some(s) = &mut obj.object_identifier {
+            replace(s);
+        }
+    }
+}
