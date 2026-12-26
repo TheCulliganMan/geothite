@@ -482,6 +482,66 @@ fn store(data: &mut GameDataSet, p: &Plan) -> Result<()> {
     ][n - 1];
     conversation(&mut room, &shopper, lines, true)?;
     room.objects.push(resident(&shopper, sprite, at));
+    // Real read points on the new dimensional merchandise runs.
+    // Each plaque describes the actual floor's existing stock.
+    let (display, explanation): ([u16; 2], &[&str]) = [
+        (
+            [12, 8],
+            &[
+                "TRAIL KIT",
+                "REPEL works on",
+                "weaker POKEMON.",
+                "ESCAPE ROPE leaves",
+                "a cave at once.",
+            ][..],
+        ),
+        (
+            [2, 8],
+            &[
+                "FIRST AID",
+                "ANTIDOTE cures",
+                "poison. AWAKENING",
+                "wakes a sleeping",
+                "POKEMON.",
+            ][..],
+        ),
+        (
+            [6, 8],
+            &[
+                "HELD GEAR",
+                "MAGNET powers",
+                "electric moves.",
+                "MIRACLE SEED helps",
+                "grass moves.",
+            ][..],
+        ),
+        (
+            [8, 8],
+            &[
+                "NUTRITION",
+                "PROTEIN raises",
+                "ATTACK training.",
+                "IRON helps train",
+                "DEFENSE.",
+            ][..],
+        ),
+        (
+            [2, 8],
+            &[
+                "TM LISTENING BAY",
+                "THUNDERPUNCH hits",
+                "with electricity.",
+                "ICE PUNCH is good",
+                "against flyers.",
+            ][..],
+        ),
+    ][n - 1];
+    sign(
+        &mut room,
+        display,
+        &format!("MnWestDept{n}StockPlaque"),
+        explanation,
+    )?;
     publish(data, room)
 }
 fn gate(data: &mut GameDataSet, p: &Plan) -> Result<()> {
@@ -540,6 +600,41 @@ fn gate(data: &mut GameDataSet, p: &Plan) -> Result<()> {
     let tag = p.id.trim_start_matches("Mn");
     sign(&mut room, [3, 10], &format!("MnWest{tag}TrailBoard"), a)?;
     sign(&mut room, [6, 10], &format!("MnWest{tag}FieldBoard"), b)?;
+    // Interpretation belongs beside the actual local exhibit, not a
+    // generic extra quest or a second gate on the required crossing.
+    let (display, exhibit): ([u16; 2], &[&str]) = match p.id.as_str() {
+        "MnItascaGatehouse" => (
+            [4, 14],
+            &[
+                "HEADWATERS MAP",
+                "The narrow stream",
+                "at Lake Itasca",
+                "becomes the great",
+                "MISSISSIPPI!",
+            ],
+        ),
+        "MnGrandMaraisShoreGate" => (
+            [0, 8],
+            &[
+                "PORTAGE RACK",
+                "A canoe goes on",
+                "your shoulders.",
+                "Paddles and packs",
+                "go on the trail.",
+            ],
+        ),
+        _ => (
+            [6, 14],
+            &[
+                "TALL TALE DISPLAY",
+                "An enormous axe!",
+                "The story says",
+                "a giant logger",
+                "cleared the woods.",
+            ],
+        ),
+    };
+    sign(&mut room, display, &format!("MnWest{tag}Exhibit"), exhibit)?;
     publish(data, room)
 }
 
@@ -672,6 +767,21 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
             ][..]
         },
     )?;
+    if split {
+        sign(
+            &mut room,
+            [12, 6],
+            "MnR11SplitRockFogExhibit",
+            &[
+                "FOG SIGNAL",
+                "The old station",
+                "had a fog building",
+                "to guide ships",
+                "when clouds hid",
+                "the lighthouse.",
+            ],
+        )?;
+    }
     publish(data, room)?;
     let mut room = data.assemble_map_module_from_compiled_payloads(&quarters_id)?;
     warp(&mut room, [2, 2], base, &tower_constant(base, ""), 3)?;
