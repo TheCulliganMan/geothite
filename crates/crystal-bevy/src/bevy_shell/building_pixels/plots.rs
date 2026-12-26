@@ -297,7 +297,7 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         ("MnGrandMarais", (15, 27)) | ("MnR11C00R02", (51, 3)) => (1, 4, 10),
         ("MnMaraisCedarApproach", (30, 9)) => (8, 16, 8),
         ("MnMinneapolis", (25, 49)) => (5, 8, 4),
-        ("MnMinneapolis", (11, 57)) => (3, 8, 4),
+        ("MnMinneapolis", (7, 51)) => (5, 8, 4),
         ("MnMinneapolis", (25, 33)) => (3, 6, 6),
         ("MnDuluth", (75, 31) | (113, 35))
         | (

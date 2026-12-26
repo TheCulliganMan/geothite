@@ -598,7 +598,9 @@ impl GameDataSet {
         // Both parcels previously contained only solid decorative lawn/pines.
         // No existing route changes; the short new north forecourt joins the
         // river walk through its existing eastern passage.
-        for (x0, y0, w, h) in [(20, 46, 8, 6), (8, 54, 8, 4)] {
+        // Device Works occupies the west-bank lawn above the Field Club; the
+        // former southern parcel put its return on Cycle08's street.
+        for (x0, y0, w, h) in [(20, 46, 8, 6), (2, 48, 8, 4)] {
             for y in y0..y0 + h {
                 for x in x0..x0 + w {
                     let b = city.blocks[usize::from(y / 2) * 40 + usize::from(x / 2)];
@@ -614,6 +616,35 @@ impl GameDataSet {
         // Open this isolated piece as a new two-wide paved forecourt.
         for x in 10..14 {
             cell(&mut city, x, 25, 0x01);
+        }
+        // Validate both complete facade and approach extents together before
+        // allocating IDs or changing any warp. Both approach blocks must be
+        // ordinary, unoccupied paving: a cyclist should not share a new
+        // building's return pad.
+        let mut extents = std::collections::BTreeSet::new();
+        for plan in MED_ROOMS.iter() {
+            let [x, y] = plan.door;
+            let left = x.checked_sub(plan.offset).context("medical door offset")?;
+            let top = (y + 1).checked_sub(plan.depth).context("medical roof depth")?;
+            for yy in top..=y {
+                for xx in left..left + plan.frontage {
+                    let b = city.blocks[usize::from(yy / 2) * 40 + usize::from(xx / 2)];
+                    ensure!(
+                        tiles.get(&format!("{b:02x}")).is_some_and(|c| c.as_slice() == ["WALL"; 4])
+                            && !occupied(&city, xx, yy) && extents.insert((xx, yy)),
+                        "{} facade occupied ({xx},{yy})", plan.name
+                    );
+                }
+            }
+            for yy in y + 1..=y + 2 {
+                for xx in (x & !1)..=(x | 1) {
+                    let b = city.blocks[usize::from(yy / 2) * 40 + usize::from(xx / 2)];
+                    ensure!(
+                        b == 0x01 && !occupied(&city, xx, yy) && extents.insert((xx, yy)),
+                        "{} return paving occupied ({xx},{yy})", plan.name
+                    );
+                }
+            }
         }
         let constants = &mut self.story_event_script_constants;
         let mut next = constants
