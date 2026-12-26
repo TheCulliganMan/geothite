@@ -134,7 +134,7 @@ function showImage() {
   message.textContent = 'Loading ' + map.name + '…';
   message.hidden = false;
   scene.hidden = true;
-  art.alt = map.name + ' · '+weather+' cover · full ' + period + ' map, north up';
+  art.alt = map.name + (map.snowPreview ? ' · '+weather+' cover' : '') + ' · full ' + period + ' map, north up';
   art.src = file;
 }
 
