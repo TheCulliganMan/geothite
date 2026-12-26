@@ -192,6 +192,7 @@ impl CrystalRuntime {
                 }
             }
         }
+        data.materialize_champion_second_act(&mut runtime_files, &mut trainer_portraits)?;
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
             modpack,
