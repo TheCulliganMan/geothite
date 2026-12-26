@@ -3,10 +3,9 @@
 mod dungeons;
 mod trails;
 
-use super::street_homes;
 use crate::{GameDataSet, native_tile_png};
 use anyhow::{Context, Result, ensure};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 const BORDER: &str = "mn_winter_border_pines";
 const SOUTH: &str = "mn_winter_border_pines_south";
@@ -36,8 +35,6 @@ impl GameDataSet {
                 !art.contains(&6),
                 "Route 17 trail source slot already occupied"
             );
-            let start = art.len() / 16;
-            ensure!(start + 16 <= 256, "Route 17 trail block capacity");
             let bank_data = self.tilesets.get_mut(bank).context("Border Pines bank")?;
             let glyphs = files
                 .get_mut(&format!("gfx/tilesets/{bank}.2bpp"))
@@ -45,41 +42,7 @@ impl GameDataSet {
             glyphs[6 * 16..7 * 16].copy_from_slice(&donor);
             let png = native_tile_png::from_2bpp(glyphs)?;
             files.insert(format!("gfx/tilesets/{bank}.png"), png);
-            let art = files.get_mut(&key).context("Border Pines metatiles")?;
             bank_data.palette_map[6] = palette;
-            // Two-subtile gravel tread; continuous branches follow the
-            // authored junctions. A grass verge softens the silhouette
-            // while all four movement quadrants remain walkable.
-            for mask in 0u8..16 {
-                let mut drawing = [
-                    224, 225, 224, 224, 225, 224, 225, 225, 224, 225, 225, 225, 226, 225, 225, 224,
-                ];
-                for y in 0..4 {
-                    for x in 0..4 {
-                        if ((1..=2).contains(&x) && (1..=2).contains(&y))
-                            || ((1..=2).contains(&x)
-                                && ((y == 0 && mask & 1 != 0) || (y == 3 && mask & 4 != 0)))
-                            || ((1..=2).contains(&y)
-                                && ((x == 3 && mask & 2 != 0) || (x == 0 && mask & 8 != 0)))
-                        {
-                            drawing[y * 4 + x] = 6;
-                        }
-                    }
-                }
-                art.extend(drawing);
-                let id = start + usize::from(mask);
-                ensure!(
-                    bank_data
-                        .collision
-                        .insert(format!("{id:02x}"), vec!["FLOOR".to_owned(); 4])
-                        .is_none(),
-                    "occupied trail block"
-                );
-            }
-            files.insert(
-                format!("data/tilesets/{bank}.json"),
-                serde_json::to_vec(&bank_data.collision)?,
-            );
             files.insert(
                 format!("data/tilesets/{bank}_palette_map.json"),
                 serde_json::to_vec(&bank_data.palette_map)?,
@@ -94,60 +57,94 @@ impl GameDataSet {
             let width = usize::from(room.attributes.width);
             let height = usize::from(room.attributes.height);
             ensure!(
-                width == 32 && sites.iter().all(|&(x, y)| x < width && y < height),
+                width == 32
+                    && sites
+                        .iter()
+                        .all(|&(x, y, mask)| x < width && y < height && mask > 0 && mask < 16),
                 "late route geometry changed"
             );
-            let collision = &self.tilesets[bank].collision;
-            let trail_start = files[&format!("data/tilesets/{bank}_metatiles.bin")].len() / 16 - 16;
-            let path: BTreeSet<_> = sites.iter().copied().collect();
+            let bank_data = self
+                .tilesets
+                .get_mut(bank)
+                .context("trail collision bank")?;
+            let collision = &mut bank_data.collision;
+            let art = files
+                .get_mut(&format!("data/tilesets/{bank}_metatiles.bin"))
+                .context("trail layout")?;
+            // Reuse complete native variants, not numerical block aliases.
+            // Each new art recipe carries the original per-quadrant geometry
+            // and collision, except for the explicitly cleared walking lane.
+            let mut variants: BTreeMap<(Vec<u8>, Vec<String>), u16> = art
+                .chunks_exact(16)
+                .enumerate()
+                .filter_map(|(id, glyphs)| {
+                    let row = collision.get(&format!("{id:02x}"))?;
+                    Some(((glyphs.to_vec(), row.clone()), id as u16))
+                })
+                .collect();
             let clearings: &[(usize, usize)] = if name == "MnR17C00R00" {
                 &[(20, 14), (20, 15), (20, 16), (22, 11)]
             } else {
                 &[]
             };
             let current = room.blocks.clone();
-            for &(x, y) in sites {
+            for &(x, y, mask) in sites {
                 let index = y * width + x;
-                let id = current[index];
-                let row = &collision[&format!("{id:02x}")];
+                let original = current[index];
                 let clearing = clearings.contains(&(x, y));
                 if clearing {
                     ensure!(
-                        row.iter().all(|v| v == "WALL"),
+                        collision[&format!("{original:02x}")]
+                            .iter()
+                            .all(|v| v == "WALL"),
                         "dry ridge clearing was not a full forest cell"
                     );
-                } else if !row.iter().all(|v| v == "FLOOR") {
-                    continue;
                 }
-                // Retain all signs, landmark footprints, hidden items and
-                // trainers' original movement surfaces.
-                if room
-                    .events
-                    .bg_events
-                    .iter()
-                    .any(|e| (usize::from(e.x / 2), usize::from(e.y / 2)) == (x, y))
-                    || room
-                        .events
-                        .warps
-                        .iter()
-                        .any(|e| (usize::from(e.x / 2), usize::from(e.y / 2)) == (x, y))
-                {
-                    continue;
-                }
-                let use_bank = matches!(bank, BORDER | SOUTH);
-                if !use_bank {
-                    // R13 has a native sand block. Branch trails use that
-                    // existing sheet rather than changing winter palette.
-                    if id == 0x83 {
-                        room.blocks[index] = 1;
+                let id = if clearing { 0x3c } else { original };
+                let start = usize::from(id) * 16;
+                let mut drawing = art[start..start + 16].to_vec();
+                let mut row = collision[&format!("{id:02x}")].clone();
+                for q in 0..4 {
+                    if mask & (1 << q) == 0 {
+                        continue;
                     }
-                    continue;
+                    let px = u16::try_from(2 * x + q % 2)?;
+                    let py = u16::try_from(2 * y + q / 2)?;
+                    // Keep the exact native object/sign/warp footing. A
+                    // sign's adjacent lane is still drawn through the
+                    // neighbouring floor quadrant instead of a 32px gap.
+                    if room.objects.iter().any(|e| (e.x, e.y) == (px, py))
+                        || room.events.bg_events.iter().any(|e| (e.x, e.y) == (px, py))
+                        || room.events.warps.iter().any(|e| (e.x, e.y) == (px, py))
+                    {
+                        continue;
+                    }
+                    ensure!(
+                        matches!(row[q].as_str(), "FLOOR" | "TALL_GRASS"),
+                        "trail quadrant blocked on {name} ({px},{py})"
+                    );
+                    row[q] = "FLOOR".to_owned();
+                    let start = q / 2 * 8 + q % 2 * 2;
+                    for offset in [0, 1, 4, 5] {
+                        drawing[start + offset] = 6;
+                    }
                 }
-                let mask = u8::from(y == 0 || path.contains(&(x, y - 1)))
-                    | (u8::from(path.contains(&(x + 1, y))) << 1)
-                    | (u8::from(y + 1 == height || path.contains(&(x, y + 1))) << 2)
-                    | (u8::from(x > 0 && path.contains(&(x - 1, y))) << 3);
-                room.blocks[index] = u16::try_from(trail_start + usize::from(mask))?;
+                let recipe = (drawing, row);
+                let block = if let Some(&block) = variants.get(&recipe) {
+                    block
+                } else {
+                    let next = u8::try_from(art.len() / 16).context("late trail art capacity")?;
+                    art.extend_from_slice(&recipe.0);
+                    ensure!(
+                        collision
+                            .insert(format!("{next:02x}"), recipe.1.clone())
+                            .is_none(),
+                        "trail variant occupied"
+                    );
+                    variants.insert(recipe, u16::from(next));
+                    u16::from(next)
+                };
+                room.blocks[index] = block;
             }
             // Approach-facing trainers catch the actual trail instead of
             // standing in disconnected scenery. Keep original teams/flags.
@@ -181,6 +178,10 @@ impl GameDataSet {
                 }
                 crate::runtime_script_authoring::refresh_event_section(room);
             }
+            files.insert(
+                format!("data/tilesets/{bank}.json"),
+                serde_json::to_vec(collision)?,
+            );
             self.publish_approach(name)?;
         }
         // Direction signs point at the actual dry route instead of telling a
