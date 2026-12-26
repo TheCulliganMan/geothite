@@ -54,6 +54,28 @@ pub(crate) fn seasonal(
     Some(adjusted)
 }
 
+
+impl crate::GameDataSet {
+    /// Resolve a read-only habitat preview through the same weather and starter
+    /// policies used by an ordinary step encounter. The supplied source can be
+    /// a map table, its local zone, or an explicitly selected swarm; the caller
+    /// labels that scenario. No RNG or player save is changed.
+    pub fn guide_encounter_snapshot(
+        &self,
+        state: &crystal_core::state::GameState,
+        source: &WildEncounterData,
+        surface: EncounterSurface,
+        moving_weather: bool,
+    ) -> Option<WildEncounterData> {
+        let source = for_surface(Some(source), Some(surface))?;
+        let adjusted = moving_weather.then(|| seasonal(
+            source, &source.map_name, &state.time, &self.pokemon,
+        )).flatten();
+        self.playable_habitat(state, adjusted.as_ref().or(Some(source)), Some(surface))
+            .map(std::borrow::Cow::into_owned)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;

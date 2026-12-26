@@ -100,3 +100,33 @@ main { display:grid; min-height:0; min-width:0; grid-template-columns:minmax(0,1
   main,main:has(#audit-detail:not(:empty)) { grid-template-columns:minmax(0,1fr) 260px; grid-template-rows:100% }
   #scale,#position,#fit svg,#markers svg { display:none }
 }
+
+/* Native habitat inspector: a tile stays highlighted while its rates are read. */
+#habit-marker { position:absolute; pointer-events:none; outline:2px solid var(--gold); outline-offset:1px; box-shadow:0 0 0 2px #142039; background:#ffda8533; z-index:3 }
+#weather { padding:0 7px; min-height:40px; flex:none; font-size:13px; color:var(--mint); font-weight:650 }
+#habit-browse { width:100%; margin:8px 0; color:var(--mint) }
+#habit-detail { padding-bottom:12px; margin-bottom:10px; border-bottom:1px solid var(--line) }
+#habit-detail:focus { outline:none }
+.habitat-caption { font-size:12px; color:var(--dim) }
+.habitat-filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(132px,1fr)); gap:7px; margin:10px 0 }
+.habitat-field { display:grid; gap:4px; font-size:12px; color:var(--dim) }
+.habitat-field select { min-height:44px; width:100%; padding:0 6px; font-size:13px }
+.habitat-method { background:#0a1324; border:1px solid var(--line); border-radius:10px; padding:10px; margin:12px 0 }
+.habitat-method-head { display:flex; align-items:center; gap:8px; justify-content:space-between; padding-bottom:5px }
+.habitat-chance { color:var(--mint); font-weight:750; font-variant-numeric:tabular-nums }
+.habitat-table { width:100%; border-collapse:collapse; font-size:13px; margin-top:8px }
+.habitat-table td,.habitat-table th { padding:7px 4px; text-align:left; border-bottom:1px solid var(--line) }
+.habitat-table th { font-size:11px; color:var(--dim); white-space:nowrap }
+.habitat-table td:first-child a { color:#f3f7ff }
+.habitat-table td:first-child a:hover { color:var(--mint) }
+.habitat-table td:last-child,.habitat-table th:last-child { text-align:right }
+.habitat-weight { min-width:60px; font-variant-numeric:tabular-nums; white-space:nowrap }
+.habitat-bar { display:block; height:3px; margin:3px 0 0 auto; background:var(--mint); border-radius:2px; min-width:2px }
+.habitat-choice { width:100%; min-height:44px; margin:5px 0; justify-content:flex-start }
+.overview-mode #habit-browse { display:none }
+@media (max-width:840px) and (min-height:521px) {
+  main:has(#habit-detail:not([hidden])) { grid-template-rows:minmax(0,40%) minmax(0,1fr) }
+}
+@media(max-width:370px) {
+  #weather { padding:0 4px; min-width:50px; font-size:12px }
+}

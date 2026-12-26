@@ -1,13 +1,14 @@
 import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups } from './guide.js';
 import { loadAtlas, displayAtlas } from './atlas.js';
 import { loadWorldAudit } from './world-audit.js';
+import { createHabitats } from './habitats.js';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';
 if (embedded) document.documentElement.dataset.embedded = '';
 else if (window.parent === window) {
   const query = new URLSearchParams(location.search);
   const params = new URLSearchParams();
-  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place']) {
+  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY']) {
     if (query.has(key)) params.set(key,query.get(key));
   }
   for (const [key,value] of new URLSearchParams(location.hash.slice(1).replaceAll('&amp;', '&'))) params.set(key,value);
@@ -49,6 +50,7 @@ let markers = true;
 let guide, worldAudit, selection, people = true;
 const trail = [];
 let atlas, drawAtlas, labels = true;
+let weather = "green", weatherAvailable = false, habitats, habitat;
 const layer = byId('actor-layer');
 const targets = byId('targets');
 
@@ -63,6 +65,10 @@ function link(id, view = false) {
     if (trainer) params.set('trainer', trainer.id);
   }
   if (period === 'night') params.set('time', period);
+  if (weatherAvailable) params.set('weather', weather);
+  if (view && id===map.id && habitat && !selection) {
+    params.set('habitatX',habitat.x); params.set('habitatY',habitat.y);
+  }
   if (id === 'atlas' ? !labels : !markers) params.set('pins', 'off');
   if (view && !fitting) {
     params.set('x', x.toFixed(3));
@@ -89,29 +95,60 @@ function updateLinks() {
   }
 }
 
+function imagePeriod(view) {
+  return weather==='snow' && view?.['snow-'+period]?.file ? 'snow-'+period : period;
+}
+
+function terrainFile(view) {
+  return guideAsset(view[imagePeriod(view)].file);
+}
+
+function showHabitat(hx,hy,focus=false) {
+  if (!habitats || !map || map===atlas || hx<0 || hy<0 || hx>=map.width || hy>=map.height) return;
+  habitat={x:hx,y:hy};
+  if (selection) {
+    const params=new URLSearchParams(link(map.id,true).slice(1));
+    for (const key of ['trainer','guide','audit']) params.delete(key);
+    params.set('habitatX',hx);params.set('habitatY',hy);
+    updateHistory('#'+params,true);
+    openView();return;
+  }
+  if (focus) {
+    fitting=false;zoom=Math.max(zoom,1.5);
+    // Center only directory choices; a direct map tap must not shift the map.
+    x=hx+.5;y=hy+.5;draw();
+  }
+  habitats.open(map,hx,hy,weather,period);
+  saveView();
+}
+
 function showImage() {
-  const file = guideAsset(map[period].file);
+  const file = terrainFile(map);
   byId('day').setAttribute('aria-pressed', period === 'day');
   byId('night').setAttribute('aria-pressed', period === 'night');
   byId('download').href = file;
-  if (art.getAttribute('src') === file && art.naturalWidth) return;
+  if (art.getAttribute('src') === file && art.complete && art.naturalWidth) {
+    art.onload();
+    return;
+  }
   message.textContent = 'Loading ' + map.name + '…';
   message.hidden = false;
   scene.hidden = true;
-  art.alt = map.name + ' · full ' + period + ' map, north up';
+  art.alt = map.name + ' · '+weather+' cover · full ' + period + ' map, north up';
   art.src = file;
 }
 
 art.onload = () => {
-  if (map === atlas) return;
+  if (!map || map === atlas || art.currentSrc !== new URL(terrainFile(map),location.href).href) return;
   if (art.naturalWidth !== map.width * tile || art.naturalHeight !== map.height * tile) {
-    message.textContent = 'This image does not match the map dimensions.';
+    scene.hidden=true;message.hidden=false;
+    message.textContent = 'Map asset does not match this release. Reload the guide to refresh it.';
     return;
   }
   scene.hidden = false;
   message.hidden = true;
 };
-art.onerror = () => { if (map === atlas) return; message.textContent = 'Map image unavailable. Choose another map or time.'; };
+art.onerror = () => { if (!map || map === atlas || art.getAttribute('src')!==terrainFile(map)) return; scene.hidden=true;message.hidden=false;message.textContent = 'Map image unavailable. Choose another map or time.'; };
 
 function draw() {
   const w = stage.clientWidth, h = stage.clientHeight;
@@ -238,14 +275,15 @@ function displayActors() {
   layer.hidden = true;
   targets.replaceChildren();
   byId('actors').setAttribute('aria-pressed',people);
-  const snapshot = map.actors?.[period];
+  const snapshot = map.actors?.[imagePeriod(map)];
   if (!people || !snapshot?.file) {
     layer.removeAttribute('src');
     return;
   }
   const view = map;
   layer.onload = () => {
-    if (map !== view || !people || map.actors?.[period] !== snapshot) return;
+    if (map !== view || !people || map.actors?.[imagePeriod(map)] !== snapshot) return;
+    if (layer.currentSrc !== new URL(guideAsset(snapshot.file),location.href).href) return;
     if (layer.naturalWidth !== map.width * tile || layer.naturalHeight !== map.height * tile) {
       byId('audit-summary').textContent = 'Sprite layer dimensions do not match this map.';
       return;
@@ -269,7 +307,7 @@ function displayActors() {
     }
   };
   layer.onerror = () => {
-    if (people && map === view && map.actors?.[period] === snapshot)
+    if (people && map === view && map.actors?.[imagePeriod(map)] === snapshot)
       byId('audit-summary').textContent = 'Sprite layer unavailable. People are still listed below.';
   };
   if (layer.getAttribute('src') === guideAsset(snapshot.file) && layer.complete && layer.naturalWidth) layer.onload();
@@ -316,6 +354,11 @@ function openView() {
     stage.focus({preventScroll:true});
   };
   period = params.get('time') === 'night' ? 'night' : 'day';
+  weather = weatherAvailable && params.get('weather')!=='green' ? 'snow' : 'green';
+  byId('weather').hidden = !weatherAvailable;
+  byId('weather').value = weather;
+  habitat=null;
+  habitats?.clear();
   const overview = map === atlas;
   if (overview) labels = params.get('pins') !== 'off';
   else markers = params.get('pins') !== 'off';
@@ -333,7 +376,7 @@ function openView() {
   document.title = map.name + ' · Northstar Guide';
   byId('city').textContent = map.name;
   if (overview) {
-    drawAtlas = displayAtlas(map,maps,period,p=>{
+    drawAtlas = displayAtlas(map,maps,period,weather,p=>{
       x=p.x+p.width/2; y=p.y+p.height/2;
       zoom=Math.min(1,stage.clientWidth/(p.width*24),stage.clientHeight/(p.height*24));
       fitting=false;
@@ -363,7 +406,7 @@ function openView() {
   for (const tiles of entrances(map.exits)) {
     point(tiles.find(t => !t.generatedWarp) ?? tiles[0], null, tiles);
   }
-  const post = worldAudit?.open(map,selection,pins,period);
+  const post = worldAudit?.open(map,selection,pins,imagePeriod(map));
   displayActors();
   fitting = !['x', 'y', 'z'].every(k => params.has(k) && Number.isFinite(Number(params.get(k))));
   zoom = Number(params.get('z'));
@@ -396,6 +439,14 @@ function openView() {
     for (const id of ['day','night']) byId(id).setAttribute('aria-pressed',id===period);
   } else showImage();
   draw();
+  habitats?.setMap(map,weather,period,!overview && weatherAvailable);
+  if (!overview && !selection && params.has('habitatX') && params.has('habitatY')) {
+    const hx=Number(params.get('habitatX')),hy=Number(params.get('habitatY'));
+    if (Number.isInteger(hx) && Number.isInteger(hy) && hx>=0 && hy>=0 && hx<map.width && hy<map.height) {
+      habitat={x:hx,y:hy};
+      habitats?.open(map,hx,hy,weather,period);
+    }
+  }
 }
 
 function showChapter(preferred) {
@@ -421,7 +472,7 @@ function showChapter(preferred) {
     a.className = entry.generatedRoom ? 'room' : entry.route ? 'route' : 'city';
     if (!entry.generatedRoom) {
       const thumb = new Image();
-      thumb.src = guideAsset(entry[period].file);
+      thumb.src = terrainFile(entry);
       thumb.alt = '';
       thumb.loading = 'lazy';
       a.prepend(thumb);
@@ -434,7 +485,7 @@ function showChapter(preferred) {
 function changeAudit(view = map.id, id = '', landing) {
   saveView();
   const params = new URLSearchParams(link(view, !id && view === map.id && !landing).slice(1));
-  for (const key of ['trainer','audit','guide']) params.delete(key);
+  for (const key of ['trainer','audit','guide','habitatX','habitatY']) params.delete(key);
   if (id) {
     params.set('guide','audit');
     params.set('audit',id);
@@ -494,6 +545,10 @@ function controls() {
     updateLinks();
     saveView();
   };
+  byId('weather').onchange=()=>{
+    weather=byId('weather').value;
+    saveView();openView();
+  };
   for (const time of ['day', 'night']) {
     byId(time).onclick = () => {
       period = time;
@@ -504,6 +559,7 @@ function controls() {
   document.addEventListener('keydown', event => {
     if (directory.open || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Escape' && selection) changeAudit();
+    else if (event.key === 'Escape' && !byId('habit-detail').hidden) {habitats?.clear();habitat=null;saveView();}
     if (event.key === '/' && event.target.tagName !== 'INPUT') {
       event.preventDefault();
       if (selection) changeAudit();
@@ -572,6 +628,14 @@ function controls() {
       event.stopPropagation();
     }
   }, true);
+  stage.addEventListener('click', event=>{
+    if (event.defaultPrevented || map===atlas || scene.hidden || !weatherAvailable ||
+        event.target.closest('.pin,.atlas-cell') || !event.detail) return;
+    const box=scene.getBoundingClientRect();
+    const hx=Math.floor((event.clientX-box.left)/box.width*map.width);
+    const hy=Math.floor((event.clientY-box.top)/box.height*map.height);
+    showHabitat(hx,hy);
+  });
   stage.onkeydown = event => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const keys = {
@@ -664,7 +728,7 @@ function setupDirectory() {
       img.alt = '';
       img.loading = 'lazy';
       img.decoding = 'async';
-      img.src = guideAsset(maps.find(m => m.id === a.dataset.map)[period].file);
+      img.src = terrainFile(maps.find(m => m.id === a.dataset.map));
       a.prepend(img);
     }
   }
@@ -693,6 +757,10 @@ async function init() {
     room.name = room.name.replace(/^R0?(\d+) /, 'Route $1 · ').replace(/([a-z])(\d+F)\b/, '$1 $2');
   }
   tile = data.capture.tilePixels;
+  weatherAvailable = Boolean(data.capture.terrainDates?.snow);
+  habitats = createHabitats(data.capture, (hx,hy)=>showHabitat(hx,hy,true), ()=>{
+    habitat=null;habitats.clear();saveView();
+  });
   atlas = await loadAtlas(data.capture).catch(()=>null);
   chapters = journeyGroups(maps,atlas);
   ordered = journeyOrder(maps,atlas);

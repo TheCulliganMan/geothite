@@ -31,7 +31,7 @@ export const shellAssets = [
   'northstar/companion.css', 'northstar/home.css', 'northstar/home.js', 'northstar/lake.js',
   'northstar/cry.js', 'northstar/sounds.js',
   'explorer/index.html', 'explorer/explorer.css', 'explorer/explorer.js',
-  'explorer/guide.js', 'explorer/guide.css', 'explorer/world-audit.js', 'explorer/atlas.js',
+  'explorer/guide.js', 'explorer/guide.css', 'explorer/world-audit.js', 'explorer/atlas.js', 'explorer/habitats.js',
 ];
 const previewGuideAssets = [
   'explorer/manifest.json', 'explorer/trainers.json', 'explorer/trainer-portraits.png', 'explorer/trainer-teams.png',
@@ -64,14 +64,26 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
       || c.hostedVersion !== plan.version || c.hostedEdition !== plan.edition)
     throw new Error('World guide does not match the staged release source and pack');
   const files = ['manifest.json', 'trainers.json', 'world-audit.json', 'trainer-portraits.png', 'trainer-teams.png'];
+  const addressed=c.terrainAddressing==='sha256';
+  const nameFor=(base,hash)=>base+(addressed?'-'+hash:'')+'.png';
+  const periods=view=>view.snowPreview?['day','night','snow-day','snow-night']:['day','night'];
+  const verifyDimensions=(bytes,view,file)=>{
+    if (bytes.length<24 || bytes.readUInt32BE(0)!==0x89504e47 ||
+        bytes.readUInt32BE(16)!==view.width*c.tilePixels ||
+        bytes.readUInt32BE(20)!==view.height*c.tilePixels)
+      throw new Error('World guide image dimensions mismatch: '+file);
+  };
   // Native input stays private. The staged verifier reads the public atlas
   // which publishAgentGuide also compares byte-for-byte with that input.
   const atlas = existsSync(join(root,'review-input.json'))
     ? (await json('review-input.json')).atlas
     : (await json('../guide/v1/atlas.json')).sheet;
-  for (const time of ['day', 'night']) {
-    const file = 'atlas-' + time + '.png';
-    await verifyHash(file,atlas?.[time]);
+  for (const time of addressed?['day','night','snow-day','snow-night']:['day','night']) {
+    const file = nameFor('atlas-'+time,atlas?.[time]);
+    const bytes=await verifyHash(file,atlas?.[time]);
+    if (addressed && (bytes.length<24 || bytes.readUInt32BE(0)!==0x89504e47 ||
+        bytes.readUInt32BE(16)!==atlas.width || bytes.readUInt32BE(20)!==atlas.height))
+      throw new Error('World atlas image dimensions mismatch: '+file);
     files.push(file);
   }
   const sections = new Map(), ids = new Set();
@@ -82,10 +94,13 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
       if (sections.has(section.map)) throw new Error('Repeated world section ' + section.map);
       sections.set(section.map, view.id);
     }
-    for (const hour of ['day','night']) {
-      const expected = view.id + '-' + hour + '.png';
-      if (view[hour]?.file !== expected) throw new Error('Unexpected world image name');
-      await verifyHash(expected,view[hour].sha256);
+    for (const hour of periods(view)) {
+      const expected = nameFor(view.id+'-'+hour,view[hour]?.sha256);
+      if (view[hour]?.file !== expected || !digest.test(view[hour]?.sha256)) throw new Error('Unexpected world image name');
+      const bytes=await verifyHash(expected,view[hour].sha256);
+      // Production captures always publish dimensions. Legacy mocked fixtures
+      // omit them; current content-addressed releases cannot.
+      if (addressed || Number.isInteger(view.width) && Number.isInteger(view.height)) verifyDimensions(bytes,view,expected);
       files.push(expected);
     }
   }
@@ -96,6 +111,35 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
   for (const view of manifest.maps) for (const exit of view.exits)
     if (!ids.has(exit.to)) throw new Error('Unmapped world exit: ' + exit.to);
   const trainerIndex = await json('trainers.json'), audit = await json('world-audit.json');
+  if (addressed) {
+    const habitats=await json('encounters.json');
+    if (habitats.schema!==1 || habitats.catalogSha256!==c.catalogSha256 ||
+        habitats.source!==c.source || habitats.packSha256!==c.packSha256 ||
+        habitats.contentSha256!==c.contentSha256 || habitats.edition!==c.hostedEdition ||
+        habitats.version!==c.hostedVersion || Object.keys(habitats.rooms).length!==sections.size)
+      throw new Error('Mixed or incomplete wild encounter release');
+    for (const view of manifest.maps) for (const part of view.sections) {
+      const room=habitats.rooms[part.map];
+      if (!room || room.width!==part.width || room.height!==part.height ||
+          room.rows?.length!==room.height || !room.groups?.length || room.groups[0].methods?.length)
+        throw new Error('Invalid habitat geometry: '+part.map);
+      for (const row of room.rows) {
+        if (row.length!==room.width*2 || !/^[a-f0-9]+$/.test(row))
+          throw new Error('Invalid habitat row: '+part.map);
+        for(let i=0;i<row.length;i+=2) if (!room.groups[Number.parseInt(row.slice(i,i+2),16)])
+          throw new Error('Missing habitat at '+part.map);
+      }
+      for (const group of room.groups) for (const method of group.methods) {
+        if (!(method.chance>=0 && method.chance<=method.chanceOutOf) ||
+            ![10,256].includes(method.chanceOutOf) || ![100,256].includes(method.weightOutOf) ||
+            method.entries.some(mon=>!mon.species || !mon.name ||
+              !(mon.weight>0 && mon.low>0 && mon.low<=mon.high)) ||
+            method.entries.reduce((sum,mon)=>sum+mon.weight,0)>method.weightOutOf)
+          throw new Error('Invalid native encounter probability: '+part.map);
+      }
+    }
+    files.push('encounters.json');
+  }
   for (const index of [trainerIndex,audit]) {
     if (index.schema !== 1 || index.source !== c.source || index.packSha256 !== c.packSha256
       || index.contentSha256 !== c.contentSha256 || index.edition !== c.hostedEdition || index.version !== c.hostedVersion)
@@ -142,7 +186,11 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
           || source.local[0] !== actor.localX || source.local[1] !== actor.localY)
         throw new Error('Native actor source mismatch ' + actor.id);
     }
-    for (const time of ['day', 'night']) {
+    if (addressed) {
+      const outdoor=view.sections.some(s=>s.map.startsWith('Mn') && ['TOWN','ROUTE','FOREST'].includes(rooms.get(s.map)?.environment));
+      if (Boolean(view.snowPreview)!==outdoor) throw new Error('Missing coherent weather preview: '+view.id);
+    }
+    for (const time of periods(view)) {
       const layer = view.actors?.[time];
       const fail = () => { throw new Error('Invalid native actor layer for ' + view.id + ' ' + time); };
       if (layer?.schema !== 1 || layer.total !== ids.length || layer.visible !== layer.sprites.length) fail();
@@ -177,7 +225,7 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
       for (const [kind,file,hash,needed] of [['actors',layer.file,layer.sha256,layer.visible],
           ['poses',layer.atlas,layer.atlasSha256,hasFrames]]) {
         if (!needed && file === null) continue;
-        if (!needed || file !== view.id + '-' + kind + '-' + time + '.png') fail();
+        if (!needed || file !== nameFor(view.id+'-'+kind+'-'+time,hash)) fail();
         const bytes = await verifyHash(file,hash);
         if (bytes.length < 26 || bytes.readUInt32BE(0) !== 0x89504e47 || bytes[25] !== 6) fail();
         const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20);
@@ -214,7 +262,7 @@ export async function guideRevision(guideDir) {
     hash.update(file).update(await readFile(new URL('../web-client/' + file, import.meta.url)));
   }
   if (guideDir) {
-    for (const file of ['manifest.json', 'trainers.json', 'world-audit.json', 'review-input.json']) {
+    for (const file of ['manifest.json', 'trainers.json', 'world-audit.json', 'review-input.json', ...(existsSync(join(guideDir,'encounters.json'))?['encounters.json']:[])]) {
       hash.update(file).update(await readFile(join(guideDir, file)));
     }
   }
@@ -248,7 +296,7 @@ export async function stageClient(output, production, guideDir = process.env.NOR
     if (!(await lstat(source)).isFile()) throw new Error('Expected a regular client asset: ' + file);
     if (file.startsWith('explorer/') && /\.(html|js)$/.test(file)) {
       const text = await readFile(source, 'utf8');
-      const links = /((?:src=|href=|from )["'](?:\.\/)?(?:explorer\.(?:js|css)|guide\.(?:js|css)|atlas\.js|world-audit\.js|manifest\.json))(?=["'])/g;
+      const links = /((?:src=|href=|from )["'](?:\.\/)?(?:explorer\.(?:js|css)|guide\.(?:js|css)|atlas\.js|world-audit\.js|habitats\.js|manifest\.json))(?=["'])/g;
       await writeFile(join(output, file), text.replace(links, '$1?v=' + revision));
     } else {
       await copyFile(source, join(output, file));

@@ -8,15 +8,16 @@ export async function loadAtlas(capture) {
   const data = await response.json();
   if (data.release?.source !== capture.source || data.release.packSha256 !== capture.packSha256 ||
       data.release.contentSha256 !== capture.contentSha256) throw Error('Atlas release mismatch');
-  return {...data, exits:[], landmarks:[]};
+  return {...data, addressed:capture.terrainAddressing==='sha256', exits:[], landmarks:[]};
 }
 
-export function displayAtlas(data, maps, period, focus) {
+export function displayAtlas(data, maps, period, weather, focus) {
   const host = get('atlas'), list = get('areas'), input = get('area-search');
   const views = new Map(maps.map(v=>[v.id,v]));
   const {sheet,panels} = data;
   const nodes = new Map();
-  const preview = guideAsset('atlas-'+period+'.png');
+  const atlasPeriod=weather==='snow' && sheet['snow-'+period] ? 'snow-'+period : period;
+  const preview = guideAsset('atlas-'+atlasPeriod+(data.addressed?'-'+sheet[atlasPeriod]:'')+'.png');
   const byPriority = [...panels].sort((a,b)=>Number(b.town)-Number(a.town) ||
     Number(!!views.get(b.id).route)-Number(!!views.get(a.id).route) || b.width*b.height-a.width*a.height);
   for (const p of byPriority) {
@@ -75,7 +76,7 @@ export function displayAtlas(data, maps, period, focus) {
       }
       for (const action of p.actions || []) {
         const script=document.createElement('a');
-        script.href='/#maps?'+new URLSearchParams({map:action.view,time:period,guide:'audit',audit:action.room+':script:'+action.script});
+        script.href='/#maps?'+new URLSearchParams({map:action.view,time:period,weather,guide:'audit',audit:action.room+':script:'+action.script});
         script.textContent=action.name+' · '+action.script+' checks '+action.checks.join(', ');
         evidence.append(script);
       }

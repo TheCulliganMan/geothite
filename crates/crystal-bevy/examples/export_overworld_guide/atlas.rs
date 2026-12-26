@@ -1,5 +1,5 @@
 //! A small contact sheet per light setting, sampled from the finished terrain.
-use std::path::Path;
+use std::{fs, path::Path};
 
 use anyhow::{Context, Result, ensure};
 use image::{RgbaImage, imageops};
@@ -34,18 +34,31 @@ pub(super) fn previews(out: &Path, manifest: &Value, world: &Value) -> Result<Va
     }
     ensure!(!items.is_empty() && bottom <= 8192, "invalid atlas extent");
     let mut result = json!({"slots":slots,"width":width,"height":bottom});
-    for time in ["day", "night"] {
+    for time in ["day", "night", "snow-day", "snow-night"] {
         let mut sheet = RgbaImage::new(width, bottom);
         for &(map, x, y, w, h) in &items {
-            let source = out.join(format!("{}-{time}.png", map["id"].as_str().context("id")?));
-            ensure!(map[time]["sha256"] == crate::hash(&source)?, "stale atlas terrain");
+            let sample = if map[time].is_object() {
+                &map[time]
+            } else {
+                &map[time.strip_prefix("snow-").context("weather variant")?]
+            };
+            let source = out.join(sample["file"].as_str().context("terrain file")?);
+            ensure!(sample["sha256"] == crate::hash(&source)?, "stale atlas terrain");
             let terrain = image::open(source)?.into_rgba8();
             ensure!(terrain.dimensions() == (w * 8, h * 8));
             imageops::replace(&mut sheet, &imageops::thumbnail(&terrain, w, h), x.into(), y.into());
         }
         let path = out.join(format!("atlas-{time}.png"));
         sheet.save(&path)?;
-        result[time] = json!(crate::hash(&path)?);
+        let hash=crate::hash(&path)?;
+        let addressed=out.join(format!("atlas-{time}-{hash}.png"));
+        if addressed.exists() {
+            ensure!(crate::hash(&addressed)?==hash);
+            fs::remove_file(path)?;
+        } else {
+            fs::rename(path,addressed)?;
+        }
+        result[time] = json!(hash);
     }
     Ok(result)
 }
