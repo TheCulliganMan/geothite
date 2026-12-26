@@ -862,7 +862,8 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             }
         }
     }
-    assert_eq!(ornamental,72,"both exact Rose Walk pools");
+    // The hosted payload has 72 raw cells; the installed Rose Walk overlay adds 24.
+    assert_eq!(ornamental,96,"both exact installed Rose Walk pools");
     for river in ["MnGrandRapids","MnMoorhead","MnStCloud","MnWinona","MnDuluth","MnGrandMarais"] {
         assert!(!winter_water::seasonal_water_map(river),"{river} flowing or harbor water");
     }
