@@ -103,6 +103,7 @@ impl Scenery {
         start: [i16; 2],
         time: &str,
         snow: bool,
+        frozen: bool,
         layout: &[u8],
         tiles: &[BattleTransitionTile],
         data: &mut [u8],
@@ -113,7 +114,9 @@ impl Scenery {
         let field = Field { map, tileset };
         self.morning = matches!(light, Light::Morning);
         let mut put = |x, y, c, a| window.paint(data, x, y, c, a);
-        self.docks = fishing::docks(&field, window, &mut put);
+        // Draft skiffs and bobbing rod tackle are open-water scenery.
+        // The native moorings/deck remain visible when the lake freezes.
+        if !frozen { self.docks = fishing::docks(&field, window, &mut put); }
         // Include anchors just outside the texture. Otherwise half a branch
         // or the end of an animal's run would pop in on a camera step.
         let end_x = ((window.left + W + 32) / 16).min(i32::from(map.attributes.width) * 2 - 1);
@@ -122,6 +125,7 @@ impl Scenery {
         for y in (window.top - 32).max(0) / 16..=end_y {
             for x in (window.left - 80).max(0) / 16..=end_x {
                 let Some(cell) = field.cell(x, y) else { continue };
+                if frozen && cell == "WATER" { continue; }
                 let seed = variation(x, y);
                 if cell == "WATERFALL" {
                     self.falls.push(cascade::Falls::at(&field, x, y));

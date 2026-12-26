@@ -5,7 +5,7 @@ use crystal_render_api::minnesota_places;
 use super::{
     BattleTransitionTile, CLASSIC_SCROLL_HALO_TILES, CLASSIC_SCROLL_TILES_X,
     CLASSIC_SCROLL_TILES_Y, ResolvedRenderSource, cave_pixels, floor_light::open_surface,
-    resolved_render_source_at,
+    resolved_render_source_at, source_block_at, tileset_collision_tokens,
 };
 
 #[cfg(test)]
@@ -71,10 +71,14 @@ pub(super) fn paint(
     start_y: i16,
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
+    active_frozen: bool,
+    ground_snow: bool,
 ) {
     let west = i32::from(start_x) - i32::from(CLASSIC_SCROLL_HALO_TILES);
     let north = i32::from(start_y) - i32::from(CLASSIC_SCROLL_HALO_TILES);
-    for source in sources {
+    for (index, source) in sources.iter().enumerate() {
+        let frozen = crystal_core::northstar::winter_water::seasonal_water_map(&source.map.map_name)
+            && if index == 0 { active_frozen } else { ground_snow };
         let time = source.art_key.time_of_day.as_str();
         let col = source.origin_x - west;
         let row = source.origin_y - north;
@@ -149,6 +153,15 @@ pub(super) fn paint(
                     }
                     let (owner, _, _) = resolved_render_source_at(sources, west + sx, north + sy);
                     if !std::ptr::eq(owner, source) || !open_surface(source, x, y) {
+                        continue;
+                    }
+                    // A native WATER cell can be solid winter ice (or a small
+                    // rod hole). Keep the authored dock, path and grass marks;
+                    // never stamp open-water lilies or ripples over its ice.
+                    if frozen && tileset_collision_tokens(source.tileset, source_block_at(source,x,y))
+                        .and_then(|cells| cells.get(((y.rem_euclid(4)/2)*2 + x.rem_euclid(4)/2) as usize))
+                        .is_some_and(|token| matches!(token.as_str(), "WATER" | "ICE" | "ICE_23" | "ICE_2B"))
+                    {
                         continue;
                     }
                     let slot = sy as usize * COLUMNS + sx as usize;

@@ -22,6 +22,7 @@ pub(in crate::bevy_shell) struct Surface {
     origin: [i32; 2],
     night: bool,
     map: String,
+    frozen: bool,
     town: building_pixels::Nightlife,
     pub(in crate::bevy_shell) scenery: scenery::Scenery,
     drops: Vec<Drop>,
@@ -35,6 +36,7 @@ impl Surface {
         start: [i16; 2],
         time: &str,
         buildings: &building_pixels::Cache,
+        frozen: bool,
     ) -> Self {
         let environment = map
             .attributes
@@ -67,7 +69,7 @@ impl Surface {
                     let seed = variation(x / 16, y / 16);
                     let pool = match cell.as_str() {
                         "FLOOR" if seed % 6 == 0 => environment == Some("TOWN") || seed % 18 == 0,
-                        "WATER" if seed % 3 == 0 => false,
+                        "WATER" if !frozen && seed % 3 == 0 => false,
                         _ => continue,
                     };
                     drops.push(Drop {
@@ -83,6 +85,7 @@ impl Surface {
             origin: [left, top],
             night,
             map: map.map_name.clone(),
+            frozen,
             scenery: scenery::Scenery::default(),
             town: buildings.nightlife(night),
             drops,
@@ -136,7 +139,7 @@ impl Surface {
             }
         };
         self.town.paint(street, tick, &mut put);
-        countryside::paint(&self.map, self.origin, self.night, tick, &mut put);
+        countryside::paint(&self.map, self.origin, self.night, self.frozen, tick, &mut put);
         self.scenery.paint(tick, rain, album, shell, &mut put);
         if rain == 0 {
             return;

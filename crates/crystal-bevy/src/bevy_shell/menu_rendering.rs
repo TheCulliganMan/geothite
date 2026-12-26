@@ -7255,16 +7255,20 @@ fn render_playfield(
                     &render_sources, &rendered.building_pixels, start_x, start_y, data,
                     &mut transition_tiles, &banks,
                 );
+                let active_frozen = crystal_core::northstar::winter_water::seasonal_water_map(&map.map_name)
+                    && if snapshot.seasonal_water == crystal_core::northstar::winter_water::Phase::Native {
+                        snow
+                    } else { snapshot.seasonal_water.frozen() };
                 let mut surface = minnesota_field_ink::Surface::new(
-                    map, tileset, [start_x, start_y], effective_time_of_day, &rendered.building_pixels,
+                    map, tileset, [start_x, start_y], effective_time_of_day, &rendered.building_pixels, active_frozen,
                 );
                 if minnesota {
-                    place_pixels::paint(&render_sources, start_x, start_y, data, &mut transition_tiles);
+                    place_pixels::paint(&render_sources, start_x, start_y, data, &mut transition_tiles, active_frozen, snow);
                     if surface.outdoors()
                         && let Some((art, _)) = source_art_by_map.get(map.map_name.as_str())
                     {
                         surface.scenery.bind(
-                            map, tileset, [start_x, start_y], effective_time_of_day, snow,
+                            map, tileset, [start_x, start_y], effective_time_of_day, snow, active_frozen,
                             &art.metatile_layout, &art.transition_tiles, data,
                         );
                     }

@@ -13,10 +13,11 @@ pub(super) fn paint(
     map: &str,
     origin: [i32; 2],
     night: bool,
+    frozen: bool,
     tick: usize,
     mut put: impl FnMut(i32, i32, u32, u8),
 ) {
-    for &(x, y, radius) in coves(map) {
+    for &(x, y, radius) in if frozen { &[] } else { coves(map) } {
         let [cx, cy] = [x * 16, y * 16];
         if cx + radius >= origin[0]
             && cy + radius >= origin[1]
@@ -27,8 +28,8 @@ pub(super) fn paint(
         }
     }
     match map {
-        "MnRainyRiverIcefields" => spindrift(origin, tick, &mut put),
-        "MnLakeItasca" => shallows(night, tick, &mut put),
+        "MnRainyRiverIcefields" if frozen => spindrift(origin, tick, &mut put),
+        "MnLakeItasca" if !frozen => shallows(night, tick, &mut put),
         _ => {}
     }
 }
