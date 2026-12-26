@@ -467,6 +467,7 @@ pub mod lakelight;
 pub mod lakecountry_lessons;
 mod northstar_species;
 mod northstar_trades;
+mod runtime_script_authoring;
 mod fair_festival;
 mod western_towns;
 pub use western_towns::record_pier_landing;
