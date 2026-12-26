@@ -257,6 +257,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-landmarks/room-art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
             include_str!("../../../planning/minnesota/gyms/grand-arenas-v01/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-homes-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/st-cloud.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
         ] {
@@ -300,3 +301,4 @@ pub(crate) fn drawings() -> Result<&'static Collection> {
     static ART: LazyLock<Result<Collection>> = LazyLock::new(Collection::load);
     ART.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))
 }
+
