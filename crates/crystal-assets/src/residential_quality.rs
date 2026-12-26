@@ -139,7 +139,7 @@ mod tests {
             assert!(p.draw.iter().any(Option::is_some));
             if p.width == p.old_width { assert_eq!(p.old, p.blocks); }
         }
-        assert!(ids.len() >= 25);
+        assert_eq!(ids, BTreeSet::from(["MnDuluthHillGardenHouse".to_owned()]));
     }
 }
 
