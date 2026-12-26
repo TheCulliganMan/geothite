@@ -821,6 +821,24 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             eprintln!("{map} hole ({x},{y}) fishing from ({lx},{ly}), clear WATER / winter ICE + hole");
         }
     }
+    let park = "MnR04C00R00";
+    let module=&data.maps[park];
+    let model=crystal_core::world::map::OverworldMapData::from_attributes(park,&module.attributes,module.blocks.clone());
+    let tileset=data.tileset_collision(&module.attributes.tileset_name)?;
+    let mut ornamental=0;
+    for y in 0..model.height as i16*2 {
+        for x in 0..model.width as i16*2 {
+            let p=TilePosition::new(x,y);
+            let raw=sample_raw_collision(&model,&tileset,p).unwrap().permission;
+            if raw==permissions::WATER_21 {
+                ornamental+=1;
+                assert_eq!(winter_water::effective_permission(park,Phase::Open,p,model.width*2,model.height*2,raw),raw);
+                assert_eq!(winter_water::effective_permission(park,Phase::Frozen,p,model.width*2,model.height*2,raw),permissions::WALL);
+                assert!(!winter_water::ice_hole(park,p,model.width*2,model.height*2));
+            }
+        }
+    }
+    assert_eq!(ornamental,72,"both exact Rose Walk pools");
     for river in ["MnGrandRapids","MnMoorhead","MnStCloud","MnWinona","MnDuluth","MnGrandMarais"] {
         assert!(!winter_water::seasonal_water_map(river),"{river} flowing or harbor water");
     }

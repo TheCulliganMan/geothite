@@ -90,7 +90,7 @@ pub(super) fn paint(
         {
             continue;
         }
-        spoon::paint(source, col, row, data, tiles);
+        spoon::paint(source, col, row, data, tiles, ground_snow);
         if source.map.map_name == "MnStCloud" {
             st_cloud::paint(source, col, row, data, tiles, ground_snow);
         } else if source.map.map_name == "MnDuluth" {
@@ -165,7 +165,7 @@ pub(super) fn paint(
                     // never stamp open-water lilies or ripples over its ice.
                     if frozen && tileset_collision_tokens(source.tileset, source_block_at(source,x,y))
                         .and_then(|cells| cells.get(((y.rem_euclid(4)/2)*2 + x.rem_euclid(4)/2) as usize))
-                        .is_some_and(|token| matches!(token.as_str(), "WATER" | "ICE" | "ICE_23" | "ICE_2B"))
+                        .is_some_and(|token| matches!(token.as_str(), "WATER" | "WATER_21" | "ICE" | "ICE_23" | "ICE_2B"))
                     {
                         continue;
                     }

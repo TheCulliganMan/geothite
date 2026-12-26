@@ -93,6 +93,7 @@ pub mod permissions {
     pub const WINDOW: u8 = 0x9d;
     pub const INCENSE_BURNER: u8 = 0x9f;
     pub const WATER: u8 = 0x29;
+    pub const WATER_21: u8 = 0x21;
     pub const WHIRLPOOL: u8 = 0x24;
     pub const WHIRLPOOL_2C: u8 = 0x2c;
     pub const WATERFALL_RIGHT: u8 = 0x30;
