@@ -91,12 +91,15 @@ impl<'a> Native<'a> {
         // palette alone: that would also repaint doors, houses and docks.
         let granite = [0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d,
             0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c, 0x4c, 0x4d];
-        if self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
-            .is_some_and(|art| art == granite)
-            && self.field.cell(x, y) == Some("WALL")
-            && matches!(glyph, 0x2b..=0x2d | 0x3b..=0x3d | 0x4b..=0x4d)
+        let rock = |g| matches!(g, 0x2b..=0x2d | 0x3b..=0x3d | 0x4b..=0x4d);
+        let cell = self.field.cell(x, y);
+        if self.layout.get(0xa0..0xb0).is_some_and(|base| base == granite)
+            && self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+                .is_some_and(|art| art.iter().all(|&g| rock(g)))
+            && rock(glyph)
+            && matches!(cell, Some("WALL" | "UP_WALL" | "FLOOR" | "LEDGE_HOP_DOWN"))
         {
-            let cap = if v.rem_euclid(4) == 0 {
+            let cap = if matches!(glyph, 0x2b..=0x2d) || cell == Some("FLOOR") && glyph == 0x3c {
                 [[232, 246, 252], [205, 222, 230], [137, 157, 170], [82, 104, 125]]
             } else {
                 [[197, 205, 204], [166, 168, 165], [126, 133, 137], [73, 91, 108]]
