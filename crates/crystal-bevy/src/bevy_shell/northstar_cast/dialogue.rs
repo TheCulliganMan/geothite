@@ -503,22 +503,29 @@ impl Illustration {
                     && place == map
                     && images.contains(&sprite.image)
                 {
-                    commands.spawn(((sprite.clone(), *transform), SceneDialogMarker));
+                    commands.spawn(((sprite.clone(), *transform), SceneDialogMarker, self));
                 } else if let Ok(frame) =
                     super::battle_frame(art, &shell.asset_root, &asset, images)
                     && let Some(source) = images.get(&frame.handle)
                     && let Some(pixels) = source.data.as_deref()
                     && pixels.len() == 56 * 56 * 4
                 {
-                    let card = portrait::trainer_card(snapshot, &asset, reaction, speaking, pixels);
+                    let card = portrait::trainer_card(
+                        snapshot,
+                        &asset,
+                        &trainer.name,
+                        reaction,
+                        speaking,
+                        pixels,
+                    );
                     let (sprite, transform) = card.sprite(images, &mut None, 4., 20., 3.9);
                     art.northstar_windows.trainer_talk[slot] =
                         Some((map.clone(), self, sprite.clone(), transform));
-                    commands.spawn(((sprite, transform), SceneDialogMarker));
+                    commands.spawn(((sprite, transform), SceneDialogMarker, self));
                 } else {
                     return;
                 }
-                trainer.name.as_str()
+                return;
             }
             Self::Visitor(name, id, reaction) => {
                 let map = &snapshot.overworld.map_name;
@@ -527,7 +534,8 @@ impl Illustration {
                     && place == map
                     && images.contains(&sprite.image)
                 {
-                    commands.spawn(((sprite.clone(), *transform), SceneDialogMarker));
+                    commands.spawn(((sprite.clone(), *transform), SceneDialogMarker, self));
+                    return;
                 } else if let Ok(frame) = super::battle_frame(art, &shell.asset_root, id, images)
                     && let Some(source) = images.get(&frame.handle)
                     && let Some(pixels) = source.data.as_deref()
@@ -537,7 +545,8 @@ impl Illustration {
                     let (sprite, transform) = card.sprite(images, &mut None, 4., 20., 3.9);
                     art.northstar_windows.visitor =
                         Some((map.clone(), self, sprite.clone(), transform));
-                    commands.spawn(((sprite, transform), SceneDialogMarker));
+                    commands.spawn(((sprite, transform), SceneDialogMarker, self));
+                    return;
                 }
                 name
             }
