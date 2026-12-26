@@ -22,11 +22,11 @@ The courts feature a conservatory with varied foliage and edged beds,
 a forge with brick hearths, iron fittings and coherent ore bays, a
 moon observatory with telescope and armillary stations, broad pools
 with continuous ripples and true stone borders, and a ceremonial
-Champion court in a classical colonnade. The Hall of Fame is one cedar
+Champion court with a broad compass-rose inlay, Lake Superior stained-glass vistas, and wall-supported bronze-lit alcoves. The six isolated pillar metatiles are walkable floor, rather than disguised obstacles; the existing south approach and north locked gate retain their exact position. The Hall of Fame is one cedar
 archive with a ledger focus and preserved family-photo interaction.
 Original Northstar/Ely architectural source art supplies the detailed
 arch, cornice, pilasters and windows. All player-scale new art uses
-original 16 x 16 indexed four-ink cells, 8-pixel quadrants, and sixteen
+original 16 x 16 indexed four-ink cells, 8-pixel quadrants, and room-specific
 native 5-bit palettes. Every solid landmark corresponds to real collision.
 The two scenic gyms retain original forest, flowers, pool, shoreline,
 buoys, cuttable hedges, all programmed puzzle states, and existing
@@ -66,3 +66,5 @@ same. Preview images are source-design projections, with the exact
 2601 actor atlas at the proposed positions; not a compiled runtime
 capture or campaign playthrough. The integration owner invokes
 `data.materialize_grand_arenas()?` before snapshot export.
+
+
