@@ -823,3 +823,6 @@ mod minnesota_ambient_dialogue;
 
 #[path = "tests/northstar_driftless_passage.rs"]
 mod northstar_driftless_passage;
+
+#[path = "tests/cinematic_optional.rs"]
+mod cinematic_optional;

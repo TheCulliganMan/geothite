@@ -480,6 +480,8 @@ mod western_towns;
 mod landmark_rooms;
 mod quality_interiors;
 mod cinematic_south;
+mod cinematic_north;
+mod cinematic_optional;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
 mod ice_broadcast;
