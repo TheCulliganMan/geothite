@@ -337,6 +337,10 @@ pub(super) fn export(runtime: &CrystalRuntime, manifest: &Value, output: &Path) 
                 "name":name,"sprite":o.sprite,"kind":o.object_type,"script":o.script,
                 "x":u64::from(o.x)+offset_x,"y":u64::from(o.y)+offset_y,"localX":o.x,"localY":o.y,
                 "visibilityFlag":flag,"sightRange":o.radius,"movement":o.spritemovedata});
+            if crystal_assets::link_club::is_link_peer_proxy(&room.id,o) {
+                actor["name"]=json!("Connected link partner");
+                actor["connectedPeerOnly"]=json!(true);
+            }
             if let Some(t) = trainer.filter(|t| t.trainer_id.starts_with("MN_")) {
                 actor["portrait"] = json!(runtime.trainer_portrait(&t.trainer_id, &t.trainer_class));
             }

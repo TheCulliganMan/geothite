@@ -3,6 +3,7 @@
 
 mod civilian_wardrobe;
 mod legends;
+mod link_staff;
 mod north_bell;
 mod neighbors;
 mod posts;
@@ -35,6 +36,7 @@ pub(super) fn family_skin(trainer: &RuntimeTrainerSnapshot) -> Skin {
 
 #[derive(Clone, Copy)]
 pub(super) enum Look<'a> {
+    LinkStaff(&'static Design),
     Person { design: &'a Design, skin: Option<Skin> },
     Pickup,
     Legend(legends::Sheet),
@@ -47,6 +49,9 @@ impl<'a> Look<'a> {
         map: &str,
         trainer: &RuntimeTrainerSnapshot,
     ) -> Option<Self> {
+        if let Some(design) = link_staff::design(map, &object.script) {
+            return Some(Self::LinkStaff(design));
+        }
         if let Some(sheet) = legends::Sheet::for_actor(map, object) {
             return Some(Self::Legend(sheet));
         }
@@ -262,6 +267,10 @@ pub(super) fn art<'a>(
             .entry(time.to_owned())
             .or_insert_with(|| field_pickups::loose(time, images));
         return Some(Art { views, strides: None });
+    }
+    if let Some(Look::LinkStaff(design)) = look {
+        let character = tileset.northstar_field.character(design, None, images);
+        return Some(Art {views: &character.views, strides: Some(&character.strides)});
     }
     if let Some(Look::Person { design, skin }) = look
         && tileset.northstar_field.original(root, bitmap)

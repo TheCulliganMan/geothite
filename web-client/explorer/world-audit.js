@@ -62,6 +62,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   // Runtime movement may displace a visible sprite from its authored spawn.
   const locationOf = record => (record?.kind === 'NPCs' && sprite(record)) || record;
   const hiddenReasons = {
+    'connected-peer-only':'A real connected link partner appears here during a live session; no static trainer.',
     'runtime-hidden':'Hidden by the initial story state or schedule.',
     'not-loaded':'Not loaded in this snapshot.',
     'occluded':'Obscured by scenery in this snapshot.',
