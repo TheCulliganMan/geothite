@@ -142,10 +142,28 @@ fn expand_falls(city: &mut MapModule) {
     }
 }
 
+// A clockwise patrol's native movement is a positive rectangle from the
+// event's northwest anchor, not a centered random-walk radius. Reserve the
+// entire inclusive rectangle (even its unused interior) to avoid disrupting
+// any route or corner. Match core's object_patrol::clockwise_step coordinates.
+fn patrol_reserves(anchor: (u16, u16), extent: (u16, u16), at: (u16, u16)) -> bool {
+    let (x, y) = anchor;
+    let (w, h) = extent;
+    let (tx, ty) = at;
+    tx >= x && ty >= y && tx - x <= w && ty - y <= h
+}
+
 fn occupied(city: &MapModule, x: u16, y: u16) -> bool {
-    city.objects
-        .iter()
-        .any(|a| a.x.abs_diff(x) < a.move_range_x.max(1) && a.y.abs_diff(y) < a.move_range_y.max(1))
+    city.objects.iter().any(|a| {
+        if matches!(
+            a.spritemovedata.as_str(),
+            "SPRITEMOVEDATA_PATROL_CLOCKWISE" | "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
+        ) {
+            patrol_reserves((a.x, a.y), (a.move_range_x, a.move_range_y), (x, y))
+        } else {
+            a.x.abs_diff(x) < a.move_range_x.max(1) && a.y.abs_diff(y) < a.move_range_y.max(1)
+        }
+    })
         || city.events.warps.iter().any(|a| (a.x, a.y) == (x, y))
         || city.events.bg_events.iter().any(|a| (a.x, a.y) == (x, y))
         || city
@@ -156,7 +174,7 @@ fn occupied(city: &MapModule, x: u16, y: u16) -> bool {
         || city
             .script_block_changes
             .iter()
-            .any(|a| (a.x, a.y) == (x, y))
+            .any(|a| (a.x & !1, a.y & !1) == (x & !1, y & !1))
 }
 
 fn building(city: &mut MapModule, room: &DistrictRoom) -> Result<()> {
@@ -652,5 +670,24 @@ impl GameDataSet {
         rows.splice(index..index, doors);
         self.publish_street(city, rows)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod parcel_tests {
+    use super::patrol_reserves;
+
+    #[test]
+    fn market_cyclist_keeps_its_actual_positive_rectangle() {
+        // Existing Market Square loop (east of the river), not an imaginary
+        // radius extending across the river into the Pulse Lab parcel.
+        let anchor = (38, 44);
+        let extent = (15, 3);
+        assert!(!patrol_reserves(anchor, extent, (24, 46)));
+        assert!(!patrol_reserves(anchor, extent, (27, 49)));
+        assert!(patrol_reserves(anchor, extent, (38, 44)));
+        assert!(patrol_reserves(anchor, extent, (53, 47)));
+        assert!(patrol_reserves(anchor, extent, (45, 46)));
+        assert!(!patrol_reserves(anchor, extent, (54, 47)));
     }
 }
