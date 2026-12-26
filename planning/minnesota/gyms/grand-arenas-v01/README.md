@@ -22,7 +22,8 @@ The courts feature a conservatory with varied foliage and edged beds,
 a forge with brick hearths, iron fittings and coherent ore bays, a
 moon observatory with telescope and armillary stations, broad pools
 with continuous ripples and true stone borders, and a ceremonial
-Champion court with a broad compass-rose inlay, Lake Superior stained-glass vistas, and wall-supported bronze-lit alcoves. The six isolated pillar metatiles are walkable floor, rather than disguised obstacles; the existing south approach and north locked gate retain their exact position. The Hall of Fame is a cedar archive with a monumental open ledger, varied recessed trophy, badge, historic records and team-photo galleries, and a flush ceremonial star inlay. Existing ledger and family-photo interactions retain their exact coordinates.
+Champion court with a broad compass-rose inlay, Lake Superior stained-glass vistas, and wall-supported bronze-lit alcoves. The six isolated pillar metatiles are walkable floor, rather than disguised obstacles; the existing south approach and north locked gate retain their exact position. The Hall of Fame is one cedar
+archive with a ledger focus and preserved family-photo interaction.
 Original Northstar/Ely architectural source art supplies the detailed
 arch, cornice, pilasters and windows. All player-scale new art uses
 original 16 x 16 indexed four-ink cells, 8-pixel quadrants, and room-specific
