@@ -10,7 +10,8 @@ pub fn seasonal_water_map(map: &str) -> bool {
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
         | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
-        | "MnR09C00R00" | "MnR09C01R00" | "MnR14C00R00")
+        | "MnR09C00R00" | "MnR09C01R00" | "MnR09C01R01"
+        | "MnR14C00R00" | "MnR14C01R00" | "MnR14C01R01")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
             .iter().any(|prefix| map.starts_with(*prefix))
@@ -49,12 +50,24 @@ pub fn seasonal_raw(map: &str, raw: u8) -> bool {
 /// standing basin freezes. Bounds are native 16px movement coordinates.
 pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
     match map {
-        // Route 9 quarry excavation: one 284-water-cell lake spanning both
-        // native chunks; the separate creek and its bridges remain open.
-        "MnR09C00R00" => (48..=63).contains(&tile.x) && (24..=39).contains(&tile.y),
-        "MnR09C01R00" => (0..=7).contains(&tile.x) && (24..=39).contains(&tile.y),
-        // Route 14's 172-cell Survey Pond west of the young Mississippi.
-        "MnR14C00R00" => (4..=17).contains(&tile.x) && (6..=21).contains(&tile.y),
+        // Route 9 quarry excavation: one 284-cell lake spanning the
+        // native seam plus four separate, enclosed pits (44,44,36,44).
+        // The creek components on the west remain open under its bridge.
+        "MnR09C00R00" => ((48..=63).contains(&tile.x) && (24..=39).contains(&tile.y))
+            || ((10..=19).contains(&tile.x) && (6..=11).contains(&tile.y)),
+        "MnR09C01R00" => ((0..=7).contains(&tile.x) && (24..=39).contains(&tile.y))
+            || ((50..=59).contains(&tile.x) && (2..=7).contains(&tile.y))
+            || ((54..=61).contains(&tile.x) && (28..=33).contains(&tile.y)),
+        "MnR09C01R01" => (10..=19).contains(&tile.x) && (14..=19).contains(&tile.y),
+        // Route 14's 172-cell Survey Pond, 16-cell upper pocket and the
+        // separate east/fen pools. The 28-cell fen crosses the south seam;
+        // don't put a hole on that seam or freeze the young Mississippi.
+        "MnR14C00R00" => ((4..=17).contains(&tile.x) && (6..=21).contains(&tile.y))
+            || ((30..=33).contains(&tile.x) && (2..=5).contains(&tile.y)),
+        "MnR14C01R00" => ((22..=25).contains(&tile.x) && (18..=21).contains(&tile.y))
+            || ((16..=19).contains(&tile.x) && (46..=47).contains(&tile.y)),
+        "MnR14C01R01" => ((16..=19).contains(&tile.x) && (0..=5).contains(&tile.y))
+            || ((22..=23).contains(&tile.x) && (0..=5).contains(&tile.y)),
         _ => seasonal_water_map(map),
     }
 }
@@ -107,9 +120,12 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR13C00R00" => &[(47,11)], // 364 water/ice
         "MnR13C00R01" => &[(42,8)], // 503 water/ice
         "MnR13C00R02" => &[(45,14)], // 80 water/ice
-        "MnR09C00R00" => &[(54,24),(55,39)],
-        "MnR09C01R00" => &[(7,32)],
-        "MnR14C00R00" => &[(17,12),(14,21)],
+        "MnR09C00R00" => &[(54,24),(55,39),(15,11)],
+        "MnR09C01R00" => &[(7,32),(54,7),(59,31)],
+        "MnR09C01R01" => &[(15,19)],
+        "MnR14C00R00" => &[(17,12),(14,21),(32,5)],
+        "MnR14C01R00" => &[(24,21)],
+        "MnR14C01R01" => &[(18,5),(22,3)],
         "MnR15C00R00" => &[(25,2)], // 416 water/ice
         "MnR17C00R00" => &[(17,7)], // 172 water/ice
         "MnR17C00R01" => &[(19,4)], // 184 water/ice
