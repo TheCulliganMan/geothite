@@ -351,10 +351,10 @@ pub(super) fn prepare(
                 || map.map_name == "MnLeagueLobby"
                 || (map.attributes.environment.as_deref() == Some("DUNGEON")
                     && (timber_interiors::headquarters(&map.map_name)
+                        || timber_interiors::has_landmark_plan(&map.map_name)
                         || matches!(
                             map.map_name.as_str(),
                             "MnMinneapolisFoundryMuseum" | "MnMinneapolisBattleClub"
-                                | "MnGrandMaraisLighthouse" | "MnR11SplitRockLighthouse"
                         ))))
         {
             continue;
