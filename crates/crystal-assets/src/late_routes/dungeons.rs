@@ -482,10 +482,11 @@ impl GameDataSet {
         let (actor, event) = crate::minnesota_talk::street_homes::resident(
             &label(level, "Scout"),
             match level.name {
-                "MnR10CaveB1F" => "SPRITE_SUPER_NERD",
-                "MnR13CaveB1F" => "SPRITE_OFFICER",
-                "MnR17CaveB1F" => "SPRITE_SCIENTIST",
-                _ => "SPRITE_HIKER",
+                "MnR10CaveB1F" => "SPRITE_MN_VAR_TUNNEL_ENGINEER",
+                "MnR13CaveB1F" => "SPRITE_MN_VAR_PARK_RANGER",
+                "MnR17CaveB1F" => "SPRITE_MN_VAR_FOSSIL_RESEARCHER",
+                "MnR17CaveB2F" => "SPRITE_MN_VAR_PROSPECTOR",
+                _ => "SPRITE_MN_VAR_ICE_ANGLER_F",
             },
             (x - 2, y - 1),
             "DOWN",
