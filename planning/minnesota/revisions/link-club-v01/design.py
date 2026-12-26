@@ -149,7 +149,7 @@ def sign(label,count,pal):
     if bit=='1':canvas[y+4][start+index*6+x]=0
  names=[]
  for n in range(count):
-  t=Tile(label.replace(' ','')+str(n),pal)
+  t=Tile(label.replace(' ','')+'_'+str(count)+'_'+str(pal)+'_'+str(n),pal)
   t.a=[row[n*16:n*16+16] for row in canvas];names.append(t.finish())
  return names
 
@@ -167,7 +167,7 @@ lobby=[row+ext for row,ext in zip(LOBBY_OLD,[
  [W,W,W,W,W,W],[F,5,5,8,5,W],[F,F,F,F,F,W],[F,F,F,F,F,W]])]
 lobby += [[W]+[F]*12+[W],
  [W,F,5,5,F,F,F,5,5,F,F,5,F,W],
- [W]+[F]*12+[W],[W]*14]
+ [W,F,5,5,F,F,F,5,5,F,F,5,F,W],[W]*14]
 # Pods' old exit is a recessed south door on the west console bay.
 # A right-hand gallery extends beyond it. No former cell is removed or moved.
 def pod(colosseum=False):
@@ -175,7 +175,7 @@ def pod(colosseum=False):
  if colosseum:old[1][2]=0x19;old[2][2]=0x1d
  F=0x17;W=0x03
  return [row+ext for row,ext in zip(old,[
- [W,W,W,W,W,W],[F,W,W,W,W,W],[F,F,F,F,F,W],[F,F,F,F,F,W]])]+[
+ [W,W,W,W,W,W],[F,W,W,W,W,W],([F,F,F,F,F,W] if colosseum else [F,W,W,W,W,W]),[F,F,F,F,F,W]])]+[
  [W]*5+[F,F,F,F,F,W],
  [W]*5+[F,0x10,F,0x10,F,W],
  [W]*5+[W]*6]
@@ -286,6 +286,301 @@ for name,accent,ink,header in [('TradeCenter','red',3,'TRADE EXCHANGE'),('Coloss
   R.at(18,3,'record')
   R.zone(12,4,8,4,2,'time');R.paint(12,10,4,1,'goldBench','C');R.band(16,10,['goldCabinet0','goldCabinet1'])
  rooms.append(R)
+
+# Second-pass native art: draw coherent fixtures as complete pixel compositions
+# and then fit each 8px quadrant to its nearest genuine four-ink palette.
+# No rescaled stock images or arbitrary colors are allowed in final cells.
+from math import sqrt
+class Canvas:
+ def __init__(self,room,x,y,w,h):
+  self.room=room;self.x=x;self.y=y;self.w=w*16;self.h=h*16
+  self.a=[]
+  for v in range(self.h):
+   row=[]
+   for u in range(self.w):
+    t=T[room.tiles[x+u//16,y+v//16]]
+    row.append(tuple(PAL[int(t['inks'][(v%16)//8*2+(u%16)//8])][int(t['rows'][v%16][u%16])]))
+   self.a.append(row)
+ def pix(self,x,y,c):
+  if 0<=x<self.w and 0<=y<self.h:self.a[y][x]=tuple(c)
+ def box(self,x,y,w,h,c):
+  for yy in range(y,y+h):
+   for xx in range(x,x+w):self.pix(xx,yy,c)
+ def oval(self,x,y,w,h,c):
+  for yy in range(y,y+h):
+   for xx in range(x,x+w):
+    if ((xx-x-(w-1)/2)/(w/2))**2+((yy-y-(h-1)/2)/(h/2))**2<=1:self.pix(xx,yy,c)
+ def line(self,x,y,x2,y2,c,n=1):
+  d=max(abs(x-x2),abs(y-y2),1)
+  for i in range(d+1):self.box(round(x+(x2-x)*i/d),round(y+(y2-y)*i/d),n,n,c)
+ def bevel(self,x,y,w,h,ink,depth=3):
+  hi,mid,lo,edge=PAL[ink]
+  self.box(x+1,y+2,w,h,INK);self.box(x,y,w,h,edge)
+  self.box(x+1,y+1,w-2,h-2,lo);self.box(x+2,y+2,w-4,h-depth-3,mid)
+  self.box(x+2,y+2,w-4,1,hi);self.box(x+2,y+3,1,h-depth-5,hi)
+  self.box(x+2,y+h-depth-1,w-4,1,edge)
+ def seal(self,name):
+  for ty in range(self.h//16):
+   for tx in range(self.w//16):
+    inks=[];tile=Tile(name+str(tx)+'_'+str(ty),0)
+    for qy in range(2):
+     for qx in range(2):
+      pixels=[self.a[ty*16+qy*8+v][tx*16+qx*8+u] for v in range(8) for u in range(8)]
+      counts={}
+      for p in pixels:counts[p]=counts.get(p,0)+1
+      def err(p,k):return sum((a-b)**2 for a,b in zip(p,k))
+      def fit(ink):return sum(n*min(err(p,k) for k in PAL[ink]) for p,n in counts.items())
+      ink=min(range(8),key=fit);inks.append(str(ink))
+      for i,p in enumerate(pixels):tile.a[qy*8+i//8][qx*8+i%8]=min(range(4),key=lambda k:err(p,PAL[ink][k]))
+    tile.inks=''.join(inks)
+    self.room.at(self.x+tx,self.y+ty,tile.finish())
+
+INK=PAL[6][3];STEEL=PAL[6][1];SHADOW=PAL[6][2];SILVER=PAL[6][0]
+LIGHT=PAL[0][0];WHITE=PAL[1][0];CYAN=PAL[1][1];NAVY=PAL[1][2]
+GOLD=PAL[2][1];SUN=PAL[2][0];DARKGOLD=PAL[2][2]
+RED=PAL[3][1];RUBY=PAL[3][2];PEACH=PAL[3][0]
+TEAL=PAL[5][1];MINT=PAL[5][0];DARKTEAL=PAL[5][2]
+LILAC=PAL[7][0];VIOLET=PAL[7][1];DARKVIOLET=PAL[7][2]
+
+def panel(c,x,y,w,h,ink=6):
+ c.bevel(x,y,w,h,ink);c.box(x+3,y+4,w-6,h-9,INK)
+ # Dark recessed hatch, brass hinge and highlights.
+ c.box(x+4,y+5,w-8,1,STEEL);c.box(x+w-5,y+6,1,h-12,STEEL)
+ for i in (x+2,x+w-3):
+  c.pix(i,y+2,SILVER);c.pix(i,y+h-3,SILVER)
+def screen(c,x,y,w,h,ink=1,mode=0):
+ panel(c,x,y,w,h,6)
+ hi,mid,lo,_=PAL[ink]
+ c.box(x+4,y+5,w-8,h-10,lo)
+ c.box(x+5,y+6,w-10,1,mid)
+ if mode==0:
+  for i in range(3):
+   c.box(x+6,y+9+i*4,max(2,w-14-i*3),1,hi)
+ elif mode==1:
+  for i in range(4):
+   bx=x+6+i*4;c.box(bx,y+h-7-(i%3+1)*3,2,(i%3+1)*3,mid)
+  c.box(x+5,y+h-7,w-10,1,hi)
+ else:
+  for i in range(3):
+   c.line(x+6,y+8+i*4,x+w-7,y+10+i*4,mid)
+  c.oval(x+w//2-3,y+h//2-3,6,6,hi)
+ c.box(x+w//2-2,y+h-4,4,1,mid)
+def planter(c,x,y,w=16):
+ # Large original potted broadleaf plant, mounted on a blocked tile.
+ c.oval(x+2,y+18,w-2,5,SHADOW)
+ c.box(x+4,y+13,w-8,8,INK);c.box(x+5,y+14,w-10,5,DARKGOLD);c.box(x+5,y+14,w-10,1,GOLD)
+ for px,py,pw,ph in [(x+3,y+2,w-7,12),(x+1,y+6,w-3,8),(x+7,y+1,w-9,10)]:
+  c.oval(px,py,pw,ph,DARKTEAL);c.oval(px+1,py+1,max(3,pw-2),max(3,ph-3),TEAL)
+ c.line(x+7,y+11,x+3,y+5,MINT);c.line(x+7,y+11,x+10,y+3,MINT)
+def bench(c,x,y,w,ink):
+ c.bevel(x,y,w,15,6,4);c.box(x+3,y+3,w-6,7,PAL[ink][2]);c.box(x+4,y+3,w-8,2,PAL[ink][1])
+ for k in range(3):
+  xx=x+4+k*(w-8)//3
+  c.box(xx,y+8,(w-10)//3,4,PAL[ink][1]);c.box(xx,y+8,(w-10)//3,1,PAL[ink][0])
+ c.box(x+2,y+12,3,2,INK);c.box(x+w-5,y+12,3,2,INK)
+def conduit(c,x,y,x2,y2,color):
+ # dual rim-lit transmission conduits and discrete emitted-light highlights
+ c.line(x,y,x2,y2,INK,7);c.line(x+1,y+1,x2+1,y2+1,STEEL,5);c.line(x+2,y+2,x2+2,y2+2,color,3)
+ c.line(x+3,y+2,x2+3,y2+2,WHITE,1)
+def tube(c,x,y,ink):
+ hi,mid,lo,edge=PAL[ink]
+ # Transparent pod, ribbed metallic framing, suspended internal transfer ring.
+ c.oval(x+1,y+43,35,7,INK);c.box(x+2,y+6,32,34,edge);c.oval(x+2,y,32,13,edge)
+ c.oval(x+4,y+2,28,11,STEEL);c.box(x+4,y+7,28,26,STEEL)
+ c.box(x+6,y+9,24,22,lo);c.box(x+8,y+11,20,18,mid)
+ c.box(x+9,y+11,3,18,hi);c.box(x+25,y+12,2,16,edge)
+ c.oval(x+9,y+17,17,8,edge);c.oval(x+11,y+18,13,6,hi);c.oval(x+14,y+19,7,4,mid)
+ c.oval(x+3,y+30,30,10,edge);c.oval(x+5,y+31,26,7,SILVER);c.box(x+4,y+35,28,9,SHADOW)
+ for px in range(x+8,x+28,5):c.box(px,y+38,3,3,hi)
+ c.box(x+4,y+44,28,2,INK)
+def stellar(c,cx,cy,col):
+ c.oval(cx-11,cy-11,23,23,INK);c.oval(cx-9,cy-9,19,19,col)
+ c.oval(cx-6,cy-6,13,13,SHADOW)
+ c.line(cx-6,cy,cx+6,cy,LIGHT);c.line(cx,cy-6,cx,cy+6,LIGHT)
+ c.oval(cx-2,cy-2,5,5,LIGHT)
+def arc(c,cx,cy,rx,ry,ink):
+ hi,mid,lo,edge=PAL[ink]
+ for yy in range(cy-ry,cy+ry+1):
+  for xx in range(cx-rx,cx+rx+1):
+   s=((xx-cx)/rx)**2+((yy-cy)/ry)**2
+   if 0.70<=s<=1.06:c.pix(xx,yy,edge)
+   if 0.79<=s<=0.98:c.pix(xx,yy,mid if yy>cy else hi)
+   if 0.84<=s<=0.89:c.pix(xx,yy,hi)
+def duct_wall(c,x,y,w,h,ink=6):
+ c.box(x,y,w,h,INK);c.box(x+1,y+1,w-2,h-2,SHADOW);c.box(x+2,y+2,w-4,2,SILVER)
+ c.box(x+2,y+h-5,w-4,3,STEEL)
+ for xx in range(x+5,x+w-4,8):
+  c.box(xx,y+6,2,h-12,STEEL);c.pix(xx,y+6,SILVER)
+# Lobby: linked alcoves rather than flat open carpet. New wood-warm floor is
+# crossed by continuous teal wayfinding; machines / benches are solid geometry.
+c=Canvas(L,0,0,28,4)
+# service wall panels; individual labeled reception door banks remain the actual
+# native portal tiles. Window clusters behind staff provide visible depth.
+for x,ink in [(4,3),(8,1),(12,2)]:
+ # panel in north wall row 0; portal door art retained from first-pass
+ xx=x*16
+ c.box(xx,1,16,13,INK); c.box(xx+1,2,14,11,PAL[ink][2]);c.box(xx+2,3,12,2,PAL[ink][1]);c.box(xx+2,6,12,1,PAL[ink][0])
+c.seal('LobbyWall')
+c=Canvas(L,16,0,10,4)
+# This extends only wall/counter art; software PC remains precisely x23,3.
+c.box(0,16,c.w,16,INK);c.box(0,17,c.w,2,SILVER)
+for i,x in enumerate([4,36,68,100]):screen(c,x,19,28,13,5 if i<2 else 1,i%3)
+# Actual network desk's counter lip remains in row 2, with separate keyboard and
+# two lit status displays on solid counter squares.
+panel(c,31,33,29,14,5);screen(c,63,32,22,14,5,1)
+c.seal('LobbyNetwork')
+# Waiting bench islands (existing solid counter collisions) are now distinctive
+# actual upholstered furniture.
+for x,ink in [(4,3),(14,1),(22,2)]:
+ w=2 if x==22 else 4
+ c=Canvas(L,x,10,w,1);bench(c,0,0,w*16,ink);c.seal('LobbySeat'+str(x))
+# Trade: paired mechanized transport cylinders physically built into the
+# eastern wall; 3D-stepped base and conduits meet the distribution terminal.
+trade=next(r for r in rooms if r.name=='TradeCenter')
+c=Canvas(trade,12,2,8,4)
+duct_wall(c,0,0,128,24,6)
+# two raised portal frames with an integrated exchange control in between
+conduit(c,22,7,100,7,CYAN)
+tube(c,8,8,3);tube(c,79,8,1)
+screen(c,46,10,31,25,5,2)
+c.bevel(42,35,42,18,6,4)
+for q in range(4):c.box(47+q*8,39,5,4,[RED,PEACH,CYAN,MINT][q])
+# narrow fluorescent floor strip in front of the fixture as wayfinding
+c.box(31,54,65,3,INK);c.box(32,55,63,1,CYAN)
+c.seal('TradeMachine')
+# Battle center: broad full court plus stepped bank of individual spectator
+# seating and real score display, no cloned transfer pods.
+arena=next(r for r in rooms if r.name=='Colosseum')
+c=Canvas(arena,12,2,8,2)
+duct_wall(c,0,0,128,32,6)
+screen(c,5,3,30,23,1,1);screen(c,42,1,45,30,1,2);screen(c,94,3,29,23,3,1)
+c.box(43,25,43,2,SUN);c.seal('ArenaScore')
+c=Canvas(arena,12,4,8,6)
+# Inlaid competition turf, rounded corners and center seal. Court is walkable.
+c.box(0,0,128,96,INK);c.box(2,2,124,92,NAVY);c.box(5,5,118,86,DARKTEAL);c.box(8,8,112,80,TEAL)
+for p in range(10,110,8):c.box(p,10,3,1,MINT);c.box(p,85,3,1,MINT)
+c.box(13,13,102,1,WHITE);c.box(13,82,102,1,WHITE);c.box(13,13,1,70,WHITE);c.box(114,13,1,70,WHITE)
+c.box(64,14,1,68,WHITE);arc(c,64,48,20,20,5)
+# Two mirrored goal boxes, and an outlined central compass medallion
+for xx in [14,94]:
+ c.box(xx,27,20,2,WHITE);c.box(xx,69,20,2,WHITE);c.box(xx+(18 if xx==14 else 0),27,2,44,WHITE)
+stellar(c,64,48,SUN);c.seal('ArenaTurf')
+for x in [12,16]:
+ c=Canvas(arena,x,10,2,1);bench(c,0,0,32,1);c.seal('ArenaSpectators'+str(x))
+# Time Capsule: a magnificent round clock-gate, suspended star core, brass and
+# violet ribs, grounded machinery and radial floor inlay. Unlike trade pods.
+time=next(r for r in rooms if r.name=='TimeCapsule')
+c=Canvas(time,12,2,8,4)
+duct_wall(c,0,0,128,28,6)
+screen(c,0,3,22,24,2,2);screen(c,108,3,20,24,7,0)
+# Big circular aperture, phosphor ring and physically layered base.
+c.oval(18,0,92,58,INK);c.oval(23,2,82,52,DARKGOLD);c.oval(27,5,74,46,GOLD)
+c.oval(31,8,66,40,DARKVIOLET);c.oval(36,11,56,34,INK);c.oval(39,13,50,30,DARKVIOLET)
+arc(c,64,27,27,16,7);arc(c,64,27,35,20,2)
+# radial notches and a central chrono core
+for xx,yy in [(62,5),(62,47),(32,25),(94,25),(43,10),(83,10),(43,42),(83,42)]:c.box(xx,yy,4,3,SUN)
+stellar(c,64,27,LILAC)
+c.bevel(35,47,58,14,2,4);c.box(40,51,48,3,INK)
+for i in range(8):c.box(42+i*6,52,3,2,SUN if i%2 else VIOLET)
+c.seal('TimeGate')
+# Time archive floor radial sight line, small inlaid star steps instead of rug.
+c=Canvas(time,12,6,8,4)
+c.box(0,0,128,64,PAL[7][3]);c.box(1,1,126,62,DARKVIOLET)
+arc(c,64,31,55,28,7);arc(c,64,31,44,22,2);arc(c,64,31,29,15,7)
+stellar(c,64,31,SUN)
+for x,y in [(13,31),(112,31),(62,5),(62,57),(26,13),(102,13),(26,48),(102,48)]:c.box(x,y,3,3,LILAC)
+c.seal('TimeInlay')
+
+
+# The second-pass rooms must also have purpose at the actual original link
+# station. These floor strips are low, inlaid in the tile, and unobstructed.
+# The native console footprint stays fixed between actual partner positions.
+for R,ink in [(trade,3),(arena,1),(time,2)]:
+ c=Canvas(R,2,2,6,5)
+ hi,mid,lo,dark=PAL[ink]
+ # Tile-lined left station approach. Each partner has a distinct docking mark.
+ c.box(0,0,96,80,dark);c.box(2,2,92,76,lo);c.box(4,4,88,72,STEEL)
+ c.box(7,7,82,66,lo)
+ for x in (13,67):
+  c.oval(x-7,36,26,25,dark);c.oval(x-5,38,22,21,mid);c.oval(x-3,40,18,17,lo)
+  c.box(x+3,44,4,8,hi);c.box(x,47,10,2,hi)
+ # The central 32×16 console is physically solid in the old native room.
+ # A single crisp silhouette gives the player an unmistakable interaction post.
+ c.bevel(32,32,32,16,6,4)
+ c.box(35,35,26,7,dark)
+ if R.name=='TradeCenter':
+  c.box(37,36,9,5,RUBY);c.box(50,36,9,5,NAVY)
+  c.line(39,38,57,38,LIGHT)
+ elif R.name=='Colosseum':
+  c.box(36,36,11,5,NAVY);c.box(49,36,11,5,RUBY)
+  c.box(46,37,4,2,WHITE)
+ else:
+  c.box(35,36,26,5,DARKGOLD);c.oval(44,35,9,7,SUN);c.box(48,37,1,3,INK)
+ c.box(34,44,28,1,mid)
+ # Actual walkway approach: twin arrows connect visually to console positions.
+ for x in (14,76):
+  c.box(x,60,3,9,hi);c.line(x-4,63,x+1,58,hi);c.line(x+6,63,x+1,58,hi)
+ c.seal('OriginalStation'+R.name)
+
+# Three lobby alcoves: sign panels, polished service floor/front mats and
+# solid furniture instead of a giant blank empty foreground. Original
+# reception paths remain empty. The furniture uses new counter cells only.
+for x,ink in [(4,3),(8,1),(12,2)]:
+ c=Canvas(L,x,4,2,2)
+ hi,mid,lo,dark=PAL[ink]
+ c.box(0,0,32,32,dark);c.box(1,1,30,30,lo);c.box(3,3,26,26,mid)
+ c.box(5,5,22,22,lo);c.box(9,17,14,2,hi);c.box(9,20,14,1,mid)
+ if ink==3:
+  c.line(9,13,20,13,hi,2);c.line(19,10,23,13,hi);c.line(19,16,23,13,hi)
+ elif ink==1:
+  c.line(8,8,23,18,hi,2);c.line(23,8,8,18,hi,2)
+ else:
+  c.oval(10,7,12,12,hi);c.oval(12,9,8,8,lo);c.line(16,10,16,14,hi)
+ c.seal('ReceptionMat'+str(x))
+# Real low coffee/data tables: these occupy newly introduced solid counters.
+for x,ink in [(4,3),(14,1),(22,2)]:
+ w=2 if x==22 else 4
+ c=Canvas(L,x,12,w,1)
+ c.bevel(1,1,w*16-2,14,6,4)
+ c.box(5,3,w*16-10,7,PAL[ink][2]);c.box(6,4,w*16-12,1,PAL[ink][1])
+ # Laptop and small cup or botanical desk ornament on the solid tabletop.
+ screen(c,w*8-8,2,15,12,5,0)
+ c.oval(8,5,5,5,SUN);c.oval(9,6,3,3,DARKGOLD)
+ c.oval(w*16-14,4,7,6,DARKTEAL);c.oval(w*16-13,5,5,4,TEAL)
+ c.seal('LobbyTables'+str(x))
+# Physically identifiable info terminals at front edge of the two east machines.
+for R,ink in [(trade,3),(time,2)]:
+ c=Canvas(R,18,5,2,1)
+ screen(c,0,0,27,16,ink,0);c.seal('EastInfo'+R.name)
+
+
+# Finish wayfinding and preserve actual collision silhouettes. The old Battle
+# room has an extra solid screen above its console; visibly show that obstacle.
+c=Canvas(arena,4,3,2,1)
+screen(c,0,0,32,16,1,2);c.seal('ArenaOldConsoleWall')
+# Service labels on solid original north-wall cells; the doors stay unchanged.
+L.label(6,1,'TRADE',2,3)
+L.label(10,1,'BATTLE',3,1)
+L.label(13,1,'TIME',3,2)
+# Art-deco central wayfinding in the open concourse: path-integrated compass,
+# radial gold highlights, small arrow markers toward each real reception alcove.
+c=Canvas(L,4,8,20,2)
+c.box(0,0,320,32,INK);c.box(2,2,316,28,DARKTEAL);c.box(4,4,312,24,TEAL)
+c.box(6,6,308,1,MINT);c.box(6,25,308,1,MINT)
+for x in [16,48,82,114,206,238,272,304]:
+ c.box(x,14,5,4,MINT)
+ c.line(x-3,14,x+2,10,MINT);c.line(x+7,14,x+2,10,MINT)
+c.oval(140,1,40,30,INK);c.oval(142,3,36,26,DARKGOLD);c.oval(145,5,30,22,GOLD);stellar(c,160,16,SUN)
+c.seal('LobbyCentralCompass')
+# Architectural decorative pilasters on the actual solid side edges, alternating
+# ribbed uplights and dark wall sections rather than blank bands.
+for x in [0,26]:
+ c=Canvas(L,x,8,2,6)
+ for y in [1,38,75]:
+  c.bevel(3,y,26,18,6,5);c.box(7,y+4,18,7,DARKTEAL);c.box(8,y+5,16,2,TEAL);c.box(8,y+5,16,1,MINT)
+  c.box(10,y+14,12,2,SILVER)
+ c.seal('LobbySideLight'+str(x))
+
 
 art={'palettes':{'linkClub':[[c for rgb in pal for c in rgb] for pal in PAL]},'tiles':T,
 'rooms':{R.name:{'source':R.bank,'legacy':None,'palette':'linkClub','details':R.details()} for R in rooms}}

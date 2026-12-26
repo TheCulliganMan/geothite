@@ -166,7 +166,7 @@ impl GameDataSet {
                 "TradeCenter" => sign(
                     &mut room,
                     18,
-                    3,
+                    5,
                     "MnLinkExchangeInfo",
                     &[
                         "TRADE EXCHANGE",
@@ -193,7 +193,7 @@ impl GameDataSet {
                 "TimeCapsule" => sign(
                     &mut room,
                     18,
-                    3,
+                    5,
                     "MnLinkArchiveInfo",
                     &[
                         "TIME ARCHIVE",
