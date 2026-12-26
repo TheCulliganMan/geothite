@@ -11,7 +11,7 @@ use crate::bevy_shell::{PartyAction, PartyFieldMove, StartMenuOption, VisibleShe
 use super::northstar_campaign::learn_machine_on;
 use super::northstar_earned_services::walk;
 
-fn fly_home(c: &mut VisibleShellController, r: &CrystalRuntime) {
+pub(super) fn fly_to(c: &mut VisibleShellController, r: &CrystalRuntime, flag: &str, map: &str) {
     let slot = c
         .snapshot()
         .expect("earned Fly partner")
@@ -88,7 +88,7 @@ fn fly_home(c: &mut VisibleShellController, r: &CrystalRuntime) {
             .as_ref()
             .expect("Fly cursor")
             .option_index;
-        if destinations[index].flypoint_flag == "ENGINE_FLYPOINT_MN_WINONA" {
+        if destinations[index].flypoint_flag == flag {
             break;
         }
         press(c, GameButton::Down);
@@ -104,12 +104,12 @@ fn fly_home(c: &mut VisibleShellController, r: &CrystalRuntime) {
             .expect("Fly cursor")
             .option_index]
             .flypoint_flag,
-        "ENGINE_FLYPOINT_MN_WINONA"
+        flag
     );
     press(c, GameButton::A);
     assert!(c.shell.visible_fly_animation.is_some());
     for _ in 0..512 {
-        if c.snapshot().expect("native Fly landing").overworld.map_name == "MnWinona" {
+        if c.snapshot().expect("native Fly landing").overworld.map_name == map {
             break;
         }
         c.wait_frames(16).expect("native Fly animation");
@@ -123,7 +123,7 @@ fn fly_home(c: &mut VisibleShellController, r: &CrystalRuntime) {
     assert!(c.shell.visible_fly_animation.is_none());
     assert_eq!(
         c.snapshot().expect("actual home return").overworld.map_name,
-        "MnWinona"
+        map
     );
 }
 
@@ -136,7 +136,17 @@ fn return_and_claim(c: &mut VisibleShellController, r: &CrystalRuntime, root: &A
     let (door, _) = city_port(r, "MnEly", "MnElyPokecenter1F");
     walk(c, r, (3, 6));
     travel(c, GameButton::Down, "MnEly", door);
-    fly_home(c, r);
+    fly_to(c, r, "ENGINE_FLYPOINT_MN_WINONA", "MnWinona");
+    crate::bevy_shell::tests::winona::finish(c);
+    if r.data().maps["MnWinona"]
+        .scripts
+        .contains_key("MnN2LateHomeScene")
+    {
+        assert!(crate::bevy_shell::tests::northstar_ice_lair::event(
+            c,
+            "EVENT_MN_N2_HOME_FINALE_SEEN"
+        ));
+    }
     continue_in_place(c, root, r, "campaign-earned-fly-home");
     let (door, arrival) = city_port(r, "MnWinona", "MnWinonaFieldStation");
     walk(c, r, door);

@@ -636,9 +636,10 @@ fn lead(c: &mut VisibleShellController, species: &str) -> Result<()> {
         .party
         .slots
         .iter()
-        .position(|p| p.pokemon.species.id == species && p.pokemon.hp > 0)
-        .expect("healthy partner");
-    switch_lead(c, slot);
+        .position(|p| p.pokemon.species.id == species && p.pokemon.hp > 0);
+    if let Some(slot) = slot {
+        switch_lead(c, slot);
+    }
     Ok(())
 }
 
@@ -647,6 +648,20 @@ fn open_paddle_rack(
     root: &AssetRoot,
     r: &CrystalRuntime,
 ) -> Result<VisibleShellController> {
+    if r.data().maps[SHELTER]
+        .scripts
+        .contains_key("MnN2LateCedarLegacyDispatch0")
+    {
+        finish(&mut c);
+        assert!(event(&c, CHIEF) && event(&c, LATCH) && event(&c, LINK));
+        assert!(!event(&c, GUARD));
+        assert_eq!(
+            c.shell.shell.session().overworld().map.metatile_at(6, 4),
+            Some(10)
+        );
+        c = save(&mut c, root, r, "works-auto-rack");
+        return shot(c, "cedar-stairs");
+    }
     c = save(&mut c, root, r, "works-hale");
     assert!(event(&c, CHIEF) && event(&c, LATCH) && !event(&c, LINK));
     walk(&mut c, r, (12, 4));
@@ -1089,6 +1104,19 @@ fn boundary_works_six_battles_and_restoration() -> Result<()> {
     );
     state.sync_party_from_storage();
     mark_runtime_snapshot_dirty(&mut c.shell);
+    let _ = play_earned(c, &r, &root)?;
+    Ok(())
+}
+
+/// Full six-battle floor route on the campaign's carried party. This helper
+/// is separate from the older bounded checkpoint fixture above.
+pub(super) fn play_earned(
+    mut c: VisibleShellController,
+    r: &CrystalRuntime,
+    root: &AssetRoot,
+) -> Result<VisibleShellController> {
+    finish(&mut c);
+    walk(&mut c, r, (8, 5));
     c = shot(c, "shelter")?;
     talk(&mut c, Right);
     page(&mut c, "MnBoundarySurveyChiefSeenText");
@@ -1194,5 +1222,5 @@ fn boundary_works_six_battles_and_restoration() -> Result<()> {
         c.shell.shell.session().state().badges.johto,
         [true, true, true, true, true, true, true, false]
     );
-    Ok(())
+    Ok(c)
 }

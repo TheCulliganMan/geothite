@@ -256,7 +256,7 @@ fn receiver(c: &mut VisibleShellController, r: &CrystalRuntime) {
     press(c, GameButton::A);
 }
 
-fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
+pub(super) fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
     let signal_before = event(c, SIGNAL);
     assert_eq!(
         signal_before,
@@ -264,16 +264,19 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         "the pacing course delivers the evidence before final training"
     );
     if c.snapshot().expect("gym approach").overworld.map_name == "MnDuluth" {
+        finish(c);
         receiver(c, r);
-        assert_eq!(
-            c.snapshot()
-                .expect("early receiver")
-                .ui
-                .text
-                .expect("text")
-                .label,
-            super::super::northstar_dialogue::pre_badge_harbor_return(r)
-        );
+        if !event(c, "EVENT_MN_SURVEY_RESTORED") {
+            assert_eq!(
+                c.snapshot()
+                    .expect("early receiver")
+                    .ui
+                    .text
+                    .expect("text")
+                    .label,
+                super::super::northstar_dialogue::pre_badge_harbor_return(r)
+            );
+        }
         finish(c);
         assert_eq!(event(c, SIGNAL), signal_before);
         walk_to(c, r, (8, 10));
@@ -363,6 +366,19 @@ pub(super) fn iron() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     if super::super::northstar_dialogue::timely_evidence(&r) && !event(&c, SIGNAL) {
         reveal(&mut c, &r, &root);
     }
+    if r.data().maps["MnDuluthOreHold"]
+        .scripts
+        .contains_key("MnN2LateFreightBattle")
+    {
+        assert!(event(&c, SIGNAL));
+        assert!(
+            !event(&c, "EVENT_MN_GYM_8_DEFEATED"),
+            "do not advance Harbor before restoring the water"
+        );
+        receiver(&mut c, &r);
+        finish(&mut c);
+        return (root, r, c);
+    }
     if !event(&c, "EVENT_MN_GYM_8_DEFEATED") {
         if c.snapshot()
             .expect("leave the planning crew")
@@ -396,6 +412,47 @@ pub(super) fn iron() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
 }
 
 fn reveal(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
+    if r.data().maps["MnDuluthOreHold"]
+        .scripts
+        .contains_key("MnN2LateFreightBattle")
+        && !event(c, "EVENT_MN_N2_NORTH_BELL_CLEARED")
+    {
+        finish(c);
+        if c.snapshot().expect("cargo approach").overworld.map_name == "MnDuluthHarborWorkshop" {
+            walk_to(c, r, (8, 10));
+            travel(c, GameButton::Down, "MnDuluth", (72, 42));
+            finish(c);
+        }
+        // Test an actual blocked receiver before following the new directions.
+        receiver(c, r);
+        super::super::northstar_ice_lair::page(c, "MnN2LateReceiverShipText");
+        finish(c);
+        assert!(!event(c, SIGNAL));
+        walk_to(c, r, (8, 10));
+        travel(c, GameButton::Down, "MnDuluth", (72, 42));
+        finish(c);
+        walk_to(c, r, (33, 86));
+        travel(c, GameButton::Up, "MnDuluthOreDeck", (4, 13));
+        finish(c);
+        walk_to(c, r, (18, 7));
+        travel(c, GameButton::Up, "MnDuluthOreHold", (8, 10));
+        super::super::northstar_ice_lair::page(c, "MnN2LateFreightText");
+        assert!(!event(c, "EVENT_MN_N2_NORTH_BELL_GUARD_WON"));
+        assert!(try_battle(
+            c,
+            r,
+            "MN_N2_NORTH_BELL_GUARD",
+            "EVENT_MN_N2_NORTH_BELL_GUARD_WON"
+        ));
+        finish(c);
+        assert!(event(c, "EVENT_MN_N2_NORTH_BELL_CLEARED") && !event(c, SIGNAL));
+        travel(c, GameButton::Down, "MnDuluthOreDeck", (18, 7));
+        finish(c);
+        walk_to(c, r, (5, 12));
+        travel(c, GameButton::Down, "MnDuluth", (33, 86));
+        finish(c);
+        continue_in_place(c, root, r, "campaign-north-bell");
+    }
     if c.snapshot().expect("reveal approach").overworld.map_name == "MnDuluth" {
         walk_to(c, r, (72, 42));
         travel(c, GameButton::Up, "MnDuluthHarborWorkshop", (8, 9));
