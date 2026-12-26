@@ -1,0 +1,1064 @@
+use crate::grand_marais_modpack::authoring::text;
+use crate::runtime_script_authoring::{command as c, refresh_event_section};
+use crate::{GameDataSet, MapModule};
+use anyhow::{Context, Result, ensure};
+use crystal_core::map::{CoordEvent, MapScene, MapScriptSectionCommand, ObjectEvent};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+
+const DEPOT: &str = "EVENT_MN_DEPOT_CLEARED";
+const SIGNAL: &str = "EVENT_MN_LIGHTHOUSE_SIGNAL";
+const ALERT: &str = "EVENT_MN_RADIO_ICE_ALERT";
+const CLEAR: &str = "EVENT_MN_RADIO_ICE_CLEAR";
+const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
+const TITLE: &str = "EVENT_MN_LEAGUE_CHAMPION";
+const BRIEF: &str = "EVENT_MN_N2_NORTH_BELL_BRIEFED";
+const DECK: &str = "EVENT_MN_N2_NORTH_BELL_DECK_SEEN";
+const GUARD: &str = "EVENT_MN_N2_NORTH_BELL_GUARD_WON";
+const SHIP: &str = "EVENT_MN_N2_NORTH_BELL_CLEARED";
+const DEPOT_INTRO: &str = "EVENT_MN_N2_DEPOT_INTRO_SEEN";
+const SORT: &str = "EVENT_MN_N2_SORTING_SEEN";
+const STUDIO: &str = "EVENT_MN_N2_STUDIO_SEEN";
+const YARD: &str = "EVENT_MN_N2_YARD_SEEN";
+const TOWER: &str = "EVENT_MN_N2_TRANSMITTER_SEEN";
+const HANDOFF: &str = "EVENT_MN_N2_GALE_RESCUE_HANDOFF";
+const CEDAR: &str = "EVENT_MN_N2_CEDAR_INTRO_SEEN";
+const B1: &str = "EVENT_MN_N2_LANDING_SEEN";
+const B2: &str = "EVENT_MN_N2_RESERVOIR_SEEN";
+const B3: &str = "EVENT_MN_N2_CROSSING_SEEN";
+const B4: &str = "EVENT_MN_N2_INTAKE_SEEN";
+const HARBOR: &str = "EVENT_MN_N2_HARBOR_RESTORED_SEEN";
+const ELY: &str = "EVENT_MN_N2_ELY_ARRIVAL_SEEN";
+const HOME: &str = "EVENT_MN_N2_HOME_FINALE_SEEN";
+const CHIEF: &str = "EVENT_MN_SURVEY_CHIEF_DEFEATED";
+const LATCH: &str = "EVENT_MN_BASIN_LATCH";
+const LINK: &str = "EVENT_MN_ARC_LINK_SENT";
+
+fn put(room: &mut MapModule, key: &str, rows: Vec<Value>) {
+    room.scripts.insert(key.into(), Value::Array(rows));
+}
+fn end() -> Vec<Value> {
+    vec![c("end", &[])]
+}
+fn say(label: &str) -> Vec<Value> {
+    vec![
+        c("opentext", &[]),
+        c("writetext", &[label]),
+        c("waitbutton", &[]),
+        c("closetext", &[]),
+    ]
+}
+fn guard(flag: &str, wanted: bool, dest: &str) -> Vec<Value> {
+    vec![
+        c("checkevent", &[flag]),
+        c(if wanted { "iffalse" } else { "iftrue" }, &[dest]),
+    ]
+}
+fn section(room: &mut MapModule, command: &str, args: &[&str], index: usize) {
+    room.map_script_section_commands.insert(
+        index,
+        MapScriptSectionCommand {
+            command: command.into(),
+            args: args.iter().map(|s| (*s).into()).collect(),
+            command_index: index,
+        },
+    );
+    for (n, row) in room.map_script_section_commands.iter_mut().enumerate() {
+        row.command_index = n;
+    }
+}
+fn scene_table(
+    data: &mut GameDataSet,
+    room: &mut MapModule,
+    prefix: &str,
+    conds: &[(&str, bool)],
+    body: &str,
+) {
+    // Each current scene keeps its ID and its original fallback. This also
+    // wraps the early-story overlay if it already owns the arrival scene.
+    if room.scenes.scenes.is_empty() {
+        let id = format!("SCENE_MN_N2_LATE_{}", prefix.to_uppercase());
+        let fallback = format!("MnN2Late{prefix}Empty");
+        put(room, &fallback, end());
+        data.story_event_script_constants
+            .maps
+            .entry(room.id.clone())
+            .or_default()
+            .insert(id.clone(), 0);
+        if room.map_script_section_commands.is_empty() {
+            section(room, "def_scene_scripts", &[], 0);
+            section(room, "def_callbacks", &[], 1);
+        }
+        let at = room
+            .map_script_section_commands
+            .iter()
+            .position(|r| r.command == "def_callbacks")
+            .unwrap_or(1);
+        section(room, "scene_script", &[&fallback, &id], at);
+        room.scenes.scenes.push(MapScene {
+            scene_id: id,
+            script_name: Some(fallback),
+        });
+    }
+    for index in 0..room.scenes.scenes.len() {
+        let old = room.scenes.scenes[index]
+            .script_name
+            .clone()
+            .unwrap_or_default();
+        let fallback = if old.is_empty() {
+            let label = format!("MnN2Late{prefix}Empty{index}");
+            put(room, &label, end());
+            label
+        } else {
+            old.clone()
+        };
+        let wrapper = format!("MnN2Late{prefix}Dispatch{index}");
+        let mut rows = Vec::new();
+        for &(flag, wanted) in conds {
+            rows.extend(guard(flag, wanted, &fallback));
+        }
+        rows.push(c("sjump", &[body]));
+        put(room, &wrapper, rows);
+        room.scenes.scenes[index].script_name = Some(wrapper.clone());
+        if let Some(row) = room
+            .map_script_section_commands
+            .iter_mut()
+            .filter(|r| r.command == "scene_script")
+            .nth(index)
+        {
+            if row.args.is_empty() {
+                row.args.push(wrapper);
+            } else {
+                row.args[0] = wrapper;
+            }
+        }
+    }
+}
+fn floor(data: &GameDataSet, room: &MapModule, x: u16, y: u16) -> bool {
+    if x >= room.attributes.width * 2 || y >= room.attributes.height * 2 {
+        return false;
+    }
+    let Some(block) = room
+        .blocks
+        .get(usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(x / 2))
+    else {
+        return false;
+    };
+    let Some(roles) = data
+        .tilesets
+        .get(&room.attributes.tileset_name)
+        .and_then(|t| t.collision.get(&format!("{block:02x}")))
+    else {
+        return false;
+    };
+    matches!(
+        roles
+            .get(usize::from(y % 2 * 2 + x % 2))
+            .map(String::as_str),
+        Some("FLOOR")
+    ) && !room.objects.iter().any(|o| o.x == x && o.y == y)
+        && !room.events.warps.iter().any(|o| o.x == x && o.y == y)
+        && !room.events.bg_events.iter().any(|o| o.x == x && o.y == y)
+        && !room
+            .events
+            .coord_events
+            .iter()
+            .any(|o| o.x == x && o.y == y)
+}
+
+fn stage(
+    data: &GameDataSet,
+    room: &mut MapModule,
+    prefix: &str,
+    sprite: &str,
+    line: &str,
+) -> String {
+    // Select a clear two-tile lane near the arrival based on the actual
+    // player position; no guessed coordinates on a resized map. Actors
+    // are transient and cannot occupy the player's cell or a door.
+    let root = format!("MnN2Late{prefix}Stage");
+    let actor = format!("MN_N2_LATE_{}", prefix.to_uppercase());
+    let hide = format!("MnN2Late{prefix}Hide");
+    let none = format!("MnN2Late{prefix}NoLane");
+    put(room, &none, vec![c("return", &[])]);
+    let (w, h) = (room.attributes.width * 2, room.attributes.height * 2);
+    let mut row_routes = vec![c("readvar", &["VAR_YCOORD"])];
+    let mut origin = None;
+    for y0 in (0..h).step_by(6) {
+        let row = format!("{root}Y{y0}");
+        row_routes.push(c("ifless", &[&(y0 + 6).to_string(), &row]));
+        let mut routes = vec![c("readvar", &["VAR_XCOORD"])];
+        for x0 in (0..w).step_by(6) {
+            let mut choices = Vec::new();
+            let mid = (i32::from(x0) + 2, i32::from(y0) + 2);
+            for y in y0.saturating_sub(4)..(y0 + 10).min(h) {
+                for x in x0.saturating_sub(4)..(x0 + 10).min(w) {
+                    let outside = |x: u16, y: u16| x < x0 || x >= x0 + 6 || y < y0 || y >= y0 + 6;
+                    if !outside(x, y) || !floor(data, room, x, y) {
+                        continue;
+                    }
+                    for (dx, dy, dir) in [
+                        (1, 0, "RIGHT"),
+                        (-1, 0, "LEFT"),
+                        (0, 1, "DOWN"),
+                        (0, -1, "UP"),
+                    ] {
+                        let sx = i32::from(x) - dx;
+                        let sy = i32::from(y) - dy;
+                        if sx < 0 || sy < 0 {
+                            continue;
+                        }
+                        let (sx, sy) = (sx as u16, sy as u16);
+                        if !outside(sx, sy) || !floor(data, room, sx, sy) {
+                            continue;
+                        }
+                        let distance = (i32::from(x) - mid.0).abs() + (i32::from(y) - mid.1).abs();
+                        choices.push((distance, x, y, sx, sy, dir));
+                    }
+                }
+            }
+            let dest = format!("{root}Y{y0}X{x0}");
+            if let Some(&(_, x, y, sx, sy, dir)) = choices.iter().min() {
+                origin.get_or_insert((sx, sy));
+                let movement = format!("{root}{dir}");
+                put(room, &movement, vec![c("step", &[dir]), c("step_end", &[])]);
+                let face = if (i32::from(x) - mid.0).abs() > (i32::from(y) - mid.1).abs() {
+                    if i32::from(x) > mid.0 {
+                        "LEFT"
+                    } else {
+                        "RIGHT"
+                    }
+                } else if i32::from(y) > mid.1 {
+                    "UP"
+                } else {
+                    "DOWN"
+                };
+                put(
+                    room,
+                    &dest,
+                    vec![
+                        c("moveobject", &[&actor, &sx.to_string(), &sy.to_string()]),
+                        c("appear", &[&actor]),
+                        c("applymovement", &[&actor, &movement]),
+                        c("turnobject", &[&actor, face]),
+                        c("showemote", &["EMOTE_SHOCK", &actor, "12"]),
+                        c("setlasttalked", &[&actor]),
+                        c("return", &[]),
+                    ],
+                );
+                routes.push(c("ifless", &[&(x0 + 6).to_string(), &dest]));
+            } else {
+                routes.push(c("ifless", &[&(x0 + 6).to_string(), &none]));
+            }
+        }
+        routes.push(c("return", &[]));
+        put(room, &row, routes);
+    }
+    row_routes.push(c("return", &[]));
+    put(room, &root, row_routes);
+    if let Some((x, y)) = origin {
+        let idle = format!("MnN2Late{prefix}Actor");
+        put(room, &idle, vec![c("jumptext", &[line])]);
+        room.objects.push(ObjectEvent {
+            sprite: sprite.into(),
+            sprite_has_facings: true,
+            x,
+            y,
+            spritemovedata: "SPRITEMOVEDATA_STANDING_DOWN".into(),
+            move_range_x: 0,
+            move_range_y: 0,
+            hram_x: -1,
+            hram_y: -1,
+            pal: 0,
+            object_type: "OBJECTTYPE_SCRIPT".into(),
+            radius: 0,
+            script: idle,
+            label: Some(actor.clone()),
+            event_flag: "-1".into(),
+            object_identifier: Some(actor.clone()),
+            sightline_direction_override: None,
+        });
+        put(
+            room,
+            &hide,
+            vec![c("disappear", &[&actor]), c("endcallback", &[])],
+        );
+        let at = room.map_script_section_commands.len();
+        section(room, "callback", &["MAPCALLBACK_OBJECTS", &hide], at);
+    } else {
+        put(room, &root, vec![c("return", &[])]);
+    }
+    root
+}
+fn intro(
+    data: &mut GameDataSet,
+    room: &mut MapModule,
+    prefix: &str,
+    sprite: &str,
+    conds: &[(&str, bool)],
+    mark: &str,
+    lines: &[&str],
+) {
+    let body = format!("MnN2Late{prefix}Scene");
+    let line = format!("MnN2Late{prefix}Text");
+    text(room, &line, lines);
+    let pose = stage(data, room, prefix, sprite, &line);
+    let mut rows = vec![c("scall", &[&pose])];
+    rows.extend(say(&line));
+    rows.extend([
+        c("setevent", &[mark]),
+        c(
+            "disappear",
+            &[&format!("MN_N2_LATE_{}", prefix.to_uppercase())],
+        ),
+        c("end", &[]),
+    ]);
+    put(room, &body, rows);
+    let mut checks = conds.to_vec();
+    checks.push((mark, false));
+    scene_table(data, room, prefix, &checks, &body);
+}
+fn edit<F>(data: &mut GameDataSet, id: &str, run: F) -> Result<()>
+where
+    F: FnOnce(&mut GameDataSet, &mut MapModule) -> Result<()>,
+{
+    let mut room = data
+        .maps
+        .remove(id)
+        .with_context(|| format!("late cinematic map {id}"))?;
+    let old = room.scripts.clone();
+    run(data, &mut room)?;
+    refresh_event_section(&mut room);
+    let name = &room.id;
+    let body = &room.scripts;
+    let changed: BTreeSet<String> = body
+        .iter()
+        .filter(|(label, source)| old.get(label.as_str()) != Some(*source))
+        .map(|(label, _)| label.clone())
+        .collect();
+    // Only replace changed programs; other overlays may provide typed
+    // commands or text whose source mirror intentionally differs.
+    macro_rules! update {
+        ($field:ident,$parse:ident) => {{
+            room.$field.retain(|r| !changed.contains(&r.source_script));
+            room.$field.extend(
+                crate::$parse(name, body)?
+                    .into_iter()
+                    .filter(|r| changed.contains(&r.source_script)),
+            );
+        }};
+    }
+    update!(script_flag_commands, parse_script_flag_commands);
+    update!(script_control_commands, parse_script_control_commands);
+    update!(script_text_commands, parse_script_text_commands);
+    room.script_text_bodies.extend(
+        crate::parse_script_text_bodies(name, body)?
+            .into_iter()
+            .filter(|(key, _)| changed.contains(key)),
+    );
+    update!(script_object_commands, parse_script_object_commands);
+    update!(script_runtime_commands, parse_script_runtime_commands);
+    update!(script_variable_commands, parse_script_variable_commands);
+    update!(script_audio_commands, parse_script_audio_commands);
+    update!(script_block_changes, parse_script_block_changes);
+    update!(scripted_trainer_battles, parse_scripted_trainer_battles);
+    room.script_movements
+        .retain(|r| !changed.contains(&r.label));
+    room.script_movements.extend(
+        crate::parse_script_movements(name, body, &room.script_object_commands)?
+            .into_iter()
+            .filter(|r| changed.contains(&r.label)),
+    );
+    room.trainer_scripts.extend(
+        crate::parse_trainer_scripts(name, body)?
+            .into_iter()
+            .filter(|(k, _)| changed.contains(k)),
+    );
+    crate::insert_compiled_map_split_payloads(
+        &mut data.map_scripts,
+        &mut data.npcs,
+        id,
+        room.attributes
+            .map_scripts_label
+            .as_deref()
+            .context("late script section")?,
+        room.attributes
+            .map_events_label
+            .as_deref()
+            .context("late event section")?,
+        &room,
+    )?;
+    data.maps.insert(id.into(), room);
+    Ok(())
+}
+impl GameDataSet {
+    pub fn materialize_cinematic_late(
+        &mut self,
+        _files: &mut BTreeMap<String, Vec<u8>>,
+    ) -> Result<()> {
+        let constants = &mut self.story_event_script_constants;
+        let last = constants
+            .global
+            .iter()
+            .chain(constants.maps.values().flatten())
+            .filter(|(k, _)| k.starts_with("EVENT_"))
+            .filter_map(|(_, v)| u16::try_from(*v).ok())
+            .max()
+            .context("late flags")?;
+        for (i, key) in [
+            BRIEF,
+            DECK,
+            GUARD,
+            SHIP,
+            DEPOT_INTRO,
+            SORT,
+            STUDIO,
+            YARD,
+            TOWER,
+            HANDOFF,
+            CEDAR,
+            B1,
+            B2,
+            B3,
+            B4,
+            HARBOR,
+            ELY,
+            HOME,
+        ]
+        .iter()
+        .enumerate()
+        {
+            ensure!(
+                constants
+                    .global
+                    .insert(
+                        (*key).into(),
+                        i64::from(
+                            last.checked_add(i as u16 + 1)
+                                .context("event flag capacity")?
+                        )
+                    )
+                    .is_none(),
+                "duplicate late flag {key}"
+            );
+        }
+        // The cargo encounter has an independent trainer identity, with the
+        // same established battle art/AI and locally appropriate partners.
+        let mut guard_trainer = self
+            .trainers
+            .get("MN_RADIO_PAX")
+            .context("freight guard template")?
+            .clone();
+        let class = guard_trainer.trainer_class.clone();
+        let number = self
+            .trainers
+            .trainers
+            .values()
+            .filter(|t| t.trainer_class == class)
+            .filter_map(|t| self.story_event_script_constants.global.get(&t.trainer_id))
+            .copied()
+            .max()
+            .context("freight trainer number")?
+            + 1;
+        ensure!(number <= 255, "freight guard trainer capacity");
+        guard_trainer.trainer_id = "MN_N2_NORTH_BELL_GUARD".into();
+        guard_trainer.name = "FREIGHT".into();
+        self.trainers.insert(guard_trainer)?;
+        self.story_event_script_constants
+            .global
+            .insert("MN_N2_NORTH_BELL_GUARD".into(), number);
+
+        edit(self, "MnDuluth", |data, room| {
+            intro(
+                data,
+                room,
+                "DuluthCargo",
+                "SPRITE_SAILOR",
+                &[
+                    (DEPOT, true),
+                    (SIGNAL, false),
+                    (RESTORED, false),
+                    ("EVENT_MN_GYM_8_DEFEATED", false),
+                ],
+                BRIEF,
+                &[
+                    "ENGINEER: Wait! Those pump serials match the ore cargo that came in last night.",
+                    "CAPTAIN EERO has the manifest. His ship is the NORTH BELL.",
+                    "Go to the southwest docks. Board the ship by the gangway. I'll wait in the HARBOR WORKSHOP.",
+                ],
+            );
+            intro(
+                data,
+                room,
+                "HarborThanks",
+                "SPRITE_SAILOR",
+                &[(RESTORED, true)],
+                HARBOR,
+                &[
+                    "ENGINEER: The creek gauges are rising! Your work at the intake saved our harbor.",
+                    "NOREK has reopened DULUTH GYM. He wants to challenge you himself.",
+                    "Once you win the HARBOR BADGE, go north to ELY and register for the LEAGUE.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnDuluthOreDeck", |data, room| {
+            intro(
+                data,
+                room,
+                "NorthBellDeck",
+                "SPRITE_SAILOR",
+                &[
+                    (DEPOT, true),
+                    (SIGNAL, false),
+                    (RESTORED, false),
+                    ("EVENT_MN_GYM_8_DEFEATED", false),
+                ],
+                DECK,
+                &[
+                    "MATE: We unloaded every crate except one. A stranger won't let our crew touch it.",
+                    "Take the ladder near the middle of the deck down to the cargo HOLD.",
+                    "Help us see where that pump was supposed to go.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnDuluthOreHold", |data, room| {
+            const BATTLE: &str = "MnN2LateFreightBattle";
+            const DONE: &str = "MnN2LateFreightCleared";
+            text(
+                room,
+                "MnN2LateFreightText",
+                &["ICE GUARD: That's classified cargo. Get off this ship!"],
+            );
+            text(
+                room,
+                "MnN2LateFreightWon",
+                &["Fine! Keep the manifest. I was only guarding the shipment."],
+            );
+            text(room, "MnN2LateFreightLost", &["Back on deck with you!"]);
+            let pose = stage(
+                data,
+                room,
+                "FreightGuard",
+                "SPRITE_ROCKET",
+                "MnN2LateFreightText",
+            );
+            let mut rows = guard(GUARD, true, "MnN2LateFreightConfront");
+            rows.push(c("sjump", &[DONE]));
+            put(room, BATTLE, rows);
+            let mut confrontation = vec![c("scall", &[&pose])];
+            confrontation.extend(say("MnN2LateFreightText"));
+            confrontation.extend([
+                c(
+                    "winlosstext",
+                    &["MnN2LateFreightWon", "MnN2LateFreightLost"],
+                ),
+                c("loadtrainer", &[&class, "MN_N2_NORTH_BELL_GUARD"]),
+                c("startbattle", &[]),
+                c("reloadmapafterbattle", &[]),
+                c("setevent", &[GUARD]),
+                c("sjump", &[DONE]),
+            ]);
+            put(room, "MnN2LateFreightConfront", confrontation);
+            text(
+                room,
+                "MnN2LateCaptainText",
+                &[
+                    "CAPTAIN EERO: There it is! Heavy pumps. Destination: NORTH SHORE. They paid to conceal the crates.",
+                    "We can't let them use our lake to damage another. Take this information to the HARBOR WORKSHOP.",
+                ],
+            );
+            let captain = stage(
+                data,
+                room,
+                "FreightCaptain",
+                "SPRITE_SAILOR",
+                "MnN2LateCaptainText",
+            );
+            let mut done = vec![
+                c("disappear", &["MN_N2_LATE_FREIGHTGUARD"]),
+                c("scall", &[&captain]),
+            ];
+            done.extend(say("MnN2LateCaptainText"));
+            done.extend([
+                c("setevent", &[SHIP]),
+                c("disappear", &["MN_N2_LATE_FREIGHTCAPTAIN"]),
+                c("end", &[]),
+            ]);
+            put(room, DONE, done);
+            scene_table(
+                data,
+                room,
+                "Freight",
+                &[
+                    (DEPOT, true),
+                    (SIGNAL, false),
+                    (RESTORED, false),
+                    ("EVENT_MN_GYM_8_DEFEATED", false),
+                    (SHIP, false),
+                ],
+                BATTLE,
+            );
+            Ok(())
+        })?;
+        edit(self, "MnDuluthHarborWorkshop", |_, room| {
+            let original = room
+                .scripts
+                .get_mut("MN_HARBOR_RECEIVER")
+                .and_then(Value::as_array_mut)
+                .context("harbor receiver")?;
+            let at = original
+                .iter()
+                .position(|row| row == &c("opentext", &[]))
+                .context("harbor evidence scene")?;
+            original.splice(
+                at..at,
+                [
+                    c("checkevent", &[RESTORED]),
+                    c("iftrue", &["MnN2LateReceiverAccept"]),
+                    c("checkflag", &["ENGINE_RISINGBADGE"]),
+                    c("iftrue", &["MnN2LateReceiverAccept"]),
+                    c("checkevent", &[SHIP]),
+                    c("iffalse", &["MnN2LateReceiverShip"]),
+                    c("sjump", &["MnN2LateReceiverAccept"]),
+                ],
+            );
+            let accept = original.split_off(at + 7);
+            put(room, "MnN2LateReceiverAccept", accept);
+            text(
+                room,
+                "MnN2LateReceiverShipText",
+                &[
+                    "ENGINEER: Get the shipment manifest from the NORTH BELL at the southwest docks. Captain Eero should be aboard. Go down to the cargo hold.",
+                ],
+            );
+            let mut reject = say("MnN2LateReceiverShipText");
+            reject.extend([c("setevent", &[BRIEF]), c("end", &[])]);
+            put(room, "MnN2LateReceiverShip", reject);
+            text(
+                room,
+                "MN_HARBOR_RECEIVERText",
+                &[
+                    "ENGINEER: A north shore delivery! That's the proof. I'll tune our receiver to the coastal rescue frequency.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnGrandMarais", |data, room| {
+            text(
+                room,
+                "MnRadioAlarmText",
+                &[
+                    "GALE: Stop! That emergency announcement is coming from UNION DEPOT!",
+                    "RADIO: Dam break! Clear the lake! ...Choo!",
+                    "GALE: Listen. The exact same sneeze twice! It's a recording. MINA is trapped in the depot studio.",
+                    "JOSIE is beside the Pokemon Center. She can fly you to SAINT PAUL.",
+                    "Go now. Find MINA at UNION DEPOT. People can't tell that this warning is fake!",
+                ],
+            );
+            let pose = stage(
+                data,
+                room,
+                "MaraisAlarm",
+                "SPRITE_FISHER",
+                "MnRadioAlarmText",
+            );
+            let original = room
+                .scripts
+                .get_mut("MnRadioAlert")
+                .and_then(Value::as_array_mut)
+                .context("Grand Marais alert")?;
+            let at = original
+                .iter()
+                .position(|row| row == &c("opentext", &[]))
+                .context("Marais alarm text")?;
+            original.splice(
+                at..at,
+                [
+                    c("scall", &[&pose]),
+                    c("playsound", &["SFX_HEAL_BELL"]),
+                    c("waitsfx", &[]),
+                ],
+            );
+            let done = original
+                .iter()
+                .position(|row| row == &c("setevent", &[ALERT]))
+                .context("real alarm receipt")?;
+            original.insert(done + 1, c("disappear", &["MN_N2_LATE_MARAISALARM"]));
+            intro(
+                data,
+                room,
+                "GaleHandoff",
+                "SPRITE_FISHER",
+                &[(CLEAR, true), (RESTORED, false)],
+                HANDOFF,
+                &[
+                    "GALE: You stopped the false broadcast! Now we have a real emergency.",
+                    "The Boundary Waters are dropping. I've seen pipes beneath CEDAR TACKLE.",
+                    "North of GRAND MARAIS, follow the cedar approach toward ELY. Go straight into the tackle shop.",
+                    "HALE is inside. Find out what's happening beneath the lake.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnStPaulUnionDepot", |data, room| {
+            intro(
+                data,
+                room,
+                "Depot",
+                "SPRITE_TEACHER",
+                &[(ALERT, true), (CLEAR, false)],
+                DEPOT_INTRO,
+                &[
+                    "MINA: Thank goodness! TEAM ICE is using the emergency studio below this depot.",
+                    "They recorded my drill and are frightening people away from the lake.",
+                    "Look left, on the WEST side by the old mail stairs. The hatch that was locked before is OPEN.",
+                    "Downstairs, find the sorting clerk. I'll keep the passengers here safe.",
+                ],
+            );
+            text(
+                room,
+                "MnRadioMinaText",
+                &[
+                    "MINA: Take the open WEST mail stairs near the wall. The sorting clerk downstairs knows the old lift letters. Stop the studio before another warning gets out.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnDepotSorting", |data, room| {
+            intro(
+                data,
+                room,
+                "Sorting",
+                "SPRITE_CLERK",
+                &[
+                    (ALERT, true),
+                    (CLEAR, false),
+                    ("EVENT_MN_RADIO_ICE_POWER", false),
+                ],
+                SORT,
+                &[
+                    "SORTER: This old mail lift is the only way through.",
+                    "Take paired pad A on B2 to the west sorting annex. Follow the lifts into the east vault: beat PAX for the pass.",
+                    "Use pad D to come back. Take pad C to ROOK and the breaker. Wake up the studio lift!",
+                ],
+            );
+            text(
+                room,
+                "MnRadioSorterText",
+                &[
+                    "Start at lift A. From the annex take B into the east vault and get the pass from PAX. Pad D returns here.",
+                ],
+            );
+            text(
+                room,
+                "MnRadioSorterPassText",
+                &[
+                    "You've got the pass! Use lift C to find ROOK and restore the breaker. Lift D gets you back to B3 and the studio.",
+                ],
+            );
+            text(
+                room,
+                "MnRadioSorterReadyText",
+                &[
+                    "The studio lift is powered. Lift D gets you back to B3. Head to the line room and studio.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnIceStudio", |data, room| {
+            intro(
+                data,
+                room,
+                "Studio",
+                "SPRITE_SCIENTIST",
+                &[(ALERT, true), (CLEAR, false)],
+                STUDIO,
+                &[
+                    "TECH: Those are our emergency drill tapes! Listen to the dam keeper's recording.",
+                    "TOVA is guarding the controls. After you beat her, tune the MIDDLE, RIGHT, then LEFT console.",
+                    "When all three are ready, operate the MASTER RECORDER. That feed is needed upstairs.",
+                ],
+            );
+            text(
+                room,
+                "MnRadioTovaText",
+                &[
+                    "TOVA: Middle console first. Then right, then left. Now use the master recorder. That's the original recording.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnDepotYard", |data, room| {
+            intro(
+                data,
+                room,
+                "Yard",
+                "SPRITE_SAILOR",
+                &[("EVENT_MN_RADIO_ICE_FEED", true), (CLEAR, false)],
+                YARD,
+                &[
+                    "PORTER: You found the original feed. BELL has the transmitter in the upper uplink.",
+                    "Find MOSS to the east to take his token. Cross the ring switches and return here to operate the train panel.",
+                    "The WEST rail opens to the uplink once the panel is ready.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnIceTransmitter", |data, room| {
+            intro(
+                data,
+                room,
+                "Tower",
+                "SPRITE_SCIENTIST",
+                &[
+                    ("EVENT_MN_RADIO_ICE_FEED", true),
+                    ("EVENT_MN_RADIO_ICE_TRAIN", true),
+                    (CLEAR, false),
+                ],
+                TOWER,
+                &[
+                    "TECH: There's BELL. She's still broadcasting the fake dam break.",
+                    "Walk straight up and challenge her. Then use the MICROPHONE just behind her.",
+                    "Play the genuine tape to let every household know the truth.",
+                ],
+            );
+            put(
+                room,
+                "MnN2LateBellApproach",
+                vec![
+                    c("checkevent", &["EVENT_MN_RADIO_ICE_BELL"]),
+                    c("iftrue", &["MnN2LateBellEnd"]),
+                    c("setlasttalked", &["MN_RADIO_BELL"]),
+                    c("sjump", &["MN_RADIO_BELL"]),
+                ],
+            );
+            put(room, "MnN2LateBellEnd", end());
+            for (x, y) in [(9, 8), (8, 7), (10, 7), (9, 9)] {
+                if floor(data, room, x, y) {
+                    room.events.coord_events.push(CoordEvent {
+                        x,
+                        y,
+                        scene_id: String::new(),
+                        script_name: "MnN2LateBellApproach".into(),
+                    });
+                }
+            }
+            text(
+                room,
+                "MnRadioBellText",
+                &[
+                    "BELL: You've stopped me. The live microphone is behind me. Go on. Play the real recording.",
+                ],
+            );
+            text(
+                room,
+                "MnRadioReturnText",
+                &[
+                    "MINA: Everyone heard you! The pilot outside UNION DEPOT is waiting. Return to GRAND MARAIS and tell GALE what happened.",
+                ],
+            );
+            Ok(())
+        })?;
+        for (id, prefix) in [
+            ("MnMaraisCedarApproach", "CedarApproach"),
+            ("MnBoundaryWaters", "BoundaryApproach"),
+        ] {
+            edit(self, id, |data, room| {
+                intro(
+                    data,
+                    room,
+                    prefix,
+                    "SPRITE_FISHER",
+                    &[(CLEAR, true), (RESTORED, false)],
+                    HANDOFF,
+                    &[
+                        "RANGER: The false warning is over, but the water is dropping!",
+                        "GALE sent word. Find HALE in CEDAR TACKLE, the survey shop on this approach. Look for what's beneath it.",
+                    ],
+                );
+                Ok(())
+            })?;
+        }
+        edit(self, "MnBoundaryWatersSurveyShelter", |data, room| {
+            intro(
+                data,
+                room,
+                "Cedar",
+                "SPRITE_SAILOR",
+                &[(CLEAR, true), (RESTORED, false), (CHIEF, false)],
+                CEDAR,
+                &[
+                    "ASSISTANT: The fish are trapped in the shallows. There is machinery below this shop!",
+                    "HALE won't let us down. Please confront him at the counter.",
+                ],
+            );
+            let pose = stage(
+                data,
+                room,
+                "CedarReveal",
+                "SPRITE_SAILOR",
+                "MnN2LateCedarRevealText",
+            );
+            text(
+                room,
+                "MnN2LateCedarRevealText",
+                &[
+                    "ASSISTANT: HALE is out of the way. That paddle rack hides the stairs. I'll pull it aside.",
+                ],
+            );
+            text(
+                room,
+                "MnArcLinkText",
+                &[
+                    "IVY: We're trapped below the shop! The intake is stealing the lake water. Follow the stairs and find us.",
+                ],
+            );
+            text(
+                room,
+                "MnCedarOpenedText",
+                &[
+                    "The assistant pulls the paddle rack aside. Stairs descend into B1 FREIGHT LANDING. Hurry!",
+                ],
+            );
+            let mut reveal = vec![
+                c("checkevent", &[LINK]),
+                c("iftrue", &["MnCedarSteps"]),
+                c("checkevent", &[CHIEF]),
+                c("iffalse", &["MnN2LateCedarRevealWait"]),
+            ];
+            reveal.extend(say("MnArcLinkText"));
+            reveal.push(c("setevent", &[LATCH]));
+            reveal.push(c("scall", &[&pose]));
+            reveal.extend(say("MnN2LateCedarRevealText"));
+            reveal.extend([
+                c("setevent", &[LINK]),
+                c("changeblock", &["12", "8", "10"]),
+                c("refreshmap", &[]),
+                c("disappear", &["MN_N2_LATE_CEDARREVEAL"]),
+                c("jumptext", &["MnCedarOpenedText"]),
+            ]);
+            put(room, "MnShelterBoatOnAir", reveal);
+            put(
+                room,
+                "MnN2LateCedarRevealWait",
+                vec![c("jumptext", &["MnN2LateCedarRevealWaitText"])],
+            );
+            text(
+                room,
+                "MnN2LateCedarRevealWaitText",
+                &["HALE guards the stairs. Talk to him first."],
+            );
+            scene_table(
+                data,
+                room,
+                "CedarLegacy",
+                &[
+                    (CLEAR, true),
+                    (CHIEF, true),
+                    (LINK, false),
+                    (RESTORED, false),
+                ],
+                "MnShelterBoatOnAir",
+            );
+            Ok(())
+        })?;
+        for (id, prefix, flag, lines) in [
+            (
+                "MnBoundaryLanding",
+                "Landing",
+                B1,
+                vec![
+                    "WORKER: B1 FREIGHT LANDING. GRIT is just ahead. Beat him, then find me by the west sluice.",
+                    "I'll open the sluice lock. Turn the brass valve and rescue the fish near the west basin. Then head to the dam stairs in the northwest.",
+                ],
+            ),
+            (
+                "MnBoundaryReservoir",
+                "Reservoir",
+                B2,
+                vec![
+                    "WORKER: B2 RESERVOIR. WICK guards the pumps. Beat him, then use the controls in order.",
+                    "CUT the incoming feed. START the emergency pump. DRAIN the chamber. Then turn the WINCH to raise the pontoon.",
+                    "Find the PILOT at the northeast dock to evacuate the crew and open the shortcut.",
+                ],
+            ),
+            (
+                "MnBoundaryCrossing",
+                "Crossing",
+                B3,
+                vec![
+                    "WORKER: B3 TWIN CREEKS. Both floats must rise to open the middle bridge.",
+                    "Turn the brass wheel on the WEST bank and operate the fish ladder on the EAST bank, either order.",
+                    "Then challenge VALE on the middle bridge. Restore the REED BED first and the LAKE gate second. Return to B1 and stop RUSK.",
+                ],
+            ),
+            (
+                "MnBoundaryIntake",
+                "Intake",
+                B4,
+                vec![
+                    "IVY: We're at the INTAKE. KETTLURK is trapped by REED's machines!",
+                    "Stop REED. Turn off the intake, open the outlet and release the bypass. Don't leave until the water returns.",
+                ],
+            ),
+        ] {
+            edit(self, id, |data, room| {
+                intro(
+                    data,
+                    room,
+                    prefix,
+                    "SPRITE_SAILOR",
+                    &[(CLEAR, true), (LINK, true), (RESTORED, false)],
+                    flag,
+                    &lines,
+                );
+                Ok(())
+            })?;
+        }
+        edit(self, "MnEly", |data, room| {
+            // The existing league registration script remains the authority
+            // on badge ownership; an old save skips all new prerequisites.
+            text(
+                room,
+                "MnN2LateElyText",
+                &[
+                    "RANGER: The lakes are recovering because you helped! The LEAGUE entrance is straight north.",
+                    "Heal at the Pokemon Center and stock up at the Mart. Register in the north lobby when you have all eight badges.",
+                ],
+            );
+            intro(
+                data,
+                room,
+                "ElyArrival",
+                "SPRITE_GYM_GUIDE",
+                &[(RESTORED, true), ("EVENT_MN_GYM_8_DEFEATED", true)],
+                ELY,
+                &[
+                    "RANGER: The lakes are recovering because you helped! The LEAGUE entrance is straight north.",
+                    "Heal at the Pokemon Center and stock up at the Mart. Register in the north lobby when you have all eight badges.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnWinona", |data, room| {
+            intro(
+                data,
+                room,
+                "Home",
+                "SPRITE_SCIENTIST",
+                &[(TITLE, true), (RESTORED, true)],
+                HOME,
+                &[
+                    "TAMARACK: Welcome home, CHAMPION! Come and see the river.",
+                    "The little Pokemon are back where we first saw them. They have a home again, just as you do.",
+                    "JOSIE: It all started here. I'm glad you came back.",
+                    "TAMARACK: Go see your family and rest. The region will still be here tomorrow.",
+                ],
+            );
+            Ok(())
+        })?;
+        Ok(())
+    }
+}
