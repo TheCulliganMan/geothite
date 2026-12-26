@@ -129,4 +129,6 @@ main { display:grid; min-height:0; min-width:0; grid-template-columns:minmax(0,1
 }
 @media(max-width:370px) {
   #weather { padding:0 4px; min-width:50px; font-size:12px }
-}
+}#message { width:max-content; max-width:calc(100% - 24px); text-align:center; box-shadow:0 3px 18px #0006; cursor:default; z-index:3 }
+.map-recovery { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:12px }
+.map-recovery button { min-height:36px; white-space:nowrap }
