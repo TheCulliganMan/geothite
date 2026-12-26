@@ -992,6 +992,7 @@ impl GameDataSet {
                     })
             });
         self.apply_map_setup_callbacks(&mut state, &mut overworld, &map_name, "MAPSETUP_CONTINUE")?;
+        overworld.refresh_seasonal_object_roster()?;
         if at_desk {
             state
                 .map_block_overrides
