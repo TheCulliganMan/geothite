@@ -86,6 +86,7 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnMankato" => &[(36,8),(39,29)],
         "MnRochester" => &[(32,24)],
         "MnEly" => &[(11,10)],
+        "MnR04C00R00" => &[(26,10),(31,11)], // upper fishing pond, verified public piers
         "MnFormerShores" => &[(30,7)], // documented side fishing pond
         "MnTallTaleTrail" => &[(6,9)], // Babehemoth pool, separate from rare encounter
 
@@ -149,10 +150,10 @@ pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
     if phase == Phase::Open {
         return if matches!(raw, permissions::WATER | permissions::WATER_21) { raw } else { permissions::WATER };
     }
-    // Rose Walk's ornamental ponds are fully enclosed in the installed park.
-    // Ice is visual/solid but the visitor may not enter or fish through the
-    // existing blocked perimeter, even when Surf has been earned.
-    if map == "MnR04C00R00" && raw == permissions::WATER_21 { return permissions::WALL; }
+    // The lower sculpture pond is ornamental and enclosed. The actual
+    // Rose Walk runtime overlay adds the upper pond's public piers; that
+    // separate natural/fishing pond uses the ordinary seasonal rules.
+    if map == "MnR04C00R00" && raw == permissions::WATER_21 && tile.y >= 20 { return permissions::WALL; }
     if ice_hole(map, tile, width, height) { return permissions::WATER; }
     // Formerly permanent outdoor ice remains passable before Surf.
     if formerly_frozen(map) && raw != permissions::WATER { return permissions::FLOOR; }

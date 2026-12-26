@@ -849,21 +849,48 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
     let module=&data.maps[park];
     let model=crystal_core::world::map::OverworldMapData::from_attributes(park,&module.attributes,module.blocks.clone());
     let tileset=data.tileset_collision(&module.attributes.tileset_name)?;
-    let mut ornamental=0;
+    let mut upper=0; let mut lower=0;
     for y in 0..model.height as i16*2 {
         for x in 0..model.width as i16*2 {
             let p=TilePosition::new(x,y);
             let raw=sample_raw_collision(&model,&tileset,p).unwrap().permission;
             if raw==permissions::WATER_21 {
-                ornamental+=1;
                 assert_eq!(winter_water::effective_permission(park,Phase::Open,p,model.width*2,model.height*2,raw),raw);
-                assert_eq!(winter_water::effective_permission(park,Phase::Frozen,p,model.width*2,model.height*2,raw),permissions::WALL);
-                assert!(!winter_water::ice_hole(park,p,model.width*2,model.height*2));
+                let hole=winter_water::ice_hole(park,p,model.width*2,model.height*2);
+                if (8..=15).contains(&y) && (24..=33).contains(&x) {
+                    upper+=1;
+                    assert_eq!(winter_water::effective_permission(park,Phase::Frozen,p,model.width*2,model.height*2,raw),
+                        if hole { permissions::WATER } else { permissions::FLOOR });
+                    if !hole { assert_eq!(winter_water::effective_permission(park,Phase::FrozenLocked,p,model.width*2,model.height*2,raw),permissions::WALL); }
+                } else {
+                    assert!((22..=25).contains(&y) && (26..=31).contains(&x),"no third water feature: {p:?}");
+                    lower+=1;
+                    assert_eq!(winter_water::effective_permission(park,Phase::Frozen,p,model.width*2,model.height*2,raw),permissions::WALL);
+                    assert!(!hole);
+                }
             }
         }
     }
-    // The hosted payload has 72 raw cells; the installed Rose Walk overlay adds 24.
-    assert_eq!(ornamental,96,"both exact installed Rose Walk pools");
+    // Six extra 4-cell metatiles come from rose_walk.json's upper ~ strokes.
+    // The raw hosted payload has 48 upper + 24 lower; installed art is 72+24.
+    assert_eq!((upper,lower),(72,24),"exact installed upper fishing and lower sculpture pond components");
+    for (x,y,lx,ly) in [(26,10,25,10),(31,11,32,11)] {
+        let hole=TilePosition::new(x,y);let land=TilePosition::new(lx,ly);
+        assert_eq!(sample_raw_collision(&model,&tileset,hole).unwrap().permission,permissions::WATER_21);
+        assert_eq!(sample_raw_collision(&model,&tileset,land).unwrap().permission,permissions::FLOOR);
+        assert!(!module.objects.iter().any(|o|[(x,y),(lx,ly)].contains(&(o.x as i16,o.y as i16))));
+        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),park,(lx,ly),false,false,false,&[]);
+        let mut state=controller.shell.shell.session().state().clone();
+        let facing=[Direction::Up,Direction::Down,Direction::Left,Direction::Right].into_iter()
+            .find(|&d| land.moved(d)==hole).unwrap();
+        for date in [warm,cold] {
+            state.time.update_server_datetime(date,12,0,0);
+            let mut world=data.overworld_session_for_traversal_with_state(
+                park,land,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+            world.player.facing=facing;
+            assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
+        }
+    }
     for river in ["MnGrandRapids","MnMoorhead","MnStCloud","MnWinona","MnDuluth","MnGrandMarais"] {
         assert!(!winter_water::seasonal_water_map(river),"{river} flowing or harbor water");
     }
