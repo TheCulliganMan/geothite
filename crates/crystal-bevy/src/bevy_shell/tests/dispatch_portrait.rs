@@ -235,3 +235,140 @@ fn dispatch_street_cast_and_lake_fisher() -> Result<()> {
     }
     Ok(())
 }
+
+/// One actual trainer greeting at a time, not a campaign run. The renderer
+/// must resolve the displayed speaking actor to the exact installed trainer.
+#[test]
+#[ignore = "requires current verified archive in CRYSTAL_WINONA_TEST_PACK"]
+fn northstar_generic_trainer_talking_portrait_uses_bound_native_pose() -> Result<()> {
+    use crystal_core::{input::GameButton, world::map::Direction};
+    let (root, runtime) = winona::load();
+    let mut bound = std::collections::BTreeSet::new();
+    let mut all = std::collections::BTreeSet::new();
+    for room in runtime
+        .data()
+        .maps
+        .values()
+        .filter(|room| room.id.starts_with("Mn"))
+    {
+        for request in room
+            .trainer_scripts
+            .values()
+            .filter(|request| !request.seen_text.is_empty())
+        {
+            all.insert(&request.trainer_id);
+            if runtime
+                .trainer_portrait(&request.trainer_id, &request.trainer_class)
+                .starts_with("mn_")
+            {
+                bound.insert(&request.trainer_id);
+            }
+        }
+    }
+    assert!(
+        all.len() > 100 && bound.len() * 100 / all.len() >= 90,
+        "native conversation art coverage {}/{}",
+        bound.len(),
+        all.len()
+    );
+    for id in ["MN_R01_T01", "MN_R05_T03", "MN_R18_T01"] {
+        let (name, room, object) = runtime
+            .data()
+            .maps
+            .iter()
+            .find_map(|(name, room)| {
+                let actor = room.objects.iter().find(|actor| actor.script == id)?;
+                Some((name, room, actor))
+            })
+            .context("installed trainer")?;
+        let (x, y) = (object.x as i16, object.y as i16);
+        let (at, direction) = [
+            ((x, y + 1), Direction::Up),
+            ((x - 1, y), Direction::Right),
+            ((x + 1, y), Direction::Left),
+            ((x, y - 1), Direction::Down),
+        ]
+        .into_iter()
+        .find(|(at, _)| {
+            interior_life::collision(&runtime, room, *at) == Some("FLOOR")
+                && !room.objects.iter().any(|o| (o.x as i16, o.y as i16) == *at)
+                && !room
+                    .events
+                    .warps
+                    .iter()
+                    .any(|w| (w.x as i16, w.y as i16) == *at)
+                && !room
+                    .events
+                    .coord_events
+                    .iter()
+                    .any(|e| (e.x as i16, e.y as i16) == *at)
+        })
+        .context("ordinary floor approach")?;
+        let mut c = interior_life::fixture(&root, &runtime, name, at);
+        c.shell
+            .shell
+            .session_mut()
+            .overworld_mut()
+            .set_player_facing(direction);
+        crate::bevy_shell::mark_runtime_snapshot_dirty(&mut c.shell);
+        c.press(GameButton::A)?;
+        let mut matched = None;
+        for _ in 0..180 {
+            let snapshot = c.snapshot()?;
+            if let Some(Illustration::Trainer(index, _, _)) =
+                Illustration::visible(&snapshot, &c.shell)
+            {
+                assert_eq!(snapshot.trainers[index].trainer_id, id);
+                matched = Some(snapshot);
+                break;
+            }
+            c.wait_frames(1)?;
+        }
+        let snapshot = matched.context("ordinary native speech must select the bound trainer")?;
+        let pages = visible_field_dialog_pages(&snapshot, &c.shell).context("trainer greeting")?;
+        c.shell.field_text_reveal = Some(VisibleFieldTextReveal {
+            text: pages.join("\u{1e}"),
+            page_index: 0,
+            visible_chars: pages[0].chars().count(),
+            frames_until_next_char: 0,
+        });
+        let mut images = Assets::<Image>::default();
+        let mut cache = RenderedTilesetArt {
+            selected_window_frame_id: 1,
+            ..Default::default()
+        };
+        cache.northstar_windows.active = true;
+        let mut world = World::new();
+        let mut queue = CommandQueue::default();
+        spawn_scene_dialog(
+            &mut Commands::new(&mut queue, &world),
+            &snapshot,
+            &c.shell,
+            &mut cache,
+            &c.shell.asset_root,
+            &mut images,
+        )?;
+        queue.apply(&mut world);
+        assert!(
+            cache.northstar_windows.trainer_talk[0].is_some(),
+            "native art was not drawn"
+        );
+        if let Some(out) = std::env::var_os("MN_LEAGUE_RENDER_DIR") {
+            let out = PathBuf::from(out);
+            std::fs::create_dir_all(&out)?;
+            render_pc_audit_canvas(&mut world, &images, id)
+                .save(out.join(format!("talk-{id}.png")))?;
+        }
+        // Closing the actual box, or opening a system notice, removes the
+        // speaker immediately; no stale portrait follows the next scene.
+        let mut closed = snapshot.clone();
+        closed.ui.text_window_open = false;
+        assert!(Illustration::visible(&closed, &c.shell).is_none());
+    }
+    eprintln!(
+        "Bound ordinary trainer speakers: {}/{}",
+        bound.len(),
+        all.len()
+    );
+    Ok(())
+}

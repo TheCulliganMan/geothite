@@ -519,6 +519,13 @@ function inspectArt(details,snapshot,actor,post,guide,travel) {
   details.append(art,controls);
   const clips=el('div',null,'clips');
   details.append(clips);
+  const talking=post && guide?.talking(post);
+  if(talking){
+    const conversation=el('details');
+    conversation.append(el('summary','Conversation portrait'),talking,
+      el('small','Native dialogue framing · base pose'));
+    clips.append(conversation);
+  }
   const strip=el('details');
   const framesList=el('div',null,'frames');
   if (dir.length) {

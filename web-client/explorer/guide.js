@@ -252,6 +252,18 @@ export function trainerGuide(index, element) {
   return {
     showCard,
     portrait: p => sprite(index.portraits.indexOf(p.portrait)),
+    talking(p) {
+      const cell=index.portraits.indexOf(p.portrait), rect=index.talkingPortraits?.[p.portrait];
+      if(cell<0||!rect) return null;
+      const [x,y,w,h]=rect, scale=56/w;
+      const frame=element('span','portrait talking-pose');
+      frame.style.width=w*scale+'px';frame.style.height=h*scale+'px';
+      frame.style.backgroundImage='url('+guideAsset('trainer-portraits.png')+')';
+      frame.style.backgroundSize=index.columns*56*scale+'px auto';
+      frame.style.backgroundPosition=-((cell%index.columns)*56+x)*scale+'px '+-((Math.floor(cell/index.columns))*56+y)*scale+'px';
+      frame.setAttribute('role','img');frame.setAttribute('aria-label','Native conversation portrait of '+p.name);
+      return frame;
+    },
     forActor(room, actor) {
       return posts.get(room + ':' + actor.script) ?? posts.get(room + ':' + actor.label);
     },

@@ -20,8 +20,19 @@ pub(super) enum Scene {
 pub(super) struct Windows {
     pub(super) active: bool,
     dialogue: Option<Handle<Image>>,
-    speakers: std::collections::HashMap<&'static str, Handle<Image>>,
-    pub(super) visitor: Option<(String, super::northstar_cast::Illustration, Sprite, Transform)>,
+    speakers: std::collections::HashMap<String, Handle<Image>>,
+    pub(super) visitor: Option<(
+        String,
+        super::northstar_cast::Illustration,
+        Sprite,
+        Transform,
+    )>,
+    pub(super) trainer_talk: [Option<(
+        String,
+        super::northstar_cast::Illustration,
+        Sprite,
+        Transform,
+    )>; 2],
     scenes: std::collections::HashMap<Scene, Handle<Image>>,
     advance: Option<Handle<Image>>,
     menu: Option<WindowFrameArt>,
@@ -62,11 +73,15 @@ impl Windows {
 
     pub(super) fn speaker(
         &mut self,
-        name: &'static str,
+        name: &str,
         images: &mut Assets<Image>,
     ) -> (Sprite, Transform) {
-        let width = name.len() * 6 + 24;
-        let handle = self.speakers.entry(name).or_insert_with(|| {
+        // Fit every name tab within the 160px LCD without reducing the
+        // native 5x7 pixel lettering or intruding on the text rows.
+        let name: String = name.chars().take(20).collect();
+        let name = name.as_str();
+        let width = name.chars().count() * 6 + 24;
+        let handle = self.speakers.entry(name.to_owned()).or_insert_with(|| {
             let (trim, face) = match name {
                 "MOM" | "JOSIE" | "NURSE" => ([255, 164, 137], [81, 42, 63]),
                 "REED" | "CASEY" | "WARDEN" => (GOLD, [70, 47, 55]),

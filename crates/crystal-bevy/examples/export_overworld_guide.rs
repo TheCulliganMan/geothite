@@ -481,12 +481,15 @@ fn main() -> Result<()> {
     fs::create_dir_all(&output)?;
     let partners = output.join("trainer-teams.png");
     art::teams(&runtime, &species, &partners)?;
+    let speaking: BTreeMap<_, _> = portraits.iter().filter(|id| id.starts_with("mn_"))
+        .map(|id| (id, crystal_assets::trainer_talking::focus(id).unwrap_or([0,0,56,56])))
+        .collect();
     let index = json!({
         "schema": 1, "source": capture["source"], "packSha256": capture["packSha256"],
         "contentSha256": capture["contentSha256"], "edition": capture["hostedEdition"],
         "version": capture["hostedVersion"], "columns": art::COLUMNS,
         "portraitSha256": portrait_hash, "teamSha256": hash(&partners)?,
-        "portraits": portraits, "dex": dex, "posts": guide.cards,
+        "portraits": portraits, "talkingPortraits": speaking, "dex": dex, "posts": guide.cards,
     });
     let receipt = coverage(&index, original)?;
     fs::write(

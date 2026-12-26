@@ -16,6 +16,7 @@ pub(in crate::bevy_shell) enum Illustration {
     Mom(northstar_field::Skin),
     Visitor(&'static str, &'static str, Reaction),
     Speaker(&'static str),
+    Trainer(usize, Reaction, bool),
     Partner(&'static str),
 }
 
@@ -39,7 +40,14 @@ impl Reaction {
             Self::Question
         } else if has(&["sorry", "hurt", "danger", "trapped", "worried", "shaking"]) {
             Self::Concern
-        } else if has(&["thanks", "thank", "glad", "congratulations", "proud", "welcome"]) {
+        } else if has(&[
+            "thanks",
+            "thank",
+            "glad",
+            "congratulations",
+            "proud",
+            "welcome",
+        ]) {
             Self::Warm
         } else if text.contains('!') {
             Self::Emphasis
@@ -47,7 +55,10 @@ impl Reaction {
             Self::Concern
         } else if label.ends_with("WonText") || label.ends_with("GiftText") {
             Self::Warm
-        } else if ["SeenText", "BeforeText", "RematchText"].iter().any(|end| label.ends_with(*end)) {
+        } else if ["SeenText", "BeforeText", "RematchText"]
+            .iter()
+            .any(|end| label.ends_with(*end))
+        {
             Self::Resolve
         } else {
             Self::Listening
@@ -122,6 +133,108 @@ fn professor(map: &str, label: &str, page: usize) -> bool {
     }
 }
 
+// Exact label lookup for an ordinary trainer's greeting, battle result and
+// repeat conversation. Scripted trainers use the same compiled battle request
+// and direct speech commands prior to their own battle. Ambiguous speakers
+// are omitted rather than putting the wrong person over a system message.
+fn trainer_speaker(
+    room: &crystal_assets::MapModule,
+    snapshot: &RuntimeShellSnapshot,
+    shell: &BevyRuntimeShell,
+    label: &str,
+    page: &str,
+) -> Option<usize> {
+    if label.is_empty() || !room.id.starts_with("Mn") {
+        return None;
+    }
+    if page.lines().any(|line| {
+        let line = line.trim_start().to_ascii_uppercase();
+        [
+            "RECEIVED ",
+            "OBTAINED ",
+            "GOT ",
+            "YOU RECEIVED ",
+            "YOU OBTAINED ",
+            "PUT THE ",
+            "YOUR POKéMON",
+            "THE BAG IS",
+        ]
+        .iter()
+        .any(|p| line.starts_with(p))
+    }) {
+        return None;
+    }
+    let direct = |r: &crystal_core::battle::start::TrainerBattleRequest| {
+        [
+            r.seen_text.as_str(),
+            r.win_text.as_str(),
+            r.loss_text.as_str(),
+        ]
+        .contains(&label)
+    };
+    let callback_speaks = |r: &crystal_core::battle::start::TrainerBattleRequest| {
+        !r.callback.is_empty()
+            && room.script_text_commands.iter().any(|cmd| {
+                cmd.source_script == r.callback
+                    && cmd.command == "jumptextfaceplayer"
+                    && cmd.text_label.as_deref() == Some(label)
+            })
+    };
+    let ordinary = room
+        .trainer_scripts
+        .values()
+        .filter(|r| direct(r) || callback_speaks(r));
+    let scripted = room
+        .scripted_trainer_battles
+        .iter()
+        .filter(|b| {
+            direct(&b.request)
+                || (room.objects.iter().any(|a| a.script == b.source_script)
+                    && room.script_text_commands.iter().any(|cmd| {
+                        cmd.source_script == b.source_script
+                            && cmd.command_index < b.loadtrainer_command_index
+                            && cmd.text_label.as_deref() == Some(label)
+                            && matches!(
+                                cmd.command.as_str(),
+                                "writetext" | "jumptextfaceplayer" | "jumptext"
+                            )
+                    }))
+        })
+        .map(|b| &b.request);
+    let mut candidate = None;
+    for request in ordinary.chain(scripted) {
+        let index = snapshot
+            .trainers
+            .iter()
+            .position(|t| t.trainer_id == request.trainer_id)?;
+        let trainer = &snapshot.trainers[index];
+        let asset = shell
+            .runtime
+            .trainer_portrait(&trainer.trainer_id, &trainer.trainer_class);
+        if !asset.starts_with("mn_") {
+            continue;
+        }
+        // Explicit speakers (including a leader speaking to another person)
+        // must agree with this trainer's actual name.
+        if let Some(speaker) = page
+            .lines()
+            .filter_map(|l| l.trim_start().split_once(':').map(|(who, _)| who.trim()))
+            .next()
+            && !speaker.eq_ignore_ascii_case(&trainer.name)
+        {
+            continue;
+        }
+        if let Some((_, old_name, old_asset)) = &candidate {
+            if old_name != &trainer.name || old_asset != &asset {
+                return None;
+            }
+        } else {
+            candidate = Some((index, trainer.name.clone(), asset));
+        }
+    }
+    candidate.map(|(index, _, _)| index)
+}
+
 impl Illustration {
     pub(in crate::bevy_shell) fn visible(
         snapshot: &RuntimeShellSnapshot,
@@ -134,6 +247,7 @@ impl Illustration {
             || shell.field_notice.is_some()
             || shell.pc_notice.is_some()
             || shell.pokegear_menu_open
+            || snapshot.pending_shop.is_some()
         {
             return None;
         }
@@ -162,7 +276,33 @@ impl Illustration {
         {
             return None;
         }
-        selected
+        let dynamic = (|| {
+            // Match compiled trainer speaker bindings, not a name guessed
+            // from a nearby sprite or a word in a narrator's message.
+            let room = shell.runtime.data().maps.get(map)?;
+            let current = pages.split('\u{1e}').nth(page).unwrap_or_default();
+            let index = trainer_speaker(room, snapshot, shell, label, current)?;
+            let speaking = reveal.is_some_and(|r| {
+                r.visible_chars < current.chars().count() && (r.visible_chars / 3) % 2 == 1
+            });
+            Some(Self::Trainer(
+                index,
+                Reaction::for_page(current, label),
+                speaking,
+            ))
+        })();
+        if let (Some(Self::Visitor(_, old, _)), Some(Self::Trainer(index, _, _))) =
+            (selected, dynamic)
+        {
+            let trainer = snapshot.trainers.get(index)?;
+            let asset = shell
+                .runtime
+                .trainer_portrait(&trainer.trainer_id, &trainer.trainer_class);
+            if old.strip_prefix("battle-trainer:") != Some(asset.as_str()) {
+                return dynamic;
+            }
+        }
+        selected.or(dynamic)
     }
 
     fn select(
@@ -306,6 +446,39 @@ impl Illustration {
                 self.stand(commands, frame);
                 species
             }
+            Self::Trainer(index, reaction, speaking) => {
+                let Some(trainer) = snapshot.trainers.get(index) else {
+                    return;
+                };
+                let asset = shell
+                    .runtime
+                    .trainer_portrait(&trainer.trainer_id, &trainer.trainer_class);
+                let asset = format!("battle-trainer:{asset}");
+                let map = &snapshot.overworld.map_name;
+                let slot = speaking as usize;
+                if let Some((place, actor, sprite, transform)) =
+                    &art.northstar_windows.trainer_talk[slot]
+                    && actor == &self
+                    && place == map
+                    && images.contains(&sprite.image)
+                {
+                    commands.spawn(((sprite.clone(), *transform), SceneDialogMarker));
+                } else if let Ok(frame) =
+                    super::battle_frame(art, &shell.asset_root, &asset, images)
+                    && let Some(source) = images.get(&frame.handle)
+                    && let Some(pixels) = source.data.as_deref()
+                    && pixels.len() == 56 * 56 * 4
+                {
+                    let card = portrait::trainer_card(snapshot, &asset, reaction, speaking, pixels);
+                    let (sprite, transform) = card.sprite(images, &mut None, 4., 20., 3.9);
+                    art.northstar_windows.trainer_talk[slot] =
+                        Some((map.clone(), self, sprite.clone(), transform));
+                    commands.spawn(((sprite, transform), SceneDialogMarker));
+                } else {
+                    return;
+                }
+                trainer.name.as_str()
+            }
             Self::Visitor(name, id, reaction) => {
                 let map = &snapshot.overworld.map_name;
                 if let Some((place, actor, sprite, transform)) = &art.northstar_windows.visitor
@@ -321,13 +494,16 @@ impl Illustration {
                 {
                     let card = portrait::card(snapshot, name, reaction, pixels);
                     let (sprite, transform) = card.sprite(images, &mut None, 4., 20., 3.9);
-                    art.northstar_windows.visitor = Some((map.clone(), self, sprite.clone(), transform));
+                    art.northstar_windows.visitor =
+                        Some((map.clone(), self, sprite.clone(), transform));
                     commands.spawn(((sprite, transform), SceneDialogMarker));
                 }
                 name
             }
             Self::Tamarack => {
-                let Ok(frame) = super::battle_frame(art, &shell.asset_root, super::TAMARACK, images) else {
+                let Ok(frame) =
+                    super::battle_frame(art, &shell.asset_root, super::TAMARACK, images)
+                else {
                     return;
                 };
                 commands.spawn((
@@ -342,7 +518,10 @@ impl Illustration {
             art.northstar_windows.speaker(name, images),
             SceneDialogMarker,
         ));
-        if matches!(self, Self::Speaker(_) | Self::Visitor(..)) {
+        if matches!(
+            self,
+            Self::Speaker(_) | Self::Visitor(..) | Self::Trainer(..)
+        ) {
             tab.insert(self);
         }
     }
