@@ -80,7 +80,8 @@ impl Windows {
         // native 5x7 pixel lettering or intruding on the text rows.
         let name: String = name.chars().take(20).collect();
         let name = name.as_str();
-        let width = name.chars().count() * 6 + 24;
+        let text_width = name.chars().count().saturating_mul(6).saturating_sub(1);
+        let width = (text_width + 12).max(62);
         let handle = self.speakers.entry(name.to_owned()).or_insert_with(|| {
             let (trim, face) = match name {
                 "MOM" | "JOSIE" | "NURSE" => ([255, 164, 137], [81, 42, 63]),
@@ -90,14 +91,10 @@ impl Windows {
                 _ => (FOAM, NIGHT),
             };
             let mut tab = Panel::new(width, 14);
-            tab.rect(0, 2, width, 12, INK);
-            tab.rect(2, 0, width - 4, 14, INK);
-            tab.rect(2, 2, width - 4, 12, face);
-            tab.rect(3, 1, width - 6, 1, trim);
-            tab.rect(13, 4, 1, 7, trim);
-            tab.rect(width - 4, 5, 1, 5, trim);
-            star(&mut tab, 7, 7, trim);
-            tab.label(17, 4, name, PAPER);
+            tab.rect(0, 0, width, 14, INK);
+            tab.rect(1, 1, width - 2, 12, trim);
+            tab.rect(2, 2, width - 4, 10, face);
+            tab.label((width - text_width) / 2, 3, name, PAPER);
             tab.texture(images, &mut None)
         });
         let tiles = width as f32 / 8.0;

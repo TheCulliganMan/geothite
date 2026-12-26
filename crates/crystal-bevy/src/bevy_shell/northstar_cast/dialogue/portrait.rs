@@ -56,7 +56,7 @@ pub(super) fn card(
     let mut p = card_frame(snapshot, reaction);
     faces::paint(&mut p, name, reaction, pixels);
     corner_accents(&mut p);
-    p
+    joined_nameplate(p, name, reaction, false)
 }
 
 /// The ordinary trainer card uses the exact original battle silhouette,
@@ -64,6 +64,7 @@ pub(super) fn card(
 pub(super) fn trainer_card(
     snapshot: &RuntimeShellSnapshot,
     asset: &str,
+    name: &str,
     reaction: Reaction,
     speaking: bool,
     pixels: &[u8],
@@ -96,12 +97,34 @@ pub(super) fn trainer_card(
         }
     }
     corner_accents(&mut p);
-    // A quiet 2-phase native-pixel speech indicator for every cast member;
-    // most common classes additionally articulate an exact mouth sample.
-    for x in [48, 52, 56] {
-        p.rect(x, 1, 2, 1, if speaking && x != 52 { PAPER } else { NIGHT });
+    joined_nameplate(p, name, reaction, speaking)
+}
+
+// Make the plaque part of the same texture as the portrait, sharing its
+// lower frame edge. The portrait area stays byte-for-byte untouched above
+// row 60. The last two rows after the plaque and before the dialogue panel
+// remain transparent field pixels at native resolution.
+fn joined_nameplate(portrait: Panel, name: &str, reaction: Reaction, speaking: bool) -> Panel {
+    let label: String = name.chars().take(20).collect();
+    let text_width = label.chars().count().saturating_mul(6).saturating_sub(1);
+    let width = (text_width + 12).max(62);
+    let mut card = Panel::new(width, 74);
+    for row in 0..62 {
+        let src = row * 62 * 4;
+        let dest = row * width * 4;
+        card.pixels[dest..dest + 62 * 4].copy_from_slice(&portrait.pixels[src..src + 62 * 4]);
     }
-    p
+    let trim = reaction_trim(reaction);
+    let fill = [19, 34, 52];
+    card.rect(0, 60, width, 14, NIGHT);
+    card.rect(1, 60, width - 2, 13, trim);
+    card.rect(2, 61, width - 4, 11, fill);
+    // Subtle shared-frame sheen replaces the old three dashed activity marks.
+    if speaking {
+        card.rect(2, 60, width - 4, 1, trim.map(|c| c.saturating_add(26)));
+    }
+    card.label((width - text_width) / 2, 64, &label, PAPER);
+    card
 }
 
 fn articulate(asset: &str, pixels: &mut [u8]) {
@@ -142,15 +165,18 @@ fn articulate(asset: &str, pixels: &mut [u8]) {
     }
 }
 
-fn card_frame(snapshot: &RuntimeShellSnapshot, reaction: Reaction) -> Panel {
-    let trim = match reaction {
+fn reaction_trim(reaction: Reaction) -> Ink {
+    match reaction {
         Reaction::Listening => MINT,
         Reaction::Question => [195, 183, 255],
         Reaction::Emphasis => GOLD,
         Reaction::Warm => [255, 162, 137],
         Reaction::Concern => [135, 207, 244],
         Reaction::Resolve => CORAL,
-    };
+    }
+}
+fn card_frame(snapshot: &RuntimeShellSnapshot, reaction: Reaction) -> Panel {
+    let trim = reaction_trim(reaction);
     let mut p = Panel::new(62, 62);
     p.rect(0, 2, 62, 58, NIGHT);
     p.rect(2, 0, 58, 62, NIGHT);

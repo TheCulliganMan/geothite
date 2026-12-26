@@ -349,9 +349,26 @@ fn northstar_generic_trainer_talking_portrait_uses_bound_native_pose() -> Result
             &mut images,
         )?;
         queue.apply(&mut world);
-        assert!(
-            cache.northstar_windows.trainer_talk[0].is_some(),
-            "native art was not drawn"
+        let (_, _, sprite, _) = cache.northstar_windows.trainer_talk[0]
+            .as_ref()
+            .context("native art was not drawn")?;
+        let texture = images
+            .get(&sprite.image)
+            .context("joined portrait texture")?;
+        assert_eq!(
+            texture.height(),
+            74,
+            "speaker plaque must fit above the field text box"
+        );
+        assert!((62..=132).contains(&texture.width()));
+        assert_eq!(
+            world
+                .query::<&Illustration>()
+                .iter(&world)
+                .filter(|subject| matches!(subject, Illustration::Trainer(..)))
+                .count(),
+            1,
+            "portrait and nameplate must be one native illustration, not two floating elements"
         );
         if let Some(out) = std::env::var_os("MN_LEAGUE_RENDER_DIR") {
             let out = PathBuf::from(out);
