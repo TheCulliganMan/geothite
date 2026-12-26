@@ -130,6 +130,7 @@ impl CrystalRuntime {
                 data.materialize_fair_festival()?;
                 data.materialize_medical_device_district()?;
                 data.materialize_ice_anglers()?;
+                data.materialize_district_landmarks()?;
                 data.materialize_miner_ranger_trainers()?;
                 data.materialize_landmark_rooms()?;
                 data.materialize_grand_arenas()?;

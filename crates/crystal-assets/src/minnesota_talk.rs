@@ -30,6 +30,8 @@ pub(crate) mod neighborhood_homes;
 pub(crate) mod street_homes;
 #[path = "late_routes/mod.rs"]
 mod late_routes;
+#[path = "district_landmarks.rs"]
+mod district_landmarks;
 #[path = "lake_prairie_polish.rs"]
 mod lake_prairie_polish;
 #[path = "league_lobby.rs"]
