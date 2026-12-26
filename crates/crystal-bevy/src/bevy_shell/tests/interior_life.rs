@@ -688,3 +688,52 @@ fn leech_neighbor_leaves_the_island_drop_clear() {
     walk(&mut c, &runtime, (49, 35));
     assert_eq!(at(&mut c), (49, 35));
 }
+ 
+#[test]
+#[ignore = "requires CRYSTAL_INTERIOR_PACK, CRYSTAL_RESIDENTIAL_OLD_SAVE and CRYSTAL_RESIDENTIAL_REVIEW"]
+fn residential_quality_native_review_and_old2602_continue() {
+    let (root, r, _) = load();
+    let old_save = PathBuf::from(std::env::var_os("CRYSTAL_RESIDENTIAL_OLD_SAVE").expect("actual 2602 save"));
+    let review = PathBuf::from(std::env::var_os("CRYSTAL_RESIDENTIAL_REVIEW").expect("review destination"));
+    let map = "MnDuluthHillGardenHouse";
+    let room = &r.data().maps[map];
+    assert_eq!((room.attributes.width,room.attributes.height), (9,6));
+    let prior = r.load_save(&old_save).expect("decode old 2602 bytes");
+    assert!(prior.map_object_overrides.get(map).is_some(), "genuine old room-object memory");
+    let mut c = VisibleShellController::load_save(root.clone(), r.clone(), old_save, None).expect("old 2602 Continue");
+    assert_eq!(at(&mut c), (8,4));
+    assert_eq!(c.snapshot().unwrap().overworld.map_name, map);
+    {
+        let loaded = c.shell.shell.session().state();
+        assert_eq!(loaded.storage, prior.storage);
+        assert_eq!(loaded.bag, prior.bag);
+        assert_eq!(loaded.money, prior.money);
+        let old = &prior.map_object_overrides[map];
+        let new = &loaded.map_object_overrides[map];
+        assert_eq!(new.objects, old.objects);
+        assert_eq!(new.hidden_object_identifiers, old.hidden_object_identifiers);
+        assert_eq!(new.shown_object_identifiers, old.shown_object_identifiers);
+    }
+    let flags = super::r10_gallery::flags(&c);
+    let berry = &r.data().items["BERRY"];
+    let original = prior.bag.quantity(berry);
+    let pages = talk(&mut c,(8,5));
+    assert!(pages.to_lowercase().contains("full"), "full bag old actor greeting {pages}");
+    assert_eq!(c.shell.shell.session().state().bag.quantity(berry), original);
+    assert!(!c.shell.shell.session().state().flags.is_event_flag_set("EVENT_MN_INTERIOR_WINDOWSILL_BERRY").unwrap());
+    walk(&mut c,&r,(13,8));
+    assert_eq!(at(&mut c),(13,8), "new conservatory reached by actual input");
+    let mut c = super::r10_gallery::continue_save(root.clone(),r.clone(), &mut c);
+    assert_eq!(at(&mut c),(13,8));
+    travel(&mut c,&r,"MnDuluth");
+    travel(&mut c,&r,map);
+    walk(&mut c,&r,(8,4));
+    assert_eq!(at(&mut c),(8,4));
+    assert_eq!(super::r10_gallery::flags(&c),flags);
+    assert_eq!(c.shell.shell.session().state().bag.quantity(berry),original);
+    super::overworld_explorer::review_views(&root,&r,&review,&[
+        "room-mnduluthhillgardenhouse","room-mnwinonaquilthouse","room-mnwinonanethouse",
+        "room-mnrochestorteahouse","room-mnbrainerdgrowerhome","room-mnbrainerdcreelhome",
+        "room-mnduluthfishercottage","room-mnminneapolisdispatcherhouse","room-mnstpaulsummitpresshouse",
+    ]).expect("native day/night residential art");
+}
