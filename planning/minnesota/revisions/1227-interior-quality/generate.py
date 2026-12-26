@@ -441,7 +441,7 @@ def build(geometry, old_world=None):
    for q in range(4):
     qx,qy=q%2*8,q//2*8;crop=base.crop((qx,qy,qx+8,qy+8))
     qimg=crop.quantize(colors=4,method=Image.Quantize.MEDIANCUT)
-    qpal=qimg.getpalette()[:12];pals.append([round(i*31/255) for i in qpal])
+    qpal=qimg.getpalette()[:12];qpal.extend([0]*(12-len(qpal)));pals.append([round(i*31/255) for i in qpal])
     out.paste(Image.frombytes('L',(8,8),qimg.tobytes()),(qx,qy))
    bgrgb=[round(v*31/255) for v in bg];pals.extend([bgrgb*4]*4)
    PALETTES[name]=pals
