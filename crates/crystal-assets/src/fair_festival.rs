@@ -95,6 +95,8 @@ impl GameDataSet {
             attrs.map_events_label.as_deref().context("fair events")?,
             &room,
         )?;
+        // Reassemble the changed payload, not the cached original room.
+        self.maps.remove(FAIR);
         let mut revised = self.assemble_map_module_from_compiled_payloads(FAIR)?;
         // Any earlier geometry overlay remains authoritative. We only edit
         // script bodies and stationary guest placements, not terrain, actor IDs, or warps.
