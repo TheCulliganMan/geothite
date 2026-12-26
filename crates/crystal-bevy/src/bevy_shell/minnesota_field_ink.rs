@@ -564,7 +564,7 @@ impl<'a> Paint<'a> {
 /// Draw at map-global pixel coordinates so the surface doesn't crawl when scrolling.
 pub(super) fn seasonal_water_paint<'a>(
     source: &ResolvedRenderSource<'_>, phase: crystal_core::northstar::winter_water::Phase,
-    slot: usize, block: u16, sub_x: usize, sub_y: usize, position: [i32; 2],
+    slot: usize, block: u16, sub_x: usize, sub_y: usize, glyph: u8, position: [i32; 2],
     frame: &mut BattleTransitionTile,
 ) -> Option<Paint<'a>> {
     use crystal_core::northstar::winter_water as winter;
@@ -588,6 +588,21 @@ pub(super) fn seasonal_water_paint<'a>(
         else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
     if winter::seasonal_raw(name, permission) {
         let hole = phase.frozen() && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
+        // New town lake outlines use the original authored native granite
+        // shore glyphs in some WATER quadrants. Keep them as frosted banks
+        // rather than painting their vertical rock face flat ice. The open
+        // hole (where present) is the same collision quantum and takes
+        // precedence over the bank art.
+        let shore = match name {
+            "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" =>
+                matches!(glyph, 0x3b | 0x3d | 0x4b..=0x4d | 0x5c | 0x5d),
+            "MnEly" => matches!(glyph, 0x31 | 0x33 | 0x54),
+            _ => false,
+        } && source.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p & 7 == 5);
+        if phase.frozen() && !hole && shore {
+            frame.palette = winter_rock(source.art_key.time_of_day.as_str());
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         // Warm native water remains on the existing animated water sheet.
         if !phase.frozen() && permission == permissions::WATER { return None; }
         // The permanent Rainy slip courses retain native ice art when frozen.

@@ -107,6 +107,34 @@ impl<'a> Native<'a> {
             tile.palette = self.light.illuminate(cap);
             return true;
         }
+        // Imported public pier glyphs are shared with normal flooring bank
+        // slots. Require a full water-backed timber metatile recipe before
+        // changing those slots, so a shore sign/door is never tinted.
+        let bank = self.field.tileset.tileset_id.as_str();
+        let timber = |g: u8| match bank {
+            "mn_outdoor_johto_stairs" | "mn_outdoor_headwaters_stairs"
+                | "mn_duluth_expanded" => matches!(g, 0xc0..=0xc7 | 0xce | 0xcf),
+            "mn_boundary_safari" => matches!(g, 0xc8..=0xcf | 0xd0 | 0xd1),
+            "mn_winter_bemidji" => matches!(g, 0xb0..=0xb9),
+            "mn_detroit_lakes_glacier_rail" => matches!(g, 0xd0..=0xd9),
+            "mn_headwaters_thaw" => matches!(g, 0xd0..=0xd7 | 0xde | 0xdf),
+            "mn_prairie_headwaters" => matches!(g, 0xd3..=0xdc),
+            "mn_winter_tamarack" => matches!(g, 0xd8..=0xdf | 0xf0 | 0xf1),
+            "mn_headwaters" => matches!(g, 0x9d..=0x9f | 0xc3),
+            _ => false,
+        };
+        if timber(glyph)
+            && cell == Some("FLOOR")
+            && self.field.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p & 7 == 5)
+            && self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+                .is_some_and(|art| art.iter().any(|&g| g == 0x14)
+                    && art.iter().all(|&g| g == 0x14 || timber(g)))
+        {
+            tile.palette = self.light.illuminate([
+                [241, 249, 252], [209, 224, 230], [161, 172, 179], [94, 108, 126],
+            ]);
+            return true;
+        }
         if self.field.cell(x, y) != Some("FLOOR") || tile.priority_from_row.is_some() {
             return false;
         }
