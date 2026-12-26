@@ -215,8 +215,8 @@
     ],
     "MnStillrootTipText": [
       ["CHAMPION! See the", "blue gate to the"],
-      ["northeast? Find a", "print past it."],
-      ["Count the toes.", "I counted five!"]
+      ["northeast? Snow", "never melts there."],
+      ["Read the old log,", "print and moss."]
     ],
     "MnStillrootThanksText": [
       ["Five toes! And my", "nephew still says"],
@@ -229,7 +229,8 @@
     ],
     "MnStillrootOpenText": [
       ["STILLROOT GROVE", "Champions' trail"],
-      ["Tracks lead past", "the blue gate."],
+      ["Snow never melts", "in this old grove."],
+      ["Look at the log,", "print and moss."],
       ["Follow the trail?"]
     ],
     "MnAncientTimberText": [

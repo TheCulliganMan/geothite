@@ -53,7 +53,9 @@ impl Ground {
         if !map.starts_with("Mn") {
             return Self::Green;
         }
-        if snow_cover(time) {
+        // Stillroot is a secluded post-League sanctuary whose frost never thaws.
+        // Ordinary outdoor lakes and connected trails keep the live regional climate.
+        if map == "MnStillrootGrove" || snow_cover(time) {
             return Self::Snow;
         }
         match time.current_date.month {
@@ -81,7 +83,17 @@ pub(super) fn sky(map: &str, time: &TimeState) -> Sky {
         "MnPreservePineEntry" => "MnBoundaryWaters",
         _ => map,
     };
-    Sky::at(time, zone)
+    let mut sky = Sky::at(time, zone);
+    if map == "MnStillrootGrove" {
+        sky.season = Season::Winter;
+        sky.depth = sky.depth.max(1);
+        sky.weather = match sky.weather {
+            Front::Rain => Front::Flurries,
+            Front::Storm => Front::Snow,
+            weather => weather,
+        };
+    }
+    sky
 }
 
 pub(super) fn sample(map: &str, environment: &str, time: &TimeState) -> Weather {
@@ -225,6 +237,31 @@ mod tests {
             }
         }
         assert!(changed && wet && dry);
+    }
+
+    #[test]
+    fn stillroot_has_permanent_frost_without_freezing_route_eight() {
+        let mut time = summer();
+        for month in 1..=12 {
+            time.current_date = GameDate::new(2026, month, 12);
+            for hour in [0, 6, 12, 18] {
+                time.registers.hours = hour;
+                assert_eq!(
+                    super::Ground::at("MnStillrootGrove", &time),
+                    super::Ground::Snow
+                );
+                let sky = super::sky("MnStillrootGrove", &time);
+                assert_eq!(sky.season, super::Season::Winter);
+                assert!(sky.depth > 0);
+                assert_eq!(sample("MnStillrootGrove", "FOREST", &time).rain, 0.0);
+                if month == 7 {
+                    assert_eq!(
+                        super::Ground::at("MnR08C00R00", &time),
+                        super::Ground::Green
+                    );
+                }
+            }
+        }
     }
 
     #[test]
