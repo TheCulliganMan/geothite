@@ -667,8 +667,8 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
                 "The harbor beacon",
                 "runs on the lake",
                 "station's signal.",
-                "Check the keeper's",
-                "log upstairs.",
+                "Check the feed on",
+                "the climb deck.",
             ][..]
         },
     )?;
@@ -690,19 +690,20 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
         if split {
             &[
                 "SPLIT ROCK LOG",
-                "Storms can carry",
-                "water over rocks.",
-                "Sailors watch both",
-                "the fog and light.",
+                "Supplies once came",
+                "up the cliff by",
+                "a little tram.",
+                "Fog signals kept",
+                "boats off rocks.",
             ][..]
         } else {
             &[
-                "HARBOR LOG",
-                "The breakwater",
-                "shelters boats.",
-                "If the signal",
-                "fails, ask the",
-                "harbor workshop.",
+                "CLIMB DECK",
+                "The white steel",
+                "frame keeps the",
+                "light above spray.",
+                "Check the harbor",
+                "feed on the panel.",
             ][..]
         },
     )?;
@@ -712,19 +713,21 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
         &label,
         if split {
             &[
-                "I keep the watch",
-                "from this bluff.",
+                "The stone tower",
+                "has spiral stairs.",
+                "Keepers lived in",
+                "the station homes.",
                 "The gallery above",
                 "sees the big lake.",
             ][..]
         } else {
             &[
-                "I tend the light",
-                "when fog rolls in.",
-                "The lake is quiet",
-                "until the wind",
-                "turns. Come up",
-                "for the view!",
+                "Watch your step",
+                "on the steel deck.",
+                "It is an open",
+                "harbor beacon.",
+                "Climb to see the",
+                "protected harbor!",
             ][..]
         },
         true,
@@ -788,7 +791,7 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
             ][..]
         } else {
             &[
-                "Beacon status:",
+                "Modern beacon:",
                 "Await harbor feed.",
                 "Inspect the harbor",
                 "workshop if the",
