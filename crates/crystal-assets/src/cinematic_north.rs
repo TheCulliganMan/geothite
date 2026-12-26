@@ -56,7 +56,11 @@ fn say(m: &mut MapModule, label: &str, lines: &[&str]) -> Vec<Value> {
     ]
 }
 fn legacy(m: &mut MapModule, label: &str, replacement: Vec<Value>) -> Result<()> {
-    let original = m.scripts.get(label).context(label)?.clone();
+    let original = m
+        .scripts
+        .get(label)
+        .with_context(|| label.to_owned())?
+        .clone();
     m.scripts.insert(format!("MnN2NorthOld{label}"), original);
     put(m, label, replacement);
     Ok(())
@@ -622,8 +626,11 @@ impl GameDataSet {
                         &[
                             (LAKE, true),
                             (REQUEST, false),
-                            (PINE, false),
                             (REPORT, false),
+                            (STOPPED, false),
+                            (METER, false),
+                            (DEPOT, false),
+                            ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
                         &[
                             "MINA: We have reports from Brainerd and Leech.",
@@ -638,7 +645,14 @@ impl GameDataSet {
                         &free,
                         "MnN2NorthSigned",
                         a,
-                        &[(WITNESS, true), (REPORT, false), (PINE, false)],
+                        &[
+                            (WITNESS, true),
+                            (REPORT, false),
+                            (STOPPED, false),
+                            (METER, false),
+                            (DEPOT, false),
+                            ("EVENT_MN_SURVEY_RESTORED", false),
+                        ],
                         &[
                             "MINA: The keeper saw the water fall before ICE's survey started!",
                             "That proves they lied. Let me check the other witnesses.",
@@ -688,7 +702,10 @@ impl GameDataSet {
                             (REQUEST, true),
                             (WITNESS, false),
                             (REPORT, false),
-                            (PINE, false),
+                            (STOPPED, false),
+                            (METER, false),
+                            (DEPOT, false),
+                            ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
                         &[
                             "KEEPER: Mina sent you? Good.",
