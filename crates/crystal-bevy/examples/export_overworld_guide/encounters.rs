@@ -611,6 +611,9 @@ mod winter_basin_guide_tests {
         for p in [(27,9),(27,23)] {
             assert_eq!(label(&park,"snowRows",p)?,"No wild encounter at this tile");
         }
+        for p in [(26,10),(31,11)] {
+            assert_eq!(label(&park,"snowRows",p)?,"Ice fishing hole");
+        }
         Ok(())
     }
 }
