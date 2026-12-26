@@ -166,8 +166,8 @@ pub struct OverworldSession {
     pub player: PlayerMovementState,
     #[serde(default)]
     pub last_step_direction: Option<Direction>,
-    /// One pending natural-ice skid, consumed before its extra step.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// Transient one-step natural-ice skid; not part of the checkpoint schema.
+    #[serde(skip)]
     pub natural_ice_slip: Option<Direction>,
     /// While a player step is active, Crystal collision owns both the
     /// destination (`OBJECT_MAP_*`) and origin (`OBJECT_LAST_MAP_*`).
@@ -233,9 +233,7 @@ pub struct OverworldObjectStructRosterMemory {
     pub structs: Vec<OverworldObjectStructMemory>,
     pub following_queued_step: Option<FollowQueuedStep>,
     pub last_step_direction: Option<Direction>,
-    /// One pending natural-ice skid, consumed before its extra step.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub natural_ice_slip: Option<Direction>,
+
     pub player_last_tile: Option<TilePosition>,
     pub player_last_tile_occupied_remaining_frames: u8,
     pub player_fixed_facing: bool,
@@ -2581,7 +2579,6 @@ impl OverworldSession {
             structs,
             following_queued_step: self.following_queued_step,
             last_step_direction: self.last_step_direction,
-            natural_ice_slip: self.natural_ice_slip,
             player_last_tile: self.player_last_runtime_tile,
             player_last_tile_occupied_remaining_frames: u8::try_from(player_remaining_frames)
                 .map_err(
@@ -2725,7 +2722,7 @@ impl OverworldSession {
         staged.loaded_roster_shown_object_identifiers.clear();
         staged.following_queued_step = memory.following_queued_step;
         staged.last_step_direction = memory.last_step_direction;
-        staged.natural_ice_slip = memory.natural_ice_slip;
+        staged.natural_ice_slip = None;
         staged.player_last_runtime_tile = memory.player_last_tile;
         staged.player_last_tile_occupied_until_frame = staged
             .frame
@@ -6369,11 +6366,15 @@ mod tests {
         assert_eq!(session.forced_movement_direction(), None);
         session.natural_ice_slip = Some(Direction::Right);
         assert_eq!(session.forced_movement_direction(), Some(Direction::Right));
-        let memory = session.object_struct_roster_memory().expect("save pending skid");
-        let bytes = serde_json::to_vec(&memory).expect("encode pending skid");
+        let memory = session.object_struct_roster_memory().expect("checkpoint roster");
+        let bytes = serde_json::to_vec(&memory).expect("encode roster");
         let restored: OverworldObjectStructRosterMemory =
-            serde_json::from_slice(&bytes).expect("decode pending skid");
-        assert_eq!(restored.natural_ice_slip, Some(Direction::Right));
+            serde_json::from_slice(&bytes).expect("decode roster");
+        assert_eq!(memory, restored);
+        assert!(!String::from_utf8(bytes).unwrap().contains("natural_ice_slip"));
+        let mut resumed = session.clone();
+        resumed.restore_object_struct_roster_memory(&restored).expect("restore unchanged save roster");
+        assert_eq!(resumed.natural_ice_slip, None);
         // The world-input stage consumes the token before attempting movement.
         session.natural_ice_slip = None;
         assert_eq!(session.forced_movement_direction(), None);
