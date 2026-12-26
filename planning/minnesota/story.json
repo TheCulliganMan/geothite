@@ -1228,63 +1228,26 @@
       ["The prize drawer", "is open. Your"],
       ["PACK is full.", "Try GREEN again."]
     ],
-    "MnManorKeeperText": [
-      ["I used to lock", "the attic."],
-      ["Each morning I'd", "find a toy boat"],
-      ["halfway down the", "stairs."],
-      ["I leave it open", "now."]
-    ],
-    "MnManorPortraitText": [
-      ["CAPTAIN NELL"],
-      ["She's holding a", "little steamer."],
-      ["One hand wears a", "red mitten."]
-    ],
-    "MnManorOrganText": [
-      ["One key is stuck."],
-      ["A red mitten!", "You ease it out."],
-      ["Upstairs, a tiny", "whistle answers."]
-    ],
-    "MnManorKeysText": [
-      ["All the keys move", "freely now."]
-    ],
-    "MnManorModelText": [
-      ["The paddle wheel", "turns by itself."],
-      ["A tiny key drops", "out!"],
-      ["It looks like it", "winds up a toy."]
-    ],
-    "MnManorWheelText": [
-      ["Even with the key", "gone, the wheel"],
-      ["turns slowly."]
-    ],
-    "MnManorColdText": [
-      ["The toy boat rocks", "on the dry floor."],
-      ["One red mitten", "reaches out."],
-      ["A low note hangs", "in the hall."]
-    ],
-    "MnManorWindText": [
-      ["Your mitten tugs", "at the little"],
-      ["boat's keyhole."],
-      ["A paddle wheel", "turns downstairs."]
-    ],
-    "MnManorPrizeText": [
-      ["You wind the boat.", "The light stirs."],
-      ["A MITWIST slips", "out of the bow!"],
-      ["It takes the other", "mitten. A pair!"],
-      ["The two of them", "wave at you."],
-      ["The boat tips out", "a SPELL TAG!"],
-      ["You picked it up."]
-    ],
-    "MnManorFullText": [
-      ["Something shines", "under the boat."],
-      ["Your PACK is full.", "Come back for it."]
-    ],
-    "MnManorQuietText": [
-      ["Two tiny mittens", "wave from the bow."]
-    ],
-    "MnManorAfterText": [
-      ["I heard the little", "boat whistle."],
-      ["First from here.", "Then at the lake."]
-    ]
+    "MnManorArrivalText": [["KEEPER: Wait!"], ["That organ plays", "by itself."], ["Captain NELL's", "MITWIST are lost."], ["Find a red mitten", "in the pipe organ."], ["Get the ship's key", "in the gallery."], ["Bring both to the", "attic toy boat."], ["East stairs lead", "to the gallery."]],
+    "MnManorKeeperText": [["The red mitten is", "in the organ."], ["The key is hidden", "in the model ship"], ["on the gallery's", "east side."], ["Bring both to the", "attic toy boat."]],
+    "MnManorGalleryArrivalText": [["A little shape", "drifts past."], ["It points east,", "toward the model."], ["The west stairs", "lead to the attic."]],
+    "MnManorAtticArrivalText": [["A tiny whistle", "sounds nearby."], ["The toy boat glows", "in the middle."], ["Bring the mitten", "and winding key."]],
+    "MnManorHallSpiritText": [["A chilly mitten", "hovers nearby."], ["It points toward", "the pipe organ."]],
+    "MnManorGallerySpiritText": [["The MITWIST points", "to the model ship!"], ["The wheel turns by", "itself."]],
+    "MnManorBoatSpiritText": [["It reaches for", "its lost mitten."]],
+    "MnManorAtticSpiritText": [["It watches the", "little toy boat."], ["Bring the two", "keepsakes to it!"]],
+    "MnManorPortraitText": [["CAPTAIN NELL."], ["She loved a pair", "of MITWIST."], ["They rode on her", "toy steamer."]],
+    "MnManorOrganText": [["A key is stuck!"], ["A red mitten", "slides free."], ["The MITWIST", "whistles up high."]],
+    "MnManorKeysText": [["The organ is", "quiet."], ["You have the", "mitten."], ["Find the model", "ship upstairs."]],
+    "MnManorModelText": [["The wheel turns."], ["A tiny winding key", "falls into view."], ["Take it to the toy", "boat in the attic."]],
+    "MnManorWheelText": [["You have the key."], ["The toy boat in", "the attic awaits."]],
+    "MnManorColdText": [["MITWIST shivers."], ["The red mitten is", "in the 1F organ."], ["Take the east", "stairs back down."]],
+    "MnManorWindText": [["The boat won't", "wind up yet."], ["The key is in the", "2F model ship."], ["It's on the east", "side of the hall."]],
+    "MnManorFinaleText": [["You wind the boat."], ["Its whistle rings."], ["Two little MITWIST", "return to the bow!"], ["Together again.", "They wave goodbye."]],
+    "MnManorPrizeText": [["The steamer tips", "out a SPELL TAG!"], ["You picked it up."]],
+    "MnManorFullText": [["The pair is safe."], ["A prize remains", "under the boat."], ["Your PACK is full.", "Come back for it."]],
+    "MnManorQuietText": [["Two tiny mittens", "wave from the bow."]],
+    "MnManorAfterText": [["The organ's quiet."], ["You brought NELL's", "little pair home."], ["Other ghosts still", "visit the rooms."], ["Thank you, dear."]]
   },
   "duluth_neighborhoods": {
     "MN_DL_RAILFANText": [
