@@ -479,6 +479,7 @@ pub use northstar_organizations::{organization_actor_name, organization_room_nam
 mod western_towns;
 mod landmark_rooms;
 mod quality_interiors;
+mod cinematic_south;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
 mod ice_broadcast;

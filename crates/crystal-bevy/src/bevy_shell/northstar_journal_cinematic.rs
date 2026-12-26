@@ -230,6 +230,9 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
         ));
     }
     if badges[1] && !badges[2] && !rescued && !joined {
+        if !has("EVENT_MN_N2_R3_CONVOY_ACTIVE") && !has("EVENT_MN_N2_CONVOY_LEFT") {
+            return None;
+        }
         if !has("EVENT_MN_N2_CONVOY_LEFT") {
             return Some(note_at(
                 Town("MANKATO"),
@@ -374,7 +377,7 @@ mod tests {
             "TORVEN",
         );
         check(
-            &["DELIVERED_ROCHESTER_PARCEL"],
+            &["DELIVERED_ROCHESTER_PARCEL", "N2_R3_CONVOY_ACTIVE"],
             2,
             "THE ICE CONVOY",
             "ROUTE 3",
