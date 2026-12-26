@@ -616,9 +616,32 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
     use crystal_core::systems::{map_context::SpawnMemoryUpdate, time::{GameDate, TimeState}};
     use crystal_core::world::{
         collision::{sample_collision, sample_raw_collision, permissions},
-        map::TilePosition, movement::MovementMode,
+        map::TilePosition, movement::{MovementMode, StepOptions, StepOutcome},
     };
-    let (root, runtime) = load();
+    // This test exercises the current verified runtime composition, not the
+    // historical 32x24 sliding-course pack pinned by load() above. Keep that
+    // older fixture's exact block hash unchanged and assert the relevant
+    // current semantic cells below.
+    let path = PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK")
+        .expect("current integrated runtime pack")).canonicalize()?;
+    let root = AssetRoot::new(path.parent().expect("pack parent"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(
+        &root, read_loaded_verified_compiled_game_pack(path)?,
+    )?;
+    let rainy_map = &runtime.data().maps[FIELD];
+    assert_eq!([rainy_map.attributes.width, rainy_map.attributes.height],[32,24]);
+    let rainy_raw = crystal_core::world::map::OverworldMapData::from_attributes(
+        FIELD,&rainy_map.attributes,rainy_map.blocks.clone());
+    let rainy_tiles = runtime.data().tileset_collision(&rainy_map.attributes.tileset_name)?;
+    for (x,y) in [(14,8),(53,37)] {
+        let tile=TilePosition::new(x,y);
+        let raw=sample_raw_collision(&rainy_raw,&rainy_tiles,tile)
+            .expect("native icefield hole coordinate").permission;
+        assert!(winter_water::seasonal_raw(FIELD,raw));
+        assert!(matches!(raw,permissions::ICE | permissions::ICE_2B));
+        assert_eq!(winter_water::effective_permission(FIELD,Phase::Open,tile,64,48,raw),permissions::WATER);
+        assert_eq!(winter_water::effective_permission(FIELD,Phase::Frozen,tile,64,48,raw),permissions::WATER);
+    }
     let map = "MnLeechLake";
     let data = runtime.data();
     let module = &data.maps[map];
@@ -650,6 +673,7 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
     let (water,land)=shore.expect("native clear water and dry shore");
     let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),map,(land.x,land.y),false,false,false,&[]);
     let base=controller.shell.shell.session().state().clone();
+    assert!(base.badges.johto[data.field_moves.surf.badge.index], "native Surf badge fixture");
     let warm=GameDate::new(2026,7,1);
     let mut t=TimeState::default();
     let frozen=(1..=28).find_map(|day|{
@@ -677,8 +701,12 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
         assert_eq!(continued.overworld_mut().player.mode,mode);
         assert_eq!(continued.overworld_mut().map.seasonal_water,expected);
         let (state,world)=continued.state_and_overworld_mut();
-        world.player.tile=land;
-        world.player.mode=MovementMode::Normal;
+        let exit=[Direction::Up,Direction::Down,Direction::Left,Direction::Right]
+            .into_iter().find(|direction| water.moved(*direction)==land).expect("adjacent shore");
+        world.player.facing=exit;
+        assert!(matches!(world.step_checked(exit,StepOptions::default())?,
+            StepOutcome::Moved { to, .. } if to==land));
+        assert_eq!(world.player.mode,MovementMode::Normal);
         data.sync_seasonal_water(state,world)?;
         assert_eq!(world.map.seasonal_water,if expected==Phase::Open {Phase::Frozen}else{Phase::Open});
         crate::bevy_shell::tests::authored_route_fixture::cleanup_reached_save(&path);
