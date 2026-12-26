@@ -1419,7 +1419,37 @@ impl OverworldSession {
     }
 
     pub fn refresh_seasonal_object_roster(&mut self) -> Result<(), OverworldObjectCoordinateError> {
-        self.refresh_loaded_object_struct_roster()
+        use crate::northstar::winter_water as winter;
+        if !winter::seasonal_water_map(&self.map.name) { return Ok(()); }
+        // Update only actors affected by weather. Do not rebuild unrelated NPC
+        // poses, patrol memory or current story visibility on an RTC tick.
+        for index in 0..self.objects.len() {
+            let object = &self.objects[index];
+            let seasonal = object.object_identifier.as_deref().is_some_and(winter::ice_fisher)
+                || winter::ice_fisher(&object.script)
+                || object.sprite.to_ascii_uppercase().contains("SWIMMER");
+            if !seasonal { continue; }
+            if let Some(id) = object.object_identifier.clone() {
+                self.clear_loaded_roster_visibility_override(&id);
+            }
+            let object = &self.objects[index];
+            if !self.is_object_visible(object) {
+                self.presentation_object_slots.remove(&index);
+                if self.loaded_object_struct_slots.contains_key(&index) {
+                    self.unload_object_struct(index);
+                }
+                continue;
+            }
+            self.presentation_object_slots.insert(index);
+            if self.loaded_object_struct_slots.contains_key(&index) { continue; }
+            let current = self.object_runtime_tile_checked(index,object)?;
+            if regional_or_native_object_viewport(&self.map.name,object,self.player.tile,current)
+                && let Some(slot) = self.next_available_object_struct_slot() {
+                self.loaded_object_struct_slots.insert(index,slot);
+                self.loaded_object_struct_initial_tiles.insert(index,current);
+            }
+        }
+        Ok(())
     }
 
     pub fn is_object_visible(&self, object: &ObjectEvent) -> bool {
