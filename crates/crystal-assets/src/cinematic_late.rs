@@ -127,7 +127,12 @@ fn scene_table(
         for &(flag, wanted) in conds {
             rows.extend(guard(flag, wanted, &fallback));
         }
-        rows.push(c("sjump", &[body]));
+        if body.ends_with("Scene") {
+            rows.push(c("scall", &[body]));
+            rows.push(c("sjump", &[&fallback]));
+        } else {
+            rows.push(c("sjump", &[body]));
+        }
         put(room, &wrapper, rows);
         room.scenes.scenes[index].script_name = Some(wrapper.clone());
         if let Some(row) = room
@@ -324,7 +329,7 @@ fn intro(
             "disappear",
             &[&format!("MN_N2_LATE_{}", prefix.to_uppercase())],
         ),
-        c("end", &[]),
+        c("return", &[]),
     ]);
     put(room, &body, rows);
     let mut checks = conds.to_vec();
@@ -534,6 +539,16 @@ impl GameDataSet {
                     "Help us see where that pump was supposed to go.",
                 ],
             );
+            let scene = room
+                .scripts
+                .get_mut("MnN2LateNorthBellDeckScene")
+                .and_then(Value::as_array_mut)
+                .context("deck brief scene")?;
+            let at = scene
+                .iter()
+                .position(|row| row == &c("setevent", &[DECK]))
+                .context("deck brief receipt")?;
+            scene.insert(at, c("setevent", &[BRIEF]));
             Ok(())
         })?;
         edit(self, "MnDuluthOreHold", |data, room| {
@@ -595,6 +610,7 @@ impl GameDataSet {
             ];
             done.extend(say("MnN2LateCaptainText"));
             done.extend([
+                c("setevent", &[BRIEF]),
                 c("setevent", &[SHIP]),
                 c("disappear", &["MN_N2_LATE_FREIGHTCAPTAIN"]),
                 c("end", &[]),
@@ -1022,7 +1038,11 @@ impl GameDataSet {
                     data,
                     room,
                     prefix,
-                    "SPRITE_SAILOR",
+                    if prefix == "Intake" {
+                        "SPRITE_TEACHER"
+                    } else {
+                        "SPRITE_SAILOR"
+                    },
                     &[(CLEAR, true), (LINK, true), (RESTORED, false)],
                     flag,
                     &lines,
