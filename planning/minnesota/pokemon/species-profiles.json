@@ -33167,7 +33167,7 @@
       "height_inches": 42,
       "weight_tenths_lb": 620,
       "dex_pages": [
-        "It braces its @ fins before a @ straight charge.",
+        "Its fins stiffen @ like steel before @ a straight charge.",
         "Once its long jaws @ close, prey have @ no room to turn."
       ],
       "base_stats": {
@@ -33245,7 +33245,7 @@
         ],
         [
           25,
-          "LOW_KICK"
+          "METAL_CLAW"
         ],
         [
           28,

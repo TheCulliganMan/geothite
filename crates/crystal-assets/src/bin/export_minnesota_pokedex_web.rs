@@ -458,6 +458,13 @@ fn main() -> Result<()> {
                     .pokemon
                     .get(&runtime_name)
                     .with_context(|| format!("missing active species {runtime_name}"))?;
+                let mut revised = species.clone();
+                crystal_assets::GameDataSet::normalize_northstar_species_record(&mut revised);
+                let first = if revised.type1 == "PSYCHIC_TYPE" { "PSYCHIC" } else { revised.type1.as_str() };
+                let second = if revised.type2 == "PSYCHIC_TYPE" { "PSYCHIC" } else { revised.type2.as_str() };
+                let expected = if first == second { vec![first] } else { vec![first, second] };
+                ensure!(array(&member["types"]).iter().map(string).collect::<Vec<_>>() == expected,
+                    "authored and installed types differ for {runtime_name}");
                 let authored: Vec<String> = serde_json::from_value(profile["tmhm_moves"].clone())?;
                 machine_catalog::validate_compatibility(
                     &authored,
@@ -469,7 +476,8 @@ fn main() -> Result<()> {
             }
             if let Some(learnset) = pack.data().learnsets.get(&runtime_name) {
                 let rows: Vec<_> = learnset.iter().map(|row| {
-                    (row.0, crystal_assets::lakecountry_lessons::lesson_at(&runtime_name, row.0, &row.1))
+                    let move_id = crystal_assets::lakecountry_lessons::lesson_at(&runtime_name, row.0, &row.1);
+                    (row.0, crystal_assets::GameDataSet::northstar_species_lesson(&runtime_name, row.0, move_id))
                 }).collect();
                 profile["level_moves"] = serde_json::to_value(rows)?;
             }
