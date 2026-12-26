@@ -197,6 +197,14 @@ impl Cache {
                     self.fields = nightlife::prairie_fields(region);
                 }
                 for mut plot in plots::build(region.map, region.tileset) {
+                    // Rainy River's five pressure ridges are separate scenery
+                    // plots atop native solid rocks/evergreens, not ice glyphs
+                    // in the shared forest bank. In a thaw, omit the overlay
+                    // entirely so the authored vegetation and boulder show.
+                    // Their collision and winter rendering remain unchanged.
+                    if !snow && plot.kind == plots::Kind::PressureRidge {
+                        continue;
+                    }
                     plot.snow = snow;
                     self.buildings.push(Building {
                         source,

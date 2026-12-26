@@ -615,24 +615,6 @@ pub(super) fn seasonal_water_paint<'a>(
         frame.priority_from_row = None;
         return Some(Paint { slot, fill: Fill::Tile });
     }
-    // The former icefield cliff rocks use sharp blue ice-path artwork. Replace
-    // only those authored rock quadrants in the thaw with low rounded stone;
-    // retain exact wall collision and untouched tree/grass quadrants.
-    if !phase.frozen() && name == "MnRainyRiverIcefields" && raw == "WALL"
-        && matches!(block,73..=76 | 82 | 87..=89)
-    {
-        frame.palette = if night {[[88,108,104],[115,120,112],[75,83,85],[47,55,63]]}
-            else {[[143,202,105],[183,174,144],[126,123,110],[77,82,79]]};
-        for y in 0..8 {
-            for x in 0..8 {
-                let lx=(position[0]*8+x as i32).rem_euclid(16)-8;
-                let ly=(position[1]*8+y as i32).rem_euclid(16)-9;
-                let r=lx*lx+ly*ly;
-                frame.indices[y*8+x]=if r>52 {0} else if ly< -1 {1} else if ly<4 {2} else {3};
-            }
-        }
-        return Some(Paint { slot, fill: Fill::Tile });
-    }
     None
 }
 /// The expanded desktop camera sees padding beyond small rooms. Leave
