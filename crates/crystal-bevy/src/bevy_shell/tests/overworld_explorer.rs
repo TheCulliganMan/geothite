@@ -1167,7 +1167,7 @@ fn review_quality_interiors() -> Result<()> {
         let m=&data.maps[id];
         let width=u16::try_from(p["width"].as_u64().context("room width")?)?;
         let old_width=u16::try_from(p["old_width"].as_u64().context("old width")?)?;
-        let height=u16::try_from(p["height"].as_u64().context("height")?)?;
+        let old_height=u16::try_from(p["old_height"].as_u64().context("old height")?)?; let height=u16::try_from(p["height"].as_u64().context("height")?)?;
         let old:Vec<u16>=serde_json::from_value(p["old"].clone())?;
         let blocks:Vec<u16>=serde_json::from_value(p["blocks"].clone())?;
         ensure!(m.blocks==blocks && m.attributes.width==width && m.attributes.height==height,"runtime room missing {id}");
@@ -1182,10 +1182,10 @@ fn review_quality_interiors() -> Result<()> {
         for y in 0..height*2 {
             for x in 0..width*2 {
                 let c=collision(x,y,&blocks,width)?;
-                if x<old_width*2 {
+                if x<old_width*2 && y<old_height*2 {
                     let a=collision(x,y,&old,old_width)?;
                     if a=="FLOOR" { ensure!(c==a,"blocked old walk tile {id} {x},{y}"); retained+=1; }
-                    if a!=c { ensure!(a=="WALL" && c=="FLOOR" && x/2==old_width-1);opened+=1; }
+                    if a!=c { ensure!(a=="WALL" && c=="FLOOR" && (x/2==old_width-1 || y/2==old_height-1));opened+=1; }
                 }
                 if c=="FLOOR" && !m.objects.iter().any(|a| a.x==x && a.y==y) { free.insert((x,y)); }
             }
@@ -1203,8 +1203,8 @@ fn review_quality_interiors() -> Result<()> {
                 if free.contains(&a) && visited.insert(a) { queue.push(a); }
             }
         }
-        let wing=free.iter().filter(|(x,_)| *x>=old_width*2).count();
-        ensure!(wing>0 && free.iter().filter(|(x,_)| *x>=old_width*2).all(|t|visited.contains(t)),"unreachable new floor {id}");
+        let wing=free.iter().filter(|(x,y)| *x>=old_width*2 || *y>=old_height*2).count();
+        ensure!(wing>0 && free.iter().filter(|(x,y)| *x>=old_width*2 || *y>=old_height*2).all(|t|visited.contains(t)),"unreachable new floor {id}");
         for (n,note) in p["notes"].as_array().context("notes")?.iter().enumerate() {
             let at: [u16;2] = serde_json::from_value(note["at"].clone())?;
             ensure!(visited.contains(&(at[0],at[1]+1)),"blocked readable display {id}");
@@ -1213,9 +1213,9 @@ fn review_quality_interiors() -> Result<()> {
             ensure!(m.script_text_bodies.contains_key(&format!("{label}Text")),"display dialogue not compiled {id}");
         }
         let interior=crystal_assets::timber_interiors::resolve(id,&m.attributes.tileset_name,usize::from(width),&blocks,&[])?.context("quality room art")?;
-        ensure!(interior.cells.len()==usize::from(width*height)*4 && interior.cells.iter().enumerate().all(|(n,c)| n%(usize::from(width)*2)<usize::from(old_width)*2 || c.is_some()),"unpainted new room {id}");
+        ensure!(interior.cells.len()==usize::from(width*height)*4 && interior.cells.iter().enumerate().all(|(n,c)| (n%(usize::from(width)*2)<usize::from(old_width)*2 && n/(usize::from(width)*2)<usize::from(old_height)*2) || c.is_some()),"unpainted new room {id}");
         for cell in interior.cells.into_iter().flatten() { let _=cell.glyphs(); }
-        audit.push(json!({"room":id,"oldWidth":old_width*2,"width":width*2,"height":height*2,"preservedFloorTiles":retained,"openedWallTiles":opened,"reachableNewFloorTiles":wing,"warps":m.events.warps.len(),"actors":m.objects.len()}));
+        audit.push(json!({"room":id,"oldHeight":old_height*2,"oldWidth":old_width*2,"width":width*2,"height":height*2,"preservedFloorTiles":retained,"openedWallTiles":opened,"reachableNewFloorTiles":wing,"warps":m.events.warps.len(),"actors":m.objects.len()}));
     }
     fs::write(out.join("runtime-architecture-audit.json"),serde_json::to_vec_pretty(&audit)?)?;
     let slugs=if let Ok(selected)=env::var("NORTHSTAR_ROOM_QUALITY_VIEWS") { selected.split(',').map(str::to_owned).collect::<Vec<_>>() } else {plans.iter().map(|p|format!("room-{}",p["id"].as_str().unwrap().to_ascii_lowercase())).collect()};
