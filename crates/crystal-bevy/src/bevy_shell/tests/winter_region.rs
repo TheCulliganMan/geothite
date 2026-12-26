@@ -608,3 +608,96 @@ fn winter_region_controller_long_snow_return_two_native_battles_pp_money_once_an
 
 #[path = "rainy_icefields_grass.rs"]
 mod rainy_icefields_grass;
+
+#[test]
+#[ignore = "requires CRYSTAL_WINTER_REGION_CONTROLLER_PACK, the integrated runtime pack"]
+fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    use crystal_core::systems::{map_context::SpawnMemoryUpdate, time::{GameDate, TimeState}};
+    use crystal_core::world::{
+        collision::{sample_collision, sample_raw_collision, permissions},
+        map::TilePosition, movement::MovementMode,
+    };
+    let (root, runtime) = load();
+    let map = "MnLeechLake";
+    let data = runtime.data();
+    let module = &data.maps[map];
+    let tileset = data.tileset_collision(&module.attributes.tileset_name)?;
+    let raw = crystal_core::world::map::OverworldMapData::from_attributes(
+        map, &module.attributes, module.blocks.clone(),
+    );
+    let wet = |tile| sample_raw_collision(&raw,&tileset,tile).map(|s|s.permission);
+    let dims = (raw.width*2, raw.height*2);
+    let mut shore = None;
+    for y in 2..dims.1 as i16-2 {
+        for x in 2..dims.0 as i16-2 {
+            let tile = TilePosition::new(x,y);
+            if wet(tile) != Some(permissions::WATER)
+                || winter_water::ice_hole(map,tile,dims.0,dims.1) { continue; }
+            for dir in [Direction::Up,Direction::Down,Direction::Left,Direction::Right] {
+                let land=tile.moved(dir);
+                if wet(land)==Some(permissions::FLOOR)
+                    && !module.objects.iter().any(|o| (o.x as i16,o.y as i16)==(land.x,land.y)
+                        || (o.x as i16,o.y as i16)==(tile.x,tile.y)) {
+                    shore=Some((tile,land));
+                    break;
+                }
+            }
+            if shore.is_some(){break;}
+        }
+        if shore.is_some(){break;}
+    }
+    let (water,land)=shore.expect("native clear water and dry shore");
+    let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),map,(land.x,land.y),false,false,false,&[]);
+    let base=controller.shell.shell.session().state().clone();
+    let warm=GameDate::new(2026,7,1);
+    let mut t=TimeState::default();
+    let frozen=(1..=28).find_map(|day|{
+        let date=GameDate::new(2026,1,day);
+        t.update_server_datetime(date,12,0,0);
+        winter_water::snow_cover(&t).then_some(date)
+    }).expect("actual winter front");
+    for (label,mode,before,after,expected) in [
+        ("surfer",MovementMode::Surf,warm,frozen,Phase::Open),
+        ("walker",MovementMode::Normal,frozen,warm,Phase::Frozen)
+    ] {
+        let mut state=base.clone();
+        state.time.update_server_datetime(before,12,0,0);
+        let mut world=data.overworld_session_for_traversal_with_state(map,water,state.frame_counter,mode.traversal_state(),Some(&state))?;
+        world.player.mode=mode;
+        data.commit_overworld_snapshot(&mut state,&world,SpawnMemoryUpdate::Preserve);
+        let nonce=SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
+        let path=super::authored_route_fixture::reached_save_path(&format!("seasonal-lake-{label}-{nonce}.crystalsave"));
+        runtime.save_game(&path,state)?;
+        let mut saved=runtime.load_save(&path)?;
+        // Continue with the opposite actual RTC weather, not by changing map art.
+        saved.time.update_server_datetime(after,12,0,0);
+        let mut continued=runtime.resume_overworld_session(&root,saved)?;
+        assert_eq!(continued.overworld_mut().player.tile,water);
+        assert_eq!(continued.overworld_mut().player.mode,mode);
+        assert_eq!(continued.overworld_mut().map.seasonal_water,expected);
+        let (state,world)=continued.state_and_overworld_mut();
+        world.player.tile=land;
+        world.player.mode=MovementMode::Normal;
+        data.sync_seasonal_water(state,world)?;
+        assert_eq!(world.map.seasonal_water,if expected==Phase::Open {Phase::Frozen}else{Phase::Open});
+        super::authored_route_fixture::cleanup_reached_save(&path);
+    }
+    let mut state=base;
+    state.time.update_server_datetime(frozen,12,0,0);
+    let mut world=data.overworld_session_for_traversal_with_state(map,land,state.frame_counter,
+        MovementMode::Normal.traversal_state(),Some(&state))?;
+    let hole=TilePosition::new(35,23);
+    let ice=TilePosition::new(35,24);
+    assert_eq!(sample_collision(&world.map,&world.tileset,hole).unwrap().permission,permissions::WATER);
+    assert_eq!(sample_collision(&world.map,&world.tileset,ice).unwrap().permission,permissions::FLOOR);
+    world.player.tile=ice;
+    world.player.facing=Direction::Up;
+    assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
+    world.player.facing=Direction::Down;
+    assert!(data.checked_fishing_water_target(&state,&world).is_err());
+    let rainy=&data.wild_encounters[FIELD];
+    assert!(rainy.water.is_some() && rainy.water_rate.is_some());
+    assert!(data.maps[FIELD].attributes.fishing_group.is_some());
+    Ok(())
+}

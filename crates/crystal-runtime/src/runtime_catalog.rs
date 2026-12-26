@@ -172,6 +172,25 @@ impl CrystalRuntime {
         if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
             data.materialize_trainer_variety(&mut runtime_files, &mut trainer_portraits)?;
         }
+        // Same Rainy River watershed as Route 20: expose the existing local
+        // ecology when its previously permanent ice thaws, or through a hole.
+        // Preserve all native grass, story, and scaling metadata.
+        if data.maps.contains_key("MnRainyRiverIcefields") {
+            let group = data.maps.get("MnR20C00R00").and_then(|map| map.attributes.fishing_group.clone());
+            if let Some(map) = data.maps.get_mut("MnRainyRiverIcefields") {
+                map.attributes.fishing_group = group.clone();
+            }
+            if let Some(attributes) = data.map_attributes.get_mut("MnRainyRiverIcefields") {
+                attributes.fishing_group = group;
+            }
+            let water = data.wild_encounters.get("MnR20C00R00").map(|row| (row.water_rate,row.water.clone()));
+            if let Some((rate,table)) = water {
+                if let Some(row) = data.wild_encounters.get_mut("MnRainyRiverIcefields") {
+                    row.water_rate = rate;
+                    row.water = table;
+                }
+            }
+        }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
             modpack,

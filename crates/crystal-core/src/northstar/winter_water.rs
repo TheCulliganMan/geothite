@@ -7,7 +7,11 @@ use super::weather::{Region, Sky};
 /// Rivers, waterfalls, harbors and permanent magical ice retain their authored collision.
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
-        | "MnBoundaryWaters" | "MnRainyRiverIcefields") || map.starts_with("MnR18C") || formerly_frozen(map)
+        | "MnBoundaryWaters" | "MnRainyRiverIcefields")
+        || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
+            "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
+            .iter().any(|prefix| map.starts_with(*prefix))
+        || formerly_frozen(map)
 }
 
 fn formerly_frozen(map: &str) -> bool {
@@ -44,18 +48,43 @@ pub fn ice_fisher(id: &str) -> bool { id.starts_with("MN_ICE_FISHER_") }
 pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool {
     let (x, y) = (tile.x, tile.y);
     if x < 2 || y < 2 || x >= width as i16 - 2 || y >= height as i16 - 2 { return false; }
-    let (holes, occupied): (&[(i16,i16)], &[(i16,i16)]) = match map {
-        "MnMilleLacs" => (&[(30,15),(36,23)], &[(29,15),(35,23)]),
-        "MnLeechLake" => (&[(35,23),(51,40)], &[(34,23),(50,40)]),
-        "MnLakeItasca" => (&[(26,16)], &[(25,16)]),
-        "MnBoundaryWaters" => (&[(14,18),(18,10)], &[(13,18),(17,10)]),
-        "MnDetroitLakes" => (&[(12,26)], &[(11,26)]),
-        _ => (&[], &[]),
+    let holes: &[(i16,i16)] = match map {
+        "MnBoundarySafariC00R00" => &[(32,23),(35,43),(57,32),(48,6)], // 1253 water/ice
+        "MnBoundarySafariC00R01" => &[(59,7),(37,20),(2,41),(25,2)], // 1697 water/ice
+        "MnBoundarySafariC00R02" => &[(23,5)], // 154 water/ice
+        "MnBoundarySafariC01R00" => &[(4,30),(37,33),(56,43)], // 1033 water/ice
+        "MnBoundarySafariC01R01" => &[(18,16),(4,2),(25,2),(46,2)], // 1622 water/ice
+        "MnBoundarySafariC01R02" => &[(4,2)], // 396 water/ice
+        "MnBoundaryWaters" => &[(14,18),(18,10),(5,4)], // 376 water/ice
+        "MnDetroitLakes" => &[(12,26),(27,31)], // 277 water/ice
+        "MnLakeItasca" => &[(26,16),(23,33)], // 380 water/ice
+        "MnLeechLake" => &[(35,23),(51,40),(55,6),(57,24)], // 783 water/ice
+        "MnMilleLacs" => &[(30,15),(36,23),(17,29)], // 567 water/ice
+        "MnR07C00R00" => &[(6,6),(31,7)], // 880 water/ice
+        "MnR07C00R01" => &[(47,4),(27,13),(60,16)], // 927 water/ice
+        "MnR08C00R00" => &[(15,10)], // 364 water/ice
+        "MnR08C00R01" => &[(34,6),(57,10),(30,26)], // 928 water/ice
+        "MnR08C01R00" => &[(7,22)], // 16 water/ice
+        "MnR08C01R01" => &[(7,15)], // 136 water/ice
+        "MnR12C00R00" => &[(21,8)], // 474 water/ice
+        "MnR12C00R01" => &[(26,4)], // 100 water/ice
+        "MnR13C00R00" => &[(47,11)], // 364 water/ice
+        "MnR13C00R01" => &[(42,8)], // 503 water/ice
+        "MnR13C00R02" => &[(45,14)], // 80 water/ice
+        "MnR15C00R00" => &[(25,2)], // 416 water/ice
+        "MnR17C00R00" => &[(17,7)], // 172 water/ice
+        "MnR17C00R01" => &[(19,4)], // 184 water/ice
+        "MnR18C00R00" => &[(25,16),(48,20),(60,30),(7,36)], // 3046 water/ice
+        "MnR18C01R00" => &[(13,20),(3,35)], // 726 water/ice
+        "MnR19C00R00" => &[(29,10)], // 228 water/ice
+        "MnR20C00R00" => &[(49,29),(18,24),(61,21),(29,3)], // 1267 water/ice
+        "MnR20C00R01" => &[(46,2)], // 116 water/ice
+        "MnR20C01R00" => &[(12,18),(52,21),(37,27)], // 982 water/ice
+        "MnR20C01R01" => &[(32,2)], // 76 water/ice
+        "MnRainyRiverIcefields" => &[(14,8),(53,37)], // 692 water/ice
+        _ => &[],
     };
-    if holes.contains(&(x,y)) { return true; }
-    // Preserve the original Icefields sliding route; its authored obstacle pattern is
-    // part of the puzzle. Fishing openings there are restricted to true water.
-    !formerly_frozen(map) && !occupied.contains(&(x,y)) && x % 12 == 5 && y % 12 == 7
+    holes.contains(&(x,y))
 }
 
 pub fn phase_for(map: &str, snow: bool, surf_badge: bool, position_on_surface: bool,
