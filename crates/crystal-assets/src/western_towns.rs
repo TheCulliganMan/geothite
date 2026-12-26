@@ -3,6 +3,7 @@
 
 mod detroit;
 mod moorhead;
+mod quests;
 
 use std::collections::BTreeMap;
 
@@ -21,6 +22,7 @@ const PIER: &str = "FISHGROUP_MN_DETROIT_PIER";
 pub fn record_pier_landing(state: &mut crystal_core::state::GameState, group: &str) {
     if group == PIER {
         state.flags.event_flags.insert(BITE.into(), true);
+        quests::record_course_catch(state);
     }
 }
 
