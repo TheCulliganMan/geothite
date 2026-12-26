@@ -205,8 +205,33 @@ export function storyRoute(world, spatial, practice) {
     'DEEP_BORE_MANIFEST_READ', ['COURIER_DEFEATED', 'REED_STPAUL_DEFEATED'],
     {via:['MnSurveyMinaReturn', 'MnFlowMinaOfferDate']});
   badge(4, 'StPaul');
-  stage(5, 'fair', 'Collect three State Fair stamps for the prize', 'MnStateFairgrounds', 'MnFairPrizeClerk',
-    'FAIR_PRIZE_CLAIMED', ['FAIR_BARN_STAMP', 'FAIR_DAIRY_STAMP', 'FAIR_MIDWAY_STAMP'], {category:'optional'});
+  const fair = 'MnStateFairgrounds', prize = 'MnFairPrizeClerk', oldPrize = 'MnFestivalPrizeOld';
+  const fairScripts = rooms.get(fair).scripts;
+  const expandedFair = fairScripts[prize].some(step => step.condition === 'false / no' && step.target === oldPrize);
+  const stamps = ['FAIR_BARN_STAMP', 'FAIR_DAIRY_STAMP', 'FAIR_MIDWAY_STAMP'];
+  if (expandedFair) {
+    assert.deepEqual(branchFlags(fairScripts[prize], 'false / no', oldPrize), ['EVENT_MN_FAIR_PRIZE_CLAIMED']);
+    assert.deepEqual(branchFlags(fairScripts[oldPrize], 'false / no', 'MnFairPrizeNeed'), stamps.map(flagId));
+    stage(5, 'fair', 'Collect three State Fair stamps for the Rare Candy', fair, prize,
+      'FAIR_PRIZE_CLAIMED', stamps, {category:'optional', via:[oldPrize]});
+    const games = ['FAIR_ROAST', 'FAIR_HERD', 'FAIR_SKY', 'FAIR_ENCORE'];
+    const blueReq = ['FAIR_PRIZE_CLAIMED', 'FAIR_CROP_ART', 'FAIR_GAME_PRIZE', ...games.slice(0,3),
+      'FAIR_RING_DEFEATED', 'FAIR_JUNIOR_DEFEATED', 'FAIR_ENCORE'];
+    assert.deepEqual(branchFlags(fairScripts.MnFairBalloonKid, 'false / no', 'MnFestivalBalloonOld'),
+      games.map(flagId));
+    assert.deepEqual(fairScripts[prize].filter(step =>
+      step.condition === 'false / no' && step.predicate?.flag).map(step => step.predicate.flag), blueReq.map(flagId));
+    stage(5, 'fair-crop-art', 'Identify the two crop-art panels with the north volunteer', fair,
+      'MnFairNorthVolunteer', 'FAIR_CROP_ART', [],
+      {category:'optional', via:['MnFestivalCropA','MnFestivalCropB','MnFestivalCropDone']});
+    stage(5, 'fair-family-photo', 'Complete Corn Roast, Hay Slide, Sky Wheel and the Grandstand encore; meet the balloon girl',
+      fair, 'MnFairBalloonKid', 'FAIR_FAMILY', games, {category:'optional'});
+    stage(5, 'fair-blue-ribbon', 'Finish the passport, crop art, ring toss, three games, two show-ring trainers and encore for the Blue Ribbon (PP Up)',
+      fair, prize, 'FAIR_BLUE_RIBBON', blueReq, {category:'optional'});
+  } else {
+    stage(5, 'fair', 'Collect three State Fair stamps for the prize', fair, prize,
+      'FAIR_PRIZE_CLAIMED', stamps, {category:'optional'});
+  }
   stage(5, 'sera', 'Meet Sera outside the station', 'MnStCloud', 'MN_ARC_SC_SERA',
     'REED_WORKER_RELEASED', ['REED_STPAUL_DEFEATED'], {via:['MnArcSCScene']});
   badge(5, 'StCloud');
