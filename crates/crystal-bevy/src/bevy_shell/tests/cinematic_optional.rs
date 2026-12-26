@@ -1,5 +1,5 @@
 //! Native controller entrances and optional scene permission boundaries.
-use super::interior_life::fixture;
+use super::interior_life::{fixture, walk};
 use super::northstar_ice_lair::event;
 use super::winona::{at, finish, finish_dialogue, press};
 use anyhow::Result;
@@ -110,10 +110,7 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_CHASE"));
     assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
-    for _ in 0..4 {
-        press(&mut c, Left);
-    }
-    press(&mut c, Up);
+    walk(&mut c, &runtime, (28, 50));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_REUNION"));
     assert!(!event(&c, "EVENT_MN_FAIR_PRIZE_CLAIMED"));
