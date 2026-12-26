@@ -59,6 +59,18 @@ fn overhaul_public_reference_and_comparison_do_not_require_the_pine_badge() {
     press(&mut c, GameButton::Up);
     press(&mut c, GameButton::A);
     continue_in_place(&mut c, &root, &r, "pacing-unread-independent-comparison");
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
+    {
+        super::super::northstar_ice_lair::page(&mut c, "MnN2NorthMnBemidjiRequestText");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_ITASCA_REQUEST"));
+        assert!(!event(&c, REPORT));
+        assert!(!event(&c, "EVENT_MN_PRAIRIE_NOTEBOOK"));
+        return;
+    }
     acknowledge(&mut c, "MS07", "MnBemidjiComparisonText", REPORT);
     finish(&mut c);
     assert!(event(&c, REPORT));
