@@ -345,7 +345,7 @@ pub(super) fn prepare(
     }
     for source in sources {
         let map = source.map;
-        if !map.map_name.starts_with("Mn")
+        if (!map.map_name.starts_with("Mn") && !crystal_assets::link_club::is_link_club_map(&map.map_name))
             || source.art_key.time_of_day == "dark"
             || !(matches!(map.attributes.environment.as_deref(), Some("INDOOR" | "GATE"))
                 || map.map_name == "MnLeagueLobby"
