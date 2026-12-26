@@ -253,7 +253,7 @@ impl Layer {
                     "source mismatch {id}"
                 );
                 let tile = w.object_runtime_tile_checked(slot, &w.objects[slot])?;
-                w.player.tile = tile;
+                super::guide_camera(w, tile);
                 w.begin_map_object_setup();
                 w.finish_map_object_setup()?;
                 if !w.object_struct_is_visible(slot) {

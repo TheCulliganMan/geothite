@@ -16,3 +16,14 @@ test('habitat clicks resolve exact local grid, not the visual section or a whole
   assert.equal(habitatAt(index,map,1.5,1),null);
   assert.deepEqual(habitatSamples(index,map),[{x:1,y:1,label:'Grass'},{x:5,y:0,label:'Water'}]);
 });
+
+test('frozen surface does not expose summer Surf encounters, holes expose only rods',()=>{
+  const ice={label:'Ice fishing hole',methods:[{method:'Old Rod'}]};
+  const water={label:'Water',methods:[{method:'Surf'},{method:'Old Rod'}]};
+  const index={rooms:{LAKE:{width:2,height:2,rows:['0101','0101'],snowRows:['0000','0200'],groups:[{label:'None',methods:[]},water,ice]}}};
+  const map={sections:[{map:'LAKE',x:0,y:0,width:2,height:2}]};
+  assert.equal(habitatAt(index,map,0,0,'green').group,water);
+  assert.equal(habitatAt(index,map,0,0,'snow').group.methods.length,0);
+  assert.equal(habitatAt(index,map,0,1,'snow').group,ice);
+  assert.deepEqual(habitatSamples(index,map,'snow'),[{x:0,y:1,label:'Ice fishing hole'}]);
+});

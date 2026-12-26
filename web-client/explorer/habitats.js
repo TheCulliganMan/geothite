@@ -2,25 +2,27 @@ import { guideAsset } from './guide.js';
 
 // The same room can be a section inside an outdoor composite. Convert view
 // coordinates to room-local tiles before indexing the compiled habitat grid.
-export function habitatAt(index, map, x, y) {
+export function habitatAt(index, map, x, y,weather="green") {
   if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
   const section = map.sections?.find(s=>x>=s.x && x<s.x+s.width && y>=s.y && y<s.y+s.height);
   const room = section && index.rooms[section.map];
   if (!room || room.width!==section.width || room.height!==section.height) return null;
   const localX=x-section.x, localY=y-section.y;
-  const cell=Number.parseInt(room.rows[localY].slice(localX*2,localX*2+2),16);
+  const rows=weather==="snow"&&room.snowRows?room.snowRows:room.rows;
+  const cell=Number.parseInt(rows[localY].slice(localX*2,localX*2+2),16);
   const group=room.groups[cell];
   return group && {group, room:section.map, localX, localY};
 }
 
-export function habitatSamples(index,map) {
+export function habitatSamples(index,map,weather="green") {
   const results=[];
   for (const section of map.sections || []) {
     const room=index.rooms[section.map];
     if (!room) continue;
     const found=new Set();
+    const rows=weather==="snow"&&room.snowRows?room.snowRows:room.rows;
     for (let y=0;y<room.height;y++) for (let x=0;x<room.width;x++) {
-      const cell=Number.parseInt(room.rows[y].slice(x*2,x*2+2),16);
+      const cell=Number.parseInt(rows[y].slice(x*2,x*2+2),16);
       if (!cell || found.has(cell)) continue;
       found.add(cell);
       results.push({x:x+section.x,y:y+section.y,label:room.groups[cell].label});
@@ -95,7 +97,9 @@ export function createHabitats(capture, focusTile, closeTile) {
       odds.title=method.chance+' / '+method.chanceOutOf+' native roll outcomes';
       head.append(odds);
       card.append(head);
-      let event=method.method.endsWith('Rod')?'per cast · needs rod and a bank or permitted canoe'
+      let event=method.method.endsWith('Rod') && group.label==='Ice fishing hole'
+        ?'per cast · fish from the frozen surface with a rod (Surf badge for ice access)'
+        :method.method.endsWith('Rod')?'per cast · needs rod and a bank or permitted canoe'
         : ['Headbutt','Rock Smash'].includes(method.method)?'per use'
         : 'base chance per eligible step';
       if (method.method==='Surf') event+=' · water traversal required';
@@ -128,7 +132,7 @@ export function createHabitats(capture, focusTile, closeTile) {
     if (!methods.length) panel.append(element('p','No encounter table for the selected time and conditions.'));
     const note=element('details');
     note.append(element('summary','How these rates work'));
-    note.append(element('p','This is a fixed clear/snow-cover forecast sample, not your save. Swarms show alternate tables when active; local zones take precedence. Repel, held items, radio effects, scripted encounters and contest rules can change live results. Tree score depends on the target tile and trainer ID. Surf tables include native level variance.'));
+    note.append(element('p','This is a fixed clear/snow-cover forecast sample, not your save. Frozen lakes have separate habitat grids; open water encounters are unavailable under the ice. Swarms show alternate tables when active; local zones take precedence. Repel, held items, radio effects, scripted encounters and contest rules can change live results. Tree score depends on the target tile and trainer ID. Surf tables include native level variance.'));
     note.append(element('p',room+' · Local tile '+localX+', '+localY));
     panel.append(note);
   }
@@ -143,7 +147,7 @@ export function createHabitats(capture, focusTile, closeTile) {
     try {
       const index=await read();
       if (token!==current) return;
-      const at=habitatAt(index,map,x,y);
+      const at=habitatAt(index,map,x,y,weather);
       if (!at) {panel.append(element('p','No mapped room at this coordinate.'));return;}
       render(at,{time,weather,story:'After the League'},'X '+x+' · Y '+y);
       panel.focus({preventScroll:true});
@@ -160,7 +164,7 @@ export function createHabitats(capture, focusTile, closeTile) {
     try {
       const index=await read();
       if (token!==current) return;
-      const samples=habitatSamples(index,map);
+      const samples=habitatSamples(index,map,weather);
       if(!samples.length) panel.append(element('p','No ordinary wild encounter locations in this map.'));
       for (const sample of samples) {
         const choice=element('button',sample.label+' · '+sample.x+', '+sample.y,'habitat-choice');

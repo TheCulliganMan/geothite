@@ -9,11 +9,13 @@ use std::path::Path;
 use anyhow::{Context, Result, ensure};
 use crystal_assets::GameDataSet;
 use crystal_core::northstar::weather::Sky;
+use crystal_core::northstar::winter_water::{self, Phase};
 use crystal_core::state::GameState;
 use crystal_core::systems::time::GameDate;
 use crystal_core::world::bridge;
 use crystal_core::world::collision::{
     PlayerTraversalState, Terrain, can_enter_tile, describe_collision, sample_collision,
+    sample_raw_collision,
 };
 use crystal_core::world::encounters::{
     EncounterSurface, FieldEncounterData, FieldEncounterKind, TimeOfDay, WildEncounterData,
@@ -263,185 +265,223 @@ fn room(
     );
     let mut groups = vec![json!({"label":"No wild encounter at this tile","methods":[]})];
     let mut indices = BTreeMap::<String, usize>::new();
-    let mut rows = Vec::new();
+    let mut layers = Vec::new();
     let wild = data.wild_encounters_for_map(name);
     let field = data.field_encounters.get(name);
     let mut water_methods = None;
     let mut rod_methods = None;
-    for y in 0..height {
-        let mut row = String::new();
-        for x in 0..width {
-            let tile = TilePosition::new(x, y);
-            session.player.tile = tile;
-            let sample =
-                sample_collision(&session.map, &session.tileset, tile).context("collision")?;
-            let terrain = describe_collision(sample.permission).terrain;
-            let zone = wild.and_then(|w| w.zone_at(x, y));
-            let walkable = [
-                Direction::Up,
-                Direction::Down,
-                Direction::Left,
-                Direction::Right,
-            ]
-            .into_iter()
-            .any(|dir| {
-                can_enter_tile(
-                    &session.map,
-                    &session.tileset,
-                    tile,
-                    dir,
-                    PlayerTraversalState::Walk,
-                )
-            });
-            session.player.mode = MovementMode::Normal;
-            let surface = session
-                .current_encounter_surface_checked_with_land_encounters(cave || zone.is_some())?;
-            let grass = surface == Some(EncounterSurface::Grass) && walkable;
-            session.player.mode = MovementMode::Surf;
-            let water = session.current_encounter_surface_checked_with_land_encounters(false)?
-                == Some(EncounterSurface::Water)
-                && (terrain == Terrain::Water || bridge::is_bridge(sample.permission));
-            // Rod casting checks the raw facing collision, unlike Surf's
-            // bridge-layer resolution; don't claim fishing on elevated decks.
-            let fishable = terrain == Terrain::Water;
-            let tree = field.is_some_and(|f| f.table(FieldEncounterKind::Headbutt).is_some())
-                && data
-                    .field_moves
-                    .headbutt
-                    .target_collisions
-                    .contains(&sample.permission);
-            let rock = field.is_some_and(|f| f.table(FieldEncounterKind::RockSmash).is_some())
-                && module.objects.iter().any(|o| {
-                    o.x as i16 == x
-                        && o.y as i16 == y
-                        && o.spritemovedata == "SPRITEMOVEDATA_SMASHABLE_ROCK"
+    let phases = if winter_water::seasonal_water_map(name) {
+        vec![Phase::Open, Phase::Frozen]
+    } else {
+        vec![Phase::Native]
+    };
+    for phase in phases {
+        session.map.seasonal_water = phase;
+        let mut rows = Vec::new();
+        for y in 0..height {
+            let mut row = String::new();
+            for x in 0..width {
+                let tile = TilePosition::new(x, y);
+                session.player.tile = tile;
+                let sample =
+                    sample_collision(&session.map, &session.tileset, tile).context("collision")?;
+                let raw = sample_raw_collision(&session.map, &session.tileset, tile)
+                    .context("raw collision")?
+                    .permission;
+                let terrain = describe_collision(sample.permission).terrain;
+                let frozen_surface =
+                    matches!(phase, Phase::Frozen) && winter_water::seasonal_raw(name, raw);
+                let ice_hole = frozen_surface
+                    && sample.permission == crystal_core::world::collision::permissions::WATER
+                    && winter_water::ice_hole(name, tile, width as u16, height as u16);
+                let zone = wild.and_then(|w| w.zone_at(x, y));
+                let walkable = [
+                    Direction::Up,
+                    Direction::Down,
+                    Direction::Left,
+                    Direction::Right,
+                ]
+                .into_iter()
+                .any(|dir| {
+                    can_enter_tile(
+                        &session.map,
+                        &session.tileset,
+                        tile,
+                        dir,
+                        PlayerTraversalState::Walk,
+                    )
                 });
-            let key = format!(
-                "{grass}:{water}:{fishable}:{tree}:{rock}:{}",
-                zone.filter(|_| grass).map_or("", |z| z.id.as_str())
-            );
-            let index = if let Some(&i) = indices.get(&key) {
-                i
-            } else {
-                let mut methods = Vec::new();
-                if grass {
-                    if let Some(source) = wild {
-                        let mut base = source.clone();
-                        if let Some(zone) = zone {
-                            base.grass_rates = Some(zone.grass_rates.clone());
-                            base.grass = Some(zone.grass.clone());
-                        }
-                        let label = if cave {
-                            "Cave floor"
-                        } else if zone.is_some() {
-                            "Local habitat"
-                        } else {
-                            "Grass"
-                        };
-                        methods.extend(step_methods(
-                            data,
-                            &base,
-                            EncounterSurface::Grass,
-                            label,
-                            "Ordinary encounters",
-                            seasonal,
-                            dates,
-                            names,
-                        )?);
-                        // A zone replaces the swarm's grass table at runtime.
-                        for (id, swarm) in &source.swarm_overrides {
-                            let mut active = base.clone();
-                            if zone.is_none() {
-                                active.grass_rates = Some(swarm.grass_rates.clone());
-                                active.grass = Some(swarm.grass.clone());
+                session.player.mode = MovementMode::Normal;
+                let surface = session.current_encounter_surface_checked_with_land_encounters(
+                    cave || zone.is_some(),
+                )?;
+                let grass = !frozen_surface && surface == Some(EncounterSurface::Grass) && walkable;
+                session.player.mode = MovementMode::Surf;
+                let water = !frozen_surface
+                    && session.current_encounter_surface_checked_with_land_encounters(false)?
+                        == Some(EncounterSurface::Water)
+                    && (terrain == Terrain::Water || bridge::is_bridge(sample.permission));
+                // Rod casting checks the raw facing collision, unlike Surf's
+                // bridge-layer resolution; don't claim fishing on elevated decks.
+                let fishable = terrain == Terrain::Water && (!frozen_surface || ice_hole);
+                let tree = field.is_some_and(|f| f.table(FieldEncounterKind::Headbutt).is_some())
+                    && data
+                        .field_moves
+                        .headbutt
+                        .target_collisions
+                        .contains(&sample.permission);
+                let rock = field.is_some_and(|f| f.table(FieldEncounterKind::RockSmash).is_some())
+                    && module.objects.iter().any(|o| {
+                        o.x as i16 == x
+                            && o.y as i16 == y
+                            && o.spritemovedata == "SPRITEMOVEDATA_SMASHABLE_ROCK"
+                    });
+                let key = format!(
+                    "{grass}:{water}:{fishable}:{tree}:{rock}:{ice_hole}:{}",
+                    zone.filter(|_| grass).map_or("", |z| z.id.as_str())
+                );
+                let index = if let Some(&i) = indices.get(&key) {
+                    i
+                } else {
+                    let mut methods = Vec::new();
+                    if grass {
+                        if let Some(source) = wild {
+                            let mut base = source.clone();
+                            if let Some(zone) = zone {
+                                base.grass_rates = Some(zone.grass_rates.clone());
+                                base.grass = Some(zone.grass.clone());
                             }
+                            let label = if cave {
+                                "Cave floor"
+                            } else if zone.is_some() {
+                                "Local habitat"
+                            } else {
+                                "Grass"
+                            };
                             methods.extend(step_methods(
                                 data,
-                                &active,
+                                &base,
                                 EncounterSurface::Grass,
                                 label,
-                                &format!("Swarm {id} active"),
-                                false,
-                                dates,
-                                names,
-                            )?);
-                        }
-                    }
-                }
-                if water {
-                    if water_methods.is_none() {
-                        let mut list = Vec::new();
-                        if let Some(source) = wild {
-                            list.extend(step_methods(
-                                data,
-                                source,
-                                EncounterSurface::Water,
-                                "Surf",
                                 "Ordinary encounters",
-                                false,
+                                seasonal,
                                 dates,
                                 names,
                             )?);
+                            // A zone replaces the swarm's grass table at runtime.
+                            for (id, swarm) in &source.swarm_overrides {
+                                let mut active = base.clone();
+                                if zone.is_none() {
+                                    active.grass_rates = Some(swarm.grass_rates.clone());
+                                    active.grass = Some(swarm.grass.clone());
+                                }
+                                methods.extend(step_methods(
+                                    data,
+                                    &active,
+                                    EncounterSurface::Grass,
+                                    label,
+                                    &format!("Swarm {id} active"),
+                                    false,
+                                    dates,
+                                    names,
+                                )?);
+                            }
                         }
-                        water_methods = Some(list);
                     }
-                    methods.extend(
-                        water_methods
-                            .as_ref()
-                            .expect("water methods")
-                            .iter()
-                            .cloned(),
-                    );
-                }
-                if fishable {
-                    if rod_methods.is_none() {
-                        rod_methods = Some(fishing_methods(data, name, names)?);
+                    if water {
+                        if water_methods.is_none() {
+                            let mut list = Vec::new();
+                            if let Some(source) = wild {
+                                list.extend(step_methods(
+                                    data,
+                                    source,
+                                    EncounterSurface::Water,
+                                    "Surf",
+                                    "Ordinary encounters",
+                                    false,
+                                    dates,
+                                    names,
+                                )?);
+                            }
+                            water_methods = Some(list);
+                        }
+                        methods.extend(
+                            water_methods
+                                .as_ref()
+                                .expect("water methods")
+                                .iter()
+                                .cloned(),
+                        );
                     }
-                    methods.extend(rod_methods.as_ref().expect("rod methods").iter().cloned());
-                }
-                if let Some(field) = field {
-                    if tree {
-                        methods.extend(field_methods(field, FieldEncounterKind::Headbutt, names)?);
+                    if fishable {
+                        if rod_methods.is_none() {
+                            rod_methods = Some(fishing_methods(data, name, names)?);
+                        }
+                        methods.extend(rod_methods.as_ref().expect("rod methods").iter().cloned());
                     }
-                    if rock {
-                        methods.extend(field_methods(field, FieldEncounterKind::RockSmash, names)?);
+                    if let Some(field) = field {
+                        if tree {
+                            methods.extend(field_methods(
+                                field,
+                                FieldEncounterKind::Headbutt,
+                                names,
+                            )?);
+                        }
+                        if rock {
+                            methods.extend(field_methods(
+                                field,
+                                FieldEncounterKind::RockSmash,
+                                names,
+                            )?);
+                        }
                     }
-                }
-                let i = if methods
-                    .iter()
-                    .all(|m| m["entries"].as_array().is_none_or(Vec::is_empty))
-                {
-                    0
-                } else {
-                    let i = groups.len();
-                    ensure!(i <= 255, "too many distinct habitats in {name}");
-                    let label = if water && !fishable {
-                        "Water beneath bridge".to_owned()
-                    } else if water || fishable {
-                        "Water".to_owned()
-                    } else if cave && grass {
-                        "Cave floor".to_owned()
-                    } else if grass {
-                        zone.map_or_else(
-                            || "Grass".to_owned(),
-                            |z| z.id.trim_start_matches("MN_HABITAT_").replace('_', " "),
-                        )
-                    } else if tree {
-                        "Headbutt tree".to_owned()
+                    let i = if methods
+                        .iter()
+                        .all(|m| m["entries"].as_array().is_none_or(Vec::is_empty))
+                    {
+                        0
                     } else {
-                        "Smashable rock".to_owned()
+                        let i = groups.len();
+                        ensure!(i <= 255, "too many distinct habitats in {name}");
+                        let label = if ice_hole {
+                            "Ice fishing hole".to_owned()
+                        } else if water && !fishable {
+                            "Water beneath bridge".to_owned()
+                        } else if water || fishable {
+                            "Water".to_owned()
+                        } else if cave && grass {
+                            "Cave floor".to_owned()
+                        } else if grass {
+                            zone.map_or_else(
+                                || "Grass".to_owned(),
+                                |z| z.id.trim_start_matches("MN_HABITAT_").replace('_', " "),
+                            )
+                        } else if tree {
+                            "Headbutt tree".to_owned()
+                        } else {
+                            "Smashable rock".to_owned()
+                        };
+                        groups.push(json!({"label":label,"methods":methods}));
+                        i
                     };
-                    groups.push(json!({"label":label,"methods":methods}));
+                    indices.insert(key, i);
                     i
                 };
-                indices.insert(key, i);
-                i
-            };
-            write!(row, "{index:02x}")?;
+                write!(row, "{index:02x}")?;
+            }
+            rows.push(row);
         }
-        rows.push(row);
+        layers.push(rows);
     }
-    Ok(json!({"width":width,"height":height,"rows":rows,"groups":groups}))
+    let snow_rows = if layers.len() == 2 {
+        layers.pop()
+    } else {
+        None
+    };
+    Ok(
+        json!({"width":width,"height":height,"rows":layers.pop().context("warm habitat rows")?,
+        "snowRows":snow_rows,"groups":groups}),
+    )
 }
 
 pub(super) fn export(
