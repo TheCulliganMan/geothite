@@ -294,6 +294,7 @@ fn fair(room: &mut MapModule) -> Result<()> {
             c("yesorno", &[]),
             c("closetext", &[]),
             c("iffalse", &["MnN2OptionalFairDecline"]),
+            c("moveobject", &[steward, "91", "65"]),
             c("moveobject", &[animal, "91", "66"]),
             c("applymovement", &[animal, "MnN2OptionalFairOatRun"]),
             c("applymovement", &[steward, "MnN2OptionalFairFollow"]),
@@ -382,7 +383,7 @@ fn mille(room: &mut MapModule) -> Result<()> {
             "want to fish.",
         ],
     )?;
-    movement(room, "MnN2OptionalMilleWalk", &["DOWN", "RIGHT", "RIGHT"])?;
+    movement(room, "MnN2OptionalMilleWalk", &["RIGHT", "RIGHT"])?;
     let mut body = vec![c("turnobject", &[kid, "DOWN"])];
     body.extend(speech("MnN2OptionalMilleMeetText"));
     body.extend([c("applymovement", &[kid, "MnN2OptionalMilleWalk"])]);
@@ -492,7 +493,7 @@ fn detroit(room: &mut MapModule) -> Result<()> {
             "WARDEN: This is",
             "our damaged shore.",
             "We record a catch",
-            "on the lake patrol.",
+            "on our lake patrol",
             "Hear the details?",
         ],
     )?;
@@ -850,7 +851,8 @@ fn kettle(room: &mut MapModule) -> Result<()> {
         c("applymovement", &[&keeper, "MnN2OptionalKettleMeet"]),
     ];
     rows.extend(speech("MnN2OptionalKettleText"));
-    rows.push(c("moveobject", &[&keeper, "30", "25"]));
+    movement(room, "MnN2OptionalKettleReturn", &["UP", "UP", "UP"])?;
+    rows.push(c("applymovement", &[&keeper, "MnN2OptionalKettleReturn"]));
     scene(room, "MnN2OptionalKettleEntry", KETTLE, rows)?;
     coord(room, "MnN2OptionalKettleEntry", &[(30, 31), (31, 31)])?;
     let animal = "MN_DEVILS_KETTLURK";
