@@ -97,6 +97,23 @@ fn northstar_effective_dex_records_and_water_starter() -> Result<()> {
     }
     let runtime = &c.shell.runtime;
     let data = runtime.data();
+    // A label-only regression could still misapply the old Fighting matchup.
+    // Run the actual battle damage module against the effective runtime types.
+    use crystal_core::battle::damage::calculate_type_effectiveness_multiplier;
+    for (id, expected, attack, numerator, denominator) in [
+        ("PIKELING", ["WATER", "WATER"], "POISON", 1, 1),
+        ("PIKEMAN", ["WATER", "STEEL"], "POISON", 0, 1),
+        ("MUSKETUNGE", ["WATER", "STEEL"], "POISON", 0, 1),
+        ("PORTABEAU", ["WATER", "WATER"], "GHOST", 1, 1),
+        ("VOYAGEAR", ["WATER", "FIGHTING"], "GHOST", 1, 1),
+    ] {
+        let p = &data.pokemon[id];
+        assert_eq!([p.type1.as_str(), p.type2.as_str()], expected);
+        let mut types = vec![p.type1.clone(), p.type2.clone()];
+        types.dedup();
+        let damage = calculate_type_effectiveness_multiplier(&data.type_effectiveness, attack, &types)?;
+        assert_eq!(damage.numerator * denominator, numerator * damage.denominator, "{id} vs {attack}");
+    }
     let roster: Value = serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/pokemon/roster.json"
     ))?;
