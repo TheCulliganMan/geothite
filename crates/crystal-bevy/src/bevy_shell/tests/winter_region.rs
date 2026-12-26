@@ -758,6 +758,8 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
         ("MnMankato", &[(36,8,36,7),(39,29,39,30)][..]),
         ("MnRochester", &[(32,24,32,23)][..]),
         ("MnEly", &[(11,10,12,10)][..]),
+        ("MnFormerShores", &[(30,7,29,7)][..]),
+        ("MnTallTaleTrail", &[(6,9,5,9)][..]),
     ];
     for (map, holes) in sites {
         let module = &data.maps[map];
