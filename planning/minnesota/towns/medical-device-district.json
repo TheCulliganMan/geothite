@@ -165,12 +165,12 @@
     "constant": "MN_MINNEAPOLIS_DEVICE_WORKS",
     "town": "MnMinneapolis",
     "door": [
-      11,
-      57
+      7,
+      51
     ],
     "frontage": 8,
     "depth": 4,
-    "offset": 3,
+    "offset": 5,
     "palette": "medFab",
     "floor": [
       "medFabFloor0",
