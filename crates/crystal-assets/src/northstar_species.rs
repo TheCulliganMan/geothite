@@ -62,8 +62,8 @@ impl GameDataSet {
                 .is_some_and(|m| m.source_index == 232 && m.move_type == "STEEL")
             && let Some(rows) = self.learnsets.get_mut("PIKEMAN")
         {
-            for (level, move_id) in rows {
-                *move_id = Self::northstar_species_lesson("PIKEMAN", *level, move_id).to_owned();
+            for row in rows {
+                row.1 = Self::northstar_species_lesson("PIKEMAN", row.0, &row.1).to_owned();
             }
         }
         if self
