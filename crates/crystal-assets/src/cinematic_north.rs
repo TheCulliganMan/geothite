@@ -487,8 +487,8 @@ impl GameDataSet {
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
                         &[
-                            "SERA: Wait! Reed took the north road.",
-                            "He let me go, but ICE is sending a drill north.",
+                            "SERA: Reed, stop! You saw what happened at the relay.",
+                            "ICE is sending a drill north. I heard them at the station.",
                             "I radioed Brainerd. Find the ranger at the lake!",
                         ],
                         &[RELEASED, "EVENT_MN_SERA_RADIO_SENT"],
@@ -567,7 +567,7 @@ impl GameDataSet {
                         ],
                         &[
                             "RANGER: You beat Sivren! The same thing happened at Leech Lake.",
-                            "Sivren went north. Find Elle on the shore. She saw the survey boat.",
+                            "Sivren is heading north. Find Elle on the shore. She saw the survey boat.",
                             "Talk to me for SURF before you go.",
                         ],
                         &[EXPEDITION, "EVENT_MN_BRAINERD_REPORT"],
