@@ -455,6 +455,8 @@ fn cinematic_mankato_both_lanes_block_before_prairie_and_legacy_returns_are_safe
         .expect("legacy entry");
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    press(&mut c, GameButton::Up);
+    finish(&mut c);
     travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 15));
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
