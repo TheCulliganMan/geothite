@@ -191,6 +191,7 @@ fn stage(
     prefix: &str,
     actor: &str,
     body: &str,
+    support: Option<&str>,
 ) -> Result<()> {
     let (w, h) = (m.attributes.width * 2, m.attributes.height * 2);
     let mut xs = vec![c("readvar", &["VAR_XCOORD"])];
@@ -258,24 +259,48 @@ fn stage(
                     vec![c("step", &[dir]), c("step_end", &[])]
                 },
             );
-            put(
-                m,
-                &cell,
-                vec![
-                    c("disappear", &[actor]),
-                    c("moveobject", &[actor, &a.to_string(), &b.to_string()]),
-                    c("appear", &[actor]),
-                    if dir == "STILL" {
-                        c("pause", &["8"])
-                    } else {
-                        c("applymovement", &[actor, &movement])
-                    },
-                    c("faceobject", &[actor, "PLAYER"]),
-                    c("showemote", &["EMOTE_SHOCK", actor, "15"]),
-                    c("setlasttalked", &[actor]),
-                    c("sjump", &[body]),
-                ],
-            );
+            let mut rows = vec![
+                c("disappear", &[actor]),
+                c("moveobject", &[actor, &a.to_string(), &b.to_string()]),
+                c("appear", &[actor]),
+                if dir == "STILL" {
+                    c("pause", &["8"])
+                } else {
+                    c("applymovement", &[actor, &movement])
+                },
+                c("faceobject", &[actor, "PLAYER"]),
+                c("showemote", &["EMOTE_SHOCK", actor, "15"]),
+                c("setlasttalked", &[actor]),
+            ];
+            if let Some(other) = support {
+                let endpoint = match dir {
+                    "LEFT" => (a - 1, b),
+                    "RIGHT" => (a + 1, b),
+                    "UP" => (a, b - 1),
+                    "DOWN" => (a, b + 1),
+                    _ => (a, b),
+                };
+                if let Some(&(xx, yy)) = free
+                    .iter()
+                    .filter(|&&(xx, yy)| {
+                        !inside((xx, yy))
+                            && (xx, yy) != (a, b)
+                            && (xx, yy) != endpoint
+                            && xx.abs_diff(center.0) <= 3
+                            && yy.abs_diff(center.1) <= 2
+                    })
+                    .min_by_key(|&&(xx, yy)| xx.abs_diff(endpoint.0) + yy.abs_diff(endpoint.1))
+                {
+                    rows.extend([
+                        c("disappear", &[other]),
+                        c("moveobject", &[other, &xx.to_string(), &yy.to_string()]),
+                        c("appear", &[other]),
+                        c("faceobject", &[other, "PLAYER"]),
+                    ]);
+                }
+            }
+            rows.push(c("sjump", &[body]));
+            put(m, &cell, rows);
             count += 1;
         }
         // Gaps in the bucket table may never fall through into another row.
@@ -311,7 +336,10 @@ fn cast(
     sprite: &str,
     actors: &mut Vec<String>,
 ) -> Result<()> {
-    let (x, y) = *free.first().context("safe concealed actor anchor")?;
+    let (x, y) = *free
+        .iter()
+        .find(|&&(x, y)| !m.objects.iter().any(|o| o.x == x && o.y == y))
+        .context("safe concealed actor anchor")?;
     ensure!(m.objects.len() < 255, "cast exceeds map capacity {}", m.id);
     let (obj, _) = resident(id, sprite, (x, y), "DOWN");
     m.objects.push(obj);
@@ -340,11 +368,33 @@ fn beat(
     }
     start.push(c("sjump", &[&stage_id]));
     put(m, name, start);
-    stage(m, free, &stage_id, actor, &body)?;
+    let support = match (m.id.as_str(), name) {
+        ("MnStCloud", _) => Some("MnN2NorthActorReed"),
+        ("MnBrainerd", "MnN2NorthCrisis") => Some("MnN2NorthActorJosie"),
+        ("MnBrainerd", "MnN2NorthExpedition") => Some("MnN2NorthActorSivren"),
+        ("MnLeechLake", _) => Some("MnN2NorthActorLoobit"),
+        ("MnBemidji", "MnN2NorthSigned") => Some("MnN2NorthActorOrlis"),
+        _ => None,
+    };
+    stage(m, free, &stage_id, actor, &body, support)?;
     let mut rows = say(m, &format!("{name}Text"), lines);
-    rows.push(c("disappear", &[actor]));
+    if let Some(other) = support {
+        rows.push(c("disappear", &[other]));
+    }
+    if next != Some("MnSurveyWitnesses") {
+        rows.push(c("disappear", &[actor]));
+    }
     for f in set {
         rows.push(c("setevent", &[f]));
+    }
+    if next == Some("MnSurveyWitnesses") {
+        rows.extend([
+            c("scall", &["MnSurveyWitnesses"]),
+            c("disappear", &[actor]),
+            end(),
+        ]);
+        put(m, &body, rows);
+        return Ok(());
     }
     rows.push(if let Some(n) = next {
         c("sjump", &[n])
@@ -414,6 +464,13 @@ impl GameDataSet {
                 "MnStCloud" => {
                     let a = "MnN2NorthSera";
                     cast(&mut m, &free, a, "SPRITE_POKEFAN_F", &mut actors)?;
+                    cast(
+                        &mut m,
+                        &free,
+                        "MnN2NorthActorReed",
+                        "SPRITE_MN_RIVAL_REED",
+                        &mut actors,
+                    )?;
                     beat(
                         &mut m,
                         &free,
@@ -460,6 +517,20 @@ impl GameDataSet {
                 "MnBrainerd" => {
                     let a = "MnN2NorthRanger";
                     cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
+                    cast(
+                        &mut m,
+                        &free,
+                        "MnN2NorthActorJosie",
+                        "SPRITE_MN_TRAIL_PHOTOGRAPHER",
+                        &mut actors,
+                    )?;
+                    cast(
+                        &mut m,
+                        &free,
+                        "MnN2NorthActorSivren",
+                        "SPRITE_MN_LEADER_SIVREN",
+                        &mut actors,
+                    )?;
                     beat(
                         &mut m,
                         &free,
@@ -511,6 +582,13 @@ impl GameDataSet {
                 "MnLeechLake" => {
                     let a = "MnN2NorthElle";
                     cast(&mut m, &free, a, "SPRITE_LASS", &mut actors)?;
+                    cast(
+                        &mut m,
+                        &free,
+                        "MnN2NorthActorLoobit",
+                        "SPRITE_LOOBIT",
+                        &mut actors,
+                    )?;
                     beat(
                         &mut m,
                         &free,
@@ -529,6 +607,13 @@ impl GameDataSet {
                 "MnBemidji" => {
                     let a = "MnN2NorthMina";
                     cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
+                    cast(
+                        &mut m,
+                        &free,
+                        "MnN2NorthActorOrlis",
+                        "SPRITE_MN_LEADER_ORLIS",
+                        &mut actors,
+                    )?;
                     beat(
                         &mut m,
                         &free,
