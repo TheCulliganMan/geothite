@@ -363,6 +363,10 @@ fn northstar_generic_trainer_talking_portrait_uses_bound_native_pose() -> Result
         // speaker immediately; no stale portrait follows the next scene.
         let mut closed = snapshot.clone();
         closed.ui.text_window_open = false;
+        c.shell.field_notice = None;
+        assert!(Illustration::visible(&closed, &c.shell).is_none());
+        c.shell.pending_trainer_intro = None;
+        c.shell.field_notice = Some("The bag is full.".into());
         assert!(Illustration::visible(&closed, &c.shell).is_none());
     }
     eprintln!(

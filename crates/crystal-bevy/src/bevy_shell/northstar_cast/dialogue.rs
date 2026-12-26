@@ -240,6 +240,47 @@ impl Illustration {
         snapshot: &RuntimeShellSnapshot,
         shell: &BevyRuntimeShell,
     ) -> Option<Self> {
+        // Ordinary map trainers use a native field-notice printer while the
+        // encounter intro is pending, not the script text-window snapshot.
+        // The pending intro records its exact map and source object script.
+        // All other field notices stay deliberately portrait-free.
+        if let (Some(intro), Some(_)) = (&shell.pending_trainer_intro, &shell.field_notice)
+            && snapshot.overworld.map_name == intro.origin_map_name
+            && snapshot.battle.is_none()
+            && snapshot.pending_shop.is_none()
+            && snapshot.ui.active_pokemon_picture.is_none()
+            && shell.pc_notice.is_none()
+            && !shell.pokegear_menu_open
+        {
+            let room = shell.runtime.data().maps.get(&intro.origin_map_name)?;
+            let request = room.trainer_scripts.get(&intro.source_script)?;
+            let index = snapshot
+                .trainers
+                .iter()
+                .position(|t| t.trainer_id == request.trainer_id)?;
+            let trainer = &snapshot.trainers[index];
+            let asset = shell
+                .runtime
+                .trainer_portrait(&trainer.trainer_id, &trainer.trainer_class);
+            if !asset.starts_with("mn_") || !room.id.starts_with("Mn") {
+                return None;
+            }
+            let pages = shell::visible_field_dialog_pages(snapshot, shell)?;
+            let reveal = shell.field_text_reveal.as_ref();
+            let page = reveal.map_or(0, |r| r.page_index);
+            let current = pages.get(page).map_or("", String::as_str);
+            if current.trim() == "DOUBLE BATTLE" {
+                return None;
+            }
+            let speaking = reveal.is_some_and(|r| {
+                r.visible_chars < current.chars().count() && (r.visible_chars / 3) % 2 == 1
+            });
+            return Some(Self::Trainer(
+                index,
+                Reaction::for_page(current, &request.seen_text),
+                speaking,
+            ));
+        }
         let memory = keepsakes_album::visible_scene(snapshot, shell).map(Self::Memory);
         if !snapshot.ui.text_window_open
             || snapshot.battle.is_some()
