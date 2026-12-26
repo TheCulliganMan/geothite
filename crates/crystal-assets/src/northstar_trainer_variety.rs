@@ -264,6 +264,12 @@ impl GameDataSet {
         );
         let mut bindings = BTreeMap::new();
         let mut used: BTreeSet<&str> = pupils.iter().map(|w| w.id.as_str()).collect();
+        used.extend(
+            wardrobe
+                .iter()
+                .filter(|w| w.id.starts_with("mn_var_ice_angler"))
+                .map(|w| w.id.as_str()),
+        );
         for row in assignments {
             let Some(trainer) = self.trainers.get(&row.id) else {
                 continue;
@@ -312,6 +318,24 @@ impl GameDataSet {
                 continue;
             }
             let class = trainer.trainer_class.as_str();
+            // New authored regional roles (such as winter-only anglers) already
+            // have their actual class in the trainer catalog. Bind their portrait
+            // and field presentation without rewriting their battle class.
+            if let Some(selected) = wardrobe
+                .iter()
+                .find(|w| w.visual_only.is_none() && w.id.eq_ignore_ascii_case(class))
+            {
+                used.insert(selected.id.as_str());
+                bindings.insert(
+                    id.clone(),
+                    Binding {
+                        old_class: class.into(),
+                        class: class.into(),
+                        wardrobe: selected.id.clone(),
+                    },
+                );
+                continue;
+            }
             let Some(looks) = alternatives.get(class) else {
                 continue;
             };
@@ -418,10 +442,10 @@ mod tests {
         let wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
-        assert_eq!(art.len(), 49);
+        assert_eq!(art.len(), 51);
         assert_eq!(
             wardrobe.iter().filter(|w| w.visual_only.is_none()).count(),
-            20
+            22
         );
         assert_eq!(
             wardrobe
