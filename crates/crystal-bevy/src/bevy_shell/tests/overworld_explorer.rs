@@ -1243,3 +1243,28 @@ fn lighthouse_six_native_room_review() -> Result<()> {
     ])?;
     Ok(())
 }
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK, disposable test save only"]
+fn public_rooms_actual_exhibit_and_resident() -> Result<()> {
+    let (root, runtime) = badge_trails::load();
+    // Exercise both horizontal and vertical expansions through real player input.
+    for (room, start, note, visitor, label) in [
+        ("MnDuluthBoatClub1F", (8, 9), (16, 3), (22, 4), "Slip launches"),
+        ("MnDuluthReadingHall2F", (3, 4), (2, 13), (10, 14), "Study room"),
+    ] {
+        let mut c = interior_life::fixture(&root, &runtime, room, start);
+        interior_life::walk(&mut c, &runtime, (note.0, note.1 + 1));
+        let text = interior_life::talk(&mut c, note);
+        ensure!(text.contains(label) || text.contains(&format!("{room}InteriorDisplay0Text")), "{room}: {text}");
+        let candidates = [(visitor.0,visitor.1 + 1),(visitor.0 - 1,visitor.1),(visitor.0 + 1,visitor.1),(visitor.0,visitor.1 - 1)];
+        let m=&runtime.data().maps[room];
+        let approach=*candidates.iter().find(|&&p| interior_life::collision(&runtime,m,p)==Some("FLOOR") && !m.objects.iter().any(|a| (a.x as i16,a.y as i16)==p)).context("resident approach")?;
+        interior_life::walk(&mut c, &runtime, approach);
+        let text = interior_life::talk(&mut c, visitor);
+        ensure!(text.contains(&format!("{room}InteriorVisitorText")), "{room}: {text}");
+        let mut c=super::r10_gallery::continue_save(root.clone(),runtime.clone(),&mut c);
+        ensure!(c.snapshot()?.overworld.map_name==room && (c.snapshot()?.overworld.tile.x,c.snapshot()?.overworld.tile.y)==approach,"Continue failed for {room}");
+        interior_life::walk(&mut c, &runtime, start);
+    }
+    Ok(())
+}
