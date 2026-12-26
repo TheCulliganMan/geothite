@@ -1,8 +1,8 @@
 [
   {
     "floor": [
-      "lakePlankEnd",
-      "lakePlank"
+      "districtGalleryFloor0",
+      "districtGalleryFloor1"
     ],
     "name": "MnGrandRapidsLoggingMuseum",
     "constant": "MN_GR_LOGGING_MUSEUM",
@@ -14,20 +14,20 @@
     "frontage": 8,
     "depth": 6,
     "offset": 3,
-    "palette": "lakePaddle",
+    "palette": "northGallery",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA lakePaneB displayclock portrait displaybook chart northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . northLogA northLogB . . . . . . northMillA northMillB . northWallEast",
-      "northWallWest . northLogC northLogD . . . . . . northMillC northMillD . northWallEast",
-      "northWallWest . . . . . . . . . . . . northWallEast",
-      "northWallWest . . . . . . . . . . . . northWallEast",
-      "northWallWest . lakeShelfA mixedBooks . .northRunnerA .northRunnerB .northRunnerC .northRunnerD . lakeMapA lakeMapB . northWallEast",
-      "northWallWest . lakeShelfB lakeShelfB . .northRunnerE .northRunnerF .northRunnerG .northRunnerH . lakeMapC lakeMapD . northWallEast",
-      "northWallWest . leftBenchmap rightBenchglass . . . . . . lakeSeat lakeSeat . northWallEast",
-      "northWallWest . leftApronquill rightAproncamera . . . . . . . . . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront"
+      "districtGalleryB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtMuseumTitleA districtMuseumTitleB districtMuseumTitleC districtMuseumTitleD lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtGalleryB",
+      "districtGalleryB lakeSill lakeSill lakeSill lakeSill districtGalleryB districtGalleryB districtGalleryB districtGalleryB lakeSill lakeSill lakeSill lakeSill districtGalleryB",
+      "districtGalleryL . districtLoggingCaseA districtLoggingCaseB districtLoggingCaseC districtLoggingCaseD . . districtMillCaseA districtMillCaseB districtMillCaseC districtMillCaseD . districtGalleryR",
+      "districtGalleryL . districtLoggingCaseE districtLoggingCaseF districtLoggingCaseG districtLoggingCaseH . . districtMillCaseE districtMillCaseF districtMillCaseG districtMillCaseH . districtGalleryR",
+      "districtGalleryL . . . . . . . . . . . . districtGalleryR",
+      "districtGalleryL . . . . . . . . . . . . districtGalleryR",
+      "districtGalleryL . lakeShelfA mixedBooks . . . . . . lakeMapA lakeMapB . districtGalleryR",
+      "districtGalleryL . lakeShelfB lakeShelfB . . . . . . lakeMapC lakeMapD . districtGalleryR",
+      "districtGalleryL . leftBenchmap rightBenchglass . . . . . . lakeSeat lakeSeat . districtGalleryR",
+      "districtGalleryL . leftApronquill rightAproncamera . . . . . . . . . districtGalleryR",
+      "districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF . . districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF",
+      "districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF .lakeEntryA .lakeEntryB districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF"
     ],
     "residents": [
       {
@@ -128,8 +128,8 @@
   },
   {
     "floor": [
-      "lakePlankEnd",
-      "lakePlank"
+      "districtWorkshopFloor0",
+      "districtWorkshopFloor1"
     ],
     "name": "MnGrandRapidsMillwrightHall",
     "constant": "MN_GR_MILLWRIGHT_HALL",
@@ -141,18 +141,18 @@
     "frontage": 8,
     "depth": 6,
     "offset": 3,
-    "palette": "lakeRace",
+    "palette": "northWorkshop",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA lakePaneB displayclock mplsGlove northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . northMillA northMillB toolsTable travelChest . . lakeRadioA lakeRadioB . northWallEast",
-      "northWallWest . northMillC northMillD lakeShelfB lakeShelfB . . lakeRadioC lakeRadioD . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . leftBenchmap rightBenchbox .lakeRaceA .lakeRaceB .lakeRaceC . lakeOarsA lakeOarsB . northWallEast",
-      "northWallWest . leftApronquill rightAproncloth .lakeRaceD .lakeRaceE .lakeRaceF . lakeOarsC lakeOarsD . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+      "districtWorkshopB districtWorkshopB mplsGlove displayclock districtWorkshopB districtMillTitleA districtMillTitleB districtMillTitleC districtWorkshopB displaygear districtWorkshopB districtWorkshopB",
+      "districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB",
+      "districtWorkshopL . northMillA northMillB districtBenchA districtBenchB . . lakeRadioA lakeRadioB . districtWorkshopR",
+      "districtWorkshopL . northMillC northMillD districtBenchC districtBenchD . . lakeRadioC lakeRadioD . districtWorkshopR",
+      "districtWorkshopL . . . . . . . . . . districtWorkshopR",
+      "districtWorkshopL . . . . . . . . . . districtWorkshopR",
+      "districtWorkshopL . districtBenchA districtBenchB . . . . lakeOarsA lakeOarsB . districtWorkshopR",
+      "districtWorkshopL . districtBenchC districtBenchD . . . . lakeOarsC lakeOarsD . districtWorkshopR",
+      "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF . . districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF",
+      "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF .lakeEntryA .lakeEntryB districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF"
     ],
     "residents": [
       {
@@ -213,18 +213,18 @@
     "frontage": 4,
     "depth": 4,
     "offset": 1,
-    "palette": "lakeGarden",
+    "palette": "northLibrary",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA displaybook displayclock lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . lakeMapA lakeMapB mixedBooks ledger lakeShelfA lakeShelfA . northWallEast",
-      "northWallWest . lakeMapC lakeMapD lakeShelfB lakeShelfB lakeShelfB lakeShelfB . northWallEast",
-      "northWallWest . . . . . . . . northWallEast",
-      "northWallWest . . . . . . . . northWallEast",
-      "northWallWest . leftBenchmap rightBenchbook . .lakeWeaveA .lakeWeaveB .lakeWeaveC . northWallEast",
-      "northWallWest . leftApronquill rightAproncloth . .lakeWeaveD .lakeWeaveE .lakeWeaveF . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+      "districtLibraryB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtLibraryB districtLibraryTitleA districtLibraryTitleB districtLibraryTitleC districtLibraryB",
+      "districtLibraryB lakeSill lakeSill lakeSill lakeSill districtLibraryB districtLibraryB districtLibraryB districtLibraryB districtLibraryB",
+      "districtLibraryL . lakeMapA lakeMapB mixedBooks ledger lakeShelfA lakeShelfA . districtLibraryR",
+      "districtLibraryL . lakeMapC lakeMapD lakeShelfB lakeShelfB lakeShelfB lakeShelfB . districtLibraryR",
+      "districtLibraryL . lakeShelfA mixedBooks . . . . . districtLibraryR",
+      "districtLibraryL . lakeShelfB lakeShelfB . . . . . districtLibraryR",
+      "districtLibraryL . lakeSeat lakeSeat . . leftBenchmap rightBenchbook . districtLibraryR",
+      "districtLibraryL . . . . . leftApronquill rightAproncloth . districtLibraryR",
+      "districtLibraryF districtLibraryF districtLibraryF districtLibraryF . . districtLibraryF districtLibraryF districtLibraryF districtLibraryF",
+      "districtLibraryF districtLibraryF districtLibraryF districtLibraryF .lakeEntryA .lakeEntryB districtLibraryF districtLibraryF districtLibraryF districtLibraryF"
     ],
     "residents": [
       {
@@ -272,8 +272,8 @@
   },
   {
     "floor": [
-      "lakePlankEnd",
-      "lakePlank"
+      "districtCabinFloor0",
+      "districtCabinFloor1"
     ],
     "name": "MnGrandRapidsRiverCabin",
     "constant": "MN_GR_RIVER_CABIN",
@@ -285,18 +285,18 @@
     "frontage": 4,
     "depth": 4,
     "offset": 1,
-    "palette": "lakeCreel",
+    "palette": "northCabin",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA displaytrout displaypaddle lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . lakeTankA lakeTankB . . lakeCoverA lakeCoverB . northWallEast",
-      "northWallWest . lakeTankC lakeTankD . . lakeCoverC lakeCoverD . northWallEast",
-      "northWallWest . . . . . walnutDrawers displaylamp . northWallEast",
-      "northWallWest . . . . . lakeShelfB lakeShelfB . northWallEast",
-      "northWallWest . lakeOarsA lakeOarsB . .lakeShoreA .lakeShoreB .lakeShoreC . northWallEast",
-      "northWallWest . lakeOarsC lakeOarsD . .lakeShoreD .lakeShoreE .lakeShoreF . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+      "districtCabinB displaytrout displaypaddle lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast lantern displayclock districtCabinB",
+      "districtCabinB districtCabinB districtCabinB lakeSill lakeSill lakeSill lakeSill districtCabinB districtCabinB districtCabinB",
+      "districtCabinL . lakeTankA lakeTankB . . lakeCoverA lakeCoverB . districtCabinR",
+      "districtCabinL . lakeTankC lakeTankD . . lakeCoverC lakeCoverD . districtCabinR",
+      "districtCabinL . . . . . walnutDrawers displaylamp . districtCabinR",
+      "districtCabinL . . . . . lakeShelfB lakeShelfB . districtCabinR",
+      "districtCabinL . lakeOarsA lakeOarsB . . .lakeShoreA .lakeShoreB .lakeShoreC districtCabinR",
+      "districtCabinL . lakeOarsC lakeOarsD . . .lakeShoreD .lakeShoreE .lakeShoreF districtCabinR",
+      "districtCabinF districtCabinF districtCabinF districtCabinF . . districtCabinF districtCabinF districtCabinF districtCabinF",
+      "districtCabinF districtCabinF districtCabinF districtCabinF .lakeEntryA .lakeEntryB districtCabinF districtCabinF districtCabinF districtCabinF"
     ],
     "residents": [
       {
@@ -357,8 +357,8 @@
   },
   {
     "floor": [
-      "lakePlankEnd",
-      "lakePlank"
+      "districtStationFloor0",
+      "districtStationFloor1"
     ],
     "name": "MnInternationalFallsWeatherStation",
     "constant": "MN_FALLS_WEATHER_STATION",
@@ -370,18 +370,18 @@
     "frontage": 6,
     "depth": 6,
     "offset": 3,
-    "palette": "lakeCreel",
+    "palette": "northStation",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA displayclock chart displaybook northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . northGaugeA northGaugeB books ledger . . northChartA northChartB . northWallEast",
-      "northWallWest . northGaugeC northGaugeD lakeShelfB lakeShelfB . . northChartC northChartD . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . lakeRadioA lakeRadioB .northRunnerA .northRunnerB .northRunnerC .northRunnerD lakeMapA lakeMapB . northWallEast",
-      "northWallWest . lakeRadioC lakeRadioD .northRunnerE .northRunnerF .northRunnerG .northRunnerH lakeMapC lakeMapD . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+      "districtStationB lakeDrapeWest lakePaneA lakePaneB districtWeatherTitleA districtWeatherTitleB districtWeatherTitleC districtWeatherTitleD lakePaneA lakePaneB lakeDrapeEast districtStationB",
+      "districtStationB lakeSill lakeSill lakeSill lakeSill districtStationB districtStationB lakeSill lakeSill lakeSill lakeSill districtStationB",
+      "districtStationL . districtGaugeBenchA districtGaugeBenchB districtGaugeBenchC districtGaugeBenchD districtChartBenchA districtChartBenchB districtChartBenchC districtChartBenchD . districtStationR",
+      "districtStationL . districtGaugeBenchE districtGaugeBenchF districtGaugeBenchG districtGaugeBenchH districtChartBenchE districtChartBenchF districtChartBenchG districtChartBenchH . districtStationR",
+      "districtStationL . . . . . . . . . . districtStationR",
+      "districtStationL . . . . . . . . . . districtStationR",
+      "districtStationL . lakeRadioA lakeRadioB lakeSeat . . . lakeMapA lakeMapB . districtStationR",
+      "districtStationL . lakeRadioC lakeRadioD . . . . lakeMapC lakeMapD . districtStationR",
+      "districtStationF districtStationF districtStationF districtStationF districtStationF districtStationF . . districtStationF districtStationF districtStationF districtStationF",
+      "districtStationF districtStationF districtStationF districtStationF districtStationF districtStationF .lakeEntryA .lakeEntryB districtStationF districtStationF districtStationF districtStationF"
     ],
     "residents": [
       {
@@ -482,8 +482,8 @@
   },
   {
     "floor": [
-      "lakePlankEnd",
-      "lakePlank"
+      "districtTackleFloor0",
+      "districtTackleFloor1"
     ],
     "name": "MnInternationalFallsTackleShop",
     "constant": "MN_FALLS_TACKLE_SHOP",
@@ -495,18 +495,18 @@
     "frontage": 4,
     "depth": 4,
     "offset": 1,
-    "palette": "lakePaddle",
+    "palette": "northTackle",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA displayreel displaytrout northWallBack northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . lakeTankA lakeTankB lakeShelfA lakeShelfA nets displaybait lakeOarsA lakeOarsB . northWallEast",
-      "northWallWest . lakeTankC lakeTankD lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeOarsC lakeOarsD . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . lakeMapA lakeMapB . . . . leftBenchtrout rightBenchreel . northWallEast",
-      "northWallWest . lakeMapC lakeMapD . . . . leftApronjar rightApronbait . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+      "districtTackleB displayreel displaytrout districtTackleB districtTackleTitleA districtTackleTitleB districtTackleTitleC districtTackleB displaybait nets districtTackleB districtTackleB",
+      "districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB districtTackleB",
+      "districtTackleL . lakeTankA lakeTankB districtTackleRackA districtTackleRackB nets displaybait lakeOarsA lakeOarsB . districtTackleR",
+      "districtTackleL . lakeTankC lakeTankD districtTackleRackC districtTackleRackD lakeShelfB lakeShelfB lakeOarsC lakeOarsD . districtTackleR",
+      "districtTackleL . . . . . . . . . . districtTackleR",
+      "districtTackleL . . . . . . . . . . districtTackleR",
+      "districtTackleL . districtTackleRackA districtTackleRackB . . . . leftBenchtrout rightBenchreel . districtTackleR",
+      "districtTackleL . districtTackleRackC districtTackleRackD . . . . leftApronjar rightApronbait . districtTackleR",
+      "districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF . . districtTackleF districtTackleF districtTackleF districtTackleF",
+      "districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF districtTackleF .lakeEntryA .lakeEntryB districtTackleF districtTackleF districtTackleF districtTackleF"
     ],
     "residents": [
       {
@@ -559,8 +559,8 @@
   },
   {
     "floor": [
-      "lakePlankEnd",
-      "lakePlank"
+      "districtWarmingFloor0",
+      "districtWarmingFloor1"
     ],
     "name": "MnInternationalFallsWarmingHouse",
     "constant": "MN_FALLS_WARMING_HOUSE",
@@ -572,18 +572,18 @@
     "frontage": 4,
     "depth": 4,
     "offset": 1,
-    "palette": "lakeQuilt",
+    "palette": "northWarming",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA displayclock displaycloth lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . lakeCoverA lakeCoverB . . lakeRangeA lakeRangeB . northWallEast",
-      "northWallWest . lakeCoverC lakeCoverD . . lakeRangeC lakeRangeD . northWallEast",
-      "northWallWest . . . . . lakeShelfA displayjar . northWallEast",
-      "northWallWest . . . . . lakeShelfB lakeShelfB . northWallEast",
-      "northWallWest . lakeSewA lakeSewB . .lakeWeaveA .lakeWeaveB .lakeWeaveC . northWallEast",
-      "northWallWest . lakeSewC lakeSewD . .lakeWeaveD .lakeWeaveE .lakeWeaveF . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+      "districtWarmingB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtWarmingB displayclock displaycloth portrait districtWarmingB",
+      "districtWarmingB lakeSill lakeSill lakeSill lakeSill districtWarmingB districtWarmingB districtWarmingB districtWarmingB districtWarmingB",
+      "districtWarmingL . lakeCoverA lakeCoverB . . districtHearthA districtHearthB . districtWarmingR",
+      "districtWarmingL . lakeCoverC lakeCoverD . . districtHearthC districtHearthD . districtWarmingR",
+      "districtWarmingL . . . . . lakeShelfA displayjar . districtWarmingR",
+      "districtWarmingL . . . . . lakeShelfB lakeShelfB . districtWarmingR",
+      "districtWarmingL . lakeSewA lakeSewB . .lakeWeaveA .lakeWeaveB .lakeWeaveC . districtWarmingR",
+      "districtWarmingL . lakeSewC lakeSewD . .lakeWeaveD .lakeWeaveE .lakeWeaveF . districtWarmingR",
+      "districtWarmingF districtWarmingF districtWarmingF districtWarmingF . . districtWarmingF districtWarmingF districtWarmingF districtWarmingF",
+      "districtWarmingF districtWarmingF districtWarmingF districtWarmingF .lakeEntryA .lakeEntryB districtWarmingF districtWarmingF districtWarmingF districtWarmingF"
     ],
     "residents": [
       {
@@ -631,8 +631,8 @@
   },
   {
     "floor": [
-      "lakeChina",
-      "lakeChina"
+      "districtCafeFloor0",
+      "districtCafeFloor1"
     ],
     "name": "MnInternationalFallsBorderCafe",
     "constant": "MN_FALLS_BORDER_CAFE",
@@ -644,18 +644,18 @@
     "frontage": 6,
     "depth": 4,
     "offset": 3,
-    "palette": "lakeCafe",
+    "palette": "northCafe",
     "rows": [
-      "northWallBack northWallBack lakeDrapeWest lakePaneA displayclock lakeMug displayjar northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
-      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
-      "northWallWest . lakeRangeA lakeRangeB lakeMug lakeDrinks lakeBill lakeRegister lakeCakeA lakeCakeB . northWallEast",
-      "northWallWest . lakeRangeC lakeRangeD lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeShelfB . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . . . . . . . . . . northWallEast",
-      "northWallWest . leftBenchmug rightBenchteapot . .lakeWeaveA .lakeWeaveB .lakeWeaveC leftBenchmug rightBenchteapot . northWallEast",
-      "northWallWest . leftApronmug rightAproncloth . .lakeWeaveD .lakeWeaveE .lakeWeaveF leftApronmug rightAproncloth . northWallEast",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
-      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+      "districtCafeB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtCafeTitleA districtCafeTitleB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtCafeB",
+      "districtCafeB lakeSill lakeSill lakeSill lakeSill districtCafeB districtCafeB lakeSill lakeSill lakeSill lakeSill districtCafeB",
+      "districtCafeL . lakeRangeA lakeRangeB lakeMug lakeDrinks lakeBill lakeRegister lakeCakeA lakeCakeB . districtCafeR",
+      "districtCafeL . lakeRangeC lakeRangeD lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeShelfB . districtCafeR",
+      "districtCafeL . . . . . . . . . . districtCafeR",
+      "districtCafeL . . . . . . . . . . districtCafeR",
+      "districtCafeL . districtBoothA districtBoothB . . . . leftBenchmug rightBenchteapot . districtCafeR",
+      "districtCafeL . districtBoothC districtBoothD . . . . leftApronmug rightAproncloth . districtCafeR",
+      "districtCafeF districtCafeF districtCafeF districtCafeF districtCafeF districtCafeF . . districtCafeF districtCafeF districtCafeF districtCafeF",
+      "districtCafeF districtCafeF districtCafeF districtCafeF districtCafeF districtCafeF .lakeEntryA .lakeEntryB districtCafeF districtCafeF districtCafeF districtCafeF"
     ],
     "residents": [
       {
