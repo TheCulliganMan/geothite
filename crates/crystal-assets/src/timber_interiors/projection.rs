@@ -442,7 +442,7 @@ pub fn resolve(
     blocks: &[u16],
     layout: &[u8],
 ) -> Result<Option<Interior>> {
-    if !map.starts_with("Mn")
+    if (!map.starts_with("Mn") && !crate::link_club::is_link_club_map(map))
         || width == 0
         || blocks.is_empty()
         || !blocks.len().is_multiple_of(width)
