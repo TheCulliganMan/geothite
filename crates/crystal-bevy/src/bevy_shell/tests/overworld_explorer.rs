@@ -1227,3 +1227,19 @@ fn review_quality_interiors() -> Result<()> {
     review_views(&root,&runtime,&out,&slugs.iter().map(String::as_str).collect::<Vec<_>>())?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_LIGHTHOUSE_REVIEW_DIR"]
+fn lighthouse_six_native_room_review() -> Result<()> {
+    let (root, runtime) = badge_trails::load();
+    let out = PathBuf::from(env::var("NORTHSTAR_LIGHTHOUSE_REVIEW_DIR")?);
+    review_views(&root, &runtime, &out, &[
+        "room-mngrandmaraislighthouse",
+        "room-mngrandmaraislighthousequarters",
+        "room-mngrandmaraislighthouselantern",
+        "room-mnr11splitrocklighthouse",
+        "room-mnr11splitrocklighthousequarters",
+        "room-mnr11splitrocklighthouselantern",
+    ])?;
+    Ok(())
+}
