@@ -461,6 +461,7 @@ pub use authored_tile_animation::AuthoredTileAnimation;
 mod authored_dialogue;
 mod canoe_travel;
 mod clinic_rescue;
+mod service_interiors;
 mod minnesota_talk;
 mod mille_lacs_continuity;
 pub mod link_club;
