@@ -826,3 +826,6 @@ mod northstar_driftless_passage;
 
 #[path = "tests/cinematic_optional.rs"]
 mod cinematic_optional;
+
+#[path = "tests/cinematic_north.rs"]
+mod cinematic_north;
