@@ -4,8 +4,8 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::grand_marais_modpack::authoring::command as c;
-use crate::northstar_current::{choice, put};
+use crate::runtime_script_authoring::command as c;
+use crate::runtime_script_authoring::{choice, put};
 use crate::{GameDataSet, MapModule};
 
 mod crowd;

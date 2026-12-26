@@ -29,7 +29,7 @@ use anyhow::{Context, Result, ensure};
 use serde_json::Value;
 
 use crate::authored_dialogue::{self, AuthoredDialoguePage};
-use crate::grand_marais_modpack::authoring::command as c;
+pub(crate) use crate::runtime_script_authoring::{choice, put};
 use crate::{
     CompiledGamePack, LoadedCompiledGamePack, MapModule, northstar_casey_field, northstar_friend,
     northstar_journey_revision, northstar_shore_roster_repair, northstar_story_revision,
@@ -139,16 +139,6 @@ pub(crate) fn publish(pack: &mut CompiledGamePack, parent: &CompiledGamePack) ->
     Ok(())
 }
 
-pub(crate) fn put(room: &mut MapModule, label: &str, rows: Vec<Value>) -> Result<()> {
-    ensure!(
-        !rows.is_empty() && !room.scripts.contains_key(label),
-        "empty or duplicate {}/{label}",
-        room.id
-    );
-    room.scripts.insert(label.to_owned(), Value::Array(rows));
-    Ok(())
-}
-
 pub(crate) fn script<'a>(room: &'a mut MapModule, label: &str) -> Result<&'a mut Vec<Value>> {
     room.scripts
         .get_mut(label)
@@ -184,52 +174,4 @@ pub(crate) fn dialogue(room: &mut MapModule, section: &Value) -> Result<()> {
         room.scripts.insert(label.clone(), body);
     }
     Ok(())
-}
-
-// Keep the printer open for the selected response. B has its own destination,
-// so looking at the evidence never implies making a choice.
-pub(crate) fn choice(
-    room: &mut MapModule,
-    label: &str,
-    prompt: &str,
-    options: &[(&str, &str)],
-    cancel: &str,
-) -> Result<()> {
-    ensure!((2..=4).contains(&options.len()), "menu size for {label}");
-    let header = format!("{label}Header");
-    let data = format!("{label}Options");
-    let height = (2 + options.len() * 2).to_string();
-    put(
-        room,
-        &header,
-        vec![
-            c("db", &["MENU_BACKUP_TILES"]),
-            c("menu_coords", &["0", "0", "18", &height]),
-            c("dw", &[&data]),
-            c("db", &["1"]),
-        ],
-    )?;
-    let mut titles = vec![
-        c("db", &["STATICMENU_CURSOR"]),
-        c("db", &[&options.len().to_string()]),
-    ];
-    let mut rows = vec![
-        c("writetext", &[prompt]),
-        c("loadmenu", &[&header]),
-        c("verticalmenu", &[]),
-        c("closewindow", &[]),
-    ];
-    for (i, (title, target)) in options.iter().enumerate() {
-        ensure!(
-            (1..=15).contains(&title.len())
-                && title.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
-                && !title.contains(['@', '"', '<', '>']),
-            "menu title {title} for {label}"
-        );
-        titles.push(c("db", &[&format!("\"{title}@\"")]));
-        rows.push(c("ifequal", &[&(i + 1).to_string(), target]));
-    }
-    rows.push(c("sjump", &[cancel]));
-    put(room, &data, titles)?;
-    put(room, label, rows)
 }

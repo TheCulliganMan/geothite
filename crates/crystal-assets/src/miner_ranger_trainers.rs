@@ -10,7 +10,7 @@ use crystal_core::world::object_capacity::MAX_MAP_OBJECTS;
 use serde_json::{Value, json};
 
 use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::grand_marais_modpack::authoring::{command as c, refresh_event_section};
+use crate::runtime_script_authoring::{command as c, refresh_event_section};
 use crate::{GameDataSet, MapModule};
 
 const ASSIGNMENTS: &str =

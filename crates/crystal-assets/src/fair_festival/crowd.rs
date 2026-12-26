@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use anyhow::{Context, Result, ensure};
 use serde_json::json;
 
-use crate::grand_marais_modpack::authoring::refresh_event_section;
+use crate::runtime_script_authoring::refresh_event_section;
 use crate::{GameDataSet, MapModule};
 
 // Retain early judging, matinee, evening and final-light guests at different

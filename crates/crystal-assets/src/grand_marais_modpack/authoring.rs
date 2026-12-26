@@ -2,9 +2,10 @@
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result, ensure};
-use crystal_core::map::{MapEventSectionCommand, ObjectEvent, WarpEvent};
+use crystal_core::map::{ObjectEvent, WarpEvent};
 use serde_json::{Value, json};
 
+pub(crate) use crate::runtime_script_authoring::{command, refresh_event_section};
 use crate::{CompiledGamePack, MapModule};
 
 pub(crate) fn blank(
@@ -57,10 +58,6 @@ pub(crate) fn blocks(module: &mut MapModule, width: u16, height: u16, text: &str
         module.id
     );
     Ok(())
-}
-
-pub(crate) fn command(name: &str, args: &[&str]) -> Value {
-    json!({"command":name,"args":args})
 }
 
 pub(crate) fn text(module: &mut MapModule, label: &str, lines: &[&str]) {
@@ -180,83 +177,6 @@ pub(crate) fn finish(base: &CompiledGamePack, module: &mut MapModule) -> Result<
         ]))?;
     }
     Ok(())
-}
-
-/// Refreshes only event wire rows, preserving all compiled story programs.
-pub(crate) fn refresh_event_section(module: &mut MapModule) {
-    let mut sections = Vec::new();
-    let mut add = |command: &str, args: Vec<String>| {
-        sections.push(MapEventSectionCommand {
-            command: command.into(),
-            args,
-            command_index: sections.len(),
-        });
-    };
-    add("db", vec!["0".into(), "0".into()]);
-    add("def_warp_events", vec![]);
-    for w in &module.events.warps {
-        add(
-            "warp_event",
-            vec![
-                w.x.to_string(),
-                w.y.to_string(),
-                w.target_map_constant.clone(),
-                w.target_warp_id.to_string(),
-            ],
-        );
-    }
-    add("def_coord_events", vec![]);
-    for e in &module.events.coord_events {
-        // Typed always-active events use an empty scene; native wire commands
-        // require the actual -1 token rather than an empty command argument.
-        add(
-            "coord_event",
-            vec![
-                e.x.to_string(),
-                e.y.to_string(),
-                if e.scene_id.is_empty() {
-                    "-1".into()
-                } else {
-                    e.scene_id.clone()
-                },
-                e.script_name.clone(),
-            ],
-        );
-    }
-    add("def_bg_events", vec![]);
-    for e in &module.events.bg_events {
-        add(
-            "bg_event",
-            vec![
-                e.x.to_string(),
-                e.y.to_string(),
-                e.event_type.clone(),
-                e.script.clone(),
-            ],
-        );
-    }
-    add("def_object_events", vec![]);
-    for o in &module.objects {
-        add(
-            "object_event",
-            vec![
-                o.x.to_string(),
-                o.y.to_string(),
-                o.sprite.clone(),
-                o.spritemovedata.clone(),
-                o.move_range_x.to_string(),
-                o.move_range_y.to_string(),
-                o.hram_x.to_string(),
-                o.hram_y.to_string(),
-                o.pal.to_string(),
-                o.object_type.clone(),
-                o.radius.to_string(),
-                o.script.clone(),
-                o.event_flag.clone(),
-            ],
-        );
-    }
-    module.map_event_section_commands = sections;
 }
 
 pub(super) fn scripts(module: &mut MapModule, entries: impl IntoIterator<Item = (String, Value)>) {
