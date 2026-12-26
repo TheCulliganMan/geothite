@@ -30,10 +30,41 @@ pub(super) const FLAGS: [&str; 8] = [
 ];
 
 pub(super) fn enabled(id: &str) -> bool {
-    id.split('+').any(|part| part == "northstar-afterglow-v1")
+    id.split('+').any(|part| part == "northstar-afterglow-v1") || basin_festival(id)
+}
+
+fn basin_festival(id: &str) -> bool {
+    id.split('+')
+        .any(|part| part == "northstar-mille-lacs-basin-v1")
 }
 
 impl Booth {
+    fn festival_stop(self) -> usize {
+        match self {
+            Self::Roast => 3,
+            Self::Herd => 5,
+            Self::Sky => 1,
+        }
+    }
+
+    /// The new fair games belong to their actual attractions, rather than
+    /// playing a carnival from an arbitrary place elsewhere in the region.
+    fn at_festival_booth(self, map: &str, x: i16, y: i16) -> bool {
+        if self == Self::Herd && map == "MnFairBarn" {
+            return true;
+        }
+        if map != "MnStateFairgrounds" {
+            return false;
+        }
+        let (_, (tx, ty), _) = guide_stop(self.festival_stop(), true);
+        let radius = match self {
+            Self::Roast => 9,
+            Self::Herd => 12,
+            Self::Sky => 8,
+        };
+        x.abs_diff(tx) + y.abs_diff(ty) <= radius
+    }
+
     pub(super) fn index(self) -> usize {
         match self {
             Self::Roast => 0,
@@ -119,6 +150,25 @@ pub(super) const STOPS: [(&str, (i16, i16), &str); 11] = [
     ("GATE 5", (92, 70), "SOUTH TO ST. PAUL"),
 ];
 
+/// Basin's Gate 5 edition has different landmarks than the old Afterglow
+/// archive. Never direct a new player to a retired garden or lookout.
+pub(super) fn guide_stop(
+    index: usize,
+    gate_five: bool,
+) -> (&'static str, (i16, i16), &'static str) {
+    if gate_five {
+        match index {
+            1 => return ("GIANT WHEEL", (6, 15), "THREE PHOTOS / NW LANE"),
+            3 => return ("CORN ROAST", (59, 12), "ROAST NINE EARS HERE"),
+            5 => return ("BARN", (7, 51), "HAY SLIDE AND A STAMP"),
+            8 => return ("CROP ART", (41, 12), "JUDGE BY THE NORTH STALL"),
+            9 => return ("SHOW RING", (32, 54), "BATTLE ELI AND JAMIE"),
+            _ => {}
+        }
+    }
+    STOPS[index]
+}
+
 pub(super) fn stop_count(gate_five: bool) -> usize {
     STOPS.len() - usize::from(!gate_five)
 }
@@ -203,9 +253,12 @@ impl Game {
             return;
         }
         match &mut self.round {
-            Round::Guide { stop, gate_five, .. } => {
+            Round::Guide {
+                stop, gate_five, ..
+            } => {
                 let delta = if dx + dy < 0 { -1 } else { 1 };
-                *stop = (*stop as isize + delta).rem_euclid(stop_count(*gate_five) as isize) as usize;
+                *stop =
+                    (*stop as isize + delta).rem_euclid(stop_count(*gate_five) as isize) as usize;
             }
             Round::Menu => {
                 let i = (self.booth.index() as i16 + dy).rem_euclid(3) as usize;
@@ -266,8 +319,13 @@ impl Game {
     }
 
     pub(super) fn lines(self, marks: &[bool]) -> Vec<String> {
-        if let Round::Guide { here, stop, .. } = self.round {
-            let (title, (x, y), hint) = STOPS[stop];
+        if let Round::Guide {
+            here,
+            stop,
+            gate_five,
+        } = self.round
+        {
+            let (title, (x, y), hint) = guide_stop(stop, gate_five);
             return vec![
                 "FAIR MAP".into(),
                 format!("YOU {} / {}", here.0, here.1),
@@ -429,7 +487,9 @@ pub(super) fn handle(shell: &mut BevyRuntimeShell, key: GameButton) -> Result<bo
                 Round::Guide {
                     here,
                     stop: if ready { 7 } else { 0 },
-                    gate_five: shell.minnesota_atlas.iter()
+                    gate_five: shell
+                        .minnesota_atlas
+                        .iter()
                         .find_map(|stop| stop.fair)
                         .is_some_and(|gates| gates.st_paul),
                 }
@@ -449,6 +509,30 @@ pub(super) fn handle(shell: &mut BevyRuntimeShell, key: GameButton) -> Result<bo
             Section::Passport
         }
         Section::Midway(mut game) => {
+            if game.round == Round::Menu
+                && key == GameButton::A
+                && basin_festival(shell.shell.runtime().modpack().id())
+            {
+                let world = shell.shell.snapshot()?.overworld;
+                if !game
+                    .booth
+                    .at_festival_booth(&world.map_name, world.tile.x, world.tile.y)
+                {
+                    let here = match world.map_name.as_str() {
+                        "MnFairGrandstand" => STOPS[0].1,
+                        "MnFairDairy" => STOPS[4].1,
+                        "MnFairBarn" => STOPS[5].1,
+                        _ => (world.tile.x, world.tile.y),
+                    };
+                    game.round = Round::Guide {
+                        here,
+                        stop: game.booth.festival_stop(),
+                        gate_five: true,
+                    };
+                    turn_journal_page(shell, Section::Midway(game))?;
+                    return Ok(true);
+                }
+            }
             let before = game.round;
             game.play(key);
             if before != Round::Photo && game.round == Round::Photo {

@@ -379,6 +379,22 @@ impl Section {
                 let mut page = passport(flags);
                 if afterglow::enabled(&snapshot.boot.modpack_id) {
                     page.marks.extend(afterglow::marks(flags));
+                    if snapshot
+                        .boot
+                        .modpack_id
+                        .split('+')
+                        .any(|part| part == "northstar-mille-lacs-basin-v1")
+                        && flags.contains("EVENT_MN_FAIR_PRIZE_CLAIMED")
+                    {
+                        page.body[0] = if flags.contains("EVENT_MN_FAIR_BLUE_RIBBON") {
+                            "BLUE RIBBON WON!"
+                        } else if flags.contains("EVENT_MN_FAIR_CROP_ART") {
+                            "BLUE RIBBON: SEE CLERK"
+                        } else {
+                            "CROP ART NEXT / NORTH"
+                        }
+                        .to_owned();
+                    }
                 }
                 page
             }
@@ -412,7 +428,9 @@ impl Section {
             {
                 page.body[2] = format!("BEAT JOSIE'S TEAM. LV {}", levels.josie);
             }
-            if self == Self::Gyms && let Some(leader) = levels.leader {
+            if self == Self::Gyms
+                && let Some(leader) = levels.leader
+            {
                 page.body[0].push_str(&format!(" LV.{leader}"));
             }
         }
@@ -1195,7 +1213,9 @@ fn gym_circuit(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entr
 // Use the same receipts that drive the gates. A visit alone cannot complete
 // a lesson, and toggling a feeder back off must also change the hint.
 fn course_hint(flags: &BTreeSet<String>, gym: usize, pack: &str) -> Option<[&'static str; 2]> {
-    if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES)
+    if pack
+        .split('+')
+        .any(|part| part == crystal_assets::northstar_friend::SHORES)
         && !flags.contains("EVENT_MN_SURVEY_RESTORED")
     {
         let signed = flags.contains("EVENT_MN_HEADWATERS_REPORT");

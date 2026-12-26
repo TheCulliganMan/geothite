@@ -37,9 +37,10 @@ fn open(c: &mut VisibleShellController) -> Result<()> {
     assert!(lines.iter().any(|s| s.contains("DOWN GAMES")));
     press(c, Up);
     let gate_five = c.shell.shell.runtime().data().maps["MnStateFairgrounds"]
-        .events.warps.iter().any(|warp| {
-            (warp.x, warp.y) == (92, 70) && warp.target_map == "MN_ST_PAUL"
-        });
+        .events
+        .warps
+        .iter()
+        .any(|warp| (warp.x, warp.y) == (92, 70) && warp.target_map == "MN_ST_PAUL");
     assert_eq!(
         current(c).round,
         Round::Guide {
@@ -199,5 +200,101 @@ fn afterglow_controller_plays_each_booth_and_remembers_the_photos() -> Result<()
     assert_eq!(scenes, [18, 19, 20]);
     open(&mut c)?;
     check_frame(&mut c, "return")?;
+    Ok(())
+}
+
+// Basin intentionally requires each real attraction, unlike the historical
+// Afterglow archive. Verify the controller enters all three native games on
+// their grounds rather than accepting a remote launch or just showing artwork.
+#[test]
+#[ignore = "requires a current Basin archive in CRYSTAL_FAIR_FESTIVAL_PACK"]
+fn basin_festival_restores_midway_at_actual_attractions() -> Result<()> {
+    use GameButton::{A, B, Down, Left, Right, Start, Up};
+    let path = PathBuf::from(std::env::var("CRYSTAL_FAIR_FESTIVAL_PACK")?);
+    let root = AssetRoot::new(path.parent().expect("pack directory"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(
+        &root,
+        read_loaded_verified_compiled_game_pack(&path)?,
+    )?;
+    let fair = &runtime.data().maps["MnStateFairgrounds"];
+    assert_eq!((fair.attributes.width, fair.attributes.height), (48, 36));
+    assert!(
+        fair.script_vertical_menus
+            .values()
+            .any(|menu| menu.source_script == "MnFestivalCropA")
+    );
+    assert!(
+        fair.script_vertical_menus
+            .values()
+            .any(|menu| menu.source_script == "MnFestivalCropB")
+    );
+    let menu = |c: &mut VisibleShellController| -> Result<()> {
+        press(c, Start);
+        let snapshot = c.snapshot()?;
+        let row = visible_start_menu_options(&c.shell, &snapshot)
+            .iter()
+            .position(|o| *o == StartMenuOption::Journal)
+            .expect("fair journal");
+        for _ in 0..row {
+            press(c, Down);
+        }
+        press(c, A);
+        assert_eq!(
+            c.shell.trainer_card_page,
+            VisibleTrainerCardPage::Journal(Section::Passport)
+        );
+        press(c, Down);
+        assert_eq!(current(c).round, Round::Menu);
+        Ok(())
+    };
+
+    let mut remote = interior_life::fixture(&root, &runtime, "MnStateFairgrounds", (92, 68));
+    menu(&mut remote)?;
+    press(&mut remote, A);
+    assert!(matches!(
+        current(&remote).round,
+        Round::Guide {
+            stop: 3,
+            gate_five: true,
+            ..
+        }
+    ));
+    assert!(!event(&remote, FLAGS[0]));
+
+    let mut corn = interior_life::fixture(&root, &runtime, "MnStateFairgrounds", (59, 12));
+    menu(&mut corn)?;
+    buttons(&mut corn, &[A, Up, A, Up, A]);
+    assert_eq!(current(&corn).round, Round::Photo);
+    assert!(event(&corn, FLAGS[0]));
+
+    let mut hay = interior_life::fixture(&root, &runtime, "MnFairBarn", (5, 5));
+    menu(&mut hay)?;
+    buttons(
+        &mut hay,
+        &[Down, A, Right, Down, Right, Up, Right, Up, Right, Down],
+    );
+    assert_eq!(current(&hay).round, Round::Photo);
+    assert!(event(&hay, FLAGS[1]));
+
+    let mut sky = interior_life::fixture(&root, &runtime, "MnStateFairgrounds", (6, 15));
+    menu(&mut sky)?;
+    buttons(&mut sky, &[Up, A]);
+    for (x, y) in [(112, 48), (272, 112), (200, 64)] {
+        let Round::Lens { x: px, y: py, .. } = current(&sky).round else {
+            panic!("expected the actual giant wheel photo game");
+        };
+        for _ in 0..(px - x).abs() / 8 {
+            press(&mut sky, if px < x { Right } else { Left });
+        }
+        for _ in 0..(py - y).abs() / 8 {
+            press(&mut sky, if py < y { Down } else { Up });
+        }
+        press(&mut sky, A);
+    }
+    assert_eq!(current(&sky).round, Round::Photo);
+    assert!(event(&sky, FLAGS[2]));
+    buttons(&mut sky, &[B, B, B, B]);
+    assert_eq!(sky.snapshot()?.overworld.tile.x, 6);
+    assert_eq!(sky.snapshot()?.overworld.tile.y, 15);
     Ok(())
 }
