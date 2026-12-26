@@ -114,52 +114,59 @@ struct CupTile {
     rows: Vec<String>,
 }
 #[derive(serde::Deserialize)]
+struct CupRoomArt {
+    tiles: Vec<CupTile>,
+    grid: Vec<Vec<usize>>,
+    border: usize,
+}
+#[derive(serde::Deserialize)]
 struct CupArtSource {
     palettes: Vec<String>,
-    tiles: BTreeMap<String, CupTile>,
-    rooms: Vec<Vec<String>>,
+    rooms: Vec<CupRoomArt>,
 }
 struct Art {
+    name: String,
     def: TilesetDefinition,
     layout: Vec<u8>,
     sheet: Vec<u8>,
-    cells: BTreeMap<u8, (u8, String)>,
-    source: CupArtSource,
+    cells: Vec<([u8; 4], String)>,
+    grid: Vec<Vec<usize>>,
+    border: usize,
+    palettes: Vec<String>,
 }
 impl Art {
-    fn new(_data: &GameDataSet, _files: &BTreeMap<String, Vec<u8>>) -> Result<Self> {
-        // Never depend on overwritten donor glyph addresses. Every pixel of
-        // this private bank comes from the original Cup atlas in source control.
+    fn new(kind: usize) -> Result<Self> {
+        // Each hall receives its own native bank: complete architectural
+        // compositions fit without painting arbitrary offsets in old tiles.
         let source: CupArtSource = serde_json::from_str(include_str!(
-            "../../../planning/minnesota/revisions/champion-cup-v01/art.json"
+            "../../../planning/minnesota/revisions/champion-cup-v01/architecture.json"
         ))?;
         ensure!(
-            source.palettes.len() == 8 && source.rooms.len() == 4 && source.tiles.len() < 62,
-            "Cup art capacity"
+            source.palettes.len() == 8 && source.rooms.len() == 4,
+            "Cup art plan"
         );
+        let room = source.rooms.into_iter().nth(kind).context("Cup hall art")?;
         let mut def = TilesetDefinition {
             collision: BTreeMap::new(),
             palette_map: vec![0; 256],
         };
         let mut sheet = vec![0; 4096];
-        let mut cells = BTreeMap::new();
-        for (i, (name, tile)) in source.tiles.iter().enumerate() {
+        let mut cells = Vec::new();
+        let mut glyphs = BTreeMap::<(u8, [u8; 16]), u8>::new();
+        for tile in room.tiles {
             ensure!(
-                name.len() == 1
-                    && tile.palette < 8
+                tile.palette < 8
                     && matches!(tile.footing.as_str(), "FLOOR" | "WALL" | "COUNTER")
                     && tile.rows.len() == 16
                     && tile
                         .rows
                         .iter()
                         .all(|r| r.len() == 16 && r.bytes().all(|v| matches!(v, b'0'..=b'3'))),
-                "Cup native glyph {name}"
+                "Cup native tile"
             );
-            let start = u8::try_from(i * 4)?;
-            cells.insert(name.as_bytes()[0], (start, tile.footing.clone()));
-            for q in 0..4 {
-                def.palette_map[usize::from(start) + q] =
-                    tile.palette | if usize::from(start) + q >= 128 { 8 } else { 0 };
+            let mut ids = [0; 4];
+            for (q, id) in ids.iter_mut().enumerate() {
+                let mut pixels = [0; 16];
                 for y in 0..8 {
                     let mut lo = 0;
                     let mut hi = 0;
@@ -168,31 +175,51 @@ impl Art {
                         lo |= (v & 1) << (7 - x);
                         hi |= ((v >> 1) & 1) << (7 - x);
                     }
-                    let off = (usize::from(start) + q) * 16 + y * 2;
-                    sheet[off] = lo;
-                    sheet[off + 1] = hi;
+                    pixels[y * 2] = lo;
+                    pixels[y * 2 + 1] = hi;
                 }
+                let key = (tile.palette, pixels);
+                *id = if let Some(&existing) = glyphs.get(&key) {
+                    existing
+                } else {
+                    let next = u8::try_from(glyphs.len()).context("Cup hall glyph budget")?;
+                    let at = usize::from(next);
+                    sheet[at * 16..at * 16 + 16].copy_from_slice(&pixels);
+                    def.palette_map[at] = tile.palette | if next >= 128 { 8 } else { 0 };
+                    glyphs.insert(key, next);
+                    next
+                };
             }
+            cells.push((ids, tile.footing));
         }
+        ensure!(
+            room.border < cells.len()
+                && room.grid.len() == 20
+                && room
+                    .grid
+                    .iter()
+                    .all(|r| r.len() == 28 && r.iter().all(|i| *i < cells.len())),
+            "Cup hall dimensions"
+        );
         Ok(Self {
+            name: format!("{BANK}_{kind}"),
             def,
             layout: Vec::new(),
             sheet,
             cells,
-            source,
+            grid: room.grid,
+            border: room.border,
+            palettes: source.palettes,
         })
     }
-    fn block(&mut self, cells: [u8; 4]) -> Result<u8> {
-        let mut tiles = [0u8; 16];
+    fn block(&mut self, cells: [usize; 4]) -> Result<u8> {
+        let mut tiles = [0; 16];
         let mut col = Vec::new();
-        for (q, ch) in cells.into_iter().enumerate() {
-            let (start, foot) = self
-                .cells
-                .get(&ch)
-                .with_context(|| format!("Cup cell {ch}"))?;
+        for (q, i) in cells.into_iter().enumerate() {
+            let (ids, foot) = self.cells.get(i).context("Cup tile")?;
             let off = (q / 2) * 8 + (q % 2) * 2;
-            for (i, j) in [0, 1, 4, 5].into_iter().enumerate() {
-                tiles[off + j] = *start + i as u8;
+            for (j, part) in [0, 1, 4, 5].into_iter().enumerate() {
+                tiles[off + part] = ids[j];
             }
             col.push(foot.clone());
         }
@@ -201,33 +228,30 @@ impl Art {
         }) {
             return Ok(u8::try_from(i)?);
         }
-        let i = u8::try_from(self.layout.len() / 16).context("Cup bank full")?;
+        let i = u8::try_from(self.layout.len() / 16).context("Cup hall metatile budget")?;
         self.layout.extend(tiles);
         self.def.collision.insert(format!("{i:02x}"), col);
         Ok(i)
     }
-    fn map(&mut self, kind: usize) -> Result<Vec<u8>> {
-        let grid = self.source.rooms.get(kind).context("Cup map plan")?.clone();
-        ensure!(
-            grid.len() == 20 && grid.iter().all(|r| r.len() == 28),
-            "Cup map dimensions"
-        );
+    fn map(&mut self) -> Result<Vec<u8>> {
+        let grid = self.grid.clone();
         let mut out = Vec::new();
         for y in (0..20).step_by(2) {
             for x in (0..28).step_by(2) {
                 out.push(self.block([
-                    grid[y].as_bytes()[x],
-                    grid[y].as_bytes()[x + 1],
-                    grid[y + 1].as_bytes()[x],
-                    grid[y + 1].as_bytes()[x + 1],
+                    grid[y][x],
+                    grid[y][x + 1],
+                    grid[y + 1][x],
+                    grid[y + 1][x + 1],
                 ])?);
             }
         }
         Ok(out)
     }
     fn install(self, data: &mut GameDataSet, files: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
+        let bank = &self.name;
         let mut pal = String::new();
-        for row in &self.source.palettes {
+        for row in &self.palettes {
             let mut channels = Vec::new();
             for color in row.split_ascii_whitespace() {
                 ensure!(color.len() == 6 && color.is_ascii(), "Cup RGB");
@@ -242,33 +266,26 @@ impl Art {
                 channels.join(",")
             ));
         }
-        files.insert(format!("gfx/tilesets/{BANK}.pal"), pal.into_bytes());
+        files.insert(format!("gfx/tilesets/{bank}.pal"), pal.into_bytes());
         files.insert(
-            format!("gfx/tilesets/{BANK}.png"),
+            format!("gfx/tilesets/{bank}.png"),
             crate::native_tile_png::from_2bpp(&self.sheet)?,
         );
-        files.insert(format!("gfx/tilesets/{BANK}.2bpp"), self.sheet);
-        files.insert(format!("data/tilesets/{BANK}_metatiles.bin"), self.layout);
+        files.insert(format!("gfx/tilesets/{bank}.2bpp"), self.sheet);
+        files.insert(format!("data/tilesets/{bank}_metatiles.bin"), self.layout);
         files.insert(
-            format!("data/tilesets/{BANK}.json"),
+            format!("data/tilesets/{bank}.json"),
             serde_json::to_vec(&self.def.collision)?,
         );
         files.insert(
-            format!("data/tilesets/{BANK}_palette_map.json"),
+            format!("data/tilesets/{bank}_palette_map.json"),
             serde_json::to_vec(&self.def.palette_map)?,
         );
-        data.tilesets.insert(BANK.into(), self.def);
+        data.tilesets.insert(self.name, self.def);
         Ok(())
     }
 }
-
-fn shell(
-    data: &mut GameDataSet,
-    name: &str,
-    constant: &str,
-    art: &mut Art,
-    kind: usize,
-) -> Result<MapModule> {
+fn shell(data: &mut GameDataSet, name: &str, constant: &str, art: &mut Art) -> Result<MapModule> {
     let mut r = data.maps[LOBBY].clone();
     r.id = name.into();
     r.scripts.clear();
@@ -280,7 +297,7 @@ fn shell(
     r.map_script_section_commands.clear();
     let old = r.attributes.map_constant.clone().context("Cup group")?;
     let a = &mut r.attributes;
-    a.tileset_name = BANK.into();
+    a.tileset_name = art.name.clone();
     a.connections.clear();
     a.connection_flags = None;
     a.fishing_group = None;
@@ -290,8 +307,8 @@ fn shell(
     a.blocks_label = Some(format!("{name}_Blocks"));
     a.map_scripts_label = Some(format!("{name}_MapScripts"));
     a.map_events_label = Some(format!("{name}_MapEvents"));
-    a.border_block = art.block([b'A'; 4])?;
-    let bytes = art.map(kind)?;
+    a.border_block = art.block([art.border; 4])?;
+    let bytes = art.map()?;
     r.blocks = bytes.iter().map(|b| u16::from(*b)).collect();
     let meta = data
         .runtime_map_metadata
@@ -816,11 +833,17 @@ impl GameDataSet {
             return Ok(());
         }
         flags(self)?;
-        let mut art = Art::new(self, files)?;
-        let mut a = shell(self, "MnChampionAnnex", ANNEX, &mut art, 0)?;
-        let mut t = shell(self, "MnChampionTrials", TRIALS, &mut art, 1)?;
-        let mut f = shell(self, "MnChampionFinal", FINAL, &mut art, 2)?;
-        let mut s = shell(self, "MnChampionSurvey", SURVEY, &mut art, 3)?;
+        let mut art = Art::new(0)?;
+        let mut a = shell(self, "MnChampionAnnex", ANNEX, &mut art)?;
+        art.install(self, files)?;
+        let mut art = Art::new(1)?;
+        let mut t = shell(self, "MnChampionTrials", TRIALS, &mut art)?;
+        art.install(self, files)?;
+        let mut art = Art::new(2)?;
+        let mut f = shell(self, "MnChampionFinal", FINAL, &mut art)?;
+        art.install(self, files)?;
+        let mut art = Art::new(3)?;
+        let mut s = shell(self, "MnChampionSurvey", SURVEY, &mut art)?;
         art.install(self, files)?;
         let ids = [
             "MN_CUP_VAREL",
