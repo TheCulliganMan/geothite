@@ -1479,6 +1479,28 @@ pub(super) fn care_badge() -> (
             .quantity(&r.data().items["POTION"]),
         potions + 1
     );
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_IVY_REPORT_SENT")
+    {
+        trail(&mut c, &r, (63, 24));
+        travel(&mut c, GameButton::Right, "MnWinona", (0, 18));
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthWinonaAideText");
+        finish(&mut c);
+        indoor_walk(&mut c, &r, (18, 20));
+        travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 10));
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthDebriefText");
+        assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+        assert!(!c.shell.shell.session().state().badges.johto[0]);
+        continue_in_place(&mut c, &root, &r, "cinematic-tamarack-debrief");
+        indoor_walk(&mut c, &r, (4, 10));
+        travel(&mut c, GameButton::Down, "MnWinona", (18, 20));
+        indoor_walk(&mut c, &r, (4, 18));
+        travel(&mut c, GameButton::Left, "MnR01C00R00", (63, 24));
+    }
     trail(&mut c, &r, (0, 24));
     travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
     for id in ["MN_GYM_1_TRAINER_1", "MN_GYM_1_TRAINER_2", "MN_GYM_1"] {

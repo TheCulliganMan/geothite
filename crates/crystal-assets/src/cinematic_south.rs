@@ -289,6 +289,8 @@ impl GameDataSet {
                 home as fn(&mut GameDataSet, &mut MapModule) -> Result<()>,
             ),
             ("MnWinonaFieldStation", station),
+            ("MnWinona", town_winona),
+            ("MnR01C00R00", route_one),
             ("MnRochesterPokecenter1F", clinic),
             ("MnRochesterGym", gym),
             ("MnR02C00R00", witness),
@@ -389,6 +391,27 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             "Take my report to TAMARACK in WINONA if you haven't done so. VAREL will wait for her reply.",
         ],
     );
+    text(
+        room,
+        "MnN2SouthIvyAfterDebriefText",
+        &["Tamarack has our report. VAREL is waiting. Both readings match. Please be careful!"],
+    );
+    put(
+        room,
+        "MnRCDeliveryAfter",
+        vec![
+            c("checkevent", &[IVY]),
+            c("iffalse", &["MnN2SouthIvyAfterDebrief"]),
+            c("checkevent", &[DEBRIEF]),
+            c("iftrue", &["MnN2SouthIvyAfterDebrief"]),
+            c("jumptext", &["MnRCDeliveryAfterText"]),
+        ],
+    );
+    put(
+        room,
+        "MnN2SouthIvyAfterDebrief",
+        vec![c("jumptext", &["MnN2SouthIvyAfterDebriefText"])],
+    );
     open_scene(data, room, "MnN2SouthClinicEntry");
     Ok(())
 }
@@ -488,10 +511,20 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthVarelCue"]),
         ],
     );
+    rows(room, "MnRochesterGymLeaderReward")?.insert(0, c("scall", &["MnN2SouthVarelEntry"]));
     open_scene(data, room, "MnN2SouthVarelEntry");
     Ok(())
 }
 fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
+    const WORKER: &str = "MnN2SouthPrairieWorker";
+    actor(room, WORKER, "SPRITE_POKEFAN_M", (56, 15), "RIGHT", None);
+    put(
+        room,
+        WORKER,
+        vec![c("jumptextfaceplayer", &["MnN2SouthWitnessText"])],
+    );
+    movement(room, "MnN2SouthWorkerApproach", &["RIGHT", "RIGHT"]);
+    movement(room, "MnN2SouthWorkerLeave", &["LEFT", "LEFT", "LEFT"]);
     seen(
         room,
         "MnN2SouthWitness",
@@ -514,14 +547,60 @@ fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthWitness"]),
         ],
     );
+    let cue = rows(room, "MnN2SouthWitness")?;
+    cue.splice(
+        0..0,
+        [
+            c("appear", &[WORKER]),
+            c("applymovement", &[WORKER, "MnN2SouthWorkerApproach"]),
+        ],
+    );
+    let i = cue.len() - 1;
+    cue.splice(
+        i..i,
+        [
+            c("applymovement", &[WORKER, "MnN2SouthWorkerLeave"]),
+            c("disappear", &[WORKER]),
+        ],
+    );
+    put(
+        room,
+        "MnN2SouthWorkerHide",
+        vec![c("disappear", &[WORKER]), end()],
+    );
+    let entry = rows(room, "MnN2SouthWitnessEntry")?;
+    for row in entry.iter_mut() {
+        if *row == c("iftrue", &[DONE]) {
+            *row = c("iftrue", &["MnN2SouthWorkerHide"])
+        } else if *row == c("iffalse", &[DONE]) {
+            *row = c("iffalse", &["MnN2SouthWorkerHide"])
+        }
+    }
     open_scene(data, room, "MnN2SouthWitnessEntry");
     Ok(())
 }
 fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     const CAP: &str = "MnN2SouthConvoyCaptain";
     const CREW: &str = "MnN2SouthConvoyCrew";
-    actor(room, CAP, "SPRITE_ROCKET", (24, 0), "DOWN", Some(LEFT));
-    actor(room, CREW, "SPRITE_ROCKET", (25, 0), "DOWN", Some(LEFT));
+    const TORVEN: &str = "MnN2SouthTorvenStreet";
+    actor(
+        room,
+        TORVEN,
+        "SPRITE_MN_LEADER_TORVEN",
+        (44, 18),
+        "RIGHT",
+        None,
+    );
+    put(
+        room,
+        TORVEN,
+        vec![c("jumptextfaceplayer", &["MnN2SouthMankatoWarningText"])],
+    );
+    movement(room, "MnN2SouthTorvenApproach", &["RIGHT", "RIGHT"]);
+    movement(room, "MnN2SouthTorvenLeave", &["LEFT", "LEFT", "LEFT"]);
+
+    actor(room, CAP, "SPRITE_ROCKET", (24, 0), "DOWN", None);
+    actor(room, CREW, "SPRITE_ROCKET", (25, 0), "DOWN", None);
     text(
         room,
         "MnN2SouthRoadBlockText",
@@ -583,7 +662,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             "TORVEN: That's the crew! Follow them north along Route 3. Something's wrong at Rail Dispatch.",
         ],
     );
-    movement(room, "MnN2SouthRush", &["UP", "UP", "UP"]);
+    movement(room, "MnN2SouthRush", &["RIGHT", "RIGHT", "RIGHT"]);
     put(
         room,
         "MnN2SouthConvoyDeparture",
@@ -592,13 +671,48 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("ifnotequal", &["10", "MnN2SouthConvoySpeech"]),
             c("readvar", &["VAR_YCOORD"]),
             c("ifnotequal", &["12", "MnN2SouthConvoySpeech"]),
-            c("moveobject", &[CAP, "12", "14"]),
-            c("moveobject", &[CREW, "11", "14"]),
+            c("moveobject", &[CAP, "12", "12"]),
+            c("moveobject", &[CREW, "11", "13"]),
             c("applymovement", &[CAP, "MnN2SouthRush"]),
             c("applymovement", &[CREW, "MnN2SouthRush"]),
             c("sjump", &["MnN2SouthConvoySpeech"]),
         ],
     );
+    for (label, a, b) in [
+        ("MnN2SouthConvoyNorth", ("24", "2"), ("25", "3")),
+        ("MnN2SouthConvoyEast", ("44", "18"), ("43", "19")),
+        ("MnN2SouthConvoyClinic", ("21", "13"), ("22", "13")),
+    ] {
+        put(
+            room,
+            label,
+            vec![
+                c("moveobject", &[CAP, a.0, a.1]),
+                c("moveobject", &[CREW, b.0, b.1]),
+                c("applymovement", &[CAP, "MnN2SouthRush"]),
+                c("applymovement", &[CREW, "MnN2SouthRush"]),
+                c("sjump", &["MnN2SouthConvoySpeech"]),
+            ],
+        );
+    }
+    put(
+        room,
+        "MnN2SouthConvoyAlternate",
+        vec![
+            c("readvar", &["VAR_XCOORD"]),
+            c("ifequal", &["47", "MnN2SouthConvoyEast"]),
+            c("ifequal", &["21", "MnN2SouthConvoyClinic"]),
+            c("readvar", &["VAR_YCOORD"]),
+            c("ifequal", &["1", "MnN2SouthConvoyNorth"]),
+            c("sjump", &["MnN2SouthConvoySpeech"]),
+        ],
+    );
+    let cue = rows(room, "MnN2SouthConvoyDeparture")?;
+    for row in cue.iter_mut() {
+        if *row == c("ifnotequal", &["10", "MnN2SouthConvoySpeech"]) {
+            *row = c("ifnotequal", &["10", "MnN2SouthConvoyAlternate"])
+        }
+    }
     let mut depart = page("MnN2SouthConvoyDepartureText");
     depart.extend([
         c("setevent", &[LEFT]),
@@ -638,6 +752,23 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthPrairieGiftOriginal"]),
         ],
     );
+    let cue = rows(room, "MnN2SouthMankatoWarning")?;
+    cue.splice(
+        0..0,
+        [
+            c("appear", &[TORVEN]),
+            c("applymovement", &[TORVEN, "MnN2SouthTorvenApproach"]),
+        ],
+    );
+    let i = cue.len() - 1;
+    cue.splice(
+        i..i,
+        [
+            c("applymovement", &[TORVEN, "MnN2SouthTorvenLeave"]),
+            c("disappear", &[TORVEN]),
+        ],
+    );
+    rows(room, "MnN2SouthMankatoEntry")?.insert(0, c("disappear", &[TORVEN]));
     open_scene(data, room, "MnN2SouthMankatoEntry");
     Ok(())
 }
@@ -675,7 +806,7 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             .is_none(),
         "tail trainer occupied"
     );
-    actor(room, FIELD, "SPRITE_ROCKET", (18, 12), "DOWN", Some(TAIL));
+    actor(room, FIELD, "SPRITE_ROCKET", (18, 12), "DOWN", None);
     text(
         room,
         "MnN2SouthTailChallengeText",
@@ -765,14 +896,16 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
 }
 fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     const GUIDE: &str = "MnN2SouthJoStreet";
-    actor(
+    const ELLIS: &str = "MnN2SouthEllisStreet";
+    actor(room, ELLIS, "SPRITE_FISHER", (24, 35), "LEFT", None);
+    put(
         room,
-        GUIDE,
-        "SPRITE_TEACHER",
-        (22, 42),
-        "RIGHT",
-        Some(SEARCH),
+        ELLIS,
+        vec![c("jumptextfaceplayer", &["MnN2SouthReuniteText"])],
     );
+    movement(room, "MnN2SouthEllisWalk", &["DOWN"]);
+
+    actor(room, GUIDE, "SPRITE_TEACHER", (22, 42), "RIGHT", None);
     text(
         room,
         "MnN2SouthJoStreetText",
@@ -793,6 +926,21 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         c("sjump", &["MnN2SouthJoWords"]),
     ];
     put(room, "MnN2SouthJoSouth", std::mem::take(&mut met));
+    for (entry, x, y) in [
+        ("MnN2SouthJoNorth", "41", "2"),
+        ("MnN2SouthJoEast", "77", "37"),
+        ("MnN2SouthJoCenter", "62", "27"),
+    ] {
+        put(
+            room,
+            entry,
+            vec![
+                c("moveobject", &[GUIDE, x, y]),
+                c("turnobject", &[GUIDE, "DOWN"]),
+                c("sjump", &["MnN2SouthJoWords"]),
+            ],
+        );
+    }
     let mut meet = page("MnN2SouthJoStreetText");
     meet.extend([
         c("setevent", &[JO]),
@@ -806,6 +954,10 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         vec![
             c("readvar", &["VAR_YCOORD"]),
             c("ifequal", &["63", "MnN2SouthJoSouth"]),
+            c("ifequal", &["0", "MnN2SouthJoNorth"]),
+            c("readvar", &["VAR_XCOORD"]),
+            c("ifequal", &["79", "MnN2SouthJoEast"]),
+            c("ifequal", &["63", "MnN2SouthJoCenter"]),
             c("sjump", &["MnN2SouthJoWords"]),
         ],
     );
@@ -860,6 +1012,41 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthJoHide",
         vec![c("disappear", &[GUIDE]), end()],
     );
+    rows(room, "MnN2SouthMetroEntry")?.insert(0, c("disappear", &[ELLIS]));
+    let cue = rows(room, "MnN2SouthReunite")?;
+    cue.splice(
+        0..0,
+        [
+            c("appear", &[ELLIS]),
+            c("appear", &[GUIDE]),
+            c("moveobject", &[GUIDE, "23", "36"]),
+            c("applymovement", &[ELLIS, "MnN2SouthEllisWalk"]),
+            c("turnobject", &[ELLIS, "RIGHT"]),
+        ],
+    );
+    let i = cue.len() - 1;
+    cue.splice(i..i, [c("disappear", &[GUIDE]), c("disappear", &[ELLIS])]);
+    put(
+        room,
+        "MnN2SouthJoCheckHouse",
+        vec![
+            c("checkevent", &[SEARCH]),
+            c("iftrue", &["MnN2SouthJoHide"]),
+            end(),
+        ],
+    );
+    let entry = rows(room, "MnN2SouthMetroEntry")?;
+    for row in entry.iter_mut() {
+        if *row == c("iftrue", &[DONE]) {
+            *row = c("iftrue", &["MnN2SouthJoCheckHouse"])
+        }
+    }
+    let rescued = rows(room, "MnN2SouthMetroRescued")?;
+    for row in rescued.iter_mut() {
+        if *row == c("iftrue", &[DONE]) {
+            *row = c("iftrue", &["MnN2SouthJoHide"])
+        }
+    }
     open_scene(data, room, "MnN2SouthMetroEntry");
     Ok(())
 }
@@ -957,6 +1144,31 @@ fn dispatch(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthDispatchDenied"]),
         ],
     );
+    text(
+        room,
+        "MnN2SouthTailMissText",
+        &[
+            "The freight guard is waiting on ROUTE 3 just north of MANKATO. Stop him before entering Dispatch!",
+        ],
+    );
+    let mut tail_denied = page("MnN2SouthTailMissText");
+    tail_denied.extend([
+        c("warpfacing", &["MN_MINNEAPOLIS", "25", "34", "DOWN"]),
+        end(),
+    ]);
+    put(room, "MnN2SouthTailDenied", tail_denied);
+    let e = rows(room, "MnN2SouthDispatchEntry")?;
+    let pos = e
+        .iter()
+        .position(|r| r == &c("checkevent", &[SEARCH]))
+        .context("Dispatch Jo gate")?;
+    e.splice(
+        pos..pos,
+        [
+            c("checkevent", &[TAIL]),
+            c("iffalse", &["MnN2SouthTailDenied"]),
+        ],
+    );
     open_scene(data, room, "MnN2SouthDispatchEntry");
     Ok(())
 }
@@ -976,16 +1188,27 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ],
     );
     // Key acquisition and inventory success remain actual actions.
+    let key_offer = rows(room, "MN_ICE_HQ_ADA")?.clone();
+    let index = key_offer
+        .iter()
+        .position(|r| r == &c("verbosegiveitem", &["CARD_KEY", "1"]))
+        .context("Ada's actual card key")?;
+    let mut offer = page("MnIceHQCardOfferText");
+    offer.pop();
+    offer.extend_from_slice(&key_offer[index..]);
+    put(room, "MnN2SouthAdaGive", offer);
     put(
         room,
         "MnN2SouthAdaEntry",
         vec![
+            c("checkevent", &[SEARCH]),
+            c("iffalse", &[DONE]),
             c("checkevent", &["EVENT_MN_ICE_HQ_CARD_RECEIVED"]),
             c("iftrue", &[DONE]),
-            c("opentext", &[]),
-            c("writetext", &["MnIceHQCardOfferText"]),
-            c("waitbutton", &[]),
-            c("closetext", &[]),
+            c("moveobject", &["MN_ICE_HQ_ADA", "9", "20"]),
+            c("turnobject", &["MN_ICE_HQ_ADA", "UP"]),
+            c("scall", &["MnN2SouthAdaGive"]),
+            c("moveobject", &["MN_ICE_HQ_ADA", "25", "5"]),
             end(),
         ],
     );
@@ -993,6 +1216,15 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
+    const RUNNER: &str = "MnN2SouthDepotRunner";
+    actor(room, RUNNER, "SPRITE_OFFICER", (4, 47), "LEFT", None);
+    put(
+        room,
+        RUNNER,
+        vec![c("jumptextfaceplayer", &["MnN2SouthMinaTipText"])],
+    );
+    movement(room, "MnN2SouthRunnerApproach", &["LEFT", "LEFT"]);
+    movement(room, "MnN2SouthRunnerLeave", &["RIGHT", "RIGHT", "RIGHT"]);
     seen(
         room,
         "MnN2SouthMinaTip",
@@ -1019,6 +1251,121 @@ fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthMinaTip"]),
         ],
     );
+    let cue = rows(room, "MnN2SouthMinaTip")?;
+    cue.splice(
+        0..0,
+        [
+            c("appear", &[RUNNER]),
+            c("applymovement", &[RUNNER, "MnN2SouthRunnerApproach"]),
+        ],
+    );
+    let i = cue.len() - 1;
+    cue.splice(
+        i..i,
+        [
+            c("applymovement", &[RUNNER, "MnN2SouthRunnerLeave"]),
+            c("disappear", &[RUNNER]),
+        ],
+    );
+    put(
+        room,
+        "MnN2SouthRunnerHide",
+        vec![c("disappear", &[RUNNER]), end()],
+    );
+    let entry = rows(room, "MnN2SouthStPaulEntry")?;
+    for row in entry.iter_mut() {
+        if *row == c("iftrue", &[DONE]) {
+            *row = c("iftrue", &["MnN2SouthRunnerHide"])
+        } else if *row == c("iffalse", &[DONE]) {
+            *row = c("iffalse", &["MnN2SouthRunnerHide"])
+        }
+    }
     open_scene(data, room, "MnN2SouthStPaulEntry");
+    Ok(())
+}
+fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
+    const AIDE: &str = "MnN2SouthWinonaAide";
+    actor(room, AIDE, "SPRITE_TEACHER", (4, 18), "LEFT", None);
+    text(
+        room,
+        "MnN2SouthWinonaAideText",
+        &[
+            "You brought Ivy's report? Hurry! The river dropped again. TAMARACK is waiting in the FIELD STATION southeast of here.",
+        ],
+    );
+    put(
+        room,
+        AIDE,
+        vec![c("jumptextfaceplayer", &["MnN2SouthWinonaAideText"])],
+    );
+    put(
+        room,
+        "MnN2SouthWinonaEntry",
+        vec![
+            c("checkevent", &[IVY]),
+            c("iffalse", &["MnN2SouthAideHide"]),
+            c("checkevent", &[DEBRIEF]),
+            c("iftrue", &["MnN2SouthAideHide"]),
+            c("checkflag", &[CARE]),
+            c("iftrue", &["MnN2SouthAideHide"]),
+            c("sjump", &["MnN2SouthAideGuide"]),
+        ],
+    );
+    movement(room, "MnN2SouthAideMove", &["LEFT"]);
+    let mut guide = vec![c("applymovement", &[AIDE, "MnN2SouthAideMove"])];
+    guide.extend(page("MnN2SouthWinonaAideText"));
+    guide.extend([c("disappear", &[AIDE]), end()]);
+    put(room, "MnN2SouthAideGuide", guide);
+    put(
+        room,
+        "MnN2SouthAideHide",
+        vec![c("disappear", &[AIDE]), end()],
+    );
+    open_scene(data, room, "MnN2SouthWinonaEntry");
+    Ok(())
+}
+fn route_one(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
+    text(
+        room,
+        "MnJosieTrailHelloText",
+        &[
+            "JOSIE: Hey! Look at this nest. The water's too low. Nelson's helping move it to the farm.",
+        ],
+    );
+    text(
+        room,
+        "MnJosieTrailPlanText",
+        &[
+            "You're taking a chart to IVY? She's at the ROCHESTER POKEMON CENTER.",
+            "Stop at NELSON FARM. Practice with the two trainers there. VAREL wants you to pass her bluff test.",
+        ],
+    );
+    text(
+        room,
+        "MnJosieFarmAfterText",
+        &[
+            "You did it! That's your gym voucher. Find IVY at the ROCHESTER POKEMON CENTER, then see VAREL.",
+        ],
+    );
+    put(
+        room,
+        "MnN2SouthJosieEntry",
+        vec![
+            c("checkevent", &["EVENT_MN_JOSIE_MET"]),
+            c("iftrue", &[DONE]),
+            c("checkevent", &["EVENT_MN_STARTER_RECEIVED"]),
+            c("iffalse", &[DONE]),
+            c("turnobject", &["MN_FRIEND_TRAIL", "RIGHT"]),
+            c("opentext", &[]),
+            c("writetext", &["MnJosieTrailHelloText"]),
+            c("promptbutton", &[]),
+            c("writetext", &["MnJosieTrailPlanText"]),
+            c("waitbutton", &[]),
+            c("closetext", &[]),
+            c("setevent", &["EVENT_MN_JOSIE_MET"]),
+            end(),
+        ],
+    );
+    open_scene(data, room, "MnN2SouthJosieEntry");
     Ok(())
 }

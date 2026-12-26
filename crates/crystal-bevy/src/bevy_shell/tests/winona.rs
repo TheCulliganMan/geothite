@@ -99,6 +99,16 @@ pub(super) fn finish_dialogue(c: &mut VisibleShellController, stop_at_choice: bo
             ..
         }) = s.battle
         {
+            if trainer_id == "MN_N2_CONVOY_TAIL" {
+                let (_, runtime) = load();
+                assert!(super::rochester_earned::try_battle(
+                    c,
+                    &runtime,
+                    trainer_id,
+                    "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"
+                ));
+                continue;
+            }
             if (trainer_id.starts_with("MN_REED_") && trainer_id != "MN_REED_WINONA")
                 || trainer_id.starts_with("MN_ICE_HQ_")
                 || trainer_id.starts_with("MN_ICE_ARC_")

@@ -30,7 +30,17 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     c.set_runtime_journal_enabled(false);
     assert!(event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
     assert!(event(&c, "EVENT_MN_GYM_1_DEFEATED"));
-    assert!(event(&c, "EVENT_MN_PRAIRIE_NOTEBOOK"));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE")
+    {
+        assert!(
+            event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE") || event(&c, "EVENT_MN_PRAIRIE_NOTEBOOK")
+        );
+    } else {
+        assert!(event(&c, "EVENT_MN_PRAIRIE_NOTEBOOK"));
+    }
     assert_eq!(
         c.shell.shell.session().state().badges.johto,
         [true, false, false, false, false, false, false, false]
@@ -64,6 +74,17 @@ pub(super) fn enter_minneapolis(c: &mut VisibleShellController, r: &CrystalRunti
         i16::try_from(city.attributes.height * 2 - 1).expect("native arrival y"),
     );
     travel(c, GameButton::Up, "MnMinneapolis", arrival);
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_JO_MET")
+        && event(c, "EVENT_MN_N2_CONVOY_LEFT")
+        && !event(c, "EVENT_MN_N2_JO_MET")
+    {
+        super::super::northstar_ice_lair::page(c, "MnN2SouthJoStreetText");
+        super::super::winona::finish(c);
+        assert!(event(c, "EVENT_MN_N2_JO_MET"));
+    }
     travel(
         c,
         GameButton::Up,
@@ -73,9 +94,32 @@ pub(super) fn enter_minneapolis(c: &mut VisibleShellController, r: &CrystalRunti
 }
 
 fn depart_prairie(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE")
+        && event(c, "EVENT_MN_N2_R3_CONVOY_ACTIVE")
+    {
+        super::super::winona::finish(c);
+        assert!(event(c, "EVENT_MN_N2_CONVOY_LEFT"));
+    }
     super::super::earned_route_machines::cut(c, r, root);
     walk_to(c, r, (24, 4));
     travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_CONVOY_TAIL_DEFEATED")
+        && event(c, "EVENT_MN_N2_CONVOY_LEFT")
+        && !event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED")
+    {
+        super::super::winona::finish(c);
+        if !event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED") {
+            travel(c, GameButton::Up, "MnR03C00R01", (18, 14));
+            super::super::winona::finish(c);
+        }
+        assert!(event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
+    }
     assert!(super::river_cities::try_road_with(c, r, (31, 30), |c| {
         super::super::earned_rod_visits::encounter(c, r)
     }));

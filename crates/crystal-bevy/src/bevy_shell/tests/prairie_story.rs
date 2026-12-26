@@ -380,9 +380,33 @@ pub(super) fn mankato_arrival() -> (AssetRoot, CrystalRuntime, VisibleShellContr
     super::earned_rod_visits::old_rod(&mut c, &r, &root);
     indoor_walk(&mut c, &r, (4, 18));
     travel(&mut c, GameButton::Left, "MnR02C00R00", (59, 14));
+    let cinematic = r
+        .data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE");
+    if cinematic {
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthWitnessText");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_ROUTE2_WITNESS"));
+    }
     c = continued(c, &root, &r, "prairie-earned-road");
     road(&mut c, &r, (0, 30));
     travel(&mut c, GameButton::Left, "MnMankato", (47, 18));
+    if cinematic {
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthMankatoWarningText");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE"));
+        assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+        indoor_walk(&mut c, &r, (24, 2));
+        press(&mut c, GameButton::Up);
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthRoadBlockText");
+        finish(&mut c);
+        at(&mut c, "MnMankato", (24, 2));
+        assert!(!event(&c, NOTE), "notebook is optional");
+        c = continued(c, &root, &r, "mankato-earned-convoy-closed");
+        return (root, r, c);
+    }
     travel(&mut c, GameButton::Left, "MnMankato", (46, 18));
     read_notebook(&mut c, &r);
     c = continued(c, &root, &r, "mankato-earned-notebook");

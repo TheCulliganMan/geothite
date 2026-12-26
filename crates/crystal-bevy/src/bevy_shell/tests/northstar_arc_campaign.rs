@@ -29,6 +29,16 @@ pub(super) fn ellis_home(
     );
     walk(&mut c, r, (10, 14));
     travel(&mut c, GameButton::Down, "MnMinneapolis", office_outside);
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ELLIS_REUNION")
+        && event(&c, "EVENT_MN_N2_JO_MET")
+    {
+        super::super::northstar_ice_lair::page(&mut c, "MnN2SouthReuniteText");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_ELLIS_REUNION"));
+    }
     indoor_walk(&mut c, r, home_outside);
     travel(
         &mut c,
