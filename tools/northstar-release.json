@@ -8,12 +8,12 @@
   "desktop": {
     "version": 2026122601,
     "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
-    "checksums": "e467e14de08c0d03de47f203a003d30ff045fba4528845ba38244434db7b67b1",
+    "checksums": "5637b0d5245646de528308e227ad2691bd0cb7b26693352dac320ad8fb27e3c1",
     "previousVersion": 2026122307,
     "previousWindowsClient": "6967bb2a885e22680e798fa04aed977149a8890fc26ef77e30a63440b7a378ae",
     "previousPack": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
     "previousRelease": "northstar-channel-2d-2026122307-b13b467d",
     "previousChecksums": "e467e14de08c0d03de47f203a003d30ff045fba4528845ba38244434db7b67b1"
   },
-  "rendererSha256": "f8c449501a0b1c308c8499f98d0c970b5788e4c217114e8dac5be927f2477306"
+  "rendererSha256": "bc65b8fcc8400981145e765de6da8a08464d2d33ad40cd3ff4a5386da94816c3"
 }
