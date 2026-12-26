@@ -7,6 +7,7 @@ use anyhow::{Context, Result};
 use super::{Collection, Interior};
 
 mod commerce;
+mod grand_arenas;
 mod farmhouses;
 mod homesteads;
 
@@ -53,6 +54,9 @@ pub(super) fn furnish(
     blocks: &[u16],
     interior: &mut Option<Interior>,
 ) -> Result<()> {
+    if grand_arenas::furnish(art, map, bank, width, blocks, interior)? {
+        return Ok(());
+    }
     let cols = width * 2;
     let rows = blocks.len() / width * 2;
     let plan: fn(&str, usize, usize, usize, u16) -> Option<Finish> = match (map, bank, cols, rows) {
