@@ -384,6 +384,19 @@ pub(super) fn build(
         };
         let left = x - offset;
         let height = match (id, x, y, warp.target_map.as_str()) {
+            // The Heritage House has a fifth solid course in the native
+            // roof rebuild (metatiles 85/86): the lower halves of those
+            // blocks form the roof at walk row 33; their upper halves are
+            // headbutt trees at row 32. Cover precisely the old roof, not
+            // the interactive trees above it. The same footprint is used
+            // with green/snow art and day/night illumination.
+            ("MnBemidji", 9, 37, "MN_BEMIDJI_HERITAGE_HOUSE")
+                if (left..left + width).all(|tx| {
+                    terrain(tx, 33) == Some("WALL") && terrain(tx, 32) == Some("HEADBUTT_TREE")
+                }) =>
+            {
+                5
+            }
             ("MnStPaul", 40, 11, "MN_ST_PAUL_CAPITOL_HALL") if get(38, 6) == Some(0x0f) => 4,
             // Extend over the solid back course only. Keep the original
             // two-row fronts if a pack has an interactive tree or a lane.
@@ -804,6 +817,34 @@ mod tests {
                 blocks: source.blocks.clone(),
             };
             let plots = build(&map, &tileset);
+            if source.id == "MnBemidji"
+                && source.attributes.width == 24
+                && source.blocks.get(16 * 24 + 4..16 * 24 + 6) == Some(&[0x85, 0x86])
+            {
+                let heritage = plots
+                    .iter()
+                    .find(|plot| plot.seed == super::facade_seed("MN_BEMIDJI_HERITAGE_HOUSE"))
+                    .expect("Heritage House elevation");
+                // Entire solid roof row, no coverage of the headbutt trees.
+                assert_eq!(
+                    (heritage.x, heritage.y, heritage.width, heritage.height),
+                    (16, 66, 8, 10)
+                );
+                assert_eq!(heritage.door, 24);
+                assert_eq!(heritage.full_height, 80);
+                for light in ["day", "nite"] {
+                    let normal = super::super::art::draw(*heritage, light);
+                    let snow = super::super::art::draw(
+                        super::Plot {
+                            snow: true,
+                            ..*heritage
+                        },
+                        light,
+                    );
+                    assert_eq!(normal.len(), 64 * 80);
+                    assert_eq!(snow.len(), normal.len());
+                }
+            }
             let mut occupied = std::collections::BTreeSet::new();
             for plot in &plots {
                 // Exercise the actual art for every extent, including short
