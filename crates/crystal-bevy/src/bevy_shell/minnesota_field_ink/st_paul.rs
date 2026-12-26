@@ -9,6 +9,7 @@ pub(super) mod masonry;
 pub(super) struct Streets<'a> {
     field: Field<'a>,
     light: Light,
+    snow: bool,
     midway_open: bool,
 }
 
@@ -25,7 +26,7 @@ enum Finish {
 }
 
 impl<'a> Streets<'a> {
-    pub(super) fn new(source: &ResolvedRenderSource<'a>) -> Option<Self> {
+    pub(super) fn new(source: &ResolvedRenderSource<'a>, snow: bool) -> Option<Self> {
         let map = source.map;
         let tileset = source.tileset;
         if map.map_name != "MnStPaul"
@@ -39,6 +40,7 @@ impl<'a> Streets<'a> {
             midway_open: field.cell(18, 24) == Some("FLOOR"),
             field,
             light: Light::for_time(&source.art_key.time_of_day)?,
+            snow,
         })
     }
 
@@ -92,6 +94,13 @@ impl<'a> Streets<'a> {
             && (block == 0x0f || (block == 0x13 && rim && !by_water))
         {
             super::city_trees::draw(tile, [tx, ty], self.light);
+            if self.snow {
+                super::winter_streets::coat(
+                    tile,
+                    self.light,
+                    super::winter_streets::Material::Tree,
+                );
+            }
             return true;
         }
         let Some(finish) = self.finish(x, y, block) else {
@@ -152,6 +161,18 @@ impl<'a> Streets<'a> {
                 Finish::Lawn => grass(u, v),
                 _ => finish.paver(u, v, edges),
             };
+        }
+        if self.snow && !matches!(finish, Finish::Rail | Finish::Bluff) {
+            use super::winter_streets::{Material, coat};
+            coat(
+                tile,
+                self.light,
+                match finish {
+                    Finish::Lawn => Material::Lawn,
+                    Finish::Timber | Finish::Bridge => Material::Timber,
+                    _ => Material::Stone,
+                },
+            );
         }
         true
     }

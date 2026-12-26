@@ -9,6 +9,7 @@ use super::{BattleTransitionTile, Palette, ResolvedRenderSource};
 pub(super) struct Grounds<'a> {
     field: Field<'a>,
     light: Light,
+    snow: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -618,9 +619,9 @@ fn court_lane(px: i32, py: i32, width: i32, height: i32) -> u8 {
     {
         0
     } else if py % 16 == 15 || (px + (py / 16) * 8) % 32 == 31 {
-         2
+        2
     } else {
-         1
+        1
     }
 }
 
@@ -667,7 +668,7 @@ fn flower_row(px: i32, py: i32) -> u8 {
     }
 }
 impl<'a> Grounds<'a> {
-    pub(super) fn new(source: &ResolvedRenderSource<'a>) -> Option<Self> {
+    pub(super) fn new(source: &ResolvedRenderSource<'a>, snow: bool) -> Option<Self> {
         if source.map.map_name != "MnStateFairgrounds"
             || source.tileset.tileset_id != "mn_state_fair_native"
             || (source.map.attributes.width, source.map.attributes.height) != (48, 36)
@@ -680,6 +681,7 @@ impl<'a> Grounds<'a> {
                 tileset: source.tileset,
             },
             light: Light::for_time(&source.art_key.time_of_day)?,
+            snow,
         })
     }
 
@@ -818,6 +820,9 @@ impl<'a> Grounds<'a> {
             }
             texture(style, px, py)
         });
+        if self.snow {
+            super::winter_streets::coat(tile, self.light, super::winter_streets::Material::Stone);
+        }
         true
     }
 }

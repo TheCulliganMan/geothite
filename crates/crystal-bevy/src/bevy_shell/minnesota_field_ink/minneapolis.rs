@@ -10,6 +10,7 @@ mod urban;
 pub(super) struct Streets<'a> {
     field: Field<'a>,
     light: Light,
+    snow: bool,
     lawn: [BattleTransitionTile; 16],
     small_tree: [BattleTransitionTile; 4],
 }
@@ -50,6 +51,7 @@ impl<'a> Streets<'a> {
         source: &ResolvedRenderSource<'a>,
         tiles: &[BattleTransitionTile],
         layout: &[u8],
+        snow: bool,
     ) -> Option<Self> {
         let map = source.map;
         if map.map_name != "MnMinneapolis"
@@ -69,14 +71,27 @@ impl<'a> Streets<'a> {
         {
             return None;
         }
+        let light = Light::for_time(&source.art_key.time_of_day)?;
+        let mut lawn = std::array::from_fn(|i| tiles[usize::from(turf[i])].clone());
+        let mut small_tree = std::array::from_fn(|i| tiles[usize::from(single[i])].clone());
+        if snow {
+            use super::winter_streets::{Material, coat};
+            for tile in &mut lawn {
+                coat(tile, light, Material::Lawn)
+            }
+            for tile in &mut small_tree {
+                coat(tile, light, Material::Tree)
+            }
+        }
         Some(Self {
-            lawn: std::array::from_fn(|i| tiles[usize::from(turf[i])].clone()),
-            small_tree: std::array::from_fn(|i| tiles[usize::from(single[i])].clone()),
+            lawn,
+            small_tree,
             field: Field {
                 map,
                 tileset: source.tileset,
             },
-            light: Light::for_time(&source.art_key.time_of_day)?,
+            light,
+            snow,
         })
     }
 
@@ -101,6 +116,13 @@ impl<'a> Streets<'a> {
                 && !self.field.reserved(x, y)
             {
                 super::city_trees::draw(tile, [u, v], self.light);
+                if self.snow {
+                    super::winter_streets::coat(
+                        tile,
+                        self.light,
+                        super::winter_streets::Material::Tree,
+                    );
+                }
                 return true;
             }
             urban::draw(
@@ -143,6 +165,18 @@ impl<'a> Streets<'a> {
             tile.palette[0] = [253, 207, 112];
         }
         tile.indices = std::array::from_fn(|i| draw(u * 8 + i as i32 % 8, v * 8 + i as i32 / 8));
+        if self.snow {
+            use super::winter_streets::{Material, coat};
+            coat(
+                tile,
+                self.light,
+                if palette == OAK {
+                    Material::Timber
+                } else {
+                    Material::Stone
+                },
+            );
+        }
         true
     }
 }
