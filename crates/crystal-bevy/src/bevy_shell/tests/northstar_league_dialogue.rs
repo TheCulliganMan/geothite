@@ -285,8 +285,7 @@ fn league_finale_all_five_rematch_intros_require_recorded_championship() {
             let axis = if index < 2 { 11 } else { 13 };
             let y = if index == 4 { 8 } else { 7 };
             let (_, _, mut c) = setup(map, [axis, y + 2], champion, index as u8);
-            press(&mut c, GameButton::Up);
-            at(&mut c, map, (axis as i16, (y + 1) as i16));
+            straight_up_step(&mut c, map, axis as i16, (y + 1) as i16);
             page(
                 &mut c,
                 &format!("{map}{}Text", if champion { "Rematch" } else { "Before" }),
@@ -305,7 +304,7 @@ fn centered_league_walk_up_challenge_opens_north_gate() {
     let (root, r, mut c) = setup(ROOM, [11, 16], false, 0);
     // A separate fixture starts at the northern gate to prove it is closed.
     let (_, _, mut blocked) = setup(ROOM, [11, 4], false, 0);
-    press(&mut blocked, GameButton::Up);
+    for _ in 0..4 { press(&mut blocked, GameButton::Up); }
     let before = blocked.snapshot().expect("blocked gate").overworld.tile;
     press(&mut blocked, GameButton::Up);
     assert_eq!(blocked.snapshot().expect("closed gate").overworld.tile, before);
@@ -315,8 +314,7 @@ fn centered_league_walk_up_challenge_opens_north_gate() {
     at(&mut c, ROOM, (11, 16));
     c = continued(c, &root, &r, "centered-league-arrival");
     for y in (8..16).rev() {
-        press(&mut c, GameButton::Up);
-        at(&mut c, ROOM, (11, y));
+        straight_up_step(&mut c, ROOM, 11, y);
     }
     page(&mut c, "MnLeagueRoom1BeforeText");
     assert_eq!(run(&c), 0);
@@ -328,4 +326,18 @@ fn centered_league_walk_up_challenge_opens_north_gate() {
     walk_to(&mut c, &r, (11, 3));
     until_map(&mut c, GameButton::Up, "MnLeagueRoom2");
     assert_eq!(run(&c), 1);
+}
+
+fn straight_up_step(c: &mut VisibleShellController, map: &str, x: i16, y: i16) {
+    // The actual classic input may first turn the character. Never issue a
+    // sideways direction to reach the challenge.
+    for _ in 0..6 {
+        press(c, GameButton::Up);
+        let s=c.snapshot().expect("northward step");
+        assert_eq!(s.overworld.map_name,map);
+        assert_eq!(s.overworld.tile.x,x);
+        if s.overworld.tile.y==y { break; }
+        assert_eq!(s.overworld.tile.y,y+1);
+    }
+    at(c,map,(x,y));
 }
