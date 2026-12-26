@@ -207,6 +207,26 @@ fn finn_climbs_from_the_ladder() -> Result<()> {
         ],
     )?;
     page(&mut c, "MnNDrillPowerText");
+    if review
+        .runtime
+        .data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_MINE_CREW")
+    {
+        page(&mut c, "MnFinnLadderText");
+        actor(&c, "MN_NDRILL_FINN", None)?;
+        review.save(&mut c, "05-ladder")?;
+        page(&mut c, "MnNDrillPowerDoneText");
+        actor(&c, "MN_NDRILL_FINN", Some((17, 9)))?;
+        review.save(&mut c, "06-finn")?;
+        page(&mut c, "MnNDrillMeterQuestText");
+        assert!(event(&c, "EVENT_MN_DRILL_STOPPED"));
+        assert!(!event(&c, "EVENT_MN_MINE_INSTRUMENT_RECOVERED"));
+        settle(&mut c, "Finn gave his meter");
+        assert!(event(&c, "EVENT_MN_MINE_INSTRUMENT_RECOVERED"));
+        return review.save(&mut c, "07-safe");
+    }
     choice(&mut c, true);
     page(&mut c, "MnFindFinnText");
     check_staging(&c, &[])?;
