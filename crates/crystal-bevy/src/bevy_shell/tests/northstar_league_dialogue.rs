@@ -341,3 +341,128 @@ fn straight_up_step(c: &mut VisibleShellController, map: &str, x: i16, y: i16) {
     }
     at(c,map,(x,y));
 }
+
+
+#[test]
+#[ignore = "local native Champion art and retained gate/approach proof"]
+fn champion_ceremonial_court_native_review() -> anyhow::Result<()> {
+    const MAP: &str = "MnLeagueChampion";
+    let (root, r, mut c) = setup(MAP, [13, 22], false, 4);
+    let out = std::path::PathBuf::from(std::env::var("NORTHSTAR_CHAMPION_REVIEW_DIR")?);
+    crate::bevy_shell::tests::overworld_explorer::review_views(
+        &root, &r, &out, &["room-mnleaguechampion", "room-mnleaguehalloffame"],
+    )?;
+    let room = &r.data().maps[MAP];
+    assert_eq!((room.attributes.width, room.attributes.height), (13, 12));
+    // No isolated columns remain at the six old metatile addresses.
+    for y in [2, 5, 8] {
+        for x in [3, 9] {
+            assert_eq!(room.blocks[y * 13 + x], 16);
+        }
+    }
+    let (_, _, mut blocked) = setup(MAP, [13, 2], false, 4);
+    for _ in 0..4 {
+        press(&mut blocked, GameButton::Up);
+    }
+    let blocked_at = blocked.snapshot()?.overworld;
+    assert_eq!(blocked_at.map_name, MAP);
+    assert_eq!(blocked_at.tile.y, 2);
+    assert_eq!(run(&blocked), 4);
+
+    for y in (9..22).rev() {
+        for _ in 0..6 {
+            press(&mut c, GameButton::Up);
+            let s = c.snapshot()?;
+            assert_eq!(s.overworld.map_name, MAP);
+            assert_eq!(s.overworld.tile.x, 13);
+            if s.overworld.tile.y == y { break; }
+            assert_eq!(s.overworld.tile.y, y+1);
+        }
+        at(&mut c, MAP, (13, y));
+    }
+    page(&mut c, "MnLeagueChampionBeforeText");
+    assert_eq!(run(&c), 4);
+    let id = accept_first_match(&mut c, &r, 5);
+    assert!(try_league_battle(&mut c, &r, id, 5));
+    finish(&mut c);
+    assert_eq!(run(&c), 5);
+    assert!(!event(&c, CHAMPION));
+    c = continued(c, &root, &r, "champion-court-win");
+    walk_to(&mut c, &r, (13, 2));
+    until_map(&mut c, GameButton::Up, "MnLeagueHallOfFame");
+
+    let (_, _, mut rematch) = setup(MAP, [13, 10], true, 4);
+    for _ in 0..6 {
+        press(&mut rematch, GameButton::Up);
+        if rematch.snapshot()?.overworld.tile.y == 9 { break; }
+    }
+    at(&mut rematch, MAP, (13, 9));
+    page(&mut rematch, "MnLeagueChampionRematchText");
+    assert_eq!(run(&rematch), 4);
+    Ok(())
+}
+
+/// Scoped review of Champion staging through the actual 160├ù144 play camera.
+/// No real user saves, no campaign travel and no current release build.
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK and NORTHSTAR_CHAMPION_CAMERA_DIR"]
+fn champion_ceremonial_court_player_camera() -> anyhow::Result<()> {
+    use bevy::prelude::{Assets, Image, Mut, PostUpdate};
+    use crystal_core::systems::time::GameDate;
+    use crystal_core::world::map::Direction;
+    use std::path::PathBuf;
+    use crate::bevy_shell::{
+        BevyRuntimeShell, NativeRtcSource, RenderedViewport, RuntimeRtcSample,
+        minnesota_field_ink,
+    };
+    use crate::bevy_shell::tests::{
+        menu_render_test_app, pokemon_overworld_context_canvas_scaled,
+    };
+
+    const MAP: &str = "MnLeagueChampion";
+    let out = PathBuf::from(std::env::var("NORTHSTAR_CHAMPION_CAMERA_DIR")?);
+    std::fs::create_dir_all(&out)?;
+    for (label, at_tile, trigger) in [
+        ("arrival", [13, 22], false),
+        ("approach", [13, 10], false),
+        ("challenge", [13, 10], true),
+    ] {
+        for (period, hour) in [("day", 12), ("night", 22)] {
+            let (_, _, mut c) = setup(MAP, at_tile, false, 4);
+            c.shell.shell.session_mut().overworld_mut().set_player_facing(Direction::Up);
+            if trigger {
+                for _ in 0..6 {
+                    press(&mut c, GameButton::Up);
+                    if c.snapshot()?.overworld.tile.y == 9 { break; }
+                }
+                at(&mut c, MAP, (13, 9));
+                page(&mut c, "MnLeagueChampionBeforeText");
+            }
+            let expected = c.snapshot()?.overworld.tile;
+            let date = GameDate::new(2000, 1, 1);
+            c.shell.shell.update_clock_from_datetime(date, hour, 0, 0)?;
+            mark_runtime_snapshot_dirty(&mut c.shell);
+            let mut app = menu_render_test_app(c.shell);
+            app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample {
+                date, hour, minute: 0, second: 0,
+            }));
+            app.add_systems(PostUpdate, minnesota_field_ink::animate);
+            app.update();
+            app.update();
+            let world = app.world_mut();
+            let shell = world.resource::<BevyRuntimeShell>();
+            assert_eq!(shell.last_error, None, "{label}-{period}");
+            assert_eq!(world.resource::<RenderedViewport>().map_name.as_deref(), Some(MAP));
+            assert_eq!(shell.shell.snapshot()?.overworld.tile, expected);
+            assert_eq!(shell.shell.session().state().time.registers.hours, hour);
+            let frame = world.resource_scope(|world, images: Mut<Assets<Image>>| {
+                pokemon_overworld_context_canvas_scaled(world, &images, 1)
+            });
+            assert_eq!(frame.dimensions(), (640, 576));
+            frame.save(out.join(format!("{label}-{period}-4x.png")))?;
+            image::imageops::resize(&frame, 160, 144, image::imageops::FilterType::Nearest)
+                .save(out.join(format!("{label}-{period}-1x.png")))?;
+        }
+    }
+    Ok(())
+}
