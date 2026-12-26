@@ -1,0 +1,837 @@
+use anyhow::{Context, Result, ensure};
+use crystal_core::map::{CoordEvent, ObjectEvent};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+use crate::authored_dialogue::{AuthoredDialoguePage, compile};
+use crate::runtime_script_authoring::{command as c, put, refresh_event_section};
+use crate::{GameDataSet, MapModule};
+
+const FAIR: &str = "EVENT_MN_N2_FAIR_WELCOME";
+const CHASE: &str = "EVENT_MN_N2_FAIR_CHASE";
+const REUNION: &str = "EVENT_MN_N2_FAIR_REUNION";
+const MILLE: &str = "EVENT_MN_N2_MILLE_WELCOME";
+const DETROIT: &str = "EVENT_MN_N2_DETROIT_WELCOME";
+const MOOR: &str = "EVENT_MN_N2_MOORHEAD_WELCOME";
+const FALLS: &str = "EVENT_MN_N2_FALLS_WELCOME";
+const STILL: &str = "EVENT_MN_N2_STILLROOT_WELCOME";
+const WAKE: &str = "EVENT_MN_N2_KETTLE_WAKE";
+const KETTLE: &str = "EVENT_MN_N2_KETTLE_WELCOME";
+const TITLE: &str = "EVENT_MN_LEAGUE_CHAMPION";
+const END: &str = "MnN2OptionalEnd";
+
+fn text(room: &mut MapModule, name: &str, lines: &[&str]) -> Result<()> {
+    let pages = lines
+        .chunks(2)
+        .map(|line| AuthoredDialoguePage {
+            lines: line.iter().map(|s| (*s).to_owned()).collect(),
+        })
+        .collect::<Vec<_>>();
+    ensure!(
+        !room.scripts.contains_key(name),
+        "duplicate optional text {name}"
+    );
+    room.scripts.insert(name.into(), compile(&pages)?);
+    Ok(())
+}
+
+fn speech(name: &str) -> Vec<Value> {
+    vec![
+        c("opentext", &[]),
+        c("writetext", &[name]),
+        c("waitbutton", &[]),
+        c("closetext", &[]),
+    ]
+}
+
+fn terminal(room: &mut MapModule, label: &str, lines: &[&str]) -> Result<()> {
+    let body = format!("{label}Text");
+    text(room, &body, lines)?;
+    put(room, label, vec![c("jumptext", &[&body])])
+}
+
+fn pos(room: &MapModule, x: u16, y: u16) -> Result<()> {
+    ensure!(
+        x < room.attributes.width * 2
+            && y < room.attributes.height * 2
+            && !room.objects.iter().any(|a| a.x == x && a.y == y)
+            && !room.events.warps.iter().any(|a| a.x == x && a.y == y)
+            && !room.events.bg_events.iter().any(|a| a.x == x && a.y == y)
+            && !room
+                .events
+                .coord_events
+                .iter()
+                .any(|a| a.x == x && a.y == y),
+        "occupied optional anchor {} {x},{y}",
+        room.id
+    );
+    Ok(())
+}
+
+fn coord(room: &mut MapModule, label: &str, points: &[(u16, u16)]) -> Result<()> {
+    for &(x, y) in points {
+        pos(room, x, y)?;
+        room.events.coord_events.push(CoordEvent {
+            x,
+            y,
+            scene_id: "-1".into(),
+            script_name: label.into(),
+        });
+    }
+    Ok(())
+}
+
+fn actor(room: &mut MapModule, label: &str, sprite: &str, at: (u16, u16)) -> Result<()> {
+    pos(room, at.0, at.1)?;
+    ensure!(
+        room.objects.len() < crystal_core::world::object_capacity::MAX_MAP_OBJECTS,
+        "optional actor cap"
+    );
+    room.objects.push(ObjectEvent {
+        sprite: sprite.into(),
+        sprite_has_facings: true,
+        x: at.0,
+        y: at.1,
+        spritemovedata: "SPRITEMOVEDATA_STANDING_DOWN".into(),
+        move_range_x: 0,
+        move_range_y: 0,
+        hram_x: -1,
+        hram_y: -1,
+        pal: 0,
+        object_type: "OBJECTTYPE_SCRIPT".into(),
+        radius: 0,
+        script: label.into(),
+        label: None,
+        event_flag: "-1".into(),
+        object_identifier: Some(label.into()),
+        sightline_direction_override: None,
+    });
+    Ok(())
+}
+
+fn scene(room: &mut MapModule, label: &str, flag: &str, mut body: Vec<Value>) -> Result<()> {
+    let mut rows = vec![c("checkevent", &[flag]), c("iftrue", &[END])];
+    rows.append(&mut body);
+    rows.extend([c("setevent", &[flag]), c("end", &[])]);
+    put(room, label, rows)
+}
+
+fn movement(room: &mut MapModule, label: &str, dirs: &[&str]) -> Result<()> {
+    let mut rows = dirs.iter().map(|d| c("step", &[d])).collect::<Vec<_>>();
+    rows.push(c("step_end", &[]));
+    put(room, label, rows)
+}
+
+fn welcome_base(room: &mut MapModule) -> Result<()> {
+    put(room, END, vec![c("end", &[])])
+}
+
+fn publish(data: &mut GameDataSet, mut room: MapModule) -> Result<()> {
+    refresh_event_section(&mut room);
+    let id = room.id.clone();
+    crate::insert_compiled_map_split_payloads(
+        &mut data.map_scripts,
+        &mut data.npcs,
+        &id,
+        room.attributes
+            .map_scripts_label
+            .as_deref()
+            .context("optional map scripts")?,
+        room.attributes
+            .map_events_label
+            .as_deref()
+            .context("optional map events")?,
+        &room,
+    )?;
+    data.maps.remove(&id);
+    let mut rebuilt = data.assemble_map_module_from_compiled_payloads(&id)?;
+    rebuilt.blocks = room.blocks;
+    data.maps.insert(id, rebuilt);
+    Ok(())
+}
+
+fn fair(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    // The fair already uses all 255 actor slots. Reuse two incidental guests.
+    let steward = "MnFairMazeGuest148";
+    let child = "MnFairMazeGuest145";
+    for (id, x, y, sprite) in [
+        (steward, 91, 65, "SPRITE_POKEFAN_F"),
+        (child, 89, 64, "SPRITE_YOUNGSTER"),
+    ] {
+        let actor = room
+            .objects
+            .iter_mut()
+            .find(|a| a.script == id)
+            .with_context(|| id.to_owned())?;
+        actor.x = x;
+        actor.y = y;
+        actor.sprite = sprite.into();
+        actor.hram_x = -1;
+        actor.hram_y = -1;
+        actor.move_range_x = 0;
+        actor.move_range_y = 0;
+        actor.spritemovedata = "SPRITEMOVEDATA_STANDING_DOWN".into();
+        actor.object_identifier = Some(id.into());
+    }
+    let animal = "MnFairExhibit01";
+    let oat = room
+        .objects
+        .iter_mut()
+        .find(|a| a.script == animal)
+        .context("fair OATLET")?;
+    let original = (oat.x, oat.y);
+    oat.object_identifier = Some(animal.into());
+    let offers = "MnN2OptionalFairOffer";
+    text(
+        room,
+        "MnN2OptionalFairOfferText",
+        &[
+            "CHILD: OATLET!",
+            "Come back!",
+            "STEWARD: It got",
+            "out of the ring.",
+            "Could you help us",
+            "guide it home?",
+        ],
+    )?;
+    text(
+        room,
+        "MnN2OptionalFairRunText",
+        &[
+            "There it goes!",
+            "Across the aisle!",
+            "Follow us west!",
+            "Two stands over.",
+        ],
+    )?;
+    text(
+        room,
+        "MnN2OptionalFairReturnText",
+        &[
+            "Safe at last!",
+            "Thanks, trainer.",
+            "The ring is west.",
+            "Visit the judge.",
+            "Barn, dairy and",
+            "midway give stamps",
+            "Come back for the",
+            "BLUE RIBBON!",
+        ],
+    )?;
+    terminal(
+        room,
+        "MnN2OptionalFairDecline",
+        &["No worries. Meet", "me here if ready."],
+    )?;
+    terminal(
+        room,
+        "MnN2OptionalFairAfter",
+        &["OATLET is safe.", "Try the fair games"],
+    )?;
+    movement(room, "MnN2OptionalFairOatRun", &["LEFT", "LEFT", "LEFT"])?;
+    movement(room, "MnN2OptionalFairFollow", &["LEFT", "LEFT"])?;
+    let mut intro = vec![
+        c("checkevent", &[FAIR]),
+        c("iftrue", &[END]),
+        c("sjump", &[offers]),
+    ];
+    put(room, "MnN2OptionalFairEntry", std::mem::take(&mut intro))?;
+    coord(room, "MnN2OptionalFairEntry", &[(92, 68), (93, 68)])?;
+    put(
+        room,
+        offers,
+        vec![
+            c("checkevent", &[REUNION]),
+            c("iftrue", &["MnN2OptionalFairAfter"]),
+            c("setevent", &[FAIR]),
+            c("turnobject", &[steward, "DOWN"]),
+            c("opentext", &[]),
+            c("writetext", &["MnN2OptionalFairOfferText"]),
+            c("yesorno", &[]),
+            c("closetext", &[]),
+            c("iffalse", &["MnN2OptionalFairDecline"]),
+            c("moveobject", &[animal, "91", "66"]),
+            c("applymovement", &[animal, "MnN2OptionalFairOatRun"]),
+            c("applymovement", &[steward, "MnN2OptionalFairFollow"]),
+            c("opentext", &[]),
+            c("writetext", &["MnN2OptionalFairRunText"]),
+            c("waitbutton", &[]),
+            c("closetext", &[]),
+            c("setevent", &[CHASE]),
+            c("end", &[]),
+        ],
+    )?;
+    movement(room, "MnN2OptionalFairOatHome", &["LEFT", "LEFT"])?;
+    put(
+        room,
+        "MnN2OptionalFairReunion",
+        vec![
+            c("checkevent", &[CHASE]),
+            c("iffalse", &[END]),
+            c("checkevent", &[REUNION]),
+            c("iftrue", &[END]),
+            c("moveobject", &[animal, "88", "66"]),
+            c("applymovement", &[animal, "MnN2OptionalFairOatHome"]),
+            c(
+                "moveobject",
+                &[animal, &original.0.to_string(), &original.1.to_string()],
+            ),
+            c("moveobject", &[steward, "91", "65"]),
+            c("setevent", &[REUNION]),
+            c("jumptext", &["MnN2OptionalFairReturnText"]),
+        ],
+    )?;
+    coord(room, "MnN2OptionalFairReunion", &[(87, 67), (88, 67)])?;
+    room.scripts.insert(
+        steward.into(),
+        serde_json::json!([c("faceplayer", &[]), c("sjump", &[offers])]),
+    );
+    room.scripts.insert(
+        child.into(),
+        serde_json::json!([c("faceplayer", &[]), c("sjump", &[offers])]),
+    );
+    Ok(())
+}
+
+fn mille(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    let kid = "MnN2OptionalMilleKid";
+    actor(room, kid, "SPRITE_YOUNGSTER", (5, 11))?;
+    terminal(
+        room,
+        kid,
+        &[
+            "My first derby!",
+            "Fish from the pier",
+            "or cut ice holes.",
+            "DOT marks catches",
+            "at the big dock.",
+        ],
+    )?;
+    text(
+        room,
+        "MnN2OptionalMilleMeetText",
+        &[
+            "ANGLER: See the",
+            "lake over there?",
+            "Fish jump in open",
+            "water or wait down",
+            "under ice. See?",
+            "The local derby:",
+            "Try a ROD off the",
+            "pier or ice hole.",
+            "DOT is southeast",
+            "by the long dock.",
+            "Enter only if you",
+            "want to fish.",
+        ],
+    )?;
+    movement(room, "MnN2OptionalMilleWalk", &["DOWN", "RIGHT", "RIGHT"])?;
+    let mut body = vec![c("turnobject", &[kid, "DOWN"])];
+    body.extend(speech("MnN2OptionalMilleMeetText"));
+    body.extend([
+        c("applymovement", &[kid, "MnN2OptionalMilleWalk"]),
+        c("moveobject", &[kid, "5", "11"]),
+    ]);
+    scene(room, "MnN2OptionalMilleEntry", MILLE, body)?;
+    coord(room, "MnN2OptionalMilleEntry", &[(3, 12), (3, 13)])
+}
+
+fn detroit(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    let guide = "MnN2OptionalDetroitRanger";
+    actor(room, guide, "SPRITE_POKEFAN_M", (13, 21))?;
+    terminal(
+        room,
+        guide,
+        &[
+            "Landing washed out",
+            "in the last storm.",
+            "The beach warden",
+            "is west of me.",
+            "Get a lake card",
+            "at the STATION.",
+            "The dock angler",
+            "knows ICE BEAM.",
+        ],
+    )?;
+    text(
+        room,
+        "MnN2OptionalDetroitText",
+        &[
+            "RANGER: Hold up!",
+            "The landing washed",
+            "out in a storm.",
+            "We need volunteers",
+            "for our patrol.",
+            "Get a card at the",
+            "STATION northwest.",
+            "Then report to the",
+            "beach warden.",
+            "Want ICE BEAM?",
+            "Ask the dock host",
+            "at the south shore",
+        ],
+    )?;
+    // A safe local actor approaches each arrival, then returns to the beach road.
+    for (suffix, tiles, stage_pos, dirs) in [
+        (
+            "West",
+            vec![(3, 18), (3, 19)],
+            (4, 18),
+            vec!["RIGHT", "RIGHT"],
+        ),
+        (
+            "East",
+            vec![(44, 18), (44, 19)],
+            (43, 18),
+            vec!["LEFT", "LEFT"],
+        ),
+        (
+            "North",
+            vec![(24, 6), (25, 6)],
+            (26, 5),
+            vec!["RIGHT", "RIGHT"],
+        ),
+    ] {
+        let script = format!("MnN2OptionalDetroit{suffix}");
+        let walk = format!("{script}Walk");
+        movement(room, &walk, &dirs)?;
+        let mut rows = vec![
+            c(
+                "moveobject",
+                &[guide, &stage_pos.0.to_string(), &stage_pos.1.to_string()],
+            ),
+            c("turnobject", &[guide, "DOWN"]),
+        ];
+        rows.extend(speech("MnN2OptionalDetroitText"));
+        rows.extend([
+            c("applymovement", &[guide, &walk]),
+            c("moveobject", &[guide, "13", "21"]),
+        ]);
+        scene(room, &script, DETROIT, rows)?;
+        coord(room, &script, &tiles)?;
+    }
+    Ok(())
+}
+
+fn moor(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    let worker = "MnN2OptionalMoorWorker";
+    actor(room, worker, "SPRITE_POKEFAN_M", (28, 13))?;
+    terminal(
+        room,
+        worker,
+        &[
+            "Our berry press",
+            "is south of MART.",
+            "Try a special BALL",
+            "Prairie runners:",
+            "LYLE, JUNE, FINCH.",
+            "Report to the man",
+            "between the shops.",
+        ],
+    )?;
+    text(
+        room,
+        "MnN2OptionalMoorText",
+        &[
+            "WORKER: The cart!",
+            "A crate broke.",
+            "Berry shells went",
+            "all over the road.",
+            "Our local co-op",
+            "has a berry press.",
+            "It makes special",
+            "BALLS from shells.",
+            "South of the MART.",
+            "We need runners:",
+            "LYLE, JUNE, FINCH.",
+            "Beat all three.",
+            "The levee helper",
+            "has your prize.",
+        ],
+    )?;
+    movement(room, "MnN2OptionalMoorWalk", &["LEFT", "LEFT", "LEFT"])?;
+    let mut rows = speech("MnN2OptionalMoorText");
+    rows.extend([
+        c("applymovement", &[worker, "MnN2OptionalMoorWalk"]),
+        c("moveobject", &[worker, "28", "13"]),
+    ]);
+    scene(room, "MnN2OptionalMoorEntry", MOOR, rows)?;
+    coord(room, "MnN2OptionalMoorEntry", &[(30, 12), (30, 13)])
+}
+
+fn falls(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    let ranger = "MnN2OptionalFallsRanger";
+    let worker = "MnN2OptionalFallsWeather";
+    actor(room, ranger, "SPRITE_POKEFAN_M", (19, 23))?;
+    actor(room, worker, "SPRITE_SCIENTIST", (21, 23))?;
+    terminal(
+        room,
+        ranger,
+        &[
+            "Our circuit starts",
+            "at the weather lab",
+            "Go northeast.",
+            "Bring seven badges",
+            "to register.",
+        ],
+    )?;
+    terminal(
+        room,
+        worker,
+        &[
+            "Storm readings",
+            "are at the county",
+            "weather station.",
+            "Follow the road",
+            "northeast to it.",
+        ],
+    )?;
+    text(
+        room,
+        "MnN2OptionalFallsText",
+        &[
+            "RANGER: A squall",
+            "is coming!",
+            "Don't cross the",
+            "river on thin ice.",
+            "WORKER: We have",
+            "marked ice holes",
+            "and a safe path.",
+            "Visit the weather",
+            "station northeast.",
+            "We register a",
+            "ranger circuit.",
+            "It's your choice.",
+        ],
+    )?;
+    movement(room, "MnN2OptionalFallsWalk", &["UP", "UP", "UP"])?;
+    let mut rows = speech("MnN2OptionalFallsText");
+    rows.extend([
+        c("applymovement", &[worker, "MnN2OptionalFallsWalk"]),
+        c("moveobject", &[worker, "21", "23"]),
+    ]);
+    scene(room, "MnN2OptionalFallsEntry", FALLS, rows)?;
+    coord(room, "MnN2OptionalFallsEntry", &[(20, 25), (21, 25)])
+}
+
+fn weather(room: &mut MapModule) -> Result<()> {
+    let host = "MnInternationalFallsWeatherStationTalk0";
+    let old = room
+        .scripts
+        .get(host)
+        .context("existing weather station worker")?
+        .clone();
+    room.scripts.insert("MnN2OptionalWeatherOld".into(), old);
+    text(
+        room,
+        "MnN2OptionalWeatherOffer",
+        &[
+            "Want to register",
+            "the ranger circuit",
+            "Cross RAINY RIVER",
+            "to the far camp",
+            "at BOUNDARY WATERS",
+            "Then return to our",
+            "ranger at CENTER.",
+        ],
+    )?;
+    terminal(
+        room,
+        "MnN2OptionalWeatherRegistered",
+        &[
+            "You are signed up!",
+            "Get eight badges",
+            "the lighthouse",
+            "signal to cross.",
+        ],
+    )?;
+    terminal(
+        room,
+        "MnN2OptionalWeatherBadge",
+        &[
+            "Seven badges are",
+            "needed for entry.",
+            "Ask me again then.",
+        ],
+    )?;
+    put(
+        room,
+        "MnN2OptionalWeatherAccept",
+        vec![
+            c("setevent", &["EVENT_MN_BORDER_REPORT"]),
+            c("jumptext", &["MnN2OptionalWeatherRegisteredText"]),
+        ],
+    )?;
+    room.scripts.insert(
+        host.into(),
+        serde_json::json!([
+            c("faceplayer", &[]),
+            c("checkevent", &["EVENT_MN_BORDER_REPORT"]),
+            c("iftrue", &["MnN2OptionalWeatherOld"]),
+            c("checkflag", &["ENGINE_GLACIERBADGE"]),
+            c("iffalse", &["MnN2OptionalWeatherBadge"]),
+            c("opentext", &[]),
+            c("writetext", &["MnN2OptionalWeatherOffer"]),
+            c("yesorno", &[]),
+            c("closetext", &[]),
+            c("iftrue", &["MnN2OptionalWeatherAccept"]),
+            c("sjump", &["MnN2OptionalWeatherOld"])
+        ]),
+    );
+    Ok(())
+}
+
+fn still_road(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    let warden = "MnN2OptionalStillrootWarden";
+    actor(room, warden, "SPRITE_POKEFAN_M", (57, 22))?;
+    put(
+        room,
+        warden,
+        vec![
+            c("faceplayer", &[]),
+            c("checkevent", &[TITLE]),
+            c("iffalse", &[END]),
+            c("jumptext", &["MnN2OptionalStillrootWardenText"]),
+        ],
+    )?;
+    text(
+        room,
+        "MnN2OptionalStillrootWardenText",
+        &[
+            "Champion! See the",
+            "frost tracks here?",
+            "The grove is open.",
+            "Read three clues",
+            "before you disturb",
+            "the old guardian.",
+        ],
+    )?;
+    put(
+        room,
+        "MnN2OptionalStillrootObjects",
+        vec![
+            c("checkevent", &[TITLE]),
+            c("iffalse", &["MnN2OptionalStillrootHide"]),
+            c("appear", &[warden]),
+            c("endcallback", &[]),
+        ],
+    )?;
+    put(
+        room,
+        "MnN2OptionalStillrootHide",
+        vec![c("disappear", &[warden]), c("endcallback", &[])],
+    )?;
+    crate::northstar_lair_authoring::callback(
+        room,
+        "MAPCALLBACK_OBJECTS",
+        "MnN2OptionalStillrootObjects",
+    );
+    Ok(())
+}
+
+fn still_grove(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    text(
+        room,
+        "MnN2OptionalStillText",
+        &[
+            "Frosted footprints",
+            "cross the path.",
+            "A worn log lies",
+            "west of the pond.",
+            "A footprint is",
+            "in the clearing.",
+            "Moss shines east.",
+            "Read all three if",
+            "you want to solve",
+            "the grove mystery.",
+        ],
+    )?;
+    let mut rows = vec![c("checkevent", &[TITLE]), c("iffalse", &[END])];
+    rows.extend(speech("MnN2OptionalStillText"));
+    scene(room, "MnN2OptionalStillEntry", STILL, rows)?;
+    coord(room, "MnN2OptionalStillEntry", &[(16, 27), (17, 27)])?;
+    // Never grant observations on mere arrival. Each prompt is freely declined.
+    for (idx, flag, point, lines) in [
+        (
+            0,
+            "EVENT_MN_ANCIENT_MIRE_TIMBER",
+            (12, 17),
+            vec!["A worn timber.", "Examine the log?"],
+        ),
+        (
+            1,
+            "EVENT_MN_ANCIENT_MIRE_FOOTPRINT",
+            (15, 22),
+            vec!["A frost print.", "Examine it?"],
+        ),
+        (
+            2,
+            "EVENT_MN_ANCIENT_MIRE_MOSS",
+            (19, 15),
+            vec!["Something glows.", "Look at the moss?"],
+        ),
+    ] {
+        let label = format!("MnN2OptionalStillClue{idx}");
+        let prompt = format!("{label}Text");
+        let clue = format!("MnAncientClue{idx}");
+        text(room, &prompt, &lines)?;
+        put(
+            room,
+            &label,
+            vec![
+                c("checkevent", &[TITLE]),
+                c("iffalse", &[END]),
+                c("checkevent", &[flag]),
+                c("iftrue", &[END]),
+                c("opentext", &[]),
+                c("writetext", &[&prompt]),
+                c("yesorno", &[]),
+                c("closetext", &[]),
+                c("iffalse", &[END]),
+                c("sjump", &[&clue]),
+            ],
+        )?;
+        coord(room, &label, &[point])?;
+    }
+    Ok(())
+}
+
+fn kettle(room: &mut MapModule) -> Result<()> {
+    welcome_base(room)?;
+    text(
+        room,
+        "MnN2OptionalKettleText",
+        &[
+            "RANGER: A wake!",
+            "The water is back.",
+            "KETTLURK came up",
+            "by the twin falls.",
+            "It dives and rises",
+            "at the pool edge.",
+            "Follow the safe",
+            "path up the east",
+            "bank. WATERFALL",
+            "only by the falls.",
+            "You can leave it",
+            "in peace, too.",
+        ],
+    )?;
+    let keeper = "MnDevilsKettleRanger";
+    let actor = room
+        .objects
+        .iter_mut()
+        .find(|a| a.script == keeper)
+        .context("keeper")?;
+    actor.object_identifier = Some(keeper.into());
+    movement(room, "MnN2OptionalKettleMeet", &["DOWN", "DOWN", "DOWN"])?;
+    let mut rows = vec![
+        c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
+        c("iffalse", &[END]),
+        c("checkevent", &["EVENT_MN_KETTLURK_RELEASED"]),
+        c("iffalse", &[END]),
+        c("checkevent", &["EVENT_MN_DEVILS_KETTLE_CAUGHT"]),
+        c("iftrue", &[END]),
+        c("applymovement", &[keeper, "MnN2OptionalKettleMeet"]),
+    ];
+    rows.extend(speech("MnN2OptionalKettleText"));
+    rows.push(c("moveobject", &[keeper, "30", "25"]));
+    scene(room, "MnN2OptionalKettleEntry", KETTLE, rows)?;
+    coord(room, "MnN2OptionalKettleEntry", &[(30, 31), (31, 31)])?;
+    let animal = "MN_DEVILS_KETTLURK";
+    movement(room, "MnN2OptionalKettleRipple", &["LEFT", "RIGHT"])?;
+    text(
+        room,
+        "MnN2OptionalKettleWakeText",
+        &[
+            "A ripple spreads.",
+            "KETTLURK surfaces.",
+            "It watches from",
+            "the pool edge.",
+        ],
+    )?;
+    let mut reveal = vec![
+        c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
+        c("iffalse", &[END]),
+        c("checkevent", &["EVENT_MN_KETTLURK_RELEASED"]),
+        c("iffalse", &[END]),
+        c("checkevent", &["EVENT_MN_DEVILS_KETTLE_CAUGHT"]),
+        c("iftrue", &[END]),
+        c("applymovement", &[animal, "MnN2OptionalKettleRipple"]),
+    ];
+    reveal.extend(speech("MnN2OptionalKettleWakeText"));
+    scene(room, "MnN2OptionalKettleWake", WAKE, reveal)?;
+    coord(
+        room,
+        "MnN2OptionalKettleWake",
+        &[(19, 13), (20, 13), (21, 13)],
+    )
+}
+
+impl GameDataSet {
+    /// Optional cinematic arrivals only. None of these presentation flags are
+    /// consumed by the main storyline. Preserve original quest/capture flags.
+    pub fn materialize_cinematic_optional(
+        &mut self,
+        _files: &mut BTreeMap<String, Vec<u8>>,
+    ) -> Result<()> {
+        let flags = [
+            FAIR, CHASE, REUNION, MILLE, DETROIT, MOOR, FALLS, STILL, KETTLE, WAKE,
+        ];
+        if flags
+            .iter()
+            .all(|f| self.saved_story_event_constant_declares_flag(f))
+        {
+            return Ok(());
+        }
+        let mut next = self
+            .story_event_script_constants
+            .global
+            .iter()
+            .chain(self.story_event_script_constants.maps.values().flatten())
+            .filter(|(name, _)| name.starts_with("EVENT_"))
+            .map(|(_, v)| *v)
+            .max()
+            .context("event IDs")?;
+        for flag in flags {
+            ensure!(
+                !self.saved_story_event_constant_declares_flag(flag),
+                "duplicate optional event {flag}"
+            );
+            next = next.checked_add(1).context("optional event capacity")?;
+            ensure!(u16::try_from(next).is_ok(), "optional event capacity");
+            self.story_event_script_constants
+                .global
+                .insert(flag.into(), next);
+        }
+        for (name, author) in [
+            (
+                "MnStateFairgrounds",
+                fair as fn(&mut MapModule) -> Result<()>,
+            ),
+            ("MnMilleLacs", mille),
+            ("MnDetroitLakes", detroit),
+            ("MnMoorhead", moor),
+            ("MnInternationalFalls", falls),
+            ("MnInternationalFallsWeatherStation", weather),
+            ("MnR08C00R00", still_road),
+            ("MnStillrootGrove", still_grove),
+            ("MnDevilsKettle", kettle),
+        ] {
+            let mut room = self
+                .maps
+                .get(name)
+                .with_context(|| format!("optional scene {name}"))?
+                .clone();
+            author(&mut room).with_context(|| format!("author optional scene {name}"))?;
+            publish(self, room)?;
+        }
+        Ok(())
+    }
+}
