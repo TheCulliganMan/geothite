@@ -729,3 +729,71 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
     assert!(data.maps[FIELD].attributes.fishing_group.is_some());
     Ok(())
 }
+
+/// Real binary checkpoints from the retained 2601 native renderer, not newly
+/// serialized in the candidate. Exercise both RTC transitions and a re-save.
+#[test]
+#[ignore = "requires CRYSTAL_WINTER_REGION_CONTROLLER_PACK and NORTHSTAR_OLD2601_LAKE_DIR"]
+fn old2601_lake_checkpoints_resume_and_resave() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    use crystal_core::systems::{map_context::SpawnMemoryUpdate, time::{GameDate, TimeState}};
+    use crystal_core::world::{
+        collision::{permissions, sample_raw_collision},
+        map::TilePosition, movement::{MovementMode, StepOptions, StepOutcome},
+    };
+    let pack = PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("pack"));
+    let dir = PathBuf::from(std::env::var_os("NORTHSTAR_OLD2601_LAKE_DIR").expect("previous saves"));
+    let root = AssetRoot::new(pack.parent().expect("pack parent"));
+    let r = CrystalRuntime::from_loaded_compiled_pack(&root, read_loaded_verified_compiled_game_pack(pack)?)?;
+    let data=r.data();
+    let room=&data.maps["MnLeechLake"];
+    let tiles=data.tileset_collision(&room.attributes.tileset_name)?;
+    let raw=crystal_core::world::map::OverworldMapData::from_attributes("MnLeechLake",&room.attributes,room.blocks.clone());
+    let mut time=TimeState::default();
+    let warm=GameDate::new(2026,7,1);
+    let frozen=(1..=28).find_map(|day|{
+        let d=GameDate::new(2026,1,day);
+        time.update_server_datetime(d,12,0,0);
+        winter_water::snow_cover(&time).then_some(d)
+    }).expect("winter front");
+    for (label,mode,after,expected) in [("surfer",MovementMode::Surf,frozen,Phase::Open),("walker",MovementMode::Normal,warm,Phase::Frozen)] {
+        let mut files=std::fs::read_dir(&dir)?.filter_map(Result::ok).map(|p|p.path())
+            .filter(|p|p.file_name().and_then(|p|p.to_str()).is_some_and(|n|n.starts_with(&format!("seasonal-lake-{label}-")) && n.ends_with(".crystalsave")));
+        let path=files.next().expect("one written 2601 checkpoint");
+        assert!(files.next().is_none());
+        let original=std::fs::read(&path)?;
+        let mut prior=r.load_save(&path)?;
+        let (map,water,_,_)=prior.overworld.snapshot_identity().expect("old saved lake");
+        assert_eq!(map,"MnLeechLake");
+        let exit=[Direction::Up,Direction::Down,Direction::Left,Direction::Right].into_iter()
+            .find(|direction|sample_raw_collision(&raw,&tiles,water.moved(*direction)).is_some_and(|hit|hit.permission==permissions::FLOOR))
+            .expect("old saved water has a legal shore");
+        let land=water.moved(exit);
+        let (party,bag,badges,money,flags)=(prior.storage.party.clone(),prior.bag.clone(),prior.badges.clone(),prior.money,prior.flags.clone());
+        prior.time.update_server_datetime(after,12,0,0);
+        let mut continued=r.resume_overworld_session(&root,prior)?;
+        let (state,world)=continued.state_and_overworld_mut();
+        assert_eq!(world.player.tile,water);
+        assert_eq!(world.player.mode,mode);
+        assert_eq!(world.map.seasonal_water,expected);
+        world.player.facing=exit;
+        assert!(matches!(world.step_checked(exit,StepOptions::default())?,StepOutcome::Moved {to,..} if to==land));
+        assert_eq!(world.player.mode,MovementMode::Normal);
+        data.sync_seasonal_water(state,world)?;
+        data.commit_overworld_snapshot(state,world,SpawnMemoryUpdate::Preserve);
+        let out=dir.join(format!("fixed-{label}.crystalsave"));
+        r.save_game(&out,state.clone())?;
+        let again=r.load_save(&out)?;
+        assert_eq!(again.storage.party,party);
+        assert_eq!(again.bag,bag);
+        assert_eq!(again.badges,badges);
+        assert_eq!(again.money,money);
+        assert_eq!(again.flags,flags);
+        let resumed=r.resume_overworld_session(&root,again)?;
+        assert_eq!(resumed.overworld().player.tile,land);
+        assert_eq!(resumed.overworld().player.mode,MovementMode::Normal);
+        assert_eq!(std::fs::read(&path)?,original);
+    }
+    Ok(())
+}
+
