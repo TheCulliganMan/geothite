@@ -126,6 +126,7 @@ impl CrystalRuntime {
             if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
                 data.materialize_northern_towns()?;
                 data.materialize_fair_festival()?;
+                data.materialize_medical_device_district()?;
             }
         }
         let audio_manifest = if audio_compression.is_none()

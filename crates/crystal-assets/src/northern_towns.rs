@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 
 use super::street_homes::{blocks, resident, warp};
 use crate::authored_dialogue::{AuthoredDialoguePage, compile};
-use crate::timber_interiors::northern_towns::{DistrictRoom, ROOMS};
+use crate::timber_interiors::northern_towns::{DistrictRoom, MED_ROOMS, ROOMS};
 use crate::trainer_rematches::command as op;
 use crate::{GameDataSet, MapModule};
 
@@ -542,6 +542,115 @@ impl GameDataSet {
                 .insert(town.into(), city.attributes.clone());
             self.publish_street(city, rows)?;
         }
+        Ok(())
+    }
+}
+
+// Two new purpose-built facilities on pre-existing vacant parcels. Append
+// after the northern town rewards so all earlier saved event IDs survive.
+impl GameDataSet {
+    pub fn materialize_medical_device_district(&mut self) -> Result<()> {
+        let town = "MnMinneapolis";
+        let Some(mut city) = self.maps.get(town).cloned() else {
+            return Ok(());
+        };
+        if city.attributes.tileset_name != "mn_minneapolis_city"
+            || (city.attributes.width, city.attributes.height) != (40, 32)
+            || self.maps.contains_key(&MED_ROOMS[0].name)
+        {
+            return Ok(());
+        }
+        let constant = city
+            .attributes
+            .map_constant
+            .clone()
+            .context("city constant")?;
+        let tiles = &self.tilesets[&city.attributes.tileset_name].collision;
+        for (key, expected) in [
+            ("08", ["WALL"; 4]),
+            ("11", ["WALL"; 4]),
+            ("1a", ["WALL", "WALL", "WALL", "DOOR"]),
+            ("01", ["FLOOR"; 4]),
+        ] {
+            ensure!(
+                tiles.get(key).is_some_and(|c| c.as_slice() == expected),
+                "medical block {key}"
+            );
+        }
+        // Both parcels previously contained only solid decorative lawn/pines.
+        // No existing route changes; the short new north forecourt joins the
+        // river walk through its existing eastern passage.
+        for (x0, y0, w, h) in [(20, 46, 8, 6), (8, 54, 8, 4)] {
+            for y in y0..y0 + h {
+                for x in x0..x0 + w {
+                    let b = city.blocks[usize::from(y / 2) * 40 + usize::from(x / 2)];
+                    let k = format!("{b:02x}");
+                    ensure!(
+                        tiles.get(&k).is_some_and(|c| c.as_slice() == ["WALL"; 4])
+                            && !occupied(&city, x, y),
+                        "medical parcel changed ({x},{y})"
+                    );
+                }
+            }
+        }
+        // Open this isolated piece as a new two-wide paved forecourt.
+        for x in 10..14 {
+            cell(&mut city, x, 25, 0x01);
+        }
+        let constants = &mut self.story_event_script_constants;
+        let mut next = constants
+            .global
+            .iter()
+            .chain(constants.maps.values().flatten())
+            .filter(|(key, _)| key.starts_with("EVENT_"))
+            .filter_map(|(_, val)| u16::try_from(*val).ok())
+            .max()
+            .context("medical event floor")?;
+        for plan in MED_ROOMS.iter() {
+            ensure!(
+                !self.maps.contains_key(&plan.name)
+                    && !self.runtime_map_metadata.contains_key(&plan.constant),
+                "medical map exists"
+            );
+            let quest = plan.quest.as_ref().context("medical sample quest")?;
+            ensure!(
+                self.items.contains_key(&quest.item),
+                "missing {}",
+                quest.item
+            );
+            for flag in quest.flags.iter().chain(std::iter::once(&quest.claimed)) {
+                next = next.checked_add(1).context("medical event capacity")?;
+                ensure!(
+                    constants
+                        .global
+                        .insert(flag.clone(), i64::from(next))
+                        .is_none(),
+                    "occupied medical flag {flag}"
+                );
+            }
+        }
+        let mut rows: Vec<_> = city
+            .map_event_section_commands
+            .iter()
+            .map(|r| json!({"command":r.command,"args":r.args}))
+            .collect();
+        let index = rows
+            .iter()
+            .position(|r| r["command"] == "def_coord_events")
+            .context("Minneapolis warp section")?;
+        let start = city.events.warps.len() as u16;
+        let mut doors = Vec::new();
+        for (i, plan) in MED_ROOMS.iter().enumerate() {
+            building(&mut city, plan)?;
+            let [x, y] = plan.door;
+            cell(&mut city, x / 2, (y + 1) / 2, 0x01);
+            let sidewalk = start + i as u16 * 2 + 2;
+            doors.push(warp(x, y, &plan.constant, 3));
+            doors.push(warp(x, y + 1, &constant, sidewalk));
+            install_room(self, &city, plan, sidewalk)?;
+        }
+        rows.splice(index..index, doors);
+        self.publish_street(city, rows)?;
         Ok(())
     }
 }

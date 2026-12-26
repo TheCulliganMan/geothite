@@ -22,6 +22,7 @@ mod manor;
 mod mankato;
 mod marais;
 mod minneapolis;
+mod medtech;
 mod neighborhood_homes;
 mod roofs;
 mod scenery;
@@ -215,6 +216,8 @@ fn render(
             | HeadwatersPost
     ) {
         sprite.scenery(plot, street, morning);
+    } else if sprite.is_site("MN_MINNEAPOLIS_PULSE_LAB") || sprite.is_site("MN_MINNEAPOLIS_DEVICE_WORKS") {
+        sprite.medtech();
     } else if plot.kind == Manor {
         sprite.manor();
     } else if plot.kind == House

@@ -116,6 +116,9 @@ pub(super) fn facade_seed(target: &str) -> usize {
 
 fn purpose(target: &str) -> Kind {
     use Kind::*;
+    if target == "MN_MINNEAPOLIS_PULSE_LAB" || target == "MN_MINNEAPOLIS_DEVICE_WORKS" {
+        return Civic;
+    }
     if target == "MN_ST_CLOUD_DEPOT_DUPLEX" {
         return House;
     }
@@ -293,6 +296,8 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
         ("MnEly", (25, 13)) => (3, 8, 6),
         ("MnGrandMarais", (15, 27)) | ("MnR11C00R02", (51, 3)) => (1, 4, 10),
         ("MnMaraisCedarApproach", (30, 9)) => (8, 16, 8),
+        ("MnMinneapolis", (25, 49)) => (5, 8, 4),
+        ("MnMinneapolis", (11, 57)) => (3, 8, 4),
         ("MnMinneapolis", (25, 33)) => (3, 6, 6),
         ("MnDuluth", (75, 31) | (113, 35))
         | (
