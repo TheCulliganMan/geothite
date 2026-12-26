@@ -120,6 +120,7 @@ impl CrystalRuntime {
             data.materialize_western_towns()?;
             data.materialize_voyageurs_start()?;
             if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+                data.materialize_mille_lacs_continuity()?;
                 data.materialize_ice_broadcast(&mut runtime_files)?;
             }
             data.materialize_rescue_routes()?;
