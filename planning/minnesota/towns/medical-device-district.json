@@ -1,0 +1,324 @@
+[
+  {
+    "name": "MnMinneapolisPulseLab",
+    "constant": "MN_MINNEAPOLIS_PULSE_LAB",
+    "town": "MnMinneapolis",
+    "door": [
+      25,
+      49
+    ],
+    "frontage": 8,
+    "depth": 4,
+    "offset": 5,
+    "palette": "medPulse",
+    "floor": [
+      "medPulseFloor0",
+      "medPulseFloor1"
+    ],
+    "rows": [
+      "medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseTitleA medPulseTitleB medPulseTitleC medPulseTitleD medPulseTitleE medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB",
+      "medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB",
+      "medPulseL . medEcgA medEcgB medEcgC medEcgD . . . . medTesterA medTesterB medTesterC medTesterD . . . medPulseR",
+      "medPulseL . medEcgE medEcgF medEcgG medEcgH . . . . medTesterE medTesterF medTesterG medTesterH . . . medPulseR",
+      "medPulseL . . . . . . . . . . . . . . . . medPulseR",
+      "medPulseL . . . . . . . . . . . . . . . . medPulseR",
+      "medPulseL . . . . . medCotA medCotB medCotC medCotD . . . . . . . medPulseR",
+      "medPulseL . . . . . medCotE medCotF medCotG medCotH . . . . . . . medPulseR",
+      "medPulseL . medScopeA medScopeB . . . . . . . . medModelA medModelB . . . medPulseR",
+      "medPulseL . medScopeC medScopeD . . . . . . . . medModelC medModelD . . . medPulseR",
+      "medPulseL . . . . . . . . . . . . . . . . medPulseR",
+      "medPulseL . . . . . . . . . . . . . . . . medPulseR",
+      "medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF . . medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF",
+      "medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF .lakeEntryA .lakeEntryB medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_SCIENTIST",
+        "at": [
+          8,
+          5
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "I am an engineer.",
+            "We design pulse"
+          ],
+          [
+            "monitors for",
+            "Pokemon Centers."
+          ],
+          [
+            "Read both test",
+            "stations, please."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_PIPULSE",
+        "at": [
+          3,
+          5
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "PIPULSE: Pip!",
+            "It holds up its"
+          ],
+          [
+            "palms. A steady",
+            "pulse flickers."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_LASS",
+        "at": [
+          14,
+          10
+        ],
+        "facing": "LEFT",
+        "pages": [
+          [
+            "I draw the cases.",
+            "No rough edges!"
+          ],
+          [
+            "PIPULSE keeps our",
+            "test cycles even."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          4,
+          3
+        ],
+        "pages": [
+          [
+            "PULSE MONITOR",
+            "Training display."
+          ],
+          [
+            "The test trace",
+            "repeats evenly."
+          ],
+          [
+            "PIPULSE helps us",
+            "check that trace."
+          ]
+        ]
+      },
+      {
+        "at": [
+          11,
+          3
+        ],
+        "pages": [
+          [
+            "BENCH TEST",
+            "Not for patients."
+          ],
+          [
+            "A simulated beat",
+            "goes in. We check"
+          ],
+          [
+            "the alarm when",
+            "the signal stops."
+          ]
+        ]
+      }
+    ],
+    "quest": {
+      "flags": [
+        "EVENT_MN_MED_PULSE_TRACE",
+        "EVENT_MN_MED_PULSE_ALARM"
+      ],
+      "claimed": "EVENT_MN_MED_PULSE_REWARD",
+      "item": "SCOPE_LENS",
+      "count": 1,
+      "complete": [
+        [
+          "Both checks pass!",
+          "Thanks for helping"
+        ],
+        [
+          "A SCOPE LENS for",
+          "your road bag."
+        ]
+      ],
+      "again": [
+        [
+          "The new monitors",
+          "ship next week."
+        ]
+      ]
+    },
+    "shop": null
+  },
+  {
+    "name": "MnMinneapolisDeviceWorks",
+    "constant": "MN_MINNEAPOLIS_DEVICE_WORKS",
+    "town": "MnMinneapolis",
+    "door": [
+      11,
+      57
+    ],
+    "frontage": 8,
+    "depth": 4,
+    "offset": 3,
+    "palette": "medFab",
+    "floor": [
+      "medFabFloor0",
+      "medFabFloor1"
+    ],
+    "rows": [
+      "medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabTitleA medFabTitleB medFabTitleC medFabTitleD medFabTitleE medFabTitleF medFabB medFabB medFabB medFabB medFabB medFabB medFabB",
+      "medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB medFabB",
+      "medFabL . medFabUnitA medFabUnitB medFabUnitC medFabUnitD . . medConveyorA medConveyorB medConveyorC medConveyorD medFabUnitA medFabUnitB medFabUnitC medFabUnitD . . . medFabR",
+      "medFabL . medFabUnitE medFabUnitF medFabUnitG medFabUnitH . . medConveyorE medConveyorF medConveyorG medConveyorH medFabUnitE medFabUnitF medFabUnitG medFabUnitH . . . medFabR",
+      "medFabL . . . . . . . . . . . . . . . . . . medFabR",
+      "medFabL . . . . . . . . . . . . . . . . . . medFabR",
+      "medFabL . . . . . . . medPackA medPackB medPackC medPackD . . . . . . . medFabR",
+      "medFabL . . . . . . . medPackE medPackF medPackG medPackH . . . . . . . medFabR",
+      "medFabL . medCoilsA medCoilsB . . . . . . . . . . . . medScannerA medScannerB . medFabR",
+      "medFabL . medCoilsC medCoilsD . . . . . . . . . . . . medScannerC medScannerD . medFabR",
+      "medFabL . medConveyorA medConveyorB medConveyorC medConveyorD . . . . . . . . . . . . . medFabR",
+      "medFabL . medConveyorE medConveyorF medConveyorG medConveyorH . . . . . . . . . . . . . medFabR",
+      "medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF . . medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF",
+      "medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF .lakeEntryA .lakeEntryB medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_SCIENTIST",
+        "at": [
+          9,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "I am the quality",
+            "lead. We assemble"
+          ],
+          [
+            "sealed cases for",
+            "pulse monitors."
+          ],
+          [
+            "Check the two",
+            "sample stations."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_VALORYTHM",
+        "at": [
+          7,
+          6
+        ],
+        "facing": "RIGHT",
+        "pages": [
+          [
+            "VALORYTHM!",
+            "Its arms move in"
+          ],
+          [
+            "time with a",
+            "soft ticking beat."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_SUPER_NERD",
+        "at": [
+          15,
+          6
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "I inspect parts",
+            "before packing."
+          ],
+          [
+            "VALORYTHM braces",
+            "the test fixture"
+          ],
+          [
+            "while I check",
+            "the timing."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          4,
+          3
+        ],
+        "pages": [
+          [
+            "ENCLOSURE CHECK",
+            "Sample unit."
+          ],
+          [
+            "The case is shut.",
+            "No loose parts."
+          ]
+        ]
+      },
+      {
+        "at": [
+          10,
+          7
+        ],
+        "pages": [
+          [
+            "TRACE LABELS",
+            "Sample packs."
+          ],
+          [
+            "Every test unit",
+            "has a lot number."
+          ],
+          [
+            "A scanner matches",
+            "it to the record."
+          ]
+        ]
+      }
+    ],
+    "quest": {
+      "flags": [
+        "EVENT_MN_MED_FAB_CASE",
+        "EVENT_MN_MED_FAB_LABEL"
+      ],
+      "claimed": "EVENT_MN_MED_FAB_REWARD",
+      "item": "METAL_COAT",
+      "count": 1,
+      "complete": [
+        [
+          "Both samples",
+          "are accounted for"
+        ],
+        [
+          "Here! A spare",
+          "METAL COAT."
+        ]
+      ],
+      "again": [
+        [
+          "Thanks again.",
+          "Keep it shiny."
+        ]
+      ]
+    },
+    "shop": null
+  }
+]
