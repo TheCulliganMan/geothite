@@ -57,7 +57,7 @@ pub fn focus(stem: &str) -> Option<[usize; 4]> {
         "mn_var_bird_keeper_cedar" | "mn_var_bird_keeper_ochre" => 29,
         "mn_var_botanist" => 28,
         "mn_var_bug_catcher_cedar" | "mn_var_bug_catcher_ochre" => 24,
-        "mn_var_camp_cook" => 28,
+        "mn_var_camp_cook" => 30,
         "mn_var_camper_cedar" | "mn_var_camper_ochre" => 24,
         "mn_var_canoe_guide" => 27,
         "mn_var_cooltrainer_f_cedar"
@@ -114,6 +114,7 @@ pub fn mouth(stem: &str) -> Option<[usize; 4]> {
             Some([25, 18, 5, 2])
         }
         "mn_portrait_swimmer_f" => Some([23, 16, 5, 2]),
+        "mn_var_camp_cook" => Some([28, 19, 5, 1]),
         "mn_portrait_cooltrainer_m"
         | "mn_var_cooltrainer_m_cedar"
         | "mn_var_cooltrainer_m_lake"

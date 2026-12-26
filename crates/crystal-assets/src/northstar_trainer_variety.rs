@@ -324,6 +324,13 @@ impl GameDataSet {
             if let Some(selected) = wardrobe
                 .iter()
                 .find(|w| w.visual_only.is_none() && w.id.eq_ignore_ascii_case(class))
+                .or_else(|| {
+                    // The original Camp Cook class remains valid in legacy map
+                    // scripts and saves; only share its final color art bank.
+                    (class == "MN_CAMP_COOK")
+                        .then(|| art.get("mn_var_camp_cook").copied())
+                        .flatten()
+                })
             {
                 used.insert(selected.id.as_str());
                 bindings.insert(
