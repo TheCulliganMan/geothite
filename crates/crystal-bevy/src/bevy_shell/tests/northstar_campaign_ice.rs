@@ -311,6 +311,16 @@ pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         "MnMinneapolisDispatcherHouse",
         home_arrival,
     );
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_JO_SEARCH_STARTED")
+        && event(&c, "EVENT_MN_N2_JO_MET")
+    {
+        super::super::northstar_ice_lair::page(&mut c, "MnN2SouthJoPromiseText");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
+    }
     indoor_walk(&mut c, &r, (6, 4));
     press(&mut c, GameButton::Up);
     press(&mut c, GameButton::A);

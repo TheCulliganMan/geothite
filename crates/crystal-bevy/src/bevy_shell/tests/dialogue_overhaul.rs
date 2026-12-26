@@ -403,6 +403,14 @@ pub(super) fn delivery(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShell
     travel(&mut c, GameButton::Down, "MnWinona", (7, 8));
     indoor_walk(&mut c, &r, (4, 18));
     travel(&mut c, GameButton::Left, "MnR01C00R00", (63, 24));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_IVY_REPORT_SENT")
+    {
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_JOSIE_MET"));
+    }
     super::rochester::trail(&mut c, &r, (0, 24));
     travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
     indoor_walk(&mut c, &r, (15, 8));
@@ -412,6 +420,22 @@ pub(super) fn delivery(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShell
         "MnRochesterPokecenter1F",
         super::rochester_earned::clinic_arrival(&r),
     );
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_IVY_REPORT_SENT")
+    {
+        super::northstar_ice_lair::page(&mut c, "MnRCDeliveryText");
+        assert!(!event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthIvyReportText");
+        assert!(!event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
+        assert!(event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
+        assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+        continue_in_place(&mut c, &root, &r, "cinematic-ivy-report");
+        return (root, r, c);
+    }
     indoor_walk(&mut c, &r, (3, 3));
     press(&mut c, GameButton::Left);
     press(&mut c, GameButton::A);

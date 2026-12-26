@@ -170,6 +170,17 @@ fn depart(
         if try_crossing(&mut c, &r, (55, 18)) {
             let arrival = st_paul_arrival(&r);
             travel(&mut c, GameButton::Right, "MnStPaul", (0, arrival.1));
+            if r.data()
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_N2_MINA_MET")
+                && event(&c, "EVENT_MN_N2_JO_MET")
+                && !event(&c, "EVENT_MN_N2_MINA_MET")
+            {
+                super::super::northstar_ice_lair::page(&mut c, "MnN2SouthMinaTipText");
+                finish(&mut c);
+                assert!(event(&c, "EVENT_MN_N2_MINA_MET"));
+            }
             travel(&mut c, GameButton::Right, "MnStPaul", arrival);
             break;
         }
