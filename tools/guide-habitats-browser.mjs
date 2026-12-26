@@ -49,8 +49,8 @@ try {
       const params=new URLSearchParams({map:view.id,weather,time,actors:'off',pins:'off'});
       if(tile){params.set('x',tile.x+.5);params.set('y',tile.y+.5);params.set('z','1.5');}
       await page.goto(new URL('/#maps?'+params,base).href,{waitUntil:'domcontentloaded'});
-      const art=guide.locator('#scene:not([hidden]) #art');
       const expected=view[weather==='snow'&&view.snowPreview?'snow-'+time:time];
+      const art=guide.locator('#scene:not([hidden]) #art[src^="'+expected.file+'"]');
       await art.waitFor();
       assert.deepEqual(await art.evaluate(img=>[img.naturalWidth,img.naturalHeight]),
         [view.width*manifest.capture.tilePixels,view.height*manifest.capture.tilePixels]);
