@@ -1268,3 +1268,13 @@ fn public_rooms_actual_exhibit_and_resident() -> Result<()> {
     }
     Ok(())
 }
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_MANOR_REVIEW_DIR"]
+fn duluth_manor_native_room_review() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let out=PathBuf::from(env::var("NORTHSTAR_MANOR_REVIEW_DIR")?);
+    review_views(&root,&runtime,&out,&[
+        "room-mnduluthmanorhall","room-mnduluthmanorgallery","room-mnduluthmanorattic"
+    ])?;
+    Ok(())
+}

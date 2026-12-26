@@ -1,5 +1,5 @@
 //! Signal drill aboard the North Bell and the captain's wind-up boat.
-//! These use only normal field scripts, with no entry callback or battle.
+//! The mansion announces its quest on arrival and persists each chapter.
 use std::collections::BTreeMap;
 
 use crate::trainer_rematches::command as c;
@@ -11,11 +11,15 @@ const COAT: &str = "EVENT_MN_DULUTH_SIGNAL_COAT";
 const GLOVE: &str = "EVENT_MN_DULUTH_NELL_MITTEN";
 const KEY: &str = "EVENT_MN_DULUTH_NELL_KEY";
 const TAG: &str = "EVENT_MN_DULUTH_NELL_TAG";
+const INTRO: &str = "EVENT_MN_DULUTH_NELL_INTRO";
+const GALLERY: &str = "EVENT_MN_DULUTH_NELL_GALLERY";
+const ATTIC: &str = "EVENT_MN_DULUTH_NELL_ATTIC";
+const RESOLVED: &str = "EVENT_MN_DULUTH_NELL_REUNITED";
 
 pub(super) fn install(scripts: &mut BTreeMap<String, Value>) {
     for r in super::ROOMS {
         for &(_, _, _, id) in r.people {
-            if id != "MnManorKeeper" {
+            if !matches!(id, "MnManorKeeper" | "MnManorAtticSpirit") {
                 scripts.insert(
                     id.into(),
                     json!([c("jumptextfaceplayer", &[&format!("{id}Text")])]),
@@ -87,11 +91,67 @@ pub(super) fn install(scripts: &mut BTreeMap<String, Value>) {
         ]),
     );
 
-    // Either clue can be found first. The toy points toward the missing one.
+    // Automatic, short arrival scenes put the objective on screen even
+    // if the player does not talk to the keeper. No essential hidden notes.
+    for (script, flag, text) in [
+        ("MnManorArrival", INTRO, "MnManorArrivalText"),
+        (
+            "MnManorGalleryArrival",
+            GALLERY,
+            "MnManorGalleryArrivalText",
+        ),
+        ("MnManorAtticArrival", ATTIC, "MnManorAtticArrivalText"),
+    ] {
+        scripts.insert(
+            script.into(),
+            json!([
+                c("checkevent", &[TAG]),
+                c("iftrue", &["MnManorEnd"]),
+                c("checkevent", &[RESOLVED]),
+                c("iftrue", &["MnManorEnd"]),
+                c("checkevent", &[flag]),
+                c("iftrue", &["MnManorEnd"]),
+                c("opentext", &[]),
+                c("writetext", &[text]),
+                c("waitbutton", &[]),
+                c("closetext", &[]),
+                c("setevent", &[flag]),
+                c("end", &[]),
+            ]),
+        );
+    }
+    scripts.insert("MnManorEnd".into(), json!([c("end", &[])]));
+    for (callback, actor) in [
+        ("MnManorHallObjects", "MnManorHallSpirit"),
+        ("MnManorGalleryObjects", "MnManorGallerySpirit"),
+        ("MnManorAtticObjects", "MnManorAtticSpirit"),
+    ] {
+        let hide = format!("{callback}Hide");
+        let mut show = vec![
+            c("checkevent", &[TAG]),
+            c("iftrue", &[&hide]),
+            c("checkevent", &[RESOLVED]),
+            c("iftrue", &[&hide]),
+            c("appear", &[actor]),
+        ];
+        let mut vanish = vec![c("disappear", &[actor])];
+        if callback == "MnManorAtticObjects" {
+            show.push(c("appear", &["MnManorBoatSpirit"]));
+            vanish.push(c("disappear", &["MnManorBoatSpirit"]));
+        }
+        show.push(c("endcallback", &[]));
+        vanish.push(c("endcallback", &[]));
+        scripts.insert(callback.into(), Value::Array(show));
+        scripts.insert(hide, Value::Array(vanish));
+    }
+
+    // Two keepsakes, both explicitly named by the keeper and the apparitions.
     scripts.insert(
         "MnManorKeeper".into(),
         json!([
             c("checkevent", &[TAG]),
+            c("iftrue", &["MnManorAfter"]),
+            c("checkevent", &[RESOLVED]),
             c("iftrue", &["MnManorAfter"]),
             c("jumptextfaceplayer", &["MnManorKeeperText"])
         ]),
@@ -123,10 +183,45 @@ pub(super) fn install(scripts: &mut BTreeMap<String, Value>) {
         json!([
             c("checkevent", &[TAG]),
             c("iftrue", &["MnManorQuiet"]),
+            c("checkevent", &[RESOLVED]),
+            c("iftrue", &["MnManorClaim"]),
             c("checkevent", &[GLOVE]),
             c("iffalse", &["MnManorCold"]),
             c("checkevent", &[KEY]),
             c("iffalse", &["MnManorWind"]),
+            c("opentext", &[]),
+            c("writetext", &["MnManorFinaleText"]),
+            c("waitbutton", &[]),
+            c("closetext", &[]),
+            // The attic apparition actually joins its companion at the boat.
+            // The reward is a separate, retryable receipt.
+            c(
+                "applymovement",
+                &["MnManorAtticSpirit", "MnManorSpiritApproach"]
+            ),
+            c("disappear", &["MnManorAtticSpirit"]),
+            c("disappear", &["MnManorBoatSpirit"]),
+            c("setevent", &[RESOLVED]),
+            c("sjump", &["MnManorClaim"])
+        ]),
+    );
+    scripts.insert(
+        "MnManorSpiritApproach".into(),
+        json!([c("step", &["LEFT"]), c("step_end", &[])]),
+    );
+    scripts.insert(
+        "MnManorAtticSpirit".into(),
+        json!([
+            c("checkevent", &[GLOVE]),
+            c("iffalse", &["MnManorCold"]),
+            c("checkevent", &[KEY]),
+            c("iffalse", &["MnManorWind"]),
+            c("jumptextfaceplayer", &["MnManorAtticSpiritText"])
+        ]),
+    );
+    scripts.insert(
+        "MnManorClaim".into(),
+        json!([
             c("giveitem", &["SPELL_TAG", "1"]),
             c("iffalse", &["MnManorFull"]),
             c("setevent", &[TAG]),

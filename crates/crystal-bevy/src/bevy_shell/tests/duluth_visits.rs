@@ -1,4 +1,6 @@
 //! Two isolated visits from the public street, with no campaign or saved player.
+use crystal_core::input::GameButton;
+use crystal_core::models::Dv;
 use crystal_core::models::bag::ITEM_POCKET_CAPACITY;
 use crystal_core::models::item::{ITEM_POCKET_ITEM, is_mail_item_id};
 use crystal_core::state::OverworldMemory;
@@ -120,23 +122,174 @@ fn duluth_visits() {
     cross(&mut c, &r, (8, 11), "MnDuluthOreDeck", (18, 7));
     cross(&mut c, &r, (5, 13), "MnDuluth", (33, 86));
     walk(&mut c, &r, (20, 86));
+}
+
+fn event(c: &VisibleShellController, name: &str) -> bool {
+    c.shell
+        .shell
+        .session()
+        .state()
+        .flags
+        .is_event_flag_set(name)
+        .expect("event flag")
+}
+fn settle(c: &mut VisibleShellController, required: Option<&str>) {
+    let mut seen = String::new();
+    for _ in 0..160 {
+        let s = c.snapshot().expect("native arrival");
+        if let Some(t) = s.ui.text {
+            seen.push_str(&t.label);
+            seen.push_str(&t.asm_text.unwrap_or_default());
+        }
+        if !s.ui.text_window_open && !c.has_pending_script_work() {
+            c.wait_frames(16).expect("release arrival input");
+            if let Some(needle) = required {
+                assert!(seen.contains(needle), "arrival expected {needle}: {seen}");
+            }
+            return;
+        }
+        c.press(GameButton::A).expect("advance native scene");
+        c.wait_frames(16).expect("arrival response");
+        assert_eq!(c.shell.last_error, None);
+    }
+    panic!("arrival script did not finish");
+}
+
+fn test_party(r: &CrystalRuntime, c: &mut VisibleShellController, repel: bool) {
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(
+        state.storage.party.add_pokemon(
+            r.data()
+                .create_pokemon("KINDLIT", 52, Dv::default())
+                .expect("local ordinary partner")
+        )
+    );
+    state.sync_party_from_storage();
+    if repel {
+        state.active_repel_item = Some("MAX_REPEL".into());
+        state.repel_steps_remaining = 250;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+}
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn duluth_manor_aligned_stairs_story_and_retry() {
+    let (root, r) = badge_trails::load();
     let mut c = fixture_at_tile(&root, &r, "MnDuluth", (84, 34));
-    cross(&mut c, &r, (83, 29), "MnDuluthManorHall", (8, 13));
-    read(&mut c, &r, (8, 3), "MnManorOrganText");
-    cross(&mut c, &r, (14, 2), "MnDuluthManorGallery", (12, 10));
-    read(&mut c, &r, (6, 3), "MnManorPortraitText");
-    read(&mut c, &r, (9, 7), "MnManorModelText");
-    cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (4, 8));
+    test_party(&r, &mut c, true);
+    walk(&mut c, &r, (83, 29));
+    assert_eq!(
+        c.snapshot().unwrap().overworld.map_name,
+        "MnDuluthManorHall"
+    );
+    println!("Mansion exterior landing {:?}", at(&c));
+    assert!(matches!(at(&c), (10, 18) | (10, 19)));
+    settle(&mut c, Some("MnManorArrivalText"));
+    assert!(event(&c, "EVENT_MN_DULUTH_NELL_INTRO"));
+    read(&mut c, &r, (6, 3), "MnManorOrganText");
+    assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN"));
+    cross(&mut c, &r, (20, 2), "MnDuluthManorGallery", (20, 3));
+    settle(&mut c, Some("MnManorGalleryArrivalText"));
+    // The actual model and portrait are visible in the gallery, not remote notes.
+    read(&mut c, &r, (11, 3), "MnManorPortraitText");
+    read(&mut c, &r, (19, 7), "MnManorModelText");
+    assert!(event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
+    cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
+    settle(&mut c, Some("MnManorAtticArrivalText"));
+    super::super::winona::continue_in_place(&mut c, &root, &r, "manor-attic");
+    assert_eq!(at(&c), (2, 3));
+    assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN") && event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
+    // Deliberately fill the Pack: the spirits depart exactly once, while
+    // the Spell Tag can remain at the boat for a later visit.
     prize(
         &mut c,
         &r,
-        (6, 5),
+        (12, 9),
         "SPELL_TAG",
         "MnManor",
         "MnManorQuietText",
     );
-    cross(&mut c, &r, (4, 9), "MnDuluthManorGallery", (2, 3));
-    cross(&mut c, &r, (12, 11), "MnDuluthManorHall", (14, 3));
-    cross(&mut c, &r, (8, 13), "MnDuluth", (83, 30));
+    assert!(event(&c, "EVENT_MN_DULUTH_NELL_REUNITED") && event(&c, "EVENT_MN_DULUTH_NELL_TAG"));
+    cross(&mut c, &r, (2, 2), "MnDuluthManorGallery", (2, 3));
+    settle(&mut c, None);
+    cross(&mut c, &r, (20, 2), "MnDuluthManorHall", (20, 3));
+    settle(&mut c, None);
+    super::super::winona::continue_in_place(&mut c, &root, &r, "manor-hall-return");
+    assert_eq!(at(&c), (20, 3));
+    walk(&mut c, &r, (10, 16));
+    assert!(talk(&mut c, (9, 16)).contains("MnManorAfterText"));
+    cross(&mut c, &r, (10, 19), "MnDuluth", (83, 30));
     walk(&mut c, &r, (84, 34));
+    assert!(event(&c, "EVENT_MN_DULUTH_NELL_REUNITED"));
+}
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn duluth_manor_native_ghost_encounters_and_continue_repair() {
+    let (root, r) = badge_trails::load();
+    for (name, p, q) in [
+        ("MnDuluthManorHall", (4, 12), (5, 12)),
+        ("MnDuluthManorGallery", (4, 12), (5, 12)),
+        ("MnDuluthManorAttic", (4, 10), (5, 10)),
+    ] {
+        let mut c = fixture_at_tile(&root, &r, name, p);
+        settle(&mut c, None);
+        test_party(&r, &mut c, false);
+        let encounter = r
+            .data()
+            .wild_encounters_for_map(name)
+            .expect("haunting habitat");
+        assert!(encounter.zone_at(p.0, p.1).is_some());
+        assert!(encounter.zone_at(q.0, q.1).is_some());
+        assert!(encounter.zone_at(12, 18).is_none());
+        let mut found = false;
+        for i in 0..512 {
+            let button = if i % 2 == 0 {
+                GameButton::Right
+            } else {
+                GameButton::Left
+            };
+            c.press(button).expect("native step");
+            c.wait_frames(16).expect("native room movement");
+            let snap = c.snapshot().expect("encounter");
+            if let Some(b) = snap.battle {
+                let mon = &b.enemy_pokemon.species;
+                assert!(
+                    mon.type1 == "GHOST" || mon.type2 == "GHOST",
+                    "ordinary Ghost encounter required: {}",
+                    mon.id
+                );
+                println!("{name}: native {} level {}", mon.id, b.enemy_pokemon.level);
+                found = true;
+                break;
+            }
+            assert!(at(&c) == p || at(&c) == q);
+            assert_eq!(c.shell.last_error, None);
+        }
+        assert!(found, "no actual Ghost battle in {name}");
+    }
+    // Simulate an old save standing on old walkable coordinates that now
+    // contain furniture. Only that player address and stale keeper slot
+    // may change; do not award the story or mutate party or bag.
+    let mut c = fixture_at_tile(&root, &r, "MnDuluthManorHall", (10, 16));
+    settle(&mut c, None);
+    let mut state = c.shell.shell.session().state().clone();
+    state
+        .flags
+        .set_event_flag("EVENT_MN_DULUTH_NELL_MITTEN", true)
+        .unwrap();
+    let OverworldMemory::Active { tile, .. } = &mut state.overworld else {
+        panic!("local save")
+    };
+    *tile = TilePosition::new(4, 4);
+    let old_bag = state.bag.clone();
+    let flags = state.flags.clone();
+    r.data().restore_town_neighbors(&mut state);
+    assert_eq!(
+        state.overworld.snapshot_identity().unwrap().1,
+        TilePosition::new(10, 18)
+    );
+    assert_eq!(state.bag, old_bag);
+    assert_eq!(state.flags, flags);
 }

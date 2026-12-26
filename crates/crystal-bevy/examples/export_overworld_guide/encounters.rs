@@ -522,3 +522,53 @@ pub(super) fn export(
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn mansion_clickable_ghost_habitats() -> Result<()> {
+    use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+    use crystal_runtime::CrystalRuntime;
+    let path=std::path::PathBuf::from(std::env::var("MN_BADGE_TRAILS_PACK")?);
+    let root=AssetRoot::new(path.parent().context("pack parent")?);
+    let runtime=CrystalRuntime::from_loaded_compiled_pack(
+        &root,read_loaded_verified_compiled_game_pack(&path)?,
+    )?;
+    let data=runtime.data();
+    let dates=[
+        ("green".to_owned(),GameDate{year:2026,month:7,day:2}),
+        ("snow".to_owned(),GameDate{year:2026,month:12,day:2}),
+    ];
+    for (name,(x,y)) in [
+        ("MnDuluthManorHall",(4usize,12usize)),
+        ("MnDuluthManorGallery",(4,12)),
+        ("MnDuluthManorAttic",(4,10)),
+    ] {
+        let result=room(data,name,&dates,&BTreeMap::new())?;
+        ensure!(result["width"]==26 && result["height"]==20, "native Guide habitat grid");
+        let rows=result["rows"].as_array().context("clickable rows")?;
+        ensure!(rows.len()==20 && rows.iter().all(|row|row.as_str().is_some_and(|s|s.len()==52)));
+        let group_at=|x:usize,y:usize| -> Result<usize>{
+            Ok(usize::from_str_radix(&rows[y].as_str().context("row")?[x*2..x*2+2],16)?)
+        };
+        ensure!(group_at(12,18)?==0,"safe main corridor must have no encounters");
+        let index=group_at(x,y)?;
+        ensure!(index>0, "actual walkable haunted tile must be clickable");
+        let group=&result["groups"][index];
+        let methods=group["methods"].as_array().context("methods")?;
+        let mut times=std::collections::BTreeSet::new();
+        for method in methods {
+            times.insert(method["time"].as_str().context("time")?);
+            ensure!(method["chance"].as_u64().is_some_and(|n|n>0));
+            let entries=method["entries"].as_array().context("entries")?;
+            ensure!(entries.iter().map(|e|e["weight"].as_u64().unwrap_or(0)).sum::<u64>()==100);
+            for e in entries {
+                let mon=&data.pokemon[e["species"].as_str().context("species")?];
+                ensure!(mon.type1=="GHOST"||mon.type2=="GHOST");
+            }
+        }
+        ensure!(times==std::collections::BTreeSet::from(["morning","day","night"]));
+        println!("{name} clickable ({x},{y}), {}, {} methods",group["label"],methods.len());
+    }
+    Ok(())
+}

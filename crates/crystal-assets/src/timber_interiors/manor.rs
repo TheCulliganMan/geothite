@@ -1,9 +1,7 @@
-//! Three floors of the Duluth manor. The paired south carpets are the
-//! way back down. A single open tread (house 0x25, northwest quadrant)
-//! marks the next flight, with a clear landing immediately to its south.
-
+//! Three connected floors of Captain Nell's mansion. Each flight occupies
+//! the same x/y shaft on adjacent storeys; the stair landings use native
+//! house collision and each furniture/wall bay is solid.
 pub(crate) use super::st_cloud::Plan;
-
 pub(crate) fn plan(name: &str) -> Option<Plan> {
     Some(match name {
         "MnDuluthManorHall" => HALL,
@@ -13,98 +11,125 @@ pub(crate) fn plan(name: &str) -> Option<Plan> {
     })
 }
 
-// The runner ends under the organ manuals. Keep its full width clear,
-// including the approach from the keeper's register on the west side.
 const HALL: Plan = Plan {
     bank: "house",
-    width: 9,
-    exit: (8, 13),
+    width: 13,
+    exit: (10, 19),
     blocks: &[
-        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, // cornice
-        0x06, 0x0a, 0x0f, 0x0a, 0x0a, 0x0a, 0x0f, 0x25, 0x07, // organ, gallery stairs
-        0x06, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x07, // transept
-        0x06, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x07, // candelabra
-        0x06, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0f, 0x07, // register
-        0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, // entry alcoves
-        0x06, 0x0f, 0x0f, 0x0f, 0x0b, 0x0f, 0x0f, 0x0f, 0x07, // front door
+        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f,
+        0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0f, 0x25, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f,
+        0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0a, 0x0f, 0x0f,
+        0x0f, 0x0f, 0x0f, 0x0a, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+        0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0f,
+        0x0f, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0f,
+        0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x0f, 0x0a, 0x0a, 0x0f, 0x0a, 0x0a,
+        0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a,
+        0x0a, 0x0a, 0x0b, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a,
     ],
     palette: "manorWine",
     floor: ["mhWood", "mhJoin"],
     drawing: &[
-        "mhCornice mhRaven shoreClockA shoreClockB mhLustreA mhLustreB mhPipeA mhPipeB mhPipeC mhPipeD mhPipeE mhPipeF mhLustreA mhLustreB mhStairTop mhCornice mhPaneA mhPaneB",
-        "mhPillar mhSkirt shoreClockC shoreClockD mhLustreC mhLustreD mhPipeG mhPipeH mhPipeI mhPipeJ mhPipeK mhPipeL mhLustreC mhLustreD mhStairMid mhLamp mhPaneC mhPaneD",
-        "mhPost mhShade shoreClockE shoreClockF mhShade mhShade mhPipeM mhPipeN mhPipeO mhPipeP mhPipeQ mhPipeR mhShade mhShade mhUp mhShade mhShade mhPost",
-        "mhPillar . shoreClockG shoreClockH . . mhPipeS mhPipeT mhPipeU mhPipeV mhPipeW mhPipeX . . mhLanding . . mhPillar",
-        "mhLamp . mhShade mhShade . . mhShade mhRunA mhRunB mhRunC mhRunD mhShade . . . . . mhLamp",
-        "mhSkirt . . . . . . mhRunE mhRunF mhRunG mhRunH . . . . . . mhSkirt",
-        "mhPost . mhCandleA mhCandleB . . . mhRunI mhRunJ mhRunK mhRunL . . . mhCandleA mhCandleB . mhPost",
-        "mhPillar . mhCandleC mhCandleD . . . mhRunE mhRunF mhRunG mhRunH . . . mhCandleC mhCandleD . mhPillar",
-        "mhRaven . mhShade mhShade readingLamp readingBundle . mhRunI mhRunJ mhRunK mhRunL . dlSetteeA dlSetteeB mhShade mhShade . mhPillar",
-        "mhSkirt . . . readingLedgerL readingLedgerR . mhMedalA mhMedalB mhMedalC mhMedalD . dlCabinetA dlCabinetB . . . mhSkirt",
-        "mhPillar mhLamp . . mhShade mhShade . mhMedalE mhMedalF mhMedalG mhMedalH . mhShade mhShade . . mhLamp mhPillar",
-        "mhSkirt travelChest . . . . . mhRunI mhRunJ mhRunK mhRunL . . . . . walnutDrawers mhSkirt",
-        "mhPost mhShade . . . . . mhRunM mhRunN mhRunO mhRunP . . . . . mhShade mhPost",
-        "mhCornerL mhLip mhLip mhLip mhLip mhLip mhLip mhLip cranberryExitL cranberryExitR mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhCornerR",
+        "mhCornice mhCornice mhPaneA mhPaneB mhPipeA mhPipeB mhPipeC mhPipeD mhPipeE mhPipeF mhLustreA mhLustreB mhLustreA mhLustreB mhPaneA mhPaneB shoreClockA shoreClockB mhCornice mhCornice mhStairTop mhPillar mhPaneA mhPaneB mhCornice mhCornice",
+        "mhWallHead mhWallHead mhPaneC mhPaneD mhPipeG mhPipeH mhPipeI mhPipeJ mhPipeK mhPipeL mhLustreC mhLustreD mhLustreC mhLustreD mhPaneC mhPaneD shoreClockC shoreClockD mhWallHead mhWallHead mhStairMid mhFloor2F mhPaneC mhPaneD mhWallHead mhWallHead",
+        "mhPillar mhWallPanel . . mhPipeM mhPipeN mhPipeO mhPipeP mhPipeQ mhPipeR . . . . . . shoreClockE shoreClockF . . mhUp mhShade . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . mhPipeS mhPipeT mhPipeU mhPipeV mhPipeW mhPipeX . . . . . . shoreClockG shoreClockH . . mhLanding mhShade . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel mixedBooks books readingLamp readingBundle . . mhWallHead mhWallHead mhRunA mhRunB mhRunC mhRunD . . mhWallHead mhWallHead mhCandleA mhCandleB . . displayboat displaybell mhWallPanel mhPillar",
+        "mhPost mhWallFoot capitalDrawersL capitalDrawersR readingLedgerL readingLedgerR . . mhWallPanel mhWallPanel mhRunE mhRunF mhRunG mhRunH . . mhWallPanel mhWallPanel mhCandleC mhCandleD . . capitalDrawersL capitalDrawersR mhWallFoot mhPost",
+        "mhPillar mhWallPanel mhCandleA mhCandleB . . dlSetteeA dlSetteeB . . mhRunI mhRunJ mhRunK mhRunL . . . . readingLamp readingBundle . . . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot mhCandleC mhCandleD . . dlCabinetA dlCabinetB . . mhRunE mhRunF mhRunG mhRunH . . . . readingLedgerL readingLedgerR . . . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel mhWallHead mhWallHead mhWallHead mhWallHead . . . . mhRunI mhRunJ mhRunK mhRunL . . . . . . mhWallHead mhWallHead mhWallHead mhWallHead mhWallPanel mhPillar",
+        "mhPost mhWallFoot mhWallPanel mhWallPanel mhWallPanel mhWallPanel . . . . mhRunE mhRunF mhRunG mhRunH . . . . . . mhWallPanel mhWallPanel mhWallPanel mhWallPanel mhWallFoot mhPost",
+        "mhPillar mhWallPanel deskBell deskRegister . . . . mhWallHead mhWallHead mhRunI mhRunJ mhRunK mhRunL . . mhWallHead mhWallHead . . . . capitalDishesL capitalDishesR mhWallPanel mhPillar",
+        "mhPost mhWallFoot deskFront deskEnd . . . . mhWallPanel mhWallPanel mhRunE mhRunF mhRunG mhRunH . . mhWallPanel mhWallPanel . . . . capitalDrawersL capitalDrawersR mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . . . . . mhWallHead mhWallHead mhRunI mhRunJ mhRunK mhRunL . . mhWallHead mhWallHead farmDiningA farmDiningB farmDiningC farmDiningD . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . . . . . mhWallPanel mhWallPanel mhRunE mhRunF mhRunG mhRunH . . mhWallPanel mhWallPanel farmDiningE farmDiningF farmDiningG farmDiningH . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel dlSetteeA dlSetteeB . . . . . . mhRunI mhRunJ mhRunK mhRunL mhCandleA mhCandleB . . farmDiningI farmDiningJ farmDiningK farmDiningL . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot dlCabinetA dlCabinetB . . . . . . mhRunE mhRunF mhRunG mhRunH mhCandleC mhCandleD . . farmDiningM farmDiningN farmDiningO farmDiningP . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . potleaf displaybook . . . . mhRunI mhRunJ mhRunK mhRunL . . . . . . . . displaycup displaybowl mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . walnutDrawers walnutDrawers . . . . mhRunM mhRunN mhRunO mhRunP . . . . . . . . capitalDrawersL capitalDrawersR mhWallFoot mhPost",
+        "mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot . . mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot",
+        "mhCornerL mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip cranberryExitL cranberryExitR mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhCornerR",
     ],
 };
 
-// The upper landing opens into a long picture rail. Both approaches to
-// the portrait and the model freighter stay clear of the display cases.
 const GALLERY: Plan = Plan {
     bank: "house",
-    width: 8,
-    exit: (12, 11),
+    width: 13,
+    exit: (10, 19),
     blocks: &[
-        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, // portraits
-        0x06, 0x25, 0x0f, 0x0a, 0x0a, 0x0f, 0x0f, 0x07, // nursery stairs
-        0x06, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x07, // runner
-        0x06, 0x0a, 0x0f, 0x0f, 0x0a, 0x0a, 0x0f, 0x07, // glass cases
-        0x06, 0x0f, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x07, // seat
-        0x06, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0b, 0x07, // hall stairs
+        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x25,
+        0x0f, 0x0a, 0x0f, 0x0a, 0x0a, 0x0f, 0x0f, 0x0a, 0x25, 0x0f, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f,
+        0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f,
+        0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0a, 0x0a, 0x0f, 0x0a,
+        0x0a, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a,
+        0x0f, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f,
+        0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a,
+        0x0f, 0x0a, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a,
+        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a,
     ],
     palette: "manorPeacock",
-    floor: ["mhWood", "mhJoin"],
+    floor: ["shoreChevronL", "shoreChevronR"],
     drawing: &[
-        "mhCornice mhCornice mhStairTop mhRaven mhLustreA mhLustreB mhFrameA mhFrameB mhFrameC mhFrameD mhLustreA mhLustreB mhPictureA mhPictureB mhCornice mhCornice",
-        "mhPillar mhLamp mhStairMid mhSkirt mhLustreC mhLustreD mhFrameE mhFrameF mhFrameG mhFrameH mhLustreC mhLustreD mhPictureC mhPictureD mhLamp mhPillar",
-        "mhPillar mhShade mhUp mhShade mhShade mhShade mhFrameI mhFrameJ mhFrameK mhFrameL mhShade mhShade mhShade mhShade mhShade mhPillar",
-        "mhSkirt . mhLanding . . . mhFrameM mhFrameN mhFrameO mhFrameP . . . . . mhSkirt",
-        "mhPost . mhEndA mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhEndB . mhPost",
-        "mhLamp . mhEndC mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhEndD . mhLamp",
-        "mhPillar . mhCaseA mhCaseB . . . . mhShipA mhShipB mhShipC mhShipD . . . mhRaven",
-        "mhSkirt . mhCaseC mhCaseD . . . . mhShipE mhShipF mhShipG mhShipH . . . mhSkirt",
-        "mhPillar . mhShade mhShade . . dlSetteeA dlSetteeB mhShade mhShade mhShade mhShade . . . mhPillar",
-        "mhLamp . . . . . dlCabinetA dlCabinetB . . . . . . . mhLamp",
-        "mhPost . . . . . mhShade mhShade . . . . mhDownA mhDownB . mhPost",
-        "mhCornerL mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhDownC mhDownD mhLip mhCornerR",
+        "mhCornice mhCornice mhStairTop mhPillar mhCornice mhCornice mhPaneA mhPaneB mhLustreA mhLustreB mhFrameA mhFrameB mhFrameC mhFrameD mhLustreA mhLustreB mhPictureA mhPictureB mhCornice mhCornice mhWallHead mhWallHead mhPaneA mhPaneB mhCornice mhCornice",
+        "mhWallHead mhWallHead mhStairMid mhFloor3F mhWallHead mhWallHead mhPaneC mhPaneD mhLustreC mhLustreD mhFrameE mhFrameF mhFrameG mhFrameH mhLustreC mhLustreD mhPictureC mhPictureD mhWallHead mhWallHead mhWallPanel mhFloor1F mhPaneC mhPaneD mhWallHead mhWallHead",
+        "mhPillar mhWallPanel mhUp mhShade . . mixedBooks books . . mhFrameI mhFrameJ mhFrameK mhFrameL . . . . mhCandleA mhCandleB mhDescA mhDescB . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot mhLanding mhShade . . capitalDrawersL capitalDrawersR . . mhFrameM mhFrameN mhFrameO mhFrameP . . . . mhCandleC mhCandleD mhDescC mhDescD . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . mhEndA mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhPathA mhPathB mhEndB . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . mhEndC mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhPathC mhPathD mhEndD . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel mhCaseA mhCaseB . . . . . . . . . . . . . . mhShipA mhShipB mhShipC mhShipD . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot mhCaseC mhCaseD . . . . . . . . . . . . . . mhShipE mhShipF mhShipG mhShipH . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel mhWallHead mhWallHead mhWallHead mhWallHead . . mhWallHead mhWallHead mhCaseA mhCaseB . . displaybell displayboat mhWallHead mhWallHead . . mhWallHead mhWallHead mhWallHead mhWallHead mhWallPanel mhPillar",
+        "mhPost mhWallFoot mhWallPanel mhWallPanel mhWallPanel mhWallPanel . . mhWallPanel mhWallPanel mhCaseC mhCaseD . . capitalDrawersL capitalDrawersR mhWallPanel mhWallPanel . . mhWallPanel mhWallPanel mhWallPanel mhWallPanel mhWallFoot mhPost",
+        "mhPillar mhWallPanel lakeCoverA lakeCoverB . . . . mhWallHead mhWallHead mhRunA mhRunB mhRunC mhRunD . . mhWallHead mhWallHead mhCandleA mhCandleB . . lakeCoverA lakeCoverB mhWallPanel mhPillar",
+        "mhPost mhWallFoot lakeCoverC lakeCoverD . . . . mhWallPanel mhWallPanel mhRunE mhRunF mhRunG mhRunH . . mhWallPanel mhWallPanel mhCandleC mhCandleD . . lakeCoverC lakeCoverD mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . . . readingLamp readingBundle mhWallHead mhWallHead mhRunI mhRunJ mhRunK mhRunL . . mhWallHead mhWallHead . . . . . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . . . readingLedgerL readingLedgerR mhWallPanel mhWallPanel mhRunE mhRunF mhRunG mhRunH . . mhWallPanel mhWallPanel . . . . . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel displaybook potleaf . . . . . . mhRunI mhRunJ mhRunK mhRunL . . . . . . . . displayloom displaythread mhWallPanel mhPillar",
+        "mhPost mhWallFoot capitalDrawersL capitalDrawersR . . . . . . mhRunM mhRunN mhRunO mhRunP . . . . . . . . capitalDrawersL capitalDrawersR mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . mhCandleA mhCandleB . . mhWallHead mhWallHead . . . . . . mhWallHead mhWallHead dlSetteeA dlSetteeB . . . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . mhCandleC mhCandleD . . mhWallPanel mhWallPanel . . . . . . mhWallPanel mhWallPanel dlCabinetA dlCabinetB . . . . mhWallFoot mhPost",
+        "mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot",
+        "mhCornerL mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhCornerR",
     ],
 };
 
-// At the top of the last flight the toy is visible beyond the frayed rug.
-// Leave a free square east of the hull for the apparition.
 const ATTIC: Plan = Plan {
     bank: "house",
-    width: 7,
-    exit: (4, 9),
+    width: 13,
+    exit: (10, 19),
     blocks: &[
-        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, // rafters
-        0x06, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x07, // crib, toys
-        0x06, 0x0f, 0x0f, 0x0a, 0x0f, 0x0f, 0x07, // luminous boat
-        0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, // trunks
-        0x06, 0x0f, 0x0b, 0x0f, 0x0f, 0x0f, 0x07, // gallery stairs
+        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x25,
+        0x0f, 0x0a, 0x0f, 0x0a, 0x0f, 0x0a, 0x0f, 0x0a, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f,
+        0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0f, 0x0a, 0x0f, 0x0a, 0x0f,
+        0x0f, 0x0f, 0x0a, 0x0a, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0a, 0x0f, 0x0a, 0x0f,
+        0x0a, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f,
+        0x0f, 0x0a, 0x0a, 0x0a, 0x0f, 0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x0f,
+        0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0f, 0x0a, 0x0a, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a,
+        0x0a, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0f, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a,
+        0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a, 0x0a,
     ],
     palette: "manorDusk",
     floor: ["mhScuff", "mhDust"],
     drawing: &[
-        "mhWeb mhBeamL mhCornice mhRaven mhBeamR mhCornice mhPaneA mhPaneB mhCornice mhBeamL mhCornice mhCornice mhBeamR mhWeb",
-        "mhPillar mhPillar displayloon displayboat mhPillar mhSkirt mhPaneC mhPaneD mhSkirt mhPillar displaytrain displaybell mhPillar mhPillar",
-        "mhBeamL mhShade mhCribA mhCribB mhShade mhShade mhGlowA mhGlowB mhShade mhShade mhHorseA mhHorseB mhShade mhBeamR",
-        "mhSkirt . mhCribC mhCribD . . mhGlowC mhGlowD . . mhHorseC mhHorseD . mhSkirt",
-        "mhPillar . mhShade mhShade . . mhBoatA mhBoatB . . mhShade mhShade . mhPillar",
-        "mhLamp . . . . . mhBoatC mhBoatD . . . . . mhWeb",
-        "mhPillar mhWeb . . mhWornA mhWornB mhWornC mhWornD . . . . dlCargoA dlCargoB",
-        "mhSkirt travelChest . . mhWornE mhWornF mhWornG mhWornH . . . . travelChest mhSkirt",
-        "mhPost mhShade . . mhDownA mhDownB . . . . . . mhShade mhPost",
-        "mhCornerL mhLip mhLip mhLip mhDownC mhDownD mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhCornerR",
+        "mhCornice mhCornice mhWallHead mhWallHead mhCornice mhCornice mhCornice mhCornice mhCornice mhCornice mhCornice mhCornice mhPaneA mhPaneB mhCornice mhCornice mhCornice mhCornice mhCornice mhCornice mhPaneA mhPaneB mhCornice mhCornice mhCornice mhCornice",
+        "mhWallHead mhWallHead mhWallPanel mhFloor2F mhWallHead mhWallHead mhWallHead mhWallHead mhWallHead mhWallHead mhWallHead mhWallHead mhPaneC mhPaneD mhWallHead mhWallHead mhWallHead mhWallHead mhWallHead mhWallHead mhPaneC mhPaneD mhWallHead mhWallHead mhWallHead mhWallHead",
+        "mhPillar mhWallPanel mhDescA mhDescB . . mhCribA mhCribB . . mhHorseA mhHorseB . . mhGlowA mhGlowB . . displaytrain displaybell . . travelChest travelChest mhWallPanel mhPillar",
+        "mhPost mhWallFoot mhDescC mhDescD . . mhCribC mhCribD . . mhHorseC mhHorseD . . mhGlowC mhGlowD . . dlCargoA dlCargoB . . dlCargoA dlCargoB mhWallFoot mhPost",
+        "mhPillar mhWallPanel displaybook displaylamp . . . . . . . . . . . . . . . . . . mhWeb travelChest mhWallPanel mhPillar",
+        "mhPost mhWallFoot capitalDrawersL capitalDrawersR . . . . . . . . . . . . . . . . . . dlCargoA dlCargoB mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . travelChest travelChest . . mhWallHead mhWallHead . . . . . . mhWallHead mhWallHead dlCargoA dlCargoB . . . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . dlCargoA dlCargoB . . mhWallPanel mhWallPanel . . . . . . mhWallPanel mhWallPanel travelChest travelChest . . . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel mhWallHead mhWallHead mhWallHead mhWallHead . . mhWallHead mhWallHead . . mhBoatA mhBoatB . . mhWallHead mhWallHead . . mhWallHead mhWallHead mhWallHead mhWallHead mhWallPanel mhPillar",
+        "mhPost mhWallFoot mhWallPanel mhWallPanel mhWallPanel mhWallPanel . . mhWallPanel mhWallPanel . . mhBoatC mhBoatD . . mhWallPanel mhWallPanel . . mhWallPanel mhWallPanel mhWallPanel mhWallPanel mhWallFoot mhPost",
+        "mhPillar mhWallPanel mhWeb travelChest . . mhHauntFloor mhDust . . mhWornA mhWornB mhWornC mhWornD . . . . mhHauntFloor mhDust . . travelChest travelChest mhWallPanel mhPillar",
+        "mhPost mhWallFoot dlCargoA dlCargoB . . mhScuff mhDust . . mhWornE mhWornF mhWornG mhWornH . . . . mhScuff mhDust . . dlCargoA dlCargoB mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . travelChest travelChest . . . . . . . . . . . . . . displayboat displaytrain . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . dlCargoA dlCargoB . . . . . . . . . . . . . . capitalDrawersL capitalDrawersR . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel . . . . . . mhWallHead mhWallHead mhCandleA mhCandleB . . mhCandleA mhCandleB mhWallHead mhWallHead . . . . . . mhWallPanel mhPillar",
+        "mhPost mhWallFoot . . . . . . mhWallPanel mhWallPanel mhCandleC mhCandleD . . mhCandleC mhCandleD mhWallPanel mhWallPanel . . . . . . mhWallFoot mhPost",
+        "mhPillar mhWallPanel displayloon displayboat . . mhHauntFloor mhDust . . . . mhHauntFloor mhDust . . . . mhHauntFloor mhDust . . mhWeb travelChest mhWallPanel mhPillar",
+        "mhPost mhWallFoot capitalDrawersL capitalDrawersR . . mhScuff mhDust . . . . mhScuff mhDust . . . . mhScuff mhDust . . dlCargoA dlCargoB mhWallFoot mhPost",
+        "mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot mhWallFoot",
+        "mhCornerL mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhLip mhCornerR",
     ],
 };
