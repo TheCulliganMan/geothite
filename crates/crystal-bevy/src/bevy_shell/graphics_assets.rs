@@ -3442,7 +3442,7 @@ fn source_tile_art(
     };
     let (priority, foreground) = art.render_flags.resolve(
         source.tileset,
-        art.metatile_layout.len().div_ceil(METATILE_TILE_COUNT),
+        &art.metatile_layout,
         block,
         sub_x,
         sub_y,
