@@ -94,22 +94,15 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     mark_runtime_snapshot_dirty(&mut c.shell);
     // Exit then re-enter with production joypad movement. The actual front
     // door goes to the current parent map (no guessed exterior coordinate).
-    let outside = warp.target_map.clone();
-    let arrival = &r.data().maps[&outside].events.warps[(warp.target_warp_id - 1) as usize];
-    travel(&mut c, Down, &outside, (arrival.x as i16, arrival.y as i16));
+    travel(&mut c, Down, "MnBoundaryWaters", (43, 20));
     finish(&mut c);
-    travel(
-        &mut c,
-        Up,
-        "MnBoundaryWatersSurveyShelter",
-        (warp.x as i16, warp.y as i16),
-    );
+    travel(&mut c, Up, "MnBoundaryWatersSurveyShelter", (8, 9));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_BASIN_LATCH"));
     assert!(event(&c, "EVENT_MN_ARC_LINK_SENT"));
     assert!(!event(&c, "EVENT_MN_SURVEY_RESTORED"));
     walk(&mut c, &r, (13, 7));
-    travel(&mut c, Up, "MnBoundaryLanding", (43, 68));
+    travel(&mut c, Down, "MnBoundaryLanding", (43, 68));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_LANDING_SEEN"));
     Ok(())
