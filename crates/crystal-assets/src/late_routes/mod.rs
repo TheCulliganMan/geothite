@@ -53,7 +53,7 @@ impl GameDataSet {
                 .maps
                 .get_mut(name)
                 .with_context(|| format!("missing {name}"))?;
-            let bank = room.attributes.tileset_name.as_str();
+            let bank = room.attributes.tileset_name.clone();
             let width = usize::from(room.attributes.width);
             let height = usize::from(room.attributes.height);
             ensure!(

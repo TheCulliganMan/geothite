@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::BackgroundEvent;
-use serde_json::{Value, json};
+use serde_json::json;
 
 use super::{Scripts, text};
 use crate::runtime_script_authoring::{command as c, refresh_event_section};
@@ -98,7 +98,7 @@ fn close(s: &mut Scripts, label: &str, lines: &[&str]) -> Result<()> {
     Ok(())
 }
 fn preserve(data: &GameDataSet, map: &str, s: &mut Scripts, label: &str, old: &str) -> Result<()> {
-    let room = data.maps.get(map).context(map)?;
+    let room = data.maps.get(map).with_context(|| map.to_owned())?;
     ensure!(
         !room.scripts.contains_key(old),
         "occupied western fallback {old}"
@@ -403,7 +403,7 @@ fn add_reading(
     at: [u16; 2],
     script: &str,
 ) -> Result<()> {
-    let mut room = data.maps.get(id).context(id)?.clone();
+    let mut room = data.maps.get(id).with_context(|| id.to_owned())?.clone();
     let width = usize::from(room.attributes.width);
     for dx in 0..2 {
         for dy in 0..2 {
