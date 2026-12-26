@@ -4821,6 +4821,7 @@ impl RuntimeGameShell {
             visible_object_facings.insert(object_id.clone(), facing);
         }
         Ok(RuntimeShellSnapshot {
+            seasonal_water: self.session.overworld.map.seasonal_water,
             opening_levels: self
                 .runtime
                 .data

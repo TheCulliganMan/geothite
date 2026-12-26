@@ -48,6 +48,8 @@ impl TilePosition {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct OverworldMapData {
+    #[serde(skip)]
+    pub seasonal_water: crate::northstar::winter_water::Phase,
     pub name: String,
     pub width: u16,
     pub height: u16,
@@ -74,6 +76,7 @@ impl<'de> Deserialize<'de> for OverworldMapData {
 
         let raw = RawOverworldMapData::deserialize(deserializer)?;
         let map = Self {
+            seasonal_water: Default::default(),
             name: raw.name,
             width: raw.width,
             height: raw.height,
@@ -264,6 +267,7 @@ impl OverworldMapData {
         metatile_ids: Vec<u16>,
     ) -> Self {
         Self {
+            seasonal_water: Default::default(),
             name: name.into(),
             width: attributes.width,
             height: attributes.height,

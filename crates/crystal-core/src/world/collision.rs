@@ -239,7 +239,7 @@ pub fn describe_collision(permission: u8) -> CollisionAttributes {
     }
 }
 
-pub fn sample_collision(
+pub fn sample_raw_collision(
     map: &OverworldMapData,
     tileset: &TilesetCollision,
     tile: TilePosition,
@@ -258,6 +258,17 @@ pub fn sample_collision(
         quadrant,
         tile,
     })
+}
+
+pub fn sample_collision(
+    map: &OverworldMapData, tileset: &TilesetCollision, tile: TilePosition,
+) -> Option<CollisionSample> {
+    let mut sample = sample_raw_collision(map, tileset, tile)?;
+    sample.permission = crate::northstar::winter_water::effective_permission(
+        &map.name, map.seasonal_water, tile, map.width.saturating_mul(2),
+        map.height.saturating_mul(2), sample.permission,
+    );
+    Some(sample)
 }
 
 pub fn is_direction_blocked(permission: u8, facing: Direction) -> bool {

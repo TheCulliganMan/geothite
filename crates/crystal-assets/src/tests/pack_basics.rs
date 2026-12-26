@@ -4488,6 +4488,7 @@ fn active_wild_battle_escape_rejects_truncated_divider_trace_before_mutation() {
     let before = state.clone();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeBattleEscapeMap".to_string(),
             width: 1,
             height: 1,
@@ -4623,6 +4624,7 @@ fn runtime_blackout_recovery_uses_authoritative_saved_spawn() {
         });
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "Route30".to_string(),
             width: 1,
             height: 1,
@@ -5473,6 +5475,7 @@ fn active_battle_ball_throw_rejects_truncated_divider_trace_before_mutation() {
     let before = state.clone();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeBallThrowMap".to_string(),
             width: 1,
             height: 1,
@@ -5946,6 +5949,7 @@ fn pc_withdraw_and_move_rebuild_party_stats_and_clear_status() {
             assert!(state.storage.pc_boxes[0].add_pokemon(pokemon));
             let mut session = OverworldSession::with_events_and_objects(
                 OverworldMapData {
+                    seasonal_water: Default::default(),
                     name: "PcConversionTest".into(), width: 1, height: 1,
                     border_block: 0, connections: Vec::new(), metatile_ids: vec![0],
                 }, MapEvents::default(), Vec::new(),
@@ -6004,6 +6008,7 @@ fn move_pokemon_without_mail_inserts_at_the_asm_box_cursor() {
     state.storage.pc_boxes = vec![source, target];
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "PcMoveTest".to_string(),
             width: 1,
             height: 1,
@@ -6144,6 +6149,7 @@ fn move_pokemon_without_mail_supports_every_asm_party_box_path() {
     state.sync_party_from_storage();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "PcPartyMoveTest".to_string(),
             width: 1,
             height: 1,
@@ -7853,6 +7859,7 @@ fn rock_mon_encounter_runtime_command_replays_exactly_and_is_atomic() {
     };
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "Route40".to_string(),
             width: 1,
             height: 1,
@@ -8939,6 +8946,7 @@ fn bug_contest_select_contestants_requires_an_atomic_exact_divider_trace() {
     let audio_ids = BTreeSet::new();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeBugContestMap".to_string(),
             width: 1,
             height: 1,
@@ -9107,6 +9115,7 @@ fn generic_special_routine_command_enforces_exact_divider_boundary() {
     let audio_ids = BTreeSet::new();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeGenericSpecialMap".to_string(),
             width: 1,
             height: 1,
@@ -9247,6 +9256,7 @@ fn generic_unown_puzzle_requires_an_atomic_exact_divider_trace() {
     let audio_ids = BTreeSet::new();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeUnownPuzzleMap".to_string(),
             width: 1,
             height: 1,
@@ -9457,6 +9467,7 @@ fn shuckie_give_requires_an_atomic_exact_divider_trace() {
     let audio_ids = BTreeSet::new();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeShuckieMap".to_string(),
             width: 1,
             height: 1,
@@ -9581,6 +9592,7 @@ fn odd_egg_command_requires_an_atomic_exact_divider_trace() {
     let audio_ids = BTreeSet::new();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeOddEggMap".to_string(),
             width: 1,
             height: 1,
@@ -9761,6 +9773,7 @@ fn phone_random_special_command_requires_exact_consumed_divider_trace() {
     let audio_ids = BTreeSet::new();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimePhoneMap".to_string(),
             width: 1,
             height: 1,
@@ -9890,6 +9903,7 @@ fn buena_password_command_reads_retained_password_without_rng() {
     let audio_ids = BTreeSet::new();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeBuenaMap".to_string(),
             width: 1,
             height: 1,

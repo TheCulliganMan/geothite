@@ -206,6 +206,7 @@ fn execute_next_queued_script_command_enters_target_script_runtime() {
         });
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeQueueTestMap".to_string(),
             width: 1,
             height: 1,
@@ -281,6 +282,7 @@ fn execute_next_queued_script_command_rejects_unresolved_target_atomically() {
         });
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeQueueTestMap".to_string(),
             width: 1,
             height: 1,
@@ -347,6 +349,7 @@ fn execute_next_queued_script_command_rejects_live_map_mismatch_atomically() {
         });
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeQueueDestination".to_string(),
             width: 1,
             height: 1,
@@ -399,6 +402,7 @@ fn runtime_currency_mutation_requires_exact_pack_cap_before_state_change() {
     let before = state.clone();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeCurrencyMap".to_string(),
             width: 1,
             height: 1,
@@ -3325,6 +3329,7 @@ fn map_setup_callbacks_reject_unsupported_opcodes_instead_of_skipping_them() {
     };
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: map_name.to_string(),
             width: 1,
             height: 1,
@@ -3383,6 +3388,7 @@ fn endcallback_preserves_a_suspended_outer_script_call_frame() {
     };
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: map_name.to_string(),
             width: 1,
             height: 1,

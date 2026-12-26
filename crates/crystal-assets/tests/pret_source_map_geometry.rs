@@ -197,6 +197,7 @@ fn goldenrod_off_map_receptionist_can_be_staged_then_allocated_in_map() {
     };
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "GoldenrodPokecenter1F".into(),
             width: 5,
             height: 4,

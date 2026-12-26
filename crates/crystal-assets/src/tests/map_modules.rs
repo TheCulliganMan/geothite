@@ -692,6 +692,7 @@
         };
         let mut session = OverworldSession::with_events_and_objects(
             OverworldMapData {
+                seasonal_water: Default::default(),
                 name: "RuntimePhoneMap".to_string(),
                 width: 1,
                 height: 1,

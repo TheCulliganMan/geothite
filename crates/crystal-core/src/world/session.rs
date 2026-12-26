@@ -1402,7 +1402,28 @@ impl OverworldSession {
         Ok(boulders)
     }
 
+    fn seasonal_object_visible(&self, object: &ObjectEvent) -> bool {
+        use crate::northstar::winter_water as winter;
+        if !winter::seasonal_water_map(&self.map.name) { return true; }
+        let ice_fisher = object.object_identifier.as_deref().is_some_and(winter::ice_fisher)
+            || winter::ice_fisher(&object.script);
+        if ice_fisher { return self.map.seasonal_water == winter::Phase::Frozen; }
+        // Ordinary swimmers disappear in frozen conditions; bankside fishers and
+        // other residents remain unaffected.
+        if self.map.seasonal_water.frozen() && object.sprite.to_ascii_uppercase().contains("SWIMMER") {
+            let tile = TilePosition::new(object.x as i16, object.y as i16);
+            return !crate::world::collision::sample_raw_collision(&self.map,&self.tileset,tile)
+                .is_some_and(|sample| winter::seasonal_raw(&self.map.name,sample.permission));
+        }
+        true
+    }
+
+    pub fn refresh_seasonal_object_roster(&mut self) -> Result<(), OverworldObjectCoordinateError> {
+        self.refresh_loaded_object_struct_roster()
+    }
+
     pub fn is_object_visible(&self, object: &ObjectEvent) -> bool {
+        if !self.seasonal_object_visible(object) { return false; }
         if object
             .object_identifier
             .as_ref()
@@ -1438,6 +1459,7 @@ impl OverworldSession {
         let Some(object) = self.objects.get(index) else {
             return false;
         };
+        if !self.seasonal_object_visible(object) { return false; }
         if let Some(id) = object.object_identifier.as_ref() {
             if self.hidden_object_identifiers.contains(id) {
                 return false;
@@ -1624,6 +1646,7 @@ impl OverworldSession {
     }
 
     fn is_object_visible_without_identifier_override(&self, object: &ObjectEvent) -> bool {
+        if !self.seasonal_object_visible(object) { return false; }
         if object.event_flag != "-1" && self.hidden_event_flags.contains(&object.event_flag) {
             return false;
         }

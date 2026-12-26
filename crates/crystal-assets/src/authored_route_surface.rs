@@ -324,6 +324,7 @@ impl Surface {
         tileset: &str,
     ) -> Result<Self> {
         let map = OverworldMapData {
+            seasonal_water: Default::default(),
             name: name.into(),
             width,
             height,
@@ -621,6 +622,7 @@ mod tests {
         }
         Surface {
             map: OverworldMapData {
+                seasonal_water: Default::default(),
                 name: "numeric_surface_fixture".into(),
                 width: u16::try_from(width / 2).expect("width"),
                 height: u16::try_from(height / 2).expect("height"),

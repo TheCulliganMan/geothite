@@ -1504,6 +1504,11 @@ pub fn apply_surf_field_move(
             map_name: map.name.clone(),
         }
     })?;
+    if map.seasonal_water.frozen() && crate::northstar::winter_water::ice_hole(
+        &map.name, target, map.width.saturating_mul(2), map.height.saturating_mul(2),
+    ) {
+        return Err(FieldMoveError::BlockedTarget { move_id: rule.move_id.clone() });
+    }
     if describe_collision(sample.permission).terrain != Terrain::Water {
         return Err(FieldMoveError::TargetNotWater {
             move_id: rule.move_id.clone(),

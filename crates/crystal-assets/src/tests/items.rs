@@ -4035,6 +4035,7 @@ fn runtime_script_movement_visibility_steps_update_object_struct_state() {
         });
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "Route29".to_string(),
             width: 2,
             height: 2,
@@ -4133,6 +4134,7 @@ fn runtime_script_movement_teleport_to_clears_teleport_from_flag() {
     let mut state = GameState::default();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "Route29".to_string(),
             width: 1,
             height: 1,
@@ -4248,6 +4250,7 @@ fn runtime_script_movement_dig_effects_preserve_player_object_visibility() {
     let mut state = GameState::default();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "Route29".to_string(),
             width: 1,
             height: 1,
@@ -5827,6 +5830,7 @@ fn battle_tower_hallway_callasm_routes_all_level_groups_from_wram() {
         .expect("hallway battle-room WRAM callasm");
     let session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "BattleTowerHallway".to_string(),
             width: 1,
             height: 1,
@@ -6008,6 +6012,7 @@ fn callasm_conditional_return_uses_preserved_cpu_flags() {
     };
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "CpuReturnMap".to_string(),
             width: 1,
             height: 1,
@@ -6113,6 +6118,7 @@ fn synthetic_phone_callasms_cannot_bypass_certified_typed_dispatch() {
     };
     let session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "PhoneRuntime".to_string(),
             width: 1,
             height: 1,
@@ -6160,6 +6166,7 @@ fn source_phone_callasms_execute_typed_ringing_hangup_timer_and_caller_effects()
     let events = MapEvents::default();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "PhoneRuntime".to_string(),
             width: 1,
             height: 1,
@@ -6290,6 +6297,7 @@ fn script_runtime_name_commands_write_pack_owned_display_buffers() {
     state.script_runtime.script_value = Some("CHIKORITA".to_string());
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeNameMap".to_string(),
             width: 1,
             height: 1,
@@ -6524,6 +6532,7 @@ fn retained_script_table_opcodes_cross_the_pack_boundary_without_reinterpretatio
     );
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "OpcodeClosureMap".to_string(),
             width: 1,
             height: 1,
@@ -6834,6 +6843,7 @@ fn blackoutmod_records_the_raw_map_constant_without_requiring_a_spawn_row() {
     };
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeBlackoutMap".to_string(),
             width: 1,
             height: 1,
@@ -6887,6 +6897,7 @@ fn consuming_map_music_requested_restores_current_map_music() {
     };
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeMusicMap".to_string(),
             width: 1,
             height: 1,
