@@ -18,6 +18,7 @@ fn walk(c: &mut VisibleShellController, r: &CrystalRuntime, target: Point) {
         let b = c.snapshot().expect("native encounter").battle.expect("battle");
         let mon = &b.enemy_pokemon.species;
         assert!(mon.type1 == "GHOST" || mon.type2 == "GHOST");
+        assert!(b.commands.can_run && b.commands.can_use_items && mon.catch_rate > 0);
         println!("Encounter while exploring: {}", mon.id);
         super::super::rochester::flee(c);
     });
@@ -307,6 +308,7 @@ fn duluth_manor_native_ghost_encounters_and_continue_repair() {
                     "ordinary Ghost encounter required: {}",
                     mon.id
                 );
+                assert!(b.commands.can_run && b.commands.can_use_items && mon.catch_rate > 0);
                 println!("{name}: native {} level {}", mon.id, b.enemy_pokemon.level);
                 found = true;
                 break;
