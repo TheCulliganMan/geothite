@@ -416,3 +416,49 @@ pub(super) fn mankato_arrival() -> (AssetRoot, CrystalRuntime, VisibleShellContr
 
 #[path = "mankato_notebook_review.rs"]
 mod mankato_notebook_review;
+
+// The gate accepts ordinary movement rather than a hidden note. Local
+// fixtures deliberately declare earlier badge state, then do no flag writes
+// while observing the road denial or legacy continuation.
+#[test]
+#[ignore = "requires final cinematic candidate via CRYSTAL_WINONA_TEST_PACK"]
+fn cinematic_mankato_both_lanes_block_before_prairie_and_legacy_returns_are_safe() {
+    for x in [24, 25] {
+        let (_, r, mut c) = fixture("MnMankato", (x, 2), true);
+        assert!(
+            r.data()
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE")
+        );
+        super::super::arm_visible_current_scene_script(&mut c.shell, "cinematic_test_arrival")
+            .expect("map entry");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE"));
+        assert!(!event(&c, NOTE));
+        press(&mut c, GameButton::Up);
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthRoadBlockText");
+        finish(&mut c);
+        at(&mut c, "MnMankato", (x, 2));
+        assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+        assert!(!event(&c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
+    }
+    let (_, r, mut c) = fixture("MnMankato", (24, 2), true);
+    let state = c.shell.shell.session_mut().state_mut();
+    state.badges.johto[1] = true;
+    state
+        .flags
+        .set_engine_flag("ENGINE_HIVEBADGE", true)
+        .expect("old Prairie checkpoint");
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    super::super::arm_visible_current_scene_script(&mut c.shell, "cinematic_legacy_arrival")
+        .expect("legacy entry");
+    finish(&mut c);
+    assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 15));
+    finish(&mut c);
+    assert!(!event(&c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
+    travel(&mut c, GameButton::Down, "MnMankato", (24, 0));
+    finish(&mut c);
+    assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+}
