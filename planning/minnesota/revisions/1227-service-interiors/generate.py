@@ -312,7 +312,7 @@ palette('siStoreNorth','f3d9ab e0ba83 c49769 875e48','f9dba5 c59660 9b6646 523b3
 palette('siStoreUrban','e9f2ec c4dcd9 91babc 5f9299','d7efee 7fb8be 43798d 283d59','ffdc99 d29c57 9c653c 594251','ece6cb 9bbfb5 579b94 3a6368','e5fffc a2dedd 509db4 284e6e','f9e8a2 d8b567 9f7945 5e4f48','ffd1aa eb936f a85757 593d50','99b8c3 739aa6 4c7587 2d4258')
 palette('siStoreHarbor','f2ddbb d6be9b b09a84 77695c','e5e5c9 a3c1ba 6b9493 364f60','f4d0a1 c69160 966344 573b39','daf0e2 8fc5ba 468f88 33666e','d0eff5 87c5da 397da1 26405c','fbe9aa debd69 ac8849 5e5447','ffcb9d df965e a75c43 633d3c','8eacb0 698f96 486a78 2f465b')
 palette('siCareWarm','f2e8cb dce2cc b7c7b4 8da797','e7efde b4cabe 779c92 3d6a6c','f4d4a2 ca9e68 986848 523f41','f7f3e4 d3e5dc 93c1b8 598e92','e9fbf5 92d1d2 4c9ba8 2a596d','fff5d3 d7d9af 9eadaa 526a70','ffd3be df9884 aa5a5b 643c4a','a1bdbe 7297a3 507586 31495d')
-# Small examination bed at real sprite scale. 
+# Small examination bed at real sprite scale.
 # Each quadrant is a separate medical material; dark pixels are outlines,
 # pale linen highlights and narrow tubular steel rails, not a pool-like box.
 def exam_bed():
@@ -447,7 +447,7 @@ def build(geo):
               'river':['storeBread','storeHarvest','storeFlasks','storePreserves','storeLantern','storeLetters'],
             }[region]
             # Back wall continuation directly copies existing native shelving,
-            # with individual local stock displayed below. 
+            # with individual local stock displayed below.
             for x in range(cols,W):
                 ox=4+(x-cols)%6
                 native(x,0,'rangerCrownL' if x%2==0 else 'rangerCrownR','rangerStation')
@@ -616,16 +616,3 @@ if __name__=='__main__':
  (ROOT/'plans.json').write_text(json.dumps(plans,separators=(',',':')),encoding='utf-8')
  (ROOT/'art.json').write_text(json.dumps({'palettes':{k:v for k,v in PALETTES.items() if k in usedpal},'tiles':{k:v for k,v in TILES.items() if k in used},'rooms':{}},separators=(',',':')),encoding='utf-8')
  print(len(plans),'rooms',sum(p['width']>p['old_width'] for p in plans),'expanded',len(used),'art tiles',len(usedpal),'regional palettes')
-
-
-
-
-
-
-
-
-
-
-
-
-
