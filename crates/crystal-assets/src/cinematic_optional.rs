@@ -283,14 +283,26 @@ fn fair(room: &mut MapModule) -> Result<()> {
         ],
     )?;
     coord(room, "MnN2OptionalFairReunion", &[(87, 67), (88, 67)])?;
-    room.scripts.insert(
-        steward.into(),
-        serde_json::json!([c("faceplayer", &[]), c("sjump", &[offers])]),
-    );
-    room.scripts.insert(
-        child.into(),
-        serde_json::json!([c("faceplayer", &[]), c("sjump", &[offers])]),
-    );
+    // These slots used to provide ordinary after-event flavor. Keep their full
+    // authored branches, including the Grandstand encore commentary.
+    for (id, old) in [
+        (steward, "MnN2OptionalFairStewardOld"),
+        (child, "MnN2OptionalFairChildOld"),
+    ] {
+        let legacy = room.scripts.get(id).context("fair guest legacy")?.clone();
+        room.scripts.insert(old.into(), legacy);
+        room.scripts.insert(
+            id.into(),
+            serde_json::json!([
+                c("faceplayer", &[]),
+                c("checkevent", &[REUNION]),
+                c("iftrue", &[old]),
+                c("checkevent", &["EVENT_MN_FAIR_ENCORE"]),
+                c("iftrue", &[old]),
+                c("sjump", &[offers])
+            ]),
+        );
+    }
     Ok(())
 }
 
@@ -723,13 +735,17 @@ fn kettle(room: &mut MapModule) -> Result<()> {
             "in peace, too.",
         ],
     )?;
-    let keeper = "MnDevilsKettleRanger";
+    let keeper_script = "MnDevilsKettleRanger";
     let actor = room
         .objects
         .iter_mut()
-        .find(|a| a.script == keeper)
+        .find(|a| a.script == keeper_script)
         .context("keeper")?;
-    actor.object_identifier = Some(keeper.into());
+    let keeper = actor
+        .object_identifier
+        .as_deref()
+        .context("keeper identity")?
+        .to_owned();
     movement(room, "MnN2OptionalKettleMeet", &["DOWN", "DOWN", "DOWN"])?;
     let mut rows = vec![
         c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
@@ -738,10 +754,10 @@ fn kettle(room: &mut MapModule) -> Result<()> {
         c("iffalse", &[END]),
         c("checkevent", &["EVENT_MN_DEVILS_KETTLE_CAUGHT"]),
         c("iftrue", &[END]),
-        c("applymovement", &[keeper, "MnN2OptionalKettleMeet"]),
+        c("applymovement", &[&keeper, "MnN2OptionalKettleMeet"]),
     ];
     rows.extend(speech("MnN2OptionalKettleText"));
-    rows.push(c("moveobject", &[keeper, "30", "25"]));
+    rows.push(c("moveobject", &[&keeper, "30", "25"]));
     scene(room, "MnN2OptionalKettleEntry", KETTLE, rows)?;
     coord(room, "MnN2OptionalKettleEntry", &[(30, 31), (31, 31)])?;
     let animal = "MN_DEVILS_KETTLURK";
