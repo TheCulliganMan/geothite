@@ -1,0 +1,163 @@
+//! Eight purpose-built public and domestic rooms in the northern towns.
+//! One drawing is authoritative for the movement mask and 16px illustration.
+use std::sync::LazyLock;
+
+use anyhow::{Context, Result, bail, ensure};
+use serde::Deserialize;
+
+use super::{Collection, Interior};
+
+#[derive(Deserialize)]
+pub(crate) struct DistrictRoom {
+    pub name: String,
+    pub constant: String,
+    pub town: String,
+    pub door: [u16; 2],
+    pub frontage: u16,
+    pub depth: u16,
+    pub offset: u16,
+    palette: String,
+    floor: [String; 2],
+    rows: Vec<String>,
+    pub residents: Vec<Resident>,
+    pub signs: Vec<Sign>,
+    pub quest: Option<Quest>,
+    pub shop: Option<Shop>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Resident {
+    pub sprite: String,
+    pub at: [u16; 2],
+    pub facing: String,
+    pub pages: Vec<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Sign {
+    pub at: [u16; 2],
+    pub pages: Vec<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Quest {
+    pub flags: Vec<String>,
+    pub claimed: String,
+    pub item: String,
+    pub count: u16,
+    pub complete: Vec<Vec<String>>,
+    pub again: Vec<Vec<String>>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Shop {
+    pub id: String,
+    pub stock: Vec<String>,
+}
+
+pub(crate) static ROOMS: LazyLock<Vec<DistrictRoom>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../../planning/minnesota/towns/northern-districts.json"
+    ))
+    .expect("northern district room plans")
+});
+
+pub(super) fn plan(name: &str) -> Option<&'static DistrictRoom> {
+    ROOMS.iter().find(|room| room.name == name)
+}
+
+impl DistrictRoom {
+    pub fn width(&self) -> u16 {
+        self.rows[0].split_ascii_whitespace().count() as u16 / 2
+    }
+
+    pub fn height(&self) -> u16 {
+        self.rows.len() as u16 / 2
+    }
+
+    pub fn entry(&self) -> u16 {
+        self.width() & !1
+    }
+
+    // Floors use a leading dot. The outer side walls and front wall are
+    // therefore visibly and mechanically solid; only the two exit pads open.
+    pub fn blocks(&self) -> Result<Vec<u16>> {
+        let stride = usize::from(self.width()) * 2;
+        let height = usize::from(self.height()) * 2;
+        ensure!(
+            stride >= 8 && height >= 8 && self.rows.len() == height,
+            "invalid room size in {}",
+            self.name
+        );
+        let rows: Vec<Vec<&str>> = self
+            .rows
+            .iter()
+            .map(|r| r.split_ascii_whitespace().collect())
+            .collect();
+        ensure!(
+            rows.iter().all(|r| r.len() == stride),
+            "room width in {}",
+            self.name
+        );
+        let mut blocks = Vec::new();
+        for y in (0..height).step_by(2) {
+            for x in (0..stride).step_by(2) {
+                let solid = |x: usize, y: usize| u8::from(!rows[y][x].starts_with('.'));
+                let mask = solid(x, y)
+                    | solid(x + 1, y) << 1
+                    | solid(x, y + 1) << 2
+                    | solid(x + 1, y + 1) << 3;
+                let block = if x == usize::from(self.entry()) && y == height - 2 {
+                    ensure!(mask == 0, "blocked exit in {}", self.name);
+                    0x0b
+                } else {
+                    match mask {
+                        0 => 0x00,
+                        1 => 0x0d,
+                        2 => 0x0c,
+                        3 => 0x03,
+                        4 => 0x02,
+                        5 => 0x06,
+                        8 => 0x01,
+                        10 => 0x07,
+                        11 => 0x2f,
+                        15 => 0x0a,
+                        _ => bail!(
+                            "unsupported furniture mask {mask} in {} at {x},{y}",
+                            self.name
+                        ),
+                    }
+                };
+                blocks.push(block);
+            }
+        }
+        Ok(blocks)
+    }
+
+    pub(super) fn project(
+        &self,
+        art: &'static Collection,
+        tileset: &str,
+        width: usize,
+        blocks: &[u16],
+    ) -> Result<Option<Interior>> {
+        if tileset != "house" || width != usize::from(self.width()) || blocks != self.blocks()? {
+            return Ok(None);
+        }
+        let mut cells = Vec::with_capacity(blocks.len() * 4);
+        for (y, row) in self.rows.iter().enumerate() {
+            for (x, raw) in row.split_ascii_whitespace().enumerate() {
+                let name = match raw {
+                    "." => self.floor[(x + y) % 2].as_str(),
+                    _ => raw.strip_prefix('.').unwrap_or(raw),
+                };
+                let block = blocks[y / 2 * width + x / 2];
+                cells
+                    .push(Some(art.cell(name, block, &self.palette).with_context(
+                        || format!("missing {name} in {}", self.name),
+                    )?));
+            }
+        }
+        Ok(Some(Interior { sheet: None, cells }))
+    }
+}

@@ -1,0 +1,708 @@
+[
+  {
+    "floor": [
+      "lakePlankEnd",
+      "lakePlank"
+    ],
+    "name": "MnGrandRapidsLoggingMuseum",
+    "constant": "MN_GR_LOGGING_MUSEUM",
+    "town": "MnGrandRapids",
+    "door": [
+      15,
+      11
+    ],
+    "frontage": 8,
+    "depth": 6,
+    "offset": 3,
+    "palette": "lakePaddle",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA lakePaneB displayclock portrait displaybook chart northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . northLogA northLogB . . . . . . northMillA northMillB . northWallEast",
+      "northWallWest . northLogC northLogD . . . . . . northMillC northMillD . northWallEast",
+      "northWallWest . . . . . . . . . . . . northWallEast",
+      "northWallWest . . . . . . . . . . . . northWallEast",
+      "northWallWest . lakeShelfA mixedBooks . .northRunnerA .northRunnerB .northRunnerC .northRunnerD . lakeMapA lakeMapB . northWallEast",
+      "northWallWest . lakeShelfB lakeShelfB . .northRunnerE .northRunnerF .northRunnerG .northRunnerH . lakeMapC lakeMapD . northWallEast",
+      "northWallWest . leftBenchmap rightBenchglass . . . . . . lakeSeat lakeSeat . northWallEast",
+      "northWallWest . leftApronquill rightAproncamera . . . . . . . . . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_GENTLEMAN",
+        "at": [
+          6,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "This is the old",
+            "logging museum."
+          ],
+          [
+            "Read both model",
+            "labels up north."
+          ],
+          [
+            "Then tell me what",
+            "you learned."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_GRAMPS",
+        "at": [
+          9,
+          7
+        ],
+        "facing": "LEFT",
+        "pages": [
+          [
+            "My OATLET rings",
+            "the mill bell."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          2,
+          3
+        ],
+        "pages": [
+          [
+            "CROSSCUT SAW"
+          ],
+          [
+            "Teams moved timber",
+            "by river, not ice."
+          ]
+        ]
+      },
+      {
+        "at": [
+          10,
+          3
+        ],
+        "pages": [
+          [
+            "WORKING MILL"
+          ],
+          [
+            "Water turns the",
+            "wheel. No pumping."
+          ]
+        ]
+      }
+    ],
+    "quest": {
+      "flags": [
+        "EVENT_MN_NORTH_MUSEUM_LOG",
+        "EVENT_MN_NORTH_MUSEUM_MILL"
+      ],
+      "claimed": "EVENT_MN_NORTH_MUSEUM_REWARD",
+      "item": "HARD_STONE",
+      "count": 1,
+      "complete": [
+        [
+          "Both labels! The",
+          "river powered us."
+        ],
+        [
+          "Here, a stone from",
+          "the old mill site."
+        ]
+      ],
+      "again": [
+        [
+          "Rock-types love",
+          "that HARD STONE."
+        ]
+      ]
+    },
+    "shop": null
+  },
+  {
+    "floor": [
+      "lakePlankEnd",
+      "lakePlank"
+    ],
+    "name": "MnGrandRapidsMillwrightHall",
+    "constant": "MN_GR_MILLWRIGHT_HALL",
+    "town": "MnGrandRapids",
+    "door": [
+      27,
+      11
+    ],
+    "frontage": 8,
+    "depth": 6,
+    "offset": 3,
+    "palette": "lakeRace",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA lakePaneB displayclock mplsGlove northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . northMillA northMillB toolsTable travelChest . . lakeRadioA lakeRadioB . northWallEast",
+      "northWallWest . northMillC northMillD lakeShelfB lakeShelfB . . lakeRadioC lakeRadioD . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . leftBenchmap rightBenchbox .lakeRaceA .lakeRaceB .lakeRaceC . lakeOarsA lakeOarsB . northWallEast",
+      "northWallWest . leftApronquill rightAproncloth .lakeRaceD .lakeRaceE .lakeRaceF . lakeOarsC lakeOarsD . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_SUPER_NERD",
+        "at": [
+          5,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "OATLET carries",
+            "small wood scraps."
+          ],
+          [
+            "My best tool is",
+            "a solid MAGNET."
+          ],
+          [
+            "Miri by the depot",
+            "knows the bell."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          2,
+          3
+        ],
+        "pages": [
+          [
+            "Wheel model:"
+          ],
+          [
+            "Grease the axle.",
+            "Never dam water."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  },
+  {
+    "floor": [
+      "herringbone",
+      "herringbone"
+    ],
+    "name": "MnGrandRapidsRiverLibrary",
+    "constant": "MN_GR_RIVER_LIBRARY",
+    "town": "MnGrandRapids",
+    "door": [
+      21,
+      17
+    ],
+    "frontage": 4,
+    "depth": 4,
+    "offset": 1,
+    "palette": "lakeGarden",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA displaybook displayclock lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . lakeMapA lakeMapB mixedBooks ledger lakeShelfA lakeShelfA . northWallEast",
+      "northWallWest . lakeMapC lakeMapD lakeShelfB lakeShelfB lakeShelfB lakeShelfB . northWallEast",
+      "northWallWest . . . . . . . . northWallEast",
+      "northWallWest . . . . . . . . northWallEast",
+      "northWallWest . leftBenchmap rightBenchbook . .lakeWeaveA .lakeWeaveB .lakeWeaveC . northWallEast",
+      "northWallWest . leftApronquill rightAproncloth . .lakeWeaveD .lakeWeaveE .lakeWeaveF . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_TEACHER",
+        "at": [
+          5,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "LOOBIT comes out",
+            "on quiet mornings."
+          ],
+          [
+            "Hear YODELOON at",
+            "the river by day."
+          ],
+          [
+            "Try the museum",
+            "just north of us."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          6,
+          3
+        ],
+        "pages": [
+          [
+            "RIVER NOTEBOOK"
+          ],
+          [
+            "PIKEMAN likes",
+            "clear river water."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  },
+  {
+    "floor": [
+      "lakePlankEnd",
+      "lakePlank"
+    ],
+    "name": "MnGrandRapidsRiverCabin",
+    "constant": "MN_GR_RIVER_CABIN",
+    "town": "MnGrandRapids",
+    "door": [
+      35,
+      17
+    ],
+    "frontage": 4,
+    "depth": 4,
+    "offset": 1,
+    "palette": "lakeCreel",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA displaytrout displaypaddle lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . lakeTankA lakeTankB . . lakeCoverA lakeCoverB . northWallEast",
+      "northWallWest . lakeTankC lakeTankD . . lakeCoverC lakeCoverD . northWallEast",
+      "northWallWest . . . . . walnutDrawers displaylamp . northWallEast",
+      "northWallWest . . . . . lakeShelfB lakeShelfB . northWallEast",
+      "northWallWest . lakeOarsA lakeOarsB . .lakeShoreA .lakeShoreB .lakeShoreC . northWallEast",
+      "northWallWest . lakeOarsC lakeOarsD . .lakeShoreD .lakeShoreE .lakeShoreF . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_FISHER",
+        "at": [
+          4,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "I fish PIKELING",
+            "south of town."
+          ],
+          [
+            "Try a LURE BALL",
+            "for your catch."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          2,
+          3
+        ],
+        "pages": [
+          [
+            "A clean tank."
+          ],
+          [
+            "The river Pokemon",
+            "were returned."
+          ]
+        ]
+      }
+    ],
+    "quest": {
+      "flags": [],
+      "claimed": "EVENT_MN_NORTH_RIVER_LURE",
+      "item": "LURE_BALL",
+      "count": 1,
+      "complete": [
+        [
+          "Here, take one.",
+          "Happy fishing!"
+        ]
+      ],
+      "again": [
+        [
+          "I like fishing",
+          "near the pier."
+        ]
+      ]
+    },
+    "shop": null
+  },
+  {
+    "floor": [
+      "lakePlankEnd",
+      "lakePlank"
+    ],
+    "name": "MnInternationalFallsWeatherStation",
+    "constant": "MN_FALLS_WEATHER_STATION",
+    "town": "MnInternationalFalls",
+    "door": [
+      37,
+      9
+    ],
+    "frontage": 6,
+    "depth": 6,
+    "offset": 3,
+    "palette": "lakeCreel",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA displayclock chart displaybook northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . northGaugeA northGaugeB books ledger . . northChartA northChartB . northWallEast",
+      "northWallWest . northGaugeC northGaugeD lakeShelfB lakeShelfB . . northChartC northChartD . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . lakeRadioA lakeRadioB .northRunnerA .northRunnerB .northRunnerC .northRunnerD lakeMapA lakeMapB . northWallEast",
+      "northWallWest . lakeRadioC lakeRadioD .northRunnerE .northRunnerF .northRunnerG .northRunnerH lakeMapC lakeMapD . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_SCIENTIST",
+        "at": [
+          5,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "Falls has a cold",
+            "weather station."
+          ],
+          [
+            "Read both boards",
+            "at the north wall."
+          ],
+          [
+            "Come back when",
+            "you get the idea."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_POKEFAN_F",
+        "at": [
+          7,
+          5
+        ],
+        "facing": "LEFT",
+        "pages": [
+          [
+            "MITWIST likes the",
+            "icy river banks."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          2,
+          3
+        ],
+        "pages": [
+          [
+            "THERMOMETER"
+          ],
+          [
+            "Check wind chill",
+            "before the trail."
+          ]
+        ]
+      },
+      {
+        "at": [
+          8,
+          3
+        ],
+        "pages": [
+          [
+            "ICE CHART"
+          ],
+          [
+            "Blue ice can hide",
+            "moving water."
+          ]
+        ]
+      }
+    ],
+    "quest": {
+      "flags": [
+        "EVENT_MN_NORTH_FALLS_GAUGE",
+        "EVENT_MN_NORTH_FALLS_CHART"
+      ],
+      "claimed": "EVENT_MN_NORTH_FALLS_REWARD",
+      "item": "MAX_ELIXER",
+      "count": 1,
+      "complete": [
+        [
+          "Good! Dress warm",
+          "and stay alert."
+        ],
+        [
+          "Take an ELIXER.",
+          "Restores all PP."
+        ]
+      ],
+      "again": [
+        [
+          "Check in with the",
+          "ranger at the PC."
+        ]
+      ]
+    },
+    "shop": null
+  },
+  {
+    "floor": [
+      "lakePlankEnd",
+      "lakePlank"
+    ],
+    "name": "MnInternationalFallsTackleShop",
+    "constant": "MN_FALLS_TACKLE_SHOP",
+    "town": "MnInternationalFalls",
+    "door": [
+      43,
+      9
+    ],
+    "frontage": 4,
+    "depth": 4,
+    "offset": 1,
+    "palette": "lakePaddle",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA displayreel displaytrout northWallBack northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . lakeTankA lakeTankB lakeShelfA lakeShelfA nets displaybait lakeOarsA lakeOarsB . northWallEast",
+      "northWallWest . lakeTankC lakeTankD lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeOarsC lakeOarsD . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . lakeMapA lakeMapB . . . . leftBenchtrout rightBenchreel . northWallEast",
+      "northWallWest . lakeMapC lakeMapD . . . . leftApronjar rightApronbait . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_FISHING_GURU",
+        "at": [
+          6,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "DRIFTPEG lives",
+            "on the snow trail."
+          ],
+          [
+            "Fresh tackle and",
+            "travel kits here."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          2,
+          3
+        ],
+        "pages": [
+          [
+            "Fishing gear."
+          ],
+          [
+            "Try a better rod",
+            "in deeper water."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": {
+      "id": "MART_MN_FALLS_TACKLE",
+      "stock": [
+        "GREAT_BALL",
+        "LURE_BALL",
+        "SUPER_REPEL",
+        "ESCAPE_ROPE",
+        "ICE_HEAL"
+      ]
+    }
+  },
+  {
+    "floor": [
+      "lakePlankEnd",
+      "lakePlank"
+    ],
+    "name": "MnInternationalFallsWarmingHouse",
+    "constant": "MN_FALLS_WARMING_HOUSE",
+    "town": "MnInternationalFalls",
+    "door": [
+      35,
+      21
+    ],
+    "frontage": 4,
+    "depth": 4,
+    "offset": 1,
+    "palette": "lakeQuilt",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA displayclock displaycloth lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . lakeCoverA lakeCoverB . . lakeRangeA lakeRangeB . northWallEast",
+      "northWallWest . lakeCoverC lakeCoverD . . lakeRangeC lakeRangeD . northWallEast",
+      "northWallWest . . . . . lakeShelfA displayjar . northWallEast",
+      "northWallWest . . . . . lakeShelfB lakeShelfB . northWallEast",
+      "northWallWest . lakeSewA lakeSewB . .lakeWeaveA .lakeWeaveB .lakeWeaveC . northWallEast",
+      "northWallWest . lakeSewC lakeSewD . .lakeWeaveD .lakeWeaveE .lakeWeaveF . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_GRANNY",
+        "at": [
+          4,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "The fire is for",
+            "cold travelers."
+          ],
+          [
+            "My RIMEPELT helps",
+            "warm the house."
+          ],
+          [
+            "Team Ice freezes",
+            "what we love."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          2,
+          7
+        ],
+        "pages": [
+          [
+            "Handmade scarves."
+          ],
+          [
+            "Warmth for the",
+            "whole family."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  },
+  {
+    "floor": [
+      "lakeChina",
+      "lakeChina"
+    ],
+    "name": "MnInternationalFallsBorderCafe",
+    "constant": "MN_FALLS_BORDER_CAFE",
+    "town": "MnInternationalFalls",
+    "door": [
+      43,
+      21
+    ],
+    "frontage": 6,
+    "depth": 4,
+    "offset": 3,
+    "palette": "lakeCafe",
+    "rows": [
+      "northWallBack northWallBack lakeDrapeWest lakePaneA displayclock lakeMug displayjar northWallBack lakeDrapeWest lakePaneA lakePaneB northWallBack",
+      "northWallBack northWallBack lakeSill lakeSill lakeSill lakeSill northWallBack northWallBack lakeSill lakeSill lakeSill northWallBack",
+      "northWallWest . lakeRangeA lakeRangeB lakeMug lakeDrinks lakeBill lakeRegister lakeCakeA lakeCakeB . northWallEast",
+      "northWallWest . lakeRangeC lakeRangeD lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeShelfB lakeShelfB . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . . . . . . . . . . northWallEast",
+      "northWallWest . leftBenchmug rightBenchteapot . .lakeWeaveA .lakeWeaveB .lakeWeaveC leftBenchmug rightBenchteapot . northWallEast",
+      "northWallWest . leftApronmug rightAproncloth . .lakeWeaveD .lakeWeaveE .lakeWeaveF leftApronmug rightAproncloth . northWallEast",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront . . northWallFront northWallFront northWallFront northWallFront",
+      "northWallFront northWallFront northWallFront northWallFront northWallFront northWallFront .lakeEntryA .lakeEntryB northWallFront northWallFront northWallFront northWallFront"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_POKEFAN_F",
+        "at": [
+          6,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "Come for a drink.",
+            "Warm your team up."
+          ],
+          [
+            "The ranger desk",
+            "is by the clinic."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          8,
+          3
+        ],
+        "pages": [
+          [
+            "Hot rolls today."
+          ],
+          [
+            "The cafe smells",
+            "like fresh bread."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": {
+      "id": "MART_MN_FALLS_CAFE",
+      "stock": [
+        "FRESH_WATER",
+        "SODA_POP",
+        "LEMONADE",
+        "MOOMOO_MILK"
+      ]
+    }
+  }
+]

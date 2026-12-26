@@ -457,7 +457,9 @@ pub fn resolve(
     {
         return plan.project(map, art, tileset, width, blocks);
     }
-    let mut interior = if let Some(home) = super::brainerd::home(map) {
+    let mut interior = if let Some(room) = super::northern_towns::plan(map) {
+        room.project(art, tileset, width, blocks)?
+    } else if let Some(home) = super::brainerd::home(map) {
         home.project(art, tileset, width, blocks)?
     } else if let Some(plan) = art.minneapolis.get(map)
         && plan.fits(tileset, width, blocks)

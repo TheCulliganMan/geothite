@@ -122,6 +122,9 @@ impl CrystalRuntime {
                 data.materialize_ice_broadcast(&mut runtime_files)?;
             }
             data.materialize_rescue_routes()?;
+            if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+                data.materialize_northern_towns()?;
+            }
         }
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()
