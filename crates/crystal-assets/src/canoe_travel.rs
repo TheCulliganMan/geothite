@@ -53,6 +53,10 @@ impl GameDataSet {
         else {
             return Ok(false);
         };
+        // A one-tile ice fishing opening is not a navigable canoe channel.
+        if map.seasonal_water.frozen() && crystal_core::northstar::winter_water::ice_hole(
+            &map.name,target,map.width.saturating_mul(2),map.height.saturating_mul(2),
+        ) { return Ok(false); }
         let Some(sample) = sample_collision(map, tileset, target) else {
             return Ok(false);
         };

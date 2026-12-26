@@ -602,7 +602,8 @@ impl GameDataSet {
         if !winter::seasonal_water_map(&map.name) { return; }
         let requirement = &self.field_moves.surf.badge;
         let badges = if requirement.region.eq_ignore_ascii_case("kanto") { &state.badges.kanto } else { &state.badges.johto };
-        let badge = badges.get(requirement.index).copied().unwrap_or(false);
+        let badge = badges.get(requirement.index).copied().unwrap_or(false)
+            || self.items.get(crystal_core::systems::field_moves::CANOE_ITEM).is_some_and(|item| state.bag.has_item(item));
         let wet = crystal_core::world::collision::sample_raw_collision(map, tileset, tile)
             .is_some_and(|sample| winter::seasonal_raw(&map.name, sample.permission));
         map.seasonal_water = winter::phase_for(
