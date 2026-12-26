@@ -54,12 +54,20 @@ pub(super) fn furnish(
             .get(&i)
             .and_then(|drawings| drawings.get(&block))
             .unwrap_or(&plan.cells[i]);
+        if tile == "native" {
+            // Preserve the installed scenic/native drawing and all original
+            // animation. This is essential to the lakes and greenhouse beds.
+            continue;
+        }
+        let (tile, palette) = tile
+            .split_once('|')
+            .unwrap_or((tile.as_str(), plan.theme.as_str()));
         if let Some(base) = cell {
-            base.set_classic(art, tile, &plan.theme)
+            base.set_classic(art, tile, palette)
                 .with_context(|| format!("grand arena finish {} {x},{y}", plan.id))?;
         } else {
             *cell = Some(
-                art.classic_cell(tile, block, &plan.theme)
+                art.classic_cell(tile, block, palette)
                     .with_context(|| format!("grand arena tile {} {x},{y}", plan.id))?,
             );
         }

@@ -21,18 +21,29 @@ Walk-square dimensions and existing actor staging:
 | Lake School | 18×14 | 18×14 | All retained |
 | Pine House | 18×20 | 18×20 | All retained |
 
-The art in `art.json` is original 16x16 indexed art using native four-ink,
-8-pixel quadrants with eight 5-bit RGB palettes for each architectural
-theme. The layout and dynamic art cells are aligned to exact movement
+The new art in `art.json` is original 16x16 indexed art using native four-ink,
+8-pixel quadrants with sixteen 5-bit theme/architectural palettes. The
+second, deeper art pass retains the original native League glyph and stair
+landings, Champion's old altar and actual carved colonnade, and uses the
+existing original Ely hall architecture as richly inked thematic vaults,
+sconces, cornices and attached pilasters, not flat generic wall panels.
+New Champion side columns are authentic native metatiles with their own
+collision. All new wall relief insignias, material-inlaid floor patterns,
+furnace, telescope, sculpted topiary, and outdoor canopies are authored
+originally. A native cell uses the installed tile (including animation),
+while an explicit reference reuses an existing original room tile and
+its chosen theme palette. The layout and dynamic art cells are aligned to exact movement
 collision, so neither a door nor relit buoy/hedge is a painted-over state.
 The four courts have materially different shapes, palettes and landmarks:
 raised topiary sculpture/flower court; basalt octagon, three furnaces and
 ember troughs; night diamond/moon observatory and telescope; granite
 reflecting pools, islands and compass pavilion. Casey faces a broad gold
 and crimson processional arena, the Recorder an illuminated ledger desk
-and gallery. The gyms keep their installed puzzles (shore trainers and
-reverse buoy call, garden trainers and cuttable hedges) but become a
-purpose-built tiled pool/school and pine greenhouse. Their existing text
+and gallery. The gyms retain the original rich scenic forest, wildflowers, natural
+shoreline, pool, buoys and hedges. Their existing puzzles (shore trainers
+and reverse buoy call, garden trainers and cuttable hedges) now occur at
+a purpose-built lake pavilion with a plank landing and at a lush pine
+glasshouse canopy with an entrance boardwalk, not anonymous indoor grids. Their existing text
 labels now direct visitors to the next actual station.
 
 Static authored checks were performed from the verified 2601 external pack
