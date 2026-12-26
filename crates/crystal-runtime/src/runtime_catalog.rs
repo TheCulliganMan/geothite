@@ -144,6 +144,7 @@ impl CrystalRuntime {
         if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
             data.materialize_cinematic_south(&mut runtime_files)?;
             data.materialize_cinematic_north(&mut runtime_files)?;
+            data.materialize_cinematic_late(&mut runtime_files)?;
             data.materialize_cinematic_optional(&mut runtime_files)?;
         }
         let audio_manifest = if audio_compression.is_none()

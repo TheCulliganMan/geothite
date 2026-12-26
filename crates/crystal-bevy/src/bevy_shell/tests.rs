@@ -829,3 +829,6 @@ mod cinematic_optional;
 
 #[path = "tests/cinematic_north.rs"]
 mod cinematic_north;
+
+#[path = "tests/cinematic_late.rs"]
+mod cinematic_late;
