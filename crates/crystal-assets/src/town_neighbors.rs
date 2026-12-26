@@ -210,6 +210,7 @@ impl GameDataSet {
     /// A newly occupied post stays vacant until the next normal map entry.
     pub fn restore_town_neighbors(&self, state: &mut GameState) {
         self.restore_duluth_berth(state);
+        self.restore_duluth_manor(state);
         let Some((name, tile, _, _)) = state.overworld.snapshot_identity() else {
             return;
         };

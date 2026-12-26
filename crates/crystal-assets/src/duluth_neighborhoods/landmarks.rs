@@ -3,6 +3,10 @@
 use anyhow::{Context, Result};
 use crystal_core::state::{GameState, OverworldMemory};
 use crystal_core::world::collision::PlayerTraversalState;
+use crystal_core::world::encounters::{
+    WildEncounter, WildEncounterData, WildEncounterTable, WildEncounterZone,
+};
+use crystal_core::world::map::TilePosition;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -84,25 +88,31 @@ const ROOMS: &[Visit] = &[
         name: "MnDuluthManorHall",
         constant: HALL,
         back: (CITY, 100),
-        stairs: &[((14, 2), GALLERY)],
-        people: &[((6, 9), "GRANNY", "RIGHT", "MnManorKeeper")],
-        fixtures: &[((8, 3), "MnManorOrgan")],
+        stairs: &[((20, 2), GALLERY)],
+        people: &[
+            ((9, 16), "GRANNY", "RIGHT", "MnManorKeeper"),
+            ((15, 5), "MITWIST", "DOWN", "MnManorHallSpirit"),
+        ],
+        fixtures: &[((6, 3), "MnManorOrgan")],
     },
     Visit {
         name: "MnDuluthManorGallery",
         constant: GALLERY,
         back: (HALL, 5),
         stairs: &[((2, 2), ATTIC)],
-        people: &[],
-        fixtures: &[((6, 3), "MnManorPortrait"), ((9, 7), "MnManorModel")],
+        people: &[((15, 6), "MITWIST", "LEFT", "MnManorGallerySpirit")],
+        fixtures: &[((11, 3), "MnManorPortrait"), ((19, 7), "MnManorModel")],
     },
     Visit {
         name: "MnDuluthManorAttic",
         constant: ATTIC,
         back: (GALLERY, 5),
         stairs: &[],
-        people: &[],
-        fixtures: &[((6, 5), "MnManorToy")],
+        people: &[
+            ((14, 10), "MITWIST", "LEFT", "MnManorAtticSpirit"),
+            ((11, 8), "MITWIST", "RIGHT", "MnManorBoatSpirit"),
+        ],
+        fixtures: &[((12, 9), "MnManorToy")],
     },
 ];
 
@@ -140,13 +150,24 @@ pub(super) fn install(data: &mut GameDataSet, blocks: &mut [u8]) -> Result<Vec<V
         let label = data.register_duluth_room(r.name, r.constant, id, &plan)?;
         let (x, y) = plan.exit;
         let (map, slot) = r.back;
-        let mut rows = vec![
-            command("db", &["0", "0"]),
-            command("def_warp_events", &[]),
-            warp((x, y), map, slot),
-            warp((x + 1, y), map, slot),
-            warp((x, y - 1), r.constant, 3),
-        ];
+        let mut rows = vec![command("db", &["0", "0"]), command("def_warp_events", &[])];
+        // The numbered arrival slot stays 3. North-facing stair shafts
+        // line up at x=20 (Hall/Gallery) and x=2 (Gallery/Attic).
+        // Upstairs no south carpet warps: cross a real staircase to descend.
+        if matches!(r.constant, GALLERY | ATTIC) {
+            let sx = if r.constant == GALLERY { 20 } else { 2 };
+            rows.extend([
+                warp((sx, 2), map, slot),
+                warp((sx + 1, 2), map, slot),
+                warp((sx, 3), r.constant, 3),
+            ]);
+        } else {
+            rows.extend([
+                warp((x, y), map, slot),
+                warp((x + 1, y), map, slot),
+                warp((x, y - 1), r.constant, 3),
+            ]);
+        }
         for (anchor, &((sx, sy), to)) in (5_u16..).step_by(2).zip(r.stairs) {
             rows.push(warp((sx, sy), to, 3));
             rows.push(warp((sx, sy + 1), r.constant, anchor));
@@ -168,11 +189,40 @@ pub(super) fn install(data: &mut GameDataSet, blocks: &mut [u8]) -> Result<Vec<V
         data.npcs
             .insert(r.name.into(), serde_json::to_value(people)?);
         data.map_scripts.insert(label, Value::Array(rows));
+        if matches!(r.constant, HALL | GALLERY | ATTIC) {
+            let scene = match r.constant {
+                HALL => "MnManorArrival",
+                GALLERY => "MnManorGalleryArrival",
+                _ => "MnManorAtticArrival",
+            };
+            let constant = format!("SCENE_{}_ARRIVAL", r.constant);
+            data.story_event_script_constants
+                .maps
+                .entry(r.name.into())
+                .or_default()
+                .insert(constant.clone(), 0);
+            data.map_scripts
+                .get_mut(&format!("{}_MapScripts", r.name))
+                .and_then(Value::as_array_mut)
+                .context("Manor arrivals")?
+                .insert(1, command("scene_script", &[scene, &constant]));
+            let callback = match r.constant {
+                HALL => "MnManorHallObjects",
+                GALLERY => "MnManorGalleryObjects",
+                _ => "MnManorAtticObjects",
+            };
+            data.map_scripts
+                .get_mut(&format!("{}_MapScripts", r.name))
+                .and_then(Value::as_array_mut)
+                .context("Manor spirit callback")?
+                .push(command("callback", &["MAPCALLBACK_OBJECTS", callback]));
+        }
     }
     for r in ROOMS {
         let room = data.assemble_map_module_from_compiled_payloads(r.name)?;
         data.maps.insert(r.name.into(), room);
     }
+    install_haunts(data)?;
     Ok(vec![
         warp((33, 85), DECK, 3),
         warp((33, 86), CITY, 98),
@@ -208,6 +258,248 @@ impl GameDataSet {
         match (tile.x, tile.y) {
             (30..=59, 78..=85) | (22..=33, 86..=87) => tile.y = 88,
             _ => {}
+        }
+    }
+}
+
+// Indoor encounters only in the dusty/dark side wings. The entrance,
+// central runner, story fixtures and stair landings are safe.
+fn install_haunts(data: &mut GameDataSet) -> Result<()> {
+    type Slot = (&'static str, u8);
+    fn table(slots: &[Slot; 7]) -> Vec<WildEncounter> {
+        slots
+            .iter()
+            .map(|&(species, level)| WildEncounter {
+                species: species.into(),
+                level,
+            })
+            .collect()
+    }
+    fn zone(
+        id: &str,
+        [min_x, min_y, max_x, max_y]: [i16; 4],
+        rates: [u8; 3],
+        day: &[Slot; 7],
+        night: &[Slot; 7],
+    ) -> WildEncounterZone {
+        WildEncounterZone {
+            id: id.into(),
+            min_x,
+            min_y,
+            max_x,
+            max_y,
+            grass_rates: ["morning", "day", "night"]
+                .into_iter()
+                .zip(rates)
+                .map(|(t, r)| (t.into(), r))
+                .collect(),
+            grass: WildEncounterTable {
+                morning: table(day),
+                day: table(day),
+                night: table(night),
+            },
+        }
+    }
+    // Seven native slots per period: 30/30/20/10/5/4/1%.
+    // Common Mitwist and Owletch, stronger ghosts deeper in the house.
+    const HALL_DAY: [Slot; 7] = [
+        ("MITWIST", 29),
+        ("OWLETCH", 28),
+        ("MITWIST", 31),
+        ("CROWSCARE", 32),
+        ("OWLETCH", 30),
+        ("DOUBLEHEX", 33),
+        ("WRECKQUIEM", 34),
+    ];
+    const HALL_NIGHT: [Slot; 7] = [
+        ("MITWIST", 30),
+        ("OWLETCH", 29),
+        ("CROWSCARE", 31),
+        ("MITWIST", 32),
+        ("DOUBLEHEX", 33),
+        ("CROWSCARE", 34),
+        ("WRECKQUIEM", 35),
+    ];
+    const GALLERY_DAY: [Slot; 7] = [
+        ("MITWIST", 32),
+        ("MISPAIR", 34),
+        ("OWLETCH", 31),
+        ("CROWSCARE", 34),
+        ("HOLLOWL", 35),
+        ("DOUBLEHEX", 35),
+        ("WRECKQUIEM", 36),
+    ];
+    const GALLERY_NIGHT: [Slot; 7] = [
+        ("MISPAIR", 34),
+        ("CROWSCARE", 33),
+        ("MITWIST", 32),
+        ("HOLLOWL", 35),
+        ("OWLETCH", 33),
+        ("DOUBLEHEX", 36),
+        ("WRECKQUIEM", 37),
+    ];
+    const ATTIC_DAY: [Slot; 7] = [
+        ("MISPAIR", 35),
+        ("MITWIST", 33),
+        ("HOLLOWL", 36),
+        ("CROWSCARE", 35),
+        ("DOUBLEHEX", 37),
+        ("WRECKQUIEM", 38),
+        ("MISPAIR", 38),
+    ];
+    const ATTIC_NIGHT: [Slot; 7] = [
+        ("MISPAIR", 36),
+        ("HOLLOWL", 36),
+        ("CROWSCARE", 35),
+        ("DOUBLEHEX", 37),
+        ("MITWIST", 34),
+        ("WRECKQUIEM", 38),
+        ("MISPAIR", 39),
+    ];
+    for (name, zones) in [
+        (
+            "MnDuluthManorHall",
+            vec![
+                zone(
+                    "MN_HABITAT_MANOR_PARLOR",
+                    [2, 10, 7, 17],
+                    [10, 10, 16],
+                    &HALL_DAY,
+                    &HALL_NIGHT,
+                ),
+                zone(
+                    "MN_HABITAT_MANOR_DINING",
+                    [18, 10, 23, 17],
+                    [10, 10, 16],
+                    &HALL_DAY,
+                    &HALL_NIGHT,
+                ),
+            ],
+        ),
+        (
+            "MnDuluthManorGallery",
+            vec![
+                zone(
+                    "MN_HABITAT_MANOR_WEST_BEDROOM",
+                    [2, 10, 7, 17],
+                    [14, 14, 20],
+                    &GALLERY_DAY,
+                    &GALLERY_NIGHT,
+                ),
+                zone(
+                    "MN_HABITAT_MANOR_EAST_BEDROOM",
+                    [18, 10, 23, 17],
+                    [14, 14, 20],
+                    &GALLERY_DAY,
+                    &GALLERY_NIGHT,
+                ),
+                zone(
+                    "MN_HABITAT_MANOR_PICTURE_GALLERY",
+                    [16, 4, 23, 7],
+                    [12, 12, 18],
+                    &GALLERY_DAY,
+                    &GALLERY_NIGHT,
+                ),
+            ],
+        ),
+        (
+            "MnDuluthManorAttic",
+            vec![
+                zone(
+                    "MN_HABITAT_MANOR_WEST_STORAGE",
+                    [2, 8, 7, 17],
+                    [16, 16, 22],
+                    &ATTIC_DAY,
+                    &ATTIC_NIGHT,
+                ),
+                zone(
+                    "MN_HABITAT_MANOR_EAST_STORAGE",
+                    [18, 8, 23, 17],
+                    [16, 16, 22],
+                    &ATTIC_DAY,
+                    &ATTIC_NIGHT,
+                ),
+                zone(
+                    "MN_HABITAT_MANOR_COLD_CORRIDOR",
+                    [10, 4, 15, 7],
+                    [14, 14, 20],
+                    &ATTIC_DAY,
+                    &ATTIC_NIGHT,
+                ),
+            ],
+        ),
+    ] {
+        for z in &zones {
+            for slot in z
+                .grass
+                .morning
+                .iter()
+                .chain(&z.grass.day)
+                .chain(&z.grass.night)
+            {
+                let mon = data
+                    .pokemon
+                    .get(&slot.species)
+                    .with_context(|| format!("Manor resident {}", slot.species))?;
+                anyhow::ensure!(
+                    mon.type1 == "GHOST" || mon.type2 == "GHOST",
+                    "Manor resident is not a Ghost: {}",
+                    slot.species
+                );
+            }
+        }
+        data.wild_encounters.insert(
+            name.into(),
+            WildEncounterData {
+                map_name: name.into(),
+                zones,
+                ..Default::default()
+            },
+        );
+    }
+    Ok(())
+}
+
+impl GameDataSet {
+    /// Old Continue positions inside the three rebuilt rooms can coincide
+    /// with new furniture or moved objects. Preserve legal tiles and all
+    /// flags/bag/party; relocate only a blocked tile to its safe landing.
+    pub(crate) fn restore_duluth_manor(&self, state: &mut GameState) {
+        let OverworldMemory::Active { map_name, tile, .. } = &mut state.overworld else {
+            return;
+        };
+        let (landing, safe): ((i16, i16), &[(i16, i16)]) = match map_name.as_str() {
+            "MnDuluthManorHall" => ((10, 18), &[(10, 18), (10, 19), (11, 19), (20, 3)]),
+            "MnDuluthManorGallery" => ((20, 3), &[(20, 3), (2, 3)]),
+            "MnDuluthManorAttic" => ((2, 3), &[(2, 3)]),
+            _ => return,
+        };
+        let Some(room) = self.maps.get(map_name) else {
+            return;
+        };
+        if room.attributes.width != 13 || room.attributes.height != 10 {
+            return;
+        }
+        let legal = u16::try_from(tile.x)
+            .ok()
+            .zip(u16::try_from(tile.y).ok())
+            .is_some_and(|p| super::vacant(self, room, p, "FLOOR"));
+        if !legal && !safe.contains(&(tile.x, tile.y)) {
+            *tile = TilePosition::new(landing.0, landing.1);
+        }
+        // Only the old keeper's saved live position can be obsolete.
+        // New visits retain their real object overrides through Continue.
+        if map_name == "MnDuluthManorHall"
+            && state
+                .map_object_overrides
+                .get(map_name)
+                .is_some_and(|saved| {
+                    saved.object_structs.structs.iter().any(|slot| {
+                        slot.map_object_index == 1 && slot.live_tile == TilePosition::new(6, 9)
+                    })
+                })
+        {
+            state.map_object_overrides.remove(map_name);
         }
     }
 }
