@@ -1,23 +1,81 @@
-//! Apply active regional profiles to earlier campaign packs.
-use crate::GameDataSet;
+//! Apply the current original Northstar evolution typing to known earlier packs.
+use crate::{GameDataSet, PokemonSpecies};
 
 impl GameDataSet {
-    /// Update only known legacy values after pack identity verification.
-    pub fn normalize_northstar_species(&mut self) {
-        // Earlier packs gave Zapsap its Grass type only after evolution.
-        if let Some(species) = self.pokemon.get_mut("ZAPSAP")
-            && species.type1 == "ELECTRIC"
-            && species.type2 == "ELECTRIC"
-        {
-            species.type2 = "GRASS".into();
+    /// Repair only precise installed regional identities and legacy type pairs.
+    /// The 225 active species were reconciled to the canonical roster; do not
+    /// overwrite third-party species, stats, IDs, or already revised profiles.
+    pub fn normalize_northstar_species_record(species: &mut PokemonSpecies) -> bool {
+        let updated = match (
+            species.id.as_str(),
+            species.int_id,
+            species.type1.as_str(),
+            species.type2.as_str(),
+        ) {
+            ("PELLETOR", 256, "FIRE", "ROCK") => ("FIRE", "FIRE"),
+            ("PORTABEAU", 262, "WATER", "NORMAL") => ("WATER", "WATER"),
+            ("MILLIMP", 280, "NORMAL", "GROUND") => ("NORMAL", "NORMAL"),
+            ("CASTOROCK", 300, "ROCK", "NORMAL") => ("ROCK", "ROCK"),
+            ("TACONIB", 352, "ROCK", "DRAGON") => ("STEEL", "DRAGON"),
+            ("SILKSOD", 359, "BUG", "GROUND") => ("BUG", "BUG"),
+            ("CACHEEK", 362, "DARK", "GROUND") => ("NORMAL", "DARK"),
+            ("FURROWBANK", 363, "DARK", "GROUND") => ("NORMAL", "DARK"),
+            ("PRAIRONDO", 366, "GROUND", "FLYING") => ("NORMAL", "FLYING"),
+            ("CHORIP", 390, "WATER", "PSYCHIC_TYPE") => ("WATER", "WATER"),
+            ("CHOIRBOG", 391, "POISON", "FAIRY") => ("WATER", "POISON"),
+            ("CARTICK", 396, "STEEL", "POISON") => ("STEEL", "STEEL"),
+            ("HAULGEIST", 397, "POISON", "GHOST") => ("STEEL", "GHOST"),
+            ("SHAWLTER", 416, "FAIRY", "FLYING") => ("GHOST", "FAIRY"),
+            ("TESSLARV", 466, "BUG", "ROCK") => ("BUG", "BUG"),
+            ("ZAPSAP", 469, "ELECTRIC", "ELECTRIC") => ("ELECTRIC", "GRASS"),
+            ("SMOULDEN", 473, "FIRE", "POISON") => ("FIRE", "FIRE"),
+            ("PIKEMAN", 515, "WATER", "FIGHTING" | "WATER") => ("WATER", "STEEL"),
+            ("CROOKVEIL", 560, "DARK", "DARK") => ("NORMAL", "DARK"),
+            _ => return false,
+        };
+        species.type1 = updated.0.into();
+        species.type2 = updated.1.into();
+        true
+    }
+
+    /// A newly evolved Water/Steel Pikeman learns a modest Steel attack at
+    /// the actual evolution level. Retain older partners' learned moves and
+    /// later Iron Tail, and retain the original fighting coverage elsewhere.
+    pub fn northstar_species_lesson<'a>(species: &str, level: u8, move_id: &'a str) -> &'a str {
+        match (species, level, move_id) {
+            ("PIKEMAN", 25, "LOW_KICK") => "METAL_CLAW",
+            _ => move_id,
         }
-        // Portabeau stays pure Water until Voyagear adds Fighting.
-        // Crystal represents a single type by repeating it in both slots.
-        if let Some(species) = self.pokemon.get_mut("PORTABEAU")
-            && species.type1 == "WATER"
-            && species.type2 == "NORMAL"
+    }
+
+    pub fn normalize_northstar_species(&mut self) {
+        for species in self.pokemon.values_mut() {
+            Self::normalize_northstar_species_record(species);
+        }
+        if self
+            .pokemon
+            .get("PIKEMAN")
+            .is_some_and(|p| p.int_id == 515 && p.type1 == "WATER" && p.type2 == "STEEL")
+            && self
+                .moves
+                .get("METAL_CLAW")
+                .is_some_and(|m| m.source_index == 232 && m.move_type == "STEEL")
+            && let Some(rows) = self.learnsets.get_mut("PIKEMAN")
         {
-            species.type2.clone_from(&species.type1);
+            for (level, move_id) in rows {
+                *move_id = Self::northstar_species_lesson("PIKEMAN", *level, move_id).to_owned();
+            }
+        }
+        if self
+            .pokemon
+            .get("PIKEMAN")
+            .is_some_and(|p| p.int_id == 515 && p.type1 == "WATER" && p.type2 == "STEEL")
+            && let Some(entry) = self.pokedex_entries.get_mut("PIKEMAN")
+            && entry.classification == "Lance Jaw"
+            && let Some(page) = entry.pages.first_mut()
+            && *page == "It braces its @ fins before a @ straight charge."
+        {
+            *page = "Its fins stiffen @ like steel before @ a straight charge.".into();
         }
         // The restored Fire/Water turtle retained the retired Fire/Dark notes.
         if let Some(entry) = self.pokedex_entries.get_mut("CONTRAKETT")

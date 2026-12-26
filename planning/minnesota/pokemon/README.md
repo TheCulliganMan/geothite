@@ -116,7 +116,7 @@ resolves every move, item, icon, cry and footprint against the selected base.
 The new fish families are Winkfin → Glaciris → Tipulord (Water/Ice, living
 ice-fishing tip-up), Rillbow → Torrout (Water/Fighting, current recoil),
 Keypout → Latchusk (Water/Ghost, key barbel and shutter fins), and
-Pikeling → Pikeman → Musketunge (Water → Water → Water/Steel,
+Pikeling → Pikeman → Musketunge (Water → Water/Steel → Water/Steel,
 spear jaw to compressed-water muzzle). Murkib → Barbastion, Whirlnut →
 Samurrel and Hushiss → Castanake complete the sixteen additions.
 

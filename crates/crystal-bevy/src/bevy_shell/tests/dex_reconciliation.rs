@@ -141,6 +141,15 @@ fn northstar_effective_dex_records_and_water_starter() -> Result<()> {
                 .retain(|_, v| !v.is_null());
         }
         let member = names[k];
+        // Release the same typing in the native and web dex; the authored
+        // active evolution lines deliberately add or retain types, not swap
+        // them out midway. No cut-proposal type is imposed on the live roster.
+        assert_eq!(json!(types), member["types"], "{k} canonical types");
+        for evolution in data.evolutions.0.get(k).into_iter().flatten() {
+            let next = &data.pokemon[&evolution.species];
+            assert!(types.iter().all(|t| *t == kind(&next.type1) || *t == kind(&next.type2)),
+                "{k} drops a type on evolution to {}", evolution.species);
+        }
         let record = json!({
             "id": member["id"], "name": member["name"], "runtime_name": k, "number": number,
             "types": types, "base_stats": mon.base_stats, "evolutions": evolutions,

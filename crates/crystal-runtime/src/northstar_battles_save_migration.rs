@@ -1,4 +1,4 @@
-//! Reconcile only the old second type stored in a compatible checkpoint.
+//! Reconcile only the known legacy type pairs in a compatible checkpoint.
 //! The runtime still checks the entire species record against the destination.
 
 use crystal_assets::GameDataSet;
@@ -7,16 +7,17 @@ use crystal_core::state::{BattleMemory, GameState};
 
 // The active pack's checksum did not change. Current slots can therefore
 // contain the old species in both storage and a suspended battle.
-pub(crate) fn restore_portabeau(data: &GameDataSet, state: &mut GameState) {
-    let Some(current) = data.pokemon.get("PORTABEAU") else {
-        return;
-    };
-    if current.type1 != "WATER" || current.type2 != "WATER" {
-        return;
-    }
+pub(crate) fn restore_species_typings(data: &GameDataSet, state: &mut GameState) {
     let repair = |species: &mut PokemonSpecies| {
-        if species.id == current.id && species.type1 == current.type1 && species.type2 == "NORMAL" {
-            species.type2.clone_from(&current.type2);
+        let Some(current) = data.pokemon.get(&species.id) else {
+            return;
+        };
+        if species == current {
+            return;
+        }
+        let mut revised = species.clone();
+        if GameDataSet::normalize_northstar_species_record(&mut revised) && revised == *current {
+            *species = revised;
         }
     };
     visit_owned(state, |mon| repair(&mut mon.species));

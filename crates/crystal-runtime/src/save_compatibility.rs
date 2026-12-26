@@ -30,7 +30,7 @@ mod northstar_journey_save_migration;
 
 #[path = "northstar_battles_save_migration.rs"]
 mod northstar_battles_save_migration;
-pub(crate) use northstar_battles_save_migration::restore_portabeau;
+pub(crate) use northstar_battles_save_migration::restore_species_typings;
 
 #[path = "northstar_friend_save_migration.rs"]
 mod northstar_friend_save_migration;

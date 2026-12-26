@@ -5450,7 +5450,8 @@
           "id": "MN_264",
           "name": "Pikeman",
           "types": [
-            "WATER"
+            "WATER",
+            "STEEL"
           ],
           "stage": 2,
           "evolves_to": "MN_265",

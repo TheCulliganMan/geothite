@@ -4562,15 +4562,15 @@ Egg moves: FLAIL, AGILITY, SKULL_BASH.
 
 Catch rate 190; base EXP 65; GROWTH_MEDIUM_SLOW; egg groups EGG_WATER_2/EGG_WATER_2; hatch cycles 20.
 
-### MN_264 Pikeman — WATER
+### MN_264 Pikeman — WATER/STEEL
 
 Lance Jaw Pokémon. 3′6″; 62 lb. Stats: 68 / 80 / 61 / 72 / 84 / 49 (total 414).
 
-It braces its fins before a straight charge. Once its long jaws close, prey have no room to turn.
+Its fins stiffen like steel before a straight charge. Once its long jaws close, prey have no room to turn.
 
 Evolves to MN_265 at level 44.
 
-Level moves: 1: TACKLE; 1: LEER; 1: WATER_GUN; 11: FOCUS_ENERGY; 14: AQUA_JET; 15: BITE; 19: PURSUIT; 24: WATERFALL; 25: LOW_KICK; 28: REVERSAL; 31: SLAM; 35: LOCK_ON; 38: IRON_TAIL; 38: CRUNCH; 47: HYDRO_PUMP; 51: HYPER_BEAM.
+Level moves: 1: TACKLE; 1: LEER; 1: WATER_GUN; 11: FOCUS_ENERGY; 14: AQUA_JET; 15: BITE; 19: PURSUIT; 24: WATERFALL; 25: METAL_CLAW; 28: REVERSAL; 31: SLAM; 35: LOCK_ON; 38: IRON_TAIL; 38: CRUNCH; 47: HYDRO_PUMP; 51: HYPER_BEAM.
 
 TM/HM/tutor: SURF, WATERFALL, WHIRLPOOL, RAIN_DANCE, IRON_TAIL, ROCK_SMASH, STRENGTH, HEADBUTT, ENDURE, PROTECT, REST.
 
