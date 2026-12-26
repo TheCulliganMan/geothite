@@ -486,7 +486,7 @@ impl GameDataSet {
                 data,
                 room,
                 "DuluthCargo",
-                "SPRITE_SAILOR",
+                "SPRITE_SCIENTIST",
                 &[
                     (DEPOT, true),
                     (SIGNAL, false),
@@ -504,7 +504,7 @@ impl GameDataSet {
                 data,
                 room,
                 "HarborThanks",
-                "SPRITE_SAILOR",
+                "SPRITE_SCIENTIST",
                 &[(RESTORED, true)],
                 HARBOR,
                 &[
@@ -586,7 +586,7 @@ impl GameDataSet {
                 data,
                 room,
                 "FreightCaptain",
-                "SPRITE_SAILOR",
+                "SPRITE_COOLTRAINER_F",
                 "MnN2LateCaptainText",
             );
             let mut done = vec![
@@ -720,7 +720,7 @@ impl GameDataSet {
                 data,
                 room,
                 "Depot",
-                "SPRITE_TEACHER",
+                "SPRITE_POKEFAN_F",
                 &[(ALERT, true), (CLEAR, false)],
                 DEPOT_INTRO,
                 &[
@@ -899,7 +899,7 @@ impl GameDataSet {
                 data,
                 room,
                 "Cedar",
-                "SPRITE_SAILOR",
+                "SPRITE_SCIENTIST",
                 &[(CLEAR, true), (RESTORED, false), (CHIEF, false)],
                 CEDAR,
                 &[
@@ -911,7 +911,7 @@ impl GameDataSet {
                 data,
                 room,
                 "CedarReveal",
-                "SPRITE_SAILOR",
+                "SPRITE_SCIENTIST",
                 "MnN2LateCedarRevealText",
             );
             text(
@@ -1045,7 +1045,7 @@ impl GameDataSet {
                 data,
                 room,
                 "ElyArrival",
-                "SPRITE_GYM_GUIDE",
+                "SPRITE_FISHER",
                 &[(RESTORED, true), ("EVENT_MN_GYM_8_DEFEATED", true)],
                 ELY,
                 &[
@@ -1082,7 +1082,7 @@ impl GameDataSet {
                 data,
                 room,
                 "Home",
-                "SPRITE_SCIENTIST",
+                "SPRITE_MN_PROF_TAMARACK",
                 &[(TITLE, true), (RESTORED, true)],
                 HOME,
                 &[
