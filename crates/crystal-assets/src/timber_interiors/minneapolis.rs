@@ -380,7 +380,7 @@ mod landmark_tests {
             assert!(plan.deep);
             assert_eq!(plan.blocks.len(), h);
             assert_eq!(plan.blocks[0].len(), w);
-            assert_eq!(plan.visitors.len(), 4);
+            assert_eq!(plan.visitors.len(), 6);
             for visitor in &plan.visitors {
                 assert!(visitor.lines.iter().all(|line| line.chars().count() <= 18));
                 let [x, y] = visitor.tile.map(usize::from);
