@@ -798,6 +798,24 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
                         .find(|p| wet(*p)==Some(permissions::WATER)
                             && !winter_water::ice_hole(map,*p,model.width*2,model.height*2)).expect("standing lake ice");
                     assert_eq!(sample_collision(&world.map,&world.tileset,another).unwrap().permission,permissions::FLOOR);
+                    // Brainerd's deliberately public launch is still accessible
+                    // after Surf and never becomes a pre-badge shortcut.
+                    if map == "MnBrainerd" && x == 40 {
+                        let launch = TilePosition::new(44,20);
+                        let ice = TilePosition::new(44,19);
+                        let mut unlocked = data.overworld_session_for_traversal_with_state(
+                            map,launch,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+                        unlocked.player.facing=Direction::Up;
+                        assert!(matches!(unlocked.step_checked(Direction::Up,StepOptions::default())?,
+                            StepOutcome::Moved { to,.. } if to==ice));
+                        let mut early=state.clone();
+                        early.badges.johto[data.field_moves.surf.badge.index]=false;
+                        let mut locked = data.overworld_session_for_traversal_with_state(
+                            map,launch,early.frame_counter,MovementMode::Normal.traversal_state(),Some(&early))?;
+                        assert_eq!(locked.map.seasonal_water,Phase::FrozenLocked);
+                        locked.player.facing=Direction::Up;
+                        assert!(!matches!(locked.step_checked(Direction::Up,StepOptions::default())?,StepOutcome::Moved { .. }));
+                    }
                 }
             }
             eprintln!("{map} hole ({x},{y}) fishing from ({lx},{ly}), clear WATER / winter ICE + hole");
