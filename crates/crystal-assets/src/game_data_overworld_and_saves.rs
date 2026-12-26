@@ -1506,14 +1506,14 @@ impl GameDataSet {
                 staged_session.last_step_direction = None;
             }
             let moved = matches!(movement, Some(StepOutcome::Moved { .. }));
-            // One in four ordinary steps on natural ice cause one extra step.
+            // About 13% of ordinary steps on natural ice cause one extra step.
             // A forced step, ledge jump or blocked input never rearms it.
             if moved
                 && forced_direction.is_none()
                 && ledge_jump.is_none()
                 && staged_session.player.mode == MovementMode::Normal
                 && staged_session.on_natural_ice()
-                && rng.random(false).map_err(|e| anyhow::anyhow!("natural ice RNG: {e}"))?.value < 64
+                && rng.random(false).map_err(|e| anyhow::anyhow!("natural ice RNG: {e}"))?.value < 33
             {
                 staged_session.natural_ice_slip = Some(direction);
             }
