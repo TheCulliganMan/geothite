@@ -20,7 +20,7 @@ visually. This revision reuses those drawings and changes the floor plans.
 | [City](city.json) | 24 | Nineteen of the twenty copies of the small dining room, three garden interiors, the Community Kitchen and the Music Room. The rehearsal stage now has two level approaches around the keyboard. |
 | [St. Paul](stalls.json) | 8 | All eight non-Mart copies of the fourteen-room shop layout. The festival businesses here open onto St. Paul. The Route 5 fairgrounds are separate. |
 | [Outfitters](outfitters.json) | 8 | Five Duluth supply and outfitting shops and three Minneapolis markets. |
-| [Neighbors](neighbors.json) | 14 | Cabins, homes, a warming hut, a ranger hut, the Pattern Studio and Grain Exchange. |
+| [Neighbors](neighbors.json) | 14 | Cabins, homes, a warming hut, a ranger hut, the Pattern Studio and Millstone Exchange. |
 
 The five groups that still repeat are the 19 clinics, three groups of real
 Marts (6, 6 and 3), and two League rooms. The train interiors, North Shore
@@ -65,4 +65,4 @@ Check maps directly with the static renderer. The customer tile for each
 shop is two steps east of the clerk, facing west across a counter. The
 Minneapolis workshop, information desk and foreman also keep the original
 approach from (2, 5). Check the Community Kitchen from (5, 3) facing east
-and the Grain Exchange from (9, 5) facing west. No player save is needed.
+and the Millstone Exchange from (9, 5) facing west. No player save is needed.

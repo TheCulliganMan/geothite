@@ -4,7 +4,7 @@
   "name": "MINNESOTA STATE FAIRGROUNDS",
   "parent_hub": "MnStPaul",
   "status": "The open-roads edition uses Gate 5 on Snelling Avenue. The native_city_connection below describes the original pack before runtime changes.",
-  "identity": "A fair to explore and do things in: a midway, livestock and 4-H barns, dairy exhibits, food stalls, a show ring and a fairground loop. Separate map, not a fair sign or one vendor in the city.",
+  "identity": "A fair to explore and do things in: a midway, livestock and Sprout Guild barns, dairy exhibits, food stalls, a show ring and a fairground loop. Separate map, not a fair sign or one vendor in the city.",
   "extent_policy": "Fit the actual activities and readable native player cameras before freezing dimensions. Do not reserve a huge empty rectangle or shrink every activity into one plaza.",
   "access": {
     "from_hub": "MnStPaul",
@@ -44,7 +44,7 @@
     },
     {
       "id": "LIVESTOCK_4H",
-      "purpose": "At least one fully enterable barn, a small show ring, regional creature/handler pairs and a 4-H learning activity. Pens have solid native fences, real gates and connected public viewing paths."
+      "purpose": "At least one fully enterable barn, a small show ring, regional creature/handler pairs and a Sprout Guild learning activity. Pens have solid native fences, real gates and connected public viewing paths."
     },
     {
       "id": "DAIRY_BUILDING",
@@ -1250,7 +1250,7 @@
         "service": null,
         "stock": [],
         "lines": [
-          "The4-H care challenge is free."
+          "TheSprout Guild care challenge is free."
         ],
         "counter_tile": [
           37,
@@ -2224,7 +2224,7 @@
         "facing": "south",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 33. Look for us by the 4-H projects."
+          "Our group is number 33. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -2237,7 +2237,7 @@
         "facing": "east",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 34. Look for us by the 4-H projects."
+          "Our group is number 34. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -2250,7 +2250,7 @@
         "facing": "north",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 35. Look for us by the 4-H projects."
+          "Our group is number 35. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -2328,7 +2328,7 @@
         "facing": "south",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 41. Look for us by the 4-H projects."
+          "Our group is number 41. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -2341,7 +2341,7 @@
         "facing": "east",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 42. Look for us by the 4-H projects."
+          "Our group is number 42. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -2354,7 +2354,7 @@
         "facing": "north",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 43. Look for us by the 4-H projects."
+          "Our group is number 43. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3173,7 +3173,7 @@
         "facing": "north",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 115. Look for us by the 4-H projects."
+          "Our group is number 115. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3225,7 +3225,7 @@
         "facing": "west",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 120. Look for us by the 4-H projects."
+          "Our group is number 120. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3238,7 +3238,7 @@
         "facing": "south",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 121. Look for us by the 4-H projects."
+          "Our group is number 121. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3251,7 +3251,7 @@
         "facing": "east",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 122. Look for us by the 4-H projects."
+          "Our group is number 122. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3264,7 +3264,7 @@
         "facing": "north",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 123. Look for us by the 4-H projects."
+          "Our group is number 123. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3277,7 +3277,7 @@
         "facing": "west",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 124. Look for us by the 4-H projects."
+          "Our group is number 124. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3316,7 +3316,7 @@
         "facing": "west",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 128. Look for us by the 4-H projects."
+          "Our group is number 128. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3329,7 +3329,7 @@
         "facing": "south",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 129. Look for us by the 4-H projects."
+          "Our group is number 129. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3342,7 +3342,7 @@
         "facing": "east",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 130. Look for us by the 4-H projects."
+          "Our group is number 130. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3355,7 +3355,7 @@
         "facing": "north",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 131. Look for us by the 4-H projects."
+          "Our group is number 131. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3368,7 +3368,7 @@
         "facing": "west",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 132. Look for us by the 4-H projects."
+          "Our group is number 132. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3381,7 +3381,7 @@
         "facing": "south",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 133. Look for us by the 4-H projects."
+          "Our group is number 133. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3394,7 +3394,7 @@
         "facing": "east",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 134. Look for us by the 4-H projects."
+          "Our group is number 134. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3511,7 +3511,7 @@
         "facing": "north",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 143. Look for us by the 4-H projects."
+          "Our group is number 143. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3524,7 +3524,7 @@
         "facing": "west",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 144. Look for us by the 4-H projects."
+          "Our group is number 144. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3537,7 +3537,7 @@
         "facing": "south",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 145. Look for us by the 4-H projects."
+          "Our group is number 145. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3550,7 +3550,7 @@
         "facing": "east",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 146. Look for us by the 4-H projects."
+          "Our group is number 146. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3563,7 +3563,7 @@
         "facing": "north",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 147. Look for us by the 4-H projects."
+          "Our group is number 147. Look for us by the Sprout Guild projects."
         ]
       },
       {
@@ -3576,7 +3576,7 @@
         "facing": "west",
         "lines": [
           "Our club practiced handling all summer.",
-          "Our group is number 148. Look for us by the 4-H projects."
+          "Our group is number 148. Look for us by the Sprout Guild projects."
         ]
       }
     ],
@@ -5471,7 +5471,7 @@
       "five-metatile livestock barn",
       "six-metatile dairy exhibition hall",
       "eight-metatile exhibitors hall",
-      "two4-H and rural-craft pavilion wings"
+      "twoSprout Guild and rural-craft pavilion wings"
     ],
     "review_views": [
       {

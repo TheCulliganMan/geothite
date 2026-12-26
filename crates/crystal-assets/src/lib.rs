@@ -472,6 +472,8 @@ mod runtime_script_authoring;
 mod champion_second_act;
 mod grand_arenas;
 mod fair_festival;
+mod northstar_organizations;
+pub use northstar_organizations::{organization_actor_name, organization_room_name};
 mod western_towns;
 mod landmark_rooms;
 pub use western_towns::record_pier_landing;

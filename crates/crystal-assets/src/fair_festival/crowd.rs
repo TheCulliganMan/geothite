@@ -106,8 +106,8 @@ const PLACEMENTS: &[Placement] = &[
         [30, 44],
         "DOWN",
         &[
-            "The 4-H kids",
-            "have worked hard.",
+            "The Sprout Guild",
+            "kids worked hard.",
             "Watch how they",
             "lead an OATLET.",
         ],

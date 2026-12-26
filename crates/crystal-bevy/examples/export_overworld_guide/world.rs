@@ -332,7 +332,8 @@ pub(super) fn export(runtime: &CrystalRuntime, manifest: &Value, output: &Path) 
             let trainer = ids.first().and_then(|id| data.trainers.get(id));
             let name=trainer.map(|t|t.name.as_str())
                 .or_else(|| (o.sprite == "SPRITE_MN_CABIN_ADENA").then_some("Adena"))
-                .or_else(|| (o.script == "MnCanoeShopOwner").then_some("Canoe Shop owner"));
+                .or_else(|| (o.script == "MnCanoeShopOwner").then_some("Canoe Shop owner"))
+                .or_else(|| crystal_assets::organization_actor_name(map_id, &o.script));
             let mut actor = json!({"id":format!("{map_id}:object:{}",i+1),"label":o.label.as_ref().or(o.object_identifier.as_ref()).unwrap_or(&o.script),
                 "name":name,"sprite":o.sprite,"kind":o.object_type,"script":o.script,
                 "x":u64::from(o.x)+offset_x,"y":u64::from(o.y)+offset_y,"localX":o.x,"localY":o.y,

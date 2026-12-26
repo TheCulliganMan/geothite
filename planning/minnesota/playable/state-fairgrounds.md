@@ -347,7 +347,7 @@ The nearby lemonade, milk, produce and bakery stands form another food row.
 
 An eight-metatile red-roofed exhibitors' hall sells useful seed, stone,
 bird-keeping and craft items. The midway retains its free quiz and ring toss,
-with ball/ribbon stands and customer queues. Southern4-H and rural-craft
+with ball/ribbon stands and customer queues. Southern Sprout Guild and rural-craft
 pavilions add a care question, growing projects and additional merchants.
 The livestock, show ring, garden beds, dairy forecourt and picnic clusters
 have their own visitors, handlers and browsing lanes. Main streets remain two
@@ -558,7 +558,7 @@ All377 audio PCM hashes, frame counts and loop ranges pass.
 
 Eight production native views match368640 source pixels each with zero
 mismatches. They cover both ends of the main food pavilion, midway, show ring,
-garden, connected entrance, red exhibitors' hall and4-H projects. Original
+garden, connected entrance, red exhibitors' hall and Sprout Guild projects. Original
 GPU descriptors, untouched captures, source references and differences are in
 `renders/state-fair/expanded-native-v2`. The first capture attempt's garden
 placement overlapped a visitor; it is retained as a rejected fixture. The final

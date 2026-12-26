@@ -266,7 +266,7 @@ fn care(map: &mut MapModule) {
         ),
         (
             "Correct",
-            "Good care comes first! Here is a BERRY from our4-H project.",
+            "Good care comes first! Here is a BERRY from our Sprout Guild garden.",
         ),
         (
             "Hint",

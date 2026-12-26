@@ -202,6 +202,7 @@ impl CrystalRuntime {
         data.materialize_champion_second_act(&mut runtime_files, &mut trainer_portraits)?;
         if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
             data.materialize_western_quests()?;
+            data.materialize_fictional_organizations()?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {

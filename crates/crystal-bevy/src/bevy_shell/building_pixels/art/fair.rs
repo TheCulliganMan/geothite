@@ -419,7 +419,7 @@ impl Sprite {
             192 => {
                 self.market_roof(0, w / 2, COPPER, true);
                 self.market_roof(w / 2, w / 2, PINE, true);
-                self.fair_marquee(w / 2, "GARDEN", PINE, &LEAF, LIME);
+                self.fair_marquee(w / 2, "SPROUT GUILD", PINE, &LEAF, LIME);
             }
             224 => {
                 self.market_roof(0, w, PLUM, false);
