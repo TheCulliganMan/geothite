@@ -163,7 +163,9 @@ pub(super) fn paint(
                     // A native WATER cell can be solid winter ice (or a small
                     // rod hole). Keep the authored dock, path and grass marks;
                     // never stamp open-water lilies or ripples over its ice.
-                    if frozen && tileset_collision_tokens(source.tileset, source_block_at(source,x,y))
+                    if frozen && crystal_core::northstar::winter_water::seasonal_basin(
+                        &source.map.map_name, crystal_core::world::map::TilePosition::new(x.div_euclid(2) as i16,y.div_euclid(2) as i16))
+                        && tileset_collision_tokens(source.tileset, source_block_at(source,x,y))
                         .and_then(|cells| cells.get(((y.rem_euclid(4)/2)*2 + x.rem_euclid(4)/2) as usize))
                         .is_some_and(|token| matches!(token.as_str(), "WATER" | "WATER_21" | "ICE" | "ICE_23" | "ICE_2B"))
                     {

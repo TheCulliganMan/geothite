@@ -1418,7 +1418,7 @@ impl OverworldSession {
         if self.map.seasonal_water.frozen() && object.sprite.to_ascii_uppercase().contains("SWIMMER") {
             let tile = TilePosition::new(object.x as i16, object.y as i16);
             return !crate::world::collision::sample_raw_collision(&self.map,&self.tileset,tile)
-                .is_some_and(|sample| winter::seasonal_raw(&self.map.name,sample.permission));
+                .is_some_and(|sample| winter::seasonal_raw_at(&self.map.name,tile,sample.permission));
         }
         true
     }
@@ -1743,7 +1743,7 @@ impl OverworldSession {
         let tile = self.player.tile;
         self.map.seasonal_water.frozen()
             && crate::world::collision::sample_raw_collision(&self.map, &self.tileset, tile)
-                .is_some_and(|s| winter::seasonal_raw(&self.map.name, s.permission))
+                .is_some_and(|s| winter::seasonal_raw_at(&self.map.name, tile, s.permission))
             && sample_collision(&self.map, &self.tileset, tile)
                 .is_some_and(|s| s.permission == permissions::FLOOR)
     }

@@ -1038,7 +1038,7 @@ fn guide_camera(world: &mut crystal_core::world::session::OverworldSession, tile
         // A dry camera teleported over warm water is not a walking player.
         // Avoid triggering the native safe-thaw protection while exporting.
         let water = sample_raw_collision(&world.map, &world.tileset, tile)
-            .is_some_and(|s| winter_water::seasonal_raw(&world.map.name, s.permission));
+            .is_some_and(|s| winter_water::seasonal_raw_at(&world.map.name, tile, s.permission));
         world.player.mode = if water && world.map.seasonal_water == Phase::Open {
             MovementMode::Surf
         } else {

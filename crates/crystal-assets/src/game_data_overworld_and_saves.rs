@@ -605,7 +605,7 @@ impl GameDataSet {
         let badge = badges.get(requirement.index).copied().unwrap_or(false)
             || self.items.get(crystal_core::systems::field_moves::CANOE_ITEM).is_some_and(|item| state.bag.has_item(item));
         let wet = crystal_core::world::collision::sample_raw_collision(map, tileset, tile)
-            .is_some_and(|sample| winter::seasonal_raw(&map.name, sample.permission));
+            .is_some_and(|sample| winter::seasonal_raw_at(&map.name, tile, sample.permission));
         map.seasonal_water = winter::phase_for(
             &map.name, winter::snow_cover(&state.time), badge, wet, traversal, map.seasonal_water,
         );
