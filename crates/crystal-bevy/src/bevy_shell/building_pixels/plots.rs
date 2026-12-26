@@ -269,6 +269,9 @@ fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
             | (11, 63)
             | (45, 61),
         ) => (1, 4, 2),
+        ("MnGrandRapids", (15, 11) | (27, 11)) => (3, 8, 6),
+        ("MnInternationalFalls", (37, 9)) => (3, 6, 6),
+        ("MnInternationalFalls", (43, 21)) => (3, 6, 4),
         ("MnDetroitLakes", (11, 5))
         | ("MnGrandRapids", (21, 23))
         | ("MnStCloud", (37, 5))

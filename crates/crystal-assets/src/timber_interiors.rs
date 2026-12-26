@@ -19,6 +19,7 @@ mod homes;
 mod hq;
 mod mill_rooms;
 mod minneapolis;
+pub(crate) mod northern_towns;
 mod projection;
 mod saint_paul;
 pub(crate) mod st_cloud;
@@ -231,6 +232,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/league-lobby.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/brainerd-station.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/brainerd-homes.json"),
+            include_str!("../../../planning/minnesota/revisions/rooms-v01/northern-districts.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),

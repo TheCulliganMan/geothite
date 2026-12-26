@@ -46,6 +46,8 @@ mod st_paul_streets;
 mod rose_walk;
 #[path = "stillroot_grove.rs"]
 mod stillroot_grove;
+#[path = "northern_towns.rs"]
+mod northern_towns;
 #[path = "town_neighbors.rs"]
 mod town_neighbors;
 
