@@ -4486,6 +4486,7 @@ impl GameDataSet {
             crate::lakecountry_lessons::restore_owned_moves(self, state);
         }
         session.set_time(state.time.registers.hours, state.time.time_of_day);
+        self.sync_seasonal_water(state, session)?;
         session.sync_event_flag_memory(&state.flags);
         let result_tag = result.result_tag();
         // The loaded state is validated at runtime-shell construction and

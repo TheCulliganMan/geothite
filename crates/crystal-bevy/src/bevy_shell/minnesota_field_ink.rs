@@ -556,6 +556,85 @@ impl<'a> Paint<'a> {
     }
 }
 
+/// The 16px collision quadrant is the unit of water/ice, including fishing holes.
+/// Draw at map-global pixel coordinates so the surface doesn't crawl when scrolling.
+pub(super) fn seasonal_water_paint<'a>(
+    source: &ResolvedRenderSource<'_>, phase: crystal_core::northstar::winter_water::Phase,
+    slot: usize, block: u16, sub_x: usize, sub_y: usize, position: [i32; 2],
+    frame: &mut BattleTransitionTile,
+) -> Option<Paint<'a>> {
+    use crystal_core::northstar::winter_water as winter;
+    use crystal_core::world::{collision::permissions, map::TilePosition};
+    let name = source.map.map_name.as_str();
+    if !winter::seasonal_water_map(name) || phase == winter::Phase::Native {
+        return None;
+    }
+    let raw = super::tileset_collision_tokens(source.tileset, block)?.get(sub_y / 2 * 2 + sub_x / 2)?.as_str();
+    let permission = match raw {
+        "WATER" => permissions::WATER,
+        "ICE" | "ICE_23" => permissions::ICE,
+        "ICE_2B" => permissions::ICE_2B,
+        _ => 0xff,
+    };
+    let p = TilePosition::new((position[0].div_euclid(2)) as i16,(position[1].div_euclid(2)) as i16);
+    let night = source.art_key.time_of_day == "nite" || source.art_key.time_of_day == "night";
+    let ice = if night { [[128,162,194],[105,143,178],[77,113,154],[54,99,139]] }
+        else { [[228,245,251],[194,222,240],[146,191,219],[67,143,188]] };
+    let water = if night { [[90,149,183],[63,119,165],[42,88,143],[29,67,114]] }
+        else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
+    if winter::seasonal_raw(name, permission) {
+        let hole = phase.frozen() && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
+        // Warm native water remains on the existing animated water sheet.
+        if !phase.frozen() && permission == permissions::WATER { return None; }
+        // The permanent Rainy slip courses retain native ice art when frozen.
+        if phase.frozen() && !hole && permission != permissions::WATER { return None; }
+        frame.palette = if hole {
+            if night { [[128,162,194],[77,113,154],[63,119,165],[29,67,114]] }
+                else { [[228,245,251],[146,191,219],[95,184,225],[34,113,178]] }
+        } else if phase.frozen() { ice } else { water };
+        for y in 0..8 {
+            for x in 0..8 {
+                let gx=position[0]*8+x as i32;
+                let gy=position[1]*8+y as i32;
+                let lx=gx.rem_euclid(16)-8;
+                let ly=gy.rem_euclid(16)-8;
+                let radius=lx*lx*3+ly*ly*5;
+                let pattern=(gx*17+gy*31).rem_euclid(29);
+                frame.indices[y*8+x]=if hole {
+                    if radius<115 { if pattern<4 {2} else {3} }
+                    else if radius<190 {1} else {0}
+                } else if phase.frozen() {
+                    if (gx+gy*2).rem_euclid(53)==0 && gy.rem_euclid(16)<7 {2}
+                    else if pattern<2 {1} else {0}
+                } else {
+                    if gy.rem_euclid(7)==0 && (gx+gy*3).rem_euclid(31)<8 {1}
+                    else if pattern==0 {0} else {2}
+                };
+            }
+        }
+        frame.priority_from_row = None;
+        return Some(Paint { slot, fill: Fill::Tile });
+    }
+    // The former icefield cliff rocks use sharp blue ice-path artwork. Replace
+    // only those authored rock quadrants in the thaw with low rounded stone;
+    // retain exact wall collision and untouched tree/grass quadrants.
+    if !phase.frozen() && name == "MnRainyRiverIcefields" && raw == "WALL"
+        && matches!(block,73..=76 | 82 | 87..=89)
+    {
+        frame.palette = if night {[[88,108,104],[115,120,112],[75,83,85],[47,55,63]]}
+            else {[[143,202,105],[183,174,144],[126,123,110],[77,82,79]]};
+        for y in 0..8 {
+            for x in 0..8 {
+                let lx=(position[0]*8+x as i32).rem_euclid(16)-8;
+                let ly=(position[1]*8+y as i32).rem_euclid(16)-9;
+                let r=lx*lx+ly*ly;
+                frame.indices[y*8+x]=if r>52 {0} else if ly< -1 {1} else if ly<4 {2} else {3};
+            }
+        }
+        return Some(Paint { slot, fill: Fill::Tile });
+    }
+    None
+}
 /// The expanded desktop camera sees padding beyond small rooms. Leave
 /// connected rooms and all authored tiles inside the resolved map untouched.
 pub(super) fn room_margin(

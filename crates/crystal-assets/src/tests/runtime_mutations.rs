@@ -2800,6 +2800,7 @@ fn runtime_jumptextfaceplayer_turns_last_talked_object_before_text_wait() {
     let mut state = GameState::default();
     let mut session = OverworldSession::with_events_and_objects(
         OverworldMapData {
+            seasonal_water: Default::default(),
             name: "RuntimeMap".to_string(),
             width: 1,
             height: 2,

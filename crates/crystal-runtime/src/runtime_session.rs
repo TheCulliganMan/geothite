@@ -1654,6 +1654,7 @@ impl RuntimeOverworldSession {
         let divider_trace = RuntimeDividerTrace::new(recording.samples().iter().copied());
         drop(recording);
         overworld.set_time(state.time.registers.hours, state.time.time_of_day);
+        runtime.data.sync_seasonal_water(&state, &mut overworld)?;
         overworld.sync_event_flag_memory(&state.flags);
         let outcome = RuntimeMutationOutcome {
             result: RuntimeMutationResult::ClockUpdated,
@@ -1699,6 +1700,7 @@ impl RuntimeOverworldSession {
         let divider_trace = RuntimeDividerTrace::new(recording.samples().iter().copied());
         drop(recording);
         overworld.set_time(state.time.registers.hours, state.time.time_of_day);
+        runtime.data.sync_seasonal_water(&state, &mut overworld)?;
         overworld.sync_event_flag_memory(&state.flags);
         let outcome = RuntimeMutationOutcome {
             result: RuntimeMutationResult::ManualClockSet,

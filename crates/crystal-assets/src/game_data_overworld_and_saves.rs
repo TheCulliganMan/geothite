@@ -571,6 +571,9 @@ impl GameDataSet {
                 player_tile.y
             );
         }
+        if let Some(state) = state {
+            self.seasonal_water_phase(state, &mut map, &tileset, player_tile, traversal_state);
+        }
         if !Self::can_occupy_runtime_tile(&map, &tileset, player_tile, traversal_state)
             && !self.runtime_tile_is_connection_source(module, player_tile)?
         {
@@ -589,6 +592,32 @@ impl GameDataSet {
         );
         session.frame = frame;
         Ok(session)
+    }
+
+    fn seasonal_water_phase(
+        &self, state: &GameState, map: &mut OverworldMapData, tileset: &TilesetCollision,
+        tile: TilePosition, traversal: PlayerTraversalState,
+    ) {
+        use crystal_core::northstar::winter_water as winter;
+        if !winter::seasonal_water_map(&map.name) { return; }
+        let requirement = &self.field_moves.surf.badge;
+        let badges = if requirement.region.eq_ignore_ascii_case("kanto") { &state.badges.kanto } else { &state.badges.johto };
+        let badge = badges.get(requirement.index).copied().unwrap_or(false);
+        let wet = crystal_core::world::collision::sample_raw_collision(map, tileset, tile)
+            .is_some_and(|sample| winter::seasonal_raw(&map.name, sample.permission));
+        map.seasonal_water = winter::phase_for(
+            &map.name, winter::snow_cover(&state.time), badge, wet, traversal, map.seasonal_water,
+        );
+    }
+
+    pub fn sync_seasonal_water(&self, state: &GameState, session: &mut OverworldSession) -> Result<()> {
+        let previous = session.map.seasonal_water;
+        self.seasonal_water_phase(state, &mut session.map, &session.tileset,
+            session.player.tile, session.player.mode.traversal_state());
+        if previous != session.map.seasonal_water {
+            session.refresh_seasonal_object_roster().map_err(|e| anyhow::anyhow!("seasonal roster: {e:?}"))?;
+        }
+        Ok(())
     }
 
     fn can_occupy_runtime_tile(
@@ -1019,6 +1048,7 @@ impl GameDataSet {
         let input_candidate = JoypadState::compute_mask(buttons);
         let mut staged_state = state.clone();
         let mut staged_session = session.clone();
+        self.sync_seasonal_water(&staged_state, &mut staged_session)?;
         crystal_core::systems::map_name_sign::place_map_name_sign(&mut staged_state.map_name_sign);
         let mut rng = CrystalRandom::new(staged_state.random_state, &mut *divider);
         // This transactional path intentionally stages full state/session
@@ -1717,6 +1747,7 @@ impl GameDataSet {
         if warp.is_some() || connection.is_some() {
             grass_rustle = None;
         }
+        self.sync_seasonal_water(&staged_state, &mut staged_session)?;
         let snapshot = staged_session.snapshot();
         staged_state.random_state = rng.state();
         self.commit_overworld_snapshot_data(

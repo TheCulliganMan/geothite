@@ -6335,6 +6335,7 @@ fn render_playfield(
                 map.attributes.tileset_name.hash(&mut hasher);
                 tileset_art_key.time_of_day.hash(&mut hasher);
                 ground.hash(&mut hasher);
+                snapshot.seasonal_water.hash(&mut hasher);
                 map.attributes.border_block.hash(&mut hasher);
                 snapshot
                     .progression
@@ -6919,9 +6920,18 @@ fn render_playfield(
                         // Resolve animation in the original palette first. Keep
                         // bridges on their own clipped texture and colour bank.
                         if bridge_viewport_tiles.last().is_some_and(Option::is_none)
-                            && let Some(paint) = minnesota_field_ink::room_margin(
+                            && let Some(paint) = minnesota_field_ink::seasonal_water_paint(
+                                source,
+                                if source.map.map_name == snapshot.overworld.map_name
+                                    && snapshot.seasonal_water != crystal_core::northstar::winter_water::Phase::Native {
+                                    snapshot.seasonal_water
+                                } else if snow {
+                                    crystal_core::northstar::winter_water::Phase::Frozen
+                                } else { crystal_core::northstar::winter_water::Phase::Open },
+                                transition_tiles.len(), block, sub_x, sub_y, [source_x, source_y], &mut tile,
+                            ).or_else(|| minnesota_field_ink::room_margin(
                                 source, source_x, source_y, transition_tiles.len(), &mut tile,
-                            ).or_else(|| classic.place(
+                            )).or_else(|| classic.place(
                                 transition_tiles.len(), source_tile_index, block,
                                 [source_x, source_y], animated, &mut tile,
                             ))

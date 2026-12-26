@@ -64,6 +64,7 @@ mod tests {
         let neighbor = Arc::new(neighbor);
         runtime.map_catalog = vec![Arc::clone(&base), Arc::clone(&neighbor)];
         let mut active = OverworldMapData {
+            seasonal_water: Default::default(),
             name: base.map_name.clone(),
             width: base.attributes.width,
             height: base.attributes.height,

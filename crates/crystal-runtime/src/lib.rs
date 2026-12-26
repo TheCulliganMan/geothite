@@ -515,6 +515,7 @@ fn reject_unexpected_gift_pokemon_inputs(
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeShellSnapshot {
+    pub seasonal_water: crystal_core::northstar::winter_water::Phase,
     /// Minnesota's first two lesson levels, computed from the battle rules.
     pub opening_levels: Option<crystal_assets::OpeningLevels>,
     /// Capture expedition state; ordinary combat remains independent.
