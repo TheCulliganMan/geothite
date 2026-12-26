@@ -1,0 +1,161 @@
+//! Native controller entrances and optional scene permission boundaries.
+use super::interior_life::fixture;
+use super::northstar_ice_lair::event;
+use super::winona::{at, finish, finish_dialogue, press};
+use anyhow::Result;
+use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+use crystal_core::input::GameButton::{A, B, Down, Left, Right, Up};
+use crystal_runtime::CrystalRuntime;
+use std::path::PathBuf;
+
+const TITLE: &str = "EVENT_MN_LEAGUE_CHAMPION";
+const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
+const RELEASED: &str = "EVENT_MN_KETTLURK_RELEASED";
+
+fn load() -> Result<(AssetRoot, CrystalRuntime)> {
+    let path = PathBuf::from(std::env::var("CRYSTAL_CINEMATIC_STORY_PACK")?);
+    let root = AssetRoot::new(path.parent().expect("pack directory"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(
+        &root,
+        read_loaded_verified_compiled_game_pack(&path)?,
+    )?;
+    Ok((root, runtime))
+}
+
+#[test]
+#[ignore = "requires current V2 story pack in CRYSTAL_CINEMATIC_STORY_PACK"]
+fn cinematic_optional_entrances_remain_optional() -> Result<()> {
+    let (root, runtime) = load()?;
+    let untouched = [
+        "EVENT_MN_BORDER_REPORT",
+        "EVENT_MN_FAIR_PRIZE_CLAIMED",
+        "EVENT_MN_LAKE_DERBY",
+        "EVENT_MN_PRAIRIE_CIRCUIT_REWARDED",
+        "EVENT_MN_LAKE_OBSERVATIONS_REWARDED",
+        TITLE,
+        RESTORED,
+    ];
+    for (map, start, step, arrival, flag) in [
+        (
+            "MnMilleLacs",
+            (2, 12),
+            Right,
+            (3, 12),
+            "EVENT_MN_N2_MILLE_WELCOME",
+        ),
+        (
+            "MnDetroitLakes",
+            (4, 19),
+            Left,
+            (3, 19),
+            "EVENT_MN_N2_DETROIT_WELCOME",
+        ),
+        (
+            "MnDetroitLakes",
+            (45, 19),
+            Left,
+            (44, 19),
+            "EVENT_MN_N2_DETROIT_WELCOME",
+        ),
+        (
+            "MnDetroitLakes",
+            (24, 5),
+            Down,
+            (24, 6),
+            "EVENT_MN_N2_DETROIT_WELCOME",
+        ),
+        (
+            "MnMoorhead",
+            (31, 13),
+            Left,
+            (30, 13),
+            "EVENT_MN_N2_MOORHEAD_WELCOME",
+        ),
+        (
+            "MnInternationalFalls",
+            (20, 26),
+            Up,
+            (20, 25),
+            "EVENT_MN_N2_FALLS_WELCOME",
+        ),
+    ] {
+        let mut c = fixture(&root, &runtime, map, start);
+        press(&mut c, step);
+        assert!(finish(&mut c) > 0, "{map} entry must be visible");
+        assert!(event(&c, flag), "missing arrival {flag}");
+        at(&mut c, map, arrival);
+        for f in untouched {
+            assert!(!event(&c, f), "{map} granted {f} on entry");
+        }
+    }
+
+    let map = "MnStateFairgrounds";
+    let mut c = fixture(&root, &runtime, map, (92, 67));
+    press(&mut c, Down);
+    assert!(finish_dialogue(&mut c, true) > 0);
+    press(&mut c, B);
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_N2_FAIR_WELCOME"));
+    assert!(!event(&c, "EVENT_MN_N2_FAIR_CHASE"));
+    assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
+    assert_eq!(runtime.data().maps[map].objects.len(), 255);
+    for f in untouched {
+        assert!(!event(&c, f), "{map} granted {f} on decline");
+    }
+
+    let mut c = fixture(&root, &runtime, map, (92, 67));
+    press(&mut c, Down);
+    finish_dialogue(&mut c, true);
+    press(&mut c, A);
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_N2_FAIR_CHASE"));
+    assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
+    for _ in 0..4 {
+        press(&mut c, Left);
+    }
+    press(&mut c, Up);
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_N2_FAIR_REUNION"));
+    assert!(!event(&c, "EVENT_MN_FAIR_PRIZE_CLAIMED"));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires current V2 story pack in CRYSTAL_CINEMATIC_STORY_PACK"]
+fn cinematic_optional_legendary_gates_preserved() -> Result<()> {
+    let (root, runtime) = load()?;
+    for restored in [false, true] {
+        let mut c = fixture(&root, &runtime, "MnDevilsKettle", (30, 30));
+        if restored {
+            let flags = &mut c.shell.shell.session_mut().state_mut().flags;
+            flags.set_event_flag(RESTORED, true)?;
+            flags.set_event_flag(RELEASED, true)?;
+        }
+        press(&mut c, Down);
+        finish(&mut c);
+        assert_eq!(event(&c, "EVENT_MN_N2_KETTLE_WELCOME"), restored);
+        assert!(!event(&c, "EVENT_MN_DEVILS_KETTLE_CAUGHT"));
+    }
+    for champion in [false, true] {
+        let mut c = fixture(&root, &runtime, "MnStillrootGrove", (16, 26));
+        if champion {
+            c.shell
+                .shell
+                .session_mut()
+                .state_mut()
+                .flags
+                .set_event_flag(TITLE, true)?;
+        }
+        press(&mut c, Down);
+        finish(&mut c);
+        assert_eq!(event(&c, "EVENT_MN_N2_STILLROOT_WELCOME"), champion);
+        for clue in [
+            "EVENT_MN_ANCIENT_MIRE_TIMBER",
+            "EVENT_MN_ANCIENT_MIRE_FOOTPRINT",
+            "EVENT_MN_ANCIENT_MIRE_MOSS",
+        ] {
+            assert!(!event(&c, clue), "entrance is not an actual observation");
+        }
+    }
+    Ok(())
+}
