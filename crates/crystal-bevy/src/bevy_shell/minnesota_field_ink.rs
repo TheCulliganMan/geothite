@@ -583,7 +583,7 @@ pub(super) fn seasonal_water_paint<'a>(
     };
     let p = TilePosition::new((position[0].div_euclid(2)) as i16,(position[1].div_euclid(2)) as i16);
     let night = source.art_key.time_of_day == "nite" || source.art_key.time_of_day == "night";
-    let ice = if night { [[128,162,194],[105,143,178],[77,113,154],[54,99,139]] }
+    let ice = if night { [[104,122,176],[88,108,155],[65,88,133],[49,78,121]] }
         else { [[228,245,251],[194,222,240],[146,191,219],[67,143,188]] };
     let water = if night { [[90,149,183],[63,119,165],[42,88,143],[29,67,114]] }
         else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
@@ -613,7 +613,7 @@ pub(super) fn seasonal_water_paint<'a>(
         // The permanent Rainy slip courses retain native ice art when frozen.
         if phase.frozen() && !hole && !park_edge && !matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
         frame.palette = if hole {
-            if night { [[128,162,194],[77,113,154],[63,119,165],[29,67,114]] }
+            if night { [[104,122,176],[65,88,133],[55,95,153],[26,55,98]] }
                 else { [[228,245,251],[146,191,219],[95,184,225],[34,113,178]] }
         } else if phase.frozen() { ice } else { water };
         for y in 0..8 {
