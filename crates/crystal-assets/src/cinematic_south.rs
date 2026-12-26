@@ -1191,7 +1191,7 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     let key_offer = rows(room, "MN_ICE_HQ_ADA")?.clone();
     let index = key_offer
         .iter()
-        .position(|r| r == &c("verbosegiveitem", &["CARD_KEY", "1"]))
+        .position(|r| r == &c("giveitem", &["CARD_KEY", "1"]))
         .context("Ada's actual card key")?;
     let mut offer = page("MnIceHQCardOfferText");
     offer.pop();
@@ -1205,13 +1205,19 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("iffalse", &[DONE]),
             c("checkevent", &["EVENT_MN_ICE_HQ_CARD_RECEIVED"]),
             c("iftrue", &[DONE]),
-            c("moveobject", &["MN_ICE_HQ_ADA", "9", "20"]),
-            c("turnobject", &["MN_ICE_HQ_ADA", "UP"]),
+            // Arrival on the public Records stair is separated from Ada's staff wing.
+            // Preserve the actual pad A/B traversal before the key can be obtained.
+            c("readvar", &["VAR_XCOORD"]),
+            c("ifless", &["20", DONE]),
+            c("applymovement", &["MN_ICE_HQ_ADA", "MnN2SouthAdaApproach"]),
+            c("turnobject", &["MN_ICE_HQ_ADA", "LEFT"]),
             c("scall", &["MnN2SouthAdaGive"]),
-            c("moveobject", &["MN_ICE_HQ_ADA", "25", "5"]),
+            c("applymovement", &["MN_ICE_HQ_ADA", "MnN2SouthAdaReturn"]),
             end(),
         ],
     );
+    movement(room, "MnN2SouthAdaApproach", &["LEFT", "LEFT"]);
+    movement(room, "MnN2SouthAdaReturn", &["RIGHT", "RIGHT"]);
     open_scene(data, room, "MnN2SouthAdaEntry");
     Ok(())
 }

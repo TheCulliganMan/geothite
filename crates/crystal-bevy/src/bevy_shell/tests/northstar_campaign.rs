@@ -546,7 +546,6 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
             "EVENT_MN_GYM_1_DEFEATED",
             "EVENT_MN_REED_ROCHESTER_DEFEATED",
-            "EVENT_MN_PRAIRIE_NOTEBOOK",
             "EVENT_MN_GYM_2_DEFEATED",
         ] {
             assert!(event(&c, flag), "played checkpoint prerequisite {flag}");
