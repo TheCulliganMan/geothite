@@ -282,8 +282,11 @@ fn league_finale_all_five_rematch_intros_require_recorded_championship() {
     .enumerate()
     {
         for champion in [false, true] {
-            let (_, r, mut c) = setup(map, [5, 8], champion, index as u8);
-            interact(&mut c, &r, (5, 7));
+            let axis = if index < 2 { 11 } else { 13 };
+            let y = if index == 4 { 8 } else { 7 };
+            let (_, _, mut c) = setup(map, [axis, y + 2], champion, index as u8);
+            press(&mut c, GameButton::Up);
+            at(&mut c, map, (axis as i16, (y + 1) as i16));
             page(
                 &mut c,
                 &format!("{map}{}Text", if champion { "Rematch" } else { "Before" }),
