@@ -1,7 +1,7 @@
-import json
+import json,sys
 from pathlib import Path
 from collections import deque
-geo=json.loads(Path('../1227-interior-quality/target/interior-geometry.json').read_text())
+geo=json.loads(Path(sys.argv[1] if len(sys.argv)>1 else '../1227-interior-quality/target/interior-geometry.json').read_text())
 p=Path('planning/minnesota/revisions/1227-service-interiors')
 ps=json.loads((p/'plans.json').read_text());art=json.loads((p/'art.json').read_text())
 for fn in (p.parent/'rooms-v01').glob('*.json'):
@@ -36,4 +36,3 @@ for r in ps:
     x,y=n['at'];assert c(x,y)=='WALL' and (x,y+1) in seen
  access+=1
 print('PASS',len(ps),'rooms:',access,'expanded with all new floor reachable; exact original protected addresses;',len(changed),'safe changed quadrants;',draw_count,'illustrations; unchanged script-block strides')
-

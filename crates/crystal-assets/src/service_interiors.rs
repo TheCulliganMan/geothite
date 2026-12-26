@@ -181,6 +181,8 @@ mod tests {
     #[test]
     fn distinct_service_plans_keep_all_addresses_and_have_full_native_art() {
         let mut ids = BTreeSet::new();
+        let art = crate::timber_interiors::drawings().expect("native artwork collection");
+        let mut expanded = 0;
         for p in PLANS.iter() {
             assert!(ids.insert(&p.id));
             assert_eq!(p.old.len(), usize::from(p.old_width * p.height));
@@ -188,7 +190,41 @@ mod tests {
             assert_eq!(p.draw.len(), p.blocks.len() * 4);
             assert!(p.notes.len() <= 1);
             assert!(p.width >= p.old_width);
+            if p.width == p.old_width {
+                assert_eq!(p.old, p.blocks, "{} changed fixed station geometry", p.id);
+            } else {
+                expanded += 1;
+            }
+            for f in p.draw.iter().flatten() {
+                let mut terms = f.rsplitn(3, '|');
+                let palette = terms.next().expect("finish palette");
+                let tile = terms.next().expect("finish tile");
+                assert!(
+                    art.tiles.contains_key(tile),
+                    "{} missing art {}",
+                    p.id,
+                    tile
+                );
+                assert!(
+                    art.palettes.contains_key(palette),
+                    "{} missing palette {}",
+                    p.id,
+                    palette
+                );
+            }
+            for note in &p.notes {
+                compile(
+                    &note
+                        .lines
+                        .iter()
+                        .cloned()
+                        .map(|lines| AuthoredDialoguePage { lines })
+                        .collect::<Vec<_>>(),
+                )
+                .expect("service display fits native dialogue");
+            }
         }
         assert_eq!(ids.len(), 51);
+        assert_eq!(expanded, 41);
     }
 }
