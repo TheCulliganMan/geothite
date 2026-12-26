@@ -3,7 +3,6 @@ use crystal_assets::AssetRoot;
 use crystal_core::input::GameButton;
 use crystal_core::models::{Dv, MAX_BOX_MONS, MAX_PC_BOXES, PcBox};
 use crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS;
-use crystal_core::world::map::Direction;
 use crystal_runtime::CrystalRuntime;
 
 use super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
@@ -243,11 +242,11 @@ fn northwoods_discovery_controller_both_seam_lanes_and_continue() {
     for lane in [4, 5] {
         let (root, r, mut c) = setup(OUTSIDE, (13, 12));
         let before = c.shell.shell.session().state().clone();
-        travel(&mut c, GameButton::Up, GATE, (0, 4));
-        assert_eq!(
-            c.snapshot().expect("west entry").overworld.facing,
-            Direction::Right
-        );
+        travel(&mut c, GameButton::Up, GATE, (1, 4));
+        // The current gate uses passive floor-arrival warp 5, not the active
+        // exit carpet at (0,4). Waiting must never bounce the player outside.
+        c.wait_frames(64).expect("settled west arrival");
+        at(&mut c, GATE, (1, 4));
         walk(&mut c, &r, (8, lane));
         travel(&mut c, GameButton::Right, MAP, (3, 34));
         c = continued(
@@ -258,11 +257,9 @@ fn northwoods_discovery_controller_both_seam_lanes_and_continue() {
         );
         at(&mut c, MAP, (3, 34));
         assert!(!visible(&mut c, "BABEHEMOTH") && !visible(&mut c, "BUNJANT"));
-        travel(&mut c, GameButton::Up, GATE, (9, 4));
-        assert_eq!(
-            c.snapshot().expect("east entry").overworld.facing,
-            Direction::Left
-        );
+        travel(&mut c, GameButton::Up, GATE, (8, 4));
+        c.wait_frames(64).expect("settled east arrival");
+        at(&mut c, GATE, (8, 4));
         walk(&mut c, &r, (1, lane));
         travel(&mut c, GameButton::Left, OUTSIDE, (13, 12));
         let after = c.shell.shell.session().state();

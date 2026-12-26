@@ -6,6 +6,7 @@ use crystal_runtime::CrystalRuntime;
 
 use super::super::VisibleShellController;
 use super::interior_life::{fixture, load, talk, walk};
+use super::minnesota_gyms::northstar_campaign_finale::walk_cedar;
 use super::r10_gallery::{continue_save, press};
 
 const ROOM: &str = "MnGrandMaraisShoreGate";
@@ -110,6 +111,29 @@ fn shore_gate_controller_retains_both_actual_road_seams() {
         cross(&mut c, GameButton::Left, "MnR12C00R01", (63, 6 + lane));
         let mut c = fixture(&root, &r, "MnGrandMarais", (18 + lane, 0));
         cross(&mut c, GameButton::Up, ROAD, (26 + lane, 23));
+        cross(&mut c, GameButton::Down, "MnGrandMarais", (18 + lane, 0));
+
+        // Enter on the real north road, use the ordinary return around the
+        // one-way ledge, pass through the Shore Gate, and continue into
+        // Gunflint. The inverse lane must return to the same coastal exit.
+        // Positions (32,17) and (26,17) avoid the two trainer sightlines.
+        cross(&mut c, GameButton::Up, ROAD, (26 + lane, 23));
+        for point in [(32, 21), (32, 17), (26, 17), (25, 14 + lane)] {
+            walk_cedar(&mut c, &r, point);
+        }
+        cross(&mut c, GameButton::Left, ROOM, (8, 4 + lane));
+        walk(&mut c, &r, (1, 4 + lane));
+        cross(&mut c, GameButton::Left, ROAD, (18, 14 + lane));
+        walk(&mut c, &r, (0, 14 + lane));
+        cross(&mut c, GameButton::Left, "MnR12C00R01", (63, 6 + lane));
+        cross(&mut c, GameButton::Right, ROAD, (0, 14 + lane));
+        walk(&mut c, &r, (18, 14 + lane));
+        cross(&mut c, GameButton::Right, ROOM, (1, 4 + lane));
+        walk(&mut c, &r, (8, 4 + lane));
+        cross(&mut c, GameButton::Right, ROAD, (25, 14 + lane));
+        for point in [(26, 17), (32, 17), (32, 21), (26 + lane, 23)] {
+            walk_cedar(&mut c, &r, point);
+        }
         cross(&mut c, GameButton::Down, "MnGrandMarais", (18 + lane, 0));
     }
 }
