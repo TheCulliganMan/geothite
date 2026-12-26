@@ -74,19 +74,7 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     let (root, r, _) = interior_life::load();
     // Enter from the shop's front door, with an old save paused immediately
     // after its real Hale battle but before anyone found the paddle rack.
-    let room = &r.data().maps["MnBoundaryWatersSurveyShelter"];
-    let warp = room
-        .events
-        .warps
-        .iter()
-        .find(|w| w.target_map == "MnBoundaryWaters" || w.target_map == "MnMaraisCedarApproach")
-        .expect("front door");
-    let mut c = interior_life::fixture_at_tile(
-        &root,
-        &r,
-        "MnBoundaryWatersSurveyShelter",
-        (warp.x as i16, warp.y as i16),
-    );
+    let mut c = interior_life::fixture(&root, &r, "MnBoundaryWatersSurveyShelter", (8, 10));
     for index in 0..7 {
         c.shell
             .shell
@@ -120,7 +108,7 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     assert!(event(&c, "EVENT_MN_BASIN_LATCH"));
     assert!(event(&c, "EVENT_MN_ARC_LINK_SENT"));
     assert!(!event(&c, "EVENT_MN_SURVEY_RESTORED"));
-    walk(&mut c, &r, (12, 9));
+    walk(&mut c, &r, (13, 7));
     travel(&mut c, Up, "MnBoundaryLanding", (43, 68));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_LANDING_SEEN"));
