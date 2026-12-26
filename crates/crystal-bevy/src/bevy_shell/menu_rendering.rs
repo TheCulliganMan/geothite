@@ -6854,7 +6854,11 @@ fn render_playfield(
                             source, art, source_x, source_y, runtime_shell.lcd_animation_frame,
                         ))
                         .unwrap_or_else(|| (source_tile_index, tile_handle.clone()));
-                    let bridge = if rendered.bridge_scene {
+                    let prairie_underbridge = source.tileset.tileset_id == "mn_prairie_headwaters"
+                        && source.map.map_name.starts_with("MnR16")
+                        && matches!(block, 0xca | 0xcb)
+                        && source_tile_index == 0x14;
+                    let bridge = if rendered.bridge_scene && !prairie_underbridge {
                         match bridge_source_overlay::overlay_spec(
                             source.tileset, block, sub_x, sub_y, &tile_handle,
                         ) {
