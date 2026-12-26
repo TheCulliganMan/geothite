@@ -226,6 +226,18 @@ fn older_type_records_continue_without_changing_learned_moves() -> Result<()> {
     let mut c = setup()?;
     let root = c.shell.asset_root.clone();
     let runtime = c.shell.runtime.clone();
+    let real = PathBuf::from(std::env::var("NORTHSTAR_OLD2601_PIKE_DIR")?);
+    let mut found = 0;
+    for p in std::fs::read_dir(real)? {
+        let path = p?.path();
+        if path.extension().and_then(|x| x.to_str()) != Some("crystalsave") { continue; }
+        let old = runtime.load_save(path)?;
+        let mon = old.storage.party.pokemon.iter().flatten().find(|p|p.species.id=="PIKEMAN").context("original 2601 Pike")?;
+        assert_eq!(mon.species.type2,"STEEL");
+        assert!(mon.moves.iter().any(|m|m.name=="SURF"));
+        found += 1;
+    }
+    assert_eq!(found,2,"two genuine previous-version Pike checkpoints");
     let expected = [("PIKEMAN", "FIGHTING", "STEEL"), ("PORTABEAU", "NORMAL", "WATER")];
     let mut saved = Vec::new();
     for (id, before, after) in expected {
