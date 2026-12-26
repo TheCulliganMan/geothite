@@ -7,6 +7,8 @@ footing and warp coordinates. The existing public lobby registration
 still arrives at (4,16). All original trainer, champion and recorder
 scripts, order, team IDs, win requirements, door callback values and
 save/defeat/recovery behavior are retained; no new battle or event flag.
+New coordinate triggers only dispatch the existing challenge after an
+automatic approach.
 
 Walk-square dimensions and existing actor staging:
 
@@ -62,3 +64,33 @@ source-design visuals, not a new game build or runtime capture. The
 quality-pass integration owner must invoke `data.materialize_grand_arenas()?`
 in the Basin runtime overlay before snapshot export; the current 2601
 release remains unchanged.
+
+
+## Automatic League staging
+
+The passive arrival lanes remain [4/5,16] in each Elite room and
+[4/5,22] for Casey. New northbound gold arrows at (4,15)/(5,15)
+or (4,21)/(5,21) indicate the prep-to-challenge threshold. The script
+is inactive while the player stands on the passive arrival, so they
+may open the party or item menu. At the E4 row only the two reachable
+entry lanes trigger; the wider Champion entrance also covers the
+remaining accessible first-row floor tiles (x1..24), so a side step
+does not bypass the challenge.
+
+Each step trigger checks the existing active-run event and exact
+preceding win count; failed or already-defeated members return silently.
+The accepted path is computed from the installed native collision,
+avoiding every actor and warp, and uses ordinary native big_step
+movement (four visible movement ticks per tile) to the existing
+battle actor's front square. It sets the same talking object as manual
+interaction and jumps to the unmodified original Challenge label. The
+original challenge, rematch, party, door and defeat-recovery programs
+do not change indices or flags. The old manual interaction stays
+available from saves already within a room. No Hall of Fame changes.
+
+Static occupied-floor routes: Fern and Flint 17–18 brisk tiles, Veil
+21–22, Halden 19–20, Casey 13–27 depending on which accessible
+foyer tile is used. No arrival tile triggers, all routes are under the
+28-step bound, and no movement traverses a warp or occupied square.
+The registrar preserves the original run/recovery instructions and
+adds a short gold-marker preparation hint.

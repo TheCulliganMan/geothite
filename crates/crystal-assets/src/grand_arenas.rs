@@ -13,6 +13,8 @@ use crate::authored_dialogue::{AuthoredDialoguePage, compile};
 use crate::runtime_script_authoring::refresh_event_section;
 use crate::{GameDataSet, MapModule};
 
+mod entry_challenge;
+
 #[derive(Deserialize)]
 pub(crate) struct Plan {
     pub(crate) id: String,
@@ -321,11 +323,12 @@ fn dialogue(room: &mut MapModule) -> Result<()> {
 
 impl GameDataSet {
     /// Install the reviewed League architecture and gym finishes on the exact
-    /// regional floorplans. No new battles, event slots, or badge gates.
+    /// regional floorplans. No new battles, persistent flags, or badge gates.
     ///
     /// Returns errors for malformed source, inaccessible preserved exits, or
     /// incomplete actor approaches.
     pub fn materialize_grand_arenas(&mut self) -> Result<()> {
+        let mut leagues = 0;
         for plan in plans()? {
             let Some(before) = self.maps.get(&plan.id).cloned() else {
                 continue;
@@ -364,6 +367,10 @@ impl GameDataSet {
                 refresh_event_section(&mut room);
             }
             validate(self, &before, &room, plan)?;
+            entry_challenge::install(self, &mut room)?;
+            if room.id.starts_with("MnLeagueRoom") {
+                leagues += 1;
+            }
             dialogue(&mut room)?;
             let attributes = &room.attributes;
             let constant = attributes
@@ -410,6 +417,9 @@ impl GameDataSet {
                 &room,
             )?;
             self.maps.insert(plan.id.clone(), room);
+        }
+        if leagues == 4 {
+            entry_challenge::hint(self)?;
         }
         Ok(())
     }
