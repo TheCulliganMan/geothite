@@ -90,7 +90,7 @@ fn rapids(city: &mut MapModule) {
     }
 }
 
-fn falls(city: &mut MapModule) {
+fn expand_falls(city: &mut MapModule) {
     let old_width = usize::from(city.attributes.width);
     // Extend to the east without shifting any existing coordinates. The
     // southern Route 17 seam retains its offset and its two original lanes.
@@ -472,7 +472,7 @@ impl GameDataSet {
             if town == RAPIDS {
                 rapids(&mut city);
             } else {
-                falls(&mut city);
+                expand_falls(&mut city);
             }
             let constant = city
                 .attributes
