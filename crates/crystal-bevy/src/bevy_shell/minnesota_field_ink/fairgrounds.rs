@@ -85,6 +85,20 @@ fn paving(x: i32, y: i32, block: u16) -> Option<Paving> {
     if (25..=38).contains(&x) && (47..=57).contains(&y) {
         return Some(Ring);
     }
+    // The open north lane is now a single crop-art court, not scattered
+    // meadow between unrelated stalls. The pictures themselves are flat
+    // floor mosaics, while their judge remains at the actual north stand.
+    if (19..=44).contains(&x) && (2..=7).contains(&y) {
+        return Some(Court);
+    }
+    // Lay out the actual wheel queue and the picnic court as continuous
+    // walkable festival grounds; unrelated gardens and encounter lawns stay.
+    if (4..=9).contains(&x) && (14..=20).contains(&y) {
+        return Some(Midway);
+    }
+    if (55..=75).contains(&x) && (28..=33).contains(&y) {
+        return Some(Food);
+    }
     // Keep the native short meadow, flowers and encounter grass between
     // avenues. Only the old sand paths receive a district material.
     if block == 2 {
@@ -193,6 +207,15 @@ fn texture(paving: Paving, x: i32, y: i32) -> u8 {
             // Painted exhibit bays, a central presentation aisle and clear
             // boundaries; all lines are flat, not a new obstacle.
             let (u, v) = (x - 25 * 16, y - 47 * 16);
+            let rx = u - 7 * 16;
+            let ry = v - 5 * 16;
+            let radius = rx * rx + ry * ry;
+            if (50..=145).contains(&radius) {
+                return if (rx + ry).rem_euclid(6) <= 2 { 0 } else { 3 };
+            }
+            if ry > 7 && ry < 24 && ((rx + ry / 3 + 3).abs() < 3 || (rx - ry / 3 - 3).abs() < 3) {
+                return 3;
+            }
             let on_line = (4..=5).contains(&u)
                 || (14 * 16 - 6..=14 * 16 - 5).contains(&u)
                 || (4..=5).contains(&v)
@@ -239,6 +262,172 @@ fn picnic_pixel(x: i32, y: i32) -> u8 {
         _ => 1,
     }
 }
+// Each canopy occupies the already-solid wall row immediately north of a
+// small counter. Match the location and collision, never paint across a
+// vendor aperture, the path, a doorway or a grass encounter.
+type Roof = (&'static str, i32, i32, Palette, bool);
+const GOLD_ROOF: Palette = [
+    [255, 242, 182],
+    [238, 169, 74],
+    [189, 101, 51],
+    [80, 50, 60],
+];
+const RED_ROOF: Palette = [[255, 239, 191], [237, 108, 86], [168, 50, 65], [71, 37, 53]];
+const BLUE_ROOF: Palette = [[242, 247, 221], [95, 177, 207], [46, 94, 151], [35, 40, 77]];
+const GREEN_ROOF: Palette = [[246, 241, 174], [137, 188, 91], [47, 121, 87], [32, 61, 58]];
+const PLUM_ROOF: Palette = [
+    [252, 221, 172],
+    [195, 130, 187],
+    [119, 74, 142],
+    [58, 38, 76],
+];
+const BOOTH_ROOFS: [Roof; 20] = [
+    ("BERRIES", 24, 7, PLUM_ROOF, true),
+    ("WATER", 34, 7, BLUE_ROOF, false),
+    ("LEMON", 56, 21, GOLD_ROOF, true),
+    ("MILK", 64, 21, BLUE_ROOF, false),
+    ("CROPS", 72, 21, GREEN_ROOF, false),
+    ("BAKE", 80, 21, RED_ROOF, true),
+    ("QUIZ", 8, 23, BLUE_ROOF, true),
+    ("RINGS", 16, 23, RED_ROOF, true),
+    ("BALLS", 24, 23, PLUM_ROOF, true),
+    ("PRIZES", 32, 23, GOLD_ROOF, true),
+    ("GEAR", 6, 37, BLUE_ROOF, false),
+    ("FEED", 14, 37, GREEN_ROOF, false),
+    ("HERBS", 54, 39, GREEN_ROOF, false),
+    ("CRAFT", 62, 39, PLUM_ROOF, true),
+    ("APPLE", 70, 39, RED_ROOF, false),
+    ("BLOOMS", 78, 39, PLUM_ROOF, false),
+    ("SNACKS", 6, 57, GOLD_ROOF, true),
+    ("HONEY", 14, 57, GOLD_ROOF, false),
+    ("AID", 78, 57, RED_ROOF, false),
+    ("GARDEN", 86, 57, GREEN_ROOF, false),
+];
+const PRIZE_ROOF: Roof = ("RIBBON", 20, 63, BLUE_ROOF, false);
+
+fn booth_roof(x: i32, y: i32) -> Option<Roof> {
+    BOOTH_ROOFS
+        .into_iter()
+        .chain([PRIZE_ROOF])
+        .find(|&(_, left, row, _, _)| y == row && (left..left + 4).contains(&x))
+}
+
+// Flat striped tents at the midway, standing-seam roofs on the market
+// stands, each marked with a real product or activity in the native glyphs.
+fn canopy(px: i32, py: i32, label: &str, stripe: bool) -> u8 {
+    use crate::bevy_shell::northstar_journal::glyph;
+    if px == 0 || px == 63 || py == 0 || py == 15 {
+        return 3;
+    }
+    if py <= 2 {
+        return 0;
+    }
+    let sign_w = label.len() as i32 * 6 + 4;
+    let left = (64 - sign_w) / 2;
+    if (left..left + sign_w).contains(&px) && (4..=12).contains(&py) {
+        if px == left || px == left + sign_w - 1 || py == 4 || py == 12 {
+            return 2;
+        }
+        let u = px - left - 2;
+        if u >= 0
+            && (5..=11).contains(&py)
+            && let Some(letter) = label.as_bytes().get((u / 6) as usize)
+            && u % 6 < 5
+            && (glyph(*letter)[(py - 5) as usize] & (16 >> (u % 6))) != 0
+        {
+            return 0;
+        }
+        return 3;
+    }
+    if py == 13 {
+        return 0;
+    }
+    if py == 14 {
+        return 2;
+    }
+    if stripe {
+        if (px / 8) % 2 == 0 { 0 } else { 1 }
+    } else if (px + py * 2) % 16 == 0 {
+        2
+    } else {
+        1
+    }
+}
+
+// Two large seed pictures in the north court are deliberately flat. From the
+// aisle the player can inspect a stalk of corn and a fish fashioned from
+// colored seed mosaics. The nearby crop-art judge asks for these two pictures.
+const CORN_SEEDS: [&str; 10] = [
+    ".......y........",
+    "......yyy.......",
+    ".....yyyy.......",
+    ".....yyyy.......",
+    ".....gyyyg......",
+    ".....ggyyg......",
+    "..gg..gggg..gg..",
+    "...gg.gggg.gg...",
+    "...gg...g...gg..",
+    ".......gg.......",
+];
+const FISH_SEEDS: [&str; 10] = [
+    "................",
+    "......bb........",
+    "....bbbbbb......",
+    "..bbbbbbbbbb..bb",
+    ".bbd.bbbbbbbbbbb",
+    ".bbbbbbbbbbbbbbb",
+    "..bbbbbbbbbb..bb",
+    "....bbbbbb......",
+    "......bb........",
+    "................",
+];
+const CORN_PALETTE: Palette = [[244, 221, 169], [236, 179, 56], [57, 125, 76], [97, 58, 48]];
+const FISH_PALETTE: Palette = [
+    [238, 221, 175],
+    [54, 143, 185],
+    [98, 191, 177],
+    [41, 61, 70],
+];
+
+fn mosaic(x: i32, y: i32) -> Option<(i32, i32, bool)> {
+    if !(2..=5).contains(&y) {
+        return None;
+    }
+    if (23..=30).contains(&x) {
+        Some((23, 2, false))
+    } else if (35..=42).contains(&x) {
+        Some((35, 2, true))
+    } else {
+        None
+    }
+}
+
+fn seed_pixel(px: i32, py: i32, fish: bool) -> u8 {
+    // Each panel is 128 by 64. A flat, patterned border frames the artwork
+    // rather than suggesting a solid obstacle over a traversable tile.
+    if !(2..=125).contains(&px) || !(2..=61).contains(&py) {
+        return 3;
+    }
+    if !(5..=122).contains(&px) || !(5..=58).contains(&py) {
+        return if (px + py) % 4 < 2 { 1 } else { 2 };
+    }
+    // Individual seeds repeat within the 6px squares of a larger image.
+    let (u, v) = (px - 16, py - 7);
+    if u < 0 || v < 0 || u >= 96 || v >= 50 {
+        return 0;
+    }
+    let art = if fish { &FISH_SEEDS } else { &CORN_SEEDS };
+    let seed = art[(v / 5) as usize].as_bytes()[(u / 6) as usize];
+    if seed == b'.' || (u % 3 == 0 && v % 3 == 0) {
+        return 0;
+    }
+    match seed {
+        b'y' | b'b' => 1,
+        b'g' => 2,
+        b'd' => 3,
+        _ => 0,
+    }
+}
 impl<'a> Grounds<'a> {
     pub(super) fn new(source: &ResolvedRenderSource<'a>) -> Option<Self> {
         if source.map.map_name != "MnStateFairgrounds"
@@ -268,6 +457,37 @@ impl<'a> Grounds<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let (x, y) = (u.div_euclid(2), v.div_euclid(2));
+        if let Some((label, left, row, palette, stripe)) = booth_roof(x, y)
+            && self.field.cell(x, y) == Some("WALL")
+            && self.field.cell(x, y + 2) == Some("COUNTER")
+        {
+            tile.palette = self.light.illuminate(palette);
+            tile.indices = std::array::from_fn(|i| {
+                canopy(
+                    u * 8 + i as i32 % 8 - left * 16,
+                    v * 8 + i as i32 / 8 - row * 16,
+                    label,
+                    stripe,
+                )
+            });
+            return true;
+        }
+        if let Some((left, row, fish)) = mosaic(x, y)
+            && self.field.cell(x, y) == Some("FLOOR")
+        {
+            tile.priority_from_row = None;
+            tile.palette = self
+                .light
+                .illuminate(if fish { FISH_PALETTE } else { CORN_PALETTE });
+            tile.indices = std::array::from_fn(|i| {
+                seed_pixel(
+                    u * 8 + i as i32 % 8 - left * 16,
+                    v * 8 + i as i32 / 8 - row * 16,
+                    fish,
+                )
+            });
+            return true;
+        }
         if block == 0x86
             && picnic(x, y)
             && self.field.cell(x, y) == Some("WALL")

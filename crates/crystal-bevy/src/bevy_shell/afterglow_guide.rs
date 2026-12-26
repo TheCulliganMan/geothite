@@ -37,12 +37,19 @@ impl Canvas {
             }
         }
         self.guide_venues();
-        self.rect(20, 22, 5, 5, BLUE);
-        self.rect(21, 23, 3, 3, MINT);
-        self.rect(22, 22, 1, 5, OCHRE);
-        self.rect(20, 24, 5, 1, OCHRE);
-        self.rect(118, 26, 4, 2, RUST);
-        self.rect(118, 25, 4, 1, STRAW);
+        if gate_five {
+            // The two flat seed pictures sit above the north stalls. The
+            // graphic is a location pin, not a promise of a shortcut.
+            self.guide_block(23, 2, 8, 4, OCHRE);
+            self.guide_block(35, 2, 8, 4, MINT);
+        } else {
+            self.rect(20, 22, 5, 5, BLUE);
+            self.rect(21, 23, 3, 3, MINT);
+            self.rect(22, 22, 1, 5, OCHRE);
+            self.rect(20, 24, 5, 1, OCHRE);
+            self.rect(118, 26, 4, 2, RUST);
+            self.rect(118, 25, 4, 1, STRAW);
+        }
         self.souvenirs();
         self.guide_key();
         let (x, y) = project(here);

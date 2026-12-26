@@ -228,9 +228,13 @@ fn exhibition(w: i32, index: i32) -> (Ramp, Badge, Ramp) {
         _ => [
             (BERRY, BREAD, SUN),
             (CLAY, CORN, SUN),
-            (PINE, LEMON, SUN),
-            (PLUM, JAR, PLUMS),
-        ][index.rem_euclid(4) as usize],
+            (PINE, BREAD, SUN),
+            (PLUM, CUP, SUN),
+            (LAKE, BOTTLE, MILK),
+            (BERRY, CUP, MILK),
+            (PINE, LEAF, LIME),
+            (CLAY, JAR, SUN),
+        ][index.rem_euclid(8) as usize],
     }
 }
 
@@ -270,7 +274,7 @@ impl Sprite {
         // fronts. Keep the vendor-visible aperture and the authentic counter
         // footprint, changing only the artwork on the existing solid lip.
         for i in 0..w / 16 {
-            let (p, symbol, _) = goods(i / 8);
+            let (p, symbol, _) = goods(i / 4);
             let food = [BREAD, CORN, LEMON, BOTTLE, APPLE, JAR].contains(&symbol);
             let garden = [LEAF, BLOOM, THREAD, KIT].contains(&symbol);
             for dx in 0..16i32 {
@@ -305,11 +309,57 @@ impl Sprite {
         // Rest the wares on the front lip. The vendor owns every pixel
         // between the two posts above row 16, including in a battle flash.
         for left in (16..w - 16).step_by(16) {
-            let (_, symbol, ramp) = goods(left / 128);
+            let (_, symbol, ramp) = goods(left / 64);
             self.counter_display(left, symbol, ramp);
+        }
+        if w == 64 && y == 24 {
+            self.midway_counter(x);
         }
     }
 
+    /// Three hand-drawn attractions above the same solid counter lip. Keep
+    /// the seller's upper opening unobscured and the customer approach clear.
+    fn midway_counter(&mut self, x: i32) {
+        self.depth = PORCH;
+        match x {
+            8 => {
+                // Quiz desk: the illuminated question board and score cards.
+                self.rect(24, 16, 16, 12, LINE);
+                self.rect(25, 17, 14, 9, LAKE[1]);
+                self.motif(28, 17, &QUESTION, SUN);
+                self.courses(17, 22, 6, &[LINE, LIGHT, IVORY[2], LINE]);
+                self.courses(41, 22, 6, &[LINE, LIGHT, IVORY[2], LINE]);
+            }
+            16 => {
+                // Rings on the counter and three pegs which visually teach
+                // where a round of ring toss is actually played.
+                self.rect(16, 17, 32, 11, CEDAR[0]);
+                self.rect(17, 18, 30, 9, IVORY[3]);
+                for (i, center) in [22i32, 32, 42].into_iter().enumerate() {
+                    let color = [BERRY[2], LAKE[2], PINE[2]][i];
+                    for dx in -4i32..=4 {
+                        for dy in -3i32..=3 {
+                            let ellipse = 9 * dx * dx + 16 * dy * dy;
+                            if (78..=164).contains(&ellipse) {
+                                self.dot(center + dx, 23 + dy, color);
+                            }
+                        }
+                    }
+                    self.rect(center - 1, 17, 3, 6, LINE);
+                    self.rect(center, 18, 1, 5, GOLD);
+                }
+            }
+            32 => {
+                // Prize rack: real ribbon-shaped pennants, not an anonymous
+                // repeat of the Pokeball vendor.
+                self.rect(16, 17, 32, 11, LAKE[0]);
+                for (left, ramp) in [(18, LAKE), (27, BERRY), (36, SUN)] {
+                    self.motif(left, 18, &RIBBON, ramp);
+                }
+            }
+            _ => {}
+        }
+    }
     /// Alternating tent panels narrow towards a pennant at the ridge.
     fn silk_tent(&mut self, left: i32, width: i32, hem: i32, p: Ramp) {
         let half = width / 2;
@@ -383,12 +433,14 @@ impl Sprite {
                 self.fair_marquee(w / 2, "MIDWAY", LAKE, &RIBBON, SUN);
             }
             _ => {
-                for (i, name) in ["BAKERY", "CORN", "LEMONADE", "JAM"]
-                    .into_iter()
-                    .enumerate()
+                for (i, name) in [
+                    "COOKIE", "CORN", "PRETZ", "CURDS", "ROOT", "CREAM", "PICKLE", "KETTLE",
+                ]
+                .into_iter()
+                .enumerate()
                 {
-                    let left = i as i32 * w / 4;
-                    let span = w / 4;
+                    let left = i as i32 * w / 8;
+                    let span = w / 8;
                     let (cloth, mark, colors) = exhibition(w, i as i32);
                     self.market_roof(left, span, cloth, i % 2 == 1);
                     self.fair_marquee(left + span / 2, name, cloth, &mark, colors);
@@ -434,7 +486,7 @@ impl Sprite {
     }
 
     pub(super) fn livestock_sign(&mut self, c: i32) {
-        self.fair_marquee(c, "STOCK", BERRY, &RIBBON, SUN);
+        self.fair_marquee(c, "LIVESTOCK", BERRY, &RIBBON, SUN);
     }
 
     fn fair_marquee(&mut self, c: i32, name: &str, cloth: Ramp, mark: &Badge, colors: Ramp) {
