@@ -3,6 +3,9 @@
 
 use std::collections::BTreeSet;
 
+#[path = "northstar_journal_cinematic.rs"]
+mod cinematic;
+
 use crystal_assets::northstar_friend::{
     BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6, CURRENT,
 };
@@ -20,6 +23,11 @@ pub(super) fn enabled(pack: &str) -> bool {
 
 pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entry {
     let has = |event: &str| flags.contains(event);
+    if pack.split('+').any(|id| id == "northstar-mille-lacs-basin-v1") {
+        if let Some(entry) = cinematic::lead(flags, badges) {
+            return entry;
+        }
+    }
     if has("EVENT_MN_LEAGUE_RUN_ACTIVE") || has(TITLE) {
         return trail(flags, badges, true);
     }
@@ -74,10 +82,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
                 Harbor,
                 "THE SHORT PADDLE",
                 [
-                    "IVY SAW REED GET IN.",
-                    "LOOK FOR A SHORT PADDLE",
-                    "ON THE RACK BY THE DOOR",
-                    "INSIDE CEDAR TACKLE.",
+                    "THE ASSISTANT IS HERE.",
+                    "SHE POINTS TO THE RACK.",
+                    "PULL THE SHORT PADDLE",
+                    "TO REVEAL THE STAIRS.",
                 ],
             );
         }
@@ -400,10 +408,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "THE LAKE LINE",
             [
-                "A BIRD ON THE LAKE MIC!",
-                "THE NOTE MENTIONS A",
-                "PREVIEW. WHICH DECK",
-                "IS STILL DARK?",
+                "MIDDLE AND RIGHT ARE ON.",
+                "TURN THE LEFT SWITCH.",
+                "THEN USE THE RECORDER",
+                "AT THE BACK OF STUDIO.",
             ],
         );
     }
@@ -413,10 +421,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "SILENT TAPE",
             [
-                "THE WARNING STOPPED IN",
-                "THE HEADPHONES. CHECK",
-                "THE NOTE FOR THE LAKE",
-                "LINE. COUNT FROM LEFT.",
+                "THE MIDDLE IS ON.",
+                "USE THE RIGHT SWITCH.",
+                "THEN THE LEFT SWITCH",
+                "AT THE STUDIO BOOTH.",
             ],
         );
     }
@@ -426,10 +434,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "THE THREE DECKS",
             [
-                "TOVA CUT THE WORD DRILL",
-                "OFF THE TAPE. LOOK FOR",
-                "A NOTE ON THE RECORDER",
-                "IN THE NORTHEAST.",
+                "TOVA IS OUT OF THE WAY.",
+                "USE MIDDLE, THEN RIGHT,",
+                "THEN LEFT. THE KEEPER",
+                "IS ON THE RECORDER.",
             ],
         );
     }
@@ -573,8 +581,8 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "VALE LEFT THE GATES OPEN.",
                 "THE WATER IS STILL BROWN.",
-                "CHECK THE DRAWING BEHIND",
-                "HIS POST AT THE LOCKS.",
+                "USE THE REEDS SWITCH.",
+                "THEN USE LAKE SWITCH.",
             ],
         );
     }
