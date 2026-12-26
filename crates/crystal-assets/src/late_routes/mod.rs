@@ -65,7 +65,7 @@ impl GameDataSet {
             );
             let bank_data = self
                 .tilesets
-                .get_mut(bank)
+                .get_mut(&bank)
                 .context("trail collision bank")?;
             let collision = &mut bank_data.collision;
             let art = files
