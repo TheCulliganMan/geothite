@@ -616,7 +616,7 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
     use crystal_core::systems::{map_context::SpawnMemoryUpdate, time::{GameDate, TimeState}};
     use crystal_core::world::{
         collision::{sample_collision, sample_raw_collision, permissions},
-        movement::{MovementMode, StepOptions, StepOutcome},
+        map::TilePosition, movement::{MovementMode, StepOptions, StepOutcome},
     };
     // This test exercises the current verified runtime composition, not the
     // historical 32x24 sliding-course pack pinned by load() above. Keep that
