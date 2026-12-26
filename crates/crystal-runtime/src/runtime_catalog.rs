@@ -129,6 +129,7 @@ impl CrystalRuntime {
                 data.materialize_fair_festival()?;
                 data.materialize_medical_device_district()?;
                 data.materialize_ice_anglers()?;
+                data.materialize_miner_ranger_trainers()?;
             }
         }
         let audio_manifest = if audio_compression.is_none()
