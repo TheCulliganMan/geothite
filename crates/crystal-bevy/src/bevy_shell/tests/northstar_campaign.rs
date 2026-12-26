@@ -104,7 +104,9 @@ fn depart_prairie(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Ass
         assert!(event(c, "EVENT_MN_N2_CONVOY_LEFT"));
     }
     super::super::earned_route_machines::cut(c, r, root);
-    walk_to(c, r, (24, 4));
+    walk_to(c, r, (24, 2));
+    press(c, GameButton::Up);
+    super::super::winona::finish(c); // Torven's original road potion.
     travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
     if r.data()
         .story_event_script_constants
@@ -662,6 +664,17 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 2, id));
             if try_battle(&mut c, &r, id, &flag) {
                 northstar_earned_gyms::leave(&mut c, &r, 2, "MnMankato", (10, 12));
+                if id == "MN_GYM_2"
+                    && r.data()
+                        .story_event_script_constants
+                        .global
+                        .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE")
+                    && event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE")
+                {
+                    super::super::northstar_ice_lair::page(&mut c, "MnN2SouthConvoyDepartureText");
+                    super::super::winona::finish(&mut c);
+                    assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+                }
                 if sand_strategy {
                     restore_starter_lead(&mut c);
                 }

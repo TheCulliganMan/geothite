@@ -511,6 +511,13 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthVarelCue"]),
         ],
     );
+    rows(room, "MnRochesterGymGuide")?.splice(
+        0..0,
+        [
+            c("scall", &["MnN2SouthVarelCheck"]),
+            c("iffalse", &["MnN2SouthVarelWait"]),
+        ],
+    );
     rows(room, "MnRochesterGymLeaderReward")?.insert(0, c("scall", &["MnN2SouthVarelEntry"]));
     open_scene(data, room, "MnN2SouthVarelEntry");
     Ok(())
@@ -787,7 +794,7 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     trainer.party.clear();
     trainer.win_quote.clear();
     trainer.lose_quote.clear();
-    for (species, level) in [("CINDORE", 15), ("LEECHURGE", 16)] {
+    for (species, level) in [("CINDORE", 15), ("LEECHIMP", 16)] {
         trainer
             .party
             .push(crystal_core::models::TrainerPartyPokemon {
@@ -816,6 +823,11 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     text(
         room,
+        "MnN2SouthTailLossText",
+        &["ICE GRUNT: You cannot catch up now!"],
+    );
+    text(
+        room,
         "MnN2SouthTailWinText",
         &["Blast! I'll miss the convoy!"],
     );
@@ -828,7 +840,7 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     fight.extend([
         c(
             "winlosstext",
-            &["MnN2SouthTailWinText", "MnN2SouthTailWinText"],
+            &["MnN2SouthTailWinText", "MnN2SouthTailLossText"],
         ),
         c("loadtrainer", &[&class, GRUNT]),
         c("startbattle", &[]),

@@ -41,6 +41,23 @@ pub(super) const RESCUE_RADIO_EXCHANGE: &[&str] = &[
 ];
 
 pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -> Vec<String> {
+    if label == "MnWHomeIntroText"
+        && runtime
+            .data()
+            .story_event_script_constants
+            .global
+            .contains_key("EVENT_MN_N2_IVY_REPORT_SENT")
+    {
+        return [
+            "MOM: Tamarack\nneeds help at the",
+            "river! Go to her\nFIELD STATION. She",
+            "says water POKEMON\nare stranded.",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    }
+
     let path = std::env::var_os("CRYSTAL_NORTHSTAR_CANONICAL_STORY_SOURCE")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| {
@@ -128,7 +145,8 @@ pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -
         Value::Null
     };
     let revised = edits.as_object().and_then(|rooms| {
-        rooms.values()
+        rooms
+            .values()
             .chain(story["regional_talk"].as_object()?.values())
             .find_map(|room| room.get(label)?.get(1)?.as_array())
     });
