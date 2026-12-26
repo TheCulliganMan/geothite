@@ -640,6 +640,15 @@ const FLOWER_COOL: Palette = [
     [120, 175, 92],
     [70, 120, 76],
 ];
+// Outdoor display beds go dormant under settled snow. Preserve the row
+// artwork with muted seed heads and stems, but give it a snow backing instead
+// of coating every index with the generic lawn palette (index 2 is the soil).
+const FLOWER_FROST: Palette = [
+    [236, 242, 245],
+    [182, 168, 158],
+    [221, 237, 245],
+    [136, 162, 175],
+];
 fn show_garden(x: i32, y: i32) -> Option<(i32, Palette)> {
     if !(47..=51).contains(&y) {
         return None;
@@ -752,11 +761,28 @@ impl<'a> Grounds<'a> {
                         h,
                     )
                 });
+                if self.snow {
+                    // Court paint is visible through a thin coating, not a
+                    // bright summer-colored rectangle in a snowy street.
+                    let frost = self.light.illuminate([
+                        [230, 243, 248],
+                        [214, 228, 239],
+                        [156, 177, 199],
+                        [104, 127, 151],
+                    ]);
+                    for (color, ice) in tile.palette.iter_mut().zip(frost) {
+                        for (channel, value) in color.iter_mut().zip(ice) {
+                            *channel = ((u16::from(*channel) + 3 * u16::from(value) + 2) / 4) as u8;
+                        }
+                    }
+                }
                 return true;
             }
             if let Some((left, colors)) = show_garden(x, y) {
                 tile.priority_from_row = None;
-                tile.palette = self.light.illuminate(colors);
+                tile.palette = self
+                    .light
+                    .illuminate(if self.snow { FLOWER_FROST } else { colors });
                 tile.indices = std::array::from_fn(|i| {
                     flower_row(
                         u * 8 + i as i32 % 8 - left * 16,

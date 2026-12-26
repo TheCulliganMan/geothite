@@ -94,7 +94,7 @@ pub(super) fn paint(
         if source.map.map_name == "MnStCloud" {
             st_cloud::paint(source, col, row, data, tiles);
         } else if source.map.map_name == "MnDuluth" {
-            duluth::paint(source, col, row, data, tiles);
+            duluth::paint(source, col, row, data, tiles, ground_snow);
         }
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
