@@ -471,6 +471,7 @@ mod western_towns;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
 mod ice_broadcast;
+mod ice_anglers;
 mod native_tile_png;
 mod voyageurs_start;
 pub use lakelight::LAKELIGHT_MOVES;
