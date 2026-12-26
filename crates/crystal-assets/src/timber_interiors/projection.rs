@@ -448,6 +448,18 @@ impl PublicRoom {
 /// # Errors
 /// Returns an error if the built-in drawing collection is malformed.
 pub fn resolve(
+    map: &str, tileset: &str, width: usize, blocks: &[u16], layout: &[u8],
+) -> Result<Option<Interior>> {
+    if crate::service_interiors::plan(map).is_some() {
+        let art = drawings()?;
+        if let Some(interior) = super::service::project(art, map, tileset, width, blocks, layout)? {
+            return Ok(Some(interior));
+        }
+    }
+    resolve_prior(map, tileset, width, blocks, layout)
+}
+
+pub(super) fn resolve_prior(
     map: &str,
     tileset: &str,
     width: usize,

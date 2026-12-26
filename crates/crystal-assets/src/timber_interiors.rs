@@ -24,6 +24,7 @@ pub(crate) mod northern_towns;
 pub(crate) mod district_landmarks;
 mod projection;
 mod quality;
+mod service;
 mod saint_paul;
 pub(crate) mod st_cloud;
 pub use homes::open_residential_aisles;
@@ -258,6 +259,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-landmarks/room-art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-interior-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-service-interiors/art.json"),
             include_str!("../../../planning/minnesota/gyms/grand-arenas-v01/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/st-cloud.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),
