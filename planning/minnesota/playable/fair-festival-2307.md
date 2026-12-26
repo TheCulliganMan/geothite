@@ -43,3 +43,28 @@ missing festival flags after existing runtime additions.
 A focused current-Basin controller fixture is available as
 `basin_festival_restores_midway_at_actual_attractions` with
 `CRYSTAL_FAIR_FESTIVAL_PACK`. Never use a personal save to exercise it.
+
+### Christmas follow-up: a visibly busy fair
+
+The full exterior already reached the native byte-sized actor ceiling, 255.
+The former 113 rotating visitors had narrow four-hour shifts. At noon the
+published native projection showed only 168 of them and at 22:00 only 148.
+The festival now retains 19 special shift-only guests, extends 20 daytime
+family groups until 20:00, and has 74 other scheduled guests attend from
+06:00 to 23:00. Counts: **236 at noon and 222 at 22:00**, with 142 still
+present after closing. All 35 original trainers and 255 actor identities
+are unchanged. 31 previously dispersed stationary residents move into
+specific groups for food lines, Sky Wheel, picnic tables, show-ring
+spectators, prize desk and Gate 5, with new initial and repeat dialogue.
+The repeat conversations preserve their original trigger flags.
+
+Static compiled candidate review compared all 255 original and new locations
+against the native collision grid: every actor on FLOOR, all coordinates
+distinct, all warps and triggers and service approaches preserved, no new
+actor intersects an authored patrol perimeter or fixed trainer sightline.
+With all 255 actors present, a floor graph flood from both Gate 5 landings
+reached the same 4,871 cells before and after and preserved every originally
+reachable actor approach. Art projection uses the candidate's actual native
+background and per-actor sprite atlas at native resolution, including the
+previously hidden guests' audit poses. It is a pre-integration projection,
+not a substitute for rendering the updated runtime on the integrated build.
