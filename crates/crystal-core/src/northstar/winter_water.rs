@@ -7,7 +7,7 @@ use super::weather::{Region, Sky};
 /// Rivers, waterfalls, harbors and permanent magical ice retain their authored collision.
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
-        | "MnBoundaryWaters" | "MnRainyRiverIcefields")
+        | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
             .iter().any(|prefix| map.starts_with(*prefix))
@@ -57,6 +57,7 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnBoundarySafariC01R02" => &[(4,2)], // 396 water/ice
         "MnBoundaryWaters" => &[(14,18),(18,10),(5,4)], // 376 water/ice
         "MnDetroitLakes" => &[(12,26),(27,31)], // 277 water/ice
+        "MnLayeredFen" => &[(15,7),(23,17),(32,16)], // two standing ponds, dry-bank access
         "MnLakeItasca" => &[(26,16),(23,33)], // 380 water/ice
         "MnLeechLake" => &[(35,23),(51,40),(55,6),(57,24)], // 783 water/ice
         "MnMilleLacs" => &[(30,15),(36,23),(17,29)], // 567 water/ice
