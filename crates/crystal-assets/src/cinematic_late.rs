@@ -85,9 +85,19 @@ fn scene_table(
             .entry(room.id.clone())
             .or_default()
             .insert(id.clone(), 0);
-        if room.map_script_section_commands.is_empty() {
+        if !room
+            .map_script_section_commands
+            .iter()
+            .any(|r| r.command == "def_scene_scripts")
+        {
             section(room, "def_scene_scripts", &[], 0);
-            section(room, "def_callbacks", &[], 1);
+            if !room
+                .map_script_section_commands
+                .iter()
+                .any(|r| r.command == "def_callbacks")
+            {
+                section(room, "def_callbacks", &[], 1);
+            }
         }
         let at = room
             .map_script_section_commands
@@ -123,10 +133,13 @@ fn scene_table(
         if let Some(row) = room
             .map_script_section_commands
             .iter_mut()
-            .filter(|r| r.command == "scene_script")
+            .filter(|r| matches!(r.command.as_str(), "scene_script" | "scene_const"))
             .nth(index)
         {
-            if row.args.is_empty() {
+            if row.command == "scene_const" {
+                row.command = "scene_script".into();
+                row.args.insert(0, wrapper);
+            } else if row.args.is_empty() {
                 row.args.push(wrapper);
             } else {
                 row.args[0] = wrapper;
@@ -483,7 +496,7 @@ impl GameDataSet {
                 BRIEF,
                 &[
                     "ENGINEER: Wait! Those pump serials match the ore cargo that came in last night.",
-                    "CAPTAIN EERO has the manifest. His ship is the NORTH BELL.",
+                    "The captain has the manifest. Her ship is the NORTH BELL.",
                     "Go to the southwest docks. Board the ship by the gangway. I'll wait in the HARBOR WORKSHOP.",
                 ],
             );
@@ -565,7 +578,7 @@ impl GameDataSet {
                 room,
                 "MnN2LateCaptainText",
                 &[
-                    "CAPTAIN EERO: There it is! Heavy pumps. Destination: NORTH SHORE. They paid to conceal the crates.",
+                    "CAPTAIN: There it is! Heavy pumps. Destination: NORTH SHORE. They paid to conceal the crates.",
                     "We can't let them use our lake to damage another. Take this information to the HARBOR WORKSHOP.",
                 ],
             );
@@ -630,7 +643,7 @@ impl GameDataSet {
                 room,
                 "MnN2LateReceiverShipText",
                 &[
-                    "ENGINEER: Get the shipment manifest from the NORTH BELL at the southwest docks. Captain Eero should be aboard. Go down to the cargo hold.",
+                    "ENGINEER: Get the shipment manifest from the NORTH BELL at the southwest docks. The captain should be aboard. Go down to the cargo hold.",
                 ],
             );
             let mut reject = say("MnN2LateReceiverShipText");
@@ -819,8 +832,8 @@ impl GameDataSet {
                 ],
                 TOWER,
                 &[
-                    "TECH: There's BELL. She's still broadcasting the fake dam break.",
-                    "Walk straight up and challenge her. Then use the MICROPHONE just behind her.",
+                    "TECH: There's BELL. He's still broadcasting the fake dam break.",
+                    "Walk straight up and challenge him. Then use the MICROPHONE just behind him.",
                     "Play the genuine tape to let every household know the truth.",
                 ],
             );
@@ -980,7 +993,7 @@ impl GameDataSet {
                 B2,
                 vec![
                     "WORKER: B2 RESERVOIR. WICK guards the pumps. Beat him, then use the controls in order.",
-                    "CUT the incoming feed. START the emergency pump. DRAIN the chamber. Then turn the WINCH to raise the pontoon.",
+                    "CUT the EAST feed first. START the WEST pump. DRAIN the chamber. Then turn the WINCH to raise the pontoon.",
                     "Find the PILOT at the northeast dock to evacuate the crew and open the shortcut.",
                 ],
             ),
@@ -1000,7 +1013,7 @@ impl GameDataSet {
                 B4,
                 vec![
                     "IVY: We're at the INTAKE. KETTLURK is trapped by REED's machines!",
-                    "Stop REED. Turn off the intake, open the outlet and release the bypass. Don't leave until the water returns.",
+                    "Stop REED. Shut down the drill, close the dirty outlet and then open the clean bypass. Don't leave until the water returns.",
                 ],
             ),
         ] {
@@ -1038,6 +1051,28 @@ impl GameDataSet {
                 &[
                     "RANGER: The lakes are recovering because you helped! The LEAGUE entrance is straight north.",
                     "Heal at the Pokemon Center and stock up at the Mart. Register in the north lobby when you have all eight badges.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnDuluthGym", |_, room| {
+            text(
+                room,
+                "MnDuluthGymLeaderSeenText",
+                &[
+                    "NOREK: I saw the water return. You earned the trust of every crew on our harbor. Now show me the strength of your team!",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnLeagueChampion", |_, room| {
+            text(
+                room,
+                "MnLeagueChampionBeforeText",
+                &[
+                    "CHAMPION CASEY: I've seen you cross lakes and forests, and seen the people you helped.",
+                    "Now we're here. No more emergency calls, no more missing friends. Just you and me and our Pokemon.",
+                    "Show me what the journey has taught you!",
                 ],
             );
             Ok(())
