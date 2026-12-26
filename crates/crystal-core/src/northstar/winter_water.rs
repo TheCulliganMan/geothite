@@ -7,7 +7,8 @@ use super::weather::{Region, Sky};
 /// Rivers, waterfalls, harbors and permanent magical ice retain their authored collision.
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
-        | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen")
+        | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
+        | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
             .iter().any(|prefix| map.starts_with(*prefix))
@@ -55,6 +56,15 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnBoundarySafariC01R00" => &[(4,30),(37,33),(56,43)], // 1033 water/ice
         "MnBoundarySafariC01R01" => &[(18,16),(4,2),(25,2),(46,2)], // 1622 water/ice
         "MnBoundarySafariC01R02" => &[(4,2)], // 396 water/ice
+        // Native town basins, including the Brainerd public lake and Lake
+        // Bemidji. The Headwaters design classifies the other three as ponds.
+        // Each mouth has verified raw WATER, a dry FLOOR neighbour and no
+        // event/actor/warp overlap in the current installed map.
+        "MnBrainerd" => &[(40,15),(56,21)],
+        "MnBemidji" => &[(32,28),(30,42)],
+        "MnMankato" => &[(36,8),(39,29)],
+        "MnRochester" => &[(32,24)],
+        "MnEly" => &[(11,10)],
         "MnBoundaryWaters" => &[(14,18),(18,10),(5,4)], // 376 water/ice
         "MnDetroitLakes" => &[(12,26),(27,31)], // 277 water/ice
         "MnLayeredFen" => &[(15,7),(23,17),(32,16)], // two standing ponds, dry-bank access

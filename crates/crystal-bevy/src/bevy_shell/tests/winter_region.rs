@@ -730,6 +730,83 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The current source pack omitted both town lakes and the three headwater
+/// ponds. Check actual raw collision and RTC-driven movement, not just pixels.
+#[test]
+#[ignore = "requires CRYSTAL_WINTER_REGION_CONTROLLER_PACK"]
+fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self, Phase};
+    use crystal_core::systems::time::{GameDate, TimeState};
+    use crystal_core::world::{
+        collision::{permissions, sample_collision, sample_raw_collision},
+        map::TilePosition, movement::{MovementMode, StepOptions, StepOutcome},
+    };
+    let path = PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("pack"));
+    let root = AssetRoot::new(path.parent().expect("pack parent"));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, read_loaded_verified_compiled_game_pack(path)?)?;
+    let data = runtime.data();
+    let mut t = TimeState::default();
+    let warm = GameDate::new(2026,7,1);
+    let cold = (1..=28).find_map(|day| {
+        let date = GameDate::new(2026,1,day);
+        t.update_server_datetime(date,12,0,0);
+        winter_water::snow_cover(&t).then_some(date)
+    }).expect("settled snow");
+    let sites = [
+        ("MnBrainerd", &[(40,15,39,15),(56,21,56,22)][..]),
+        ("MnBemidji", &[(32,28,32,27),(30,42,29,42)][..]),
+        ("MnMankato", &[(36,8,36,7),(39,29,39,30)][..]),
+        ("MnRochester", &[(32,24,32,23)][..]),
+        ("MnEly", &[(11,10,12,10)][..]),
+    ];
+    for (map, holes) in sites {
+        let module = &data.maps[map];
+        assert!(module.attributes.fishing_group.is_some(), "{map} native rod table");
+        let tileset = data.tileset_collision(&module.attributes.tileset_name)?;
+        let model = crystal_core::world::map::OverworldMapData::from_attributes(
+            map, &module.attributes, module.blocks.clone());
+        let wet = |p| sample_raw_collision(&model, &tileset, p).map(|s| s.permission);
+        for &(x,y,lx,ly) in holes {
+            let hole=TilePosition::new(x,y);
+            let land=TilePosition::new(lx,ly);
+            assert_eq!(wet(hole),Some(permissions::WATER),"{map} raw hole");
+            assert_eq!(wet(land),Some(permissions::FLOOR),"{map} dry bank");
+            for pos in [hole,land] {
+                assert!(!module.objects.iter().any(|o| (o.x as i16,o.y as i16)==(pos.x,pos.y)));
+                assert!(!module.events.warps.iter().any(|o| (o.x as i16,o.y as i16)==(pos.x,pos.y)));
+                assert!(!module.events.coord_events.iter().any(|o| (o.x as i16,o.y as i16)==(pos.x,pos.y)));
+                assert!(!module.events.bg_events.iter().any(|o| (o.x as i16,o.y as i16)==(pos.x,pos.y)));
+            }
+            let (_, _, controller) = fixture_with_items_on_runtime(
+                (root.clone(),runtime.clone()),map,(lx,ly),false,false,false,&[]);
+            let mut state=controller.shell.shell.session().state().clone();
+            let direction=[Direction::Up,Direction::Down,Direction::Left,Direction::Right]
+                .into_iter().find(|&d| land.moved(d)==hole).expect("adjacent bank");
+            for (date,phase) in [(warm,Phase::Open),(cold,Phase::Frozen)] {
+                state.time.update_server_datetime(date,12,0,0);
+                let mut world=data.overworld_session_for_traversal_with_state(
+                    map,land,state.frame_counter,MovementMode::Normal.traversal_state(),Some(&state))?;
+                assert_eq!(world.map.seasonal_water,phase,"{map} real RTC phase");
+                world.player.facing=direction;
+                assert_eq!(sample_collision(&world.map,&world.tileset,hole).unwrap().permission,permissions::WATER);
+                assert_eq!(data.checked_fishing_water_target(&state,&world)?,hole);
+                if phase==Phase::Frozen {
+                    assert!(!matches!(world.step_checked(direction,StepOptions::default())?,StepOutcome::Moved { .. }));
+                    let another=(0..model.height as i16*2).flat_map(|y|(0..model.width as i16*2).map(move|x|TilePosition::new(x,y)))
+                        .find(|p| wet(*p)==Some(permissions::WATER)
+                            && !winter_water::ice_hole(map,*p,model.width*2,model.height*2)).expect("standing lake ice");
+                    assert_eq!(sample_collision(&world.map,&world.tileset,another).unwrap().permission,permissions::FLOOR);
+                }
+            }
+            eprintln!("{map} hole ({x},{y}) fishing from ({lx},{ly}), clear WATER / winter ICE + hole");
+        }
+    }
+    for river in ["MnGrandRapids","MnMoorhead","MnStCloud","MnWinona","MnDuluth","MnGrandMarais"] {
+        assert!(!winter_water::seasonal_water_map(river),"{river} flowing or harbor water");
+    }
+    Ok(())
+}
+
 /// Real binary checkpoints from the retained 2601 native renderer, not newly
 /// serialized in the candidate. Exercise both RTC transitions and a re-save.
 #[test]
