@@ -469,11 +469,8 @@ pub mod lakecountry_lessons;
 mod northstar_species;
 mod northstar_trades;
 mod runtime_script_authoring;
-<<<<<<< HEAD
 mod champion_second_act;
-=======
 mod grand_arenas;
->>>>>>> 1174a692 (Build distinct grand League arenas and original purpose-built lake and pine gyms)
 mod fair_festival;
 mod western_towns;
 mod landmark_rooms;
