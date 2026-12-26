@@ -374,7 +374,7 @@ pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, t
             .events
             .warps
             .iter()
-            .find(|w| w.index == warp.target_warp_id)
+            .find(|w| i16::try_from(w.index) == Ok(warp.target_warp_id))
         else {
             continue;
         };
