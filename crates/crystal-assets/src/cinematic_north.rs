@@ -660,6 +660,8 @@ impl GameDataSet {
                             (REPORT, true),
                             (RAIL, false),
                             (STOPPED, false),
+                            (METER, false),
+                            (DEPOT, false),
                         ],
                         &[
                             "KEEPER: Stop! The railway ahead is unsafe.",
@@ -683,6 +685,8 @@ impl GameDataSet {
                             (REPORT, true),
                             (NELL, false),
                             (STOPPED, false),
+                            (METER, false),
+                            (DEPOT, false),
                         ],
                         &[
                             "NELL: My crew is trapped below! The foreman won't help.",
