@@ -21,6 +21,7 @@ pub(super) fn draw(
     [tx, ty]: [i32; 2],
     block: u16,
     light: Light,
+    snow: bool,
 ) -> bool {
     let at = (tx.div_euclid(4), ty.div_euclid(4));
     // Two-block parterres at the avenue junctions. The grass shortcut,
@@ -33,7 +34,11 @@ pub(super) fn draw(
         _ => None,
     };
     if let Some(start) = bed {
-        frame.palette = light.illuminate([TURF[0], [44, 112, 80], [200, 44, 84], [255, 218, 143]]);
+        frame.palette = light.illuminate(if snow {
+            [[238, 248, 254], [185, 210, 224], [139, 156, 149], [198, 187, 160]]
+        } else {
+            [TURF[0], [44, 112, 80], [200, 44, 84], [255, 218, 143]]
+        });
         for (i, p) in frame.indices.iter_mut().enumerate() {
             *p = border(
                 (tx - start * 4) * 8 + (i % 8) as i32,
@@ -65,7 +70,19 @@ pub(super) fn draw(
         (0x14, (2, 13..=14)) => (TURF, lawn),
         _ => return false,
     };
-    frame.palette = light.illuminate(palette);
+    let winter = if palette == TURF {
+        [[238, 248, 254], [204, 226, 237], [167, 201, 218], [255, 255, 255]]
+    } else if palette == ROSES {
+        [[113, 151, 161], [205, 226, 235], [136, 132, 116], [190, 185, 160]]
+    } else if palette == TIMBER {
+        [[237, 244, 248], [210, 221, 227], [178, 175, 170], [114, 117, 132]]
+    } else if palette == STONE {
+        [[217, 229, 239], [178, 199, 217], [148, 165, 183], [88, 111, 137]]
+    } else {
+        // Compass and its copper inlay remain legible below shallow frost.
+        [[226, 239, 248], [196, 166, 124], [89, 140, 149], [87, 108, 132]]
+    };
+    frame.palette = light.illuminate(if snow { winter } else { palette });
     for (i, p) in frame.indices.iter_mut().enumerate() {
         *p = pixel(
             tx.rem_euclid(4) * 8 + (i % 8) as i32,

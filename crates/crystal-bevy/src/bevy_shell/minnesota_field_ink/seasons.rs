@@ -52,6 +52,12 @@ pub(super) fn apply(
             let motif = pattern(bank, &[], i, tile);
             match surface {
                 Surface::Snow => POWDER,
+                // The original text-bank gold fields have duplicated background
+                // inks. Keep the low straw and standing seedheads visible but
+                // carry the settled snow right through the harvest texture.
+                _ if motif == Pattern::Harvest => [
+                    winter::POWDER, [220, 233, 238], [157, 151, 136], [100, 111, 128],
+                ],
                 _ if native_green && motif == Pattern::Meadow => POWDER,
                 _ if native_green || crown || surface.tree() || surface == Surface::Rush => FROST,
                 _ if motif == Pattern::Trail || surface == Surface::Trail => [
@@ -62,7 +68,9 @@ pub(super) fn apply(
                 ],
                 _ if motif == Pattern::Gravel || surface == Surface::Rock => winter::ROCK,
                 _ if motif == Pattern::Flower && scene.ground_ink[i].is_some() => {
-                    [winter::POWDER, [255, 205, 186], [211, 94, 90], [88, 76, 91]]
+                    // A dormant plant protrudes through the snow, not summer-red
+                    // flowers. The animation still uses the original clear mask.
+                    [winter::POWDER, [220, 230, 227], [161, 150, 126], [91, 115, 126]]
                 }
                 _ => continue,
             }

@@ -57,6 +57,22 @@ impl Sprite {
                 } else {
                     p[tone]
                 };
+                let ink = if self.snow && ink != LINE && side > left + 1 {
+                    // Snow has depth, a broken lower edge and a sheltered
+                    // blue-grey return on the other roof face. Leave shingles
+                    // and eaves visible below the drift. The silhouette, doors
+                    // and window/lamp art are drawn exactly as before.
+                    let run = x / 5;
+                    let scallop = [0, 1, 3, 4, 3, 1, 0, 1, 2][run.rem_euclid(9) as usize];
+                    let cover = (rise * 2 / 3 + scallop - 1).clamp(2, (rise - 3).max(2));
+                    if j < cover {
+                        if j == cover - 1 { 0x9dbfd3 }
+                        else if j == cover - 2 || (x > w / 2 && side < crease) { 0xc9e3eb }
+                        else if j % 7 == 4 && x % 13 < 5 { 0xe1f1f3 }
+                        else { SNOW }
+                    } else if j == cover && x % 5 < 2 { 0xc9e3eb }
+                    else { ink }
+                } else { ink };
                 self.dot(x, row, ink);
             }
         }

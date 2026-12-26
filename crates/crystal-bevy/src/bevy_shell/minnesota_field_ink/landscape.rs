@@ -250,7 +250,7 @@ impl<'a> Landscape<'a> {
         if animated {
             return false;
         }
-        if self.farm && crossing::draw(x, y, block, glyph, tile) {
+        if self.farm && crossing::draw(x, y, block, glyph, tile, self.snow) {
             tile.palette = self.light.illuminate(tile.palette);
             return true;
         }

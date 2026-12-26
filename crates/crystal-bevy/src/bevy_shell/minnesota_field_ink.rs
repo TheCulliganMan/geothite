@@ -678,11 +678,8 @@ impl Sheet<'_> {
         }
         if let Some(light) = self.mankato
             && !animated
-            && mankato::draw(frame, position, block, light)
+            && mankato::draw(frame, position, block, light, self.snow)
         {
-            if let Some(streets) = &self.snow_paving {
-                streets.draw(position, block, glyph, frame);
-            }
             return Some(Paint {
                 slot,
                 fill: Fill::Tile,
@@ -690,11 +687,8 @@ impl Sheet<'_> {
         }
         if let Some(light) = self.garden
             && !animated
-            && garden::draw(frame, position, block, light)
+            && garden::draw(frame, position, block, light, self.snow)
         {
-            if let Some(streets) = &self.snow_paving {
-                streets.draw(position, block, glyph, frame);
-            }
             return Some(Paint {
                 slot,
                 fill: Fill::Tile,

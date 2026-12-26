@@ -35,6 +35,21 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
     }
 }
 
+/// Only authored, low vegetation: preserve the original stencil and leave
+/// architectural decorations, tracks and water motifs alone.
+pub(super) fn winter_vegetation_inks(print: &Print) -> Option<[[u8; 3]; 4]> {
+    let is = |motif: Motif| print.art == motif.art && print.inks == motif.inks;
+    if is(ASTER) || is(THISTLE) {
+        Some([[238, 245, 249], [190, 186, 171], [152, 145, 127], [97, 127, 137]])
+    } else if is(SEDGE) || is(WHEAT) || is(MAPLE) {
+        Some([[237, 239, 224], [192, 180, 151], [152, 141, 119], [106, 107, 111]])
+    } else if is(FERN) || is(CLOVER) {
+        Some([[233, 244, 248], [181, 211, 218], [125, 158, 164], [88, 120, 138]])
+    } else {
+        None
+    }
+}
+
 const OUTDOORS: &[Scene] = &[
     Scene {
         map: "MnBemidji",

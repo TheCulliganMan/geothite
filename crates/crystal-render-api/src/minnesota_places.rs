@@ -51,6 +51,11 @@ pub fn draw(map: &str, put: &mut impl FnMut(Print)) {
     }
 }
 
+/// The winter pigments of a recognized native low-vegetation print, if any.
+pub fn winter_vegetation_inks(print: &Print) -> Option<[[u8; 3]; 4]> {
+    outdoors::winter_vegetation_inks(print)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Print, draw};
