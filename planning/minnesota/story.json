@@ -2246,6 +2246,13 @@
       "MN_SPX_FAIRINFOHOUSE_HOSTText": ["2c47a8cadbd055782662346e04ef4a25def54a4c72c9e06da818fe7508c88d12", [["For the fair, go", "east, then north."], ["Look for GATE 5."], ["The garden stand", "is southeast."], ["The quiz is east", "of the stand."]]],
       "MnStPaulFairInfoHouseDisplayText": ["477b9858e47354df52e2de4a44ea9931835b8164aa794cc66baf09fa30aef15e", [["ST. PAUL", "FAIR ANNEX"], ["STATE FAIR", "GATE 5 northeast."], ["Quiz here in town."]]]
     },
+    "MnStPaulGym": {
+      "MnBadgeBrannicWindText": ["7940da8542b53dbd90b33775da1f2bcc4e8550ad4109605acefeac1f801fa449", [["BRANNIC: Next GYM", "is in ST CLOUD."], ["Win the WIND BADGE", "and fly back here!"], ["Go west on ROUTE 4", "to MINNEAPOLIS."], ["ROUTE 5 runs north", "to ST CLOUD."], ["GATE 5 leads to", "the optional FAIR."]]],
+      "MnSurveyBrannicSeraText": ["1af81b8a303a7d583e70ed32cdea3d5e123bf55c9fe6ea843445b0953ec963ea", [["BRANNIC: SERA's in", "ST CLOUD."], ["Look just west of", "the station."], ["Go west on ROUTE 4", "to MINNEAPOLIS."], ["ROUTE 5 runs north", "to ST CLOUD."]]]
+    },
+    "MnStPaulUnionDepot": {
+      "MnSurveyMinaSeraText": ["e8afd726c1e425ca5fb2631ae7c3a8ec706c1ab13d0064b71c574b51e62642d0", [["MINA: FINN was on", "the lift when it"], ["jammed. His sister", "SERA saw it!"], ["She's got his lamp", "in ST CLOUD."], ["Help her reach", "the radio!"], ["Look just west of", "the station."], ["Go west on ROUTE 4", "to MINNEAPOLIS."], ["ROUTE 5 runs north", "to ST CLOUD."]]]
+    },
     "MnStateFairgrounds": {
       "MnFairGroundsMapText": ["e3a4d2073c724d1f4eeb04d39a9afd88d7c57bd2f050c4cc55c46c3da579b4d2", [["GATE 5", "South to ST. PAUL."], ["Open your JOURNAL", "for a passport."], ["Northwest", "GRANDSTAND"], ["Quiz and ring toss"], ["Northeast", "Food pavilion"], ["Southwest", "BARN, prize desk"], ["Southeast", "DAIRY, first aid"]]],
       "MnGrandGateText": ["022f47f5cf1cff19ae4158ef41f2822c5e75928a4d2b2f19a1b86b33bffbf178", [["That song reached", "GATE 5!"], ["Even the turnstile", "clicked in time."]]],

@@ -644,7 +644,7 @@ pub(super) fn build(
             // facing the midway walkway. Its entire footprint is already wall.
             // Keep the path and Grandstand door clear rather than cutting off
             // half the ride at the map boundary.
-            add(2, 4, 8, 10, 5, 5, Kind::GiantWheel, -1, 160);
+            add(2, 2, 12, 12, 5, 5, Kind::GiantWheel, -1, 192);
             add(54, 8, 32, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
             add(36, 60, 12, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);
             add(52, 60, 14, 2, 0x18, 0x19, Kind::Pavilion, -1, 32);

@@ -96,8 +96,18 @@ fn paving(x: i32, y: i32, block: u16) -> Option<Paving> {
     if (4..=9).contains(&x) && (14..=20).contains(&y) {
         return Some(Midway);
     }
-    if (55..=75).contains(&x) && (28..=33).contains(&y) {
+    if (53..=77).contains(&x) && (27..=34).contains(&y) {
         return Some(Food);
+    }
+    // These plazas have a purpose: arrival and information at Gate 5, the
+    // prize line in the southwest, and an open practice area by the barn.
+    if (82..=93).contains(&x) && (64..=69).contains(&y)
+        || (17..=32).contains(&x) && (63..=69).contains(&y)
+    {
+        return Some(Court);
+    }
+    if (4..=22).contains(&x) && (50..=57).contains(&y) {
+        return Some(Stock);
     }
     // Keep the native short meadow, flowers and encounter grass between
     // avenues. Only the old sand paths receive a district material.
@@ -428,6 +438,234 @@ fn seed_pixel(px: i32, py: i32, fish: bool) -> u8 {
         _ => 0,
     }
 }
+// Permanent painted wayfinding on actual, standable paths. These little
+// event districts keep the route from Gate 5 legible without a thicket of
+// direction boards or artificial barriers in the busiest aisle.
+#[derive(Clone, Copy)]
+struct Mark {
+    label: &'static str,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    arrow: char,
+    colors: Palette,
+}
+
+const WAY_BLUE: Palette = [
+    [253, 239, 190],
+    [124, 181, 198],
+    [50, 104, 154],
+    [43, 46, 74],
+];
+const WAY_RED: Palette = [[253, 236, 190], [236, 143, 96], [167, 72, 64], [82, 48, 63]];
+const WAY_GREEN: Palette = [
+    [251, 239, 193],
+    [160, 194, 120],
+    [54, 124, 92],
+    [42, 70, 66],
+];
+const WAY_GOLD: Palette = [
+    [252, 243, 198],
+    [235, 183, 86],
+    [170, 105, 55],
+    [97, 57, 42],
+];
+const WAYMARKS: [Mark; 7] = [
+    // Actual Gate 5 arrival, then the avenue's southern corner and T.
+    Mark {
+        label: "FAIR",
+        x: 90,
+        y: 64,
+        w: 4,
+        h: 2,
+        arrow: '<',
+        colors: WAY_BLUE,
+    },
+    Mark {
+        label: "NORTH",
+        x: 48,
+        y: 64,
+        w: 4,
+        h: 2,
+        arrow: '^',
+        colors: WAY_BLUE,
+    },
+    Mark {
+        label: "MIDWAY",
+        x: 48,
+        y: 34,
+        w: 4,
+        h: 2,
+        arrow: '<',
+        colors: WAY_RED,
+    },
+    // The three truly playable attractions have matching painted queue
+    // entrances, not fictional rides that the game does not support.
+    Mark {
+        label: "WHEEL",
+        x: 4,
+        y: 14,
+        w: 6,
+        h: 2,
+        arrow: '^',
+        colors: WAY_RED,
+    },
+    Mark {
+        label: "CORN ROAST",
+        x: 56,
+        y: 12,
+        w: 8,
+        h: 2,
+        arrow: '^',
+        colors: WAY_GOLD,
+    },
+    Mark {
+        label: "HAY SLIDE",
+        x: 6,
+        y: 52,
+        w: 8,
+        h: 2,
+        arrow: '^',
+        colors: WAY_GREEN,
+    },
+    Mark {
+        label: "RIBBONS",
+        x: 20,
+        y: 66,
+        w: 6,
+        h: 2,
+        arrow: '^',
+        colors: WAY_BLUE,
+    },
+];
+
+fn waymark(x: i32, y: i32) -> Option<Mark> {
+    WAYMARKS
+        .into_iter()
+        .find(|m| (m.x..m.x + m.w).contains(&x) && (m.y..m.y + m.h).contains(&y))
+}
+
+fn word_pixel(label: &str, x: i32, y: i32, scale: i32) -> bool {
+    use crate::bevy_shell::northstar_journal::glyph;
+    if x < 0 || y < 0 || y >= 7 * scale {
+        return false;
+    }
+    let glyph_x = x / scale;
+    let Some(&letter) = label.as_bytes().get((glyph_x / 6) as usize) else {
+        return false;
+    };
+    glyph_x % 6 < 5 && glyph(letter)[(y / scale) as usize] & (16 >> (glyph_x % 6)) != 0
+}
+
+fn direction_pixel(m: Mark, px: i32, py: i32) -> u8 {
+    let w = m.w * 16;
+    let h = m.h * 16;
+    if px < 2 || px >= w - 2 || py < 2 || py >= h - 2 {
+        return 2;
+    }
+    if px < 4 || px >= w - 4 || py < 4 || py >= h - 4 {
+        return 0;
+    }
+    let scale = if m.label.len() as i32 * 12 + 26 <= w {
+        2
+    } else {
+        1
+    };
+    let text_width = m.label.len() as i32 * 6 * scale;
+    let text_x = (w - text_width - 19) / 2;
+    let text_y = (h - 7 * scale) / 2;
+    if word_pixel(m.label, px - text_x, py - text_y, scale) {
+        return 0;
+    }
+    let (dx, dy) = (px - (w - 16), py - h / 2);
+    let (u, v) = match m.arrow {
+        '^' => (dx, -dy),
+        '<' => (dy, -dx),
+        _ => (dx, dy),
+    };
+    if u.abs() <= 2 && (-8..=1).contains(&v) || (0..=8).contains(&v) && u.abs() <= 8 - v {
+        return 0;
+    }
+    if py == 5 || py == h - 6 {
+        return 1;
+    }
+    3
+}
+
+// A real line for roasting corn, and an open picnic meeting spot between
+// the existing picnic tables. The dashes are pavement paint, not ropes or
+// fences, so passing players and moving visitors keep their own tile rights.
+fn queue_mark(x: i32, y: i32) -> Option<(i32, i32, i32, i32, Palette)> {
+    for (left, top, w, h, colors) in [
+        (57, 14, 6, 5, WAY_GOLD),
+        (60, 30, 10, 2, WAY_GREEN),
+        (4, 18, 6, 2, WAY_RED),
+    ] {
+        if (left..left + w).contains(&x) && (top..top + h).contains(&y) {
+            return Some((left, top, w, h, colors));
+        }
+    }
+    None
+}
+fn court_lane(px: i32, py: i32, width: i32, height: i32) -> u8 {
+    let (w, h) = (width * 16, height * 16);
+    if px < 2 || px >= w - 2 || py < 2 || py >= h - 2 {
+        2
+    } else if (3..=4).contains(&px)
+        || (w - 5..=w - 4).contains(&px)
+        || ((px - w / 2).abs() <= 1 && py % 12 < 6)
+    {
+        0
+    } else if py % 16 == 15 || (px + (py / 16) * 8) % 32 == 31 {
+         2
+    } else {
+         1
+    }
+}
+
+// The horticulture court has intentional flower rows across the existing
+// decorative grass rather than isolated flower stamps scattered at random.
+// Maintain the crossing between the two rows as ordinary floor.
+const FLOWER_WARM: Palette = [
+    [248, 223, 120],
+    [221, 95, 90],
+    [112, 173, 94],
+    [70, 120, 76],
+];
+const FLOWER_COOL: Palette = [
+    [248, 231, 163],
+    [166, 114, 180],
+    [120, 175, 92],
+    [70, 120, 76],
+];
+fn show_garden(x: i32, y: i32) -> Option<(i32, Palette)> {
+    if !(47..=51).contains(&y) {
+        return None;
+    }
+    for (left, palette) in [(52, FLOWER_WARM), (59, FLOWER_COOL), (66, FLOWER_WARM)] {
+        if (left..left + 4).contains(&x) {
+            return Some((left, palette));
+        }
+    }
+    None
+}
+fn flower_row(px: i32, py: i32) -> u8 {
+    if px < 3 || px >= 61 || py < 3 || py >= 77 {
+        return 2;
+    }
+    let row = (py / 12).rem_euclid(2);
+    let u = (px + row * 6).rem_euclid(12) - 6;
+    let v = py.rem_euclid(12) - 4;
+    match (u.abs(), v.abs()) {
+        (0, 0) => 0,
+        (0, 1 | 2) | (1 | 2, 0) | (1, 1) => 1,
+        (0, 3..=5) => 3,
+        (1, 3 | 4) | (2, 4) => 2,
+        _ if (px + py * 3) % 11 == 0 => 3,
+        _ => 2,
+    }
+}
 impl<'a> Grounds<'a> {
     pub(super) fn new(source: &ResolvedRenderSource<'a>) -> Option<Self> {
         if source.map.map_name != "MnStateFairgrounds"
@@ -487,6 +725,44 @@ impl<'a> Grounds<'a> {
                 )
             });
             return true;
+        }
+        if self.field.cell(x, y) == Some("FLOOR") {
+            if let Some(mark) = waymark(x, y) {
+                tile.priority_from_row = None;
+                tile.palette = self.light.illuminate(mark.colors);
+                tile.indices = std::array::from_fn(|i| {
+                    direction_pixel(
+                        mark,
+                        u * 8 + i as i32 % 8 - mark.x * 16,
+                        v * 8 + i as i32 / 8 - mark.y * 16,
+                    )
+                });
+                return true;
+            }
+            if let Some((left, top, w, h, colors)) = queue_mark(x, y) {
+                tile.priority_from_row = None;
+                tile.palette = self.light.illuminate(colors);
+                tile.indices = std::array::from_fn(|i| {
+                    court_lane(
+                        u * 8 + i as i32 % 8 - left * 16,
+                        v * 8 + i as i32 / 8 - top * 16,
+                        w,
+                        h,
+                    )
+                });
+                return true;
+            }
+            if let Some((left, colors)) = show_garden(x, y) {
+                tile.priority_from_row = None;
+                tile.palette = self.light.illuminate(colors);
+                tile.indices = std::array::from_fn(|i| {
+                    flower_row(
+                        u * 8 + i as i32 % 8 - left * 16,
+                        v * 8 + i as i32 / 8 - 47 * 16,
+                    )
+                });
+                return true;
+            }
         }
         if block == 0x86
             && picnic(x, y)
