@@ -166,6 +166,9 @@ pub struct OverworldSession {
     pub player: PlayerMovementState,
     #[serde(default)]
     pub last_step_direction: Option<Direction>,
+    /// One pending natural-ice skid, consumed before its extra step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub natural_ice_slip: Option<Direction>,
     /// While a player step is active, Crystal collision owns both the
     /// destination (`OBJECT_MAP_*`) and origin (`OBJECT_LAST_MAP_*`).
     #[serde(default)]
@@ -230,6 +233,9 @@ pub struct OverworldObjectStructRosterMemory {
     pub structs: Vec<OverworldObjectStructMemory>,
     pub following_queued_step: Option<FollowQueuedStep>,
     pub last_step_direction: Option<Direction>,
+    /// One pending natural-ice skid, consumed before its extra step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub natural_ice_slip: Option<Direction>,
     pub player_last_tile: Option<TilePosition>,
     pub player_last_tile_occupied_remaining_frames: u8,
     pub player_fixed_facing: bool,
@@ -661,6 +667,7 @@ impl OverworldSession {
             tileset,
             player: PlayerMovementState::new(player_tile),
             last_step_direction: None,
+            natural_ice_slip: None,
             player_last_runtime_tile: None,
             player_last_tile_occupied_until_frame: 0,
         };
@@ -1731,7 +1738,22 @@ impl OverworldSession {
         }
     }
 
+    /// Only the seasonal outdoor water overlay can arm natural slips.
+    /// Dungeon ice retains the authored full directional slide.
+    pub fn on_natural_ice(&self) -> bool {
+        use crate::northstar::winter_water as winter;
+        let tile = self.player.tile;
+        self.map.seasonal_water.frozen()
+            && crate::world::collision::sample_raw_collision(&self.map, &self.tileset, tile)
+                .is_some_and(|s| winter::seasonal_raw(&self.map.name, s.permission))
+            && sample_collision(&self.map, &self.tileset, tile)
+                .is_some_and(|s| s.permission == permissions::FLOOR)
+    }
+
     pub fn forced_movement_direction(&self) -> Option<Direction> {
+        if self.on_natural_ice() {
+            return self.natural_ice_slip;
+        }
         let sample = sample_collision(&self.map, &self.tileset, self.player.tile)?;
         // `CheckTile` dispatches the complete HI_NYBBLE_CURRENT range and
         // indexes its four-direction table with the low two bits. Do not
@@ -2559,6 +2581,7 @@ impl OverworldSession {
             structs,
             following_queued_step: self.following_queued_step,
             last_step_direction: self.last_step_direction,
+            natural_ice_slip: self.natural_ice_slip,
             player_last_tile: self.player_last_runtime_tile,
             player_last_tile_occupied_remaining_frames: u8::try_from(player_remaining_frames)
                 .map_err(
@@ -2702,6 +2725,7 @@ impl OverworldSession {
         staged.loaded_roster_shown_object_identifiers.clear();
         staged.following_queued_step = memory.following_queued_step;
         staged.last_step_direction = memory.last_step_direction;
+        staged.natural_ice_slip = memory.natural_ice_slip;
         staged.player_last_runtime_tile = memory.player_last_tile;
         staged.player_last_tile_occupied_until_frame = staged
             .frame
@@ -4681,6 +4705,7 @@ impl WarpTransition {
             tileset,
             player: PlayerMovementState::new(self.destination.tile).with_mode(mode),
             last_step_direction: None,
+            natural_ice_slip: None,
             player_last_runtime_tile: None,
             player_last_tile_occupied_until_frame: 0,
         }
@@ -4741,6 +4766,7 @@ impl ConnectionTransition {
             tileset,
             player: PlayerMovementState::new(self.destination.tile).with_mode(mode),
             last_step_direction: None,
+            natural_ice_slip: None,
             player_last_runtime_tile: None,
             player_last_tile_occupied_until_frame: 0,
         }
@@ -6320,6 +6346,41 @@ mod tests {
         assert_eq!(session.object_step_durations.get("SPINNER"), Some(&0));
         assert_eq!(rng.state(), CrystalRandomState { add: 0, sub: 0xff });
         assert_eq!(divider.remaining(), 0);
+    }
+
+    #[test]
+    fn natural_lake_skid_is_explicit_single_step_and_saved_only_when_armed() {
+        use crate::northstar::winter_water::Phase;
+        let mut map = map_with_blocks(4, 4, vec![0; 16]);
+        map.name = "MnLeechLake".into();
+        map.seasonal_water = Phase::Frozen;
+        let mut session = OverworldSession::new(
+            map,
+            TilesetCollision {
+                metatiles: vec![MetatileCollision {
+                    collision: [permissions::WATER; 4],
+                }],
+            },
+            TilePosition::new(3, 3),
+        );
+        assert!(session.on_natural_ice());
+        // Last direction alone (including an old save) cannot start a skid.
+        session.last_step_direction = Some(Direction::Right);
+        assert_eq!(session.forced_movement_direction(), None);
+        session.natural_ice_slip = Some(Direction::Right);
+        assert_eq!(session.forced_movement_direction(), Some(Direction::Right));
+        let memory = session.object_struct_roster_memory().expect("save pending skid");
+        let bytes = serde_json::to_vec(&memory).expect("encode pending skid");
+        let restored: OverworldObjectStructRosterMemory =
+            serde_json::from_slice(&bytes).expect("decode pending skid");
+        assert_eq!(restored.natural_ice_slip, Some(Direction::Right));
+        // The world-input stage consumes the token before attempting movement.
+        session.natural_ice_slip = None;
+        assert_eq!(session.forced_movement_direction(), None);
+        // Open water never consumes a stale skid token.
+        session.map.seasonal_water = Phase::Open;
+        session.natural_ice_slip = Some(Direction::Right);
+        assert_eq!(session.forced_movement_direction(), None);
     }
 
     #[test]

@@ -3,7 +3,7 @@ use crate::world::collision::{PlayerTraversalState, permissions};
 use crate::world::map::TilePosition;
 use super::weather::{Region, Sky};
 
-/// Icefields are a native sliding puzzle. Other lakes have rough, walkable ice.
+/// Natural outdoor ice may cause one extra step. Authored indoor puzzles keep native sliding.
 /// Rivers, waterfalls, harbors and permanent magical ice retain their authored collision.
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
@@ -111,7 +111,8 @@ pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
     if phase == Phase::Native || !seasonal_raw(map, raw) { return raw; }
     if phase == Phase::Open { return permissions::WATER; }
     if ice_hole(map, tile, width, height) { return permissions::WATER; }
-    if formerly_frozen(map) && raw != permissions::WATER { return raw; }
+    // Formerly permanent outdoor ice remains passable before Surf.
+    if formerly_frozen(map) && raw != permissions::WATER { return permissions::FLOOR; }
     if phase == Phase::FrozenLocked { return permissions::WALL; }
     permissions::FLOOR
 }

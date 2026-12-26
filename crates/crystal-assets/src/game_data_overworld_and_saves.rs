@@ -1052,6 +1052,9 @@ impl GameDataSet {
         let mut staged_state = state.clone();
         let mut staged_session = session.clone();
         self.sync_seasonal_water(&staged_state, &mut staged_session)?;
+        if !staged_session.on_natural_ice() {
+            staged_session.natural_ice_slip = None;
+        }
         crystal_core::systems::map_name_sign::place_map_name_sign(&mut staged_state.map_name_sign);
         let mut rng = CrystalRandom::new(staged_state.random_state, &mut *divider);
         // This transactional path intentionally stages full state/session
@@ -1238,7 +1241,11 @@ impl GameDataSet {
         } else {
             staged_session.forced_movement_direction()
         };
+        let natural_slip = tile_forced_direction.is_some() && staged_session.on_natural_ice();
         let tile_forced_permission = tile_forced_direction.and_then(|_| {
+            if natural_slip {
+                return Some(permissions::ICE);
+            }
             sample_collision(
                 &staged_session.map,
                 &staged_session.tileset,
@@ -1261,6 +1268,8 @@ impl GameDataSet {
         if overworld_input_locked {
             staged_session.frame += 1;
         } else if let Some(direction) = direction {
+            // One opportunity, consumed even when collision blocks the skid.
+            staged_session.natural_ice_slip = None;
             let movement_mode_before = staged_session.player.mode;
             let direct_forced_step = tile_forced_permission.is_some_and(|permission| {
                 !matches!(permission, permissions::ICE | permissions::ICE_2B)
@@ -1310,9 +1319,9 @@ impl GameDataSet {
                     .flags
                     .is_engine_flag_set("ENGINE_STRENGTH_ACTIVE")
                     .map_err(|error| anyhow::anyhow!("check active Strength flag: {error}"))?;
-                let can_jump_ledge = !direct_forced_step
+                let can_jump_ledge = !natural_slip && !direct_forced_step
                     && staged_session.can_jump_ledge_checked(direction, options)?;
-                let _requested_boulder = (strength_active && !direct_forced_step && !can_jump_ledge)
+                let _requested_boulder = (strength_active && !natural_slip && !direct_forced_step && !can_jump_ledge)
                     .then(|| {
                         staged_session
                             .request_strength_boulder_push_checked(direction, options)
@@ -1497,6 +1506,17 @@ impl GameDataSet {
                 staged_session.last_step_direction = None;
             }
             let moved = matches!(movement, Some(StepOutcome::Moved { .. }));
+            // One in four ordinary steps on natural ice cause one extra step.
+            // A forced step, ledge jump or blocked input never rearms it.
+            if moved
+                && forced_direction.is_none()
+                && ledge_jump.is_none()
+                && staged_session.player.mode == MovementMode::Normal
+                && staged_session.on_natural_ice()
+                && rng.random(false).map_err(|e| anyhow::anyhow!("natural ice RNG: {e}"))?.value < 64
+            {
+                staged_session.natural_ice_slip = Some(direction);
+            }
             // Door/cave carpet warps at a map edge activate from the tile the
             // player is standing on once the required facing is established.
             // The attempted outbound step can be collision-blocked; TS/ASM
