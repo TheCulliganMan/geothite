@@ -1,0 +1,43 @@
+//! Draw the entire new room while projecting the old room's fixtures and native
+//! interaction graphics at their unchanged addresses; replace only authored
+//! finishes, including the opened passage itself.
+use super::{Collection, Interior};
+use anyhow::{Context, Result};
+
+pub(super) fn project(
+    art: &'static Collection,
+    map: &str,
+    bank: &str,
+    width: usize,
+    blocks: &[u16],
+    layout: &[u8],
+) -> Result<Option<Interior>> {
+    let Some(p) = crate::quality_interiors::plan(map) else {
+        return Ok(None);
+    };
+    if bank != p.bank || width != usize::from(p.width) || blocks != p.blocks {
+        return Ok(None);
+    }
+    // The old width cannot match this plan, so this recursion terminates at the
+    // original furniture projection. Ladders, windows and service tiles survive.
+    let prior = super::resolve(map, bank, usize::from(p.old_width), &p.old, layout)?;
+    let old_width = usize::from(p.old_width) * 2;
+    let cols = width * 2;
+    let mut cells = vec![None; blocks.len() * 4];
+    for (i, draw) in p.draw.iter().enumerate() {
+        let (x, y) = (i % cols, i / cols);
+        let b = blocks[y / 2 * width + x / 2];
+        if let Some(f) = draw {
+            let (tile, palette) = f.split_once('|').context("room finish pair")?;
+            cells[i] = Some(
+                art.classic_cell(tile, b, palette)
+                    .with_context(|| format!("room finish {map}/{f}"))?,
+            );
+        } else if x < old_width
+            && let Some(prior) = &prior
+        {
+            cells[i] = prior.cells[y * old_width + x];
+        }
+    }
+    Ok(Some(Interior { sheet: None, cells }))
+}
