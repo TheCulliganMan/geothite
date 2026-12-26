@@ -123,11 +123,8 @@ impl CrystalRuntime {
             }
             data.materialize_rescue_routes()?;
             if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
-<<<<<<< HEAD
                 data.materialize_northern_towns()?;
-=======
                 data.materialize_fair_festival()?;
->>>>>>> 2c47f7cc (Restore the Fair games at their actual attractions and build a Blue Ribbon festival [skip ci])
             }
         }
         let audio_manifest = if audio_compression.is_none()
