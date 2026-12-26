@@ -128,3 +128,84 @@ fn northern_early_itascavisits_do_not_claim_the_keeper_testimony() {
     assert!(!event(&c, WITNESS));
     assert!(!event(&c, REPORT));
 }
+
+#[test]
+#[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK and isolated checkpoints"]
+fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
+    let earned = [
+        "EVENT_MN_HEADWATERS_READING",
+        WITNESS,
+        REQUEST,
+        "EVENT_MN_ICE_CAPTIVE_RESCUED",
+        "EVENT_MN_DISPATCH_NOTE",
+        "EVENT_MN_COURIER_DEFEATED",
+        "EVENT_MN_REED_STPAUL_DEFEATED",
+        "EVENT_MN_DEEP_BORE_MANIFEST_READ",
+        "EVENT_MN_REED_WORKER_RELEASED",
+    ];
+    let (root, r, mut c) = fixture(
+        "MnBemidji",
+        (0, 25),
+        &earned,
+        Some((5, "ENGINE_MINERALBADGE")),
+    );
+    arrival(&mut c);
+    page(&mut c, "MnN2NorthMnBemidjiSignedText");
+    assert!(!event(&c, REPORT));
+    finish(&mut c);
+    assert!(event(&c, REPORT));
+    assert!(!event(&c, "EVENT_MN_PRAIRIE_NOTEBOOK"));
+    assert!(!c.shell.shell.session().state().badges.johto[6]);
+    continue_in_place(&mut c, &root, &r, "signed-report-without-notebook");
+    arrival(&mut c);
+    assert!(!c.snapshot().expect("no repeat").ui.text_window_open);
+}
+
+#[test]
+#[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK and isolated checkpoints"]
+fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
+    let (root, r, mut c) = fixture(
+        "MnR09Cave1F",
+        (5, 17),
+        &[REPORT],
+        Some((6, "ENGINE_GLACIERBADGE")),
+    );
+    // Explicit losing fixture. Beyond this setup use only native player inputs.
+    let state = c.shell.shell.session_mut().state_mut();
+    let party = state
+        .storage
+        .party
+        .pokemon
+        .iter_mut()
+        .flatten()
+        .next()
+        .expect("party");
+    *party = r
+        .data()
+        .create_pokemon("KINDLIT", 1, Dv::default())
+        .expect("weak partner");
+    party.hp = 1;
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    arrival(&mut c);
+    page(&mut c, "MnN2NorthMnR09Cave1FArrivalText");
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_N2_NELL_WARNING"));
+    super::northstar_drill_lair::actual_talk(&mut c, &r, "MN_R09_DEPOT_FOREMAN");
+    assert!(!super::rochester_earned::try_battle(
+        &mut c,
+        &r,
+        "MN_LODE_FOREMAN",
+        "EVENT_MN_DEPOT_FOREMAN_DEFEATED"
+    ));
+    for flag in [
+        "EVENT_MN_DEPOT_FOREMAN_DEFEATED",
+        "EVENT_MN_DRILL_STOPPED",
+        METER,
+        "EVENT_MN_DEPOT_CLEARED",
+    ] {
+        assert!(!event(&c, flag), "{flag} cannot be earned by defeat");
+    }
+    assert!(event(&c, "EVENT_MN_N2_NELL_WARNING"));
+    continue_in_place(&mut c, &root, &r, "mine-defeat-no-false-receipt");
+}

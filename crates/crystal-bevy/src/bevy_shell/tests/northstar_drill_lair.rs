@@ -410,7 +410,7 @@ pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, t
     travel(c, dir, to, arrival);
     finish(c);
 }
-fn actual_talk(c: &mut VisibleShellController, r: &CrystalRuntime, target: &str) {
+pub(super) fn actual_talk(c: &mut VisibleShellController, r: &CrystalRuntime, target: &str) {
     finish(c);
     let map = c.snapshot().expect("control room").overworld.map_name;
     let room = &r.data().maps[&map];
