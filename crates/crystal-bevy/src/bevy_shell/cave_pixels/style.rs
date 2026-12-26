@@ -120,7 +120,7 @@ impl Style {
             ),
             "MnR17CaveB1F" => (
                 "MnR17CaveB1F",
-                Mushrooms,
+                Calcite,
                 [0x231a35, 0x65517b, 0x9686aa, 0xe8cafa, 0xcc9cfe, 0x45417c],
             ),
             "MnR17CaveB2F" => (
@@ -203,6 +203,9 @@ impl Style {
         match self.map {
             "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnR17CaveB2F" | "MnR20CaveB1F" => {
                 matches!(id, 0x47..=0x49)
+            }
+            "MnR10CaveB1F" | "MnR13CaveB1F" | "MnR17CaveB1F" => {
+                matches!(id, 0x34 | 0x50 | 0x5e..=0x62)
             }
             "MnIronHaulage" | "MnIronPumpGallery" => matches!(id, 0x51 | 0x64 | 0x65),
             "MnIronSump" => matches!(id, 0x4c | 0x54 | 0x55),

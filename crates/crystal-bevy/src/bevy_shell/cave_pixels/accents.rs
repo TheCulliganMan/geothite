@@ -179,6 +179,29 @@ impl Accent {
 
     pub(super) fn at(style: Style, gx: i32, gy: i32, block: u16, open_south: bool) -> Option<Self> {
         let machine = industry::site(style.map, gx, gy);
+        // These lower galleries have authored geological clusters and old
+        // fittings rather than a repeated random decorative crystal per wall.
+        let deep = matches!(style.map, "MnR10CaveB1F" | "MnR13CaveB1F" | "MnR17CaveB1F");
+        let deep_formation = match (style.map, gx, gy) {
+            ("MnR10CaveB1F", 5, 3 | 7)
+            | ("MnR10CaveB1F", 10, 2 | 8)
+            | ("MnR10CaveB1F", 18, 5 | 8) => true,
+            ("MnR13CaveB1F", 2, 1 | 7)
+            | ("MnR13CaveB1F", 7, 0)
+            | ("MnR13CaveB1F", 11, 2 | 7)
+            | ("MnR13CaveB1F", 5, 9)
+            | ("MnR13CaveB1F", 16, 5) => true,
+            ("MnR17CaveB1F", 3, 0)
+            | ("MnR17CaveB1F", 7, 4 | 7)
+            | ("MnR17CaveB1F", 11, 3 | 8)
+            | ("MnR17CaveB1F", 16, 8)
+            | ("MnR17CaveB1F", 14, 11) => true,
+            _ => false,
+        };
+        if deep && !machine && !deep_formation {
+            return None;
+        }
+
         let mounted = match style.map {
             "MnIronSump" => block == 0x55,
             "MnIronHaulage" | "MnIronPumpGallery" => block == 0x65,
@@ -195,11 +218,19 @@ impl Accent {
                     | ("MnDriftlessLampGallery", 8, 0)
                     | ("MnR01Cave1F", 9, 1)
             );
-        if !machine && !mounted && !landmark && (!open_south || seed(gx, gy) % 4 != 0) {
+        if !machine
+            && !mounted
+            && !landmark
+            && !deep_formation
+            && (!open_south || seed(gx, gy) % 4 != 0)
+        {
             return None;
         }
         let variation = seed(gx, gy);
         let sprite = match style.motif {
+            Motif::Basin if deep_formation => SHELF,
+            Motif::Calcite if deep_formation => PRISM,
+            Motif::Ore if deep_formation => GEODE,
             Motif::Basin if landmark => FOUNTAIN,
             _ if landmark => SHELL,
             Motif::Lamps => LANTERN,
