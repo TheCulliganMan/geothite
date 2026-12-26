@@ -49,7 +49,7 @@ impl Design {
     /// Select an idle drawing for this actor at a staggered tenth of a second.
     pub fn gesture(&self, facing: Facing, tick: u64) -> Gesture {
         if self.source.starts_with("mn_duty_") {
-            let period = if self.source.ends_with("_b") { 91 } else { 79 };
+            let period = if self.semantic_source().ends_with("_b") { 91 } else { 79 };
             if let Some(phase) = work_phase(tick % period) {
                 return Gesture::Duty(phase);
             }
@@ -58,7 +58,7 @@ impl Design {
         {
             return Gesture::Local(phase);
         }
-        let period = match self.source {
+        let period = match self.semantic_source() {
             "mn_resident_fisher" | "mn_portrait_fisher" | "mn_resident_fishing_guru"
             | "mn_local_angler" | "mn_local_fly_fisher" => {
                 match tick % 51 {
@@ -85,7 +85,7 @@ impl Design {
         }
         if matches!(tick % 133, 31 | 74 | 77 | 117)
             && facing != Facing::Back
-            && !matches!(self.source, "mn_resident_nurse" | "mn_resident_twin")
+            && !matches!(self.semantic_source(), "mn_resident_nurse" | "mn_resident_twin")
         {
             Gesture::Blink
         } else {
@@ -259,7 +259,7 @@ fn activity(art: &mut Canvas, d: &Design, facing: Facing, high: bool) {
         art.layer(5, 11, &["#vcC", "vcC#"]);
     } else {
         let two_hands = matches!(
-            d.source,
+            d.semantic_source(),
             "mn_resident_clerk" | "mn_resident_receptionist" | "mn_rival_reed"
                 | "mn_trail_photographer"
         );
@@ -271,7 +271,7 @@ fn activity(art: &mut Canvas, d: &Design, facing: Facing, high: bool) {
             art.layer(12 - inset, 11, &["vcc#", "ccC#", ".##"]);
         }
     }
-    match d.source {
+    match d.semantic_source() {
         "mn_resident_mom" | "mn_leader_sivren" => {
             // Palm turns outward as it rises. The shoulders and chin stay put.
             let x = if side { 0 } else { 12 };
@@ -305,6 +305,15 @@ fn activity(art: &mut Canvas, d: &Design, facing: Facing, high: bool) {
             let x = if side || back { 0 } else { 12 };
             let y = if high { 7 } else { 9 };
             art.layer(x, y, &[".##", "#ls#", "#ss#", "#zZ#", ".cc"]);
+        }
+        "mn_resident_scientist" if matches!(
+            d.source,
+            "mn_resident_scientist_wardrobe_scrubs" | "mn_resident_scientist_wardrobe_young"
+        ) => {
+            // Clinical staff handle their patient chart, not a lab flask.
+            let x = if back { 10 } else if side { 1 } else { 4 };
+            let y = if high { 8 } else { 10 };
+            art.layer(x, y, &[".####", "#qwqw#", "#wwqw#", "s####s"]);
         }
         "mn_resident_scientist" | "mn_portrait_scientist" => {
             let x = match facing {

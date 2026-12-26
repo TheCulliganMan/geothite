@@ -5,7 +5,7 @@ use super::outfits::Stride;
 use super::{Canvas, Design, Facing};
 
 pub(super) fn draw(canvas: &mut Canvas, design: &Design, facing: Facing, stride: Stride) {
-    match design.source {
+    match design.semantic_source() {
         "mn_cabin_ryan" => cabin_ryan(canvas, facing, stride),
         "mn_cabin_adena" => cabin_adena(canvas, facing),
         "mn_local_dispatcher" => dispatcher(canvas, facing),
@@ -181,7 +181,7 @@ fn carry(canvas: &mut Canvas, facing: Facing, rows: &[&str; 4]) {
 fn keepsake(canvas: &mut Canvas, design: &Design, facing: Facing) {
     // The short frame drops the head one row over the shoulders. Let
     // the two hands meet below the chin, on rows eleven and twelve.
-    let (front, side, back) = match design.source {
+    let (front, side, back) = match design.semantic_source() {
         "mn_local_photo_kid" => {
             // Round glass, silver flash and a yellow safety strap.
             canvas.layer(5, 2, &[".ijjh", "iihHH"]);
@@ -555,7 +555,7 @@ fn binoculars(canvas: &mut Canvas, design: &Design, facing: Facing) {
 
 fn nursery(canvas: &mut Canvas, design: &Design, facing: Facing) {
     // Pin the flower to the same side of the straw brim on every turn.
-    if design.source == "mn_local_gardener" {
+    if design.semantic_source() == "mn_local_gardener" {
         let x = if facing == Facing::Back { 10 } else { 2 };
         canvas.layer(x, 1, &[".ta", "tgaA", ".aAc", ".vcC"]);
     }
@@ -575,7 +575,7 @@ fn nursery(canvas: &mut Canvas, design: &Design, facing: Facing) {
 fn kitchen(canvas: &mut Canvas, design: &Design, facing: Facing) {
     // The cook wears a pleated toque. Leave the baker's high bun above
     // her dotted kerchief. Their idle drawings lift a bowl or loaf here.
-    if design.source == "mn_local_cook" {
+    if design.semantic_source() == "mn_local_cook" {
         canvas.0[..5].fill([b'.'; 16]);
         canvas.layer(
             0,

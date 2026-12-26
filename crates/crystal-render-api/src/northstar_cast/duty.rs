@@ -1,7 +1,7 @@
 //! Minnesota duty uniforms. Hat trim and shoulder patches stay on the same
 //! side through both strides. Profiles face left before the final mirror.
 
-use super::{Canvas, Design, Facing};
+use super::{Canvas, Design, Facing, Hat};
 
 enum Duty {
     City,
@@ -17,7 +17,7 @@ enum Duty {
 
 impl Duty {
     fn for_design(d: &Design) -> Option<Self> {
-        match d.source {
+        match d.semantic_source() {
             "mn_duty_city_a" | "mn_duty_city_b" => Some(Self::City),
             "mn_duty_patrol_a" | "mn_duty_patrol_b" => Some(Self::Patrol),
             "mn_duty_ranger_a" | "mn_duty_ranger_b" => Some(Self::Ranger),
@@ -43,21 +43,22 @@ pub(super) fn uniform(art: &mut Canvas, d: &Design, facing: Facing) {
             // Peaked cap with a gilt shield and a narrow cord above the bill.
             match facing {
                 Front => {
-                    art.layer(4, 1, &["...ww", "..gwwg", "zzzggaaz", "nnnnnnnn"]);
+                    if d.hat == Hat::Visor { art.layer(4, 1, &["...ww", "..gwwg", "zzzggaaz", "nnnnnnnn"]); }
                     art.layer(4, 10, &["gz.ww.zg", "..nn.g", ".nnggnn"]);
                 }
                 Profile => {
-                    art.layer(2, 2, &["..gw", "zzggzzg"]);
+                    if d.hat == Hat::Visor { art.layer(2, 2, &["..gw", "zzggzzg"]); }
                     art.layer(5, 10, &["g.zg", "..zT", "n"]);
                 }
                 Back => {
-                    art.layer(3, 3, &["zggggggggz"]);
+                    if d.hat == Hat::Visor { art.layer(3, 3, &["zggggggggz"]); }
                     art.layer(4, 10, &["gzvccczg", ".nwwwqn", ".TnnnnT"]);
                 }
             }
         }
         Duty::Patrol => {
             // Replace the alpine feather with a creased campaign crown.
+            if d.hat == Hat::Alpine {
             art.0[..4].fill([b'.'; 16]);
             art.layer(
                 0,
@@ -71,13 +72,14 @@ pub(super) fn uniform(art: &mut Canvas, d: &Design, facing: Facing) {
                     ".##############.",
                 ],
             );
+            }
             match facing {
                 Front => {
-                    art.layer(7, 2, &["ww", "gg"]);
+                    if d.hat == Hat::Alpine { art.layer(7, 2, &["ww", "gg"]); }
                     art.layer(5, 10, &["zwgncz", "cganc", "nnagn"]);
                 }
                 Profile => {
-                    art.layer(4, 2, &["wg", "gA"]);
+                    if d.hat == Hat::Alpine { art.layer(4, 2, &["wg", "gA"]); }
                     art.layer(5, 10, &["g.Za", "..zT", "n"]);
                 }
                 Back => art.layer(5, 10, &["zzzza", "..aa", "naggn"]),
@@ -85,15 +87,15 @@ pub(super) fn uniform(art: &mut Canvas, d: &Design, facing: Facing) {
         }
         Duty::Ranger => {
             // Rolled brim, pine pin, leather cross strap and map pouch.
-            art.layer(2, 1, &["..#yZZzzT#", ".ZzzZZzzTT", "eeeeeAeeeeee"]);
-            art.layer(0, 4, &["#yZZZZzzzzzzTTT#"]);
+            if d.hat == Hat::Straw { art.layer(2, 1, &["..#yZZzzT#", ".ZzzZZzzTT", "eeeeeAeeeeee"]); }
+            if d.hat == Hat::Straw { art.layer(0, 4, &["#yZZZZzzzzzzTTT#"]); }
             match facing {
                 Front => {
-                    art.layer(6, 1, &[".c", "vcC", ".g"]);
+                    if d.hat == Hat::Straw { art.layer(6, 1, &[".c", "vcC", ".g"]); }
                     art.layer(5, 10, &["gz..ke", "..keg", "ke..c"]);
                 }
                 Profile => {
-                    art.layer(3, 2, &[".c", "vCg"]);
+                    if d.hat == Hat::Straw { art.layer(3, 2, &[".c", "vCg"]); }
                     art.layer(9, 10, &["k.", ".#kge#", "..eeT#", "..###"]);
                 }
                 Back => art.layer(5, 10, &["ke..#Zz#", "..ke#egT#", "....#eeT#", ".....###"]),
@@ -101,14 +103,14 @@ pub(super) fn uniform(art: &mut Canvas, d: &Design, facing: Facing) {
         }
         Duty::Lake => {
             // A turned-down canvas brim and two buoyant vest panels.
-            art.layer(3, 3, &["ttaaaaaaAA"]);
+            if d.hat == Hat::Bucket { art.layer(3, 3, &["ttaaaaaaAA"]); }
             match facing {
                 Front => {
-                    art.layer(10, 1, &[".p", "wp", "qn"]);
+                    if d.hat == Hat::Bucket { art.layer(10, 1, &[".p", "wp", "qn"]); }
                     art.layer(4, 10, &["ttn..naA", "awannawA", "aaaggaAA"]);
                 }
                 Profile => {
-                    art.layer(3, 1, &[".p", "wp", "qn"]);
+                    if d.hat == Hat::Bucket { art.layer(3, 1, &[".p", "wp", "qn"]); }
                     art.layer(5, 10, &["ta...tA#", "ww...wq#", "aa...AA#"]);
                 }
                 Back => art.layer(4, 10, &["ttaaaaaA", "wqaaaawq", "AanAAnAA"]),
@@ -116,14 +118,14 @@ pub(super) fn uniform(art: &mut Canvas, d: &Design, facing: Facing) {
         }
         Duty::Harbor => {
             // White deck cap and a square collar edged with two red stripes.
-            art.layer(2, 1, &["##wwwwwwqq##", "wwwwwwwwwwqq", ".qnnnnnnnnq"]);
+            if d.hat == Hat::Sailor { art.layer(2, 1, &["##wwwwwwqq##", "wwwwwwwwwwqq", ".qnnnnnnnnq"]); }
             match facing {
                 Front => {
-                    art.layer(5, 1, &["..nn", "n.nn.n", ".nggn"]);
+                    if d.hat == Hat::Sailor { art.layer(5, 1, &["..nn", "n.nn.n", ".nggn"]); }
                     art.layer(5, 10, &["w.pp.w", "cwppwC", "..gg"]);
                 }
                 Profile => {
-                    art.layer(4, 2, &[".n", "ngn"]);
+                    if d.hat == Hat::Sailor { art.layer(4, 2, &[".n", "ngn"]); }
                     art.layer(5, 10, &["p.wq", "p.qp"]);
                 }
                 Back => art.layer(5, 10, &["wwwwqq", "wppppq", ".wwwq"]),
@@ -131,19 +133,19 @@ pub(super) fn uniform(art: &mut Canvas, d: &Design, facing: Facing) {
         }
         Duty::Rail => {
             // Flat conductor's cap with a brass ticket plate.
-            art.layer(2, 0, &[".##########", ".#vvccccCC#", ".#vccccccC#", "#gggggggggg#"]);
+            if d.hat == Hat::Cap { art.layer(2, 0, &[".##########", ".#vvccccCC#", ".#vccccccC#", "#gggggggggg#"]); }
             match facing {
                 Front => {
-                    art.layer(3, 1, &["...gggg", "...gyyg", ".", "nnnnnnnnnn"]);
+                    if d.hat == Hat::Cap { art.layer(3, 1, &["...gggg", "...gyyg", ".", "nnnnnnnnnn"]); }
                     art.layer(5, 10, &["vaaaac", ".g..g", ".g..g"]);
                 }
                 Profile => {
-                    art.layer(3, 1, &[".gg", ".yg"]);
-                    art.layer(0, 4, &["#qnnnnngcccCC#"]);
+                    if d.hat == Hat::Cap { art.layer(3, 1, &[".gg", ".yg"]); }
+                    if d.hat == Hat::Cap { art.layer(0, 4, &["#qnnnnngcccCC#"]); }
                     art.layer(5, 10, &["a.gT", "g", "g"]);
                 }
                 Back => {
-                    art.layer(3, 4, &["cCCCCCCCCc"]);
+                    if d.hat == Hat::Cap { art.layer(3, 4, &["cCCCCCCCCc"]); }
                     art.layer(5, 10, &["gzzzzg", "..cC", "gttttg"]);
                 }
             }
@@ -152,15 +154,15 @@ pub(super) fn uniform(art: &mut Canvas, d: &Design, facing: Facing) {
             // Tinted goggles pushed up on the folded edge of the knit cap.
             match facing {
                 Front => {
-                    art.layer(2, 2, &[".####..####", "n#wm####wm#n", ".#mq#..#mq#"]);
+                    if d.hat == Hat::Knit { art.layer(2, 2, &[".####..####", "n#wm####wm#n", ".#mq#..#mq#"]); }
                     art.layer(4, 10, &["ttaaaaAA", ".zaA", ".aA"]);
                 }
                 Profile => {
-                    art.layer(2, 2, &[".####", "#wmqn#nnnnnn", ".###"]);
+                    if d.hat == Hat::Knit { art.layer(2, 2, &[".####", "#wmqn#nnnnnn", ".###"]); }
                     art.layer(5, 10, &["ttaaaaAA", ".....aA#", ".....z#"]);
                 }
                 Back => {
-                    art.layer(3, 3, &["nnnnqqnnnn"]);
+                    if d.hat == Hat::Knit { art.layer(3, 3, &["nnnnqqnnnn"]); }
                     art.layer(4, 10, &["ttaaaaAA", ".qwppwq", "...pp"]);
                 }
             }

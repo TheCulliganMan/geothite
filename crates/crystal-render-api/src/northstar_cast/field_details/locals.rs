@@ -24,7 +24,7 @@ enum Load {
 }
 
 fn activity(d: &Design) -> Option<Activity> {
-    Some(match d.source {
+    Some(match d.semantic_source() {
         "mn_local_painter" => Activity::Paint,
         "mn_local_artisan" | "mn_local_shipwright" => Activity::Measure,
         "mn_local_potter" => Activity::Carry(Load::Pot),

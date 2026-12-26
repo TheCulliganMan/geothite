@@ -1,6 +1,6 @@
 //! Indexed 16×16 art. A palette is shared by all six poses of one actor.
 use super::outfits::Stride;
-use super::{Design, bug_catcher, duty, heads, outfits, resident_looks, route_looks};
+use super::{Design, bug_catcher, civilian_looks, duty, heads, outfits, resident_looks, route_looks};
 
 /// The three drawings in a walking bank. Right-facing profiles mirror left.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -89,6 +89,15 @@ pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
 }
 
 impl Design {
+    /// Field-only civilian wardrobes retain the behavior and equipment of the
+    /// original occupation, while their stable source IDs keep art caches
+    /// and Guide identities independent.
+    pub fn semantic_source(&self) -> &str {
+        self.source
+            .split_once("_wardrobe_")
+            .map_or(self.source, |(role, _)| role)
+    }
+
     pub(super) fn small_frame(&self) -> bool {
         self.height < 1.22
     }
@@ -129,6 +138,7 @@ impl Design {
             }
             route_looks::draw(&mut canvas, self, facing, stride);
             resident_looks::draw(&mut canvas, self, facing, stride);
+            civilian_looks::draw(&mut canvas, self, facing);
             if self.small_frame() {
                 // Let the chin cover the collar. Keep the same shoe line and
                 // the full width of hats and pigtails.

@@ -1,6 +1,7 @@
 //! Minnesota walking art. Several different trainers can share a pack sheet,
 //! so the selected regional design and the source bitmap have separate caches.
 
+mod civilian_wardrobe;
 mod legends;
 mod north_bell;
 mod neighbors;
@@ -64,6 +65,16 @@ impl<'a> Look<'a> {
             posts::look(map, object)
                 .or_else(|| neighbors::look(design, map, object))
                 .unwrap_or(design)
+        } else {
+            design
+        };
+        let design = if map.starts_with("Mn") && object.object_type == "OBJECTTYPE_SCRIPT" {
+            civilian_wardrobe::select(
+                design,
+                object.object_identifier.as_deref().unwrap_or(&object.script),
+                &object.script,
+            )
+            .unwrap_or(design)
         } else {
             design
         };

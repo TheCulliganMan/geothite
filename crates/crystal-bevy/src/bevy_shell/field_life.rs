@@ -162,14 +162,14 @@ impl Presentation<'_, '_> {
                 // A porter rests between lifts. Falling through to the generic
                 // station script would hand them a broom between parcels.
                 if design.source.starts_with("mn_duty_") || design.source.starts_with("mn_local_") {
-                    return job(design.source, t).unwrap_or(local);
+                    return job(design.semantic_source(), t).unwrap_or(local);
                 }
                 job(&object.script, t)
                     .or_else(|| job(object.object_identifier.as_deref()?, t))
                     .unwrap_or(local)
             });
             let (gesture, prop) = if let (Some(street), Some(t)) = (street, pose_time) {
-                street.routine(design.source, i, t, gesture, scene.outerwear)
+                street.routine(design.semantic_source(), i, t, gesture, scene.outerwear)
             } else {
                 (gesture, street::Prop::None)
             };

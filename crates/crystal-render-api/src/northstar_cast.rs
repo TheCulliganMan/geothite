@@ -1,5 +1,6 @@
 //! Northstar character designs for field sprites and articulated models.
 mod bug_catcher;
+mod civilian_looks;
 mod designs;
 mod duty;
 mod field_details;
