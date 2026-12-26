@@ -31,6 +31,7 @@ mod surface;
 mod understory;
 mod wildlife;
 mod winter;
+mod winter_streets;
 
 use std::borrow::Cow;
 
@@ -330,6 +331,7 @@ pub(super) struct Sheet<'a> {
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
     mouths: Vec<cave_mouth::Mouth>,
+    snow_paving: Option<winter_streets::Native<'a>>,
 }
 
 impl<'a> Sheet<'a> {
@@ -350,6 +352,7 @@ impl<'a> Sheet<'a> {
             st_paul: None,
             steps: None,
             mouths: Vec::new(),
+            snow_paving: None,
         }
     }
 }
@@ -385,8 +388,8 @@ pub(super) fn sheet<'a>(
     );
     classic.snow = ground == Ground::Snow;
     classic.landscape = landscape::Landscape::new(source, tiles, layout, classic.snow);
-    classic.st_paul = st_paul::Streets::new(source);
-    classic.fairgrounds = fairgrounds::Grounds::new(source);
+    classic.st_paul = st_paul::Streets::new(source, classic.snow);
+    classic.fairgrounds = fairgrounds::Grounds::new(source, classic.snow);
     if source.map.map_name == "MnMankato"
         && source
             .map
@@ -406,7 +409,8 @@ pub(super) fn sheet<'a>(
     classic.steps = stone_steps::Flights::new(source, tiles, layout, classic.snow);
     classic.woods = grove::northwoods(source);
     classic.mouths = cave_mouth::entrances(source, classic.snow);
-    classic.minneapolis = minneapolis::Streets::new(source, &classic.tiles, layout);
+    classic.minneapolis = minneapolis::Streets::new(source, &classic.tiles, layout, classic.snow);
+    classic.snow_paving = classic.snow.then(|| winter_streets::Native::new(source, layout)).flatten();
     // The farm's flower underlay shares its ground with the hand-drawn straw.
     if let Some(meadow) = classic.meadow
         && let Some(colors) = classic
@@ -676,6 +680,9 @@ impl Sheet<'_> {
             && !animated
             && mankato::draw(frame, position, block, light)
         {
+            if let Some(streets) = &self.snow_paving {
+                streets.draw(position, block, glyph, frame);
+            }
             return Some(Paint {
                 slot,
                 fill: Fill::Tile,
@@ -685,6 +692,9 @@ impl Sheet<'_> {
             && !animated
             && garden::draw(frame, position, block, light)
         {
+            if let Some(streets) = &self.snow_paving {
+                streets.draw(position, block, glyph, frame);
+            }
             return Some(Paint {
                 slot,
                 fill: Fill::Tile,
@@ -755,6 +765,12 @@ impl Sheet<'_> {
                 slot,
                 fill: Fill::Cave(pixels),
             });
+        }
+        if !animated
+            && let Some(streets) = &self.snow_paving
+            && streets.draw(position, block, glyph, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
         }
         terrain
     }
