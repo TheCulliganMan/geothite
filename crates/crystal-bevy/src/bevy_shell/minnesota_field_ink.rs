@@ -591,7 +591,7 @@ pub(super) fn seasonal_water_paint<'a>(
     // Preserve the stone perimeter and fence, but freeze the underlying
     // water glyph. Never change its original collision or sculpture.
     let park_edge = name == "MnR04C00R00" && phase.frozen() && raw == "WALL" && glyph == 0x14;
-    if winter::seasonal_raw(name, permission) || park_edge {
+    if winter::seasonal_raw_at(name, p, permission) || park_edge {
         let hole = phase.frozen() && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
         // New town lake outlines use the original authored native granite
         // shore glyphs in some WATER quadrants. Keep them as frosted banks

@@ -125,7 +125,10 @@ impl Scenery {
         for y in (window.top - 32).max(0) / 16..=end_y {
             for x in (window.left - 80).max(0) / 16..=end_x {
                 let Some(cell) = field.cell(x, y) else { continue };
-                if frozen && cell == "WATER" { continue; }
+                if frozen && cell == "WATER"
+                    && crystal_core::northstar::winter_water::seasonal_basin(
+                        &map.map_name, crystal_core::world::map::TilePosition::new(x as i16,y as i16))
+                { continue; }
                 let seed = variation(x, y);
                 if cell == "WATERFALL" {
                     self.falls.push(cascade::Falls::at(&field, x, y));

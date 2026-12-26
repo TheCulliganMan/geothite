@@ -290,7 +290,7 @@ fn room(
                     .permission;
                 let terrain = describe_collision(sample.permission).terrain;
                 let frozen_surface =
-                    matches!(phase, Phase::Frozen) && winter_water::seasonal_raw(name, raw);
+                    matches!(phase, Phase::Frozen) && winter_water::seasonal_raw_at(name, tile, raw);
                 let ice_hole = frozen_surface
                     && sample.permission == crystal_core::world::collision::permissions::WATER
                     && winter_water::ice_hole(name, tile, width as u16, height as u16);
