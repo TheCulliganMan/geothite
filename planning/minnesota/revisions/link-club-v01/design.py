@@ -9,7 +9,7 @@ PAL=[
 [[29,31,31],[12,23,29],[8,13,22],[4,7,13]],
 [[31,28,15],[30,19,7],[15,10,6],[5,5,12]],
 [[31,24,18],[29,9,8],[17,5,10],[5,5,12]],
-[[31,29,23],[26,25,21],[19,20,19],[8,11,16]],
+[[31,29,23],[28,26,21],[22,20,16],[8,11,16]],
 [[26,31,26],[10,23,20],[5,13,14],[3,7,11]],
 [[20,25,28],[12,17,23],[6,10,17],[2,4,8]],
 [[31,28,31],[17,15,27],[10,8,19],[4,5,12]],
@@ -580,6 +580,137 @@ for x in [0,26]:
   c.bevel(3,y,26,18,6,5);c.box(7,y+4,18,7,DARKTEAL);c.box(8,y+5,16,2,TEAL);c.box(8,y+5,16,1,MINT)
   c.box(10,y+14,12,2,SILVER)
  c.seal('LobbySideLight'+str(x))
+
+
+# Third art pass: the native 16px view is an actual building rather than a
+# diagram. Patterned limestone/ceramic, deep millwork, small floor inlays,
+# architectural copper trim and purposeful furniture unify the complex.
+def finish_floor(room,ink,variant):
+ t=Tile('FinishFloor'+room.name+str(variant),ink,0)
+ # Staggered 32px slab joints; bevel on north/west, restrained mottled pixels.
+ if variant%2==0:t.r(0,0,1,16,1)
+ if variant<2:t.r(0,0,16,1,1)
+ else:t.r(0,15,16,1,1)
+ for x,y in [(3,4),(8,11),(13,7),(5,13)]:
+  if (x+y+variant)%3==0:t.r(x,y,2,1,1)
+ if variant==0:t.p(15,15,2)
+ return t.finish()
+for R,ink in [(L,4),(trade,0),(arena,0),(time,4)]:
+ names=[finish_floor(R,ink,i) for i in range(4)]
+ for y in range(R.h):
+  for x in range(R.w):
+   if R.tiles[x,y] in ('lcfloor','lccream'):
+    R.at(x,y,names[(x+2*(y%2))%4])
+def wallpier(c,x,y,w,h,accent):
+ # Brass-capped pilasters, fluted lower panels and ceramic sill. Depth comes
+ # from a solid base shadow, specular bevel, and several staggered highlights.
+ hi,mid,lo,edge=PAL[accent]
+ c.box(x,y,w,h,INK);c.box(x+1,y+1,w-2,h-2,SHADOW)
+ c.box(x+1,y+1,w-2,2,hi);c.box(x+3,y+3,w-6,2,mid)
+ c.box(x+4,y+5,w-8,h-10,edge)
+ for u in range(x+5,x+w-5,3):
+  c.box(u,y+6,1,h-12,mid)
+ c.box(x+2,y+h-5,w-4,2,lo);c.box(x+1,y+h-3,w-2,2,hi)
+def walltile(room,x,y,ink):
+ c=Canvas(room,x,y,1,1);wallpier(c,0,0,16,16,ink);c.seal(room.name+'Pier'+str(x)+'_'+str(y))
+# Reception architecture follows native solid cells only. Bright colored frames
+# and metallic service fronts enclose each distinct actual receptionist path.
+for x,ink in [(3,3),(7,1),(11,2),(15,2)]:
+ if L.c[3][x]=='W':walltile(L,x,3,ink)
+for x,ink in [(4,3),(6,3),(8,1),(10,1),(12,2),(14,2)]:
+ if L.c[2][x] != 'W':continue
+ c=Canvas(L,x,2,1,1)
+ c.bevel(0,1,16,15,6,4);c.box(1,1,14,4,PAL[ink][1]);c.box(1,1,14,1,PAL[ink][0])
+ if x%4==0:
+  c.box(3,4,10,6,INK);c.box(4,5,8,3,TEAL);c.box(4,5,8,1,MINT)
+ else:
+  c.box(3,7,10,3,INK);c.box(4,8,8,1,PAL[ink][0]);c.box(5,12,6,2,GOLD)
+ c.seal('FrontDesk'+str(x))
+# A proper entrance stair bay: original ladder at (0,7), open one-tile landing,
+# the decorative brass identification plaque on the adjacent solid side wall.
+c=Canvas(L,0,6,1,2)
+c.box(0,16,16,16,INK)
+for y in range(16,31,4):
+ c.box(2,y,12,3,DARKGOLD);c.box(3,y,10,1,SUN);c.box(2,y+2,12,1,SHADOW)
+c.box(0,16,2,16,STEEL);c.box(14,16,2,16,STEEL)
+c.seal('LobbyEntranceStep')
+# Distinct lounge carpet under each island: color, little woven corners and
+# central inlaid diamonds, with authentic walk space around every piece.
+for x,ink,w in [(3,3,6),(13,1,6),(21,2,4)]:
+ # Preserve all actual furnishings. Only floor receives the carpet layer.
+ c=Canvas(L,x,10,w,4)
+ original={(xx,yy):L.tiles[xx,yy] for yy in range(10,14) for xx in range(x,x+w) if L.c[yy][xx]!='F'}
+ hi,mid,lo,edge=PAL[ink];W,H=c.w,c.h
+ c.box(0,0,W,H,edge);c.box(1,1,W-2,H-2,lo)
+ c.box(2,2,W-4,H-4,mid);c.box(4,4,W-8,H-8,lo)
+ for yy in (5,H-6):
+  for xx in range(6,W-6,5):c.pix(xx,yy,hi)
+ for yy in range(11,H-8,9):
+  for xx in (5,W-6):c.box(xx,yy,2,2,hi)
+ for xx in range(20,W-12,16):
+  for yy in (24,40):
+   c.line(xx-2,yy,xx,yy-2,mid);c.line(xx,yy-2,xx+2,yy,mid);c.line(xx+2,yy,xx,yy+2,mid);c.line(xx,yy+2,xx-2,yy,mid)
+ c.seal('LobbyLounge'+str(x))
+ for (xx,yy),name in original.items():L.at(xx,yy,name)
+# Replace the one-tile summary bench with upholstered, articulated seats:
+# armrests, rolled cushions, welt seams, thick apron, polished bronze feet.
+for x,ink,w in [(4,3,4),(14,1,4),(22,2,2)]:
+ c=Canvas(L,x,10,w,1);W=c.w
+ hi,mid,lo,edge=PAL[ink]
+ c.box(0,2,W,13,INK);c.box(2,1,W-4,11,edge)
+ c.box(3,2,W-6,8,lo);c.box(3,2,W-6,1,mid)
+ for q in range(w):
+  xx=q*16;c.box(xx+3,4,11,4,mid);c.box(xx+4,4,9,1,hi)
+  c.box(xx+3,9,11,4,mid);c.box(xx+4,9,9,1,hi)
+  c.box(xx+2,7,1,6,edge);c.box(xx+14,7,1,6,edge)
+  c.box(xx+4,14,2,1,GOLD);c.box(xx+11,14,2,1,GOLD)
+ c.box(0,6,3,7,STEEL);c.box(W-3,6,3,7,STEEL)
+ c.seal('LoungeSofa'+str(x))
+# Original warmer wooden/metal low cabinets under actual counter tops:
+# stepped overhang, meaningful appliances instead of repetitive tech lines.
+for x,ink,w in [(4,3,4),(14,1,4),(22,2,2)]:
+ c=Canvas(L,x,12,w,1);W=c.w
+ c.box(1,1,W-2,14,INK);c.box(1,1,W-2,3,DARKGOLD);c.box(2,1,W-4,1,SUN)
+ c.box(2,4,W-4,4,GOLD);c.box(1,8,W-2,2,DARKGOLD)
+ c.box(3,10,W-6,4,SHADOW)
+ for q in range(w):c.box(q*16+5,11,7,2,STEEL);c.box(q*16+7,11,3,1,SILVER)
+ screen(c,W//2-9,0,18,11,5,2)
+ if w==4:
+  c.oval(8,3,9,6,DARKTEAL);c.oval(9,2,7,4,TEAL);c.oval(W-19,2,7,6,PEACH);c.box(W-13,4,2,3,RED)
+ c.seal('LobbySideboard'+str(x))
+# Walls on the pods: framed building systems faithfully placed on blocked tiles.
+for R,ink in [(trade,3),(arena,1),(time,2)]:
+ for x in [8,9,16,17,18,19]:
+  # Keep the title block x10..15 and real north artwork intact.
+  if R.c[0][x]=='W':walltile(R,x,0,ink)
+ for y in range(1,12):
+  if y%3==1:
+   walltile(R,20,y,ink);walltile(R,21,y,6)
+ # Richer baseboards enclosing the cutaway, not fake blocked walkable walls.
+ c=Canvas(R,10,12,12,2)
+ c.box(0,0,c.w,c.h,INK);c.box(1,1,c.w-2,2,PAL[ink][0])
+ c.box(1,3,c.w-2,8,SHADOW);c.box(1,11,c.w-2,1,PAL[ink][1])
+ for xx in range(5,c.w-6,16):
+  c.box(xx,13,10,13,STEEL);c.box(xx+1,14,8,10,SHADOW);c.box(xx+1,14,8,1,SILVER)
+  c.box(xx+4,16,2,5,PAL[ink][1])
+ c.box(1,c.h-4,c.w-2,1,SILVER);c.seal('RoomBaseboard'+R.name)
+# Real visual continuity across west link stations to the new certified eastern
+# purpose-built apparatus: flush, luminous floor trenches rather than barriers.
+for R,ink in [(trade,3),(time,2)]:
+ c=Canvas(R,7,5,7,3)
+ hi,mid,lo,edge=PAL[ink]
+ old={(xx,yy):R.tiles[xx,yy] for yy in range(5,8) for xx in range(7,14) if R.c[yy][xx]!='F'}
+ # Endpoint under the east portal, bends down to the access aisle.
+ for cy,light in [(9,CYAN),(15,SUN if ink==2 else RED)]:
+  c.line(0,cy,56,cy,INK,4);c.line(1,cy+1,55,cy+1,light,2)
+  c.line(56,cy,56,25,INK,4);c.line(57,cy+1,57,26,light,2)
+  c.line(56,25,108,25,INK,4);c.line(57,26,107,26,light,2)
+  for xx in range(5,55,9):c.pix(xx,cy+1,LIGHT)
+ # Flat service hatch where the two embedded lines enter the main apparatus.
+ c.box(104,22,8,10,SHADOW);c.box(105,23,6,8,STEEL)
+ c.box(107,24,2,5,hi)
+ c.seal('NativeFloorConduit'+R.name)
+ for (xx,yy),name in old.items():R.at(xx,yy,name)
 
 
 art={'palettes':{'linkClub':[[c for rgb in pal for c in rgb] for pal in PAL]},'tiles':T,
