@@ -41,7 +41,7 @@ fn cross(
     println!("{origin} {door:?} -> {map} {landing:?}");
 }
 
-fn read(c: &mut VisibleShellController, r: &CrystalRuntime, fixture: Point, expected: &str) {
+fn read(c: &mut VisibleShellController, r: &CrystalRuntime, fixture: Point, expected: &str) -> String {
     walk(c, r, (fixture.0, fixture.1 + 1));
     let pages = talk(c, fixture);
     assert!(
@@ -49,6 +49,7 @@ fn read(c: &mut VisibleShellController, r: &CrystalRuntime, fixture: Point, expe
         "{expected} at {fixture:?}: {pages}"
     );
     println!("Read {expected}");
+    pages
 }
 
 fn prize(
@@ -58,7 +59,7 @@ fn prize(
     item: &str,
     prefix: &str,
     repeat: &str,
-) {
+) -> String {
     let old = c.shell.shell.session().state().bag.clone();
     let b = &mut c.shell.shell.session_mut().state_mut().bag;
     b.items.clear();
@@ -76,7 +77,7 @@ fn prize(
     assert_eq!(b.items.len(), ITEM_POCKET_CAPACITY);
     let full = b.clone();
     mark_runtime_snapshot_dirty(&mut c.shell);
-    read(c, r, point, &format!("{prefix}FullText"));
+    let first = read(c, r, point, &format!("{prefix}FullText"));
     assert_eq!(c.shell.shell.session().state().bag, full);
     c.shell.shell.session_mut().state_mut().bag = old.clone();
     mark_runtime_snapshot_dirty(&mut c.shell);
@@ -88,6 +89,7 @@ fn prize(
         old.quantity(reward) + 1
     );
     println!("{item} full pocket, retry and repeat passed");
+    first
 }
 
 #[test]
@@ -144,7 +146,7 @@ fn event(c: &VisibleShellController, name: &str) -> bool {
         .is_event_flag_set(name)
         .expect("event flag")
 }
-fn settle(c: &mut VisibleShellController, required: Option<&str>) {
+fn settle(c: &mut VisibleShellController, required: Option<&str>) -> String {
     let mut seen = String::new();
     for _ in 0..160 {
         let s = c.snapshot().expect("native arrival");
@@ -157,7 +159,7 @@ fn settle(c: &mut VisibleShellController, required: Option<&str>) {
             if let Some(needle) = required {
                 assert!(seen.contains(needle), "arrival expected {needle}: {seen}");
             }
-            return;
+            return seen;
         }
         c.press(GameButton::A).expect("advance native scene");
         c.wait_frames(16).expect("arrival response");
@@ -196,14 +198,17 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     );
     println!("Mansion exterior landing {:?}", at(&mut c));
     assert!(matches!(at(&mut c), (10, 18) | (10, 19)));
-    settle(&mut c, Some("MnManorArrivalText"));
+    let arrival = settle(&mut c, Some("MnManorArrivalText"));
+    assert!(arrival.contains("ALDERCREST") && arrival.contains("inheritance"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_INTRO"));
-    read(&mut c, &r, (6, 3), "MnManorOrganText");
+    let mitten = read(&mut c, &r, (6, 3), "MnManorOrganText");
+    assert!(mitten.contains("IONA") && mitten.contains("steamer"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN"));
     cross(&mut c, &r, (20, 2), "MnDuluthManorGallery", (20, 3));
     settle(&mut c, Some("MnManorGalleryArrivalText"));
     // The actual model and portrait are visible in the gallery, not remote notes.
-    read(&mut c, &r, (11, 3), "MnManorPortraitText");
+    let portrait = read(&mut c, &r, (11, 3), "MnManorPortraitText");
+    assert!(portrait.contains("ASHWICK") && portrait.contains("IONA"));
     read(&mut c, &r, (19, 7), "MnManorModelText");
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
     cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
@@ -213,7 +218,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN") && event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
     // Deliberately fill the Pack: the spirits depart exactly once, while
     // the Spell Tag can remain at the boat for a later visit.
-    prize(
+    let finale = prize(
         &mut c,
         &r,
         (12, 9),
@@ -221,6 +226,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
         "MnManor",
         "MnManorQuietText",
     );
+    assert!(finale.contains("signed") && finale.contains("will.") && finale.contains("ALDERCREST") && finale.contains("heirs."));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_REUNITED") && event(&c, "EVENT_MN_DULUTH_NELL_TAG"));
     cross(&mut c, &r, (2, 2), "MnDuluthManorGallery", (2, 3));
     settle(&mut c, None);
@@ -229,7 +235,8 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-hall-return");
     assert_eq!(at(&mut c), (20, 3));
     walk(&mut c, &r, (10, 16));
-    assert!(talk(&mut c, (9, 16)).contains("MnManorAfterText"));
+    let keeper = talk(&mut c, (9, 16));
+    assert!(keeper.contains("MnManorAfterText") && keeper.contains("stay open to all."));
     cross(&mut c, &r, (10, 19), "MnDuluth", (83, 30));
     walk(&mut c, &r, (84, 34));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_REUNITED"));
