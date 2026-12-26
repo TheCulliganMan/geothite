@@ -132,6 +132,7 @@ impl CrystalRuntime {
                 data.materialize_ice_anglers()?;
                 data.materialize_miner_ranger_trainers()?;
                 data.materialize_landmark_rooms()?;
+                data.materialize_grand_arenas()?;
             }
         }
         data.materialize_late_routes(&mut runtime_files)?;
