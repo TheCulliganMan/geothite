@@ -107,6 +107,24 @@ impl<'a> Native<'a> {
             tile.palette = self.light.illuminate(cap);
             return true;
         }
+        // The native downward ledge has lawn above and a one-glyph rock
+        // lip below. Match the complete mixed recipe, not the glyph number
+        // on its own; Mankato's long west terrace uses precisely this lip.
+        let hop_lip = [0x05,0x05,0x05,0x05,0x05,0x05,0x05,0x05,
+            0x05,0x05,0x05,0x05,0x4c,0x4c,0x4c,0x4c];
+        if glyph == 0x4c && cell == Some("WALL")
+            && self.layout.get(0xa0..0xb0).is_some_and(|base| base == granite)
+            && self.layout.get(usize::from(block) * 16..usize::from(block) * 16 + 16)
+                .is_some_and(|art| art == hop_lip)
+            && self.field.tileset.collision.get(&format!("{block:02x}"))
+                .is_some_and(|cells| cells.iter().map(String::as_str)
+                    .eq(["HOP_DOWN","HOP_DOWN","WALL","WALL"]))
+        {
+            tile.palette = self.light.illuminate([
+                [205, 215, 213], [166, 178, 185], [123, 138, 150], [76, 101, 122],
+            ]);
+            return true;
+        }
         // Imported public pier glyphs are shared with normal flooring bank
         // slots. Require a full water-backed timber metatile recipe before
         // changing those slots, so a shore sign/door is never tinted.
