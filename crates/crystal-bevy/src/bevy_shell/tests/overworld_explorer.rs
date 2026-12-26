@@ -1,5 +1,7 @@
 //! Export native, stationary terrain for the website without a window or save.
 
+#[path = "service_interiors_qa.rs"]
+mod service_interiors_qa;
 #[path = "guide_actors.rs"]
 mod actors;
 #[path = "guide_cast.rs"]
