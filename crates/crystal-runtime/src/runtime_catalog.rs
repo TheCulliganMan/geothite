@@ -93,6 +93,7 @@ impl CrystalRuntime {
                 .context("materialize the pack-backed Surf entry")?;
         }
         outdoor_mods::apply(&mut data);
+        data.materialize_lake_prairie_polish(&mut runtime_files)?;
         crystal_assets::timber_interiors::open_residential_aisles(&mut data)?;
         northstar_balls::apply(&mut data);
         data.materialize_clinic_rescue()?;
