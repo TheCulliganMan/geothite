@@ -92,6 +92,9 @@ struct PublicRoom {
     legacy: Option<String>,
     palette: String,
     details: Vec<Placement>,
+    /// Reuse an original native drawing with its own exact authored palette.
+    #[serde(default)]
+    palette_details: Vec<(usize, usize, String, String, String)>,
     #[serde(default)]
     side_counter: bool,
     floor_palette: Option<String>,

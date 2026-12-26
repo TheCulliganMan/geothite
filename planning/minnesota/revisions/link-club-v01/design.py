@@ -165,9 +165,9 @@ POD_OLD=[
 F=0x04;W=0x00
 lobby=[row+ext for row,ext in zip(LOBBY_OLD,[
  [W,W,W,W,W,W],[F,5,5,8,5,W],[F,F,F,F,F,W],[F,F,F,F,F,W]])]
-lobby += [[W]+[F]*12+[W],
- [W,F,5,5,F,F,F,5,5,F,F,5,F,W],
- [W,F,5,5,F,F,F,5,5,F,F,5,F,W],[W]*14]
+lobby += [[W,F,W,W,F,F,F,F,F,W,W,F,F,W],
+ [W,F,F,F,F,F,F,F,5,F,F,5,F,W],
+ [W,5,W,F,5,F,F,F,F,F,5,F,F,W],[W]*14]
 # Pods' old exit is a recessed south door on the west console bay.
 # A right-hand gallery extends beyond it. No former cell is removed or moved.
 def pod(colosseum=False):
@@ -177,7 +177,7 @@ def pod(colosseum=False):
  return [row+ext for row,ext in zip(old,[
  [W,W,W,W,W,W],[F,W,W,W,W,W],([F,F,F,F,F,W] if colosseum else [F,W,W,W,W,W]),[F,F,F,F,F,W]])]+[
  [W]*5+[F,F,F,F,F,W],
- [W]*5+[F,0x10,F,0x10,F,W],
+ [W]*5+([F,0x10,0x10,0x10,F,W] if colosseum else [F,W,W,W,F,W]),
  [W]*5+[W]*6]
 # Collision dictionaries from the original named native banks, only addresses used.
 POKE={0x00:'WWWW',0x04:'FFFF',0x05:'CCFF',0x08:'WWFP',0x0a:'WDFF',0x0b:'WWWW',
@@ -189,7 +189,7 @@ GATE={0x03:'WWWW',0x10:'CCFF',0x16:'WWFF',0x17:'FFFF',0x18:'FFFF',0x19:'FFWW',0x
 class Room:
  def __init__(self,name,bank,blocks,coll,accent):
   self.name=name;self.bank=bank;self.blocks=blocks;self.w=len(blocks[0])*2;self.h=len(blocks)*2
-  self.c=[];self.tiles={}
+  self.c=[];self.tiles={};self.palette_details={}
   for y in range(self.h):
    row=[]
    for x in range(self.w):
@@ -230,7 +230,7 @@ class Room:
     self.at(x+i,y+j,t.finish())
  def details(self):
   assert len(self.tiles)==self.w*self.h
-  return [[x,y,f'{self.blocks[y//2][x//2]:02x}',self.tiles[x,y]] for y in range(self.h) for x in range(self.w)]
+  return [[x,y,f'{self.blocks[y//2][x//2]:02x}',self.tiles[x,y]] for y in range(self.h) for x in range(self.w) if (x,y) not in self.palette_details]
 
 L=Room('Pokecenter2F','pokecenter',lobby,POKE,'teal')
 # Wayfinding is on the actual wall, not a floating ring of fake furniture.
@@ -713,8 +713,372 @@ for R,ink in [(trade,3),(time,2)]:
  for (xx,yy),name in old.items():R.at(xx,yy,name)
 
 
-art={'palettes':{'linkClub':[[c for rgb in pal for c in rgb] for pal in PAL]},'tiles':T,
-'rooms':{R.name:{'source':R.bank,'legacy':None,'palette':'linkClub','details':R.details()} for R in rooms}}
+# Fourth pass — architectural fit-out from the project's own high-detail native
+# Northstar furnishings. These are actual original room-art assets, preserving
+# their exact 4-ink palettes and adding bespoke architectural composition.
+SOURCE_TILES={};SOURCE_PALS={}
+for filename in ['league-lobby.json','public-woodwork.json','medical-device-district.json','northern-districts.json','urban.json']:
+ doc=json.loads((P.parent/'rooms-v01'/filename).read_text())
+ SOURCE_TILES.update(doc['tiles'])
+ for key,pal in doc['palettes'].items():SOURCE_PALS[key]=[[row[i:i+3] for i in range(0,12,3)] for row in pal]
+def borrow(R,x,y,key,palette,allow='WCPLD'):
+ assert key in SOURCE_TILES and palette in SOURCE_PALS,(key,palette)
+ assert R.c[y][x] in allow,(R.name,x,y,key,R.c[y][x])
+ R.palette_details[x,y]=(key,palette)
+def ely(R,x,y,key,allow='WCPLD'):borrow(R,x,y,'elyHall'+key,'elyGrandHall',allow)
+def clinic(R,x,y,key,allow='WCPLD'):borrow(R,x,y,key,'clinicDesk',allow)
+def med(R,x,y,key,allow='WCPLD'):borrow(R,x,y,key,'medPulse',allow)
+def reset_cell(R,x,y):
+ R.palette_details.pop((x,y),None)
+ if R.c[y][x]=='F':R.at(x,y,'cream' if R.name in ('Pokecenter2F','TimeCapsule') else 'floor')
+ elif R.c[y][x]=='W':R.at(x,y,'wall')
+ elif R.c[y][x]=='C':R.at(x,y,'tealDesk')
+def original_stone(R,x,y,w,h,warm=False):
+ # A continuous staggered stone surface, with broad blocks, fine seams,
+ # deliberate corner highlights and soft grain. No rows of little icons.
+ for yy in range(y,y+h):
+  for xx in range(x,x+w):
+   if R.c[yy][xx]=='F':
+    t=Tile(R.name+'Stone'+str(xx)+'_'+str(yy),4 if warm else 0)
+    hi,mid,lo,dark=PAL[4 if warm else 0]
+    # 32×32 broad tile joints; no severe black grid on every walkable cell.
+    if yy%2==0:t.r(0,0,16,1,1)
+    if (xx+yy//2)%2==0:t.r(0,0,1,16,1)
+    if (xx+2*yy)%5==0:t.r(3,10,2,1,1)
+    if (3*xx+yy)%7==0:t.p(12,5,1)
+    R.at(xx,yy,t.finish())
+# LOBBY: rebuild the whole ground-floor field and furniture instead of making
+# three clone carpets. North reception remains exactly where scripts expect.
+for y in range(4,L.h):
+ for x in range(L.w):reset_cell(L,x,y)
+original_stone(L,0,4,L.w,L.h-4,True)
+# The gold cornice and glass framing visually enclose the genuine portal bays.
+# Service doors at (5,0),(6,0),(9,0),(10,0),(13,2) stay visibly open or marked.
+for x in [0,1,2,3,4,7,8,11,12,14,15,24,25,26,27]:
+ if L.c[0][x]=='W':
+  ely(L,x,0,'Cornice01' if x in [0,27] else 'Cornice02' if x in [4,8,12,15,24,26] else 'Cornice03')
+# Adjacent recessed doors and staff placement remain unchanged. Header is placed
+# on 2–3 existing solid native cells at y=1, not on open walking passages.
+for x,name,p in [(6,'TRADE',3),(10,'BATTLE',1),(13,'TIME',2)]:L.label(x,1,name,2 if name=='TRADE' else 3,p)
+for x in [3,7,11,15]:
+ if L.c[3][x]=='W':ely(L,x,3,'Lectern01')
+for x in [4,6,8,10,12,14]:
+ if L.c[2][x]=='W':
+  ely(L,x,2,'Lectern02' if x in [6,10,14] else 'Lectern01')
+# Well-defined actual counter on a native wall/counter slot. Add distinct
+# work trays, consultation displays, and the actual PC with unmistakable
+# authentic Northstar cabinets/keyboard artwork. Keep staff front paths free.
+clinic(L,0,2,'deskBell');clinic(L,1,2,'deskRegister');clinic(L,2,2,'clinicConsole')
+for x,key in [(18,'deskLeft'),(19,'deskTray'),(20,'deskRegister'),(21,'deskEnd'),(24,'deskPlanter'),(25,'deskBell')]:clinic(L,x,2,key)
+clinic(L,22,2,'clinicMonitor');clinic(L,23,2,'clinicKeyboard');clinic(L,23,3,'clinicConsole')
+# Stately north-right back counter, four original glass/console panels
+# supported by substantial cornice. The old little box strips are removed.
+for x,key in [(16,'Glass01'),(17,'Glass02'),(18,'Glass03'),(19,'Glass04'),(20,'Glass05'),(21,'Glass06'),(22,'Glass01'),(23,'Glass02'),(24,'Glass03'),(25,'Glass04')]:
+ if L.c[1][x]=='W':ely(L,x,1,key)
+L.label(16,0,'NETWORK DESK',5,5);L.label(21,0,'PC',3,1)
+# Correct inset right/left side wall parts; no wall painted on old open floor.
+for y in range(4,14):
+ for x in (0,1,26,27):
+  if L.c[y][x]=='W':
+   ely(L,x,y,'Lectern01' if (x%2==0) else 'Lectern02')
+# Brass-and-navy cutaway front baseboard; real border has different corner
+# caps and panel halves, not uniformly repeated wall light boxes.
+for x in range(28):
+ ely(L,x,14,'Landing01' if x==0 else 'Landing02' if x==27 else 'Landing03')
+ ely(L,x,15,'Nave12' if x%6==0 else 'Nave13' if x%6==5 else 'Nave24')
+# The actual descending ladder must be clearly presented as a stair opening.
+if L.c[7][0]=='L':ely(L,0,7,'Stair01')
+# An inlaid reception plaza (open floor): broad path and genuine geometric
+# crest in stone, not a giant green rectangle. Patternd corners ornament
+# circulation without introducing extra obstacles.
+c=Canvas(L,2,4,24,4)
+keep={(xx,yy):L.tiles[xx,yy] for yy in range(4,8) for xx in range(2,26) if L.c[yy][xx]!='F'}
+# Three service thresholds and a central terrazzo band. The surface remains
+# warm marble with elegant warm brass accent by quadrant.
+stone=PAL[4][0];faint=PAL[4][1];line=PAL[4][2]
+c.box(0,0,c.w,c.h,stone)
+for yy in range(0,c.h,16):
+ c.box(0,yy,c.w,1,faint)
+ for xx in range((yy//16%2)*16,c.w,32):c.box(xx,yy,1,16,faint)
+for xx in range(0,c.w,16):
+ c.box(xx,29,13,1,line);c.box(xx,34,13,1,faint)
+# refined directional tile medallions, alternating panels across the broad hall
+for x,ink in [(48,3),(112,1),(176,2),(304,5)]:
+ c.oval(x-12,8,25,25,line)
+ c.oval(x-11,9,23,23,stone);c.oval(x-9,11,19,19,PAL[ink][2]);c.oval(x-7,13,15,15,PAL[ink][1])
+ c.box(x-2,17,5,5,PAL[ink][0]);c.line(x-5,21,x,16,PAL[ink][0]);c.line(x+5,21,x,16,PAL[ink][0])
+c.seal('ArchitecturalPlaza')
+for (x,y),key in keep.items():L.at(x,y,key)
+# Original blocking wall strips in y6 are rendered as actual recessed partitions.
+for x in [6,7,8,10,11,12]:
+ if L.c[6][x]=='W':ely(L,x,6,'Lectern12' if x in (7,11) else 'Lectern15')
+# SOUTH LOUNGES: one waiting set on the west, different PC study/bar east,
+# and no furniture in the central traffic axis. Floor pads have trapezoidal
+# organic geometric edges and thin brass borders.
+def zone_shape(R,x,y,w,h,ink,shape):
+ c=Canvas(R,x,y,w,h);old={(xx,yy):R.tiles[xx,yy] for yy in range(y,y+h) for xx in range(x,x+w) if R.c[yy][xx]!='F'}
+ hi,mid,lo,dark=PAL[ink];W,H=c.w,c.h
+ # octagonal carpet/stone inlay. Furniture overlays use exact real arts below.
+ for yy in range(H):
+  for xx in range(W):
+   edge=min(xx,yy,W-1-xx,H-1-yy)
+   cut=min(xx+yy,xx+H-1-yy,W-1-xx+yy,W-1-xx+H-1-yy)
+   if cut<10 or edge<2:continue
+   color=dark if cut<12 or edge<4 else mid if cut<15 or edge<6 else lo
+   c.pix(xx,yy,color)
+   if edge==8 and cut>18:c.pix(xx,yy,hi)
+   if edge>=10 and cut>22 and (xx+yy)%16==0 and (xx-yy)%8==0:c.pix(xx,yy,mid)
+ c.seal(R.name+shape)
+ for (xx,yy),key in old.items():R.at(xx,yy,key)
+zone_shape(L,2,8,8,6,5,'WaitingArea')
+zone_shape(L,16,8,8,6,1,'ReadingCorner')
+# Western lounge: authentic teal sofa, side planters, central cafe coffee desk
+# and writing cabinet. Different individual compositions, not bank of consoles.
+for x,k in [(4,'Display05'),(5,'Display06'),(6,'Display05'),(7,'Display06')]:ely(L,x,8,k)
+
+clinic(L,2,12,'mplsPlanterLeft');clinic(L,3,12,'mplsPlanterRight')
+clinic(L,8,12,'deskVolumes');clinic(L,9,12,'studyShelfTea')
+# Eastern area: workbar/table, bench, lamp/reading nook and storage patches.
+for x,k in [(18,'Display17'),(19,'Display18'),(20,'Display21'),(21,'Display22')]:ely(L,x,8,k)
+clinic(L,16,10,'deskLeft');clinic(L,17,10,'deskRegister')
+clinic(L,22,10,'deskBoxes');clinic(L,23,10,'deskVolumes')
+clinic(L,20,12,'chairTowel');clinic(L,21,12,'chairCushion')
+# Central north–south promenade has a finely sculpted Northstar gold emblem and
+# subtly patterned marble tiles. Leave the entire aisle traversable.
+c=Canvas(L,10,8,6,6)
+c.box(0,0,c.w,c.h,PAL[4][0])
+for yy in range(0,c.h,16):
+ c.box(0,yy,c.w,1,PAL[4][1])
+ for xx in range((yy//16%2)*16,c.w,32):c.box(xx,yy,1,16,PAL[4][1])
+for cx,cy in [(48,48)]:
+ c.oval(cx-30,cy-22,60,44,PAL[4][2]);c.oval(cx-28,cy-20,56,40,PAL[4][1])
+ c.oval(cx-25,cy-18,50,36,INK);c.oval(cx-23,cy-16,46,32,DARKGOLD)
+ c.oval(cx-21,cy-14,42,28,SUN);c.oval(cx-19,cy-12,38,24,NAVY)
+ for x1,y1,x2,y2 in [(cx-14,cy,cx+14,cy),(cx,cy-10,cx,cy+10),(cx-8,cy-6,cx+8,cy+6),(cx+8,cy-6,cx-8,cy+6)]:c.line(x1,y1,x2,y2,SUN,2)
+ c.oval(cx-5,cy-4,10,8,LIGHT)
+c.seal('MarblePromenade')
+# Three link rooms: actual left console anchors adopt beautiful native machine
+# artwork and genuinely shaped octagonal docking stations. Clear circulation
+# outside the pad; partners stand on visible floor, never atop wall art.
+for R,ink in [(trade,3),(arena,1),(time,2)]:
+ original_stone(R,0,1,10,7,R.name=='TimeCapsule')
+ c=Canvas(R,1,1,8,7)
+ keep={(x,y):R.tiles[x,y] for y in range(1,8) for x in range(1,9) if R.c[y][x]!='F'}
+ hi,mid,lo,dark=PAL[ink];W,H=c.w,c.h
+ for yy in range(H):
+  for xx in range(W):
+   # Spatially shaped inlaid link docking platform, rather than a box.
+   u=abs(xx-W/2);v=abs(yy-H/2)
+   shape=max(u/54,v/40,(u+v)/75)
+   if shape<=1.04:
+    color=dark if shape>.99 else mid if shape>.94 else lo if shape>.84 else PAL[4][1] if R.name=='TimeCapsule' else PAL[0][1]
+    c.pix(xx,yy,color)
+ # actual cushions/inlaid landing circles for two real partner positions.
+ for xx in (40,88):
+  c.oval(xx-10,48,20,17,lo);c.oval(xx-8,50,16,13,mid);c.oval(xx-6,52,12,9,PAL[0][0])
+  c.oval(xx-3,54,6,5,PAL[ink][0])
+ c.seal('TrueDockingPlatform'+R.name)
+ for (x,y),key in keep.items():R.at(x,y,key)
+ if R.c[4][4]!='F' and R.c[4][5]!='F':
+  clinic(R,4,4,'clinicConsole');clinic(R,5,4,'clinicKeyboard')
+ if R.name=='Colosseum':
+  med(R,4,3,'medEcgA');med(R,5,3,'medEcgB')
+ R.at(4,7,ink==3 and 'redExit' or ink==1 and 'blueExit' or 'goldExit')
+ R.at(5,7,ink==3 and 'redExit' or ink==1 and 'blueExit' or 'goldExit')
+ # North/west frame and supported end-wall panels. Existing roof edge remains
+ # solid, and the east gallery's base shows substantial cabinets, not trim dots.
+ for x in range(5,10):ely(R,x,0,'Cornice03' if x%3 else 'Cornice02')
+ for x in range(16,22):ely(R,x,0,'Cornice03' if x%3 else 'Cornice02')
+ for y in range(1,12):
+  ely(R,20,y,'Lectern01');ely(R,21,y,'Lectern02')
+ for x in range(10,22):
+  ely(R,x,12,'Landing03')
+  ely(R,x,13,'Nave24' if x%3 else 'Nave12')
+# TRADE: the true paired machine remains the centerpiece, now supported by a
+# detailed original native electronics bank and a small material cabinet.
+med(trade,12,2,'medEcgA');med(trade,13,2,'medEcgB')
+med(trade,12,3,'medEcgE');med(trade,13,3,'medEcgF')
+med(trade,18,2,'medTesterA');med(trade,19,2,'medTesterB')
+med(trade,18,3,'medTesterE');med(trade,19,3,'medTesterF')
+# lower approach has a visible floor conduit and a beveled docking hatch,
+# original high-detail floor with asymmetric actual benches and archive storage.
+original_stone(trade,10,6,10,6,False)
+c=Canvas(trade,8,5,5,3)
+for yy in [11,15]:
+ c.line(0,yy,45,yy,INK,3);c.line(0,yy+1,44,yy+1,RED if yy==11 else CYAN)
+ c.line(45,yy,45,31,INK,3);c.line(46,yy+1,46,32,RED if yy==11 else CYAN)
+ c.line(45,31,79,31,INK,3);c.line(46,32,79,32,RED if yy==11 else CYAN)
+c.seal('TradeConduitReal')
+for x,k in [(12,'Display05'),(13,'Display06')]:ely(trade,x,10,k)
+med(trade,16,10,'medStorageC');med(trade,17,10,'medStorageD')
+# ARENA: beautiful scoreboard mounts from high-detail original lab electronics,
+# a deep set of stadium benches, and court with authentic rich green/turf.
+med(arena,12,2,'medEcgA');med(arena,13,2,'medEcgB')
+med(arena,12,3,'medEcgE');med(arena,13,3,'medEcgF')
+med(arena,18,2,'medTesterA');med(arena,19,2,'medTesterB')
+med(arena,18,3,'medTesterE');med(arena,19,3,'medTesterF')
+# The arena floor is a walkable polygon with centered team medallion and
+# staggered field markings; broader siding in navy/gold and spectators inset.
+original_stone(arena,10,4,10,8,False)
+c=Canvas(arena,12,4,8,6);W,H=c.w,c.h
+for yy in range(H):
+ for xx in range(W):
+  cut=min(xx+yy,xx+H-1-yy,W-1-xx+yy,W-1-xx+H-1-yy)
+  e=min(xx,yy,W-1-xx,H-1-yy)
+  if cut<10 or e<2:continue
+  color=INK if e<4 or cut<13 else GOLD if e<6 or cut<16 else NAVY if e<10 else DARKTEAL if (yy//12)%2==0 else TEAL
+  c.pix(xx,yy,color)
+for yy in range(13,H-13,12):c.box(10,yy,W-20,1,MINT)
+c.box(W//2,10,1,H-20,LIGHT);arc(c,W//2,H//2,24,22,5)
+stellar(c,W//2,H//2,SUN)
+c.box(14,25,20,1,LIGHT);c.box(14,H-26,20,1,LIGHT);c.box(33,25,1,H-50,LIGHT)
+c.box(W-34,25,20,1,LIGHT);c.box(W-34,H-26,20,1,LIGHT);c.box(W-34,25,1,H-50,LIGHT)
+c.seal('ArenaInlaidCourt')
+for x,k in [(12,'Display05'),(13,'Display06'),(16,'Display05'),(17,'Display06')]:ely(arena,x,10,k)
+# TIME ARCHIVE: genuine warm archive feel. Scientific dials, bronze circular
+# time gate with cabinetry, marble floor rather than a giant purple rectangle.
+med(time,12,2,'medTesterA');med(time,13,2,'medTesterB')
+med(time,12,3,'medTesterE');med(time,13,3,'medTesterF')
+med(time,18,2,'medScopeA');med(time,19,2,'medScopeB')
+med(time,18,3,'medScopeC');med(time,19,3,'medScopeD')
+original_stone(time,10,6,10,6,True)
+c=Canvas(time,12,6,8,4)
+cx,cy=64,31
+# Elliptical marble mosaic, only the narrow radiant bands are colored.
+c.oval(10,5,108,52,PAL[4][2]);c.oval(12,7,104,48,PAL[4][1]);c.oval(15,10,98,42,DARKVIOLET)
+c.oval(17,12,94,38,SUN);c.oval(20,14,88,34,PAL[4][0])
+arc(c,cx,cy,34,14,7);arc(c,cx,cy,20,10,2);stellar(c,cx,cy,SUN)
+for x in [22,106]:c.box(x-2,cy-1,5,3,VIOLET)
+c.seal('TimeMosaic')
+# Authentic native books/terminal cabinets instead of color-swapped benches.
+clinic(time,12,10,'deskVolumes');clinic(time,13,10,'readingLamp')
+med(time,16,10,'medStorageC');med(time,17,10,'medStorageD')
+
+
+# Final dimensional fit-out. Remove any collision-incompatible trim inherited
+# from previous artwork and make the two lounge areas genuinely different.
+# Lower lobby: the west is an upholstered lounge; east is a reading/work area.
+def sofa_large(R,x,y,w,ink):
+ c=Canvas(R,x,y,w,2);W,H=c.w,c.h
+ hi,mid,lo,dark=PAL[ink]
+ # Wall-facing tall backrest, cast shadow and thick upholstered geometry.
+ c.box(1,2,W-2,28,INK);c.box(2,1,W-4,17,dark)
+ c.box(4,2,W-8,13,lo);c.box(4,2,W-8,2,mid)
+ for q in range(w):
+  xx=q*16;c.box(xx+4,5,9,8,mid);c.box(xx+4,5,9,2,hi)
+  c.box(xx+4,19,9,7,mid);c.box(xx+4,19,9,2,hi)
+  c.box(xx+3,17,11,2,lo);c.box(xx+3,26,11,2,dark)
+  c.box(xx+5,28,2,2,DARKGOLD);c.box(xx+11,28,2,2,DARKGOLD)
+ c.box(1,12,5,14,lo);c.box(2,12,3,3,mid);c.box(W-6,12,5,14,lo);c.box(W-5,12,3,3,mid)
+ c.seal('DimensionSofa'+R.name+str(x))
+def furniture_borrow(R,x,y,key,palette):
+ borrow(R,x,y,key,palette)
+# Correct original wall blocks in reception passage: actual thick low navy
+# partitions, not horizontal pieces of a burgundy door.
+for x in [6,7,8,10,11,12]:
+ if L.c[6][x]=='W':ely(L,x,6,'Doors03' if x in [6,10] else 'Doors04' if x in (7,11) else 'Doors06')
+# Baseboards: reuse real gold cap and dark blue paneled faces, not rug fragments.
+for R,start in [(L,0),(trade,10),(arena,10),(time,10)]:
+ y=R.h-2
+ for x in range(start,R.w):
+  ely(R,x,y,'Cornice02' if x in (start,R.w-1) else 'Cornice03')
+  ely(R,x,y+1,'Doors03' if (x-start)%4==0 else 'Doors04' if (x-start)%4 in (1,2) else 'Doors06')
+# Redraw the west/east lounge zones with richer actual furnishings on solid
+# collision, leaving legroom between the two distinct seating arrangements.
+# Sofa backs, top surfaces and cupboard faces occupy true newly solid blocks.
+for xx in range(4,8):
+ for yy in range(8,10):L.palette_details.pop((xx,yy),None)
+sofa_large(L,4,8,4,5)
+# West low table: one framed hardwood tabletop with a tray and lamp, not
+# two adjacent cash registers, and white shadow that communicates height.
+c=Canvas(L,4,12,2,2)
+c.box(1,3,30,27,INK);c.bevel(1,1,30,29,2,5);c.box(4,4,24,16,DARKGOLD)
+c.box(5,5,22,2,SUN);c.box(6,7,20,10,GOLD)
+c.box(8,9,10,6,PAL[4][0]);c.box(9,10,8,1,DARKGOLD)
+c.oval(22,8,5,7,LIGHT);c.oval(23,10,3,3,DARKGOLD)
+c.box(6,24,20,3,DARKGOLD);c.box(4,27,3,3,INK);c.box(25,27,3,3,INK)
+c.seal('LoungeCoffeeTable')
+# Taller eastern research desk, cabinets and bookcase are real source art;
+# put the actual PC service and workbench in the west-facing reading nook.
+for x in [18,19,20,21]:
+ for y in [8,9]:L.palette_details.pop((x,y),None)
+for x,key in [(18,'deskVolumes'),(19,'studyShelfTea'),(20,'deskPlanter'),(21,'readingLamp')]:
+ clinic(L,x,8,key)
+for x,key in [(18,'deskFront'),(19,'deskEnd'),(20,'deskFront'),(21,'deskEnd')]:
+ clinic(L,x,9,key)
+# Remove the now unneeded counter-adjacent fragment from the west floor.
+for x,y in [(6,10),(7,10)]:
+ L.palette_details.pop((x,y),None)
+# Dark-marble lounge accents use subtle border only and more warm stone
+# inside the work nook; the left upholstered zone retains cool teal.
+# Transfer apparatus: keep both complete paired cylinders, rather than
+# obscuring them with imported panels. Native beautiful cabinets frame them.
+for x in (12,13,18,19):
+ for y in (2,3):trade.palette_details.pop((x,y),None)
+# Restore the earlier authored paired cylinder artwork beneath imported panels.
+# It was never destroyed in R.tiles because palette_details are independent.
+# Larger transfer control hatch in the east approach; the flush floor conduit
+# meets this actual machine at its front plate, avoiding giant loose cables.
+c=Canvas(trade,12,6,8,2)
+c.box(2,2,124,1,SHADOW);c.box(3,3,122,1,SILVER)
+for x in [20,100]:
+ c.box(x-5,4,10,6,SHADOW);c.box(x-4,5,8,1,STEEL);c.box(x-2,6,4,2,CYAN)
+c.seal('TransferApron')
+# Time glass cabinet fronts and arena bleachers use real references already;
+# replace the fictitious isolated bench-with-console silhouette at the trade
+# lower edge with a coherent long strip of fitted storage and window panels.
+for x in [12,13,16,17]:
+ med(trade,x,10,'medStorageC' if x in [12,16] else 'medStorageD')
+# Put the official name back within the solid north cornice.
+for x in range(4):L.palette_details.pop((x,0),None)
+L.label(0,0,'LINK CLUB',4,1)
+# Actual inset transfer conduit connects the left station directly to its right
+# machine through unobstructed floor, with gold/silver collar at the base.
+for R,ink in [(trade,3),(time,2)]:
+ c=Canvas(R,7,5,7,3)
+ keep={(xx,yy):R.tiles[xx,yy] for yy in range(5,8) for xx in range(7,14) if R.c[yy][xx]!='F'}
+ for cy,color in [(11,CYAN),(15,RED if ink==3 else GOLD)]:
+  c.line(0,cy,43,cy,INK,3);c.line(0,cy+1,42,cy+1,color)
+  c.line(43,cy,43,26,INK,3);c.line(44,cy+1,44,27,color)
+  c.line(43,26,96,26,INK,3);c.line(44,27,95,27,color)
+ c.box(93,23,11,8,SHADOW);c.box(94,24,9,6,STEEL);c.box(96,26,5,2,SILVER)
+ c.seal('VerifiedCablePath'+R.name)
+ for (xx,yy),key in keep.items():R.at(xx,yy,key)
+# Deliberate foreground service banks, occupying the new continuous set of
+# native counter blocks at y10. Distinct furniture and structural depth.
+# Trade: a fitted, shared data/storage wall adjacent to the transfer assembly.
+for x,key in [(12,'medStorageC'),(13,'medStorageD'),(14,'medPackA'),(15,'medPackB'),(16,'medStorageC'),(17,'medStorageD')]:
+ med(trade,x,10,key)
+# Arena: a real six-seat spectator tier with a walkway immediately below.
+for x in range(12,18):
+ ely(arena,x,10,'Display05' if x%2==0 else 'Display06')
+# Time: a genuine archive of manuals, rare-object exhibits and reading lamps,
+# separated from the circular walkable viewing gallery.
+for x,key in [(12,'deskVolumes'),(13,'studyShelfTea'),(14,'readingLamp'),(15,'deskBoxes'),(16,'deskVolumes'),(17,'deskPlanter')]:
+ clinic(time,x,10,key)
+
+# Detailed rear architecture above each right-hand facility: stained steel
+# window bays with visible mullions and a top cap; this is a genuine wall row.
+for R in [trade,arena,time]:
+ for x in range(12,20):
+  if R.c[1][x]=='W':
+   if R.name=='TradeCenter':
+    med(R,x,1,'medFactoryGlass'+chr(ord('A')+(x-12)%4))
+   elif R.name=='Colosseum':
+    ely(R,x,1,['Glass02','Glass03','Glass04','Glass05'][(x-12)%4])
+   else:
+    ely(R,x,1,['Glass09','Glass10','Glass11','Glass12'][(x-12)%4])
+
+used={R.tiles[x,y] for R in rooms for y in range(R.h) for x in range(R.w) if (x,y) not in R.palette_details}
+# Make the transfer storage and archive display actual two-cell-high cabinets
+# on their own solid metatiles rather than orphaned cupboard fronts.
+for x,upper,lower in [(12,'medStorageA','medStorageE'),(13,'medStorageB','medStorageF'),(14,'medPackA','medPackE'),(15,'medPackB','medPackF'),(16,'medStorageC','medStorageG'),(17,'medStorageD','medStorageH')]:
+ med(trade,x,10,upper);med(trade,x,11,lower)
+for x,upper,lower in [(12,'deskVolumes','deskFront'),(13,'studyShelfTea','deskEnd'),(14,'readingLamp','deskFront'),(15,'deskBoxes','deskEnd'),(16,'deskVolumes','deskFront'),(17,'deskPlanter','deskEnd')]:
+ clinic(time,x,10,upper);clinic(time,x,11,lower)
+
+art={'palettes':{'linkClub':[[c for rgb in pal for c in rgb] for pal in PAL]},'tiles':{k:v for k,v in T.items() if k in used},
+'rooms':{R.name:{'source':R.bank,'legacy':None,'palette':'linkClub','details':R.details(),'palette_details':[[x,y,f'{R.blocks[y//2][x//2]:02x}',name,palette] for (x,y),(name,palette) in sorted(R.palette_details.items())]} for R in rooms}}
 layout={'rooms':{R.name:{'bank':R.bank,'width':R.w//2,'height':R.h//2,'blocks':sum(R.blocks,[])} for R in rooms}}
 (P/'artwork.json').write_text(json.dumps(art,separators=(',',':'))+'\n',encoding='utf-8')
 (P/'layout.json').write_text(json.dumps(layout,separators=(',',':'))+'\n',encoding='utf-8')
@@ -724,7 +1088,11 @@ def render(R):
  for y in range(h):
   buf.append(0)
   for x in range(w):
-   tile=T[R.tiles[x//16,y//16]];u=x%16;v=y%16;ink=int(tile['inks'][v//8*2+u//8]);rgb=PAL[ink][int(tile['rows'][v][u])]
+   u=x%16;v=y%16
+   if (x//16,y//16) in R.palette_details:
+    name,palette=R.palette_details[x//16,y//16];tile=SOURCE_TILES[name];pal=SOURCE_PALS[palette]
+   else:tile=T[R.tiles[x//16,y//16]];pal=PAL
+   ink=int(tile['inks'][v//8*2+u//8]);rgb=pal[ink][int(tile['rows'][v][u])]
    buf.extend(c*255//31 for c in rgb)
  def chunk(n,d):return struct.pack('>I',len(d))+n+d+struct.pack('>I',zlib.crc32(n+d)&0xffffffff)
  return bytes(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',w,h,8,2,0,0,0))+chunk(b'IDAT',zlib.compress(buf))+chunk(b'IEND',b''))

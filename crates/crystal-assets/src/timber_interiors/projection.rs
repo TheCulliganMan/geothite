@@ -409,6 +409,18 @@ impl PublicRoom {
             }
             *slot = Some(art.cell(name, block, palette)?);
         }
+        for (x, y, address, name, palette) in &self.palette_details {
+            if *x >= width * 2 || *y >= blocks.len() / width * 2 {
+                return None;
+            }
+            let block = blocks[y / 2 * width + x / 2];
+            let matches = address.split('/').any(|id| u16::from_str_radix(id, 16) == Ok(block));
+            let slot = &mut cells[y * width * 2 + x];
+            if !matches || slot.is_some() {
+                return None;
+            }
+            *slot = Some(art.cell(name, block, palette)?);
+        }
         if !self.stock.is_empty() {
             shop::furnish(art, width, blocks, layout, &mut cells, self.side_counter)?;
             if let Some(finish) = &self.floor_palette {
