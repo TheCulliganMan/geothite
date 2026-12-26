@@ -111,25 +111,68 @@ impl Sprite {
         );
         // A striped ticket awning and a closed picket fence at the foot of
         // the ride, aligned with the row of booths on its east side.
-        let left = cx - 28;
+        let platform = if self.w > 128 { 84 } else { 56 };
+        let left = cx - platform / 2;
         let top = self.h - 27;
-        self.rect(left, top + 1, 56, 22, LINE);
-        for u in 1_i32..55 {
+        self.rect(left, top + 1, platform, 22, LINE);
+        for u in 1_i32..platform - 1 {
             let x = left + u;
             let p = if u / 6 % 2 == 0 { BERRY } else { IVORY };
             let hem = top + 11 - (u % 6 - 2).abs() / 2;
             self.rect(x, top + 2, 1, hem - top - 2, p[3]);
             self.courses(x, hem - 2, 1, &[p[2], p[1], LINE]);
         }
-        self.courses(left - 1, top, 58, &[LINE, GOLD, BERRY[2], BERRY[1]]);
-        for u in (2..55).step_by(5) {
+        self.courses(
+            left - 1,
+            top,
+            platform + 2,
+            &[LINE, GOLD, BERRY[2], BERRY[1]],
+        );
+        for u in (2..platform - 1).step_by(5) {
             let x = left + u;
             self.dot(x, top + 1, LIGHT | LIT);
             self.rect(x, top + 13, 3, 9, SLATE[2]);
             self.rect(x, top + 13, 1, 8, SLATE[4]);
             self.dot(x + 1, top + 13, GOLD | LIT);
         }
-        self.courses(left - 2, top + 16, 60, &[LINE, IVORY[4], BRASS, LINE]);
-        self.courses(left - 3, top + 22, 62, &[LINE, LAKE[3], LAKE[1], LINE]);
+        self.courses(
+            left - 2,
+            top + 16,
+            platform + 4,
+            &[LINE, IVORY[4], BRASS, LINE],
+        );
+        self.courses(
+            left - 3,
+            top + 22,
+            platform + 6,
+            &[LINE, LAKE[3], LAKE[1], LINE],
+        );
+        if platform > 56 {
+            use crate::bevy_shell::northstar_journal::glyph;
+            // A real ticket marquee for the attraction and the flags of
+            // the midway rising on both corners of its loading platform.
+            let sign = "SKY WHEEL";
+            let sx = cx - sign.len() as i32 * 3 - 4;
+            self.rect(sx, top - 10, sign.len() as i32 * 6 + 8, 13, LINE);
+            self.rect(sx + 1, top - 9, sign.len() as i32 * 6 + 6, 11, GOLD | LIT);
+            self.rect(sx + 3, top - 7, sign.len() as i32 * 6 + 2, 7, LAKE[0]);
+            for (i, letter) in sign.bytes().enumerate() {
+                for (v, bits) in glyph(letter).into_iter().enumerate() {
+                    for u in 0..5 {
+                        if bits & (16 >> u) != 0 {
+                            self.dot(sx + 4 + i as i32 * 6 + u, top - 7 + v as i32, LIGHT | LIT);
+                        }
+                    }
+                }
+            }
+            for (x, ramp, side) in [(left - 10, BERRY, -1), (left + platform + 9, COPPER, 1)] {
+                self.rect(x, top - 23, 2, 25, LINE);
+                self.rect(x + 1, top - 22, 1, 23, GOLD);
+                for k in 0..15 {
+                    self.rect(x + side * k, top - 22, 1, 8 - k / 2, ramp[2]);
+                    self.dot(x + side * k, top - 22, ramp[4]);
+                }
+            }
+        }
     }
 }
