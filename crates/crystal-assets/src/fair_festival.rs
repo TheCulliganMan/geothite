@@ -8,6 +8,8 @@ use crate::grand_marais_modpack::authoring::command as c;
 use crate::northstar_current::{choice, put};
 use crate::{GameDataSet, MapModule};
 
+mod crowd;
+
 const FAIR: &str = "MnStateFairgrounds";
 const FAMILY: &str = "EVENT_MN_FAIR_FAMILY";
 const CROP: &str = "EVENT_MN_FAIR_CROP_ART";
@@ -82,6 +84,7 @@ impl GameDataSet {
         photos(&mut room)?;
         crop_art(&mut room)?;
         blue_ribbon(&mut room)?;
+        crowd::install(self, &mut room)?;
 
         let attrs = &room.attributes;
         crate::insert_compiled_map_split_payloads(
@@ -94,7 +97,7 @@ impl GameDataSet {
         )?;
         let mut revised = self.assemble_map_module_from_compiled_payloads(FAIR)?;
         // Any earlier geometry overlay remains authoritative. We only edit
-        // script bodies, not an exterior, object, or saved position.
+        // script bodies and stationary guest placements, not terrain, actor IDs, or warps.
         revised.blocks = room.blocks;
         self.maps.insert(FAIR.to_owned(), revised);
         Ok(())
