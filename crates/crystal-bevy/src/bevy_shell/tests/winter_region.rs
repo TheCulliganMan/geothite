@@ -616,7 +616,7 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
     use crystal_core::systems::{map_context::SpawnMemoryUpdate, time::{GameDate, TimeState}};
     use crystal_core::world::{
         collision::{sample_collision, sample_raw_collision, permissions},
-        map::TilePosition, movement::{MovementMode, StepOptions, StepOutcome},
+        movement::{MovementMode, StepOptions, StepOutcome},
     };
     // This test exercises the current verified runtime composition, not the
     // historical 32x24 sliding-course pack pinned by load() above. Keep that
@@ -739,7 +739,7 @@ fn old2601_lake_checkpoints_resume_and_resave() -> anyhow::Result<()> {
     use crystal_core::systems::{map_context::SpawnMemoryUpdate, time::{GameDate, TimeState}};
     use crystal_core::world::{
         collision::{permissions, sample_raw_collision},
-        map::TilePosition, movement::{MovementMode, StepOptions, StepOutcome},
+        movement::{MovementMode, StepOptions, StepOutcome},
     };
     let pack = PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("pack"));
     let dir = PathBuf::from(std::env::var_os("NORTHSTAR_OLD2601_LAKE_DIR").expect("previous saves"));
@@ -796,4 +796,3 @@ fn old2601_lake_checkpoints_resume_and_resave() -> anyhow::Result<()> {
     }
     Ok(())
 }
-

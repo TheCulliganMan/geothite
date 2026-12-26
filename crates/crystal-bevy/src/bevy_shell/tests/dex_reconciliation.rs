@@ -111,7 +111,7 @@ fn northstar_effective_dex_records_and_water_starter() -> Result<()> {
         assert_eq!([p.type1.as_str(), p.type2.as_str()], expected);
         let mut types = vec![p.type1.clone(), p.type2.clone()];
         types.dedup();
-        let damage = calculate_type_effectiveness_multiplier(&data.type_effectiveness, attack, &types)?;
+        let damage = calculate_type_effectiveness_multiplier(&data.type_effectiveness, attack, &types).expect("effective damage chart");
         assert_eq!(damage.numerator * denominator, numerator * damage.denominator, "{id} vs {attack}");
     }
     let roster: Value = serde_json::from_str(include_str!(
