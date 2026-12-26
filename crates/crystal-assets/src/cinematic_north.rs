@@ -233,11 +233,31 @@ fn stage(
                     }
                 }
             }
-            let Some((_, a, b, dir)) = best else { continue };
+            // A narrow path may allow only one actor tile; the keeper can
+            // call from there rather than leave a legitimate entry silent.
+            let Some((_, a, b, dir)) = best.or_else(|| {
+                free.iter()
+                    .copied()
+                    .filter(|&(a, b)| {
+                        !inside((a, b)) && a.abs_diff(center.0) <= 3 && b.abs_diff(center.1) <= 2
+                    })
+                    .min_by_key(|&(a, b)| a.abs_diff(center.0) + b.abs_diff(center.1))
+                    .map(|(a, b)| (a.abs_diff(center.0) + b.abs_diff(center.1), a, b, "STILL"))
+            }) else {
+                continue;
+            };
             let cell = format!("{col}Y{y}");
             let movement = format!("{cell}Walk");
 
-            put(m, &movement, vec![c("step", &[dir]), c("step_end", &[])]);
+            put(
+                m,
+                &movement,
+                if dir == "STILL" {
+                    vec![c("step_end", &[])]
+                } else {
+                    vec![c("step", &[dir]), c("step_end", &[])]
+                },
+            );
             put(
                 m,
                 &cell,
@@ -245,7 +265,11 @@ fn stage(
                     c("disappear", &[actor]),
                     c("moveobject", &[actor, &a.to_string(), &b.to_string()]),
                     c("appear", &[actor]),
-                    c("applymovement", &[actor, &movement]),
+                    if dir == "STILL" {
+                        c("pause", &["8"])
+                    } else {
+                        c("applymovement", &[actor, &movement])
+                    },
                     c("faceobject", &[actor, "PLAYER"]),
                     c("showemote", &["EMOTE_SHOCK", actor, "15"]),
                     c("setlasttalked", &[actor]),
