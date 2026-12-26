@@ -461,6 +461,7 @@ mod authored_dialogue;
 mod canoe_travel;
 mod clinic_rescue;
 mod minnesota_talk;
+mod mille_lacs_continuity;
 pub mod lakelight;
 pub mod lakecountry_lessons;
 mod northstar_species;
