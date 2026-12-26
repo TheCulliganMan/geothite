@@ -667,7 +667,7 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
         world.player.mode=mode;
         data.commit_overworld_snapshot(&mut state,&world,SpawnMemoryUpdate::Preserve);
         let nonce=SystemTime::now().duration_since(UNIX_EPOCH)?.as_nanos();
-        let path=super::authored_route_fixture::reached_save_path(&format!("seasonal-lake-{label}-{nonce}.crystalsave"));
+        let path=crate::bevy_shell::tests::authored_route_fixture::reached_save_path(&format!("seasonal-lake-{label}-{nonce}.crystalsave"));
         runtime.save_game(&path,state)?;
         let mut saved=runtime.load_save(&path)?;
         // Continue with the opposite actual RTC weather, not by changing map art.
@@ -681,7 +681,7 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
         world.player.mode=MovementMode::Normal;
         data.sync_seasonal_water(state,world)?;
         assert_eq!(world.map.seasonal_water,if expected==Phase::Open {Phase::Frozen}else{Phase::Open});
-        super::authored_route_fixture::cleanup_reached_save(&path);
+        crate::bevy_shell::tests::authored_route_fixture::cleanup_reached_save(&path);
     }
     let mut state=base;
     state.time.update_server_datetime(frozen,12,0,0);
