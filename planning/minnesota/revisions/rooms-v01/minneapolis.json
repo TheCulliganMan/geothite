@@ -1127,7 +1127,7 @@
           25,
           11
         ],
-        "sprite": "SPRITE_WORKER",
+        "sprite": "SPRITE_MN_VAR_QUARRY_WORKER",
         "script": "MN_MP_FOUNDRY_TOOL_GUIDE",
         "lines": [
           "The Lathe shapes",
