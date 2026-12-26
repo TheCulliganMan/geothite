@@ -450,6 +450,9 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
+    if let Some(room) = super::landmark_rooms::project(art, map, tileset, width, blocks)? {
+        return Ok(Some(room));
+    }
     if let Some(plan) = super::st_cloud::plan(map)
         .or_else(|| super::duluth::plan(map))
         .or_else(|| super::ore_ship::plan(map))

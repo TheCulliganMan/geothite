@@ -472,6 +472,7 @@ mod runtime_script_authoring;
 mod champion_second_act;
 mod fair_festival;
 mod western_towns;
+mod landmark_rooms;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
 mod ice_broadcast;
