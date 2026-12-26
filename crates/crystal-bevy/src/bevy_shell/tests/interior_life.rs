@@ -739,7 +739,7 @@ fn residential_quality_native_review_and_old2602_continue() {
     let (guide_root, guide_runtime) = super::badge_trails::load();
     super::overworld_explorer::review_views(&guide_root,&guide_runtime,&review,&[
         "room-mnduluthhillgardenhouse","room-mnwinonaquilthouse","room-mnwinonanethouse",
-        "room-mnrochestorteahouse","room-mnbrainerdgrowerhome","room-mnbrainerdcreelhome",
+        "room-mnrochesterteahouse","room-mnbrainerdgrowerhome","room-mnbrainerdcreelhome",
         "room-mnduluthfishercottage","room-mnminneapolisdispatcherhouse","room-mnstpaulsummitpresshouse",
     ]).expect("native day/night residential art");
 }
