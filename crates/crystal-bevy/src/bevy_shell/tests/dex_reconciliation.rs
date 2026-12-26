@@ -239,7 +239,9 @@ fn older_type_records_continue_without_changing_learned_moves() -> Result<()> {
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
     let path = PathBuf::from(std::env::var("POKEDEX_RENDER_DIR")?).join("legacy-typing-disposable.crystalsave");
-    c.save(&path)?;
+    // A current runtime intentionally refuses to write obsolete species records.
+    // Encode the exact historical records with the unchanged core save schema.
+    crystal_core::save::write_save_game_for_modpack(&path, c.shell.shell.session().state().clone(), runtime.modpack(), &runtime.pack_identity().content_hash)?;
     let loaded = VisibleShellController::load_save(root, runtime, path, None)?;
     let state = loaded.shell.shell.session().state();
     for ((id, _, after), prior) in expected.into_iter().zip(saved) {
