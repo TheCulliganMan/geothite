@@ -106,7 +106,7 @@ pub(super) fn blocks(values: &[u16]) -> Result<String> {
 }
 
 impl GameDataSet {
-    pub(super) fn publish_street(&mut self, mut city: MapModule, events: Vec<Value>) -> Result<()> {
+    pub(crate) fn publish_street(&mut self, mut city: MapModule, events: Vec<Value>) -> Result<()> {
         let name = city.id.as_str();
         let events = Value::Array(events);
         let attrs = &city.attributes;

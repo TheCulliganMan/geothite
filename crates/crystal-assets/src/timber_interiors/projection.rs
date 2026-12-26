@@ -462,6 +462,9 @@ pub fn resolve(
         return Ok(None);
     }
     let art = drawings()?;
+    if let Some(room) = super::quality::project(art, map, tileset, width, blocks, layout)? {
+        return Ok(Some(room));
+    }
     if let Some(room) = super::landmark_rooms::project(art, map, tileset, width, blocks)? {
         return Ok(Some(room));
     }
@@ -594,6 +597,7 @@ mod tests {
     #[test]
     fn displayed_inks_match_the_native_two_bit_planes() -> Result<()> {
         let art = drawings()?;
+
         for (name, tile) in &art.tiles {
             let cell = art.cell(name, 0, "baptism").context("missing cabin ink")?;
             for (q, display) in cell.glyphs().iter().enumerate() {
@@ -618,6 +622,7 @@ mod tests {
         let pack = crate::read_verified_compiled_game_pack(path)?;
         let data = pack.data();
         let art = drawings()?;
+
         let halls = pack
             .identity()?
             .runtime_modpack_id

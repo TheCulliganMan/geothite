@@ -135,6 +135,7 @@ impl CrystalRuntime {
                 data.materialize_district_landmarks()?;
                 data.materialize_miner_ranger_trainers()?;
                 data.materialize_landmark_rooms()?;
+                data.materialize_quality_interiors()?;
                 data.materialize_grand_arenas()?;
             }
         }
