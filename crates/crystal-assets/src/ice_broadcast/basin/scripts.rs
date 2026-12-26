@@ -88,6 +88,19 @@ pub(super) fn install(s: &mut Scripts) {
     channels::install(s);
 }
 
+// A floor directory reports only the next unfinished job. The sign and
+// landscape explain where to look; players still have to find their way.
+fn directory(s: &mut Scripts, label: &str, initial: &str, cases: &[(&str, &str)]) {
+    let mut steps = Vec::new();
+    for (index, &(flag, text)) in cases.iter().enumerate() {
+        let branch = format!("{label}{index}");
+        steps.extend(when(flag, &branch));
+        put(s, &branch, [op("jumptext", &[text])]);
+    }
+    steps.push(op("jumptext", &[initial]));
+    put(s, label, steps);
+}
+
 fn landing(s: &mut Scripts) {
     // An old save one step off the original Intake stair may predate its
     // scene. Open the return walk before the object callbacks place guards.
@@ -135,13 +148,24 @@ fn landing(s: &mut Scripts) {
     label.extend(when(WORKER, "MnBasinIdle"));
     label.push(op("jumptext", &["MnBasinWestGateText"]));
     put(s, "MnBasinWestGate", label);
-    for name in ["FreightPlan", "Crates"] {
-        put(
-            s,
-            &format!("MnBasin{name}"),
-            [op("jumptext", &[&format!("MnBasin{name}Text")])],
-        );
-    }
+    directory(
+        s,
+        "MnBasinFreightPlan",
+        "MnBasinFreightPlanText",
+        &[
+            ("EVENT_MN_SURVEY_RESTORED", "MnBasinWorksSafeText"),
+            ("EVENT_MN_INTAKE_FIRST_SEEN", "MnBasinIntakeReadyText"),
+            ("EVENT_MN_BASIN_BACKSTAIR", "MnBasinIntakeReadyText"),
+            (FOREMAN, "MnBasinIntakeReadyText"),
+            (LAKE, "MnBasinMotorReadyText"),
+            (EVAC, "MnBasinCrossingReadyText"),
+            (RESCUE, "MnBasinReservoirReadyText"),
+            (DIVERTED, "MnBasinNetReadyText"),
+            (WORKER, "MnBasinSluiceReadyText"),
+            (GUARD, "MnBasinWorkerReadyText"),
+        ],
+    );
+    put(s, "MnBasinCrates", [op("jumptext", &["MnBasinCratesText"])]);
     let mut lock = bypass("MnBasinIdle");
     lock.extend(when(EVAC, "MnBasinIdle"));
     lock.push(op("jumptext", &["MnBasinMotorLockedText"]));
@@ -160,7 +184,7 @@ fn landing(s: &mut Scripts) {
     worker.extend(bypass("MnBasinWorkerSafe"));
     worker.extend(when(RESCUE, "MnBasinWorkerSafe"));
     worker.extend(when(WORKER, "MnBasinWorkerAgain"));
-    worker.extend(unless(GUARD, "MnBasinIdle"));
+    worker.extend(unless(GUARD, "MnBasinWorkerBlocked"));
     worker.extend([
         op("setevent", &[WORKER]),
         west,
@@ -168,7 +192,19 @@ fn landing(s: &mut Scripts) {
         op("jumptext", &["MnBasinWorkerText"]),
     ]);
     put(s, "MN_BASIN_WORKER", worker);
-    for branch in ["MnBasinWorkerAgain", "MnBasinWorkerSafe"] {
+    put(
+        s,
+        "MnBasinWorkerBlocked",
+        [op("jumptext", &["MnBasinWorkerBlockedText"])],
+    );
+    let mut again = when(DIVERTED, "MnBasinWorkerNet").to_vec();
+    again.push(op("sjump", &["MnBasinWorkerWheel"]));
+    put(s, "MnBasinWorkerAgain", again);
+    for branch in [
+        "MnBasinWorkerWheel",
+        "MnBasinWorkerNet",
+        "MnBasinWorkerSafe",
+    ] {
         let mut heal = ask(&format!("{branch}Text")).to_vec();
         heal.extend([
             op("special", &["HealParty"]),
@@ -211,7 +247,7 @@ fn sluice(s: &mut Scripts) {
 
     let mut wheel = bypass("MnBasinQuiet");
     wheel.extend(when(DIVERTED, "MnBasinQuiet"));
-    wheel.extend(unless(WORKER, "MnBasinIdle"));
+    wheel.extend(unless(WORKER, "MnBasinWestGate"));
     wheel.extend(ask("MnBasinValveText"));
     wheel.extend(divert());
     wheel.extend([

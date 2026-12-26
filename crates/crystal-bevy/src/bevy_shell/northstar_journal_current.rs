@@ -139,8 +139,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
                 [
                     "TALK TO THE ASSISTANT",
                     "AT THE TOP LEFT OF THE",
-                    "SURVEY SHELTER. THEY",
-                    "WILL CALL THE BOAT.",
+                    "TACKLE SHOP, OR USE ITS",
+                    "RADIO TO CALL THE BOAT.",
                 ],
             );
         }
@@ -665,9 +665,9 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE WEST LAMP",
             [
                 "THE EAST LAMP WENT DARK.",
-                "A SWITCH ON THE WEST",
-                "SIDE OF THE SUBSTATION",
-                "STARTED HUMMING.",
+                "FIND W START IN THE WEST",
+                "SWITCH BAY. THE DRAIN",
+                "NEEDS POWER TO OPEN.",
             ],
         );
     }
@@ -677,10 +677,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "TWO SWITCHES",
             [
-                "WICK LEFT THE POWER OFF.",
-                "CHECK THE LAMPS AT BOTH",
-                "ENDS OF THE SUBSTATION.",
-                "ONE LINE IS STILL LIVE.",
+                "WICK LEFT EAST FEED ON.",
+                "FIND E CUT AT THE EAST",
+                "SWITCH. THE WEST START",
+                "WON'T WORK WHILE LIVE.",
             ],
         );
     }

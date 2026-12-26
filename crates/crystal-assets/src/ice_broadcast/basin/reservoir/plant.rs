@@ -7,15 +7,15 @@ pub(super) fn draw(ch: u8) -> Option<Block> {
         b'U' => floor::stairs("LIFT"),
         b'L' => floor::stairs("LIFT >"),
         b'X' => control("LOCK", false),
-        b'Z' => control("CUT", false),
-        b'A' => control("START", false),
+        b'Z' => control("E CUT", false),
+        b'A' => control("W START", false),
         b'F' => control("WINCH", false),
         b'D' => control("DRAIN", false),
-        b'o' => control("ON", true),
-        b'i' => control("OFF", true),
+        b'o' => control("W ON", true),
+        b'i' => control("E OFF", true),
         b'N' => sign("DAM", 4),
         b'S' => sign("WEST", 7),
-        b'G' => sign("B2", 2),
+        b'G' => sign("MAP B2", 2),
         b'T' => sign("DOCKS", 6),
         b'-' | b':' | b'.' | b'%' | b'M' => deck(ch),
         b'K' | b'k' | b'H' => pipe(ch),
@@ -108,7 +108,7 @@ fn control(text: &str, done: bool) -> Block {
         b.ink[i] = if done { 5 } else { 3 };
     }
     let y = if done { 11 } else { 18 };
-    let face = if text == "OFF" { 2 } else { 1 };
+    let face = if text.ends_with("OFF") { 2 } else { 1 };
     b.fill(9, y, 14, 9, face);
     b.fill(10, y, 12, 1, 0);
     b.fill(10, y + 7, 12, 2, 2);
