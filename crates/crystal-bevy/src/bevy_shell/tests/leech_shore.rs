@@ -212,6 +212,13 @@ pub(super) fn from_brainerd(c: &mut VisibleShellController, r: &CrystalRuntime) 
     travel(c, GameButton::Up, "MnR07C00R01", (20, 47));
     road(c, r, 7, (20, 0));
     travel(c, GameButton::Up, SHORE, (32, 47));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_LEECH_HANDOFF")
+    {
+        finish(c);
+    }
     travel(c, GameButton::Up, SHORE, (32, 44));
 }
 fn bemidji_route_port(r: &CrystalRuntime) -> i16 {
@@ -228,6 +235,13 @@ pub(super) fn to_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime) {
     travel(c, GameButton::Up, "MnR08C00R01", (26, 47));
     road(c, r, 8, (bemidji_route_port(r), 0));
     travel(c, GameButton::Up, "MnBemidji", (24, 47));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_REQUEST")
+    {
+        finish(c);
+    }
     travel(c, GameButton::Up, "MnBemidji", (24, 46));
 }
 fn home(c: &mut VisibleShellController, r: &CrystalRuntime) {

@@ -20,6 +20,12 @@ const CLINIC: &str = "MnBrainerdPokecenter1F";
 const REPORT: &str = "EVENT_MN_BRAINERD_REPORT";
 const SURF: &str = "EVENT_MN_SURF_GIFT_RECEIVED";
 const WON: &str = "EVENT_MN_GYM_6_DEFEATED";
+fn cinematic(r: &CrystalRuntime) -> bool {
+    r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_BRAINERD_CRISIS")
+}
 
 #[path = "northstar_lake_city_walk.rs"]
 mod city_walk;
@@ -69,7 +75,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     ] {
         assert!(event(&c, flag), "played prerequisite {flag}");
     }
-    assert!(!event(&c, REPORT) && !event(&c, SURF));
+    assert!((cinematic(&r) || !event(&c, REPORT)) && !event(&c, SURF));
     later(&c);
     (root, r, c)
 }
@@ -181,7 +187,11 @@ fn report(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) 
     city_walk::walk(c, r, approach);
     press(c, GameButton::Up);
     press(c, GameButton::A);
-    if r.data()
+    if cinematic(r) {
+        assert!(event(c, REPORT));
+        assert!(!event(c, SURF));
+    } else if r
+        .data()
         .story_event_script_constants
         .global
         .contains_key("EVENT_MN_TAMARACK_INTRO")
@@ -257,32 +267,37 @@ pub(super) fn lake() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         city_walk::walk(&mut c, &r, ranger_approach(&r));
         press(&mut c, GameButton::Up);
         press(&mut c, GameButton::A);
-        if r.data()
-            .story_event_script_constants
-            .global
-            .contains_key("EVENT_MN_TAMARACK_INTRO")
-        {
-            super::super::northstar_dialogue::acknowledge(
-                &mut c,
-                "MS05",
-                "MnBrainerdRangerBeforeText",
-                REPORT,
-            );
+        if cinematic(&r) {
+            assert!(event(&c, REPORT));
+            assert!(!event(&c, SURF));
         } else {
-            let denial = c.snapshot().expect("ranger requires Lake");
-            assert!(
-                denial
-                    .ui
-                    .text
-                    .as_ref()
-                    .is_some_and(|text| text.label == "MnBrainerdRangerBeforeText"),
-                "ranger denial at {:?}: {:?}",
-                denial.overworld,
-                denial.ui
-            );
+            if r.data()
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_TAMARACK_INTRO")
+            {
+                super::super::northstar_dialogue::acknowledge(
+                    &mut c,
+                    "MS05",
+                    "MnBrainerdRangerBeforeText",
+                    REPORT,
+                );
+            } else {
+                let denial = c.snapshot().expect("ranger requires Lake");
+                assert!(
+                    denial
+                        .ui
+                        .text
+                        .as_ref()
+                        .is_some_and(|text| text.label == "MnBrainerdRangerBeforeText"),
+                    "ranger denial at {:?}: {:?}",
+                    denial.overworld,
+                    denial.ui
+                );
+            }
         }
         finish(&mut c);
-        assert!(!event(&c, REPORT) && !event(&c, SURF));
+        assert!((cinematic(&r) || !event(&c, REPORT)) && !event(&c, SURF));
         care(&mut c, &r);
         for id in ["MN_GYM_6_TRAINER_1", "MN_GYM_6_TRAINER_2", "MN_GYM_6"] {
             let flag = format!("EVENT_{id}_DEFEATED");
@@ -320,6 +335,9 @@ pub(super) fn lake() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 6, id));
                 if try_battle(&mut c, &r, id, &flag) {
                     northstar_earned_gyms::leave(&mut c, &r, 6, CITY, (12, 36));
+                    if cinematic(&r) {
+                        finish(&mut c);
+                    }
                     continue_in_place(&mut c, &root, &r, &format!("campaign-{id}-win"));
                     break;
                 }
@@ -349,7 +367,11 @@ pub(super) fn lake() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         c.shell.shell.session().state().badges.johto,
         [true, true, true, true, true, true, false, false]
     );
-    assert!(!event(&c, REPORT) && !event(&c, SURF));
+    assert!((cinematic(&r) || !event(&c, REPORT)) && !event(&c, SURF));
+    if cinematic(&r) {
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_NORTH_EXPEDITION"));
+    }
     report(&mut c, &r, &root);
     later(&c);
     (root, r, c)

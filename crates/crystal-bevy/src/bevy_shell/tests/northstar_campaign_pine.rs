@@ -27,6 +27,12 @@ const PARK: &str = "MnLakeItasca";
 const WON: &str = "EVENT_MN_GYM_7_DEFEATED";
 const READING: &str = "EVENT_MN_HEADWATERS_READING";
 const REPORT: &str = "EVENT_MN_HEADWATERS_REPORT";
+fn cinematic(r: &CrystalRuntime) -> bool {
+    r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
+}
 
 fn later(c: &VisibleShellController) {
     for flag in [
@@ -66,7 +72,9 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             && event(&c, REPORT)
             && super::super::northstar_dialogue::timely_evidence(&r) =>
         {
-            at(&mut c, CITY, (21, 20));
+            if !cinematic(&r) {
+                at(&mut c, CITY, (21, 20));
+            }
         }
         CITY if won => at(&mut c, CITY, (10, 10)),
         CITY => at(&mut c, CITY, (24, 46)),
@@ -74,7 +82,9 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         PARK if event(&c, READING)
             && (won || super::super::northstar_dialogue::timely_evidence(&r)) =>
         {
-            at(&mut c, PARK, (19, 22));
+            if !cinematic(&r) {
+                at(&mut c, PARK, (19, 22));
+            }
         }
         GYM => {
             let snapshot = c.snapshot().expect("native gym checkpoint");
@@ -301,7 +311,11 @@ pub(super) fn pine() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     if c.snapshot().expect("lake departure").overworld.map_name == "MnBrainerd" {
         indoor_walk(&mut c, &r, (32, 4));
         from_brainerd(&mut c, &r);
-        witnesses(&mut c, &r);
+        if cinematic(&r) {
+            assert!(event(&c, "EVENT_MN_N2_LEECH_HANDOFF"));
+        } else {
+            witnesses(&mut c, &r);
+        }
         to_bemidji(&mut c, &r);
         continue_in_place(&mut c, &root, &r, "campaign-bemidji-arrival");
     }
@@ -309,7 +323,19 @@ pub(super) fn pine() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         if c.snapshot().expect("continued approach").overworld.map_name == CLINIC {
             care(&mut c, &r);
         }
-        if c.snapshot().expect("early park visit").overworld.map_name == CITY
+        if cinematic(&r) && !event(&c, REPORT) {
+            if c.snapshot().expect("keeper approach").overworld.map_name == CITY {
+                assert!(event(&c, "EVENT_MN_N2_ITASCA_REQUEST"));
+                from_bemidji(&mut c, &r, 0);
+                assert!(event(&c, "EVENT_MN_N2_ITASCA_WITNESSED"));
+            }
+            assert!(event(&c, READING));
+            assert!(!event(&c, REPORT));
+            from_itasca(&mut c, &r, 1);
+            assert!(event(&c, REPORT));
+            continue_in_place(&mut c, &root, &r, "campaign-witness-signed");
+        } else if !cinematic(&r)
+            && c.snapshot().expect("early park visit").overworld.map_name == CITY
             && !event(&c, "EVENT_MN_GYM_7_TRAINER_1_DEFEATED")
             && !event(&c, READING)
         {

@@ -71,7 +71,19 @@ fn later_story(c: &VisibleShellController) {
         "EVENT_MN_LIGHTHOUSE_SIGNAL",
         "EVENT_MN_SURVEY_RESTORED",
     ] {
-        assert!(!event(c, flag), "travel cannot supply {flag}");
+        if flag == "EVENT_MN_BRAINERD_REPORT"
+            && c.shell
+                .shell
+                .runtime()
+                .data()
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_N2_BRAINERD_CRISIS")
+        {
+            assert_eq!(event(c, flag), event(c, "EVENT_MN_N2_BRAINERD_CRISIS"));
+        } else {
+            assert!(!event(c, flag), "travel cannot supply {flag}");
+        }
     }
 }
 
@@ -311,6 +323,13 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         travel(&mut c, GameButton::Up, "MnR05C00R02", (22, 15));
         assert!(try_road_with(&mut c, &r, 5, (24, 0), flee));
         travel(&mut c, GameButton::Up, CITY, (24, 35));
+        if r.data()
+            .story_event_script_constants
+            .global
+            .contains_key("EVENT_MN_N2_BRAINERD_CRISIS")
+        {
+            finish(&mut c);
+        }
         travel(&mut c, GameButton::Up, CITY, (24, 34));
         continue_in_place(&mut c, &root, &r, "campaign-earned-st-cloud-arrival");
     } else if c
@@ -333,25 +352,34 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 break;
             }
         }
-        super::super::northstar_ice_lair::choice(&mut c, false);
-        finish(&mut c);
-        assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
-        press(&mut c, GameButton::Up);
-        press(&mut c, GameButton::Up);
-        super::super::northstar_ice_lair::choice(&mut c, true);
-        super::super::northstar_ice_lair::page(&mut c, "MnArcSCReleasedText");
-        assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
-        finish(&mut c);
-        assert!(event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
-        let snapshot = c.snapshot().expect("worker visibly released");
-        let sera = snapshot.visible_object_runtime_tiles["MN_ARC_SC_SERA"];
-        assert_eq!((sera.x, sera.y), (24, 9));
-        assert!(
-            !snapshot
-                .visible_objects
-                .iter()
-                .any(|object| object.object_identifier.as_deref() == Some("MN_ARC_SC_REED"))
-        );
+        if r.data()
+            .story_event_script_constants
+            .global
+            .contains_key("EVENT_MN_N2_BRAINERD_CRISIS")
+        {
+            finish(&mut c);
+            assert!(event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
+        } else {
+            super::super::northstar_ice_lair::choice(&mut c, false);
+            finish(&mut c);
+            assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
+            press(&mut c, GameButton::Up);
+            press(&mut c, GameButton::Up);
+            super::super::northstar_ice_lair::choice(&mut c, true);
+            super::super::northstar_ice_lair::page(&mut c, "MnArcSCReleasedText");
+            assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
+            finish(&mut c);
+            assert!(event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
+            let snapshot = c.snapshot().expect("worker visibly released");
+            let sera = snapshot.visible_object_runtime_tiles["MN_ARC_SC_SERA"];
+            assert_eq!((sera.x, sera.y), (24, 9));
+            assert!(
+                !snapshot
+                    .visible_objects
+                    .iter()
+                    .any(|object| object.object_identifier.as_deref() == Some("MN_ARC_SC_REED"))
+            );
+        }
         continue_in_place(
             &mut c,
             &root,
@@ -483,6 +511,14 @@ fn after_wind(
     );
     assert!(try_road_with(&mut c, &r, 6, (42, 0), flee));
     travel(&mut c, GameButton::Up, "MnBrainerd", (32, 47));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_BRAINERD_CRISIS")
+    {
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
+    }
     travel(&mut c, GameButton::Up, "MnBrainerd", (32, 46));
     later_story(&c);
     continue_in_place(&mut c, &root, &r, "campaign-earned-brainerd-arrival");
