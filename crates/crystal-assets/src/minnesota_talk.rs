@@ -28,6 +28,8 @@ pub(crate) mod mankato_valley;
 pub(crate) mod neighborhood_homes;
 #[path = "street_homes.rs"]
 pub(crate) mod street_homes;
+#[path = "district_landmarks.rs"]
+mod district_landmarks;
 #[path = "lake_prairie_polish.rs"]
 mod lake_prairie_polish;
 #[path = "league_lobby.rs"]
