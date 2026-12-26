@@ -1,0 +1,487 @@
+//! A reviewed regional cast layered over the shipped Minnesota route roster.
+//! Only ordinary trainer identities and their presentation are rebound. Save
+//! keys, teams, movement, flags, battle AI, music and rewards are unchanged.
+use std::collections::{BTreeMap, BTreeSet};
+
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::trainer_portrait_overrides::TrainerPortraitOverride;
+use crate::{GameDataSet, TrainerPortraitOverrides, cast_pixels, minnesota_native_npc};
+
+const WARDROBES: &str =
+    include_str!("../../../planning/minnesota/npcs/route-variety-v1/wardrobes.json");
+const ASSIGNMENTS: &str =
+    include_str!("../../../planning/minnesota/npcs/route-variety-v1/assignments.json");
+
+#[derive(Deserialize)]
+struct Wardrobe {
+    id: String,
+    title: String,
+    #[serde(default)]
+    visual_only: Option<String>,
+    native: Value,
+    portrait: Value,
+    field: Value,
+}
+
+#[derive(Deserialize)]
+struct Assignment {
+    id: String,
+    previous_class: String,
+    wardrobe: String,
+}
+
+#[derive(Clone)]
+struct Binding {
+    old_class: String,
+    class: String,
+    wardrobe: String,
+}
+
+impl Binding {
+    fn sprite(&self) -> String {
+        format!("SPRITE_{}", self.wardrobe.to_ascii_uppercase())
+    }
+}
+
+fn class_operand(kind: &str) -> Option<usize> {
+    match kind {
+        "trainer" | "loadtrainer" => Some(0),
+        "gettrainername" => Some(1),
+        _ => None,
+    }
+}
+
+fn battle_operands(kind: &str, args: &mut [String], bindings: &BTreeMap<String, Binding>) {
+    let Some(at) = class_operand(kind) else {
+        return;
+    };
+    if let Some(binding) = args.get(at + 1).and_then(|id| bindings.get(id))
+        && args[at] == binding.old_class
+    {
+        args[at].clone_from(&binding.class);
+    }
+}
+
+fn rewrite_source(body: &mut Value, bindings: &BTreeMap<String, Binding>) -> bool {
+    let mut changed = false;
+    let Some(commands) = body.as_array_mut() else {
+        return false;
+    };
+    for command in commands {
+        let Some(at) = command["command"].as_str().and_then(class_operand) else {
+            continue;
+        };
+        let Some(args) = command["args"].as_array_mut() else {
+            continue;
+        };
+        let Some(id) = args.get(at + 1).and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(binding) = bindings.get(id) else {
+            continue;
+        };
+        if args.get(at).and_then(Value::as_str) == Some(binding.old_class.as_str())
+            && binding.old_class != binding.class
+        {
+            args[at] = binding.class.clone().into();
+            changed = true;
+        }
+    }
+    changed
+}
+
+fn update_event_source(body: &mut Value, script: &str, x: u16, y: u16, sprite: &str) {
+    let Some(commands) = body.as_array_mut() else {
+        return;
+    };
+    let (x, y) = (x.to_string(), y.to_string());
+    for command in commands {
+        if command["command"].as_str() != Some("object_event") {
+            continue;
+        }
+        let Some(args) = command["args"].as_array_mut() else {
+            continue;
+        };
+        if args.len() > 11
+            && args[0].as_str() == Some(x.as_str())
+            && args[1].as_str() == Some(y.as_str())
+            && args[11].as_str() == Some(script)
+        {
+            args[2] = sprite.into();
+        }
+    }
+}
+
+fn rebind_maps(
+    data: &mut GameDataSet,
+    bindings: &BTreeMap<String, Binding>,
+    pupils: &[&Wardrobe],
+) -> Result<()> {
+    for room in data
+        .maps
+        .values_mut()
+        .filter(|room| room.id.starts_with("Mn"))
+    {
+        // A trainer may have an explicit source table, a field invitation or a
+        // scripted battle. Resolve every reference by its stable trainer ID.
+        let scripts: BTreeMap<_, _> = room
+            .trainer_scripts
+            .iter()
+            .map(|(label, request)| (label.clone(), request.trainer_id.clone()))
+            .chain(
+                room.scripted_trainer_battles
+                    .iter()
+                    .map(|b| (b.source_script.clone(), b.request.trainer_id.clone())),
+            )
+            .collect();
+        let mut edits = Vec::new();
+        let mut pupils_seen = 0;
+        for actor in &mut room.objects {
+            let selected = scripts
+                .get(&actor.script)
+                .and_then(|id| bindings.get(id))
+                .or_else(|| {
+                    actor
+                        .object_identifier
+                        .as_ref()
+                        .and_then(|id| bindings.get(id))
+                });
+            let sprite = if let Some(binding) = selected {
+                binding.sprite()
+            } else if matches!(
+                actor.sprite.as_str(),
+                "SPRITE_SCHOOLBOY"
+                    | "SPRITE_MN_PORTRAIT_SCHOOLBOY"
+                    | "SPRITE_MN_RESIDENT_SCHOOLBOY"
+            ) {
+                // The same pupil palette can be used for neighborhood talk-only
+                // sprites without accidentally making them battle opponents.
+                let wardrobe = pupils[pupils_seen % pupils.len()];
+                pupils_seen += 1;
+                format!("SPRITE_{}", wardrobe.id.to_ascii_uppercase())
+            } else {
+                continue;
+            };
+            edits.push((actor.script.clone(), actor.x, actor.y, sprite.clone()));
+            actor.sprite = sprite;
+            actor.sprite_has_facings = true;
+        }
+        let affected = scripts
+            .values()
+            .any(|id| bindings.get(id).is_some_and(|b| b.old_class != b.class))
+            || room.script_runtime_commands.iter().any(|command| {
+                class_operand(&command.command)
+                    .and_then(|at| command.args.get(at + 1))
+                    .and_then(|id| bindings.get(id))
+                    .is_some_and(|b| b.old_class != b.class)
+            });
+        if affected {
+            for request in room.trainer_scripts.values_mut().chain(
+                room.scripted_trainer_battles
+                    .iter_mut()
+                    .map(|battle| &mut battle.request),
+            ) {
+                if let Some(binding) = bindings.get(&request.trainer_id)
+                    && request.trainer_class == binding.old_class
+                {
+                    request.trainer_class.clone_from(&binding.class);
+                }
+            }
+            for (label, body) in room.scripts.iter_mut() {
+                if rewrite_source(body, bindings) {
+                    data.map_scripts.insert(label.clone(), body.clone());
+                }
+            }
+            for command in &mut room.script_runtime_commands {
+                battle_operands(&command.command, &mut command.args, bindings);
+            }
+        }
+        if edits.is_empty() {
+            continue;
+        }
+        let label = room.attributes.map_events_label.clone();
+        for (script, x, y, sprite) in &edits {
+            let (xs, ys) = (x.to_string(), y.to_string());
+            for row in &mut room.map_event_section_commands {
+                if row.command == "object_event"
+                    && row.args.len() > 11
+                    && row.args[0] == xs
+                    && row.args[1] == ys
+                    && row.args[11] == *script
+                {
+                    row.args[2].clone_from(sprite);
+                }
+            }
+            if let Some(label) = &label {
+                if let Some(body) = room.scripts.get_mut(label) {
+                    update_event_source(body, script, *x, *y, sprite);
+                }
+                if let Some(body) = data.map_scripts.get_mut(label) {
+                    update_event_source(body, script, *x, *y, sprite);
+                }
+            }
+        }
+        data.npcs
+            .insert(room.id.clone(), serde_json::to_value(&room.objects)?);
+    }
+    // Rematch source labels can be mirrored outside the map module. Keep
+    // every source operand consistent with its typed request and catalog.
+    for body in data.map_scripts.values_mut() {
+        rewrite_source(body, bindings);
+    }
+    if let Some(global) = &mut data.global_scripts {
+        for body in global.scripts.values_mut() {
+            rewrite_source(body, bindings);
+        }
+        for command in &mut global.script_runtime_commands {
+            battle_operands(&command.command, &mut command.args, bindings);
+        }
+    }
+    Ok(())
+}
+
+impl GameDataSet {
+    /// Apply the Northstar road wardrobe after all ordinary field-trainer and
+    /// story overlays are installed, using exactly the same data in play and Guide.
+    /// A modified trainer class is left alone rather than overwriting a custom pack.
+    /// Returns an error for malformed art or assignments; no new battle is created.
+    pub fn materialize_trainer_variety(
+        &mut self,
+        files: &mut BTreeMap<String, Vec<u8>>,
+        portraits: &mut TrainerPortraitOverrides,
+    ) -> Result<()> {
+        let wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
+        let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
+        ensure!(art.len() == wardrobe.len(), "duplicate wardrobe");
+        let pupils: Vec<_> = wardrobe.iter().filter(|w| w.title == "SCHOOLBOY").collect();
+        ensure!(
+            pupils.len() >= 6,
+            "insufficient schoolboy palette diversity"
+        );
+        let mut bindings = BTreeMap::new();
+        let mut used: BTreeSet<&str> = pupils.iter().map(|w| w.id.as_str()).collect();
+        for row in assignments {
+            let Some(trainer) = self.trainers.get(&row.id) else {
+                continue;
+            };
+            if trainer.trainer_class != row.previous_class
+                || crystal_core::battle::double_trainers::is_double_trainer(
+                    &trainer.trainer_class,
+                    &row.id,
+                )
+            {
+                continue;
+            }
+            let selected = art.get(row.wardrobe.as_str()).context("road wardrobe")?;
+            ensure!(
+                selected.visual_only.is_none(),
+                "road assignment requires a role"
+            );
+            let class = selected.id.to_ascii_uppercase();
+            used.insert(selected.id.as_str());
+            ensure!(
+                bindings
+                    .insert(
+                        row.id,
+                        Binding {
+                            old_class: row.previous_class,
+                            class,
+                            wardrobe: selected.id.clone()
+                        }
+                    )
+                    .is_none(),
+                "duplicate assignment"
+            );
+        }
+        // The schoolchildren retain their real Schoolboy class, battle labels,
+        // individual teams and events. Cycle through six authored identities in
+        // stable trainer-ID order, rather than selecting at random or at render time.
+        let mut alternatives: BTreeMap<&str, Vec<&Wardrobe>> = BTreeMap::new();
+        for w in &wardrobe {
+            if let Some(class) = &w.visual_only {
+                alternatives.entry(class).or_default().push(w);
+            }
+        }
+        let mut cursor = BTreeMap::new();
+        for (id, trainer) in &self.trainers.trainers {
+            if !id.starts_with("MN_") || bindings.contains_key(id) {
+                continue;
+            }
+            let class = trainer.trainer_class.as_str();
+            let Some(looks) = alternatives.get(class) else {
+                continue;
+            };
+            // Do not replace named story portraits, Minneapolis cycle tourists,
+            // or authored individual looks with an ordinary trainer wardrobe.
+            let normal = crate::trainer_class_portrait(class);
+            let current = portraits.resolve(id, class);
+            if current != normal && current != format!("mn_portrait_{normal}") {
+                continue;
+            }
+            let index = cursor.entry(class).or_insert(0_usize);
+            let selected = if class == "SCHOOLBOY" {
+                looks.get(*index % looks.len()).copied()
+            } else {
+                // Preserve the accepted original bank in the rotation, while
+                // giving adjacent ordinary roles visibly distinct palettes.
+                looks.get(*index % (looks.len() + 1)).copied()
+            };
+            *index += 1;
+            if let Some(selected) = selected {
+                used.insert(selected.id.as_str());
+                bindings.insert(
+                    id.clone(),
+                    Binding {
+                        old_class: class.into(),
+                        class: class.into(),
+                        wardrobe: selected.id.clone(),
+                    },
+                );
+            }
+        }
+        // Publish both native four-ink banks and the matching color PNG companions
+        // from authoring grids. The field and battle renderers and Guide all use
+        // the exact same immutable files. No direct Crystal assets are copied.
+        for stem in used {
+            let w = art[stem];
+            let mut native =
+                minnesota_native_npc::compile_with_alpha(&serde_json::to_string(&w.native)?)?;
+            let color = cast_pixels::portrait(stem, &serde_json::to_vec(&w.portrait)?)?;
+            let field = cast_pixels::field(stem, &serde_json::to_vec(&w.field)?)?;
+            native.insert(
+                format!("gfx/trainers/{stem}.color.png"),
+                crate::minnesota_pokemon_pixel_art::png_rgba(56, 56, &color)?,
+            );
+            native.insert(
+                format!("gfx/sprites/{stem}.color.png"),
+                crate::minnesota_pokemon_pixel_art::png_rgba(16, 96, &field)?,
+            );
+            for (path, bytes) in native {
+                if let Some(previous) = files.get(&path) {
+                    ensure!(previous == &bytes, "preserve custom art {path}");
+                } else {
+                    files.insert(path, bytes);
+                }
+            }
+            self.sprite_palette_defaults
+                .entry(format!("SPRITE_{}", stem.to_ascii_uppercase()))
+                .or_insert(0);
+            if w.visual_only.is_none() {
+                let name = self
+                    .trainer_class_names
+                    .entry(stem.to_ascii_uppercase())
+                    .or_insert_with(|| w.title.clone());
+                ensure!(name.as_str() == w.title, "preserve custom trainer class");
+            }
+        }
+        for (id, binding) in &bindings {
+            let trainer = self
+                .trainers
+                .trainers
+                .get_mut(id)
+                .context("regional trainer")?;
+            trainer.trainer_class.clone_from(&binding.class);
+            portraits.trainers.insert(
+                id.clone(),
+                TrainerPortraitOverride {
+                    trainer_class: binding.class.clone(),
+                    portrait: binding.wardrobe.clone(),
+                },
+            );
+        }
+        for contact in self.phone_contacts.0.values_mut() {
+            if let Some(binding) = contact
+                .trainer_label
+                .as_ref()
+                .and_then(|id| bindings.get(id))
+                && contact.trainer_class.as_deref() == Some(binding.old_class.as_str())
+            {
+                contact.trainer_class = Some(binding.class.clone());
+            }
+        }
+        rebind_maps(self, &bindings, &pupils)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn trainer_variety_authoring_matches_wardrobes() -> Result<()> {
+        let wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
+        let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
+        let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
+        assert_eq!(art.len(), 49);
+        assert_eq!(
+            wardrobe.iter().filter(|w| w.visual_only.is_none()).count(),
+            20
+        );
+        assert_eq!(
+            wardrobe
+                .iter()
+                .filter(|w| w.visual_only.as_deref() == Some("SCHOOLBOY"))
+                .count(),
+            6
+        );
+        let mut ids = BTreeSet::new();
+        let mut roads = BTreeSet::new();
+        for row in &assignments {
+            assert!(ids.insert(&row.id));
+            assert!(art[row.wardrobe.as_str()].visual_only.is_none());
+            assert!(!crystal_core::battle::double_trainers::is_double_trainer(
+                &row.previous_class,
+                &row.id
+            ));
+            if let Some(number) = row
+                .id
+                .strip_prefix("MN_R")
+                .and_then(|id| id.split_once("_T"))
+            {
+                roads.insert(number.0.parse::<u8>()?);
+            }
+        }
+        assert_eq!(roads, (1_u8..=20).collect::<BTreeSet<_>>());
+        assert_eq!(assignments.len(), 105);
+        for w in wardrobe {
+            let stem = &w.id;
+            let native =
+                minnesota_native_npc::compile_with_alpha(&serde_json::to_string(&w.native)?)?;
+            assert!(native.contains_key(&format!("gfx/trainers/{stem}.color.png")));
+            assert!(native.contains_key(&format!("gfx/sprites/{stem}.color.png")));
+            let portrait = cast_pixels::portrait(stem, &serde_json::to_vec(&w.portrait)?)?;
+            let field = cast_pixels::field(stem, &serde_json::to_vec(&w.field)?)?;
+            assert_eq!(portrait.len(), 56 * 56);
+            assert_eq!(field.len(), 16 * 96);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn trainer_variety_rewrites_only_exact_battle_operands() {
+        let bindings = BTreeMap::from([(
+            "MN_R03_T05".into(),
+            Binding {
+                class: "MN_VAR_ROCKHOUND".into(),
+                old_class: "CAMPER".into(),
+                wardrobe: "mn_var_rockhound".into(),
+            },
+        )]);
+        let mut programs = json!([
+            {"command":"loadtrainer","args":["CAMPER","MN_R03_T05"]},
+            {"command":"gettrainername","args":["STRING_BUFFER_1","CAMPER","MN_R03_T05"]},
+            {"command":"loadtrainer","args":["CAMPER","MN_R03_T04"]}
+        ]);
+        assert!(rewrite_source(&mut programs, &bindings));
+        assert_eq!(programs[0]["args"][0], "MN_VAR_ROCKHOUND");
+        assert_eq!(programs[1]["args"][1], "MN_VAR_ROCKHOUND");
+        assert_eq!(programs[2]["args"][0], "CAMPER");
+        assert!(!rewrite_source(&mut programs, &bindings));
+    }
+}

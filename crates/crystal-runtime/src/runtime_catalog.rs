@@ -152,7 +152,6 @@ impl CrystalRuntime {
             audio_playback,
             audio_compression.as_deref(),
         )?;
-        let map_catalog = Self::base_map_catalog_snapshot(&data);
         let mut trainer_portraits =
             crystal_assets::TrainerPortraitOverrides::for_display(&runtime_files, &data.trainers)?;
         for (id, template) in [
@@ -169,6 +168,10 @@ impl CrystalRuntime {
         for (id, template) in road_portraits {
             trainer_portraits.inherit(&data.trainers, &id, &template);
         }
+        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+            data.materialize_trainer_variety(&mut runtime_files, &mut trainer_portraits)?;
+        }
+        let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
             modpack,
             pack_identity,

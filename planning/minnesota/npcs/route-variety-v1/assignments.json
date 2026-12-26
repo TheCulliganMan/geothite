@@ -1,0 +1,527 @@
+[
+  {
+    "id": "MN_R01_T03",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R02_T02",
+    "previous_class": "YOUNGSTER",
+    "wardrobe": "mn_var_botanist"
+  },
+  {
+    "id": "MN_R03_T03",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_orchard_keeper"
+  },
+  {
+    "id": "MN_R03_T04",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R03_T05",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_rockhound"
+  },
+  {
+    "id": "MN_R03_T10",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_R03_T11",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_R04_T04",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_botanist"
+  },
+  {
+    "id": "MN_R04_T06",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_R05_T01",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_rockhound"
+  },
+  {
+    "id": "MN_R05_T07",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_beekeeper"
+  },
+  {
+    "id": "MN_R05_T08",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R05_T09",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_weather_watcher"
+  },
+  {
+    "id": "MN_R06_T02",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_rice_harvester"
+  },
+  {
+    "id": "MN_R06_T04",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_R06_T05",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R06_T06",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_beekeeper"
+  },
+  {
+    "id": "MN_R06_T07",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R06_T08",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_field_ranger"
+  },
+  {
+    "id": "MN_R07_T02",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R07_T03",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R07_T05",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_rice_harvester"
+  },
+  {
+    "id": "MN_R07_T06",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_weather_watcher"
+  },
+  {
+    "id": "MN_R07_T11",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_runner"
+  },
+  {
+    "id": "MN_R08_T01",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_camp_cook"
+  },
+  {
+    "id": "MN_R08_T02",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_ski_patroller"
+  },
+  {
+    "id": "MN_R08_T04",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_forester"
+  },
+  {
+    "id": "MN_R08_T05",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_field_ranger"
+  },
+  {
+    "id": "MN_R08_T07",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R08_T10",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_snowmobile"
+  },
+  {
+    "id": "MN_R09_T03",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_miner"
+  },
+  {
+    "id": "MN_R09_T04",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_forester"
+  },
+  {
+    "id": "MN_R09_T06",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_harbor_mechanic"
+  },
+  {
+    "id": "MN_R09_T09",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_R10_T01",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_rockhound"
+  },
+  {
+    "id": "MN_R10_T03",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_R10_T05",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_night_naturalist"
+  },
+  {
+    "id": "MN_R10_T06",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R10_T10",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_R11_T01",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_rockhound"
+  },
+  {
+    "id": "MN_R11_T04",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_forester"
+  },
+  {
+    "id": "MN_R11_T06",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_R11_T07",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_harbor_mechanic"
+  },
+  {
+    "id": "MN_R11_T10",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_ski_patroller"
+  },
+  {
+    "id": "MN_R11_T12",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_courier"
+  },
+  {
+    "id": "MN_R11_T13",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_runner"
+  },
+  {
+    "id": "MN_R11_T14",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_R11_T17",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R12_T01",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_harbor_mechanic"
+  },
+  {
+    "id": "MN_R12_T02",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_ski_patroller"
+  },
+  {
+    "id": "MN_R12_T04",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_snowmobile"
+  },
+  {
+    "id": "MN_R12_T05",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_botanist"
+  },
+  {
+    "id": "MN_R12_T09",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R12_T11",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_courier"
+  },
+  {
+    "id": "MN_R12_T12",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R12_T13",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_runner"
+  },
+  {
+    "id": "MN_R13_T12",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_night_naturalist"
+  },
+  {
+    "id": "MN_R13_T13",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_forester"
+  },
+  {
+    "id": "MN_R14_T01",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R14_T02",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_botanist"
+  },
+  {
+    "id": "MN_R14_T06",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_R14_T07",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_beekeeper"
+  },
+  {
+    "id": "MN_R15_T03",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_field_ranger"
+  },
+  {
+    "id": "MN_R15_T04",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R16_T02",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_R16_T04",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_camp_cook"
+  },
+  {
+    "id": "MN_R16_T07",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_field_ranger"
+  },
+  {
+    "id": "MN_R16_T11",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_runner"
+  },
+  {
+    "id": "MN_R16_T12",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_botanist"
+  },
+  {
+    "id": "MN_R17_T01",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_ski_patroller"
+  },
+  {
+    "id": "MN_R17_T02",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_night_naturalist"
+  },
+  {
+    "id": "MN_R17_T03",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_weather_watcher"
+  },
+  {
+    "id": "MN_R17_T07",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_rockhound"
+  },
+  {
+    "id": "MN_R18_T02",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R18_T04",
+    "previous_class": "BUG_CATCHER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_R19_T02",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_R19_T04",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_R19_T05",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_beekeeper"
+  },
+  {
+    "id": "MN_R19_T07",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_courier"
+  },
+  {
+    "id": "MN_R20_T02",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_R20_T03",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_rockhound"
+  },
+  {
+    "id": "MN_R20_T04",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_ski_patroller"
+  },
+  {
+    "id": "MN_R20_T08",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_weather_watcher"
+  },
+  {
+    "id": "MN_R20_T09",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_night_naturalist"
+  },
+  {
+    "id": "MN_R20_T11",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_snowmobile"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_BANKS",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_BEAU",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_BIRCH",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_forester"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_CLAY",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_rockhound"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_FERN",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_IRIS",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_botanist"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_IVY",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_RIVER_FUN_LOWER_MIRA",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_weather_watcher"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_ALDER",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_forester"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_COVE",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_night_naturalist"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_DAWN",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_canoe_guide"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_FLINT",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_miner"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_GUS",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_photographer"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_HANK",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_field_ranger"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_KIP",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_fossil_researcher"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_MAPLE",
+    "previous_class": "CAMPER",
+    "wardrobe": "mn_var_camp_cook"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_ROWAN",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_courier"
+  },
+  {
+    "id": "MN_RIVER_FUN_UPSTREAM_SAGE",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_forager"
+  },
+  {
+    "id": "MN_CAVE_ORE_CLIMBER",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_miner"
+  },
+  {
+    "id": "MN_EXTRA_R10_SURVEY",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_fossil_researcher"
+  }
+]
