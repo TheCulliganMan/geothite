@@ -27,6 +27,7 @@ mod saint_paul;
 pub(crate) mod st_cloud;
 pub use homes::open_residential_aisles;
 pub use hq::headquarters;
+pub use landmark_rooms::has_landmark_plan;
 pub use projection::{Cell, Glyph, Interior, resolve};
 
 type Palette = [[u8; 12]; 8];
