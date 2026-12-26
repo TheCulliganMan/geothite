@@ -629,6 +629,20 @@ impl GameDataSet {
                 ],
                 BATTLE,
             );
+            for existing in ["MnBellLoader", "MnBellCadet"] {
+                let old = room
+                    .scripts
+                    .remove(existing)
+                    .with_context(|| format!("cargo contact {existing}"))?;
+                let fallback = format!("MnN2Late{existing}Ordinary");
+                room.scripts.insert(fallback.clone(), old);
+                let mut rows = guard(DEPOT, true, &fallback);
+                rows.extend(guard(SIGNAL, false, &fallback));
+                rows.extend(guard(RESTORED, false, &fallback));
+                rows.extend(guard(SHIP, false, &fallback));
+                rows.push(c("sjump", &[BATTLE]));
+                put(room, existing, rows);
+            }
             Ok(())
         })?;
         edit(self, "MnDuluthHarborWorkshop", |_, room| {
@@ -883,6 +897,26 @@ impl GameDataSet {
             );
             text(
                 room,
+                "MnN2LateTowerTechText",
+                &[
+                    "TECH: The red light is still on. There's the microphone just behind BELL. Play the genuine warning and tell the shore it's safe.",
+                ],
+            );
+            let pose = stage(
+                data,
+                room,
+                "TowerTech",
+                "SPRITE_SCIENTIST",
+                "MnN2LateTowerTechText",
+            );
+            let mut after = vec![c("disappear", &["MN_RADIO_BELL"])];
+            after.extend(say("MnRadioBellText"));
+            after.push(c("scall", &[&pose]));
+            after.extend(say("MnN2LateTowerTechText"));
+            after.extend([c("disappear", &["MN_N2_LATE_TOWERTECH"]), c("end", &[])]);
+            put(room, "MnRadioBellDone", after);
+            text(
+                room,
                 "MnRadioReturnText",
                 &[
                     "MINA: Everyone heard you! The pilot outside UNION DEPOT is waiting. Return to GRAND MARAIS and tell GALE what happened.",
@@ -1047,6 +1081,48 @@ impl GameDataSet {
                     flag,
                     &lines,
                 );
+                match prefix {
+                    "Landing" => {
+                        text(
+                            room,
+                            "MnBasinGuardAfterText",
+                            &[
+                                "GRIT: The worker by the west sluice has gate control. Speak to him before you try the brass valve.",
+                            ],
+                        );
+                        text(
+                            room,
+                            "MnBasinWorkerText",
+                            &[
+                                "WORKER: I thought those crates held fishing gear! The west gate is open. Follow the west bank to the brass valve. Then find the BARBELISK trapped in a net.",
+                            ],
+                        );
+                    }
+                    "Reservoir" => {
+                        text(
+                            room,
+                            "MnBasinWatchAfterText",
+                            &[
+                                "WICK: Cut the EAST feed before you START the WEST pump. After that, DRAIN the chamber and use the WINCH to clear the water crossing.",
+                            ],
+                        );
+                        text(
+                            room,
+                            "MnBasinPilotText",
+                            &[
+                                "PILOT: All aboard! Both creeks run into the mine now. Bridges unlocked! Take the northeast lift to B1. Find the FORK stairs west of the motor.",
+                            ],
+                        );
+                    }
+                    "Crossing" => text(
+                        room,
+                        "MnBasinKeeperAfterText",
+                        &[
+                            "VALE: Fine! Both gates are open. Restore the reed bed first, then the lake gate just north. Return to B1 and confront RUSK at the motor hall.",
+                        ],
+                    ),
+                    _ => {}
+                }
                 Ok(())
             })?;
         }
