@@ -3559,11 +3559,12 @@ impl GameDataSet {
             .with_context(|| "cannot execute script warp without a pending script warp")?;
         let frame = session.frame;
         let mode = MovementMode::Normal;
-        *session = self.overworld_session_for_traversal(
+        *session = self.overworld_session_for_traversal_with_state(
             &request.target_map,
             request.tile,
             frame,
             mode.traversal_state(),
+            Some(state),
         )?;
         session.player.mode = mode;
         begin_map_object_setup(session, state);
