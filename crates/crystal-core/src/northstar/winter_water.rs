@@ -9,7 +9,7 @@ pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
         | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly"
-        | "MnFormerShores" | "MnTallTaleTrail")
+        | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
             .iter().any(|prefix| map.starts_with(*prefix))
@@ -40,6 +40,7 @@ impl Phase {
 
 pub fn seasonal_raw(map: &str, raw: u8) -> bool {
     seasonal_water_map(map) && (raw == permissions::WATER ||
+        (map == "MnR04C00R00" && raw == permissions::WATER_21) ||
         (formerly_frozen(map) && matches!(raw, permissions::ICE | permissions::ICE_2B)))
 }
 
@@ -123,7 +124,13 @@ pub fn phase_for(map: &str, snow: bool, surf_badge: bool, position_on_surface: b
 pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
     width: u16, height: u16, raw: u8) -> u8 {
     if phase == Phase::Native || !seasonal_raw(map, raw) { return raw; }
-    if phase == Phase::Open { return permissions::WATER; }
+    if phase == Phase::Open {
+        return if matches!(raw, permissions::WATER | permissions::WATER_21) { raw } else { permissions::WATER };
+    }
+    // Rose Walk's ornamental ponds are fully enclosed in the installed park.
+    // Ice is visual/solid but the visitor may not enter or fish through the
+    // existing blocked perimeter, even when Surf has been earned.
+    if map == "MnR04C00R00" && raw == permissions::WATER_21 { return permissions::WALL; }
     if ice_hole(map, tile, width, height) { return permissions::WATER; }
     // Formerly permanent outdoor ice remains passable before Surf.
     if formerly_frozen(map) && raw != permissions::WATER { return permissions::FLOOR; }

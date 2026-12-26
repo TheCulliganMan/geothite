@@ -121,6 +121,7 @@ pub(super) fn paint(
     row: i32,
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
+    snow: bool,
 ) {
     if source.map.map_name != "MnR04C00R00"
         || source.map.attributes.width != 28
@@ -156,7 +157,7 @@ pub(super) fn paint(
                 let ink = if rail {
                     fence(x, y)
                 } else {
-                    sculpture(x - 24, y)
+                    if snow && y >= 39 { None } else { sculpture(x - 24, y) }
                 };
                 if let Some(ink) = ink {
                     pixel.copy_from_slice(&pigment(ink, &source.art_key.time_of_day));

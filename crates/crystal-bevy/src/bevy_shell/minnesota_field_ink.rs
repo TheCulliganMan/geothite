@@ -576,6 +576,7 @@ pub(super) fn seasonal_water_paint<'a>(
     let raw = super::tileset_collision_tokens(source.tileset, block)?.get(sub_y / 2 * 2 + sub_x / 2)?.as_str();
     let permission = match raw {
         "WATER" => permissions::WATER,
+        "WATER_21" => permissions::WATER_21,
         "ICE" | "ICE_23" => permissions::ICE,
         "ICE_2B" => permissions::ICE_2B,
         _ => 0xff,
@@ -586,7 +587,11 @@ pub(super) fn seasonal_water_paint<'a>(
         else { [[228,245,251],[194,222,240],[146,191,219],[67,143,188]] };
     let water = if night { [[90,149,183],[63,119,165],[42,88,143],[29,67,114]] }
         else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
-    if winter::seasonal_raw(name, permission) {
+    // The park pool edge uses actual WALL quadrants with some water art.
+    // Preserve the stone perimeter and fence, but freeze the underlying
+    // water glyph. Never change its original collision or sculpture.
+    let park_edge = name == "MnR04C00R00" && phase.frozen() && raw == "WALL" && glyph == 0x14;
+    if winter::seasonal_raw(name, permission) || park_edge {
         let hole = phase.frozen() && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
         // New town lake outlines use the original authored native granite
         // shore glyphs in some WATER quadrants. Keep them as frosted banks
@@ -604,9 +609,9 @@ pub(super) fn seasonal_water_paint<'a>(
             return Some(Paint { slot, fill: Fill::Tile });
         }
         // Warm native water remains on the existing animated water sheet.
-        if !phase.frozen() && permission == permissions::WATER { return None; }
+        if !phase.frozen() && matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
         // The permanent Rainy slip courses retain native ice art when frozen.
-        if phase.frozen() && !hole && permission != permissions::WATER { return None; }
+        if phase.frozen() && !hole && !park_edge && !matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
         frame.palette = if hole {
             if night { [[128,162,194],[77,113,154],[63,119,165],[29,67,114]] }
                 else { [[228,245,251],[146,191,219],[95,184,225],[34,113,178]] }
