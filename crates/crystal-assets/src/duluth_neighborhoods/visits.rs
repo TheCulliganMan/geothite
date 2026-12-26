@@ -207,7 +207,7 @@ pub(super) fn install(scripts: &mut BTreeMap<String, Value>) {
     );
     scripts.insert(
         "MnManorSpiritApproach".into(),
-        json!([c("step", &["LEFT"]), c("step_end", &[])]),
+        json!([c("step", &["RIGHT"]), c("step_end", &[])]),
     );
     scripts.insert(
         "MnManorAtticSpirit".into(),

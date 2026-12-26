@@ -183,8 +183,8 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
         c.snapshot().unwrap().overworld.map_name,
         "MnDuluthManorHall"
     );
-    println!("Mansion exterior landing {:?}", at(&c));
-    assert!(matches!(at(&c), (10, 18) | (10, 19)));
+    println!("Mansion exterior landing {:?}", at(&mut c));
+    assert!(matches!(at(&mut c), (10, 18) | (10, 19)));
     settle(&mut c, Some("MnManorArrivalText"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_INTRO"));
     read(&mut c, &r, (6, 3), "MnManorOrganText");
@@ -198,7 +198,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
     settle(&mut c, Some("MnManorAtticArrivalText"));
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-attic");
-    assert_eq!(at(&c), (2, 3));
+    assert_eq!(at(&mut c), (2, 3));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN") && event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
     // Deliberately fill the Pack: the spirits depart exactly once, while
     // the Spell Tag can remain at the boat for a later visit.
@@ -216,7 +216,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     cross(&mut c, &r, (20, 2), "MnDuluthManorHall", (20, 3));
     settle(&mut c, None);
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-hall-return");
-    assert_eq!(at(&c), (20, 3));
+    assert_eq!(at(&mut c), (20, 3));
     walk(&mut c, &r, (10, 16));
     assert!(talk(&mut c, (9, 16)).contains("MnManorAfterText"));
     cross(&mut c, &r, (10, 19), "MnDuluth", (83, 30));
@@ -228,6 +228,43 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
 #[ignore = "requires MN_BADGE_TRAILS_PACK"]
 fn duluth_manor_native_ghost_encounters_and_continue_repair() {
     let (root, r) = badge_trails::load();
+    use std::collections::{BTreeSet, VecDeque};
+    for (name, entry) in [
+        ("MnDuluthManorHall", (10, 18)),
+        ("MnDuluthManorGallery", (20, 3)),
+        ("MnDuluthManorAttic", (2, 3)),
+    ] {
+        let map = &r.data().maps[name];
+        assert_eq!((map.attributes.width, map.attributes.height), (13, 10));
+        let mut tiles = BTreeSet::new();
+        for y in 0..20 {
+            for x in 0..26 {
+                let p = (x, y);
+                if matches!(
+                    super::collision(&r, map, p),
+                    Some("FLOOR" | "STAIRCASE" | "WARP_CARPET_DOWN" | "LADDER")
+                ) && !map.objects.iter().any(|o| (o.x as i16, o.y as i16) == p)
+                {
+                    tiles.insert(p);
+                }
+            }
+        }
+        let mut seen = BTreeSet::from([entry]);
+        let mut q = VecDeque::from([entry]);
+        while let Some((x, y)) = q.pop_front() {
+            for p in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)] {
+                if tiles.contains(&p) && seen.insert(p) {
+                    q.push_back(p);
+                }
+            }
+        }
+        let unreachable: Vec<_> = tiles.difference(&seen).collect();
+        assert!(
+            unreachable.is_empty(),
+            "{name} disconnected floor {unreachable:?}"
+        );
+        println!("{name}, {} connected native walking squares", tiles.len());
+    }
     for (name, p, q) in [
         ("MnDuluthManorHall", (4, 12), (5, 12)),
         ("MnDuluthManorGallery", (4, 12), (5, 12)),
@@ -264,7 +301,7 @@ fn duluth_manor_native_ghost_encounters_and_continue_repair() {
                 found = true;
                 break;
             }
-            assert!(at(&c) == p || at(&c) == q);
+            assert!(at(&mut c) == p || at(&mut c) == q);
             assert_eq!(c.shell.last_error, None);
         }
         assert!(found, "no actual Ghost battle in {name}");

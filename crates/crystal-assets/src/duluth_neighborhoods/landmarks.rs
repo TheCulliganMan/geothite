@@ -93,7 +93,12 @@ const ROOMS: &[Visit] = &[
             ((9, 16), "GRANNY", "RIGHT", "MnManorKeeper"),
             ((15, 5), "MITWIST", "DOWN", "MnManorHallSpirit"),
         ],
-        fixtures: &[((6, 3), "MnManorOrgan")],
+        fixtures: &[
+            ((6, 3), "MnManorOrgan"),
+            ((7, 3), "MnManorOrgan"),
+            ((9, 2), "MnManorOrgan"),
+            ((9, 3), "MnManorOrgan"),
+        ],
     },
     Visit {
         name: "MnDuluthManorGallery",
@@ -101,7 +106,15 @@ const ROOMS: &[Visit] = &[
         back: (HALL, 5),
         stairs: &[((2, 2), ATTIC)],
         people: &[((15, 6), "MITWIST", "LEFT", "MnManorGallerySpirit")],
-        fixtures: &[((11, 3), "MnManorPortrait"), ((19, 7), "MnManorModel")],
+        fixtures: &[
+            ((10, 3), "MnManorPortrait"),
+            ((11, 3), "MnManorPortrait"),
+            ((12, 3), "MnManorPortrait"),
+            ((13, 3), "MnManorPortrait"),
+            ((18, 7), "MnManorModel"),
+            ((19, 7), "MnManorModel"),
+            ((21, 6), "MnManorModel"),
+        ],
     },
     Visit {
         name: "MnDuluthManorAttic",
@@ -112,7 +125,12 @@ const ROOMS: &[Visit] = &[
             ((14, 10), "MITWIST", "LEFT", "MnManorAtticSpirit"),
             ((11, 8), "MITWIST", "RIGHT", "MnManorBoatSpirit"),
         ],
-        fixtures: &[((12, 9), "MnManorToy")],
+        fixtures: &[
+            ((12, 9), "MnManorToy"),
+            ((13, 9), "MnManorToy"),
+            ((12, 8), "MnManorToy"),
+            ((13, 8), "MnManorToy"),
+        ],
     },
 ];
 
@@ -158,7 +176,7 @@ pub(super) fn install(data: &mut GameDataSet, blocks: &mut [u8]) -> Result<Vec<V
             let sx = if r.constant == GALLERY { 20 } else { 2 };
             rows.extend([
                 warp((sx, 2), map, slot),
-                warp((sx + 1, 2), map, slot),
+                warp((sx + 2, 3), r.constant, 2),
                 warp((sx, 3), r.constant, 3),
             ]);
         } else {
