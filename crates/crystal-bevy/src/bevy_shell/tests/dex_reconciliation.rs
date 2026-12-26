@@ -217,3 +217,36 @@ fn northstar_effective_dex_records_and_water_starter() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK and POKEDEX_RENDER_DIR; disposable prior type records"]
+fn older_type_records_continue_without_changing_learned_moves() -> Result<()> {
+    use crystal_core::models::Dv;
+    use super::super::super::VisibleShellController;
+    let mut c = setup()?;
+    let root = c.shell.asset_root.clone();
+    let runtime = c.shell.runtime.clone();
+    let expected = [("PIKEMAN", "FIGHTING", "STEEL"), ("PORTABEAU", "NORMAL", "WATER")];
+    let mut saved = Vec::new();
+    for (id, before, after) in expected {
+        let mut mon = runtime.data().create_pokemon(id, 33, Dv::default())?;
+        assert_eq!(mon.species.type2, after);
+        mon.species.type2 = before.to_string();
+        saved.push(mon.clone());
+        let state = c.shell.shell.session_mut().state_mut();
+        assert!(state.storage.party.add_pokemon(mon));
+        state.sync_party_from_storage();
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let path = PathBuf::from(std::env::var("POKEDEX_RENDER_DIR")?).join("legacy-typing-disposable.crystalsave");
+    c.save(&path)?;
+    let loaded = VisibleShellController::load_save(root, runtime, path, None)?;
+    let state = loaded.shell.shell.session().state();
+    for ((id, _, after), prior) in expected.into_iter().zip(saved) {
+        let mon = state.storage.party.pokemon.iter().flatten().find(|p| p.species.id == id).context("continued partner")?;
+        assert_eq!(mon.species.type2, after);
+        assert_eq!(mon.moves, prior.moves);
+        assert_eq!(mon.hp, prior.hp);
+    }
+    Ok(())
+}
