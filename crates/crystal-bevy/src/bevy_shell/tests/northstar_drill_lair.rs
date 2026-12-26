@@ -32,8 +32,8 @@ fn drill_lair_native_maze_witnessed_piston_rival_shutdown_crew_quest_and_continu
         BevyShellStart::NewGameAtRuntimeTile {
             spawn_identifier: r.title_new_game_spawn_identifier().expect("HOME"),
             map_name: MINE.into(),
-            tile_x: 13,
-            tile_y: 18,
+            tile_x: if cinematic(&r) { 5 } else { 13 },
+            tile_y: if cinematic(&r) { 17 } else { 18 },
         },
         BevyShellConfig {
             smoke_player_name: Some("CHRIS".into()),
@@ -91,6 +91,9 @@ pub(super) fn play_chapter(
     r: &crystal_runtime::CrystalRuntime,
 ) -> VisibleShellController {
     // No progression, position, party, move, HP or RNG writes after this line.
+    if cinematic(r) {
+        return play_cinematic(c, root, r);
+    }
     for (later, required) in [
         (FEED, FOREMAN),
         (SEEN, FEED),
@@ -320,6 +323,9 @@ pub(super) fn leave_chapter(
     r: &crystal_runtime::CrystalRuntime,
 ) -> VisibleShellController {
     assert!(event(&c, RECOVERED) && event(&c, OFF));
+    if cinematic(r) {
+        return leave_cinematic(c, r);
+    }
     let expanded = r.data().maps.contains_key("MnIronHaulage");
     leave_up(&mut c, r, (5, 15), GALLERY, (24, 5));
     if expanded {
@@ -333,5 +339,194 @@ pub(super) fn leave_chapter(
     talk(&mut c, GameButton::Up);
     page(&mut c, "MnNDrillPublicAfterText");
     finish(&mut c);
+    c
+}
+
+fn cinematic(r: &CrystalRuntime) -> bool {
+    r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_MINE_CREW")
+}
+
+// Published current mine geometry grew substantially from the earlier
+// authored blueprint. Resolve the actual door and control footprints, then
+// move and interact using only the ordinary controller.
+pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, to: &str) {
+    finish(c);
+    let from = c.snapshot().expect("mine room").overworld.map_name;
+    let source = &r.data().maps[&from];
+    let dest = &r.data().maps[to];
+    let constant = dest
+        .attributes
+        .map_constant
+        .as_deref()
+        .expect("destination constant");
+    let mut choices = Vec::new();
+    for warp in source
+        .events
+        .warps
+        .iter()
+        .filter(|w| w.target_map_constant == constant)
+    {
+        let (x, y) = (warp.x as i16, warp.y as i16);
+        let Some(arrival) = dest
+            .events
+            .warps
+            .iter()
+            .find(|w| w.index == warp.target_warp_id)
+        else {
+            continue;
+        };
+        for (a, b, dir) in [
+            (x, y + 1, GameButton::Up),
+            (x - 1, y, GameButton::Right),
+            (x + 1, y, GameButton::Left),
+            (x, y - 1, GameButton::Down),
+        ] {
+            if source
+                .events
+                .warps
+                .iter()
+                .any(|w| (w.x as i16, w.y as i16) == (a, b))
+            {
+                continue;
+            }
+            if let Some(route) = path(c, r, (a, b)) {
+                choices.push((
+                    route.len(),
+                    (a, b),
+                    dir,
+                    (arrival.x as i16, arrival.y as i16),
+                ))
+            }
+        }
+    }
+    let (_, approach, dir, arrival) = choices
+        .into_iter()
+        .min_by_key(|p| p.0)
+        .unwrap_or_else(|| panic!("no open door {from} -> {to}"));
+    walk(c, r, approach);
+    travel(c, dir, to, arrival);
+    finish(c);
+}
+fn actual_talk(c: &mut VisibleShellController, r: &CrystalRuntime, target: &str) {
+    finish(c);
+    let map = c.snapshot().expect("control room").overworld.map_name;
+    let room = &r.data().maps[&map];
+    let point = if let Some(p) = room.events.bg_events.iter().find(|p| p.script == target) {
+        (p.x as i16, p.y as i16)
+    } else {
+        let p = c
+            .shell
+            .shell
+            .session()
+            .overworld()
+            .object_runtime_tile_by_id(target)
+            .expect("visible actor");
+        (p.x, p.y)
+    };
+    let (x, y) = point;
+    let approaches = [
+        ((x, y + 1), GameButton::Up),
+        ((x - 1, y), GameButton::Right),
+        ((x + 1, y), GameButton::Left),
+        ((x, y - 1), GameButton::Down),
+    ];
+    let (_, tile, button) = approaches
+        .into_iter()
+        .filter_map(|(a, b)| path(c, r, a).map(|p| (p.len(), a, b)))
+        .min_by_key(|p| p.0)
+        .unwrap_or_else(|| panic!("no approach to {target} in {map}"));
+    walk(c, r, tile);
+    talk(c, button);
+}
+fn play_cinematic(
+    mut c: VisibleShellController,
+    root: &crystal_assets::AssetRoot,
+    r: &CrystalRuntime,
+) -> VisibleShellController {
+    finish(&mut c);
+    if !event(&c, FOREMAN) {
+        actual_talk(&mut c, r, "MN_NDRILL_NELL");
+        finish(&mut c);
+        actual_talk(&mut c, r, "MN_R09_DEPOT_FOREMAN");
+        assert!(super::rochester_earned::try_battle(
+            &mut c,
+            r,
+            "MN_LODE_FOREMAN",
+            FOREMAN
+        ));
+        finish(&mut c);
+        assert!(!event(&c, RECOVERED));
+        c = save(&mut c, root, r, "v2-foreman-earned");
+    }
+    actual_cross(&mut c, r, APPROACH);
+    actual_cross(&mut c, r, "MnIronHaulage");
+    if !event(&c, "EVENT_MN_IRON_HAUL_PRESSURE_OFF") {
+        actual_talk(&mut c, r, "MnIronPressureHAUL");
+        choice(&mut c, true);
+        finish(&mut c);
+    }
+    assert!(event(&c, "EVENT_MN_IRON_HAUL_PRESSURE_OFF"));
+    assert!(!event(&c, FEED));
+    actual_cross(&mut c, r, "MnIronVentilation");
+    if !event(&c, "EVENT_MN_IRON_VENT_PRESSURE_OFF") {
+        actual_talk(&mut c, r, "MnIronPressureVENT");
+        choice(&mut c, true);
+        finish(&mut c);
+    }
+    assert!(event(&c, "EVENT_MN_IRON_VENT_PRESSURE_OFF"));
+    c = save(&mut c, root, r, "v2-iron-two-valves");
+    actual_cross(&mut c, r, "MnIronSump");
+    actual_cross(&mut c, r, GALLERY);
+    if !event(&c, FEED) {
+        actual_talk(&mut c, r, "MnNDrillGalleryFeed");
+        choice(&mut c, true);
+        finish(&mut c);
+    }
+    assert!(event(&c, FEED) && !event(&c, OFF));
+    actual_cross(&mut c, r, CORE);
+    if !event(&c, SEEN) {
+        // All final-layout entry lanes share the instrument test at row 14.
+        walk(&mut c, r, (12, 14));
+        finish(&mut c);
+        assert!(event(&c, SEEN) && !event(&c, OFF));
+        c = save(&mut c, root, r, "v2-iron-witnessed-test");
+    }
+    if !event(&c, WON) {
+        actual_talk(&mut c, r, "MN_NDRILL_REED");
+        assert!(super::rochester_earned::try_battle(
+            &mut c,
+            r,
+            "MN_REED_MINE",
+            WON
+        ));
+        finish(&mut c);
+        assert!(!event(&c, OFF));
+        c = save(&mut c, root, r, "v2-iron-reed-earned");
+    }
+    if !event(&c, OFF) {
+        actual_talk(&mut c, r, "MnNDrillStop");
+        page(&mut c, "MnNDrillPowerText");
+        assert!(!event(&c, OFF));
+        page(&mut c, "MnNDrillMeterQuestText");
+        assert!(event(&c, OFF) && !event(&c, RECOVERED));
+        finish(&mut c);
+        assert!(event(&c, RECOVERED));
+        c = save(&mut c, root, r, "v2-crew-meter-direct");
+    }
+    if !event(&c, RECOVERED) {
+        actual_talk(&mut c, r, "MN_NDRILL_FINN");
+        page(&mut c, "MnNDrillMeterQuestText");
+        finish(&mut c);
+    }
+    assert!(event(&c, RECOVERED));
+    leave_cinematic(c, r)
+}
+fn leave_cinematic(mut c: VisibleShellController, r: &CrystalRuntime) -> VisibleShellController {
+    for target in [GALLERY, "MnIronSump", "MnIronHaulage", APPROACH, MINE] {
+        actual_cross(&mut c, r, target);
+    }
     c
 }

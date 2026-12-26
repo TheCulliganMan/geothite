@@ -22,6 +22,12 @@ const METER: &str = "EVENT_MN_MINE_INSTRUMENT_RECOVERED";
 const DEPOT: &str = "EVENT_MN_DEPOT_CLEARED";
 const SIGNAL: &str = "EVENT_MN_LIGHTHOUSE_SIGNAL";
 
+fn cinematic(r: &CrystalRuntime) -> bool {
+    r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_RAPIDS_ARRIVAL")
+}
 fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
     let item = &r.data().items["HYPER_POTION"];
     let state = c.shell.shell.session().state();
@@ -153,11 +159,20 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         walk_to(c, r, (43, 25));
         travel(c, GameButton::Right, "MnR09C00R01", (0, 3));
         road(c, r, 9, (40, 42));
-        travel(c, GameButton::Up, "MnR09Cave1F", (13, 19));
-        travel(c, GameButton::Up, "MnR09Cave1F", (13, 18));
+        if cinematic(r) {
+            travel(c, GameButton::Up, "MnR09Cave1F", (5, 17));
+            finish(c);
+        } else {
+            travel(c, GameButton::Up, "MnR09Cave1F", (13, 19));
+            travel(c, GameButton::Up, "MnR09Cave1F", (13, 18));
+        }
     }
     if r.data().maps.contains_key("MnBoundaryIntake") && !event(c, METER) {
-        super::super::northstar_ice_lair::walk(c, r, (13, 18));
+        if !cinematic(r) {
+            super::super::northstar_ice_lair::walk(c, r, (13, 18));
+        } else {
+            finish(c);
+        }
         let loaded = super::super::northstar_ice_lair::save(c, root, r, "campaign-arc-mine-entry");
         let mut borrowed = std::mem::replace(c, loaded);
         borrowed = super::super::northstar_drill_lair::play_chapter(borrowed, root, r);
@@ -181,10 +196,18 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
             continue_in_place(c, root, r, "campaign-instrument-custody");
         }
     }
-    super::super::northstar_ice_lair::walk(c, r, (13, 18));
-    travel(c, GameButton::Down, "MnR09C00R00", (40, 42));
+    if cinematic(r) {
+        super::super::northstar_drill_lair::actual_cross(c, r, "MnR09C00R00");
+    } else {
+        super::super::northstar_ice_lair::walk(c, r, (13, 18));
+        travel(c, GameButton::Down, "MnR09C00R00", (40, 42));
+    }
     road(c, r, 9, (127, 24));
     travel(c, GameButton::Right, "MnGrandRapids", (0, 24));
+    if cinematic(r) {
+        finish(c);
+        assert!(event(c, "EVENT_MN_N2_RAPIDS_ARRIVAL"));
+    }
     travel(c, GameButton::Right, "MnGrandRapids", (3, 24));
     care(
         c,
@@ -215,7 +238,18 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
 }
 
 fn handover(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
-    if !event(c, DEPOT) {
+    if cinematic(r) {
+        if !event(c, DEPOT) {
+            if c.has_pending_script_work() {
+                finish(c);
+            } else {
+                interact(c, r, (11, 9));
+                finish(c);
+            }
+        }
+        assert!(event(c, DEPOT) && event(c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
+        continue_in_place(c, root, r, "campaign-depot-handover");
+    } else if !event(c, DEPOT) {
         interact(c, r, (11, 9));
         accept(c, DEPOT);
         assert!(!event(c, DEPOT), "handover still needs acknowledgment");
@@ -241,6 +275,9 @@ fn handover(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot
         .expect("published Duluth inlet");
     let y = 24 - i16::try_from(connection.offset * 2).expect("native inlet offset");
     travel(c, GameButton::Right, "MnDuluth", (0, y));
+    if cinematic(r) {
+        finish(c);
+    }
     travel(c, GameButton::Right, "MnDuluth", (3, y));
     care(c, r, "MnDuluth", (69, 32));
     continue_in_place(c, root, r, "campaign-duluth-arrival");

@@ -131,6 +131,13 @@ pub(super) fn from_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime, l
     travel(c, GameButton::Left, GATE, (8, 4 + lane as i16));
     walk_to(c, r, (1, 4 + lane));
     travel(c, GameButton::Left, PARK, (42, 24 + lane as i16));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
+    {
+        finish(c);
+    }
 }
 pub(super) fn to_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime, lane: u16) {
     walk_to(c, r, (42, 24 + lane));
@@ -139,6 +146,13 @@ pub(super) fn to_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime, lan
     travel(c, GameButton::Right, "MnR14C00R00", (5, 42 + lane as i16));
     road(c, r, "MnR14", (95, 26 + lane as i16));
     travel(c, GameButton::Right, "MnBemidji", (0, 24 + lane as i16));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
+    {
+        finish(c);
+    }
     travel(c, GameButton::Right, "MnBemidji", (4, 24 + lane as i16));
 }
 pub(super) fn marker(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -190,6 +204,15 @@ fn marker_text(c: &VisibleShellController, r: &CrystalRuntime) -> &'static str {
 }
 
 pub(super) fn acknowledge_marker(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
+        && event(c, "EVENT_MN_N2_ITASCA_WITNESSED")
+    {
+        assert!(event(c, READING));
+        return;
+    }
     marker(c, r);
     if r.data()
         .story_event_script_constants
@@ -211,6 +234,14 @@ pub(super) fn acknowledge_marker(c: &mut VisibleShellController, r: &CrystalRunt
     assert!(event(c, READING) && !event(c, REPORT));
 }
 pub(super) fn acknowledge_report(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
+        && event(c, REPORT)
+    {
+        return;
+    }
     officer(c, r);
     if r.data()
         .story_event_script_constants
