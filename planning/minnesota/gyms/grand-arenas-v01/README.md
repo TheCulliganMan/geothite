@@ -23,25 +23,26 @@ Walk-square dimensions and existing actor staging:
 | Lake School | 18×14 | 18×14 | All retained |
 | Pine House | 18×20 | 18×20 | All retained |
 
-The new art in `art.json` is original 16x16 indexed art using native four-ink,
-8-pixel quadrants with sixteen 5-bit theme/architectural palettes. The
-second, deeper art pass retains the original native League glyph and stair
-landings, Champion's old altar and actual carved colonnade, and uses the
-existing original Ely hall architecture as richly inked thematic vaults,
-sconces, cornices and attached pilasters, not flat generic wall panels.
-New Champion side columns are authentic native metatiles with their own
-collision. All new wall relief insignias, material-inlaid floor patterns,
-furnace, telescope, sculpted topiary, and outdoor canopies are authored
-originally. A native cell uses the installed tile (including animation),
-while an explicit reference reuses an existing original room tile and
-its chosen theme palette. The layout and dynamic art cells are aligned to exact movement
-collision, so neither a door nor relit buoy/hedge is a painted-over state.
-The four courts have materially different shapes, palettes and landmarks:
-raised topiary sculpture/flower court; basalt octagon, three furnaces and
-ember troughs; night diamond/moon observatory and telescope; granite
-reflecting pools, islands and compass pavilion. Casey faces a broad gold
-and crimson processional arena, the Recorder an illuminated ledger desk
-and gallery. The gyms retain the original rich scenic forest, wildflowers, natural
+The native art in `art.json` uses original 16x16 four-ink cells, 8-pixel
+quadrants and sixteen 5-bit theme/architectural palettes. A third visual
+composition pass replaces the entire old-and-expanded room finish, not
+only the east extension. One coherent ashlar or cedar floor runs through
+each entrance, gallery, court, and return lane. A single dominant arena
+has a carved insignia, gilded rim and matching inlaid processional route,
+with no duplicate crest, abandoned altar or abrupt old/new material seam.
+Original Ely architecture is reused for the attached cornices, arches and
+pilasters. Custom themed stained-glass bays, fluted columns, sculpted
+topiary, anvil and armillary displays, reflecting pools and archive
+furnishings occupy actual blocked locations. Existing north gates and
+their open states use a matched staircase/door finish at their exact
+native scripted coordinates. Champion's redundant old altar is removed
+visually; the retained gate, collision and victory script are unchanged.
+The Hall of Fame is one cedar archive with a ledger focus and connected
+processional path, rather than a separate hall appended to the old room.
+Native tile references preserve installed scenery/animation in the gyms;
+explicit tile references select existing original artwork and its matched
+palette. Every new layout finish is indexed to the real movement grid.
+The gyms retain the original rich scenic forest, wildflowers, natural
 shoreline, pool, buoys and hedges. Their existing puzzles (shore trainers
 and reverse buoy call, garden trainers and cuttable hedges) now occur at
 a purpose-built lake pavilion with a plank landing and at a lush pine
@@ -86,7 +87,7 @@ battle actor's front square. It sets the same talking object as manual
 interaction and jumps to the unmodified original Challenge label. The
 original challenge, rematch, party, door and defeat-recovery programs
 do not change indices or flags. The old manual interaction stays
-available from saves already within a room. No Hall of Fame changes.
+available from saves already within a room. No Hall of Fame challenge-trigger changes.
 
 Static occupied-floor routes: Fern and Flint 17–18 brisk tiles, Veil
 21–22, Halden 19–20, Casey 13–27 depending on which accessible
