@@ -734,7 +734,10 @@ fn residential_quality_native_review_and_old2602_continue() {
     expected_flags.1.insert("ENGINE_FLYPOINT_MN_DULUTH".to_owned());
     assert_eq!(super::r10_gallery::flags(&c), expected_flags);
     assert_eq!(c.shell.shell.session().state().bag.quantity(berry),original);
-    super::overworld_explorer::review_views(&root,&r,&review,&[
+    // Review the same hosted-edition room catalog used by the full Guide.
+    // Preserve the actual old-save exercise above on the original pack.
+    let (guide_root, guide_runtime) = super::badge_trails::load();
+    super::overworld_explorer::review_views(&guide_root,&guide_runtime,&review,&[
         "room-mnduluthhillgardenhouse","room-mnwinonaquilthouse","room-mnwinonanethouse",
         "room-mnrochestorteahouse","room-mnbrainerdgrowerhome","room-mnbrainerdcreelhome",
         "room-mnduluthfishercottage","room-mnminneapolisdispatcherhouse","room-mnstpaulsummitpresshouse",

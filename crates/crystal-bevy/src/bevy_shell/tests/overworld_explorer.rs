@@ -272,7 +272,7 @@ pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
     let entries = manifest["maps"].as_array_mut().context("guide views")?;
     entries.retain(|v| v["id"].as_str().is_some_and(|id| slugs.contains(&id)));
     for &slug in slugs {
-        let view = entries.iter_mut().find(|v| v["id"] == slug).context("Guide view")?;
+        let view = entries.iter_mut().find(|v| v["id"] == slug).with_context(|| format!("Guide view {slug}"))?;
         export_view(root, runtime, &out, slug, view)?;
         let navigation = json!({
             "name": view["name"], "sections": view["sections"],
