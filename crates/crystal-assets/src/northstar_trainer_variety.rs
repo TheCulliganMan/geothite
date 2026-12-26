@@ -442,10 +442,10 @@ mod tests {
         let wardrobe: Vec<Wardrobe> = serde_json::from_str(WARDROBES)?;
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
-        assert_eq!(art.len(), 51);
+        assert_eq!(art.len(), 61);
         assert_eq!(
             wardrobe.iter().filter(|w| w.visual_only.is_none()).count(),
-            22
+            32
         );
         assert_eq!(
             wardrobe
@@ -472,7 +472,7 @@ mod tests {
             }
         }
         assert_eq!(roads, (1_u8..=20).collect::<BTreeSet<_>>());
-        assert_eq!(assignments.len(), 105);
+        assert_eq!(assignments.len(), 118);
         for w in wardrobe {
             let stem = &w.id;
             let native =

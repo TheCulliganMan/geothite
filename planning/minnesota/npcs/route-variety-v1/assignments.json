@@ -162,17 +162,17 @@
   {
     "id": "MN_R09_T06",
     "previous_class": "HIKER",
-    "wardrobe": "mn_var_harbor_mechanic"
+    "wardrobe": "mn_var_tunnel_engineer"
   },
   {
     "id": "MN_R09_T09",
     "previous_class": "HIKER",
-    "wardrobe": "mn_var_fossil_researcher"
+    "wardrobe": "mn_var_ore_surveyor"
   },
   {
     "id": "MN_R10_T01",
     "previous_class": "HIKER",
-    "wardrobe": "mn_var_rockhound"
+    "wardrobe": "mn_var_quarry_worker"
   },
   {
     "id": "MN_R10_T03",
@@ -192,7 +192,7 @@
   {
     "id": "MN_R10_T10",
     "previous_class": "CAMPER",
-    "wardrobe": "mn_var_fossil_researcher"
+    "wardrobe": "mn_var_prospector"
   },
   {
     "id": "MN_R11_T01",
@@ -237,7 +237,7 @@
   {
     "id": "MN_R11_T17",
     "previous_class": "CAMPER",
-    "wardrobe": "mn_var_forager"
+    "wardrobe": "mn_var_park_ranger"
   },
   {
     "id": "MN_R12_T01",
@@ -257,7 +257,7 @@
   {
     "id": "MN_R12_T05",
     "previous_class": "PICNICKER",
-    "wardrobe": "mn_var_botanist"
+    "wardrobe": "mn_var_fire_lookout"
   },
   {
     "id": "MN_R12_T09",
@@ -277,7 +277,7 @@
   {
     "id": "MN_R12_T13",
     "previous_class": "CAMPER",
-    "wardrobe": "mn_var_runner"
+    "wardrobe": "mn_var_backcountry_guide"
   },
   {
     "id": "MN_R13_T12",
@@ -522,6 +522,71 @@
   {
     "id": "MN_EXTRA_R10_SURVEY",
     "previous_class": "HIKER",
-    "wardrobe": "mn_var_fossil_researcher"
+    "wardrobe": "mn_var_ore_surveyor"
+  },
+  {
+    "id": "MN_R09_T01",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_quarry_worker"
+  },
+  {
+    "id": "MN_R09_T10",
+    "previous_class": "HIKER",
+    "wardrobe": "mn_var_prospector"
+  },
+  {
+    "id": "MN_R10_T02",
+    "previous_class": "FIREBREATHER",
+    "wardrobe": "mn_var_smelter"
+  },
+  {
+    "id": "MN_R10_T07",
+    "previous_class": "FIREBREATHER",
+    "wardrobe": "mn_var_smelter"
+  },
+  {
+    "id": "MN_COHESION_MARAIS_KEEPER",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_wildlife_ranger"
+  },
+  {
+    "id": "MN_R17_T04",
+    "previous_class": "COOLTRAINERF",
+    "wardrobe": "mn_var_wildlife_ranger"
+  },
+  {
+    "id": "MN_R09_T05",
+    "previous_class": "POKEFANM",
+    "wardrobe": "mn_var_fire_lookout"
+  },
+  {
+    "id": "MN_COHESION_DETROIT_KEEPER",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_park_ranger"
+  },
+  {
+    "id": "MN_EXTRA_R20_WAYFINDER",
+    "previous_class": "COOLTRAINERM",
+    "wardrobe": "mn_var_backcountry_guide"
+  },
+  {
+    "id": "MN_R17_T06",
+    "previous_class": "COOLTRAINERM",
+    "wardrobe": "mn_var_backcountry_guide"
+  },
+  {
+    "id": "MN_EXTRA_LEECH_ISLAND_NATURALIST",
+    "previous_class": "COOLTRAINERF",
+    "wardrobe": "mn_var_river_warden"
+  },
+  {
+    "id": "MN_R07_T08",
+    "previous_class": "PICNICKER",
+    "wardrobe": "mn_var_river_warden"
+  },
+  {
+    "id": "MN_R20_T13",
+    "previous_class": "BIRD_KEEPER",
+    "wardrobe": "mn_var_river_warden"
   }
 ]

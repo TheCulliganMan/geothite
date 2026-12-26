@@ -487,6 +487,7 @@ mod northstar_friend_reserves;
 mod npc_walks;
 mod route_training;
 mod northstar_trainer_variety;
+mod miner_ranger_trainers;
 mod safari_encounters;
 mod safari_fishing;
 mod safari_prompts;
