@@ -544,8 +544,16 @@ mod winter_basin_guide_tests {
         for (name,hole,solid,flow) in [
             ("MnBrainerd",(40,15),(50,10),None),
             ("MnR09C00R00",(54,24),(55,28),Some((25,25))),
-            ("MnR09C01R00",(7,32),(2,30),Some((52,4))),
+            ("MnR09C01R00",(7,32),(2,30),None),
+            ("MnR09C01R00",(54,7),(52,4),None),
+            ("MnR09C01R00",(59,31),(58,29),None),
+            ("MnR09C01R01",(15,19),(15,16),None),
+            ("MnR09C00R00",(15,11),(17,9),Some((25,25))),
             ("MnR14C00R00",(17,12),(9,9),Some((44,8))),
+            ("MnR14C00R00",(32,5),(31,3),Some((44,8))),
+            ("MnR14C01R00",(24,21),(23,19),None),
+            ("MnR14C01R01",(18,5),(17,3),None),
+            ("MnR14C01R01",(22,3),(23,4),None),
         ] {
             let value=room(runtime.data(),name,&dates,&names)?;
             for tile in [hole,solid] { assert_eq!(label(&value,"rows",tile)?,"Water"); }
