@@ -57,7 +57,7 @@ export async function loadWorldAudit(capture, maps, navigate, focus, trainerGuid
   const title = id => byView.get(id)?.name || id;
   const flagIndex = data.flags || {};
   let activeView, selection, period, stopAnimation;
-  const snapshot = view => byView.get(view)?.actors?.[period];
+  const snapshot = view => byView.get(view)?.actors?.[period] ?? byView.get(view)?.actors?.[period?.replace("snow-","")];
   const sprite = r => snapshot(r.room.view)?.sprites.find(a => a.id === r.id);
   // Runtime movement may displace a visible sprite from its authored spawn.
   const locationOf = record => (record?.kind === 'NPCs' && sprite(record)) || record;

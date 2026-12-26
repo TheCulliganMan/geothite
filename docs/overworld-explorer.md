@@ -4,7 +4,9 @@ The Northstar Guide link opens the world guide inside the main app. The game sta
 reads `web-client/explorer/manifest.json` and loads the selected PNG. All maps
 can also show a lazy gallery. A link such as
 `/#maps?map=route-11&time=night&pins=off` opens the full route. Copy link
-preserves a zoomed view in walk-tile coordinates.
+preserves a zoomed view in walk-tile coordinates. Green/snow cover preserves
+one forecast sample across the whole region; add weather=green or weather=snow
+to share the selected season. A clicked habitat also preserves its tile.
 
 Outdoor composite views begin with the 57 original views. Every additional runtime-linked room is captured and linked through its doors; the map audit reports actual coverage. Routes
 1–20 join 53 sections. The remaining views cover 18 towns and 37 sections
@@ -25,8 +27,9 @@ cargo test --locked --offline -p crystal-bevy --lib --no-default-features \
   bevy_shell::tests::overworld_explorer::export_maps -- --exact --ignored --nocapture
 ```
 
-The fixture reads the tracked map definitions, fixes the clock to noon and
-10 pm, and composites native ground, bridge and priority textures after
+The fixture reads the installed map definitions, samples noon and 10 pm on
+a green summer date and an actual snow-cover winter date (both selected by
+the native weather model), and composites native ground, bridge and priority textures after
 the field paint pass. It clips overlapping camera interiors at the real
 scroll origins and preserves transparent space outside the sections.
 The native actor layer uses the same camera and tile offsets. It omits the
@@ -36,7 +39,10 @@ The preserve uses temporary
 ranger admission. No player files are loaded or written.
 
 The manifest records the renderer revision, external pack digest, capture
-builds, output hashes, dimensions and section origins. For a partial refresh
+builds, output hashes, dimensions and section origins. Terrain, people and
+pose image filenames are content-addressed so a cached image from an older
+map geometry can never masquerade as the new one. The stager checks the
+PNG dimensions against every manifest view before publication. For a partial refresh
 with the same renderer and pack, set `NORTHSTAR_MAP_ONLY=route-4,route-5`.
 Use an empty output directory. Keep the generated PNGs, manifest and audit data together in the external build directory. Production Docker regenerates these from the accepted source and hosted archive, and the site stager rejects mismatched or incomplete output.
 
@@ -137,3 +143,21 @@ the Journal and can distinguish the two journeys through Route 4.
 
 The NPC and story audit indexes map-local actors, interactions, authored text and semantic story dependencies. Dynamic text and branch destinations are labelled rather than invented. Reserve claims that a particular road battle is unavoidable for
 a reviewed route and collision analysis.
+
+
+## Habitat inspector
+
+Click grass, water, cave floor or another native habitat to see the
+encounter table for that exact runtime tile, or use the Wild encounters
+button to browse the available habitats in the current map. The guide
+export writes encounters.json from the installed runtime, with
+release/catalog identity, local collision-selected habitat rows and
+conditional variants for the three time periods, fixed forecast samples,
+starter choice, swarm, fishing rods and field moves. Species percentages
+are conditional on a successful encounter or bite, while the heading reports
+the separate base native roll probability. Authored base level ranges include
+Surf variance, not a fabricated live player level: party scaling, opening
+caps and native-level refuges can alter the actual level, and scripted or
+special contest encounters can differ from ordinary rolls. No player state
+or save is read. The staging gate checks geometry and probabilities; the
+browser uses the same map-section offset as actors and door pins.

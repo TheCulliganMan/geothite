@@ -22,7 +22,7 @@ export function hiddenActorLayers(maps,rooms) {
 }
 export async function writeGuideFixture(dir,plan,source) {
   async function save(name,data=name) {
-    const bytes=typeof data==='string'?data:JSON.stringify(data);
+    const bytes=Buffer.isBuffer(data)||typeof data==='string'?data:JSON.stringify(data);
     await writeFile(join(dir,name),bytes);
     return sha(bytes);
   }
@@ -31,7 +31,13 @@ export async function writeGuideFixture(dir,plan,source) {
     const id='route-'+n,room='Room'+n;
     const art=async phase=>{
       const file=id+'-'+phase+'.png';
-      return {file,sha256:await save(file)};
+      // Only the IHDR dimensions matter to the staging fixture. The native
+      // release exporter writes actual PNGs; this fixture has no raster.
+      const header=Buffer.alloc(26);
+      Buffer.from('89504e470d0a1a0a','hex').copy(header);
+      header.writeUInt32BE(13,8);header.write('IHDR',12);
+      header.writeUInt32BE(80,16);header.writeUInt32BE(32,20);
+      return {file,sha256:await save(file,header)};
     };
     maps.push({id,route:n,name:'Route '+n,width:5,height:2,exits:[],landmarks:[],
       sections:[{map:room,x:0,y:0,width:5,height:2}],day:await art('day'),night:await art('night')});

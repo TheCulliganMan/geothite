@@ -18,7 +18,7 @@ use crystal_assets::AssetRoot;
 use crystal_core::systems::field_moves::CANOE_ITEM;
 use crystal_core::systems::map_context::SpawnMemoryUpdate;
 use crystal_core::systems::safari::ADMISSION_FEE;
-use crystal_core::systems::time::GameDate;
+use crystal_core::systems::time::{GameDate, TimeState};
 use crystal_core::world::map::TilePosition;
 use crystal_runtime::CrystalRuntime;
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
@@ -109,7 +109,14 @@ fn export_maps() -> Result<()> {
     ));
     capture["pack"] = json!(pack.file_name().and_then(|name| name.to_str()));
     capture["packSha256"] = json!(pack_hash);
-    capture["date"] = json!("2000-01-01");
+    let (green, snow) = preview_dates()?;
+    capture["date"] = json!(format!("{:04}-{:02}-{:02}", green.year, green.month, green.day));
+    capture["weather"] = json!("Green and snow-covered previews sampled from the same regional RTC; neither overrides game weather.");
+    ensure!(only.is_none() || capture["terrainAddressing"] == "sha256"
+        && capture["terrainDates"] == json!({"green":green,"snow":snow}),
+        "weather preview scheme changed; regenerate the complete Guide");
+    capture["terrainDates"] = json!({"green":green,"snow":snow});
+    capture["terrainAddressing"] = json!("sha256");
     capture["hours"] = json!({"day": 12, "night": 22});
     capture["tilePixels"] = json!(STEP);
     capture["actorLayers"] = json!({
@@ -151,6 +158,40 @@ fn export_maps() -> Result<()> {
     Ok(())
 }
 
+/// All samples share the native regional front model. A single winter date
+/// remains snowy at morning, noon and night; connected rooms never mix dates.
+fn preview_dates() -> Result<(GameDate, GameDate)> {
+    let green = GameDate::new(2026, 7, 1);
+    let mut time = TimeState::default();
+    for year in 2026..=2035 {
+        for day in 1..=28 {
+            let date = GameDate::new(year, 1, day);
+            if [7, 12, 22].into_iter().all(|hour| {
+                time.update_server_datetime(date, hour, 0, 0);
+                crate::bevy_shell::outdoor_weather_policy::snow_cover(&time)
+            }) {
+                return Ok((green, date));
+            }
+        }
+    }
+    anyhow::bail!("No coherent winter front for Guide snapshots")
+}
+
+/// Content-addressed image paths prevent old browser/CDN art from attaching
+/// to a newer manifest after a room's runtime dimensions change.
+fn address_image(out: &Path, file: &str, hash: &str) -> Result<String> {
+    let name = file.strip_suffix(".png").context("PNG name")?;
+    let target = format!("{name}-{hash}.png");
+    let destination = out.join(&target);
+    if destination.exists() {
+        ensure!(digest(&destination)? == hash);
+        fs::remove_file(out.join(file))?;
+    } else {
+        fs::rename(out.join(file), destination)?;
+    }
+    Ok(target)
+}
+
 fn export_view(
     root: &AssetRoot,
     runtime: &CrystalRuntime,
@@ -171,13 +212,23 @@ fn export_view(
         .context("map height")?;
     entry["width"] = json!(width);
     entry["height"] = json!(height);
-    for (period, hour) in [("day", 12), ("night", 22)] {
+    let (green, snow) = preview_dates()?;
+    let outdoor = sections.iter().any(|s| {
+        let environment = runtime.data().maps[&s.map].attributes.environment.as_deref();
+        s.map.starts_with("Mn") && matches!(environment, Some("TOWN" | "ROUTE" | "FOREST"))
+    });
+    entry["snowPreview"] = json!(outdoor);
+    let mut samples = vec![("day", 12, green), ("night", 22, green)];
+    if outdoor {
+        samples.extend([("snow-day", 12, snow), ("snow-night", 22, snow)]);
+    }
+    for (period, hour, date) in samples {
         let mut layer = actors::Layer::new(width, height);
         let file = format!("{slug}-{period}.png");
         let path = out.join(&file);
         let mut canvas = RgbaImage::new((width * STEP) as u32, (height * STEP) as u32);
         for section in &sections {
-            let pixels = section.render(root, runtime, hour, &mut layer)?;
+            let pixels = section.render(root, runtime, date, hour, &mut layer)?;
             imageops::replace(
                 &mut canvas,
                 &pixels,
@@ -187,8 +238,17 @@ fn export_view(
         }
         write_png(&path, canvas)?;
         eprintln!("{file} {} × {}", width * STEP, height * STEP);
-        entry[period] = json!({"file": file, "sha256": digest(&path)?});
-        entry["actors"][period] = layer.publish(out, slug, period)?;
+        let hash = digest(&path)?;
+        let addressed = address_image(out, &file, &hash)?;
+        entry[period] = json!({"file": addressed, "sha256": hash});
+        let mut actors = layer.publish(out, slug, period)?;
+        for (key, digest_key) in [("file", "sha256"), ("atlas", "atlasSha256")] {
+            if let Some(file) = actors[key].as_str() {
+                let addressed = address_image(out, file, actors[digest_key].as_str().context("actor hash")?)?;
+                actors[key] = json!(addressed);
+            }
+        }
+        entry["actors"][period] = actors;
     }
     Ok(())
 }
@@ -216,7 +276,7 @@ pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
             "exits": view["exits"], "landmarks": view["landmarks"],
         });
         fs::write(out.join(format!("{slug}-navigation.json")), serde_json::to_vec_pretty(&navigation)?)?;
-        for hour in ["day", "night"] {
+        for hour in ["day", "night", "snow-day", "snow-night"].into_iter().filter(|hour| view[*hour].is_object()) {
             let terrain = view[hour]["file"].as_str().context("Guide terrain")?;
             let mut preview = image::open(out.join(terrain))?.to_rgba8();
             // A hidden encounter has an audit pose but no visible actor layer.
@@ -772,7 +832,7 @@ struct Section {
 }
 
 impl Section {
-    fn render(&self, root: &AssetRoot, runtime: &CrystalRuntime, hour: u8, layer: &mut actors::Layer) -> Result<RgbaImage> {
+    fn render(&self, root: &AssetRoot, runtime: &CrystalRuntime, date: GameDate, hour: u8, layer: &mut actors::Layer) -> Result<RgbaImage> {
         let name = &self.map;
         let map = runtime.data().maps.get(name).context("missing map")?;
         let width = i32::from(map.attributes.width) * 2;
@@ -794,7 +854,7 @@ impl Section {
                 let bottom = (row + 1) * height / rows;
                 let at =
                     TilePosition::new(((left + right) / 2) as i16, ((top + bottom) / 2) as i16);
-                let (frame, x, y) = frame(root, runtime, name, at, hour,
+                let (frame, x, y) = frame(root, runtime, name, at, date, hour,
                     (row == 0 && col == 0).then_some((self, &mut *layer)))?;
                 let sx = left * STEP - x;
                 let sy = top * STEP - y;
@@ -890,6 +950,7 @@ fn frame(
     runtime: &CrystalRuntime,
     name: &str,
     at: TilePosition,
+    date: GameDate,
     hour: u8,
     actors: Option<(&Section, &mut actors::Layer)>,
 ) -> Result<(RgbaImage, i32, i32)> {
@@ -927,7 +988,6 @@ fn frame(
         .overworld_mut()
         .player
         .tile = at;
-    let date = GameDate::new(2000, 1, 1);
     fixture
         .shell
         .shell

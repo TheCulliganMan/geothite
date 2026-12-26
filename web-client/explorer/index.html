@@ -31,6 +31,9 @@
         <span>Night</span>
       </button>
     </div>
+    <select id="weather" aria-label="Season preview" title="Change the whole region's terrain preview" hidden>
+      <option value="snow">Snow</option><option value="green">Green</option>
+    </select>
     <button id="share" aria-label="Copy link to this view" title="Copy link to this view">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 13 4-4m-6 1-2 2a4 4 0 0 0 6 6l3-3m1-3 2-2a4 4 0 1 0-6-6L9 7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" fill="none"/></svg>
       <span>Copy link</span>
@@ -55,6 +58,7 @@
           <div id="atlas"></div>
           <div id="pins"></div>
           <div id="targets"></div>
+          <div id="habit-marker" hidden aria-hidden="true"></div>
         </div>
         <span id="message" role="status">Loading map…</span>
         <noscript>Enable JavaScript or open the <a href="manifest.json">map files</a>.</noscript>
@@ -91,7 +95,9 @@
         </details>
         <nav id="areas" aria-label="Atlas locations"></nav>
       </section>
+      <section id="habit-detail" tabindex="-1" aria-label="Wild encounters" hidden></section>
       <div id="audit-detail" tabindex="-1"></div>
+      <button id="habit-browse" hidden title="Browse native encounters on this map">Wild encounters</button>
       <div id="finder">
         <input id="audit-search" type="search" placeholder="Find people, dialogue, events…" aria-label="Search people, trainers, dialogue and events">
         <div class="filter">
@@ -115,7 +121,7 @@
       <footer>
         <div><a id="review" type="application/json" target="_top">Map review JSON</a><a href="/llms.txt" target="_top">For agents</a></div>
         <div><a id="download" download>Terrain PNG ↓</a><a href="manifest.json" download>Manifest ↓</a></div>
-        <p id="help">Drag to pan. Pinch or scroll to zoom. Press / to search and Escape to return to the list. With the map focused, use arrow keys, +, − and 0 to fit.</p>
+        <p id="help">Tap grass, water or cave floor to inspect wild encounters. Drag to pan. Pinch or scroll to zoom. Press / to search and Escape to return to the list. With the map focused, use arrow keys, +, − and 0 to fit.</p>
       </footer></details></div>
     </aside>
   </main>

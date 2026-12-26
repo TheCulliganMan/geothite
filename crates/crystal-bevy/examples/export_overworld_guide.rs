@@ -3,6 +3,8 @@
 
 #[path = "export_overworld_guide/art.rs"]
 mod art;
+#[path = "export_overworld_guide/encounters.rs"]
+mod encounters;
 #[path = "../src/guide_catalog.rs"]
 mod guide_catalog;
 #[path = "export_overworld_guide/review.rs"]
@@ -492,6 +494,7 @@ fn main() -> Result<()> {
         serde_json::to_vec_pretty(&receipt)?,
     )?;
     fs::write(output.join("trainers.json"), serde_json::to_vec(&index)?)?;
+    encounters::export(data, &manifest, &names, &output)?;
     world::export(&runtime, &manifest, &output)?;
     review::export(data, &manifest, &index, &output)?;
     eprintln!(

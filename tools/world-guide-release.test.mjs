@@ -49,6 +49,19 @@ test('world guide requires all rendered rooms and verified release identity', as
   await assert.rejects(verifyWorldGuide(root,plan,source),/Unmatched world trainer/);
   await write('trainers.json',trainers);
   assert.equal((await verifyWorldGuide(root,plan,source)).length,52);
+  // A perfectly matching hash is not proof that map and image have the same
+  // geometry. Reject a newly signed/hashed but stale-size terrain asset.
+  const header=Buffer.alloc(26);
+  Buffer.from('89504e470d0a1a0a','hex').copy(header);
+  header.writeUInt32BE(13,8);header.write('IHDR',12);
+  header.writeUInt32BE(32,16);header.writeUInt32BE(32,20);
+  const original=manifest.maps[0];
+  const altered={...original,width:3,height:2,day:{...original.day,sha256:sha(header)}};
+  await writeFile(join(root,original.day.file),header);
+  await write('manifest.json',{...manifest,capture:{...manifest.capture,tilePixels:16},maps:[altered,...manifest.maps.slice(1)]});
+  await assert.rejects(verifyWorldGuide(root,plan,source),/image dimensions mismatch/);
+  await write(original.day.file,original.day.file);
+  await write('manifest.json',manifest);
   const layer=manifest.maps[2].actors.day;
   layer.sources['MnR1:object:1'].local[0]=45;
   await write('manifest.json',manifest);
