@@ -760,9 +760,12 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
         ("MnEly", &[(11,10,12,10)][..]),
         ("MnFormerShores", &[(30,7,29,7)][..]),
         ("MnTallTaleTrail", &[(6,9,5,9)][..]),
-        ("MnR09C00R00", &[(54,24,54,23),(55,39,55,40)][..]),
-        ("MnR09C01R00", &[(7,32,8,32)][..]),
-        ("MnR14C00R00", &[(17,12,18,12),(14,21,14,22)][..]),
+        ("MnR09C00R00", &[(54,24,54,23),(55,39,55,40),(15,11,15,12)][..]),
+        ("MnR09C01R00", &[(7,32,8,32),(54,7,54,8),(59,31,59,32)][..]),
+        ("MnR09C01R01", &[(15,19,15,20)][..]),
+        ("MnR14C00R00", &[(17,12,18,12),(14,21,14,22),(32,5,32,6)][..]),
+        ("MnR14C01R00", &[(24,21,24,22)][..]),
+        ("MnR14C01R01", &[(18,5,18,6),(22,3,21,3)][..]),
     ];
     for (map, holes) in sites {
         let module = &data.maps[map];
@@ -828,7 +831,7 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
     // Exact component counts on the installed mixed watersheds. The rest
     // of each map remains WATER in January and summer, including the creek,
     // young river and their native seams.
-    for (map,expected) in [("MnR09C00R00",212),("MnR09C01R00",72),("MnR14C00R00",172)] {
+    for (map,expected,expected_flow) in [("MnR09C00R00",256,204),("MnR09C01R00",152,0),("MnR09C01R01",44,0),("MnR14C00R00",188,444),("MnR14C01R00",24,0),("MnR14C01R01",32,0)] {
         let module=&data.maps[map];
         let model=crystal_core::world::map::OverworldMapData::from_attributes(map,&module.attributes,module.blocks.clone());
         let tileset=data.tileset_collision(&module.attributes.tileset_name)?;
@@ -843,7 +846,7 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             }
         }}
         assert_eq!(basin,expected,"{map} exact standing-water footprint");
-        assert!(flowing>0,"{map} separately flowing water");
+        assert_eq!(flowing,expected_flow,"{map} separately flowing water");
     }
     let park = "MnR04C00R00";
     let module=&data.maps[park];
