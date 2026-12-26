@@ -751,11 +751,12 @@ impl GameDataSet {
         let frame = session.frame;
         let connection_movement = (map_setup == "MAPSETUP_CONNECTION")
             .then_some((session.player.facing, session.last_step_direction));
-        *session = self.overworld_session_for_traversal(
+        *session = self.overworld_session_for_traversal_with_state(
             destination_map,
             player.tile,
             frame,
             player.mode.traversal_state(),
+            Some(state),
         )?;
         session.player = player;
         begin_map_object_setup(session, state);
