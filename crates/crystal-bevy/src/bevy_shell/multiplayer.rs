@@ -164,6 +164,34 @@ struct MultiplayerRuntime {
     peer_menu_results: VecDeque<MenuChoiceResultFrame>,
 }
 
+
+const LINK_LOOK_PREFIX: &str = "northstar_cosmetic_v1_";
+type LinkLook = crate::core::player_appearance::PlayerAppearance;
+static LINK_PEER_LOOK: std::sync::Mutex<Option<LinkLook>> = std::sync::Mutex::new(None);
+
+fn clear_link_peer_look() {
+    if let Ok(mut look) = LINK_PEER_LOOK.lock() {*look=None;}
+}
+fn link_peer_look() -> Option<LinkLook> {
+    LINK_PEER_LOOK.lock().ok().and_then(|look|*look)
+}
+fn encode_link_look(look: LinkLook) -> String {
+    let values=(0..18).map(|i|format!("{:02x}",look.value(i))).collect::<String>();
+    format!("{LINK_LOOK_PREFIX}{values}")
+}
+fn decode_link_look(menu_id:&str, gender:usize) -> Option<LinkLook> {
+    if gender>1{return None;}
+    let bytes=menu_id.strip_prefix(LINK_LOOK_PREFIX)?.as_bytes();
+    if bytes.len()!=36 || !bytes.iter().all(u8::is_ascii_hexdigit){return None;}
+    let mut look=LinkLook::default();
+    for i in 0..18 {
+        let value=u8::from_str_radix(std::str::from_utf8(&bytes[2*i..2*i+2]).ok()?,16).ok()?;
+        if usize::from(value)>=LinkLook::CHOICES[i].len(){return None;}
+        look.cycle(i,value as i8);
+    }
+    look.is_valid().then_some(look)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct RemotePresence {
     player_gender: u8,
@@ -487,6 +515,7 @@ impl MultiplayerRuntime {
             negotiated.peer_node,
             channel,
         )?;
+        clear_link_peer_look();
         self.session = Some(RuntimeLinkSession::Meshtastic(
             crystal_net::meshtastic::MeshtasticLinkSession::new(
                 transport,
@@ -660,6 +689,7 @@ impl MultiplayerRuntime {
                 .connection
                 .take()
                 .context("matched hosted connection is missing")?;
+            clear_link_peer_look();
             self.session = Some(RuntimeLinkSession::Hosted(
                 crystal_net::hosted::HostedLinkSession::new(
                     connection,
@@ -1081,6 +1111,7 @@ impl MultiplayerRuntime {
         }
         self.last_presence = None;
         self.remote_presences.clear();
+        clear_link_peer_look();
         self.peer_player_id = None;
         self.peer_player_name = None;
         self.last_sent_link_room = None;
@@ -1135,6 +1166,7 @@ impl MultiplayerRuntime {
     ) -> Result<()> {
         match event {
             crystal_net::LinkEndpointEvent::PeerHello(hello) => {
+                clear_link_peer_look();
                 self.peer_player_id = Some(hello.player().id());
                 self.peer_player_name = Some(hello.player().display_name().to_string());
                 runtime_shell.last_action_status = Some(format!(
@@ -1149,6 +1181,20 @@ impl MultiplayerRuntime {
                 trim_event_log(&mut runtime_shell.last_audio_events);
             }
             crystal_net::LinkEndpointEvent::PeerMenuChoice(choice) => {
+                // The original endpoint has authenticated this peer's ID.
+                // Legacy clients see an informational, non-menu-changing
+                // PeerMenuChoice event; the original handler only mutates
+                // game state for the exact cable_club_room token.
+                if choice.menu_id().starts_with(LINK_LOOK_PREFIX) {
+                    if self.peer_player_id == Some(choice.player_id())
+                        && let Some(look) = decode_link_look(choice.menu_id(),choice.option_index())
+                        && let Ok(mut active)=LINK_PEER_LOOK.lock()
+                    {
+                        *active=Some(look);
+                        mark_runtime_snapshot_dirty(runtime_shell);
+                    }
+                    return Ok(());
+                }
                 if choice.menu_id() == "cable_club_room" {
                     let room = u8::try_from(choice.option_index())
                         .context("peer Cable Club room does not fit the link mode byte")?;
@@ -1285,6 +1331,7 @@ impl MultiplayerRuntime {
         }
         self.remote_presences.clear();
         self.last_presence = None;
+        clear_link_peer_look();
         self.peer_player_id = None;
         self.peer_player_name = None;
         self.last_sent_link_room = None;
@@ -1378,6 +1425,18 @@ impl MultiplayerRuntime {
             return Ok(());
         }
         let state = runtime_shell.shell.session().state();
+        // Cosmetic profile is optional presentation only. It uses the
+        // already-supported authenticated peer event (server packet relay
+        // does not inspect it). Legacy clients may log the informational
+        // token, but only the original cable_club_room ID changes menus.
+        if runtime_shell.shell.runtime().data().player_customization {
+            let look=state.player_appearance.unwrap_or_else(||LinkLook::field_lead(state.player_gender==PLAYER_GENDER_FEMALE));
+            if look.is_valid() {
+                let cosmetic=MenuChoiceFrame::new(self.player_id,Frame(state.frame_counter.max(1)),
+                    encode_link_look(look),usize::from(state.player_gender),0)?;
+                self.session.as_mut().context("active cosmetic peer")?.send(LinkMessage::MenuChoice(cosmetic))?;
+            }
+        }
         let party = LinkPartyFrame::new(
             self.player_id,
             state.frame_counter.max(1),
@@ -2453,6 +2512,10 @@ fn sync_multiplayer_ghosts(
     let Ok(snapshot) = cached_runtime_snapshot(&mut runtime_shell) else {
         return;
     };
+    if matches!(snapshot.overworld.map_name.as_str(), "TradeCenter"|"Colosseum"|"TimeCapsule") {
+        for (entity,..) in &mut ghosts {commands.entity(entity).despawn();}
+        return;
+    }
     let camera_offset = visible_overworld_camera_offset(&rendered, &runtime_shell, 1.0);
     let mut retained = HashSet::new();
 
@@ -3050,4 +3113,21 @@ mod multiplayer_tests {
         party.pokemon[1] = Some(alive);
         assert!(link_trade_leaves_battle_ready(&party, 0, &fainted));
     }
+}
+
+#[cfg(test)]
+#[test]
+fn link_cosmetic_profile_preserves_actual_appearance_and_rejects_bad_values() {
+    let look=LinkLook{
+        skin:5,hair_style:7,hair_color:3,outfit:2,glasses:1,
+        bag:2,emblem:1,..LinkLook::default()
+    };
+    assert!(look.is_valid());
+    let token=encode_link_look(look);
+    let choice=MenuChoiceFrame::new(9,Frame(1),token.clone(),1,0).unwrap();
+    assert_ne!(choice.menu_id(),"cable_club_room");
+    assert_eq!(decode_link_look(choice.menu_id(),choice.option_index()),Some(look));
+    assert_eq!(decode_link_look(&token,2),None);
+    assert_eq!(decode_link_look("northstar_cosmetic_v1_ffffffffffffffffffffffffffffffffffff",1),None);
+    assert_eq!(decode_link_look("cable_club_room",1),None);
 }

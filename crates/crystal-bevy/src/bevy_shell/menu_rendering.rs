@@ -7729,6 +7729,14 @@ fn render_playfield(
                     continue;
                 }
 
+                let link_proxy = crystal_assets::link_club::is_link_peer_proxy(&snapshot.overworld.map_name,object);
+                let peer_design = if link_proxy {
+                    if !runtime_shell.shell.session().state().link_session.serial_connection_status.is_established() {
+                        continue;
+                    }
+                    let Some(appearance) = link_peer_look() else {continue;};
+                    Some(appearance)
+                } else {None};
                 // Day Care tokens refer to residents, not PNG asset names.
                 let resident = match object.sprite.as_str() {
                     "SPRITE_DAY_CARE_MON_1" => Some(&snapshot.day_care.man),
@@ -7806,7 +7814,10 @@ fn render_playfield(
                 let look = northstar_field::Look::for_actor(
                     design, object, &snapshot.overworld.map_name, &snapshot.trainer,
                 );
-                let sprite_art = northstar_field::art(
+                let sprite_art = if let Some(appearance)=peer_design {
+                    player_field::art(&mut tileset_art,&runtime_shell.asset_root,
+                        "chris",palette_id,effective_time_of_day,player_field::Player::Peer(appearance),&mut images)
+                } else {northstar_field::art(
                     &mut tileset_art,
                     &runtime_shell.asset_root,
                     &sprite_id,
@@ -7814,7 +7825,7 @@ fn render_playfield(
                     palette_id,
                     effective_time_of_day,
                     &mut images,
-                );
+                )};
                 if let Some(art) = sprite_art {
                     let strides = art.strides.cloned();
                     let poses = art.views.direction(direction);
@@ -8063,7 +8074,7 @@ fn render_playfield(
                         object_identifier: object.object_identifier.clone(),
                         source_id: Arc::from(model_source_id.as_str()),
                         field_design: match look {
-                            Some(northstar_field::Look::Person { design, .. }) if strides.is_some() => {
+                            Some(northstar_field::Look::Person { design, .. } | northstar_field::Look::LinkStaff(design)) if strides.is_some() => {
                                 Some(design)
                             }
                             _ => None,

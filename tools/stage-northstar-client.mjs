@@ -196,7 +196,7 @@ export async function verifyWorldGuide(root, plan, expectedSource) {
       if (layer?.schema !== 1 || layer.total !== ids.length || layer.visible !== layer.sprites.length) fail();
       const remaining = new Set(ids);
       for (const [id,reason] of Object.entries(layer.excluded)) {
-        if (!remaining.delete(id) || !['not-loaded','runtime-hidden','occluded','no-rendered-sprite'].includes(reason)) fail();
+        if (!remaining.delete(id) || !['not-loaded','runtime-hidden','occluded','no-rendered-sprite','connected-peer-only'].includes(reason)) fail();
       }
       const directions = ['down','left','up','right'];
       let atlasBottom = 0;

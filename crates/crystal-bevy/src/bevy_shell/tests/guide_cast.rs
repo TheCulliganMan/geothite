@@ -41,7 +41,7 @@ pub(super) fn export(root: &AssetRoot, runtime: &CrystalRuntime, out: &Path) -> 
     let mut images = Assets::default();
     let mut atlas = actors::Atlas::default();
     let mut actors = Vec::new();
-    for (map, room) in data.maps.iter().filter(|(id, _)| id.starts_with("Mn")) {
+    for (map, room) in data.maps.iter().filter(|(id, _)| id.starts_with("Mn") || id.as_str()=="Pokecenter2F") {
         for (index, object) in room.objects.iter().enumerate() {
             let slot = index + 1;
             let bitmap = resolve_visible_object_sprite_asset_id(assets, &object.sprite, variables, icons);
@@ -56,7 +56,7 @@ pub(super) fn export(root: &AssetRoot, runtime: &CrystalRuntime, out: &Path) -> 
                 &mut cache, assets, &bitmap, look, palette, "day", &mut images,
             );
             let requested = match look {
-                Some(northstar_field::Look::Person { design, .. }) => Some(design.source),
+                Some(northstar_field::Look::Person { design, .. } | northstar_field::Look::LinkStaff(design)) => Some(design.source),
                 _ => None,
             };
             let design = requested.filter(|_| art.as_ref().is_some_and(|a| a.strides.is_some()));

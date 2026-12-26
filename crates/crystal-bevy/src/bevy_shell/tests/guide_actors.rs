@@ -214,6 +214,11 @@ impl Layer {
     ) -> Result<()> {
         let mut pending = vec![true; objects.len()];
         for (i, object) in objects.iter().enumerate() {
+            if crystal_assets::link_club::is_link_peer_proxy(&section.map,object) {
+                pending[i]=false;
+                self.missing.insert(format!("{}:object:{}",section.map,i+1),"connected-peer-only".into());
+            }
+
             self.sources.insert(
                 format!("{}:object:{}", section.map, i + 1),
                 json!({

@@ -130,6 +130,7 @@ impl Pose {
 
 pub(super) enum Player<'a> {
     Design(PlayerAppearance),
+    Peer(PlayerAppearance),
     DefaultOn(&'a str),
 }
 
@@ -145,6 +146,7 @@ pub(super) fn local(snapshot: &super::RuntimeShellSnapshot) -> Player<'_> {
 #[derive(Default)]
 pub(super) struct Cache {
     personal: Option<Frames>,
+    peer: Option<Frames>,
     leads: HashMap<(bool, Pose), Frames>,
 }
 
@@ -259,6 +261,11 @@ pub(super) fn art<'a>(
     images: &mut Assets<Image>,
 ) -> Option<Art<'a>> {
     let cached = match (player, Pose::for_sprite(sprite_id)) {
+        (Player::Peer(design), Some(pose)) => {
+            let cache=&mut tileset.player_art.peer;
+            if cache.as_ref().is_some_and(|c|c.design!=design || c.pose!=pose){*cache=None;}
+            cache.get_or_insert_with(||build(design,pose,images))
+        }
         (Player::Design(design), Some(pose)) => {
             let cache = &mut tileset.player_art.personal;
             if cache

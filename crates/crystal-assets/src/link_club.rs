@@ -372,3 +372,19 @@ mod tests {
         Ok(())
     }
 }
+/// The tagged placeholders are script actors, not actual trainers on a static
+/// map. Keep their object IDs, event flags, collision and callbacks intact;
+/// presentation is supplied by an authenticated active link peer only.
+pub fn is_link_peer_proxy(map: &str, actor: &crystal_core::map::ObjectEvent) -> bool {
+    matches!(
+        (map, actor.object_identifier.as_deref()),
+        (
+            "TradeCenter",
+            Some("TRADECENTER_CHRIS1" | "TRADECENTER_CHRIS2")
+        ) | ("Colosseum", Some("COLOSSEUM_CHRIS1" | "COLOSSEUM_CHRIS2"))
+            | (
+                "TimeCapsule",
+                Some("TIMECAPSULE_CHRIS1" | "TIMECAPSULE_CHRIS2")
+            )
+    )
+}
