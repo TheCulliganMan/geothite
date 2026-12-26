@@ -522,3 +522,45 @@ pub(super) fn export(
     )?;
     Ok(())
 }
+
+#[cfg(test)]
+mod winter_basin_guide_tests {
+    use super::*;
+    #[test]
+    #[ignore = "requires MN_BADGE_TRAILS_PACK"]
+    fn town_and_mixed_basin_habitats_match_native_water() -> Result<()> {
+        use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
+        use crystal_runtime::CrystalRuntime;
+        let path=std::path::PathBuf::from(std::env::var("MN_BADGE_TRAILS_PACK")?);
+        let root=AssetRoot::new(path.parent().context("pack dir")?);
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,read_loaded_verified_compiled_game_pack(&path)?)?;
+        let dates=[("green".to_owned(),GameDate::new(2026,7,1)),("snow".to_owned(),GameDate::new(2026,1,3))];
+        let names=BTreeMap::new();
+        let label=|value:&Value, layer:&str, (x,y):(usize,usize)| -> Result<String> {
+            let row=value[layer][y].as_str().context("native encoded habitat row")?;
+            let index=usize::from_str_radix(&row[x*2..x*2+2],16)?;
+            Ok(value["groups"][index]["label"].as_str().context("group label")?.to_owned())
+        };
+        for (name,hole,solid,flow) in [
+            ("MnBrainerd",(40,15),(50,10),None),
+            ("MnR09C00R00",(54,24),(55,28),Some((25,25))),
+            ("MnR09C01R00",(7,32),(2,30),Some((52,4))),
+            ("MnR14C00R00",(17,12),(9,9),Some((44,8))),
+        ] {
+            let value=room(runtime.data(),name,&dates,&names)?;
+            for tile in [hole,solid] { assert_eq!(label(&value,"rows",tile)?,"Water"); }
+            assert_eq!(label(&value,"snowRows",hole)?,"Ice fishing hole");
+            assert_eq!(label(&value,"snowRows",solid)?,"No wild encounter at this tile");
+            if let Some(tile)=flow {
+                assert_eq!(label(&value,"rows",tile)?,"Water");
+                assert_eq!(label(&value,"snowRows",tile)?,"Water");
+            }
+            eprintln!("{name}: real native Guide summer water, ice fishing hole, solid ice, retained creek/river");
+        }
+        let park=room(runtime.data(),"MnR04C00R00",&dates,&names)?;
+        for p in [(27,9),(27,23)] {
+            assert_eq!(label(&park,"snowRows",p)?,"No wild encounter at this tile");
+        }
+        Ok(())
+    }
+}
