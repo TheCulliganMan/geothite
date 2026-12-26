@@ -9,7 +9,8 @@ pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
         | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly"
-        | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00")
+        | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
+        | "MnR09C00R00" | "MnR09C01R00" | "MnR14C00R00")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
             "MnR15C0", "MnR18C0", "MnR19C0", "MnR20C0"]
             .iter().any(|prefix| map.starts_with(*prefix))
@@ -42,6 +43,24 @@ pub fn seasonal_raw(map: &str, raw: u8) -> bool {
     seasonal_water_map(map) && (raw == permissions::WATER ||
         (map == "MnR04C00R00" && raw == permissions::WATER_21) ||
         (formerly_frozen(map) && matches!(raw, permissions::ICE | permissions::ICE_2B)))
+}
+
+/// On a mixed watershed, only the separately authored and collision-audited
+/// standing basin freezes. Bounds are native 16px movement coordinates.
+pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
+    match map {
+        // Route 9 quarry excavation: one 284-water-cell lake spanning both
+        // native chunks; the separate creek and its bridges remain open.
+        "MnR09C00R00" => (48..=63).contains(&tile.x) && (24..=39).contains(&tile.y),
+        "MnR09C01R00" => (0..=7).contains(&tile.x) && (24..=39).contains(&tile.y),
+        // Route 14's 172-cell Survey Pond west of the young Mississippi.
+        "MnR14C00R00" => (4..=17).contains(&tile.x) && (6..=21).contains(&tile.y),
+        _ => seasonal_water_map(map),
+    }
+}
+
+pub fn seasonal_raw_at(map: &str, tile: TilePosition, raw: u8) -> bool {
+    seasonal_basin(map, tile) && seasonal_raw(map, raw)
 }
 
 pub fn ice_fisher(id: &str) -> bool { id.starts_with("MN_ICE_FISHER_") }
@@ -87,6 +106,9 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnR13C00R00" => &[(47,11)], // 364 water/ice
         "MnR13C00R01" => &[(42,8)], // 503 water/ice
         "MnR13C00R02" => &[(45,14)], // 80 water/ice
+        "MnR09C00R00" => &[(54,24),(55,39)],
+        "MnR09C01R00" => &[(7,32)],
+        "MnR14C00R00" => &[(17,12),(14,21)],
         "MnR15C00R00" => &[(25,2)], // 416 water/ice
         "MnR17C00R00" => &[(17,7)], // 172 water/ice
         "MnR17C00R01" => &[(19,4)], // 184 water/ice
@@ -123,7 +145,7 @@ pub fn phase_for(map: &str, snow: bool, surf_badge: bool, position_on_surface: b
 
 pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
     width: u16, height: u16, raw: u8) -> u8 {
-    if phase == Phase::Native || !seasonal_raw(map, raw) { return raw; }
+    if phase == Phase::Native || !seasonal_raw_at(map, tile, raw) { return raw; }
     if phase == Phase::Open {
         return if matches!(raw, permissions::WATER | permissions::WATER_21) { raw } else { permissions::WATER };
     }

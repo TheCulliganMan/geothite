@@ -760,6 +760,9 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
         ("MnEly", &[(11,10,12,10)][..]),
         ("MnFormerShores", &[(30,7,29,7)][..]),
         ("MnTallTaleTrail", &[(6,9,5,9)][..]),
+        ("MnR09C00R00", &[(54,24,54,23),(55,39,55,40)][..]),
+        ("MnR09C01R00", &[(7,32,8,32)][..]),
+        ("MnR14C00R00", &[(17,12,18,12),(14,21,14,22)][..]),
     ];
     for (map, holes) in sites {
         let module = &data.maps[map];
@@ -796,6 +799,7 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
                     assert!(!matches!(world.step_checked(direction,StepOptions::default())?,StepOutcome::Moved { .. }));
                     let another=(0..model.height as i16*2).flat_map(|y|(0..model.width as i16*2).map(move|x|TilePosition::new(x,y)))
                         .find(|p| wet(*p)==Some(permissions::WATER)
+                            && winter_water::seasonal_basin(map,*p)
                             && !winter_water::ice_hole(map,*p,model.width*2,model.height*2)).expect("standing lake ice");
                     assert_eq!(sample_collision(&world.map,&world.tileset,another).unwrap().permission,permissions::FLOOR);
                     // Brainerd's deliberately public launch is still accessible
@@ -820,6 +824,26 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
             }
             eprintln!("{map} hole ({x},{y}) fishing from ({lx},{ly}), clear WATER / winter ICE + hole");
         }
+    }
+    // Exact component counts on the installed mixed watersheds. The rest
+    // of each map remains WATER in January and summer, including the creek,
+    // young river and their native seams.
+    for (map,expected) in [("MnR09C00R00",212),("MnR09C01R00",72),("MnR14C00R00",172)] {
+        let module=&data.maps[map];
+        let model=crystal_core::world::map::OverworldMapData::from_attributes(map,&module.attributes,module.blocks.clone());
+        let tileset=data.tileset_collision(&module.attributes.tileset_name)?;
+        let mut basin=0; let mut flowing=0;
+        for y in 0..model.height as i16*2 { for x in 0..model.width as i16*2 {
+            let p=TilePosition::new(x,y);
+            let raw=sample_raw_collision(&model,&tileset,p).unwrap().permission;
+            if raw!=permissions::WATER { continue; }
+            if winter_water::seasonal_basin(map,p) { basin+=1; } else {
+                flowing+=1;
+                assert_eq!(winter_water::effective_permission(map,Phase::Frozen,p,model.width*2,model.height*2,raw),permissions::WATER);
+            }
+        }}
+        assert_eq!(basin,expected,"{map} exact standing-water footprint");
+        assert!(flowing>0,"{map} separately flowing water");
     }
     let park = "MnR04C00R00";
     let module=&data.maps[park];

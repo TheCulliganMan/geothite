@@ -69,7 +69,9 @@ impl Surface {
                     let seed = variation(x / 16, y / 16);
                     let pool = match cell.as_str() {
                         "FLOOR" if seed % 6 == 0 => environment == Some("TOWN") || seed % 18 == 0,
-                        "WATER" if !frozen && seed % 3 == 0 => false,
+                        "WATER" if seed % 3 == 0 && !(frozen &&
+                            crystal_core::northstar::winter_water::seasonal_basin(
+                                &map.map_name, crystal_core::world::map::TilePosition::new((x/16) as i16,(y/16) as i16))) => false,
                         _ => continue,
                     };
                     drops.push(Drop {
