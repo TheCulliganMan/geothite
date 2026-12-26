@@ -457,7 +457,14 @@ fn add_reading(
             .as_ref()
             .context("western blocks")?
             .clone(),
-        crate::encode_base64_bytes(&room.blocks),
+        crate::encode_base64_bytes(
+            &room
+                .blocks
+                .iter()
+                .copied()
+                .map(u8::try_from)
+                .collect::<std::result::Result<Vec<_>, _>>()?,
+        ),
     );
     data.maps.insert(id.into(), room);
     Ok(())
