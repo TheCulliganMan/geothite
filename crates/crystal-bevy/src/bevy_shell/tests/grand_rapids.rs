@@ -360,7 +360,22 @@ fn answer(c: &mut VisibleShellController, yes: bool) {
 fn grand_rapids_controller_requires_both_win_and_recovered_evidence() {
     for (win, recovered) in [(false, false), (true, false), (false, true)] {
         let (root, runtime, mut c) = fixture(win, recovered);
-        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 18));
+        enter(
+            &mut c,
+            &runtime,
+            frontage(&runtime, DEPOT),
+            DEPOT,
+            if runtime
+                .data()
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_N2_RAPIDS_ARRIVAL")
+            {
+                (12, 17)
+            } else {
+                (12, 18)
+            },
+        );
         walk(&mut c, &runtime, (11, 10));
         let before = c.shell.shell.session().state().clone();
         talk(&mut c, GameButton::Up);
@@ -384,6 +399,36 @@ fn grand_rapids_controller_requires_both_win_and_recovered_evidence() {
 #[ignore = "requires published external Grand Rapids story pack"]
 fn grand_rapids_controller_decline_continue_retry_acknowledgment_and_repeat() {
     let (root, runtime, mut c) = fixture(true, true);
+    if runtime
+        .data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_RAPIDS_ARRIVAL")
+    {
+        let before = c.snapshot().expect("pre-custody party");
+        let state = c.shell.shell.session().state();
+        let resources = (state.money, state.bag.clone(), state.badges.clone());
+        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 17));
+        super::northstar_ice_lair::page(&mut c, "MnN2NorthMnGrandRapidsSurveyDepotArrivalText");
+        assert!(!event(&c, CLEARED));
+        let at = position(&mut c);
+        press(&mut c, GameButton::Left);
+        assert_eq!(position(&mut c), at);
+        assert!(!event(&c, CLEARED));
+        finish(&mut c);
+        assert!(event(&c, CLEARED) && event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
+        assert_eq!(c.snapshot().expect("direct receipt").party, before.party);
+        let state = c.shell.shell.session().state();
+        assert_eq!(
+            (state.money, state.bag.clone(), state.badges.clone()),
+            resources
+        );
+        let mut c = continued(&mut c, &root, &runtime, "direct-cleared");
+        walk(&mut c, &runtime, (11, 10));
+        talk(&mut c, GameButton::Up);
+        assert!(finish(&mut c).contains("MnGrandRapidsDepotDoneText"));
+        return;
+    }
     enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 18));
     walk(&mut c, &runtime, (11, 10));
     let before = c.snapshot().expect("pre-handover");
@@ -429,7 +474,22 @@ fn grand_rapids_controller_decline_continue_retry_acknowledgment_and_repeat() {
     assert!(finish(&mut c).contains("MnGrandRapidsDepotDoneText"));
     for carpet in [(12, 19), (13, 19)] {
         exit(&mut c, &runtime, carpet, frontage(&runtime, DEPOT));
-        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 18));
+        enter(
+            &mut c,
+            &runtime,
+            frontage(&runtime, DEPOT),
+            DEPOT,
+            if runtime
+                .data()
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_N2_RAPIDS_ARRIVAL")
+            {
+                (12, 17)
+            } else {
+                (12, 18)
+            },
+        );
         walk(&mut c, &runtime, (11, 10));
         talk(&mut c, GameButton::Up);
         assert!(finish(&mut c).contains("MnGrandRapidsDepotDoneText"));
