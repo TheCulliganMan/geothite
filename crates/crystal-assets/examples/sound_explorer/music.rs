@@ -340,6 +340,9 @@ fn in_northstar(id: &str, on_map: bool, title: Option<&str>, section: Option<&st
 }
 
 pub(super) fn map_title(key: &str) -> String {
+    if let Some(name) = crystal_assets::organization_room_name(key) {
+        return name.to_owned();
+    }
     // Map constants sometimes abbreviate the city. Use the full map key for search.
     let mut name = key.strip_prefix("Mn").unwrap_or(key);
     if let Some((area, tile)) = name.rsplit_once('C')

@@ -329,7 +329,7 @@ Thirteen headless native captures match every source pixel. See the runbook.
 The [fair runbook](playable/state-fairgrounds.md) records the larger single-map
 48×36 `minnesota-state-fair-dense-v1.crystalpack`:75 outdoor NPCs,32 shops and39
 staffed counter positions. A sixteen-metatile food pavilion, red-roofed
-exhibitors' hall, wider fair buildings and4-H/craft pavilions fill the grounds.
+exhibitors' hall, wider fair buildings and Sprout Guild/craft pavilions fill the grounds.
 The user explicitly requested raising the object limit; expanded maps support
 255 byte-indexed NPC records/live slots and saves. Original maps retain their
 source allocation behavior. No district split or painted vendor art is used.

@@ -7,8 +7,8 @@ interactions connect the furniture to the residents' existing stories.
 
 | Room | Place and activity |
 | --- | --- |
-| Boat Club 1F | One crew briefing table and an open rowing practice floor; numbered oars and Sulo's partner-first practice board. |
-| Boat Club 2F | A complete long sail-cover worktable, cloth cupboards and the apprentice's crooked cover kept by the winter sewing circle. |
+| Keelwing Rowing Club 1F | One crew briefing table and an open rowing practice floor; numbered oars and Sulo's partner-first practice board. |
+| Keelwing Rowing Club 2F | A complete long sail-cover worktable, cloth cupboards and the apprentice's crooked cover kept by the winter sewing circle. |
 | Sailor Club 1F | A shared mess table with the host seated beside new crew; a crew book that records what each person taught someone. |
 | Sailor Club 2F | A quiet letter table, stored correspondence and spare Lake Superior postcards. |
 | Lookout Lodge 1F | A central gathering table and a trail cupboard, with clear lanes to the upstairs weather witnesses. |

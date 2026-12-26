@@ -27,7 +27,7 @@ The 117 new rooms include upper floors; they are not 117 street doors. The 20
 optional trainers do not award regional badges. All 29 new marts use separate
 native inventory definitions and ordinary priced purchases.
 
-Minneapolis' Grain Exchange gives FLOWER MAIL for its Print Shop. Delivery
+Minneapolis' Millstone Exchange gives FLOWER MAIL for its Print Shop. Delivery
 consumes one mail and awards three SUPER POTIONS once. Three separately read
 museum plaques unlock a MAGNET. St Paul's fair quiz awards SILVERPOWDER; its
 three archive records award a MAGNET and three river markers award MYSTIC WATER.

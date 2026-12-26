@@ -1568,8 +1568,8 @@ const TRIPS: &[Trip] = &[
         clues: [
             "OFFER TO CARRY MAIL",
             "FROM THE MINNEAPOLIS",
-            "GRAIN EXCHANGE TO THE",
-            "PRINT SHOP.",
+            "MILLSTONE EXCHANGE",
+            "TO THE PRINT SHOP.",
         ],
     },
     Trip {

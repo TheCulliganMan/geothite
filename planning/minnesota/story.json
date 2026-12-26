@@ -2583,11 +2583,11 @@
       "MN_DL_INTERIOR_BOAT_APPRENTICEVisit0Text": ["8ca39b38bc05eebe00328a4c9ca5aa4ef6c1dd5da36bc5f1802db09ad900d73b", [["The patch held!"], ["The builder let", "me steer us home."], ["BIRCHIT sat on", "the patch."]]]
     },
     "MnDuluthBoatClub1F": {
-      "MN_DULUTH_X_BOATCLUB_F1_HOSTText": ["80181a49520c58fe51b3a6f484d65e9e34b5e7b8c50780451cfebe8d49c8a252", [["Ask SULO for a", "practice bout."], ["One more cast,", "he says."], ["JOTLET's keeping", "count. Thirty!"]]],
+      "MN_DULUTH_X_BOATCLUB_F1_HOSTText": ["80181a49520c58fe51b3a6f484d65e9e34b5e7b8c50780451cfebe8d49c8a252", [["Welcome to the", "KEELWING CLUB!"], ["Ask SULO for a", "practice bout."], ["One more cast,", "he says."], ["JOTLET's keeping", "count. Thirty!"]]],
       "MN_DULUTH_X_BOATCLUB_F1_HOSTVisit0Text": ["5d2e70e86b926525c87e691c05c6cb42f5f3e73d4e6461ece09177ecd1b781d1", [["SULO ate his", "lunch hot today!"], ["JOTLET stuck a", "note on his rod."], ["EAT."]]]
     },
     "MnDuluthBoatClub2F": {
-      "MN_DULUTH_X_BOATCLUB_F2_HOSTText": ["5a45d07cdab5c01e80f3a9c60f3901e2402046aecc6e8f3241b3ad4cb207dece", [["Tap the barometer.", "LOOBIT dives."], ["Skipper calls it", "luck."], ["Then he taps it."]]],
+      "MN_DULUTH_X_BOATCLUB_F2_HOSTText": ["5a45d07cdab5c01e80f3a9c60f3901e2402046aecc6e8f3241b3ad4cb207dece", [["Our Keelwing crew", "keeps lucky oars."], ["Tap the barometer.", "LOOBIT dives."], ["Skipper calls it", "luck."], ["Then he taps it."]]],
       "MN_DL_INTERIOR_SAIL_MENDERInteriorText": ["81b592d2792de8df1e831e9f8130b8d21a5828da168379f4fc5a9d6e0e0b05b0", [["Crooked seam on", "OPE's cover?"], ["The kid sewed it.", "It's staying."], ["PATCHEBEE, leave", "that alone!"]]]
     },
     "MnDuluthCargoOffice": {
@@ -3206,8 +3206,8 @@
         ["The co-op west of", "here gave us the"],
         ["paper. The PRINT", "SHOP did the rest."],
         ["ICE OUT!"],
-        ["Need a street map?", "GRAIN EXCHANGE is"],
-        ["east of here."]
+        ["Need a street map?", "MILLSTONE EXCHANGE"],
+        ["is east of here."]
       ],
       "MN_MP_NORTH_LOOP_VENDORVisit0Text": [
         ["The new map says", "Door Two. I've got"],
@@ -14674,8 +14674,8 @@
           ["stalk. He's waving", "it like a flag."]
         ],
         "MnFairCareQuestionText": [
-          ["Our 4-H quiz! Win", "a BERRY"],
-          ["for your partner."],
+          ["The Sprout Guild", "care quiz! Win"],
+          ["a BERRY", "for your partner."],
           ["The judge calls", "your number, but"],
           ["your partner sits.", "Do you stop and"],
           ["check on them?"]
@@ -14716,12 +14716,12 @@
           ["still better."]
         ],
         "MnFairFourHGuideText": [
-          ["Our 4-H judge saw", "us sitting on that"],
-          ["bench. I said we", "were resting our"],
-          ["partners. She said", "it counted, too."]
+          ["Our Sprout Guild", "judge saw us on"],
+          ["that bench. I said", "we were resting"],
+          ["our partners. She", "said it counted."]
         ],
         "MnFairFourHGuideVisit0Text": [
-          ["We saved a spot", "for the 4-H judge"],
+          ["We saved a spot", "for our judge"],
           ["on the bench. She", "let us take turns"],
           ["asking how SHE was", "doing."]
         ],
@@ -15818,7 +15818,8 @@
           ["A QUICK CLAW might", "let you go first!"]
         ],
         "MnFairBerryProject": [
-          ["I grew these for", "my 4-H project!"]
+          ["I grew these for", "my Sprout Guild"],
+          ["garden project!"]
         ],
         "MnFairWoodworker": [
           ["CHARCOAL boosts", "FIRE moves!"]
@@ -28690,7 +28691,7 @@
         ],
         "MN_MP_GRAINEXCHANGE_SIGNText": [
           [
-            "GRAIN EXCHANGE"
+            "MILLSTONE EXCHANGE"
           ]
         ],
         "MN_MP_TOOLWORKSHOP_SIGNText": [
@@ -38337,7 +38338,7 @@
         "MnFairCareHostText": [
           [
             "We're the",
-            "4-H crew."
+            "Sprout Guild."
           ],
           [
             "That pause before",
@@ -38442,8 +38443,8 @@
             "with your team?"
           ],
           [
-            "The 4-H judge says",
-            "it counts too."
+            "Our guild judge",
+            "says it counts."
           ]
         ],
         "MnFairFourHMemberText": [
@@ -43191,8 +43192,8 @@
             "Four's place?"
           ],
           [
-            "Ask at the",
-            "GRAIN EXCHANGE."
+            "Ask at MILLSTONE",
+            "EXCHANGE."
           ],
           [
             "It's across the",
@@ -87532,7 +87533,7 @@
           {
             "when": "EVENT_MN_FAIR_CARE_PRIZE",
             "say": [
-              ["The 4-H judge sat", "on the bench"],
+              ["Our guild judge", "sat on the bench"],
               ["with us today."],
               ["Gave everybody", "a turn to ask her"],
               ["how she was doing."]
@@ -94637,8 +94638,8 @@
         ["Take ROUTE 4 east."]
       ],
       "MN_MP_NORTH_LOOP_VENDORText": [
-        ["Co-op to the west.", "Maps to the east"],
-        ["at GRAIN EXCHANGE."],
+        ["Co-op to the west.", "Maps just east"],
+        ["at MILLSTONE", "EXCHANGE."],
         ["With all these", "maps, how do I"],
         ["still get lost?"]
       ],
@@ -96284,7 +96285,7 @@
       ],
       "MnFairCareQuestionText": [
         ["A BERRY for a", "good answer on"],
-        ["our 4-H quiz!"],
+        ["our Sprout Guild", "care quiz!"],
         ["The judge calls", "your number."],
         ["Your partner sits", "down in the ring."],
         ["Do you stop to", "check on them?"]

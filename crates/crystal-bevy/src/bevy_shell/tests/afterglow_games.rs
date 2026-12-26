@@ -216,6 +216,44 @@ fn basin_festival_restores_midway_at_actual_attractions() -> Result<()> {
         &root,
         read_loaded_verified_compiled_game_pack(&path)?,
     )?;
+    // These audited labels once named a real-world youth organization. The
+    // names change across all native and Guide-facing text, never their IDs.
+    for (map, label, expected) in [
+        ("MnStateFairgrounds", "MnFairCareQuestionText", "Sprout Guild"),
+        ("MnStateFairgrounds", "MnFairFourHGuideText", "Sprout Guild"),
+        ("MnStateFairgrounds", "MnFairFourHGuideVisit0Text", "our judge"),
+        ("MnStateFairgrounds", "MnFairBerryProjectWelcomeText", "Sprout Guild"),
+        ("MnStateFairgrounds", "MnFairMazeGuest033Text", "Sprout Guild"),
+        ("MnMinneapolis", "MN_MP_GRAINEXCHANGE_SIGNText", "MILLSTONE EXCHANGE"),
+        ("MnMinneapolis", "MN_MP_NORTH_LOOP_VENDORText", "MILLSTONE EXCHANGE"),
+        ("MnMinneapolisPrintShop", "MnMPExpansionPrintTakeMissingText", "MILLSTONE"),
+        ("MnDuluthBoatClub1F", "MN_DULUTH_X_BOATCLUB_F1_HOSTText", "KEELWING CLUB"),
+        ("MnDuluthBoatClub2F", "MN_DULUTH_X_BOATCLUB_F2_HOSTText", "Keelwing crew"),
+    ] {
+        let body = runtime
+            .data()
+            .script_text_body_for_map(map, label)?;
+        let words = body
+            .commands
+            .iter()
+            .flat_map(|part| part.args.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+            .join(" ");
+        assert!(words.contains(expected), "{label}: {words}");
+    }
+    for room in runtime.data().maps.values() {
+        for (label, body) in &room.script_text_bodies {
+            for arg in body.commands.iter().flat_map(|command| &command.args) {
+                let lower = arg.to_ascii_lowercase();
+                assert!(
+                    !lower.split(|c: char| !c.is_ascii_alphanumeric() && c != '-').any(|word| word == "4-h")
+                        && !lower.contains("lions club") && !lower.contains("grain exchange"),
+                    "{} / {label}: {arg}",
+                    room.id
+                );
+            }
+        }
+    }
     let fair = &runtime.data().maps["MnStateFairgrounds"];
     assert_eq!((fair.attributes.width, fair.attributes.height), (48, 36));
     assert!(

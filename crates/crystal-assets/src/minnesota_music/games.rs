@@ -405,7 +405,7 @@ pub static GRANDSTAND: Game = Game::new(
     ],
 );
 
-/// Hand in the Air • 4-H Quiz Pavilion · St. Paul.
+/// Hand in the Air • Sprout Guild Quiz Pavilion · St. Paul.
 pub static PAVILION: Game = Game::new(
     "MUSIC_MN_PAVILION",
     include_str!("pavilion.score"),
@@ -414,7 +414,7 @@ pub static PAVILION: Game = Game::new(
     Recording::new("e09fac55", 70_882, 1_346_757),
     [
         "Hand in the Air",
-        "4-H Quiz Pavilion · St. Paul",
+        "Sprout Guild Quiz Pavilion · St. Paul",
         "Two high C sharps leave a beat for hands to go up. When the Eurobeat chorus hits A major the crowd fills that gap.",
     ],
 );

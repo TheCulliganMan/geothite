@@ -5658,7 +5658,7 @@
       ],
       "signs": [],
       "status": "SOURCE ONLY; new room and activities require native lowering/controller verification",
-      "purpose": "Point boat club floor 1"
+      "purpose": "Keelwing Rowing Club floor 1"
     },
     {
       "id": "MnDuluthBoatClub2F",
@@ -5732,7 +5732,7 @@
       ],
       "signs": [],
       "status": "SOURCE ONLY; new room and activities require native lowering/controller verification",
-      "purpose": "Point boat club floor 2"
+      "purpose": "Keelwing Rowing Club floor 2"
     },
     {
       "id": "MnDuluthFisherCottage",
@@ -8402,7 +8402,7 @@
       },
       {
         "id": "BoatClub",
-        "name": "Point boat club",
+        "name": "Keelwing Rowing Club",
         "origin_metatile": [
           52,
           39

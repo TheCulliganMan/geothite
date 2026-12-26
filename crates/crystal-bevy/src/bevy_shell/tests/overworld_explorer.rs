@@ -372,7 +372,10 @@ fn extend_world(manifest: &mut Value, runtime: &CrystalRuntime) -> Result<()> {
             "MnR17CaveB1F" => "Granite Den B1 · Survey",
             "MnR17CaveB2F" => "Granite Den B2 · Frost Vault",
             "MnR20CaveB1F" => "Rainy Cleft B1 · Ice Lens",
-            _ => &title,
+            _ => match crystal_assets::organization_room_name(&name) {
+                Some(alias) => alias,
+                None => title.as_str(),
+            },
         };
         entries.push(json!({"id":id,"generatedRoom":true,"name":title,"group":"Interiors and other rooms",
             "width":width,"height":height,"landmarks":[],"exits":[],
