@@ -1,4 +1,4 @@
-import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups } from './guide.js';
+import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups, createGuideImageLoader, mapPreviewPeriod } from './guide.js';
 import { loadAtlas, displayAtlas } from './atlas.js';
 import { loadWorldAudit } from './world-audit.js';
 import { createHabitats } from './habitats.js';
@@ -51,8 +51,11 @@ let guide, worldAudit, selection, people = true;
 const trail = [];
 let atlas, drawAtlas, labels = true;
 let weather = "green", weatherAvailable = false, habitats, habitat;
+let capture, viewRequest = 0;
 const layer = byId('actor-layer');
 const targets = byId('targets');
+const terrainLoader = createGuideImageLoader(art);
+const actorLoader = createGuideImageLoader(layer);
 
 function link(id, view = false) {
   const params = new URLSearchParams({ map: id });
@@ -96,7 +99,7 @@ function updateLinks() {
 }
 
 function imagePeriod(view) {
-  return (weather==='snow'||view?.permanentWinter) && view?.['snow-'+period]?.file ? 'snow-'+period : period;
+  return mapPreviewPeriod(view, period, weather);
 }
 
 function terrainFile(view) {
@@ -122,33 +125,74 @@ function showHabitat(hx,hy,focus=false) {
   saveView();
 }
 
-function showImage() {
+function mapMessage(text, actions = []) {
+  message.replaceChildren(element('span', '', text));
+  if (actions.length) {
+    const controls = element('span', 'map-recovery');
+    for (const [name, action] of actions) {
+      const button = element('button','',name);
+      button.type = 'button';
+      button.onclick = action;
+      controls.append(button);
+    }
+    message.append(controls);
+  }
+  message.hidden = false;
+  scene.hidden = true;
+}
+
+function refreshGuide() {
+  // Reload only the Guide iframe. The outer shell may own a running game;
+  // refreshing it would discard the player's session.
+  const url = new URL(location.href);
+  url.searchParams.set('guideRefresh', Date.now());
+  location.replace(url.href);
+}
+
+async function recoverChangedRelease(token, view, file) {
+  // Old tabs can retain a manifest across an atomic server release. If a
+  // hash-addressed file no longer exists, query fresh metadata once and
+  // refresh the embedded Guide (not the game) only when its release changed.
+  if (new URLSearchParams(location.search).has('guideRefresh')) return;
+  try {
+    const url = new URL(guideAsset('manifest.json'), location.href);
+    url.searchParams.set('guideRefresh', Date.now());
+    const response = await fetch(url,{cache:'no-store'});
+    if (!response.ok) return;
+    const data = await response.json();
+    if (token !== viewRequest || map !== view || !scene.hidden || message.hidden) return;
+    const entry = data.maps?.find(m => m.id === view.id);
+    if (!entry || !data.capture) return;
+    const next = entry[mapPreviewPeriod(entry,period,weather)]?.file;
+    if (next && (guideAsset(next) !== file || data.capture.source !== capture.source ||
+        data.capture.hostedVersion !== capture.hostedVersion || data.capture.packSha256 !== capture.packSha256))
+      refreshGuide();
+  } catch {
+    // A persistently offline browser still has the explicit recovery buttons.
+  }
+}
+
+function showImage(force = false) {
   const file = terrainFile(map);
+  const name = map.name, view = map, token = ++viewRequest;
   byId('day').setAttribute('aria-pressed', period === 'day');
   byId('night').setAttribute('aria-pressed', period === 'night');
   byId('download').href = file;
-  if (art.getAttribute('src') === file && art.complete && art.naturalWidth) {
-    art.onload();
-    return;
-  }
-  message.textContent = 'Loading ' + map.name + '…';
-  message.hidden = false;
-  scene.hidden = true;
-  art.alt = map.name + (map.snowPreview ? ' · '+weather+' cover' : '') + ' · full ' + period + ' map, north up';
-  art.src = file;
+  art.alt = name + (map.snowPreview ? ' · '+weather+' cover' : '') + ' · full ' + period + ' map, north up';
+  terrainLoader.show({file,width:map.width*tile,height:map.height*tile,force,
+    onLoading: () => mapMessage('Loading ' + name + '…'),
+    onRetry: () => mapMessage('Refreshing ' + name + ' map…'),
+    onReady: () => {scene.hidden = false;message.hidden = true;},
+    onFailure: reason => {
+      mapMessage(reason === 'dimensions'
+        ? name + ' map does not match this release.' : name + ' map could not be loaded.', [
+          ['Retry map', () => {showImage(true);displayActors(true);}],
+          ['Reload guide', refreshGuide],
+        ]);
+      recoverChangedRelease(token,view,file);
+    },
+  });
 }
-
-art.onload = () => {
-  if (!map || map === atlas || art.currentSrc !== new URL(terrainFile(map),location.href).href) return;
-  if (art.naturalWidth !== map.width * tile || art.naturalHeight !== map.height * tile) {
-    scene.hidden=true;message.hidden=false;
-    message.textContent = 'Map asset does not match this release. Reload the guide to refresh it.';
-    return;
-  }
-  scene.hidden = false;
-  message.hidden = true;
-};
-art.onerror = () => { if (!map || map === atlas || art.getAttribute('src')!==terrainFile(map)) return; scene.hidden=true;message.hidden=false;message.textContent = 'Map image unavailable. Choose another map or time.'; };
 
 function draw() {
   const w = stage.clientWidth, h = stage.clientHeight;
@@ -271,47 +315,44 @@ function point(place, index, tiles = []) {
   pins.append(pin);
 }
 
-function displayActors() {
+function displayActors(force = false) {
   layer.hidden = true;
   targets.replaceChildren();
   byId('actors').setAttribute('aria-pressed',people);
   const snapshot = map.actors?.[imagePeriod(map)];
   if (!people || !snapshot?.file) {
+    actorLoader.cancel();
     layer.removeAttribute('src');
     return;
   }
   const view = map;
-  layer.onload = () => {
-    if (map !== view || !people || map.actors?.[imagePeriod(map)] !== snapshot) return;
-    if (layer.currentSrc !== new URL(guideAsset(snapshot.file),location.href).href) return;
-    if (layer.naturalWidth !== map.width * tile || layer.naturalHeight !== map.height * tile) {
-      byId('audit-summary').textContent = 'Sprite layer dimensions do not match this map.';
-      return;
-    }
-    layer.hidden = false;
-    targets.replaceChildren();
-    for (const actor of snapshot.sprites) {
-      const [left,top,width,height] = actor.bounds;
-      const hit = element('button','pin actor');
-      hit.dataset.actor = actor.id;
-      hit.title = worldAudit?.label(actor.id) || actor.id;
-      hit.setAttribute('aria-label',hit.title);
-      hit.tabIndex = -1;
-      hit.classList.toggle('selected',actor.id === selection);
-      Object.assign(hit.style,{
-        left: left / (map.width * tile) * 100 + '%', top: top / (map.height * tile) * 100 + '%',
-        width: width / (map.width * tile) * 100 + '%', height: height / (map.height * tile) * 100 + '%',
-      });
-      hit.onclick = () => changeAudit(map.id,actor.id);
-      targets.append(hit);
-    }
-  };
-  layer.onerror = () => {
-    if (people && map === view && map.actors?.[imagePeriod(map)] === snapshot)
-      byId('audit-summary').textContent = 'Sprite layer unavailable. People are still listed below.';
-  };
-  if (layer.getAttribute('src') === guideAsset(snapshot.file) && layer.complete && layer.naturalWidth) layer.onload();
-  else layer.src = guideAsset(snapshot.file);
+  actorLoader.show({file:guideAsset(snapshot.file),width:map.width*tile,height:map.height*tile,force,
+    onReady: () => {
+      if (map !== view || !people || map.actors?.[imagePeriod(map)] !== snapshot) return;
+      if (byId('audit-summary').textContent.startsWith('Sprite layer ')) byId('audit-summary').textContent = '';
+      layer.hidden = false;
+      targets.replaceChildren();
+      for (const actor of snapshot.sprites) {
+        const [left,top,width,height] = actor.bounds;
+        const hit = element('button','pin actor');
+        hit.dataset.actor = actor.id;
+        hit.title = worldAudit?.label(actor.id) || actor.id;
+        hit.setAttribute('aria-label',hit.title);
+        hit.tabIndex = -1;
+        hit.classList.toggle('selected',actor.id === selection);
+        Object.assign(hit.style,{
+          left: left / (map.width * tile) * 100 + '%', top: top / (map.height * tile) * 100 + '%',
+          width: width / (map.width * tile) * 100 + '%', height: height / (map.height * tile) * 100 + '%',
+        });
+        hit.onclick = () => changeAudit(map.id,actor.id);
+        targets.append(hit);
+      }
+    },
+    onFailure: () => {
+      if (people && map === view && map.actors?.[imagePeriod(map)] === snapshot)
+        byId('audit-summary').textContent = 'Sprite layer unavailable. People are still listed below.';
+    },
+  });
 }
 
 function returnExit(previous) {
@@ -365,6 +406,7 @@ function openView() {
   if (overview) labels = params.get('pins') !== 'off';
   else markers = params.get('pins') !== 'off';
   document.body.classList.toggle('overview-mode',overview);
+  drawAtlas?.dispose?.();
   byId('atlas').replaceChildren();
   byId('regions').hidden = byId('labels').hidden = !overview;
   byId('labels').setAttribute('aria-pressed',labels);
@@ -415,10 +457,6 @@ function openView() {
   x = fitting ? map.width / 2 : Number(params.get('x'));
   y = fitting ? map.height / 2 : Number(params.get('y'));
   selectPlace(Number(params.get('place')));
-  if (!overview && fitting && Math.min(stage.clientWidth/map.width,stage.clientHeight/map.height) < 14) {
-    fitting = false;
-    zoom = 1;
-  }
   if (post && post.x != null && !params.has('z')) {
     fitting = false;
     zoom = 2;
@@ -436,6 +474,7 @@ function openView() {
   }
   document.querySelector('aside').scrollTop = 0;
   if (overview) {
+    terrainLoader.cancel();
     scene.hidden = false;
     message.hidden = true;
     for (const id of ['day','night']) byId(id).setAttribute('aria-pressed',id===period);
@@ -604,7 +643,7 @@ function controls() {
   }, { passive: false });
   let start, dragged;
   stage.onpointerdown = event => {
-    if (event.button !== 0 || touches.size === 2) return;
+    if (event.button !== 0 || touches.size === 2 || event.target.closest('#message')) return;
     const pos = local(event);
     if (!touches.size) start = pos;
     dragged = touches.size > 0;
@@ -625,14 +664,14 @@ function controls() {
     touches.delete(event.pointerId);
   };
   stage.addEventListener('click', event => {
-    if (dragged && event.detail) {
+    if (dragged && event.detail && !event.target.closest('#message')) {
       event.preventDefault();
       event.stopPropagation();
     }
   }, true);
   stage.addEventListener('click', event=>{
     if (event.defaultPrevented || map===atlas || scene.hidden || !weatherAvailable ||
-        event.target.closest('.pin,.atlas-cell') || !event.detail) return;
+        event.target.closest('.pin,.atlas-cell,#message') || !event.detail) return;
     const box=scene.getBoundingClientRect();
     const hx=Math.floor((event.clientX-box.left)/box.width*map.width);
     const hy=Math.floor((event.clientY-box.top)/box.height*map.height);
@@ -751,9 +790,10 @@ function setupDirectory() {
 }
 
 async function init() {
-  const response = await fetch(guideAsset('manifest.json'));
+  const response = await fetch(guideAsset('manifest.json'),{cache:'no-cache'});
   if (!response.ok) throw new Error('Missing manifest');
   const data = await response.json();
+  capture = data.capture;
   maps = labelMaps(data.maps);
   for (const room of maps.filter(m => m.generatedRoom)) {
     room.name = room.name.replace(/^R0?(\d+) /, 'Route $1 · ').replace(/([a-z])(\d+F)\b/, '$1 $2');
@@ -798,9 +838,5 @@ async function init() {
 
 if (embedded || window.parent !== window) init().catch(error => {
   console.error('Guide startup failed', error);
-  message.textContent = 'Maps unavailable. ';
-  const retry = document.createElement('button');
-  retry.textContent = 'Retry';
-  retry.onclick = () => location.reload();
-  message.append(retry);
+  mapMessage('Maps unavailable.', [['Reload guide', refreshGuide]]);
 });

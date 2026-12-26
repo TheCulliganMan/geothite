@@ -1,6 +1,12 @@
 // The staged module URL carries the same revision as its data and art.
 const revision = new URL(import.meta.url).search;
 export const guideAsset = file => file + revision;
+// Main view and zoomed world atlas must use the same seasonal artwork.
+export function mapPreviewPeriod(view, period, weather) {
+  return (weather === 'snow' || view?.permanentWinter) && view?.['snow-' + period]?.file
+    ? 'snow-' + period : period;
+}
+
 
 // Shared with the static guide builder. The exporter supplies teams and levels.
 export function labelMaps(maps) {
@@ -268,5 +274,80 @@ export function trainerGuide(index, element) {
       return posts.get(room + ':' + actor.script) ?? posts.get(room + ':' + actor.label);
     },
     byId: id => index.posts.find(p => p.id === id),
+  };
+}
+// One image request owns the load, dimension check and retry for the current
+// Guide view. Cached, obsolete and slow image events cannot reveal another
+// map's pixels. Retry once with a fresh URL before offering recovery controls.
+export function createGuideImageLoader(image, {
+  base = globalThis.location?.href, wait = 18000, now = Date.now,
+  setTimer = setTimeout, clearTimer = clearTimeout,
+} = {}) {
+  let request, timer, serial = 0, good;
+  const absolute = file => new URL(file, base).href;
+  const source = () => image.currentSrc || image.src;
+  const matches = url => source() === absolute(url) && image.src === absolute(url);
+  const valid = state => image.complete && image.naturalWidth === state.width && image.naturalHeight === state.height;
+  const stop = () => {
+    clearTimer(timer);
+    image.onload = image.onerror = null;
+  };
+  const cancel = () => {
+    stop();
+    request = undefined;
+  };
+  function fail(state, reason) {
+    if (request !== state || state.done) return;
+    stop();
+    if (!state.retried) {
+      state.retried = true;
+      state.onRetry?.();
+      if (request === state && !state.done) attempt(state, true);
+    } else {
+      state.done = true;
+      state.onFailure?.(reason);
+    }
+  }
+  function attempt(state, fresh) {
+    const url = fresh ? state.file + (state.file.includes('?') ? '&' : '?') + 'guideRetry=' + now() + '-' + ++serial : state.file;
+    state.url = url;
+    const accept = () => {
+      if (request !== state || state.done || state.url !== url || !matches(url) || !image.complete) return;
+      if (!valid(state)) return fail(state, 'dimensions');
+      stop();
+      state.done = true;
+      good = {file: state.file, url, width: state.width, height: state.height};
+      state.onReady?.();
+    };
+    image.onload = accept;
+    image.onerror = () => {
+      // A late event for a superseded src should not start a retry. An
+      // unsuccessful network load can have an empty currentSrc.
+      if (request === state && !state.done && state.url === url &&
+          image.src === absolute(url) && image.complete && !image.naturalWidth)
+        fail(state, 'unavailable');
+    };
+    timer = setTimer(() => {if (state.url === url) fail(state, 'timeout');}, wait);
+    if (image.src !== absolute(url)) image.src = url;
+    else if (image.complete) image.naturalWidth ? accept() : fail(state, 'unavailable');
+  }
+  return {
+    show({file, width, height, force = false, onLoading, onRetry, onReady, onFailure}) {
+      const callbacks = {onLoading, onRetry, onReady, onFailure};
+      if (!force && request && !request.done && request.file === file && request.width === width && request.height === height) {
+        Object.assign(request, callbacks);
+        (request.retried ? onRetry : onLoading)?.();
+        return;
+      }
+      cancel();
+      if (!force && good?.file === file && good.width === width && good.height === height && matches(good.url) && valid({width,height})) {
+        onReady?.();
+        return;
+      }
+      const state = request = {file, width, height, ...callbacks, retried: false, done: false};
+      onLoading?.();
+      attempt(state, force);
+    },
+    cancel,
   };
 }

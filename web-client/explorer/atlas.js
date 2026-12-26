@@ -1,4 +1,4 @@
-import { guideAsset } from './guide.js';
+import { guideAsset, mapPreviewPeriod, createGuideImageLoader } from './guide.js';
 
 const get = id => document.getElementById(id);
 
@@ -8,7 +8,7 @@ export async function loadAtlas(capture) {
   const data = await response.json();
   if (data.release?.source !== capture.source || data.release.packSha256 !== capture.packSha256 ||
       data.release.contentSha256 !== capture.contentSha256) throw Error('Atlas release mismatch');
-  return {...data, addressed:capture.terrainAddressing==='sha256', exits:[], landmarks:[]};
+  return {...data, tilePixels:capture.tilePixels, addressed:capture.terrainAddressing==='sha256', exits:[], landmarks:[]};
 }
 
 export function displayAtlas(data, maps, period, weather, focus) {
@@ -123,13 +123,15 @@ export function displayAtlas(data, maps, period, weather, focus) {
   for (const item of nodes.values()) item.width=Math.ceil(font.measureText(item.label.textContent).width)+14;
   let last;
   audit.ontoggle=kind.onchange=input.oninput=()=>{filter();if (last) paint(...last);};
+  paint.dispose = () => { for (const node of nodes.values()) node.loader?.cancel(); };
   return paint;
   function paint(unit,x,y,w,h,labels) {
     last=[unit,x,y,w,h,labels];
     const used=[];
     const left=Math.round(x*unit-w/2), top=Math.round(y*unit-h/2);
     for (const p of byPriority) {
-      const {a,label,width}=nodes.get(p.id);
+      const node=nodes.get(p.id);
+      const {a,label,width}=node;
       const l=Math.round(p.x*unit), t=Math.round(p.y*unit);
       const pw=Math.round((p.x+p.width)*unit)-l, ph=Math.round((p.y+p.height)*unit)-t;
       const cx=l+pw/2-left, cy=t+ph/2-top;
@@ -142,10 +144,22 @@ export function displayAtlas(data, maps, period, weather, focus) {
           img.draggable=false;
           img.alt='';
           img.decoding='async';
-          img.src=guideAsset(views.get(p.id)[period].file);
+          // Keep the correctly colored atlas sheet visible while the detailed
+          // image loads. Never replace it with a bad or opposite-season tile.
+          const view=views.get(p.id);
+          img.hidden=true;
           a.prepend(img);
+          node.loader=createGuideImageLoader(img);
+          node.loader.show({
+            file:guideAsset(view[mapPreviewPeriod(view,period,weather)].file),
+            width:view.width*data.tilePixels,height:view.height*data.tilePixels,
+            onReady:()=>{img.hidden=false;},
+          });
         }
-      } else image?.remove();
+      } else if (image) {
+        node.loader?.cancel();
+        image.remove();
+      }
       if (!visible) continue;
       Object.assign(a.style,{left:l+'px',top:t+'px',width:pw+'px',height:ph+'px'});
       label.hidden=true;
