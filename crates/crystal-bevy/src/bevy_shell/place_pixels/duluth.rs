@@ -84,6 +84,7 @@ pub(super) fn paint(
     row: i32,
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
+    snow: bool,
 ) {
     let map = source.map;
     if !map
@@ -94,20 +95,40 @@ pub(super) fn paint(
     {
         return;
     }
-    let palette = [
+    // This final native background layer is painted after the seasonal
+    // field ink. Its two outdoor stone courses need their own snow material,
+    // otherwise the warm sandstone covers the already snowy walking surface.
+    let palette = if snow {
         [
-            [156, 114, 97],
-            [203, 159, 127],
-            [227, 190, 158],
-            [252, 225, 196],
-        ],
+            [
+                [103, 126, 148],
+                [161, 183, 201],
+                [212, 226, 236],
+                [242, 248, 251],
+            ],
+            [
+                [84, 106, 130],
+                [136, 161, 181],
+                [195, 211, 224],
+                [230, 242, 248],
+            ],
+        ]
+    } else {
         [
-            [102, 101, 120],
-            [148, 151, 161],
-            [182, 183, 183],
-            [227, 217, 203],
-        ],
-    ]
+            [
+                [156, 114, 97],
+                [203, 159, 127],
+                [227, 190, 158],
+                [252, 225, 196],
+            ],
+            [
+                [102, 101, 120],
+                [148, 151, 161],
+                [182, 183, 183],
+                [227, 217, 203],
+            ],
+        ]
+    }
     .map(|p| p.map(|c| pigment(c, &source.art_key.time_of_day)));
     if map
         .events
