@@ -21,3 +21,11 @@ dynamic blocks, and dimensions are verified at materialization. Day/night views
 use the same runtime overlay, not edited website screenshots. Artwork is
 original native project-style pixel art. Native QA includes actual 2602 saved
 inventory/object memory and movement into the conservatory.
+ 
+The final concentrated pass adds individually illustrated furniture grouping
+on true occupied cells at Winona Net and Quilt houses, Rochester Tea House,
+Brainerd Grower Home, Duluth Fisher Cottage and Saint Paul Summit Press House.
+The conservatory uses exact old native trim pixels with original 2-bit
+quadrant palette values, integrated side walls/roof, a wider seed-potting
+counter, distinct work seat and lower seedling storage. Existing native
+bookshelf collision and interactions are preserved under cabinet art.
