@@ -105,7 +105,7 @@ fn plank(column: usize, row: usize, tile: &mut BattleTransitionTile) {
 
 /// Draw one daylight glyph only when the source still matches the crossing.
 /// The caller selects the farm map and applies the current clock lighting.
-pub(super) fn draw(x: i32, y: i32, block: u16, glyph: u8, tile: &mut BattleTransitionTile) -> bool {
+pub(super) fn draw(x: i32, y: i32, block: u16, glyph: u8, tile: &mut BattleTransitionTile, snow: bool) -> bool {
     if !(56..=71).contains(&x) {
         return false;
     }
@@ -125,8 +125,24 @@ pub(super) fn draw(x: i32, y: i32, block: u16, glyph: u8, tile: &mut BattleTrans
     }
     if (46..=53).contains(&y) {
         plank(column, y as usize, tile);
+        if snow {
+            tile.palette = [[242, 249, 252], [213, 220, 224], [175, 177, 183], [114, 120, 136]];
+        }
     } else {
         rail(column, y as usize, tile);
+        if snow {
+            // On the rear rail, ink zero can be OPEN WATER. Keep that
+            // gap exact. Snow sits on the timber and its brace, never on
+            // the animated drain or the transparent front mask.
+            if y != 44 || column.is_multiple_of(5) {
+                tile.palette[0] = [238, 247, 251];
+            } else if !(5..=10).contains(&column) {
+                tile.palette[0] = [236, 247, 254];
+            }
+            tile.palette[1] = [219, 227, 231];
+            tile.palette[2] = [154, 149, 148];
+            tile.palette[3] = [96, 98, 120];
+        }
     }
     true
 }
@@ -154,7 +170,7 @@ mod tests {
             (59, 52, 0x77, 0x55),
         ] {
             let mut tile = source();
-            assert!(!draw(x, y, block, glyph, &mut tile), "at {x}, {y}");
+            assert!(!draw(x, y, block, glyph, &mut tile, false), "at {x}, {y}");
             assert_eq!(tile.indices, source().indices);
             assert_eq!(tile.palette, source().palette);
         }
@@ -167,7 +183,7 @@ mod tests {
                 let mut tile = source();
                 tile.priority_from_row = Some(first);
                 let original = tile.indices;
-                assert!(draw(x, y, 0x77, glyph, &mut tile));
+                assert!(draw(x, y, 0x77, glyph, &mut tile, false));
                 assert_eq!(tile.priority_from_row, Some(first));
                 for (i, &ink) in original.iter().enumerate().skip(usize::from(first) * 8) {
                     assert_eq!(tile.indices[i] == 0, ink == 0, "{x}, {y} pixel {i}");

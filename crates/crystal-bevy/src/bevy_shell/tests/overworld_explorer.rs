@@ -262,6 +262,80 @@ pub(super) fn league_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Pat
     review_views(root, runtime, dir, &["ely", "room-mnleaguelobby"])
 }
 
+/// Audit every winter-capable outdoor view through the native runtime,
+/// in green and snow at day and night, before approving the seasonal art.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_SNOW_QUALITY_DIR"]
+fn winter_quality_native_review() -> Result<()> {
+    let out = PathBuf::from(env::var("NORTHSTAR_SNOW_QUALITY_DIR")?);
+    let (root, runtime) = badge_trails::load();
+    const VIEWS: &[&str] = &[
+        "st-paul",
+        "route-1",
+        "route-2",
+        "route-3",
+        "route-4",
+        "route-5",
+        "route-6",
+        "route-7",
+        "route-8",
+        "route-9",
+        "route-10",
+        "route-11",
+        "route-12",
+        "route-13",
+        "route-14",
+        "route-15",
+        "route-16",
+        "route-17",
+        "route-18",
+        "route-19",
+        "route-20",
+        "bemidji",
+        "bemidji-layered-fen",
+        "bemidji-northwoods",
+        "bemidji-tall-tale-trail",
+        "boundary-preserve",
+        "boundary-waters",
+        "brainerd",
+        "detroit-lakes",
+        "detroit-lakes-approach",
+        "devils-kettle",
+        "duluth",
+        "ely",
+        "ely-shore-pass",
+        "fairgrounds",
+        "former-shores",
+        "grand-marais",
+        "grand-rapids",
+        "international-falls",
+        "lake-itasca",
+        "leech-lake",
+        "lower-woods",
+        "mankato",
+        "marais-cedar-approach",
+        "mille-lacs",
+        "minneapolis",
+        "mississippi-confluence",
+        "moorhead",
+        "prairie-field-margin",
+        "preserve-pine-entry",
+        "rainy-river-icefields",
+        "rochester",
+        "st-cloud",
+        "staples-rail-junction",
+        "upstream-woods",
+        "winona",
+        "winona-river-mouth",
+        "room-mnstillrootgrove",
+    ];
+    if let Ok(views) = env::var("NORTHSTAR_SNOW_QUALITY_VIEWS") {
+        review_views(&root, &runtime, &out, &views.split(',').collect::<Vec<_>>())
+    } else {
+        review_views(&root, &runtime, &out, VIEWS)
+    }
+}
+
 /// Render selected views and their actual links, without creating release artifacts.
 pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path, slugs: &[&str]) -> Result<()> {
     let out = dir.join("guide");

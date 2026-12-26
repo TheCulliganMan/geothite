@@ -333,8 +333,12 @@ fn verge_ink(x: i32, y: i32, distance: f32) -> u8 {
     }
 }
 
-fn verge_palette(time: &str) -> [[u8; 3]; 12] {
-    let day = [
+fn verge_palette(time: &str, snow: bool) -> [[u8; 3]; 12] {
+    let day = if snow { [
+        [80, 97, 113], [134, 155, 174], [196, 216, 230], [221, 235, 247],
+        [185, 208, 225], [112, 142, 164], [211, 230, 242], [111, 145, 165],
+        [174, 198, 209], [229, 242, 250], [244, 250, 254], [172, 164, 144],
+    ] } else { [
         [49, 53, 63],
         [95, 104, 113],
         [150, 152, 146],
@@ -347,7 +351,7 @@ fn verge_palette(time: &str) -> [[u8; 3]; 12] {
         [150, 211, 63],
         [180, 235, 88],
         [252, 217, 95],
-    ];
+    ] };
     day.map(|[r, g, b]: [u8; 3]| match time {
         "nite" => [r / 3 + 8, g / 2 + 3, b / 2 + 42],
         "morn" => [r.saturating_add(16), g - 8, b + 5],
@@ -508,10 +512,10 @@ impl Window {
         }
     }
 
-    pub(super) fn paint(&self, data: &mut [u8], tiles: &mut [BattleTransitionTile], time: &str) {
+    pub(super) fn paint(&self, data: &mut [u8], tiles: &mut [BattleTransitionTile], time: &str, snow: bool) {
         let palette = Self::palette(time);
         let width = CLASSIC_SCROLL_TILES_X as usize;
-        let verge = verge_palette(time);
+        let verge = verge_palette(time, snow);
         for &(slot, drawing) in &self.cleared {
             let (col, row) = (slot % width, slot / width);
             for (i, &ink) in drawing.iter().enumerate() {
@@ -602,7 +606,7 @@ mod tests {
             let mut data = [31, 92, 60, 255].repeat(len);
             Window::at(map, x, y)
                 .expect("route in view")
-                .paint(&mut data, &mut [], time);
+                .paint(&mut data, &mut [], time, false);
             data
         };
         let border = render("MnDetroitLakes", 86, 0, "day");
@@ -677,7 +681,7 @@ mod tests {
         for time in ["day", "morn", "nite"] {
             let mut base = [31, 92, 60, 255].repeat(len);
             let mut priority = vec![0; len * 4];
-            window.paint(&mut base, &mut [], time);
+            window.paint(&mut base, &mut [], time, false);
             window.paint_overhead(&mut priority, time);
             let mut rail = None;
             let mut open = 0;
@@ -815,7 +819,7 @@ mod tests {
                     assert!(cleared, "whole crown at {gx},{gy}");
                 }
             }
-            window.paint(&mut data, &mut [], time);
+            window.paint(&mut data, &mut [], time, false);
             let mut patch = Vec::new();
             for row in top * 8..top * 8 + 64 {
                 let start = (row * width + left) * 8 * 4;

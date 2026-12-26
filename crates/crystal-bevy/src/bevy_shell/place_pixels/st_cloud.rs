@@ -26,6 +26,7 @@ pub(super) fn paint(
     row: i32,
     data: &mut [u8],
     tiles: &mut [BattleTransitionTile],
+    snow: bool,
 ) {
     let map = source.map;
     if !map
@@ -46,12 +47,11 @@ pub(super) fn paint(
         );
         street && matches!(map.blocks.get((y * width + x) as usize), Some(1 | 0x45))
     };
-    let palette = [
-        [146, 111, 113],
-        [198, 174, 169],
-        [225, 207, 193],
-        [248, 228, 205],
-    ]
+    let palette = if snow {
+        [[115, 142, 170], [174, 193, 211], [211, 226, 237], [240, 249, 253]]
+    } else {
+        [[146, 111, 113], [198, 174, 169], [225, 207, 193], [248, 228, 205]]
+    }
     .map(|ink| pigment(ink, &source.art_key.time_of_day));
     for sy in row.max(0)..(row + source.height).min(ROWS as i32) {
         for sx in col.max(0)..(col + source.width).min(COLUMNS as i32) {
@@ -95,6 +95,8 @@ pub(super) fn paint(
                 };
                 *color = if (bx, by) == (6, 16) {
                     palette[wind_rose(x % 32, y % 32).unwrap_or(ink)]
+                } else if snow && edge < 1 + (x.div_euclid(7) + y.div_euclid(5)).rem_euclid(3) {
+                    palette[3]
                 } else {
                     palette[ink]
                 };
