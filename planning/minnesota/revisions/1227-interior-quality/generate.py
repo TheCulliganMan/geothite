@@ -331,72 +331,244 @@ VISITORS={
 'MnStPaulSouthLandingInn':('SPRITE_GENTLEMAN',['My boat leaves','in the morning.']),
 }
 WIDE={'books_long','goods','records','pantry','meeting','cafeteria','draft','class','micro','work','kitchen','bar','boat','map','trophy','art','piano','engine','bench'}
-def build(geometry):
+# Preserve good recent interiors rather than padding room count. The direction
+# and depth of each addition follow its own use and existing entrance topology.
+# Format: horizontal/vertical, metatiles added, room-specific furniture layout.
+# A horizontal layout's x positions are relative to the former east wall;
+# vertical layout y positions are relative to the former south wall.
+LAYOUT={
+ 'MnDuluthBoatClub1F':('east',5,[(0,1,'boat'),(3,1,'chart'),(1,3,'gear'),(3,3,'gear')]),
+ 'MnDuluthBoatClub2F':('south',4,[(1,0,'trophy'),(5,0,'model'),(3,2,'draft')]),
+ 'MnDuluthSailorClub1F':('east',5,[(0,1,'bar'),(3,1,'couch'),(1,3,'cafeteria'),(3,3,'seat')]),
+ 'MnDuluthSailorClub2F':('south',4,[(1,0,'map'),(5,0,'chart'),(3,2,'draft')]),
+ 'MnDuluthUnionHall1F':('east',5,[(0,1,'desk'),(2,1,'records'),(1,3,'meeting'),(3,3,'couch')]),
+ 'MnDuluthUnionHall2F':('south',4,[(1,0,'records'),(5,0,'book'),(3,2,'meeting')]),
+ 'MnDuluthReadingHall1F':('east',5,[(0,1,'books_long'),(3,1,'desk'),(0,3,'book'),(2,3,'book'),(3,3,'book')]),
+ 'MnDuluthReadingHall2F':('south',4,[(1,0,'records'),(5,0,'book'),(3,2,'draft'),(1,2,'couch')]),
+ 'MnDuluthHillsideHostel1F':('east',4,[(0,1,'checkout'),(2,1,'couch'),(1,3,'desk'),(2,3,'couch')]),
+ 'MnDuluthHillsideHostel2F':('south',4,[(1,0,'bunk'),(3,0,'bunk'),(5,0,'locker'),(1,2,'bunk'),(5,2,'bunk')]),
+ 'MnDuluthLookoutLodge2F':('south',4,[(1,0,'map'),(5,0,'desk'),(2,2,'couch'),(4,2,'couch')]),
+ 'MnDuluthCommunityKitchen':('east',5,[(0,1,'kitchen'),(2,1,'pantry'),(0,3,'cafeteria'),(2,3,'cafeteria')]),
+ 'MnDuluthHistoryHouse':('east',4,[(0,1,'boat'),(2,1,'model'),(1,2,'trophy')]),
+ 'MnDuluthMaritimeCoop1F':('east',4,[(0,1,'goods'),(2,1,'checkout'),(1,3,'gear'),(2,3,'gear')]),
+ 'MnDuluthMaritimeCoop2F':('south',4,[(1,0,'locker'),(3,0,'work'),(5,2,'gear'),(1,2,'gear')]),
+ 'MnDuluthWeatherStudy1F':('east',4,[(0,1,'chart'),(1,1,'micro'),(1,3,'draft')]),
+ 'MnDuluthWeatherStudy2F':('south',4,[(1,0,'engine'),(5,0,'locker'),(3,2,'work')]),
+ 'MnDuluthBoatBuilder':('east',5,[(0,1,'boat'),(2,1,'gear'),(1,3,'work')]),
+ 'MnDuluthOreWarehouse2F':('south',4,[(1,0,'gear'),(3,0,'work'),(5,2,'locker'),(1,2,'gear')]),
+ 'MnMinneapolisPatternStudio':('east',4,[(0,1,'loom'),(2,1,'cubby'),(1,3,'draft')]),
+ 'MnMinneapolisArtsStudio':('east',4,[(0,1,'art'),(2,1,'cubby'),(1,3,'draft')]),
+ 'MnMinneapolisMusicRoom':('east',4,[(0,1,'piano'),(2,1,'records'),(0,3,'bench'),(1,5,'couch')]),
+ 'MnMinneapolisFieldClub':('east',4,[(0,1,'map'),(2,1,'gear'),(1,2,'class')]),
+ 'MnMinneapolisToolWorkshop':('east',4,[(0,1,'work'),(2,1,'gear'),(1,3,'locker')]),
+ 'MnMinneapolisRiverInn':('east',3,[(0,1,'couch'),(1,1,'desk'),(0,3,'couch'),(1,3,'seat')]),
+ 'MnMinneapolisCommunityKitchen':('east',4,[(0,1,'kitchen'),(2,1,'pantry_small'),(1,3,'cafeteria')]),
+ 'MnMankatoPrairieLab':('east',4,[(0,1,'micro'),(2,1,'chart'),(1,3,'draft')]),
+ 'MnMankatoCampusHall':('east',4,[(0,1,'chart'),(1,1,'book'),(1,3,'class'),(0,3,'seat')]),
+ 'MnMankatoPress':('east',4,[(0,1,'records'),(2,1,'desk'),(1,3,'work')]),
+ 'MnMankatoBakery':('east',4,[(0,1,'kitchen'),(2,1,'pantry'),(1,3,'cafeteria')]),
+ 'MnStPaulCommunityHall':('east',4,[(0,1,'desk'),(1,1,'records'),(1,3,'meeting'),(0,3,'seat')]),
+ 'MnStPaulWestsideCommunity':('east',4,[(0,1,'book'),(1,1,'trophy'),(1,3,'meeting')]),
+ 'MnStPaulSummitExhibitionClub':('east',4,[(0,1,'art'),(2,1,'model'),(1,3,'trophy')]),
+ 'MnStPaulEastWorkshop':('east',4,[(0,1,'gear'),(1,1,'locker'),(1,3,'work')]),
+ 'MnStPaulSouthLandingInn':('east',4,[(0,1,'checkout'),(2,1,'desk'),(1,3,'couch'),(2,3,'couch')]),
+ 'MnStCloudCampusLibrary':('east',4,[(0,1,'books_long'),(2,1,'desk'),(1,2,'book')]),
+ 'MnRochesterFossilLab':('east',4,[(0,1,'fossil'),(1,1,'micro'),(2,2,'chart')]),
+}
+# Original Northstar-native bed artwork and a proper geological work display.
+NATIVE['bunk']=('shorePilot',[['mplsHeadboardLeft','mplsHeadboardRight'],['mplsQuiltLeft','mplsQuiltRight']])
+NATIVE['loom']=('lakeQuilt',[['shoreLoomA','shoreLoomB','shoreLoomC','shoreLoomD'],['shoreLoomE','shoreLoomF','shoreLoomG','shoreLoomH']])
+NATIVE['pantry_small']=('capitalOak',[['capitalJarsL','capitalJarsR'],['capitalDrawersL','capitalDrawersR']])
+WIDE.add('loom')
+NATIVE['fossil']=('shoreSlate',[['workFossilA','workFossilB'],['workFossilC','workFossilD']])
+# The old renderer supplies all original architectural trim and floor details
+# through copy addresses. The fallback art is only for raw stock cells which
+# have no authored native Cell. It follows the room materials instead of using
+# the same office frame for every extension.
+
+def build(geometry, old_world=None):
  plans=[]
- for mid,spec in SPECS.items():
-  if mid not in geometry:print('missing',mid);continue
-  p=geometry[mid];ow,h=p['width'],p['height'];old=p['blocks'];bank=p['bank'];pal,kind,top,midf,tail,title,*words=spec
-  if p['scriptBlocks'] or p['connections'] or h<4: print('skip scripts/size',mid,ow,h);continue
-  coll=p['collision'];wall=next((int(k,16) for k,v in coll.items() if v==['WALL']*4 ),None);floor=next((int(k,16) for k,v in coll.items() if v==['FLOOR']*4 ),None)
-  if None in (wall,floor):print('skip no wall/floor',mid);continue
+ for mid,(axis,extra,fixtures) in LAYOUT.items():
+  p=geometry[mid];ow,oh=p['width'],p['height'];old=p['blocks'];bank=p['bank'];pal,kind,_,_,_,title,*words=SPECS[mid]
+  assert not p['scriptBlocks'] and not p['connections'],mid
+  coll=p['collision'];wall=next(int(k,16) for k,v in coll.items() if v==['WALL']*4);floor=next(int(k,16) for k,v in coll.items() if v==['FLOOR']*4)
   def oldc(x,y):return coll[f'{old[y//2*ow+x//2]:02x}'][y%2*2+x%2]
-  # Keep warp/actor and readable addresses exactly. The selected gate faces an old FLOOR aisle.
-  fixed={(a['x'],a['y']) for a in p['objects']+p['warps']+p['bg']+p['coords']}; reading={(a['x'],a['y']) for a in p['bg']}
-  options=[]
-  for y in range(1,h-1):
-   if all((oldc(x,j)=='FLOOR' or (oldc(x,j)=='WALL' and (x,j) not in fixed)) for x in [ow*2-2,ow*2-1] for j in [2*y,2*y+1]) and any(oldc(ow*2-3,j)=='FLOOR' and (ow*2-3,j) not in fixed for j in [2*y,2*y+1]):options.append(y)
-  if not options:print('skip no safe portal',mid,ow,h);continue
-  portal=min(options,key=lambda y:abs(y-h/2));portals=[portal]+([min((y for y in options if abs(y-portal)==1),default=portal)] if h>=6 else []);portals=sorted(set(portals));extra=6 if h<6 else (7 if top in ['books_long','kitchen','boat','map','art','records'] else 6);nw=ow+extra;cols=nw*2;rows=h*2
-  blocks=[wall]*(nw*h);draw=[None]*(cols*rows)
-  def paint(x,y,tile):draw[y*cols+x]=tile+'|'+pal
-  def f(x,y):return 'qi_'+kind+str((x+y*2)%4)
+  fixed={(a['x'],a['y']) for a in p['objects']+p['warps']+p['bg']+p['coords']}
+  if axis=='south' and any(a['y']>=oh*2-2 for a in p['warps']):raise ValueError((mid,'south would enclose an existing exit'))
+  east=axis.startswith('east');drop=axis=='east_drop'
+  nw,nh=(ow+extra,oh+(2 if drop else 0)) if east else (ow,oh+extra);cols=nw*2;rows=nh*2
+  blocks=[wall]*(nw*nh);draw=[None]*(cols*rows)
   def block(x,y,b):blocks[y*nw+x]=b
-  for y in range(h):blocks[y*nw:y*nw+ow]=old[y*ow:(y+1)*ow]
-  for y in range(rows):
-   for x in range(ow*2):
-    c=oldc(x,y)
-    # New architectural palette, compatible with existing furniture, doors
-    # and the collision-defined service approaches. Never cover a sign/actor
-    # that stands in a special non-floor cell.
-    if c=='FLOOR' and (x,y) not in reading:paint(x,y,f(x,y))
-  # Old side-wall becomes a threshold, retaining adjacent fixtures.
-  for gate in portals:
-   block(ow-1,gate,floor)
-   for y in range(gate*2,gate*2+2):
-    for x in range(ow*2-2,ow*2):paint(x,y,f(x,y))
-  # New wing shell and two vertical walking aisles, with a coherent rear elevation.
-  for y in range(h):
-   for bx in range(ow,nw):
-    interior=(y>0 and y<h-1 and bx<nw-1)
-    block(bx,y,floor if interior else wall)
-    for dy in range(2):
-     for dx in range(2):
-      x,y0=2*bx+dx,2*y+dy
-      if interior:paint(x,y0,f(x,y0))
-      elif y==0:paint(x,y0,('qi_vent' if pal=='qiWorks' else ('qi_fluted' if pal in ['qiCivic','qiStudy'] else ('qi_sconce' if pal=='qiTheater' else 'qi_window'))) if y0==1 and bx not in [ow,nw-1] else ('qi_shadow' if y0==0 else 'qi_top'))
-      elif y==h-1:paint(x,y0,'qi_front' if y0==rows-2 else 'qi_shadow')
-      else:paint(x,y0,'qi_right' if x==cols-2 else 'qi_shadow')
-  # A sign on the solid rear wall gives each program a recognizable identity.
-  label=PROGRAM[top]
-  if 'BoatClub' in mid:label='KEELWING'
-  if 'Hostel2F' in mid:label='BUNKS'
-  for i,t in enumerate(plaque(label)):paint(ow*2+2+i,1,t)
-  # Keep full circulation along the west wing edge and the south of every display.
-  # Choose variant layouts by actual room use. Each solid 32px/64px fixture is
-  # aligned to exact metatiles; every fixture has its own physical approach.
-  used=set();fixture=[]
-  def connected():
-   cells={(x,y) for x in range(ow*2,nw*2) for y in range(2,h*2-2) if blocks[y//2*nw+x//2]==floor}
-   seed=(ow*2,portal*2); seen={seed}; queue=[seed]
+  for y in range(oh):blocks[y*nw:y*nw+ow]=old[y*ow:(y+1)*ow]
+  # Infer actual repeated bare floors from old 16px game art. This makes the
+  # width expansion an architectural continuation, including woven floors and
+  # handmade timber, instead of repainting over artistic decor.
+  image=None
+  if old_world:
+   old_image=next(Path(old_world).glob('room-'+mid.lower()+'-day-*.png'),None)
+   if old_image:image=Image.open(old_image).convert('RGBA')
+  fs=[]
+  for parity in [0,1]:
+   candidates=[(x,y) for y in range(2,oh*2-1) for x in range(1,ow*2-1) if oldc(x,y)=='FLOOR' and (x,y) not in fixed and (x+y)%2==parity]
+   assert candidates,mid
+   if image:
+    masks={}
+    for x,y in candidates:masks.setdefault(image.crop((x*16,y*16,x*16+16,y*16+16)).tobytes(),[]).append((x,y))
+    fs.append(max(masks.values(),key=len)[0])
+   else:fs.append(candidates[len(candidates)//2])
+  # Compact cutaways have no universal side-wall palette. Use their actual
+  # native floor pixel pattern, tapering into a thin dark wood/stone trim.
+  # Quantize each 8px quadrant to native four-colour art; no foreign RGBA.
+  edge=None
+  if image and not mid.startswith('MnDuluth'):
+   name='qiEdge'+mid
+   base=image.crop((fs[0][0]*16,fs[0][1]*16,fs[0][0]*16+16,fs[0][1]*16+16)).convert('RGB')
+   colors0=base.getcolors(256);main=max(colors0,key=lambda p:p[0])[1]
+   shade=tuple(max(0,int(v*.60)) for v in main)
+   deep=tuple(max(0,int(v*.34)) for v in main)
+   bg=image.getpixel((image.width-1,image.height-1))[:3]
+   if sum(bg)>160:bg=(32,30,42)
+   for yy in range(16):
+    for xx in range(8,16):
+     if xx<=9:base.putpixel((xx,yy),shade if xx==9 else main)
+     elif xx==10:base.putpixel((xx,yy),tuple(min(255,int(v*1.10)) for v in main))
+     elif xx<13:base.putpixel((xx,yy),shade)
+     elif xx==13:base.putpixel((xx,yy),deep)
+     else:base.putpixel((xx,yy),bg)
+   # RGB555 groups: each quadrant gets a distinct 4-colour palette, then the
+   # remainder of the standard eight palettes repeats the matching backdrop.
+   out=Image.new('L',(16,16),0);pals=[]
+   for q in range(4):
+    qx,qy=q%2*8,q//2*8;crop=base.crop((qx,qy,qx+8,qy+8))
+    qimg=crop.quantize(colors=4,method=Image.Quantize.MEDIANCUT)
+    qpal=qimg.getpalette()[:12];pals.append([round(i*31/255) for i in qpal])
+    out.paste(Image.frombytes('L',(8,8),qimg.tobytes()),(qx,qy))
+   bgrgb=[round(v*31/255) for v in bg];pals.extend([bgrgb*4]*4)
+   PALETTES[name]=pals
+   tile('edge_'+mid,out,'0123');blank=Image.new('L',(16,16),0);tile('edge_blank_'+mid,blank,'4444')
+   edge=('qi_edge_'+mid+'|'+name,'qi_edge_blank_'+mid+'|'+name)
+  def paint(x,y,tile):draw[y*cols+x]=tile if '|' in tile else tile+'|'+pal
+  def copy(x,y,ox,oy,fallback):paint(x,y,f'@{ox},{oy}|{fallback}|{pal}')
+  def ground(x,y):
+   # Labs, workshops and kitchen stations use a functional material only in
+   # their own work zone. Adjacent dining/lounge space keeps the original
+   # warm floor. Other rooms carry the old floor pattern seamlessly.
+   if pal in ('qiWorks','qiKitchen','qiSchool') and ((x>=ow*2) if east else (y>=oh*2)):
+    # The transition itself continues the old floor; work cells deeper inside
+    # get washable ceramic or workshop tile. No old rug/art is overwritten.
+    if (east and x>=ow*2+2) or (axis=='south' and y>=oh*2+2):
+     paint(x,y,'qi_'+kind+str((x+y*2)%4));return
+   ox,oy=fs[(x+y)%2];copy(x,y,ox,oy,'qi_'+kind+str((x+y*2)%4))
+  def safe_old_block(bx,by):
+   return all((oldc(2*bx+dx,2*by+dy)=='FLOOR' or (oldc(2*bx+dx,2*by+dy)=='WALL' and (2*bx+dx,2*by+dy) not in fixed)) for dx,dy in [(0,0),(1,0),(0,1),(1,1)])
+  # Recognize the cutaway's original southern trim, distinguishing the full
+  # framed public halls from compact open-edge interior sheets.
+  solid_bottom=sum(oldc(x,oh*2-1)=='WALL' for x in range(ow*2))>=ow
+  bottom_candidates=[x for x in range(2,ow*2-2) if all(oldc(x,y)=='WALL' and (x,y) not in fixed for y in [oh*2-2,oh*2-1])]
+  if not bottom_candidates:bottom_candidates=[0]
+  bsample=bottom_candidates[0]
+  # Complete old exterior wall columns/rows become floor wherever safe to
+  # remove. The outer trim is redrawn at the true new perimeter, so no black
+  # floating divider or mismatched double frame remains in the center.
+  opens=[]
+  if east:
+   for by in range(1,oh-(1 if solid_bottom else 0)):
+    bx=ow-1
+    if not safe_old_block(bx,by):continue
+    block(bx,by,floor);opens.append((bx,by))
+    for dx in range(2):
+     for dy in range(2):ground(bx*2+dx,by*2+dy)
+   # Restore the old corner trim at the expanded seam; copy from the genuine
+   # interior span rather than the end cap. Copy only unchanged solid cells.
+   for yy in (0,1):
+    for xx in (ow*2-2,ow*2-1):
+     if oldc(xx,yy)=='WALL' and (xx,yy) not in fixed:
+      copy(xx,yy,2+(xx%2),yy,'qi_top' if yy else 'qi_shadow')
+   if solid_bottom:
+    for yy in (oh*2-2,oh*2-1):
+     for xx in (ow*2-2,ow*2-1):
+      if oldc(xx,yy)=='WALL' and (xx,yy) not in fixed:
+       copy(xx,yy,bsample+(xx%2),yy,'qi_front' if yy%2==0 else 'qi_shadow')
+   if drop:
+    for y in range(oh*2,nh*2):
+     for x in range(ow*2):paint(x,y,'qi_shadow')
+   for by in range(nh):
+    for bx in range(ow,nw):
+     interior=by>0 and (by<nh-1 or not (solid_bottom or drop)) and bx<nw-1
+     block(bx,by,floor if interior else wall)
+     for dy in range(2):
+      for dx in range(2):
+       x,y=2*bx+dx,2*by+dy
+       if interior:ground(x,y)
+       elif bx==nw-1:
+        # Retain the established Duluth timber cutaway, but do not transplant
+        # compact rooms' side shelves, lamps or empty floor as fake wall art.
+        if mid.startswith('MnDuluth'):
+         copy(x,y,ow*2-2+dx,min(y,oh*2-3) if drop and y>=oh*2 else y,'qi_right' if dx==0 else 'qi_shadow')
+        else:
+         if by==nh-1 and solid_bottom:copy(x,y,ow*2-2+dx,y,'qi_shadow')
+         elif by==0 and dx==0:copy(x,y,2+(x%2),y,'qi_top')
+         else:paint(x,y,edge[dx] if edge else ('qi_right' if dx==0 else 'qi_shadow'))
+       elif by==0:
+        # Extend the original cornice/panorama architecture in the same y
+        # rows. For a fully detailed compact wall use the native upper band.
+        ox=2+((x-ow*2)%max(2,ow*2-4));copy(x,y,ox,y,'qi_top' if y else 'qi_shadow')
+       elif by==nh-1:copy(x,y,bsample+((x-ow*2)%2 if bsample+1<ow*2 else 0),oh*2-2+dy,'qi_front' if dy==0 else 'qi_shadow')
+   # A single custom Keelwing sign identifies the fictional rowing society;
+   # other rooms use visible working furniture, not cloned generic banners.
+   if 'BoatClub' in mid:
+    for i,t in enumerate(plaque('KEELWING')):paint(ow*2+i,1,t)
+  else:
+   # Upper floors have only original north stairs. Extending south makes
+   # private hostel rooms, archives and work stations distinct layouts while
+   # leaving every stair landing and old coordinate untouched.
+   for bx in range(1,ow-1):
+    by=oh-1
+    if not safe_old_block(bx,by):continue
+    block(bx,by,floor);opens.append((bx,by))
+    for dx in range(2):
+     for dy in range(2):ground(bx*2+dx,by*2+dy)
+   # Continue vertical wall trim through the old foot instead of retaining
+   # horizontal corner moulding halfway down the newly opened room.
+   for yy in (oh*2-2,oh*2-1):
+    for xx in (0,1,ow*2-2,ow*2-1):
+     if oldc(xx,yy)=='WALL' and (xx,yy) not in fixed:
+      copy(xx,yy,xx,2+(yy%2),'qi_left' if xx<2 else 'qi_right')
+   for by in range(oh,nh):
+    for bx in range(nw):
+     interior=0<bx<nw-1 and by<nh-1
+     block(bx,by,floor if interior else wall)
+     for dy in range(2):
+      for dx in range(2):
+       x,y=2*bx+dx,2*by+dy
+       if interior:ground(x,y)
+       elif by==nh-1:copy(x,y, x,oh*2-2+dy,'qi_front')
+       else:copy(x,y,x, min(oh*2-3,2+dy),'qi_left' if bx==0 else 'qi_right')
+  assert opens,(mid,'no safe opening')
+  def native_collision(x,y):return coll[f'{blocks[y//2*nw+x//2]:02x}'][y%2*2+x%2]
+  def neighbor(t):a,b=t;return [(a+1,b),(a-1,b),(a,b+1),(a,b-1)]
+  def extension(x,y):return x>=ow*2 or y>=oh*2
+  def connected(occupied=()):
+   inside={(x,y) for x in range(cols) for y in range(rows) if native_collision(x,y)=='FLOOR'}-set(occupied)
+   seed={t for bx,by in opens for t in [(bx*2,by*2),(bx*2+1,by*2),(bx*2,by*2+1),(bx*2+1,by*2+1)] if t in inside}
+   seen=set(seed);queue=list(seed)
    while queue:
-    x,y=queue.pop()
-    for n in [(x+1,y),(x-1,y),(x,y+1),(x,y-1)]:
-     if n in cells and n not in seen:seen.add(n);queue.append(n)
-   return seen==cells
+    for a in neighbor(queue.pop()):
+     if a in inside and a not in seen:seen.add(a);queue.append(a)
+   # Need a walkable approach in the previous room, not just an isolated
+   # collection of new cells connected among themselves.
+   return any(not extension(x,y) and x<ow*2-2 and y<oh*2-2 for x,y in seen) and all(t in seen for t in inside if extension(*t))
+  assert connected(),(mid,'isolated wing')
+  used=set();placed=[]
   def furnish(bx,by,which):
    span=2 if which in WIDE else 1
-   if not (ow+1<=bx and bx+span<=nw-1 and 1<=by<h-1 and by+1<h-1):return False
-   if any((x,by) in used or (x,by+1) in used or (x,by-1) in used for x in range(bx,bx+span)):return False
+   if not (0<=bx and bx+span<=nw and 0<by<nh-1):return False
+   if east and bx<ow or axis=='south' and by<oh:return False
+   if any(blocks[by*nw+x]!=floor for x in range(bx,bx+span)):return False
+   if any((x,by) in used or (x,by-1) in used or (x,by+1) in used for x in range(bx,bx+span)):return False
+   # Every exhibit/reception fixture has at least one accessible south tile;
+   # no art of a solid counter is layered across a walkable avatar position.
+   if not any(native_collision(x,by*2+2)=='FLOOR' for x in range(bx*2,(bx+span)*2)):return False
    for n in range(span):block(bx+n,by,wall)
    if not connected():
     for n in range(span):block(bx+n,by,floor)
@@ -405,94 +577,61 @@ def build(geometry):
    for dx in range(span*2):
     for dy in range(2):
      if which in NATIVE:
-      native_pal,arr=NATIVE[which];draw[(by*2+dy)*cols+bx*2+dx]=arr[dy][dx]+'|'+native_pal
+      native_pal,arr=NATIVE[which];paint(bx*2+dx,by*2+dy,arr[dy][dx]+'|'+native_pal)
      else:paint(bx*2+dx,by*2+dy,f'qi_{which}_{dx}_{dy}')
-   fixture.append((bx,by,which,span));return True
-  # Rear fixture anchors the room, no obstruction in the central ingress row.
-  candidate=[(ow+1,y) for y in range(1,h-2) ]
-  if not candidate:print('skip tiny',mid);continue
-  bx,by=candidate[0];furnish(bx,by,top)
-  # Arrange second/third pieces around the central circulation depending on type.
-  if midf in ['book','bunk','couch','gear']:
-   for bx in [nw-2,nw-3,ow+1]:
-    for by in reversed(range(1,h-2)):
-     if furnish(bx,by,midf):break
-  else:
-   for by in reversed(range(1,h-2)):
-    for bx in [ow+1,ow+2,ow+3]:
-     if furnish(bx,by,midf):break
-    else:continue
-    break
-  for by in range(1,h-2):
-   for bx in [nw-2,nw-3,ow+2]:
-    if furnish(bx,by,tail):break
-   else:continue
-   break
-  if not fixture: print('skip no fixture',mid);continue
-  # Expand the program-specific interior composition where the wing is deep:
-  # a second dining island, classroom seats, or solid privacy screens around
-  # bunks. Never build a divider across the access walk or put solid furniture
-  # over an old tile.
-  if h>=6 and pal in ['qiKitchen','qiSchool']:
-   for by in [3,2,1]:
-    if furnish(nw-3,by,'seat' if pal=='qiSchool' else 'cafeteria'):break
-  if h>=6 and 'Hostel2F' in mid:
-   bx,by=ow+2,2
-   if (bx,by) not in used and (bx,by+1) not in used and (bx,by-1) not in used:
-    block(bx,by,wall)
-    if connected():
-     for dx,dy in [(0,0),(1,0),(0,1),(1,1)]:paint(bx*2+dx,by*2+dy,'qi_fluted' if dy==0 else 'qi_base')
-    else:block(bx,by,floor)
-  # Long floor runner provides direction and divides work/sitting from old room.
-  # No false blockers, no special collision art is painted beneath old actors.
-  if pal in ['qiLodge','qiStudy','qiTheater','qiCivic']:
-   x=ow*2
-   start=max(2,portal*2-2);end=min(rows-3,portal*2+3)
-   for y in range(start,end+1):
-    paint(x,y,'qi_runner_nw' if y==start else ('qi_runner_sw' if y==end else 'qi_runner_west'))
-    paint(x+1,y,'qi_runner_ne' if y==start else ('qi_runner_se' if y==end else 'qi_runner_east'))
-  pos=fixture[0];x,y=pos[0]*2+1,pos[1]*2+1
+   placed.append((bx,by,which,span));return True
+  # The arrangement is hand-authored per room. If a compact footprint cannot
+  # hold one secondary fixture at its designed coordinate, adapt to the closest
+  # valid new spot, never move an existing actor or counterfeit collision.
+  for n,(rx,ry,which) in enumerate(fixtures):
+   bx,by=(ow+rx,ry) if east else (rx,oh+ry)
+   if furnish(bx,by,which):continue
+   candidates=[(x,y) for x in range(nw) for y in range(1,nh-1) if (east and x>=ow or axis=='south' and y>=oh)]
+   for x,y in sorted(candidates,key=lambda q:(abs(q[0]-bx)+abs(q[1]-by),q[1],q[0])):
+    if furnish(x,y,which):break
+   else:
+    if n==0:raise ValueError((mid,'cannot place primary program fixture',which))
+  assert len(placed)>=2,(mid,placed)
+  # The program's first exhibit is read from the front. A distinctive central
+  # acoustic rug or table nook belongs to lounge/gallery/reading programs, but
+  # not every room. Paint only floor, and leave the old rug itself intact.
+  if any(k in mid for k in ['ReadingHall2','LookoutLodge','CommunityHall','SummitExhibition','RiverInn','ArtsStudio','MusicRoom']):
+   spots=[(x,y) for y in range(2,rows-3) for x in range(1,cols-3) if all(extension(x+dx,y+dy) and native_collision(x+dx,y+dy)=='FLOOR' for dx in range(3) for dy in range(2))]
+   if spots:
+    x,y=spots[len(spots)//2]
+    for dy in range(2):
+     for dx in range(3):
+      rugpart=('nw' if dx==0 and dy==0 else 'ne' if dx==2 and dy==0 else 'sw' if dx==0 and dy==1 else 'se' if dx==2 and dy==1 else 'north' if dy==0 else 'south')
+      paint(x+dx,y+dy,'qi_runner_'+rugpart)
+  first=placed[0];fx,fy=first[0]*2,first[1]*2+1
+  # Select a front cell with an unobstructed tile south of it.
+  fx=next(x for x in range(fx,fx+first[3]*2) if native_collision(x,fy+1)=='FLOOR')
+  note=dict(at=[fx,fy],lines=[[title],words[:2],words[2:]])
   visitor=None
-  if mid in VISITORS and h>=5:
-   sprite,lines=VISITORS[mid]
-   # Choose an accessible place with no exhibit approach conflict or single-
-   # file passage. Removing the standing resident must leave every new
-   # floor reachable by a visitor.
-   wing={(c,r) for c in range(ow*2,nw*2) for r in range(2,rows-2) if blocks[r//2*nw+c//2]==floor}
-   def neigh(t):a,b=t;return [(a+1,b),(a-1,b),(a,b+1),(a,b-1)]
-   for at in sorted(wing,key=lambda t:(-t[0],abs(t[1]-(rows-4)))):
-    if at==(x,y+1) or at[0]<ow*2+3 or len([n for n in neigh(at) if n in wing])<2:continue
-    left=wing-{at};seed=(ow*2,portal*2);seen={seed};queue=[seed]
-    while queue:
-     for n in neigh(queue.pop()):
-      if n in left and n not in seen:seen.add(n);queue.append(n)
-    if seen==left:
-     assert all(len(a)<=18 for a in lines),(mid,lines)
-     visitor=dict(at=at,sprite=sprite,lines=[lines]);break
-  plans.append(dict(id=mid,bank=bank,old_width=ow,width=nw,height=h,old=old,blocks=blocks,draw=draw,notes=[dict(at=[x,y],lines=[[title],words[:2],words[2:]])],visitor=visitor))
-  print(mid,'old',ow,h,'new',nw,h,'portal',portal,'fixtures',fixture)
+  if mid in VISITORS:
+   sprite,lines=VISITORS[mid];anchor=placed[1];ax,ay=anchor[0]*2,anchor[1]*2+2
+   options=[(x,y) for y in range(2,rows-1) for x in range(1,cols-1) if extension(x,y) and native_collision(x,y)=='FLOOR' and (x,y)!=(fx,fy+1) and sum(0<=a<cols and 0<=b<rows and native_collision(a,b)=='FLOOR' for a,b in neighbor((x,y)))>=2]
+   for at in sorted(options,key=lambda t:(abs(t[0]-ax)+abs(t[1]-ay),t[0],t[1])):
+    if connected([at]):visitor=dict(at=at,sprite=sprite,lines=[lines]);break
+   assert visitor,(mid,'visitor has no safe spot')
+  plans.append(dict(id=mid,bank=bank,old_width=ow,old_height=oh,width=nw,height=nh,old=old,blocks=blocks,draw=draw,notes=[note],visitor=visitor))
+  print(mid,axis,(ow,oh),'->',(nw,nh),'seam blocks',len(opens),'physical furniture',placed)
  return plans
 
 if __name__=='__main__':
  geometry=json.loads(Path(sys.argv[1]).read_text())
- plans=build(geometry)
- # Validate path continuity and all original collision. Every new floor connects
- # to the threshold and the old aisle; old event coordinates never shift.
+ plans=build(geometry,sys.argv[2] if len(sys.argv)>2 else None)
  for p in plans:
-  g=geometry[p['id']];ow,nw,h=p['old_width'],p['width'],p['height'];cb=g['collision'];coll=lambda x,y:cb[f'{p["blocks"][y//2*nw+x//2]:02x}'][y%2*2+x%2]
-  assert len(p['draw'])==nw*h*4
-  # All new art addresses are explicit, every changed old tile has new art.
-  assert all(p['draw'][y*nw*2+x] is not None for y in range(h*2) for x in range(ow*2,nw*2))
-  cells={(x,y) for x in range(ow*2-2,nw*2) for y in range(2,h*2-2) if coll(x,y)=='FLOOR'}
-  start=next((t for t in cells if t[0]==ow*2-2),None);assert start
-  flood={start};stack=[start]
-  while stack:
-   x,y=stack.pop()
-   for n in [(x+1,y),(x-1,y),(x,y+1),(x,y-1)]:
-    if n in cells and n not in flood:flood.add(n);stack.append(n)
-  assert {t for t in cells if t[0]>=ow*2}<={*flood},(p['id'],cells-flood)
+  g=geometry[p['id']];ow,oh,nw,nh=p['old_width'],p['old_height'],p['width'],p['height'];cb=g['collision'];coll=lambda x,y,blocks,w:cb[f'{blocks[y//2*w+x//2]:02x}'][y%2*2+x%2]
+  assert len(p['draw'])==nw*nh*4
+  for y in range(nh*2):
+   for x in range(nw*2):
+    if x>=ow*2 or y>=oh*2:assert p['draw'][y*nw*2+x] is not None,(p['id'],x,y)
+    else:
+     a=coll(x,y,p['old'],ow);b=coll(x,y,p['blocks'],nw)
+     assert a==b or (a=='WALL' and b=='FLOOR' and (x//2==ow-1 or y//2==oh-1))
   for note in p['notes']:
-   x,y=note['at'];assert coll(x,y)=='WALL' and coll(x,y+1)=='FLOOR'
+   x,y=note['at'];assert coll(x,y,p['blocks'],nw)=='WALL' and coll(x,y+1,p['blocks'],nw)=='FLOOR'
    assert all(0<len(a)<=18 for lines in note['lines'] for a in lines),(p['id'],note)
  (ROOT/'plans.json').write_text('[\n'+',\n'.join(json.dumps(p,separators=(',',':')) for p in plans)+'\n]\n')
  (ROOT/'art.json').write_text(json.dumps(dict(palettes=PALETTES,tiles=TILES,rooms={}),indent=1)+'\n')

@@ -6,20 +6,18 @@ rooms repeatedly used the same orange timber drawing for public buildings of
 very different purposes. The reviewed program is a real physical expansion,
 not an alternate image layered over an unchanged playable floor.
 
-The 53 rooms in `plans.json` span nine towns. Public libraries have reading
-wings and stacks; cafés and kitchens have appliance suites and seating;
+The 37 selectively redesigned rooms in plans.json span five cities. Public libraries have reading
+wings and stacks; cafes and kitchens have appliance suites and seating;
 port clubs have ship models, equipment and regatta exhibits; workshops have
 benches; classrooms and labs have instruments; hostels have a private bunk
-or lounge area. The original timber remains where it belongs, but eight
-architectural material palettes distinguish public stone, steel, ceramic,
-parquet, maritime and residential facilities. New signage refers to fictional
+or lounge area. The original timber remains where it belongs, but native copy-addresses continue the existing cornice, floor grain, wall trim and material palette; technical work zones selectively use ceramic or workshop floors. New signage refers to fictional
 world programs (including Keelwing); no outside organization logos were used.
 The new 16px art is authored in native RGB555 / 2-bit quadrants, alongside
 selected existing original Northstar project furniture.
 
 Every old map ID, warp slot, object identifier, original occupied address and
-walkable tile survives. Only safe exterior-wall quadrants open to the new
-wing. The width, block payload, runtime metadata, and event catalog update
+walkable tile survives. Only safe east or south exterior-wall quadrants open to the new
+wing. The width and height, block payload, runtime metadata, and event catalog update
 atomically; collision and tile sheet definitions are not changed globally.
 Each room has at least one readable display; 22 spacious rooms gain one
 non-battle visitor at a location checked not to block passage or any display.
@@ -37,7 +35,7 @@ verified hosted pack. Run from repository root:
 
 ```
 cargo run -p crystal-runtime --example interior_geometry
-uv run --with pillow python planning/minnesota/revisions/1227-interior-quality/generate.py target/interior-geometry.json
+uv run --with pillow python planning/minnesota/revisions/1227-interior-quality/generate.py target/interior-geometry.json <base-native-guide-world-directory>
 ```
 
 The focused native review uses the same standalone 2D features as release:
@@ -49,7 +47,7 @@ cargo test --locked --offline -p crystal-bevy --no-default-features --features s
 Set `RUST_MIN_STACK=67108864`, `MN_BADGE_TRAILS_PACK` and
 `NORTHSTAR_ROOM_QUALITY_DIR`; optionally specify comma-separated Guide slugs in
 `NORTHSTAR_ROOM_QUALITY_VIEWS`. The test confirms actual runtime geometry for
-all 53 rooms, traversable old and new floor, reachable reads, and complete
+all 37 rooms, traversable old and new floor, reachable reads, and complete
 native glyph projections, then captures actual Guide day/night renders with
 actor layers at 16px native scale. Review those images at native scale before
 release. No user save or network service is required by this review.

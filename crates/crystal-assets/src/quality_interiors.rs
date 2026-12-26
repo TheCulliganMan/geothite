@@ -19,6 +19,7 @@ pub(crate) struct Plan {
     pub(crate) id: String,
     pub(crate) bank: String,
     pub(crate) old_width: u16,
+    pub(crate) old_height: u16,
     pub(crate) width: u16,
     pub(crate) height: u16,
     pub(crate) old: Vec<u16>,
@@ -61,19 +62,22 @@ impl GameDataSet {
             };
             if room.attributes.tileset_name != p.bank
                 || room.attributes.width != p.old_width
-                || room.attributes.height != p.height
+                || room.attributes.height != p.old_height
                 || room.blocks != p.old
             {
                 continue;
             }
-            let (ow, nw, h) = (
+            let (ow, oh, nw, h) = (
                 usize::from(p.old_width),
+                usize::from(p.old_height),
                 usize::from(p.width),
                 usize::from(p.height),
             );
             ensure!(
-                nw > ow
-                    && p.old.len() == ow * h
+                nw >= ow
+                    && h >= oh
+                    && (nw > ow || h > oh)
+                    && p.old.len() == ow * oh
                     && p.blocks.len() == nw * h
                     && p.draw.len() == nw * h * 4
                     && room.script_block_changes.is_empty()
@@ -89,13 +93,13 @@ impl GameDataSet {
                     .context("interior block is absent")?;
                 Ok(quadrants[y % 2 * 2 + x % 2].as_str())
             };
-            for y in 0..h * 2 {
+            for y in 0..oh * 2 {
                 for x in 0..ow * 2 {
                     let a = collision(x, y, &p.old, ow)?;
                     let b = collision(x, y, &p.blocks, nw)?;
                     if a != b {
                         ensure!(
-                            x / 2 == ow - 1 && a == "WALL" && b == "FLOOR",
+                            (x / 2 == ow - 1 || y / 2 == oh - 1) && a == "WALL" && b == "FLOOR",
                             "old address changed {}: {x},{y}",
                             p.id
                         );
@@ -118,7 +122,7 @@ impl GameDataSet {
             for (n, note) in p.notes.iter().enumerate() {
                 let [x, y] = note.at.map(usize::from);
                 ensure!(
-                    x >= ow * 2
+                    (x >= ow * 2 || y >= oh * 2)
                         && x < nw * 2
                         && y + 1 < h * 2
                         && used.insert((x, y))
@@ -157,7 +161,7 @@ impl GameDataSet {
             if let Some(v) = &p.visitor {
                 let [x, y] = v.at.map(usize::from);
                 ensure!(
-                    x >= ow * 2
+                    (x >= ow * 2 || y >= oh * 2)
                         && x < nw * 2
                         && y < h * 2
                         && collision(x, y, &p.blocks, nw)? == "FLOOR"
@@ -229,15 +233,18 @@ impl GameDataSet {
             }
             room.blocks = p.blocks.clone();
             room.attributes.width = p.width;
+            room.attributes.height = p.height;
             let constant = room
                 .attributes
                 .map_constant
                 .clone()
                 .context("interior map constant")?;
-            self.runtime_map_metadata
+            let meta = self
+                .runtime_map_metadata
                 .get_mut(&constant)
-                .context("interior metadata")?
-                .width = p.width;
+                .context("interior metadata")?;
+            meta.width = p.width;
+            meta.height = p.height;
             self.map_dimensions
                 .insert(constant, json!({"width":p.width,"height":p.height}));
             self.map_attributes
@@ -264,11 +271,11 @@ mod tests {
         let mut ids = BTreeSet::new();
         for p in PLANS.iter() {
             assert!(ids.insert(&p.id));
-            assert_eq!(p.old.len(), usize::from(p.old_width * p.height));
+            assert_eq!(p.old.len(), usize::from(p.old_width * p.old_height));
             assert_eq!(p.blocks.len(), usize::from(p.width * p.height));
             assert_eq!(p.draw.len(), p.blocks.len() * 4);
             assert!(p.notes.len() >= 1, "{} lacks exhibits", p.id);
-            assert!(p.width > p.old_width);
+            assert!(p.width > p.old_width || p.height > p.old_height);
         }
         assert!(ids.len() >= 10);
     }
