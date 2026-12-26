@@ -312,6 +312,48 @@ palette('siStoreNorth','f3d9ab e0ba83 c49769 875e48','f9dba5 c59660 9b6646 523b3
 palette('siStoreUrban','e9f2ec c4dcd9 91babc 5f9299','d7efee 7fb8be 43798d 283d59','ffdc99 d29c57 9c653c 594251','ece6cb 9bbfb5 579b94 3a6368','e5fffc a2dedd 509db4 284e6e','f9e8a2 d8b567 9f7945 5e4f48','ffd1aa eb936f a85757 593d50','99b8c3 739aa6 4c7587 2d4258')
 palette('siStoreHarbor','f2ddbb d6be9b b09a84 77695c','e5e5c9 a3c1ba 6b9493 364f60','f4d0a1 c69160 966344 573b39','daf0e2 8fc5ba 468f88 33666e','d0eff5 87c5da 397da1 26405c','fbe9aa debd69 ac8849 5e5447','ffcb9d df965e a75c43 633d3c','8eacb0 698f96 486a78 2f465b')
 palette('siCareWarm','f2e8cb dce2cc b7c7b4 8da797','e7efde b4cabe 779c92 3d6a6c','f4d4a2 ca9e68 986848 523f41','f7f3e4 d3e5dc 93c1b8 598e92','e9fbf5 92d1d2 4c9ba8 2a596d','fff5d3 d7d9af 9eadaa 526a70','ffd3be df9884 aa5a5b 643c4a','a1bdbe 7297a3 507586 31495d')
+# Small examination bed at real sprite scale. 
+# Each quadrant is a separate medical material; dark pixels are outlines,
+# pale linen highlights and narrow tubular steel rails, not a pool-like box.
+def exam_bed():
+    # A real 46x20 cot has a white pillow, drawn blanket folds, metal rails
+    # and a separated narrow diagnostic cart; unlike a flat rectangular box.
+    im=Image.new('L',(64,32),1);d=ImageDraw.Draw(im)
+    d.rectangle((1,1,46,23),fill=3)
+    d.rectangle((2,2,45,20),fill=0)
+    d.rectangle((3,3,13,18),fill=1,outline=2)
+    d.rectangle((4,4,12,16),fill=0);d.line((4,16,12,16),fill=2)
+    d.rectangle((15,3,44,18),fill=1,outline=3)
+    # Blanket extends over the side of the raised mattress.
+    d.rectangle((16,4,43,18),fill=1)
+    d.line((16,4,43,4),fill=0);d.line((16,6,43,6),fill=0)
+    d.line((16,16,43,16),fill=2);d.line((16,18,43,18),fill=2)
+    for x in (20,25,30,35,40):
+        d.line((x,9,x+1,11),fill=2)
+        d.point((x-1,8),fill=0)
+    d.rectangle((2,20,45,24),fill=3);d.line((3,20,44,20),fill=0);d.line((3,22,44,22),fill=1)
+    d.rectangle((5,25,8,28),fill=2,outline=3);d.rectangle((39,25,42,28),fill=2,outline=3)
+    d.rectangle((3,28,10,30),fill=3);d.rectangle((37,28,44,30),fill=3)
+    d.point((6,28),fill=0);d.point((40,28),fill=0)
+    # Screen and keypad on metal cart, smaller than bed with casters.
+    d.rectangle((49,0,62,12),fill=3);d.rectangle((51,2,60,10),fill=1)
+    d.line((51,7,53,7,54,4,56,9,58,6,60,6),fill=0)
+    d.rectangle((49,13,62,18),fill=2,outline=3);d.line((50,14,61,14),fill=0)
+    d.rectangle((51,19,60,26),fill=2,outline=3);d.line((53,21,58,21),fill=0)
+    d.rectangle((49,27,62,28),fill=3);d.rectangle((50,29,52,30),fill=3);d.rectangle((59,29,61,30),fill=3)
+    for y in (0,16):
+        for x in (0,16,32,48):
+            inks=('4447' if y==0 else '7777') if x==48 else ('3333' if y==0 else '3377')
+            tile(f'exam_{x//16}_{y//16}',im.crop((x,y,x+16,y+16)),inks)
+exam_bed()
+# Reuse the actual project-authored object faces, as they already belong to the
+# same tile art vocabulary. Native names resolve through Collection.
+NATIVE_ROOT=ROOT.parent/'rooms-v01'
+NATIVE_TILES={}
+NATIVE_PALETTES={}
+for path in NATIVE_ROOT.glob('*.json'):
+    doc=json.loads(path.read_text(encoding='utf-8-sig'))
+    NATIVE_TILES.update(doc.get('tiles',{}));NATIVE_PALETTES.update(doc.get('palettes',{}))
 # Place fixtures on actual collision, expand only safe rooms with a reachable
 # wing and immutable old addresses. Existing scripts at station block strides
 # are never expanded.
@@ -319,7 +361,7 @@ CLINICS=['Mn'+x for x in ['BemidjiPokecenter1F','BrainerdPokecenter1F','DetroitL
 MARTS=['Mn'+x+'Mart' for x in ['Bemidji','Brainerd','DetroitLakes','Duluth','Ely','GrandMarais','GrandRapids','InternationalFalls','Mankato','Minneapolis','Moorhead','Rochester','StCloud','StPaul','Winona']]
 SPECIAL={'MnMinneapolisBookbinder':('books_long','book','BINDERY'),'MnMinneapolisPrintShop':('press','records','PRESS'),'MnMinneapolisCouriersDesk':('parcel','records','DISPATCH'),'MnStCloudStoneWorks':('stone','work','MINERALS'),'MnMinneapolisArrivalInfo':('map','seat','WELCOME'),'MnGrandMaraisFieldStation':('map','gear','FIELD MAP'),'MnWinonaFieldStation':('chart','gear','FIELD KIT')}
 FIXED={'MnBrainerdRangerStation':'RANGER','MnDuluthCargoOffice':'CARGO','MnStPaulFreightOffice':'FREIGHT','MnGrandMaraisShoreGate':'SHORE','MnItascaGatehouse':'ITASCA','MnR19DetroitGate':'TRAIL','MnDetroitLakesStation':'RAIL','MnStCloudStation':'RAIL','MnStaplesStation':'RAIL','MnWinonaStation':'RAIL'}
-WIDE={'books_long':4,'records':4,'work':4,'map':4,'bench':4,'goods':4,'pantry':4,'cotwide':4,'tacklewide':4,'electrowide':4}
+WIDE={'books_long':4,'records':4,'work':4,'map':4,'bench':4,'goods':4,'pantry':4,'cotwide':4,'tacklewide':4,'electrowide':4,'exam':4}
 def build(geo):
  out=[]
  for id in MARTS+CLINICS+list(SPECIAL)+list(FIXED):
@@ -335,13 +377,13 @@ def build(geo):
     if isclinic:
         pal={'urban':'siUrbanCare','north':'siCareWarm','harbor':'siCareWarm','prairie':'siCareWarm','river':'siRiverCare'}[region]
         fixtures={'urban':('ecg','med','cot','DIAGNOSTIC'),'north':('warmer','med','cot','WARM CARE'),'harbor':('cot','ecg','seat','FIELD CARE'),'prairie':('med','cot','bench','CARE'),'river':('med','warmer','cot','CARE')}[region]
-        nw=ow+(5 if region=='urban' else 4)
+        nw=ow+(5 if region=='urban' else 3)
     elif ismart:
         pal={'urban':'siStoreUrban','north':'siStoreNorth','harbor':'siStoreHarbor','prairie':'siStoreNorth','river':'siStoreHarbor'}[region]
         fixtures={'urban':('electronics','med','checkout','ITEMS'),'north':('gear','warmer','parcel','TRAIL KIT'),'harbor':('tackle','gear','parcel','TACKLE'),'prairie':('sacks','goods','checkout','SUPPLIES'),'river':('med','tackle','checkout','SUPPLIES')}[region]
-        nw=ow+(5 if region in ['urban','prairie'] else 4)
+        nw=ow+(5 if region=='urban' else 4)
     elif id in SPECIAL:
-        a,b,sign=SPECIAL[id];fixtures=(a,b,'seat',sign);pal='siWorks' if id in ('MnStCloudStoneWorks','MnMinneapolisPrintShop','MnMinneapolisCouriersDesk') else 'siStudy';nw=ow+5
+        a,b,sign=SPECIAL[id];fixtures=(a,b,'desk' if 'Bookbinder' in id else 'press' if 'PrintShop' in id else 'parcel' if 'Courier' in id else 'work' if 'StoneWorks' in id else 'seat',sign);pal='siWorks' if id in ('MnStCloudStoneWorks','MnMinneapolisPrintShop','MnMinneapolisCouriersDesk') else 'siStudy';nw=ow+4
     else:
         fixtures=None;pal='siHarbor' if 'Duluth' in id else 'siLodge' if any(k in id for k in ('Brainerd','Itasca','Shore','Gate','Detroit')) else 'siCivic';nw=ow
     if g['scriptBlocks'] or g['connections']:nw=ow
@@ -365,6 +407,14 @@ def build(geo):
     W=nw*2;draw=[None]*(W*h*2)
     def put(x,y,name):draw[y*W+x]=f'{name}|{pal}'
     def block(x,y,b):blocks[y*nw+x]=b
+    def native(x,y,tile,palette):
+        assert tile in NATIVE_TILES and palette in NATIVE_PALETTES,(tile,palette)
+        draw[y*W+x]=f'{tile}|{palette}'
+    def native_fixture(x,y,upper,lower,palette):
+        assert len(upper)==len(lower) and len(upper)%2==0
+        for i,t in enumerate(upper):native(x+i,y,t,'generalStore' if t.startswith('store') else palette)
+        for i,t in enumerate(lower):native(x+i,y+1,t,palette)
+        for q in range(len(upper)//2):block(x//2+q,y//2,wall)
     def furniture(x,y,k):
         wi=WIDE.get(k,2)
         for dy in range(2):
@@ -381,34 +431,101 @@ def build(geo):
         a,b,d,sign=fixtures
         for bx in range(ow,nw):
             block(bx,0,wall)
-            if portal!=h-1 and not (ismart or isclinic):block(bx,h-1,wall)
+            if portal!=h-1 and not (ismart or isclinic) and h>4:block(bx,h-1,wall)
         for x in range(cols,W):
             put(x,0,'si_top');put(x,1,'si_base')
             if portal!=h-1 and not (ismart or isclinic):put(x,h*2-2,'si_base');put(x,h*2-1,'si_front')
-        # Top fixtures, deliberately different regional order and texture.
-        furniture(cols,0,a)
-        if cols+WIDE.get(a,2)+WIDE.get(b,2)<=W:furniture(cols+WIDE.get(a,2),0,b)
-        else:furniture(W-WIDE.get(b,2),h*2-2,b)
-        if W-4>=cols and portal!=h-1:
-            # Place additional seating, supply, or examination bay on opposite wall.
-            if isclinic:
-                furniture(cols+2,h*2-4,'cotwide' if region in ('north','urban') else 'bench' if region=='harbor' else 'cot')
-            elif ismart:
-                furniture(cols+2,h*2-4,'electrowide' if region=='urban' else 'tacklewide' if region=='harbor' else 'goods' if region=='prairie' else 'gear')
-            else:furniture(W-2-WIDE.get(d,2),h*2-2,d)
-            if not (ismart or isclinic) and cols+4<=W-WIDE.get(d,2)-2:
-                for i,t in enumerate(plaque(sign)):put(cols+i,h*2-1,t)
-        # Third distinct wall bay: shop shelves or medical records cabinets.
-        if (ismart or isclinic) and W-cols>=8:
-            fillx=cols+WIDE.get(a,2)+WIDE.get(b,2)
-            if fillx+2<=W:
-                furniture(fillx,0,'med' if isclinic else 'gear' if region=='north' else 'electronics' if region=='urban' else 'tackle')
-        # Walls/caps at the far edge, one full block only in unused rows.
-        if portal!=h-1:
-            for y in range(1,h if (ismart or isclinic) else h-1):
-                block(nw-1,y,wall)
-                for dx in [0,1]:
-                    put(W-2+dx,y*2,'si_top');put(W-2+dx,y*2+1,'si_base')
+        # A genuine service layout: original counter positions are unchanged.
+        # Retail inventory is physically arranged in stocked units with aisles;
+        # clinical bays use medical device/cart artwork rather than huge boxes.
+        if ismart:
+            items={
+              'urban':['storeFlasks','storePreserves','storeRegister','storeChime','storePack','storeLetters'],
+              'north':['storePack','storeLantern','storeChest','storeRolls','storeFlasks','storePreserves'],
+              'harbor':['storeLantern','storePack','storeFlasks','storeChest','storeLetters','storePreserves'],
+              'prairie':['storeHarvest','storeBread','storePreserves','storeFlowers','storePack','storeChest'],
+              'river':['storeBread','storeHarvest','storeFlasks','storePreserves','storeLantern','storeLetters'],
+            }[region]
+            # Back wall continuation directly copies existing native shelving,
+            # with individual local stock displayed below. 
+            for x in range(cols,W):
+                ox=4+(x-cols)%6
+                native(x,0,'rangerCrownL' if x%2==0 else 'rangerCrownR','rangerStation')
+                draw[0*W+x]=f'@{10+x%2},0|rangerCrownL|rangerStation' if ismart else draw[0*W+x]
+                native(x,1,items[(x-cols)%len(items)],'generalStore')
+            for i,t in enumerate(plaque(sign)):put(cols+2+i,0,t)
+            # Stock fixtures face south, with a walkable aisle both sides.
+            # Two smaller units separated by a 2-cell corridor in city stores;
+            # local shops get a larger continuous seasonal stock table.
+            if region=='urban':
+                native_fixture(cols,4,items[:2],['rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+                native_fixture(cols+4,4,items[2:4],['rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+                native_fixture(cols+8,4,items[4:6],['rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+            elif region=='harbor':
+                native_fixture(cols,4,['districtTackleRackA','districtTackleRackB'],['districtTackleRackC','districtTackleRackD'],'northTackle')
+                native_fixture(cols+4,4,items[:2],['rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+            elif region=='north':
+                native_fixture(cols,4,['rangerBag','rangerCoat'],['rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+                native_fixture(cols+4,4,items[:2],['rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+            else:
+                native_fixture(cols+2,4,items[:4],['rangerShelvesBaseL','rangerShelvesBaseR','rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+        elif isclinic:
+            # The north wall supports a genuine diagnostics unit and a supply
+            # cabinet. Original clinical palette is retained for all service surfaces.
+            if region=='urban':
+                native_fixture(cols,0,['clinicConsole','clinicMonitor'],['clinicKeyboard','clinicMachineSE'],'clinicPorcelain')
+                native_fixture(cols+2,0,['medEcgA','medEcgB','medEcgC','medEcgD'],['medEcgE','medEcgF','medEcgG','medEcgH'],'medPulse')
+                native_fixture(cols+6,0,['medStorageA','medStorageB','medSupplyKitA','medSupplyKitB'],['medStorageE','medStorageF','medSupplyKitC','medSupplyKitD'],'medPulse')
+                furniture(cols,4,'exam')
+                native_fixture(cols+6,4,['clinicMonitor','clinicConsole'],['clinicKeyboard','clinicMachineSE'],'clinicPorcelain')
+            elif region=='north':
+                native_fixture(cols,0,['rangerStoveA','rangerStoveB'],['rangerAidA','rangerAidB'],'fieldLodge')
+                native_fixture(cols+2,0,['medSupplyKitA','medSupplyKitB'],['medSupplyKitC','medSupplyKitD'],'medPulse')
+                native_fixture(cols+4,0,['clinicMonitor','clinicConsole'],['clinicKeyboard','clinicMachineSE'],'clinicPorcelain')
+                furniture(cols,4,'exam')
+            elif region=='harbor':
+                native_fixture(cols,0,['clinicMonitor','clinicConsole'],['clinicKeyboard','clinicMachineSE'],'clinicPorcelain')
+                native_fixture(cols+2,0,['rangerAidA','rangerAidB'],['rangerCotA','rangerCotB'],'fieldHarbor')
+                native_fixture(cols+4,0,['medSupplyKitA','medSupplyKitB'],['medSupplyKitC','medSupplyKitD'],'medPulse')
+                furniture(cols,4,'exam')
+            else:
+                native_fixture(cols,0,['medSupplyKitA','medSupplyKitB'],['medSupplyKitC','medSupplyKitD'],'medPulse')
+                native_fixture(cols+2,0,['clinicMonitor','clinicConsole'],['clinicKeyboard','clinicMachineSE'],'clinicPorcelain')
+                native_fixture(cols+4,0,['rangerAidA','rangerAidB'],['rangerCotA','rangerCotB'],'fieldLodge')
+                furniture(cols,4,'exam')
+        else:
+            # Distinct shop workrooms. Each specific piece is authentic
+            # previously authored room art, composed with a reachable worktable.
+            if id=='MnMinneapolisBookbinder':
+                native_fixture(cols,0,['archiveFolioA','archiveFolioB','archiveVolumesA','archiveVolumesB'],['rangerShelvesBaseL','rangerShelvesBaseR','rangerShelvesBaseL','rangerShelvesBaseR'],'fieldLodge')
+                native_fixture(cols+4,0,['mixedBooks','books','mixedBooks','books'],['benchL','benchR','benchL','benchR'],'print')
+                native_fixture(cols,4,['displaybook','rightBenchquill','displaystack','leftBenchsheet'],['benchL','benchR','benchL','benchR'],'print')
+                native_fixture(cols+6,4,['leftBenchthread','rightBenchbook'],['benchL','benchR'],'print')
+            elif id=='MnMinneapolisPrintShop':
+                native_fixture(cols,0,['mplsPressHead','mplsPressHead'],['mplsPressBed','mplsPressBed'],'mplsPress')
+                native_fixture(cols+2,0,['archiveFolioA','archiveFolioB'],['rangerShelvesBaseL','rangerShelvesBaseR'],'fieldLodge')
+                native_fixture(cols+4,0,['capitalPressL','capitalPressR','capitalFolioL','capitalFolioR'],['capitalDrawer','capitalDrawer','capitalDrawer','capitalDrawer'],'capitalOak')
+                native_fixture(cols,4,['displaystack','leftBenchsheet','displaybook','rightBenchquill'],['benchL','benchR','benchL','benchR'],'print')
+                native_fixture(cols+6,4,['leftBenchjar','rightBenchpaint'],['benchL','benchR'],'print')
+            elif id=='MnStCloudStoneWorks':
+                native_fixture(cols,0,['cloudGraySlab','cloudRoseSlab'],['cloudGrayCut','cloudRoseCut'],'cloudGranite')
+                native_fixture(cols+2,0,['cloudViseNW','cloudViseNE'],['cloudViseSW','cloudViseSE'],'cloudGranite')
+                native_fixture(cols+4,0,['cloudCaseL','cloudCaseR'],['benchL','benchR'],'studio')
+                if h>4:native_fixture(cols+2,4,['leftBenchrock' if 'leftBenchrock' in NATIVE_TILES else 'displayrock','rightBenchmallet'],['benchL','benchR'],'studio')
+            elif id=='MnMinneapolisCouriersDesk':
+                native_fixture(cols,0,['capitalBoxesL','capitalBoxesR','capitalFilesL','capitalFilesR'],['capitalDrawer']*4,'capitalOak')
+                native_fixture(cols+4,0,['capitalPostL','capitalPostR'],['capitalDrawer']*2,'capitalOak')
+                native_fixture(cols+2,4,['leftBenchletters','rightBenchstack'],['benchL','benchR'],'print')
+            else:
+                native_fixture(cols,0,['rangerTableA','rangerTableB'],['rangerTableC','rangerTableD'],'fieldLodge')
+                native_fixture(cols+2,0,['outpostRadioA','outpostRadioB'],['outpostRadioC','outpostRadioD'],'fieldHarbor')
+                native_fixture(cols+4,0,['rangerBag','rangerCoat'],['rangerShelvesBaseL','rangerShelvesBaseR'],'rangerStation')
+                if portal!=2:native_fixture(cols+2,4,['rangerChartL','rangerChartR'],['rangerDeskFront','rangerDeskFront'],'rangerStation')
+            # Back-wall/store-room end cap on non-public lower wall only.
+            # Leave the entire front circulation lane clear even on compact shops.
+            if portal!=h-1:
+                for x in range(cols,W):
+                    put(x,h*2-2,'si_base');put(x,h*2-1,'si_front')
         # An L-shaped arrival route is kept for compact shops.
         for i in changed:
             y=i//ow*2
@@ -435,19 +552,43 @@ def build(geo):
             for x in range(1,cols-1):
                 if (x,y) not in protected and coll(x,y)=='FLOOR':
                     put(x,y,f'si_{floor}{(x+y)%4}')
+        # Find actual static wall bays along existing concourse. A solid 2x2
+        # block bordering the reachable waiting room is ideal for a ticket
+        # schedule, ranger map or cargo terminal. Never paint the tracks.
+        dynamic={(v['x']//2,v['y']//2) for v in g['scriptBlocks'] if isinstance(v,dict) and 'x' in v}
+        candidates=[]
+        for y in range(start//2*2,h*2-2,2):
+            for x in range(0,cols,2):
+                if (x//2,y//2) in dynamic:continue
+                if not all(coll(x+dx,y+dy)=='WALL' and (x+dx,y+dy) not in protected for dx in (0,1) for dy in (0,1)):continue
+                if not any(0<=xx<cols and 0<=yy<h*2 and coll(xx,yy)=='FLOOR' for xx,yy in [(x-1,y),(x+2,y),(x-1,y+1),(x+2,y+1),(x,y+2),(x+1,y+2)]):continue
+                candidates.append((x,y))
+        if candidates:
+            x,y=min(candidates,key=lambda q:(q[0] in (0,cols-2),abs(q[0]-cols//2),q[1]))
+            if id.endswith('Station') and g['scriptBlocks']:
+                upper=['capitalSchedule','capitalBuzzerL'];lower=['capitalDrawer','capitalBuzzerR'];palt='capitalOak'
+            elif 'Gate' in id:
+                upper=['rangerChartL','rangerChartR'];lower=['rangerDeskFront','rangerDeskFront'];palt='rangerStation'
+            elif 'Cargo' in id or 'Freight' in id:
+                upper=['capitalBoxesL','capitalBoxesR'];lower=['capitalFilesL','capitalFilesR'];palt='capitalOak'
+            else:
+                upper=['rangerChartL','rangerChartR'];lower=['rangerShelvesBaseL','rangerShelvesBaseR'];palt='rangerStation'
+            for i,t in enumerate(upper):native(x+i,y,t,palt)
+            for i,t in enumerate(lower):native(x+i,y+1,t,palt)
         # Avoid script changes even if the active station block differs.
         for v in g['scriptBlocks']:
             if isinstance(v,dict) and 'x' in v and 'y' in v:
                 for y in range(v['y']//2*2,v['y']//2*2+2):
                     for x in range(v['x']//2*2,v['x']//2*2+2):
                         if x<W and y<h*2:draw[y*W+x]=None
-    # Different colored work zones near fixtures, not repeated rugs.
-    if nw>ow and isclinic:
-        for x in range(cols+2,min(cols+6,W-2)):
-            if blocks[1*nw+x//2]==fl:put(x,3,'si_portal')
     # Use the installed materials for the new floor, rather than a visibly separate annex.
-    if nw>ow and (ismart or isclinic):
+    if nw>ow and (ismart or isclinic or id in SPECIAL):
         sx=4 if ismart else 0; sy=2 if ismart else 4
+        if id in SPECIAL:
+            if id=='MnStCloudStoneWorks': sx,sy=2,4
+            elif id=='MnMinneapolisBookbinder':sx,sy=2,4
+            elif id in ('MnMinneapolisCouriersDesk','MnMinneapolisArrivalInfo'):sx,sy=0,2
+            elif id.endswith('FieldStation'):sx,sy=2,4
         for y in range(h*2):
             for x in range(W):
                 i=y*W+x;f=draw[i]
@@ -460,18 +601,27 @@ def build(geo):
     if nw>ow:
         for x in range(cols,W-2):
             if blocks[x//2]==wall and blocks[nw+x//2]==fl:
-                msgs=('Partner care','Rest after a trip.') if isclinic else ('Local supplies','Pack for the road.') if ismart else ('Workroom display','Handle with care.')
+                msgs=(
+                    {'urban':('Pulse monitoring','Watch the rhythm.'),'north':('Warming station','For chilly paws.'),'harbor':('Field care kits','For shore trips.'),'prairie':('First aid supplies','Keep them dry.'),'river':('Medical supplies','For long trips.')}[region] if isclinic else
+                    {'urban':('Item counter','Ask at the till.'),'north':('Trail supplies','Pack for cold.'),'harbor':('Tackle and kits','For lake trips.'),'prairie':('Farm supplies','Fresh local stock.'),'river':('River supplies','Pack before hikes.')}[region] if ismart else
+                    {'MnMinneapolisBookbinder':('Binding tools','For old books.'),'MnMinneapolisPrintShop':('The printing press','Ink dries here.'),'MnStCloudStoneWorks':('Granite samples','Gray and rose.'),'MnMinneapolisCouriersDesk':('Parcel sorting','Check each label.')} .get(id,('Field equipment','Keep it ready.')))
                 notes=[{'at':[x,1],'lines':[[*msgs]]}];break
     out.append(dict(id=id,bank=g['bank'],old_width=ow,width=nw,height=h,old=old,blocks=blocks,draw=draw,notes=notes))
  return out
 if __name__=='__main__':
  geo=json.load(open(sys.argv[1],encoding='utf-8'));plans=build(geo)
  used={f.split('|')[-2] for p in plans for f in p['draw'] if f}
- assert used <= TILES.keys(),used-TILES.keys()
+ assert used <= (TILES.keys()|NATIVE_TILES.keys()),used-(TILES.keys()|NATIVE_TILES.keys())
  usedpal={f.split('|')[-1] for p in plans for f in p['draw'] if f}
  (ROOT/'plans.json').write_text(json.dumps(plans,separators=(',',':')),encoding='utf-8')
  (ROOT/'art.json').write_text(json.dumps({'palettes':{k:v for k,v in PALETTES.items() if k in usedpal},'tiles':{k:v for k,v in TILES.items() if k in used},'rooms':{}},separators=(',',':')),encoding='utf-8')
  print(len(plans),'rooms',sum(p['width']>p['old_width'] for p in plans),'expanded',len(used),'art tiles',len(usedpal),'regional palettes')
+
+
+
+
+
+
 
 
 
