@@ -99,7 +99,9 @@ impl Trail {
             return;
         }
         if self.map.starts_with("Mn") && self.map != "MnBrainerdGym" {
-            if outdoor_weather_policy::snow_cover(&shell.shell.session().state().time) {
+            if outdoor_weather_policy::Ground::at(&self.map, &shell.shell.session().state().time)
+                == outdoor_weather_policy::Ground::Snow
+            {
                 track = Track::Snow;
             } else if track == Track::Snow {
                 return;

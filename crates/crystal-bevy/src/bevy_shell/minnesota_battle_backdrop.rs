@@ -61,6 +61,7 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
         let weather = outdoor_weather_policy::sample(name, environment, time);
         let snowy = name.starts_with("MnVoyageursIce")
             || name.contains("Icefields")
+            || name == "MnStillrootGrove"
             || outdoor_weather_policy::snow_cover(time);
         let afloat = environment == "WATER"
             || matches!(world.mode, MovementMode::Surf | MovementMode::SurfPika);
