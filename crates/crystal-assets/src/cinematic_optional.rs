@@ -10,8 +10,12 @@ use crate::{GameDataSet, MapModule};
 const FAIR: &str = "EVENT_MN_N2_FAIR_WELCOME";
 const CHASE: &str = "EVENT_MN_N2_FAIR_CHASE";
 const REUNION: &str = "EVENT_MN_N2_FAIR_REUNION";
+const MILLE_PIER: &str = "EVENT_MN_N2_MILLE_PIER";
 const MILLE: &str = "EVENT_MN_N2_MILLE_WELCOME";
+const DETROIT_PATROL: &str = "EVENT_MN_N2_DETROIT_PATROL";
+const DETROIT_DOCK: &str = "EVENT_MN_N2_DETROIT_DOCK";
 const DETROIT: &str = "EVENT_MN_N2_DETROIT_WELCOME";
+const MOOR_PRESS: &str = "EVENT_MN_N2_MOORHEAD_PRESS";
 const MOOR: &str = "EVENT_MN_N2_MOORHEAD_WELCOME";
 const FALLS: &str = "EVENT_MN_N2_FALLS_WELCOME";
 const STILL: &str = "EVENT_MN_N2_STILLROOT_WELCOME";
@@ -122,6 +126,45 @@ fn movement(room: &mut MapModule, label: &str, dirs: &[&str]) -> Result<()> {
     put(room, label, rows)
 }
 
+// The actual host or machine is one tile away. Accepting this prompt invokes
+// its existing native program, not a duplicate reward or invented quest flag.
+fn offer_at(
+    room: &mut MapModule,
+    label: &str,
+    arrival: &str,
+    seen: &str,
+    host: &str,
+    tiles: &[(u16, u16)],
+    lines: &[&str],
+) -> Result<()> {
+    let prompt = format!("{label}Text");
+    let yes = format!("{label}Accept");
+    let no = format!("{label}Decline");
+    text(room, &prompt, lines)?;
+    ensure!(
+        room.scripts.contains_key(host),
+        "missing local activity {host}"
+    );
+    put(
+        room,
+        label,
+        vec![
+            c("checkevent", &[arrival]),
+            c("iffalse", &[END]),
+            c("checkevent", &[seen]),
+            c("iftrue", &[END]),
+            c("setevent", &[seen]),
+            c("opentext", &[]),
+            c("writetext", &[&prompt]),
+            c("yesorno", &[]),
+            c("iffalse", &[&no]),
+            c("sjump", &[&yes]),
+        ],
+    )?;
+    put(room, &yes, vec![c("closetext", &[]), c("sjump", &[host])])?;
+    put(room, &no, vec![c("closetext", &[]), c("end", &[])])?;
+    coord(room, label, tiles)
+}
 fn welcome_base(room: &mut MapModule) -> Result<()> {
     put(room, END, vec![c("end", &[])])
 }
@@ -180,7 +223,7 @@ fn fair(room: &mut MapModule) -> Result<()> {
         .iter_mut()
         .find(|a| a.script == animal)
         .context("fair OATLET")?;
-    let original = (oat.x, oat.y);
+    ensure!((oat.x, oat.y) == (27, 48), "show-ring OATLET has moved");
     oat.object_identifier = Some(animal.into());
     let offers = "MnN2OptionalFairOffer";
     text(
@@ -202,7 +245,7 @@ fn fair(room: &mut MapModule) -> Result<()> {
             "There it goes!",
             "Across the aisle!",
             "Follow us west!",
-            "Two stands over.",
+            "To the show ring.",
         ],
     )?;
     text(
@@ -211,7 +254,7 @@ fn fair(room: &mut MapModule) -> Result<()> {
         &[
             "Safe at last!",
             "Thanks, trainer.",
-            "The ring is west.",
+            "Here is the ring.",
             "Visit the judge.",
             "Barn, dairy and",
             "midway give stamps",
@@ -262,7 +305,8 @@ fn fair(room: &mut MapModule) -> Result<()> {
             c("end", &[]),
         ],
     )?;
-    movement(room, "MnN2OptionalFairOatHome", &["LEFT", "LEFT"])?;
+    movement(room, "MnN2OptionalFairOatHome", &["RIGHT", "UP"])?;
+    movement(room, "MnN2OptionalFairStewardHome", &["DOWN", "DOWN"])?;
     put(
         room,
         "MnN2OptionalFairReunion",
@@ -271,18 +315,19 @@ fn fair(room: &mut MapModule) -> Result<()> {
             c("iffalse", &[END]),
             c("checkevent", &[REUNION]),
             c("iftrue", &[END]),
-            c("moveobject", &[animal, "88", "66"]),
+            c("moveobject", &[animal, "26", "49"]),
+            c("moveobject", &[steward, "29", "47"]),
             c("applymovement", &[animal, "MnN2OptionalFairOatHome"]),
-            c(
-                "moveobject",
-                &[animal, &original.0.to_string(), &original.1.to_string()],
-            ),
-            c("moveobject", &[steward, "91", "65"]),
+            c("applymovement", &[steward, "MnN2OptionalFairStewardHome"]),
             c("setevent", &[REUNION]),
             c("jumptext", &["MnN2OptionalFairReturnText"]),
         ],
     )?;
-    coord(room, "MnN2OptionalFairReunion", &[(87, 67), (88, 67)])?;
+    coord(
+        room,
+        "MnN2OptionalFairReunion",
+        &[(27, 50), (28, 50), (29, 50)],
+    )?;
     // These slots used to provide ordinary after-event flavor. Keep their full
     // authored branches, including the Grandstand encore commentary.
     for (id, old) in [
@@ -296,8 +341,6 @@ fn fair(room: &mut MapModule) -> Result<()> {
             serde_json::json!([
                 c("faceplayer", &[]),
                 c("checkevent", &[REUNION]),
-                c("iftrue", &[old]),
-                c("checkevent", &["EVENT_MN_FAIR_ENCORE"]),
                 c("iftrue", &[old]),
                 c("sjump", &[offers])
             ]),
@@ -342,12 +385,25 @@ fn mille(room: &mut MapModule) -> Result<()> {
     movement(room, "MnN2OptionalMilleWalk", &["DOWN", "RIGHT", "RIGHT"])?;
     let mut body = vec![c("turnobject", &[kid, "DOWN"])];
     body.extend(speech("MnN2OptionalMilleMeetText"));
-    body.extend([
-        c("applymovement", &[kid, "MnN2OptionalMilleWalk"]),
-        c("moveobject", &[kid, "5", "11"]),
-    ]);
+    body.extend([c("applymovement", &[kid, "MnN2OptionalMilleWalk"])]);
     scene(room, "MnN2OptionalMilleEntry", MILLE, body)?;
-    coord(room, "MnN2OptionalMilleEntry", &[(3, 12), (3, 13)])
+    coord(room, "MnN2OptionalMilleEntry", &[(3, 12), (3, 13)])?;
+    offer_at(
+        room,
+        "MnN2OptionalMillePier",
+        MILLE,
+        MILLE_PIER,
+        "MnLakeJudge",
+        &[(21, 23), (20, 22), (22, 22)],
+        &[
+            "DOT: Here we are!",
+            "The bay is east.",
+            "Fish from the edge",
+            "or an ice hole.",
+            "Want to try our",
+            "local derby?",
+        ],
+    )
 }
 
 fn detroit(room: &mut MapModule) -> Result<()> {
@@ -425,7 +481,36 @@ fn detroit(room: &mut MapModule) -> Result<()> {
         scene(room, &script, DETROIT, rows)?;
         coord(room, &script, &tiles)?;
     }
-    Ok(())
+    offer_at(
+        room,
+        "MnN2OptionalDetroitPatrol",
+        DETROIT,
+        DETROIT_PATROL,
+        "MN_DETROIT_BEACH_WARDEN",
+        &[(9, 21), (8, 20)],
+        &[
+            "WARDEN: This is",
+            "our damaged shore.",
+            "We record a catch",
+            "on the lake patrol.",
+            "Hear the details?",
+        ],
+    )?;
+    offer_at(
+        room,
+        "MnN2OptionalDetroitDock",
+        DETROIT,
+        DETROIT_DOCK,
+        "MN_DETROIT_DOCK_ANGLER",
+        &[(22, 29), (21, 28)],
+        &[
+            "ANGLER: See that",
+            "landing? My line's",
+            "out by the shore.",
+            "Want to learn",
+            "about ICE BEAM?",
+        ],
+    )
 }
 
 fn moor(room: &mut MapModule) -> Result<()> {
@@ -467,12 +552,23 @@ fn moor(room: &mut MapModule) -> Result<()> {
     )?;
     movement(room, "MnN2OptionalMoorWalk", &["LEFT", "LEFT", "LEFT"])?;
     let mut rows = speech("MnN2OptionalMoorText");
-    rows.extend([
-        c("applymovement", &[worker, "MnN2OptionalMoorWalk"]),
-        c("moveobject", &[worker, "28", "13"]),
-    ]);
+    rows.extend([c("applymovement", &[worker, "MnN2OptionalMoorWalk"])]);
     scene(room, "MnN2OptionalMoorEntry", MOOR, rows)?;
-    coord(room, "MnN2OptionalMoorEntry", &[(30, 12), (30, 13)])
+    coord(room, "MnN2OptionalMoorEntry", &[(30, 12), (30, 13)])?;
+    offer_at(
+        room,
+        "MnN2OptionalMoorPress",
+        MOOR,
+        MOOR_PRESS,
+        "MN_MOORHEAD_COMMUNITY_STARTS",
+        &[(22, 15), (21, 16)],
+        &[
+            "WORKER: The press!",
+            "Berry shells in,",
+            "special BALLS out.",
+            "Try it yourself?",
+        ],
+    )
 }
 
 fn falls(room: &mut MapModule) -> Result<()> {
@@ -523,10 +619,7 @@ fn falls(room: &mut MapModule) -> Result<()> {
     )?;
     movement(room, "MnN2OptionalFallsWalk", &["UP", "UP", "UP"])?;
     let mut rows = speech("MnN2OptionalFallsText");
-    rows.extend([
-        c("applymovement", &[worker, "MnN2OptionalFallsWalk"]),
-        c("moveobject", &[worker, "21", "23"]),
-    ]);
+    rows.extend([c("applymovement", &[worker, "MnN2OptionalFallsWalk"])]);
     scene(room, "MnN2OptionalFallsEntry", FALLS, rows)?;
     coord(room, "MnN2OptionalFallsEntry", &[(20, 25), (21, 25)])
 }
@@ -798,7 +891,20 @@ impl GameDataSet {
         _files: &mut BTreeMap<String, Vec<u8>>,
     ) -> Result<()> {
         let flags = [
-            FAIR, CHASE, REUNION, MILLE, DETROIT, MOOR, FALLS, STILL, KETTLE, WAKE,
+            FAIR,
+            CHASE,
+            REUNION,
+            MILLE,
+            MILLE_PIER,
+            DETROIT,
+            DETROIT_PATROL,
+            DETROIT_DOCK,
+            MOOR,
+            MOOR_PRESS,
+            FALLS,
+            STILL,
+            KETTLE,
+            WAKE,
         ];
         if flags
             .iter()
