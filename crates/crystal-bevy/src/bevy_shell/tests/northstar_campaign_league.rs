@@ -277,6 +277,13 @@ pub(super) fn play_chapter(
     }
     if c.snapshot().expect("Ely approach").overworld.map_name == "MnR13C00R02" {
         travel(&mut c, GameButton::Down, "MnEly", (24, 0));
+        finish(&mut c);
+        if r.data().maps["MnEly"]
+            .scripts
+            .contains_key("MnN2LateElyArrivalScene")
+        {
+            assert!(event(&c, "EVENT_MN_N2_ELY_ARRIVAL_SEEN"));
+        }
         travel(&mut c, GameButton::Down, "MnEly", (24, 1));
         continue_in_place(&mut c, &root, &r, "campaign-ely-arrival");
     }

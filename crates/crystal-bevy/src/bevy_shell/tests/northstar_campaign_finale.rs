@@ -35,7 +35,11 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         VisibleShellController::load_save(root.clone(), r.clone(), PathBuf::from(path), None)
             .expect("actual same-pack harbor or Boundary checkpoint");
     c.set_runtime_journal_enabled(false);
-    assert_eq!(c.shell.shell.session().state().badges.johto, [true; 8]);
+    let last = event(&c, "EVENT_MN_GYM_8_DEFEATED");
+    assert_eq!(
+        c.shell.shell.session().state().badges.johto,
+        [true, true, true, true, true, true, true, last]
+    );
     for flag in [
         "EVENT_MN_HEADWATERS_REPORT",
         "EVENT_MN_DEPOT_CLEARED",
@@ -182,8 +186,14 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         // The accepted compact coast reaches town by its walking seam.
         road(c, r, 11, (71, 8));
         travel(c, GameButton::Right, "MnGrandMarais", (0, 8));
+        finish(c);
         travel(c, GameButton::Right, "MnGrandMarais", (3, 8));
         continue_in_place(c, root, r, "campaign-grand-marais-arrival");
+    }
+    if r.data().maps.contains_key("MnIceTransmitter") && !event(c, "EVENT_MN_RADIO_ICE_CLEAR") {
+        finish(c);
+        assert!(event(c, "EVENT_MN_RADIO_ICE_ALERT"));
+        return;
     }
     if c.snapshot().expect("Gunflint departure").overworld.map_name == "MnGrandMarais" {
         walk_to(c, r, (15, 10));
@@ -199,6 +209,7 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         travel(c, GameButton::Down, "MnGrandMarais", (15, 10));
         walk_to(c, r, (18, 4));
         travel(c, GameButton::Up, "MnMaraisCedarApproach", (26, 23));
+        finish(c);
         walk_cedar(c, r, (25, 14));
         travel(c, GameButton::Left, "MnGrandMaraisShoreGate", (8, 4));
         walk_to(c, r, (1, 4));
@@ -207,6 +218,7 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         travel(c, GameButton::Left, "MnR12C00R01", (63, 6));
         road(c, r, 12, (0, 28));
         travel(c, GameButton::Left, CAMP, (63, 24));
+        finish(c);
         travel(c, GameButton::Left, CAMP, (60, 24));
         continue_in_place(c, root, r, "campaign-boundary-arrival");
     }
@@ -225,6 +237,7 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
 fn enter(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk_to(c, r, (43, 20));
     travel(c, GameButton::Up, ROOM, (8, 9));
+    finish(c);
 }
 
 fn refusal(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -347,6 +360,58 @@ pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         return (root, r, c);
     }
     boost(&mut c, &r);
+    if r.data().maps["MnDuluthOreHold"]
+        .scripts
+        .contains_key("MnN2LateFreightBattle")
+    {
+        coast(&mut c, &r, &root);
+        if !event(&c, "EVENT_MN_RADIO_ICE_CLEAR") {
+            c = super::super::ice_broadcast::play_earned(c, &r, &root)
+                .expect("actual Union Depot chapter");
+            assert!(event(&c, "EVENT_MN_N2_GALE_RESCUE_HANDOFF"));
+            coast(&mut c, &r, &root);
+        }
+        if c.snapshot().expect("works arrival").overworld.map_name == CAMP {
+            enter(&mut c, &r);
+        }
+        c = super::super::boundary_works::play_earned(c, &r, &root)
+            .expect("actual six-battle works chapter");
+        assert!(event(&c, RESTORED) && !event(&c, "EVENT_MN_GYM_8_DEFEATED"));
+        // Use an actually learned Fly and previously earned Duluth flypoint;
+        // neither badges nor party values are fixture-assigned in this trace.
+        walk_to(&mut c, &r, (9, 10));
+        travel(&mut c, GameButton::Down, CAMP, (43, 20));
+        finish(&mut c);
+        super::northstar_earned_return::fly_to(&mut c, &r, "ENGINE_FLYPOINT_MN_DULUTH", "MnDuluth");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_HARBOR_RESTORED_SEEN"));
+        super::northstar_campaign_iron::gym(&mut c, &r, &root);
+        super::northstar_earned_return::fly_to(
+            &mut c,
+            &r,
+            "ENGINE_FLYPOINT_MN_GRAND_MARAIS",
+            "MnGrandMarais",
+        );
+        finish(&mut c);
+        coast(&mut c, &r, &root);
+        // The restoration and badge are earned; the original south exit and
+        // Route 13 still control admission to Ely.
+        walk_to(&mut c, &r, (32, 41));
+        travel(&mut c, GameButton::Down, CAMP, (32, 44));
+        let offset = r.data().maps[CAMP]
+            .attributes
+            .connections
+            .iter()
+            .find(|link| link.direction == "south" && link.target_map == "MnR13C00R00")
+            .expect("League road")
+            .offset;
+        let x = i16::try_from(32 - offset * 2).expect("League seam");
+        travel(&mut c, GameButton::Down, "MnR13C00R00", (x, 0));
+        road(&mut c, &r, 13, (34, 126));
+        at(&mut c, "MnR13C00R02", (34, 30));
+        continue_in_place(&mut c, &root, &r, "campaign-ely-frontier");
+        return (root, r, c);
+    }
     coast(&mut c, &r, &root);
     if c.snapshot().expect("shelter approach").overworld.map_name == CAMP {
         refusal(&mut c, &r);
