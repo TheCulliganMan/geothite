@@ -199,6 +199,10 @@ pub(super) fn install(scripts: &mut BTreeMap<String, Value>) {
                 "applymovement",
                 &["MnManorAtticSpirit", "MnManorSpiritApproach"]
             ),
+            c(
+                "applymovement",
+                &["MnManorBoatSpirit", "MnManorBoatApproach"]
+            ),
             c("disappear", &["MnManorAtticSpirit"]),
             c("disappear", &["MnManorBoatSpirit"]),
             c("setevent", &[RESOLVED]),
@@ -207,7 +211,11 @@ pub(super) fn install(scripts: &mut BTreeMap<String, Value>) {
     );
     scripts.insert(
         "MnManorSpiritApproach".into(),
-        json!([c("step", &["RIGHT"]), c("step_end", &[])]),
+        json!([c("step", &["LEFT"]), c("step_end", &[])]),
+    );
+    scripts.insert(
+        "MnManorBoatApproach".into(),
+        json!([c("step", &["DOWN"]), c("step_end", &[])]),
     );
     scripts.insert(
         "MnManorAtticSpirit".into(),
