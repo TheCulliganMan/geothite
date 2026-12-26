@@ -445,6 +445,43 @@ fn store(data: &mut GameDataSet, p: &Plan) -> Result<()> {
         ][n - 1],
         [24, 8],
     ));
+    // One actual shopper per department uses the old lobby rather than
+    // standing in the east-side showcase. Conversations explain why the
+    // department matters in play; no additional city population churn.
+    let shopper = format!("MnWestDept{n}Shopper");
+    let (at, sprite, lines): ([u16; 2], &str, &[&str]) = [
+        (
+            [11, 6],
+            "SPRITE_POKEFAN_M",
+            &["Long hike today.", "I'll bring some", "GREAT BALLS."][..],
+        ),
+        (
+            [7, 7],
+            "SPRITE_LASS",
+            &["My partner got", "poisoned! I need", "an ANTIDOTE."][..],
+        ),
+        (
+            [9, 5],
+            "SPRITE_SUPER_NERD",
+            &["I'm comparing held", "items. A MAGNET", "helps my ZAPSAP."][..],
+        ),
+        (
+            [3, 8],
+            "SPRITE_POKEFAN_F",
+            &["I'll train SPEED", "with a CARBOS.", "It won't heal HP."][..],
+        ),
+        (
+            [10, 7],
+            "SPRITE_GENTLEMAN",
+            &[
+                "PROTECT buys time",
+                "in a tough battle.",
+                "I'll look for it.",
+            ][..],
+        ),
+    ][n - 1];
+    conversation(&mut room, &shopper, lines, true)?;
+    room.objects.push(resident(&shopper, sprite, at));
     publish(data, room)
 }
 fn gate(data: &mut GameDataSet, p: &Plan) -> Result<()> {
