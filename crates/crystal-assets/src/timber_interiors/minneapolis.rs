@@ -371,16 +371,16 @@ mod landmark_tests {
     fn grand_landmark_plans_are_complete_and_keep_the_original_addresses() -> Result<()> {
         let art = super::super::drawings()?;
         for (name, w, h) in [
-            ("MnMinneapolisGrainExchange", 13, 8),
-            ("MnMinneapolisFoundryMuseum", 12, 8),
-            ("MnMinneapolisCommunityLibrary", 13, 9),
-            ("MnStPaulCapitolHall", 15, 9),
+            ("MnMinneapolisGrainExchange", 18, 12),
+            ("MnMinneapolisFoundryMuseum", 18, 12),
+            ("MnMinneapolisCommunityLibrary", 18, 13),
+            ("MnStPaulCapitolHall", 20, 13),
         ] {
             let plan = &art.minneapolis[name];
             assert!(plan.deep);
             assert_eq!(plan.blocks.len(), h);
             assert_eq!(plan.blocks[0].len(), w);
-            assert_eq!(plan.visitors.len(), 2);
+            assert_eq!(plan.visitors.len(), 4);
             for visitor in &plan.visitors {
                 assert!(visitor.lines.iter().all(|line| line.chars().count() <= 18));
                 let [x, y] = visitor.tile.map(usize::from);
