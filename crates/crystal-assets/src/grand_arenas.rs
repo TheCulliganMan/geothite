@@ -1,7 +1,6 @@
 //! Grand League chambers and regional gym identities. The exact authored
-//! collision grids retain all old warp indices, scripted gate coordinates,
-//! saved standing squares and the installed progression; only their architected
-//! footprint and existing actors' staging change.
+//! collision grids retain all old warp indices and installed progression.
+//! The League uses one northbound lane centered through each court.
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::LazyLock;
 
@@ -14,6 +13,7 @@ use crate::runtime_script_authoring::refresh_event_section;
 use crate::{GameDataSet, MapModule};
 
 mod entry_challenge;
+mod linear_layout;
 
 #[derive(Deserialize)]
 pub(crate) struct Plan {
@@ -22,6 +22,12 @@ pub(crate) struct Plan {
     pub(crate) bank: String,
     pub(crate) width: u16,
     pub(crate) height: u16,
+    #[serde(default)]
+    pub(crate) axis: Option<u16>,
+    #[serde(default)]
+    backgrounds: Vec<[u16; 2]>,
+    #[serde(default)]
+    secondary_actor: Option<(String, u16, u16)>,
     old_width: u16,
     old_height: u16,
     old_blocks: Vec<u16>,
@@ -92,38 +98,33 @@ fn reach(data: &GameDataSet, room: &MapModule, start: [u16; 2]) -> Result<BTreeS
 
 fn validate(data: &GameDataSet, before: &MapModule, room: &MapModule, plan: &Plan) -> Result<()> {
     ensure!(
-        room.events == before.events
-            && room.script_block_changes == before.script_block_changes
-            && room.attributes.tileset_name == before.attributes.tileset_name,
-        "arena retained event coordinates {}",
-        room.id
+        room.attributes.tileset_name == before.attributes.tileset_name,
+        "arena retained tileset {}", room.id
     );
-    // Preserve every old save-footing square. Do not move entry or return
-    // lanes, even where the new architecture draws a larger adjacent chamber.
-    for y in 0..plan.old_height * 2 {
-        for x in 0..plan.old_width * 2 {
-            let old = kind(data, before, [x, y])?;
-            if floor(old) {
-                ensure!(
-                    kind(data, room, [x, y])? == old,
-                    "{} lost saved standing square {x},{y}",
-                    room.id
-                );
-            }
-        }
-    }
     if room.id.ends_with("Gym") {
         ensure!(
-            room.blocks == before.blocks && room.objects == before.objects,
+            room.blocks == before.blocks && room.objects == before.objects
+                && room.events == before.events,
             "gym programmed puzzle collision or placement changed"
         );
         return Ok(());
     }
+    let axis = plan.axis.context("linear League center")?;
+    ensure!(
+        room.events.warps.len() == before.events.warps.len()
+            && room.events.warps.iter().zip(&before.events.warps).all(|(new, old)| {
+                new.index == old.index && new.y == old.y
+                    && new.x == axis + old.x - 4
+                    && new.target_map_constant == old.target_map_constant
+                    && new.target_warp_id == old.target_warp_id
+            }),
+        "arena retained linked warp indices {}", room.id
+    );
     let start = if room.events.warps.len() == 8 {
         let warp = &room.events.warps[4];
         [warp.x, warp.y]
     } else {
-        [4, 12]
+        [axis, 12]
     };
     let reached = reach(data, room, start)?;
     for warp in &room.events.warps {
@@ -151,6 +152,14 @@ fn validate(data: &GameDataSet, before: &MapModule, room: &MapModule, plan: &Pla
             room.id
         );
     }
+    for event in &room.events.bg_events {
+        ensure!(
+            [[event.x.saturating_sub(1), event.y], [event.x + 1,event.y],
+             [event.x,event.y.saturating_sub(1)], [event.x,event.y+1]]
+                .iter().any(|tile| reached.contains(tile)),
+            "{} unreadable Hall station {}", room.id, event.script
+        );
+    }
     if room.events.warps.len() == 8 {
         // Apply the exact existing callback's open block for a purely static
         // check; don't change any runtime script or gate-state flag.
@@ -160,7 +169,7 @@ fn validate(data: &GameDataSet, before: &MapModule, room: &MapModule, plan: &Pla
             (2, 0x16)
         };
         let mut probe = room.clone();
-        let at = usize::from(y / 2) * usize::from(room.attributes.width) + 2;
+        let at = usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(axis / 2);
         probe.blocks[at] = open;
         let reached = reach(data, &probe, start)?;
         ensure!(
@@ -322,8 +331,7 @@ fn dialogue(room: &mut MapModule) -> Result<()> {
 }
 
 impl GameDataSet {
-    /// Install the reviewed League architecture and gym finishes on the exact
-    /// regional floorplans. No new battles, persistent flags, or badge gates.
+    /// Install the centered League architecture and retained scenic gym finishes. No new battles, persistent flags, or badge gates.
     ///
     /// Returns errors for malformed source, inaccessible preserved exits, or
     /// incomplete actor approaches.
@@ -366,6 +374,7 @@ impl GameDataSet {
                 (actor.x, actor.y) = (*x, *y);
                 refresh_event_section(&mut room);
             }
+            linear_layout::relocate(&mut room, plan)?;
             validate(self, &before, &room, plan)?;
             entry_challenge::install(self, &mut room)?;
             if room.id.starts_with("MnLeagueRoom") {
@@ -420,6 +429,9 @@ impl GameDataSet {
         }
         if leagues == 4 {
             entry_challenge::hint(self)?;
+            let axis = plans()?.iter().find(|plan| plan.id == "MnLeagueRoom1")
+                .and_then(|plan| plan.axis).context("first League axis")?;
+            linear_layout::registration_arrival(self, axis)?;
         }
         Ok(())
     }

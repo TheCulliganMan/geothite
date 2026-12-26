@@ -1,97 +1,68 @@
-# Grand Arenas and regional gym architecture (source v1)
+# Centered League courts and regional gym architecture
 
-The original Ely League had four 10x18 near-identical narrow corridors,
-followed by a 10x24 champion room and 14x14 record room. These redesigns
-expand each **eastward**, deliberately retaining all of the earlier player
-footing and warp coordinates. The existing public lobby registration
-still arrives at (4,16). All original trainer, champion and recorder
-scripts, order, team IDs, win requirements, door callback values and
-save/defeat/recovery behavior are retained; no new battle or event flag.
-New coordinate triggers only dispatch the existing challenge after an
-automatic approach.
+The Ely League now consists of a direct sequence of purpose-built courts.
+Each room has a two-tile centered south entry, a straight northbound
+processional path, a central court and a real locked exit on the same axis.
+The player prepares in the foyer and walks north toward the member on
+their own. There is no scripted walking, lateral escort, annex or
+abandoned previous area.
 
-Walk-square dimensions and existing actor staging:
-
-| Map | Before | After | Existing actor staging |
+| Room | Walk-square dimensions | Center lanes | Existing actor |
 |---|---:|---:|---|
-| Fern Conservatory | 10×18 | 24×18 | Fern (15,7) |
-| Flint Forge | 10×18 | 22×18 | Flint (16,8) |
-| Veil Observatory | 10×18 | 26×18 | Veil (18,6) |
-| Halden Water Court | 10×18 | 28×18 | Halden (17,7) |
-| Champion | 10×24 | 26×24 | Casey (15,7) |
-| Hall of Fame | 14×14 | 24×14 | Recorder (17,6), other actor unchanged |
-| Lake School | 18×14 | 18×14 | All retained |
-| Pine House | 18×20 | 18×20 | All retained |
+| Fern Conservatory | 22 x 18 | 10/11 | Fern (11,7) |
+| Flint Forge | 22 x 18 | 10/11 | Flint (11,7) |
+| Veil Observatory | 26 x 18 | 12/13 | Veil (13,7) |
+| Halden Water Court | 26 x 18 | 12/13 | Halden (13,7) |
+| Champion | 26 x 24 | 12/13 | Casey (13,8) |
+| Hall of Fame | 22 x 14 | 10/11 | Recorder (11,5) |
+| Lake School | 18 x 14 | unchanged | All retained |
+| Pine House | 18 x 20 | unchanged | All retained |
 
-The native art in `art.json` uses original 16x16 four-ink cells, 8-pixel
-quadrants and sixteen 5-bit theme/architectural palettes. A third visual
-composition pass replaces the entire old-and-expanded room finish, not
-only the east extension. One coherent ashlar or cedar floor runs through
-each entrance, gallery, court, and return lane. A single dominant arena
-has a carved insignia, gilded rim and matching inlaid processional route,
-with no duplicate crest, abandoned altar or abrupt old/new material seam.
-Original Ely architecture is reused for the attached cornices, arches and
-pilasters. Custom themed stained-glass bays, fluted columns, sculpted
-topiary, anvil and armillary displays, reflecting pools and archive
-furnishings occupy actual blocked locations. Existing north gates and
-their open states use a matched staircase/door finish at their exact
-native scripted coordinates. Champion's redundant old altar is removed
-visually; the retained gate, collision and victory script are unchanged.
-The Hall of Fame is one cedar archive with a ledger focus and connected
-processional path, rather than a separate hall appended to the old room.
-Native tile references preserve installed scenery/animation in the gyms;
-explicit tile references select existing original artwork and its matched
-palette. Every new layout finish is indexed to the real movement grid.
-The gyms retain the original rich scenic forest, wildflowers, natural
-shoreline, pool, buoys and hedges. Their existing puzzles (shore trainers
-and reverse buoy call, garden trainers and cuttable hedges) now occur at
-a purpose-built lake pavilion with a plank landing and at a lush pine
-glasshouse canopy with an entrance boardwalk, not anonymous indoor grids. Their existing text
-labels now direct visitors to the next actual station.
+The courts feature a conservatory with varied foliage and edged beds,
+a forge with brick hearths, iron fittings and coherent ore bays, a
+moon observatory with telescope and armillary stations, broad pools
+with continuous ripples and true stone borders, and a ceremonial
+Champion court in a classical colonnade. The Hall of Fame is one cedar
+archive with a ledger focus and preserved family-photo interaction.
+Original Northstar/Ely architectural source art supplies the detailed
+arch, cornice, pilasters and windows. All player-scale new art uses
+original 16 x 16 indexed four-ink cells, 8-pixel quadrants, and sixteen
+native 5-bit palettes. Every solid landmark corresponds to real collision.
+The two scenic gyms retain original forest, flowers, pool, shoreline,
+buoys, cuttable hedges, all programmed puzzle states, and existing
+actor coordinates; only pavilion/boardwalk and local direction hints
+are installed.
 
-Static authored checks were performed from the verified 2601 external pack
-map/collision data, without a campaign playthrough. The old traversable
-cells remain exactly their previous role. All current warp coordinates
-remain unchanged. Occupied-cell flood checks reached all legal approach
-and return lanes; the active north warp was inaccessible with the old
-closed block and became reachable only with the existing open block.
-Each gym's entire original block grid and actor placement is identical.
-Every live block-change quadrant has an authored alternate tile. All
-native text lines fit 18 columns, and art uses valid native palette indexes.
+All previously linked warp indices and target IDs remain unchanged.
+Only their x coordinate moves to the center lane; the existing gate
+and entrance y coordinates remain. Exactly the matching native
+changeblock coordinate operands and the registrar's one warpfacing
+arrival are moved; original flags, trainer/team IDs, victory and
+defeat/recovery scripts, rematches and command indices are retained.
+The Hall's three read points and existing photo actor are relocated
+to accessible genuine archive stations. Dynamic gate block alternatives
+use the same indexed palette artwork on the real relocated native tiles.
 
-Previews were composed from this exact indexed tile source and the
-original 2601 Guide actor atlas at the authored positions. They are
-source-design visuals, not a new game build or runtime capture. The
-quality-pass integration owner must invoke `data.materialize_grand_arenas()?`
-in the Basin runtime overlay before snapshot export; the current 2601
-release remains unchanged.
+The member's walk-up triggers are on the immediate front/left/right
+standing squares, not the passive arrival. They check the existing
+active-run flag and exact preceding win count, face the player toward
+the member, set the original talking-object identifier and jump to the
+unchanged native Challenge label. Already-beaten and inactive members
+remain silent at the trigger, and manual interaction still works.
 
+Restore logic for these exact resized room/warp layouts moves only known
+former gate override values to the new gate block and removes an
+obsolete fixed-actor viewport roster. An old blocked standing tile or
+known pre-layout save returns to the centered passive arrival, or the
+new battle stance when resuming an active trainer battle. No persistent
+League run state, party, battle, badge, reward flag or warp index resets.
 
-## Automatic League staging
-
-The passive arrival lanes remain [4/5,16] in each Elite room and
-[4/5,22] for Casey. New northbound gold arrows at (4,15)/(5,15)
-or (4,21)/(5,21) indicate the prep-to-challenge threshold. The script
-is inactive while the player stands on the passive arrival, so they
-may open the party or item menu. At the E4 row only the two reachable
-entry lanes trigger; the wider Champion entrance also covers the
-remaining accessible first-row floor tiles (x1..24), so a side step
-does not bypass the challenge.
-
-Each step trigger checks the existing active-run event and exact
-preceding win count; failed or already-defeated members return silently.
-The accepted path is computed from the installed native collision,
-avoiding every actor and warp, and uses ordinary native big_step
-movement (four visible movement ticks per tile) to the existing
-battle actor's front square. It sets the same talking object as manual
-interaction and jumps to the unmodified original Challenge label. The
-original challenge, rematch, party, door and defeat-recovery programs
-do not change indices or flags. The old manual interaction stays
-available from saves already within a room. No Hall of Fame challenge-trigger changes.
-
-Static occupied-floor routes: Fern and Flint 17–18 brisk tiles, Veil
-21–22, Halden 19–20, Casey 13–27 depending on which accessible
-foyer tile is used. No arrival tile triggers, all routes are under the
-28-step bound, and no movement traverses a warp or occupied square.
-The registrar preserves the original run/recovery instructions and
-adds a short gold-marker preparation hint.
+Static authorship from the selected 2601 external pack: eight straight
+manual northbound tiles to each ordinary member, thirteen to Casey,
+closed gate prevents the next active warp and its existing open block
+restores all eight endpoints. All four Hall endpoints and all three
+read points are reachable. All gym source/collision cells remain the
+same. Preview images are source-design projections, with the exact
+2601 actor atlas at the proposed positions; not a compiled runtime
+capture or campaign playthrough. The integration owner invokes
+`data.materialize_grand_arenas()?` before snapshot export.

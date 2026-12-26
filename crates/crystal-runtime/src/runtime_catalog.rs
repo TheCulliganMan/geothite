@@ -2,6 +2,8 @@
 mod boundary_works_save;
 #[path = "league_lobby_save.rs"]
 mod league_lobby_save;
+#[path = "league_arena_save.rs"]
+mod league_arena_save;
 
 impl CrystalRuntime {
     pub fn growth_rates(&self) -> &crystal_core::systems::experience::GrowthRateCatalog {
@@ -4654,6 +4656,7 @@ impl CrystalRuntime {
         crate::save_compatibility::restore_itasca_path(self.data(), &mut state)?;
         boundary_works_save::restore(self.data(), &mut state)?;
         league_lobby_save::restore(self.data(), &mut state)?;
+        league_arena_save::restore(self.data(), &mut state)?;
         outdoor_mods::restore_posts(self.data(), &mut state);
         self.data().restore_town_neighbors(&mut state);
         crate::save_compatibility::restore_species_typings(self.data(), &mut state);
