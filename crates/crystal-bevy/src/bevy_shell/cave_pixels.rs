@@ -9,6 +9,7 @@ use super::BattleTransitionTile;
 
 mod accents;
 mod daylight;
+mod deep_caves;
 mod ice;
 mod industry;
 mod scenery;
@@ -170,6 +171,7 @@ impl Cache {
         }
         let original = tile.clone();
         let mut rgb = stone::draw(style, site, tile);
+        deep_caves::paint(style, site, &mut rgb);
         for ladder in &self.ladders {
             ladder.paint(style, site, &mut rgb);
         }

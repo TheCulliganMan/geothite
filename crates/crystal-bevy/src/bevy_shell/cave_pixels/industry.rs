@@ -8,7 +8,9 @@ type Sprite = &'static [&'static [u8; 24]];
 // Where a 3D fitting straddles a seam, its pixel version uses one whole block.
 fn sprite(map: &str, gx: i32, gy: i32) -> Option<Sprite> {
     match (map, gx, gy) {
-        ("MnR09Cave1F", 5, 0)
+        ("MnR10CaveB1F", 4, 0)
+        | ("MnR10CaveB1F", 10, 4)
+        | ("MnR09Cave1F", 5, 0)
         | ("MnR09Cave1F", 8, 1)
         | ("MnIronDrillApproach", 9, 0)
         | ("MnIronHaulage", 4 | 9 | 20, 0) => Some(TIMBER),
@@ -19,14 +21,18 @@ fn sprite(map: &str, gx: i32, gy: i32) -> Option<Sprite> {
         | ("MnIronDrillApproach", 6, 9)
         | ("MnIronVentilation", 7, 0 | 6)
         | ("MnIronVentilation", 10, 10)
+        | ("MnR10CaveB1F", 7, 9)
+        | ("MnR10CaveB1F", 14, 4)
         | ("MnIronDrillCore", 3, 3)
         | ("MnIronDrillCore", 12, 4) => Some(BRACE),
-        ("MnIronHaulage", 7 | 17, 0) => Some(WINCH),
+        ("MnIronHaulage", 7 | 17, 0) | ("MnR10CaveB1F", 8, 0) | ("MnR10CaveB1F", 17, 0) => {
+            Some(WINCH)
+        }
         ("MnIronVentilation", 4, 0) | ("MnIronVentilation", 11, 3) => Some(FAN),
         ("MnIronSump", 5, 0) | ("MnIronPumpGallery", 10, 3) | ("MnIronPumpGallery", 17, 0) => {
             Some(RECEIVER)
         }
-        ("MnIronSump", 7, 5) => Some(INTAKE),
+        ("MnIronSump", 7, 5) | ("MnR13CaveB1F", 11, 4) => Some(INTAKE),
         ("MnIronSump", 12, 1) | ("MnIronPumpGallery", 4, 0) | ("MnIronPumpGallery", 6, 3) => {
             Some(GAUGE)
         }
@@ -68,7 +74,7 @@ fn pigment(map: &str, ink: u8) -> Option<[u8; 3]> {
         ("MnIronVentilation", b'S') => return Some([121, 174, 212]),
         ("MnIronDrillCore", b's') => return Some([94, 60, 72]),
         ("MnIronDrillCore", b'S') => return Some([182, 109, 95]),
-        ("MnIronSump", b'S') => return Some([108, 169, 153]),
+        ("MnIronSump" | "MnR13CaveB1F", b'S') => return Some([108, 169, 153]),
         ("MnIronDrillApproach", b'+') => return Some([255, 147, 66]),
         _ => {}
     }
