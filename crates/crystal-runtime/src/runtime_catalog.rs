@@ -132,6 +132,7 @@ impl CrystalRuntime {
                 data.materialize_miner_ranger_trainers()?;
             }
         }
+        data.materialize_late_routes(&mut runtime_files)?;
         let audio_manifest = if audio_compression.is_none()
             && audio_manifest.music.is_empty()
             && audio_manifest.sound_effects.is_empty()

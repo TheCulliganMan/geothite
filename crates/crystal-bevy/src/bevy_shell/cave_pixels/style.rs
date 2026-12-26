@@ -108,6 +108,31 @@ impl Style {
                 Agate,
                 [0x181435, 0x434071, 0x9084b2, 0xe3cffb, 0xaf95ff, 0x2e427d],
             ),
+            "MnR13CaveB1F" => (
+                "MnR13CaveB1F",
+                Basin,
+                [0x102936, 0x345e59, 0x70917f, 0xd3e6ad, 0x5ce2ba, 0x145d75],
+            ),
+            "MnR10CaveB1F" => (
+                "MnR10CaveB1F",
+                Ore,
+                [0x211927, 0x704448, 0xb47d5b, 0xfed18e, 0xffb247, 0x354475],
+            ),
+            "MnR17CaveB1F" => (
+                "MnR17CaveB1F",
+                Mushrooms,
+                [0x231a35, 0x65517b, 0x9686aa, 0xe8cafa, 0xcc9cfe, 0x45417c],
+            ),
+            "MnR17CaveB2F" => (
+                "MnR17CaveB2F",
+                Frost,
+                [0x14243e, 0x42658d, 0x9fbfdf, 0xe4f6fb, 0x75e9e2, 0x2765ab],
+            ),
+            "MnR20CaveB1F" => (
+                "MnR20CaveB1F",
+                Frost,
+                [0x202042, 0x585f98, 0xa2a8e3, 0xe4ecff, 0xb1a6ff, 0x31558d],
+            ),
             "MnInnerBasin" => (
                 "MnInnerBasin",
                 Basin,
@@ -176,7 +201,9 @@ impl Style {
 
     pub(super) fn rock(self, id: u16) -> bool {
         match self.map {
-            "MnVoyageursIce1F" | "MnVoyageursIceB1F" => matches!(id, 0x47..=0x49),
+            "MnVoyageursIce1F" | "MnVoyageursIceB1F" | "MnR17CaveB2F" | "MnR20CaveB1F" => {
+                matches!(id, 0x47..=0x49)
+            }
             "MnIronHaulage" | "MnIronPumpGallery" => matches!(id, 0x51 | 0x64 | 0x65),
             "MnIronSump" => matches!(id, 0x4c | 0x54 | 0x55),
             "MnIronVentilation" => matches!(id, 0x4c | 0x4e | 0x4f),
