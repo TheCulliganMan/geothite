@@ -344,7 +344,7 @@ fn service_interior_qa_native_interactions_and_save() -> Result<()> {
     let mut rail = interior_life::fixture(&root, &r, "MnWinonaStation", (5, 11));
     let text = interior_life::talk(&mut rail, (5, 10));
     ensure!(
-        text.contains("WINTER REGISTER"),
+        text.contains("WINONA MAIL LOG") && text.contains("Mailbag intact"),
         "station story sign broken: {text}"
     );
     ensure!(

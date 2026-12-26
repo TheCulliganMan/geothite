@@ -729,7 +729,10 @@ fn residential_quality_native_review_and_old2602_continue() {
     travel(&mut c,&r,map);
     walk(&mut c,&r,(8,4));
     assert_eq!(at(&mut c),(8,4));
-    assert_eq!(super::r10_gallery::flags(&c),flags);
+    // A first actual town visit discovers its Fly destination, independently of the home.
+    let mut expected_flags = flags;
+    expected_flags.1.insert("ENGINE_FLYPOINT_MN_DULUTH".to_owned());
+    assert_eq!(super::r10_gallery::flags(&c), expected_flags);
     assert_eq!(c.shell.shell.session().state().bag.quantity(berry),original);
     super::overworld_explorer::review_views(&root,&r,&review,&[
         "room-mnduluthhillgardenhouse","room-mnwinonaquilthouse","room-mnwinonanethouse",
