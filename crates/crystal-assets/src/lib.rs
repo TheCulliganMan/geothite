@@ -472,6 +472,7 @@ mod northstar_trades;
 mod runtime_script_authoring;
 mod champion_second_act;
 mod grand_arenas;
+mod residential_quality;
 mod fair_festival;
 mod northstar_organizations;
 pub use northstar_organizations::{organization_actor_name, organization_room_name};
@@ -687,3 +688,4 @@ pub mod music_revisions;
 // stable. Runtime consumers disable this default feature in the workspace.
 #[cfg(any(test, feature = "pack-authoring"))]
 include!("pack_authoring.rs");
+

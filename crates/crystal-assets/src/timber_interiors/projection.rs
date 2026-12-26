@@ -1,7 +1,7 @@
 //! Resolve the same illustrated floor plan on native, Mothlight and timber
 //! sheets. A different footprint or split order keeps the pack's own artwork.
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, ensure};
 
 use super::{Collection, Palette, PublicRoom, Room, Tile, drawings};
 use crate::minnesota_talk::mankato_valley::interiors;
@@ -466,6 +466,54 @@ pub(super) fn resolve_prior(
     blocks: &[u16],
     layout: &[u8],
 ) -> Result<Option<Interior>> {
+    if let Some(plan) = crate::residential_quality::plan(map)
+        && plan.bank == tileset
+        && usize::from(plan.width) == width
+        && plan.blocks == blocks
+    {
+        let old_width = usize::from(plan.old_width);
+        let base = resolve_base(map, tileset, old_width, &plan.old, layout)?;
+        let old_cols = old_width * 2;
+        let cols = width * 2;
+        let art = drawings()?;
+        let mut cells = vec![None; plan.draw.len()];
+        let mut sheet = None;
+        if let Some(base) = base {
+            ensure!(base.cells.len() == plan.old.len() * 4, "residential base extent {map}");
+            if width == old_width {
+                sheet = base.sheet;
+            }
+            for (y, row) in base.cells.chunks_exact(old_cols).enumerate() {
+                for (x, &cell) in row.iter().enumerate() {
+                    let mut cell = cell;
+                    if let Some(cell) = &mut cell {
+                        cell.block = blocks[y / 2 * width + x / 2];
+                    }
+                    cells[y * cols + x] = cell;
+                }
+            }
+        }
+        for (i, finish) in plan.draw.iter().enumerate() {
+            if let Some(finish) = finish {
+                let (name, palette) = finish.split_once('|').context("residential art pair")?;
+                let (x, y) = (i % cols, i / cols);
+                let block = blocks[y / 2 * width + x / 2];
+                cells[i] = Some(art.classic_cell(name, block, palette)
+                    .with_context(|| format!("residential illustration {map}/{name}/{palette}"))?);
+            }
+        }
+        return Ok(Some(Interior { sheet, cells }));
+    }
+    resolve_base(map, tileset, width, blocks, layout)
+}
+
+fn resolve_base(
+    map: &str,
+    tileset: &str,
+    width: usize,
+    blocks: &[u16],
+    layout: &[u8],
+) -> Result<Option<Interior>> {
     if (!map.starts_with("Mn") && !crate::link_club::is_link_club_map(map))
         || width == 0
         || blocks.is_empty()
@@ -539,7 +587,7 @@ pub(super) fn resolve_prior(
 #[cfg(test)]
 mod tests {
     use super::{drawings, resolve};
-    use anyhow::{Context, Result};
+    use anyhow::{Context, Result, ensure};
 
     #[test]
     fn clinic_floor_stops_at_fixtures_and_the_exit_mat() -> Result<()> {

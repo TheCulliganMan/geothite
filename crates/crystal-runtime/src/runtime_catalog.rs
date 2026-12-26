@@ -137,6 +137,7 @@ impl CrystalRuntime {
                 data.materialize_landmark_rooms()?;
                 data.materialize_quality_interiors()?;
                 data.materialize_grand_arenas()?;
+                data.materialize_residential_quality()?;
             }
         }
         data.materialize_late_routes(&mut runtime_files)?;
@@ -5482,3 +5483,4 @@ fn collect_fishing_encounter_keys(
         }
     }
 }
+
