@@ -2026,9 +2026,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if source_paving { response = vec3<f32>(0.94, 0.025, 0.30); }
     if source_fabric { response = vec3<f32>(0.98, 0.02, 0.15); }
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
+    if source_mineral { response = vec3<f32>(0.96, 0.025, 0.30); }
+@if(VOXEL_HDR) {
     if source_mineral || source_stone_relief || styled_outdoor_rock {
         response = vec3<f32>(0.92, 0.028, 0.36);
     }
+}
     if source_buoy { response = vec3<f32>(0.65, 0.035, 0.40); }
     if town_paint_kind == 0.0 { response = vec3<f32>(0.40, 0.04, 0.85); } // ceramic
     if town_paint_kind == 1.0 { response = vec3<f32>(0.94, 0.025, 0.35); } // plaster
@@ -2047,7 +2050,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         response = vec3<f32>(0.22, 0.02, water_reflection.z);
         N = water_normal;
     }
-    // Apply only authenticated hard/wood materials in a real Minnesota
+@if(VOXEL_HDR) {
+    // High is the only modeled-world profile that enables HDR. The
+    // low/software and browser Balanced pipelines retain their original
+    // material cost. Apply only authenticated hard/wood materials in a real Minnesota
     // outdoor scene; no atlas sprites, foliage, skin, water, emitters or
     // interior palettes can accidentally inherit this relief. All shadow
     // and occluder passes continue using the true geometric normal.
@@ -2122,6 +2128,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let key_delta=max(dot(bumped,sun_direction),0.0)-max(dot(geom,sun_direction),0.0);
         shaded*=1.0+clamp(key_delta*relief_weight,-0.19,0.19)*sun_gain*visibility;
     }
+}
     let metallic = clamp(surface.material.metallic, 0.0, 1.0);
     if metallic > 0.0 { response.z = max(response.z, metallic); }
     if response.z > 0.0 {
