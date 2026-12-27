@@ -832,3 +832,5 @@ mod cinematic_north;
 
 #[path = "tests/cinematic_late.rs"]
 mod cinematic_late;
+
+mod quality_optional_towns;

@@ -477,6 +477,7 @@ mod fair_festival;
 mod northstar_organizations;
 pub use northstar_organizations::{organization_actor_name, organization_room_name};
 mod western_towns;
+mod quality_optional_towns;
 mod landmark_rooms;
 mod quality_interiors;
 mod cinematic_south;
