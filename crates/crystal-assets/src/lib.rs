@@ -496,6 +496,7 @@ mod world_quests_north;
 mod route_complexity;
 mod route_complexity_lakes;
 mod route_hidden_items_north;
+mod world_city_north;
 mod route_complexity_west;
 mod route_complexity_ridge;
 pub use western_towns::record_pier_landing;
