@@ -1442,6 +1442,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         && in.uv.y>=10000.0 && in.uv.y<25360.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
+        ns_floor_kind = k;
         let p=vec2<f32>(in.uv.x-84050.0,in.uv.y-10000.0-k*1024.0);
         let aa=clamp(max(length(uv_dx),length(uv_dy))*0.55,0.035,2.0);
         let pigment=ns_floor_color(p,k,aa);
