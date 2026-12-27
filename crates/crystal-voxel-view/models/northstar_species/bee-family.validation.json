@@ -1,0 +1,107 @@
+{
+  "rustlebee": {
+    "parts": 67,
+    "vertices": 14126,
+    "triangles": 27984,
+    "bounds_min": [
+      -56.999999,
+      0.0,
+      -66.000003
+    ],
+    "bounds_max": [
+      56.999999,
+      95.999998,
+      53.549999
+    ],
+    "joint_counts": {
+      "body": 13,
+      "head": 6,
+      "jaw": 2,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "crest": 2,
+      "left": 1,
+      "tip_left": 1,
+      "foot_left": 9,
+      "hind_left": 4,
+      "foot_right": 9,
+      "brow_right": 1,
+      "crest_right": 2,
+      "right": 1,
+      "tip_right": 1,
+      "hind_right": 4
+    }
+  },
+  "patchebee": {
+    "parts": 83,
+    "vertices": 15504,
+    "triangles": 30676,
+    "bounds_min": [
+      -64.999998,
+      0.0,
+      -66.000003
+    ],
+    "bounds_max": [
+      64.999998,
+      95.999998,
+      60.000002
+    ],
+    "joint_counts": {
+      "body": 27,
+      "head": 8,
+      "jaw": 4,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "crest": 2,
+      "left": 1,
+      "tip_left": 1,
+      "hind_left": 4,
+      "foot_right": 8,
+      "foot_left": 8,
+      "brow_right": 1,
+      "crest_right": 2,
+      "right": 1,
+      "tip_right": 1,
+      "hind_right": 4
+    }
+  },
+  "rivetqueen": {
+    "parts": 93,
+    "vertices": 15993,
+    "triangles": 31614,
+    "bounds_min": [
+      -77.999997,
+      0.0,
+      -66.000003
+    ],
+    "bounds_max": [
+      77.999997,
+      99.421102,
+      60.000002
+    ],
+    "joint_counts": {
+      "body": 33,
+      "head": 12,
+      "jaw": 4,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "crest": 2,
+      "left": 1,
+      "tip_left": 1,
+      "hind_left": 4,
+      "foot_right": 8,
+      "foot_left": 8,
+      "brow_right": 1,
+      "crest_right": 2,
+      "right": 1,
+      "tip_right": 1,
+      "hind_right": 4
+    }
+  }
+}

@@ -80,202 +80,23 @@ fn feelers(m: &mut Model, stalk: usize, bulb: usize, [x, y, z]: Point, h: i32) {
 pub(super) fn bee(m: &mut Model, name: &str) {
     let worker = name == "rustlebee";
     let queen = name == "rivetqueen";
-    let width = if queen { 32 } else { 24 };
-    let span = if queen {
-        78
-    } else if worker {
-        57
-    } else {
-        65
-    };
-    // The rusty patch sits within the yellow band between two dark
-    // ridges. In later stages it becomes an exposed plate on either side.
-    abdomen(
-        m,
-        [[0, 39, 20], [0, 32, -55]],
-        [width, width, 4],
-        |t, x, up| {
-            let band = t + 0.042 * up;
-            let seam = (0.22..0.38).contains(&band) || (0.57..0.72).contains(&band);
-            let patch = (0.38..0.59).contains(&t) && x.abs() > 0.74 && up > 0.;
-            let pigment = if seam && !patch || t > 0.91 {
-                DARK
-            } else {
-                LIGHT
-            };
-            let ridge = if seam { 0.065 } else { 0. };
-            (0.93 + 0.15 * t + ridge, pigment)
-        },
-    );
-    m.taper(BODY, DARK, [0, 36, -45], [0, 27, -66], 8, 0);
-    m.ball(BODY, DARK, [0, 46, 11], [23, 22, 24]);
-    m.ball(
-        BODY,
-        if worker { LIGHT } else { WHITE },
-        [0, 53, 15],
-        [26, 19, 25],
-    );
-    m.ball(HEAD, DARK, [0, 60, 30], [21, 19, 20]);
-    m.ball(
-        HEAD,
-        if worker { WHITE } else { DARK },
-        [0, 51, 43],
-        [14, 10, 8],
-    );
-    let jaw = m.jaw([0, 48, 42]);
-    m.ball(jaw, INK, [0, 48, 50], [7, 3, 3]);
-    m.ball(
-        jaw,
-        if worker { WHITE } else { DARK },
-        [0, 45, 48],
-        [7, 3, 5],
-    );
-    let (lid, _) = m.eye_joints(HEAD, 61, 7);
-    m.pair(lid, WHITE, [10, 61, 46], [7, 10, 4]);
-    m.eyes(HEAD, [0, 61, 49], 10, 7);
-    feelers(m, DARK, LIGHT, [7, 72, 28], 19);
-    if queen {
-        m.taper(HEAD, LIGHT, [0, 72, 36], [0, 95, 41], 10, 0);
-        m.ball(HEAD, WHITE, [0, 79, 44], [3, 4, 2]);
+    let span = if queen { 78 } else if worker { 57 } else { 65 };
+    m.eye_joints(HEAD, 61, 7);
+    m.jaw([0, 48, 42]);
+    for (s, ear) in EARS {
+        m.hinge(ear, [s * 7, 72, 28]);
+        let brow = if s < 0 {
+            crate::regional_species::LEFT_BROW
+        } else {
+            crate::regional_species::RIGHT_BROW
+        };
+        m.hinge(brow, [s * 10, if worker { 71 } else { 69 }, 44]);
     }
     for (s, arm, tip) in WINGS {
-        m.brow(
-            [s * 10, if worker { 71 } else { 69 }, 44],
-            if queen { LIGHT } else { DARK },
-            [8, 3, 5],
-            if worker { s * 5 } else { s * 22 },
-        );
-        if worker {
-            m.tilt(HEAD, LIGHT, [s * 15, 53, 43], [5, 3, 4], [0, s * 21, 0]);
-            for i in 0..3 {
-                m.leaf(
-                    BODY,
-                    LIGHT,
-                    [s * 12, 62, 19],
-                    [s * (28 - 3 * i), 55 - 7 * i, 25],
-                    7,
-                    7,
-                );
-            }
-        } else {
-            m.taper(jaw, LIGHT, [s * 10, 47, 45], [s * 5, 42, 54], 4, 1);
-        }
-        // The worker has two small rounded wings. The outer pair grows
-        // a narrow seam of wax as the abdomen gains its riveted plates.
         m.hinge(arm, [s * 12, 48, 2]);
         m.hinge(tip, [s * span * 2 / 3, 63, -14]);
-        let seam = |t: f32, u: f32| {
-            if !worker && (u.abs() < 0.12 && t < 0.72 || (t - 0.55 - 0.23 * u).abs() < 0.033) {
-                LIGHT
-            } else {
-                WHITE
-            }
-        };
-        let rise = if worker {
-            87
-        } else if queen {
-            94
-        } else {
-            90
-        };
-        blade(
-            m,
-            arm,
-            [[s * 8, 48, 2], [s * (span - 13), rise, -17]],
-            [if worker { 13 } else { 16 }, 5],
-            [-s * 4, 5, 1],
-            Planform::Paddle,
-            seam,
-        );
-        blade(
-            m,
-            tip,
-            [
-                [s * 10, 46, 2],
-                [
-                    s * span,
-                    if queen { 66 } else { 61 },
-                    if worker { -23 } else { -31 },
-                ],
-            ],
-            [11, 5],
-            [s * 5, 7, 1],
-            Planform::Paddle,
-            seam,
-        );
-        m.tilt(
-            BODY,
-            LIGHT,
-            [s * (width - 1), 42, -16],
-            [5, 12, 12],
-            [9, 0, s * 23],
-        );
-        if worker {
-            m.leaf(HEAD, LIGHT, [s * 4, 70, 44], [s * 15, 75, 27], 4, 4);
-            m.ball(BODY, WHITE, [s * 16, 57, 5], [10, 10, 13]);
-            m.ball(
-                LEFT_FOOT + usize::from(s > 0),
-                LIGHT,
-                [22 * s, 20, 21],
-                [6, 7, 6],
-            );
-        } else {
-            m.leaf(
-                HEAD,
-                if queen { LIGHT } else { WHITE },
-                [0, 63, 50],
-                [s * 19, 75, 35],
-                5,
-                5,
-            );
-            m.tilt(
-                HEAD,
-                LIGHT,
-                [s * 19, 62, 30],
-                [5, 12, 11],
-                [0, s * 16, s * 8],
-            );
-            m.ball(HEAD, WHITE, [s * 22, 65, 34], [3; 3]);
-            m.tilt(BODY, DARK, [s * 12, 44, -44], [9, 11, 7], [0, s * 16, 0]);
-            m.ball(BODY, WHITE, [s * 12, 46, -50], [3; 3]);
-            let hand = [s * 31, 29, 41];
-            m.taper(BODY, DARK, [s * 13, 45, 15], hand, 7, 6);
-            m.ball(BODY, DARK, hand, [11, 10, 12]);
-            m.tilt(BODY, LIGHT, [s * 30, 32, 46], [12, 6, 8], [23, 0, s * 12]);
-            m.ball(BODY, WHITE, [s * 29, 35, 51], [3; 3]);
-            for i in [-1, 1] {
-                m.taper(
-                    BODY,
-                    LIGHT,
-                    [s * 31 + i * 7, 31, 43],
-                    [s * 31 + i * 5, 21, 60],
-                    5,
-                    1,
-                );
-            }
-            for i in -1..=1 {
-                m.ball(
-                    BODY,
-                    WHITE,
-                    [s * (width + 3 - 2 * i * i), 38 + i * 6, -14 + i * 10],
-                    [4; 3],
-                );
-            }
-        }
-        if queen {
-            m.taper(HEAD, LIGHT, [s * 11, 75, 32], [s * 17, 90, 37], 6, 1);
-            m.tilt(BODY, DARK, [s * 22, 44, -28], [15, 20, 18], [0, 0, -s * 30]);
-            m.tilt(
-                BODY,
-                LIGHT,
-                [s * 23, 45, -40],
-                [11, 14, 7],
-                [0, -s * 17, -s * 30],
-            );
-            m.ball(BODY, WHITE, [s * 23, 48, -46], [4, 4, 3]);
-        }
     }
-    legs_from(m, DARK, 22, width + 7, [7, 36, 12]);
+    super::super::starter_sculpts::append(m, name);
 }
 
 pub(super) fn mayfly(m: &mut Model, name: &str) {
@@ -552,107 +373,13 @@ pub(super) fn skipper(m: &mut Model, name: &str) {
 
 pub(super) fn hopper(m: &mut Model, name: &str) {
     let fan = name == "windhopper";
-    m.tilt(BODY, DARK, [0, 36, -6], [17, 15, 36], [8, 0, 0]);
-    m.ball(HEAD, LIGHT, [0, 49, 25], [18, 21, 19]);
+    super::super::starter_sculpts::append(m, name);
     m.pair(HEAD, DARK, [12, 50, 36], [9, 13, 7]);
     m.eyes(HEAD, [0, 50, 42], 12, 9);
     let jaw = m.jaw([0, 40, 34]);
-    m.ball(jaw, DARK, [0, 38, 40], [8, 4, 5]);
-    m.ball(jaw, LIGHT, [0, 35, 40], [7, 4, 5]);
-    for (s, ear) in EARS {
-        m.hinge(ear, [s * 6, 57, 24]);
-        m.leaf(jaw, DARK, [s * 11, 38, 34], [s * 6, 30, 46], 5, 4);
-        m.brow(
-            [s * 11, 61, 38],
-            LIGHT,
             [8, 3, 5],
             s * if fan { 18 } else { 4 },
         );
-        // Bury the antenna bases in the crown so the head can dip on
-        // landing while the feelers are still trailing behind it.
-        m.ball(HEAD, LIGHT, [s * 7, 64, 24], [6, 7, 7]);
-        m.taper(ear, DARK, [s * 6, 51, 24], [s * 12, 84, 18], 4, 2);
-        m.taper(ear, DARK, [s * 11, 81, 19], [s * 8, 97, 2], 3, 0);
-        m.leaf(HEAD, LIGHT, [s * 9, 59, 41], [s * 18, 64, 27], 4, 5);
-    }
-    abdomen(m, [[0, 43, 18], [0, 42, -60]], [16, 13, 1], |t, x, _| {
-        let band = (PI * 5. * t).sin().abs();
-        (
-            1.22 - 0.63 * t,
-            if x.abs() > 0.7 || band < 0.28 {
-                DARK
-            } else {
-                LIGHT
-            },
-        )
-    });
-    for (s, arm, tip) in WINGS {
-        let pivot = [s * 16, 41, 0];
-        m.ball(arm, LIGHT, pivot, [11; 3]);
-        m.ball(arm, DARK, [s * 22, 41, 6], [6; 3]);
-        m.ball(arm, LIGHT, [s * 24, 42, 10], [3; 3]);
-        if fan {
-            for i in 0..4 {
-                let end = [s * (29 + 12 * i), 96 - i * i * 4, -17 - i * 6];
-                blade(
-                    m,
-                    tip,
-                    [pivot, end],
-                    [12, 6],
-                    [s * 5, 2, 0],
-                    Planform::Fan,
-                    |t, u| {
-                        if u.abs() > 0.87 || t > 0.88 || u.abs() < 0.13 && t < 0.55 {
-                            DARK
-                        } else if i == 2 && t > 0.70 {
-                            WHITE
-                        } else {
-                            LIGHT
-                        }
-                    },
-                );
-            }
-        } else {
-            blade(
-                m,
-                arm,
-                [[s * 6, 42, 10], [s * 20, 31, -58]],
-                [11, 7],
-                [s * 4, 7, 0],
-                Planform::Sickle,
-                |t, u| {
-                    if u.abs() > 0.84 || u.abs() < 0.18 && t < 0.68 {
-                        DARK
-                    } else {
-                        LIGHT
-                    }
-                },
-            );
-        }
-    }
-    for (s, fore, rear) in [(-1, LEFT_FOOT, LEFT_HIND), (1, RIGHT_FOOT, RIGHT_HIND)] {
-        m.taper(fore, DARK, [s * 6, 37, 9], [s * 22, 4, 23], 5, 4);
-        let knee = [s * 31, 51, -28];
-        m.taper(rear, LIGHT, [s * 11, 28, -7], knee, 10, 6);
-        m.taper(rear, DARK, [s * 17, 32, -18], [s * 33, 55, -31], 4, 3);
-        m.taper(rear, LIGHT, [s * 33, 45, -29], [s * 36, 21, -38], 6, 4);
-        m.taper(rear, DARK, knee, [s * 37, 4, -39], 5, 4);
-        m.ball(rear, LIGHT, knee, [7; 3]);
-        m.ball(rear, DARK, [s * 35, 51, -30], [5; 3]);
-        m.ball(rear, LIGHT, [s * 38, 52, -30], [3; 3]);
-        // The tibial spurs fold with the planted rear leg on takeoff.
-        for i in 0..3 {
-            m.taper(
-                rear,
-                DARK,
-                [s * 34, 35 - 8 * i, -32 - 3 * i],
-                [s * 40, 41 - 8 * i, -42 - 3 * i],
-                3,
-                0,
-            );
-        }
-        m.ball(fore, DARK, [s * 22, 4, 24], [6, 4, 8]);
-        m.ball(rear, DARK, [s * 37, 4, -39], [6, 4, 9]);
     }
 }
 
