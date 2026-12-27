@@ -185,7 +185,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                     turbine(&mut k)
                 }
                 ("MnIceTransfer", 0x5e) => roller(&mut k, vertical),
-                ("MnIceOperations", 0x5b) => switchboard(&mut k, &pp, true),
+                ("MnIceOperations", 0x5b) => signature::switchgear(&mut k),
                 ("MnIceRecords", 0x5d) => drawer(&mut k, &pp, 14.5),
                 _ => switchboard(&mut k, &pp, false),
             }
