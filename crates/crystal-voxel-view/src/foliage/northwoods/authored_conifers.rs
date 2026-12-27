@@ -119,6 +119,34 @@ pub(super) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Side-on projected leaf area is a proxy for native gameplay silhouette:
+    // previous flat feather cards had <1.8 at both LODs, becoming stick trees
+    // when crossing whorls were seen along the camera's horizon.
+    fn lateral_leaf_area(m: &Model, indices: &[u32]) -> f32 {
+        indices
+            .chunks_exact(3)
+            .filter_map(|tri| {
+                let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+                if !ids.iter().all(|&i| m.needles[i]) {
+                    return None;
+                }
+                let [a, b, c] = ids.map(|i| Vec3::from_array(m.positions[i]));
+                let cross = (b - a).cross(c - a).abs();
+                Some((cross.x + cross.z) * 0.25)
+            })
+            .sum()
+    }
+    #[test]
+    fn foliage_has_real_side_on_volume_in_both_lods() {
+        for source in [
+            include_model!("models/northstar_woodlands/white_pine.mesh.json"),
+            include_model!("models/northstar_woodlands/spruce.mesh.json"),
+        ] {
+            let m = Model::checked(source).expect("bounded authored asset");
+            assert!(lateral_leaf_area(&m, &m.indices) > 3.3);
+            assert!(lateral_leaf_area(&m, &m.far_indices) > 2.3);
+        }
+    }
     #[test]
     fn exact_blender_models_have_bounded_indexed_lod_and_actual_needle_paint() {
         for src in [
