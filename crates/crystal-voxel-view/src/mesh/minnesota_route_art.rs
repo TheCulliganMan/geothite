@@ -518,6 +518,7 @@ pub(super) fn append(
         if !field(&t.source)
             || t.priority
             || !free(i, claimed)
+            || mesh.authored_cells[i].is_some()
             || ((56..=71).contains(&p.x) && (44..=55).contains(&p.y))
         {
             continue;
@@ -617,6 +618,89 @@ pub(super) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exact_native_park_source_claims_only_hedges_and_keeps_oak_and_pool() {
+        use bevy::prelude::{Handle, UVec2, Vec2};
+        let w = 112;
+        let h = 72;
+        let mut frame = VisualWorldFrame::default();
+        frame.map_id = PARK.into();
+        frame.grid_size = UVec2::new(w, h);
+        frame.tile_size = Vec2::splat(8.);
+        frame.snow_ground = Some(false);
+        frame.tiles = (0..h)
+            .flat_map(|y| {
+                (0..w).map(move |x| {
+                    let park_hedge = (x / 4 == 3 || x / 4 == 4) && y / 4 == 1;
+                    let oak = x / 4 == 6 && y / 4 == 14;
+                    let pool = (52..64).contains(&x) && (44..52).contains(&y);
+                    let (block, glyph) = if park_hedge || oak {
+                        (6, 0x0c + x % 4 + 16 * (y % 4))
+                    } else if pool {
+                        (7, 0x14)
+                    } else {
+                        (2, 1)
+                    };
+                    VisualTile {
+                        column: x,
+                        row: y,
+                        texture: Handle::default(),
+                        animation_frames: None,
+                        priority: false,
+                        source: VisualTileSource {
+                            tileset_id: "park".into(),
+                            metatile_id: block as u16,
+                            tile_index: glyph as u16,
+                            subtile_column: (x % 4) as u8,
+                            subtile_row: (y % 4) as u8,
+                        },
+                    }
+                })
+            })
+            .collect();
+        let count = (w * h) as usize;
+        let cells = frame.tiles.iter().collect::<Vec<_>>();
+        let geometry = GridGeometry {
+            width: w as usize,
+            height: h as usize,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![None; count],
+            footing_heights: vec![0.; count],
+            ..Default::default()
+        };
+        let mut claimed = vec![false; count];
+        append(
+            &mut mesh,
+            &frame,
+            &cells,
+            &geometry,
+            &mut claimed,
+            &vec![false; count],
+        );
+        assert_eq!(claimed.iter().filter(|&&v| v).count(), 32);
+        assert!(
+            !claimed[56 * w as usize + 24],
+            "standalone oak belongs to old native canopy"
+        );
+        assert!(
+            !claimed[44 * w as usize + 52],
+            "sculpture leaves animated water ownership intact"
+        );
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .any(|p| p[0] > 52. * 8. && p[0] < 64. * 8. && p[1] > 24.),
+            "actual volumetric cherry above lower pond"
+        );
+        assert!(mesh.footing_heights.iter().all(|h| *h == 0.));
+    }
+
     #[test]
     fn crop_quadrants_do_not_invent_terrain() {
         let mut s = VisualTileSource {
