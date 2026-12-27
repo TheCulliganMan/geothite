@@ -1315,6 +1315,9 @@ fn style(m: &mut Figure, d: &Design) {
 }
 
 pub(super) fn draw(m: &mut Figure, d: &Design) {
+    if super::super::major_portraits::draw(m, d) {
+        return;
+    }
     let c = d.hair_color;
 
     let bald = d.hair == Hair::Fringe

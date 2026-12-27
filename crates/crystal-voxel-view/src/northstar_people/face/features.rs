@@ -24,7 +24,16 @@ pub(super) fn draw(
     }
     mouth(m, d, f, e.mouth, style.is_some());
     facial_hair(m, d);
-    if f.young || style.is_some() || matches!(d.mark, Mark::Beard | Mark::Mustache) {
+    if d.source == "mn_rival_reed" {
+        for (x, y) in [(-0.089, 2.727), (-0.032, 2.711), (0.032, 2.711), (0.089, 2.727)] {
+            f.spot(m, mix(d.hair_color, d.skin, 0.30), v(x, y, 0.012), 0.008, 0.011);
+        }
+    }
+    if f.young
+        || style.is_some()
+        || matches!(d.source, "mn_rival_reed" | "mn_portrait_ice_enforcer" | "mn_story_ivy")
+        || matches!(d.mark, Mark::Beard | Mark::Mustache)
+    {
         nose(m, d, f);
     } else {
         super::ink::nose(m, d, f);
@@ -152,7 +161,13 @@ fn cheek(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32, marks: Op
     }
 }
 fn nose(m: &mut Figure, d: &Design, f: &Face) {
-    let k = if f.young {
+    let k = if d.source == "mn_portrait_ice_enforcer" {
+        1.54
+    } else if d.source == "mn_rival_reed" {
+        1.06
+    } else if d.source == "mn_story_ivy" {
+        0.84
+    } else if f.young {
         0.68
     } else if f.mature {
         1.29
@@ -163,7 +178,8 @@ fn nose(m: &mut Figure, d: &Design, f: &Face) {
     };
     let w = 0.036 * k;
     let z = 0.037 * k;
-    let center = 2.932;
+    let center = if d.source == "mn_portrait_ice_enforcer" { 2.918 } else { 2.932 };
+    let base = if matches!(d.source, "mn_rival_reed" | "mn_portrait_ice_enforcer" | "mn_story_ivy") { f.base(0., center) } else { 0.495 };
     let rows = [
         (-0.035, 0.35, 0.22),
         (-0.021, 1., 0.79),
@@ -171,14 +187,14 @@ fn nose(m: &mut Figure, d: &Design, f: &Face) {
         (0.039, 0.59, 0.59),
         (0.095, 0.47, 0.11),
     ]
-    .map(|(y, sw, sz)| Ring::at(H, v(0., center + y * k, 0.505), sw * w, sz * z));
+    .map(|(y, sw, sz)| Ring::at(H, v(0., center + y * k, base + 0.010), sw * w, sz * z));
     m.loft(mix(d.skin, 0xd77253, 0.13), Quat::IDENTITY, 10, 0.84, &rows);
     if f.mature || d.width > 1.08 {
         for s in [-1., 1.] {
             m.oval(
                 H,
                 mix(d.skin, INK, 0.49),
-                v(w * s * 0.64, center - 0.020, 0.506 + 0.61 * z),
+                v(w * s * 0.64, center - 0.020, base + 0.011 + 0.61 * z),
                 v(0.011, 0.007, 0.009),
             );
         }
