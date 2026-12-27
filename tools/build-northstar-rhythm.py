@@ -50,6 +50,8 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 from mathutils import Vector
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
+def smooth(lo,hi,x):
+ t=clamp((x-lo)/(hi-lo));return t*t*(3-2*t)
 def curve(species,name,joint,rows,sides,center,width,depth,colour):
  frames=[];prev=None
  for j in range(rows+1):
@@ -82,6 +84,11 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
   front=clamp((f-.04)*2.6)
   mark1=clamp(1-12*abs(t-(.57+.16*abs(u))))
   mark2=clamp(1-13*abs(t-(.77+.10*abs(u)))) if n==3 else 0
+  if n==3:
+   # The approved adult has two broad, continuous conductor pulses on
+   # its pale chest, not two tiny seam-like marks. Infant/midstage untouched.
+   mark1=1-smooth(.035,.09,abs(t-(.57+.16*abs(u))))
+   mark2=1-smooth(.035,.09,abs(t-(.77+.10*abs(u))))
   mark=max(mark1,mark2)*front
   flank=clamp(1-10*abs(t-.30-.06*math.cos(a)))*clamp((-f+.35)*2)
   return(x,yy,zz),pigment(.97*front*(1-mark),.94*max(mark,flank),.96*(1-max(front,flank)))
@@ -107,6 +114,11 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
  def crest_colour(t,u,f):
   white=clamp((f-.14)*2.6)*clamp((.97-t)*6)
   gold=clamp((f+.55)*2.0)
+  if n==3:
+   # Native Valorythm: broad gold blade, narrow ivory leading edge and
+   # dark navy underside. Keep the exact existing crown geometry and rig.
+   white=smooth(.82,.98,f)*clamp((.99-t)*8)
+   gold=smooth(-.65,-.05,f)
   return pigment(.96*white,.96*gold*(1-white),.95*(1-max(white,gold)))
  curve(species,'sweeping rhythm crest','crest',32,30,crest,lambda t:(12 if n==1 else 17)*(1-.26*t),lambda t:8+4*wave(t),crest_colour)
  # Short counter-ear differs from crest; two only. It attaches to HEAD.
@@ -157,6 +169,11 @@ for n,species in enumerate(('pipulse','cadenset','valorythm'),1):
     u=math.cos(a);f=math.sin(a);r=wave(t)**.55
     x=side*reach+r*10*u;yy=h+20*(t-.5);zz=13+r*7*f
     circle=clamp(1-((u/.70)**2+((t-.5)/.24)**2))*clamp((f-.13)*3)
+    if n==3:
+     # Four clearly defined gold electrode centers in the approved adult
+     # portrait. Warm round discs remain inset inside their ivory padding.
+     ellipse=1-((u/.85)**2+((t-.5)/.31)**2)
+     circle=smooth(.02,.33,ellipse)*smooth(.10,.55,f)
     return(x,yy,zz),pigment(.97*(1-circle),.96*circle,0)
    mesh_part(species,'electrode palm',tip,24,26,palm,0)
    for i in (-1,0,1,2):
