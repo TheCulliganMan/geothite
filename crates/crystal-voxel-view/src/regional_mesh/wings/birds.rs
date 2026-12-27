@@ -420,117 +420,18 @@ pub(super) fn owl(m: &mut Model, name: &str) {
 
 pub(super) fn swallow(m: &mut Model, name: &str) {
     let flying = name == "bankwing";
-    m.tilt(BODY, DARK, [0, 38, -2], [23, 20, 32], [21, 0, 0]);
-    m.ball(BODY, LIGHT, [0, 32, 7], [19, 18, 25]);
-    m.ball(HEAD, DARK, [0, 59, 20], [22, 18, 19]);
-    m.ball(HEAD, LIGHT, [0, 55, 26], [21, 12, 15]);
-    m.pair(HEAD, DARK, [11, 61, 34], [10, 8, 6]);
+    super::super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, 60, 6);
     m.pair(lid, WHITE, [11, 60, 36], [7, 7, 5]);
-    m.tilt(BODY, DARK, [0, 44, 20], [20, 8, 13], [16, 0, 0]);
     m.eyes(HEAD, [0, 60, 41], 11, 6);
     bill(m, DARK, [53, 33], [if flying { 29 } else { 22 }, 8, 5, 2]);
-    for (s, arm, tip) in WINGS {
+    for (s, _, _) in WINGS {
         m.brow(
             [s * 11, 66, 38],
             DARK,
             [8, 3, 4],
             s * if flying { 22 } else { 5 },
         );
-        m.leaf(HEAD, DARK, [s * 4, 70, 32], [s * 21, 76, 0], 6, 6);
-        m.leaf(HEAD, LIGHT, [s * 10, 52, 37], [s * 29, 55, 20], 7, 6);
-        for i in 0..3 {
-            m.leaf(
-                arm,
-                DARK,
-                [s * (17 + 3 * i), 49 + 3 * i, 4],
-                [s * (30 + 4 * i), 31 + 3 * i, 8],
-                6,
-                6,
-            );
-        }
-        m.leaf(HEAD, LIGHT, [7 * s, 63, 37], [21 * s, 67, 16], 3, 4);
-        m.leaf(HEAD, LIGHT, [18 * s, 55, 28], [14 * s, 47, 7], 6, 5);
-        let tail = if flying {
-            [s * 35, 85, -74]
-        } else {
-            [s * 23, 62, -59]
-        };
-        blade(
-            m,
-            BODY,
-            [[0, 31, -12], tail],
-            [12, 7],
-            [s * 7, -10, -5],
-            Planform::Sickle,
-            |t, u| {
-                if u.abs() < 0.47 && t < 0.88 {
-                    LIGHT
-                } else {
-                    DARK
-                }
-            },
-        );
-        let elbow = if flying {
-            [s * 53, 79, -3]
-        } else {
-            [s * 27, 42, -8]
-        };
-        m.taper(arm, DARK, [s * 10, 38, 2], elbow, 13, 10);
-        if flying {
-            // The tunnel arch at the wing root frames the opening below it.
-            m.tilt(arm, DARK, [s * 43, 64, 0], [29, 13, 14], [0, 0, s * 36]);
-            m.tilt(arm, DARK, [s * 65, 70, -6], [25, 13, 13], [0, 0, -s * 26]);
-            m.leaf(arm, INK, [s * 16, 39, 6], [s * 56, 72, 9], 7, 6);
-            m.leaf(arm, INK, [s * 18, 39, -6], [s * 57, 72, -12], 7, 6);
-            m.leaf(arm, LIGHT, [s * 48, 66, -12], [s * 85, 59, -16], 7, 8);
-            m.leaf(arm, LIGHT, [s * 48, 67, 8], [s * 85, 59, 1], 7, 7);
-        } else {
-            m.tilt(arm, DARK, elbow, [14, 13, 17], [-12, 0, 0]);
-        }
-        for i in 0..4 {
-            let end = if flying {
-                [s * (105 - i * 8), 53 - 9 * i, -23]
-            } else {
-                [s * (40 - i * 5), 27 - i * 3, -29]
-            };
-            blade(
-                m,
-                tip,
-                [[elbow[0] - i * 5 * s, elbow[1] - 3 * i, 0], end],
-                [13, 7],
-                [s * 7, 6, -4],
-                Planform::Sickle,
-                |t, u| {
-                    if u.abs() < 0.48 && t > 0.44 {
-                        LIGHT
-                    } else {
-                        DARK
-                    }
-                },
-            );
-            m.leaf(
-                tip,
-                LIGHT,
-                [elbow[0] - i * 6 * s, elbow[1] - 4 * i, 6],
-                [end[0], end[1] - 6, -19],
-                8,
-                5,
-            );
-            let shoulder = if flying {
-                [s * (59 - i * 5), 71 - i * 4, -9]
-            } else {
-                [s * 22, 45, -16]
-            };
-            m.leaf(
-                tip,
-                LIGHT,
-                shoulder,
-                [end[0], end[1], end[2] - 3],
-                if flying { 8 } else { 5 },
-                5,
-            );
-        }
     }
     toes(m, DARK, 12, 7);
     // Bank excavators have longer curved claws than the burrow chicks.

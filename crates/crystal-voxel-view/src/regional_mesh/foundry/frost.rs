@@ -255,186 +255,21 @@ fn skate(m: &mut Model, joint: usize, s: i32, goalie: bool) {
 }
 
 pub(super) fn fence(m: &mut Model, name: &str) {
-    let rails = match name {
-        "driftpeg" => 1,
-        "fencicle" => 2,
-        _ => 3,
-    };
+    let rails = match name { "driftpeg" => 1, "fencicle" => 2, _ => 3 };
     let span = 23 + 8 * rails;
-    let top = 34 + 22 * rails;
-    let [ice, shade, snow] = [LIGHT, DARK, WHITE].map(|i| m.pigment(i));
-    // The fence goes from a lone sagging rail to an arched shelter.
-    // Powder overhangs the blue ice, with a thin shadow underneath.
-    for i in 0..rails {
-        let height = 31 + 23 * i;
-        m.surface(BODY, "snow rail", [28, 36], |row, theta| {
-            let x = row as f32 / 18. - 1.;
-            let r = (1. - x * x).max(0.).powf(0.2);
-            let (back, up) = theta.sin_cos();
-            let drift = 2.3 * (x * 7. + i as f32 * 2.).sin();
-            let bow = match rails {
-                1 => 4. * x * x,
-                2 => 2. * (1. - x * x),
-                _ => (8. + 2. * i as f32) * (1. - x * x) - 3.,
-            };
-            let fringe = (16. * x + i as f32).cos().max(0.).powi(4);
-            let cornice = ((up - 0.24) * 4.).clamp(0., 1.);
-            let y = height as f32
-                + bow
-                + (11. * up + drift * up.max(0.) - fringe * cornice * (1. - up) * 6.) * r;
-            let p = Vec3::new(
-                (span + 13) as f32 * x,
-                y,
-                -5. * (1. - x * x) - (11. + 5. * cornice) * back * r,
-            );
-            let face = shade.lerp(ice, ((up + 0.48) * 4.).clamp(0., 1.));
-            (p, face.lerp(snow, ((up - 0.43) * 7.).clamp(0., 1.)))
-        });
-        for s in [-1, 1] {
-            let x = s * (span - 15 - i * 4);
-            let root = height + if rails == 3 { 3 } else { 0 };
-            m.tilt(
-                BODY,
-                WHITE,
-                [x, root + 8, -12],
-                [11, 5, 7],
-                [0, 0, s * (6 - 6 * rails)],
-            );
-            m.taper(
-                BODY,
-                WHITE,
-                [x + 4 * s, root + 8, -15],
-                [x + 5 * s, root - 3 - 2 * i, -18],
-                4,
-                0,
-            );
-            m.taper(
-                BODY,
-                LIGHT,
-                [x, root - 2, -11],
-                [x + s * 2, root - 17 - i * 2, -13],
-                4,
-                0,
-            );
-        }
-    }
     let neck = 36 + 3 * rails;
-    m.taper(BODY, DARK, [0, 32, -7], [0, neck, 26], 16, 14);
-    m.tilt(BODY, LIGHT, [0, neck + 2, 14], [18, 15, 22], [-18, 0, 0]);
-    frost_head(m, neck, rails);
-    for (s, arm, _, foot, _) in SIDES {
-        let x = span * s;
-        let peak = top + s * (2 + rails);
-        m.hinge(arm, [x, 32 + 6 * rails, 0]);
-        if rails > 1 {
-            // Vertical mortises keep all of the slats seated when the
-            // outer ice posts swing forward to block a hit.
-            m.taper(
-                BODY,
-                DARK,
-                [x - s * 5, 29, 0],
-                [x - s * 5, top - 21, 0],
-                8,
-                7,
-            );
-            m.taper(BODY, DARK, [s * 10, neck - 5, 14], [x, 31, 0], 11, 9);
-            m.tilt(
-                arm,
-                LIGHT,
-                [x - s * 4, 32, 8],
-                [13, 15, 11],
-                [-24, 0, -s * 21],
-            );
-        }
-        // Split posts telescope into the planted lower legs. A bevel
-        // catches light along one edge while the lee side stays blue.
-        m.surface(arm, "ice post", [12, 24], |row, theta| {
-            let t = row as f32 / 24.;
-            let (z, side) = theta.sin_cos();
-            let r = (PI * t).sin().max(0.).powf(0.21) * 12.;
-            let p = Vec3::new(
-                x as f32 + r * side + s as f32 * (t - 0.45) * 4.,
-                14. + t * (peak - 14) as f32,
-                z * 1.17 * r,
-            );
-            let azure = shade.lerp(ice, ((side * s as f32 + 0.86) * 1.8).clamp(0., 1.));
-            let flash = ((side * s as f32 - 0.5 + 0.4 * (t * 8.).cos()).abs() * 3.).clamp(0., 1.);
-            (p, azure.lerp(snow, 0.51 * (1. - flash)))
-        });
-        m.tilt(
-            arm,
-            WHITE,
-            [x + 2 * s, peak - 5, 0],
-            [14, 9, 16],
-            [0, 0, 12 * s],
-        );
-        m.tilt(
-            arm,
-            WHITE,
-            [x - 5 * s, peak - 2, -2],
-            [9, 8, 12],
-            [0, 0, -13 * s],
-        );
-        if rails == 2 {
-            // Fencicle carries paired hooked spurs on its leading edges.
-            m.leaf(
-                arm,
-                LIGHT,
-                [x, peak - 8, 0],
-                [x + 16 * s, peak + 15, -8],
-                9,
-                6,
-            );
-            m.leaf(
-                arm,
-                WHITE,
-                [x, peak - 3, 3],
-                [x + 13 * s, peak + 12, -3],
-                6,
-                5,
-            );
-        } else if rails == 3 {
-            m.tilt(arm, DARK, [x, peak - 17, 0], [17, 10, 16], [0, 0, -s * 13]);
-            m.tilt(arm, WHITE, [x, peak - 10, 2], [19, 10, 18], [0, 0, -s * 13]);
-            m.taper(
-                arm,
-                LIGHT,
-                [x + 7 * s, peak - 11, 9],
-                [x + 11 * s, peak - 35, 15],
-                6,
-                0,
-            );
-            m.taper(
-                arm,
-                WHITE,
-                [x - 5 * s, peak - 8, 14],
-                [x - 7 * s, peak - 28, 18],
-                6,
-                0,
-            );
-        }
-        m.taper(
-            arm,
-            WHITE,
-            [x + s * 7, peak - 7, 9],
-            [x + s * 8, peak - 20, 11],
-            5,
-            1,
-        );
-        m.taper(
-            arm,
-            LIGHT,
-            [x - s * 4, peak - 6, 11],
-            [x - s * 3, peak - 24, 14],
-            4,
-            0,
-        );
-        m.taper(foot, DARK, [x, 28 + rails * 6, 0], [x, 8, 1], 9, 11);
-        m.block(foot, DARK, [x, 8, 3], [13, 8, 16]);
-        m.ball(foot, LIGHT, [x, 8, 10], [15, 8, 15]);
-        m.tilt(foot, WHITE, [x, 10, 15], [14, 5, 11], [11, 0, 0]);
-        m.tilt(foot, WHITE, [x, 10, -8], [11, 6, 10], [-16, 0, 0]);
+    m.eye_joints(HEAD, neck + 2, 6);
+    m.jaw([0, neck - 9, 40]);
+    for (s, arm, _, _, _) in SIDES {
+        m.hinge(arm, [s * span, 32 + 6 * rails, 0]);
+        let brow = if s < 0 {
+            crate::regional_species::LEFT_BROW
+        } else {
+            crate::regional_species::RIGHT_BROW
+        };
+        m.hinge(brow, [s * 11, neck + 10, 43]);
     }
+    super::super::starter_sculpts::append(m, name);
 }
 
 fn frost_head(m: &mut Model, y: i32, rails: i32) {

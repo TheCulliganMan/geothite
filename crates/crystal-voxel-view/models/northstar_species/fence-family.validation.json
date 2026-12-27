@@ -1,0 +1,89 @@
+{
+  "driftpeg": {
+    "parts": 53,
+    "vertices": 12444,
+    "triangles": 24676,
+    "bounds_min": [
+      -46.711755,
+      0.0,
+      -19.184923
+    ],
+    "bounds_max": [
+      46.711755,
+      65.039068,
+      58.999997
+    ],
+    "joint_counts": {
+      "body": 9,
+      "head": 12,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "left": 5,
+      "foot_left": 4,
+      "brow_right": 1,
+      "right": 5,
+      "foot_right": 4,
+      "jaw": 2
+    }
+  },
+  "fencicle": {
+    "parts": 68,
+    "vertices": 13658,
+    "triangles": 27044,
+    "bounds_min": [
+      -55.138099,
+      0.0,
+      -19.209616
+    ],
+    "bounds_max": [
+      55.063361,
+      97.000003,
+      58.999997
+    ],
+    "joint_counts": {
+      "body": 20,
+      "head": 10,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "left": 8,
+      "foot_left": 4,
+      "brow_right": 1,
+      "right": 8,
+      "foot_right": 4,
+      "jaw": 2
+    }
+  },
+  "rimeguard": {
+    "parts": 83,
+    "vertices": 14705,
+    "triangles": 29078,
+    "bounds_min": [
+      -65.197814,
+      0.0,
+      -19.243263
+    ],
+    "bounds_max": [
+      65.513033,
+      111.020887,
+      58.999997
+    ],
+    "joint_counts": {
+      "body": 27,
+      "head": 14,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "left": 10,
+      "foot_left": 4,
+      "brow_right": 1,
+      "right": 10,
+      "foot_right": 4,
+      "jaw": 2
+    }
+  }
+}
