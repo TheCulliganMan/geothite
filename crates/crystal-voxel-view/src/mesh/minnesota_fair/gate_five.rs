@@ -16,11 +16,58 @@ fn profile(owner: &str) -> Option<([i32; 2], &'static str, [u16; 3])> {
         _ => None,
     }
 }
+/// Regional visual-source projection aliases the exact same indexed art
+/// to Johto/Kanto vocabulary before the mesher sees the cells. Verified
+/// against both complete 16-glyph drawings and native collision quadrants:
+/// Fair native 05 WALL => johto 05, 06 LADDER => johto 06 (all glyph 07);
+/// St Paul native 13 WALL => kanto 13, 05 LADDER => kanto 05 (all glyph 4b).
+fn family_matches(owner: &str, family: &str) -> bool {
+    match owner {
+        "MnStateFairgrounds" => matches!(family, "mn_state_fair_native" | "johto"),
+        "MnStPaul" => matches!(family, "kanto_glacier_rail" | "kanto"),
+        _ => false,
+    }
+}
+
+/// Match actual projected source, not merely a ladder-looking floor color.
+/// Exact local coordinates, source owner, metatile, phase and original glyph
+/// are required for each cell. Never claim another tree, cellar or warp.
+fn gate_cell(
+    owner: &str,
+    family: &str,
+    block: u16,
+    pt: [i32; 2],
+    phase: [u8; 2],
+    glyph: u16,
+) -> bool {
+    let Some((anchor, _, course)) = profile(owner) else {
+        return false;
+    };
+    let [x, z] = [pt[0] - anchor[0], pt[1] - anchor[1]];
+    if !family_matches(owner, family)
+        || !(0..12).contains(&x)
+        || !(0..4).contains(&z)
+        || course[(x / 4) as usize] != block
+        || phase != [(x % 4) as u8, z as u8]
+    {
+        return false;
+    }
+    let col = (x % 4) as u16;
+    let expected = match (owner, block) {
+        ("MnStateFairgrounds", 6) => 7,
+        ("MnStateFairgrounds", 5) => [0x1e, 0x2e, 0x2e, 0x3e][z as usize] + col % 2,
+        ("MnStPaul", 5) => 0x4b,
+        ("MnStPaul", 0x13) => [0x2a, 0x3a, 0x2a, 0x3a][z as usize] + col % 2,
+        _ => return false,
+    };
+    glyph == expected
+}
+
 /// Exact native ladder course is a pedestrian threshold, not a raster sign
 /// or missing texture. Accept even if the camera crops the adjacent posts.
 fn threshold(owner: &str, family: &str, block: u16, pt: [i32; 2]) -> bool {
-    profile(owner).is_some_and(|(a, ts, c)| {
-        ts == family
+    profile(owner).is_some_and(|(a, _, c)| {
+        family_matches(owner, family)
             && c[1] == block
             && (a[0] + 4..a[0] + 8).contains(&pt[0])
             && (a[1]..a[1] + 4).contains(&pt[1])
@@ -30,21 +77,16 @@ fn threshold(owner: &str, family: &str, block: u16, pt: [i32; 2]) -> bool {
 /// Preempt only the native Gate Five source artwork from generic live
 /// trees/signs. Never reserve an unrelated border, ordinary floor or ride.
 pub(in crate::mesh) fn gate_art(frame: &VisualWorldFrame, cell: &VisualTile) -> bool {
-    let owner = frame.scenery_map_at(cell.column, cell.row);
-    let Some((a, ts, c)) = profile(owner) else {
-        return false;
-    };
-    let o = frame.scenery_grid_origin_at(cell.column, cell.row);
-    let [x, z] = [
-        o.x + cell.column as i32 - a[0],
-        o.y + cell.row as i32 - a[1],
-    ];
-    (0..12).contains(&x)
-        && (0..4).contains(&z)
-        && cell.source.tileset_id.as_ref() == ts
-        && cell.source.metatile_id == c[(x / 4) as usize]
-        && i32::from(cell.source.subtile_column) == x % 4
-        && i32::from(cell.source.subtile_row) == z
+    let owner = frame.source_map_at(cell.column, cell.row);
+    let o = frame.source_grid_origin_at(cell.column, cell.row);
+    gate_cell(
+        owner,
+        cell.source.tileset_id.as_ref(),
+        cell.source.metatile_id,
+        [o.x + cell.column as i32, o.y + cell.row as i32],
+        [cell.source.subtile_column, cell.source.subtile_row],
+        cell.source.tile_index,
+    )
 }
 
 pub(in crate::mesh) fn append_thresholds(
@@ -57,8 +99,8 @@ pub(in crate::mesh) fn append_thresholds(
 ) {
     let mut count = 0;
     for (i, t) in cells.iter().enumerate() {
-        let owner = frame.scenery_map_at(t.column, t.row);
-        let o = frame.scenery_grid_origin_at(t.column, t.row);
+        let owner = frame.source_map_at(t.column, t.row);
+        let o = frame.source_grid_origin_at(t.column, t.row);
         let pt = [o.x + t.column as i32, o.y + t.row as i32];
         if claimed[i]
             || reserved[i]
@@ -133,11 +175,11 @@ pub(in crate::mesh) fn append_gate(
         if tile.source.subtile_column != 0 || tile.source.subtile_row != 0 {
             continue;
         }
-        let owner = frame.scenery_map_at(tile.column, tile.row);
-        let Some((anchor, family, course)) = profile(owner) else {
+        let owner = frame.source_map_at(tile.column, tile.row);
+        let Some((anchor, _, _)) = profile(owner) else {
             continue;
         };
-        let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
+        let origin = frame.source_grid_origin_at(tile.column, tile.row);
         if [origin.x + tile.column as i32, origin.y + tile.row as i32] != anchor {
             continue;
         }
@@ -150,12 +192,8 @@ pub(in crate::mesh) fn append_gate(
             (0..12).all(|x| {
                 let j = index(x, y);
                 let t = cells[j];
-                let s = &t.source;
-                frame.scenery_map_at(t.column, t.row) == owner
-                    && s.tileset_id.as_ref() == family
-                    && s.metatile_id == course[x / 4]
-                    && usize::from(s.subtile_column) == x % 4
-                    && usize::from(s.subtile_row) == y % 4
+                frame.source_map_at(t.column, t.row) == owner
+                    && gate_art(frame, t)
                     && ((4..8).contains(&x)
                         || (!claimed[j] && !reserved[j] && mesh.authored_cells[j].is_none()))
             })
@@ -188,6 +226,50 @@ pub(in crate::mesh) fn append_gate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exact_projected_gate_drawings_match_both_donor_and_native_families() {
+        for (map, family, donor, anchor, course, center) in [
+            (
+                "MnStateFairgrounds",
+                "mn_state_fair_native",
+                "johto",
+                [180, 140],
+                [5, 6, 5],
+                7,
+            ),
+            (
+                "MnStPaul",
+                "kanto_glacier_rail",
+                "kanto",
+                [52, 0],
+                [0x13, 5, 0x13],
+                0x4b,
+            ),
+        ] {
+            for row in 0..4 {
+                for col in 0..12 {
+                    let b = course[col / 4];
+                    let phase = [(col % 4) as u8, row as u8];
+                    let pt = [anchor[0] + col as i32, anchor[1] + row as i32];
+                    let glyph = if col >= 4 && col < 8 {
+                        center
+                    } else if map == "MnStPaul" {
+                        [0x2a, 0x3a, 0x2a, 0x3a][row] + (col % 2) as u16
+                    } else {
+                        [0x1e, 0x2e, 0x2e, 0x3e][row] + (col % 2) as u16
+                    };
+                    for f in [family, donor] {
+                        assert!(gate_cell(map, f, b, pt, phase, glyph));
+                        assert!(!gate_cell(map, f, b, pt, phase, glyph ^ 1));
+                        assert!(!gate_cell(map, f, b, pt, [phase[0] ^ 1, phase[1]], glyph));
+                        assert!(!gate_cell(map, f, b, pt.map(|v| v + 16), phase, glyph));
+                    }
+                    assert!(!gate_cell("Unrelated", donor, b, pt, phase, glyph));
+                    assert!(!gate_cell(map, "foreign_sheet", b, pt, phase, glyph));
+                }
+            }
+        }
+    }
     #[test]
     fn threshold_accepts_only_exact_ladder_lanes() {
         assert!(threshold(
