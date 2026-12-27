@@ -93,10 +93,10 @@ const LOTS: &[Lot] = &[
         bank: "mn_detroit_lakes_glacier_rail",
         wall: 0x96,
         door: 0x90,
-        address: [3, 17],
+        address: [7, 17],
         width: 6,
         depth: 4,
-        offset: 1,
+        offset: 5,
         kind: Kind::Canoe,
     },
     Lot {
@@ -652,10 +652,10 @@ pub(super) fn append(
         Kind::Canoe => {
             shell(&mut h, start, w, d, c, 4.25, CEDAR, CREAM);
             gable(&mut h, w, d, 4.25, 1.25, SPRUCE, snow);
-            h.block([4.1, w - 0.6], [3.33, 3.98], [0.84, 1.33], IRON);
+            h.block([0.6, w - 3.1], [3.33, 3.98], [0.84, 1.33], IRON);
             // A shallow wall-mounted cedar canoe with pointed bow/stern.
-            let a = 4.45;
-            let b = w - 0.95;
+            let a = 0.95;
+            let b = w - 3.45;
             let m = (a + b) * 0.5;
             h.panel(
                 [
