@@ -86,26 +86,6 @@ fn camera(m: &mut Figure) {
 
 pub(super) fn build(m: &mut Figure, d: &Design) {
     wardrobe_props::build(m, d);
-    if d.source == "mn_portrait_ice_enforcer" {
-        // His fractured-ice insignia is a raised, cold enamel pin on the
-        // lapel, recognizable at field scale and from the battle camera.
-        let x = 0.255;
-        let y = 2.187;
-        let z = 0.415;
-        let r = 0.105;
-        let top = v(x, y + r, z);
-        let right = v(x + r * 0.76, y, z);
-        let bottom = v(x, y - r, z);
-        let left = v(x - r * 0.76, y, z);
-        for (a, b) in [(top, right), (right, bottom), (bottom, left), (left, top)] {
-            m.line(C, 0x8ed0e2, a, b, 0.022);
-        }
-        let middle = v(x - 0.025, y + 0.025, z + 0.01);
-        let break_end = v(x + 0.018, y - 0.022, z + 0.01);
-        m.line(C, 0xc3f0f5, top, middle, 0.016);
-        m.line(C, 0xc3f0f5, middle, break_end, 0.016);
-        m.line(C, 0xc3f0f5, break_end, bottom, 0.016);
-    }
     let a = d.accent;
     if matches!(d.mark, Mark::Cape | Mark::Monarch) || d.source == "mn_leader_orlis" {
         cloak(m, d);

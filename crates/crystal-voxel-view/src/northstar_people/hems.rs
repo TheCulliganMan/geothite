@@ -10,11 +10,13 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
     if !(skirt || gown || coat) {
         return;
     }
+    let voss = d.source == "mn_portrait_ice_enforcer";
     let flare = match d.cut {
         Cut::Dress => 0.664,
         Cut::Robe => 0.612,
         Cut::Formal => 0.696,
         Cut::Coat => 0.623,
+        Cut::Peacoat if voss => 0.575,
         Cut::Peacoat => 0.538,
         _ if skirt => 0.594,
         _ => 0.526,
@@ -25,9 +27,10 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
         Cut::Formal => 0.813,
         Cut::Tunic => 1.079,
         Cut::Coat => 0.89,
+        Cut::Peacoat if voss => 0.68,
         _ => 0.968,
     };
-    let split = coat && d.cut != Cut::Peacoat;
+    let split = coat && (d.cut != Cut::Peacoat || voss);
     let paint = if skirt { d.bottom } else { d.top };
     let lining = match d.source {
         "mn_leader_brannic" => 0x992540,
@@ -48,7 +51,7 @@ pub(super) fn build(m: &mut Figure, d: &Design, b: &Bodice, bottoms: Option<Play
     let point = |i: usize, j: usize, inside: bool| {
         let t = steps[j];
         let drop = 1. - t;
-        let angle = if split { 0.066 + drop * 0.304 } else { 0. };
+        let angle = if voss { 0.012 + drop * 0.095 } else if split { 0.066 + drop * 0.304 } else { 0. };
         let a = angle + (TAU - 2. * angle) * i as f32 / arc as f32;
         let (sin, cos) = a.sin_cos();
         let pleat = (a * if skirt {

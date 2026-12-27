@@ -55,7 +55,10 @@ pub(super) fn major_outfit(m: &mut Figure, d: &Design, b: &Bodice) -> bool {
             "lining" => d.trim,
             "seam" => shade(d.top, 1.14),
             "edge" => shade(d.top, 0.54),
+            "metal" if group == "voss" => d.accent,
             "metal" => 0xe5c78b,
+            "belt" => d.boots,
+            "buckle" => 0xf4efe1,
             "pants" => d.bottom,
             _ => panic!("unknown major-cast textile pigment"),
         };

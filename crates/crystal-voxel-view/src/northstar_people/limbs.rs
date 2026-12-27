@@ -6,6 +6,9 @@ use super::{
 };
 
 pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
+    let voss = d.source == "mn_portrait_ice_enforcer";
+    // Preserve Voss's existing continuous arm geometry/weights, but bind
+    // its entire surface to the approved olive coat (not exposed skin).
     let bare = d.cut == Cut::Race
         || matches!(d.mark, Mark::Armor | Mark::Cuffs | Mark::Juggle)
         || d.source == "mn_timekeeper";
@@ -17,7 +20,7 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
         || matches!(d.cut, Cut::Shirt | Cut::Shorts | Cut::Jersey)
         || (d.cut == Cut::Vest && d.source != "mn_trail_photographer");
     let brawn = d.width >= 1.08 || d.mark == Mark::Cuffs;
-    let color = if bare {
+    let color = if bare && !voss {
         d.skin
     } else if d.cut == Cut::Vest && matches!(d.mark, Mark::Whistle | Mark::Beard | Mark::Pack) {
         d.trim
@@ -186,7 +189,7 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
                 0.9,
                 &[lower(0.807, cuff * 1.032), lower(0.851, cuff * 1.032)],
             );
-            if matches!(d.cut, Cut::Track | Cut::Jacket | Cut::Police | Cut::Peacoat) {
+            if !voss && matches!(d.cut, Cut::Track | Cut::Jacket | Cut::Police | Cut::Peacoat) {
                 let edge = if matches!(d.cut, Cut::Police | Cut::Peacoat) {
                     d.accent
                 } else {
@@ -209,7 +212,15 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
             }
         }
     }
-    if matches!(
+    if voss {
+        // Tailored dark-green wrist cuff uses the same native arm skin
+        // and bends with the forearm rather than an unweighted prop.
+        let w = size * 1.067;
+        m.loft(d.trim,rot,12,0.937,&[
+            lower(0.80,w*0.86),lower(0.83,w),lower(0.94,w*0.95),lower(0.96,w*0.81),
+        ]);
+    }
+    if !voss && matches!(
         d.mark,
         Mark::Armor
             | Mark::Cuffs
@@ -276,9 +287,10 @@ pub(super) fn sleeve(m: &mut Figure, d: &Design, s: f32, arm: u16) {
 // Four separately tapered digits curl toward the palm. The thumb is
 // opposed on the front edge so that the same hand reads in a wave.
 fn hand(m: &mut Figure, d: &Design, s: f32, j: u16, wrist: Vec3, q: Quat) {
-    let cut = matches!(d.mark, Mark::Spark | Mark::Sport | Mark::Cuffs | Mark::Sash)
-        || d.hat == Hat::Cycle;
-    let leather = d.mark == Mark::Scarf || d.mark == Mark::Cage && s < 0.;
+    let voss = d.source == "mn_portrait_ice_enforcer";
+    let cut = !voss && (matches!(d.mark, Mark::Spark | Mark::Sport | Mark::Cuffs | Mark::Sash)
+        || d.hat == Hat::Cycle);
+    let leather = voss || d.mark == Mark::Scarf || d.mark == Mark::Cage && s < 0.;
     let glove = if leather {
         d.boots
     } else if cut || matches!(d.mark, Mark::Lamp | Mark::Mittens) {
