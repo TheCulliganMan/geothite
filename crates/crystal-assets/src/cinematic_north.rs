@@ -912,6 +912,7 @@ impl GameDataSet {
                 "MnGrandRapids" => {
                     let a = "MnN2NorthTech";
                     grand_rapids_gate(&mut m, &free)?;
+                    let free = clear_tiles(self, &m);
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
                     beat(
                         &mut m,
