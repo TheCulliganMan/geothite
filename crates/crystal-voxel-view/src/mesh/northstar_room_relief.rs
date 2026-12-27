@@ -27,6 +27,8 @@ mod home;
 mod ice;
 #[path = "northstar_room_relief/link.rs"]
 mod link;
+#[path = "northstar_room_relief/luminaires.rs"]
+pub(crate) mod luminaires;
 #[path = "northstar_room_relief/manor.rs"]
 mod manor;
 #[path = "northstar_room_relief/presentation.rs"]

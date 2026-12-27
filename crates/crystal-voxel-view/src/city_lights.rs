@@ -272,7 +272,11 @@ pub(crate) fn sync(
             .as_ref()
             .is_some_and(|built| built.map_id == frame.map_id);
     let seconds = clock.as_ref().and_then(|v| v.seconds_of_day());
-    let strength = if active { seconds.map_or(0., gain) } else { 0. };
+    let room_mode = if status.active && !cache.city_emitters.is_empty()
+        && cache.built_frame.as_ref().is_some_and(|built| built.map_id == frame.map_id) {
+        crate::mesh::northstar_room_relief::luminaires::mode(&frame).unwrap_or(0.)
+    } else { 0. };
+    let strength = if room_mode > 0. { 1. } else if active { seconds.map_or(0., gain) } else { 0. };
     // All palette materials consume world positions. Use the exact retained
     // terrain transform, shared with rendering, so camera scrolling cannot
     // slide the light pools relative to the authored facade.
@@ -297,7 +301,7 @@ pub(crate) fn sync(
             p
         }
     });
-    let night = Vec4::new(strength, emitter_span(&positions) as f32, 0., 0.);
+    let night = Vec4::new(strength, emitter_span(&positions) as f32, room_mode, 0.);
     // Summit materials use the existing isolated-town lighting mode. Their
     // authored windows still emit at night even though the foreground atlas
     // belongs to a tower room. No rooftop-local spill rectangles belong below.

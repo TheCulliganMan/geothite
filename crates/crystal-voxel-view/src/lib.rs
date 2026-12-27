@@ -882,7 +882,9 @@ fn prepare_runtime_terrain(
         .map(|group| (group.mesh.into_mesh(), group.origins))
         .collect();
     let footing_heights = std::mem::take(&mut terrain.footing_heights);
-    let city_emitters = if city_lights::enabled(&build_frame.map_id) {
+    let city_emitters = if mesh::northstar_room_relief::luminaires::mode(build_frame).is_some() {
+        mesh::northstar_room_relief::luminaires::collect(&terrain, build_frame)
+    } else if city_lights::enabled(&build_frame.map_id) {
         city_lights::collect(&terrain.solid)
     } else {
         Vec::new()
