@@ -222,6 +222,7 @@ impl CrystalRuntime {
             data.materialize_route_pacing()?;
             data.materialize_route_complexity()?;
             data.materialize_route_complexity_lakes()?;
+            data.materialize_route_complexity_west()?;
             let added = data.materialize_trainer_event_receipts()?;
             if !added.is_empty() {
                 eprintln!("Northstar trainer receipt declarations ({}): {}", added.len(), added.join(", "));
@@ -4696,6 +4697,7 @@ impl CrystalRuntime {
         self.data().restore_route_complexity_position(&mut state);
         self.data().restore_route_complexity_lakes_landing(&mut state);
         self.data().restore_route_pacing_posts(&mut state);
+        self.data().restore_route_complexity_west_landing(&mut state)?;
         crate::save_compatibility::restore_species_typings(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;
         if crystal_assets::lakecountry_lessons::restore_owned_moves(self.data(), &mut state) {
