@@ -301,6 +301,21 @@ fn stage(
             &hide,
             vec![c("disappear", &[&actor]), c("endcallback", &[])],
         );
+        if !room
+            .map_script_section_commands
+            .iter()
+            .any(|r| r.command == "def_scene_scripts")
+        {
+            section(room, "def_scene_scripts", &[], 0);
+        }
+        if !room
+            .map_script_section_commands
+            .iter()
+            .any(|r| r.command == "def_callbacks")
+        {
+            let at = room.map_script_section_commands.len();
+            section(room, "def_callbacks", &[], at);
+        }
         let at = room.map_script_section_commands.len();
         section(room, "callback", &["MAPCALLBACK_OBJECTS", &hide], at);
     } else {
@@ -392,6 +407,14 @@ where
             .into_iter()
             .filter(|(k, _)| changed.contains(k)),
     );
+    // Imported radio scripts can exist in more than one map. Do not let
+    // an unchanged copy in a later map overwrite another map's updated
+    // source label in the shared split manifest.
+    let mut split = room.clone();
+    split.scripts.retain(|key, _| changed.contains(key));
+    split
+        .script_text_bodies
+        .retain(|key, _| changed.contains(key));
     crate::insert_compiled_map_split_payloads(
         &mut data.map_scripts,
         &mut data.npcs,
@@ -404,7 +427,7 @@ where
             .map_events_label
             .as_deref()
             .context("late event section")?,
-        &room,
+        &split,
     )?;
     data.maps.insert(id.into(), room);
     Ok(())
@@ -739,7 +762,7 @@ impl GameDataSet {
                 &[
                     "GALE: You stopped the false broadcast! Now we have a real emergency.",
                     "The Boundary Waters are dropping. I've seen pipes beneath CEDAR TACKLE.",
-                    "North of GRAND MARAIS, follow the cedar approach toward ELY. Go straight into the tackle shop.",
+                    "Take the cedar trail to the BOUNDARY WATERS camp. CEDAR TACKLE is on the east side of the lake.",
                     "HALE is inside. Find out what's happening beneath the lake.",
                 ],
             );
@@ -938,7 +961,7 @@ impl GameDataSet {
                     HANDOFF,
                     &[
                         "RANGER: The false warning is over, but the water is dropping!",
-                        "GALE sent word. Find HALE in CEDAR TACKLE, the survey shop on this approach. Look for what's beneath it.",
+                        "GALE sent word. Find HALE in CEDAR TACKLE on the east side of the BOUNDARY WATERS camp. Look beneath the shop.",
                     ],
                 );
                 Ok(())
