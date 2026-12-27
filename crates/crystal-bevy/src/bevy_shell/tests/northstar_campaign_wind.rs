@@ -441,12 +441,7 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             }
             supplies(&mut c, &r);
             indoor_walk(&mut c, &r, (8, 28));
-            travel(
-                &mut c,
-                GameButton::Up,
-                "MnStCloudGym",
-                northstar_earned_gyms::arrival(&r, 5),
-            );
+            northstar_earned_gyms::enter(&mut c, 5);
             interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 5, id));
             if try_battle(&mut c, &r, id, &flag) {
                 northstar_earned_gyms::leave(&mut c, &r, 5, CITY, (8, 28));

@@ -186,7 +186,7 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
     if c.snapshot().expect("Pine approach").overworld.map_name != GYM {
         care(c, r);
         indoor_walk(c, r, (10, 10));
-        travel(c, GameButton::Up, GYM, northstar_earned_gyms::arrival(r, 7));
+        northstar_earned_gyms::enter(c, 7);
     }
     if let Some(slot) = c
         .snapshot()
@@ -272,7 +272,7 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
             northstar_earned_gyms::leave(c, r, 7, CITY, (10, 10));
             care(c, r);
             indoor_walk(c, r, (10, 10));
-            travel(c, GameButton::Up, GYM, northstar_earned_gyms::arrival(r, 7));
+            northstar_earned_gyms::enter(c, 7);
         }
     }
     assert_eq!(

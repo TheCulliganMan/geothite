@@ -414,12 +414,7 @@ pub(super) fn delivery() -> (
     assert!(!delivered(&c));
     c = continued(c, &root, &r, "rochester-earned-arrival");
     indoor_walk(&mut c, &r, gym_front(&r));
-    travel(
-        &mut c,
-        GameButton::Up,
-        "MnRochesterGym",
-        northstar_earned_gyms::arrival(&r, 1),
-    );
+    northstar_earned_gyms::enter(&mut c, 1);
     super::minnesota_gyms::interact(&mut c, &r, northstar_earned_gyms::guide(&r, 1));
     assert!(c.snapshot().expect("gym guide").ui.text.is_some());
     finish(&mut c);

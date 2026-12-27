@@ -326,12 +326,7 @@ pub(super) fn lake() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                     super::northstar_arc_campaign::switch_lead(&mut c, slot);
                 }
                 city_walk::walk(&mut c, &r, (12, 36));
-                travel(
-                    &mut c,
-                    GameButton::Up,
-                    "MnBrainerdGym",
-                    northstar_earned_gyms::arrival(&r, 6),
-                );
+                northstar_earned_gyms::enter(&mut c, 6);
                 interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 6, id));
                 if try_battle(&mut c, &r, id, &flag) {
                     northstar_earned_gyms::leave(&mut c, &r, 6, CITY, (12, 36));

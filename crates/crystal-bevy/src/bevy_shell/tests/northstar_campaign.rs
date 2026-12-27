@@ -632,7 +632,7 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 select_prairie_lead(&mut c, "NIBBIN");
             }
             indoor_walk(&mut c, &r, (10, 12));
-            travel(&mut c, GameButton::Up, "MnMankatoGym", (6, 17));
+            northstar_earned_gyms::enter(&mut c, 2);
             if id == "MN_GYM_2" {
                 let snapshot = c.snapshot().expect("earned leader party");
                 for slot in snapshot.party.slots {
