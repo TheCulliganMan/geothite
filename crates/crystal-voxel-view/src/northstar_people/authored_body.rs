@@ -29,8 +29,51 @@ static BODY: std::sync::LazyLock<HeroBody> = std::sync::LazyLock::new(|| {
     body
 });
 
+static MAJOR_TAILORING: std::sync::LazyLock<HeroBody> = std::sync::LazyLock::new(|| {
+    let body: HeroBody = serde_json::from_str(include_str!(
+        "../../models/northstar_wardrobe/major-tailoring.json"
+    ))
+    .expect("authored named-cast tailoring");
+    assert_eq!(body.schema, 1);
+    body
+});
+
+fn major_group(d: &Design) -> Option<&'static str> {
+    match d.source {
+        "mn_rival_reed" => Some("reed"),
+        "mn_portrait_ice_enforcer" => Some("voss"),
+        "mn_story_ivy" => Some("ivy"),
+        _ => None,
+    }
+}
+
+pub(super) fn major_outfit(m: &mut Figure, d: &Design, b: &Bodice) -> bool {
+    let Some(group) = major_group(d) else { return false; };
+    for part in MAJOR_TAILORING.parts.iter().filter(|p| p.group == group) {
+        let color = match part.role.as_str() {
+            "coat" => d.top,
+            "lining" => d.trim,
+            "seam" => shade(d.top, 1.14),
+            "edge" => shade(d.top, 0.54),
+            "metal" => 0xe5c78b,
+            "pants" => d.bottom,
+            _ => panic!("unknown major-cast textile pigment"),
+        };
+        emit(m, part, color, |p, n| {
+            let [x, z, c] = sample_profile(&REF, p.y);
+            let (w, depth, center) = b.at(p.y);
+            let scale = v(w / x, 1., depth / z);
+            let shaped = v(p.x * scale.x, p.y, center + (p.z - c) * scale.z);
+            let (a, b, t) = bind(p.y);
+            (shaped, n / scale, [a, b], t)
+        });
+    }
+    true
+}
+
 pub(super) fn uses_torso(d: &Design) -> bool {
-    matches!(d.source, "mn_player_m" | "mn_player_f") && matches!(d.cut, Cut::Jacket | Cut::Track)
+    major_group(d).is_some()
+        || matches!(d.source, "mn_player_m" | "mn_player_f") && matches!(d.cut, Cut::Jacket | Cut::Track)
 }
 
 fn emit(
@@ -190,6 +233,19 @@ pub(super) fn trousers(
 mod tests {
     use super::super::Model;
     use super::*;
+    #[test]
+    fn named_cast_tailoring_preserves_weighted_native_animation_skin() {
+        for (source, group, count) in [("mn_rival_reed", "reed", 13), ("mn_portrait_ice_enforcer", "voss", 13), ("mn_story_ivy", "ivy", 10)] {
+            let model = Model::find(source).expect("named cast");
+            assert_eq!(major_group(model.design()), Some(group));
+            assert_eq!(MAJOR_TAILORING.parts.iter().filter(|p| p.group == group).count(), count);
+            let f = model.figure();
+            assert_eq!(f.positions.len(), f.weights.len());
+            assert!(f.positions.iter().flatten().all(|x| x.is_finite()));
+            assert!(f.weights.iter().all(|w| (w.iter().sum::<f32>() - 1.).abs() < 0.0001));
+            assert!(f.joints.iter().zip(&f.weights).any(|(j, w)| j[0] != j[1] && w[1] > 0.1));
+        }
+    }
     #[test]
     fn hero_body_authored_mesh_is_layered_and_retargeted_to_live_native_skin() {
         let d = Model::find("mn_player_m").unwrap();
