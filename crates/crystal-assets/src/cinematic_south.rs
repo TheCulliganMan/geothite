@@ -1,7 +1,7 @@
 //! Main-journey cinematics. These flags record heard dialogue separately
 //! from existing battle, item and quest outcomes.
-use crate::runtime_script_authoring::{command as c, text};
 use crate::minnesota_talk::street_homes::resident;
+use crate::runtime_script_authoring::{command as c, text};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};
 use crystal_core::map::{CoordEvent, MapEventSectionCommand, MapScene, MapScriptSectionCommand};
@@ -164,6 +164,33 @@ fn movement(room: &mut MapModule, label: &str, steps: &[&str]) {
     let mut body: Vec<_> = steps.iter().map(|s| c("step", &[*s])).collect();
     body.push(c("step_end", &[]));
     put(room, label, body);
+}
+/// A cinematic movement path must be native floor, not a guess from a
+/// screenshot. Only explicitly named, callback-hidden props may occupy it.
+fn staging_floor(data: &GameDataSet, room: &MapModule, x: u16, y: u16, hidden: &[&str]) -> bool {
+    if x >= room.attributes.width * 2 || y >= room.attributes.height * 2 {
+        return false;
+    }
+    let Some(block) = room
+        .blocks
+        .get(usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(x / 2))
+    else {
+        return false;
+    };
+    data.tilesets
+        .get(&room.attributes.tileset_name)
+        .and_then(|set| set.collision.get(&format!("{block:02x}")))
+        .and_then(|roles| roles.get(usize::from(y % 2 * 2 + x % 2)))
+        .is_some_and(|role| role == "FLOOR")
+        && !room.objects.iter().any(|o| {
+            o.x == x
+                && o.y == y
+                && !hidden
+                    .iter()
+                    .any(|id| o.object_identifier.as_deref() == Some(*id))
+        })
+        && !room.events.warps.iter().any(|o| o.x == x && o.y == y)
+        && !room.events.bg_events.iter().any(|o| o.x == x && o.y == y)
 }
 fn coordinate(room: &mut MapModule, x: u16, y: u16, script: &str) {
     if !room
@@ -512,8 +539,7 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("iftrue", &[DONE]),
             c("checkflag", &[CARE]),
             c("iftrue", &[DONE]),
-            c("showemote", &["EMOTE_SHOCK", "MN_W_TAMARACK", "15"]),
-            c("sjump", &["MnN2SouthDebrief"]),
+            c("sjump", &["MnN2SouthDebriefApproach"]),
         ],
     );
     rows(room, "MN_W_TAMARACK")?.splice(
@@ -524,6 +550,95 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ],
     );
     speaker(room, "MnN2SouthDebrief", "MN_W_TAMARACK")?;
+    // Both old source actors are permanent. The north-south lab aisle is
+    // floor at x5,y2..8 and the aide's original departure staging lane is
+    // x2..3,y9. Never walk them through a legacy player's arbitrary tile:
+    // only the actual south entrance/landing plays the fully acted scene.
+    let actors_match = [("MN_W_TAMARACK", 5, 2), ("MN_W_AIDE", 2, 9)]
+        .into_iter()
+        .all(|(id, x, y)| {
+            room.objects.iter().any(|actor| {
+                (actor.object_identifier.as_deref() == Some(id) || actor.script == id)
+                    && actor.x == x
+                    && actor.y == y
+            })
+        });
+    if !actors_match
+        || !(3..=8).all(|y| staging_floor(data, room, 5, y, &["MN_NSE_EGG_CASE"]))
+        || !staging_floor(data, room, 3, 9, &[])
+    {
+        // A future rearranged station still receives the existing unavoidable
+        // debrief rather than crashing runtime materialization.
+        put(
+            room,
+            "MnN2SouthDebriefApproach",
+            vec![c("sjump", &["MnN2SouthDebrief"])],
+        );
+        open_scene(data, room, "MnN2SouthStationEntry");
+        return Ok(());
+    }
+    put(
+        room,
+        "MnN2SouthDebriefApproach",
+        vec![
+            c("readvar", &["VAR_XCOORD"]),
+            c("ifequal", &["4", "MnN2SouthDebriefCheckLanding"]),
+            c("ifequal", &["5", "MnN2SouthDebriefCheckLanding"]),
+            c("sjump", &["MnN2SouthDebrief"]),
+        ],
+    );
+    put(
+        room,
+        "MnN2SouthDebriefCheckLanding",
+        vec![
+            c("readvar", &["VAR_YCOORD"]),
+            c("ifequal", &["10", "MnN2SouthDebriefActed"]),
+            c("ifequal", &["11", "MnN2SouthDebriefActed"]),
+            c("sjump", &["MnN2SouthDebrief"]),
+        ],
+    );
+    movement(
+        room,
+        "MnN2SouthDoctorInspect",
+        &["DOWN", "DOWN", "DOWN", "DOWN", "DOWN", "DOWN"],
+    );
+    movement(
+        room,
+        "MnN2SouthDoctorDesk",
+        &["UP", "UP", "UP", "UP", "UP", "UP"],
+    );
+    movement(room, "MnN2SouthAideBringChart", &["RIGHT"]);
+    movement(room, "MnN2SouthAideDesk", &["LEFT"]);
+    text(
+        room,
+        "MnN2SouthAideReadingText",
+        &[
+            "AIDE: Professor! The river gauge fell again while you were waiting. Here is the new reading.",
+            "Ivy's chart has exactly the same drop!",
+        ],
+    );
+    let mut acted = vec![
+        c("applymovement", &["MN_W_AIDE", "MnN2SouthAideBringChart"]),
+        c(
+            "applymovement",
+            &["MN_W_TAMARACK", "MnN2SouthDoctorInspect"],
+        ),
+        c("faceobject", &["MN_W_TAMARACK", "MN_W_AIDE"]),
+        c("faceobject", &["MN_W_AIDE", "MN_W_TAMARACK"]),
+        c("showemote", &["EMOTE_SHOCK", "MN_W_TAMARACK", "15"]),
+    ];
+    acted.extend(page("MnN2SouthAideReadingText"));
+    acted.extend([
+        c("faceobject", &["MN_W_TAMARACK", "PLAYER"]),
+        c("scall", &["MnN2SouthDebrief"]),
+        c("applymovement", &["MN_W_AIDE", "MnN2SouthAideDesk"]),
+        c("turnobject", &["MN_W_AIDE", "RIGHT"]),
+        c("applymovement", &["MN_W_TAMARACK", "MnN2SouthDoctorDesk"]),
+        c("turnobject", &["MN_W_TAMARACK", "DOWN"]),
+        end(),
+    ]);
+    put(room, "MnN2SouthDebriefActed", acted);
+    speaker(room, "MnN2SouthDebriefActed", "MN_W_AIDE")?;
     open_scene(data, room, "MnN2SouthStationEntry");
     Ok(())
 }
@@ -942,7 +1057,9 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     text(
         room,
         "MnN2SouthTailAfterText",
-        &["Fine! The clerk saw our false orders. He tried to call the police. VOSS took him into Rail Dispatch in MINNEAPOLIS!"],
+        &[
+            "Fine! The clerk saw our false orders. He tried to call the police. VOSS took him into Rail Dispatch in MINNEAPOLIS!",
+        ],
     );
     let mut fight = page("MnN2SouthTailChallengeText");
     fight.insert(0, c("appear", &[FIELD]));
@@ -1225,7 +1342,7 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("iffalse", &[DONE]),
             c("checkevent", &[SEARCH]),
             c("iftrue", &[DONE]),
-            c("sjump", &["MnN2SouthJoPromise"]),
+            c("sjump", &["MnN2SouthJoFetchCheck"]),
         ],
     );
     rows(room, "MN_MP_DISPATCHER_PARTNER")?.splice(
@@ -1241,6 +1358,70 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         &["Rail Dispatch is straight north of this house. Please find Ellis!"],
     );
     speaker(room, "MnN2SouthJoPromise", "MN_MP_DISPATCHER_PARTNER")?;
+    const JO_HOME: &str = "MN_MP_DISPATCHER_PARTNER";
+    if !room.objects.iter().any(|actor| {
+        (actor.object_identifier.as_deref() == Some(JO_HOME) || actor.script == JO_HOME)
+            && actor.x == 6
+            && actor.y == 3
+    }) || ![(7, 3), (7, 4), (6, 4), (6, 5)]
+        .into_iter()
+        .all(|(x, y)| staging_floor(data, room, x, y, &[]))
+    {
+        put(
+            room,
+            "MnN2SouthJoFetchCheck",
+            vec![c("sjump", &["MnN2SouthJoPromise"])],
+        );
+        open_scene(data, room, "MnN2SouthJoHouseEntry");
+        return Ok(());
+    }
+    put(
+        room,
+        "MnN2SouthJoFetchCheck",
+        vec![
+            c("readvar", &["VAR_XCOORD"]),
+            c("ifequal", &["5", "MnN2SouthJoFetchLanding"]),
+            c("ifequal", &["6", "MnN2SouthJoFetchLanding"]),
+            c("sjump", &["MnN2SouthJoPromise"]),
+        ],
+    );
+    put(
+        room,
+        "MnN2SouthJoFetchLanding",
+        vec![
+            c("readvar", &["VAR_YCOORD"]),
+            c("ifequal", &["6", "MnN2SouthJoFetchActed"]),
+            c("ifequal", &["7", "MnN2SouthJoFetchActed"]),
+            c("sjump", &["MnN2SouthJoPromise"]),
+        ],
+    );
+    movement(room, "MnN2SouthJoBookshelf", &["RIGHT"]);
+    movement(room, "MnN2SouthJoPapers", &["DOWN", "LEFT", "DOWN"]);
+    movement(room, "MnN2SouthJoPutPapersBack", &["UP", "UP"]);
+    text(
+        room,
+        "MnN2SouthJoFetchText",
+        &[
+            "JO: I kept his copies of the shipping orders right here.",
+            "Look at this. Two slips, the same car number!",
+        ],
+    );
+    let mut acted = vec![
+        c("applymovement", &[JO_HOME, "MnN2SouthJoBookshelf"]),
+        c("turnobject", &[JO_HOME, "RIGHT"]),
+        c("showemote", &["EMOTE_SHOCK", JO_HOME, "15"]),
+        c("applymovement", &[JO_HOME, "MnN2SouthJoPapers"]),
+        c("faceobject", &[JO_HOME, "PLAYER"]),
+    ];
+    acted.extend(page("MnN2SouthJoFetchText"));
+    acted.extend([
+        c("scall", &["MnN2SouthJoPromise"]),
+        c("applymovement", &[JO_HOME, "MnN2SouthJoPutPapersBack"]),
+        c("turnobject", &[JO_HOME, "DOWN"]),
+        end(),
+    ]);
+    put(room, "MnN2SouthJoFetchActed", acted);
+    speaker(room, "MnN2SouthJoFetchActed", JO_HOME)?;
     open_scene(data, room, "MnN2SouthJoHouseEntry");
     Ok(())
 }

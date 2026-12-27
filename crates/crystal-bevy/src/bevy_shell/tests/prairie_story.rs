@@ -654,11 +654,12 @@ fn cinematic_legacy_prairie_jo_on_city_continue_and_native_reentry() {
 #[ignore = "requires external native Minnesota pack"]
 fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()> {
     let (_, runtime) = load();
-    let (outside, inside) = super::native_city_ports::city_port(
-        &runtime, "MnMankato", "MnMankatoGym",
-    );
+    let (outside, inside) =
+        super::native_city_ports::city_port(&runtime, "MnMankato", "MnMankatoGym");
     let (root, r, mut c) = fixture("MnMankatoGym", inside, true);
-    c.shell.shell.award_badge(super::super::RuntimeBadgeRegion::Johto, 1)?;
+    c.shell
+        .shell
+        .award_badge(super::super::RuntimeBadgeRegion::Johto, 1)?;
     let state = c.shell.shell.session_mut().state_mut();
     for flag in ["EVENT_MN_GYM_2_DEFEATED", "EVENT_MN_N2_R3_CONVOY_ACTIVE"] {
         state.flags.set_event_flag(flag, true)?;
@@ -667,12 +668,110 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
     super::northstar_earned_gyms::leave(&mut c, &r, 2, "MnMankato", outside);
     super::northstar_ice_lair::page(&mut c, "MnN2SouthConvoyDepartureText");
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
-    super::winona::cinematic_read(&mut c, "MnN2SouthConvoyDepartureText", &[
-        "VOSS", "freight clerk", "permit", "MINNEAPOLIS", "Route 3", "Rail Dispatch",
-    ]);
+    super::winona::cinematic_read(
+        &mut c,
+        "MnN2SouthConvoyDepartureText",
+        &[
+            "VOSS",
+            "freight clerk",
+            "permit",
+            "MINNEAPOLIS",
+            "Route 3",
+            "Rail Dispatch",
+        ],
+    );
     assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
     assert!(!event(&c, NOTE), "the notebook is not made mandatory");
     let c = continued(c, &root, &r, "permit-convoy-gym-return");
     assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    Ok(())
+}
+
+/// Two independent local fixtures: the professor meets a distressed aide and
+/// Jo fetches the evidence from her bookshelf. Native actor positions, scene
+/// receipts and Continue prove these are acted events, not just dialogue rows.
+#[test]
+#[ignore = "requires external native Minnesota pack"]
+fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Result<()> {
+    use crystal_core::world::map::TilePosition;
+    fn assert_actor(c: &VisibleShellController, id: &str, x: i16, y: i16) -> anyhow::Result<()> {
+        let world = c.shell.shell.session().overworld();
+        let object = world
+            .objects
+            .iter()
+            .find(|o| o.object_identifier.as_deref() == Some(id))
+            .unwrap_or_else(|| panic!("missing actor {id}"));
+        assert!(world.is_object_visible(object), "visible staged {id}");
+        assert_eq!(
+            world.object_runtime_tile_by_id(id)?,
+            TilePosition::new(x, y),
+            "{id}"
+        );
+        Ok(())
+    }
+    let (root, r, mut c) = fixture("MnWinona", (18, 20), false);
+    let state = c.shell.shell.session_mut().state_mut();
+    for flag in [
+        "EVENT_MN_HOME_INTRO",
+        "EVENT_MN_STARTER_RECEIVED",
+        "EVENT_MN_R01_PARCEL_RECEIVED",
+        "EVENT_MN_WINONA_BALLS_RECEIVED",
+        "EVENT_MN_REED_FIRST_MET",
+        "EVENT_MN_REED_WINONA_DEFEATED",
+        "EVENT_MN_DELIVERED_ROCHESTER_PARCEL",
+        "EVENT_MN_N2_IVY_REPORT_SENT",
+    ] {
+        state.flags.set_event_flag(flag, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 10));
+    super::northstar_ice_lair::page(&mut c, "MnN2SouthAideReadingText");
+    assert_actor(&c, "MN_W_AIDE", 3, 9)?;
+    assert_actor(&c, "MN_W_TAMARACK", 5, 8)?;
+    assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+    super::winona::cinematic_read(
+        &mut c,
+        "MnN2SouthDebriefText",
+        &["same hour", "VAREL", "MANKATO"],
+    );
+    assert!(event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+    assert_actor(&c, "MN_W_AIDE", 2, 9)?;
+    assert_actor(&c, "MN_W_TAMARACK", 5, 2)?;
+    let c = continued(c, &root, &r, "acted-reading-return");
+    assert!(event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+    assert_actor(&c, "MN_W_TAMARACK", 5, 2)?;
+
+    let (home, _) =
+        super::native_city_ports::city_port(&r, "MnMinneapolis", "MnMinneapolisDispatcherHouse");
+    let (root, r, mut c) = fixture("MnMinneapolis", home, true);
+    c.shell
+        .shell
+        .award_badge(super::super::RuntimeBadgeRegion::Johto, 1)?;
+    let state = c.shell.shell.session_mut().state_mut();
+    for flag in [
+        "EVENT_MN_GYM_2_DEFEATED",
+        "EVENT_MN_N2_R3_CONVOY_ACTIVE",
+        "EVENT_MN_N2_CONVOY_LEFT",
+        "EVENT_MN_N2_CONVOY_TAIL_DEFEATED",
+        "EVENT_MN_N2_JO_MET",
+    ] {
+        state.flags.set_event_flag(flag, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    super::winona::enter_room(&mut c, GameButton::Up, "MnMinneapolisDispatcherHouse");
+    super::northstar_ice_lair::page(&mut c, "MnN2SouthJoFetchText");
+    assert_actor(&c, "MN_MP_DISPATCHER_PARTNER", 6, 5)?;
+    assert!(!event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
+    super::winona::cinematic_read(
+        &mut c,
+        "MnN2SouthJoPromiseText",
+        &["car numbers", "RAIL DISPATCH", "ELLIS", "GYM"],
+    );
+    assert!(event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
+    assert_actor(&c, "MN_MP_DISPATCHER_PARTNER", 6, 3)?;
+    let c = continued(c, &root, &r, "acted-jo-returns-home");
+    assert!(event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
+    assert!(!event(&c, "EVENT_MN_ICE_CAPTIVE_RESCUED"));
+    assert_actor(&c, "MN_MP_DISPATCHER_PARTNER", 6, 3)?;
     Ok(())
 }
