@@ -1,7 +1,7 @@
 //! Original Blender starter sculpts evaluated into the exact existing
 //! regional skin. Art palette weights are independent of normal/shiny bank.
 use super::{BODY, CREST, HEAD, LEFT, LEFT_TIP, Model, RIGHT, RIGHT_CREST, RIGHT_TIP};
-use crate::regional_species::BRUSH;
+use crate::regional_species::{BRUSH, LEFT_FOOT, RIGHT_FOOT};
 use bevy::prelude::Vec3;
 
 #[derive(serde::Deserialize)]
@@ -37,9 +37,19 @@ static EVOLUTIONS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static LOONS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/loon-family.json"
+    ))
+    .expect("checked native loon family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
+    } else if matches!(species, "loobit" | "yodeloon" | "reverloon") {
+        &*LOONS
     } else {
         &*EVOLUTIONS
     };
@@ -54,6 +64,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
             "crest" => CREST,
             "crest_right" => RIGHT_CREST,
             "brush" => BRUSH,
+            "foot_left" => LEFT_FOOT,
+            "foot_right" => RIGHT_FOOT,
             _ => panic!("unknown native starter attachment"),
         };
         let n = p.positions.len();
@@ -103,6 +115,9 @@ mod tests {
             ("voyagear", 5),
             ("rimepelt", 8),
             ("borealynx", 11),
+            ("loobit", 16),
+            ("yodeloon", 16),
+            ("reverloon", 18),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
