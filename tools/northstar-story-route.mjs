@@ -396,8 +396,11 @@ export function storyRoute(world, spatial, practice) {
   badge(7, 'Bemidji');
   assert.deepEqual(stages.at(-1).requires, [badgeFlags[5], flagId('GYM_7_COURT_OPEN'),...(cinematic?[flagId('HEADWATERS_REPORT')]:[])], 'Unexpected Orlis check');
   if(cinematic) {
-    north(8,'rail-warning','A railway keeper warns that ICE’s drill is shaking the tracks','MnR09C01R00','Arrival',
+    north(8,'rail-warning','A railway keeper intercepts the first Bemidji approach','MnR09C00R01','Arrival',
       'N2_RAIL_WARNING',[badgeFlags[6],'HEADWATERS_REPORT']);
+    for(const map of ['MnR09C00R00','MnR09C01R00'])
+      north(8,'rail-warning-'+map.toLowerCase(),'The keeper repeats the warning on an alternate railway approach',map,'Arrival',
+        'N2_RAIL_WARNING',[badgeFlags[6],'HEADWATERS_REPORT'],{category:'alternate'});
     north(8,'nell-warning','Nell asks you to rescue Finn and the trapped mining crew','MnR09Cave1F','Arrival',
       'N2_NELL_WARNING',[badgeFlags[6],'HEADWATERS_REPORT']);
   }
@@ -429,12 +432,12 @@ export function storyRoute(world, spatial, practice) {
     late(8,'ship-brief','The harbor engineer points you to the North Bell','MnDuluth','DuluthCargo',
       'N2_NORTH_BELL_BRIEFED',['DEPOT_CLEARED']);
     late(8,'ship-deck','Board the North Bell and hear the mate’s warning','MnDuluthOreDeck','NorthBellDeck',
-      'N2_NORTH_BELL_DECK_SEEN',['DEPOT_CLEARED']);
+      ['N2_NORTH_BELL_DECK_SEEN','N2_NORTH_BELL_BRIEFED'],['DEPOT_CLEARED']);
     scene(8,'ship-guard','Challenge the Team Ice freight guard in the cargo hold','MnDuluthOreHold',
       'MnN2LateFreightDispatch0','N2_NORTH_BELL_GUARD_WON',['DEPOT_CLEARED'],
       {via:['MnN2LateFreightBattle','MnN2LateFreightConfront']});
     scene(8,'ship-manifest','Captain Eero reveals the pumps’ destination','MnDuluthOreHold','MnN2LateFreightCleared',
-      'N2_NORTH_BELL_CLEARED',['N2_NORTH_BELL_GUARD_WON'],{via:['MnN2LateFreightBattle']});
+      ['N2_NORTH_BELL_CLEARED','N2_NORTH_BELL_BRIEFED'],['N2_NORTH_BELL_GUARD_WON'],{via:['MnN2LateFreightBattle']});
     stage(8,'signal','Deliver North Bell’s evidence and send the lighthouse signal','MnDuluthHarborWorkshop','MN_HARBOR_RECEIVER',
       'LIGHTHOUSE_SIGNAL',['DEPOT_CLEARED','N2_NORTH_BELL_CLEARED'],
       {via:['MnN2LateReceiverAccept'],legacy:{anyOf:[flagId('SURVEY_RESTORED'),badgeFlags[7]],replaces:[flagId('N2_NORTH_BELL_CLEARED')]}});
