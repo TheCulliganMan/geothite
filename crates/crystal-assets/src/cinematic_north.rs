@@ -276,6 +276,7 @@ fn stage(
                 c("showemote", &["EMOTE_SHOCK", actor, "15"]),
                 c("setlasttalked", &[actor]),
             ];
+            let mut staged_body = body.to_owned();
             if let Some(other) = support {
                 let endpoint = match dir {
                     "LEFT" => (a - 1, b),
@@ -301,9 +302,15 @@ fn stage(
                         c("appear", &[other]),
                         c("faceobject", &[other, "PLAYER"]),
                     ]);
+                    // The reply is only performed when both actors actually
+                    // fit the local stage. Narrow lanes retain Mina's original
+                    // testimony and signature, not an offscreen speaker.
+                    if m.id == "MnBemidji" && other == "MnN2NorthActorOrlis" {
+                        staged_body = format!("{body}Orlis");
+                    }
                 }
             }
-            rows.push(c("sjump", &[body]));
+            rows.push(c("sjump", &[&staged_body]));
             put(m, &cell, rows);
             count += 1;
         }
@@ -434,6 +441,27 @@ fn beat(
         // Keep the old caller's resume index as a harmless END for a local
         // candidate save from the prior implementation. No flag IDs changed.
         rows.extend([c("sjump", &[&flow]), end()]);
+        if m.id == "MnBemidji" && support == Some("MnN2NorthActorOrlis") {
+            // Mina's comparison has not yet awarded a signature. Orlis
+            // explains why the player needs him, not another unexplained
+            // badge gate. All missing-witness branches and report timing
+            // remain exactly in the existing WitnessFlow.
+            let orlis = "MnN2NorthActorOrlis";
+            let mut acted = rows.clone();
+            let mut reply = vec![
+                c("faceobject", &[actor, orlis]),
+                c("faceobject", &[orlis, actor]),
+                c("setlasttalked", &[orlis]),
+            ];
+            reply.extend(say(m, "MnN2NorthOrlisPermitText", &[
+                "ORLIS: The foreman won't let a trainer into the ROUTE 9 mine without my PINE BADGE.",
+                "Get MINA's report signed. I'll meet you at my GYM. Then we'll have proof AND a way in!",
+            ]));
+            reply.push(c("turnobject", &[orlis, "UP"]));
+            reply.push(c("setlasttalked", &[actor]));
+            acted.splice(4..4, reply);
+            put(m, &format!("{body}Orlis"), acted);
+        }
         put(m, &body, rows);
         return Ok(());
     }

@@ -230,6 +230,13 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
     page(&mut c, "MnN2NorthMnBemidjiSignedText");
     capture(&mut c, "public-signature");
     assert!(!event(&c, REPORT));
+    page(&mut c, "MnN2NorthMnBemidjiOrlisPermitText");
+    assert!(!event(&c, REPORT));
+    let view = c.snapshot().expect("leader explains actual mine permit");
+    for actor in ["MnN2NorthMnBemidjiMina", "MnN2NorthMnBemidjiActorOrlis"] {
+        assert!(view.visible_object_runtime_tiles.contains_key(actor), "{actor} in the native scene");
+    }
+    capture(&mut c, "orlis-explains-mine-entry");
     finish(&mut c);
     assert!(event(&c, REPORT));
     assert!(!event(&c, "EVENT_MN_PRAIRIE_NOTEBOOK"));
