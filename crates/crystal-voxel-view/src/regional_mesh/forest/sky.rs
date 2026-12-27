@@ -70,25 +70,50 @@ mod kettlurk_shape_tests {
         ] {
             assert_eq!(m.parts.iter().filter(|p|p.name.contains(&format!("/{label}-"))).count(),count);
         }
-        // Trace actual projected authored triangles from front and both
-        // three-quarter directions. A broad grid in the open spiral must not
-        // be filled by any body mesh. This tests the hole, not centers or UVs.
-        for degrees in [-35.0_f32,0.0,35.0] {
+        // The previous source-front-only model passed hole tests yet was
+        // a razor-thin sliver in actual side-on battle. Measure projected
+        // silhouette and the bounded interior opening at real 45 and 90
+        // degree angles as well. No reliance on camera compensation.
+        let height=m.mesh.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max)
+            -m.mesh.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
+        for (degrees,min_width,min_gap,min_arm_span) in [
+            (0.0_f32,1.05,20,80.0),
+            (45.0,0.77,7,75.0),(-45.0,0.77,7,60.0),
+            (90.0,0.60,7,45.0),(-90.0,0.60,7,45.0),
+        ] {
             let (sin,cos)=degrees.to_radians().sin_cos();
-            let project=|p:[f32;3]| [p[0]*cos+p[2]*sin,p[1]];
-            for point in [[7.,47.],[11.,47.],[5.,51.],[11.,51.],[3.,55.],[11.,55.],[1.,59.],[9.,59.],[1.,63.],[11.,63.],[1.,67.],[9.,67.]] {
-                let mut hits=0;
-                for part in m.parts.iter().filter(|p|p.name.starts_with(&format!("{BODY}/"))) {
-                    for tri in m.mesh.indices[part.indices.clone()].chunks_exact(3) {
-                        let [a,b,c]=[project(m.mesh.positions[tri[0] as usize]),project(m.mesh.positions[tri[1] as usize]),project(m.mesh.positions[tri[2] as usize])];
-                        let den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
-                        if den.abs()<1e-8 {continue;}
-                        let u=((b[1]-c[1])*(point[0]-c[0])+(c[0]-b[0])*(point[1]-c[1]))/den;
-                        let v=((c[1]-a[1])*(point[0]-c[0])+(a[0]-c[0])*(point[1]-c[1]))/den;
-                        if u>=0. && v>=0. && u+v<=1. {hits+=1;}
-                    }
+            let project=|p:[f32;3]|[p[0]*cos+p[2]*sin,p[1]];
+            let lo=m.mesh.positions.iter().map(|p|project(*p)[0]).fold(f32::INFINITY,f32::min);
+            let hi=m.mesh.positions.iter().map(|p|project(*p)[0]).fold(f32::NEG_INFINITY,f32::max);
+            assert!((hi-lo)/height>=min_width,"razor-thin guardian at {degrees}°");
+            let mut arm_lo=f32::INFINITY;
+            let mut arm_hi=f32::NEG_INFINITY;
+            for part in m.parts.iter().filter(|p|p.name.contains("/upper current arm-")) {
+                for p in m.mesh.positions[part.vertices.clone()].iter().filter(|v|(44.0..70.0).contains(&v[1])) {
+                    let x=project(*p)[0];arm_lo=arm_lo.min(x);arm_hi=arm_hi.max(x);
                 }
-                assert_eq!(hits,0,"current hole obstructed at {degrees} degrees {point:?}");
+            }
+            assert!(arm_hi-arm_lo>=min_arm_span,"arms collapsed at {degrees}°");
+            // A bounded interval of actual negative space, not a ray outside
+            // the creature: occupied projected triangles on either side.
+            let body_tris=m.parts.iter().filter(|p|p.name.starts_with(&format!("{BODY}/")))
+                .flat_map(|p|m.mesh.indices[p.indices.clone()].chunks_exact(3))
+                .map(|tri|[project(m.mesh.positions[tri[0] as usize]),project(m.mesh.positions[tri[1] as usize]),project(m.mesh.positions[tri[2] as usize])]).collect::<Vec<_>>();
+            for y in [51.,55.,59.,63.,67.] {
+                let occupied=(-48..=48).map(|x|body_tris.iter().any(|[a,b,c]| {
+                    let den=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+                    if den.abs()<1e-8 {return false;}
+                    let u=((b[1]-c[1])*(x as f32-c[0])+(c[0]-b[0])*(y-c[1]))/den;
+                    let v=((c[1]-a[1])*(x as f32-c[0])+(a[0]-c[0])*(y-c[1]))/den;
+                    u>=0.&&v>=0.&&u+v<=1.
+                })).collect::<Vec<_>>();
+                let first=occupied.iter().position(|&v|v).unwrap();
+                let last=occupied.iter().rposition(|&v|v).unwrap();
+                let mut run=0;let mut gap=0;
+                for &hit in &occupied[first..=last] {
+                    if hit {run=0;} else {run+=1;gap=gap.max(run);}
+                }
+                assert!(gap>=min_gap,"no visible interior opening at {degrees}° y{y}: {gap}");
             }
         }
         let arc_depths=m.parts.iter().filter(|p|p.name.contains("/interwoven current-")).map(|p| {
@@ -96,7 +121,12 @@ mod kettlurk_shape_tests {
             assert!(!sample.is_empty());
             sample.iter().map(|v|v[2]).sum::<f32>()/sample.len() as f32
         }).collect::<Vec<_>>();
-        assert!((arc_depths[0]-arc_depths[1]).abs()>8.,"separate front/back water streams");
+        assert!((arc_depths[0]-arc_depths[1]).abs()>22.,"separate spatial front/back streams");
+        let neck=m.parts.iter().find(|p|p.name.contains("/slanted neck and shoulder surge-")).unwrap();
+        let mask=m.parts.iter().find(|p|p.name.contains("/angular water mask-")).unwrap();
+        assert!(m.mesh.positions[neck.vertices.clone()].iter().any(|a|m.mesh.positions[mask.vertices.clone()].iter().any(|b|
+            (a[0]-b[0]).powi(2)+(a[1]-b[1]).powi(2)+(a[2]-b[2]).powi(2)<1.0)),
+            "side-view mask must physically meet the volumetric neck");
         assert_eq!(m.eyes.len(),1);
         assert_eq!(m.eyes[0].parent,HEAD);
         assert_eq!(m.eyes[0].height,91.);

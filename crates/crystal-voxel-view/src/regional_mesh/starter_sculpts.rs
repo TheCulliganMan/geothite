@@ -656,8 +656,8 @@ mod tests {
     fn kettlurk_native_white_current_ribbons_and_indigo_troughs_survive_palette_binding() {
         let parts=&KETTLURK.parts;
         assert_eq!(parts.len(),41);
-        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),14910);
-        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),29656);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),15080);
+        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),29996);
         for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"upper current arm"|"webbed palm"|"swept horn")) {
             let total=p.pigments.len();
             let ink=|w:&[f32;3]|(1.-w[0]-w[1]-w[2]).max(0.);
