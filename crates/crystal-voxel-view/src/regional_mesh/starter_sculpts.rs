@@ -126,6 +126,15 @@ static BUNTINGS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static SEED_CHEEKS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/seed-cheek-family.json"
+    ))
+    .expect("checked original seed-cheek family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -147,6 +156,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "nibbin" | "cacheek" | "furrowbank") {
+        &*SEED_CHEEKS
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -274,6 +285,36 @@ mod tests {
     }
 
     #[test]
+    fn seed_cheek_family_has_original_armor_progression_and_limb_owners() {
+        for (name, parts, vertices, armor) in [
+            ("nibbin", 11, 6810, 0),
+            ("cacheek", 20, 11824, 1),
+            ("furrowbank", 22, 12944, 3),
+        ] {
+            let selected = SEED_CHEEKS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), parts);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), vertices);
+            assert_eq!(selected.iter().filter(|p| p.name.contains("armor band") || p.name.contains("cache shell")).count(), armor);
+            assert_eq!(selected.iter().filter(|p| p.name == "continuous curled striped brush" && p.joint == "brush").count(), 1);
+            assert_eq!(selected.iter().filter(|p| p.name == "sculpted seed cheek skull and brow" && p.joint == "head").count(), 1);
+            for owner in ["body", "head", "foot_left", "foot_right", "brush"] {
+                assert!(selected.iter().any(|p| p.joint == owner), "{name}: absent {owner}");
+            }
+            if name == "nibbin" {
+                for owner in ["left","right"] {
+                    assert!(selected.iter().any(|p| p.joint == owner));
+                }
+            } else {
+                for owner in ["hind_left", "hind_right"] {
+                    assert!(selected.iter().any(|p| p.joint == owner));
+                }
+                assert_eq!(selected.iter().filter(|p| p.name == "long ivory digging claw").count(), 6);
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -309,6 +350,9 @@ mod tests {
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),
+            ("nibbin", 11),
+            ("cacheek", 20),
+            ("furrowbank", 22),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
