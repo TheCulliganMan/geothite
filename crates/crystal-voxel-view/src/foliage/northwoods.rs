@@ -124,7 +124,10 @@ impl Tree {
 
     #[cfg(test)]
     fn high_detail_conifer(self) -> bool {
-        matches!(self,Self::Spruce|Self::SnowSpruce|Self::WhitePine|Self::SnowPine|Self::AtlasSpruce)
+        matches!(
+            self,
+            Self::Spruce | Self::SnowSpruce | Self::WhitePine | Self::SnowPine | Self::AtlasSpruce
+        )
     }
 
     pub(super) fn is_winter(self) -> bool {
@@ -641,10 +644,14 @@ mod tests {
                 let mut mesh = SurfaceMeshData::default();
                 tree.append(&mut mesh, [-1., 1., -1., 1.], 0., 1., at);
                 // Premium conifers retain the authored close-up needles;
-                // the existing projected-size LOD uses 2,200–2,600
+                // the existing projected-size LOD uses 2,200-2,600
                 // triangles instead of that close-up mesh at distance.
-                let budget=if tree.high_detail_conifer(){9000}else{3000};
-                assert!(mesh.positions.len()<budget);
+                let budget = if tree.high_detail_conifer() {
+                    9000
+                } else {
+                    3000
+                };
+                assert!(mesh.positions.len() < budget);
                 assert_eq!(mesh.colors.len(), mesh.positions.len());
                 assert!(
                     mesh.normals
@@ -746,7 +753,12 @@ mod tests {
                 }
                 assert_eq!(near.positions.len(), far.positions.len());
                 assert!(
-                    near.indices.len() <= if tree.high_detail_conifer(){8200*3}else{5200*3},
+                    near.indices.len()
+                        <= if tree.high_detail_conifer() {
+                            8200 * 3
+                        } else {
+                            5200 * 3
+                        },
                     "{tree:?} exceeded its triangle budget"
                 );
                 let offset = foliage::grove_trunk_offset(at, 16.);

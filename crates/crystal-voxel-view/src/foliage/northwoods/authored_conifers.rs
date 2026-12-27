@@ -33,8 +33,8 @@ impl Model {
             && n < 9000
             && model.far_vertices < n
             && model.far_vertices > 100
-            && model.far_vertices<2600
-            && model.indices.len()<8200*3
+            && model.far_vertices < 2600
+            && model.indices.len() < 8200 * 3
             && model.indices.len().is_multiple_of(3)
             && model.far_indices.len().is_multiple_of(3)
             && model.far_indices.len() * 100 < model.indices.len() * 45
@@ -126,7 +126,7 @@ mod tests {
             include_model!("models/northstar_woodlands/spruce.mesh.json"),
         ] {
             let m = Model::checked(src).expect("actual exported mesh");
-            assert!(m.indices.len() > 18000 && m.indices.len()<8200*3);
+            assert!(m.indices.len() > 18000 && m.indices.len() < 8200 * 3);
             assert!(m.far_indices.len() < 8000);
             assert!(m.needles.iter().filter(|&&n| n).count() > m.positions.len() / 2);
             for axis in 0..3 {
