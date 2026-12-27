@@ -139,21 +139,23 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
   mesh_part(species,'paired pelvic fin','body',24,24,pelvic,0)
  # Curved narrowing muscular caudal stock ends at actual native tail
  # pivot. Heterocercal lobes are deliberately unequal in length and height.
- def tail(t):return(30*t,39+7*t,-length/2-(length/2+22)*t)
+ def tail(t):return(30*t,39+7*t,-length*.12-(length*.88+22)*t)
  def tail_colour(t,u,f):
   pale=clamp((-f-.10)*2.2)
   return pigment(.09*pale,.93*pale,.96*(1-pale))
  curve(species,'narrowing muscular tail stock','right',36,32,tail,lambda t:17-9*t,lambda t:16-7*t,tail_colour)
  for upper in (True,False):
-  def fluke(t,a,upper=upper):
-   u=math.cos(a);f=math.sin(a);r=wave(t)**.62*(.76+.52*t)
-   x=29+4*t+r*5*f
-   y=45+(36 if upper else -18)*t+r*6*u
-   z=-length-22-(19 if upper else 28)*t+r*(13 if upper else 10)*u
-   ray=(.5+.5*math.cos(7*PI*u+1.6*t))**8
-   edge=clamp((abs(u)-.58)*3)+.2*ray
-   return(x,y,z),pigment(.65*clamp(edge)*clamp(f),.43*clamp(edge),.96*(1-clamp(edge)))
-  mesh_part(species,'long upper heterocercal tail lobe' if upper else 'short lower heterocercal tail lobe','tip_right',30,32,fluke,0)
+  # The native sturgeon tail is unmistakably asymmetric. Transport
+  # the fluke thickness along the true bent path rather than letting a
+  # fixed yz cross-section collapse into a narrow line at its lower lobe.
+  def fluke(t,upper=upper):
+   return(26+8*t,44+(36 if upper else -16)*t,-length-13-(29 if upper else 35)*t)
+  def fluke_color(t,u,f):
+   ray=(.5+.5*math.cos(7*PI*f+1.6*t))**8
+   edge=clamp((abs(f)-.58)*3)+.2*ray
+   return pigment(.65*clamp(edge)*clamp(u),.43*clamp(edge),.96*(1-clamp(edge)))
+  curve(species,'long upper heterocercal tail lobe' if upper else 'short lower heterocercal tail lobe',
+   'tip_right',30,32,fluke,lambda t:3.7-1.0*t,lambda t:((13 if upper else 10)*(.77+.48*t)),fluke_color)
 scene['source']='Original Minnesota F084 Scutlet and Barbelisk anatomically sculpted native sturgeon, approved normal/shiny pigments'
 (out/'sturgeon-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'sturgeon-family.blend').resolve()),compress=True)
