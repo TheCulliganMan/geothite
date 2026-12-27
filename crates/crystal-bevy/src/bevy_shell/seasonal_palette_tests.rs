@@ -313,3 +313,18 @@ fn seasonal_terrain_and_rustles_follow_native_clock_banks_with_day_art_preserved
         }
     }
 }
+
+#[test]
+fn clear_portage_sections_do_not_show_a_static_snowline() {
+    for (map, bank) in [
+        ("MnR13C00R00", "mn_outdoor_winter_stairs"),
+        ("MnR13C00R01", "mn_winter_north_shore"),
+        ("MnElyShorePass", "mn_winter_north_shore"),
+    ] {
+        let portage = super::Portage::for_map(map, bank).unwrap();
+        for y in 0..128 {
+            assert_eq!(portage.thaw(0, y), 32);
+            assert_eq!(portage.thaw(128, y), 32);
+        }
+    }
+}

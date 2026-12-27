@@ -40,14 +40,38 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
 pub(super) fn winter_vegetation_inks(print: &Print) -> Option<[[u8; 3]; 4]> {
     let is = |motif: Motif| print.art == motif.art && print.inks == motif.inks;
     if is(ASTER) || is(THISTLE) {
-        Some([[238, 245, 249], [190, 186, 171], [152, 145, 127], [97, 127, 137]])
+        Some([
+            [238, 245, 249],
+            [190, 186, 171],
+            [152, 145, 127],
+            [97, 127, 137],
+        ])
     } else if is(SEDGE) || is(WHEAT) || is(MAPLE) {
-        Some([[237, 239, 224], [192, 180, 151], [152, 141, 119], [106, 107, 111]])
+        Some([
+            [237, 239, 224],
+            [192, 180, 151],
+            [152, 141, 119],
+            [106, 107, 111],
+        ])
     } else if is(FERN) || is(CLOVER) {
-        Some([[233, 244, 248], [181, 211, 218], [125, 158, 164], [88, 120, 138]])
+        Some([
+            [233, 244, 248],
+            [181, 211, 218],
+            [125, 158, 164],
+            [88, 120, 138],
+        ])
     } else {
         None
     }
+}
+
+/// These details are physical snow, not generic blue decoration. Their
+/// old source sheets deliberately carried a winter theme; the actual live
+/// ground season now determines whether these prints exist.
+pub(super) fn snow_only(print: &Print) -> bool {
+    [FROST, FROST_PAWS, DRIFT, SNOW_TRACKS]
+        .into_iter()
+        .any(|m| print.art == m.art && print.inks == m.inks)
 }
 
 const OUTDOORS: &[Scene] = &[
@@ -369,7 +393,10 @@ const OUTDOORS: &[Scene] = &[
             (SHOP, &[(27, 29)]),
             (NORTH_STAR, &[(25, 17)]),
             (PINE_SEAL, &[(13, 23)]),
-            (FROST_PAWS, &[(24, 2), (18, 10), (13, 11), (12, 15), (19, 28), (24, 28)]),
+            (
+                FROST_PAWS,
+                &[(24, 2), (18, 10), (13, 11), (12, 15), (19, 28), (24, 28)],
+            ),
             (SHIMMER, &[(8, 9)]),
             (EDDY, &[(7, 12)]),
             (DRIFT, &[(18, 18), (27, 23), (30, 27), (27, 31)]),

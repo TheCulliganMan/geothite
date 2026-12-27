@@ -36,16 +36,16 @@ const WALK: Palette = [
     [147, 133, 121],
 ];
 const MIDWAY: Palette = [
-    [248, 226, 179],
-    [214, 184, 148],
-    [190, 145, 115],
-    [143, 105, 100],
+    [251, 224, 174],
+    [211, 171, 130],
+    [184, 130, 105],
+    [119, 88, 91],
 ];
 const FOOD: Palette = [
-    [242, 232, 206],
-    [216, 211, 187],
-    [187, 187, 166],
-    [144, 149, 132],
+    [246, 239, 214],
+    [194, 206, 188],
+    [155, 178, 165],
+    [97, 132, 131],
 ];
 const STOCK: Palette = [
     [243, 219, 171],
@@ -54,10 +54,10 @@ const STOCK: Palette = [
     [164, 131, 107],
 ];
 const COURT: Palette = [
-    [238, 226, 187],
-    [213, 190, 148],
-    [198, 171, 127],
-    [149, 125, 99],
+    [249, 233, 180],
+    [218, 191, 145],
+    [180, 140, 111],
+    [118, 96, 93],
 ];
 const RING: Palette = [
     [249, 236, 198],
@@ -109,6 +109,15 @@ fn paving(x: i32, y: i32, block: u16) -> Option<Paving> {
     }
     if (4..=22).contains(&x) && (50..=57).contains(&y) {
         return Some(Stock);
+    }
+    // A continuous narrow pedestrian strip joins the east market food
+    // rows and the west midway booths. Real encounter grass and decorative
+    // flower blocks are not candidates; only the existing FLOOR squares.
+    if (54..=89).contains(&x) && (18..=19).contains(&y) {
+        return Some(Food);
+    }
+    if (4..=39).contains(&x) && (29..=30).contains(&y) {
+        return Some(Midway);
     }
     // Keep the native short meadow, flowers and encounter grass between
     // avenues. Only the old sand paths receive a district material.
@@ -165,7 +174,18 @@ fn texture(paving: Paving, x: i32, y: i32) -> u8 {
                 1
             }
         }
-        Walk | Food => {
+        Food => {
+            // Square limestone flags interrupted by narrow sea-green
+            // mosaic joints. The small inner corner diamond makes the
+            // food court distinct from the carnival's terracotta.
+            let v=y.rem_euclid(12);
+            let u=(x+y.div_euclid(12).rem_euclid(2)*12).rem_euclid(24);
+            if v==11 || u==23 {3}
+            else if v==0 || u==0 {0}
+            else if (u-12).abs()+(v-6).abs()==2 || noise==0 {2}
+            else {1}
+        }
+        Walk => {
             let row = y.div_euclid(16);
             let v = y.rem_euclid(16);
             let u = (x + row.rem_euclid(2) * 16).rem_euclid(32);
@@ -178,17 +198,15 @@ fn texture(paving: Paving, x: i32, y: i32) -> u8 {
             }
         }
         Midway => {
-            // Warm buff pavement beneath the carnival booths: small cut
-            // joints, with no alternating artificial checkerboard squares.
-            let v = y.rem_euclid(8);
-            let u = (x + y.div_euclid(8).rem_euclid(2) * 8).rem_euclid(16);
-            if (v == 7 || u == 15) && noise > 3 {
-                2
-            } else if noise == 0 {
-                0
-            } else {
-                1
-            }
+            // Herringbone terracotta in the midway; alternating diagonal
+            // keys are a deliberate arcade material, not generic sand.
+            let band=(x-y).div_euclid(8);
+            let u=if band.rem_euclid(2)==0 {(x+y).rem_euclid(16)}else{(x-y).rem_euclid(16)};
+            let v=if band.rem_euclid(2)==0 {(x-y).rem_euclid(8)}else{(x+y).rem_euclid(8)};
+            if v==7 || u==15 {3}
+            else if v==0 || u==0 {0}
+            else if noise==0 || band.rem_euclid(5)==2 {2}
+            else {1}
         }
         Stock => {
             // Raked, packed earth outside the livestock and dairy buildings.
@@ -204,15 +222,13 @@ fn texture(paving: Paving, x: i32, y: i32) -> u8 {
             }
         }
         Court => {
-            let v = y.rem_euclid(8);
-            let u = (x + y.div_euclid(8).rem_euclid(2) * 8).rem_euclid(16);
-            if v == 7 || u == 15 {
-                2
-            } else if v == 0 || noise == 1 {
-                0
-            } else {
-                1
-            }
+            // The horticultural and ribbon courts have large glazed
+            // squares, each with a tiny inlaid seed-cross in the center.
+            let u=x.rem_euclid(16);let v=y.rem_euclid(16);
+            if u==15 || v==15 {3}
+            else if u==0 || v==0 {0}
+            else if ((u-8).abs()<=1 && (6..=10).contains(&v)) || ((v-8).abs()<=1 && (6..=10).contains(&u)) {2}
+            else {1}
         }
         Ring => {
             // Painted exhibit bays, a central presentation aisle and clear
@@ -828,9 +844,9 @@ impl<'a> Grounds<'a> {
         tile.indices = std::array::from_fn(|i| {
             let (px, py) = (u * 8 + (i % 8) as i32, v * 8 + (i / 8) as i32);
             let (a, b) = (px.rem_euclid(16), py.rem_euclid(16));
-            if style == Paving::Avenue {
-                // A continuous curb runs only along the edge of the whole
-                // avenue; intersections do not acquire a grid of extra lines.
+            if matches!(style,Paving::Avenue|Paving::Midway|Paving::Food|Paving::Court) {
+                // One consistent perimeter emphasizes the festival's
+                // districts. Internal tiles don't acquire a grid of curbs.
                 let edge = [a, 15 - a, b, 15 - b]
                     .into_iter()
                     .zip(sides)
@@ -850,5 +866,23 @@ impl<'a> Grounds<'a> {
             super::winter_streets::coat(tile, self.light, super::winter_streets::Material::Stone);
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod district_tests {
+    use super::*;
+    #[test]
+    fn paved_festival_aisles_keep_native_encounters_and_distinct_craft() {
+        assert_eq!(paving(70,18,2),Some(Paving::Food));
+        assert_eq!(paving(18,30,1),Some(Paving::Midway));
+        for b in [3,4,5,7,0x86] {
+            assert_eq!(paving(70,18,b),None);
+            assert_eq!(paving(18,30,b),None);
+        }
+        let art=|p| (0..32).flat_map(|y|(0..32).map(move|x|texture(p,x,y))).collect::<Vec<_>>();
+        assert_ne!(art(Paving::Food),art(Paving::Walk));
+        assert_ne!(art(Paving::Avenue),art(Paving::Midway));
+        assert_ne!(art(Paving::Court),art(Paving::Food));
     }
 }
