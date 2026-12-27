@@ -33,8 +33,11 @@ impl StridePlayback {
             *self = Self::default();
             return motion.phase;
         }
-        if previous.phase != motion.phase {
-            self.remaining += (motion.phase - previous.phase).rem_euclid(TAU);
+        if motion.phase_arc > 0. {
+            // A wrap can hide a whole cycle from two normalized phases.
+            // Replay only the latest bounded arc; a stalled publication
+            // must not wind the body through several steps after arrival.
+            self.remaining = (self.remaining + motion.phase_arc).min(1.75);
             // Limit how late a step can finish on a stalled host. If the
             // cadence changes, finish the outstanding arc with the new one.
             self.seconds = (previous.still_for + dt).min(0.125);
@@ -288,7 +291,12 @@ impl TrainerPose {
     }
 
     pub(super) fn settling(self) -> bool {
-        self.lead != 0. || self.drive != 0.
+        self.lead != 0.
+            || self.drive != 0.
+            || self.steps.iter().any(|step| step.length_squared() > 1e-7)
+            || self
+                .recovery
+                .is_some_and(|r| r.moving > 0. || r.turn.abs() > 0.0005 || r.brake > 0.0005)
     }
 
     pub(crate) fn place_feet(self, width: f32, units: f32, feet: &mut [(Vec3, Quat); 2]) {
@@ -473,6 +481,23 @@ mod tests {
             assert_eq!(stride.sample(&previous, &motion, dt), 0.);
             assert_eq!(stride.remaining, 0.);
         }
+    }
+
+    #[test]
+    fn sparse_complete_cycle_retains_a_bounded_visual_arc() {
+        let mut motion = Motion::new(Vec2::ZERO, Vec2::X);
+        motion.walk_weight = 1.;
+        motion.phase = 0.75;
+        let previous = motion;
+        motion.phase_arc = TAU;
+        motion.still_for = 0.;
+        // A complete turn of phase returns to precisely the same wrapped value.
+        let mut old = previous;
+        old.still_for = 0.10;
+        let mut playback = StridePlayback::default();
+        let sample = playback.sample(&old, &motion, 1. / 60.);
+        assert_ne!(sample, motion.phase);
+        assert!(playback.remaining > 0. && playback.remaining <= 1.75);
     }
 
     #[test]

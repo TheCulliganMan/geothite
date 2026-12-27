@@ -249,7 +249,11 @@ impl HumanIdle {
         let m = self.manner;
         // Separate slow clocks give breathing, weight transfer and occasional
         // glances their own rhythm. No large bob, knee pumping or root travel.
-        let breath = (seconds.rem_euclid(m.period) / m.period * TAU + self.phase).sin();
+        let breathing_phase = seconds.rem_euclid(m.period) / m.period * TAU + self.phase;
+        // Inhale progressively, pause briefly; exhale more softly. Unlike
+        // a uniform bob, ribcage and relaxed hands respond at different times.
+        let breath = breathing_phase.sin() * 0.87 + (2. * breathing_phase - 0.65).sin() * 0.13;
+        let release = (breathing_phase - 0.24).sin();
         let shift = (seconds.rem_euclid(13.0) / 13.0 * TAU + self.phase).sin();
         let units = rig.height / REFERENCE_HEIGHT;
         let mut feet = self.feet;
@@ -293,7 +297,7 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.shoulder,
-                breath * 0.006,
+                breath * 0.014,
                 -offset.x / units * 0.28 + gesture.shift * 1.25,
             ),
         );
@@ -311,7 +315,7 @@ impl HumanIdle {
             Quat::from_euler(
                 EulerRot::YXZ,
                 gesture.look,
-                gaze + breath * 0.004 + gesture.nod,
+                gaze - breath * 0.007 + release * 0.002 + gesture.nod,
                 m.lean * 0.30 - gesture.shift * 0.72,
             ),
         );
@@ -329,7 +333,7 @@ impl HumanIdle {
                 continue;
             }
             let sign = if side == 0 { 1. } else { -1. };
-            let drift = breath * 0.009 + shift * 0.008;
+            let drift = release * (0.012 + side as f32 * 0.002) + shift * 0.008;
             let reach = gesture.reach[side];
             let signal = gesture.signal[side];
             // Elbows hang below the shoulders and open hands rest beside the

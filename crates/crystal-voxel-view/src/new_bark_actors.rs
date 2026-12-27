@@ -58,6 +58,9 @@ struct Motion {
     yaw: f32,
     turn_lead: f32,
     phase: f32,
+    // Unwrapped completed distance for this visual publication, even when
+    // one sparse frame crosses a complete gait cycle.
+    phase_arc: f32,
     walk_weight: f32,
     still_for: f32,
     sample_interval: f32,
@@ -71,6 +74,7 @@ impl Motion {
             yaw: facing_yaw(facing),
             turn_lead: 0.0,
             phase: 0.0,
+            phase_arc: 0.0,
             walk_weight: 0.0,
             still_for: 1.0,
             sample_interval: 1.0 / 60.0,
@@ -116,6 +120,7 @@ impl Motion {
         dt: f32,
         stride: f32,
     ) {
+        self.phase_arc = 0.;
         let delta = foot - self.last_world_foot;
         let distance = delta.length();
         let dt = dt.clamp(0.0, 0.25);
@@ -186,7 +191,8 @@ impl Motion {
                     + 1.0 / cycle_distance(self.run_weight))
                     * 0.5
                     / stride;
-                self.phase = (self.phase + distance / scale * TAU * inverse_cycle).rem_euclid(TAU);
+                self.phase_arc = distance / scale * TAU * inverse_cycle;
+                self.phase = (self.phase + self.phase_arc).rem_euclid(TAU);
             }
             if self.walk_weight < 0.001 {
                 self.walk_weight = 0.0;
@@ -2641,8 +2647,9 @@ pub(crate) fn sync(
                     || action.is_some() != instance.carried.is_some();
                 if resample {
                     person.grip = grip;
-                    person.update(
+                    person.update_contact(
                         phase,
+                        instance.motion.phase,
                         instance.motion.walk_weight * (1.0 - hop_weight),
                         seconds,
                         &mut transforms,
