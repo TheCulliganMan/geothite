@@ -21,6 +21,116 @@ use super::{
 #[cfg(feature = "voxel-view")]
 #[test]
 #[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn north_bell_native_ship_architecture_receipt() {
+    use super::super::{publish_visual_world_frame, render_playfield};
+    use bevy::prelude::{IntoScheduleConfigs, Update};
+    use crystal_render_api::VisualWorldFrame;
+    let (root, runtime) = winona::load();
+    let plans: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../../crystal-voxel-view/src/mesh/northstar_room_relief/north_bell.json"
+    ))
+    .unwrap();
+    for (plan, at, expected) in plans
+        .iter()
+        .zip([(8, 9), (5, 5), (10, 7), (8, 5)])
+        .zip([348, 52, 144, 74])
+        .map(|((p, a), n)| (p, a, n))
+    {
+        let name = plan["map"].as_str().unwrap();
+        let map = &runtime.data().maps[name];
+        let w = plan["width"].as_u64().unwrap() as usize;
+        let h = plan["height"].as_u64().unwrap() as usize;
+        assert_eq!(
+            (
+                usize::from(map.attributes.width) * 2,
+                usize::from(map.attributes.height) * 2
+            ),
+            (w, h)
+        );
+        assert_eq!(map.attributes.tileset_name, plan["bank"].as_str().unwrap());
+        let bank = &runtime.data().tilesets[&map.attributes.tileset_name].collision;
+        let mut owned = Vec::new();
+        for (z, row) in plan["rows"].as_array().unwrap().iter().enumerate() {
+            for (x, cell) in row.as_str().unwrap().as_bytes().chunks_exact(3).enumerate() {
+                if cell[2] == b'.' {
+                    continue;
+                }
+                let id = u16::from_str_radix(std::str::from_utf8(&cell[..2]).unwrap(), 16).unwrap();
+                assert_eq!(map.blocks[z / 2 * (w / 2) + x / 2], id);
+                assert_eq!(
+                    bank[&format!("{id:02x}")][z % 2 * 2 + x % 2],
+                    "WALL",
+                    "{name} ({x},{z})"
+                );
+                assert!(
+                    !map.events
+                        .warps
+                        .iter()
+                        .any(|v| (v.x as usize, v.y as usize) == (x, z))
+                );
+                assert!(
+                    !map.objects
+                        .iter()
+                        .any(|v| (v.x as usize, v.y as usize) == (x, z))
+                );
+                owned.push((x, z));
+            }
+        }
+        assert_eq!(owned.len(), expected);
+        // Use only a known dry interior checkpoint, never the full campaign.
+        let controller = fixture(&root, &runtime, name, at);
+        let mut app = super::menu_render_test_app(controller.shell);
+        app.init_resource::<VisualWorldFrame>()
+            .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+        app.update();
+        app.update();
+        let f = app.world().resource::<VisualWorldFrame>();
+        let before = app
+            .world()
+            .resource::<BevyRuntimeShell>()
+            .shell
+            .snapshot()
+            .unwrap()
+            .state_checksum;
+        let mesh = crystal_voxel_view::audit_terrain_mesh_with_images(
+            f,
+            app.world().resource::<Assets<Image>>(),
+        )
+        .unwrap();
+        let claims = mesh
+            .authored_cells
+            .iter()
+            .filter(|v| **v == Some("northstar/room-relief"))
+            .count();
+        assert!(claims >= 32, "{name}: actual ship model absent");
+        for (i, claim) in mesh.authored_cells.iter().enumerate() {
+            if *claim != Some("northstar/room-relief") {
+                continue;
+            }
+            let x = (i % f.grid_size.x as usize) as i32 + f.grid_origin.x;
+            let z = (i / f.grid_size.x as usize) as i32 + f.grid_origin.y;
+            assert!(
+                x >= 0 && z >= 0 && owned.contains(&(x as usize / 2, z as usize / 2)),
+                "{name}: live model crossed native blocked owner"
+            );
+            assert_eq!(mesh.footing_heights[i], 0.);
+        }
+        assert_eq!(
+            before,
+            app.world()
+                .resource::<BevyRuntimeShell>()
+                .shell
+                .snapshot()
+                .unwrap()
+                .state_checksum
+        );
+        println!("North Bell native {name}: {claims} source subtiles");
+    }
+}
+
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
 fn jo_home_native_architecture_receipt() {
     use super::super::{publish_visual_world_frame, render_playfield};
     use bevy::prelude::{IntoScheduleConfigs, Update};
