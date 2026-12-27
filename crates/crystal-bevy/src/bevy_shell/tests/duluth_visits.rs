@@ -20,7 +20,11 @@ fn walk(c: &mut VisibleShellController, r: &CrystalRuntime, target: Point) {
         assert!(mon.type1 == "GHOST" || mon.type2 == "GHOST");
         assert!(b.commands.can_run && b.commands.can_use_items && mon.catch_rate > 0);
         println!("Encounter while exploring: {}", mon.id);
+        let before = c.snapshot().expect("pre-escape").overworld;
         super::super::rochester::flee(c);
+        let after = c.snapshot().expect("post-escape").overworld;
+        assert_eq!(after.map_name, before.map_name, "native escape must not black out");
+        assert_eq!(after.tile, before.tile, "native escape resumes the exact walking square");
     });
 }
 
@@ -41,9 +45,59 @@ fn cross(
     println!("{origin} {door:?} -> {map} {landing:?}");
 }
 
+fn capture_manor_page(c: &mut VisibleShellController) {
+    let Some(directory) = std::env::var_os("NORTHSTAR_CINEMATIC_QA_DIR").map(std::path::PathBuf::from) else {
+        return;
+    };
+    let snap = c.snapshot().expect("controller-owned story");
+    let Some(text) = snap.ui.text else { return; };
+    let body = text.asm_text.as_deref().unwrap_or_default();
+    let name = match text.label.as_str() {
+        "MnManorArrivalText" if body.contains("inheritance") => "manor-01-inheritance.png",
+        "MnManorOrganText" if body.contains("IONA") => "manor-02-mitten.png",
+        "MnManorGalleryArrivalText" if body.contains("steamer") => "manor-03-apparition.png",
+        "MnManorModelText" if body.contains("brass key") => "manor-04-key.png",
+        "MnManorFinaleText" if body.contains("signed") => "manor-05-will.png",
+        "MnManorFinaleText" if body.contains("ALDERCREST") => "manor-06-refuge.png",
+        "MnManorFinaleText" if body.contains("never sold") => "manor-07-proof.png",
+        "MnManorAfterText" if body.contains("stay open") => "manor-08-keeper.png",
+        _ => return,
+    };
+    if directory.join(name).exists() { return; }
+    // A prior wait naturally reveals the current native text page;
+    // do not synthesize text, teleport the real player or rewrite the UI.
+    c.wait_frames(90).expect("finish visible print");
+    let root = c.shell.asset_root.clone();
+    let runtime = c.shell.shell.runtime().clone();
+    let spare = fixture_at_tile(&root, &runtime, "MnDuluth", (84, 34));
+    let actual = std::mem::replace(c, spare);
+    *c = super::super::brainerd_guide::capture(actual, Some(&directory), name);
+    println!("Native LCD: {name}");
+}
+
+fn talk_manor(c: &mut VisibleShellController, point: Point) -> String {
+    let start = at(c);
+    let button = match (point.0 - start.0, point.1 - start.1) {
+        (1,0) => GameButton::Right, (-1,0) => GameButton::Left,
+        (0,1) => GameButton::Down, (0,-1) => GameButton::Up,
+        other => panic!("nonadjacent Manor conversation {other:?}"),
+    };
+    c.press(button).expect("face Manor fixture");
+    c.wait_frames(16).expect("settle facing");
+    assert_eq!(at(c), start);
+    c.press(GameButton::A).expect("open actual Manor conversation");
+    c.wait_frames(16).expect("settle A");
+    assert!(c.snapshot().expect("opened Manor text").ui.text_window_open);
+    settle(c, None)
+}
+
 fn read(c: &mut VisibleShellController, r: &CrystalRuntime, fixture: Point, expected: &str) -> String {
     walk(c, r, (fixture.0, fixture.1 + 1));
-    let pages = talk(c, fixture);
+    let pages = if expected.starts_with("MnManor") {
+        talk_manor(c, fixture)
+    } else {
+        talk(c, fixture)
+    };
     assert!(
         pages.contains(expected),
         "{expected} at {fixture:?}: {pages}"
@@ -149,6 +203,7 @@ fn event(c: &VisibleShellController, name: &str) -> bool {
 fn settle(c: &mut VisibleShellController, required: Option<&str>) -> String {
     let mut seen = String::new();
     for _ in 0..160 {
+        capture_manor_page(c);
         let s = c.snapshot().expect("native arrival");
         if let Some(t) = s.ui.text {
             seen.push_str(&t.label);
@@ -170,13 +225,16 @@ fn settle(c: &mut VisibleShellController, required: Option<&str>) -> String {
 
 fn test_party(r: &CrystalRuntime, c: &mut VisibleShellController, repel: bool) {
     let state = c.shell.shell.session_mut().state_mut();
-    assert!(
-        state.storage.party.add_pokemon(
-            r.data()
-                .create_pokemon("KINDLIT", 52, Dv::default())
-                .expect("local ordinary partner")
-        )
-    );
+    let mut partner = r.data()
+        .create_pokemon("KINDLIT", 52, Dv::default())
+        .expect("local ordinary partner");
+    // Level scaling can match even a strong companion; equip the genuine
+    // escape item so this navigation fixture cannot lose its sole partner.
+    // The encounter-only test below still checks ordinary wild commands.
+    if repel {
+        partner.item = Some("SMOKE_BALL".into());
+    }
+    assert!(state.storage.party.add_pokemon(partner));
     state.sync_party_from_storage();
     if repel {
         state.active_repel_item = Some("MAX_REPEL".into());
@@ -226,7 +284,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
         "MnManor",
         "MnManorQuietText",
     );
-    assert!(finale.contains("signed") && finale.contains("will.") && finale.contains("ALDERCREST") && finale.contains("heirs."));
+    assert!(finale.contains("signed") && finale.contains("will.") && finale.contains("ALDERCREST") && finale.contains("heirs.") && finale.contains("never sold"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_REUNITED") && event(&c, "EVENT_MN_DULUTH_NELL_TAG"));
     cross(&mut c, &r, (2, 2), "MnDuluthManorGallery", (2, 3));
     settle(&mut c, None);
@@ -235,7 +293,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-hall-return");
     assert_eq!(at(&mut c), (20, 3));
     walk(&mut c, &r, (10, 16));
-    let keeper = talk(&mut c, (9, 16));
+    let keeper = talk_manor(&mut c, (9, 16));
     assert!(keeper.contains("MnManorAfterText") && keeper.contains("stay open to all."));
     cross(&mut c, &r, (10, 19), "MnDuluth", (83, 30));
     walk(&mut c, &r, (84, 34));

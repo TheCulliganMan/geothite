@@ -1243,7 +1243,7 @@
     "MnManorWheelText": [["You have the key."], ["Take it to the toy", "steamer upstairs."]],
     "MnManorColdText": [["IONA: My mitten..."], ["Find it in the", "organ on 1F."], ["Use the east", "stairs back down."]],
     "MnManorWindText": [["The box is locked."], ["The key is in the", "2F model ship."], ["It's on the east", "side of the hall."]],
-    "MnManorFinaleText": [["You turn the key."], ["A small box opens."], ["Inside is a signed", "will. MAREN wrote:"], ["'Let ALDERCREST be", "a home for all.'"], ["'Let lost POKEMON", "find rest here.'"], ["IONA: I hid it", "from the heirs."], ["MAREN: You kept", "your promise."], ["The two spirits", "draw near."], ["The bell rings", "one last time."], ["They fade away."]],
+    "MnManorFinaleText": [["You turn the key."], ["A small box opens."], ["Inside is a signed", "will. MAREN wrote:"], ["'Let ALDERCREST be", "a home for all.'"], ["'Let lost POKEMON", "find rest here.'"], ["IONA: I hid it", "from the heirs."], ["MAREN: You kept", "your promise."], ["The heirs said she", "had sold the house."], ["This will proves", "she never sold it."], ["The two spirits", "draw near."], ["The bell rings", "one last time."], ["They fade away."]],
     "MnManorPrizeText": [["A SPELL TAG rests", "beside the will."], ["You picked it up."]],
     "MnManorFullText": [["No more bells."], ["The will is safe."], ["A SPELL TAG waits", "beside it."], ["Your PACK is full.", "Come back for it."]],
     "MnManorQuietText": [["The will is safe."], ["At last, the boat", "is still."]],
