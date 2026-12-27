@@ -23,6 +23,8 @@ pub(in crate::mesh) enum Asset {
     Depot,
     Foundry,
     Fossil,
+    Millstone,
+    Capitol,
 }
 impl Asset {
     fn source(self) -> model_storage::Source<'static> {
@@ -69,13 +71,19 @@ impl Asset {
             Self::Fossil => {
                 model_storage::include_model!("models/northstar_architecture/fossil.glb")
             }
+            Self::Millstone => {
+                model_storage::include_model!("models/northstar_architecture/millstone.glb")
+            }
+            Self::Capitol => {
+                model_storage::include_model!("models/northstar_architecture/capitol.glb")
+            }
         }
     }
     fn width(self) -> f32 {
         match self {
             Self::Depot => 28.,
-            Self::Foundry => 20.,
-            Self::Pulse | Self::Device => 16.,
+            Self::Foundry | Self::Millstone => 20.,
+            Self::Pulse | Self::Device | Self::Capitol => 16.,
             Self::Bungalow | Self::Store | Self::Lodge | Self::Wheel | Self::Fossil => 8.,
             _ => 12.,
         }
@@ -87,7 +95,8 @@ impl Asset {
         match self {
             Self::GateFive => 6.,
             Self::Depot => 13.,
-            Self::Foundry => 9.,
+            Self::Foundry | Self::Millstone => 9.,
+            Self::Capitol => 5.,
             Self::Fossil => 3.,
             Self::Pulse | Self::Device => 11.,
             Self::Bungalow | Self::Store | Self::Lodge => 3.,
@@ -155,6 +164,8 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     static DP: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static FM: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static FL: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static ME: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static CH: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     let cache = match asset {
         Asset::Mobility => &M,
         Asset::Pulse => &P,
@@ -170,6 +181,8 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
         Asset::Depot => &DP,
         Asset::Foundry => &FM,
         Asset::Fossil => &FL,
+        Asset::Millstone => &ME,
+        Asset::Capitol => &CH,
     };
     cache.get_or_init(|| decode(asset)).as_ref()
 }
@@ -259,11 +272,12 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
         Asset::GateFive => 4.,
         Asset::Wheel => 6.,
         Asset::Depot => 12.,
-        Asset::Foundry => 16.,
+        Asset::Foundry | Asset::Millstone => 16.,
         _ => 8.,
     };
     let high = match asset {
-        Asset::Wheel | Asset::Foundry => 12.6,
+        Asset::Wheel | Asset::Foundry | Asset::Millstone => 12.6,
+        Asset::Capitol => 11.4,
         Asset::Depot => 10.6,
         _ => 7.,
     };
@@ -673,6 +687,8 @@ mod tests {
             (Asset::Depot, 28, 12, 13, 10.6),
             (Asset::Foundry, 20, 16, 9, 12.6),
             (Asset::Fossil, 8, 8, 3, 7.0),
+            (Asset::Millstone, 20, 16, 9, 12.6),
+            (Asset::Capitol, 16, 8, 5, 11.4),
         ] {
             assert!(asset.fits(width as f32, door as f32));
             let parts = model(asset).expect("actual authored civic GLB");

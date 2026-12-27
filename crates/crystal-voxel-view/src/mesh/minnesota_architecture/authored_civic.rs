@@ -21,6 +21,8 @@ fn select(owner: &str, door: [i32; 2], site: Facade) -> Option<Asset> {
         ("MnStPaul", [8, 7], (Style::Civic, 28, 12, 12, 4)) => Some(Asset::Depot),
         ("MnMinneapolis", [10, 21], (Style::Mill, 20, 16, 8, 4)) => Some(Asset::Foundry),
         ("MnRochester", [23, 9], (Style::Timber, 8, 8, 2, 4)) => Some(Asset::Fossil),
+        ("MnMinneapolis", [22, 9], (Style::Mill, 20, 16, 8, 4)) => Some(Asset::Millstone),
+        ("MnStPaul", [40, 11], (Style::Civic, 16, 8, 4, 4)) => Some(Asset::Capitol),
         _ => None,
     }
 }
@@ -84,6 +86,16 @@ mod tests {
                 2,
                 Asset::Fossil,
             ),
+            (
+                "MnMinneapolis",
+                [22, 9],
+                Style::Mill,
+                20,
+                16,
+                8,
+                Asset::Millstone,
+            ),
+            ("MnStPaul", [40, 11], Style::Civic, 16, 8, 4, Asset::Capitol),
         ] {
             let site = Facade {
                 left: 0,
@@ -118,7 +130,7 @@ mod tests {
         use super::super::{Block, J, K, M, R};
         use crate::mesh::tests as fixture;
         use bevy::prelude::IVec2;
-        let cases: [(&str, [i32; 2], usize, &[&[Block]]); 3] = [
+        let cases: [(&str, [i32; 2], usize, &[&[Block]]); 5] = [
             (
                 "MnStPaul",
                 [8, 7],
@@ -169,6 +181,26 @@ mod tests {
                 [23, 9],
                 2,
                 &[&[M(0x18), M(0x19)], &[M(0x16), M(0x1e)]],
+            ),
+            (
+                "MnMinneapolis",
+                [22, 9],
+                8,
+                &[
+                    &[K(0x20), K(0x0d), K(0x0d), K(0x0d), K(0x21)],
+                    &[K(0x68), K(0x7f), K(0x7f), K(0x7f), K(0x69)],
+                    &[K(0x68), K(0x7f), K(0x7f), K(0x7f), K(0x69)],
+                    &[K(0x37), K(0x7d), K(0x3a), K(0x7d), K(0x7e)],
+                ],
+            ),
+            (
+                "MnStPaul",
+                [40, 11],
+                4,
+                &[
+                    &[K(0x20), K(0x54), K(0x54), K(0x21)],
+                    &[K(0x37), K(0x3a), K(0x7d), K(0x7e)],
+                ],
             ),
         ];
         for (owner, address, offset, courses) in cases {
