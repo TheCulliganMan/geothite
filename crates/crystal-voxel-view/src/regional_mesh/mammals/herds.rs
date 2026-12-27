@@ -300,155 +300,23 @@ fn ox(m: &mut Model) {
 }
 
 fn moose(m: &mut Model, stage: i32) {
-    let leg = if stage == 0 { LIGHT } else { DARK };
     let fore = 18 + stage * 4;
     let length = 34 + stage * 6;
-    m.ball(
-        BODY,
-        LIGHT,
-        [0, 50, 0],
-        [22 + stage * 3, 21 + stage * 2, length],
-    );
-    m.ball(BODY, leg, [0, 51, fore], [24, 25, 23]);
-    m.taper(BODY, LIGHT, [0, 50, fore], [0, 74, fore + 5], 21, 16);
-    let brush = m.brush([0, 54, 7 - length]);
-    m.tilt(brush, LIGHT, [0, 55, -length], [8, 7, 11], [18, 0, 0]);
-    for (s, front, hind) in LEGS {
-        for (joint, z, x) in [(front, fore, 16), (hind, -fore, 15)] {
-            super::leg(
-                m,
-                joint,
-                leg,
-                [s * x, 50, z],
-                [s * (x + 4), 8, z - 4],
-                [9 + stage, 6 + stage],
-            );
-            hoof(m, joint, DARK, s * (x + 4), z - 4, 8 + stage * 2);
-            if stage > 0 {
-                m.leaf(
-                    joint,
-                    leg,
-                    [s * (x + 3), 18, z - 4],
-                    [s * (x + 14), 1, z + 4],
-                    4,
-                    6,
-                );
-            }
-        }
-        m.leaf(
-            HEAD,
-            LIGHT,
-            [s * 14, 76, fore + 9],
-            [s * 35, 81, fore],
-            9,
-            6,
-        );
-        m.leaf(
-            HEAD,
-            DARK,
-            [s * 16, 76, fore + 14],
-            [s * 31, 80, fore + 5],
-            5,
-            4,
-        );
-        m.leaf(
-            BODY,
-            LIGHT,
-            [s * 10, 58, fore + 10],
-            [s * 15, 29, fore + 23],
-            9,
-            7,
-        );
-    }
-    // The reed mane and leaf-shaped dewlap lengthen into the mature rack.
-    for s in [-1, 1] {
-        for i in 0..=stage + 1 {
-            let z = fore + 7 - i * 10;
-            super::plume(
-                m,
-                BODY,
-                [DARK, LIGHT],
-                [
-                    [s * 7, 66, z],
-                    [s * 21, 77, z - 1],
-                    [s * 29, 61, z - 9],
-                    [s * 24, 43 + i * 3, z - 17],
-                ],
-                [7, 8],
-                Vec3::Z,
-            );
-        }
-    }
+    let name = ["wadebud", "rakehorn", "marshrack"][stage as usize];
     let hide = if stage == 0 { LIGHT } else { DARK };
-    let [green, bark] = [LIGHT, DARK].map(|i| m.pigment(i));
-    super::coat(m, HEAD, [0, 72, fore + 12], [21, 18, 20], |p| {
-        let blaze = ((0.27 + 0.3 * p.y - p.x.abs()) * 15.).clamp(0., 1.);
-        if stage == 0 {
-            green.lerp(bark, 0.52 * blaze)
-        } else {
-            bark.lerp(green, blaze)
-        }
-    });
-    m.pair(HEAD, hide, [12, 64, fore + 20], [7, 8, 7]);
-    m.tilt(HEAD, leg, [0, 61, fore + 27], [15, 14, 20], [27, 0, 0]);
-    super::chin(m, hide, [48, fore + 43], 11);
-    m.pair(HEAD, INK, [6, 59, fore + 44], [3, 2, 2]);
-    m.eyes(HEAD, [0, 73, fore + 28], 11, 5);
-    for (s, joint) in [(-1, CREST), (1, RIGHT_CREST)] {
-        let palm = 19 + stage * 10;
-        let y = 92 + stage * 4;
-        m.taper(
-            joint,
-            DARK,
-            [s * 10, 82, fore + 10],
-            [s * palm, y, fore + 7],
-            5,
-            4 + stage,
-        );
-        if stage > 0 {
-            m.tilt(
-                joint,
-                DARK,
-                [s * palm, y, fore + 6],
-                [9 + stage * 4, 8 + stage * 2, 7],
-                [0, 0, s * 29],
-            );
-        }
-        for i in 0..=stage + 1 {
-            let x = palm + (i * 2 - stage - 1) * 4;
-            let h = if i % 2 == 0 { 12 } else { 17 };
-            m.taper(
-                joint,
-                DARK,
-                [s * x, y - 3, fore + 6],
-                [s * (x + i * 3), y + h, fore + 2],
-                5,
-                3,
-            );
-            m.ball(joint, DARK, [s * (x + i * 3), y + h, fore + 2], [3, 4, 3]);
-            if stage < 2 {
-                m.leaf(
-                    joint,
-                    LIGHT,
-                    [s * x, y, fore + 8],
-                    [s * (x + i * 4 + 2), y + h + 1, fore + 4],
-                    4,
-                    3,
-                );
-            } else {
-                m.tilt(
-                    joint,
-                    LIGHT,
-                    [s * x, y + 3, fore + 12],
-                    [2, 6, 2],
-                    [0, 0, -s * i * 5],
-                );
-            }
-        }
-    }
-    if stage > 0 {
-        m.taper(BODY, LIGHT, [0, 49, fore + 22], [0, 26, fore + 31], 11, 1);
-        m.taper(BODY, DARK, [0, 52, fore + 19], [0, 29, fore + 29], 7, 1);
+
+    // Native body, root-hoof, scalloped antler and tail ownership stay
+    // with the existing walking, charging and brow hinges.
+    m.brush([0, 54, 7 - length]);
+    super::super::starter_sculpts::append(m, name);
+    // Retain independently moving gaze, brows, jaw and native nostrils.
+    super::chin(m, hide, [52, fore + 42], 11);
+    m.pair(HEAD, INK, [5, 61, fore + 40], [3, 2, 2]);
+    let (lid, _) = m.eye_joints(HEAD, 74, 5);
+    m.pair(lid, WHITE, [13, 74, fore + 27], [5, 6, 5]);
+    m.eyes(HEAD, [0, 74, fore + 30], 13, 5);
+    for s in [-1, 1] {
+        m.brow([s * 13, 80, fore + 26], if stage == 0 { DARK } else { LIGHT }, [7, 2, 4], s * 10);
     }
 }
 
