@@ -336,7 +336,20 @@ pub(crate) fn append_native_sedge(
     yaw: f32,
     winter: bool,
 ) {
-    let model = &native_models()[2 + if winter { SPECIES } else { 0 }];
+    append_native_bank_plant(mesh,root,scale,yaw,winter,2)
+}
+/// Existing original native wildflower/dormant perennial mesh on an exact
+/// site-specific planting bed. Identical motion system, seasonal palette,
+/// rooting contract and bounded footprint as the authored sedge.
+pub(crate) fn append_native_perennial(
+    mesh:&mut SurfaceMeshData,root:Vec3,scale:Vec3,yaw:f32,winter:bool,
+) {
+    append_native_bank_plant(mesh,root,scale,yaw,winter,3)
+}
+fn append_native_bank_plant(
+    mesh:&mut SurfaceMeshData,root:Vec3,scale:Vec3,yaw:f32,winter:bool,species:usize,
+) {
+    let model = &native_models()[species + if winter { SPECIES } else { 0 }];
     let first = mesh.positions.len() as u32;
     let turn = Quat::from_rotation_y(yaw);
     for i in 0..model.positions.len() {
@@ -347,7 +360,7 @@ pub(crate) fn append_native_sedge(
         mesh.colors.push(model.colors[i]);
         mesh.uvs.push([
             NATIVE_SWAY_TAG,
-            authored_flex(model.positions[i][1], 2, winter) * scale.y,
+            authored_flex(model.positions[i][1], species, winter) * scale.y,
         ]);
     }
     mesh.indices

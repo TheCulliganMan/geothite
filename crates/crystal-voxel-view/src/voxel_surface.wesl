@@ -520,9 +520,12 @@ fn formal_pool_edge(p: vec2<f32>) -> f32 {
     }
     // The original southern WALL ornament now carries a shallow curved
     // landscape. The native raw contour remains a strict outer bound.
-    let cx=58.0+0.25*sin((p.y-48.5)*0.47);
-    let q=vec2<f32>((p.x-cx)/9.0,(p.y-48.5)/6.7);
-    let curved = max(0.0,(1.0-length(q))*6.7);
+    let u=(p.x-58.0)/9.0;
+    let center=48.3+0.40*u+0.14*sin(3.14159265*u);
+    let width_factor=6.9+0.65*u;
+    let exponent=1.6+0.72*clamp((u+0.55)/1.1,0.0,1.0);
+    let v=abs((p.y-center)/width_factor);
+    let curved=max(0.0,(1.0-sqrt(u*u+pow(v,exponent)))*6.7);
     return min(formal_boundary_distance(p, FORMAL_SOUTH_BOUNDARY),curved);
 }
 

@@ -299,11 +299,17 @@ fn append_formal_pool(mesh: &mut SurfaceMeshData, bounds: [f32; 4], level: f32, 
 
 /// Deliberately rounded ornamental shoreline, clipped to the exact raw
 /// south basin water glyphs. All central $07 movement cells are strictly
-/// inside this ellipse; only WALL decoration can transition into land.
+/// inside the asymmetric seed; only WALL decoration can transition into land.
 fn cherry_distance(x:f32,z:f32)->f32 {
-    let c=58.+0.25*((z-48.5)*0.47).sin();
-    let xr=(x-c)/9.;let zr=(z-48.5)/6.7;
-    ((xr*xr+zr*zr).sqrt()-1.)*6.7
+    // Original linden-seed motif: narrow pointed handle-end, fuller
+    // cherry-end, with a gentle curved centerline. Different exponents
+    // and width on either side create a distinctly unequal outline.
+    let u=(x-58.)/9.;
+    let center=48.3+0.40*u+0.14*(std::f32::consts::PI*u).sin();
+    let half=6.9+0.65*u;
+    let exponent=1.6+0.72*((u+0.55)/1.1).clamp(0.,1.);
+    let v=((z-center)/half).abs();
+    ((u*u+v.powf(exponent)).sqrt()-1.)*6.7
 }
 fn split_cherry_triangle(tri:[bevy::prelude::Vec2;3],wet:bool)->Vec<bevy::prelude::Vec2> {
     let mut out=Vec::with_capacity(4);
@@ -380,15 +386,21 @@ fn cherry_cell(
             }
         }
     }}
-    // A sparse handful of small rooted native sedge groups and water-worn
-    // stones only on the newly visible dry part of an original WALL cell.
+    // Site-designed low perennial pockets: clustered native grasses and
+    // flowers rather than random single bushes. All occupy former WALL
+    // ornament, never the native promenade or surfable interior.
     let q=p.as_vec2()+Vec2::splat(0.5);
     let d=cherry_distance(q.x,q.y);
     let seed=((p.x.wrapping_mul(73)^p.y.wrapping_mul(151)).rem_euclid(19)) as f32/19.;
-    if wet_raw && d>0.33 && d<1.75 && seed>0.30 && p.y>=42 && p.y<55 {
+    let perennial=matches!((p.x,p.y),(49,44)|(49,51)|(51,53)|(52,54)|(66,44)|(65,54));
+    let sedge=matches!((p.x,p.y),(52,42)|(49,50)|(50,52)|(66,53));
+    let stone=matches!((p.x,p.y),(49,45)|(49,52)|(50,53)|(51,54)|(53,54));
+    if wet_raw && d>0.33 && d<1.75 && (perennial||sedge||stone) {
         let root=to_world(q,cherry_terrace_height(d,level,unit));
-        if seed>0.65 {
-            crate::understory::append_native_sedge(mesh,root,Vec3::new(unit*0.18,unit*0.31,unit*0.18),seed*6.283185,winter);
+        if perennial {
+            crate::understory::append_native_perennial(mesh,root,Vec3::new(unit*0.48,unit*0.49,unit*0.48),seed*6.283185,winter);
+        } else if sedge {
+            crate::understory::append_native_sedge(mesh,root,Vec3::new(unit*0.28,unit*0.44,unit*0.28),seed*6.283185,winter);
         } else {
             // Three ring, beveled, water-worn granite/limestone pebble:
             // no massive rectangular ledge protruding into the pond.
@@ -597,9 +609,17 @@ mod tests {
             assert!((total-1.).abs()<1e-4);
         }}
         assert!(carved>12. && carved<100.,"a genuine substantial rounded bank, not a renamed rectangle");
+        let span=|x:f32|(0..=560).filter(|j|cherry_distance(x,41.+*j as f32/40.)<0.).count();
+        assert!(span(64.)>span(52.)+30,"fuller cherry-end must differ from tapered handle-end");
+        for (x,z) in [(49,44),(49,51),(51,53),(52,54),(66,44),(65,54),(52,42),(49,50),(50,52),(66,53)] {
+            assert!(raw_basin(IVec2::new(x,z)).is_some_and(|(b,raw)|b==1 && raw!=7));
+            for (dx,dz) in [(-0.30,-0.30),(-0.30,0.30),(0.30,-0.30),(0.30,0.30)] {
+                assert!(cherry_distance(x as f32+0.5+dx,z as f32+0.5+dz)>0.,"perennial footprint must be dry");
+            }
+        }
         // Raw presentation and shader use the same map-registered curve.
         let shader=include_str!("../voxel_surface.wesl");
-        assert!(shader.contains("58.0+0.25*sin((p.y-48.5)*0.47)") && shader.contains("(p.x-cx)/9.0,(p.y-48.5)/6.7"));
+        assert!(shader.contains("let center=48.3+0.40*u+0.14*sin(3.14159265*u)") && shader.contains("let exponent=1.6+0.72*clamp((u+0.55)/1.1,0.0,1.0)"));
     }
 
     #[test]
@@ -607,10 +627,10 @@ mod tests {
         let g=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
         // Partial wet WALL tile at the curved western bank. No planted prop
         // at this seed; both representations must fill the same exact mask.
-        let p=IVec2::new(49,45);
+        let p=IVec2::new(50,44);
         let mut warm=SurfaceMeshData::default();let mut cold=SurfaceMeshData::default();
-        cherry_cell(&mut warm,p,[0.,8.,0.,8.],-0.96,true,false,false,&g,[49,45]);
-        cherry_cell(&mut cold,p,[0.,8.,0.,8.],-0.96,true,true,true,&g,[49,45]);
+        cherry_cell(&mut warm,p,[0.,8.,0.,8.],-0.96,true,false,false,&g,[50,44]);
+        cherry_cell(&mut cold,p,[0.,8.,0.,8.],-0.96,true,true,true,&g,[50,44]);
         assert_eq!(warm.positions,cold.positions);
         assert_eq!(warm.indices,cold.indices);
         assert!(warm.positions.iter().all(|q|q[0]>=0. && q[0]<=8. && q[2]>=0. && q[2]<=8. && q[1]>=-0.96 && q[1]<=0.25));

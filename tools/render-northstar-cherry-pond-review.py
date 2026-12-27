@@ -1,7 +1,7 @@
 """CPU review of exact source-space south pool mask, the production clipped
 curve, and existing original Spoonbridge GLB. This is a studio geometry
 receipt; actual game optics/camera/terrain are verified by native recapture."""
-import bpy,sys,math
+import bpy,sys,math,json
 from pathlib import Path
 from mathutils import Vector
 asset,out=(Path(s).resolve()for s in sys.argv[sys.argv.index('--')+1:]);out.mkdir(parents=True,exist_ok=True)
@@ -12,7 +12,10 @@ def mask(x,z):
  if z==13:return 0x0c if x==12 else 0x0d if x==16 else 0x45
  return -1
 masks={7:0xffff,0xc:0x0cee,0xd:0x0377,0x41:0xeeee,0x42:0x7777,0x43:0,0x45:0x0fff,0x47:0xff00}
-def distance(x,z):return (math.hypot((x-58-.25*math.sin((z-48.5)*.47))/9,(z-48.5)/6.7)-1)*6.7
+def distance(x,z):
+ u=(x-58.)/9.;center=48.3+.40*u+.14*math.sin(math.pi*u);half=6.9+.65*u
+ exponent=1.6+.72*min(1,max(0,(u+.55)/1.1))
+ return (math.sqrt(u*u+abs((z-center)/half)**exponent)-1)*6.7
 def clip(tri,wet):
  out=[];prev=tri[-1];pd=distance(*prev)
  for p in tri:
@@ -59,6 +62,23 @@ for label in ['raw-native-footprint','curved-native-landscape']:
         ids.append(0 if iswater else 3 if public or not label.startswith('curved') else 1 if sum(max(0,distance(*p))for p in uv)/3<.7 else 2)
  mesh=bpy.data.meshes.new('exact southern basin layout');o=paint(mesh,'exact native footprint and clipped bank',pts,faces,[water,stone,grass,path])
  for poly,i in zip(mesh.polygons,ids):poly.material_index=i
+ if label.startswith('curved'):
+  kit=Path(__file__).resolve().parents[1]/'crates/crystal-voxel-view/models/northstar_woodlands'
+  beds={'wildflower_green':[(49,44),(49,51),(51,53),(52,54),(66,44),(65,54)],
+        'sedge_green':[(52,42),(49,50),(50,52),(66,53)]}
+  for species,positions in beds.items():
+   data=json.loads((kit/(species+'.mesh.json')).read_text());mesh=bpy.data.meshes.new(species)
+   pts=[(x,-z,y)for x,y,z in data['positions']];idx=data['indices']
+   mesh.from_pydata(pts,[],list(zip(idx[::3],idx[1::3],idx[2::3])));mesh.update()
+   attr=mesh.color_attributes.new(name='NativePaint',type='FLOAT_COLOR',domain='POINT')
+   for i,c in enumerate(data['colors']):attr.data[i].color=c
+   mat=matte(species,(.2,.3,.1));node=mat.node_tree.nodes.new('ShaderNodeVertexColor');node.layer_name=attr.name;mat.node_tree.links.new(node.outputs['Color'],mat.node_tree.nodes['Principled BSDF'].inputs['Base Color']);mesh.materials.append(mat)
+   for poly in mesh.polygons:poly.use_smooth=True
+   for x,z in positions:
+    obj=bpy.data.objects.new(species,mesh);bpy.context.collection.objects.link(obj)
+    obj.location=native((x+.5,z+.5),height(distance(x+.5,z+.5)))
+    obj.rotation_euler.z=((x*73^z*151)%19)/19*6.283185
+    obj.scale=(.48,.48,.49)if species.startswith('wildflower')else(.28,.28,.44)
  bpy.ops.import_scene.gltf(filepath=str(asset))
  for o in bpy.context.selected_objects:
   o.location+=(Vector((-5.7,-3.3,-.250653)))
