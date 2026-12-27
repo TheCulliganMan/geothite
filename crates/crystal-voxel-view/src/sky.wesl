@@ -85,6 +85,8 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
         return horizon;
     }
     let snow = sky.horizon.w;
+    let storm = clamp(sky.sun.w - 1.0, 0.0, 1.0);
+    let direct = 1.0 - storm * 0.94;
     let shore = sky.cloud.w;
     let twilight = sky.zenith.w;
     let night = sky.parameters.y;
@@ -94,15 +96,16 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let altitude = smoothstep(0.0, 0.78, h);
     let gradient = pow(altitude, 0.53);
     let haze = smoothstep(0.0, 0.11, h) * (1.0 - smoothstep(0.11, 0.5, h));
-    let blue = sky.zenith.rgb * vec3<f32>(0.61, 0.79, 1.0);
+    let blue = mix(sky.zenith.rgb * vec3<f32>(0.61, 0.79, 1.0),
+        mix(horizon, sky.cloud.rgb, 0.22), storm * 0.78);
     var color = mix(horizon, blue, gradient);
     // A rose belt opposite the light, a warm low bow facing it. Cold routes
     // soften the contrast and lake vapor lifts only the first few degrees.
-    color += haze * ((1.0 - twilight) * day * vec3<f32>(-0.054, 0.026, 0.071)
+    color += direct * haze * ((1.0 - twilight) * day * vec3<f32>(-0.054, 0.026, 0.071)
         + twilight * mix(vec3<f32>(0.096, 0.022, 0.112), vec3<f32>(0.32, 0.112, 0.025), to_light));
     color = mix(color, sky.cloud.rgb, (0.14 + 0.36 * gradient) * snow * smoothstep(0.0, 0.25, h));
     color += mix(vec3<f32>(0.018, 0.049, 0.117), vec3<f32>(0.46, 0.28, 0.103), day)
-        * pow(light, 18.0) * smoothstep(0.0, 0.19, h);
+        * direct * pow(light, 18.0) * smoothstep(0.0, 0.19, h);
     color += night * haze * vec3<f32>(0.004, 0.020, 0.041);
 
     // The celestial disc and high lights lie behind the stratified cloud
@@ -110,11 +113,11 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let disc = smoothstep(0.99933, 0.99956, light);
     let cut = smoothstep(0.99938, 0.99960,
         dot(ray, normalize(sky.sun.xyz + vec3<f32>(0.022, 0.003, 0.013))));
-    color += disc * mix(vec3<f32>(0.79, 0.87, 1.0) * (1.0 - cut), vec3<f32>(1.5, 1.32, 0.95), day);
+    color += direct * disc * mix(vec3<f32>(0.79, 0.87, 1.0) * (1.0 - cut), vec3<f32>(1.5, 1.32, 0.95), day);
     if night > 0.0 && ray.y > 0.018 {
-        color += northern_stars(ray) * night * smoothstep(0.018, 0.115, ray.y);
+        color += direct * direct * northern_stars(ray) * night * smoothstep(0.018, 0.115, ray.y);
         if ray.y < 0.65 {
-            color += northern_lights(ray) * night * night * smoothstep(0.018, 0.08, ray.y);
+            color += direct * direct * northern_lights(ray) * night * night * smoothstep(0.018, 0.08, ray.y);
         }
     }
     if h <= 0.012 {
@@ -133,7 +136,7 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let plume = base * 0.51 + middle * 0.27 + detail * 0.15 + fine * 0.07;
     let strands = plane * vec2<f32>(3.61, 24.0) + wind * 0.53 + vec2<f32>(0.0, base + 1.3 * middle);
     let streak = sheet_noise(strands);
-    let field = plume + 0.034 * haze + 0.124 * snow - 0.052 * night
+    let field = plume + 0.034 * haze + 0.124 * snow + 0.32 * storm - 0.052 * night
         + shore * (0.24 * (0.49 - h) + 0.11 * (streak - 0.5));
     let depth = smoothstep(0.47, 0.72, field);
     let bank = smoothstep(0.495, 0.601, field) * smoothstep(0.012, 0.131 + 0.024 * shore, h);
@@ -146,8 +149,8 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     let shade = mix(blue * 0.76, horizon, 0.32) + sky.cloud.rgb * 0.18;
     let billow = smoothstep(0.32, 0.93, middle + detail * 0.41 + fine * 0.14 - depth * 0.36);
     let body = mix(shade, pearl, (0.17 + 0.43 * billow + 0.29 * rim) * (1.0 - 0.32 * snow));
-    color = mix(color, body, bank * (0.97 - 0.36 * night));
-    let mist = (0.62 * shore + 0.29 * snow) * smoothstep(0.012, 0.063, h)
+    color = mix(color, body, bank * (0.97 - 0.36 * night + 0.23 * storm * night));
+    let mist = min(1.0, 0.62 * shore + 0.29 * snow + 0.24 * storm) * smoothstep(0.012, 0.063, h)
         * (1.0 - smoothstep(0.065, 0.24, h)) * (0.57 + 0.43 * streak);
     return mix(color, mix(horizon, sky.cloud.rgb, 0.57), mist);
 }
