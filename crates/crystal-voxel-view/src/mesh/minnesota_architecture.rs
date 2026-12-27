@@ -27,6 +27,7 @@ mod rooflines;
 mod shopfronts;
 mod south_districts;
 mod warehouse;
+mod visitor_center;
 mod winona_clinic;
 use self::elevation::Elevation;
 
@@ -492,6 +493,9 @@ fn locate(
     if source.subtile_column != 0 || source.subtile_row != 0 || !crate::minnesota::outdoors(owner) {
         return None;
     }
+    if let Some(site) = visitor_center::locate(cells, grid, tile, owner) {
+        return Some(site);
+    }
     if let Some(site) = south_districts::locate(cells, grid, tile, owner) {
         return Some(site);
     }
@@ -659,6 +663,7 @@ impl Facade {
             return door == [15, 27];
         }
         match (owner, self.style) {
+            ("MnR13C00R02", Civic) => door == [27, 17] && self.width == 24 && self.height == 16 && self.double,
             (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
             ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9]),
             ("MnDetroitLakes", Timber) => matches!(door, [25, 3] | [33, 27] | [41, 27]),
@@ -1247,6 +1252,10 @@ fn build(
     site: Facade,
     paintings: &mut northstar::Paintings,
 ) {
+    if owner == "MnR13C00R02" && site.style == Civic && door == [27, 17] {
+        visitor_center::append(mesh, grid, site, paintings);
+        return;
+    }
     if south_districts::recognized(site) {
         south_districts::append(mesh, grid, owner, door, site, paintings);
         return;
