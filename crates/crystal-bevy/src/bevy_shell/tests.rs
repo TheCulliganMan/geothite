@@ -862,3 +862,6 @@ mod route19_forest_study;
 
 #[path = "tests/world_city_north.rs"]
 mod world_city_north;
+
+#[path = "tests/route_graph_gates.rs"]
+mod route_graph_gates;
