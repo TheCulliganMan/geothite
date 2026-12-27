@@ -386,16 +386,14 @@ pub(super) fn mankato_arrival() -> (AssetRoot, CrystalRuntime, VisibleShellContr
         .global
         .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE");
     if cinematic {
-        super::northstar_ice_lair::page(&mut c, "MnN2SouthWitnessText");
-        finish(&mut c);
+        super::winona::cinematic_read(&mut c, "MnN2SouthWitnessText", &["MANKATO", "TORVEN"]);
         assert!(event(&c, "EVENT_MN_N2_ROUTE2_WITNESS"));
     }
     c = continued(c, &root, &r, "prairie-earned-road");
     road(&mut c, &r, (0, 30));
     travel(&mut c, GameButton::Left, "MnMankato", (47, 18));
     if cinematic {
-        super::northstar_ice_lair::page(&mut c, "MnN2SouthMankatoWarningText");
-        finish(&mut c);
+        super::winona::cinematic_read(&mut c, "MnN2SouthMankatoWarningText", &["ICE", "GYM"]);
         assert!(event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE"));
         assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
         indoor_walk(&mut c, &r, (24, 2));

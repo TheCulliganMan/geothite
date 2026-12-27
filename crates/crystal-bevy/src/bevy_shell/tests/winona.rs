@@ -628,3 +628,47 @@ fn winona_full_ball_pocket_preserves_reward_then_retries_once_and_continues() {
     );
     assert_eq!(count(&c), 1);
 }
+
+// Review the actual UI stream: no story JSON or Guide lookup. The next
+// destination has to be audible in the pages reached by normal controller
+// input. Retain the reached native scene for visual review.
+pub(super) fn cinematic_read(c: &mut VisibleShellController, label: &str, expected: &[&str]) {
+    super::northstar_ice_lair::page(c, label);
+    if let Some(directory) = std::env::var_os("CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR") {
+        let directory = std::path::PathBuf::from(directory);
+        std::fs::create_dir_all(&directory).expect("cinematic scene review dir");
+        c.save(directory.join(format!("{label}-cold-read.crystalsave")))
+            .expect("actual reached scene");
+    }
+    let mut seen = Vec::new();
+    for _ in 0..128 {
+        let s = c.snapshot().expect("cold read actual screen");
+        let Some(text) = s.ui.text else { break };
+        if text.label != label {
+            break;
+        }
+        if let Some(page) = text.asm_text {
+            if seen.last() != Some(&page) {
+                seen.push(page);
+            }
+        }
+        // Direction cannot bypass the text box. Only native A advances it.
+        let at = s.overworld.tile;
+        press(c, GameButton::Down);
+        assert_eq!(c.snapshot().expect("dialogue held").overworld.tile, at);
+        press(c, GameButton::A);
+    }
+    let actual = seen
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    for word in expected {
+        assert!(
+            actual.contains(word),
+            "visible {label} did not say {word:?}: {actual}"
+        );
+    }
+    eprintln!("CINEMATIC COLD READ {label}: {actual}");
+    finish(c);
+}

@@ -317,8 +317,11 @@ pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         .contains_key("EVENT_MN_N2_JO_SEARCH_STARTED")
         && event(&c, "EVENT_MN_N2_JO_MET")
     {
-        super::super::northstar_ice_lair::page(&mut c, "MnN2SouthJoPromiseText");
-        finish(&mut c);
+        super::super::winona::cinematic_read(
+            &mut c,
+            "MnN2SouthJoPromiseText",
+            &["RAIL DISPATCH", "ELLIS", "GYM"],
+        );
         assert!(event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
     }
     indoor_walk(&mut c, &r, (6, 4));
