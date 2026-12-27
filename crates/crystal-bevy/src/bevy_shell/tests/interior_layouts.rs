@@ -425,6 +425,10 @@ fn northstar_room_relief_native_collision_and_mesh_receipt() {
         ("MnBoundaryLanding", (43, 58)),
         ("MnLeagueRoom4", (12, 10)),
         ("MnMinneapolisPulseLab", (8, 9)),
+        ("Pokecenter2F", (14, 8)),
+        ("TradeCenter", (12, 7)),
+        ("Colosseum", (12, 7)),
+        ("TimeCapsule", (12, 7)),
     ] {
         let controller = fixture(&root, &runtime, name, at);
         let mut app = super::menu_render_test_app(controller.shell);
