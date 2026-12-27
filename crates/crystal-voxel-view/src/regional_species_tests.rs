@@ -1450,3 +1450,24 @@ fn native_legendary_babehemoth_ox_horns_single_yoke_and_four_hooves_keep_real_po
         rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
     }
 }
+
+#[test]
+fn native_prairie_rattlers_keep_coiling_body_and_articulated_mouth_and_rattle() {
+    for species in ["hushiss","castanake"] {
+        let rig=fixture(species);check_skin(&rig);
+        for name in ["continuous sinuous prairie serpent body","broad articulated lower jaw","tapered ascending rattlesnake tail","segmented interlocking raised rattle"] {
+            assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(name)).count(),1);
+        }
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+            for step in 0..4 {
+                rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native prairie serpent pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4 {
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+        }
+    }
+}
