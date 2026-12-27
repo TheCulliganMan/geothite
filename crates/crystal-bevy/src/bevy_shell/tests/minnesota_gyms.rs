@@ -149,7 +149,12 @@ pub(super) fn assert_entrance_mat(c: &mut VisibleShellController, column: u16) {
         })
         .expect("exit mat in the authored entrance column");
     assert_eq!(arrival.tile, mat, "entrance to {}", room.map.name);
-    assert_eq!(arrival.facing, Direction::Up, "facing into {}", room.map.name);
+    assert_eq!(
+        arrival.facing,
+        Direction::Up,
+        "facing into {}",
+        room.map.name
+    );
 }
 
 fn event(c: &VisibleShellController, name: &str) -> bool {
@@ -453,6 +458,15 @@ pub(super) fn interact(c: &mut VisibleShellController, runtime: &CrystalRuntime,
         .into_iter()
         .next()
         .unwrap_or_else(|| panic!("no real approach to {target:?} in {} from {from:?}", m.id));
+    // A live trainer's sightline may interrupt the planned adjacent walk
+    // earlier than the A-button talking tile. Jorel in the quarry challenges
+    // from (10,9); let her actual approach own input instead of attempting
+    // two more eastward steps while the native field notice is open.
+    let target_trainer = m
+        .objects
+        .iter()
+        .find(|o| (o.x, o.y) == target && o.script.starts_with("MN_GYM_"))
+        .map(|o| o.script.as_str());
     for b in buttons {
         let before = at(c);
         for _ in 0..8 {
@@ -462,6 +476,16 @@ pub(super) fn interact(c: &mut VisibleShellController, runtime: &CrystalRuntime,
             }
         }
         c.wait_frames(80).expect("ice slide settle");
+        if let Some(target_script) = target_trainer {
+            if c.shell.pending_trainer_sight.as_ref().is_some_and(|sight| sight.interaction.script == target_script)
+                || c.shell.pending_trainer_intro.as_ref().is_some_and(|intro| intro.source_script == target_script)
+                || c.snapshot().expect("native sight challenge").battle.as_ref().is_some_and(|battle|
+                    matches!(&battle.kind, crystal_runtime::RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == target_script))
+            {
+                println!("native sight challenge {target_script} intercepted approach at {:?}", at(c));
+                return;
+            }
+        }
     }
     assert_eq!(at(c), to, "native route differs from planned movement");
     press(c, facing);
