@@ -942,7 +942,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let center_view = mesh_view_bindings::view.view_from_world * vec4<f32>(clearance.xyz, 1.0);
                 let shape = terrain.battle_clearance_shape[actor];
                 let depth = select(clearance.w, shape.z, shape.z > 0.0);
-                // Foreground grass is invisible during battle. Small Pokémon
+                // Foreground grass is invisible during battle. Small PokÃ©mon
                 // must stay completely clear; source grass behind them remains.
                 if grass_view.z > center_view.z - depth {
                     discard;
@@ -1367,9 +1367,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let textured_cave = category == 18.0 || category == 20.0 || category == 22.0;
         let native_cave = category == 10.0 || category == 12.0 || category == 14.0 || category == 26.0 || category == 28.0 || category == 30.0 || category == 32.0 || category == 34.0 || textured_cave;
         let sliding_ice = category == 8.0;
+        let lake_ice = category == 11.0;
         let shelf_shoulder = category == 9.0;
-        let frozen = category == 3.0 || category == 5.0 || category == 7.0 || sliding_ice || shelf_shoulder;
-        let floor_paint = category == 4.0 || category == 5.0 || category == 12.0 || category == 20.0 || category == 30.0 || sliding_ice;
+        let frozen = category == 3.0 || category == 5.0 || category == 7.0 || sliding_ice || lake_ice || shelf_shoulder;
+        let floor_paint = category == 4.0 || category == 5.0 || category == 12.0 || category == 20.0 || category == 30.0 || sliding_ice || lake_ice;
         let tag = category * 100000.0;
         let rock = vec3<f32>(in.uv.x - 100000.0, surface.world_position.y, in.uv.y - tag);
         let rock_dx = vec3<f32>(uv_dx.x, world_dx.y, uv_dx.y);
@@ -1378,7 +1379,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let weights = w / max(dot(w, vec3<f32>(1.0)), 0.0001);
         // Larger mineral plates support regular cave rock. Frozen surfaces
         // retain their established plate scale and pale crest detail.
-        let size = select(select(select(144.0, 96.0, frozen), 160.0, floor_paint), 112.0, sliding_ice);
+        let size = select(select(select(144.0, 96.0, frozen), 160.0, floor_paint), 112.0, sliding_ice || lake_ice);
         let a = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.zy / size, rock_dx.zy / size, rock_dy.zy / size).rgb;
         let b = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.xy / size, rock_dx.xy / size, rock_dy.xy / size).rgb;
         let c = sample_detail(painted_bedrock, painted_bedrock_sampler, rock.xz / size, rock_dx.xz / size, rock_dy.xz / size).rgb;
@@ -1410,7 +1411,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 floor_paint, footprint);
             surface.material.base_color = vec4<f32>(bed, surface.material.base_color.a);
         }
-        if sliding_ice {
+        if sliding_ice || lake_ice {
             // Fine fractured plates sit beneath irregular frost clouds. The
             // field is world registered and has no time term: ice stays still
             // while authored water continues through its separate live mask.
@@ -1419,8 +1420,18 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             let plate_luma = dot(plate / vec3<f32>(0.25, 0.21, 0.16), vec3<f32>(0.2126, 0.7152, 0.0722));
             let cloud = mineral_field(vec3<f32>(rock.x * 0.015, 7.3, rock.z * 0.015));
             let frost = smoothstep(0.54, 0.82, cloud) * 0.24;
-            let pigment = surface.material.base_color.rgb
+            var pigment = surface.material.base_color.rgb
                 * mix(1.0, clamp(plate_luma, 0.45, 1.65), 0.16);
+            if lake_ice {
+                // Long, interrupted pressure lines under the frost, continuous
+                // across source cells and resolved without tessellating a lake.
+                let bend = mineral_field(vec3<f32>(rock.x * 0.013, 5.2, rock.z * 0.013));
+                let split = abs(sin(rock.x*0.021 + rock.z*0.037 + bend*3.4));
+                let footprint = min(0.2,max(length(rock_dx.xz),length(rock_dy.xz))*0.036);
+                let fissure = (1.0-smoothstep(0.012,0.035+footprint,split))
+                    * smoothstep(0.39,0.68,mineral_field(vec3<f32>(rock.x*0.031,15.0,rock.z*0.031)));
+                pigment = mix(pigment,vec3<f32>(0.22,0.43,0.57),fissure*0.32);
+            }
             surface.material.base_color = vec4<f32>(mix(pigment,
                 vec3<f32>(0.60, 0.82, 0.81), frost), surface.material.base_color.a);
         }
@@ -1900,6 +1911,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if town_timber { response = vec3<f32>(0.72, 0.035, 0.55); }
     if enclosing_wall { response = vec3<f32>(0.90, 0.035, 0.35); }
     if frozen_platform { response = vec3<f32>(0.28, 0.025, 0.70); }
+    if in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 11.0 { response = vec3<f32>(0.37,0.035,0.63); }
     if town_glass || city_source_window { response = vec3<f32>(0.16, 0.04, 0.90); }
     var N = surface.N;
     if water_reflection.w > 0.5 {
@@ -1931,7 +1943,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         layer.roughness = perceptual_roughness * perceptual_roughness;
         var ranges: ClusterableObjectIndexRanges;
         let environment = compute_radiances(layer, &ranges, surface.world_position.xyz, false);
-        // PBR actors consume the sky's physical cd/m² before exposure. This
+        // PBR actors consume the sky's physical cd/mÂ² before exposure. This
         // palette shader already owns its 80/3000 light-energy response above;
         // retain normalized sky color here instead of applying that physical
         // scale a second time to painted diffuse fill and reflections.

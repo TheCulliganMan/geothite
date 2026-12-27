@@ -878,10 +878,26 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
 #[derive(Default)]
 pub(super) struct VisualSeasonCache {
     tiles: std::collections::HashMap<[u8;256], bevy::prelude::Handle<bevy::prelude::Image>>,
+    thawed: [Option<std::sync::Arc<[bevy::prelude::Handle<bevy::prelude::Image>]>>;2],
 }
 
 #[cfg(feature = "voxel-view")]
 impl VisualSeasonCache {
+    /// A thawed native ice sheet borrows the actual four-frame water animation
+    /// at the production field clock, even on Border Pines which intentionally
+    /// has no generic animated tile registrations. Never add this to the LCD.
+    pub(super) fn thaw_animation(&mut self, period:&str, tick:u64, root:&crystal_assets::AssetRoot,
+        images:&mut bevy::prelude::Assets<bevy::prelude::Image>,
+    )->anyhow::Result<(bevy::prelude::Handle<bevy::prelude::Image>,std::sync::Arc<[bevy::prelude::Handle<bevy::prelude::Image>]>)>{
+        let night=usize::from(matches!(period,"nite"|"night"));
+        if self.thawed[night].is_none(){
+            let palette=if night==1{[[90,149,183],[63,119,165],[42,88,143],[29,67,114]]}
+                else{[[148,216,244],[95,184,225],[49,145,208],[34,113,178]]};
+            self.thawed[night]=Some(super::load_2bpp_animation_frames(&root.runtime_assets().join("gfx/tilesets/water/water.2bpp"),4,Some(&palette),images)?.into());
+        }
+        let frames=self.thawed[night].as_ref().expect("prepared four native phases");
+        Ok((frames[((tick/22)%4) as usize].clone(),frames.clone()))
+    }
     /// Paint the same native seasonal land pigment and classify the exact
     /// collision-backed freeze mask (including fishing holes) before meshing.
     /// This is only a visual projection and never writes map data.
