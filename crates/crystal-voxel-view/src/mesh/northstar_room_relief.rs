@@ -33,6 +33,8 @@ mod link;
 pub(crate) mod luminaires;
 #[path = "northstar_room_relief/manor.rs"]
 mod manor;
+#[path = "northstar_room_relief/north_bell.rs"]
+mod north_bell;
 #[path = "northstar_room_relief/presentation.rs"]
 mod presentation;
 #[path = "northstar_room_relief/signature.rs"]
@@ -55,6 +57,7 @@ fn plans() -> &'static [Plan] {
             .expect("reviewed native room relief plans");
         all.push(serde_json::from_str(include_str!("northstar_room_relief/jo_home.json"))
             .expect("source-authenticated dispatcher residence"));
+        all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/north_bell.json")).expect("source-authenticated North Bell ship"));
         all
     })
 }
@@ -176,6 +179,7 @@ pub(super) fn resolve(
         }
     }
     jo_home::prune_partial(p, grid, &mut result, reserved);
+    north_bell::prune_partial(p, grid, &mut result, reserved);
     result
 }
 
@@ -386,7 +390,8 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if jo_home::floor(self, role)
+        if north_bell::floor(self, role)
+            || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
             || city_fixtures::floor(self, role)
             || clinic::floor(self, role)
@@ -706,6 +711,7 @@ pub(super) fn append(
     ice::append(mesh, grid, plots);
     home::append(mesh, grid, plots);
     jo_home::append(mesh, grid, plots);
+    north_bell::append(mesh, grid, plots);
     clinic::append(mesh, grid, plots);
     city_fixtures::append(mesh, grid, plots);
     boundary_plant::append(mesh, grid, plots);
