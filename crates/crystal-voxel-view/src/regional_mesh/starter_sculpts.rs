@@ -234,6 +234,21 @@ mod tests {
     }
 
     #[test]
+    fn valorythm_keeps_four_rich_gold_electrode_discs_and_golden_conductor_crest() {
+        let parts=RHYTHM.parts.iter().filter(|p|p.species=="valorythm").collect::<Vec<_>>();
+        let gold=|p:&Part|p.pigments.iter().filter(|w|w[1]>w[0].max(w[2]).max((1.-w[0]-w[1]-w[2]).max(0.))).count();
+        let palms=parts.iter().filter(|p|p.name=="electrode palm").collect::<Vec<_>>();
+        assert_eq!(palms.len(),4);
+        for p in palms {
+            assert!((12..=16).contains(&(gold(p)*100/p.pigments.len())),"gold disk must read across the ivory palm");
+        }
+        let crest=parts.iter().find(|p|p.name=="sweeping rhythm crest").unwrap();
+        assert!((44..=51).contains(&(gold(crest)*100/crest.pigments.len())));
+        let torso=parts.iter().find(|p|p.name=="elastic two-lobe torso").unwrap();
+        assert!((14..=18).contains(&(gold(torso)*100/torso.pigments.len())));
+    }
+
+    #[test]
     fn native_sturgeon_sculpts_keep_four_barbels_and_unequal_animated_tail() {
         for (name, dorsal) in [("scutlet", 3), ("barbelisk", 5)] {
             let selected = STURGEON.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
