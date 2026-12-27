@@ -377,3 +377,135 @@ fn gym_four_approach_controller_rescue_third_badge_r04_fourth_badge_and_return()
     );
     let _ = continue_save(&mut c, &root, &r);
 }
+
+#[test]
+#[ignore = "requires exact Northstar raw pack and materialized regional maps"]
+fn native_trainer_receipts_all_bound_maps_append_only() {
+    let (_, r) = super::super::winona::load();
+    let data = r.data();
+    let mut bound = 0;
+    let mut named = std::collections::BTreeSet::new();
+    for (map, room) in &data.maps {
+        for actor in &room.objects {
+            if actor.object_type != "OBJECTTYPE_TRAINER" {
+                continue;
+            }
+            if let Some(request) = room.trainer_scripts.get(&actor.script) {
+                bound += 1;
+                if request.event_flag.starts_with("EVENT_") {
+                    data.validate_saved_event_flag_reference(
+                        "native trainer receipt",
+                        &request.event_flag,
+                    )
+                    .unwrap_or_else(|e| panic!("{map}/{}: {e}", actor.script));
+                }
+            }
+        }
+        for request in room.trainer_scripts.values().chain(
+            room.scripted_trainer_battles
+                .iter()
+                .map(|battle| &battle.request),
+        ) {
+            if request.event_flag.starts_with("EVENT_") {
+                assert!(
+                    data.saved_story_event_constant_declares_flag(&request.event_flag)
+                        || data
+                            .initialize_events
+                            .event_flags
+                            .contains(&request.event_flag),
+                    "{map}/{} missing receipt declaration {}",
+                    request.source_script,
+                    request.event_flag
+                );
+                named.insert(request.event_flag.clone());
+            }
+        }
+    }
+    assert!(bound > 100 && named.len() > 100);
+    println!(
+        "Audited {} active map trainer bindings, {} named ordinary/scripted receipts across {} maps",
+        bound,
+        named.len(),
+        data.maps.len()
+    );
+    let mut copy = data.clone();
+    assert!(
+        copy.materialize_trainer_event_receipts()
+            .expect("idempotent receipt registry")
+            .is_empty()
+    );
+    let missing = "EVENT_MN_R04_TRAINER_03";
+    assert!(
+        copy.story_event_script_constants
+            .global
+            .remove(missing)
+            .is_some()
+    );
+    let before = copy.story_event_script_constants.clone();
+    let max = before
+        .global
+        .iter()
+        .chain(before.maps.values().flatten())
+        .filter(|(name, _)| name.starts_with("EVENT_"))
+        .map(|(_, id)| *id)
+        .max()
+        .expect("existing event IDs");
+    assert_eq!(
+        copy.materialize_trainer_event_receipts()
+            .expect("append missing receipt"),
+        vec![missing.to_owned()]
+    );
+    assert_eq!(copy.story_event_script_constants.maps, before.maps);
+    assert!(
+        before
+            .global
+            .iter()
+            .all(|(flag, id)| copy.story_event_script_constants.global.get(flag) == Some(id))
+    );
+    assert!(copy.story_event_script_constants.global[missing] > max);
+    assert!(
+        copy.materialize_trainer_event_receipts()
+            .expect("second application")
+            .is_empty()
+    );
+}
+
+#[test]
+#[ignore = "requires actual earned Current Badge/service checkpoint from the ordinary campaign"]
+fn native_r04_earned_trainer_03_receipt_survives_continue() {
+    let (root, r) = super::super::winona::load();
+    let path = std::path::PathBuf::from(
+        std::env::var_os("CRYSTAL_R04_EARNED_SERVICES_SAVE")
+            .expect("actual Current Badge service checkpoint"),
+    );
+    let mut c = VisibleShellController::load_save(root.clone(), r.clone(), path, None)
+        .expect("genuine same-pack earned service checkpoint");
+    c.set_runtime_journal_enabled(false);
+    assert_eq!(
+        c.shell.shell.session().state().badges.johto,
+        [true, true, true, false, false, false, false, false]
+    );
+    for flag in [
+        "EVENT_MN_GYM_3_DEFEATED",
+        "EVENT_MN_N2_ELLIS_REUNION",
+        "EVENT_MN_DISPATCH_NOTE",
+    ] {
+        assert!(event(&c, flag));
+    }
+    let flag = "EVENT_MN_R04_TRAINER_03";
+    assert!(!event(&c, flag));
+    let (approach, arrival) =
+        super::super::native_city_ports::east_road_port(&mut c, &r, "MnR04C00R00");
+    super::super::authored_route_fixture::indoor_walk(&mut c, &r, approach);
+    travel(&mut c, GameButton::Right, "MnR04C00R00", arrival);
+    assert!(try_crossing(&mut c, &r, (55, 18)));
+    assert!(
+        event(&c, flag),
+        "earned T03 through actual sight and native battle"
+    );
+    super::super::winona::continue_in_place(&mut c, &root, &r, "earned-r04-t03-native-receipt");
+    assert!(
+        event(&c, flag),
+        "actual T03 victory survives native Save/Continue"
+    );
+}

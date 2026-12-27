@@ -215,6 +215,15 @@ impl CrystalRuntime {
         if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
             data.materialize_service_interiors()?;
         }
+        // Trainer commands carry their own victory receipts. Declare every
+        // missing named receipt only after all regional additions have
+        // allocated their event IDs, preserving prior save numbering.
+        if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+            let added = data.materialize_trainer_event_receipts()?;
+            if !added.is_empty() {
+                eprintln!("Northstar trainer receipt declarations ({}): {}", added.len(), added.join(", "));
+            }
+        }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
             modpack,
