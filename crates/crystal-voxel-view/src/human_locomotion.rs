@@ -420,6 +420,26 @@ fn step(phase: f32, run: f32) -> (f32, f32, f32) {
     }
 }
 
+/// Sparse world publications can leave the skin playing a completed stride
+/// while the authoritative root has already reached its destination. Never
+/// replay an old planted shoe across that held ground. Smooth only the
+/// airborne portion of the return, tethering both ends to actual contact.
+fn sole_phase(visual: f32, authoritative: f32, run: f32, side: usize) -> f32 {
+    let shift = side as f32 * PI;
+    let p = ((authoritative + shift) / TAU).rem_euclid(1.);
+    let stance = 0.54 - 0.32 * run;
+    if p <= stance {
+        return authoritative + shift;
+    }
+    // The shortest completed arc is bounded by the playback window. A lag
+    // that wrapped a cycle must never drag a swing shoe back into contact.
+    let lag = (authoritative - visual).rem_euclid(TAU) / TAU;
+    let t = (p - stance) / (1. - stance);
+    let airborne = (PI * t).sin().powi(2);
+    let delayed = (p - lag).max(stance);
+    (p + (delayed - p) * airborne) * TAU
+}
+
 impl HumanLocomotion {
     /// A weighted vertex is inside the union of its contributing joint boxes.
     /// Compute this once on import, including the new poses in GPU culling.
@@ -596,13 +616,32 @@ impl HumanLocomotion {
     }
 
     pub(crate) fn sample(&self, rig: &PersonRig, phase: f32, run: f32, pose: &mut [Transform]) {
+        self.sample_contact(rig, phase, phase, run, pose);
+    }
+
+    /// Keep the actual floor contact on the distance-driven phase; the
+    /// smoothed pose still drives airborne return, pelvis and torso.
+    pub(crate) fn sample_contact(
+        &self,
+        rig: &PersonRig,
+        phase: f32,
+        contact: f32,
+        run: f32,
+        pose: &mut [Transform],
+    ) {
         pose.copy_from_slice(&self.neutral);
         let phase = phase.rem_euclid(TAU);
         let run = run.clamp(0., 1.);
         let units = rig.height / REFERENCE_HEIGHT;
         let hips = rig.skin_nodes[rig.hips_joint];
         let targets = std::array::from_fn::<_, 2, _>(|side| {
-            self.foot_target(self.legs[side], side, phase + side as f32 * PI, run, units)
+            self.foot_target(
+                self.legs[side],
+                side,
+                sole_phase(phase, contact, run, side),
+                run,
+                units,
+            )
         });
         // Keep the pelvis upright with a nearly extended supporting leg.
         // The small two-beat rise accompanies weight transfer, rather than
@@ -615,8 +654,11 @@ impl HumanLocomotion {
         } else {
             0.02 * units
         };
+        // The pelvis follows actual support instead of remaining rigid
+        // above the center line. The upper body retains smoother playback.
+        let support_sway = (0.014 - 0.004 * run) * units * contact.sin();
         let desired = self.fit_hips_to_feet(
-            self.hips + Vec3::new(0.008 * units * phase.sin(), rise + bounce, 0.),
+            self.hips + Vec3::new(support_sway, rise + bounce, 0.),
             targets.map(|(point, _)| point),
             0.012 * units,
         );
@@ -639,7 +681,12 @@ impl HumanLocomotion {
             rig,
             pose,
             chest,
-            Quat::from_euler(EulerRot::YXZ, -twist * 1.6, lean, -roll * 1.6),
+            Quat::from_euler(
+                EulerRot::YXZ,
+                -0.078 * style.twist * (phase - 0.12).sin(),
+                lean + 0.005 * (2. * phase - 0.16).sin(),
+                -roll * 1.7,
+            ),
         );
         rotate_world(
             rig,
@@ -647,8 +694,8 @@ impl HumanLocomotion {
             rig.skin_nodes[rig.head_joint],
             Quat::from_euler(
                 EulerRot::YXZ,
-                twist * 0.6,
-                -lean + 0.006 * (2. * phase).sin(),
+                -twist + 0.078 * style.twist * (phase - 0.12).sin(),
+                -lean + 0.004 * (2. * phase - 0.65).sin(),
                 roll * 0.6,
             ),
         );
@@ -853,6 +900,7 @@ pub(crate) mod validation {
     use super::*;
 
     pub(crate) fn validate() {
+        sparse_skin_playback_never_drags_a_planted_sole();
         sole_roll_preserves_ground_contacts_and_smooth_pivot_changes();
         beveled_soles_roll_without_gaps_or_contact_sliding();
         elbows_flex_in_their_moving_hinge_planes_for_every_identity();
@@ -863,6 +911,68 @@ pub(crate) mod validation {
         human_gaits_keep_character_and_smooth_arm_followthrough();
         human_locomotion_preserves_shoe_floor_and_existing_skin_envelope();
         crate::new_bark_actors::validate_human_cadence();
+    }
+
+    #[cfg_attr(test, test)]
+    fn sparse_skin_playback_never_drags_a_planted_sole() {
+        for run in [0., 0.5, 1.] {
+            let stance = 0.54 - 0.32 * run;
+            for side in 0..2 {
+                for lag in [0., 0.08, 0.35, 0.8, 1.9] {
+                    let mut prior = None;
+                    for k in 0..=400 {
+                        let contact = k as f32 / 400. * TAU;
+                        let actual = (contact + side as f32 * PI).rem_euclid(TAU);
+                        let sampled = sole_phase(contact - lag, contact, run, side).rem_euclid(TAU);
+                        let p = actual / TAU;
+                        if p <= stance {
+                            assert!((actual - sampled).abs() < 0.00002);
+                        } else {
+                            assert!(sampled >= stance * TAU - 1e-5 && sampled <= actual + 1e-5);
+                        }
+                        if let Some(last) = prior {
+                            let diff = (sampled - last + PI).rem_euclid(TAU) - PI;
+                            assert!(
+                                diff.abs() < 0.065,
+                                "run={run} lag={lag} side={side}: {diff}"
+                            );
+                        }
+                        prior = Some(sampled);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires supplied human GLBs"]
+    fn sparse_playback_contacts_match_the_authoritative_rig_sole() {
+        let rig = crate::open_people::get("human-male").unwrap();
+        let gait = HumanLocomotion::new(rig);
+        let mut exact = rig.nodes.clone();
+        let mut smooth = rig.nodes.clone();
+        for run in [0., 0.5, 1.] {
+            let stance = 0.54 - 0.32 * run;
+            for k in 0..96 {
+                let contact = k as f32 / 96. * TAU;
+                gait.sample(rig, contact, run, &mut exact);
+                gait.sample_contact(rig, contact - 0.68, contact, run, &mut smooth);
+                for side in 0..2 {
+                    if ((contact / TAU + side as f32 * 0.5).rem_euclid(1.)) < stance {
+                        for (a, b) in gait
+                            .sole_contacts(rig, &exact, side)
+                            .into_iter()
+                            .zip(gait.sole_contacts(rig, &smooth, side))
+                        {
+                            assert!(
+                                a.distance(b) < 0.002,
+                                "planted contact shifts at {k} run {run}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[cfg_attr(test, test)]

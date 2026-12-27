@@ -1151,6 +1151,17 @@ impl Person {
         seconds: f32,
         transforms: &mut Query<&mut Transform, With<ModeledActor>>,
     ) {
+        self.update_contact(phase, phase, weight, seconds, transforms);
+    }
+
+    pub(crate) fn update_contact(
+        &mut self,
+        phase: f32,
+        contact: f32,
+        weight: f32,
+        seconds: f32,
+        transforms: &mut Query<&mut Transform, With<ModeledActor>>,
+    ) {
         if self.bicycle || self.surfing {
             self.rig.sample(
                 "Idle",
@@ -1170,8 +1181,13 @@ impl Person {
         // Keep idle breathing live without sampling an unused walking rig.
         let walking = weight != 0.0 && !self.bicycle && !self.surfing;
         if walking {
-            self.locomotion
-                .sample(&self.rig, phase, self.run_blend, &mut self.run);
+            self.locomotion.sample_contact(
+                &self.rig,
+                phase,
+                contact,
+                self.run_blend,
+                &mut self.run,
+            );
         }
         if let Some((progress, _)) = self.hop_step {
             self.hop.resize(self.idle.len(), Transform::IDENTITY);
