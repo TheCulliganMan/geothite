@@ -11,7 +11,7 @@ use super::super::northstar_earned_gyms;
 use super::super::rochester::flee;
 use super::super::rochester_earned::try_battle;
 use super::super::winona::{at as location, continue_in_place, finish, load, press, travel};
-use super::lake_country_story::try_road_with;
+use super::lake_country_story::{try_road_safely, try_road_with};
 use super::northstar_campaign_courier::capitol;
 use super::{VisibleShellController, event, interact};
 
@@ -34,7 +34,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     c.set_runtime_journal_enabled(false);
     let snapshot = c.snapshot().expect("actual campaign checkpoint");
     match snapshot.overworld.map_name.as_str() {
-        "MnMinneapolis" => location(&mut c, "MnMinneapolis", (63, 26)),
+        "MnMinneapolis" | "MnMinneapolisPokecenter1F" => {}
         CITY => {
             let tile = snapshot.overworld.tile;
             if (tile.x, tile.y) == (8, 28) {
@@ -415,36 +415,82 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     }
     let (root, r, mut c) = arrival();
     super::northstar_campaign_review::boost(&mut c, &r);
-    if c.snapshot().expect("earned departure").overworld.map_name == "MnMinneapolis" {
-        indoor_walk(&mut c, &r, (40, 4));
-        travel(&mut c, GameButton::Up, "MnR05C00R02", (22, 15));
-    }
-    if c.snapshot()
-        .expect("actual R05 departure")
-        .overworld
-        .map_name
-        .starts_with("MnR05")
-    {
-        assert!(try_road_with(&mut c, &r, 5, (24, 0), flee));
-        travel(&mut c, GameButton::Up, CITY, (24, 35));
-        if r.data()
-            .story_event_script_constants
-            .global
-            .contains_key("EVENT_MN_N2_BRAINERD_CRISIS")
-        {
-            finish(&mut c);
+    // Reach St. Cloud with the actual carried party. A real defeat means
+    // healing at the actual respawn and retrying, never copying a victory.
+    for attempt in 0..6 {
+        let map = c.snapshot().expect("earned departure").overworld.map_name;
+        if map == CITY {
+            break;
         }
-        travel(&mut c, GameButton::Up, CITY, (24, 34));
-        continue_in_place(&mut c, &root, &r, "campaign-earned-st-cloud-arrival");
-    } else if c
-        .snapshot()
-        .expect("continued road recovery")
-        .overworld
-        .map_name
-        == CLINIC
-    {
-        care(&mut c, &r);
+        if map == CLINIC {
+            care(&mut c, &r);
+            break;
+        }
+        if matches!(map.as_str(), "MnMinneapolis" | "MnMinneapolisPokecenter1F") {
+            super::northstar_campaign_ice::care(&mut c, &r);
+            super::northstar_campaign_ice::supplies(&mut c, &r);
+            indoor_walk(&mut c, &r, (40, 4));
+            travel(&mut c, GameButton::Up, "MnR05C00R02", (22, 15));
+        }
+        assert!(
+            c.snapshot()
+                .expect("actual R05 position")
+                .overworld
+                .map_name
+                .starts_with("MnR05")
+        );
+        let current = c.snapshot().expect("carried party before route");
+        println!(
+            "Route5 retry {attempt}: {:?}",
+            current
+                .party
+                .slots
+                .iter()
+                .map(|p| (
+                    &p.pokemon.species.id,
+                    p.pokemon.level,
+                    p.pokemon.hp,
+                    p.pokemon.max_hp
+                ))
+                .collect::<Vec<_>>()
+        );
+        if try_road_safely(&mut c, &r, 5, (24, 0), flee) {
+            travel(&mut c, GameButton::Up, CITY, (24, 35));
+            if r.data()
+                .story_event_script_constants
+                .global
+                .contains_key("EVENT_MN_N2_BRAINERD_CRISIS")
+            {
+                finish(&mut c);
+            }
+            travel(&mut c, GameButton::Up, CITY, (24, 34));
+            continue_in_place(&mut c, &root, &r, "campaign-earned-st-cloud-arrival");
+            break;
+        }
+        let map = c
+            .snapshot()
+            .expect("actual defeat/road outcome")
+            .overworld
+            .map_name;
+        println!("Actual route attempt returned to {map}");
+        continue_in_place(
+            &mut c,
+            &root,
+            &r,
+            &format!("campaign-wind-transit-loss-{attempt}"),
+        );
+        assert!(matches!(
+            map.as_str(),
+            "MnMinneapolis" | "MnMinneapolisPokecenter1F"
+        ));
     }
+    assert_eq!(
+        c.snapshot()
+            .expect("earned St Cloud entry")
+            .overworld
+            .map_name,
+        CITY
+    );
     if r.data().maps.contains_key("MnBoundaryIntake") && !event(&c, "EVENT_MN_REED_WORKER_RELEASED")
     {
         // Approach the visible participants before planning past their lane.

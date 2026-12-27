@@ -85,6 +85,36 @@ pub(super) fn try_road_with(
     r: &CrystalRuntime,
     n: u8,
     target: (i16, i16),
+    encounter: impl FnMut(&mut VisibleShellController),
+) -> bool {
+    drive_road(c, r, n, target, false, encounter)
+}
+pub(super) fn try_road_safely(
+    c: &mut VisibleShellController,
+    r: &CrystalRuntime,
+    n: u8,
+    target: (i16, i16),
+    encounter: impl FnMut(&mut VisibleShellController),
+) -> bool {
+    drive_road(c, r, n, target, true, encounter)
+}
+fn save_earned_road(c: &mut VisibleShellController, n: u8, stage: &str) {
+    if std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_none() {
+        return;
+    }
+    if let Some(folder) = std::env::var_os("CRYSTAL_WINONA_SAVE_DIR") {
+        let path = std::path::PathBuf::from(folder)
+            .join(format!("r{n}-{stage}-{}.crystalsave", std::process::id()));
+        c.save(&path)
+            .unwrap_or_else(|e| panic!("actual native route checkpoint {path:?}: {e}"));
+    }
+}
+fn drive_road(
+    c: &mut VisibleShellController,
+    r: &CrystalRuntime,
+    n: u8,
+    target: (i16, i16),
+    avoid_optional: bool,
     mut encounter: impl FnMut(&mut VisibleShellController),
 ) -> bool {
     let start = position(c);
@@ -97,17 +127,25 @@ pub(super) fn try_road_with(
     } else {
         ("MnR06", 2, BTreeMap::from([((9, 61), "MnR06NeedleCabin")]))
     };
-    let mut grid = RouteGrid::new_for_battles(
-        r,
-        RouteSpec {
-            prefix,
-            columns: 1,
-            rows,
-            tileset: "mn_headwaters",
-            start,
-            doors,
-        },
-    );
+    let spec = || RouteSpec {
+        prefix,
+        columns: 1,
+        rows,
+        tileset: "mn_headwaters",
+        start,
+        doors: doors.clone(),
+    };
+    let mut grid = if avoid_optional {
+        let safe = RouteGrid::new_with_grass(r, spec());
+        if safe.try_path(start, target).is_some() {
+            println!("Using actual grass-safe approach around optional trainer sightlines");
+            safe
+        } else {
+            RouteGrid::new_for_battles(r, spec())
+        }
+    } else {
+        RouteGrid::new_for_battles(r, spec())
+    };
     let original_blocked = grid.blocked.clone();
     let mut blocked_attempts = 0;
     let mut refused = std::collections::HashSet::new();
@@ -163,8 +201,10 @@ pub(super) fn try_road_with(
                             &trainer_id,
                             &event_flag,
                         ) {
+                            save_earned_road(c, n, &format!("{trainer_id}-loss"));
                             return false;
                         }
+                        save_earned_road(c, n, &format!("{trainer_id}-won"));
                     }
                     other => panic!("unexpected {prefix} encounter {other:?}"),
                 }
@@ -186,8 +226,10 @@ pub(super) fn try_road_with(
                         .expect("trainer flag")
                         .to_owned();
                     if !super::super::rochester_earned::try_battle(c, r, &id, &flag) {
+                        save_earned_road(c, n, &format!("{id}-loss"));
                         return false;
                     }
+                    save_earned_road(c, n, &format!("{id}-won"));
                 } else {
                     // Poison and other field notices own input until acknowledged.
                     finish(c);
