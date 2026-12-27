@@ -428,3 +428,32 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-badgers.py -- target/badger-family
+
+### Pendulop — original Minnesota rocky pendulum mouse
+
+MN_347 (#75, 17 inches), exact original RGB555 normal palette
+(32767,3935,24870,0). Native original blue mouse with golden strata,
+rounded cupped ears, gold muzzle, broad spring haunches and elongated
+leaping feet is sculpted into closed mesh. The signature full return
+arc follows the original native tail path and carries the faceted blue
+pendulum weight on the same RIGHT motion owner. The body receives
+real raised stratum relief and native dynamic gaze, eyebrows, whiskers,
+nose and lower jaw remain unchanged. Canonical dimensions, types, stats
+and normal/shiny banks remain unchanged.
+
+Native original front/back 2bpp SHA256:
+- Pendulop: 7870aa10c6f6298e806e7078bf8f5c384620ef0f6f23f8cb2d764427d20e093b / 1ead62a49f1fb932f02b12991de5ff883904c731d1339d3bf0c5b95c1c0f2085
+
+Source receipt: 14 closed components, 10274 authored vertices,
+20492 triangles. All 14 verified closed manifold, outward volume,
+unit normals, finite attributes, valid exact pigment weights and
+neutral connected anatomical bounds. Exact source bank and editable
+/evaluated asset hashes and owner counts recorded in pendulop.source.json.
+CPU studio preview shows actual authored geometry without runtime
+moving eyes/nose/jaw.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-pendulop.py -- target/pendulop
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-pendulop.py -- target/pendulop
