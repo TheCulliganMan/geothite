@@ -9,7 +9,7 @@ use bevy::{
     pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin},
     prelude::*,
     render::render_resource::{
-        AsBindGroup, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+        AsBindGroup, CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError,
     },
     shader::ShaderRef,
 };
@@ -47,8 +47,18 @@ impl Material for SkyMaterial {
         false
     }
 
+    fn vertex_shader() -> ShaderRef {
+        SHADER.into()
+    }
     fn fragment_shader() -> ShaderRef {
         SHADER.into()
+    }
+    // Bevy draws the alpha-mask bin strictly after its opaque bin in the
+    // same render pass, before transmission and transparent geometry.
+    // This opaque-color sky writes no depth and never discards; placing it
+    // here lets hardware reject its expensive cloud shader behind the world.
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Mask(0.5)
     }
     fn specialize(
         _: &MaterialPipeline,
@@ -60,6 +70,9 @@ impl Material for SkyMaterial {
         descriptor.primitive.cull_mode = None;
         if let Some(depth) = descriptor.depth_stencil.as_mut() {
             depth.depth_write_enabled = Some(false);
+            // The sky vertex places the dome at reverse-Z depth zero. Only
+            // untouched camera depth can pass, regardless of mesh extent.
+            depth.depth_compare = CompareFunction::GreaterEqual;
         }
         Ok(())
     }
@@ -216,16 +229,16 @@ pub(super) fn environment_colors(second: u32) -> [Vec3; 3] {
     let ground = linear(Vec3::new(0.22, 0.20, 0.16)).truncate() * cycle.ambient_gain;
     [upper, horizon, ground]
 }
-fn material(second: u32, center: Vec3, elapsed: f32) -> SkyMaterial {
+fn material(second: u32, reduced_motion: bool) -> SkyMaterial {
     let palette = Palette::at(second);
     let cycle = DayCycle::at_seconds(second);
     SkyMaterial {
-        center: center.extend(0.0),
+        center: Vec4::ZERO,
         zenith: linear(palette.zenith),
         horizon: cycle.horizon.to_linear().to_vec4(),
         cloud: linear(palette.cloud),
         sun: cycle.direction.normalize().extend(0.0),
-        parameters: Vec4::new(elapsed * 0.003, palette.stars, palette.daylight, 0.0),
+        parameters: Vec4::new(if reduced_motion { 1.0 } else { 0.0 }, palette.stars, palette.daylight, 0.0),
     }
 }
 pub(super) fn register(app: &mut App) {
@@ -246,7 +259,7 @@ fn setup(
     commands.spawn((
         SkyDome,
         Mesh3d(meshes.add(Sphere::new(3000.0).mesh().uv(64, 32))),
-        MeshMaterial3d(materials.add(material(12 * 3600, Vec3::ZERO, 0.0))),
+        MeshMaterial3d(materials.add(material(12 * 3600, false))),
         Transform::default(),
         Visibility::Hidden,
         bevy::camera::visibility::RenderLayers::layer(VOXEL_RENDER_LAYER),
@@ -273,7 +286,6 @@ fn sync(
     clock: Option<Res<VisualWorldClock>>,
     period: Option<Res<VisualWorldLighting>>,
     weather: Option<Res<VisualOutdoorWeather>>,
-    time: Res<Time>,
     cameras: Query<Ref<Transform>, (With<VoxelWorldCamera>, Without<SkyDome>)>,
     mut domes: Query<
         (
@@ -322,27 +334,28 @@ fn sync(
         if transform.scale != scale {
             transform.scale = scale;
         }
-        if let Some(mut sky) = materials.get_mut(&handle.0) {
-            let elapsed = if reduced.as_deref().is_some_and(|r| r.0) {
-                0.0
-            } else {
-                time.elapsed_secs_wrapped()
-            };
-            *sky = material(second, camera.translation, elapsed);
-            if crate::minnesota::outdoors(&frame.map_id) {
-                sky.sun = crate::north_light::direction(second).normalize().extend(0.);
-                northstar::apply(&mut sky, &frame, second);
-                let cover = cloud_cover(&frame, weather.as_deref());
-                sky.sun.w = sky_marker(&frame, weather.as_deref());
-                let horizon = storm_color(DayCycle::at_seconds(second).horizon, cover);
-                sky.horizon = horizon.to_linear().to_vec4().truncate().extend(sky.horizon.w);
-                // Meet the visible edge of the terrain at a high orbit.
-                // Sheltered inland horizons sit a little higher over the trees.
-                let amount = 0.92 + 0.08 * sky.cloud.w;
-                sky.parameters.w = northstar::shore_dip(-camera.forward().y, amount);
-            } else if crate::summit_vista::enabled(&frame) {
-                sky.parameters.w = 1.0;
+        // Camera center and elapsed animation are already in the engine's
+        // view/global GPU uniforms. Only actual sky parameters need a
+        // material upload; a stationary camera with an animated cloud deck
+        // no longer dirties/reprepares this asset every frame.
+        let mut sky = material(second, reduced.as_deref().is_some_and(|r| r.0));
+        if crate::minnesota::outdoors(&frame.map_id) {
+            sky.sun = crate::north_light::direction(second).normalize().extend(0.);
+            northstar::apply(&mut sky, &frame, second);
+            let cover = cloud_cover(&frame, weather.as_deref());
+            sky.sun.w = sky_marker(&frame, weather.as_deref());
+            let horizon = storm_color(DayCycle::at_seconds(second).horizon, cover);
+            sky.horizon = horizon.to_linear().to_vec4().truncate().extend(sky.horizon.w);
+            let amount = 0.92 + 0.08 * sky.cloud.w;
+            sky.parameters.w = northstar::shore_dip(-camera.forward().y, amount);
+        } else if crate::summit_vista::enabled(&frame) {
+            sky.parameters.w = 1.0;
+        }
+        if materials.get(&handle.0).is_some_and(|current| current != &sky) {
+            if let Some(current) = materials.get_mut(&handle.0) {
+                *current = sky;
             }
+
         }
     }
 }
@@ -411,6 +424,20 @@ mod tests {
     }
 
     #[test]
+    fn late_sky_has_no_depth_prepass_or_shadow_and_motion_is_gpu_owned() {
+        let day=material(12*3600,false);
+        let still=material(12*3600,true);
+        assert_eq!(day.alpha_mode(), AlphaMode::Mask(0.5));
+        assert!(!SkyMaterial::enable_prepass());
+        assert!(!SkyMaterial::enable_shadows());
+        assert_eq!(day.center, Vec4::ZERO);
+        assert_eq!(day.parameters.x,0.0);
+        assert_eq!(still.parameters.x,1.0);
+        assert_eq!((day.parameters.y,day.parameters.z,day.parameters.w),(still.parameters.y,still.parameters.z,still.parameters.w));
+        assert_eq!(day,material(12*3600,false));
+    }
+
+    #[test]
     fn sky_palette_does_not_depend_on_forest_coverage_water_or_viewport_origin() {
         let mut app = App::new();
         app.insert_resource(grove_frame())
@@ -431,7 +458,7 @@ mod tests {
         let handle = app
             .world_mut()
             .resource_mut::<Assets<SkyMaterial>>()
-            .add(material(0, Vec3::ZERO, 0.));
+            .add(material(0, false));
         let dome = app
             .world_mut()
             .spawn((
@@ -441,7 +468,7 @@ mod tests {
                 MeshMaterial3d(handle.clone()),
             ))
             .id();
-        let reference = material(12 * 3600, eye, 0.);
+        let reference = material(12 * 3600, false);
         for scene in 0..4 {
             {
                 let mut frame = app.world_mut().resource_mut::<VisualWorldFrame>();
@@ -642,7 +669,7 @@ mod tests {
         let handle = app
             .world_mut()
             .resource_mut::<Assets<SkyMaterial>>()
-            .add(material(0, Vec3::ZERO, 0.0));
+            .add(material(0, false));
         let camera = app
             .world_mut()
             .spawn((VoxelWorldCamera, Transform::from_xyz(20.0, 30.0, 40.0)))
