@@ -1457,7 +1457,7 @@ pub(super) fn care_badge() -> (
         travel(&mut c, GameButton::Right, "MnWinona", (0, 18));
         super::winona::cinematic_read(&mut c, "MnN2SouthWinonaAideText", &["TAMARACK"]);
         indoor_walk(&mut c, &r, (18, 20));
-        travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 10));
+        super::winona::enter_room(&mut c, GameButton::Up, "MnWinonaFieldStation");
         super::northstar_ice_lair::page(&mut c, "MnN2SouthDebriefText");
         assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
         super::winona::cinematic_read(
