@@ -68,3 +68,19 @@ All meshes/materials authored locally; no downloaded geometry or textures.
   after matching their native source drawing; special gates remain untouched.
   Canonical asset art: bungalow/store/lodge.blend and actual renderer
   previews; regenerate with tools/build-northstar-neighborhood.py.
+
+## Gate Five
+
+- Original Blender-authored arched fair entry with brick-and-stone pylons,
+  real copper hipped caps, curved iron/bronze trusses, physical letters,
+  large brass/enamel five badge and warm lamps. Front reads STATE FAIR,
+  reverse reads ST PAUL. Not a replica of an actual branded gate.
+- The exact three-block native entrance profile is the only match: city
+  [52,0] and Fair [180,140] in 8px source coordinates. Only the two side
+  blocks are claimed. Central four source columns and all native warp
+  collision are untouched; the arch has no low geometry in passage.
+  The retired Route 5 entrance is explicitly excluded.
+- Actual native gate landing and directory-side walk fixture, plus exact
+  existing fair attractions' collision-connectivity checks. No campaign
+  required. Canonical Blender preview, asset and source generator are kept
+  beside the other neighborhood models.

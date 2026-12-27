@@ -590,3 +590,82 @@ fn fair_passport_arrival_ticket_fits_the_map_sign() {
         .expect("save native ticket");
     }
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_GRANDSTAND_PACK"]
+fn gate_five_walkway_connects_the_three_real_midway_attractions() {
+    use super::winona::travel;
+    use std::collections::{BTreeSet, VecDeque};
+    // Authentic city threshold and open gate approach, not a warp injection.
+    let (_, runtime) = load();
+    let mut c = setup("MnStPaul", (28, 5), &[]);
+    travel(&mut c, GameButton::Up, "MnStPaul", (28, 2));
+    travel(&mut c, GameButton::Up, GROUNDS, (92, 69));
+    // Four local native steps to the directory side of the arrival lane.
+    interior_life::walk(&mut c, runtime, (93, 66));
+    let snap = c.snapshot().expect("Gate 5 directory approach");
+    assert_eq!(snap.overworld.map_name, GROUNDS);
+    assert_eq!((snap.overworld.tile.x, snap.overworld.tile.y), (93, 66));
+
+    // Check actual layout connectivity, without another multi-map traversal.
+    // Corn roast and wheel match the existing native game tests; the hay
+    // slide is inside the Barn via its real grounds warp.
+    let fair = &runtime.data().maps[GROUNDS];
+    let barn = fair
+        .events
+        .warps
+        .iter()
+        .find(|w| (w.x, w.y) == (7, 51))
+        .expect("actual livestock barn warp");
+    assert_eq!(
+        interior_life::target_name(runtime, &barn.target_map),
+        "MnFairBarn"
+    );
+    let occupied: BTreeSet<_> = fair
+        .objects
+        .iter()
+        .map(|o| (o.x as i16, o.y as i16))
+        .collect();
+    let distance = |start: (i16, i16), goal: (i16, i16)| {
+        let mut queue = VecDeque::from([(start, 0usize)]);
+        let mut seen = BTreeSet::from([start]);
+        while let Some((p, steps)) = queue.pop_front() {
+            if p == goal {
+                return Some(steps);
+            }
+            for q in [
+                (p.0 + 1, p.1),
+                (p.0 - 1, p.1),
+                (p.0, p.1 + 1),
+                (p.0, p.1 - 1),
+            ] {
+                if seen.contains(&q) || (q != goal && occupied.contains(&q)) {
+                    continue;
+                }
+                let kind = interior_life::collision(runtime, fair, q);
+                if !matches!(kind, Some("FLOOR" | "BRIDGE_NS_DECK" | "BRIDGE_EW_DECK"))
+                    && !(q == goal && kind == Some("DOOR"))
+                {
+                    continue;
+                }
+                seen.insert(q);
+                queue.push_back((q, steps + 1));
+            }
+        }
+        None
+    };
+    for (from, to) in [
+        ((93, 66), (59, 12)),
+        ((59, 12), (6, 15)),
+        ((6, 15), (7, 51)),
+        ((7, 51), (92, 69)),
+    ] {
+        let count = distance(from, to)
+            .unwrap_or_else(|| panic!("Fair walkway blocked: {from:?} -> {to:?}"));
+        assert!(
+            count < 180,
+            "Fair walkway needlessly convoluted: {count} steps"
+        );
+        eprintln!("FAIR WALKWAY {from:?} -> {to:?}: {count} steps");
+    }
+}

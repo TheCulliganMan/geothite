@@ -6,6 +6,8 @@ use crystal_render_api::{VisualTile, VisualWorldFrame};
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad, modeled_interiors};
 
 mod fair_planters;
+mod gate_five;
+pub(super) use gate_five::append_gate;
 mod star_garden;
 
 type Paint = [f32; 3];

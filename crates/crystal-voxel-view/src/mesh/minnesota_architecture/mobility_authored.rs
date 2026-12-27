@@ -17,6 +17,7 @@ pub(in crate::mesh) enum Asset {
     Bungalow,
     Store,
     Lodge,
+    GateFive,
 }
 impl Asset {
     fn source(self) -> model_storage::Source<'static> {
@@ -45,6 +46,9 @@ impl Asset {
             Self::Lodge => {
                 model_storage::include_model!("models/northstar_architecture/lodge.glb")
             }
+            Self::GateFive => {
+                model_storage::include_model!("models/northstar_architecture/fair-gate-five.glb")
+            }
         }
     }
     fn width(self) -> f32 {
@@ -59,6 +63,7 @@ impl Asset {
     }
     fn door(self) -> f32 {
         match self {
+            Self::GateFive => 6.,
             Self::Pulse | Self::Device => 11.,
             Self::Bungalow | Self::Store | Self::Lodge => 3.,
             _ => 7.,
@@ -119,6 +124,7 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     static B: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static T: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static L: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static G: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     let cache = match asset {
         Asset::Mobility => &M,
         Asset::Pulse => &P,
@@ -128,6 +134,7 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
         Asset::Bungalow => &B,
         Asset::Store => &T,
         Asset::Lodge => &L,
+        Asset::GateFive => &G,
     };
     cache.get_or_init(|| decode(asset)).as_ref()
 }
@@ -213,18 +220,24 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
     if out.is_empty() || out.iter().map(|p| p.indices.len()).sum::<usize>() > 240_000 {
         return None;
     }
+    let depth = if asset == Asset::GateFive { 4. } else { 8. };
     if out
         .iter()
         .flat_map(|p| p.positions.iter())
         .any(|&[x, y, z]| {
-            x < -0.02 || x > asset.width() + 0.02 || y < -0.02 || y > 7.0 || z < -8.02 || z > 0.02
+            x < -0.02
+                || x > asset.width() + 0.02
+                || y < -0.02
+                || y > 7.0
+                || z < -depth - 0.02
+                || z > 0.02
         })
     {
         return None;
     }
     Some(out)
 }
-pub(super) fn append(
+pub(in crate::mesh) fn append(
     asset: Asset,
     target: &mut SurfaceMeshData,
     grid: &GridGeometry,
@@ -512,5 +525,33 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn gate_five_native_opening_has_no_geometry_in_walking_lanes() {
+        let asset = Asset::GateFive;
+        let parts = model(asset).expect("actual Gate Five Blender asset");
+        assert!(parts.len() > 100);
+        let grid = GridGeometry {
+            width: 12,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = SurfaceMeshData::default();
+        assert!(append(asset, &mut mesh, &grid, 0., 0., false));
+        assert!(mesh.positions.iter().all(|&[x, y, z]| x >= -0.01
+            && x <= 96.01
+            && z >= -32.01
+            && z <= 0.01
+            && (!(32.0..64.0).contains(&x) || y >= 3.65 * 8.)));
+        // Verify the central header is a genuine arch, not merely two pylons.
+        assert!(
+            mesh.positions
+                .iter()
+                .any(|&[x, y, _]| (x - 48.).abs() < 1. && y > 43.)
+        );
     }
 }

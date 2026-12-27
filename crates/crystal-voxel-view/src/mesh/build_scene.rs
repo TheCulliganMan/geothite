@@ -1197,6 +1197,10 @@ fn build_terrain_mesh_internal_with_background(
     let minnesota = crate::minnesota::outdoors(&frame.map_id);
     if let Some(images) = images {
         if minnesota {
+            minnesota_fair::append_gate(
+                &mut mesh, frame, &original_cells, &geometry,
+                &mut claimed_by_building, &claimed_by_tree,
+            );
             fair_paving::append(
                 &mut mesh,
                 frame,
