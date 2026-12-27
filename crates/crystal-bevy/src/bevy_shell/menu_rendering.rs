@@ -7245,7 +7245,7 @@ fn render_playfield(
         // cached entry silently aliased and returned whichever viewport was drawn
         // last. A room hit copies independent pixels into the active images.
         let crossings = minnesota_field_ink::Crossings::new(
-            map, tileset, [start_x, start_y], effective_time_of_day,
+            map, tileset, [start_x, start_y], effective_time_of_day, snow,
         );
         let mut landmark_foreground = place_pixels::legends::Foreground::default();
         let viewport_texture = if facing_only_redraw || retained_texture_content {

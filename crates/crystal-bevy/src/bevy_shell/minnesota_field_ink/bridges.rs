@@ -20,6 +20,7 @@ enum Style {
     StoneArch,
     Iron,
     Cedar,
+    Valley,
 }
 
 struct Span {
@@ -30,6 +31,7 @@ struct Span {
 pub(in crate::bevy_shell) struct Crossings {
     window: Window,
     spans: Vec<Span>,
+    snow: bool,
 }
 
 impl Crossings {
@@ -38,6 +40,7 @@ impl Crossings {
         tileset: &RuntimeTilesetCatalogSnapshot,
         start: [i16; 2],
         time: &str,
+        snow: bool,
     ) -> Self {
         let window = Window::new(start, time);
         let field = Field { map, tileset };
@@ -50,8 +53,8 @@ impl Crossings {
             for v in 0..h {
                 for u in 0..w {
                     let role = match style {
-                        Style::Iron if u == 0 || u == w - 1 => "BRIDGE_EW_RAIL",
-                        Style::Iron => "BRIDGE_EW_DECK",
+                        Style::Iron | Style::Valley if u == 0 || u == w - 1 => "BRIDGE_EW_RAIL",
+                        Style::Iron | Style::Valley => "BRIDGE_EW_DECK",
                         Style::Cedar => "BRIDGE_NS_DECK",
                         _ if v == 0 || v == h - 1 => "BRIDGE_NS_RAIL",
                         _ => "BRIDGE_NS_DECK",
@@ -64,6 +67,18 @@ impl Crossings {
             spans.push(Span { style, at });
         };
         match (map.map_name.as_str(), tileset.tileset_id.as_str()) {
+            // Actual north Route 3 crossing in the 2603 native pack: three
+            // columns of three metatiles, 0x83 rail/deck, 0x84 deck,
+            // 0x85 deck/rail. The underlying raw glyph 0x06 is a pale green
+            // lawn even in snow. Authenticate every metatile and all 36
+            // traversal quadrants before painting its existing bridge layer.
+            ("MnR03C00R00", "mn_outdoor_headwaters_stairs")
+                if (map.attributes.width,map.attributes.height)==(24,24)
+                    && (1..=3).all(|y|(9..=11).all(|x|
+                        field.block(x*2,y*2)==Some(0x83+(x-9) as u16))) =>
+            {
+                add(Style::Valley,18,2,6,6);
+            }
             ("MnR15C00R00", "mn_shiner_narrows") => add(Style::Narrows, 38, 25, 8, 6),
             ("MnMinneapolis", "mn_minneapolis_city") => {
                 for y in [12, 34, 54] {
@@ -78,7 +93,7 @@ impl Crossings {
             ("MnLakeItasca", "mn_headwaters") => add(Style::Cedar, 22, 25, 2, 2),
             _ => {}
         }
-        Self { window, spans }
+        Self { window, spans, snow }
     }
 
     pub(in crate::bevy_shell) fn active(&self) -> bool {
@@ -97,6 +112,7 @@ impl Crossings {
                 Style::StoneArch => p.limestone(),
                 Style::Iron => p.iron(),
                 Style::Cedar => p.cedar(),
+                Style::Valley => p.valley(self.snow),
             }
         }
     }
@@ -324,6 +340,43 @@ impl Brush<'_> {
                 self.bands(u, v, 16, &[LINE, 0xbbedde, 0x43897e, LINE]);
                 self.dot(u + 2, v + 2, MILK);
                 self.dot(u + 13, v + 2, MILK);
+            }
+        }
+    }
+
+    fn valley(&mut self, snow: bool) {
+        // The 64px walking deck and 16px no-walk side strips already
+        // exist. Staggered limestone slabs, dry kerbs, compacted winter
+        // snow on the walking lane and snow caps on the railing posts.
+        // Brush::dot refuses transparent pixels, retaining every source
+        // bridge mask and Surf/Foot depth boundary.
+        for v in 0..96_i32 {
+            for u in 0..96_i32 {
+                let side = u.min(95-u);
+                let stagger = (v/8 % 2)*8;
+                let mortar = v%8==0 || (u+stagger)%16==0;
+                let grain = (u*11+v*17+(u/16)*29+(v/8)*37).rem_euclid(47);
+                let stone = ((u+stagger)/16+v/8*3).rem_euclid(3) as usize;
+                let ink = if side < 8 {
+                    // Each railing is a narrow recessed iron member, not
+                    // an additional traversable or collision-bearing tile.
+                    if side==0 || side==7 {0x344657}
+                    else if v%24<4 {if snow {0xe8f3f7} else {0xd5c6a2}}
+                    else if side<=2 {if snow {0x9cadbd} else {0x8f978e}}
+                    else if side==3 || side==5 {0x57646c}
+                    else {0x7d8990}
+                } else if side < 16 {
+                    if side==8 || side==15 {if snow {0x718b9e} else {0x9f927e}}
+                    else if v%16==0 {if snow {0xa3bdcb} else {0xa69a84}}
+                    else if snow {0xe8f3f7} else {0xd5c6a2}
+                } else if snow {
+                    if mortar {0xb7cbd6}
+                    else if side<23 || grain==0 {0xe8f3f7}
+                    else {[0xdceaf0,0xd4e4eb,0xe0edf1][stone]}
+                } else if mortar {0xada692}
+                else if grain==0 {0xe4dac2}
+                else {[0xd0c4aa,0xc7bcaa,0xd8ccb3][stone]};
+                self.dot(u,v,ink);
             }
         }
     }

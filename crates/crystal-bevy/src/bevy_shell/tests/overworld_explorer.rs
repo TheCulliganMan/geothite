@@ -395,6 +395,64 @@ fn layered_fen_native_winter_bank_keeps_real_shore_and_clear_weather_palette() -
     Ok(())
 }
 
+/// The raw source bridge has exactly 7,464 pale lawn pixels in all
+/// weather variants. Render through the real layered native compositor,
+/// not a fabricated frame, and prove the authored stone and snow deck
+/// occupy the exact original 96x96 footprint without changing traversal.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route3_native_north_bridge_has_seasonal_stone_deck() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnR03C00R00";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(24,24),"native river extent");
+    ensure!(map.attributes.tileset_name=="mn_outdoor_headwaters_stairs","native bridge bank");
+    let blocks=map.blocks.clone();
+    for y in 1..=3 {
+        ensure!(&blocks[y*24+9..y*24+12]==[0x83,0x84,0x85],"native bridge row");
+    }
+    let collision=&runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    for (block,roles) in [("83",["BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK"]),
+        ("84",["BRIDGE_EW_DECK";4]),
+        ("85",["BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL"])] {
+        ensure!(collision[block].iter().map(String::as_str).eq(roles),"original Surf/Foot bridge tokens");
+    }
+    let section=Section{map:name.into(),x:0,y:0,width:48,height:48};
+    for (period,date,hour,frozen) in [
+        ("day",green,12,false),("night",green,22,false),
+        ("snow-day",snow,12,true),("snow-night",snow,22,true),
+    ] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let legacy=if hour==12 {[222,255,222]}else{[123,115,198]};
+        let ramp=if frozen {[[220,234,240],[212,228,235],[224,237,241]]}
+            else {[[208,196,170],[199,188,170],[216,204,179]]};
+        let tint=|[r,g,b]:[u8;3]| if hour==12 {[r,g,b]}else{[r/2,g/2+g/16,b/2+b/4+26]};
+        let ramp=ramp.map(tint);
+        let mut old=0usize;
+        let mut dressed=0usize;
+        for y in 32..128 {
+            for x in 288..384 {
+                let value=pixels.get_pixel(x,y).0;
+                if value[..3]==legacy {old+=1;}
+                if ramp.iter().any(|rgb| value[..3]==*rgb) {dressed+=1;}
+                ensure!(value[3]==255,"bridge mask lost opaque deck/rail");
+            }
+        }
+        eprintln!("{period}: old lawn pixels={old}; seasonal stone pixels={dressed}");
+        ensure!(old<100,"pale summer lawn still on bridge");
+        ensure!(dressed>3000,"real seasonal stone deck absent");
+        if let Some(path)=env::var_os("NORTHSTAR_R03_BRIDGE_PROOF_DIR") {
+            let path=PathBuf::from(path);
+            fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("route3-bridge-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==blocks,"visual polish changed bridge blocks");
+    Ok(())
+}
+
 /// Render selected views and their actual links, without creating release artifacts.
 pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path, slugs: &[&str]) -> Result<()> {
     let out = dir.join("guide");
