@@ -24,112 +24,22 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     true
 }
 
+#[path = "beaver_sculpt.rs"]
+mod beaver_sculpt;
+
 fn fossil(m: &mut Model, adult: bool) {
-    let r = if adult { 37 } else { 29 };
     let gap = if adult { 31 } else { 21 };
-    m.ball(BODY, DARK, [0, 42, 0], [r, 31, r + 13]);
-    // Keep the entire stone paddle above the floor on its downstroke.
-    let brush = m.brush([0, 34, -gap]);
-    m.taper(brush, DARK, [0, 34, -gap], [19, 25, -gap - 33], 13, 9);
-    // The paddle broadens into interlocking stone scales. A groove in
-    // the upper and lower faces follows each slanted row of scales.
-    let [stone, seam] = [LIGHT, DARK].map(|i| m.pigment(i));
-    m.surface(brush, "paddle", [36, 40], |row, angle| {
-        let t = row as f32 / 40.;
-        let (up, x) = angle.sin_cos();
-        let r = (std::f32::consts::PI * t).sin().max(0.).sqrt();
-        let count = if adult { 5. } else { 3. };
-        let scale = (std::f32::consts::PI * (count * t + 0.72 * x.abs()))
-            .sin()
-            .abs();
-        let ridge = ((scale - 0.23) * 3.).clamp(0., 1.);
-        let w = r * (13. + 15. * t);
-        let p = Vec3::new(
-            12. + 25. * t + x * w,
-            23. + 10. * t * t + up * r * (7. + 3. * ridge),
-            -gap as f32 - 12. - 51. * t + x * w * 0.43,
-        );
-        (
-            p,
-            seam.lerp(stone, ridge * ((1. - x.abs()) * 8.).clamp(0., 1.)),
-        )
-    });
-    for (s, front, hind) in LEGS {
-        for (joint, z) in [(front, gap), (hind, -gap)] {
-            let x = s * (r - 5);
-            super::leg(m, joint, DARK, [x, 43, z], [x + s * 4, 10, z], [14, 10]);
-            super::paw(m, joint, DARK, LIGHT, [x + s * 4, z + 5], 13);
-        }
-        super::plume(
-            m,
-            BODY,
-            [LIGHT, DARK],
-            [
-                [s * 4, 63, -17],
-                [s * 10, 81, -gap - 10],
-                [s * (r - 6), 53, -gap - 25],
-                [s * (r - 10), 32, -gap - 13],
-            ],
-            [14, 10],
-            Vec3::X,
-        );
-        for i in 0..3 {
-            let z = 22 - i * 19;
-            // Overlapping stone plates run from spine to flank. The old
-            // fossil has a narrow pale fracture along each exposed edge.
-            super::plume(
-                m,
-                BODY,
-                [LIGHT, if adult { WHITE } else { LIGHT }],
-                [
-                    [s * 2, 65, z + 3],
-                    [s * (r - 7), 90, z - 4],
-                    [s * (r + 16), 53, z - 8],
-                    [s * r, 24, z - 18],
-                ],
-                [13, 11],
-                Vec3::Z,
-            );
-        }
-    }
-    for z in [-21, 0, 21] {
-        m.taper(
-            BODY,
-            LIGHT,
-            [0, 62, z],
-            [0, if adult { 91 } else { 75 }, z - 10],
-            11,
-            if adult { 4 } else { 8 },
-        );
-    }
-    super::head(
-        m,
-        super::Skull::Burrower,
-        LIGHT,
-        [0, 56, gap + 13],
-        [24, 21, 24],
-    );
-    m.pair(HEAD, LIGHT, [17, 72, gap + 6], [7, 8, 7]);
-    m.pair(HEAD, DARK, [17, 73, gap + 11], [4, 5, 4]);
-    m.ball(HEAD, DARK, [0, 49, gap + 33], [18, 10, 13]);
+    let species = if adult { "castoroar" } else { "castorock" };
+    // Preserve the original root and motion of the broad stone paddle,
+    // plus native eyes, eyebrows, nose and articulated jaw. The actual
+    // dorsal armor, incisors, muzzle and all four leg silhouettes now have
+    // their own editable Blender anatomy instead of the generic balls.
+    m.brush([0, 34, -gap]);
+    beaver_sculpt::append(m, species);
     super::glare(m, [12, 59, gap + 33], 5, LIGHT);
     super::nose(m, [53, gap + 44], 7);
     super::chin(m, DARK, [44, gap + 44], 12);
     for s in [-1, 1] {
-        let tip = if adult { 10 } else { 15 };
-        super::plume(
-            m,
-            HEAD,
-            [WHITE, WHITE],
-            [
-                [s * 7, 51, gap + 38],
-                [s * 7, 33, gap + 55],
-                [s * 10, tip, gap + 51],
-                [s * 13, tip, gap + 41],
-            ],
-            [6, 7],
-            Vec3::X,
-        );
         m.tilt(
             HEAD,
             DARK,
