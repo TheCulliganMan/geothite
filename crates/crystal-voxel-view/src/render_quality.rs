@@ -641,6 +641,16 @@ mod tests {
             readable.band.w > 6. && readable.band.w < 8.,
             "gentle edge softness remains"
         );
+        let landscape = original.native_landscape();
+        assert_eq!(landscape.band.x, original.band.x);
+        assert!(landscape.band.y >= 0.27);
+        assert!(landscape.band.w > 3.0 && landscape.band.w < 3.5);
+        for offset in [-0.27,-0.16,0.0,0.16,0.27] {
+            assert!(landscape.blur_diameter(landscape.band.x+offset)<0.00001);
+        }
+        for y in [0.0,0.1,0.25,0.75,0.9,1.0] {
+            assert!(landscape.blur_diameter(y)<=readable.blur_diameter(y)+0.00001);
+        }
         for (map, tileset, expected) in [
             ("MahoganyTown", "johto", true),
             ("MnWinona", "johto_glacier_rail", true),
