@@ -11,6 +11,7 @@ mod model;
 mod pouchid;
 mod seams;
 mod shading;
+mod starter_sculpts;
 mod wings;
 
 use crate::regional_species::{

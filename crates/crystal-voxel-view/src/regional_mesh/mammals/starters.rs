@@ -22,41 +22,7 @@ fn birchit(m: &mut Model) {
     // An upturned birch-bark paddle with three dark lenticels.
     let paddle = m.brush([0, 19, -11]);
     m.taper(paddle, DARK, [0, 19, -11], [30, 26, -33], 10, 11);
-    m.tilt(paddle, DARK, [39, 43, -36], [23, 34, 10], [-10, 0, -25]);
-    for side in [-1, 1] {
-        m.tilt(
-            paddle,
-            WHITE,
-            [39, 43, -36 + side * 5],
-            [20, 29, 6],
-            [-10, 0, -25],
-        );
-        for (x, y, r) in [(31, 32, 11), (45, 46, 12), (42, 57, 9)] {
-            m.tilt(
-                paddle,
-                INK,
-                [x, y, -36 + side * 10 - (y - 43) / 6],
-                [r, 3, 3],
-                [0, 0, -16],
-            );
-        }
-        // Short broken bark lines interrupt the smooth edge on either face.
-        m.tilt(
-            paddle,
-            INK,
-            [31, 48, -37 + side * 9],
-            [4, 2, 2],
-            [0, 0, -16],
-        );
-        m.tilt(
-            paddle,
-            INK,
-            [53, 55, -38 + side * 9],
-            [4, 2, 2],
-            [0, 0, -16],
-        );
-    }
-    m.tilt(BODY, LIGHT, [0, 33, -3], [34, 30, 29], [13, 0, 0]);
+    super::super::starter_sculpts::append(m, "birchit");
     m.pair(LEFT_FOOT, LIGHT, [21, 19, -6], [14, 15, 17]);
     for (s, foot, _) in LEGS {
         m.tilt(foot, DARK, [s * 21, 7, 7], [14, 7, 17], [0, s * 21, 0]);
@@ -81,7 +47,6 @@ fn birchit(m: &mut Model) {
     m.pair(HEAD, DARK, [25, 82, 5], [11, 10, 8]);
     m.pair(HEAD, INK, [25, 82, 11], [6, 5, 3]);
     m.pair(HEAD, DARK, [25, 80, 12], [5, 4, 3]);
-    forelock(m, 9);
     let (lid, _) = m.eye_joints(HEAD, 66, 7);
     for s in [-1, 1] {
         m.tilt(lid, WHITE, [s * 12, 66, 32], [6, 8, 5], [0, s * 22, -s * 9]);
@@ -390,16 +355,10 @@ fn whisker_spots(m: &mut Model, y: i32, z: i32) {
 }
 
 fn kindlit(m: &mut Model) {
-    m.ball(BODY, DARK, [0, 31, -3], [27, 20, 34]);
-    m.tilt(BODY, LIGHT, [0, 40, -8], [28, 22, 35], [15, 0, 0]);
-    let tail = m.brush([0, 44, -31]);
-    m.ball(tail, LIGHT, [0, 52, -39], [12, 11, 12]);
-    m.ball(tail, DARK, [0, 56, -42], [12, 11, 11]);
-    m.taper(tail, DARK, [0, 58, -45], [6, 68, -51], 8, 1);
-    m.tilt(BODY, WHITE, [0, 62, -17], [10, 3, 6], [-5, 0, 0]);
-    m.ball(BODY, WHITE, [0, 35, 21], [21, 21, 17]);
-    m.ball(BODY, LIGHT, [0, 26, 36], [5, 6, 4]);
-    m.taper(BODY, LIGHT, [0, 26, 36], [4, 35, 38], 5, 0);
+    m.brush([0, 44, -31]);
+    m.hinge(CREST, [-15, 67, 27]);
+    m.hinge(RIGHT_CREST, [15, 67, 27]);
+    super::super::starter_sculpts::append(m, "kindlit");
     for (s, front, hind) in LEGS {
         m.ball(hind, LIGHT, [s * 20, 30, -23], [15, 20, 18]);
         m.leaf(hind, DARK, [s * 23, 44, -35], [s * 36, 27, -26], 5, 4);
@@ -412,7 +371,6 @@ fn kindlit(m: &mut Model) {
         super::paw(m, hind, DARK, DARK, [s * 24, -18], 12);
     }
     super::head(m, super::Skull::Lynx, LIGHT, [0, 55, 29], [31, 23, 25]);
-    lynx_ears(m, 67, 27, 3);
     m.pair(HEAD, WHITE, [9, 47, 46], [15, 10, 10]);
     m.pair(HEAD, LIGHT, [21, 50, 36], [11, 8, 10]);
     for s in [-1, 1] {

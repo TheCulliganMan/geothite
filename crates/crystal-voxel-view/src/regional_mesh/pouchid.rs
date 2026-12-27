@@ -14,7 +14,7 @@ pub(super) fn sculpt(m: &mut Model) {
     let gold = m.pigment(LIGHT);
     let white = m.pigment(WHITE);
     pouch(m, gold, white);
-    hood(m, gold, white);
+    super::starter_sculpts::append(m, "pouchid");
     face(m);
     m.tilt(BODY, DARK, [0, 39, -15], [20, 29, 11], [-15, 0, 0]);
     for (s, arm, petal, foot) in [
@@ -24,7 +24,7 @@ pub(super) fn sculpt(m: &mut Model) {
         m.hinge(petal, [s * 8, 78, -9]);
         m.hinge(arm, [s * 12, 22, 22]);
         side_petal(m, petal, s as f32, white, gold);
-        leaf(m, arm, s as f32);
+
         // Rear bracts overlap at the stem and spread to catch the bloom.
         let green = m.pigment(DARK);
         for (reach, height, depth) in [(36., 51., 22.), (19., 68., 10.)] {
@@ -140,28 +140,6 @@ fn pouch(m: &mut Model, gold: Vec3, white: Vec3) {
     m.ball(BODY, WHITE, [-16, 29, 49], [1, 1, 1]);
 }
 
-// A single arch from the green mantle to the hooked tip. The gold stripe
-// follows the curve on the front and back, like the two portrait views.
-fn hood(m: &mut Model, gold: Vec3, white: Vec3) {
-    m.surface(HEAD, "hood", [52, 38], |row, angle| {
-        let t = row as f32 / 38.;
-        let (front, across) = angle.sin_cos();
-        let arch = (PI * t).sin().max(0.);
-        let span = arch.powf(0.58);
-        let width = span * (1.26 - 0.60 * t);
-        let curl = (across - 0.12).powi(2);
-        let point = Vec3::new(
-            29. - 69. * t + 5. * arch * across,
-            68. + 12. * t + 22. * arch + width * across * 14.,
-            -3. + 27. * t + width * (21. * front - 7. * curl + 1.3 * (across * 8.).cos()),
-        );
-        let midrib = across - 0.35 + 0.31 * t;
-        let stripe = (1.55 - 4.8 * midrib.abs()).clamp(0., 1.);
-        let fork = (1. - 7. * (midrib.abs() - 0.67 * t).abs()).max(0.);
-        (point, white.lerp(gold, stripe.max(0.44 * fork) * span))
-    });
-}
-
 fn side_petal(m: &mut Model, joint: usize, side: f32, white: Vec3, gold: Vec3) {
     m.surface(joint, "petal", [32, 24], |row, angle| {
         let t = row as f32 / 24.;
@@ -196,28 +174,6 @@ fn back_leaf(m: &mut Model, side: f32) {
         (
             point,
             green.lerp(rib, 0.23 * t + 0.74 * stripe.max(lateral * 0.51)),
-        )
-    });
-}
-
-fn leaf(m: &mut Model, joint: usize, side: f32) {
-    let green = m.pigment(DARK);
-    let lime = green.lerp(m.pigment(LIGHT), 0.27);
-    m.surface(joint, "bract", [32, 22], |row, angle| {
-        let t = row as f32 / 22.;
-        let (front, across) = angle.sin_cos();
-        let width = (PI * t).sin().max(0.).powf(0.79);
-        let point = Vec3::new(
-            side * (3. + 29. * t + 16. * width) + 13. * width * across,
-            9. + (62. + 4. * side) * t - side * 8. * width * across,
-            24. - 16. * t
-                + width * (15. + 10. * front - side * 11. * across - 6. * t + 1.6 * across.abs()),
-        );
-        let rib = (1. - 6. * across.abs()).max(0.);
-        let veins = (0.5 + 0.5 * (24. * t - 7. * across.abs()).cos()).powi(4);
-        (
-            point,
-            green.lerp(lime, 0.24 * t + width * rib.max(0.43 * veins) * 0.71),
         )
     });
 }
