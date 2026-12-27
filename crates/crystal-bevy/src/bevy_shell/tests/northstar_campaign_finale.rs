@@ -416,7 +416,7 @@ fn supplies_for_fly(c: &mut VisibleShellController, r: &CrystalRuntime) {
         return;
     }
     let item = &r.data().items["ULTRA_BALL"];
-    let qty = 8_u16
+    let qty = 20_u16
         .saturating_sub(c.shell.shell.session().state().bag.quantity(item))
         .min((c.shell.shell.session().state().money / u32::from(item.price)) as u16);
     if qty > 0 {
@@ -454,6 +454,24 @@ fn recruit_fly_on_lake(c: &mut VisibleShellController, r: &CrystalRuntime, root:
     };
     if have_fly_partner(c) {
         return;
+    }
+    if let Some(slot) = c
+        .snapshot()
+        .expect("actual healthy capture partner")
+        .party
+        .slots
+        .iter()
+        .filter(|s| s.pokemon.hp * 2 >= s.pokemon.max_hp)
+        .filter(|s| {
+            s.pokemon
+                .moves
+                .iter()
+                .any(|m| m.name == "SURF" && m.current_pp > 0)
+        })
+        .map(|s| s.index)
+        .next()
+    {
+        super::northstar_arc_campaign::switch_lead(c, slot);
     }
     let map = c.snapshot().expect("lake location").overworld.map_name;
     let directions = [

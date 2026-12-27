@@ -241,6 +241,29 @@ fn recruit_with_ball(
         > before.party.slots.len()
 }
 
+fn definition_safe_for_capture(
+    r: &CrystalRuntime,
+    move_id: &str,
+    player: &Pokemon,
+    enemy: &Pokemon,
+) -> bool {
+    let definition = &r.data().moves[move_id];
+    if definition.power == 0
+        || definition.power > 100
+        || u16::from(player.level) > u16::from(enemy.level) * 5 / 4
+    {
+        return false;
+    }
+    let multiplier = calculate_type_effectiveness_multiplier(
+        &r.data().type_effectiveness,
+        &definition.move_type,
+        &[enemy.species.type1.clone(), enemy.species.type2.clone()],
+    )
+    .expect("capture type effectiveness");
+    multiplier.numerator > 0
+        && (definition.power <= 50 || multiplier.numerator * 2 <= multiplier.denominator)
+}
+
 fn play_battle(
     c: &mut VisibleShellController,
     r: &CrystalRuntime,
@@ -433,7 +456,7 @@ fn play_battle(
                 .filter(|(_, learned)| {
                     learned.current_pp > 0
                         && battle.player_disabled_move.as_deref() != Some(learned.name.as_str())
-                        && matches!(
+                        && (matches!(
                             learned.name.as_str(),
                             "TACKLE"
                                 | "SCRATCH"
@@ -444,7 +467,19 @@ fn play_battle(
                                 | "PECK"
                                 | "QUICK_ATTACK"
                                 | "MUD_SLAP"
-                        )
+                        ) || (recruit
+                            && battle
+                                .enemy_pokemon
+                                .species
+                                .tmhm_learnset
+                                .iter()
+                                .any(|m| m == "FLY")
+                            && definition_safe_for_capture(
+                                r,
+                                &learned.name,
+                                p,
+                                &battle.enemy_pokemon,
+                            )))
                         && calculate_type_effectiveness_multiplier(
                             &r.data().type_effectiveness,
                             &r.data().moves[&learned.name].move_type,
