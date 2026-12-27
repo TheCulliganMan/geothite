@@ -1043,6 +1043,23 @@ impl Person {
         Some([self.nodes[*left], self.nodes[*right]])
     }
 
+    /// A measured palm center between wrist and proximal finger bones in the
+    /// sampled native skin, before actor placement (not a fixed world offset).
+    pub(crate) fn palm_center(&self, side: usize) -> Option<Vec3> {
+        let wrist = *self.wrist_nodes.get(side)?;
+        let world = |node| crate::human_locomotion::world(&self.rig, &self.posed, node).w_axis.truncate();
+        let base = world(wrist);
+        let mut sum = Vec3::ZERO;
+        let mut count = 0.;
+        for &joint in self.rig.hand_joints.get(side)? {
+            let node = self.rig.skin_nodes[joint];
+            if self.rig.parents[node] == Some(wrist) {
+                sum += world(node); count += 1.;
+            }
+        }
+        (count > 0.).then(|| base.lerp(sum / count, 0.75))
+    }
+
     /// Local transforms of the last sampled body, before actor placement.
     pub(crate) fn sampled_pose(&self) -> &[Transform] {
         &self.posed

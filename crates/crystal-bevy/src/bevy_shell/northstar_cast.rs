@@ -178,6 +178,7 @@ mod tests {
         assert!(!super::show_portrait(&frame, &status));
         frame.trainers[1] = Some(VisualBattleTrainer {
             source_id: "mn_elite_fern".into(),
+            release_progress: None,
             visible: true,
         });
         status.modeled_trainers.push("chris".into());

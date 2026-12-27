@@ -126,6 +126,7 @@ pub(crate) struct TrainerPose {
     steps: [Vec2; 2],
     variation: f32,
     battle: Option<VisualBattleSide>,
+    throw_progress: Option<f32>,
     speech: SpeechMotion,
 }
 
@@ -314,6 +315,7 @@ impl TrainerMotion {
             steps: self.steps,
             variation,
             battle: None,
+            throw_progress: None,
             speech: self.speech,
         }
     }
@@ -336,6 +338,32 @@ impl TrainerPose {
             battle: Some(side),
             ..Default::default()
         }
+    }
+
+    /// The native exit fraction, not the renderer's elapsed visibility clock.
+    pub(crate) fn throwing(progress: f32) -> Self {
+        Self { battle: Some(VisualBattleSide::Player), throw_progress: Some(progress.clamp(0., 1.)), ..Default::default() }
+    }
+
+    /// World-relative arm and forearm directions for the native throwing hand.
+    /// Keep the elbow lifted through the overhand arc; the regular idle signal
+    /// is a low pointing pose and cannot express a real throw by itself.
+    pub(crate) fn throwing_arm(self, side: usize) -> Option<[Vec3; 2]> {
+        let p = self.throw_progress?;
+        if side != 1 { return None; }
+        let rest = [Vec3::new(-0.16,-1.,0.1), Vec3::new(-0.06,-1.,0.24)];
+        let wind = [Vec3::new(-0.56,0.12,-0.62), Vec3::new(-0.08,0.86,-0.28)];
+        let release = [Vec3::new(-0.23,0.22,0.96), Vec3::new(-0.04,0.16,1.)];
+        let follow = [Vec3::new(-0.18,-0.51,0.91), Vec3::new(0.12,-0.39,0.88)];
+        let (a,b,t) = if p < 0.35 { (rest,wind,p/0.35) }
+            else if p < THROW_RELEASE { (wind,release,(p-0.35)/(THROW_RELEASE-0.35)) }
+            else if p < 0.79 { (release,follow,(p-THROW_RELEASE)/(0.79-THROW_RELEASE)) }
+            else { (follow,rest,(p-0.79)/0.21) };
+        Some(std::array::from_fn(|i| a[i].lerp(b[i],ease(t)).normalize_or_zero()))
+    }
+
+    pub(crate) fn throw_grip(self) -> f32 {
+        self.throw_progress.map_or(0., |p| 1. - ease((p - 0.48) / 0.14))
     }
 
     pub(crate) fn is_opponent(self) -> bool {
@@ -371,6 +399,9 @@ impl TrainerPose {
     /// Transfer weight between hips. Alternate quiet glances with a longer
     /// observation, leaving the hands free for any authored town activity.
     pub(crate) fn gesture(self, seconds: f32, period: f32, phase: f32, glance: f32) -> Gesture {
+        if let Some(progress) = self.throw_progress {
+            return throw_gesture(progress);
+        }
         if let Some(side) = self.battle {
             return battle_gesture(side, seconds, period, phase);
         }
@@ -462,6 +493,31 @@ fn observe(gesture: &mut Gesture, t: f32, side: f32, weight: f32, adjusting: boo
 /// A single command on entering the arena. Draw the hand in first, rotate
 /// through the chest, then lead with the forearm and settle into a ready pose.
 /// The head counters the shoulder turn to keep looking at the opponent.
+/// A planted, overhand release with weight gathered before the elbow drives
+/// forward, the wrist opens, and the other arm counterbalances. Exactly one
+/// native exit supplies the 0..1 interval (never an extra animation timer).
+pub(crate) const THROW_RELEASE: f32 = 0.60;
+
+fn throw_gesture(progress: f32) -> Gesture {
+    let p = progress.clamp(0., 1.);
+    let pulse = |a: f32, b: f32, c: f32| ease((p-a)/(b-a)) * ease((c-p)/(c-b));
+    let gather = pulse(0., 0.26, 0.57);
+    let wind = pulse(0.06, 0.36, THROW_RELEASE);
+    let drive = pulse(0.34, THROW_RELEASE, 0.88);
+    let follow = pulse(THROW_RELEASE, 0.76, 1.);
+    let guard = pulse(0.08, 0.40, 0.93);
+    let shoulder = 0.25 * wind - 0.31 * drive - 0.09 * follow;
+    Gesture {
+        shift: -0.033 * gather + 0.026 * drive + 0.012 * follow,
+        dip: 0.035 * gather + 0.012 * follow,
+        look: -shoulder * 0.94,
+        nod: 0.045 * gather - 0.065 * drive + 0.04 * follow,
+        shoulder,
+        reach: [0.18 * guard, 0.20 + 0.64 * wind + 0.49 * follow],
+        signal: [0.28 * guard, 0.32 * wind + 0.96 * drive],
+    }
+}
+
 fn battle_gesture(side: VisualBattleSide, seconds: f32, period: f32, phase: f32) -> Gesture {
     let player = side == VisualBattleSide::Player;
     let sign = if player { -1. } else { 1. };
@@ -1018,4 +1074,42 @@ fn speech_accents_only_while_printing_and_settle_after_close() {
     for _ in 0..90 { motion.advance(false, false, 1./60.); }
     assert_eq!(motion.focus, 0.);
     assert_eq!(motion.emphasis, 0.);
+}
+
+
+#[cfg(test)]
+#[test]
+fn native_throw_clock_has_anticipation_release_and_recovery() {
+    let start = throw_gesture(0.);
+    let wind = throw_gesture(0.35);
+    let release = throw_gesture(THROW_RELEASE);
+    let finish = throw_gesture(1.);
+    assert!(wind.dip > 0.02 && wind.shoulder > 0.12);
+    assert!(release.signal[1] > 0.95 && release.shoulder < -0.25);
+    assert!(release.signal[0] < 0.28);
+    assert_eq!(finish.signal, start.signal);
+    assert_eq!(finish.dip, 0.);
+    for frame in 1..=26 {
+        let before = throw_gesture((frame-1) as f32/26.);
+        let next = throw_gesture(frame as f32/26.);
+        assert!((next.signal[1] - before.signal[1]).abs() < 0.30);
+    }
+}
+
+
+#[cfg(test)]
+#[test]
+fn overhand_release_rotates_the_real_upper_and_forearm_together() {
+    let wind = TrainerPose::throwing(0.35).throwing_arm(1).unwrap();
+    let launch = TrainerPose::throwing(THROW_RELEASE).throwing_arm(1).unwrap();
+    assert!(wind[0].z < -0.5 && wind[1].y > 0.8);
+    assert!(launch[0].z > 0.9 && launch[1].z > 0.9);
+    assert!(TrainerPose::throwing(0.35).throwing_arm(0).is_none());
+    assert!(TrainerPose::throwing(0.35).throw_grip() > 0.99);
+    assert!(TrainerPose::throwing(0.79).throw_grip() < 0.01);
+    for i in 0..=26 {
+        for arm in TrainerPose::throwing(i as f32/26.).throwing_arm(1).unwrap() {
+            assert!(arm.is_finite() && (arm.length()-1.).abs()<1e-5);
+        }
+    }
 }

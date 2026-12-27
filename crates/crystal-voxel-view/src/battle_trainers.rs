@@ -74,7 +74,10 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     let look = crate::npc_appearance::look(kind);
     // Reserve the outstretched arm in the camera envelope, keeping the
     // trainer's support and the shared opponent contact point unchanged.
-    let radius = if BattlePortrait::for_kind(kind).is_some() {
+    let thrower = source == "chris" || source == "kris" || source.starts_with("mn_player");
+    let radius = if thrower {
+        (0.55 * look.width.max(1.) * look.height).max(0.45)
+    } else if BattlePortrait::for_kind(kind).is_some() {
         (0.46 * look.width.max(1.) * look.height).max(0.45)
     } else {
         0.45
@@ -86,7 +89,7 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
     );
     let max = Vec3::new(
         radius / body.scale.x,
-        body.support_y + look.height * WORLD_UNITS_PER_METER / body.scale.y,
+        body.support_y + look.height * (if thrower { 1.13 } else { 1. }) * WORLD_UNITS_PER_METER / body.scale.y,
         radius / body.scale.z,
     );
     let (old_min, old_max) = body.visual_bounds.unwrap_or((body.min, body.max));
@@ -104,11 +107,15 @@ struct Instance {
     player_style: Option<PlayerStyle>,
     person: Person,
     visible_seconds: f32,
+    release_ball: Option<Entity>,
+    ball_launch: Option<Vec3>,
 }
 #[derive(Resource, Default)]
 pub(super) struct BattleTrainers {
     instances: [Option<Instance>; 2],
     pub ready: bool,
+    release_mesh: Option<Handle<Mesh>>,
+    release_material: Option<Handle<StandardMaterial>>,
 }
 
 /// Reduced motion freezes a signature stance at the start of the command.
@@ -185,6 +192,16 @@ pub(super) fn sync(
     mut transforms: Query<&mut Transform, With<ModeledActor>>,
 ) {
     let reduced = reduced.is_some_and(|r| r.0);
+    if !reduced && frame.active && frame.trainers[0].as_ref().is_some_and(|t| t.release_progress.is_some()) {
+        if state.release_mesh.is_none() {
+            state.release_mesh = Some(meshes.add(super::capture_ball_mesh().into_mesh()));
+            state.release_material = Some(materials.add(StandardMaterial {
+                base_color: Color::WHITE, perceptual_roughness: 0.36, metallic: 0.12, ..default()
+            }));
+        }
+    }
+    let release_mesh = state.release_mesh.clone();
+    let release_material = state.release_material.clone();
     for side in [VisualBattleSide::Player, VisualBattleSide::Enemy] {
         let index = side.index();
         let trainer = frame.trainers[index].as_ref().filter(|_| frame.active);
@@ -205,6 +222,7 @@ pub(super) fn sync(
                 .take()
                 .expect("existing battle trainer");
             commands.entity(old.root).despawn();
+            if let Some(ball) = old.release_ball { commands.entity(ball).despawn(); }
         }
         let Some(kind) = kind else {
             continue;
@@ -247,13 +265,40 @@ pub(super) fn sync(
                 instance.visible_seconds = 0.;
             }
             if visible {
-                instance.person.trainer_pose = command(kind, side, reduced);
+                let release = trainer.and_then(|t| t.release_progress).filter(|_| !reduced && status.active);
+                instance.person.trainer_pose = release.map(TrainerPose::throwing).or_else(|| command(kind, side, reduced));
                 let seconds = if reduced {
                     0.
                 } else {
                     instance.visible_seconds
                 };
                 instance.person.update(0., 0., seconds, &mut transforms);
+                if let (Some(p), Some(mesh), Some(material), Some(palm)) =
+                    (release, release_mesh.as_ref(), release_material.as_ref(), instance.person.palm_center(1)) {
+                    let hand = pose.transform_point(palm);
+                    let position = if p < crate::new_bark_actors::trainer_motion::THROW_RELEASE {
+                        instance.ball_launch = None;
+                        hand
+                    } else {
+                        let start = *instance.ball_launch.get_or_insert(hand);
+                        release_flight(start, origin, direction.normalize_or_zero(), p)
+                    };
+                    let radius = 0.045 * WORLD_UNITS_PER_METER;
+                    let ball_pose = Transform::from_translation(position)
+                        .with_rotation(Quat::from_rotation_x(p * std::f32::consts::TAU * 1.4))
+                        .with_scale(Vec3::splat(radius / 0.19));
+                    let entity = *instance.release_ball.get_or_insert_with(|| commands.spawn((
+                        Mesh3d(mesh.clone()), MeshMaterial3d(material.clone()),
+                        bevy::camera::visibility::RenderLayers::layer(super::BATTLE_LAYER), Visibility::Hidden,
+                    )).id());
+                    commands.entity(entity).insert((ball_pose, if p < 0.97 { Visibility::Inherited } else { Visibility::Hidden }));
+                } else {
+                    instance.ball_launch = None;
+                    if let Some(ball) = instance.release_ball { commands.entity(ball).insert(Visibility::Hidden); }
+                }
+            } else {
+                instance.ball_launch = None;
+                if let Some(ball) = instance.release_ball { commands.entity(ball).insert(Visibility::Hidden); }
             }
         } else if let Some(people) = people.as_deref_mut() {
             let root = commands.spawn((pose, visibility, ModeledActor)).id();
@@ -280,14 +325,38 @@ pub(super) fn sync(
                 player_style,
                 person,
                 visible_seconds: 0.,
+                release_ball: None,
+                ball_launch: None,
             });
         }
     }
 }
 
+// A short post-release arc meets the existing controller-owned send-out
+// contact. The native poof begins immediately after the last trainer frame.
+fn release_flight(start: Vec3, origin: Vec3, forward: Vec3, progress: f32) -> Vec3 {
+    let release = crate::new_bark_actors::trainer_motion::THROW_RELEASE;
+    let t = ((progress - release) / (1. - release)).clamp(0., 1.);
+    let target = origin + Vec3::Y * 0.32 * WORLD_UNITS_PER_METER;
+    let arch = 4. * t * (1. - t);
+    start.lerp(target, t) + (forward * 0.22 + Vec3::Y * 0.26) * WORLD_UNITS_PER_METER * arch
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn release_arc_is_anchored_to_native_hand_and_sendout_contact() {
+        let start = Vec3::new(0.3, 1.2, 0.25);
+        let origin = Vec3::ZERO;
+        let release = crate::new_bark_actors::trainer_motion::THROW_RELEASE;
+        assert_eq!(release_flight(start, origin, Vec3::Z, release), start);
+        let target = Vec3::Y * 0.32 * WORLD_UNITS_PER_METER;
+        assert!(release_flight(start, origin, Vec3::Z, 1.).distance(target) < 1e-6);
+        let middle = release_flight(start, origin, Vec3::Z, (release+1.)*0.5);
+        assert!(middle.y > (start.y+target.y)*0.5 && middle.z > start.z*0.5);
+    }
+
 
     #[test]
     fn a_motionless_challenge_preserves_only_the_regional_opponent_stance() {
@@ -370,6 +439,7 @@ mod tests {
             frame.battlers[0] = None;
             frame.trainers[0] = Some(VisualBattleTrainer {
                 source_id: "kris".into(),
+                release_progress: None,
                 visible: true,
             });
         }
@@ -452,6 +522,7 @@ mod tests {
         app.world_mut().resource_mut::<VisualBattleFrame>().trainers[0] =
             Some(VisualBattleTrainer {
                 source_id: "chris".into(),
+                release_progress: None,
                 visible: false,
             });
         app.update();

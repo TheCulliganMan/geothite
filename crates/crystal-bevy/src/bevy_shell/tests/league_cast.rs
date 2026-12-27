@@ -943,6 +943,7 @@ fn northstar_cast_native_welcome_and_battle_use_color_in_3d_and_classic() -> Res
     let mut frame = VisualBattleFrame::default();
     frame.trainers[1] = Some(VisualBattleTrainer {
         source_id: "mn_elite_fern".into(),
+        release_progress: None,
         visible: true,
     });
     spawn_battle_trainer_marker_columns(

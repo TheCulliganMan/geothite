@@ -332,6 +332,14 @@ impl HumanIdle {
                 aim(rig, pose, lower, wrist, forearm);
                 continue;
             }
+            if let Some([arm, forearm]) = trainer.and_then(|p| p.throwing_arm(side)) {
+                aim(rig, pose, upper, lower, arm);
+                aim(rig, pose, lower, wrist, forearm);
+                let grip = trainer.map_or(0., TrainerPose::throw_grip);
+                rotate_world(rig, pose, wrist, Quat::from_rotation_x(0.24 * (1. - grip))
+                    * Quat::from_rotation_z(-0.18 * grip));
+                continue;
+            }
             let sign = if side == 0 { 1. } else { -1. };
             let drift = release * (0.012 + side as f32 * 0.002) + shift * 0.008;
             let reach = gesture.reach[side];
@@ -374,6 +382,10 @@ impl HumanIdle {
         }
         gait.plant_idle(rig, &feet, pose);
         self.hands.sample(0., breath, pose);
+        if let Some(trainer) = trainer {
+            let grip = trainer.throw_grip();
+            if grip > 0. { self.hands.sample_hand(grip, breath, Some(1), pose); }
+        }
     }
 }
 

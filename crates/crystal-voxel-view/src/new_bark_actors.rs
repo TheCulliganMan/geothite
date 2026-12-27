@@ -3236,6 +3236,7 @@ mod tests {
             trainers: [
                 Some(crystal_render_api::VisualBattleTrainer {
                     source_id: "falkner".into(),
+                    release_progress: None,
                     visible: false,
                 }),
                 None,

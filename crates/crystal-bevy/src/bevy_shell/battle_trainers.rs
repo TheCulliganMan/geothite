@@ -17,6 +17,9 @@ fn immersive_battle_trainers(
             &shell.runtime,
             player_source,
         )),
+        release_progress: shell.visible_trainer_exit_animation.as_ref()
+            .filter(|exit| exit.side == crate::core::battle::turn::BattleSide::Player && exit.send_out_after)
+            .map(|exit| f32::from(exit.frame) / f32::from(exit.total_frames().saturating_sub(1).max(1))),
         visible: shell.visible_battle_sliding_intro.is_some()
             || shell.battle_entry_messages_remaining > 0
             || battle.battle_type == "BATTLETYPE_TUTORIAL"
@@ -34,6 +37,7 @@ fn immersive_battle_trainers(
             let portrait = battle_trainer_portrait(battle, trainer_class);
             Some(crystal_render_api::VisualBattleTrainer {
                 source_id: Arc::from(northstar_models::opponent(trainer_id, &portrait)),
+                release_progress: None,
                 visible: shell.visible_battle_sliding_intro.is_some()
                     || shell.battle_entry_messages_remaining >= 3
                     || visible_trainer_result_frame(shell).is_some()
