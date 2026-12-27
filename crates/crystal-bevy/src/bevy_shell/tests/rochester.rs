@@ -721,6 +721,36 @@ fn r01_earned_blocked_checkpoint_replans_around_directional_collision() {
             .is_event_flag_set("EVENT_MN_N2_TAMARACK_DEBRIEF")
             .expect("actual report receipt")
     );
+    {
+        use crystal_core::world::collision::sample_collision;
+        use crystal_core::world::movement::{StepOptions, attempt_step_with_occupied_tiles};
+        let world = c.shell.shell.session().overworld();
+        let mut probe = world.player.clone();
+        let occupied = world
+            .occupied_tiles_checked()
+            .expect("actual loaded occupancy");
+        let left = probe.tile.moved(Direction::Left);
+        let source = sample_collision(&world.map, &world.tileset, probe.tile).map(|s| s.permission);
+        let target = sample_collision(&world.map, &world.tileset, left).map(|s| s.permission);
+        let native = attempt_step_with_occupied_tiles(
+            &mut probe,
+            Direction::Left,
+            &world.map,
+            &world.tileset,
+            StepOptions {
+                force_step_after_turn: true,
+                ..StepOptions::default()
+            },
+            &occupied,
+        );
+        eprintln!(
+            "R01 actual failed-edge checkpoint: source {source:?}, left target {target:?}, native read-only outcome {native:?}, occupied {:?}",
+            occupied
+                .iter()
+                .filter(|entry| entry.tile == left)
+                .collect::<Vec<_>>()
+        );
+    }
     let first = r01_next_input(&c, TilePosition::new(33, 14), &HashSet::new());
     eprintln!(
         "R01 saved route first native plan from {:?}: {first:?}",
