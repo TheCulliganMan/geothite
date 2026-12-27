@@ -479,6 +479,100 @@ fn rail(mesh: &mut SurfaceMeshData, a: Vec3, b: Vec3, u: f32, snow: bool) {
     }
 }
 
+// The native R2 crossing's original rail/board/rail source courses.
+// Every cell must agree with the authored 2D painter before we replace it.
+fn crossing_source(x: i32, y: i32, s: &VisualTileSource) -> bool {
+    if !matches!(s.tileset_id.as_ref(), "mn_prairie_kanto" | "kanto") || !(56..=71).contains(&x) {
+        return false;
+    }
+    let col = (x - 56) as u16;
+    let expected = match y {
+        44 => (0x51, 0x2a + col % 2),
+        45 => (0x51, 0x3a + col % 2),
+        46..=47 => (0x51, 0x2c),
+        48..=51 => (0x31, 0x39),
+        52..=53 => (0x77, 0x39),
+        54 => (0x77, 0x0e),
+        55 => (0x77, 0x55),
+        _ => return false,
+    };
+    (s.metatile_id, s.tile_index) == expected
+        && s.subtile_column == x.rem_euclid(4) as u8
+        && s.subtile_row == y.rem_euclid(4) as u8
+}
+fn timber_crossing(
+    mesh: &mut SurfaceMeshData,
+    west: f32,
+    north: f32,
+    base: f32,
+    u: f32,
+    snow: bool,
+) {
+    let plank = if snow {
+        [0.77, 0.85, 0.89, 1.]
+    } else {
+        [0.60, 0.35, 0.15, 1.]
+    };
+    let edge = [0.35, 0.17, 0.07, 1.];
+    // Each north/south board has the same native walk support. The gaps
+    // are seams on a dark structural backing, not new collision holes.
+    boxy(
+        mesh,
+        [
+            west,
+            west + 16. * u,
+            base - 0.15 * u,
+            base - 0.025 * u,
+            north + 2. * u,
+            north + 10. * u,
+        ],
+        edge,
+    );
+    for i in 0..16 {
+        let x = west + i as f32 * u;
+        boxy(
+            mesh,
+            [
+                x + 0.022 * u,
+                x + 0.978 * u,
+                base - 0.10 * u,
+                base,
+                north + 2. * u,
+                north + 10. * u,
+            ],
+            tint(plank, 0.94 + 0.035 * (i % 4) as f32),
+        );
+    }
+    for z in [north + 1.3 * u, north + 10.7 * u] {
+        let a = Vec3::new(west + 0.11 * u, base, z);
+        let b = Vec3::new(west + 15.89 * u, base, z);
+        rail(mesh, a, b, u * 1.12, snow);
+        for j in 0..7 {
+            let x = west + (0.2 + j as f32 * 2.2) * u;
+            let p = Vec3::new(x, base + 0.20 * u, z);
+            let q = p + Vec3::new(1.7 * u, 0.67 * u, 0.);
+            curved_tube(mesh, &[p, q], 0.065 * u, 0.065 * u, edge);
+        }
+    }
+    // Discrete pilings below the span preserve the visible open drain.
+    for x in [west + 4. * u, west + 12. * u] {
+        for z in [north + 2.35 * u, north + 9.65 * u] {
+            boxy(
+                mesh,
+                [
+                    x - 0.20 * u,
+                    x + 0.20 * u,
+                    base - 0.65 * u,
+                    base - 0.05 * u,
+                    z - 0.22 * u,
+                    z + 0.22 * u,
+                ],
+                edge,
+            );
+        }
+    }
+}
+
 /// Append before generic trees. The original plot identities and full
 /// native footprint must still match; no inference from palette/collision.
 pub(super) fn append(
@@ -541,6 +635,39 @@ pub(super) fn append(
         );
         claimed[i] = true;
         mesh.authored_cells[i] = Some("northstar/prairie-furrow");
+    }
+    let bridge_start = IVec2::new(56, 44);
+    if let Some(&origin) = farm.get(&bridge_start) {
+        let complete = (0..192)
+            .map(|j| bridge_start + IVec2::new(j % 16, j / 16))
+            .map(|p| {
+                farm.get(&p).copied().filter(|&i| {
+                    free(i, claimed)
+                        && mesh.authored_cells[i].is_none()
+                        && crossing_source(p.x, p.y, &cells[i].source)
+                })
+            })
+            .collect::<Option<Vec<_>>>();
+        if let Some(plot) = complete {
+            let base = mesh.footing_heights[plot[2 * 16]];
+            if (2..10).all(|row| {
+                (0..16).all(|col| (mesh.footing_heights[plot[row * 16 + col]] - base).abs() < 0.001)
+            }) {
+                let (w, _, n, _) = g.bounds(origin % g.width, origin / g.width);
+                timber_crossing(
+                    &mut mesh.solid,
+                    w,
+                    n,
+                    base,
+                    g.tile_width.min(g.tile_height),
+                    snow(frame, FARM, bridge_start),
+                );
+                for i in plot {
+                    claimed[i] = true;
+                    mesh.authored_cells[i] = Some("northstar/prairie-timber-crossing");
+                }
+            }
+        }
     }
     let full = |p: IVec2| {
         p!=IVec2::new(24,56) // native old oak at (block 6,14)
@@ -699,6 +826,29 @@ mod tests {
             "actual volumetric cherry above lower pond"
         );
         assert!(mesh.footing_heights.iter().all(|h| *h == 0.));
+    }
+
+    #[test]
+    fn timber_crossing_keeps_walk_surface_and_native_rail_signatures() {
+        let mut source = VisualTileSource {
+            tileset_id: "kanto".into(),
+            metatile_id: 0x51,
+            tile_index: 0x2a,
+            subtile_column: 0,
+            subtile_row: 0,
+        };
+        assert!(crossing_source(56, 44, &source));
+        source.tile_index = 0x2b;
+        assert!(!crossing_source(56, 44, &source));
+        let mut m = SurfaceMeshData::default();
+        timber_crossing(&mut m, 0., 0., 0., 8., false);
+        assert!(
+            m.positions
+                .iter()
+                .any(|p| p[1] == 0. && p[2] >= 16. && p[2] <= 80.)
+        );
+        assert!(m.positions.iter().all(|p| p.iter().all(|v| v.is_finite())));
+        assert!(m.positions.iter().any(|p| p[1] < 0.));
     }
 
     #[test]
