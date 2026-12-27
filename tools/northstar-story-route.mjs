@@ -24,6 +24,17 @@ const notes = {
   20: 'Travel west to Rainy River first. Only the border circuit checks for a qualifying eastbound arrival.',
 };
 
+const cinematicNotes = {
+  1:'Meet Josie and visit Nelson. After Ivy receives the parcel in Rochester, return to Tamarack in Winona before Varel’s challenge.',
+  2:'A worker warns about stolen pumps. Torven at Mankato Gym explains the convoy blocking the north road.',
+  3:'Win the Mankato badge, watch ICE leave, challenge the trailing grunt and meet Jo on arrival in Minneapolis.',
+  4:'After rescuing Ellis and reuniting him with Jo, challenge Avrin and follow Mina’s lead to Union Depot.',
+  9:'A railway keeper warns you about the drill. See Nell in the survey cave, rescue Finn, then return the meter to Grand Rapids.',
+  10:'The depot reads the meter; the east road opens. Board the North Bell cargo ship, defeat the guard and deliver the manifest to the harbor workshop.',
+  11:'After Pine and the Duluth signal, hear Gale’s fake-warning report. Return to St. Paul, stop the broadcast, then come back to Grand Marais.',
+  12:'Follow Gale to Cedar Tackle. Confront Hale; the assistant reveals the stairs and workers explain each floor’s controls.',
+  14:'Mina sends you to the keeper at Lake Itasca. Hear the actual eyewitness statement and return for her signature before Orlis.',
+};
 function routeOrder(number, view) {
   const i = legs.findIndex(leg => leg.includes(view));
   if (i < 0) return detours[number];
@@ -118,10 +129,10 @@ export function storyRoute(world, spatial, practice) {
       const through = spatial.exits.get('MnItascaGatehouse');
       assert.ok(through.some(e=>e.toMap===to && !e.dynamic));
       assert.ok(through.some(e=>e.toMap===view && !e.dynamic));
-      return {number, view, maps, chapter, category, from, to, via:gate, exits:[...exits].sort(), gates, note:notes[number]};
+      return {number, view, maps, chapter, category, from, to, via:gate, exits:[...exits].sort(), gates, note:cinematic?(cinematicNotes[number]??notes[number]):notes[number]};
     }
     for (const end of [from, to]) assert.ok(exits.has(end), 'No exit from ' + view + ' to ' + end);
-    return {number, view, maps, chapter, category, from, to, exits:[...exits].sort(), gates, note:notes[number]};
+    return {number, view, maps, chapter, category, from, to, exits:[...exits].sort(), gates, note:cinematic?(cinematicNotes[number]??notes[number]):notes[number]};
   });
 
   const stages = [];

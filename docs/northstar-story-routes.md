@@ -41,7 +41,7 @@ Ordinary roads stay open. Three first Gym challenges and two eastbound crossings
 
 ## Runtime checks
 
-Names below omit `EVENT_MN_`. The Guide’s `/guide/v1/progression.json` lists the full names, scripts and alternatives. Follow a stage’s `evidence` URL and find its ID for exact script offsets. The `witness` link traces one route through eight badges and the League. Its `eastFirst` steps show how to raise the fish ladder before turning the wheel. Its `skipped` list identifies activities left out of the journey. The model tracks room connections, separate depot wings and named checks. It assumes successful interactions and battles.
+Names below omit `EVENT_MN_`. The Guide’s `/guide/v1/progression.json` lists an ordered itinerary and local flags. In V2, follow each stage�s details URL for full scripts, alternative guards, and native entry evidence. Follow a stage’s `evidence` URL and find its ID for exact script offsets. The `witness` link traces one route through eight badges and the League. Its `eastFirst` steps show how to raise the fish ladder before turning the wheel. Its `skipped` list identifies activities left out of the journey. The model tracks room connections, separate depot wings and named checks. It assumes successful interactions and battles.
 
 | Local check | First journey | Earlier progress honored |
 | --- | --- | --- |
