@@ -437,12 +437,7 @@ pub(super) fn delivery(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShell
     super::rochester::trail(&mut c, &r, (0, 24));
     travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
     indoor_walk(&mut c, &r, (15, 8));
-    travel(
-        &mut c,
-        GameButton::Up,
-        "MnRochesterPokecenter1F",
-        super::rochester_earned::clinic_arrival(&r),
-    );
+    super::winona::enter_room(&mut c, GameButton::Up, "MnRochesterPokecenter1F");
     if r.data()
         .story_event_script_constants
         .global

@@ -1028,7 +1028,13 @@ pub(super) fn heal_party(c: &mut VisibleShellController, r: &CrystalRuntime) {
                 .any(|row| row["command"] == "special" && row["args"][0] == "HealParty")
         })
     });
-    let counter = if direct_regional_heal { (7, 5) } else { (3, 3) };
+    // Service implementation and room footprint are independent: compact
+    // regional clinics may use direct healing at their original counter.
+    let counter = if map.attributes.width >= 8 {
+        (7, 5)
+    } else {
+        (3, 3)
+    };
     for _ in 0..8 {
         indoor_walk(c, r, counter);
         // A field-poison notice can interrupt the walk to the counter.
@@ -1143,10 +1149,38 @@ pub(super) fn clinic_arrival(r: &CrystalRuntime) -> (i16, i16) {
     )
 }
 
+/// Leave through the real downward exit carpet, not the whiteout anchor.
+/// The room's indexed return supplies the actual exterior destination.
+pub(super) fn leave_service_room(c: &mut VisibleShellController, r: &CrystalRuntime, city: &str) {
+    let name = c.snapshot().expect("service room exit").overworld.map_name;
+    let room = &r.data().maps[&name];
+    let carpet = room
+        .events
+        .warps
+        .iter()
+        .find_map(|warp| {
+            let tile = (i16::try_from(warp.x).ok()?, i16::try_from(warp.y).ok()?);
+            if super::interior_life::target_name(r, &warp.target_map_constant) == city
+                && super::interior_life::collision(r, room, tile) == Some("WARP_CARPET_DOWN")
+            {
+                Some((warp, tile))
+            } else {
+                None
+            }
+        })
+        .expect("actual downward service exit");
+    let return_warp = &r.data().maps[city].events.warps
+        [usize::try_from(carpet.0.target_warp_id - 1).expect("indexed city return")];
+    let outside = (
+        i16::try_from(return_warp.x).expect("return x"),
+        i16::try_from(return_warp.y).expect("return y"),
+    );
+    indoor_walk(c, r, (carpet.1.0, carpet.1.1 - 1));
+    travel(c, GameButton::Down, city, outside);
+}
+
 pub(super) fn clinic_exit(c: &mut VisibleShellController, r: &CrystalRuntime) {
-    let (x, y) = clinic_arrival(r);
-    indoor_walk(c, r, (x, y + 1));
-    travel(c, GameButton::Down, "MnRochester", (15, 8));
+    leave_service_room(c, r, "MnRochester");
 }
 
 pub(super) fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime, quantity: u16) {
@@ -1168,18 +1202,12 @@ pub(super) fn mart_arrival(r: &CrystalRuntime, map: &str) -> (i16, i16) {
 
 pub(super) fn buy(c: &mut VisibleShellController, r: &CrystalRuntime, id: &str, quantity: u16) {
     indoor_walk(c, r, (29, 10));
-    travel(
-        c,
-        GameButton::Up,
-        "MnRochesterMart",
-        mart_arrival(r, "MnRochesterMart"),
-    );
+    super::winona::enter_room(c, GameButton::Up, "MnRochesterMart");
     indoor_walk(c, r, (3, 3));
     press(c, GameButton::Left);
     press(c, GameButton::A);
     checkout(c, r, id, quantity);
-    indoor_walk(c, r, (6, 6));
-    travel(c, GameButton::Down, "MnRochester", (29, 10));
+    leave_service_room(c, r, "MnRochester");
 }
 
 pub(super) fn checkout(
@@ -1289,12 +1317,7 @@ pub(super) fn checkout(
 
 fn recruit(c: &mut VisibleShellController, r: &CrystalRuntime, root: &crystal_assets::AssetRoot) {
     indoor_walk(c, r, (15, 8));
-    travel(
-        c,
-        GameButton::Up,
-        "MnRochesterPokecenter1F",
-        clinic_arrival(r),
-    );
+    super::winona::enter_room(c, GameButton::Up, "MnRochesterPokecenter1F");
     heal(c, r);
     clinic_exit(c, r);
     indoor_walk(c, r, (38, 18));
@@ -1368,12 +1391,7 @@ fn train_for_care(
         if c.snapshot().expect("training recovery").overworld.map_name != "MnRochesterPokecenter1F"
         {
             indoor_walk(c, r, (15, 8));
-            travel(
-                c,
-                GameButton::Up,
-                "MnRochesterPokecenter1F",
-                clinic_arrival(r),
-            );
+            super::winona::enter_room(c, GameButton::Up, "MnRochesterPokecenter1F");
         }
         heal(c, r);
         clinic_exit(c, r);
@@ -1526,12 +1544,7 @@ pub(super) fn care_badge() -> (
                     != "MnRochesterPokecenter1F"
                 {
                     indoor_walk(&mut c, &r, (15, 8));
-                    travel(
-                        &mut c,
-                        GameButton::Up,
-                        "MnRochesterPokecenter1F",
-                        clinic_arrival(&r),
-                    );
+                    super::winona::enter_room(&mut c, GameButton::Up, "MnRochesterPokecenter1F");
                 }
                 heal(&mut c, &r);
                 let (tile, facing) = if clinic_arrival(&r) == (10, 13) {
@@ -1581,12 +1594,7 @@ pub(super) fn care_badge() -> (
                 != "MnRochesterPokecenter1F"
             {
                 indoor_walk(&mut c, &r, (15, 8));
-                travel(
-                    &mut c,
-                    GameButton::Up,
-                    "MnRochesterPokecenter1F",
-                    clinic_arrival(&r),
-                );
+                super::winona::enter_room(&mut c, GameButton::Up, "MnRochesterPokecenter1F");
             }
             heal(&mut c, &r);
             clinic_exit(&mut c, &r);

@@ -64,10 +64,10 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
 }
 
 pub(in crate::bevy_shell::tests) fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
-    let (door, arrival) = city_port(r, "MnMinneapolis", "MnMinneapolisPokecenter1F");
+    let (door, _) = city_port(r, "MnMinneapolis", "MnMinneapolisPokecenter1F");
     if c.snapshot().expect("city care").overworld.map_name == "MnMinneapolis" {
         indoor_walk(c, r, door);
-        travel(c, GameButton::Up, "MnMinneapolisPokecenter1F", arrival);
+        super::super::winona::enter_room(c, GameButton::Up, "MnMinneapolisPokecenter1F");
     }
     super::super::rochester_earned::heal_party(c, r);
     assert!(
@@ -94,8 +94,7 @@ pub(in crate::bevy_shell::tests) fn care(c: &mut VisibleShellController, r: &Cry
             .as_deref(),
         Some("MN_MINNEAPOLIS_POKECENTER_1F")
     );
-    indoor_walk(c, r, (arrival.0, arrival.1 + 1));
-    travel(c, GameButton::Down, "MnMinneapolis", door);
+    super::super::rochester_earned::leave_service_room(c, r, "MnMinneapolis");
 }
 
 pub(super) fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -106,15 +105,14 @@ pub(super) fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
     if quantity == 0 {
         return;
     }
-    let (door, arrival) = city_port(r, "MnMinneapolis", "MnMinneapolisMart");
+    let (door, _) = city_port(r, "MnMinneapolis", "MnMinneapolisMart");
     indoor_walk(c, r, door);
-    travel(c, GameButton::Up, "MnMinneapolisMart", arrival);
+    super::super::winona::enter_room(c, GameButton::Up, "MnMinneapolisMart");
     indoor_walk(c, r, (3, 3));
     press(c, GameButton::Left);
     press(c, GameButton::A);
     checkout(c, r, "SUPER_POTION", quantity);
-    indoor_walk(c, r, (6, 6));
-    travel(c, GameButton::Down, "MnMinneapolis", door);
+    super::super::rochester_earned::leave_service_room(c, r, "MnMinneapolis");
 }
 
 fn return_to_city(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -338,7 +336,7 @@ pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         train(&mut c, &r, &root, 23);
         care(&mut c, &r);
         supplies(&mut c, &r);
-        let (door, arrival) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatchOffice");
+        let (door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatchOffice");
         indoor_walk(&mut c, &r, door);
         travel(
             &mut c,
@@ -353,7 +351,7 @@ pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     for attempt in 0..4 {
         care(&mut c, &r);
         supplies(&mut c, &r);
-        let (door, arrival) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatchOffice");
+        let (door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatchOffice");
         indoor_walk(&mut c, &r, door);
         travel(
             &mut c,
