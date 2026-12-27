@@ -15,14 +15,16 @@ impl Canopy {
     /// crown when the forest library fits its roots to the blocked square.
     pub(super) fn roots(&self, mesh: &mut SurfaceMeshData, tree: Tree, spacing: f32) {
         const SIDES: u32 = 20;
-        let winter = matches!(tree, Tree::SnowSpruce | Tree::SnowPine);
+        let winter = tree.is_winter();
         let bark = match tree {
-            Tree::Birch => Vec3::new(0.31, 0.269, 0.227),
+            Tree::Birch | Tree::WinterBirch => Vec3::new(0.31, 0.269, 0.227),
             Tree::Willow => Vec3::new(0.169, 0.111, 0.064),
             _ => Vec3::new(0.18, 0.083, 0.037),
         };
         let moss = match tree {
-            Tree::SnowSpruce | Tree::SnowPine => Vec3::new(0.78, 0.907, 1.),
+            Tree::SnowSpruce | Tree::SnowPine | Tree::WinterBirch | Tree::WinterOak => {
+                Vec3::new(0.78, 0.907, 1.)
+            }
             Tree::Spruce | Tree::WhitePine => Vec3::new(0.083, 0.27, 0.137),
             _ => Vec3::new(0.191, 0.324, 0.061),
         };
