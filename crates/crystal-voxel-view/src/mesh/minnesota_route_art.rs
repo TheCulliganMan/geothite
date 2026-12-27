@@ -903,12 +903,14 @@ pub(super) fn append(
         let (w, _, n, _) = g.bounds(i % g.width, i / g.width);
         let u = g.tile_height.min(g.tile_width);
         let winter = snow(frame, PARK, start);
+        let sculpture_start=mesh.solid.uvs.len();
         sculpture(
             &mut mesh.solid,
             Vec3::new(w + 0.3 * u, -0.08 * u, n + 3.8 * u),
             u,
             winter,
         );
+        mesh.solid.uvs[sculpture_start..].fill(super::park_basin::SCULPTURE);
         for (a, b) in [
             (
                 Vec3::new(w - 3. * u, 0., n - 1.5 * u),
