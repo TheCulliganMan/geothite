@@ -118,11 +118,12 @@ fn fly(
         c.wait_frames(16)?;
         let s = c.snapshot()?;
         if s.ui.text_window_open {
-            if s.ui
-                .text
-                .as_ref()
-                .is_some_and(|text| text.label == "MnRadioAlarmText")
-            {
+            if s.ui.text.as_ref().is_some_and(|text| {
+                matches!(
+                    text.label.as_str(),
+                    "MnRadioAlarmText" | "MnN2LateMaraisAlarmText"
+                )
+            }) {
                 assert!(alarm, "unexpected repeat alarm on {label}");
                 if !heard {
                     c.wait_frames(128)?;

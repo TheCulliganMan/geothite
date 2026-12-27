@@ -592,7 +592,17 @@ fn ice_broadcast_return_flight_nine_rooms_and_all_clear() -> Result<()> {
     mark_runtime_snapshot_dirty(&mut c.shell);
     assert!(!event(&c, ALERT));
     travel(&mut c, Down, "MnGrandMarais", (15, 9));
-    page(&mut c, "MnRadioAlarmText");
+    page(
+        &mut c,
+        if r.data().maps["MnGrandMarais"]
+            .scripts
+            .contains_key("MnN2LateMaraisAlert")
+        {
+            "MnN2LateMaraisAlarmText"
+        } else {
+            "MnRadioAlarmText"
+        },
+    );
     c = shot(c, "call")?;
     finish(&mut c);
     assert!(event(&c, ALERT));
