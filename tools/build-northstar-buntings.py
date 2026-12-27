@@ -47,8 +47,25 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 
 
 
+from mathutils import Vector
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
+def curve(species,name,joint,rows,sides,center,width,depth,colour):
+ frames=[];prev=None
+ for j in range(rows+1):
+  t=j/rows;p=Vector(center(t));d=(Vector(center(min(1,t+.001)))-Vector(center(max(0,t-.001)))).normalized()
+  if prev is None:
+   lateral=d.cross(Vector((0,0,1))).normalized()
+   if lateral.length<.5:lateral=d.cross(Vector((1,0,0))).normalized()
+  else:
+   lateral=prev.rotation_difference(d)@lateral;lateral=(lateral-d*lateral.dot(d)).normalized()
+  normal=lateral.cross(d).normalized()
+  frames.append((p,lateral.copy(),normal));prev=d
+ def sample(t,a):
+  u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
+  r=wave(t)**.48
+  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+ mesh_part(species,name,joint,rows,sides,sample,0)
 for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
  small=stage==0;spiral=stage==2;y=48 if small else 52
  # A round real snow bunting body grows a broader shoulder and
@@ -117,7 +134,21 @@ for stage,species in enumerate(('snowpip','squallfin','whitewhirl')):
     white=clamp((t-.32)*2.8)*clamp((.86-abs(u))*2.7)
     dark=clamp((.31-t)*3.2)
     return(x,yy,zz),pigment(.96*white,.95*(1-max(white,dark)),.94*dark*(1-white))
-   mesh_part(species,'broad snow feather vane',arm if small else tip,26,24,feather,0)
+   if spiral:
+    # Parallel transported feather frames keep the actual curved bank
+    # broad and manifold through the C-shaped outer bend.
+    def feather_path(t,i=i):
+     return(side*(25+26*wave(t)+(8*i+2)*t-23*t*t),
+       42+up*(8+((53-7*i) if up>0 else (30-4*i))*t+6*wave(t)),
+       -4-(14+4*i)*t)
+    def feather_colour(t,u,f):
+     white=clamp((t-.32)*2.8)*clamp((.86-abs(u))*2.7)
+     dark=clamp((.31-t)*3.2)
+     return pigment(.96*white,.95*(1-max(white,dark)),.94*dark*(1-white))
+    curve(species,'broad snow feather vane',tip,26,24,feather_path,
+      lambda t:7.7*(.80+.52*t),lambda t:4.8*(.85+.38*t),feather_colour)
+   else:
+    mesh_part(species,'broad snow feather vane',arm if small else tip,26,24,feather,0)
   # Sculpted actual bird hock and three grasping toes with thin skin;
   # feet are independently native articulated during landings.
   def hock(t,a):
