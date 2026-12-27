@@ -54,6 +54,15 @@ static MOOSE: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static BEARS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/bear-family.json"
+    ))
+    .expect("checked native bear family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -61,6 +70,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*LOONS
     } else if matches!(species, "wadebud" | "rakehorn" | "marshrack") {
         &*MOOSE
+    } else if matches!(species, "cubluff" | "talursa") {
+        &*BEARS
     } else {
         &*EVOLUTIONS
     };
@@ -134,6 +145,8 @@ mod tests {
             ("wadebud", 20),
             ("rakehorn", 21),
             ("marshrack", 21),
+            ("cubluff", 29),
+            ("talursa", 37),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
