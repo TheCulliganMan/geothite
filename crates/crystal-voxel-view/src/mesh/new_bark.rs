@@ -2047,6 +2047,14 @@ fn modern_quiet_path(source: &VisualTileSource) -> bool {
 /// The atlas sample, not an object's plot, identifies the exposed ground under
 /// a modeled tree, house, sign or flower. Unknown art stays untouched.
 pub(super) fn ground_material(source: &VisualTileSource) -> Option<GroundMaterial> {
+    // Authenticated private Minnesota banks otherwise fall through to a raw
+    // 8px atlas stretched over the 3D ground. These exact FLOOR phases have
+    // native plain ground art; never derive them from a guessed bank prefix.
+    if let Some(material) = northstar_native_ground::material(source)
+        && matches!(shape_for_source(source), CellShape::Flat | CellShape::PlaneAt { height: 0.0 })
+    {
+        return Some(material);
+    }
     if source.tileset_id.as_ref()=="mn_live_water" || crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
         return Some(GroundMaterial::Water);
     }
@@ -2854,6 +2862,15 @@ fn surface_material(
         // A complete imported pine or winter hut has a separately verified
         // snow floor. Give it the same grain as the surrounding drifts.
         let owner = authored_cells.get(world).copied().flatten();
+        // A genuine unclaimed flat source cell needs its own plain drawing,
+        // not a borrowed sampler from an unrelated feature or boundary.
+        if northstar_native_ground::material(sample).is_some()
+            && owner.is_none()
+            && (cells[world].priority
+                || northstar_native_ground::material(&cells[world].source) != Some(material))
+        {
+            return None;
+        }
         let snow_floor = material == GroundMaterial::Lawn
             && cells[world].source.tileset_id.as_ref() == "forest"
             && (owner == Some("northstar/winter-hut")
@@ -3039,6 +3056,8 @@ mod ice_rim;
 pub(super) mod ledge_finish;
 #[path = "minnesota_landscape.rs"]
 pub(super) mod minnesota_landscape;
+#[path = "northstar_native_ground.rs"]
+mod northstar_native_ground;
 #[path = "minnesota_mosaic.rs"]
 pub(super) mod minnesota_mosaic;
 #[path = "shore_blend.rs"]
@@ -3235,6 +3254,9 @@ impl<'a> GroundFinish<'a> {
             .map(|t| {
                 let map = owner(t.column as usize, t.row as usize);
                 let [x,z] = origin(t.column as usize, t.row as usize);
+                if t.priority && northstar_native_ground::material(&t.source).is_some() {
+                    return None;
+                }
                 if rochester_campus_paving(map,[x+t.column as i32,z+t.row as i32],t) {
                     Some(GroundMaterial::Pavers)
                 } else {
@@ -4448,6 +4470,11 @@ fn polish_world_surfaces_from_sources(
         }
         let material = sampled_cell(&uvs, geometry).and_then(|i| {
             let t = cells[i];
+            // Animated foreground and priority overlays remain their actual
+            // native art even if the same grayscale ground pixel is reused.
+            if t.priority && northstar_native_ground::material(&t.source).is_some() {
+                return None;
+            }
             if normal[1] > 0.999
                 && positions.iter().all(|p| p[1].abs() < 0.001)
                 && rochester_campus_paving(map,[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32],t)
@@ -9354,6 +9381,38 @@ mod tests {
         );
         non_johto.tileset_id = std::sync::Arc::from("unknown_mod");
         assert_eq!(ground_material(&non_johto), None);
+    }
+
+    #[test]
+    fn northstar_private_archive_ground_finishes_exact_cells_without_touching_props() {
+        // Exact St Paul native archive source: brick 55/$5b, lawn 0a/$2c,
+        // path 01/$23, canopy 0f/$40; priority art must stay textured.
+        let mut f = frame(5, 1, vec![
+            material_source("kanto_glacier_rail",0x55,0,0,0x5b),
+            material_source("kanto_glacier_rail",0x0a,1,0,0x2c),
+            material_source("kanto_glacier_rail",0x01,2,0,0x23),
+            material_source("kanto_glacier_rail",0x0f,0,0,0x40),
+            material_source("kanto_glacier_rail",0x0a,0,0,0x2c),
+        ]);
+        f.tiles[4].priority = true;
+        let cells = f.tiles.iter().collect::<Vec<_>>();
+        for (i, expected) in [Some(GroundMaterial::Pavers),Some(GroundMaterial::Lawn),
+            Some(GroundMaterial::Path),None,Some(GroundMaterial::Lawn)].into_iter().enumerate() {
+            assert_eq!(ground_material(&cells[i].source),expected);
+        }
+        let g=geometry(&f);
+        let mut mesh=TerrainMeshData{footing_heights:vec![0.;5],authored_cells:vec![None;5],..Default::default()};
+        for i in 0..5 {
+            let (w,e,n,s)=g.bounds(i,0);
+            append_top(&mut mesh.textured,[w,e,n,s],0.0,g.uv(i,0));
+        }
+        let before=mesh.clone();
+        polish_world_surfaces(&mut mesh,"MnStPaul",&cells,&g,[0,0]);
+        assert_eq!(mesh.textured.quad_count(),2,"canopy and priority drawing retained");
+        assert_eq!(mesh.footing_heights,before.footing_heights);
+        assert_eq!(mesh.authored_cells,before.authored_cells);
+        assert!(mesh.solid.uvs.iter().any(|uv|uv[0]>=66000. && uv[1] < -89990.));
+        assert!(mesh.solid.uvs.iter().any(|uv|uv[0]>=66000. && (-80001. ..-79990.).contains(&uv[1])));
     }
 
     #[test]
