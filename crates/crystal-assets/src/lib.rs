@@ -469,6 +469,7 @@ pub mod lakelight;
 pub mod lakecountry_lessons;
 mod northstar_species;
 mod northstar_trades;
+mod exploration_quality;
 mod runtime_script_authoring;
 mod champion_second_act;
 mod grand_arenas;
