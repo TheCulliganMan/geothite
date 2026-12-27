@@ -529,6 +529,13 @@ impl GameDataSet {
                 }
                 "MnBrainerd" => {
                     let a = "MnN2NorthRanger";
+                    text(
+                        &mut m,
+                        "MnBrainerdRangerBeforeText",
+                        &[
+                            "RANGER: I logged the lake drop. Beat Sivren first, then come back to me for SURF.",
+                        ],
+                    );
                     cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
                     cast(
                         &mut m,
@@ -882,6 +889,14 @@ impl GameDataSet {
                     }
                     text(
                         &mut m,
+                        "MnNDrillCrewReadyText",
+                        &[
+                            "FINN: This meter logged both pump starts. I kept it dry.",
+                            "I need both hands to help my crew. Here, take it.",
+                        ],
+                    );
+                    text(
+                        &mut m,
                         "MnNDrillMeterQuestText",
                         &[
                             "FINN: Thanks! Take my meter. It recorded the drill's first pulse.",
@@ -913,6 +928,14 @@ impl GameDataSet {
                 }
                 "MnGrandRapidsSurveyDepot" => {
                     let a = "MnN2NorthReader";
+                    text(
+                        &mut m,
+                        "MnGrandRapidsDepotDoneText",
+                        &[
+                            "TECH: The meter confirms the drill pulses. I kept it safe.",
+                            "Find the HARBOR WORKSHOP across the canal in DULUTH.",
+                        ],
+                    );
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
                     let lines = [
                         "TECH: Finn's meter recorded ICE's drill pulses.",
