@@ -385,6 +385,68 @@ fn followup(
     rows.splice(at..at, extra);
     Ok(())
 }
+/// The depot arrival must have exactly the same eligibility as the existing
+/// emergency staff callback. This is also a legacy-save guard: players who
+/// already reached the intake or cleared the broadcast must not be sent back
+/// to an evacuated station whose emergency actors/hatch were not installed.
+fn align_depot_arrival_with_emergency_staff(room: &mut MapModule) -> Result<bool> {
+    let Some(staff) = room.scripts.get("MnRadioStaff").and_then(Value::as_array) else {
+        return Ok(false);
+    };
+    let mut checks = Vec::new();
+    for pair in staff.chunks_exact(2) {
+        if !matches!(
+            pair[0]["command"].as_str(),
+            Some("checkflag" | "checkevent")
+        ) || !matches!(pair[1]["command"].as_str(), Some("iftrue" | "iffalse"))
+        {
+            break;
+        }
+        checks.push((
+            pair[0].clone(),
+            pair[1]["command"].as_str().unwrap_or_default().to_string(),
+        ));
+    }
+    // The actual callback's retired/eligible/outside guards must all exist,
+    // including the final CLEAR check. Never infer eligibility from a partial
+    // or unfamiliar script -- in that case the witness is not installed.
+    if checks.len() < 10 || checks.last().map(|(row, _)| row) != Some(&c("checkevent", &[CLEAR])) {
+        return Ok(false);
+    }
+    let dispatchers = room
+        .scenes
+        .scenes
+        .iter()
+        .filter_map(|scene| scene.script_name.as_deref())
+        .filter(|label| label.starts_with("MnN2LateDepotDispatch"))
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    for label in dispatchers {
+        let rows = room
+            .scripts
+            .get_mut(&label)
+            .and_then(Value::as_array_mut)
+            .with_context(|| format!("depot arrival {label}"))?;
+        let fallback = rows
+            .last()
+            .filter(|row| row["command"] == "sjump")
+            .and_then(|row| row["args"][0].as_str())
+            .context("depot arrival fallback")?
+            .to_owned();
+        let start = rows
+            .iter()
+            .position(|row| row == &c("scall", &["MnN2LateDepotScene"]))
+            .context("depot arrival main scene")?;
+        rows.splice(
+            start..start,
+            checks
+                .iter()
+                .flat_map(|(condition, branch)| [condition.clone(), c(branch, &[&fallback])]),
+        );
+    }
+    Ok(true)
+}
+
 /// An existing commuter or shore resident reacts to a real emergency, then
 /// returns to the previously authored station. The canonical arrival alone
 /// guarantees the actor can walk here without occupying the player. Other
@@ -1069,7 +1131,16 @@ impl GameDataSet {
                 room,
                 "Depot",
                 "SPRITE_POKEFAN_F",
-                &[(ALERT, true), (CLEAR, false)],
+                &[
+                    (ALERT, true),
+                    (SIGNAL, true),
+                    (CLEAR, false),
+                    (RESTORED, false),
+                    ("EVENT_MN_GYM_8_DEFEATED", false),
+                    ("EVENT_MN_INTAKE_FIRST_SEEN", false),
+                    ("EVENT_MN_REED_BOUNDARY_DEFEATED", false),
+                    ("EVENT_MN_BASIN_BACKSTAIR", false),
+                ],
                 DEPOT_INTRO,
                 &[
                     "MINA: I tried to recall the evacuations, but the studio stopped answering. TEAM ICE took over the old emergency lines below this depot.",
@@ -1078,29 +1149,31 @@ impl GameDataSet {
                     "Downstairs, find the sorting clerk. I'll keep the passengers here safe.",
                 ],
             );
-            resident_reaction(
-                data,
-                room,
-                "DepotPassengerWitness",
-                "MnN2LateDepotScene",
-                "MnN2LateDepotStage",
-                DEPOT_INTRO,
-                "MN_ST_PAUL_DEPOT_WAITING_PASSENGER",
-                (12, 20),
-                (13, 16),
-                Some("MnRadioStaff"),
-                &["RIGHT", "RIGHT", "DOWN", "DOWN", "DOWN", "DOWN"],
-                "RIGHT",
-                &[14, 15, 16, 17],
-                &[22, 23],
-                &[
-                    "PASSENGER: The lake train is packed! The radio told us to leave our homes.",
-                    "My brother stayed at the ranger station. I haven't heard from him! Officer Mina is trying to fix the radio.",
-                ],
-                &[
-                    "PASSENGER: I'll stay here with the other passengers. If you get that message on the air, maybe my brother will hear it.",
-                ],
-            )?;
+            if align_depot_arrival_with_emergency_staff(room)? {
+                resident_reaction(
+                    data,
+                    room,
+                    "DepotPassengerWitness",
+                    "MnN2LateDepotScene",
+                    "MnN2LateDepotStage",
+                    DEPOT_INTRO,
+                    "MN_ST_PAUL_DEPOT_WAITING_PASSENGER",
+                    (12, 20),
+                    (13, 16),
+                    Some("MnRadioStaff"),
+                    &["RIGHT", "RIGHT", "DOWN", "DOWN", "DOWN", "DOWN"],
+                    "RIGHT",
+                    &[14, 15, 16, 17],
+                    &[22, 23],
+                    &[
+                        "PASSENGER: The lake train is packed! The radio told us to leave our homes.",
+                        "My brother stayed at the ranger station. I haven't heard from him! Officer Mina is trying to fix the radio.",
+                    ],
+                    &[
+                        "PASSENGER: I'll stay here with the other passengers. If you get that message on the air, maybe my brother will hear it.",
+                    ],
+                )?;
+            }
             text(
                 room,
                 "MnRadioMinaText",

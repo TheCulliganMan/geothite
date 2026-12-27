@@ -228,3 +228,36 @@ fn cinematic_late_depot_native_evacuee_returns_after_mina() -> Result<()> {
     assert_witness(&c, "MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (13, 16))?;
     Ok(())
 }
+
+/// A migrated player already in the late intake may retain ALERT but should
+/// never see a stale station emergency or move a non-relocated passenger.
+#[test]
+#[ignore = "requires external native Minnesota pack"]
+fn cinematic_late_retired_depot_does_not_replay_or_move_passenger() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let mut c = interior_life::fixture(&root, &r, "MnStPaul", (8, 9));
+    for i in 0..7 {
+        c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
+    }
+    for flag in [
+        DEPOT,
+        SIGNAL,
+        "EVENT_MN_RADIO_ICE_ALERT",
+        "EVENT_MN_INTAKE_FIRST_SEEN",
+    ] {
+        c.shell
+            .shell
+            .session_mut()
+            .state_mut()
+            .flags
+            .set_event_flag(flag, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    travel(&mut c, Up, "MnStPaulUnionDepot", (15, 23));
+    finish(&mut c);
+    assert!(!event(&c, "EVENT_MN_N2_DEPOT_INTRO_SEEN"));
+    assert_witness(&c, "MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (12, 20))?;
+    assert!(event(&c, "EVENT_MN_INTAKE_FIRST_SEEN"));
+    assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
+    Ok(())
+}

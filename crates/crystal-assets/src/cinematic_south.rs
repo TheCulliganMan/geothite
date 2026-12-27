@@ -865,27 +865,31 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ],
     );
     movement(room, "MnN2SouthRush", &["RIGHT", "RIGHT", "RIGHT"]);
-    put(
-        room,
-        "MnN2SouthConvoyDeparture",
-        vec![
-            c("readvar", &["VAR_XCOORD"]),
-            c("ifnotequal", &["10", "MnN2SouthConvoySpeech"]),
-            c("readvar", &["VAR_YCOORD"]),
-            c("ifnotequal", &["12", "MnN2SouthConvoySpeech"]),
-            c("moveobject", &[CAP, "12", "12"]),
-            c("moveobject", &[CREW, "11", "13"]),
-            c("applymovement", &[CAP, "MnN2SouthRush"]),
-            c("applymovement", &[CREW, "MnN2SouthRush"]),
-            // Torven had promised to question the permit. Show him arriving
-            // at the very tile the fleeing convoy member just vacated, so the
-            // second speaker is physically present at the normal gym exit.
+    // Preserve the original canonical convoy walk. Torven's extra reaction
+    // may only use the crew's vacated tile if all four cells are native floor
+    // without unrelated actors or events, even on a newly revised town.
+    let torven_lane = (11..=14).all(|x| staging_floor(data, room, x, 13, &[]));
+    let mut departure = vec![
+        c("readvar", &["VAR_XCOORD"]),
+        c("ifnotequal", &["10", "MnN2SouthConvoySpeech"]),
+        c("readvar", &["VAR_YCOORD"]),
+        c("ifnotequal", &["12", "MnN2SouthConvoySpeech"]),
+        c("moveobject", &[CAP, "12", "12"]),
+        c("moveobject", &[CREW, "11", "13"]),
+        c("applymovement", &[CAP, "MnN2SouthRush"]),
+        c("applymovement", &[CREW, "MnN2SouthRush"]),
+    ];
+    if torven_lane {
+        // Torven had promised to question the permit. Show him arriving on
+        // the crew's vacated sidewalk, beside the player's real gym return.
+        departure.extend([
             c("moveobject", &[TORVEN, "11", "13"]),
             c("turnobject", &[TORVEN, "UP"]),
             c("showemote", &["EMOTE_SHOCK", TORVEN, "15"]),
-            c("sjump", &["MnN2SouthConvoySpeech"]),
-        ],
-    );
+        ]);
+    }
+    departure.push(c("sjump", &["MnN2SouthConvoySpeech"]));
+    put(room, "MnN2SouthConvoyDeparture", departure);
     movement(room, "MnN2SouthRushNorth", &["UP", "UP"]);
     movement(room, "MnN2SouthRushWest", &["LEFT", "LEFT", "LEFT"]);
     for (label, a, b, path) in [
