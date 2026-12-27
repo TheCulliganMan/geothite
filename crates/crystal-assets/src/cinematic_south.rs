@@ -190,6 +190,33 @@ fn coordinate(room: &mut MapModule, x: u16, y: u16, script: &str) {
     }
 }
 fn sync(data: &mut GameDataSet, original: MapModule, mut room: MapModule) -> Result<()> {
+    // Native moveobject writes map memory, not the loaded sprite. Stage each
+    // newly authored relocation by deleting the old live object struct and
+    // recreating it at the new position. Do not rewrite existing programs.
+    for (label, body) in room
+        .scripts
+        .iter_mut()
+        .filter(|(label, _)| label.starts_with("MnN2South"))
+    {
+        let Some(program) = body.as_array_mut() else {
+            continue;
+        };
+        if !program.iter().any(|r| r["command"] == "moveobject") {
+            continue;
+        }
+        let mut staged = Vec::with_capacity(program.len() + 4);
+        for row in program.iter() {
+            if row["command"] == "moveobject" {
+                let id = row["args"][0]
+                    .as_str()
+                    .with_context(|| format!("cinematic relocation {label}"))?;
+                staged.extend([c("disappear", &[id]), row.clone(), c("appear", &[id])]);
+            } else {
+                staged.push(row.clone());
+            }
+        }
+        *program = staged;
+    }
     // Update only the changed programs. Preserve the final candidate geometry,
     // generated typed-only records, NPC schedule and existing warp indices.
     let map = room.id.clone();
@@ -471,7 +498,13 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthDebrief"]),
         ],
     );
-    rows(room, "MN_W_TAMARACK")?.insert(0, c("scall", &["MnN2SouthStationEntry"]));
+    rows(room, "MN_W_TAMARACK")?.splice(
+        0..0,
+        [
+            c("scall", &["MnN2SouthStationEntry"]),
+            c("setlasttalked", &["MN_W_TAMARACK"]),
+        ],
+    );
     speaker(room, "MnN2SouthDebrief", "MN_W_TAMARACK")?;
     open_scene(data, room, "MnN2SouthStationEntry");
     Ok(())
@@ -1154,7 +1187,13 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthJoPromise"]),
         ],
     );
-    rows(room, "MN_MP_DISPATCHER_PARTNER")?.insert(0, c("scall", &["MnN2SouthJoHouseEntry"]));
+    rows(room, "MN_MP_DISPATCHER_PARTNER")?.splice(
+        0..0,
+        [
+            c("scall", &["MnN2SouthJoHouseEntry"]),
+            c("setlasttalked", &["MN_MP_DISPATCHER_PARTNER"]),
+        ],
+    );
     text(
         room,
         "MN_MP_DISPATCHER_PARTNERText",
