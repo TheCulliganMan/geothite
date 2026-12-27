@@ -749,21 +749,34 @@ fn light_fog(room: &mut MapModule) -> Result<()> {
         "MnWqnFogHorn",
         "MnWqnFogNo",
     );
-    line(
+    text(
         room,
-        "MnWqnFogNo",
+        "MnWqnFogNoText",
         &["The lens may be invisible in fog. Read the horn exhibit and try again."],
     );
-    success(
+    put(
         room,
-        "MnWqnFogHorn",
-        LIGHT_HORN,
+        "MnWqnFogNo",
+        vec![c("closetext", &[]), c("jumptext", &["MnWqnFogNoText"])],
+    );
+    text(
+        room,
+        "MnWqnFogHornText",
         &[
-            "You test the horn signal on the model. Two short blasts! The ship's card turns toward the shore.",
+            "Two short blasts echo from the model! The ship's card turns toward the shore.",
             "Remember the difference between a light and a sound signal.",
         ],
-        vec![],
     );
+    let mut horn = vec![
+        c("playsound", &["SFX_BOAT"]),
+        c("waitsfx", &[]),
+        c("pause", &["8"]),
+        c("playsound", &["SFX_BOAT"]),
+        c("waitsfx", &[]),
+    ];
+    horn.extend(say("MnWqnFogHornText"));
+    horn.extend([set(LIGHT_HORN), end()]);
+    put(room, "MnWqnFogHorn", horn);
     Ok(())
 }
 fn light_artist(room: &mut MapModule) -> Result<()> {
