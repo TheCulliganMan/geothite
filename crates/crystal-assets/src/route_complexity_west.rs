@@ -75,7 +75,7 @@ const ROUTES: &[Route] = &[
             (34, 32),
             (34, 34),
             (34, 36),
-            (34, 38),
+            // June walks west to x35 on row39; reserve her full two-way lane.
             (44, 30),
             (44, 32),
             (44, 34),
