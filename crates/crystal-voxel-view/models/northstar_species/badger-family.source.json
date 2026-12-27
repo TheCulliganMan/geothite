@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "asset_family": "badger-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "badger-family.blend",
+    "sha256": "7ce3a7309bf92aa59b1eb9013053c5ab33ad629d20e08e4bdbe4caf0def3edea"
+  },
+  "evaluated_native_mesh": {
+    "filename": "badger-family.json",
+    "sha256": "e50db6e8d70922f5fe3a97e7b17fcfbb8fdc1994fb54503bfe7ed4b7804d3962"
+  },
+  "builder": "tools/build-northstar-badgers.py",
+  "cpu_preview": "tools/render-northstar-badgers.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "settkit",
+      "id": "MN_348",
+      "dex_number": 76,
+      "height_inches": 10,
+      "normal_rgb555": [
+        32767,
+        4895,
+        22821,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/settkit/front.2bpp": "f0bb0ca0c4b849212e4bc0bda0ebff2394908d473806757993bf9c7acd10fb81",
+        "gfx/pokemon/settkit/back.2bpp": "e7deacb0e552df561535ad79660ad2b6d52af0a6236d8091df05b3af65a24312",
+        "gfx/pokemon/settkit/normal.gbcpal": "0cc47848ddd3b913ae556ac5ba01c2202aeba567d7a7bddc88645963e0132a32"
+      },
+      "parts": 23,
+      "vertices": 11824,
+      "triangles": 23556,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    },
+    {
+      "name": "braclaw",
+      "id": "MN_349",
+      "dex_number": 77,
+      "height_inches": 24,
+      "normal_rgb555": [
+        32767,
+        5631,
+        23723,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/braclaw/front.2bpp": "57c07f3d8dc066fddafbc09cb5a701a0d25715a8c0f5b4ae09f7f0a0e95840f2",
+        "gfx/pokemon/braclaw/back.2bpp": "1674791b08378d8ac64360b5896dd4af24888e6b33d316799d5aac7c94d15a10",
+        "gfx/pokemon/braclaw/normal.gbcpal": "90b75ef144f1927748badd5f5b4a525adffd896e4930d87c79c875f086ae3111"
+      },
+      "parts": 27,
+      "vertices": 14032,
+      "triangles": 27956,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    },
+    {
+      "name": "riftmaul",
+      "id": "MN_350",
+      "dex_number": 78,
+      "height_inches": 47,
+      "normal_rgb555": [
+        32767,
+        8575,
+        22697,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/riftmaul/front.2bpp": "4ce6ac0e48f16fa16a7d44167f38b87a2e4f6c5058a4b727ce8c600de4844419",
+        "gfx/pokemon/riftmaul/back.2bpp": "991d996c17cf1a1f3fa5408f4e3551f8edf67a7a7b4a6e53c73f34b6288c7344",
+        "gfx/pokemon/riftmaul/normal.gbcpal": "f7101b1dd166e531dc5fc9a643245bc6e4e7ae3809aa3e8b6b6816e8265ffd27"
+      },
+      "parts": 31,
+      "vertices": 16240,
+      "triangles": 32356,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    }
+  ]
+}

@@ -224,6 +224,14 @@ static TWINE_DRAGONS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static BADGERS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/badger-family.json"
+    ))
+    .expect("checked original Minnesota earth-shear badger family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -245,6 +253,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "settkit" | "braclaw" | "riftmaul") {
+        &*BADGERS
     } else if matches!(species, "knotlet" | "lasserp" | "knotitan") {
         &*TWINE_DRAGONS
     } else if matches!(species, "oatlet" | "millimp" | "flourgeist") {
@@ -635,6 +645,22 @@ mod tests {
         }
     }
     #[test]
+    fn badger_family_preserves_earth_shear_claws_orbital_roots_and_force_ridges() {
+        for (name, count, verts, ridges, guards) in [("settkit", 23, 11824, 2, 0), ("braclaw", 27, 14032, 4, 2), ("riftmaul", 31, 16240, 6, 4)] {
+            let selected = BADGERS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), count);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
+            assert_eq!(selected.iter().filter(|p| p.name == "curved raised shoulder force ridge").count(), ridges);
+            assert_eq!(selected.iter().filter(|p| p.name == "curved force-bending forearm guard ridge").count(), guards);
+            assert_eq!(selected.iter().filter(|p| p.name == "individual ivory earth-shear claw").count(), 6);
+            assert_eq!(selected.iter().filter(|p| p.name == "integrated dark orbital cheek root").count(), 2);
+            for owner in ["head", "body", "foot_left", "foot_right", "hind_left", "hind_right", "brush"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -702,6 +728,9 @@ mod tests {
             ("knotlet", 11),
             ("lasserp", 9),
             ("knotitan", 14),
+            ("settkit", 23),
+            ("braclaw", 27),
+            ("riftmaul", 31),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
