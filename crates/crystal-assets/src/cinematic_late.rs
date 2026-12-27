@@ -184,6 +184,7 @@ fn floor(data: &GameDataSet, room: &MapModule, x: u16, y: u16) -> bool {
             .any(|o| o.x == x && o.y == y)
 }
 
+// Native event bytecode ends an scall callee with end; the interpreter consumes the end and pops the caller frame.
 fn stage(
     data: &GameDataSet,
     room: &mut MapModule,
@@ -198,7 +199,7 @@ fn stage(
     let actor = format!("MN_N2_LATE_{}", prefix.to_uppercase());
     let hide = format!("MnN2Late{prefix}Hide");
     let none = format!("MnN2Late{prefix}NoLane");
-    put(room, &none, vec![c("return", &[])]);
+    put(room, &none, vec![c("end", &[])]);
     let (w, h) = (room.attributes.width * 2, room.attributes.height * 2);
     let mut row_routes = vec![c("readvar", &["VAR_YCOORD"])];
     let mut origin = None;
@@ -261,7 +262,7 @@ fn stage(
                         c("turnobject", &[&actor, face]),
                         c("showemote", &["EMOTE_SHOCK", &actor, "12"]),
                         c("setlasttalked", &[&actor]),
-                        c("return", &[]),
+                        c("end", &[]),
                     ],
                 );
                 routes.push(c("ifless", &[&(x0 + 6).to_string(), &dest]));
@@ -269,10 +270,10 @@ fn stage(
                 routes.push(c("ifless", &[&(x0 + 6).to_string(), &none]));
             }
         }
-        routes.push(c("return", &[]));
+        routes.push(c("end", &[]));
         put(room, &row, routes);
     }
-    row_routes.push(c("return", &[]));
+    row_routes.push(c("end", &[]));
     put(room, &root, row_routes);
     if let Some((x, y)) = origin {
         let idle = format!("MnN2Late{prefix}Actor");
@@ -319,7 +320,7 @@ fn stage(
         let at = room.map_script_section_commands.len();
         section(room, "callback", &["MAPCALLBACK_OBJECTS", &hide], at);
     } else {
-        put(room, &root, vec![c("return", &[])]);
+        put(room, &root, vec![c("end", &[])]);
     }
     root
 }
@@ -344,7 +345,7 @@ fn intro(
             "disappear",
             &[&format!("MN_N2_LATE_{}", prefix.to_uppercase())],
         ),
-        c("return", &[]),
+        c("end", &[]),
     ]);
     put(room, &body, rows);
     let mut checks = conds.to_vec();
