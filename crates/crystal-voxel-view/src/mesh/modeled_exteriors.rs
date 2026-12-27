@@ -2498,7 +2498,7 @@ pub(super) fn append_connected_grass(
             crate::grass_blades::PatchKind::ParkShort
         }
     } else {
-        crate::grass_blades::PatchKind::Meadow
+        crate::grass_blades::PatchKind::meadow_for_overworld(_map)
     };
     crate::grass_blades::append_styled_patch(
         target,
