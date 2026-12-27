@@ -351,6 +351,39 @@ fn intro(
     checks.push((mark, false));
     scene_table(data, room, prefix, &checks, &body);
 }
+// Let a second actual character enter after the first speaker leaves.
+// The new receipt stays at the end of the complete exchange.
+fn followup(
+    data: &GameDataSet,
+    room: &mut MapModule,
+    body: &str,
+    mark: &str,
+    first: &str,
+    prefix: &str,
+    sprite: &str,
+    lines: &[&str],
+) -> Result<()> {
+    let label = format!("MnN2Late{prefix}Text");
+    text(room, &label, lines);
+    let pose = stage(data, room, prefix, sprite, &label);
+    let rows = room
+        .scripts
+        .get_mut(body)
+        .and_then(Value::as_array_mut)
+        .with_context(|| format!("follow-up {body}"))?;
+    let at = rows
+        .iter()
+        .position(|row| row == &c("setevent", &[mark]))
+        .context("follow-up receipt")?;
+    let mut extra = vec![c("disappear", &[first]), c("scall", &[&pose])];
+    extra.extend(say(&label));
+    extra.push(c(
+        "disappear",
+        &[&format!("MN_N2_LATE_{}", prefix.to_uppercase())],
+    ));
+    rows.splice(at..at, extra);
+    Ok(())
+}
 fn edit<F>(data: &mut GameDataSet, id: &str, run: F) -> Result<()>
 where
     F: FnOnce(&mut GameDataSet, &mut MapModule) -> Result<()>,
@@ -528,6 +561,19 @@ impl GameDataSet {
                     "Go to the southwest docks. Board the ship by the gangway. I'll wait in the HARBOR WORKSHOP.",
                 ],
             );
+            followup(
+                data,
+                room,
+                "MnN2LateDuluthCargoScene",
+                BRIEF,
+                "MN_N2_LATE_DULUTHCARGO",
+                "DockCaptain",
+                "SPRITE_COOLTRAINER_F",
+                &[
+                    "CAPTAIN: Those aren't orders from my company. A stranger put his guard in the hold.",
+                    "Come aboard the NORTH BELL. My mate will show you to the cargo. We won't sail until we know the truth.",
+                ],
+            )?;
             intro(
                 data,
                 room,
@@ -752,6 +798,19 @@ impl GameDataSet {
                 .position(|row| row == &c("setevent", &[ALERT]))
                 .context("real alarm receipt")?;
             original.insert(done + 1, c("disappear", &["MN_N2_LATE_MARAISALARM"]));
+            followup(
+                data,
+                room,
+                "MnRadioAlert",
+                ALERT,
+                "MN_N2_LATE_MARAISALARM",
+                "AlarmJosie",
+                "SPRITE_MN_TRAIL_PHOTOGRAPHER",
+                &[
+                    "JOSIE: I know that frequency. It's UNION DEPOT in SAINT PAUL. MINA sounded terrified.",
+                    "Go now. I'm headed to the Pokemon Center to arrange a ride. Come see me if you need one.",
+                ],
+            )?;
             intro(
                 data,
                 room,
@@ -1207,10 +1266,22 @@ impl GameDataSet {
                 &[
                     "TAMARACK: Welcome home, CHAMPION! Come and see the river.",
                     "The little Pokemon are back where we first saw them. They have a home again, just as you do.",
-                    "JOSIE: It all started here. I'm glad you came back.",
                     "TAMARACK: Go see your family and rest. The region will still be here tomorrow.",
                 ],
             );
+            followup(
+                data,
+                room,
+                "MnN2LateHomeScene",
+                HOME,
+                "MN_N2_LATE_HOME",
+                "HomeJosie",
+                "SPRITE_MN_TRAIL_PHOTOGRAPHER",
+                &[
+                    "JOSIE: It all started here, didn't it? The river looks right again.",
+                    "Come visit when you have time. My next photograph can wait. I'm glad you're home.",
+                ],
+            )?;
             Ok(())
         })?;
         Ok(())
