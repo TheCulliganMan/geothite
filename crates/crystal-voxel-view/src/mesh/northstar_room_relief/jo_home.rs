@@ -567,7 +567,7 @@ fn dispatcher_home_owns_only_authentic_blocked_footprints_and_preserves_staging(
         map_id: NAME.into(),
         source_map_size_core_tiles: Some(UVec2::new(14, 8)),
         grid_origin: IVec2::ZERO,
-        boundary_warps: vec![IVec2::new(5, 7), IVec2::new(6, 7), IVec2::new(5, 6)],
+        boundary_warps: vec![IVec2::new(5, 7), IVec2::new(6, 7), IVec2::new(5, 6)].into(),
         ..Default::default()
     };
     let mut reserved = vec![false; w * h];
