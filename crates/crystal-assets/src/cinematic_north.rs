@@ -970,9 +970,10 @@ impl GameDataSet {
                     );
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
                     let lines = [
-                        "TECH: Finn's meter shows every drill pulse. They match the first drop at Winona and Rochester!",
-                        "The pump numbers lead to one freight manifest. At DULUTH, the NORTH BELL is loading the same equipment again.",
-                        "Go to the Harbor Workshop in Duluth, by Route 10. Tell them what you saw!",
+                        "TECH: Two pulses. The first came before ICE's survey began!",
+                        "Look at the chart. Winona and Rochester fell at the same minute. The drill was no accident.",
+                        "These pump serials match a freight invoice. The NORTH BELL in DULUTH has the original manifest.",
+                        "Take ROUTE 10 east to DULUTH. Find the HARBOR WORKSHOP across the canal. Tell the engineer these pump numbers!",
                     ];
                     beat(
                         &mut m,
@@ -988,6 +989,7 @@ impl GameDataSet {
                         &[DEPOT, CALL],
                         None,
                     )?;
+                    meter_reading(&mut m, &free, arrival)?;
                     let mut rows = vec![c("faceplayer", &[])];
                     rows.extend(guard(DEPOT, true, "MnGrandRapidsDepotDone"));
                     rows.extend(guard(
@@ -1033,6 +1035,106 @@ impl GameDataSet {
         }
         Ok(())
     }
+}
+
+/// The ordinary depot room has a real chart in the northeast and a
+/// working technician at (11,9). The standard entrance is the (12,19)
+/// doorway; only there can we safely escort the player into the room.
+/// On any other legal landing, or if the native layout changes, keep the
+/// existing staged reader and the same complete mandatory handoff.
+fn meter_reading(m: &mut MapModule, free: &[(u16, u16)], arrival: &str) -> Result<()> {
+    const TECH: &str = "MN_DEPOT_RECIPIENT";
+    const ACT: &str = "MnN2NorthMeterPhysical";
+    if (m.attributes.width, m.attributes.height) != (12, 10)
+        || m.attributes.tileset_name != "mn_echo_depot"
+        || !m.objects.iter().any(|o| {
+            o.script == TECH && (o.x, o.y) == (11, 9)
+                && o.move_range_x == 0 && o.move_range_y == 0
+        })
+    {
+        return Ok(());
+    }
+    // Both lanes and the reading/return route exclude all other objects,
+    // background reads, warp tiles and trigger cells by clear_tiles().
+    // The hidden legacy return warp at (12,17) is deliberately avoided
+    // via the adjoining x13 aisle. Never walk through even a floor warp.
+    let required = (10..=17).map(|y| (11, y))
+        .chain((10..=13).map(|y| (12, y)))
+        .chain((13..=18).map(|y| (13, y)))
+        .chain([(12, 18)])
+        .chain((12..=15).map(|x| (x, 9)))
+        .chain([(15, 8), (15, 7)]);
+    if !required.into_iter().all(|p| free.contains(&p)) || free.contains(&(16, 7)) {
+        return Ok(());
+    }
+    let stage = format!("{arrival}Stage");
+    let entry = m.scripts.get_mut(arrival).and_then(Value::as_array_mut)
+        .context("Grand Rapids meter dispatcher")?;
+    ensure!(entry.pop() == Some(c("sjump", &[&stage])), "meter entry staging");
+    entry.extend([
+        c("readvar", &["VAR_XCOORD"]),
+        c("ifnotequal", &["12", &stage]),
+        c("readvar", &["VAR_YCOORD"]),
+        c("ifnotequal", &["19", &stage]),
+        c("sjump", &[ACT]),
+    ]);
+
+    // The two lanes allow a short, visible escort without putting an actor
+    // in the player's way. The second walk takes the tech to the actual
+    // chart/console, east of the central aisle.
+    for (label, steps) in [
+        ("MnN2NorthMeterApproach", vec!["DOWN"; 8]),
+        ("MnN2NorthMeterLead", vec!["UP"; 5]),
+        (
+            "MnN2NorthMeterWalkA",
+            vec!["UP", "RIGHT", "UP", "UP", "UP", "UP", "UP", "LEFT"],
+        ),
+        (
+            "MnN2NorthMeterConsole",
+            vec!["UP", "UP", "UP", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "UP", "UP"],
+        ),
+        ("MnN2NorthMeterWalkB", vec!["UP"; 3]),
+        ("MnN2NorthMeterReturn", vec!["DOWN", "DOWN", "LEFT", "LEFT", "LEFT", "LEFT"]),
+    ] {
+        let mut rows = steps
+            .into_iter()
+            .map(|step| c("step", &[step]))
+            .collect::<Vec<_>>();
+        rows.push(c("step_end", &[]));
+        put(m, label, rows);
+    }
+    let mut rows = vec![
+        // His authored desk lies offscreen on the canonical landing.
+        c("appear", &[TECH]),
+        c("applymovement", &[TECH, "MnN2NorthMeterApproach"]),
+        c("faceobject", &[TECH, "PLAYER"]),
+        c("setlasttalked", &[TECH]),
+    ];
+    rows.extend(say(m, "MnN2NorthMeterEscortText", &[
+        "TECH: Nell sent word. You have Finn's meter! Thank goodness.",
+        "Come up to the chart. Let's compare his readings with the river dates.",
+    ]));
+    rows.extend([
+        c("applymovement", &[TECH, "MnN2NorthMeterLead"]),
+        c("applymovement", &["PLAYER", "MnN2NorthMeterWalkA"]),
+        c("applymovement", &[TECH, "MnN2NorthMeterConsole"]),
+        c("applymovement", &["PLAYER", "MnN2NorthMeterWalkB"]),
+        c("turnobject", &[TECH, "RIGHT"]),
+        c("pause", &["12"]),
+        c("showemote", &["EMOTE_SHOCK", TECH, "15"]),
+        c("faceobject", &[TECH, "PLAYER"]),
+        c("opentext", &[]),
+        c("writetext", &[&format!("{arrival}Text")]),
+        c("waitbutton", &[]),
+        c("closetext", &[]),
+        c("applymovement", &[TECH, "MnN2NorthMeterReturn"]),
+        c("turnobject", &[TECH, "DOWN"]),
+        c("setevent", &[DEPOT]),
+        c("setevent", &[CALL]),
+        end(),
+    ]);
+    put(m, ACT, rows);
+    Ok(())
 }
 
 /// Split script payloads are a global label table, so each room must retain
