@@ -95,7 +95,7 @@ fn optional_town_native_fields_rewards_and_continue() -> Result<()> {
             "DARTDUCK",
             "SHARP_BEAK",
             "EVENT_MN_QT_MILLE_BIRDS",
-            None,
+            Some("EVENT_MN_QT_MILLE_ROOST_VISITED"),
         ),
         (
             "MnLeechLakeFisherHouse",
@@ -262,5 +262,83 @@ fn optional_rapids_native_mill_controls() -> Result<()> {
     super::northstar_ice_lair::choice(&mut c, false);
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_QT_MILL_TUNED"));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_CINEMATIC_STORY_PACK"]
+fn optional_mille_lacs_real_island_visit_and_return() -> Result<()> {
+    use crystal_core::models::LearnedMove;
+    use crystal_core::northstar::winter_water::Phase;
+    use crystal_core::world::movement::MovementMode;
+    let (root, r) = load()?;
+    let map = "MnMilleLacs";
+    let visit = "EVENT_MN_QT_MILLE_ROOST_VISITED";
+    let reward = "EVENT_MN_QT_MILLE_BIRDS";
+    let mut c = fixture(&root, &r, map, (17, 17));
+    // Explicit disposable access fixture; all travel below uses production input.
+    let mut surf = r.data().create_pokemon("GILLPUP", 80, Dv::default())?;
+    surf.moves = vec![LearnedMove {
+        name: "SURF".into(),
+        current_pp: r.data().moves["SURF"].pp,
+        pp_ups: 0,
+    }];
+    let state = c.shell.shell.session_mut().state_mut();
+    assert!(state.storage.party.add_pokemon(surf));
+    state.sync_party_from_storage();
+    state.badges.johto[3] = true;
+    state.flags.set_engine_flag("ENGINE_FOGBADGE", true)?;
+    state.repel_steps_remaining = 200;
+    state.active_repel_item = Some("MAX_REPEL".into());
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    add(&mut c, "DARTDUCK", 30);
+    talk(&mut c, Up);
+    finish(&mut c);
+    assert!(
+        !event(&c, reward) && !event(&c, visit),
+        "party alone must not earn fieldwork"
+    );
+    walk(&mut c, &r, (16, 30));
+    let frozen = c.shell.shell.session().overworld().map.seasonal_water == Phase::Frozen;
+    if !frozen {
+        super::minneapolis_falls::mount(&mut c, Right, map, (17, 30));
+    }
+    for _ in 0..40 {
+        if event(&c, visit) {
+            break;
+        }
+        press(&mut c, Right);
+        if c.snapshot()?.ui.text_window_open {
+            c = capture(c, "NORTHSTAR_TOWN_QA_DIR", "mille-island-real-arrival")?;
+            finish(&mut c);
+        }
+    }
+    assert!(event(&c, visit));
+    assert_eq!(c.snapshot()?.overworld.mode, MovementMode::Normal);
+    assert!(!event(&c, "EVENT_MN_LAKE_DERBY"));
+    // Return the way we came: no second launch when frozen, no hidden gate.
+    let island_x = c.snapshot()?.overworld.tile.x;
+    for _ in 34..island_x {
+        press(&mut c, Left);
+    }
+    if !frozen {
+        super::minneapolis_falls::mount(&mut c, Left, map, (33, 30));
+    }
+    for _ in 0..40 {
+        if c.snapshot()?.overworld.tile.x <= 16 {
+            break;
+        }
+        press(&mut c, Left);
+        finish(&mut c);
+    }
+    assert_eq!(c.snapshot()?.overworld.mode, MovementMode::Normal);
+    assert!(c.snapshot()?.overworld.tile.x <= 16);
+    walk(&mut c, &r, (17, 17));
+    talk(&mut c, Up);
+    finish(&mut c);
+    assert!(event(&c, reward));
+    assert_eq!(quantity(&c, "SHARP_BEAK"), 1);
+    let loaded = continue_save(root, r, &mut c);
+    assert!(event(&loaded, visit) && event(&loaded, reward));
     Ok(())
 }
