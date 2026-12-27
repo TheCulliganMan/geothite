@@ -431,6 +431,105 @@ fn compact_stage_portrait(
     (best.camera != layout.camera).then_some(best)
 }
 
+/// An extreme, real size contrast needs depth composition rather than a
+/// telephoto shot centred on the giant's bounding box. Only freestanding
+/// singles use this; retained map encounters cannot relocate their anchors.
+fn disparate_stage_portrait(
+    layout: &BattleSceneLayout,
+    bodies: [Option<BattleBody>; 2],
+) -> Option<BattleSceneLayout> {
+    let [Some(a), Some(b)] = bodies else {
+        return None;
+    };
+    if !a.modeled || !b.modeled || !a.regional || !b.regional || a.human || b.human {
+        return None;
+    }
+    let span = |body: BattleBody| ((body.max - body.min) * body.scale).max_element();
+    let sizes = [span(a), span(b)];
+    let small = usize::from(sizes[1] < sizes[0]);
+    let large = 1 - small;
+    if !sizes[small].is_finite()
+        || !sizes[large].is_finite()
+        || sizes[small] <= 0.
+        || sizes[large] / sizes[small] < 4.5
+    {
+        return None;
+    }
+    let bounds = |shot: &BattleSceneLayout, mut body: BattleBody, index: usize| {
+        body.visual_bounds = None;
+        let pose = shot.body_poses[index].expect("freestanding modeled pose");
+        body.corners(pose)
+            .into_iter()
+            .map(|p| shot.project_point(p, shot.viewport))
+            .fold(
+                (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
+                |(lo, hi), p| (lo.min(p), hi.max(p)),
+            )
+    };
+    let base = [bounds(layout, a, 0), bounds(layout, b, 1)];
+    let base_small = (base[small].1 - base[small].0).y;
+    let base_large = (base[large].1 - base[large].0).y;
+    if base_small >= 0.065 || base_small <= 0. || base_large <= 0. {
+        return None;
+    }
+    let axis = ((layout.origins[1] - layout.origins[0]) * Vec3::new(1., 0., 1.)).try_normalize()?;
+    let mut best = None;
+    let mut best_score = base_small;
+    // Expanding the ring's existing scaled marks preserves each participant's
+    // exact ground support and the intervening attack axis. Prefer minimal
+    // enlargement: just enough depth for perspective to make the cone legible.
+    for spacing in [1., 1.12, 1.28, 1.45] {
+        for angle in [32.0_f32, 42., 52., 62., 72., 82.] {
+            let yaw = (if small == 0 { angle } else { 180. - angle }).to_radians();
+            for pitch in [8.0_f32, 12., 17., 22.] {
+                let mut candidate = layout.clone();
+                candidate.arena_scale *= spacing;
+                for i in 0..2 {
+                    let old = candidate.origins[i];
+                    let origin = old * Vec3::new(spacing, 1., spacing);
+                    let shift = origin - old;
+                    candidate.origins[i] = origin;
+                    candidate.hit_anchors[i] += shift;
+                    candidate.body_poses[i].as_mut()?.translation += shift;
+                }
+                let back = (-axis * yaw.cos() + axis.cross(Vec3::Y) * yaw.sin())
+                    * pitch.to_radians().cos()
+                    + Vec3::Y * pitch.to_radians().sin();
+                candidate.camera =
+                    Transform::from_translation(back).looking_at(Vec3::ZERO, Vec3::Y);
+                let points: Vec<_> = a
+                    .corners(candidate.body_poses[0]?)
+                    .into_iter()
+                    .chain(b.corners(candidate.body_poses[1]?))
+                    .collect();
+                if !candidate.fit_asymmetric_portrait(&points) {
+                    continue;
+                }
+                let measured = [bounds(&candidate, a, 0), bounds(&candidate, b, 1)];
+                let small_height = (measured[small].1 - measured[small].0).y;
+                let large_height = (measured[large].1 - measured[large].0).y;
+                // Never accept crossed or overlapping portraits, an eye
+                // below the floor, or a giant made illegible for the cone.
+                if measured[0].1.x + 0.035 > measured[1].0.x || large_height < base_large * 0.90 {
+                    continue;
+                }
+                let depths = candidate.origins.map(|p| {
+                    (candidate.camera.rotation.inverse() * (candidate.camera.translation - p)).z
+                });
+                if depths[small] >= depths[large] || depths[small] <= 0. {
+                    continue;
+                }
+                let score = small_height / (1. + 0.04 * (spacing - 1.));
+                if score > best_score * 1.005 {
+                    best_score = score;
+                    best = Some(candidate);
+                }
+            }
+        }
+    }
+    best.filter(|_| best_score >= base_small * 1.15)
+}
+
 /// Screen-space exclusion published by the production HUD after measuring its
 /// real sprites. Cosmetic visibility does not shrink these stable reservations.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
@@ -536,6 +635,17 @@ impl BattleSceneLayout {
 
     pub(crate) fn for_bodies(bodies: [Option<BattleBody>; 2], viewport: Vec2) -> Self {
         Self::for_free_stage(bodies, viewport, true)
+    }
+
+    /// Production freestanding singles: use actual HUD bounds before choosing
+    /// a physical foreground portrait. Existing anchored layouts never call this.
+    pub(crate) fn for_free_stage_with_ui(
+        bodies: [Option<BattleBody>; 2],
+        viewport: Vec2,
+        safe_y: Vec2,
+    ) -> Self {
+        let base = Self::for_bodies(bodies, viewport).reserve_ui(bodies, safe_y);
+        disparate_stage_portrait(&base, bodies).unwrap_or(base)
     }
 
     fn for_free_stage(
@@ -983,6 +1093,68 @@ impl BattleSceneLayout {
         projection.is_finite() && projection.inverse().is_finite()
     }
 
+    /// Solve the independent horizontal/vertical frustum half-planes at a
+    /// proposed camera depth. The ordinary centred fit is conservative when
+    /// a little foreground actor and giant distant actor have unequal depth.
+    fn fit_asymmetric_portrait(&mut self, points: &[Vec3]) -> bool {
+        let rotation = self.camera.rotation;
+        let local: Vec<_> = points.iter().map(|p| rotation.inverse() * *p).collect();
+        if local.iter().any(|p| !p.is_finite()) || local.is_empty() {
+            return false;
+        }
+        let tangent = (CAMERA_FOV * 0.5).tan();
+        let h = tangent * (self.viewport.x / self.viewport.y) * 0.80;
+        let up = tangent * (1. - 2. * (self.safe_y.x + 0.005));
+        let down = tangent * (2. * (self.safe_y.y - 0.005) - 1.);
+        let feasible = |depth: f32| {
+            let mut lo = Vec2::splat(f32::NEG_INFINITY);
+            let mut hi = Vec2::splat(f32::INFINITY);
+            for p in &local {
+                let d = depth - p.z;
+                lo = lo.max(Vec2::new(p.x - h * d, p.y - up * d));
+                hi = hi.min(Vec2::new(p.x + h * d, p.y + down * d));
+            }
+            lo.cmple(hi).all().then_some((lo + hi) * 0.5)
+        };
+        let max_z = local.iter().map(|p| p.z).fold(f32::NEG_INFINITY, f32::max);
+        let min_z = local.iter().map(|p| p.z).fold(f32::INFINITY, f32::min);
+        let mut low = max_z + 0.65;
+        let mut high = low + 2.;
+        while feasible(high).is_none() && high - max_z < 512. {
+            high = max_z + (high - max_z) * 2.;
+        }
+        if feasible(high).is_none() {
+            return false;
+        }
+        for _ in 0..20 {
+            let probe = (low + high) * 0.5;
+            if feasible(probe).is_some() {
+                high = probe;
+            } else {
+                low = probe;
+            }
+        }
+        let depth = high + 0.15;
+        let Some(center) = feasible(depth) else {
+            return false;
+        };
+        self.camera.translation = rotation * Vec3::new(center.x, center.y, depth);
+        self.distance = depth - (max_z + min_z) * 0.5;
+        self.far = (depth - min_z + 30.).max(100.);
+        if self.camera.translation.y < FLOOR_Y + 0.65 || !self.camera.translation.is_finite() {
+            return false;
+        }
+        let projection = self.source_projection(self.viewport);
+        projection.is_finite()
+            && projection.inverse().is_finite()
+            && points.iter().all(|p| {
+                let uv = self.project_point(*p, self.viewport);
+                uv.is_finite()
+                    && (0.0899..=0.9101).contains(&uv.x)
+                    && (self.safe_y.x..=self.safe_y.y).contains(&uv.y)
+            })
+    }
+
     fn fit_camera(&mut self, points: &[Vec3]) {
         let rotation = self.camera.rotation;
         let camera_from_world = rotation.inverse();
@@ -1187,6 +1359,71 @@ mod framing_tests {
     }
 
     #[test]
+    fn pinit_and_kettlurk_get_real_foreground_depth_without_scale_changes() {
+        let body = |id: &str, meters: f32| {
+            let rig = crate::battle_species_models::rig(id).expect("native authored beast");
+            let (min, max) = rig.neutral_bounds;
+            let mut body = BattleBody::modeled(
+                id,
+                min,
+                max,
+                model_scale(id, Some(meters), min, max).unwrap(),
+            );
+            body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
+            body.with_source_card_envelope(1.)
+        };
+        let pinit = body("PINIT", 0.254);
+        let guardian = body("KETTLURK", 2.1336);
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.23, 0.75);
+        // Both lineup orders matter: an opponent-side newborn also gets
+        // physical foreground depth, without flipping the screen order.
+        for pair in [[Some(pinit), Some(guardian)], [Some(guardian), Some(pinit)]] {
+            let small = usize::from(pair[1] == Some(pinit));
+            let old = BattleSceneLayout::for_bodies(pair, viewport).reserve_ui(pair, safe);
+            let new = BattleSceneLayout::for_free_stage_with_ui(pair, viewport, safe);
+            let projected_height = |layout: &BattleSceneLayout, index: usize| {
+                let mut body = pair[index].unwrap();
+                body.visual_bounds = None;
+                let pose = layout.body_poses[index].unwrap();
+                let (lo, hi) = body
+                    .corners(pose)
+                    .into_iter()
+                    .map(|p| layout.project_point(p, viewport).y)
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), y| {
+                        (lo.min(y), hi.max(y))
+                    });
+                (hi - lo) * viewport.y
+            };
+            let before = projected_height(&old, small);
+            let after = projected_height(&new, small);
+            eprintln!(
+                "Pinit foreground neutral projected height: {before:.2} -> {after:.2}px; arena {:.2} -> {:.2}",
+                old.arena_scale, new.arena_scale
+            );
+            assert!(after >= before * 1.14, "{before:.2} -> {after:.2}");
+            let depth = new
+                .origins
+                .map(|p| (new.camera.rotation.inverse() * (new.camera.translation - p)).z);
+            assert!(depth[small] < depth[1 - small]);
+            for (i, body) in pair.iter().flatten().enumerate() {
+                let pose = new.body_poses[i].unwrap();
+                assert_eq!(pose.scale, body.scale);
+                assert_eq!(pose.rotation, old.body_poses[i].unwrap().rotation);
+                assert!(
+                    pose.transform_point(Vec3::Y * body.support_y)
+                        .distance(new.origins[i])
+                        < 0.0001
+                );
+                for p in body.corners(pose) {
+                    let uv = new.project_point(p, viewport);
+                    assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn real_trainer_and_nibbin_use_a_readable_free_stage_without_rescaling() {
         let rig = crate::battle_species_models::rig("NIBBIN").expect("native creature mesh");
         let (min, max) = rig.neutral_bounds;
@@ -1198,7 +1435,9 @@ mod framing_tests {
         );
         enemy.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
         enemy = enemy.with_source_card_envelope(1.0);
-        let look = crate::npc_appearance::look(crate::new_bark_actors::character_meshes::CharacterKind::Trainer);
+        let look = crate::npc_appearance::look(
+            crate::new_bark_actors::character_meshes::CharacterKind::Trainer,
+        );
         let mut trainer = BattleBody::modeled(
             "TRAINER",
             Vec3::new(-0.45, 0., -0.45),
