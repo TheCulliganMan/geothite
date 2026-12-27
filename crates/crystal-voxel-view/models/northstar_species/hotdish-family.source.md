@@ -1,0 +1,53 @@
+# Original Totlit / Casserogre — native tater-tot hotdish models
+Verified original private 225-source SHA256
+6329d61a8855031edd28429e3e1606ce9f6b8c2d3eb089cc5faaaede1630ea4f.
+MN_077 TOTLIT runtime328, 7in 9lb; MN_078 CASSEROGRE runtime329,
+46in 138lb. Native original identity, typing, stats, palettes and
+physical game dimensions unchanged. Actual coarse crisp potato surface
+relief, warm baked ridges, original six adult crown/back tots,
+roasted crust and molten yellow filling, strong articulated ogre
+forelimbs/knuckles and broad planted crisp toes. No unrelated costume,
+tool or non-native food-container silhouette. Native pigment weights
+from original palette bank; Studio material only preview.
+
+## Native integration
+Copy output/hotdish-family.json to crates/crystal-voxel-view/models/northstar_species/hotdish-family.json.
+Add HOTDISH Asset LazyLock and matches!("totlit" | "casserogre") selection
+in regional_mesh/starter_sculpts.rs. Existing ant native attachment keys
+eye/lid/focus/edge/brow/jaw apply. Replace regional_mesh/festival.rs::hotdish
+geometry with:
+
+```rust
+fn hotdish(m: &mut Model, name: &str) {
+    let large = name == "casserogre";
+    m.eye_joints(HEAD, 56, 6);
+    m.jaw(if large { [0, 50, 30] } else { [0, 48, 23] });
+    if large {
+        for (s, _, tip, _) in SIDES {
+            m.hinge(tip, [s * 36, 37, 8]);
+            let brow = if s < 0 {
+                crate::regional_species::LEFT_BROW
+            } else {
+                crate::regional_species::RIGHT_BROW
+            };
+            m.hinge(brow, [s * 12, 64, 34]);
+        }
+    }
+    super::starter_sculpts::append(m, name);
+}
+```
+
+Exact original eye/jaw and adult tip/brow pivots. Totlit uses default
+native tip, both retain default crest, arm and foot pivots. Existing
+HEAD ownership of baked side ridges and teeth, CREST adult tots,
+TIP knuckle segments. Native Model::finish authoritative normalization,
+source rest y=0. No game logic changes.
+
+## Verification
+blender -b -t 3 --python-exit-code 1 -P build-hotdish-family.py
+All parts real evaluated Blender closed manifold geometry, edges two,
+positive winding, nondegenerate triangles, topology contract, unit normals,
+normalized native pigments, source vertex cap ≤16,500. Four actual
+Studio views. Native game executable not run on cloud; desktop focused
+normal/shiny, blink/jaw/brow/tip, baked crown motion and walking. No
+full campaign.

@@ -435,6 +435,11 @@ static BERRY_MUFFINS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static HOTDISH: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/hotdish-family.json")).expect("checked original native hotdish family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -548,6 +553,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*COOKIES
     } else if species == "sludgeski" {
         &*SLUDGESKI
+    } else if matches!(species, "totlit" | "casserogre") {
+        &*HOTDISH
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -1092,6 +1099,8 @@ mod tests {
             ("crumcone", 42),
             ("pailbaron", 72),
             ("sludgeski", 56),
+            ("totlit", 27),
+            ("casserogre", 45),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),

@@ -1473,7 +1473,7 @@ fn native_driftless_karst_rock_jaws_and_braces_remain_attached_in_real_poses() {
 fn cloud_winter_and_bluff_species_keep_native_skin_and_motion() {
     for name in ["flurrit", "hareskift", "owletch", "hollowl", "gloamowl",
         "clinklaw", "trapnack", "tactunnel", "driftpeg", "fencicle",
-        "rimeguard", "burrowbill", "bankwing", "tussnip", "silksod", "dakotaskip", "vanechick", "silohawk", "rustlebee", "patchebee", "rivetqueen", "clickit", "windhopper", "skimnymph", "rimefoil", "vergloom", "loomlet", "inverveil", "sparkveil", "aurorill", "polarisma", "chislet", "buttermuse", "hatchit", "doublehex", "pipcorn", "pufflare", "popummel", "scraplow", "plowzer", "doughlin", "crumcone", "pailbaron", "sludgeski"] {
+        "rimeguard", "burrowbill", "bankwing", "tussnip", "silksod", "dakotaskip", "vanechick", "silohawk", "rustlebee", "patchebee", "rivetqueen", "clickit", "windhopper", "skimnymph", "rimefoil", "vergloom", "loomlet", "inverveil", "sparkveil", "aurorill", "polarisma", "chislet", "buttermuse", "hatchit", "doublehex", "pipcorn", "pufflare", "popummel", "scraplow", "plowzer", "doughlin", "crumcone", "pailbaron", "sludgeski", "totlit", "casserogre"] {
         let rig = fixture(name);
         assert_eq!(rig.species.name(), name);
         check_skin(&rig);

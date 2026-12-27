@@ -1,0 +1,63 @@
+{
+  "totlit": {
+    "parts": 27,
+    "vertices": 10656,
+    "triangles": 21204,
+    "bounds_min": [
+      -32.307443,
+      0.0,
+      -29.758477
+    ],
+    "bounds_max": [
+      32.208529,
+      81.35764,
+      33.3
+    ],
+    "joint_counts": {
+      "body": 1,
+      "head": 7,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "foot_left": 2,
+      "left": 1,
+      "tip_left": 1,
+      "foot_right": 2,
+      "right": 1,
+      "tip_right": 1,
+      "jaw": 1
+    }
+  },
+  "casserogre": {
+    "parts": 45,
+    "vertices": 14080,
+    "triangles": 27980,
+    "bounds_min": [
+      -55.888492,
+      0.0,
+      -39.428511
+    ],
+    "bounds_max": [
+      56.190771,
+      94.0,
+      44.921863
+    ],
+    "joint_counts": {
+      "body": 1,
+      "head": 11,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "foot_left": 2,
+      "left": 1,
+      "tip_left": 4,
+      "crest": 6,
+      "brow_right": 1,
+      "foot_right": 2,
+      "right": 1,
+      "tip_right": 4,
+      "jaw": 1
+    }
+  }
+}

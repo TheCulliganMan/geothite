@@ -100,93 +100,20 @@ fn griddle(m: &mut Model, name: &str) {
 }
 fn hotdish(m: &mut Model, name: &str) {
     let large = name == "casserogre";
-    let w = if large { 32 } else { 21 };
-    stance(m, w - 4);
-    let crust = m.pigment(DARK);
-    let gold = m.pigment(LIGHT);
-    m.surface(BODY, "crust", [48, 26], |row, a| {
-        let t = row as f32 / 26.;
-        let (f, x) = a.sin_cos();
-        let seam = (8. * a + 9. * t).cos() * (5. * a - 16. * t).sin();
-        let fleck = (0.5 + 0.5 * (17. * a + 7. * t).cos()).powi(3)
-            * (0.5 + 0.5 * (39. * t - 4. * a).cos()).powi(3);
-        let r = (PI * t).sin().max(0.).powf(0.52) * (w as f32 + 6. + 3. * seam + 3.5 * fleck);
-        let point = Vec3::new(r * x, 8. + 66. * t, r * f);
-        (
-            point,
-            crust.lerp(gold, (t + 0.21 * seam + 0.55 * fleck).clamp(0., 1.)),
-        )
-    });
-    m.tilt(
-        HEAD,
-        LIGHT,
-        [0, 54, 6],
-        [w + 1, 27, w],
-        [0, 0, if large { 0 } else { 14 }],
-    );
+    m.eye_joints(HEAD, 56, 6);
+    m.jaw(if large { [0, 50, 30] } else { [0, 48, 23] });
     if large {
-        m.eyes(HEAD, [0, 56, w + 5], 11, 6);
-    } else {
-        face(m, 56, w + 5, [7., 2.5]);
-    }
-    for (s, arm, tip, _) in SIDES {
-        if large {
+        for (s, _, tip, _) in SIDES {
             m.hinge(tip, [s * 36, 37, 8]);
-            m.brow([s * 12, 64, 34], DARK, [10, 3, 5], s * 27);
-            m.tilt(arm, LIGHT, [s * w, 43, 0], [16, 25, 17], [0, 0, 31 * s]);
-            m.tilt(
-                tip,
-                DARK,
-                [s * (w + 9), 30, 11],
-                [14, 17, 15],
-                [0, 0, -23 * s],
-            );
-        } else {
-            m.leaf(arm, LIGHT, [s * 11, 39, -3], [s * 30, 32, 13], 9, 8);
-            m.tilt(tip, DARK, [s * 26, 35, 6], [5, 7, 6], [0, 0, -16 * s]);
-        }
-        for i in 0..3 {
-            // A few unbroken potato ridges stand proud of the crust.
-            m.surface(HEAD, "crisp", [20, 14], |row, a| {
-                let t = row as f32 / 14.;
-                let (f, u) = a.sin_cos();
-                let cut = (6. * a + 3. * t + i as f32).cos();
-                let r = (1. - (2. * t - 1.).powi(4)).max(0.).sqrt() * (9. + 1.3 * cut);
-                let point = Vec3::new(
-                    s as f32 * (w as f32 - 6. * t - 3.) + r * u,
-                    (34 + 12 * i) as f32 + 21. * t,
-                    -12. + r * f + (3 * s * i) as f32,
-                );
-                (point, gold.lerp(crust, 0.21 * (1. - cut)))
-            });
-            if large {
-                // Irregular edges and a toasted top on each baked tot.
-                m.surface(CREST, "tot", [24, 16], |row, a| {
-                    let t = row as f32 / 16.;
-                    let (f, x) = a.sin_cos();
-                    let ridge = (6. * a + 13. * t + i as f32).sin();
-                    let r = (1. - (2. * t - 1.).powi(6)).max(0.).powf(0.42) * (10.8 + 0.9 * ridge);
-                    let point = Vec3::new(
-                        (s * (12 + i * 5)) as f32 + 3. * s as f32 * t + x * r,
-                        (67 - i * 6) as f32 + 27. * t,
-                        (1 - i * 13) as f32 + r * f,
-                    );
-                    (
-                        point,
-                        gold.lerp(crust, 0.11 * (1. + ridge) + 0.43 * t.powi(4)),
-                    )
-                });
-                m.ball(tip, LIGHT, [s * (w + 2 + 6 * i), 26, 24], [5, 9, 5]);
-            }
+            let brow = if s < 0 {
+                crate::regional_species::LEFT_BROW
+            } else {
+                crate::regional_species::RIGHT_BROW
+            };
+            m.hinge(brow, [s * 12, 64, 34]);
         }
     }
-    if large {
-        let jaw = m.jaw([0, 50, 30]);
-        m.block(jaw, INK, [0, 44, 37], [16, 7, 4]);
-        for x in [-12, -4, 4, 12] {
-            m.taper(HEAD, WHITE, [x, 51, 41], [x, 44, 41], 4, 0);
-        }
-    }
+    super::starter_sculpts::append(m, name);
 }
 
 fn curd(m: &mut Model, name: &str) {
