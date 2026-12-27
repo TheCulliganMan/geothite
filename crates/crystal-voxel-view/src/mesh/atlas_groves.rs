@@ -45,14 +45,14 @@ pub(crate) fn pick(map: &str, area: Habitat, seed: f32, stand: f32) -> Tree {
         };
     }
     match area {
-        Habitat::Town if seed > 0.39 => Tree::Crabapple,
+        Habitat::Town if seed > 0.74 => Tree::Crabapple,
         Habitat::Town if stand < -0.52 => Tree::AtlasOak,
         Habitat::Town if seed < -0.65 => Tree::AtlasAspen,
         Habitat::Town if stand > 0.16 => Tree::AtlasElm,
         Habitat::Town => Tree::AtlasMaple,
 
         Habitat::Prairie if seed < -0.58 => Tree::Oak,
-        Habitat::Prairie if stand > 0.49 => Tree::Crabapple,
+        Habitat::Prairie if stand > 0.66 && seed > 0.26 => Tree::Crabapple,
         Habitat::Prairie if stand > 0.15 => Tree::AtlasElm,
         Habitat::Prairie if stand < -0.22 => Tree::AtlasAspen,
         Habitat::Prairie => Tree::AtlasOak,
@@ -127,6 +127,49 @@ fn canopy_paint(mut pigment: [f32; 4], y: f32, evergreen: bool) -> [f32; 4] {
     pigment
 }
 
+/// The original atlas GLBs include painted autumn-aspen, autumn-maple and
+/// red oak models. Native nonwinter ground is green; retain their silhouette
+/// but assign the three actual source foliage pigments distinct summer greens.
+/// Both exact bark colors (0.125/0.118 red, 0.051 green) stay untouched.
+fn summer_leaf(key: &str, pigment: [f32; 4]) -> [f32; 4] {
+    let [r, g, b, a] = pigment;
+    if r < 0.30 || r <= g || b > 0.10 {
+        return pigment;
+    }
+    let (shade, mid, light, dark_cut, light_cut) = match key {
+        "aspen" => (
+            [0.11, 0.275, 0.055],
+            [0.25, 0.445, 0.080],
+            [0.37, 0.56, 0.12],
+            0.80,
+            0.91,
+        ),
+        "maple" => (
+            [0.047, 0.19, 0.044],
+            [0.12, 0.35, 0.067],
+            [0.22, 0.46, 0.09],
+            0.70,
+            0.89,
+        ),
+        "oak" => (
+            [0.09, 0.20, 0.037],
+            [0.20, 0.34, 0.065],
+            [0.32, 0.46, 0.095],
+            0.55,
+            0.82,
+        ),
+        _ => return pigment,
+    };
+    let [r, g, b] = if r < dark_cut {
+        shade
+    } else if r > light_cut {
+        light
+    } else {
+        mid
+    };
+    [r, g, b, a]
+}
+
 impl Crown {
     // Terrain uses padded quads. Forest prototypes use indexed triangles, so
     // discard the padding and share coincident vertices of each leaf cluster.
@@ -177,7 +220,8 @@ impl Crown {
         }
         for vertex in &mut vertices {
             vertex.normal = vertex.normal.try_normalize()?;
-            vertex.color = canopy_paint(vertex.color, vertex.position.y, evergreen);
+            vertex.color =
+                canopy_paint(summer_leaf(key, vertex.color), vertex.position.y, evergreen);
         }
         Some(Self { vertices, indices })
     }
@@ -237,7 +281,7 @@ pub(crate) fn append(
 
 #[cfg(test)]
 mod tests {
-    use super::{SurfaceMeshData, Tree, Vec3, append, canopy_paint};
+    use super::{SurfaceMeshData, Tree, Vec3, append, canopy_paint, summer_leaf};
 
     #[test]
     fn crown_paint_is_bounded_and_keeps_alpha() {
@@ -250,6 +294,36 @@ mod tests {
             assert!(tip.iter().all(|x| (0.0..=1.0).contains(x)));
             assert_eq!(foot[3], pigment[3]);
             assert_eq!(tip[3], pigment[3]);
+        }
+    }
+
+    #[test]
+    fn actual_imported_clear_season_deciduous_canopies_are_green_not_autumn() {
+        for tree in [
+            Tree::AtlasMaple,
+            Tree::AtlasAspen,
+            Tree::AtlasOak,
+            Tree::AtlasElm,
+        ] {
+            let mut mesh = SurfaceMeshData::default();
+            assert!(append(&mut mesh, tree, Vec3::ZERO, 2., 5., 0.62));
+            let green = mesh
+                .colors
+                .iter()
+                .filter(|c| c[1] > c[0] && c[1] > c[2] * 2.)
+                .count();
+            assert!(
+                green * 100 / mesh.colors.len() > 75,
+                "{tree:?} must have green summer canopy"
+            );
+            assert!(
+                mesh.colors.iter().any(|c| c[0] < 0.15 && c[0] > c[1]),
+                "preserve painted wood"
+            );
+        }
+        let bark = [0.125, 0.051, 0.031, 1.];
+        for tree in ["aspen", "maple", "oak", "elm"] {
+            assert_eq!(summer_leaf(tree, bark), bark);
         }
     }
 
