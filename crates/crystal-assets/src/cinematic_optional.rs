@@ -189,6 +189,7 @@ fn publish(data: &mut GameDataSet, mut room: MapModule) -> Result<()> {
     data.maps.remove(&id);
     let mut rebuilt = data.assemble_map_module_from_compiled_payloads(&id)?;
     rebuilt.blocks = room.blocks;
+    rebuilt.attributes = room.attributes;
     data.maps.insert(id, rebuilt);
     Ok(())
 }
