@@ -38,13 +38,46 @@ pub(super) fn mittens(m: &mut Model, name: &str) {
         // curved scleral socket, keeping its white/ink native face visible
         // while the two independently moving mitten parents blink.
         let paired = name == "mispair";
-        m.ball(lid, WHITE, [x, y + 8, 13], [8, 11, if paired { 7 } else { 6 }]);
+        m.ball(
+            lid,
+            WHITE,
+            [x, y + 8, 13],
+            [8, 11, if paired { 7 } else { 6 }],
+        );
         m.eye(j, [x - 2 * s, y + 7, if paired { 16 } else { 17 }], 7);
+        if paired {
+            // The upper rim has its own edge joint (not the lid or focus
+            // joint). A deeper iris cannot attach that independent curved
+            // loft when the mitten rotates. Preserve the visible front of
+            // the actual ink edge and extend its solid back through the
+            // sclera into the fabric. Its true thickness is then retained
+            // even during the independent blink and hover swing.
+            let edge = m.parts.last().expect("native upper lid").vertices.clone();
+            let front = m.mesh.positions[edge.clone()]
+                .iter()
+                .map(|p| p[2])
+                .fold(f32::NEG_INFINITY, f32::max);
+            let back = m.mesh.positions[edge.clone()]
+                .iter()
+                .map(|p| p[2])
+                .fold(f32::INFINITY, f32::min);
+            // Full 3D affine depth, never a detached vertex or test-only
+            // connector. The deepest ink is concealed inside real cloth.
+            let depth_scale = (front - 5.0) / (front - back);
+            for (p, n) in m.mesh.positions[edge.clone()]
+                .iter_mut()
+                .zip(m.mesh.normals[edge].iter_mut())
+            {
+                p[2] = front + (p[2] - front) * depth_scale;
+                n[2] /= depth_scale;
+                *n = Vec3::from_array(*n).normalize().to_array();
+            }
+        }
     }
 }
 
 pub(super) fn paper(m: &mut Model, name: &str) {
-    paper_family::sculpt(m,name);
+    paper_family::sculpt(m, name);
 }
 
 pub(super) fn butter(m: &mut Model, name: &str) {

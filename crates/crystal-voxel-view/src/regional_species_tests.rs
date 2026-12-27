@@ -1799,6 +1799,15 @@ fn native_mispair_both_animated_eye_edges_stay_seated_in_real_knit_sockets() {
     // Both independently moving parents must keep their existing
     // three gaze tracks, and every real closed part stays attached.
     assert_eq!(rig.joints.len(), super::EYES+2*super::EYE_TRACKS);
+    // The two true upper rims retain their separate live owner, with
+    // solid depths far exceeding the old shallow ink-only geometry.
+    // This proves the fix is in the actual mesh, not attachment tolerance.
+    for owner in [super::EYES+2,super::EYES+super::EYE_TRACKS+2] {
+        let rim=rig.anatomy.iter().find(|part|part.name.starts_with(&format!("{owner}/oval-"))).unwrap();
+        let (lo,hi)=species_rig::point_bounds(rim.vertices.clone()
+            .map(|v|Vec3::from_array(rig.neutral.positions[v])));
+        assert!(hi.z-lo.z>0.14,"{} must contain the hidden textile seat",rim.name);
+    }
     let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
     for clip in Clip::ALL {
         for phase in [0.,0.25,0.5,0.75,1.] {
