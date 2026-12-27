@@ -130,6 +130,9 @@ pub(super) fn append(
         for p in parts {
             claimed[p] = true;
             mesh.authored_cells[p] = Some("northstar/gym/harbor");
+            // The exact replaced all-WALL block now has a level-zero authored
+            // base; drop the old wall support without touching any walkable cell.
+            mesh.footing_heights[p] = 0.;
         }
     }
 }
@@ -181,7 +184,7 @@ mod tests {
             let project = |frame: &VisualWorldFrame, tiles: &[VisualTile]| {
                 let mut m = TerrainMeshData {
                     authored_cells: vec![None; 16],
-                    footing_heights: vec![0.; 16],
+                    footing_heights: vec![7.25; 16],
                     ..Default::default()
                 };
                 let mut claimed = vec![false; 16];
@@ -192,7 +195,7 @@ mod tests {
             let owns = matches!(id, 5 | 6);
             let (m, claims) = project(&f, &tiles);
             assert_eq!(claims, [owns; 16]);
-            assert_eq!(m.footing_heights, [0.; 16]);
+            assert_eq!(m.footing_heights, [if owns {0.} else {7.25}; 16]);
             if owns {
                 assert!(m.solid.indices.len() > 1000);
                 assert!(
@@ -202,10 +205,14 @@ mod tests {
                         && p[2] <= 32.001)
                 );
                 f.boundary_warps = vec![IVec2::new(2, 2)].into();
-                assert!(!project(&f, &tiles).1.iter().any(|b| *b));
+                let (unchanged, refused) = project(&f, &tiles);
+                assert!(!refused.iter().any(|b| *b));
+                assert_eq!(unchanged.footing_heights,[7.25;16]);
                 f.boundary_warps = Vec::new().into();
                 tiles[3].source.tile_index = u16::MAX;
-                assert!(!project(&f, &tiles).1.iter().any(|b| *b));
+                let (unchanged, refused) = project(&f, &tiles);
+                assert!(!refused.iter().any(|b| *b));
+                assert_eq!(unchanged.footing_heights,[7.25;16]);
             }
         }
     }

@@ -136,6 +136,9 @@ pub(super) fn append(
         for p in parts {
             claimed[p] = true;
             mesh.authored_cells[p] = Some("northstar/gym/substation");
+            // The exact replaced all-WALL block now has a level-zero authored
+            // base; drop the old wall support without touching any walkable cell.
+            mesh.footing_heights[p] = 0.;
         }
     }
 }
@@ -203,7 +206,7 @@ mod tests {
             let project = |frame: &VisualWorldFrame, tiles: &[VisualTile]| {
                 let mut mesh = TerrainMeshData {
                     authored_cells: vec![None; 16],
-                    footing_heights: vec![0.; 16],
+                    footing_heights: vec![7.25; 16],
                     ..Default::default()
                 };
                 let mut claimed = vec![false; 16];
@@ -214,7 +217,7 @@ mod tests {
             let (mesh, claimed) = project(&frame, &tiles);
             let static_hardware = matches!(id, 0x09 | 0x0a | 0x0e | 0x0f);
             assert_eq!(claimed, [static_hardware; 16]);
-            assert_eq!(mesh.footing_heights, [0.; 16]);
+            assert_eq!(mesh.footing_heights, [if static_hardware {0.} else {7.25}; 16]);
             if static_hardware {
                 assert!(mesh.solid.indices.len() > 1000);
                 assert!(
@@ -224,10 +227,14 @@ mod tests {
                         && p[2] <= 32.001)
                 );
                 frame.boundary_warps = vec![IVec2::new(2, 2)].into();
-                assert!(!project(&frame, &tiles).1.iter().any(|b| *b));
+                let (unchanged, refused) = project(&frame, &tiles);
+                assert!(!refused.iter().any(|b| *b));
+                assert_eq!(unchanged.footing_heights,[7.25;16]);
                 frame.boundary_warps = Vec::new().into();
                 tiles[3].source.tile_index = u16::MAX;
-                assert!(!project(&frame, &tiles).1.iter().any(|b| *b));
+                let (unchanged, refused) = project(&frame, &tiles);
+                assert!(!refused.iter().any(|b| *b));
+                assert_eq!(unchanged.footing_heights,[7.25;16]);
             }
         }
     }

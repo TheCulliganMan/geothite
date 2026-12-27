@@ -415,6 +415,31 @@ pub(super) fn prepare(
     Ok(())
 }
 
+// The Jo relief is keyed to the installed blocked metatile and each live
+// quadrant, not to a timber illustration's optional donor identity.
+// Retain the visual drawing/texture; only prevent this one shape remap.
+#[cfg(any(test, feature = "voxel-view"))]
+fn jo_original_relief_identity(
+    map: &str, x: i32, y: i32, tile: &VisualTileSource,
+) -> bool {
+    if map != "MnMinneapolisDispatcherHouse" || x<0 || y<0 {
+        return false;
+    }
+    static PLAN: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../../crystal-voxel-view/src/mesh/northstar_room_relief/jo_home.json"))
+            .expect("installed Jo relief source")
+    });
+    let (cx,cy)=(x as usize/2,y as usize/2);
+    let Some(row)=PLAN["rows"].get(cy).and_then(|v|v.as_str()) else {return false};
+    let Some(cell)=row.as_bytes().get(cx*3..cx*3+3) else {return false};
+    if cell[2]==b'.' || PLAN["bank"].as_str()!=Some(tile.tileset_id.as_ref()) {
+        return false;
+    }
+    let Ok(id)=u16::from_str_radix(std::str::from_utf8(&cell[..2]).expect("authored hex"),16) else {return false};
+    tile.metatile_id==id && usize::from(tile.subtile_column)==x as usize%4
+        && usize::from(tile.subtile_row)==y as usize%4
+}
+
 impl Cache {
     pub(super) fn has_clinic_tray(&self, map: &str) -> bool {
         matches!(self.0.get(map), Some(Some(room)) if room.clinic_tray)
@@ -474,6 +499,7 @@ impl Cache {
         y: i32,
         tile: &mut VisualTileSource,
     ) {
+        if jo_original_relief_identity(&source.map.map_name,x,y,tile) {return;}
         if let Some((room, cell)) = self.cell(source, x, y)
             && cell.drawings.is_some()
             && cell.authored_shape
@@ -491,6 +517,25 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::{Assets, Drawing, Glyph, Image, TilesetArt, plain_plank, plank_edge};
+    #[test]
+    fn jo_shape_keeps_exact_installed_blocked_identity_not_floor_or_changed_source() {
+        use super::jo_original_relief_identity;
+        use crystal_render_api::VisualTileSource;
+        let map="MnMinneapolisDispatcherHouse";
+        let mut source=VisualTileSource {
+            tileset_id:"mn_home_traditional_house_minneapolisdispatcherhouse".into(),
+            metatile_id:0x02,subtile_column:0,subtile_row:0,tile_index:0,
+        };
+        assert!(jo_original_relief_identity(map,0,0,&source));
+        assert!(!jo_original_relief_identity("MnMinneapolisDispatchOffice",0,0,&source));
+        source.metatile_id=0x03;
+        assert!(!jo_original_relief_identity(map,0,0,&source));
+        source.metatile_id=0x02;source.subtile_column=1;
+        assert!(!jo_original_relief_identity(map,0,0,&source));
+        source.subtile_column=0;source.metatile_id=0x1b;source.subtile_row=0;
+        assert!(!jo_original_relief_identity(map,0,4,&source));
+    }
+
 
     #[test]
     fn plank_joint_only_crosses_exposed_matching_floor() {
