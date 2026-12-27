@@ -361,3 +361,37 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-mill-spirits.py -- target/mill-spirit-family
+
+### Knotlet / Lasserp / Knotitan — original Minnesota twine dragons
+
+MN_137 (#72, 22 inches), MN_138 (#73, 104 inches), MN_270 (#74, 144 inches).
+Exact approved normal RGB555 (32767,11996,5388,0), (32767,8826,4298,0),
+(32767,13054,3309,0). The original small hay-knot body becomes a loose
+lasso drake and finally a heavy three-bight over-under knot. Real
+closed continuous rope tubes have a genuine helical three-strand braid
+with raised grooves, finer fiber relief and contrasting native pigment.
+Native loops have actual open inner spaces, not solid round props.
+Adult limbs return through their bights; original tail pivot and terminal
+wrap retain their native right/tip ownership. Small and giant feet share
+the exact source minimum y=1 with no floating body support. Native
+moving jaw/tassels, eyes, brows, crest and tail hinges, canonical sizes
+and existing slide/attack clips remain unchanged.
+
+Native source front/back 2bpp SHA256:
+- Knotlet: 1721fcf1a28485e276989e7b8a269ed5bdc4279fcfce242c1033a830719694a2 / 956f77ed9a36c84f835584ade19a7832c0a97c8311e293a96183f5f4bd374e5c
+- Lasserp: 5fdd8b455880019b36128e488096137e6294b2c4a23d4ca935bc59e4499c4b7e / 09188eb4a53c1a09f77cbbcb133f00d97701e4694cd8b6689953f56972ab7f27
+- Knotitan: ebb218902e4b33e540d27d0a5608e003e10d6eb41d99230794069f2820db10c6 / 44dbc39dd2c4f3ac888afce0a4381928944894f21403bf9b8c523058abbedcc5
+
+Source receipt: 11/9/14 closed components, 11228/11224/15570 authored
+vertices, 22412/22412/31084 triangles. All 34 parts independently
+validated closed manifold, positive volume, unit normals, finite
+geometry, exact pigment limits and neutral attached bounds. Native
+bank and editable/evaluated asset hashes, canonical IDs/height and
+owner counts are in twine-dragon-family.source.json. CPU authored
+studio preview excludes native dynamic face and chin tassels.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-twine-dragons.py -- target/twine-dragon-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-twine-dragons.py -- target/twine-dragon-family

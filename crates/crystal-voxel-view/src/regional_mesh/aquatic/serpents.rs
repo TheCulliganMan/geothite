@@ -144,80 +144,20 @@ fn rattler(m: &mut Model, adult: bool) {
 }
 
 fn twine(m: &mut Model, stage: i32) {
-    m.tail_pivots([10, 32, -3], [58, 50, -37]);
-    let radius = if stage == 3 { 40 } else { 23 };
     let y = if stage == 1 { 51 } else { 83 };
     let [rope, shade] = [LIGHT, DARK].map(|i| m.pigment(i));
-    if stage == 2 {
-        sweep(
-            m,
-            BODY,
-            Vec3::Y,
-            80,
-            |t| {
-                let (x, z) = (t * TAU - 3.5).sin_cos();
-                let rise = (1. - t).powi(7);
-                let y = 12. + 23. * rise + 13. * t.powi(6);
-                Vec3::new(25. * x, y, (22. + 9. * rise) * z - 3.)
-            },
-            |t, z| {
-                let twist = (t * TAU * 6. + z * 1.8).cos();
-                let rib = 0.84 * (t * TAU * 15. + z * 2.5).sin();
-                (
-                    12. + rib * (z + 1.) * 0.5,
-                    rope.lerp(shade, (-twist * 1.12).clamp(0., 1.)),
-                )
-            },
-        );
-    } else {
-        mantle(m, BODY, [0, radius, 0], [radius; 3], |p| {
-            let winding = (p.x * 15. + p.y * 21. - p.z * 8.).cos();
-            shade.lerp(rope, ((winding - 0.06) * 1.6).clamp(0., 1.))
-        });
-        // Actual windings follow the ball in alternating planes. Vary
-        // their radial distance at crossings for the over-under weave.
-        for (i, angle) in [-0.76_f32, 0.72, -0.34].into_iter().enumerate() {
-            let (dy, dx) = angle.sin_cos();
-            let phase = i as f32 * 2.09;
-            sweep(
-                m,
-                BODY,
-                Vec3::new(-dy, dx, 0.),
-                72,
-                |t| {
-                    let a = t * TAU + phase;
-                    let (x, z) = a.sin_cos();
-                    let r = radius as f32 - 1.8 + 3. * (a * 4. + phase).cos();
-                    Vec3::new(x * dx * r, radius as f32 + x * dy * r, z * r)
-                },
-                |t, z| {
-                    let twist = (t * TAU * 13. + z * 2.6).cos();
-                    (
-                        4. + stage as f32 * 0.57 + 0.5 * twist,
-                        rope.lerp(shade, 0.47 * twist.max(0.)),
-                    )
-                },
-            );
+    let name = ["knotlet", "lasserp", "knotitan"][(stage - 1) as usize];
+    m.tail_pivots([10, 32, -3], [58, 50, -37]);
+    for (s, arm, crest) in [(-1, LEFT, CREST), (1, RIGHT, RIGHT_CREST)] {
+        m.hinge(crest, [s * 12, y + 10, 18]);
+        if stage >= 2 {
+            m.hinge(arm, [s * 10, 48, 1]);
         }
     }
-    m.taper(BODY, LIGHT, [0, 24, 1], [0, y, 12], 16, 11);
-    if stage >= 2 {
-        for i in 0..3 {
-            m.tilt(
-                BODY,
-                if i % 2 == 0 { DARK } else { LIGHT },
-                [0, y - 11 - i * 9, 12 - i * 2],
-                [16, 8, 14],
-                [0, 0, if i % 2 == 0 { 23 } else { -23 }],
-            );
-        }
-    }
-    mantle(m, HEAD, [0, y, 20], [22, 17, 21], |p| {
-        let hood = p.x.abs() + 0.33 * p.z - p.y * 0.66;
-        let stripe = ((0.18 - (hood - 0.63).abs()) * 7.).clamp(0., 1.);
-        rope.lerp(shade, stripe)
-    });
-    m.ball(HEAD, LIGHT, [0, y - 6, 34], [15, 10, 16]);
+    // Genuine closed over-under trefoil, open lasso bight and physical
+    // helical three-strand braid. Maintain the original dynamic native
+    // mouth/tassels, eyes, crest owners, tail hinges and grounding.
+    super::super::starter_sculpts::append(m, name);
     let knot = mouth(m, LIGHT, [y - 11, 52], 12 + stage, 18, 5 - stage * 2);
     if stage > 1 {
         // A twisted chin tassel is short on Lasserp and splits on Knotitan.
@@ -246,86 +186,12 @@ fn twine(m: &mut Model, stage: i32) {
     }
     m.pair(HEAD, DARK, [6, y - 4, 48], [2; 3]);
     eyes(m, [y + 4, 33], 13, 7);
-    for (s, arm, foot, crest) in [
-        (-1, LEFT, LEFT_FOOT, CREST),
-        (1, RIGHT, RIGHT_FOOT, RIGHT_CREST),
-    ] {
-        m.hinge(crest, [s * 12, y + 10, 18]);
-        m.taper(
-            crest,
-            LIGHT,
-            [s * 12, y + 10, 18],
-            [s * 19, y + 22 + stage * 3, 4],
-            6,
-            1,
-        );
-        if stage >= 2 {
+    if stage >= 2 {
+        for s in [-1, 1] {
             m.brow([s * 14, y + 10, 33], LIGHT, [11, 4, 8], s * 24);
-            m.hinge(arm, [s * 10, 48, 1]);
-            m.taper(arm, LIGHT, [s * 8, 48, 0], [s * 41, 53, 20], 11, 7);
-            // Return through the knot, with alternating strands around the bight.
-            sweep(
-                m,
-                arm,
-                Vec3::Z,
-                80,
-                |t| {
-                    let (x, y) = (t * 5.97 - 0.96).sin_cos();
-                    Vec3::new(
-                        s as f32 * (56. + 18. * x),
-                        43. + 19. * y,
-                        29. + 7. * x - 3. * y,
-                    )
-                },
-                |t, z| {
-                    let twist = (t * TAU * 11. + z * 2.6).cos();
-                    (
-                        5.5 + 0.55 * twist,
-                        rope.lerp(shade, (-twist * 0.71).max(0.)),
-                    )
-                },
-            );
-            m.tilt(arm, DARK, [s * 39, 52, 20], [7, 11, 9], [0, 0, 21 * s]);
         }
-        if stage != 2 {
-            m.taper(
-                foot,
-                DARK,
-                [s * (radius - 13), radius, 3],
-                [s * (radius - 7), 8, 10],
-                9,
-                8,
-            );
-            m.ball(foot, DARK, [s * (radius - 7), 7, 12], [12, 7, 13]);
-            m.ball(foot, LIGHT, [s * (radius - 7), 8, 17], [10, 6, 12]);
-        }
-    }
-    sweep(
-        m,
-        RIGHT,
-        Vec3::Z,
-        44,
-        |t| {
-            Vec3::new(
-                9. + 49. * (1.6 * t).sin(),
-                23. + 27. * t * t - 13. * (t * PI).sin(),
-                -8. - 29. * (1.6 * t).sin(),
-            )
-        },
-        |t, z| {
-            let twist = (t * TAU * 3. + z * 1.2).cos();
-            (9. - 2. * t, rope.lerp(shade, (-twist * 1.2).clamp(0., 1.)))
-        },
-    );
-    m.ball(RIGHT_TIP, DARK, [57, 53, -37], [10; 3]);
-    if stage == 3 {
-        m.tilt(RIGHT_TIP, LIGHT, [57, 53, -37], [12, 6, 12], [0, 0, 35]);
-        m.tilt(RIGHT_TIP, LIGHT, [57, 53, -37], [6, 12, 12], [0, 0, 35]);
-    } else {
-        m.taper(RIGHT_TIP, LIGHT, [58, 58, -36], [52, 72, -36], 7, 2);
     }
 }
-
 fn skink(m: &mut Model, adult: bool) {
     m.tail_pivots([0, 32, -31], [57, 71, -30]);
     let [dark, stripe] = [DARK, LIGHT].map(|i| m.pigment(i));
