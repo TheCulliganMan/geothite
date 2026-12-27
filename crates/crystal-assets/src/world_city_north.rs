@@ -243,6 +243,68 @@ fn install_front(
     set(city, x / 2, y / 2, lot.door);
     Ok(())
 }
+/// Hand-authored public forecourts. These reuse native plank, road and
+/// snow-aware surface drawings from the same bank. Only local forest cells
+/// beside new doors open; no existing walking cell changes permission.
+fn district_forecourt(data: &GameDataSet, city: &mut MapModule) -> Result<()> {
+    // (metatile x,y, old expected collision is wall, new native paving)
+    let patches: &[(u16, u16, bool, u16)] = match city.id.as_str() {
+        "MnBrainerd" => &[
+            (17, 10, false, 0x01),
+            (18, 10, true, 0x01),
+            (19, 10, true, 0x01),
+            (17, 11, false, 0x01),
+            (18, 11, false, 0x01),
+            (19, 11, false, 0x01),
+        ],
+        "MnGrandMarais" => &[
+            (15, 3, false, 0xbb),
+            (16, 3, true, 0xbb),
+            (17, 3, true, 0xbb),
+            (15, 4, false, 0xbb),
+            (16, 4, true, 0xbb),
+            (17, 4, true, 0xbb),
+        ],
+        "MnLeechLake" => &[
+            (9, 7, false, 0x88),
+            (10, 7, false, 0x88),
+            (11, 7, false, 0x88),
+        ],
+        "MnMilleLacs" => &[
+            (7, 4, false, 0x88),
+            (8, 4, false, 0x88),
+            (9, 4, true, 0x88),
+            (10, 4, true, 0x88),
+        ],
+        "MnDetroitLakes" => &[
+            (1, 9, false, 0x8b),
+            (2, 9, false, 0x8b),
+            (3, 9, false, 0x8b),
+        ],
+        "MnEly" => &[(10, 14, false, 0x31), (11, 14, true, 0x31)],
+        "MnMoorhead" => &[], // the new grain yard has its own broad paved courts
+        _ => unreachable!("only explicit north districts"),
+    };
+    for &(x, y, was_wall, paving) in patches {
+        let current = block(city, x, y);
+        let expected = if was_wall { ["WALL"; 4] } else { ["FLOOR"; 4] };
+        ensure!(
+            exact(data, city, current, expected) && exact(data, city, paving, ["FLOOR"; 4]),
+            "north forecourt preimage {} {x},{y} {current:02x}",
+            city.id
+        );
+        // Door return positions are already checked by install_front. No
+        // existing read/warp/coordinate trigger, moving actor or scripted
+        // block may be obscured by the new plaza surface.
+        ensure!(
+            (0..2).all(|dy| (0..2).all(|dx| !occupied(city, x * 2 + dx, y * 2 + dy))),
+            "north forecourt overlaps occupied {} {x},{y}",
+            city.id
+        );
+        set(city, x, y, paving);
+    }
+    Ok(())
+}
 fn add_moorhead_yard(
     data: &GameDataSet,
     city: &mut MapModule,
@@ -328,6 +390,7 @@ impl GameDataSet {
                 expand_moorhead(self, &mut city)?;
             }
             install_front(self, &mut city, lot, plan)?;
+            district_forecourt(self, &mut city)?;
             if let Some(shop) = &plan.shop {
                 ensure!(
                     shop.stock.iter().all(|id| self.items.contains_key(id))
