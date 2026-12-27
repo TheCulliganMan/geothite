@@ -2876,4 +2876,3 @@ fn build_terrain_mesh_internal_with_background(
     mesh.snow_ground = None;
     Ok(mesh)
 }
-
