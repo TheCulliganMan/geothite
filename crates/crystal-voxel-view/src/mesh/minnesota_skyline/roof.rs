@@ -286,6 +286,7 @@ impl Roof<'_> {
     pub(super) fn pennant(&mut self, x: f32, height: f32, paint: Paint) {
         self.block([x, height * 0.48, 0.], [0.105, height + 0.55, 0.105], IRON);
         self.block([x, height + 0.22, 0.], [0.22, 0.24, 0.22], BRASS);
+        let cloth = self.mesh.positions.len();
         let mut left = Vec3::new(x, height, 0.);
         for (length, drop, fold, width, color) in [
             (0.42, 0.15, 0.12, 0.76, CREAM),
@@ -306,6 +307,17 @@ impl Roof<'_> {
             self.face([left, a, b, right], color);
             self.face([right, b, a, left], color);
             left = right;
+        }
+        // Only the cloth bends. The pole, attachment edge and tip cap
+        // remain fixed. Use the existing map-registered wind role shared
+        // by all forward/shadow passes (and the reduced-motion preference).
+        let root = self.ridge.x + x * self.unit;
+        for (p, uv) in self.mesh.positions[cloth..]
+            .iter()
+            .zip(&mut self.mesh.uvs[cloth..])
+        {
+            let flex = ((p[0] - root) / (2. * self.unit)).clamp(0., 1.);
+            *uv = [crate::north_light::CROWN_UV, flex * flex * 0.24];
         }
     }
 

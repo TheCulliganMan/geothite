@@ -227,15 +227,15 @@ def wheel():
   color=['wheel teal enamel','wheel red enamel','wheel yellow enamel','wheel blue enamel'][i%4]
   # Genuine suspended gondolas, independent level seat/body and roof
   # centered on the axle pins. Their lowest seat remains above kiosk roof.
-  cyl('Gondola axle suspension',.067,.99,(x,cy,z),'brushed stainless',12,(math.pi/2,0,0))
+  cyl(f'Gondola {i:02d} Gondola axle suspension',.067,.99,(x,cy,z),'brushed stainless',12,(math.pi/2,0,0))
   for q in [-.26,.26]:
-   beam('Gondola hanging strut',(x+q,cy,z),(x+q,cy,z-.58),.030,'ironwork')
-  box('Seated gondola enamel lower body',x-.31,x+.31,cy-.29,cy+.29,z-.76,z-.49,color,.045)
-  box('Gondola upholstered bench',x-.25,x+.25,cy-.20,cy+.20,z-.51,z-.46,'woodcream')
-  box('Gondola roof cap',x-.37,x+.37,cy-.33,cy+.33,z-.17,z-.09,color,.045)
-  for q in [-.28,.28]:box('Cabin curved sash rail',x+q-.025,x+q+.025,cy-.24,cy+.24,z-.49,z-.17,'brushed stainless',.009)
-  box('Gondola safety rail',x-.28,x+.28,cy-.29,cy-.24,z-.40,z-.365,'brushed stainless',.006)
-  box('Tiny gondola lamp lens',x-.074,x+.074,cy-.31,cy-.255,z-.62,z-.53,'light cool',.015)
+   beam(f'Gondola {i:02d} Gondola hanging strut',(x+q,cy,z),(x+q,cy,z-.58),.030,'ironwork')
+  box(f'Gondola {i:02d} Seated gondola enamel lower body',x-.31,x+.31,cy-.29,cy+.29,z-.76,z-.49,color,.045)
+  box(f'Gondola {i:02d} Gondola upholstered bench',x-.25,x+.25,cy-.20,cy+.20,z-.51,z-.46,'woodcream')
+  box(f'Gondola {i:02d} Gondola roof cap',x-.37,x+.37,cy-.33,cy+.33,z-.17,z-.09,color,.045)
+  for q in [-.28,.28]:box(f'Gondola {i:02d} Cabin curved sash rail',x+q-.025,x+q+.025,cy-.24,cy+.24,z-.49,z-.17,'brushed stainless',.009)
+  box(f'Gondola {i:02d} Gondola safety rail',x-.28,x+.28,cy-.29,cy-.24,z-.40,z-.365,'brushed stainless',.006)
+  box(f'Gondola {i:02d} Tiny gondola lamp lens',x-.074,x+.074,cy-.31,cy-.255,z-.62,z-.53,'light cool',.015)
 {'spoon':spoon,'wheel':wheel}[kind]()
 bpy.ops.object.select_all(action='DESELECT')
 for o in model.objects:o.select_set(True)

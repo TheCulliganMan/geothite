@@ -14,6 +14,7 @@ use crate::city_lights;
 use crate::profile::CellShape;
 
 mod authored_civic;
+pub(in crate::mesh) mod fair_wheel_motion;
 mod cottages;
 pub(super) mod depots;
 mod elevation;

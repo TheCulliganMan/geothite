@@ -2,6 +2,7 @@
 //! GLB catalog and fitted into Rochester's exact existing 12x8 source lot.
 //! Unlike the former building helper, all visible topology and corner normals
 //! are authored in the asset. No gameplay geometry is supplied by GLB.
+use super::super::fair_wheel_motion;
 use crate::mesh::{GridGeometry, SurfaceMeshData};
 use crate::{city_lights, model_storage, scenery_finish};
 use bevy::prelude::{Mat4, Vec3};
@@ -122,6 +123,7 @@ struct Piece {
     finish: Finish,
     roughness: f32,
     metallic: f32,
+    wheel_part: fair_wheel_motion::Part,
 }
 
 fn finish(name: &str) -> Finish {
@@ -248,6 +250,7 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
                     finish: finish(mat.name().unwrap_or("")),
                     roughness: pbr.roughness_factor(),
                     metallic: pbr.metallic_factor(),
+                    wheel_part: fair_wheel_motion::role(node.name().unwrap_or("")),
                 });
             }
         }
@@ -455,7 +458,7 @@ fn append_transformed(
                         color[k] += ([0.83, 0.91, 0.98][k] - color[k]) * alpha;
                     }
                 }
-                let uv = match primitive.finish {
+                let mut uv = match primitive.finish {
                     Finish::Stone => [
                         p.x,
                         scenery_finish::TOWN_PAINT_BASE + 32. + p.y.min(7.) * 0.27,
@@ -463,6 +466,16 @@ fn append_transformed(
                     Finish::Roof => [p.x, scenery_finish::TOWN_SLATE_BASE + p.y.min(7.) * 0.27],
                     _ => scenery_finish::ATLAS_PAINT_UV,
                 };
+                if asset == Asset::Wheel {
+                    let light = primitive.finish == Finish::Light;
+                    uv = fair_wheel_motion::uv(primitive.wheel_part, p, scale, light).unwrap_or(
+                        if light {
+                            [0., city_lights::UV_BASE + 2.]
+                        } else {
+                            uv
+                        },
+                    );
+                }
                 bounds[0] = bounds[0].min(q.x);
                 bounds[1] = bounds[1].max(q.x);
                 bounds[2] = bounds[2].min(q.y);
@@ -485,13 +498,11 @@ fn append_transformed(
             bounds[3] = bounds[3].max(bounds[2] + 0.001);
             scenery_finish::mark_source_glass(target, start..end, bounds, true);
         } else if primitive.finish == Finish::Light {
-            if asset == Asset::Wheel {
-                // Reuse the established emissive fair marquee shader; a
-                // single ride must not exhaust the city's point-light allocation.
-                target.uvs[start..end].fill([0., city_lights::UV_BASE + 2.]);
-            } else {
+            if asset != Asset::Wheel {
                 city_lights::mark_window(target, start..end, owner, false);
             }
+            // Wheel bulbs already carry their motion/emission tag, avoiding
+            // point light allocation and keeping each light on its real car.
         }
     }
     target.positions.len() > owner
@@ -729,6 +740,70 @@ mod tests {
                     .iter()
                     .any(|&uv| scenery_finish::source_glass_coordinates(uv).is_some())
             );
+        }
+    }
+
+    #[test]
+    fn actual_wheel_glb_preserves_all_sixteen_rigid_gondola_groups() {
+        use super::super::super::fair_wheel_motion::{
+            CABIN, CABIN_LAMP, Part, ROTOR, ROTOR_LAMP, decode, offset_at,
+        };
+        let pieces = model(Asset::Wheel).expect("real authored wheel");
+        for i in 0..16 {
+            assert!(
+                pieces
+                    .iter()
+                    .filter(|p| p.wheel_part == Part::Cabin(i))
+                    .count()
+                    > 6,
+                "cabin {i}"
+            );
+        }
+        assert!(pieces.iter().any(|p| p.wheel_part == Part::Fixed));
+        assert!(pieces.iter().any(|p| p.wheel_part == Part::Rotor));
+        let grid = GridGeometry {
+            width: 8,
+            height: 6,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = SurfaceMeshData::default();
+        assert!(append(Asset::Wheel, &mut mesh, &grid, 0., 0., false));
+        let mut codes = std::collections::BTreeSet::new();
+        for &uv in &mesh.uvs {
+            if uv[0] == CABIN || uv[0] == CABIN_LAMP {
+                codes.insert(uv[1] as u32);
+                let radius = decode(uv).length();
+                assert!((radius - 24.8).abs() < 0.08);
+                assert!(offset_at(uv, 15., false).length() > 30.);
+            }
+        }
+        assert_eq!(codes.len(), 16);
+        assert!(mesh.uvs.iter().any(|u| u[0] == ROTOR));
+        assert!(mesh.uvs.iter().any(|u| u[0] == ROTOR_LAMP));
+        assert!(mesh.uvs.iter().any(|u| u[0] == CABIN_LAMP));
+        // Real asset vertices stay on the authorized rear support envelope
+        // at every 90-degree sample, not only the authoring pose.
+        for seconds in [0., 7.5, 15., 22.5, 30., 45., 60.] {
+            for (&p, &uv) in mesh.positions.iter().zip(&mesh.uvs) {
+                let delta = if (ROTOR..=CABIN_LAMP).contains(&uv[0]) {
+                    offset_at(uv, seconds, false)
+                } else {
+                    Vec3::ZERO.truncate()
+                };
+                let q = [p[0] + delta.x, p[1] + delta.y, p[2]];
+                assert!(
+                    q[0] >= -0.05
+                        && q[0] <= 64.05
+                        && q[1] >= 2.7 * 8.
+                        && q[1] <= 12.6 * 8.
+                        && q[2] > -48.
+                        && q[2] < -32.,
+                    "motion escaped source support at {seconds}s: {q:?}"
+                );
+            }
         }
     }
 }

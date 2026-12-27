@@ -1084,7 +1084,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     town_timber=all(timber>=vec2<f32>(0.0)) && all(timber<vec2<f32>(16.0));
     timber_relief_uv=timber;
     city_source_window = in.uv.y >= 1280.0 && in.uv.y <= 1280.25;
-    atlas_paint = abs(in.uv.x - 86400.0) < 0.5;
+    // Motion tags use the original model pigments; the second component
+    // is packed wheel displacement, not a texture or emissive UV address.
+    let fair_ride = in.uv.x >= 86499.5 && in.uv.x < 86503.5;
+    atlas_paint = abs(in.uv.x - 86400.0) < 0.5 || fair_ride;
     source_road=in.uv.x>=79500.0 && in.uv.x<81500.0
         && in.uv.y>=-5000.0 && in.uv.y< -2000.0;
     source_paving=(in.uv.x>=82500.0 && in.uv.x<84000.0
@@ -2561,7 +2564,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             *(window_light/(1.0+6.0*window_light))*(6.0*terrain.city_night.x);
         shaded += vec3<f32>(0.94,0.46,0.15) * (glints / (1.0 + glints)) * terrain.city_night.x;
 @if(VERTEX_UVS_A) {
-        let city_role = in.uv.y - 1248.0;
+        let fair_ride_lamp = abs(in.uv.x-86501.0)<0.5 || abs(in.uv.x-86503.0)<0.5;
+        let fair_ride_surface = in.uv.x>=86499.5 && in.uv.x<86503.5;
+        let city_role = select(select(in.uv.y-1248.0,-1.0,fair_ride_surface),2.0,fair_ride_lamp);
         if (city_role >= 0.0 && city_role <= 3.0) || city_source_window || luminous_glass {
             // Emission is independent of moonlight, cast shade and camera.
             // Keep a shallow edge/face response so panes retain their volume.

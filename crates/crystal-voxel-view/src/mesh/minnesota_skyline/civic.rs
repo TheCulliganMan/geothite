@@ -2,6 +2,7 @@
 
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+use super::super::minnesota_architecture::fair_wheel_motion;
 use bevy::prelude::Vec3;
 
 use super::roof::{BRASS, COPPER, CREAM, IRON, LAKE, LAMP, Paint, Roof, SNOW, TIMBER, VERMILION};
@@ -11,6 +12,7 @@ impl Roof<'_> {
         // The main gate is far west of the middle of the long grandstand.
         // Put the wheel toward that gate and carry pennants down the ridge.
         let hub = Vec3::new(-5.5, 3.05, 0.);
+        let world_hub = self.ridge + hub * self.unit;
         self.block([-5.5, -0.09, 0.], [5.1, 0.69, 2.17], IRON);
         self.block([-5.5, 0.21, 0.], [5.21, 0.16, 2.26], CREAM);
         for side in [-1., 1.] {
@@ -18,8 +20,10 @@ impl Roof<'_> {
             for x in [-1.95, 1.95] {
                 self.beam(Vec3::new(hub.x + x, 0.22, center.z), center, 0.2, LAKE);
             }
+            let rotating = self.mesh.positions.len();
             self.rim(hub + Vec3::Z * (0.27 * side), 2.29, 0.14, VERMILION);
             self.rim(center, 0.45, 0.17, BRASS);
+            fair_wheel_motion::mark_range(self.mesh, rotating, world_hub, None);
         }
         self.block(hub.to_array(), [0.57, 0.57, 2.11], LAMP);
         // Each carriage hangs level from its own cross axle. Pigment and
@@ -29,14 +33,19 @@ impl Roof<'_> {
             let (s, c) = (i as f32 * TAU / 12.).sin_cos();
             let pin = hub + Vec3::new(2.21 * s, 2.21 * c, 0.);
             let color = colors[i % colors.len()];
+            let rotating = self.mesh.positions.len();
             for z in [-0.27, 0.27] {
                 let offset = Vec3::Z * z;
                 self.beam(hub + offset, pin + offset, 0.073, SNOW);
             }
+            fair_wheel_motion::mark_range(self.mesh, rotating, world_hub, None);
+            let cabin = self.mesh.positions.len();
             self.block(pin.to_array(), [0.13, 0.13, 0.82], IRON);
             self.block([pin.x, pin.y - 0.08, 0.], [0.69, 0.13, 0.73], color);
             self.block([pin.x, pin.y - 0.28, 0.], [0.51, 0.31, 0.52], LAMP);
             self.block([pin.x, pin.y - 0.51, 0.], [0.68, 0.26, 0.71], color);
+            let world_pin = self.ridge + pin * self.unit;
+            fair_wheel_motion::mark_range(self.mesh, cabin, world_hub, Some(world_pin));
         }
         for (x, h, color) in [
             (0., 2.62, BRASS),

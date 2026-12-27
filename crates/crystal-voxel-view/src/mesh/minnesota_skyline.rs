@@ -172,17 +172,24 @@ mod tests {
     fn fair_wheel_has_twelve_level_lit_cars_and_a_hub() {
         let mut mesh = SurfaceMeshData::default();
         append(&mut mesh, "MnStateFairgrounds", [11, 17], [0.; 3], 8.);
+        use super::super::minnesota_architecture::fair_wheel_motion::{CABIN, CABIN_LAMP, decode};
         let lights = crate::city_lights::collect(&mesh);
-        assert_eq!(lights.len(), 13);
-        let hub = lights
-            .iter()
-            .find(|lamp| lamp.position.z > 8.)
-            .expect("front axle lamp");
-        let cars = lights.iter().filter(|lamp| lamp.position.z < 8.);
-        for car in cars {
-            let dx = hub.position.x - car.position.x;
-            let dy = hub.position.y - 0.28 * 8. - car.position.y;
-            assert!((dx.hypot(dy) - 2.21 * 8.).abs() < 0.001);
+        // Fixed axle keeps its finite area light; moving cabin lamps are
+        // emissive so they do not leave a static light behind as they move.
+        assert_eq!(lights.len(), 1);
+        assert!(lights[0].position.z > 8.);
+        let mut cabins = std::collections::BTreeSet::new();
+        let mut lit = std::collections::BTreeSet::new();
+        for &uv in &mesh.uvs {
+            if uv[0] == CABIN || uv[0] == CABIN_LAMP {
+                cabins.insert(uv[1] as u32);
+                assert!((decode(uv).length() - 2.21 * 8.).abs() < 0.08);
+            }
+            if uv[0] == CABIN_LAMP {
+                lit.insert(uv[1] as u32);
+            }
         }
+        assert_eq!(cabins.len(), 12);
+        assert_eq!(lit, cabins);
     }
 }

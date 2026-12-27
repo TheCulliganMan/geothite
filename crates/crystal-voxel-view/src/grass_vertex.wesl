@@ -28,12 +28,41 @@ struct GrassUniform {
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(111) var<uniform> grass: GrassUniform;
 
+// Fair wheel role & packed suspension coordinates are generated from the
+// actual authored GLB and native source site. The same hour-wrapped GPU
+// clock drives every camera/shadow/depth pass. Sixty seconds per turn
+// divides the hour exactly, so the moving wheel never jumps at rollover.
+fn fair_ride(uv: vec2<f32>) -> bool {
+    return uv.x >= 86499.5 && uv.x < 86503.5;
+}
+fn fair_rotor(uv: vec2<f32>) -> bool {
+    return uv.x >= 86499.5 && uv.x < 86501.5;
+}
+fn fair_turn(p: vec2<f32>, seconds: f32) -> vec2<f32> {
+    let a = seconds * 0.1047197551;
+    let c = cos(a);
+    let s = sin(a);
+    return vec2<f32>(c*p.x-s*p.y,s*p.x+c*p.y);
+}
+fn fair_wheel_delta(code: f32, seconds: f32) -> vec2<f32> {
+    // Integer packed 12-bit components, 1/16 native pixel precision.
+    let bits = u32(code);
+    let p = vec2<f32>(f32(bits & 4095u),f32(bits >> 12u)) * 0.0625 - vec2<f32>(128.0);
+    return fair_turn(p,seconds) - p;
+}
+
 fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> vec4<f32> {
     var point = world;
 @if(PREPASS_PIPELINE)
     let time = prepass_globals.time;
 @else
     let time = mesh_view_bindings::globals.time;
+    if fair_ride(uv) && grass.wind.w > 0.0 {
+        // Rotor vertices store their own centered position. Every cabin
+        // vertex instead stores the same axle displacement, so the cabins
+        // remain level and their normals do not rotate with the spokes.
+        point = vec4<f32>(point.xy + fair_wheel_delta(uv.y,time-frame_delta) * world_scale,point.zw);
+    }
     if abs(uv.x - 86400.0) < 0.5 && uv.y > 0.0 && grass.wind.w > 0.0 {
         // Each mooring has one phase. Lift hull, spars and sail as one rigid
         // object, even across terrain batches. Both periods (4.5 and 3.2 s)
@@ -166,6 +195,15 @@ fn vertex(vertex_no_morph: Vertex) -> VertexOutput {
         vertex_no_morph.instance_index
     );
 
+@if(VERTEX_NORMALS && VERTEX_UVS_A && (!PREPASS_PIPELINE || NORMAL_PREPASS_OR_DEFERRED_PREPASS)) {
+    if fair_rotor(vertex.uv) && grass.wind.w > 0.0 {
+@if(PREPASS_PIPELINE)
+        let ride_time = prepass_globals.time;
+@else
+        let ride_time = mesh_view_bindings::globals.time;
+        out.world_normal = normalize(vec3<f32>(fair_turn(out.world_normal.xy,ride_time),out.world_normal.z));
+    }
+}
 @if(VERTEX_POSITIONS)
     out.world_position = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0));
 @if(VERTEX_POSITIONS && VERTEX_UVS_A) {
