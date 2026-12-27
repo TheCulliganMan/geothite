@@ -117,84 +117,13 @@ fn basin(m: &mut Model) {
     eyes(m, [76, 53], 20, 7);
 }
 
+// Original Blender softshell juveniles. The native expression and
+// opposed limb pivots remain identical to the previous geometric skin.
 fn spout(m: &mut Model, adult: bool) {
+    super::super::starter_sculpts::append(m, if adult { "crosspout" } else { "hissip" });
     let height = if adult { 70 } else { 57 };
-    let reach = if adult { 75 } else { 58 };
-    let [light, dark, white, ink] = [LIGHT, DARK, WHITE, INK].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 37, -3], [35, 32, 33], |p| {
-        let arch = p.y + (if adult { 1.22 } else { 0.72 }) * p.x.abs();
-        let edge = (arch - 0.68) * 5.;
-        let seam = (0.08 - p.x.abs()) * 8.;
-        dark.lerp(light, edge.max(seam).clamp(0., 1.))
-    });
-    // The arch follows the kettle's back. A small raised loop on the
-    // hatchling matures into the much wider turned rim of Crosspout.
-    let lift = if adult { 27. } else { 23. };
-    sweep(
-        m,
-        BODY,
-        Vec3::X,
-        38,
-        |t| {
-            let (rear, y) = (t * std::f32::consts::PI).sin_cos();
-            Vec3::new(
-                0.,
-                39. + lift * y,
-                -9. - rear * if adult { 44. } else { 35. },
-            )
-        },
-        |t, z| {
-            let brass = ((t - 0.55).abs() * 13. - 2.).clamp(0., 1.);
-            (
-                if adult { 6.5 } else { 5.3 },
-                dark.lerp(light, (brass + 0.24 * z).clamp(0., 1.)),
-            )
-        },
-    );
-    if adult {
-        for s in [-1, 1] {
-            m.tilt(
-                BODY,
-                LIGHT,
-                [s * 18, 39, -28],
-                [13, 4, 5],
-                [0, -35 * s, 23 * s],
-            );
-        }
-    }
-    mantle(m, BODY, [0, 39, 10], [33, 31, 29], |p| {
-        let seam = (p.y + 0.55 + 0.12 * p.x.abs()).abs();
-        light.lerp(dark, ((0.1 - seam) * 8.).clamp(0., 1.))
-    });
-    m.ball(HEAD, LIGHT, [0, height, 19], [26, 25, 22]);
-    // Flared hollow kettle spout, with a beveled rim and dark throat.
-    let bell = [
-        (0., 0., light),
-        (0.07, 11., light),
-        (0.4, 8., light),
-        (0.7, 6., light),
-        (0.88, 7., light),
-        (0.97, 8., light.lerp(dark, 0.32)),
-        (1., 7., light.lerp(white, 0.3)),
-        (1., 5., dark),
-        (0.96, 4., ink),
-        (0.78, 3., ink),
-        (0.74, 0., ink),
-    ];
-    m.surface(HEAD, "spout", [28, 10], |row, theta| {
-        let (t, r, paint) = bell[row as usize];
-        let (down, x) = theta.sin_cos();
-        (
-            Vec3::new(
-                r * x,
-                height as f32 - 5. + t * t * 6. - r * down,
-                29. + (reach - 29) as f32 * t,
-            ),
-            paint,
-        )
-    });
     eyes(m, [height + 7, 34], 16, 7);
-    for (s, arm, foot, _) in SIDES {
+    for (s, arm, _, _) in SIDES {
         m.brow(
             [s * 16, height + 14, 35],
             DARK,
@@ -202,43 +131,8 @@ fn spout(m: &mut Model, adult: bool) {
             s * if adult { 23 } else { 13 },
         );
         m.hinge(arm, [s * 23, 42, 11]);
-        m.tilt(arm, LIGHT, [s * 29, 34, 15], [10, 16, 11], [34, 0, s * 22]);
-        m.ball(foot, DARK, [s * 21, 16, 2], [11, 16, 13]);
-        let size = if adult { 27 } else { 18 };
-        m.tilt(foot, LIGHT, [s * 29, 7, 9], [15, 7, size], [0, s * 56, 0]);
-        m.tilt(
-            foot,
-            DARK,
-            [s * 32, 13, 12],
-            [4, 2, size - 9],
-            [0, s * 56, 0],
-        );
     }
-    mouth(
-        m,
-        LIGHT,
-        [height - 12, 42],
-        13,
-        14,
-        if adult { -4 } else { 3 },
-    );
-    if adult {
-        m.pair(BODY, DARK, [9, 39, 37], [3, 8, 3]);
-        sweep(
-            m,
-            HEAD,
-            Vec3::Z,
-            28,
-            |t| {
-                Vec3::new(
-                    (t * 5.7).sin() * 3.5,
-                    height as f32 + 6. + 24. * t,
-                    reach as f32 - 3.,
-                )
-            },
-            |t, _| (2. + 2.2 * t, white.lerp(light, 0.23 * (1. - t))),
-        );
-    }
+    mouth(m, LIGHT, [height - 12, 42], 13, 14, if adult { -4 } else { 3 });
 }
 
 fn webbing(m: &mut Model, clawed: bool) {
@@ -299,45 +193,11 @@ fn carapace(m: &mut Model, y: i32, depth: i32, points: i32) {
     });
 }
 
+// The mature turtle has four separately bound paddles, living shell vents
+// and a native flexible tail. Preserve the real brush pivot and gaze.
 fn softshell(m: &mut Model) {
-    webbing(m, false);
-    m.ball(BODY, DARK, [0, 32, -4], [55, 19, 62]);
-    carapace(m, 40, 67, 0);
-    let [dark, light] = [DARK, LIGHT].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 44, -5], [53, 15, 57], |p| {
-        let ridge = (p.x.abs() - 0.38 + 0.16 * p.z).abs();
-        let vent = (p.x.abs() - 0.78).abs() + (p.z * 9.).sin().abs() * 0.22;
-        dark.lerp(light, ((0.15 - ridge.min(vent)) * 10.).clamp(0., 1.))
-    });
-    for s in [-1, 1] {
-        m.tilt(
-            BODY,
-            LIGHT,
-            [s * 44, 47, -9],
-            [10, 13, 30],
-            [-11, 0, 24 * s],
-        );
-        m.tilt(BODY, DARK, [s * 50, 47, -6], [7, 7, 22], [-11, 0, 24 * s]);
-        for z in [-14, -5, 4] {
-            m.tilt(
-                BODY,
-                INK,
-                [s * 56, 47 + (z + 5) / 5, z],
-                [2, 4, 2],
-                [-11, 0, 24 * s],
-            );
-        }
-        m.leaf(BODY, LIGHT, [s * 11, 55, 37], [s * 23, 55, -40], 7, 4);
-    }
-    let tail = m.brush([0, 33, -50]);
-    m.taper(tail, LIGHT, [0, 33, -45], [0, 25, -81], 10, 2);
-    m.taper(BODY, LIGHT, [0, 32, 24], [0, 31, 69], 19, 15);
-    m.taper(HEAD, LIGHT, [0, 32, 43], [0, 34, 70], 17, 14);
-    m.ball(HEAD, LIGHT, [0, 35, 68], [23, 16, 21]);
-    m.taper(HEAD, LIGHT, [0, 35, 73], [0, 40, 113], 11, 5);
-    m.tilt(HEAD, LIGHT, [0, 40, 112], [7, 6, 4], [-12, 0, 0]);
-    m.pair(HEAD, DARK, [3, 41, 115], [2, 3, 2]);
-    m.pair(HEAD, DARK, [15, 43, 76], [10, 7, 9]);
+    super::super::starter_sculpts::append(m, "contrakett");
+    m.brush([0, 33, -50]);
     eyes(m, [43, 82], 15, 7);
     mouth(m, LIGHT, [28, 91], 15, 17, 2);
     for s in [-1, 1] {

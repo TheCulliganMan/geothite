@@ -162,6 +162,21 @@ fn sail(
 }
 
 fn lure(m: &mut Model, stage: i32) {
+    if stage > 1 {
+        let species = if stage == 2 { "trollure" } else { "crappeller" };
+        m.eye_joints(HEAD, 46, 8);
+        m.jaw([0, 35, 30]);
+        // Original pectoral fin pivot derived from the original native source.
+        for (s, joint) in FINS {
+            let x = if stage == 2 { 21 } else { 23 };
+            let y = if stage == 2 { 35 } else { 34 };
+            m.hinge(joint, [s*x, y, 3]);
+        }
+        m.hinge(CREST, [0, 58, 3]);
+        m.tail_pivots([4, 42, -19], [32, 45, -49]);
+        super::super::starter_sculpts::append(m, species);
+        return;
+    }
     let depth = 18 + 5 * stage;
     let height = 11 + 6 * stage;
     let [dark, gold, white] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));

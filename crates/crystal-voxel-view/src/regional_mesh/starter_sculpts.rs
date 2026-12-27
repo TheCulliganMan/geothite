@@ -195,6 +195,21 @@ static TAG_DUCKS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static SOFTSHELLS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/softshell-family.json"
+    )).expect("checked original cloud native softshell family");
+    assert_eq!(a.schema, 1);
+    a
+});
+static LURES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/lure-family.json"
+    )).expect("checked original cloud native lure family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -228,6 +243,10 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*SEED_CHEEKS
     } else if matches!(species, "riceling" | "reedraft" | "zizalith") {
         &*RICE
+    } else if matches!(species, "hissip" | "crosspout" | "contrakett") {
+        &*SOFTSHELLS
+    } else if matches!(species, "trollure" | "crappeller") {
+        &*LURES
     } else if matches!(species, "dewdant" | "barricant") {
         &*ANTS
     } else if matches!(species, "midgebit" | "skeeterex") {
@@ -498,6 +517,11 @@ mod tests {
             ("riceling", 20),
             ("reedraft", 31),
             ("zizalith", 40),
+            ("hissip", 13),
+            ("crosspout", 18),
+            ("contrakett", 30),
+            ("trollure", 33),
+            ("crappeller", 40),
             ("dewdant", 36),
             ("barricant", 46),
             ("midgebit", 31),
