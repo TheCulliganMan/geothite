@@ -288,7 +288,11 @@ fn fair(room: &mut MapModule) -> Result<()> {
         c("sjump", &[offers]),
     ];
     put(room, "MnN2OptionalFairEntry", std::mem::take(&mut intro))?;
-    coord(room, "MnN2OptionalFairEntry", &[(92, 68), (93, 68)])?;
+    coord(
+        room,
+        "MnN2OptionalFairEntry",
+        &[(92, 68), (93, 68), (91, 69)],
+    )?;
     put(
         room,
         offers,
@@ -396,7 +400,11 @@ fn mille(room: &mut MapModule) -> Result<()> {
     body.extend(speech("MnN2OptionalMilleMeetText"));
     body.extend([c("applymovement", &[kid, "MnN2OptionalMilleWalk"])]);
     scene(room, "MnN2OptionalMilleEntry", MILLE, body)?;
-    coord(room, "MnN2OptionalMilleEntry", &[(3, 12), (3, 13)])?;
+    coord(
+        room,
+        "MnN2OptionalMilleEntry",
+        &[(1, 12), (1, 13), (3, 12), (3, 13)],
+    )?;
     offer_at(
         room,
         "MnN2OptionalMillePier",
@@ -455,20 +463,20 @@ fn detroit(room: &mut MapModule) -> Result<()> {
     for (suffix, tiles, stage_pos, dirs) in [
         (
             "West",
-            vec![(3, 18), (3, 19)],
+            vec![(1, 18), (1, 19), (3, 18), (3, 19)],
             (4, 18),
             vec!["RIGHT", "RIGHT"],
         ),
         (
             "East",
-            vec![(44, 18), (44, 19)],
+            vec![(46, 18), (46, 19), (44, 18), (44, 19)],
             (43, 18),
             vec!["LEFT", "LEFT"],
         ),
         (
             "North",
-            vec![(24, 6), (25, 6)],
-            (26, 5),
+            vec![(24, 5), (25, 5), (26, 5), (24, 6), (25, 6)],
+            (27, 5),
             vec!["RIGHT", "RIGHT"],
         ),
     ] {
