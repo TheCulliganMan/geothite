@@ -13,6 +13,7 @@ mod fish;
 mod pike_authored;
 mod invertebrates;
 mod serpents;
+mod riff_authored;
 mod wetlands;
 mod trout_authored;
 
