@@ -417,6 +417,11 @@ static GRIDDLE_CAKES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static COOKIES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/cookie-family.json")).expect("checked original native cookie family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -524,6 +529,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*POPCORN
     } else if matches!(species, "scraplow" | "plowzer") {
         &*SNOWPLOW_BEASTS
+    } else if matches!(species, "doughlin" | "crumcone" | "pailbaron") {
+        &*COOKIES
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -1049,6 +1056,9 @@ mod tests {
             ("popummel", 28),
             ("scraplow", 38),
             ("plowzer", 50),
+            ("doughlin", 39),
+            ("crumcone", 42),
+            ("pailbaron", 72),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),

@@ -306,150 +306,17 @@ fn cookies(m: &mut Model, name: &str) {
     let cone = name != "doughlin";
     let pail = name == "pailbaron";
     if cone {
-        let cream = m.pigment(WHITE);
-        let gold = m.pigment(LIGHT);
-        m.surface(BODY, "container", [52, 28], |row, a| {
-            let t = row as f32 / 28.;
-            let (f, x) = a.sin_cos();
-            let base = if pail { 27. } else { 3. };
-            let seam = (a * 3. + 8. * t).cos().max(0.).powi(14);
-            let radius = (base + (37. - base) * t + 1.3 * seam)
-                * (1. - (2. * t - 1.).powi(24)).max(0.).powf(0.32);
-            let point = Vec3::new(radius * x, 5. + 63. * t, radius * f);
-            (point, cream.lerp(gold, 0.45 * seam))
-        });
-        // Roll the paper over a deep hollow between the cookies.
-        let rim = [
-            (52., 0.),
-            (54., 32.),
-            (58., 38.),
-            (63., 40.),
-            (66., 40.),
-            (67., 38.),
-            (66., 36.),
-            (60., 34.),
-            (58., 0.),
-        ];
-        m.surface(BODY, "rim", [48, 8], |row, a| {
-            let (y, r) = rim[row as usize];
-            let (f, x) = a.sin_cos();
-            let fold = (12. * a).cos();
-            (
-                Vec3::new(x * r, y + 0.7 * fold, f * r),
-                cream.lerp(gold, if row >= 6 { 0.24 } else { 0.05 }),
-            )
-        });
-        // The lowest cookies are wedged into the rolled lip. Their
-        // upper rims support the taller pile as it bobs.
-        for s in [-1, 1] {
-            m.tilt(CREST, LIGHT, [s * 10, 65, 0], [18, 10, 15], [0, 0, 16 * s]);
-        }
         let z = if pail { 32 } else { 25 };
-        m.tilt(
-            HEAD,
-            WHITE,
-            [0, 43, z - 3],
-            [19, 17, 11],
-            [if pail { 8 } else { 27 }, 0, 0],
-        );
-        m.eyes(HEAD, [0, 43, z + 5], 10, 6);
-        let lip = m.jaw([0, 35, z - 1]);
-        m.ball(lip, INK, [0, 34, z + 3], [5, 4, 4]);
-        m.ball(lip, LIGHT, [0, 33, z + 5], [3, 2, 2]);
+        m.eye_joints(HEAD, 43, 6);
+        m.jaw([0, 35, z - 1]);
     } else {
-        let vanilla = m.pigment(LIGHT);
-        let chocolate = m.pigment(DARK);
-        m.surface(BODY, "dough", [48, 26], |row, a| {
-            let t = row as f32 / 26.;
-            let (f, x) = a.sin_cos();
-            let chip = (0.5 + 0.5 * (5. * a + 7. * t).sin()).powi(5)
-                * (0.5 + 0.5 * (16. * t + a).cos()).powi(4);
-            let r =
-                (PI * t).sin().max(0.).sqrt() * (23. + 2. * chip + 1.6 * (4. * a + 3. * t).cos());
-            (
-                Vec3::new(x * r, 11. + 46. * t, f * r),
-                vanilla.lerp(chocolate, (chip * 2.).min(1.)),
-            )
-        });
-        m.ball(HEAD, LIGHT, [0, 58, 5], [30, 23, 26]);
-        face(m, 57, 29, [7., 3.1]);
+        m.eye_joints(HEAD, 57, 6);
+        m.jaw([0, 49, 26]);
     }
-    let dough = m.pigment(LIGHT);
-    let chocolate = m.pigment(DARK);
-    for i in 0..if pail { 5 } else { 2 } {
-        let x = if cone {
-            (i % 3) * 17 - 13
-        } else {
-            -12 + i * 14
-        };
-        let y = if cone { 71 + i % 2 * 8 } else { 73 + i * 11 };
-        let z = if i < 2 { 3 } else { -8 };
-        // Concentrate rings on the two broad faces so each chocolate
-        // chip is rounded and has a shallow indentation in the dough.
-        m.surface(CREST, "cookie", [40, 28], |row, a| {
-            let t = 0.5 - 0.5 * (PI * row as f32 / 28.).cos();
-            let (up, u) = a.sin_cos();
-            let r =
-                (1. - (2. * t - 1.).powi(6)).max(0.).powf(0.48) * (17. + (8. * a + i as f32).sin());
-            let dx = r * u;
-            let dy = -r * up;
-            let chip = [(-6., 5.), (4., -5.), (6., 8.), (-8., -7.)]
-                .into_iter()
-                .any(|(cx, cy)| (dx - cx).powi(2) + (dy - cy).powi(2) < 13.);
-            let color = if chip {
-                chocolate
-            } else {
-                dough.lerp(chocolate, 0.25 * (1. - (2. * t - 1.).abs()))
-            };
-            (
-                Vec3::new(
-                    x as f32 + dx,
-                    y as f32 + dy,
-                    z as f32 + 18. * t - 7.
-                        + dx * (0.31 - 0.2 * i as f32)
-                        + if chip { 1. - 2. * t } else { 0. },
-                ),
-                color,
-            )
-        });
-    }
-    for (s, arm, tip, foot) in SIDES {
-        m.taper(arm, LIGHT, [s * 6, 41, 0], [s * 30, 37, 0], 8, 7);
+    for (s, _, tip, _) in SIDES {
         m.hinge(tip, [s * 30, 37, 1]);
-        m.surface(tip, "cookie-palm", [32, 18], |row, a| {
-            let t = row as f32 / 18.;
-            let (f, x) = a.sin_cos();
-            let r = (PI * t).sin().max(0.).powf(0.54) * (12. + 1.4 * (5. * a).sin());
-            let p = Vec3::new(
-                s as f32 * (31. + 5. * t) + x * r,
-                37. - r * f,
-                -11. + 24. * t,
-            );
-            let chip = ((t - 0.77) * 10.).clamp(0., 1.);
-            (p, dough.lerp(chocolate, chip))
-        });
-        m.taper(foot, DARK, [s * 6, 31, 0], [s * 15, 9, 5], 7, 8);
-        m.ball(foot, DARK, [s * 15, 9, 7], [12, 9, 14]);
-        if pail {
-            // The bail is riveted to the rim. The cookies can jiggle inside it.
-            m.ball(BODY, DARK, [s * 36, 58, 0], [6, 6, 6]);
-        }
     }
-    if pail {
-        let white = m.pigment(WHITE);
-        m.surface(BODY, "handle", [16, 36], |row, a| {
-            let t = row as f32 / 36.;
-            let (f, x) = a.sin_cos();
-            let (rise, reach) = (PI * t).sin_cos();
-            let width = (8. * rise).clamp(0., 1.).sqrt();
-            let point = Vec3::new(
-                (36. + 4. * x * width) * reach,
-                56. + (52. + 4. * x * width) * rise,
-                4. * f * width,
-            );
-            (point, white.lerp(chocolate, 0.12))
-        });
-    }
+    super::starter_sculpts::append(m, name);
 }
 
 fn rhythm(m: &mut Model, name: &str) {

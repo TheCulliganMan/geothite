@@ -1,0 +1,92 @@
+{
+  "doughlin": {
+    "parts": 39,
+    "vertices": 12324,
+    "triangles": 24492,
+    "bounds_min": [
+      -46.603766,
+      0.0,
+      -25.496361
+    ],
+    "bounds_max": [
+      46.603766,
+      102.250659,
+      35.137463
+    ],
+    "joint_counts": {
+      "body": 1,
+      "head": 1,
+      "jaw": 1,
+      "crest": 18,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "left": 1,
+      "tip_left": 1,
+      "foot_left": 2,
+      "right": 1,
+      "tip_right": 1,
+      "foot_right": 2
+    }
+  },
+  "crumcone": {
+    "parts": 42,
+    "vertices": 11300,
+    "triangles": 22432,
+    "bounds_min": [
+      -46.602759,
+      0.0,
+      -40.250677
+    ],
+    "bounds_max": [
+      46.602759,
+      97.250652,
+      40.250677
+    ],
+    "joint_counts": {
+      "body": 1,
+      "crest": 20,
+      "head": 1,
+      "jaw": 2,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "left": 1,
+      "tip_left": 1,
+      "foot_left": 2,
+      "right": 1,
+      "tip_right": 1,
+      "foot_right": 2
+    }
+  },
+  "pailbaron": {
+    "parts": 72,
+    "vertices": 16094,
+    "triangles": 31900,
+    "bounds_min": [
+      -46.399605,
+      0.0,
+      -40.32
+    ],
+    "bounds_max": [
+      46.588629,
+      111.936569,
+      42.550001
+    ],
+    "joint_counts": {
+      "body": 4,
+      "crest": 47,
+      "head": 1,
+      "jaw": 2,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "left": 1,
+      "tip_left": 1,
+      "foot_left": 2,
+      "right": 1,
+      "tip_right": 1,
+      "foot_right": 2
+    }
+  }
+}
