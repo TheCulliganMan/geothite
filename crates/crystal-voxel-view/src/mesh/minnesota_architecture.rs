@@ -13,6 +13,7 @@ use super::{
 use crate::city_lights;
 use crate::profile::CellShape;
 
+mod authored_civic;
 mod cottages;
 pub(super) mod depots;
 mod elevation;
@@ -1263,6 +1264,9 @@ fn build(
         return;
     }
     if site.roof_rows == 0 && north_districts::append(mesh, grid, owner, door, site) {
+        return;
+    }
+    if authored_civic::append(mesh, grid, owner, door, site) {
         return;
     }
     if site.style == Lodge && owner == "MnMaraisCedarApproach" && door == [30, 9] {

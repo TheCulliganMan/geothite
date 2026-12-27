@@ -102,3 +102,27 @@ All meshes/materials authored locally; no downloaded geometry or textures.
 - Editable spoon/wheel.blend and actual Blender previews, imported
   native binary models, shared material-aware source generator
   tools/build-northstar-icons.py; model bounds independently validated.
+
+## Civic skyline
+
+- St Paul Union Depot authentic 28x12 course, original x13 local
+  threshold: dressed limestone base, individually carved voussoirs,
+  fluted pilasters, tall divided glazing, projecting entablature and
+  pediment with real hour/minute clock, deep paired access doors, actual
+  roof concourse skylights and end pavilions.
+- Minneapolis Foundry Museum authentic 20x16 course, original x9 local
+  threshold: three levels of bonded brick/arched reading and gallery
+  windows, individually formed sandstone trim, huge physically modeled
+  brass industrial gear, tall central circulation glazing and four
+  raised north-light sawtooth manufacturing roofs. Most tiny masonry
+  bricks deliberately share economical profiles (44,346 total tris,
+  versus the initial 67k), without flattening the physical mortar bond.
+- Rochester Fossil Lab authentic 8x8 course, original x3 local door:
+  compact stepped limestone research gallery, actual physical ammonite
+  spiral with raised fossil ribs, arch windows, copper standing seams
+  and rear skylight. No enormous pasted bitmap sign.
+- Only the existing whole native source family/course and actual room
+  address qualifies. Door thresholds and native cutaway/footprint are
+  unchanged. Actual Blender preview, editable .blend and binary source
+  assets built by tools/build-northstar-civic.py. Independent model
+  parser checked exact plot bounds, finite normals and triangle budget.

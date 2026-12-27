@@ -20,6 +20,9 @@ pub(in crate::mesh) enum Asset {
     GateFive,
     Spoon,
     Wheel,
+    Depot,
+    Foundry,
+    Fossil,
 }
 impl Asset {
     fn source(self) -> model_storage::Source<'static> {
@@ -57,12 +60,23 @@ impl Asset {
             Self::Wheel => {
                 model_storage::include_model!("models/northstar_architecture/wheel.glb")
             }
+            Self::Depot => {
+                model_storage::include_model!("models/northstar_architecture/depot.glb")
+            }
+            Self::Foundry => {
+                model_storage::include_model!("models/northstar_architecture/foundry.glb")
+            }
+            Self::Fossil => {
+                model_storage::include_model!("models/northstar_architecture/fossil.glb")
+            }
         }
     }
     fn width(self) -> f32 {
         match self {
+            Self::Depot => 28.,
+            Self::Foundry => 20.,
             Self::Pulse | Self::Device => 16.,
-            Self::Bungalow | Self::Store | Self::Lodge | Self::Wheel => 8.,
+            Self::Bungalow | Self::Store | Self::Lodge | Self::Wheel | Self::Fossil => 8.,
             _ => 12.,
         }
     }
@@ -72,6 +86,9 @@ impl Asset {
     fn door(self) -> f32 {
         match self {
             Self::GateFive => 6.,
+            Self::Depot => 13.,
+            Self::Foundry => 9.,
+            Self::Fossil => 3.,
             Self::Pulse | Self::Device => 11.,
             Self::Bungalow | Self::Store | Self::Lodge => 3.,
             _ => 7.,
@@ -135,6 +152,9 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     static G: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static SP: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static W: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static DP: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static FM: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static FL: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     let cache = match asset {
         Asset::Mobility => &M,
         Asset::Pulse => &P,
@@ -147,6 +167,9 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
         Asset::GateFive => &G,
         Asset::Spoon => &SP,
         Asset::Wheel => &W,
+        Asset::Depot => &DP,
+        Asset::Foundry => &FM,
+        Asset::Fossil => &FL,
     };
     cache.get_or_init(|| decode(asset)).as_ref()
 }
@@ -235,9 +258,15 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
     let depth = match asset {
         Asset::GateFive => 4.,
         Asset::Wheel => 6.,
+        Asset::Depot => 12.,
+        Asset::Foundry => 16.,
         _ => 8.,
     };
-    let high = if asset == Asset::Wheel { 12.6 } else { 7. };
+    let high = match asset {
+        Asset::Wheel | Asset::Foundry => 12.6,
+        Asset::Depot => 10.6,
+        _ => 7.,
+    };
     if out
         .iter()
         .flat_map(|p| p.positions.iter())
@@ -636,5 +665,54 @@ mod tests {
             && z > -48.
             && z < -32.));
         assert!(wheel.positions.iter().any(|p| p[1] > 90.));
+    }
+
+    #[test]
+    fn civic_authored_facades_fit_the_exact_native_city_lots() {
+        for (asset, width, depth, door, height) in [
+            (Asset::Depot, 28, 12, 13, 10.6),
+            (Asset::Foundry, 20, 16, 9, 12.6),
+            (Asset::Fossil, 8, 8, 3, 7.0),
+        ] {
+            assert!(asset.fits(width as f32, door as f32));
+            let parts = model(asset).expect("actual authored civic GLB");
+            assert!(parts.len() > 90);
+            let grid = GridGeometry {
+                width,
+                height: depth,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let mut clear = SurfaceMeshData::default();
+            let mut snow = SurfaceMeshData::default();
+            assert!(append(asset, &mut clear, &grid, 0., 0., false));
+            assert!(append(asset, &mut snow, &grid, 0., 0., true));
+            assert_eq!(clear.positions, snow.positions);
+            assert_ne!(clear.colors, snow.colors);
+            assert!(
+                clear.positions.iter().all(|&[x, y, z]| x >= -0.01
+                    && x <= width as f32 * 8. + 0.01
+                    && y >= 0.
+                    && y <= height * 8.
+                    && z >= -(depth as f32) * 8. - 0.01
+                    && z <= 0.01),
+                "{asset:?}"
+            );
+            assert!(
+                clear
+                    .positions
+                    .iter()
+                    .any(|&[x, y, z]| (x - door as f32 * 8.).abs() < 0.4 && y < 4. && z > -8.),
+                "{asset:?} door"
+            );
+            assert!(
+                clear
+                    .uvs
+                    .iter()
+                    .any(|&uv| scenery_finish::source_glass_coordinates(uv).is_some())
+            );
+        }
     }
 }
