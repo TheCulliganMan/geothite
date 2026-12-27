@@ -184,11 +184,15 @@ fn drive_road(
                 "mn_r10_rockstairs"
             }
             10 => "johto",
-            11..=13 => {
-                &r.data().maps[&format!("{prefix}C00R00")]
-                    .attributes
-                    .tileset_name
+            11 => "mn_north_shore",
+            12 if !r.data().maps.contains_key("MnR12C01R01") => "mn_winter_gunflint",
+            12 => "mn_gunflint",
+            13 if r.data().maps["MnR13C00R00"].attributes.tileset_name
+                == "mn_winter_north_shore" =>
+            {
+                "mn_winter_north_shore"
             }
+            13 => "johto",
             _ => "mn_headwaters",
         },
         start,
