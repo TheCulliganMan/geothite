@@ -7299,8 +7299,6 @@ fn render_playfield(
             }
             base
         };
-        #[cfg(feature = "voxel-view")]
-        {tileset_art.visual_seasonal=visual_seasonal;}
         let priority_viewport_texture = if facing_only_redraw || retained_texture_content {
             rendered
                 .map_priority_texture
@@ -7490,6 +7488,8 @@ fn render_playfield(
                 .filter(|(width, height)| *width > 0 && *height > 0)
                 .map(|(width, height)| UVec2::new(u32::from(width), u32::from(height)));
         }
+        #[cfg(feature = "voxel-view")]
+        {tileset_art.visual_seasonal=visual_seasonal;}
         rendered.viewport_origin = Some((start_x, start_y));
         rendered.walk_viewport_origin = next_walk_viewport_origin;
         rendered.map_visual_key = Some(map_visual_key);
