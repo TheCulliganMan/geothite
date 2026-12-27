@@ -195,6 +195,8 @@ pub(super) fn hawk(m: &mut Model, name: &str) {
     for (s, ear) in EARS {
         m.hinge(ear, [s * 10, 76, 22]);
         m.brow(
+            [s * 11, 75, 30],
+            LIGHT,
             [10, 3, 5],
             s * if adult { 26 } else { 13 },
         );
