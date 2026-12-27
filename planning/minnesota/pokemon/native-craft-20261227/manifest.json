@@ -643,6 +643,204 @@
         8521,
         0
       ]
+    },
+    {
+      "species": "driftpeg",
+      "id": "mn-128",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "d2e64b16925a923773c9c49c1e8258c702e6ff884322d6d27f0fe367c30d25a5",
+      "source_png_sha256": "5c6046f2ec5858a264472929d804c76a5d987450c26ad39f46f1bd2ab8155a3c",
+      "source_crc32": "dd026183",
+      "finished_crc32": "f8996b7a",
+      "changed_pixels": 37,
+      "normal_rgb555": [
+        32767,
+        30548,
+        18856,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        27293,
+        13586,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-128-front.png",
+          "sha256": "7d75e691e88ab96391e32f20a831c7a956b092a7c5b3608712d1895725a4806b"
+        },
+        {
+          "name": "mn-128-front-shiny.png",
+          "sha256": "78015f78f4ec76827aea821d170a63c49703bdda6baeb1ac9c57188df5a3a91d"
+        }
+      ]
+    },
+    {
+      "species": "driftpeg",
+      "id": "mn-128",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "84973cb43965b9184d4b65fbacc78d5ff68cf66317d13a3316070bd847e17886",
+      "source_png_sha256": "8f397d2bc9f862394c5fdae740226c89e6a80068a279f66d6942c9a50c10b9d1",
+      "source_crc32": "2f0d83f8",
+      "finished_crc32": "aabc62dc",
+      "changed_pixels": 22,
+      "normal_rgb555": [
+        32767,
+        30548,
+        18856,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        27293,
+        13586,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-128-back.png",
+          "sha256": "26499879164d9f62e5d7458efa23fe34d62732d2d3f3dc430be933c4250afe24"
+        },
+        {
+          "name": "mn-128-back-shiny.png",
+          "sha256": "1471c8080dae09015783c2bfd7c47c2fee97c89ca53fcf851422662a6b133aed"
+        }
+      ]
+    },
+    {
+      "species": "fencicle",
+      "id": "mn-129",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "c6aa3ccf62d95bb2453eab3b5f0c5d57c8eb7a2c4d8dc93b135bb10962ee05b6",
+      "source_png_sha256": "fc53bfaa117ca9d2f0af7afc5093efdb6045aae473ef3fc94c29835752eb6a34",
+      "source_crc32": "f47c9e38",
+      "finished_crc32": "ed99f2f4",
+      "changed_pixels": 33,
+      "normal_rgb555": [
+        32767,
+        29457,
+        17767,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        25148,
+        11505,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-129-front.png",
+          "sha256": "6508467d15230d5321631a9bbf75755281868e3bd7074e1eaae0968a0f5c6701"
+        },
+        {
+          "name": "mn-129-front-shiny.png",
+          "sha256": "2d25806399d53a7b06c299f3615de24c2df33535dd21d6a272b7b464e51b38c5"
+        }
+      ]
+    },
+    {
+      "species": "fencicle",
+      "id": "mn-129",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "ea6f8ee65434bca3d5e0a15d4dbc7cd9eb20f5bebdf25bd81bbc7978eaf8a404",
+      "source_png_sha256": "67a07833d0a75e3758d56fef32f0d5b31e0d577cd9862457185cfa3210864606",
+      "source_crc32": "debc3d2c",
+      "finished_crc32": "5205006f",
+      "changed_pixels": 16,
+      "normal_rgb555": [
+        32767,
+        29457,
+        17767,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        25148,
+        11505,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-129-back.png",
+          "sha256": "72089ff0c4383dd3de703beb34a6e52cc3378b100a6e0e181a53aa09fd937824"
+        },
+        {
+          "name": "mn-129-back-shiny.png",
+          "sha256": "d8179130d6fec1b68a0e077e8b607a15c5c74811d920511608fafadea06ee7ab"
+        }
+      ]
+    },
+    {
+      "species": "rimeguard",
+      "id": "mn-130",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "2bad62864e3b8705c5c414d9e1ca7465ec9c8d96dc64c0bfc6290ce855fa1337",
+      "source_png_sha256": "44121e1585a27f733e3f4ad466d4149cc143b93e1a1435f4e52e7148a09fe7c4",
+      "source_crc32": "b846d443",
+      "finished_crc32": "79384b8c",
+      "changed_pixels": 49,
+      "normal_rgb555": [
+        32767,
+        31605,
+        16709,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        28350,
+        10416,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-130-front.png",
+          "sha256": "34f3fe3908ec3ad74a16ec5379a6649bc14b113560152f6cdd4f70eedd380514"
+        },
+        {
+          "name": "mn-130-front-shiny.png",
+          "sha256": "99a383afb1e29ecdaaa3dd89f93a9b466b7e51c6e28770fc188596d2e7af037d"
+        }
+      ]
+    },
+    {
+      "species": "rimeguard",
+      "id": "mn-130",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "635ba3132c5420e5406e9955b1660b154bca0fcb4b2c267e45c76ddac59cf32c",
+      "source_png_sha256": "94e924c77b8796430f70ba00897dbc1fe3e03fe3ce774ad0cf2889b67df55a75",
+      "source_crc32": "df88ec5c",
+      "finished_crc32": "c65220e6",
+      "changed_pixels": 10,
+      "normal_rgb555": [
+        32767,
+        31605,
+        16709,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        28350,
+        10416,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-130-back.png",
+          "sha256": "00e52d89f3b3626791547dc7c878e3744630158269d00dce0ae481e813401952"
+        },
+        {
+          "name": "mn-130-back-shiny.png",
+          "sha256": "dfb3072c7c9d8000b5e3aac3c89bc63f2ac750f35944edceedeb5bcf3fbcde93"
+        }
+      ]
     }
   ]
 }
