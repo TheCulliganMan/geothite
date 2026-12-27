@@ -24,7 +24,7 @@ enum Emblem {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct Inlay {
+pub(in crate::mesh) struct Inlay {
     center: [i32; 2],
     emblem: Emblem,
     field: Color,
