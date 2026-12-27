@@ -77,6 +77,23 @@ pub(super) fn finish_dialogue(c: &mut VisibleShellController, stop_at_choice: bo
     for _ in 0..128 {
         c.wait_frames(1).expect("settle the shared native printer");
         let s = c.snapshot().expect("dialogue");
+        // Evolution is a timed native animation, not an A-to-advance text
+        // page. Its authored end can exceed the ordinary dialogue input
+        // budget. Keep the joypad released until the real reveal and fanfare
+        // finish; then acknowledge the actual resulting text.
+        if let Some(scene) = c.shell.visible_evolution.as_ref() {
+            let duration = usize::from(scene.end);
+            println!(
+                "earned native evolution: waiting {duration} frames at {:?}",
+                s.overworld.tile
+            );
+            c.wait_frames(duration).expect("native evolution animation");
+            assert!(
+                c.shell.visible_evolution.is_none(),
+                "timed native evolution must finish"
+            );
+            continue;
+        }
         // A native wild victory may enqueue move learning during the
         // post-battle evolution sequence, after the active battle disappears.
         // Handle the same deliberate move choice here as within the battle
