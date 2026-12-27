@@ -67,7 +67,7 @@ class Mesh:
         axis=(b-a).normalized()
         side=Z.cross(axis).normalized()
         if side.length<.1:side=V(0,1,0)
-        mid=mix(a,b,.48)+Z*thick*.43
+        mid=mix(a,b,.48)+Z*thick*.86
         ids=[]
         positions=[a]
         for j,(t,w) in enumerate([(0.18,.20),(.35,1.),(.51,.27),(.67,.86),(.82,.18)]):
@@ -77,8 +77,8 @@ class Mesh:
             positions.append(mix(a,b,t)-side*width*w+Z*thick*(.14*sin(j*1.7)))
         for j,q in enumerate(positions):
             ids.append(self.vertex(q,color(green,.80+.20*rng.random()),True))
-        top=self.vertex(mid+Z*thick,color(green,1.13+.09*rng.random()),True)
-        low=self.vertex(mid-Z*thick*.60,color(green,.59+.13*rng.random()),True)
+        top=self.vertex(mid+Z*thick*2.5,color(green,1.08+.08*rng.random()),True)
+        low=self.vertex(mid-Z*thick*2.10,color(green,.65+.13*rng.random()),True)
         # Order is right-hand orientation in the plane normal to Z.
         for i in range(len(ids)):
             j=(i+1)%len(ids)
@@ -115,11 +115,12 @@ class Mesh:
                 if j%2==0: self.needle(p2,q2,width*(.13 if pine else .16),thick*.27,green)
         # A genuinely slender central leaf/leader runs out to the tip;
         # a few points in the negative space make the tuft read as pine.
-        self.needle_core(a,b,width*.49,thick*.92,green)
+        self.needle_core(a,b,width*.86,thick*3.5,green)
     def needle_core(self,a,b,width,thick,green):
-        # The dense innermost needles are represented as a narrow solid
-        # spine of clustered material. Individual needles extend beyond
-        # that body; the broad paper fan is never drawn on the near mesh.
+        # The clustered interior needles form a volumetric bough rather
+        # than a flat feather card. Broad shoulders and deep lower facets
+        # keep real green coverage at native game scale; individual needles
+        # project irregularly beyond each branch, retaining a fine silhouette.
         axis=(b-a).normalized();side=Z.cross(axis)
         if side.length<.1:side=V(1,0,0)
         else:side.normalize()
@@ -127,8 +128,8 @@ class Mesh:
              b,a.lerp(b,.65)-side*width*.68,a.lerp(b,.32)-side*width]
         ring=[self.vertex(p,color(green,.78+.18*rng.random()),True) for p in pts]
         center=a.lerp(b,.50)
-        top=self.vertex(center+Z*thick,color(green,1.14),True)
-        low=self.vertex(center-Z*thick*.69,color(green,.70),True)
+        top=self.vertex(center+Z*thick,color(green,1.08),True)
+        low=self.vertex(center-Z*thick*.85,color(green,.73),True)
         for j in range(6):
             k=(j+1)%6;self.tri(top,ring[k],ring[j]);self.tri(low,ring[j],ring[k])
     def needle(self,a,b,width,thick,green):
