@@ -233,3 +233,35 @@ Rebuild:
 
 Review source mesh:
     blender -b --threads 2 --python tools/render-northstar-curds.py -- target/curd-family
+
+### Pipboom / Boomruff / Prairondo — original native prairie drum birds
+
+MN_113 (#53, 8 inches), MN_114 (#54, 23 inches), MN_115 (#55, 42 inches).
+Exact original normal RGB555 (32767,13086,4366,0), (32767,7774,4330,0),
+(32767,6651,4299,0). The Minnesota prairie-chicken family grows from
+a tiny five-feather chick tail to seven- and eleven-feather booming fans.
+Tail rectrices have true overlapping rounded feather geometry, dark bars,
+raised shafts and fine barb relief. Two small chick pouches become broad
+orange throat resonators, with swept display feathers, layered wing
+coverts and articulated stamping toes. Native gaze, beak/jaw, head,
+wing, crest and foot owners and existing drum motions are retained;
+no change to species dimensions, types or shiny banks.
+
+Native source front/back 2bpp SHA256:
+- Pipboom: 15ab1c223fd91b4c1db5a8f1de266309cd3f31169ee25032b11ebc0c05994cfa / e2a76d2b8416fb552814db576ba3d83055d59a311e2b0f6605d2562812b25c2f
+- Boomruff: a88e2cb5e930ac7158fae0d9f086517b653279145298434a00f36ee8b7d6ae84 / 71643ac247319c66b0e179c03428212b13d7b20413b7f5a5d7681a97cd180055
+- Prairondo: 28d7ed081ae33c9c772e3734bc891aa71fe50def0047c280bf417498dceec928 / f1054ceedea2063147ed1b490c1405970c0ee2132d1c86d83433902b1f92963b
+
+Source receipt: 34/36/40 closed components, 13072/13916/15604 vertices,
+26008/27688/31048 triangles. All 110 parts independently validated
+closed manifold, positive volume, valid finite attributes, exact
+pigment limits and connected neutral bounds. Studio preview renders
+actual authored surfaces without runtime moving face/beak geometry.
+Native bank, editable and evaluated file hashes and owner counts
+are recorded in prairie-drum-family.source.json.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-prairie-drums.py -- target/prairie-drum-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-prairie-drums.py -- target/prairie-drum-family

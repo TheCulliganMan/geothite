@@ -162,131 +162,29 @@ pub(super) fn duck(m: &mut Model, name: &str) {
 }
 pub(super) fn grouse(m: &mut Model, name: &str) {
     let chick = name == "pipboom";
-    let adult = name == "prairondo";
-    let fan = if chick {
-        2
-    } else if adult {
-        5
-    } else {
-        3
-    };
-    let height = if adult {
-        111
-    } else if chick {
-        66
-    } else {
-        89
-    };
-    let pouch = if chick {
-        11
-    } else if adult {
-        22
-    } else {
-        17
-    };
-    for i in -fan..=fan {
-        let edge = i32::abs(i);
-        let y = height - edge * edge * 2;
-        let x = i * if adult { 14 } else { 12 };
-        // Rounded, barred rectrices overlap near the rump, then spread
-        // out into a fan. The pale quills converge on the tail base.
-        blade(
-            m,
-            BODY,
-            [[i * 2, 21, -12], [x, y, -49 + 3 * edge]],
-            [15, 7],
-            [2 * i, 4, -7],
-            Planform::Fan,
-            |t, u| {
-                if u.abs() > 0.92 || (0.71..0.80).contains(&(t + u.abs() * 0.053)) {
-                    INK
-                } else if t > 0.56 || u.abs() < 0.18 {
-                    LIGHT
-                } else {
-                    DARK
-                }
-            },
-        );
+    // Actual original raised tail fan, barred overlapping wing feathers,
+    // paired booming resonators and stamping toes now form the authored
+    // skin. Keep the native head, beak, eyes, display crest and wing joints.
+    for (s, ear) in EARS {
+        m.hinge(ear, [s * 8, 74, 7]);
     }
-    m.ball(BODY, DARK, [0, 37, 0], [26, 24, 25]);
-    m.ball(BODY, LIGHT, [0, 33, 7], [23, 20, 24]);
-    m.ball(
-        HEAD,
-        if chick { LIGHT } else { DARK },
-        [0, 66, 14],
-        [21, 19, 20],
-    );
-    m.pair(HEAD, LIGHT, [10, 68, 26], [11, 10, 8]);
+    for (s, arm, _) in WINGS {
+        m.hinge(arm, [s * 20, 49, 6]);
+    }
+    super::super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, 68, 6);
     m.pair(lid, WHITE, [10, 68, 31], [6, 7, 4]);
     m.eyes(HEAD, [0, 68, 35], 10, 6);
     bill(m, DARK, [61, 29], [19, 9, 6, 4]);
-    for (s, ear) in EARS {
-        let h = if chick { 87 } else { 99 };
-        m.hinge(ear, [s * 8, 74, 7]);
+    for s in [-1, 1] {
         m.brow(
             [s * 10, 74, 32],
             if chick { LIGHT } else { DARK },
             [8, 3, 4],
             if chick { s * 4 } else { s * 22 },
         );
-        m.leaf(HEAD, LIGHT, [s * 8, 62, 29], [s * 24, 63, 9], 5, 5);
-        m.leaf(HEAD, DARK, [s * 3, 77, 26], [s * 9, 83, 3], 4, 4);
-        vane(
-            m,
-            ear,
-            [8 * s, 69, 7],
-            [27 * s, h, -15],
-            [6, 5],
-            [-s * 5, 4, 0],
-            |_, u| if u.abs() < 0.22 { LIGHT } else { DARK },
-        );
-        if !chick {
-            m.leaf(HEAD, DARK, [s * 2, 70, 34], [s * 25, 82, 19], 5, 4);
-        }
     }
-    for (s, arm, _) in WINGS {
-        m.tilt(BODY, LIGHT, [s * 13, 25, 1], [10, 14, 13], [-9, 0, s * 8]);
-        m.tilt(arm, DARK, [s * 22, 38, -6], [12, 16, 20], [17, 0, 0]);
-        m.leaf(arm, WHITE, [s * 24, 48, -16], [s * 32, 18, -28], 7, 5);
-        for i in 0..3 {
-            m.leaf(
-                arm,
-                LIGHT,
-                [s * 20, 51, 8],
-                [s * (27 + 6 * i), 23 - i * 4, -15],
-                7,
-                5,
-            );
-        }
-        m.ball(
-            BODY,
-            if chick { DARK } else { LIGHT },
-            [(pouch + 3) * s, 43, 24],
-            [pouch; 3],
-        );
-        m.ball(
-            BODY,
-            WHITE,
-            [(pouch + 3) * s - 4, 43 + pouch / 2, 24 + pouch * 4 / 5],
-            [4, 3, 3],
-        );
-        if !chick {
-            m.ball(
-                BODY,
-                DARK,
-                [(pouch + 3) * s, 43, 21],
-                [pouch + 2, pouch + 2, pouch - 4],
-            );
-            m.leaf(BODY, WHITE, [s * 2, 22, 25], [s * 25, 25, 12], 6, 5);
-        }
-        if adult {
-            m.leaf(BODY, DARK, [s * 12, 43, 24], [s * 25, 17, 22], 9, 6);
-        }
-    }
-    toes(m, DARK, 12, 1);
 }
-
 pub(super) fn hawk(m: &mut Model, name: &str) {
     let adult = name == "silohawk";
     m.tilt(BODY, DARK, [0, 41, 0], [24, 28, 23], [17, 0, 0]);

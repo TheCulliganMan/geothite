@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "asset_family": "prairie-drum-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "prairie-drum-family.blend",
+    "sha256": "f88f8932520b8cb177f26bca65e47dc6272be857b7662785ee7a7ac56ef84531"
+  },
+  "evaluated_native_mesh": {
+    "filename": "prairie-drum-family.json",
+    "sha256": "b8fe2fbbfe8fd23e7df857bdf1e3f61c470491c36879a1404149c1d860aea438"
+  },
+  "builder": "tools/build-northstar-prairie-drums.py",
+  "cpu_preview": "tools/render-northstar-prairie-drums.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "pipboom",
+      "id": "MN_113",
+      "dex_number": 53,
+      "height_inches": 8,
+      "normal_rgb555": [
+        32767,
+        13086,
+        4366,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/pipboom/front.2bpp": "15ab1c223fd91b4c1db5a8f1de266309cd3f31169ee25032b11ebc0c05994cfa",
+        "gfx/pokemon/pipboom/back.2bpp": "e2a76d2b8416fb552814db576ba3d83055d59a311e2b0f6605d2562812b25c2f",
+        "gfx/pokemon/pipboom/normal.gbcpal": "e6f586e58808409ba9c5141c08f11178262da718e95e5ff75f13c3a133c3dd85"
+      },
+      "parts": 34,
+      "vertices": 13072,
+      "triangles": 26008,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "boomruff",
+      "id": "MN_114",
+      "dex_number": 54,
+      "height_inches": 23,
+      "normal_rgb555": [
+        32767,
+        7774,
+        4330,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/boomruff/front.2bpp": "a88e2cb5e930ac7158fae0d9f086517b653279145298434a00f36ee8b7d6ae84",
+        "gfx/pokemon/boomruff/back.2bpp": "71643ac247319c66b0e179c03428212b13d7b20413b7f5a5d7681a97cd180055",
+        "gfx/pokemon/boomruff/normal.gbcpal": "dfc97cd29b9023591e3b6c447caecf4261cb61889acf3b2b0222d4ad5b982744"
+      },
+      "parts": 36,
+      "vertices": 13916,
+      "triangles": 27688,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "prairondo",
+      "id": "MN_115",
+      "dex_number": 55,
+      "height_inches": 42,
+      "normal_rgb555": [
+        32767,
+        6651,
+        4299,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/prairondo/front.2bpp": "28d7ed081ae33c9c772e3734bc891aa71fe50def0047c280bf417498dceec928",
+        "gfx/pokemon/prairondo/back.2bpp": "f1054ceedea2063147ed1b490c1405970c0ee2132d1c86d83433902b1f92963b",
+        "gfx/pokemon/prairondo/normal.gbcpal": "f125e865d19eb9386aa5e6085ae18605433fcf7cdef592e0d69f05ceea274138"
+      },
+      "parts": 40,
+      "vertices": 15604,
+      "triangles": 31048,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    }
+  ]
+}
