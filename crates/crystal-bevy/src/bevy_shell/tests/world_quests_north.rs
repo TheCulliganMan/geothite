@@ -173,11 +173,20 @@ fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
         "MnGrandRapidsLoggingMuseumTalk1",
         &["MILL_START", "MILL_NOTE", "MILL_WHEEL"],
     )?;
-    // Explicitly boosted, fully evolved synthetic checkpoint team only for this isolated real optional battle.
-    for s in ["BOREALYNX", "VOYAGEAR", "CROOKVEIL"] {
+    // This isolates the quest's real victory script, not battle balance. The
+    // preceding local story receipts are synthetic, as is this legal party.
+    // Use reviewed natural damaging move families without switch-target or
+    // random called-move effects; the generic test driver only picks attacks.
+    for s in [
+        "CONTRAKETT",
+        "VOYAGEAR",
+        "VERNACAPE",
+        "MUSKETUNGE",
+        "OBELURK",
+    ] {
         c.shell.shell.add_party_pokemon(
             s,
-            65,
+            85,
             None,
             None,
             "CHRIS",
@@ -186,6 +195,20 @@ fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
         )?;
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
+    for slot in &c.snapshot()?.party.slots {
+        for learned in &slot.pokemon.moves {
+            let native = &r.data().moves[&learned.name];
+            assert!(
+                !matches!(
+                    native.effect.as_str(),
+                    "BATON_PASS" | "METRONOME" | "MIRROR_MOVE" | "SLEEP_TALK" | "ASSIST"
+                ),
+                "synthetic fixture {} has unsupported called/switch move {}",
+                slot.pokemon.species.id,
+                learned.name
+            );
+        }
+    }
     let before = quantity(&c, "METAL_COAT");
     page(&mut c, "MnWqnMillChallengeText");
     c = art(c, "north-quest-03-arlo-challenge")?;
