@@ -2,8 +2,8 @@
 //! The runtime still checks the entire species record against the destination.
 
 use crystal_assets::GameDataSet;
-use crystal_core::models::{Pokemon, PokemonSpecies, calculate_stats};
 use crystal_core::models::pokemon::StatExperience;
+use crystal_core::models::{Pokemon, PokemonSpecies, calculate_stats};
 use crystal_core::state::{BattleMemory, GameState};
 
 // The active pack's checksum did not change. Current slots can therefore
@@ -17,7 +17,9 @@ pub(crate) fn restore_species_typings(data: &GameDataSet, state: &mut GameState)
             return;
         }
         let mut revised = species.clone();
-        if GameDataSet::normalize_northstar_species_record(&mut revised) && revised == *current {
+        let prior = GameDataSet::normalize_northstar_species_record(&mut revised);
+        let balance = GameDataSet::normalize_dex_balance_record(&mut revised);
+        if (prior || balance) && revised == *current {
             *species = revised;
         }
     };
@@ -198,5 +200,58 @@ mod creature_progression_tests {
         assert!(!GameDataSet::normalize_northstar_species_record(
             &mut foreign
         ));
+    }
+}
+
+#[cfg(test)]
+mod dex_balance_migration_tests {
+    use super::*;
+    use crystal_core::models::{BaseStats, Dv, LearnedMove};
+    #[test]
+    fn dex_balance_voyagear_saved_move_damage_and_faint_are_preserved() {
+        let old = PokemonSpecies::new_for_tests(
+            "VOYAGEAR",
+            BaseStats {
+                hp: 90,
+                attack: 115,
+                defense: 90,
+                speed: 85,
+                special_attack: 60,
+                special_defense: 90,
+            },
+        );
+        let mut old = old;
+        old.int_id = 263;
+        let mut current = old.clone();
+        assert!(GameDataSet::normalize_dex_balance_record(&mut current));
+        let mut data = GameDataSet::default();
+        data.pokemon.insert(current.id.clone(), current.clone());
+        let mut state = GameState::default();
+        let mut partner = Pokemon::new_for_tests(old.clone(), 38, Dv::default());
+        partner.hp = partner.max_hp - 9;
+        partner.moves = vec![LearnedMove {
+            name: "ROCK_SMASH".into(),
+            current_pp: 4,
+            pp_ups: 1,
+        }];
+        let moves = partner.moves.clone();
+        let mut fainted = partner.clone();
+        fainted.hp = 0;
+        assert!(state.storage.party.add_pokemon(partner));
+        assert!(state.storage.party.add_pokemon(fainted));
+        state.sync_party_from_storage();
+        restore_species_typings(&data, &mut state);
+        let a = state.storage.party.pokemon[0].as_ref().unwrap();
+        let b = state.storage.party.pokemon[1].as_ref().unwrap();
+        assert_eq!(a.species, current);
+        assert_eq!(a.max_hp - a.hp, 9);
+        assert_eq!(a.moves, moves);
+        assert_eq!(b.hp, 0);
+        assert_eq!(b.species, current);
+        assert_eq!(a.species.base_stats.speed, 60);
+        assert_eq!(a.species.base_stats.attack, 125);
+        let mut foreign = old;
+        foreign.base_stats.hp += 1;
+        assert!(!GameDataSet::normalize_dex_balance_record(&mut foreign));
     }
 }
