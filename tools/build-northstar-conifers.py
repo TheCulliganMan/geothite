@@ -288,5 +288,3 @@ for i,(kind,snow) in enumerate([("white_pine",False),("white_pine",True),("spruc
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"native-conifers.blend"))
 scene.render.filepath=str(OUT/"native-conifers.png")
 bpy.ops.render.render(write_still=True)
-
-
