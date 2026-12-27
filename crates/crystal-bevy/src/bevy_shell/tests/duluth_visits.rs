@@ -213,7 +213,7 @@ fn settle(c: &mut VisibleShellController, required: Option<&str>) -> String {
                 "MnManorMarenEchoText"=>Some(("MnManorGallerySpirit",(16,5))),
                 _=>None,
             } {
-                let tile=s.overworld.visible_object_runtime_tiles.get(actor)
+                let tile=s.visible_object_runtime_tiles.get(actor)
                     .expect("native apparition actually visible during its speech");
                 assert_eq!((tile.x,tile.y),anchor);
             }
@@ -273,7 +273,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     let mitten = read(&mut c, &r, (6, 3), "MnManorOrganText");
     assert!(mitten.contains("IONA") && mitten.contains("steamer"));
     assert!(mitten.contains("MnManorIonaEchoText"),"the first keepsake must trigger its physical apparition");
-    assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorHallSpirit"));
+    assert!(!c.snapshot().unwrap().visible_object_runtime_tiles.contains_key("MnManorHallSpirit"));
     let repeat=read(&mut c,&r,(6,3),"MnManorKeysText");
     assert!(!repeat.contains("MnManorIonaEchoText"),"old receipt must not replay the apparition");
     walk(&mut c,&r,(15,5));
@@ -288,7 +288,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(portrait.contains("ASHWICK") && portrait.contains("IONA"));
     let key=read(&mut c, &r, (19, 7), "MnManorModelText");
     assert!(key.contains("MnManorMarenEchoText"),"the second keepsake must trigger MAREN");
-    assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorGallerySpirit"));
+    assert!(!c.snapshot().unwrap().visible_object_runtime_tiles.contains_key("MnManorGallerySpirit"));
     let repeat=read(&mut c,&r,(19,7),"MnManorWheelText");
     assert!(!repeat.contains("MnManorMarenEchoText"));
     walk(&mut c,&r,(15,6));
@@ -317,7 +317,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     settle(&mut c, None);
     cross(&mut c, &r, (20, 2), "MnDuluthManorHall", (20, 3));
     settle(&mut c, None);
-    assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorHallSpirit"),"departed IONA stays departed after reentry");
+    assert!(!c.snapshot().unwrap().visible_object_runtime_tiles.contains_key("MnManorHallSpirit"),"departed IONA stays departed after reentry");
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-hall-return");
     assert_eq!(at(&mut c), (20, 3));
     walk(&mut c, &r, (10, 16));
