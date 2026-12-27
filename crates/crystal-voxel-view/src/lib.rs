@@ -1235,7 +1235,7 @@ fn setup_voxel_view(
         render_quality::effective(adapter.as_deref()),
         device.as_deref().map_or(2048, |d| d.limits().max_texture_dimension_2d),
         std::env::var("CRYSTAL_MODELED_SHADOW_RESOLUTION").ok().as_deref(),
-    );
+    ) as usize;
     #[cfg(target_arch = "wasm32")]
     let shadow_size = 2048;
     commands.insert_resource(DirectionalLightShadowMap { size: shadow_size });
