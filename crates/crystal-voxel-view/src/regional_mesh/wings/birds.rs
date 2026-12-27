@@ -93,205 +93,32 @@ fn bill(m: &mut Model, color: usize, [y, z]: [i32; 2], [length, width, height, h
 
 pub(super) fn loon(m: &mut Model, name: &str) {
     let chick = name == "loobit";
-    let echo = name == "reverloon";
     let y = if chick { 61 } else { 83 };
     let radius = if chick { 17 } else { 13 };
     let z = if chick { 18 } else { 25 };
-    m.tilt(BODY, DARK, [0, 33, -6], [25, 21, 35], [12, 0, 0]);
-    m.ball(BODY, LIGHT, [0, 30, 10], [23, 20, 26]);
-    m.taper(BODY, DARK, [0, 37, 12], [0, y - 3, z], 16, 10);
-    m.taper(BODY, WHITE, [0, 36, 22], [0, y - 5, z + 4], 12, 7);
-    m.ball(HEAD, DARK, [0, y, z], [radius, radius - 2, radius + 2]);
+
+    // Approved F014 family, sculpted curved neck, closed bell resonator,
+    // articulated coverts/primaries and physically webbed feet. These
+    // are the same owners as the original live wing and walking rig.
+    super::super::starter_sculpts::append(m, name);
+
+    // The actual native face hinges and bill are retained, so calling,
+    // blinking, gaze and beak opening remain animated.
     let reach = if chick { 28 } else { 39 };
     bill(m, DARK, [y - 2, z + 9], [reach, 6, 4, 0]);
     let (lid, _) = m.eye_joints(HEAD, y + 2, 5);
     m.pair(lid, WHITE, [radius - 6, y + 2, z + 10], [6, 6, 5]);
     m.eyes(HEAD, [0, y + 2, z + 14], radius - 6, 5);
-    if chick {
-        m.ball(BODY, LIGHT, [0, 38, 28], [24, 20, 20]);
-        m.ball(BODY, WHITE, [-7, 47, 44], [7, 4, 3]);
-        m.ball(BODY, WHITE, [-14, 42, 43], [2; 3]);
-    } else {
-        m.tilt(BODY, WHITE, [0, 68, 21], [13, 5, 12], [14, 0, 0]);
-        m.tilt(BODY, DARK, [0, 72, 22], [13, 4, 12], [14, 0, 0]);
-        // The throat is one inflated sac. The echo rings follow its
-        // curvature into the white neck instead of projecting flat discs.
-        let [blue, dark, white] = [LIGHT, DARK, WHITE].map(|index| m.pigment(index));
-        m.surface(BODY, "resonator", [32, 26], |row, angle| {
-            let t = row as f32 / 26.;
-            let (vertical, horizontal) = angle.sin_cos();
-            let radius = (PI * t).sin().max(0.).sqrt();
-            let ring = ((t - 0.51) * 5. + 0.09 * vertical).max(0.);
-            let crest = (PI * ring).cos().powi(4);
-            let width = if echo { 22. } else { 19. };
-            let point = Vec3::new(
-                horizontal * radius * width,
-                46. - vertical * radius * 21. + 5. * t,
-                17. + 31. * t + 1.8 * radius * crest,
-            );
-            let ground = dark.lerp(blue, ((t - 0.46) * 3.).clamp(0., 1.));
-            let color = if t < 0.51 {
-                dark
-            } else {
-                ground.lerp(white, crest)
-            };
-            (point, color)
-        });
-    }
-    for (s, arm, tip) in WINGS {
+    for (s, _, _) in WINGS {
         m.brow(
             [s * (radius - 6), y + 7, z + 11],
             DARK,
             [6, 2, 4],
             s * if chick { 3 } else { 16 },
         );
-        m.leaf(
-            HEAD,
-            LIGHT,
-            [s * 6, y - 4, z + 11],
-            [s * radius, y, z - 4],
-            3,
-            4,
-        );
-        m.tilt(arm, DARK, [19 * s, 38, -6], [11, 14, 26], [17, 0, 0]);
-        if !echo {
-            for i in 0..3 {
-                blade(
-                    m,
-                    arm,
-                    [
-                        [s * 21, 39 + i * 4, 6],
-                        [s * (33 - 3 * i), 23 + 6 * i, -39 - 3 * i],
-                    ],
-                    [8, 6],
-                    [s * 6, 1, 0],
-                    Planform::Paddle,
-                    |t, u| {
-                        if (0.46..0.65).contains(&t) && u.abs() < 0.55 {
-                            WHITE
-                        } else {
-                            DARK
-                        }
-                    },
-                );
-            }
-        }
-        // Stagger the loon's white checks over the folded back, where
-        // the throat rings are hidden from the player.
-        for (x, y, z) in [
-            (22, 51, -6),
-            (26, 48, -16),
-            (21, 48, -23),
-            (26, 43, -24),
-            (18, 43, -30),
-            (15, 51, -16),
-        ] {
-            m.tilt(arm, WHITE, [s * x, y, z], [4, 3, 3], [14, 0, -s * 26]);
-        }
-        if !chick {
-            m.leaf(arm, LIGHT, [s * 12, 43, -5], [s * 26, 26, -38], 6, 5);
-            m.tilt(BODY, WHITE, [s * 10, 66, 16], [2, 6, 4], [18, 0, s * 18]);
-            for i in -1..=1 {
-                m.tilt(
-                    BODY,
-                    WHITE,
-                    [s * 8 + i * 3, 63, 13 + s * i * 2],
-                    [1, 5, 3],
-                    [9, 0, s * 13],
-                );
-            }
-        }
-        for i in 0..3 {
-            let end = if echo {
-                [s * (49 + 7 * i), 86 - 19 * i, -24]
-            } else {
-                [s * (20 + 6 * i), 24 - i * 4, -39]
-            };
-            m.leaf(arm, DARK, [13 * s, 40, 8], end, 10, 9);
-            m.ball(arm, WHITE, [28 * s, 41 - i * 2, 3 - i * 6], [3, 2, 3]);
-            if echo {
-                let [x, y, z] = end;
-                blade(
-                    m,
-                    arm,
-                    [[s * 12, 42, 0], [x + s * 10, y + 9, z]],
-                    [15, 7],
-                    [s * 16, 14, -9],
-                    Planform::Sail,
-                    |t, u| {
-                        if t > 0.82 {
-                            WHITE
-                        } else if u.abs() > 0.8 || t > 0.68 {
-                            LIGHT
-                        } else {
-                            DARK
-                        }
-                    },
-                );
-                m.leaf(
-                    arm,
-                    LIGHT,
-                    [s * 16, 42, -9],
-                    [x - s * 6, y - 3, z - 4],
-                    5,
-                    6,
-                );
-                m.leaf(
-                    tip,
-                    LIGHT,
-                    [x / 2, (40 + y) / 2, -9],
-                    [x + s * 11, y + 6, z - 3],
-                    9,
-                    6,
-                );
-                m.leaf(tip, WHITE, [x, y - 5, z], [x + s * 14, y + 11, z + 3], 5, 4);
-            }
-        }
-        blade(
-            m,
-            BODY,
-            [[s * 2, 34, -14], [s * 14, if chick { 27 } else { 34 }, -55]],
-            [12, 7],
-            [s * 5, 6, 0],
-            Planform::Paddle,
-            |t, u| {
-                if t > 0.76 && u.abs() < 0.63 {
-                    LIGHT
-                } else {
-                    DARK
-                }
-            },
-        );
-        if !chick {
-            let root = [s * 7, 30, -33];
-            let curl = [s * 14, 67, -68];
-            // The rising outer plume curls back toward its own echo.
-            for i in 0..=i32::from(echo) {
-                vane(
-                    m,
-                    BODY,
-                    root,
-                    [curl[0], curl[1] - 10 * i, curl[2] + 6 * i],
-                    [7, 5],
-                    [s * (18 - 9 * i), 2, 0],
-                    |t, u| {
-                        if t > 0.85 {
-                            WHITE
-                        } else if u.abs() < 0.53 {
-                            LIGHT
-                        } else {
-                            DARK
-                        }
-                    },
-                );
-            }
-            m.taper(BODY, LIGHT, [s * 20, 63, -65], [s * 12, 66, -68], 4, 4);
-            m.taper(BODY, LIGHT, [s * 13, 66, -68], [s * 7, 58, -68], 4, 1);
-        }
     }
     for (s, foot) in FEET {
         m.taper(foot, DARK, [s * 10, 24, -1], [s * 11, 5, 4], 7, 5);
-        m.tilt(foot, DARK, [s * 12, 4, 13], [10, 4, 11], [0, s * 13, 0]);
         for i in -1..=1 {
             m.taper(
                 foot,
@@ -304,7 +131,6 @@ pub(super) fn loon(m: &mut Model, name: &str) {
         }
     }
 }
-
 pub(super) fn duck(m: &mut Model, name: &str) {
     let baby = name == "tapduck";
     let runner = name == "dartduck";
