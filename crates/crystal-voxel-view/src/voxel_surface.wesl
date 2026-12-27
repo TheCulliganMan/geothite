@@ -1911,7 +1911,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if town_timber { response = vec3<f32>(0.72, 0.035, 0.55); }
     if enclosing_wall { response = vec3<f32>(0.90, 0.035, 0.35); }
     if frozen_platform { response = vec3<f32>(0.28, 0.025, 0.70); }
+@if(VERTEX_UVS_A) {
     if in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 11.0 { response = vec3<f32>(0.37,0.035,0.63); }
+}
     if town_glass || city_source_window { response = vec3<f32>(0.16, 0.04, 0.90); }
     var N = surface.N;
     if water_reflection.w > 0.5 {
