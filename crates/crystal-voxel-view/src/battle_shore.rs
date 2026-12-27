@@ -114,14 +114,35 @@ fn pines(mut place: impl FnMut(Vec3, f32, u32)) {
 fn boughs(mesh: &mut SurfaceMeshData, base: Vec3, height: f32, seed: u32, tier: u32) {
     let t = tier as f32;
     let g = 0.095 + sample(seed + 26) * 0.066 + t * 0.021;
-    append_cone(
-        mesh,
-        base + Vec3::Y * (height * (0.155 + t * 0.195)),
-        height * (0.24 - 0.047 * t),
-        height * 0.46,
-        7,
-        [g * 0.135, g, g * 0.78, 1.],
-    );
+    // Broken layered pine sprays: alternating outer tips and recessed
+    // branches, not a stack of mathematically identical pyramids. Motion
+    // layers still use their existing geometry roots and presentation clock.
+    let center = base + Vec3::Y * height * (0.155 + t * 0.195);
+    let radius = height * (0.27 - 0.048 * t);
+    let peak = center + Vec3::Y * height * 0.43;
+    let hue = [g * 0.42, g * 1.18, g * 0.78, 1.];
+    let outline = |i: u32| {
+        let angle = i as f32 * std::f32::consts::TAU / 9. + seed as f32 * 0.14;
+        let r = radius * (if i % 2 == 0 { 1. } else { 0.64 }) * (0.86 + 0.28 * sample(seed + i));
+        center
+            + Vec3::new(
+                angle.cos() * r,
+                -height * 0.02 * (i % 2) as f32,
+                angle.sin() * r,
+            )
+    };
+    for i in 0..9 {
+        let a = outline(i);
+        let b = outline((i + 1) % 9);
+        let shade = 0.86 + sample(seed + i + 180) * 0.17;
+        triangle(
+            mesh,
+            a,
+            peak,
+            b,
+            [hue[0] * shade, hue[1] * shade, hue[2] * shade, 1.],
+        );
+    }
 }
 
 fn crowns(tier: u32) -> SurfaceMeshData {
@@ -175,19 +196,32 @@ pub(super) fn append(mesh: &mut SurfaceMeshData) {
             let d = 11.35 - i as f32 * 0.56 + sample(seed) * 0.51;
             let h = 0.33 + sample(seed + 60) * 0.21;
             let crag = point(x, d, -0.16);
-            append_cylinder(mesh, crag, 1.59, h, 7, [0.179, 0.195, 0.206, 1.]);
-            append_cone(
-                mesh,
-                crag + Vec3::Y * h,
-                1.68,
-                0.34,
-                7,
-                [0.107, 0.248, 0.096, 1.],
-            );
+            super::diorama::rock(mesh, crag, 1.62, h + 0.15, seed, false);
+            // Irregular mossy headland grows over the grey broken shore.
+            // The overlapping slabs meet beneath the rooted animated pines.
+            let top = crag + Vec3::Y * (h + 0.12);
+            let ring = |j: u32| {
+                let angle = j as f32 * std::f32::consts::TAU / 9.;
+                top + Vec3::new(angle.cos(), 0., angle.sin()) * (1.28 + sample(seed + j) * 0.29)
+            };
+            for j in 0..9 {
+                triangle(
+                    mesh,
+                    top + Vec3::Y * 0.025,
+                    ring((j + 1) % 9),
+                    ring(j),
+                    [
+                        0.11 + 0.04 * sample(seed + j),
+                        0.24 + 0.045 * sample(seed + j + 40),
+                        0.10,
+                        1.,
+                    ],
+                );
+            }
             for j in 0..3 {
                 let r = 0.16 + sample(seed * 3 + j) * 0.38;
                 let pos = point(x - side * 1.3, d - 0.48 - j as f32 * 0.59, -0.08);
-                append_cone(mesh, pos, r * 1.53, r, 5, [0.26, 0.31, 0.33, 1.]);
+                super::diorama::rock(mesh, pos, r * 1.37, r * 0.52, seed * 3 + j, false);
             }
         }
     }
