@@ -208,12 +208,18 @@ pub(in crate::mesh) fn append_gate(
             owner,
             [anchor[0] as f32 + 6., anchor[1] as f32 + 2.],
         ) >= 0.5;
+        let fade_start = mesh.solid.cutaway_ranges.len();
         if !mobility_authored::append(Asset::GateFive, &mut mesh.solid, grid, west, south, snow) {
             continue;
         }
+        // Only the authored arch, sign, lettering and crest share this
+        // ray-tested reveal. Piers and the flat native threshold remain
+        // fully opaque, and the complete span returns when the ray clears.
+        for range in mesh.solid.cutaway_ranges[fade_start..].iter().cloned() {
+            mesh.coverage_fade_ranges.push(range.clone());
+            mesh.depth_coverage_solid_ranges.push(range);
+        }
         bevy::log::info!("northstar dimensional Gate Five: {owner} {anchor:?}");
-        // Deliberately no rigid cutaway covering the passage; the two
-        // real posts and overhead lintel remain visible while walking.
         for y in 0..4 {
             for x in (0..4).chain(8..12) {
                 let j = index(x, y);
@@ -298,7 +304,13 @@ mod tests {
         let mut mesh = TerrainMeshData { authored_cells: vec![None; 80], ..Default::default() };
         let (mut buildings, mut scenery) = ([false; 80], [false; 80]);
         append_gate(&mut mesh, &view, &cells, &grid, &mut buildings, &mut scenery);
+        assert_eq!(mesh.solid.cutaway_ranges.len(), 1);
+        assert_eq!(mesh.coverage_fade_ranges, mesh.solid.cutaway_ranges);
+        assert_eq!(mesh.depth_coverage_solid_ranges, mesh.solid.cutaway_ranges);
+        let header = mesh.solid.cutaway_ranges[0].clone();
         append_thresholds(&mut mesh, &view, &cells, &grid, &mut buildings, &mut scenery);
+        assert_eq!(mesh.solid.cutaway_ranges, vec![header.clone()]);
+        assert!(header.end < mesh.solid.positions.len());
         for i in 0..80 {
             assert_eq!(buildings[i], i % 20 < 12);
             assert_eq!(scenery[i], i % 20 < 12);

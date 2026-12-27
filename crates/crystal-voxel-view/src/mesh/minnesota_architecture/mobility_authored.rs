@@ -124,6 +124,27 @@ struct Piece {
     roughness: f32,
     metallic: f32,
     wheel_part: fair_wheel_motion::Part,
+    gate_header: bool,
+}
+
+// These named parts are the actual authored span in the Gate Five GLB,
+// verified against its source Blender objects. Do not classify by height:
+// the high copper pier crowns and numbered pier plaques must stay solid.
+fn gate_header(name: &str) -> bool {
+    [
+        "Structural curved bronze iron arch",
+        "Arch gilded relief",
+        "Arch purlin",
+        "Arched gate identity enamel slab",
+        "Brass sign border",
+        "Original northbound fair lettering",
+        "Original southbound city lettering",
+        "Blue and brass Gate 5 crest",
+        "Inset enamel gate crest",
+        "Gate numeral",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(*prefix))
 }
 
 fn finish(name: &str) -> Finish {
@@ -251,6 +272,7 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
                     roughness: pbr.roughness_factor(),
                     metallic: pbr.metallic_factor(),
                     wheel_part: fair_wheel_motion::role(node.name().unwrap_or("")),
+                    gate_header: gate_header(node.name().unwrap_or("")),
                 });
             }
         }
@@ -395,8 +417,18 @@ fn append_transformed(
         return false;
     };
     let owner = target.positions.len();
-    for primitive in model {
+    // Gate span is contiguous after the solid masonry: one reveal group,
+    // not individual fading sign letters, arch beams or medallions.
+    let mut header_start = None;
+    let pieces = model
+        .iter()
+        .filter(|p| asset != Asset::GateFive || !p.gate_header)
+        .chain(model.iter().filter(|p| asset == Asset::GateFive && p.gate_header));
+    for primitive in pieces {
         let start = target.positions.len();
+        if asset == Asset::GateFive && primitive.gate_header {
+            header_start.get_or_insert(start);
+        }
         let mut bounds = [
             f32::INFINITY,
             f32::NEG_INFINITY,
@@ -522,6 +554,11 @@ fn append_transformed(
             // Wheel bulbs already carry their motion/emission tag, avoiding
             // point light allocation and keeping each light on its real car.
         }
+    }
+    if let Some(start) = header_start
+        && start < target.positions.len()
+    {
+        target.cutaway_ranges.push(start..target.positions.len());
     }
     target.positions.len() > owner
 }
@@ -673,6 +710,47 @@ mod tests {
                 .iter()
                 .any(|&[x, y, _]| (x - 48.).abs() < 1. && y > 43.)
         );
+    }
+
+    #[test]
+    fn actual_gate_five_header_reveals_player_but_pier_and_open_lane_stay_solid() {
+        let model = model(Asset::GateFive).expect("actual authored GLB");
+        assert_eq!(model.iter().filter(|p| p.gate_header).count(), 126);
+        let grid = GridGeometry {
+            width: 12,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = SurfaceMeshData::default();
+        assert!(append(Asset::GateFive, &mut mesh, &grid, 0., 0., false));
+        assert_eq!(mesh.cutaway_ranges.len(), 1);
+        let span = mesh.cutaway_ranges[0].clone();
+        assert_eq!(span.end, mesh.positions.len());
+        // Both tall pier crowns and all masonry remain in opaque geometry.
+        assert!(mesh.positions[..span.start].iter().any(|p| p[0] < 24. && p[1] > 34.));
+        assert!(mesh.positions[..span.start].iter().any(|p| p[0] > 72. && p[1] > 34.));
+        assert!(mesh.positions[span.clone()].iter().all(|p| p[1] > 28.));
+        let (opaque, mut groups) = crate::occluder_fade::prepare(mesh);
+        assert_eq!(groups.len(), 1);
+        assert!(!opaque.indices.is_empty());
+        crate::occluder_fade::use_source_depth_coverage_fade(&mut groups, &[span.clone()]);
+        crate::occluder_fade::use_building_reveal(&mut groups, &[span]);
+        assert_eq!(
+            crate::occluder_fade::prepared_reveal_policies(&groups),
+            vec![(false, true, 0.18_f32.to_bits())]
+        );
+        use crate::occluder_fade::prepared_source_blocks;
+        // Actual front and rear sign triangles screen the player head when
+        // viewed from each side of the native walkway; standing eye-height
+        // through the opening does not intersect the real overhead mesh.
+        let g = &groups[0];
+        assert!(prepared_source_blocks(g, Vec3::new(48., 75., 32.), Vec3::new(48., 16., -27.)));
+        assert!(prepared_source_blocks(g, Vec3::new(48., 75., -64.), Vec3::new(48., 16., -5.)));
+        assert!(!prepared_source_blocks(g, Vec3::new(48., 12., 8.), Vec3::new(48., 12., -40.)));
+        assert!(!prepared_source_blocks(g, Vec3::new(8., 75., 32.), Vec3::new(8., 16., -27.)));
     }
 
     #[test]
