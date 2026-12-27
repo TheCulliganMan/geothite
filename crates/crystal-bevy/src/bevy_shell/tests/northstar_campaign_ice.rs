@@ -292,13 +292,17 @@ pub(super) fn train(
         care(c, r);
         indoor_walk(c, r, (40, 62));
         travel(c, GameButton::Down, "MnR03C00R00", (20, 0));
-        let mut fought = false;
+        let mut fights = 0;
         for step in 0..64 {
             let target = if step % 2 == 0 { (16, 8) } else { (21, 8) };
             let arrived = try_road_with(c, r, target, |c| {
                 let s = c.snapshot().expect("wild training");
                 let b = s.battle.as_ref().expect("actual encounter");
-                if !fought
+                let lead = &s.party.slots[0].pokemon;
+                if fights < 6
+                    && lead.level < level
+                    && lead.hp * 2 >= lead.max_hp
+                    && lead.status.is_none()
                     && b.enemy_pokemon.level
                         <= s.party
                             .slots
@@ -309,12 +313,29 @@ pub(super) fn train(
                             + 1
                 {
                     let _ = try_battle(c, r, "WILD", "");
-                    fought = true;
+                    fights += 1;
                 } else {
                     flee(c);
                 }
             });
-            if fought || !arrived {
+            let s = c.snapshot().expect("ordinary training outcome");
+            let lead = &s.party.slots[0].pokemon;
+            // One healthy partner can safely challenge more than one wild
+            // encounter on a single outing. Retain real HP/PP/status effects;
+            // return for native clinic care on injury or six battles, not
+            // after each harmless one-hit encounter.
+            if !arrived
+                || fights >= 6
+                || lead.level >= level
+                || lead.hp * 2 < lead.max_hp
+                || lead.status.is_some()
+                || lead
+                    .moves
+                    .iter()
+                    .map(|known| known.current_pp as usize)
+                    .sum::<usize>()
+                    < 8
+            {
                 break;
             }
         }

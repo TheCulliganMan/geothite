@@ -68,6 +68,15 @@ pub(super) fn try_road_with(
                 }
             } else {
                 encounter(c);
+                if !c
+                    .snapshot()
+                    .expect("native wild outcome")
+                    .overworld
+                    .map_name
+                    .starts_with("MnR03C00R")
+                {
+                    return false;
+                }
             }
             continue;
         }
