@@ -3,6 +3,7 @@
 
 use bevy::prelude::Vec3;
 use crystal_render_api::{VisualTile, VisualWorldFrame};
+use std::sync::OnceLock;
 
 use crate::mesh::{self, Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, new_bark};
 use crate::minnesota;
@@ -88,6 +89,39 @@ pub(super) fn append(
         // The detached tip loses its southeast quadrant to the current.
         // Stagger the wider upper joints across the ridge rather than
         // stamping four matching columns on every metatile.
+        // Only the two fully blocked core courses accept the original
+        // sculpted jointed basalt. The taper and detached tip have partial
+        // water collision and retain the native shaped rock formation.
+        if custom
+            && matches!(s.metatile_id, 0x89 | 0x8a)
+            && (0..4)
+                .all(|dz| (0..4).all(|dx| shapes[index + dz * grid.width + dx] != CellShape::Water))
+        {
+            static BASALT: OnceLock<crate::interior_models::Model> = OnceLock::new();
+            let basalt = BASALT.get_or_init(|| {
+                crate::interior_models::Model::parse(crate::model_storage::include_model!(
+                    "models/northstar_furnishings/devils_kettle_jointed_basalt.mesh.json"
+                ))
+                .expect("original Devil's Kettle basalt")
+            });
+            let (_, east, _, south) = grid.bounds(x + 3, z + 3);
+            let start = mesh.solid.positions.len();
+            basalt.append_fitted(
+                &mut mesh.solid,
+                [
+                    west + 0.04 * scale.x,
+                    east - 0.04 * scale.x,
+                    north + 0.04 * scale.z,
+                    south - 0.04 * scale.z,
+                ],
+                0.,
+                2.7 * scale.y,
+            );
+            mesh.solid
+                .cutaway_ranges
+                .push(start..mesh.solid.positions.len());
+            continue;
+        }
         let tip = s.metatile_id == 0x8c;
         let drop = match s.metatile_id {
             0x8b => 0.71,
@@ -203,6 +237,25 @@ fn rock(mesh: &mut SurfaceMeshData, center: Vec3, size: Vec3, seed: f32, wet: bo
 #[cfg(test)]
 mod tests {
     use super::{SurfaceMeshData, Vec3, talus};
+
+    #[test]
+    fn authored_basalt_matches_the_full_core_rock_bounds() {
+        let m = crate::interior_models::Model::parse(crate::model_storage::include_model!(
+            "models/northstar_furnishings/devils_kettle_jointed_basalt.mesh.json"
+        ))
+        .expect("authored basalt");
+        let mut mesh = SurfaceMeshData::default();
+        m.append_fitted(&mut mesh, [0.2, 31.8, 0.2, 31.8], 0., 21.6);
+        assert!(mesh.indices.len() > 4000);
+        assert!(
+            mesh.positions
+                .iter()
+                .all(|p| p.iter().all(|v| v.is_finite())
+                    && (0.199..=31.801).contains(&p[0])
+                    && (0.199..=31.801).contains(&p[2])
+                    && (-0.001..=21.601).contains(&p[1]))
+        );
+    }
 
     #[test]
     fn cliff_chips_stay_within_the_blocked_plot() {

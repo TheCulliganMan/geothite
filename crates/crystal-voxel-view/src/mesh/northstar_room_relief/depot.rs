@@ -358,6 +358,12 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             let mut k = kit(mesh, g, &pp, f);
             match role {
                 b'c' => gantry(&mut k),
+                b'd' if plan.style == "exchange"
+                    && [(4, 4), (18, 6), (12, 10), (16, 14), (4, 20), (26, 20)]
+                        .contains(&(x, z)) =>
+                {
+                    signature::boundary_fixture(&mut k, boundary_plant::Kind::RotaryDistributor)
+                }
                 b'd' => rotary(&mut k, &plan.style),
                 b'w' => railcar(&mut k, &pp),
                 b's' => instrument(&mut k, &pp),

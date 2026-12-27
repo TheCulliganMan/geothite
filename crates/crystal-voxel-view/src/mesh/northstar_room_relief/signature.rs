@@ -31,6 +31,10 @@ enum Asset {
     Logging,
     Mill,
     RiverArchive,
+    Exchanger,
+    IntakePipe,
+    Condenser,
+    RotaryDistributor,
 }
 fn asset(a: Asset) -> &'static Model {
     static ORGAN: OnceLock<Model> = OnceLock::new();
@@ -57,7 +61,35 @@ fn asset(a: Asset) -> &'static Model {
     static LOGGING: OnceLock<Model> = OnceLock::new();
     static MILL: OnceLock<Model> = OnceLock::new();
     static RIVERARCHIVE: OnceLock<Model> = OnceLock::new();
+    static EXCHANGER: OnceLock<Model> = OnceLock::new();
+    static INTAKEPIPE: OnceLock<Model> = OnceLock::new();
+    static CONDENSER: OnceLock<Model> = OnceLock::new();
+    static ROTARYDISTRIBUTOR: OnceLock<Model> = OnceLock::new();
     match a {
+        Asset::Exchanger => EXCHANGER.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/boundary_waterworks_heat_exchanger.mesh.json"
+            ))
+            .expect("boundary_waterworks_heat_exchanger")
+        }),
+        Asset::IntakePipe => INTAKEPIPE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/boundary_waterworks_intake_pipe.mesh.json"
+            ))
+            .expect("boundary_waterworks_intake_pipe")
+        }),
+        Asset::Condenser => CONDENSER.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/boundary_waterworks_condenser.mesh.json"
+            ))
+            .expect("boundary_waterworks_condenser")
+        }),
+        Asset::RotaryDistributor => ROTARYDISTRIBUTOR.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/saint_paul_depot_rotary_distributor.mesh.json"
+            ))
+            .expect("saint_paul_depot_rotary_distributor")
+        }),
         Asset::Ecg => ECG.get_or_init(|| {
             Model::parse(crate::model_storage::include_model!(
                 "models/northstar_furnishings/minnesota_ecg_research_bench.mesh.json"
@@ -332,6 +364,10 @@ mod tests {
             Asset::Logging,
             Asset::Mill,
             Asset::RiverArchive,
+            Asset::Exchanger,
+            Asset::IntakePipe,
+            Asset::Condenser,
+            Asset::RotaryDistributor,
         ] {
             let mut surface = crate::mesh::SurfaceMeshData::default();
             asset(a).append_fitted(&mut surface, [3., 11., 4., 14.], 0.06, 12.);
@@ -406,4 +442,15 @@ pub(super) fn field_fixture(
     };
     underlay(k, w, h, donor);
     fit(k, a, [0.2, 15.8, 0.4, 15.6], hi);
+}
+
+pub(super) fn boundary_fixture(k: &mut Kit<'_>, kind: boundary_plant::Kind) {
+    use boundary_plant::Kind;
+    let (a, hi) = match kind {
+        Kind::Exchanger => (Asset::Exchanger, 14.),
+        Kind::IntakePipe => (Asset::IntakePipe, 9.5),
+        Kind::Condenser => (Asset::Condenser, 18.),
+        Kind::RotaryDistributor => (Asset::RotaryDistributor, 9.5),
+    };
+    fit(k, a, [0.15, 15.85, 0.15, 15.85], hi);
 }
