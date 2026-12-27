@@ -48,6 +48,9 @@ pub(super) fn append(
     // of the roof or a painted doorway first. Keep all of them on one reveal.
     let (x, _, z, _) = grid.bounds(site.left + site.door + 1, bottom - 1);
     paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
+    if site.style == Lighthouse {
+        coastal_motion(mesh, grid, site, false);
+    }
     if site.style != Lighthouse {
         mesh::atlas_houses::plinth(
             mesh,
@@ -124,6 +127,46 @@ fn sculpted_light(
         height * v,
     );
 }
+fn coastal_motion(mesh: &mut TerrainMeshData, grid: &GridGeometry, site: Facade, split: bool) {
+    use crate::hatchery_swimmers::{self, Mode};
+    static OPTICS: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
+    let optics = OPTICS.get_or_init(|| {
+        crate::interior_models::Model::parse(crate::model_storage::include_model!(
+            "models/northstar_landmarks/coastal_lighthouse_optics.mesh.json"
+        ))
+        .expect("original rotating coastal Fresnel optics")
+    });
+    let (west, _, _, south) = grid.bounds(site.left, site.top + site.height - 1);
+    let (u, v) = (grid.tile_width, grid.tile_height);
+    let x = site.door as f32 + 1.;
+    let (d, base, height, pivot) = if split {
+        ([0.22, 5.42], 0.14, 12.2, 7.46)
+    } else {
+        ([2.05, 7.25], 1.235, 10.7, 6.21)
+    };
+    let bounds = [
+        west + (x - 2.5) * u,
+        west + (x + 2.5) * u,
+        south - d[1] * v,
+        south - d[0] * v,
+    ];
+    hatchery_swimmers::append_authored_rotor(
+        mesh,
+        light_asset(split),
+        optics,
+        bounds,
+        base * v,
+        height * v,
+        [0., pivot, 0.],
+        {
+            let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
+            [x, z]
+        },
+        Mode::Lighthouse,
+        0.44,
+        if split { 0.3 } else { 2.1 },
+    );
+}
 /// Split Rock's existing cross-section source tower, with native doorway
 /// on MnR11C00R02; the facade detector has already matched the complete
 /// two-chunk Lighthouse art before we are allowed to build this landmark.
@@ -150,6 +193,7 @@ pub(super) fn split_rock(
     pier.block([x - 1.04, x + 1.04], [0., 0.14], [0.02, 0.78], STONE);
     let (xx, _, z, _) = grid.bounds(site.left + site.door + 1, bottom - 1);
     paintings.link_reveal(mesh, start, paint, Vec2::new(xx, z));
+    coastal_motion(mesh, grid, site, true);
     mesh::mark_authored_rect(
         mesh,
         grid,

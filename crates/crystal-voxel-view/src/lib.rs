@@ -3184,6 +3184,7 @@ fn apply_built_terrain(
         let child = commands.spawn((
             Mesh3d(meshes.add(mesh)), MeshMaterial3d(solid_material_handle.clone()),
             swim.resting(), Visibility::Inherited, swim,
+            hatchery_swimmers::RotorState::default(),
             bevy::light::NotShadowCaster,
             RenderLayers::layer(VOXEL_RENDER_LAYER),
         )).id();

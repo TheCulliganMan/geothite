@@ -12,7 +12,7 @@ pub(crate) struct Restore {
     scenery_fades: Vec<(u32, u8)>,
     ready_groups: VecDeque<(Vec<crate::occluder_fade::PreparedGroup>, u32, u8)>,
     scenery: VecDeque<(Batch, u32)>,
-    hatchery_swimmers: VecDeque<(MeshWire, [u32; 9])>,
+    hatchery_swimmers: VecDeque<(MeshWire, [u32; 10])>,
     textured: VecDeque<Batch>,
     solid: VecDeque<Batch>,
     background: Option<(MeshWire, u32)>,

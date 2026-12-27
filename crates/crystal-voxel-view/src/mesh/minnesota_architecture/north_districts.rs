@@ -816,6 +816,9 @@ pub(super) fn append(
     ) {
         details::finish(&mut h, start, lot.kind, w, d, c, snow);
     }
+    if matches!(lot.kind, Kind::Weather) {
+        institutions::weather_motion(mesh, grid, west, south, w, d, snow);
+    }
     let end = mesh.solid.positions.len();
     let range = start..end;
     mesh.solid.cutaway_ranges.push(range.clone());
