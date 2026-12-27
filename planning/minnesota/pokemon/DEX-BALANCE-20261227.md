@@ -25,6 +25,46 @@ Historical learnset examples: Crystal Chikorita progresses from low-level basic 
 - Real thematic fixes include Normal/Flying corn birds losing old Ground-type Magnitude/Earthquake, Water/Steel pike losing residual Fighting role moves while retaining Iron Head/Metal Claw and Waterfall, Fire/Water turtle forms retaining early Water Gun and Water Pulse, Ghost/Fairy Shawlter losing obsolete Flying finishers, Steel/Ghost hauling spirit acquiring Iron Head instead of obsolete Poison finishers, and the Ice/Psychic bonnet family receiving Blizzard instead of an unrelated Grass nuke. Pinit's level-37 Giga Drain, starter signatures, regional move identity, and Curdlet exclusive squeak remain unchanged.
 - Keep existing deliberate foreshadowing and useful coverage: early fire on Pinit before its Grass/Fire evolution, ice on Rimepelt before Fire/Ice Borealynx, water on shoreline rocks, and strong late move choices. This is not a rule forbidding off-type moves.
 
+## Follow-up: caught-move identity, 3bfe2fc0 candidate
+
+The native constructor deliberately installs the last four eligible unique
+level-up moves. That can erase every damaging move of the creature's own type
+on a later catch, despite earlier appropriate lessons. Audit all 225 effective
+learnsets and the verified 2603 raw morning/day/night grass, cave, water and
+zone tables, without changing a single encounter slot, stat, type, number,
+growth rate or explicit trainer team.
+
+| Species | Authored slots with no damaging same-type move | Targeted natural lesson |
+|---|---:|---|
+| Tesslarv | 62 / 123 → 0 | Leech Life 7→1; Hatch Cloud 33, reconnects late Bug identity |
+| Crispip | 36 / 39 → 0 | Mega Drain 27→18, appropriate weak Grass attack for fair orchard fruit |
+| Pothollow | 35 / 74 → 0 | Water Pulse 32, retains a Water attack amid filter-pool defensive lessons |
+| Pikeling | 31 / 78 → 0 | Water Pulse 36, before late Hydro Pump |
+| Loobit | 7 / 24 → 0 | Water Pulse 39, keeps a lake creature's actual Water identity |
+| Clinklaw | 6 / 56 → 0 | Fury Cutter 30→1, modest Bug attack precedes X-Scissor |
+| Knotlet | 3 / 3 → 0 | Twister 9→7, appropriate Level 8 Dragon capture |
+| Hushbat | 3 / 9 → 0 | Gust 9→1, basic Flying attack for early cave bats |
+
+In addition, all three actual Level 39 Deepulse cave slots retain both Psychic
+and Flying damage: replace late two-turn Normal Razor Wind with special
+Flying Gale Arc at 31. Its generated four are Light Screen, Agility, Gale
+Arc and Psychic. It has 90 Special Attack versus 45 Attack, so this supports
+its existing role rather than inflating stats.
+
+9 targeted species / 10 lesson edits; 183 selected authored slots lacking
+any damaging same-type move become zero. These are raw source slots, not
+claims about every dynamically scaled wild level or every possible party
+composition. The removed Razor Wind lesson was absent from all authored
+trainer teams and previously owned moves remain untouched. All 225 stable IDs
+and the 1–225 display numbering receipt are unchanged. The 34 original
+learnset corrections remain exact; the complete manifest now records 43
+changed learnsets and the same 61 stat changes.
+
+Reproduce via `python tools/audit_northstar_caught_moves.py <verified 2603 pack>
+<prior effective f1a5268d... Pokédex JSON>`. Native regression
+`dex_caught_moves_cover_real_authored_wild_slots_without_battle_rewrites`
+uses the actual create_pokemon constructor at the authored slot levels.
+
 ## Reproducibility / proof
 
 `node tools/audit_northstar_dex_balance.mjs <verified older 2603 pokedex.json>` generates the exact reviewed data, with historical source hash and commit. `dex_balance_covers_every_original_species_and_real_role_tiers` validates all records/idempotence/role examples; `dex_balance_all_225_native_stats_learnsets_and_installed_types` checks actual pack-derived native species at levels 8, 30, 50, 65, all runtime moves and types, and idempotence. Save migration recomputes idle base-derived stats while preserving earned moves/PP, existing damage, fainted state, DVs, and suspended-combat calculated turns; dedicated fixture verifies Voyagear. Full game campaigns are not part of verification.
