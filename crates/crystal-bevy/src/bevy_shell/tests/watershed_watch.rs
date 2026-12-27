@@ -178,7 +178,7 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     move_talk(&mut c, &r, (16, 25), Left);
     page(&mut c, "MnWatchGroveEndText");
     c = capture(c, "watch-09-watershed-steward")?;
-    finish(&mut c); // actual final choice may be left pending; explicitly decline if so
+    super::winona::finish_dialogue(&mut c, true); // choose return transport explicitly
     if c.snapshot()?.ui.pending_yes_no.is_some() {
         choice(&mut c, false);
         finish(&mut c);
