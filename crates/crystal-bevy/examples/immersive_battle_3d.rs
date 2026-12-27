@@ -453,10 +453,12 @@ fn main() -> Result<()> {
     } else {
         ("Route36", 20, 8)
     };
+    // Own the selected map before moving the runtime into the fresh shell.
+    let map_name = map_name.to_owned();
     runtime
         .data()
         .overworld_session(
-            map_name,
+            &map_name,
             crystal_runtime::core::world::map::TilePosition::new(tile_x, tile_y),
             0,
         )
@@ -466,7 +468,7 @@ fn main() -> Result<()> {
         runtime,
         BevyShellStart::NewGameAtRuntimeTile {
             spawn_identifier,
-            map_name: map_name.into(),
+            map_name,
             tile_x,
             tile_y,
         },
