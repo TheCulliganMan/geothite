@@ -498,7 +498,18 @@ fn recruit_fly_on_lake(c: &mut VisibleShellController, r: &CrystalRuntime, root:
         .expect("open lake shore with actual water encounters");
     println!("Actual Fly recruitment on {map} shore {stand:?} water {p:?},{q:?}");
     super::super::northstar_ice_lair::walk(c, r, stand);
-    super::super::boundary_waters::mount_surf(c, out, p);
+    press(c, out);
+    press(c, GameButton::A);
+    for _ in 0..128 {
+        if c.snapshot().expect("native Surf launch").overworld.mode == MovementMode::Surf {
+            break;
+        }
+        press(c, GameButton::A);
+    }
+    finish(c);
+    let actual = c.snapshot().expect("real lake launch").overworld;
+    assert_eq!(actual.mode, MovementMode::Surf);
+    assert_eq!((actual.tile.x, actual.tile.y), p);
     for count in 0..320 {
         let button = if count % 2 == 0 { out } else { back };
         press(c, button);
@@ -600,6 +611,7 @@ pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 .map_name
                 == CAMP
             {
+                continue_in_place(&mut c, &root, &r, "campaign-fly-capture-ready");
                 recruit_fly_on_lake(&mut c, &r, &root);
                 super::northstar_earned_return::fly_to(
                     &mut c,
