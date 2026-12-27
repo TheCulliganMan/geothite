@@ -271,6 +271,15 @@ pub struct VisualTraversalStep {
     pub ledge_jump: bool,
 }
 
+/// Map-scoped, source-confirmed conversation companion to the world frame.
+#[derive(Resource, Default, Clone, Debug, PartialEq, Eq)]
+pub struct VisualFieldSpeech {
+    pub map_id: Arc<str>,
+    pub speaker: Option<VisualActorId>,
+    /// True only while native dialogue characters are being printed.
+    pub printing: bool,
+}
+
 /// Presentation state for one actor visible in the world pass.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VisualActor {

@@ -1676,6 +1676,7 @@ pub(crate) fn sync(
         Option<Res<crate::ReducedMotion>>,
         Option<Res<VisualPlayerAppearance>>,
         Option<Res<crate::RescueCrew>>,
+        Option<Res<crystal_render_api::VisualFieldSpeech>>,
     ),
     footing: Res<TerrainRevisionCache>,
     cards: Res<ActorIdCache>,
@@ -1693,7 +1694,7 @@ pub(crate) fn sync(
         "frame.modeled_actors",
         || serde_json::json!({"map":frame.map_id.as_ref()}),
     );
-    let (surf_rider, traversal, dimensions, _destination, battle, reduced, appearance, crew) =
+    let (surf_rider, traversal, dimensions, _destination, battle, reduced, appearance, crew, speech) =
         presentation;
     let reduce_motion = reduced.is_some_and(|r| r.0);
     let regional = frame.map_id.starts_with("Mn");
@@ -2611,11 +2612,19 @@ pub(crate) fn sync(
                     instance.trainer = Default::default();
                     None
                 };
+                if let Some(pose) = &mut person.trainer_pose {
+                    let cue = speech.as_deref().filter(|cue| cue.map_id == frame.map_id
+                        && cue.speaker == Some(actor.id) && battle.is_none()
+                        && !reduce_motion && !person.bicycle && !person.surfing
+                        && instance.motion.walk_weight == 0.);
+                    instance.trainer.speech(pose, cue.is_some(),
+                        cue.is_some_and(|cue| cue.printing), time.delta_secs());
+                }
                 let sample = if regional
                     && instance.motion.walk_weight == 0.
                     && !person
                         .trainer_pose
-                        .is_some_and(trainer_motion::TrainerPose::settling)
+                        .is_some_and(trainer_motion::TrainerPose::settling_movement)
                     && person.hop_step.is_none()
                     && person.sitting.weight == 0.
                     && !person.bicycle
@@ -2627,7 +2636,9 @@ pub(crate) fn sync(
                         pose.town = town_gesture::for_actor(&frame, actor);
                     }
                     let distance = (actor.center - frame.view_center) / (frame.tile_size * 2.);
-                    idle_sample(distance.length_squared(), seconds, reduce_motion)
+                    if person.trainer_pose.is_some_and(trainer_motion::TrainerPose::settling) { None } else {
+                        idle_sample(distance.length_squared(), seconds, reduce_motion)
+                    }
                 } else {
                     None
                 };
