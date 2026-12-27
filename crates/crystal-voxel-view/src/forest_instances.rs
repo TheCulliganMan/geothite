@@ -312,11 +312,15 @@ impl Library {
     ) -> Vec<crate::understory::Plant> {
         // Dedicated forests retain their dense floor. Trees, source encounter
         // grass and collision never enter this decorative-plant selection.
-        if family == GroveFamily::AncientForest || dense_understory() {
+        let mut plants = if family == GroveFamily::AncientForest || dense_understory() {
             crate::understory::plants(plot, base, coordinates)
         } else {
             crate::understory::adaptive_plants(plot, base, coordinates)
+        };
+        for plant in &mut plants {
+            plant.variant=crate::understory::variant_for_family(plant.variant,family);
         }
+        plants
     }
 
     fn prepare_ground(

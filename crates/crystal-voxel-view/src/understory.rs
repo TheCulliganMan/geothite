@@ -1,11 +1,16 @@
 //! Individual woodland plants scattered through the union of native tree plots.
-//! Plant geometry is CC0 Quaternius artwork; no tree geometry lives here.
-use crate::mesh::SurfaceMeshData;
+//! Legacy maps use their original CC0 Quaternius plants. Minnesota uses the
+//! actual authored four-season-capable Blender botanical family. No tree geometry lives here.
+use crate::{
+    foliage::{GroveFamily, Tree},
+    mesh::SurfaceMeshData,
+};
 use bevy::prelude::{Mat3, Quat, Transform, Vec3};
 use std::sync::OnceLock;
 
 pub(crate) const SPECIES: usize = 4;
-pub(crate) const VARIANTS: usize = SPECIES * 3;
+const PALETTE_VARIANTS: usize = SPECIES * 3;
+pub(crate) const VARIANTS: usize = PALETTE_VARIANTS * 3;
 pub(crate) const MAX_VERTICES: usize = 20_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -202,9 +207,72 @@ fn models() -> &'static [Model; SPECIES] {
         })
     })
 }
+/// Select only the appearance of an already approved source plant. Do not
+/// move or introduce any plant when the ground's live season changes.
+pub(crate) fn variant_for_family(variant: usize, family: GroveFamily) -> usize {
+    match family {
+        GroveFamily::Minnesota { tree, .. } => {
+            let winter = matches!(
+                tree,
+                Tree::SnowSpruce | Tree::SnowPine | Tree::WinterBirch | Tree::WinterOak
+            );
+            variant % PALETTE_VARIANTS + PALETTE_VARIANTS * if winter { 2 } else { 1 }
+        }
+        _ => variant % PALETTE_VARIANTS,
+    }
+}
+fn native_models() -> &'static [Model; SPECIES * 2] {
+    static MODELS: OnceLock<[Model; SPECIES * 2]> = OnceLock::new();
+    MODELS.get_or_init(|| {
+        [
+            crate::model_storage::include_model!("models/northstar_woodlands/fern_green.mesh.json"),
+            crate::model_storage::include_model!(
+                "models/northstar_woodlands/shrub_green.mesh.json"
+            ),
+            crate::model_storage::include_model!(
+                "models/northstar_woodlands/sedge_green.mesh.json"
+            ),
+            crate::model_storage::include_model!(
+                "models/northstar_woodlands/wildflower_green.mesh.json"
+            ),
+            crate::model_storage::include_model!(
+                "models/northstar_woodlands/fern_winter.mesh.json"
+            ),
+            crate::model_storage::include_model!(
+                "models/northstar_woodlands/shrub_winter.mesh.json"
+            ),
+            crate::model_storage::include_model!(
+                "models/northstar_woodlands/sedge_winter.mesh.json"
+            ),
+            crate::model_storage::include_model!(
+                "models/northstar_woodlands/wildflower_winter.mesh.json"
+            ),
+        ]
+        .map(|source| {
+            let model: Model =
+                crate::model_storage::parse(source).expect("checked Northstar Blender botanical");
+            assert!(model.positions.len() <= 1100 && model.indices.len() <= 5400);
+            assert_eq!(model.positions.len(), model.normals.len());
+            assert_eq!(model.positions.len(), model.colors.len());
+            assert!(
+                model
+                    .indices
+                    .iter()
+                    .all(|&i| (i as usize) < model.positions.len())
+            );
+            model
+        })
+    })
+}
 pub(crate) fn prototype(variant: usize) -> SurfaceMeshData {
-    let model = &models()[variant % SPECIES];
-    let tone = variant / SPECIES;
+    let native = variant >= PALETTE_VARIANTS;
+    let winter = variant >= PALETTE_VARIANTS * 2;
+    let model = if native {
+        &native_models()[variant % SPECIES + if winter { SPECIES } else { 0 }]
+    } else {
+        &models()[variant % SPECIES]
+    };
+    let tone = (variant % PALETTE_VARIANTS) / SPECIES;
     let mut mesh = SurfaceMeshData {
         positions: model.positions.clone(),
         normals: model.normals.clone(),
@@ -214,6 +282,18 @@ pub(crate) fn prototype(variant: usize) -> SurfaceMeshData {
         ..Default::default()
     };
     for c in &mut mesh.colors {
+        if native {
+            // The native Blender materials are already botanical paint;
+            // preserve their berry, petal, bark and dormant straw pigments.
+            let [r, g, b, _] = *c;
+            if g > r * 1.15 && g > b * 1.2 && !winter {
+                let tint = [[0.89, 0.94, 0.88], [1., 1., 1.], [1.04, 1.07, 0.97]][tone];
+                for (channel, factor) in c[..3].iter_mut().zip(tint) {
+                    *channel = (*channel * factor).min(1.);
+                }
+            }
+            continue;
+        }
         if variant % SPECIES != 3 || (c[1] > c[0] * 1.15 && c[1] > c[2] * 1.2) {
             // The source kit includes purple clover and autumn leaves. Preserve
             // their painted veins/gradients while fitting evergreen woodland.
@@ -229,17 +309,42 @@ pub(crate) fn prototype(variant: usize) -> SurfaceMeshData {
     }
     mesh
 }
+/// The same authored sedge is used at the existing steep Minnesota lake
+/// bank anchor. Only appearance is substituted; callers own its exact root.
+pub(crate) fn append_native_sedge(
+    mesh: &mut SurfaceMeshData,
+    root: Vec3,
+    scale: Vec3,
+    yaw: f32,
+    winter: bool,
+) {
+    let model = &native_models()[2 + if winter { SPECIES } else { 0 }];
+    let first = mesh.positions.len() as u32;
+    let turn = Quat::from_rotation_y(yaw);
+    for i in 0..model.positions.len() {
+        mesh.positions
+            .push((root + turn * (Vec3::from_array(model.positions[i]) * scale)).to_array());
+        mesh.normals
+            .push((turn * (Vec3::from_array(model.normals[i]) / scale).normalize()).to_array());
+        mesh.colors.push(model.colors[i]);
+        mesh.uvs.push([0., 0.]);
+    }
+    mesh.indices
+        .extend(model.indices.iter().map(|&i| first + i));
+}
 pub(crate) fn append(
     mesh: &mut SurfaceMeshData,
     plot: Plot,
     base: f32,
     _tile: f32,
     coordinates: [i32; 2],
+    family: GroveFamily,
 ) {
-    static MESHES: OnceLock<[SurfaceMeshData; VARIANTS]> = OnceLock::new();
-    let prototypes = MESHES.get_or_init(|| std::array::from_fn(prototype));
+    static MESHES: OnceLock<[OnceLock<SurfaceMeshData>; VARIANTS]> = OnceLock::new();
+    let prototypes = MESHES.get_or_init(|| std::array::from_fn(|_| OnceLock::new()));
     for plant in plants(plot, base, coordinates) {
-        let source = &prototypes[plant.variant];
+        let variant = variant_for_family(plant.variant, family);
+        let source = prototypes[variant].get_or_init(|| prototype(variant));
         let first = mesh.positions.len() as u32;
         let normals = Mat3::from_quat(plant.transform.rotation)
             * Mat3::from_diagonal(plant.transform.scale.recip());
@@ -264,6 +369,40 @@ pub(crate) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn northstar_botanicals_change_season_without_changing_source_placement() {
+        let clear = GroveFamily::Minnesota {
+            tree: Tree::AtlasSpruce,
+            kanto: false,
+        };
+        let winter = GroveFamily::Minnesota {
+            tree: Tree::SnowSpruce,
+            kanto: false,
+        };
+        for variant in 0..PALETTE_VARIANTS {
+            assert_eq!(variant_for_family(variant, GroveFamily::JohtoPine), variant);
+            let g = prototype(variant_for_family(variant, clear));
+            let w = prototype(variant_for_family(variant, winter));
+            assert_ne!(g.colors, w.colors);
+            assert!(g.indices.len() / 3 < 1800 && w.indices.len() / 3 < 1800);
+        }
+        let plot = Plot::isolated([0., 32., 0., 32.]);
+        let summer = plants(plot, 0., [14, 16]).into_iter().map(|mut p| {
+            p.variant = variant_for_family(p.variant, clear);
+            p
+        });
+        let cold = plants(plot, 0., [14, 16]).into_iter().map(|mut p| {
+            p.variant = variant_for_family(p.variant, winter);
+            p
+        });
+        assert!(
+            summer
+                .zip(cold)
+                .all(|(a, b)| a.transform == b.transform
+                    && a.variant + PALETTE_VARIANTS == b.variant)
+        );
+    }
+
     #[test]
     fn splitting_connected_plots_preserves_every_world_anchored_plant() {
         let mask = (0..4)
