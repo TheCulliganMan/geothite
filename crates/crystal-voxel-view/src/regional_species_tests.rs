@@ -1202,3 +1202,29 @@ fn native_regional_fish_evolutions_keep_3d_models_and_pack_lengths() {
         assert!(status.source_art_species.is_empty(), "{ids:?}: 2D fallback");
     }
 }
+
+#[test]
+fn snapper_native_original_shell_and_independent_bite_remain_attached_in_motion() {
+    for name in ["mudnip","bankmaw"] {
+        let rig=fixture(name);
+        check_skin(&rig);
+        assert!(rig.anatomy.iter().any(|p|p.name.contains("full dome carapace")));
+        assert!(rig.anatomy.iter().any(|p|p.name.contains("independently hinged broad lower beak")));
+        assert!(rig.anatomy.iter().any(|p|p.name.contains("upturned articulated tail end")));
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+            for step in 0..4 {
+                let at=step as f32/4.0*rig.clip(clip).duration;
+                rig.sample_into(clip,at,Playback::Clamp,&mut pose).expect("actual snapper rig pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4 {
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+            check_attachments(&rig,&pose,12+step);
+            rig.sample_swimming(t,t*TAU,1.,&mut pose);
+            check_attachments(&rig,&pose,16+step);
+        }
+    }
+}

@@ -5,6 +5,7 @@ use bevy::prelude::Vec3;
 use super::super::{BODY, DARK, HEAD, INK, LIGHT, Model, RIGHT, RIGHT_TIP, WHITE};
 use super::{SIDES, eyes, mantle, mouth, sweep};
 
+mod snapper;
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
         "chorip" => chorus(m, false),
@@ -13,8 +14,8 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "hissip" => spout(m, false),
         "crosspout" => spout(m, true),
         "contrakett" => softshell(m),
-        "mudnip" => snapper(m, false),
-        "bankmaw" => snapper(m, true),
+        "mudnip" => snapper::sculpt(m, false),
+        "bankmaw" => snapper::sculpt(m, true),
         _ => return false,
     }
     true
@@ -202,118 +203,5 @@ fn softshell(m: &mut Model) {
     mouth(m, LIGHT, [28, 91], 15, 17, 2);
     for s in [-1, 1] {
         m.brow([s * 15, 49, 81], DARK, [10, 4, 6], s * 23);
-    }
-}
-
-fn snapper(m: &mut Model, adult: bool) {
-    webbing(m, true);
-    let h = if adult { 39 } else { 25 };
-    m.ball(BODY, DARK, [0, 35, 0], [53, h, 55]);
-    carapace(m, 35, 58, if adult { 16 } else { 12 });
-    let [shell, edge] = [DARK, LIGHT].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 39, 0], [54, h - 4, 56], |p| {
-        let plate = (p.x * 6.).cos().abs();
-        let seams = ((p.z * 7. + 0.75 * plate).cos().abs() - 0.8) * 6.;
-        shell.lerp(edge, seams.max((0.24 - plate) * 5.).clamp(0., 1.))
-    });
-    for i in -1_i32..=1 {
-        let y = 35 + h - i.abs() * 6;
-        m.tilt(
-            BODY,
-            LIGHT,
-            [i * 26, y - 7, 0],
-            [10, 10, 39],
-            [0, 0, -25 * i],
-        );
-        for j in -1_i32..=1 {
-            m.taper(
-                BODY,
-                DARK,
-                [i * 26, y - 4 - j.abs() * 7, 24 * j],
-                [i * 31, y + 11 - j.abs() * 5, 24 * j - 9],
-                9,
-                1,
-            );
-        }
-    }
-    let z = if adult { 70 } else { 49 };
-    m.taper(BODY, LIGHT, [0, 36, 23], [0, 38, z], 24, 18);
-    m.ball(HEAD, DARK, [0, 41, z], [31, 24, 28]);
-    let jaw = m.jaw([0, 34, z + 6]);
-    m.ball(jaw, LIGHT, [0, 28, z + 11], [29, 14, 26]);
-    m.ball(
-        jaw,
-        LIGHT,
-        [0, if adult { 21 } else { 27 }, z + 25],
-        [23, 6, 16],
-    );
-    m.ball(
-        HEAD,
-        INK,
-        [0, 34, z + 18],
-        [25, if adult { 12 } else { 4 }, 23],
-    );
-    m.ball(HEAD, LIGHT, [0, 45, z + 17], [27, 11, 24]);
-    m.taper(HEAD, LIGHT, [0, 47, z + 31], [0, 30, z + 46], 11, 1);
-    eyes(m, [52, z + 16], 20, 7);
-    m.pair(HEAD, DARK, [5, 49, z + 39], [2, 2, 3]);
-    for s in [-1, 1] {
-        m.brow(
-            [s * 20, 59, z + 16],
-            DARK,
-            [12, 4, 8],
-            s * if adult { 30 } else { 13 },
-        );
-        m.tilt(
-            HEAD,
-            LIGHT,
-            [s * 26, 42, z + 3],
-            [6, 11, 15],
-            [34, 0, s * 15],
-        );
-        m.leaf(HEAD, DARK, [s * 9, 54, z + 28], [s * 30, 69, z - 5], 8, 6);
-        if adult {
-            for i in 0..2 {
-                m.taper(
-                    jaw,
-                    WHITE,
-                    [s * (10 + i * 7), 22, z + 37 - 4 * i],
-                    [s * (10 + i * 7), 29, z + 38 - 4 * i],
-                    4,
-                    1,
-                );
-            }
-            m.taper(
-                HEAD,
-                WHITE,
-                [s * 14, 44, z + 35],
-                [s * 14, 32, z + 35],
-                4,
-                0,
-            );
-            m.taper(HEAD, LIGHT, [s * 23, 39, z + 6], [s * 33, 25, z + 9], 8, 0);
-        }
-    }
-    m.tail_pivots([6, 34, -36], [27, 31, -68]);
-    m.taper(RIGHT, DARK, [0, 35, -27], [31, 30, -73], 18, 9);
-    m.taper(
-        RIGHT_TIP,
-        LIGHT,
-        [24, 32, -64],
-        [if adult { 85 } else { 51 }, 44, -78],
-        10,
-        1,
-    );
-    if adult {
-        for i in 0..5 {
-            m.taper(
-                RIGHT_TIP,
-                DARK,
-                [26 + i * 10, 34 + i * 2, -68 - i * 2],
-                [31 + i * 10, 51, -68 - i * 2],
-                7 - i,
-                0,
-            );
-        }
     }
 }
