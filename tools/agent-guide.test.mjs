@@ -439,7 +439,7 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       assert.deepEqual([blockade.direction,blockade.requires,blockade.next],['north',['ENGINE_HIVEBADGE'],'route-3']);
       for(const id of ['fair-welcome','fair-chase','fair-reunion','mille-welcome','mille-pier','detroit-welcome','detroit-patrol',
         'detroit-dock','moorhead-welcome','moorhead-press','falls-welcome','falls-weather-register','manor-arrival','manor-organ','manor-gallery','manor-model','manor-attic','manor-reunion','manor-prize','stillroot-welcome',
-        'kettle-welcome','kettle-wake','home-finale']) assert.ok(witness.skipped.includes(id),id);
+        'stillroot-solve','stillroot-capture','kettle-welcome','kettle-wake','kettle-capture','home-finale']) assert.ok(witness.skipped.includes(id),id);
       assert.deepEqual(atlas.progression.tamarack.stops,['rochester','route-1','winona',stageById('tamarack-report').view,'winona','route-1','rochester']);
       assert.ok(atlas.progression.ship.stops.includes(stageById('ship-guard').view));
     }
