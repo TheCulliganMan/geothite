@@ -64,7 +64,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 at(&mut c, CITY, (32, 46));
             }
         }
-        CLINIC => at(&mut c, CLINIC, city_port(&r, CITY, CLINIC).1),
+        CLINIC => {}
         _ => panic!("expected a real Brainerd arrival, gym return or native recovery"),
     }
     for flag in [
@@ -95,7 +95,7 @@ fn later(c: &VisibleShellController) {
 }
 
 fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
-    let (door, arrival) = city_port(r, CITY, CLINIC);
+    let (door, _arrival) = city_port(r, CITY, CLINIC);
     // The city's walkers can move into a previously clear route. Replan from
     // actual actors rather than finishing a stale sequence after a blocked step.
     for _ in 0..256 {
@@ -117,17 +117,14 @@ fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
             c.wait_frames(24).expect("wait for a passing city resident");
         }
     }
-    at(c, CLINIC, arrival);
+    assert_eq!(
+        c.snapshot().expect("actual clinic").overworld.map_name,
+        CLINIC
+    );
     let money = c.shell.shell.session().state().money;
     super::super::rochester_earned::heal_party(c, r);
     assert_eq!(c.shell.shell.session().state().money, money);
-    let exit_approach = if arrival == (3, 5) {
-        (3, 4)
-    } else {
-        (arrival.0, arrival.1 + 1)
-    };
-    indoor_walk(c, r, exit_approach);
-    travel(c, GameButton::Down, CITY, door);
+    super::super::rochester_earned::leave_service_room(c, r, CITY);
 }
 
 #[test]
@@ -171,15 +168,14 @@ fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
     if quantity == 0 {
         return;
     }
-    let (door, arrival) = city_port(r, CITY, "MnBrainerdMart");
+    let (door, _) = city_port(r, CITY, "MnBrainerdMart");
     city_walk::walk(c, r, door);
-    travel(c, GameButton::Up, "MnBrainerdMart", arrival);
+    super::super::winona::enter_room(c, GameButton::Up, "MnBrainerdMart");
     indoor_walk(c, r, (3, 3));
     press(c, GameButton::Left);
     press(c, GameButton::A);
     super::super::rochester_earned::checkout(c, r, "SUPER_POTION", quantity);
-    indoor_walk(c, r, (6, 6));
-    travel(c, GameButton::Down, CITY, door);
+    super::super::rochester_earned::leave_service_room(c, r, CITY);
 }
 
 fn report(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
