@@ -619,6 +619,11 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     let mut acted = vec![
         c("applymovement", &["MN_W_AIDE", "MnN2SouthAideBringChart"]),
+        // The professor starts beyond the native loaded-object viewport of
+        // the south carpet. Native applymovement is a successful no-op on
+        // an unloaded object; appear explicitly allocates the real doctor
+        // at her existing desk, so the six authored walking steps can run.
+        c("appear", &["MN_W_TAMARACK"]),
         c(
             "applymovement",
             &["MN_W_TAMARACK", "MnN2SouthDoctorInspect"],
