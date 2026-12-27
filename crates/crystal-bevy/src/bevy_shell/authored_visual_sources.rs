@@ -41,6 +41,25 @@ fn winter_grass_source(tileset: &str, block: u16) -> Option<(&'static str, u16, 
     }
 }
 
+/// Exact painted soil/stubble cells from the native Route 2 field
+/// recipe. The old Kanto donor is a path/rock shape; retain the real
+/// identity so the 3D landscape can draw continuous cultivated furrows.
+fn prairie_field_cell(tileset: &str, block: u16, column: usize, row: usize, glyph: u8) -> bool {
+    if tileset != "mn_prairie_kanto" || row >= 4 || column >= 4
+        || !matches!(glyph, 0x11 | 0x80 | 0x81)
+    {
+        return false;
+    }
+    let mask = match block {
+        0x28 => 0xcccc, 0x2c | 0x80 => 0xffff, 0x9b => 0xf900,
+        0x9c => 0x006f, 0x9d => 0x3311, 0x9e => 0x8c8c,
+        0x9f => 0x33ff, 0xa0 => 0xff33, 0xa2 => 0xcc33,
+        0xa3 | 0xa4 => 0x3300, 0xa5 => 0x0033,
+        _ => 0,
+    };
+    mask & (1 << (row * 4 + column)) != 0
+}
+
 #[derive(Default)]
 pub(super) struct Projection<'a> {
     names: HashMap<&'a str, Arc<str>>,
@@ -94,6 +113,15 @@ impl<'a> Projection<'a> {
         row: usize,
         glyph: u8,
     ) -> VisualTileSource {
+        if prairie_field_cell(tileset, block, column, row, glyph) {
+            return VisualTileSource {
+                tileset_id: Arc::clone(self.names.entry(tileset).or_insert_with(|| Arc::from(tileset))),
+                metatile_id: block,
+                subtile_column: column as u8,
+                subtile_row: row as u8,
+                tile_index: u16::from(glyph),
+            };
+        }
         let drawing = self
             .sheets
             .get(tileset)
