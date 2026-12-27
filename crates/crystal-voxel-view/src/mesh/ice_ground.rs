@@ -109,7 +109,7 @@ pub(super) fn append_lake_hole(
         if (v[1] - v[0]).cross(v[2] - v[0]).y < 0. {
             v.reverse();
         }
-        v.map(Vec3::to_array)
+        v.map(|p|p.to_array())
     };
     for i in 0..6 {
         let a = ray(i);
