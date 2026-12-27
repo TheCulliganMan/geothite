@@ -125,6 +125,7 @@ mod northstar_dispatch_course;
 #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
 #[path = "tests/overworld_explorer.rs"]
 mod overworld_explorer;
+#[path = "tests/exploration_quality.rs"]
 mod exploration_quality;
 #[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
 #[path = "tests/stillroot_views.rs"]
