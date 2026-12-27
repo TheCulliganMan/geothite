@@ -96,7 +96,7 @@ function initialPlayer() {
     'preview', 'renderer'].some(key => params.has(key));
   if (!direct && !save && params.has('map') && (!location.hash || location.hash === '#maps')) {
     const route = new URLSearchParams();
-    for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY']) {
+    for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY','habitatMode','habitatTime','habitatStory','habitatSpecies','habitatMethod']) {
       if (params.has(key)) route.set(key,params.get(key));
     }
     history.replaceState(null, '', '/#maps?' + route);

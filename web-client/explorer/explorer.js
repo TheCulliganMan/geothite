@@ -1,14 +1,14 @@
 import { guideAsset, labelMaps, trainerGuide, journeyOrder, journeyGroups, createGuideImageLoader, mapPreviewPeriod } from './guide.js';
 import { loadAtlas, displayAtlas } from './atlas.js';
 import { loadWorldAudit } from './world-audit.js';
-import { createHabitats } from './habitats.js';
+import { createHabitats, habitatViewKeys } from './habitats.js';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).get('embedded') === '1';
 if (embedded) document.documentElement.dataset.embedded = '';
 else if (window.parent === window) {
   const query = new URLSearchParams(location.search);
   const params = new URLSearchParams();
-  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY']) {
+  for (const key of ['map','chapter','guide','trainer','audit','time','actors','pins','x','y','z','place','weather','habitatX','habitatY',...habitatViewKeys]) {
     if (query.has(key)) params.set(key,query.get(key));
   }
   for (const [key,value] of new URLSearchParams(location.hash.slice(1).replaceAll('&amp;', '&'))) params.set(key,value);
@@ -69,8 +69,9 @@ function link(id, view = false) {
   }
   if (period === 'night') params.set('time', period);
   if (weatherAvailable) params.set('weather', weather);
-  if (view && id===map.id && habitat && !selection) {
-    params.set('habitatX',habitat.x); params.set('habitatY',habitat.y);
+  if (view && id===map.id && !selection) {
+    if(habitat){params.set('habitatX',habitat.x); params.set('habitatY',habitat.y);}
+    habitats?.writeView(params,period);
   }
   if (id === 'atlas' ? !labels : !markers) params.set('pins', 'off');
   if (view && !fitting) {
@@ -113,6 +114,7 @@ function showHabitat(hx,hy,focus=false) {
     const params=new URLSearchParams(link(map.id,true).slice(1));
     for (const key of ['trainer','guide','audit']) params.delete(key);
     params.set('habitatX',hx);params.set('habitatY',hy);
+    habitats.writeView(params,period);
     updateHistory('#'+params,true);
     openView();return;
   }
@@ -480,7 +482,7 @@ function openView() {
     for (const id of ['day','night']) byId(id).setAttribute('aria-pressed',id===period);
   } else showImage();
   draw();
-  habitats?.setMap(map,weather,period,!overview && weatherAvailable);
+  habitats?.setMap(map,weather,period,!overview && weatherAvailable,selection?new URLSearchParams():params);
   if (!overview && !selection && params.has('habitatX') && params.has('habitatY')) {
     const hx=Number(params.get('habitatX')),hy=Number(params.get('habitatY'));
     if (Number.isInteger(hx) && Number.isInteger(hy) && hx>=0 && hy>=0 && hx<map.width && hy<map.height) {
@@ -529,7 +531,7 @@ function changeAudit(view = map.id, id = '', landing) {
   if(id){habitat=null;habitats?.clear();}
   saveView();
   const params = new URLSearchParams(link(view, !id && view === map.id && !landing).slice(1));
-  for (const key of ['trainer','audit','guide','habitatX','habitatY']) params.delete(key);
+  for (const key of ['trainer','audit','guide','habitatX','habitatY',...habitatViewKeys]) params.delete(key);
   if (id) {
     params.set('guide','audit');
     params.set('audit',id);
@@ -596,6 +598,7 @@ function controls() {
   for (const time of ['day', 'night']) {
     byId(time).onclick = () => {
       period = time;
+      habitats?.setPeriod(time);
       saveView();
       openView();
     };
@@ -603,7 +606,7 @@ function controls() {
   document.addEventListener('keydown', event => {
     if (directory.open || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key === 'Escape' && selection) changeAudit();
-    else if (event.key === 'Escape' && !byId('habit-detail').hidden) {habitats?.clear();habitat=null;saveView();}
+    else if (event.key === 'Escape' && !byId('habit-detail').hidden) {habitats?.clear();habitat=null;saveView();byId('habit-toggle').focus();}
     if (event.key === '/' && event.target.tagName !== 'INPUT') {
       event.preventDefault();
       if (selection) changeAudit();
@@ -804,8 +807,16 @@ async function init() {
   tile = data.capture.tilePixels;
   weatherAvailable = Boolean(data.capture.terrainDates?.snow);
   habitats = createHabitats(data.capture, (hx,hy)=>showHabitat(hx,hy,true), ()=>{
-    habitat=null;habitats.clear();saveView();
-  });
+    habitat=null;habitats.clear();saveView();byId('habit-toggle').focus();
+  }, ()=>{
+    habitat=null;
+    if(selection) {
+      const params=new URLSearchParams(link(map.id,true).slice(1));
+      for(const key of ['trainer','audit','guide'])params.delete(key);
+      habitats.writeView(params,period);
+      updateHistory('#'+params,true);openView();
+    } else saveView();
+  }, saveView);
   atlas = await loadAtlas(data.capture).catch(()=>null);
   chapters = journeyGroups(maps,atlas);
   ordered = journeyOrder(maps,atlas);

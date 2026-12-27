@@ -53,7 +53,7 @@ import {readFile} from 'node:fs/promises';
 import {JSDOM} from 'jsdom';
 import {createHabitats,encounterOdds} from './habitats.js';
 
-async function withInspector(index,capture,run) {
+async function withInspector(index,capture,run,callbacks={}) {
   const css=await readFile(new URL('./explorer.css',import.meta.url),'utf8');
   const dom=new JSDOM(`<!doctype html><style>${css}</style>
     <div id="stage"><div id="pins"><button class="pin">Door</button></div>
@@ -66,7 +66,7 @@ async function withInspector(index,capture,run) {
   globalThis.Option=dom.window.Option;
   globalThis.fetch=async()=>({ok:true,json:async()=>index});
   dom.window.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},fillRect(){}});
-  const inspector=createHabitats(capture,()=>{},()=>inspector.clear());
+  const inspector=createHabitats(capture,()=>{},()=>inspector.clear(),callbacks.browse,callbacks.changed);
   try { await run(inspector,dom.window); }
   finally {
     dom.window.close();
@@ -120,6 +120,53 @@ test('a weather change on selected tile refreshes overlay and exact base odds',a
     assert.match(panel.textContent,/No ordinary wild encounter/);
     assert.equal(overlay.hidden,false);
   });
+});
+
+test('keyboard filters retain focus, exact view state reloads and returning to all areas clears the tile',async()=>{
+  let selectedTile=true, browseCount=0;
+  const index=structuredClone(fixtureIndex);
+  const source=index.rooms.LAKE.groups[1].methods[0];
+  index.rooms.LAKE.groups[1].methods.push({...source,time:'morning',story:'Birchit chosen'});
+  await withInspector(index,fixtureCapture,async(inspector,win)=>{
+    const byLabel=label=>win.document.querySelector(`select[aria-label="${label}"]`);
+    const select=async(label,value)=>{
+      const old=byLabel(label);old.focus();old.value=value;old.dispatchEvent(new win.Event('change'));
+      await Promise.resolve();await Promise.resolve();
+      assert.equal(win.document.activeElement,byLabel(label),label+' retains focus');
+      assert.equal(byLabel(label).value,value);
+    };
+    await inspector.browse(fixtureMap,'green','day');
+    await select('Story','Birchit chosen');
+    await select('Time','morning');
+    await select('Method','Surf');
+    await select('Pokémon','A');
+    await inspector.open(fixtureMap,0,0,'green','day');
+    const params=new URLSearchParams('map=lake&weather=green&habitatX=0&habitatY=0');
+    inspector.writeView(params,'day');
+    assert.equal(params.get('habitatMode'),'browse');
+    assert.equal(params.get('habitatTime'),'morning');
+    assert.equal(params.get('habitatStory'),'Birchit chosen');
+    assert.equal(params.get('habitatSpecies'),'A');
+    assert.equal(params.get('habitatMethod'),'Surf');
+    inspector.clear();
+    inspector.setMap(fixtureMap,'green','day',true,new URLSearchParams(params.toString()));
+    await inspector.open(fixtureMap,0,0,'green','day');
+    assert.equal(byLabel('Encounter time').value,'morning');
+    assert.equal(byLabel('Story state').value,'Birchit chosen');
+    await select('Encounter time','day');
+    await select('Encounter time','morning');
+    const back=win.document.querySelector('.habitat-back');back.focus();back.click();
+    await Promise.resolve();await Promise.resolve();
+    assert.equal(browseCount,1);assert.equal(selectedTile,false);
+    assert.equal(win.document.activeElement,byLabel('Pokémon'));
+    assert.equal(byLabel('Pokémon').value,'A');
+    // Map navigation without encounter keys must reset the mode and filters.
+    inspector.clear({preserveOverlay:true});
+    inspector.setMap({...fixtureMap,id:'other'},'green','day',true,new URLSearchParams('map=other'));
+    const next=new URLSearchParams('map=other');inspector.writeView(next,'day');
+    assert.equal(next.toString(),'map=other');
+    assert.equal(win.document.getElementById('habit-toggle').getAttribute('aria-pressed'),'false');
+  },{browse:()=>{selectedTile=false;browseCount++;}});
 });
 
 test('actual 2603/native guide parity: grass under a trainer, thawed/frozen Fen, cave floor', {
