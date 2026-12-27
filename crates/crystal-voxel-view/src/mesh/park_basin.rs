@@ -16,56 +16,67 @@ pub(super) const SCULPTURE: [f32; 2] = [42971., 13517.];
 fn point(frame: &VisualWorldFrame, t: &VisualTile) -> IVec2 {
     frame.scenery_grid_origin_at(t.column, t.row) + IVec2::new(t.column as i32, t.row as i32)
 }
-fn basin(frame: &VisualWorldFrame, t: &VisualTile) -> Option<usize> {
-    let s = &t.source;
-    if frame.scenery_map_at(t.column, t.row) != MAP
-        || !matches!(
-            s.tileset_id.as_ref(),
-            "park" | "mn_river_park" | "mn_live_water" | "mn_live_ice" | "mn_live_ice_hole"
-        )
-        || s.tile_index != 0x14
-        || !matches!(
-            s.metatile_id,
-            0x07 | 0x08 | 0x09 | 0x0c | 0x0d | 0x40..=0x47
-        )
-    {
-        return None;
-    }
-    let p = point(frame, t);
-    if !(48..68).contains(&p.x) {
-        return None;
-    }
-    if (12..36).contains(&p.y) {
-        Some(0)
-    } else if (40..56).contains(&p.y) {
-        Some(1)
-    } else {
-        None
-    }
+/// Exact *raw* block and water-glyph mask from MnR04's native 28x18
+/// layout. The producer can lend a donor's block identifier (or Johto
+/// standing-water geometry) while preserving this real native coordinate.
+/// This prevents donor remapping from silently discarding a whole basin.
+fn raw_basin(p: IVec2) -> Option<(usize,u16)> {
+    let (x,z)=(p.x.div_euclid(4),p.y.div_euclid(4));
+    if !(12..=16).contains(&x) {return None;}
+    let block=match z {
+        3=>if x==12 {0x08}else if x==16 {0x09}else{0x44},
+        4..=7|11..=12=>if x==12 {0x41}else if x==16 {0x42}else{0x07},
+        8=>if x==12||x==16 {0x40}else{0x46},
+        10=>if x==12||x==16 {0x43}else{0x47},
+        13=>if x==12 {0x0c}else if x==16 {0x0d}else{0x45},
+        _=>return None,
+    };
+    let mask:u16=match block {
+        0x07=>0xffff,0x08=>0xeec0,0x09=>0x7730,
+        0x0c=>0x0cee,0x0d=>0x0377,0x41=>0xeeee,0x42=>0x7777,
+        0x44=>0xfff0,0x45=>0x0fff,0x46=>0x00ff,0x47=>0xff00,
+        _=>0,
+    };
+    let ordinal=p.y.rem_euclid(4)*4+p.x.rem_euclid(4);
+    (mask&(1u16<<ordinal)!=0).then_some((usize::from(z>=10),block))
 }
 
-fn plaza_level(
-    frame: &VisualWorldFrame,
-    cells: &[&VisualTile],
-    mesh: &TerrainMeshData,
-) -> Option<f32> {
-    let mut heights = cells
-        .iter()
-        .enumerate()
-        .filter_map(|(i, t)| {
-            let p = point(frame, t);
-            (frame.scenery_map_at(t.column, t.row) == MAP
-                && (52..64).contains(&p.x)
-                && (36..40).contains(&p.y)
-                && matches!(t.source.tileset_id.as_ref(), "park" | "mn_river_park")
-                && t.source.metatile_id == 1)
-                .then(|| mesh.footing_heights.get(i).copied())
-                .flatten()
-                .filter(|h| h.is_finite())
-        })
-        .collect::<Vec<_>>();
-    heights.sort_by(f32::total_cmp);
-    (!heights.is_empty()).then(|| heights[heights.len() / 2])
+fn basin(frame:&VisualWorldFrame,t:&VisualTile)->Option<usize>{
+    let s=&t.source;
+    if frame.scenery_map_at(t.column,t.row)!=MAP || s.tile_index!=0x14 {
+        return None;
+    }
+    let (basin,raw)=raw_basin(point(frame,t))?;
+    let native=matches!(s.tileset_id.as_ref(),"park"|"mn_river_park")
+        && (s.metatile_id==raw || (s.tileset_id.as_ref()=="park"
+            && crate::cave_water::standing_water_source(s)));
+    // WATER_21 receives an actual standing-water donor or a live native
+    // seasonal identity. Block numbers in these aliases are not raw layout.
+    let projected=raw==7 && (
+        (s.tileset_id.as_ref()=="johto" && s.metatile_id==0x35)
+        || matches!(s.tileset_id.as_ref(),"mn_live_water"|"mn_live_ice"|"mn_live_ice_hole")
+    );
+    (native||projected).then_some(basin)
+}
+
+fn plaza_level(frame:&VisualWorldFrame,cells:&[&VisualTile],mesh:&TerrainMeshData)->Option<f32>{
+    let gather=|wide:bool| {
+        let mut heights=cells.iter().enumerate().filter_map(|(i,t)|{
+            let p=point(frame,t);
+            let strip=(44..72).contains(&p.x)&&(36..40).contains(&p.y);
+            let near=wide&&(44..72).contains(&p.x)&&(12..56).contains(&p.y)
+                && raw_basin(p).is_none();
+            (frame.scenery_map_at(t.column,t.row)==MAP && (strip||near)
+                && matches!(t.source.tileset_id.as_ref(),"park"|"mn_river_park")
+                && matches!(t.source.tile_index,0|6|0x16)
+                && (strip || t.source.metatile_id==1))
+                .then(||mesh.footing_heights.get(i).copied()).flatten()
+                .filter(|h|h.is_finite())
+        }).collect::<Vec<_>>();
+        heights.sort_by(f32::total_cmp);
+        (!heights.is_empty()).then(||heights[heights.len()/2])
+    };
+    gather(false).or_else(||gather(true))
 }
 
 fn remove_sampled_water(surface: &mut SurfaceMeshData, slots: &[Option<usize>], g: &GridGeometry) {
@@ -156,37 +167,44 @@ pub(super) fn finish(
         fit_sculpture(mesh, None, unit);
         return;
     }
-    let Some(plaza) = plaza_level(frame, cells, mesh) else {
-        fit_sculpture(mesh, None, unit);
-        return;
-    };
-    let mut slots = cells.iter().map(|t| basin(frame, t)).collect::<Vec<_>>();
-    let mut donors = [None; 2];
-    let mut frozen = [false; 2];
-    for (i, slot) in slots.iter().enumerate() {
-        let Some(b) = *slot else {
-            continue;
-        };
-        if matches!(
-            cells[i].source.tileset_id.as_ref(),
-            "mn_live_ice" | "mn_live_ice_hole"
-        ) {
-            frozen[b] = true;
-        }
-        if crate::cave_water::live_outdoor_water(cells[i], MAP) {
-            donors[b] = Some(i);
-        }
-    }
-    // A cropped alias with neither its actual water clock nor frozen marker
-    // cannot authorize a substitute surface.
-    for slot in &mut slots {
-        if slot.is_some_and(|b| !frozen[b] && donors[b].is_none()) {
-            *slot = None;
-        }
-    }
+    let trace=std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some();
+    let slots=cells.iter().map(|t|basin(frame,t)).collect::<Vec<_>>();
     if !slots.iter().any(Option::is_some) {
-        fit_sculpture(mesh, None, unit);
+        if trace && frame.map_id.as_ref()==MAP {
+            eprintln!("northstar park basin no eligible raw water glyphs; origin={:?} grid={:?}",frame.grid_origin,frame.grid_size);
+        }
+        fit_sculpture(mesh,None,unit);
         return;
+    }
+    // The verified raw row 9 boardwalk is entirely FLOOR; its nominal source
+    // datum is zero when a retained terrain slice omits that middle strip.
+    // Prefer the actual fitted support of any visible boardwalk/near plaza.
+    let sampled_plaza=plaza_level(frame,cells,mesh);
+    let plaza=sampled_plaza.unwrap_or(0.0);
+    let mut donors:[Option<(usize,bool)>;2]=[None;2];
+    let mut frozen=[false;2];
+    let mut scores=[0u8;2];
+    for (i,slot) in slots.iter().enumerate(){
+        let Some(b)=*slot else{continue;};
+        let tile=cells[i];
+        if matches!(tile.source.tileset_id.as_ref(),"mn_live_ice"|"mn_live_ice_hole"){
+            frozen[b]=true;
+            continue;
+        }
+        let core=raw_basin(point(frame,tile)).is_some_and(|(_,block)|block==7);
+        let animated=tile.animation_frames.as_ref().is_some_and(|a|a.len()>1&&a.contains(&tile.texture));
+        // A core slot with its actual live source phase is ideal. The map's
+        // same native water glyph is also legitimate when the producer did
+        // not register an animation (we keep the exact static texture).
+        let score=1+u8::from(core)*2+u8::from(animated)*4;
+        if score>scores[b] {
+            scores[b]=score;
+            donors[b]=Some((i,animated));
+        }
+    }
+    if trace {
+        eprintln!("northstar park basin source: counts=({},{}) donors={donors:?} frozen={frozen:?} plaza={sampled_plaza:?} nominal={plaza} origin={:?}",
+            slots.iter().filter(|s|**s==Some(0)).count(),slots.iter().filter(|s|**s==Some(1)).count(),frame.grid_origin);
     }
     let level = plaza - unit * 0.12;
     remove_sampled_water(&mut mesh.textured, &slots, g);
@@ -213,13 +231,14 @@ pub(super) fn finish(
             } else {
                 ice_ground::append_lake(&mut mesh.solid, points, g, origin);
             }
-        } else if let Some(donor) = donors[b] {
+        } else if let Some((donor,animated)) = donors[b] {
             let uv = g.uv(donor % g.width, donor / g.width);
-            append_top(&mut mesh.animated_textured, [w, e, n, s], level, uv);
+            let surface=if animated{&mut mesh.animated_textured}else{&mut mesh.textured};
+            append_top(surface, [w, e, n, s], level, uv);
         }
         // Real swimmer/ice actor support follows the new visual sheet only
         // on native basin core cells. The authored blocked trim is unchanged.
-        if cells[i].source.metatile_id == 7 {
+        if raw_basin(point(frame,cells[i])).is_some_and(|(_,raw)|raw==7) {
             if let Some(height) = mesh.footing_heights.get_mut(i) {
                 *height = level;
             }
@@ -264,6 +283,38 @@ pub(super) fn finish(
 mod tests {
     use super::*;
     use crystal_render_api::VisualTileSource;
+    #[test]
+    fn cropped_native_park_keeps_actual_static_or_projected_water_without_plaza_samples() {
+        use bevy::prelude::{Handle,UVec2,Vec2};
+        let frame=VisualWorldFrame {
+            map_id:MAP.into(),
+            grid_origin:IVec2::new(52,16),
+            grid_size:UVec2::new(2,2),
+            tile_size:Vec2::splat(8.),
+            tiles:(0..4).map(|i|VisualTile{
+                column:i%2,row:i/2,priority:false,
+                texture:Handle::default(),animation_frames:None,
+                source:VisualTileSource {
+                    tileset_id:"johto".into(),metatile_id:0x35,
+                    subtile_column:(i%2) as u8,subtile_row:(i/2) as u8,tile_index:0x14,
+                },
+            }).collect(),..Default::default()
+        };
+        let cells=frame.tiles.iter().collect::<Vec<_>>();
+        let g=GridGeometry{width:2,height:2,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let mut mesh=TerrainMeshData {footing_heights:vec![-16.;4],..Default::default()};
+        finish(&mut mesh,&frame,&cells,&g);
+        assert_eq!(mesh.textured.indices.len(),24);
+        assert_eq!(mesh.animated_textured.indices.len(),0);
+        assert!(mesh.footing_heights.iter().all(|y|(*y+0.96).abs()<0.00001));
+        assert!(mesh.textured.positions.iter().all(|p|(p[1]+0.96).abs()<0.00001));
+        // Exact dry hoop course does not acquire water even if an unrelated
+        // projected source happened to reuse the same glyph.
+        let mut t=frame.tiles[0].clone();
+        t.column=0;t.row=18;
+        assert_eq!(basin(&frame,&t),None);
+    }
+
     #[test]
     fn exact_park_basin_source_only_authorizes_native_water_glyphs_in_two_footprints() {
         let frame = VisualWorldFrame {
