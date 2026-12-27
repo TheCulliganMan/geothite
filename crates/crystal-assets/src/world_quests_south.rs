@@ -225,6 +225,17 @@ fn edit(
 
 fn kite(data: &mut GameDataSet) -> Result<()> {
     edit(data, "MnWinona", |m| {
+        // The original street cameo was daylight-only. It is now a quest
+        // host whom players must find and return to without a time clue.
+        // Resolve the actual baked object too, not merely the generator:
+        // old hosted packs retain the original day mask in their event row.
+        let quest_host = m
+            .objects
+            .iter_mut()
+            .find(|o| o.script == "MN_W_KITE_KID")
+            .context("lost kite host")?;
+        quest_host.hram_x = -1;
+        quest_host.hram_y = -1;
         say(
             m,
             "MnSouthKiteNeedNet",
