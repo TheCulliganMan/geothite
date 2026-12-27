@@ -4,7 +4,7 @@
 use super::*;
 
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Component)]
-enum StageLight { Key, Fill, Rim }
+pub(super) enum StageLight { Key, Fill, Rim }
 
 #[derive(Clone,Copy,Debug)]
 struct Lamp {

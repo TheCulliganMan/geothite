@@ -286,7 +286,7 @@ fn render_single_map(
             // comparison order remain 2D reference / native.
             voxel_view_enabled: Some(args.view != ViewMode::TwoD),
             window_title: Some(format!(
-                "Crystal Render Tester — {map} ({tile_x}, {tile_y}) — {}",
+                "Crystal Render Tester â€” {map} ({tile_x}, {tile_y}) â€” {}",
                 args.view.label()
             )),
             render_test_screenshot: if args.view == ViewMode::Both {
@@ -612,13 +612,13 @@ fn write_comparison(
         &image::DynamicImage::ImageRgb8(sheet),
     )?;
     let labels = if temporal_3d && has_previous {
-        "Earlier 3D pose · Previous 3D pose · Later 3D pose"
+        "Earlier 3D pose Â· Previous 3D pose Â· Later 3D pose"
     } else if temporal_3d {
-        "Earlier 3D pose · Later 3D pose"
+        "Earlier 3D pose Â· Later 3D pose"
     } else if has_previous {
-        "2D reference · Previous 2.5D · Current 2.5D"
+        "2D reference Â· Previous 2.5D Â· Current 2.5D"
     } else {
-        "2D reference · Current 2.5D"
+        "2D reference Â· Current 2.5D"
     };
     let filename = output
         .file_name()
@@ -634,7 +634,7 @@ fn write_comparison(
             "<!doctype html><meta charset=\"utf-8\"><title>Render comparison</title><style>body{{margin:24px;background:#141b19;color:#e7eee8;font:16px system-ui}}img{{max-width:100%;image-rendering:pixelated}}p{{color:#aebeb4}}</style><h2>{labels}</h2><p>Left to right. Open the PNG at full size to inspect pixel edges. Rerun the same command after each Rust edit, then reload this page.</p><img src=\"{filename}\" alt=\"{labels}\">"
         ),
     )?;
-    println!("review {} — left to right: {labels}", output.display(),);
+    println!("review {} â€” left to right: {labels}", output.display(),);
     Ok(())
 }
 
@@ -765,14 +765,16 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             || list_maps
             || output_dir.is_some()
             || screenshot.is_some()
-            || walk.is_some()
             || live
             || preview_flag.is_some()
             || preview_doll.is_some()
         {
             bail!(
-                "timed captures require a single native --map --view 3d fixture without other capture options, inputs or saves"
+                "timed captures require a single native --map --view 3d fixture without other capture options or saves"
             );
+        }
+        if walk.as_ref().is_some_and(|route| route.is_empty() || route.len() > 16 || !route.chars().all(|c| matches!(c, 'R' | 'L' | 'U' | 'D'))) {
+            bail!("timed walk fixtures accept 1-16 native direction inputs only");
         }
         if seconds == Some(0) {
             bail!("--seconds must be positive");
@@ -863,12 +865,15 @@ mod tests {
         assert_eq!(film.seconds, 3);
         assert_eq!(film.record, Some(PathBuf::from("frames")));
         assert!(parse("--measure timing").is_ok());
+        assert!(parse("--record frames --walk RRUULLDD --seconds 8").is_ok());
+        assert!(parse("--measure timing --walk RLU").is_ok());
         for invalid in [
             "--seconds 3",
             "--record frames --seconds 0",
             "--measure timing --record frames",
             "--record frames --save player",
-            "--measure timing --walk R",
+            "--measure timing --walk A",
+            "--measure timing --walk RRRRRRRRRRRRRRRRR",
             "--record frames --all-maps",
             "--record frames --screenshot still.png",
             "--measure timing --view both",
