@@ -291,7 +291,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             let size = match role {
                 b'k' if z == 0 => (2, 4),
                 b'f' if z == 0 && x == 10 => (4, 4),
-                b'f' if z == 0 && x == 18 => (2, 2),
+                b'f' if z == 0 && x == 16 => (2, 2),
                 b'm' | b'g' | b'r' | b'i' | b'u' => (2, 2),
                 _ => continue,
             };
