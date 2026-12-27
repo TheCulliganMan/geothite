@@ -59,9 +59,9 @@ def colors(t,u,f,phase=0,foam=False):
  # A narrow ink accent follows the trough edge like native sprite ink.
  shift=.16*math.sin(9*t+phase)+.09*math.sin(21*t+phase*.5)
  band=u+shift
- white=clamp((.24-abs(band-.53))*7.3)
- dark=clamp((-band+.16)*4.8)
- ink=.78*clamp((-band-.72)*6.0)+.38*clamp((abs(u)-.91)*15)
+ white=clamp((.31-abs(band-.47))*7.8)
+ dark=clamp((-band+.08)*4.8)
+ ink=.68*clamp((-band-.79)*6.0)+.32*clamp((abs(u)-.93)*15)
  if foam:
   white=max(white,.72*clamp((u-.12)*2.6));dark*=.78
  return pigment(white*(1-ink),.98*(1-white)*(1-dark)*(1-ink),.99*(1-white)*dark*(1-ink))
@@ -80,7 +80,9 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   W=width(t)*r*(1+skew*u+(.35 if serrated else .05)*teeth*max(0,u)**3)
   D=depth(t)*r*(.85+.15*abs(f))
   pos=p+U*(u*W)+V*(f*D)
-  return tuple(pos),colors(t,u,f,phase,foam)
+  if label=="lower current leg":pos.y=max(.25,pos.y)
+  tipfoam=foam or (t>.68 and label in ("curved web finger","webbed palm","swept horn","forked crown crest"))
+  return tuple(pos),colors(t,u,f,phase,tipfoam)
  part(name,label,joint,rows,sides,sample)
 
 

@@ -1025,6 +1025,35 @@ fn floating_species_clear_the_floor_between_breaths_and_during_windup() {
 }
 
 #[test]
+fn kettlurk_battle_plants_both_wave_feet_without_losing_native_swirl() {
+    let rig=fixture("kettlurk");
+    assert!(super::gait("kettlurk")==Some(super::Gait::Hover));
+    assert!(super::battle_support_gait("kettlurk",super::Gait::Hover)==super::Gait::Step);
+    assert!(!species_rig::motion::battle_hovers("KETTLURK"));
+    let feet:Vec<_>=rig.anatomy.iter().filter(|p|p.name.contains("/braced water foot-")).collect();
+    assert_eq!(feet.len(),2);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    let mut matrices=vec![Mat4::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=64 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/64.,Playback::Clamp,&mut pose).expect("guardian native clip");
+            let root=pose[0];
+            species_rig::motion::battle_float(&rig,&mut pose);
+            assert_eq!(pose[0],root,"no presentation-only flight clearance");
+            assert_eq!(pose[LEFT_FOOT],rig.joints[LEFT_FOOT].bind,"left support slipped");
+            assert_eq!(pose[RIGHT_FOOT],rig.joints[RIGHT_FOOT].bind,"right support slipped");
+            rig.skin_matrices_into(&pose,&mut matrices).expect("guardian native skin");
+            for foot in &feet {
+                let floor=foot.vertices.clone().map(|i|rig.skin_point(i,&matrices).y).fold(f32::INFINITY,f32::min);
+                assert!(floor.abs()<0.008,"{} lost contact at {clip:?} frame {frame}: {floor}",foot.name);
+            }
+        }
+    }
+    let whirl=sample(&rig,Clip::Idle,0.08);
+    assert!(whirl[RIGHT].translation.z-whirl[LEFT].translation.z>0.18,"original opposing-arm Swirl gesture");
+}
+
+#[test]
 fn hopping_returns_to_contact_without_a_wrist_or_torso_snap() {
     let rig = fixture("pouchid");
     let cycle = |t: f32| {

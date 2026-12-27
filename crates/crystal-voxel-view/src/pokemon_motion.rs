@@ -99,7 +99,7 @@ fn rests_on_tentacles(name: &str) -> bool {
 pub(crate) fn battle_hovers(name: &str) -> bool {
     use regional_species::Gait;
     if let Some(mode) = regional_species::gait(name) {
-        return matches!(mode, Gait::Wing | Gait::Hover | Gait::Swim);
+        return matches!(regional_species::battle_support_gait(name, mode), Gait::Wing | Gait::Hover | Gait::Swim);
     }
     // Aerodactyl and Fearow's captured battle idles are airborne. World Fly
     // alone does not describe the resting battle stance of other flyers.

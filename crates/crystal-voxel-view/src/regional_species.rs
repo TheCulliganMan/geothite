@@ -203,6 +203,18 @@ pub(crate) fn gait(name: &str) -> Option<Gait> {
     })
 }
 
+/// Battle support follows the native resting sprite, not the field travel
+/// gait or elemental typing. The Kettle guardian glides in the overworld
+/// but is braced on two solid wave feet during its Swirl combat gestures.
+pub(crate) fn battle_support_gait(name: &str, travel: Gait) -> Gait {
+    if name.eq_ignore_ascii_case("kettlurk") {
+        Gait::Step
+    } else {
+        travel
+    }
+}
+
+
 pub(crate) fn aquatic(name: &str) -> bool {
     gait(name) == Some(Gait::Swim)
         || matches!(
@@ -317,6 +329,7 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
     let bounds = species_rig::point_bounds(neutral.positions.iter().copied().map(Vec3::from_array));
     let half = (bounds.1.x - bounds.0.x) * 0.5;
     let mode = gait(name).expect("regional rig belongs to an active species");
+    let support_mode = battle_support_gait(name, mode);
     let [right, right_tip] = model.tail.unwrap_or([
         Vec3::new(0.39 * half, 0.52, 0.),
         Vec3::new(0.70 * half, 0.52, 0.),
@@ -404,7 +417,7 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
             inverse_bind: Mat4::from_translation(-axis),
         });
     }
-    let clips = Clip::ALL.map(|clip| gestures::animation(name, mode, half, clip, &joints));
+    let clips = Clip::ALL.map(|clip| gestures::animation(name, support_mode, half, clip, &joints));
     // The stationary root has no track. Fit the animated joints once here,
     // keeping all frame-by-frame skinning and camera work unchanged.
     let sweeps: [_; JOINTS - 1] = std::array::from_fn(|i| sweep::Sweep::from_clips(&clips, i));
@@ -416,7 +429,7 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         let (bearing, blend) = if owner >= JOINTS {
             ([owner, 0, 0, 0], [1., 0., 0., 0.])
         } else {
-            influences(owner, p, joints[owner].bind.translation, mode, half)
+            influences(owner, p, joints[owner].bind.translation, support_mode, half)
         };
         let mut low = p - Vec3::splat(0.0001);
         let mut high = p + Vec3::splat(0.0001);
