@@ -404,15 +404,19 @@ fn northstar_offshoot_hidden_items_and_tms_are_discoverable_and_durable() -> any
             if !matches!(pickup.command.as_str(), "hiddenitem" | "itemball") {
                 continue;
             }
-            let flag = pickup.event_flag.as_deref().or_else(|| {
-                room.objects
-                    .iter()
-                    .find(|a| {
-                        a.script == pickup.source_script
-                            && a.event_flag.starts_with("EVENT_MN_OFFSHOOT_")
-                    })
-                    .map(|a| a.event_flag.as_str())
-            });
+            let flag = pickup
+                .event_flag
+                .as_deref()
+                .filter(|f| f.starts_with("EVENT_MN_OFFSHOOT_"))
+                .or_else(|| {
+                    room.objects
+                        .iter()
+                        .find(|a| {
+                            a.script == pickup.source_script
+                                && a.event_flag.starts_with("EVENT_MN_OFFSHOOT_")
+                        })
+                        .map(|a| a.event_flag.as_str())
+                });
             let Some(flag) = flag.filter(|f| f.starts_with("EVENT_MN_OFFSHOOT_")) else {
                 continue;
             };
