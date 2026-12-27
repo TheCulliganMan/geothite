@@ -13,6 +13,7 @@ mod agate;
 mod frost;
 mod molten;
 mod transport;
+mod tug_authored;
 
 const SIDES: [(i32, usize, usize, usize, usize); 2] = [
     (-1, LEFT, LEFT_TIP, LEFT_FOOT, LEFT_HIND),

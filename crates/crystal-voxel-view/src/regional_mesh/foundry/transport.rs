@@ -235,6 +235,21 @@ pub(super) fn plow(m: &mut Model, name: &str) {
 }
 
 pub(super) fn ship(m: &mut Model, name: &str) {
+    if matches!(name,"tugget"|"lakernaut") {
+        super::tug_authored::append(m,name);
+        let large=name=="lakernaut";
+        let w=if large {38}else{24};
+        let cabin=if large {68}else{59};
+        visor(m,cabin,31,if large {13}else{10});
+        for (s,arm,tip,_,_) in SIDES {
+            m.brow([s*11,cabin+8,31],LIGHT,[12,4,6],s*if large {19}else{8});
+            m.hinge(arm,[s*(w-7),44,6]);
+            m.hinge(tip,[s*(w+3),38,9]);
+        }
+        m.hinge(CREST,[if large {-15}else{0},cabin+4,-6]);
+        if large {m.hinge(RIGHT_CREST,[15,cabin+4,-6]);}
+        return;
+    }
     let wreck = name == "wreckquiem";
     let large = name == "lakernaut";
     let w = if large { 38 } else { 24 };
