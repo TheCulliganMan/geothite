@@ -16,6 +16,7 @@ mod residences;
 mod spoon;
 mod st_cloud;
 mod stairs;
+mod world_art_north;
 
 const COLUMNS: usize = CLASSIC_SCROLL_TILES_X as usize;
 const ROWS: usize = CLASSIC_SCROLL_TILES_Y as usize;
@@ -98,6 +99,7 @@ pub(super) fn paint(
         }
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
+        world_art_north::paint(sources, source, col, row, west, north, data, tiles, ground_snow);
         // The classic furniture plans already include complete rugs and
         // thresholds. A second print clipped by collision leaves fragments.
         let name = source.map.map_name.as_str();
