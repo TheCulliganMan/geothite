@@ -15,7 +15,16 @@ use crate::mesh::SurfaceMeshData;
 pub(crate) enum CrownDetail {
     FullOnly,
     Native(NativeCrown),
-    TerminalFans { vertices: usize, indices: usize },
+    AuthoredLod {
+        vertices: usize,
+        root_indices: usize,
+        offset: u32,
+        model_indices: &'static [u32],
+    },
+    TerminalFans {
+        vertices: usize,
+        indices: usize,
+    },
 }
 
 impl CrownDetail {
@@ -31,6 +40,25 @@ impl CrownDetail {
     pub(crate) fn distant(self, full: &SurfaceMeshData) -> Option<SurfaceMeshData> {
         if let Self::Native(crown) = self {
             return Some(crown.distant(full));
+        }
+        if let Self::AuthoredLod {
+            vertices,
+            root_indices,
+            offset,
+            model_indices,
+        } = self
+        {
+            let mut indices = full.indices[..root_indices].to_vec();
+            indices.extend(model_indices.iter().map(|&i| offset + i));
+            debug_assert!(indices.iter().all(|&i| (i as usize) < vertices));
+            return Some(SurfaceMeshData {
+                positions: full.positions[..vertices].to_vec(),
+                normals: full.normals[..vertices].to_vec(),
+                colors: full.colors[..vertices].to_vec(),
+                uvs: full.uvs[..vertices].to_vec(),
+                indices,
+                cutaway_ranges: vec![0..vertices],
+            });
         }
         let Self::TerminalFans { vertices, indices } = self else {
             return None;
