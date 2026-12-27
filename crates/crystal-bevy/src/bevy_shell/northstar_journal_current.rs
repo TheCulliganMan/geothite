@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 
 #[path = "northstar_journal_cinematic.rs"]
 mod cinematic;
+#[path = "northstar_journal_world_quests_south.rs"]
+mod world_quests_south;
 
 use crystal_assets::northstar_friend::{
     BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6, CURRENT,
@@ -23,7 +25,10 @@ pub(super) fn enabled(pack: &str) -> bool {
 
 pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> Entry {
     let has = |event: &str| flags.contains(event);
-    if pack.split('+').any(|id| id == "northstar-mille-lacs-basin-v1") {
+    if pack
+        .split('+')
+        .any(|id| id == "northstar-mille-lacs-basin-v1")
+    {
         if let Some(entry) = cinematic::lead(flags, badges) {
             return entry;
         }
@@ -93,7 +98,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
             return broadcast(flags);
         }
     }
-    if pack.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES) {
+    if pack
+        .split('+')
+        .any(|part| part == crystal_assets::northstar_friend::SHORES)
+    {
         if has(RESTORED) && badges[6] && !badges[7] {
             return note_at(
                 Town("DULUTH"),
@@ -609,8 +617,16 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "THE NEW WALKWAY LEADS",
                 "BACK TO THE FORK.",
-                if west { "EAST FLOAT STILL LOW." } else { "WEST FLOAT STILL LOW." },
-                if west { "FIND THE FISH LADDER." } else { "FIND THE BRASS WHEEL." },
+                if west {
+                    "EAST FLOAT STILL LOW."
+                } else {
+                    "WEST FLOAT STILL LOW."
+                },
+                if west {
+                    "FIND THE FISH LADDER."
+                } else {
+                    "FIND THE BRASS WHEEL."
+                },
             ],
         );
     }
@@ -875,7 +891,7 @@ pub(super) fn beacon_midway_or_later(pack: &str) -> bool {
     })
 }
 
-pub(super) fn trip_count(pack: &str) -> usize {
+fn base_trip_count(pack: &str) -> usize {
     if legends::enabled(pack) {
         FIRST_LEGEND + LEGENDS.len()
     } else if pack.split('+').any(|id| id == BEACON) {
@@ -889,7 +905,16 @@ pub(super) fn trip_count(pack: &str) -> usize {
     }
 }
 
+pub(super) fn trip_count(pack: &str) -> usize {
+    base_trip_count(pack) + world_quests_south::count(pack)
+}
+
 pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
+    let absolute = i + TRIPS.len();
+    let base = base_trip_count(pack);
+    if absolute >= base && absolute < base + world_quests_south::count(pack) {
+        return world_quests_south::trip(absolute - base, flags);
+    }
     if let Some(trip) = TRIPS_CURRENT.get(i) {
         trip(flags, pack)
     } else if let Some(trip) = TRIPS_BEACON.get(i - TRIPS_CURRENT.len()) {
@@ -905,6 +930,9 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
 // Entering the second workshop first sets no flags. Point back to the first
 // from either end of the trip, including the streets between the two rooms.
 pub(super) fn nearby_trip(pack: &str, map: &str, flags: &BTreeSet<String>) -> Option<usize> {
+    if let Some(i) = world_quests_south::nearby(pack, map, flags) {
+        return Some(base_trip_count(pack) + i);
+    }
     if legends::enabled(pack)
         && let Some(flag) = legends::nearby_flag(map)
         && !flags.contains(flag)

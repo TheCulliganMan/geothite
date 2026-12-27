@@ -240,6 +240,7 @@ impl CrystalRuntime {
             data.materialize_exploration_quality(&mut runtime_files)?;
             data.materialize_route_hidden_items_south()?;
             data.materialize_route_hidden_items_north()?;
+            data.materialize_world_quests_south()?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
@@ -4700,6 +4701,7 @@ impl CrystalRuntime {
         self.data().restore_route_complexity_position(&mut state);
         self.data().restore_route_complexity_lakes_landing(&mut state);
         self.data().restore_route_pacing_posts(&mut state);
+        self.data().restore_world_quests_south(&mut state);
         self.data().restore_route_complexity_ridge_landing(&mut state);
         self.data().restore_route_complexity_west_landing(&mut state)?;
         self.data().restore_route_hidden_items_south_landing(&mut state)?;
