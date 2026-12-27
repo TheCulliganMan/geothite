@@ -902,4 +902,16 @@ pub const CAST: &[Design] = &[
         ],
         (Hair::Shag, Hat::None, Cut::Vest, Mark::Pack),
     ),
+    // Jo's named dialogue portrait has warm skin, auburn waves,
+    // spectacles and a cranberry cardigan over a pale blouse. She is a resident,
+    // not a random teacher or a battle-class look.
+    look(
+        "mn_story_jo",
+        true,
+        [1.38, 0.98],
+        [
+            0xffbb8b, 0x673735, 0x9a3b51, 0x29364b, 0xfff1d9, 0x9c533a, 0x4b3040,
+        ],
+        (Hair::Wave, Hat::None, Cut::Blazer, Mark::Spectacles),
+    ),
 ];
