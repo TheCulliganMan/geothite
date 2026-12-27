@@ -4,7 +4,7 @@
 use super::super::{RuntimeBadgeRegion, mark_runtime_snapshot_dirty};
 use super::northstar_ice_lair::{event, page, save, walk};
 use super::winona::{at, finish, travel};
-use super::{interior_life, rochester_earned};
+use super::{interior_life, minneapolis, rochester_earned};
 use anyhow::Result;
 use crystal_core::input::GameButton::{Down, Up};
 use crystal_core::models::Dv;
@@ -42,6 +42,7 @@ fn cinematic_late_native_freight_battle_retreat_and_legacy() -> Result<()> {
             assert!(!event(&c, GUARD) && !event(&c, SHIP));
         } else {
             page(&mut c, "MnN2LateFreightText");
+            c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-north-bell-freight-guard")?;
             assert!(!event(&c, GUARD) && !event(&c, SHIP) && !event(&c, SIGNAL));
             assert!(rochester_earned::try_battle(
                 &mut c,
@@ -49,6 +50,9 @@ fn cinematic_late_native_freight_battle_retreat_and_legacy() -> Result<()> {
                 "MN_N2_NORTH_BELL_GUARD",
                 GUARD
             ));
+            page(&mut c, "MnN2LateCaptainText");
+            assert!(event(&c, GUARD) && !event(&c, SHIP));
+            c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-north-bell-captain-proof")?;
             finish(&mut c);
             assert!(event(&c, GUARD) && event(&c, SHIP));
             assert!(
@@ -97,13 +101,55 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     travel(&mut c, Down, "MnBoundaryWaters", (43, 20));
     finish(&mut c);
     travel(&mut c, Up, "MnBoundaryWatersSurveyShelter", (8, 9));
+    page(&mut c, "MnN2LateCedarRevealText");
+    assert!(!event(&c, "EVENT_MN_ARC_LINK_SENT"));
+    c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-reveals-rack")?;
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_BASIN_LATCH"));
     assert!(event(&c, "EVENT_MN_ARC_LINK_SENT"));
     assert!(!event(&c, "EVENT_MN_SURVEY_RESTORED"));
+    c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-actual-open-stairs")?;
     walk(&mut c, &r, (13, 7));
     travel(&mut c, Down, "MnBoundaryLanding", (43, 68));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_LANDING_SEEN"));
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires the external Minnesota pack"]
+fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> Result<()> {
+    use super::northstar_ice_lair::talk;
+    use crystal_core::input::GameButton::Right;
+    let (root, r, _) = interior_life::load();
+    for legacy in [false, true] {
+        let mut c = if legacy {
+            interior_life::fixture(&root, &r, "MnBoundaryWatersSurveyShelter", (8, 5))
+        } else {
+            interior_life::fixture(&root, &r, "MnGrandMaraisPokecenter", (3, 6))
+        };
+        for i in 0..7 {
+            c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
+        }
+        let state = c.shell.shell.session_mut().state_mut();
+        for flag in [DEPOT, SIGNAL] {
+            state.flags.set_event_flag(flag, true)?;
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        if legacy {
+            // The old direct Cedar checkpoint must retain its own radio
+            // command body; Grand Marais cinematic actors are not on this map.
+            talk(&mut c, Right);
+            page(&mut c, "MnRadioAlarmText");
+        } else {
+            travel(&mut c, Down, "MnGrandMarais", (15, 9));
+            page(&mut c, "MnN2LateMaraisAlarmText");
+            c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-grand-marais-gale-alarm")?;
+        }
+        assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
+        assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
+    }
     Ok(())
 }
