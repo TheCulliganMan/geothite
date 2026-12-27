@@ -1872,7 +1872,7 @@
   "old": "SQUALLFIN",
   "new": "THAWBONNET",
   "level": 29,
-  "source": "MnLeechLake",
+  "source": "MnBemidjiNorthwoods",
   "caught": "PASQUIB",
   "method": "grass",
   "access": "grass",
@@ -1893,10 +1893,10 @@
    "night"
   ],
   "originLevels": [
-   32
+   36
   ],
-  "relationship": "evolution of local catch",
-  "accessNote": "walking/first-visit habitat"
+  "relationship": "evolution of nearby Bemidji district catch",
+  "accessNote": "neighboring northern town woodland; later district catch, not the first Route 8 grass patch"
  },
  {
   "trainer": "MN_R08_T04",
