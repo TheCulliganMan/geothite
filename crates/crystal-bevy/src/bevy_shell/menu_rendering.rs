@@ -7023,14 +7023,19 @@ fn render_playfield(
                         })
                         .unwrap_or((source_tile_index, tile_handle));
                     #[cfg(feature = "voxel-view")]
-                    let (tile_handle, seasonal_visual) = if visual_world_enabled && visual_source.map.map_name.starts_with("Mn") && let Some((art, classic))=source_sheet {
+                    let (tile_handle, seasonal_visual, thaw_frames) = if visual_world_enabled && visual_source.map.map_name.starts_with("Mn") && let Some((art, classic))=source_sheet {
                         let phase = if visual_source.map.map_name == snapshot.overworld.map_name && snapshot.seasonal_water != crystal_core::northstar::winter_water::Phase::Native { snapshot.seasonal_water } else if snow {crystal_core::northstar::winter_water::Phase::Frozen}else{crystal_core::northstar::winter_water::Phase::Open};
                         let changed=art.transition_tiles.get(source_tile_index as usize).and_then(|tile| visual_seasonal.project(visual_source, classic, tile.clone(), block, sub_x, sub_y, source_tile_index, [sx,sy], phase, &mut shape, &mut images));
                         let changed_flag=changed.is_some();
-                        (changed.unwrap_or(tile_handle),changed_flag)
-                    }else{(tile_handle,false)};
+                        if shape.tileset_id.as_ref()=="mn_live_water" {
+                            match visual_seasonal.thaw_animation(&visual_source.art_key.time_of_day,runtime_shell.lcd_animation_frame,&runtime_shell.asset_root,&mut images){
+                                Ok((texture,family))=>(texture,true,Some(family)),
+                                Err(error)=>{record_visible_render_error(&mut commands,&mut runtime_shell,error);return;}
+                            }
+                        }else{(changed.unwrap_or(tile_handle),changed_flag,None)}
+                    }else{(tile_handle,false,None)};
                     #[cfg(not(feature = "voxel-view"))]
-                    let seasonal_visual=false;
+                    let (seasonal_visual,thaw_frames)=(false,None);
                     #[cfg(feature = "voxel-view")]
                     if visual_world_enabled { visual_world_tile_handles.push(tile_handle.clone()); }
                     visual_tiles.push(crystal_render_api::VisualTile {
@@ -7038,12 +7043,12 @@ fn render_playfield(
                         row: visual_y as u32,
                         source: shape,
                         texture: tile_handle.clone(),
-                        animation_frames: (!seasonal_visual).then_some(source_art).flatten().and_then(|art| {
+                        animation_frames: thaw_frames.or_else(|| (!seasonal_visual).then_some(source_art).flatten().and_then(|art| {
                             art.animated_tiles
                                 .get(&(source_tile_index as usize))
                                 .filter(|animation| !animation.frames.is_empty())
                                 .map(|animation| Arc::clone(&animation.frames))
-                        }),
+                        })),
                         priority,
                     });
                 }
@@ -7136,6 +7141,9 @@ fn render_playfield(
                     .map(|(art, _)| *art)
                     .context("retained source animation art is missing")?;
                 let frame = runtime_shell.lcd_animation_frame;
+                if tile.source.tileset_id.as_ref()=="mn_live_water" {
+                    return visual_seasonal.thaw_animation(&source.art_key.time_of_day,frame,&runtime_shell.asset_root,&mut images).map(|(texture,_)|texture);
+                }
                 let (_, _, _, index, texture, _, _) =
                     source_tile_art(source, art, x, y, frame, restless)?;
                 Ok(authored_visual_sources::boundary_water(

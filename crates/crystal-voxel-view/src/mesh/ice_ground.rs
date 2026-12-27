@@ -38,6 +38,20 @@ fn color(p: Vec3, ice: bool, g: &GridGeometry, origin: [i32; 2]) -> [f32; 4] {
     c.extend(1.).to_array()
 }
 
+/// Outdoor lake plates span thousands of native subtiles. A single quad per
+/// cell and world-registered fragment detail preserve continuity and the exact
+/// walking surface; the cave's 36-quad fracture mesh would be prohibitively large.
+pub(super) fn append_lake(out:&mut SurfaceMeshData,points:[[f32;3];4],g:&GridGeometry,origin:[i32;2]) {
+    let p=points.map(Vec3::from_array);
+    let color = |p:Vec3| {
+        let x=(p.x-g.origin_x)/g.tile_width+origin[0] as f32;
+        let z=(p.z-g.origin_z)/g.tile_height+origin[1] as f32;
+        let broad=new_bark::meadow_noise(x*0.13+11.,z*0.17-19.);
+        let streak=(x*0.18-z*0.41+broad*4.).sin()*0.07;
+        Vec3::new(0.37,0.57,0.70).lerp(Vec3::new(0.74,0.87,0.94),(0.64+broad*0.54+streak).clamp(0.,1.)).extend(1.).to_array()
+    };
+    append_quad_colors(out,points,[0.,1.,0.],p.map(|p|{let mut uv=ice_uv(p,g,origin);uv[1]+=300000.;uv}),p.map(color));
+}
 pub(super) fn append(
     out: &mut SurfaceMeshData,
     points: [[f32; 3]; 4],

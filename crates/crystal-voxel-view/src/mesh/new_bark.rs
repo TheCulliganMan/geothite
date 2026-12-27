@@ -2050,6 +2050,7 @@ pub(super) fn ground_material(source: &VisualTileSource) -> Option<GroundMateria
         return Some(GroundMaterial::Water);
     }
     let tileset = source.tileset_id.as_ref();
+    if tileset=="mn_live_ice" {return Some(GroundMaterial::Ice);}
     if !matches!(
         tileset,
         "johto"
@@ -4597,7 +4598,9 @@ fn polish_world_surfaces_from_sources(
                 continue;
             }
             if material == GroundMaterial::Ice && crate::minnesota::outdoors(map) {
-                ice_ground::append(&mut mesh.solid, positions, true, geometry, map_origin);
+                if sampled_cell(&uvs,geometry).is_some_and(|i| cells[i].source.tileset_id.as_ref()=="mn_live_ice") {
+                    ice_ground::append_lake(&mut mesh.solid, positions, geometry,map_origin);
+                }else{ice_ground::append(&mut mesh.solid, positions, true, geometry, map_origin);}
                 continue;
             }
             if (map.starts_with("IcePath")

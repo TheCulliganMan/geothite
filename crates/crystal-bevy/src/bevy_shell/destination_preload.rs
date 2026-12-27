@@ -474,7 +474,10 @@ pub(super) fn source_frame(
             let phase=if source.map.map_name==snapshot.overworld.map_name && snapshot.seasonal_water!=crystal_core::northstar::winter_water::Phase::Native{snapshot.seasonal_water}else if snow{crystal_core::northstar::winter_water::Phase::Frozen}else{crystal_core::northstar::winter_water::Phase::Open};
             let painted=art.transition_tiles.get(index as usize).and_then(|tile| seasonal.project(source,classic,tile.clone(),block,sub_x,sub_y,index,[sx,sy],phase,&mut shape,images));
             let seasonal_visual=painted.is_some();
-            let texture=painted.unwrap_or(texture);
+            let (texture,thaw_frames)=if shape.tileset_id.as_ref()=="mn_live_water" {
+                let (handle,family)=seasonal.thaw_animation(&source.art_key.time_of_day,runtime.lcd_animation_frame,&runtime.asset_root,images)?;
+                (handle,Some(family))
+            }else{(painted.unwrap_or(texture),None)};
             handles.push(texture.clone());
             tiles.push(crystal_render_api::VisualTile {
                 column: column as u32,
@@ -482,11 +485,11 @@ pub(super) fn source_frame(
                 source: shape,
                 texture,
                 priority,
-                animation_frames: (!seasonal_visual).then_some(art).and_then(|art| art
+                animation_frames: thaw_frames.or_else(|| (!seasonal_visual).then_some(art).and_then(|art| art
                     .animated_tiles
                     .get(&(index as usize))
                     .filter(|a| !a.frames.is_empty())
-                    .map(|a| a.frames.clone())),
+                    .map(|a| a.frames.clone()))),
             });
         }
     }
@@ -783,7 +786,8 @@ mod tests {
             assert_eq!(frame.snow_ground,Some(desired));
             let count=|kind:&str|frame.tiles.iter().filter(|t|t.source.tileset_id.as_ref()==kind).count();
             if desired {assert!(count("mn_live_ice")>100);assert!(count("mn_live_ice_hole")>=4);}
-            else {assert!(count("mn_live_water")>100);assert_eq!(count("mn_live_ice"),0);assert_eq!(count("mn_live_ice_hole"),0);}
+            else {assert!(count("mn_live_water")>100);assert_eq!(count("mn_live_ice"),0);assert_eq!(count("mn_live_ice_hole"),0);
+                assert!(frame.tiles.iter().filter(|t|t.source.tileset_id.as_ref()=="mn_live_water").all(|t|t.animation_frames.as_ref().is_some_and(|f|f.len()==4&&f.contains(&t.texture))),"each thawed water cell has a genuine local ripple phase");}
             assert_eq!(controller.snapshot().unwrap().overworld.tile,before.overworld.tile);
             shell=controller.shell;
         }

@@ -147,6 +147,7 @@ pub(super) fn role_for_map(tile: &VisualTile, map: &str) -> [u8; 2] {
     {
         return [0, 0];
     }
+    if s.tileset_id.as_ref()=="mn_live_water" && !crate::minnesota::outdoors(map){return [0,0];}
     let den = map == "DragonsDenB1F" && s.tileset_id.as_ref() == "johto";
     let open_water = (outdoor(map)
         && matches!(
@@ -158,6 +159,7 @@ pub(super) fn role_for_map(tile: &VisualTile, map: &str) -> [u8; 2] {
                 | "park"
                 | "battle_tower_outside"
                 | "port"
+                | "mn_live_water"
         ))
         || (map == "CeruleanGym" && s.tileset_id.as_ref() == "port");
     if !(matches!(s.tileset_id.as_ref(), "cave" | "dark_cave") || den || open_water) {
@@ -650,6 +652,19 @@ mod tests {
         assert!(!live_outdoor_water(&t, "LakeOfRage"));
     }
 
+    #[test]
+    fn seasonal_thaw_requires_a_live_ripple_and_never_animates_frozen_surface() {
+        let mut t=tile(0xe4);
+        t.source.tileset_id="mn_live_water".into();t.source.metatile_id=0x3e;
+        assert_eq!(role_for_map(&t,"MnRainyRiverIcefields"),[255,0]);
+        assert_eq!(role_for_map(&t,"MnRainyRiverWarmingHut"),[0,0]);
+        for alias in ["mn_live_ice","mn_live_ice_hole"] {
+            t.source.tileset_id=alias.into();
+            assert_eq!(role_for_map(&t,"MnRainyRiverIcefields"),[0,0]);
+        }
+        t.source.tileset_id="mn_live_water".into();t.animation_frames=None;
+        assert_eq!(role_for_map(&t,"MnRainyRiverIcefields"),[0,0]);
+    }
     #[test]
     fn cerulean_pool_uses_live_port_water_without_promoting_the_deck() {
         let mut t = tile(0x14);
@@ -1826,7 +1841,7 @@ pub(super) fn outdoor_source_palette(frame: &VisualWorldFrame) -> bool {
             && !woodland
             && !matches!(
                 tile.source.tileset_id.as_ref(),
-                "johto" | "johto_modern" | "kanto" | "port"
+                "johto" | "johto_modern" | "kanto" | "port" | "mn_live_water"
             )
         {
             return false;
