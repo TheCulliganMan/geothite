@@ -11,6 +11,15 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
     // enough room at the back while keeping the bill and badge in place.
     let ease = if accent.is_some() { 0.046 } else { 0. };
     let c = accent.unwrap_or(match d.hat {
+        Hat::Bucket | Hat::Straw if d.source.starts_with("mn_var_") => d.trim,
+        Hat::Hardhat if d.source.starts_with("mn_var_") => {
+            if d.source == "mn_var_ore_surveyor" {
+                0xfff0cf
+            } else {
+                d.accent
+            }
+        }
+        Hat::Alpine if d.source == "mn_var_park_ranger" => d.top,
         Hat::Hardhat if d.mark != Mark::Lamp => WHITE,
         Hat::Nurse | Hat::Alpine => WHITE,
         Hat::Straw => 0xe5ad59,

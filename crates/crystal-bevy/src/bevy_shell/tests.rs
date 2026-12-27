@@ -117,6 +117,8 @@ mod r16_seed_bank;
 #[cfg(feature = "voxel-view")]
 #[path = "tests/idle_publication.rs"]
 mod idle_publication;
+#[path = "tests/northstar_3d_actor_parity.rs"]
+mod northstar_3d_actor_parity;
 #[cfg(feature = "fullscreen-scaling")]
 #[path = "tests/indoor_camera.rs"]
 mod indoor_camera;

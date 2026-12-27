@@ -9,6 +9,8 @@ use bevy::math::{Quat, vec3 as v};
 mod mantles;
 #[path = "trail_pack.rs"]
 mod trail_pack;
+#[path = "wardrobe_props.rs"]
+mod wardrobe_props;
 pub(super) fn cloak(m: &mut Figure, d: &Design) {
     mantles::build(m, d);
 }
@@ -83,6 +85,7 @@ fn camera(m: &mut Figure) {
 }
 
 pub(super) fn build(m: &mut Figure, d: &Design) {
+    wardrobe_props::build(m, d);
     let a = d.accent;
     if matches!(d.mark, Mark::Cape | Mark::Monarch) || d.source == "mn_leader_orlis" {
         cloak(m, d);
@@ -90,7 +93,7 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
     if matches!(d.mark, Mark::Pack | Mark::Net) || d.source == "mn_portrait_hiker" {
         trail_pack::pack(m, d);
     }
-    if d.source == "mn_trail_photographer" {
+    if matches!(d.source, "mn_trail_photographer" | "mn_var_photographer") {
         camera(m);
     }
     if d.source == "mn_leader_norek" || d.source == "mn_leader_orlis" {

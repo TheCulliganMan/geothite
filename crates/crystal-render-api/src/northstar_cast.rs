@@ -3,6 +3,7 @@ mod bug_catcher;
 mod civilian_looks;
 mod designs;
 mod duty;
+mod extended;
 mod field_details;
 mod heads;
 mod outfits;
@@ -15,6 +16,7 @@ mod tests;
 
 pub use designs::{CAST, Cut, Design, Hair, Hat, Mark, look as field_design};
 pub use field_details::{Gesture, Outerwear};
+pub use extended::*;
 use walking::Canvas;
 pub use walking::Facing;
 

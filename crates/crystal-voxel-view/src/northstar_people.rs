@@ -6,6 +6,7 @@ mod gear;
 mod player;
 mod proportions;
 mod surface;
+mod wardrobes;
 
 use crate::mesh::SurfaceMeshData;
 use crate::npc_appearance::Look;
@@ -14,12 +15,29 @@ use bevy::math::Vec3;
 use bevy::prelude::Mesh;
 use bevy::render::mesh::VertexAttributeValues;
 use crystal_render_api::northstar_cast as designs;
-use designs::{CAST, Cut, Design};
+use designs::{CAST, Cut, Design, EXTENDED_CAST_GROUPS};
 pub(crate) use surface::Figure;
 
 pub(crate) const BONES: [&str; 17] = surface::BONES;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub(crate) struct Model(u8);
+pub(crate) struct Model(u16);
+
+// Static, indexed identities keep lookup and actor-worker requests cheap, even
+// in the busy Fairgrounds. Only currently visible bodies are instantiated.
+static MODELS: std::sync::LazyLock<Vec<&'static Design>> = std::sync::LazyLock::new(|| {
+    CAST.iter()
+        .chain(EXTENDED_CAST_GROUPS.iter().flat_map(|group| group.iter()))
+        .chain(wardrobes::WARDROBES.iter())
+        .collect()
+});
+static MODEL_IDS: std::sync::LazyLock<std::collections::BTreeMap<&'static str, u16>> =
+    std::sync::LazyLock::new(|| {
+        MODELS
+            .iter()
+            .enumerate()
+            .map(|(i, d)| (d.source, u16::try_from(i).expect("model identity capacity")))
+            .collect()
+    });
 
 impl Model {
     pub(crate) fn find(source: &str) -> Option<Self> {
@@ -28,18 +46,19 @@ impl Model {
         }
         let source = match source {
             "mn_portrait_champion" => "mn_casey",
+            "mn_link_trade" => "mn_resident_receptionist_wardrobe_link_trade",
+            "mn_link_battle" => "mn_resident_receptionist_wardrobe_link_battle",
+            "mn_link_time" => "mn_resident_receptionist_wardrobe_link_time",
             "mn_portrait_city_cyclist_m" => "mn_city_cyclist_m",
             "mn_portrait_city_cyclist_f" => "mn_city_cyclist_f",
             "mn_player_m_bike" | "mn_player_m_canoe" => "mn_player_m",
             "mn_player_f_bike" | "mn_player_f_canoe" => "mn_player_f",
             _ => source,
         };
-        CAST.iter()
-            .position(|d| d.source == source)
-            .map(|i| Self(i as u8))
+        MODEL_IDS.get(source).copied().map(Self)
     }
     fn design(self) -> &'static Design {
-        &CAST[self.0 as usize]
+        MODELS[usize::from(self.0)]
     }
     pub(crate) fn source(self) -> &'static str {
         self.design().source
@@ -162,6 +181,134 @@ mod tests {
             assert!(
                 head_radius > 0.25 && head_radius < shoulder_radius,
                 "{source} cap radius {head_radius} vs shoulders {shoulder_radius}"
+            );
+        }
+    }
+
+    #[test]
+    fn native_road_wardrobes_and_civilian_designs_have_weighted_model_identities() {
+        use std::collections::HashSet;
+        let mut sources = HashSet::new();
+        for d in super::MODELS.iter() {
+            assert!(sources.insert(d.source), "duplicate {}", d.source);
+            let model = Model::find(d.source).expect("shared authored identity");
+            assert_eq!(model.source(), d.source);
+            assert_eq!(
+                kind_for_source(d.source),
+                Some(CharacterKind::Northstar(model))
+            );
+            assert_eq!(
+                trainers::kind(d.source),
+                Some(CharacterKind::Northstar(model))
+            );
+            assert_eq!(
+                crate::new_bark_actors::authored_source(d.source),
+                Some(d.source)
+            );
+        }
+        assert_eq!(sources.len(), 441);
+        let json: serde_json::Value = serde_json::from_str(include_str!(
+            "../../../planning/minnesota/npcs/route-variety-v1/wardrobes.json"
+        ))
+        .unwrap();
+        let mut meshes = HashSet::new();
+        for row in json.as_array().unwrap() {
+            let source = row["id"].as_str().unwrap();
+            let model = Model::find(source)
+                .expect("every exact native field and battle wardrobe is volumetric");
+            let palette: std::collections::HashSet<u32> = row["field"]["palette"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| {
+                    u32::from_str_radix(v.as_str().unwrap().trim_start_matches('#'), 16).unwrap()
+                })
+                .collect();
+            let design = model.design();
+            assert!(
+                [
+                    design.skin,
+                    design.hair_color,
+                    design.top,
+                    design.bottom,
+                    design.trim,
+                    design.accent,
+                    design.boots
+                ]
+                .iter()
+                .all(|c| palette.contains(c)),
+                "{source} is not the native color wardrobe"
+            );
+            let f = model.figure();
+            let n = f.positions.len();
+            assert!(
+                n > 1000 && n <= 32_000,
+                "{source} model vertex envelope {n}"
+            );
+            assert_eq!(
+                [
+                    f.normals.len(),
+                    f.colors.len(),
+                    f.joints.len(),
+                    f.weights.len()
+                ],
+                [n; 4]
+            );
+            assert!(f.indices.iter().all(|&idx| (idx as usize) < n));
+            assert!(
+                f.joints
+                    .iter()
+                    .flatten()
+                    .all(|&j| usize::from(j) < BONES.len())
+            );
+            assert!(
+                f.weights
+                    .iter()
+                    .all(|w| (w.iter().sum::<f32>() - 1.).abs() < 0.0001)
+            );
+            assert!(f.positions.iter().flatten().all(|v| v.is_finite()));
+            use std::hash::{Hash, Hasher};
+            let mut hash = std::collections::hash_map::DefaultHasher::new();
+            for v in f
+                .positions
+                .iter()
+                .flatten()
+                .chain(f.colors.iter().flatten())
+            {
+                v.to_bits().hash(&mut hash);
+            }
+            assert!(
+                meshes.insert(hash.finish()),
+                "duplicate volumetric wardrobe {source}"
+            );
+        }
+        assert_eq!(meshes.len(), 61);
+        for source in [
+            "mn_ice_dax",
+            "mn_ice_tova",
+            "mn_ice_bell",
+            "mn_cabin_adena",
+            "mn_duty_city_a",
+            "mn_north_bell_captain",
+            "mn_resident_scientist_wardrobe_gray",
+            "mn_resident_receptionist_wardrobe_link_trade",
+        ] {
+            assert!(
+                Model::find(source).is_some(),
+                "{source} keeps its exact face/costume"
+            );
+        }
+        #[cfg(feature = "actor-worker")]
+        for source in [
+            "mn_var_miner",
+            "mn_var_camp_cook",
+            "mn_resident_scientist_wardrobe_gray",
+        ] {
+            assert_eq!(
+                crate::actor_worker::key_for_source(source)
+                    .expect("worker model identity")
+                    .source,
+                source
             );
         }
     }
