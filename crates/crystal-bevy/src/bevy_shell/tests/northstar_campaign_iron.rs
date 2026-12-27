@@ -87,6 +87,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                     | "MnBemidjiPokecenter1F"
                     | "MnR09Cave1F"
                     | "MnIronDrillCore"
+                    | "MnGrandRapids"
                     | "MnGrandRapidsSurveyDepot"
                     | "MnDuluth"
                     | "MnDuluthGym"
@@ -172,11 +173,12 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
             travel(c, GameButton::Up, "MnR09Cave1F", (13, 18));
         }
     }
-    if c.snapshot()
-        .expect("carried mine route")
-        .overworld
-        .map_name
-        .starts_with("MnR09C")
+    if !event(c, METER)
+        && c.snapshot()
+            .expect("carried mine route")
+            .overworld
+            .map_name
+            .starts_with("MnR09C")
         && c.snapshot().expect("route or cave").overworld.map_name != "MnR09Cave1F"
     {
         road(c, r, 9, (40, 42));
@@ -213,7 +215,14 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         }
     }
     if cinematic(r) {
-        super::super::northstar_drill_lair::actual_cross(c, r, "MnR09C00R00");
+        if c.snapshot()
+            .expect("collected meter exit")
+            .overworld
+            .map_name
+            == "MnR09Cave1F"
+        {
+            super::super::northstar_drill_lair::actual_cross(c, r, "MnR09C00R00");
+        }
     } else {
         super::super::northstar_ice_lair::walk(c, r, (13, 18));
         travel(c, GameButton::Down, "MnR09C00R00", (40, 42));
@@ -225,31 +234,37 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         assert!(event(c, "EVENT_MN_N2_RAPIDS_ARRIVAL"));
     }
     travel(c, GameButton::Right, "MnGrandRapids", (3, 24));
+    if cinematic(r) {
+        continue_in_place(c, root, r, "campaign-earned-rapids-arrival");
+    }
     care(
         c,
         r,
         "MnGrandRapids",
         town_approach(r, "MnGrandRapidsPokecenter1F"),
     );
-    walk_to(c, r, (43, 24));
-    for _ in 0..8 {
-        if c.snapshot().expect("custody gate").ui.text.is_some() {
-            break;
+    if !cinematic(r) {
+        super::super::northstar_ice_lair::walk(c, r, (43, 24));
+        for _ in 0..8 {
+            if c.snapshot().expect("custody gate").ui.text.is_some() {
+                break;
+            }
+            press(c, GameButton::Right);
         }
-        press(c, GameButton::Right);
+        assert_eq!(
+            c.snapshot()
+                .expect("depot denial")
+                .ui
+                .text
+                .expect("text")
+                .label,
+            "MnGrandRapidsEastCheckEvidenceText"
+        );
+        finish(c);
+        assert!(!event(c, DEPOT));
     }
-    assert_eq!(
-        c.snapshot()
-            .expect("depot denial")
-            .ui
-            .text
-            .expect("text")
-            .label,
-        "MnGrandRapidsEastCheckEvidenceText"
-    );
-    finish(c);
-    assert!(!event(c, DEPOT));
-    walk_to(c, r, town_approach(r, "MnGrandRapidsSurveyDepot"));
+    let frontage = town_approach(r, "MnGrandRapidsSurveyDepot");
+    super::super::northstar_ice_lair::walk(c, r, (frontage.0 as i16, frontage.1 as i16));
     travel(
         c,
         GameButton::Up,
@@ -285,7 +300,7 @@ fn handover(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot
         "MnGrandRapids",
         super::super::grand_rapids::frontage(r, "MnGrandRapidsSurveyDepot"),
     );
-    walk_to(c, r, (43, 24));
+    super::super::northstar_ice_lair::walk(c, r, (43, 24));
     travel(c, GameButton::Right, "MnR10C00R00", (0, 10));
     road(c, r, 10, (95, 24));
     let connection = r.data().maps["MnR10C01R00"]
