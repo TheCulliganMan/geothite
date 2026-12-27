@@ -108,8 +108,8 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     assert!(event(&c, "EVENT_MN_BASIN_LATCH"));
     assert!(event(&c, "EVENT_MN_ARC_LINK_SENT"));
     assert!(!event(&c, "EVENT_MN_SURVEY_RESTORED"));
-    c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-actual-open-stairs")?;
     walk(&mut c, &r, (13, 7));
+    c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-actual-open-stairs")?;
     travel(&mut c, Down, "MnBoundaryLanding", (43, 68));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_LANDING_SEEN"));
