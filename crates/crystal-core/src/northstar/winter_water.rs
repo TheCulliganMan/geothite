@@ -10,6 +10,8 @@ pub fn seasonal_water_map(map: &str) -> bool {
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
         | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
+        | "MnR01C00R00" | "MnR05C00R00" | "MnR05C00R01"
+        | "MnR06C00R00" | "MnR06C00R01"
         | "MnR09C00R00" | "MnR09C01R00" | "MnR09C01R01"
         | "MnR14C00R00" | "MnR14C01R00" | "MnR14C01R01")
         || ["MnBoundarySafariC0", "MnR07C0", "MnR08C0", "MnR12C0", "MnR13C0",
@@ -50,6 +52,15 @@ pub fn seasonal_raw(map: &str, raw: u8) -> bool {
 /// standing basin freezes. Bounds are native 16px movement coordinates.
 pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
     match map {
+        // Exact closed ponds from native 3db3b059 geometry, WATER cells
+        // within these bounds form single four-connected components (16,
+        // 32, 48, 36, 36 cells). Their other channels touch external map
+        // edges; never freeze the west/south flowing water of Route 6.
+        "MnR01C00R00" => (4..=7).contains(&tile.x) && (4..=7).contains(&tile.y),
+        "MnR05C00R00" => (6..=13).contains(&tile.x) && (6..=11).contains(&tile.y),
+        "MnR05C00R01" => (48..=57).contains(&tile.x) && (12..=19).contains(&tile.y),
+        "MnR06C00R00" => (10..=17).contains(&tile.x) && (4..=9).contains(&tile.y),
+        "MnR06C00R01" => (46..=53).contains(&tile.x) && (28..=33).contains(&tile.y),
         // Route 9 quarry excavation: one 284-cell lake spanning the
         // native seam plus four separate, enclosed pits (44,44,36,44).
         // The creek components on the west remain open under its bridge.
@@ -99,6 +110,13 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnMankato" => &[(36,8),(39,29)],
         "MnRochester" => &[(32,24)],
         "MnEly" => &[(11,10)],
+        // Verified WATER with adjacent ordinary FLOOR and no event or
+        // actor overlap; anglers can use the holes without entering ice.
+        "MnR01C00R00" => &[(6,7)],
+        "MnR05C00R00" => &[(10,11)],
+        "MnR05C00R01" => &[(52,19)],
+        "MnR06C00R00" => &[(12,9)],
+        "MnR06C00R01" => &[(49,33)],
         "MnR04C00R00" => &[(26,10),(31,11)], // upper fishing pond, verified public piers
         "MnFormerShores" => &[(30,7)], // documented side fishing pond
         "MnTallTaleTrail" => &[(6,9)], // Babehemoth pool, separate from rare encounter
@@ -180,6 +198,29 @@ pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn earlier_closed_ponds_freeze_without_opening_a_pre_surf_shortcut() {
+        for (map, water, hole, outside) in [
+            ("MnR01C00R00", (5,5), (6,7), (12,33)),
+            ("MnR05C00R00", (10,9), (10,11), (55,15)),
+            ("MnR05C00R01", (52,15), (52,19), (56,40)),
+            ("MnR06C00R00", (14,6), (12,9), (30,42)),
+            ("MnR06C00R01", (49,30), (49,33), (26,23)),
+        ] {
+            let pos = |(x,y)| TilePosition::new(x,y);
+            let phase=phase_for(map,true,false,false,PlayerTraversalState::Walk,Phase::Native);
+            assert_eq!(phase,Phase::FrozenLocked);
+            assert_eq!(effective_permission(map,phase,pos(water),64,48,permissions::WATER),permissions::WALL);
+            assert_eq!(effective_permission(map,phase,pos(hole),64,48,permissions::WATER),permissions::WATER);
+            assert_eq!(effective_permission(map,phase,pos(outside),64,48,permissions::WATER),permissions::WATER);
+            assert_eq!(effective_permission(map,Phase::Frozen,pos(water),64,48,permissions::WATER),permissions::FLOOR);
+            assert_eq!(effective_permission(map,Phase::Open,pos(water),64,48,permissions::WATER),permissions::WATER);
+            assert_eq!(effective_permission(map,Phase::Frozen,pos(outside),64,48,permissions::WATER),permissions::WATER);
+            assert_eq!(effective_permission(map,Phase::Frozen,pos(water),64,48,permissions::WALL),permissions::WALL);
+        }
+    }
+
     #[test]
     fn ice_and_thaw_are_safe_at_shore() {
         let map = "MnLeechLake";
