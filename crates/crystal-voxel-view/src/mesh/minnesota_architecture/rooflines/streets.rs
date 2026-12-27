@@ -5,6 +5,43 @@ use super::super::{Facade, SurfaceMeshData};
 use super::{BLUE, COPPER, GLASS, Paint, Roof, SLATE, STONE, Structure};
 
 impl Roof {
+    /// Recreate the Classic theatre's terraced Art Deco front as actual
+    /// receding roof volumes. Gold coping follows each tier; winter adds
+    /// snow on horizontal roof decks but never changes the skyline shape.
+    pub(super) fn deco(self, house: &mut Structure<'_>, snowy: bool) {
+        let w = self.width;
+        let d = self.depth;
+        let h = self.eave;
+        for i in 0..5 {
+            let t = i as f32;
+            let inset = 0.08 + t * w * 0.077;
+            let back = 0.12 + t * d * 0.042;
+            let low = h + self.rise * t / 5.;
+            let high = h + self.rise * (t + 1.) / 5.;
+            house.block(
+                [inset, w - inset],
+                [low, high - 0.12],
+                [back, d - back],
+                self.metal.map(|v| v * (1.0 + 0.08 * t)),
+            );
+            let cap_top = if snowy { high - 0.045 } else { high };
+            house.block(
+                [inset - 0.04, w - inset + 0.04],
+                [high - 0.12, cap_top],
+                [back - 0.04, d - back + 0.04],
+                self.trim,
+            );
+            if snowy {
+                house.block(
+                    [inset - 0.035, w - inset + 0.035],
+                    [cap_top, high],
+                    [back - 0.035, d - back + 0.035],
+                    super::SNOW,
+                );
+            }
+        }
+    }
+
     // Stepped storefront with an inset top floor. The stair returns
     // continue back down the end walls and enclose the lower side roofs.
     pub(super) fn parapet(self, house: &mut Structure<'_>, stone: Paint) {

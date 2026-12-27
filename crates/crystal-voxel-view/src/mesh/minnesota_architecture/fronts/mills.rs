@@ -19,7 +19,8 @@ pub(super) fn finish(
 ) -> bool {
     let h = street.wall;
     match (door, site.style, site.width, site.height) {
-        ([57, 9] | [73, 53], Civic, 16, 12) => house.office(h, door[0] == 57),
+        ([57, 9], Civic, 16, 12) => house.music_room(h),
+        ([73, 53], Civic, 16, 12) => house.office(h, false),
         ([17, 51] | [53, 59], Civic, 16, 12) => house.hotel(h, door[0] == 17),
         ([66, 9], Mill, 20, 16) => house.library(h),
         ([54, 35], Mill, 20, 28) => {
@@ -41,6 +42,55 @@ impl Structure<'_> {
         let start = self.surface.positions.len();
         self.panel([[a, lo, z], [b, lo, z], [b, hi, z], [a, hi, z]], shade);
         city_lights::mark_window(self.surface, start..start + 4, start, false);
+    }
+
+    // The native Music Room's central marquee and narrow warm lights
+    // distinguish a public theatre from the generic blue office block.
+    fn music_room(&mut self, h: f32) {
+        const PLUM: Paint = [0.29, 0.10, 0.21];
+        const VELVET: Paint = [0.16, 0.055, 0.12];
+        let floor = h * 0.46;
+        self.block([0.1, 15.9], [floor, h], [0.37, 0.96], PLUM);
+        for i in 0..7 {
+            let x = 1.25 + i as f32 * 2.25;
+            self.block([x - 0.16, x + 0.16], [floor, h], [0.10, 0.39], BRONZE);
+            self.block([x - 0.20, x + 0.20], [h - 0.21, h], [0.08, 0.4], GOLD);
+            if i != 3 {
+                self.block(
+                    [x - 0.50, x + 0.50],
+                    [floor + 0.3, h - 0.54],
+                    [0.29, 0.38],
+                    VELVET,
+                );
+                self.glazing([x - 0.37, x + 0.37], [floor + 0.48, h - 0.68], 0.27, GLASS);
+            }
+        }
+        let mid = 8.;
+        // A bronze set of organ pipes is legible at street scale.
+        self.block(
+            [mid - 2.53, mid + 2.53],
+            [floor + 0.26, h - 0.34],
+            [0.075, 0.35],
+            VELVET,
+        );
+        for i in -2i32..=2 {
+            let x = mid + i as f32 * 0.59;
+            let top = h - 0.62 - i.abs() as f32 * 0.33;
+            self.block(
+                [x - 0.22, x + 0.22],
+                [floor + 0.61, top],
+                [0.04, 0.22],
+                GOLD,
+            );
+            self.block([x - 0.15, x + 0.15], [top - 0.13, top], [0.025, 0.1], CREAM);
+        }
+        self.block(
+            [0.09, 15.91],
+            [floor - 0.03, floor + 0.15],
+            [0.018, 0.44],
+            BRONZE,
+        );
+        self.block([0.08, 15.92], [h - 0.18, h + 0.01], [0.017, 0.43], GOLD);
     }
 
     fn office(&mut self, h: f32, west: bool) {

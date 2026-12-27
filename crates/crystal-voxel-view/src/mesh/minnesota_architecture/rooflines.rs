@@ -25,6 +25,7 @@ enum Form {
     Loft { bays: usize },
     Vault,
     Gambrel,
+    Deco,
     Butterfly,
     Parapet { stone: Paint },
 }
@@ -56,7 +57,12 @@ impl Roof {
             Mill if town == "MnMinneapolis" && site.height == 8 => {
                 (Form::Parapet { stone: OXIDE }, 1.56, IRON, CREAM)
             }
-            Mill if town == "MnMinneapolis" && matches!(door, [66, 9] | [62, 59]) => {
+            // The native downtown library has a tall rounded nave under
+            // a pine-colored roof, not the South Market's flat parapet.
+            Mill if town == "MnMinneapolis" && door == [66, 9] => {
+                (Form::Vault, 3.55, if snowy { SNOW } else { SPRUCE }, CREAM)
+            }
+            Mill if town == "MnMinneapolis" && door == [62, 59] => {
                 (Form::Parapet { stone: CREAM }, 2.35, COPPER, STONE)
             }
             Mill if town == "MnGrandRapids" => (Form::Gambrel, 3.48, SNOW, OXIDE),
@@ -108,7 +114,12 @@ impl Roof {
                 (Form::Parapet { stone: CREAM }, 2.93, SPRUCE, STONE)
             }
             Civic if town == "MnStPaul" && site.width == 8 => (Form::Gambrel, 2.87, SPRUCE, CREAM),
-            Civic if town == "MnMinneapolis" && matches!(door, [57, 9] | [73, 53]) => {
+            // Match the classic Music Room's stepped plum-and-brass
+            // theatre silhouette rather than its neighbor's office roof.
+            Civic if town == "MnMinneapolis" && door == [57, 9] => {
+                (Form::Deco, 4.08, [0.29, 0.10, 0.21], GOLD)
+            }
+            Civic if town == "MnMinneapolis" && door == [73, 53] => {
                 (Form::Butterfly, 1.44, SLATE, COPPER)
             }
             Civic if town == "MnMinneapolis" && matches!(door, [17, 51] | [53, 59]) => {
@@ -172,7 +183,13 @@ impl Roof {
             Market | Clinic if matches!(town, "MnRochester" | "MnStCloud") => (
                 Form::Butterfly,
                 if site.style == Clinic { 1.56 } else { 1.18 },
-                if town == "MnStCloud" { SLATE } else { STONE },
+                if snowy {
+                    SNOW
+                } else if site.style == Clinic {
+                    OXIDE
+                } else {
+                    BLUE
+                },
                 trim,
             ),
             Clinic | Market if matches!(town, "MnMinneapolis" | "MnMoorhead" | "MnMankato") => (
@@ -303,6 +320,7 @@ impl Roof {
                     );
                 }
             }
+            Form::Deco => self.deco(house, street.snowy),
             Form::Parapet { stone } => {
                 self.parapet(house, stone);
                 self.end_sign(house, site, paint);
@@ -707,6 +725,8 @@ mod tests {
             ("MnStPaul", [40, 11], Civic, 16, 16, 4),
             ("MnStPaul", [34, 9], Civic, 12, 12, 4),
             ("MnMinneapolis", [22, 9], Mill, 20, 16, 8),
+            ("MnMinneapolis", [57, 9], Civic, 16, 12, 10),
+            ("MnMinneapolis", [66, 9], Mill, 20, 16, 8),
             ("MnDuluth", [8, 9], Harbor, 12, 12, 4),
             ("MnDuluth", [18, 37], Mill, 24, 12, 4),
             ("MnMankato", [10, 11], Gym, 12, 8, 4),
