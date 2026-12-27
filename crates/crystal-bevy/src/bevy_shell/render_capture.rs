@@ -333,6 +333,38 @@ fn capture_deadline_still_bounds_static_and_unstarted_route_startup() {
     }
 }
 
+// A color range alone accepts actor-only black frames. Sample a grid over
+// the actual recording target, and require spatially distributed nonblank
+// pixels. This runs only once before an opt-in native world recording.
+fn world_coverage(image: &image::RgbImage) -> Result<f32, String> {
+    let (w,h) = image.dimensions();
+    if w < 640 || h < 576 { return Err(format!("target too small: {w}x{h}")); }
+    let mut bins = [0u32; 4096];
+    let mut samples = 0u32;
+    for y in (4..h).step_by(8) {
+        for x in (4..w).step_by(8) {
+            let [r,g,b] = image.get_pixel(x,y).0;
+            let index = ((r as usize >> 4) << 8) | ((g as usize >> 4) << 4) | (b as usize >> 4);
+            bins[index] += 1;
+            samples += 1;
+        }
+    }
+    let dominant = bins.into_iter().max().unwrap_or(0);
+    let coverage = 1. - dominant as f32 / samples.max(1) as f32;
+    if coverage < 0.18 {
+        return Err(format!("mostly blank recording target: {:.1}% differing from dominant color", 100.*coverage));
+    }
+    Ok(coverage)
+}
+
+#[derive(Default)]
+struct RecordingWorldWarmup {
+    started: Option<Instant>,
+    requested: bool,
+    accepted: bool,
+    completion: Arc<Mutex<Option<Result<f32,String>>>>,
+}
+
 #[derive(Resource)]
 pub(super) struct Capture {
     path: PathBuf,
@@ -353,6 +385,7 @@ pub(super) struct Capture {
     identity: String,
     image_target_mode: bool,
     recording_target_only: bool,
+    recording_world_warmup: Option<RecordingWorldWarmup>,
     preserve_alpha: bool,
     image_target: Option<bevy::camera::ImageRenderTarget>,
     image_size: UVec2,
@@ -493,6 +526,7 @@ pub(super) fn install(
             identity: String::new(),
             image_target_mode,
             recording_target_only: false,
+            recording_world_warmup: None,
             preserve_alpha,
             image_target: None,
             image_size: UVec2::ZERO,
@@ -536,12 +570,58 @@ pub(super) fn install(
 
 // A recording needs the explicit GPU image route, but must not start a
 // one-shot capture that freezes the move or waits for the input route to end.
-pub(super) fn install_recording_target(app: &mut App, path: PathBuf) -> Result<()> {
+pub(super) fn install_recording_target(app: &mut App, path: PathBuf, world_walk: bool) -> Result<()> {
     install(app, path, None, false)?;
-    app.world_mut()
-        .resource_mut::<Capture>()
-        .recording_target_only = true;
+    let mut capture = app.world_mut().resource_mut::<Capture>();
+    capture.recording_target_only = true;
+    capture.recording_world_warmup = world_walk.then(RecordingWorldWarmup::default);
     Ok(())
+}
+
+pub(super) fn recording_world_ready(capture: Option<&Capture>) -> bool {
+    capture.and_then(|c| c.recording_world_warmup.as_ref()).is_none_or(|w| w.accepted)
+}
+
+fn validate_recording_world(capture: &mut Capture, status: &crystal_voxel_view::VoxelViewStatus,
+    window: Option<Entity>, commands: &mut Commands, exit: &mut MessageWriter<AppExit>) {
+    let Some(warmup) = capture.recording_world_warmup.as_mut() else { return; };
+    if warmup.accepted { return; }
+    let started = *warmup.started.get_or_insert_with(Instant::now);
+    if started.elapsed().as_secs() > capture.timeout_seconds {
+        eprintln!("recording rejected: no visible world GPU target before movement");
+        exit.write(AppExit::error());
+        return;
+    }
+    let completed = warmup.completion.lock().unwrap().take();
+    if let Some(result) = completed {
+        match result {
+            Ok(coverage) => {
+                warmup.accepted = true;
+                println!("recording warmup verified actual world GPU image ({:.1}% non-dominant color coverage)",coverage*100.);
+                return;
+            }
+            Err(error) => {
+                eprintln!("recording warmup retry: {error}");
+                warmup.requested = false;
+            }
+        }
+    }
+    if warmup.requested || !status.active || status.active_frames < 90
+        || status.terrain_pending || status.profiles_pending {
+        return;
+    }
+    let Some(screenshot) = window.and_then(|window| moving_screenshot(Some(capture),window)) else { return; };
+    let warmup = capture.recording_world_warmup.as_mut().unwrap();
+    let completion = warmup.completion.clone();
+    // Exactly the same readback route as recording. No PNG encode, no per-frame
+    // GPU synchronization and no readback after admission.
+    commands.spawn(screenshot).observe(move |event: On<ScreenshotCaptured>| {
+        let result = event.image.clone().try_into_dynamic()
+            .map_err(|e| format!("decode recording warmup: {e}"))
+            .and_then(|im| world_coverage(&im.to_rgb8()));
+        *completion.lock().unwrap() = Some(result);
+    });
+    warmup.requested = true;
 }
 
 // Moving captures must use the same explicitly selected target and scale as
@@ -583,6 +663,11 @@ fn prepare_image_target(
         &mut commands,
     ) {
         capture.frame = 0;
+        // A callback submitted to an old resized image cannot validate the
+        // new target. Once input is admitted the normal recorder owns it.
+        if let Some(warmup) = capture.recording_world_warmup.as_mut().filter(|w| !w.accepted) {
+            *warmup = RecordingWorldWarmup { started: warmup.started, ..Default::default() };
+        }
     }
 }
 
@@ -757,6 +842,10 @@ fn capture(
         }
     }
     if capture.recording_target_only {
+        if settings.enabled && frame.active && !battle_frame.active
+            && walk.as_ref().is_some_and(|walk| !walk.started()) {
+            validate_recording_world(&mut capture, &status, primary_window.single().ok(), &mut commands, &mut exit);
+        }
         return;
     }
     if capture.idle {
@@ -1207,6 +1296,18 @@ fn live_comparison(capture: &mut Capture) -> Result<()> {
 mod image_target_tests {
     use super::*;
     #[test]
+    fn recording_world_coverage_rejects_actor_only_frames_but_accepts_terrain() {
+        let mut im = image::RgbImage::from_pixel(960,864,image::Rgb([4,17,35]));
+        for y in 400..510 { for x in 463..503 { im.put_pixel(x,y,image::Rgb([235,170,105])); } }
+        assert!(world_coverage(&im).is_err(), "bright player alone is not terrain");
+        for y in 280..864 { for x in 0..960 {
+            im.put_pixel(x,y,if x < 450 { image::Rgb([67,111,40]) } else { image::Rgb([151,122,82]) });
+        }}
+        assert!(world_coverage(&im).is_ok());
+        assert!(world_coverage(&image::RgbImage::new(100,100)).is_err());
+    }
+
+    #[test]
     fn automated_native_captures_default_to_offscreen_images() {
         assert_eq!(
             image_capture_target(None, false).unwrap(),
@@ -1386,6 +1487,7 @@ mod image_target_tests {
                 identity: String::new(),
                 image_target_mode: enabled,
                 recording_target_only: false,
+            recording_world_warmup: None,
                 preserve_alpha: false,
                 image_target: None,
                 image_size: UVec2::ZERO,

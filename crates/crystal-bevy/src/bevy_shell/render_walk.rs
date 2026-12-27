@@ -997,7 +997,10 @@ pub(super) fn drive(
     }
     if walk.first_builds.is_none() {
         if settings.enabled {
-            if status.active_frames < 90 {
+            if status.active_frames < 90
+                || (frame.active && !visible_battle
+                    && !render_capture::recording_world_ready(capture.as_deref()))
+            {
                 return;
             }
         } else {
