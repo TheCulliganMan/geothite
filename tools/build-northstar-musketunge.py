@@ -57,57 +57,83 @@ def mesh_part(name, side, joint, rows, sides, sampler, level):
     parts.append(dict(name=name,joint=joint,positions=positions,normals=normals,pigments=mix,indices=triangles))
     ev.to_mesh_clear()
 
-# Volumetric paired chambers: compact curved cross-section, no generic
-# oval cheeks. The three shell ribs have separate distinct profiles, shoulder
-# clearance and progressively sloping dorsal curvature.
+# Native pressure organs are paired, embedded opercula, not round
+# external tanks. The dark living chamber grows from the trunk; three
+# thin beveled swept shoulder plates over it create the distinctive
+# blue-violet gill flutes. Only the hinged anterior cover flexes.
 for side in (-1,1):
     def chamber(t,a):
-        v=max(0,math.sin(PI*t))**.49
+        r=max(0,math.sin(PI*t))**.52
         u,f=math.sin(a),math.cos(a)
-        center=27+2.5*math.sin(PI*t)
-        return ((side*(center+15*v*u),47+25*v*f,-31+55*t),
-                pigment(0,.25+.22*max(0,f),.70-.20*max(0,f)))
-    mesh_part('pressure chamber',side,'body',12,20,chamber,1)
-    for rib,zc in enumerate((-19,-2,13)):
+        center=21+3.4*math.sin(PI*t)
+        x=side*(center+8.3*r*u)
+        y=44+21*r*f
+        z=-12+58*t-5*r*f
+        # Dark indigo chamber sides; broken broad cyan ridge and pale lip.
+        light=.28+.50*max(0,f)*max(0,u)+.12*max(0,u)
+        white=.13*max(0,f)**3
+        return (x,y,z),pigment(white,light*(1-white),(.98-light)*(1-white))
+    mesh_part('pressure chamber',side,'body',12,18,chamber,1)
+    for rib,zc in enumerate((-3,13,29)):
         def armor(t,a,rib=rib,zc=zc):
-            v=max(0,math.sin(PI*t))**.48
+            r=max(0,math.sin(PI*t))**.44
             u,f=math.sin(a),math.cos(a)
-            # Convex dark blue plates lip over adjacent pressure chamber;
-            # front plate is broadest, rear one smaller and upturned.
-            radius=[.89,1.0,.95][rib]
-            width=[10.5,11.4,10.4][rib]
-            curve=3.5*(1-f)*v + (rib-1)*1.1*u*v
-            p=(side*(27.+(18.0+rib*.7)*radius*v*u),
-               49.+(24.+rib*.9)*radius*v*f,
-               zc+width*(2*t-1)+curve)
-            # Pale broad crest and narrow dark seams follow physical hull.
-            rim=(1-abs(t-.26)*4.2)**2 if abs(t-.26)<1/4.2 else 0.
-            light=.19+.29*max(0,f)+.17*max(0,u)
-            return p,pigment(.66*rim*max(0,f),light, .72-light*.6)
-        mesh_part('segmented armor rib',side,'body',8,20,armor,1)
-    # Two bracing fins engineered as broad triangular biological fins, with
-    # a beveled raised spine and a dark inner panel. Their last ring contracts
-    # only at the distal outer tip, not along the entire trailing edge.
+            y=25+46*t
+            # Long curved steel-like flute: thin side-normal lip, curved
+            # rearward toward its tapered upper end, never a circular ring.
+            x=side*(24.+4.8*r+1.5*r*f+.65*math.sin(t*PI*2))
+            z=zc+8.0*r*math.copysign(abs(u)**.72,u)-11.5*t+3.8*math.sin(PI*t)
+            edge=max(0,min(1,(u-.12)*3.4))*max(0,f+.28)
+            top=max(0,min(1,(t-.65)*3.))*max(0,f)
+            white=.42*edge*top
+            slot=max(0,1-abs(u+.44)*5.5)*max(0,f)*.72
+            light=(.19+.68*edge+.27*top)*(1-white)*(1-slot)
+            dark=(1-white-light)*.86*(1-slot)
+            return (x,y,z),pigment(white*(1-slot),light,dark)
+        mesh_part('segmented armor rib',side,'body',10,16,armor,1)
+    # Live anterior operculum follows the native paired pectoral joint.
+    # It opens from an embedded root and stays a shallow gill crescent.
+    def operculum(t,a):
+        r=max(0,math.sin(PI*t))**.5
+        u,f=math.sin(a),math.cos(a)
+        x=side*(23+6.2*r+1.7*r*f)
+        y=26+39*t
+        z=36+5.5*r*u-9*t+3*math.sin(PI*t)
+        # Dark narrow gill aperture, pale cyan broken outside rim.
+        lip=max(0,min(1,(u-.22)*2.8))*max(0,f)
+        black=max(0,1-abs(u-.40)*4.6)*max(0,f)**.3*.85
+        white=.45*lip
+        return (x,y,z),pigment(white*(1-black),(.34+.52*lip)*(1-white)*(1-black),(.60-.45*lip)*(1-white)*(1-black))
+    mesh_part('hinged pressure gill',side,'foot_left' if side<0 else 'foot_right',14,16,operculum,0)
+    # Swept thin triangular recoil fin; distinct live shoulder attachment,
+    # stiff cyan ray in a dark membrane, pointed rear-lateral tip.
     def fin(t,a):
         u,f=math.sin(a),math.cos(a)
-        r=max(0,math.sin(PI*t))**.36
-        width=(13+18*t)*r
-        z=10+10*t+width*u
-        x=side*(15+42*t+9*r*u)
-        y=29-25*t+5.5*r*f
-        stripe=abs(u)**9
-        return (x,y,z),pigment(.40*stripe,.58-.17*max(0,-f),.42+.17*max(0,-f)-.35*stripe)
-    mesh_part('recoil fin',side,'foot_left' if side<0 else 'foot_right',14,20,fin,1)
+        r=max(0,math.sin(PI*t))**.52
+        width=(10+15*math.sin(PI*t))*r
+        z=13-30*t+width*u
+        x=side*(14+44.6067*t+4*r*u)
+        y=31-28.0313*t+2.1*r*f+2.5*r*abs(u)
+        stripe=max(0,1-abs(u-.30)*5.5)
+        edge=max(0,min(1,(abs(u)-.74)*3.1))
+        white=.27*stripe*max(0,f)
+        light=(.18+.61*stripe+.22*edge)*(1-white)
+        return (x,y,z),pigment(white,light,max(0,1-white-light)*.92)
+    mesh_part('recoil fin',side,'foot_left' if side<0 else 'foot_right',16,18,fin,0)
 
 # A real editable authoring scene with named mesh groups/rig weights. Show the
 # authored parts with the two approved pigment hues, while keeping the exact
 # numerical coverage attribute separate for native shiny variants.
 for ob in collection.objects:
     mat=bpy.data.materials.new(ob.name)
-    mat.diffuse_color=(.11,.29,.61,1) if 'rib' in ob.name else (.12,.51,.88,1)
-    mat.use_nodes=True
-    bsdf=mat.node_tree.nodes.get('Principled BSDF');bsdf.inputs['Base Color'].default_value=mat.diffuse_color
-    bsdf.inputs['Roughness'].default_value=.36;bsdf.inputs['Metallic'].default_value=.20
+    mat.use_nodes=True;bsdf=mat.node_tree.nodes.get('Principled BSDF')
+    bsdf.inputs['Roughness'].default_value=.61;bsdf.inputs['Metallic'].default_value=.08
+    colors=ob.data.color_attributes.new(name='PreviewApprovedPalette',type='FLOAT_COLOR',domain='POINT')
+    anchors=((1,1,1),(74/255,181/255,255/255),(74/255,57/255,165/255),(0,0,0))
+    for i,q in enumerate(ob.data.color_attributes['NativePigmentWeights'].data):
+        w=q.color;rgb=[sum((w[j] if j<3 else max(0,1-sum(w[:3])))*anchors[j][k] for j in range(4)) for k in range(3)]
+        colors.data[i].color=tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in rgb)+(1,)
+    a=mat.node_tree.nodes.new('ShaderNodeVertexColor');a.layer_name='PreviewApprovedPalette';mat.node_tree.links.new(a.outputs['Color'],bsdf.inputs['Base Color'])
     ob.data.materials.append(mat)
 scene=bpy.context.scene;scene['native_geometry']='Musketunge pressure shell and recoil fins · native joint names and palette coverage'
 scene['native_rebuild']='tools/build-northstar-musketunge.py'

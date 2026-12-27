@@ -1853,3 +1853,24 @@ fn native_mispair_both_animated_eye_edges_stay_seated_in_real_knit_sockets() {
         }
     }
 }
+
+#[test]
+fn native_musketunge_pressure_gills_and_face_remain_attached_in_all_clips() {
+    let rig = fixture("musketunge");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("hinged pressure gill")).count(), 2);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("pressure eye pupil")).count(), 2);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 16.,
+                Playback::Clamp, &mut pose).expect("native Musketunge pressure pose");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+    for frame in 0..=16 {
+        let t = frame as f32 / 16.;
+        rig.sample_swimming(t, t * TAU, 1., &mut pose);
+        check_attachments(&rig, &pose, frame);
+    }
+}

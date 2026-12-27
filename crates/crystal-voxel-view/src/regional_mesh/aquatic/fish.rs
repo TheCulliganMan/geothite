@@ -387,25 +387,17 @@ fn pike(m: &mut Model, stage: i32) {
     m.tail_pivots([0,43,-46],[18,49,-89]);
 }
 
-/// Long pressure-chamber muskellunge: exact original authored paired chamber
-/// plates and recoil fins retained; the new body/skull/tail use the 949b art.
+/// A broad pressure muzzle, layered opercula, and real independent recoil fins.
 fn musketunge(m: &mut Model) {
-    let [blue,violet,white,ink]=[LIGHT,DARK,WHITE,INK].map(|c|m.pigment(c));
-    super::pike_authored::append(m,"musketunge");
+    use crate::regional_species::{LEFT_BROW, RIGHT_BROW};
+    super::pike_authored::append(m, "musketunge");
     append_musketunge_carapace(m);
-    // The thin, genuine recessed water-launching mouth is now long and flat
-    // like the approved pike portrait. No square nozzle protrudes from it.
-    let rings=[(69.,0.,0.),(76.,11.,3.),(86.,17.,4.),(98.,18.,4.),(106.,15.,3.),(106.,11.,2.),(87.,10.,2.),(70.,0.,0.)];
-    m.surface(HEAD,"pressure mouth",[40,7],|row,a| {
-        let (z,w,h)=rings[row as usize];let (f,u)=a.sin_cos();
-        let p=Vec3::new(w*u,35.+h*f,z);
-        let color=match row {0..=2=>blue,3..=4=>white,5=>violet,_=>ink};(p,color)
-    });
     m.jaw([0,34,47]);
-    eyes(m,[53,58],19,8);
+    m.eye_joints(HEAD,58,9);
+    m.hinge(LEFT_BROW,[-23,63,76]);
+    m.hinge(RIGHT_BROW,[23,63,76]);
     for (s,joint) in FINS {
-        m.brow([s*18,61,59],LIGHT,[11,3,6],s*24);
-        m.hinge(joint,[s*15,30,5]);
+        m.hinge(joint,[s*25,38,20]);
     }
     m.tail_pivots([0,43,-46],[18,49,-89]);
 }
@@ -432,7 +424,7 @@ fn append_musketunge_carapace(m: &mut Model) {
     ))
     .expect("authored Musketunge surface");
     assert_eq!(asset.schema, 1);
-    assert_eq!(asset.parts.len(), 10);
+    assert_eq!(asset.parts.len(), 12);
     for part in asset.parts {
         let joint = match part.joint.as_str() {
             "body" => BODY,
@@ -489,6 +481,7 @@ mod musketunge_shape_tests {
             ("segmented armor rib", 6),
             ("pressure mouth", 1),
             ("recoil fin", 2),
+            ("hinged pressure gill", 2),
             ("upper forked tail lobe", 1),
             ("lower forked tail lobe", 1),
         ] {
@@ -512,6 +505,16 @@ mod musketunge_shape_tests {
                 (lo.min(z), hi.max(z))
             });
         assert!(depth.1 - depth.0 > 30.);
+        let width = m.mesh.positions[mouth.vertices.clone()].iter()
+            .map(|p| p[0].abs()).fold(0., f32::max) * 2.;
+        assert!(width > 38., "pressure muzzle must remain broad");
+        for label in ["pressure eye sclera ", "pressure eye pupil ", "pressure eye glint "] {
+            assert_eq!(m.parts.iter().filter(|p| p.name.contains(label)).count(), 2);
+        }
+        for chamber in m.parts.iter().filter(|p| p.name.contains("/pressure chamber-")) {
+            assert!(m.mesh.positions[chamber.vertices.clone()].iter().all(|p| p[0].abs() < 34.));
+        }
+
         m.finish();
         assert!(m.mesh.positions.iter().flatten().all(|v| v.is_finite()));
     }

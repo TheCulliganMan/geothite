@@ -1,9 +1,9 @@
 """Original editable northern pike family, measured from the 949b71be artwork.
 Native +Y up/+Z face; Blender +Z up/-Y face. Export original four-ink coverage
-and native joint names, leaving exact existing Musketunge carapace untouched.
+and native joint names, with the adult pressure carapace authored separately.
 blender -b --threads 2 --python tools/build-northstar-pike-family.py -- OUTPUT [PREVIEW_DIR]
 """
-import bpy,bmesh,json,sys,math
+import bpy,bmesh,json,sys,math,os
 from pathlib import Path
 from mathutils import Vector
 args=sys.argv[sys.argv.index('--')+1:];out=Path(args[0]);out.mkdir(parents=True,exist_ok=True)
@@ -49,7 +49,21 @@ def paint(species,t,a,head=False,jaw=False):
  # on upper flank match field art without generic fish scales.
  lower=max(0,min(1,(-up-.45)*3));stripe=max(0,min(1,(-up+.26)*3))*(1-lower)
  spots=max(0,math.cos(t*math.tau*5 + up*3.1))**2 * max(0,1-abs(up-.38)*2.7)
- if species=='musketunge':spots=max(0,math.cos(t*math.tau*5+up*2.7))**3 * max(0,1-abs(up-.13)*3)
+ if species=='musketunge':
+  if head:
+   # Actual dark crown and broad glossy cyan side of source.
+   crown=max(0,min(1,(up-.12)*5.8))
+   lower=max(0,min(1,(-up-.36)*5.0))
+   crest=.19*max(0,1-abs(up-.66)*6)*max(0,math.sin(t*math.pi))**2
+   light=max(0,1-crown-lower-crest)
+   return mix(min(1,lower+crest),light,crown*(1-crest))
+  # Distinct long rich cyan bands across indigo flanks, rather than
+  # the prior generic gradient. Violet remains the strong dorsal ink.
+  lower=max(0,min(1,(-up-.38)*4.6))
+  crown=max(0,min(1,(up-.46)*4.0))
+  bands=max(0,min(1,(math.cos(t*math.tau*3.2+up*3.5)-.12)*3.8))
+  light=(.16+.82*bands)*(1-lower)*(1-crown)
+  return mix(lower,light,(1-lower-light)*.99)
  if head:spots*=.15;stripe=max(stripe,.78*(1-max(0,up)))
  light=max(stripe,.98*spots);dark=max(0,1-lower-light)
  return mix(lower,light,dark)
@@ -64,7 +78,11 @@ def loft(species,name,joint,rows,N,head=False,jaw=False):
  for j,(z,x,y,w,h) in enumerate(rows):
   for k in range(N):
    a=k*math.tau/N;u=math.sin(a);up=math.cos(a)
-   v.append((x+w*math.copysign(abs(u)**(.9 if head else .97),u),y+h*math.copysign(abs(up)**(.72 if head else .96),up),z))
+   # A broad flattened adult pressure muzzle preserves its physical
+   # length, with sharper side planes instead of a tapering round beak.
+   exp_side=.70 if head and species=='musketunge' else (.9 if head else .97)
+   exp_up=.54 if head and species=='musketunge' else (.72 if head else .96)
+   v.append((x+w*math.copysign(abs(u)**exp_side,u),y+h*math.copysign(abs(up)**exp_up,up),z))
    c.append(paint(species,j/(len(rows)-1),a,head,jaw))
  for j in range(len(rows)-1):
   for k in range(N):a=j*N+k;b=j*N+(k+1)%N;f.append((a,b,b+N,a+N))
@@ -92,12 +110,22 @@ def fin(species,name,joint,outline,root,normal):
 for s,i in [('pikeling',1),('pikeman',2),('musketunge',3)]:
  adult=i==3;w=[0,18,24,28][i];h=[0,17,20,23][i];mid=43
  # long pike fusiform trunk, tapered caudal peduncle with natural curvature.
- loft(s,'long lateral line trunk','body',[(-65,2,mid,5,6),(-52,0,mid,w*.48,h*.5),(-36,0,mid,w*.83,h*.79),(-16,0,mid,w,h),(4,0,mid+1,w*.98,h*.92),(25,0,mid,w*.88,h*.86),(43,0,mid,w*.65,h*.67),(50,0,mid,8,9)],28)
+ trunk=[(-65,2,mid,5,6),(-52,0,mid,w*.48,h*.5),(-36,0,mid,w*.83,h*.79),(-16,0,mid,w,h),(4,0,mid+1,w*.98,h*.92),(25,0,mid,w*.88,h*.86),(43,0,mid,w*.65,h*.67),(50,0,mid,8,9)]
+ if adult:trunk=[(-65,2,43,5,6),(-52,0,43,13.5,13),(-36,0,44,21,19),(-16,0,46,26,23),(4,0,47,29,24),(25,0,47,28,25),(43,0,46,23,21),(54,0,44,12,11)]
+ loft(s,'long lateral line trunk','body',trunk,28)
  # Lens-shaped gill shoulder then long, distinctly flattened spear muzzle.
- # Adult's original cheek chambers remain independent and overlap the trunk.
+ # Adult's pressure chambers remain independent and overlap the trunk.
  tip=[0,83,96,108][i];hw=[0,17,22,24][i]
- loft(s,'sloped muzzle skull','head',[(23,0,44,hw*.90,h*.86),(36,0,46,hw*.98,h*.91),(42,0,48,hw,18),(55,0,47,hw*.83,13),(tip-18,0,43,hw*.64,7),(tip-7,0,40,hw*.50,5),(tip,0,39,hw*.38,3)],24,True)
- loft(s,'long mobile ventral jaw','jaw',[(44,0,33,hw*.56,5),(56,0,32,hw*.75,5),(tip-14,0,31,hw*.56,4),(tip-5,0,31,hw*.45,3),(tip+1,0,31,hw*.30,2)],20,True,True)
+ skull=[(23,0,44,hw*.90,h*.86),(36,0,46,hw*.98,h*.91),(42,0,48,hw,18),(55,0,47,hw*.83,13),(tip-18,0,43,hw*.64,7),(tip-7,0,40,hw*.50,5),(tip,0,39,hw*.38,3)]
+ jaw=[(44,0,33,hw*.56,5),(56,0,32,hw*.75,5),(tip-14,0,31,hw*.56,4),(tip-5,0,31,hw*.45,3),(tip+1,0,31,hw*.30,2)]
+ if adult:
+  # Broad muscular muzzle, nose retains original longitudinal length.
+  # A high dark crown houses the forward side-facing eye, with the
+  # short, broad pressure mouth underneath instead of a pointed spear.
+  skull=[(28,0,46,22,20),(47,0,49,24,22),(63,0,52,25,22),(76,0,51,25,18),(91,0,48,23,13),(103,0,47,21,10),(108,0,46,19,8)]
+  jaw=[(47,0,35,13.5,7),(60,0,32,20,7.5),(79,0,30,22,6.5),(97,0,30,21,5.5),(106,0,31,19,4.8),(109,0,31,16,4)]
+ loft(s,'sloped muzzle skull','head',skull,24,True)
+ loft(s,'long mobile ventral jaw','jaw',jaw,20,True,True)
  # Tail root inside fusiform trunk. Both distal lobe membranes share tip joint;
  # authored swept caudal position matches native tail_pivots.
  loft(s,'swept caudal peduncle','tail',[(-46,0,43,w*.59,h*.63),(-63,3,44,w*.40,h*.38),(-75,9,46,w*.27,h*.26),(-87,15,48,w*.20,h*.23),(-93,18,49,4,5)],20)
@@ -110,7 +138,7 @@ for s,i in [('pikeling',1),('pikeman',2),('musketunge',3)]:
  fin(s,'posterior rayed dorsal','body',[(0,48,-31),(0,61,-41),(1,82 if adult else 74,-56),(2,74 if adult else 66,-69),(2,44,-76)],(0,43,-44),(1,0,.03))
  fin(s,'small swept anal fin','body',[(0,40,-35),(0,20,-48),(1,9 if i==2 else 14,-67),(2,16,-75),(1,42,-70)],(0,39,-48),(1,0,.04))
  for side,joint in [(-1,'foot_left'),(1,'foot_right')]:
-  # Adult continues to use its exact authored pressure carapace bracing fins.
+  # Adult uses its separately authored pressure carapace bracing fins.
   if not adult:
    root=(side*(w-7),37,12)
    fin(s,'paired pectoral paddle '+str(side),joint,[root,(side*(w+5),23,8),(side*(w+18),10,-10),(side*(w+14),12,-24),(side*(w-7),36,-15)],root,(0,.8,.45))
@@ -122,23 +150,77 @@ for s,i in [('pikeling',1),('pikeman',2),('musketunge',3)]:
    root=(side*19,43,35)
    fin(s,'Pikeman swept cheek shield '+str(side),'head',[(side*19,56,47),(side*26,55,37),(side*30,47,22),(side*26,32,20),(side*19,32,38)],root,(side,0,0))
 
-# Include exact existing adult authored pressure plates in editable preview
+# Adult side-facing eye lens geometry, authored in real Blender and
+# exported on the existing native eye tracks. Flattened raised rim with
+# a pale angular sclera and dark pupil facing each lateral quarter.
+def adult_eye(side):
+ def lens(label,joint,ctr,radii,style):
+  x,y,z=ctr;dx,dy,dz=radii;N=20;rows=12;verts=[];colors=[];faces=[]
+  for j in range(rows+1):
+   t=j/rows;ang=math.pi*t;r=math.sin(ang);ax=math.cos(ang)
+   for i in range(1 if j in (0,rows) else N):
+    a=math.tau*i/N;u=math.sin(a)*r;v=math.cos(a)*r
+    # Tilt forward by 0.18z to keep both side and oblique gaze readable.
+    if style in ('sclera','pupil') and v>0:v=min(v,.62-.37*u)
+    verts.append((side*(x+dx*ax+.18*dz*u),y+dy*v-.21*dz*u,z+dz*u))
+    if style=='sclera':
+     inner=max(0,min(1,(ax-.33)*5.8));top=max(0,min(1,(v-.65)*3.0))
+     col=mix(inner*(1-top),.09*inner,0.12*top)
+    elif style=='pupil':col=mix(0,0,0)
+    elif style=='brow':col=mix(0,.06,.88)
+    else:col=mix(1,0,0)
+    colors.append(col)
+  def ring(j,i):return 1+(j-1)*N+i%N
+  for i in range(N):
+   faces.append((0,ring(1,i),ring(1,i+1)))
+   for j in range(1,rows-1):faces.append((ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)))
+   faces.append((ring(rows-1,i),len(verts)-1,ring(rows-1,i+1)))
+  mesh('musketunge',label+' '+str(side),joint,verts,faces,colors,0)
+ lens('pressure eye sclera','lid_0',(22.8,58,77),(3.5,9.5,11.2),'sclera')
+ lens('pressure eye pupil','focus_0',(25.7,58.0,80),(1.5,6.0,4.9),'pupil')
+ lens('pressure eye glint','focus_0',(26.9,60.4,82),(0.45,1.3,1.05),'glint')
+ lens('pressure crown brow','brow_left' if side<0 else 'brow_right',(23.2,63.4,76),(2.6,2.2,11.5),'brow')
+for side in (-1,1): adult_eye(side)
+# Broad open pressure inlet (rear cap -> outside lip -> interior rear
+# cap). Its dark concave mouth, pale lower rim and articulated jaw can
+# be examined directly in the Blender preview, not hidden in Rust.
+N=32; mouth_rings=[(72,0,0,35),(82,10,3.2,35),(96,18.5,4.0,35),(103.5,20,5.4,35),(106.5,19.5,4.5,35),(105.0,16.0,3.3,35),(93,13.5,2.6,35),(74,0,0,35)]
+v=[];col=[];faces=[]
+for j,(z,w,h,y) in enumerate(mouth_rings):
+ for i in range(1 if j in (0,len(mouth_rings)-1) else N):
+  a=math.tau*i/N;u=math.sin(a);f=math.cos(a)
+  v.append((w*u,y+h*f,z))
+  if j>=5:color=mix(0,0,.05)
+  elif j==4:color=mix(.10*max(0,-f),.19*max(0,f),.34+.21*max(0,f))
+  elif j==3:color=mix(.10*max(0,-f),.30,.35)
+  else:color=mix(0,.45,.52)
+  col.append(color)
+def ring(j,i):return 1+(j-1)*N+i%N
+for i in range(N):
+ faces.append((0,ring(1,i),ring(1,i+1)))
+ for j in range(1,len(mouth_rings)-2):faces.append((ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)))
+ faces.append((ring(len(mouth_rings)-2,i),len(v)-1,ring(len(mouth_rings)-2,i+1)))
+mesh('musketunge','pressure mouth','head',v,faces,col,0)
+
+
+# Include adult redesigned pressure plates in editable preview
 # collection as separately labeled imported source geometry, NOT in new export.
 # Native loader continues to install the original committed geometry itself.
 old=json.loads((out/'musketunge-carapace.json').read_text())['parts']
 for j,p in enumerate(old):
- mesh('musketunge','Existing pressure carapace / '+p['name']+' '+str(j),p['joint'],p['positions'],[tuple(p['indices'][i:i+3])for i in range(0,len(p['indices']),3)],[tuple(c)+(1,)for c in p['pigments']],0,False)
-scene['native_rebuild']='tools/build-northstar-pike-family.py';scene['source']='Original 949b71be pike line silhouettes, existing adult chamber mesh unchanged'
+ mesh('musketunge','Native pressure carapace / '+p['name']+' '+str(j),p['joint'],p['positions'],[tuple(p['indices'][i:i+3])for i in range(0,len(p['indices']),3)],[tuple(c)+(1,)for c in p['pigments']],0,False)
+scene['native_rebuild']='tools/build-northstar-pike-family.py';scene['source']='Original 949b71be pike line silhouettes, adult pressure-gill and broad muzzle revision'
 (out/'pike-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'pike-family.blend').resolve()),compress=True)
 print('Native authored parts',len(parts),'vertices',sum(len(p['positions'])for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts))
 if len(args)>1:
- preview=Path(args[1]);preview.mkdir(parents=True,exist_ok=True);scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=12;scene.render.threads_mode='FIXED';scene.render.threads=2;scene.render.resolution_x=640;scene.render.resolution_y=400;scene.render.resolution_percentage=100;scene.world.color=(.13,.13,.13);scene.view_settings.view_transform='Standard'
+ preview=Path(args[1]).resolve();preview.mkdir(parents=True,exist_ok=True);scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=12;scene.render.threads_mode='FIXED';scene.render.threads=2;scene.render.resolution_x=640;scene.render.resolution_y=400;scene.render.resolution_percentage=100;scene.world.color=(.13,.13,.13);scene.view_settings.view_transform='Standard'
  def point_at(o,p):o.rotation_euler=(Vector(p)-o.location).to_track_quat('-Z','Y').to_euler()
  bpy.ops.object.camera_add(location=(3,-2,1.3));cam=bpy.context.object;scene.camera=cam;cam.data.type='ORTHO';cam.data.ortho_scale=2.7
  for pos,power,size in [((1.7,-2.1,3),170,2.5),((-2,-.4,1.6),100,2),((0,2.5,2.4),170,2)]:
   bpy.ops.object.light_add(type='AREA',location=pos);o=bpy.context.object;o.data.energy=power;o.data.shape='DISK';o.data.size=size;point_at(o,(0,0,.43))
  for species,col in groups.items():
+  if os.environ.get('NORTHSTAR_PIKE_ADULT_ONLY')=='1' and species!='musketunge':continue
   for key,c in groups.items():c.hide_render=key!=species
   for side,pos in [('front',(3,-2,1.25)),('rear',(3,2,1.40))]:
    cam.location=pos;point_at(cam,(0,.08,.43));scene.render.filepath=str(preview/(species+'-'+side+'-authored.png'));bpy.ops.render.render(write_still=True)

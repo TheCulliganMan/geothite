@@ -1,7 +1,7 @@
 //! Original pike family surfaces: native silhouette, existing family clips,
 //! unchanged Dex scale and shared runtime palette. No separate sidecar actor.
 use super::super::{Model, BODY, HEAD, LEFT_FOOT, RIGHT, RIGHT_FOOT, RIGHT_TIP};
-use crate::regional_species::JAW;
+use crate::regional_species::{EYES, JAW, LEFT_BROW, RIGHT_BROW};
 use bevy::prelude::Vec3;
 
 #[derive(serde::Deserialize)]
@@ -33,6 +33,10 @@ pub(super) fn append(m: &mut Model, species: &str) {
             "body" => BODY,
             "head" => HEAD,
             "jaw" => JAW,
+            "lid_0" => EYES,
+            "focus_0" => EYES + 1,
+            "brow_left" => LEFT_BROW,
+            "brow_right" => RIGHT_BROW,
             "foot_left" => LEFT_FOOT,
             "foot_right" => RIGHT_FOOT,
             "tail" => RIGHT,
