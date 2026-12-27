@@ -1,0 +1,99 @@
+//! Original Blender starter sculpts evaluated into the exact existing
+//! regional skin. Art palette weights are independent of normal/shiny bank.
+use super::{BODY, CREST, HEAD, LEFT, Model, RIGHT, RIGHT_CREST};
+use crate::regional_species::BRUSH;
+use bevy::prelude::Vec3;
+
+#[derive(serde::Deserialize)]
+struct Asset {
+    schema: u8,
+    parts: Vec<Part>,
+}
+#[derive(serde::Deserialize)]
+struct Part {
+    species: String,
+    name: String,
+    joint: String,
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    pigments: Vec<[f32; 3]>,
+    indices: Vec<u32>,
+}
+static ART: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/starter-sculpts.json"
+    ))
+    .expect("checked native starter sculpts");
+    assert_eq!(a.schema, 1);
+    a
+});
+
+pub(super) fn append(m: &mut Model, species: &str) {
+    for p in ART.parts.iter().filter(|p| p.species == species) {
+        let joint = match p.joint.as_str() {
+            "body" => BODY,
+            "head" => HEAD,
+            "left" => LEFT,
+            "right" => RIGHT,
+            "crest" => CREST,
+            "crest_right" => RIGHT_CREST,
+            "brush" => BRUSH,
+            _ => panic!("unknown native starter attachment"),
+        };
+        let n = p.positions.len();
+        assert_eq!(p.normals.len(), n);
+        assert_eq!(p.pigments.len(), n);
+        assert_eq!(p.indices.len(), 6 * (n - 2), "closed starter sculpt");
+        assert!(p.indices.iter().all(|&i| (i as usize) < n));
+        let first = m.mesh.positions.len();
+        let start = m.mesh.indices.len();
+        m.mesh.positions.extend(&p.positions);
+        m.mesh.normals.extend(
+            p.normals
+                .iter()
+                .map(|n| Vec3::from_array(*n).normalize_or(Vec3::Y).to_array()),
+        );
+        m.mesh.colors.extend(p.pigments.iter().map(|w| {
+            let w = Vec3::from_array(*w).clamp(Vec3::ZERO, Vec3::ONE);
+            (w / w.element_sum().max(1.)).extend(1.).to_array()
+        }));
+        m.mesh.uvs.extend(std::iter::repeat_n([0.; 2], n));
+        m.owners.extend(std::iter::repeat_n(joint, n));
+        m.mesh
+            .indices
+            .extend(p.indices.iter().map(|i| first as u32 + i));
+        m.parts.push(crate::species_rig::Anatomy {
+            name: format!("{joint}/{}-{}", p.name, m.parts.len()),
+            vertices: first..m.mesh.positions.len(),
+            indices: start..m.mesh.indices.len(),
+            material: 0,
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::regional_mesh::Gaze;
+    #[test]
+    fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
+        for (name, expected) in [("pouchid", 3), ("birchit", 5), ("kindlit", 6)] {
+            let mut m = Model::new(
+                [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
+                Gaze::for_species(name),
+            );
+            append(&mut m, name);
+            assert_eq!(m.parts.len(), expected);
+            assert_eq!(m.owners.len(), m.mesh.positions.len());
+            assert!(m.mesh.positions.iter().flatten().all(|p| p.is_finite()));
+            for p in &m.parts {
+                assert_eq!(p.indices.len(), 6 * (p.vertices.len() - 2));
+                assert!(
+                    m.owners[p.vertices.clone()]
+                        .iter()
+                        .all(|j| *j == m.owners[p.vertices.start])
+                );
+            }
+        }
+    }
+}
