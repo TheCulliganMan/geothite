@@ -5655,17 +5655,15 @@ fn restore_visible_loaded_runtime_state(
     // Jo lead is installed. Continue should play the actual map entry script
     // without making that player leave town or granting fictional convoy
     // progress. Never replace a resumed conversation, battle, or active VM.
-    let legacy_jo_arrival = {
+    let legacy_jo_checkpoint = {
         let restored = runtime_shell.shell.snapshot()?;
         let state = runtime_shell.shell.session().state();
         restored.overworld.map_name == "MnMinneapolis"
-            && restored.phase == RuntimeShellPhase::Overworld
             && restored.battle.is_none()
             && !restored.ui.text_window_open
             && restored.ui.text.is_none()
             && restored.ui.menu.is_none()
             && restored.ui.pending_yes_no.is_none()
-            && !runtime_shell.shell.has_pending_script_work()
             && runtime_shell.active_script_cursor.is_none()
             && runtime_shell.pending_scene_script.is_none()
             && runtime_shell.visible_walk_warp_phase.is_none()
@@ -5674,10 +5672,45 @@ fn restore_visible_loaded_runtime_state(
                 "EVENT_MN_REED_JOINED_ICE", "EVENT_MN_ICE_CAPTIVE_RESCUED"]
                 .iter().all(|flag| state.flags.is_event_flag_set(flag).is_ok_and(|value| !value))
     };
-    if legacy_jo_arrival {
-        arm_visible_current_scene_script(runtime_shell, "legacy_jo_continue")?;
-        take_visible_pending_scene_script(runtime_shell)?;
-        continue_visible_script_after_prompt(runtime_shell)?;
+    if legacy_jo_checkpoint {
+        // Loading a map can leave EndCallback and other terminal presentation
+        // receipts queued with no active VM. Complete only this noninteractive
+        // work before deciding whether the field is truly idle. A pending text,
+        // menu, movement, warp, next script or continuation remains authoritative.
+        let reason = runtime_shell.shell.pending_script_work_reason();
+        if matches!(reason, Some("script_ended" | "control_events" | "audio_events" | "graphics_events" | "money_events" | "map_events")) {
+            continue_visible_script_after_prompt(runtime_shell)?;
+        }
+        let restored = runtime_shell.shell.snapshot()?;
+        let idle = restored.phase == RuntimeShellPhase::Overworld
+            && restored.battle.is_none()
+            && !restored.ui.text_window_open
+            && restored.ui.text.is_none()
+            && restored.ui.menu.is_none()
+            && restored.ui.pending_yes_no.is_none()
+            && !runtime_shell.shell.has_pending_script_work()
+            && runtime_shell.active_script_cursor.is_none()
+            && runtime_shell.pending_scene_script.is_none()
+            && runtime_shell.visible_walk_warp_phase.is_none();
+        if std::env::var_os("CRYSTAL_SCRIPT_TRACE").is_some() {
+            eprintln!("legacy Jo Continue: initial pending {reason:?}, idle {idle}, phase {:?}, pending {:?}, scene {:?}", restored.phase, runtime_shell.shell.pending_script_work_reason(), runtime_shell.shell.current_scene_script()?);
+        }
+        if idle {
+            // Older map save inventories may not yet have this new scene's
+            // default memory slot. Initialize it exactly as the native map
+            // entry would, never alter an already-declared scene or story flag.
+            if runtime_shell.shell.current_scene_script()?.is_none() {
+                let table = runtime_shell.runtime.data().maps["MnMinneapolis"].scenes.clone();
+                runtime_shell.shell.session_mut().state_mut().scenes.enter_map("MnMinneapolis", &table)?;
+            }
+            arm_visible_current_scene_script(runtime_shell, "legacy_jo_continue")?;
+            take_visible_pending_scene_script(runtime_shell)?;
+            continue_visible_script_after_prompt(runtime_shell)?;
+        }
+    } else if std::env::var_os("CRYSTAL_SCRIPT_TRACE").is_some() && snapshot.overworld.map_name == "MnMinneapolis" {
+        let restored = runtime_shell.shell.snapshot()?;
+        let state = runtime_shell.shell.session().state();
+        eprintln!("legacy Jo Continue ineligible: phase {:?}, ui {:?}, pending {:?}, cursor {}, badges {:?}, flags {:?}", restored.phase, restored.ui, runtime_shell.shell.pending_script_work_reason(), runtime_shell.active_script_cursor.is_some(), state.badges.johto, ["EVENT_MN_N2_R3_CONVOY_ACTIVE", "EVENT_MN_N2_CONVOY_LEFT", "EVENT_MN_N2_JO_MET", "EVENT_MN_REED_JOINED_ICE", "EVENT_MN_ICE_CAPTIVE_RESCUED"].map(|flag| state.flags.is_event_flag_set(flag)));
     }
     // A save at Shift already contains the knockout rewards. Restore the
     // announced replacement before the first input can settle that faint.
