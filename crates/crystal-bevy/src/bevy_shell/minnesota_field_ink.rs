@@ -32,6 +32,7 @@ mod understory;
 mod wildlife;
 mod winter;
 mod winter_streets;
+mod world_art_south;
 
 use std::borrow::Cow;
 
@@ -328,6 +329,7 @@ pub(super) struct Sheet<'a> {
     snow: bool,
     ground_ink: Vec<Option<u8>>,
     landscape: Option<landscape::Landscape<'a>>,
+    south: Option<world_art_south::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
     mouths: Vec<cave_mouth::Mouth>,
@@ -349,6 +351,7 @@ impl<'a> Sheet<'a> {
             snow: false,
             ground_ink: Vec::new(),
             landscape: None,
+            south: None,
             st_paul: None,
             steps: None,
             mouths: Vec::new(),
@@ -426,6 +429,7 @@ pub(super) fn sheet<'a>(
     if let Some(landscape) = &classic.landscape {
         landscape.cabin_ground(&mut classic.tiles);
     }
+    classic.south = world_art_south::Art::new(source, layout, &classic.tiles, classic.snow);
     classic
 }
 
@@ -643,6 +647,7 @@ pub(super) fn seasonal_water_paint<'a>(
                 };
             }
         }
+        if phase.frozen() && !hole { world_art_south::ice_edge(source, position, frame); }
         frame.priority_from_row = None;
         return Some(Paint { slot, fill: Fill::Tile });
     }
@@ -712,6 +717,11 @@ impl Sheet<'_> {
                 fill: Fill::Tile,
             });
         }
+        if let Some(south) = &self.south
+            && south.park(position, block, glyph, animated, frame)
+        {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         if let Some(light) = self.garden
             && !animated
             && garden::draw(frame, position, block, light, self.snow)
@@ -745,7 +755,9 @@ impl Sheet<'_> {
                 .steps
                 .as_ref()
                 .is_some_and(|steps| steps.draw(position, block, frame));
-        let terrain = if stair
+        let southern = !stair && self.south.as_ref().is_some_and(|south|
+            south.draw(position,block,glyph,animated,frame));
+        let terrain = if stair || southern
             || self
                 .landscape
                 .as_ref()
@@ -787,7 +799,7 @@ impl Sheet<'_> {
                 fill: Fill::Cave(pixels),
             });
         }
-        if !animated
+        if !animated && !southern
             && let Some(streets) = &self.snow_paving
             && streets.draw(position, block, glyph, frame)
         {

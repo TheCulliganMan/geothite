@@ -1,0 +1,902 @@
+//! Southern Minnesota landscape artists. These are source-space paintings,
+//! not new terrain: existing metatile recipes, event sites, priority rows and
+//! collision stay authoritative. All textures are original 2bpp drawings.
+mod park;
+
+use super::landscape::{self, Light};
+use super::{BattleTransitionTile, Palette, ResolvedRenderSource, grove};
+use crate::bevy_shell::tileset_collision_tokens;
+
+type Color = [u8; 3];
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Other,
+    Lawn,
+    Trail,
+    Grass,
+    Stubble,
+    Soil,
+    CliffTop,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Region {
+    Driftless,
+    Farm,
+    Valley,
+    Park,
+    Bluffs,
+    Pines,
+    Lakes,
+    Boreal,
+}
+impl Region {
+    fn from_map(name: &str) -> Option<Self> {
+        if name.starts_with("MnMississippiConfluence") {
+            return Some(Self::Valley);
+        }
+        if name.starts_with("MnMississippiUpstreamWoods") {
+            return Some(Self::Bluffs);
+        }
+        match name.get(..5)? {
+            "MnR01" => Some(Self::Driftless),
+            "MnR02" => Some(Self::Farm),
+            "MnR03" => Some(Self::Valley),
+            "MnR04" => Some(Self::Park),
+            "MnR05" => Some(Self::Bluffs),
+            "MnR06" => Some(Self::Pines),
+            "MnR07" => Some(Self::Lakes),
+            "MnR08" => Some(Self::Boreal),
+            _ => None,
+        }
+    }
+}
+pub(super) struct Art<'a> {
+    region: Region,
+    bank: &'a str,
+    blocks: &'a [u16],
+    layout: &'a [u8],
+    width: i32,
+    height: i32,
+    light: Light,
+    snow: bool,
+    roles: Vec<[Role; 4]>,
+    forests: Vec<bool>,
+    chart: [i32; 2],
+    joins: [bool; 4],
+    base_lawn: Color,
+    base_path: Color,
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Role {
+    Floor,
+    Grass,
+    Wall,
+    Water,
+    Other,
+}
+fn role(token: &str) -> Role {
+    match token {
+        "FLOOR" => Role::Floor,
+        "TALL_GRASS" => Role::Grass,
+        "WALL" => Role::Wall,
+        "WATER" | "WATER_21" | "ICE" | "ICE_23" | "ICE_2B" => Role::Water,
+        _ => Role::Other,
+    }
+}
+fn tint(a: Color, b: Color, w: u16) -> Color {
+    std::array::from_fn(|i| ((u16::from(a[i]) * (16 - w) + u16::from(b[i]) * w + 8) / 16) as u8)
+}
+impl<'a> Art<'a> {
+    pub(super) fn new(
+        source: &ResolvedRenderSource<'a>,
+        layout: &'a [u8],
+        tiles: &[BattleTransitionTile],
+        snow: bool,
+    ) -> Option<Self> {
+        let region = Region::from_map(&source.map.map_name)?;
+        let bank = source.tileset.tileset_id.as_str();
+        // Only the expressly reviewed map/asset combinations. A farmhouse,
+        // cave or borrowed decorative sheet cannot accidentally inherit this.
+        let supported = match region {
+            Region::Driftless => bank == "mn_outdoor_johto_stairs",
+            Region::Farm => bank == "mn_prairie_kanto",
+            Region::Park => bank == "mn_river_park",
+            Region::Boreal => matches!(
+                bank,
+                "mn_winter_headwaters_stairs" | "mn_winter_headwaters" | "mn_headwaters_thaw"
+            ),
+            _ => {
+                matches!(bank, "mn_outdoor_headwaters_stairs" | "mn_headwaters")
+                    || bank == "johto" && source.map.map_name.starts_with("MnMississippi")
+            }
+        };
+        if !supported
+            || !matches!(
+                source.map.attributes.environment.as_deref(),
+                Some("ROUTE" | "FOREST")
+            )
+        {
+            return None;
+        }
+        let light = Light::for_time(&source.art_key.time_of_day)?;
+        let roles = layout
+            .chunks_exact(16)
+            .enumerate()
+            .map(|(i, _)| {
+                let cells = tileset_collision_tokens(source.tileset, i as u16);
+                std::array::from_fn(|q| {
+                    cells
+                        .and_then(|s| s.get(q))
+                        .map_or(Role::Other, |s| role(s))
+                })
+            })
+            .collect::<Vec<_>>();
+        let forests = layout
+            .chunks_exact(16)
+            .enumerate()
+            .map(|(i, glyphs)| roles[i] == [Role::Wall; 4] && forest_recipe(bank, i as u16, glyphs))
+            .collect();
+        // The untouched encounter blades and small plants keep their native
+        // background pigment. Use that exact colour at the adjacent painted
+        // woodland floor so no seam is introduced around a tall-grass pocket.
+        let lawn_glyph = if bank.starts_with("mn_winter_headwaters") {
+            0xe0
+        } else {
+            5
+        };
+        let base_lawn = if snow {
+            light.illuminate([[236, 247, 254]; 4])[0]
+        } else if region == Region::Park {
+            light.illuminate([[148, 208, 148]; 4])[0]
+        } else if region == Region::Farm {
+            light.illuminate([[242, 211, 145]; 4])[0]
+        } else if region == Region::Boreal {
+            light.illuminate([[181, 239, 132]; 4])[0]
+        } else {
+            tiles.get(lawn_glyph)?.palette[0]
+        };
+        let base_path = if snow {
+            light.illuminate([[221, 235, 245]; 4])[0]
+        } else if region == Region::Farm {
+            light.illuminate([[252, 229, 177]; 4])[0]
+        } else {
+            tiles.get(6)?.palette[0]
+        };
+        let name = source.map.map_name.as_str();
+        let chart = chart_origin(name);
+        let family = section_family(name);
+        let joins = ["north", "east", "south", "west"].map(|direction| {
+            source.map.attributes.connections.iter().any(|c| {
+                c.direction.eq_ignore_ascii_case(direction)
+                    && section_family(&c.target_map) == family
+            })
+        });
+        Some(Self {
+            region,
+            bank,
+            blocks: &source.map.blocks,
+            layout,
+            width: i32::from(source.map.attributes.width),
+            height: i32::from(source.map.attributes.height),
+            light,
+            snow,
+            roles,
+            forests,
+            chart,
+            joins,
+            base_lawn,
+            base_path,
+        })
+    }
+    fn block(&self, x: i32, y: i32) -> Option<u16> {
+        let (a, b) = (x.div_euclid(4), y.div_euclid(4));
+        if a < 0 || b < 0 || a >= self.width || b >= self.height {
+            return None;
+        }
+        self.blocks.get((b * self.width + a) as usize).copied()
+    }
+    fn glyph(&self, x: i32, y: i32) -> Option<u8> {
+        let b = usize::from(self.block(x, y)?);
+        self.layout
+            .get(b * 16 + (y.rem_euclid(4) * 4 + x.rem_euclid(4)) as usize)
+            .copied()
+    }
+    fn role(&self, block: u16, x: i32, y: i32) -> Role {
+        self.roles.get(usize::from(block)).map_or(Role::Other, |r| {
+            r[(y.rem_euclid(4) / 2 * 2 + x.rem_euclid(4) / 2) as usize]
+        })
+    }
+    fn joined_point(&self, x: i32, y: i32) -> Option<(i32, i32)> {
+        let w = self.width * 4;
+        let h = self.height * 4;
+        if (y < 0 && !self.joins[0])
+            || (x >= w && !self.joins[1])
+            || (y >= h && !self.joins[2])
+            || (x < 0 && !self.joins[3])
+        {
+            return None;
+        }
+        Some((x.clamp(0, w - 1), y.clamp(0, h - 1)))
+    }
+    fn forest(&self, x: i32, y: i32) -> bool {
+        // At a reciprocal section seam the adjacent full tree stand
+        // continues instead of leaving a straight strip of bare roots.
+        // Never extend the paint into the other section's actual walking
+        // square: only its own verified forest roles can draw the crown.
+        self.joined_point(x * 2, y * 2)
+            .and_then(|(a, b)| self.block(a, b))
+            .is_some_and(|b| self.forests.get(usize::from(b)).copied().unwrap_or(false))
+    }
+    fn kind(&self, b: u16, g: u8, x: i32, y: i32) -> Kind {
+        let r = self.role(b, x, y);
+        if self.region == Region::Farm {
+            if r == Role::Grass && g == 0x82 {
+                return Kind::Grass;
+            }
+            if r != Role::Floor {
+                return Kind::Other;
+            }
+            return match g {
+                0x80 | 0x81 => Kind::Stubble,
+                0x11 => Kind::Soil,
+                0x39 | 0x23 => Kind::Trail,
+                _ => Kind::Other,
+            };
+        }
+        if matches!(r, Role::Floor | Role::Grass) {
+            if g == 4 && r == Role::Grass {
+                return Kind::Grass;
+            }
+            if self.region == Region::Boreal && r == Role::Grass && matches!(g, 0xe3 | 0x62) {
+                return Kind::Grass;
+            }
+            if g == 5 || (self.region == Region::Boreal && matches!(g, 0xe0..=0xe2)) {
+                return Kind::Lawn;
+            }
+            if g == 6 && r == Role::Floor {
+                return Kind::Trail;
+            }
+        }
+        if r == Role::Floor && self.cliff_top(b, g) {
+            return Kind::CliffTop;
+        }
+        Kind::Other
+    }
+    fn kind_at(&self, x: i32, y: i32) -> Kind {
+        let Some((x, y)) = self.joined_point(x, y) else {
+            return Kind::Other;
+        };
+        self.block(x, y)
+            .zip(self.glyph(x, y))
+            .map_or(Kind::Other, |(b, g)| self.kind(b, g, x, y))
+    }
+    fn cliff_family(&self) -> bool {
+        matches!(
+            self.bank,
+            "mn_outdoor_johto_stairs"
+                | "mn_outdoor_headwaters_stairs"
+                | "mn_winter_headwaters_stairs"
+                | "mn_headwaters_thaw"
+                | "mn_headwaters"
+        )
+    }
+    fn cliff_top(&self, b: u16, g: u8) -> bool {
+        if !self.cliff_family() {
+            return false;
+        }
+        let common = matches!(
+            b,
+            0x68..=0x72
+                | 0x73
+                | 0x80
+                | 0x81
+                | 0x86
+                | 0x88
+                | 0x89
+                | 0x9d
+                | 0x9e
+                | 0x9f
+                | 0xbe
+                | 0xbf
+                | 0xc1
+                | 0xc2
+        );
+        match self.bank {
+            "mn_outdoor_johto_stairs" => {
+                g == 0x3c && common || matches!(b, 0xbd..=0xbf) && matches!(g, 0x3c | 0x79)
+            }
+            "mn_outdoor_headwaters_stairs" => {
+                g == 0x3c && common
+                    || matches!(b, 0xf7 | 0xf8 | 0xfb) && matches!(g, 0x3c | 0x65..=0x67)
+            }
+            "mn_winter_headwaters_stairs" => {
+                g == 0x3c && common
+                    || matches!(b, 0xab | 0xad | 0xaf) && matches!(g, 0x3c | 0x77..=0x79)
+            }
+            // Thaw and plain Headwaters contain several isolated rocky
+            // ledges; classify only the explicitly matched cliff glyph.
+            "mn_headwaters_thaw" | "mn_headwaters" => g == 0x3c && matches!(b, 0x68..=0x72 | 0x73),
+            _ => false,
+        }
+    }
+    fn cliff_face(&self, b: u16, g: u8, x: i32, y: i32) -> bool {
+        if !self.cliff_family() || self.role(b, x, y) != Role::Wall {
+            return false;
+        }
+        let art = self
+            .layout
+            .get(usize::from(b) * 16..usize::from(b) * 16 + 16);
+        let native = art.is_some_and(|a| {
+            a.iter().any(|&v| v == 0x3c) && a.iter().any(|&v| matches!(v, 0x3b | 0x3d | 0x4c))
+        });
+        // Only the stratum-face glyphs, never the sloped lip, stair, cave
+        // threshold, railing or shoreline shape that shares a glyph number.
+        native
+            && matches!(b, 0x68..=0x73 | 0x80 | 0x81 | 0x86 | 0x88 | 0xc1 | 0xc2)
+            && matches!(g, 0x3b | 0x3d | 0x4b..=0x4d)
+    }
+    pub(super) fn park(
+        &self,
+        position: [i32; 2],
+        block: u16,
+        glyph: u8,
+        animated: bool,
+        frame: &mut BattleTransitionTile,
+    ) -> bool {
+        self.region == Region::Park
+            && park::draw(
+                self,
+                position[0],
+                position[1],
+                block,
+                glyph,
+                animated,
+                frame,
+            )
+    }
+    pub(super) fn draw(
+        &self,
+        [x, y]: [i32; 2],
+        b: u16,
+        g: u8,
+        animated: bool,
+        frame: &mut BattleTransitionTile,
+    ) -> bool {
+        if self.block(x, y).is_none()
+            || (self.region == Region::Farm && (56..=71).contains(&x) && (44..=55).contains(&y))
+        {
+            return false;
+        }
+        // Special architectural park drawings are deliberately below the
+        // native sculpture/bridge layers and above plain floor art.
+        if self.region == Region::Park && park::draw(self, x, y, b, g, animated, frame) {
+            return true;
+        }
+        if animated {
+            return false;
+        }
+        if self.region != Region::Farm && self.forests.get(usize::from(b)).is_some_and(|f| *f) {
+            let style = match self.region {
+                Region::Driftless | Region::Valley | Region::Park => 0,
+                Region::Bluffs => 1,
+                _ => 2,
+            };
+            grove::southern_stand(
+                frame,
+                self.snow,
+                x + self.chart[0],
+                y + self.chart[1],
+                style,
+                |u, v| self.forest(u - self.chart[0] / 2, v - self.chart[1] / 2),
+            );
+            let edge = frame.palette[0];
+            frame.palette = self.light.illuminate(frame.palette);
+            // Meadow colour is already in the correct local clock ramp;
+            // use it only where the exposed forest-floor ink is present.
+            if !self.snow && edge == grove::SOUTH_FOREST_GROUND {
+                frame.palette[0] = self.base_lawn;
+            }
+            return true;
+        }
+        if self.cliff_face(b, g, x, y) {
+            cliff_face(
+                frame,
+                x + self.chart[0],
+                y + self.chart[1],
+                g,
+                self.snow,
+                self.light,
+                self.region,
+            );
+            return true;
+        }
+        let k = self.kind(b, g, x, y);
+        if self.region == Region::Park {
+            return false;
+        }
+        if frame.priority_from_row.is_some()
+            || (k == Kind::Lawn && self.role(b, x, y) == Role::Grass)
+        {
+            return false;
+        }
+        match k {
+            Kind::CliffTop => {
+                cliff_top(
+                    frame,
+                    x + self.chart[0],
+                    y + self.chart[1],
+                    self.snow,
+                    self.light,
+                    self.region,
+                );
+                true
+            }
+            Kind::Stubble | Kind::Soil if self.region == Region::Farm => {
+                self.farm(frame, x, y, k);
+                true
+            }
+            Kind::Lawn | Kind::Trail => {
+                self.ground(frame, x, y, k);
+                true
+            }
+            _ => false,
+        }
+    }
+    fn ground(&self, t: &mut BattleTransitionTile, x: i32, y: i32, k: Kind) {
+        let adjoining = [
+            self.kind_at(x, y - 1),
+            self.kind_at(x + 1, y),
+            self.kind_at(x, y + 1),
+            self.kind_at(x - 1, y),
+        ];
+        let path = k == Kind::Trail;
+        let grass = self.base_lawn;
+        let road = self.base_path;
+        // The route's meadow and road share the same two low-contrast
+        // detail inks. Never draw a fake new encounter grass patch.
+        let lawn_detail = tint(
+            grass,
+            if self.snow {
+                self.light.illuminate([[155, 188, 204]; 4])[0]
+            } else {
+                self.light.illuminate([[80, 140, 83]; 4])[0]
+            },
+            3,
+        );
+        let dust_detail = tint(
+            road,
+            if self.snow {
+                self.light.illuminate([[154, 178, 197]; 4])[0]
+            } else {
+                self.light.illuminate([[194, 164, 119]; 4])[0]
+            },
+            3,
+        );
+        t.palette = [grass, lawn_detail, road, dust_detail];
+        for (i, p) in t.indices.iter_mut().enumerate() {
+            let u = (i % 8) as i32;
+            let v = (i / 8) as i32;
+            let wx = (x + self.chart[0]) * 8 + u;
+            let wy = (y + self.chart[1]) * 8 + v;
+            let distances = [v, 7 - u, 7 - v, u];
+            let edge = adjoining
+                .iter()
+                .zip(distances)
+                .enumerate()
+                .filter_map(|(side, (kind, d))| {
+                    let other = if path {
+                        matches!(kind, Kind::Lawn | Kind::Grass | Kind::Stubble)
+                    } else {
+                        *kind == Kind::Trail
+                    };
+                    let along = if side % 2 == 0 { wx } else { wy };
+                    other.then_some((d, along, side))
+                })
+                .min_by_key(|a| a.0);
+            let mut is_path = path;
+            if let Some((d, along, side)) = edge {
+                // A curved verge varies continuously across neighbouring
+                // glyphs. The path never changes by a full movement tile.
+                let n: i32 = [0, 1, 2, 3, 3, 2, 1, 0, 0, 1, 2, 2]
+                    [(along.div_euclid(2) + side as i32 * 3).rem_euclid(12) as usize];
+                if d < if path { n } else { n.saturating_sub(2) } {
+                    is_path = !path
+                }
+            }
+            let noise = landscape::variation(wx.div_euclid(2), wy.div_euclid(2));
+            // Quiet texture in little groups, not a 32px tiled confetti field.
+            let fleck = if self.snow {
+                noise % 29 == 0 && (wx + wy) % 2 == 0
+            } else {
+                noise % 19 == 0 && (wx + 2 * wy).rem_euclid(3) != 0
+            };
+            *p = if is_path {
+                if fleck { 3 } else { 2 }
+            } else if fleck {
+                1
+            } else {
+                0
+            };
+        }
+    }
+    fn farm(&self, t: &mut BattleTransitionTile, x: i32, y: i32, k: Kind) {
+        let soil = k == Kind::Soil;
+        let adjacent = [
+            self.kind_at(x, y - 1),
+            self.kind_at(x + 1, y),
+            self.kind_at(x, y + 1),
+            self.kind_at(x - 1, y),
+        ];
+        let palette = if self.snow {
+            if soil {
+                [
+                    [225, 237, 244],
+                    [207, 223, 234],
+                    [183, 203, 215],
+                    [162, 178, 187],
+                ]
+            } else {
+                [
+                    [235, 244, 249],
+                    [220, 232, 240],
+                    [187, 197, 193],
+                    [166, 178, 177],
+                ]
+            }
+        } else if soil {
+            [
+                [222, 172, 103],
+                [210, 153, 87],
+                [187, 128, 73],
+                [169, 108, 66],
+            ]
+        } else {
+            [
+                [242, 211, 145],
+                [230, 195, 123],
+                [218, 175, 100],
+                [198, 153, 83],
+            ]
+        };
+        t.palette = self.light.illuminate(palette);
+        for (i, p) in t.indices.iter_mut().enumerate() {
+            let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+            let wx = (x + self.chart[0]) * 8 + u;
+            let wy = (y + self.chart[1]) * 8 + v;
+            // Plough west fields east/west, east fields north/south. Runs
+            // are global and don't restart at each metatile.
+            let east = x >= 64;
+            let (across, along) = if east { (wx, wy) } else { (wy, wx) };
+            let row = (across + if east { 2 } else { 0 }).rem_euclid(10);
+            let end = adjacent.iter().zip([v, 7 - u, 7 - v, u]).any(|(kind, d)| {
+                !matches!(kind, Kind::Stubble | Kind::Soil | Kind::Grass) && d < 2
+            });
+            let fleck = landscape::variation(along.div_euclid(4), across.div_euclid(10)) % 7;
+            *p = if end {
+                0
+            } else if soil {
+                match row {
+                    0 => 2,
+                    1 if !self.snow => 3,
+                    1 | 2 => 1,
+                    8 if fleck == 1 => 1,
+                    _ => 0,
+                }
+            } else if row == 2 && along.rem_euclid(11) < 4 && fleck != 0 {
+                if self.snow { 2 } else { 3 }
+            } else if row <= 1 && along.rem_euclid(16) < 11 {
+                1
+            } else {
+                0
+            };
+        }
+    }
+}
+/// Coordinates of the original connected section chart in 8px drawings.
+/// Most numbered routes use 64x48 movement-cell sections. Confluence has
+/// a short western cap and variable widths, so its exact chart is explicit.
+fn section_family(name: &str) -> &str {
+    if name.starts_with("MnMississippiConfluence") {
+        "MnMississippiConfluence"
+    } else if name.starts_with("MnMississippiUpstreamWoods") {
+        "MnMississippiUpstreamWoods"
+    } else {
+        name.get(..5).unwrap_or(name)
+    }
+}
+fn chart_origin(name: &str) -> [i32; 2] {
+    let suffix = name.get(name.len().saturating_sub(6)..).unwrap_or_default();
+    let col = suffix
+        .get(1..3)
+        .and_then(|s| s.parse::<i32>().ok())
+        .unwrap_or(0);
+    let row = suffix
+        .get(4..6)
+        .and_then(|s| s.parse::<i32>().ok())
+        .unwrap_or(0);
+    if name.starts_with("MnMississippiConfluence") {
+        return [
+            (match col {
+                0 => 0,
+                1 => 12,
+                2 => 76,
+                3 => 140,
+                _ => 0,
+            }) * 2,
+            if col == 0 { 16 } else { 0 },
+        ];
+    }
+    [col * 128, row * 96]
+}
+fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
+    let legacy = id == 5
+        && glyphs
+            == [
+                0x1e, 0x1f, 0x1e, 0x1f, 0x2e, 0x2f, 0x2e, 0x2f, 0x2e, 0x2f, 0x2e, 0x2f, 0x3e, 0x3f,
+                0x3e, 0x3f,
+            ];
+    legacy
+        || match bank {
+            "mn_outdoor_johto_stairs" => {
+                matches!(id, 0xa5 | 0xa6 | 0xb0..=0xb5)
+                    && glyphs.iter().all(|g| matches!(g,0x9d..=0x9f|0xc8..=0xcb))
+            }
+            "mn_outdoor_headwaters_stairs" | "mn_headwaters" | "mn_river_park" => {
+                glyphs.iter().all(|g| matches!(g, 0xf0..=0xfe))
+            }
+            "mn_winter_headwaters_stairs" => {
+                matches!(id,0x8e|0x8f|0x90|0x93..=0x95|0x9b..=0x9d|0xa0|0xa4|0xa6)
+            }
+            "mn_winter_headwaters" => matches!(id,0x86..=0x88|0x8a|0x8c..=0x8f|0x92|0x94|0x95),
+            "mn_headwaters_thaw" => {
+                matches!(id,0x8a|0xa1|0xba|0xbb|0xbf..=0xc1|0xc6|0xc8|0xcc|0xd0|0xd5|0xd6|0xd8|0xdb..=0xdd|0xe4)
+            }
+            _ => false,
+        }
+}
+fn cliff_palette(region: Region, snow: bool, face: bool) -> Palette {
+    if snow {
+        if face {
+            [
+                [205, 216, 219],
+                [163, 181, 193],
+                [116, 140, 158],
+                [68, 92, 114],
+            ]
+        } else {
+            [
+                [230, 240, 246],
+                [209, 223, 232],
+                [178, 197, 208],
+                [147, 168, 183],
+            ]
+        }
+    } else if matches!(region, Region::Driftless | Region::Valley) {
+        if face {
+            [
+                [228, 189, 129],
+                [196, 146, 91],
+                [151, 108, 72],
+                [90, 65, 59],
+            ]
+        } else {
+            [
+                [225, 180, 116],
+                [213, 161, 98],
+                [197, 145, 89],
+                [161, 116, 78],
+            ]
+        }
+    } else if face {
+        [
+            [212, 185, 139],
+            [176, 137, 91],
+            [131, 104, 78],
+            [84, 77, 72],
+        ]
+    } else {
+        [
+            [216, 180, 120],
+            [201, 162, 107],
+            [183, 143, 92],
+            [153, 119, 79],
+        ]
+    }
+}
+fn cliff_face(
+    t: &mut BattleTransitionTile,
+    x: i32,
+    y: i32,
+    g: u8,
+    snow: bool,
+    light: Light,
+    region: Region,
+) {
+    t.palette = light.illuminate(cliff_palette(region, snow, true));
+    let east = matches!(g, 0x3d | 0x4d);
+    for (i, p) in t.indices.iter_mut().enumerate() {
+        let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+        let px = x * 8 + u;
+        let py = y * 8 + v;
+        // Cross-bedded limestone: fault lines align in world-space and
+        // stagger between strata instead of repeating identical boulders.
+        let bend = [0, 0, 1, 1, 2, 2, 1, 0][px.div_euclid(7).rem_euclid(8) as usize];
+        let stratum = (py + bend).rem_euclid(7);
+        let crack = (px + (py.div_euclid(7) * 11)).rem_euclid(31);
+        let seam = crack <= 1 && stratum >= 2;
+        // Retain the existing masonry/rock silhouette rather than flattening
+        // its boulders into brickwork. Broken sediment lines shade midtones.
+        if *p == 3 {
+            continue;
+        }
+        let exposure = landscape::variation(px.div_euclid(13), py.div_euclid(7)) % 5;
+        *p = if (east && u >= 6) || (!east && g == 0x3b && u <= 1) {
+            3
+        } else if stratum == 0 && exposure < 2 || seam && *p == 2 {
+            2
+        } else if stratum == 1 && exposure < 3 {
+            0
+        } else {
+            *p
+        };
+    }
+}
+fn cliff_top(
+    t: &mut BattleTransitionTile,
+    x: i32,
+    y: i32,
+    snow: bool,
+    light: Light,
+    region: Region,
+) {
+    t.palette = light.illuminate(cliff_palette(region, snow, false));
+    for (i, p) in t.indices.iter_mut().enumerate() {
+        let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+        let px = x * 8 + u;
+        let py = y * 8 + v;
+        let swell = [0, 1, 2, 4, 5, 4, 2, 1][px.div_euclid(9).rem_euclid(8) as usize];
+        let band = (py + swell + px.div_euclid(13)).rem_euclid(39);
+        let exposure = landscape::variation(px.div_euclid(17), py.div_euclid(13)) % 7;
+        let chip = landscape::variation(px.div_euclid(3), py.div_euclid(2)) % 31;
+        *p = if band <= 1 && exposure < 3 && chip % 4 != 0 {
+            if snow { 1 } else { 2 }
+        } else if band < 4 && exposure < 4 || (chip == 1 && u % 3 == 1) {
+            1
+        } else if chip == 0 && v % 3 == 0 {
+            if snow { 2 } else { 3 }
+        } else {
+            0
+        };
+    }
+}
+/// Frozen lakes still read as real basins; texture stays inside the existing
+/// ice collision quantum, and fishing holes remain exactly as before.
+pub(super) fn ice_edge(
+    source: &ResolvedRenderSource<'_>,
+    [x, y]: [i32; 2],
+    frame: &mut BattleTransitionTile,
+) {
+    if !matches!(
+        Region::from_map(&source.map.map_name),
+        Some(Region::Park | Region::Lakes | Region::Boreal)
+    ) {
+        return;
+    }
+    let width = i32::from(source.map.attributes.width) * 2;
+    let height = i32::from(source.map.attributes.height) * 2;
+    let tx = x.div_euclid(2);
+    let ty = y.div_euclid(2);
+    let dry = |a: i32, b: i32| {
+        if a < 0 || b < 0 || a >= width || b >= height {
+            return false;
+        }
+        let id = (b / 2 * (width / 2) + a / 2) as usize;
+        source
+            .map
+            .blocks
+            .get(id)
+            .and_then(|b| tileset_collision_tokens(source.tileset, *b))
+            .and_then(|r| r.get((b.rem_euclid(2) * 2 + a.rem_euclid(2)) as usize))
+            .is_some_and(|r| role(r) != Role::Water)
+    };
+    // A static park wall may contain some water artwork, but only a true
+    // frozen water cell gets this shore fringe. Coping is drawn separately.
+    if dry(tx, ty) {
+        return;
+    }
+    let sides = [
+        dry(tx, ty - 1),
+        dry(tx + 1, ty),
+        dry(tx, ty + 1),
+        dry(tx - 1, ty),
+    ];
+    for (i, p) in frame.indices.iter_mut().enumerate() {
+        let u = x.rem_euclid(2) * 8 + (i % 8) as i32;
+        let v = y.rem_euclid(2) * 8 + (i / 8) as i32;
+        let px = x * 8 + (i % 8) as i32;
+        let py = y * 8 + (i / 8) as i32;
+        for (s, d) in [v, 15 - u, 15 - v, u].into_iter().enumerate() {
+            if sides[s] {
+                let along = if s % 2 == 0 { px } else { py };
+                let ridge = [1, 1, 2, 3, 3, 2, 1, 0][along.div_euclid(3).rem_euclid(8) as usize];
+                if d == ridge + 2 && along.rem_euclid(19) < 13 {
+                    *p = 2
+                } else if d <= ridge + 1 && along.rem_euclid(7) > 2 {
+                    *p = 1
+                }
+            }
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sectional_terrain_has_a_common_world_pixel_origin() {
+        assert_eq!(chart_origin("MnR08C01R01"), [128, 96]);
+        assert_eq!(chart_origin("MnMississippiConfluenceC00R00"), [0, 16]);
+        assert_eq!(chart_origin("MnMississippiConfluenceC02R00"), [152, 0]);
+        assert!(Region::from_map("MnR09C00R00").is_none());
+    }
+
+    #[test]
+    fn tree_filter_does_not_replace_embedded_landmarks() {
+        assert!(forest_recipe(
+            "mn_outdoor_headwaters_stairs",
+            7,
+            &[0xf1; 16]
+        ));
+        let mut decorated = [0xf1; 16];
+        decorated[5] = 0x19;
+        assert!(!forest_recipe(
+            "mn_outdoor_headwaters_stairs",
+            7,
+            &decorated
+        ));
+        assert!(!forest_recipe("johto", 7, &[0xf1; 16]));
+    }
+
+    #[test]
+    fn rock_outline_and_priority_survive_repainting() {
+        let mut tile = BattleTransitionTile {
+            indices: std::array::from_fn(|n| (n % 4) as u8),
+            palette: [[0; 3]; 4],
+            priority_from_row: Some(3),
+        };
+        cliff_face(&mut tile, 27, 20, 0x3d, true, Light::Day, Region::Bluffs);
+        for i in (3..64).step_by(4) {
+            assert_eq!(tile.indices[i], 3);
+        }
+        assert_eq!(tile.priority_from_row, Some(3));
+    }
+
+    #[test]
+    fn farm_bridge_keeps_its_native_paint_layer() {
+        let blocks = vec![1; 20 * 20];
+        let layout = vec![5; 32];
+        let art = Art {
+            region: Region::Farm,
+            bank: "mn_prairie_kanto",
+            blocks: &blocks,
+            layout: &layout,
+            width: 80,
+            height: 80,
+            light: Light::Day,
+            snow: false,
+            roles: vec![[Role::Floor; 4]; 2],
+            forests: vec![false; 2],
+            chart: [0, 0],
+            joins: [false; 4],
+            base_lawn: [1, 2, 3],
+            base_path: [4, 5, 6],
+        };
+        let mut tile = BattleTransitionTile {
+            indices: [1; 64],
+            palette: [[0; 3]; 4],
+            priority_from_row: None,
+        };
+        assert!(!art.draw([60, 48], 1, 5, false, &mut tile));
+        assert_eq!(tile.indices, [1; 64]);
+    }
+}
