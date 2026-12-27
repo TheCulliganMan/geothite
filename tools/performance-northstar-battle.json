@@ -1,0 +1,15 @@
+[
+  {
+    "name": "northstar-first-trainer-mesh-warmup",
+    "map": "MnR01C00R00",
+    "tile": [45, 26],
+    "fixture": "regional_trainer",
+    "prepare": [],
+    "steps": [
+      {"key":"wait","until":{"seconds":2},"timeout_seconds":15},
+      {"key":"a","until":{"battle":true,"battle_commands":true},"timeout_seconds":45},
+      {"key":"wait","until":{"battle":true,"seconds":3},"timeout_seconds":15}
+    ],
+    "seconds": 8
+  }
+]
