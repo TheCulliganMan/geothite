@@ -413,3 +413,55 @@ fn northstar_quality_creature_effective_dex_and_young_habitats() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK, POKEDEX_RENDER_DIR and NORTHSTAR_DEX_LEGACY_SAVE"]
+fn regional_dex_order_keeps_earned_save_identity() -> Result<()> {
+    use super::super::super::VisibleShellController;
+    let c = setup()?;
+    let runtime = c.shell.runtime.clone();
+    let root = c.shell.asset_root.clone();
+    let data = runtime.data();
+    let old_path = PathBuf::from(std::env::var("NORTHSTAR_DEX_LEGACY_SAVE")?);
+    let bytes = fs::read(&old_path)?;
+    let raw = crystal_core::save::read_save_game_bytes_for_modpack(
+        &bytes, "prior earned checkpoint", runtime.modpack(), &runtime.pack_identity().content_hash
+    )?;
+    let before = raw.state();
+    assert!(!before.pokedex.caught_species.is_empty(), "earned Dex ownership required");
+    let owned = before.pokedex.caught_species.clone();
+    let party = |state: &crystal_core::state::GameState| {
+        state.storage.party.pokemon.iter().flatten().map(|p| (
+            p.species.id.clone(), p.species.int_id, p.nickname.clone(), p.level, p.moves.clone()
+        )).collect::<Vec<_>>()
+    };
+    let before_party = party(before);
+    assert!(!before_party.is_empty(), "earned party required");
+    let out = PathBuf::from(std::env::var("POKEDEX_RENDER_DIR")?);
+    fs::create_dir_all(&out)?;
+    let disposable = out.join("regional-order-disposable.crystalsave");
+    fs::write(&disposable, &bytes)?;
+    let mut continued = VisibleShellController::load_save(root, runtime.clone(), disposable, None)?;
+    let state = continued.shell.shell.session().state();
+    assert_eq!(party(state), before_party, "all earned party identities and moves preserved");
+    assert_eq!(state.pokedex.caught_species, owned, "caught species names are stable");
+    assert_eq!(state.pokedex.seen_species, before.pokedex.seen_species);
+    let effective = data.minnesota_dex_numbers();
+    let canonical = data.authored_regional_dex_numbers()?;
+    assert_eq!(effective.iter().map(|(s,n)| (s.to_string(),*n)).collect::<BTreeMap<_,_>>(), canonical);
+    assert_eq!(effective.len(), 225);
+    for (id, number) in [("NIBBIN",10),("PODLET",13),("MIDGEBIT",26),
+        ("HUSHBAT",33),("TACTUNNEL",36),("CLINKLAW",37),("SNUGSLUG",41),
+        ("KNOTLET",72),("HISSIP",86),("VELVAWN",89),("BURROWBILL",93),
+        ("BIRCHIT",7),("WRIGGLET",218),("VERGLOOM",225)] {
+        assert_eq!(effective[id], number, "{id}");
+    }
+    mark_runtime_snapshot_dirty(&mut continued.shell);
+    let snapshot = continued.shell.shell.presentation_snapshot()?;
+    for record in snapshot.pokemon.iter().filter(|r| r.minnesota_dex_number.is_some()) {
+        assert_eq!(record.minnesota_dex_number, canonical.get(&record.species_id).copied());
+    }
+    assert_eq!(fs::read(&old_path)?, bytes, "source save unchanged");
+    eprintln!("225 native/web regional numbers; {} caught records and {} party identities preserved", owned.len(), before_party.len());
+    Ok(())
+}

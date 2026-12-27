@@ -34,6 +34,22 @@ class PokedexOrderTests(unittest.TestCase):
         self.assertEqual(len(self.active_order), 225)
         audit_published_order(self.catalog, self.active_order)
 
+    def test_early_encounter_families_are_not_late_dex_additions(self):
+        # Actual opening grass/cave families must precede Rochester fossils;
+        # the farm staples must be contiguous with R2 progression.
+        lookup = {m["name"]: self.active_order.index(m["id"]) + 1
+                  for f in self.roster["families"] for m in f["members"]
+                  if m["id"] in self.active_order}
+        for name in ("Podlet", "Pinit", "Tesslarv", "Dewdant", "Midgebit",
+                     "Driptip", "Hushbat", "Tactunnel", "Clinklaw", "Snugslug"):
+            self.assertLess(lookup[name], lookup["Trilume"], name)
+        for name in ("Oatlet", "Knotlet", "Sodcalf", "Pipboom", "Pendulop", "Settkit"):
+            self.assertLess(lookup[name], lookup["Tapduck"], name)
+        for name in ("Velvawn", "Hissip", "Burrowbill"):
+            self.assertLess(lookup[name], lookup["Jotlet"], name)
+        self.assertLess(lookup["Pucklet"], lookup["Agatot"])
+        self.assertGreater(lookup["Kensigard"], lookup["Trailpup"])
+
     def test_dense_source_numbers_cannot_disagree_with_sections(self):
         species = self.order["species"]
         legendary = next(entry for entry in species if entry["id"] == "MN_095")
@@ -50,7 +66,7 @@ class PokedexOrderTests(unittest.TestCase):
         legendary = next(section for section in sections if section["id"] == "legendary")
         sections.remove(legendary)
         replacement = next(i for i, section in enumerate(sections)
-                           if section["id"] == "new_regional_families")
+                           if section["id"] == "first_routes")
         sections.insert(replacement, legendary)
         with self.assertRaisesRegex(AssertionError, "families must stay in order"):
             regional_order(self.roster, self.order)

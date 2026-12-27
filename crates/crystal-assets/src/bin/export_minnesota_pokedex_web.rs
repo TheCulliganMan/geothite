@@ -430,6 +430,20 @@ fn main() -> Result<()> {
         "curation removed the complete roster"
     );
     let pack = crystal_assets::read_verified_compiled_game_pack(Path::new(&args[0]))?;
+    // Confirm the publisher's family sequence against the exact same
+    // display-only materializer as the native runtime, not stale pack markers.
+    let runtime_numbers = pack.data().authored_regional_dex_numbers()?;
+    ensure!(runtime_numbers.len() == active_species_count, "native and web roster counts differ");
+    for family in families.iter().filter(|f| !retired.contains(string(&f["id"]))) {
+        for member in array(&family["members"]) {
+            let native_id = string(&member["name"]).to_ascii_uppercase();
+            ensure!(
+                runtime_numbers.get(native_id.as_str()).copied().map(u64::from)
+                    == member["regional_number"].as_u64(),
+                "native/web regional number differs for {native_id}"
+            );
+        }
+    }
     let moves = &pack.data().moves;
     let machines = machine_catalog::MachineCatalog::load(&pack.data().items, moves)?;
     let move_catalog = web_moves::load(root, moves)?;
