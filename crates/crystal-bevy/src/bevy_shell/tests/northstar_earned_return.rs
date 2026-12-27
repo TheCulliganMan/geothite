@@ -341,3 +341,117 @@ fn earned_return_native_fly_master_ball_caught_tier_and_continue() {
         "this local fixture never earns or supplies a Champion result"
     );
 }
+
+/// A single real badge battle (or a post-win legacy fixture), then native
+/// machine teaching, the outdoor party menu and a real save/Continue.
+#[test]
+#[ignore = "needs CRYSTAL_INTERIOR_PACK; local Wind Badge checkpoint only"]
+fn northstar_fly_wind_battle_teach_and_continue() -> anyhow::Result<()> {
+    use crate::bevy_shell::tests::{
+        interior_life::{fixture, talk},
+        rochester_earned::try_battle,
+        winona::finish,
+    };
+    use crate::bevy_shell::{RuntimeBadgeRegion, mark_runtime_snapshot_dirty};
+    let (root, r, _) = crate::bevy_shell::tests::interior_life::load();
+    let hm = &r.data().items["HM_FLY"];
+    let mut c = fixture(&root, &r, "MnStCloudGym", (4, 3));
+    for i in 0..4 {
+        c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
+    }
+    {
+        let state = c.shell.shell.session_mut().state_mut();
+        assert!(state.storage.party.add_pokemon(r.data().create_pokemon(
+            "LOOBIT",
+            85,
+            Default::default()
+        )?));
+        state.sync_party_from_storage();
+        for flag in [
+            "EVENT_MN_DEEP_BORE_MANIFEST_READ",
+            "EVENT_MN_REED_WORKER_RELEASED",
+            "EVENT_MN_GYM_5_TRAINER_1_DEFEATED",
+            "EVENT_MN_GYM_5_TRAINER_2_DEFEATED",
+            "EVENT_MN_STARTER_RECEIVED",
+            "EVENT_MN_WINONA_BALLS_RECEIVED",
+            "EVENT_MN_TAMARACK_EGG_RECEIVED",
+            "EVENT_MN_HOME_INTRO",
+            "EVENT_MN_TAMARACK_INTRO",
+            "EVENT_MN_REED_FIRST_MET",
+            "EVENT_MN_REED_WINONA_DEFEATED",
+        ] {
+            state.flags.set_event_flag(flag, true)?;
+        }
+        state
+            .flags
+            .set_engine_flag("ENGINE_FLYPOINT_MN_WINONA", true)?;
+        for item in r.data().items.values().filter(|item| item.pocket == "ITEM") {
+            let _ = state.bag.add_item(item, 1);
+        }
+        assert_eq!(state.bag.items.len(), 20, "full ordinary pocket");
+        assert_eq!(state.bag.quantity(hm), 0);
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    super::interact(&mut c, &r, (4, 2));
+    assert!(
+        try_battle(&mut c, &r, "MN_GYM_5", "EVENT_MN_GYM_5_DEFEATED"),
+        "one actual Wind Badge battle"
+    );
+    finish(&mut c);
+    assert_eq!(
+        c.shell.shell.session().state().bag.quantity(hm),
+        1,
+        "mandatory receipt even with the full ordinary pocket"
+    );
+    assert!(c.shell.shell.session().state().badges.johto[4]);
+    let _ = talk(&mut c, (4, 2));
+    assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
+    let (door, _) = city_port(&r, "MnStCloud", "MnStCloudGym");
+    super::northstar_earned_gyms::leave(&mut c, &r, 5, "MnStCloud", door);
+    finish(&mut c);
+    fly_to(&mut c, &r, "ENGINE_FLYPOINT_MN_WINONA", "MnWinona");
+    finish(&mut c);
+    continue_in_place(&mut c, &root, &r, "fly-wind-local-checkpoint");
+    assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
+    assert!(
+        c.snapshot()?.party.slots[0]
+            .pokemon
+            .moves
+            .iter()
+            .any(|m| m.name == "FLY")
+    );
+    Ok(())
+}
+
+/// A user-supplied, untouched 2603 post-Saven checkpoint must recover the
+/// omitted machine through ordinary map entry, not by mutating save contents.
+#[test]
+#[ignore = "needs CRYSTAL_INTERIOR_PACK and CRYSTAL_FLY_LEGACY_SAVE"]
+fn northstar_fly_legacy_checkpoint_arrival() -> anyhow::Result<()> {
+    let (root, r, _) = crate::bevy_shell::tests::interior_life::load();
+    let path = std::path::PathBuf::from(
+        std::env::var_os("CRYSTAL_FLY_LEGACY_SAVE")
+            .expect("actual pre-update post-Saven checkpoint"),
+    );
+    let mut c = VisibleShellController::load_save(root.clone(), r.clone(), path, None)?;
+    let hm = &r.data().items["HM_FLY"];
+    assert!(c.shell.shell.session().state().badges.johto[4]);
+    assert_eq!(
+        c.shell.shell.session().state().bag.quantity(hm),
+        0,
+        "actual missed optional HM"
+    );
+    let (door, _) = city_port(&r, "MnStCloud", "MnStCloudGym");
+    let at = c.snapshot()?.overworld.map_name;
+    if at == "MnStCloudGym" {
+        super::northstar_earned_gyms::leave(&mut c, &r, 5, "MnStCloud", door);
+        crate::bevy_shell::tests::winona::finish(&mut c);
+    }
+    if c.shell.shell.session().state().bag.quantity(hm) == 0 {
+        super::northstar_campaign_wind::care(&mut c, &r);
+        crate::bevy_shell::tests::winona::finish(&mut c);
+    }
+    assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
+    continue_in_place(&mut c, &root, &r, "fly-legacy-save-recovered");
+    Ok(())
+}
