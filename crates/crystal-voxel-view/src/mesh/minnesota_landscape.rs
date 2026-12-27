@@ -27,6 +27,56 @@ pub(super) struct Palette {
     landscape: Landscape,
     paving: Paving,
     snow: SnowLine,
+    south: Option<SouthStreet>,
+}
+
+/// Public courtyards match the new 2D areas and stay clipped to genuine
+/// level Path/Paver faces. The map-local 32px block addresses remain stable
+/// traversing a neighboring camera halo; no painted prop alters collision.
+#[derive(Clone, Copy)]
+enum SouthStreet {
+    Winona,
+    Rochester,
+    Mankato,
+    Minneapolis,
+    StPaul,
+    StCloud,
+    Fair,
+}
+impl SouthStreet {
+    fn for_map(map: &str) -> Option<Self> {
+        Some(match map {
+            "MnWinona" => Self::Winona,
+            "MnRochester" => Self::Rochester,
+            "MnMankato" => Self::Mankato,
+            "MnMinneapolis" => Self::Minneapolis,
+            "MnStPaul" => Self::StPaul,
+            "MnStCloud" => Self::StCloud,
+            "MnStateFairgrounds" => Self::Fair,
+            _ => return None,
+        })
+    }
+    fn stone(self, [x, z]: [i32; 2]) -> Option<(Color, bool)> {
+        let [bx, bz] = [x.div_euclid(4), z.div_euclid(4)];
+        Some(match self {
+            Self::Winona if matches!((bx, bz), (10..=12, 4..=10)) => ([0.59, 0.35, 0.18], true),
+            Self::Rochester if matches!((bx, bz), (15..=18, 3..=5)) => ([0.66, 0.70, 0.69], false),
+            Self::Mankato if matches!((bx, bz), (18..=20, 3..=5)) => ([0.65, 0.48, 0.28], false),
+            Self::StCloud if matches!((bx, bz), (15..=18, 3..=5) | (17..=20, 12..=14)) => {
+                ([0.47, 0.43, 0.45], false)
+            }
+            Self::Minneapolis if matches!((bx, bz), (2..=13, 23..=26) | (4..=9, 27..=28)) => {
+                ([0.46, 0.59, 0.60], false)
+            }
+            Self::StPaul if matches!((bx, bz), (32..=37, 20..=21) | (33..=36, 22)) => {
+                ([0.71, 0.53, 0.37], false)
+            }
+            Self::Fair if matches!((bx, bz), (24, 17..=19) | (24, 30..=31) | (23, 32)) => {
+                ([0.67, 0.31, 0.20], true)
+            }
+            _ => return None,
+        })
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -299,6 +349,7 @@ impl Palette {
             landscape,
             paving,
             snow: SnowLine::for_map(map),
+            south: SouthStreet::for_map(map),
         })
     }
 
@@ -347,7 +398,13 @@ impl Palette {
         material: GroundMaterial,
         blend: &GroundBlend,
     ) -> bool {
-        if matches!(self.paving, Paving::Gravel)
+        let bounds = face_bounds(&positions);
+        let local = [
+            ((bounds[0] - g.origin_x) / g.tile_width).round() as i32 + origin[0],
+            ((bounds[2] - g.origin_z) / g.tile_height).round() as i32 + origin[1],
+        ];
+        let district = self.south.and_then(|street| street.stone(local));
+        if (matches!(self.paving, Paving::Gravel) && district.is_none())
             || !matches!(material, GroundMaterial::Path | GroundMaterial::Pavers)
             || positions.iter().any(|p| p[1].abs() > 0.001)
         {
@@ -371,7 +428,10 @@ impl Palette {
             bounds
         };
         let first = mesh.positions.len();
-        let brick = matches!(self.paving, Paving::Brick) && material == GroundMaterial::Pavers;
+        let brick = district.map_or(
+            matches!(self.paving, Paving::Brick) && material == GroundMaterial::Pavers,
+            |(_, fine)| fine,
+        );
         let source = if brick {
             GroundMaterial::Pavers
         } else {
@@ -389,7 +449,12 @@ impl Palette {
             Paving::Quay => [0.32, 0.395, 0.413],
             _ => [0.419, 0.389, 0.40],
         };
-        let tint = if material == GroundMaterial::Pavers {
+        let tint = if let Some((stone, _)) = district {
+            let snow = self
+                .snow
+                .cover([local[0] as f32 + 0.5, local[1] as f32 + 0.5]);
+            mix(stone, [0.61, 0.72, 0.81], snow * 0.72)
+        } else if material == GroundMaterial::Pavers {
             road
         } else {
             habitat.path
