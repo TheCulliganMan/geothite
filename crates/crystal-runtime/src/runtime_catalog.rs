@@ -235,6 +235,7 @@ impl CrystalRuntime {
             data.materialize_watershed_watch(&mut trainer_portraits)?;
             data.materialize_quality_optional_towns()?;
             data.materialize_quality_creature_progression()?;
+            data.materialize_dex_balance()?;
             data.materialize_local_habitat_variety()?;
             data.materialize_character_continuity()?;
             data.materialize_northstar_opening_quality()?;

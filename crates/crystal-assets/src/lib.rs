@@ -469,6 +469,7 @@ pub mod lakelight;
 pub mod lakecountry_lessons;
 mod northstar_species;
 mod quality_creature_progression;
+mod northstar_dex_balance;
 mod local_habitat_variety;
 mod northstar_trades;
 mod exploration_quality;

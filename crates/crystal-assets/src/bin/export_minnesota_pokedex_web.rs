@@ -460,6 +460,7 @@ fn main() -> Result<()> {
                     .with_context(|| format!("missing active species {runtime_name}"))?;
                 let mut revised = species.clone();
                 crystal_assets::GameDataSet::normalize_northstar_species_record(&mut revised);
+                crystal_assets::GameDataSet::normalize_dex_balance_record(&mut revised);
                 profile["base_stats"] = serde_json::to_value(revised.base_stats)?;
                 let first = if revised.type1 == "PSYCHIC_TYPE" { "PSYCHIC" } else { revised.type1.as_str() };
                 let second = if revised.type2 == "PSYCHIC_TYPE" { "PSYCHIC" } else { revised.type2.as_str() };
@@ -481,6 +482,7 @@ fn main() -> Result<()> {
                     crystal_assets::LearnsetEntry(row.0, crystal_assets::GameDataSet::northstar_species_lesson(&runtime_name, row.0, move_id).to_owned())
                 }).collect();
                 crystal_assets::GameDataSet::quality_creature_lessons(&runtime_name, &mut rows)?;
+                crystal_assets::GameDataSet::normalize_dex_balance_learnset(&runtime_name, &mut rows)?;
                 profile["level_moves"] = serde_json::to_value(rows)?;
             }
         }
