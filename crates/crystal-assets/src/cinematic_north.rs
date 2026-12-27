@@ -741,13 +741,46 @@ impl GameDataSet {
                 }
                 "MnBemidjiGym" => {
                     install_arrival = false;
-                    let old = "MnN2NorthOldMnBemidjiGymLeader";
-                    let mut rows = Vec::new();
-                    rows.extend(guard("EVENT_MN_GYM_7_DEFEATED", true, old));
-                    rows.extend(guard(PINE, true, old));
-                    rows.extend(guard(LAKE, false, old));
-                    rows.extend(guard(REPORT, true, old));
-                    rows.push(c("jumptext", &["MnN2NorthNeedSignature"]));
+                    // Keep the trainer battle on its original label so the
+                    // native trainer card and Guide team lookup stay intact.
+                    // The callable guard returns its actual flag result.
+                    let mut rows = m
+                        .scripts
+                        .get("MnBemidjiGymLeader")
+                        .and_then(Value::as_array)
+                        .context("Pine leader script")?
+                        .clone();
+                    let i = rows
+                        .iter()
+                        .position(|v| *v == c("checkflag", &[LAKE]))
+                        .context("Pine prior badge")?;
+                    ensure!(
+                        rows.get(i + 1).is_some_and(|v| v["command"] == "iffalse"),
+                        "Pine prior badge branch"
+                    );
+                    rows.splice(
+                        i + 2..i + 2,
+                        [
+                            c("scall", &["MnN2NorthLeaderProof"]),
+                            c("iffalse", &["MnN2NorthNeedSignatureNotice"]),
+                        ],
+                    );
+                    put(&mut m, "MnBemidjiGymLeader", rows);
+                    put(
+                        &mut m,
+                        "MnN2NorthLeaderProof",
+                        vec![
+                            c("checkflag", &[PINE]),
+                            c("iftrue", &[DONE]),
+                            c("checkevent", &[REPORT]),
+                            end(),
+                        ],
+                    );
+                    put(
+                        &mut m,
+                        "MnN2NorthNeedSignatureNotice",
+                        vec![c("jumptext", &["MnN2NorthNeedSignature"])],
+                    );
                     text(
                         &mut m,
                         "MnN2NorthNeedSignature",
@@ -756,7 +789,6 @@ impl GameDataSet {
                             "Go to Itasca by Route 14, then return to Mina in town.",
                         ],
                     );
-                    legacy(&mut m, "MnBemidjiGymLeader", rows)?;
                 }
                 "MnR09C01R00" => {
                     let a = "MnN2NorthRailKeeper";
