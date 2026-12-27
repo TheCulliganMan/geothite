@@ -561,6 +561,7 @@ pub(super) fn append(
     let (x, _, z, south) = grid.bounds(site.left + site.door + 1, bottom);
     let start = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
+    let snowy = crate::minnesota::snow_at(mesh.snow_ground, owner, door.map(|v| v as f32 + 0.5)) > 0.5;
     let mut h = Structure {
         surface: &mut mesh.solid,
         grid,
@@ -568,7 +569,6 @@ pub(super) fn append(
         south,
     };
     let (w, c) = (site.width as f32, site.door as f32 + 1.);
-    let snowy = crate::minnesota::snowy(owner);
     match kind {
         District::Mobility | District::Pulse => clinic(&mut h, w, c, kind, snowy, start),
         District::Seed => seed(&mut h, w, c, snowy, start),
