@@ -869,29 +869,10 @@ fn musketunge(m: &mut Model) {
     mantle(m, BODY, [0, 42, -9], [30, 27, 42], |p| {
         blue.lerp(violet, (0.12 + 0.68 * (-p.y).max(0.)).clamp(0., 1.))
     });
-    // The pressure chamber is a substantial armored cheek on each side.
-    // Three actual segmented ribs curve around the whole chamber, not horns.
-    for (s, _) in FINS {
-        m.surface(BODY, "pressure chamber", [36, 32], |row, a| {
-            let t = row as f32 / 32.;
-            let (f, u) = a.sin_cos();
-            let width = (PI * t).sin().max(0.).powf(0.54);
-            let rib = (3. * PI * t).sin().abs();
-            let r = width * (0.89 + 0.14 * rib);
-            let p = Vec3::new(
-                s as f32 * (27. + 15. * r * u),
-                48. + 24. * r * f,
-                -30. + 53. * t,
-            );
-            let bright = (1. - 4.5 * (t * 3. - (t * 3.).round()).abs()).max(0.);
-            (
-                p,
-                violet
-                    .lerp(blue, 0.25 + 0.34 * f.max(0.))
-                    .lerp(white, 0.58 * bright * f.max(0.)),
-            )
-        });
-    }
+    // Blender-authored, hand-shaped closed pressure plates and bracing
+    // fins. The imported cage is never retained as a separate render.
+    // Every point is part of the same native skin, palette and clip rig.
+    append_musketunge_carapace(m);
     // A broad sloped skull and broad hollow water-launching mouth.
     m.surface(HEAD, "sloped muzzle skull", [32, 24], |row, a| {
         let t = row as f32 / 24.;
@@ -941,27 +922,72 @@ fn musketunge(m: &mut Model) {
     for (s, joint) in FINS {
         m.brow([s * 18, 61, 53], LIGHT, [11, 3, 6], s * 24);
         m.hinge(joint, [s * 15, 30, 5]);
-        // Vast flattened bracing fins form the triangular recoil stance.
-        m.surface(joint, "recoil fin", [32, 24], |row, a| {
-            let t = row as f32 / 24.;
-            let (f, u) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.36);
-            let rib = (4.0 * PI * u).cos();
-            let p = Vec3::new(
-                s as f32 * (14. + 40. * t) + 10. * span * u,
-                28. - 24. * t + 5. * span * f,
-                9. + 12. * t + span * (22. * u + 3. * rib),
-            );
-            (
-                p,
-                blue.lerp(violet, 0.50 * (-f).max(0.) + 0.25 * (1. - rib))
-                    .lerp(white, 0.55 * u.abs().powi(8)),
-            )
-        });
     }
     m.tail_pivots([4, 49, -32], [22, 74, -59]);
     m.taper(RIGHT, DARK, [3, 47, -27], [22, 74, -59], 18, 7);
     fork(m, LIGHT, [22, 74, -59], 23, 23);
+}
+
+#[derive(serde::Deserialize)]
+struct Carapace {
+    schema: u8,
+    parts: Vec<CarapacePart>,
+}
+
+#[derive(serde::Deserialize)]
+struct CarapacePart {
+    name: String,
+    joint: String,
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    pigments: Vec<[f32; 3]>,
+    indices: Vec<u32>,
+}
+
+fn append_musketunge_carapace(m: &mut Model) {
+    let asset: Carapace = serde_json::from_str(include_str!(
+        "../../../models/northstar_species/musketunge-carapace.json"
+    ))
+    .expect("authored Musketunge surface");
+    assert_eq!(asset.schema, 1);
+    assert_eq!(asset.parts.len(), 10);
+    for part in asset.parts {
+        let joint = match part.joint.as_str() {
+            "body" => BODY,
+            "foot_left" => LEFT_FOOT,
+            "foot_right" => RIGHT_FOOT,
+            _ => panic!("unknown Musketunge skin attachment"),
+        };
+        let n = part.positions.len();
+        assert_eq!(part.normals.len(), n);
+        assert_eq!(part.pigments.len(), n);
+        assert_eq!(part.indices.len(), 6 * (n - 2), "closed sculpt");
+        assert!(part.indices.iter().all(|&i| (i as usize) < n));
+        assert!(part.positions.iter().flatten().all(|v| v.is_finite()));
+        let first = m.mesh.positions.len();
+        let start = m.mesh.indices.len();
+        m.mesh.positions.extend(part.positions);
+        m.mesh.normals.extend(
+            part.normals
+                .into_iter()
+                .map(|n| Vec3::from_array(n).normalize_or(Vec3::Y).to_array()),
+        );
+        m.mesh.colors.extend(part.pigments.into_iter().map(|w| {
+            let w = Vec3::from_array(w).clamp(Vec3::ZERO, Vec3::ONE);
+            (w / w.element_sum().max(1.)).extend(1.).to_array()
+        }));
+        m.mesh.uvs.extend(std::iter::repeat_n([0.; 2], n));
+        m.owners.extend(std::iter::repeat_n(joint, n));
+        m.mesh
+            .indices
+            .extend(part.indices.into_iter().map(|i| first as u32 + i));
+        m.parts.push(crate::species_rig::Anatomy {
+            name: format!("{joint}/{}-{}", part.name, m.parts.len()),
+            vertices: first..m.mesh.positions.len(),
+            indices: start..m.mesh.indices.len(),
+            material: 0,
+        });
+    }
 }
 
 #[cfg(test)]
@@ -978,6 +1004,7 @@ mod musketunge_shape_tests {
         assert!(sculpt(&mut m, "musketunge"));
         for (label, n) in [
             ("pressure chamber", 2),
+            ("segmented armor rib", 6),
             ("pressure mouth", 1),
             ("recoil fin", 2),
             ("tail fan", 1),
