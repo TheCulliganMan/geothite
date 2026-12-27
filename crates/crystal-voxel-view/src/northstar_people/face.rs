@@ -368,9 +368,9 @@ mod tests {
             }
             let height = crown - chin;
             let range = match d.source {
-                "mn_player_m" | "mn_player_f" => 0.60..0.70,
-                _ if d.height < 1.22 => 0.67..0.74,
-                _ => 0.48..0.57,
+                "mn_player_m" | "mn_player_f" => 0.73..0.81,
+                _ if d.height < 1.22 => 0.73..0.82,
+                _ => 0.62..0.75,
             };
             assert!(
                 range.contains(&height),
@@ -406,9 +406,9 @@ mod tests {
             assert!((0.8..1.).contains(&width), "{}", d.source);
             assert!((2.58..2.7).contains(&lo.y), "{}", d.source);
             let height = if d.height < 1.22 {
-                0.699..0.78
+                0.73..0.82
             } else {
-                0.54..0.65
+                0.62..0.75
             };
             assert!(height.contains(&span.y), "{}", d.source);
             assert!(

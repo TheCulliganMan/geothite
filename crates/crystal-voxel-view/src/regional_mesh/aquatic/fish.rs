@@ -31,7 +31,7 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "latchusk" => burbot(m, true),
         "pikeling" => pike(m, 1),
         "pikeman" => pike(m, 2),
-        "musketunge" => pike(m, 3),
+        "musketunge" => musketunge(m),
         _ => return false,
     }
     true
@@ -860,4 +860,149 @@ fn pike(m: &mut Model, stage: i32) {
         stage + 3,
     );
     fork(m, DARK, [38, 56, -63], 26, 28);
+}
+
+/// Squat, living pressure-chamber muskellunge, from the reviewed native
+/// front/rear sprite. Do not reuse the northern pike's long lance face.
+fn musketunge(m: &mut Model) {
+    let [blue, violet, white, ink] = [LIGHT, DARK, WHITE, INK].map(|c| m.pigment(c));
+    mantle(m, BODY, [0, 42, -9], [30, 27, 42], |p| {
+        blue.lerp(violet, (0.12 + 0.68 * (-p.y).max(0.)).clamp(0., 1.))
+    });
+    // The pressure chamber is a substantial armored cheek on each side.
+    // Three actual segmented ribs curve around the whole chamber, not horns.
+    for (s, _) in FINS {
+        m.surface(BODY, "pressure chamber", [36, 32], |row, a| {
+            let t = row as f32 / 32.;
+            let (f, u) = a.sin_cos();
+            let width = (PI * t).sin().max(0.).powf(0.54);
+            let rib = (3. * PI * t).sin().abs();
+            let r = width * (0.89 + 0.14 * rib);
+            let p = Vec3::new(
+                s as f32 * (27. + 15. * r * u),
+                48. + 24. * r * f,
+                -30. + 53. * t,
+            );
+            let bright = (1. - 4.5 * (t * 3. - (t * 3.).round()).abs()).max(0.);
+            (
+                p,
+                violet
+                    .lerp(blue, 0.25 + 0.34 * f.max(0.))
+                    .lerp(white, 0.58 * bright * f.max(0.)),
+            )
+        });
+    }
+    // A broad sloped skull and broad hollow water-launching mouth.
+    m.surface(HEAD, "sloped muzzle skull", [32, 24], |row, a| {
+        let t = row as f32 / 24.;
+        let (f, u) = a.sin_cos();
+        let span = (PI * t).sin().max(0.).powf(0.47);
+        let p = Vec3::new(
+            24. * span * u,
+            48. + 15. * (1. - t) + span * (14. * f - 5. * t),
+            3. + 65. * t,
+        );
+        let stripe = (1. - 6. * (u.abs() - 0.34).abs()).max(0.) * f.max(0.);
+        (
+            p,
+            blue.lerp(violet, 0.48 * (-f).max(0.))
+                .lerp(white, stripe * 0.48),
+        )
+    });
+    // The quadrilateral opening is a genuine recessed throat with thick
+    // organic lips, not nostrils in an opaque cuboid.
+    let rings = [
+        (36., 0., 0.),
+        (46., 14., 9.),
+        (59., 23., 14.),
+        (68., 24., 15.),
+        (72., 21., 12.),
+        (71., 16., 8.),
+        (59., 13., 7.),
+        (48., 0., 0.),
+    ];
+    m.surface(HEAD, "pressure mouth", [40, 7], |row, a| {
+        let (z, w, h) = rings[row as usize];
+        let (f, u) = a.sin_cos();
+        let square = |v: f32| v.signum() * v.abs().powf(0.40);
+        let p = Vec3::new(w * square(u), 40. + h * square(f), z);
+        let color = match row {
+            0..=2 => blue,
+            3..=4 => white,
+            5 => violet,
+            _ => ink,
+        };
+        (p, color)
+    });
+    let lip = m.jaw([0, 34, 47]);
+    m.tilt(lip, LIGHT, [0, 25, 62], [20, 5, 15], [0, 0, 0]);
+    // Compact fierce near-side eyes frame the slopes under the armored cheeks.
+    eyes(m, [53, 48], 19, 8);
+    for (s, joint) in FINS {
+        m.brow([s * 18, 61, 53], LIGHT, [11, 3, 6], s * 24);
+        m.hinge(joint, [s * 15, 30, 5]);
+        // Vast flattened bracing fins form the triangular recoil stance.
+        m.surface(joint, "recoil fin", [32, 24], |row, a| {
+            let t = row as f32 / 24.;
+            let (f, u) = a.sin_cos();
+            let span = (PI * t).sin().max(0.).powf(0.36);
+            let rib = (4.0 * PI * u).cos();
+            let p = Vec3::new(
+                s as f32 * (14. + 40. * t) + 10. * span * u,
+                28. - 24. * t + 5. * span * f,
+                9. + 12. * t + span * (22. * u + 3. * rib),
+            );
+            (
+                p,
+                blue.lerp(violet, 0.50 * (-f).max(0.) + 0.25 * (1. - rib))
+                    .lerp(white, 0.55 * u.abs().powi(8)),
+            )
+        });
+    }
+    m.tail_pivots([4, 49, -32], [22, 74, -59]);
+    m.taper(RIGHT, DARK, [3, 47, -27], [22, 74, -59], 18, 7);
+    fork(m, LIGHT, [22, 74, -59], 23, 23);
+}
+
+#[cfg(test)]
+mod musketunge_shape_tests {
+    use super::*;
+    use crate::regional_mesh::Gaze;
+
+    #[test]
+    fn musketunge_has_two_ribbed_pressure_chambers_open_muzzle_and_recoil_fins() {
+        let mut m = Model::new(
+            [[255; 3], [74, 181, 255], [74, 57, 165], [0; 3]],
+            Gaze::for_species("musketunge"),
+        );
+        assert!(sculpt(&mut m, "musketunge"));
+        for (label, n) in [
+            ("pressure chamber", 2),
+            ("pressure mouth", 1),
+            ("recoil fin", 2),
+            ("tail fan", 1),
+        ] {
+            assert_eq!(
+                m.parts
+                    .iter()
+                    .filter(|p| p.name.contains(&format!("/{label}-")))
+                    .count(),
+                n
+            );
+        }
+        let mouth = m
+            .parts
+            .iter()
+            .find(|p| p.name.contains("/pressure mouth-"))
+            .unwrap();
+        let depth = m.mesh.positions[mouth.vertices.clone()]
+            .iter()
+            .map(|p| p[2])
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), z| {
+                (lo.min(z), hi.max(z))
+            });
+        assert!(depth.1 - depth.0 > 30.);
+        m.finish();
+        assert!(m.mesh.positions.iter().flatten().all(|v| v.is_finite()));
+    }
 }
