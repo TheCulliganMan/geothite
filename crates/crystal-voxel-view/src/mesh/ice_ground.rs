@@ -76,6 +76,105 @@ pub(super) fn append_lake(
     );
 }
 
+// A lake edge is not a perfectly straight blue rectangle in winter. Use only
+// known dry neighbours, never the streaming boundary or a fishing hole. The
+// frost reaches inward less than one visual cell; collision, ice support and
+// the authored fishing square are identical. Only edge faces subdivide.
+fn lake_shore_distance(p: Vec3, g: &GridGeometry, cells: &[&VisualTile]) -> f32 {
+    let q = Vec2::new(
+        (p.x - g.origin_x) / g.tile_width,
+        (p.z - g.origin_z) / g.tile_height,
+    );
+    let mut nearest = f32::INFINITY;
+    for z in q.y.floor() as i32 - 1..=q.y.floor() as i32 + 1 {
+        for x in q.x.floor() as i32 - 1..=q.x.floor() as i32 + 1 {
+            if x < 0 || z < 0 || x >= g.width as i32 || z >= g.height as i32 {
+                continue;
+            }
+            let Some(t) = cells.get(z as usize * g.width + x as usize) else {
+                continue;
+            };
+            if matches!(
+                t.source.tileset_id.as_ref(),
+                "mn_live_ice" | "mn_live_ice_hole"
+            ) || !matches!(
+                new_bark::ground_material(&t.source),
+                Some(
+                    new_bark::GroundMaterial::Lawn
+                        | new_bark::GroundMaterial::Path
+                        | new_bark::GroundMaterial::Shore
+                        | new_bark::GroundMaterial::Pavers
+                        | new_bark::GroundMaterial::Stone
+                        | new_bark::GroundMaterial::Bank
+                )
+            ) {
+                continue;
+            }
+            let lo = Vec2::new(x as f32, z as f32);
+            nearest = nearest.min((q - q.clamp(lo, lo + Vec2::ONE)).length());
+        }
+    }
+    nearest
+}
+fn lake_shore_pigment(
+    q: Vec3,
+    g: &GridGeometry,
+    origin: [i32; 2],
+    cells: &[&VisualTile],
+) -> [f32; 4] {
+    let x = (q.x - g.origin_x) / g.tile_width + origin[0] as f32;
+    let z = (q.z - g.origin_z) / g.tile_height + origin[1] as f32;
+    let grain = new_bark::meadow_noise(x * 2.4 + 12., z * 2.4 - 17.);
+    let width = 0.34 + grain * 0.18;
+    let t = (1. - lake_shore_distance(q, g, cells) / width).clamp(0., 1.);
+    let frost = t * t * (3. - 2. * t) * (0.82 + grain * 0.13);
+    let base = Vec3::from_array(lake_pigment(q, g, origin)[..3].try_into().unwrap());
+    base.lerp(
+        Vec3::new(0.60, 0.72, 0.78) + Vec3::splat(grain * 0.08),
+        frost,
+    )
+    .extend(1.)
+    .to_array()
+}
+pub(super) fn append_lake_shore(
+    out: &mut SurfaceMeshData,
+    points: [[f32; 3]; 4],
+    g: &GridGeometry,
+    origin: [i32; 2],
+    cells: &[&VisualTile],
+) {
+    let p = points.map(Vec3::from_array);
+    if !p.iter().any(|&q| lake_shore_distance(q, g, cells) < 0.55) {
+        append_lake(out, points, g, origin);
+        return;
+    }
+    let point = |u: usize, v: usize| {
+        p[0].lerp(p[3], u as f32 / 4.)
+            .lerp(p[1].lerp(p[2], u as f32 / 4.), v as f32 / 4.)
+    };
+    for v in 0..4 {
+        for u in 0..4 {
+            let quad = [
+                point(u, v),
+                point(u, v + 1),
+                point(u + 1, v + 1),
+                point(u + 1, v),
+            ];
+            append_quad_colors(
+                out,
+                quad.map(|q| q.to_array()),
+                [0., 1., 0.],
+                quad.map(|q| {
+                    let mut uv = ice_uv(q, g, origin);
+                    uv[1] += 300000.;
+                    uv
+                }),
+                quad.map(|q| lake_shore_pigment(q, g, origin, cells)),
+            );
+        }
+    }
+}
+
 /// A native fishing square is exactly 2x2 source subtiles. Each quarter
 /// models its own part of the bored circular opening and joins the other
 /// quarters without needing all four visible at the camera edge. Every
@@ -86,6 +185,16 @@ pub(super) fn append_lake_hole(
     g: &GridGeometry,
     origin: [i32; 2],
     quadrant: [u8; 2],
+) {
+    append_lake_hole_on_shore(out, points, g, origin, quadrant, &[]);
+}
+pub(super) fn append_lake_hole_on_shore(
+    out: &mut SurfaceMeshData,
+    points: [[f32; 3]; 4],
+    g: &GridGeometry,
+    origin: [i32; 2],
+    quadrant: [u8; 2],
+    cells: &[&VisualTile],
 ) {
     let x = points.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
     let z = points.iter().map(|p| p[2]).fold(f32::INFINITY, f32::min);
@@ -109,7 +218,7 @@ pub(super) fn append_lake_hole(
         if (v[1] - v[0]).cross(v[2] - v[0]).y < 0. {
             v.reverse();
         }
-        v.map(|p|p.to_array())
+        v.map(|p| p.to_array())
     };
     for i in 0..6 {
         let a = ray(i);
@@ -120,7 +229,19 @@ pub(super) fn append_lake_hole(
         ];
         // Actual sheet remains continuous outside snow chips.
         let rim = [at(a, 0.64, 0.), at(b, 0.64, 0.)];
-        append_lake(out, flat([outer[0], outer[1], rim[1], rim[0]]), g, origin);
+        let sheet = flat([outer[0], outer[1], rim[1], rim[0]]);
+        let q = sheet.map(Vec3::from_array);
+        append_quad_colors(
+            out,
+            sheet,
+            [0., 1., 0.],
+            q.map(|p| {
+                let mut uv = ice_uv(p, g, origin);
+                uv[1] += 300000.;
+                uv
+            }),
+            q.map(|p| lake_shore_pigment(p, g, origin, cells)),
+        );
         let crest = [at(a, 0.53, 0.078), at(b, 0.53, 0.078)];
         let inner = [at(a, 0.43, 0.018), at(b, 0.43, 0.018)];
         for (p, color) in [
@@ -507,6 +628,72 @@ mod tests {
 #[cfg(test)]
 mod lake_tests {
     use super::*;
+    #[test]
+    fn lake_frost_only_follows_known_dry_edge_and_keeps_exact_plane() {
+        let g = GridGeometry {
+            width: 3,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let make = |column, tileset: &str, glyph| VisualTile {
+            column,
+            row: 0,
+            animation_frames: None,
+            priority: false,
+            texture: Default::default(),
+            source: VisualTileSource {
+                tileset_id: tileset.into(),
+                metatile_id: 1,
+                subtile_column: 0,
+                subtile_row: 0,
+                tile_index: glyph,
+            },
+        };
+        let tiles = [
+            make(0, "johto", 5),
+            make(1, "mn_live_ice", 0x14),
+            make(2, "mn_live_ice_hole", 0x14),
+        ];
+        let cells = tiles.iter().collect::<Vec<_>>();
+        let dry_edge = Vec3::new(8., 0., 4.);
+        let far = Vec3::new(16., 0., 4.);
+        assert_eq!(lake_shore_distance(dry_edge, &g, &cells), 0.);
+        assert!(lake_shore_distance(far, &g, &cells) >= 1.);
+        assert!(
+            lake_shore_pigment(dry_edge, &g, [0, 0], &cells)[0]
+                > lake_pigment(dry_edge, &g, [0, 0])[0] + 0.2
+        );
+        assert_eq!(
+            lake_shore_pigment(far, &g, [0, 0], &cells),
+            lake_pigment(far, &g, [0, 0])
+        );
+        let mut mesh = SurfaceMeshData::default();
+        append_lake_shore(
+            &mut mesh,
+            [[8., 0., 0.], [8., 0., 8.], [16., 0., 8.], [16., 0., 0.]],
+            &g,
+            [0, 0],
+            &cells,
+        );
+        assert_eq!(mesh.indices.len(), 16 * 6);
+        assert!(
+            mesh.positions
+                .iter()
+                .all(|p| p[1] == 0. && (8. ..=16.).contains(&p[0]))
+        );
+        let mut unknown = SurfaceMeshData::default();
+        append_lake_shore(
+            &mut unknown,
+            [[16., 0., 0.], [16., 0., 8.], [24., 0., 8.], [24., 0., 0.]],
+            &g,
+            [0, 0],
+            &cells,
+        );
+        assert_eq!(unknown.indices.len(), 6);
+    }
     #[test]
     fn native_fishing_quarters_fit_the_two_by_two_marker_and_share_corner() {
         let g = GridGeometry {

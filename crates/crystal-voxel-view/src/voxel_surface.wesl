@@ -596,7 +596,8 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
         let lap = lip + (breakup - 0.5) * 0.19 - swell * lip * 0.59;
         let feather = clamp(pixel * 1.3, 0.065, 0.24);
         let lace = 1.0 - smoothstep(0.025, feather + 0.065, abs(distance - lap));
-        let wash = lace * smoothstep(0.22, 0.62, breakup + ripple * 0.22)
+        let windbreak = town_grain(p * 1.91 + vec2<f32>(sin(phase), cos(phase))*0.17);
+        let wash = lace * smoothstep(0.40, 0.82, breakup*0.53 + windbreak*0.47 + ripple * 0.12)
             * (1.0 - rock_contact * 0.79);
         color = shelf.rgb * mix(0.49, 1.0, smoothstep(0.0, lip, distance));
         // Trace the reflected view toward the nearby bank. The two distance
@@ -613,7 +614,7 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
             color = mix(color, reflected_bank * crest,
                 cover * clamp(0.46 + ripple * 0.35 + fresnel * 0.47, 0.0, 0.78));
         }
-        color = mix(color, crest, wash * style.z * 1.20);
+        color = mix(color, crest, wash * style.z * 0.68);
         // Fine crossing ripples split the silver into short illuminated
         // facets. Filter them out well before the horizon to avoid shimmer.
         let flecks = smoothstep(0.42, 0.72, town_grain(p * vec2<f32>(4.6, 9.0)
@@ -650,9 +651,21 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
         // lattice of pale square islands beneath the unchanged rocks.
         let wash_width = mix(0.16, 0.06, rock_contact)
             + mix(0.10, 0.03, rock_contact) * sin(phase * 2.0 + breakup * 5.0);
-        let wash = (1.0 - smoothstep(wash_width, wash_width + mix(0.22, 0.10, rock_contact), distance))
-            * smoothstep(0.20, 0.64, breakup);
-        color = mix(color, crest, wash * style.z * 0.65 * mix(1.0, 0.45, rock_contact));
+        let lacing = town_grain(p*2.7 + vec2<f32>(long0.x,long1.x)*0.24);
+        let wash = (1.0 - smoothstep(wash_width*0.72, wash_width + mix(0.16, 0.08, rock_contact), distance))
+            * smoothstep(0.38, 0.81, breakup*0.57+lacing*0.43);
+        color = mix(color, crest, wash * style.z * 0.42 * mix(1.0, 0.45, rock_contact));
+        if style.w > 0.25 && distance < 1.4 {
+            // Reflection of the actual opaque edge reduces the painted white
+            // ribbon along quays and small ponds. No new screen capture or
+            // off-map geometry; unknown streamed edge stays unobstructed.
+            let ray=reflect(-view,normal);
+            let reach=clamp(0.52/max(ray.y,0.25),0.45,1.8);
+            let bank=shore_distances(map+ray.xz*reach);
+            let occlusion=(1.0-smoothstep(0.05,0.35+pixel,bank.x))
+                *(1.0-smoothstep(0.05,1.4,distance));
+            color*=1.0-occlusion*(0.22+fresnel*0.14);
+        }
     }
     // The incoming swell spreads against the fitted rock foot, then thins
     // around its shoulders. Use the contact gradient rather than a circular
@@ -1490,8 +1503,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 let split = min(q1,select(1.0,q2,gate>0.5));
                 let edge = 1.0-smoothstep(0.047,0.096+pix,split);
                 let core = 1.0-smoothstep(0.014,0.043+pix,split);
-                pigment = mix(pigment,vec3<f32>(0.095,0.23,0.31),edge*0.52);
-                pigment = mix(pigment,vec3<f32>(0.56,0.79,0.85),core*0.86);
+                let rim_frost=smoothstep(0.30,0.60,surface.material.base_color.r);
+                pigment = mix(pigment,vec3<f32>(0.095,0.23,0.31),edge*0.43*(1.0-rim_frost*0.84));
+                pigment = mix(pigment,vec3<f32>(0.56,0.79,0.85),core*0.72*(1.0-rim_frost*0.74));
 
             }
             surface.material.base_color = vec4<f32>(mix(pigment,
