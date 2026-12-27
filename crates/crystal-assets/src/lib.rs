@@ -471,6 +471,7 @@ mod northstar_species;
 mod quality_creature_progression;
 mod northstar_trades;
 mod exploration_quality;
+mod route_hidden_items_south;
 mod runtime_script_authoring;
 mod champion_second_act;
 mod watershed_watch;
