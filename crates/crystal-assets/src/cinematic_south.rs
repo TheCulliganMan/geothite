@@ -1121,11 +1121,24 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("checkevent", &[RESCUED]),
             c("iftrue", &["MnN2SouthMetroRescued"]),
             c("checkevent", &[JOINED]),
-            c("iftrue", &[DONE]),
+            c("iftrue", &["MnN2SouthJoHide"]),
             c("checkevent", &[LEFT]),
+            c("iftrue", &["MnN2SouthMetroJoLead"]),
+            // A save that earned Prairie before the convoy existed need not
+            // leave Minneapolis or pretend it fought the trailing grunt.
+            c("checkevent", &[ACTIVE]),
+            c("iftrue", &["MnN2SouthJoHide"]),
+            c("checkflag", &[PRAIRIE]),
             c("iffalse", &["MnN2SouthJoHide"]),
+            c("sjump", &["MnN2SouthMetroJoLead"]),
+        ],
+    );
+    put(
+        room,
+        "MnN2SouthMetroJoLead",
+        vec![
             c("checkevent", &[JO]),
-            c("iftrue", &[DONE]),
+            c("iftrue", &["MnN2SouthJoCheckHouse"]),
             c("sjump", &["MnN2SouthJoMeet"]),
         ],
     );

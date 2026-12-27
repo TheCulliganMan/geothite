@@ -5651,6 +5651,31 @@ fn restore_visible_loaded_runtime_state(
     runtime_shell.visible_map_name_sign = None;
     field_dialogue_resume::restore(runtime_shell)?;
     settle_visible_pending_fair_food(runtime_shell)?;
+    // An older campaign can already be in Minneapolis when the new public
+    // Jo lead is installed. Continue should play the actual map entry script
+    // without making that player leave town or granting fictional convoy
+    // progress. Never replace a resumed conversation, battle, or active VM.
+    let legacy_jo_arrival = {
+        let state = runtime_shell.shell.session().state();
+        snapshot.overworld.map_name == "MnMinneapolis"
+            && snapshot.phase == RuntimeShellPhase::Overworld
+            && snapshot.battle.is_none()
+            && !snapshot.ui.text_window_open
+            && snapshot.ui.text.is_none()
+            && snapshot.ui.menu.is_none()
+            && snapshot.ui.pending_yes_no.is_none()
+            && runtime_shell.active_script_cursor.is_none()
+            && runtime_shell.pending_scene_script.is_none()
+            && state.badges.johto[1]
+            && ["EVENT_MN_N2_R3_CONVOY_ACTIVE", "EVENT_MN_N2_CONVOY_LEFT", "EVENT_MN_N2_JO_MET",
+                "EVENT_MN_REED_JOINED_ICE", "EVENT_MN_ICE_CAPTIVE_RESCUED"]
+                .iter().all(|flag| state.flags.is_event_flag_set(flag).is_ok_and(|value| !value))
+    };
+    if legacy_jo_arrival {
+        arm_visible_current_scene_script(runtime_shell, "legacy_jo_continue")?;
+        take_visible_pending_scene_script(runtime_shell)?;
+        continue_visible_script_after_prompt(runtime_shell)?;
+    }
     // A save at Shift already contains the knockout rewards. Restore the
     // announced replacement before the first input can settle that faint.
     if snapshot
