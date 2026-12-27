@@ -601,7 +601,20 @@ fn gate_five_walkway_connects_the_three_real_midway_attractions() {
     let mut c = setup("MnStPaul", (28, 5), &[]);
     travel(&mut c, GameButton::Up, "MnStPaul", (28, 2));
     travel(&mut c, GameButton::Up, GROUNDS, (92, 69));
-    // Four local native steps to the directory side of the arrival lane.
+    // The first public square intentionally triggers the child's OATLET
+    // scene. It is an unavoidable offer, not a blocked walkway. Respect the
+    // native choice before continuing; declining must leave the rescue open.
+    travel(&mut c, GameButton::Up, GROUNDS, (92, 68));
+    page(&mut c, "MnN2OptionalFairOfferText");
+    choice(&mut c, false);
+    super::winona::finish(&mut c);
+    assert!(event(&c, "EVENT_MN_N2_FAIR_WELCOME"));
+    assert!(!event(&c, "EVENT_MN_N2_FAIR_CHASE"));
+    assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
+    super::winona::at(&mut c, GROUNDS, (92, 68));
+
+    // Continue actual movement to the directory after the scene releases
+    // input. Never seed the welcome flag or bypass the arrival trigger.
     interior_life::walk(&mut c, runtime, (93, 66));
     let snap = c.snapshot().expect("Gate 5 directory approach");
     assert_eq!(snap.overworld.map_name, GROUNDS);
