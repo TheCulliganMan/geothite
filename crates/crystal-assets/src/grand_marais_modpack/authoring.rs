@@ -5,7 +5,7 @@ use anyhow::{Context, Result, ensure};
 use crystal_core::map::{ObjectEvent, WarpEvent};
 use serde_json::{Value, json};
 
-pub(crate) use crate::runtime_script_authoring::{command, refresh_event_section};
+pub(crate) use crate::runtime_script_authoring::{command, refresh_event_section, text};
 use crate::{CompiledGamePack, MapModule};
 
 pub(crate) fn blank(
@@ -58,44 +58,6 @@ pub(crate) fn blocks(module: &mut MapModule, width: u16, height: u16, text: &str
         module.id
     );
     Ok(())
-}
-
-pub(crate) fn text(module: &mut MapModule, label: &str, lines: &[&str]) {
-    // Crystal's text box has 18 interior character columns. Keep authored
-    // sentences readable in the bitmap client as well as the wider terminal.
-    let mut wrapped = Vec::new();
-    for line in lines {
-        let mut row = String::new();
-        for word in line.split_whitespace() {
-            if !row.is_empty() && row.chars().count() + 1 + word.chars().count() > 18 {
-                wrapped.push(row);
-                row = String::new();
-            }
-            if !row.is_empty() {
-                row.push(' ');
-            }
-            row.push_str(word);
-        }
-        if !row.is_empty() {
-            wrapped.push(row);
-        }
-    }
-    let lines = wrapped;
-    let mut commands = Vec::new();
-    for (index, line) in lines.iter().enumerate() {
-        commands.push(command(
-            if index == 0 {
-                "text"
-            } else if index % 2 == 0 {
-                "para"
-            } else {
-                "line"
-            },
-            &[&format!("\"{line}\"")],
-        ));
-    }
-    commands.push(command("done", &[]));
-    module.scripts.insert(label.into(), Value::Array(commands));
 }
 
 pub(crate) fn npc(
