@@ -828,6 +828,8 @@ mod northstar_driftless_passage;
 
 #[path = "tests/cinematic_optional.rs"]
 mod cinematic_optional;
+#[path = "tests/watershed_watch.rs"]
+mod watershed_watch;
 
 #[path = "tests/cinematic_north.rs"]
 mod cinematic_north;

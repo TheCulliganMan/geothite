@@ -471,6 +471,7 @@ mod northstar_species;
 mod northstar_trades;
 mod runtime_script_authoring;
 mod champion_second_act;
+mod watershed_watch;
 mod grand_arenas;
 mod residential_quality;
 mod fair_festival;

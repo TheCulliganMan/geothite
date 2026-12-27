@@ -724,6 +724,24 @@ export function storyRoute(world, spatial, practice) {
     {...optional, via:start ? ['MnVoyageursFinish'] : []});
   stage(9, 'border-return', 'Return to the ranger in International Falls', falls, 'MN_FALLS_RANGER',
     'BORDER_CIRCUIT_REWARDED', [badgeFlags[6], 'BORDER_REPORT', 'FALLS_VOYAGEURS_ARRIVAL'], optional);
+  // Optional second act is only emitted when its real native programs are
+  // present. Cup, local legendaries and supper remain separate postgame paths.
+  if (rooms.get('MnElyPokecenter1F')?.scripts.MnWatchClinicArrival) {
+    const watch={category:'postgame'};
+    scene(10,'watch-brief','Meet surveyor Anja after the Hall of Fame','MnElyPokecenter1F','MnWatchClinicArrival','WATCH_BRIEF',['LEAGUE_CHAMPION'],watch);
+    stage(10,'watch-dock','Visit Anja at the Boundary Waters west dock','MnBoundaryWaters','MnWatchDockAnja','WATCH_DOCK',['LEAGUE_CHAMPION'],{...watch,via:['MnWatchDockAnjaVisibility','MnWatchDockStart']});
+    stage(10,'watch-net','Untie the old net anchor','MnBoundaryWaters','MnWatchNet','WATCH_NET',['WATCH_DOCK'],{...watch,via:['MnWatchNetVisibility']});
+    stage(10,'watch-fish','Release Barbelisk into the lake','MnBoundaryWaters','MnWatchBarbelisk','WATCH_FISH',['WATCH_NET'],{...watch,via:['MnWatchFishSwimFinish']});
+    stage(10,'watch-fen','Meet Anja at Layered Fen','MnLayeredFen','MnWatchFenAnja','WATCH_FEN',['WATCH_FISH'],{...watch,via:['MnWatchFenAnjaVisibility','MnWatchFenStart']});
+    stage(10,'watch-north','Remove the north marker cord','MnLayeredFen','MnWatchNorthMarker','WATCH_NORTH',['WATCH_FEN'],{...watch,via:['MnWatchNorthMarkerVisibility']});
+    stage(10,'watch-east','Remove the east marker cord','MnLayeredFen','MnWatchEastMarker','WATCH_EAST',['WATCH_FEN'],{...watch,via:['MnWatchEastMarkerVisibility']});
+    stage(10,'watch-bird','Watch Loobit return to its nesting lane','MnLayeredFen','MnWatchFenLoobit','WATCH_BIRD',['WATCH_NORTH','WATCH_EAST'],{...watch,via:['MnWatchFenLoobitVisibility','MnWatchFenFlyFinish']});
+    stage(10,'watch-grove','Talk to Anja in Stillroot Grove','MnStillrootGrove','MnWatchGroveAnja','WATCH_GROVE',['WATCH_BIRD'],{...watch,via:['MnWatchGroveAnjaVisibility','MnWatchGroveStart']});
+    stage(10,'watch-soren','Defeat the collector Soren','MnStillrootGrove','MnWatchSoren','WATCH_SOREN',['WATCH_BIRD'],{...watch,via:['MnWatchSorenVisibility']});
+    stage(10,'watch-rescue','Release the trapped grove Loobit','MnStillrootGrove','MnWatchGroveLoobit','WATCH_RESCUED',['WATCH_SOREN'],{...watch,via:['MnWatchGroveFlyFinish']});
+    stage(10,'watch-steward','Return to Anja and record the Watershed Steward title','MnStillrootGrove','MnWatchGroveAnja','WATCH_DONE',['WATCH_RESCUED'],{...watch,via:['MnWatchGroveEnd']});
+    stage(10,'watch-prize','Claim the Lucky Egg and optional crew ride','MnStillrootGrove','MnWatchGroveAnja','WATCH_GIFT',['WATCH_DONE'],{...watch,via:['MnWatchPrize']});
+  }
   stage(10, 'supper', 'Go home for supper', 'MnWinonaHome1F', 'MnWinonaSupper',
     'WINONA_CHAMPION_SUPPER', ['LEAGUE_CHAMPION'], {category:'postgame'});
   stage(10, 'rematch', 'Meet Reed again at St. Cloud Station', 'MnStCloudStation', 'MN_ARC_AFTERMATH_REED',

@@ -227,6 +227,7 @@ impl CrystalRuntime {
         if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
             data.materialize_dungeon_quality()?;
             data.materialize_northstar_fly_handoff()?;
+            data.materialize_watershed_watch(&mut trainer_portraits)?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
