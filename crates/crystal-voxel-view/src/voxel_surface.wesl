@@ -507,8 +507,8 @@ fn rain_ripple(map:vec2<f32>,phase:f32,pixel:f32) -> vec3<f32> {
     let age=fract(phase*0.15915494+seed);
     let reach=0.06+age*0.26;
     let envelope=sin(age*3.14159265);
-    let filter=1.0-smoothstep(0.06,0.28,pixel);
-    let intensity=water_cloud_cover()*envelope*filter;
+    let ripple_lod=1.0-smoothstep(0.06,0.28,pixel);
+    let intensity=water_cloud_cover()*envelope*ripple_lod;
     let ring=exp(-abs(radius-reach)*28.0);
     let slope=sin((radius-reach)*38.0)*ring;
     let direction=v/max(radius,0.001);
