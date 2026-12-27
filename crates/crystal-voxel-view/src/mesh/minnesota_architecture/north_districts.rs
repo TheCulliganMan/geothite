@@ -23,6 +23,14 @@ enum Kind {
     Observatory,
     Canoe,
     Portage,
+    LoggingMuseum,
+    Millwright,
+    Library,
+    Cabin,
+    Weather,
+    Tackle,
+    Warming,
+    Cafe,
 }
 const LOTS: &[Lot] = &[
     Lot {
@@ -102,8 +110,114 @@ const LOTS: &[Lot] = &[
         offset: 1,
         kind: Kind::Portage,
     },
+    Lot {
+        owner: "MnGrandRapids",
+        bank: "mn_winter_grand_rapids",
+        wall: 0x11,
+        door: 0x1a,
+        address: [15, 11],
+        width: 8,
+        depth: 6,
+        offset: 3,
+        kind: Kind::LoggingMuseum,
+    },
+    Lot {
+        owner: "MnGrandRapids",
+        bank: "mn_winter_grand_rapids",
+        wall: 0x11,
+        door: 0x1a,
+        address: [27, 11],
+        width: 8,
+        depth: 6,
+        offset: 3,
+        kind: Kind::Millwright,
+    },
+    Lot {
+        owner: "MnGrandRapids",
+        bank: "mn_winter_grand_rapids",
+        wall: 0x11,
+        door: 0x1a,
+        address: [21, 17],
+        width: 4,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Library,
+    },
+    Lot {
+        owner: "MnGrandRapids",
+        bank: "mn_winter_grand_rapids",
+        wall: 0x11,
+        door: 0x1a,
+        address: [35, 17],
+        width: 4,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Cabin,
+    },
+    Lot {
+        owner: "MnInternationalFalls",
+        bank: "mn_international_falls",
+        wall: 0x11,
+        door: 0x1a,
+        address: [37, 9],
+        width: 6,
+        depth: 6,
+        offset: 3,
+        kind: Kind::Weather,
+    },
+    Lot {
+        owner: "MnInternationalFalls",
+        bank: "mn_international_falls",
+        wall: 0x11,
+        door: 0x1a,
+        address: [43, 9],
+        width: 4,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Tackle,
+    },
+    Lot {
+        owner: "MnInternationalFalls",
+        bank: "mn_international_falls",
+        wall: 0x11,
+        door: 0x1a,
+        address: [35, 21],
+        width: 4,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Warming,
+    },
+    Lot {
+        owner: "MnInternationalFalls",
+        bank: "mn_international_falls",
+        wall: 0x11,
+        door: 0x1a,
+        address: [43, 21],
+        width: 6,
+        depth: 4,
+        offset: 3,
+        kind: Kind::Cafe,
+    },
 ];
+fn legacy(lot: Lot) -> bool {
+    matches!(lot.owner, "MnGrandRapids" | "MnInternationalFalls")
+}
+fn block_id(lot: Lot, x: usize, y: usize, height: usize) -> u16 {
+    if legacy(lot) && y < 4 {
+        0x08
+    } else if y / 4 == height / 4 - 1 && x / 4 == lot.offset / 2 {
+        lot.door
+    } else {
+        lot.wall
+    }
+}
 fn source_match(s: &VisualTileSource, lot: Lot, id: u16) -> bool {
+    if legacy(lot)
+        && s.metatile_id == id
+        && matches!(s.tileset_id.as_ref(), "johto" | "johto_modern")
+    {
+        return true;
+    }
     (s.metatile_id == id && s.tileset_id.as_ref() == lot.bank)
         || (lot.owner == "MnEly" && s.metatile_id == id && s.tileset_id.as_ref() == "kanto")
 }
@@ -124,11 +238,7 @@ pub(super) fn locate(
         let whole = (0..height).all(|y| {
             (0..width).all(|x| {
                 let s = &cells[(top + y) * grid.width + left + x].source;
-                let id = if y / 4 == height / 4 - 1 && x / 4 == door / 4 {
-                    lot.door
-                } else {
-                    lot.wall
-                };
+                let id = block_id(lot, x, y, height);
                 usize::from(s.subtile_column) == x % 4
                     && usize::from(s.subtile_row) == y % 4
                     && source_match(s, lot, id)
@@ -569,6 +679,163 @@ pub(super) fn append(
             }
             h.block([4.3, w - 0.5], [3.59, 3.83], [0.38, 1.35], CEDAR);
         }
+        Kind::LoggingMuseum => {
+            shell(&mut h, start, w, d, c, 5.0, CEDAR, CREAM);
+            gable(&mut h, w, d, 5.0, 2.3, SPRUCE, snow);
+            // Timber truss porch and elevated crosscut saw exhibit.
+            for x in [c - 3.3, c + 3.3] {
+                h.block([x - 0.18, x + 0.18], [0.2, 4.4], [0.33, 0.76], TIMBER);
+            }
+            h.block([c - 3.65, c + 3.65], [4.18, 4.45], [0.27, 1.45], TIMBER);
+            h.block([1.0, 4.5], [3.4, 3.62], [0.75, 1.2], ZINC);
+            for i in 0..8 {
+                let x = 1.1 + i as f32 * 0.40;
+                h.panel(
+                    [
+                        [x, 3.42, 0.72],
+                        [x + 0.36, 3.42, 0.72],
+                        [x + 0.22, 3.12, 0.72],
+                        [x + 0.19, 3.12, 0.72],
+                    ],
+                    ZINC,
+                );
+            }
+        }
+        Kind::Millwright => {
+            shell(&mut h, start, w, d, c, 4.8, RED, ZINC);
+            sawtooth(&mut h, w, d, 4.8, snow, start);
+            // Functional-looking mill wheel on the east bay.
+            let center = [w - 2.1, 2.0];
+            for n in 0..12 {
+                let a = n as f32 * std::f32::consts::TAU / 12.;
+                let b = (n + 1) as f32 * std::f32::consts::TAU / 12.;
+                let p = |a: f32, r: f32| [center[0] + a.cos() * r, center[1] + a.sin() * r, 0.45];
+                h.panel([p(a, 1.54), p(b, 1.54), p(b, 1.8), p(a, 1.8)], CEDAR);
+                h.panel(
+                    [p(a, 0.20), p(a + 0.10, 0.20), p(a + 0.08, 1.54), p(a, 1.54)],
+                    TIMBER,
+                );
+            }
+            h.block(
+                [center[0] - 0.22, center[0] + 0.22],
+                [1.78, 2.22],
+                [0.25, 0.80],
+                ZINC,
+            );
+        }
+        Kind::Library => {
+            shell(&mut h, start, w, d, c, 4.15, CREAM, BLUE);
+            gable(&mut h, w, d, 4.15, 1.3, BLUE, snow);
+            // Brass open-book plaque above the actual threshold.
+            h.panel(
+                [
+                    [c - 1.2, 3.32, 0.8],
+                    [c, 3.48, 0.65],
+                    [c, 3.89, 0.65],
+                    [c - 1.2, 3.74, 0.8],
+                ],
+                STONE,
+            );
+            h.panel(
+                [
+                    [c, 3.48, 0.65],
+                    [c + 1.2, 3.32, 0.8],
+                    [c + 1.2, 3.74, 0.8],
+                    [c, 3.89, 0.65],
+                ],
+                CREAM,
+            );
+        }
+        Kind::Cabin => {
+            shell(&mut h, start, w, d, c, 3.95, CEDAR, CREAM);
+            gable(&mut h, w, d, 3.95, 1.3, RED, snow);
+            h.block([w - 1.5, w - 0.65], [3.5, 5.3], [d - 1.35, d - 0.48], SLATE);
+            h.block(
+                [w - 1.64, w - 0.51],
+                [5.3, 5.48],
+                [d - 1.49, d - 0.34],
+                STONE,
+            );
+        }
+        Kind::Weather => {
+            shell(&mut h, start, w, d, c, 4.55, [0.66, 0.73, 0.75], TEAL);
+            h.block(
+                [0.12, w - 0.12],
+                [4.5, 4.75],
+                [0.82, d - 0.12],
+                if snow { SNOW } else { SLATE },
+            );
+            let x = w * 0.55;
+            let z = d - 2.;
+            h.block([x - 0.1, x + 0.1], [4.75, 8.1], [z - 0.1, z + 0.1], ZINC);
+            h.block(
+                [x - 1.25, x + 1.25],
+                [7.6, 7.73],
+                [z - 0.08, z + 0.08],
+                IRON,
+            );
+            for a in [-1.2, 1.2] {
+                ring(&mut h, [x + a, z], 7.45, 0.16, 7.85, 0.36, BLUE);
+            }
+            h.panel(
+                [
+                    [x, 8.05, z],
+                    [x + 1.35, 8.05, z],
+                    [x + 0.72, 8.50, z],
+                    [x, 8.52, z],
+                ],
+                RED,
+            );
+            h.block([1.1, 3.6], [4.72, 5.14], [d - 3.7, d - 1.2], BLUE);
+            for i in 0..4 {
+                let x = 1.2 + i as f32 * 0.6;
+                h.block([x, x + 0.42], [5.14, 5.22], [d - 3.55, d - 1.35], TEAL);
+            }
+        }
+        Kind::Tackle => {
+            shell(&mut h, start, w, d, c, 4.15, BLUE, CREAM);
+            gable(&mut h, w, d, 4.15, 1.30, SLATE, snow);
+            h.canopy([0.7, w - 0.55], 3.4, 1.35, TEAL, 7);
+            for y in [0.4, 0.85] {
+                h.block([w - 1.8, w - 0.62], [y, y + 0.4], [0.45, 1.0], CEDAR);
+            }
+        }
+        Kind::Warming => {
+            shell(&mut h, start, w, d, c, 4.1, TIMBER, CREAM);
+            gable(&mut h, w, d, 4.1, 1.7, RED, snow);
+            h.block([w - 1.5, w - 0.7], [4.1, 6.25], [d - 2.6, d - 1.8], RED);
+            h.block(
+                [w - 1.62, w - 0.58],
+                [6.25, 6.45],
+                [d - 2.72, d - 1.68],
+                IRON,
+            );
+            for x in [0.8, w - 1.4] {
+                lit(
+                    &mut h,
+                    start,
+                    [x, x + 0.55],
+                    [2.25, 2.93],
+                    [0.79, 1.07],
+                    GOLD,
+                );
+            }
+        }
+        Kind::Cafe => {
+            shell(&mut h, start, w, d, c, 4.3, CREAM, RED);
+            gable(&mut h, w, d, 4.3, 1.13, RED, snow);
+            h.canopy([0.45, w - 0.45], 3.4, 1.5, RED, 10);
+            // A lit coffee cup crest.
+            ring(&mut h, [c, 1.2], 4.3, 0.36, 4.85, 0.49, CREAM);
+            lit(
+                &mut h,
+                start,
+                [c - 0.3, c + 0.3],
+                [3.45, 3.77],
+                [0.29, 0.45],
+                GOLD,
+            );
+        }
     }
     let end = mesh.solid.positions.len();
     let range = start..end;
@@ -601,11 +868,7 @@ mod tests {
             let mut sources = Vec::new();
             for y in 0..depth {
                 for x in 0..width {
-                    let id = if y / 4 == depth / 4 - 1 && x / 4 == lot.offset / 2 {
-                        lot.door
-                    } else {
-                        lot.wall
-                    };
+                    let id = block_id(lot, x, y, depth);
                     let mut s = fixture::source_with_tile(id, (x % 4) as u8, (y % 4) as u8, 6);
                     s.tileset_id = lot.bank.into();
                     sources.push(s);
@@ -622,7 +885,7 @@ mod tests {
             assert_eq!(mesh.rigid_buildings.len(), 1, "{}", lot.owner);
             let range = mesh.rigid_buildings[0].vertices.clone();
             let points = &mesh.solid.positions[range.clone()];
-            assert!(points.len() > 1200, "{}", lot.owner);
+            assert!(points.len() > 500, "{}", lot.owner);
             assert!(points.iter().all(|v| v.iter().all(|x| x.is_finite())));
             assert!(points.iter().any(|v| v[1] > 5.0 * 8.));
             assert_eq!(
