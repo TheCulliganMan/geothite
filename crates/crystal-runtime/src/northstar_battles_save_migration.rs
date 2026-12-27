@@ -2,7 +2,8 @@
 //! The runtime still checks the entire species record against the destination.
 
 use crystal_assets::GameDataSet;
-use crystal_core::models::{Pokemon, PokemonSpecies, StatExperience, calculate_stats};
+use crystal_core::models::{Pokemon, PokemonSpecies, calculate_stats};
+use crystal_core::models::pokemon::StatExperience;
 use crystal_core::state::{BattleMemory, GameState};
 
 // The active pack's checksum did not change. Current slots can therefore
