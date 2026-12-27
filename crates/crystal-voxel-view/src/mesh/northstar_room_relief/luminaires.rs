@@ -179,6 +179,35 @@ pub(crate) fn collect(mesh: &TerrainMeshData, frame: &VisualWorldFrame) -> Vec<E
 mod tests {
     use super::*;
     #[test]
+    fn complete_room_ownership_is_required_and_classic_dimension_is_not_relit() {
+        use bevy::prelude::{UVec2, Vec2};
+        let mut frame = VisualWorldFrame {
+            map_id: "MnDuluthManorHall".into(),
+            source_map_size_core_tiles: Some(UVec2::new(26, 20)),
+            grid_size: UVec2::new(52, 40),
+            tile_size: Vec2::splat(8.),
+            ..Default::default()
+        };
+        let mut mesh = TerrainMeshData::default();
+        mesh.authored_cells = vec![None; 52 * 40];
+        assert!(collect(&mesh, &frame).is_empty());
+        // Native rear candelabrum at core x10,z0 occupies 4x4 render cells.
+        for row in 0..4 {
+            for col in 20..24 {
+                mesh.authored_cells[row * 52 + col] = Some("northstar/room-relief");
+            }
+        }
+        let lights = collect(&mesh, &frame);
+        assert_eq!(lights.len(), 1);
+        assert_eq!(lights[0].direction.w, 1.);
+        mesh.authored_cells[20] = None;
+        assert!(collect(&mesh, &frame).is_empty());
+        frame.map_id = "Pokecenter2F".into();
+        frame.source_map_size_core_tiles = Some(UVec2::new(16, 8));
+        assert_eq!(mode(&frame), None);
+    }
+
+    #[test]
     fn lamp_position_follows_native_source_not_the_visible_crop() {
         let mut f = VisualWorldFrame {
             grid_size: bevy::prelude::UVec2::new(52, 40),
