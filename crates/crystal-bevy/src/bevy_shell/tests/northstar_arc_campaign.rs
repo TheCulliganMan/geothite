@@ -35,8 +35,11 @@ pub(super) fn ellis_home(
         .contains_key("EVENT_MN_N2_ELLIS_REUNION")
         && event(&c, "EVENT_MN_N2_JO_MET")
     {
-        super::super::northstar_ice_lair::page(&mut c, "MnN2SouthReuniteText");
-        finish(&mut c);
+        super::super::winona::cinematic_read(
+            &mut c,
+            "MnN2SouthReuniteText",
+            &["ST. PAUL", "Mina", "Union Depot"],
+        );
         assert!(event(&c, "EVENT_MN_N2_ELLIS_REUNION"));
     }
     indoor_walk(&mut c, r, home_outside);

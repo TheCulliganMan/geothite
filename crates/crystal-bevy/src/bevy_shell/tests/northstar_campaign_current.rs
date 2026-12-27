@@ -177,8 +177,11 @@ fn depart(
                 && event(&c, "EVENT_MN_N2_JO_MET")
                 && !event(&c, "EVENT_MN_N2_MINA_MET")
             {
-                super::super::northstar_ice_lair::page(&mut c, "MnN2SouthMinaTipText");
-                finish(&mut c);
+                super::super::winona::cinematic_read(
+                    &mut c,
+                    "MnN2SouthMinaTipText",
+                    &["UNION DEPOT", "MINA", "ST. PAUL"],
+                );
                 assert!(event(&c, "EVENT_MN_N2_MINA_MET"));
             }
             travel(&mut c, GameButton::Right, "MnStPaul", arrival);

@@ -81,8 +81,11 @@ pub(super) fn enter_minneapolis(c: &mut VisibleShellController, r: &CrystalRunti
         && event(c, "EVENT_MN_N2_CONVOY_LEFT")
         && !event(c, "EVENT_MN_N2_JO_MET")
     {
-        super::super::northstar_ice_lair::page(c, "MnN2SouthJoStreetText");
-        super::super::winona::finish(c);
+        super::super::winona::cinematic_read(
+            c,
+            "MnN2SouthJoStreetText",
+            &["ELLIS", "Rail Dispatch", "home"],
+        );
         assert!(event(c, "EVENT_MN_N2_JO_MET"));
     }
     travel(
@@ -671,8 +674,11 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                         .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE")
                     && event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE")
                 {
-                    super::super::northstar_ice_lair::page(&mut c, "MnN2SouthConvoyDepartureText");
-                    super::super::winona::finish(&mut c);
+                    super::super::winona::cinematic_read(
+                        &mut c,
+                        "MnN2SouthConvoyDepartureText",
+                        &["MINNEAPOLIS", "Route 3", "Rail Dispatch"],
+                    );
                     assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
                 }
                 if sand_strategy {
