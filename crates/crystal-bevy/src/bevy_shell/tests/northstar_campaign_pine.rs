@@ -67,7 +67,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         .map_name
         .as_str()
     {
-        "MnBrainerd" => at(&mut c, "MnBrainerd", ranger_approach(&r)),
+        "MnBrainerd" | "MnBrainerdPokecenter1F" => {}
         CITY if !won
             && event(&c, REPORT)
             && super::super::northstar_dialogue::timely_evidence(&r) =>
@@ -316,7 +316,12 @@ fn northstar_campaign_earned_pine_itasca_and_independent_report() {
 pub(super) fn pine() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     let (root, r, mut c) = arrival();
     boost(&mut c, &r);
-    if c.snapshot().expect("lake departure").overworld.map_name == "MnBrainerd" {
+    let departure = c.snapshot().expect("lake departure").overworld.map_name;
+    if matches!(departure.as_str(), "MnBrainerd" | "MnBrainerdPokecenter1F") {
+        if cinematic(&r) {
+            super::northstar_campaign_lake::care(&mut c, &r);
+            super::northstar_campaign_lake::supplies(&mut c, &r);
+        }
         indoor_walk(&mut c, &r, (32, 4));
         from_brainerd(&mut c, &r);
         if cinematic(&r) {

@@ -94,7 +94,7 @@ fn later(c: &VisibleShellController) {
     }
 }
 
-fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
+pub(super) fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
     let (door, _arrival) = city_port(r, CITY, CLINIC);
     // The city's walkers can move into a previously clear route. Replan from
     // actual actors rather than finishing a stale sequence after a blocked step.
@@ -160,7 +160,7 @@ fn northstar_earned_lake_training_checkpoint_reaches_native_care() {
     );
 }
 
-fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
+pub(super) fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
     let item = &r.data().items["SUPER_POTION"];
     let state = c.shell.shell.session().state();
     let needed = 5_u16.saturating_sub(state.bag.quantity(item));
