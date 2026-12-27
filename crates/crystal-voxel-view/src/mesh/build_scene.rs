@@ -2725,6 +2725,7 @@ fn build_terrain_mesh_internal_with_background(
         if minnesota {
             minnesota_banks::finish(&mut mesh, frame, &original_cells, &source_shapes, &geometry);
         }
+        park_basin::finish(&mut mesh,frame,&original_cells,&geometry);
         atlas_harbor::append(&mut mesh, frame, &geometry);
         if outdoor_mountains::enabled(&frame.map_id) {
             mineral_paint::finish_on_map(&mut mesh.solid, &geometry, frame);
