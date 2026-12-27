@@ -50,10 +50,10 @@ fn cinematic_late_native_freight_battle_retreat_and_legacy() -> Result<()> {
                 "MN_N2_NORTH_BELL_GUARD",
                 GUARD
             ));
-            page(&mut c, "MnN2LateCaptainText");
-            assert!(event(&c, GUARD) && !event(&c, SHIP));
-            c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-north-bell-captain-proof")?;
+            // The production earned-battle driver finishes its actual
+            // post-battle scene, including the captain's acknowledgement.
             finish(&mut c);
+            c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-north-bell-hold-after-proof")?;
             assert!(event(&c, GUARD) && event(&c, SHIP));
             assert!(
                 !event(&c, SIGNAL),
