@@ -9,6 +9,8 @@ mod cinematic;
 mod world_quests_north;
 #[path = "northstar_journal_world_quests_south.rs"]
 mod world_quests_south;
+#[path = "northstar_journal_western.rs"]
+mod western;
 
 use crystal_assets::northstar_friend::{
     BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6, CURRENT,
@@ -909,6 +911,7 @@ fn base_trip_count(pack: &str) -> usize {
 
 pub(super) fn trip_count(pack: &str) -> usize {
     base_trip_count(pack) + world_quests_south::count(pack) + world_quests_north::count(pack)
+        + western::count(pack)
 }
 
 pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
@@ -920,6 +923,10 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>, pack: &str) -> Trip {
     let north_base = base + world_quests_south::count(pack);
     if absolute >= north_base && absolute < north_base + world_quests_north::count(pack) {
         return world_quests_north::trip(absolute - north_base, flags);
+    }
+    let west_base = north_base + world_quests_north::count(pack);
+    if absolute >= west_base && absolute < west_base + western::count(pack) {
+        return western::trip(absolute - west_base, flags);
     }
     if let Some(trip) = TRIPS_CURRENT.get(i) {
         trip(flags, pack)
@@ -941,6 +948,10 @@ pub(super) fn nearby_trip(pack: &str, map: &str, flags: &BTreeSet<String>) -> Op
     }
     if let Some(i) = world_quests_north::nearby(pack, map, flags) {
         return Some(base_trip_count(pack) + world_quests_south::count(pack) + i);
+    }
+    if let Some(i) = western::nearby(pack, map, flags) {
+        return Some(base_trip_count(pack) + world_quests_south::count(pack)
+            + world_quests_north::count(pack) + i);
     }
     if legends::enabled(pack)
         && let Some(flag) = legends::nearby_flag(map)
