@@ -141,7 +141,6 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     walk(&mut c, &r, (12, 18));
     travel(&mut c, Down, "MnGrandRapids", (21, 24));
     walk(&mut c, &r, (45, 24));
-    travel(&mut c, Right, "MnGrandRapids", (47, 24));
     travel(&mut c, Right, "MnR10C00R00", (0, 10));
     assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
     let (_, _, mut old) = fixture("MnGrandRapids", (47, 24), &[], None);
