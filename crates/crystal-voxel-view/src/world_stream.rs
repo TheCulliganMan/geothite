@@ -30,9 +30,10 @@ pub struct WorldStreamStatus {
     pub promotions: u64,
     basis: Option<VisualWorldFrame>,
     origin: IVec2,
-    // The first centered native window is already being meshed by the
-    // foreground. Release this guard permanently as soon as the trainer moves.
-    stationary_start: Option<Vec2>,
+    // The first centered native window already owns a complete halo.
+    // Preserve the initial anchor through a tiny local walk/turn; release
+    // permanently once the trainer actually travels two gameplay cells.
+    initial_anchor: Option<Vec2>,
 }
 
 impl WorldStreamStatus {
@@ -51,7 +52,7 @@ impl WorldStreamStatus {
             .as_ref()
             .is_none_or(|old| old.map_id != frame.map_id)
         {
-            self.stationary_start = None;
+            self.initial_anchor = None;
             self.origin = self
                 .basis
                 .as_ref()
@@ -96,13 +97,21 @@ impl WorldStreamStatus {
             && frame.grid_size.min_element() >= 192
             && offset.abs().max_element() <= WINDOW_STRIDE * 0.5
         {
-            self.stationary_start = Some(global);
+            self.initial_anchor = Some(global);
         }
-        if self.stationary_start == Some(global) {
+        if self.initial_anchor.is_some_and(|anchor| {
+            // Four 8px source cells are two game steps, well inside the
+            // host 16-cell scroll reserve and the terrain overlap guard.
+            // Do not synchronously assemble a 216x216 speculative atlas
+            // on the very first subpixel of a one-step movement. Release
+            // immediately if the player begins near the guard instead.
+            (global - anchor).abs().max_element() < 4.
+                && offset.abs().max_element() < WINDOW_STRIDE * 0.5
+        }) {
             self.target = None;
             return;
         }
-        self.stationary_start = None;
+        self.initial_anchor = None;
         let center =
             (global / WINDOW_STRIDE).floor() * WINDOW_STRIDE + Vec2::splat(WINDOW_STRIDE * 0.5);
         self.target = Some(WorldStreamTarget {
@@ -241,7 +250,7 @@ mod tests {
 
     #[test]
     #[cfg(not(target_arch = "wasm32"))]
-    fn minnesota_initial_coverage_waits_only_for_first_motion() {
+    fn minnesota_initial_coverage_ignores_local_one_step_but_preloads_real_travel() {
         let mut frame = outdoor();
         frame.map_id = "MnBoundaryWaters".into();
         frame.grid_size = UVec2::splat(216);
@@ -250,12 +259,33 @@ mod tests {
         frame.actors[0].facing = Some(Vec2::Y);
         stream.update(&frame);
         assert!(stream.target.is_none());
-        frame.actors[0].center.x += 1.;
+        frame.actors[0].center.x += 1.; // first subpixel of step
         stream.update(&frame);
-        assert!(stream.target.is_some());
-        frame.actors[0].center.x -= 1.;
+        assert!(stream.target.is_none());
+        frame.actors[0].center.x += 2. * frame.tile_size.x - 1.;
         stream.update(&frame);
-        assert!(stream.target.is_some());
+        assert!(
+            stream.target.is_none(),
+            "one complete gameplay step still uses the current halo"
+        );
+        frame.actors[0].center.x -= 2. * frame.tile_size.x;
+        stream.update(&frame);
+        assert!(
+            stream.target.is_none(),
+            "local loop does not create a redundant worker"
+        );
+        frame.actors[0].center.x += 4. * frame.tile_size.x;
+        stream.update(&frame);
+        assert!(
+            stream.target.is_some(),
+            "two gameplay steps prewarm before the 16-cell rebase"
+        );
+        frame.actors[0].center.x -= 4. * frame.tile_size.x;
+        stream.update(&frame);
+        assert!(
+            stream.target.is_some(),
+            "once released, normal streaming stays active"
+        );
         frame.actors[0].center.x += 12. * frame.tile_size.x;
         let mut late = WorldStreamStatus::default();
         late.update(&frame);
