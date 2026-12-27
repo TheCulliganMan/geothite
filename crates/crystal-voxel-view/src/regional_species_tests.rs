@@ -1562,3 +1562,24 @@ fn native_pothollow_keeps_deep_pool_and_four_feet_across_creature_poses() {
         rig.sample_swimming(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,16+step);
     }
 }
+
+#[test]
+fn native_folded_paper_family_distinct_notes_and_articulation_remain_attached() {
+    for (i,species) in ["jotlet","memofold","recallisk"].into_iter().enumerate() {
+        let rig=fixture(species);check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("single folded rectangular front note face")).count(),1);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("raised overlapping upper guardian note")).count(),if i==2 {2}else{0});
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("flat upturned paper toe")).count(),2);
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+            for step in 0..4 {
+                rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native folded paper pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4 {
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+        }
+    }
+}

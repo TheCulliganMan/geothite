@@ -1,0 +1,129 @@
+"""Original Northstar animated folded note papers; native sculpt surfaces."""
+import bpy,bmesh,json,math,sys
+from pathlib import Path
+PI=math.pi
+out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
+bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+scene=bpy.context.scene;coll=bpy.data.collections.new('Northstar · original evolved first partners');scene.collection.children.link(coll)
+parts=[]
+def xyz(p): x,y,z=p;return(x/100,-z/100,y/100)
+def native(p):return[round(p.x*100,5),round(p.z*100,5),round(-p.y*100,5)]
+def pigment(w,l,d):
+ w=max(0,w);l=max(0,l);d=max(0,d);s=max(1,w+l+d);return(w/s,l/s,d/s,1)
+def mesh_part(species,name,joint,rows,sides,sampler,level=1):
+ verts=[];colors=[];faces=[]
+ for j in range(rows+1):
+  for i in range(1 if j in (0,rows) else sides):
+   p,c=sampler(j/rows,2*PI*i/sides);verts.append(xyz(p));colors.append(c)
+ def ring(j,i):return 1+(j-1)*sides+i%sides
+ for i in range(sides):
+  faces.append((0,ring(1,i),ring(1,i+1)))
+  for j in range(1,rows-1):faces.append((ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)))
+  faces.append((ring(rows-1,i),len(verts)-1,ring(rows-1,i+1)))
+ label=f'{species} / {name} / {joint}'
+ me=bpy.data.meshes.new(label);me.from_pydata(verts,[],faces);me.update()
+ bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(me);bm.free()
+ attr=me.color_attributes.new(name='NativePigmentWeights',type='FLOAT_COLOR',domain='POINT')
+ for i,c in enumerate(colors):attr.data[i].color=c
+ for poly in me.polygons:poly.use_smooth=True
+ ob=bpy.data.objects.new(label,me);coll.objects.link(ob);ob['native_joint']=joint;ob['native_part']=name;ob['native_species']=species
+ mod=ob.modifiers.new('Sculpt surface','SUBSURF');mod.levels=level;mod.render_levels=level
+ bpy.context.view_layer.update();graph=bpy.context.evaluated_depsgraph_get()
+ ev=ob.evaluated_get(graph);m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=graph);m.calc_loop_triangles();attr=m.color_attributes['NativePigmentWeights']
+ parts.append(dict(species=species,name=name,joint=joint,positions=[native(v.co)for v in m.vertices],
+   normals=[[round(v.normal.x,6),round(v.normal.z,6),round(-v.normal.y,6)]for v in m.vertices],
+   pigments=[[round(max(0,min(1,attr.data[i].color[k])),6)for k in range(3)]for i in range(len(m.vertices))],
+   indices=[i for tri in m.loop_triangles for i in tri.vertices]))
+ ev.to_mesh_clear()
+ # Conserve coverage separately from actual palette; studio material color
+ # is for editing only, runtime recolors all vertex pigments.
+ mats={'jotlet':(13/31,9/31,6/31,1),'memofold':(12/31,7/31,14/31,1),'recallisk':(8/31,18/31,15/31,1)}
+ mat=bpy.data.materials.new(label);mat.diffuse_color=mats[species];mat.use_nodes=True;nodes=mat.node_tree.nodes;links=mat.node_tree.links;attr=nodes.new('ShaderNodeVertexColor');attr.layer_name='NativePigmentWeights';sep=nodes.new('ShaderNodeSeparateColor');links.new(attr.outputs['Color'],sep.inputs[0]);pals={'jotlet':((30/31,28/31,16/31),(13/31,9/31,6/31)),'memofold':((28/31,21/31,26/31),(12/31,7/31,14/31)),'recallisk':((29/31,27/31,22/31),(8/31,18/31,15/31))};light,dark=pals[species];sums=[];parts_c=[];
+ for j,c in enumerate(((1,1,1),light,dark)):
+  c=tuple((v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4) for v in c)
+  scale=nodes.new('ShaderNodeVectorMath');scale.operation='SCALE';scale.inputs[0].default_value=c;links.new(sep.outputs[j],scale.inputs['Scale']);parts_c.append(scale.outputs['Vector'])
+ for a,b in ((parts_c[0],parts_c[1]),):
+  add=nodes.new('ShaderNodeVectorMath');add.operation='ADD';links.new(a,add.inputs[0]);links.new(b,add.inputs[1]);sums.append(add.outputs['Vector'])
+ add=nodes.new('ShaderNodeVectorMath');add.operation='ADD';links.new(sums[0],add.inputs[0]);links.new(parts_c[2],add.inputs[1]);links.new(add.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);nodes.get('Principled BSDF').inputs['Roughness'].default_value=.52;me.materials.append(mat)
+
+
+
+from mathutils import Vector
+def clamp(x):return max(0,min(1,x))
+def wave(t):return max(0,math.sin(PI*t))
+def curve(species,name,joint,rows,sides,center,width,depth,colour):
+ frames=[];prev=None
+ for j in range(rows+1):
+  t=j/rows;p=Vector(center(t));d=(Vector(center(min(1,t+.001)))-Vector(center(max(0,t-.001)))).normalized()
+  if prev is None:
+   lateral=d.cross(Vector((0,0,1))).normalized()
+   if lateral.length<.5:lateral=d.cross(Vector((1,0,0))).normalized()
+  else:
+   lateral=prev.rotation_difference(d)@lateral;lateral=(lateral-d*lateral.dot(d)).normalized()
+  normal=lateral.cross(d).normalized()
+  frames.append((p,lateral.copy(),normal));prev=d
+ def sample(t,a):
+  u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
+  r=wave(t)**.48
+  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+ mesh_part(species,name,joint,rows,sides,sample,0)
+
+def oval(species,name,joint,center,radii,colour,rows=18,sides=22):
+ def p(t,a):
+  r=wave(t);u=math.cos(a);v=math.sin(a)
+  return(center[0]+r*radii[0]*u,center[1]-radii[1]*math.cos(PI*t),center[2]+r*radii[2]*v),colour(t,u,v)
+ mesh_part(species,name,joint,rows,sides,p,0)
+
+
+
+
+def sheet(species,name,joint,c,w,h,tilt=0,fold=1,depth=1.8,pitch=0,flip=1):
+ # Rectilinear paper faces with a genuinely bent triangular corner and
+ # compressed thin edge. This creates closed thin sheets instead of
+ # ellipsoids, preserving the fold on the rear and its dark underside.
+ ca,sa=math.cos(tilt),math.sin(tilt);cp,sp=math.cos(pitch),math.sin(pitch)
+ def sample(t,a):
+  q=-math.cos(PI*t);r=(max(0,1-q**24))**.16
+  su,sv=math.cos(a),math.sin(a)
+  u=r*math.copysign(abs(su)**.28,su)
+  v=q
+  # Real diagonal crease turns the corner back (front face stays flat).
+  corner=max(0,flip*u+v-1.07)*fold
+  du=flip*(u-flip*.43*corner)
+  x=w*du;y=h*(v-.39*corner)
+  z=r*depth*math.copysign(abs(sv)**.32,sv)+17*corner+1.5*(u*u)-.6*v
+  crease=clamp((.09-abs(flip*u+v-1.07))*12)*clamp(fold)
+  dark=clamp(.8*corner+(.70 if sv<0 else 0)+.83*crease+.27*max(0,(abs(u)-.87)*6))
+  return(c[0]+x*ca-y*sa,c[1]+cp*(x*sa+y*ca)-z*sp,c[2]+sp*(x*sa+y*ca)+z*cp),pigment(.04*(1-dark),.98*(1-dark),.95*dark)
+ mesh_part(species,name,joint,24,28,sample,0)
+
+for stage,species in enumerate(('jotlet','memofold','recallisk'),1):
+ y=(39,44,53)[stage-1]
+ # Rectangular actual note face, not a body slab. Young yellow note
+ # has one unmarked folded face; the later paper golem gains layers.
+ sheet(species,'single folded rectangular front note face','head',(0,y,5),26+2*(stage-1),25,0,1.0,2)
+ sheet(species,'underfolded dark backing support','body',(0,y-12,-5),22,18,0,.45,2.8,-.3)
+ sheet(species,'native crest dog-eared reminder fold','crest',(15,y+15,5),10,11,.23,1.0,1.5,.35)
+ for s in (-1,1):
+  arm='left' if s<0 else 'right';tip='left_tip' if s<0 else 'right_tip';foot='foot_left' if s<0 else 'foot_right'
+  # Back-folded segmented paper leg with a folded boot/toe at ground.
+  sheet(species,'angular folded paper leg',foot,(s*14,(y-12)*.5,1),6,(y-14)*.5,s*.17,.38,1.9,-.38)
+  sheet(species,'flat upturned paper toe',foot,(s*19,6,12),12 if stage>1 else 10,12,s*.1,.66,1.7,1.32)
+  if stage==1:
+   sheet(species,'small loose paper hand',arm,(s*23,y-14,5),8,8,s*.65,.8,1.4,.43)
+  else:
+   sheet(species,'articulated accordion paper upper arm',arm,(s*23,y-9,0),12,10,s*.5,.6,2.2,-.2)
+   sheet(species,'outer bent reminder hand page',arm,(s*31,y-7,-2),20,17,-s*.29,.85,2,.15)
+   sheet(species,'movable curled lower hand tip',tip,(s*38,y-11,0),10,10,s*.35,.9,1.7,.42)
+  if stage==3:
+   # Recallisk is a layered paper guardian, not Memofold recolored:
+   # upper and lower signed sheets are articulated separately.
+   sheet(species,'raised overlapping upper guardian note',arm,(s*34,y+16,-9),17,18,-s*.48,1,2,-.22,flip=s)
+   sheet(species,'lower guardian note protecting folded base',tip,(s*38,y-19,-3),17,17,s*.38,.9,2,.32,flip=-s)
+   sheet(species,'stacked rear archive leaf', 'body',(s*18,y+6,-13),20,22,s*.25,.72,1.8,-.3,flip=s)
+ if stage>1:
+  sheet(species,'rear folded reminder sheet','body',(0,y+4,-10),24,23,-.2,.9,1.8,-.18)
+scene['source']='Original Northstar living note creatures with individually folded closed paper sheets in approved yellow, pink and ivory/green native pigment palettes.'
+(out/'paper-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
+bpy.ops.wm.save_as_mainfile(filepath=str((out/'paper-family.blend').resolve()),compress=True)
+for s in ('jotlet','memofold','recallisk'):print(s,sum(len(p['positions'])for p in parts if p['species']==s))
