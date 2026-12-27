@@ -17,9 +17,13 @@ const RESERVOIR: &[Plate] = &[
     (8, 26, "qualityPlate2"),
     (34, 22, "qualityPlate3"),
     (74, 42, "qualityPlate4"),
+    (58, 10, "qualityArrowUp"), // pilot on the dry north pier
+    (78, 5, "qualityArrowUp"),  // exit lift beyond the pilot
 ];
 const CROSSING: &[Plate] = &[
     (49, 71, "qualityArrowUp"),
+    (36, 60, "qualityArrowLeft"),
+    (62, 60, "qualityArrowRight"),
     (24, 41, "qualityArrowUp"),
     (72, 39, "qualityArrowUp"),
     (40, 10, "qualityPlate1"),

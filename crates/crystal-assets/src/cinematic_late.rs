@@ -1628,7 +1628,101 @@ impl GameDataSet {
             );
             Ok(())
         })?;
+        edit(self, "MnBoundaryReservoir", |_, room| {
+            text(
+                room,
+                "MnBasinFloatedText",
+                &[
+                    "The pontoon rises!",
+                    "Follow it north to the pilot on the pier.",
+                    "Speak to him BEFORE the far northeast lift. He has the bridge release.",
+                ],
+            );
+            text(
+                room,
+                "MnBasinAfloatText",
+                &[
+                    "Pontoon raised.",
+                    "Find the pilot on the north pier.",
+                    "He opens the far NE lift and B1 bridges.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnBoundaryIntake", |_, room| {
+            // Target the bypass's existing completed branch, not the shared
+            // repeat handler for the other two controls. This preserves the
+            // entire rescue program and every saved instruction offset.
+            let program = room
+                .scripts
+                .get_mut("MnVerdigrimBypass")
+                .and_then(Value::as_array_mut)
+                .context("clean bypass control")?;
+            let index = program
+                .windows(2)
+                .position(|pair| {
+                    pair[0] == c("checkevent", &["EVENT_MN_VERDIGRIM_CLEAN_BYPASS"])
+                        && (pair[1] == c("iftrue", &["MnVerdigrimAlready"])
+                            || pair[1] == c("iftrue", &["MnQualityIntakeReturn"]))
+                })
+                .context("clean bypass completed branch")?;
+            program[index + 1] = c("iftrue", &["MnQualityIntakeReturn"]);
+            put(
+                room,
+                "MnQualityIntakeReturn",
+                vec![
+                    c("checkevent", &["EVENT_MN_KETTLURK_RELEASED"]),
+                    c("iffalse", &["MnVerdigrimAlready"]),
+                    c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
+                    c("iffalse", &["MnVerdigrimAlready"]),
+                    c("opentext", &[]),
+                    c("writetext", &["MnQualityIntakeReturnText"]),
+                    c("yesorno", &[]),
+                    c("iffalse", &["MnQualityIntakeStay"]),
+                    c("closetext", &[]),
+                    c("warp", &["MN_BOUNDARY_WATERS_SURVEY_SHELTER", "8", "6"]),
+                    c("end", &[]),
+                ],
+            );
+            put(
+                room,
+                "MnQualityIntakeStay",
+                vec![c("closetext", &[]), c("end", &[])],
+            );
+            text(
+                room,
+                "MnQualityIntakeReturnText",
+                &[
+                    "FREIGHT LIFT: UP",
+                    "KETTLURK and the crew are safe.",
+                    "Ride the lift back to CEDAR TACKLE?",
+                ],
+            );
+            // Keep the complete existing closing scene, but put the exit
+            // instruction last so the player never has to guess at the return.
+            let done = room
+                .scripts
+                .get_mut("MnArcIntakeDoneText")
+                .and_then(Value::as_array_mut)
+                .context("Intake closing dialogue")?;
+            if !done
+                .iter()
+                .any(|word| *word == c("para", &["\"The freight lift\""]))
+            {
+                ensure!(
+                    done.pop() == Some(c("done", &[])),
+                    "Intake closing text terminator"
+                );
+                done.extend([
+                    c("para", &["\"The freight lift\""]),
+                    c("line", &["\"is running again.\""]),
+                    c("para", &["\"Read CLEAN BYPASS\""]),
+                    c("line", &["\"to ride to CEDAR.\""]),
+                    c("done", &[]),
+                ]);
+            }
+            Ok(())
+        })?;
         Ok(())
     }
 }
-
