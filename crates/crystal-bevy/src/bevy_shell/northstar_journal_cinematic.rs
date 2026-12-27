@@ -23,6 +23,86 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
         return None;
     }
     if champion {
+        // The title opens a substantive second act, separate from Cup or
+        // capture tasks. Old champions are invited without replaying events.
+        let watch = if !has("EVENT_MN_WATCH_BRIEF") {
+            Some(note_at(
+                Town("ELY"),
+                Pines,
+                "WATERSHED WATCH",
+                [
+                    "SURVEYOR ANJA WAITS",
+                    "INSIDE ELY CENTER.",
+                    "HELP THE WILDLIFE",
+                    "RETURN TO ITS HOME.",
+                ],
+            ))
+        } else if !has("EVENT_MN_WATCH_FISH") {
+            Some(note_at(
+                Town("BOUNDARY WATERS"),
+                Pines,
+                "THE LOST ANCHOR",
+                [
+                    "FIND ANJA AT THE WEST",
+                    "DOCK. REMOVE THE NET",
+                    "ANCHOR, THEN RESCUE",
+                    "THE TRAPPED BARBELISK.",
+                ],
+            ))
+        } else if !has("EVENT_MN_WATCH_BIRD") {
+            Some(note_at(
+                Town("BEMIDJI"),
+                Pines,
+                "NESTING LANE",
+                [
+                    "FIND ANJA IN LAYERED",
+                    "FEN. REMOVE THE NORTH",
+                    "AND EAST MARKERS,",
+                    "THEN CHECK ON LOOBIT.",
+                ],
+            ))
+        } else if !has("EVENT_MN_WATCH_RESCUED") {
+            Some(note_at(
+                Road("ROUTE 8"),
+                Pines,
+                "STILLROOT RESCUE",
+                [
+                    "MEET ANJA IN THE GROVE.",
+                    "STOP SOREN, THEN",
+                    "FREE THE TRAPPED",
+                    "LOOBIT BY THE POOL.",
+                ],
+            ))
+        } else if !has("EVENT_MN_WATCH_DONE") {
+            Some(note_at(
+                Road("ROUTE 8"),
+                Pines,
+                "WATERSHED STEWARD",
+                [
+                    "RETURN TO ANJA AT",
+                    "THE GROVE ENTRANCE.",
+                    "REGISTER YOUR RESCUES",
+                    "AND CLAIM YOUR GIFT.",
+                ],
+            ))
+        } else if !has("EVENT_MN_WATCH_GIFT") {
+            Some(note_at(
+                Road("ROUTE 8"),
+                Pines,
+                "WATERSHED STEWARD",
+                [
+                    "THE WATCH IS COMPLETE.",
+                    "ANJA STILL HAS YOUR",
+                    "LUCKY EGG. RETURN",
+                    "WHEN YOU HAVE SPACE.",
+                ],
+            ))
+        } else {
+            None
+        };
+        if watch.is_some() {
+            return watch;
+        }
         if !has("EVENT_MN_N2_HOME_FINALE_SEEN") && !has("EVENT_MN_WINONA_CHAMPION_SUPPER") {
             return Some(note_at(
                 Town("WINONA"),
@@ -33,6 +113,19 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                     "GO BACK TO WINONA.",
                     "MEET HER AT THE FIELD",
                     "STATION OR RIVERBANK.",
+                ],
+            ));
+        }
+        if has("EVENT_MN_WATCH_DONE") && has("EVENT_MN_REED_CHAMPION_DEFEATED") {
+            return Some(note_at(
+                Town("ELY"),
+                Pines,
+                "WATERSHED STEWARD",
+                [
+                    "THREE WILDLIFE RESCUES.",
+                    "THE FIELD WATCH IS",
+                    "COMPLETE. VISIT THE",
+                    "CHAMPION CUP IN ELY.",
                 ],
             ));
         }
