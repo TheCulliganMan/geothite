@@ -843,3 +843,6 @@ mod cinematic_late;
 
 #[path = "tests/quality_optional_towns.rs"]
 mod quality_optional_towns;
+
+#[path = "tests/world_quests_north.rs"]
+mod world_quests_north;

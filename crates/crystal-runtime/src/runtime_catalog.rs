@@ -241,6 +241,7 @@ impl CrystalRuntime {
             data.materialize_route_hidden_items_south()?;
             data.materialize_route_hidden_items_north()?;
             data.materialize_world_quests_south()?;
+            data.materialize_world_quests_north(&mut trainer_portraits)?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
