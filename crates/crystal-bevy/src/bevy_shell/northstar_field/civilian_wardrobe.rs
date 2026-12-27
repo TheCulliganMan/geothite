@@ -1809,6 +1809,14 @@ fn explicit(id: &str, script: &str) -> Option<&'static Design> {
 /// recurring medical identities cannot be randomized by a map reload.
 /// Return None to preserve the existing design.
 pub(super) fn select(base: &Design, id: &str, script: &str) -> Option<&'static Design> {
+    // A moving scene instance is the same person as the resident who waits
+    // at home. Keep the same stable wardrobe across both appearances.
+    let (id, script) = match script {
+        "MnN2SouthJoStreet" => ("MN_MP_DISPATCHER_PARTNER", "MN_MP_DISPATCHER_PARTNER"),
+        "MnN2SouthEllisStreet" => ("MN_MP_RESCUED_DISPATCHER", "MN_MP_RESCUED_DISPATCHER"),
+        _ => (id, script),
+    };
+
     let script = script.strip_suffix("FieldHM").unwrap_or(script);
     if protected(id)
         || protected(script)
@@ -1889,6 +1897,11 @@ mod tests {
         let first = select(nurse, "MN_MP_NURSE", "MN_MP_NURSE").unwrap_or(nurse);
         let again = select(nurse, "MN_MP_NURSE", "MN_MP_NURSEFieldHM").unwrap_or(nurse);
         assert_eq!(first.source, again.source);
+        let teacher = crystal_render_api::northstar_cast::find("mn_resident_teacher").unwrap();
+        let home = select(teacher, "MN_MP_DISPATCHER_PARTNER", "MN_MP_DISPATCHER_PARTNER").unwrap_or(teacher);
+        let scene = select(teacher, "MnN2SouthJoStreet", "MnN2SouthJoStreet").unwrap_or(teacher);
+        assert_eq!(home.source, scene.source, "Jo keeps the same character across the street and home");
+
         assert!(protected("MN_PROF_TAMARACK"));
         let base = crystal_render_api::northstar_cast::find("mn_resident_scientist").unwrap();
         let senior = select(base, "MNROCHESTERFOSSILLAB_NPC1", "MnLabFossilResearcher").unwrap();
