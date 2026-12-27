@@ -563,10 +563,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "BACK TO THE MOTOR",
             [
-                "THE LAKE IS FILLING.",
-                "THE DRILL IS STILL ON.",
-                "TAKE THE SOUTH STAIRS.",
-                "RUSK IS BY THE MOTOR.",
+                "LAKE FEED RESTORED.",
+                "USE LAKE PANEL AGAIN.",
+                "TAKE B1 SERVICE LIFT.",
+                "DEFEAT RUSK BY MOTOR.",
             ],
         );
     }
@@ -651,10 +651,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "THE NORTH PIER",
             [
-                "THE PONTOON IS AFLOAT.",
-                "SOMEONE IS WAVING ON",
-                "THE NORTH PIER.",
-                "GO SEE WHO IT IS.",
+                "PONTOON AFLOAT. FOLLOW",
+                "IT NORTH TO THE PILOT.",
+                "SPEAK BEFORE THE NE LIFT.",
+                "HE OPENS THE B1 BRIDGES.",
             ],
         );
     }
@@ -666,7 +666,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "THE WALKWAY IS DRY.",
                 "CROSS EAST TO THE DOCKS.",
-                "LOOK FOR A WINCH BY",
+                "4: USE WINCH BY",
                 "THE PONTOON.",
             ],
         );
@@ -679,7 +679,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "THE SUBSTATION IS ON.",
                 "CROSS TO THE DAM.",
-                "TRY THE DRAIN BESIDE",
+                "3: USE DRAIN BESIDE",
                 "THE FLOODED WALKWAY.",
             ],
         );
@@ -691,7 +691,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE WEST LAMP",
             [
                 "THE EAST LAMP WENT DARK.",
-                "FIND W START IN THE WEST",
+                "2: W START IN THE WEST",
                 "SWITCH BAY. THE DRAIN",
                 "NEEDS POWER TO OPEN.",
             ],
@@ -704,7 +704,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "TWO SWITCHES",
             [
                 "WICK LEFT EAST FEED ON.",
-                "FIND E CUT AT THE EAST",
+                "1: E CUT AT THE EAST",
                 "SWITCH. THE WEST START",
                 "WON'T WORK WHILE LIVE.",
             ],

@@ -2165,6 +2165,31 @@ mod tests {
     }
 
     #[test]
+    fn basin_field_notes_name_actual_numbered_controls_and_shortcut() {
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 7);
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_LIGHTHOUSE_SIGNAL".into(),
+            "EVENT_MN_SURVEY_CHIEF_DEFEATED".into(),
+            "EVENT_MN_ARC_LINK_SENT".into(),
+            "EVENT_MN_RADIO_ICE_CLEAR".into(),
+        ]);
+        for (receipt, instruction) in [
+            ("BASIN_WATCH", "1: E CUT"),
+            ("BASIN_ISOLATED", "2: W START"),
+            ("BASIN_POWER", "3: USE DRAIN"),
+            ("BASIN_DRAINED", "4: USE WINCH"),
+            ("BASIN_PONTOON", "SPEAK BEFORE THE NE LIFT."),
+            ("BASIN_LAKE", "USE LAKE PANEL AGAIN."),
+        ] {
+            flags.insert(format!("EVENT_MN_{receipt}"));
+            let page = field_notes(&flags, &badges, &pack);
+            native(&page);
+            assert!(page.body.iter().any(|line| line.contains(instruction)), "{page:?}");
+        }
+    }
+
+    #[test]
     fn ice_broadcast_notes_respect_old_passage_and_reset_switches() {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);
