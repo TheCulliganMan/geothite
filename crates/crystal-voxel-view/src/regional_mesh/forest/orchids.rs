@@ -157,7 +157,8 @@ pub(super) fn slipperina(m: &mut Model) {
     let lip = m.jaw([0, 64, 15]);
     m.ball(lip, INK, [0, 62, 18], [3, 2, 2]);
     m.pair(HEAD, WHITE, [10, 64, 15], [2, 1, 2]);
-    hood(m);
+    super::super::starter_sculpts::append(m, "slipperina");
+    bract(m, CREST, [0., 85., -4.], [27., 58., -8.], [12., 7., -1.]);
     for (s, arm, tip, _, _) in SIDES {
         m.hinge(arm, [1, 51, 2]);
         m.hinge(tip, [18 * s, 58 - 4 * s, 6]);
@@ -184,68 +185,7 @@ pub(super) fn slipperina(m: &mut Model) {
             [13. * side, 82., -15.],
             [9., 6., -2.],
         );
-        hanging_petal(m, tip, side, y);
     }
-}
-
-fn hood(m: &mut Model) {
-    let lavender = m.pigment(LIGHT);
-    let white = m.pigment(WHITE);
-    // One low point and one high shoulder frame the eyes. A rolled edge
-    // projects beyond the face at the front and curls inward at the back.
-    m.surface(CREST, "hood", [56, 32], |row, angle| {
-        let t = row as f32 / 32.;
-        let (front, across) = angle.sin_cos();
-        let arch = (PI * t).sin().max(0.);
-        let span = arch.powf(0.69);
-        let pleat = (6. * angle + 2.4 * t).cos();
-        let point = Vec3::new(
-            -28. + 61. * t,
-            81. - 18. * t + 16. * arch + span * (-14. * across - 3. * front * front),
-            4. + 7. * t + span * (17. * front + 2. * pleat + 5. * across),
-        );
-        let glint = (1. - 4. * (across + 0.25).abs()).max(0.);
-        let crease = (0.5 + 0.5 * pleat).powi(3);
-        let sheen = 0.23 * crease + 0.39 * glint * front.abs();
-        (point, lavender.lerp(white, span * sheen))
-    });
-    m.surface(CREST, "hood-fold", [40, 26], |row, angle| {
-        let t = row as f32 / 26.;
-        let (front, across) = angle.sin_cos();
-        let span = (PI * t).sin().max(0.).powf(0.71);
-        let point = Vec3::new(
-            15. - 26. * t + span * 18. * across,
-            63. + 36. * t + span * 7. * across,
-            -9. + 10. * t + span * (8. * front - 9. + 6. * across.abs()),
-        );
-        let rib = (1. - 3.5 * (across + 0.18).abs()).max(0.);
-        (point, lavender.lerp(white, span * (0.06 + 0.44 * rib)))
-    });
-    bract(m, CREST, [0., 85., -4.], [27., 58., -8.], [12., 7., -1.]);
-}
-
-/// A narrow lavender midrib follows the fluted white blade on both faces.
-fn hanging_petal(m: &mut Model, joint: usize, side: f32, y: f32) {
-    let lavender = m.pigment(LIGHT);
-    let white = m.pigment(WHITE);
-    m.surface(joint, "petal", [44, 30], |row, angle| {
-        let t = row as f32 / 30.;
-        let (front, across) = angle.sin_cos();
-        let arch = (PI * t).sin().max(0.);
-        let span = arch.powf(0.67) * (0.68 + 0.74 * t);
-        let fold = (9. * across - t + 0.62 * side).cos();
-        let point = Vec3::new(
-            side * (15. + 25. * t + 6. * arch + 4. * side * t * t) - 9.2 * span * across,
-            y + 2. - (36. - 3. * side) * t - side * 6.8 * span * across,
-            6. + 7. * t * t + span * (5.6 * front + 6. * across * across - 1.1 * fold),
-        );
-        let rib = (1.3 - 5. * across.abs()).clamp(0., 1.);
-        let shadow = 0.13 * (0.5 + 0.5 * fold).powi(3);
-        (
-            point,
-            white.lerp(lavender, (1. - 0.16 * t) * rib + shadow * (1. - rib)),
-        )
-    });
 }
 
 pub(super) fn cyprielle(m: &mut Model) {
@@ -285,13 +225,14 @@ pub(super) fn cyprielle(m: &mut Model) {
             [0, s * 31, s * 22],
         );
     }
-    crown(m);
+    super::super::starter_sculpts::append(m, "cyprielle");
+    bract(m, CREST, [1., 71., -4.], [4., 99., -10.], [6., 5., -2.]);
     for (s, arm, tip, crest, foot) in SIDES {
         m.hinge(arm, [s * 4, 54, 2]);
         m.hinge(tip, [s * 40, 53 - s * 9, 11]);
         m.hinge(crest, [s * 7, 78, -1]);
         let side = s as f32;
-        lateral_petal(m, crest, side);
+
         m.leaf(crest, LIGHT, [11 * s, 73, -3], [20 * s, 54, 2], 7, 6);
         bract(
             m,
@@ -312,62 +253,13 @@ pub(super) fn cyprielle(m: &mut Model) {
             [4.2, 0.38, 3.3],
         );
         slipper(m, foot, side, [22. * side, 8., 8.]);
-        lower_petals(m, side);
+        lower_bracts(m, side);
         m.hinge(tip, [s * 40, 54 - s * 9, 11]);
         tendril(m, arm, tip, side);
     }
 }
 
-/// The midrib forks twice on its way out from the green column.
-/// Both faces share this pattern through the turning edge of the petal.
-fn ribs(t: f32, across: f32) -> f32 {
-    let center = (1.44 - across.abs() * 4.2).clamp(0., 1.);
-    let inner = (1.2 - (across.abs() - t * 0.78).abs() * 5.2).clamp(0., 1.);
-    let outer = (1.1 - (across.abs() - t * 1.35).abs() * 6.2).clamp(0., 1.);
-    center.max(0.9 * inner).max(0.68 * outer) * (1. - t.powi(4))
-}
-
-fn crown(m: &mut Model) {
-    let pink = m.pigment(LIGHT);
-    let white = m.pigment(WHITE);
-    // Turn the sections through a quarter circle as the tip hooks over.
-    m.surface(CREST, "standard", [52, 36], |row, angle| {
-        let t = row as f32 / 36.;
-        let (front, across) = angle.sin_cos();
-        let (rise, lateral) = (1.63 * t).sin_cos();
-        let arch = (PI * t).sin().max(0.);
-        let span = arch.powf(0.68) * (1.27 - 0.54 * t);
-        let fold = (9. * across).cos();
-        let point = Vec3::new(
-            3. + 14. * arch - 36. * t * t + span * 16. * across * lateral,
-            75. + 28. * t + 14. * arch - 6. * t.powi(9) + span * 16. * across * rise,
-            -2. + 11. * t * t + span * (8. * front + 5. * across * across - 1.3 * fold),
-        );
-        (point, white.lerp(pink, ribs(t, across)))
-    });
-    bract(m, CREST, [1., 71., -4.], [4., 99., -10.], [6., 5., -2.]);
-}
-
-fn lateral_petal(m: &mut Model, joint: usize, side: f32) {
-    let pink = m.pigment(LIGHT);
-    let white = m.pigment(WHITE);
-    m.surface(joint, "petal", [40, 26], |row, angle| {
-        let t = row as f32 / 26.;
-        let (front, across) = angle.sin_cos();
-        let arch = (PI * t).sin().max(0.);
-        let span = arch.powf(0.76) * (0.8 + 0.52 * t);
-        let point = Vec3::new(
-            side * (4. + 36. * t + 4. * arch) - 4. * across * span,
-            79. - 16. * t + 6. * arch - side * 12. * across * span,
-            -2. + 8. * t * t + span * (6. * front + 6. * across * across - (10. * across).cos()),
-        );
-        (point, white.lerp(pink, ribs(t, across)))
-    });
-}
-
-fn lower_petals(m: &mut Model, side: f32) {
-    let pink = m.pigment(LIGHT);
-    let white = m.pigment(WHITE);
+fn lower_bracts(m: &mut Model, side: f32) {
     // Wide, recurved pink lips flank a second pair folded behind
     // the crossed roots. A dark sepal cups the base of each lip.
     bract(
@@ -384,33 +276,6 @@ fn lower_petals(m: &mut Model, side: f32) {
         [26. * side, 31., -24.],
         [6., 5., -6.],
     );
-    m.surface(BODY, "lip", [40, 26], |row, angle| {
-        let t = row as f32 / 26.;
-        let (front, across) = angle.sin_cos();
-        let arch = (PI * t).sin().max(0.);
-        let span = arch.powf(0.61) * (0.5 + 1.02 * t);
-        let fold = (8. * across + 0.65 * t).cos();
-        let point = Vec3::new(
-            side * (1. + 43. * t) - 8.5 * across * span,
-            49. - (26. + 4. * side) * t - 3. * arch - side * 12.4 * across * span,
-            -3. + 9. * t * t + span * (8. * front + 4. * across * across - 1.25 * fold),
-        );
-        let glint = (1. - 3.2 * (side * across + 0.32).abs()).max(0.);
-        let vein = (0.5 + 0.5 * fold).powi(3);
-        (point, pink.lerp(white, span * (0.59 * glint + 0.11 * vein)))
-    });
-    m.surface(BODY, "rear-petal", [32, 22], |row, angle| {
-        let t = row as f32 / 22.;
-        let (front, across) = angle.sin_cos();
-        let span = (PI * t).sin().max(0.).powf(0.61) * (0.68 + 0.68 * t);
-        let point = Vec3::new(
-            side * (2. + 14. * t) - 12. * span * across,
-            48. - 28. * t - side * 6. * span * across,
-            -3. - 24. * t + span * (7. * front + 4. * across.abs() - 3.),
-        );
-        let vein = (1. - 4. * across.abs()).max(0.);
-        (point, pink.lerp(white, 0.40 * vein * span))
-    });
 }
 
 fn tendril(m: &mut Model, arm: usize, tip: usize, side: f32) {
