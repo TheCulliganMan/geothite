@@ -91,6 +91,22 @@ export function storyRoute(world, spatial, practice) {
         cleared:'MnN2SouthConvoyDepartureText',warning:'MnN2SouthRoadBlockText',
         alternative:'Southbound return remains open.',direction:'north',tiles,requires:[badgeFlags[1]],toView:view});
     }
+    if (cinematic && number===10) {
+      const city=rooms.get('MnGrandRapids'), script=N(city.id,'EastGate');
+      const tiles=city.triggers.filter(t=>t.kind==='walk over'&&t.script===script).map(t=>[t.x,t.y]);
+      const keeper=N(city.id,'EastOfficer');
+      const actor=city.objects.find(o=>o.script===keeper), steps=city.scripts[script], open=N(city.id,'End');
+      assert.ok(tiles.length&&actor&&steps.some(o=>o.condition==='does not equal RIGHT'&&o.target===open),
+        'Missing Grand Rapids eastbound depot checkpoint');
+      const [first,...anyOf]=branchFlags(steps,'true / yes',open);
+      assert.equal(first,flagId('DEPOT_CLEARED'));
+      assert.deepEqual(anyOf,[flagId('LIGHTHOUSE_SIGNAL'),flagId('SURVEY_RESTORED'),badgeFlags[7]]);
+      gates.push({map:city.id,script,signal:'Survey depot checkpoint',redirect:'Grand Rapids Survey Depot',
+        actor:actor.id,keeper,reopened:N(city.id,'EastClear'),position:[actor.x,actor.y],
+        warning:'MnGrandRapidsEastCheckEvidenceText',cleared:N(city.id,'EastClearText'),
+        alternative:'Westbound return remains open.',direction:'east',tiles,requires:[first],
+        legacy:{anyOf,replaces:[first]},toView:view});
+    }
     const exits = new Set();
     for (const map of maps) {
       for (const edge of spatial.exits.get(map)) {
@@ -423,9 +439,10 @@ export function storyRoute(world, spatial, practice) {
   const briefing = [badgeFlags[6], flagId('LIGHTHOUSE_SIGNAL')];
   const hatch = spatial.exits.get(station).find(e => e.script === 'MnRadioHatch');
   assert.ok(hatch && [...briefing, alert].every(f => hatch.requires.includes(f)), 'Missing west stair guard');
-  const until = branchFlags(rooms.get(marais).scripts.MnRadioAlert, 'true / yes', 'MnRadioEnd');
-  assert.ok(rooms.get(marais).scripts.MN_RADIO_JOSIE.some(s => s.target === 'MnRadioAlert'));
-  stage(8, 'radio-alert', 'Hear the false warning in Grand Marais', marais, 'MnRadioAlert',
+  const alarmScript=cinematic?'MnN2LateMaraisAlert':'MnRadioAlert';
+  const until = branchFlags(rooms.get(marais).scripts[alarmScript], 'true / yes', 'MnRadioEnd');
+  assert.ok(rooms.get(marais).scripts.MN_RADIO_JOSIE.some(s => s.target === alarmScript));
+  stage(8, 'radio-alert', 'Hear the false warning in Grand Marais', marais, alarmScript,
     alert, briefing, {automatic:true, until, choices:['MN_RADIO_JOSIE']});
   function flight(id, title, map, script, offer) {
     const room = rooms.get(map);
