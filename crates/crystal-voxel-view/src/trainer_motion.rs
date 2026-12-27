@@ -111,6 +111,7 @@ pub(super) struct TrainerMotion {
     attention: Vec2,
     torso_attention: Vec2,
     steps: [Vec2; 2],
+    speech: SpeechMotion,
 }
 
 /// Additional pose values for the current field sample. No independent clock.
@@ -125,6 +126,56 @@ pub(crate) struct TrainerPose {
     steps: [Vec2; 2],
     variation: f32,
     battle: Option<VisualBattleSide>,
+    speech: SpeechMotion,
+}
+
+/// Conversational timing is presentation-only. The active cue disappears as
+/// soon as the native printer closes; the arms then ease back to rest.
+#[derive(Clone, Copy, Default)]
+struct SpeechMotion {
+    focus: f32,
+    emphasis: f32,
+    elapsed: f32,
+}
+
+impl SpeechMotion {
+    fn advance(&mut self, active: bool, printing: bool, dt: f32) {
+        let follow = 1. - (-dt.max(0.) * 9.).exp();
+        self.focus += ((if active { 1. } else { 0. }) - self.focus) * follow;
+        self.emphasis += ((if active && printing { 1. } else { 0. }) - self.emphasis) * follow;
+        if active { self.elapsed += dt.max(0.); }
+        if self.focus < 0.001 && !active { *self = Self::default(); }
+    }
+
+    fn apply(self, gesture: &mut Gesture, variation: f32, carrying: bool) {
+        let focus = self.focus;
+        let emphasis = self.emphasis;
+        if focus == 0. { return; }
+        // Stay oriented toward the listener, with non-periodic clause-length
+        // accents rather than repetitive oscillating chatter.
+        let t = self.elapsed;
+        let beat = (0.5 + 0.5 * (t * 3.2 + 0.21 * (t * 0.73).sin()).sin()).powi(3);
+        let accent = emphasis * beat;
+        gesture.nod = gesture.nod * (1. - focus * 0.75) - focus * 0.035 + accent * 0.10;
+        gesture.shoulder *= 1. - focus * 0.4;
+        if !carrying {
+            let hand = usize::from(variation > 0.52);
+            for i in 0..2 {
+                gesture.signal[i] *= 1. - focus;
+                gesture.reach[i] *= 1. - focus;
+            }
+            gesture.signal[hand] += focus * 0.09 + accent * 0.46;
+            gesture.reach[hand] += accent * 0.25;
+            gesture.shoulder += (if hand == 0 { -1. } else { 1. }) * accent * 0.07;
+        }
+    }
+}
+
+impl TrainerMotion {
+    pub(super) fn speech(&mut self, pose: &mut TrainerPose, active: bool, printing: bool, dt: f32) {
+        self.speech.advance(active, printing, dt);
+        pose.speech = self.speech;
+    }
 }
 
 /// A turn or stop reaches the hips before the shoulders and wrists settle.
@@ -263,6 +314,7 @@ impl TrainerMotion {
             steps: self.steps,
             variation,
             battle: None,
+            speech: self.speech,
         }
     }
 }
@@ -291,6 +343,10 @@ impl TrainerPose {
     }
 
     pub(super) fn settling(self) -> bool {
+        self.speech.focus > 0. || self.settling_movement()
+    }
+
+    pub(super) fn settling_movement(self) -> bool {
         self.lead != 0.
             || self.drive != 0.
             || self.steps.iter().any(|step| step.length_squared() > 1e-7)
@@ -370,6 +426,9 @@ impl TrainerPose {
         if let Some(recovery) = self.recovery {
             recovery.apply(&mut gesture, self.lead, self.drive, self.variation);
         }
+        let listener = self.attention.x - follow_player;
+        gesture.look += (listener - gesture.look) * self.speech.focus * 0.8;
+        self.speech.apply(&mut gesture, self.variation, self.town.is_some());
         gesture
     }
 }
@@ -939,4 +998,24 @@ mod tests {
             }
         }
     }
+}
+
+
+#[cfg(test)]
+#[test]
+fn speech_accents_only_while_printing_and_settle_after_close() {
+    let mut motion = SpeechMotion::default();
+    for _ in 0..30 { motion.advance(true, true, 1./60.); }
+    assert!(motion.focus > 0.95 && motion.emphasis > 0.95);
+    let mut speech = Gesture::default();
+    motion.apply(&mut speech, 0.2, false);
+    assert!(speech.signal[0] > 0.09 && speech.signal[1] == 0.);
+    let mut carrying = Gesture::default();
+    motion.apply(&mut carrying, 0.2, true);
+    assert_eq!(carrying.signal, [0.,0.]);
+    for _ in 0..60 { motion.advance(true, false, 1./60.); }
+    assert!(motion.focus > 0.99 && motion.emphasis < 0.001);
+    for _ in 0..90 { motion.advance(false, false, 1./60.); }
+    assert_eq!(motion.focus, 0.);
+    assert_eq!(motion.emphasis, 0.);
 }

@@ -8,7 +8,7 @@ type ConnectedActorParams<'world, 'state> = (
 
 #[cfg(feature = "voxel-view")]
 fn install_world_actor_publication(app: &mut App) {
-    app.add_systems(
+    app.init_resource::<crystal_render_api::VisualFieldSpeech>().add_systems(
         Update,
         publish_visual_world_frame
             .after(render_playfield)
@@ -23,6 +23,8 @@ fn install_world_actor_publication(app: &mut App) {
             .after(apply_visible_battle_screen_offset)
             .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
     )
+    .add_systems(Update, publish_field_speech.after(publish_visual_world_frame)
+        .in_set(crystal_render_api::WorldRenderSet::PresentationExtract))
     .add_systems(
         Update,
         publish_pokemon_dimensions
@@ -35,6 +37,87 @@ fn install_world_actor_publication(app: &mut App) {
             .after(publish_pokemon_dimensions)
             .in_set(crystal_render_api::WorldRenderSet::PresentationExtract),
     );
+}
+
+// Deliberately omit ambiguous multi-speaker cutscenes and system messages.
+#[cfg(feature = "voxel-view")]
+fn direct_speech_label(commands: &[crystal_core::systems::script_text::ScriptTextCommand], script: &str, label: &str) -> bool {
+    !label.is_empty() && commands.iter().any(|c| c.source_script == script
+        && c.command == "jumptextfaceplayer" && c.text_label.as_deref() == Some(label))
+}
+
+#[cfg(feature = "voxel-view")]
+fn publish_field_speech(
+    shell: Res<BevyRuntimeShell>,
+    frame: Res<crystal_render_api::VisualWorldFrame>,
+    objects: Query<&VisibleObjectSprite, With<ObjectMarker>>,
+    mut speech: ResMut<crystal_render_api::VisualFieldSpeech>,
+) {
+    use crystal_render_api::{VisualActorId, VisualFieldSpeech};
+    let next = (|| {
+        let (_, snapshot) = shell.cached_snapshot.as_ref()?;
+        let map = snapshot.overworld.map_name.as_str();
+        if !frame.active || frame.map_id.as_ref() != map || !map.starts_with("Mn")
+            || snapshot.battle.is_some() || snapshot.pending_shop.is_some()
+            || snapshot.ui.active_pokemon_picture.is_some() || shell.pc_notice.is_some()
+            || shell.pokegear_menu_open || shell.pc_hub_session_open
+            || visible_pokecenter_pc_text_boundary(&shell).is_some() || snapshot.ui.menu.is_some()
+            || snapshot.ui.pending_yes_no.is_some() || shell.pending_name_input.is_some()
+            || shell.pending_name_choice.is_some()
+        { return None; }
+        let room = shell.runtime.data().maps.get(map)?;
+        let reveal = shell.field_text_reveal.as_ref()?;
+        let pages = visible_field_dialog_pages(snapshot, &shell)?;
+        if reveal.text != pages.join("\u{1e}") { return None; }
+        let page = pages.get(reveal.page_index)?;
+        // A text-only object may have arbitrary scripted pages, but never
+        // attribute an explicit different speaker, narration, or item notice.
+        let upper = page.trim_start().to_ascii_uppercase();
+        if page.trim().is_empty() || page.lines().any(|l| l.contains(':'))
+            || ["RECEIVED ", "OBTAINED ", "GOT ", "YOU RECEIVED ", "YOU OBTAINED ",
+                "PUT THE ", "YOUR POK", "THE BAG IS", "DOUBLE BATTLE"].iter().any(|p| upper.starts_with(p))
+        { return None; }
+        let identifier = if let (Some(intro), Some(_)) = (&shell.pending_trainer_intro, &shell.field_notice) {
+            if intro.origin_map_name != map || !room.trainer_scripts.contains_key(&intro.source_script) { return None; }
+            let mut bound = room.objects.iter().filter(|o| o.script == intro.source_script);
+            let object = bound.next()?;
+            if bound.next().is_some() { return None; }
+            object.object_identifier.as_deref()?
+        } else {
+            if shell.field_notice.is_some() || !snapshot.ui.text_window_open { return None; }
+            let label = &snapshot.ui.text.as_ref()?.label;
+            let id = shell.shell.session().state().script_runtime.last_talked_object.as_deref()?;
+            let mut bound = room.objects.iter().filter(|o| o.object_identifier.as_deref() == Some(id));
+            let object = bound.next()?;
+            if bound.next().is_some() || !direct_speech_label(&room.script_text_commands, &object.script, label) { return None; }
+            id
+        };
+        // Resolve the actual published local actor, never a nearby lookalike
+        // or a connected-map slot sharing the same numeric index.
+        let mut bound = objects.iter().filter(|o| o.object_identifier.as_deref() == Some(identifier));
+        let object = bound.next()?;
+        if bound.next().is_some() { return None; }
+        let id = VisualActorId::Object(u32::try_from(object.object_index).ok()?);
+        if !frame.actors.iter().any(|a| a.id == id && a.source_id == object.source_id) { return None; }
+        Some(VisualFieldSpeech { map_id: frame.map_id.clone(), speaker: Some(id),
+            printing: reveal.visible_chars < page.chars().count() })
+    })().unwrap_or_default();
+    if *speech != next { *speech = next; }
+}
+
+#[cfg(all(test, feature = "voxel-view"))]
+#[test]
+fn only_direct_faceplayer_text_binds_to_a_dialogue_object() {
+    use crystal_core::systems::script_text::ScriptTextCommand;
+    let commands = [
+        ScriptTextCommand { source_script:"NPC".into(), command:"jumptextfaceplayer".into(), text_label:Some("Greet".into()), command_index:0 },
+        ScriptTextCommand { source_script:"NPC".into(), command:"writetext".into(), text_label:Some("Reward".into()), command_index:1 },
+        ScriptTextCommand { source_script:"Other".into(), command:"jumptextfaceplayer".into(), text_label:Some("Else".into()), command_index:0 },
+    ];
+    assert!(direct_speech_label(&commands, "NPC", "Greet"));
+    assert!(!direct_speech_label(&commands, "NPC", "Reward"));
+    assert!(!direct_speech_label(&commands, "NPC", "Else"));
+    assert!(!direct_speech_label(&commands, "NPC", ""));
 }
 
 /// Publish the rendered overworld and controller-owned continuous pose as a
