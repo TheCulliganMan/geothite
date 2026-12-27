@@ -363,6 +363,37 @@ fn northstar_campaign_earned_party_defeats_ice_and_releases_dispatcher() {
 }
 
 pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
+    if let Some(path) = std::env::var_os("CRYSTAL_NORTHSTAR_ELLIS_RELEASED_SAVE") {
+        let (root, r) = load();
+        let mut c =
+            VisibleShellController::load_save(root.clone(), r.clone(), PathBuf::from(path), None)
+                .expect("genuine same-pack earned Ellis release checkpoint");
+        c.set_runtime_journal_enabled(false);
+        assert_eq!(
+            c.snapshot().expect("real cell release").overworld.map_name,
+            "MnMinneapolisDispatchOffice"
+        );
+        assert_eq!(
+            c.shell.shell.session().state().badges.johto,
+            [true, true, false, false, false, false, false, false]
+        );
+        for flag in [
+            WON,
+            RESCUED,
+            "EVENT_MN_REED_RELAY_DEFEATED",
+            "EVENT_MN_N2_JO_SEARCH_STARTED",
+            "EVENT_MN_N2_CONVOY_TAIL_DEFEATED",
+        ] {
+            assert!(
+                event(&c, flag),
+                "actual earned Ellis release prerequisite {flag}"
+            );
+        }
+        assert!(!event(&c, "EVENT_MN_N2_ELLIS_REUNION"));
+        c = super::northstar_arc_campaign::ellis_home(c, &root, &r);
+        assert!(event(&c, NOTE) && event(&c, "EVENT_MN_N2_ELLIS_REUNION"));
+        return (root, r, c);
+    }
     if let Some(path) = std::env::var_os("CRYSTAL_NORTHSTAR_RELAY_SAVE") {
         let (root, r) = load();
         let mut c =

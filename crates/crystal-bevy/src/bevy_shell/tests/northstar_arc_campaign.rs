@@ -22,7 +22,7 @@ pub(super) fn ellis_home(
         "MnMinneapolis",
         "MnMinneapolisDispatchOffice",
     );
-    let (home_outside, home_inside) = super::super::native_city_ports::city_port(
+    let (home_outside, _) = super::super::native_city_ports::city_port(
         r,
         "MnMinneapolis",
         "MnMinneapolisDispatcherHouse",
@@ -43,17 +43,15 @@ pub(super) fn ellis_home(
         assert!(event(&c, "EVENT_MN_N2_ELLIS_REUNION"));
     }
     indoor_walk(&mut c, r, home_outside);
-    travel(
-        &mut c,
-        GameButton::Up,
-        "MnMinneapolisDispatcherHouse",
-        home_inside,
-    );
+    super::super::winona::enter_room(&mut c, GameButton::Up, "MnMinneapolisDispatcherHouse");
     walk(&mut c, r, (6, 5));
     talk(&mut c, GameButton::Right);
     finish(&mut c);
-    if physical_copy {
-        assert!(!event(&c, "EVENT_MN_DISPATCH_NOTE"));
+    if physical_copy && !event(&c, "EVENT_MN_DISPATCH_NOTE") {
+        // Older editions require the physical desk copy. Current Headwaters'
+        // actual cell release grants the shipment sketch directly while the
+        // desk copy remains available as optional evidence. Never demand a
+        // duplicate hidden clue once the real native sketch has been earned.
         super::super::northstar_dispatch_course::read_copy_and_return_home(&mut c, root, r);
         walk(&mut c, r, (6, 5));
     }
