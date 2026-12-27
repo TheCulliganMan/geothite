@@ -392,6 +392,16 @@ pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, t
             (x + 1, y, GameButton::Left),
             (x, y - 1, GameButton::Down),
         ] {
+            let facing = match dir {
+                GameButton::Up => crystal_core::world::map::Direction::Up,
+                GameButton::Right => crystal_core::world::map::Direction::Right,
+                GameButton::Down => crystal_core::world::map::Direction::Down,
+                GameButton::Left => crystal_core::world::map::Direction::Left,
+                _ => unreachable!(),
+            };
+            if allowed.is_some_and(|d| d != facing) {
+                continue;
+            }
             if source
                 .events
                 .warps
