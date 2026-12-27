@@ -14,6 +14,7 @@ mod frost;
 mod molten;
 mod transport;
 mod tug_authored;
+mod wreck_authored;
 
 const SIDES: [(i32, usize, usize, usize, usize); 2] = [
     (-1, LEFT, LEFT_TIP, LEFT_FOOT, LEFT_HIND),
@@ -28,7 +29,8 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "hatchit" | "doublehex" => timber(m, name),
         "wickit" | "splitbeam" => beacon(m, name),
         "scraplow" | "plowzer" | "sludgeski" => transport::plow(m, name),
-        "wreckquiem" | "tugget" | "lakernaut" => transport::ship(m, name),
+        "wreckquiem" => wreck_authored::sculpt(m),
+        "tugget" | "lakernaut" => transport::ship(m,name),
         "taconib" | "pelletank" | "taconarch" => dragon(m, name),
         "driftpeg" | "fencicle" | "rimeguard" => frost::fence(m, name),
         "cartick" | "haulgeist" => transport::cart(m, name),
