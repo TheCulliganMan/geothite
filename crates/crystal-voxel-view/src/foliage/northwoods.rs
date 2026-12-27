@@ -11,6 +11,7 @@ use crate::mesh::SurfaceMeshData;
 use crate::minnesota;
 use crate::minnesota::habitat::{self, Habitat};
 
+mod authored_conifers;
 mod bole;
 mod broadleaf;
 mod crowns;
@@ -212,6 +213,9 @@ impl Tree {
         let root = tree.root;
         tree.roots(mesh, self, spacing);
         let first = mesh.positions.len();
+        if let Some(detail) = authored_conifers::append(mesh, &tree, self) {
+            return detail;
+        }
         if crate::mesh::atlas_groves::append(mesh, self, root, tree.width, tree.height, tree.phase)
         {
             return tree.fringe(mesh, first, self);

@@ -1,0 +1,145 @@
+//! Premium original Blender conifers, fitted to the existing blocked tree
+//! plot. The near and distant models share the same vertex pool and root,
+//! including color, wind and cutaway. No new map object or collision data.
+use bevy::prelude::{Quat, Vec3};
+use serde::Deserialize;
+use std::sync::OnceLock;
+
+use super::{Canopy, CrownDetail, Tree};
+use crate::{
+    mesh::SurfaceMeshData,
+    model_storage::{self, include_model},
+};
+
+#[derive(Deserialize)]
+struct Model {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    colors: Vec<[f32; 4]>,
+    needles: Vec<bool>,
+    indices: Vec<u32>,
+    far_vertices: usize,
+    far_indices: Vec<u32>,
+}
+
+impl Model {
+    fn checked(source: model_storage::Source<'_>) -> Option<Self> {
+        let model: Self = model_storage::parse(source).ok()?;
+        let n = model.positions.len();
+        let valid = model.normals.len() == n
+            && model.colors.len() == n
+            && model.needles.len() == n
+            && n > 100
+            && n < 2940
+            && model.far_vertices < n
+            && model.far_vertices > 100
+            && model.indices.len().is_multiple_of(3)
+            && model.far_indices.len().is_multiple_of(3)
+            && model.far_indices.len() * 100 < model.indices.len() * 66
+            && model.positions.iter().flatten().all(|v| v.is_finite())
+            && model
+                .normals
+                .iter()
+                .all(|&v| Vec3::from_array(v).is_normalized())
+            && model
+                .colors
+                .iter()
+                .flatten()
+                .all(|v| (0.0..=1.0).contains(v))
+            && model.indices.iter().all(|&i| (i as usize) < n)
+            && model
+                .far_indices
+                .iter()
+                .all(|&i| (i as usize) < model.far_vertices);
+        valid.then_some(model)
+    }
+}
+
+pub(super) fn append(
+    mesh: &mut SurfaceMeshData,
+    tree: &Canopy,
+    species: Tree,
+) -> Option<CrownDetail> {
+    static PINE: OnceLock<Option<Model>> = OnceLock::new();
+    static SPRUCE: OnceLock<Option<Model>> = OnceLock::new();
+    let model = match species {
+        Tree::WhitePine | Tree::SnowPine => PINE.get_or_init(|| {
+            Model::checked(include_model!(
+                "models/northstar_woodlands/white_pine.mesh.json"
+            ))
+        }),
+        Tree::Spruce | Tree::SnowSpruce | Tree::AtlasSpruce => SPRUCE.get_or_init(|| {
+            Model::checked(include_model!(
+                "models/northstar_woodlands/spruce.mesh.json"
+            ))
+        }),
+        _ => return None,
+    }
+    .as_ref()?;
+    let first = mesh.positions.len() as u32;
+    let root_indices = mesh.indices.len();
+    let turn = Quat::from_rotation_y(tree.phase);
+    let scale = Vec3::new(tree.width * 0.71, tree.height, tree.width * 0.71);
+    let winter = species.is_winter();
+    for i in 0..model.positions.len() {
+        let local = Vec3::from_array(model.positions[i]);
+        let n = (turn * (Vec3::from_array(model.normals[i]) / scale)).normalize();
+        let mut color = model.colors[i];
+        // Accumulation varies by local branch and actual slope. A winter
+        // pine retains its green undersides and wood, even in heavy snow.
+        if winter && model.needles[i] && n.y > 0.22 {
+            let weather = 0.73
+                + 0.26
+                    * (local.x * 14. + local.z * 9. + local.y * 22. + tree.phase)
+                        .sin()
+                        .powi(2);
+            let frost = ((n.y - 0.22) * 4.5).clamp(0., 1.) * weather;
+            for (channel, pale) in color[..3].iter_mut().zip([0.83, 0.92, 1.0]) {
+                *channel = *channel * (1. - frost) + pale * frost;
+            }
+        }
+        mesh.positions
+            .push((tree.root + turn * (local * scale)).to_array());
+        mesh.normals.push(n.to_array());
+        mesh.colors.push(color);
+        mesh.uvs.push([0., 0.]);
+    }
+    mesh.indices
+        .extend(model.indices.iter().map(|&i| first + i));
+    Some(CrownDetail::AuthoredLod {
+        vertices: first as usize + model.far_vertices,
+        root_indices,
+        offset: first,
+        model_indices: &model.far_indices,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn exact_blender_models_have_bounded_indexed_lod_and_actual_needle_paint() {
+        for src in [
+            include_model!("models/northstar_woodlands/white_pine.mesh.json"),
+            include_model!("models/northstar_woodlands/spruce.mesh.json"),
+        ] {
+            let m = Model::checked(src).expect("actual exported mesh");
+            assert!(m.indices.len() > 12000);
+            assert!(m.far_indices.len() < 8000);
+            assert!(m.needles.iter().filter(|&&n| n).count() > m.positions.len() / 2);
+            for axis in 0..3 {
+                let extrema = |points: &[[f32; 3]]| {
+                    points
+                        .iter()
+                        .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), v| {
+                            (a.min(v[axis]), b.max(v[axis]))
+                        })
+                };
+                assert_eq!(
+                    extrema(&m.positions),
+                    extrema(&m.positions[..m.far_vertices])
+                );
+            }
+        }
+    }
+}
