@@ -81,96 +81,23 @@ fn smile(m: &mut Model, [y, z]: [i32; 2], width: f32, bend: f32) {
 
 fn griddle(m: &mut Model, name: &str) {
     let tall = name == "stackajack";
-    let syrup = m.pigment(DARK);
-    let cake = m.pigment(LIGHT);
-    let butter = m.pigment(WHITE);
-    stance(m, 22);
-    for layer in 0..if tall { 3 } else { 1 } {
-        let joint = if layer == 2 || !tall { HEAD } else { BODY };
-        // Flapip balances on its edge. Its evolution stacks the same
-        // round cakes flat and spills a scalloped ribbon of syrup.
-        m.surface(joint, "pancake", [56, 28], |row, a| {
-            let t = row as f32 / 28.;
-            let (f, x) = a.sin_cos();
-            let phase = layer as f32 * 1.74;
-            let rim = (1. - (2. * t - 1.).powi(6)).max(0.).powf(0.37);
-            let drip = (0.5 + 0.5 * (9. * a + phase).cos()).powi(6);
-            let crumb = (17. * a + phase).sin() * (19. * t - 3. * a).cos();
-            let radius = rim * (39. + 1.3 * (7. * a + phase).cos() + 0.62 * crumb + 1.65 * drip);
-            let point = if tall {
-                Vec3::new(
-                    radius * x + 1.6 * phase.sin(),
-                    15. + layer as f32 * 21. + 23. * t + 1.4 * x * rim * phase.cos(),
-                    radius * f,
-                )
-            } else {
-                let edge = 2.1 * drip + 0.54 * crumb;
-                Vec3::new(
-                    radius * x,
-                    50. - radius * f,
-                    29. * t - 12. - edge * rim * (1. - t),
-                )
-            };
-            let toasted = if tall {
-                t < 0.24 || t > 0.87 - 0.43 * drip
-            } else {
-                t < 0.21
-            };
-            let edge = (1. - 10. * (t - 0.31).abs()).max(0.);
-            let batter = cake
-                .lerp(syrup, 0.09 + 0.09 * crumb)
-                .lerp(butter, 0.32 * edge);
-            let toast = if tall {
-                syrup
-            } else {
-                let dapple = (0.5 + 0.5 * (11. * a + 5. * rim).cos()).powi(4) * rim;
-                syrup.lerp(cake, 0.07 + 0.35 * dapple + 0.5 * (1. - rim))
-            };
-            (point, if toasted { toast } else { batter })
-        });
+    // Actual baked porous crumb, irregular toasted rims and maple
+    // syrup drape on three offset cake layers. Keep original native
+    // arm/wrist, butter crest, feet and facial expression owners.
+    for (s, arm, tip, _) in SIDES {
+        m.hinge(arm, [s * 25, 43, 1]);
+        m.hinge(tip, [s * 55, 37, 9]);
     }
+    super::starter_sculpts::append(m, name);
     let y = if tall { 69 } else { 52 };
     let z = if tall { 37 } else { 17 };
-    m.block(
-        CREST,
-        WHITE,
-        [3, if tall { 81 } else { 88 }, 2],
-        [12, 4, 10],
-    );
-    for (s, arm, tip, _) in SIDES {
-        m.leaf(arm, LIGHT, [s * 25, 43, 1], [s * 55, 37, 9], 12, 10);
-        m.surface(tip, "syrup-curl", [24, 20], |row, a| {
-            let t = row as f32 / 20.;
-            let (f, x) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.53);
-            let p = Vec3::new(
-                s as f32 * (54. - 13. * t + 5. * span) + 9. * span * x,
-                21. + 29. * t,
-                10. + span * (10. * f + 2. * (7. * x).cos()),
-            );
-            let edge = (1. - 5. * (x - 0.38).abs()).max(0.);
-            (p, syrup.lerp(cake, 0.56 * edge * span))
-        });
-        if tall {
+    if tall {
+        for s in [-1, 1] {
             m.brow([s * 12, 76 + s, 34], WHITE, [10, 4, 6], s * 20 - 6);
         }
     }
-    if tall {
-        m.surface(HEAD, "syrup-beard", [36, 20], |row, a| {
-            let t = row as f32 / 20.;
-            let (f, x) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.51);
-            let point = Vec3::new(
-                span * x * 23.,
-                24. + 36. * t,
-                34. + span * (8. * f + 3. * (12. * x).cos() - 3. * x * x),
-            );
-            (point, syrup.lerp(butter, 0.12 * span * (1. - x.abs())))
-        });
-    }
     face(m, y, z, if tall { [9., -0.7] } else { [8., 3.4] });
 }
-
 fn hotdish(m: &mut Model, name: &str) {
     let large = name == "casserogre";
     let w = if large { 32 } else { 21 };

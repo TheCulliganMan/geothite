@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "asset_family": "griddle-cake-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "griddle-cake-family.blend",
+    "sha256": "545b09da2708e867bd55cdb31521547603e502947883c42d49450cc41c1c0a16"
+  },
+  "evaluated_native_mesh": {
+    "filename": "griddle-cake-family.json",
+    "sha256": "afc5ecaf9b9c1a8a1389d3daf5a9638b6bf9fa0f2005b12652b806f3d85e7c08"
+  },
+  "builder": "tools/build-northstar-griddle-cakes.py",
+  "cpu_preview": "tools/render-northstar-griddle-cakes.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "flapip",
+      "id": "MN_045",
+      "dex_number": 119,
+      "height_inches": 6,
+      "normal_rgb555": [
+        32767,
+        12062,
+        5457,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/flapip/front.2bpp": "33456edf11e70659fc80aff0c1aebf2efb1ffb3edec3e5041892336ec6a8e9aa",
+        "gfx/pokemon/flapip/back.2bpp": "b0fb543ad56a474db704ea1b05974e8fcf368eb3360772dca8ecde90286428b0",
+        "gfx/pokemon/flapip/normal.gbcpal": "284792da3b2c9215675cf45a8c6f9f4b9a0d36b1de1b113af1d43e61775f721f"
+      },
+      "parts": 10,
+      "vertices": 6528,
+      "triangles": 13016,
+      "native_owners": [
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "stackajack",
+      "id": "MN_046",
+      "dex_number": 120,
+      "height_inches": 34,
+      "normal_rgb555": [
+        32767,
+        8927,
+        4336,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/stackajack/front.2bpp": "a834c57aa712d3b812a6258aac54549bfea2c54bde6261c8368a1023bdc430cd",
+        "gfx/pokemon/stackajack/back.2bpp": "d6b0dd2654ecd4b4fe81d449cedc34c7f10130af70efb22593a6a4be87587b33",
+        "gfx/pokemon/stackajack/normal.gbcpal": "bf908546d738c980cf2462ab006e1df3d80dcd5fe8b5197fd70831c80849c0f6"
+      },
+      "parts": 16,
+      "vertices": 13266,
+      "triangles": 26468,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}
