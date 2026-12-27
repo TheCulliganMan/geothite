@@ -13,6 +13,8 @@ mod arena;
 mod depot;
 #[path = "northstar_room_relief/hatchery.rs"]
 mod hatchery;
+#[path = "northstar_room_relief/link.rs"]
+mod link;
 #[path = "northstar_room_relief/manor.rs"]
 mod manor;
 
@@ -359,7 +361,11 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if arena::floor(self, role) || depot::floor(self, role) || manor::floor(self, role) {
+        if link::floor(self, role)
+            || arena::floor(self, role)
+            || depot::floor(self, role)
+            || manor::floor(self, role)
+        {
             return;
         }
         let f = self.p;
@@ -646,6 +652,7 @@ pub(super) fn append(
     arena::append(mesh, grid, plots);
     depot::append(mesh, grid, plots);
     manor::append(mesh, grid, plots);
+    link::append(mesh, grid, plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
