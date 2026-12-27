@@ -463,70 +463,12 @@ fn sturgeon(m: &mut Model, adult: bool) {
 }
 
 fn paddlefish(m: &mut Model, adult: bool) {
-    let [gold, blue] = [LIGHT, DARK].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 44, -7], [29, 24, 48], |p| {
-        let waves = (p.y - 0.42 * p.z - 0.07 * (p.z * 10.).cos()).abs();
-        let back = (p.x.abs() - 0.45 + 0.22 * p.z).abs();
-        let flash = waves.min(back + (-p.y).max(0.));
-        blue.lerp(gold, ((0.18 - flash) * 8.).clamp(0., 1.))
-    });
-    m.ball(HEAD, LIGHT, [0, 42, 30], [28, 22, 30]);
-    m.pair(HEAD, DARK, [17, 55, 43], [12, 13, 12]);
-    eyes(m, [56, 50], 17, 9);
-    mouth(m, LIGHT, [27, 58], if adult { 19 } else { 14 }, 17, 3);
-    gills(m, [LIGHT, DARK], [28, 44, 18], 17);
-    let spread = if adult { 29 } else { 13 };
-    for (s, joint) in FINS {
-        fin(
-            m,
-            joint,
-            [DARK, LIGHT],
-            [s * 9, 42, 3],
-            [s * 50, 14, -13],
-            14,
-        );
-        m.taper(HEAD, LIGHT, [s * 3, 39, 51], [s * spread, 36, 81], 7, 10);
-        mantle(m, HEAD, [s * spread, 36, 83], [15, 8, 20], |p| {
-            let sensor = p.x * p.x + (p.z - 0.21).powi(2) * 0.66;
-            let ring = ((0.13 - (sensor - 0.31).abs()) * 12.).clamp(0., 1.);
-            gold.lerp(blue, ring.max(((0.13 - sensor) * 11.).clamp(0., 1.)))
-        });
-        m.leaf(HEAD, LIGHT, [s * 21, 52, 39], [s * 32, 42, 3], 9, 5);
-    }
-    m.tail_pivots([8, 47, -34], [28, 53, -60]);
-    m.taper(RIGHT, DARK, [0, 44, -25], [29, 54, -61], 17, 9);
-    fork(m, LIGHT, [28, 53, -60], 30, 23);
-    if adult {
-        m.ball(HEAD, LIGHT, [0, 35, 78], [12, 7, 30]);
-        m.ball(HEAD, DARK, [0, 41, 93], [7, 3, 11]);
-        for i in 0..3 {
-            m.tilt(
-                BODY,
-                DARK,
-                [0, 45, 9 - 10 * i],
-                [35 - i, 29 - i, 10],
-                [20, 0, 0],
-            );
-            m.tilt(
-                BODY,
-                LIGHT,
-                [0, 45, 7 - 10 * i],
-                [36 - i, 29 - i, 5],
-                [20, 0, 0],
-            );
-        }
-        fin(
-            m,
-            RIGHT_TIP,
-            [LIGHT, DARK],
-            [25, 54, -56],
-            [73, 58, -94],
-            10,
-        );
-    } else {
-        m.ball(BODY, LIGHT, [0, 34, -3], [25, 17, 39]);
-        sail(m, BODY, [DARK, LIGHT], [0, 58, 10], [0, 53, -35], 22, 3);
-    }
+    super::paddlefish_authored::append(m, if adult { "paddarray" } else { "pinglet" });
+    // The original live eye and jaw controller remains on the new skull.
+    eyes(m,[56,50],17,9);
+    mouth(m,LIGHT,[27,58],if adult {19}else{14},17,3);
+    for (s,joint) in FINS {m.hinge(joint,[s*19,35,-1]);}
+    m.tail_pivots([8,47,-34],[28,53,-60]);
 }
 
 fn trout(m: &mut Model, adult: bool) {
