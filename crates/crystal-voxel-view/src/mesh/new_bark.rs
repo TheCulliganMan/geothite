@@ -2876,6 +2876,15 @@ fn surface_material(
             && (owner == Some("northstar/winter-hut")
                 || cells[world].source.metatile_id == 5
                     && owner == Some(crate::foliage::GroveFamily::WinterPine.label()));
+        // An imported forest $05 canopy is still the same reserved plot in
+        // thaw. The renderer labels its actual green model AncientForest
+        // instead of WinterPine; that must not invalidate the already proved
+        // donor underlay. Admit only the original map-specific donor identity.
+        let thawed_imported_floor = material == GroundMaterial::Lawn
+            && owner == Some(crate::foliage::GroveFamily::AncientForest.label())
+            && cells[world].source.tileset_id.as_ref() == "forest"
+            && cells[world].source.metatile_id == 5
+            && modeled_exteriors::imported_tree_floor_donor(map, sample);
         // A native Boundary bench borrows the lawn of its Johto neighbors.
         // Its claim proves the entire drawing and the same-map grass donor.
         let bench_floor = owner == Some(super::minnesota_streets::boundary::PLOT)
@@ -2885,7 +2894,7 @@ fn surface_material(
             && sample.metatile_id == 2
             && sample.tile_index == 5
             && material == GroundMaterial::Lawn;
-        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !bench_floor {
+        if cells[world].source.tileset_id != sample.tileset_id && !snow_floor && !thawed_imported_floor && !bench_floor {
             return None;
         }
         // Water beds beneath the complete harbor models were authored at
@@ -10173,6 +10182,32 @@ mod tests {
             assert_eq!(mesh.footing_heights, [-2.]);
             assert_eq!(mesh.authored_cells, [None]);
         }
+    }
+
+    #[test]
+    fn thawed_imported_canopy_uses_exact_same_lawn_donor_as_snow() {
+        let f = frame(1, 1, vec![material_source("forest", 5, 0, 0, 0x0c)]);
+        let cells: Vec<_> = f.tiles.iter().collect();
+        let g = GridGeometry {
+            width: 1, height: 1, tile_width: 8., tile_height: 8.,
+            origin_x: 0., origin_z: 0.,
+        };
+        let p = [[0.,0.,0.],[0.,0.,8.],[8.,0.,8.],[8.,0.,0.]];
+        let donor = material_source("johto", 1, 0, 0, 5);
+        let owner = Some(crate::foliage::GroveFamily::AncientForest.label());
+        let material = |map, source: &VisualTileSource, claimed| {
+            surface_material(map, &p, [0.,1.,0.], source, &cells, &g, &[claimed])
+        };
+        // Exact live thaw forest owner previously failed the cross-atlas
+        // check; snow's WinterPine owner already admitted the same donor.
+        assert_eq!(material("MnRainyRiverIcefields", &donor, owner), Some(GroundMaterial::Lawn));
+        assert_eq!(material("MnRainyRiverIcefields", &donor, Some("winter/pine")), Some(GroundMaterial::Lawn));
+        assert_eq!(material("MnRainyRiverIcefields", &donor, None), None);
+        assert_eq!(material("IlexForest", &donor, owner), None);
+        let changed = material_source("johto", 2, 0, 0, 5);
+        assert_eq!(material("MnRainyRiverIcefields", &changed, owner), None);
+        let path = material_source("johto", 1, 0, 0, 6);
+        assert_eq!(material("MnRainyRiverIcefields", &path, owner), None);
     }
 
     #[test]

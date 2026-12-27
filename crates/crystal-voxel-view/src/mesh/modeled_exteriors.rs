@@ -1591,6 +1591,12 @@ fn tree_kind(cells: &[&VisualTile], g: &GridGeometry, p: TreePlacement) -> Optio
         _ => return None,
     })
 }
+/// The two seasonal presentations of the same complete imported canopy
+/// share the original exact backing identity.
+pub(super) fn imported_tree_floor_donor(map: &str, source: &VisualTileSource) -> bool {
+    winter_tree_ground::donor_matches(map, source)
+}
+
 pub(super) fn tree_ground(
     map: &str,
     cells: &[&VisualTile],
