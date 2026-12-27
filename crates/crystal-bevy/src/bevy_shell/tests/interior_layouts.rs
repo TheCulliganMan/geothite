@@ -121,7 +121,7 @@ fn ice_operations_physical_native_receipt() {
             assert_eq!(mesh.footing_heights[i], 0.);
         }
     }
-    for warp in &f.boundary_warps {
+    for warp in f.boundary_warps.iter() {
         for (dx, dz) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
             let col = warp.x * 2 + dx - f.grid_origin.x;
             let row = warp.y * 2 + dz - f.grid_origin.y;
