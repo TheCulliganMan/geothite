@@ -259,7 +259,7 @@ fn background_donor_keeps_palette_and_grain_origin_across_map_handoff_in_both_bu
         polish_world_surfaces_from_frame(&mut mesh, frame, &cells, &g, &[]);
         assert!(mesh.background.is_none());
         let mut correct = GroundFinish::new("NewBarkTown", &cells, &g, [-8, 0]);
-        correct.select_source_style("NewBarkTown", [-8, 0], false, true);
+        correct.select_source_style("NewBarkTown", [-8, 0], false, true, None);
         let incorrect = GroundFinish::new("Route29", &cells, &g, [72, 0]);
         assert_ne!(
             correct.color(GroundMaterial::Path, apron.positions[0]),

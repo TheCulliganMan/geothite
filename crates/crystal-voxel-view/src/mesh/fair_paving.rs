@@ -509,7 +509,8 @@ impl Square<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{GridGeometry, TerrainMeshData, append};
+    use super::{GridGeometry, TerrainMeshData, append, append_street_cell};
+    use crate::mesh::CellShape;
     use crate::mesh::tests::{frame, source_with_tile};
 
     #[test]
