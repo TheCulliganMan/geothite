@@ -267,7 +267,20 @@ fn optional_falls_native_skier_and_weather_service() -> Result<()> {
 fn optional_rapids_native_mill_controls() -> Result<()> {
     let (root, r) = load()?;
     let map = "MnGrandRapidsMillwrightHall";
-    let mut c = fixture(&root, &r, map, (5, 5));
+    let mut c = fixture(&root, &r, "MnGrandRapids", (27,12));
+    super::winona::enter_room(&mut c,Up,map);
+    c = capture(c,"NORTHSTAR_TOWN_QA_DIR","rapids-millwright-workshop")?;
+    for (at,face,label,words) in [
+        ((2,4),Up,"MnGrandRapidsMillwrightHallRead0Text", &["Grease it first."][..]),
+        ((4,4),Up,"MnGrandRapidsMillwrightHallRead1Text", &["Raise the gate."][..]),
+        ((2,5),Down,"MnGrandRapidsMillwrightHallRead2Text", &["500."][..]),
+    ] {
+        walk(&mut c,&r,at);
+        talk(&mut c,face);
+        super::winona::cinematic_read(&mut c,label,words);
+        assert!(!event(&c,"EVENT_MN_QT_MILL_TUNED"));
+    }
+    walk(&mut c,&r,(5,5));
     talk(&mut c, Up);
     menu(&mut c);
     press(&mut c, Down);
