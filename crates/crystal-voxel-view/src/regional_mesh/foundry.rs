@@ -1,5 +1,6 @@
 //! Taconite, frost, shipping and the machinery of the Iron Range.
 
+mod taconite_dragons;
 use std::f32::consts::PI;
 
 use bevy::prelude::Vec3;
@@ -28,7 +29,7 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "wickit" | "splitbeam" => beacon(m, name),
         "scraplow" | "plowzer" | "sludgeski" => transport::plow(m, name),
         "wreckquiem" | "tugget" | "lakernaut" => transport::ship(m, name),
-        "taconib" | "pelletank" | "taconarch" => dragon(m, name),
+        "taconib" | "pelletank" | "taconarch" => taconite_dragons::sculpt(m, name),
         "driftpeg" | "fencicle" | "rimeguard" => frost::fence(m, name),
         "cartick" | "haulgeist" => transport::cart(m, name),
         "emberm" | "smoulden" | "cinderfen" => molten::peat(m, name),
@@ -311,125 +312,6 @@ fn beacon(m: &mut Model, name: &str) {
         };
         (p, color)
     });
-}
-
-fn dragon(m: &mut Model, name: &str) {
-    let n = match name {
-        "taconib" => 1,
-        "pelletank" => 2,
-        _ => 3,
-    };
-    m.ball(BODY, DARK, [0, 34, -9], [25 + n * 3, 25, 43]);
-    m.ball(HEAD, LIGHT, [0, 53, 32], [24, 23, 25]);
-    // Broad, shortened snout leaves the eye sockets clear from above.
-    let (lid, _) = m.eye_joints(HEAD, 58, 5);
-    m.pair(lid, WHITE, [14, 58, 51], [8, 7, 5]);
-    m.eyes(HEAD, [0, 58, 55], 13, 5);
-    let jaw = m.jaw([0, 40, 41]);
-    m.block(jaw, DARK, [0, 36, 53], [16, 7, 17]);
-    m.block(HEAD, LIGHT, [0, 46, 56], [19, 8, 18]);
-    m.block(HEAD, INK, [0, 39, 63], [16, 2, 10]);
-    m.tilt(jaw, LIGHT, [0, 37, 66], [11, 2, 6], [-10, 0, 0]);
-    m.pair(HEAD, INK, [8, 49, 73], [3, 2, 2]);
-    // The forehead seam grows into a fluted ore crown.
-    for side in [-1, 1] {
-        m.leaf(HEAD, DARK, [0, 63, 56], [side * (10 + 3 * n), 75, 30], 5, 5);
-        if n > 1 {
-            m.leaf(HEAD, LIGHT, [side * 5, 68, 49], [side * 9, 75, 21], 4, 4);
-        }
-    }
-    let tail = m.brush([0, 30, -36]);
-    m.taper(tail, DARK, [0, 31, -30], [16, 18, -85], 19, 7);
-    m.leaf(tail, LIGHT, [12, 21, -74], [34, 46, -103], 10, 10);
-    for i in 0..n {
-        m.tilt(
-            tail,
-            LIGHT,
-            [6 + i * 4, 32 - i * 3, -49 - 11 * i],
-            [13 - i * 2, 9, 8],
-            [-31, 0, 0],
-        );
-    }
-    for i in 0..=n {
-        let y = 54 - i * 4;
-        let z = 10 - i * 17;
-        // Each overlapping plate wraps down the ribs and ends in a
-        // bevel. Mature armor has a taller ridge along the spine.
-        let [iron, edge] = [DARK, LIGHT].map(|i| m.pigment(i));
-        m.surface(BODY, "scute", [28, 20], |row, angle| {
-            let (front, x) = angle.sin_cos();
-            let (t, r) = (PI * (row as f32 / 20. - 0.5)).sin_cos();
-            let flank = (r * x).abs();
-            let rise = (1. - flank).powi(3) * n as f32;
-            let p = Vec3::new(
-                x * r * (27. + 2. * n as f32),
-                y as f32 + 11. * t - 13. * flank * flank + rise - front * r * 6.,
-                z as f32 - 5. * t + 15. * front * r,
-            );
-            let seam = ((t - 0.38 - 0.5 * flank) * 7.).clamp(0., 1.);
-            (p, edge.lerp(iron, seam))
-        });
-        if n == 3 {
-            m.taper(BODY, LIGHT, [0, y + 6, z], [0, y + 16, z - 17], 11, 2);
-        }
-    }
-    for (s, arm, _, foot, hind) in SIDES {
-        m.brow([s * 13, 65, 50], DARK, [13, 4, 6], s * 22);
-        m.taper(HEAD, WHITE, [s * 11, 41, 68], [s * 11, 32, 69], 3, 0);
-        m.tilt(HEAD, DARK, [s * 19, 50, 36], [7, 12, 14], [19, s * 24, 0]);
-        m.leaf(HEAD, LIGHT, [s * 18, 51, 43], [s * 25, 69, 18], 7, 7);
-        // The ore horns grow directly from the skull. The large crest
-        // of Taconarch can flex independently.
-        m.taper(
-            if n == 3 { CREST } else { HEAD },
-            DARK,
-            [s * 14, 66, 25],
-            [s * (16 + n * 4), 78 + n * 5, 14],
-            8,
-            0,
-        );
-        m.ball(arm, DARK, [s * 23, 37, 16], [17; 3]);
-        if n >= 2 {
-            m.ball(BODY, LIGHT, [s * 25, 43, -28], [15; 3]);
-            m.ball(arm, LIGHT, [s * 30, 42, 18], [14; 3]);
-        }
-        if n == 3 {
-            m.leaf(CREST, LIGHT, [s * 12, 61, 25], [s * 46, 79, -23], 12, 10);
-            m.tilt(
-                CREST,
-                DARK,
-                [s * 29, 75, -2],
-                [18, 4, 12],
-                [0, s * 38, s * 13],
-            );
-            m.taper(CREST, LIGHT, [s * 11, 75, 35], [s * 26, 94, -8], 11, 3);
-        }
-        for (j, z) in [(foot, 24), (hind, -34)] {
-            m.taper(
-                j,
-                LIGHT,
-                [s * 23, 37, z],
-                [s * 28, 8, z + 4],
-                10 + n * 2,
-                12,
-            );
-            m.block(j, DARK, [s * 28, 8, z + 10], [15, 8, 17]);
-            for toe in -1..=1 {
-                m.taper(
-                    j,
-                    WHITE,
-                    [s * 28 + toe * 8, 7, z + 21],
-                    [s * 28 + toe * 10, 3, z + 33 - toe * toe * 4],
-                    4,
-                    1,
-                );
-            }
-            m.tilt(j, DARK, [s * 32, 24, z + 4], [9, 5, 14], [-12, 0, -s * 19]);
-        }
-        if n == 3 {
-            m.leaf(BODY, LIGHT, [s * 21, 30, -3], [s * 43, 64, -22], 13, 12);
-        }
-    }
 }
 
 fn runestone(m: &mut Model) {
