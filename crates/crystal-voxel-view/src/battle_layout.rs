@@ -427,6 +427,14 @@ impl BattleSceneLayout {
     }
 
     pub(crate) fn for_bodies(bodies: [Option<BattleBody>; 2], viewport: Vec2) -> Self {
+        Self::for_free_stage(bodies, viewport, true)
+    }
+
+    fn for_free_stage(
+        bodies: [Option<BattleBody>; 2],
+        viewport: Vec2,
+        compact_enabled: bool,
+    ) -> Self {
         let mut layout = Self::default();
         let viewport = if viewport.is_finite() && viewport.min_element() > 0.0 {
             viewport
@@ -459,7 +467,7 @@ impl BattleSceneLayout {
                     .fold(0.0, f32::max)
             })
         });
-        let compact=compact_regional_pair(bodies);
+        let compact=if compact_enabled { compact_regional_pair(bodies) } else { 0.0 };
         let separation=(DEFAULT_SEPARATION*(1.0-0.46*compact))
             .max(radii[0]+radii[1]+1.2-0.55*compact);
         let origin_scale=separation/DEFAULT_SEPARATION;
@@ -1002,20 +1010,11 @@ mod framing_tests {
         assert!(compact>0.5,"actual early partner geometry should qualify: {compact}");
         let viewport=Vec2::new(960.,864.);
         let safe=Vec2::new(0.23,0.75);
-        // Emulate the prior full arena floor: preserve every body extent but
-        // disable only the size-based compaction via the helper's regional gate.
-        let legacy_bodies=bodies.map(|body|body.map(|mut b|{b.regional=false;b}));
+        // Compare the exact prior stage policy with the same body poses,
+        // full animation envelopes, source bank and portrait orientation.
         let new=BattleSceneLayout::for_bodies(bodies,viewport).reserve_ui(bodies,safe);
-        let mut baseline=BattleSceneLayout::for_bodies(legacy_bodies,viewport);
-        // Compare like-for-like orientation, actor poses/paint and measured
-        // screen bounds; only the old origin separation/camera floor differ.
-        baseline.body_poses=std::array::from_fn(|i|{
-            let mut pose=new.body_poses[i].unwrap();
-            pose.translation+=baseline.origins[i]-new.origins[i];
-            Some(pose)
-        });
-        baseline.distance=9.75;
-        baseline=baseline.reserve_ui(bodies,safe);
+        let baseline=BattleSceneLayout::for_free_stage(bodies,viewport,false)
+            .reserve_ui(bodies,safe);
         assert_eq!(new.arena_scale,1.0);
         assert_eq!(baseline.arena_scale,1.0);
         assert!(new.origins[0].distance(new.origins[1])<baseline.origins[0].distance(baseline.origins[1]));
@@ -1045,6 +1044,7 @@ mod framing_tests {
         let mixed=BattleSceneLayout::for_bodies([bodies[0],Some(giant)],viewport);
         assert!(mixed.arena_scale>=1.0);
         assert_eq!(mixed.body_poses[1].unwrap().scale,giant.scale);
+        assert_eq!(mixed,BattleSceneLayout::for_free_stage([bodies[0],Some(giant)],viewport,false));
     }
 
     #[test]
