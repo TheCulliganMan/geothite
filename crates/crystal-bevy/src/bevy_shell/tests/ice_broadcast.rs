@@ -572,7 +572,15 @@ fn visit_clinic(
     interior_life::walk(&mut c, r, (3, 7));
     at(&mut c, "MnStPaul", (13, 42));
     walk(&mut c, r, (8, 9));
-    travel(&mut c, Up, DEPOT, (15, 21));
+    let arrival = if r.data().maps[DEPOT]
+        .scripts
+        .contains_key("MnN2LateDepotScene")
+    {
+        (15, 23)
+    } else {
+        (15, 21)
+    };
+    travel(&mut c, Up, DEPOT, arrival);
     Ok(c)
 }
 
