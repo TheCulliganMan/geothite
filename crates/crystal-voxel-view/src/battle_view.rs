@@ -82,6 +82,8 @@ mod capture_tiles;
 mod row_capture;
 #[path = "battle_skinning.rs"]
 mod skinning;
+#[path = "battle_stage_lighting.rs"]
+mod stage_lighting;
 
 #[derive(Default)]
 pub struct BattleViewPlugin;
@@ -135,7 +137,7 @@ impl Plugin for BattleViewPlugin {
             .init_resource::<BattleUiBounds>()
             .init_resource::<BattleSourceBodyRegistrations>()
             .init_resource::<capture_bridge::BattleCaptureBridge>()
-            .add_systems(Startup, setup_battle_scene)
+            .add_systems(Startup, (setup_battle_scene, stage_lighting::setup))
             .add_systems(
                 PostUpdate,
                 trace_battle_visibility
@@ -177,6 +179,7 @@ impl Plugin for BattleViewPlugin {
                     sync_battle_layout,
                     capture_bridge::select_capture_bridge,
                     sync_battle_scene,
+                    stage_lighting::sync,
                     trainers::sync,
                     sync_battle_source_registration,
                     skinning::sync,
