@@ -202,7 +202,8 @@ fn sync_tilt_shift(
     let (Some(settings), Some(frame)) = (settings, frame) else {
         return;
     };
-    let enabled = tilt_shift_enabled(effective(adapter.as_deref()), settings.camera.first_person)
+    let quality = effective(adapter.as_deref());
+    let enabled = tilt_shift_enabled(quality, settings.camera.first_person)
         && tilt_shift_requested();
     let heights = terrain
         .as_ref()
@@ -237,7 +238,9 @@ fn sync_tilt_shift(
         let band = focus.filter(|_| active).and_then(|focus| {
             TiltShift::for_trainer(projection, transform, focus, frame.tile_size.y, height).map(
                 |band| {
-                    if exploration_focus(&frame) {
+                    if quality == Quality::High && crate::minnesota::outdoors(&frame.map_id) {
+                        band.native_landscape()
+                    } else if exploration_focus(&frame) {
                         band.readable_exterior()
                     } else {
                         band
