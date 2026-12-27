@@ -132,12 +132,21 @@ pub(super) fn try_crossing(
             if let Some(intro) = &c.shell.pending_trainer_intro
                 && intro.origin_map_name == "MnR04C00R00"
             {
-                let (trainer, flag) = match intro.source_script.as_str() {
-                    "MN_R04_T01" => ("MN_R04_T01", "EVENT_MN_R04_TRAINER_01"),
-                    "MN_R04_T02" => ("MN_R04_T02", "EVENT_MN_R04_TRAINER_02"),
-                    other => panic!("unexpected R04 trainer challenge: {other}"),
-                };
-                if !super::super::rochester_earned::try_battle(c, r, trainer, flag) {
+                // The installed route now has additional trainer classes and
+                // optional opponents. Resolve their actual script and victory
+                // flag from the loaded map rather than a two-trainer list.
+                let source = intro.source_script.clone();
+                let trainer = r.data().maps["MnR04C00R00"]
+                    .trainer_scripts
+                    .values()
+                    .find(|script| script.trainer_id == source)
+                    .unwrap_or_else(|| panic!("unexpected native R04 trainer challenge: {source}"));
+                if !super::super::rochester_earned::try_battle(
+                    c,
+                    r,
+                    &trainer.trainer_id,
+                    &trainer.event_flag,
+                ) {
                     return false;
                 }
                 unexpected_blocks.clear();

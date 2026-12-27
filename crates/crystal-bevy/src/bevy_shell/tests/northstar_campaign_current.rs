@@ -65,8 +65,17 @@ pub(super) fn current() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             VisibleShellController::load_save(root.clone(), r.clone(), PathBuf::from(path), None)
                 .expect("genuine same-pack Current Badge victory checkpoint");
         c.set_runtime_journal_enabled(false);
-        let (door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisGym");
-        location(&mut c, "MnMinneapolis", door);
+        let map = c
+            .snapshot()
+            .expect("actual Current exit")
+            .overworld
+            .map_name;
+        if map == "MnMinneapolisCornerHome" {
+            assert!(earned_city_services(&c, &r));
+            super::super::rochester_earned::leave_service_room(&mut c, &r, "MnMinneapolis");
+        } else {
+            assert_eq!(map, "MnMinneapolis");
+        }
         for flag in [
             "EVENT_MN_GYM_1_DEFEATED",
             "EVENT_MN_GYM_2_DEFEATED",
@@ -143,6 +152,14 @@ pub(super) fn st_paul_arrival(r: &CrystalRuntime) -> (i16, i16) {
     )
 }
 
+fn earned_city_services(c: &VisibleShellController, r: &CrystalRuntime) -> bool {
+    let state = c.shell.shell.session().state();
+    ["BICYCLE", "HM_STRENGTH", "COIN_CASE"]
+        .iter()
+        .all(|item| state.bag.quantity(&r.data().items[*item]) == 1)
+        && state.registered_key_item.as_deref() == Some("BICYCLE")
+}
+
 fn depart(
     root: AssetRoot,
     r: CrystalRuntime,
@@ -161,7 +178,16 @@ fn depart(
             .quantity(&r.data().items["TM_THUNDERPUNCH"]),
         1
     );
-    super::northstar_earned_services::minneapolis(&mut c, &r, &root);
+    if !earned_city_services(&c, &r) {
+        super::northstar_earned_services::minneapolis(&mut c, &r, &root);
+    }
+    assert!(earned_city_services(&c, &r));
+    continue_in_place(
+        &mut c,
+        &root,
+        &r,
+        "campaign-earned-minneapolis-services-complete",
+    );
     for attempt in 0..4 {
         care(&mut c, &r);
         let (approach, arrival) = east_road_port(&mut c, &r, "MnR04C00R00");
