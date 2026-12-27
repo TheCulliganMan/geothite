@@ -1428,6 +1428,11 @@ fn stall(
     width: usize,
     address: [i32; 2],
 ) {
+    let snowy = crate::minnesota::snow_at(
+        mesh.snow_ground,
+        "MnStateFairgrounds",
+        address.map(|v| v as f32 * 2. + 1.),
+    ) >= 0.5;
     let (west, _, _, south) = grid.bounds(tile.column as usize, tile.row as usize + 3);
     let start = mesh.solid.positions.len();
     let mut stand = Structure {
@@ -1466,6 +1471,14 @@ fn stall(
             CREAM
         };
         stand.block([x, x + 2.], [2.45, 2.83], [4.01, 5.94], stripe);
+        if snowy {
+            stand.block(
+                [x + 0.08, x + 1.92],
+                [2.83, 2.91],
+                [4.28, 5.92],
+                [0.86, 0.93, 0.97],
+            );
+        }
         stand.block([x + 0.04, x + 1.96], [2.21, 2.48], [4.03, 4.27], stripe);
     }
     midway::append(&mut stand, address, width);
@@ -1544,7 +1557,11 @@ pub(super) fn append_facades(
         let indices =
             (top..bottom).flat_map(|row| row * grid.width + left..row * grid.width + right);
         if indices.clone().any(|i| {
-            claimed[i] || reserved[i] || mesh.authored_cells.get(i).is_some_and(Option::is_some)
+            claimed[i]
+                || reserved[i]
+                || mesh.authored_cells.get(i).is_some_and(Option::is_some)
+                || (south_districts::recognized(site)
+                    && frame.scenery_map_at(cells[i].column, cells[i].row) != owner)
         }) {
             continue;
         }

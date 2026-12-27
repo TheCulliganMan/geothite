@@ -61,6 +61,7 @@ pub(super) fn append(
         let u = (ox + tile.column as i32).div_euclid(4);
         let v = (oz + tile.row as i32).div_euclid(4);
         let seed = (u.rem_euclid(173) * 31 + v.rem_euclid(173) * 19).rem_euclid(173) as usize;
+        let start = mesh.solid.positions.len();
         let mut square = Square {
             out: &mut mesh.solid,
             west,
@@ -80,9 +81,35 @@ pub(super) fn append(
             0x99 => square.meadow(seed),
             _ => continue,
         }
+        // Authored pavements bypass the ordinary town palette. Carry the
+        // same real ground season to their mosaic, wood and painted stones.
+        let snow = crate::minnesota::frame_snow_cover(
+            frame,
+            "MnStateFairgrounds",
+            [
+                (ox + tile.column as i32) as f32 + 2.,
+                (oz + tile.row as i32) as f32 + 2.,
+            ],
+        );
+        winter_colors(&mut mesh.solid, start, snow, source.metatile_id == 0x99);
         for j in indices {
             claimed[j] = true;
             mesh.authored_cells[j] = Some("northstar/fair-paving");
+        }
+    }
+}
+
+/// Snow on full native floor patterns, not an extra coplanar decal. Keep a
+/// subdued trace of warm bricks and festival motifs under the walked snow.
+pub(super) fn winter_colors(mesh: &mut SurfaceMeshData, start: usize, snow: f32, grass: bool) {
+    let alpha = snow * if grass { 0.92 } else { 0.79 };
+    if alpha <= 0. {
+        return;
+    }
+    let winter = [0.79, 0.87, 0.94];
+    for color in &mut mesh.colors[start..] {
+        for i in 0..3 {
+            color[i] += (winter[i] - color[i]) * alpha;
         }
     }
 }
@@ -359,6 +386,49 @@ mod tests {
                 (area - 1024.).abs() < 0.01,
                 "block {block:x} has area {area}"
             );
+        }
+    }
+    #[test]
+    fn custom_fair_mosaics_and_wood_get_authoritative_winter_without_new_faces() {
+        let grid = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for block in [0x8e, 0x90, 0x93, 0x99] {
+            let mut view = frame(
+                4,
+                4,
+                (0..16)
+                    .map(|i| {
+                        let mut s = source_with_tile(block, i % 4, i / 4, 0x3c);
+                        s.tileset_id = "mn_state_fair_native".into();
+                        s
+                    })
+                    .collect(),
+            );
+            view.map_id = "MnStateFairgrounds".into();
+            let mut render = |winter| {
+                view.snow_ground = Some(winter);
+                let cells = view.tiles.iter().collect::<Vec<_>>();
+                let mut mesh = TerrainMeshData {
+                    authored_cells: vec![None; 16],
+                    ..Default::default()
+                };
+                let mut claimed = [false; 16];
+                append(&mut mesh, &view, &cells, &grid, &mut claimed, &[false; 16]);
+                assert!(claimed.into_iter().all(|c| c));
+                mesh
+            };
+            let summer = render(false);
+            let winter = render(true);
+            assert_eq!(summer.solid.positions, winter.solid.positions);
+            assert_eq!(summer.solid.indices, winter.solid.indices);
+            assert_ne!(summer.solid.colors, winter.solid.colors);
+            assert!(winter.solid.colors.iter().all(|c| c[2] > 0.73));
         }
     }
 }

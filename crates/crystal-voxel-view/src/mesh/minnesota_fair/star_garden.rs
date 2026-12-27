@@ -47,7 +47,7 @@ impl Lot<'_> {
         }
     }
 
-    pub(super) fn star_fountain(&mut self) {
+    pub(super) fn star_fountain(&mut self, snowy: bool) {
         let center = Vec3::new(1., 0., 1.);
         for (low, high, paint) in [
             ([0., 0.84], [0.13, 0.92], IRON),
@@ -57,7 +57,11 @@ impl Lot<'_> {
             ([0.53, 0.98], [0.61, 0.98], GOLD),
             ([0.61, 0.98], [0.63, 0.82], SUN),
             ([0.63, 0.82], [0.52, 0.80], BLUE),
-            ([0.55, 0.81], [0.55, 0.16], LAKE),
+            (
+                [0.55, 0.81],
+                [0.55, 0.16],
+                if snowy { [0.49, 0.76, 0.89] } else { LAKE },
+            ),
             ([0.54, 0.33], [0.96, 0.21], BLUE),
             ([0.96, 0.21], [1.05, 0.30], GOLD),
             ([1.05, 0.30], [1.15, 0.22], SUN),
@@ -67,7 +71,7 @@ impl Lot<'_> {
         }
 
         // Six parabolic jets start below the sculpture and return to the pool.
-        for jet in 0..6 {
+        for jet in 0..if snowy { 0 } else { 6 } {
             let dir = spoke(jet, 6);
             let across = Vec3::Y.cross(dir);
             let point = |j: usize, k: usize| {

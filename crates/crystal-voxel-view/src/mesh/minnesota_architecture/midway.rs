@@ -8,6 +8,7 @@ use bevy::prelude::Vec2;
 use super::{CREAM, GOLD, IRON, Paint, Structure};
 
 pub(super) mod avenue;
+mod vendors;
 
 const CHERRY: Paint = [0.94, 0.055, 0.078];
 const LAKE: Paint = [0.028, 0.26, 0.73];
@@ -18,6 +19,9 @@ const MILK: Paint = [1., 0.94, 0.80];
 const STRIPES: [Paint; 6] = [CHERRY, TEAL, SUN, LAKE, PLUM, CHERRY];
 
 pub(super) fn stripe([x, y]: [i32; 2], bay: usize) -> Option<Paint> {
+    if let Some(ink) = vendors::stripe([x, y]) {
+        return Some(ink);
+    }
     match (x, y) {
         (54, 10) | (28, 16) | (36 | 52, 62) => Some(STRIPES[bay % STRIPES.len()]),
         (8, 24) | (80, 22) => Some(CHERRY),
@@ -29,6 +33,9 @@ pub(super) fn stripe([x, y]: [i32; 2], bay: usize) -> Option<Paint> {
 }
 
 pub(super) fn append(stand: &mut Structure<'_>, address: [i32; 2], width: usize) {
+    if vendors::append(stand, address, width) {
+        return;
+    }
     match (address, width) {
         ([8, 24], 8) => stand.wheel(),
         ([16, 24], 8) => stand.ring_toss(),

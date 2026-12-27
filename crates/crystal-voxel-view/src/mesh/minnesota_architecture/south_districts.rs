@@ -561,7 +561,8 @@ pub(super) fn append(
     let (x, _, z, south) = grid.bounds(site.left + site.door + 1, bottom);
     let start = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
-    let snowy = crate::minnesota::snow_at(mesh.snow_ground, owner, door.map(|v| v as f32 + 0.5)) > 0.5;
+    let snowy =
+        crate::minnesota::snow_at(mesh.snow_ground, owner, door.map(|v| v as f32 * 2. + 1.)) > 0.5;
     let mut h = Structure {
         surface: &mut mesh.solid,
         grid,
