@@ -143,6 +143,9 @@ fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> 
             page(&mut c, "MnRadioAlarmText");
         } else {
             travel(&mut c, Down, "MnGrandMarais", (15, 9));
+            page(&mut c, "MnN2LateMaraisShoreWitnessText");
+            assert_witness(&c, "MNGRANDMARAIS_NPC3", (13, 11))?;
+            assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
             page(&mut c, "MnN2LateMaraisAlarmText");
             c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-grand-marais-gale-alarm")?;
         }
@@ -151,12 +154,110 @@ fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> 
             finish(&mut c);
         } else {
             super::winona::cinematic_read(
-                &mut c, "MnN2LateMaraisAlarmText",
+                &mut c,
+                "MnN2LateMaraisAlarmText",
                 &["spring DRILL", "practice", "UNION DEPOT", "MINA", "ranger"],
             );
         }
         assert!(event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
         assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
+        if !legacy {
+            assert_witness(&c, "MNGRANDMARAIS_NPC3", (12, 11))?;
+            let c = super::winona::continued(c, &root, &r, "shore-alarm-witness-return");
+            assert_witness(&c, "MNGRANDMARAIS_NPC3", (12, 11))?;
+            assert!(event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
+        }
     }
+    Ok(())
+}
+
+fn assert_witness(
+    c: &super::super::VisibleShellController,
+    actor: &str,
+    at: (i16, i16),
+) -> Result<()> {
+    use crystal_core::world::map::TilePosition;
+    let world = c.shell.shell.session().overworld();
+    let object = world
+        .objects
+        .iter()
+        .find(|o| o.object_identifier.as_deref() == Some(actor))
+        .unwrap_or_else(|| panic!("missing resident {actor}"));
+    assert!(world.is_object_visible(object));
+    assert_eq!(
+        world.object_runtime_tile_by_id(actor)?,
+        TilePosition::new(at.0, at.1)
+    );
+    Ok(())
+}
+
+/// Local checkpoint at the actual Saint Paul station after the shore alarm.
+/// The radio staff callback has already relocated the waiting passenger;
+/// verify the resident returns to that *emergency* station, not the source.
+#[test]
+#[ignore = "requires external native Minnesota pack"]
+fn cinematic_late_depot_native_evacuee_returns_after_mina() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let mut c = interior_life::fixture(&root, &r, "MnStPaul", (8, 9));
+    for i in 0..7 {
+        c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
+    }
+    for flag in [DEPOT, SIGNAL, "EVENT_MN_RADIO_ICE_ALERT"] {
+        c.shell
+            .shell
+            .session_mut()
+            .state_mut()
+            .flags
+            .set_event_flag(flag, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    travel(&mut c, Up, "MnStPaulUnionDepot", (15, 23));
+    page(&mut c, "MnN2LateDepotPassengerWitnessText");
+    assert_witness(&c, "MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (15, 20))?;
+    assert!(!event(&c, "EVENT_MN_N2_DEPOT_INTRO_SEEN"));
+    super::winona::cinematic_read(
+        &mut c,
+        "MnN2LateDepotText",
+        &["MINA", "WEST", "old mail stairs"],
+    );
+    assert!(event(&c, "EVENT_MN_N2_DEPOT_INTRO_SEEN"));
+    assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
+    assert_witness(&c, "MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (13, 16))?;
+    let c = super::winona::continued(c, &root, &r, "depot-evacuee-before-mail-stairs");
+    assert!(event(&c, "EVENT_MN_N2_DEPOT_INTRO_SEEN"));
+    assert_witness(&c, "MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (13, 16))?;
+    Ok(())
+}
+
+/// A migrated player already in the late intake may retain ALERT but should
+/// never see a stale station emergency or move a non-relocated passenger.
+#[test]
+#[ignore = "requires external native Minnesota pack"]
+fn cinematic_late_retired_depot_does_not_replay_or_move_passenger() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let mut c = interior_life::fixture(&root, &r, "MnStPaul", (8, 9));
+    for i in 0..7 {
+        c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
+    }
+    for flag in [
+        DEPOT,
+        SIGNAL,
+        "EVENT_MN_RADIO_ICE_ALERT",
+        "EVENT_MN_INTAKE_FIRST_SEEN",
+    ] {
+        c.shell
+            .shell
+            .session_mut()
+            .state_mut()
+            .flags
+            .set_event_flag(flag, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    travel(&mut c, Up, "MnStPaulUnionDepot", (15, 23));
+    finish(&mut c);
+    assert!(!event(&c, "EVENT_MN_N2_DEPOT_INTRO_SEEN"));
+    assert_witness(&c, "MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (12, 20))?;
+    assert!(event(&c, "EVENT_MN_INTAKE_FIRST_SEEN"));
+    assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
     Ok(())
 }

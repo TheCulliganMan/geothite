@@ -160,8 +160,8 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 "THE NORTH BELL",
                 [
                     "BOARD THE NORTH BELL.",
-                    "FOLLOW THE CAPTAIN",
-                    "TO THE ORE HOLD.",
+                    "FIND THE MIDDECK LADDER.",
+                    "TO THE ORE HOLD BELOW.",
                     "STOP THE ICE SHIPMENT.",
                 ],
             ));
@@ -249,7 +249,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                     "TAKE ROUTE 14 WEST",
                     "FROM BEMIDJI. MEET THE",
                     "KEEPER AT THE ITASCA",
-                    "BRIDGE. FOLLOW HIM.",
+                    "BRIDGE. FOLLOW HER.",
                 ],
             ));
         }
@@ -332,10 +332,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Farm,
                 "THE ICE CONVOY",
                 [
-                    "RETURN TO TORVEN'S GYM.",
-                    "ICE IS LEAVING TOWN.",
-                    "SEE THE SQUAD LEAVE",
-                    "THE ROUTE 3 ROADBLOCK.",
+                    "LEAVE TORVEN'S GYM.",
+                    "WATCH THE ICE CONVOY.",
+                    "FOLLOW THE SQUAD NORTH",
+                    "ON ROUTE 3.",
                 ],
             ));
         }
@@ -385,40 +385,27 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             [
                 "GO TO RAIL DISPATCH,",
                 "WEST OF THE CITY GYM.",
-                "JO'S NEIGHBOR IS OUTSIDE.",
-                "LOOK FOR ELLIS INSIDE.",
+                "ASK ADA IN STAFF WING.",
+                "SHE HAS THE CARD KEY.",
             ],
         ));
     }
     if delivered && !badges[0] && !rescued && !joined {
-        if !has("EVENT_MN_N2_TAMARACK_DEBRIEF") {
-            return Some(if has("EVENT_MN_N2_IVY_REPORT_SENT") {
-                note_at(
-                    Town("WINONA"),
-                    Bluffs,
-                    "REPORT TO TAMARACK",
-                    [
-                        "IVY'S REPORT IS URGENT.",
-                        "TAKE ROUTE 1 EAST.",
-                        "TAMARACK IS WAITING AT",
-                        "THE WINONA FIELD STATION.",
-                    ],
-                )
-            } else {
-                note_at(
-                    Town("ROCHESTER"),
-                    Bluffs,
-                    "IVY'S URGENT NEWS",
-                    [
-                        "RETURN TO THE ROCHESTER",
-                        "POKEMON CENTER. IVY",
-                        "MUST SEND HER REPORT",
-                        "BACK TO TAMARACK.",
-                    ],
-                )
-            });
+        if has("EVENT_MN_N2_IVY_REPORT_SENT") && !has("EVENT_MN_N2_TAMARACK_DEBRIEF") {
+            return Some(note_at(
+                Town("WINONA"),
+                Bluffs,
+                "REPORT TO TAMARACK",
+                [
+                    "IVY'S REPORT IS URGENT.",
+                    "TAKE ROUTE 1 EAST.",
+                    "TAMARACK IS WAITING AT",
+                    "THE WINONA FIELD STATION.",
+                ],
+            ));
         }
-        // Let the actual Josie field test remain top priority when due.
+        // A previously delivered legacy parcel cannot retrigger Ivy's report.
+        // The existing Josie/Varel objectives and gate accept that old receipt.
         return None;
     }
     if delivered && badges[0] && !badges[1] && !rescued && !joined {
@@ -499,6 +486,7 @@ mod tests {
             "WHERE IS ELLIS?",
             "RAIL DISPATCH",
         );
+        assert!(lead(&flags(&["DELIVERED_ROCHESTER_PARCEL"]), &badges(0)).is_none());
         assert!(lead(&flags(&["REED_JOINED_ICE"]), &badges(2)).is_none());
         assert!(lead(&flags(&["ICE_CAPTIVE_RESCUED"]), &badges(2)).is_none());
     }
@@ -546,7 +534,7 @@ mod tests {
             &["DEPOT_CLEARED", "N2_NORTH_BELL_BRIEFED"],
             7,
             "THE NORTH BELL",
-            "CAPTAIN",
+            "MIDDECK LADDER",
         );
         check(
             &[

@@ -28,9 +28,19 @@ enum Region {
     Pines,
     Lakes,
     Boreal,
+    Shiner,
+    RedRiver,
+    Mille,
+    Kettle,
 }
 impl Region {
     fn from_map(name: &str) -> Option<Self> {
+        if name == "MnMilleLacs" {
+            return Some(Self::Mille);
+        }
+        if name == "MnDevilsKettle" {
+            return Some(Self::Kettle);
+        }
         if name.starts_with("MnMississippiConfluence") {
             return Some(Self::Valley);
         }
@@ -46,6 +56,9 @@ impl Region {
             "MnR06" => Some(Self::Pines),
             "MnR07" => Some(Self::Lakes),
             "MnR08" => Some(Self::Boreal),
+            "MnR15" => Some(Self::Shiner),
+            "MnR16" => Some(Self::RedRiver),
+            "MnR18" => Some(Self::Mille),
             _ => None,
         }
     }
@@ -101,6 +114,10 @@ impl<'a> Art<'a> {
             Region::Driftless => bank == "mn_outdoor_johto_stairs",
             Region::Farm => bank == "mn_prairie_kanto",
             Region::Park => bank == "mn_river_park",
+            Region::Shiner => bank == "mn_shiner_narrows",
+            Region::RedRiver => bank == "mn_prairie_headwaters",
+            Region::Mille => matches!(bank, "mn_r18_shore" | "mn_headwaters"),
+            Region::Kettle => bank == "mn_north_shore",
             Region::Boreal => matches!(
                 bank,
                 "mn_winter_headwaters_stairs" | "mn_winter_headwaters" | "mn_headwaters_thaw"
@@ -139,7 +156,9 @@ impl<'a> Art<'a> {
         // The untouched encounter blades and small plants keep their native
         // background pigment. Use that exact colour at the adjacent painted
         // woodland floor so no seam is introduced around a tall-grass pocket.
-        let lawn_glyph = if bank.starts_with("mn_winter_headwaters") {
+        let lawn_glyph = if region == Region::Shiner {
+            0x2c
+        } else if bank.starts_with("mn_winter_headwaters") {
             0xe0
         } else {
             5
@@ -160,7 +179,9 @@ impl<'a> Art<'a> {
         } else if region == Region::Farm {
             light.illuminate([[252, 229, 177]; 4])[0]
         } else {
-            tiles.get(6)?.palette[0]
+            tiles
+                .get(if region == Region::Shiner { 0x39 } else { 6 })?
+                .palette[0]
         };
         let name = source.map.map_name.as_str();
         let chart = chart_origin(name);
@@ -229,6 +250,30 @@ impl<'a> Art<'a> {
     }
     fn kind(&self, b: u16, g: u8, x: i32, y: i32) -> Kind {
         let r = self.role(b, x, y);
+        if self.region == Region::RedRiver && self.bank == "mn_prairie_headwaters" {
+            let layout = self.layout.get(b as usize * 16..b as usize * 16 + 16);
+            if r == Role::Floor && b == 0x83 && g == 0x35 && layout.is_some_and(|a| a == [0x35; 16])
+            {
+                return Kind::Stubble;
+            }
+            return Kind::Other;
+        }
+        if self.region == Region::Shiner {
+            if r != Role::Floor
+                || !matches!(b, 1 | 0x0a | 0x31 | 0xe5..=0xe8)
+                || !self
+                    .layout
+                    .get(b as usize * 16..b as usize * 16 + 16)
+                    .is_some_and(|a| a.iter().all(|g| matches!(g, 0x23 | 0x39 | 0x2c)))
+            {
+                return Kind::Other;
+            }
+            return match g {
+                0x23 | 0x39 => Kind::Trail,
+                0x2c => Kind::Lawn,
+                _ => Kind::Other,
+            };
+        }
         if self.region == Region::Farm {
             if r == Role::Grass && g == 0x82 {
                 return Kind::Grass;
@@ -333,7 +378,7 @@ impl<'a> Art<'a> {
         // threshold, railing or shoreline shape that shares a glyph number.
         native
             && matches!(b, 0x68..=0x73 | 0x80 | 0x81 | 0x86 | 0x88 | 0xc1 | 0xc2)
-            && matches!(g, 0x3b | 0x3d | 0x4b..=0x4d)
+            && matches!(g, 0x3b..=0x3d | 0x4b..=0x4d)
     }
     pub(super) fn park(
         &self,
@@ -375,7 +420,11 @@ impl<'a> Art<'a> {
         if animated {
             return false;
         }
-        if self.region != Region::Farm && self.forests.get(usize::from(b)).is_some_and(|f| *f) {
+        if !matches!(
+            self.region,
+            Region::Farm | Region::RedRiver | Region::Kettle
+        ) && self.forests.get(usize::from(b)).is_some_and(|f| *f)
+        {
             let style = match self.region {
                 Region::Driftless | Region::Valley | Region::Park => 0,
                 Region::Bluffs => 1,
@@ -398,6 +447,35 @@ impl<'a> Art<'a> {
             }
             return true;
         }
+        if self.region == Region::Shiner
+            && self.snow
+            && self.role(b, x, y) == Role::Floor
+            && frame.priority_from_row.is_none()
+            && self
+                .layout
+                .get(b as usize * 16..b as usize * 16 + 16)
+                .is_some_and(|a| shiner_rim(b, g, a))
+        {
+            frame.palette = self.light.illuminate([
+                [219, 236, 242],
+                [174, 195, 201],
+                [117, 142, 151],
+                [56, 86, 105],
+            ]);
+            return true;
+        }
+        if self.region == Region::Kettle
+            && self.role(b, x, y) == Role::Wall
+            && self
+                .layout
+                .get(b as usize * 16..b as usize * 16 + 16)
+                .is_some_and(|a| kettle_recipe(b, a))
+            && matches!(g,0x2b..=0x2d|0x3b..=0x3d|0x4b..=0x4d)
+            && frame.priority_from_row.is_none()
+        {
+            kettle_rock(frame, x, y, b, g, self.snow, self.light);
+            return true;
+        }
         if self.cliff_face(b, g, x, y) {
             cliff_face(
                 frame,
@@ -411,7 +489,7 @@ impl<'a> Art<'a> {
             return true;
         }
         let k = self.kind(b, g, x, y);
-        if self.region == Region::Park {
+        if matches!(self.region, Region::Park | Region::Kettle) {
             return false;
         }
         if frame.priority_from_row.is_some()
@@ -431,7 +509,9 @@ impl<'a> Art<'a> {
                 );
                 true
             }
-            Kind::Stubble | Kind::Soil if self.region == Region::Farm => {
+            Kind::Stubble | Kind::Soil
+                if matches!(self.region, Region::Farm | Region::RedRiver) =>
+            {
                 self.farm(frame, x, y, k);
                 true
             }
@@ -565,7 +645,11 @@ impl<'a> Art<'a> {
             let wy = (y + self.chart[1]) * 8 + v;
             // Plough west fields east/west, east fields north/south. Runs
             // are global and don't restart at each metatile.
-            let east = x >= 64;
+            let east = if self.region == Region::RedRiver {
+                wx >= 128 * 8
+            } else {
+                x >= 64
+            };
             let (across, along) = if east { (wx, wy) } else { (wy, wx) };
             let row = (across + if east { 2 } else { 0 }).rem_euclid(10);
             let end = adjacent.iter().zip([v, 7 - u, 7 - v, u]).any(|(kind, d)| {
@@ -596,6 +680,9 @@ impl<'a> Art<'a> {
 /// Most numbered routes use 64x48 movement-cell sections. Confluence has
 /// a short western cap and variable widths, so its exact chart is explicit.
 fn section_family(name: &str) -> &str {
+    if name == "MnMilleLacs" {
+        return "MnR18";
+    }
     if name.starts_with("MnMississippiConfluence") {
         "MnMississippiConfluence"
     } else if name.starts_with("MnMississippiUpstreamWoods") {
@@ -605,6 +692,9 @@ fn section_family(name: &str) -> &str {
     }
 }
 pub(super) fn chart_origin(name: &str) -> [i32; 2] {
+    if name == "MnMilleLacs" {
+        return [160, -4];
+    }
     let suffix = name.get(name.len().saturating_sub(6)..).unwrap_or_default();
     let col = suffix
         .get(1..3)
@@ -641,9 +731,11 @@ fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
                 matches!(id, 0xa5 | 0xa6 | 0xb0..=0xb5)
                     && glyphs.iter().all(|g| matches!(g,0x9d..=0x9f|0xc8..=0xcb))
             }
-            "mn_outdoor_headwaters_stairs" | "mn_headwaters" | "mn_river_park" => {
-                glyphs.iter().all(|g| matches!(g, 0xf0..=0xfe))
-            }
+            "mn_outdoor_headwaters_stairs"
+            | "mn_headwaters"
+            | "mn_river_park"
+            | "mn_r18_shore"
+            | "mn_shiner_narrows" => glyphs.iter().all(|g| matches!(g, 0xf0..=0xfe)),
             "mn_winter_headwaters_stairs" => {
                 matches!(id,0x8e|0x8f|0x90|0x93..=0x95|0x9b..=0x9d|0xa0|0xa4|0xa6)
             }
@@ -653,6 +745,126 @@ fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
             }
             _ => false,
         }
+}
+// Dry cliff lip which is not governed by the lake's WATER collision switch.
+fn shiner_rim(b: u16, g: u8, a: &[u8]) -> bool {
+    match (b, g) {
+        (0x88, 0x6c) => {
+            a == [
+                0x23, 0x23, 0x23, 0x6c, 0x23, 0x39, 0x23, 0x6c, 0x23, 0x23, 0x23, 0x6c, 0x39, 0x23,
+                0x23, 0x6c,
+            ]
+        }
+        (0x89, 0x6d) => {
+            a == [
+                0x6d, 0x23, 0x23, 0x23, 0x6d, 0x23, 0x39, 0x23, 0x6d, 0x23, 0x23, 0x23, 0x6d, 0x23,
+                0x23, 0x23,
+            ]
+        }
+        (0x8d, 0x6d) => {
+            a == [
+                0x64, 0x64, 0x6d, 0x23, 0x60, 0x61, 0x6d, 0x23, 0x6e, 0x6f, 0x6d, 0x39, 0x66, 0x66,
+                0x6d, 0x23,
+            ]
+        }
+        _ => false,
+    }
+}
+// Authenticated North Shore Kettle basalt pieces, never borrowed bridge,
+// cave-mouth, waterfall or floor glyphs. The divided falls stay open water.
+fn kettle_recipe(id: u16, a: &[u8]) -> bool {
+    let expected: [u8; 16] = match id {
+        0x0a => [
+            0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c,
+            0x4c, 0x4d,
+        ],
+        0x89 => [
+            0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c,
+            0x3c, 0x3d,
+        ],
+        0x8a => [
+            0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c,
+            0x3c, 0x3d,
+        ],
+        0x8b => [
+            0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x4c, 0x4d, 0x3b, 0x3c,
+            0x3d, 0x14,
+        ],
+        0x8c => [
+            0x3b, 0x3c, 0x3d, 0x14, 0x3b, 0x3c, 0x3d, 0x14, 0x3b, 0x4b, 0x4d, 0x14, 0x4b, 0x4d,
+            0x14, 0x14,
+        ],
+        _ => return false,
+    };
+    a == expected
+}
+fn kettle_rock(
+    t: &mut BattleTransitionTile,
+    x: i32,
+    y: i32,
+    b: u16,
+    g: u8,
+    snow: bool,
+    light: Light,
+) {
+    let cap = matches!(g, 0x2b..=0x2d);
+    // The wet central basalt spine is darker than the exposed rim. Cold
+    // caps carry actual settled powder with dark wet faces below it.
+    let wet = b != 0x0a;
+    t.palette = light.illuminate(match (snow, cap, wet) {
+        (true, true, _) => [
+            [232, 246, 250],
+            [177, 203, 212],
+            [111, 141, 153],
+            [49, 78, 94],
+        ],
+        (true, false, true) => [
+            [181, 211, 223],
+            [130, 160, 174],
+            [83, 110, 125],
+            [40, 68, 86],
+        ],
+        (true, false, false) => [
+            [210, 225, 228],
+            [162, 184, 193],
+            [100, 132, 145],
+            [52, 80, 92],
+        ],
+        (false, true, _) => [
+            [155, 171, 133],
+            [119, 137, 116],
+            [87, 102, 91],
+            [47, 73, 67],
+        ],
+        (false, false, true) => [[134, 158, 151], [98, 124, 124], [71, 96, 104], [36, 64, 75]],
+        (false, false, false) => [
+            [163, 161, 137],
+            [129, 139, 123],
+            [90, 110, 105],
+            [47, 78, 80],
+        ],
+    });
+    for (i, p) in t.indices.iter_mut().enumerate() {
+        let (u, v) = ((i % 8) as i32, (i / 8) as i32);
+        let (px, py) = (x * 8 + u, y * 8 + v);
+        let ledge = (py + [0, 1, 2, 1, 0, -1, -2, -1][px.div_euclid(5).rem_euclid(8) as usize])
+            .rem_euclid(13);
+        let columns = (px + py.div_euclid(13) * 17).rem_euclid(29);
+        let grain = landscape::variation(px.div_euclid(3), py.div_euclid(2)) % 19;
+        // Preserve the native irregular basalt facets; avoid a dark
+        // rectangular frame around each repeated block. Fine shear lines
+        // interrupt just the existing midtone, never flatten the facets.
+        if *p == 3 {
+            continue;
+        }
+        if cap && snow && v < 1 + (px.div_euclid(3).rem_euclid(3)) && *p < 2 {
+            *p = 0;
+        } else if *p == 1 && ledge == 0 && grain < 8 || *p == 2 && columns == 0 && ledge > 4 {
+            *p = 2;
+        } else if *p == 1 && ledge == 1 && grain < 6 {
+            *p = 0;
+        }
+    }
 }
 fn cliff_palette(region: Region, snow: bool, face: bool) -> Palette {
     if snow {
@@ -828,6 +1040,68 @@ pub(super) fn ice_edge(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn west_world_identity_and_kettle_basalt() {
+        assert_eq!(Region::from_map("MnR15C00R00"), Some(Region::Shiner));
+        assert_eq!(Region::from_map("MnR16C01R00"), Some(Region::RedRiver));
+        assert_eq!(section_family("MnMilleLacs"), "MnR18");
+        assert_eq!(chart_origin("MnMilleLacs"), [160, -4]);
+        let mut a = [
+            0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c,
+            0x3c, 0x3d,
+        ];
+        assert!(kettle_recipe(0x8a, &a));
+        a[8] = 0x14;
+        assert!(!kettle_recipe(0x8a, &a));
+        assert!(!kettle_recipe(0x35, &a));
+    }
+
+    #[test]
+    fn kettle_source_paint_respects_roles_and_winter() {
+        let b = 10;
+        let mut layout = vec![0; 16 * 11];
+        layout[160..176].copy_from_slice(&[
+            0x2b, 0x2c, 0x2c, 0x2d, 0x3b, 0x3c, 0x3c, 0x3d, 0x3b, 0x3c, 0x3c, 0x3d, 0x4b, 0x4c,
+            0x4c, 0x4d,
+        ]);
+        let blocks = [b];
+        let mut art = Art {
+            region: Region::Kettle,
+            bank: "mn_north_shore",
+            blocks: &blocks,
+            layout: &layout,
+            width: 1,
+            height: 1,
+            light: Light::Day,
+            snow: true,
+            roles: vec![[Role::Wall; 4]; 11],
+            forests: vec![false; 11],
+            chart: [0, 0],
+            joins: [false; 4],
+            base_lawn: [1, 2, 3],
+            base_path: [4, 5, 6],
+        };
+        let tile = || BattleTransitionTile {
+            indices: [1; 64],
+            palette: [[0; 3]; 4],
+            priority_from_row: None,
+        };
+        let mut winter = tile();
+        assert!(art.draw([1, 0], b, 0x2c, false, &mut winter));
+        assert!(winter.palette[0][2] > 230);
+        art.snow = false;
+        let mut green = tile();
+        assert!(art.draw([1, 0], b, 0x2c, false, &mut green));
+        assert!(green.palette[0][2] < 180);
+        let mut held = tile();
+        held.priority_from_row = Some(7);
+        assert!(!art.draw([1, 0], b, 0x2c, false, &mut held));
+        assert_eq!(held.indices, [1; 64]);
+        assert!(!art.draw([1, 0], b, 0x2c, true, &mut green));
+        art.roles[b as usize][0] = Role::Water;
+        assert!(!art.draw([1, 0], b, 0x2c, false, &mut green));
+        assert!(!art.draw([1, 0], b, 0x14, false, &mut green));
+    }
 
     #[test]
     fn sectional_terrain_has_a_common_world_pixel_origin() {

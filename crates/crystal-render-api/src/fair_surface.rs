@@ -56,6 +56,14 @@ pub fn paving(x: i32, y: i32, block: u16) -> Option<Paving> {
     if (4..=22).contains(&x) && (50..=57).contains(&y) {
         return Some(Stock);
     }
+    // Continuous pedestrian strips across the actual market and midway aisles.
+    // Only authenticated existing FLOOR art candidates entered above qualify.
+    if (54..=89).contains(&x) && (18..=19).contains(&y) {
+        return Some(Food);
+    }
+    if (4..=39).contains(&x) && (29..=30).contains(&y) {
+        return Some(Midway);
+    }
     // Keep the native short meadow, flowers and encounter grass between
     // avenues. Only the old sand paths receive a district material.
     if block == 2 {
@@ -118,7 +126,8 @@ mod tests {
         assert_eq!(paving(58, 24, 1), Some(Paving::Food));
         assert_eq!(paving(57, 28, 2), Some(Paving::Food));
         assert_eq!(paving(58, 24, 4), None);
-        assert_eq!(paving(80, 18, 2), None);
+        assert_eq!(paving(80, 18, 2), Some(Paving::Food));
+        assert_eq!(paving(80, 17, 2), None);
         assert_eq!(paving(49, 22, 2), Some(Paving::Avenue));
         assert!(preserve_special(53, 49));
         assert_eq!(queue(61, 30), Some([60, 30, 10, 2, 1]));

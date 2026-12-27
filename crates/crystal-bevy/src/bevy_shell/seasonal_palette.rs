@@ -52,8 +52,6 @@ pub(super) fn is_prairie(tileset: &str) -> bool {
 #[derive(Clone, Copy)]
 pub(super) enum Portage {
     Lowlands,
-    ElyRise,
-    ShorePass,
 }
 
 impl Portage {
@@ -61,25 +59,18 @@ impl Portage {
         match (map, bank) {
             ("MnR12C00R00" | "MnR12C00R01", "mn_winter_gunflint")
             | ("MnR13C00R00", "mn_outdoor_winter_stairs") => Some(Self::Lowlands),
-            ("MnR13C00R01", "mn_winter_north_shore") => Some(Self::ElyRise),
-            ("MnElyShorePass", "mn_winter_north_shore") => Some(Self::ShorePass),
+            ("MnR13C00R01", "mn_winter_north_shore") => Some(Self::Lowlands),
+            ("MnElyShorePass", "mn_winter_north_shore") => Some(Self::Lowlands),
             _ => None,
         }
     }
 
-    /// Exposure of the soil, from zero under snow to 32 on bare ground.
-    /// Coordinates are map-local 8px glyphs even in a neighbouring camera.
-    pub(super) fn thaw(self, x: i32, y: i32) -> u16 {
-        match self {
-            Self::Lowlands => 32,
-            // Leave eight walking squares at either end fully matched
-            // to the adjoining forest, with 32 steps of thaw between.
-            Self::ElyRise => ((80 - y).clamp(0, 64) / 2) as u16,
-            // The short pass climbs west from Superior to the Ely rim.
-            Self::ShorePass => ((x - 6).clamp(0, 16) * 2) as u16,
-        }
+    /// A clear live weather preview fully exposes the ground across every
+    /// connected portage section. Seasonal snow is handled by the native
+    /// outdoor compositor, never by an old static junction gradient.
+    pub(super) fn thaw(self, _x: i32, _y: i32) -> u16 {
+        32
     }
-
 }
 
 pub(super) fn is_winter(tileset: &str) -> bool {

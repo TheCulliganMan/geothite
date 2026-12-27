@@ -51,6 +51,12 @@ pub fn draw(map: &str, put: &mut impl FnMut(Print)) {
     }
 }
 
+/// True only for a physical snow drift, frost or snow-track motif. Callers
+/// suppress it on live thawed ground without removing architectural art.
+pub fn snow_only(print: &Print) -> bool {
+    outdoors::snow_only(print)
+}
+
 /// The winter pigments of a recognized native low-vegetation print, if any.
 pub fn winter_vegetation_inks(print: &Print) -> Option<[[u8; 3]; 4]> {
     outdoors::winter_vegetation_inks(print)
@@ -96,6 +102,21 @@ mod tests {
             draw(&format!("Mn{city}Gym"), &mut |_| {
                 panic!("duplicate gym floor drawing in {city}")
             });
+        }
+    }
+
+    #[test]
+    fn actual_northern_town_prints_distinguish_snow_from_normal_decor() {
+        for map in ["MnGrandRapids", "MnInternationalFalls", "MnBemidji"] {
+            let (mut snow, mut normal) = (0, 0);
+            draw(map, &mut |p| {
+                if super::snow_only(&p) {
+                    snow += 1;
+                } else {
+                    normal += 1;
+                }
+            });
+            assert!(snow > 0 && normal > 0, "{map}");
         }
     }
 

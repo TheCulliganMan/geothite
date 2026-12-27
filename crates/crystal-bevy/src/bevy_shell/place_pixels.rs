@@ -125,6 +125,9 @@ pub(super) fn paint(
         let cave =
             cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
         minnesota_places::draw(&source.map.map_name, &mut |print| {
+            if !ground_snow && minnesota_places::snow_only(&print) {
+                return;
+            }
             // The League forecourt spans both door lanes and has a single
             // centered star. The old snow marker belongs to the west lane.
             if (source.map.map_name.as_str(), print.x, print.y) == ("MnEly", 25, 17) {
