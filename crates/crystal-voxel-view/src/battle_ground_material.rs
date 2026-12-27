@@ -8,7 +8,8 @@ use bevy::{
 };
 use crystal_render_api::VisualBattleEnvironment as Env;
 
-pub(super) const COUNT: usize = 4;
+pub(super) const COUNT: usize = 5;
+pub(super) const BRULE_BASALT: usize = 4;
 pub(super) fn slot(env: Env) -> Option<usize> {
     Some(match env {
         Env::Meadow | Env::Forest => 0,
@@ -48,6 +49,7 @@ fn encoded(slot: usize) -> [&'static [u8]; 3] {
         1 => maps!("shore"),
         2 => maps!("ice"),
         3 => maps!("slate"),
+        BRULE_BASALT => maps!("brule-basalt"),
         _ => unreachable!(),
     }
 }
