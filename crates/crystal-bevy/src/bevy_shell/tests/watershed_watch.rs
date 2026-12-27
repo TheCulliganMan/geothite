@@ -119,7 +119,7 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     choice(&mut c, true);
     finish(&mut c);
     at(&mut c, FEN_MAP, (38, 16));
-    talk(&mut c, Left);
+    talk(&mut c, Down);
     page(&mut c, "MnWatchFenText");
     c = capture(c, "watch-04-fen-nesting-lane")?;
     finish(&mut c);
@@ -141,7 +141,7 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     c = capture(c, "watch-06-loobit-safe")?;
     finish(&mut c);
     assert!(event(&c, BIRD));
-    move_talk(&mut c, &r, (38, 16), Left);
+    move_talk(&mut c, &r, (38, 16), Down);
     choice(&mut c, true);
     finish(&mut c);
     at(&mut c, GROVE_MAP, (16, 28));

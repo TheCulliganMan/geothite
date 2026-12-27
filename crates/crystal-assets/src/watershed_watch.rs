@@ -459,8 +459,8 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         FEN_ANJA,
         "SPRITE_SCIENTIST",
-        37,
-        16,
+        38,
+        17,
         &[(FISH, true)],
     )?;
     actor(
