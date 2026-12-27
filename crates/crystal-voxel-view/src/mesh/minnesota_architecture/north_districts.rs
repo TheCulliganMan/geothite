@@ -1,6 +1,7 @@
 //! Hand-built northern public buildings. Match every native source subtile
 //! and the actual door address; never infer a building from forest colour.
 use super::*;
+mod duluth;
 
 #[derive(Clone, Copy)]
 struct Lot {
@@ -1011,6 +1012,7 @@ pub(in crate::mesh) fn append_landmarks(
     g: &GridGeometry,
     claimed: &mut [bool],
 ) {
+    duluth::append(mesh, frame, cells, g, claimed);
     for &l in LANDMARKS {
         let Some(tile) = cells.iter().find(|tile| {
             frame.scenery_map_at(tile.column, tile.row) == l.owner && {
