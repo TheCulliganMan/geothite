@@ -527,6 +527,8 @@ fn play_battle(
         let button = if retreat
             && (c.shell.ball_cursor.is_some()
                 || c.shell.bag_cursor.is_some()
+                || c.shell.key_item_cursor.is_some()
+                || c.shell.tmhm_cursor.is_some()
                 || c.shell.field_pack_action_cursor.is_some()
                 || c.shell.battle_pack_target_mode.is_some())
         {
@@ -604,6 +606,12 @@ fn play_battle(
             } else {
                 GameButton::A
             }
+        } else if c.shell.key_item_cursor.is_some() || c.shell.tmhm_cursor.is_some() {
+            // Pack remembers the last field pocket. After teaching Headbutt (or
+            // using a key item), healing must navigate back to battle Items
+            // rather than confirming an unusable TM/HM forever. Right wraps
+            // Key Items -> TM/HM -> Items -> Balls through the native pocket UI.
+            GameButton::Right
         } else if let Some(cursor) = &c.shell.bag_cursor {
             if catch {
                 GameButton::Right

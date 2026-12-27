@@ -16,7 +16,7 @@ pub(super) fn record(
         return;
     }
     eprintln!(
-        "earned-driver trainer={trainer} step={step} turn={:?} button={button:?} preferred={preferred_partner:?} active={:?} hp={:?} text={:?} action={:?} move={:?} switch={:?} party_action={:?} pack_target={} shift={:?}",
+        "earned-driver trainer={trainer} step={step} turn={:?} button={button:?} preferred={preferred_partner:?} active={:?} hp={:?} text={:?} action={:?} move={:?} switch={:?} party_action={:?} pack_target={} bag={:?} balls={:?} key={:?} tmhm={:?} pack_action={:?} shift={:?}",
         snapshot
             .battle
             .as_ref()
@@ -53,6 +53,31 @@ pub(super) fn record(
             .as_ref()
             .map(|cursor| cursor.option_index),
         controller.shell.battle_pack_target_mode.is_some(),
+        controller
+            .shell
+            .bag_cursor
+            .as_ref()
+            .map(|cursor| cursor.option_index),
+        controller
+            .shell
+            .ball_cursor
+            .as_ref()
+            .map(|cursor| cursor.option_index),
+        controller
+            .shell
+            .key_item_cursor
+            .as_ref()
+            .map(|cursor| cursor.option_index),
+        controller
+            .shell
+            .tmhm_cursor
+            .as_ref()
+            .map(|cursor| cursor.option_index),
+        controller
+            .shell
+            .field_pack_action_cursor
+            .as_ref()
+            .map(|cursor| cursor.option_index),
         controller
             .shell
             .battle_shift_prompt_cursor
