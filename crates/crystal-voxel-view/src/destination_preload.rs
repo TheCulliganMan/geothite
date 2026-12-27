@@ -345,6 +345,42 @@ pub(super) fn prepare(
         return;
     }
     let (mut destination, mut world) = prepared;
+    // The only spare door scene normally holds the room we just left.
+    // Before using it for a nearby interior stair, preserve a fully resident
+    // exterior in the existing bounded return history. This does not add a
+    // second speculative scene or rebuild the exterior on the way back out.
+    if let (Some(world), Some(requested)) = (world.as_mut(), request.frame.as_ref())
+        && !crate::sky::outdoors(&current)
+        && !crate::sky::outdoors(requested)
+        && destination
+            .cache
+            .built_frame
+            .as_ref()
+            .is_some_and(|old| crate::sky::outdoors(old))
+        && destination.cache.uploads.ready()
+        && destination.ready_frames >= 3
+        && grove_stream::all_resident(&destination.cache)
+        && destination.builds.key.is_none()
+        && destination.builds.publication.is_none()
+    {
+        let previous = std::mem::take(&mut destination.cache);
+        world
+            .retained
+            .remember(previous, "interior_stair_preserves_exterior", &mut commands);
+        destination.ready_frames = 0;
+        destination.source_frame = None;
+        destination.source_compatibility = None;
+        destination.live_compatibility = None;
+        destination.settled_key = None;
+        destination.missing_ground = None;
+    }
+    let remembered_exit = world.as_mut().is_some_and(|world| {
+        request.frame.as_ref().is_some_and(|requested| {
+            !crate::sky::outdoors(&current)
+                && crate::sky::outdoors(requested)
+                && world.retained.has_ready_for(requested, &profiles)
+        })
+    });
     let lanes = [
         world.as_mut().map(|world| {
             let world = &mut **world;
@@ -355,7 +391,16 @@ pub(super) fn prepare(
                 true,
             )
         }),
-        Some((request.frame.as_ref(), &mut *destination, None, false)),
+        Some((
+            if remembered_exit {
+                None
+            } else {
+                request.frame.as_ref()
+            },
+            &mut *destination,
+            None,
+            false,
+        )),
     ];
     for (requested, destination, mut retained_windows, streaming) in lanes.into_iter().flatten() {
         let Some(requested) = requested else {

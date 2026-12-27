@@ -98,8 +98,38 @@ fn approaching_connection(map: &str, distance: i32) -> bool {
     distance <= if map.starts_with("Mn") { 12 } else { 40 }
 }
 
-// Keep one nearby destination warm. Indoors, retain the exterior lookahead
-// across stairs; outdoors, prepare the nearest doorway or connected boundary.
+// A small room's next physical doorway/stair is a stronger prediction
+// than a remote exterior reached only after several floors. Use one bounded
+// request, favour the player's direction when two exits compete, and never
+// follow a dynamic return warp or self warp speculatively.
+fn nearby_room_destination<'a>(
+    snapshot:&'a RuntimeShellSnapshot,
+    current:&crate::RuntimeMapCatalogSnapshot,
+)->Option<(&'a crate::RuntimeMapCatalogSnapshot,TilePosition)> {
+    let facing=snapshot.overworld.facing.delta();
+    current.events.warps.iter().filter_map(|warp| {
+        if warp.target_warp_id<=0{return None;}
+        let door=warp_tile_position_checked(warp)?;
+        let dx=i32::from(door.x)-i32::from(snapshot.overworld.tile.x);
+        let dy=i32::from(door.y)-i32::from(snapshot.overworld.tile.y);
+        let distance=dx.abs()+dy.abs();
+        if distance>7{return None;}
+        let target=snapshot.maps.iter().find(|m|m.map_name==warp.target_map
+            ||m.metadata.as_ref().is_some_and(|meta|meta.constant==warp.target_map_constant))?;
+        if target.map_name==current.map_name{return None;}
+        let arrival=target.events.warps.get(warp.target_warp_id as usize-1)
+            .and_then(warp_tile_position_checked)?;
+        let behind=dx*i32::from(facing.0)+dy*i32::from(facing.1)<0;
+        // Distance dominates; facing breaks close alternatives so a town
+        // entrance behind us does not monopolize preparation of a stair ahead.
+        let rank=distance*2+if behind{3}else{0};
+        Some((rank,distance,target.as_ref(),arrival))
+    }).min_by_key(|(rank,distance,_,_)|(*rank,*distance))
+        .map(|(_,_,map,arrival)|(map,arrival))
+}
+
+// Keep one nearby destination warm. Indoors, prepare the next physical room
+// before falling back to an exterior lookahead; outdoors, keep existing rules.
 fn destination(
     snapshot: &RuntimeShellSnapshot,
 ) -> Option<(&crate::RuntimeMapCatalogSnapshot, TilePosition)> {
@@ -108,7 +138,7 @@ fn destination(
         .iter()
         .find(|m| m.map_name == snapshot.overworld.map_name)?;
     if !is_outdoors(current) {
-        return exterior_destination(snapshot);
+        return nearby_room_destination(snapshot,current).or_else(||exterior_destination(snapshot));
     }
     let doorway = current
         .events
@@ -542,6 +572,37 @@ pub(super) fn source_frame(
 mod tests {
     use super::*;
     include!("world_stream_support_tests.rs");
+
+    #[test]
+    fn inside_stairs_preload_the_actual_next_room_not_the_town_through_it() {
+        let root=AssetRoot::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap());
+        let pack=std::env::var_os("CRYSTAL_RENDER_TEST_PACK").map(PathBuf::from)
+            .unwrap_or_else(||root.repository_root.join("content-packs/core-modular.crystalpack"));
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,
+            crystal_assets::read_loaded_verified_compiled_game_pack(&pack).unwrap()).unwrap();
+        let shell=initialize_bevy_runtime_shell(root.clone(),runtime.clone(),BevyShellStart::NewGameAtRuntimeTile{
+            spawn_identifier:runtime.title_new_game_spawn_identifier().unwrap(),map_name:"PlayersHouse2F".into(),
+            tile_x:7,tile_y:3},BevyShellConfig{smoke_player_name:Some("CHRIS".into()),..default()}).unwrap();
+        let mut snapshot=shell.shell.snapshot().unwrap();
+        snapshot.overworld.facing=Direction::Up;
+        let before=snapshot.state_checksum.clone();
+        let (target,arrival)=destination(&snapshot).expect("nearby interior stairs");
+        assert_eq!(target.map_name,"PlayersHouse1F");
+        assert_eq!(arrival,TilePosition::new(9,0));
+        let (outside,_)=exterior_destination(&snapshot).expect("remote fallback");
+        assert_eq!(outside.map_name,"NewBarkTown");
+        assert_eq!(snapshot.state_checksum,before);
+        // The actual Northstar pack uses the same route for the Link Club.
+        if snapshot.maps.iter().any(|m|m.map_name=="MnRochesterPokecenter1F") {
+            snapshot.overworld.map_name="MnRochesterPokecenter1F".into();
+            snapshot.overworld.tile=TilePosition::new(1,7);
+            snapshot.overworld.facing=Direction::Left;
+            let (target,arrival)=destination(&snapshot).expect("nearby Northstar Link Club stairs");
+            assert_eq!(target.map_name,"Pokecenter2F");
+            assert_eq!(arrival,TilePosition::new(0,7));
+            assert_eq!(snapshot.state_checksum,before);
+        }
+    }
 
     #[test]
     fn minnesota_connections_prefetch_only_on_the_near_approach() {
