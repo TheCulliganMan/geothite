@@ -13,7 +13,7 @@ const FEED: &str = "EVENT_MN_RADIO_ICE_FEED";
 pub(super) fn install(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
     // Exact original headphones on the north face of the desk, not an
     // invented extra door, marker or clue hidden in a menu.
-    let headphone = 45u8; // ice_broadcast/art::SYMBOLS ('h')
+    let headphone = 45u16; // ice_broadcast/art::SYMBOLS ('h')
     ensure!(
         room.id == "MnIceStudio"
             && room.attributes.width == 9
