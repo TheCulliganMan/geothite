@@ -150,6 +150,26 @@ fn drive_road(
             1,
             BTreeMap::from([((36, 17), "MnR10Cave1F"), ((36, 18), "MnR10Cave1F")]),
         )
+    } else if (11..=13).contains(&n) {
+        let (prefix, columns, rows) = match n {
+            11 => ("MnR11", 2, 4),
+            12 if !r.data().maps.contains_key("MnR12C01R01") => ("MnR12", 1, 2),
+            12 => ("MnR12", 2, 3),
+            _ => ("MnR13", 1, 3),
+        };
+        let mut doors = BTreeMap::new();
+        for row in 0..rows {
+            for column in 0..columns {
+                let m = &r.data().maps[&format!("{prefix}C{column:02}R{row:02}")];
+                for w in &m.events.warps {
+                    doors.insert(
+                        (column * 64 + w.x as i16, row * 48 + w.y as i16),
+                        "authored room",
+                    );
+                }
+            }
+        }
+        (prefix, columns, rows, doors)
     } else {
         assert_eq!(n, 14);
         ("MnR14", 2, 2, BTreeMap::new())
@@ -164,6 +184,11 @@ fn drive_road(
                 "mn_r10_rockstairs"
             }
             10 => "johto",
+            11..=13 => {
+                &r.data().maps[&format!("{prefix}C00R00")]
+                    .attributes
+                    .tileset_name
+            }
             _ => "mn_headwaters",
         },
         start,

@@ -11,6 +11,13 @@ use super::northstar_iron_course::signal_course;
 use super::{VisibleShellController, event, finish, press, walk_to};
 
 pub(super) fn road(c: &mut VisibleShellController, r: &CrystalRuntime, number: u8, to: (i16, i16)) {
+    if std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_some() {
+        assert!(
+            super::lake_country_story::try_road_safely(c, r, number, to, flee),
+            "actual blackout interrupted R{number}"
+        );
+        return;
+    }
     let (prefix, columns, rows, tileset) = match number {
         11 => ("MnR11", 2, 4, "mn_north_shore"),
         12 if !r.data().maps.contains_key("MnR12C01R01") => ("MnR12", 1, 2, "mn_winter_gunflint"),

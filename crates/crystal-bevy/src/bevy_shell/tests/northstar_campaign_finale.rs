@@ -154,7 +154,12 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         walk_to(c, r, (8, 10));
         travel(c, GameButton::Down, "MnDuluth", (72, 42));
         care(c, r, "MnDuluth", (69, 32));
-        super::northstar_earned_services::duluth(c, r, root);
+        let cinematic = r.data().maps["MnDuluthOreHold"]
+            .scripts
+            .contains_key("MnN2LateFreightBattle");
+        if !cinematic {
+            super::northstar_earned_services::duluth(c, r, root);
+        }
         let north = r.data().maps["MnDuluth"]
             .attributes
             .connections
@@ -164,25 +169,27 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         let x = 46 + i16::try_from(north.offset * 2).expect("north port offset");
         walk_to(c, r, (x, 4));
         travel(c, GameButton::Up, "MnR11C00R03", (46, 47));
-        // Optional Ryan visit on the real Baptism River bank.
-        road(c, r, 11, (23, 24));
-        travel(c, GameButton::Up, "MnRyansHouse", (5, 6));
-        walk_to(c, r, (5, 3));
-        press(c, GameButton::Right);
-        press(c, GameButton::A);
-        assert_eq!(
-            c.snapshot()
-                .expect("Ryan dialogue")
-                .ui
-                .text
-                .expect("text")
-                .label,
-            "MN_RYANText"
-        );
-        finish(c);
-        continue_in_place(c, root, r, "campaign-ryans-house");
-        walk_to(c, r, (5, 6));
-        travel(c, GameButton::Down, "MnR11C00R00", (23, 22));
+        // The optional cabin tour is not part of the cinematic main story.
+        if !cinematic {
+            road(c, r, 11, (23, 24));
+            travel(c, GameButton::Up, "MnRyansHouse", (5, 6));
+            walk_to(c, r, (5, 3));
+            press(c, GameButton::Right);
+            press(c, GameButton::A);
+            assert_eq!(
+                c.snapshot()
+                    .expect("Ryan dialogue")
+                    .ui
+                    .text
+                    .expect("text")
+                    .label,
+                "MN_RYANText"
+            );
+            finish(c);
+            continue_in_place(c, root, r, "campaign-ryans-house");
+            walk_to(c, r, (5, 6));
+            travel(c, GameButton::Down, "MnR11C00R00", (23, 22));
+        }
         // The accepted compact coast reaches town by its walking seam.
         road(c, r, 11, (71, 8));
         travel(c, GameButton::Right, "MnGrandMarais", (0, 8));
