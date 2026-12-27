@@ -296,9 +296,10 @@ impl GameDataSet {
         let Some(route) = ROUTES.iter().find(|r| r.id == name) else {
             return Ok(());
         };
-        let Some((x, y)) = runtime_tile_to_raw_event_tile(tile) else {
+        let Some(raw) = runtime_tile_to_raw_event_tile(tile) else {
             return Ok(());
         };
+        let (x, y) = (raw.x as u16, raw.y as u16);
         if !route.woods.contains(&(x & !1, y & !1)) {
             return Ok(());
         }
