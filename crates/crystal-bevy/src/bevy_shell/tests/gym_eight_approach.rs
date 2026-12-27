@@ -88,6 +88,9 @@ pub(super) fn try_road(
     number: u8,
     to: (i16, i16),
 ) -> bool {
+    if std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_some() {
+        return super::lake_country_story::try_road_safely(c, r, number, to, flee);
+    }
     let start = position(c);
     let (prefix, rows, doors) = match number {
         9 => (
@@ -158,6 +161,17 @@ pub(super) fn care(
     door: (u16, u16),
 ) {
     let clinic = format!("{city}Pokecenter1F");
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_RAPIDS_ARRIVAL")
+    {
+        super::super::northstar_ice_lair::walk(c, r, (door.0 as i16, door.1 as i16));
+        super::super::winona::enter_room(c, GameButton::Up, &clinic);
+        super::super::rochester_earned::heal_party(c, r);
+        super::super::rochester_earned::leave_service_room(c, r, city);
+        return;
+    }
     walk_to(c, r, door);
     travel(c, GameButton::Up, &clinic, (10, 13));
     let money = c.shell.shell.session().state().money;

@@ -136,6 +136,20 @@ fn drive_road(
         ("MnR07", 1, 2, BTreeMap::new())
     } else if n == 8 {
         ("MnR08", 2, 2, BTreeMap::new())
+    } else if n == 9 {
+        (
+            "MnR09",
+            2,
+            2,
+            BTreeMap::from([((40, 41), "MnR09Cave1F"), ((40, 42), "MnR09Cave1F")]),
+        )
+    } else if n == 10 {
+        (
+            "MnR10",
+            2,
+            1,
+            BTreeMap::from([((36, 17), "MnR10Cave1F"), ((36, 18), "MnR10Cave1F")]),
+        )
     } else {
         assert_eq!(n, 14);
         ("MnR14", 2, 2, BTreeMap::new())
@@ -144,7 +158,10 @@ fn drive_road(
         prefix,
         columns,
         rows,
-        tileset: "mn_headwaters",
+        tileset: r.data().maps[&format!("{prefix}C00R00")]
+            .attributes
+            .tileset_name
+            .as_str(),
         start,
         doors: doors.clone(),
     };

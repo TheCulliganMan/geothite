@@ -37,7 +37,7 @@ fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
     if quantity == 0 {
         return;
     }
-    let (door, arrival) =
+    let (door, _arrival) =
         super::super::native_city_ports::city_port(r, "MnBemidji", "MnBemidjiMart");
     walk_to(
         c,
@@ -47,13 +47,12 @@ fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
             u16::try_from(door.1).expect("native Mart entrance y is on the city map"),
         ),
     );
-    travel(c, GameButton::Up, "MnBemidjiMart", arrival);
+    super::super::winona::enter_room(c, GameButton::Up, "MnBemidjiMart");
     walk_to(c, r, (3, 3));
     press(c, GameButton::Left);
     press(c, GameButton::A);
     checkout(c, r, "HYPER_POTION", quantity);
-    walk_to(c, r, (6, 6));
-    travel(c, GameButton::Down, "MnBemidji", door);
+    super::super::rochester_earned::leave_service_room(c, r, "MnBemidji");
 }
 
 fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
@@ -112,8 +111,7 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         .map_name
         == "MnBemidjiPokecenter1F"
     {
-        walk_to(c, r, (3, 4));
-        travel(c, GameButton::Down, "MnBemidji", (31, 10));
+        super::super::rochester_earned::leave_service_room(c, r, "MnBemidji");
     }
     if c.snapshot()
         .expect("completed drill Continue")
@@ -131,7 +129,9 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         care(c, r, "MnBemidji", (31, 10));
         // Prepare a varied carried party before committing to the mine, using
         // ordinary encounters and purchases rather than waiting for a loss.
-        training::prepare(c, r, root);
+        if !cinematic(r) || std::env::var_os("CRYSTAL_NORTHSTAR_PREPARE_MINE").is_some() {
+            training::prepare(c, r, root);
+        }
         care(c, r, "MnBemidji", (31, 10));
         if event(c, FOREMAN)
             && let Some(slot) = c
@@ -379,6 +379,37 @@ pub(super) fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Ass
 fn northstar_campaign_boosted_mine_depot_harbor_and_signal() {
     assert!(std::env::var_os("CRYSTAL_NORTHSTAR_REVIEW_LEVEL").is_some());
     let _ = iron();
+}
+
+#[test]
+#[ignore = "requires actual unboosted seven-badge northern checkpoint"]
+fn northstar_campaign_earned_mine_and_duluth_arrival() {
+    super::northstar_campaign_review::require_unboosted();
+    assert!(std::env::var_os("CRYSTAL_NORTHSTAR_IRON_SAVE").is_some());
+    let (root, r, mut c) = arrival();
+    if c.snapshot()
+        .expect("actual mine chapter")
+        .overworld
+        .map_name
+        != "MnGrandRapidsSurveyDepot"
+    {
+        mine(&mut c, &r, &root);
+    }
+    handover(&mut c, &r, &root);
+    assert!(event(&c, FOREMAN) && event(&c, METER) && event(&c, DEPOT));
+    assert!(event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
+    assert!(!event(&c, SIGNAL));
+    assert_eq!(
+        c.snapshot()
+            .expect("earned Duluth arrival")
+            .overworld
+            .map_name,
+        "MnDuluth"
+    );
+    assert_eq!(
+        c.shell.shell.session().state().badges.johto,
+        [true, true, true, true, true, true, true, false]
+    );
 }
 
 pub(super) fn iron() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
