@@ -225,7 +225,7 @@ fn postgame_survey_legacy_captures_still_report_and_existing_prize_unchanged() -
             .as_array()
             .unwrap()
             .iter()
-            .any(|op| op["command"] == "verbosegiveitem"
+            .any(|op| op["command"] == "giveitem"
                 && op["args"][0] == "PP_UP"
                 && op["args"][1] == "3")
     );

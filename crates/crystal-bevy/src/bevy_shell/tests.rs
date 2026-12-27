@@ -842,6 +842,9 @@ mod watershed_watch;
 #[path = "tests/champion_field_expedition.rs"]
 mod champion_field_expedition;
 
+#[path = "tests/postgame_atomic_prizes.rs"]
+mod postgame_atomic_prizes;
+
 #[path = "tests/cinematic_north.rs"]
 mod cinematic_north;
 

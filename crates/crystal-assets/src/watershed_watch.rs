@@ -761,12 +761,18 @@ fn grove(data: &GameDataSet, room: &mut MapModule, class: &str) -> Result<()> {
         vec![
             c("checkevent", &[GIFT]),
             c("iftrue", &["MnWatchReturnEly"]),
-            c("verbosegiveitem", &["LUCKY_EGG", "1"]),
+            // Commit the successful grant and saved claim before showing
+            // the first receipt. Preserve the old command offsets.
+            c("giveitem", &["LUCKY_EGG", "1"]),
             c("iffalse", &["MnWatchFull"]),
             c("setevent", &[GIFT]),
-            c("sjump", &["MnWatchReturnEly"]),
+            c("sjump", &["MnWatchPrizeGiven"]),
         ],
     );
+    text(room, "MnWatchPrizeGivenText", &["You received a LUCKY EGG!"]);
+    let mut given = say("MnWatchPrizeGivenText");
+    given.push(c("sjump", &["MnWatchReturnEly"]));
+    put(room, "MnWatchPrizeGiven", given);
     talk(
         room,
         "MnWatchFull",

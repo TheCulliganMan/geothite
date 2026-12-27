@@ -550,8 +550,16 @@ fn prize(
 ) -> Result<()> {
     let p = format!("{label}Prize");
     let done = format!("{label}Done");
+    let given = format!("{label}Given");
     let full = format!("{label}Full");
     let wait = format!("{label}Wait");
+    let receipt = match (item, qty) {
+        ("SCOPE_LENS", "1") => "SCOPE LENS!",
+        ("PP_UP", "3") => "3 PP UP!",
+        ("LEFTOVERS", "1") => "LEFTOVERS!",
+        _ => anyhow::bail!("unknown Champion prize {item} x{qty}"),
+    };
+    talk(r, &given, &[&["You received", receipt]])?;
     talk(r, &done, &[&["Well earned!", "Enjoy your prize."]])?;
     talk(r, &full, &[&["Your BAG is full.", "Come back anytime."]])?;
     talk(r, &wait, &[&["Finish the trial", "to claim this."]])?;
@@ -570,10 +578,12 @@ fn prize(
         r,
         &p,
         vec![
-            c("verbosegiveitem", &[item, qty]),
+            // A nonverbose grant and receipt execute in the same run.
+            // Keep all four old command offsets for pending legacy saves.
+            c("giveitem", &[item, qty]),
             c("iffalse", &[&full]),
             c("setevent", &[claimed]),
-            c("sjump", &[&done]),
+            c("sjump", &[&given]),
         ],
     );
     Ok(())
