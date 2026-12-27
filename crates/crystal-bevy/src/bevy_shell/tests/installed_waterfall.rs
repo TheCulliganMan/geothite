@@ -288,3 +288,135 @@ fn installed_waterfall_can_cancel_and_retry_from_a_canoe() {
     let mode = c.shell.shell.session().overworld().player.mode;
     assert!(assets.1.data().is_canoe_mounted(state, BAPTISM.map, mode));
 }
+
+/// The installed cascade must remain a real flowing river in both climates.
+/// The lower pool is reached by the existing native Surf launch, then the
+/// production graphical input owner handles the climb/current at a fixed RTC.
+/// No state injection into the traversal, no full campaign, no GPU.
+#[test]
+#[ignore = "requires installed Northstar pack MN_BADGE_TRAILS_PACK"]
+fn installed_kettle_waterfall_current_remains_native_in_green_and_snow() {
+    use bevy::prelude::{App,IVec2,KeyCode,Update,IntoScheduleConfigs};
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::systems::time::{GameDate,TimeState};
+    use crystal_core::world::{
+        collision::{permissions,sample_collision,sample_raw_collision},
+        map::TilePosition,
+    };
+    use crystal_render_api::VisualWorldFrame;
+    use crystal_runtime::RuntimeRtcSample;
+    use crate::bevy_shell::{
+        BevyRuntimeShell,NativeRtcSource,mark_runtime_snapshot_dirty,
+        publish_visual_world_frame,render_playfield,
+    };
+    let falls=Falls{map:"MnDevilsKettle",route:&[(7,10),(8,10)],summit_y:5};
+    let assets=badge_trails::load();
+    let path=falls.approach();
+    let clock=|snow:bool| {
+        let mut time=TimeState::default();
+        for y in 2026..=2035 {
+            for d in 1..=28 {
+                let date=GameDate::new(y,if snow{1}else{7},d);
+                time.update_server_datetime(date,12,0,0);
+                if winter_water::snow_cover(&time)==snow {
+                    return RuntimeRtcSample{date,hour:12,minute:0,second:0};
+                }
+            }
+        }
+        panic!("no real Superior climate sample");
+    };
+    let tap=super::super::press_key_for_runtime_hotkey_app;
+    let tile=|app:&App| {
+        app.world().resource::<BevyRuntimeShell>().shell.session().overworld().player.tile
+    };
+    let inspect=|app:&App,snow:bool,point:Point| {
+        let world=app.world();
+        let shell=world.resource::<BevyRuntimeShell>();
+        assert_eq!(shell.last_error,None);
+        let session=shell.shell.session();
+        let map=session.overworld();
+        assert_eq!(map.map.name,falls.map);
+        assert_eq!(map.map.seasonal_water,Phase::Native,"the flowing gorge must never freeze");
+        assert_eq!(winter_water::snow_cover(&session.state().time),snow);
+        assert_eq!(map.player.mode,MovementMode::Surf);
+        assert_eq!(tile(app),TilePosition::new(point.0,point.1));
+        // Effective runtime collision, not only the static tile-bank label.
+        for y in 5..=10 {
+            let p=TilePosition::new(8,y);
+            let raw=sample_raw_collision(&map.map,&map.tileset,p).expect("authored river tile");
+            let eff=sample_collision(&map.map,&map.tileset,p).expect("live collision tile");
+            assert_eq!(eff.permission,if y==5||y==10{permissions::WATER}else{permissions::WATERFALL});
+            assert_eq!(eff.permission,raw.permission,"climate changed an authored cascade");
+        }
+        let frame=world.resource::<VisualWorldFrame>();
+        assert_eq!(frame.map_id.as_ref(),falls.map);
+        assert_eq!(frame.snow_ground,Some(snow));
+        let adjacent=if point.1==10{9}else{6};
+        for y in [point.1,adjacent] {
+            let origin=IVec2::new(16,i32::from(y)*2);
+            let source=frame.tiles.iter().filter(|t|{
+                let p=frame.grid_origin+IVec2::new(t.column as i32,t.row as i32);
+                p.x>=origin.x&&p.x<origin.x+2&&p.y>=origin.y&&p.y<origin.y+2
+            }).collect::<Vec<_>>();
+            assert_eq!(source.len(),4,"actual published source quadrants for river tile");
+            assert!(source.iter().all(|t|!t.source.tileset_id.starts_with("mn_live_ice")),
+                "flowing water presentation replaced by frozen lake art");
+        }
+    };
+    for (snow,harbor,learned) in [(true,false,true),(true,true,false),(false,true,true),(true,true,true)] {
+        let mut c=launch(&assets,&falls,&path,harbor,learned,&[]);
+        let stamp=clock(snow);
+        c.shell.shell.update_clock_from_datetime(stamp.date,stamp.hour,0,0).unwrap();
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        let mut app=super::super::menu_render_test_app(c.shell);
+        app.insert_resource(NativeRtcSource::fixed(stamp))
+            .init_resource::<VisualWorldFrame>()
+            .add_systems(Update,publish_visual_world_frame.after(render_playfield));
+        app.update();app.update();
+        inspect(&app,snow,(8,10));
+        let before=app.world().resource::<BevyRuntimeShell>().shell.session().state().storage.party.clone();
+        tap(&mut app,KeyCode::KeyZ);
+        if !harbor||!learned {
+            let shell=app.world().resource::<BevyRuntimeShell>();
+            assert!(shell.field_notice.is_some());
+            assert!(shell.pending_contextual_field_move.is_none()&&shell.visible_waterfall_animation.is_none());
+            assert!(!shell.flygon_field_actions.contains("waterfall"));
+            inspect(&app,snow,(8,10));
+            tap(&mut app,KeyCode::KeyZ);
+            for _ in 0..32 {app.update();}
+            assert!(app.world().resource::<BevyRuntimeShell>().field_notice.is_none());
+            continue;
+        }
+        assert_eq!(app.world().resource::<BevyRuntimeShell>().pending_contextual_field_move,Some(PartyFieldMove::Waterfall));
+        tap(&mut app,KeyCode::KeyZ);
+        for _ in 0..384 {
+            app.update();
+            let shell=app.world().resource::<BevyRuntimeShell>();
+            assert_eq!(shell.last_error,None);
+            let p=tile(&app);
+            assert_eq!(p.x,8);
+            assert!((5..=10).contains(&p.y),"climb left the physical chute");
+            if p.y==5 && shell.visible_waterfall_animation.is_none() {break;}
+        }
+        inspect(&app,snow,(8,5));
+        assert!(app.world().resource::<BevyRuntimeShell>().flygon_field_actions.contains("waterfall"));
+        // Native direction input first faces the falls, then enters its
+        // unassisted one-way current. No second HM call or state rewrite.
+        tap(&mut app,KeyCode::ArrowDown);
+        assert_eq!(tile(&app),TilePosition::new(8,5));
+        tap(&mut app,KeyCode::ArrowDown);
+        for _ in 0..192 {
+            app.update();
+            let p=tile(&app);
+            assert_eq!(p.x,8);
+            assert!((5..=10).contains(&p.y),"descent left the physical chute");
+            if p.y==10 {break;}
+        }
+        for _ in 0..16 {app.update();}
+        inspect(&app,snow,(8,10));
+        assert_eq!(app.world().resource::<BevyRuntimeShell>().shell.session().state().storage.party,before);
+        let shell=app.world_mut().remove_resource::<BevyRuntimeShell>().expect("actual returned traversal");
+        let mut c=VisibleShellController{shell};
+        return_to_bank(&mut c,falls.map,&path);
+    }
+}
