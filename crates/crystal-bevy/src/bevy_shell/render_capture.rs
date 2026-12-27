@@ -34,6 +34,7 @@ pub(super) struct PairedCaptureHold {
 struct EntryFrameHold {
     after: u16,
     held: bool,
+    throw_frame: bool,
 }
 
 fn requested_entry_after(value: Option<&str>) -> Result<Option<u16>> {
@@ -50,7 +51,7 @@ fn requested_entry_after(value: Option<&str>) -> Result<Option<u16>> {
 
 fn install_entry_hold(app: &mut App, after: Option<u16>) {
     if let Some(after) = after {
-        app.insert_resource(EntryFrameHold { after, held: false })
+        app.insert_resource(EntryFrameHold { after, held: false, throw_frame: false })
             .add_systems(
                 PreUpdate,
                 hold_presented_entry
@@ -60,9 +61,18 @@ fn install_entry_hold(app: &mut App, after: Option<u16>) {
     }
 }
 
+fn install_throw_hold(app: &mut App, frame: Option<u16>) {
+    if let Some(after) = frame {
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(std::time::Duration::from_secs_f64(1. / 60.)))
+            .insert_resource(EntryFrameHold { after, held: false, throw_frame: true })
+            .add_systems(PreUpdate, hold_presented_entry.after(bevy::input::InputSystems).before(super::render_walk::drive));
+    }
+}
+
 fn hold_presented_entry(
     mut request: ResMut<EntryFrameHold>,
     runtime: Res<BevyRuntimeShell>,
+    battle: Option<Res<crystal_render_api::VisualBattleFrame>>,
     mut walk: Option<ResMut<super::render_walk::RenderWalk>>,
     mut hold: ResMut<PairedCaptureHold>,
     mut virtual_time: ResMut<Time<Virtual>>,
@@ -77,16 +87,25 @@ fn hold_presented_entry(
         exit.write(AppExit::error());
         return;
     };
-    let Some(transition) = runtime.visible_battle_transition.filter(|_| walk.started()) else {
-        return;
-    };
-    if request.after >= visible_battle_transition_total_frames(&transition) {
-        eprintln!("entry hold lies beyond this source transition");
-        exit.write(AppExit::error());
-        return;
-    }
-    if transition.frame < request.after {
-        return;
+    if request.throw_frame {
+        let Some(animation) = runtime.visible_trainer_exit_animation.as_ref().filter(|a|
+            walk.started() && a.send_out_after && a.side == crate::core::battle::turn::BattleSide::Player)
+        else { return; };
+        if u16::from(animation.frame) != request.after { return; }
+        let expected = f32::from(animation.frame) / f32::from(animation.total_frames().saturating_sub(1).max(1));
+        if !battle.as_ref().is_some_and(|frame| frame.active && !frame.use_source_scene
+            && frame.trainers[0].as_ref().is_some_and(|t| t.visible && t.release_progress == Some(expected))) {
+            return;
+        }
+        eprintln!("trainer release native hold: frame={} fraction={expected}", animation.frame);
+    } else {
+        let Some(transition) = runtime.visible_battle_transition.filter(|_| walk.started()) else { return; };
+        if request.after >= visible_battle_transition_total_frames(&transition) {
+            eprintln!("entry hold lies beyond this source transition");
+            exit.write(AppExit::error());
+            return;
+        }
+        if transition.frame < request.after { return; }
     }
     // Pin the actually observed frame; never manufacture or rewind the clock.
     if let Err(error) = walk.hold_for_source_capture() {
@@ -505,8 +524,13 @@ pub(super) fn install(
         entry_after.is_none() || send_out_frame.is_none(),
         "choose entry or send-out source hold"
     );
+    let throw_after = requested_entry_after(std::env::var("CRYSTAL_RENDER_TEST_HOLD_THROW_AFTER").ok().as_deref())?;
+    anyhow::ensure!(throw_after.is_none_or(|frame| frame <= 26)
+        && (throw_after.is_none() || (entry_after.is_none() && send_out_frame.is_none() && !live)),
+        "throw hold expects a disposable native frame 2-26 and no other capture hold");
     install_send_out_hold(app, send_out_frame);
     install_entry_hold(app, entry_after);
+    install_throw_hold(app, throw_after);
     Ok(())
 }
 
@@ -646,6 +670,7 @@ fn capture(
     review_proofs: (
         Option<Res<SendOutFrameHold>>,
         Option<Res<VerifiedPcLcdCapture>>,
+        Option<Res<EntryFrameHold>>,
     ),
     mut settings: ResMut<crystal_voxel_view::VoxelViewSettings>,
     primary_window: Query<Entity, With<PrimaryWindow>>,
@@ -653,7 +678,18 @@ fn capture(
     mut commands: Commands,
     mut exit: MessageWriter<AppExit>,
 ) {
-    let (send_out_hold, verified_pc_lcd) = review_proofs;
+    let (send_out_hold, verified_pc_lcd, entry_hold) = review_proofs;
+    if let Some(request) = entry_hold.as_ref().filter(|r| r.throw_frame) {
+        if capture.started.elapsed().as_secs() > capture.timeout_seconds {
+            eprintln!("trainer release frame {} capture timed out", request.after);
+            exit.write(AppExit::error()); return;
+        }
+        if !request.held { return; }
+        if !runtime.visible_trainer_exit_animation.as_ref().is_some_and(|a| a.send_out_after
+            && a.side == crate::core::battle::turn::BattleSide::Player && u16::from(a.frame) == request.after) {
+            eprintln!("native trainer release source advanced during proof"); exit.write(AppExit::error()); return;
+        }
+    }
     if let Some(error) = runtime.render_test_error.as_ref() {
         eprintln!("capture rejected after runtime error: {error}");
         exit.write(AppExit::error());
@@ -818,6 +854,9 @@ fn capture(
                 receipt.push_str(&format!("presentation={}\n", capture.identity));
                 if let Some(actors) = &capture.world_actor_sources {
                     receipt.push_str(&format!("world_actor_sources={actors}\n"));
+                }
+                if let Some(request) = entry_hold.as_ref().filter(|r| r.throw_frame && r.held) {
+                    receipt.push_str(&format!("throw_source_frame={}\nsource_clock_hz=60\nthrow_source_preserved=true\n", request.after));
                 }
                 if let Some(pinned) = send_out_hold
                     .as_ref()
