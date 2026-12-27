@@ -626,6 +626,7 @@ mod onix_camera_tests {
                 modeled: true,
                 glyph_plane: false,
                 regional: false,
+                human: false,
             }),
             Some(BattleBody {
                 min: Vec3::new(-0.5348557, 0.0, -0.629095),
@@ -644,6 +645,7 @@ mod onix_camera_tests {
                 modeled: true,
                 glyph_plane: false,
                 regional: false,
+                human: false,
             }),
         ];
         let anchors = [Vec3::new(-4., 0., 0.), Vec3::new(4., 0., 0.)];

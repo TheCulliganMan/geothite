@@ -159,6 +159,8 @@ pub(crate) struct BattleBody {
     pub glyph_plane: bool,
     /// Preserve the front and back markings of sculpted regional portraits.
     pub regional: bool,
+    /// An actual human stand-in before the first party selection.
+    pub human: bool,
 }
 impl BattleBody {
     pub(crate) fn modeled(species: &str, min: Vec3, max: Vec3, scale: f32) -> Self {
@@ -179,6 +181,7 @@ impl BattleBody {
             modeled: true,
             glyph_plane: species.eq_ignore_ascii_case("UNOWN"),
             regional: crate::regional_species::is_regional_species(species),
+            human: species == "TRAINER",
         }
     }
     pub(crate) fn source_card(aspect: f32) -> Self {
@@ -193,6 +196,7 @@ impl BattleBody {
             modeled: false,
             glyph_plane: false,
             regional: false,
+            human: false,
         }
     }
     /// Reserve the existing upright source-picture bank as well as the complete
@@ -310,17 +314,121 @@ mod source_bank_envelope_tests {
 /// calculation. A large opponent anywhere in the pair retains the complete
 /// established wide stage; missing/fallback models cannot guess a size.
 fn compact_regional_pair(bodies: [Option<BattleBody>; 2]) -> f32 {
-    let [Some(a),Some(b)] = bodies else { return 0.0; };
-    if !a.modeled || !b.modeled || !a.regional || !b.regional {
+    let [Some(a), Some(b)] = bodies else {
+        return 0.0;
+    };
+    if (!a.modeled && !a.human)
+        || (!b.modeled && !b.human)
+        || !(a.regional && b.regional || a.human && b.regional || b.human && a.regional)
+    {
         return 0.0;
     }
-    let span=|body:BattleBody| ((body.max-body.min)*body.scale).max_element();
-    let largest=span(a).max(span(b));
-    if !largest.is_finite() || largest<=0.0 { return 0.0; }
+    let span = |body: BattleBody| ((body.max - body.min) * body.scale).max_element();
+    let largest = if a.human {
+        span(b)
+    } else if b.human {
+        span(a)
+    } else {
+        span(a).max(span(b))
+    };
+    if !largest.is_finite() || largest <= 0.0 {
+        return 0.0;
+    }
     // Full compact framing for roughly knee-high partners; fade out before
     // maturing bodies approach human stature. Real proportions never change.
-    let t=((3.0-largest)/1.4).clamp(0.0,1.0);
-    t*t*(3.0-2.0*t)
+    let t = ((3.0 - largest) / 1.4).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// Choose a low three-quarter portrait of a compact free-stage encounter.
+/// The smaller participant is given foreground depth, not an enlarged rig.
+/// Fit the entire animation/trainer and source-picture envelopes before
+/// considering readability. Avoid a shot which stacks the silhouettes.
+fn compact_stage_portrait(
+    layout: &BattleSceneLayout,
+    bodies: [Option<BattleBody>; 2],
+    compact: f32,
+) -> Option<BattleSceneLayout> {
+    if compact < 0.35 {
+        return None;
+    }
+    let [Some(a), Some(b)] = bodies else {
+        return None;
+    };
+    let [Some(pa), Some(pb)] = layout.body_poses else {
+        return None;
+    };
+    let span = |body: BattleBody| {
+        let (min, max) = if body.human {
+            body.visual_bounds.unwrap_or((body.min, body.max))
+        } else {
+            (body.min, body.max)
+        };
+        ((max - min) * body.scale).max_element()
+    };
+    let projected = |candidate: &BattleSceneLayout, body: BattleBody, pose: Transform| {
+        let mut neutral = body;
+        if !body.human {
+            neutral.visual_bounds = None;
+        }
+        neutral
+            .corners(pose)
+            .into_iter()
+            .map(|p| candidate.project_point(p, candidate.viewport))
+            .fold(
+                (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
+                |(lo, hi), p| (lo.min(p), hi.max(p)),
+            )
+    };
+    let score = |candidate: &BattleSceneLayout| {
+        let (al, ah) = projected(candidate, a, pa);
+        let (bl, bh) = projected(candidate, b, pb);
+        // All shots stay on the same side of the axis and keep both real
+        // silhouettes separated; the smallest visible model sets the score.
+        if ah.x + 0.045 > bl.x {
+            return 0.;
+        }
+        let av = (ah - al).y;
+        let bv = (bh - bl).y;
+        av.min(bv) + 0.10 * (av + bv)
+    };
+    let mut best = layout.clone();
+    let mut best_score = score(layout);
+    let separation = span(a) / span(b).max(0.001);
+    // Favor enemy depth when the player is taller (notably the actual
+    // trainer-release/youngster fight); mirror if the player's partner is
+    // smaller. Near-equal bodies receive balanced stage portraits.
+    let yaw_bias = if separation > 1.25 {
+        1.
+    } else if separation < 0.8 {
+        -1.
+    } else {
+        0.
+    };
+    let delta = layout.origins[1] - layout.origins[0];
+    let axis = Vec3::new(delta.x, 0., delta.z).try_normalize()?;
+    let points: Vec<_> = a.corners(pa).into_iter().chain(b.corners(pb)).collect();
+    for yaw in [90., 102., 116., 128.] {
+        let yaw = (90. + (yaw - 90.) * yaw_bias) * std::f32::consts::PI / 180.;
+        for pitch in [15.0_f32, 20., 25.] {
+            let elevation = pitch.to_radians();
+            let horizontal = -axis * yaw.cos() + axis.cross(Vec3::Y) * yaw.sin();
+            let back = horizontal * elevation.cos() + Vec3::Y * elevation.sin();
+            let mut candidate = layout.clone();
+            candidate.camera = Transform::from_translation(back).looking_at(Vec3::ZERO, Vec3::Y);
+            // The old wide-stage distance is not a physical constraint.
+            // Body and measured HUD bounds still determine the real minimum.
+            candidate.distance = 4.75;
+            if candidate.fit_anchored_camera(&points) {
+                let value = score(&candidate);
+                if value > best_score * 1.015 {
+                    best_score = value;
+                    best = candidate;
+                }
+            }
+        }
+    }
+    (best.camera != layout.camera).then_some(best)
 }
 
 /// Screen-space exclusion published by the production HUD after measuring its
@@ -467,16 +575,21 @@ impl BattleSceneLayout {
                     .fold(0.0, f32::max)
             })
         });
-        let compact=if compact_enabled { compact_regional_pair(bodies) } else { 0.0 };
-        let separation=(DEFAULT_SEPARATION*(1.0-0.46*compact))
-            .max(radii[0]+radii[1]+1.2-0.55*compact);
-        let origin_scale=separation/DEFAULT_SEPARATION;
+        let compact = if compact_enabled {
+            compact_regional_pair(bodies)
+        } else {
+            0.0
+        };
+        let separation = (DEFAULT_SEPARATION * (1.0 - 0.46 * compact))
+            .max(radii[0] + radii[1] + 1.2 - 0.55 * compact);
+        let origin_scale = separation / DEFAULT_SEPARATION;
         // Small models occupy closer presentation marks; the surrounding
         // terrain, trees, props and stage are not miniature-scaled with them.
         // Large models still expand the arena exactly as before.
-        layout.arena_scale=origin_scale.max(1.0);
-        layout.origins=layout.origins
-            .map(|p| Vec3::new(p.x*origin_scale,p.y,p.z*origin_scale));
+        layout.arena_scale = origin_scale.max(1.0);
+        layout.origins = layout
+            .origins
+            .map(|p| Vec3::new(p.x * origin_scale, p.y, p.z * origin_scale));
         let mut points = Vec::with_capacity(16);
         for i in 0..2 {
             let Some(body) = bodies[i] else {
@@ -504,9 +617,12 @@ impl BattleSceneLayout {
         // and let the two body envelopes and measured HUD push the camera back
         // as needed. Encounters anchored to a map have their own camera fit.
         if bodies.iter().flatten().any(|body| body.regional) {
-            layout.distance = 9.75 - 2.75*compact;
+            layout.distance = 9.75 - 2.75 * compact;
         }
         layout.fit_camera(&points);
+        if let Some(portrait) = compact_stage_portrait(&layout, bodies, compact) {
+            return portrait;
+        }
         layout
     }
 
@@ -997,54 +1113,135 @@ mod framing_tests {
     /// motion geometry rather than invented boxes or a visual-only scale.
     #[test]
     fn compact_native_early_pair_fills_more_frame_without_changing_size_or_backdrop() {
-        let original_body=|id:&str,meters:f32| {
-            let rig=crate::battle_species_models::rig(id).expect("native species art");
-            let (min,max)=rig.neutral_bounds;
-            let scale=model_scale(id,Some(meters),min,max).unwrap();
-            let mut body=BattleBody::modeled(id,min,max,scale);
-            body.visual_bounds=Some(crate::species_rig::motion::battle_bounds(rig));
+        let original_body = |id: &str, meters: f32| {
+            let rig = crate::battle_species_models::rig(id).expect("native species art");
+            let (min, max) = rig.neutral_bounds;
+            let scale = model_scale(id, Some(meters), min, max).unwrap();
+            let mut body = BattleBody::modeled(id, min, max, scale);
+            body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
             body.with_source_card_envelope(1.0)
         };
-        let bodies=[Some(original_body("KINDLIT",0.3302)),Some(original_body("NIBBIN",0.2032))];
-        let compact=compact_regional_pair(bodies);
-        assert!(compact>0.5,"actual early partner geometry should qualify: {compact}");
-        let viewport=Vec2::new(960.,864.);
-        let safe=Vec2::new(0.23,0.75);
+        let bodies = [
+            Some(original_body("KINDLIT", 0.3302)),
+            Some(original_body("NIBBIN", 0.2032)),
+        ];
+        let compact = compact_regional_pair(bodies);
+        assert!(
+            compact > 0.5,
+            "actual early partner geometry should qualify: {compact}"
+        );
+        let viewport = Vec2::new(960., 864.);
+        let safe = Vec2::new(0.23, 0.75);
         // Compare the exact prior stage policy with the same body poses,
         // full animation envelopes, source bank and portrait orientation.
-        let new=BattleSceneLayout::for_bodies(bodies,viewport).reserve_ui(bodies,safe);
-        let baseline=BattleSceneLayout::for_free_stage(bodies,viewport,false)
-            .reserve_ui(bodies,safe);
-        assert_eq!(new.arena_scale,1.0);
-        assert_eq!(baseline.arena_scale,1.0);
-        assert!(new.origins[0].distance(new.origins[1])<baseline.origins[0].distance(baseline.origins[1]));
-        assert!(new.distance<baseline.distance*0.92,"{} vs {}",new.distance,baseline.distance);
-        let screen_height=|layout:&BattleSceneLayout,body:BattleBody,index:usize| {
-            let mut neutral=body;
-            neutral.visual_bounds=None;
-            let pose=layout.body_poses[index].unwrap();
-            let (min,max)=neutral.corners(pose).into_iter().fold((f32::INFINITY,f32::NEG_INFINITY),|(a,b),p|{
-                let y=layout.project_point(p,viewport).y;
-                (a.min(y),b.max(y))
-            });
-            max-min
+        let new = BattleSceneLayout::for_bodies(bodies, viewport).reserve_ui(bodies, safe);
+        let baseline =
+            BattleSceneLayout::for_free_stage(bodies, viewport, false).reserve_ui(bodies, safe);
+        assert_eq!(new.arena_scale, 1.0);
+        assert_eq!(baseline.arena_scale, 1.0);
+        assert!(
+            new.origins[0].distance(new.origins[1])
+                < baseline.origins[0].distance(baseline.origins[1])
+        );
+        assert!(
+            new.distance < baseline.distance * 0.92,
+            "{} vs {}",
+            new.distance,
+            baseline.distance
+        );
+        let screen_height = |layout: &BattleSceneLayout, body: BattleBody, index: usize| {
+            let mut neutral = body;
+            neutral.visual_bounds = None;
+            let pose = layout.body_poses[index].unwrap();
+            let (min, max) = neutral.corners(pose).into_iter().fold(
+                (f32::INFINITY, f32::NEG_INFINITY),
+                |(a, b), p| {
+                    let y = layout.project_point(p, viewport).y;
+                    (a.min(y), b.max(y))
+                },
+            );
+            max - min
         };
-        for (i,body) in bodies.into_iter().enumerate() {
-            let body=body.unwrap();
-            let pose=new.body_poses[i].unwrap();
-            assert_eq!(pose.scale,body.scale);
-            assert!(screen_height(&new,body,i)>screen_height(&baseline,body,i)*1.08);
-            for p in body.corners(pose){
-                let uv=new.project_point(p,viewport);
-                assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x-0.0001..=safe.y+0.0001).contains(&uv.y));
+        for (i, body) in bodies.into_iter().enumerate() {
+            let body = body.unwrap();
+            let pose = new.body_poses[i].unwrap();
+            assert_eq!(pose.scale, body.scale);
+            assert!(screen_height(&new, body, i) > screen_height(&baseline, body, i) * 1.08);
+            for p in body.corners(pose) {
+                let uv = new.project_point(p, viewport);
+                assert!(
+                    (0.0899..=0.9101).contains(&uv.x)
+                        && (safe.x - 0.0001..=safe.y + 0.0001).contains(&uv.y)
+                );
             }
         }
-        let giant=original_body("KETTLURK",2.1336);
-        assert_eq!(compact_regional_pair([bodies[0],Some(giant)]),0.0);
-        let mixed=BattleSceneLayout::for_bodies([bodies[0],Some(giant)],viewport);
-        assert!(mixed.arena_scale>=1.0);
-        assert_eq!(mixed.body_poses[1].unwrap().scale,giant.scale);
-        assert_eq!(mixed,BattleSceneLayout::for_free_stage([bodies[0],Some(giant)],viewport,false));
+        let giant = original_body("KETTLURK", 2.1336);
+        assert_eq!(compact_regional_pair([bodies[0], Some(giant)]), 0.0);
+        let mixed = BattleSceneLayout::for_bodies([bodies[0], Some(giant)], viewport);
+        assert!(mixed.arena_scale >= 1.0);
+        assert_eq!(mixed.body_poses[1].unwrap().scale, giant.scale);
+        assert_eq!(
+            mixed,
+            BattleSceneLayout::for_free_stage([bodies[0], Some(giant)], viewport, false)
+        );
+    }
+
+    #[test]
+    fn real_trainer_and_nibbin_use_a_readable_free_stage_without_rescaling() {
+        let rig = crate::battle_species_models::rig("NIBBIN").expect("native creature mesh");
+        let (min, max) = rig.neutral_bounds;
+        let mut enemy = BattleBody::modeled(
+            "NIBBIN",
+            min,
+            max,
+            model_scale("NIBBIN", Some(0.2032), min, max).unwrap(),
+        );
+        enemy.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
+        enemy = enemy.with_source_card_envelope(1.0);
+        let look = crate::npc_appearance::look(crate::new_bark_actors::character_meshes::CharacterKind::Trainer);
+        let mut trainer = BattleBody::modeled(
+            "TRAINER",
+            Vec3::new(-0.45, 0., -0.45),
+            Vec3::new(0.45, look.height, 0.45),
+            WORLD_UNITS_PER_METER,
+        );
+        let r = (0.55 * look.width.max(1.) * look.height).max(0.45);
+        trainer.visual_bounds = Some((Vec3::new(-r, 0., -r), Vec3::new(r, look.height * 1.13, r)));
+        let bodies = [Some(trainer), Some(enemy)];
+        let viewport = Vec2::new(640., 360.);
+        let safe = Vec2::new(0.23, 0.75);
+        let legacy =
+            BattleSceneLayout::for_free_stage(bodies, viewport, false).reserve_ui(bodies, safe);
+        let modern = BattleSceneLayout::for_bodies(bodies, viewport).reserve_ui(bodies, safe);
+        assert!(compact_regional_pair(bodies) > 0.5);
+        assert_eq!(modern.body_poses[1].unwrap().scale, enemy.scale);
+        let mut neutral = enemy;
+        neutral.visual_bounds = None;
+        let height = |layout: &BattleSceneLayout| {
+            let (low, high) = neutral
+                .corners(layout.body_poses[1].unwrap())
+                .into_iter()
+                .map(|p| layout.project_point(p, viewport).y)
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), y| {
+                    (a.min(y), b.max(y))
+                });
+            high - low
+        };
+        assert!(
+            height(&modern) > height(&legacy),
+            "native projected Nibbin: old={} new={}",
+            height(&legacy),
+            height(&modern)
+        );
+        for (body, pose) in bodies.into_iter().zip(modern.body_poses) {
+            for p in body.unwrap().corners(pose.unwrap()) {
+                let q = modern.project_point(p, viewport);
+                assert!(
+                    (0.0899..=0.9101).contains(&q.x)
+                        && (safe.x - 0.0001..=safe.y + 0.0001).contains(&q.y)
+                );
+            }
+        }
     }
 
     #[test]
