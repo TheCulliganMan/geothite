@@ -395,3 +395,36 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-twine-dragons.py -- target/twine-dragon-family
+
+### Settkit / Braclaw / Riftmaul — original earth-shear badgers
+
+MN_348 (#76, 10 inches), MN_349 (#77, 24 inches), MN_350 (#78, 47 inches).
+Exact original RGB555 normal palettes (32767,4895,22821,0),
+(32767,5631,23723,0), (32767,8575,22697,0). Native strong white blaze
+and blue-violet eye stripes remain in physically sculpted tapered skull
+and dark orbital roots. A low continuous digging body gains progressively
+larger real curved dorsal orange shoulder-force ridges and articulated
+forearm guards, broad flattened burrowing paws and six individually
+curved ivory earth-shear claws. Native four-foot gait and brush tail,
+animated gaze/nose/jaw/whiskers and canonical dimensions are retained.
+Stats, type and shiny/field palette banks are untouched.
+
+Native original front/back 2bpp SHA256:
+- Settkit: f0bb0ca0c4b849212e4bc0bda0ebff2394908d473806757993bf9c7acd10fb81 / e7deacb0e552df561535ad79660ad2b6d52af0a6236d8091df05b3af65a24312
+- Braclaw: 57c07f3d8dc066fddafbc09cb5a701a0d25715a8c0f5b4ae09f7f0a0e95840f2 / 1674791b08378d8ac64360b5896dd4af24888e6b33d316799d5aac7c94d15a10
+- Riftmaul: 4ce6ac0e48f16fa16a7d44167f38b87a2e4f6c5058a4b727ce8c600de4844419 / 991d996c17cf1a1f3fa5408f4e3551f8edf67a7a7b4a6e53c73f34b6288c7344
+
+Source receipt: 23/27/31 closed components, 11824/14032/16240 authored
+vertices, 23556/27956/32356 triangles. All 81 independently validated
+closed manifold, positive outward volume, unit normals, finite
+geometry, valid pigment weights and neutral anatomical attachment.
+Exact source bank, editable/evaluated mesh hashes, species IDs, heights
+and owner counts recorded in badger-family.source.json. CPU studio
+proof displays actual orbital roots, not the native dynamic eye/nose
+and jaw geometry.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-badgers.py -- target/badger-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-badgers.py -- target/badger-family
