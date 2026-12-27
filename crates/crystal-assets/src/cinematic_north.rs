@@ -1080,15 +1080,23 @@ fn meter_reading(m: &mut MapModule, free: &[(u16, u16)], arrival: &str) -> Resul
     ]);
 
     // The two lanes allow a short, visible escort without putting an actor
-    // in the player's way. The second walk takes the tech to the actual
-    // chart/console, east of the central aisle.
+    // in the player's way. Keep the technician within the native loaded y
+    // viewport (+/-5 tiles) while the player advances. Moving all five
+    // lead steps first left him at y12 while the player remained at y19.
+    // On the first player step both his runtime y12 and original y9 were
+    // outside the viewport, unloading him to his original anchor. The
+    // console walk then started at y9 and finished incorrectly at y4.
+    // Stage the escort in two legs; both actors stay loaded and reach the
+    // exact chart aisle without crossing the hidden warp at (12,17).
     for (label, steps) in [
         ("MnN2NorthMeterApproach", vec!["DOWN"; 8]),
-        ("MnN2NorthMeterLead", vec!["UP"; 5]),
+        ("MnN2NorthMeterLead", vec!["UP"; 3]),
         (
             "MnN2NorthMeterWalkA",
-            vec!["UP", "RIGHT", "UP", "UP", "UP", "UP", "UP", "LEFT"],
+            vec!["UP", "RIGHT", "UP", "UP", "UP"],
         ),
+        ("MnN2NorthMeterLeadNext", vec!["UP"; 2]),
+        ("MnN2NorthMeterWalkNext", vec!["UP", "UP", "LEFT"]),
         (
             "MnN2NorthMeterConsole",
             vec!["UP", "UP", "UP", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "UP", "UP"],
@@ -1117,6 +1125,8 @@ fn meter_reading(m: &mut MapModule, free: &[(u16, u16)], arrival: &str) -> Resul
     rows.extend([
         c("applymovement", &[TECH, "MnN2NorthMeterLead"]),
         c("applymovement", &["PLAYER", "MnN2NorthMeterWalkA"]),
+        c("applymovement", &[TECH, "MnN2NorthMeterLeadNext"]),
+        c("applymovement", &["PLAYER", "MnN2NorthMeterWalkNext"]),
         c("applymovement", &[TECH, "MnN2NorthMeterConsole"]),
         c("applymovement", &["PLAYER", "MnN2NorthMeterWalkB"]),
         c("turnobject", &[TECH, "RIGHT"]),
