@@ -1,4 +1,4 @@
-use crate::grand_marais_modpack::authoring::text;
+use crate::runtime_script_authoring::text;
 use crate::runtime_script_authoring::{command as c, refresh_event_section};
 use crate::{GameDataSet, MapModule};
 use anyhow::{Context, Result, ensure};

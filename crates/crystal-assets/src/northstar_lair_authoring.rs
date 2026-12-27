@@ -1,11 +1,12 @@
 //! Shared native publication primitives for the two authored story lairs.
 use anyhow::{Context, Result, ensure};
-use crystal_core::map::{BackgroundEvent, MapScriptSectionCommand};
+use crystal_core::map::BackgroundEvent;
 use crystal_core::models::TrainerPartyPokemon;
 use serde_json::Value;
 
 use crate::grand_marais_modpack::authoring::{self, command as c};
 use crate::{CompiledGamePack, CompiledMapExtension, MapModule, RuntimeSpawnPoint};
+pub(crate) use crate::runtime_script_authoring::callback;
 
 pub(crate) fn flag(pack: &mut CompiledGamePack, name: &str) -> Result<()> {
     let g = &mut pack.data.story_event_script_constants.global;
@@ -217,25 +218,6 @@ pub(crate) fn read(map: &mut MapModule, at: [u16; 2], script: &str) {
         event_type: "BGEVENT_READ".into(),
         script: script.into(),
     });
-}
-
-pub(crate) fn callback(map: &mut MapModule, kind: &str, script: &str) {
-    if map.map_script_section_commands.is_empty() {
-        for command in ["def_scene_scripts", "def_callbacks"] {
-            map.map_script_section_commands
-                .push(MapScriptSectionCommand {
-                    command: command.into(),
-                    args: vec![],
-                    command_index: map.map_script_section_commands.len(),
-                });
-        }
-    }
-    map.map_script_section_commands
-        .push(MapScriptSectionCommand {
-            command: "callback".into(),
-            args: vec![kind.into(), script.into()],
-            command_index: map.map_script_section_commands.len(),
-        });
 }
 
 pub(crate) fn publish(

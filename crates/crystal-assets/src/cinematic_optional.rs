@@ -751,7 +751,7 @@ fn still_road(room: &mut MapModule) -> Result<()> {
         "MnN2OptionalStillrootHide",
         vec![c("disappear", &[warden]), c("endcallback", &[])],
     )?;
-    crate::northstar_lair_authoring::callback(
+    crate::runtime_script_authoring::callback(
         room,
         "MAPCALLBACK_OBJECTS",
         "MnN2OptionalStillrootObjects",

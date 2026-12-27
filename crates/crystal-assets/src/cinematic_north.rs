@@ -4,7 +4,7 @@ use anyhow::{Context, Result, ensure};
 use crystal_core::map::{MapScene, MapScriptSectionCommand};
 use serde_json::Value;
 
-use crate::grand_marais_modpack::authoring::{command as c, text};
+use crate::runtime_script_authoring::{command as c, text};
 use crate::minnesota_talk::street_homes::resident;
 use crate::runtime_script_authoring::refresh_event_section;
 use crate::{GameDataSet, MapModule};

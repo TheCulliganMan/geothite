@@ -1,7 +1,7 @@
 //! Shared map script and event-wire constructors, available to runtime
 //! regional overlays and the offline authoring pipeline alike.
 use anyhow::{Result, ensure};
-use crystal_core::map::MapEventSectionCommand;
+use crystal_core::map::{MapEventSectionCommand, MapScriptSectionCommand};
 use serde_json::{Value, json};
 
 use crate::MapModule;
@@ -145,4 +145,61 @@ pub(crate) fn choice(
     rows.push(c("sjump", &[cancel]));
     put(room, &data, titles)?;
     put(room, label, rows)
+}
+
+pub(crate) fn text(module: &mut MapModule, label: &str, lines: &[&str]) {
+    // Crystal's text box has 18 interior character columns. Keep authored
+    // sentences readable in the bitmap client as well as the wider terminal.
+    let mut wrapped = Vec::new();
+    for line in lines {
+        let mut row = String::new();
+        for word in line.split_whitespace() {
+            if !row.is_empty() && row.chars().count() + 1 + word.chars().count() > 18 {
+                wrapped.push(row);
+                row = String::new();
+            }
+            if !row.is_empty() {
+                row.push(' ');
+            }
+            row.push_str(word);
+        }
+        if !row.is_empty() {
+            wrapped.push(row);
+        }
+    }
+    let lines = wrapped;
+    let mut commands = Vec::new();
+    for (index, line) in lines.iter().enumerate() {
+        commands.push(command(
+            if index == 0 {
+                "text"
+            } else if index % 2 == 0 {
+                "para"
+            } else {
+                "line"
+            },
+            &[&format!("\"{line}\"")],
+        ));
+    }
+    commands.push(command("done", &[]));
+    module.scripts.insert(label.into(), Value::Array(commands));
+}
+
+pub(crate) fn callback(map: &mut MapModule, kind: &str, script: &str) {
+    if map.map_script_section_commands.is_empty() {
+        for command in ["def_scene_scripts", "def_callbacks"] {
+            map.map_script_section_commands
+                .push(MapScriptSectionCommand {
+                    command: command.into(),
+                    args: vec![],
+                    command_index: map.map_script_section_commands.len(),
+                });
+        }
+    }
+    map.map_script_section_commands
+        .push(MapScriptSectionCommand {
+            command: "callback".into(),
+            args: vec![kind.into(), script.into()],
+            command_index: map.map_script_section_commands.len(),
+        });
 }
