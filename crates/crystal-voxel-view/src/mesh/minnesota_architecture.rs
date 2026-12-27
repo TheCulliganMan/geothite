@@ -642,10 +642,14 @@ fn match_drawing(
 }
 
 impl Facade {
-    // Mankato's other timber drawings are one course high. The two-course
-    // lab also shares its native drawing with a gate on unrelated routes.
-    fn prairie_lab(self, owner: &str) -> bool {
+    // The expanded Mankato valley houses use the very same complete
+    // two-course drawing as the greenhouse. A shape cannot identify the lab.
+    fn mankato_two_course(self, owner: &str) -> bool {
         owner == "MnMankato" && self.style == Timber && self.width == 8 && self.height == 8
+    }
+
+    fn prairie_lab(self, owner: &str, door: [i32; 2]) -> bool {
+        self.mankato_two_course(owner) && door == [15, 27]
     }
 
     fn at_address(self, owner: &str, door: [i32; 2]) -> bool {
@@ -661,8 +665,9 @@ impl Facade {
         if self.width == 4 {
             return owner == "MnStPaul" && door == [15, 33];
         }
-        if self.prairie_lab(owner) {
-            return door == [15, 27];
+        if self.mankato_two_course(owner) {
+            return self.prairie_lab(owner, door)
+                || super::atlas_houses::mankato_home_address(door);
         }
         match (owner, self.style) {
             ("MnR13C00R02", Civic) => {
@@ -1281,7 +1286,7 @@ fn build(
     if owner == "MnGrandMarais" && marais::append(mesh, grid, site, door, paintings) {
         return;
     }
-    if site.prairie_lab(owner) {
+    if site.prairie_lab(owner, door) {
         prairie_lab::append(mesh, grid, site, paintings);
         return;
     }
@@ -1896,6 +1901,51 @@ mod tests {
         frame.grid_origin.x -= 2;
         frame.tiles[6 * 8 + 2].source.tile_index = 6;
         assert!(!render(&frame, &[false; 64]).1.contains(&true));
+    }
+
+    #[test]
+    fn mankato_nine_native_homes_are_not_greenhouse_fallbacks() {
+        let addresses = [[7, 5], [13, 5], [19, 5], [21, 21], [29, 21],
+                         [41, 15], [9, 27], [21, 27], [29, 31]];
+        let mut front_models = Vec::new();
+        for (index, [x,y]) in addresses.into_iter().enumerate() {
+            let mut frame = mill();
+            frame.map_id = "MnMankato".into();
+            frame.grid_origin = IVec2::new(2*x-2, 2*y-6);
+            for tile in &mut frame.tiles {
+                let (x,y) = (tile.column as usize, tile.row as usize);
+                tile.source.tileset_id = "johto".into();
+                tile.source.metatile_id = [0x08,0x09,0x1a,0x11][y/4*2+x/4];
+                tile.source.tile_index = if y >= 6 && (2..4).contains(&x) {
+                    [0x37,0x38,0x39,0x3a][(y-6)*2+x-2]
+                } else { 6 };
+            }
+            let (mesh, claimed) = render(&frame, &[false;64]);
+            assert!(claimed.into_iter().all(|v|v), "Mankato {x},{y}");
+            assert!(mesh.authored_cells.iter().all(|cell|
+                *cell == Some("northstar/street-front")));
+            assert_eq!(mesh.rigid_buildings.len(), 1);
+            assert_eq!(mesh.rigid_buildings[0].doorway, Vec2::new(-8., 24.));
+            assert!(mesh.footing_heights.iter().all(|y| *y == 0.));
+            assert!(!crate::city_lights::collect(&mesh.solid).is_empty());
+            if index < 3 {
+                let range = mesh.rigid_buildings[0].vertices.clone();
+                assert!(mesh.rigid_paint.is_empty(), "no projected raw facade");
+                assert!(mesh.solid.positions[range.clone()].iter().all(|&[x,_,z]|
+                    x.abs() <= 32. && z.abs() <= 32.));
+                front_models.push(mesh.solid.colors[range].to_vec());
+            }
+            // One malformed cell or a reserved overlapping geometry cell
+            // cannot authorize the model despite a known named address.
+            frame.tiles[6*8+2].source.tile_index = 6;
+            assert!(!render(&frame,&[false;64]).1.contains(&true));
+            frame.tiles[6*8+2].source.tile_index = 0x37;
+            let mut reserved=[false;64];
+            reserved[8]=true;
+            assert!(!render(&frame,&reserved).1.contains(&true));
+        }
+        assert_ne!(front_models[0],front_models[1], "stone and music are not palette clones");
+        assert_ne!(front_models[1],front_models[2], "student flats have their own form");
     }
 
     #[test]

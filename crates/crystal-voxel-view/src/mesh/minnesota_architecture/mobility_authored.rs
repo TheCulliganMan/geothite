@@ -427,6 +427,24 @@ fn append_transformed(
                 let mut color = primitive.pigment;
                 if matches!(asset, Asset::Bungalow | Asset::Store | Asset::Lodge)
                     && primitive.finish == Finish::Roof
+                    && variant >= 3
+                {
+                    // Exact Mankato bluff homes: stone cottage slate, music
+                    // porch berry, brick college flats plum. These are native
+                    // art's own pigments, never generic location hashes.
+                    if let Some(pigment) = [
+                        [0.055, 0.100, 0.185], // sRGB #424b78 slate hue
+                        [0.33, 0.043, 0.076],  // sRGB #9c3a4e berry
+                        [0.083, 0.038, 0.15],  // sRGB #51406c plum
+                    ]
+                    .get((variant - 3) as usize)
+                    {
+                        for k in 0..3 {
+                            color[k] = color[k] * 0.15 + pigment[k] * 0.85;
+                        }
+                    }
+                } else if matches!(asset, Asset::Bungalow | Asset::Store | Asset::Lodge)
+                    && primitive.finish == Finish::Roof
                     && variant % 3 != 0
                 {
                     let tint = if variant % 3 == 1 {
