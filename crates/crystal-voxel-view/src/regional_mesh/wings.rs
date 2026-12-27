@@ -3,6 +3,7 @@
 mod birds;
 mod caddis_authored;
 mod insects;
+mod bat_authored;
 
 use std::f32::consts::PI;
 
@@ -128,145 +129,39 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
 fn bat(m: &mut Model, name: &str) {
     let resting = name == "hushbat";
     let adult = name == "noctector";
-    let fur = if adult { 28 } else { 20 };
-    m.tilt(BODY, DARK, [0, 38, -3], [fur, 30, 22], [-11, 0, 0]);
-    m.ball(HEAD, LIGHT, [0, 63, 13], [25, 21, 21]);
-    m.pair(HEAD, LIGHT, [6, 53, 28], [10, 8, 10]);
-    m.ball(HEAD, DARK, [0, 56, 37], [6, 4, 3]);
+    bat_authored::append(m, name);
+    // The approved folded bat still has an open expressive eye; the same
+    // existing gaze, blink and jaw tracks move the authored face.
+    m.ball(HEAD, DARK, [0, 56, 36], [6, 4, 3]);
     m.pair(HEAD, INK, [3, 57, 39], [2; 3]);
     let jaw = m.jaw([0, 50, 28]);
     m.ball(jaw, INK, [0, 49, 34], [10, 3, 5]);
     m.ball(jaw, LIGHT, [0, 47, 36], [5, 2, 3]);
     m.ball(jaw, LIGHT, [0, 45, 32], [9, 3, 6]);
-    let (_, gaze) = m.eye_joints(HEAD, if resting { 64 } else { 65 }, 3);
+    let y = if resting { 64 } else { 65 };
+    let eye = if resting { 6 } else { 7 };
+    let (lid, _) = m.eye_joints(HEAD, y, eye);
+    m.pair(lid, WHITE, [12, y, 31], [eye + 1, eye + 2, 4]);
+    m.eyes(HEAD, [0, y, 34], 12, eye);
     for (s, ear) in EARS {
         m.hinge(ear, [s * 15, 74, 11]);
-        m.tilt(ear, DARK, [17 * s, 79, 9], [9, 11, 7], [-15, 0, -s * 31]);
-        m.taper(ear, DARK, [s * 17, 79, 10], [s * 26, 90, 4], 7, 0);
-        m.tilt(ear, LIGHT, [18 * s, 80, 13], [6, 8, 5], [-15, 0, -s * 31]);
-        m.tilt(ear, DARK, [20 * s, 81, 16], [4, 6, 3], [-9, 0, -s * 27]);
-        m.leaf(ear, DARK, [13 * s, 72, 17], [21 * s, 84, 17], 3, 3);
-        m.leaf(ear, LIGHT, [12 * s, 73, 17], [19 * s, 81, 19], 3, 2);
-        m.leaf(HEAD, LIGHT, [s * 11, 59, 25], [s * 27, 51, 13], 7, 6);
-        m.ball(HEAD, DARK, [s * 9, 55, 36], [1; 3]);
-        m.ball(HEAD, DARK, [s * 12, 53, 35], [1; 3]);
-        m.leaf(HEAD, LIGHT, [13 * s, 58, 19], [28 * s, 62, 3], 9, 8);
-        if resting {
-            m.tilt(gaze, INK, [12 * s, 64, 31], [6, 2, 3], [0, 0, -s * 9]);
-            m.brow([11 * s, 68, 29], LIGHT, [8, 4, 5], -s * 14);
-            m.ball(gaze, WHITE, [11 * s, 65, 33], [1; 3]);
-        } else {
-            m.brow(
-                [s * 11, 69, 30],
-                if adult { DARK } else { LIGHT },
-                [10, 4, 4],
-                s * 23,
-            );
-            m.tilt(HEAD, DARK, [s * 15, 66, 28], [9, 6, 4], [0, s * 21, s * 24]);
-            m.tilt(gaze, INK, [12 * s, 65, 31], [6, 3, 3], [0, 0, s * 25]);
-            m.ball(gaze, WHITE, [13 * s, 66, 34], [2; 3]);
-            m.taper(HEAD, WHITE, [8 * s, 51, 36], [8 * s, 45, 36], 2, 0);
-        }
-    }
-    // Layered ruff with a high collar on the last stage.
-    for i in -3_i32..=3 {
-        let edge = i.abs();
-        m.leaf(
-            BODY,
-            LIGHT,
-            [6 * i, 64, 11],
-            [i * fur / 3, 19 + 6 * edge, 21 - 3 * edge],
-            10,
-            8,
-        );
+        m.brow([s * 11, 69, 30], if adult { DARK } else { LIGHT },
+            [10, 4, 4], if resting { -s * 9 } else { s * 23 });
         if !resting {
-            m.leaf(
-                BODY,
-                LIGHT,
-                [i * 4, 65, -6],
-                [i * (fur + 10) / 3, 34 + 6 * edge, -27 + 4 * edge],
-                12,
-                9,
-            );
-        }
-        if adult {
-            m.leaf(
-                BODY,
-                LIGHT,
-                [3 * i, 54, -4],
-                [13 * i, 78 - 5 * edge, -9],
-                12,
-                8,
-            );
+            m.taper(HEAD, WHITE, [8 * s, 51, 36], [8 * s, 45, 36], 2, 0);
         }
     }
     for (s, arm, tip) in WINGS {
         if resting {
-            // Fold both wings around the belly like a sleeping bag.
-            m.tilt(arm, DARK, [s * 22, 42, 0], [14, 30, 23], [0, 0, s * 11]);
-            blade(
-                m,
-                tip,
-                [[s * 27, 54, 10], [s * 3, 9, 28]],
-                [14, 8],
-                [s * 5, 0, 9],
-                Planform::Paddle,
-                |t, u| {
-                    if (u.abs() - 0.53).abs() < 0.13 && t < 0.88 {
-                        INK
-                    } else {
-                        DARK
-                    }
-                },
-            );
-            m.taper(tip, INK, [s * 23, 51, 21], [s * 7, 17, 31], 3, 1);
-            // Leave a short elbow outside the wrap so the folded wing can
-            // flex independently of the thumb pressed against the chest.
-            m.leaf(arm, LIGHT, [s * 16, 66, 2], [s * 43, 42, 12], 7, 9);
-            m.taper(tip, DARK, [s * 31, 51, 4], [s * 46, 37, 9], 9, 3);
-            m.leaf(tip, DARK, [s * 32, 22, -7], [s * 47, 39, 9], 9, 9);
-            m.taper(arm, INK, [s * 17, 58, -20], [s * 26, 24, -19], 3, 1);
-            m.leaf(arm, DARK, [s * 16, 61, -12], [s * 35, 21, -13], 9, 8);
-            // A folded thumb grips the opposite panel near the chest.
+            // The folded thumb grips the opposing panel over the belly.
             m.taper(tip, LIGHT, [s * 17, 36, 23], [s * 9, 32, 30], 5, 3);
             m.taper(tip, DARK, [s * 10, 33, 29], [s * 6, 26, 30], 3, 0);
-            vane(
-                m,
-                arm,
-                [s * 11, 64, -12],
-                [s * 28, 14, -18],
-                [13, 9],
-                [s * 5, 3, -7],
-                |t, u| {
-                    if t < 0.34 || (0.6..0.74).contains(&t) && u.abs() < 0.57 {
-                        LIGHT
-                    } else {
-                        DARK
-                    }
-                },
-            );
         } else {
             let span = if adult { 104 } else { 77 };
-            bat_wing(m, s, arm, span);
-            for i in 0..3 {
-                let shoulder = if adult { 39 } else { 26 };
-                vane(
-                    m,
-                    BODY,
-                    [s * (shoulder - 8 * i), 61, 4],
-                    [s * (23 - 8 * i), 41 - 8 * i, 20],
-                    [10, 7],
-                    [0, 0, 6],
-                    |t, u| {
-                        if t > 0.64 && u.abs() > 0.59 {
-                            DARK
-                        } else {
-                            LIGHT
-                        }
-                    },
-                );
-            }
-            m.leaf(arm, LIGHT, [s * 11, 56, -14], [s * 44, 66, -18], 12, 10);
+            let wrist = [s * (span * 52) / 100, if adult { 85 } else { 81 }, -9];
+            // Actual little wing thumb, anchored to the native shoulder/wrist.
+            m.taper(arm, DARK, wrist, [wrist[0] + s * 3, wrist[1] + 7, -5], 5, 0);
+            m.taper(arm, LIGHT, [wrist[0] + s, wrist[1] + 2, -7], [wrist[0] - s * 3, wrist[1] + 8, -4], 3, 0);
         }
     }
     for (s, foot) in FEET {
@@ -290,52 +185,6 @@ fn bat(m: &mut Model, name: &str) {
             );
         }
     }
-}
-
-fn bat_wing(m: &mut Model, s: i32, arm: usize, span: i32) {
-    // Sweep one continuous skin across the arm and wrist. The rig weights
-    // each vertex by its distance from the shoulder. The finger ridges fan
-    // out from the wrist and pull the free edge down into three scallops.
-    let [fur, skin, shadow] = [LIGHT, DARK, INK].map(|c| m.pigment(c));
-    let side = s as f32;
-    m.surface(arm, "patagium", [32, 52], |row, angle| {
-        let t = row as f32 / 52.;
-        let scale = (PI * t).sin().max(0.).sqrt();
-        let (face, along) = angle.sin_cos();
-        let down = 0.5 + 0.5 * side * along;
-        let phase = PI * (t - 0.48) / (0.08 + 0.22 * down);
-        let ridge = (1. - 2.5 * phase.sin().abs()).max(0.);
-        let scallop = (PI * (t - 0.48) / 0.30).sin().abs();
-        let x = 11. + t * (span - 11) as f32;
-        let adult = span > 90;
-        let arch = if adult { 24. + 4. * side } else { 33. };
-        let fold = if adult { 26. } else { 12. };
-        let y = 49. + scale * (arch - down * (60. - 17. * scallop)) - 24. * t.powi(4);
-        let z = -3. - fold * t * t + scale * (face * (5. + 5. * ridge) - 5. * down);
-        let paint = if down < 0.10 && t < 0.76 {
-            fur
-        } else {
-            let rim = ((down - 0.89) * 7.).clamp(0., 0.74);
-            skin.lerp(shadow, (0.81 * ridge + 0.13 * down).max(rim))
-        };
-        (Vec3::new(side * x, y, z), paint)
-    });
-    let wrist = [
-        s * (span + 11) / 2,
-        if span > 90 { 69 + 4 * s } else { 77 },
-        -7,
-    ];
-    m.taper(arm, LIGHT, [s * 14, 51, -3], wrist, 10, 6);
-    m.ball(arm, DARK, wrist, [7, 6, 8]);
-    m.taper(arm, DARK, wrist, [wrist[0] + s * 3, 82, -3], 5, 0);
-    m.taper(
-        arm,
-        LIGHT,
-        [wrist[0] + s * 2, 77, -5],
-        [wrist[0] - s * 4, 84, -2],
-        3,
-        0,
-    );
 }
 
 fn bluestem(m: &mut Model, name: &str) {
