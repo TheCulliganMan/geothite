@@ -965,6 +965,7 @@ mod tests {
         use bevy::prelude::{Handle, UVec2, Vec2};
 
         let mut frame = VisualWorldFrame {
+            snow_ground: None,
             source_regions: Default::default(),
             view_center: Vec2::ZERO,
             terrace_datum: None,

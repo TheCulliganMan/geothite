@@ -27,12 +27,13 @@ impl LightPair {
             fill: self.fill.lerp(target.fill, t),
         }
     }
-    pub fn outside(map: &str) -> Self {
+    pub fn outside(map: &str) -> Self { Self::outside_ground(map, None) }
+    pub fn outside_ground(map: &str, ground: Option<bool>) -> Self {
         if !minnesota::outdoors(map) {
             return Self::NEUTRAL;
         }
-        if minnesota::snowy(map) {
-            return Self::new([1.20, 1.08, 0.987], [0.862, 1.037, 1.214]);
+        if minnesota::snow_at(ground, map, [0.,0.]) >= 0.5 {
+            return Self::new([1.09, 1.05, 1.015], [0.96, 1.025, 1.09]);
         }
         // Keep the color for each source map constant. Authored transitions
         // blend over the connected region overlap, never over individual cells.
@@ -60,7 +61,11 @@ impl LightPair {
         if !map.starts_with("Mn") || minnesota::outdoors(map) {
             return Self::NEUTRAL;
         }
-        if map.contains("Gym") || map.contains("League") {
+        if map.contains("Ice") || map.contains("Depot") || map.contains("Intake") {
+            Self::new([1.04, 1.02, 1.08], [0.84, 0.94, 1.10])
+        } else if map.contains("Mansion") || map.contains("Haunted") {
+            Self::new([1.12, 1.02, 0.92], [0.79, 0.88, 1.05])
+        } else if map.contains("Gym") || map.contains("League") {
             Self::new([1.166, 1.072, 0.981], [0.784, 0.875, 1.121])
         } else if map.contains("Lab")
             || map.contains("Station")

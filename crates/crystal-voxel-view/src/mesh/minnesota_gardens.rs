@@ -75,8 +75,8 @@ pub(super) fn animated_flower(
         return false;
     }
     let map = frame.scenery_map_at(tile.column, tile.row);
-    let winter = minnesota::outdoors(map) && !minnesota::route(map) && minnesota::snowy(map);
-    let palette = colors(map);
+    let winter = minnesota::outdoors(map) && !minnesota::route(map) && minnesota::frame_snow_cover(frame, map, [0.,0.]) >= 0.5;
+    let palette = if winter { None } else { colors(map).or_else(|| frame.snow_ground.is_some().then_some([CREAM, GOLD])) };
     if !winter && palette.is_none() {
         return false;
     }
@@ -173,7 +173,7 @@ fn avenue(
         }
         let map = frame.scenery_map_at(tile.column, tile.row);
         let wild = minnesota::route(map);
-        let winter = !wild && claim == Some("winter/pine") && minnesota::snowy(map);
+        let winter = !wild && claim == Some("winter/pine") && minnesota::frame_snow_cover(frame, map, [0.,0.]) >= 0.5;
         if !wild
             && (tile.source.metatile_id != 5
                 || (!winter && (claim != Some("johto/tree") || colors(map).is_none())))
@@ -255,7 +255,7 @@ fn avenue(
         let angle = pos.x as f32 * 0.83 + pos.y as f32 * 0.31;
         if wild {
             let point = [pos.x as f32 + 1., pos.y as f32 + 1.];
-            verges::append(&mut mesh.solid, map, point, center, unit, angle);
+            verges::append(&mut mesh.solid, map, point, center, unit, angle, frame.snow_ground);
             continue;
         }
         if winter {

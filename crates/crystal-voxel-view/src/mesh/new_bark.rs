@@ -1566,7 +1566,7 @@ pub(super) fn claim_grove(
         placement.height,
     );
     if family == crate::foliage::GroveFamily::JohtoPine
-        && crate::minnesota::snow_cover(map, coordinates.map(|v| v as f32 + 1.)) >= 0.5
+        && crate::minnesota::snow_at(mesh.snow_ground, map, coordinates.map(|v| v as f32 + 1.)) >= 0.5
     {
         family = crate::foliage::GroveFamily::WinterPine;
     }
@@ -1582,7 +1582,7 @@ pub(super) fn claim_grove(
         family.label(),
     );
     Some(GroveRecipe {
-        family: family.regional(map, coordinates),
+        family: family.regional_ground(map, coordinates, mesh.snow_ground),
         bounds: [west, west + width, south - depth, south],
         base_height: placement.base_height,
         tile_height: geometry.tile_height
@@ -2046,7 +2046,7 @@ fn modern_quiet_path(source: &VisualTileSource) -> bool {
 /// The atlas sample, not an object's plot, identifies the exposed ground under
 /// a modeled tree, house, sign or flower. Unknown art stays untouched.
 pub(super) fn ground_material(source: &VisualTileSource) -> Option<GroundMaterial> {
-    if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
+    if source.tileset_id.as_ref()=="mn_live_water" || crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
         return Some(GroundMaterial::Water);
     }
     let tileset = source.tileset_id.as_ref();
@@ -3351,7 +3351,7 @@ impl<'a> GroundFinish<'a> {
             urban_courtyards: map == "EcruteakCity",
             // New Bark's pale gravel has a cool green cast in the native
             // drawing. Keep Route29's earth and coastal sand separate.
-            path_palette: Palette::for_map(map),
+            path_palette: Palette::for_ground(map, frame.and_then(|f| f.snow_ground)),
             city_paving,
             sunlit_grove: ((map.starts_with("Route") || map == "LakeOfRage")
                 && cells
@@ -3371,11 +3371,11 @@ impl<'a> GroundFinish<'a> {
         }
     }
 
-    fn select_source_style(&mut self, map: &str, origin: [i32; 2], forest: bool, johto: bool) {
+    fn select_source_style(&mut self, map: &str, origin: [i32; 2], forest: bool, johto: bool, ground: Option<bool>) {
         self.map_origin = origin;
         self.cerulean_pool = map == "CeruleanGym";
         self.urban_courtyards = map == "EcruteakCity";
-        self.path_palette = Palette::for_map(map);
+        self.path_palette = Palette::for_ground(map, ground);
         self.sunlit_grove = ((map.starts_with("Route") || map == "LakeOfRage") && johto)
             || matches!(map, "NationalPark" | "NationalParkBugContest");
         // A snow canopy can borrow the forest drawing. Its ground still
@@ -4015,7 +4015,7 @@ pub(super) fn polish_world_surfaces_from_frame(
         geometry,
         frame.grid_origin.to_array(),
         shapes,
-        (!frame.source_regions.is_empty()).then_some(frame),
+        (!frame.source_regions.is_empty() || frame.snow_ground.is_some()).then_some(frame),
     );
 }
 
@@ -4063,7 +4063,7 @@ fn polish_world_surfaces_from_sources(
         let p = mesh.solid.positions[vertex];
         let (map, map_origin) = source_at(p);
         if let Some(&(forest, johto)) = styles.get(map) {
-            finish.select_source_style(map, map_origin, forest, johto);
+            finish.select_source_style(map, map_origin, forest, johto, frame.and_then(|f| f.snow_ground));
         }
         // A vertex on a cell boundary still belongs to the tagged bank face.
         // Nearest dry source ground is independent of triangle/chunk order.
@@ -4185,7 +4185,7 @@ fn polish_world_surfaces_from_sources(
             .unwrap_or_else(|| midpoint.to_array());
         let (map, map_origin) = source_at(owner_point);
         if let Some(&(forest, johto)) = styles.get(map) {
-            finish.select_source_style(map, map_origin, forest, johto);
+            finish.select_source_style(map, map_origin, forest, johto, frame.and_then(|f| f.snow_ground));
         }
         if let Some(i) = sampled_cell(&uvs, geometry).filter(|&i| {
             lawn_water_bank(
@@ -4843,7 +4843,7 @@ fn polish_world_surfaces_from_sources(
             tileset == "forest",
             matches!(tileset, "johto" | "johto_modern"),
         ));
-        finish.select_source_style(map, map_origin, forest, johto);
+        finish.select_source_style(map, map_origin, forest, johto, frame.and_then(|f| f.snow_ground));
         for base in (0..background.mesh.positions.len()).step_by(4) {
             let positions: [[f32; 3]; 4] = background.mesh.positions[base..base + 4]
                 .try_into()

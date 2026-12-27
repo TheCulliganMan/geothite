@@ -271,6 +271,13 @@ fn jump_ledge_top_tile(source: &VisualTileSource) -> Option<u16> {
 }
 
 pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
+    // Read-only presentation identifiers produced by the exact native weather
+    // collision mask. Never give permission to cross a frozen or open lake.
+    match source.tileset_id.as_ref() {
+        "mn_live_ice" | "mn_live_ice_hole" => return CellShape::Flat,
+        "mn_live_water" => return CellShape::Water,
+        _ => {}
+    }
     if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
         return CellShape::Water;
     }

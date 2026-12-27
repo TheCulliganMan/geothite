@@ -65,7 +65,10 @@ impl Tree {
         Self::AtlasOak,
     ];
 
-    pub(super) fn at(map: &str, [x, z]: [i32; 2], native: GroveFamily) -> Self {
+    pub(super) fn at(map: &str, at: [i32; 2], native: GroveFamily) -> Self {
+        Self::at_ground(map, at, native, None)
+    }
+    pub(super) fn at_ground(map: &str, [x, z]: [i32; 2], native: GroveFamily, ground: Option<bool>) -> Self {
         // Paint small stands rather than alternating species in a checkerboard.
         // An independent seed breaks the edge of each stand.
         let point = [x as f32 + 1., z as f32 + 1.];
@@ -76,9 +79,9 @@ impl Tree {
             (z + top as i32).div_euclid(9),
         )
         .offset[1];
-        let seed = super::variation(x ^ 179, z ^ 43).offset[0];
+        let seed = super::variation((x+left as i32) ^ 179, (z+top as i32) ^ 43).offset[0];
         let mix = stand * 0.67 + seed * 0.33;
-        if native == GroveFamily::WinterPine || minnesota::snow_cover(map, point) >= 0.5 {
+        if (ground.is_none() && native == GroveFamily::WinterPine) || minnesota::snow_at(ground, map, point) >= 0.5 {
             return match area {
                 Habitat::Granite | Habitat::Tamarack if mix > -0.25 => Self::SnowPine,
                 Habitat::Iron | Habitat::Lakes | Habitat::Fen if mix > 0.27 => Self::SnowPine,
@@ -336,6 +339,17 @@ mod tests {
     use crate::mesh::TerrainMeshData;
     use bevy::prelude::Vec3;
 
+    #[test]
+    fn live_woodland_canopy_does_not_remain_snowy_during_thaw() {
+        for map in ["MnWinona","MnEly","MnR12C00R00"] {
+            for x in [2,12,36] {
+                let warm=Tree::at_ground(map,[x,16],GroveFamily::WinterPine,Some(false));
+                let cold=Tree::at_ground(map,[x,16],GroveFamily::JohtoPine,Some(true));
+                assert!(!matches!(warm,Tree::SnowPine|Tree::SnowSpruce));
+                assert!(matches!(cold,Tree::SnowPine|Tree::SnowSpruce));
+            }
+        }
+    }
     #[test]
     fn stands_follow_climate_only_in_minnesota_exteriors() {
         let native = GroveFamily::JohtoPine;

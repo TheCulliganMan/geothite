@@ -177,7 +177,8 @@ pub(super) fn advances_coverage(
 }
 
 pub(super) fn same_window(a: &VisualWorldFrame, b: &VisualWorldFrame) -> bool {
-    a.grid_size == b.grid_size
+    a.snow_ground == b.snow_ground
+        && a.grid_size == b.grid_size
         && a.tile_size == b.tile_size
         && a.viewport_size == b.viewport_size
         && a.connected_source_shift(b)

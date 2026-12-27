@@ -96,8 +96,9 @@ pub(super) fn append(
     root: Vec3,
     unit: f32,
     turn: f32,
+    snow_ground: Option<bool>,
 ) {
-    if minnesota::snow_cover(map, point) >= 0.5 {
+    if minnesota::snow_at(snow_ground, map, point) >= 0.5 {
         berry_canes(mesh, root, unit, turn);
         return;
     }

@@ -124,7 +124,7 @@ pub(super) fn finish(
     paint: &mut SurfaceMeshData,
 ) {
     let home = Home::new(site, street, town, door);
-    if crate::minnesota::snowy(town) {
+    if street.snowy {
         house.snow_shelf(home.width, home.depth, home.eave, home.rise, site.style);
     }
     if counters::finish(house, home, site, town, door) {

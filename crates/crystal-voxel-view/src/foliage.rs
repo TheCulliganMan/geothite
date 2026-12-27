@@ -56,11 +56,14 @@ impl GroveFamily {
     }
 
     pub(crate) fn regional(self, map: &str, coordinates: [i32; 2]) -> Self {
+        self.regional_ground(map, coordinates, None)
+    }
+    pub(crate) fn regional_ground(self, map: &str, coordinates: [i32; 2], ground: Option<bool>) -> Self {
         if !crate::minnesota::outdoors(map) {
             return self;
         }
         Self::Minnesota {
-            tree: Tree::at(map, coordinates, self),
+            tree: Tree::at_ground(map, coordinates, self, ground),
             kanto: self == Self::KantoDeciduous,
         }
     }

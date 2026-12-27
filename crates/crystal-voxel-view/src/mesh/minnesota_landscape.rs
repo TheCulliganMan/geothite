@@ -27,6 +27,7 @@ pub(super) struct Palette {
     landscape: Landscape,
     paving: Paving,
     snow: SnowLine,
+    live_snow: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -241,7 +242,8 @@ impl Palette {
         matches!(self.paving, Paving::Gravel)
     }
 
-    pub(super) fn for_map(map: &str) -> Option<Self> {
+    pub(super) fn for_map(map: &str) -> Option<Self> { Self::for_ground(map, None) }
+    pub(super) fn for_ground(map: &str, ground: Option<bool>) -> Option<Self> {
         use Paving::{Brick, Granite, Gravel, Limestone, Quay};
         let (landscape, paving) = if minnesota::route(map) {
             let region = minnesota::chunk(map).unwrap_or(map);
@@ -298,7 +300,8 @@ impl Palette {
             inlay: Inlay::for_map(map),
             landscape,
             paving,
-            snow: SnowLine::for_map(map),
+            live_snow: ground.is_some(),
+            snow: if map == "MnStillrootGrove" { SnowLine::Winter } else { match ground { Some(true) => SnowLine::Winter, Some(false) => SnowLine::Clear, None => SnowLine::for_map(map) } },
         })
     }
 
@@ -328,6 +331,7 @@ impl Palette {
                 0.093,
             ),
             GroundMaterial::Water => mix(base, [0.083, 0.289, 0.368], 0.36),
+            _ if self.live_snow => mix(base, [0.78, 0.83, 0.88], 0.82 - broad * 0.11),
             _ => mix(base, [0.343, 0.466, 0.588], 0.55 - broad * 0.22),
         };
         // Let the last drifts recede unevenly inside a thaw line. The
@@ -394,9 +398,11 @@ impl Palette {
         } else {
             habitat.path
         };
+        let point = [(bounds[0]+bounds[1])*0.5/g.tile_width+origin[0] as f32-g.origin_x/g.tile_width, (bounds[2]+bounds[3])*0.5/g.tile_height+origin[1] as f32-g.origin_z/g.tile_height];
+        let frost = if self.live_snow {self.snow.cover(point)} else {0.};
         for color in &mut mesh.colors[first..] {
             for i in 0..3 {
-                color[i] *= tint[i] / base[i];
+                color[i] = (color[i] * tint[i] / base[i]) * (1. - frost * 0.78) + [0.79,0.86,0.92][i] * frost * 0.78;
             }
         }
         true
@@ -412,7 +418,10 @@ pub(in crate::mesh) fn blades(
     cell: [i32; 2],
     unit: f32,
 ) {
-    let Some(palette) = Palette::for_map(map) else {
+    blades_ground(mesh,first,map,cell,unit,None);
+}
+pub(in crate::mesh) fn blades_ground(mesh: &mut SurfaceMeshData, first: usize, map: &str, cell: [i32; 2], unit: f32, ground: Option<bool>) {
+    let Some(palette) = Palette::for_ground(map, ground) else {
         return;
     };
     let point = cell.map(|v| v as f32 + 0.5);
@@ -513,6 +522,20 @@ mod tests {
         }
     }
 
+    #[test]
+    fn live_ground_season_switches_everywhere_and_reaches_traveled_roads() {
+        use GroundMaterial::{Lawn,Path,Pavers};
+        for map in ["MnWinona","MnMankato","MnEly","MnBemidji","MnR12C00R00","MnR16C00R00"] {
+            let summer=Palette::for_ground(map,Some(false)).unwrap();
+            let winter=Palette::for_ground(map,Some(true)).unwrap();
+            for material in [Lawn,Path,Pavers] {
+                let dry=summer.pigment(material,[12.,6.],0.);
+                let snow=winter.pigment(material,[12.,6.],0.);
+                assert!(snow[2]>dry[2]+0.12,"{map} {material:?} {dry:?} {snow:?}");
+                assert!(snow[0]>0.53 && snow[1]>0.60,"{map}: roads/ground must carry actual snow");
+            }
+        }
+    }
     #[test]
     fn regional_blades_share_the_native_silhouette_and_sway_coordinates() {
         let mut mesh = SurfaceMeshData::default();

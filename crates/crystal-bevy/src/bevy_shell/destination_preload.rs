@@ -12,6 +12,7 @@ pub(super) struct PublishedDestination {
     actor_map: String,
     anchor: Option<(String, TilePosition)>,
     snapshot: Option<Arc<RuntimeShellSnapshot>>,
+    snow_ground: Option<bool>,
     last_error: Option<String>,
     stream_key: Option<u64>,
     stream_target: Option<crystal_voxel_view::WorldStreamTarget>,
@@ -206,10 +207,12 @@ pub(super) fn publish(
         .as_ref()
         .is_none_or(|old| !Arc::ptr_eq(old, snapshot));
     let stream_changed = previous.stream_target != stream.target;
-    if !snapshot_changed && !stream_changed {
+    let climate_changed=previous.snow_ground!=current.snow_ground;
+    if !snapshot_changed && !stream_changed && !climate_changed {
         return;
     }
     previous.snapshot = Some(Arc::clone(snapshot));
+    previous.snow_ground=current.snow_ground;
     previous.stream_target.clone_from(&stream.target);
     streaming::publish(
         snapshot,
@@ -243,6 +246,8 @@ pub(super) fn publish(
     arrival.x.hash(&mut hash);
     arrival.y.hash(&mut hash);
     period.hash(&mut hash);
+    current.snow_ground.hash(&mut hash);
+    snapshot.seasonal_water.hash(&mut hash);
     snapshot.trainer.player_gender.hash(&mut hash);
     snapshot.script_events.variable_sprites.hash(&mut hash);
     // Include all contributing map writes, including a connected neighbor.
@@ -429,6 +434,11 @@ pub(super) fn source_frame(
     let mut visual_sources =
         authored_visual_sources::Projection::prepare(runtime.shell.runtime(), &sources);
     let mut handles = Vec::with_capacity(tiles.capacity());
+    let ground=outdoor_weather_policy::Ground::at(&map.map_name,&runtime.shell.session().state().time);
+    let snow=ground==outdoor_weather_policy::Ground::Snow;
+    let mut seasonal=std::mem::take(&mut cache.visual_seasonal);
+    let climate_sheets= sources.iter().map(|source| {let art=&cache.cache[&source.art_key];
+        (source.map.map_name.as_str(),minnesota_field_ink::sheet(source,&art.transition_tiles,&art.metatile_layout,ground))}).collect::<std::collections::HashMap<_,_>>();
     let restless = snapshot
         .progression
         .active_engine_flags
@@ -460,6 +470,11 @@ pub(super) fn source_frame(
                 runtime.lcd_animation_frame,
             )
             .unwrap_or((index, texture));
+            let classic=&climate_sheets[source.map.map_name.as_str()];
+            let phase=if source.map.map_name==snapshot.overworld.map_name && snapshot.seasonal_water!=crystal_core::northstar::winter_water::Phase::Native{snapshot.seasonal_water}else if snow{crystal_core::northstar::winter_water::Phase::Frozen}else{crystal_core::northstar::winter_water::Phase::Open};
+            let painted=art.transition_tiles.get(index as usize).and_then(|tile| seasonal.project(source,classic,tile.clone(),block,sub_x,sub_y,index,[sx,sy],phase,&mut shape,images));
+            let seasonal_visual=painted.is_some();
+            let texture=painted.unwrap_or(texture);
             handles.push(texture.clone());
             tiles.push(crystal_render_api::VisualTile {
                 column: column as u32,
@@ -467,14 +482,16 @@ pub(super) fn source_frame(
                 source: shape,
                 texture,
                 priority,
-                animation_frames: art
+                animation_frames: (!seasonal_visual).then_some(art).and_then(|art| art
                     .animated_tiles
                     .get(&(index as usize))
                     .filter(|a| !a.frames.is_empty())
-                    .map(|a| a.frames.clone()),
+                    .map(|a| a.frames.clone())),
             });
         }
     }
+    drop(climate_sheets);
+    cache.visual_seasonal=seasonal;
     let ledges = terrain_ledges::collect(&sources, runtime.shell.runtime().data())?;
     let datum = terrain_ledges::datum(
         &sources,
@@ -489,6 +506,7 @@ pub(super) fn source_frame(
     }
     let revision = visual_terrain_revision(identity.finish(), (x, y), &tiles);
     let mut frame = crystal_render_api::VisualWorldFrame {
+        snow_ground: map.map_name.starts_with("Mn").then(|| outdoor_weather_policy::snow_cover(&runtime.shell.session().state().time)),
         active: true,
         map_id: map.map_name.as_str().into(),
         source_regions: visual_source_regions(&sources),
@@ -740,6 +758,36 @@ mod tests {
         }
     }
 
+    #[test]
+    #[ignore = "requires installed Minnesota pack via CRYSTAL_RENDER_TEST_PACK"]
+    fn live_3d_native_lake_projection_thaws_and_freezes_without_relocating_player() {
+        use crystal_core::systems::time::{GameDate, TimeState};
+        let root = AssetRoot::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap());
+        let pack = PathBuf::from(std::env::var_os("CRYSTAL_RENDER_TEST_PACK").unwrap());
+        let runtime=CrystalRuntime::from_loaded_compiled_pack(&root,crystal_assets::read_loaded_verified_compiled_game_pack(&pack).unwrap()).unwrap();
+        let name="MnRainyRiverIcefields";
+        let mut shell=initialize_bevy_runtime_shell(root,runtime.clone(),BevyShellStart::NewGameAtRuntimeTile{
+            spawn_identifier:runtime.title_new_game_spawn_identifier().unwrap(),map_name:name.into(),tile_x:9,tile_y:29,
+        },BevyShellConfig{render_test_hour:Some(12),smoke_player_name:Some("FROST".into()),..default()}).unwrap();
+        let mut art=RenderedTilesetArt::default();let mut images=Assets::<Image>::default();
+        let mut time=TimeState::default();
+        for desired in [false,true] {
+            let chosen=(1..=12).flat_map(|month|(1..=27).map(move |day|(month,day))).find_map(|(month,day)|{
+                let date=GameDate::new(2026,month,day);time.update_server_datetime(date,12,0,0);
+                (outdoor_weather_policy::snow_cover(&time)==desired).then_some(date)
+            }).expect("actual native season");
+            shell.shell.update_clock_from_datetime(chosen,12,0,0).unwrap();
+            let mut controller=VisibleShellController{shell};
+            let before=controller.snapshot().unwrap();let map=before.maps.iter().find(|m|m.map_name==name).unwrap();
+            let frame=source_frame(&before,&controller.shell,map,before.overworld.tile,"day",&mut art,&mut images).unwrap();
+            assert_eq!(frame.snow_ground,Some(desired));
+            let count=|kind:&str|frame.tiles.iter().filter(|t|t.source.tileset_id.as_ref()==kind).count();
+            if desired {assert!(count("mn_live_ice")>100);assert!(count("mn_live_ice_hole")>=4);}
+            else {assert!(count("mn_live_water")>100);assert_eq!(count("mn_live_ice"),0);assert_eq!(count("mn_live_ice_hole"),0);}
+            assert_eq!(controller.snapshot().unwrap().overworld.tile,before.overworld.tile);
+            shell=controller.shell;
+        }
+    }
     #[test]
     fn connected_route_views_retain_the_same_pack_cells_across_controller_crossings() {
         let root = AssetRoot::new(

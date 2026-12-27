@@ -19,8 +19,9 @@ pub(super) struct RegionalAtmosphere {
     pub fog_end: f32,
 }
 
-fn for_map(map: &str) -> RegionalAtmosphere {
-    let sun_tint = if crate::minnesota::snowy(map) {
+fn for_map(map: &str) -> RegionalAtmosphere { for_ground(map, None) }
+fn for_ground(map: &str, ground: Option<bool>) -> RegionalAtmosphere {
+    let sun_tint = if crate::minnesota::snow_at(ground, map, [0.,0.]) >= 0.5 {
         Color::srgb(0.86, 0.93, 1.0)
     } else if matches!(
         map,
@@ -50,7 +51,7 @@ fn for_map(map: &str) -> RegionalAtmosphere {
         (1.0, 24.0, 56.0)
     };
     RegionalAtmosphere {
-        light: LightPair::outside(map),
+        light: LightPair::outside_ground(map, ground),
         sun_tint,
         haze_scale,
         fog_start,
@@ -80,7 +81,7 @@ pub(super) fn sample(frame: &VisualWorldFrame) -> Option<RegionalAtmosphere> {
     if !crate::sky::outdoors(frame) || frame.map_id.as_ref() == "IlexForest" {
         return None;
     }
-    let fallback = for_map(&frame.map_id);
+    let fallback = for_ground(&frame.map_id, frame.snow_ground);
     let Some(point) = source_point(frame) else {
         return Some(fallback);
     };
@@ -105,7 +106,7 @@ fn sample_at(frame: &VisualWorldFrame, point: Vec2) -> Option<RegionalAtmosphere
         }
         let t = 1.0 - distance / BLEND_RADIUS;
         let weight = t * t * (3.0 - 2.0 * t);
-        let style = for_map(&region.map_id);
+        let style = for_ground(&region.map_id, frame.snow_ground);
         key += style.light.key * weight;
         fill += style.light.fill * weight;
         sun += style.sun_tint.to_linear().to_vec4().truncate() * weight;

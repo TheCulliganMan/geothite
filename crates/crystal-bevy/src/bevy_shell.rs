@@ -5252,6 +5252,8 @@ struct MagnetTrainPlayerFrames {
 
 #[derive(Resource, Default)]
 struct RenderedTilesetArt {
+    #[cfg(feature = "voxel-view")]
+    visual_seasonal: minnesota_field_ink::VisualSeasonCache,
     angler: fishing_art::Cache,
     battle_panels: battle_panel::BattlePanels,
     northstar_windows: northstar_window::Windows,

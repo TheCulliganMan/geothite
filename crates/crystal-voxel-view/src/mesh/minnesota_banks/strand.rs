@@ -117,10 +117,11 @@ fn dress(
     cell: IVec2,
     grid: &GridGeometry,
     origin: IVec2,
+    snow_ground: Option<bool>,
 ) {
     let [x, z] = cell.as_vec2().to_array();
     let area = Habitat::at(map, [x, z]);
-    let snow = minnesota::snow_cover(map, [x, z]) > 0.45;
+    let snow = minnesota::snow_at(snow_ground, map, [x, z]) > 0.45;
     let reach = meadow_noise(x * 0.21 + 7., z * 0.21 - 11.) + 0.5;
     let v = meadow_noise(x + 13., z + 53.) + 0.5;
     let hue = meadow_noise(z - 83., x + 23.) + 0.5;
@@ -302,7 +303,7 @@ pub(in crate::mesh) fn finish(
                 rise,
                 span,
             };
-            dress(&mut mesh.solid, &edge, map, cell, grid, origin);
+            dress(&mut mesh.solid, &edge, map, cell, grid, origin, frame.snow_ground);
         }
     }
 }

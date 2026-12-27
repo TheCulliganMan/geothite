@@ -49,10 +49,10 @@ pub(super) fn orbit(
     let level = smooth((pitch - 5.) / 30.) * smooth((80. - pitch) / 30.);
     let offset = pose.eye - pose.target;
     let azimuth = Vec3::new(offset.x, 0., offset.z).normalize_or_zero();
-    let angle = (pitch - wide * level * (9. + 7. * harbor)).to_radians();
+    let angle = (pitch - wide * level * (5.5 + 5. * harbor)).to_radians();
     let distance = offset.length() * (1. + wide * (0.055 + 0.48 * harbor));
     pose.eye = pose.target + (azimuth * angle.cos() + Vec3::Y * angle.sin()) * distance;
-    let lift = (wide * (0.15 + 0.11 * harbor)).min(0.18);
+    let lift = (wide * (0.11 + 0.10 * harbor)).min(0.16);
     lift * smooth((80. - pitch) / 30.) * smooth((pitch - 4.) / 17.)
 }
 

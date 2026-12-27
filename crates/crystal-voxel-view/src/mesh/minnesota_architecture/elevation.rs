@@ -22,13 +22,16 @@ pub(super) struct Elevation {
     pub(super) capitol: bool,
     pub(super) roof_tint: [f32; 4],
     pub(super) wall_tint: [f32; 4],
-    snowy: bool,
+    pub(super) snowy: bool,
 }
 
 impl Elevation {
     pub(super) fn new(site: Facade, town: &str, door: [i32; 2]) -> Self {
+        Self::new_ground(site, town, door, None)
+    }
+    pub(super) fn new_ground(site: Facade, town: &str, door: [i32; 2], ground: Option<bool>) -> Self {
         let capitol = town == "MnStPaul" && door == [40, 11];
-        let snowy = crate::minnesota::snowy(town);
+        let snowy = crate::minnesota::snow_at(ground, town, [0.,0.]) >= 0.5;
         let upper = (site.height - site.roof_rows).saturating_sub(4) as f32;
         let wall = match site.style {
             Lighthouse => 10.25,

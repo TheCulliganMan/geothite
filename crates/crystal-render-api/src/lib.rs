@@ -71,11 +71,19 @@ impl Plugin for VisualWorldRenderPlugin {
             .init_resource::<VisualPlayerTraversal>()
             .init_resource::<VisualWorldLighting>()
             .init_resource::<VisualWorldClock>()
+            .init_resource::<VisualOutdoorWeather>()
             .init_resource::<VisualWorldEntryEffect>()
             .init_resource::<VisualTileAnimationFrame>();
         configure_world_render_sets(app);
         streamed_images::install(app);
     }
+}
+
+/// Actual presentation-only precipitation from the controller RTC. None is
+/// an external/legacy producer whose authored ambiance remains supported.
+#[derive(Resource, Default, Clone, Copy, Debug, PartialEq)]
+pub struct VisualOutdoorWeather {
+    pub intensity: Option<Vec2>, // x rain, y snow; each 0..1
 }
 
 /// Controller-authored battle-entry effects applied to the selected 3D field.
@@ -377,6 +385,9 @@ pub struct VisualSourceRegion {
 /// and valid finite geometry before a renderer can consume them.
 #[derive(Resource, Clone, Debug, Default, PartialEq)]
 pub struct VisualWorldFrame {
+    /// Live ground state from the native RTC; None is an old/test producer.
+    /// Permanent winter sanctuaries are resolved per owning map.
+    pub snow_ground: Option<bool>,
     pub active: bool,
     /// Stable compiled map identifier for presentation-profile selection.
     pub map_id: Arc<str>,
@@ -900,6 +911,7 @@ mod tests {
 
     fn active_frame() -> VisualWorldFrame {
         VisualWorldFrame {
+            snow_ground: None,
             jump_ledges: Default::default(),
             terrace_datum: None,
             boundary_warps: Default::default(),

@@ -41,6 +41,8 @@ pub(super) fn publish(
     target.map_id.hash(&mut hash);
     target.tile.hash(&mut hash);
     period.hash(&mut hash);
+    super::super::outdoor_weather_policy::Ground::at(&map.map_name,&runtime.shell.session().state().time).hash(&mut hash);
+    snapshot.seasonal_water.hash(&mut hash);
     snapshot
         .progression
         .active_engine_flags

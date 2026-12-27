@@ -874,6 +874,71 @@ pub(super) fn blit(slots: &[Paint<'_>], tiles: &[BattleTransitionTile], data: &m
     }
 }
 
+#[cfg(feature = "voxel-view")]
+#[derive(Default)]
+pub(super) struct VisualSeasonCache {
+    tiles: std::collections::HashMap<[u8;256], bevy::prelude::Handle<bevy::prelude::Image>>,
+}
+
+#[cfg(feature = "voxel-view")]
+impl VisualSeasonCache {
+    /// Paint the same native seasonal land pigment and classify the exact
+    /// collision-backed freeze mask (including fishing holes) before meshing.
+    /// This is only a visual projection and never writes map data.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn project(&mut self, source: &ResolvedRenderSource<'_>, classic: &Sheet<'_>,
+        mut frame: BattleTransitionTile, block:u16, sub_x:usize, sub_y:usize,
+        glyph:u8, position:[i32;2], phase:crystal_core::northstar::winter_water::Phase,
+        shape:&mut crystal_render_api::VisualTileSource, images:&mut bevy::prelude::Assets<bevy::prelude::Image>,
+    ) -> Option<bevy::prelude::Handle<bevy::prelude::Image>> {
+        use crystal_core::northstar::winter_water as winter;
+        use crystal_core::world::{collision::permissions, map::TilePosition};
+        use bevy::{asset::RenderAssetUsages,image::{Image,ImageSampler},render::render_resource::{Extent3d,TextureDimension,TextureFormat}};
+        let name=source.map.map_name.as_str();
+        if !outdoors(name,source.map.attributes.environment.as_deref()) {return None;}
+        if position[0]<0 || position[1]<0 || position[0]>=source.width || position[1]>=source.height {return None;}
+        let raw=super::tileset_collision_tokens(source.tileset,block)?.get(sub_y/2*2+sub_x/2)?.as_str();
+        let permission=match raw {"WATER"=>permissions::WATER,"WATER_21"=>permissions::WATER_21,
+            "ICE"|"ICE_23"=>permissions::ICE,"ICE_2B"=>permissions::ICE_2B,_=>0xff};
+        let p=TilePosition::new((position[0]/2) as i16,(position[1]/2) as i16);
+        let seasonal=phase!=winter::Phase::Native && winter::seasonal_raw_at(name,p,permission);
+        let hole=phase.frozen() && seasonal && winter::ice_hole(name,p,source.map.attributes.width*2,source.map.attributes.height*2);
+        let native_water=matches!(permission,permissions::WATER|permissions::WATER_21);
+        if native_water && (!seasonal || !phase.frozen()) {return None;}
+        // Preserve the sculpted stone banks and dry authored props. Only actual
+        // flooded/open native quadrants receive the new surface identity.
+        let shore=match name {"MnBrainerd"|"MnBemidji"|"MnMankato"|"MnRochester"=>matches!(glyph,0x3b|0x3d|0x4b..=0x4d|0x5c|0x5d),
+            "MnEly"=>matches!(glyph,0x31|0x33|0x54),_=>false} && source.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p&7==5);
+        if seasonal && (phase.frozen() || !native_water) && (!shore || hole) {
+            let night=matches!(source.art_key.time_of_day.as_str(),"nite"|"night");
+            shape.tileset_id=(if hole {"mn_live_ice_hole"} else if phase.frozen(){"mn_live_ice"}else{"mn_live_water"}).into();
+            frame.palette=if hole || phase.frozen() {if night{[[115,135,174],[89,120,162],[57,97,148],[24,53,86]]}else{[[227,244,250],[170,207,229],[81,156,193],[35,102,153]]}}else if night{[[91,148,183],[63,119,165],[42,88,143],[29,67,114]]}else{[[148,216,244],[95,184,225],[49,145,208],[34,113,178]]};
+            let variant=(p.x as i32*11+p.y as i32*7).rem_euclid(5);
+            for y in 0..8 {for x in 0..8 {let gx=(position[0]%2*8+x as i32)-8;let gy=(position[1]%2*8+y as i32)-8;let r=gx*gx*3+gy*gy*5;
+                frame.indices[y*8+x]=if hole {if r<110{3}else if r<170{2}else if r<230{1}else{0}}
+                    else if phase.frozen(){if variant==0&&(gx+gy/2+3).abs()<1{2}else if (gx*13+gy*7+variant).rem_euclid(31)==0{1}else{0}}
+                    else {if (gx+gy*3+variant).rem_euclid(17)<2{1}else{2}};
+            }}
+        } else {
+            if matches!(permission, permissions::ICE | permissions::ICE_2B) {return None;}
+            // The actual LCD ground palette supplies seasonal land pigments.
+            // For level roads use the audited snow street treatment as well;
+            // leave native roof/prop silhouettes to their real 3D models.
+            let paint=if matches!(raw,"FLOOR"|"FLOOR_00") {classic.place(0,glyph,block,position,false,&mut frame)} else {classic.apply(0,glyph,&mut frame)};
+            if paint.is_none(){return None;}
+        }
+        let mut pixels=[255u8;256];
+        for (i,&ink) in frame.indices.iter().enumerate(){pixels[i*4..i*4+3].copy_from_slice(&frame.palette[ink as usize]);}
+        // Cached 8x8 swatches are shared across geometry and preloads. Bound
+        // allocations even in a long session across all four seasons.
+        if self.tiles.len()>=4096 && !self.tiles.contains_key(&pixels){self.tiles.clear();}
+        Some(self.tiles.entry(pixels).or_insert_with(||{
+            let mut image=Image::new(Extent3d{width:8,height:8,depth_or_array_layers:1},TextureDimension::D2,pixels.to_vec(),TextureFormat::Rgba8UnormSrgb,RenderAssetUsages::default());
+            image.sampler=ImageSampler::nearest();images.add(image)
+        }).clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;

@@ -735,6 +735,7 @@ fn build_terrain_mesh_internal_with_background(
 
     crate::loading_trace::phase(&mut trace_phase, "region.allocate_base");
     let mut mesh = TerrainMeshData {
+        snow_ground: frame.snow_ground,
         tree_cache: instance_hulls.then(HashMap::new),
         authored_cells: vec![None; cell_count],
         ..Default::default()
@@ -2504,8 +2505,8 @@ fn build_terrain_mesh_internal_with_background(
                 );
                 if minnesota && crate::minnesota::outdoors(grass_owner) {
                     let cell = [grass_origin.x + column as i32, grass_origin.y + row as i32];
-                    new_bark::minnesota_landscape::blades(
-                        &mut mesh.solid, grass_start, grass_owner, cell, geometry.tile_height,
+                    new_bark::minnesota_landscape::blades_ground(
+                        &mut mesh.solid, grass_start, grass_owner, cell, geometry.tile_height, frame.snow_ground,
                     );
                 }
                 new_bark::ledge_finish::clear_grass_at_ledges(&mut mesh.solid, grass_start,
@@ -2865,5 +2866,6 @@ fn build_terrain_mesh_internal_with_background(
     trace_phase.take();
     mesh.tree_neighborhood = None;
     mesh.understory_coverage = HashMap::new();
+    mesh.snow_ground = None;
     Ok(mesh)
 }

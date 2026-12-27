@@ -387,6 +387,7 @@ mod tests {
         mesh.authored_cells = vec![None; 320];
         mesh.textured.cutaway_ranges = vec![0..4];
         let frame = VisualWorldFrame {
+            snow_ground: None,
             source_regions: Default::default(),
             view_center: Vec2::ZERO,
             terrace_datum: None,

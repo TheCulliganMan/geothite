@@ -87,6 +87,7 @@ pub(crate) fn route(map: &str) -> bool {
             | "RainyRiverIcefields"
             | "StaplesRailJunction"
             | "TallTaleTrail"
+            | "StillrootGrove"
     )
 }
 
@@ -126,6 +127,17 @@ pub(crate) fn shore(map: &str) -> bool {
             | "MnLakeItasca"
             | "MnBoundaryWaters"
     ) || matches!(chunk(map), Some("MnR11" | "MnR18" | "MnBoundarySafari"))
+}
+
+/// Runtime-ground authority; old standalone geometry fixtures retain legacy authored climate.
+pub(crate) fn snow_at(ground: Option<bool>, map: &str, point: [f32; 2]) -> f32 {
+    if map == "MnStillrootGrove" { return 1.; }
+    if let Some(snow) = ground { return if outdoors(map) && snow { 1. } else { 0. }; }
+    snow_cover(map, point)
+}
+
+pub(crate) fn frame_snow_cover(frame: &crystal_render_api::VisualWorldFrame, map: &str, point: [f32; 2]) -> f32 {
+    snow_at(frame.snow_ground, map, point)
 }
 
 pub(crate) fn snowy(map: &str) -> bool {
@@ -221,6 +233,21 @@ pub(crate) fn cave(map: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn live_weather_is_global_but_stillroot_and_enclosed_rooms_keep_identity() {
+        use crystal_render_api::VisualWorldFrame;
+        let mut frame=VisualWorldFrame{snow_ground:Some(false),..Default::default()};
+        for map in ["MnWinona","MnEly","MnR12C00R00","MnRainyRiverIcefields"]{
+            assert_eq!(frame_snow_cover(&frame,map,[2.,8.]),0.);
+        }
+        assert_eq!(frame_snow_cover(&frame,"MnStillrootGrove",[2.,8.]),1.);
+        frame.snow_ground=Some(true);
+        for map in ["MnWinona","MnEly","MnR12C00R00","MnRainyRiverIcefields"]{
+            assert_eq!(frame_snow_cover(&frame,map,[2.,8.]),1.);
+        }
+        assert_eq!(frame_snow_cover(&frame,"MnElyLodge",[2.,8.]),0.);
+        assert_eq!(frame_snow_cover(&frame,"MnVoyageursIceB1F",[2.,8.]),0.);
+    }
     #[test]
     fn snow_ends_at_authorable_green_connections() {
         for (map, cold, warm) in [

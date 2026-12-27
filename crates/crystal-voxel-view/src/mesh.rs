@@ -547,6 +547,8 @@ impl SurfaceMeshData {
 /// generated thickness, so source artwork can never be stretched down a wall.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TerrainMeshData {
+    // Build-local climate, never uploaded or used for footing.
+    snow_ground: Option<bool>,
     /// Interior perimeter sections disappear when viewed from outside their
     /// inward-facing plane. The plane is (normal X, normal Z, signed offset).
     pub(crate) camera_wall_solid_ranges: Vec<(std::ops::Range<usize>, [f32; 3])>,
