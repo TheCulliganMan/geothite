@@ -1852,10 +1852,12 @@ fn sync_cave_water_phases(
     let new_surface = applied.as_ref() != Some(&next);
     let refresh_source = new_surface || phases.is_changed();
     let marker = sky::water_marker(&frame,weather.as_deref(),reduced.as_deref().is_some_and(|r|r.0));
+    let marker_dirty=weather.as_ref().is_some_and(|w|w.is_changed())
+        || reduced.as_ref().is_some_and(|r|r.is_changed());
     if !refresh_source {
         // Aurora/cloud cover can change while the native source animation
         // remains static. Write only a material uniform, not the atlas.
-        if let Some(mask)=mask.as_ref() {
+        if marker_dirty && let Some(mask)=mask.as_ref() {
             let matching=materials.iter().filter_map(|(id,m)|
                 (m.extension.water_mask.as_ref()==Some(mask) && m.extension.water_motion.w!=marker).then_some(id))
                 .collect::<Vec<_>>();
@@ -1895,7 +1897,7 @@ fn sync_cave_water_phases(
         } else {
             None
         };
-        if changed || palette.is_some() || ripple_height.is_some() || new_surface {
+        if changed || palette.is_some() || ripple_height.is_some() || new_surface || marker_dirty {
             // Re-uploading an Image replaces its GPU texture. Refresh every
             // material that binds it, including cloned cave occluder groups.
             let users: Vec<_> = materials
