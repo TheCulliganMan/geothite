@@ -209,6 +209,7 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let shore=sky.cloud.w;
     let relief=sky.center.w;
     let height=ray.y+sky.parameters.w;
+    let edge=clamp(fwidth(height)*0.85,0.0008,0.004);
     if height>0.19{return sky_color;}
     let day=sky.parameters.z*(1.0-0.73*sky.zenith.w);
     let night=sky.parameters.y;
@@ -239,7 +240,6 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
     let close=mix(ground,air,0.30+0.07*shore);
     // Analytic edge antialiasing keeps fine crowns in place during a walking
     // camera orbit rather than making the horizon crawl.
-    let edge=clamp(fwidth(height)*0.85,0.0008,0.004);
     var hills_color=mix(distant,sky_color,smoothstep(farline-edge,farline+edge,height));
     hills_color=mix(middle,hills_color,smoothstep(midline-edge,midline+edge,height));
     hills_color=mix(close,hills_color,smoothstep(nearline-edge,nearline+edge,height));
