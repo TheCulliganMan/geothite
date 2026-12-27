@@ -410,8 +410,8 @@ pub(super) fn configure_camera(
     let _ = device;
 }
 
-/// Bound depth-map cost by profile and actual device limits. 3072² is
-/// 56% of a 4096² cascade; Low keeps a single inexpensive 1024² map.
+/// Bound depth-map cost by profile and actual device limits. 3072^2 is
+/// 56% of a 4096^2 cascade; Low keeps a single inexpensive 1024^2 map.
 pub(super) fn shadow_resolution(quality: Quality, limit: u32, requested: Option<&str>) -> u32 {
     let preferred = match requested {
         Some("512") => 512,
