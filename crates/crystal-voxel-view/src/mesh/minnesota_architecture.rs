@@ -14,6 +14,7 @@ use crate::city_lights;
 use crate::profile::CellShape;
 
 mod authored_civic;
+mod cedar_plaza;
 pub(in crate::mesh) mod fair_wheel_motion;
 mod cottages;
 pub(super) mod depots;
@@ -23,7 +24,25 @@ mod homes;
 mod marais;
 mod north_bays;
 mod north_districts;
-pub(super) use north_districts::{append_landmarks, reserve_landmarks};
+pub(super) fn reserve_landmarks(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    reserved: &mut [bool],
+) {
+    north_districts::reserve_landmarks(frame, cells, g, reserved);
+    cedar_plaza::reserve(frame, cells, g, reserved);
+}
+pub(super) fn append_landmarks(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    claimed: &mut [bool],
+) {
+    north_districts::append_landmarks(mesh, frame, cells, g, claimed);
+    cedar_plaza::append(mesh, frame, cells, g, claimed);
+}
 mod prairie_lab;
 mod rooflines;
 mod shopfronts;
