@@ -415,14 +415,17 @@ pub(super) fn prepare(
     Ok(())
 }
 
-// The Jo relief is keyed to the installed blocked metatile and each live
-// quadrant, not to a timber illustration's optional donor identity.
-// Retain the visual drawing/texture; only prevent this one shape remap.
+// Jo's native relief is keyed to the actually installed blocked metatile.
+// The prior visual projection may already have remapped a split block to
+// a donor (e.g. live 0x40 -> timber 0x08). Authenticate against the map's
+// live bank and block independently, then republish the raw identity for
+// this exact relief plot. Retain the projected artwork and glyph texture.
 #[cfg(any(test, feature = "voxel-view"))]
-fn jo_original_relief_identity(
-    map: &str, x: i32, y: i32, tile: &VisualTileSource,
+fn restore_jo_original_relief_identity(
+    map: &str, bank: &str, width: usize, height: usize, blocks: &[u16],
+    x: i32, y: i32, tile: &mut VisualTileSource,
 ) -> bool {
-    if map != "MnMinneapolisDispatcherHouse" || x<0 || y<0 {
+    if map != "MnMinneapolisDispatcherHouse" || x<0 || y<0 || (width,height)!=(7,4) {
         return false;
     }
     static PLAN: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
@@ -430,14 +433,21 @@ fn jo_original_relief_identity(
             .expect("installed Jo relief source")
     });
     let (cx,cy)=(x as usize/2,y as usize/2);
-    let Some(row)=PLAN["rows"].get(cy).and_then(|v|v.as_str()) else {return false};
-    let Some(cell)=row.as_bytes().get(cx*3..cx*3+3) else {return false};
-    if cell[2]==b'.' || PLAN["bank"].as_str()!=Some(tile.tileset_id.as_ref()) {
+    if cx>=width*2||cy>=height*2||PLAN["bank"].as_str()!=Some(bank) {
         return false;
     }
+    let Some(row)=PLAN["rows"].get(cy).and_then(|v|v.as_str()) else {return false};
+    let Some(cell)=row.as_bytes().get(cx*3..cx*3+3) else {return false};
+    if cell[2]==b'.' {return false;}
     let Ok(id)=u16::from_str_radix(std::str::from_utf8(&cell[..2]).expect("authored hex"),16) else {return false};
-    tile.metatile_id==id && usize::from(tile.subtile_column)==x as usize%4
-        && usize::from(tile.subtile_row)==y as usize%4
+    if blocks.get(cy/2*width+cx/2)!=Some(&id) ||
+        usize::from(tile.subtile_column)!=x as usize%4 ||
+        usize::from(tile.subtile_row)!=y as usize%4 {
+        return false;
+    }
+    tile.tileset_id=Arc::from(bank);
+    tile.metatile_id=id;
+    true
 }
 
 impl Cache {
@@ -499,7 +509,11 @@ impl Cache {
         y: i32,
         tile: &mut VisualTileSource,
     ) {
-        if jo_original_relief_identity(&source.map.map_name,x,y,tile) {return;}
+        if restore_jo_original_relief_identity(
+            &source.map.map_name,&source.map.attributes.tileset_name,
+            usize::from(source.map.attributes.width),usize::from(source.map.attributes.height),
+            &source.map.blocks,x,y,tile
+        ) {return;}
         if let Some((room, cell)) = self.cell(source, x, y)
             && cell.drawings.is_some()
             && cell.authored_shape
@@ -518,22 +532,29 @@ impl Cache {
 mod tests {
     use super::{Assets, Drawing, Glyph, Image, TilesetArt, plain_plank, plank_edge};
     #[test]
-    fn jo_shape_keeps_exact_installed_blocked_identity_not_floor_or_changed_source() {
-        use super::jo_original_relief_identity;
+    fn jo_shape_restores_exact_installed_blocked_identity_not_floor_or_changed_source() {
+        use super::restore_jo_original_relief_identity;
         use crystal_render_api::VisualTileSource;
         let map="MnMinneapolisDispatcherHouse";
+        let bank="mn_home_traditional_house_minneapolisdispatcherhouse";
+        // Actual failure receipt: visual donor 08, live split 40, at (6,0).
         let mut source=VisualTileSource {
-            tileset_id:"mn_home_traditional_house_minneapolisdispatcherhouse".into(),
-            metatile_id:0x02,subtile_column:0,subtile_row:0,tile_index:0,
+            tileset_id:"mn_home_traditional_house_minneapolisdispatcherhouse_timber".into(),
+            metatile_id:0x08,subtile_column:0,subtile_row:0,tile_index:98,
         };
-        assert!(jo_original_relief_identity(map,0,0,&source));
-        assert!(!jo_original_relief_identity("MnMinneapolisDispatchOffice",0,0,&source));
-        source.metatile_id=0x03;
-        assert!(!jo_original_relief_identity(map,0,0,&source));
-        source.metatile_id=0x02;source.subtile_column=1;
-        assert!(!jo_original_relief_identity(map,0,0,&source));
-        source.subtile_column=0;source.metatile_id=0x1b;source.subtile_row=0;
-        assert!(!jo_original_relief_identity(map,0,4,&source));
+        let mut blocks=[0u16;28];blocks[3]=0x40;
+        assert!(restore_jo_original_relief_identity(map,bank,7,4,&blocks,12,0,&mut source));
+        assert_eq!(source.tileset_id.as_ref(),bank);
+        assert_eq!(source.metatile_id,0x40);
+        assert_eq!(source.tile_index,98,"keep the actual donor artwork");
+        assert!(!restore_jo_original_relief_identity("MnMinneapolisDispatchOffice",bank,7,4,&blocks,12,0,&mut source));
+        assert!(!restore_jo_original_relief_identity(map,"traditional_house",7,4,&blocks,12,0,&mut source));
+        blocks[3]=0x08;
+        assert!(!restore_jo_original_relief_identity(map,bank,7,4,&blocks,12,0,&mut source));
+        blocks[3]=0x40;source.subtile_column=1;
+        assert!(!restore_jo_original_relief_identity(map,bank,7,4,&blocks,12,0,&mut source));
+        source.subtile_column=0;blocks[7]=0x1b;
+        assert!(!restore_jo_original_relief_identity(map,bank,7,4,&blocks,0,4,&mut source));
     }
 
 

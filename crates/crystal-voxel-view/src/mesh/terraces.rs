@@ -1516,6 +1516,16 @@ fn cell_at(g: &GridGeometry, x: f32, z: f32) -> Option<usize> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn source_authored_indoor_minnesota_gym_hops_do_not_raise_shared_floor() {
+        for map in ["MnMinneapolisGym","MnStCloudGym","MnDuluthGym"] {
+            assert!(!super::super::jump_changes_floor_level(map),"{map}");
+        }
+        for map in ["MnRoute9","MnRoute10","MnDevilsKettle","Route45","MnMinneapolis"] {
+            assert!(super::super::jump_changes_floor_level(map),"{map}");
+        }
+    }
+
     fn cave_pool_corner_fixture() -> (
         Vec<VisualTile>,
         GridGeometry,
