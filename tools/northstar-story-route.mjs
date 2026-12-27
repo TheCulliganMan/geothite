@@ -574,8 +574,9 @@ export function storyRoute(world, spatial, practice) {
     'VERDIGRIM_DRILL_STOPPED', [...controls, 'ARC_LINK_SENT']);
   stage(8, 'outlet', 'Close the outlet', intake, 'MnVerdigrimOutlet',
     'VERDIGRIM_OUTLET_CLOSED', [...controls, 'VERDIGRIM_DRILL_STOPPED']);
-  stage(8, 'intake', 'Open the clean bypass', intake, 'MnVerdigrimBypass',
-    'SURVEY_RESTORED', [...controls, 'VERDIGRIM_DRILL_STOPPED', 'VERDIGRIM_OUTLET_CLOSED']);
+  stage(8, 'intake', 'Open the clean bypass and release Kettlurk', intake, 'MnVerdigrimBypass',
+    cinematic?['SURVEY_RESTORED','KETTLURK_RELEASED']:'SURVEY_RESTORED',
+    [...controls, 'VERDIGRIM_DRILL_STOPPED', 'VERDIGRIM_OUTLET_CLOSED']);
   if(cinematic) late(8,'harbor-restored','The harbor has recovered and Norek reopens the Gym','MnDuluth','HarborThanks',
     'N2_HARBOR_RESTORED_SEEN',['SURVEY_RESTORED']);
   badge(8, 'Duluth');
@@ -637,10 +638,20 @@ export function storyRoute(world, spatial, practice) {
     for(const [i,flag,title] of [[0,'TIMBER','Read the fallen log'],[1,'FOOTPRINT','Inspect the tracks'],[2,'MOSS','Inspect the glowing moss']])
       stage(10,'stillroot-clue-'+i,title,'MnStillrootGrove','MnN2OptionalStillClue'+i,'ANCIENT_MIRE_'+flag,
         ['LEAGUE_CHAMPION'],{category:'postgame',via:['MnAncientClue'+i]});
+    stage(10,'stillroot-solve','Use the three observed clues to solve the grove mystery','MnStillrootGrove',
+      'MnAncientCheckTracks','ANCIENT_MIRE_TRACKS_READ',
+      ['LEAGUE_CHAMPION','ANCIENT_MIRE_TIMBER','ANCIENT_MIRE_FOOTPRINT','ANCIENT_MIRE_MOSS'],
+      {category:'postgame',via:['MnCupGroveRight']});
+    stage(10,'stillroot-capture','Capture Vergloom if desired; leave or retry without closing the mystery','MnStillrootGrove',
+      'MN_ANCIENT_MIRE_VERGLOOM','ANCIENT_MIRE_VERGLOOM_CAUGHT',['LEAGUE_CHAMPION','ANCIENT_MIRE_TRACKS_READ'],
+      {category:'postgame',via:['MnAncientCaptured']});
     scene(8,'kettle-welcome','A keeper shows where Kettlurk returned','MnDevilsKettle','MnN2OptionalKettleEntry',
       'N2_KETTLE_WELCOME',['SURVEY_RESTORED','KETTLURK_RELEASED'],{...optional,until:[flagId('DEVILS_KETTLE_CAUGHT')]});
     scene(8,'kettle-wake','See Kettlurk’s wake at the pool','MnDevilsKettle','MnN2OptionalKettleWake',
       'N2_KETTLE_WAKE',['SURVEY_RESTORED','KETTLURK_RELEASED'],{...optional,until:[flagId('DEVILS_KETTLE_CAUGHT')]});
+    stage(8,'kettle-capture','Capture Kettlurk if desired; retreat leaves a later retry','MnDevilsKettle',
+      'MN_DEVILS_KETTLURK','DEVILS_KETTLE_CAUGHT',['SURVEY_RESTORED','KETTLURK_RELEASED'],
+      {...optional,via:['MnKettleCaught']});
     late(10,'home-finale','Return home to see the recovered river with Tamarack','MnWinona','Home',
       'N2_HOME_FINALE_SEEN',['LEAGUE_CHAMPION','SURVEY_RESTORED'],{category:'postgame'});
   }
