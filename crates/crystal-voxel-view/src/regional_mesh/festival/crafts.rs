@@ -14,8 +14,13 @@ pub(super) fn mittens(m: &mut Model, name: &str) {
             continue;
         }
         let j = if single { HEAD } else { arm };
-        let x = if single { 0 } else { s * 25 };
-        let y = if shawl { 64 - 3 * s } else { 48 - s * 6 };
+        let x = if single {
+            0
+        } else {
+            s * if shawl { 33 } else { 26 }
+        };
+        let y = if shawl { 72 - 7 * s } else { 48 - s * 6 };
+        let thumb_side = if single { 1 } else { s };
         if !single {
             m.hinge(tip, [x + 13 * s, y - 7, 3]);
         }
@@ -29,17 +34,15 @@ pub(super) fn mittens(m: &mut Model, name: &str) {
             let (f, u) = a.sin_cos();
             let palm = (1. - (2. * t - 1.).powi(6)).max(0.).sqrt();
             let knit = (12. * a).cos();
-            let cuff = if t < 0.29 { 1.12 + 0.065 * knit } else { 1. };
+            let cuff = if t < 0.22 { 0.91 } else { 1. };
             let r = cuff * palm;
             let point = Vec3::new(
                 x as f32 + 20. * u * r + s as f32 * t.powi(3) * 4.,
-                y as f32 + 68. * t - 35.,
+                y as f32 + 58. * t - 23.,
                 14. * f * r + 7. * t.powi(4) - 3.5 * (PI * t).sin(),
             );
             let color = match row {
-                0..=7 => band.lerp(wool, 0.08 * (1. + knit)),
-                8..=9 if s > 0 => wool,
-                8..=11 => band,
+                5..=9 if single || s > 0 => band,
                 _ => {
                     // Small chevrons run down the backs of the mittens
                     // and stop before the face on the palm side.
@@ -50,6 +53,20 @@ pub(super) fn mittens(m: &mut Model, name: &str) {
             };
             (point, color)
         });
+        // A complete, visible rectangular ribbed cuff with closed ends.
+        // The palm overlaps its lip, preserving a single clothing piece.
+        m.surface(j, "knit cuff", [32, 18], |row, a| {
+            let t = row as f32 / 18.;
+            let (f, u) = a.sin_cos();
+            let r = (5. * (PI * t).sin()).clamp(0., 1.).powf(0.45);
+            let rib = (12. * a).cos();
+            let p = Vec3::new(
+                x as f32 + 18. * r * u.signum() * u.abs().powf(0.44),
+                y as f32 - 34. + 17. * t,
+                13. * r * f.signum() * f.abs().powf(0.57),
+            );
+            (p, band.lerp(wool, 0.16 * (1. + rib)))
+        });
         let thumb = if single { HEAD } else { tip };
         // Knit out from the palm in a gusset. The tucked tip leans
         // back in over the palm as the cuff swings forward.
@@ -58,8 +75,8 @@ pub(super) fn mittens(m: &mut Model, name: &str) {
             let (f, u) = a.sin_cos();
             let span = (PI * t).sin().max(0.).powf(0.48);
             let p = Vec3::new(
-                x as f32 + s as f32 * (9. + 19. * t + 4. * span) + 10. * span * u,
-                y as f32 - 18. + 31. * t,
+                x as f32 + thumb_side as f32 * (12. + 19. * t + 4. * span) + 10. * span * u,
+                y as f32 - 8. + 31. * t,
                 2. + 10. * span * f + 7. * t * t,
             );
             let gusset = (1. - 10. * (t - 0.38 + 0.2 * f).abs()).max(0.);
@@ -79,24 +96,41 @@ pub(super) fn mittens(m: &mut Model, name: &str) {
             let span = (1. - (2. * t - 1.).powi(12)).max(0.).sqrt();
             let ripple = (11. * x + 2. * t).cos();
             let point = Vec3::new(
-                64. * t * span * x,
-                2. + 52. * t + span * (11. * x * x - 3. * x),
-                span * (21. * f - 9. * x * x + 4. * ripple),
+                56. * t * span * x,
+                4. + 53. * t + span * (15. * x * x - 5. * x),
+                -12. + span * (12. * f - 9. * x * x + 4. * ripple),
             );
             let trim = if x < 0. { blue } else { gold };
-            let diamond = (x.abs() - 0.46).abs() + 1.6 * (t - 0.63).abs();
-            let color = if diamond < 0.22 || x.abs() > 0.90 || row > 24 {
+            let patch = (x + 0.29).abs() + 1.8 * (t - 0.48).abs();
+            let color = if patch < 0.24 {
+                blue
+            } else if x.abs() > 0.90 || row > 24 {
                 trim
             } else {
                 white
             };
             (point, color)
         });
-        // Knotted tassels start high inside the cloth, so their free
-        // ends still trail the point as the corner lifts.
-        m.pair(LEFT_FOOT, LIGHT, [7, 10, 1], [5, 10, 5]);
-        m.tilt(HEAD, WHITE, [0, 27, 15], [11, 9, 11], [0, 0, 0]);
-        m.ball(HEAD, INK, [0, 27, 25], [6, 2, 3]);
+        // Three actual hanging cloth tabs, not a pair of fake feet.
+        // The center tab hangs lowest, the others are tied into the folds.
+        for (x, y) in [(-18, 22), (0, 12), (18, 22)] {
+            m.taper(BODY, LIGHT, [x, y + 6, -5], [x, y - 8, -4], 4, 4);
+            m.ball(BODY, LIGHT, [x, y - 7, -4], [4, 5, 3]);
+        }
+        // One broad black sewn U-shaped fold on the fabric itself. No
+        // face disk, extra head, teeth or facial features on the shawl.
+        let ink = m.pigment(INK);
+        m.surface(BODY, "smiling fold", [16, 18], |row, a| {
+            let t = row as f32 / 18.;
+            let (f, u) = a.sin_cos();
+            let r = (PI * t).sin().max(0.).powf(0.42);
+            let p = Vec3::new(
+                12. + 11. * (2. * t - 1.),
+                27. - 5. * (PI * t).sin() + 1.8 * r * u,
+                0.5 + 2. * r * f,
+            );
+            (p, ink)
+        });
     }
 }
 
