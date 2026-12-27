@@ -10,6 +10,7 @@ use super::{
 };
 
 mod ambient;
+mod cinematic_panels;
 mod kettle;
 mod landings;
 mod stillroot;
@@ -180,6 +181,7 @@ pub(in crate::bevy_shell) fn paint(
             .iter()
             .chain(kettle::trail_tiles(source))
             .chain(landings::tiles(source))
+            .chain(cinematic_panels::tiles(source))
         {
             if tile
                 .guard
