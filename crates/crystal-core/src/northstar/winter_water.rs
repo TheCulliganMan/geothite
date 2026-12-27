@@ -203,9 +203,9 @@ mod tests {
     fn earlier_closed_ponds_freeze_without_opening_a_pre_surf_shortcut() {
         for (map, water, hole, outside) in [
             ("MnR01C00R00", (5,5), (6,7), (12,33)),
-            ("MnR05C00R00", (10,9), (10,11), (55,15)),
-            ("MnR05C00R01", (52,15), (52,19), (56,40)),
-            ("MnR06C00R00", (14,6), (12,9), (30,42)),
+            ("MnR05C00R00", (10,9), (10,11), (44,0)),
+            ("MnR05C00R01", (52,15), (52,19), (52,36)),
+            ("MnR06C00R00", (14,6), (12,9), (6,26)),
             ("MnR06C00R01", (49,30), (49,33), (26,23)),
         ] {
             let pos = |(x,y)| TilePosition::new(x,y);
