@@ -180,6 +180,96 @@ fn revisit(room: &mut MapModule, label: &str, lines: &[&str], old: &str) {
 fn refusal(room: &mut MapModule, label: &str, next: &str) {
     put(room, label, vec![c("closetext", &[]), go(next)]);
 }
+// Only stage the return at the authentic west mill bell. The five-cell
+// lane is native floor in the current town and avoids every possible adjacent
+// conversation square of Finn (5,10). Future geometry simply retains the
+// original two-ring conversation instead of moving a creature through walls.
+fn mill_reunion_lane(data: &GameDataSet) -> bool {
+    let room = &data.maps["MnGrandRapids"];
+    let actor = |id: &str, at: (u16, u16)| {
+        room.objects.iter().any(|o| {
+            o.script == id && (o.x, o.y) == at
+        })
+    };
+    if !actor("MN_MILL_FINN", (5, 10)) || !actor("MN_MILL_OATLET", (43, 10)) {
+        return false;
+    }
+    [(9u16, 10u16), (8, 10), (7, 10), (7, 9), (6, 9)]
+        .into_iter()
+        .all(|(x, y)| {
+            if x >= room.attributes.width * 2 || y >= room.attributes.height * 2 {
+                return false;
+            }
+            let Some(block) = room.blocks.get(
+                usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(x / 2),
+            ) else {
+                return false;
+            };
+            data.tilesets
+                .get(&room.attributes.tileset_name)
+                .and_then(|t| t.collision.get(&format!("{block:02x}")))
+                .and_then(|roles| roles.get(usize::from(y % 2 * 2 + x % 2)))
+                .is_some_and(|role| role == "FLOOR")
+                && !room.objects.iter().any(|o| (o.x, o.y) == (x, y))
+                && !room.events.warps.iter().any(|o| (o.x, o.y) == (x, y))
+                && !room.events.bg_events.iter().any(|o| (o.x, o.y) == (x, y))
+                && !room.events.coord_events.iter().any(|o| (o.x, o.y) == (x, y))
+        })
+}
+fn mill_reunion(room: &mut MapModule) -> Result<()> {
+    const FINN: &str = "MN_MILL_FINN";
+    const OATLET: &str = "MN_MILL_OATLET";
+    const HOME: &str = "EVENT_MN_MILL_HOME";
+    let prior = room.scripts.get_mut(FINN).and_then(Value::as_array_mut)
+        .context("authentic Finn homecoming")?;
+    let ending = [set(HOME), c("jumptext", &["MnMillRingText"])];
+    if !prior.ends_with(&ending) {
+        return Ok(());
+    }
+    // Retain all original checks and the first ring/yes-no branch. Only
+    // replace the remote, unacted window description after the second ring.
+    prior.truncate(prior.len() - ending.len());
+    prior.push(go("MnWqnMillReunion"));
+    for (label, steps) in [
+        ("MnWqnMillReunionApproach", ["LEFT", "LEFT", "UP", "LEFT"]),
+        ("MnWqnMillReunionDepart", ["RIGHT", "DOWN", "RIGHT", "RIGHT"]),
+    ] {
+        let mut rows = steps.iter().map(|s| c("step", &[*s])).collect::<Vec<_>>();
+        rows.push(c("step_end", &[]));
+        put(room, label, rows);
+    }
+    text(room, "MnWqnMillReunionText", &[
+        "FINN: Two rings. That's everyone accounted for!",
+        "OATLET! You kept the bell going while we were gone.",
+        "No one has to wait by the river for us now. I'll tell the crew at the depot we're home.",
+        "Thank you for coming back to GRAND RAPIDS. I'll remember those two rings.",
+    ]);
+    let mut rows = vec![
+        c("disappear", &[OATLET]),
+        c("moveobject", &[OATLET, "9", "10"]),
+        c("appear", &[OATLET]),
+        c("applymovement", &[OATLET, "MnWqnMillReunionApproach"]),
+        c("turnobject", &[FINN, "RIGHT"]),
+        c("turnobject", &[OATLET, "DOWN"]),
+        c("cry", &["OATLET"]),
+        c("waitsfx", &[]),
+        c("showemote", &["EMOTE_HAPPY", FINN, "12"]),
+    ];
+    rows.extend(say("MnWqnMillReunionText"));
+    rows.extend([
+        c("applymovement", &[OATLET, "MnWqnMillReunionDepart"]),
+        c("disappear", &[OATLET]),
+        c("moveobject", &[OATLET, "43", "10"]),
+        c("appear", &[OATLET]),
+        // Restore the same east-trail partner for the old clue and callback.
+        // The homecoming receipt is the existing Journal TWO RINGS reward.
+        c("faceplayer", &[]),
+        set(HOME),
+        end(),
+    ]);
+    put(room, "MnWqnMillReunion", rows);
+    Ok(())
+}
 fn mill_museum(room: &mut MapModule, class: &str) -> Result<()> {
     let mut start = vec![c("faceplayer", &[])];
     start.extend(on(MILL_PRIZE, "MnWqnMillReturn"));
@@ -1082,6 +1172,9 @@ impl GameDataSet {
             );
         }
         let class = register(self, portraits)?;
+        if mill_reunion_lane(self) {
+            edit(self, "MnGrandRapids", mill_reunion)?;
+        }
         edit(self, "MnGrandRapidsLoggingMuseum", |m| {
             mill_museum(m, &class)
         })?;

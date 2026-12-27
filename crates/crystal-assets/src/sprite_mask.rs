@@ -691,6 +691,160 @@ mod tests {
     }
 
     #[test]
+    fn prairie_ice_guardians_keep_exact_arch_gaps_and_quadruped_masks() {
+        let cases: [(&str, usize, &[u8], u32, u32, usize); 6] = [
+            (
+                "driftpeg",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/driftpeg-front.2bpp"
+                ),
+                0xdd026183,
+                0xf8996b7a,
+                37,
+            ),
+            (
+                "driftpeg",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/driftpeg-back.2bpp"
+                ),
+                0x2f0d83f8,
+                0xaabc62dc,
+                22,
+            ),
+            (
+                "fencicle",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/fencicle-front.2bpp"
+                ),
+                0xf47c9e38,
+                0xed99f2f4,
+                33,
+            ),
+            (
+                "fencicle",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/fencicle-back.2bpp"
+                ),
+                0xdebc3d2c,
+                0x5205006f,
+                16,
+            ),
+            (
+                "rimeguard",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/rimeguard-front.2bpp"
+                ),
+                0xb846d443,
+                0x79384b8c,
+                49,
+            ),
+            (
+                "rimeguard",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/rimeguard-back.2bpp"
+                ),
+                0xdf88ec5c,
+                0xc65220e6,
+                10,
+            ),
+        ];
+        let crc = |data: &[u8]| {
+            let mut crc = flate2::Crc::new();
+            crc.update(data);
+            crc.sum()
+        };
+        for (species, size, bank, source_crc, final_crc, changed) in cases {
+            let original: Vec<u8> = (0..size * size)
+                .map(|i| {
+                    let (x, y) = (i % size, i / size);
+                    let tile = if size == 48 {
+                        x / 8 * (size / 8) + y / 8
+                    } else {
+                        y / 8 * (size / 8) + x / 8
+                    };
+                    let row = tile * 16 + y % 8 * 2;
+                    let bit = 7 - x % 8;
+                    ((bank[row] >> bit) & 1) | (((bank[row + 1] >> bit) & 1) << 1)
+                })
+                .collect();
+            assert_eq!(crc(&original), source_crc);
+            let mut edited = original.clone();
+            assert!(super::finish_portrait(
+                species,
+                &mut edited,
+                [0, 1, 2, 3],
+                None
+            ));
+            assert_eq!(crc(&edited), final_crc);
+            assert_eq!(
+                edited.iter().zip(&original).filter(|(a, b)| a != b).count(),
+                changed
+            );
+            let paper = |i: usize| original[i] == 0;
+            let mut native = original.clone();
+            let baseline = if size == 48 {
+                let hash = super::fingerprint(size, size, paper);
+                let mut mask = super::mask(
+                    size,
+                    size,
+                    super::openings(species, size, size),
+                    super::cropped_ink(species),
+                    super::pokemon::back(species, hash),
+                    paper,
+                );
+                super::pokemon::restore_ink(species, size, hash, &mut mask);
+                super::back_edges::finish(species, hash, &mut mask, |_| {});
+                mask
+            } else {
+                background(size, size, Some(species), paper)
+            };
+            let actual = if size == 48 {
+                back_portrait(size, size, species, &mut native, [0, 1, 2, 3])
+            } else {
+                let mut mask = baseline.clone();
+                assert!(super::finish_portrait(
+                    species,
+                    &mut native,
+                    [0, 1, 2, 3],
+                    Some(&mut mask)
+                ));
+                mask
+            };
+            assert_eq!(actual, baseline, "{species} preserved openings and contour");
+            for i in 0..actual.len() {
+                if edited[i] != original[i] {
+                    assert!(!actual[i], "{species} edited a transparent pixel {i}");
+                }
+            }
+            let alternate = [32767_u16, 0x2d9b, 0x1a34, 0];
+            let mut shiny: Vec<_> = original.iter().map(|&i| alternate[i as usize]).collect();
+            assert!(super::finish_portrait(species, &mut shiny, alternate, None));
+            assert!(
+                edited
+                    .iter()
+                    .zip(shiny)
+                    .all(|(&i, c)| alternate[i as usize] == c)
+            );
+            let mut custom = original.clone();
+            custom[0] = 1;
+            let unchanged = custom.clone();
+            assert!(!super::finish_portrait(
+                species,
+                &mut custom,
+                [0, 1, 2, 3],
+                None
+            ));
+            assert_eq!(custom, unchanged);
+        }
+    }
+
+    #[test]
     fn new_front_drawings_keep_their_own_eyes() {
         let original = [1_u8; 56 * 56];
         for species in ["pucklet", "driftpeg", "fencicle", "rimeguard"] {
