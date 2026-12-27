@@ -590,12 +590,12 @@
     "constant": "MN_WCN_DETROIT_SHORECRAFT",
     "town": "MnDetroitLakes",
     "door": [
-      3,
+      7,
       17
     ],
     "frontage": 6,
     "depth": 4,
-    "offset": 1,
+    "offset": 5,
     "palette": "WcnDetroitPalette",
     "floor": [
       "WcnDetroitfloor00_0",

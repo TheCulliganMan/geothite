@@ -276,11 +276,11 @@ fn district_forecourt(data: &GameDataSet, city: &mut MapModule) -> Result<()> {
             (9, 4, true, 0x88),
             (10, 4, true, 0x88),
         ],
-        "MnDetroitLakes" => &[
-            (1, 9, false, 0x8b),
-            (2, 9, false, 0x8b),
-            (3, 9, false, 0x8b),
-        ],
+        // The existing west-arrival scene owns (1,18), (1,19),
+        // (3,18), (3,19) and moves its guide through (4..=6,18).
+        // Keep those approach courses unchanged. The rightmost lane
+        // (7,18) is a native FLOOR clear of the triggers and actor.
+        "MnDetroitLakes" => &[],
         "MnEly" => &[(10, 14, false, 0x31), (11, 14, true, 0x31)],
         "MnMoorhead" => &[], // the new grain yard has its own broad paved courts
         _ => unreachable!("only explicit north districts"),
