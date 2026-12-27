@@ -6,7 +6,24 @@ use bevy::prelude::Vec3;
 
 use super::{BODY, CREST, DARK, HEAD, INK, LIGHT, Model, RIGHT_CREST, SIDES, WHITE, visor};
 
+fn authored_plow(m: &mut Model, name: &str) {
+    let wide = name == "plowzer";
+    let w = if wide { 46 } else { 32 };
+    super::super::starter_sculpts::append(m, name);
+    visor(m, 63, 39, 12);
+    for (s, arm, _, _, _) in SIDES {
+        let lamp = if s < 0 { CREST } else { RIGHT_CREST };
+        m.hinge(lamp, [s * 18, 64, 11]);
+        m.hinge(arm, [s * w / 2, 35, 19]);
+        m.brow([s * 12, 70, 40], DARK, [12, 3, 5], s * if wide { 25 } else { 12 });
+    }
+}
+
 pub(super) fn plow(m: &mut Model, name: &str) {
+    if matches!(name, "scraplow" | "plowzer") {
+        authored_plow(m, name);
+        return;
+    }
     let wide = name == "plowzer";
     let slush = name == "sludgeski";
     let w = if wide { 46 } else { 32 };

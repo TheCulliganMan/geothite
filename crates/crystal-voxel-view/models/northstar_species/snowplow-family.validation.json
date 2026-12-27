@@ -1,0 +1,65 @@
+{
+  "status": "PASS",
+  "mesh_sha256": "b73901bbfca73b51630e0e95ce2f4328568e6e0a8c83b66a8f7392b114e832eb",
+  "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
+  "species": {
+    "scraplow": {
+      "components": 38,
+      "vertices": 14805,
+      "triangles": 29458,
+      "bounds_native": [
+        [
+          -47.79588,
+          0.0,
+          -46.97477
+        ],
+        [
+          47.79588,
+          92.0,
+          70.55291
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right",
+        "left",
+        "right"
+      ]
+    },
+    "plowzer": {
+      "components": 50,
+      "vertices": 15841,
+      "triangles": 31482,
+      "bounds_native": [
+        [
+          -61.34427,
+          0.0,
+          -55.99269
+        ],
+        [
+          61.34427,
+          98.0,
+          80.97796
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right",
+        "left",
+        "right"
+      ]
+    }
+  }
+}
