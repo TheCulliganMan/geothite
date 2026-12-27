@@ -361,7 +361,7 @@ fn kettlurk(m: &mut Model) {
             let offset = side * 13. * (2. * PI * t + 0.4).sin();
             // Both bands share top/bottom, while one passes behind the
             // other around the edge. The widest middle opening stays empty.
-            let x = side * (PI * t).sin().powf(0.64) * (26. + 5. * curve);
+            let x = side * (PI * t).sin().max(0.).powf(0.64) * (26. + 5. * curve);
             let p = Vec3::new(
                 x + 11. * r * u,
                 15. + 59. * t + 2.4 * r * f,
