@@ -21,6 +21,7 @@ mod homes;
 mod marais;
 mod north_bays;
 mod north_districts;
+pub(super) use north_districts::append_landmarks;
 mod prairie_lab;
 mod rooflines;
 mod shopfronts;
