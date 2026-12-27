@@ -12,6 +12,39 @@ pub(super) enum Material {
     Tree,
 }
 
+// The Fen has a source-authored, twelve-piece bank contour rather than
+// a repeating all-rock block. Its original shoreline recipe is the
+// authority; numeric Johto glyphs elsewhere may be roofs, cliff steps or
+// nonseasonal props. Keep every original shape and permission intact.
+const FEN_SHORE: &str = include_str!(
+    "../../../../../planning/minnesota/revisions/fen-waterline-v01/fen-shore.txt"
+);
+const FEN_GRANITE: Palette = [
+    [232, 246, 252], // accumulated powder along the exposed upper face
+    [194, 204, 210],
+    [120, 140, 158],
+    [64, 83, 109],
+];
+fn fen_shore_glyph(x: i32, y: i32) -> Option<u8> {
+    let row = FEN_SHORE.lines().nth(usize::try_from(y).ok()?)?;
+    let mark = *row.as_bytes().get(usize::try_from(x).ok()?)?;
+    Some(match mark {
+        b'n' => 0x4c,
+        b'e' => 0x3b,
+        b's' => 0x2c,
+        b'w' => 0x3d,
+        b'7' => 0x5c,
+        b'9' => 0x5d,
+        b'1' => 0x74,
+        b'3' => 0x75,
+        b'A' => 0x4d,
+        b'B' => 0x4b,
+        b'C' => 0x76,
+        b'D' => 0x77,
+        _ => return None, // water, tall grass, trees, roofs and dry paths
+    })
+}
+
 const STREET: Palette = [
     [214, 229, 240],
     [185, 207, 224],
@@ -85,6 +118,24 @@ impl<'a> Native<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let (x, y) = (u.div_euclid(2), v.div_euclid(2));
+        // Authenticate both the source drawing and live installed block.
+        // The earlier mixed granite rule skipped every Fen bank block
+        // because this shoreline mixes rock, water and meadow. It left
+        // thousands of amber pixels surrounding the frozen blue lakes.
+        if self.field.map.map_name == "MnLayeredFen"
+            && self.field.tileset.tileset_id == "johto"
+            && (self.field.map.attributes.width,self.field.map.attributes.height)==(20,13)
+            && fen_shore_glyph(u,v)==Some(glyph)
+            && self.field.block(x,y)==Some(block)
+            && self.layout.get(usize::from(block)*16
+                + (v.rem_euclid(4)*4+u.rem_euclid(4)) as usize)==Some(&glyph)
+            && matches!(self.field.cell(x,y),Some("WALL" | "UP_WALL" | "FLOOR" | "TALL_GRASS" | "LEDGE_HOP_DOWN"))
+        {
+            // Palette only: original 2bpp contour, ice-hole eligibility,
+            // Surf/Waterfall and all collision/encounters are unchanged.
+            tile.palette = self.light.illuminate(FEN_GRANITE);
+            return true;
+        }
         // Exact native raised-granite recipe, shared by the Minnesota Johto
         // outdoor banks. The top cap collects powder and the vertical face
         // retains a muted, exposed granite grain. Do not classify by brown
