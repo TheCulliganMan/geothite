@@ -55,6 +55,8 @@ pub(super) fn major_outfit(m: &mut Figure, d: &Design, b: &Bodice) -> bool {
             "lining" => d.trim,
             "paper" => 0xeadebc,
             "paper-fold" => 0x9d956f,
+            "clinic-pin" => 0xc08a32,
+            "clinic-pin-face" => d.accent,
             "seam" => shade(d.top, 1.14),
             "edge" => shade(d.top, 0.54),
             "metal" if group == "voss" => d.accent,
@@ -240,7 +242,7 @@ mod tests {
     use super::*;
     #[test]
     fn named_cast_tailoring_preserves_weighted_native_animation_skin() {
-        for (source, group, count) in [("mn_rival_reed", "reed", 15), ("mn_portrait_ice_enforcer", "voss", 13), ("mn_story_ivy", "ivy", 10)] {
+        for (source, group, count) in [("mn_rival_reed", "reed", 15), ("mn_portrait_ice_enforcer", "voss", 13), ("mn_story_ivy", "ivy", 11)] {
             let model = Model::find(source).expect("named cast");
             assert_eq!(major_group(model.design()), Some(group));
             assert_eq!(MAJOR_TAILORING.parts.iter().filter(|p| p.group == group).count(), count);
@@ -264,6 +266,21 @@ mod tests {
         assert!(f.colors.contains(&pigment(0xeadebc)));
         assert!(!f.colors.contains(&pigment(0x90b581)));
         assert!(!f.colors.contains(&pigment(0xb2d5bf)));
+        assert!(f.weights.iter().all(|w| (w.iter().sum::<f32>() - 1.).abs() < 0.0001));
+    }
+    #[test]
+    fn ivy_has_the_approved_pointed_clinic_collar_and_flat_gold_clasp() {
+        let model = Model::find("mn_story_ivy").unwrap();
+        let d = model.design();
+        let parts: Vec<_> = MAJOR_TAILORING.parts.iter().filter(|p| p.group == "ivy").collect();
+        let collars: Vec<_> = parts.iter().filter(|p| p.name == "pointed white clinic collar").collect();
+        assert_eq!(collars.len(), 2);
+        assert!(collars.iter().all(|p| p.positions.iter().any(|v| v[1] < 2.20)));
+        assert!(collars.iter().all(|p| p.positions.iter().any(|v| v[0].abs() > 0.24)));
+        let clasp = parts.iter().find(|p| p.role == "clinic-pin-face").unwrap();
+        assert!(clasp.positions.iter().all(|p| p[0].abs() <= 0.04 && (2.23..=2.30).contains(&p[1])));
+        let f = model.figure();
+        assert!(f.colors.contains(&pigment(d.trim)) && f.colors.contains(&pigment(d.accent)));
         assert!(f.weights.iter().all(|w| (w.iter().sum::<f32>() - 1.).abs() < 0.0001));
     }
     #[test]

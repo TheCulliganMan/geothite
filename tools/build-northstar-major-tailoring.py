@@ -8,7 +8,7 @@ scene=bpy.context.scene
 coll=bpy.data.collections.new('Northstar named cast / fitted original uniforms');scene.collection.children.link(coll)
 parts=[]
 roles={'coat':(.035,.25,.40,1),'lining':(.89,.86,.72,1),'seam':(.11,.38,.52,1),
-'edge':(.024,.12,.20,1),'paper':(.90,.86,.73,1),'paper-fold':(.67,.64,.52,1),'metal':(.8,.65,.37,1),'belt':(.07,.065,.045,1),'buckle':(.96,.92,.82,1),'pants':(.085,.13,.24,1),'denim-fold':(.045,.075,.15,1)}
+'edge':(.024,.12,.20,1),'paper':(.90,.86,.73,1),'paper-fold':(.67,.64,.52,1),'clinic-pin':(.80,.60,.20,1),'clinic-pin-face':(1,.84,.36,1),'metal':(.8,.65,.37,1),'belt':(.07,.065,.045,1),'buckle':(.96,.92,.82,1),'pants':(.085,.13,.24,1),'denim-fold':(.045,.075,.15,1)}
 mat={}
 for r,c in roles.items():
  m=bpy.data.materials.new(r);m.diffuse_color=c;m.use_nodes=True
@@ -127,14 +127,18 @@ ring_mesh('voss','raised stand collar','coat',[(2.40,.268,.218,-.028,0),(2.47,.2
 ring_mesh('voss','dark leather waist belt','belt',[(1.46,.37,.295,.024,0),(1.49,.383,.307,.024,0),(1.55,.365,.309,.024,0),(1.58,.35,.298,.021,0)],28,.86,1)
 panel('voss','rectangular pale belt buckle','buckle',[(1.485,-.053,.053),(1.49,-.058,.058),(1.55,-.058,.058),(1.555,-.053,.053)],1,.045,.022,0)
 
-# Ivy: tapered scarlet clinic blouse, cream Peter Pan collar and
-# pressed waist. Existing native skirt, pin and dancing gait retained.
+# Ivy: tapered scarlet clinic blouse, broad pointed white collar and
+# pressed waist. The portrait-specific clasp is sewn to the collar, not a necklace.
 for side in [-1,1]:
  panel('ivy','fitted scarlet blouse front','coat',[(1.565,.01,.307),(1.62,.008,.31),(1.67,.004,.30),(1.89,.015,.36),(2.18,.018,.40),(2.39,.09,.315),(2.47,.13,.22)],side,.022,.020)
- panel('ivy','rounded cream collar','lining',[(2.29,.04,.13),(2.34,.035,.20),(2.41,.059,.245),(2.47,.097,.205),(2.50,.130,.18)],side,.052,.023)
+ panel('ivy','pointed white clinic collar','lining',[(2.155,.133,.148),(2.21,.096,.195),(2.29,.044,.245),(2.37,.032,.273),(2.44,.095,.264),(2.50,.130,.192)],side,.050,.024)
  pts=[(side*.018,y,front(side*.018,y,.032)) for y in [1.58,1.70,1.88,2.13,2.29]]
  tube('ivy','central sewn placket','edge',pts,.008,7,0)
-for yy in (1.84,2.03,2.20):button('ivy',0,yy,'metal',.012)
+for yy in (1.84,2.03):button('ivy',0,yy,'metal',.012)
+# A small straight-edged gold clasp joins the two collar points. Keep it
+# almost flush with the garment, with a narrow darker setting and flat face.
+panel('ivy','gold clinic clasp setting','clinic-pin',[(2.223,-.043,.043),(2.232,-.052,.052),(2.300,-.052,.052),(2.309,-.043,.043)],1,.055,.014,0)
+panel('ivy','gold clinic clasp face','clinic-pin-face',[(2.239,-.036,.036),(2.294,-.036,.036)],1,.072,.008,0)
 ring_mesh('ivy','fitted waist band','pants',[(1.508,.399,.346,.025,0),(1.53,.402,.346,.025,0),(1.60,.394,.343,.021,0),(1.64,.370,.332,.019,0)],28,.86,1)
 scene['source']='Native adaptive authored tailoring for actual named Northstar characters'
 (out/'major-tailoring.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')

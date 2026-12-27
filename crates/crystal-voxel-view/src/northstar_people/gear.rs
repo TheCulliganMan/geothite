@@ -126,6 +126,9 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
     }
     match d.mark {
         Mark::Watch if d.source == "mn_timekeeper" => {}
+        // Ivy's portrait-specific flat collar clasp is fitted by major_outfit;
+        // retain the independently authored gold bun pin, not a gold chain.
+        Mark::Pin if d.source == "mn_story_ivy" => {}
         Mark::Whistle | Mark::Amulet | Mark::Watch | Mark::Pin | Mark::Star => {
             let y = if d.mark == Mark::Pin {
                 2.291

@@ -77,6 +77,11 @@ mod tests {
                 _ => "ivy",
             };
             assert_eq!(CAST.parts.iter().filter(|p| p.group == group).count(), count);
+            if group == "ivy" {
+                assert_eq!(CAST.parts.iter().filter(|p| p.group == "ivy" && p.role == "gold").count(), 2);
+                assert!(CAST.parts.iter().any(|p| p.group == "ivy" && p.name == "slender golden pin"));
+                assert!(CAST.parts.iter().any(|p| p.group == "ivy" && p.name == "gold pin head"));
+            }
             assert!(m.positions.iter().flatten().all(|v| v.is_finite()));
             assert!(m.joints.iter().all(|j| j[0] == HEAD));
         }
