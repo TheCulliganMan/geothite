@@ -655,9 +655,9 @@ mod tests {
     #[test]
     fn kettlurk_native_white_current_ribbons_and_indigo_troughs_survive_palette_binding() {
         let parts=&KETTLURK.parts;
-        assert_eq!(parts.len(),41);
-        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),15080);
-        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),29996);
+        assert_eq!(parts.len(),45);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),15768);
+        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),31356);
         for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"upper current arm"|"webbed palm"|"swept horn")) {
             let total=p.pigments.len();
             let ink=|w:&[f32;3]|(1.-w[0]-w[1]-w[2]).max(0.);
@@ -690,10 +690,19 @@ mod tests {
             assert!(sheet.positions.iter().any(|p|p[1]<2.5));
         }
         let mask=parts.iter().find(|p|p.name=="angular water mask").unwrap();
-        assert!(span(mask,0)>38. && span(mask,2)>30.,"the horned wave lip continues directly into the breaker");
+        assert!(span(mask,0)>47. && span(mask,2)>38.,"the horned wave lip continues directly into the breaker");
 
         assert_eq!(parts.iter().filter(|p|p.name=="forked crown crest").count(),2);
         assert_eq!(parts.iter().filter(|p|p.name.starts_with("jagged base spray blade")).count(),5);
+        assert_eq!(parts.iter().filter(|p|p.name=="surface foam eddy ribbon"&&p.joint=="body").count(),4);
+        for sheet in parts.iter().filter(|p|p.name=="surface foam eddy ribbon") {
+            assert!(sheet.pigments.iter().all(|p|p[0]>.76),"actual white crest surface");
+        }
+        for pool in parts.iter().filter(|p|p.name=="braced water foot") {
+            assert!(span(pool,0)>55. && span(pool,2)>30. && span(pool,1)<8.,
+                "grounded support must look like a wide shallow tidal pool, not a shoe");
+            assert!(pool.positions.iter().any(|p|p[1]==0.));
+        }
         assert_eq!(parts.iter().filter(|p|p.name=="tiny pointed spectral gaze"&&p.joint=="focus_0").count(),2);
         assert!(parts.iter().flat_map(|p|&p.pigments).all(|w|w.iter().all(|v|(0.0..=1.0).contains(v))&&w.iter().sum::<f32>()<=1.00001));
     }

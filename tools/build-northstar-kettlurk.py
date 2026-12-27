@@ -83,7 +83,16 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   D=depth(t)*r*(.85+.15*abs(f));
   if label in ('upper current arm','webbed palm'):
    D*=1+.13*math.sin(17*t+phase)*max(0,-u);W*=1+.11*math.sin(12*t+phase)*max(0,u)
-  pos=p+U*(u*W)+V*(f*D)
+  curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
+  if curled:
+   roll=.48 if label=='interwoven current' else .63 if label in ('upper current arm','webbed palm') else .36
+   if label=='lower current leg':roll=.7
+   # Offset across the sheet so the outer edges bend along the flow,
+   # and the open centre is a different plane than the upper curl.
+   sweep=roll*W*(u*u-.40)*(1 if phase>=0 else -1)
+   depthfactor=.62+.28*(1-u*u)
+   pos=p+U*(u*W)+V*(f*D*depthfactor+sweep)
+  else:pos=p+U*(u*W)+V*(f*D)
   if label=="lower current leg" or label.startswith('jagged base spray blade'):pos.y=max(.25,pos.y)
   tipfoam=foam or (t>.68 and label in ("curved web finger","webbed palm","swept horn","forked crown crest"))
   if label=='raised blade of spiral foam':
@@ -93,6 +102,18 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    return tuple(pos),pigment(white,.95*(1-white),.02*(1-white))
   return tuple(pos),colors(t,u,f,phase,tipfoam)
  part(name,label,joint,rows,sides,sample)
+ if label=='interwoven current':
+  for azimuth,lo,hi in [(1.32,.17,.88),(-1.50,.25,.82)]:
+   def foamtrace(t,a):
+    u=lo+(hi-lo)*t;theta=azimuth+.32*math.sin(t*6+phase)+.11*math.sin(t*15+phase)
+    P=Vector(sample(u,theta)[0]);C=frames[round(u*rows)][0]
+    normal=(P-C).normalized()
+    across=(Vector(sample(u,theta+.02)[0])-Vector(sample(u,theta-.02)[0])).normalized()
+    q=stip(t)**.56;d=1.1+.7*wave(t)
+    pos=P+across*(math.cos(a)*q*d)+normal*(.05+.27*q*math.sin(a))
+    white=.77+.22*wave(t)
+    return tuple(pos),pigment(white,.98*(1-white),0)
+   part(name,'surface foam eddy ribbon',joint,18,10,foamtrace)
 
 
 # Source front: strongly slanted upper breakwater arch and open, curled
@@ -111,12 +132,18 @@ yaw=-1.02;cy=math.cos(yaw);sy=math.sin(yaw)
 def headturn(p):
  x,y,z=p;zz=z-9;return(-10+x*cy+zz*sy,y,-x*sy+zz*cy+9)
 def mask(t,a):
- vals=[(-22,0,80,0,0),(-15,-1,85,8.5,7),(-6,-1,91,10.8,9.6),(2,0,94,12.1,11.7),(8,0,93,11.8,12.4),(14,0,91,10.4,10.1),(20,0,86,6.6,7),(25,0,80,0,0)]
+ vals=[(-28,0,79,0,0),(-21,-1,87,10.5,4.6),(-13,-1,95,15,5.2),(-4,0,98,15.3,5.1),(3,0,97,14.1,5.3),(8,0,95,12.7,5.4),(14,0,91,10.4,4.7),(20,0,87,7.8,3.8),(26,0,82,5.5,2.0),(29,0,78,0,0)]
  q=t*(len(vals)-1);i=min(len(vals)-2,int(q));f=q-i;z,x,y,w,h=[a+(b-a)*f for a,b in zip(vals[i],vals[i+1])]
- u,v=section(a);curl=max(0,1-abs((t*5.7+.15)%1-.61)/.23);w*=1+.10*curl*max(0,-u);h*=1+.16*curl*max(0,v);pos=headturn((x+w*u,y+h*v,z))
- stripe=clamp((.35-abs(v-.36+.92*t))*10.5)*clamp((abs(u)-.12)*3.8)
- dark=max(clamp((.15-v+.19*t)*4.7),.96*clamp((v-.48)*4.3));crown=clamp((.18-abs(u-.15*math.sin(t*7)))*12)*clamp((v-.12)*3.7);white=max(stripe,.98*crown)
- return pos,pigment(white,.94*(1-white)*(1-dark),.92*(1-white)*dark)
+ u,v=section(a)
+ # Actual broad crest sheet bends around both flanks. The underside
+ # remains concave and dark, white water spills across the upper lip.
+ y-=w*.24*u*u; z+=w*.13*u*u
+ curl=max(0,1-abs((t*4.5+.15)%1-.61)/.23);w*=1+.08*curl*max(0,-u)
+ pos=headturn((x+w*u,y+h*v,z))
+ foam=clamp((v+.07)*1.7)*(.83+.16*math.sin(t*12+.2))
+ dark=clamp((-.07-v)*2.7)
+ white=max(foam,.7*clamp((t-.79)*4.3));eye_band=clamp((abs(u)-.78)*5.0)*clamp(1.0-abs(z-12.7)/8.0)*clamp((.45-v)*2.6);white*=1-.88*eye_band;dark=max(dark,.72*eye_band)
+ return pos,pigment(white,.96*(1-white)*(1-dark),.96*(1-white)*dark)
 part(name,'angular water mask','head',26,20,mask)
 # Actual lateral eye slots are cut into the side of the narrow face,
 # not forward-facing humanoid eye sockets. Thin bright needle slits and
@@ -138,23 +165,23 @@ for side in (-1,1):
 for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'right','tip_right','crest_right','foot_right')]:
 
  if s<0:
-  horn=[(-9,94,-3),(-8,102,-3),(-10,107,-10),(-10,111,-18),(-9,115,-25)]
-  fork=[(-8,97,-3),(-12,105,-6),(-14,108,-14),(-15,111,-21)]
+  horn=[(-9,96,-3),(-8,102,-3),(-10,107,-10),(-10,111,-18),(-9,115,-25)]
+  fork=[(-8,98,-3),(-12,105,-6),(-14,108,-14),(-15,111,-21)]
  else:
-  horn=[(7,94,-3),(6,103,-4),(7,108,-12),(9,113,-20),(10,116,-26)]
-  fork=[(8,97,-3),(13,104,-8),(17,107,-16),(19,110,-23)]
+  horn=[(7,96,-3),(6,103,-4),(7,108,-12),(9,113,-20),(10,116,-26)]
+  fork=[(8,98,-3),(13,104,-8),(17,107,-16),(19,110,-23)]
  horn=[headturn(p) for p in horn];fork=[headturn(p) for p in fork]
  blade('swept horn',crest,horn,lambda t:4.9-1.8*t+1.8*wave(t),lambda t:2.8-.5*t,24,18,s*.5,False,True,True)
  blade('forked crown crest',crest,fork,lambda t:4.3-1.7*t,lambda t:2.1,20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
-  upper=[(-15,75,3),(-22,69,-8),(-30,62,-19),(-36,55,-20),(-42,47,-9),(-45,41,5)]
+  upper=[(-17,80,0),(-27,72,-5),(-39,65,-16),(-41,55,-19),(-43,47,-10),(-45,40,5)]
   palm=[(-42,46,-3),(-47,39,9),(-52,31,18),(-53,26,23)]
  else:
-  upper=[(17,77,-5),(24,70,9),(30,62,19),(37,54,21),(43,47,14),(46,41,8)]
+  upper=[(17,80,-8),(28,71,7),(42,64,18),(44,55,21),(45,46,13),(46,40,8)]
   palm=[(43,45,12),(48,38,9),(53,30,3),(54,25,0)]
- blade('upper current arm',arm,upper,lambda t:7.8+5.0*wave(min(1,t*1.65))-2.4*t,lambda t:4.0+2.3*wave(t),30,20,s*.9,False,True)
- blade('webbed palm',tip,palm,lambda t:9.5+4.4*wave(t),lambda t:5.6+2.5*wave(t),24,20,s*.3,True,True)
+ blade('upper current arm',arm,upper,lambda t:6.7+7.8*wave(min(1,t*1.35))-2.7*t,lambda t:2.8+2.6*wave(t),30,20,s*.9,False,True)
+ blade('webbed palm',tip,palm,lambda t:10.8+4.9*wave(t),lambda t:4.7+2.0*wave(t),24,20,s*.3,True,True)
  # Three long separated thin hooked talons, with differing lengths and
  # sharply faceted edge radii. Their base overlaps the narrow palm.
  for i in (-1,0,1):
@@ -162,11 +189,11 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
   Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=13*i;points=[(s*(53+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,23,Z+d*3+offset*.70),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X+outer*.22,12+2*abs(i),Z+d*4+offset*1.10)]
   blade('curved web finger',tip,points,lambda t:4.6*(1-.72*t),lambda t:3.0-1.15*t,24,16,s*.9+i*.6,True,True,True)
  # Slim irregular shins with a shadow on the long midsection.
- depth=1 if s<0 else -1;leg=[(s*12,30,3),(s*13,23,depth*3),(s*16,14,depth*8),(s*20,6,depth*12),(s*22,3,depth*16)]
- blade('lower current leg',foot,leg,lambda t:6.9+4.4*wave(t),lambda t:4.2+2.4*wave(t),24,20,s*.6,False,True)
+ depth=1 if s<0 else -1;leg=[(s*8,31,2),(s*12,24,depth*5),(s*16,17,depth*9),(s*23,10,depth*15),(s*32,5,depth*22),(s*38,2,depth*29)]
+ blade('lower current leg',foot,leg,lambda t:7.7+13*wave(t)**1.1,lambda t:5.1+4.2*wave(t),24,20,s*.6,False,True)
  # Thin wedge feet: source's sharp triangular feet, not bulbous boots.
  def footmesh(t,a):
-  u,f=section(a);r=stip(t)**.34;X=s*(16+9*t)+r*(13.0+8*t)*u*(1+.15*math.sin(t*18)*u);Y=max(0,3.3-1.9*t+(6.2-4.9*t)*r*f);Z=depth*10+depth*25*t+3.8*r*math.sin(t*11)
+  u,f=section(a);r=stip(t)**.34;X=s*(15+18*t)+r*(14+14*t)*u*(1+.23*math.sin(t*16)*u);Y=max(0,1.7+.7*math.sin(t*7)+(3.3+1.7*math.sin(t*8))*r*f);Z=depth*7+depth*31*t+5.8*r*math.sin(t*11)
   return(X,Y,Z),colors(t,u,f,s*.6,True)
  part(name,'braced water foot',foot,20,20,footmesh)
  for i in (-1,1):
@@ -179,8 +206,8 @@ for i,points in enumerate([
  [(-12,26,8),(-16,33,15),(-22,35,19),(-20,40,22)],
  [(-8,22,7),(-2,29,16),(3,31,20),(6,37,24)],
  [(4,22,7),(12,28,-7),(18,30,-12),(23,36,-19)],
- [(5,28,-1),(10,23,-7),(19,14,-13),(26,8,-19),(32,4,-25)],
- [(-5,27,8),(-11,23,15),(-18,14,19),(-26,7,24),(-33,4,29)]
+ [(5,29.5,-1),(10,24,-9),(23,17,-16),(35,9,-21),(43,3,-27)],
+ [(-5,27,8),(-11,23,15),(-25,17,19),(-38,8,25),(-43,3,30)]
 ]):
  blade('jagged base spray blade '+str(i),'body',points,(lambda t:7.8+5.0*wave(t)-2*t) if i>=3 else (lambda t:4.2+2.2*wave(t)-1.6*t),(lambda t:2.2+.7*wave(t)) if i>=3 else (lambda t:1.3+.6*wave(t)),20,16,i*.9,True,True,True)
 # Local blade-like shadow troughs physically cut through the surface current.
