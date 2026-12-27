@@ -534,7 +534,7 @@ mod tests {
             &["DEPOT_CLEARED", "N2_NORTH_BELL_BRIEFED"],
             7,
             "THE NORTH BELL",
-            "CAPTAIN",
+            "MIDDECK LADDER",
         );
         check(
             &[
