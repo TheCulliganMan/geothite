@@ -51,6 +51,82 @@ pub(super) fn append(stand: &mut Structure<'_>, address: [i32; 2], width: usize)
     }
 }
 
+/// Eight genuine Food Hall counters use the exact classic headings,
+/// each framed around a service bay. All posts and menu backing sit in
+/// the blocked rear building row; the pedestrian/worker lane stays open.
+pub(super) fn food_pavilion(h: &mut Structure<'_>, address: [i32; 2], width: usize, snowy: bool) {
+    if address != [54, 10] || width != 64 {
+        return;
+    }
+    for (i, name) in [
+        "COOKIE", "CORN", "PRETZ", "CURDS", "ROOT", "CREAM", "PICKLE", "KETTLE",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = i as f32 * 8.;
+        let ink = STRIPES[i % STRIPES.len()];
+        // Framed cedar back panel behind the native vendor row.
+        h.block(
+            [x + 0.12, x + 7.88],
+            [0.12, 2.46],
+            [5.79, 5.97],
+            [0.35, 0.18, 0.077],
+        );
+        h.block([x + 0.27, x + 7.73], [0.48, 1.51], [5.71, 5.82], CREAM);
+        h.block([x + 0.39, x + 7.61], [0.58, 1.42], [5.65, 5.74], ink);
+        for j in 0..7 {
+            let left = x + 0.42 + j as f32 * 1.05;
+            h.block([left, left + 0.07], [0.12, 2.47], [5.62, 5.81], CREAM);
+        }
+        for a in [x + 0.22, x + 7.78] {
+            h.block([a - 0.13, a + 0.13], [0., 2.84], [4.65, 5.86], IRON);
+            h.block([a - 0.17, a + 0.17], [2.68, 2.87], [1.5, 5.04], ink);
+        }
+        // Traditional segmented fabric vault, enough headroom under
+        // the open front. Alternating strips show material, not bare sand.
+        for j in 0..8 {
+            let a = x + j as f32;
+            let b = a + 1.;
+            let c = if j % 2 == 0 { ink } else { CREAM };
+            h.panel(
+                [
+                    [a, 2.77, 1.55],
+                    [b, 2.77, 1.55],
+                    [b, 3.09, 4.05],
+                    [a, 3.09, 4.05],
+                ],
+                c,
+            );
+            h.panel(
+                [
+                    [a, 2.53, 1.55],
+                    [b, 2.53, 1.55],
+                    [b, 2.77, 1.55],
+                    [a, 2.77, 1.55],
+                ],
+                c,
+            );
+            if snowy {
+                h.panel(
+                    [
+                        [a + 0.04, 2.80, 1.64],
+                        [b - 0.04, 2.80, 1.64],
+                        [b - 0.04, 3.12, 4.02],
+                        [a + 0.04, 3.12, 4.02],
+                    ],
+                    [0.86, 0.93, 0.97],
+                );
+            }
+        }
+        vendors::label(h, name, ink, Vec2::new(x + 4., 3.13), 1.37);
+        // Warm row of globe lights in front of each menu.
+        for j in [1.15, 2.55, 5.45, 6.85] {
+            h.bulb(Vec2::new(x + j, 2.50), 1.49, 0.13, MILK);
+        }
+    }
+}
+
 fn radial(index: usize, count: usize) -> Vec2 {
     let (sin, cos) = (TAU * (index % count) as f32 / count as f32).sin_cos();
     Vec2::new(sin, cos)
@@ -188,11 +264,11 @@ impl Structure<'_> {
     // north-positive depth convention as the wall and canopy.
     fn turned(&mut self, center: Vec2, d: f32, profile: &[[f32; 2]], color: Paint) {
         let point = |index, [y, radius]: [f32; 2]| {
-            let delta = radial(index, 10) * radius;
+            let delta = radial(index, 18) * radius;
             [center.x + delta.x, center.y + y, d - delta.y]
         };
         for pair in profile.windows(2) {
-            for i in 0..10 {
+            for i in 0..18 {
                 self.panel(
                     [
                         point(i, pair[0]),
@@ -275,62 +351,150 @@ impl Structure<'_> {
         }
     }
 
+    // Bevel a little street-facing bas-relief disc; all faces are
+    // true geometry (salt crystals, chocolate chips, round cheese eyes).
+    fn food_disc(&mut self, p: Vec2, d: f32, r: f32, edge: Paint, face: Paint) {
+        for i in 0..20 {
+            let a = radial(i, 20);
+            let b = radial(i + 1, 20);
+            let at = |v: Vec2, r0: f32, z: f32| [p.x + v.x * r0, p.y + v.y * r0, z];
+            self.panel(
+                [
+                    at(a, r * 0.87, d - 0.07),
+                    at(b, r * 0.87, d - 0.07),
+                    at(b, r, d + 0.05),
+                    at(a, r, d + 0.05),
+                ],
+                edge,
+            );
+            self.panel(
+                [
+                    at(a, r * 0.045, d - 0.07),
+                    at(b, r * 0.045, d - 0.07),
+                    at(b, r * 0.87, d - 0.07),
+                    at(a, r * 0.87, d - 0.07),
+                ],
+                face,
+            );
+        }
+        self.brick(p, d - 0.065, [r * 0.07, r * 0.07, 0.012], face);
+    }
+
     fn food_row(&mut self) {
         // Painted silhouettes above the eight vendors, west to east.
         const COCOA: Paint = [0.22, 0.055, 0.022];
         const CRUST: Paint = [0.83, 0.28, 0.047];
         const RIND: Paint = [0.13, 0.48, 0.065];
 
-        // The cookie pail and popcorn carton share the flared enamel sides.
+        // Rolled enamel pails with fluted bodies and gently rounded
+        // cookie medallions. Their signs are smaller and less block-like
+        // than the old cube stacks, yet still legible from the avenue.
         for (x, color) in [(4., CHERRY), (60., LAKE)] {
-            let p = Vec2::new(x, 2.82);
-            self.brick(p + Vec2::Y * 0.77, 4.92, [2.94, 1.54, 1.51], color);
-            self.brick(p + Vec2::Y * 1.47, 4.92, [3.26, 0.29, 1.67], MILK);
-            for side in [-1., 1.] {
-                self.bar(
-                    p + Vec2::new(side * 1.31, 0.14),
-                    p + Vec2::new(side * 1.53, 1.46),
-                    4.92,
-                    0.29,
-                    color,
-                );
-            }
-            for i in -2..=2 {
+            let p = Vec2::new(x, 2.84);
+            self.turned(
+                p,
+                5.0,
+                &[[0., 0.70], [0.10, 0.74], [1.31, 0.90], [1.40, 0.91]],
+                color,
+            );
+            self.turned(p, 5.0, &[[0.04, 0.75], [0.17, 0.76]], CREAM);
+            self.turned(
+                p,
+                5.0,
+                &[[1.37, 0.89], [1.43, 0.93], [1.50, 0.92], [1.53, 0.83]],
+                MILK,
+            );
+            for i in -2i32..=2 {
                 let dx = i as f32;
-                let top = p + Vec2::new(dx * 0.55, 2.25 - dx.abs() * 0.24);
+                let top = p + Vec2::new(dx * 0.39, 1.65 + (2. - dx.abs()) * 0.14);
                 if color == CHERRY {
-                    self.brick(top, 4.91, [0.88, 0.94, 1.04], CRUST);
-                    self.brick(top + Vec2::new(0.15, 0.14), 4.38, [0.20; 3], COCOA);
-                    self.brick(top + Vec2::new(-0.19, 0.37), 4.38, [0.17; 3], COCOA);
+                    self.food_disc(top, 4.76, 0.43, COCOA, CRUST);
+                    for (u, v) in [(-0.12, 0.08), (0.16, 0.14), (0.06, -0.19)] {
+                        self.food_disc(top + Vec2::new(u, v), 4.61, 0.055, COCOA, COCOA);
+                    }
                 } else {
-                    self.brick(
-                        p + Vec2::new(dx * 0.53, 0.69),
-                        4.15,
-                        [0.21, 1.24, 0.11],
+                    self.turned(
+                        top - Vec2::Y * 0.18,
+                        5.0,
+                        &[[0., 0.17], [0.11, 0.27], [0.26, 0.22], [0.39, 0.09]],
                         MILK,
                     );
-                    self.brick(top, 4.71, [0.68, 0.68, 0.85], SUN);
-                    self.brick(top + Vec2::new(-0.19, 0.30), 4.62, [0.56; 3], MILK);
+                    self.food_disc(top + Vec2::new(0.09, 0.02), 4.72, 0.16, GOLD, SUN);
                 }
             }
+            // Flush emblem centered on the curved enamel face.
+            self.food_disc(p + Vec2::Y * 0.71, 4.23, 0.40, GOLD, CREAM);
+            let y = 3.49;
+            self.bar(
+                Vec2::new(x - 0.15, y - 0.03),
+                Vec2::new(x, y + 0.20),
+                4.075,
+                0.065,
+                color,
+            );
+            self.bar(
+                Vec2::new(x, y + 0.20),
+                Vec2::new(x + 0.17, y - 0.03),
+                4.075,
+                0.065,
+                color,
+            );
         }
         // Sweet corn, a salted pretzel and a block of holey cheese.
-        let corn = Vec2::new(12., 3.09);
-        self.brick(corn + Vec2::Y, 4.91, [0.42, 2.56, 0.36], CREAM);
+        let corn = Vec2::new(12., 2.94);
+        self.turned(
+            corn,
+            5.0,
+            &[
+                [0., 0.20],
+                [0.23, 0.42],
+                [1.82, 0.52],
+                [2.13, 0.38],
+                [2.21, 0.09],
+            ],
+            GOLD,
+        );
         for i in 0..6 {
-            let row = corn + Vec2::Y * (0.65 + i as f32 * 0.41);
-            for j in -1..=1 {
-                let p = row + Vec2::X * j as f32 * 0.44;
-                self.brick(
+            let row = corn + Vec2::Y * (0.35 + i as f32 * 0.29);
+            for j in -1i32..=1 {
+                let p = row + Vec2::X * j as f32 * 0.27;
+                self.food_disc(
                     p,
-                    4.90,
-                    [0.40, 0.38, 1.08],
+                    4.49 + (j.abs() as f32) * 0.055,
+                    0.14,
+                    CRUST,
                     if (i + j) % 2 == 0 { SUN } else { GOLD },
                 );
             }
         }
         for s in [-1., 1.] {
-            self.bar(corn, corn + Vec2::new(s * 1.12, 1.86), 4.47, 0.53, RIND);
+            let a = corn + Vec2::new(s * 0.12, 0.04);
+            let b = corn + Vec2::new(s * 0.57, 0.77);
+            let c = corn + Vec2::new(s * 1.09, 1.54);
+            let fold = corn + Vec2::new(s * 0.36, 0.69);
+            for (q, ink) in [
+                (
+                    [
+                        [a.x, a.y, 4.71],
+                        [b.x, b.y, 4.50],
+                        [c.x, c.y, 4.68],
+                        [fold.x, fold.y, 4.42],
+                    ],
+                    RIND,
+                ),
+                (
+                    [
+                        [a.x, a.y, 4.71],
+                        [fold.x, fold.y, 4.42],
+                        [c.x, c.y, 4.68],
+                        [c.x - s * 0.22, c.y - 0.32, 4.86],
+                    ],
+                    TEAL,
+                ),
+            ] {
+                self.panel(q, ink);
+                self.panel([q[3], q[2], q[1], q[0]], ink);
+            }
             let loop_center = Vec2::new(20. + s * 0.85, 4.11);
             self.hoop(loop_center, 5., 1.14, 0.39, CRUST);
             self.bar(
@@ -349,27 +513,51 @@ impl Structure<'_> {
                 );
             }
         }
-        self.brick(Vec2::new(28., 3.83), 4.88, [3.28, 2.04, 1.43], SUN);
+        // A sculpted wedge of fair cheese with rounded inset holes.
+        let [a, b, c, d] = [
+            [26.48, 2.89, 4.34],
+            [29.50, 2.89, 4.34],
+            [29.18, 4.59, 4.34],
+            [26.48, 3.42, 4.34],
+        ];
+        self.panel([a, b, c, d], SUN);
+        let back = |p: [f32; 3]| [p[0], p[1], 5.65];
+        self.panel([back(d), back(c), back(b), back(a)], GOLD);
+        self.panel([d, c, back(c), back(d)], GOLD);
+        self.panel([b, back(b), back(c), c], CRUST);
+        self.panel([a, d, back(d), back(a)], CRUST);
+        self.panel([back(a), back(b), b, a], CRUST);
         for (dx, dy, r) in [
-            (-1.02, 0.37, 0.43),
-            (-0.49, -0.52, 0.31),
-            (0.25, 0.14, 0.65),
-            (1.1, -0.29, 0.42),
+            (-0.80, -0.16, 0.17),
+            (-0.24, 0.04, 0.20),
+            (0.55, 0.53, 0.27),
+            (0.87, -0.39, 0.18),
         ] {
-            self.brick(Vec2::new(28. + dx, 3.83 + dy), 4.15, [r, r, 0.13], CRUST);
+            self.food_disc(Vec2::new(28. + dx, 3.53 + dy), 4.25, r, GOLD, CRUST);
         }
         // Root beer with a foam head, a twist cone and a pickle on a stick.
-        self.brick(Vec2::new(36., 3.90), 4.99, [1.82, 2.20, 1.41], COCOA);
-        self.hoop(Vec2::new(37.09, 3.90), 5., 0.61, 0.23, CREAM);
-        self.brick(Vec2::new(36., 2.96), 4.99, [2.01, 0.28, 1.47], CREAM);
-        for i in -1..=1 {
-            self.brick(
-                Vec2::new(36. + i as f32 * 0.61, if i == 0 { 5.18 } else { 4.99 }),
-                4.98,
-                [0.79, 0.71, 1.58],
-                MILK,
-            );
-        }
+        let cup = Vec2::new(36., 2.86);
+        self.turned(
+            cup,
+            5.0,
+            &[[0., 0.64], [0.12, 0.71], [1.64, 0.75], [1.75, 0.82]],
+            COCOA,
+        );
+        self.turned(cup, 5.0, &[[0.0, 0.70], [0.13, 0.74]], CREAM);
+        self.turned(
+            cup,
+            5.0,
+            &[
+                [1.67, 0.80],
+                [1.83, 0.84],
+                [2.04, 0.73],
+                [2.15, 0.48],
+                [2.18, 0.07],
+            ],
+            MILK,
+        );
+        self.hoop(Vec2::new(36.83, 3.92), 5.0, 0.49, 0.20, CREAM);
+        self.food_disc(Vec2::new(36., 3.69), 4.25, 0.34, GOLD, CREAM);
         let cone = Vec2::new(44., 2.78);
         self.turned(cone, 5., &[[0., 0.11], [1.79, 0.75], [1.93, 0.79]], CRUST);
         self.turned(
@@ -409,6 +597,51 @@ impl Structure<'_> {
 mod tests {
     use super::{Structure, append};
     use crate::mesh::{GridGeometry, SurfaceMeshData};
+
+    #[test]
+    fn food_pavilion_has_open_service_aisles_and_front_legible_labels() {
+        let grid = GridGeometry {
+            width: 64,
+            height: 8,
+            tile_width: 1.,
+            tile_height: 1.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for snow in [false, true] {
+            let mut surface = SurfaceMeshData::default();
+            let mut h = Structure {
+                surface: &mut surface,
+                grid: &grid,
+                west: 0.,
+                south: 0.,
+            };
+            super::food_pavilion(&mut h, [54, 10], 63, snow);
+            assert!(h.surface.positions.is_empty());
+            super::food_pavilion(&mut h, [54, 10], 64, snow);
+            assert!(surface.positions.iter().all(|&[x, y, z]| x >= 0.
+                && x <= 64.
+                && y >= 0.
+                && z >= -6.
+                && z <= 0.));
+            assert!(
+                surface
+                    .positions
+                    .iter()
+                    .all(|&[_, y, z]| y >= 2.40 || z <= -4.6)
+            );
+            assert!(surface.normals.iter().flatten().all(|n| n.is_finite()));
+            assert!(
+                surface
+                    .uvs
+                    .iter()
+                    .zip(&surface.positions)
+                    .any(|(uv, p)| uv[1] > crate::city_lights::UV_BASE
+                        && p[2] > -1.6
+                        && p[1] > 2.7)
+            );
+        }
+    }
 
     #[test]
     fn fair_midway_preserves_the_service_lane_and_finite_lighting() {

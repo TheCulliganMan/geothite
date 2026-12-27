@@ -73,26 +73,43 @@ fn font(c: u8) -> [u8; 5] {
     }
 }
 // Flat luminous lettering uses 1 quad per pixel, not dozens of tiny cubes.
-fn label(h: &mut Structure<'_>, name: &str, color: Paint) {
+// Readable front-facing enamel lettering and metal framing, mounted in
+// front of (never behind) the actual fabric canopy.
+pub(super) fn label(h: &mut Structure<'_>, name: &str, color: Paint, center: Vec2, depth: f32) {
     let unit = 0.145;
     let width = (name.len() * 4 - 1) as f32 * unit;
-    h.brick(Vec2::new(4., 3.19), 4.28, [width + 0.53, 0.98, 0.22], IRON);
-    h.brick(Vec2::new(4., 3.19), 4.21, [width + 0.35, 0.84, 0.19], color);
+    h.brick(center, depth + 0.08, [width + 0.63, 0.96, 0.22], IRON);
+    h.brick(center, depth + 0.01, [width + 0.43, 0.82, 0.15], color);
+    h.brick(
+        center + Vec2::Y * 0.39,
+        depth - 0.035,
+        [width + 0.49, 0.058, 0.10],
+        GOLD,
+    );
+    for side in [-1., 1.] {
+        h.bulb(
+            center + Vec2::X * side * (width * 0.5 + 0.21),
+            depth - 0.09,
+            0.09,
+            MILK,
+        );
+    }
     for (i, c) in name.bytes().enumerate() {
         for (y, bits) in font(c).into_iter().enumerate() {
             for x in 0..3 {
                 if bits & (4 >> x) == 0 {
                     continue;
                 }
-                let a = 4. - width * 0.5 + (i * 4 + x) as f32 * unit;
-                let b = 3.51 - y as f32 * unit;
+                let a = center.x - width * 0.5 + (i * 4 + x) as f32 * unit;
+                let b = center.y + 0.34 - y as f32 * unit;
                 let start = h.surface.positions.len();
+                let d = depth - 0.095;
                 h.panel(
                     [
-                        [a, b - unit, 4.105],
-                        [a + unit * 0.91, b - unit, 4.105],
-                        [a + unit * 0.91, b, 4.105],
-                        [a, b, 4.105],
+                        [a, b - unit, d],
+                        [a + unit * 0.91, b - unit, d],
+                        [a + unit * 0.91, b, d],
+                        [a, b, d],
                     ],
                     MILK,
                 );
@@ -188,7 +205,7 @@ pub(super) fn countercraft(h: &mut Structure<'_>, address: [i32; 2], width: usiz
     if width != 8 {
         return false;
     }
-    let Some((_, ink, kind)) = goods(address) else {
+    let Some((name, ink, kind)) = goods(address) else {
         return false;
     };
     use Goods::*;
@@ -284,6 +301,9 @@ pub(super) fn countercraft(h: &mut Structure<'_>, address: [i32; 2], width: usiz
             }
         }
     }
+    // At the actual front awning line, the name stays legible in the
+    // normal walk-up camera instead of being hidden by the fabric roof.
+    label(h, name, ink, Vec2::new(4., 3.02), 1.37);
     true
 }
 
@@ -294,7 +314,7 @@ pub(super) fn append(h: &mut Structure<'_>, address: [i32; 2], width: usize) -> 
     if width != 8 {
         return false;
     }
-    let Some((name, color, g)) = goods(address) else {
+    let Some((_, color, g)) = goods(address) else {
         return false;
     };
     // A shallow enclosed roof display bed ties each dimensional emblem to
@@ -302,7 +322,6 @@ pub(super) fn append(h: &mut Structure<'_>, address: [i32; 2], width: usize) -> 
     h.brick(Vec2::new(4., 3.25), 5.17, [2.88, 0.84, 1.25], color);
     h.brick(Vec2::new(4., 3.67), 5.17, [3.02, 0.11, 1.36], CREAM);
     h.brick(Vec2::new(4., 2.9), 5.17, [3.02, 0.12, 1.36], IRON);
-    label(h, name, color);
     use Goods::*;
     match g {
         Berry => basket(h, BERRY),
@@ -439,12 +458,18 @@ mod tests {
                 && z >= -1.76
                 && z <= 0.
                 && y >= 0.
-                && y < 1.4));
+                && (y < 1.4 || y >= 2.53 && y < 3.55)));
             assert!(
                 surface
                     .positions
                     .iter()
-                    .all(|&[x, y, _]| y < 0.745 || !(2.0..6.0).contains(&x))
+                    .all(|&[x, y, _]| y < 0.745 || y >= 2.53 || !(2.0..6.0).contains(&x))
+            );
+            assert!(
+                surface
+                    .uvs
+                    .iter()
+                    .any(|v| v[1] > crate::city_lights::UV_BASE)
             );
         }
     }
@@ -499,10 +524,11 @@ mod tests {
             );
             assert!(h.surface.normals.iter().flatten().all(|v| v.is_finite()));
             assert!(
-                h.surface
+                !h.surface
                     .uvs
                     .iter()
-                    .any(|v| v[1] > crate::city_lights::UV_BASE)
+                    .any(|v| v[1] > crate::city_lights::UV_BASE),
+                "roof props no longer carry the obstructed signage"
             );
             counts.push(h.surface.positions.len());
         }

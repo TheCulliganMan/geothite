@@ -132,11 +132,18 @@ fn window(
         frame,
     );
 }
-fn entry(h: &mut Structure<'_>, c: f32, roof: f32, frame: Paint, glass: Paint) {
+fn entry(h: &mut Structure<'_>, c: f32, roof: f32, frame: Paint, glass: Paint, start: usize) {
     // Recessed double-leaf entry aligned to the center of the single native
     // collision-tile door; the decorative frame stays inside the blocked lot.
     h.block([c - 1.04, c + 1.04], [0., 2.76], [0.91, 1.06], IRON);
-    h.block([c - 0.81, c + 0.81], [0.12, 2.54], [0.85, 0.9], glass);
+    h.block([c - 0.81, c + 0.81], [0.12, 2.54], [0.85, 0.9], IRON);
+    // True paired door leaves, with recessed glass above a metal kick plate
+    // and transom, instead of rasterizing the giant original open-door icon.
+    for leaf in [[c - 0.80, c - 0.07], [c + 0.07, c + 0.80]] {
+        h.block(leaf, [0.14, 0.43], [0.76, 0.86], frame);
+        craft::glazing(h, leaf, [0.44, 2.25], 0.85, glass, frame, start);
+        h.block(leaf, [2.27, 2.48], [0.77, 0.87], frame);
+    }
     h.block([c - 0.045, c + 0.045], [0.12, 2.54], [0.76, 0.86], frame);
     for x in [c - 0.92, c + 0.92] {
         h.block([x - 0.12, x + 0.12], [0., 2.86], [0.58, 1.05], frame);
@@ -337,7 +344,7 @@ fn clinic(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, st
         h.block([x - 0.12, x + 0.12], [0.24, wall - 0.26], [0.47, 1.20], cap);
         h.block([x - 0.22, x + 0.22], [0.05, 0.30], [0.37, 1.20], STONE);
     }
-    entry(h, c, wall, cap, pane);
+    entry(h, c, wall, cap, pane, start);
     motif(
         h,
         c,
@@ -405,7 +412,7 @@ fn seed(h: &mut Structure<'_>, w: f32, c: f32, snowy: bool, start: usize) {
         }
     }
     side_windows(h, w, wall, SPRUCE, TEAL_GLASS);
-    entry(h, c, wall, SPRUCE, TEAL_GLASS);
+    entry(h, c, wall, SPRUCE, TEAL_GLASS, start);
     motif(
         h,
         c,
@@ -492,7 +499,7 @@ fn factory(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, s
         if device { "DEVICE WORKS" } else { "GRANITE" },
         trim,
     );
-    entry(h, c, wall, trim, BLUE_GLASS);
+    entry(h, c, wall, trim, BLUE_GLASS, start);
     motif(
         h,
         c,
@@ -581,7 +588,7 @@ fn archive(h: &mut Structure<'_>, w: f32, c: f32, snowy: bool, start: usize) {
         }
     }
     side_windows(h, w, wall, CREAM, BLUE_GLASS);
-    entry(h, c, wall, CREAM, BLUE_GLASS);
+    entry(h, c, wall, CREAM, BLUE_GLASS, start);
     motif(
         h,
         c,
@@ -620,15 +627,31 @@ pub(super) fn append(
         District::Granite | District::Device => factory(&mut h, w, c, kind, snowy, start),
         District::Archive => archive(&mut h, w, c, snowy, start),
     }
-    // Keep the true native entrance art in the same reveal group as its frame.
-    h.trade_sign(
-        &mut paintings.surface,
-        [site.left + site.door, bottom - 1],
-        [c - 0.79, c + 0.79],
-        [0.12, 2.54],
-        0.70,
-    );
-    paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
+    if matches!(
+        kind,
+        District::Mobility | District::Pulse | District::Device
+    ) {
+        // The real door leaves already meet the native warp. Do not leave
+        // an empty texture reveal link that could hide an unrelated face.
+        let structure = start..mesh.solid.positions.len();
+        mesh.solid.cutaway_ranges.push(structure.clone());
+        mesh.depth_coverage_solid_ranges.push(structure.clone());
+        mesh.rigid_buildings
+            .push(super::super::rigid_buildings::Building {
+                vertices: structure,
+                doorway: Vec2::new(x, z),
+            });
+    } else {
+        // Traditional masonry and garden entries retain native sign art.
+        h.trade_sign(
+            &mut paintings.surface,
+            [site.left + site.door, bottom - 1],
+            [c - 0.79, c + 0.79],
+            [0.12, 2.54],
+            0.70,
+        );
+        paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
+    }
     super::super::mark_authored_rect(
         mesh,
         grid,
@@ -736,6 +759,14 @@ mod tests {
                     > 34.
             );
             counts.push(range.len());
+            if owner == "MnRochester" || owner == "MnMinneapolis" {
+                assert!(
+                    mesh.rigid_paint.is_empty(),
+                    "medical warp has real solid glass leaves"
+                );
+                assert!(mesh.cutaway_links.is_empty(), "no orphan texture link");
+            }
+
             // A moved/cropped lot can never be treated as the original entrance.
             frame.grid_origin.x += 2;
             let (_, claimed) = render(&frame, &vec![false; width * 12]);

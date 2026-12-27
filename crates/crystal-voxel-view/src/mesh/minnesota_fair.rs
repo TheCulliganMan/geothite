@@ -5,6 +5,7 @@ use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad, modeled_interiors};
 
+mod fair_planters;
 mod star_garden;
 
 type Paint = [f32; 3];
@@ -52,41 +53,6 @@ impl Lot<'_> {
             self.block([2., y, 0.57], [3.84, 0.30, 0.14], SPRUCE);
         }
         self.block([2., 1.74, 0.53], [3.9, 0.092, 0.23], CREAM);
-    }
-
-    fn planter(&mut self, snowy: bool) {
-        self.block([3., 0.31, 2.], [1.51, 0.62, 3.7], CEDAR);
-        self.block([3., 0.60, 2.], [1.63, 0.13, 3.82], CREAM);
-        self.block([3., 0.68, 2.], [1.43, 0.12, 3.64], [0.18, 0.09, 0.032]);
-        if snowy {
-            self.block([3., 0.74, 2.], [1.37, 0.13, 3.53], [0.87, 0.93, 0.97]);
-            // Dry seed stalks leave an actual winter planting, not summer blossoms.
-            for i in 0..4 {
-                self.block(
-                    [3., 0.92, 0.61 + i as f32 * 0.92],
-                    [0.07, 0.36, 0.08],
-                    [0.38, 0.25, 0.17],
-                );
-            }
-            return;
-        }
-        for i in 0..7 {
-            let x = if i % 2 == 0 { 2.78 } else { 3.21 };
-            let z = 0.52 + 0.49 * i as f32;
-            let h = 1.15 + 0.09 * (i % 3) as f32;
-            self.block([x, 0.85, z], [0.67, 0.26, 0.57], SPRUCE);
-            self.block([x, 1.05, z], [0.12, 0.62, 0.12], [0.19, 0.47, 0.049]);
-            self.block(
-                [x, h, z],
-                [0.37, 0.26, 0.35],
-                if i % 2 == 0 {
-                    [0.92, 0.087, 0.054]
-                } else {
-                    [1., 0.6, 0.03]
-                },
-            );
-            self.block([x, h + 0.14, z], [0.17, 0.047, 0.16], CREAM);
-        }
     }
 
     fn fountain(&mut self, snowy: bool) {

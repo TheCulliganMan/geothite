@@ -1528,6 +1528,7 @@ fn stall(
             city_lights::mark_window(stand.surface,lamp..stand.surface.positions.len(),start,false);
         }
     }
+    midway::food_pavilion(&mut stand, address, width, snowy);
     midway::append(&mut stand, address, width);
     let range = start..mesh.solid.positions.len();
     mesh.solid.cutaway_ranges.push(range.clone());
