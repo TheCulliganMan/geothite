@@ -228,8 +228,8 @@ fn ridge_point(layer: usize, x: f32, t: f32, env: Env) -> Vec3 {
     let d = center + (t - 0.50) * depth;
     // Round limestone-capped driftless bluffs, and the quieter northern
     // uplands. Broad asymmetrical shelves are interrupted by wooded ravines.
-    let h = 1.68
-        + l * 0.94
+    let h = 1.56
+        + l * 0.78
         + 0.60 * (x * 0.153 + l * 1.5).sin()
         + 0.30 * (x * 0.337 - l * 0.7).cos()
         + 0.12 * (x * 0.71 + l).sin();
@@ -279,50 +279,90 @@ fn ridge_copse(
     shade: Vec3,
     pine: bool,
 ) {
-    // Compact uneven crown masses are distant trees, not full expensive
-    // individual foreground models. Two lofted rings keep a real parallax
-    // silhouette from any battle angle, with no transparent sprite/cards.
+    // Small narrow trunks support distinct vertical woodland silhouettes.
+    // Layered, irregular crown skirts and tapered leaders read as real
+    // conifers/hardwoods at distance rather than rocks along a ridgeline.
     const S: usize = 7;
+    let trunk_top = root + Vec3::Y * h * 0.35;
+    let trunk_color = tint(shade, 0.64);
+    for side in [RIGHT, BACK] {
+        triangle(
+            mesh,
+            root - side * r * 0.08,
+            root + side * r * 0.08,
+            trunk_top,
+            trunk_color,
+        );
+        triangle(
+            mesh,
+            root + side * r * 0.08,
+            root - side * r * 0.08,
+            trunk_top,
+            trunk_color,
+        );
+    }
     let base = mesh.positions.len() as u32;
-    for row in 0..2 {
-        let a = row as f32;
+    for row in 0..3 {
         for j in 0..S {
-            let theta = j as f32 * std::f32::consts::TAU / S as f32 + phase;
+            let theta = j as f32 * std::f32::consts::TAU / S as f32 + phase + row as f32 * 0.23;
             let (s, c) = theta.sin_cos();
+            let course = if pine {
+                [0.72, 0.92, 0.38][row]
+            } else {
+                [0.64, 0.98, 0.64][row]
+            };
             let radius = r
-                * (1. + 0.17 * (theta * 3. + phase).sin())
-                * if row == 0 {
-                    0.84
-                } else if pine {
-                    0.52
-                } else {
-                    0.94
-                };
-            let rise = h * (0.19 + a * 0.46 + 0.05 * (theta * 2. + phase).sin());
+                * course
+                * (1. + 0.20 * (theta * 3. + phase).sin() + 0.08 * (theta * 5. - phase).cos());
+            let height = if pine {
+                [0.26, 0.45, 0.76][row]
+            } else {
+                [0.34, 0.55, 0.82][row]
+            };
+            let rise = h * (height + 0.075 * (theta * 2. + phase).sin());
             let point = root + RIGHT * (c * radius) + BACK * (s * radius * 0.86) + Vec3::Y * rise;
-            let normal =
-                (RIGHT * c + BACK * s + Vec3::Y * (if row == 0 { 0.12 } else { 0.61 })).normalize();
+            let up = if row == 0 {
+                -0.12
+            } else if row == 1 {
+                0.18
+            } else {
+                0.66
+            };
+            let normal = (RIGHT * c + BACK * s + Vec3::Y * up).normalize();
             mesh_vertex(
                 mesh,
                 point,
                 normal,
-                tint(shade, 0.81 + a * 0.23 + 0.07 * (theta + phase).cos()),
+                tint(
+                    shade,
+                    0.79 + 0.13 * row as f32 + 0.08 * (theta + phase).cos(),
+                ),
             );
         }
     }
-    let tip = base + 2 * S as u32;
+    let tip = base + 3 * S as u32;
     mesh_vertex(
         mesh,
         root + RIGHT * (r * 0.11 * phase.sin()) + Vec3::Y * h,
         Vec3::Y,
-        tint(shade, 1.08),
+        tint(shade, 1.13),
+    );
+    let bottom = tip + 1;
+    mesh_vertex(
+        mesh,
+        root + Vec3::Y * h * 0.27,
+        Vec3::Y * (-1.),
+        tint(shade, 0.64),
     );
     for j in 0..S {
         let a = base + j as u32;
         let b = base + ((j + 1) % S) as u32;
         let c = a + S as u32;
         let d = b + S as u32;
-        mesh.indices.extend([a, b, d, a, d, c, c, d, tip]);
+        let e = c + S as u32;
+        let f = d + S as u32;
+        mesh.indices
+            .extend([bottom, b, a, a, b, d, a, d, c, c, d, f, c, f, e, e, f, tip]);
     }
 }
 fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
@@ -356,33 +396,53 @@ fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
                 }
             }
         }
-        // Forest occupies uneven summit stands instead of repeating exact
-        // tree icons. Small gaps expose the near bluff's pale stone shelf.
-        for i in 0..78 {
-            let id = i + layer as u32 * 280 + 1901;
-            let x = (i as f32 - 38.5) * 0.85 + (seed(id + 19) - 0.5) * 0.53;
-            if layer == 0 && (x * 0.43).sin() > 0.86 && seed(id + 47) < 0.38 {
-                continue;
+        // Irregular interlocking groves continue down the shoulder. Upper
+        // and lower trees overlap in projection; selective open areas show
+        // real pale bluff stone rather than evenly spaced pebbles.
+        for row in 0..2 {
+            let count = if row == 0 { 94 } else { 48 };
+            for i in 0..count {
+                let id = i + row * 203 + layer as u32 * 480 + 1901;
+                let step = if row == 0 { 0.70 } else { 1.31 };
+                let x =
+                    (i as f32 - (count as f32 - 1.) * 0.5) * step + (seed(id + 19) - 0.5) * 1.02;
+                let stand = (x * 0.41 + 0.9 * row as f32).sin() * 0.68 + (x * 0.13).cos() * 0.32;
+                if (row == 1 && stand < -0.28)
+                    || (layer == 0 && stand > 0.87 && seed(id + 47) < 0.28)
+                {
+                    continue;
+                }
+                let t = if row == 0 {
+                    0.47 + (x * 0.27 + 0.7).sin() * 0.11 + (seed(id + 57) - 0.5) * 0.34
+                } else {
+                    0.33 + (x * 0.33 - 0.6).cos() * 0.08 + (seed(id + 57) - 0.5) * 0.24
+                }
+                .clamp(0.21, 0.69);
+                let root = ridge_point(layer, x, t, env) - Vec3::Y * 0.024;
+                let pine = env == Env::Ice || seed(id + 101) > 0.60;
+                let r = 0.36 + seed(id + 83) * 0.31;
+                let h = if pine {
+                    0.72 + seed(id + 37) * 0.47
+                } else {
+                    0.59 + seed(id + 37) * 0.38
+                };
+                let woodland = match (layer, env) {
+                    (0, Env::Ice) => Vec3::new(0.12, 0.24, 0.25),
+                    (_, Env::Ice) => Vec3::new(0.24, 0.37, 0.39),
+                    (0, _) => Vec3::new(0.06, 0.17, 0.085),
+                    _ => Vec3::new(0.18, 0.29, 0.24),
+                };
+                let color = woodland.lerp(ridge_paint(layer, x, t, env), seed(id + 81) * 0.34);
+                ridge_copse(
+                    mesh,
+                    root,
+                    r * if pine { 0.73 } else { 1. },
+                    h,
+                    seed(id + 71) * 6.28,
+                    color,
+                    pine,
+                );
             }
-            let t = 0.47 + (seed(id + 57) - 0.5) * 0.21;
-            let root = ridge_point(layer, x, t, env) - Vec3::Y * 0.024;
-            let pine = env == Env::Ice || seed(id + 101) > 0.64;
-            let r = 0.37 + seed(id + 83) * 0.35;
-            let h = if pine {
-                0.46 + seed(id + 37) * 0.42
-            } else {
-                0.31 + seed(id + 37) * 0.42
-            };
-            let color = ridge_paint(layer, x, t, env) * (0.77 + seed(id + 81) * 0.15);
-            ridge_copse(
-                mesh,
-                root,
-                r * if pine { 0.70 } else { 1. },
-                h,
-                seed(id + 71) * 6.28,
-                color,
-                pine,
-            );
         }
     }
 }
@@ -645,8 +705,8 @@ mod tests {
         for env in [Env::Meadow, Env::Forest, Env::Ice] {
             let mut m = SurfaceMeshData::default();
             ridges(&mut m, env);
-            assert!(m.positions.len() > 4000 && m.positions.len() < 5200);
-            assert!(m.indices.len() / 3 < 8500);
+            assert!(m.positions.len() > 9000 && m.positions.len() < 14000);
+            assert!(m.indices.len() / 3 < 18500);
             assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
             assert!(
                 m.positions
