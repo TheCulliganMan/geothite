@@ -39,166 +39,16 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     true
 }
 
+// Cloud-authored original native wild-rice evolution sculptures.
 fn rice(m: &mut Model, name: &str) {
     let small = name == "riceling";
     let adult = name == "zizalith";
-    let r = if small { 21 } else { 28 };
-    let gold = m.pigment(LIGHT);
-    let reed = m.pigment(DARK);
-    // Crossing bands of plaited reed cradle the grain at the back.
-    m.surface(BODY, "woven-husk", [56, 24], |row, a| {
-        let t = row as f32 / 24.;
-        let (f, x) = a.sin_cos();
-        let crossed = (8. * a + 11. * t).sin() * (8. * a - 11. * t).cos();
-        let span = (PI * t).sin().max(0.).sqrt() * (1. + 0.07 * crossed);
-        let p = Vec3::new(
-            (r + 6) as f32 * span * x,
-            7. + 38. * t,
-            -3. + span * r as f32 * f,
-        );
-        (p, reed.lerp(gold, 0.26 * (0.5 + 0.5 * crossed).powi(2)))
-    });
-    // A ribbed grain broadens into a hollow reed lodge. The last sections
-    // turn inward through the rim, with the doorway recessed into the hull.
-    m.surface(HEAD, "grain", [48, 30], |row, angle| {
-        let t = row as f32 / 30.;
-        let (up, across) = angle.sin_cos();
-        let (z, radius) = (PI * t).sin_cos();
-        let z = z.max(0.);
-        let flare = if small { 1. - 0.17 * up * z } else { 1. };
-        let seam = (12. * angle + t * 1.7).cos();
-        let width = r as f32 * z * flare * (1. + 0.014 * seam);
-        let point = Vec3::new(
-            width * across,
-            39. - 25. * up * z,
-            5. - (r - 3) as f32 * radius,
-        );
-        (
-            point,
-            gold.lerp(reed, 0.12 * (0.5 + 0.5 * seam).powi(4) * z),
-        )
-    });
-    let y = if adult { 50 } else { 42 };
-    let z = if adult { 25 } else { r - 1 };
-    let (lid, _) = m.eye_joints(HEAD, y, 5);
-    m.pair(lid, WHITE, [11, y, z - 2], [7, 6, 5]);
-    m.eyes(HEAD, [0, y, z + 1], 10, 5);
-    if adult {
-        let ink = m.pigment(INK);
-        let rim = [
-            (17., 0.),
-            (23., 16.),
-            (29., 16.),
-            (34., 14.),
-            (35., 12.),
-            (34., 10.),
-            (31., 9.),
-            (29., 0.),
-        ];
-        m.surface(HEAD, "doorway", [32, 7], |row, angle| {
-            let (z, width) = rim[row as usize];
-            let (up, across) = angle.sin_cos();
-            let shade = match row {
-                0..=2 => reed,
-                3..=4 => gold,
-                _ => ink,
-            };
-            (Vec3::new(width * across, 30. - width * up, z), shade)
-        });
-    } else {
-        botany::mouth(m, [35, r + 1], [if small { 4. } else { 7. }, 2.3]);
-    }
-    for (s, arm, _, _, foot) in SIDES {
-        if small {
-            botany::blade(m, arm, DARK, [s * 8, 32, 0], [s * 43, 11, 6], [8, 7, 4]);
-        } else {
-            botany::blade(m, arm, DARK, [0, 19, 0], [s * (r + 20), 48, 5], [12, 9, -2]);
-        }
-        botany::branch(m, foot, DARK, [s * 8, 41, -2], [s * 15, 9, 3], [8, 7, -2]);
-        m.ball(foot, DARK, [s * 15, 9, 3], [11, 9, 12]);
-        if !small {
-            m.tilt(HEAD, LIGHT, [30 * s, 41, -6], [15, 19, 18], [0, 0, s * 23]);
-            for i in [-1, 1] {
-                botany::blade(
-                    m,
-                    foot,
-                    DARK,
-                    [12 * s, 18, i * 4],
-                    [s * 52, 7, i * 31],
-                    [10, 13, i * 5],
-                );
-            }
-            botany::blade(
-                m,
-                HEAD,
-                DARK,
-                [0, y + 5, 18],
-                [32 * s, y + 17, 7],
-                [8, 7, 2],
-            );
-        }
-    }
-    let count = if adult {
-        5
-    } else if small {
-        1
-    } else {
-        2
-    };
-    // The single seed head grows on the right, unlike the paired
-    // stalks which spread to both sides of the grain.
+    m.eye_joints(HEAD, if adult { 50 } else { 42 }, 5);
     m.hinge(CREST, [if small { 5 } else { -5 }, 48, -8]);
     if !small {
         m.hinge(RIGHT_CREST, [5, 48, -8]);
     }
-    for i in 0..count {
-        let side = if i * 2 < count - 1 { -1. } else { 1. };
-        let spread = (2 * i - count + 1) as f32;
-        let x = if small {
-            25.
-        } else {
-            spread * 10. + side * 10.
-        };
-        let y = 92. - spread * spread * 0.85 + side * 3.;
-        // Each plume bends as a unit. Its hanging kernels grow from
-        // the curved end, on the same hinge as their supporting stalk.
-        let stem = if side < 0. || small {
-            CREST
-        } else {
-            RIGHT_CREST
-        };
-        m.surface(stem, "panicle", [12, 20], |row, angle| {
-            let t = row as f32 / 20.;
-            let bend = PI * 0.68 * t;
-            let (front, across) = angle.sin_cos();
-            let width = (3.6 - t) * (7. * (PI * t).sin()).clamp(0., 1.);
-            let point = Vec3::new(
-                x * (0.21 + 0.52 * (1. - bend.cos())) + width * across * bend.cos(),
-                48. + (y - 48.) * bend.sin() - width * across * side * bend.sin(),
-                -8. + 3. * t + front * width,
-            );
-            (point, reed)
-        });
-        for j in 0..2 {
-            let reach = if j == 0 { 1. } else { 0.63 };
-            // A folded hull runs the length of the hanging kernel.
-            let white = m.pigment(WHITE);
-            m.surface(stem, "kernel", [16, 12], |row, a| {
-                let t = row as f32 / 12.;
-                let (f, u) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).powf(0.68);
-                let point = Vec3::new(
-                    x * reach + side * 4. * (1. - 2. * t) + 5. * u * span,
-                    y - 22. - 3. * j as f32 + 24. * t,
-                    -4. + span * (4.4 * f + 1.2 * u.abs()),
-                );
-                (
-                    point,
-                    gold.lerp(white, 0.33 * span * (1. - 4. * u.abs()).max(0.)),
-                )
-            });
-        }
-    }
+    super::starter_sculpts::append(m, name);
 }
 
 fn pine(m: &mut Model, name: &str) {

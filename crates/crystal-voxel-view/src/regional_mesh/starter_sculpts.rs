@@ -178,6 +178,15 @@ static QUILL_BRACE: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static RICE: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/rice-family.json"
+    ))
+    .expect("checked original cloud-authored native rice family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -207,6 +216,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*MILKWEED
     } else if matches!(species, "nibbin" | "cacheek" | "furrowbank") {
         &*SEED_CHEEKS
+    } else if matches!(species, "riceling" | "reedraft" | "zizalith") {
+        &*RICE
     } else if matches!(species, "dewdant" | "barricant") {
         &*ANTS
     } else if matches!(species, "midgebit" | "skeeterex") {
@@ -456,6 +467,9 @@ mod tests {
             ("pyropine", 19),
             ("scutlet", 22),
             ("barbelisk", 28),
+            ("riceling", 20),
+            ("reedraft", 31),
+            ("zizalith", 40),
             ("dewdant", 36),
             ("barricant", 46),
             ("midgebit", 31),
