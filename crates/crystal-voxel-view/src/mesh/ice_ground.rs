@@ -41,17 +41,111 @@ fn color(p: Vec3, ice: bool, g: &GridGeometry, origin: [i32; 2]) -> [f32; 4] {
 /// Outdoor lake plates span thousands of native subtiles. A single quad per
 /// cell and world-registered fragment detail preserve continuity and the exact
 /// walking surface; the cave's 36-quad fracture mesh would be prohibitively large.
-pub(super) fn append_lake(out:&mut SurfaceMeshData,points:[[f32;3];4],g:&GridGeometry,origin:[i32;2]) {
-    let p=points.map(Vec3::from_array);
-    let color = |p:Vec3| {
-        let x=(p.x-g.origin_x)/g.tile_width+origin[0] as f32;
-        let z=(p.z-g.origin_z)/g.tile_height+origin[1] as f32;
-        let broad=new_bark::meadow_noise(x*0.13+11.,z*0.17-19.);
-        let streak=(x*0.18-z*0.41+broad*4.).sin()*0.07;
-        Vec3::new(0.37,0.57,0.70).lerp(Vec3::new(0.74,0.87,0.94),(0.64+broad*0.54+streak).clamp(0.,1.)).extend(1.).to_array()
-    };
-    append_quad_colors(out,points,[0.,1.,0.],p.map(|p|{let mut uv=ice_uv(p,g,origin);uv[1]+=300000.;uv}),p.map(color));
+fn lake_pigment(p: Vec3, g: &GridGeometry, origin: [i32; 2]) -> [f32; 4] {
+    let x = (p.x - g.origin_x) / g.tile_width + origin[0] as f32;
+    let z = (p.z - g.origin_z) / g.tile_height + origin[1] as f32;
+    let broad = new_bark::meadow_noise(x * 0.13 + 11., z * 0.17 - 19.);
+    let streak = (x * 0.18 - z * 0.41 + broad * 4.).sin() * 0.09;
+    // Clear mineral ice transmits blue-green below its snow-dusted surface.
+    // Keep the value visibly below the snowy road even at midnight.
+    Vec3::new(0.12, 0.32, 0.45)
+        .lerp(
+            Vec3::new(0.35, 0.59, 0.69),
+            (0.49 + broad * 0.51 + streak).clamp(0., 1.),
+        )
+        .extend(1.)
+        .to_array()
 }
+pub(super) fn append_lake(
+    out: &mut SurfaceMeshData,
+    points: [[f32; 3]; 4],
+    g: &GridGeometry,
+    origin: [i32; 2],
+) {
+    let p = points.map(Vec3::from_array);
+    append_quad_colors(
+        out,
+        points,
+        [0., 1., 0.],
+        p.map(|p| {
+            let mut uv = ice_uv(p, g, origin);
+            uv[1] += 300000.;
+            uv
+        }),
+        p.map(|p| lake_pigment(p, g, origin)),
+    );
+}
+
+/// A native fishing square is exactly 2x2 source subtiles. Each quarter
+/// models its own part of the bored circular opening and joins the other
+/// quarters without needing all four visible at the camera edge. Every
+/// vertex stays within that native marker; navigation remains unchanged.
+pub(super) fn append_lake_hole(
+    out: &mut SurfaceMeshData,
+    points: [[f32; 3]; 4],
+    g: &GridGeometry,
+    origin: [i32; 2],
+    quadrant: [u8; 2],
+) {
+    let x = points.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
+    let z = points.iter().map(|p| p[2]).fold(f32::INFINITY, f32::min);
+    let sx = if quadrant[0] == 0 { -1. } else { 1. };
+    let sz = if quadrant[1] == 0 { -1. } else { 1. };
+    let center = Vec3::new(
+        x + if sx < 0. { g.tile_width } else { 0. },
+        points[0][1],
+        z + if sz < 0. { g.tile_height } else { 0. },
+    );
+    let unit = g.tile_width.min(g.tile_height);
+    let ray = |i: usize| {
+        let a = i as f32 * std::f32::consts::FRAC_PI_2 / 6.;
+        Vec2::new(a.cos().max(0.) * sx, a.sin().max(0.) * sz)
+    };
+    let at = |d: Vec2, r: f32, y: f32| {
+        center + Vec3::new(d.x * g.tile_width * r, y * unit, d.y * g.tile_height * r)
+    };
+    let flat = |p: [Vec3; 4]| {
+        let mut v = p;
+        if (v[1] - v[0]).cross(v[2] - v[0]).y < 0. {
+            v.reverse();
+        }
+        v.map(Vec3::to_array)
+    };
+    for i in 0..6 {
+        let a = ray(i);
+        let b = ray(i + 1);
+        let outer = [
+            at(a, 1. / a.abs().max_element(), 0.),
+            at(b, 1. / b.abs().max_element(), 0.),
+        ];
+        // Actual sheet remains continuous outside snow chips.
+        let rim = [at(a, 0.64, 0.), at(b, 0.64, 0.)];
+        append_lake(out, flat([outer[0], outer[1], rim[1], rim[0]]), g, origin);
+        let crest = [at(a, 0.53, 0.078), at(b, 0.53, 0.078)];
+        let inner = [at(a, 0.43, 0.018), at(b, 0.43, 0.018)];
+        for (p, color) in [
+            ([rim[0], rim[1], crest[1], crest[0]], [0.47, 0.70, 0.75, 1.]),
+            (
+                [crest[0], crest[1], inner[1], inner[0]],
+                [0.12, 0.31, 0.41, 1.],
+            ),
+            // The dark liquid is recessed relative to the cut ice's lip,
+            // but never changes the native actor support or global waterline.
+            (
+                [
+                    inner[0],
+                    inner[1],
+                    center + Vec3::Y * unit * 0.018,
+                    center + Vec3::Y * unit * 0.018,
+                ],
+                [0.018, 0.085, 0.115, 1.],
+            ),
+        ] {
+            append_quad_colors(out, flat(p), [0., 1., 0.], [[0.; 2]; 4], [color; 4]);
+        }
+    }
+}
+
 pub(super) fn append(
     out: &mut SurfaceMeshData,
     points: [[f32; 3]; 4],
@@ -407,5 +501,47 @@ mod tests {
                 "fractures face the camera above the floor"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod lake_tests {
+    use super::*;
+    #[test]
+    fn native_fishing_quarters_fit_the_two_by_two_marker_and_share_corner() {
+        let g = GridGeometry {
+            width: 2,
+            height: 2,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = SurfaceMeshData::default();
+        for z in 0..2 {
+            for x in 0..2 {
+                let (w, e, n, s) = g.bounds(x, z);
+                append_lake_hole(
+                    &mut mesh,
+                    [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
+                    &g,
+                    [0, 0],
+                    [x as u8, z as u8],
+                );
+            }
+        }
+        assert!(mesh.positions.iter().all(|p| p[0] >= -0.001
+            && p[0] <= 16.001
+            && p[2] >= -0.001
+            && p[2] <= 16.001
+            && p[1] >= 0.
+            && p[1] < 0.65));
+        assert!(
+            mesh.positions
+                .iter()
+                .any(|p| (p[0] - 8.).abs() < 0.001 && (p[2] - 8.).abs() < 0.001 && p[1] > 0.)
+        );
+        assert!(mesh.colors.iter().any(|c| c[0] < 0.02 && c[2] > 0.10));
+        assert!(mesh.colors.iter().any(|c| c[0] > 0.45 && c[2] > 0.70));
     }
 }

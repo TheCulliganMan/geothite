@@ -1423,17 +1423,24 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             var pigment = surface.material.base_color.rgb
                 * mix(1.0, clamp(plate_luma, 0.45, 1.65), 0.16);
             if lake_ice {
-                // Long, interrupted pressure lines under the frost, continuous
-                // across source cells and resolved without tessellating a lake.
-                let bend = mineral_field(vec3<f32>(rock.x * 0.013, 5.2, rock.z * 0.013));
-                let split = abs(sin(rock.x*0.021 + rock.z*0.037 + bend*3.4));
-                let footprint = min(0.2,max(length(rock_dx.xz),length(rock_dy.xz))*0.036);
-                let fissure = (1.0-smoothstep(0.012,0.035+footprint,split))
-                    * smoothstep(0.39,0.68,mineral_field(vec3<f32>(rock.x*0.031,15.0,rock.z*0.031)));
-                pigment = mix(pigment,vec3<f32>(0.22,0.43,0.57),fissure*0.32);
+                // Two intersecting meandering pressure seams. Distinct pale
+                // fracture cores and a darker edge survive moonlit scenes;
+                // larger frost clouds are not an all-over flat white coating.
+                let bend = mineral_field(vec3<f32>(rock.x * 0.009, 5.2, rock.z * 0.009));
+                let warp = mineral_field(vec3<f32>(rock.x * 0.014, 19.1, rock.z * 0.012));
+                let q1 = abs(sin(rock.x * 0.018 + rock.z * 0.024 + bend * 2.4));
+                let q2 = abs(sin(rock.x * 0.027 - rock.z * 0.015 + warp * 2.1));
+                let pix = min(0.10,max(length(rock_dx.xz),length(rock_dy.xz))*0.025);
+                let gate = smoothstep(0.24,0.48,mineral_field(vec3<f32>(rock.x*0.013,15.0,rock.z*0.013)));
+                let split = min(q1,select(1.0,q2,gate>0.5));
+                let edge = 1.0-smoothstep(0.075,0.15+pix,split);
+                let core = 1.0-smoothstep(0.024,0.072+pix,split);
+                pigment = mix(pigment,vec3<f32>(0.095,0.23,0.31),edge*0.52);
+                pigment = mix(pigment,vec3<f32>(0.56,0.79,0.85),core*0.86);
+
             }
             surface.material.base_color = vec4<f32>(mix(pigment,
-                vec3<f32>(0.60, 0.82, 0.81), frost), surface.material.base_color.a);
+                vec3<f32>(0.60, 0.82, 0.81), frost * select(1.0,0.48,lake_ice)), surface.material.base_color.a);
         }
     }
     if terrain.water_enabled.x > 0.5 && !room_paint && !room_prop
