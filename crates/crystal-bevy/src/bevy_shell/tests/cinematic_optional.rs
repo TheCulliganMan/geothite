@@ -1,10 +1,10 @@
 //! Native controller entrances and optional scene permission boundaries.
 use super::interior_life::{fixture, walk};
-use super::northstar_ice_lair::event;
+use super::northstar_ice_lair::{choice, event};
 use super::winona::{at, finish, finish_dialogue, press, travel};
 use anyhow::Result;
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
-use crystal_core::input::GameButton::{A, B, Down, Left, Right, Up};
+use crystal_core::input::GameButton::{Down, Left, Right, Up};
 use crystal_runtime::CrystalRuntime;
 use std::path::PathBuf;
 
@@ -109,7 +109,7 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
         "Fair offer must reach an actual choice"
     );
     c = super::minneapolis::capture(c, "NORTHSTAR_CINEMATIC_QA_DIR", "n2-optional-fair-offer")?;
-    press(&mut c, B);
+    choice(&mut c, false);
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_WELCOME"));
     assert!(!event(&c, "EVENT_MN_N2_FAIR_CHASE"));
@@ -122,7 +122,7 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     let mut c = fixture(&root, &runtime, map, (92, 67));
     press(&mut c, Down);
     finish_dialogue(&mut c, true);
-    press(&mut c, A);
+    choice(&mut c, true);
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_CHASE"));
     assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
