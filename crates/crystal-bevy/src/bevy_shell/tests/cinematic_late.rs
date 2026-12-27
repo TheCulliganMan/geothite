@@ -261,3 +261,37 @@ fn cinematic_late_retired_depot_does_not_replay_or_move_passenger() -> Result<()
     assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
     Ok(())
 }
+
+/// Native Route 13 seam, not a teleport into a cinematic. Eino steps into
+/// sight, indicates the town to the south, and returns to his trail post.
+#[test]
+#[ignore = "requires external native Minnesota pack"]
+fn cinematic_late_ely_north_arrival_eino_points_south() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let receipt = "EVENT_MN_N2_ELY_ARRIVAL_SEEN";
+    let mut c = interior_life::fixture(&root, &r, "MnR13C00R02", (34, 127));
+    for i in 0..8 {
+        c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
+    }
+    let state = c.shell.shell.session_mut().state_mut();
+    for e in ["EVENT_MN_SURVEY_RESTORED", "EVENT_MN_GYM_8_DEFEATED"] {
+        state.flags.set_event_flag(e, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    travel(&mut c, Down, "MnEly", (24, 0));
+    page(&mut c, "MnN2LateEinoArrivalText");
+    assert_witness(&c, "MN_ELY_EINO", (23, 2))?;
+    assert!(!event(&c, receipt));
+    c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "ely-north-eino")?;
+    super::winona::cinematic_read(&mut c, "MnN2LateEinoArrivalText", &["SOUTH", "town square", "LEAGUE", "CASEY"]);
+    assert!(event(&c, receipt));
+    assert_witness(&c, "MN_ELY_EINO", (21, 5))?;
+    let mut c = super::winona::continued(c, &root, &r, "ely-eino-north-return");
+    assert!(event(&c, receipt));
+    assert_witness(&c, "MN_ELY_EINO", (21, 5))?;
+    travel(&mut c, Down, "MnEly", (24, 1));
+    walk(&mut c, &r, (25, 14));
+    travel(&mut c, Up, "MnLeagueLobby", (11, 17));
+    assert!(!event(&c, "EVENT_MN_LEAGUE_RUN_ACTIVE"));
+    Ok(())
+}
