@@ -110,6 +110,7 @@ pub(super) fn try_road_with(
     );
     let original_blocked = grid.blocked.clone();
     let mut blocked_attempts = 0;
+    let mut refused = std::collections::HashSet::new();
     for _ in 0..2048 {
         let old = position(c);
         if old == target {
@@ -136,7 +137,7 @@ pub(super) fn try_road_with(
             grid.blocked
                 .insert((map_origin.0 + tile.x, map_origin.1 + tile.y));
         }
-        let Some(path) = grid.try_path(old, target) else {
+        let Some(path) = grid.try_path_excluding(old, target, &refused) else {
             blocked_attempts += 1;
             assert!(
                 blocked_attempts < 32,
@@ -208,6 +209,11 @@ pub(super) fn try_road_with(
         if position(c) == old {
             blocked_attempts += 1;
             if blocked_attempts < 32 {
+                if refused.insert((old, button)) {
+                    println!(
+                        "Observed refused native road edge {old:?} {button:?}; replanning around it"
+                    );
+                }
                 c.wait_frames(24).expect("wait for a road actor");
                 continue;
             }

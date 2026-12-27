@@ -41,6 +41,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 assert!(event(&c, "EVENT_MN_GYM_5_TRAINER_1_DEFEATED"));
             }
         }
+        name if name.starts_with("MnR05") => {}
         CLINIC => location(&mut c, CLINIC, city_port(&r, CITY, CLINIC).1),
         _ => panic!("expected an actual four-badge return or earned R05 checkpoint"),
     }
@@ -149,38 +150,139 @@ pub(super) fn return_to_city(c: &mut VisibleShellController, r: &CrystalRuntime)
     }
 }
 
+fn approach_route_trainer(
+    c: &mut VisibleShellController,
+    r: &CrystalRuntime,
+    id: &str,
+    flag: &str,
+) {
+    use super::super::authored_route_fixture::{RouteGrid, RouteSpec, origin, position};
+    let (map, actor) = r
+        .data()
+        .maps
+        .iter()
+        .filter(|(name, _)| name.starts_with("MnR05C00R"))
+        .find_map(|(name, m)| m.objects.iter().find(|o| o.script == id).map(|o| (name, o)))
+        .expect("actual installed Route 5 trainer");
+    let (ox, oy) = origin(map);
+    let authored = (ox + actor.x as i16, oy + actor.y as i16);
+    let mut target = authored;
+    for _ in 0..8 {
+        {
+            let w = c.shell.shell.session().overworld();
+            if &w.map.name == map {
+                let (index, actor) = w
+                    .objects
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o.script == id)
+                    .expect("actual loaded route trainer");
+                let live = w
+                    .object_runtime_tile_checked(index, actor)
+                    .expect("native trainer tile");
+                target = (ox + live.x, oy + live.y);
+                println!(
+                    "native Route 5 {id} authored={authored:?} live={target:?} eligible={} loaded={} flag={} hours=({}, {})",
+                    w.is_object_visible(actor),
+                    w.object_has_loaded_struct(index),
+                    actor.event_flag,
+                    actor.hram_x,
+                    actor.hram_y
+                );
+            }
+        }
+        let start = position(c);
+        let grid = RouteGrid::new_for_battles(
+            r,
+            RouteSpec {
+                prefix: "MnR05",
+                columns: 1,
+                rows: 3,
+                tileset: "mn_headwaters",
+                start,
+                doors: std::collections::BTreeMap::from([
+                    ((16, 77), "MnR05RockCut"),
+                    ((30, 27), "MnR05RockCut"),
+                ]),
+            },
+        );
+        let mut approaches = [
+            ((target.0 - 1, target.1), GameButton::Right),
+            ((target.0 + 1, target.1), GameButton::Left),
+            ((target.0, target.1 - 1), GameButton::Down),
+            ((target.0, target.1 + 1), GameButton::Up),
+        ]
+        .into_iter()
+        .filter_map(|(tile, facing)| {
+            grid.try_path(start, tile)
+                .map(|path| (path.len(), tile, facing))
+        })
+        .collect::<Vec<_>>();
+        approaches.sort_by_key(|entry| entry.0);
+        assert!(
+            !approaches.is_empty(),
+            "{id}: no native static approach to {target:?}"
+        );
+        for (_, tile, facing) in approaches {
+            if !try_road_with(c, r, 5, tile, flee) || event(c, flag) {
+                return;
+            }
+            // The exact target's native sight challenge may already own input.
+            if c.shell.pending_trainer_intro.as_ref().is_some_and(|t| t.source_script == id)
+            || c.shell.pending_trainer_sight.as_ref().is_some_and(|t| t.interaction.script == id)
+            || c.snapshot().expect("actual trainer sight").battle.as_ref().is_some_and(|b| matches!(&b.kind, crystal_runtime::RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == id))
+        {
+            let _ = try_battle(c, r, id, flag);
+            return;
+        }
+            let now = {
+                let w = c.shell.shell.session().overworld();
+                let (index, live) = w
+                    .objects
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o.script == id)
+                    .expect("trainer on actual loaded chunk");
+                let live_tile = w
+                    .object_runtime_tile_checked(index, live)
+                    .expect("actual native tile");
+                (ox + live_tile.x, oy + live_tile.y)
+            };
+            if now != target {
+                println!("{id} moved from {target:?} to {now:?}; replanning");
+                target = now;
+                break;
+            }
+            press(c, facing);
+            let actual = c
+                .shell
+                .shell
+                .current_overworld_interaction_checked()
+                .expect("native route trainer approach");
+            println!(
+                "native Route 5 {id} live={target:?} stand={tile:?} actual_position={:?} interaction={:?}",
+                position(c),
+                actual.as_ref().map(|event| event.script.as_str())
+            );
+            if actual.is_some_and(|event| event.script == id) {
+                press(c, GameButton::A);
+                let _ = try_battle(c, r, id, flag);
+                return;
+            }
+        }
+    }
+    if let Some(dir) = std::env::var_os("CRYSTAL_WINONA_SAVE_DIR") {
+        let _ = c.save(PathBuf::from(dir).join(format!("route-trainer-{id}-stalled.crystalsave")));
+    }
+    panic!("{id}: no actual native trainer interaction at any reachable adjacent tile");
+}
 fn road_trainers(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
-    for (tile, facing, id, flag) in [
-        (
-            (10, 85),
-            GameButton::Right,
-            "MN_R05_T01",
-            "EVENT_MN_R05_TRAINER_01",
-        ),
-        (
-            (31, 64),
-            GameButton::Down,
-            "MN_R05_T02",
-            "EVENT_MN_R05_TRAINER_02",
-        ),
-        (
-            (19, 34),
-            GameButton::Up,
-            "MN_R05_T03",
-            "EVENT_MN_R05_TRAINER_03",
-        ),
-        (
-            (28, 9),
-            GameButton::Right,
-            "MN_R05_T04",
-            "EVENT_MN_R05_TRAINER_04",
-        ),
-        (
-            (33, 30),
-            GameButton::Up,
-            "MN_R05_T05",
-            "EVENT_MN_R05_TRAINER_05",
-        ),
+    for (id, flag) in [
+        ("MN_R05_T01", "EVENT_MN_R05_TRAINER_01"),
+        ("MN_R05_T02", "EVENT_MN_R05_TRAINER_02"),
+        ("MN_R05_T03", "EVENT_MN_R05_TRAINER_03"),
+        ("MN_R05_T04", "EVENT_MN_R05_TRAINER_04"),
+        ("MN_R05_T05", "EVENT_MN_R05_TRAINER_05"),
     ] {
         for attempt in 0..4 {
             if event(c, flag) {
@@ -189,18 +291,13 @@ fn road_trainers(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Asse
             care(c, r);
             supplies(c, r);
             enter_road(c, r);
-            if try_road_with(c, r, 5, tile, flee) && !event(c, flag) {
-                press(c, facing);
-                press(c, GameButton::A);
-                let _ = try_battle(c, r, id, flag);
-            }
+            approach_route_trainer(c, r, id, flag);
             return_to_city(c, r);
             continue_in_place(c, root, r, &format!("campaign-{id}-{attempt}"));
         }
         assert!(event(c, flag), "actual route victory {id}");
     }
 }
-
 fn route_supply(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
     let flag = "EVENT_MN_R05_ITEM_01";
     if event(c, flag) {
@@ -321,6 +418,13 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     if c.snapshot().expect("earned departure").overworld.map_name == "MnMinneapolis" {
         indoor_walk(&mut c, &r, (40, 4));
         travel(&mut c, GameButton::Up, "MnR05C00R02", (22, 15));
+    }
+    if c.snapshot()
+        .expect("actual R05 departure")
+        .overworld
+        .map_name
+        .starts_with("MnR05")
+    {
         assert!(try_road_with(&mut c, &r, 5, (24, 0), flee));
         travel(&mut c, GameButton::Up, CITY, (24, 35));
         if r.data()
@@ -387,41 +491,50 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             "campaign-earned-st-cloud-worker-released",
         );
     }
-    // The unearned fifth badge still blocks the next road after four badges.
-    indoor_walk(&mut c, &r, (24, 4));
-    for _ in 0..8 {
-        if c.snapshot().expect("Wind gate").ui.text_window_open {
-            break;
-        }
-        press(&mut c, GameButton::Up);
-    }
-    if !c.snapshot().expect("Wind checkpoint").ui.text_window_open {
-        press(&mut c, GameButton::A);
-    }
-    if r.data()
-        .story_event_script_constants
-        .global
-        .contains_key("EVENT_MN_TAMARACK_INTRO")
+    // Earlier editions used the local street gate. Current editions allow ordinary exploration but the Lake challenge checks Wind.
+    if r.data().maps[CITY]
+        .events
+        .coord_events
+        .iter()
+        .any(|e| e.script_name.starts_with("MnSCWindCheck"))
     {
-        super::super::northstar_dialogue::acknowledge(
-            &mut c,
-            "MS05",
-            "MnSCWindCheckBadgesText",
-            "EVENT_MN_GYM_5_DEFEATED",
-        );
+        indoor_walk(&mut c, &r, (24, 4));
+        for _ in 0..8 {
+            if c.snapshot().expect("Wind gate").ui.text_window_open {
+                break;
+            }
+            press(&mut c, GameButton::Up);
+        }
+        if !c.snapshot().expect("Wind checkpoint").ui.text_window_open {
+            press(&mut c, GameButton::A);
+        }
+        if r.data()
+            .story_event_script_constants
+            .global
+            .contains_key("EVENT_MN_TAMARACK_INTRO")
+        {
+            super::super::northstar_dialogue::acknowledge(
+                &mut c,
+                "MS05",
+                "MnSCWindCheckBadgesText",
+                "EVENT_MN_GYM_5_DEFEATED",
+            );
+        } else {
+            assert!(
+                c.snapshot()
+                    .expect("specific missing leader")
+                    .ui
+                    .text
+                    .is_some_and(|text| text.label == "MnSCWindCheckBadgesText")
+            );
+            press(&mut c, GameButton::Up);
+            location(&mut c, CITY, (24, 3));
+        }
+        finish(&mut c);
+        location(&mut c, CITY, (24, 4));
     } else {
-        assert!(
-            c.snapshot()
-                .expect("specific missing leader")
-                .ui
-                .text
-                .is_some_and(|text| text.label == "MnSCWindCheckBadgesText")
-        );
-        press(&mut c, GameButton::Up);
-        location(&mut c, CITY, (24, 3));
+        assert!(!event(&c, "EVENT_MN_GYM_5_DEFEATED"));
     }
-    finish(&mut c);
-    location(&mut c, CITY, (24, 4));
     later_story(&c);
     care(&mut c, &r);
     road_trainers(&mut c, &r, &root);

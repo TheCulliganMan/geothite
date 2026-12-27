@@ -258,6 +258,15 @@ impl RouteGrid {
     }
 
     pub fn try_path(&self, from: Point, to: Point) -> Option<Vec<GameButton>> {
+        self.try_path_excluding(from, to, &std::collections::HashSet::new())
+    }
+    /// A controller-observed refused directional edge must not condemn the tile from all other sides.
+    pub fn try_path_excluding(
+        &self,
+        from: Point,
+        to: Point,
+        refused: &std::collections::HashSet<(Point, GameButton)>,
+    ) -> Option<Vec<GameButton>> {
         let mut parents = BTreeMap::from([(from, (from, GameButton::A))]);
         let mut queue = VecDeque::from([from]);
         while let Some(p) = queue.pop_front() {
@@ -268,6 +277,7 @@ impl RouteGrid {
                 if !self.floor.contains(&q)
                     || self.blocked.contains(&q)
                     || self.hazards.contains(&q)
+                    || refused.contains(&(p, button))
                     || parents.contains_key(&q)
                 {
                     continue;
@@ -522,7 +532,10 @@ pub(super) fn indoor_walk(
     to: Point,
 ) {
     let before = controller.snapshot().expect("indoor location");
-    if matches!(before.overworld.map_name.as_str(), "MnMinneapolis" | "MnWinona") {
+    if matches!(
+        before.overworld.map_name.as_str(),
+        "MnMinneapolis" | "MnWinona"
+    ) {
         walk_live_city(controller, runtime, to);
         return;
     }
@@ -624,10 +637,7 @@ fn walk_live_city(c: &mut VisibleShellController, r: &CrystalRuntime, to: Point)
     for _ in 0..128 {
         let snapshot = c.snapshot().expect("live city route");
         let start = snapshot.overworld;
-        assert_eq!(
-            start.map_name, city,
-            "city path entered a building"
-        );
+        assert_eq!(start.map_name, city, "city path entered a building");
         if let Some(battle) = snapshot.battle {
             let crystal_runtime::RuntimeBattleKind::Trainer { trainer_id, .. } = battle.kind else {
                 panic!("unexpected wild battle in city");
