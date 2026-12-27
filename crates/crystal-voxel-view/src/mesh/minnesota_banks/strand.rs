@@ -5,7 +5,7 @@
 use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
-use super::{leaf, margins};
+use super::margins;
 use crate::mesh::new_bark::{GroundMaterial, ground_material, ledge_finish, meadow_noise};
 use crate::mesh::{Direction, GridGeometry, SurfaceMeshData, TerrainMeshData, kanto_shore};
 use crate::minnesota::{self, habitat::Habitat};
@@ -78,24 +78,20 @@ impl Edge {
         margins::cap(mesh, top, paint(crown));
     }
 
-    fn sedge(&self, mesh: &mut SurfaceMeshData, x: f32, seed: f32) {
+    fn sedge(&self, mesh: &mut SurfaceMeshData, x: f32, seed: f32, snow: bool) {
         let root = self.point(x, -0.81, self.lip + self.rise * 0.81 - 0.09);
-        #[expect(clippy::approx_constant, reason = "linear RGBA leaf pigment")]
-        const LEAF_TIP: [f32; 4] = [0.318, 0.515, 0.082, 1.];
-        for i in 0..7 {
-            let t = i as f32 / 6. - 0.5;
-            let h = (seed + 0.618 * i as f32).fract();
-            let spread = self.along * t + self.out * (h - 0.34);
-            let tip = root + spread * 0.60 + self.up * (0.31 + h * 0.31);
-            leaf(
-                mesh,
-                root + spread * 0.055,
-                tip,
-                (self.along - self.out * t) * 0.084,
-                [0.026, 0.102, 0.031, 1.],
-                LEAF_TIP,
-            );
-        }
+        // Preserve the authored steep-bank root and its original envelope.
+        // The Blender sedge has tapered solid blades and individual seed
+        // heads. In snow only the dormant straw silhouette survives.
+        let radius = self.along.length().min(self.out.length()) * (0.42 + seed * 0.09);
+        let height = self.up.length() * (0.78 + seed * 0.11);
+        crate::understory::append_native_sedge(
+            mesh,
+            root,
+            Vec3::new(radius, height, radius),
+            seed * std::f32::consts::TAU,
+            snow,
+        );
     }
 }
 
@@ -183,8 +179,8 @@ fn dress(
     for (p, uv) in mesh.positions[first..].iter().zip(&mut mesh.uvs[first..]) {
         *uv = ledge_finish::cliff_material_uv(*p, grid, origin.to_array());
     }
-    if steep && !snow && (reach > 0.49 || v < 0.32) {
-        edge.sedge(mesh, (hue - 0.5) * 0.35, v);
+    if steep && (reach > 0.49 || v < 0.32) {
+        edge.sedge(mesh, (hue - 0.5) * 0.35, v, snow);
     }
 }
 
@@ -303,7 +299,15 @@ pub(in crate::mesh) fn finish(
                 rise,
                 span,
             };
-            dress(&mut mesh.solid, &edge, map, cell, grid, origin, frame.snow_ground);
+            dress(
+                &mut mesh.solid,
+                &edge,
+                map,
+                cell,
+                grid,
+                origin,
+                frame.snow_ground,
+            );
         }
     }
 }

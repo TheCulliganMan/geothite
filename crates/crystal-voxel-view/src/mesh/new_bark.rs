@@ -1499,6 +1499,7 @@ impl GroveRecipe {
                 self.base_height,
                 self.tile_height,
                 self.coordinates,
+                self.family,
             );
             mesh.solid
                 .cutaway_ranges
