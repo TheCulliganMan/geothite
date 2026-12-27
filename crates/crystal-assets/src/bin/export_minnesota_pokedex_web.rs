@@ -493,7 +493,7 @@ fn main() -> Result<()> {
             if let Some(learnset) = pack.data().learnsets.get(&runtime_name) {
                 let mut rows: Vec<_> = learnset.iter().map(|row| {
                     let move_id = crystal_assets::lakecountry_lessons::lesson_at(&runtime_name, row.0, &row.1);
-                    crystal_assets::LearnsetEntry(row.0, crystal_assets::GameDataSet::northstar_species_lesson(&runtime_name, row.0, move_id).to_owned())
+                    crystal_core::systems::learnsets::LearnsetEntry(row.0, crystal_assets::GameDataSet::northstar_species_lesson(&runtime_name, row.0, move_id).to_owned())
                 }).collect();
                 crystal_assets::GameDataSet::quality_creature_lessons(&runtime_name, &mut rows)?;
                 crystal_assets::GameDataSet::normalize_dex_balance_learnset(&runtime_name, &mut rows)?;
