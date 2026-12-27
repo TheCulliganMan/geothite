@@ -80,6 +80,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         CITY => at(&mut c, CITY, (24, 46)),
         CLINIC => {}
         "MnLeechLake" => {}
+        name if name.starts_with("MnR14") && event(&c, READING) => {}
         PARK if event(&c, READING)
             && (won || super::super::northstar_dialogue::timely_evidence(&r)) =>
         {

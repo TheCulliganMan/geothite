@@ -149,10 +149,18 @@ pub(super) fn from_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime, l
     }
 }
 pub(super) fn to_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime, lane: u16) {
-    walk_to(c, r, (42, 24 + lane));
-    travel(c, GameButton::Right, GATE, (1, 4 + lane as i16));
-    walk_to(c, r, (8, 4 + lane));
-    travel(c, GameButton::Right, "MnR14C00R00", (5, 42 + lane as i16));
+    if !c
+        .snapshot()
+        .expect("native return route")
+        .overworld
+        .map_name
+        .starts_with("MnR14")
+    {
+        walk_to(c, r, (42, 24 + lane));
+        travel(c, GameButton::Right, GATE, (1, 4 + lane as i16));
+        walk_to(c, r, (8, 4 + lane));
+        travel(c, GameButton::Right, "MnR14C00R00", (5, 42 + lane as i16));
+    }
     road(c, r, "MnR14", (95, 26 + lane as i16));
     travel(c, GameButton::Right, "MnBemidji", (0, 24 + lane as i16));
     if r.data()
@@ -162,7 +170,15 @@ pub(super) fn to_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime, lan
     {
         finish(c);
     }
-    travel(c, GameButton::Right, "MnBemidji", (4, 24 + lane as i16));
+    if r.data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
+    {
+        walk_to(c, r, (4, 24 + lane));
+    } else {
+        travel(c, GameButton::Right, "MnBemidji", (4, 24 + lane as i16));
+    }
 }
 pub(super) fn marker(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk_to(c, r, (19, 22));
