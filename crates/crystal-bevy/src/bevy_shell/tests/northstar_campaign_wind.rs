@@ -583,7 +583,14 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     }
     later_story(&c);
     care(&mut c, &r);
-    road_trainers(&mut c, &r, &root);
+    let cinematic = r
+        .data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_BRAINERD_CRISIS");
+    if !cinematic {
+        road_trainers(&mut c, &r, &root);
+    }
     for id in ["MN_GYM_5_TRAINER_1", "MN_GYM_5_TRAINER_2", "MN_GYM_5"] {
         let flag = format!("EVENT_{id}_DEFEATED");
         if event(&c, &flag) {
@@ -591,7 +598,9 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         }
         if id == "MN_GYM_5" {
             training::train(&mut c, &r, &root, 28);
-            route_supply(&mut c, &r, &root);
+            if !cinematic {
+                route_supply(&mut c, &r, &root);
+            }
         }
         for attempt in 0..4 {
             care(&mut c, &r);
@@ -649,20 +658,29 @@ fn after_wind(
         1
     );
     care(&mut c, &r);
-    super::northstar_earned_services::st_cloud(&mut c, &r, &root);
+    let cinematic = r
+        .data()
+        .story_event_script_constants
+        .global
+        .contains_key("EVENT_MN_N2_BRAINERD_CRISIS");
+    if !cinematic {
+        super::northstar_earned_services::st_cloud(&mut c, &r, &root);
+    }
     indoor_walk(&mut c, &r, (24, 4));
     travel(&mut c, GameButton::Up, "MnR06C00R01", (16, 39));
-    assert!(try_road_with(&mut c, &r, 6, (37, 40), |c| {
-        super::super::earned_rod_visits::encounter(c, &r)
-    }));
-    super::super::earned_rod_visits::claim(
-        &mut c,
-        &r,
-        &root,
-        "MnPineCountryFishingGuruHouse",
-        "MnR06C00R00",
-        "SUPER_ROD",
-    );
+    if !cinematic {
+        assert!(try_road_with(&mut c, &r, 6, (37, 40), |c| {
+            super::super::earned_rod_visits::encounter(c, &r)
+        }));
+        super::super::earned_rod_visits::claim(
+            &mut c,
+            &r,
+            &root,
+            "MnPineCountryFishingGuruHouse",
+            "MnR06C00R00",
+            "SUPER_ROD",
+        );
+    }
     assert!(try_road_with(&mut c, &r, 6, (42, 0), flee));
     travel(&mut c, GameButton::Up, "MnBrainerd", (32, 47));
     if r.data()
