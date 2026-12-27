@@ -1188,7 +1188,7 @@ pub(super) fn play_earned(
 
 /// Resume the authoritative checkpoint saved after Rusk's actual battle.
 /// No new battles, flags, party members, HP or items are manufactured.
-fn finish_earned_intake(
+pub(super) fn finish_earned_intake(
     mut c: VisibleShellController,
     r: &CrystalRuntime,
     root: &AssetRoot,

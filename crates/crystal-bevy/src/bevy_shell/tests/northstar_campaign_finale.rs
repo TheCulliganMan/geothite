@@ -51,7 +51,14 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     assert!(s.battle.is_none() && s.ui.text.is_none() && s.ui.menu.is_none());
     assert!(matches!(
         s.overworld.map_name.as_str(),
-        "MnDuluthHarborWorkshop" | "MnGrandMarais" | "MnBoundaryIntake" | CAMP | ROOM
+        "MnDuluthHarborWorkshop"
+            | "MnDuluth"
+            | "MnDuluthGym"
+            | "MnGrandMarais"
+            | "MnBoundaryIntake"
+            | "MnBoundaryLanding"
+            | CAMP
+            | ROOM
     ));
     (root, r, c)
 }
@@ -359,48 +366,90 @@ fn departure(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoo
 
 pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     let (root, r, mut c) = arrival();
-    if c.snapshot()
-        .expect("actual intake Continue")
-        .overworld
-        .map_name
-        == "MnBoundaryIntake"
+    let cinematic = r.data().maps["MnDuluthOreHold"]
+        .scripts
+        .contains_key("MnN2LateFreightBattle");
+    if !cinematic
+        && c.snapshot()
+            .expect("actual intake Continue")
+            .overworld
+            .map_name
+            == "MnBoundaryIntake"
     {
         assert!(event(&c, CHIEF) && event(&c, "EVENT_MN_ARC_LINK_SENT"));
         super::northstar_arc_campaign::intake(&mut c, &root, &r);
         departure(&mut c, &r, &root);
         return (root, r, c);
     }
-    if event(&c, RESTORED) {
+    if !cinematic && event(&c, RESTORED) {
         departure(&mut c, &r, &root);
         return (root, r, c);
     }
     boost(&mut c, &r);
-    if r.data().maps["MnDuluthOreHold"]
-        .scripts
-        .contains_key("MnN2LateFreightBattle")
-    {
-        coast(&mut c, &r, &root);
-        if !event(&c, "EVENT_MN_RADIO_ICE_CLEAR") {
-            c = super::super::ice_broadcast::play_earned(c, &r, &root)
-                .expect("actual Union Depot chapter");
-            assert!(event(&c, "EVENT_MN_N2_GALE_RESCUE_HANDOFF"));
-            coast(&mut c, &r, &root);
+    if cinematic {
+        if !event(&c, RESTORED) {
+            if event(&c, "EVENT_MN_BASIN_FOREMAN")
+                && c.snapshot()
+                    .expect("earned Rusk checkpoint")
+                    .overworld
+                    .map_name
+                    == "MnBoundaryLanding"
+            {
+                c = super::super::boundary_works::finish_earned_intake(c, &r, &root)
+                    .expect("actual resumed Rusk checkpoint");
+            } else {
+                coast(&mut c, &r, &root);
+                if !event(&c, "EVENT_MN_RADIO_ICE_CLEAR") {
+                    c = super::super::ice_broadcast::play_earned(c, &r, &root)
+                        .expect("actual Union Depot chapter");
+                    assert!(event(&c, "EVENT_MN_N2_GALE_RESCUE_HANDOFF"));
+                    continue_in_place(&mut c, &root, &r, "campaign-grand-marais-all-clear");
+                    coast(&mut c, &r, &root);
+                }
+                if c.snapshot().expect("works arrival").overworld.map_name == CAMP {
+                    enter(&mut c, &r);
+                }
+                c = super::super::boundary_works::play_earned(c, &r, &root)
+                    .expect("actual six-battle works chapter");
+            }
+            assert!(event(&c, RESTORED) && !event(&c, "EVENT_MN_GYM_8_DEFEATED"));
+            continue_in_place(&mut c, &root, &r, "campaign-survey-restored");
         }
-        if c.snapshot().expect("works arrival").overworld.map_name == CAMP {
-            enter(&mut c, &r);
+        if !event(&c, "EVENT_MN_GYM_8_DEFEATED") {
+            if c.snapshot()
+                .expect("actual restored save")
+                .overworld
+                .map_name
+                == ROOM
+            {
+                walk_to(&mut c, &r, (9, 10));
+                travel(&mut c, GameButton::Down, CAMP, (43, 20));
+                finish(&mut c);
+            }
+            if c.snapshot()
+                .expect("actual gym approach")
+                .overworld
+                .map_name
+                == CAMP
+            {
+                super::northstar_earned_return::fly_to(
+                    &mut c,
+                    &r,
+                    "ENGINE_FLYPOINT_MN_DULUTH",
+                    "MnDuluth",
+                );
+                finish(&mut c);
+                assert!(event(&c, "EVENT_MN_N2_HARBOR_RESTORED_SEEN"));
+                care(&mut c, &r, "MnDuluth", (69, 32));
+                continue_in_place(&mut c, &root, &r, "campaign-harbor-gym-ready");
+            }
+            super::northstar_campaign_iron::gym(&mut c, &r, &root);
         }
-        c = super::super::boundary_works::play_earned(c, &r, &root)
-            .expect("actual six-battle works chapter");
-        assert!(event(&c, RESTORED) && !event(&c, "EVENT_MN_GYM_8_DEFEATED"));
-        // Use an actually learned Fly and previously earned Duluth flypoint;
-        // neither badges nor party values are fixture-assigned in this trace.
-        walk_to(&mut c, &r, (9, 10));
-        travel(&mut c, GameButton::Down, CAMP, (43, 20));
-        finish(&mut c);
-        super::northstar_earned_return::fly_to(&mut c, &r, "ENGINE_FLYPOINT_MN_DULUTH", "MnDuluth");
-        finish(&mut c);
-        assert!(event(&c, "EVENT_MN_N2_HARBOR_RESTORED_SEEN"));
-        super::northstar_campaign_iron::gym(&mut c, &r, &root);
+        assert_eq!(c.shell.shell.session().state().badges.johto, [true; 8]);
+        continue_in_place(&mut c, &root, &r, "campaign-badge-eight");
+        eprintln!(
+            "EARNED EIGHT BADGES: actual restored waterworks, North Bell, Depot and Harbor victory"
+        );
         super::northstar_earned_return::fly_to(
             &mut c,
             &r,
