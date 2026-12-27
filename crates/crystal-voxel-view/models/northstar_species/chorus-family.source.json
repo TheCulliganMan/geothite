@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "asset_family": "chorus-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "chorus-family.blend",
+    "sha256": "75c70bcbfae59ff9491249a73ec70417702cb354bf2027f03a7e1475ae8fcaaa"
+  },
+  "evaluated_native_mesh": {
+    "filename": "chorus-family.json",
+    "sha256": "23fedf30d773be7fee4b5a78fc6f2ee74be70d8a00713058d528d3dab5285630"
+  },
+  "builder": "tools/build-northstar-chorus.py",
+  "cpu_preview": "tools/render-northstar-chorus.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "chorip",
+      "id": "MN_139",
+      "dex_number": 39,
+      "height_inches": 10,
+      "normal_rgb555": [
+        32767,
+        23311,
+        17704,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/chorip/front.2bpp": "bc7f3130e92e4ce3148222f7dc47c07ce394a9a3bdac1cb88b6ab7506d0ca1b2",
+        "gfx/pokemon/chorip/back.2bpp": "92d499d8433c239e1a76dfe1ea5172091733d55bba59c9b117083b98c76f8e39",
+        "gfx/pokemon/chorip/normal.gbcpal": "2592f2bdb48dde18b0cfeb695a93e849d88b4ecab112942aa764000a70e94599"
+      },
+      "parts": 15,
+      "vertices": 12332,
+      "triangles": 24604,
+      "native_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "choirbog",
+      "id": "MN_140",
+      "dex_number": 40,
+      "height_inches": 36,
+      "normal_rgb555": [
+        32767,
+        27159,
+        16618,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/choirbog/front.2bpp": "e6e04b0ad511329a65ad69a9a0ce4e23febe2083bd31a11cd76b720d7a086e57",
+        "gfx/pokemon/choirbog/back.2bpp": "4f58fa45116537e4e296fa08aa0af5ddbbdd9b04ea44f46d6c06f98fde6041f7",
+        "gfx/pokemon/choirbog/normal.gbcpal": "d6c87e96779f61b0c67c1619479a1c4d674a6ad0ff07dfda75ca4f00cea236ec"
+      },
+      "parts": 16,
+      "vertices": 13666,
+      "triangles": 27268,
+      "native_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    }
+  ]
+}

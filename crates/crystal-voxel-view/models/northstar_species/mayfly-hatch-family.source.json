@@ -1,0 +1,86 @@
+{
+  "schema": 1,
+  "asset_family": "mayfly-hatch-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "mayfly-hatch-family.blend",
+    "sha256": "c2073f701750610b19428472ece88210438caf05350f2950915cb904cb1253bd"
+  },
+  "evaluated_native_mesh": {
+    "filename": "mayfly-hatch-family.json",
+    "sha256": "9183439772cfd58fe1ff7641794208d4608548b199120594aab479ae66430122"
+  },
+  "builder": "tools/build-northstar-mayfly-hatch.py",
+  "cpu_preview": "tools/render-northstar-mayfly-hatch.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "mayquip",
+      "id": "MN_063",
+      "dex_number": 82,
+      "height_inches": 5,
+      "normal_rgb555": [
+        32767,
+        20309,
+        15817,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/mayquip/front.2bpp": "898e5ab2d2002d0900fd12585c726b4a21b11bc99ae706d0056411eac7ef5dd0",
+        "gfx/pokemon/mayquip/back.2bpp": "a4c2c35e9f176a1d0fa0faa9f05e93e2c5b309716dfc525c07875d737e6cb8a7",
+        "gfx/pokemon/mayquip/normal.gbcpal": "6b5bd845c7384655620005bbe38fb0badbc0436dedf0cb9c23d7fa4dadaeb96d"
+      },
+      "parts": 29,
+      "vertices": 15532,
+      "triangles": 30948,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "hatchrush",
+      "id": "MN_064",
+      "dex_number": 83,
+      "height_inches": 28,
+      "normal_rgb555": [
+        32767,
+        27510,
+        18792,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/hatchrush/front.2bpp": "b2bb4dd2843571f4923d995498c805f733817036fa99afd5770cb7b1c0a3d01d",
+        "gfx/pokemon/hatchrush/back.2bpp": "6111f4d5a6867c03e1def8cdb508fe16ab8974d260b8a8ec5982ddeb63da6af3",
+        "gfx/pokemon/hatchrush/normal.gbcpal": "271423fb75c942f0399dd9e60f9e7285a97140d8dadb5dccc5899605dba892a8"
+      },
+      "parts": 29,
+      "vertices": 15532,
+      "triangles": 30948,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}

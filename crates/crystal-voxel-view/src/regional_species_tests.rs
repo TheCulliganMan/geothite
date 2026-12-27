@@ -317,6 +317,7 @@ fn cloud_wetland_and_lure_families_keep_native_skin_and_motion() {
         }
     }
 }
+
 #[test]
 fn cloud_beet_family_keeps_original_native_root_and_eye_motion() {
     for name in ["zapsap", "tapacitor", "beetynamo"] {
@@ -333,6 +334,26 @@ fn cloud_beet_family_keeps_original_native_root_and_eye_motion() {
         }
     }
 }
+
+#[test]
+fn mayfly_hatch_native_rigs_keep_tripod_and_flapping_wing_motion() {
+    for name in ["mayquip", "hatchrush"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("jointed tapering insect leg")).count(), 6);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("long paired annulated mayfly cercus")).count(), 2);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing mayfly native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
+
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

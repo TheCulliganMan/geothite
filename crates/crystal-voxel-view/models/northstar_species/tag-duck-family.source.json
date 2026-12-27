@@ -1,0 +1,113 @@
+{
+  "schema": 1,
+  "asset_family": "tag-duck-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "tag-duck-family.blend",
+    "sha256": "c59b5c77dcf78000f8876396ca4f45c86d3855d99ea0813b6cb9afa4c440ca95"
+  },
+  "evaluated_native_mesh": {
+    "filename": "tag-duck-family.json",
+    "sha256": "9e2649309cef242cc412073d91cb00120205cd264d10e2d40f35e6e4cac0dedf"
+  },
+  "builder": "tools/build-northstar-tag-ducks.py",
+  "cpu_preview": "tools/render-northstar-tag-ducks.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "tapduck",
+      "id": "MN_267",
+      "dex_number": 79,
+      "height_inches": 12,
+      "normal_rgb555": [
+        32767,
+        6975,
+        3378,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/tapduck/front.2bpp": "fa367443fa9afcb8b7117b9b1a5e6bd2e49eac7377759ca5c7fe98c53509635c",
+        "gfx/pokemon/tapduck/back.2bpp": "95fe2f6241a5437999e444a79b464aa108440d0750bbf5a35be7513e54b44c3c",
+        "gfx/pokemon/tapduck/normal.gbcpal": "ca9e523deaf8e86efc1826ba0a803ec76dd7b64811a612c7cf782c77dfdc689c"
+      },
+      "parts": 27,
+      "vertices": 13726,
+      "triangles": 27344,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "dartduck",
+      "id": "MN_268",
+      "dex_number": 80,
+      "height_inches": 24,
+      "normal_rgb555": [
+        32767,
+        19309,
+        9603,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/dartduck/front.2bpp": "cd9e2daf9faf71af60c4dc0e4c03791ac7f9c7ba68e2ecd65f3b9b1952a26881",
+        "gfx/pokemon/dartduck/back.2bpp": "65e280f64b20701f18f43709b2e43f74aa88fa3004e940f3a4aaf118b0416a27",
+        "gfx/pokemon/dartduck/normal.gbcpal": "92f6f6861c0fcd439b5de1c516661543ea607dc59e2174cc2e7ca6c24e616089"
+      },
+      "parts": 30,
+      "vertices": 14866,
+      "triangles": 29612,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "greytag",
+      "id": "MN_092",
+      "dex_number": 81,
+      "height_inches": 34,
+      "normal_rgb555": [
+        32767,
+        25300,
+        18858,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/greytag/front.2bpp": "d16e485476edca09e0733e403eca252cc28383f719e694ac1f3ad9fc4177e623",
+        "gfx/pokemon/greytag/back.2bpp": "4980845780c827f697f8becd3a27f2a32eea6872273b94681843501090f0e3d2",
+        "gfx/pokemon/greytag/normal.gbcpal": "7f18142db5ef684bfd6871df7c11fd10a7f6536b0e9d4995df81b6893c9265ed"
+      },
+      "parts": 32,
+      "vertices": 15626,
+      "triangles": 31124,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}
