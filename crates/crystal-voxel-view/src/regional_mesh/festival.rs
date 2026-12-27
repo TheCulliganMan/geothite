@@ -644,52 +644,112 @@ fn rhythm(m: &mut Model, name: &str) {
             },
         )
     });
+    // The approved family sprite has a compact single-tailed Pipulse,
+    // two open hands on Cadenset, and exactly FOUR hands on Valorythm.
+    // Distinct upper/lower shoulder roots keep the four arms anatomical.
     for (s, arm, tip, _) in SIDES {
-        m.hinge(arm, [s * 12, 41, 0]);
-        m.hinge(tip, [s * 33, if n == 1 { 30 } else { 37 }, 8]);
-        for i in 0..n {
-            let h = if n == 1 {
-                30 + 4 * s
-            } else {
-                21 + i * 19 + s * 3
-            };
-            m.surface(arm, "beat", [20, 16], |row, a| {
-                let t = row as f32 / 16.;
+        m.hinge(arm, [s * 15, 44, 0]);
+        m.hinge(tip, [s * 34, 35, 9]);
+        let lanes: &[(i32, i32, i32)] = match n {
+            1 => &[(32, 24, 26)],
+            2 => &[(49, 36, 39)],
+            _ => &[(51, 65, 39), (35, 28, 42)],
+        };
+        for &(root, h, reach) in lanes {
+            m.surface(arm, "rhythm arm", [28, 20], |row, a| {
+                let t = row as f32 / 20.;
                 let (f, u) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).powf(0.36);
+                let span = (PI * t).sin().max(0.).powf(0.45);
                 let p = Vec3::new(
-                    s as f32 * (10. + 28. * t),
-                    42. + (h - 42) as f32 * t - 7. * span * s as f32 * u,
-                    10. * t * t + 7. * span * f,
+                    s as f32 * (12. + (reach - 12) as f32 * t),
+                    root as f32 + (h - root) as f32 * t - 6. * span * s as f32 * u - 5. * span,
+                    10. * t * t + 8. * span * f,
                 );
-                (p, blue.lerp(gold, (1. - 12. * (t - 0.56).abs()).max(0.)))
+                let band = (1. - 10. * (t - 0.28).abs())
+                    .max(0.)
+                    .max((1. - 12. * (t - 0.79).abs()).max(0.));
+                (p, blue.lerp(gold, band))
             });
-            m.tilt(tip, LIGHT, [s * 38, h, 11], [12, 10, 10], [0, 0, s * 34]);
-            // A bevel and a recessed pulse pad on the end of each limb.
-            let profile = [
-                (14., 0.),
-                (15., 8.),
-                (20., 9.),
-                (23., 7.),
-                (24., 5.),
-                (22., 4.),
-                (22., 0.),
-            ];
-            m.surface(tip, "pad", [24, 6], |row, a| {
-                let (z, r) = profile[row as usize];
-                let (v, u) = a.sin_cos();
-                let point = Vec3::new(
-                    s as f32 * (38. + 0.26 * (z - 14.)) + r * u,
-                    h as f32 - r * v,
-                    z,
-                );
-                (point, if row >= 5 { blue } else { white })
-            });
-            if i == 0 {
-                m.taper(BODY, DARK, [0, 29, -8], [s * 19, 23, -25], 7, 5);
-                m.leaf(BODY, LIGHT, [s * 14, 24, -22], [s * 32, 40, -38], 7, 8);
+            if n == 1 {
+                // The baby has rounded small paws, not conductor gloves.
+                m.tilt(tip, WHITE, [s * reach, h, 11], [9, 7, 10], [0, 0, s * 14]);
+                continue;
             }
+            // Cuffed shoulder crescent with open inner surface, not a floating ring.
+            if root >= 49 {
+                m.surface(arm, "shoulder crescent", [18, 24], |row, a| {
+                    let t = row as f32 / 24.;
+                    let (f, u) = a.sin_cos();
+                    let angle = -0.35 + 3.8 * t;
+                    let span = (4. * (PI * t).sin()).clamp(0., 1.).sqrt();
+                    let r = 12. + 3.6 * u * span;
+                    let p = Vec3::new(
+                        s as f32 * (20. + r * angle.cos()),
+                        root as f32 + r * angle.sin(),
+                        2. + 5. * f * span,
+                    );
+                    (p, gold.lerp(blue, 0.20 * (-f).max(0.)))
+                });
+            }
+            // White open palm and four distinct digits (three pads and thumb).
+            // Keep all distal meshes on the same animated hand joint.
+            m.surface(tip, "electrode palm", [28, 18], |row, a| {
+                let t = row as f32 / 18.;
+                let (f, u) = a.sin_cos();
+                let r = (PI * t).sin().max(0.).powf(0.55);
+                let p = Vec3::new(
+                    s as f32 * reach as f32 + 9. * r * u,
+                    h as f32 + 16. * (t - 0.5),
+                    13. + 5. * f * r,
+                );
+                (p, white)
+            });
+            for i in -1i32..=1 {
+                let start = [s * reach + i * 5, h + 5, 13];
+                let end = [s * reach + i * 9, h + 15 - 2 * i.abs(), 14];
+                m.taper(tip, WHITE, start, end, 4, 3);
+                m.ball(tip, WHITE, end, [3, 4, 4]);
+            }
+            m.taper(
+                tip,
+                WHITE,
+                [s * (reach + 6), h - 2, 13],
+                [s * (reach + 13), h + 5, 15],
+                4,
+                3,
+            );
+            m.ball(tip, WHITE, [s * (reach + 13), h + 5, 15], [4, 4, 4]);
+            m.ball(tip, LIGHT, [s * reach, h, 18], [6, 6, 2]);
         }
+    }
+    // Paired counterweights balance the mature conductor's crest. The
+    // original baby sprite has only one, with its own curved tail stalk.
+    let weights: &[(i32, i32, i32)] = if n == 1 {
+        &[(20, 42, -32)]
+    } else {
+        &[(29, 32, -41), (-19, 20, -40)]
+    };
+    for &(x, h, z) in weights {
+        m.taper(BODY, DARK, [0, 29, -11], [x / 2, h - 9, z + 9], 5, 4);
+        m.taper(BODY, DARK, [x / 2, h - 9, z + 9], [x, h, z], 4, 3);
+        m.surface(BODY, "beat counterweight", [28, 18], |row, a| {
+            let t = row as f32 / 18.;
+            let (f, u) = a.sin_cos();
+            let span = (PI * t).sin().max(0.).powf(0.63);
+            let p = Vec3::new(
+                x as f32 + 10. * span * u,
+                h as f32 + 25. * (t - 0.5),
+                z as f32 + 7. * span * f,
+            );
+            (
+                p,
+                if t > 0.34 && u * x.signum() as f32 > -0.15 {
+                    gold
+                } else {
+                    blue
+                },
+            )
+        });
     }
 }
 
@@ -786,5 +846,68 @@ fn popcorn(m: &mut Model, name: &str) {
         }
     } else {
         m.leaf(CREST, LIGHT, [0, 59, 2], [18, 89, -4], 12, 11);
+    }
+}
+
+#[cfg(test)]
+mod native_identity_tests {
+    use super::*;
+    use crate::regional_mesh::Gaze;
+
+    fn model(name: &str) -> Model {
+        let mut m = Model::new(
+            [[255, 255, 255], [247, 194, 91], [34, 75, 146], [0, 0, 0]],
+            Gaze::for_species(name),
+        );
+        assert!(sculpt(&mut m, name));
+        m.finish();
+        assert_eq!(m.owners.len(), m.mesh.positions.len());
+        assert!(m.mesh.positions.iter().flatten().all(|v| v.is_finite()));
+        m
+    }
+
+    fn count(m: &Model, label: &str) -> usize {
+        m.parts
+            .iter()
+            .filter(|p| p.name.contains(&format!("/{label}-")))
+            .count()
+    }
+
+    #[test]
+    fn rhythm_native_hand_counts_and_counterweights_match_art() {
+        for (name, arms, hands, weights) in [
+            ("pipulse", 2, 0, 1),
+            ("cadenset", 2, 2, 2),
+            ("valorythm", 4, 4, 2),
+        ] {
+            let m = model(name);
+            assert_eq!(count(&m, "rhythm arm"), arms, "{name}");
+            assert_eq!(count(&m, "electrode palm"), hands, "{name}");
+            assert_eq!(count(&m, "beat counterweight"), weights, "{name}");
+            for p in m
+                .parts
+                .iter()
+                .filter(|p| p.name.contains("/electrode palm-"))
+            {
+                assert!(
+                    m.owners[p.vertices.clone()]
+                        .iter()
+                        .all(|owner| matches!(*owner, LEFT_TIP | RIGHT_TIP))
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn haunted_knit_line_has_complete_cuffs_and_only_native_faces() {
+        for (name, mittens, folds) in [("mitwist", 1, 0), ("mispair", 2, 0), ("shawlter", 2, 1)] {
+            let m = model(name);
+            assert_eq!(count(&m, "mitten"), mittens, "{name}");
+            assert_eq!(count(&m, "knit cuff"), mittens, "{name}");
+            assert_eq!(count(&m, "thumb"), mittens, "{name}");
+            assert_eq!(count(&m, "smiling fold"), folds, "{name}");
+            // Each mitten has just one face (no extra face on shawl).
+            assert_eq!(m.eyes.len(), mittens, "{name}");
+        }
     }
 }
