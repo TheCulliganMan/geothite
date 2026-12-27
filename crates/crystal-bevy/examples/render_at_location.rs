@@ -89,9 +89,12 @@ fn main() -> Result<()> {
             "--preview-flag requires --map/--screenshot or an explicit --maps list/--output-dir; it seeds disposable visual fixtures"
         );
     }
-    if args.walk.is_some() && (args.all_maps || !args.maps.is_empty() || args.screenshot.is_none())
+    if args.walk.is_some()
+        && (args.all_maps
+            || !args.maps.is_empty()
+            || (args.screenshot.is_none() && args.record.is_none() && args.measure.is_none()))
     {
-        bail!("--walk requires a single map or save and --screenshot");
+        bail!("--walk requires a single map with screenshot, record, or measure output");
     }
     if args.live
         && (args.view != ViewMode::Both
@@ -382,7 +385,14 @@ fn render_map_batch(
     if maps.is_empty() {
         bail!("batch map selection is empty");
     }
-    println!("capturing {} selected maps at {}:00 on {}", maps.len(), args.hour, args.date.map(date_string).unwrap_or_else(|| "2000-01-01".into()));
+    println!(
+        "capturing {} selected maps at {}:00 on {}",
+        maps.len(),
+        args.hour,
+        args.date
+            .map(date_string)
+            .unwrap_or_else(|| "2000-01-01".into())
+    );
 
     for map in maps {
         let (width, height) = runtime
@@ -445,7 +455,7 @@ fn render_map_batch(
                     output.to_string_lossy().into_owned(),
                 ])?;
                 single.preview_flag = args.preview_flag.clone();
-                single.date=args.date;
+                single.date = args.date;
                 render_single_map(
                     single,
                     runtime.clone(),
@@ -469,7 +479,11 @@ fn render_map_batch(
                 .arg(view)
                 .arg("--hour")
                 .arg(args.hour.to_string())
-                .args(args.date.iter().flat_map(|d|["--date".to_owned(),date_string(*d)]))
+                .args(
+                    args.date
+                        .iter()
+                        .flat_map(|d| ["--date".to_owned(), date_string(*d)]),
+                )
                 .arg("--screenshot")
                 .arg(&output)
                 .args(
@@ -694,7 +708,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     let mut walk = None;
     let mut output_dir = None;
     let mut hour = 12;
-    let mut date=None;
+    let mut date = None;
     let mut live = false;
     let mut preview_flag = None;
     let mut preview_doll = None;
@@ -732,7 +746,7 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
                 hour = next_value(&mut values, "--hour")?.parse::<u8>()?;
                 ensure_render_hour(hour)?;
             }
-            "--date"=>date=Some(parse_render_date(&next_value(&mut values,"--date")?)?),
+            "--date" => date = Some(parse_render_date(&next_value(&mut values, "--date")?)?),
             "--walk" => walk = Some(next_value(&mut values, "--walk")?),
             "--list-maps" => list_maps = true,
             "--record" => record = Some(PathBuf::from(next_value(&mut values, &flag)?)),
@@ -751,7 +765,9 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
             _ => bail!("unknown argument '{flag}'"),
         }
     }
-    if date.is_some() && (save.is_some() || list_maps) { bail!("--date applies only to fresh location fixtures, never saved games or map lists"); }
+    if date.is_some() && (save.is_some() || list_maps) {
+        bail!("--date applies only to fresh location fixtures, never saved games or map lists");
+    }
     if record.is_some() || measure.is_some() {
         if record.is_some() && measure.is_some() {
             bail!("choose either --record or --measure");
@@ -773,7 +789,11 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
                 "timed captures require a single native --map --view 3d fixture without other capture options or saves"
             );
         }
-        if walk.as_ref().is_some_and(|route| route.is_empty() || route.len() > 16 || !route.chars().all(|c| matches!(c, 'R' | 'L' | 'U' | 'D'))) {
+        if walk.as_ref().is_some_and(|route| {
+            route.is_empty()
+                || route.len() > 16
+                || !route.chars().all(|c| matches!(c, 'R' | 'L' | 'U' | 'D'))
+        }) {
             bail!("timed walk fixtures accept 1-16 native direction inputs only");
         }
         if seconds == Some(0) {
@@ -810,15 +830,29 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     })
 }
 
-fn date_string(date:GameDate)->String {format!("{:04}-{:02}-{:02}",date.year,date.month,date.day)}
-fn parse_render_date(input:&str)->Result<GameDate>{
-    let fields=input.split('-').collect::<Vec<_>>();
-    if fields.len()!=3 || fields[0].len()!=4 || fields[1].len()!=2 || fields[2].len()!=2 {bail!("--date must be YYYY-MM-DD");}
-    let year=fields[0].parse::<i32>()?;let month=fields[1].parse::<u8>()?;let day=fields[2].parse::<u8>()?;
-    let leap=year%4==0&&(year%100!=0||year%400==0);
-    let max=match month {1|3|5|7|8|10|12=>31,4|6|9|11=>30,2 if leap=>29,2=>28,_=>0};
-    if !(2000..=2099).contains(&year)||day==0||day>max {bail!("--date must be a real Gregorian date in 2000..2099");}
-    Ok(GameDate::new(year,month,day))
+fn date_string(date: GameDate) -> String {
+    format!("{:04}-{:02}-{:02}", date.year, date.month, date.day)
+}
+fn parse_render_date(input: &str) -> Result<GameDate> {
+    let fields = input.split('-').collect::<Vec<_>>();
+    if fields.len() != 3 || fields[0].len() != 4 || fields[1].len() != 2 || fields[2].len() != 2 {
+        bail!("--date must be YYYY-MM-DD");
+    }
+    let year = fields[0].parse::<i32>()?;
+    let month = fields[1].parse::<u8>()?;
+    let day = fields[2].parse::<u8>()?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let max = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    };
+    if !(2000..=2099).contains(&year) || day == 0 || day > max {
+        bail!("--date must be a real Gregorian date in 2000..2099");
+    }
+    Ok(GameDate::new(year, month, day))
 }
 fn ensure_render_hour(hour: u8) -> Result<()> {
     if hour >= 24 {
@@ -892,12 +926,28 @@ mod tests {
     }
 
     #[test]
-    fn render_dates_are_strict_and_never_override_saves(){
-        assert_eq!(parse_render_date("2026-01-24").unwrap(),GameDate::new(2026,1,24));
+    fn render_dates_are_strict_and_never_override_saves() {
+        assert_eq!(
+            parse_render_date("2026-01-24").unwrap(),
+            GameDate::new(2026, 1, 24)
+        );
         assert!(parse_render_date("2028-02-29").is_ok());
-        for invalid in ["2026-02-29","2026-04-31","2026-00-01","2026-1-1","1900-01-01"]{assert!(parse_render_date(invalid).is_err(),"{invalid}");}
-        let parse=|s:&str|parse_args(s.split_whitespace().map(str::to_owned));
-        assert_eq!(parse("--pack p --map MnRainyRiverIcefields --date 2026-07-01").unwrap().date,Some(GameDate::new(2026,7,1)));
+        for invalid in [
+            "2026-02-29",
+            "2026-04-31",
+            "2026-00-01",
+            "2026-1-1",
+            "1900-01-01",
+        ] {
+            assert!(parse_render_date(invalid).is_err(), "{invalid}");
+        }
+        let parse = |s: &str| parse_args(s.split_whitespace().map(str::to_owned));
+        assert_eq!(
+            parse("--pack p --map MnRainyRiverIcefields --date 2026-07-01")
+                .unwrap()
+                .date,
+            Some(GameDate::new(2026, 7, 1))
+        );
         assert!(parse("--pack p --save player.crystalsave --date 2026-07-01").is_err());
     }
     #[test]
