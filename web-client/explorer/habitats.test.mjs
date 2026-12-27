@@ -49,3 +49,111 @@ test('exact species, method, time, story, climate filters select only native cel
   assert.equal(habitatRegions(index,map,{species:'D'})[0].cells.length,1);
   assert.equal(habitatRegions(index,{sections:[{...map.sections[0],width:2}]}).length,0);
 });
+import {readFile} from 'node:fs/promises';
+import {JSDOM} from 'jsdom';
+import {createHabitats,encounterOdds} from './habitats.js';
+
+async function withInspector(index,capture,run) {
+  const css=await readFile(new URL('./explorer.css',import.meta.url),'utf8');
+  const dom=new JSDOM(`<!doctype html><style>${css}</style>
+    <div id="stage"><div id="pins"><button class="pin">Door</button></div>
+    <div id="targets"><button class="pin actor">Trainer</button></div>
+    <canvas id="habitat-overlay" hidden></canvas><button id="habit-toggle"></button>
+    <div id="habit-marker" hidden></div></div>
+    <aside><section id="habit-detail" tabindex="-1" hidden></section><button id="habit-browse"></button></aside>`);
+  const old={document:globalThis.document,Option:globalThis.Option,fetch:globalThis.fetch};
+  globalThis.document=dom.window.document;
+  globalThis.Option=dom.window.Option;
+  globalThis.fetch=async()=>({ok:true,json:async()=>index});
+  dom.window.HTMLCanvasElement.prototype.getContext=()=>({clearRect(){},fillRect(){}});
+  const inspector=createHabitats(capture,()=>{},()=>inspector.clear());
+  try { await run(inspector,dom.window); }
+  finally {
+    dom.window.close();
+    Object.assign(globalThis,old);
+  }
+}
+
+const fixtureCapture={source:'a',packSha256:'b',contentSha256:'c',catalogSha256:'d',hostedEdition:'e',hostedVersion:1};
+const fixtureIndex={schema:1,source:'a',packSha256:'b',contentSha256:'c',catalogSha256:'d',edition:'e',version:1,rooms:{
+  LAKE:{width:2,height:1,rows:['0101'],snowRows:['0200'],groups:[
+    {label:'None',methods:[]},
+    {label:'Water',methods:[{method:'Surf',story:'All journeys',weather:'green',time:'day',chance:128,chanceOutOf:256,weightOutOf:256,entries:[{species:'A',name:'A',low:5,high:6,weight:256}]}]},
+    {label:'Ice fishing hole',methods:[{method:'Old Rod',story:'All journeys',weather:'snow',time:'day',chance:128,chanceOutOf:256,weightOutOf:256,entries:[{species:'A',name:'A',low:5,high:5,weight:218}]}]},
+  ]}
+}};
+const fixtureMap={id:'lake',width:2,height:1,sections:[{map:'LAKE',x:0,y:0,width:2,height:1}]};
+
+test('encounter picking leaves visible map pins passive and restores them on close',async()=>{
+  await withInspector(fixtureIndex,fixtureCapture,async(inspector,win)=>{
+    const stage=win.document.getElementById('stage');
+    const actor=win.document.querySelector('#targets .pin');
+    assert.equal(win.getComputedStyle(actor).pointerEvents,'auto');
+    await inspector.browse(fixtureMap,'green','day');
+    assert.ok(stage.hasAttribute('data-habitat-mode'));
+    assert.equal(win.getComputedStyle(actor).pointerEvents,'none');
+    assert.equal(win.getComputedStyle(win.document.querySelector('#pins .pin')).pointerEvents,'none');
+    inspector.clear();
+    assert.equal(stage.hasAttribute('data-habitat-mode'),false);
+    assert.equal(win.getComputedStyle(actor).pointerEvents,'auto');
+  });
+});
+
+test('a weather change on selected tile refreshes overlay and exact base odds',async()=>{
+  await withInspector(fixtureIndex,fixtureCapture,async(inspector,win)=>{
+    const overlay=win.document.getElementById('habitat-overlay');
+    const panel=win.document.getElementById('habit-detail');
+    await inspector.browse(fixtureMap,'green','day');
+    await inspector.open(fixtureMap,0,0,'green','day');
+    assert.match(panel.textContent,/Surf/);
+    inspector.clear({preserveOverlay:true});
+    inspector.setMap(fixtureMap,'snow','day',true);
+    // openView restores the selected coordinate while browse is in flight.
+    await inspector.open(fixtureMap,0,0,'snow','day');
+    assert.equal(overlay.hidden,false);
+    assert.match(panel.querySelector('h3').textContent,/Ice fishing hole/);
+    assert.equal(panel.querySelectorAll('.habitat-method').length,1);
+    assert.equal(panel.querySelector('.habitat-method strong').textContent,'Old Rod');
+    assert.equal(panel.querySelector('.habitat-attempt').textContent,'42.6% / cast');
+    assert.equal(encounterOdds({chance:128,chanceOutOf:256,weightOutOf:256},{weight:218}).perAttempt,0.42578125);
+    await inspector.open(fixtureMap,1,0,'snow','day');
+    assert.match(panel.textContent,/No ordinary wild encounter/);
+    assert.equal(overlay.hidden,false);
+  });
+});
+
+test('actual 2603/native guide parity: grass under a trainer, thawed/frozen Fen, cave floor', {
+  skip:!process.env.NORTHSTAR_HABITAT_FIXTURE_DIR
+},async()=>{
+  const dir=process.env.NORTHSTAR_HABITAT_FIXTURE_DIR;
+  const index=JSON.parse(await readFile(dir+'/encounters.json','utf8'));
+  const manifest=JSON.parse(await readFile(dir+'/manifest.json','utf8'));
+  const fen=manifest.maps.find(v=>v.id==='bemidji-layered-fen');
+  const route=manifest.maps.find(v=>v.id==='route-1');
+  const cave=manifest.maps.find(v=>v.id==='room-mnr03cave1f');
+  assert.ok(fen&&route&&cave);
+  // These coordinates are the authenticated actual original native cells,
+  // not guessed by visual color in a map preview.
+  assert.equal(habitatAt(index,fen,15,7,'green').group.label,'Water');
+  assert.equal(habitatAt(index,fen,15,7,'snow').group.label,'Ice fishing hole');
+  assert.equal(habitatAt(index,route,14,22,'green').group.label,'Grass');
+  assert.equal(habitatAt(index,cave,10,3,'green').group.label,'Cave floor');
+  assert.ok(route.actors.day.sprites.some(a=>{
+    const [l,t,w,h]=a.bounds;
+    return Math.floor((l+w/2)/manifest.capture.tilePixels)===14 &&
+      Math.floor((t+h/2)/manifest.capture.tilePixels)===22;
+  }),'native trainer hitbox covers a real encounter tile');
+  await withInspector(index,manifest.capture,async(inspector,win)=>{
+    const panel=win.document.getElementById('habit-detail');
+    await inspector.browse(fen,'snow','night');
+    await inspector.open(fen,15,7,'snow','night');
+    assert.equal(panel.querySelector('h3').textContent,'Ice fishing hole');
+    assert.deepEqual([...panel.querySelectorAll('.habitat-method strong')].map(v=>v.textContent),['Old Rod','Good Rod','Super Rod']);
+    const native=habitatAt(index,fen,15,7,'snow').group.methods.find(m=>m.method==='Old Rod'&&m.time==='night');
+    const actual=panel.querySelector('.habitat-method .habitat-attempt');
+    const expected=new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1}).format(encounterOdds(native,native.entries[0]).perAttempt);
+    assert.equal(actual.textContent,expected+' / cast');
+    await inspector.open(cave,10,3,'green','day');
+    assert.ok([...panel.querySelectorAll('.habitat-method strong')].some(v=>v.textContent==='Cave floor'));
+  });
+});

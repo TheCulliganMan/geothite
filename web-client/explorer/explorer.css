@@ -147,3 +147,12 @@ main { display:grid; min-height:0; min-width:0; grid-template-columns:minmax(0,1
 .habitat-back { margin:8px 0; min-height:40px; color:var(--mint) }
 @media(max-width:840px) { #habit-toggle { top:6px; right:6px; font-size:13px; min-height:40px; padding:0 9px } }
 #scene:has(#habitat-overlay.species-focus:not([hidden])) #art { filter:brightness(.68) saturate(.75) }
+
+/* Encounter picking is deliberate and does not remove people from the map.
+   The sidebar remains available; only overlapping map hitboxes are passive. */
+#stage[data-habitat-mode] #pins .pin,#stage[data-habitat-mode] #targets .pin { pointer-events:none }
+#stage[data-habitat-mode] #pins .pin { opacity:.55 }
+#stage[data-habitat-mode] { cursor:crosshair }
+#stage[data-habitat-mode]:active { cursor:grabbing }
+.habitat-attempt { display:block; font-size:10px; color:var(--dim); margin-top:2px; white-space:nowrap }
+.habitat-species-match { background:#1c3b40 }
