@@ -956,6 +956,71 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
     super::winona::enter_room(&mut c, GameButton::Up, "MnMinneapolisDispatcherHouse");
     super::northstar_ice_lair::page(&mut c, "MnN2SouthJoFetchText");
     assert_actor(&c, "MN_MP_DISPATCHER_PARTNER", 6, 5)?;
+    // Actual street copy and home resident must resolve to the same named
+    // auburn-haired woman, including the rendered native walking poses.
+    let snapshot = c.shell.shell.presentation_snapshot()?;
+    let mut cache = super::super::RenderedTilesetArt::default();
+    let mut images = bevy::prelude::Assets::default();
+    for (map, id) in [
+        ("MnMinneapolis", "MnN2SouthJoStreet"),
+        ("MnMinneapolisDispatcherHouse", "MN_MP_DISPATCHER_PARTNER"),
+    ] {
+        let actor = r.data().maps[map]
+            .objects
+            .iter()
+            .find(|o| o.script == id)
+            .expect("actual Jo actor");
+        let bitmap = super::super::resolve_visible_object_sprite_asset_id(
+            &c.shell.asset_root,
+            &actor.sprite,
+            &snapshot.script_events.variable_sprites,
+            &snapshot.presentation.menu_icons,
+        );
+        let field = super::super::northstar_models::field(
+            &r,
+            map,
+            actor,
+            &actor.sprite,
+            &bitmap,
+            &snapshot.script_events.variable_sprites,
+            &snapshot.presentation.menu_icons,
+        );
+        assert_eq!(field.model, "mn_story_jo");
+        let look = super::super::northstar_field::Look::for_actor(
+            field.design,
+            actor,
+            map,
+            &snapshot.trainer,
+        );
+        let Some(super::super::northstar_field::Look::Person { design, .. }) = look else {
+            panic!("Jo lost her native authored field look at {map}");
+        };
+        assert_eq!(design.source, "mn_story_jo");
+        assert_eq!(design.hair_color, 0x673735);
+        assert!(design.hair == crystal_render_api::northstar_cast::Hair::Wave);
+        assert!(design.mark == crystal_render_api::northstar_cast::Mark::Spectacles);
+        let palette = super::super::resolve_visible_object_palette(
+            &actor.sprite,
+            actor.pal,
+            &snapshot.presentation.sprite_palette_defaults,
+        );
+        let art = super::super::northstar_field::art(
+            &mut cache,
+            &c.shell.asset_root,
+            &bitmap,
+            look,
+            palette,
+            "day",
+            &mut images,
+        )
+        .expect("native Jo character art");
+        assert!(art.strides.is_some(), "generic teacher fallback at {map}");
+        #[cfg(feature = "voxel-view")]
+        assert_eq!(
+            crystal_voxel_view::authored_actor_source(&field.model),
+            Some("mn_story_jo")
+        );
+    }
     assert!(!event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
     c = story_proof_read(
         c,
