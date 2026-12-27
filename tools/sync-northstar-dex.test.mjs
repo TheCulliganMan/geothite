@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { JSDOM } from 'jsdom';
 
@@ -99,7 +99,6 @@ test('actual native regional order preserves archive, media and idempotent deplo
         }
       }
       // Move clips can change with learnsets, but no species art/saved ID.
-      const nonClips = doc => media(doc).filter(entry => entry.every(v => !v || !v.includes('/moves/')));
       // Compare the immutable portrait controls independently from animation clips.
       assert.deepEqual(media(a.doc.querySelector('.portrait-meta')),media(b.doc.querySelector('.portrait-meta')));
       assert.deepEqual(all(a.doc,'.evolution-step img').map(n=>n.getAttribute('src')),
@@ -115,6 +114,8 @@ test('actual native regional order preserves archive, media and idempotent deplo
     assert.deepEqual(reconcile(data,output,'--check').counts,{},'second run is drift-free');
     assert.equal(result.entries,225);
   } finally {
+    assert.equal(dirname(resolve(output)), resolve(tmpdir()), 'only clean temporary fixture output');
+    assert(basename(output).startsWith('northstar-dex-reconciler-'));
     rmSync(output,{recursive:true,force:true});
   }
 });
