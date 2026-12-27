@@ -306,11 +306,20 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
     assert!(event(&c, "EVENT_MN_BRAINERD_REPORT"));
-    let (_, _, mut c) = fixture(
-        "MnStCloudStation",
-        (15, 17),
+    let (_, r, mut c) = fixture(
+        "MnStCloud",
+        (37, 6),
         &["EVENT_MN_SURVEY_RESTORED", "EVENT_MN_LEAGUE_CHAMPION"],
         None,
+    );
+    // Seed prior results outside the room, then enter through its ordinary
+    // door so the actor-visibility callbacks see the Champion's actual flags.
+    travel(&mut c, Up, "MnStCloudStation", (11, 17));
+    walk(&mut c, &r, (15, 17));
+    assert!(
+        c.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MN_ARC_AFTERMATH_REED")
     );
     talk(&mut c, Up);
     page(&mut c, "MnRefineReedOfferText");
@@ -321,15 +330,22 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     // An older Champion rematch-complete fixture must get the new epilogue
     // without a forced battle or new flag. No battle result was injected into
     // the previous fixture; this is separate legacy compatibility proof.
-    let (_, _, mut old) = fixture(
-        "MnStCloudStation",
-        (15, 17),
+    let (_, r, mut old) = fixture(
+        "MnStCloud",
+        (37, 6),
         &[
             "EVENT_MN_SURVEY_RESTORED",
             "EVENT_MN_LEAGUE_CHAMPION",
             "EVENT_MN_REED_CHAMPION_DEFEATED",
         ],
         None,
+    );
+    travel(&mut old, Up, "MnStCloudStation", (11, 17));
+    walk(&mut old, &r, (15, 17));
+    assert!(
+        old.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MN_ARC_AFTERMATH_REED")
     );
     talk(&mut old, Up);
     page(&mut old, "MnRefineReedAfterText");
