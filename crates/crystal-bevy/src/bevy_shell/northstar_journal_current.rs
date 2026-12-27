@@ -100,7 +100,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
                 Harbor,
                 "THE BOATS ARE BACK",
                 [
-                    "NOREK REOPENED THE GYM.",
+                    "FLY OR ASK CEDAR CLERK.",
                     "RETURN TO DULUTH FOR",
                     "YOUR HARBOR BADGE.",
                     "THEN HEAD TO ELY.",

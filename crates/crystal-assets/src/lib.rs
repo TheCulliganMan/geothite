@@ -483,6 +483,7 @@ mod cinematic_south;
 mod cinematic_north;
 mod cinematic_late;
 mod cinematic_optional;
+mod northstar_fly_handoff;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
 mod ice_broadcast;

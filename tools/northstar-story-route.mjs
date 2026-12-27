@@ -29,9 +29,10 @@ const cinematicNotes = {
   2:'A worker warns about stolen pumps. Torven at Mankato Gym explains the convoy blocking the north road.',
   3:'Win the Mankato badge, watch ICE leave, challenge the trailing grunt and meet Jo on arrival in Minneapolis.',
   4:'After rescuing Ellis and reuniting him with Jo, challenge Avrin and follow Mina’s lead to Union Depot.',
+  6:'Saven gives HM Fly after the Wind Badge. With a Good Rod, fish for Loobit on Route 6 if you need a compatible partner.',
   9:'A railway keeper warns you about the drill. See Nell in the survey cave, rescue Finn, then return the meter to Grand Rapids.',
   10:'The depot reads the meter; the east road opens. Board the North Bell cargo ship, defeat the guard and deliver the manifest to the harbor workshop.',
-  11:'After Pine and the Duluth signal, hear Gale’s fake-warning report. Return to St. Paul, stop the broadcast, then come back to Grand Marais.',
+  11:'After Pine and the Duluth signal, hear Gale’s fake-warning report. Return to St. Paul, stop the broadcast, then come back to Grand Marais. After restoring the water, the Cedar assistant offers a free ride to Duluth.',
   12:'Follow Gale to Cedar Tackle. Confront Hale; the assistant reveals the stairs and workers explain each floor’s controls.',
   14:'Mina sends you to the keeper at Lake Itasca. Hear the actual eyewitness statement and return for her signature before Orlis.',
 };
@@ -357,6 +358,12 @@ export function storyRoute(world, spatial, practice) {
   } else stage(5, 'sera', 'Meet Sera outside the station', 'MnStCloud', 'MN_ARC_SC_SERA',
     'REED_WORKER_RELEASED', ['REED_STPAUL_DEFEATED'], {via:['MnArcSCScene']});
   badge(5, 'StCloud');
+  if (cinematic && rooms.get('MnStCloudGym').scripts.MnQFlySavenGift) {
+    stage(5,'fly-handoff','Saven hands you HM Fly with the Wind Badge. Teach it to a compatible partner, then choose Fly in the party menu outdoors.',
+      'MnStCloudGym','MnQFlySavenGift',[],[badgeFlags[4]],{automatic:true});
+    stage(6,'fly-recovery','A Wind Badge owner missing HM Fly receives the spare by travel mail on arrival.',
+      'MnBrainerd','MnQFlyMnBrainerdEntry0',[],[badgeFlags[4]],{category:'alternate',automatic:true});
+  }
   if(cinematic) north(6,'brainerd-crisis','The stranded survey boat reveals a new crisis','MnBrainerd','Crisis',
     ['N2_BRAINERD_CRISIS','BRAINERD_REPORT'],[badgeFlags[4]]);
   badge(6, 'Brainerd');

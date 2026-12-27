@@ -484,6 +484,8 @@ mod held_picnic;
 mod interior_layouts;
 #[path = "tests/interior_life.rs"]
 mod interior_life;
+#[path = "tests/northstar_fly_handoff.rs"]
+mod northstar_fly_handoff;
 
 /// Offscreen art only. No movement, conversations, save files or campaign input.
 #[test]

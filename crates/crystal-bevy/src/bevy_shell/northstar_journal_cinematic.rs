@@ -129,7 +129,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 "SERA WARNED NELL.",
                 "CHALLENGE SAVEN AT",
                 "THE ST. CLOUD GYM.",
-                "THE DEPOT HAS FLY.",
+                "SAVEN GIVES HM FLY.",
             ],
         ));
     }
@@ -222,10 +222,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             Pines,
             "THE LAKE BADGE",
             [
-                "TAKE ROUTE 6 NORTH.",
-                "MEET THE RANGER IN",
-                "BRAINERD. CHALLENGE",
-                "SIVREN AT THE GYM.",
+                "ROUTE 6 TO BRAINERD.",
+                "FISH LOOBIT FOR FLY.",
+                "MEET THE LAKE RANGER.",
+                "CHALLENGE SIVREN.",
             ],
         ));
     }
