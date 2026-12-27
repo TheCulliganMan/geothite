@@ -82,6 +82,15 @@ fn moose(m: &mut Model, stage: i32) {
     super::super::starter_sculpts::append(m, name);
     // Retain independently moving gaze, brows, jaw and native nostrils.
     super::chin(m, hide, [52, fore + 42], 11);
+    if stage == 0 {
+        // The authored calf muzzle tapers upward at its rear. Place the
+        // moving jaw joint inside that cheek rather than in the gap below
+        // it, and give its existing chin a real overlapping rear root.
+        // The lip stays at the authored neutral position while the root
+        // remains within the parent muzzle through the full jaw swing.
+        let jaw = m.jaw([0, 60, fore + 27]);
+        m.ball(jaw, hide, [0, 56, fore + 30], [9, 8, 10]);
+    }
     m.pair(HEAD, INK, [5, 61, fore + 40], [3, 2, 2]);
     let (lid, _) = m.eye_joints(HEAD, 74, 5);
     m.pair(lid, WHITE, [13, 74, fore + 27], [5, 6, 5]);
