@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "asset_family": "apple-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "apple-family.blend",
+    "sha256": "05878bbb486d260ca70e0f96d2c6583be1eae1882e014199c862515e8e94b00d"
+  },
+  "evaluated_native_mesh": {
+    "filename": "apple-family.json",
+    "sha256": "4d817f0d08547da7d1ac9283102053cee467ba7ca49a40eead250be64d2ed8aa"
+  },
+  "builder": "tools/build-northstar-apples.py",
+  "cpu_preview": "tools/render-northstar-apples.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "crispip",
+      "id": "MN_053",
+      "dex_number": 51,
+      "height_inches": 8,
+      "normal_rgb555": [
+        32767,
+        10813,
+        7754,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/crispip/front.2bpp": "abe0c079abc2bc3780004f4db562d353450fef3a2baed009a76a15123769661c",
+        "gfx/pokemon/crispip/back.2bpp": "6b8ba75cef12c54afec7bd8d7523063cea59da50ffb471c8b03c86c113aadb38",
+        "gfx/pokemon/crispip/normal.gbcpal": "0dfe32a1d93f1054058a4f03e5d0055707206c8d4b9f4f872e239db1993712ab"
+      },
+      "parts": 16,
+      "vertices": 9751,
+      "triangles": 19438,
+      "native_owners": [
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "cidermaw",
+      "id": "MN_054",
+      "dex_number": 52,
+      "height_inches": 26,
+      "normal_rgb555": [
+        32767,
+        15770,
+        16586,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/cidermaw/front.2bpp": "b7e71a5ffa071a176b0838db633dbff927f451cb3ea0a5bef82407e340b3302f",
+        "gfx/pokemon/cidermaw/back.2bpp": "f47e10c37753e3e54b72f557875a743f7a82d7a0b07a5623714cd5b1f5e6b2e5",
+        "gfx/pokemon/cidermaw/normal.gbcpal": "54eda4b5c8734e341b681877b8c501560b117b1a655e1bdf25d7c1e6c64d99b7"
+      },
+      "parts": 22,
+      "vertices": 13579,
+      "triangles": 27070,
+      "native_owners": [
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    }
+  ]
+}
