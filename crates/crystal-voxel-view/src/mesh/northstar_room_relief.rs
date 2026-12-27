@@ -1,0 +1,840 @@
+//! Collision-footprint relief for the present Minnesota interior floor plans.
+//! A whole native 16px quarter must match the committed room/bank/block/phase.
+//! Dynamic shutters, bridges, exits and unknown editions retain their native mesh.
+use super::modeled_interiors::architecture_box;
+use super::{GridGeometry, TerrainMeshData, append_quad, append_solid_quad, append_top};
+use bevy::prelude::Vec3;
+use crystal_render_api::{VisualTile, VisualWorldFrame};
+use serde::Deserialize;
+use std::sync::OnceLock;
+
+#[derive(Deserialize)]
+struct Plan {
+    map: String,
+    bank: String,
+    width: usize,
+    height: usize,
+    style: String,
+    rows: Vec<String>,
+}
+fn plans() -> &'static [Plan] {
+    static PLANS: OnceLock<Vec<Plan>> = OnceLock::new();
+    PLANS.get_or_init(|| {
+        serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
+            .expect("reviewed native room relief plans")
+    })
+}
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Plot {
+    column: usize,
+    row: usize,
+    x: usize,
+    z: usize,
+    role: u8,
+    plan: usize,
+}
+impl Plot {
+    fn indices(self, w: usize) -> [usize; 4] {
+        let i = self.row * w + self.column;
+        [i, i + 1, i + w, i + w + 1]
+    }
+}
+impl Plan {
+    fn cell(&self, x: usize, z: usize) -> Option<(u16, u8)> {
+        let b = self
+            .rows
+            .get(z)?
+            .as_bytes()
+            .get(x.checked_mul(3)?..x.checked_mul(3)? + 3)?;
+        let digit = |a: u8| match a {
+            b'0'..=b'9' => Some(u16::from(a - b'0')),
+            b'a'..=b'f' => Some(u16::from(a - b'a' + 10)),
+            _ => None,
+        };
+        Some((digit(b[0])? * 16 + digit(b[1])?, b[2]))
+    }
+    fn role(&self, x: usize, z: usize) -> u8 {
+        self.cell(x, z).map_or(b'.', |c| c.1)
+    }
+}
+
+pub(super) fn resolve(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    reserved: &mut [bool],
+) -> Vec<Plot> {
+    let Some((plan_id, p)) = plans()
+        .iter()
+        .enumerate()
+        .find(|(_, p)| p.map == frame.map_id.as_ref())
+    else {
+        return Vec::new();
+    };
+    if !frame
+        .source_map_size_core_tiles
+        .is_some_and(|s| s.x as usize == p.width && s.y as usize == p.height)
+        || cells.len() != grid.width * grid.height
+        || reserved.len() != cells.len()
+    {
+        return Vec::new();
+    }
+    let mut result = Vec::new();
+    for z in 0..p.height {
+        for x in 0..p.width {
+            let Some((block, role)) = p.cell(x, z) else {
+                continue;
+            };
+            if role == b'.' {
+                continue;
+            }
+            let (Ok(column), Ok(row)) = (
+                usize::try_from(x as i32 * 2 - frame.grid_origin.x),
+                usize::try_from(z as i32 * 2 - frame.grid_origin.y),
+            ) else {
+                continue;
+            };
+            if column + 1 >= grid.width || row + 1 >= grid.height {
+                continue;
+            }
+            let pp = Plot {
+                column,
+                row,
+                x,
+                z,
+                role,
+                plan: plan_id,
+            };
+            // The original source bank, block and all four phase indices must still be live.
+            // Do not re-interpret a block whose state changed, even if it looks similar.
+            if !pp
+                .indices(grid.width)
+                .into_iter()
+                .enumerate()
+                .all(|(i, k)| {
+                    let s = &cells[k].source;
+                    !reserved[k]
+                        && s.tileset_id.as_ref() == p.bank
+                        && s.metatile_id == block
+                        && usize::from(s.subtile_column) == 2 * (x % 2) + i % 2
+                        && usize::from(s.subtile_row) == 2 * (z % 2) + i / 2
+                })
+            {
+                continue;
+            }
+            // Never own the real boundary warp, including old save recovery exits.
+            if frame
+                .boundary_warps
+                .iter()
+                .any(|v| v.x == x as i32 && v.y == z as i32)
+            {
+                continue;
+            }
+            for k in pp.indices(grid.width) {
+                reserved[k] = true;
+            }
+            result.push(pp);
+        }
+    }
+    result
+}
+
+type Paint = [f32; 3];
+#[derive(Clone, Copy)]
+struct Finish {
+    body: Paint,
+    cap: Paint,
+    edge: Paint,
+    glow: Paint,
+    dark: Paint,
+}
+fn finish(style: &str) -> Finish {
+    let (body, cap, edge, glow, dark) = match style {
+        "manor" => (
+            [0.23, 0.105, 0.071],
+            [0.37, 0.19, 0.12],
+            [0.66, 0.42, 0.19],
+            [0.83, 0.55, 0.28],
+            [0.055, 0.036, 0.042],
+        ),
+        "marais" => (
+            [0.32, 0.47, 0.49],
+            [0.58, 0.69, 0.65],
+            [0.18, 0.34, 0.39],
+            [0.86, 0.75, 0.35],
+            [0.05, 0.15, 0.20],
+        ),
+        "splitrock" => (
+            [0.43, 0.32, 0.17],
+            [0.61, 0.46, 0.28],
+            [0.79, 0.51, 0.17],
+            [0.90, 0.74, 0.40],
+            [0.12, 0.08, 0.055],
+        ),
+        "medical" => (
+            [0.37, 0.53, 0.56],
+            [0.69, 0.80, 0.78],
+            [0.15, 0.41, 0.49],
+            [0.15, 0.86, 0.78],
+            [0.06, 0.17, 0.22],
+        ),
+        "fern" => (
+            [0.17, 0.30, 0.14],
+            [0.31, 0.46, 0.22],
+            [0.73, 0.56, 0.21],
+            [0.65, 0.78, 0.42],
+            [0.071, 0.14, 0.078],
+        ),
+        "flint" => (
+            [0.31, 0.20, 0.14],
+            [0.44, 0.30, 0.21],
+            [0.77, 0.42, 0.16],
+            [0.99, 0.43, 0.09],
+            [0.11, 0.07, 0.06],
+        ),
+        "veil" => (
+            [0.22, 0.23, 0.39],
+            [0.38, 0.40, 0.58],
+            [0.55, 0.47, 0.78],
+            [0.64, 0.71, 0.96],
+            [0.082, 0.083, 0.16],
+        ),
+        "halden" => (
+            [0.16, 0.38, 0.44],
+            [0.32, 0.56, 0.57],
+            [0.70, 0.54, 0.27],
+            [0.39, 0.79, 0.84],
+            [0.047, 0.15, 0.23],
+        ),
+        "champion" => (
+            [0.28, 0.22, 0.31],
+            [0.45, 0.35, 0.45],
+            [0.81, 0.64, 0.27],
+            [0.92, 0.81, 0.58],
+            [0.094, 0.065, 0.13],
+        ),
+        "landing" | "reservoir" | "crossing" => (
+            [0.26, 0.27, 0.23],
+            [0.43, 0.43, 0.33],
+            [0.70, 0.39, 0.13],
+            [0.20, 0.67, 0.72],
+            [0.055, 0.10, 0.13],
+        ),
+        "relay" | "cargo" | "records" | "maintenance" | "transfer" | "studio" | "transmitter"
+        | "sorting" | "exchange" | "vault" | "yard" | "rings" | "uplink" => (
+            [0.18, 0.28, 0.34],
+            [0.29, 0.41, 0.48],
+            [0.59, 0.47, 0.25],
+            [0.19, 0.76, 0.80],
+            [0.047, 0.10, 0.15],
+        ),
+        _ => (
+            [0.31, 0.18, 0.10],
+            [0.48, 0.30, 0.16],
+            [0.72, 0.47, 0.21],
+            [0.83, 0.67, 0.40],
+            [0.10, 0.08, 0.055],
+        ),
+    };
+    Finish {
+        body,
+        cap,
+        edge,
+        glow,
+        dark,
+    }
+}
+// All local relief is built inside its source quarter. Use real source
+// textures on faces that carry signage/dials; not randomized decoration.
+struct Kit<'a> {
+    mesh: &'a mut TerrainMeshData,
+    grid: &'a GridGeometry,
+    plot: Plot,
+    p: Finish,
+    origin: [f32; 2],
+    scale: [f32; 3],
+}
+impl Kit<'_> {
+    fn point(&self, [x, y, z]: [f32; 3]) -> [f32; 3] {
+        [
+            self.origin[0] + x * self.scale[0],
+            y * self.scale[1],
+            self.origin[1] + z * self.scale[2],
+        ]
+    }
+    fn block(&mut self, b: [f32; 6], c: Paint) {
+        let a = self.point([b[0], b[2], b[4]]);
+        let d = self.point([b[1], b[3], b[5]]);
+        architecture_box(
+            &mut self.mesh.solid,
+            [a[0], d[0], a[1], d[1], a[2], d[2]],
+            c,
+        );
+    }
+    fn face(&mut self, vertices: [[f32; 3]; 4], color: Paint) {
+        let v = vertices.map(|p| self.point(p));
+        let a = Vec3::from_array(v[1]) - Vec3::from_array(v[0]);
+        let b = Vec3::from_array(v[2]) - Vec3::from_array(v[0]);
+        let Some(n) = a.cross(b).try_normalize() else {
+            return;
+        };
+        append_solid_quad(
+            &mut self.mesh.solid,
+            v,
+            n.to_array(),
+            [color[0], color[1], color[2], 1.],
+        );
+    }
+    fn uv(&self) -> (f32, f32, f32, f32) {
+        let (u0, _, v0, _) = self.grid.uv(self.plot.column, self.plot.row);
+        let (_, u1, _, v1) = self.grid.uv(self.plot.column + 1, self.plot.row + 1);
+        (u0, u1, v0, v1)
+    }
+    fn top(&mut self, h: f32) {
+        let b = [
+            self.origin[0],
+            self.origin[0] + 16. * self.scale[0],
+            self.origin[1],
+            self.origin[1] + 16. * self.scale[2],
+        ];
+        let uv = self.uv();
+        append_top(&mut self.mesh.textured, b, h * self.scale[1], uv);
+    }
+    fn front(&mut self, b: [f32; 5]) {
+        let [a, d, bottom, top, z] = b;
+        let (u0, u1, v0, v1) = self.uv();
+        let v = [[a, bottom, z], [d, bottom, z], [d, top, z], [a, top, z]].map(|p| self.point(p));
+        append_quad(
+            &mut self.mesh.textured,
+            v,
+            [0., 0., 1.],
+            [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
+            [1.; 4],
+        );
+    }
+    fn ring(&mut self, c: [f32; 2], profile: &[(f32, f32, Paint)]) {
+        for pair in profile.windows(2) {
+            let (r, h, col) = pair[0];
+            let (s, k, _) = pair[1];
+            for i in 0..8 {
+                let angle = std::f32::consts::TAU * i as f32 / 8.;
+                let next = angle + std::f32::consts::TAU / 8.;
+                let q = |a: f32, r: f32, h: f32| [c[0] + r * a.cos(), h, c[1] + r * a.sin()];
+                self.face(
+                    [
+                        q(angle, r, h),
+                        q(angle, s, k),
+                        if s == 0. {
+                            q(next, r, h)
+                        } else {
+                            q(next, s, k)
+                        },
+                        q(next, r, h),
+                    ],
+                    col,
+                )
+            }
+        }
+    }
+    fn wall(&mut self, h: f32) {
+        let f = self.p;
+        self.block([0., 16., 0., h, 0., 16.], f.body);
+        self.block([0., 16., 0., 1.15, 0., 16.], f.dark);
+        self.block([0., 16., h - 1.25, h, 0., 16.], f.cap);
+        self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
+    }
+    fn furniture(&mut self, role: u8) {
+        let f = self.p;
+        // Complete native art remains the surface of low props. The legs,
+        // rails and bevels continue under it, not as a separate floating sprite.
+        match role {
+            b'D' => {
+                for x in [1., 13.] {
+                    for z in [1., 13.] {
+                        self.block([x, x + 2., 0., 5.5, z, z + 2.], f.dark)
+                    }
+                }
+                self.block([0.6, 15.4, 3.7, 6.6, 0.6, 15.4], f.body);
+                self.block([0., 16., 6.6, 7.6, 0., 16.], f.edge);
+                self.top(7.62);
+                self.front([1., 15., 0.8, 6.4, 15.42]);
+            }
+            b'S' => {
+                self.block([0.5, 15.5, 0., 14.8, 0.6, 15.3], f.body);
+                self.block([0., 16., 14.8, 16., 0., 16.], f.cap);
+                for y in [1.2, 6.3, 11.2] {
+                    self.block([0.8, 15.2, y, y + 0.8, 15.2, 16.], f.edge)
+                }
+                self.front([1., 15., 1.9, 14.65, 15.35]);
+            }
+            b'C' => {
+                self.block([1., 15., 0.5, 9.8, 1., 15.], f.body);
+                self.block([0.6, 15.4, 9.3, 10.7, 0.6, 15.4], f.cap);
+                for x in [1., 13.] {
+                    self.block([x, x + 2., 0., 10.9, 0.5, 15.5], f.edge)
+                }
+                self.front([2.7, 13.2, 1.1, 9.0, 15.05]);
+            }
+            b'B' => {
+                self.block([1., 15., 0., 3., 1., 15.], f.dark);
+                self.block([0.5, 15.5, 3., 5.9, 0.4, 15.6], f.body);
+                self.top(5.92);
+                self.block([0.5, 15.5, 5.9, 10.7, 0.4, 2.1], f.cap);
+                self.front([1., 15., 0.6, 3., 15.61]);
+            }
+            b'T' => {
+                // Upper blocked stair half only. Its actual ladder square is
+                // untouched; the short flight climbs from the adjacent landing.
+                let high = if self.plot.z == 0 { 8. } else { 4. };
+                for j in 0..4 {
+                    let z = j as f32 * 4.;
+                    let h = high + (4 - j) as f32;
+                    self.block([1., 15., 0., h, z, z + 4.], f.body);
+                    self.block([0.8, 15.2, h, h + 0.32, z, z + 4.], f.cap);
+                }
+                for x in [0.2, 14.9] {
+                    self.block([x, x + 0.9, 0., high + 4.5, 0., 16.], f.edge);
+                }
+            }
+            b'A' => {
+                // Upright maritime portrait, house glass display or framed instrument.
+                self.block([1., 15., 0., 4.2, 2., 14.], f.dark);
+                self.block([1., 15., 3.9, 14.8, 3., 13.], f.body);
+                self.block([0.6, 15.4, 14.8, 15.8, 2.6, 13.4], f.edge);
+                self.front([1.5, 14.5, 4.6, 14.65, 13.005]);
+                for x in [0.8, 14.2] {
+                    self.block([x, x + 1., 4.3, 14.9, 12.9, 13.75], f.edge);
+                }
+            }
+            b'O' => {
+                // The manor organ has multiple hollow pipes in a walnut housing;
+                // neighboring cells share the same top band and source artwork.
+                self.block([0., 16., 0., 3.5, 1., 15.], f.dark);
+                self.block([0., 16., 3.5, 5., 1., 15.], f.body);
+                let offs = [3.2, 8., 12.8];
+                for (i, x) in offs.into_iter().enumerate() {
+                    let h = 14. + ((self.plot.x + i) % 3) as f32 * 1.1;
+                    self.ring(
+                        [x, 7.6],
+                        &[
+                            (1.7, 5., f.body),
+                            (1.9, 5.5, f.edge),
+                            (1.8, h, f.cap),
+                            (1.45, h + 0.3, f.edge),
+                            (1.25, h, f.dark),
+                            (0., h - 0.7, f.dark),
+                        ],
+                    );
+                }
+                self.front([0.2, 15.8, 0.6, 3.4, 15.005]);
+            }
+            b'P' => {
+                self.block([1., 15., 0., 3., 1., 15.], f.dark);
+                self.ring(
+                    [8., 8.],
+                    &[
+                        (6., 3., f.body),
+                        (6.5, 4., f.edge),
+                        (4., 6., f.body),
+                        (3.5, 11., f.cap),
+                        (5., 12., f.edge),
+                        (4., 13., f.glow),
+                        (0., 14., f.glow),
+                    ],
+                );
+                self.front([1., 15., 0.75, 3., 15.001]);
+            }
+            b'M' => {
+                self.block([1., 15., 0., 2., 1., 15.], f.dark);
+                self.block([1.4, 14.6, 2., 10., 1.4, 14.6], f.body);
+                self.block([0.7, 15.3, 10., 11.5, 0.7, 15.3], f.cap);
+                self.top(11.52);
+                self.front([2., 14., 3., 9.7, 14.62]);
+                for x in [1., 14.] {
+                    self.block([x, x + 1., 2., 10., 15., 15.8], f.edge)
+                }
+            }
+            b'I' => {
+                self.block([0.4, 15.6, 0., 10.6, 0.4, 15.6], f.body);
+                self.block([0., 16., 10.6, 11.7, 0., 16.], f.cap);
+                self.front([0.7, 15.3, 1., 10.5, 15.62]);
+                for z in [1.2, 14.] {
+                    self.block([0.2, 15.8, 11.7, 12.6, z, z + 1.2], f.edge)
+                }
+            }
+            b'G' => {
+                self.ring(
+                    [8., 8.],
+                    &[
+                        (7., 0., f.dark),
+                        (7.2, 0.8, f.body),
+                        (5.3, 4.6, f.cap),
+                        (4.6, 6.7, f.body),
+                        (1.8, 8., f.glow),
+                        (0., 8.45, f.cap),
+                    ],
+                );
+                self.ring(
+                    [4.5, 4.8],
+                    &[
+                        (3.1, 1., f.dark),
+                        (3.7, 4.8, f.body),
+                        (1.3, 6.5, f.cap),
+                        (0., 7., f.cap),
+                    ],
+                );
+            }
+            b'F' => {
+                self.block([0.5, 15.5, 0., 2.5, 0.5, 15.5], f.dark);
+                self.top(2.52);
+                self.ring(
+                    [8., 8.],
+                    &[
+                        (6.8, 2.52, f.body),
+                        (5.5, 4.2, f.edge),
+                        (4., 7., f.cap),
+                        (2.5, 8.8, f.body),
+                        (0., 9.2, f.glow),
+                    ],
+                );
+            }
+            b'V' | b'R' => {
+                let h = if role == b'V' { 9. } else { 12. };
+                self.ring(
+                    [8., 8.],
+                    &[
+                        (7.7, 0., f.dark),
+                        (7.1, 2.6, f.body),
+                        (5.6, h * 0.78, f.cap),
+                        (2.1, h, f.glow),
+                        (0., h + 1.2, f.cap),
+                    ],
+                );
+            }
+            b'Q' => {
+                self.top(-0.4);
+                self.block([0., 16., -2., -0.42, 0., 16.], f.dark);
+            }
+            b'L' => {
+                self.block([0., 16., 0., 2.8, 0., 16.], f.dark);
+                self.top(2.82);
+            }
+            _ => self.top(0.),
+        }
+    }
+}
+
+pub(super) fn append(
+    mesh: &mut TerrainMeshData,
+    grid: &GridGeometry,
+    plots: &[Plot],
+    claimed: &mut [bool],
+) {
+    for &plot in plots {
+        let p = &plans()[plot.plan];
+        let f = finish(&p.style);
+        let idx = plot.indices(grid.width);
+        // Prior authored reservation owns this cell; if some other source
+        // deliberately claimed it, the older object wins rather than clipping.
+        if idx
+            .iter()
+            .any(|&k| claimed[k] || mesh.authored_cells[k].is_some())
+        {
+            continue;
+        }
+        let (w, _, n, _) = grid.bounds(plot.column, plot.row);
+        // Ground remains present under a camera-faded model. This wafer is
+        // never in the occluder range and does not raise player footing.
+        let (_, e, _, s) = grid.bounds(plot.column + 1, plot.row + 1);
+        if plot.role != b'Q' {
+            append_solid_quad(
+                &mut mesh.solid,
+                [[w, -0.01, n], [w, -0.01, s], [e, -0.01, s], [e, -0.01, n]],
+                [0., 1., 0.],
+                [f.dark[0], f.dark[1], f.dark[2], 1.],
+            );
+        }
+        let first_s = mesh.solid.positions.len();
+        let first_t = mesh.textured.positions.len();
+        let scale = [
+            grid.tile_width / 8.,
+            grid.tile_height / 8.,
+            grid.tile_height / 8.,
+        ];
+        let mut k = Kit {
+            mesh,
+            grid,
+            plot,
+            p: f,
+            origin: [w, n],
+            scale,
+        };
+        if plot.role == b'W' {
+            // Rear wall is a room-scale architectural surface; front and
+            // side returns are low cutaways. Internal partitions remain tall
+            // enough to read but not tall enough to hide the player corridor.
+            let h = if plot.z < 2 {
+                22.
+            } else if plot.z + 2 >= p.height {
+                3.5
+            } else if plot.x < 2 || plot.x + 2 >= p.width {
+                7.5
+            } else {
+                11.5
+            };
+            k.wall(h);
+        } else {
+            k.furniture(plot.role)
+        };
+        // All higher relief can disappear in the real camera cutaway. Its
+        // projected floor image is not retained beneath geometry by mistake.
+        if matches!(
+            plot.role,
+            b'W' | b'S' | b'P' | b'I' | b'M' | b'R' | b'V' | b'G' | b'F' | b'A' | b'O' | b'T'
+        ) {
+            mesh.solid
+                .cutaway_ranges
+                .push(first_s..mesh.solid.positions.len());
+            if first_t != mesh.textured.positions.len() {
+                mesh.textured
+                    .cutaway_ranges
+                    .push(first_t..mesh.textured.positions.len());
+            }
+        }
+        for i in idx {
+            claimed[i] = true;
+            mesh.authored_cells[i] = Some("northstar/room-relief");
+            mesh.footing_heights[i] = 0.;
+        }
+    }
+    // One real lantern rather than a mosaic of high little cubes. Match the
+    // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
+    let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
+        return;
+    };
+    let plan = &plans()[first.plan];
+    let all: Vec<_> = (0..plan.height)
+        .flat_map(|z| {
+            (0..plan.width).filter_map(move |x| (plan.role(x, z) == b'L').then_some((x, z)))
+        })
+        .collect();
+    let lens: Vec<_> = plots
+        .iter()
+        .filter(|p| {
+            p.role == b'L'
+                && p.indices(grid.width)
+                    .iter()
+                    .all(|&i| mesh.authored_cells[i] == Some("northstar/room-relief"))
+        })
+        .collect();
+    if all.len() != lens.len() || lens.is_empty() {
+        return;
+    }
+    let x0 = lens.iter().map(|p| p.column).min().unwrap();
+    let x1 = lens.iter().map(|p| p.column).max().unwrap() + 2;
+    let y0 = lens.iter().map(|p| p.row).min().unwrap();
+    let y1 = lens.iter().map(|p| p.row).max().unwrap() + 2;
+    let (w, _, n, _) = grid.bounds(x0, y0);
+    let (_, e, _, s) = grid.bounds(x1 - 1, y1 - 1);
+    let f = finish(&plan.style);
+    let scale = [(e - w) / 16., grid.tile_height / 8., (s - n) / 16.];
+    let start = mesh.solid.positions.len();
+    let mut k = Kit {
+        mesh,
+        grid,
+        plot: first,
+        p: f,
+        origin: [w, n],
+        scale,
+    };
+    k.ring(
+        [8., 8.],
+        &[
+            (6.9, 2.82, f.dark),
+            (7., 4.2, f.edge),
+            (5.8, 5.4, f.body),
+            (4.2, 7., f.edge),
+            (5., 10., f.dark),
+            (5., 17., f.glow),
+            (4.4, 19., f.edge),
+            (2.9, 21., f.cap),
+            (0., 21.5, f.edge),
+        ],
+    );
+    for (x, z) in [(4.8, 4.8), (11.2, 4.8), (4.8, 11.2), (11.2, 11.2)] {
+        k.block([x - 0.28, x + 0.28, 7., 18.0, z - 0.28, z + 0.28], f.edge)
+    }
+    for y in [10.3, 13.2, 16.3] {
+        k.ring(
+            [8., 8.],
+            &[
+                (5.05, y, f.cap),
+                (5.15, y + 0.35, f.glow),
+                (5.05, y + 0.7, f.edge),
+            ],
+        );
+    }
+    mesh.solid
+        .cutaway_ranges
+        .push(start..mesh.solid.positions.len());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_room_plan_is_dense_unique_and_retains_hall_of_fame() {
+        let mut names = std::collections::HashSet::new();
+        for p in plans() {
+            assert!(names.insert(&p.map));
+            assert_eq!(p.rows.len(), p.height);
+            for z in 0..p.height {
+                assert_eq!(p.rows[z].len(), 3 * p.width);
+                for x in 0..p.width {
+                    let (_, r) = p.cell(x, z).unwrap();
+                    assert!(b".WDCSBPMIGFVQRLAOT".contains(&r));
+                }
+            }
+        }
+        assert!(names.len() >= 50);
+        assert!(!names.iter().any(|n| n.as_str() == "MnLeagueHallOfFame"));
+    }
+    #[test]
+    fn all_fittings_are_finite_and_inside_their_own_footprint() {
+        let g = GridGeometry {
+            width: 2,
+            height: 2,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let p = Plot {
+            column: 0,
+            row: 0,
+            x: 0,
+            z: 0,
+            role: b'D',
+            plan: 0,
+        };
+        for role in b"WDCSBPMIGFVQRLAOT" {
+            let mut m = TerrainMeshData::default();
+            let mut k = Kit {
+                mesh: &mut m,
+                grid: &g,
+                plot: p,
+                p: finish("medical"),
+                origin: [0., 0.],
+                scale: [1.; 3],
+            };
+            if *role == b'W' {
+                k.wall(12.)
+            } else {
+                k.furniture(*role)
+            };
+            for surface in [&m.solid, &m.textured] {
+                for v in &surface.positions {
+                    assert!(v.iter().all(|f| f.is_finite()));
+                    assert!(
+                        (-0.02..=16.02).contains(&v[0]) && (-0.02..=16.02).contains(&v[2]),
+                        "role {} : {v:?}",
+                        *role as char
+                    );
+                }
+            }
+        }
+    }
+    #[test]
+    fn native_source_footprint_guard_preserves_warps_floor_and_changed_blocks() {
+        use bevy::prelude::{IVec2, UVec2};
+        use crystal_render_api::VisualTileSource;
+        for target in [
+            "MnDuluthManorHall",
+            "MnIceOperations",
+            "MnDepotExchange",
+            "MnBoundaryLanding",
+            "MnGrandMaraisLighthouseLantern",
+            "MnLeagueRoom4",
+            "MnMinneapolisPulseLab",
+        ] {
+            let p = plans().iter().find(|p| p.map == target).unwrap();
+            let w = p.width * 2;
+            let h = p.height * 2;
+            let g = GridGeometry {
+                width: w,
+                height: h,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let mut tiles: Vec<_> = (0..w * h)
+                .map(|i| {
+                    let (x, y) = (i % w, i / w);
+                    let (block, _) = p.cell(x / 2, y / 2).unwrap();
+                    VisualTile {
+                        column: x as u32,
+                        row: y as u32,
+                        source: VisualTileSource {
+                            tileset_id: p.bank.as_str().into(),
+                            metatile_id: block,
+                            subtile_column: (x % 4) as u8,
+                            subtile_row: (y % 4) as u8,
+                            tile_index: 0,
+                        },
+                        texture: Default::default(),
+                        animation_frames: None,
+                        priority: false,
+                    }
+                })
+                .collect();
+            let frame = VisualWorldFrame {
+                map_id: target.into(),
+                source_map_size_core_tiles: Some(UVec2::new(p.width as u32, p.height as u32)),
+                grid_origin: IVec2::ZERO,
+                ..Default::default()
+            };
+            let mut reserved = vec![false; w * h];
+            let plots = resolve(&frame, &tiles.iter().collect::<Vec<_>>(), &g, &mut reserved);
+            let want = p
+                .rows
+                .iter()
+                .map(|r| {
+                    r.as_bytes()
+                        .chunks_exact(3)
+                        .filter(|c| c[2] != b'.')
+                        .count()
+                })
+                .sum::<usize>();
+            assert!(want > 0);
+            assert_eq!(plots.len(), want, "{target}");
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; w * h],
+                footing_heights: vec![0.; w * h],
+                ..Default::default()
+            };
+            let mut claimed = vec![false; w * h];
+            append(&mut mesh, &g, &plots, &mut claimed);
+            assert_eq!(claimed, reserved, "{target}");
+            assert!(mesh.footing_heights.iter().all(|h| *h == 0.));
+            let sample = plots[plots.len() / 2];
+            let first = sample.indices(w)[0];
+            tiles[first].source.metatile_id = u16::MAX;
+            let mut reserved = vec![false; w * h];
+            let changed = resolve(&frame, &tiles.iter().collect::<Vec<_>>(), &g, &mut reserved);
+            assert_eq!(changed.len(), want - 1, "{target}");
+            assert!(sample.indices(w).iter().all(|&i| !reserved[i]));
+            let mut with_warp = frame;
+            let second = plots[0];
+            with_warp.boundary_warps = vec![IVec2::new(second.x as i32, second.z as i32)].into();
+            let mut reserved = vec![false; w * h];
+            let fewer = resolve(
+                &with_warp,
+                &tiles.iter().collect::<Vec<_>>(),
+                &g,
+                &mut reserved,
+            );
+            assert_eq!(fewer.len(), want - 2, "{target}");
+        }
+    }
+}

@@ -28,6 +28,7 @@ mod live;
 #[path = "mesh/northstar.rs"]
 mod northstar;
 mod northstar_gyms;
+mod northstar_room_relief;
 
 #[path = "mesh/buoy_course.rs"]
 mod buoy_course;

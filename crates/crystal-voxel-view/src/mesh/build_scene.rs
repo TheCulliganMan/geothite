@@ -292,6 +292,9 @@ fn build_terrain_mesh_internal_with_background(
         Vec::new()
     };
     let mut authored_reserved = vec![false; cell_count];
+    let northstar_room_plots = if images.is_some() && authored_enabled {
+        northstar_room_relief::resolve(frame, &original_cells, &geometry, &mut authored_reserved)
+    } else { Vec::new() };
     let clearing = if images.is_some() && authored_enabled {
         glacier_clearing::reserve(frame, &original_cells, &mut authored_reserved)
     } else {
@@ -810,6 +813,7 @@ fn build_terrain_mesh_internal_with_background(
     crate::loading_trace::phase(&mut trace_phase, "region.append_authored_assets");
     let mut claimed_by_building = vec![false; cell_count];
     let mut claimed_by_tree = live_claimed;
+    northstar_room_relief::append(&mut mesh, &geometry, &northstar_room_plots, &mut claimed_by_tree);
     glacier_clearing::append(&mut mesh, &geometry, &clearing, &mut claimed_by_tree);
     if authored_enabled && images.is_some() {
         minnesota_architecture::append_landmarks(&mut mesh, frame, &original_cells, &geometry, &mut claimed_by_tree);
