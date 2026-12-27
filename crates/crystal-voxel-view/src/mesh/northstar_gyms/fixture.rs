@@ -121,6 +121,61 @@ impl<'a> Fixture<'a> {
                 .push(start_textured..self.mesh.textured.positions.len());
         }
     }
+    /// Joined narrow metal beam around a native catwalk. Both ends reach
+    /// the source footprint boundary so neighboring beams really connect.
+    /// Every component sits inside an already blocked WALL/rail tile;
+    /// no height, footing or crossing changes are applied to walk tiles.
+    pub(super) fn airworks_truss(&mut self, vertical: bool, barrier: bool) {
+        self.picture([0., 16.], [0., 0.], [0., 16.]);
+        let alloy = [0.31, 0.45, 0.57];
+        let dark = [0.08, 0.15, 0.23];
+        let rail = [0.60, 0.73, 0.77];
+        let h = if barrier { 8. } else { 6. };
+        let mut segment = |w, e, b, t, n, s, color| {
+            if vertical {
+                self.block([n, s, b, t, w, e], color)
+            } else {
+                self.block([w, e, b, t, n, s], color)
+            }
+        };
+        segment(0., 16., 0., 1.1, 4.7, 11.3, dark);
+        segment(0., 16., 1.1, 2.1, 5.5, 10.5, alloy);
+        segment(0., 16., h - 1.0, h, 6.1, 9.9, rail);
+        for x in [0.8, 8., 15.2] {
+            segment(x - 0.55, x + 0.55, 2.1, h - 1., 6.7, 9.3, alloy);
+        }
+        segment(0., 16., 3.3, 4.0, 6.8, 9.2, alloy);
+        if barrier {
+            for x in [2., 7., 12.] {
+                segment(x, x + 2.5, h, h + 0.2, 6.1, 9.9, BRASS);
+            }
+        }
+    }
+
+    /// Authentic top-row window only: frame the source porthole in a deep
+    /// steel bulkhead, keeping the original graphic inside the opening.
+    pub(super) fn airworks_porthole(&mut self) {
+        self.picture([0., 16.], [0., 0.], [0., 16.]);
+        let first_s = self.mesh.solid.positions.len();
+        let first_t = self.mesh.textured.positions.len();
+        self.block([0., 16., 0., 22., 0., 4.], [0.12, 0.23, 0.34]);
+        self.block([0., 16., 21., 23., 0., 6.], [0.47, 0.61, 0.72]);
+        self.block([0., 16., 0., 2., 0., 7.], INK);
+        self.block([1.2, 14.8, 4., 19., 4., 5.1], [0.40, 0.52, 0.63]);
+        self.block([2.4, 13.6, 5.5, 17.5, 5.1, 5.5], INK);
+        self.inlay([3.0, 13.0], [16.9, 5.55], [6., 5.55], [2., 2., 14., 14.]);
+        for x in [1.7, 14.3] {
+            self.block([x - 0.55, x + 0.55, 2., 21., 4., 6.], [0.28, 0.40, 0.53]);
+        }
+        self.mesh
+            .solid
+            .cutaway_ranges
+            .push(first_s..self.mesh.solid.positions.len());
+        self.mesh
+            .textured
+            .cutaway_ranges
+            .push(first_t..self.mesh.textured.positions.len());
+    }
     fn point(&self, point: [f32; 3]) -> [f32; 3] {
         (self.origin + self.scale * Vec3::from_array(point)).to_array()
     }

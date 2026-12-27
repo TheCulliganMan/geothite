@@ -6,6 +6,7 @@ use crystal_render_api::{VisualTile, VisualWorldFrame};
 use super::{Direction, GridGeometry, TerrainMeshData};
 use crate::profile::SOURCE_TILE_HEIGHT;
 
+mod airworks;
 mod fixture;
 mod galleries;
 mod landscape;
@@ -157,6 +158,7 @@ pub(super) fn append(
         return;
     };
     substation::append(mesh, frame, course, cells, grid, claimed);
+    airworks::append(mesh, frame, course, cells, grid, claimed);
     let mut heights = vec![0.; cells.len()];
     let mut placements = Vec::new();
     for (i, tile) in cells.iter().enumerate() {
@@ -217,6 +219,22 @@ pub(super) fn append(
                 && matches!(name, "breaker" | "control")
             {
                 stage.substation_switch(name);
+            } else if course.map == "MnStCloudGym"
+                && size.x == 22
+                && size.y == 18
+                && matches!(name, "beam" | "rail" | "barrier")
+            {
+                stage.airworks_truss(
+                    name == "beam" && matches!(tile.source.metatile_id, 0x09 | 0x0a),
+                    name == "barrier",
+                );
+            } else if course.map == "MnStCloudGym"
+                && size.x == 22
+                && size.y == 18
+                && row == 0
+                && matches!(name, "window" | "glass")
+            {
+                stage.airworks_porthole();
             } else {
                 stage.furnish(name, course.map, height);
             }
