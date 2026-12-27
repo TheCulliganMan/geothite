@@ -249,6 +249,71 @@ fn r01_next_input(
     None
 }
 
+/// Choose a nearby, reachable pair of real encounter-grass cells from the
+/// currently loaded native map rather than repeating an old coordinate which
+/// might now be a road, snowbank, ledge or decorative tile.
+pub(super) fn r01_encounter_grass_pair(c: &VisibleShellController) -> [(i16, i16); 2] {
+    use crystal_core::world::collision::{is_grass_encounter_permission, sample_collision};
+    use crystal_core::world::movement::{
+        StepOptions, StepOutcome, attempt_step_with_occupied_tiles,
+    };
+    let world = c.shell.shell.session().overworld();
+    assert_eq!(world.map.name, "MnR01C00R00");
+    let origin = world.player.tile;
+    let occupied = world
+        .occupied_tiles_checked()
+        .expect("live actors while looking for grass");
+    let options = StepOptions {
+        force_step_after_turn: true,
+        ..StepOptions::default()
+    };
+    let grass = |tile| {
+        sample_collision(&world.map, &world.tileset, tile)
+            .is_some_and(|sample| is_grass_encounter_permission(sample.permission))
+    };
+    let mut pairs = Vec::new();
+    for y in 1..world.map.height as i16 * 2 - 1 {
+        for x in 1..world.map.width as i16 * 2 - 1 {
+            let a = TilePosition::new(x, y);
+            if !grass(a) || occupied.iter().any(|entry| entry.tile == a) {
+                continue;
+            }
+            for (direction, back) in [
+                (Direction::Right, Direction::Left),
+                (Direction::Down, Direction::Up),
+            ] {
+                let b = a.moved(direction);
+                if !grass(b) {
+                    continue;
+                }
+                let mut probe = world.player.clone();
+                probe.tile = a;
+                if !matches!(attempt_step_with_occupied_tiles(&mut probe, direction, &world.map, &world.tileset, options, &occupied), StepOutcome::Moved { to, .. } if to == b)
+                {
+                    continue;
+                }
+                if !matches!(attempt_step_with_occupied_tiles(&mut probe, back, &world.map, &world.tileset, options, &occupied), StepOutcome::Moved { to, .. } if to == a)
+                {
+                    continue;
+                }
+                let distance = origin.x.abs_diff(a.x) + origin.y.abs_diff(a.y);
+                pairs.push((distance, a, b));
+            }
+        }
+    }
+    pairs.sort_by_key(|(distance, a, b)| (*distance, a.y, a.x, b.y, b.x));
+    let failed = HashSet::new();
+    let (_, a, b) = pairs
+        .into_iter()
+        .find(|(_, a, b)| {
+            (origin == *a || r01_next_input(c, *a, &failed).is_some())
+                && (origin == *b || r01_next_input(c, *b, &failed).is_some())
+        })
+        .expect("reachable pair of actual native encounter grass cells");
+    eprintln!("R01 live encounter grass: {:?} and {:?}", a, b);
+    [(a.x, a.y), (b.x, b.y)]
+}
+
 /// A blackout ends this walk at the real recovery map instead of resuming a
 /// stale route plan. The caller must heal and plan a fresh departure.
 pub(super) fn try_trail_with(

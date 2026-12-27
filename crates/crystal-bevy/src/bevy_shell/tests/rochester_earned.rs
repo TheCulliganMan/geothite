@@ -1318,61 +1318,121 @@ pub(super) fn checkout(
     assert!(c.snapshot().expect("closed shop").pending_shop.is_none());
 }
 
+fn carried_capture_balls(c: &mut VisibleShellController) -> u32 {
+    c.snapshot()
+        .expect("actual catching supplies")
+        .bag
+        .balls
+        .iter()
+        .map(|ball| u32::from(ball.quantity))
+        .sum()
+}
+
 fn recruit(c: &mut VisibleShellController, r: &CrystalRuntime, root: &crystal_assets::AssetRoot) {
-    indoor_walk(c, r, (15, 8));
-    super::winona::enter_room(c, GameButton::Up, "MnRochesterPokecenter1F");
-    heal(c, r);
-    clinic_exit(c, r);
-    indoor_walk(c, r, (38, 18));
-    travel(c, GameButton::Right, "MnR01C00R00", (0, 24));
-    // Look for a useful second partner after the two gym qualifications.
-    // These are the pack's ordinary scaled encounters, with no RNG/level edits.
+    if c.snapshot()
+        .expect("current carried party")
+        .party
+        .slots
+        .len()
+        == 2
+    {
+        return;
+    }
+    fn depart(c: &mut VisibleShellController, r: &CrystalRuntime) {
+        if c.snapshot()
+            .expect("recruitment departure")
+            .overworld
+            .map_name
+            == "MnRochester"
+        {
+            indoor_walk(c, r, (15, 8));
+            super::winona::enter_room(c, GameButton::Up, "MnRochesterPokecenter1F");
+        }
+        heal(c, r);
+        clinic_exit(c, r);
+        // Every replacement ball is purchased in the actual town Mart from
+        // earned trainer winnings; no bag item or money is injected.
+        if carried_capture_balls(c) == 0 {
+            let quantity = (c.shell.shell.session().state().money
+                / u32::from(r.data().items["POKE_BALL"].price))
+            .min(5) as u16;
+            assert!(
+                quantity > 0,
+                "catching supplies require actual earned money"
+            );
+            buy(c, r, "POKE_BALL", quantity);
+        }
+        indoor_walk(c, r, (38, 18));
+        travel(c, GameButton::Right, "MnR01C00R00", (0, 24));
+    }
+    depart(c, r);
+    let mut grass = super::rochester::r01_encounter_grass_pair(c);
+    let mut encounters = 0usize;
     for step in 0..256 {
         if c.snapshot().expect("recruited party").party.slots.len() == 2 {
             break;
         }
-        let tile = if step % 2 == 0 { (54, 24) } else { (57, 24) };
+        if carried_capture_balls(c) == 0 {
+            training_return::play(c, r, root, "fresh-recruit-no-balls-return");
+            depart(c, r);
+            grass = super::rochester::r01_encounter_grass_pair(c);
+        }
+        let tile = grass[step % 2];
         let arrived = try_trail_with(c, r, tile, |c| {
             let s = c.snapshot().expect("visible encounter");
             let b = s.battle.as_ref().expect("wild partner");
-            if s.party.slots.len() < 2
-                && b.enemy_pokemon.level >= 8
-                && b.enemy_pokemon.level <= s.party.slots[0].pokemon.level + 1
-            {
-                let _ = try_battle(c, r, "WILD", "");
-            } else {
+            if s.party.slots.len() >= 2 || s.bag.balls.iter().all(|ball| ball.quantity == 0) {
                 flee(c);
+                return;
+            }
+            // Route 1 intentionally preserves low-level Pokemon availability.
+            // Do not discard its ordinary encounters for an artificial L8 floor.
+            // Throw immediately at much weaker opponents to avoid a one-hit KO.
+            encounters += 1;
+            let species = b.enemy_pokemon.species.id.clone();
+            let level = b.enemy_pokemon.level;
+            let balls = s
+                .bag
+                .balls
+                .iter()
+                .map(|ball| u32::from(ball.quantity))
+                .sum::<u32>();
+            eprintln!(
+                "R01 native recruitment encounter #{encounters}: {species} Lv{level}, carried balls {balls}"
+            );
+            let caught = if level.saturating_add(3) <= s.party.slots[0].pokemon.level {
+                try_recruit_without_weakening(c, r)
+            } else {
+                try_recruit(c, r)
+            };
+            if caught {
+                let after = c.snapshot().expect("actual party after catching");
+                assert_eq!(after.party.slots.len(), 2);
+                assert!(
+                    after
+                        .party
+                        .slots
+                        .iter()
+                        .any(|slot| slot.pokemon.species.id == species
+                            && slot.pokemon.level == level)
+                );
+                eprintln!(
+                    "R01 actual caught partner: {species} Lv{level}, remaining balls {}",
+                    carried_capture_balls(c)
+                );
             }
         });
         if !arrived {
             at(c, "MnRochesterPokecenter1F", clinic_arrival(r));
             continue_in_place(c, root, r, "fresh-recruit-blackout");
-            heal(c, r);
-            clinic_exit(c, r);
-            if c.shell
-                .shell
-                .session()
-                .state()
-                .bag
-                .quantity(&r.data().items["POKE_BALL"])
-                == 0
-            {
-                let quantity = (c.shell.shell.session().state().money
-                    / u32::from(r.data().items["POKE_BALL"].price))
-                .min(3) as u16;
-                assert!(
-                    quantity > 0,
-                    "catching supplies require actual earned money"
-                );
-                buy(c, r, "POKE_BALL", quantity);
-            }
-            indoor_walk(c, r, (38, 18));
-            travel(c, GameButton::Right, "MnR01C00R00", (0, 24));
+            depart(c, r);
+            grass = super::rochester::r01_encounter_grass_pair(c);
         }
     }
     assert_eq!(
         c.snapshot().expect("native recruitment").party.slots.len(),
-        2
+        2,
+        "{encounters} actual encounter attempts must earn an ordinary caught partner"
     );
     training_return::play(c, r, root, "fresh-recruit-return-blackout");
 }
@@ -1401,8 +1461,9 @@ fn train_for_care(
         indoor_walk(c, r, (38, 18));
         travel(c, GameButton::Right, "MnR01C00R00", (0, 24));
         let mut fought = false;
+        let grass = super::rochester::r01_encounter_grass_pair(c);
         for step in 0..64 {
-            let target = if step % 2 == 0 { (54, 24) } else { (57, 24) };
+            let target = grass[step % 2];
             let arrived = try_trail_with(c, r, target, |c| {
                 if fought {
                     flee(c);
@@ -1789,4 +1850,39 @@ pub(super) fn care_badge() -> (
 #[ignore = "requires connected Rochester via CRYSTAL_WINONA_TEST_PACK"]
 fn rochester_earned_starter_route_trainers_first_badge_and_continue() {
     let _ = care_badge();
+}
+
+#[test]
+#[ignore = "requires actual same-pack CRYSTAL_R01_RECRUIT_EARNED_SAVE after two Care trainers"]
+fn r01_earned_second_gym_trainer_recruits_native_grass_partner() {
+    let (root, runtime) = super::winona::load();
+    let path = std::path::PathBuf::from(
+        std::env::var_os("CRYSTAL_R01_RECRUIT_EARNED_SAVE")
+            .expect("actual earned second-trainer save"),
+    );
+    let mut c = VisibleShellController::load_save(root.clone(), runtime.clone(), path, None)
+        .expect("Continue real same-pack campaign");
+    c.set_runtime_journal_enabled(false);
+    let before = c.snapshot().expect("earned trainer checkpoint");
+    assert_eq!(before.overworld.map_name, "MnRochester");
+    assert_eq!(before.party.slots.len(), 1);
+    for flag in [
+        "EVENT_MN_GYM_1_TRAINER_1_DEFEATED",
+        "EVENT_MN_GYM_1_TRAINER_2_DEFEATED",
+        "EVENT_MN_JOSIE_BLUFF_WON",
+        "EVENT_MN_N2_TAMARACK_DEBRIEF",
+    ] {
+        assert!(event(&c, flag));
+    }
+    let badges = c.shell.shell.session().state().badges.johto;
+    recruit(&mut c, &runtime, &root);
+    let after = c.snapshot().expect("authentically caught partner");
+    assert_eq!(after.party.slots.len(), 2);
+    assert_eq!(
+        before.party.slots[0].pokemon.species.id,
+        after.party.slots[0].pokemon.species.id
+    );
+    assert_eq!(c.shell.shell.session().state().badges.johto, badges);
+    assert!(!event(&c, "EVENT_MN_GYM_1_DEFEATED"));
+    continue_in_place(&mut c, &root, &runtime, "earned-caught-second-partner");
 }
