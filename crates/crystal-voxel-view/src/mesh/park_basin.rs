@@ -356,6 +356,73 @@ mod tests {
     use super::*;
     use crystal_render_api::VisualTileSource;
     #[test]
+    fn formal_pool_optics_contour_covers_exact_native_wet_dry_boundary_without_internal_edges() {
+        use std::collections::BTreeSet;
+        // Read the actual WESL contour, rather than maintaining a second,
+        // independently guessed copy of the basin in this test. Each pair
+        // is a source-cell corner. Expand its axis-aligned segments into
+        // unit edges and compare against the raw wet-cell mask.
+        let shader = include_str!("../voxel_surface.wesl");
+        let edge = |a: (i32, i32), b: (i32, i32)| if a < b { (a,b) } else { (b,a) };
+        for (basin, label) in [(0, "FORMAL_NORTH_BOUNDARY"), (1, "FORMAL_SOUTH_BOUNDARY")] {
+            let rows = shader.split_once(&format!("const {label}:")).unwrap().1
+                .split_once("= array<vec2<f32>,12>(").unwrap().1
+                .split_once(");").unwrap().0;
+            let points = rows.split("vec2<f32>(").skip(1).map(|part| {
+                let pair = part.split_once(')').unwrap().0.split_once(',').unwrap();
+                let x = pair.0.trim().parse::<f32>().unwrap();
+                let z = pair.1.trim().parse::<f32>().unwrap();
+                assert_eq!(x.fract(),0.);
+                assert_eq!(z.fract(),0.);
+                (x as i32,z as i32)
+            }).collect::<Vec<_>>();
+            assert_eq!(points.len(),12);
+            let mut contour = BTreeSet::new();
+            for (&a,&b) in points.iter().zip(points.iter().cycle().skip(1)) {
+                assert!(a!=b && (a.0==b.0 || a.1==b.1));
+                let step=((b.0-a.0).signum(),(b.1-a.1).signum());
+                let mut q=a;
+                while q!=b {
+                    let next=(q.0+step.0,q.1+step.1);
+                    assert!(contour.insert(edge(q,next)),"duplicate contour segment");
+                    q=next;
+                }
+            }
+            let wet=|x,z| raw_basin(IVec2::new(x,z)).is_some_and(|(owner,_)|owner==basin);
+            let mut actual=BTreeSet::new();
+            for z in 12..56 {
+                for x in 48..68 {
+                    if !wet(x,z) {continue;}
+                    for ((nx,nz),a,b) in [
+                        ((x,z-1),(x,z),(x+1,z)),
+                        ((x+1,z),(x+1,z),(x+1,z+1)),
+                        ((x,z+1),(x+1,z+1),(x,z+1)),
+                        ((x-1,z),(x,z+1),(x,z)),
+                    ] {
+                        if !wet(nx,nz) {actual.insert(edge(a,b));}
+                    }
+                }
+            }
+            assert_eq!(contour,actual,"shader must see precisely the real wet/dry contour");
+            // The signed-free distance to a true finite boundary is
+            // continuous at both former artificial x52/x64 seams.
+            let distance=|x:f32,z:f32| points.iter().zip(points.iter().cycle().skip(1))
+                .map(|(&(ax,az),&(bx,bz))| {
+                    let a=bevy::prelude::Vec2::new(ax as f32,az as f32);
+                    let b=bevy::prelude::Vec2::new(bx as f32,bz as f32);
+                    let segment=b-a;
+                    let delta=bevy::prelude::Vec2::new(x,z)-a;
+                    (delta-segment*(delta.dot(segment)/segment.length_squared()).clamp(0.,1.)).length()
+                }).fold(f32::INFINITY,f32::min);
+            let z=if basin==0 {22.} else {48.};
+            for x in [52.,64.] {
+                assert!((distance(x-0.01,z)-distance(x+0.01,z)).abs()<0.021);
+                assert!(distance(x,z)>2.9,"former internal seam is not shoreline");
+            }
+        }
+    }
+
+    #[test]
     fn cropped_native_park_keeps_actual_static_or_projected_water_without_plaza_samples() {
         use bevy::prelude::{Handle, UVec2, Vec2};
         let frame = VisualWorldFrame {

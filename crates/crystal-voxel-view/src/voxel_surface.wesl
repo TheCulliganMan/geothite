@@ -483,21 +483,42 @@ fn pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, deep: vec3<f3
     return result;
 }
 
-// The two Route 4 stone basins have a wide body and a narrow landing-side
-// neck, mirrored across the boardwalk. Coordinates here are their actual
-// source subtiles, not a texture or a camera-dependent footprint.
+// Actual 8px source-cell contour of the two Route 4 formal basins.
+// The old rectangular broad/narrow approximation introduced a sharp
+// discontinuity exactly at x52 and x64: the edge distance jumped from
+// almost zero to three tiles across an interior line. This produced giant
+// pale rectangular shelves inside the pool. Sample the true wet/dry
+// boundary instead, including the short stepped shoulders and corner caps.
+const FORMAL_NORTH_BOUNDARY: array<vec2<f32>,12> = array<vec2<f32>,12>(
+    vec2<f32>(49.0,14.0), vec2<f32>(50.0,14.0), vec2<f32>(50.0,13.0),
+    vec2<f32>(66.0,13.0), vec2<f32>(66.0,14.0), vec2<f32>(67.0,14.0),
+    vec2<f32>(67.0,32.0), vec2<f32>(64.0,32.0), vec2<f32>(64.0,34.0),
+    vec2<f32>(52.0,34.0), vec2<f32>(52.0,32.0), vec2<f32>(49.0,32.0)
+);
+const FORMAL_SOUTH_BOUNDARY: array<vec2<f32>,12> = array<vec2<f32>,12>(
+    vec2<f32>(49.0,44.0), vec2<f32>(52.0,44.0), vec2<f32>(52.0,42.0),
+    vec2<f32>(64.0,42.0), vec2<f32>(64.0,44.0), vec2<f32>(67.0,44.0),
+    vec2<f32>(67.0,54.0), vec2<f32>(66.0,54.0), vec2<f32>(66.0,55.0),
+    vec2<f32>(50.0,55.0), vec2<f32>(50.0,54.0), vec2<f32>(49.0,54.0)
+);
+fn formal_boundary_distance(p: vec2<f32>, boundary: array<vec2<f32>,12>) -> f32 {
+    var closest_squared = 16384.0;
+    for (var i=0u; i<12u; i=i+1u) {
+        let a = boundary[i];
+        let b = boundary[(i+1u)%12u];
+        let segment = b-a;
+        let delta = p-a;
+        let along = clamp(dot(delta,segment)/dot(segment,segment),0.0,1.0);
+        let nearest = delta-segment*along;
+        closest_squared = min(closest_squared,dot(nearest,nearest));
+    }
+    return sqrt(closest_squared);
+}
 fn formal_pool_edge(p: vec2<f32>) -> f32 {
-    let north_pool = p.y < 39.0;
-    let top = select(42.0, 13.0, north_pool);
-    let bottom = select(55.0, 34.0, north_pool);
-    let neck = select(44.0 - p.y, p.y - 32.0, north_pool);
-    let broad_side = min(p.x-49.0,67.0-p.x);
-    let narrow_side = min(p.x-52.0,64.0-p.x);
-    let shoulder = min(abs(p.y-select(44.0,32.0,north_pool)),
-        min(abs(p.x-52.0),abs(p.x-64.0)));
-    let side = select(broad_side,narrow_side,neck>0.0);
-    let inset = select(8.0,shoulder,broad_side<3.0);
-    return max(0.0,min(min(side,inset),min(p.y-top,bottom-p.y)));
+    if p.y < 39.0 {
+        return formal_boundary_distance(p, FORMAL_NORTH_BOUNDARY);
+    }
+    return formal_boundary_distance(p, FORMAL_SOUTH_BOUNDARY);
 }
 
 // Value and analytic gradient of a map-anchored random field. Quintic
