@@ -91,7 +91,7 @@ fn plaque(
 }
 /// True square-section structural beam in three-dimensional space.
 pub(super) fn beam(h: &mut Structure, p: [f32; 3], q: [f32; 3], radius: f32, color: Paint) {
-    let cv = |[x, y, d]| Vec3::new(x, y, -d);
+    let cv = |[x, y, d]: [f32; 3]| Vec3::new(x, y, -d);
     let (a, b) = (cv(p), cv(q));
     let Some(dir) = (b - a).try_normalize() else {
         return;

@@ -88,9 +88,10 @@ pub(super) fn wall_picture(k: &mut Kit<'_>, p: &[&Plot], y0: f32, y1: f32, z: f3
     let b = p.iter().map(|p| p.row).max().unwrap() + 1;
     let (u0, _, v0, _) = k.grid.uv(l, t);
     let (_, u1, _, v1) = k.grid.uv(r, b);
+    let points = [[0.05, y0, z], [15.95, y0, z], [15.95, y1, z], [0.05, y1, z]].map(|v| k.point(v));
     append_quad(
         &mut k.mesh.textured,
-        [[0.05, y0, z], [15.95, y0, z], [15.95, y1, z], [0.05, y1, z]].map(|v| k.point(v)),
+        points,
         [0., 0., 1.],
         [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
         [1.; 4],
