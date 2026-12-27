@@ -308,6 +308,27 @@ fn sculpted_tower() -> &'static crate::interior_models::Model {
         .expect("original Blender Duluth lift tower")
     })
 }
+pub(super) fn sculpted_span(h: &mut Structure, from: f32, to: f32, z: f32) {
+    static SPAN: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
+    let model = SPAN.get_or_init(|| {
+        crate::interior_models::Model::parse(crate::model_storage::include_model!(
+            "models/northstar_landmarks/duluth_lift_span.mesh.json"
+        ))
+        .expect("original Blender Duluth lift span")
+    });
+    let (u, v) = (h.grid.tile_width, h.grid.tile_height);
+    model.append_fitted(
+        h.surface,
+        [
+            h.west + from * u,
+            h.west + to * u,
+            h.south - (z + 0.34) * v,
+            h.south - z * v,
+        ],
+        4.6 * v,
+        2.3 * v,
+    );
+}
 pub(super) fn lattice_tower(h: &mut Structure, x: f32, z: f32, snow: bool) {
     let (u, v) = (h.grid.tile_width, h.grid.tile_height);
     // Complete native WALL course already matched by the landmark owner.
