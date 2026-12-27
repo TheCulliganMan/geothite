@@ -554,99 +554,21 @@ fn rhythm(m: &mut Model, name: &str) {
 }
 
 fn popcorn(m: &mut Model, name: &str) {
-    let stage = match name {
-        "pipcorn" => 0,
-        "pufflare" => 1,
-        _ => 2,
-    };
-    let seed = m.pigment(LIGHT);
-    let white = m.pigment(WHITE);
-    let husk = m.pigment(DARK);
-    for (s, arm, tip, foot) in SIDES {
-        let spread = 18 + stage * 6;
-        m.taper(foot, DARK, [s * 8, 36, 1], [s * spread, 9, 5], 7, 6);
-        m.leaf(
-            foot,
-            DARK,
-            [s * (spread - 7), 15, 1],
-            [s * (spread + 16), 0, 16],
-            10,
-            11,
-        );
-        if stage == 0 {
-            m.leaf(arm, DARK, [s * 9, 35, 1], [s * 26, 25, 8], 8, 6);
-        } else {
-            m.hinge(tip, [s * 28, 43, 6]);
-            m.tilt(arm, WHITE, [s * 25, 45, 3], [14, 18, 15], [0, 0, s * 31]);
-            let side = s as f32;
-            m.surface(tip, "hull", [36, 22], |row, a| {
-                let t = row as f32 / 22.;
-                let (f, x) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).powf(0.48);
-                let point = Vec3::new(
-                    side * (29. + 16. * t) + 17. * x * span,
-                    26. + 35. * t + side * 4.,
-                    12. + span * (17. * f + 2.6 * (9. * x - 2. * t).cos()),
-                );
-                let stripe = (1. - 5. * (x - 0.3 * side).abs()).max(0.);
-                let color = if s < 0 && stage == 1 {
-                    white.lerp(seed, 0.2)
-                } else {
-                    let crack = (1. - 14. * (t - 0.36 - 0.15 * x.abs()).abs()).max(0.);
-                    husk.lerp(seed, 0.8 * stripe.max(crack * 0.62))
-                };
-                (point, color)
-            });
+    let stage = match name { "pipcorn" => 0, "pufflare" => 1, _ => 2 };
+    m.eye_joints(HEAD, 49, 6);
+    m.jaw([0, 41, 22]); // exact original face(m,49,25) -> smile pivot
+    for (s, _, tip, _) in SIDES {
+        if stage > 0 { m.hinge(tip, [s * 28, 43, 6]); }
+        if stage == 2 {
+            let brow = if s < 0 {
+                crate::regional_species::LEFT_BROW
+            } else {
+                crate::regional_species::RIGHT_BROW
+            };
+            m.hinge(brow, [s * 11, 57, 23]);
         }
     }
-    m.taper(
-        BODY,
-        if stage == 0 { DARK } else { WHITE },
-        [0, 14, 0],
-        [0, 46, 0],
-        10,
-        21,
-    );
-    m.surface(HEAD, "kernel", [48, 28], |row, a| {
-        let t = row as f32 / 28.;
-        let (f, x) = a.sin_cos();
-        let lobes = (5. * a + 3. * t).cos();
-        let w = (PI * t).sin().max(0.).powf(0.65) * (30. - 13. * t + stage as f32 * 2. * lobes);
-        let point = Vec3::new(9. * t * t + x * w, 23. + 60. * t, 3. + w * f);
-        let color = if stage == 0 {
-            let shine = (1. - ((x + 0.5) * 4.).powi(2) - ((t - 0.7) * 8.).powi(2)).max(0.);
-            seed.lerp(white, 0.91 * shine)
-        } else {
-            let seam = (1. - 8. * (t - 0.48 + 0.18 * x.abs()).abs()).max(0.);
-            white.lerp(seed, 0.17 + 0.16 * lobes + 0.46 * seam)
-        };
-        (point, color)
-    });
-    face(m, 49, 25, [5. + stage as f32, 2. - stage as f32 * 1.55]);
-    if stage == 2 {
-        for side in [-1, 1] {
-            m.brow([side * 11, 57, 23], DARK, [8, 2, 4], side * 32);
-        }
-    }
-    if stage > 0 {
-        for i in -stage..=stage {
-            let side = i as f32;
-            m.surface(CREST, "pop", [24, 16], |row, a| {
-                let t = row as f32 / 16.;
-                let (f, x) = a.sin_cos();
-                let seam = (3. * a + 1.5 * t).cos();
-                let w = (PI * t).sin().max(0.).sqrt() * (15. + 3. * seam);
-                let point = Vec3::new(
-                    12. * side + x * w,
-                    56. + 34. * t - 4. * side * side,
-                    -6. + w * f - 7. * t * (1. - 0.25 * side * side),
-                );
-                (point, white.lerp(seed, 0.21 * (1. + seam)))
-            });
-        }
-    } else {
-        m.leaf(CREST, LIGHT, [0, 59, 2], [18, 89, -4], 12, 11);
-    }
+    super::starter_sculpts::append(m, name);
 }
 
 #[cfg(test)]

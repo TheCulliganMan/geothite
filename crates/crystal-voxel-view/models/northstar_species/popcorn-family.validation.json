@@ -1,0 +1,92 @@
+{
+  "pipcorn": {
+    "parts": 20,
+    "vertices": 7102,
+    "triangles": 14124,
+    "bounds_min": [
+      -36.539471,
+      0.0,
+      -21.149415
+    ],
+    "bounds_max": [
+      36.539471,
+      88.999999,
+      31.033704
+    ],
+    "joint_counts": {
+      "head": 1,
+      "body": 1,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "foot_left": 2,
+      "left": 1,
+      "foot_right": 2,
+      "right": 1,
+      "jaw": 1,
+      "crest": 1
+    }
+  },
+  "pufflare": {
+    "parts": 24,
+    "vertices": 10414,
+    "triangles": 20732,
+    "bounds_min": [
+      -55.555665,
+      0.0,
+      -25.468588
+    ],
+    "bounds_max": [
+      55.555665,
+      89.999998,
+      32.699999
+    ],
+    "joint_counts": {
+      "head": 1,
+      "body": 1,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "foot_left": 2,
+      "left": 1,
+      "tip_left": 1,
+      "foot_right": 2,
+      "right": 1,
+      "tip_right": 1,
+      "jaw": 1,
+      "crest": 3
+    }
+  },
+  "popummel": {
+    "parts": 28,
+    "vertices": 10981,
+    "triangles": 21850,
+    "bounds_min": [
+      -55.55228,
+      0.0,
+      -25.712493
+    ],
+    "bounds_max": [
+      55.55228,
+      89.999998,
+      32.699999
+    ],
+    "joint_counts": {
+      "head": 1,
+      "body": 1,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "foot_left": 2,
+      "left": 1,
+      "tip_left": 1,
+      "brow_right": 1,
+      "foot_right": 2,
+      "right": 1,
+      "tip_right": 1,
+      "jaw": 1,
+      "crest": 5
+    }
+  }
+}
