@@ -381,10 +381,10 @@ fn mill(data: &mut GameDataSet) -> Result<()> {
         &mut room,
         "MnQtMillStart",
         &[
-            "This test wheel",
-            "won't turn. See",
-            "the model beside",
-            "me for a clue.",
+            "Our working model",
+            "has seized. Read",
+            "the wheel plate",
+            "and sluice plate.",
             "What comes first?",
         ],
     )?;
@@ -408,8 +408,8 @@ fn mill(data: &mut GameDataSet) -> Result<()> {
         &mut room,
         "MnQtMillFixed",
         &[
-            "It turns! The",
-            "river flows again.",
+            "The model turns!",
+            "Water runs freely.",
             "We tune your",
             "partner's moves",
             "here for 500.",

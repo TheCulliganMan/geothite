@@ -143,14 +143,14 @@
     "offset": 3,
     "palette": "northWorkshop",
     "rows": [
-      "districtWorkshopB districtWorkshopB mplsGlove displayclock districtWorkshopB districtMillTitleA districtMillTitleB districtMillTitleC districtWorkshopB displaygear districtWorkshopB districtWorkshopB",
-      "districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB",
-      "districtWorkshopL . northMillA northMillB districtBenchA districtBenchB . . lakeRadioA lakeRadioB . districtWorkshopR",
-      "districtWorkshopL . northMillC northMillD districtBenchC districtBenchD . . lakeRadioC lakeRadioD . districtWorkshopR",
-      "districtWorkshopL . . . . . . . . . . districtWorkshopR",
-      "districtWorkshopL . . . . . . . . . . districtWorkshopR",
-      "districtWorkshopL . districtBenchA districtBenchB . . . . lakeOarsA lakeOarsB . districtWorkshopR",
-      "districtWorkshopL . districtBenchC districtBenchD . . . . lakeOarsC lakeOarsD . districtWorkshopR",
+      "districtMillBack0_0 districtMillBack0_1 districtMillBack0_2 districtMillBack0_3 districtMillBack0_4 districtMillBack0_5 districtMillBack0_6 districtMillBack0_7 districtMillBack0_8 districtMillBack0_9 districtMillBack0_10 districtMillBack0_11",
+      "districtMillBack1_0 districtMillBack1_1 districtMillBack1_2 districtMillBack1_3 districtMillBack1_4 districtMillBack1_5 districtMillBack1_6 districtMillBack1_7 districtMillBack1_8 districtMillBack1_9 districtMillBack1_10 districtMillBack1_11",
+      "districtWorkshopL . northMillA northMillB districtMillSluiceA districtMillSluiceB . . districtMillPressure0_0 districtMillPressure0_1 . districtWorkshopR",
+      "districtWorkshopL . northMillC northMillD districtMillSluiceC districtMillSluiceD . . districtMillPressure1_0 districtMillPressure1_1 . districtWorkshopR",
+      "districtWorkshopL . .districtMillMatModel0_0 .districtMillMatModel0_1 .districtMillMatModel0_2 .districtMillMatModel0_3 . . .districtMillMatGauge0_0 .districtMillMatGauge0_1 . districtWorkshopR",
+      "districtWorkshopL . .districtMillMatBench0_0 .districtMillMatBench0_1 . . . . .districtMillMatSpare0_0 .districtMillMatSpare0_1 . districtWorkshopR",
+      "districtWorkshopL . districtBenchA districtBenchB . . . . districtMillSpare0_0 districtMillSpare0_1 . districtWorkshopR",
+      "districtWorkshopL . districtBenchC districtBenchD . . . . districtMillSpare1_0 districtMillSpare1_1 . districtWorkshopR",
       "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF . . districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF",
       "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF .lakeEntryA .lakeEntryB districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF"
     ],
@@ -186,11 +186,53 @@
         ],
         "pages": [
           [
-            "Wheel model:"
+            "WATERWHEEL MODEL"
           ],
           [
-            "Grease the axle.",
-            "Never dam water."
+            "The axle is dry.",
+            "Grease it first."
+          ],
+          [
+            "Then open the",
+            "sluice downstream."
+          ]
+        ]
+      },
+      {
+        "at": [
+          4,
+          3
+        ],
+        "pages": [
+          [
+            "SLUICE MODEL"
+          ],
+          [
+            "Raise the gate.",
+            "Let water flow."
+          ],
+          [
+            "Blocking the",
+            "outlet is wrong."
+          ]
+        ]
+      },
+      {
+        "at": [
+          2,
+          6
+        ],
+        "pages": [
+          [
+            "SERVICE BENCH"
+          ],
+          [
+            "When the wheel",
+            "turns, we can tune"
+          ],
+          [
+            "a lost move for",
+            "500. Ask inside."
           ]
         ]
       }
