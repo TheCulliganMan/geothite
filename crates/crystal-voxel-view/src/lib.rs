@@ -2358,6 +2358,7 @@ fn modeled_software_shadow_profile_does_not_match_hardware_adapters() {
 }
 
 fn voxel_clear_color(frame: &VisualWorldFrame) -> Color {
+    if let Some(color) = mesh::northstar_room_relief::backdrop_color(frame) { return color; }
     let tileset = frame
         .tiles
         .first()
