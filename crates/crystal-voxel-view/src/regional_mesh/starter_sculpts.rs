@@ -576,16 +576,18 @@ mod tests {
         // no extra meshes. Wide foam and dark channels are point-domain
         // mixtures of the same four installed portrait inks.
         let parts=&KETTLURK.parts;
-        assert_eq!(parts.len(),24);
-        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),17904);
-        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),35712);
+        assert_eq!(parts.len(),28);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16048);
+        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),31984);
         for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"transverse shoulder surge"|"upper current arm"|"webbed palm"|"swept horn")) {
             let total=p.pigments.len();
             let white=p.pigments.iter().filter(|w|w[0]>w[1].max(w[2]).max((1.-w[0]-w[1]-w[2]).max(0.))).count();
             let dark=p.pigments.iter().filter(|w|w[2]>w[0].max(w[1]).max((1.-w[0]-w[1]-w[2]).max(0.))).count();
-            assert!((20..=29).contains(&(white*100/total)),"{} lacks wide crests",p.name);
-            assert!((25..=36).contains(&(dark*100/total)),"{} lacks deep indigo trough",p.name);
+            assert!((30..=38).contains(&(white*100/total)),"{} lacks wide crests",p.name);
+            assert!((30..=38).contains(&(dark*100/total)),"{} lacks deep indigo trough",p.name);
         }
+        assert_eq!(parts.iter().filter(|p| p.name == "raised blade of spiral foam").count(), 2);
+        assert_eq!(parts.iter().filter(|p| p.name == "forked crown crest").count(), 2);
         assert!(parts.iter().flat_map(|p| &p.pigments).all(|w|w.iter().all(|v|(0.0..=1.0).contains(v)) && w.iter().sum::<f32>()<=1.00001));
     }
 
@@ -945,7 +947,7 @@ mod tests {
             ("trailpup", 19),
             ("pathfang", 21),
             ("waywolf", 23),
-            ("kettlurk", 24),
+            ("kettlurk", 28),
             ("pipulse", 15),
             ("cadenset", 27),
             ("valorythm", 39),

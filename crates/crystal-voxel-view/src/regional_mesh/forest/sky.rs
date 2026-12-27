@@ -51,11 +51,11 @@ fn kettlurk(m: &mut Model) {
         m.hinge(foot, [s * 12, 18, 0]);
     }
     super::super::starter_sculpts::append(m, "kettlurk");
-    let (lid, _) = m.eye_joints(HEAD, 91, 4);
-    m.pair(lid, WHITE, [7, 91, 22], [4, 5, 3]);
-    m.eyes(HEAD, [0, 91, 24], 7, 4);
+    let (lid, _) = m.eye_joints(HEAD, 91, 3);
+    m.pair(lid, WHITE, [7, 91, 22], [3, 4, 2]);
+    m.eyes(HEAD, [0, 91, 24], 7, 3);
     for s in [-1, 1] {
-        m.brow([s * 7, 96, 22], DARK, [6, 2, 3], s * 25);
+        m.brow([s * 7, 95, 24], DARK, [6, 2, 3], s * 25);
     }
 }
 
