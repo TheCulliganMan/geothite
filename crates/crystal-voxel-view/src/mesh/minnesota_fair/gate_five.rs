@@ -95,7 +95,7 @@ pub(in crate::mesh) fn append_thresholds(
     cells: &[&VisualTile],
     grid: &GridGeometry,
     claimed: &mut [bool],
-    reserved: &[bool],
+    reserved: &mut [bool],
 ) {
     let mut count = 0;
     for (i, t) in cells.iter().enumerate() {
@@ -155,6 +155,7 @@ pub(in crate::mesh) fn append_thresholds(
         );
         fair_paving::winter_colors(&mut mesh.solid, first, snow, false);
         claimed[i] = true;
+        reserved[i] = true;
         mesh.authored_cells[i] = Some("northstar/fair-gate-threshold");
         count += 1;
     }
@@ -169,7 +170,7 @@ pub(in crate::mesh) fn append_gate(
     cells: &[&VisualTile],
     grid: &GridGeometry,
     claimed: &mut [bool],
-    reserved: &[bool],
+    reserved: &mut [bool],
 ) {
     for tile in cells {
         if tile.source.subtile_column != 0 || tile.source.subtile_row != 0 {
@@ -217,6 +218,9 @@ pub(in crate::mesh) fn append_gate(
             for x in (0..4).chain(8..12) {
                 let j = index(x, y);
                 claimed[j] = true;
+                // Both masks: the projected side wall is also an exact
+                // Johto pine drawing seen by the later grove matcher.
+                reserved[j] = true;
                 mesh.authored_cells[j] = Some("northstar/fair-gate-five");
             }
         }
@@ -269,6 +273,57 @@ mod tests {
                 }
             }
         }
+    }
+    #[test]
+    fn projected_fair_gate_owns_pine_aliases_before_generic_groves() {
+        use crate::mesh::{new_bark, shape_for_source, tests::{frame, source_with_tile}};
+        let grid = GridGeometry {
+            width: 20, height: 4, tile_width: 8., tile_height: 8.,
+            origin_x: 0., origin_z: 0.,
+        };
+        // Exact projected gate, adjacent identical real pine and lawn donor.
+        let mut view = frame(20, 4, (0usize..80).map(|i| {
+            let (x, z) = (i % 20, i / 20);
+            let (block, glyph) = match x {
+                4..=7 => (6, 7),
+                0..=15 => (5, [0x1e, 0x2e, 0x2e, 0x3e][z] + (x % 2) as u16),
+                _ => (1, 5),
+            };
+            source_with_tile(block, (x % 4) as u8, z as u8, glyph)
+        }).collect());
+        view.map_id = "MnStateFairgrounds".into();
+        view.grid_origin = bevy::prelude::IVec2::new(180, 140);
+        let cells = view.tiles.iter().collect::<Vec<_>>();
+        let shapes = cells.iter().map(|t| shape_for_source(&t.source)).collect::<Vec<_>>();
+        let mut mesh = TerrainMeshData { authored_cells: vec![None; 80], ..Default::default() };
+        let (mut buildings, mut scenery) = ([false; 80], [false; 80]);
+        append_gate(&mut mesh, &view, &cells, &grid, &mut buildings, &mut scenery);
+        append_thresholds(&mut mesh, &view, &cells, &grid, &mut buildings, &mut scenery);
+        for i in 0..80 {
+            assert_eq!(buildings[i], i % 20 < 12);
+            assert_eq!(scenery[i], i % 20 < 12);
+            assert_eq!(mesh.authored_cells[i], match i % 20 {
+                4..=7 => Some("northstar/fair-gate-threshold"),
+                0..=11 => Some("northstar/fair-gate-five"),
+                _ => None,
+            });
+        }
+        let mut denied = 0;
+        let mut accepted = 0;
+        for p in new_bark::tree_placements("MnStateFairgrounds", &cells, &grid) {
+            let claimed = new_bark::claim_grove(
+                &mut mesh, &cells, &shapes, &grid, "MnStateFairgrounds", p,
+                &mut scenery, [180, 140],
+            ).is_some();
+            if p.column < 12 {
+                assert!(!claimed, "gate alias must not become a grove");
+                denied += 1;
+            } else {
+                assert!(claimed, "real neighboring tree must remain a grove");
+                accepted += 1;
+            }
+        }
+        assert_eq!((denied, accepted), (4, 2));
     }
     #[test]
     fn threshold_accepts_only_exact_ladder_lanes() {

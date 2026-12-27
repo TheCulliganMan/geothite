@@ -1207,11 +1207,11 @@ fn build_terrain_mesh_internal_with_background(
         if minnesota {
             minnesota_fair::append_gate(
                 &mut mesh, frame, &original_cells, &geometry,
-                &mut claimed_by_building, &claimed_by_tree,
+                &mut claimed_by_building, &mut claimed_by_tree,
             );
             minnesota_fair::append_thresholds(
                 &mut mesh, frame, &original_cells, &geometry,
-                &mut claimed_by_building, &claimed_by_tree,
+                &mut claimed_by_building, &mut claimed_by_tree,
             );
             fair_paving::append(
                 &mut mesh,
