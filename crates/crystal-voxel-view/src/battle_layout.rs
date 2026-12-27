@@ -1080,11 +1080,29 @@ impl BattleSceneLayout {
                     }
                     let gains = [areas[0] / before_area[0], areas[1] / before_area[1]];
                     if extreme {
-                        if heights[small] < before_height[small] * 1.25 || gains[small] < 1.25 {
+                        // The unscaled comparison demanded +25% from camera
+                        // alone. A deliberate presentation boost has already
+                        // made the foreground model legible; judge the new
+                        // lens on preserving that real gain and foreground
+                        // depth rather than requiring a further +25% from an
+                        // already tight stage. The native receipt compares
+                        // against the original canonical stage below.
+                        let boosted = [a, b][small].presentation_boost > 1.;
+                        let minimum = if boosted { 1.0 } else { 1.25 };
+                        if heights[small] < before_height[small] * minimum || gains[small] < minimum
+                        {
                             continue;
                         }
-                    } else if gains[0].min(gains[1]) < 1.08 || (gains[0] + gains[1]) * 0.5 < 1.18 {
-                        continue;
+                    } else {
+                        let balanced =
+                            gains[0].min(gains[1]) >= 1.08 && (gains[0] + gains[1]) * 0.5 >= 1.18;
+                        let clear = heights[0] >= before_height[0] * 1.08
+                            && heights[1] >= before_height[1] * 0.98
+                            && gains[0] >= 1.08
+                            && gains[1] >= 0.96;
+                        if !balanced && !clear {
+                            continue;
+                        }
                     }
                     // A large silhouette needs real vertical coverage, not
                     // just a wider side view. Prefer a compact lens subject
@@ -2183,21 +2201,29 @@ mod framing_tests {
             ("BARRICANT", "barricant", 0.762),
             ("KETTLURK", "kettlurk", 2.1336),
         ] {
-            let pair = [
+            let canonical = [
                 Some(regional_layout_body(id, token, meters)),
                 Some(regional_layout_body("KETTLURK", "kettlurk", 2.1336)),
             ];
-            let old = BattleSceneLayout::for_free_stage_with_ui(pair, viewport, safe);
+            let old = BattleSceneLayout::for_free_stage_with_ui(canonical, viewport, safe);
+            let pair = readable_native_stage_pair(canonical);
+            let stage = BattleSceneLayout::for_free_stage_with_ui(pair, viewport, safe);
             let rigs = [
                 crate::regional_species::tests::fixture(token),
                 crate::regional_species::tests::fixture("kettlurk"),
             ];
-            let idle = rigs
+            let volumes = rigs
                 .each_ref()
-                .map(crate::species_rig::motion::battle_idle_bounds);
-            let close = old
-                .native_command_portrait(pair, idle)
-                .expect("native free pair has measurable close command crop");
+                .map(crate::species_rig::motion::battle_idle_view_boxes);
+            let close = stage
+                .native_command_portrait_boxes(
+                    pair,
+                    [volumes[0].0, volumes[1].0],
+                    [&volumes[0].1, &volumes[1].1],
+                )
+                .unwrap_or_else(|| {
+                    panic!("{id}: production native pair has no measurable close command crop")
+                });
             let source = close.native_source_safety(pair);
             assert!(!source.has_native_crop());
             assert_eq!(source.origins, close.origins);
@@ -2212,12 +2238,13 @@ mod framing_tests {
                 let b = pair[i].unwrap();
                 let p = close.body_poses[i].unwrap();
                 let o = old.body_poses[i].unwrap();
-                assert_eq!(p.scale, o.scale);
+                assert_eq!(p.scale, b.scale);
+                assert_eq!(p.scale, o.scale * b.presentation_boost);
                 assert_eq!(p.rotation, o.rotation);
                 assert!(
                     (p.transform_point(Vec3::Y * b.support_y) - close.origins[i]).length() < 0.0001
                 );
-                let a = neutral_screen_bounds(&old, b, o);
+                let a = neutral_screen_bounds(&old, canonical[i].unwrap(), o);
                 let c = neutral_screen_bounds(&close, b, p);
                 old_pixels[i] = (a.1 - a.0).y * viewport.y;
                 new_pixels[i] = (c.1 - c.0).y * viewport.y;
@@ -2230,7 +2257,11 @@ mod framing_tests {
                 "native {id}/guardian: neutral heights {:?} -> {:?} pixels; depth {:.3} -> {:.3}",
                 old_pixels, new_pixels, old.distance, close.distance
             );
-            assert!(new_pixels[0] >= old_pixels[0] * 1.08);
+            let minimum = if id == "PINIT" { 1.7 } else { 1.08 };
+            assert!(
+                new_pixels[0] >= old_pixels[0] * minimum,
+                "{id} must achieve actual legibility gain"
+            );
             assert!(new_pixels[1] >= old_pixels[1] * 0.98);
             if id == "KETTLURK" {
                 assert_eq!(close.origins, old.origins);
@@ -2251,6 +2282,21 @@ mod framing_tests {
                         crate::species_rig::motion::battle_float(rig, &mut pose);
                         let mut mats = vec![Mat4::IDENTITY; pose.len()];
                         rig.skin_matrices_into(&pose, &mut mats).unwrap();
+                        if clip == Clip::Idle {
+                            let actor = close.body_poses[i].unwrap();
+                            for j in 0..rig.neutral.positions.len() {
+                                let uv = close.project_point(
+                                    actor.transform_point(rig.skin_point(j, &mats)),
+                                    viewport,
+                                );
+                                assert!(
+                                    (0.0899..=0.9101).contains(&uv.x)
+                                        && (safe.x..=safe.y).contains(&uv.y),
+                                    "{id} actual idle vertex {j} step {step}"
+                                );
+                            }
+                            continue;
+                        }
                         let mut body = pair[i].unwrap();
                         let (lo, hi) = crate::species_rig::point_bounds(
                             (0..rig.neutral.positions.len()).map(|j| rig.skin_point(j, &mats)),
