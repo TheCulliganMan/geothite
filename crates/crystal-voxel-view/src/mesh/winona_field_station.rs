@@ -504,11 +504,368 @@ pub(super) fn append(
     }
 }
 
+// Exact plain floor and entrance-aisle phases in the hosted survey atlas.
+// Glyphs 212-214 are the blue stone course, 215/216 a light diamond
+// runner, and 229/230 the pale landing. Everything else is untouched.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum LabFloor {
+    Stone,
+    Diamond,
+    Landing,
+}
+
+fn floor_style(source: &crystal_render_api::VisualTileSource) -> Option<LabFloor> {
+    if source.tileset_id.as_ref() != "mn_echo_survey"
+        || source.subtile_column >= 4
+        || source.subtile_row >= 4
+    {
+        return None;
+    }
+    let x = usize::from(source.subtile_column);
+    let z = usize::from(source.subtile_row);
+    let layout: [u16; 16] = match source.metatile_id {
+        0x4b => [
+            230, 229, 230, 229, 216, 215, 216, 215, 216, 215, 216, 215, 216, 215, 216, 215,
+        ],
+        0x4c => [
+            216, 215, 216, 215, 216, 215, 216, 215, 216, 215, 216, 215, 216, 215, 216, 215,
+        ],
+        0x4d => [
+            216, 215, 216, 215, 216, 215, 216, 215, 2, 2, 2, 2, 18, 18, 18, 18,
+        ],
+        0x4e => [
+            238, 237, 236, 235, 234, 233, 232, 231, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
+        0x52 => [
+            37, 38, 38, 39, 230, 229, 230, 229, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
+        0x53 => [
+            214, 213, 212, 214, 212, 214, 214, 213, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
+        0x61 => [
+            109, 108, 107, 106, 103, 102, 101, 100, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
+        0x62 => [
+            105, 104, 16, 16, 99, 98, 230, 229, 214, 213, 212, 214, 212, 214, 214, 213,
+        ],
+        0x51 | 0x56 | 0x5f | 0x60 => {
+            let native = glyph(source.metatile_id, x, z)?;
+            if native != source.tile_index {
+                return None;
+            }
+            return match native {
+                212..=214 => Some(LabFloor::Stone),
+                _ => None,
+            };
+        }
+        _ => return None,
+    };
+    if layout[z * 4 + x] != source.tile_index {
+        return None;
+    }
+    match source.tile_index {
+        212..=214 => Some(LabFloor::Stone),
+        215 | 216 => Some(LabFloor::Diamond),
+        229 | 230 => Some(LabFloor::Landing),
+        _ => None,
+    }
+}
+
+// The exact dominant 2D a741 native floor colors, sampled at the actual
+// lab aisle. Convert sRGB to linear because the vertex-color shader takes
+// scene-linear pigments. Since the native indoor atlas uses its fixed Day
+// art, do not double-apply a colored time-of-day tint.
+fn lab_color(rgb: [u8; 3]) -> [f32; 4] {
+    let lin = |v: u8| {
+        let v = f32::from(v) / 255.;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    [lin(rgb[0]), lin(rgb[1]), lin(rgb[2]), 1.]
+}
+
+struct LabTile<'a> {
+    mesh: &'a mut SurfaceMeshData,
+    bounds: [f32; 4],
+}
+impl LabTile<'_> {
+    fn polygon(&mut self, points: &[[f32; 2]], rgb: [u8; 3]) {
+        if points.len() < 3 {
+            return;
+        }
+        let [w, e, n, s] = self.bounds;
+        let position = |[x, z]: [f32; 2]| [w + (e - w) * x, 0., n + (s - n) * z];
+        let color = lab_color(rgb);
+        for i in 1..points.len() - 1 {
+            let mut p = [
+                position(points[0]),
+                position(points[i]),
+                position(points[i + 1]),
+            ];
+            let a = Vec3::from_array(p[0]);
+            let b = Vec3::from_array(p[1]);
+            let c = Vec3::from_array(p[2]);
+            if (b - a).cross(c - a).y.abs() < 1e-6 {
+                continue;
+            }
+            if (b - a).cross(c - a).y < 0. {
+                p.swap(1, 2);
+            }
+            let first = self.mesh.positions.len() as u32;
+            self.mesh.positions.extend(p);
+            self.mesh.normals.extend([[0., 1., 0.]; 3]);
+            self.mesh.colors.extend([color; 3]);
+            self.mesh
+                .uvs
+                .extend([crate::scenery_finish::SOURCE_PAINT_UV; 3]);
+            self.mesh.indices.extend([first, first + 1, first + 2]);
+        }
+    }
+    fn rect(&mut self, x0: f32, x1: f32, z0: f32, z1: f32, rgb: [u8; 3]) {
+        if x1 > x0 && z1 > z0 {
+            self.polygon(&[[x0, z0], [x0, z1], [x1, z1], [x1, z0]], rgb);
+        }
+    }
+    fn stone(&mut self, world: [i32; 2], landing: bool) {
+        // Thin staggered grout at the same physical spacing as the original
+        // long blue rectangular stone course; no pixel atlas dirt flecks.
+        let [row, x] = [world[1], world[0]];
+        let pigment = if landing {
+            [231, 244, 236]
+        } else if ((x.div_euclid(4) + row * 3).rem_euclid(5)) == 0 {
+            [176, 202, 218]
+        } else {
+            [179, 205, 221]
+        };
+        let grout = if landing {
+            [156, 195, 207]
+        } else {
+            [135, 175, 185]
+        };
+        let joint = (x + 2 * row.rem_euclid(2)).rem_euclid(if landing { 2 } else { 4 }) == 0;
+        let j = if joint { 0.045 } else { 0. };
+        let horizontal = 0.035;
+        self.rect(0., 1., 0., horizontal, grout);
+        self.rect(0., j, horizontal, 1., grout);
+        self.rect(j, 1., horizontal, 1., pigment);
+    }
+    fn diamond(&mut self, world: [i32; 2]) {
+        // Each native half-diamond shares a corner with its neighbors. The
+        // inset metal/ceramic grout is a partition of the surface, not an
+        // extra overlay that could flicker when the camera moves.
+        let flip = (world[0] + world[1]).rem_euclid(2) == 1;
+        let mirror = |p: [f32; 2]| if flip { [1. - p[0], p[1]] } else { p };
+        let d = 0.048;
+        let pale = [231, 244, 236];
+        let inlay = [156, 195, 207];
+        self.polygon(&[[d, 0.], [1., 0.], [1., 1. - d]].map(mirror), pale);
+        self.polygon(&[[0., d], [1. - d, 1.], [0., 1.]].map(mirror), pale);
+        self.polygon(
+            &[
+                [0., 0.],
+                [d, 0.],
+                [1., 1. - d],
+                [1., 1.],
+                [1. - d, 1.],
+                [0., d],
+            ]
+            .map(mirror),
+            inlay,
+        );
+    }
+}
+
+/// The 3D lab never needs to project raw enlarged atlas dirt/survey glyphs
+/// onto dry floor. Replace only actual authenticated west lab floor cells,
+/// after all instruments and furniture have claimed their own geometry.
+pub(super) fn append_floor_cell(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    index: usize,
+    shape: crate::profile::CellShape,
+) -> bool {
+    if frame.map_id.as_ref() != "MnWinonaFieldStation"
+        || !frame
+            .source_map_size_core_tiles
+            .is_some_and(|s| matches!(s.to_array(), [10, 12] | [18, 12]))
+        || !matches!(
+            shape,
+            crate::profile::CellShape::Flat | crate::profile::CellShape::PlaneAt { height: 0. }
+        )
+        || mesh.authored_cells[index].is_some()
+    {
+        return false;
+    }
+    let t = cells[index];
+    if t.priority || frame.source_map_at(t.column, t.row) != "MnWinonaFieldStation" {
+        return false;
+    }
+    let origin = frame.source_grid_origin_at(t.column, t.row);
+    let world = [origin.x + t.column as i32, origin.y + t.row as i32];
+    if !(0..20).contains(&world[0]) || !(0..24).contains(&world[1]) {
+        return false;
+    }
+    let Some(style) = floor_style(&t.source) else {
+        return false;
+    };
+    // Protect an unrelated phase transplanted to a different local coordinate.
+    if i32::from(t.source.subtile_column) != world[0].rem_euclid(4)
+        || i32::from(t.source.subtile_row) != world[1].rem_euclid(4)
+    {
+        return false;
+    }
+    let (w, e, n, s) = grid.bounds(index % grid.width, index / grid.width);
+    let mut surface = LabTile {
+        mesh: &mut mesh.solid,
+        bounds: [w, e, n, s],
+    };
+    match style {
+        LabFloor::Stone => surface.stone(world, false),
+        LabFloor::Landing => surface.stone(world, true),
+        LabFloor::Diamond => surface.diamond(world),
+    }
+    mesh.authored_cells[index] = Some("northstar/winona-survey-floor");
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::mesh::tests::{frame, source_with_tile};
     use bevy::prelude::{IVec2, UVec2};
+    #[test]
+    fn native_lab_stone_diamond_and_doorway_partition_only_authenticated_level_floor() {
+        use crate::profile::CellShape;
+        let source = |b, c, r, t| {
+            let mut source = source_with_tile(b, c, r, t);
+            source.tileset_id = "mn_echo_survey".into();
+            source
+        };
+        // Full native floor, entry diamond and pale landing; fixture glyphs,
+        // warp-carpet phases and unproven donor art keep their original paths.
+        assert_eq!(floor_style(&source(0x53, 0, 0, 214)), Some(LabFloor::Stone));
+        assert_eq!(
+            floor_style(&source(0x4c, 0, 0, 216)),
+            Some(LabFloor::Diamond)
+        );
+        assert_eq!(
+            floor_style(&source(0x4b, 0, 0, 230)),
+            Some(LabFloor::Landing)
+        );
+        assert_eq!(floor_style(&source(0x4d, 0, 2, 2)), None);
+        assert_eq!(floor_style(&source(0x4d, 0, 3, 18)), None);
+        assert_eq!(floor_style(&source(0x59, 0, 0, 199)), None);
+        assert_eq!(floor_style(&source(0x53, 0, 0, 213)), None);
+        assert_eq!(
+            floor_style(&source(0x62, 2, 1, 230)),
+            Some(LabFloor::Landing)
+        );
+        let g = GridGeometry {
+            width: 1,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for (block, tile) in [(0x53, 214), (0x4c, 216), (0x4b, 230)] {
+            let mut f = frame(1, 1, vec![source(block, 0, 0, tile)]);
+            f.map_id = "MnWinonaFieldStation".into();
+            f.source_map_size_core_tiles = Some(UVec2::new(18, 12));
+            f.grid_origin = IVec2::ZERO;
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None],
+                footing_heights: vec![0.],
+                ..Default::default()
+            };
+            let native_shape =
+                crate::profile::shape_for_source_on_map("MnWinonaFieldStation", &f.tiles[0].source);
+            assert!(matches!(
+                native_shape,
+                CellShape::Flat | CellShape::PlaneAt { height: 0. }
+            ));
+            assert!(append_floor_cell(
+                &mut mesh,
+                &f,
+                &[&f.tiles[0]],
+                &g,
+                0,
+                native_shape
+            ));
+            assert_eq!(
+                mesh.authored_cells[0],
+                Some("northstar/winona-survey-floor")
+            );
+            assert_eq!(mesh.footing_heights, [0.]);
+            assert!(mesh.textured.positions.is_empty());
+            assert!(mesh.solid.positions.iter().all(|p| p[1] == 0.));
+            assert!(
+                mesh.solid
+                    .uvs
+                    .iter()
+                    .all(|&uv| uv == crate::scenery_finish::SOURCE_PAINT_UV)
+            );
+            let area: f32 = mesh
+                .solid
+                .indices
+                .chunks_exact(3)
+                .map(|tri| {
+                    let a = Vec3::from_array(mesh.solid.positions[tri[0] as usize]);
+                    let b = Vec3::from_array(mesh.solid.positions[tri[1] as usize]);
+                    let c = Vec3::from_array(mesh.solid.positions[tri[2] as usize]);
+                    (b - a).cross(c - a).y * 0.5
+                })
+                .sum();
+            assert!(
+                (area - 64.).abs() < 0.001,
+                "one partition, no coplanar overlays: {area}"
+            );
+            assert!(!append_floor_cell(
+                &mut mesh,
+                &f,
+                &[&f.tiles[0]],
+                &g,
+                0,
+                CellShape::Flat
+            ));
+            mesh.authored_cells[0] = None;
+            f.tiles[0].priority = true;
+            assert!(!append_floor_cell(
+                &mut mesh,
+                &f,
+                &[&f.tiles[0]],
+                &g,
+                0,
+                CellShape::Flat
+            ));
+            f.tiles[0].priority = false;
+            f.grid_origin = IVec2::new(1, 0);
+            assert!(!append_floor_cell(
+                &mut mesh,
+                &f,
+                &[&f.tiles[0]],
+                &g,
+                0,
+                CellShape::Flat
+            ));
+            f.grid_origin = IVec2::ZERO;
+            f.map_id = "UnreviewedSurveyAnnex".into();
+            assert!(!append_floor_cell(
+                &mut mesh,
+                &f,
+                &[&f.tiles[0]],
+                &g,
+                0,
+                CellShape::Flat
+            ));
+        }
+    }
+
     #[test]
     fn authentic_expanded_lab_owns_only_complete_blocked_lots() {
         let grid = GridGeometry {
