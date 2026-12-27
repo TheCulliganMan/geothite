@@ -1608,7 +1608,31 @@ pub(super) fn tree_ground(
     if let Some(sample) = winter_tree_ground::sample(map, cells, shapes, g, p) {
         return Some(sample);
     }
-    let tileset = cells[p.row * g.width + p.column].source.tileset_id.as_ref();
+    let source = &cells[p.row * g.width + p.column].source;
+    let tileset = source.tileset_id.as_ref();
+    // Route 4 imports the complete Park $00/$06 crown and hoop art,
+    // but its authored meadow is $04, all sixteen glyphs $01. Unlike
+    // National Park, it has no inward $27 transition. Using that classic
+    // requirement here emitted hundreds of raw flat canopy cards across
+    // the connected border. Require the real unoccupied native lawn, never
+    // the pale plaza or a remote Johto alias. Complete tree/hoop ownership
+    // is still independently proven by append_tree_with_groves.
+    if map == "MnR04C00R00"
+        && tileset == "park"
+        && p.ground_tile_index == crate::park::PARK_TREE_GROUND_TILE
+        && p.ground_metatile_id == Some(crate::park::PARK_TREE_GROUND_METATILE)
+        && (crate::park::large_tree_local(source) == Some((0, 0))
+            || crate::park::hoop_fence_local(source).is_some_and(|(_, x, y)| x == 0 && y == 0))
+    {
+        return cells.iter().zip(shapes).position(|(tile, shape)| {
+            let s = &tile.source;
+            !tile.priority
+                && s.tileset_id.as_ref() == "park"
+                && s.metatile_id == 0x04
+                && s.tile_index == 0x01
+                && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0.0 })
+        });
+    }
     ground(
         cells,
         shapes,
@@ -1738,7 +1762,8 @@ pub(super) fn append_tree_with_groves(
     let winter_tree = (mesh.snow_ground.is_none() && imported_pine)
         || (kind == Asset::GroveTree
             && crate::minnesota::snow_at(
-                mesh.snow_ground, map,
+                mesh.snow_ground,
+                map,
                 [
                     (map_origin[0] + p.column as i32) as f32 + 1.,
                     (map_origin[1] + p.row as i32) as f32 + 1.,
@@ -2882,6 +2907,116 @@ mod tests {
             None
         ));
         assert_eq!(rejected, SurfaceMeshData::default());
+    }
+
+    #[test]
+    fn route_four_native_park_border_keeps_tree_and_continuous_lawn() {
+        // The live 6ace tree trace showed 176 $00 and 40 $06 fallback
+        // source cards because the NationalPark $27 lawn was absent.
+        for block in [0x00, 0x06] {
+            let sources = (0..20)
+                .map(|i| {
+                    let x = i % 5;
+                    let y = i / 5;
+                    let mut source = super::super::tests::source_with_tile(
+                        if x < 4 { block } else { 0x04 },
+                        x.min(3) as u8,
+                        y as u8,
+                        if x < 4 {
+                            (0x0c + x + y * 0x10) as u16
+                        } else {
+                            1
+                        },
+                    );
+                    source.tileset_id = "park".into();
+                    source
+                })
+                .collect();
+            let mut frame = super::super::tests::frame(5, 4, sources);
+            frame.map_id = "MnR04C00R00".into();
+            let g = GridGeometry {
+                width: 5,
+                height: 4,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            for snow in [false, true] {
+                frame.snow_ground = Some(snow);
+                let cells: Vec<_> = frame.tiles.iter().collect();
+                let shapes: Vec<_> = cells.iter().map(|t| shape_for_source(&t.source)).collect();
+                let placements = complete_tree_placements(&cells, &g);
+                assert_eq!(placements.len(), 1);
+                let tree = placements[0];
+                assert_eq!(
+                    park_tree_ground("NationalPark", &cells, &shapes, &g, tree),
+                    None
+                );
+                assert_eq!(
+                    park_tree_ground(&frame.map_id, &cells, &shapes, &g, tree),
+                    Some(4)
+                );
+                let mut mesh = TerrainMeshData {
+                    snow_ground: Some(snow),
+                    footing_heights: vec![0.; 20],
+                    authored_cells: vec![None; 20],
+                    ..Default::default()
+                };
+                let mut claimed = vec![false; 20];
+                let mut recipes = Vec::new();
+                assert!(append_tree_with_groves(
+                    &mut mesh,
+                    &cells,
+                    &shapes,
+                    &g,
+                    &frame.map_id,
+                    tree,
+                    &mut claimed,
+                    [0, 0],
+                    Some(&mut recipes)
+                ));
+                assert_eq!(claimed.iter().filter(|&&b| b).count(), 16);
+                assert_eq!(mesh.textured.quad_count(), 16);
+                assert_eq!(recipes.len(), 1);
+                assert_eq!(
+                    recipes[0].family,
+                    crate::foliage::GroveFamily::ParkBroadleaf
+                );
+                super::super::new_bark::polish_world_surfaces_from_frame(
+                    &mut mesh, &frame, &cells, &g, &shapes,
+                );
+                assert_eq!(
+                    mesh.textured.quad_count(),
+                    0,
+                    "no raw border canopy floor after real lawn finish"
+                );
+                assert_eq!(mesh.footing_heights, vec![0.; 20]);
+                assert_eq!(
+                    mesh.authored_cells
+                        .iter()
+                        .filter(|c| **c == Some("world-exterior/park_tree"))
+                        .count(),
+                    16
+                );
+            }
+            let mut changed = frame.tiles.clone();
+            for row in 0..4 {
+                changed[row * 5 + 4].priority = true;
+            }
+            let cells: Vec<_> = changed.iter().collect();
+            let shapes: Vec<_> = cells.iter().map(|t| shape_for_source(&t.source)).collect();
+            assert_eq!(
+                park_tree_ground(
+                    &frame.map_id,
+                    &cells,
+                    &shapes,
+                    &g,
+                    complete_tree_placements(&cells, &g)[0]
+                ),
+                None
+            );
+        }
     }
 
     #[test]
