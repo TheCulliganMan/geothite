@@ -368,6 +368,11 @@ static BADGERS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static AURORAS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/aurora-family.json")).expect("checked original native aurora family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -459,6 +464,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*VERGLOOM
     } else if matches!(species, "loomlet" | "inverveil") {
         &*MIRAGES
+    } else if matches!(species, "sparkveil" | "aurorill" | "polarisma") {
+        &*AURORAS
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -927,6 +934,9 @@ mod tests {
             ("vergloom", 64),
             ("loomlet", 17),
             ("inverveil", 33),
+            ("sparkveil", 7),
+            ("aurorill", 13),
+            ("polarisma", 17),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),
