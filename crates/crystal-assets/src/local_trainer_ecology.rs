@@ -116,29 +116,32 @@ fn origin(data: &GameDataSet, s: &Swap) -> bool {
 fn origin_at_or_below(data: &GameDataSet, s: &Swap, level: u8) -> bool {
     let name = s.caught.as_str();
     let map = s.source.as_str();
-    let has_level = |table: &WildEncounterTable| {
-        table
-            .morning
-            .iter()
-            .chain(&table.day)
-            .chain(&table.night)
-            .any(|row| row.species == name && row.level <= level)
+    let has_level = |slots: &[crystal_core::world::encounters::WildEncounter]| {
+        slots.iter().any(|row| row.species == name && row.level <= level)
+    };
+    let timed_grass = |rates: &std::collections::BTreeMap<String, u8>, table: &WildEncounterTable| {
+        use crystal_core::world::encounters::TimeOfDay;
+        [TimeOfDay::Morning, TimeOfDay::Day, TimeOfDay::Night]
+            .into_iter()
+            .any(|time| {
+                rates.get(time.as_key()).is_some_and(|rate| *rate > 0)
+                    && has_level(table.slots(time))
+            })
     };
     if !origin(data, s) {
         return false;
     }
     match s.access.as_str() {
         "grass" => data.wild_encounters.get(map).is_some_and(|w| {
-            w.grass_rates
-                .as_ref()
-                .is_some_and(|r| r.values().any(|v| *v > 0))
-                && w.grass.as_ref().is_some_and(has_level)
-                || w.zones
-                    .iter()
-                    .any(|z| z.grass_rates.values().any(|r| *r > 0) && has_level(&z.grass))
+            w.grass_rates.as_ref().zip(w.grass.as_ref())
+                .is_some_and(|(rates, table)| timed_grass(rates, table))
+                || w.zones.iter().any(|z| timed_grass(&z.grass_rates, &z.grass))
         }),
         "water" => data.wild_encounters.get(map).is_some_and(|w| {
-            w.water_rate.is_some_and(|r| r > 0) && w.water.as_ref().is_some_and(has_level)
+            w.water_rate.is_some_and(|r| r > 0)
+                && w.water.as_ref().is_some_and(|table| {
+                    has_level(&table.morning) || has_level(&table.day) || has_level(&table.night)
+                })
         }),
         "headbutt" => data
             .field_encounters

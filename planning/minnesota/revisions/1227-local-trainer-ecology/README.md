@@ -23,7 +23,7 @@ members across six trainers:
 
 | Trainer | Previous native party member(s) | Reviewed local member(s) | Actual catch |
 | --- | --- | --- | --- |
-| Leech Lake Inez | Reedraft Lv35 | Thawbonnet | Pasquib Lv32 walking; evolve Lv22 |
+| Leech Lake Inez | Reedraft Lv35 | Trollure | Trollure Lv32 night swimming; positive rate 5 |
 | Itasca Nora | Reedraft Lv35 | Yodeloon | Loobit Lv35 night walking; evolve Lv22 |
 | Boundary Ruth | Clinklaw Lv45 / Riceling Lv46 | Keypout / Loobit | Keypout Lv45 night water / Loobit Lv41 morning water |
 | Detroit Owen | Jiglet Lv33 / Trollure Lv35 | Loobit / Hatchrush | Loobit Lv32 Headbutt common (tool-conditioned) / Hatchrush Lv32-35 walking |
@@ -54,3 +54,5 @@ without accepting mixtures. The expanded focused native receipt covers all
 212 members at both endpoint fixtures, retains an actual complete prior
 ecology version for Greta, and rejects Ruth's mixed old/new team. Native
 integration must run the fixture; this audit is source/data evidence only.
+
+Native receipt correction: Leech Lake has a disabled base grass table (all three rates are zero). Pasquib is not an eligible local catch there. This refinement uses the actual active night-water Trollure slot instead, and the strict source-level guard binds the grass encounter slot to its own positively rated phase. The preceding 204 reviewed members are unchanged.

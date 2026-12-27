@@ -586,6 +586,21 @@ fn check_lineups(data: &GameDataSet) -> Result<()> {
 fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     let (_, runtime) = winona::load();
     let data = runtime.data();
+    // A native encounter table by itself is not evidence of an active spawn.
+    // Leech Lake's base grass is disabled; Inez must use the actual local
+    // night-water source. Nora's Loobit is caught only in active night grass.
+    let mut no_water = data.clone();
+    no_water.wild_encounters.get_mut("MnLeechLake").context("Leech lake habitat")?
+        .water_rate = Some(0);
+    ensure!(!no_water.local_trainer_ecology_replacement(
+        "MN_ICE_FISHER_LEECH_INEZ", 0, "REEDRAFT", "TROLLURE"
+    ), "disabled lake has no qualifying Trollure");
+    let mut no_night = data.clone();
+    no_night.wild_encounters.get_mut("MnLakeItasca").context("Itasca habitat")?
+        .grass_rates.as_mut().context("Itasca grass rates")?.insert("night".into(), 0);
+    ensure!(!no_night.local_trainer_ecology_replacement(
+        "MN_ICE_FISHER_ITASCA_NORA", 2, "REEDRAFT", "YODELOON"
+    ), "daytime grass rate does not activate a night-only Loobit");
     let mut rows: Vec<serde_json::Value> = serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/teams.json"
     ))?;

@@ -4,23 +4,21 @@
     "map": "MnLeechLake",
     "slot": 0,
     "old": "REEDRAFT",
-    "new": "THAWBONNET",
+    "new": "TROLLURE",
     "level": 35,
     "high": 35,
     "source": "MnLeechLake",
-    "caught": "PASQUIB",
-    "access": "grass",
+    "caught": "TROLLURE",
+    "access": "water",
     "class": "ICE ANGLER",
     "originLevels": [
       32
     ],
     "phases": [
-      "day",
-      "morning",
       "night"
     ],
-    "bstDelta": 8,
-    "reason": "Inez keeps her named CLINKLAW, but now has a fitting winter partner."
+    "bstDelta": 30,
+    "reason": "Inez keeps named CLINKLAW and MUDNIP. Trollure has a genuine active Leech Lake night-water catch; the old PASQUIB base grass table has zero rates."
   },
   {
     "trainer": "MN_ICE_FISHER_ITASCA_NORA",
