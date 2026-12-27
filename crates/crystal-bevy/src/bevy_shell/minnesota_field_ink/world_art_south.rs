@@ -256,15 +256,28 @@ impl<'a> Art<'a> {
             {
                 return Kind::Stubble;
             }
+            if r == Role::Grass
+                && matches!(b, 0x84 | 0xe6..=0xe8)
+                && matches!(g, 0x35 | 0x5b)
+                && layout.is_some_and(|a| a.iter().all(|&g| matches!(g, 0x35 | 0x5b)))
+            {
+                return Kind::Grass; // adjacency only; never rewrite encounter blades
+            }
+            if r == Role::Floor && layout.is_some_and(|a| red_river_plain(b, a)) {
+                return match g {
+                    5 => Kind::Lawn,
+                    6 => Kind::Trail,
+                    _ => Kind::Other,
+                };
+            }
             return Kind::Other;
         }
         if self.region == Region::Shiner {
             if r != Role::Floor
-                || !matches!(b, 1 | 0x0a | 0x31 | 0xe5..=0xe8)
                 || !self
                     .layout
                     .get(b as usize * 16..b as usize * 16 + 16)
-                    .is_some_and(|a| a.iter().all(|g| matches!(g, 0x23 | 0x39 | 0x2c)))
+                    .is_some_and(|a| shiner_plain(b, a))
             {
                 return Kind::Other;
             }
@@ -516,12 +529,98 @@ impl<'a> Art<'a> {
                 true
             }
             Kind::Lawn | Kind::Trail => {
-                self.ground(frame, x, y, k);
+                if !self.riverbank(frame, x, y, k) {
+                    self.ground(frame, x, y, k);
+                }
                 true
             }
             _ => false,
         }
     }
+    /// A narrow dry-side wash only where a reviewed native plain floor
+    /// directly meets the actual water bank. Water animation, ice logic,
+    /// bridge/rail, encounter blades and named ornament glyphs remain native.
+    fn riverbank(&self, t: &mut BattleTransitionTile, x: i32, y: i32, k: Kind) -> bool {
+        if !matches!(self.region, Region::Shiner | Region::RedRiver) {
+            return false;
+        }
+        let sides = [(x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y)].map(|(u, v)| {
+            self.joined_point(u, v).is_some_and(|(u, v)| {
+                self.block(u, v).is_some_and(|b| {
+                    self.role(b, u, v) == Role::Water
+                        && self
+                            .glyph(u, v)
+                            .is_some_and(|g| native_river_water(self.region, b, g))
+                })
+            })
+        });
+        if !sides.into_iter().any(|v| v) {
+            return false;
+        }
+        let lawn = k == Kind::Lawn;
+        let base = if lawn { self.base_lawn } else { self.base_path };
+        let scene = self.light.illuminate(if self.snow {
+            [
+                [178, 203, 216],
+                [154, 185, 199],
+                [122, 156, 173],
+                [210, 228, 238],
+            ]
+        } else if lawn {
+            [
+                [119, 160, 88],
+                [152, 149, 85],
+                [106, 119, 74],
+                [184, 204, 126],
+            ]
+        } else {
+            [
+                [190, 160, 112],
+                [179, 146, 102],
+                [135, 115, 87],
+                [218, 193, 148],
+            ]
+        });
+        t.palette = [
+            base,
+            tint(base, scene[0], 5),
+            tint(base, scene[1], 10),
+            tint(base, scene[2], 13),
+        ];
+        for (i, p) in t.indices.iter_mut().enumerate() {
+            let u = (i % 8) as i32;
+            let v = (i / 8) as i32;
+            let wx = (x + self.chart[0]) * 8 + u;
+            let wy = (y + self.chart[1]) * 8 + v;
+            let distances = [v, 7 - u, 7 - v, u];
+            let side = (0..4).filter(|&d| sides[d]).min_by_key(|&d| distances[d]);
+            let Some(side) = side else { continue };
+            let d = distances[side];
+            let along = if side % 2 == 0 { wx } else { wy };
+            let ridge =
+                [1, 2, 3, 3, 2, 1, 1, 2, 2, 3, 2, 1][along.div_euclid(2).rem_euclid(12) as usize];
+            let hash = landscape::variation(wx.div_euclid(2), wy.div_euclid(2));
+            *p = if d == 0 && along.rem_euclid(11) >= 3 {
+                2
+            } else if d <= ridge && hash % 7 == 0 {
+                3
+            } else if d <= ridge {
+                if d < ridge {
+                    1
+                } else if hash % 3 == 0 {
+                    1
+                } else {
+                    0
+                }
+            } else if hash % 23 == 0 {
+                1
+            } else {
+                0
+            };
+        }
+        true
+    }
+
     fn ground(&self, t: &mut BattleTransitionTile, x: i32, y: i32, k: Kind) {
         let adjoining = [
             self.kind_at(x, y - 1),
@@ -639,6 +738,10 @@ impl<'a> Art<'a> {
             ]
         };
         t.palette = self.light.illuminate(palette);
+        let green_verge = self.region == Region::RedRiver && adjacent.contains(&Kind::Lawn);
+        if green_verge {
+            t.palette[3] = self.base_lawn;
+        }
         for (i, p) in t.indices.iter_mut().enumerate() {
             let (u, v) = ((i % 8) as i32, (i / 8) as i32);
             let wx = (x + self.chart[0]) * 8 + u;
@@ -656,7 +759,18 @@ impl<'a> Art<'a> {
                 !matches!(kind, Kind::Stubble | Kind::Soil | Kind::Grass) && d < 2
             });
             let fleck = landscape::variation(along.div_euclid(4), across.div_euclid(10)) % 7;
-            *p = if end {
+            let verge = green_verge
+                && adjacent.iter().zip([v, 7 - u, 7 - v, u]).enumerate().any(
+                    |(side, (kind, d))| {
+                        let along = if side % 2 == 0 { wx } else { wy };
+                        let width =
+                            [1, 1, 2, 3, 3, 2, 1, 2][along.div_euclid(2).rem_euclid(8) as usize];
+                        *kind == Kind::Lawn && d < width
+                    },
+                );
+            *p = if verge {
+                3
+            } else if end {
                 0
             } else if soil {
                 match row {
@@ -667,7 +781,7 @@ impl<'a> Art<'a> {
                     _ => 0,
                 }
             } else if row == 2 && along.rem_euclid(11) < 4 && fleck != 0 {
-                if self.snow { 2 } else { 3 }
+                if self.snow || green_verge { 2 } else { 3 }
             } else if row <= 1 && along.rem_euclid(16) < 11 {
                 1
             } else {
@@ -746,6 +860,73 @@ fn forest_recipe(bank: &str, id: u16, glyphs: &[u8]) -> bool {
             _ => false,
         }
 }
+// Route-specific released native metatile recipes; only plain dry ground
+// glyphs are eligible. Mixed flowers keep their exact ornament cell.
+fn shiner_plain(b: u16, a: &[u8]) -> bool {
+    match b {
+        1 => {
+            a == [
+                0x23, 0x23, 0x23, 0x23, 0x39, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23, 0x23,
+                0x39, 0x23,
+            ]
+        }
+        0x0a => a == [0x2c; 16],
+        0x31 => a == [0x39; 16],
+        0xe3 => {
+            a == [
+                0x39, 0x39, 0x2c, 0x2c, 0x39, 0x39, 0x39, 0x2c, 0x39, 0x39, 0x2c, 0x2c, 0x39, 0x39,
+                0x39, 0x2c,
+            ]
+        }
+        0xe4 => {
+            a == [
+                0x2c, 0x39, 0x39, 0x39, 0x2c, 0x39, 0x39, 0x39, 0x2c, 0x2c, 0x39, 0x39, 0x2c, 0x2c,
+                0x39, 0x39,
+            ]
+        }
+        0xe6 => {
+            a == [
+                0x39, 0x39, 0x39, 0x39, 0x39, 0x39, 0x39, 0x39, 0x2c, 0x39, 0x39, 0x2c, 0x2c, 0x2c,
+                0x2c, 0x2c,
+            ]
+        }
+        0xe7 => {
+            a == [
+                0x2c, 0x2c, 0x2c, 0x2c, 0x39, 0x2c, 0x2c, 0x39, 0x39, 0x39, 0x39, 0x39, 0x39, 0x39,
+                0x39, 0x39,
+            ]
+        }
+        _ => false,
+    }
+}
+fn red_river_plain(b: u16, a: &[u8]) -> bool {
+    match b {
+        1 => a == [6; 16],
+        2 => a == [5; 16],
+        4 => a == [5, 5, 5, 5, 5, 3, 5, 3, 3, 5, 3, 5, 5, 5, 5, 5],
+        0xef => a == [5, 5, 5, 5, 6, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+        0xf0 => a == [5, 6, 6, 6, 5, 6, 6, 6, 5, 5, 6, 6, 5, 5, 6, 6],
+        0xf1 => a == [6, 6, 6, 6, 6, 6, 6, 6, 5, 6, 6, 5, 5, 5, 5, 5],
+        0xf4 => a == [6, 6, 5, 5, 6, 6, 6, 5, 6, 6, 5, 5, 6, 6, 6, 5],
+        _ => false,
+    }
+}
+fn native_river_water(region: Region, b: u16, g: u8) -> bool {
+    match region {
+        Region::Shiner => {
+            matches!(b,0x43|0x93..=0xaa|0xb2..=0xb7)
+                && matches!(g, 0x14 | 0x33 | 0x54 | 0x90..=0x9f)
+        }
+        Region::RedRiver => {
+            matches!(
+                b,
+                0x35 | 0x54 | 0x55 | 0x58 | 0x59 | 0x79 | 0x7a | 0xf2 | 0xf3 | 0xf5 | 0xf9
+            ) && matches!(g,0x14|0x3b..=0x3d|0x4b..=0x4d|0x5c|0x5d)
+        }
+        _ => false,
+    }
+}
+
 // Dry cliff lip which is not governed by the lake's WATER collision switch.
 fn shiner_rim(b: u16, g: u8, a: &[u8]) -> bool {
     match (b, g) {
@@ -1040,6 +1221,74 @@ pub(super) fn ice_edge(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reviewed_western_floor_recipes_and_dry_shore_own_no_water_or_encounters() {
+        assert!(shiner_plain(
+            0xe3,
+            &[
+                0x39, 0x39, 0x2c, 0x2c, 0x39, 0x39, 0x39, 0x2c, 0x39, 0x39, 0x2c, 0x2c, 0x39, 0x39,
+                0x39, 0x2c
+            ]
+        ));
+        assert!(!shiner_plain(0xe3, &[0x14; 16]));
+        assert!(red_river_plain(
+            0xef,
+            &[5, 5, 5, 5, 6, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6]
+        ));
+        assert!(!red_river_plain(0x84, &[0x5b; 16]));
+        assert!(!native_river_water(Region::RedRiver, 0xca, 0x14)); // actual bridge
+        let mut layout = vec![0; 0x85 * 16];
+        layout[2 * 16..3 * 16].fill(5);
+        layout[0x35 * 16..0x36 * 16].fill(0x14);
+        layout[0x83 * 16..0x84 * 16].fill(0x35);
+        layout[0x84 * 16..0x85 * 16].fill(0x5b);
+        let blocks = [2, 0x35, 0x83, 0x84];
+        let mut roles = vec![[Role::Floor; 4]; 0x85];
+        roles[0x35] = [Role::Water; 4];
+        roles[0x84] = [Role::Grass; 4];
+        let mut art = Art {
+            region: Region::RedRiver,
+            bank: "mn_prairie_headwaters",
+            blocks: &blocks,
+            layout: &layout,
+            width: 2,
+            height: 2,
+            light: Light::Day,
+            snow: false,
+            roles,
+            forests: vec![false; 0x85],
+            chart: [0, 0],
+            joins: [false; 4],
+            base_lawn: [169, 231, 119],
+            base_path: [244, 230, 173],
+        };
+        let tile = || BattleTransitionTile {
+            indices: [0; 64],
+            palette: [[0; 3]; 4],
+            priority_from_row: None,
+        };
+        let mut ground = tile();
+        assert!(art.draw([3, 1], 2, 5, false, &mut ground));
+        assert!(ground.indices.iter().any(|&v| v >= 2)); // actual dark sediment
+        assert!(ground.indices.iter().any(|&v| v == 0)); // dry floor retained
+        let mut untouched = tile();
+        assert!(!art.draw([4, 1], 0x35, 0x14, true, &mut untouched));
+        assert!(!art.draw([4, 4], 0x84, 0x5b, false, &mut untouched));
+        assert_eq!(untouched.indices, [0; 64]);
+        let mut flower = tile();
+        flower.priority_from_row = Some(3);
+        assert!(!art.draw([3, 1], 2, 5, false, &mut flower));
+        art.snow = true;
+        art.base_lawn = [236, 247, 254];
+        let mut snow = tile();
+        assert!(art.draw([3, 1], 2, 5, false, &mut snow));
+        assert_eq!(snow.palette[0], [236, 247, 254]);
+        assert_ne!(ground.palette, snow.palette);
+        let mut field = tile();
+        assert!(art.draw([1, 4], 0x83, 0x35, false, &mut field));
+        assert_eq!(field.palette[3], art.base_lawn); // exact stubble/lawn edge
+    }
+
     #[test]
     fn west_world_identity_and_kettle_basalt() {
         assert_eq!(Region::from_map("MnR15C00R00"), Some(Region::Shiner));
