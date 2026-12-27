@@ -159,7 +159,7 @@ fn witnesses(c: &mut VisibleShellController, r: &CrystalRuntime) {
 fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
     let (door, _) = city_port(r, CITY, CLINIC);
     if c.snapshot().expect("Bemidji care").overworld.map_name == CITY {
-        indoor_walk(c, r, door);
+        super::super::northstar_ice_lair::walk(c, r, door);
         super::super::winona::enter_room(c, GameButton::Up, CLINIC);
     }
     let money = c.shell.shell.session().state().money;
@@ -186,7 +186,7 @@ fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
 fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
     if c.snapshot().expect("Pine approach").overworld.map_name != GYM {
         care(c, r);
-        indoor_walk(c, r, (10, 10));
+        super::super::northstar_ice_lair::walk(c, r, (10, 10));
         northstar_earned_gyms::enter(c, 7);
     }
     if let Some(slot) = c
@@ -272,7 +272,7 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         if id != "MN_GYM_7" {
             northstar_earned_gyms::leave(c, r, 7, CITY, (10, 10));
             care(c, r);
-            indoor_walk(c, r, (10, 10));
+            super::super::northstar_ice_lair::walk(c, r, (10, 10));
             northstar_earned_gyms::enter(c, 7);
         }
     }
