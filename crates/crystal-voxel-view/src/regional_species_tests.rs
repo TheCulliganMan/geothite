@@ -1509,3 +1509,24 @@ fn native_trilobites_have_pleural_shell_and_articulated_digging_claws_in_poses()
         }
     }
 }
+
+#[test]
+fn native_pothollow_keeps_deep_pool_and_four_feet_across_creature_poses() {
+    let rig=fixture("pothollow");check_skin(&rig);
+    for name in ["continuous deep concave pothole shell","reflecting water volume inside open basin","independent rounded lower mouth jaw"] {
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(name)).count(),1);
+    }
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("webbed toe lobe")).count(),12);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+        for step in 0..4 {
+            rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native Pothollow pose");
+            check_attachments(&rig,&pose,i*4+step);
+        }
+    }
+    for step in 0..4 {
+        let t=step as f32/4.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+        rig.sample_swimming(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,16+step);
+    }
+}

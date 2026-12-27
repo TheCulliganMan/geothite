@@ -1,5 +1,6 @@
 //! Wetland residents with webbed feet, throat sacs and layered shells.
 
+mod pothollow;
 use bevy::prelude::Vec3;
 
 use super::super::{BODY, DARK, HEAD, INK, LIGHT, Model, RIGHT, RIGHT_TIP, WHITE};
@@ -10,7 +11,7 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
         "chorip" => chorus(m, false),
         "choirbog" => chorus(m, true),
-        "pothollow" => basin(m),
+        "pothollow" => pothollow::sculpt(m),
         "hissip" => spout(m, false),
         "crosspout" => spout(m, true),
         "contrakett" => softshell(m),
@@ -38,88 +39,8 @@ fn chorus(m: &mut Model, adult: bool) {
         }
     }
 }
-fn basin(m: &mut Model) {
-    let [dark, light, white] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 32, -7], [50, 24, 49], |p| {
-        let reeds = (p.x * 17. + p.z * 12.).cos() - p.y.abs() * 1.6;
-        dark.lerp(light, reeds.clamp(0., 1.))
-    });
-    // Rise up the outside of the banks, roll in at the lip, and descend
-    // to a level pool. Reflected ripples are part of the water surface.
-    let profile = [
-        (0., 40., dark),
-        (45., 44., dark),
-        (52., 50., light),
-        (54., 56., light),
-        (53., 63., light),
-        (49., 66., light),
-        (47., 65., dark),
-        (45., 64., dark),
-        (44., 63., light),
-        (41., 63., light),
-        (38., 63., white),
-        (35., 63., light),
-        (26., 63., light),
-        (22., 63., white),
-        (18., 63., light),
-        (0., 63., light),
-    ];
-    m.surface(BODY, "pond", [48, 15], |row, theta| {
-        let (r, y, paint) = profile[row as usize];
-        let (z, x) = theta.sin_cos();
-        let ripple = (theta * 5.).sin();
-        let rim = if row < 8 { 0.85 * ripple } else { 0. };
-        let bank = 1. + 0.055 * (3. * theta).cos() + 0.025 * ripple;
-        let p = Vec3::new(x * r * bank, y + rim, z * r * bank - 9.);
-        let glint = if row == 10 || row == 13 {
-            light.lerp(paint, (x - z).abs().min(1.))
-        } else {
-            paint
-        };
-        (p, glint)
-    });
-    mantle(m, HEAD, [0, 38, 42], [31, 20, 29], |p| {
-        let waterline = (-p.y - 0.46 + (p.x * 8.).cos() * 0.08) * 7.;
-        light.lerp(dark, waterline.clamp(0., 1.))
-    });
-    mouth(m, LIGHT, [34, 75], 22, 23, 5);
-    m.pair(HEAD, DARK, [7, 46, 67], [3, 2, 3]);
-    for (s, _, foot, hind) in SIDES {
-        // A pair of folded gills fan out from the sides of the pool.
-        for i in 0..3 {
-            let z = 16 - i * 18;
-            m.leaf(
-                BODY,
-                DARK,
-                [s * 30, 44, z],
-                [s * (51 - i), 28, z - 23],
-                10,
-                7,
-            );
-            m.leaf(
-                BODY,
-                LIGHT,
-                [s * 37, 46, z],
-                [s * (51 - i), 33, z - 20],
-                6,
-                7,
-            );
-        }
-        m.taper(HEAD, DARK, [s * 11, 45, 42], [s * 20, 77, 45], 8, 5);
-        m.ball(HEAD, LIGHT, [s * 20, 76, 46], [11, 13, 11]);
-        for (joint, z) in [(foot, 19), (hind, -35)] {
-            m.taper(joint, DARK, [s * 24, 38, z], [s * 41, 8, z + 8], 16, 11);
-            m.ball(joint, LIGHT, [s * 41, 10, z + 8], [16, 10, 16]);
-            for digit in -1..=1 {
-                m.ball(joint, LIGHT, [s * 41 + digit * 9, 6, z + 18], [6; 3]);
-            }
-        }
-    }
-    eyes(m, [76, 53], 20, 7);
-}
 
-// Original Blender softshell juveniles. The native expression and
-// opposed limb pivots remain identical to the previous geometric skin.
+// Original Blender softshell juveniles retain native expression and opposed limb pivots.
 fn spout(m: &mut Model, adult: bool) {
     super::super::starter_sculpts::append(m, if adult { "crosspout" } else { "hissip" });
     let height = if adult { 70 } else { 57 };
