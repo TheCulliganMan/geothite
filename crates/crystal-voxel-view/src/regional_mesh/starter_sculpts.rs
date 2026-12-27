@@ -329,6 +329,14 @@ static HOPPERS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static MILL_SPIRITS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/mill-spirit-family.json"
+    ))
+    .expect("checked original Minnesota grain mill spirit family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -350,6 +358,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "oatlet" | "millimp" | "flourgeist") {
+        &*MILL_SPIRITS
     } else if matches!(species, "sodcalf" | "rumblehide" | "thundraze") {
         &*BISON
     } else if matches!(species, "bluestip" | "stembolt" | "prairion") {
@@ -731,6 +741,33 @@ mod tests {
         }
     }
     #[test]
+    fn mill_spirit_family_preserves_recessed_grinding_discs_and_ghost_flour_tendrils() {
+        for (name, count, verts, stones, axles) in [("oatlet", 15, 10052, 0, 0), ("millimp", 16, 13884, 2, 2), ("flourgeist", 13, 12602, 2, 0)] {
+            let selected = MILL_SPIRITS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), count);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
+            assert_eq!(selected.iter().filter(|p| p.name == "engraved recessed grinding millstone disc").count(), stones);
+            assert_eq!(selected.iter().filter(|p| p.name == "square seated millstone axle spindle").count(), axles);
+            for owner in ["head", "body", "left", "right", "crest"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            if name != "oatlet" {
+                for owner in ["tip_left", "tip_right"] {
+                    assert!(selected.iter().any(|p| p.joint == owner && p.name.contains("grinding millstone")));
+                }
+            }
+            if name == "flourgeist" {
+                assert!(!selected.iter().any(|p| p.joint.starts_with("foot_")));
+                assert_eq!(selected.iter().filter(|p| p.name == "millstone bound trailing flour curl").count(), 2);
+            } else {
+                for owner in ["foot_left", "foot_right"] {
+                    assert!(selected.iter().any(|p| p.joint == owner));
+                }
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -835,6 +872,9 @@ mod tests {
             ("sodcalf", 24),
             ("rumblehide", 27),
             ("thundraze", 29),
+            ("oatlet", 15),
+            ("millimp", 16),
+            ("flourgeist", 13),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
