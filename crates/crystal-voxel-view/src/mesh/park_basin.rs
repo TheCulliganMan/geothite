@@ -107,7 +107,7 @@ fn basin(frame: &VisualWorldFrame, t: &VisualTile) -> Option<usize> {
     (native || projected).then_some(basin)
 }
 
-fn plaza_level(
+pub(super) fn plaza_level(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     mesh: &TerrainMeshData,

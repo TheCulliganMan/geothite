@@ -1053,6 +1053,115 @@ fn adjacent_basin(
     }
     false
 }
+
+// Only ornamental source cells whose raw collision is WALL. Block 40/43's
+// other half remains the actual FLOOR, including the public boardwalk.
+fn blocked_coping(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
+    let p = local(frame, t);
+    if owner(frame, t) != PARK || !basin_footprint(p) || !park_source(&t.source) {
+        return false;
+    }
+    let s = &t.source;
+    let (bx, bz) = (p.x.div_euclid(4), p.y.div_euclid(4));
+    if [s.subtile_column, s.subtile_row] != [p.x.rem_euclid(4) as u8, p.y.rem_euclid(4) as u8] {
+        return false;
+    }
+    let expected = match (bx, bz) {
+        (12, 3) => 0x08,
+        (16, 3) => 0x09,
+        (13..=15, 3) => 0x44,
+        (12, 4..=7 | 11..=12) => 0x41,
+        (16, 4..=7 | 11..=12) => 0x42,
+        (12 | 16, 8) => 0x40,
+        (13..=15, 8) => 0x46,
+        (12 | 16, 10) => 0x43,
+        (13..=15, 10) => 0x47,
+        (12, 13) => 0x0c,
+        (16, 13) => 0x0d,
+        (13..=15, 13) => 0x45,
+        _ => return false,
+    };
+    s.metatile_id == expected
+        && (gold_coping_source(s)
+            || blue_coping_source(s)
+            || (s.tile_index == 0
+                && matches!(
+                    (expected, s.subtile_column, s.subtile_row),
+                    (8, 0, 0) | (9, 3, 0) | (0x0c, 0, 3) | (0x0d, 3, 3)
+                )))
+}
+/// Preserve any face extending into a neighboring real movement lane.
+fn contained_coping(points: [Vec3; 3], g: &GridGeometry, mask: &[bool]) -> bool {
+    let unit = g.tile_width.min(g.tile_height);
+    let p = (points[0] + points[1] + points[2]) / 3.;
+    let inside = |x: f32, z: f32| {
+        [-1., 0., 1.].into_iter().any(|dx| {
+            [-1., 0., 1.].into_iter().any(|dz| {
+                super::new_bark::cell_at(g, x + dx * unit * 0.0004, z + dz * unit * 0.0004)
+                    .is_some_and(|i| mask.get(i) == Some(&true))
+            })
+        })
+    };
+    let inset = |v: Vec3| v.lerp(p, 0.0003);
+    points
+        .into_iter()
+        .chain([
+            (points[0] + points[1]) * 0.5,
+            (points[1] + points[2]) * 0.5,
+            (points[2] + points[0]) * 0.5,
+            p,
+        ])
+        .map(inset)
+        .all(|v| inside(v.x, v.z))
+        && points
+            .iter()
+            .all(|v| (v.x - p.x).abs() < unit * 2.1 && (v.z - p.z).abs() < unit * 2.1)
+}
+fn low_coping(points: [Vec3; 3], base: f32, unit: f32) -> [Vec3; 3] {
+    points.map(|p| p.with_y(p.y.clamp(base - unit * 0.16, base - unit * 0.015)))
+}
+fn cap_coping(
+    mesh: &mut SurfaceMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    mask: &[bool],
+    plaza: f32,
+) {
+    let unit = g.tile_width.min(g.tile_height);
+    let cap = plaza + unit * 0.035;
+    for (i, &matched) in mask.iter().enumerate() {
+        if !matched {
+            continue;
+        }
+        let t = cells[i];
+        let p = local(frame, t);
+        let origin = frame.scenery_grid_origin_at(t.column, t.row).to_array();
+        let snowy = snow(frame, PARK, p);
+        let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
+        // Continuous dressed coping top, entirely inside original blocked
+        // land; the actual wet and walking support planes stay unchanged.
+        let a = Vec3::new(w, cap, n);
+        let b = Vec3::new(w, cap, s);
+        let c = Vec3::new(e, cap, s);
+        let d = Vec3::new(e, cap, n);
+        limestone_courses(mesh, [a, b, c], g, origin, snowy);
+        limestone_courses(mesh, [a, c, d], g, origin, snowy);
+        for (dx, dz, v, q) in [(-1, 0, b, a), (1, 0, d, c), (0, -1, a, d), (0, 1, c, b)] {
+            let (x, z) = ((i % g.width) as isize + dx, (i / g.width) as isize + dz);
+            if x < 0 || z < 0 || x >= g.width as isize || z >= g.height as isize {
+                continue;
+            }
+            if mask[z as usize * g.width + x as usize] {
+                continue;
+            }
+            let low = plaza - unit * 0.16;
+            limestone_courses(mesh, [v, q, q.with_y(low)], g, origin, false);
+            limestone_courses(mesh, [v, q.with_y(low), v.with_y(low)], g, origin, false);
+        }
+    }
+}
+
 fn clip_course(poly: &[Vec3], project: impl Fn(Vec3) -> f32, edge: f32, above: bool) -> Vec<Vec3> {
     if poly.is_empty() {
         return Vec::new();
@@ -1221,6 +1330,8 @@ fn convert_coping(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
+    mask: &[bool],
+    plaza: f32,
 ) -> usize {
     let mut preserve = Vec::with_capacity(source.indices.len());
     let mut replaced = 0;
@@ -1249,6 +1360,11 @@ fn convert_coping(
             continue;
         }
         let origin = frame.scenery_grid_origin_at(t.column, t.row).to_array();
+        let points = if contained_coping(points, g, mask) {
+            low_coping(points, plaza, g.tile_width.min(g.tile_height))
+        } else {
+            points
+        };
         limestone_courses(solid, points, g, origin, snow(frame, PARK, local(frame, t)));
         replaced += 1;
     }
@@ -1260,6 +1376,8 @@ fn convert_solid_ramps(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
+    mask: &[bool],
+    plaza: f32,
 ) -> usize {
     let indices = std::mem::take(&mut mesh.indices);
     let mut preserve = Vec::with_capacity(indices.len());
@@ -1282,6 +1400,11 @@ fn convert_solid_ramps(
             && adjacent_basin(frame, cells, g, i)
         {
             let t = cells[i];
+            let points = if contained_coping(points, g, mask) {
+                low_coping(points, plaza, g.tile_width.min(g.tile_height))
+            } else {
+                points
+            };
             limestone_courses(
                 mesh,
                 points,
@@ -1307,18 +1430,34 @@ pub(in crate::mesh) fn finish_park_coping(
     if frame.map_id.as_ref() != PARK || cells.len() != g.width * g.height {
         return 0;
     }
-    let ramps = convert_solid_ramps(&mut mesh.solid, frame, cells, g);
-    let faces = convert_coping(&mut mesh.textured, &mut mesh.solid, frame, cells, g)
-        + convert_coping(
-            &mut mesh.animated_textured,
-            &mut mesh.solid,
-            frame,
-            cells,
-            g,
-        );
+    let mask = cells
+        .iter()
+        .map(|t| blocked_coping(frame, t))
+        .collect::<Vec<_>>();
+    let plaza = super::park_basin::plaza_level(frame, cells, mesh).unwrap_or(0.);
+    let ramps = convert_solid_ramps(&mut mesh.solid, frame, cells, g, &mask, plaza);
+    let faces = convert_coping(
+        &mut mesh.textured,
+        &mut mesh.solid,
+        frame,
+        cells,
+        g,
+        &mask,
+        plaza,
+    ) + convert_coping(
+        &mut mesh.animated_textured,
+        &mut mesh.solid,
+        frame,
+        cells,
+        g,
+        &mask,
+        plaza,
+    );
+    cap_coping(&mut mesh.solid, frame, cells, g, &mask, plaza);
     if std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some() {
         eprintln!(
-            "northstar formal park limestone: {faces} atlas triangles, {ramps} planar grass triangles"
+            "northstar formal park limestone: {faces} atlas triangles, {ramps} planar grass triangles; low coping {} blocked cells at plaza {plaza}",
+            mask.iter().filter(|&&v| v).count()
         );
     }
     ramps + faces
@@ -1327,6 +1466,92 @@ pub(in crate::mesh) fn finish_park_coping(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn low_coping_only_fits_exact_native_blocked_trim_and_keeps_the_datum() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        let g = GridGeometry {
+            width: 20,
+            height: 8,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        // Native bottom of upper pool (row 8), then real promenade (row 9).
+        // The outer blocks 40 have WALL only on their north half.
+        let mut f = frame(
+            20,
+            8,
+            (0usize..160)
+                .map(|i| {
+                    let (x, z) = (i % 20, i / 20);
+                    let b = if z < 4 {
+                        if x / 4 == 0 || x / 4 == 4 { 0x40 } else { 0x46 }
+                    } else {
+                        1
+                    };
+                    let glyph = match b {
+                        0x40 => [35, 36, 35, 36, 51, 52, 51, 52, 0, 22, 0, 22, 6, 0, 6, 0]
+                            [(z % 4) * 4 + x % 4],
+                        0x46 => [
+                            20, 20, 20, 20, 20, 20, 20, 20, 35, 36, 35, 36, 51, 52, 51, 52,
+                        ][(z % 4) * 4 + x % 4],
+                        _ => [0, 22, 0, 22, 6, 0, 6, 0, 0, 22, 0, 22, 6, 0, 6, 0]
+                            [(z % 4) * 4 + x % 4],
+                    };
+                    let mut source = source_with_tile(b, (x % 4) as u8, (z % 4) as u8, glyph);
+                    source.tileset_id = "mn_river_park".into();
+                    source
+                })
+                .collect(),
+        );
+        f.map_id = PARK.into();
+        f.grid_origin = IVec2::new(48, 32);
+        let cells = f.tiles.iter().collect::<Vec<_>>();
+        let mask = cells
+            .iter()
+            .map(|t| blocked_coping(&f, t))
+            .collect::<Vec<_>>();
+        assert_eq!(mask.iter().filter(|&&v| v).count(), 40);
+        assert!(mask[0] && !mask[4] && !mask[40] && mask[44]);
+        assert!(mask[80..].iter().all(|v| !*v));
+        let high = [
+            Vec3::new(0., 15., 0.),
+            Vec3::new(0., 3., 8.),
+            Vec3::new(8., 12., 8.),
+        ];
+        assert!(contained_coping(high, &g, &mask));
+        let outside = [high[0], high[1], Vec3::new(40., 12., 24.)];
+        assert!(!contained_coping(outside, &g, &mask));
+        let low = low_coping(high, 0., 8.);
+        for (old, new) in high.into_iter().zip(low) {
+            assert_eq!([old.x, old.z], [new.x, new.z]);
+            assert!(new.y <= 0. && new.y >= -1.28);
+        }
+        let mut mesh = TerrainMeshData {
+            footing_heights: vec![0.; 160],
+            ..Default::default()
+        };
+        cap_coping(&mut mesh.solid, &f, &cells, &g, &mask, 0.);
+        assert!(!mesh.solid.positions.is_empty());
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .all(|p| p[1] > -1.5 && p[1] < 0.5)
+        );
+        assert!(mesh.footing_heights.iter().all(|&h| h == 0.));
+        for face in mesh.solid.indices.chunks_exact(3) {
+            let q = face.iter().fold(Vec3::ZERO, |v, &i| {
+                v + Vec3::from_array(mesh.solid.positions[i as usize])
+            }) / 3.;
+            // Relief may overhang a face by <0.022U but never spans a second cell.
+            assert!((-0.18..128.18).contains(&q.x) || (128.0..160.18).contains(&q.x));
+            assert!(q.z >= -0.18 && q.z <= 32.18);
+        }
+    }
+
     #[test]
     fn gold_rail_conversion_requires_the_actual_source_recipe() {
         for (metatile, first) in [(0x40, 0), (0x43, 2), (0x46, 2), (0x47, 0)] {
