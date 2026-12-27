@@ -160,7 +160,10 @@ pub fn finish_portrait<T: Copy + Eq>(
     inks: [T; 4],
     clear: Option<&mut [bool]>,
 ) -> bool {
-    if clear.as_ref().is_some_and(|mask| mask.len() != pixels.len()) {
+    if clear
+        .as_ref()
+        .is_some_and(|mask| mask.len() != pixels.len())
+    {
         return false;
     }
     let change = shading::apply(species, pixels, inks, clear);
@@ -329,6 +332,151 @@ fn mask(
 mod tests {
     use super::{back_portrait, background};
     #[test]
+    fn native_hibernation_family_has_complete_new_silhouettes_and_real_back_poses() {
+        let cases: [(&str, usize, &[u8], u32, u32, usize); 6] = [
+            (
+                "hushbat",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/hushbat-front.2bpp"
+                ),
+                0x862d400b,
+                0xfa15c632,
+                779,
+            ),
+            (
+                "hushbat",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/hushbat-back.2bpp"
+                ),
+                0xc6b6b696,
+                0x6164503b,
+                1333,
+            ),
+            (
+                "deepulse",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/deepulse-front.2bpp"
+                ),
+                0x1fa74741,
+                0x7e8b1e67,
+                1351,
+            ),
+            (
+                "deepulse",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/deepulse-back.2bpp"
+                ),
+                0x03551f27,
+                0x93a2a2ed,
+                1525,
+            ),
+            (
+                "noctector",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/noctector-front.2bpp"
+                ),
+                0x7a862bc0,
+                0x3d903bd2,
+                1857,
+            ),
+            (
+                "noctector",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/noctector-back.2bpp"
+                ),
+                0x5df25b4f,
+                0x5afa7365,
+                1703,
+            ),
+        ];
+        let crc = |data: &[u8]| {
+            let mut hash = flate2::Crc::new();
+            hash.update(data);
+            hash.sum()
+        };
+        for (species, size, bank, original_crc, new_crc, visible_count) in cases {
+            assert_eq!(bank.len(), size * size / 4);
+            let original: Vec<u8> = (0..size * size)
+                .map(|i| {
+                    let (x, y) = (i % size, i / size);
+                    let tile = if size == 48 {
+                        x / 8 * (size / 8) + y / 8
+                    } else {
+                        y / 8 * (size / 8) + x / 8
+                    };
+                    let row = tile * 16 + y % 8 * 2;
+                    let bit = 7 - x % 8;
+                    ((bank[row] >> bit) & 1) | (((bank[row + 1] >> bit) & 1) << 1)
+                })
+                .collect();
+            assert_eq!(crc(&original), original_crc);
+            let mut native = original.clone();
+            let clear = if size == 48 {
+                back_portrait(size, size, species, &mut native, [0, 1, 2, 3])
+            } else {
+                let mut mask = background(size, size, Some(species), |i| original[i] == 0);
+                assert!(super::finish_portrait(
+                    species,
+                    &mut native,
+                    [0, 1, 2, 3],
+                    Some(&mut mask)
+                ));
+                mask
+            };
+            assert_eq!(crc(&native), new_crc, "{species} native replacement");
+            assert_eq!(
+                clear.iter().filter(|&&transparent| !transparent).count(),
+                visible_count
+            );
+            assert!((0..=3).all(|ink| {
+                native
+                    .iter()
+                    .zip(&clear)
+                    .any(|(&pixel, &transparent)| pixel == ink && !transparent)
+            }));
+            assert!(
+                native
+                    .iter()
+                    .zip(&clear)
+                    .all(|(&pixel, &transparent)| !transparent || pixel == 0)
+            );
+            let shiny = [32767_u16, 0x2d9b, 0x1a34, 0];
+            let mut recolor: Vec<_> = original.iter().map(|&i| shiny[i as usize]).collect();
+            let mut shiny_mask = vec![true; size * size];
+            assert!(super::finish_portrait(
+                species,
+                &mut recolor,
+                shiny,
+                Some(&mut shiny_mask)
+            ));
+            assert_eq!(clear, shiny_mask);
+            assert!(
+                native
+                    .iter()
+                    .zip(recolor)
+                    .all(|(&i, color)| shiny[i as usize] == color)
+            );
+            // Source-specific matching must never overwrite a future authored
+            // or user-supplied sprite that has even a one-pixel difference.
+            let mut changed = original.clone();
+            changed[0] = (changed[0] + 1) % 4;
+            let retained = changed.clone();
+            assert!(!super::finish_portrait(
+                species,
+                &mut changed,
+                [0, 1, 2, 3],
+                None
+            ));
+            assert_eq!(changed, retained);
+        }
+    }
+    #[test]
     fn original_wool_family_keeps_exact_native_geometry_and_shiny_inks() {
         let cases: [(&str, usize, &[u8], u32, u32, usize); 6] = [
             (
@@ -476,7 +624,12 @@ mod tests {
         let original = [1_u8; 56 * 56];
         for species in ["pucklet", "driftpeg", "fencicle", "rimeguard"] {
             let mut frame = original;
-            assert!(!super::finish_portrait(species, &mut frame, [0, 1, 2, 3], None));
+            assert!(!super::finish_portrait(
+                species,
+                &mut frame,
+                [0, 1, 2, 3],
+                None
+            ));
             assert_eq!(frame, original, "{species}");
         }
     }
