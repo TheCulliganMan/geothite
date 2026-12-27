@@ -112,56 +112,6 @@ fn timber(m: &mut Model, name: &str) {
 
 
 fn runestone(m: &mut Model) {
-    m.block(BODY, DARK, [0, 50, -5], [28, 42, 23]);
-    // A chipped slab. Keep the inscription plane flat while breaking up
-    // the contour of the cut stone around the shoulders.
-    let [slate, sandstone] = [DARK, LIGHT].map(|i| m.pigment(i));
-    m.surface(HEAD, "stele", [32, 26], |row, a| {
-        let (d, x) = a.sin_cos();
-        let t = row as f32 / 26.;
-        let bevel = (t.min(1. - t) * 12.).min(1.);
-        let k = 1. / x.abs().max(d.abs());
-        let chip = (8. * t + 3. * a).cos() + (17. * t - a).sin();
-        let r = bevel * k * (1. - 0.07 * t + 0.04 * chip);
-        let p = Vec3::new(27. * r * x, 16. + 78. * t, 11. + 17. * k * bevel * d);
-        let cut = (k - 1.22).max(0.) + 0.07 * chip.abs();
-        (p, sandstone.lerp(slate, cut))
-    });
-    m.tilt(HEAD, LIGHT, [0, 90, 1], [24, 8, 21], [0, 0, 12]);
-    m.tilt(HEAD, WHITE, [0, 94, 17], [20, 3, 4], [0, 0, 12]);
-    m.block(BODY, LIGHT, [0, 54, -25], [24, 36, 5]);
+    super::starter_sculpts::append(m, "kensigard");
     visor(m, 72, 27, 12);
-    for (s, arm, _, foot, _) in SIDES {
-        m.block(foot, DARK, [s * 22, 10, 4], [15, 10, 18]);
-        m.taper(foot, LIGHT, [s * 22, 19, 4], [s * 25, 4, 7], 9, 16);
-        m.tilt(arm, DARK, [s * 34, 43, 2], [14, 20, 16], [0, 0, -15 * s]);
-        m.tilt(arm, LIGHT, [s * 37, 42, 13], [9, 15, 7], [0, 0, -15 * s]);
-        m.tilt(arm, WHITE, [s * 36, 53, 14], [7, 3, 6], [0, 0, -s * 21]);
-        m.tilt(HEAD, LIGHT, [s * 11, 81, 29], [12, 3, 3], [0, 0, s * 18]);
-        for (y, to) in [(32, 43), (54, 43)] {
-            m.taper(HEAD, INK, [0, y, 29], [s * 10, to, 29], 2, 2);
-        }
-        m.taper(HEAD, INK, [s * 8, 43, 29], [s * 16, 43, 29], 2, 2);
-        m.taper(BODY, DARK, [s * 19, 38, -30], [s * 10, 43, -30], 1, 1);
-        m.taper(BODY, DARK, [s * 12, 43, -30], [s * 6, 40, -30], 1, 1);
-        m.taper(BODY, DARK, [s * 17, 69, -29], [s * 24, 65, -29], 1, 2);
-    }
-    m.block(HEAD, INK, [0, 30, 28], [2, 9, 2]);
-    m.block(HEAD, INK, [0, 55, 28], [2, 6, 2]);
-    m.block(HEAD, INK, [0, 43, 29], [2, 2, 2]);
-    // Faceted spalls at the broken corner, with the fracture trace
-    // continuing across the rear slab.
-    m.tilt(HEAD, DARK, [20, 86, 24], [4, 8, 4], [0, 0, 27]);
-    for (a, b) in [
-        ([-18, 87, -30], [-13, 70, -30]),
-        ([-13, 70, -30], [-3, 66, -30]),
-        ([-3, 66, -30], [-7, 55, -30]),
-        ([-13, 70, -30], [-23, 59, -30]),
-    ] {
-        m.taper(BODY, DARK, a, b, 2, 1);
-    }
-    for s in [-1, 1] {
-        m.tilt(HEAD, DARK, [s * 22, 39, 26], [5, 3, 3], [0, 0, 31 * s]);
-        m.tilt(HEAD, LIGHT, [s * 23, 37, 27], [4, 2, 3], [0, 0, 31 * s]);
-    }
 }

@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "asset_family": "kensigard",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "kensigard.blend",
+    "sha256": "cfd17551aa31c39c77cdf9356359cc6261f51497fb4227f66aa795e84b4e0d89"
+  },
+  "evaluated_native_mesh": {
+    "filename": "kensigard.json",
+    "sha256": "5fdaa1ea04f4f1a0e7a44271bd3c806c6cc959fc198dc55ecb6a6071c82c5344"
+  },
+  "builder": "tools/build-northstar-kensigard.py",
+  "cpu_preview": "tools/render-northstar-kensigard.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "kensigard",
+      "id": "MN_277",
+      "dex_number": 178,
+      "height_inches": 48,
+      "normal_rgb555": [
+        32767,
+        17080,
+        13641,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/kensigard/front.2bpp": "aa874635eaafb06be7ed28699fedb92e4839eba991024b0f6bd5d8521ce5c2cf",
+        "gfx/pokemon/kensigard/back.2bpp": "9e7c369044c55dd6c3c1a52ee419064f639a4872da16cb71eddcb61b61b9a489",
+        "gfx/pokemon/kensigard/normal.gbcpal": "2caff773fe21d739915c2bae3cfe3a7a77ca6db18115e2b1246a286d285ce4ed"
+      },
+      "parts": 10,
+      "vertices": 13082,
+      "triangles": 26124,
+      "native_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    }
+  ]
+}

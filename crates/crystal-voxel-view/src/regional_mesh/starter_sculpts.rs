@@ -448,6 +448,14 @@ static PEAT_CLINKERS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static KENSIGARD: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/kensigard.json"
+    ))
+    .expect("checked original Minnesota runestone guardian");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -469,6 +477,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if species == "kensigard" {
+        &*KENSIGARD
     } else if matches!(species, "emberm" | "smoulden" | "cinderfen") {
         &*PEAT_CLINKERS
     } else if matches!(species, "berryboo" | "muffiend") {
@@ -983,6 +993,17 @@ mod tests {
         }
     }
     #[test]
+    fn kensigard_keeps_incision_and_native_articulations() {
+        let selected = KENSIGARD.parts.iter().filter(|p| p.species == "kensigard").collect::<Vec<_>>();
+        assert_eq!(selected.len(), 10);
+        assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), 13082);
+        assert_eq!(selected.iter().filter(|p| p.name.contains("incised fictional rune")).count(), 1);
+        assert_eq!(selected.iter().filter(|p| p.name.contains("incised branching fracture")).count(), 1);
+        for owner in ["head", "body", "left", "right", "foot_left", "foot_right"] {
+            assert!(selected.iter().any(|p| p.joint == owner));
+        }
+    }
+    #[test]
     fn peat_clinkers_keep_fractured_magma_layers_and_elemental_progression() {
         for (name, count, verts, layers) in [("emberm", 14, 9086, 1), ("smoulden", 19, 14586, 2), ("cinderfen", 17, 16290, 3)] {
             let selected = PEAT_CLINKERS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -1172,6 +1193,7 @@ mod tests {
             ("emberm", 14),
             ("smoulden", 19),
             ("cinderfen", 17),
+            ("kensigard", 10),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],

@@ -544,3 +544,14 @@ normal, positive volume, pigment and attached neutral bounds.
 Source provenance: peat-clinker-family.source.json.
     blender -b --threads 2 --python tools/build-northstar-peat-clinkers.py -- target/peat-clinker-family
     blender -b --threads 2 --python tools/render-northstar-peat-clinkers.py -- target/peat-clinker-family
+
+
+### Kensigard
+Original fictional native rune actually recessed into a chipped
+sandstone stele, branching fracture carved in the weathered rear slab,
+bevelled feet, articulated front arm faces and native visor.
+10 parts, 13082 vertices and 26124 triangles. All independently validated
+closed manifold, positive volume, finite unit normals, pigment and neutral
+bounds connectivity. Source provenance in kensigard.source.json.
+    blender -b --threads 2 --python tools/build-northstar-kensigard.py -- target/kensigard
+    blender -b --threads 2 --python tools/render-northstar-kensigard.py -- target/kensigard
