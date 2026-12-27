@@ -167,6 +167,15 @@ pub fn run() -> AppExit {
                 .split(',')
                 .any(|key| key == crate::npc_appearance::look(kind).texture_key)
         });
+        // Explicit filters also accept the extended regional model catalog.
+        // Leave the default stock review size unchanged.
+        for source in filter.split(',').map(str::trim) {
+            if let Some(kind) = crate::new_bark_actors::character_meshes::kind_for_source(source)
+                && !kinds.contains(&kind)
+            {
+                kinds.push(kind);
+            }
+        }
         assert!(!kinds.is_empty(), "filter selected no characters");
     }
     let uniform = std::env::var("CRYSTAL_PEOPLE_REVIEW_UNIFORM_RGB")

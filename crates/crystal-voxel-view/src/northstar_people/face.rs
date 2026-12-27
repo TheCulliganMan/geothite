@@ -47,7 +47,7 @@ impl Face {
     fn new(d: &Design) -> Self {
         let young = d.height < 1.22;
         let mature = matches!(
-            d.source,
+            d.semantic_source(),
             "mn_leader_brannic"
                 | "mn_leader_norek"
                 | "mn_elite_veil"
@@ -63,7 +63,7 @@ impl Face {
                 | "mn_resident_gentleman"
         );
         let angular = matches!(
-            d.source,
+            d.semantic_source(),
             "mn_elite_flint"
                 | "mn_leader_brannic"
                 | "mn_elite_halden"

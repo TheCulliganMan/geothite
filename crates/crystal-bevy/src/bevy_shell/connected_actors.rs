@@ -346,19 +346,24 @@ pub(super) fn append(
                 &snapshot.script_events.variable_sprites,
                 &snapshot.presentation.menu_icons,
             );
-            let picture = northstar_field::art(
+            let look = northstar_field::Look::for_actor(design, object, &map.map_name, &snapshot.trainer);
+            let picture_art = northstar_field::art(
                 art,
                 &runtime.asset_root,
                 &sprite_id,
-                northstar_field::Look::for_actor(design, object, &map.map_name, &snapshot.trainer),
+                look,
                 palette,
                 period,
                 images,
-            )
-            .context("neighbor actor source artwork")?
-            .views
-            .direction(view)
-            .frame(false);
+            ).context("neighbor actor source artwork")?;
+            // The active map uses this same exact model identity. Entering a
+            // connected town must not change a resident's skin or costume.
+            let visual_source = match look {
+                Some(northstar_field::Look::Person { design, .. } | northstar_field::Look::LinkStaff(design))
+                    if picture_art.strides.is_some() => design.source,
+                _ => source.as_str(),
+            };
+            let picture = picture_art.views.direction(view).frame(false);
             let model_palette = visible_map_object_model_palette(
                 &runtime.asset_root,
                 &map.map_name,
@@ -375,7 +380,7 @@ pub(super) fn append(
             let foot = corner + footprint * Vec2::new(0.5, -1.);
             let actor = VisualActor {
                 id: identifier(map_index, index)?,
-                source_id: source.into(),
+                source_id: visual_source.into(),
                 model_palette,
                 texture: picture.handle,
                 size: picture.size,
