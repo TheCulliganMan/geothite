@@ -158,6 +158,10 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         supplies(c, r);
         walk_to(c, r, (43, 25));
         travel(c, GameButton::Right, "MnR09C00R01", (0, 3));
+        if cinematic(r) {
+            finish(c);
+            assert!(event(c, "EVENT_MN_N2_RAIL_WARNING"));
+        }
         road(c, r, 9, (40, 42));
         if cinematic(r) {
             travel(c, GameButton::Up, "MnR09Cave1F", (5, 17));
