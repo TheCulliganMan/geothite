@@ -36,7 +36,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
             "arm_right" => RIGHT,
             "tip_left" => LEFT_TIP,
             "tip_right" => RIGHT_TIP,
-            "crest_left" => CREST,
+            // The central mineral crystal and left mineral stalk share the native crest hinge.
+            "crest" | "crest_left" => CREST,
             "hind_left" => LEFT_HIND,
             "hind_right" => RIGHT_HIND,
             "crest_right" => RIGHT_CREST,
