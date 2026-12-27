@@ -1336,6 +1336,76 @@ impl GameDataSet {
                     "MINA: The rangers heard you! They're going back to the shore. But CEDAR hasn't answered yet. The pilot outside UNION DEPOT is waiting. Return to GRAND MARAIS. Tell GALE what we learned.",
                 ],
             );
+            // After Bell falls, the same technician who pointed out the
+            // microphone returns to witness the actual transmission. Only
+            // install the acted version on the clear canonical control lane:
+            // changing the lamp must not move a player or any game event.
+            const TECH: &str = "MN_N2_LATE_TOWERTECH";
+            let tech_origin = room.objects.iter()
+                .find(|o| o.object_identifier.as_deref() == Some(TECH))
+                .map(|o| (o.x,o.y));
+            if let Some((ox,oy)) = tech_origin
+                && [(5,6),(6,6),(7,6)].into_iter().all(|(x,y)| floor(data,room,x,y))
+            {
+                let mut mic = room.scripts.get("MnRadioMic").and_then(Value::as_array)
+                    .context("transmitter microphone")?.clone();
+                let at = mic.iter().position(|r| r == &c("scall", &["MnRadioLights"]))
+                    .context("transmitter lamp control")?;
+                let fallback = mic.split_off(at);
+                // Authenticate the whole old successful sequence: preserve
+                // the actual lamp change and broadcast before the CLEAR receipt.
+                let mut expected = vec![c("scall", &["MnRadioLights"]),c("refreshmap", &[])];
+                expected.extend(say("MnRadioLiveText"));
+                expected.extend([c("setevent", &[CLEAR]),c("jumptext", &["MnRadioReturnText"])]);
+                ensure!(fallback == expected, "unexpected transmitter broadcast preimage");
+                put(room,"MnN2LateRadioMicFallback", fallback);
+                mic.extend([
+                    c("readvar", &["VAR_XCOORD"]),
+                    c("ifequal", &["9","MnN2LateRadioMicY"]),
+                    c("sjump", &["MnN2LateRadioMicFallback"]),
+                ]);
+                put(room,"MnRadioMic",mic);
+                put(room,"MnN2LateRadioMicY",vec![
+                    c("readvar", &["VAR_YCOORD"]),
+                    c("ifequal", &["6","MnN2LateRadioMicAct"]),
+                    c("sjump", &["MnN2LateRadioMicFallback"]),
+                ]);
+                put(room,"MnN2LateRadioTechIn",vec![c("step", &["RIGHT"]),c("step", &["RIGHT"]),c("step_end", &[])]);
+                put(room,"MnN2LateRadioTechOut",vec![c("step", &["LEFT"]),c("step", &["LEFT"]),c("step_end", &[])]);
+                text(room,"MnN2LateRadioTechReadyText",&[
+                    "TECH: The red relay is still stuck on BELL's signal.",
+                    "I'm watching the lamp. Send the real warning now!",
+                ]);
+                text(room,"MnN2LateRadioTechClearText",&[
+                    "TECH: The lamp changed! MINA is answering us.",
+                    "Every shore can hear the truth. BELL can't use our radio again.",
+                ]);
+                let mut acted = vec![
+                    c("moveobject", &[TECH,"5","6"]),
+                    c("appear", &[TECH]),
+                    c("applymovement", &[TECH,"MnN2LateRadioTechIn"]),
+                    c("turnobject", &[TECH,"UP"]),
+                    c("setlasttalked", &[TECH]),
+                ];
+                acted.extend(say("MnN2LateRadioTechReadyText"));
+                acted.extend([c("scall", &["MnRadioLights"]),c("refreshmap", &[])]);
+                acted.extend(say("MnRadioLiveText"));
+                acted.extend([
+                    c("setevent", &[CLEAR]),
+                    c("faceobject", &[TECH,"PLAYER"]),
+                    c("showemote", &["EMOTE_HAPPY",TECH,"12"]),
+                ]);
+                acted.extend(say("MnN2LateRadioTechClearText"));
+                acted.extend(say("MnRadioReturnText"));
+                acted.extend([
+                    c("setlasttalked", &["-1"]),
+                    c("applymovement", &[TECH,"MnN2LateRadioTechOut"]),
+                    c("disappear", &[TECH]),
+                    c("moveobject", &[TECH,&ox.to_string(),&oy.to_string()]),
+                    c("end", &[]),
+                ]);
+                put(room,"MnN2LateRadioMicAct",acted);
+            }
             Ok(())
         })?;
         for (id, prefix) in [
