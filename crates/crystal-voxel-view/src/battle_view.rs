@@ -1251,7 +1251,7 @@ fn sync_battle_layout(
         let next = if shot_bodies
             .iter()
             .flatten()
-            .any(|body| body.glyph_plane || body.regional && scenery.accepted())
+            .any(|body| body.glyph_plane)
             && let Some(mut readable) = next.readable_portraits(shot_bodies)
         {
             if !scenery.accepted() || scenery.constrain_layout(&mut readable, shot_bodies, viewport)

@@ -157,7 +157,7 @@ pub(crate) struct BattleBody {
     pub modeled: bool,
     /// An authored letter plane needs an oblique establishing pose to remain legible.
     pub glyph_plane: bool,
-    /// Preserve the front and back markings of sculpted regional portraits.
+    /// Native Northstar creatures use literal opponent-facing body poses.
     pub regional: bool,
     /// An actual human stand-in before the first party selection.
     pub human: bool,
@@ -667,9 +667,15 @@ impl BattleSceneLayout {
                 return layout.camera.rotation;
             }
             let regional = bodies[i].is_some_and(|body| body.regional);
-            let facing = (axis * if i == 0 { 1.0 } else { -1.0 })
-                .lerp(camera_yaw, if regional { 0.54 } else { 0.15 })
-                .normalize();
+            let opponent = axis * if i == 0 { 1.0 } else { -1.0 };
+            // Northstar battles are a duel, not two catalog portraits.
+            // Keep the body axis directly across the real attack lane.
+            // Legacy models retain their established oblique presentation.
+            let facing = if regional {
+                opponent
+            } else {
+                opponent.lerp(camera_yaw, 0.15).normalize()
+            };
             Quat::from_rotation_y(facing.x.atan2(facing.z))
         });
         let radii: [f32; 2] = std::array::from_fn(|i| {
@@ -1027,6 +1033,9 @@ impl BattleSceneLayout {
     /// keeping the opponent as their primary facing direction. This changes
     /// no feet, physical size or source art, and is fixed for the whole shot.
     pub(crate) fn readable_facing(&self, bodies: [Option<BattleBody>; 2]) -> Option<Self> {
+        if !bodies.iter().flatten().any(|body| body.modeled && !body.regional) {
+            return None;
+        }
         let axis =
             ((self.origins[1] - self.origins[0]) * Vec3::new(1.0, 0.0, 1.0)).try_normalize()?;
         let mut candidate = self.clone();
@@ -1034,7 +1043,7 @@ impl BattleSceneLayout {
         for index in 0..2 {
             let body = bodies[index]?;
             let mut pose = self.body_poses[index]?;
-            if body.modeled {
+            if body.modeled && !body.regional {
                 let viewer = ((self.camera.translation - self.origins[index])
                     * Vec3::new(1.0, 0.0, 1.0))
                 .try_normalize()?;
@@ -1079,7 +1088,7 @@ impl BattleSceneLayout {
         if !bodies
             .iter()
             .flatten()
-            .any(|body| body.glyph_plane || body.regional)
+            .any(|body| body.glyph_plane)
         {
             return Some(self.clone());
         }
@@ -1089,14 +1098,14 @@ impl BattleSceneLayout {
         for index in 0..2 {
             let body = bodies[index]?;
             let mut pose = self.body_poses[index]?;
-            if body.modeled && (body.glyph_plane || body.regional) {
+            if body.modeled && body.glyph_plane {
                 let viewer = ((self.camera.translation - self.origins[index])
                     * Vec3::new(1., 0., 1.))
                 .try_normalize()?;
                 let opponent = axis * if index == 0 { 1. } else { -1. };
                 let nearest = viewer * if viewer.dot(opponent) < 0. { -1. } else { 1. };
                 let facing = opponent
-                    .lerp(nearest, if body.regional { 0.57 } else { 0.45 })
+                    .lerp(nearest, 0.45)
                     .normalize();
                 pose.rotation = Quat::from_rotation_y(facing.x.atan2(facing.z));
                 pose.translation =
@@ -1535,6 +1544,38 @@ mod framing_tests {
                 for p in body.corners(pose) {
                     let uv = new.project_point(p, viewport);
                     assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn northstar_modeled_duels_face_across_their_actual_attack_lane() {
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.23, 0.75);
+        let small = regional_layout_body("PINIT", "pinit", 0.254);
+        let large = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
+        for bodies in [[Some(small), Some(large)], [Some(large), Some(small)]] {
+            let free = BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe);
+            let anchored = BattleSceneLayout::for_anchored_bodies(
+                bodies, [Vec3::new(-5., 0., 0.), Vec3::new(5., 0., 0.)], viewport
+            ).unwrap();
+            let side = anchored.three_quarter_camera(bodies).unwrap();
+            for base in [free, anchored, side] {
+                assert!(base.readable_facing(bodies).is_none());
+                assert_eq!(base.readable_portraits(bodies).unwrap(), base);
+                for layout in [base.clone(), base.action_dolly(bodies, 0.70)] {
+                    let axis = ((layout.origins[1] - layout.origins[0]) *
+                        Vec3::new(1., 0., 1.)).normalize();
+                    let a = layout.body_poses[0].unwrap();
+                    let b = layout.body_poses[1].unwrap();
+                    assert!((a.rotation * Vec3::Z).dot(axis) > 0.9999);
+                    assert!((b.rotation * Vec3::Z).dot(-axis) > 0.9999);
+                    assert!((a.rotation * Vec3::Z).dot(b.rotation * Vec3::Z) < -0.9999);
+                    assert_eq!(a.scale, bodies[0].unwrap().scale);
+                    assert_eq!(b.scale, bodies[1].unwrap().scale);
+                    assert_eq!(layout.origins, base.origins);
+                    assert_eq!(layout.hit_anchors, base.hit_anchors);
                 }
             }
         }
