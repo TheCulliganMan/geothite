@@ -434,85 +434,17 @@ fn whitefish(m: &mut Model, adult: bool) {
 }
 
 fn sturgeon(m: &mut Model, adult: bool) {
-    let plates = if adult { 5 } else { 3 };
-    let length = plates * 8 + 14;
-    let [light, dark] = [LIGHT, DARK].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 39, -7], [29, 21, length], |p| {
-        let mottling = (p.z * 14. + 0.7 * (p.y * 11.).sin()).sin() * (p.y * 11.).cos();
-        let bar = (0.14 - (p.y + 0.3).abs()) * 8.;
-        dark.lerp(light, ((mottling - 0.05) * 1.4).max(bar).clamp(0., 1.))
-    });
-    m.block(HEAD, LIGHT, [0, 39, 30], [29, 16, 30]);
-    mantle(m, HEAD, [0, 39, 52], [30, 10, 24], |p| {
-        let chevron = ((0.19 - (p.z + 0.75 * p.x.abs() - 0.62).abs()) * 8.).clamp(0., 1.);
-        light.lerp(dark, chevron * p.y.max(0.))
-    });
-    mouth(m, LIGHT, [28, 68], 16, 23, 2);
-    gills(m, [LIGHT, DARK], [29, 38, 28], if adult { 17 } else { 14 });
-    m.pair(HEAD, DARK, [19, 49, 42], [13, 11, 13]);
-    eyes(m, [48, 51], 20, 8);
-    for x in [-21_i32, -7, 7, 21] {
-        m.taper(
-            HEAD,
-            LIGHT,
-            [x, 35, 56],
-            [x, if adult { 7 } else { 17 }, 68 - x.abs() / 3],
-            5,
-            2,
-        );
-    }
-    for (s, joint) in FINS {
-        fin(
-            m,
-            joint,
-            [DARK, LIGHT],
-            [s * 14, 40, 20],
-            [s * 58, if adult { 14 } else { 9 }, -10],
-            16,
-        );
-        m.leaf(BODY, DARK, [s * 12, 38, -16], [s * 34, 22, -length], 10, 5);
-    }
-    for i in 0..plates {
-        let z = 19 - i * 14;
-        let h = if adult { 86 - 6 * i } else { 67 - 4 * i };
-        m.taper(BODY, LIGHT, [0, 48, z], [0, h, z - 13], 12 - i, 1);
-        for (s, _) in FINS {
-            m.leaf(
-                BODY,
-                LIGHT,
-                [s * (16 - i), 45, z + 9],
-                [s * (26 - i), 60 - i, z - 10],
-                9 - i,
-                6,
-            );
-            m.leaf(
-                BODY,
-                LIGHT,
-                [s * (20 - i), 32, z + 10],
-                [s * (34 - i), 40, z - 10],
-                8,
-                6,
-            );
-        }
-    }
-    let stock = point([0, 39, -length / 2]);
-    let tip = point([30, 46, -length - 22]);
-    sweep(
-        m,
-        RIGHT,
-        Vec3::Y,
-        36,
-        |t| stock.lerp(tip, t),
-        |t, z| {
-            let spots = (t * 17. + 1.71 * z).cos() * (z * 8.).sin();
-            (
-                21. - 12. * t,
-                dark.lerp(light, ((spots - 0.12) * 1.8).clamp(0., 1.)),
-            )
-        },
-    );
+    let length = if adult { 54 } else { 38 };
+    let name = if adult { "barbelisk" } else { "scutlet" };
+    // Actual sturgeon shape: flattened continuous long snout, tapered
+    // body, four sensory barbels and a genuine unequal tail. The existing
+    // swimming fins and caudal hinge ownership remain authoritative.
     m.tail_pivots([7, 40, -length / 2 - 9], [29, 45, -length - 22]);
-    fork(m, DARK, [29, 45, -length - 22], 39, 17);
+    super::super::starter_sculpts::append(m, name);
+    mouth(m, LIGHT, [28, 68], 16, 23, 2);
+    gills(m, [LIGHT, DARK], [22, 38, 28], if adult { 17 } else { 14 });
+    m.pair(HEAD, DARK, [16, 48, 45], [7, 8, 8]);
+    eyes(m, [48, 51], 16, 7);
 }
 
 fn paddlefish(m: &mut Model, adult: bool) {
