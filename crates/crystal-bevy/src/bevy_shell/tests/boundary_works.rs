@@ -1246,6 +1246,27 @@ fn finish_earned_intake(
     walk(&mut c, &r, (3, 8));
     talk(&mut c, Down);
     page(&mut c, "MnCedarReopenedText");
+    // The restored Cedar clerk opens the normal native shop. Advance its
+    // greeting before sending directional/menu input; the text frontend
+    // otherwise owns Down and will never move the shop cursor.
+    for _ in 0..64 {
+        if c.shell.shop_top_cursor.is_some()
+            && c.shell.shop_welcome_seen
+            && c.shell.shop_notice.is_none()
+        {
+            break;
+        }
+        press(&mut c, A);
+    }
+    assert!(c.shell.shop_top_cursor.is_some() && c.shell.shop_welcome_seen);
+    assert_eq!(
+        c.snapshot()?
+            .pending_shop
+            .expect("reopened physical store")
+            .mart_id,
+        "MART_MN_CEDAR_TACKLE"
+    );
+    press(&mut c, B);
     boundary_waters::close_service(&mut c);
     assert_eq!(
         c.shell.shell.session().state().badges.johto,
