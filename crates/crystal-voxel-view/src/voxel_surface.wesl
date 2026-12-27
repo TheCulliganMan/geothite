@@ -1749,7 +1749,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // response, so sample the native contact pass explicitly for sky fill.
     let ao_pixel = vec2<i32>(in.position.xy - mesh_view_bindings::view.viewport.xy);
     let contact = textureLoad(mesh_view_bindings::screen_space_ambient_occlusion_texture, ao_pixel, 0i).r;
-    indirect_occlusion = vec3<f32>(mix(1.0, clamp(contact, 0.3, 1.0), 0.45));
+    // Minnesota's true outdoor models need a readable local contact
+    // term on top of their much larger terrain scale. Keep other authored
+    // interiors/caves on the old palette contract. This only attenuates
+    // indirect illumination; the directional shadow remains independent.
+    let contact_strength = select(0.45, 0.67, terrain.sun_plane.z > 0.0);
+    indirect_occlusion = vec3<f32>(mix(1.0, clamp(contact, 0.3, 1.0), contact_strength));
 }
     var shaded = surface.material.base_color.rgb * (indirect_occlusion * ambient_tint * (0.55 * ambient_gain)
         + sun_tint * (0.45 * sun_gain * visibility));
