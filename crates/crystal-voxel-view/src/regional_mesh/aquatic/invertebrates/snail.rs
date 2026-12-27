@@ -1,0 +1,189 @@
+//! Original native evaluated Blender F146 shell surfaces; animation and
+//! normal/shiny color are retained from the installed regional art.
+use crate::regional_mesh::Model;
+use crate::regional_species::{BODY, HEAD, JAW, LEFT, RIGHT};
+use bevy::prelude::Vec3;
+#[derive(serde::Deserialize)]
+struct Asset {
+    schema: u8,
+    parts: Vec<Part>,
+}
+#[derive(serde::Deserialize)]
+struct Part {
+    species: String,
+    name: String,
+    joint: String,
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    pigments: Vec<[f32; 3]>,
+    indices: Vec<u32>,
+}
+static ART: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../../../models/northstar_species/snail-family.json"
+    ))
+    .expect("checked native original sanctuary snails");
+    assert_eq!(a.schema, 1);
+    a
+});
+fn owner(name: &str) -> usize {
+    match name {
+        "body" => BODY,
+        "head" => HEAD,
+        "jaw" => JAW,
+        "left" => LEFT,
+        "right" => RIGHT,
+        _ => panic!("unknown snail native joint"),
+    }
+}
+pub(super) fn sculpt(m: &mut Model, stage: usize) {
+    let name = ["snugslug", "mantlsnail", "cloisterra"][stage];
+    m.jaw([0, 26, 46]);
+    let width = [29, 35, 48][stage];
+    for (side, joint) in [(-1, LEFT), (1, RIGHT)] {
+        m.hinge(joint, [side * (width * 43 / 100), 13, 8]);
+    }
+    for p in ART.parts.iter().filter(|p| p.species == name) {
+        let joint = owner(&p.joint);
+        let n = p.positions.len();
+        assert_eq!(p.normals.len(), n);
+        assert_eq!(p.pigments.len(), n);
+        assert_eq!(p.indices.len(), 6 * (n - 2), "closed snail sculpt");
+        assert!(p.indices.iter().all(|&i| (i as usize) < n));
+        let first = m.mesh.positions.len();
+        let start = m.mesh.indices.len();
+        m.mesh.positions.extend(&p.positions);
+        m.mesh.normals.extend(
+            p.normals
+                .iter()
+                .map(|n| Vec3::from_array(*n).normalize_or(Vec3::Y).to_array()),
+        );
+        m.mesh.colors.extend(p.pigments.iter().map(|w| {
+            let w = Vec3::from_array(*w).clamp(Vec3::ZERO, Vec3::ONE);
+            (w / w.element_sum().max(1.)).extend(1.).to_array()
+        }));
+        m.mesh.uvs.extend(std::iter::repeat_n([0.; 2], n));
+        m.owners.extend(std::iter::repeat_n(joint, n));
+        m.mesh
+            .indices
+            .extend(p.indices.iter().map(|i| first as u32 + i));
+        m.parts.push(crate::species_rig::Anatomy {
+            name: format!("{joint}/{}-{}", p.name, m.parts.len()),
+            vertices: first..m.mesh.positions.len(),
+            indices: start..m.mesh.indices.len(),
+            material: 0,
+        });
+    }
+    // Eyes have native moving iris, pupil and closing upper lid. Each exact
+    // anchor rests on the separate authored round ocular bulb, under the
+    // shelter lip at the final stage; never baked as a rigid sticker.
+    let (spacing, y, z, r) = [(14, 57, 56, 6), (15, 59, 58, 7), (16, 38, 58, 6)][stage];
+    m.eyes(HEAD, [0, y, z], spacing, r);
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::regional_mesh::Gaze;
+    use std::collections::BTreeMap;
+    #[test]
+    fn original_sanctuary_snail_shell_growth_closed_articulated_and_palette_preserved() {
+        for (i, name) in ["snugslug", "mantlsnail", "cloisterra"]
+            .into_iter()
+            .enumerate()
+        {
+            let selected = ART
+                .parts
+                .iter()
+                .filter(|p| p.species == name)
+                .collect::<Vec<_>>();
+            assert_eq!(
+                selected
+                    .iter()
+                    .filter(|p| p.name == "closed living shell with carved bilateral spiral")
+                    .count(),
+                1
+            );
+            assert_eq!(
+                selected
+                    .iter()
+                    .filter(|p| p.name == "one continuous muscular undulating snail foot")
+                    .count(),
+                1
+            );
+            assert_eq!(
+                selected
+                    .iter()
+                    .filter(|p| p.name == "flexible attached ocular tentacle")
+                    .count(),
+                if i < 2 { 2 } else { 0 }
+            );
+            assert_eq!(
+                selected
+                    .iter()
+                    .filter(|p| p.name == "overhanging enclosing shell aperture lip")
+                    .count(),
+                if i > 0 { 1 } else { 0 }
+            );
+            assert_eq!(
+                selected
+                    .iter()
+                    .filter(|p| p.name == "side sanctuary chamber swept shell lobe")
+                    .count(),
+                if i == 2 { 2 } else { 0 }
+            );
+            assert_eq!(
+                selected
+                    .iter()
+                    .filter(|p| p.name == "short lower sensory tentacle" && p.joint == "jaw")
+                    .count(),
+                2
+            );
+            for p in selected.iter() {
+                assert_eq!(p.indices.len(), 6 * (p.positions.len() - 2));
+                assert!(p.positions.iter().flatten().all(|v| v.is_finite()));
+                assert!(p.pigments.iter().all(|w| {
+                    w.iter().all(|v| v.is_finite() && (0.0..=1.0).contains(v))
+                        && w.iter().sum::<f32>() <= 1.00001
+                }));
+                let mut edges = BTreeMap::new();
+                let mut volume = 0.;
+                for tri in p.indices.chunks_exact(3) {
+                    let [a, b, c] =
+                        [tri[0], tri[1], tri[2]].map(|i| Vec3::from_array(p.positions[i as usize]));
+                    let norm = (b - a).cross(c - a);
+                    assert!(
+                        norm.length_squared() > 0.00000001,
+                        "{name}: {} degenerate",
+                        p.name
+                    );
+                    volume += a.dot(norm);
+                    for (a, b) in [(tri[0], tri[1]), (tri[1], tri[2]), (tri[2], tri[0])] {
+                        *edges.entry((a.min(b), a.max(b))).or_insert(0usize) += 1;
+                    }
+                }
+                assert!(volume > 0.);
+                assert!(edges.values().all(|&n| n == 2));
+            }
+            let mut m = Model::new(
+                [[255; 3], [255, 132, 107], [123, 41, 173], [0; 3]],
+                Gaze::for_species(name),
+            );
+            sculpt(&mut m, i);
+            assert!(m.mesh.positions.len() <= 20_000);
+            assert_eq!(m.mesh.positions.len(), m.owners.len());
+            for j in [HEAD, JAW, LEFT, RIGHT] {
+                assert!(m.owners.contains(&j));
+            }
+            for p in m.parts.iter().take(selected.len()) {
+                assert!(
+                    m.owners[p.vertices.clone()]
+                        .iter()
+                        .all(|&i| i == m.owners[p.vertices.start])
+                );
+            }
+            assert!(m.hinges[JAW].is_some() && !m.eyes.is_empty());
+            m.finish();
+            assert!(m.mesh.positions.iter().flatten().all(|v| v.is_finite()));
+        }
+    }
+}
