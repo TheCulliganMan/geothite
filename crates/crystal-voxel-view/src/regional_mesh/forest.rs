@@ -615,69 +615,8 @@ fn beet(m: &mut Model, name: &str) {
     super::starter_sculpts::append(m, name);
 }
 
+// Original cloud-authored oak evolution surfaces, native gaze and gait.
 fn acorn(m: &mut Model, name: &str) {
-    let oak = name == "burroot";
-    m.ball(HEAD, LIGHT, [0, 47, 9], [23, 21, 20]);
-    m.eyes(HEAD, [0, 46, 27], 10, 5);
-    botany::mouth(m, [39, 27], [6., if oak { -1. } else { 2. }]);
-    let cap = m.pigment(DARK);
-    let burr = m.pigment(LIGHT);
-    m.surface(BODY, "nut", [48, 24], |row, a| {
-        let t = row as f32 / 24.;
-        let (f, x) = a.sin_cos();
-        let ridge = (10. * a + 1.3 * t).cos();
-        let span = (PI * t).sin().max(0.).powf(0.57) * (0.89 + 0.25 * t + 0.035 * ridge);
-        let width = if oak { 35. } else { 23. };
-        let p = Vec3::new(x * width * span, 6. + 50. * t, 24. * f * span);
-        (p, burr.lerp(cap, 0.24 * (0.5 + 0.5 * ridge).powi(4) * span))
-    });
-    m.surface(CREST, "acorn-cup", [60, 20], |row, a| {
-        let t = row as f32 / 20.;
-        let (f, x) = a.sin_cos();
-        let fringe = (15. * a + 3. * t).cos();
-        let span = (PI * t).sin().max(0.).powf(0.54);
-        let radius = (30. + 2. * fringe) * span;
-        let point = Vec3::new(
-            x * radius,
-            54. + 20. * t + span * fringe * 2.,
-            3. + radius * f,
-        );
-        let scale = (0.5 + 0.5 * (31. * t + 2. * fringe).cos()).powi(4);
-        (point, cap.lerp(burr, 0.12 * (1. + fringe) + 0.21 * scale))
-    });
-    for (s, arm, tip, crest, foot) in SIDES {
-        m.taper(foot, LIGHT, [s * 10, 27, 2], [s * 18, 6, 8], 10, 7);
-        for i in 0..if oak { 3 } else { 1 } {
-            let side = s as f32;
-            m.surface(crest, "oak-leaf", [24, 24], |row, a| {
-                let t = row as f32 / 24.;
-                let (f, x) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).powf(0.64);
-                let lobe = span * (11. + 3.5 * (6. * PI * t).cos());
-                let point = Vec3::new(
-                    side * (45. + i as f32 * 6.) * t,
-                    66. + (31. - 13. * i as f32) * t - side * lobe * x + 9. * span,
-                    3. - 12. * i as f32 * t + span * (6. * f + 4. * x.abs()),
-                );
-                (point, cap.lerp(burr, 0.48 * (1. - 5. * x.abs()).max(0.)))
-            });
-        }
-        if oak {
-            botany::blade(m, crest, DARK, [0, 64, -4], [s * 18, 82, -40], [15, 10, -3]);
-            m.leaf(arm, DARK, [0, 40, -7], [s * 57, 48, -21], 14, 14);
-            for i in -1..=1 {
-                botany::branch(
-                    m,
-                    tip,
-                    LIGHT,
-                    [s * 24, 24, 4 * i],
-                    [s * (49 - i * i * 7), 6, 23 * i],
-                    [11, 3, 5 * i],
-                );
-            }
-        } else {
-            m.taper(arm, LIGHT, [5 * s, 40, 2], [22 * s, 31, 10], 8, 7);
-            m.ball(arm, LIGHT, [s * 22, 31, 10], [8, 10, 9]);
-        }
-    }
+    m.eye_joints(HEAD, 46, 5);
+    super::starter_sculpts::append(m, name);
 }

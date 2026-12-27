@@ -226,6 +226,27 @@ static MAYFLY_HATCH: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static WRIGGLERS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/wrigglet-family.json"
+    )).expect("checked original cloud native wriggler family");
+    assert_eq!(a.schema, 1);
+    a
+});
+static MOSQUITAN: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/mosquitan-guardian.json"
+    )).expect("checked original cloud native marsh adult");
+    assert_eq!(a.schema, 1);
+    a
+});
+static OAKS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/oak-family.json"
+    )).expect("checked original cloud native oak family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -267,6 +288,12 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*SOFTSHELLS
     } else if matches!(species, "trollure" | "crappeller") {
         &*LURES
+    } else if matches!(species, "wrigglet" | "pupump") {
+        &*WRIGGLERS
+    } else if species == "mosquitan" {
+        &*MOSQUITAN
+    } else if matches!(species, "burrbud" | "burroot") {
+        &*OAKS
     } else if matches!(species, "dewdant" | "barricant") {
         &*ANTS
     } else if matches!(species, "midgebit" | "skeeterex") {
@@ -561,6 +588,11 @@ mod tests {
             ("contrakett", 30),
             ("trollure", 33),
             ("crappeller", 40),
+            ("wrigglet", 11),
+            ("pupump", 25),
+            ("mosquitan", 48),
+            ("burrbud", 34),
+            ("burroot", 44),
             ("dewdant", 36),
             ("barricant", 46),
             ("midgebit", 31),

@@ -319,6 +319,19 @@ pub(super) fn mosquito_authored(m: &mut Model, name: &str) {
     }
 }
 
+// Original cloud-authored pressure adult; not the Skeeterex model.
+pub(super) fn mosquitan_authored(m: &mut Model) {
+    super::super::starter_sculpts::append(m, "mosquitan");
+    let (lid, _) = m.eye_joints(HEAD, 63, 6);
+    m.pair(lid, WHITE, [10, 63, 34], [7, 9, 5]);
+    m.eyes(HEAD, [0, 63, 38], 10, 6);
+    m.jaw([0, 57, 32]);
+    for (s, ear) in EARS {
+        m.hinge(ear, [s * 5, 71, 21]);
+        m.brow([s * 9, 69, 36], DARK, [10, 3, 4], s * 29);
+    }
+}
+
 pub(super) fn mosquito(m: &mut Model, name: &str) {
     let vampire = name == "skeeterex";
     let giant = name == "mosquitan";
@@ -492,102 +505,26 @@ pub(super) fn mosquito(m: &mut Model, name: &str) {
     legs(m, DARK, 37, if giant { 39 } else { 29 });
 }
 
+// Two original closed aquatic stages. Native gaze and all existing
+// jaw/antenna hinge pivots remain; the reservoir pupa has no active wings.
 pub(super) fn wriggler(m: &mut Model, name: &str) {
+    super::super::starter_sculpts::append(m, name);
     if name == "wrigglet" {
-        for (i, (y, z)) in [(23, 13), (19, -2), (25, -18), (38, -31), (54, -33)]
-            .into_iter()
-            .enumerate()
-        {
-            let r = 21 - i as i32 * 2;
-            let angle = [0, 16, 42, 79, 105][i];
-            m.tilt(BODY, LIGHT, [0, y, z], [r, r - 1, r + 3], [angle, 0, 0]);
-            let (dy, dz) = [(0, 6), (-2, 6), (-4, 5), (-6, 2), (-6, -1)][i];
-            m.tilt(BODY, DARK, [0, y + dy, z + dz], [r, r, 3], [angle, 0, 0]);
-            if i > 1 {
-                m.tilt(
-                    BODY,
-                    WHITE,
-                    [-r / 2, y + 6, z - 3 * r / 4],
-                    [4, 3, 3],
-                    [0, -21, 0],
-                );
-                m.pair(BODY, DARK, [r - 1, y + 3, z], [4, 4, 3]);
-            }
-        }
-        m.taper(BODY, DARK, [0, 54, -33], [0, 72, -29], 6, 4);
-        m.taper(BODY, LIGHT, [0, 70, -30], [0, 81, -24], 4, 8);
-        m.tilt(BODY, DARK, [0, 81, -24], [8, 3, 8], [23, 0, 0]);
-        m.tilt(BODY, INK, [0, 83, -23], [5, 2, 5], [23, 0, 0]);
-        m.ball(HEAD, DARK, [0, 33, 27], [20, 19, 20]);
-        let jaw = m.jaw([0, 23, 34]);
-        m.ball(jaw, INK, [0, 24, 42], [7, 5, 4]);
-        m.tilt(jaw, LIGHT, [0, 20, 39], [9, 4, 6], [23, 0, 0]);
+        m.jaw([0, 23, 34]);
         let (lid, _) = m.eye_joints(HEAD, 33, 6);
         m.pair(lid, WHITE, [11, 33, 42], [6, 9, 4]);
         m.eyes(HEAD, [0, 33, 45], 11, 6);
         for (s, ear) in EARS {
             m.hinge(ear, [s * 8, 44, 29]);
-            m.taper(jaw, DARK, [s * 8, 22, 37], [s * 11, 15, 49], 4, 1);
-            m.leaf(HEAD, LIGHT, [s * 4, 22, 44], [s * 15, 19, 35], 3, 4);
-            m.taper(ear, DARK, [s * 8, 44, 29], [s * 17, 55, 39], 3, 1);
             m.brow([s * 10, 41, 40], LIGHT, [7, 2, 3], s * 6);
         }
     } else {
-        m.tilt(BODY, DARK, [0, 47, -4], [26, 38, 28], [13, 0, 0]);
-        // The curled larval tail remains visible under the wing cases.
-        abdomen(m, [[0, 16, 9], [0, 30, -34]], [19, 14, 3], |t, _, _| {
-            let pleat = (PI * 3. * t).sin().abs();
-            (
-                1.1 - 0.35 * t + 0.1 * pleat,
-                if pleat < 0.36 { DARK } else { LIGHT },
-            )
-        });
-        m.ball(HEAD, DARK, [0, 62, 15], [22, 22, 19]);
         let (lid, _) = m.eye_joints(HEAD, 62, 6);
         m.pair(lid, WHITE, [11, 62, 29], [7, 9, 4]);
         m.eyes(HEAD, [0, 62, 33], 11, 6);
-        m.tilt(HEAD, LIGHT, [0, 52, 30], [12, 4, 4], [10, 0, 0]);
-        m.tilt(HEAD, DARK, [0, 55, 31], [8, 2, 3], [10, 0, 0]);
-        for i in 0..3 {
-            m.ball(BODY, LIGHT, [0, 24 + 10 * i, 15], [15 + i * 2, 10, 13]);
-            m.tilt(
-                BODY,
-                LIGHT,
-                [0, 21 + 9 * i, -19],
-                [15 + i * 2, 7, 10],
-                [-15, 0, 0],
-            );
-        }
         for (s, ear) in EARS {
             m.hinge(ear, [s * 8, 73, 2]);
-            m.leaf(HEAD, DARK, [s * 6, 70, 25], [s * 23, 64, 14], 6, 5);
-            m.leaf(HEAD, LIGHT, [s * 5, 52, 28], [s * 23, 57, 12], 4, 4);
-            m.taper(ear, LIGHT, [s * 8, 73, 2], [s * 17, 99, 7], 4, 8);
-            m.tilt(ear, LIGHT, [s * 17, 99, 7], [9, 5, 9], [24, 0, -s * 16]);
-            m.tilt(ear, DARK, [s * 18, 102, 9], [6, 3, 6], [24, 0, -s * 16]);
         }
-        for (s, arm, _) in WINGS {
-            m.leaf(arm, DARK, [s * 7, 79, 11], [s * 24, 6, 14], 13, 12);
-            blade(
-                m,
-                arm,
-                [[s * 6, 81, -5], [s * 12, 12, -14]],
-                [16, 10],
-                [s * 15, 3, -13],
-                Planform::Sickle,
-                |t, u| {
-                    if u.abs() > 0.87 {
-                        INK
-                    } else if t < 0.31 && u.abs() < 0.39 {
-                        LIGHT
-                    } else {
-                        DARK
-                    }
-                },
-            );
-            m.leaf(BODY, WHITE, [s * 7, 77, -19], [s * 15, 59, -25], 3, 4);
-        }
-        m.pair(LEFT_FOOT, DARK, [10, 11, 5], [10, 10, 14]);
     }
 }
 
