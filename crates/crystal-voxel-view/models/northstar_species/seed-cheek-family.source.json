@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "asset_family": "seed-cheek-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "seed-cheek-family.blend",
+    "sha256": "6a8987fe5ded258bacfc40a4a121d83cd3d5430085c8c85b6ac50cebba5b8a5b"
+  },
+  "evaluated_native_mesh": {
+    "filename": "seed-cheek-family.json",
+    "sha256": "4e08db98420ace46eabf11379f3674e762faf499bda50fb21390af7ab97b1f6f"
+  },
+  "builder": "tools/build-northstar-seed-cheeks.py",
+  "cpu_preview": "tools/render-northstar-seed-cheeks.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "nibbin",
+      "id": "MN_110",
+      "dex_number": 10,
+      "height_inches": 8,
+      "normal_rgb555": [
+        32767,
+        11931,
+        5388,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/nibbin/front.2bpp": "75dfcf525c48b79908b2527cefed9f28df4455a3f81de40adcc062558c716f77",
+        "gfx/pokemon/nibbin/back.2bpp": "c26bde1dff98ba289fb7cd57e4f0d8b3915692c4fffa92779e14f9d35d125f30",
+        "gfx/pokemon/nibbin/normal.gbcpal": "715134dc6f1dc9c4e1d25d7784631356a9dc49f2833e5dc877ee87966ebfbe68"
+      },
+      "parts": 11,
+      "vertices": 6810,
+      "triangles": 13576,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "cacheek",
+      "id": "MN_111",
+      "dex_number": 11,
+      "height_inches": 22,
+      "normal_rgb555": [
+        32767,
+        9782,
+        8423,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/cacheek/front.2bpp": "dee575d9ff1a048010a1925b75d8f3676b280035d7b69c2d884814fd02cece39",
+        "gfx/pokemon/cacheek/back.2bpp": "a424bb65468cc96be6399e9a3370f9d94f2487da2bdc056fd00c0bcbc67ee563",
+        "gfx/pokemon/cacheek/normal.gbcpal": "c578f3eefa0bb36dfba246a8461baa93670770aec5fd4d9c52838adb81152626"
+      },
+      "parts": 20,
+      "vertices": 11824,
+      "triangles": 23568,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    },
+    {
+      "name": "furrowbank",
+      "id": "MN_112",
+      "dex_number": 12,
+      "height_inches": 46,
+      "normal_rgb555": [
+        32767,
+        10839,
+        5320,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/furrowbank/front.2bpp": "1b104c9d1bc7564043be6a82dd5b6fb9ce5d56df0b5f4675e29d2bb9d638e39b",
+        "gfx/pokemon/furrowbank/back.2bpp": "14d02c607d8ad376cf8b5f86b16ee3eec48d8a7c542288fae098be4104f906b6",
+        "gfx/pokemon/furrowbank/normal.gbcpal": "46ffb13fe8a7bf69c6019e7ee8966715407e775dd43edeaaac2261b9b6f0f187"
+      },
+      "parts": 22,
+      "vertices": 12944,
+      "triangles": 25800,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    }
+  ]
+}

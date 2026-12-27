@@ -175,3 +175,33 @@ Rebuild:
 
 Review source mesh:
     blender -b --threads 2 --python tools/render-northstar-tag-ducks.py -- target/tag-duck-family
+
+### Mayquip / Hatchrush — original Mississippi mayfly hatch
+
+MN_063 (#82, 5 inches) and MN_064 (#83, 28 inches). Exact normal RGB555
+(32767,20309,15817,0), (32767,27510,18792,0). The original small green
+thread fly develops four tall pale blue mayfly wing membranes, with
+real curved cells, raised vein network and tapered trailing edges.
+Articulated antennae, six delicate native tripod legs with split claws,
+segmented abdomen and slender paired curved cerci preserve its distinctive
+Mississippi hatch identity. Native moving eye, jaw, antenna, wing, tip
+and foot joints and existing flight clips remain; no changes to species
+dimensions, stats, types or shiny/field banks.
+
+Native source front/back 2bpp SHA256:
+- Mayquip: 898e5ab2d2002d0900fd12585c726b4a21b11bc99ae706d0056411eac7ef5dd0 / a4c2c35e9f176a1d0fa0faa9f05e93e2c5b309716dfc525c07875d737e6cb8a7
+- Hatchrush: b2bb4dd2843571f4923d995498c805f733817036fa99afd5770cb7b1c0a3d01d / 6111f4d5a6867c03e1def8cdb508fe16ab8974d260b8a8ec5982ddeb63da6af3
+
+Source receipt: 29 closed parts, 15532 vertices and 30948 triangles per
+species. Independent topology check confirms all 58 components have
+positive volume, closed manifold edges, valid unit normals and exact
+pigment limits, plus connected neutral anatomical bounds.
+The paired .source.json records for the authored families track exact
+approved source bank, editable Blender and evaluated mesh hashes, native
+species IDs, dimensions, pigment words, joints and topology counts.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-mayfly-hatch.py -- target/mayfly-hatch-family
+
+Review source mesh:
+    blender -b --threads 2 --python tools/render-northstar-mayfly-hatch.py -- target/mayfly-hatch-family

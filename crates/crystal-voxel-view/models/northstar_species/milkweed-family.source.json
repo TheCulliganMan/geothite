@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "asset_family": "milkweed-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "milkweed-family.blend",
+    "sha256": "193160d73089e6fd6acae109f13b5c5dafb3c02fff5b8b3ce136034a0270d77e"
+  },
+  "evaluated_native_mesh": {
+    "filename": "milkweed-family.json",
+    "sha256": "7606fda61f4296ac800342a70eff077a0e309e5c95bc5b7bf6b3c7457b74ad40"
+  },
+  "builder": "tools/build-northstar-milkweed.py",
+  "cpu_preview": "tools/render-northstar-milkweed.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "podlet",
+      "id": "MN_125",
+      "dex_number": 13,
+      "height_inches": 8,
+      "normal_rgb555": [
+        32767,
+        14135,
+        6570,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/podlet/front.2bpp": "53116e26ccd34f3ac22a1064c721ad04423f1599756b87bb43c4488fa6184011",
+        "gfx/pokemon/podlet/back.2bpp": "450643cc3c7d6e6011c50721847612ee6311ea3b1ac9890448b016ed94e306a2",
+        "gfx/pokemon/podlet/normal.gbcpal": "c4f3902b5c91c0e2378170e5076186a088c40d1637f23608d15610e60b42c6cd"
+      },
+      "parts": 8,
+      "vertices": 5678,
+      "triangles": 11324,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "flossail",
+      "id": "MN_126",
+      "dex_number": 14,
+      "height_inches": 26,
+      "normal_rgb555": [
+        32767,
+        29367,
+        16652,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/flossail/front.2bpp": "5b5ad6ad336476e6ba96b37c9f9448a5518b3d2d00a1010d72b538e0952af980",
+        "gfx/pokemon/flossail/back.2bpp": "b1d5cc0325f8226eb3d77e05e2c2c9a690e301caac6cd60351a6f48792ee9d7d",
+        "gfx/pokemon/flossail/normal.gbcpal": "f32238876da7afdfe3cf2c40959384bf68e1c69de9f44c407e7b2425b1f9bfb6"
+      },
+      "parts": 10,
+      "vertices": 7158,
+      "triangles": 14276,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "parafloss",
+      "id": "MN_127",
+      "dex_number": 15,
+      "height_inches": 55,
+      "normal_rgb555": [
+        32767,
+        28249,
+        15595,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/parafloss/front.2bpp": "ecf7e342c11cabb130166eaed6a34db25eb132a01d9ee4c967ba2a8e1512eef5",
+        "gfx/pokemon/parafloss/back.2bpp": "4179a5dca35a10f0ef9b8e98afb2b4aabc73fd9af045c83dcaf0c05ad2110521",
+        "gfx/pokemon/parafloss/normal.gbcpal": "c340f5ccdaa2b43a40ac286f702dabbe0ba2cc142f4c5bcd69bf84e4b2ed2e95"
+      },
+      "parts": 13,
+      "vertices": 9366,
+      "triangles": 18680,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}

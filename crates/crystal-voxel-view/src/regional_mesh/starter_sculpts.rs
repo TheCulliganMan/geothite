@@ -168,6 +168,14 @@ static TAG_DUCKS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static MAYFLY_HATCH: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/mayfly-hatch-family.json"
+    ))
+    .expect("checked original Mississippi mayfly hatch family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -189,6 +197,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "mayquip" | "hatchrush") {
+        &*MAYFLY_HATCH
     } else if matches!(species, "tapduck" | "dartduck" | "greytag") {
         &*TAG_DUCKS
     } else if matches!(species, "bristub" | "latchquill") {
@@ -424,6 +434,22 @@ mod tests {
         }
     }
     #[test]
+    fn mayfly_hatch_preserves_venated_membranes_tripod_legs_and_split_cerci() {
+        for (name, membrane) in [("mayquip", "small veined juvenile membrane"), ("hatchrush", "venated broad hatch membrane")] {
+            let selected = MAYFLY_HATCH.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), 29);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), 15532);
+            assert_eq!(selected.iter().filter(|p| p.name == membrane).count(), 4);
+            assert_eq!(selected.iter().filter(|p| p.name == "jointed tapering insect leg").count(), 6);
+            assert_eq!(selected.iter().filter(|p| p.name == "split insect tarsal claw").count(), 12);
+            assert_eq!(selected.iter().filter(|p| p.name == "long paired annulated mayfly cercus").count(), 2);
+            for owner in ["head", "body", "foot_left", "foot_right", "hind_left", "hind_right", "left", "right", "tip_left", "tip_right", "crest", "crest_right"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -472,6 +498,8 @@ mod tests {
             ("tapduck", 27),
             ("dartduck", 30),
             ("greytag", 32),
+            ("mayquip", 29),
+            ("hatchrush", 29),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],

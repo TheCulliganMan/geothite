@@ -281,109 +281,27 @@ pub(super) fn bee(m: &mut Model, name: &str) {
 pub(super) fn mayfly(m: &mut Model, name: &str) {
     let adult = name == "hatchrush";
     let y = if adult { 30 } else { 28 };
-    m.ball(BODY, LIGHT, [0, y, -2], [14, 13, 24]);
-    m.ball(HEAD, LIGHT, [0, y + 4, 20], [16, 14, 15]);
-    m.tilt(BODY, DARK, [0, y + 7, -2], [16, 12, 19], [12, 0, 0]);
-    m.tilt(BODY, LIGHT, [0, y + 12, -4], [12, 9, 16], [12, 0, 0]);
+    // Native four feather/membrane owners, antenna hinges, abdominal
+    // supports and six-legged tripod gait remain; exact curved anatomy
+    // and thinned cells are authored rather than stacked procedural parts.
+    for (s, ear) in EARS {
+        m.hinge(ear, [s * 7, y + 7, 26]);
+    }
+    for (s, arm, tip) in WINGS {
+        m.hinge(arm, [s * 3, y - 3, 4]);
+        m.hinge(tip, [s * if adult { 25 } else { 17 }, y + if adult { 27 } else { 12 }, -11]);
+    }
+    super::super::starter_sculpts::append(m, name);
     m.pair(HEAD, DARK, [11, y + 5, 28], [8, 10, 8]);
     m.eyes(HEAD, [0, y + 5, 35], 11, 7);
     let jaw = m.jaw([0, y, 28]);
     m.tilt(jaw, DARK, [0, y - 1, 35], [7, 3, 4], [10, 0, 0]);
     m.tilt(jaw, LIGHT, [0, y - 3, 34], [6, 3, 5], [10, 0, 0]);
     m.tilt(HEAD, LIGHT, [0, y + 5, 34], [5, 8, 4], [10, 0, 0]);
-    for (s, ear) in EARS {
-        m.hinge(ear, [s * 7, y + 7, 26]);
-        m.taper(ear, DARK, [s * 7, y + 7, 26], [s * 21, y + 24, 36], 3, 2);
-        m.taper(ear, DARK, [s * 20, y + 23, 35], [s * 32, y + 25, 43], 2, 0);
-        m.leaf(HEAD, LIGHT, [s * 4, y + 11, 32], [s * 22, y + 11, 19], 5, 4);
-    }
-    abdomen(m, [[0, y, -4], [0, y - 5, -56]], [10, 10, 2], |t, _, _| {
-        let plates = (4. * PI * t).sin().abs();
-        let r = (1.26 - 0.72 * t) * (0.92 + 0.12 * plates);
-        (r, if plates < 0.45 { DARK } else { LIGHT })
-    });
-    for (s, arm, tip) in WINGS {
-        let end = if adult {
-            [s * 44, 110, -25]
-        } else {
-            [s * 30, 53, -29]
-        };
-        let [x, h, z] = end;
-        // Dark cross veins split the upright fly into translucent cells.
-        let mesh = |t: f32, u: f32| {
-            let branch = (5. * t - u.abs() * 0.7).fract().abs();
-            if u.abs() > 0.85 || u.abs() < 0.12 || branch < 0.13 {
-                DARK
-            } else if t > 0.67 {
-                WHITE
-            } else {
-                LIGHT
-            }
-        };
-        blade(
-            m,
-            arm,
-            [[s * 3, y - 3, 4], end],
-            [if adult { 21 } else { 10 }, 5],
-            [-s * 6, 3, 0],
-            Planform::Sail,
-            mesh,
-        );
-        blade(
-            m,
-            tip,
-            [
-                [s * 4, y, 2],
-                [x + if adult { 19 } else { 9 } * s, h - 24, z - 9],
-            ],
-            [12, 5],
-            [0, 5, 3],
-            Planform::Sail,
-            mesh,
-        );
+    for s in [-1, 1] {
         m.leaf(jaw, DARK, [s * 4, y, 33], [s * 14, y - 4, 41], 3, 3);
-        if adult {
-            for i in 0..4 {
-                let edge = [x - s * 4 * i, h - 8 * i - 6, z + 3 * i];
-                blade(
-                    m,
-                    tip,
-                    [
-                        [edge[0] - s * 12, edge[1] - 12, edge[2] + 1],
-                        [edge[0] + s * 12, edge[1] + 4, edge[2]],
-                    ],
-                    [4, 3],
-                    [0, 2, 1],
-                    Planform::Sickle,
-                    |t, _| if t > 0.74 { DARK } else { LIGHT },
-                );
-            }
-        }
-        let fork = [s * 21, y - 2, -78];
-        m.taper(BODY, DARK, [0, y - 5, -48], fork, 3, 2);
-        m.ball(BODY, DARK, fork, [3; 3]);
-        let thread = [s * 34, y + 29, -106];
-        m.taper(BODY, DARK, fork, thread, 3, 2);
-        m.taper(
-            BODY,
-            DARK,
-            [s * 33, y + 27, -104],
-            [s * 40, y + 47, -108],
-            3,
-            0,
-        );
-        m.leaf(
-            BODY,
-            LIGHT,
-            [s * 17, y - 3, -72],
-            [s * 28, y + 9, -92],
-            3,
-            3,
-        );
     }
-    legs_from(m, DARK, 22, 25, [5, y, 10]);
 }
-
 pub(super) fn mosquito(m: &mut Model, name: &str) {
     let vampire = name == "skeeterex";
     let giant = name == "mosquitan";

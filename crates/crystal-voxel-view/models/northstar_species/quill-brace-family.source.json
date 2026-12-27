@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "asset_family": "quill-brace-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "quill-brace-family.blend",
+    "sha256": "c35394f0d5232de0d8f88fdb714a753a06d94a1215dddb526303cf5a4ebf8d20"
+  },
+  "evaluated_native_mesh": {
+    "filename": "quill-brace-family.json",
+    "sha256": "02157bd96cc4e213dbd0d09cc81efe10f14e67de7854c42c9407f1cbed8f8a01"
+  },
+  "builder": "tools/build-northstar-quill-brace.py",
+  "cpu_preview": "tools/render-northstar-quill-brace.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "bristub",
+      "id": "MN_298",
+      "dex_number": 95,
+      "height_inches": 13,
+      "normal_rgb555": [
+        32767,
+        9784,
+        6410,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/bristub/front.2bpp": "1a75b149ba53e845b1153c807ecc421546de5982e45378979e5a7edf08233954",
+        "gfx/pokemon/bristub/back.2bpp": "6080ce72714cf52d25997fa627b58894b867328cd39a0965e334ad1fe0c5b99b",
+        "gfx/pokemon/bristub/normal.gbcpal": "2b870ba296e55bf5695952f950a768b5c0f688f63afc276b97e87badd4ced76b"
+      },
+      "parts": 45,
+      "vertices": 15938,
+      "triangles": 31696,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    },
+    {
+      "name": "latchquill",
+      "id": "MN_299",
+      "dex_number": 96,
+      "height_inches": 36,
+      "normal_rgb555": [
+        32767,
+        25332,
+        6443,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/latchquill/front.2bpp": "31fe735e285851c2b5949a7ab0c16abbc54b139229e5a182ec574e19b6db332a",
+        "gfx/pokemon/latchquill/back.2bpp": "c6bf8daa2c1244ecc3ec3c3bc839a61ade49307713ef9de36845fec1d06dfb1f",
+        "gfx/pokemon/latchquill/normal.gbcpal": "36d988ce1b03700d6a476db4c5059f2a3412621ba3ac556bf4dff1b871c46340"
+      },
+      "parts": 45,
+      "vertices": 15938,
+      "triangles": 31696,
+      "native_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    }
+  ]
+}
