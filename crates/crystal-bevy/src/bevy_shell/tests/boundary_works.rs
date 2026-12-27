@@ -267,13 +267,39 @@ fn boundary_works_signal_and_legacy_saves() -> Result<()> {
     choice(&mut c, false);
     finish(&mut c);
     assert!(!event(&c, CLEAR));
+    let tech = "MN_N2_LATE_TOWERTECH";
+    let lamps = |c: &VisibleShellController| {
+        let map = &c.shell.shell.session().overworld().map;
+        [(4,0),(4,1),(4,2),(3,2),(5,2)].map(|(x,y)| map.metatile_at(x,y))
+    };
+    let old_lamps = lamps(&c);
+    let visible_tech = |c: &VisibleShellController| {
+        let world = c.shell.shell.session().overworld();
+        world.objects.iter().find(|o| o.object_identifier.as_deref() == Some(tech))
+            .is_some_and(|o| world.is_object_visible(o))
+    };
+    assert!(!visible_tech(&c));
     talk(&mut c, Up);
     choice(&mut c, true);
-    page(&mut c, "MnRadioLiveText");
+    page(&mut c, "MnN2LateRadioTechReadyText");
+    assert!(visible_tech(&c));
+    assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(tech)?, TilePosition::new(7,6));
+    assert_eq!(lamps(&c), old_lamps);
     assert!(!event(&c, CLEAR));
+    c = shot(c, "transmitter-tech-red-relay")?;
+    page(&mut c, "MnRadioLiveText");
+    assert!(visible_tech(&c));
+    assert_ne!(lamps(&c), old_lamps);
+    assert!(!event(&c, CLEAR));
+    page(&mut c, "MnN2LateRadioTechClearText");
+    assert!(event(&c, CLEAR) && visible_tech(&c));
+    c = shot(c, "transmitter-tech-clear-relay")?;
+    page(&mut c, "MnRadioReturnText");
     finish(&mut c);
+    assert!(!visible_tech(&c));
     c = save(&mut c, &root, &r, "works-live");
     assert!(event(&c, CLEAR) && !event(&c, CHIEF));
+    assert!(!visible_tech(&c));
     Ok(())
 }
 
