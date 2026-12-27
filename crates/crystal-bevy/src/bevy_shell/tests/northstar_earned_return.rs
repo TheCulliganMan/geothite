@@ -407,7 +407,7 @@ fn northstar_fly_wind_battle_teach_and_continue() -> anyhow::Result<()> {
     let _ = talk(&mut c, (4, 2));
     assert_eq!(c.shell.shell.session().state().bag.quantity(hm), 1);
     let (door, _) = city_port(&r, "MnStCloud", "MnStCloudGym");
-    super::northstar_earned_gyms::leave(&mut c, &r, 5, "MnStCloud", door);
+    crate::bevy_shell::tests::northstar_earned_gyms::leave(&mut c, &r, 5, "MnStCloud", door);
     finish(&mut c);
     fly_to(&mut c, &r, "ENGINE_FLYPOINT_MN_WINONA", "MnWinona");
     finish(&mut c);
@@ -444,7 +444,7 @@ fn northstar_fly_legacy_checkpoint_arrival() -> anyhow::Result<()> {
     let (door, _) = city_port(&r, "MnStCloud", "MnStCloudGym");
     let at = c.snapshot()?.overworld.map_name;
     if at == "MnStCloudGym" {
-        super::northstar_earned_gyms::leave(&mut c, &r, 5, "MnStCloud", door);
+        crate::bevy_shell::tests::northstar_earned_gyms::leave(&mut c, &r, 5, "MnStCloud", door);
         crate::bevy_shell::tests::winona::finish(&mut c);
     }
     if c.shell.shell.session().state().bag.quantity(hm) == 0 {

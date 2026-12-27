@@ -63,7 +63,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             ))
         } else if !has("EVENT_MN_WATCH_RESCUED") {
             Some(note_at(
-                Road("ROUTE 8"),
+                Road(8),
                 Pines,
                 "STILLROOT RESCUE",
                 [
@@ -75,7 +75,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             ))
         } else if !has("EVENT_MN_WATCH_DONE") {
             Some(note_at(
-                Road("ROUTE 8"),
+                Road(8),
                 Pines,
                 "WATERSHED STEWARD",
                 [
@@ -87,7 +87,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             ))
         } else if !has("EVENT_MN_WATCH_GIFT") {
             Some(note_at(
-                Road("ROUTE 8"),
+                Road(8),
                 Pines,
                 "WATERSHED STEWARD",
                 [

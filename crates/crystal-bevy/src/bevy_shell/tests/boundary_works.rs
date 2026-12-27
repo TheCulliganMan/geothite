@@ -1397,7 +1397,7 @@ fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<(
     talk(&mut c, Up);
     choice(&mut c, false);
     finish(&mut c);
-    at(&c, CROSSING, (56, 12));
+    at(&mut c, CROSSING, (56, 12));
     assert!(!event(&c, LAKE) && !event(&c, FOREMAN));
     talk(&mut c, Up);
     choice(&mut c, true);
@@ -1408,13 +1408,13 @@ fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<(
     page(&mut c, "MnQualityBasinServiceLiftText");
     choice(&mut c, false);
     finish(&mut c);
-    at(&c, CROSSING, (56, 12));
+    at(&mut c, CROSSING, (56, 12));
     talk(&mut c, Up);
     page(&mut c, "MnQualityBasinServiceLiftText");
     c = shot(c, "quality-lift-prompt")?;
     choice(&mut c, true);
     finish(&mut c);
-    at(&c, LANDING, (70, 10));
+    at(&mut c, LANDING, (70, 10));
     assert!(event(&c, LAKE));
     assert!(!event(&c, FOREMAN) && !event(&c, REED) && !event(&c, RESTORED));
     assert!(path(&mut c, &r, (71, 11)).is_some());
@@ -1461,7 +1461,7 @@ fn boundary_quality_intake_freight_lift_requires_the_rescue() -> Result<()> {
     talk(&mut c, Up);
     page(&mut c, "MnVerdigrimAlreadyText");
     finish(&mut c);
-    at(&c, INTAKE, (13, 12));
+    at(&mut c, INTAKE, (13, 12));
     assert!(!event(&c, RESTORED));
     let flags = base.into_iter().chain([RESTORED]).collect::<Vec<_>>();
     let mut c = checkpoint(&root, &r, INTAKE, (13, 12), &flags)?;
@@ -1469,13 +1469,13 @@ fn boundary_quality_intake_freight_lift_requires_the_rescue() -> Result<()> {
     page(&mut c, "MnQualityIntakeReturnText");
     choice(&mut c, false);
     finish(&mut c);
-    at(&c, INTAKE, (13, 12));
+    at(&mut c, INTAKE, (13, 12));
     talk(&mut c, Up);
     page(&mut c, "MnQualityIntakeReturnText");
     c = shot(c, "quality-intake-return-prompt")?;
     choice(&mut c, true);
     finish(&mut c);
-    at(&c, SHELTER, (8, 6));
+    at(&mut c, SHELTER, (8, 6));
     assert!(event(&c, RESTORED) && event(&c, RELEASED));
     shot(c, "quality-intake-return")?;
     Ok(())
