@@ -1,64 +1,71 @@
-//! The captain leans past a raised collar. Keep the enforcer's complexion
-//! and olive uniform, with tired lids, a sidelong glance and a crooked badge.
+//! Captain Voss: angular eyes, slick dark hair with a single silver streak,
+//! charcoal winter uniform and the fractured-ice diamond. Drawn as native
+//! 28x28 pixels, doubled exactly in the Northstar dialogue frame.
 use super::{Panel, Reaction};
 
 pub(super) fn paint(card: &mut Panel, reaction: Reaction) {
     let rows = [
-        "...........#####..##........",
-        "........###mllmm##am#.......",
-        "......##mllmmmammmmaa#......",
-        ".....#lmmaa###aaaamama#.....",
-        "....#mmaa#sfss###aama#......",
-        "....#aa#sffffffff#amm#......",
-        ".....##ffffffffffsaam#......",
-        ".....#sffssfffssfssaam#.....",
-        ".....#aaafffffffffsaam#.....",
-        ".....#ss###ffs####sam#......",
-        ".....##w#wsffsa##wsaa##.....",
-        ".....#saaasfffsaaas#sf#.....",
-        ".....#fffsfffffsffssas#.....",
-        "....#fffsfaffffffsssf#......",
-        "....#sffasssffffass##..###..",
-        ".....#sfffffffaafss#..#ob#..",
-        ".....#ff#####fffsas###ob#...",
-        ".....#sffsaaaffsasa#lob#....",
-        "....##asffffffasas#llob#....",
-        "...#lo#asfsfsasas#llob#.....",
-        "...#boo##aaaaaa##llob##.....",
-        "...#bbooo##sss#lloo#boo##...",
-        "..#obboooo#as#looob#bbboo#..",
-        ".#oob#bbobo##oobbb#boooooo#.",
-        "#oobbboo#bb#bbbo##bogggoobo#",
-        "#bbbboooo#b#bo#boooogwgobbo#",
-        "#oobbooobo##o#boobbobgboobob",
-        "bbobboo#boo#boooobboobooobbo",
+        "................#...........",
+        ".........#######h#####......",
+        "........#hhlllllllhhhh#.....",
+        ".......#hllmmmmmmmllllh#....",
+        "......#hhmmmhhhhhhhmhhlh#...",
+        "......hmmmhhhhshhhmhhhlh#...",
+        ".....#hhhsssssfssshmhhlh#...",
+        ".....#hssffffffffshmhhlh#...",
+        ".....#hffffffffkkkshhmmh#...",
+        ".....hkkkffffffff###lhh##...",
+        ".....h###kkfaff##wwshhh#....",
+        ".....hsw####af###ffsh#s#....",
+        "....##ssffwfffffkkkkkkks#...",
+        "....#sffsssafffkffsskka##...",
+        ".....#sfffaaafffffskkks#....",
+        ".....##ffkkkkkkfffakk####...",
+        "......#fk#####fkkkskk##c#...",
+        "......##fffsss##fkskk#ccc...",
+        ".......#ffffffsffskkkcocb#..",
+        ".......##kffffffskkk#occ##..",
+        ".....#####kkkkkskkk#coco#...",
+        "....##bbg###sskkka#cocco#...",
+        "..#bbbooog#gaaaaa##occobbb##",
+        "..#oooooogg#aaaaa#ccooioooob",
+        "..#ooooooogg#gacc#cooitiooob",
+        ".#boooooooogg####oooit#cioob",
+        ".#boooooooogggbooooooiiiooob",
+        ".#boooooooobgbooooooooioooob",
     ];
     for (y, row) in rows.iter().enumerate() {
         for (x, pixel) in row.bytes().enumerate() {
             let ink = match pixel {
                 b'#' => [19, 14, 43],
-                b'a' => [118, 79, 61],
-                b'm' => [78, 75, 97],
-                b'l' => [157, 156, 168],
-                b's' => [220, 138, 96],
-                b'f' => [254, 211, 172],
-                b'w' => [255, 250, 228],
-                b'b' => [50, 66, 54],
-                b'o' => [105, 114, 66],
-                b'g' => super::GOLD,
+                b'h' => [34, 41, 56],
+                b'm' => [65, 72, 92],
+                b'l' => [138, 150, 172],
+                b'a' => [145, 94, 80],
+                b's' => [209, 146, 122],
+                b'f' => [242, 195, 166],
+                b'k' => [188, 127, 101],
+                b'w' => [238, 240, 229],
+                b'b' => [36, 51, 70],
+                b'o' => [63, 83, 108],
+                b'c' => [102, 123, 146],
+                b'i' => [142, 208, 226],
+                b't' => [195, 240, 245],
+                b'g' => [84, 101, 125],
                 _ => continue,
             };
             card.rect(3 + x * 2, 3 + y * 2, 2, 2, ink);
         }
     }
+    // Restrained expression changes stay inside the drawn mouth and brow;
+    // Voss never has the broad smile used for ordinary friendly trainers.
     match reaction {
         Reaction::Question => {
-            card.rect(31, 19, 8, 2, [19, 14, 43]);
-            card.rect(33, 21, 6, 2, [254, 211, 172]);
+            card.rect(29, 19, 2, 2, [145, 94, 80]);
         }
         Reaction::Emphasis | Reaction::Resolve => {
-            card.rect(21, 37, 8, 2, [19, 14, 43]);
-            card.rect(21, 35, 6, 2, [255, 250, 228]);
+            card.rect(25, 37, 4, 2, [145, 94, 80]);
+            card.rect(27, 35, 4, 2, [19, 14, 43]);
         }
         _ => {}
     }

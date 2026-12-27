@@ -212,6 +212,12 @@ fn gesture(card: &mut Panel, face: &Face, reaction: Reaction, left: bool) {
 // Several field actors share a trainer class. Keep its native face and
 // distinguish their jobs with headgear on the dialogue copy only.
 fn story_crop(name: &str, pixels: &[u8]) -> Option<Point> {
+    if name == "VOSS"
+        && pixels.get((10 * 56 + 23) * 4..(10 * 56 + 23) * 4 + 3) == Some(&[242, 195, 166])
+        && pixels.get((10 * 56 + 20) * 4..(10 * 56 + 20) * 4 + 3) == Some(&[19, 14, 43])
+    {
+        return Some((25, 9));
+    }
     let (center, cheek, outline, skin) = match name {
         "IVY" | "JO" => ((22, 11), (21, 11), (18, 11), [255, 187, 139]),
         "VOSS" => ((25, 7), (24, 7), (21, 7), [254, 211, 172]),

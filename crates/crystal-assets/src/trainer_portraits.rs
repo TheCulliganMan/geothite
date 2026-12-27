@@ -247,6 +247,7 @@ mod tests {
             "mn_portrait_bug_catcher",
             "mn_portrait_camper",
             "mn_portrait_cooltrainer_m",
+            "mn_portrait_ice_enforcer",
             "mn_portrait_fisher",
             "mn_portrait_juggler",
             "mn_portrait_picnicker",
