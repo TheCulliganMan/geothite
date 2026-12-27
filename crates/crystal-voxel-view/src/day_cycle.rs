@@ -41,6 +41,37 @@ impl DayCycle {
         Self::at_seconds(u32::from(minute) * 60)
     }
 
+    /// Minnesota's modeled canopy, faces and snow are physically lit, rather
+    /// than pre-painted night sprites. A soft blue-gray moon fill retains
+    /// clothing, skin, tree trunks and the distinction between ice and snow
+    /// without changing the underlying clock, horizon or legacy Johto scenes.
+    pub(crate) fn northstar_at_seconds(second: u32) -> Self {
+        let mut cycle = Self::at_seconds(second);
+        let hour = (second % 86_400) as f32 / 3600.;
+        let smooth = |t: f32| {
+            let t = t.clamp(0., 1.);
+            t * t * (3. - 2. * t)
+        };
+        let night = if hour < 6. {
+            smooth((6. - hour) / 2.)
+        } else {
+            smooth((hour - 18.) / 2.)
+        };
+        if night > 0. {
+            let soft = |v: [f32; 3]| {
+                let y = v[0] * 0.2126 + v[1] * 0.7152 + v[2] * 0.0722;
+                Color::linear_rgb(v[0] / y, v[1] / y, v[2] / y)
+            };
+            cycle.ambient = cycle.ambient.mix(&soft([0.69, 0.84, 1.46]), 0.76 * night);
+            cycle.direct = cycle.direct.mix(&soft([0.59, 0.79, 1.61]), 0.64 * night);
+            cycle.ambient_gain += 0.10 * night;
+            // Frozen landscape's regional cool tint is already in its snow
+            // materials; do not multiply it fully into the moon color.
+            cycle.regional_tint_gain *= 1. - 0.52 * night;
+        }
+        cycle
+    }
+
     pub fn at_seconds(second: u32) -> Self {
         let night = Self::stop(
             // Preserve the original blue night mood across native 3D surfaces.
@@ -115,6 +146,24 @@ impl DayCycle {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn northstar_moonlight_lifts_model_detail_without_turning_night_into_day() {
+        let base = DayCycle::at_seconds(0);
+        let moon = DayCycle::northstar_at_seconds(0);
+        let day = DayCycle::northstar_at_seconds(12 * 3600);
+        let light = moon.ambient.to_linear();
+        assert!(moon.ambient_gain > base.ambient_gain && moon.ambient_gain < 0.60);
+        assert!(light.blue > light.red && light.blue / light.red < 2.7);
+        assert_eq!(base.horizon, moon.horizon);
+        assert_eq!(base.direct_gain, moon.direct_gain);
+        assert_eq!(day.ambient, DayCycle::at_seconds(12 * 3600).ambient);
+        assert_eq!(day.ambient_gain, 1.);
+        for boundary in [4, 6, 18, 20, 24] {
+            let last = DayCycle::northstar_at_seconds(boundary * 3600 - 1);
+            let next = DayCycle::northstar_at_seconds(boundary * 3600);
+            assert!((last.ambient_gain - next.ambient_gain).abs() < 0.001);
+        }
+    }
     #[test]
     fn cycle_is_continuous_across_palette_boundaries_and_midnight() {
         for boundary in [240, 600, 1080, 1200, 1440] {
