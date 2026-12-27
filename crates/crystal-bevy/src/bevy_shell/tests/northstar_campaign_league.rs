@@ -385,7 +385,11 @@ pub(super) fn play_chapter(
                 "recording is separate from the final battle"
             );
             let money = c.shell.shell.session().state().money;
-            interact(&mut c, &r, (5, 7));
+            interact(
+                &mut c,
+                &r,
+                if centered { (actor.x, actor.y) } else { (5, 7) },
+            );
             finish(&mut c);
             assert_eq!(c.shell.shell.session().state().money, money);
             continue_in_place(&mut c, &root, &r, &format!("campaign-league-win-{index}"));
