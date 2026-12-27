@@ -9,7 +9,7 @@ use bevy::{
     pbr::{Material, MaterialPipeline, MaterialPipelineKey, MaterialPlugin},
     prelude::*,
     render::render_resource::{
-        AsBindGroup, CompareFunction, RenderPipelineDescriptor, SpecializedMeshPipelineError,
+        AsBindGroup, CompareFunction, Face, RenderPipelineDescriptor, SpecializedMeshPipelineError,
     },
     shader::ShaderRef,
 };
@@ -66,8 +66,10 @@ impl Material for SkyMaterial {
         _: &MeshVertexBufferLayoutRef,
         _: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        // Both sides remain visible, including camera rigs close to map edges.
-        descriptor.primitive.cull_mode = None;
+        // The camera is always at the dome center. Draw only the inside
+        // face; flattening depth must not expose the near hemisphere to an
+        // orthographic camera or cause a second sky evaluation per pixel.
+        descriptor.primitive.cull_mode = Some(Face::Front);
         if let Some(depth) = descriptor.depth_stencil.as_mut() {
             depth.depth_write_enabled = Some(false);
             // The sky vertex places the dome at reverse-Z depth zero. Only
@@ -355,7 +357,6 @@ fn sync(
             if let Some(current) = materials.get_mut(&handle.0) {
                 *current = sky;
             }
-
         }
     }
 }
