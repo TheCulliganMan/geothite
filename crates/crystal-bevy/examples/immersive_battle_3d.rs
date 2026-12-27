@@ -283,6 +283,8 @@ fn main() -> Result<()> {
             "--regional-opponent requires an active species in the Minnesota pack");
     }
     if let Some(id) = &study_move {
+        anyhow::ensure!(regional_opponent.as_deref().is_none_or(|name| name == "KETTLURK"),
+            "move study requires the original Kettlurk arena");
         anyhow::ensure!(
             enabled
                 && record.is_some()
@@ -374,6 +376,47 @@ fn main() -> Result<()> {
                 })
                 .context("ordinary trainer needs adjacent native floor")?;
             (map_name.as_str(), x, y)
+        } else if let Some(opponent) = regional_opponent.as_deref().filter(|name| *name != "KETTLURK") {
+            // Choose an actual daytime grass table and an unoccupied native
+            // grass tile. No artificial encounters or off-map battle sources.
+            use crystal_runtime::core::world::collision::{is_grass_encounter_permission, sample_collision};
+            use crystal_runtime::core::world::map::TilePosition;
+            let data = runtime.data();
+            let mut location = None;
+            'maps: for (name, module) in &data.maps {
+                if !name.starts_with("Mn") { continue; }
+                let Some(encounters) = data.wild_encounters_for_map(name) else { continue; };
+                let valid_table = |table: &crystal_runtime::core::world::encounters::WildEncounterTable,
+                    rates: &std::collections::BTreeMap<String, u8>| {
+                    rates.get("day").is_some_and(|rate| *rate > 0)
+                        && table.day.iter().any(|slot| slot.species == opponent)
+                };
+                let base_matches = encounters.grass.as_ref().zip(encounters.grass_rates.as_ref())
+                    .is_some_and(|(table, rates)| valid_table(table, rates));
+                if !base_matches && !encounters.zones.iter().any(|zone| valid_table(&zone.grass, &zone.grass_rates)) {
+                    continue;
+                }
+                let map = data.overworld_map(name)?;
+                let tileset = data.tileset_collision(data.map_tileset_name(name)?)?;
+                let Some((width, height)) = data.saved_map_tile_bounds(name) else { continue; };
+                for y in 1..height.saturating_sub(1) {
+                    for x in 1..width.saturating_sub(1) {
+                        let tile = TilePosition::new(x as i16, y as i16);
+                        if !encounters.zone_at(tile.x, tile.y)
+                            .map_or(base_matches, |zone| valid_table(&zone.grass, &zone.grass_rates))
+                            || !sample_collision(&map, &tileset, tile)
+                                .is_some_and(|sample| is_grass_encounter_permission(sample.permission))
+                            || module.objects.iter().any(|o| (o.x, o.y) == (x, y))
+                            || module.events.warps.iter().any(|w| (w.x, w.y) == (x, y))
+                            || module.events.bg_events.iter().any(|e| (e.x, e.y) == (x, y))
+                            || module.events.coord_events.iter().any(|e| (e.x, e.y) == (x, y))
+                        { continue; }
+                        location = Some((name.as_str(), tile.x, tile.y));
+                        break 'maps;
+                    }
+                }
+            }
+            location.context("opponent must have a genuine daytime regional land encounter")?
         } else {
             ("MnDevilsKettle", 21, 12)
         }

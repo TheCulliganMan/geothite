@@ -1226,7 +1226,8 @@ fn prepare_immersive_battle_preview(
     );
     complete_visible_smoke_player_name_if_needed(&mut shell, Some("CHRIS"))?;
     let initial = shell.shell.snapshot()?;
-    let expected_map = if regional && regional_trainer.is_some() {
+    let expected_map = if regional && (regional_trainer.is_some()
+        || regional_opponent.is_some_and(|name| name != "KETTLURK")) {
         initial.overworld.map_name.as_str()
     } else if regional {
         "MnDevilsKettle"
@@ -1429,55 +1430,46 @@ fn prepare_immersive_battle_preview(
         anyhow::ensure!(snapshot.battle.as_ref().is_some_and(|b| matches!(&b.kind,
             RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == &actual_id)),
             "preview must use the actual original trainer");
-    } else if let Some(opponent) = regional_opponent {
-        // Deliberately synthetic model-comparison encounter, not an encounter
-        // table edit or replacement for the real Kettlurk event. Both parties
-        // use pack species/learnsets and ordinary core battle startup. No save
-        // or story event is involved.
-        use crate::core::battle::start::{WildBattleStart, activate_wild_battle_start};
-        use crate::core::world::encounters::{EncounterSurface, ResolvedWildEncounter, WildEncounter};
-        use crate::core::world::session::WildEncounterRoll;
-        let snapshot = shell.shell.snapshot()?;
-        let time = shell.shell.session().state().time.time_of_day;
-        let data = shell.shell.runtime().data();
-        let level = 60;
-        let enemy = data.create_pokemon(opponent, level, Dv::from_non_hp(9, 9, 9, 9))?;
-        let items = data.items.clone();
-        let battle = WildBattleStart {
-            battle_type: "BATTLETYPE_NORMAL".into(),
-            battle_music: data.wild_battle_music_for_map_time(expected_map, time)?,
-            encounter: WildEncounterRoll {
-                map_name: expected_map.into(),
-                tile: snapshot.overworld.tile,
-                surface: EncounterSurface::Rock,
-                time,
-                threshold: 1,
-                encounter_roll: 0,
-                slot_percent_roll: Some(0),
-                level_roll: None,
-                roaming_slot: None,
-                resolved: Some(ResolvedWildEncounter {
-                    encounter: WildEncounter { species: opponent.into(), level },
-                    slot: 0,
-                    level,
-                }),
-                repelled_by: None,
-            },
-            enemy_party: vec![enemy.clone()],
-            enemy_pokemon: enemy,
-        };
+    } else if let Some(opponent) = regional_opponent.filter(|name| *name != "KETTLURK") {
+        // Select a real encounter from the chosen native grass tile, not a
+        // synthetic species/level pair. Only the disposable fixture's bounded
+        // divider is replayed; the actual roll, scaling, species creation and
+        // battle activation remain on their production paths.
+        use crate::core::random::{CrystalRandom, ReplayDivider};
+        use crate::core::world::encounters::EncounterSurface;
+        let runtime = shell.shell.runtime().clone();
+        let session = shell.shell.session().overworld().clone();
+        anyhow::ensure!(expected_map.starts_with("Mn")
+            && session.current_encounter_surface_checked()? == Some(EncounterSurface::Grass),
+            "paired opponent needs the selected native grass source");
+        let data = runtime.data();
         let state = shell.shell.session_mut().state_mut();
-        state.script_runtime.memory.insert("wBattleScriptFlags".into(), "0".into());
-        activate_wild_battle_start(state, &battle, &items)?;
+        let mut divider_state = 0xc5afu16;
+        let samples = (0..1_000_000).map(|_| {
+            let feedback = divider_state & 1;
+            divider_state >>= 1;
+            if feedback != 0 { divider_state ^= 0xb400; }
+            divider_state as u8
+        });
+        let mut divider = ReplayDivider::new(samples);
+        let mut rng = CrystalRandom::new(state.random_state, &mut divider);
+        let mut found = false;
+        for _ in 0..8_192 {
+            let roll = data.check_wild_encounter_after_step(state, &session, &mut rng)?;
+            if !roll.as_ref().and_then(|roll| roll.resolved.as_ref())
+                .is_some_and(|slot| slot.encounter.species == opponent) {
+                continue;
+            }
+            let battle = data.start_resolved_wild_encounter_after_step(state, &session, &roll, &mut rng)?
+                .context("native selected opponent battle")?;
+            anyhow::ensure!(battle.enemy_pokemon.species.id == opponent,
+                "native encounter selected the wrong opponent");
+            found = true;
+            break;
+        }
+        anyhow::ensure!(found, "no native {opponent} encounter in 8192 bounded fixture rolls");
+        state.random_state = rng.state();
         mark_runtime_snapshot_dirty(&mut shell);
-        let paired = shell.shell.snapshot()?;
-        let lead = &paired.party.slots[0].pokemon.species.id;
-        let battle = paired.battle.as_ref().context("paired preview battle")?;
-        anyhow::ensure!(Some(lead.as_str()) == starter
-            && battle.enemy_pokemon.species.id == opponent
-            && matches!(battle.kind, RuntimeBattleKind::Wild { .. }),
-            "paired preview species did not match requested native identities");
-        println!("native paired fixture: player={lead}, opponent={opponent}, map={expected_map}");
     } else if regional {
         // Use this pack's compiled command index. The isolated render has no
         // progression inputs, quest flags, controller walk or save destination.
@@ -1519,6 +1511,16 @@ fn prepare_immersive_battle_preview(
         shell
             .shell
             .start_scripted_wild_battle("Route36", "WateredWeirdTreeScript", 12)?;
+    }
+    if let Some(opponent) = regional_opponent {
+        let paired = shell.shell.snapshot()?;
+        let lead = &paired.party.slots[0].pokemon.species.id;
+        let battle = paired.battle.as_ref().context("paired preview battle")?;
+        anyhow::ensure!(Some(lead.as_str()) == starter
+            && battle.enemy_pokemon.species.id == opponent,
+            "paired preview native identities differ");
+        println!("native paired fixture: player={lead}, opponent={opponent}, map={expected_map}, enemy_level={}",
+            battle.enemy_pokemon.level);
     }
     prepare_visible_battle_entry(&mut shell)?;
     let mut controller = VisibleShellController { shell };
