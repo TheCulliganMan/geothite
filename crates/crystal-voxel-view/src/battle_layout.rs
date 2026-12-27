@@ -530,6 +530,172 @@ fn disparate_stage_portrait(
     best.filter(|_| best_score >= base_small * 1.15)
 }
 
+/// A fixed, prevalidated orbit interval for a close regional command portrait.
+/// It is selected once at the scene-layout key, not every animation frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct RegionalPortraitArc {
+    min_yaw: f32,
+    max_yaw: f32,
+    min_elevation: f32,
+    max_elevation: f32,
+}
+
+/// Measured screen coverage of the neutral, physical model, not the larger
+/// source picture or all-animation envelope. The latter still sets the
+/// exact frustum fit. Use both axes, so a tall edge-on sculpture cannot
+/// win merely for its vertical bounding-box extent.
+fn neutral_screen_bounds(
+    shot: &BattleSceneLayout,
+    mut body: BattleBody,
+    pose: Transform,
+) -> (Vec2, Vec2) {
+    body.visual_bounds = None;
+    body.source_bank_bounds = None;
+    body.corners(pose)
+        .into_iter()
+        .map(|p| shot.project_point(p, shot.viewport))
+        .fold(
+            (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
+            |(lo, hi), p| (lo.min(p), hi.max(p)),
+        )
+}
+
+/// Freestanding regional duels should read from behind the player's body
+/// toward the opponent's frontal three-quarter aspect, not edge-on like a
+/// pair of display cards. Choose a real camera, never rotate the creatures
+/// toward the lens or move their attack/contact anchors. Extreme size
+/// disparities remain the responsibility of the established foreground
+/// perspective policy; this addresses the comparable-size real duel.
+fn regional_command_portrait(
+    layout: &BattleSceneLayout,
+    bodies: [Option<BattleBody>; 2],
+) -> Option<BattleSceneLayout> {
+    let [Some(a), Some(b)] = bodies else {
+        return None;
+    };
+    let [Some(pa), Some(pb)] = layout.body_poses else {
+        return None;
+    };
+    if !a.modeled
+        || !b.modeled
+        || !a.regional
+        || !b.regional
+        || a.human
+        || b.human
+        || layout.viewport.x / layout.viewport.y < 1.2
+    {
+        return None;
+    }
+    let physical = |body: BattleBody| ((body.max - body.min) * body.scale).max_element();
+    let (sa, sb) = (physical(a), physical(b));
+    if !sa.is_finite() || !sb.is_finite() || sa.min(sb) <= 0. || sa.max(sb) / sa.min(sb) >= 4.5 {
+        return None;
+    }
+    let axis = ((layout.origins[1] - layout.origins[0]) * Vec3::new(1., 0., 1.)).try_normalize()?;
+    let points: Vec<_> = a.corners(pa).into_iter().chain(b.corners(pb)).collect();
+    let old = layout.action_dolly(bodies, 0.70);
+    let measure = |shot: &BattleSceneLayout| {
+        [
+            neutral_screen_bounds(shot, a, pa),
+            neutral_screen_bounds(shot, b, pb),
+        ]
+    };
+    let coverage = |r: (Vec2, Vec2)| {
+        let d = r.1 - r.0;
+        d.x * d.y
+    };
+    let old_measured = measure(&old);
+    let old_area = old_measured.map(coverage);
+    if old_area.iter().any(|v| !v.is_finite() || *v <= 0.) {
+        return None;
+    }
+    let geometry = |yaw: f32, pitch: f32| -> Option<BattleSceneLayout> {
+        let h = -axis * yaw.cos() + axis.cross(Vec3::Y) * yaw.sin();
+        let back = h * pitch.cos() + Vec3::Y * pitch.sin();
+        let mut candidate = layout.clone();
+        candidate.camera = Transform::from_translation(back).looking_at(Vec3::ZERO, Vec3::Y);
+        if !candidate.fit_asymmetric_portrait(&points) {
+            return None;
+        }
+        let m = measure(&candidate);
+        // Preserve ordered, distinct projections of the two neutral bodies.
+        // A tiny positive gap is acceptable; neither silhouette is stacked.
+        if m[0].1.x + 0.008 > m[1].0.x {
+            return None;
+        }
+        // The camera must actually see the player's back and the enemy's
+        // front. This is perspective from each contact, not only a yaw label.
+        let player = (candidate.camera.translation - layout.origins[0]) * Vec3::new(1., 0., 1.);
+        let enemy = (candidate.camera.translation - layout.origins[1]) * Vec3::new(1., 0., 1.);
+        if player.try_normalize()?.dot(-axis) < 0.20 || enemy.try_normalize()?.dot(-axis) < 0.34 {
+            return None;
+        }
+        Some(candidate)
+    };
+    let mut best: Option<(f32, BattleSceneLayout)> = None;
+    // Lower eye-line makes the real head/crest, hands and open silhouettes
+    // legible. The behind-player angle creates meaningful foreground depth.
+    // Full bounds, not a hard-coded distance, set the closest viable shot.
+    for degrees in [42.0_f32, 48., 54., 60., 66., 72.] {
+        let yaw = degrees.to_radians();
+        for pitch_degrees in [8.0_f32, 12., 16., 20., 24.] {
+            let pitch = pitch_degrees.to_radians();
+            let Some(mut shot) = geometry(yaw, pitch) else {
+                continue;
+            };
+            let m = measure(&shot);
+            if (0..2)
+                .any(|i| (m[i].1 - m[i].0).y < (old_measured[i].1 - old_measured[i].0).y * 0.87)
+            {
+                continue;
+            }
+            let gain = [coverage(m[0]) / old_area[0], coverage(m[1]) / old_area[1]];
+            if gain[0].min(gain[1]) < 1.03 || (gain[0] + gain[1]) * 0.5 < 1.14 {
+                continue;
+            }
+            // Choose a robust interval for source-timed action orbits. Each
+            // lower/elevated corner is fit against the same full envelope;
+            // keep the angle at the established shot if there's no headroom.
+            let lo = (degrees - 3.).to_radians();
+            let hi = (degrees + 10.).min(78.).to_radians();
+            let min_pitch = (pitch_degrees - 6.).max(6.).to_radians();
+            let lower = if geometry(lo, pitch).is_some() && geometry(lo, min_pitch).is_some() {
+                lo
+            } else {
+                yaw
+            };
+            let upper = if geometry(hi, pitch).is_some() && geometry(hi, min_pitch).is_some() {
+                hi
+            } else {
+                yaw
+            };
+            let min_elevation =
+                if geometry(lower, min_pitch).is_some() && geometry(upper, min_pitch).is_some() {
+                    min_pitch
+                } else {
+                    pitch
+                };
+            shot.regional_portrait_arc = Some(RegionalPortraitArc {
+                min_yaw: lower,
+                max_yaw: upper,
+                min_elevation,
+                max_elevation: pitch,
+            });
+            // Frontness has real visual value even when a near side view
+            // would occupy a few more vertical pixels. Prefer both readable
+            // subjects, not just the larger foreground body.
+            let score = gain[0].min(gain[1]).sqrt()
+                + 0.24 * (gain[0] + gain[1]).sqrt()
+                + 0.34 * yaw.cos()
+                + 0.03 * (1. - (pitch_degrees - 14.).abs() / 14.);
+            if best.as_ref().is_none_or(|(old, _)| score > *old) {
+                best = Some((score, shot));
+            }
+        }
+    }
+    best.map(|(_, shot)| shot)
+}
+
 /// Screen-space exclusion published by the production HUD after measuring its
 /// real sprites. Cosmetic visibility does not shrink these stable reservations.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
@@ -598,6 +764,7 @@ pub struct BattleSceneLayout {
     pub(crate) arena_scale: f32,
     viewport: Vec2,
     safe_y: Vec2,
+    regional_portrait_arc: Option<RegionalPortraitArc>,
 }
 impl Default for BattleSceneLayout {
     fn default() -> Self {
@@ -614,6 +781,7 @@ impl Default for BattleSceneLayout {
             arena_scale: 1.0,
             viewport: Vec2::new(16.0, 9.0),
             safe_y: Vec2::new(0.23, 0.75),
+            regional_portrait_arc: None,
         }
     }
 }
@@ -645,7 +813,9 @@ impl BattleSceneLayout {
         safe_y: Vec2,
     ) -> Self {
         let base = Self::for_bodies(bodies, viewport).reserve_ui(bodies, safe_y);
-        disparate_stage_portrait(&base, bodies).unwrap_or(base)
+        disparate_stage_portrait(&base, bodies)
+            .or_else(|| regional_command_portrait(&base, bodies))
+            .unwrap_or(base)
     }
 
     fn for_free_stage(
@@ -942,12 +1112,27 @@ impl BattleSceneLayout {
             .into_iter()
             .flatten()
             .collect();
+        let (yaw, elevation) = self.regional_portrait_arc.map_or((yaw, elevation), |arc| {
+            (
+                yaw.clamp(arc.min_yaw, arc.max_yaw),
+                elevation.clamp(arc.min_elevation, arc.max_elevation),
+            )
+        });
         let horizontal = -axis * yaw.cos() + axis.cross(Vec3::Y) * yaw.sin();
         let back = horizontal * elevation.cos() + Vec3::Y * elevation.sin();
         let mut candidate = self.clone();
         candidate.camera = Transform::from_translation(back).looking_at(Vec3::ZERO, Vec3::Y);
-        candidate.distance = self.distance;
-        candidate.fit_anchored_camera(&points).then_some(candidate)
+        if self.regional_portrait_arc.is_some() {
+            // The establishing shot is the same asymmetric frustum solve.
+            // Reusing it eliminates a close-command -> wide-action jump on
+            // the first source-timed frame, without reducing any envelope.
+            candidate
+                .fit_asymmetric_portrait(&points)
+                .then_some(candidate)
+        } else {
+            candidate.distance = self.distance;
+            candidate.fit_anchored_camera(&points).then_some(candidate)
+        }
     }
 
     /// A source-timed action may dolly closer than the establishing distance.
@@ -1033,7 +1218,11 @@ impl BattleSceneLayout {
     /// keeping the opponent as their primary facing direction. This changes
     /// no feet, physical size or source art, and is fixed for the whole shot.
     pub(crate) fn readable_facing(&self, bodies: [Option<BattleBody>; 2]) -> Option<Self> {
-        if !bodies.iter().flatten().any(|body| body.modeled && !body.regional) {
+        if !bodies
+            .iter()
+            .flatten()
+            .any(|body| body.modeled && !body.regional)
+        {
             return None;
         }
         let axis =
@@ -1085,11 +1274,7 @@ impl BattleSceneLayout {
     /// Choose the nearer front/back side while retaining the opponent-facing
     /// hemisphere. Other participants keep their original poses.
     pub(crate) fn readable_portraits(&self, bodies: [Option<BattleBody>; 2]) -> Option<Self> {
-        if !bodies
-            .iter()
-            .flatten()
-            .any(|body| body.glyph_plane)
-        {
+        if !bodies.iter().flatten().any(|body| body.glyph_plane) {
             return Some(self.clone());
         }
         let axis = ((self.origins[1] - self.origins[0]) * Vec3::new(1., 0., 1.)).try_normalize()?;
@@ -1104,9 +1289,7 @@ impl BattleSceneLayout {
                 .try_normalize()?;
                 let opponent = axis * if index == 0 { 1. } else { -1. };
                 let nearest = viewer * if viewer.dot(opponent) < 0. { -1. } else { 1. };
-                let facing = opponent
-                    .lerp(nearest, 0.45)
-                    .normalize();
+                let facing = opponent.lerp(nearest, 0.45).normalize();
                 pose.rotation = Quat::from_rotation_y(facing.x.atan2(facing.z));
                 pose.translation =
                     self.origins[index] - pose.rotation * (Vec3::Y * body.support_y * body.scale.y);
@@ -1550,6 +1733,114 @@ mod framing_tests {
     }
 
     #[test]
+    fn equal_native_guardians_get_a_close_opposing_three_quarter_command_and_continuous_action() {
+        let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
+        let bodies = [Some(guardian); 2];
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.267, 0.72); // actual a946 1024x576 HUD opening
+        let baseline = BattleSceneLayout::for_bodies(bodies, viewport).reserve_ui(bodies, safe);
+        let old = baseline.action_dolly(bodies, 0.70);
+        let portrait = BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe);
+        assert!(
+            portrait.regional_portrait_arc.is_some(),
+            "real authored guardian pair must find a better portrait"
+        );
+        assert_eq!(
+            portrait,
+            BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe)
+        );
+        assert_eq!(portrait.origins, baseline.origins);
+        assert_eq!(portrait.body_poses, baseline.body_poses);
+        assert_eq!(portrait.hit_anchors, baseline.hit_anchors);
+        assert_eq!(portrait.arena_scale, baseline.arena_scale);
+        let axis = (portrait.origins[1] - portrait.origins[0]).normalize();
+        let back = portrait.camera.rotation * Vec3::Z;
+        let yaw = back.dot(axis.cross(Vec3::Y)).atan2(back.dot(-axis));
+        let elevation = back.y.asin();
+        assert!((42.0..=72.01).contains(&yaw.to_degrees()));
+        let mut gains = [0.; 2];
+        for i in 0..2 {
+            let pose = portrait.body_poses[i].unwrap();
+            assert!((pose.rotation * Vec3::Z).dot(axis * if i == 0 { 1. } else { -1. }) > 0.9999);
+            assert_eq!(pose.scale, guardian.scale);
+            assert!(
+                pose.transform_point(Vec3::Y * guardian.support_y)
+                    .distance(portrait.origins[i])
+                    < 0.0001
+            );
+            let oldb = neutral_screen_bounds(&old, guardian, pose);
+            let newb = neutral_screen_bounds(&portrait, guardian, pose);
+            let oldwh = oldb.1 - oldb.0;
+            let newwh = newb.1 - newb.0;
+            gains[i] = newwh.x * newwh.y / (oldwh.x * oldwh.y);
+            assert!(gains[i] >= 1.03 && newwh.y >= oldwh.y * 0.87);
+            eprintln!(
+                "Kettlurk lane {i}: neutral pixels {:.1}x{:.1} -> {:.1}x{:.1}; yaw {:.1} pitch {:.1}",
+                oldwh.x * viewport.x,
+                oldwh.y * viewport.y,
+                newwh.x * viewport.x,
+                newwh.y * viewport.y,
+                yaw.to_degrees(),
+                elevation.to_degrees()
+            );
+        }
+        assert!((gains[0] + gains[1]) * 0.5 >= 1.14);
+        let same = portrait.battle_shot(bodies, yaw, elevation).unwrap();
+        assert!(
+            same.camera
+                .translation
+                .distance(portrait.camera.translation)
+                < 0.001
+        );
+        assert!(same.camera.rotation.angle_between(portrait.camera.rotation) < 0.0001);
+        // Exercise a real source-shaped move angle from command through attack
+        // and back. A close command cannot snap to the old wide fit.
+        let mut previous = portrait.clone();
+        for tick in 0..=80 {
+            let t = tick as f32 / 80.;
+            let envelope = (std::f32::consts::PI * t).sin().powi(2);
+            let shot = portrait
+                .battle_shot(
+                    bodies,
+                    yaw + (2. * t - 1.) * 14_f32.to_radians() * envelope,
+                    elevation - 10_f32.to_radians() * envelope,
+                )
+                .expect("prevalidated orbit");
+            assert_eq!(shot.origins, portrait.origins);
+            assert_eq!(shot.hit_anchors, portrait.hit_anchors);
+            assert_eq!(shot.body_poses, portrait.body_poses);
+            for p in bodies
+                .into_iter()
+                .zip(shot.body_poses)
+                .flat_map(|(b, pose)| b.unwrap().corners(pose.unwrap()))
+            {
+                let uv = shot.project_point(p, viewport);
+                assert!(
+                    uv.is_finite()
+                        && (0.0899..=0.9101).contains(&uv.x)
+                        && (safe.x..=safe.y).contains(&uv.y)
+                );
+            }
+            assert!(shot.source_projection(viewport).inverse().is_finite());
+            assert!(shot.camera.rotation.angle_between(previous.camera.rotation) < 0.025);
+            assert!(
+                shot.camera
+                    .translation
+                    .distance(previous.camera.translation)
+                    < portrait.distance * 0.03
+            );
+            previous = shot;
+        }
+        assert!(
+            previous
+                .camera
+                .translation
+                .distance(portrait.camera.translation)
+                < 0.001
+        );
+    }
+
+    #[test]
     fn northstar_modeled_duels_face_across_their_actual_attack_lane() {
         let viewport = Vec2::new(1024., 576.);
         let safe = Vec2::new(0.23, 0.75);
@@ -1558,15 +1849,18 @@ mod framing_tests {
         for bodies in [[Some(small), Some(large)], [Some(large), Some(small)]] {
             let free = BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe);
             let anchored = BattleSceneLayout::for_anchored_bodies(
-                bodies, [Vec3::new(-5., 0., 0.), Vec3::new(5., 0., 0.)], viewport
-            ).unwrap();
+                bodies,
+                [Vec3::new(-5., 0., 0.), Vec3::new(5., 0., 0.)],
+                viewport,
+            )
+            .unwrap();
             let side = anchored.three_quarter_camera(bodies).unwrap();
             for base in [free, anchored, side] {
                 assert!(base.readable_facing(bodies).is_none());
                 assert_eq!(base.readable_portraits(bodies).unwrap(), base);
                 for layout in [base.clone(), base.action_dolly(bodies, 0.70)] {
-                    let axis = ((layout.origins[1] - layout.origins[0]) *
-                        Vec3::new(1., 0., 1.)).normalize();
+                    let axis = ((layout.origins[1] - layout.origins[0]) * Vec3::new(1., 0., 1.))
+                        .normalize();
                     let a = layout.body_poses[0].unwrap();
                     let b = layout.body_poses[1].unwrap();
                     assert!((a.rotation * Vec3::Z).dot(axis) > 0.9999);
