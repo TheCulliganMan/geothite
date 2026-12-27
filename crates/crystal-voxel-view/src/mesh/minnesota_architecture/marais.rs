@@ -84,6 +84,96 @@ fn model(
     )
 }
 
+fn light_asset(split: bool) -> &'static crate::interior_models::Model {
+    static SPLIT: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
+    static MARAIS: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
+    if split {
+        SPLIT.get_or_init(|| {
+            crate::interior_models::Model::parse(crate::model_storage::include_model!(
+                "models/northstar_landmarks/split_rock_light.mesh.json"
+            ))
+            .expect("original Blender Split Rock tower")
+        })
+    } else {
+        MARAIS.get_or_init(|| {
+            crate::interior_models::Model::parse(crate::model_storage::include_model!(
+                "models/northstar_landmarks/grand_marais_light.mesh.json"
+            ))
+            .expect("original Blender Grand Marais tower")
+        })
+    }
+}
+fn sculpted_light(
+    pier: &mut Structure<'_>,
+    split: bool,
+    x: f32,
+    d: [f32; 2],
+    base: f32,
+    height: f32,
+) {
+    let (u, v) = (pier.grid.tile_width, pier.grid.tile_height);
+    light_asset(split).append_fitted(
+        pier.surface,
+        [
+            pier.west + (x - 2.5) * u,
+            pier.west + (x + 2.5) * u,
+            pier.south - d[1] * v,
+            pier.south - d[0] * v,
+        ],
+        base * v,
+        height * v,
+    );
+}
+/// Split Rock's existing cross-section source tower, with native doorway
+/// on MnR11C00R02; the facade detector has already matched the complete
+/// two-chunk Lighthouse art before we are allowed to build this landmark.
+pub(super) fn split_rock(
+    mesh: &mut TerrainMeshData,
+    grid: &GridGeometry,
+    site: Facade,
+    paintings: &mut northstar::Paintings,
+) {
+    let start = mesh.solid.positions.len();
+    let paint = paintings.surface.positions.len();
+    let bottom = site.top + site.height;
+    let (west, _, _, south) = grid.bounds(site.left, bottom - 1);
+    let mut pier = Structure {
+        surface: &mut mesh.solid,
+        grid,
+        west,
+        south,
+    };
+    let x = site.door as f32 + 1.;
+    sculpted_light(&mut pier, true, x, [0.22, 5.42], 0.14, 12.2);
+    // Low stone approach stays underneath the real threshold; no
+    // additional collision, building or relocation of the lighthouse door.
+    pier.block([x - 1.04, x + 1.04], [0., 0.14], [0.02, 0.78], STONE);
+    let (xx, _, z, _) = grid.bounds(site.left + site.door + 1, bottom - 1);
+    paintings.link_reveal(mesh, start, paint, Vec2::new(xx, z));
+    mesh::mark_authored_rect(
+        mesh,
+        grid,
+        [site.left, site.top, site.width, site.height],
+        "northstar/split-rock",
+    );
+}
+#[cfg(test)]
+#[test]
+fn authored_coastal_light_models_fit_existing_tower_courses() {
+    for split in [true, false] {
+        let mut mesh = mesh::SurfaceMeshData::default();
+        light_asset(split).append_fitted(&mut mesh, [0., 5., 2., 7.], 1., 12.);
+        assert!(mesh.indices.len() > 10_000);
+        assert!(
+            mesh.positions
+                .iter()
+                .all(|p| p.iter().all(|v| v.is_finite())
+                    && (-0.001..=5.001).contains(&p[0])
+                    && (0.999..=13.001).contains(&p[1])
+                    && (1.999..=7.001).contains(&p[2]))
+        );
+    }
+}
 fn harbor_light(
     pier: &mut Structure<'_>,
     site: Facade,
@@ -94,9 +184,7 @@ fn harbor_light(
     // The red door is centred in the tower. Its granite steps project
     // 1.495 model units toward the compass. The base meets the stone cap.
     let x = site.door as f32 + 1.;
-    if !model(pier, "lighthouse", [x, 1.235, 5.63], [1.91; 3], 0.) {
-        return false;
-    }
+    sculpted_light(pier, false, x, [2.05, 7.25], 1.235, 10.7);
     breakwater(pier);
     compass(pier, x);
     for d in [3.9, 6.91] {
