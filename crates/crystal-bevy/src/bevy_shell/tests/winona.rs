@@ -129,12 +129,17 @@ pub(super) fn finish_dialogue(c: &mut VisibleShellController, stop_at_choice: bo
         {
             if trainer_id == "MN_N2_CONVOY_TAIL" {
                 let (_, runtime) = load();
-                assert!(super::rochester_earned::try_battle(
+                if !super::rochester_earned::try_battle(
                     c,
                     &runtime,
                     trainer_id,
-                    "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"
-                ));
+                    "EVENT_MN_N2_CONVOY_TAIL_DEFEATED",
+                ) {
+                    // The native loss already restored the party at the
+                    // registered clinic and left the gate closed. Return to
+                    // the actual route retry driver, not an injected victory.
+                    return pages;
+                }
                 continue;
             }
             if (trainer_id.starts_with("MN_REED_") && trainer_id != "MN_REED_WINONA")

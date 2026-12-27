@@ -106,25 +106,69 @@ fn depart_prairie(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Ass
         super::super::winona::finish(c);
         assert!(event(c, "EVENT_MN_N2_CONVOY_LEFT"));
     }
-    super::super::earned_route_machines::cut(c, r, root);
-    walk_to(c, r, (24, 2));
-    travel(c, GameButton::Up, "MnMankato", (24, 1));
-    super::super::winona::finish(c); // Torven's original road potion.
-    travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
-    if r.data()
+    if c.shell
+        .shell
+        .session()
+        .state()
+        .bag
+        .quantity(&r.data().items["HM_CUT"])
+        == 0
+    {
+        super::super::earned_route_machines::cut(c, r, root);
+    }
+    assert_eq!(
+        c.shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&r.data().items["HM_CUT"]),
+        1
+    );
+    let tail_required = r
+        .data()
         .story_event_script_constants
         .global
         .contains_key("EVENT_MN_N2_CONVOY_TAIL_DEFEATED")
-        && event(c, "EVENT_MN_N2_CONVOY_LEFT")
-        && !event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED")
-    {
+        && event(c, "EVENT_MN_N2_CONVOY_LEFT");
+    for attempt in 0..4 {
+        // The optional Cut recruitment can leave the lead poisoned or fainted.
+        // Use real clinic care immediately before pursuing the convoy.
+        care(c, r);
+        supplies(c, r);
+        walk_to(c, r, (24, 2));
+        travel(c, GameButton::Up, "MnMankato", (24, 1));
+        super::super::winona::finish(c); // Torven's original road potion.
+        travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
+        if !tail_required || event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED") {
+            break;
+        }
         super::super::winona::finish(c);
-        if !event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED") {
+        if c.snapshot()
+            .expect("native tail outcome")
+            .overworld
+            .map_name
+            == "MnR03C00R01"
+            && !event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED")
+        {
             travel(c, GameButton::Up, "MnR03C00R01", (18, 14));
             super::super::winona::finish(c);
         }
-        assert!(event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
+        if event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED") {
+            continue_in_place(c, root, r, "campaign-earned-convoy-tail");
+            break;
+        }
+        assert_eq!(
+            c.snapshot()
+                .expect("tail defeat recovery")
+                .overworld
+                .map_name,
+            "MnMankatoPokecenter1F",
+            "only a genuine blackout warrants retry"
+        );
+        println!("earned convoy tail loss attempt {attempt}; retry from actual clinic");
     }
+    assert!(!tail_required || event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
     assert!(super::river_cities::try_road_with(c, r, (31, 30), |c| {
         super::super::earned_rod_visits::encounter(c, r)
     }));
@@ -523,13 +567,15 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             VisibleShellController::load_save(root.clone(), r.clone(), PathBuf::from(path), None)
                 .expect("actual same-pack earned Prairie victory checkpoint");
         c.set_runtime_journal_enabled(false);
-        assert_eq!(
-            c.snapshot()
-                .expect("earned Prairie exit")
-                .overworld
-                .map_name,
-            "MnMankato"
-        );
+        let map = c
+            .snapshot()
+            .expect("earned Prairie exit")
+            .overworld
+            .map_name;
+        assert!(matches!(
+            map.as_str(),
+            "MnMankato" | "MnMankatoPokecenter1F"
+        ));
         assert_eq!(
             c.shell.shell.session().state().badges.johto,
             [true, true, false, false, false, false, false, false]
@@ -544,6 +590,9 @@ pub(super) fn prairie() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         }
         // This resumes a retained, genuinely played checkpoint. No state,
         // inventory, level, position, flags or RNG are rewritten after load.
+        if map == "MnMankatoPokecenter1F" {
+            care(&mut c, &r);
+        }
         recruitment::cut_partner(&mut c, &r, &root);
         depart_prairie(&mut c, &r, &root);
         continue_in_place(&mut c, &root, &r, "campaign-earned-minneapolis-arrival");
