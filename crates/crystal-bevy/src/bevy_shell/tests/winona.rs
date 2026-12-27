@@ -650,9 +650,10 @@ fn winona_full_ball_pocket_preserves_reward_then_retries_once_and_continues() {
 // input. Retain the reached native scene for visual review.
 pub(super) fn cinematic_read(c: &mut VisibleShellController, label: &str, expected: &[&str]) {
     super::northstar_ice_lair::page(c, label);
-    if let Some(directory) = std::env::var_os("CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR") {
-        let directory = std::path::PathBuf::from(directory);
-        std::fs::create_dir_all(&directory).expect("cinematic scene review dir");
+    let evidence =
+        std::env::var_os("CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR").map(std::path::PathBuf::from);
+    if let Some(directory) = &evidence {
+        std::fs::create_dir_all(directory).expect("cinematic scene review dir");
         c.save(directory.join(format!("{label}-cold-read.crystalsave")))
             .expect("actual reached scene");
     }
@@ -665,6 +666,10 @@ pub(super) fn cinematic_read(c: &mut VisibleShellController, label: &str, expect
         }
         if let Some(page) = text.asm_text {
             if seen.last() != Some(&page) {
+                if let Some(directory) = &evidence {
+                    c.save(directory.join(format!("{label}-page-{}.crystalsave", seen.len())))
+                        .expect("retain exact reached native dialogue page");
+                }
                 seen.push(page);
             }
         }

@@ -130,9 +130,12 @@ pub(super) fn trail_with(
     to: (i16, i16),
     mut encounter: impl FnMut(&mut VisibleShellController),
 ) {
+    let arrived = try_trail_with(c, r, to, &mut encounter);
+    let position = c.snapshot().expect("trail result").overworld;
     assert!(
-        try_trail_with(c, r, to, &mut encounter),
-        "R01 walk was interrupted by a native map transition"
+        arrived,
+        "R01 walk to {to:?} interrupted by native transition to {} {:?}",
+        position.map_name, position.tile
     );
 }
 
@@ -157,6 +160,28 @@ pub(super) fn try_trail_with(
             doors: BTreeMap::from([((18, 17), "MnR01Cave1F"), ((49, 15), "MnR01Farmhouse")]),
         },
     );
+    // This path is for the road itself, never an unrequested cave/farmhouse.
+    // Consult the loaded native warp permissions rather than the old authored
+    // pair; later route revisions can install additional doorway coordinates.
+    {
+        use crystal_core::world::collision::{is_warp_permission, sample_collision};
+        use crystal_core::world::map::TilePosition;
+        let world = c.shell.shell.session().overworld();
+        for warp in &world.map_events.warps {
+            let tile = TilePosition::new(
+                i16::try_from(warp.x).expect("warp x"),
+                i16::try_from(warp.y).expect("warp y"),
+            );
+            let point = (tile.x, tile.y);
+            if point != to
+                && point != start
+                && sample_collision(&world.map, &world.tileset, tile)
+                    .is_some_and(|sample| is_warp_permission(sample.permission))
+            {
+                grid.blocked.insert(point);
+            }
+        }
+    }
     let original_blocked = grid.blocked.clone();
     let mut blocked_attempts = 0;
     for _ in 0..4096 {
@@ -220,6 +245,22 @@ pub(super) fn try_trail_with(
             }
             let now = c.snapshot().expect("trail tile");
             if now.overworld.map_name != "MnR01C00R00" {
+                // Native movement may complete the seam in one D-pad input.
+                // A matching endpoint in the intended adjacent city is an
+                // arrival, not a recovery or unwanted interior transition.
+                if (to == (63, 24)
+                    && now.overworld.map_name == "MnWinona"
+                    && (now.overworld.tile.x, now.overworld.tile.y) == (0, 18))
+                    || (to == (0, 24)
+                        && now.overworld.map_name == "MnRochester"
+                        && (now.overworld.tile.x, now.overworld.tile.y) == (39, 18))
+                {
+                    return true;
+                }
+                eprintln!(
+                    "R01 NATIVE TRANSITION: from {old:?} input {input:?} intended {to:?} -> {} {:?}",
+                    now.overworld.map_name, now.overworld.tile
+                );
                 if now.overworld.map_name.ends_with("Pokecenter1F")
                     && let Some(directory) = std::env::var_os("CRYSTAL_WINONA_SAVE_DIR")
                 {
