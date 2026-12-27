@@ -1412,3 +1412,24 @@ fn native_orthocone_chamber_shell_and_articulated_tendrils_remain_attached_in_po
     }
 }
 
+#[test]
+fn native_legendary_babehemoth_ox_horns_single_yoke_and_four_hooves_keep_real_poses() {
+    let rig=fixture("babehemoth");check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("great upward crescent ivory ox horn")).count(),2);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("individual cloven white blue hoof toe")).count(),8);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("white raised tail brush lock")).count(),3);
+    assert!(rig.anatomy.iter().any(|p|p.name.contains("single muscular ox barrel with snowy shoulder yoke")));
+    let (lo,hi)=rig.neutral_bounds;
+    assert!(hi.z-lo.z>hi.y-lo.y,"legendary ox retains longitudinal body rather than biped shape");
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate(){
+        for step in 0..4{
+            rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native legendary ox pose");
+            check_attachments(&rig,&pose,i*4+step);
+        }
+    }
+    for step in 0..4{
+        let t=step as f32/4.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+    }
+}
