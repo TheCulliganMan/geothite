@@ -98,7 +98,11 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     let map = "MnStateFairgrounds";
     let mut c = fixture(&root, &runtime, map, (92, 67));
     press(&mut c, Down);
-    assert!(finish_dialogue(&mut c, true) > 0);
+    finish_dialogue(&mut c, true);
+    assert!(
+        c.snapshot()?.ui.pending_yes_no.is_some(),
+        "Fair offer must reach an actual choice"
+    );
     press(&mut c, B);
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_WELCOME"));
