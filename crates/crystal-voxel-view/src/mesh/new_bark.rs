@@ -2669,6 +2669,27 @@ fn lawn_water_bank(
         && positions.iter().any(|p| p[1].abs() < epsilon)
 }
 
+/// The classic southern-plaza painter deliberately restyles these real
+/// FLOOR blocks before publishing their texture. Keep the same campus
+/// address and native source family in 3D, rather than growing flowers
+/// through Rochester's limestone slabs. Source collision in the pack is
+/// FLOOR in all four quadrants of 01/02/04/06.
+fn rochester_campus_paving(
+    map: &str,
+    [x,z]: [i32;2],
+    t: &VisualTile,
+) -> bool {
+    let s = &t.source;
+    map == "MnRochester"
+        && s.tileset_id.as_ref() == "johto_modern"
+        && !t.priority
+        && matches!(shape_for_source(s), CellShape::Flat | CellShape::PlaneAt {height:0.0})
+        && (s.metatile_id == 0x06
+            || (matches!((x.div_euclid(4), z.div_euclid(4)),
+                (16..=17, 3..=4) | (15..=17, 5))
+                && matches!(s.metatile_id, 1|2|4)))
+}
+
 fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
     // The winter forest's blue checker is the sliding ice field. Preserve
     // the edge drawings and open channels as distinct surfaces.
@@ -3210,7 +3231,15 @@ impl<'a> GroundFinish<'a> {
         }
         let mut materials: Vec<_> = cells
             .iter()
-            .map(|t| outdoor_material(owner(t.column as usize, t.row as usize), &t.source))
+            .map(|t| {
+                let map = owner(t.column as usize, t.row as usize);
+                let [x,z] = origin(t.column as usize, t.row as usize);
+                if rochester_campus_paving(map,[x+t.column as i32,z+t.row as i32],t) {
+                    Some(GroundMaterial::Pavers)
+                } else {
+                    outdoor_material(map,&t.source)
+                }
+            })
             .collect();
         let mut heights = vec![[0.0; 4]; cells.len()];
         let mut cap_shapes = shapes.clone();
@@ -4407,6 +4436,13 @@ fn polish_world_surfaces_from_sources(
             continue;
         }
         let material = sampled_cell(&uvs, geometry).and_then(|i| {
+            let t = cells[i];
+            if normal[1] > 0.999
+                && positions.iter().all(|p| p[1].abs() < 0.001)
+                && rochester_campus_paving(map,[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32],t)
+            {
+                return Some(GroundMaterial::Pavers);
+            }
             kanto_shallow_bank_surface(
                 &positions,
                 normal,
