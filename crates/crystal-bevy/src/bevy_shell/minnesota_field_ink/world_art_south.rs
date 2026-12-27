@@ -808,9 +808,6 @@ fn kettle_rock(
     light: Light,
 ) {
     let cap = matches!(g, 0x2b..=0x2d);
-    let toe = matches!(g, 0x4b..=0x4d);
-    let left = matches!(g, 0x2b | 0x3b | 0x4b);
-    let right = matches!(g, 0x2d | 0x3d | 0x4d);
     // The wet central basalt spine is darker than the exposed rim. Cold
     // caps carry actual settled powder with dark wet faces below it.
     let wet = b != 0x0a;
@@ -854,28 +851,19 @@ fn kettle_rock(
             .rem_euclid(13);
         let columns = (px + py.div_euclid(13) * 17).rem_euclid(29);
         let grain = landscape::variation(px.div_euclid(3), py.div_euclid(2)) % 19;
-        // Existing dark profile pixels retain the native rock silhouette.
-        // Fine, staggered shear faces replace the repeated square boulders.
-        if *p == 3 && (left && u < 2 || right && u > 5 || toe && v > 5) {
+        // Preserve the native irregular basalt facets; avoid a dark
+        // rectangular frame around each repeated block. Fine shear lines
+        // interrupt just the existing midtone, never flatten the facets.
+        if *p == 3 {
             continue;
         }
-        *p = if cap && v < 2 + (px.div_euclid(3).rem_euclid(3)) && snow {
-            0
-        } else if (left && u == 0)
-            || (right && u == 7)
-            || (toe && v == 7)
-            || (columns == 0 && ledge > 2)
-        {
-            3
-        } else if ledge == 0 || *p == 3 && grain < 9 {
-            2
-        } else if ledge == 1 && grain < 12 || cap && v < 2 || grain == 0 {
-            0
-        } else if *p >= 2 && grain < 13 {
-            2
-        } else {
-            1
-        };
+        if cap && snow && v < 1 + (px.div_euclid(3).rem_euclid(3)) && *p < 2 {
+            *p = 0;
+        } else if *p == 1 && ledge == 0 && grain < 8 || *p == 2 && columns == 0 && ledge > 4 {
+            *p = 2;
+        } else if *p == 1 && ledge == 1 && grain < 6 {
+            *p = 0;
+        }
     }
 }
 fn cliff_palette(region: Region, snow: bool, face: bool) -> Palette {
