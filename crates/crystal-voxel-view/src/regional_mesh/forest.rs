@@ -2,6 +2,7 @@
 
 mod botany;
 mod crocus_authored;
+mod bunjant_sculpt;
 mod orchids;
 mod sky;
 
@@ -31,7 +32,8 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "crispip" | "cidermaw" | "bitterry" => fruit(m, name),
         "pasquib" | "thawbonnet" | "vernacape" => crocus(m, name),
         "podlet" | "flossail" | "parafloss" => milkweed(m, name),
-        "crowscare" | "bunjant" => woodsman(m, name),
+        "bunjant" => bunjant_sculpt::sculpt(m),
+        "crowscare" => woodsman(m, name),
         "vergloom" => vergloom_authored(m),
         "loomlet" | "inverveil" | "kettlurk" => sky::mirage(m, name),
         "zapsap" | "tapacitor" | "beetynamo" => beet(m, name),
