@@ -17,7 +17,7 @@ pub(super) struct SkinnedActor {
     pub rig: &'static SpeciesRig,
     joints: Vec<Entity>,
     pose: BodyPose,
-    visibility_parts: Vec<Option<(Vec3, Vec3)>>,
+    visibility_parts: Arc<[Option<(Vec3, Vec3)>]>,
     visibility_matrices: Vec<Mat4>,
 }
 
@@ -57,6 +57,34 @@ fn influence_bounds(rig: &SpeciesRig) -> Vec<Option<(Vec3, Vec3)>> {
         }
     }
     parts
+}
+
+// The rig itself is immutable and process-lived. Retain only its tiny
+// per-joint influence boxes, not duplicate vertex/index storage. Field
+// lookahead can compute these on the same worker; revisiting a species no
+// longer scans tens of thousands of weighted vertices on battle activation.
+pub(super) fn cached_influence_bounds(rig: &'static SpeciesRig) -> Arc<[Option<(Vec3, Vec3)>]> {
+    use std::sync::{Mutex, OnceLock};
+    type Boxes = Arc<[Option<(Vec3, Vec3)>]>;
+    static CACHE: OnceLock<Mutex<HashMap<usize, Boxes>>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    // Pointer identity distinguishes individual immutable form/variant rigs.
+    let key = rig as *const SpeciesRig as usize;
+    if let Some(boxes) = cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+        .cloned()
+    {
+        return boxes;
+    }
+    let boxes: Boxes = influence_bounds(rig).into();
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .entry(key)
+        .or_insert(boxes)
+        .clone()
 }
 
 fn posed_visibility_bounds(
@@ -163,9 +191,12 @@ impl BodyPose {
                 (self.idle_seconds + delta).rem_euclid(rig.clip(Clip::Idle).duration);
         }
         let side = [VisualBattleSide::Player, VisualBattleSide::Enemy][slot % 2];
-        let cues = frame.doubles.as_ref().map_or(frame.cues.as_slice(), |doubles| {
-            doubles.poses[slot].cue.as_slice()
-        });
+        let cues = frame
+            .doubles
+            .as_ref()
+            .map_or(frame.cues.as_slice(), |doubles| {
+                doubles.poses[slot].cue.as_slice()
+            });
         let attack = cues
             .iter()
             .find(|cue| cue.side == side && cue.kind == VisualBattleCueKind::Move);
@@ -319,7 +350,7 @@ pub(super) fn spawn(
         rig,
         joints,
         pose: BodyPose::new(rig),
-        visibility_parts: influence_bounds(rig),
+        visibility_parts: cached_influence_bounds(rig),
         visibility_matrices: vec![Mat4::IDENTITY; rig.joints.len()],
     }
 }
@@ -337,7 +368,9 @@ pub(super) fn sync(
     }
     let reduced = reduced.is_some_and(|r| r.0);
     for slot in 0..4 {
-        let Some(actor) = scene.actor_mut(slot).as_mut() else { continue };
+        let Some(actor) = scene.actor_mut(slot).as_mut() else {
+            continue;
+        };
         let Some(skin) = &mut actor.skinned else {
             continue;
         };

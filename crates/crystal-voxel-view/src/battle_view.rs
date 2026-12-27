@@ -82,6 +82,11 @@ mod capture_tiles;
 mod row_capture;
 #[path = "battle_skinning.rs"]
 mod skinning;
+
+pub(crate) fn warm_species_visibility(rig:&'static crate::species_rig::SpeciesRig) {
+    let _=skinning::cached_influence_bounds(rig);
+}
+
 #[path = "battle_stage_lighting.rs"]
 mod stage_lighting;
 

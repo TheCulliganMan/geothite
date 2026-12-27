@@ -6962,6 +6962,10 @@ pub fn run_bevy_shell(
     );
     #[cfg(feature = "voxel-view")]
     install_world_actor_publication(&mut app);
+    #[cfg(all(feature="voxel-view",not(target_arch="wasm32")))]
+    app.add_systems(Update,battle_species_prewarm::run
+        .before(render_playfield).in_set(crystal_render_api::WorldRenderSet::ClassicWorld));
+
     #[cfg(feature = "voxel-view")]
     app.add_systems(
         Update,
@@ -10156,6 +10160,10 @@ include!("bevy_shell/battle_sliding_intro.rs");
 mod projected_source_oam;
 #[cfg(feature = "voxel-view")]
 include!("bevy_shell/battle_3d.rs");
+#[cfg(all(feature="voxel-view",not(target_arch="wasm32")))]
+#[path="bevy_shell/battle_species_prewarm.rs"]
+mod battle_species_prewarm;
+
 #[cfg(feature = "voxel-view")]
 include!("bevy_shell/world_entry.rs");
 #[cfg(any(test, feature = "voxel-view"))]
