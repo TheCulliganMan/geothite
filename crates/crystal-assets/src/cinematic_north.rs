@@ -1073,7 +1073,7 @@ fn grand_rapids_gate(m: &mut MapModule, free: &[(u16, u16)]) -> Result<()> {
     ] {
         gate.extend(guard(flag, true, DONE));
     }
-    gate.extend(guard("ENGINE_ICEBADGE", true, DONE));
+    gate.extend(guard("ENGINE_RISINGBADGE", true, DONE));
     gate.extend(say(
         m,
         "MnGrandRapidsEastCheckEvidenceText",
