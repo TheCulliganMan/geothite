@@ -239,7 +239,13 @@ fn optional_falls_native_skier_and_weather_service() -> Result<()> {
         .find(|w| &w.target_map_constant == constant)
         .unwrap();
     let tile = (door.x as i16, door.y as i16);
-    walk(&mut c, &r, (tile.0, tile.1 + 1));
+    // The legacy stationary-actor graph takes a shortcut through the
+    // northbound patrol of the night skier at x24. A real visitor can
+    // use the public north lane and cross the civic plaza below the guide.
+    // Replan against live moving actors at each native step, not their posts.
+    for point in [(23, 10), (26, 11), (26, 15), (34, 15), (tile.0, tile.1 + 1)] {
+        super::northstar_ice_lair::walk(&mut c, &r, point);
+    }
     press(&mut c, Up);
     assert_eq!(c.snapshot()?.overworld.map_name, weather);
     walk(&mut c, &r, (7, 6));
