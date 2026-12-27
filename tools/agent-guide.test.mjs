@@ -435,6 +435,8 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       assert.ok(witness.skipped.includes('notebook')&&!witness.flags.includes('EVENT_MN_PRAIRIE_NOTEBOOK'));
       assert.ok(!stages.filter(s=>s.category==='required').some(s=>s.requires.includes('EVENT_MN_PRAIRIE_NOTEBOOK')));
       assert.ok(stageById('signal').requires.includes('EVENT_MN_N2_NORTH_BELL_CLEARED'));
+      assert.equal(stageById('rail-warning').map,'MnR09C00R01');
+      assert.ok(witness.skipped.includes('rail-warning-mnr09c00r00')&&witness.skipped.includes('rail-warning-mnr09c01r00'));
       const blockade=story.routes.find(r=>r.number===3).gates.find(g=>g.map==='MnMankato');
       assert.deepEqual([blockade.direction,blockade.requires,blockade.next],['north',['ENGINE_HIVEBADGE'],'route-3']);
       const depotGate=story.routes.find(r=>r.number===10).gates.find(g=>g.map==='MnGrandRapids');
