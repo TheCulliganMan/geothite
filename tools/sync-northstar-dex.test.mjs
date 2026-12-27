@@ -7,6 +7,8 @@ import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { JSDOM } from 'jsdom';
+import { loadSpriteCraft, craftSpriteUrl } from './northstar-sprite-craft.mjs';
+const craft = loadSpriteCraft();
 
 const data = process.env.NORTHSTAR_DEX_NATIVE_RECORDS;
 const baseline = process.env.NORTHSTAR_DEX_STAGED_BASELINE;
@@ -76,7 +78,7 @@ test('actual native regional order preserves archive, media and idempotent deplo
       assert.equal(c.dataset.number, String(i+1));
       assert.equal(c.querySelector('.card-top span').textContent, '#' + num(i+1));
       assert.deepEqual([...c.dataset.search.matchAll(/(?:^|\s)#(\d{3})(?=\s|$)/g)].map(m => m[1]), [num(i+1)]);
-      assert.deepEqual(media(c), media(oldCards.get(row.id)), row.id + ' index media');
+      assert.deepEqual(media(c), media(oldCards.get(row.id)).map(row => row.map((value, i) => i === 0 && value ? craftSpriteUrl(craft, value) : value)), row.id + ' index media');
       const path = links[i].replace(/^\/pokedex\//, '');
       const a = page(output,path);
       const b = page(baseline,path);
@@ -98,11 +100,11 @@ test('actual native regional order preserves archive, media and idempotent deplo
           assert.equal(child.querySelector('strong').textContent,records[i+d].name);
         }
       }
-      // Move clips can change with learnsets, but no species art/saved ID.
+      // Move clips change with learnsets; only the exact three authorized native art IDs may change.
       // Compare the immutable portrait controls independently from animation clips.
-      assert.deepEqual(media(a.doc.querySelector('.portrait-meta')),media(b.doc.querySelector('.portrait-meta')));
+      assert.deepEqual(media(a.doc.querySelector('.portrait-meta')),media(b.doc.querySelector('.portrait-meta')).map(row => row.map((value, i) => i === 0 && value ? craftSpriteUrl(craft, value) : value)));
       assert.deepEqual(all(a.doc,'.evolution-step img').map(n=>n.getAttribute('src')),
-        all(b.doc,'.evolution-step img').map(n=>n.getAttribute('src')));
+        all(b.doc,'.evolution-step img').map(n=>craftSpriteUrl(craft,n.getAttribute('src'))));
     }
     const familyCards = cards(after.doc,'family','false');
     assert.deepEqual(familyCards.map(c=>[c.dataset.family,Number(c.dataset.number)]),[...family]);
@@ -111,6 +113,7 @@ test('actual native regional order preserves archive, media and idempotent deplo
       assert.deepEqual(cards(after.doc,kind,'true').map(c=>c.outerHTML),
         cards(before.doc,kind,'true').map(c=>c.outerHTML),kind+' archived cards');
     }
+    for (const [name, bytes] of craft.assets) assert.deepEqual(readFileSync(join(output, craft.prefix + name)), bytes);
     assert.deepEqual(reconcile(data,output,'--check').counts,{},'second run is drift-free');
     assert.equal(result.entries,225);
   } finally {

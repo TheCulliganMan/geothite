@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "source": "Verified 2603 core-modular pack 225 active native sprites; authored native ink edits preserve source CRC and both palettes.",
+  "views": [
+    {
+      "species": "mitwist",
+      "id": "mn-163",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "60ba74149f0c27c9284b2cdb1809758fd4fc46f1c1ea204e36e2cbf133702587",
+      "source_png_sha256": "d99521063ae6bcd463d427e67e3676989c5cb85212071dae78e04f0bc28e2b28",
+      "source_crc32": "05ccffdd",
+      "finished_crc32": "ffd0eb68",
+      "changed_pixels": 89,
+      "normal_rgb555": [
+        32767,
+        20349,
+        19946,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        23376,
+        15595,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-163-front.png",
+          "sha256": "22324f0bd8dc4decb852ca4182a1b068fc92a2610d29cb527f7e413dea47eaac"
+        },
+        {
+          "name": "mn-163-front-shiny.png",
+          "sha256": "140d02c348aa0ba915c7fea0af5d2db65f205851f2069b8155d2593ca3d5590b"
+        }
+      ]
+    },
+    {
+      "species": "mitwist",
+      "id": "mn-163",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "f3b6ac90986540652e9ff6334304ba462d1898d4c617cb510e30b8db68eb5304",
+      "source_png_sha256": "b8e2208d0669c3f934c4b6a291434bacacf6d1018893a5df33325470658383d0",
+      "source_crc32": "f7590b03",
+      "finished_crc32": "bb6762c5",
+      "changed_pixels": 189,
+      "normal_rgb555": [
+        32767,
+        20349,
+        19946,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        23376,
+        15595,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-163-back.png",
+          "sha256": "e2e174eed89fbdc1981346c9b8487214d5127df063b8f1b9051895ab23c68614"
+        },
+        {
+          "name": "mn-163-back-shiny.png",
+          "sha256": "d0cfe77a1554a9ae8f394b80fad4e2d5083bba5e765e7a2832cf4527bfa525f8"
+        }
+      ]
+    },
+    {
+      "species": "mispair",
+      "id": "mn-164",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "e7e40833564cfaf8da44f8e5f601780fec31c3860f59175878ba83ae28c5b886",
+      "source_png_sha256": "b09972c24f93404b86390d0f78c50eb95fe19f623cad4bc82d4ea53461f9d006",
+      "source_crc32": "3b8e56f9",
+      "finished_crc32": "04f288d0",
+      "changed_pixels": 125,
+      "normal_rgb555": [
+        32767,
+        19260,
+        25196,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        15068,
+        12744,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-164-front.png",
+          "sha256": "2d998303c91823246f152f42d167a28f25675ab38aaa456c67824fd26e377f05"
+        },
+        {
+          "name": "mn-164-front-shiny.png",
+          "sha256": "d477c7099796d79f9e5af544e32e4fa88009c36da767eb0be0393faf24cab8f9"
+        }
+      ]
+    },
+    {
+      "species": "mispair",
+      "id": "mn-164",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "c086031b6b2ab78716ca4cb031b505d03ad44eea2fa6cb4313fb45288acff6ad",
+      "source_png_sha256": "ebf93f926cc6312a9735a5218839faa4cae039da8b7de0bdf0f5207362b518d3",
+      "source_crc32": "0dc4ba38",
+      "finished_crc32": "c39d6bd0",
+      "changed_pixels": 58,
+      "normal_rgb555": [
+        32767,
+        19260,
+        25196,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        15068,
+        12744,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-164-back.png",
+          "sha256": "3de56463a731c70a8b84ec00039fc49486c1fb59ec32c213b63e59384782bfce"
+        },
+        {
+          "name": "mn-164-back-shiny.png",
+          "sha256": "3b27f51c177bfb119f0615fde42129555d0aca94f065b64180be49d2a496a3b3"
+        }
+      ]
+    },
+    {
+      "species": "shawlter",
+      "id": "mn-165",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "4349dbf7627680e7c25575e60943d664fafa2161182c77729d0ba5bb1c122e22",
+      "source_png_sha256": "80a2f7938706f6d012feeaf6544b8be4a39ea7b1eb10f67d22a66a68ba86e6d4",
+      "source_crc32": "00ab0417",
+      "finished_crc32": "4a25d2ba",
+      "changed_pixels": 176,
+      "normal_rgb555": [
+        32767,
+        13086,
+        24168,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        23067,
+        14758,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-165-front.png",
+          "sha256": "f8892994411723ac611b7a527f2a931b7266b175fdae192c5a3ff7660f96ec8d"
+        },
+        {
+          "name": "mn-165-front-shiny.png",
+          "sha256": "b585643f56ec819b9ab973315ad3b26afc66b2b63878e61b84b22aca3149b421"
+        }
+      ]
+    },
+    {
+      "species": "shawlter",
+      "id": "mn-165",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "c8c8c86118152f299df40e4f8816a6153bb1233acee986aef16dc35cf972152c",
+      "source_png_sha256": "069cccc697f696fabbad731ecd33d5df107f47b617bc21dec04383966fceacb4",
+      "source_crc32": "7fe78645",
+      "finished_crc32": "60275ba6",
+      "changed_pixels": 139,
+      "normal_rgb555": [
+        32767,
+        13086,
+        24168,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        23067,
+        14758,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-165-back.png",
+          "sha256": "ca98092e67778758811e194b8f3ff9b72b3cccef0174d01c8bc2f74e5368f5e9"
+        },
+        {
+          "name": "mn-165-back-shiny.png",
+          "sha256": "14e4b20903875d7cdfe1aa8d76c572b7906fb21f2e5041317542fb159ffd55e5"
+        }
+      ]
+    }
+  ]
+}

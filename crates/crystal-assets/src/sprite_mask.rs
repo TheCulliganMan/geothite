@@ -328,6 +328,148 @@ fn mask(
 #[cfg(test)]
 mod tests {
     use super::{back_portrait, background};
+    #[test]
+    fn original_wool_family_keeps_exact_native_geometry_and_shiny_inks() {
+        let cases: [(&str, usize, &[u8], u32, u32, usize); 6] = [
+            (
+                "mitwist",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/mitwist-front.2bpp"
+                ),
+                0x05ccffdd,
+                0xffd0eb68,
+                89,
+            ),
+            (
+                "mitwist",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/mitwist-back.2bpp"
+                ),
+                0xf7590b03,
+                0xbb6762c5,
+                189,
+            ),
+            (
+                "mispair",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/mispair-front.2bpp"
+                ),
+                0x3b8e56f9,
+                0x04f288d0,
+                125,
+            ),
+            (
+                "mispair",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/mispair-back.2bpp"
+                ),
+                0x0dc4ba38,
+                0xc39d6bd0,
+                58,
+            ),
+            (
+                "shawlter",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/shawlter-front.2bpp"
+                ),
+                0x00ab0417,
+                0x4a25d2ba,
+                176,
+            ),
+            (
+                "shawlter",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/shawlter-back.2bpp"
+                ),
+                0x7fe78645,
+                0x60275ba6,
+                139,
+            ),
+        ];
+        let crc = |data: &[u8]| {
+            let mut crc = flate2::Crc::new();
+            crc.update(data);
+            crc.sum()
+        };
+        for (species, size, bank, source_crc, final_crc, changed) in cases {
+            assert_eq!(bank.len(), size * size / 4);
+            let original: Vec<u8> = (0..size * size)
+                .map(|i| {
+                    let (x, y) = (i % size, i / size);
+                    let tile = if size == 48 {
+                        x / 8 * (size / 8) + y / 8
+                    } else {
+                        y / 8 * (size / 8) + x / 8
+                    };
+                    let row = tile * 16 + y % 8 * 2;
+                    let bit = 7 - x % 8;
+                    ((bank[row] >> bit) & 1) | (((bank[row + 1] >> bit) & 1) << 1)
+                })
+                .collect();
+            assert_eq!(crc(&original), source_crc, "{species} installed source");
+            let mut normal = original.clone();
+            assert!(super::finish_portrait(
+                species,
+                &mut normal,
+                [0, 1, 2, 3],
+                None
+            ));
+            assert_eq!(crc(&normal), final_crc, "{species} authored output");
+            assert_eq!(
+                normal.iter().zip(&original).filter(|(a, b)| a != b).count(),
+                changed
+            );
+            let alternate = [32767_u16, 29211, 13620, 0];
+            let mut shiny: Vec<_> = original.iter().map(|&i| alternate[i as usize]).collect();
+            assert!(super::finish_portrait(species, &mut shiny, alternate, None));
+            assert!(
+                normal
+                    .iter()
+                    .zip(shiny)
+                    .all(|(&i, color)| alternate[i as usize] == color)
+            );
+            let mut native = original.clone();
+            let clear = if size == 48 {
+                back_portrait(size, size, species, &mut native, [0, 1, 2, 3])
+            } else {
+                let mut mask = background(size, size, Some(species), |i| original[i] == 0);
+                assert!(super::finish_portrait(
+                    species,
+                    &mut native,
+                    [0, 1, 2, 3],
+                    Some(&mut mask)
+                ));
+                mask
+            };
+            for i in 0..size * size {
+                if normal[i] != original[i] && normal[i] != 0 {
+                    assert!(
+                        !clear[i],
+                        "{species} newly visible ink at ({},{})",
+                        i % size,
+                        i / size
+                    );
+                }
+            }
+            // Exact original CRC protects unrelated/replacement art.
+            let mut modified = original.clone();
+            modified[0] = 1;
+            let unchanged = modified.clone();
+            assert!(!super::finish_portrait(
+                species,
+                &mut modified,
+                [0, 1, 2, 3],
+                None
+            ));
+            assert_eq!(modified, unchanged);
+        }
+    }
 
     #[test]
     fn new_front_drawings_keep_their_own_eyes() {
