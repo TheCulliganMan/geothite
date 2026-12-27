@@ -102,13 +102,13 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     finish(&mut c);
     travel(&mut c, Up, "MnBoundaryWatersSurveyShelter", (8, 11));
     page(&mut c, "MnN2LateCedarRevealText");
-    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (12, 7))?;
+    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (11, 8))?;
     let closed = c.shell.shell.session().overworld().map.metatile_at(6, 4);
     assert_ne!(closed, Some(10));
     assert!(!event(&c, "EVENT_MN_ARC_LINK_SENT"));
     c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-reveals-rack")?;
     page(&mut c, "MnCedarOpenedText");
-    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (12, 7))?;
+    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (11, 8))?;
     assert_eq!(c.shell.shell.session().overworld().map.metatile_at(6, 4), Some(10));
     c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-open-rack")?;
     finish(&mut c);
