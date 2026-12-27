@@ -1,6 +1,7 @@
 //! Gill plates, fins and sensory organs of the Minnesota fish.
 //! Swimmers use the foot joints as the two independent pectoral fins.
 
+mod lutebrisk;
 use std::f32::consts::{PI, TAU};
 
 use bevy::prelude::Vec3;
@@ -18,7 +19,7 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "jiglet" => jiglet(m),
         "trollure" => lure(m, 2),
         "crappeller" => lure(m, 3),
-        "lutebrisk" => cod(m),
+        "lutebrisk" => lutebrisk::sculpt(m),
         "cinderfin" => whitefish(m, false),
         "brinebraze" => whitefish(m, true),
         "scutlet" => sturgeon(m, false),
@@ -305,55 +306,6 @@ fn lure(m: &mut Model, stage: i32) {
             0,
         );
     }
-}
-
-fn cod(m: &mut Model) {
-    m.tilt(BODY, WHITE, [5, 44, -6], [31, 28, 49], [0, -12, 0]);
-    let [white, blue, butter] = [WHITE, DARK, LIGHT].map(|i| m.pigment(i));
-    mantle(m, HEAD, [0, 46, 29], [30, 25, 27], |p| {
-        let stripe = ((0.15 - (p.y + 0.21 - p.z * 0.16).abs()) * 9.).clamp(0., 1.);
-        white
-            .lerp(blue, stripe * p.x.abs())
-            .lerp(butter, (-p.y - 0.55).max(0.))
-    });
-    eyes(m, [49, 48], 17, 8);
-    let jaw = mouth(m, LIGHT, [36, 59], 17, 19, 3);
-    gills(m, [WHITE, LIGHT], [30, 45, 17], 18);
-    curve(
-        m,
-        jaw,
-        DARK,
-        2,
-        &[[0, 33, 55], [0, 22, 56], [6, 19, 57], [10, 24, 57]],
-    );
-    for (s, joint) in FINS {
-        fin(
-            m,
-            joint,
-            [WHITE, DARK],
-            [s * 11, 46, 20],
-            [s * 53, 9, -8],
-            14,
-        );
-        m.leaf(BODY, LIGHT, [s * 9, 57, 19], [s * 26, 61, -29], 7, 6);
-        m.ball(BODY, LIGHT, [s * 29, 46, 0], [9, 15, 17]);
-        m.leaf(BODY, LIGHT, [s * 34, 44, 9], [s * 22, 35, -43], 8, 6);
-        m.tilt(BODY, WHITE, [s * 27, 53, 16], [5, 14, 7], [30, 0, 0]);
-    }
-    for i in 0..3 {
-        sail(
-            m,
-            BODY,
-            [DARK, WHITE],
-            [5 * i, 58, 21 - i * 21],
-            [5 * i, 54, -5 - i * 21],
-            37 - i * 4,
-            3,
-        );
-    }
-    m.tail_pivots([14, 44, -30], [39, 45, -59]);
-    m.taper(RIGHT, WHITE, [8, 44, -22], [40, 45, -61], 22, 9);
-    fork(m, DARK, [39, 45, -59], 29, 27);
 }
 
 fn whitefish(m: &mut Model, adult: bool) {

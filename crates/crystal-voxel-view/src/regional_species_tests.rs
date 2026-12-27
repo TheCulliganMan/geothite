@@ -1693,3 +1693,22 @@ fn native_taconite_dragons_progressive_shell_jaw_claws_and_tail_stay_attached() 
         }
     }
 }
+
+#[test]
+fn native_lutebrisk_keeps_three_dorsal_fins_and_forked_tail_in_swimming_poses() {
+    let rig=fixture("lutebrisk");check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("individual curved dorsal fin")).count(),3);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("individual forked caudal fin lobe")).count(),2);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("independent pectoral ray fan")).count(),2);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+        for step in 0..4 {
+            rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native Lutebrisk pose");
+            check_attachments(&rig,&pose,i*4+step);
+        }
+    }
+    for step in 0..4 {
+        let t=step as f32/4.;
+        rig.sample_swimming(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+    }
+}
