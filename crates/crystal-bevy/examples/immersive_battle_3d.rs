@@ -40,6 +40,7 @@ fn main() -> Result<()> {
     let mut pidgeotto = false;
     let mut enemy_gust = false;
     let mut wild_species = false;
+    let mut regional_opponent: Option<String> = None;
     let mut regional_trainer: Option<(String, String)> = None;
     let mut starter = None;
     let mut study_move = None;
@@ -104,6 +105,13 @@ fn main() -> Result<()> {
                     "--starter expects chikorita, bayleef, meganium, cyndaquil or totodile"
                 );
                 starter = Some(name);
+            }
+            "--regional-opponent" => {
+                anyhow::ensure!(regional_opponent.is_none(), "choose only one --regional-opponent");
+                let name = args.next().context("--regional-opponent SPECIES")?.to_ascii_uppercase();
+                anyhow::ensure!(crystal_voxel_view::is_regional_species(&name),
+                    "--regional-opponent requires a regional species");
+                regional_opponent = Some(name);
             }
             "--regional-trainer" => {
                 let value = args.next().context("--regional-trainer MAP:SCRIPT")?;
@@ -183,6 +191,10 @@ fn main() -> Result<()> {
     anyhow::ensure!(
         starter.is_none() || enemy_gust || wild_species || regional_trainer.is_some(),
         "--starter/--species requires --enemy-gust, --wild-species or --regional-trainer"
+    );
+    anyhow::ensure!(
+        regional_opponent.is_none() || (wild_species && !catalog_only),
+        "--regional-opponent requires --wild-species and a disposable battle preview"
     );
     anyhow::ensure!(
         !shiny || enemy_gust || wild_species || regional_trainer.is_some(),
@@ -266,6 +278,10 @@ fn main() -> Result<()> {
         regional_trainer.is_none() || regional,
         "--regional-trainer requires a Minnesota runtime pack"
     );
+    if let Some(opponent) = &regional_opponent {
+        anyhow::ensure!(regional && runtime.data().pokemon.contains_key(opponent.as_str()),
+            "--regional-opponent requires an active species in the Minnesota pack");
+    }
     if let Some(id) = &study_move {
         anyhow::ensure!(
             enabled
@@ -459,6 +475,7 @@ fn main() -> Result<()> {
             render_test_pidgeotto: pidgeotto,
             render_test_enemy_gust: enemy_gust,
             render_test_battle_starter: starter,
+            render_test_regional_opponent: regional_opponent,
             render_test_regional_trainer: regional_trainer
                 .as_ref()
                 .map(|(_, script)| script.clone()),

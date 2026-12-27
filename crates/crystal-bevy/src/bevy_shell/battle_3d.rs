@@ -1178,11 +1178,19 @@ fn prepare_immersive_battle_preview(
     poke_ball_failure: bool,
     starter: Option<&str>,
     regional_trainer: Option<&str>,
+    regional_opponent: Option<&str>,
     shiny: bool,
     unown_form: Option<u8>,
 ) -> Result<BevyRuntimeShell> {
     let model_dvs = model_preview::dvs(starter.unwrap_or(""), shiny, unown_form)?;
     let regional = starter.is_some_and(|name| prepare_regional_species(&shell.asset_root, name));
+    if let Some(opponent) = regional_opponent {
+        anyhow::ensure!(regional && regional_trainer.is_none()
+            && shell.quick_save_path.is_none()
+            && shell.shell.runtime().data().pokemon.contains_key(opponent)
+            && prepare_regional_species(&shell.asset_root, opponent),
+            "explicit opponent requires an active, modeled species in a disposable regional wild preview");
+    }
     anyhow::ensure!(
         !regional || (shell.quick_save_path.is_none() && !enemy_gust),
         "regional battle preview requires a disposable native fixture"
@@ -1421,6 +1429,55 @@ fn prepare_immersive_battle_preview(
         anyhow::ensure!(snapshot.battle.as_ref().is_some_and(|b| matches!(&b.kind,
             RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == &actual_id)),
             "preview must use the actual original trainer");
+    } else if let Some(opponent) = regional_opponent {
+        // Deliberately synthetic model-comparison encounter, not an encounter
+        // table edit or replacement for the real Kettlurk event. Both parties
+        // use pack species/learnsets and ordinary core battle startup. No save
+        // or story event is involved.
+        use crate::core::battle::start::{WildBattleStart, activate_wild_battle_start};
+        use crate::core::world::encounters::{EncounterSurface, ResolvedWildEncounter, WildEncounter};
+        use crate::core::world::session::WildEncounterRoll;
+        let snapshot = shell.shell.snapshot()?;
+        let time = shell.shell.session().state().time.time_of_day;
+        let data = shell.shell.runtime().data();
+        let level = 60;
+        let enemy = data.create_pokemon(opponent, level, Dv::from_non_hp(9, 9, 9, 9))?;
+        let items = data.items.clone();
+        let battle = WildBattleStart {
+            battle_type: "BATTLETYPE_NORMAL".into(),
+            battle_music: data.wild_battle_music_for_map_time(expected_map, time)?,
+            encounter: WildEncounterRoll {
+                map_name: expected_map.into(),
+                tile: snapshot.overworld.tile,
+                surface: EncounterSurface::Rock,
+                time,
+                threshold: 1,
+                encounter_roll: 0,
+                slot_percent_roll: Some(0),
+                level_roll: None,
+                roaming_slot: None,
+                resolved: Some(ResolvedWildEncounter {
+                    encounter: WildEncounter { species: opponent.into(), level },
+                    slot: 0,
+                    level,
+                }),
+                repelled_by: None,
+            },
+            enemy_party: vec![enemy.clone()],
+            enemy_pokemon: enemy,
+        };
+        let state = shell.shell.session_mut().state_mut();
+        state.script_runtime.memory.insert("wBattleScriptFlags".into(), "0".into());
+        activate_wild_battle_start(state, &battle, &items)?;
+        mark_runtime_snapshot_dirty(&mut shell);
+        let paired = shell.shell.snapshot()?;
+        let lead = &paired.party.slots[0].pokemon.species.id;
+        let battle = paired.battle.as_ref().context("paired preview battle")?;
+        anyhow::ensure!(Some(lead.as_str()) == starter
+            && battle.enemy_pokemon.species.id == opponent
+            && matches!(battle.kind, RuntimeBattleKind::Wild { .. }),
+            "paired preview species did not match requested native identities");
+        println!("native paired fixture: player={lead}, opponent={opponent}, map={expected_map}");
     } else if regional {
         // Use this pack's compiled command index. The isolated render has no
         // progression inputs, quest flags, controller walk or save destination.

@@ -580,6 +580,9 @@ pub struct BevyShellConfig {
     /// Native ordinary regional trainer-table request for a disposable preview.
     #[cfg(feature = "location-tester")]
     pub render_test_regional_trainer: Option<String>,
+    /// Explicitly paired wild opponent in a disposable regional visual fixture.
+    #[cfg(feature = "location-tester")]
+    pub render_test_regional_opponent: Option<String>,
     /// Play one pack-authored visual program in an isolated regional battle recording.
     #[cfg(feature = "location-tester")]
     pub render_test_study_move: Option<String>,
@@ -6373,6 +6376,13 @@ pub fn run_bevy_shell(
     #[cfg(feature = "location-tester")]
     let render_test_regional_trainer = config.render_test_regional_trainer.clone();
     #[cfg(feature = "location-tester")]
+    let render_test_regional_opponent = config.render_test_regional_opponent.clone();
+    #[cfg(feature = "location-tester")]
+    anyhow::ensure!(render_test_regional_opponent.is_none()
+        || (render_test_battle && render_test_battle_starter.is_some()
+            && render_test_regional_trainer.is_none()),
+        "explicit regional opponent requires an isolated regional wild battle");
+    #[cfg(feature = "location-tester")]
     let render_test_poke_ball_failure = config.render_test_poke_ball_failure;
     #[cfg(feature = "voxel-view")]
     let battle_reduced_flashes = config.battle_reduced_flashes;
@@ -6530,6 +6540,7 @@ pub fn run_bevy_shell(
             render_test_poke_ball_failure,
             render_test_battle_starter.as_deref(),
             render_test_regional_trainer.as_deref(),
+            render_test_regional_opponent.as_deref(),
             render_test_battle_shiny,
             render_test_unown_form,
         )?
