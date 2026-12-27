@@ -2,8 +2,8 @@
 //! building cutouts sample them. Stay out of water, ice and priority masks.
 use super::landscape::{Light, Surface};
 use super::{
-    BattleTransitionTile, CEDAR, GREEN, Ground, LEAVES, MAPLE, NIGHT_GREEN, ORCHARD, PINE, Palette,
-    DAY, DAWN, Pattern, Sheet, pattern, seasonal_palette, winter,
+    BattleTransitionTile, CEDAR, DAWN, DAY, GREEN, Ground, LEAVES, MAPLE, NIGHT_GREEN, ORCHARD,
+    PINE, Palette, Pattern, Sheet, pattern, seasonal_palette, winter,
 };
 
 pub(super) const PINES: Palette = [
@@ -51,6 +51,52 @@ pub(super) fn apply(
         // vegetation. The Fen/Northwoods seam used to stay vivid green in snow.
         let native_green = matches!(tile.palette, GREEN | NIGHT_GREEN)
             || (tile.palette[1..] == GREEN[1..] && matches!(tile.palette[0], DAY | DAWN));
+        // The old inland seam uses another complete native conifer ramp.
+        // Exact inspected day/night colors, including the neutral backing,
+        // avoid turning green signage, roof trim or other props white.
+        let seam_fir_day = [DAY, [99, 173, 115], [57, 107, 74], [41, 74, 66]];
+        let seam_fir = tile.palette == seam_fir_day
+            || tile.palette == seam_fir_day.map(|c| seasonal_palette::light_color(c, DAWN, DAY))
+            || tile.palette == [[123, 115, 198], [55, 78, 102], [31, 48, 66], [23, 33, 59]];
+        // Seven exposed transition-ground glyphs beside the Bemidji
+        // northwestern forest use neutral clock ink in a snow/stone drawing.
+        // Match all visible inks, not all numbers assigned to that palette.
+        if scene.snow && bank == "mn_winter_bemidji_northwoods" {
+            let clock = match light {
+                Light::Day => DAY,
+                Light::Morning => DAWN,
+                Light::Night => [123, 115, 198],
+            };
+            let pale = seasonal_palette::light_color([239, 255, 255], clock, DAY);
+            let grey = seasonal_palette::light_color([173, 173, 173], clock, DAY);
+            let used = |color| {
+                tile.indices
+                    .iter()
+                    .any(|&i| tile.palette[usize::from(i)] == color)
+            };
+            if used(clock)
+                && used(pale)
+                && used(grey)
+                && tile
+                    .indices
+                    .iter()
+                    .all(|&i| [clock, pale, grey].contains(&tile.palette[usize::from(i)]))
+            {
+                let powder = light.illuminate(POWDER);
+                scene.tiles.to_mut()[i].palette = tile.palette.map(|c| {
+                    if c == clock {
+                        powder[0]
+                    } else if c == pale {
+                        powder[1]
+                    } else if c == grey {
+                        powder[2]
+                    } else {
+                        c
+                    }
+                });
+                continue;
+            }
+        }
         let [_, a, b, c] = tile.palette;
         let crown = matches!([a, b, c], PINE | CEDAR | LEAVES | ORCHARD | MAPLE);
         let colors = if scene.snow {
@@ -61,10 +107,20 @@ pub(super) fn apply(
                 // inks. Keep the low straw and standing seedheads visible but
                 // carry the settled snow right through the harvest texture.
                 _ if motif == Pattern::Harvest => [
-                    winter::POWDER, [220, 233, 238], [157, 151, 136], [100, 111, 128],
+                    winter::POWDER,
+                    [220, 233, 238],
+                    [157, 151, 136],
+                    [100, 111, 128],
                 ],
                 _ if native_green && motif == Pattern::Meadow => POWDER,
-                _ if native_green || crown || surface.tree() || surface == Surface::Rush => FROST,
+                _ if native_green
+                    || crown
+                    || seam_fir
+                    || surface.tree()
+                    || surface == Surface::Rush =>
+                {
+                    FROST
+                }
                 _ if motif == Pattern::Trail || surface == Surface::Trail => [
                     [208, 225, 237],
                     [177, 201, 222],
@@ -75,7 +131,12 @@ pub(super) fn apply(
                 _ if motif == Pattern::Flower && scene.ground_ink[i].is_some() => {
                     // A dormant plant protrudes through the snow, not summer-red
                     // flowers. The animation still uses the original clear mask.
-                    [winter::POWDER, [220, 230, 227], [161, 150, 126], [91, 115, 126]]
+                    [
+                        winter::POWDER,
+                        [220, 230, 227],
+                        [161, 150, 126],
+                        [91, 115, 126],
+                    ]
                 }
                 _ => continue,
             }
