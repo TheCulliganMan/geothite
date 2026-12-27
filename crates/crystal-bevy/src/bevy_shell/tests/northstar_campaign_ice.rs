@@ -338,12 +338,7 @@ pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         supplies(&mut c, &r);
         let (door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatchOffice");
         indoor_walk(&mut c, &r, door);
-        travel(
-            &mut c,
-            GameButton::Up,
-            "MnMinneapolisDispatchOffice",
-            arrival,
-        );
+        super::super::winona::enter_room(&mut c, GameButton::Up, "MnMinneapolisDispatchOffice");
         c = super::super::northstar_ice_headquarters::play_chapter(c, &root, &r, true, true);
         c = super::northstar_arc_campaign::ellis_home(c, &root, &r);
         return (root, r, c);
@@ -353,12 +348,7 @@ pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         supplies(&mut c, &r);
         let (door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatchOffice");
         indoor_walk(&mut c, &r, door);
-        travel(
-            &mut c,
-            GameButton::Up,
-            "MnMinneapolisDispatchOffice",
-            arrival,
-        );
+        super::super::winona::enter_room(&mut c, GameButton::Up, "MnMinneapolisDispatchOffice");
         indoor_walk(&mut c, &r, (9, 9));
         let money = c.shell.shell.session().state().money;
         press(&mut c, GameButton::Left);
