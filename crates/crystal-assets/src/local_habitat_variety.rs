@@ -323,6 +323,50 @@ mod tests {
                 "new origin {}",
                 row.map
             );
+            use crystal_core::world::encounters::{
+                EncounterSurface, choose_slot_from_percent, select_wild_encounter,
+            };
+            let mut native = data.wild_encounters[&row.map].clone();
+            if let Some(zone) = &row.zone {
+                native.grass = Some(
+                    native
+                        .zones
+                        .iter()
+                        .find(|z| &z.id == zone)
+                        .unwrap()
+                        .grass
+                        .clone(),
+                );
+            }
+            let surface = if row.method == "water" {
+                EncounterSurface::Water
+            } else {
+                EncounterSurface::Grass
+            };
+            let time = match row.phase.as_str() {
+                "morning" => TimeOfDay::Morning,
+                "day" => TimeOfDay::Day,
+                "night" => TimeOfDay::Night,
+                _ => unreachable!(),
+            };
+            let count = if row.method == "water" { 3 } else { 7 };
+            let roll = (1..=100)
+                .find(|&roll| {
+                    choose_slot_from_percent(&data.encounter_slot_tables, surface, count, roll).ok()
+                        == Some(row.index)
+                })
+                .context("native slot probability")?;
+            let catch = select_wild_encounter(
+                &native,
+                &data.encounter_slot_tables,
+                surface,
+                time,
+                roll,
+                0,
+            )?
+            .context("native catch selection")?;
+            assert_eq!(catch.encounter.species, row.after);
+            assert_eq!(catch.level, row.level);
             habitats.insert(&row.map);
         }
         assert!(habitats.len() >= 100);
