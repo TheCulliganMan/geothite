@@ -159,6 +159,80 @@ fn tree(mesh: &mut SurfaceMeshData, x: f32, d: f32, env: Env, id: u32, kind: Tre
     );
     append_transformed(mesh, &source.solid, at, Vec3::ONE, Quat::IDENTITY);
 }
+/// The near-bank forest uses actual native Atlas/model-derived canopies;
+/// it shares exactly the outdoor project's silhouette and mesh material.
+pub(super) fn shore_tree(mesh: &mut SurfaceMeshData, base: Vec3, height: f32, id: u32) {
+    let mut source = crate::mesh::TerrainMeshData::default();
+    let kind = match id % 6 {
+        0 => Tree::WhitePine,
+        1 => Tree::AtlasAspen,
+        2 => Tree::AtlasCedar,
+        _ => Tree::AtlasSpruce,
+    };
+    let scale = height
+        / match kind {
+            Tree::WhitePine => 6.4,
+            _ => 4.8,
+        };
+    let width = height * 0.35;
+    crate::foliage::append_family_canopy(
+        &mut source,
+        [-width, width, -width, width],
+        0.,
+        scale,
+        [id as i32, 501],
+        [false; 4],
+        GroveFamily::Minnesota {
+            tree: kind,
+            kanto: false,
+        },
+    );
+    append_transformed(mesh, &source.solid, base, Vec3::ONE, Quat::IDENTITY);
+}
+
+// Behind the native local foreground, rounded overlapping bluffs re-create
+// the regional landform in continuous strips, not a row of pyramids. Each
+// ridge has a full descending back slope. Muted colors recede into the same
+// atmospheric fog as the native actor stage.
+fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
+    if env == Env::Cave {
+        return;
+    }
+    for layer in 0..2 {
+        let d = 22. + layer as f32 * 6.5;
+        let ice = env == Env::Ice;
+        let palette = if ice {
+            [Vec3::new(0.16, 0.31, 0.39), Vec3::new(0.49, 0.62, 0.69)]
+        } else {
+            [Vec3::new(0.13, 0.26, 0.17), Vec3::new(0.24, 0.39, 0.27)]
+        };
+        let at = |i: i32, row: i32| {
+            let x = i as f32 * 1.15;
+            let crest = 2.2
+                + layer as f32 * 0.65
+                + 0.76 * (x * 0.20 + layer as f32).sin()
+                + 0.47 * (x * 0.39).cos()
+                + 0.22 * (x * 0.92 + layer as f32).sin();
+            let d = d + 0.66 * (x * 0.23).sin();
+            match row {
+                0 => p(x, d - 3.1, 0.34),
+                1 => p(x, d, crest),
+                _ => p(x, d + 4.5, 0.65),
+            }
+        };
+        for i in -28..28 {
+            let color = tint(
+                palette[layer as usize],
+                0.96 + 0.07 * (i as f32 * 0.3).cos(),
+            );
+            triangle(mesh, at(i, 0), at(i + 1, 0), at(i + 1, 1), color);
+            triangle(mesh, at(i, 0), at(i + 1, 1), at(i, 1), color);
+            triangle(mesh, at(i, 1), at(i + 1, 1), at(i + 1, 2), color);
+            triangle(mesh, at(i, 1), at(i + 1, 2), at(i, 2), color);
+        }
+    }
+}
+
 fn blades(mesh: &mut SurfaceMeshData, x: f32, d: f32, env: Env, id: u32) {
     let root = p(x, d, height(x, d, env) + 0.006);
     let leaf = Vec3::new(0.25, 0.43, 0.13);
@@ -229,6 +303,7 @@ fn cracks(mesh: &mut SurfaceMeshData, env: Env) {
 }
 pub(super) fn landscape(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPalette) {
     terrain(mesh, env, palette);
+    ridges(mesh, env);
     if matches!(env, Env::Meadow | Env::Forest) {
         let forest = env == Env::Forest;
         for row in 0..2 {
