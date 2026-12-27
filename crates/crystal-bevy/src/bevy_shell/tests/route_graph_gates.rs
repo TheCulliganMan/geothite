@@ -361,7 +361,7 @@ fn audit(data: &GameDataSet, manifest: &Value, id: &str, ends: &[&str]) -> Resul
 #[test]
 #[ignore = "requires CRYSTAL_GYM_TEST_PACK and NORTHSTAR_ROUTE_GRAPH_METADATA"]
 fn route_graph_gated_endpoints_and_native_patrol_evidence() -> Result<()> {
-    let (_, r, _) = super::load();
+    let (_, r, _) = super::minnesota_gyms::load();
     let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let manifest: Value = serde_json::from_slice(&std::fs::read(
         repo.join("web-client/explorer/manifest.json"),

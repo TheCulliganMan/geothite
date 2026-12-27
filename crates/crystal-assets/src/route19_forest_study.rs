@@ -9,8 +9,8 @@ use crate::{GameDataSet, TrainerPortraitOverrides};
 use crate::runtime_script_authoring::{command as c, refresh_event_section, text};
 
 const MAP: &str = "MnR19C00R01";
-const BASE: &str = "MN_R18_T02";
-const BASE_MAP: &str = "MnR18C00R00";
+const BASE: &str = "MN_R17_T04";
+const BASE_MAP: &str = "MnR17C00R00";
 pub const RANGER: &str = "MN_R19_RANGER_TOVA";
 pub const WON: &str = "EVENT_MN_R19_RANGER_TOVA_WON";
 pub const CACHE: &str = "MN_OFFSHOOT_NORTH_RED_MUSHROOMS";
@@ -68,7 +68,7 @@ impl GameDataSet {
         let mut actor = self.maps[BASE_MAP].objects.iter().find(|a| a.script == BASE
             && a.object_type == "OBJECTTYPE_TRAINER").context("native ranger actor")?.clone();
         let class = team.trainer_class.clone();
-        ensure!(class == "MN_NORTHWOODS_RANGER", "native Northwoods Ranger class");
+        ensure!(class == "MN_VAR_WILDLIFE_RANGER", "native Northwoods Ranger class");
         let dvs = team.party.first().context("native ranger DVs")?.dvs;
         team.trainer_id = RANGER.into();
         team.name = "TOVA".into();

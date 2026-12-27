@@ -104,7 +104,7 @@ const DIRECTIONS: [(i16, i16, GameButton); 4] = [
     (-1, 0, GameButton::Left),
 ];
 
-fn load() -> (AssetRoot, CrystalRuntime, Value) {
+pub(super) fn load() -> (AssetRoot, CrystalRuntime, Value) {
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../..")
         .canonicalize()
