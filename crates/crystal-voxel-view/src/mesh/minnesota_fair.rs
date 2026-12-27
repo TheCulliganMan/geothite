@@ -54,10 +54,22 @@ impl Lot<'_> {
         self.block([2., 1.74, 0.53], [3.9, 0.092, 0.23], CREAM);
     }
 
-    fn planter(&mut self) {
+    fn planter(&mut self, snowy: bool) {
         self.block([3., 0.31, 2.], [1.51, 0.62, 3.7], CEDAR);
         self.block([3., 0.60, 2.], [1.63, 0.13, 3.82], CREAM);
         self.block([3., 0.68, 2.], [1.43, 0.12, 3.64], [0.18, 0.09, 0.032]);
+        if snowy {
+            self.block([3., 0.74, 2.], [1.37, 0.13, 3.53], [0.87, 0.93, 0.97]);
+            // Dry seed stalks leave an actual winter planting, not summer blossoms.
+            for i in 0..4 {
+                self.block(
+                    [3., 0.92, 0.61 + i as f32 * 0.92],
+                    [0.07, 0.36, 0.08],
+                    [0.38, 0.25, 0.17],
+                );
+            }
+            return;
+        }
         for i in 0..7 {
             let x = if i % 2 == 0 { 2.78 } else { 3.21 };
             let z = 0.52 + 0.49 * i as f32;
@@ -77,11 +89,19 @@ impl Lot<'_> {
         }
     }
 
-    fn fountain(&mut self) {
+    fn fountain(&mut self, snowy: bool) {
         self.block([1., 0.1, 1.], [1.43, 0.2, 1.43], IRON);
         self.block([1., 0.75, 1.], [0.9, 1.24, 0.9], SPRUCE);
         self.block([1., 1.37, 1.], [1.58, 0.28, 1.5], CREAM);
-        self.block([1., 1.52, 1.], [1.25, 0.025, 1.17], [0.09, 0.46, 0.69]);
+        self.block(
+            [1., 1.52, 1.],
+            [1.25, 0.025, 1.17],
+            if snowy {
+                [0.49, 0.76, 0.89]
+            } else {
+                [0.09, 0.46, 0.69]
+            },
+        );
         self.block([1., 1.66, 0.42], [0.21, 0.41, 0.22], IRON);
         self.block([1., 1.86, 0.65], [0.22, 0.17, 0.65], IRON);
     }
@@ -125,7 +145,17 @@ pub(super) fn append(
         }
         let avenue = source.metatile_id == 0x71;
         let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
+        let snow = crate::minnesota::frame_snow_cover(
+            frame,
+            "MnStateFairgrounds",
+            [
+                (origin.x + tile.column as i32) as f32 + 2.,
+                (origin.y + tile.row as i32) as f32 + 2.,
+            ],
+        );
+        let snowy = snow >= 0.5;
         for j in indices {
+            let floor = mesh.solid.positions.len();
             let (w, e, n, s) = grid.bounds(j % grid.width, j / grid.width);
             let points = [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]];
             if avenue {
@@ -145,6 +175,28 @@ pub(super) fn append(
                     [0.767, 0.599, 0.364, 1.],
                 );
             }
+            // A narrow alternating enamel brick border identifies the two
+            // main junctions without changing pavement shape or walkability.
+            if avenue {
+                let bx = (origin.x + cells[j].column as i32).div_euclid(4);
+                let bz = (origin.y + cells[j].row as i32).div_euclid(4);
+                let lane = (origin.x + cells[j].column as i32).rem_euclid(4);
+                if matches!((bx, bz), (24, 17..=19) | (24, 30..=31) | (23, 32))
+                    && (lane == 0 || lane == 3)
+                {
+                    for color in &mut mesh.solid.colors[floor..] {
+                        let accent = if bz % 2 == 0 {
+                            [0.81, 0.63, 0.22]
+                        } else {
+                            [0.65, 0.21, 0.14]
+                        };
+                        for k in 0..3 {
+                            color[k] = color[k] * 0.35 + accent[k] * 0.65;
+                        }
+                    }
+                }
+            }
+            super::fair_paving::winter_colors(&mut mesh.solid, floor, snow, false);
             claimed[j] = true;
             mesh.authored_cells[j] = Some(if avenue {
                 "northstar/fair-avenue"
@@ -153,6 +205,7 @@ pub(super) fn append(
             });
         }
         let (west, _, north, _) = grid.bounds(x, z);
+        let raised_start = mesh.solid.positions.len();
         let mut lot = Lot {
             surface: &mut mesh.solid,
             x: west,
@@ -164,16 +217,28 @@ pub(super) fn append(
             (origin.y + tile.row as i32).div_euclid(2),
         ];
         match (source.metatile_id, address) {
-            (0x85, _) => lot.planter(),
+            (0x85, _) => lot.planter(snowy),
             (0x86, _) => {
                 lot.bench();
                 if address == [92, 6] {
                     lot.lemonade();
                 }
             }
-            (0x87, [14, 4]) => lot.star_fountain(),
-            (0x87, _) => lot.fountain(),
+            (0x87, [14, 4]) => lot.star_fountain(snowy),
+            (0x87, _) => lot.fountain(snowy),
             _ => {}
+        }
+        // Dust only upward surfaces: timber, seats and frozen stone bowls.
+        // Vertical sides retain their true material, including the Fair colors.
+        if snowy {
+            for i in raised_start..mesh.solid.positions.len() {
+                if mesh.solid.normals[i][1] > 0.7 {
+                    for k in 0..3 {
+                        let ice = [0.87, 0.93, 0.97][k];
+                        mesh.solid.colors[i][k] = mesh.solid.colors[i][k] * 0.29 + ice * 0.71;
+                    }
+                }
+            }
         }
     }
 }
@@ -257,6 +322,57 @@ mod tests {
             }
             if block == 0x86 {
                 assert_eq!(peak > 14.5, address == [92, 6]);
+            }
+        }
+    }
+    #[test]
+    fn fair_native_winter_roads_freeze_and_fountain_stops_without_claim_changes() {
+        let grid = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for (block, address) in [(0x71, [48, 34]), (0x85, [12, 10]), (0x87, [14, 4])] {
+            let mut view = frame(
+                4,
+                4,
+                (0..16)
+                    .map(|i| {
+                        let mut s = source_with_tile(block, i % 4, i / 4, 0x3c);
+                        s.tileset_id = "mn_state_fair_native".into();
+                        s
+                    })
+                    .collect(),
+            );
+            view.map_id = "MnStateFairgrounds".into();
+            view.grid_origin = bevy::prelude::IVec2::from_array(address) * 2;
+            let mut render = |winter| {
+                view.snow_ground = Some(winter);
+                let cells = view.tiles.iter().collect::<Vec<_>>();
+                let mut mesh = TerrainMeshData {
+                    authored_cells: vec![None; 16],
+                    ..Default::default()
+                };
+                let mut claimed = [false; 16];
+                append(&mut mesh, &view, &cells, &grid, &mut claimed, &[false; 16]);
+                assert!(claimed.into_iter().all(|c| c));
+                mesh
+            };
+            let summer = render(false);
+            let winter = render(true);
+            assert_eq!(summer.authored_cells, winter.authored_cells);
+            assert_ne!(summer.solid.colors, winter.solid.colors);
+            if block == 0x71 {
+                assert_eq!(summer.solid.positions, winter.solid.positions);
+                assert!(winter.solid.colors.iter().all(|c| c[2] > 0.70));
+            } else {
+                assert!(
+                    winter.solid.positions.len() < summer.solid.positions.len(),
+                    "winter planters lose foliage; fountain loses jets"
+                );
             }
         }
     }
