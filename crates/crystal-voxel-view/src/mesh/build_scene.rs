@@ -1282,6 +1282,8 @@ fn build_terrain_mesh_internal_with_background(
         }
 
         if authored_enabled && minnesota {
+            minnesota_route_art::append(&mut mesh, frame, &original_cells, &geometry,
+                &mut claimed_by_tree, &claimed_by_building);
             minnesota_streets::boundary::reserve(
                 &mut mesh, frame, &cells, &geometry, &mut claimed_by_tree,
             );
