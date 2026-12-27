@@ -304,6 +304,25 @@ mod source_bank_envelope_tests {
     }
 }
 
+/// Compact only an authored regional pair in the freestanding arena.
+/// Measure the original neutral physical geometry, not the 1.9-unit source
+/// picture bank. The latter still participates in every fit and separation
+/// calculation. A large opponent anywhere in the pair retains the complete
+/// established wide stage; missing/fallback models cannot guess a size.
+fn compact_regional_pair(bodies: [Option<BattleBody>; 2]) -> f32 {
+    let [Some(a),Some(b)] = bodies else { return 0.0; };
+    if !a.modeled || !b.modeled || !a.regional || !b.regional {
+        return 0.0;
+    }
+    let span=|body:BattleBody| ((body.max-body.min)*body.scale).max_element();
+    let largest=span(a).max(span(b));
+    if !largest.is_finite() || largest<=0.0 { return 0.0; }
+    // Full compact framing for roughly knee-high partners; fade out before
+    // maturing bodies approach human stature. Real proportions never change.
+    let t=((3.0-largest)/1.4).clamp(0.0,1.0);
+    t*t*(3.0-2.0*t)
+}
+
 /// Screen-space exclusion published by the production HUD after measuring its
 /// real sprites. Cosmetic visibility does not shrink these stable reservations.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
@@ -440,11 +459,16 @@ impl BattleSceneLayout {
                     .fold(0.0, f32::max)
             })
         });
-        let separation = DEFAULT_SEPARATION.max(radii[0] + radii[1] + 1.2);
-        layout.arena_scale = separation / DEFAULT_SEPARATION;
-        layout.origins = layout
-            .origins
-            .map(|p| Vec3::new(p.x * layout.arena_scale, p.y, p.z * layout.arena_scale));
+        let compact=compact_regional_pair(bodies);
+        let separation=(DEFAULT_SEPARATION*(1.0-0.46*compact))
+            .max(radii[0]+radii[1]+1.2-0.55*compact);
+        let origin_scale=separation/DEFAULT_SEPARATION;
+        // Small models occupy closer presentation marks; the surrounding
+        // terrain, trees, props and stage are not miniature-scaled with them.
+        // Large models still expand the arena exactly as before.
+        layout.arena_scale=origin_scale.max(1.0);
+        layout.origins=layout.origins
+            .map(|p| Vec3::new(p.x*origin_scale,p.y,p.z*origin_scale));
         let mut points = Vec::with_capacity(16);
         for i in 0..2 {
             let Some(body) = bodies[i] else {
@@ -472,7 +496,7 @@ impl BattleSceneLayout {
         // and let the two body envelopes and measured HUD push the camera back
         // as needed. Encounters anchored to a map have their own camera fit.
         if bodies.iter().flatten().any(|body| body.regional) {
-            layout.distance = 9.75;
+            layout.distance = 9.75 - 2.75*compact;
         }
         layout.fit_camera(&points);
         layout
@@ -960,6 +984,69 @@ mod framing_tests {
             )),
         ]
     }
+    /// Heights match the hosted Northstar Pokédex receipts:
+    /// Kindlit 1 ft 1 in; Nibbin 8 in. Test original authored neutral and
+    /// motion geometry rather than invented boxes or a visual-only scale.
+    #[test]
+    fn compact_native_early_pair_fills_more_frame_without_changing_size_or_backdrop() {
+        let original_body=|id:&str,meters:f32| {
+            let rig=crate::battle_species_models::rig(id).expect("native species art");
+            let (min,max)=rig.neutral_bounds;
+            let scale=model_scale(id,Some(meters),min,max).unwrap();
+            let mut body=BattleBody::modeled(id,min,max,scale);
+            body.visual_bounds=Some(crate::species_rig::motion::battle_bounds(rig));
+            body.with_source_card_envelope(1.0)
+        };
+        let bodies=[Some(original_body("KINDLIT",0.3302)),Some(original_body("NIBBIN",0.2032))];
+        let compact=compact_regional_pair(bodies);
+        assert!(compact>0.5,"actual early partner geometry should qualify: {compact}");
+        let viewport=Vec2::new(960.,864.);
+        let safe=Vec2::new(0.23,0.75);
+        // Emulate the prior full arena floor: preserve every body extent but
+        // disable only the size-based compaction via the helper's regional gate.
+        let legacy_bodies=bodies.map(|body|body.map(|mut b|{b.regional=false;b}));
+        let new=BattleSceneLayout::for_bodies(bodies,viewport).reserve_ui(bodies,safe);
+        let mut baseline=BattleSceneLayout::for_bodies(legacy_bodies,viewport);
+        // Compare like-for-like orientation, actor poses/paint and measured
+        // screen bounds; only the old origin separation/camera floor differ.
+        baseline.body_poses=std::array::from_fn(|i|{
+            let mut pose=new.body_poses[i].unwrap();
+            pose.translation+=baseline.origins[i]-new.origins[i];
+            Some(pose)
+        });
+        baseline.distance=9.75;
+        baseline=baseline.reserve_ui(bodies,safe);
+        assert_eq!(new.arena_scale,1.0);
+        assert_eq!(baseline.arena_scale,1.0);
+        assert!(new.origins[0].distance(new.origins[1])<baseline.origins[0].distance(baseline.origins[1]));
+        assert!(new.distance<baseline.distance*0.92,"{} vs {}",new.distance,baseline.distance);
+        let screen_height=|layout:&BattleSceneLayout,body:BattleBody,index:usize| {
+            let mut neutral=body;
+            neutral.visual_bounds=None;
+            let pose=layout.body_poses[index].unwrap();
+            let (min,max)=neutral.corners(pose).into_iter().fold((f32::INFINITY,f32::NEG_INFINITY),|(a,b),p|{
+                let y=layout.project_point(p,viewport).y;
+                (a.min(y),b.max(y))
+            });
+            max-min
+        };
+        for (i,body) in bodies.into_iter().enumerate() {
+            let body=body.unwrap();
+            let pose=new.body_poses[i].unwrap();
+            assert_eq!(pose.scale,body.scale);
+            assert!(screen_height(&new,body,i)>screen_height(&baseline,body,i)*1.08);
+            for p in body.corners(pose){
+                let uv=new.project_point(p,viewport);
+                assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x-0.0001..=safe.y+0.0001).contains(&uv.y));
+            }
+        }
+        let giant=original_body("KETTLURK",2.1336);
+        assert_eq!(compact_regional_pair([bodies[0],Some(giant)]),0.0);
+        let mixed=BattleSceneLayout::for_bodies([bodies[0],Some(giant)],viewport);
+        assert!(mixed.arena_scale>=1.0);
+        assert_eq!(mixed.body_poses[1].unwrap().scale,giant.scale);
+    }
+
     #[test]
     fn complete_giant_and_tiny_envelopes_fit_one_camera_in_both_aspects() {
         for viewport in [
