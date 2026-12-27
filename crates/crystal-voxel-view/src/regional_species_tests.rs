@@ -319,6 +319,23 @@ fn prairie_drum_native_rigs_keep_barred_fan_stamping_toes_and_drum_motion() {
         }
     }
 }
+#[test]
+fn bluestem_native_rigs_keep_rooting_feet_and_dueling_blade_motion() {
+    for (name, blades) in [("bluestip", 0), ("stembolt", 2), ("prairion", 2)] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("curved fighting grass blade")).count(), blades);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing bluestem native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

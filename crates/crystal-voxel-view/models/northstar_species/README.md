@@ -265,3 +265,35 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-prairie-drums.py -- target/prairie-drum-family
+
+### Bluestip / Stembolt / Prairion — original Minnesota prairie bluestem
+
+MN_116 (#56, 10 inches), MN_117 (#57, 36 inches), MN_118 (#58, 70 inches).
+Approved original normal RGB555 (32767,15121,10630,0), (32767,19182,11589,0),
+(32767,14135,13701,0). Native silhouettes progress from three leafy
+seedling crown stems and soft reach leaves to articulated fighting
+stalks, folded sickle grass blades, crossed living sheaths and the long
+mature swept five-leaf crown. Real closed leaf geometry has curved
+flanks, raised midrib and aligned venation. Individual rooting toes
+preserve the original rooted stance. Native dynamic face, arm, wrist,
+crest and feet joint identities and existing dueling motions remain.
+No changes to canonical dimensions, stats, types or shiny palette.
+
+Native source front/back 2bpp SHA256:
+- Bluestip: 5a8107646116769ecc95f2d9dc061fff9565632359eabc60a2fec7855b936bf6 / 2e31c74a78ec5a7ce7c37fd626931ed2561e8254f8e39dc69deb1eb1cbe9bfee
+- Stembolt: eae53bdf77447a7cfc2ee1df10bc73095519a2aef1b35d215c3cc99a091ae665 / e82a92e1f2d493ce9920e76833b61cc0675b99c39a95d4487a980e566dbbf818
+- Prairion: 7faa321f2fb2c8bfc7c569b0e49663f88434e25446b7dc23c440078cb3ba47f5 / f0007231fcb4cb10ae64a4ad8b28c79e82ba62789d20289eecbbf57dde5585bd
+
+Source receipt: 23/29/33 closed components, 9506/12602/14286 authored
+vertices, 18920/25088/28440 triangles. All 85 independently verified with
+closed manifolds, outward volume, unit normals/valid finite attributes,
+exact pigment limits and attached neutral anatomical bounds.
+Editable and evaluated mesh hashes and canonical records are in
+bluestem-family.source.json. CPU studio proof intentionally excludes
+the runtime animated eyes and jaw.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-bluestem.py -- target/bluestem-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-bluestem.py -- target/bluestem-family

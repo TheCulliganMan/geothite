@@ -192,6 +192,14 @@ static PRAIRIE_DRUMS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static BLUESTEM: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/bluestem-family.json"
+    ))
+    .expect("checked original Minnesota bluestem dueling family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -213,6 +221,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "bluestip" | "stembolt" | "prairion") {
+        &*BLUESTEM
     } else if matches!(species, "pipboom" | "boomruff" | "prairondo") {
         &*PRAIRIE_DRUMS
     } else if matches!(species, "curdlet" | "squeakurd") {
@@ -505,6 +515,27 @@ mod tests {
         }
     }
     #[test]
+    fn bluestem_family_preserves_three_stem_signal_roots_and_mature_sickle_blades() {
+        for (name, count, verts, blades, crown) in [("bluestip", 23, 9506, 0, 0), ("stembolt", 29, 12602, 2, 0), ("prairion", 33, 14286, 2, 2)] {
+            let selected = BLUESTEM.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), count);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
+            assert_eq!(selected.iter().filter(|p| p.name.contains("three-stem crown leaf")).count(), 3);
+            assert_eq!(selected.iter().filter(|p| p.name == "mature swept outer crown vane").count(), crown);
+            assert_eq!(selected.iter().filter(|p| p.name == "curved fighting grass blade").count(), blades);
+            assert_eq!(selected.iter().filter(|p| p.name == "splayed gripping prairie root").count(), 6);
+            for owner in ["head", "body", "foot_left", "foot_right", "left", "right", "crest", "crest_right"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            if name != "bluestip" {
+                for owner in ["tip_left", "tip_right"] {
+                    assert!(selected.iter().any(|p| p.joint == owner && p.name == "curved fighting grass blade"));
+                }
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -560,6 +591,9 @@ mod tests {
             ("pipboom", 34),
             ("boomruff", 36),
             ("prairondo", 40),
+            ("bluestip", 23),
+            ("stembolt", 29),
+            ("prairion", 33),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],

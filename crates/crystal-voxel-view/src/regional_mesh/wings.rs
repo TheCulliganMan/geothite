@@ -341,144 +341,37 @@ fn bluestem(m: &mut Model, name: &str) {
     let mature = name == "prairion";
     let y = if sprout { 47 } else { 64 };
     let width = if sprout { 20 } else { 15 };
-    m.tilt(
-        BODY,
-        DARK,
-        [0, y / 2 + 4, -3],
-        [width - 3, y / 2, 13],
-        [16, 0, 0],
-    );
-    m.ball(BODY, LIGHT, [0, y / 2 + 3, 6], [width - 6, y / 3, 10]);
-    m.ball(HEAD, DARK, [0, y, 6], [width, 16, 16]);
-    m.ball(HEAD, LIGHT, [0, y - 1, 11], [width - 1, 15, 14]);
+    // Native roots, swept three-stem head signal and articulated sickle
+    // blades are now original closed authored leaf anatomy. Preserve
+    // native eyes, jaw, gaze, gait and exact attachment owner identities.
+    for (_, ear) in EARS {
+        m.hinge(ear, [0, y + 9, 7]);
+    }
+    for (s, arm, tip) in WINGS {
+        if sprout {
+            m.hinge(arm, [s * 8, 25, 2]);
+        } else {
+            m.hinge(arm, [s * 5, 45, 0]);
+            m.hinge(tip, [s * 44, if mature { 69 } else { 44 }, s * 11]);
+        }
+    }
+    super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, y + 1, 6);
     m.pair(lid, WHITE, [width / 2, y + 1, 20], [6, 7, 5]);
     m.eyes(HEAD, [0, y + 1, 25], width / 2, 6);
     let jaw = m.jaw([0, y - 5, 17]);
     m.ball(jaw, DARK, [0, y - 6, 23], [5, 2, 2]);
     m.ball(jaw, LIGHT, [0, y - 8, 21], [7, 3, 4]);
-    let rake = if mature { -32 } else { 0 };
-    let stripe = |t: f32, u: f32| {
-        if u.abs() > 0.80 || u.abs() < 0.16 && t < 0.74 {
-            DARK
+    for s in [-1, 1] {
+        if mature {
+            m.brow([s * 8, y + 6, 22], DARK, [8, 3, 4], s * 25);
         } else {
-            LIGHT
-        }
-    };
-    blade(
-        m,
-        CREST,
-        [[0, y + 8, 8], [rake, y + 45, -7]],
-        [7, 4],
-        [if mature { 14 } else { 4 }, 5, -1],
-        Planform::Sickle,
-        stripe,
-    );
-    for (s, ear) in EARS {
-        m.hinge(ear, [0, y + 9, 7]);
-        m.leaf(
-            HEAD,
-            LIGHT,
-            [s * 6, y - 6, 21],
-            [s * (width + 6), y - 1, 6],
-            5,
-            4,
-        );
-        if !mature {
             m.brow(
                 [s * 9, y + 7, 21],
                 LIGHT,
                 [6, 2, 4],
                 if sprout { -s * 8 } else { s * 15 },
             );
-        }
-        blade(
-            m,
-            ear,
-            [[0, y + 8, 7], [rake + s * 27, y + 35 + 3 * s, -17]],
-            [8, 5],
-            [-s * 5, 5, 4],
-            Planform::Sickle,
-            stripe,
-        );
-        m.leaf(BODY, LIGHT, [s * 9, y - 9, 3], [-s * 5, 17, -16], 5, 5);
-        m.leaf(BODY, DARK, [s * 10, y - 13, -3], [-s * 7, y / 2, 16], 5, 4);
-        if mature {
-            vane(
-                m,
-                ear,
-                [0, y + 3, 2],
-                [s * 39, y + 16, -29],
-                [9, 5],
-                [0, 8, 0],
-                stripe,
-            );
-            m.leaf(HEAD, LIGHT, [s * 3, y + 2, 24], [s * 27, y + 10, 5], 5, 4);
-            m.brow([s * 8, y + 6, 22], DARK, [8, 3, 4], s * 25);
-        }
-    }
-    for (s, arm, tip) in WINGS {
-        let elbow = [s * 29, y - 14, s * 7];
-        if sprout {
-            blade(
-                m,
-                arm,
-                [[s * 8, 25, 2], [s * 42, 50 + 9 * s, 3]],
-                [12, 5],
-                [s * 7, -4, -4],
-                Planform::Paddle,
-                stripe,
-            );
-            continue;
-        }
-        m.taper(arm, DARK, [s * 5, 45, 0], elbow, 7, 5);
-        m.ball(arm, LIGHT, elbow, [7; 3]);
-        let wrist = [s * 44, if mature { 69 } else { 44 }, s * 11];
-        m.taper(arm, DARK, elbow, wrist, 4, 5);
-        let end = [s * 68, if mature { 21 } else { 30 }, s * 13 + 19];
-        m.ball(arm, LIGHT, wrist, [6; 3]);
-        blade(
-            m,
-            tip,
-            [[s * 37, wrist[1], s * 9], end],
-            [12, 6],
-            [s * if mature { 16 } else { 10 }, 11, 3],
-            Planform::Sickle,
-            stripe,
-        );
-        m.leaf(
-            tip,
-            DARK,
-            [s * 39, wrist[1], s * 10],
-            [s * 56, wrist[1] + 8, s * 9],
-            6,
-            5,
-        );
-        for i in 0..=i32::from(mature) {
-            m.leaf(
-                BODY,
-                LIGHT,
-                [s * 4, 32, -4],
-                [s * (17 + 10 * i), 56 - 14 * i, -39],
-                7,
-                5,
-            );
-        }
-    }
-    for (s, foot) in FEET {
-        let x = if sprout { 16 } else { 27 };
-        m.taper(foot, DARK, [s * 6, y / 2, 0], [s * x, 5, -3], 8, 4);
-        m.taper(
-            foot,
-            LIGHT,
-            [s * 10, y / 2 - 2, 5],
-            [s * (x - 2), 5, -6],
-            4,
-            2,
-        );
-        m.taper(foot, DARK, [s * x, 5, -3], [s * (x + 4), 1, -16], 5, 1);
-        for i in -1..=1 {
-            m.taper(foot, LIGHT, [s * x, 5, -3], [s * x + i * 9, 2, 13], 4, 1);
         }
     }
 }
