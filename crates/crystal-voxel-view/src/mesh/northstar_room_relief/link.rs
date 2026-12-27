@@ -131,33 +131,9 @@ fn table(k: &mut Kit<'_>) {
     k.block([0.7, 15.3, 4.5, 5.1, 0.7, 15.3], STEEL);
     k.block([0.9, 15.1, 5.1, 5.6, 0.9, 15.1], CREAM);
 }
-fn console(k: &mut Kit<'_>, p: &[&Plot], mode: &str) {
-    let a = accent(mode);
-    let h = if mode == "link-battle" { 18. } else { 14. };
-    k.block([0.4, 15.6, 0., 1.5, 1.2, 15.2], DARK);
-    k.block([0.6, 15.4, 1.5, 4.5, 1.4, 15.], CASE);
-    k.block([0.5, 15.5, 4.5, 5.35, 1.0, 15.4], STEEL);
-    k.block([0.6, 15.4, 5.35, h - 1., 2., 14.4], CASE);
-    k.block([0.4, 15.6, h - 1., h, 1.7, 14.7], STEEL);
-    wall_picture(k, p, 5.5, h - 1.1, 14.402);
-    for x in [1.0, 14.6] {
-        k.block([x, x + 0.3, 5.35, h - 0.8, 14.42, 14.75], a);
-    }
-    // The painted Trade Exchange has a real paired readout and conduit.
-    // Time Archive has an original circular raised portal face. The battle
-    // scoreboard is upright above its unchanged original fighter platform.
-    if mode == "link-trade" {
-        for x in [2.5, 13.5] {
-            k.block([x - 0.65, x + 0.65, 4.8, 5.6, 14.5, 15.5], a);
-        }
-        k.block([5.0, 11.0, 3.2, 3.8, 14.9, 15.2], SCREEN);
-    } else if mode == "link-time" {
-        k.block([4.8, 11.2, 3.2, 3.8, 14.9, 15.2], a);
-    } else {
-        k.block([1.0, 15.0, 3.4, 4.2, 14.9, 15.2], a);
-    }
+fn console(k: &mut Kit<'_>, _p: &[&Plot], mode: &str) {
+    signature::link_console(k, mode);
 }
-
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
         return;
@@ -202,6 +178,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
             b'b' => sofa(&mut k),
             b'c' => cabinet(&mut k, &pp, 11.),
             b'd' => table(&mut k),
+            b'g' if region == [18, 2, 4, 1] => signature::service(&mut k, true),
             b'g' => cabinet(&mut k, &pp, 8.4),
             b'h' => cabinet(&mut k, &pp, 6.7),
             b'i' => console(&mut k, &pp, &p.style),

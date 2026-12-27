@@ -9,6 +9,8 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 #[path = "northstar_room_relief/arena.rs"]
 mod arena;
+#[path = "northstar_room_relief/clinic.rs"]
+mod clinic;
 #[path = "northstar_room_relief/depot.rs"]
 mod depot;
 #[path = "northstar_room_relief/hatchery.rs"]
@@ -370,7 +372,8 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if home::floor(self, role)
+        if clinic::floor(self, role)
+            || home::floor(self, role)
             || manor::floor(self, role)
             || ice::floor(self, role)
             || link::floor(self, role)
@@ -683,6 +686,7 @@ pub(super) fn append(
     link::append(mesh, grid, plots);
     ice::append(mesh, grid, plots);
     home::append(mesh, grid, plots);
+    clinic::append(mesh, grid, plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
@@ -952,6 +956,8 @@ mod tests {
             "MnIceMaintenance",
             "MnIceTransfer",
             "MnDuluthHillGardenHouse",
+            "MnWinonaPokecenter1F",
+            "MnMinneapolisPokecenter1F",
         ] {
             let p = plans().iter().find(|p| p.map == target).unwrap();
             let w = p.width * 2;

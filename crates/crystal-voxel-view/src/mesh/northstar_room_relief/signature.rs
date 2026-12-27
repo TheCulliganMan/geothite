@@ -11,13 +11,54 @@ enum Asset {
     Clock,
     Cabinet,
     Sofa,
+    Healing,
+    Service,
+    Trade,
+    Battle,
+    Archive,
 }
 fn asset(a: Asset) -> &'static Model {
     static ORGAN: OnceLock<Model> = OnceLock::new();
     static CLOCK: OnceLock<Model> = OnceLock::new();
     static CABINET: OnceLock<Model> = OnceLock::new();
     static SOFA: OnceLock<Model> = OnceLock::new();
+    static HEALING: OnceLock<Model> = OnceLock::new();
+    static SERVICE: OnceLock<Model> = OnceLock::new();
+    static TRADE: OnceLock<Model> = OnceLock::new();
+    static BATTLE: OnceLock<Model> = OnceLock::new();
+    static ARCHIVE: OnceLock<Model> = OnceLock::new();
     match a {
+        Asset::Healing => HEALING.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_healing_station.mesh.json"
+            ))
+            .expect("Northstar healing station")
+        }),
+        Asset::Service => SERVICE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_care_service_counter.mesh.json"
+            ))
+            .expect("Northstar service counter")
+        }),
+        Asset::Trade => TRADE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_trade_exchange.mesh.json"
+            ))
+            .expect("Northstar trade exchange")
+        }),
+        Asset::Battle => BATTLE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_battle_score_gallery.mesh.json"
+            ))
+            .expect("Northstar score gallery")
+        }),
+        Asset::Archive => ARCHIVE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_time_archive_portal.mesh.json"
+            ))
+            .expect("Northstar archive portal")
+        }),
+
         Asset::Organ => ORGAN.get_or_init(|| {
             Model::parse(crate::model_storage::include_model!(
                 "models/northstar_furnishings/gothic_pipe_organ.mesh.json"
@@ -122,12 +163,41 @@ pub(super) fn sofa(k: &mut Kit<'_>) {
     fit(k, Asset::Sofa, [0.15, 15.85, 0.6, 15.4], 12.0);
 }
 
+pub(super) fn heal(k: &mut Kit<'_>) {
+    underlay(k, 2, 2, [6, 3]);
+    fit(k, Asset::Healing, [0.15, 15.85, 0.1, 8.4], 29.0);
+}
+pub(super) fn service(k: &mut Kit<'_>, lobby: bool) {
+    let (w, donor) = if lobby { (4, [15, 5]) } else { (6, [6, 3]) };
+    underlay(k, w, 1, donor);
+    fit(k, Asset::Service, [0.1, 15.9, 0.35, 15.65], 9.5);
+}
+pub(super) fn link_console(k: &mut Kit<'_>, mode: &str) {
+    let (a, h, rows) = match mode {
+        "link-trade" => (Asset::Trade, 20., 4),
+        "link-time" => (Asset::Archive, 24., 4),
+        _ => (Asset::Battle, 23., 2),
+    };
+    underlay(k, 8, rows, [10, 6]);
+    fit(k, a, [0.30, 15.70, 0.6, 15.4], h);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
     fn sculpted_signature_models_parse_and_fit_native_bounds() {
-        for a in [Asset::Organ, Asset::Clock, Asset::Cabinet, Asset::Sofa] {
+        for a in [
+            Asset::Organ,
+            Asset::Clock,
+            Asset::Cabinet,
+            Asset::Sofa,
+            Asset::Healing,
+            Asset::Service,
+            Asset::Trade,
+            Asset::Battle,
+            Asset::Archive,
+        ] {
             let mut surface = crate::mesh::SurfaceMeshData::default();
             asset(a).append_fitted(&mut surface, [3., 11., 4., 14.], 0.06, 12.);
             assert!(surface.indices.len() > 5000);
