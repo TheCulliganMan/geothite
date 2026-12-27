@@ -648,6 +648,100 @@ fn cinematic_legacy_prairie_jo_on_city_continue_and_native_reentry() {
     }
 }
 
+/// Capture the authoritative controller at each actual dialogue page. The
+/// matching save contains the live staged actors, cursor, native text modal,
+/// player tile, and clock. A later GPU renderer must load this same save and
+/// exact pack, never substitute a fresh map-location fixture.
+fn story_proof_read(
+    mut c: VisibleShellController,
+    label: &str,
+    stem: &str,
+    expected: &[&str],
+    watched: &[&str],
+    finish_after: bool,
+) -> anyhow::Result<VisibleShellController> {
+    use anyhow::{Context, ensure};
+    let Some(dir) = std::env::var_os("NORTHSTAR_STORY_PROOF_DIR").map(std::path::PathBuf::from)
+    else {
+        if finish_after {
+            super::winona::cinematic_read(&mut c, label, expected);
+        }
+        return Ok(c);
+    };
+    std::fs::create_dir_all(&dir)?;
+    super::northstar_ice_lair::page(&mut c, label);
+    let mut seen = Vec::<String>::new();
+    for _ in 0..128 {
+        // Wait for *this actual native page* to finish printing without input.
+        c.wait_frames(90)?;
+        let snap = c.snapshot()?;
+        let Some(text) = snap.ui.text.as_ref() else {
+            break;
+        };
+        if text.label != label {
+            break;
+        }
+        let Some(page) = text.asm_text.clone() else {
+            press(&mut c, GameButton::A);
+            continue;
+        };
+        if seen.last() != Some(&page) {
+            let name = format!("{stem}-p{:02}", seen.len() + 1);
+            let save = dir.join(format!("{name}.crystalsave"));
+            let png = dir.join(format!("{name}.png"));
+            let receipt = dir.join(format!("{name}.json"));
+            ensure!(
+                !save.exists() && !png.exists() && !receipt.exists(),
+                "use a fresh proof directory: {name}"
+            );
+            let world = c.shell.shell.session().overworld();
+            let actors = watched.iter().map(|id| {
+                let object = world.objects.iter().find(|o| o.object_identifier.as_deref() == Some(*id))
+                    .with_context(|| format!("missing proof actor {id}"))?;
+                let tile = world.object_runtime_tile_by_id(id)?;
+                Ok(serde_json::json!({"id":id,"visible":world.is_object_visible(object),"tile":[tile.x,tile.y]}))
+            }).collect::<anyhow::Result<Vec<_>>>()?;
+            let details = serde_json::json!({
+                "native_label": label, "native_text": page,
+                "map":snap.overworld.map_name,
+                "player_tile":[snap.overworld.tile.x,snap.overworld.tile.y],
+                "actors":actors, "save":format!("{name}.crystalsave"),"png":format!("{name}.png"),
+            });
+            c.save(&save)?;
+            c = super::minneapolis::capture(c, "NORTHSTAR_STORY_PROOF_DIR", &name)?;
+            ensure!(
+                std::fs::metadata(&png)?.len() > 0,
+                "native framebuffer did not produce {png:?}"
+            );
+            std::fs::write(receipt, serde_json::to_vec_pretty(&details)?)?;
+            eprintln!("NATIVE STORY PROOF {name}: {}", page.replace('\n', " | "));
+            seen.push(page);
+        }
+        // The same production input gate used by the regular cold-read test:
+        // direction cannot bypass the page; only the A-button can advance.
+        let at = snap.overworld.tile;
+        press(&mut c, GameButton::Down);
+        assert_eq!(c.snapshot()?.overworld.tile, at);
+        press(&mut c, GameButton::A);
+    }
+    let actual = seen
+        .join(" ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    ensure!(!seen.is_empty(), "no native pages captured for {label}");
+    for word in expected {
+        ensure!(
+            actual.contains(word),
+            "{label} didn't say {word:?}: {actual}"
+        );
+    }
+    if finish_after {
+        finish(&mut c);
+    }
+    Ok(c)
+}
+
 /// Local post-Prairie fixture: exercise the actual gym return, not a replay of
 /// the campaign, and inspect the dialogue before its receipt is committed.
 #[test]
@@ -679,9 +773,10 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
         crystal_core::world::map::TilePosition::new(11, 13)
     );
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
-    super::winona::cinematic_read(
-        &mut c,
+    c = story_proof_read(
+        c,
         "MnN2SouthConvoyDepartureText",
+        "03-mankato-convoy",
         &[
             "VOSS",
             "freight clerk",
@@ -690,7 +785,13 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
             "Route 3",
             "Rail Dispatch",
         ],
-    );
+        &[
+            "MnN2SouthTorvenStreet",
+            "MnN2SouthConvoyCaptain",
+            "MnN2SouthConvoyCrew",
+        ],
+        true,
+    )?;
     assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
     assert!(!event(&c, NOTE), "the notebook is not made mandatory");
     let c = continued(c, &root, &r, "permit-convoy-gym-return");
@@ -750,11 +851,22 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
     assert_actor(&c, "MN_W_AIDE", 3, 9)?;
     assert_actor(&c, "MN_W_TAMARACK", 5, 8)?;
     assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
-    super::winona::cinematic_read(
-        &mut c,
+    c = story_proof_read(
+        c,
+        "MnN2SouthAideReadingText",
+        "01-winona-reading",
+        &["river gauge", "same drop"],
+        &["MN_W_AIDE", "MN_W_TAMARACK"],
+        false,
+    )?;
+    c = story_proof_read(
+        c,
         "MnN2SouthDebriefText",
+        "02-winona-debrief",
         &["same hour", "VAREL", "MANKATO"],
-    );
+        &["MN_W_AIDE", "MN_W_TAMARACK"],
+        true,
+    )?;
     assert!(event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
     assert_actor(&c, "MN_W_AIDE", 2, 9)?;
     assert_actor(&c, "MN_W_TAMARACK", 5, 2)?;
@@ -783,11 +895,22 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
     super::northstar_ice_lair::page(&mut c, "MnN2SouthJoFetchText");
     assert_actor(&c, "MN_MP_DISPATCHER_PARTNER", 6, 5)?;
     assert!(!event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
-    super::winona::cinematic_read(
-        &mut c,
+    c = story_proof_read(
+        c,
+        "MnN2SouthJoFetchText",
+        "04-minneapolis-papers",
+        &["shipping orders", "same car number"],
+        &["MN_MP_DISPATCHER_PARTNER"],
+        false,
+    )?;
+    c = story_proof_read(
+        c,
         "MnN2SouthJoPromiseText",
+        "05-minneapolis-ellis",
         &["car numbers", "RAIL DISPATCH", "ELLIS", "GYM"],
-    );
+        &["MN_MP_DISPATCHER_PARTNER"],
+        true,
+    )?;
     assert!(event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
     assert_actor(&c, "MN_MP_DISPATCHER_PARTNER", 6, 3)?;
     let c = continued(c, &root, &r, "acted-jo-returns-home");
