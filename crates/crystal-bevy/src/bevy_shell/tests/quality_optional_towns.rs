@@ -194,9 +194,27 @@ fn optional_falls_native_skier_and_weather_service() -> Result<()> {
     let (root, r) = load()?;
     let town = "MnInternationalFalls";
     let mut c = fixture(&root, &r, town, (17, 13));
-    add(&mut c, "FERALIGATR", 75);
+    // Same representative seven-badge regional party as the established
+    // focused windbreak fixture; no badge eight or main-story receipt granted.
+    for mon in ["VOYAGEAR", "CINDORE", "FORTIGARD", "MUDMENDER"] {
+        add(&mut c, mon, 60);
+    }
     add(&mut c, "MITWIST", 44);
+    let state = c.shell.shell.session_mut().state_mut();
+    for (i, name) in crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..8]
+        .iter()
+        .enumerate()
+    {
+        state.badges.johto[i] = i < 7;
+        state.flags.set_engine_flag(name, i < 7)?;
+    }
+    assert!(state.bag.add_item(&r.data().items["HYPER_POTION"], 10)?);
+    state.repel_steps_remaining = 250;
+    state.active_repel_item = Some("MAX_REPEL".into());
+    mark_runtime_snapshot_dirty(&mut c.shell);
+
     talk(&mut c, Up);
+    super::northstar_ice_lair::choice(&mut c, true);
     assert!(super::rochester_earned::try_battle(
         &mut c,
         &r,
@@ -298,7 +316,36 @@ fn optional_mille_lacs_real_island_visit_and_return() -> Result<()> {
         !event(&c, reward) && !event(&c, visit),
         "party alone must not earn fieldwork"
     );
-    walk(&mut c, &r, (16, 30));
+    // The birder's pen is bounded by two grass patches. Use the actual
+    // walkable grass corridor instead of the interior-only floor pathfinder.
+    let route = [
+        (16, 17),
+        (15, 17),
+        (14, 17),
+        (13, 17),
+        (13, 18),
+        (13, 19),
+        (13, 20),
+        (14, 20),
+        (15, 20),
+        (16, 20),
+        (16, 21),
+        (16, 22),
+        (16, 23),
+        (16, 24),
+        (16, 25),
+        (16, 26),
+        (16, 27),
+        (16, 28),
+        (16, 29),
+        (16, 30),
+    ];
+    let origin = (17, 17);
+    let mut prior = origin;
+    for point in route {
+        shore_step(&mut c, map, prior, point);
+        prior = point;
+    }
     let frozen = c.shell.shell.session().overworld().map.seasonal_water == Phase::Frozen;
     if !frozen {
         super::minneapolis_falls::mount(&mut c, Right, map, (17, 30));
@@ -333,7 +380,23 @@ fn optional_mille_lacs_real_island_visit_and_return() -> Result<()> {
     }
     assert_eq!(c.snapshot()?.overworld.mode, MovementMode::Normal);
     assert!(c.snapshot()?.overworld.tile.x <= 16);
-    walk(&mut c, &r, (17, 17));
+    // Reach the same shoreline tile, then walk the reciprocal grass corridor.
+    let x = c.snapshot()?.overworld.tile.x;
+    for _ in x..16 {
+        press(&mut c, Right);
+        finish(&mut c);
+    }
+    let mut prior = (16, 30);
+    for point in route
+        .iter()
+        .rev()
+        .skip(1)
+        .copied()
+        .chain(std::iter::once(origin))
+    {
+        shore_step(&mut c, map, prior, point);
+        prior = point;
+    }
     talk(&mut c, Up);
     finish(&mut c);
     assert!(event(&c, reward));
@@ -341,4 +404,15 @@ fn optional_mille_lacs_real_island_visit_and_return() -> Result<()> {
     let loaded = continue_save(root, r, &mut c);
     assert!(event(&loaded, visit) && event(&loaded, reward));
     Ok(())
+}
+
+fn shore_step(c: &mut VisibleShellController, map: &str, from: (i16, i16), to: (i16, i16)) {
+    let btn = match (to.0 - from.0, to.1 - from.1) {
+        (1, 0) => Right,
+        (-1, 0) => Left,
+        (0, 1) => Down,
+        (0, -1) => Up,
+        _ => panic!("nonadjacent shore walk"),
+    };
+    super::minneapolis_falls::step(c, btn, map, to, "real grass corridor");
 }
