@@ -128,7 +128,7 @@ fn northstar_native_2d_3d_actor_identity_and_state_parity() {
         ("MnR01C00R00", (40, 26)),
         ("MnR09C00R00", (7, 38)),
         ("MnGrandRapidsLoggingMuseum", (6, 5)),
-        ("MnStateFairgrounds", (59, 11)),
+        ("MnStateFairgrounds", (8, 26)), // Verified native Fair Wheel walkway, not blocked vendor footprint.
     ] {
         let mut classic_app =
             parity_app(interior_life::fixture_at_tile(&root, &runtime, map, tile).shell);
