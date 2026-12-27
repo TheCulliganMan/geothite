@@ -432,7 +432,7 @@ pub(super) fn play_chapter(
     let record_tile = (record.x as i16, record.y as i16);
     walk_to(&mut c, &r, (record_tile.0, record_tile.1 + 1));
     let team = c.shell.shell.session().state().storage.party.clone();
-    interact(&mut c, &r, record_tile);
+    interact(&mut c, &r, (record.x, record.y));
     for _ in 0..128 {
         if c.shell.credits_screen.is_some() {
             break;
