@@ -465,6 +465,40 @@ fn lake_shelf(map: vec2<f32>, path: f32, refracted: vec3<f32>, swell: f32,
     return vec4<f32>(body, focus);
 }
 
+// Continuous native weather marker: sign is reduced-motion policy,
+// magnitude contains actual rain intensity and native forecast bits.
+fn water_weather_bits() -> u32 {
+    return u32(floor(max(0.0,abs(terrain.water_motion.w)-1.0)/2.0));
+}
+fn water_cloud_cover() -> f32 {
+    return clamp(abs(terrain.water_motion.w)-1.0-f32(water_weather_bits())*2.0,0.0,1.0);
+}
+fn water_aurora_active() -> bool {return (water_weather_bits()&1u)!=0u;}
+fn water_raining() -> bool {return (water_weather_bits()&2u)!=0u;}
+
+// Sparse expanding rain circles: one deterministic seed per world-space
+// cell, staggered phase, limited radius and pixel-footprint attenuation.
+// They affect the optical normal, not collision or the retained water plane.
+fn rain_ripple(map:vec2<f32>,phase:f32,pixel:f32) -> vec3<f32> {
+    if !water_raining() {return vec3<f32>(0.0);}
+    let p=map*0.76;
+    let cell=floor(p);
+    let seed=town_grain(cell+vec2<f32>(7.4,12.3));
+    let drift=vec2<f32>(town_grain(cell+vec2<f32>(17.6,2.1)),town_grain(cell+vec2<f32>(-9.4,24.6)));
+    let center=vec2<f32>(0.37)+drift*0.26;
+    let v=fract(p)-center;
+    let radius=length(v);
+    let age=fract(phase*0.15915494+seed);
+    let reach=0.06+age*0.26;
+    let envelope=sin(age*3.14159265);
+    let filter=1.0-smoothstep(0.06,0.28,pixel);
+    let intensity=water_cloud_cover()*envelope*filter;
+    let ring=exp(-abs(radius-reach)*28.0);
+    let slope=sin((radius-reach)*38.0)*ring;
+    let direction=v/max(radius,0.001);
+    return vec3<f32>(direction*slope*intensity,ring*intensity);
+}
+
 fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase: f32, pixel: f32, blend: f32,
     deep: vec3<f32>, shallow: vec3<f32>, crest: vec3<f32>,
     style: vec4<f32>, view: vec3<f32>) -> WaterOptics {
@@ -515,7 +549,10 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     let strength = style.y * mix(0.35, 1.4, smoothstep(0.0, 1.2, distance));
     let field = retained_water_optics(map,blend,depth_distance,pixel);
     let bank_damping = smoothstep(0.04,0.6,distance);
-    let combined_slope = slope*strength + field.xy*bank_damping;
+    let weather=water_cloud_cover();
+    let rain=rain_ripple(map,phase,pixel);
+    let combined_slope = slope*strength*(1.0+weather*0.28)
+        + field.xy*bank_damping + rain.xy*bank_damping*0.115;
     let normal = normalize(vec3<f32>(-combined_slope.x, 1.0, -combined_slope.y));
     let facing = clamp(dot(normal, view), 0.0, 1.0);
     let fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
@@ -525,6 +562,7 @@ fn rippled_pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, phase
     let shallows = exp(-optical_path * 0.72);
     var color = mix(deep, shallow, shallows * 0.85);
     color *= 0.94 + swell * 0.14;
+    color = mix(color,crest,rain.z*bank_damping*0.19);
     // Short broken silver crests leave broad quiet areas between wavelets.
     // Periodic drift stays continuous when the retained motion wraps at TAU.
     let breakup = town_grain(p * 0.72 + vec2<f32>(sin(phase), cos(phase)) * 0.22);
@@ -1428,13 +1466,14 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 // larger frost clouds are not an all-over flat white coating.
                 let bend = mineral_field(vec3<f32>(rock.x * 0.009, 5.2, rock.z * 0.009));
                 let warp = mineral_field(vec3<f32>(rock.x * 0.014, 19.1, rock.z * 0.012));
-                let q1 = abs(sin(rock.x * 0.018 + rock.z * 0.024 + bend * 2.4));
-                let q2 = abs(sin(rock.x * 0.027 - rock.z * 0.015 + warp * 2.1));
-                let pix = min(0.10,max(length(rock_dx.xz),length(rock_dy.xz))*0.025);
+                let fractured=abs(sin(rock.x*0.043-rock.z*0.041+warp*6.0))*0.24;
+                let q1 = abs(sin(rock.x * (0.015+0.006*warp) + rock.z * 0.023 + bend * 2.4 + fractured));
+                let q2 = abs(sin(rock.x * 0.026 - rock.z * (0.012+0.007*bend) + warp * 2.1 - fractured));
+                let pix = min(0.05,max(length(rock_dx.xz),length(rock_dy.xz))*0.014);
                 let gate = smoothstep(0.24,0.48,mineral_field(vec3<f32>(rock.x*0.013,15.0,rock.z*0.013)));
                 let split = min(q1,select(1.0,q2,gate>0.5));
-                let edge = 1.0-smoothstep(0.075,0.15+pix,split);
-                let core = 1.0-smoothstep(0.024,0.072+pix,split);
+                let edge = 1.0-smoothstep(0.047,0.096+pix,split);
+                let core = 1.0-smoothstep(0.014,0.043+pix,split);
                 pigment = mix(pigment,vec3<f32>(0.095,0.23,0.31),edge*0.52);
                 pigment = mix(pigment,vec3<f32>(0.56,0.79,0.85),core*0.86);
 
@@ -1856,8 +1895,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             // the short wave groups. Keep cloud volume at a wider sky scale.
             // Scene light supplies exposure/tint; Bevy's environment
             // map below supplies the current sky's specular radiance as well.
-            let cloud_field = mineral_field(reflected * vec3<f32>(1.4, 2.2, 1.4));
-            let cloud = smoothstep(0.25, 0.85, cloud_field);
+            let weather=water_cloud_cover();
+            let cloud_field = mineral_field(reflected * vec3<f32>(1.7, 2.2, 1.7))*0.72
+                +mineral_field(reflected*vec3<f32>(3.4,3.0,3.4)+vec3<f32>(7.4,15.1,2.6))*0.28;
+            let cloud = smoothstep(0.37, 0.76, cloud_field+weather*0.25);
             sky = mix(vec3<f32>(0.42, 0.64, 0.78), vec3<f32>(0.16, 0.38, 0.68), sky_height);
             sky = mix(sky, vec3<f32>(0.80, 0.88, 0.94), cloud * 0.22);
             sky_response = 0.08 + water_reflection.x * 1.1 + water_reflection.y * 0.20;
@@ -1870,7 +1911,13 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 sky_response = 0.13 + water_reflection.x * 0.86 + horizon * 0.23
                     + water_reflection.y * 0.15;
             }
-            if abs(terrain.water_motion.w) >= 3.0 && sun_gain < 0.68 {
+            // Storm cloud decks give a broad gray reflection; moonlit water
+            // reflects a low-energy actual sky instead of the daytime blue.
+            let night_sky=1.0-smoothstep(0.40,0.75,sun_gain);
+            let overcast_sky=mix(vec3<f32>(0.39,0.46,0.51),vec3<f32>(0.62,0.68,0.71),1.0-sky_height);
+            sky=mix(sky,overcast_sky,weather*0.82);
+            sky=mix(sky,mix(vec3<f32>(0.040,0.073,0.135),vec3<f32>(0.085,0.14,0.20),cloud),night_sky*0.78);
+            if water_aurora_active() && sun_gain < 0.68 {
                 // Reflect the sky arc, softened by the wind. The rippled normal
                 // already accounts for wave motion and the viewer's position.
                 let phase = mesh_view_bindings::globals.time * 0.251327412

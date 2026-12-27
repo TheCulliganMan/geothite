@@ -192,7 +192,9 @@ fn sky_marker(frame:&VisualWorldFrame, weather:Option<&VisualOutdoorWeather>)->f
 /// Only the rare native aurora forecast enables its reflected light.
 pub(super) fn water_marker(frame:&VisualWorldFrame,weather:Option<&VisualOutdoorWeather>,reduced:bool)->f32 {
     if !crate::minnesota::outdoors(&frame.map_id){return 0.;}
-    let magnitude=1.+cloud_cover(frame,weather)+if front(frame,weather)==Some(VisualSkyFront::Aurora){2.}else{0.};
+    let aurora=front(frame,weather)==Some(VisualSkyFront::Aurora);
+    let wet=weather.and_then(|w|w.intensity).is_some_and(|v|v.x>0.05);
+    let magnitude=1.+cloud_cover(frame,weather)+if aurora{2.}else{0.}+if wet{4.}else{0.};
     if reduced {-magnitude}else{magnitude}
 }
 

@@ -57,6 +57,7 @@ pub(super) fn pier_depth(
 #[derive(Clone, Copy)]
 pub(crate) enum Basin {
     Superior,
+    Pond,
     Shield,
     Marsh,
     River,
@@ -73,6 +74,7 @@ impl Basin {
         }
         Some(match minnesota::chunk(map).unwrap_or(map) {
             "MnBoundarySafari" | "MnBoundaryWaters" | "MnR19" => Self::Shield,
+            "MnR04" => Self::Pond,
             "MnWinona" | "MnMinneapolis" | "MnStPaul" | "MnStCloud" => Self::River,
             _ => match Habitat::at(map, [0.; 2]) {
                 Habitat::Superior => Self::Superior,
@@ -88,6 +90,9 @@ impl Basin {
     pub(crate) fn style(self) -> Vec4 {
         match self {
             Self::Superior => Vec4::new(0.72, 0.24, 0.54, 0.56),
+            // Formal stone-bottomed rose garden pools are sheltered from the
+            // open lake swell. Ripples are shorter, wash is almost absent.
+            Self::Pond => Vec4::new(1.38, 0.081, 0.035, 0.36),
             Self::Shield => Vec4::new(0.93, 0.16, 0.25, 0.42),
             Self::Marsh => Vec4::new(1.18, 0.085, 0.06, 0.28),
             Self::River => Vec4::new(0.97, 0.17, 0.31, 0.36),
@@ -102,6 +107,7 @@ impl Basin {
         // some of that channel back into green, more so over silt and peat.
         let scatter = match self {
             Self::Superior => Vec3::new(0.011, 0.10, 0.39),
+            Self::Pond => Vec3::new(0.018, 0.14, 0.24),
             Self::Shield => Vec3::new(0.008, 0.14, 0.29),
             Self::Marsh => Vec3::new(0.034, 0.145, 0.14),
             Self::River => Vec3::new(0.013, 0.17, 0.235),
@@ -109,6 +115,20 @@ impl Basin {
         };
         let water = scatter * deep.z + Vec3::new(0.19 * deep.x, 0.30 * deep.y, 0.09 * deep.y);
         let silver = foam * Vec3::new(0.74, 0.91, 0.98) + deep * 0.02;
-        [water.extend(4.), silver.extend(4.)]
+        let role = if matches!(self, Self::Pond) { 3. } else { 4. };
+        [water.extend(role), silver.extend(role)]
+    }
+}
+
+#[cfg(test)]
+mod pool_tests {
+    use super::*;
+    #[test]
+    fn formal_pool_uses_sheltered_waves_and_not_open_lake_shelf_material() {
+        let b = Basin::for_map("MnR04C00R00").unwrap();
+        let p = b.style();
+        assert!(p.y < Basin::Lake.style().y * 0.5 && p.z < 0.05);
+        assert_eq!(b.palette(Vec3::ONE, Vec3::ONE)[0].w, 3.);
+        assert_eq!(Basin::Superior.palette(Vec3::ONE, Vec3::ONE)[0].w, 4.);
     }
 }
