@@ -648,6 +648,7 @@ pub use wild_challenge::{
 };
 mod gym_specialties;
 mod battle_quality;
+mod local_trainer_ecology;
 mod operations_guard;
 mod journey_teams;
 mod journey_lessons;

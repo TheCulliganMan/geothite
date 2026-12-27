@@ -1,0 +1,22 @@
+{
+  "trainers": 292,
+  "members": 617,
+  "exact_before": 260,
+  "local_before": 397,
+  "swaps": 204,
+  "direct_swaps": 160,
+  "same_swaps": 20,
+  "adj_swaps": 24,
+  "exact_after": 420,
+  "local_after": 601,
+  "changed_trainers": 164,
+  "before_zero": 47,
+  "after_zero": 0,
+  "classification": {
+    "exact_map_first_visit_exact_species": 103,
+    "exact_map_first_visit_raised_evolution": 35,
+    "exact_map_conditional_exact_species": 15,
+    "exact_map_conditional_raised_evolution": 7,
+    "same_area_or_adjacent": 44
+  }
+}

@@ -1,0 +1,6673 @@
+[
+ {
+  "trainer": "MN_CAVE_DRIFTLESS_ROOKIE",
+  "map": "MnR01Cave1F",
+  "class_": "YOUNGSTER",
+  "slot": 0,
+  "old": "CARTICK",
+  "new": "HUSHISS",
+  "level": 4,
+  "source": "MnR01Cave1F",
+  "caught": "HUSHISS",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -37,
+  "oldTypes": [
+   "POISON",
+   "STEEL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "POISON"
+  ],
+  "high": 4,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   2,
+   3
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_CAVE_DRIFTLESS_ROOKIE",
+  "map": "MnR01Cave1F",
+  "class_": "YOUNGSTER",
+  "slot": 1,
+  "old": "POUCHID",
+  "new": "TESSLARV",
+  "level": 4,
+  "source": "MnR01Cave1F",
+  "caught": "TESSLARV",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -8,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "BUG",
+   "ROCK"
+  ],
+  "high": 4,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   2
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_COHESION_DETROIT_KEEPER",
+  "map": "MnDetroitLakesApproach",
+  "class_": "PARK RANGER",
+  "slot": 0,
+  "old": "BOOMRUFF",
+  "new": "FLOSSAIL",
+  "level": 31,
+  "source": "MnDetroitLakesApproach",
+  "caught": "FLOSSAIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "high": 31,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   32
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_COHESION_DETROIT_KEEPER",
+  "map": "MnDetroitLakesApproach",
+  "class_": "PARK RANGER",
+  "slot": 1,
+  "old": "BANKWING",
+  "new": "LASSERP",
+  "level": 30,
+  "source": "MnDetroitLakesApproach",
+  "caught": "KNOTLET",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -30,
+  "oldTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "high": 30,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   33
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_COHESION_MARAIS_KEEPER",
+  "map": "MnMaraisCedarApproach",
+  "class_": "WILDLIFE RANGER",
+  "slot": 0,
+  "old": "BOOMRUFF",
+  "new": "PITCHWICK",
+  "level": 44,
+  "source": "MnMaraisCedarApproach",
+  "caught": "PITCHWICK",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 31,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FIRE",
+   "GRASS"
+  ],
+  "high": 44,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   39,
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T01",
+  "map": "MnDuluth",
+  "class_": "SAILOR",
+  "slot": 0,
+  "old": "LASSERP",
+  "new": "RONDIVE",
+  "level": 41,
+  "source": "MnDuluth",
+  "caught": "RONDIVE",
+  "method": "fishing",
+  "access": "GOOD_ROD",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 41,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "optional Good Rod quest required"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T01",
+  "map": "MnDuluth",
+  "class_": "SAILOR",
+  "slot": 1,
+  "old": "PADDARRAY",
+  "new": "BARBELISK",
+  "level": 42,
+  "source": "MnDuluth",
+  "caught": "BARBELISK",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "ELECTRIC",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "WATER"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T02",
+  "map": "MnDuluthQuarryPractice",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "PLOWZER",
+  "new": "TRAPNACK",
+  "level": 42,
+  "source": "MnDuluth",
+  "caught": "CLINKLAW",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 1,
+  "bstDelta": -15,
+  "oldTypes": [
+   "ICE",
+   "STEEL"
+  ],
+  "newTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T02",
+  "map": "MnDuluthQuarryPractice",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "BANDRAKE",
+  "level": 42,
+  "source": "MnR11C00R03",
+  "caught": "BANDRAKE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 46,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "ROCK"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41,
+   44
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T03",
+  "map": "MnDuluthTrainingAnnex",
+  "class_": "SUPER NERD",
+  "slot": 0,
+  "old": "MESABLAST",
+  "new": "DOUBLEHEX",
+  "level": 42,
+  "source": "MnDuluthManorHall",
+  "caught": "DOUBLEHEX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -30,
+  "oldTypes": [
+   "FIRE",
+   "STEEL"
+  ],
+  "newTypes": [
+   "GHOST",
+   "STEEL"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   33
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T05",
+  "map": "MnDuluthMaritimeCoop3F",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "STACKAJACK",
+  "new": "MOTHOSAIC",
+  "level": 42,
+  "source": "MnR11C00R03",
+  "caught": "MOTHOSAIC",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 35,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   43
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T07",
+  "map": "MnDuluth",
+  "class_": "HIKER",
+  "slot": 0,
+  "old": "FURROWBANK",
+  "new": "CROOKVEIL",
+  "level": 41,
+  "source": "MnR11C00R03",
+  "caught": "CROOKVEIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 50,
+  "oldTypes": [
+   "DARK",
+   "GROUND"
+  ],
+  "newTypes": [
+   "DARK"
+  ],
+  "high": 41,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T07",
+  "map": "MnDuluth",
+  "class_": "HIKER",
+  "slot": 1,
+  "old": "PLOWZER",
+  "new": "TRAPNACK",
+  "level": 42,
+  "source": "MnDuluth",
+  "caught": "CLINKLAW",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "ICE",
+   "STEEL"
+  ],
+  "newTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_DULUTH_X_T08",
+  "map": "MnDuluth",
+  "class_": "BEAUTY",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "PITCHWICK",
+  "level": 42,
+  "source": "MnR10C01R00",
+  "caught": "PITCHWICK",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 31,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FIRE",
+   "GRASS"
+  ],
+  "high": 42,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   38
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_01",
+  "map": "MnMinneapolis",
+  "class_": "CAMPER",
+  "slot": 1,
+  "old": "BIRCHIT",
+  "new": "SCUTLET",
+  "level": 18,
+  "source": "MnMinneapolis",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "WATER"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 18,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_03",
+  "map": "MnMinneapolis",
+  "class_": "CAMPER",
+  "slot": 0,
+  "old": "ZAPSAP",
+  "new": "RIFFBIT",
+  "level": 18,
+  "source": "MnMinneapolis",
+  "caught": "RIFFBIT",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 17,
+  "oldTypes": [
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "ELECTRIC"
+  ],
+  "high": 18,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   21,
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_04",
+  "map": "MnMinneapolis",
+  "class_": "PICNICKER",
+  "slot": 0,
+  "old": "BIRCHIT",
+  "new": "SCUTLET",
+  "level": 19,
+  "source": "MnMinneapolis",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "WATER"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 19,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_05",
+  "map": "MnMinneapolis",
+  "class_": "CAMPER",
+  "slot": 1,
+  "old": "CASTOROCK",
+  "new": "HUSHISS",
+  "level": 18,
+  "source": "MnR03C00R00",
+  "caught": "HUSHISS",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -6,
+  "oldTypes": [
+   "NORMAL",
+   "ROCK"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "POISON"
+  ],
+  "high": 18,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   13
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_08",
+  "map": "MnMinneapolis",
+  "class_": "PICNICKER",
+  "slot": 0,
+  "old": "CASTOROCK",
+  "new": "HUSHISS",
+  "level": 19,
+  "source": "MnR03C00R00",
+  "caught": "HUSHISS",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -6,
+  "oldTypes": [
+   "NORMAL",
+   "ROCK"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "POISON"
+  ],
+  "high": 19,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   13
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_08",
+  "map": "MnMinneapolis",
+  "class_": "PICNICKER",
+  "slot": 1,
+  "old": "ZAPSAP",
+  "new": "RIFFBIT",
+  "level": 21,
+  "source": "MnMinneapolis",
+  "caught": "RIFFBIT",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 17,
+  "oldTypes": [
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "ELECTRIC"
+  ],
+  "high": 21,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   21,
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_11",
+  "map": "MnMinneapolis",
+  "class_": "CAMPER",
+  "slot": 1,
+  "old": "CADENSET",
+  "new": "CROSSPOUT",
+  "level": 22,
+  "source": "MnR03C00R00",
+  "caught": "HISSIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -5,
+  "oldTypes": [
+   "ELECTRIC",
+   "FIGHTING"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 22,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   15
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_12",
+  "map": "MnMinneapolis",
+  "class_": "PICNICKER",
+  "slot": 0,
+  "old": "BERRYBOO",
+  "new": "RICELING",
+  "level": 19,
+  "source": "MnR03C00R00",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 16,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 19,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   17
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_13",
+  "map": "MnMinneapolis",
+  "class_": "CAMPER",
+  "slot": 1,
+  "old": "BRISTUB",
+  "new": "CROOKIT",
+  "level": 18,
+  "source": "MnR05C00R02",
+  "caught": "CROOKIT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 20,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL"
+  ],
+  "high": 18,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   21
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_MPLS_CYCLE_16",
+  "map": "MnMinneapolis",
+  "class_": "PICNICKER",
+  "slot": 1,
+  "old": "VANECHICK",
+  "new": "BURROWBILL",
+  "level": 22,
+  "source": "MnR03C00R00",
+  "caught": "BURROWBILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 15,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 22,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   16,
+   17
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_R10_SPRING",
+  "map": "MnR10Cave1F",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "CHORIP",
+  "new": "KEYPOUT",
+  "level": 40,
+  "source": "MnR10Cave1F",
+  "caught": "KEYPOUT",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 3,
+  "oldTypes": [
+   "PSYCHIC",
+   "WATER"
+  ],
+  "newTypes": [
+   "GHOST",
+   "WATER"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   38,
+   40
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_EXTRA_R10_SPRING",
+  "map": "MnR10Cave1F",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "VOYAGEAR",
+  "new": "TORROUT",
+  "level": 41,
+  "source": "MnR10Cave1F",
+  "caught": "RILLBOW",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "high": 41,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_EXTRA_R20_WAYFINDER",
+  "map": "MnR20Cave1F",
+  "class_": "BACKCOUNTRY GUIDE",
+  "slot": 0,
+  "old": "FLAPIP",
+  "new": "DRIFTPEG",
+  "level": 43,
+  "source": "MnR20Cave1F",
+  "caught": "DRIFTPEG",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 29,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "ICE"
+  ],
+  "high": 43,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   42,
+   44
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_EXTRA_R20_WAYFINDER",
+  "map": "MnR20Cave1F",
+  "class_": "BACKCOUNTRY GUIDE",
+  "slot": 1,
+  "old": "LUTEBRISK",
+  "new": "SKEETEREX",
+  "level": 44,
+  "source": "MnR20C00R00",
+  "caught": "SKEETEREX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 0,
+  "oldTypes": [
+   "ICE"
+  ],
+  "newTypes": [
+   "BUG",
+   "DARK"
+  ],
+  "high": 44,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   44
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_PARK_RANGER_ROSA",
+  "map": "MnR12C00R01",
+  "class_": "PARK RANGER",
+  "slot": 0,
+  "old": "BURROOT",
+  "new": "ZIZALITH",
+  "level": 38,
+  "source": "MnR12C00R01",
+  "caught": "ZIZALITH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "GRASS",
+   "GROUND"
+  ],
+  "newTypes": [
+   "GRASS",
+   "WATER"
+  ],
+  "high": 38,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   44
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R01_T04",
+  "map": "MnR01C00R00",
+  "class_": "BUG CATCHER",
+  "slot": 0,
+  "old": "CLICKIT",
+  "new": "DEWDANT",
+  "level": 4,
+  "source": "MnR01C00R00",
+  "caught": "DEWDANT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "BUG"
+  ],
+  "newTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "high": 4,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   2,
+   6
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R02_T01",
+  "map": "MnR02C00R00",
+  "class_": "LASS",
+  "slot": 1,
+  "old": "PINIT",
+  "new": "CRISPIP",
+  "level": 6,
+  "source": "MnR02C00R00",
+  "caught": "CRISPIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 9,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   8,
+   9
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R03_T02",
+  "map": "MnR03C00R00",
+  "class_": "LASS",
+  "slot": 0,
+  "old": "PODLET",
+  "new": "HUSHISS",
+  "level": 10,
+  "source": "MnR03C00R00",
+  "caught": "HUSHISS",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 29,
+  "oldTypes": [
+   "POISON"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "POISON"
+  ],
+  "high": 12,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   13
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R03_T03",
+  "map": "MnR03C00R00",
+  "class_": "ORCHARD KEEPER",
+  "slot": 1,
+  "old": "ZAPSAP",
+  "new": "RICELING",
+  "level": 10,
+  "source": "MnR03C00R00",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -7,
+  "oldTypes": [
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 12,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   17
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R03_T05",
+  "map": "MnR03C00R00",
+  "class_": "ROCK HOUND",
+  "slot": 0,
+  "old": "AGATOT",
+  "new": "SNUGSLUG",
+  "level": 12,
+  "source": "MnR03C00R00",
+  "caught": "SNUGSLUG",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "ROCK"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "ROCK"
+  ],
+  "high": 12,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   17
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R04_T02",
+  "map": "MnR04C00R00",
+  "class_": "SCHOOLBOY",
+  "slot": 1,
+  "old": "TOTLIT",
+  "new": "NIBBIN",
+  "level": 19,
+  "source": "MnR04C00R00",
+  "caught": "NIBBIN",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL"
+  ],
+  "high": 19,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   19,
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R04_T03",
+  "map": "MnR04C00R00",
+  "class_": "LASS",
+  "slot": 0,
+  "old": "PINIT",
+  "new": "BURRBUD",
+  "level": 16,
+  "source": "MnR04C00R00",
+  "caught": "BURRBUD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 16,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   17,
+   19,
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R04_T04",
+  "map": "MnR04C00R00",
+  "class_": "BOTANIST",
+  "slot": 0,
+  "old": "POUCHID",
+  "new": "VELVAWN",
+  "level": 15,
+  "source": "MnR04C00R00",
+  "caught": "VELVAWN",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -8,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 15,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   18,
+   19
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R04_T04",
+  "map": "MnR04C00R00",
+  "class_": "BOTANIST",
+  "slot": 1,
+  "old": "SODCALF",
+  "new": "MIDGEBIT",
+  "level": 16,
+  "source": "MnR04C00R00",
+  "caught": "MIDGEBIT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 7,
+  "oldTypes": [
+   "GROUND"
+  ],
+  "newTypes": [
+   "BUG"
+  ],
+  "high": 16,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   17
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R04_T06",
+  "map": "MnR04C00R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 0,
+  "old": "VANECHICK",
+  "new": "DEWDANT",
+  "level": 17,
+  "source": "MnR04C00R00",
+  "caught": "DEWDANT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "high": 17,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   19
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R05_T01",
+  "map": "MnR05C00R01",
+  "class_": "ROCK HOUND",
+  "slot": 1,
+  "old": "SODCALF",
+  "new": "BURROWBILL",
+  "level": 22,
+  "source": "MnR05C00R01",
+  "caught": "BURROWBILL",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 0,
+  "bstDelta": -18,
+  "oldTypes": [
+   "GROUND"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 22,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "exact local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R05_T02",
+  "map": "MnR05C00R01",
+  "class_": "BIRD KEEPER",
+  "slot": 0,
+  "old": "BOOMRUFF",
+  "new": "FLOSSAIL",
+  "level": 21,
+  "source": "MnR05C00R01",
+  "caught": "FLOSSAIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "high": 21,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   21,
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R05_T04",
+  "map": "MnR05C00R00",
+  "class_": "FIREBREATHER",
+  "slot": 0,
+  "old": "KINDLIT",
+  "new": "HISSIP",
+  "level": 21,
+  "source": "MnR05C00R01",
+  "caught": "HISSIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": -34,
+  "oldTypes": [
+   "FIRE"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 21,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R05_T06",
+  "map": "MnR05C00R02",
+  "class_": "HIKER",
+  "slot": 2,
+  "old": "BRACLAW",
+  "new": "MANTLSNAIL",
+  "level": 21,
+  "source": "MnR05C00R02",
+  "caught": "SNUGSLUG",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "FIGHTING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "ROCK"
+  ],
+  "high": 21,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   23,
+   25
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R05_T08",
+  "map": "MnR05C00R01",
+  "class_": "CANOE GUIDE",
+  "slot": 0,
+  "old": "DARTDUCK",
+  "new": "HOLLOWL",
+  "level": 21,
+  "source": "MnR05C00R01",
+  "caught": "OWLETCH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 15,
+  "oldTypes": [
+   "FIGHTING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GHOST"
+  ],
+  "high": 21,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   23
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R05_T08",
+  "map": "MnR05C00R01",
+  "class_": "CANOE GUIDE",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "FLOSSAIL",
+  "level": 22,
+  "source": "MnR05C00R01",
+  "caught": "FLOSSAIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "high": 22,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   21,
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R06_T04",
+  "map": "MnR06C00R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 0,
+  "old": "BURROWBILL",
+  "new": "TRAILPUP",
+  "level": 24,
+  "source": "MnR06C00R00",
+  "caught": "TRAILPUP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "GROUND"
+  ],
+  "high": 24,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   29
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R06_T04",
+  "map": "MnR06C00R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "CROOKIT",
+  "level": 24,
+  "source": "MnR06C00R00",
+  "caught": "CROOKIT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -45,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL"
+  ],
+  "high": 24,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   26
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R06_T06",
+  "map": "MnR06C00R01",
+  "class_": "BEEKEEPER",
+  "slot": 1,
+  "old": "CLICKIT",
+  "new": "DEWDANT",
+  "level": 24,
+  "source": "MnR06C00R01",
+  "caught": "DEWDANT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "BUG"
+  ],
+  "newTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "high": 24,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   26
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R06_T07",
+  "map": "MnR06C00R00",
+  "class_": "CANOE GUIDE",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "SCUTLET",
+  "level": 25,
+  "source": "MnR06C00R00",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -32,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 25,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R06_T08",
+  "map": "MnR06C00R01",
+  "class_": "TRAIL RANGER",
+  "slot": 0,
+  "old": "BRACLAW",
+  "new": "PATHFANG",
+  "level": 25,
+  "source": "MnR06C00R01",
+  "caught": "TRAILPUP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 35,
+  "oldTypes": [
+   "FIGHTING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "GROUND"
+  ],
+  "high": 25,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   28
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R06_T09",
+  "map": "MnR06C00R00",
+  "class_": "BUG CATCHER",
+  "slot": 1,
+  "old": "HATCHRUSH",
+  "new": "RONDIVE",
+  "level": 25,
+  "source": "MnBrainerd",
+  "caught": "RONDIVE",
+  "method": "fishing",
+  "access": "GOOD_ROD",
+  "tier": 2,
+  "bstDelta": -5,
+  "oldTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 25,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "optional Good Rod quest required"
+ },
+ {
+  "trainer": "MN_R07_T06",
+  "map": "MnR07C00R00",
+  "class_": "STORM SCOUT",
+  "slot": 1,
+  "old": "WINDHOPPER",
+  "new": "HATCHRUSH",
+  "level": 28,
+  "source": "MnR07C00R00",
+  "caught": "HATCHRUSH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "BUG",
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 28,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   33
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R07_T07",
+  "map": "MnR07C00R00",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "CASTOROCK",
+  "new": "HISSIP",
+  "level": 29,
+  "source": "MnR07C00R00",
+  "caught": "HISSIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 4,
+  "oldTypes": [
+   "NORMAL",
+   "ROCK"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 29,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   32
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R07_T08",
+  "map": "MnR07C00R00",
+  "class_": "RIVER WARDEN",
+  "slot": 1,
+  "old": "FLOSSAIL",
+  "new": "REEDRAFT",
+  "level": 29,
+  "source": "MnR07C00R00",
+  "caught": "REEDRAFT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 40,
+  "oldTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 29,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   30,
+   31,
+   33
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R07_T10",
+  "map": "MnR07C00R00",
+  "class_": "PICNICKER",
+  "slot": 1,
+  "old": "FLOSSAIL",
+  "new": "PITCHWICK",
+  "level": 27,
+  "source": "MnR07C00R00",
+  "caught": "PITCHWICK",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 0,
+  "bstDelta": 41,
+  "oldTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "newTypes": [
+   "FIRE",
+   "GRASS"
+  ],
+  "high": 27,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "exact local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R08_T01",
+  "map": "MnR08C00R01",
+  "class_": "CAMP COOK",
+  "slot": 1,
+  "old": "MUFFIEND",
+  "new": "STACKAJACK",
+  "level": 28,
+  "source": "MnR08C01R00",
+  "caught": "FLAPIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": -15,
+  "oldTypes": [
+   "DARK",
+   "GRASS"
+  ],
+  "newTypes": [
+   "NORMAL"
+  ],
+  "high": 28,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   34,
+   35
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R08_T02",
+  "map": "MnR08C00R01",
+  "class_": "SKI PATROLLER",
+  "slot": 0,
+  "old": "HARESKIFT",
+  "new": "RIMEFOIL",
+  "level": 28,
+  "source": "MnR08C01R01",
+  "caught": "SKIMNYMPH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 30,
+  "oldTypes": [
+   "FAIRY",
+   "ICE"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "ICE"
+  ],
+  "high": 28,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   36
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R08_T02",
+  "map": "MnR08C00R01",
+  "class_": "SKI PATROLLER",
+  "slot": 1,
+  "old": "SQUALLFIN",
+  "new": "THAWBONNET",
+  "level": 29,
+  "source": "MnLeechLake",
+  "caught": "PASQUIB",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 18,
+  "oldTypes": [
+   "FLYING",
+   "ICE"
+  ],
+  "newTypes": [
+   "ICE",
+   "PSYCHIC"
+  ],
+  "high": 29,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   32
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R08_T04",
+  "map": "MnR08C00R00",
+  "class_": "FORESTER",
+  "slot": 1,
+  "old": "WINDHOPPER",
+  "new": "SKEETEREX",
+  "level": 31,
+  "source": "MnR08C00R00",
+  "caught": "SKEETEREX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "BUG",
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "DARK"
+  ],
+  "high": 31,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   36
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R08_T05",
+  "map": "MnR08C00R00",
+  "class_": "TRAIL RANGER",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "REEDRAFT",
+  "level": 30,
+  "source": "MnR08C00R00",
+  "caught": "REEDRAFT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 30,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   31,
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R08_T07",
+  "map": "MnR08C00R00",
+  "class_": "CANOE GUIDE",
+  "slot": 0,
+  "old": "FLOSSAIL",
+  "new": "SCUTLET",
+  "level": 31,
+  "source": "MnR08C00R00",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -22,
+  "oldTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R08_T08",
+  "map": "MnR08C01R01",
+  "class_": "PokéMANIAC",
+  "slot": 0,
+  "old": "DRIPTIP",
+  "new": "TESSLARV",
+  "level": 27,
+  "source": "MnR08C01R01",
+  "caught": "TESSLARV",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 34,
+  "oldTypes": [
+   "ROCK"
+  ],
+  "newTypes": [
+   "BUG",
+   "ROCK"
+  ],
+  "high": 27,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   33
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R08_T09",
+  "map": "MnR08C00R01",
+  "class_": "FISHER",
+  "slot": 2,
+  "old": "TORROUT",
+  "new": "POTHOLLOW",
+  "level": 28,
+  "source": "MnR08C00R01",
+  "caught": "POTHOLLOW",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "POISON",
+   "WATER"
+  ],
+  "high": 28,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   34
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R08_T10",
+  "map": "MnR08C00R00",
+  "class_": "SNOW RIDER",
+  "slot": 1,
+  "old": "HARESKIFT",
+  "new": "RIMEFOIL",
+  "level": 30,
+  "source": "MnR08C01R01",
+  "caught": "SKIMNYMPH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 30,
+  "oldTypes": [
+   "FAIRY",
+   "ICE"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "ICE"
+  ],
+  "high": 30,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   36
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R09_T01",
+  "map": "MnR09C00R00",
+  "class_": "QUARRY WORKER",
+  "slot": 1,
+  "old": "BRACLAW",
+  "new": "MANTLSNAIL",
+  "level": 31,
+  "source": "MnR09C00R01",
+  "caught": "SNUGSLUG",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 1,
+  "bstDelta": 10,
+  "oldTypes": [
+   "FIGHTING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "ROCK"
+  ],
+  "high": 31,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "evolution of local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R09_T03",
+  "map": "MnR09C00R00",
+  "class_": "RANGE MINER",
+  "slot": 1,
+  "old": "MILLIMP",
+  "new": "PATCHEBEE",
+  "level": 31,
+  "source": "MnBemidji",
+  "caught": "PATCHEBEE",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 2,
+  "bstDelta": 10,
+  "oldTypes": [
+   "GROUND",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "high": 31,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "exact local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R09_T04",
+  "map": "MnR09C01R00",
+  "class_": "FORESTER",
+  "slot": 1,
+  "old": "STACKAJACK",
+  "new": "LATCHQUILL",
+  "level": 31,
+  "source": "MnR09C01R00",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   38
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R09_T05",
+  "map": "MnR09C01R00",
+  "class_": "FIRE LOOKOUT",
+  "slot": 1,
+  "old": "STEMBOLT",
+  "new": "PELLETOR",
+  "level": 32,
+  "source": "MnR09C01R00",
+  "caught": "PELLETOR",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 9,
+  "oldTypes": [
+   "FIGHTING",
+   "GRASS"
+  ],
+  "newTypes": [
+   "FIRE",
+   "ROCK"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   35,
+   39
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R09_T06",
+  "map": "MnR09C01R00",
+  "class_": "TUNNEL ENGINEER",
+  "slot": 1,
+  "old": "TAPACITOR",
+  "new": "BANDRAKE",
+  "level": 32,
+  "source": "MnR09C01R00",
+  "caught": "BANDRAKE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "ELECTRIC",
+   "GRASS"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "ROCK"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   37
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R09_T06",
+  "map": "MnR09C01R00",
+  "class_": "TUNNEL ENGINEER",
+  "slot": 2,
+  "old": "CADENSET",
+  "new": "PELLETOR",
+  "level": 33,
+  "source": "MnR09C01R00",
+  "caught": "PELLETOR",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 1,
+  "oldTypes": [
+   "ELECTRIC",
+   "FIGHTING"
+  ],
+  "newTypes": [
+   "FIRE",
+   "ROCK"
+  ],
+  "high": 33,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   35,
+   39
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R09_T08",
+  "map": "MnR09C01R00",
+  "class_": "PokéFAN",
+  "slot": 0,
+  "old": "PUCKLET",
+  "new": "HATCHIT",
+  "level": 31,
+  "source": "MnR09C01R00",
+  "caught": "HATCHIT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 9,
+  "oldTypes": [
+   "ICE"
+  ],
+  "newTypes": [
+   "STEEL"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   34,
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R09_T08",
+  "map": "MnR09C01R00",
+  "class_": "PokéFAN",
+  "slot": 1,
+  "old": "FENCICLE",
+  "new": "PIKEMAN",
+  "level": 32,
+  "source": "MnR09C01R00",
+  "caught": "PIKEMAN",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 30,
+  "oldTypes": [
+   "FIGHTING",
+   "ICE"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   34,
+   36
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_R09_T08",
+  "map": "MnR09C01R00",
+  "class_": "PokéFAN",
+  "slot": 2,
+  "old": "SKATUFF",
+  "new": "PELLETANK",
+  "level": 33,
+  "source": "MnR09C01R00",
+  "caught": "TACONIB",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 38,
+  "oldTypes": [
+   "ICE",
+   "STEEL"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "STEEL"
+  ],
+  "high": 33,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   38,
+   39
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R09_T10",
+  "map": "MnR09C01R00",
+  "class_": "PROSPECTOR",
+  "slot": 0,
+  "old": "STACKAJACK",
+  "new": "LATCHQUILL",
+  "level": 31,
+  "source": "MnR09C01R00",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   38
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R10_T02",
+  "map": "MnR10C00R00",
+  "class_": "SMELTER",
+  "slot": 0,
+  "old": "KINDLIT",
+  "new": "CINDORE",
+  "level": 32,
+  "source": "MnR10C00R00",
+  "caught": "CINDORE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "FIRE"
+  ],
+  "newTypes": [
+   "FIRE"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R10_T02",
+  "map": "MnR10C00R00",
+  "class_": "SMELTER",
+  "slot": 1,
+  "old": "SMOULDEN",
+  "new": "BANDRAKE",
+  "level": 34,
+  "source": "MnR10C00R00",
+  "caught": "BANDRAKE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 12,
+  "oldTypes": [
+   "FIRE",
+   "POISON"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "ROCK"
+  ],
+  "high": 34,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   40
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R10_T03",
+  "map": "MnR10C01R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 0,
+  "old": "FLAPIP",
+  "new": "OWLETCH",
+  "level": 33,
+  "source": "MnR10C01R00",
+  "caught": "OWLETCH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GHOST"
+  ],
+  "high": 33,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   40
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R10_T04",
+  "map": "MnR10C01R00",
+  "class_": "SAILOR",
+  "slot": 1,
+  "old": "LASSERP",
+  "new": "TROLLURE",
+  "level": 35,
+  "source": "MnR10Cave1F",
+  "caught": "JIGLET",
+  "method": "fishing",
+  "access": "GOOD_ROD",
+  "tier": 1,
+  "bstDelta": -20,
+  "oldTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "newTypes": [
+   "STEEL",
+   "WATER"
+  ],
+  "high": 35,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   20
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "optional Good Rod quest required"
+ },
+ {
+  "trainer": "MN_R10_T05",
+  "map": "MnR10C00R00",
+  "class_": "NIGHT WATCHER",
+  "slot": 1,
+  "old": "PATCHEBEE",
+  "new": "CACHEEK",
+  "level": 35,
+  "source": "MnR10C00R00",
+  "caught": "CACHEEK",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "newTypes": [
+   "DARK",
+   "GROUND"
+  ],
+  "high": 35,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   37,
+   39
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R10_T07",
+  "map": "MnR10C00R00",
+  "class_": "SMELTER",
+  "slot": 1,
+  "old": "SMOULDEN",
+  "new": "PELLETOR",
+  "level": 34,
+  "source": "MnR10C00R00",
+  "caught": "PELLETOR",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 21,
+  "oldTypes": [
+   "FIRE",
+   "POISON"
+  ],
+  "newTypes": [
+   "FIRE",
+   "ROCK"
+  ],
+  "high": 34,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   40
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T01",
+  "map": "MnR11C00R02",
+  "class_": "ROCK HOUND",
+  "slot": 1,
+  "old": "PELLETANK",
+  "new": "BANKWING",
+  "level": 38,
+  "source": "MnR11C00R00",
+  "caught": "BANKWING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 42,
+  "oldTypes": [
+   "DRAGON",
+   "STEEL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 38,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   39
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T03",
+  "map": "MnR11C00R02",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "AURORILL",
+  "new": "BANDRAKE",
+  "level": 38,
+  "source": "MnR11C00R02",
+  "caught": "BANDRAKE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 9,
+  "oldTypes": [
+   "ELECTRIC",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "ROCK"
+  ],
+  "high": 38,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T04",
+  "map": "MnR11C00R01",
+  "class_": "FORESTER",
+  "slot": 0,
+  "old": "STACKAJACK",
+  "new": "LATCHQUILL",
+  "level": 38,
+  "source": "MnR11C00R01",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 38,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T05",
+  "map": "MnR11C00R01",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "HATCHRUSH",
+  "new": "LEECHURGE",
+  "level": 38,
+  "source": "MnR11C00R01",
+  "caught": "LEECHIMP",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "newTypes": [
+   "DARK",
+   "WATER"
+  ],
+  "high": 38,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R11_T06",
+  "map": "MnR11C00R01",
+  "class_": "PHOTO GUIDE",
+  "slot": 1,
+  "old": "GREYTAG",
+  "new": "LATCHQUILL",
+  "level": 39,
+  "source": "MnR11C00R01",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "FIGHTING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 39,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T08",
+  "map": "MnR11C00R01",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "BURROOT",
+  "new": "INVERVEIL",
+  "level": 39,
+  "source": "MnR11C00R01",
+  "caught": "INVERVEIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 15,
+  "oldTypes": [
+   "GRASS",
+   "GROUND"
+  ],
+  "newTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "high": 39,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   43
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T08",
+  "map": "MnR11C00R01",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "BEETYNAMO",
+  "new": "PYROPINE",
+  "level": 40,
+  "source": "MnR11C00R00",
+  "caught": "PITCHWICK",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": -15,
+  "oldTypes": [
+   "ELECTRIC",
+   "GRASS"
+  ],
+  "newTypes": [
+   "FIRE",
+   "GRASS"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41,
+   42
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T10",
+  "map": "MnR11C00R00",
+  "class_": "SKI PATROLLER",
+  "slot": 1,
+  "old": "PRAIRONDO",
+  "new": "GLOAMOWL",
+  "level": 40,
+  "source": "MnR11C00R00",
+  "caught": "GLOAMOWL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 40,
+  "oldTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GHOST"
+  ],
+  "high": 40,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   39
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T11",
+  "map": "MnR11C00R03",
+  "class_": "SAILOR",
+  "slot": 0,
+  "old": "LASSERP",
+  "new": "RONDIVE",
+  "level": 37,
+  "source": "MnDuluth",
+  "caught": "RONDIVE",
+  "method": "fishing",
+  "access": "GOOD_ROD",
+  "tier": 2,
+  "bstDelta": 10,
+  "oldTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 37,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "optional Good Rod quest required"
+ },
+ {
+  "trainer": "MN_R11_T13",
+  "map": "MnR11C00R02",
+  "class_": "TRAIL RUNNER",
+  "slot": 0,
+  "old": "GREYTAG",
+  "new": "LATCHQUILL",
+  "level": 38,
+  "source": "MnR11C00R02",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "FIGHTING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 38,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   44
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T15",
+  "map": "MnR11C00R00",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "AURORILL",
+  "new": "BANDRAKE",
+  "level": 40,
+  "source": "MnR11C00R00",
+  "caught": "BANDRAKE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 9,
+  "oldTypes": [
+   "ELECTRIC",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "ROCK"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   39,
+   41
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T16",
+  "map": "MnR11C00R01",
+  "class_": "BUG CATCHER",
+  "slot": 0,
+  "old": "HATCHRUSH",
+  "new": "TRAPNACK",
+  "level": 38,
+  "source": "MnDuluth",
+  "caught": "CLINKLAW",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 2,
+  "bstDelta": 30,
+  "oldTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "newTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "high": 38,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R11_T17",
+  "map": "MnR11C00R00",
+  "class_": "PARK RANGER",
+  "slot": 0,
+  "old": "BURROOT",
+  "new": "INVERVEIL",
+  "level": 38,
+  "source": "MnR11C00R00",
+  "caught": "LOOMLET",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 15,
+  "oldTypes": [
+   "GRASS",
+   "GROUND"
+  ],
+  "newTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "high": 38,
+  "phases": [
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   43
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R11_T18",
+  "map": "MnR11C00R02",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "PADDARRAY",
+  "new": "SPLITBEAM",
+  "level": 38,
+  "source": "MnR11C00R02",
+  "caught": "SPLITBEAM",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -20,
+  "oldTypes": [
+   "ELECTRIC",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "ELECTRIC",
+   "FIRE"
+  ],
+  "high": 38,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   40
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T01",
+  "map": "MnR12C00R01",
+  "class_": "MECHANIC",
+  "slot": 1,
+  "old": "STACKAJACK",
+  "new": "TRAPNACK",
+  "level": 39,
+  "source": "MnBoundaryWaters",
+  "caught": "CLINKLAW",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 2,
+  "bstDelta": 45,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "high": 39,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R12_T02",
+  "map": "MnR12C00R00",
+  "class_": "SKI PATROLLER",
+  "slot": 1,
+  "old": "SILOHAWK",
+  "new": "LEECHURGE",
+  "level": 40,
+  "source": "MnR12C00R00",
+  "caught": "LEECHIMP",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "DARK",
+   "WATER"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R12_T03",
+  "map": "MnR12C00R00",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "WINDHOPPER",
+  "new": "SKEETEREX",
+  "level": 39,
+  "source": "MnR12C00R00",
+  "caught": "SKEETEREX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "BUG",
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "DARK"
+  ],
+  "high": 39,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   43
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T03",
+  "map": "MnR12C00R00",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "RIVETQUEEN",
+  "new": "MOTHOSAIC",
+  "level": 40,
+  "source": "MnR12C00R00",
+  "caught": "MOTHOSAIC",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   46
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T04",
+  "map": "MnR12C00R00",
+  "class_": "SNOW RIDER",
+  "slot": 1,
+  "old": "PLOWZER",
+  "new": "WHITEWHIRL",
+  "level": 40,
+  "source": "MnR12C00R00",
+  "caught": "SNOWPIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "ICE",
+   "STEEL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "ICE"
+  ],
+  "high": 40,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   46
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T05",
+  "map": "MnR12C00R00",
+  "class_": "FIRE LOOKOUT",
+  "slot": 0,
+  "old": "PARAFLOSS",
+  "new": "WHITEWHIRL",
+  "level": 39,
+  "source": "MnR12C00R00",
+  "caught": "SNOWPIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 40,
+  "oldTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "newTypes": [
+   "FLYING",
+   "ICE"
+  ],
+  "high": 39,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   46
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T07",
+  "map": "MnR12C00R01",
+  "class_": "BUG CATCHER",
+  "slot": 0,
+  "old": "BARRICANT",
+  "new": "SKEETEREX",
+  "level": 38,
+  "source": "MnR12C00R01",
+  "caught": "SKEETEREX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "newTypes": [
+   "BUG",
+   "DARK"
+  ],
+  "high": 38,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   42
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T07",
+  "map": "MnR12C00R01",
+  "class_": "BUG CATCHER",
+  "slot": 1,
+  "old": "HATCHRUSH",
+  "new": "MOTHOSAIC",
+  "level": 39,
+  "source": "MnR12C00R01",
+  "caught": "MOTHOSAIC",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 39,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   45
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T09",
+  "map": "MnR12C00R00",
+  "class_": "CANOE GUIDE",
+  "slot": 0,
+  "old": "BOOMRUFF",
+  "new": "YODELOON",
+  "level": 40,
+  "source": "MnR12C00R00",
+  "caught": "YODELOON",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 38,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "GHOST",
+   "WATER"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   41,
+   43
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_R12_T10",
+  "map": "MnR12C00R00",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "PADDARRAY",
+  "new": "MOTHOSAIC",
+  "level": 40,
+  "source": "MnR12C00R00",
+  "caught": "MOTHOSAIC",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -45,
+  "oldTypes": [
+   "ELECTRIC",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   46
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T12",
+  "map": "MnR12C00R00",
+  "class_": "FORAGER",
+  "slot": 0,
+  "old": "BARRICANT",
+  "new": "SKEETEREX",
+  "level": 39,
+  "source": "MnR12C00R00",
+  "caught": "SKEETEREX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "newTypes": [
+   "BUG",
+   "DARK"
+  ],
+  "high": 39,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   43
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T12",
+  "map": "MnR12C00R00",
+  "class_": "FORAGER",
+  "slot": 1,
+  "old": "HATCHRUSH",
+  "new": "MOTHOSAIC",
+  "level": 39,
+  "source": "MnR12C00R00",
+  "caught": "MOTHOSAIC",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 39,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   46
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R12_T13",
+  "map": "MnR12C00R00",
+  "class_": "BACKCOUNTRY GUIDE",
+  "slot": 0,
+  "old": "LASSERP",
+  "new": "LATCHQUILL",
+  "level": 40,
+  "source": "MnR12C00R00",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   42
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T01",
+  "map": "MnR13C00R00",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "PELLETANK",
+  "new": "FENCICLE",
+  "level": 41,
+  "source": "MnR13C00R00",
+  "caught": "FENCICLE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -34,
+  "oldTypes": [
+   "DRAGON",
+   "STEEL"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "ICE"
+  ],
+  "high": 41,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   48
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T02",
+  "map": "MnR13C00R00",
+  "class_": "HIKER",
+  "slot": 0,
+  "old": "RIFTMAUL",
+  "new": "WAYWOLF",
+  "level": 40,
+  "source": "MnR13C00R00",
+  "caught": "WAYWOLF",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 15,
+  "oldTypes": [
+   "FIGHTING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "GROUND"
+  ],
+  "high": 40,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   48
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T02",
+  "map": "MnR13C00R00",
+  "class_": "HIKER",
+  "slot": 1,
+  "old": "PLOWZER",
+  "new": "DOUBLEHEX",
+  "level": 41,
+  "source": "MnR13C00R00",
+  "caught": "DOUBLEHEX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "ICE",
+   "STEEL"
+  ],
+  "newTypes": [
+   "GHOST",
+   "STEEL"
+  ],
+  "high": 41,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   45
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T03",
+  "map": "MnR13C00R00",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "CANALARM",
+  "new": "MOTHOSAIC",
+  "level": 40,
+  "source": "MnR13C00R00",
+  "caught": "MOTHOSAIC",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "ELECTRIC",
+   "POISON"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 40,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "exact local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R13_T05",
+  "map": "MnR13C00R01",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "RECALLISK",
+  "new": "FORTIGARD",
+  "level": 44,
+  "source": "MnR13C00R01",
+  "caught": "FORTIGARD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "ROCK"
+  ],
+  "high": 44,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   46
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T07",
+  "map": "MnR13C00R02",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "PARAFLOSS",
+  "new": "NOCTECTOR",
+  "level": 42,
+  "source": "MnR13C00R02",
+  "caught": "HUSHBAT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 45,
+  "oldTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "newTypes": [
+   "FLYING",
+   "PSYCHIC"
+  ],
+  "high": 42,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   48
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T10",
+  "map": "MnR13C00R02",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "SILOHAWK",
+  "new": "LATCHQUILL",
+  "level": 42,
+  "source": "MnR13C00R02",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   44,
+   45
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T13",
+  "map": "MnR13C00R01",
+  "class_": "FORESTER",
+  "slot": 0,
+  "old": "RIFTMAUL",
+  "new": "PYROPINE",
+  "level": 41,
+  "source": "MnR13C00R01",
+  "caught": "PYROPINE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "FIGHTING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FIRE",
+   "GRASS"
+  ],
+  "high": 41,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   47
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R13_T13",
+  "map": "MnR13C00R01",
+  "class_": "FORESTER",
+  "slot": 1,
+  "old": "STACKAJACK",
+  "new": "LATCHQUILL",
+  "level": 41,
+  "source": "MnR13C00R01",
+  "caught": "LATCHQUILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 41,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   45
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R14_T01",
+  "map": "MnR14C01R00",
+  "class_": "FORAGER",
+  "slot": 1,
+  "old": "VELVAWN",
+  "new": "WADEBUD",
+  "level": 31,
+  "source": "MnR14C01R00",
+  "caught": "WADEBUD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -20,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R14_T03",
+  "map": "MnR14C00R00",
+  "class_": "BUG CATCHER",
+  "slot": 0,
+  "old": "CLICKIT",
+  "new": "DEWDANT",
+  "level": 30,
+  "source": "MnR14C00R00",
+  "caught": "DEWDANT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "BUG"
+  ],
+  "newTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "high": 30,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   31
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R14_T03",
+  "map": "MnR14C00R00",
+  "class_": "BUG CATCHER",
+  "slot": 1,
+  "old": "DAKOTASKIP",
+  "new": "HATCHRUSH",
+  "level": 31,
+  "source": "MnR14C00R00",
+  "caught": "MAYQUIP",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "BUG",
+   "FLYING"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 31,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "evolution of local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R14_T04",
+  "map": "MnR14C00R01",
+  "class_": "COOLTRAINER",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "CROOKIT",
+  "level": 31,
+  "source": "MnR14C00R01",
+  "caught": "CROOKIT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -45,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL"
+  ],
+  "high": 31,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   31
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R14_T05",
+  "map": "MnR14C01R01",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "TORROUT",
+  "new": "POTHOLLOW",
+  "level": 30,
+  "source": "MnR14C01R01",
+  "caught": "POTHOLLOW",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "POISON",
+   "WATER"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R14_T06",
+  "map": "MnR14C01R00",
+  "class_": "FOSSIL RESEARCHER",
+  "slot": 1,
+  "old": "WINDHOPPER",
+  "new": "TRAPNACK",
+  "level": 31,
+  "source": "MnR14C01R00",
+  "caught": "TRAPNACK",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 15,
+  "oldTypes": [
+   "BUG",
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R14_T07",
+  "map": "MnR14C01R00",
+  "class_": "BEEKEEPER",
+  "slot": 0,
+  "old": "WINDHOPPER",
+  "new": "MOTHOSAIC",
+  "level": 29,
+  "source": "MnR14C01R00",
+  "caught": "MOTHOSAIC",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "BUG",
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 29,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "exact local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R14_T08",
+  "map": "MnR14C00R00",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "RILLBOW",
+  "new": "SCUTLET",
+  "level": 29,
+  "source": "MnR14C00R00",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -1,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 29,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R14_T08",
+  "map": "MnR14C00R00",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "TORROUT",
+  "new": "POTHOLLOW",
+  "level": 30,
+  "source": "MnR14C00R00",
+  "caught": "POTHOLLOW",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "POISON",
+   "WATER"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R15_T02",
+  "map": "MnR15C00R00",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "TORROUT",
+  "new": "POTHOLLOW",
+  "level": 31,
+  "source": "MnR15C00R00",
+  "caught": "POTHOLLOW",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "POISON",
+   "WATER"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   34
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R15_T04",
+  "map": "MnR15C00R00",
+  "class_": "FORAGER",
+  "slot": 1,
+  "old": "MUFFIEND",
+  "new": "RONDIVE",
+  "level": 29,
+  "source": "MnR15C00R00",
+  "caught": "RONDIVE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "DARK",
+   "GRASS"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 29,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   32,
+   33
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R16_T01",
+  "map": "MnR16C00R00",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "JIGLET",
+  "new": "LEECHIMP",
+  "level": 31,
+  "source": "MnR16C00R00",
+  "caught": "LEECHIMP",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": 24,
+  "oldTypes": [
+   "STEEL",
+   "WATER"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R16_T02",
+  "map": "MnR16C00R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 1,
+  "old": "BANKWING",
+  "new": "LASSERP",
+  "level": 31,
+  "source": "MnR16C00R00",
+  "caught": "LASSERP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -30,
+  "oldTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R16_T02",
+  "map": "MnR16C00R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 2,
+  "old": "SQUALLFIN",
+  "new": "HOLLOWL",
+  "level": 30,
+  "source": "MnR16C00R00",
+  "caught": "OWLETCH",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "FLYING",
+   "ICE"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GHOST"
+  ],
+  "high": 30,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "evolution of local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R16_T03",
+  "map": "MnR16C00R00",
+  "class_": "PokéFAN",
+  "slot": 0,
+  "old": "MILLIMP",
+  "new": "BOOMRUFF",
+  "level": 31,
+  "source": "MnR16C00R00",
+  "caught": "BOOMRUFF",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "GROUND",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R16_T03",
+  "map": "MnR16C00R00",
+  "class_": "PokéFAN",
+  "slot": 1,
+  "old": "LATCHQUILL",
+  "new": "BARRICANT",
+  "level": 31,
+  "source": "MnR16C00R00",
+  "caught": "DEWDANT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "newTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "high": 31,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R16_T05",
+  "map": "MnR16C00R00",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "TROLLURE",
+  "new": "RONDIVE",
+  "level": 31,
+  "source": "MnR16C01R00",
+  "caught": "RONDIVE",
+  "method": "water",
+  "access": "water",
+  "tier": 1,
+  "bstDelta": 30,
+  "oldTypes": [
+   "STEEL",
+   "WATER"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   34
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_R16_T06",
+  "map": "MnR16C01R00",
+  "class_": "SCHOOLBOY",
+  "slot": 0,
+  "old": "PITCHWICK",
+  "new": "REEDRAFT",
+  "level": 31,
+  "source": "MnDetroitLakesApproach",
+  "caught": "REEDRAFT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -1,
+  "oldTypes": [
+   "FIRE",
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 31,
+  "phases": [
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   32
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R16_T07",
+  "map": "MnR16C00R00",
+  "class_": "TRAIL RANGER",
+  "slot": 0,
+  "old": "PATHFANG",
+  "new": "STEMBOLT",
+  "level": 31,
+  "source": "MnR16C00R00",
+  "caught": "STEMBOLT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 6,
+  "oldTypes": [
+   "FAIRY",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "GRASS"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   32
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R16_T08",
+  "map": "MnR16C01R00",
+  "class_": "PokéFAN",
+  "slot": 2,
+  "old": "CIDERMAW",
+  "new": "BURROOT",
+  "level": 30,
+  "source": "MnR16C01R00",
+  "caught": "BURROOT",
+  "method": "headbutt",
+  "access": "headbutt",
+  "tier": 0,
+  "bstDelta": 50,
+  "oldTypes": [
+   "GRASS",
+   "POISON"
+  ],
+  "newTypes": [
+   "GRASS",
+   "GROUND"
+  ],
+  "high": 30,
+  "phases": [
+   "native table"
+  ],
+  "originLevels": [],
+  "relationship": "exact local catch",
+  "accessNote": "field Headbutt required"
+ },
+ {
+  "trainer": "MN_R16_T10",
+  "map": "MnR16C01R00",
+  "class_": "LASS",
+  "slot": 0,
+  "old": "HARESKIFT",
+  "new": "LASSERP",
+  "level": 31,
+  "source": "MnR16C01R00",
+  "caught": "KNOTLET",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -50,
+  "oldTypes": [
+   "FAIRY",
+   "ICE"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "high": 31,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   35
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R16_T12",
+  "map": "MnR16C00R00",
+  "class_": "BOTANIST",
+  "slot": 1,
+  "old": "MILLIMP",
+  "new": "FLOSSAIL",
+  "level": 31,
+  "source": "MnR16C00R00",
+  "caught": "FLOSSAIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "GROUND",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   31
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R17_T01",
+  "map": "MnR17C00R02",
+  "class_": "SKI PATROLLER",
+  "slot": 0,
+  "old": "SILOHAWK",
+  "new": "LEECHURGE",
+  "level": 36,
+  "source": "MnR17C00R00",
+  "caught": "LEECHIMP",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 1,
+  "bstDelta": 0,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "DARK",
+   "WATER"
+  ],
+  "high": 36,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R17_T02",
+  "map": "MnR17C00R01",
+  "class_": "NIGHT WATCHER",
+  "slot": 2,
+  "old": "MOTHOSAIC",
+  "new": "SHEDSTAG",
+  "level": 35,
+  "source": "MnR17C00R01",
+  "caught": "SHEDSTAG",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 35,
+  "oldTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "GHOST",
+   "GRASS"
+  ],
+  "high": 35,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   34,
+   39
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R17_T07",
+  "map": "MnR17C00R01",
+  "class_": "ROCK HOUND",
+  "slot": 0,
+  "old": "TALURSA",
+  "new": "TACTUNNEL",
+  "level": 34,
+  "source": "MnR17C00R00",
+  "caught": "TACTUNNEL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": -10,
+  "oldTypes": [
+   "GROUND",
+   "ROCK"
+  ],
+  "newTypes": [
+   "GROUND",
+   "PSYCHIC"
+  ],
+  "high": 34,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   37,
+   40
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R17_T08",
+  "map": "MnR17C00R00",
+  "class_": "BUG CATCHER",
+  "slot": 0,
+  "old": "MOTHOSAIC",
+  "new": "TRAPNACK",
+  "level": 35,
+  "source": "MnR17C00R01",
+  "caught": "CLINKLAW",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 10,
+  "oldTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "STEEL"
+  ],
+  "high": 35,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   36
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R18_T01",
+  "map": "MnR18C00R00",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "CASTOROCK",
+  "new": "MAYQUIP",
+  "level": 31,
+  "source": "MnR18C00R00",
+  "caught": "MAYQUIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "NORMAL",
+   "ROCK"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 31,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R18_T02",
+  "map": "MnR18C00R00",
+  "class_": "CANOE GUIDE",
+  "slot": 1,
+  "old": "SLIPPERINA",
+  "new": "PIKEMAN",
+  "level": 31,
+  "source": "MnR18C00R00",
+  "caught": "PIKEMAN",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 9,
+  "oldTypes": [
+   "FAIRY",
+   "GRASS"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   34
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_R18_T03",
+  "map": "MnR18C00R00",
+  "class_": "LASS",
+  "slot": 1,
+  "old": "SKATUFF",
+  "new": "FENCICLE",
+  "level": 31,
+  "source": "MnR18C01R00",
+  "caught": "FENCICLE",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 4,
+  "oldTypes": [
+   "ICE",
+   "STEEL"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "ICE"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   32,
+   34,
+   35
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R18_T06",
+  "map": "MnR18C00R00",
+  "class_": "FISHER",
+  "slot": 2,
+  "old": "TORROUT",
+  "new": "LEECHURGE",
+  "level": 30,
+  "source": "MnR18C00R00",
+  "caught": "LEECHIMP",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -50,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "DARK",
+   "WATER"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R19_T02",
+  "map": "MnR19C00R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 2,
+  "old": "BANKWING",
+  "new": "LASSERP",
+  "level": 30,
+  "source": "MnR19C00R00",
+  "caught": "KNOTLET",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -30,
+  "oldTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "high": 30,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   36
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R19_T06",
+  "map": "MnR19C00R00",
+  "class_": "FISHER",
+  "slot": 2,
+  "old": "PIKEMAN",
+  "new": "CROSSPOUT",
+  "level": 30,
+  "source": "MnR19C00R00",
+  "caught": "HISSIP",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   32,
+   35
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_R20_T05",
+  "map": "MnR20C00R01",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "CASTOROAR",
+  "new": "BARBELISK",
+  "level": 44,
+  "source": "MnR20C00R01",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "ROCK",
+   "WATER"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "WATER"
+  ],
+  "high": 44,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_R20_T05",
+  "map": "MnR20C00R01",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "KNOTITAN",
+  "new": "MUSKETUNGE",
+  "level": 44,
+  "source": "MnR20C00R01",
+  "caught": "PIKEMAN",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "DRAGON",
+   "FIGHTING"
+  ],
+  "newTypes": [
+   "STEEL",
+   "WATER"
+  ],
+  "high": 44,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   44,
+   47
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_R20_T08",
+  "map": "MnR20C01R00",
+  "class_": "STORM SCOUT",
+  "slot": 0,
+  "old": "BEETYNAMO",
+  "new": "POLARISMA",
+  "level": 45,
+  "source": "MnR20C01R00",
+  "caught": "SPARKVEIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "ELECTRIC",
+   "GRASS"
+  ],
+  "newTypes": [
+   "ELECTRIC",
+   "PSYCHIC"
+  ],
+  "high": 45,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   46
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R20_T09",
+  "map": "MnR20C01R00",
+  "class_": "NIGHT WATCHER",
+  "slot": 0,
+  "old": "PRAIRONDO",
+  "new": "WHITEWHIRL",
+  "level": 46,
+  "source": "MnR20C01R00",
+  "caught": "SNOWPIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 30,
+  "oldTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FLYING",
+   "ICE"
+  ],
+  "high": 46,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   42
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R20_T09",
+  "map": "MnR20C01R00",
+  "class_": "NIGHT WATCHER",
+  "slot": 2,
+  "old": "SILOHAWK",
+  "new": "SKEETEREX",
+  "level": 45,
+  "source": "MnR20C00R00",
+  "caught": "SKEETEREX",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 5,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "BUG",
+   "DARK"
+  ],
+  "high": 45,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   44
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_R20_T13",
+  "map": "MnR20C00R00",
+  "class_": "RIVER WARDEN",
+  "slot": 1,
+  "old": "SILOHAWK",
+  "new": "LEECHURGE",
+  "level": 42,
+  "source": "MnR20C00R00",
+  "caught": "LEECHIMP",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": 0,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "DARK",
+   "WATER"
+  ],
+  "high": 42,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_RIDGE_QUARRY_MARTA",
+  "map": "MnR09C01R00",
+  "class_": "QUARRY WORKER",
+  "slot": 0,
+  "old": "MILLIMP",
+  "new": "TACONIB",
+  "level": 32,
+  "source": "MnR09C01R00",
+  "caught": "TACONIB",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -43,
+  "oldTypes": [
+   "GROUND",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "DRAGON",
+   "ROCK"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   38,
+   39
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_BANKS",
+  "map": "MnMississippiLowerWoodsC01R02",
+  "class_": "CANOE GUIDE",
+  "slot": 1,
+  "old": "DEEPULSE",
+  "new": "CROSSPOUT",
+  "level": 32,
+  "source": "MnMississippiLowerWoodsC01R02",
+  "caught": "HISSIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 14,
+  "oldTypes": [
+   "FLYING",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   28
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_BEAU",
+  "map": "MnMississippiLowerWoodsC01R00",
+  "class_": "FOSSIL RESEARCHER",
+  "slot": 1,
+  "old": "SETTKIT",
+  "new": "BURROWBILL",
+  "level": 31,
+  "source": "MnMississippiLowerWoodsC01R00",
+  "caught": "BURROWBILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 25,
+  "oldTypes": [
+   "FIGHTING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_BROOK",
+  "map": "MnMississippiLowerWoodsC00R02",
+  "class_": "COOLTRAINER",
+  "slot": 0,
+  "old": "PIKEMAN",
+  "new": "CROSSPOUT",
+  "level": 32,
+  "source": "MnMississippiLowerWoodsC00R02",
+  "caught": "HISSIP",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 32,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   27
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_CLAY",
+  "map": "MnMississippiLowerWoodsC01R02",
+  "class_": "ROCK HOUND",
+  "slot": 1,
+  "old": "CACHEEK",
+  "new": "TESSLARV",
+  "level": 32,
+  "source": "MnMississippiLowerWoodsC01R02",
+  "caught": "TESSLARV",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -40,
+  "oldTypes": [
+   "DARK",
+   "GROUND"
+  ],
+  "newTypes": [
+   "BUG",
+   "ROCK"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   24
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_FERN",
+  "map": "MnMississippiLowerWoodsC01R00",
+  "class_": "FORAGER",
+  "slot": 1,
+  "old": "MUFFIEND",
+  "new": "MOTHOSAIC",
+  "level": 30,
+  "source": "MnMississippiLowerWoodsC01R00",
+  "caught": "TESSLARV",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "DARK",
+   "GRASS"
+  ],
+  "newTypes": [
+   "BUG",
+   "PSYCHIC"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   24,
+   25
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_IRIS",
+  "map": "MnMississippiLowerWoodsC01R02",
+  "class_": "BOTANIST",
+  "slot": 0,
+  "old": "SLIPPERINA",
+  "new": "REEDRAFT",
+  "level": 31,
+  "source": "MnMississippiLowerWoodsC01R02",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -25,
+  "oldTypes": [
+   "FAIRY",
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 31,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_IRIS",
+  "map": "MnMississippiLowerWoodsC01R02",
+  "class_": "BOTANIST",
+  "slot": 1,
+  "old": "VELVAWN",
+  "new": "BURRBUD",
+  "level": 32,
+  "source": "MnMississippiLowerWoodsC01R02",
+  "caught": "BURRBUD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   26
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_IVY",
+  "map": "MnMississippiLowerWoodsC01R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 0,
+  "old": "BOOMRUFF",
+  "new": "REEDRAFT",
+  "level": 29,
+  "source": "MnMississippiLowerWoodsC01R00",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 30,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 29,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   24
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_IVY",
+  "map": "MnMississippiLowerWoodsC01R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "CHORIP",
+  "level": 30,
+  "source": "MnMississippiLowerWoodsC01R00",
+  "caught": "CHORIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -41,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "WATER"
+  ],
+  "high": 30,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_LARK",
+  "map": "MnMississippiLowerWoodsC00R02",
+  "class_": "HIKER",
+  "slot": 0,
+  "old": "AGATOT",
+  "new": "SNUGSLUG",
+  "level": 31,
+  "source": "MnMississippiLowerWoodsC00R02",
+  "caught": "SNUGSLUG",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "ROCK"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "ROCK"
+  ],
+  "high": 31,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   28
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_LARK",
+  "map": "MnMississippiLowerWoodsC00R02",
+  "class_": "HIKER",
+  "slot": 1,
+  "old": "BRACLAW",
+  "new": "DARTDUCK",
+  "level": 32,
+  "source": "MnMississippiLowerWoodsC00R02",
+  "caught": "TAPDUCK",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "FIGHTING",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "NORMAL"
+  ],
+  "high": 32,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_MIRA",
+  "map": "MnMississippiLowerWoodsC00R01",
+  "class_": "STORM SCOUT",
+  "slot": 0,
+  "old": "FLOSSAIL",
+  "new": "SCUTLET",
+  "level": 29,
+  "source": "MnMississippiLowerWoodsC00R01",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -22,
+  "oldTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 29,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_MIRA",
+  "map": "MnMississippiLowerWoodsC00R01",
+  "class_": "STORM SCOUT",
+  "slot": 1,
+  "old": "WINDHOPPER",
+  "new": "HATCHRUSH",
+  "level": 30,
+  "source": "MnMississippiLowerWoodsC00R01",
+  "caught": "MAYQUIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -15,
+  "oldTypes": [
+   "BUG",
+   "ELECTRIC"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   27
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_RORY",
+  "map": "MnMississippiLowerWoodsC00R00",
+  "class_": "PICNICKER",
+  "slot": 0,
+  "old": "BERRYBOO",
+  "new": "DEWDANT",
+  "level": 29,
+  "source": "MnMississippiLowerWoodsC00R00",
+  "caught": "DEWDANT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "high": 29,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_RORY",
+  "map": "MnMississippiLowerWoodsC00R00",
+  "class_": "PICNICKER",
+  "slot": 1,
+  "old": "TAPACITOR",
+  "new": "REEDRAFT",
+  "level": 30,
+  "source": "MnMississippiLowerWoodsC00R01",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": -11,
+  "oldTypes": [
+   "ELECTRIC",
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 30,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_ROSE",
+  "map": "MnMississippiLowerWoodsC01R02",
+  "class_": "PICNICKER",
+  "slot": 0,
+  "old": "CRISPIP",
+  "new": "RICELING",
+  "level": 30,
+  "source": "MnMississippiLowerWoodsC01R02",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 6,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 30,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_ROSE",
+  "map": "MnMississippiLowerWoodsC01R02",
+  "class_": "PICNICKER",
+  "slot": 1,
+  "old": "CIDERMAW",
+  "new": "CHOIRBOG",
+  "level": 31,
+  "source": "MnMississippiLowerWoodsC01R02",
+  "caught": "CHORIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 35,
+  "oldTypes": [
+   "GRASS",
+   "POISON"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "POISON"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   24,
+   25
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_TOM",
+  "map": "MnMississippiLowerWoodsC00R00",
+  "class_": "CAMPER",
+  "slot": 0,
+  "old": "CASTOROCK",
+  "new": "HUSHISS",
+  "level": 29,
+  "source": "MnMississippiLowerWoodsC00R00",
+  "caught": "HUSHISS",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -6,
+  "oldTypes": [
+   "NORMAL",
+   "ROCK"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "POISON"
+  ],
+  "high": 29,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_TOM",
+  "map": "MnMississippiLowerWoodsC00R00",
+  "class_": "CAMPER",
+  "slot": 1,
+  "old": "TRILUME",
+  "new": "DEWDANT",
+  "level": 30,
+  "source": "MnMississippiLowerWoodsC00R00",
+  "caught": "DEWDANT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -18,
+  "oldTypes": [
+   "BUG",
+   "ROCK"
+  ],
+  "newTypes": [
+   "BUG",
+   "POISON"
+  ],
+  "high": 30,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_LOWER_WADE",
+  "map": "MnMississippiLowerWoodsC01R01",
+  "class_": "FISHER",
+  "slot": 0,
+  "old": "JIGLET",
+  "new": "MUDNIP",
+  "level": 30,
+  "source": "MnMississippiLowerWoodsC01R01",
+  "caught": "MUDNIP",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "STEEL",
+   "WATER"
+  ],
+  "newTypes": [
+   "GROUND",
+   "WATER"
+  ],
+  "high": 30,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_COVE",
+  "map": "MnMississippiUpstreamWoodsC01R02",
+  "class_": "NIGHT WATCHER",
+  "slot": 0,
+  "old": "HUSHBAT",
+  "new": "OWLETCH",
+  "level": 31,
+  "source": "MnMississippiUpstreamWoodsC00R01",
+  "caught": "OWLETCH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": -10,
+  "oldTypes": [
+   "FLYING",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GHOST"
+  ],
+  "high": 31,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   27
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_DAWN",
+  "map": "MnMississippiUpstreamWoodsC01R00",
+  "class_": "CANOE GUIDE",
+  "slot": 0,
+  "old": "PIPBOOM",
+  "new": "BURROWBILL",
+  "level": 33,
+  "source": "MnMississippiUpstreamWoodsC01R00",
+  "caught": "BURROWBILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 20,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 33,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_DAWN",
+  "map": "MnMississippiUpstreamWoodsC01R00",
+  "class_": "CANOE GUIDE",
+  "slot": 1,
+  "old": "YODELOON",
+  "new": "CROSSPOUT",
+  "level": 34,
+  "source": "MnMississippiUpstreamWoodsC01R00",
+  "caught": "HISSIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 11,
+  "oldTypes": [
+   "GHOST",
+   "WATER"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 34,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   28
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_FINN",
+  "map": "MnMississippiUpstreamWoodsC00R02",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "DRIFTPEG",
+  "new": "HISSIP",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC00R02",
+  "caught": "HISSIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "ICE"
+  ],
+  "newTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   29
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_FLINT",
+  "map": "MnMississippiUpstreamWoodsC01R01",
+  "class_": "RANGE MINER",
+  "slot": 0,
+  "old": "PELLETANK",
+  "new": "BANKWING",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC00R00",
+  "caught": "BURROWBILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 1,
+  "bstDelta": 42,
+  "oldTypes": [
+   "DRAGON",
+   "STEEL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 32,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_FLINT",
+  "map": "MnMississippiUpstreamWoodsC01R01",
+  "class_": "RANGE MINER",
+  "slot": 1,
+  "old": "PENDULOP",
+  "new": "TACTUNNEL",
+  "level": 33,
+  "source": "MnMississippiUpstreamWoodsC01R01",
+  "caught": "TACTUNNEL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "PSYCHIC",
+   "ROCK"
+  ],
+  "newTypes": [
+   "GROUND",
+   "PSYCHIC"
+  ],
+  "high": 33,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_GUS",
+  "map": "MnMississippiUpstreamWoodsC00R00",
+  "class_": "PHOTO GUIDE",
+  "slot": 1,
+  "old": "SILOHAWK",
+  "new": "CROOKVEIL",
+  "level": 33,
+  "source": "MnMississippiUpstreamWoodsC00R00",
+  "caught": "CROOKIT",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 30,
+  "oldTypes": [
+   "DARK",
+   "FLYING"
+  ],
+  "newTypes": [
+   "DARK"
+  ],
+  "high": 33,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   27
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_HANK",
+  "map": "MnMississippiUpstreamWoodsC01R01",
+  "class_": "TRAIL RANGER",
+  "slot": 0,
+  "old": "RUMBLEHIDE",
+  "new": "REEDRAFT",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC01R01",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -30,
+  "oldTypes": [
+   "GROUND"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 32,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_HANK",
+  "map": "MnMississippiUpstreamWoodsC01R01",
+  "class_": "TRAIL RANGER",
+  "slot": 1,
+  "old": "PATHFANG",
+  "new": "MANTLSNAIL",
+  "level": 33,
+  "source": "MnMississippiUpstreamWoodsC01R01",
+  "caught": "SNUGSLUG",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -25,
+  "oldTypes": [
+   "FAIRY",
+   "GROUND"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "ROCK"
+  ],
+  "high": 33,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   26
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_JET",
+  "map": "MnMississippiUpstreamWoodsC00R02",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "CASTOROAR",
+  "new": "TORROUT",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC00R02",
+  "caught": "RILLBOW",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 15,
+  "oldTypes": [
+   "ROCK",
+   "WATER"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "high": 32,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_KIP",
+  "map": "MnMississippiUpstreamWoodsC00R00",
+  "class_": "FOSSIL RESEARCHER",
+  "slot": 1,
+  "old": "TALURSA",
+  "new": "BANKWING",
+  "level": 34,
+  "source": "MnMississippiUpstreamWoodsC00R00",
+  "caught": "BURROWBILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -25,
+  "oldTypes": [
+   "GROUND",
+   "ROCK"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 34,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_MAPLE",
+  "map": "MnMississippiUpstreamWoodsC00R02",
+  "class_": "CAMP COOK",
+  "slot": 1,
+  "old": "STEMBOLT",
+  "new": "REEDRAFT",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC00R02",
+  "caught": "RICELING",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -16,
+  "oldTypes": [
+   "FIGHTING",
+   "GRASS"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 32,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_NELL",
+  "map": "MnMississippiUpstreamWoodsC01R02",
+  "class_": "PICNICKER",
+  "slot": 0,
+  "old": "JOTLET",
+  "new": "BURRBUD",
+  "level": 31,
+  "source": "MnMississippiUpstreamWoodsC01R02",
+  "caught": "BURRBUD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 10,
+  "oldTypes": [
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   26,
+   30
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_PETAL",
+  "map": "MnMississippiUpstreamWoodsC01R01",
+  "class_": "CAMPER",
+  "slot": 0,
+  "old": "SODCALF",
+  "new": "BURRBUD",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC01R01",
+  "caught": "BURRBUD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 2,
+  "oldTypes": [
+   "GROUND"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   26,
+   27
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_PETAL",
+  "map": "MnMississippiUpstreamWoodsC01R01",
+  "class_": "CAMPER",
+  "slot": 1,
+  "old": "PIPCORN",
+  "new": "SNUGSLUG",
+  "level": 33,
+  "source": "MnMississippiUpstreamWoodsC01R01",
+  "caught": "SNUGSLUG",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "FIRE"
+  ],
+  "newTypes": [
+   "FAIRY",
+   "ROCK"
+  ],
+  "high": 33,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   26
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_ROWAN",
+  "map": "MnMississippiUpstreamWoodsC01R00",
+  "class_": "WINTER COURIER",
+  "slot": 1,
+  "old": "DAKOTASKIP",
+  "new": "LATCHQUILL",
+  "level": 33,
+  "source": "MnMississippiUpstreamWoodsC01R00",
+  "caught": "BRISTUB",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 35,
+  "oldTypes": [
+   "BUG",
+   "FLYING"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "STEEL"
+  ],
+  "high": 33,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   30
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_SAGE",
+  "map": "MnMississippiUpstreamWoodsC01R02",
+  "class_": "FORAGER",
+  "slot": 1,
+  "old": "THAWBONNET",
+  "new": "REEDRAFT",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC01R02",
+  "caught": "RICELING",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": -8,
+  "oldTypes": [
+   "ICE",
+   "PSYCHIC"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 32,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   29
+  ],
+  "relationship": "evolution of local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_RIVER_FUN_UPSTREAM_WREN",
+  "map": "MnMississippiUpstreamWoodsC00R02",
+  "class_": "BIRD KEEPER",
+  "slot": 0,
+  "old": "SNOWPIP",
+  "new": "OWLETCH",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC00R02",
+  "caught": "OWLETCH",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -5,
+  "oldTypes": [
+   "FLYING",
+   "ICE"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GHOST"
+  ],
+  "high": 32,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   27
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_LOWER_BANK_FISHER",
+  "map": "MnMississippiLowerWoodsC00R01",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "TROLLURE",
+  "new": "RONDIVE",
+  "level": 29,
+  "source": "MnMississippiLowerWoodsC00R01",
+  "caught": "RONDIVE",
+  "method": "water",
+  "access": "water",
+  "tier": 0,
+  "bstDelta": 30,
+  "oldTypes": [
+   "STEEL",
+   "WATER"
+  ],
+  "newTypes": [
+   "BUG",
+   "WATER"
+  ],
+  "high": 29,
+  "phases": [
+   "day"
+  ],
+  "originLevels": [
+   25
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_RIVER_LOWER_PINE_KEEPER",
+  "map": "MnMississippiLowerWoodsC01R01",
+  "class_": "BIRD KEEPER",
+  "slot": 0,
+  "old": "PINIT",
+  "new": "BURROWBILL",
+  "level": 31,
+  "source": "MnMississippiLowerWoodsC01R01",
+  "caught": "BURROWBILL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": 5,
+  "oldTypes": [
+   "GRASS"
+  ],
+  "newTypes": [
+   "FLYING",
+   "GROUND"
+  ],
+  "high": 31,
+  "phases": [
+   "day",
+   "morning"
+  ],
+  "originLevels": [
+   24
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_RIVER_UPSTREAM_BANK_FISHER",
+  "map": "MnMississippiUpstreamWoodsC00R02",
+  "class_": "FISHER",
+  "slot": 1,
+  "old": "TUGGET",
+  "new": "SCUTLET",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC00R02",
+  "caught": "SCUTLET",
+  "method": "fishing",
+  "access": "OLD_ROD",
+  "tier": 0,
+  "bstDelta": -9,
+  "oldTypes": [
+   "FIRE",
+   "WATER"
+  ],
+  "newTypes": [
+   "WATER"
+  ],
+  "high": 32,
+  "phases": [
+   "day",
+   "night"
+  ],
+  "originLevels": [
+   10
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Old Rod available early; shore and time still required"
+ },
+ {
+  "trainer": "MN_RIVER_UPSTREAM_WOODS_KEEPER",
+  "map": "MnMississippiUpstreamWoodsC01R00",
+  "class_": "BIRD KEEPER",
+  "slot": 0,
+  "old": "BOOMRUFF",
+  "new": "FLOSSAIL",
+  "level": 32,
+  "source": "MnMississippiUpstreamWoodsC01R00",
+  "caught": "FLOSSAIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 0,
+  "bstDelta": -10,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "high": 32,
+  "phases": [
+   "night"
+  ],
+  "originLevels": [
+   27
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_SPX_TRAINER_2",
+  "map": "MnStPaulFairBreederBarn",
+  "class_": "PokéFAN",
+  "slot": 1,
+  "old": "SODCALF",
+  "new": "BURRBUD",
+  "level": 21,
+  "source": "MnR04C00R00",
+  "caught": "BURRBUD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 2,
+  "oldTypes": [
+   "GROUND"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 21,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   17,
+   19,
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_SPX_TRAINER_3",
+  "map": "MnStPaulEastWorkshop",
+  "class_": "SUPER NERD",
+  "slot": 0,
+  "old": "CARTICK",
+  "new": "CHORIP",
+  "level": 20,
+  "source": "MnR04C00R00",
+  "caught": "CHORIP",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -2,
+  "oldTypes": [
+   "POISON",
+   "STEEL"
+  ],
+  "newTypes": [
+   "PSYCHIC",
+   "WATER"
+  ],
+  "high": 20,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_SPX_TRAINER_4",
+  "map": "MnStPaulLowertownExchange3F",
+  "class_": "BIRD KEEPER",
+  "slot": 1,
+  "old": "BOOMRUFF",
+  "new": "FLOSSAIL",
+  "level": 22,
+  "source": "MnR04C00R00",
+  "caught": "FLOSSAIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -10,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "high": 22,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   21
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_SPX_TRAINER_5",
+  "map": "MnStPaulSummitExhibitionClub",
+  "class_": "GENTLEMAN",
+  "slot": 0,
+  "old": "BOOMRUFF",
+  "new": "FLOSSAIL",
+  "level": 21,
+  "source": "MnR04C00R00",
+  "caught": "FLOSSAIL",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -10,
+  "oldTypes": [
+   "FLYING",
+   "NORMAL"
+  ],
+  "newTypes": [
+   "FLYING",
+   "POISON"
+  ],
+  "high": 21,
+  "phases": [
+   "morning"
+  ],
+  "originLevels": [
+   21
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_SPX_TRAINER_7",
+  "map": "MnStPaulWestsideArena",
+  "class_": "BLACKBELT",
+  "slot": 0,
+  "old": "SODCALF",
+  "new": "RILLBOW",
+  "level": 21,
+  "source": "MnStPaul",
+  "caught": "RILLBOW",
+  "method": "water",
+  "access": "water",
+  "tier": 1,
+  "bstDelta": 26,
+  "oldTypes": [
+   "GROUND"
+  ],
+  "newTypes": [
+   "FIGHTING",
+   "WATER"
+  ],
+  "high": 21,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   23
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "Surf permission required"
+ },
+ {
+  "trainer": "MN_SPX_TRAINER_8",
+  "map": "MnStPaul",
+  "class_": "CAMPER",
+  "slot": 0,
+  "old": "SODCALF",
+  "new": "BURRBUD",
+  "level": 20,
+  "source": "MnR04C00R00",
+  "caught": "BURRBUD",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": 2,
+  "oldTypes": [
+   "GROUND"
+  ],
+  "newTypes": [
+   "GRASS"
+  ],
+  "high": 20,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   17,
+   19,
+   20
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ },
+ {
+  "trainer": "MN_SPX_TRAINER_8",
+  "map": "MnStPaul",
+  "class_": "CAMPER",
+  "slot": 1,
+  "old": "BRISTUB",
+  "new": "HUSHISS",
+  "level": 21,
+  "source": "MnR04C00R00",
+  "caught": "HUSHISS",
+  "method": "grass",
+  "access": "grass",
+  "tier": 2,
+  "bstDelta": -11,
+  "oldTypes": [
+   "NORMAL"
+  ],
+  "newTypes": [
+   "NORMAL",
+   "POISON"
+  ],
+  "high": 21,
+  "phases": [
+   "day",
+   "morning",
+   "night"
+  ],
+  "originLevels": [
+   17
+  ],
+  "relationship": "exact local catch",
+  "accessNote": "walking/first-visit habitat"
+ }
+]

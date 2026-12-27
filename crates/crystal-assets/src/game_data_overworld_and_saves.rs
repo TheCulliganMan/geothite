@@ -3559,7 +3559,21 @@ impl GameDataSet {
         // Accept one complete authored version, never a mixture of old and
         // revised slots or a move copied out of an untrusted save.
         let mut quality = trainer.clone().into_owned();
-        if crate::battle_quality::prepare(self, &mut quality)? {
+        let quality_changed = crate::battle_quality::prepare(self, &mut quality)?;
+        let mut ecology = quality.clone();
+        if crate::local_trainer_ecology::prepare(self, &mut ecology)? {
+            let local_party = materialize_trainer_party(
+                &ecology, &self.pokemon, &self.learnsets, &self.moves, &self.growth_rates,
+            ).map_err(|error| anyhow::anyhow!("compiled local trainer party: {error}"))?;
+            if validate_saved_trainer_enemy_party_identity(
+                &trainer.trainer_id, enemy_party, enemy_pokemon, &local_party,
+            ).is_ok() {
+                return Ok(());
+            }
+        }
+        // Preserve 2603 and the previous battle-quality version as full
+        // alternatives; never combine old and newly local team members.
+        if quality_changed {
             let revised_party = materialize_trainer_party(
                 &quality,
                 &self.pokemon,

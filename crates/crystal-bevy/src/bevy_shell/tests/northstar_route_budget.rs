@@ -531,9 +531,15 @@ fn check_lineups(data: &GameDataSet) -> Result<()> {
         }
         changed += 1;
         ensure!(current.enemy_party.len() == t.party.len(), "{id} team size");
-        for (mon, authored) in current.enemy_party.iter().zip(&t.party) {
+        for (index, (mon, authored)) in current.enemy_party.iter().zip(&t.party).enumerate() {
             ensure!(
-                mon.species.id == authored.species
+                (mon.species.id == authored.species
+                    || data.local_trainer_ecology_replacement(
+                        id,
+                        index,
+                        &authored.species,
+                        &mon.species.id
+                    ))
                     && mon.item == authored.item
                     && mon.level <= authored.level,
                 "identity {id}"
@@ -569,5 +575,148 @@ fn check_lineups(data: &GameDataSet) -> Result<()> {
     }
     println!("Checked {changed} changed lineups and prior saved teams");
     ensure!(changed >= 100, "missing campaign changes");
+    Ok(())
+}
+
+/// The exact map encounter catalog and native trainer battle preparation must
+/// agree for every reviewed ordinary slot. Disposable state only; no input,
+/// travel, combat turns, story mutation, or campaign playthrough.
+#[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with current Northstar runtime overlays"]
+fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
+    let (_, runtime) = winona::load();
+    let data = runtime.data();
+    let rows: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/teams.json"
+    ))?;
+    let mut grouped = std::collections::BTreeMap::<String, Vec<&serde_json::Value>>::new();
+    let mut legacy_data = data.clone();
+    for row in &rows {
+        let id = row["trainer"].as_str().context("reviewed trainer")?;
+        grouped.entry(id.to_owned()).or_default().push(row);
+        // The ecology binding requires this actual owning map. The preceding
+        // native team programs are otherwise identical and remain available.
+        legacy_data
+            .maps
+            .remove(row["map"].as_str().context("owning map")?);
+    }
+    let mut checked = 0usize;
+    let mut rejected_mix = false;
+    for level in [1, 100] {
+        let mut state = GameState::reset_wram_for_new_game();
+        assert!(state.storage.party.add_pokemon(data.create_pokemon(
+            "KINDLIT",
+            level,
+            Dv::default()
+        )?));
+        state.sync_party_from_storage();
+        for (id, rs) in &grouped {
+            let authored = data.trainers.get(id).context(id)?;
+            let owner = &data.maps[rs[0]["map"].as_str().context("owner")?];
+            let request = owner
+                .trainer_scripts
+                .values()
+                .find(|r| r.trainer_id == *id)
+                .or_else(|| {
+                    owner
+                        .scripted_trainer_battles
+                        .iter()
+                        .map(|r| &r.request)
+                        .find(|r| r.trainer_id == *id)
+                })
+                .with_context(|| format!("{id} actual encounter"))?
+                .clone();
+            let TrainerBattleStartStatus::Started(current) =
+                data.trainer_battle_start(&state, request.clone())?
+            else {
+                anyhow::bail!("{id} native current")
+            };
+            let TrainerBattleStartStatus::Started(old) =
+                legacy_data.trainer_battle_start(&state, request.clone())?
+            else {
+                anyhow::bail!("{id} native legacy")
+            };
+            ensure!(
+                current.enemy_party.len() == old.enemy_party.len(),
+                "{id} team size"
+            );
+            ensure!(
+                current
+                    .enemy_party
+                    .iter()
+                    .map(|m| (m.level, &m.item, &m.dvs))
+                    .eq(old.enemy_party.iter().map(|m| (m.level, &m.item, &m.dvs))),
+                "{id} preserved levels/items/DVs"
+            );
+            for (i, (a, b)) in current.enemy_party.iter().zip(&old.enemy_party).enumerate() {
+                if let Some(row) = rs.iter().find(|r| r["slot"].as_u64() == Some(i as u64)) {
+                    ensure!(
+                        a.species.id == row["new"].as_str().unwrap()
+                            && b.species.id == row["old"].as_str().unwrap(),
+                        "{id}/{i} expected old {} new {}, got {} -> {}",
+                        row["old"],
+                        row["new"],
+                        b.species.id,
+                        a.species.id
+                    );
+                    ensure!(
+                        data.local_trainer_ecology_replacement(id, i, &b.species.id, &a.species.id),
+                        "{id}/{i} effective local origin"
+                    );
+                    ensure!(
+                        a.moves.iter().all(|m| data.learnsets[&a.species.id]
+                            .iter()
+                            .any(|l| l.0 <= a.level && l.1 == m.name)),
+                        "{id}/{i} natural moves"
+                    );
+                    ensure!(
+                        a.moves.iter().any(|m| data.moves[&m.name].power > 1),
+                        "{id}/{i} active attack"
+                    );
+                    checked += 1;
+                } else {
+                    ensure!(a == b, "{id}/{i} unreviewed mutation");
+                }
+            }
+            for battle in [&current, &old] {
+                data.validate_saved_trainer_enemy_party_for_player(
+                    authored,
+                    &battle.enemy_party,
+                    &battle.enemy_pokemon,
+                    &request.source_script,
+                    &state.storage.party,
+                )
+                .with_context(|| format!("{id} preserve full saved roster"))?;
+            }
+            if !rejected_mix && rs.len() > 1 {
+                let slot = rs[1]["slot"].as_u64().unwrap() as usize;
+                if slot > 0 {
+                    let mut mixed = current.enemy_party.clone();
+                    mixed[slot] = old.enemy_party[slot].clone();
+                    ensure!(
+                        data.validate_saved_trainer_enemy_party_for_player(
+                            authored,
+                            &mixed,
+                            &current.enemy_pokemon,
+                            &request.source_script,
+                            &state.storage.party
+                        )
+                        .is_err(),
+                        "mixed old/new roster accepted"
+                    );
+                    rejected_mix = true;
+                }
+            }
+        }
+    }
+    ensure!(
+        checked == rows.len() * 2 && rejected_mix,
+        "missing ecology receipt"
+    );
+    println!(
+        "Verified {} native prepared member substitutions across {} trainers at both Guide endpoints, complete legacy/current saves, and mixed-roster rejection",
+        rows.len(),
+        grouped.len()
+    );
     Ok(())
 }

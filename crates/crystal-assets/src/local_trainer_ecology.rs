@@ -1,0 +1,357 @@
+//! Reviewed ordinary trainer partners, matched to their real local ecosystem.
+//! No stored trainer, metadata, reward, trigger, AI flags, or actor is changed.
+//! Apply to the prepared battle copy after Journey levels/moves. Old saves can
+//! still validate their complete previous parties; the Guide asks that same
+//! production battle preparation, rather than substituting an unrelated list.
+use crate::GameDataSet;
+use anyhow::Result;
+use crystal_core::models::{LearnedMove, Move, PokemonSpecies, Trainer, TrainerPartyPokemon};
+use crystal_core::world::encounters::WildEncounterTable;
+use serde::Deserialize;
+use std::{collections::BTreeSet, sync::OnceLock};
+
+#[derive(Debug, Deserialize)]
+struct Swap {
+    trainer: String,
+    map: String,
+    slot: usize,
+    old: String,
+    new: String,
+    level: u8,
+    high: u8,
+    source: String,
+    caught: String,
+    access: String,
+}
+fn swaps() -> &'static [Swap] {
+    static ROWS: OnceLock<Vec<Swap>> = OnceLock::new();
+    ROWS.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../../planning/minnesota/revisions/1227-local-trainer-ecology/teams.json"
+        ))
+        .expect("reviewed local trainer receipts")
+    })
+}
+pub(crate) fn applies(data: &GameDataSet, id: &str) -> bool {
+    data.competitive_battles
+        && !data.minnesota_trainer_scaling
+        && !data.trainer_rematches
+        && data.maps.contains_key("MnBoundaryIntake")
+        && swaps().iter().any(|s| s.trainer == id)
+}
+fn table_has(table: &WildEncounterTable, name: &str) -> bool {
+    table
+        .morning
+        .iter()
+        .chain(&table.day)
+        .chain(&table.night)
+        .any(|s| s.species == name)
+}
+fn origin(data: &GameDataSet, s: &Swap) -> bool {
+    let name = s.caught.as_str();
+    let map = s.source.as_str();
+    let Some(room) = data.maps.get(map) else {
+        return false;
+    };
+    match s.access.as_str() {
+        "grass" => data.wild_encounters.get(map).is_some_and(|w| {
+            w.grass_rates
+                .as_ref()
+                .is_some_and(|r| r.values().any(|v| *v > 0))
+                && w.grass.as_ref().is_some_and(|t| table_has(t, name))
+                || w.zones
+                    .iter()
+                    .any(|z| z.grass_rates.values().any(|r| *r > 0) && table_has(&z.grass, name))
+        }),
+        "water" => data.wild_encounters.get(map).is_some_and(|w| {
+            w.water_rate.is_some_and(|r| r > 0)
+                && w.water.as_ref().is_some_and(|t| table_has(t, name))
+        }),
+        "headbutt" => data
+            .field_encounters
+            .get(map)
+            .and_then(|f| f.tables.get("headbutt"))
+            .is_some_and(|t| {
+                t.common
+                    .iter()
+                    .chain(&t.rare)
+                    .any(|e| e.species == name && e.weight > 0)
+            }),
+        "OLD_ROD" | "GOOD_ROD" | "SUPER_ROD" => {
+            let group = room
+                .attributes
+                .fishing_group
+                .as_ref()
+                .and_then(|g| data.fishing.groups.get(g));
+            group
+                .and_then(|g| g.rod_tables.get(&s.access))
+                .is_some_and(|tab| {
+                    tab.slots.iter().any(|slot| {
+                        slot.species.as_deref() == Some(name)
+                            || slot
+                                .time_group
+                                .as_ref()
+                                .and_then(|g| data.fishing.time_groups.get(g))
+                                .is_some_and(|t| t.day_species == name || t.night_species == name)
+                    })
+                })
+        }
+        _ => false,
+    }
+}
+fn family_root<'a>(data: &'a GameDataSet, mut species: &'a str) -> &'a str {
+    // Protect against malformed branching/cycles in an unrelated modpack.
+    for _ in 0..8 {
+        let Some((parent, _)) = data
+            .evolutions
+            .0
+            .iter()
+            .find(|(_, rows)| rows.iter().any(|e| e.species == species))
+        else {
+            break;
+        };
+        species = parent;
+    }
+    species
+}
+fn legal_descendant(data: &GameDataSet, caught: &str, new: &str, level: u8) -> bool {
+    if caught == new {
+        // A directly caught stage can be lower than its evolution threshold
+        // in another game, but an ordinary opponent must never gain an early
+        // level evolution as an incidental result of this ecology pass.
+        return !data
+            .evolutions
+            .0
+            .values()
+            .flatten()
+            .any(|e| e.species == new && e.level.is_some_and(|l| l > level));
+    }
+    let mut queue = vec![caught];
+    let mut visited = BTreeSet::new();
+    while let Some(s) = queue.pop() {
+        if !visited.insert(s) {
+            continue;
+        }
+        if s == new {
+            return true;
+        }
+        if let Some(rows) = data.evolutions.0.get(s) {
+            for e in rows {
+                if e.level.is_none_or(|l| l <= level) {
+                    queue.push(e.species.as_str());
+                }
+            }
+        }
+    }
+    false
+}
+fn bst(s: &PokemonSpecies) -> u16 {
+    let b = &s.base_stats;
+    b.hp + b.attack + b.defense + b.special_attack + b.special_defense + b.speed
+}
+fn is_attack(m: &Move) -> bool {
+    m.power > 1
+        && m.pp > 0
+        && !matches!(
+            m.name.as_str(),
+            "EXPLOSION" | "SELFDESTRUCT" | "STRUGGLE" | "CURD_CRUNCH"
+        )
+}
+fn natural_moves(
+    data: &GameDataSet,
+    slot: &TrainerPartyPokemon,
+    new: &PokemonSpecies,
+) -> Option<Vec<LearnedMove>> {
+    let old_moves = data.learnsets.get(&slot.species)?;
+    let old_power = slot
+        .moves
+        .iter()
+        .filter_map(|m| data.moves.get(&m.name))
+        .chain(
+            old_moves
+                .iter()
+                .filter(|l| l.0 <= slot.level)
+                .filter_map(|l| data.moves.get(&l.1)),
+        )
+        .filter(|m| is_attack(m))
+        .map(|m| m.power)
+        .max()
+        .unwrap_or(40);
+    let cap = 40_u16.max(old_power.saturating_add(10));
+    let mut candidates: Vec<_> = data
+        .learnsets
+        .get(&new.id)?
+        .iter()
+        .filter(|row| row.0 <= slot.level)
+        .filter_map(|row| data.moves.get(&row.1))
+        .filter(|m| m.pp > 0)
+        .collect();
+    candidates.sort_by_key(|m| m.source_index);
+    candidates.dedup_by_key(|m| m.source_index);
+    let stab = |m: &Move| m.move_type == new.type1 || m.move_type == new.type2;
+    let mut attack: Vec<_> = candidates
+        .iter()
+        .copied()
+        .filter(|m| is_attack(m) && m.power <= cap)
+        .collect();
+    // No stronger fixed-damage, OHKO or high-level surprise was introduced.
+    if attack.is_empty() {
+        return None;
+    }
+    attack.sort_by_key(|m| {
+        std::cmp::Reverse((
+            stab(m),
+            u32::from(m.power) * u32::from(m.accuracy.max(80)),
+            m.power,
+            m.source_index,
+        ))
+    });
+    let mut chosen = vec![attack[0]];
+    if let Some(second) = attack
+        .iter()
+        .copied()
+        .find(|m| m.move_type != chosen[0].move_type)
+    {
+        chosen.push(second);
+    }
+    // Ordinary field partners should always show one honest attack. Add an
+    // earlier natural technique rather than machines or arbitrary coverage.
+    let support = candidates.iter().copied().filter(|m| {
+        m.power == 0
+            && matches!(
+                m.name.as_str(),
+                "GROWL"
+                    | "LEER"
+                    | "TAIL_WHIP"
+                    | "DEFENSE_CURL"
+                    | "HARDEN"
+                    | "SAND_ATTACK"
+                    | "GROWTH"
+                    | "FOCUS_ENERGY"
+                    | "QUICK_GUARD"
+                    | "AGILITY"
+                    | "AMNESIA"
+                    | "BARRIER"
+                    | "REFLECT"
+                    | "LIGHT_SCREEN"
+                    | "SCARY_FACE"
+                    | "STUN_SPORE"
+                    | "POISONPOWDER"
+                    | "SUPERSONIC"
+                    | "CONFUSE_RAY"
+                    | "SING"
+                    | "STRING_SHOT"
+                    | "SMOKESCREEN"
+                    | "MIST"
+                    | "PROTECT"
+            )
+    });
+    if let Some(m) = support.max_by_key(|m| {
+        data.learnsets[&new.id]
+            .iter()
+            .filter(|r| r.1 == m.name && r.0 <= slot.level)
+            .map(|r| r.0)
+            .max()
+            .unwrap_or(0)
+    }) {
+        chosen.push(m);
+    }
+    for m in attack {
+        if chosen.len() >= 4 {
+            break;
+        }
+        if !chosen.iter().any(|x| x.name == m.name) {
+            chosen.push(m);
+        }
+    }
+    Some(
+        chosen
+            .into_iter()
+            .map(|m| LearnedMove {
+                name: m.name.clone(),
+                current_pp: m.pp,
+                pp_ups: 0,
+            })
+            .collect(),
+    )
+}
+
+pub(crate) fn prepare(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
+    if !applies(data, &team.trainer_id) {
+        return Ok(false);
+    }
+    let mut changed = false;
+    for s in swaps().iter().filter(|s| s.trainer == team.trainer_id) {
+        let Some(slot) = team.party.get(s.slot) else {
+            continue;
+        };
+        if slot.species != s.old || slot.level < s.level || slot.level > s.high || !origin(data, s)
+        {
+            continue;
+        }
+        // Bind to the actual owning encounter, never a coincidentally named
+        // trainer from a different edition or a new future event.
+        let Some(owner) = data.maps.get(&s.map) else {
+            continue;
+        };
+        if !owner
+            .trainer_scripts
+            .values()
+            .any(|r| r.trainer_id == s.trainer)
+            && !owner
+                .scripted_trainer_battles
+                .iter()
+                .any(|r| r.request.trainer_id == s.trainer)
+        {
+            continue;
+        }
+        let (Some(old), Some(new)) = (data.pokemon.get(&s.old), data.pokemon.get(&s.new)) else {
+            continue;
+        };
+        if new.catch_rate <= 15
+            || crate::starter_habitats::StarterHabitats::starter(&s.new).is_some()
+            || !legal_descendant(data, &s.caught, &s.new, slot.level)
+            || bst(old).abs_diff(bst(new)) > 60
+        {
+            continue;
+        }
+        if team
+            .party
+            .iter()
+            .enumerate()
+            .any(|(i, p)| i != s.slot && family_root(data, &p.species) == family_root(data, &s.new))
+        {
+            continue;
+        }
+        let Some(moves) = natural_moves(data, slot, new) else {
+            continue;
+        };
+        let slot = &mut team.party[s.slot];
+        slot.species.clone_from(&s.new);
+        slot.moves = moves;
+        changed = true;
+    }
+    Ok(changed)
+}
+
+impl GameDataSet {
+    /// Allow analytics and regression tests to recognize reviewed substitutions
+    /// without treating an unrelated species as equivalent. Effective habitat
+    /// ownership is always checked against the installed runtime tables.
+    pub fn local_trainer_ecology_replacement(
+        &self,
+        id: &str,
+        index: usize,
+        old: &str,
+        new: &str,
+    ) -> bool {
+        applies(self, id)
+            && swaps().iter().any(|s| {
+                s.trainer == id
+                    && s.slot == index
+                    && s.old == old
+                    && s.new == new
+                    && origin(self, s)
+            })
+    }
+}

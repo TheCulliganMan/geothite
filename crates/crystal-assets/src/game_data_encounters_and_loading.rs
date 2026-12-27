@@ -3457,6 +3457,7 @@ impl GameDataSet {
             || request.trainer_id.starts_with("MN_JOSIE_")
             || crate::gym_specialties::applies(self, &request.trainer_id)
             || crate::battle_quality::applies(self, &request.trainer_id)
+            || crate::local_trainer_ecology::applies(self, &request.trainer_id)
             || request.trainer_id == crate::operations_guard::ID
             || self.journey_team(&request.trainer_id).is_some()
             || self.campaign_battle(&request.trainer_id).is_some()
