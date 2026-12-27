@@ -128,7 +128,7 @@ impl Plugin for BattleViewPlugin {
             Shader::from_wesl
         );
         aura::register(app);
-        app.add_systems(Update, shore::drift);
+        app.add_systems(Update, (shore::drift, kettle::drift));
         app.init_resource::<VisualBattleFrame>()
             .init_resource::<crystal_render_api::BattleLocationFrame>()
             .init_resource::<EncounterTerrain>()
@@ -448,7 +448,7 @@ fn resolve_battle_profile(
 #[derive(Component)]
 struct BattleLight;
 #[derive(Component)]
-struct BattleArena(VisualBattleEnvironment, bool);
+struct BattleArena(VisualBattleEnvironment, bool, bool);
 #[derive(Component)]
 struct BattleGround;
 #[derive(Component)]
@@ -2235,11 +2235,12 @@ fn sync_battle_scene(
     // Keep one stage and its moving parts. Camera changes and party swaps
     // can adjust the spacing without rebuilding scenery.
     let mut create_stage = active && regional_stage;
+    let kettle_stage = kettle_arena(&frame);
     let stage_pose = Transform::from_scale(Vec3::new(layout.arena_scale, 1., layout.arena_scale));
     for (entity, stage, mut visibility, mut transform) in &mut arenas {
         if !create_stage {
             visibility.set_if_neq(Visibility::Hidden);
-        } else if stage.0 == frame.environment && stage.1 == frame.doubles.is_some() {
+        } else if stage.0 == frame.environment && stage.1 == frame.doubles.is_some() && stage.2 == kettle_stage {
             visibility.set_if_neq(Visibility::Visible);
             transform.set_if_neq(stage_pose);
             create_stage = false;
@@ -2248,14 +2249,17 @@ fn sync_battle_scene(
         }
     }
     if create_stage {
-        let (mut geometry, mut ground) = arena_parts(frame.environment, frame.doubles.is_some());
+        let (mut geometry, mut ground) = if kettle_stage {
+            let (mut g,mut m)=(SurfaceMeshData::default(),SurfaceMeshData::default());
+            kettle::append(&mut g,&mut m);(m,g)
+        } else {arena_parts(frame.environment, frame.doubles.is_some())};
         if scene.vertex_lighting {
             geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
             ground.colors = vertex_lit_colors(&ground, Quat::IDENTITY);
         }
         let stage = commands
             .spawn((
-                BattleArena(frame.environment, frame.doubles.is_some()),
+                BattleArena(frame.environment, frame.doubles.is_some(), kettle_stage),
                 Mesh3d(meshes.add(geometry.into_mesh())),
                 MeshMaterial3d(scene.surface_material.clone()),
                 stage_pose,
@@ -2263,7 +2267,7 @@ fn sync_battle_scene(
                 RenderLayers::layer(BATTLE_LAYER),
             ))
             .id();
-        if let Some(slot) = ground_material::slot(frame.environment)
+        if let Some(slot) = ground_material::slot(if kettle_stage {VisualBattleEnvironment::Cave} else {frame.environment})
             && !ground.indices.is_empty()
         {
             let mut ground_mesh = ground.into_mesh();
@@ -2280,7 +2284,9 @@ fn sync_battle_scene(
                 BattleGround,
             ));
         }
-        if frame.environment == VisualBattleEnvironment::Water {
+        if kettle_stage {
+            kettle::populate(&mut commands,&mut meshes,&scene.surface_material,stage);
+        } else if frame.environment == VisualBattleEnvironment::Water {
             shore::populate(&mut commands, &mut meshes, &scene.surface_material, stage);
         }
     }
@@ -2328,7 +2334,7 @@ fn sync_battle_scene(
         material.base_color = base_color;
         material.emissive = emissive;
     }
-    if let Some(slot) = ground_material::slot(frame.environment) {
+    if let Some(slot) = ground_material::slot(if kettle_stage {VisualBattleEnvironment::Cave} else {frame.environment}) {
         let handle = &scene.ground_materials[slot];
         if materials.get(handle).is_some_and(|material| {
             material.base_color != base_color || material.emissive != emissive
@@ -3421,6 +3427,12 @@ fn element_color(element: &str) -> [f32; 4] {
 mod flourish;
 #[path = "battle_shore.rs"]
 mod shore;
+#[path = "battle_kettle.rs"]
+mod kettle;
+
+fn kettle_arena(frame:&VisualBattleFrame)->bool {
+    frame.map_id.as_ref()=="MnDevilsKettle" && frame.environment==VisualBattleEnvironment::Water
+}
 #[path = "battle_diorama.rs"]
 mod diorama;
 #[path = "battle_ground_material.rs"]
