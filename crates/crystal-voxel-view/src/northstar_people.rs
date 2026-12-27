@@ -134,7 +134,7 @@ impl Model {
             indices,
             ..Default::default()
         };
-        crate::open_people_skin::shading::apply(rig, &mut surface);
+        crate::open_people_skin::shading::apply_northstar(rig, &mut surface);
         let mut mesh = surface.into_mesh();
         mesh.insert_attribute(
             Mesh::ATTRIBUTE_JOINT_INDEX,

@@ -18,6 +18,29 @@ fn coverage(offset: Vec3, normal: Vec3, radius: f32) -> f32 {
 /// Bake once, before the appearance crosses the worker boundary. Separate
 /// uniform layers keep their exact authored palette.
 pub(crate) fn apply(rig: &PersonRig, mesh: &mut SurfaceMeshData) {
+    apply_contact(rig, mesh, false);
+}
+
+/// Northstar's hand-inked hero and NPC meshes already have layered painted
+/// face geometry. At native field distance, applying the full painted-body
+/// contact pass to the face again buries the expression under caps at night.
+/// Keep a softer local face pass without flattening clothing or body shadows.
+pub(crate) fn apply_northstar(rig: &PersonRig, mesh: &mut SurfaceMeshData) {
+    apply_contact(rig, mesh, true);
+}
+
+fn contact_strength(northstar: bool, y: f32, head_y: f32, scale: f32) -> f32 {
+    if northstar {
+        // Smooth transition from the neck to the head, preserving the
+        // existing physical body/shoe grounding and all directional light.
+        let head = ((y - (head_y - scale * 0.22)) / (scale * 0.18)).clamp(0., 1.);
+        0.34 - 0.14 * head * head * (3. - 2. * head)
+    } else {
+        0.34
+    }
+}
+
+fn apply_contact(rig: &PersonRig, mesh: &mut SurfaceMeshData, northstar: bool) {
     let joint = |id: usize| rig.inverse_binds[id].inverse().w_axis.truncate();
     let head = joint(rig.head_joint);
     let hips = joint(rig.hips_joint);
@@ -45,7 +68,9 @@ pub(crate) fn apply(rig: &PersonRig, mesh: &mut SurfaceMeshData) {
             shade += (1. - distance * distance).max(0.) * coverage(knee - p, n, 0.16 * scale);
         }
         let floor = (1. - (p.y - rig.floor) / (0.17 * scale)).clamp(0., 1.);
-        let light = 1. - 0.34 * shade.min(1.) - 0.26 * floor * floor;
+        let light = 1.
+            - contact_strength(northstar, p.y, head.y, scale) * shade.min(1.)
+            - 0.26 * floor * floor;
         for channel in &mut color[..3] {
             *channel *= light;
         }
@@ -56,6 +81,14 @@ pub(crate) fn apply(rig: &PersonRig, mesh: &mut SurfaceMeshData) {
 mod tests {
     use super::{Vec3, coverage};
 
+    #[test]
+    fn northstar_face_contact_fill_does_not_change_body_or_other_actor_shading() {
+        let f = super::contact_strength;
+        assert_eq!(f(true, 1.0, 3.0, 2.0), 0.34);
+        assert_eq!(f(false, 3.0, 3.0, 2.0), 0.34);
+        assert!((f(true, 3.0, 3.0, 2.0) - 0.20).abs() < 1e-6);
+        assert!(f(true, 2.75, 3.0, 2.0) < 0.34);
+    }
     #[test]
     fn exposed_paint_stays_clear_while_contact_shading_softens_with_distance() {
         let mut previous = 1.;

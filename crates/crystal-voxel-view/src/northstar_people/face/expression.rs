@@ -49,7 +49,7 @@ impl Expression {
         const RUSSET: u32 = 0x9a4033;
         const SLATE: u32 = 0x4b5a72;
         // The final two columns control eye spacing and cant in thousandths of a bind unit.
-        let (gaze, mouth, iris, spacing, tilt) = match d.source {
+        let (gaze, mouth, iris, spacing, tilt) = match d.semantic_source() {
             "mn_leader_varel" => (Sharp, Calm, 0x086a86, 209, 25),
             "mn_leader_torven" => (Closed, Grin, MOSS, 215, 6),
             "mn_leader_avrin" => (Sharp, Smirk, PLUM, 214, 31),
@@ -132,6 +132,37 @@ impl Expression {
             "mn_resident_mom" => (Kind, Smile, HONEY, 217, -6),
             "mn_player_m" => (Bold, Smile, LAKE, 209, 18),
             "mn_player_f" => (Bright, Smirk, TEAL, 215, 13),
+            // The local crowd used to share the same bland default expression.
+            // Preserve the personality of a role when its authored wardrobe
+            // changes, while using its own palette and head sculpt.
+            "mn_local_baker" | "mn_local_snack_vendor" => (Kind, Grin, HONEY, 220, 5),
+            "mn_local_artisan" | "mn_local_printer" => (Wise, Smirk, COCOA, 228, 7),
+            "mn_local_seed_saver" | "mn_local_orchardist" => (Kind, Calm, MOSS, 223, -8),
+            "mn_local_naturalist" | "mn_local_birder" => (Curious, Wonder, LAKE, 216, 4),
+            "mn_local_runner" | "mn_local_balloon_kid" => (Bright, Laugh, HONEY, 208, 7),
+            "mn_local_ribbon" => (Bright, Grin, PLUM, 221, -5),
+            "mn_local_fairgoer" | "mn_local_spectator" => (Quiet, Smile, TEAL, 212, 8),
+            "mn_local_traveler" | "mn_local_walker" | "mn_local_daytripper" => {
+                (Level, Smile, SLATE, 225, -2)
+            }
+            "mn_local_guide" | "mn_local_lakeside" | "mn_local_outfitter" => {
+                (Bold, Smile, LAKE, 214, 13)
+            }
+            "mn_local_dispatcher" => (Level, Calm, COCOA, 227, 0),
+            "mn_var_miner" | "mn_var_smelter" | "mn_var_quarry_worker" => {
+                (Sharp, Set, SLATE, 224, 21)
+            }
+            "mn_var_camp_cook" | "mn_var_ice_angler_f" => (Kind, Grin, HONEY, 221, 8),
+            "mn_var_field_ranger"
+            | "mn_var_wildlife_ranger"
+            | "mn_var_park_ranger"
+            | "mn_var_river_warden"
+            | "mn_var_backcountry_guide" => (Level, Smile, MOSS, 222, 12),
+            source if source.starts_with("mn_var_schoolboy_") => (Curious, Wonder, COCOA, 216, 7),
+            source if source.starts_with("mn_var_youngster_") => (Bold, Grin, BLUE, 209, 15),
+            source if source.starts_with("mn_var_lass_") => (Bright, Smile, PLUM, 218, -5),
+            source if source.starts_with("mn_var_scientist_") => (Curious, Smirk, HONEY, 228, 10),
+            source if source.starts_with("mn_var_fisher_") => (Wise, Calm, MOSS, 229, -7),
             _ => (Kind, Smile, COCOA, 215, 0),
         };
         Self {
@@ -141,5 +172,27 @@ impl Expression {
             spacing: spacing as f32 * 0.001,
             tilt: tilt as f32 * 0.001,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::northstar_people::Model;
+
+    #[test]
+    fn native_fair_wardrobes_keep_their_role_but_have_distinct_expressions() {
+        let face = |id| Expression::for_design(Model::find(id).unwrap().design());
+        let baker = face("mn_local_baker_wardrobe_gold");
+        let vendor = face("mn_local_snack_vendor_wardrobe_deep");
+        let runner = face("mn_local_runner_wardrobe_deep");
+        let spectator = face("mn_local_spectator_wardrobe_gold");
+        assert!(baker.gaze == Gaze::Kind && baker.mouth == Mouth::Grin);
+        assert!(vendor.gaze == Gaze::Kind && vendor.mouth == Mouth::Grin);
+        assert!(runner.gaze == Gaze::Bright && runner.mouth == Mouth::Laugh);
+        assert!(spectator.gaze == Gaze::Quiet && spectator.mouth == Mouth::Smile);
+        let base = face("mn_resident_gramps");
+        let gray = face("mn_resident_granny_wardrobe_gray");
+        assert!(base.gaze == Gaze::Closed && gray.gaze == Gaze::Wise);
     }
 }

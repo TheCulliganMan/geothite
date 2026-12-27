@@ -43,6 +43,59 @@ fn cook(m: &mut Figure, d: &Design) {
     );
 }
 
+// At the Fair, food-stall owners need a readable occupation even when
+// reduced to a forty-pixel figure. A tailored bib and pocket follow body
+// contours; no oversized utensils or repeated camp cook frying pan.
+fn vendor_apron(m: &mut Figure, d: &Design, baker: bool) {
+    let cloth = if baker { 0xf7eed9 } else { d.trim };
+    let edge = if baker { d.accent } else { d.top };
+    for side in [-1., 1.] {
+        m.line(
+            S,
+            cloth,
+            v(side * 0.18, 2.38, 0.24),
+            v(side * 0.15, 2.19, 0.32),
+            0.032,
+        );
+        m.line(
+            C,
+            cloth,
+            v(side * 0.15, 2.19, 0.32),
+            v(side * 0.13, 2.04, 0.37),
+            0.028,
+        );
+    }
+    // Larger lower half reads above the counter, with apron strings tied
+    // on the rear so the side and rear view retain the silhouette.
+    m.block(C, cloth, v(0., 1.93, 0.35), v(0.22, 0.23, 0.032));
+    m.block(B, cloth, v(0., 1.48, 0.31), v(0.31, 0.30, 0.04));
+    m.block(B, edge, v(0., 1.68, 0.36), v(0.32, 0.032, 0.026));
+    m.block(B, edge, v(0.075, 1.47, 0.37), v(0.16, 0.095, 0.015));
+    m.block(B, cloth, v(0.075, 1.49, 0.39), v(0.143, 0.064, 0.013));
+    for side in [-1., 1.] {
+        m.line(
+            B,
+            edge,
+            v(side * 0.3, 1.68, 0.29),
+            v(side * 0.32, 1.68, -0.12),
+            0.026,
+        );
+        m.line(
+            B,
+            edge,
+            v(side * 0.32, 1.68, -0.12),
+            v(0., 1.69, -0.27),
+            0.026,
+        );
+        m.line(
+            B,
+            edge,
+            v(0., 1.69, -0.27),
+            v(side * 0.15, 1.55, -0.31),
+            0.024,
+        );
+    }
+}
 fn binoculars(m: &mut Figure, body: u32) {
     for side in [-1., 1.] {
         m.line(
@@ -137,8 +190,10 @@ fn beekeeper(m: &mut Figure) {
 }
 
 pub(super) fn build(m: &mut Figure, d: &Design) {
-    match d.source {
+    match d.semantic_source() {
         "mn_var_camp_cook" => cook(m, d),
+        "mn_local_baker" => vendor_apron(m, d, true),
+        "mn_local_snack_vendor" => vendor_apron(m, d, false),
         "mn_var_beekeeper" => beekeeper(m),
         "mn_var_canoe_guide" => life_paddle(m, d),
         "mn_var_night_naturalist"
@@ -158,5 +213,35 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
         | "mn_var_prospector"
         | "mn_var_fossil_researcher" => belt_tool(m, d, true),
         _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::northstar_people::Model;
+
+    #[test]
+    fn fair_vendor_wardrobes_retain_weighted_aprons() {
+        for key in [
+            "mn_local_baker",
+            "mn_local_baker_wardrobe_gray",
+            "mn_local_snack_vendor",
+            "mn_local_snack_vendor_wardrobe_deep",
+        ] {
+            let model = Model::find(key).unwrap();
+            let mut apron = Figure::default();
+            build(&mut apron, model.design());
+            assert!(
+                !apron.positions.is_empty(),
+                "{key} lost its occupation prop"
+            );
+            assert_eq!(apron.joints.len(), apron.positions.len());
+            assert_eq!(apron.weights.len(), apron.positions.len());
+        }
+        let spectator = Model::find("mn_local_spectator_wardrobe_gold").unwrap();
+        let mut figure = Figure::default();
+        build(&mut figure, spectator.design());
+        assert!(figure.positions.is_empty());
     }
 }
