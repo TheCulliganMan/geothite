@@ -1299,3 +1299,69 @@ fn boundary_works_resume_earned_rusk_and_restoration() -> Result<()> {
     }
     Ok(())
 }
+
+/// Synthetic legacy checkpoint, not a recovered player's save: it contains
+/// exactly the old late-depot receipts but none of the new story's proof flags.
+/// A player who already stopped Bell must not replay North Bell, the radio
+/// panic or Union Depot to enter the waterworks under the new story.
+#[test]
+#[ignore = "requires Basin and isolated event saves"]
+fn boundary_works_legacy_cleared_depot_can_begin_and_continue() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let old = ["EVENT_MN_DEPOT_CLEARED", CLEAR, ALERT];
+    let mut c = checkpoint(&root, &r, "MnBoundaryWaters", (43, 20), &old)?;
+    let earlier = [
+        "EVENT_MN_N2_NORTH_BELL_BRIEFED",
+        "EVENT_MN_N2_NORTH_BELL_DECK_SEEN",
+        "EVENT_MN_N2_NORTH_BELL_GUARD_WON",
+        "EVENT_MN_N2_NORTH_BELL_CLEARED",
+        "EVENT_MN_N2_DEPOT_INTRO_SEEN",
+        "EVENT_MN_N2_SORTING_SEEN",
+        "EVENT_MN_N2_STUDIO_SEEN",
+        "EVENT_MN_N2_YARD_SEEN",
+        "EVENT_MN_N2_TRANSMITTER_SEEN",
+    ];
+    for f in earlier {
+        assert!(!event(&c, f), "unexpected replay receipt: {f}");
+    }
+    assert!(old.iter().all(|f| event(&c, f)));
+    assert!(!event(&c, CHIEF) && !event(&c, LINK) && !event(&c, RESTORED));
+    // A bounded, ordinary-DV battle party for this isolated compatibility test.
+    let state = c.shell.shell.session_mut().state_mut();
+    for (species, level) in [
+        ("CYPRIELLE", 38),
+        ("BANKMAW", 38),
+        ("LATCHQUILL", 37),
+        ("SILOHAWK", 37),
+        ("MESABLAST", 37),
+    ] {
+        let partner = r
+            .data()
+            .create_pokemon(species, level, Dv::from_non_hp(8, 8, 8, 8))?;
+        assert!(state.storage.party.add_pokemon(partner));
+    }
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    finish(&mut c);
+    travel(&mut c, Up, SHELTER, (8, 11));
+    finish(&mut c);
+    walk(&mut c, &r, (8, 5));
+    talk(&mut c, Right);
+    page(&mut c, "MnBoundarySurveyChiefSeenText");
+    c = battle(c, &r, "MN_LODE_CHIEF", CHIEF, "legacy-depot-hale")?;
+    c = open_paddle_rack(c, &root, &r)?;
+    enter(&mut c, &r);
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_N2_LANDING_SEEN"));
+    c = save(&mut c, &root, &r, "legacy-cleared-depot-landing");
+    finish(&mut c);
+    at(&mut c, LANDING, (43, 68));
+    assert!(old.iter().all(|f| event(&c, f)));
+    assert!(event(&c, CHIEF) && event(&c, LINK));
+    assert!(!event(&c, RESTORED));
+    for f in earlier {
+        assert!(!event(&c, f), "earlier story replayed: {f}");
+    }
+    shot(c, "legacy-depot-landing-continue")?;
+    Ok(())
+}
