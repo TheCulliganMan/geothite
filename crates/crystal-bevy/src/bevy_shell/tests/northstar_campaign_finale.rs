@@ -56,6 +56,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 "MnDuluthHarborWorkshop"
                     | "MnDuluth"
                     | "MnDuluthGym"
+                    | "MnDuluthPokecenter1F"
                     | "MnGrandMarais"
                     | "MnBoundaryIntake"
                     | "MnBoundaryLanding"
@@ -160,10 +161,25 @@ pub(in crate::bevy_shell::tests) fn walk_cedar(
 }
 
 fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
+    if c.snapshot()
+        .expect("native coastal recovery")
+        .overworld
+        .map_name
+        == "MnDuluthPokecenter1F"
+    {
+        super::super::rochester_earned::leave_service_room(c, r, "MnDuluth");
+    }
     if c.snapshot().expect("coastal departure").overworld.map_name == "MnDuluthHarborWorkshop" {
         walk_to(c, r, (8, 10));
         travel(c, GameButton::Down, "MnDuluth", (72, 42));
         care(c, r, "MnDuluth", (69, 32));
+    }
+    if c.snapshot()
+        .expect("actual coastal exit")
+        .overworld
+        .map_name
+        == "MnDuluth"
+    {
         let cinematic = r.data().maps["MnDuluthOreHold"]
             .scripts
             .contains_key("MnN2LateFreightBattle");
