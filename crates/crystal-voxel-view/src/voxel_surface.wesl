@@ -1045,6 +1045,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var source_paving = false;
     var source_road = false;
     var source_fabric = false;
+    var ns_floor_kind = -1.0;
     var town_source_paint = false;
     var town_ceramic = false;
     var town_glass = false;
