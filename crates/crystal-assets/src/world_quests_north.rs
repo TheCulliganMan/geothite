@@ -1,7 +1,9 @@
 //! Northern local adventures. Independent of badge gates, the existing town
 //! services, the Tall Tale legendary and the Champion's Watershed Watch.
 //! Every receipt is append-only; no actor slots, map geometry or warps move.
-use crate::runtime_script_authoring::{callback, command as c, refresh_event_section, text};
+use crate::runtime_script_authoring::{
+    callback, choice as menu_choice, command as c, refresh_event_section, text,
+};
 use crate::{GameDataSet, MapModule, TrainerPortraitOverrides};
 use anyhow::{Context, Result, ensure};
 use crystal_core::{map::ObjectEvent, models::trainer::TrainerPartyPokemon};
@@ -123,6 +125,16 @@ fn ask(room: &mut MapModule, label: &str, lines: &[&str], yes: &str, no: &str) {
             go(yes),
         ],
     );
+}
+fn menu(room: &mut MapModule, label: &str, lines: &[&str], opts: &[(&str, &str)]) -> Result<()> {
+    let t = format!("{label}Text");
+    let picker = format!("{label}Pick");
+    let cancel = format!("{label}Cancel");
+    text(room, &t, lines);
+    menu_choice(room, &picker, &t, opts, &cancel)?;
+    put(room, &cancel, close());
+    put(room, label, vec![c("opentext", &[]), go(&picker)]);
+    Ok(())
 }
 fn success(room: &mut MapModule, label: &str, flag: &str, lines: &[&str], extras: Vec<Value>) {
     let t = format!("{label}Text");
@@ -366,17 +378,19 @@ fn tale_house(room: &mut MapModule) -> Result<()> {
             "Now ask the attendant at TALL TALE FOREST GATE. Find out whether they still use that mark.",
         ],
     );
-    ask(
+    menu(
         room,
         "MnWqnTaleChoice",
         &[
             "ARCHIVIST: A mark to spare the tree, not Grandpa's signature! We have two witnesses.",
-            "Do we keep the tall tale on a separate page beside the real record? Say NO to show only the real record.",
+            "How shall we label the display?",
         ],
-        "MnWqnTaleBoth",
-        "MnWqnTaleFact",
-    );
-    let mut both = vec![set(TALE_CHOICE)];
+        &[
+            ("TWO PAGES", "MnWqnTaleBoth"),
+            ("FACT ONLY", "MnWqnTaleFact"),
+        ],
+    )?;
+    let mut both = vec![c("closetext", &[]), set(TALE_CHOICE)];
     both.extend(say("MnWqnTaleBothText"));
     both.extend([set(TALE_DONE), go("MnWqnTalePrize")]);
     text(
@@ -448,17 +462,17 @@ fn tale_gate(room: &mut MapModule) -> Result<()> {
         "MnWqnGateQuestion",
         &[
             "ATTENDANT: See this pine carving? Three cuts. A sapling grew where the old bunkhouse stood.",
-            "Should a logger CUT a tree with those three marks?",
+            "Should a logger LEAVE a tree with those three marks standing?",
         ],
-        "MnWqnGateWrong",
         "MnWqnGateRight",
+        "MnWqnGateWrong",
     );
     line(
         room,
         "MnWqnGateWrong",
         &["ATTENDANT: No. It's the mark for a tree we LEAVE standing. Try again; there's no rush."],
     );
-    let mut answer = vec![c("closetext", &[])];
+    let mut answer = Vec::new();
     answer.extend(say("MnWqnGateRightText"));
     answer.extend([set(TALE_GATE), end()]);
     text(
@@ -650,10 +664,10 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
         "MnWqnMenderAsk",
         &[
             "INA: My sister sent you? The route by the river is getting dark. A traveler is warming up here.",
-            "Should I send them over the blue ice as a quicker way home?",
+            "Should I keep the stove lit and use the marked shore trail?",
         ],
-        "MnWqnMenderWrong",
         "MnWqnMenderSafe",
+        "MnWqnMenderWrong",
     );
     line(
         room,
@@ -662,8 +676,7 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
             "INA: The chart warns that blue ice hides moving water. I can't risk that. Read it again and tell me what we should do.",
         ],
     );
-    let mut rows = vec![c("closetext", &[])];
-    rows.extend(say("MnWqnMenderSafeText"));
+    let mut rows = say("MnWqnMenderSafeText");
     rows.extend([
         c(
             "showemote",
@@ -807,17 +820,19 @@ fn light_artist(room: &mut MapModule) -> Result<()> {
             "SIV: Now look through the telescope at the GRAND MARAIS beacon upstairs. Watch how low it stands against the harbor.",
         ],
     );
-    ask(
+    menu(
         room,
         "MnWqnArtistChoice",
         &[
             "SIV: One beam from a high cliff, one low above the harbor. Two jobs! I'll paint both.",
-            "Shall the cliff lighthouse be the foreground of the postcard? Say NO for the harbor.",
+            "Which belongs in the postcard's foreground?",
         ],
-        "MnWqnArtistCliff",
-        "MnWqnArtistHarbor",
-    );
-    let mut cliff = vec![set(LIGHT_CHOICE)];
+        &[
+            ("CLIFF LIGHT", "MnWqnArtistCliff"),
+            ("HARBOR LIGHT", "MnWqnArtistHarbor"),
+        ],
+    )?;
+    let mut cliff = vec![c("closetext", &[]), set(LIGHT_CHOICE)];
     cliff.extend(say("MnWqnArtistCliffText"));
     cliff.extend([set(LIGHT_DONE), go("MnWqnLightPrize")]);
     text(
@@ -969,6 +984,16 @@ fn edit(
     update!(script_audio_commands, parse_script_audio_commands);
     update!(script_item_grants, parse_script_item_grants);
     update!(scripted_trainer_battles, parse_scripted_trainer_battles);
+    room.script_menu_definitions.extend(
+        crate::parse_script_menu_definitions(name, body)?
+            .into_iter()
+            .filter(|(k, _)| changed.contains(k)),
+    );
+    room.script_vertical_menus.extend(
+        crate::parse_script_vertical_menus(name, body, &room.script_menu_definitions)?
+            .into_iter()
+            .filter(|(k, v)| changed.contains(k) || changed.contains(&v.source_script)),
+    );
     let (checks, takes) = crate::parse_script_item_accesses(name, body)?;
     room.script_item_checks
         .retain(|r| !changed.contains(&r.source_script));
