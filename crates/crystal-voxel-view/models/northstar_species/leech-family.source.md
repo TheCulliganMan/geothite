@@ -1,0 +1,8 @@
+# Original Northstar annelid family: Leechimp / Leechurge
+
+Source: authorized local Northstar release 2603, hosted Crystalpack `gfx/pokemon/{species}/{front.png,back.png,normal.gbcpal}`. No external model or artwork. SHA-256:
+
+- Leechimp front `276de0166b808db2dace18ebd6725c939a955e887828d948372dbe45a792622f`; back `1dd8d4cc58b1826adee1cd53a3fac7bd7d551ab58a9a530f99d0b25181a1f053`; palette `ff747de462aa288e0feecabbbdfb0bdd7237c2d5c50f68bfebfb741b05999fe3`
+- Leechurge front `12938e36e9a904ec1e31581b2c3384e8977cc8dfc54fc12a4f05401780cd52f5`; back `57b80ceb23106ff4bce051d59672d9d037ddac96892c2ee3a0ab47fdc2c6e218`; palette `e32daa019d7954c5a97696ef126397514bba77eb06154d05fe13e935e9cb957c`
+
+Original body has raised open annelid head, broad segmented body, suction hands and a trailing anchor. Adult adds corrugated ring lip, pointed teeth, visibly elongated more strongly annulated mantle, lowered arms and broad four-foot stance. The cups are concave watertight geometry, not dark decals or solid spheres. Native eyes, adult brows, arm/jaw pivots and four-ink runtime palette remain live. Leechimp: 20 parts, 10,520 verts/20,960 tris; Leechurge: 24 parts, 13,448 verts/26,800 tris. All parts manifold closed edge count, finite unit normals and native pigment sums checked. JSON coordinates remain native, editable Blender uses collection offsets for display only. Proof studio eye proxies are added after editable save; runtime uses native animated eyes/brows. Rebuild: Blender 4.5 `-b --threads 4 --python tools/build-northstar-leeches.py -- target/leech-family`. Actual game integration proof pending.

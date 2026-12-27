@@ -50,113 +50,22 @@ fn crayfish(m: &mut Model, trapped: bool) {
     m.brush([0, 33, -35]);
 }
 
+#[path = "leech_sculpt.rs"]
+mod leech_sculpt;
+
 fn leech(m: &mut Model, adult: bool) {
     let rings = if adult { 6 } else { 3 };
-    // A second, smaller sucker forms the trailing anchor.
-    let [ring, body, inside] = [LIGHT, DARK, INK].map(|i| m.pigment(i));
-    let section = [
-        (0., 9., body),
-        (15., 10., body),
-        (21., 21., ring),
-        (18., 29., ring),
-        (14., 32., ring),
-        (11., 30., body),
-        (9., 26., inside),
-        (0., 24., inside),
-    ];
-    m.surface(BODY, "rear sucker", [32, 7], |row, theta| {
-        let (r, d, c) = section[row as usize];
-        let (y, x) = theta.sin_cos();
-        let radius = r * (0.94 + 0.06 * (theta * 8.).cos());
-        (Vec3::new(x * radius, 25. + y * radius, -10. - d), c)
-    });
-    for i in 0..rings {
-        let center = [0, 26 + i * 8, -14 + i * 8];
-        m.tilt(
-            BODY,
-            if i % 2 == 0 { DARK } else { LIGHT },
-            center,
-            [25, 24, 13],
-            [-42, 0, 0],
-        );
-    }
     let y = 23 + rings * 8;
     let z = -9 + rings * 8;
-    m.ball(HEAD, DARK, [0, y, z], [27, 25, 25]);
-    eyes(m, [y + 8, z + 14], 20, 8);
-    // A corrugated feeding funnel turns inward behind a rounded lip.
-    let [mouth, rim, ink] = [DARK, LIGHT, INK].map(|i| m.pigment(i));
-    let cup = [
-        (0., 9., mouth),
-        (17., 12., mouth),
-        (21., 18., rim),
-        (22., 25., rim),
-        (20., 30., rim),
-        (17., 32., rim),
-        (15., 31., mouth),
-        (13., 29., ink),
-        (10., 27., ink),
-        (0., 26., ink),
-    ];
-    let jaw = m.jaw([0, y - 3, z + 12]);
-    m.surface(jaw, "sucker", [48, 9], |row, theta| {
-        let (radius, depth, paint) = cup[row as usize];
-        let (down, x) = theta.sin_cos();
-        let pleat = (theta * 8.).cos();
-        let petal = if adult { 0.11 } else { 0.038 };
-        let r = radius * (1. + petal * pleat);
-        let fringe = if adult && (2..=6).contains(&row) {
-            3.5 * pleat
-        } else {
-            0.
-        };
-        (
-            Vec3::new(x * r, (y - 3) as f32 - down * r, z as f32 + depth + fringe),
-            paint * (0.9 + 0.1 * pleat),
-        )
-    });
-    for (dx, dy) in [
-        (0, 15),
-        (0, -15),
-        (15, 0),
-        (-15, 0),
-        (10, 10),
-        (-10, 10),
-        (10, -10),
-        (-10, -10),
-    ] {
-        m.taper(
-            jaw,
-            if adult { LIGHT } else { DARK },
-            [dx, y - 3 + dy, z + 27],
-            [dx / 3, y - 3 + dy / 3, z + 33],
-            3,
-            1,
-        );
-    }
-    for (s, arm, foot, hind) in SIDES {
+    m.jaw([0, y - 3, z + 12]);
+    for (s, arm, _, _) in SIDES {
         m.hinge(arm, [s * 17, 37, -4]);
         if adult {
             m.brow([s * 19, y + 16, z + 14], LIGHT, [10, 4, 5], s * 24);
         }
-        m.taper(
-            arm,
-            DARK,
-            [s * 14, 37, -4],
-            [s * 39, if adult { 23 } else { 48 }, 15],
-            10,
-            7,
-        );
-        let hand = if adult { 23 } else { 48 };
-        m.ball(arm, LIGHT, [s * 39, hand, 15], [12, 12, 9]);
-        m.ball(arm, INK, [s * 39, hand, 21], [8, 8, 4]);
-        m.taper(foot, DARK, [s * 9, 26, -7], [s * 19, 6, 9], 11, 7);
-        m.ball(foot, LIGHT, [s * 21, 5, 11], [16, 5, 15]);
-        if adult {
-            m.taper(hind, DARK, [s * 13, 26, -13], [s * 29, 4, -29], 12, 8);
-            m.ball(hind, LIGHT, [s * 30, 5, -26], [17, 5, 13]);
-        }
     }
+    leech_sculpt::append(m, if adult { "leechurge" } else { "leechimp" });
+    eyes(m, [y + 8, z + 14], 20, 8);
 }
 
 fn whirligig(m: &mut Model) {
