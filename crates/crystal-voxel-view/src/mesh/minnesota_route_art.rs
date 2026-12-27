@@ -928,9 +928,113 @@ pub(super) fn append(
     }
 }
 
+// The park source's two blocked bridge-rail recipes (native contract,
+// blocks 70 and 71) are made from two rows of the gold circular fence
+// drawing. In perspective the enlarged pixel drawing looks like wallpaper
+// across the entire waterfront. Convert precisely those source triangles
+// to matte dressed limestone coping, including their retaining faces.
+// Water, collision, actual boardwalk and both bronze inlays stay separate.
+fn gold_coping_source(s: &VisualTileSource) -> bool {
+    if !park_source(s) || s.subtile_column >= 4 || s.subtile_row >= 4 {
+        return false;
+    }
+    let row = match s.metatile_id {
+        70 if s.subtile_row >= 2 => s.subtile_row - 2,
+        71 if s.subtile_row < 2 => s.subtile_row,
+        _ => return false,
+    };
+    s.tile_index == 0x23 + u16::from(row) * 16 + u16::from(s.subtile_column % 2)
+}
+
+fn convert_coping(
+    source: &mut SurfaceMeshData,
+    solid: &mut SurfaceMeshData,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+) -> usize {
+    let mut preserve = Vec::with_capacity(source.indices.len());
+    let mut replaced = 0;
+    for triangle in source.indices.chunks_exact(3) {
+        let ids = [
+            triangle[0] as usize,
+            triangle[1] as usize,
+            triangle[2] as usize,
+        ];
+        let sampled = super::new_bark::sampled_cell(&ids.map(|i| source.uvs[i]), g)
+            .and_then(|i| cells.get(i));
+        if !sampled.is_some_and(|t| gold_coping_source(&t.source)) {
+            preserve.extend_from_slice(triangle);
+            continue;
+        }
+        let base = solid.positions.len() as u32;
+        for i in ids {
+            let position = source.positions[i];
+            let normal = source.normals[i];
+            let cap = normal[1].abs().clamp(0., 1.);
+            let grain = super::new_bark::meadow_noise(
+                position[0] / g.tile_width * 0.62,
+                position[2] / g.tile_height * 0.62,
+            );
+            let tone = 0.94 + grain * 0.09;
+            let shadow = Vec3::new(0.38, 0.31, 0.24);
+            let face = Vec3::new(0.65, 0.57, 0.45);
+            let c = shadow.lerp(face, cap) * tone;
+            solid.positions.push(position);
+            solid.normals.push(normal);
+            solid.uvs.push([0., 0.]);
+            solid.colors.push([c.x, c.y, c.z, 1.]);
+        }
+        solid.indices.extend_from_slice(&[base, base + 1, base + 2]);
+        replaced += 1;
+    }
+    source.indices = preserve;
+    replaced
+}
+
+pub(in crate::mesh) fn finish_park_coping(
+    mesh: &mut TerrainMeshData,
+    map: &str,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+) -> usize {
+    if map != PARK {
+        return 0;
+    }
+    convert_coping(&mut mesh.textured, &mut mesh.solid, cells, g)
+        + convert_coping(&mut mesh.animated_textured, &mut mesh.solid, cells, g)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn gold_rail_conversion_requires_the_actual_source_recipe() {
+        for (metatile, first) in [(70, 2), (71, 0)] {
+            for y in 0..4 {
+                for x in 0..4 {
+                    let s = VisualTileSource {
+                        tileset_id: "mn_river_park".into(),
+                        metatile_id: metatile,
+                        tile_index: if y >= first && y < first + 2 {
+                            0x23 + 16 * u16::from(y - first) + u16::from(x % 2)
+                        } else {
+                            0x14
+                        },
+                        subtile_column: x,
+                        subtile_row: y,
+                    };
+                    assert_eq!(gold_coping_source(&s), y >= first && y < first + 2);
+                    let mut altered = s.clone();
+                    altered.tile_index = 0x14;
+                    assert!(!gold_coping_source(&altered));
+                    altered = s.clone();
+                    altered.metatile_id = 1;
+                    assert!(!gold_coping_source(&altered));
+                }
+            }
+        }
+    }
+
     #[test]
     fn exact_native_park_source_claims_only_hedges_and_keeps_oak_and_pool() {
         use bevy::prelude::{Handle, UVec2, Vec2};
