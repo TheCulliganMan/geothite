@@ -522,7 +522,7 @@ pub(super) fn indoor_walk(
     to: Point,
 ) {
     let before = controller.snapshot().expect("indoor location");
-    if before.overworld.map_name == "MnMinneapolis" {
+    if matches!(before.overworld.map_name.as_str(), "MnMinneapolis" | "MnWinona") {
         walk_live_city(controller, runtime, to);
         return;
     }
@@ -620,11 +620,12 @@ pub(super) fn indoor_walk(
 // Follow a complete route while it remains clear. Replanning every single
 // step around moving cyclists can alternate forever between two detours.
 fn walk_live_city(c: &mut VisibleShellController, r: &CrystalRuntime, to: Point) {
+    let city = c.snapshot().expect("starting city").overworld.map_name;
     for _ in 0..128 {
         let snapshot = c.snapshot().expect("live city route");
         let start = snapshot.overworld;
         assert_eq!(
-            start.map_name, "MnMinneapolis",
+            start.map_name, city,
             "city path entered a building"
         );
         if let Some(battle) = snapshot.battle {
@@ -679,7 +680,7 @@ fn walk_live_city(c: &mut VisibleShellController, r: &CrystalRuntime, to: Point)
                 }
             }
             let now = c.snapshot().expect("city route continuation").overworld;
-            assert_eq!(now.map_name, "MnMinneapolis", "unexpected city doorway");
+            assert_eq!(now.map_name, city, "unexpected city doorway");
             if (now.tile.x, now.tile.y) != (old.x + delta.0, old.y + delta.1) {
                 // A passing actor or an authored scene changed this route.
                 break;
