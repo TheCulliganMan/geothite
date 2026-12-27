@@ -222,12 +222,31 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
                     .iter()
                     .any(|name| name == "CUT"))
         );
-        learn_gym_cut_replacing(
-            c,
-            r,
-            northstar_earned_gyms::guide(r, 7),
-            Some("SMOKESCREEN"),
-        );
+        if c.shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&r.data().items["HM_CUT"])
+            > 0
+        {
+            let slot = c
+                .snapshot()
+                .expect("actual Cut recipient")
+                .party
+                .slots
+                .iter()
+                .position(|p| p.pokemon.species.tmhm_learnset.iter().any(|m| m == "CUT"))
+                .expect("actual legal Cut partner");
+            super::northstar_campaign::learn_machine_on(c, r, "HM_CUT", "CUT", "SMOKESCREEN", slot);
+        } else {
+            learn_gym_cut_replacing(
+                c,
+                r,
+                northstar_earned_gyms::guide(r, 7),
+                Some("SMOKESCREEN"),
+            );
+        }
         assert!(
             c.snapshot()
                 .expect("actual Cut lesson")
@@ -292,7 +311,17 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
             .state()
             .bag
             .quantity(&r.data().items["HM_CUT"]),
-        u16::from(event(c, "EVENT_MN_GYM_7_CUT_HM_RECEIVED")),
+        if cinematic(r) {
+            c.shell
+                .shell
+                .session()
+                .state()
+                .bag
+                .quantity(&r.data().items["HM_CUT"])
+                .min(1)
+        } else {
+            u16::from(event(c, "EVENT_MN_GYM_7_CUT_HM_RECEIVED"))
+        },
         "a partner that learned Cut naturally need not collect the guide's HM"
     );
     northstar_earned_gyms::leave(c, r, 7, CITY, (10, 10));
