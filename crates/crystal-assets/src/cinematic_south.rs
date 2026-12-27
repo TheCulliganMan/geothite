@@ -166,29 +166,47 @@ fn movement(room: &mut MapModule, label: &str, steps: &[&str]) {
     put(room, label, body);
 }
 fn coordinate(room: &mut MapModule, x: u16, y: u16, script: &str) {
-    room.events.coord_events.push(CoordEvent {
-        x,
-        y,
-        scene_id: "-1".into(),
-        script_name: script.into(),
-    });
-    let pos = room
+    if !room
+        .events
+        .coord_events
+        .iter()
+        .any(|e| e.x == x && e.y == y && e.script_name == script)
+    {
+        room.events.coord_events.push(CoordEvent {
+            x,
+            y,
+            scene_id: "-1".into(),
+            script_name: script.into(),
+        });
+    }
+    let args = vec![x.to_string(), y.to_string(), "-1".into(), script.into()];
+    // The original Mankato road potion added typed coord rows at runtime
+    // only. Mirror them into the compiled event section as well so any
+    // later map reassembly/Guide reload sees the same traversable trigger.
+    if !room
         .map_event_section_commands
         .iter()
-        .position(|r| r.command == "def_bg_events")
-        .expect("background events section");
-    room.map_event_section_commands.insert(
-        pos,
-        MapEventSectionCommand {
-            command: "coord_event".into(),
-            args: vec![x.to_string(), y.to_string(), "-1".into(), script.into()],
-            command_index: pos,
-        },
-    );
+        .any(|r| r.command == "coord_event" && r.args == args)
+    {
+        let pos = room
+            .map_event_section_commands
+            .iter()
+            .position(|r| r.command == "def_bg_events")
+            .expect("background events section");
+        room.map_event_section_commands.insert(
+            pos,
+            MapEventSectionCommand {
+                command: "coord_event".into(),
+                args,
+                command_index: pos,
+            },
+        );
+    }
     for (i, r) in room.map_event_section_commands.iter_mut().enumerate() {
         r.command_index = i;
     }
 }
+
 fn sync(data: &mut GameDataSet, original: MapModule, mut room: MapModule) -> Result<()> {
     // Native moveobject writes map memory, not the loaded sprite. Stage each
     // newly authored relocation by deleting the old live object struct and
@@ -856,6 +874,9 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     rows(room, "MnN2SouthMankatoEntry")?.insert(0, c("disappear", &[TORVEN]));
     speaker(room, "MnN2SouthMankatoWarning", "MnN2SouthTorvenStreet")?;
+    for x in [24, 25] {
+        coordinate(room, x, 1, "MnPrairieRoadGift");
+    }
     open_scene(data, room, "MnN2SouthMankatoEntry");
     Ok(())
 }
