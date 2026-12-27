@@ -762,16 +762,23 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
     super::northstar_earned_gyms::leave(&mut c, &r, 2, "MnMankato", outside);
     super::northstar_ice_lair::page(&mut c, "MnN2SouthConvoyDepartureText");
     let world = c.shell.shell.session().overworld();
-    let torven = world
-        .objects
-        .iter()
-        .find(|o| o.object_identifier.as_deref() == Some("MnN2SouthTorvenStreet"))
-        .expect("staged gym leader");
-    assert!(world.is_object_visible(torven));
-    assert_eq!(
-        world.object_runtime_tile_by_id("MnN2SouthTorvenStreet")?,
-        crystal_core::world::map::TilePosition::new(11, 13)
-    );
+    for (id, x, y) in [
+        ("MnN2SouthTorvenStreet", 9, 12),
+        ("MnN2SouthConvoyCaptain", 13, 12),
+        ("MnN2SouthConvoyCrew", 11, 12),
+    ] {
+        let actor = world
+            .objects
+            .iter()
+            .find(|o| o.object_identifier.as_deref() == Some(id))
+            .unwrap_or_else(|| panic!("missing staged convoy actor {id}"));
+        assert!(world.is_object_visible(actor), "{id}");
+        assert_eq!(
+            world.object_runtime_tile_by_id(id)?,
+            crystal_core::world::map::TilePosition::new(x, y),
+            "{id} must be in the visible LCD field above the dialogue"
+        );
+    }
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
     c = story_proof_read(
         c,
