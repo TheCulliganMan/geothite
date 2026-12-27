@@ -763,9 +763,41 @@ impl GameDataSet {
             Ok(())
         })?;
         edit(self, "MnGrandMarais", |data, room| {
+            // MnRadioAlert is also imported by Cedar Tackle for a legacy
+            // save. The compiled interpreter resolves script labels globally,
+            // so this fully staged shore alarm needs a genuinely unique body.
+            let legacy = room
+                .scripts
+                .get("MnRadioAlert")
+                .context("legacy shore alarm")?
+                .clone();
+            room.scripts.insert("MnN2LateMaraisAlert".into(), legacy);
+            for scene in &mut room.scenes.scenes {
+                if scene.script_name.as_deref() == Some("MnRadioAlert") {
+                    scene.script_name = Some("MnN2LateMaraisAlert".into());
+                }
+            }
+            for row in &mut room.map_script_section_commands {
+                if row.command == "scene_script"
+                    && row.args.first().is_some_and(|a| a == "MnRadioAlert")
+                {
+                    row.args[0] = "MnN2LateMaraisAlert".into();
+                }
+            }
+            if let Some(josie) = room
+                .scripts
+                .get_mut("MN_RADIO_JOSIE")
+                .and_then(Value::as_array_mut)
+            {
+                for row in josie {
+                    if row == &c("scall", &["MnRadioAlert"]) {
+                        *row = c("scall", &["MnN2LateMaraisAlert"]);
+                    }
+                }
+            }
             text(
                 room,
-                "MnRadioAlarmText",
+                "MnN2LateMaraisAlarmText",
                 &[
                     "GALE: Stop! That emergency announcement is coming from UNION DEPOT!",
                     "RADIO: Dam break! Clear the lake! ...Choo!",
@@ -779,13 +811,18 @@ impl GameDataSet {
                 room,
                 "MaraisAlarm",
                 "SPRITE_SCIENTIST",
-                "MnRadioAlarmText",
+                "MnN2LateMaraisAlarmText",
             );
             let original = room
                 .scripts
-                .get_mut("MnRadioAlert")
+                .get_mut("MnN2LateMaraisAlert")
                 .and_then(Value::as_array_mut)
                 .context("Grand Marais alert")?;
+            for row in original.iter_mut() {
+                if row == &c("writetext", &["MnRadioAlarmText"]) {
+                    *row = c("writetext", &["MnN2LateMaraisAlarmText"]);
+                }
+            }
             let at = original
                 .iter()
                 .position(|row| row == &c("opentext", &[]))
@@ -806,7 +843,7 @@ impl GameDataSet {
             followup(
                 data,
                 room,
-                "MnRadioAlert",
+                "MnN2LateMaraisAlert",
                 ALERT,
                 "MN_N2_LATE_MARAISALARM",
                 "AlarmJosie",
