@@ -15,6 +15,7 @@ mod invertebrates;
 mod paddlefish_authored;
 mod whitefish_authored;
 mod burbot_authored;
+mod jiglet_authored;
 mod serpents;
 mod riff_authored;
 mod wetlands;

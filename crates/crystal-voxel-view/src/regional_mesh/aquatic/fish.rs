@@ -15,7 +15,7 @@ const FINS: [(i32, usize); 2] = [(-1, LEFT_FOOT), (1, RIGHT_FOOT)];
 
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
-        "jiglet" => lure(m, 1),
+        "jiglet" => jiglet(m),
         "trollure" => lure(m, 2),
         "crappeller" => lure(m, 3),
         "lutebrisk" => cod(m),
@@ -159,6 +159,15 @@ fn sail(
         let edge = ((up - 0.61) * 3.).clamp(0., 1.);
         (p, skin.lerp(trim, edge.max(spine.max(0.) * 0.38)))
     });
+}
+
+
+fn jiglet(m:&mut Model) {
+    super::jiglet_authored::append(m,"jiglet");
+    eyes(m,[46,33],12,9);
+    mouth(m,LIGHT,[35,47],8,17,3);
+    for (s,joint) in FINS {m.hinge(joint,[s*19,36,3]);}
+    m.tail_pivots([4,42,-19],[32,45,-49]);
 }
 
 fn lure(m: &mut Model, stage: i32) {
