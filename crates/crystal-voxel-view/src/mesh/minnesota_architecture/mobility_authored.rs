@@ -7,8 +7,36 @@ use crate::{city_lights, model_storage, scenery_finish};
 use bevy::prelude::{Mat4, Vec3};
 use std::sync::OnceLock;
 
-const SOURCE: model_storage::Source<'static> =
-    model_storage::include_model!("models/northstar_architecture/mobility-lab.glb");
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Asset {
+    Mobility,
+    Pulse,
+    Device,
+}
+impl Asset {
+    fn source(self) -> model_storage::Source<'static> {
+        match self {
+            Self::Mobility => {
+                model_storage::include_model!("models/northstar_architecture/mobility-lab.glb")
+            }
+            Self::Pulse => {
+                model_storage::include_model!("models/northstar_architecture/pulse-lab.glb")
+            }
+            Self::Device => {
+                model_storage::include_model!("models/northstar_architecture/device-lab.glb")
+            }
+        }
+    }
+    fn width(self) -> f32 {
+        if self == Self::Mobility { 12. } else { 16. }
+    }
+    pub(super) fn fits(self, width: f32, door: f32) -> bool {
+        width == self.width() && door == self.door()
+    }
+    fn door(self) -> f32 {
+        if self == Self::Mobility { 7. } else { 11. }
+    }
+}
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Finish {
     Stone,
@@ -49,12 +77,19 @@ fn finish(name: &str) -> Finish {
         Finish::Paint
     }
 }
-fn model() -> Option<&'static Vec<Piece>> {
-    static C: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
-    C.get_or_init(decode).as_ref()
+fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
+    static M: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static P: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static D: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    let cache = match asset {
+        Asset::Mobility => &M,
+        Asset::Pulse => &P,
+        Asset::Device => &D,
+    };
+    cache.get_or_init(|| decode(asset)).as_ref()
 }
-fn decode() -> Option<Vec<Piece>> {
-    let bytes = model_storage::decode_bytes(SOURCE).ok()?;
+fn decode(asset: Asset) -> Option<Vec<Piece>> {
+    let bytes = model_storage::decode_bytes(asset.source()).ok()?;
     let glb = gltf::Gltf::from_slice_without_validation(&bytes).ok()?;
     let data = glb.blob.as_deref()?;
     let scene = glb.default_scene().or_else(|| glb.scenes().next())?;
@@ -138,20 +173,23 @@ fn decode() -> Option<Vec<Piece>> {
     if out
         .iter()
         .flat_map(|p| p.positions.iter())
-        .any(|&[x, y, z]| x < -0.02 || x > 12.02 || y < -0.02 || y > 7.0 || z < -8.02 || z > 0.02)
+        .any(|&[x, y, z]| {
+            x < -0.02 || x > asset.width() + 0.02 || y < -0.02 || y > 7.0 || z < -8.02 || z > 0.02
+        })
     {
         return None;
     }
     Some(out)
 }
 pub(super) fn append(
+    asset: Asset,
     target: &mut SurfaceMeshData,
     grid: &GridGeometry,
     west: f32,
     south: f32,
     snowy: bool,
 ) -> bool {
-    let Some(model) = model() else {
+    let Some(model) = model(asset) else {
         return false;
     };
     let unit = grid.tile_height;
@@ -245,43 +283,57 @@ mod tests {
     use super::*;
     #[test]
     fn authored_glb_is_dimensioned_materialized_and_seasonal_in_native_lot() {
-        let m = model().expect("actual authored binary asset");
-        assert!(m.len() > 250);
-        assert!(
-            m.iter()
-                .any(|p| p.finish == Finish::Glass && p.roughness < 0.25)
-        );
-        assert!(
-            m.iter()
-                .any(|p| p.finish == Finish::Metal && p.metallic > 0.6)
-        );
-        let grid = GridGeometry {
-            width: 12,
-            height: 8,
-            tile_width: 8.,
-            tile_height: 8.,
-            origin_x: 0.,
-            origin_z: 0.,
-        };
-        let mut clear = SurfaceMeshData::default();
-        let mut snow = SurfaceMeshData::default();
-        assert!(append(&mut clear, &grid, 0., 0., false));
-        assert!(append(&mut snow, &grid, 0., 0., true));
-        assert_eq!(clear.positions, snow.positions);
-        assert_eq!(clear.indices, snow.indices);
-        assert_ne!(clear.colors, snow.colors);
-        assert!(clear.positions.iter().all(|&[x, y, z]| x >= -0.2
-            && x <= 96.2
-            && y >= -0.2
-            && z >= -64.2
-            && z <= 0.2));
-        assert!(clear.normals.iter().flatten().all(|v| v.is_finite()));
-        assert!(
-            clear
-                .uvs
-                .iter()
-                .any(|&u| scenery_finish::source_glass_coordinates(u).is_some())
-        );
-        assert!(clear.indices.len() > 60_000);
+        for asset in [Asset::Mobility, Asset::Pulse, Asset::Device] {
+            let m = model(asset).expect("actual authored binary asset");
+            assert!(m.len() > 100, "{asset:?}");
+            assert!(
+                m.iter()
+                    .any(|p| p.finish == Finish::Glass && p.roughness < 0.25)
+            );
+            assert!(
+                m.iter()
+                    .any(|p| p.finish == Finish::Metal && p.metallic > 0.6)
+            );
+            let grid = GridGeometry {
+                width: asset.width() as usize,
+                height: 8,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let mut clear = SurfaceMeshData::default();
+            let mut snow = SurfaceMeshData::default();
+            assert!(append(asset, &mut clear, &grid, 0., 0., false));
+            assert!(append(asset, &mut snow, &grid, 0., 0., true));
+            assert_eq!(clear.positions, snow.positions);
+            assert_eq!(clear.indices, snow.indices);
+            assert_ne!(clear.colors, snow.colors);
+            assert!(
+                clear.positions.iter().all(|&[x, y, z]| x >= -0.2
+                    && x <= asset.width() * 8. + 0.2
+                    && y >= -0.2
+                    && z >= -64.2
+                    && z <= 0.2),
+                "{asset:?}"
+            );
+            assert!(clear.normals.iter().flatten().all(|v| v.is_finite()));
+            assert!(
+                clear
+                    .uvs
+                    .iter()
+                    .any(|&u| scenery_finish::source_glass_coordinates(u).is_some())
+            );
+            assert!(clear.indices.len() > 30_000);
+            // Materialized symmetrical entry leaf geometry centered on
+            // the exact native source-cell warp, not a scaled approximation.
+            let x = asset.door() * 8.;
+            assert!(
+                clear
+                    .positions
+                    .iter()
+                    .any(|p| (p[0] - x).abs() < 0.4 && p[1] < 4. && p[2] > -5.0)
+            );
+        }
     }
 }

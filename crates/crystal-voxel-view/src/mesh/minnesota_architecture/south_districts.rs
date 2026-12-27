@@ -624,14 +624,24 @@ pub(super) fn append(
     };
     let (w, c) = (site.width as f32, site.door as f32 + 1.);
     match kind {
-        District::Mobility => {
-            if !mobility_authored::append(h.surface, grid, west, south, snowy) {
-                clinic(&mut h, w, c, kind, snowy, start);
+        District::Mobility | District::Pulse | District::Device => {
+            let asset = match kind {
+                District::Mobility => mobility_authored::Asset::Mobility,
+                District::Pulse => mobility_authored::Asset::Pulse,
+                _ => mobility_authored::Asset::Device,
+            };
+            if !asset.fits(w, c)
+                || !mobility_authored::append(asset, h.surface, grid, west, south, snowy)
+            {
+                if kind == District::Device {
+                    factory(&mut h, w, c, kind, snowy, start);
+                } else {
+                    clinic(&mut h, w, c, kind, snowy, start);
+                }
             }
         }
-        District::Pulse => clinic(&mut h, w, c, kind, snowy, start),
         District::Seed => seed(&mut h, w, c, snowy, start),
-        District::Granite | District::Device => factory(&mut h, w, c, kind, snowy, start),
+        District::Granite => factory(&mut h, w, c, kind, snowy, start),
         District::Archive => archive(&mut h, w, c, snowy, start),
     }
     if matches!(
