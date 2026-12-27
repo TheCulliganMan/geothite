@@ -269,6 +269,17 @@ pub(super) fn append(
     p: &Placement,
     claimed: &mut [bool],
 ) -> bool {
+    append_regional(mesh, cells, g, p, claimed, false)
+}
+
+pub(super) fn append_regional(
+    mesh: &mut TerrainMeshData,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    p: &Placement,
+    claimed: &mut [bool],
+    regional_refit: bool,
+) -> bool {
     if claimed.len() != cells.len()
         || p.ground >= cells.len()
         || !valid_ground(cells[p.ground])
@@ -409,7 +420,7 @@ pub(super) fn append(
                 / 8.0,
         );
     }
-    if p.network.record_sign {
+    if p.network.record_sign && !regional_refit {
         // The live record inscription remains readable on the divider's south
         // end, within its footprint. It is never baked into the original kit.
         for dx in 0..2 {

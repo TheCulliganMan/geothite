@@ -604,8 +604,6 @@ pub(super) fn append(
                 [f.dark[0], f.dark[1], f.dark[2], 1.],
             );
         }
-        let first_s = mesh.solid.positions.len();
-        let first_t = mesh.textured.positions.len();
         let scale = [
             grid.tile_width / 8.,
             grid.tile_height / 8.,
@@ -619,6 +617,9 @@ pub(super) fn append(
             origin: [w, n],
             scale,
         };
+        floor_material::furnishing_base(&mut k, 1, 1);
+        let first_s = k.mesh.solid.positions.len();
+        let first_t = k.mesh.textured.positions.len();
         if plot.role == b'W' {
             // Rear wall is a room-scale architectural surface; front and
             // side returns are low cutaways. Internal partitions remain tall

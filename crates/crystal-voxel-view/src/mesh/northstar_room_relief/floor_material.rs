@@ -23,6 +23,77 @@ fn material(name: &str, x: usize, z: usize) -> Option<u8> {
 fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
     [UV_START + x, UV_Y + UV_STRIDE * f32::from(kind) + z]
 }
+/// The actual floor continues beneath an authenticated furniture footprint.
+/// A flat raster miniature underneath a 3D organ/cabinet makes a false
+/// painted plinth visible around its feet. Preserve the native collision;
+/// choose the room material, with the authored lounge-pad placement.
+fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
+    Some(match p.map.as_str() {
+        "MnDuluthManorHall" => 0,
+        "MnDuluthManorGallery" => 1,
+        "MnDuluthManorAttic" => 2,
+        "Pokecenter2F" => {
+            if z >= 8 && matches!(role, b'b' | b'c' | b'd' | b'h') {
+                if x < 12 {
+                    7
+                } else if x >= 16 {
+                    8
+                } else {
+                    6
+                }
+            } else {
+                5
+            }
+        }
+        "TradeCenter" | "Colosseum" | "TimeCapsule" => 5,
+        _ => return None,
+    })
+}
+
+/// Paint only the original solid plot(s) already admitted by the room
+/// fingerprint. UV is absolute source pixels, not a repeated donor tile.
+pub(super) fn has_furnishing_material(k: &Kit<'_>) -> bool {
+    furnishing_kind(&plans()[k.plot.plan], k.plot.x, k.plot.z, k.plot.role).is_some()
+}
+pub(super) fn furnishing_base(k: &mut Kit<'_>, w: usize, h: usize) -> bool {
+    let p = &plans()[k.plot.plan];
+    let Some(_) = furnishing_kind(p, k.plot.x, k.plot.z, k.plot.role) else {
+        return false;
+    };
+    for z in 0..h {
+        for x in 0..w {
+            let kind = furnishing_kind(p, k.plot.x + x, k.plot.z + z, k.plot.role).unwrap();
+            let left = 16. * x as f32 / w as f32;
+            let right = 16. * (x + 1) as f32 / w as f32;
+            let top = 16. * z as f32 / h as f32;
+            let bottom = 16. * (z + 1) as f32 / h as f32;
+            let y = 0.12;
+            let ux = (k.plot.x + x) as f32 * 16.;
+            let uz = (k.plot.z + z) as f32 * 16.;
+            let points = [
+                [left, y, top],
+                [left, y, bottom],
+                [right, y, bottom],
+                [right, y, top],
+            ]
+            .map(|v| k.point(v));
+            append_quad(
+                &mut k.mesh.solid,
+                points,
+                [0., 1., 0.],
+                [
+                    uv(kind, ux, uz),
+                    uv(kind, ux, uz + 16.),
+                    uv(kind, ux + 16., uz + 16.),
+                    uv(kind, ux + 16., uz),
+                ],
+                [1.; 4],
+            );
+        }
+    }
+    true
+}
+
 pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &GridGeometry) {
     let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else {
         return;
@@ -105,6 +176,23 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn furniture_underlay_matches_room_and_lounge_zone() {
+        let p = plans().iter().find(|p| p.map == "Pokecenter2F").unwrap();
+        assert_eq!(furnishing_kind(p, 4, 8, b'b'), Some(7));
+        assert_eq!(furnishing_kind(p, 18, 8, b'c'), Some(8));
+        assert_eq!(furnishing_kind(p, 20, 2, b'g'), Some(5));
+        for (name, want) in [
+            ("MnDuluthManorHall", 0),
+            ("MnDuluthManorGallery", 1),
+            ("MnDuluthManorAttic", 2),
+        ] {
+            assert_eq!(
+                furnishing_kind(plans().iter().find(|p| p.map == name).unwrap(), 4, 0, b'O'),
+                Some(want)
+            );
+        }
+    }
     #[test]
     fn room_floor_materials_match_exact_native_unclaimed_plans() {
         let mut cells = 0;

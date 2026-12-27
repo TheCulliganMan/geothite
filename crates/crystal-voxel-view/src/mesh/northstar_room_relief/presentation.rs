@@ -297,7 +297,9 @@ pub(super) fn cutaway(k: &mut Kit<'_>, p: &Plan) -> bool {
     let q = k.plot;
     let f = k.p;
     if q.z + 2 >= p.height {
-        k.top(0.035);
+        if !floor_material::has_furnishing_material(k) {
+            k.top(0.035);
+        }
         if q.z + 1 == p.height {
             k.block([0., 16., -4.0, -1.5, 13.1, 16.], f.dark);
             k.block([0., 16., -1.5, 0.7, 13.1, 16.], f.body);
@@ -307,7 +309,9 @@ pub(super) fn cutaway(k: &mut Kit<'_>, p: &Plan) -> bool {
         return true;
     }
     if q.z >= 2 && (q.x < 2 || q.x + 2 >= p.width) {
-        k.top(0.035);
+        if !floor_material::has_furnishing_material(k) {
+            k.top(0.035);
+        }
         // Thin real side shell; the row on the aisle side is the revealed
         // native wall footing. The wall reduces toward the south cut.
         if q.x == 0 || q.x + 1 == p.width {
