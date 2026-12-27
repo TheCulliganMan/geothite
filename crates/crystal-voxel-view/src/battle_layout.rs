@@ -27,7 +27,15 @@ pub(crate) fn reference_span(species: &str, min: Vec3, max: Vec3) -> f32 {
         "STEELIX" => 2.867_623_2 / 1.45,
         // Longitudinal nose-to-tail extent, not fin/lure height.
         "MAGIKARP" | "GOLDEEN" | "SEAKING" | "REMORAID" | "CHINCHOU" | "LANTURN" | "MANTINE"
-        | "DUNSPARCE" | "CATERPIE" | "WEEDLE" | "YANMA" => {
+        | "DUNSPARCE" | "CATERPIE" | "WEEDLE" | "YANMA"
+        // The Northstar fish sculpts are longitudinal, not upright. Their
+        // native listed inch dimensions are fish lengths (e.g. 82 inch
+        // Musketunge); a tall lure or dorsal fin must not become that length.
+        // Keep flight, land mammals, turtles and humanoid water species on
+        // their own authored axis instead of inferring it from Water typing.
+        | "JIGLET" | "TROLLURE" | "CRAPPELLER" | "LUTEBRISK" | "CINDERFIN" | "BRINEBRAZE"
+        | "SCUTLET" | "BARBELISK" | "PINGLET" | "PADDARRAY" | "RILLBOW" | "TORROUT"
+        | "KEYPOUT" | "LATCHUSK" | "PIKELING" | "PIKEMAN" | "MUSKETUNGE" => {
             return extent.z;
         }
         _ => 1.0,

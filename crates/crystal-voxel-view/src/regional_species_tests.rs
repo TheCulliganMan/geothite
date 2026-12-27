@@ -889,3 +889,121 @@ fn active_pack_species_share_live_battle_and_field_skins() {
     assert_eq!(status.modeled_species, ["VOYAGEAR", "KETTLURK"]);
     assert!(status.source_art_species.is_empty());
 }
+
+/// The same authored model and dimension conversion drive battle framing,
+/// field followers and Surf. Verify the full fish branch on original sculpts,
+/// independent of source palette or whether a candidate pack can load yet.
+#[test]
+fn northstar_fish_measure_longitudinal_body_instead_of_fin_height() {
+    use crate::battle_layout::{
+        WORLD_UNITS_PER_METER, model_scale, reference_span, world_reference_span,
+    };
+    for name in [
+        "jiglet",
+        "trollure",
+        "crappeller",
+        "lutebrisk",
+        "cinderfin",
+        "brinebraze",
+        "scutlet",
+        "barbelisk",
+        "pinglet",
+        "paddarray",
+        "rillbow",
+        "torrout",
+        "keypout",
+        "latchusk",
+        "pikeling",
+        "pikeman",
+        "musketunge",
+    ] {
+        let rig = fixture(name);
+        let id = name.to_ascii_uppercase();
+        let (min, max) = rig.neutral_bounds;
+        let ext = max - min;
+        assert!(ext.z > 0.0, "{name}: finite length");
+        let span = reference_span(&id, min, max);
+        assert!((span - ext.z).abs() < 1e-5, "{name}: wrong axis");
+        assert!(
+            (world_reference_span(&id, &rig) - span).abs() < 1e-5,
+            "{name}: battle/field disagree"
+        );
+        let scaled = model_scale(&id, Some(1.0), min, max).unwrap();
+        assert!(
+            (scaled * ext.z - WORLD_UNITS_PER_METER).abs() < 1e-5,
+            "{name}: meter conversion"
+        );
+        if matches!(name, "musketunge" | "barbelisk" | "pikeman") {
+            assert!(
+                ext.z > ext.y * 1.15,
+                "{name}: expected longitudinal sculpt, {ext:?}"
+            );
+        }
+    }
+    for name in ["birchit", "voyagear", "yodeloon", "kettlurk", "bankmaw"] {
+        let rig = fixture(name);
+        let (min, max) = rig.neutral_bounds;
+        assert_eq!(
+            reference_span(&name.to_ascii_uppercase(), min, max),
+            (max - min).y,
+            "{name}: non-fish must retain its own physical axis"
+        );
+    }
+}
+
+/// Focused actual pack fixture: real model banks, live battle scene layout
+/// and authoritative Dex heights at representative evolutionary stages. No
+/// journey traversal, no saves and no second full game playthrough.
+#[test]
+#[ignore = "requires CRYSTAL_RENDER_TEST_PACK containing current Minnesota species"]
+fn native_regional_fish_evolutions_keep_3d_models_and_pack_lengths() {
+    use crate::battle_layout::{
+        WORLD_UNITS_PER_METER, model_scale, reference_span, world_reference_span,
+    };
+    let path = std::env::var_os("CRYSTAL_RENDER_TEST_PACK").expect("regional pack path");
+    let pack =
+        crystal_assets::read_verified_compiled_game_pack(path).expect("verified regional pack");
+    for ids in [
+        ["PIKELING", "MUSKETUNGE"],
+        ["SCUTLET", "BARBELISK"],
+        ["JIGLET", "CRAPPELLER"],
+        ["KEYPOUT", "LATCHUSK"],
+    ] {
+        let mut app = battle_view::tests::headless_battle_app();
+        {
+            let mut frame = app.world_mut().resource_mut::<VisualBattleFrame>();
+            frame.map_id = Arc::from("MnBoundaryWaters");
+            for (battler, id) in frame.battlers.iter_mut().flatten().zip(ids) {
+                assert!(
+                    prepare_regional_species(id, |key| pack.runtime_files().get(key).cloned()),
+                    "{id}: own model"
+                );
+                let token = id.to_ascii_lowercase();
+                let art =
+                    RegionalSpeciesArt::read(&token, |key| pack.runtime_files().get(key).cloned())
+                        .expect("actual source front/back");
+                assert!(art.front.iter().any(|v| *v != 0) && art.back.iter().any(|v| *v != 0));
+                let rig = species_rig::for_species(id).expect("own rig");
+                assert_eq!(rig.species.name(), token);
+                let (min, max) = rig.neutral_bounds;
+                let ext = max - min;
+                let digits = pack.data().pokedex_entries[id].height_digits;
+                assert!(digits > 0 && digits % 100 < 12);
+                let meters = f32::from(digits / 100 * 12 + digits % 100) * 0.0254;
+                let scale = model_scale(id, Some(meters), min, max).expect("actual battle scale");
+                assert!((scale * ext.z / WORLD_UNITS_PER_METER - meters).abs() < 1e-5);
+                assert!(
+                    (world_reference_span(id, rig) - reference_span(id, min, max)).abs() < 1e-5
+                );
+                battler.species_id = Arc::from(id);
+                battler.pokedex_size_m = Some(meters);
+            }
+        }
+        app.update();
+        app.update();
+        let status = app.world().resource::<BattleViewStatus>();
+        assert!(status.active, "{ids:?}: {status:?}");
+        assert_eq!(status.modeled_species, ids);
+        assert!(status.source_art_species.is_empty(), "{ids:?}: 2D fallback");
+    }
+}
