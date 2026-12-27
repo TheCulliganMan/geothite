@@ -30,10 +30,10 @@ fn profile(environment:VisualBattleEnvironment)->Rig {
     // the silhouette. Never attach lights to a moving attack camera.
     match environment {
         Meadow=>Rig {
-            ambient:[0.91,0.95,1.0],cd_m2:2100.0,
+            ambient:[0.95,0.97,1.0],cd_m2:2650.0,
             key:lamp([1.0,0.94,0.84],11500.0,[-7.,12.,8.]),
-            fill:lamp([0.84,0.92,1.0],1950.0,[10.,8.,5.]),
-            rim:lamp([1.0,0.97,0.89],2550.0,[8.,7.,-11.]),
+            fill:lamp([0.88,0.94,1.0],3000.0,[10.,5.,8.]),
+            rim:lamp([1.0,0.97,0.89],2950.0,[8.,6.,-11.]),
         },
         Forest=>Rig {
             ambient:[0.87,0.94,0.95],cd_m2:2150.0,

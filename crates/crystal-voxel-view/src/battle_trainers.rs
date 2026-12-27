@@ -72,6 +72,10 @@ pub(super) fn reserve(mut body: BattleBody, source: &str) -> BattleBody {
         return body;
     };
     let look = crate::npc_appearance::look(kind);
+    // A picture-bank stand-in accompanied by an authenticated human can
+    // use human-vs-small regional perspective, never a guessed creature scale.
+    // Existing real species remain exactly their own species.
+    if !body.modeled { body.human = true; }
     // Reserve the outstretched arm in the camera envelope, keeping the
     // trainer's support and the shared opponent contact point unchanged.
     let thrower = source == "chris" || source == "kris" || source.starts_with("mn_player");
