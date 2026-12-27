@@ -100,7 +100,7 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     // door goes to the current parent map (no guessed exterior coordinate).
     travel(&mut c, Down, "MnBoundaryWaters", (43, 20));
     finish(&mut c);
-    travel(&mut c, Up, "MnBoundaryWatersSurveyShelter", (8, 9));
+    travel(&mut c, Up, "MnBoundaryWatersSurveyShelter", (8, 11));
     page(&mut c, "MnN2LateCedarRevealText");
     assert!(!event(&c, "EVENT_MN_ARC_LINK_SENT"));
     c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-reveals-rack")?;
