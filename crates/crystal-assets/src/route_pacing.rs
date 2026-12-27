@@ -76,8 +76,8 @@ const CUTS: &[Cut] = &[
     Cut("MnR07C00R00", (3, 16), "MnR07C00R00", (8, 11)),
     Cut("MnR07C00R00", (2, 22), "MnR07C00R00", (8, 11)),
     Cut("MnR07C00R00", (2, 23), "MnR07C00R00", (8, 11)),
-    Cut("MnR07C00R01", (2, 0), "MnR07C00R00", (8, 11)),
-    Cut("MnR07C00R01", (2, 1), "MnR07C00R00", (8, 11)),
+    Cut("MnR07C00R01", (2, 0), "MnR07C00R01", (3, 4)),
+    Cut("MnR07C00R01", (2, 1), "MnR07C00R01", (3, 4)),
     // Inland footpath past the pie shop, retaining the old scenic loop.
     Cut("MnR11C00R01", (20, 18), "MnR11C00R01", (20, 15)),
     Cut("MnR11C00R01", (20, 19), "MnR11C00R01", (20, 15)),
