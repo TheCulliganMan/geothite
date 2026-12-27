@@ -199,6 +199,210 @@
           "sha256": "14e4b20903875d7cdfe1aa8d76c572b7906fb21f2e5041317542fb159ffd55e5"
         }
       ]
+    },
+    {
+      "species": "hushbat",
+      "id": "mn-334",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "4ad04e1199474489a913fd1989bf8e90557c131b3fd00b63cdfaa8bc5bce0b28",
+      "source_png_sha256": "032eead040451a3b6f5ed03f5ceb22d0987324ca0279dc0ae92a294f07f07d4e",
+      "source_crc32": "862d400b",
+      "finished_crc32": "fa15c632",
+      "changed_pixels": 692,
+      "normal_rgb555": [
+        32767,
+        31225,
+        20680,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10974,
+        6388,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-334-front.png",
+          "sha256": "a5118e7bc3628fafae2d90b164230177caf7c14e33fa264f5b0fc5666eab7ce2"
+        },
+        {
+          "name": "mn-334-front-shiny.png",
+          "sha256": "51a196e2d2cc8b3e60743c45fdeae153f1317ef7ba5653beb29a16f93f5e6a14"
+        }
+      ],
+      "visible_pixels": 779
+    },
+    {
+      "species": "hushbat",
+      "id": "mn-334",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "2a32a508ac539497ce66978ba6bb60bb71c070f35e4397a22169954f8ec91f50",
+      "source_png_sha256": "be5693c0e0b87af3e8b514c4fbd295b33ce660e9ae76e4fa335d9ec24876ba84",
+      "source_crc32": "c6b6b696",
+      "finished_crc32": "6164503b",
+      "changed_pixels": 1169,
+      "normal_rgb555": [
+        32767,
+        31225,
+        20680,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10974,
+        6388,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-334-back.png",
+          "sha256": "f25774180a75ceefedd76633a194c28db81088df1c7e89a6a0db9da78c98c18d"
+        },
+        {
+          "name": "mn-334-back-shiny.png",
+          "sha256": "18e7bf6911380f20e92dc6eda84c7241e55b907607de5a9c21885040bad815b7"
+        }
+      ],
+      "visible_pixels": 1333
+    },
+    {
+      "species": "deepulse",
+      "id": "mn-335",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "aa9de79c038188dad3ab2e10a102d3e227736d82c0bf1653140109c864986e58",
+      "source_png_sha256": "2003474fefc24dd90afcf516977723d14b573940e169635944a922a6f69f557f",
+      "source_crc32": "1fa74741",
+      "finished_crc32": "7e8b1e67",
+      "changed_pixels": 1178,
+      "normal_rgb555": [
+        32767,
+        28060,
+        22665,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        11164,
+        4374,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-335-front.png",
+          "sha256": "ffafaf5d3e106b2debbf19e58dbbaa89318c1c4cd295f69ef5970cbf51392271"
+        },
+        {
+          "name": "mn-335-front-shiny.png",
+          "sha256": "455d8362f7c520e9de57b4229e845fcc09c33a6daba217d3bc383e2dccb9b709"
+        }
+      ],
+      "visible_pixels": 1351
+    },
+    {
+      "species": "deepulse",
+      "id": "mn-335",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "87cb664830a00636f9e1b043ac328a069226e9417e4c3df33fcbf9d7df38bfa1",
+      "source_png_sha256": "923c7e89f1c734a4216c7156b0de08c9ca93ecd934ef190a9558c2a3ffeff701",
+      "source_crc32": "03551f27",
+      "finished_crc32": "93a2a2ed",
+      "changed_pixels": 1384,
+      "normal_rgb555": [
+        32767,
+        28060,
+        22665,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        11164,
+        4374,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-335-back.png",
+          "sha256": "11448018ce0c36def4956372a06bc9e8b4b0b9a9d97c1f693dc1844edba7cd64"
+        },
+        {
+          "name": "mn-335-back-shiny.png",
+          "sha256": "93a0b48b39f7e9be8770028eb5df7c5b86325a6dbf96090638dd8aa82134a978"
+        }
+      ],
+      "visible_pixels": 1525
+    },
+    {
+      "species": "noctector",
+      "id": "mn-336",
+      "view": "front",
+      "size": 56,
+      "source_2bpp_sha256": "cf25cbf7352dc627fd1cc8ee9bc22acb7c3e061d2933d6286dfc2597b1d17de2",
+      "source_png_sha256": "9fe13118dc9c74acc866acc555ed06d8346de5d654834baad87e05270d485cdc",
+      "source_crc32": "7a862bc0",
+      "finished_crc32": "3d903bd2",
+      "changed_pixels": 1655,
+      "normal_rgb555": [
+        32767,
+        31063,
+        21733,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10942,
+        8373,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-336-front.png",
+          "sha256": "db6d8ccacc2a7c106d5eb830535e6f70316d29cedbfb6e7461ef55b0c5788615"
+        },
+        {
+          "name": "mn-336-front-shiny.png",
+          "sha256": "e8df1d2b9e0b73f066d316e3e32a5c7f10026866f437e218d5401e8ef8b705e3"
+        }
+      ],
+      "visible_pixels": 1857
+    },
+    {
+      "species": "noctector",
+      "id": "mn-336",
+      "view": "back",
+      "size": 48,
+      "source_2bpp_sha256": "f53fa065cbd68e44c5e4b81c1b85e2572637182aab63c9a6c4fd79fa8439cabf",
+      "source_png_sha256": "34a23b26122e7d52f8dfbf6be7fe1b70ef1e8f471a5ce35f389270fff3c4099e",
+      "source_crc32": "5df25b4f",
+      "finished_crc32": "5afa7365",
+      "changed_pixels": 1581,
+      "normal_rgb555": [
+        32767,
+        31063,
+        21733,
+        0
+      ],
+      "shiny_rgb555": [
+        32767,
+        10942,
+        8373,
+        0
+      ],
+      "files": [
+        {
+          "name": "mn-336-back.png",
+          "sha256": "9b286154da9c9aedd5258396a2625cfac05e89861555ed87aa992d351e78ca14"
+        },
+        {
+          "name": "mn-336-back-shiny.png",
+          "sha256": "675f2f69ac7b8ff7b32bba7f89ea1f08308e3e2268e9c25ce023a221f1a5b070"
+        }
+      ],
+      "visible_pixels": 1703
     }
   ]
 }
