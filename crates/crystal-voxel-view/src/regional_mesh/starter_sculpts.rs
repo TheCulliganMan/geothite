@@ -108,6 +108,15 @@ static PINES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static STURGEON: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/sturgeon-family.json"
+    ))
+    .expect("checked native sturgeon guardians");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -127,6 +136,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*VERDIGRIM
     } else if matches!(species, "pinit" | "pitchwick" | "pyropine") {
         &*PINES
+    } else if matches!(species, "scutlet" | "barbelisk") {
+        &*STURGEON
     } else {
         &*EVOLUTIONS
     };
@@ -183,6 +194,19 @@ mod tests {
     use super::*;
     use crate::regional_mesh::Gaze;
     #[test]
+    fn native_sturgeon_sculpts_keep_four_barbels_and_unequal_animated_tail() {
+        for (name, dorsal) in [("scutlet", 3), ("barbelisk", 5)] {
+            let selected = STURGEON.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.iter().filter(|p| p.name == "pendant sensory barbel").count(), 4);
+            assert_eq!(selected.iter().filter(|p| p.name == "dorsal scute").count(), dorsal);
+            assert_eq!(selected.iter().filter(|p| p.name.contains("heterocercal tail lobe") && p.joint == "tip_right").count(), 2);
+            let pectoral = selected.iter().filter(|p| p.name == "broad ray-bearing pectoral fin").collect::<Vec<_>>();
+            assert_eq!(pectoral.len(), 2);
+            assert!(pectoral.iter().all(|p| matches!(p.joint.as_str(), "foot_left" | "foot_right")));
+        }
+    }
+
+    #[test]
     fn native_pine_evolutions_keep_exact_resin_organs_and_anatomical_owners() {
         for (name, scales, lamps, buds) in [("pinit", 4, 0, 1), ("pitchwick", 0, 2, 0), ("pyropine", 3, 3, 0)] {
             let selected = PINES.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -225,6 +249,8 @@ mod tests {
             ("pinit", 18),
             ("pitchwick", 13),
             ("pyropine", 19),
+            ("scutlet", 22),
+            ("barbelisk", 28),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
