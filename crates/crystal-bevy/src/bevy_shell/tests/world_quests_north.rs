@@ -1,0 +1,418 @@
+//! Focused local adventure checks; preceding receipts are explicitly seeded
+//! between rooms, never pretending a complete region playthrough was earned.
+use super::super::{VisibleShellController, mark_runtime_snapshot_dirty};
+use super::interior_life::{collision, fixture};
+use super::minneapolis::capture;
+use super::northstar_ice_lair::{choice, event, page, talk, walk};
+use super::winona::{continued, finish, load, press, travel};
+use anyhow::{Context, Result};
+use crystal_assets::AssetRoot;
+use crystal_core::{
+    input::GameButton::{self, *},
+    models::Dv,
+};
+use crystal_runtime::CrystalRuntime;
+
+fn f(name: &str) -> String {
+    format!("EVENT_MN_WQN_{name}")
+}
+fn has(c: &VisibleShellController, name: &str) -> bool {
+    event(c, &f(name))
+}
+fn seed(c: &mut VisibleShellController, names: &[&str]) -> Result<()> {
+    let s = c.shell.shell.session_mut().state_mut();
+    for &n in names {
+        s.flags.set_event_flag(&f(n), true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    Ok(())
+}
+fn quantity(c: &VisibleShellController, item: &str) -> u16 {
+    c.shell
+        .shell
+        .session()
+        .state()
+        .bag
+        .quantity(&c.shell.shell.runtime().data().items[item])
+}
+fn point(r: &CrystalRuntime, map: &str, script: &str) -> Result<(i16, i16)> {
+    let m = &r.data().maps[map];
+    if let Some(o) = m.objects.iter().find(|o| o.script == script) {
+        return Ok((o.x as i16, o.y as i16));
+    }
+    let b = m
+        .events
+        .bg_events
+        .iter()
+        .find(|b| b.script == script)
+        .with_context(|| format!("actual interaction {map}/{script}"))?;
+    Ok((b.x as i16, b.y as i16))
+}
+fn candidates(
+    r: &CrystalRuntime,
+    map: &str,
+    script: &str,
+) -> Result<Vec<((i16, i16), GameButton)>> {
+    let m = &r.data().maps[map];
+    let (x, y) = point(r, map, script)?;
+    Ok([
+        ((x, y + 1), Up),
+        ((x - 1, y), Right),
+        ((x + 1, y), Left),
+        ((x, y - 1), Down),
+    ]
+    .into_iter()
+    .filter(|(p, _)| {
+        collision(r, m, *p) == Some("FLOOR")
+            && !m.objects.iter().any(|o| (o.x as i16, o.y as i16) == *p)
+            && !m
+                .events
+                .warps
+                .iter()
+                .any(|o| (o.x as i16, o.y as i16) == *p)
+    })
+    .collect())
+}
+fn open(
+    root: &AssetRoot,
+    r: &CrystalRuntime,
+    map: &str,
+    script: &str,
+    flags: &[&str],
+) -> Result<(VisibleShellController, GameButton)> {
+    for (stand, face) in candidates(r, map, script)? {
+        let mut c = fixture(root, r, map, stand);
+        seed(&mut c, flags)?;
+        press(&mut c, face);
+        if c.shell
+            .shell
+            .current_overworld_interaction_checked()?
+            .is_some_and(|i| i.script == script)
+        {
+            press(&mut c, A);
+            return Ok((c, face));
+        }
+    }
+    anyhow::bail!("no public facing tile for {map}/{script}")
+}
+fn art(c: VisibleShellController, label: &str) -> Result<VisibleShellController> {
+    capture(c, "NORTHSTAR_NORTH_QUEST_ART", label)
+}
+
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
+fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
+    let (root, r) = load();
+    let museum = "MnGrandRapidsLoggingMuseum";
+    let (mut c, _) = open(&root, &r, museum, "MnGrandRapidsLoggingMuseumTalk1", &[])?;
+    choice(&mut c, false);
+    finish(&mut c);
+    assert!(!has(&c, "MILL_START"));
+    let (mut c, _) = open(&root, &r, museum, "MnGrandRapidsLoggingMuseumTalk1", &[])?;
+    page(&mut c, "MnWqnMillOfferText");
+    c = art(c, "north-quest-01-mill-offer")?;
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(has(&c, "MILL_START"));
+    let (mut c, _) = open(
+        &root,
+        &r,
+        "MnGrandRapidsRiverLibrary",
+        "MnGrandRapidsRiverLibraryRead0",
+        &["MILL_START"],
+    )?;
+    page(&mut c, "MnWqnLibraryReadText");
+    finish(&mut c);
+    assert!(has(&c, "MILL_NOTE"));
+    let (mut c, face) = open(
+        &root,
+        &r,
+        museum,
+        "MnGrandRapidsLoggingMuseumRead1",
+        &["MILL_START", "MILL_NOTE"],
+    )?;
+    choice(&mut c, false);
+    finish(&mut c);
+    assert!(!has(&c, "MILL_WHEEL"));
+    talk(&mut c, face);
+    choice(&mut c, true);
+    page(&mut c, "MnWqnWheelTurnText");
+    c = art(c, "north-quest-02-wheel-gate")?;
+    finish(&mut c);
+    assert!(has(&c, "MILL_WHEEL"));
+    assert!(
+        event(&c, "EVENT_MN_NORTH_MUSEUM_MILL"),
+        "physical model also preserves old exhibit receipt"
+    );
+    let (mut c, _) = open(
+        &root,
+        &r,
+        museum,
+        "MnGrandRapidsLoggingMuseumTalk1",
+        &["MILL_START", "MILL_NOTE", "MILL_WHEEL"],
+    )?;
+    // Explicitly boosted test team only for this isolated real optional battle.
+    for s in ["KINDLIT", "CROOKVEIL", "HAULGEIST"] {
+        c.shell.shell.add_party_pokemon(
+            s,
+            57,
+            None,
+            None,
+            "CHRIS",
+            1,
+            Dv::from_non_hp(13, 13, 13, 13),
+        )?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let before = quantity(&c, "METAL_COAT");
+    page(&mut c, "MnWqnMillChallengeText");
+    c = art(c, "north-quest-03-arlo-challenge")?;
+    choice(&mut c, true);
+    assert!(super::rochester_earned::try_battle(
+        &mut c,
+        &r,
+        "MN_WQN_MILL_ARLO",
+        &f("MILL_WON")
+    ));
+    finish(&mut c);
+    assert!(has(&c, "MILL_PRIZE"));
+    assert_eq!(quantity(&c, "METAL_COAT"), before + 1);
+    c = continued(c, &root, &r, "north-mill-actual-win");
+    assert!(has(&c, "MILL_WON") && has(&c, "MILL_PRIZE"));
+    assert_eq!(quantity(&c, "METAL_COAT"), before + 1);
+    Ok(())
+}
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
+fn north_quest_tall_tale_testimony_both_display_choices() -> Result<()> {
+    let (root, r) = load();
+    let house = "MnBemidjiHeritageHouse";
+    let (mut c, _) = open(&root, &r, house, "MN_BEMIDJI_ARCHIVIST", &[])?;
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(has(&c, "TALE_START"));
+    let (mut c, _) = open(&root, &r, house, "MN_BEMIDJI_LOGGER", &["TALE_START"])?;
+    page(&mut c, "MnWqnLoggerTestimonyText");
+    c = art(c, "north-quest-04-tree-mark")?;
+    finish(&mut c);
+    assert!(has(&c, "TALE_MARK"));
+    let (mut c, face) = open(
+        &root,
+        &r,
+        "MnTallTaleForestGate",
+        "MnTaleGateAttendant",
+        &["TALE_START", "TALE_MARK"],
+    )?;
+    choice(&mut c, true);
+    page(&mut c, "MnWqnGateWrongText");
+    finish(&mut c);
+    assert!(!has(&c, "TALE_GATE"));
+    talk(&mut c, face);
+    choice(&mut c, false);
+    finish(&mut c);
+    assert!(has(&c, "TALE_GATE"));
+    for both in [true, false] {
+        let (mut c, face) = open(
+            &root,
+            &r,
+            house,
+            "MN_BEMIDJI_ARCHIVIST",
+            &["TALE_START", "TALE_MARK", "TALE_GATE"],
+        )?;
+        let before = quantity(&c, "LEAF_STONE");
+        choice(&mut c, both);
+        page(
+            &mut c,
+            if both {
+                "MnWqnTaleBothText"
+            } else {
+                "MnWqnTaleFactText"
+            },
+        );
+        c = art(
+            c,
+            if both {
+                "north-quest-05-both-stories"
+            } else {
+                "north-quest-06-true-record"
+            },
+        )?;
+        finish(&mut c);
+        assert!(has(&c, "TALE_DONE") && has(&c, "TALE_PRIZE"));
+        assert_eq!(has(&c, "TALE_CHOICE"), both);
+        assert_eq!(quantity(&c, "LEAF_STONE"), before + 1);
+        c = continued(c, &root, &r, "north-tale-record");
+        talk(&mut c, face);
+        page(
+            &mut c,
+            if both {
+                "MnWqnTaleReturnBothText"
+            } else {
+                "MnWqnTaleReturnFactText"
+            },
+        );
+        finish(&mut c);
+        assert_eq!(quantity(&c, "LEAF_STONE"), before + 1);
+        assert!(!event(&c, "EVENT_MN_TALL_TALE_OX_REVEALED"));
+    }
+    Ok(())
+}
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
+fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
+    let (root, r) = load();
+    let house = "MnInternationalFallsWarmingHouse";
+    let weather = "MnInternationalFallsWeatherStation";
+    let (mut c, _) = open(
+        &root,
+        &r,
+        house,
+        "MnInternationalFallsWarmingHouseTalk0",
+        &[],
+    )?;
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(has(&c, "SNOW_START"));
+    for (script, flag) in [
+        ("MnInternationalFallsWeatherStationRead0", "SNOW_GAUGE"),
+        ("MnInternationalFallsWeatherStationRead1", "SNOW_CHART"),
+    ] {
+        let (mut c, _) = open(&root, &r, weather, script, &["SNOW_START"])?;
+        finish(&mut c);
+        assert!(has(&c, flag));
+    }
+    // Real door transition after seeds, so the traveler visibility callback runs
+    // against actual preceding weather receipts (rather than a stale fixture).
+    let mut c = fixture(&root, &r, "MnRainyRiverIcefields", (9, 29));
+    seed(&mut c, &["SNOW_START", "SNOW_GAUGE", "SNOW_CHART"])?;
+    travel(&mut c, Up, "MnRainyRiverWarmingHut", (5, 6));
+    assert!(
+        c.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MnWqnSnowTraveler")
+    );
+    let hut = "MnRainyRiverWarmingHut";
+    let (stand, face) = candidates(&r, hut, "MN_SMALL_INTERIOR_RAINY_MITTEN_MENDER")?
+        .into_iter()
+        .find(|(p, _)| super::northstar_ice_lair::path(&mut c, &r, *p).is_some())
+        .context("mender path")?;
+    walk(&mut c, &r, stand);
+    talk(&mut c, face);
+    page(&mut c, "MnWqnMenderAskText");
+    c = art(c, "north-quest-07-traveler-before")?;
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(!has(&c, "SNOW_HUT"));
+    assert!(
+        c.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MnWqnSnowTraveler")
+    );
+    talk(&mut c, face);
+    choice(&mut c, false);
+    page(&mut c, "MnWqnMenderSafeText");
+    c = art(c, "north-quest-08-safe-shore-choice")?;
+    finish(&mut c);
+    assert!(has(&c, "SNOW_HUT"));
+    assert!(
+        !c.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MnWqnSnowTraveler")
+    );
+    c = continued(c, &root, &r, "north-whiteout-traveler");
+    assert!(has(&c, "SNOW_HUT"));
+    assert!(
+        !c.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MnWqnSnowTraveler")
+    );
+    let (mut c, face) = open(
+        &root,
+        &r,
+        house,
+        "MnInternationalFallsWarmingHouseTalk0",
+        &["SNOW_START", "SNOW_GAUGE", "SNOW_CHART", "SNOW_HUT"],
+    )?;
+    let before = quantity(&c, "FOCUS_BAND");
+    finish(&mut c);
+    assert!(has(&c, "SNOW_DONE") && has(&c, "SNOW_PRIZE"));
+    assert_eq!(quantity(&c, "FOCUS_BAND"), before + 1);
+    talk(&mut c, face);
+    finish(&mut c);
+    assert_eq!(quantity(&c, "FOCUS_BAND"), before + 1);
+    assert!(!event(&c, "EVENT_MN_FALLS_VOYAGEURS_ARRIVAL"));
+    Ok(())
+}
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
+fn north_quest_two_lights_observations_and_saved_harbor_choice() -> Result<()> {
+    let (root, r) = load();
+    let (mut c, _) = open(
+        &root,
+        &r,
+        "MnR11SplitRockLighthouseQuarters",
+        "MnR11SplitRockLighthouseCaretaker",
+        &[],
+    )?;
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(has(&c, "LIGHT_START"));
+    let (mut c, _) = open(
+        &root,
+        &r,
+        "MnR11SplitRockLighthouseLantern",
+        "MnR11SplitRockLighthouseTelescope",
+        &["LIGHT_START"],
+    )?;
+    page(&mut c, "MnWqnSplitScopeText");
+    c = art(c, "north-quest-09-cliff-telescope")?;
+    finish(&mut c);
+    assert!(has(&c, "LIGHT_SPLIT"));
+    let (mut c, face) = open(
+        &root,
+        &r,
+        "MnR11SplitRockLighthouse",
+        "MnR11SplitRockFogExhibit",
+        &["LIGHT_START", "LIGHT_SPLIT"],
+    )?;
+    choice(&mut c, false);
+    finish(&mut c);
+    assert!(!has(&c, "LIGHT_HORN"));
+    talk(&mut c, face);
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(has(&c, "LIGHT_HORN"));
+    let (mut c, _) = open(
+        &root,
+        &r,
+        "MnGrandMaraisLighthouseLantern",
+        "MnGrandMaraisLighthouseTelescope",
+        &["LIGHT_START", "LIGHT_SPLIT", "LIGHT_HORN"],
+    )?;
+    page(&mut c, "MnWqnMaraisScopeText");
+    c = art(c, "north-quest-10-harbor-telescope")?;
+    finish(&mut c);
+    assert!(has(&c, "LIGHT_MARAIS"));
+    let (mut c, face) = open(
+        &root,
+        &r,
+        "MnGrandMaraisArtistHouse",
+        "MnGrandMaraisArtistHouseArtist",
+        &["LIGHT_START", "LIGHT_SPLIT", "LIGHT_HORN", "LIGHT_MARAIS"],
+    )?;
+    let before = quantity(&c, "WATER_STONE");
+    choice(&mut c, false);
+    page(&mut c, "MnWqnArtistHarborText");
+    c = art(c, "north-quest-11-harbor-postcard")?;
+    finish(&mut c);
+    assert!(has(&c, "LIGHT_DONE") && has(&c, "LIGHT_PRIZE"));
+    assert!(!has(&c, "LIGHT_CHOICE"));
+    assert_eq!(quantity(&c, "WATER_STONE"), before + 1);
+    c = continued(c, &root, &r, "north-two-lights");
+    talk(&mut c, face);
+    page(&mut c, "MnWqnArtistReturnHarborText");
+    finish(&mut c);
+    assert_eq!(quantity(&c, "WATER_STONE"), before + 1);
+    assert!(!event(&c, "EVENT_MN_GRAND_MARAIS_SIGNAL"));
+    Ok(())
+}

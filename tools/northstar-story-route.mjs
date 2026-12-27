@@ -631,6 +631,35 @@ export function storyRoute(world, spatial, practice) {
     'LEAGUE_CHAMPION', ['LEAGUE_RUN_ACTIVE'], {run:5});
 
   const optional = {category:'optional'};
+  // Authored local adventures are opt-in and do not qualify the badge route.
+  if (rooms.get('MnGrandRapidsLoggingMuseum')?.scripts.MnWqnMillAccept) {
+    const museum='MnGrandRapidsLoggingMuseum', mill='MnGrandRapidsRiverLibrary';
+    stage(7,'wqn-mill-start','Accept Arlo’s apprentice test',museum,'MnGrandRapidsLoggingMuseumTalk1','WQN_MILL_START',[],{...optional,via:['MnWqnMillAccept']});
+    stage(7,'wqn-mill-note','Read the river library’s working mill notebook',mill,'MnGrandRapidsRiverLibraryRead0','WQN_MILL_NOTE',['WQN_MILL_START'],{...optional,via:['MnWqnLibraryRead']});
+    stage(7,'wqn-mill-wheel','Operate the side gate on the museum wheel model',museum,'MnGrandRapidsLoggingMuseumRead1','WQN_MILL_WHEEL',['WQN_MILL_START','WQN_MILL_NOTE'],{...optional,via:['MnWqnWheelTurn']});
+    stage(7,'wqn-mill-battle','Complete Arlo’s optional apprentice battle',museum,'MnGrandRapidsLoggingMuseumTalk1','WQN_MILL_WON',['WQN_MILL_NOTE','WQN_MILL_WHEEL'],{...optional,via:['MnWqnMillBattle']});
+    stage(7,'wqn-mill-prize','Join the apprentice book and claim Arlo’s gift',museum,'MnGrandRapidsLoggingMuseumTalk1','WQN_MILL_PRIZE',['WQN_MILL_WON'],{...optional,via:['MnWqnMillPrize']});
+    const archive='MnBemidjiHeritageHouse', gate='MnTallTaleForestGate';
+    stage(7,'wqn-tale-start','Help the archivist label her grandfather’s drawing',archive,'MN_BEMIDJI_ARCHIVIST','WQN_TALE_START',[],{...optional,via:['MnWqnTaleAccept']});
+    stage(7,'wqn-tale-logger','Ask the logger what the three cuts mean',archive,'MN_BEMIDJI_LOGGER','WQN_TALE_MARK',['WQN_TALE_START'],{...optional,via:['MnWqnLoggerTestimony']});
+    stage(7,'wqn-tale-gate','Verify the mark at the forest gate',gate,'MnTaleGateAttendant','WQN_TALE_GATE',['WQN_TALE_MARK'],{...optional,via:['MnWqnGateRight']});
+    stage(7,'wqn-tale-record','Choose the archive’s display and record the testimony',archive,'MN_BEMIDJI_ARCHIVIST','WQN_TALE_DONE',['WQN_TALE_MARK','WQN_TALE_GATE'],{...optional,via:['MnWqnTaleBoth','MnWqnTaleFact']});
+    stage(7,'wqn-tale-prize','Claim the archivist’s gift',archive,'MN_BEMIDJI_ARCHIVIST','WQN_TALE_PRIZE',['WQN_TALE_DONE'],{...optional,via:['MnWqnTalePrize']});
+    const house='MnInternationalFallsWarmingHouse', weather='MnInternationalFallsWeatherStation', hut='MnRainyRiverWarmingHut';
+    stage(8,'wqn-snow-start','Offer to help Marta check the safe winter route',house,'MnInternationalFallsWarmingHouseTalk0','WQN_SNOW_START',[],{...optional,via:['MnWqnSnowAccept']});
+    stage(8,'wqn-snow-gauge','Read the weather station thermometer board',weather,'MnInternationalFallsWeatherStationRead0','WQN_SNOW_GAUGE',['WQN_SNOW_START'],{...optional,via:['MnWqnGaugeRead']});
+    stage(8,'wqn-snow-chart','Read the ice chart board',weather,'MnInternationalFallsWeatherStationRead1','WQN_SNOW_CHART',['WQN_SNOW_START'],{...optional,via:['MnWqnChartRead']});
+    stage(8,'wqn-snow-hut','Help Ina select a safe route from the warming hut',hut,'MN_SMALL_INTERIOR_RAINY_MITTEN_MENDER','WQN_SNOW_HUT',['WQN_SNOW_GAUGE','WQN_SNOW_CHART'],{...optional,via:['MnWqnMenderSafe']});
+    stage(8,'wqn-snow-finish','Return to Marta with Ina’s plan',house,'MnInternationalFallsWarmingHouseTalk0','WQN_SNOW_DONE',['WQN_SNOW_HUT'],{...optional,via:['MnWqnSnowFinish']});
+    stage(8,'wqn-snow-prize','Claim Marta’s traveler’s gift',house,'MnInternationalFallsWarmingHouseTalk0','WQN_SNOW_PRIZE',['WQN_SNOW_DONE'],{...optional,via:['MnWqnSnowPrize']});
+    const splitQ='MnR11SplitRockLighthouseQuarters', split='MnR11SplitRockLighthouse', splitL='MnR11SplitRockLighthouseLantern', marais='MnGrandMaraisLighthouseLantern', artist='MnGrandMaraisArtistHouse';
+    stage(6,'wqn-light-start','Accept Leif’s two lighthouse study',splitQ,'MnR11SplitRockLighthouseCaretaker','WQN_LIGHT_START',[],{...optional,via:['MnWqnLightAccept']});
+    stage(6,'wqn-light-split','View the open lake from Split Rock’s lantern room',splitL,'MnR11SplitRockLighthouseTelescope','WQN_LIGHT_SPLIT',['WQN_LIGHT_START'],{...optional,via:['MnWqnSplitScope']});
+    stage(6,'wqn-light-horn','Test the fog signal model at Split Rock',split,'MnR11SplitRockFogExhibit','WQN_LIGHT_HORN',['WQN_LIGHT_START'],{...optional,via:['MnWqnFogHorn']});
+    stage(6,'wqn-light-marais','View the harbor from the Grand Marais beacon',marais,'MnGrandMaraisLighthouseTelescope','WQN_LIGHT_MARAIS',['WQN_LIGHT_START'],{...optional,via:['MnWqnMaraisScope']});
+    stage(6,'wqn-light-paint','Help Siv choose the postcard’s composition',artist,'MnGrandMaraisArtistHouseArtist','WQN_LIGHT_DONE',['WQN_LIGHT_SPLIT','WQN_LIGHT_HORN','WQN_LIGHT_MARAIS'],{...optional,via:['MnWqnArtistCliff','MnWqnArtistHarbor']});
+    stage(6,'wqn-light-prize','Claim Siv’s beach discovery',artist,'MnGrandMaraisArtistHouseArtist','WQN_LIGHT_PRIZE',['WQN_LIGHT_DONE'],{...optional,via:['MnWqnLightPrize']});
+  }
   if(cinematic) {
     scene(5,'fair-welcome','Meet the child and steward at Gate 5',fair,'MnN2OptionalFairEntry',
       'N2_FAIR_WELCOME',[],{...optional,via:['MnN2OptionalFairOffer']});

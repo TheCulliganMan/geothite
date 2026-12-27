@@ -491,6 +491,7 @@ mod cinematic_optional;
 mod northstar_fly_handoff;
 mod route_pacing;
 mod character_continuity;
+mod world_quests_north;
 mod route_complexity;
 mod route_complexity_lakes;
 mod route_hidden_items_north;
