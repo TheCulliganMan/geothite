@@ -381,6 +381,16 @@ static PENDULOP: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static BUTTER: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/butter-family.json")).expect("checked original native butter-family");
+    assert_eq!(a.schema, 1);
+    a
+});
+static HAUNTED_TIMBER: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/haunted-timber-family.json")).expect("checked original native haunted-timber-family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -476,6 +486,10 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*MIRAGES
     } else if matches!(species, "sparkveil" | "aurorill" | "polarisma") {
         &*AURORAS
+    } else if matches!(species, "chislet" | "buttermuse") {
+        &*BUTTER
+    } else if matches!(species, "hatchit" | "doublehex") {
+        &*HAUNTED_TIMBER
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -959,6 +973,10 @@ mod tests {
             ("sparkveil", 7),
             ("aurorill", 13),
             ("polarisma", 17),
+            ("chislet", 26),
+            ("buttermuse", 32),
+            ("hatchit", 23),
+            ("doublehex", 36),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),

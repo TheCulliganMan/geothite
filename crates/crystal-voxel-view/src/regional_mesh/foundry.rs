@@ -90,79 +90,17 @@ fn visor(m: &mut Model, y: i32, z: i32, span: i32) {
 }
 
 fn timber(m: &mut Model, name: &str) {
-    m.taper(BODY, DARK, [0, 14, 0], [0, 96, 0], 6, 8);
     let enchanted = name == "doublehex";
-    // Knots and sapwood break up the long trunk. One eye of the
-    // grain is on the back where the walking roots branch.
-    for (x, y, z, r) in [(2, 34, -6, 6), (-2, 58, 6, 5)] {
-        m.tilt(BODY, LIGHT, [x, y, z], [r, 8, 3], [0, 0, 18]);
-        m.tilt(
-            BODY,
-            DARK,
-            [x, y, z + 2 * z.signum()],
-            [r - 2, 5, 2],
-            [0, 0, 18],
-        );
-    }
-    let [bark, grain] = [DARK, LIGHT].map(|i| m.pigment(i));
-    m.surface(BODY, "grain", [28, 25], |i, a| {
-        let t = i as f32 / 25.;
-        let (front, x) = a.sin_cos();
-        let r = (12. - 6. * (PI * t).sin().powi(2)) * (12. * t.min(1. - t)).min(1.);
-        let p = Vec3::new(x * r + 3. * (6. * t).sin(), 12. + 85. * t, r * front);
-        let line = ((5. * a + 0.8 * (t * 12.).sin()).sin() - 0.68).max(0.);
-        (p, bark.lerp(grain, line))
-    });
-    m.ball(HEAD, DARK, [0, 70, 1], [13, 14, 11]);
+    super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, 71, 4);
     m.pair(lid, WHITE, [6, 71, 10], [4, 6, 3]);
     m.eyes(HEAD, [0, 71, 13], 6, 4);
     let jaw = m.jaw([0, 64, 4]);
     m.tilt(jaw, INK, [0, 63, 10], [6, 2, 2], [0, 0, 13]);
-    for (s, arm, tip, foot, _) in SIDES {
-        // Two rootlets branch from each knee.
-        m.taper(foot, DARK, [s * 2, 45, 0], [s * 6, 19, 2], 5, 6);
-        m.taper(foot, DARK, [s * 2, 25, 0], [s * 22, 4, 7], 7, 3);
+    for (s, arm, tip, _, _) in SIDES {
         m.hinge(arm, [s * 4, 44, 0]);
         m.hinge(tip, [s * 21, 50, 7]);
-        m.surface(arm, "bough", [16, 18], |row, a| {
-            let t = row as f32 / 18.;
-            let (front, x) = a.sin_cos();
-            let r = (PI * t).sin().max(0.).powf(0.38) * (6.5 - 2.5 * t);
-            let p = Vec3::new(
-                s as f32 * (2. + 24. * t),
-                43. + 7. * t + 4. * (PI * t).sin() - s as f32 * x * r,
-                7. * t + front * r,
-            );
-            let streak = (3. * a + 3. * t).sin().max(0.).powi(4);
-            (p, bark.lerp(grain, 0.56 * streak))
-        });
-        m.taper(tip, DARK, [s * 24, 45, 8], [s * 37, 38, 15], 4, 1);
-        m.taper(foot, DARK, [s * 12, 14, 4], [s * 15, 3, -12], 5, 2);
-        m.taper(foot, DARK, [s * 16, 9, 5], [s * 26, 3, 15], 4, 1);
-        if enchanted {
-            m.leaf(BODY, LIGHT, [s * 6, 36, 0], [s * 23, 55, -17], 5, 4);
-            m.leaf(tip, LIGHT, [s * 23, 44, 10], [s * 38, 39, 9], 4, 4);
-            m.taper(tip, LIGHT, [s * 30, 38, 12], [s * 40, 29, 17], 4, 1);
-            m.ball(BODY, DARK, [s * 5, 45, 0], [7, 9, 7]);
-            m.ball(arm, DARK, [s * 22, 50, 7], [5; 3]);
-        }
-        m.leaf(tip, DARK, [s * 18, 52, 6], [s * 31, 33, 14], 6, 5);
         if s < 0 || enchanted {
-            m.taper(HEAD, LIGHT, [s * 6, 77, 0], [s * 26, 77, 0], 8, 14);
-            let ivory = m.pigment(WHITE);
-            m.surface(HEAD, "crescent", [28, 28], |i, a| {
-                let t = i as f32 / 28.;
-                let (front, x) = a.sin_cos();
-                let r = (PI * t).sin().max(0.).powf(0.52);
-                let p = Vec3::new(
-                    s as f32 * (32. + 8. * r - 16. * (PI * t).sin()) + 17. * r * x,
-                    49. + 56. * t,
-                    6. * r * front,
-                );
-                let edge = (4. * (s as f32 * x - 0.52)).clamp(0., 1.);
-                (p, grain.lerp(ivory, edge))
-            });
             m.tilt(HEAD, DARK, [s * 22, 77, 6], [5, 8, 3], [0, 0, s * 23]);
             m.tilt(HEAD, WHITE, [s * 23, 79, 9], [2, 3, 2], [0, 0, s * 23]);
         }

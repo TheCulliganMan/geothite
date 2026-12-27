@@ -1,0 +1,58 @@
+{
+  "chislet": {
+    "parts": 26,
+    "vertices": 11502,
+    "triangles": 22900,
+    "bounds_min": [
+      -51.999998,
+      0.0,
+      -17.0
+    ],
+    "bounds_max": [
+      45.353478,
+      86.858863,
+      31.77757
+    ],
+    "joint_counts": {
+      "body": 1,
+      "head": 2,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "jaw": 1,
+      "foot_left": 2,
+      "left": 2,
+      "crest": 4,
+      "foot_right": 2,
+      "right": 2
+    }
+  },
+  "buttermuse": {
+    "parts": 32,
+    "vertices": 11271,
+    "triangles": 22414,
+    "bounds_min": [
+      -54.288566,
+      0.0,
+      -53.30857
+    ],
+    "bounds_max": [
+      54.288566,
+      101.999998,
+      53.30857
+    ],
+    "joint_counts": {
+      "body": 6,
+      "head": 1,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "jaw": 1,
+      "foot_left": 1,
+      "left": 2,
+      "crest": 8,
+      "foot_right": 1,
+      "right": 2
+    }
+  }
+}

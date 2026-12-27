@@ -1,0 +1,61 @@
+{
+  "status": "PASS",
+  "mesh_sha256": "e2b31abd08883a378bea8c98b68ef575d74ae8c691f6382a1adcb2dc008f3545",
+  "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
+  "species": {
+    "hatchit": {
+      "components": 23,
+      "vertices": 11040,
+      "triangles": 21988,
+      "bounds_native": [
+        [
+          -41.0,
+          0.0,
+          -12.25904
+        ],
+        [
+          37.09071,
+          105.0,
+          17.93311
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    "doublehex": {
+      "components": 36,
+      "vertices": 15187,
+      "triangles": 30230,
+      "bounds_native": [
+        [
+          -46.00112,
+          0.0,
+          -17.6901
+        ],
+        [
+          46.02679,
+          105.0,
+          20.95537
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  }
+}
