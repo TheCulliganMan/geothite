@@ -232,12 +232,13 @@ const LESSONS: &[Lesson] = &[
         level: 42,
         moves: &["BODY_SLAM", "MIRROR_MOVE", "WING_ATTACK", "EARTHQUAKE"],
     },
-    // Mixed water attacker with available Surf.
+    // Halden's pike is now Water/Steel throughout the evolved line; use its
+    // naturally learned Steel STAB instead of the obsolete Fighting attack.
     Lesson {
         trainer: "MN_HALDEN_FIRST",
         species: "PIKEMAN",
         level: 41,
-        moves: &["WATERFALL", "LOW_KICK", "CRUNCH", "SURF"],
+        moves: &["WATERFALL", "IRON_TAIL", "CRUNCH", "SURF"],
     },
     // Rain finish and native Ridge Coil, not late Outrage.
     Lesson {
@@ -281,12 +282,14 @@ const LESSONS: &[Lesson] = &[
         level: 48,
         moves: &["EARTHQUAKE", "DRAGONBREATH", "MAGNETIC_RAIL", "ROCK_SLIDE"],
     },
-    // Commander opens with speed disruption, not generic poison accuracy.
+    // Bell opens with speed disruption and strong physical Normal STAB.
+    // The poisonous snake no longer learns the wreck-themed Ghost signature;
+    // Headbutt pairs with Glare without weakening the story battle.
     Lesson {
         trainer: "MN_RADIO_BELL",
         species: "CASTANAKE",
         level: 36,
-        moves: &["PURSUIT", "POISON_JAB", "WRECK_BELL", "GLARE"],
+        moves: &["PURSUIT", "POISON_JAB", "HEADBUTT", "GLARE"],
     },
     // Ice fighter with its signature and useful fighting coverage.
     Lesson {
@@ -493,6 +496,69 @@ mod tests {
 
     #[test]
     #[ignore = "requires CRYSTAL_MINNESOTA_BATTLE_TEST_PACK"]
+    fn all_explicit_battle_lessons_match_active_dex_and_installed_trainers() -> Result<()> {
+        let path =
+            std::env::var_os("CRYSTAL_MINNESOTA_BATTLE_TEST_PACK").context("Northstar pack")?;
+        let pack = crate::read_verified_compiled_game_pack(path)?;
+        let data = pack.data();
+        let mut checked = 0;
+        let mut keys = std::collections::BTreeSet::new();
+        for lesson in LESSONS {
+            ensure!(
+                keys.insert((lesson.trainer, lesson.species, lesson.level)),
+                "duplicate explicit battle lesson {} / {} / {}",
+                lesson.trainer,
+                lesson.species,
+                lesson.level
+            );
+            ensure!(
+                data.trainers.contains_key(lesson.trainer),
+                "missing explicit lesson trainer {}",
+                lesson.trainer
+            );
+            let learned = data
+                .learnsets
+                .get(lesson.species)
+                .with_context(|| format!("lesson learnset {}", lesson.species))?;
+            let profile = data
+                .pokemon
+                .get(lesson.species)
+                .with_context(|| format!("lesson species {}", lesson.species))?;
+            ensure!(
+                lesson.moves.len() == 4,
+                "missing explicit battle moves {}",
+                lesson.trainer
+            );
+            let mut move_ids = std::collections::BTreeSet::new();
+            for &name in lesson.moves {
+                ensure!(
+                    move_ids.insert(name) && data.moves.contains_key(name),
+                    "missing or duplicate move {}/{name}",
+                    lesson.trainer
+                );
+                ensure!(
+                    learned
+                        .iter()
+                        .any(|row| row.0 <= lesson.level && row.1 == name)
+                        || profile.tmhm_learnset.iter().any(|m| m == name),
+                    "unavailable explicit battle lesson {} / {} / {name} at {}",
+                    lesson.trainer,
+                    lesson.species,
+                    lesson.level
+                );
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, LESSONS.len() * 4);
+        eprintln!(
+            "validated {} explicit lessons / {checked} moves against the active Dex",
+            LESSONS.len()
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "requires CRYSTAL_MINNESOTA_BATTLE_TEST_PACK"]
     fn northstar_battle_quality_effective_teams_and_legacy_saves() -> Result<()> {
         let path =
             std::env::var_os("CRYSTAL_MINNESOTA_BATTLE_TEST_PACK").context("Northstar pack")?;
@@ -516,6 +582,7 @@ mod tests {
             "MN_GYM_8",
             "MN_REED_MINE",
             "MN_REED_BOUNDARY",
+            "MN_RADIO_BELL",
             "MN_LEAGUE_1",
             "MN_LEAGUE_2",
             "MN_LEAGUE_3",
