@@ -18,7 +18,7 @@ const SKY_RADIANCE_CD_M2: f32 = 600.0;
 
 #[derive(Resource, Default)]
 struct EnvironmentCache {
-    key: Option<(u32, u8)>,
+    key: Option<(u32, u8, bool)>,
     diffuse: Handle<Image>,
     specular: Handle<Image>,
 }
@@ -52,7 +52,8 @@ fn sync(
     // Quantize live precipitation into four change thresholds instead of
     // regenerating all cube faces on every controller intensity change.
     let cover = crate::sky::cloud_cover(&frame, weather.as_deref());
-    let key = (second / 300, (cover * 4.).round() as u8);
+    let northstar = crate::minnesota::outdoors(&frame.map_id);
+    let key = (second / 300, (cover * 4.).round() as u8, northstar);
     if cache.key != Some(key) {
         let mut colors = crate::sky::environment_colors(key.0 * 300);
         let storm = f32::from(key.1) / 4.;
@@ -66,7 +67,16 @@ fn sync(
             colors[0] = colors[0].lerp(colors[1], 0.40 * storm);
         }
         let diffuse = cubemap(colors, 8, 1, true);
-        let specular = cubemap(colors, 32, 6, false);
+        // Reflection directions use the exact same traveling Minnesota
+        // key as the actual sun and visible sky. Diffuse irradiance retains
+        // its established broad normalization; sharp directional detail is
+        // restricted to glossy roughness mips and modeled exterior surfaces.
+        let specular = if key.2 {
+            cubemap_directional(colors, 64, 7, false,
+                Some(ReflectionSky::at(key.0 * 300, storm)))
+        } else {
+            cubemap(colors, 32, 6, false)
+        };
         if cache.key.is_none() {
             cache.diffuse = images.add(diffuse);
             cache.specular = images.add(specular);
@@ -120,7 +130,52 @@ fn direction(face: u32, u: f32, v: f32) -> Vec3 {
     }
     .normalize()
 }
+#[derive(Clone, Copy)]
+struct ReflectionSky {
+    light: Vec3,
+    daylight: f32,
+    storm: f32,
+}
+impl ReflectionSky {
+    fn at(second: u32, storm: f32) -> Self {
+        let hour = (second % 86_400) as f32 / 3600.0;
+        let daylight = ((hour - 4.0).min(20.0 - hour) / 2.0).clamp(0.0, 1.0);
+        Self {
+            light: crate::north_light::direction(second).normalize(),
+            daylight: daylight * daylight * (3.0 - 2.0 * daylight),
+            storm: storm.clamp(0.0, 1.0),
+        }
+    }
+    fn color(self, base: Vec3, n: Vec3, roughness: f32) -> Vec3 {
+        let upper = n.y.max(0.0);
+        let facet = n.dot(self.light).max(0.0);
+        let visibility = (1.0 - self.storm * 0.94) * (1.0 - roughness * roughness);
+        // The specular source has finite angular extent. Broad rough mips
+        // retain sky energy, avoiding a white pinpoint in matte bark/cloth.
+        let halo = facet.powf(18.0 - 15.0 * roughness);
+        let disc = facet.powf(210.0 - 187.0 * roughness);
+        let key = Vec3::new(0.46, 0.28, 0.103) * self.daylight
+            + Vec3::new(0.025, 0.038, 0.081) * (1.0 - self.daylight);
+        // Angular banks give glass and water broad differentiated reflections
+        // at the horizon instead of a directionless cyan stripe. Only the
+        // low-frequency envelope is cached, not animated cloud silhouettes.
+        let plane = Vec2::new(n.x, n.z) / (0.16 + upper);
+        let density = (0.52 + 0.22 * (plane.x * 2.3 + plane.y * 1.1).sin()
+            + 0.16 * (plane.y * 3.7 - plane.x * 0.87).sin()
+            + self.storm * 0.20).clamp(0.0, 1.0);
+        let cloud = (density - 0.52).max(0.0) * (1.0 - roughness)
+            * (upper * 4.0).clamp(0.0, 1.0);
+        let cloud_color = Vec3::new(0.67, 0.72, 0.79) * (0.045 + 0.75 * self.daylight);
+        let sky = base.lerp(cloud_color, cloud * 0.72);
+        (sky + key * (halo * 0.30 + disc * 0.58) * visibility
+            * (upper * 8.0).clamp(0.0, 1.0)).clamp(Vec3::ZERO, Vec3::ONE)
+    }
+}
+
 fn cubemap(colors: [Vec3; 3], size: u32, levels: u32, diffuse: bool) -> Image {
+    cubemap_directional(colors, size, levels, diffuse, None)
+}
+fn cubemap_directional(colors: [Vec3; 3], size: u32, levels: u32, diffuse: bool, sky: Option<ReflectionSky>) -> Image {
     let mut pixels = Vec::new();
     let average = (colors[0] + colors[1] * 2.0 + colors[2]) * 0.25;
     // Image's default LayerMajor order stores each face's complete mip chain.
@@ -145,7 +200,10 @@ fn cubemap(colors: [Vec3; 3], size: u32, levels: u32, diffuse: bool) -> Image {
                     } else {
                         colors[1].lerp(colors[2], (-height).sqrt())
                     };
-                    let color = color.lerp(average, roughness * roughness * 0.65);
+                    let mut color = color.lerp(average, roughness * roughness * 0.65);
+                    if let Some(sky) = sky.filter(|_| !diffuse && height > 0.0) {
+                        color = sky.color(color, n, roughness);
+                    }
                     let srgb = Color::linear_rgb(color.x, color.y, color.z).to_srgba();
                     pixels.extend(srgb.to_u8_array());
                 }
@@ -306,6 +364,24 @@ mod tests {
             "the real night sky must remain much darker than daylight"
         );
         assert!(rear_fill(6 * 3600) > rear_fill(4 * 3600));
+    }
+    #[test]
+    fn modeled_reflections_follow_actual_key_and_overcast_damps_its_glint() {
+        let sun = ReflectionSky::at(12 * 3600, 0.0);
+        let storm = ReflectionSky::at(12 * 3600, 1.0);
+        let night = ReflectionSky::at(0, 0.0);
+        let base = Vec3::splat(0.2);
+        let opposite = Vec3::new(-sun.light.x, sun.light.y, -sun.light.z);
+        assert_eq!(sun.light, crate::north_light::direction(12 * 3600).normalize());
+        assert!(sun.color(base, sun.light, 0.0).length() >
+            sun.color(base, opposite, 0.0).length() * 1.2);
+        assert!(sun.color(base, sun.light, 0.0).length() >
+            storm.color(base, sun.light, 0.0).length() * 1.12);
+        assert_eq!(sun.color(base, sun.light, 1.0), base);
+        assert_eq!(night.daylight, 0.0);
+        let image = cubemap_directional([base; 3], 64, 7, false, Some(sun));
+        assert_eq!(image.texture_descriptor.mip_level_count, 7);
+        assert_eq!(image.data.unwrap().len(), 6 * 4 * (0..7).map(|m| (64 >> m) * (64 >> m)).sum::<usize>());
     }
     #[test]
     fn cubemap_face_axes_and_edges_agree() {
