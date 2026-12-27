@@ -1184,6 +1184,18 @@ pub(super) fn play_earned(
     c = battle(c, &r, "MN_BASIN_FOREMAN", FOREMAN, "rusk")?;
     c = save(&mut c, &root, &r, "works-rusk");
     enter_intake(&mut c, &r);
+    if r.data().maps[INTAKE]
+        .scripts
+        .contains_key("MnN2LateIntakeScene")
+    {
+        // The newly unavoidable worker scene owns movement until its
+        // last page is acknowledged. Only then walk into the separate
+        // original Kettlurk intake coordinate trigger.
+        page(&mut c, "MnN2LateIntakeText");
+        finish(&mut c);
+        assert!(event(&c, "EVENT_MN_N2_INTAKE_SEEN"));
+        assert!(!event(&c, SEEN));
+    }
     for _ in 0..8 {
         press(&mut c, Up);
         if c.snapshot()?.ui.text_window_open {
