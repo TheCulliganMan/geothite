@@ -396,75 +396,12 @@ fn trout(m: &mut Model, adult: bool) {
 }
 
 fn burbot(m: &mut Model, adult: bool) {
-    let [dark, light] = [DARK, LIGHT].map(|i| m.pigment(i));
-    mantle(m, HEAD, [0, 51, 39], [37, 19, 31], |p| {
-        let band = (p.z - p.x.abs() * 0.63 - 0.21 * p.y).abs();
-        dark.lerp(light, ((0.25 - band) * 6.).clamp(0., 1.))
-    });
-    m.ball(HEAD, LIGHT, [0, 43, 44], [34, 13, 28]);
-    eyes(m, [53, 61], 22, 9);
-    let lip = mouth(m, LIGHT, [42, 76], if adult { 26 } else { 21 }, 21, -3);
-    gills(m, [DARK, LIGHT], [32, 48, 26], 13);
-    sweep(
-        m,
-        lip,
-        Vec3::Z,
-        24,
-        |t| Vec3::new(5. - 5. * (t * PI).cos(), 38. - 27. * t, 61. + 6. * t),
-        |t, _| (5. - t, light.lerp(dark, (t * PI * 3.).sin().max(0.) * 0.45)),
-    );
-    if adult {
-        m.block(lip, LIGHT, [18, 15, 66], [6, 9, 4]);
-        m.block(lip, DARK, [22, 17, 68], [3, 3, 3]);
-    }
-    mantle(m, BODY, [0, 51, 4], [27, 21, 48], |p| {
-        let mottling = (p.z * 12. + 1.8 * (p.y * 6.).sin()).cos() * (p.x * 13.).sin().abs();
-        let belly = (-p.y - 0.42) * 4.;
-        dark.lerp(light, ((mottling - 0.27) * 2.).max(belly).clamp(0., 1.))
-    });
-    m.tail_pivots([10, 50, -23], [47, 38, -53]);
-    m.tilt(RIGHT, DARK, [25, 45, -35], [17, 14, 41], [-15, -52, 0]);
-    m.tilt(RIGHT_TIP, DARK, [65, 48, -48], [16, 12, 27], [30, -105, 0]);
-    fin(
-        m,
-        RIGHT_TIP,
-        [LIGHT, DARK],
-        [70, 44, -46],
-        [91, 77, -31],
-        17,
-    );
-    for (s, joint) in FINS {
-        fin(
-            m,
-            joint,
-            [LIGHT, DARK],
-            [s * 13, 44, 28],
-            [s * 48, 24, 3],
-            12,
-        );
-        m.ball(BODY, LIGHT, [s * 23, 53, 19], [6; 3]);
-        m.ball(BODY, LIGHT, [s * 24, 46, -5], [5; 3]);
-    }
-    sail(
-        m,
-        BODY,
-        [LIGHT, DARK],
-        [0, 63, 27],
-        [
-            if adult { 12 } else { 0 },
-            59,
-            if adult { -38 } else { -19 },
-        ],
-        if adult { 32 } else { 22 },
-        if adult { 7 } else { 4 },
-    );
-    if adult {
-        for i in 0..6 {
-            let x = (i - 2).max(0) * 6;
-            let z = 21 - i * 11;
-            m.tilt(BODY, LIGHT, [x, 34 - i * 2, z], [7, 14, 13], [-25, 0, 0]);
-        }
-    }
+    super::burbot_authored::append(m, if adult { "latchusk" } else { "keypout" });
+    eyes(m,[53,61],22,9);
+    mouth(m,LIGHT,[42,76],if adult {26}else{21},21,-3);
+    // The authored barbel is skinned directly to this original jaw hinge.
+    for (s,joint) in FINS {m.hinge(joint,[s*21,39,22]);}
+    m.tail_pivots([10,50,-23],[47,38,-53]);
 }
 
 /// Long source-authentic northern pike; native eye/jaw/fin/tail joints remain.
