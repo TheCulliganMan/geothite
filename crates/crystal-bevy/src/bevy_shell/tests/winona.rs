@@ -176,6 +176,22 @@ pub(super) fn travel(c: &mut VisibleShellController, b: GameButton, map: &str, t
         actual.map_name, actual.tile
     );
 }
+/// Physical entry may land on a paired carpet rather than the passive
+/// script/whiteout anchor. Assert the real destination map and stop immediately
+/// so arrival scenes have ownership of the first input.
+pub(super) fn enter_room(c: &mut VisibleShellController, button: GameButton, map: &str) {
+    for _ in 0..16 {
+        if c.snapshot().expect("actual room entry").overworld.map_name == map {
+            return;
+        }
+        press(c, button);
+    }
+    let actual = c.snapshot().expect("room entry diagnostic").overworld;
+    panic!(
+        "did not enter {map}; actual {} {:?}",
+        actual.map_name, actual.tile
+    );
+}
 fn prompt(c: &mut VisibleShellController) {
     for _ in 0..32 {
         c.wait_frames(128).expect("question");

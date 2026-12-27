@@ -184,12 +184,7 @@ fn restore_starter_lead(c: &mut VisibleShellController) {
 fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
     if c.snapshot().expect("care approach").overworld.map_name == "MnMankato" {
         indoor_walk(c, r, (21, 12));
-        travel(
-            c,
-            GameButton::Up,
-            "MnMankatoPokecenter1F",
-            mankato_clinic_arrival(r),
-        );
+        super::super::winona::enter_room(c, GameButton::Up, "MnMankatoPokecenter1F");
     }
     super::super::rochester_earned::heal_party(c, r);
     assert!(
@@ -216,9 +211,7 @@ fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
             .as_deref(),
         Some("MN_MANKATO_POKECENTER_1F")
     );
-    let (x, y) = mankato_clinic_arrival(r);
-    indoor_walk(c, r, (x, y + 1));
-    travel(c, GameButton::Down, "MnMankato", (21, 12));
+    super::super::rochester_earned::leave_service_room(c, r, "MnMankato");
 }
 
 fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -236,18 +229,12 @@ fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
         return;
     }
     indoor_walk(c, r, (33, 22));
-    travel(
-        c,
-        GameButton::Up,
-        "MnMankatoMart",
-        super::super::rochester_earned::mart_arrival(r, "MnMankatoMart"),
-    );
+    super::super::winona::enter_room(c, GameButton::Up, "MnMankatoMart");
     indoor_walk(c, r, (3, 3));
     press(c, GameButton::Left);
     press(c, GameButton::A);
     checkout(c, r, id, quantity);
-    indoor_walk(c, r, (6, 6));
-    travel(c, GameButton::Down, "MnMankato", (33, 22));
+    super::super::rochester_earned::leave_service_room(c, r, "MnMankato");
 }
 
 pub(super) fn learn_tm(

@@ -52,7 +52,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
 fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
     if c.snapshot().expect("care approach").overworld.map_name == CITY {
         indoor_walk(c, r, city_port(r, CITY, CLINIC).0);
-        travel(c, GameButton::Up, CLINIC, (3, 5));
+        super::super::winona::enter_room(c, GameButton::Up, CLINIC);
     }
     assert_eq!(
         c.snapshot().expect("native clinic").overworld.map_name,
@@ -88,8 +88,7 @@ fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
             .as_deref(),
         Some("MN_ST_PAUL_POKECENTER_1F")
     );
-    indoor_walk(c, r, (3, 6));
-    travel(c, GameButton::Down, CITY, city_port(r, CITY, CLINIC).0);
+    super::super::rochester_earned::leave_service_room(c, r, CITY);
 }
 
 fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
@@ -101,18 +100,12 @@ fn supplies(c: &mut VisibleShellController, r: &CrystalRuntime) {
         return;
     }
     indoor_walk(c, r, city_port(r, CITY, "MnStPaulMart").0);
-    travel(c, GameButton::Up, "MnStPaulMart", (3, 5));
+    super::super::winona::enter_room(c, GameButton::Up, "MnStPaulMart");
     indoor_walk(c, r, (3, 3));
     press(c, GameButton::Left);
     press(c, GameButton::A);
     checkout(c, r, "SUPER_POTION", quantity);
-    indoor_walk(c, r, (3, 6));
-    travel(
-        c,
-        GameButton::Down,
-        CITY,
-        city_port(r, CITY, "MnStPaulMart").0,
-    );
+    super::super::rochester_earned::leave_service_room(c, r, CITY);
 }
 
 #[test]

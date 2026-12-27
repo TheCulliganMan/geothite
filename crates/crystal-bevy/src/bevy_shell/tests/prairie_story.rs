@@ -252,12 +252,7 @@ fn prairie_story_local_care_gate_refuses_both_lanes_and_inbound_return_is_free()
         travel(&mut c, GameButton::Right, "MnRochester", (0, y));
         travel(&mut c, GameButton::Right, "MnRochester", (4, y));
         indoor_walk(&mut c, &r, (15, 8));
-        travel(
-            &mut c,
-            GameButton::Up,
-            "MnRochesterPokecenter1F",
-            super::rochester_earned::clinic_arrival(&r),
-        );
+        super::winona::enter_room(&mut c, GameButton::Up, "MnRochesterPokecenter1F");
         assert!(!c.shell.shell.session().state().badges.johto[0]);
         assert!(!event(&c, NOTE));
     }
@@ -369,12 +364,7 @@ pub(super) fn mankato_arrival() -> (AssetRoot, CrystalRuntime, VisibleShellContr
         super::rochester_earned::care_badge()
     };
     indoor_walk(&mut c, &r, (15, 8));
-    travel(
-        &mut c,
-        GameButton::Up,
-        "MnRochesterPokecenter1F",
-        super::rochester_earned::clinic_arrival(&r),
-    );
+    super::winona::enter_room(&mut c, GameButton::Up, "MnRochesterPokecenter1F");
     super::rochester_earned::heal_party(&mut c, &r);
     super::rochester_earned::clinic_exit(&mut c, &r);
     super::earned_rod_visits::old_rod(&mut c, &r, &root);
