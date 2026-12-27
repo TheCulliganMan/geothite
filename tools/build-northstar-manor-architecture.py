@@ -66,7 +66,7 @@ def oak_stair(name,up):
  # tile the player physically stands upon.
  # The stair terminates in an actual recessed dark doorway, not a
  # dead-ended brown wall. The jambs leave a visible central opening.
- cube('Recessed stair portal shadow',(0,.66,1.35),(1.14,.12,1.91),'iron_dark',.035)
+ cube('Recessed stair portal shadow',(0,.66,1.15),(1.14,.12,2.30),'iron_dark',.035)
  for x in [-.63,.63]:
   cube('Carved stair jamb',(x,.48,1.20),(.15,.36,2.22),'oak_dark',.03)
   cube('Jamb highlight',(x,.28,1.20),(.056,.055,2.14),'oak_edge',.012)
