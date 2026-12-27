@@ -1421,3 +1421,62 @@ fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<(
     shot(c, "quality-lift-return")?;
     Ok(())
 }
+
+#[test]
+#[ignore = "isolated restored Intake checkpoint"]
+fn boundary_quality_intake_freight_lift_requires_the_rescue() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let base = [
+        CLEAR,
+        CHIEF,
+        LINK,
+        GUARD,
+        WORKER,
+        DIVERTED,
+        RESCUE,
+        WATCH,
+        ISOLATED,
+        POWER,
+        DRAINED,
+        PONTOON,
+        EVAC,
+        WEST,
+        EAST,
+        KEEPER,
+        REEDBED,
+        LAKE,
+        FOREMAN,
+        SEEN,
+        REED,
+        DRIVE,
+        OUTLET,
+        BYPASS,
+        RELEASED,
+        "EVENT_MN_N2_INTAKE_SEEN",
+        "EVENT_MN_N2_CEDAR_INTRO_SEEN",
+    ];
+    // A save made after setting the bypass but before receiving the
+    // restoration receipt never gets the service lift.
+    let mut c = checkpoint(&root, &r, INTAKE, (13, 12), &base)?;
+    talk(&mut c, Up);
+    page(&mut c, "MnVerdigrimAlreadyText");
+    finish(&mut c);
+    at(&c, INTAKE, (13, 12));
+    assert!(!event(&c, RESTORED));
+    let flags = base.into_iter().chain([RESTORED]).collect::<Vec<_>>();
+    let mut c = checkpoint(&root, &r, INTAKE, (13, 12), &flags)?;
+    talk(&mut c, Up);
+    page(&mut c, "MnQualityIntakeReturnText");
+    choice(&mut c, false);
+    finish(&mut c);
+    at(&c, INTAKE, (13, 12));
+    talk(&mut c, Up);
+    page(&mut c, "MnQualityIntakeReturnText");
+    c = shot(c, "quality-intake-return-prompt")?;
+    choice(&mut c, true);
+    finish(&mut c);
+    at(&c, SHELTER, (8, 6));
+    assert!(event(&c, RESTORED) && event(&c, RELEASED));
+    shot(c, "quality-intake-return")?;
+    Ok(())
+}
