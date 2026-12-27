@@ -7,6 +7,11 @@ use bevy::prelude::{Transform, Vec3};
 
 use super::{BACK, RIGHT, SurfaceMeshData, point, sample, triangle};
 
+// The distant water must cover the full fallback camera frustum, not end
+// at the small playable shore. This is render-only; all support geometry
+// and original waterline/shoal distances stay unchanged.
+pub(super) const HORIZON_RADIUS: f32 = 144.;
+
 pub(super) fn water(mesh: &mut SurfaceMeshData) {
     const SECTORS: u32 = 64;
     let start = mesh.positions.len() as u32;
@@ -20,6 +25,12 @@ pub(super) fn water(mesh: &mut SurfaceMeshData) {
         (12.1, 1.43, [0.083, 0.34, 0.43]),
         (16.2, 1.44, [0.025, 0.207, 0.31]),
         (23.8, 0., [0.043, 0.301, 0.384]),
+        // Open water continues behind and around both headlands. Quiet
+        // depth pigments give the atmosphere room to reach the actual sky
+        // before camera clipping, never exposing the old diagonal void.
+        (39., 0., [0.077, 0.33, 0.41]),
+        (76., 0., [0.14, 0.40, 0.49]),
+        (HORIZON_RADIUS, 0., [0.14, 0.40, 0.49]),
     ];
     for (row, (radius, width, rgb)) in bands.into_iter().enumerate() {
         let cursor = start + row as u32 * SECTORS;
@@ -27,7 +38,11 @@ pub(super) fn water(mesh: &mut SurfaceMeshData) {
             let theta = i as f32 * TAU / SECTORS as f32;
             let (s, c) = theta.sin_cos();
             let r = radius + width * (0.7 * (theta * 6.).sin() + 0.3 * sample(i));
-            let shade = 0.9 + 0.15 * sample(cursor + i + 17);
+            let shade = if row < 8 {
+                0.9 + 0.15 * sample(cursor + i + 17)
+            } else {
+                1.
+            };
             let [r0, g, b] = rgb.map(|component| component * shade);
             mesh.positions.push(point(c * r, s * r, -0.004).to_array());
             mesh.normals.push(Vec3::Y.to_array());

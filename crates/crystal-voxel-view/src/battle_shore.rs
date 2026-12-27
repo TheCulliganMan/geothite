@@ -27,6 +27,16 @@ fn point(x: f32, depth: f32, height: f32) -> Vec3 {
     RIGHT * x + BACK * depth + Vec3::Y * height
 }
 
+/// Bevy multiplies the linear distance ramp by fog color alpha. The old
+/// fallback lake capped it at 0.38, revealing a sharp distant water edge.
+/// Keep exactly the same local fog slope and continue to full opacity well
+/// before the far plane. Only the fallback water stage uses this ramp.
+pub(super) fn horizon_fog_end(start: f32, end: f32, far: f32, old_alpha: f32) -> f32 {
+    let local_span = (end - start).max(0.01);
+    let full = start + local_span / old_alpha.clamp(0.10, 1.);
+    full.min((far - 6.).max(start + 1.))
+}
+
 /// Thin compass rose set into the floor below the two contact shadows.
 pub(super) fn inlay(mesh: &mut SurfaceMeshData, palette: &ArenaPalette) {
     let center = Vec3::Y * 0.075;
@@ -380,7 +390,7 @@ mod tests {
     fn north_shore_water_has_upward_faces_and_no_folded_bands() {
         let mut water = SurfaceMeshData::default();
         lake::water(&mut water);
-        assert!(water.positions.len() < 1_000);
+        assert!(water.positions.len() < 1_200);
         assert_eq!(water.positions.len(), water.colors.len());
         assert_eq!(water.positions.len(), water.normals.len());
         assert_eq!(water.positions.len(), water.uvs.len());
@@ -388,6 +398,76 @@ mod tests {
             let [p, q, r] = [a, b, c].map(|i| Vec3::from_array(water.positions[i as usize]));
             assert!((q - p).cross(r - p).y > 0.);
         }
+    }
+
+    #[test]
+    fn distant_water_fills_camera_before_the_complete_horizon_fog() {
+        let start = 24.0;
+        let old_end = 44.0;
+        let far = 100.0;
+        let alpha = 0.38;
+        let end = horizon_fog_end(start, old_end, far, alpha);
+        assert!((end - (start + (old_end - start) / alpha)).abs() < 0.0001);
+        for d in [24., 29., 34., 39., 44.] {
+            let previous = ((d - start) / (old_end - start)).clamp(0., 1.) * alpha;
+            let current = ((d - start) / (end - start)).clamp(0., 1.);
+            assert!((previous - current).abs() < 0.0001);
+        }
+        assert!(end < far && horizon_fog_end(50., 70., far, alpha) < far);
+        let mut water = SurfaceMeshData::default();
+        lake::water(&mut water);
+        // The eight original 64-sector near bands remain at their actual
+        // waterline. Only three extra calm annuli cover the distant view.
+        const SECTORS: usize = 64;
+        for (row, radius) in [
+            (0, 4.65),
+            (7, 23.8),
+            (8, 39.),
+            (9, 76.),
+            (10, lake::HORIZON_RADIUS),
+        ] {
+            for vertex in &water.positions[row * SECTORS..(row + 1) * SECTORS] {
+                assert!((vertex[0].hypot(vertex[2]) - radius).abs() < 0.02);
+                assert_eq!(vertex[1], -0.004);
+            }
+        }
+        // Conservative frustum rays for the production FOV and compact
+        // camera. The old 23.8 radius really would leave visible empty
+        // water; every tested fog-visible ray now has a water surface.
+        let mut missing_before = 0;
+        let mut tested = 0;
+        let tan = (crate::battle_layout::CAMERA_FOV * 0.5).tan();
+        for horizontal in [14., 24., 34.] {
+            for pitch in [0.22_f32, 0.31, 0.42] {
+                let eye = -BACK * horizontal + Vec3::Y * (horizontal * pitch.tan() + 0.8);
+                let forward = BACK * pitch.cos() - Vec3::Y * pitch.sin();
+                let up = BACK * pitch.sin() + Vec3::Y * pitch.cos();
+                for x in -10..=10 {
+                    for y in -8..=8 {
+                        let ray = (forward
+                            + RIGHT * (x as f32 / 10. * tan * 16. / 9.)
+                            + up * (y as f32 / 8. * tan))
+                            .normalize();
+                        if ray.y >= 0. {
+                            continue;
+                        }
+                        let distance = (-0.004 - eye.y) / ray.y;
+                        if distance > end || distance <= 0. {
+                            continue;
+                        }
+                        let p = eye + ray * distance;
+                        let r = p.x.hypot(p.z);
+                        if r < 4.65 {
+                            continue;
+                        }
+                        tested += 1;
+                        missing_before += usize::from(r > 23.8);
+                        assert!(r < lake::HORIZON_RADIUS);
+                    }
+                }
+            }
+        }
+        assert!(tested > 100 && missing_before > 10);
     }
 
     #[test]
