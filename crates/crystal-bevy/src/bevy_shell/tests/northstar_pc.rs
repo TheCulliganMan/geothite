@@ -299,3 +299,101 @@ fn northstar_pc_items_mail_and_decoration() -> Result<()> {
     assert_eq!(c.shell.shell.session().state().bag.pc_items, original);
     Ok(())
 }
+
+/// Render the actual, fully earned campaign's postgame save, never a badge
+/// fixture or a fabricated Hall of Fame entry. Menus are opened by native input.
+#[test]
+#[ignore = "requires the actual earned postgame checkpoint and capture output directory"]
+fn northstar_earned_postgame_badges_and_hall_record_capture() -> Result<()> {
+    use super::winona::{load, press as key};
+    use crate::bevy_shell::{StartMenuOption, VisibleTrainerCardPage, visible_start_menu_options};
+    let (root, runtime) = load();
+    let path = std::path::PathBuf::from(
+        std::env::var_os("NORTHSTAR_EARNED_POSTGAME_SAVE").expect("actual earned postgame save"),
+    );
+    let mut c = VisibleShellController::load_save(root, runtime.clone(), path, None)?;
+    let initial = c.shell.shell.session().state().clone();
+    assert_eq!(initial.badges.johto, [true; 8]);
+    for flag in [
+        "EVENT_MN_N2_NORTH_BELL_CLEARED",
+        "EVENT_MN_RADIO_ICE_CLEAR",
+        "EVENT_MN_KETTLURK_RELEASED",
+        "EVENT_MN_SURVEY_RESTORED",
+        "EVENT_MN_LEAGUE_CHAMPION",
+    ] {
+        assert!(initial.flags.is_event_flag_set(flag)?, "actual {flag}");
+    }
+    assert_eq!(initial.hall_of_fame.count, 1);
+    assert_eq!(initial.hall_of_fame.entries.len(), 1);
+    assert_eq!(
+        initial.hall_of_fame.entries[0]
+            .team
+            .iter()
+            .flatten()
+            .count(),
+        5
+    );
+    let team = initial.hall_of_fame.entries[0]
+        .team
+        .iter()
+        .flatten()
+        .map(|p| format!("{} Lv{}", p.species, p.level))
+        .collect::<Vec<_>>();
+    println!("ACTUAL HALL OF FAME RECORD: {:?}", team);
+    key(&mut c, GameButton::Start);
+    let snap = c.snapshot()?;
+    let row = visible_start_menu_options(&c.shell, &snap)
+        .iter()
+        .position(|o| *o == StartMenuOption::TrainerCard)
+        .expect("actual trainer card");
+    for _ in 0..row {
+        key(&mut c, Down);
+    }
+    key(&mut c, A);
+    key(&mut c, Right);
+    assert_eq!(
+        c.shell.trainer_card_page,
+        VisibleTrainerCardPage::JohtoBadges
+    );
+    c = super::minneapolis::capture(c, "POKEGEAR_PC_RENDER_DIR", "earned-eight-badges")?;
+    key(&mut c, B);
+    if c.shell.start_menu_cursor.is_some() {
+        key(&mut c, B);
+    }
+    let map = c.snapshot()?.overworld.map_name;
+    assert_eq!(map, "MnElyPokecenter1F");
+    let bg = runtime.data().maps[&map]
+        .events
+        .bg_events
+        .iter()
+        .find(|bg| bg.script == "MnElyPC")
+        .expect("real Ely PC event");
+    let at = (bg.x as i16, bg.y as i16 + 1);
+    super::northstar_ice_lair::walk(&mut c, &runtime, at);
+    key(&mut c, Up);
+    key(&mut c, A);
+    for _ in 0..128 {
+        if c.shell.pc_hub_cursor.is_some()
+            && c.shell.special_boundary.is_none()
+            && c.shell.pc_notice.is_none()
+        {
+            break;
+        }
+        key(&mut c, A);
+    }
+    assert!(c.shell.pc_hub_cursor.is_some());
+    for _ in 0..3 {
+        key(&mut c, Down);
+    }
+    key(&mut c, A);
+    assert_eq!(c.shell.hall_of_fame_pc_index, Some(0));
+    screen(&c, "earned-hall-record", false)?;
+    let after = c.shell.shell.session().state();
+    assert_eq!(after.badges, initial.badges);
+    assert_eq!(after.hall_of_fame, initial.hall_of_fame);
+    assert_eq!(after.storage.party, initial.storage.party);
+    println!(
+        "Actual native badge case and recorded Hall of Fame party rendered without changing game progress."
+    );
+    Ok(())
+}
