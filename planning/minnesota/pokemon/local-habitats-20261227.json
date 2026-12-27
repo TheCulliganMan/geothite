@@ -1,0 +1,3239 @@
+{
+  "schema": 1,
+  "slots": [
+    {
+      "map": "MnBemidji",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 34,
+      "after": "KEYPOUT"
+    },
+    {
+      "map": "MnBemidjiNorthwoods",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "HATCHIT",
+      "level": 38,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnBemidjiNorthwoods",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "HATCHIT",
+      "level": 38,
+      "after": "FLAPIP"
+    },
+    {
+      "map": "MnBoundaryIntake",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "KEYPOUT",
+      "level": 45,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnBoundaryWaters",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "PIKEMAN",
+      "level": 45,
+      "after": "KEYPOUT"
+    },
+    {
+      "map": "MnBrainerd",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 30,
+      "after": "YODELOON"
+    },
+    {
+      "map": "MnDetroitLakes",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "before": "TROLLURE",
+      "level": 34,
+      "after": "KEYPOUT"
+    },
+    {
+      "map": "MnDetroitLakesApproach",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 4,
+      "before": "MOTHOSAIC",
+      "level": 33,
+      "after": "KNOTLET"
+    },
+    {
+      "map": "MnDetroitLakesApproach",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 5,
+      "before": "SHEDSTAG",
+      "level": 34,
+      "after": "SETTKIT"
+    },
+    {
+      "map": "MnDevilsKettle",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "CROSSPOUT",
+      "level": 44,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnDevilsKettle",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "CROSSPOUT",
+      "level": 44,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnDriftlessLampGallery",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "TACTUNNEL",
+      "level": 7,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnDuluth",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "BARBELISK",
+      "level": 41,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnElyShorePass",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "MOTHOSAIC",
+      "level": 48,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnElyShorePass",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "MOTHOSAIC",
+      "level": 48,
+      "after": "SNOWPIP"
+    },
+    {
+      "map": "MnElyShorePass",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "PIKEMAN",
+      "level": 47,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnFieldMargin",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RUMBLEHIDE",
+      "level": 35,
+      "after": "KNOTLET"
+    },
+    {
+      "map": "MnFieldMargin",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 6,
+      "before": "RUMBLEHIDE",
+      "level": 35,
+      "after": "SODCALF"
+    },
+    {
+      "map": "MnFieldMargin",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "before": "HISSIP",
+      "level": 34,
+      "after": "CHORIP"
+    },
+    {
+      "map": "MnFormerShores",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SILOHAWK",
+      "level": 35,
+      "after": "PASQUIB"
+    },
+    {
+      "map": "MnFormerShores",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SILOHAWK",
+      "level": 35,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnFormerShores",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "POTHOLLOW",
+      "level": 34,
+      "after": "KEYPOUT"
+    },
+    {
+      "map": "MnGrandMarais",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "MITWIST",
+      "level": 43,
+      "after": "LOOMLET"
+    },
+    {
+      "map": "MnGrandMarais",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "MITWIST",
+      "level": 43,
+      "after": "AGATOT"
+    },
+    {
+      "map": "MnGrandMarais",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "BARBELISK",
+      "level": 43,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnGrandRapids",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "PIKEMAN",
+      "level": 38,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnIronDrillApproach",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 4,
+      "before": "PELLETANK",
+      "level": 37,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnIronDrillApproach",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 39,
+      "after": "CINDORE"
+    },
+    {
+      "map": "MnIronSump",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "KEYPOUT",
+      "level": 39,
+      "after": "RILLBOW"
+    },
+    {
+      "map": "MnLakeItasca",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "WINDHOPPER",
+      "level": 35,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnLakeItasca",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "WINDHOPPER",
+      "level": 35,
+      "after": "FLAPIP"
+    },
+    {
+      "map": "MnLakeItasca",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "MUDNIP",
+      "level": 35,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnLayeredFen",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 38,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnLayeredFen",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 38,
+      "after": "TRAPNACK"
+    },
+    {
+      "map": "MnLayeredFen",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "CROSSPOUT",
+      "level": 36,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnLeechLake",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "FLAPIP",
+      "level": 35,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnLeechLake",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "FLAPIP",
+      "level": 35,
+      "after": "WRIGGLET"
+    },
+    {
+      "map": "MnLeechLake",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 1,
+      "before": "JIGLET",
+      "level": 32,
+      "after": "TROLLURE"
+    },
+    {
+      "map": "MnMaraisCedarApproach",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "PYROPINE",
+      "level": 44,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnMaraisCedarApproach",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "PYROPINE",
+      "level": 44,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnMilleLacs",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RIMEFOIL",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMilleLacs",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 5,
+      "before": "HATCHRUSH",
+      "level": 34,
+      "after": "WADEBUD"
+    },
+    {
+      "map": "MnMinneapolis",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "RIFFBIT",
+      "level": 25,
+      "after": "CLINKLAW"
+    },
+    {
+      "map": "MnMississippiConfluenceC00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 29,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnMississippiConfluenceC00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 29,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiConfluenceC00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "TROLLURE",
+      "level": 28,
+      "after": "HISSIP"
+    },
+    {
+      "map": "MnMississippiConfluenceC01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RONDIVE",
+      "level": 29,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnMississippiConfluenceC01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RONDIVE",
+      "level": 29,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiConfluenceC01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "TROLLURE",
+      "level": 28,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnMississippiConfluenceC02R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "HISSIP",
+      "level": 29,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnMississippiConfluenceC02R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "HISSIP",
+      "level": 29,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiConfluenceC02R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "TROLLURE",
+      "level": 28,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiConfluenceC03R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "MUDNIP",
+      "level": 29,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiConfluenceC03R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "MUDNIP",
+      "level": 29,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnMississippiConfluenceC03R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "TROLLURE",
+      "level": 28,
+      "after": "HISSIP"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 28,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 28,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "HATCHRUSH",
+      "level": 27,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BRISTUB",
+      "level": 28,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BRISTUB",
+      "level": 28,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "HATCHRUSH",
+      "level": 27,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BURRBUD",
+      "level": 28,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BURRBUD",
+      "level": 28,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC00R02",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "HATCHRUSH",
+      "level": 27,
+      "after": "HISSIP"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SNUGSLUG",
+      "level": 28,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "HATCHRUSH",
+      "level": 27,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "MAYQUIP",
+      "level": 28,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC01R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "HATCHRUSH",
+      "level": 27,
+      "after": "HISSIP"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC01R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "HISSIP",
+      "level": 28,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiLowerWoodsC01R02",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "HATCHRUSH",
+      "level": 27,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "HISSIP",
+      "level": 30,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "HISSIP",
+      "level": 30,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "LEECHURGE",
+      "level": 29,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "MOTHOSAIC",
+      "level": 30,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "LEECHURGE",
+      "level": 29,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "HATCHRUSH",
+      "level": 30,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "HATCHRUSH",
+      "level": 30,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R02",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "LEECHURGE",
+      "level": 29,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "PATCHEBEE",
+      "level": 30,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "PATCHEBEE",
+      "level": 30,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "LEECHURGE",
+      "level": 29,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "PATCHEBEE",
+      "level": 30,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "PATCHEBEE",
+      "level": 30,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "LEECHURGE",
+      "level": 29,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BURRBUD",
+      "level": 30,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BURRBUD",
+      "level": 30,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC01R02",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "LEECHURGE",
+      "level": 29,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnMississippiWinonaMouth",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BRISTUB",
+      "level": 28,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnMississippiWinonaMouth",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "HATCHRUSH",
+      "level": 27,
+      "after": "HISSIP"
+    },
+    {
+      "map": "MnMoorhead",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "before": "REEDRAFT",
+      "level": 34,
+      "after": "CHORIP"
+    },
+    {
+      "map": "MnPreservePineEntry",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "REVERLOON",
+      "level": 48,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnPreservePineEntry",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "REVERLOON",
+      "level": 48,
+      "after": "SNOWPIP"
+    },
+    {
+      "map": "MnPreservePineEntry",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "YODELOON",
+      "level": 47,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnR01C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "PINIT",
+      "level": 4,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR01C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "PINIT",
+      "level": 4,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnR01C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RONDIVE",
+      "level": 24,
+      "after": "HISSIP"
+    },
+    {
+      "map": "MnR01Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "CHORIP",
+      "level": 4,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnR02C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "before": "ZAPSAP",
+      "level": 11,
+      "after": "SODCALF"
+    },
+    {
+      "map": "MnR02C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 5,
+      "before": "ZAPSAP",
+      "level": 11,
+      "after": "KNOTLET"
+    },
+    {
+      "map": "MnR03C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BURROWBILL",
+      "level": 17,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnR03C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BURROWBILL",
+      "level": 17,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR03C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RONDIVE",
+      "level": 24,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR03C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "TAPDUCK",
+      "level": 17,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR03C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "TAPDUCK",
+      "level": 17,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnR03C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "MUDNIP",
+      "level": 24,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnR03Cave1F",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "MUDNIP",
+      "level": 24,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnR04C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RUSTLEBEE",
+      "level": 21,
+      "after": "PUCKLET"
+    },
+    {
+      "map": "MnR04C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RUSTLEBEE",
+      "level": 21,
+      "after": "FLOSSAIL"
+    },
+    {
+      "map": "MnR04C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 24,
+      "after": "TAPDUCK"
+    },
+    {
+      "map": "MnR05C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SINKNOOK",
+      "level": 25,
+      "after": "JOTLET"
+    },
+    {
+      "map": "MnR05C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SINKNOOK",
+      "level": 25,
+      "after": "BERRYBOO"
+    },
+    {
+      "map": "MnR05C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RONDIVE",
+      "level": 26,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnR05C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "PINIT",
+      "level": 25,
+      "after": "BERRYBOO"
+    },
+    {
+      "map": "MnR05C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "PINIT",
+      "level": 25,
+      "after": "PUCKLET"
+    },
+    {
+      "map": "MnR05C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RICELING",
+      "level": 26,
+      "after": "RILLBOW"
+    },
+    {
+      "map": "MnR05C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SNUGSLUG",
+      "level": 25,
+      "after": "PUCKLET"
+    },
+    {
+      "map": "MnR05C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "before": "PINIT",
+      "level": 25,
+      "after": "JOTLET"
+    },
+    {
+      "map": "MnR05C00R02",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "REEDRAFT",
+      "level": 26,
+      "after": "RILLBOW"
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "OWLETCH",
+      "level": 30,
+      "after": "FLAPIP"
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 29,
+      "after": "YODELOON"
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_GLADE_R06",
+      "phase": "night",
+      "index": 4,
+      "before": "TRAILPUP",
+      "level": 29,
+      "after": "FLAPIP"
+    },
+    {
+      "map": "MnR06C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "LATCHQUILL",
+      "level": 30,
+      "after": "PASQUIB"
+    },
+    {
+      "map": "MnR06C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "LATCHQUILL",
+      "level": 30,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnR06C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "TROLLURE",
+      "level": 29,
+      "after": "YODELOON"
+    },
+    {
+      "map": "MnR07C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RAKEHORN",
+      "level": 34,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR07C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "DARTDUCK",
+      "level": 34,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnR07C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "DARTDUCK",
+      "level": 34,
+      "after": "WRIGGLET"
+    },
+    {
+      "map": "MnR08C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "CROSSPOUT",
+      "level": 35,
+      "after": "TRAPNACK"
+    },
+    {
+      "map": "MnR08C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "before": "CROSSPOUT",
+      "level": 35,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR08C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "CROSSPOUT",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR08C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "WADEBUD",
+      "level": 35,
+      "after": "TRAPNACK"
+    },
+    {
+      "map": "MnR08C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SMOULDEN",
+      "level": 36,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR08C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "BANKMAW",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR08C00R01",
+      "method": "grass",
+      "zone": "MN_GLADE_R08",
+      "phase": "night",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 34,
+      "after": "TRAPNACK"
+    },
+    {
+      "map": "MnR08C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SHEDSTAG",
+      "level": 36,
+      "after": "TRAPNACK"
+    },
+    {
+      "map": "MnR08C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SHEDSTAG",
+      "level": 36,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR08C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RONDIVE",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR08C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "CROSSPOUT",
+      "level": 36,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR08C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "CROSSPOUT",
+      "level": 36,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR08C01R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "REEDRAFT",
+      "level": 35,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnR09C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "CANALARM",
+      "level": 39,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR09C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "CANALARM",
+      "level": 39,
+      "after": "CINDORE"
+    },
+    {
+      "map": "MnR09C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "PIKEMAN",
+      "level": 38,
+      "after": "KEYPOUT"
+    },
+    {
+      "map": "MnR09C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "LATCHQUILL",
+      "level": 39,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR09C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "LATCHQUILL",
+      "level": 39,
+      "after": "CINDORE"
+    },
+    {
+      "map": "MnR09C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "TUGGET",
+      "level": 38,
+      "after": "RILLBOW"
+    },
+    {
+      "map": "MnR09C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "PELLETOR",
+      "level": 39,
+      "after": "AGATOT"
+    },
+    {
+      "map": "MnR09C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "before": "LATCHQUILL",
+      "level": 38,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR09C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 38,
+      "after": "RILLBOW"
+    },
+    {
+      "map": "MnR09C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 39,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR09C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 39,
+      "after": "CINDORE"
+    },
+    {
+      "map": "MnR09C01R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LATCHUSK",
+      "level": 38,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR09Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 4,
+      "before": "BANDRAKE",
+      "level": 38,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR09Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "before": "CANALARM",
+      "level": 38,
+      "after": "CINDORE"
+    },
+    {
+      "map": "MnR10C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "CINDORE",
+      "level": 41,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR10C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "CINDORE",
+      "level": 41,
+      "after": "CUBLUFF"
+    },
+    {
+      "map": "MnR10C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "BARBELISK",
+      "level": 40,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR10C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "TACONIB",
+      "level": 41,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR10C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "TACONIB",
+      "level": 41,
+      "after": "CUBLUFF"
+    },
+    {
+      "map": "MnR10C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "KEYPOUT",
+      "level": 40,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR10Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 4,
+      "before": "PELLETANK",
+      "level": 40,
+      "after": "AGATOT"
+    },
+    {
+      "map": "MnR10Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 41,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR10Cave1F",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LATCHUSK",
+      "level": 40,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR10CaveB1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 4,
+      "before": "PELLETANK",
+      "level": 40,
+      "after": "AGATOT"
+    },
+    {
+      "map": "MnR10CaveB1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 41,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR10CaveB1F",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LATCHUSK",
+      "level": 40,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR11C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "LOOMLET",
+      "level": 43,
+      "after": "AGATOT"
+    },
+    {
+      "map": "MnR11C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "CUBLUFF",
+      "level": 44,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR11C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "BARBELISK",
+      "level": 43,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR11C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "INVERVEIL",
+      "level": 43,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR11C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "before": "INVERVEIL",
+      "level": 43,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnR11C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "BARBELISK",
+      "level": 43,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR11C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "SHEDSTAG",
+      "level": 43,
+      "after": "CUBLUFF"
+    },
+    {
+      "map": "MnR11C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "MOTHOSAIC",
+      "level": 44,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR11C00R02",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "WRECKQUIEM",
+      "level": 43,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnR11C00R02",
+      "method": "grass",
+      "zone": "MN_GLADE_R11",
+      "phase": "night",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 41,
+      "after": "LOOMLET"
+    },
+    {
+      "map": "MnR11C00R03",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 44,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR11C00R03",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 44,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnR11C00R03",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "KEYPOUT",
+      "level": 43,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnR11C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SLIPPERINA",
+      "level": 44,
+      "after": "AGATOT"
+    },
+    {
+      "map": "MnR11C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SLIPPERINA",
+      "level": 44,
+      "after": "CUBLUFF"
+    },
+    {
+      "map": "MnR11C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LATCHUSK",
+      "level": 43,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR11C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SHEDSTAG",
+      "level": 44,
+      "after": "CUBLUFF"
+    },
+    {
+      "map": "MnR11C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SHEDSTAG",
+      "level": 44,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR11C01R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RILLBOW",
+      "level": 43,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnR11C01R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "MOTHOSAIC",
+      "level": 44,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR11C01R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "MOTHOSAIC",
+      "level": 44,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnR11C01R02",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "TORROUT",
+      "level": 43,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnR11C01R03",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 44,
+      "after": "SNUGSLUG"
+    },
+    {
+      "map": "MnR11C01R03",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 44,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR11C01R03",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 43,
+      "after": "TUGGET"
+    },
+    {
+      "map": "MnR12C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 46,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR12C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 46,
+      "after": "SNOWPIP"
+    },
+    {
+      "map": "MnR12C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "PIKEMAN",
+      "level": 45,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnR12C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RAKEHORN",
+      "level": 46,
+      "after": "SNOWPIP"
+    },
+    {
+      "map": "MnR12C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RAKEHORN",
+      "level": 46,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR12C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "KEYPOUT",
+      "level": 45,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnR12Cave1F",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 45,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnR13C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "GLOAMOWL",
+      "level": 48,
+      "after": "FENCICLE"
+    },
+    {
+      "map": "MnR13C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "GLOAMOWL",
+      "level": 48,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR13C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "PIKEMAN",
+      "level": 47,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnR13C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RIMEPELT",
+      "level": 48,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR13C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RIMEPELT",
+      "level": 48,
+      "after": "OWLETCH"
+    },
+    {
+      "map": "MnR13C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "MUSKETUNGE",
+      "level": 47,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR13C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "FORTIGARD",
+      "level": 48,
+      "after": "OWLETCH"
+    },
+    {
+      "map": "MnR13C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "FORTIGARD",
+      "level": 48,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR13C00R02",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 47,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnR13Cave1F",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LATCHUSK",
+      "level": 47,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnR13CaveB1F",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LATCHUSK",
+      "level": 47,
+      "after": "JIGLET"
+    },
+    {
+      "map": "MnR14C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "HISSIP",
+      "level": 35,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR14C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "HISSIP",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR14C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RONDIVE",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR14C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BITTERRY",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR14C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BITTERRY",
+      "level": 35,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnR14C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "RICELING",
+      "level": 35,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnR14C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "TRAPNACK",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR14C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "TRAPNACK",
+      "level": 35,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnR14C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "REEDRAFT",
+      "level": 35,
+      "after": "LEECHIMP"
+    },
+    {
+      "map": "MnR14C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 35,
+      "after": "BURROWBILL"
+    },
+    {
+      "map": "MnR14C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "POTHOLLOW",
+      "level": 35,
+      "after": "MAYQUIP"
+    },
+    {
+      "map": "MnR14C01R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LEECHIMP",
+      "level": 35,
+      "after": "HISSIP"
+    },
+    {
+      "map": "MnR15C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "LOOBIT",
+      "level": 35,
+      "after": "VANECHICK"
+    },
+    {
+      "map": "MnR15C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 5,
+      "before": "POTHOLLOW",
+      "level": 34,
+      "after": "KNOTLET"
+    },
+    {
+      "map": "MnR16C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "LASSERP",
+      "level": 35,
+      "after": "BLUESTIP"
+    },
+    {
+      "map": "MnR16C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 6,
+      "before": "LASSERP",
+      "level": 35,
+      "after": "TUSSNIP"
+    },
+    {
+      "map": "MnR16C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "before": "TAPDUCK",
+      "level": 34,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR16C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "PENDULOP",
+      "level": 35,
+      "after": "SODCALF"
+    },
+    {
+      "map": "MnR16C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 6,
+      "before": "PENDULOP",
+      "level": 35,
+      "after": "KNOTLET"
+    },
+    {
+      "map": "MnR16C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 1,
+      "before": "TAPDUCK",
+      "level": 31,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR17C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RIMEPELT",
+      "level": 40,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR17C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RIMEPELT",
+      "level": 40,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR17C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "PIKEMAN",
+      "level": 39,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR17C00R00",
+      "method": "grass",
+      "zone": "MN_GLADE_R17",
+      "phase": "night",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 37,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR17C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 40,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR17C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "BANDRAKE",
+      "level": 40,
+      "after": "SNOWPIP"
+    },
+    {
+      "map": "MnR17C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 39,
+      "after": "KEYPOUT"
+    },
+    {
+      "map": "MnR17C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "HARESKIFT",
+      "level": 40,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR17C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "HARESKIFT",
+      "level": 40,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR17C00R02",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SKIMNYMPH",
+      "level": 39,
+      "after": "KEYPOUT"
+    },
+    {
+      "map": "MnR17Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 40,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR17Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 40,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR17CaveB1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 40,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR17CaveB1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 40,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR17CaveB2F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 40,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR17CaveB2F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 40,
+      "after": "TACTUNNEL"
+    },
+    {
+      "map": "MnR18C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "TRAPNACK",
+      "level": 35,
+      "after": "WADEBUD"
+    },
+    {
+      "map": "MnR18C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 1,
+      "before": "PIKELING",
+      "level": 31,
+      "after": "TROLLURE"
+    },
+    {
+      "map": "MnR19C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "PATCHEBEE",
+      "level": 36,
+      "after": "REKINK"
+    },
+    {
+      "map": "MnR19C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 6,
+      "before": "PATCHEBEE",
+      "level": 36,
+      "after": "KNOTLET"
+    },
+    {
+      "map": "MnR19C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "before": "RONDIVE",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR19C00R00",
+      "method": "grass",
+      "zone": "MN_GLADE_R19",
+      "phase": "morning",
+      "index": 6,
+      "before": "SHEDSTAG",
+      "level": 33,
+      "after": "SETTKIT"
+    },
+    {
+      "map": "MnR19C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SETTKIT",
+      "level": 36,
+      "after": "KNOTLET"
+    },
+    {
+      "map": "MnR19C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 6,
+      "before": "SETTKIT",
+      "level": 36,
+      "after": "SODCALF"
+    },
+    {
+      "map": "MnR19C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "before": "TAPDUCK",
+      "level": 35,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnR20C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 48,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnR20C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "WADEBUD",
+      "level": 48,
+      "after": "SNOWPIP"
+    },
+    {
+      "map": "MnR20C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "RIMEFOIL",
+      "level": 47,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR20C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RIMEPELT",
+      "level": 48,
+      "after": "SNOWPIP"
+    },
+    {
+      "map": "MnR20C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RIMEPELT",
+      "level": 48,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR20C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "KEYPOUT",
+      "level": 47,
+      "after": "RIMEFOIL"
+    },
+    {
+      "map": "MnR20C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "RIMEFOIL",
+      "level": 47,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR20C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "WAYWOLF",
+      "level": 48,
+      "after": "DRIFTPEG"
+    },
+    {
+      "map": "MnR20C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 47,
+      "after": "RIMEFOIL"
+    },
+    {
+      "map": "MnR20C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "before": "SQUALLFIN",
+      "level": 47,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR20C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "before": "SQUALLFIN",
+      "level": 47,
+      "after": "FENCICLE"
+    },
+    {
+      "map": "MnR20C01R01",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "before": "LATCHUSK",
+      "level": 47,
+      "after": "RIMEFOIL"
+    },
+    {
+      "map": "MnR20Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RIMEGUARD",
+      "level": 48,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnR20CaveB1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RIMEGUARD",
+      "level": 48,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnRainyRiverIcefields",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "VERNACAPE",
+      "level": 48,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnRainyRiverIcefields",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "VERNACAPE",
+      "level": 48,
+      "after": "FENCICLE"
+    },
+    {
+      "map": "MnRainyRiverIcefields",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "RIMEFOIL",
+      "level": 47,
+      "after": "SKIMNYMPH"
+    },
+    {
+      "map": "MnStCloud",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 27,
+      "after": "RICELING"
+    },
+    {
+      "map": "MnStPaul",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 25,
+      "after": "TAPDUCK"
+    },
+    {
+      "map": "MnTallTaleTrail",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "FLAPIP",
+      "level": 35,
+      "after": "OWLETCH"
+    },
+    {
+      "map": "MnTallTaleTrail",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "FLAPIP",
+      "level": 35,
+      "after": "LOOBIT"
+    },
+    {
+      "map": "MnVoyageursIce1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "SLUDGESKI",
+      "level": 42,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnVoyageursIce1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "SLUDGESKI",
+      "level": 42,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnVoyageursIceB1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "before": "RIMEGUARD",
+      "level": 44,
+      "after": "HUSHBAT"
+    },
+    {
+      "map": "MnVoyageursIceB1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "before": "RIMEGUARD",
+      "level": 44,
+      "after": "FLURRIT"
+    },
+    {
+      "map": "MnWinona",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "before": "SCUTLET",
+      "level": 24,
+      "after": "HISSIP"
+    }
+  ],
+  "rods": [
+    {
+      "group": "FISHGROUP_MN_ECO_MNMILLELACS",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR01C00R00",
+      "candidates": [
+        "RILLBOW",
+        "CLINKLAW",
+        "HISSIP",
+        "CHORIP"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR03C00R00",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR03C00R01",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR05C00R00",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR05C00R01",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR05C00R02",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR06C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR06C00R01",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR07C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR07C00R01",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR08C00R00",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR08C00R01",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR08C01R00",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR08C01R01",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR09C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR09C00R01",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR09C01R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR10C00R00",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR10C01R00",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C00R00",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C00R01",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C00R02",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C00R03",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C01R00",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C01R01",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C01R02",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR11C01R03",
+      "candidates": [
+        "TUGGET",
+        "TORROUT",
+        "RILLBOW",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR12C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR12C00R01",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR13C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR13C00R01",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR14C00R00",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR14C00R01",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR14C01R00",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR14C01R01",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR15C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR17C00R01",
+      "candidates": [
+        "SKIMNYMPH",
+        "KEYPOUT",
+        "PIKELING",
+        "SCUTLET"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR18C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR18C01R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR20C00R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR20C00R01",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR20C01R00",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_ECO_MNR20C01R01",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_HABITAT_MNR19C00R00",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_LAKE",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "TROLLURE",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_QWILFISH",
+      "candidates": [
+        "KEYPOUT",
+        "JIGLET",
+        "YODELOON",
+        "PIKELING"
+      ]
+    },
+    {
+      "group": "FISHGROUP_MN_SHORE",
+      "candidates": [
+        "LEECHIMP",
+        "RICELING",
+        "HISSIP",
+        "CROSSPOUT"
+      ]
+    }
+  ]
+}

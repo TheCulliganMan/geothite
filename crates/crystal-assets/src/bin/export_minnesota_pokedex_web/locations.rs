@@ -773,7 +773,7 @@ pub(crate) fn publish(pack: CompiledGamePack, baseline: &Path, output: &Path) ->
     )?;
     // Runtime overlays can move an encounter into a new map without changing
     // the installed pack. Use those maps and retain the verified pack identity.
-    let (_, mut world, _, _, _, _, report, identity) = pack.into_parts();
+    let (_, mut world, _, _, _, mut runtime_files, report, identity) = pack.into_parts();
     if identity
         .runtime_modpack_id
         .split('+')
@@ -782,7 +782,9 @@ pub(crate) fn publish(pack: CompiledGamePack, baseline: &Path, output: &Path) ->
         world.materialize_minnesota_talk()?;
     }
     if identity.runtime_modpack_id.split('+').any(|id|id=="northstar-mille-lacs-basin-v1") {
+        world.materialize_late_routes(&mut runtime_files)?;
         world.materialize_quality_creature_progression()?;
+        world.materialize_local_habitat_variety()?;
     }
     let sources = collect(&world, &report.manifests)?;
     let active: BTreeSet<_> = catalog["species"]
