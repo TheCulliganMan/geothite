@@ -230,13 +230,57 @@ fn trail_photograph_names_the_counter_choice_and_farm_visit_is_recorded() {
         assert!(!event(&c, STOPS[0].done));
         finish(&mut c);
         assert!(event(&c, STOPS[0].done));
-        assert!(!event(&c, STOPS[1].done) && !visible(&mut c, 0));
+        assert!(!event(&c, STOPS[1].done));
+        // Current Northstar intentionally keeps Josie on the same map so a
+        // player can ask for directions again before leaving. The real map
+        // callback removes her from the old stop only on the next visit.
+        let followup = c.shell.shell.runtime().data().maps["MnR01C00R00"]
+            .scripts
+            .contains_key("MnJosieNextTrail");
+        if followup {
+            assert!(visible(&mut c, 0), "same-visit direction retry");
+            talk(&mut c, GameButton::Up);
+            page(&mut c, "MnJosieNextTrailText");
+            finish(&mut c);
+            assert!(!event(&c, STOPS[1].done));
+            travel(&mut c, GameButton::Right, "MnWinona", (4, 18));
+            finish(&mut c);
+            travel(&mut c, GameButton::Left, "MnR01C00R00", (63, 24));
+            finish(&mut c);
+        }
+        assert!(!visible(&mut c, 0) && !event(&c, STOPS[1].done));
     }
-    let (_, mut c) = fixture(1, CHOICES[0].0, &[], Party::Trained);
+    let (r, mut c) = fixture(1, CHOICES[0].0, &[], Party::Trained);
     talk(&mut c, GameButton::Up);
     page(&mut c, "MnJosieNelsonVisitText");
+    assert!(!event(&c, STOPS[1].done));
     finish(&mut c);
     assert!(event(&c, STOPS[1].done));
+    assert!(!event(&c, STOPS[2].done));
+    if r.data().maps["MnR01Farmhouse"]
+        .scripts
+        .contains_key("MnJosieNextNelson")
+    {
+        assert!(visible(&mut c, 1), "same-visit voucher directions");
+        talk(&mut c, GameButton::Up);
+        page(&mut c, "MnJosieNextNelsonText");
+        finish(&mut c);
+        assert!(!event(&c, STOPS[2].done));
+        super::rochester_earned::leave_service_room(&mut c, &r, "MnR01C00R00");
+        let route = &r.data().maps["MnR01C00R00"];
+        let door = route
+            .events
+            .warps
+            .iter()
+            .find(|w| {
+                interior_life::target_name(&r, &w.target_map_constant) == "MnR01Farmhouse"
+                    && interior_life::collision(&r, route, (w.x as i16, w.y as i16)) == Some("DOOR")
+            })
+            .expect("native farmhouse door");
+        interior_life::walk(&mut c, &r, (door.x as i16, door.y as i16 + 1));
+        super::winona::enter_room(&mut c, GameButton::Up, "MnR01Farmhouse");
+        finish(&mut c);
+    }
     assert!(!visible(&mut c, 1) && !event(&c, STOPS[2].done));
 }
 
