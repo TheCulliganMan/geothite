@@ -37,6 +37,13 @@ pub(super) fn locate(
             }
         }
     }
+    for x in [10, 12] {
+        let at = (top + 14) * grid.width + left + x;
+        let glyphs = [0, 1, grid.width, grid.width + 1].map(|i| cells[at + i].source.tile_index);
+        if glyphs != [0x37, 0x38, 0x39, 0x3a] {
+            return None;
+        }
+    }
     Some(Facade {
         left,
         top,
@@ -206,4 +213,58 @@ pub(super) fn append(
         [site.left, site.top, site.width, site.height],
         "northstar/boundary-visitor-center",
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy::prelude::Handle;
+
+    #[test]
+    fn visitor_center_matches_the_whole_facade_and_both_live_doors() {
+        let grid = GridGeometry {
+            width: 24,
+            height: 16,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut tiles: Vec<_> = (0..16)
+            .flat_map(|y| {
+                (0..24).map(move |x| VisualTile {
+                    column: x,
+                    row: y,
+                    priority: false,
+                    texture: Handle::default(),
+                    animation_frames: None,
+                    source: VisualTileSource {
+                        tileset_id: "johto".into(),
+                        metatile_id: COURSES[y as usize / 4][x as usize / 4],
+                        subtile_column: (x % 4) as u8,
+                        subtile_row: (y % 4) as u8,
+                        tile_index: if y >= 14 && (10..14).contains(&x) {
+                            0x37 + ((y - 14) * 2 + (x - 10) % 2) as u16
+                        } else {
+                            0
+                        },
+                    },
+                })
+            })
+            .collect();
+        let cells: Vec<_> = tiles.iter().collect();
+        let site = locate(&cells, &grid, &tiles[0], "MnR13C00R02").unwrap();
+        assert_eq!(
+            (site.width, site.height, site.door, site.double),
+            (24, 16, 10, true)
+        );
+        assert!(locate(&cells, &grid, &tiles[0], "MnR13C00R01").is_none());
+        tiles[14 * 24 + 12].source.tile_index = 0x1b;
+        let cells: Vec<_> = tiles.iter().collect();
+        assert!(locate(&cells, &grid, &tiles[0], "MnR13C00R02").is_none());
+        tiles[14 * 24 + 12].source.tile_index = 0x37;
+        tiles[7 * 24 + 23].source.metatile_id = 0x05;
+        let cells: Vec<_> = tiles.iter().collect();
+        assert!(locate(&cells, &grid, &tiles[0], "MnR13C00R02").is_none());
+    }
 }
