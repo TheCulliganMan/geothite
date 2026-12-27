@@ -615,7 +615,16 @@ pub(super) fn append(
             } else {
                 11.5
             };
-            k.wall(h);
+            if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z + 2 >= p.height {
+                // Keep the original wall texture as a low architectural
+                // cutaway, rather than an opaque green foreground slab.
+                k.block([0., 16., 0., 0.65, 0., 16.], f.dark);
+                k.block([0., 16., 0.65, 0.95, 0., 16.], f.cap);
+                k.top(0.97);
+                k.block([0., 16., 0.95, 1.14, 0., 0.27], f.edge);
+            } else {
+                k.wall(h);
+            }
             if northern_public {
                 k.mesh.solid.uvs[first_s..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
             }
