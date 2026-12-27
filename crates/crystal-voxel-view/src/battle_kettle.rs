@@ -434,7 +434,7 @@ mod tests {
         let limits = |basis: Vec3| {
             g.positions
                 .iter()
-                .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b, v)| {
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), v| {
                     let q = Vec3::from_array(*v).dot(basis);
                     (a.min(q), b.max(q))
                 })
@@ -448,7 +448,11 @@ mod tests {
                 .iter()
                 .any(|v| v[1] > 12. && Vec3::from_array(*v).dot(RIGHT) > 27.)
         );
-        assert!(m.positions.iter().any(|v|v[1]>12. && Vec3::from_array(*v).dot(RIGHT)<-27.));
+        assert!(
+            m.positions
+                .iter()
+                .any(|v| v[1] > 12. && Vec3::from_array(*v).dot(RIGHT) < -27.)
+        );
         assert_eq!(m.positions.len(), m.uvs.len());
         for &(x, w, h) in &FALLS {
             let mut drop = SurfaceMeshData::default();
