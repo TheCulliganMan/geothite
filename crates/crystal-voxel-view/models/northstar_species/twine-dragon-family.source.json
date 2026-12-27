@@ -1,0 +1,108 @@
+{
+  "schema": 1,
+  "asset_family": "twine-dragon-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "twine-dragon-family.blend",
+    "sha256": "b94810b0bdfa1c2265c6fe72dfad31801635aee5a4cdb5bb06b0869ab8d36cb7"
+  },
+  "evaluated_native_mesh": {
+    "filename": "twine-dragon-family.json",
+    "sha256": "c1f520b38bdf0e857f901f3004dfb8f5212923bb7490a1b5a88669322bcab5dd"
+  },
+  "builder": "tools/build-northstar-twine-dragons.py",
+  "cpu_preview": "tools/render-northstar-twine-dragons.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "knotlet",
+      "id": "MN_137",
+      "dex_number": 72,
+      "height_inches": 22,
+      "normal_rgb555": [
+        32767,
+        11996,
+        5388,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/knotlet/front.2bpp": "1721fcf1a28485e276989e7b8a269ed5bdc4279fcfce242c1033a830719694a2",
+        "gfx/pokemon/knotlet/back.2bpp": "956f77ed9a36c84f835584ade19a7832c0a97c8311e293a96183f5f4bd374e5c",
+        "gfx/pokemon/knotlet/normal.gbcpal": "04986cfad991c35fddeadc5e060022a749d572a8d95148b59c7560bcd96d14df"
+      },
+      "parts": 11,
+      "vertices": 11228,
+      "triangles": 22412,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "right",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "lasserp",
+      "id": "MN_138",
+      "dex_number": 73,
+      "height_inches": 104,
+      "normal_rgb555": [
+        32767,
+        8826,
+        4298,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/lasserp/front.2bpp": "5fdd8b455880019b36128e488096137e6294b2c4a23d4ca935bc59e4499c4b7e",
+        "gfx/pokemon/lasserp/back.2bpp": "09188eb4a53c1a09f77cbbcb133f00d97701e4694cd8b6689953f56972ab7f27",
+        "gfx/pokemon/lasserp/normal.gbcpal": "0f537b2f0c44f2b0c3d518b51f9ed43ab937006e0af3f2b5f083fc97c064f520"
+      },
+      "parts": 9,
+      "vertices": 11224,
+      "triangles": 22412,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "head",
+        "left",
+        "right",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "knotitan",
+      "id": "MN_270",
+      "dex_number": 74,
+      "height_inches": 144,
+      "normal_rgb555": [
+        32767,
+        13054,
+        3309,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/knotitan/front.2bpp": "ebb218902e4b33e540d27d0a5608e003e10d6eb41d99230794069f2820db10c6",
+        "gfx/pokemon/knotitan/back.2bpp": "44dbc39dd2c4f3ac888afce0a4381928944894f21403bf9b8c523058abbedcc5",
+        "gfx/pokemon/knotitan/normal.gbcpal": "1414f7037813beaf6a7e6f896f3c909bfaf5bed23dd704d72d62dd9e41db11f3"
+      },
+      "parts": 14,
+      "vertices": 15570,
+      "triangles": 31084,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_right"
+      ]
+    }
+  ]
+}

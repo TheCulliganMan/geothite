@@ -342,6 +342,14 @@ static DRAGONFLIES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static TWINE_DRAGONS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/twine-dragon-family.json"
+    ))
+    .expect("checked original Minnesota twine dragon family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -363,6 +371,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "knotlet" | "lasserp" | "knotitan") {
+        &*TWINE_DRAGONS
     } else if matches!(species, "oatlet" | "millimp" | "flourgeist") {
         &*MILL_SPIRITS
     } else if matches!(species, "sodcalf" | "rumblehide" | "thundraze") {
@@ -775,6 +785,28 @@ mod tests {
         }
     }
     #[test]
+    fn twine_dragons_preserve_actual_trefoil_lasso_bights_and_grounded_foot_owners() {
+        for (name, count, verts, arms) in [("knotlet", 11, 11228, 0), ("lasserp", 9, 11224, 2), ("knotitan", 14, 15570, 2)] {
+            let selected = TWINE_DRAGONS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), count);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
+            assert_eq!(selected.iter().filter(|p| p.name == "genuine open looped rope arm bight").count(), arms);
+            assert_eq!(selected.iter().filter(|p| p.name == "continuous three-bight over-under trefoil braid").count(), if name != "lasserp" { 1 } else { 0 });
+            assert_eq!(selected.iter().filter(|p| p.name == "open over-under lasso body braid").count(), if name == "lasserp" { 1 } else { 0 });
+            for owner in ["head", "body", "right", "tip_right", "crest", "crest_right"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            if name != "lasserp" {
+                let min_y = selected.iter().flat_map(|p| p.positions.iter().map(|v| v[1])).fold(f32::INFINITY, f32::min);
+                assert_eq!(min_y, 1.0);
+                for owner in ["foot_left", "foot_right"] {
+                    assert!(selected.iter().filter(|p| p.joint == owner).flat_map(|p| &p.positions).any(|p| p[1] == min_y));
+                }
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -884,6 +916,9 @@ mod tests {
             ("oatlet", 15),
             ("millimp", 16),
             ("flourgeist", 13),
+            ("knotlet", 11),
+            ("lasserp", 9),
+            ("knotitan", 14),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
