@@ -65,3 +65,23 @@ actor if its placement would overlap the saved player or another live actor.
   native aid actor visibility and the R7 seam. No full campaign run.
 * Any mismatch between the projection and native receipts must be reported as
   such, and fixed or accepted explicitly against the actual native path.
+
+## Actual native verification
+
+The exact integration source 2e3bf93c sampled all numbered route grids, seams,
+jump edges and actor sight through the production Guide geometry sampler.
+The native receipt SHA-256 was $sha.
+Recomputed paths matched the table's candidate figures across all 20 routes.
+All 62 ordered exterior crossing pairs remained reachable, with no exterior
+seam lost or added; 22 pairs improved and the other 40 were unchanged.
+The sum of distinct trainer encounters on each shortest crossing fell from
+177 to 102 (42.4%); the worst shortest crossing fell from 11 to 3, and the worst
+minimum-battle crossing from 5 to 3. These are per-crossing counts, not removed
+trainers.
+
+The earlier exact adf89555 native gameplay fixtures independently passed on
+both raw and hosted 2603 packs: walk the new Route 7 cross-chunk path in both
+directions, decline and accept field aid, walk the Route 11 forest cut, and
+check retained optional battle bindings. Hosted native day/night and snow
+day/night composites for Routes 7 and 11 were byte-identical to the raw-pack
+renders and visually reviewed. No full campaign traversal was used.
