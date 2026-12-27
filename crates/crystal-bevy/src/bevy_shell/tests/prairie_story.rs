@@ -667,6 +667,17 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
     mark_runtime_snapshot_dirty(&mut c.shell);
     super::northstar_earned_gyms::leave(&mut c, &r, 2, "MnMankato", outside);
     super::northstar_ice_lair::page(&mut c, "MnN2SouthConvoyDepartureText");
+    let world = c.shell.shell.session().overworld();
+    let torven = world
+        .objects
+        .iter()
+        .find(|o| o.object_identifier.as_deref() == Some("MnN2SouthTorvenStreet"))
+        .expect("staged gym leader");
+    assert!(world.is_object_visible(torven));
+    assert_eq!(
+        world.object_runtime_tile_by_id("MnN2SouthTorvenStreet")?,
+        crystal_core::world::map::TilePosition::new(11, 13)
+    );
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
     super::winona::cinematic_read(
         &mut c,
@@ -684,6 +695,16 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
     assert!(!event(&c, NOTE), "the notebook is not made mandatory");
     let c = continued(c, &root, &r, "permit-convoy-gym-return");
     assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    let world = c.shell.shell.session().overworld();
+    let torven = world
+        .objects
+        .iter()
+        .find(|o| o.object_identifier.as_deref() == Some("MnN2SouthTorvenStreet"))
+        .expect("staged gym leader");
+    assert!(
+        !world.is_object_visible(torven),
+        "cinematic copy does not remain on sidewalk"
+    );
     Ok(())
 }
 
