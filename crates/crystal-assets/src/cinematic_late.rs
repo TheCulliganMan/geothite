@@ -429,6 +429,20 @@ where
     update!(script_audio_commands, parse_script_audio_commands);
     update!(script_block_changes, parse_script_block_changes);
     update!(scripted_trainer_battles, parse_scripted_trainer_battles);
+    // Reload after a real battle is a typed map mutation (not a generic
+    // runtime command). This keeps native win/whiteout/reentry semantics.
+    let names = data
+        .runtime_map_metadata
+        .values()
+        .map(|m| (m.constant.clone(), m.name.clone()))
+        .collect::<BTreeMap<_, _>>();
+    room.script_map_commands
+        .retain(|r| !changed.contains(&r.source_script));
+    room.script_map_commands.extend(
+        crate::parse_script_map_commands(name, body, &names)?
+            .into_iter()
+            .filter(|r| changed.contains(&r.source_script)),
+    );
     room.script_movements
         .retain(|r| !changed.contains(&r.label));
     room.script_movements.extend(
@@ -801,7 +815,7 @@ impl GameDataSet {
                 &[
                     "GALE: Stop! That emergency announcement is coming from UNION DEPOT!",
                     "RADIO: Dam break! Clear the lake! ...Choo!",
-                    "GALE: Listen. The exact same sneeze twice! It's a recording. MINA is trapped in the depot studio.",
+                    "GALE: Listen. The exact same sneeze twice! It's a recording. MINA is at UNION DEPOT. She can't reach the studio.",
                     "JOSIE is beside the Pokemon Center. She can fly you to SAINT PAUL.",
                     "Go now. Find MINA at UNION DEPOT. People can't tell that this warning is fake!",
                 ],
@@ -922,22 +936,22 @@ impl GameDataSet {
                 SORT,
                 &[
                     "SORTER: This old mail lift is the only way through.",
-                    "Take paired pad A on B2 to the west sorting annex. Follow the lifts into the east vault: beat PAX for the pass.",
-                    "Use pad D to come back. Take pad C to ROOK and the breaker. Wake up the studio lift!",
+                    "Take lift A in the northwest. Cross the annex to its far A lift. It returns you to the upper east sorting platform.",
+                    "Take B at the east wall to the vault. Beat PAX for the pass. Return through the WEST vault lift. Lift C in the southeast leads to ROOK and the breaker. Then take D.",
                 ],
             );
             text(
                 room,
                 "MnRadioSorterText",
                 &[
-                    "Start at lift A. From the annex take B into the east vault and get the pass from PAX. Pad D returns here.",
+                    "Start at the northwest A lift. Traverse the annex and take its other A lift. From the upper sorting platform, take B into the east vault and get the pass from PAX.",
                 ],
             );
             text(
                 room,
                 "MnRadioSorterPassText",
                 &[
-                    "You've got the pass! Use lift C to find ROOK and restore the breaker. Lift D gets you back to B3 and the studio.",
+                    "You've got the pass! Return through the WEST vault lift. Take C behind the southeast red shutter to find ROOK and restore the breaker. Then lift D reaches B3.",
                 ],
             );
             text(
@@ -982,8 +996,8 @@ impl GameDataSet {
                 YARD,
                 &[
                     "PORTER: You found the original feed. BELL has the transmitter in the upper uplink.",
-                    "Find MOSS to the east to take his token. Cross the ring switches and return here to operate the train panel.",
-                    "The WEST rail opens to the uplink once the panel is ready.",
+                    "Take lift E from the west yard into the Rings. Follow the route to the east uplink, where MOSS has the token. Return through the Rings to the token slot at the east end of our south platform.",
+                    "The train moves when you use the token. Cross the track to the northeast gate into the west uplink. Go up to the transmitter.",
                 ],
             );
             Ok(())

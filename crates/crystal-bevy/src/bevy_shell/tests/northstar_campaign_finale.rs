@@ -236,7 +236,15 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
 
 fn enter(c: &mut VisibleShellController, r: &CrystalRuntime) {
     walk_to(c, r, (43, 20));
-    travel(c, GameButton::Up, ROOM, (8, 9));
+    let landing = if r.data().maps[ROOM]
+        .scripts
+        .contains_key("MnN2LateCedarLegacyDispatch0")
+    {
+        (8, 11)
+    } else {
+        (8, 9)
+    };
+    travel(c, GameButton::Up, ROOM, landing);
     finish(c);
 }
 
