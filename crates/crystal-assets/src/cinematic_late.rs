@@ -777,7 +777,7 @@ impl GameDataSet {
                 data,
                 room,
                 "MaraisAlarm",
-                "SPRITE_FISHER",
+                "SPRITE_SCIENTIST",
                 "MnRadioAlarmText",
             );
             let original = room
@@ -819,7 +819,7 @@ impl GameDataSet {
                 data,
                 room,
                 "GaleHandoff",
-                "SPRITE_FISHER",
+                "SPRITE_SCIENTIST",
                 &[(CLEAR, true), (RESTORED, false)],
                 HANDOFF,
                 &[
