@@ -200,6 +200,22 @@ fn town_grain(p: vec2<f32>) -> f32 {
         mineral_hash(vec3<f32>(cell+vec2<f32>(1.0),17.0)),f.x),f.y);
 }
 
+// Existing rooted crown UV marks native vegetation, including woody
+// branches and painted snow. The local pigment is authored before lighting:
+// exposed needles have green dominance, autumn foliage is bright chromatic,
+// and actual accumulated snow is pale/cool on upward-facing branch surfaces.
+// Use continuous weights so a partially snow-laden spray stays one material.
+fn crown_material_weights(pigment:vec3<f32>,normal:vec3<f32>) -> vec2<f32> {
+    let verdant=smoothstep(0.008,0.055,pigment.g-pigment.r)
+        *smoothstep(0.035,0.10,pigment.g);
+    let autumn=smoothstep(0.26,0.48,pigment.r)*smoothstep(0.07,0.19,pigment.g)
+        *(1.0-smoothstep(0.12,0.27,pigment.b));
+    let snow=smoothstep(0.24,0.58,pigment.r)*smoothstep(0.32,0.67,pigment.b)
+        *smoothstep(-0.04,0.10,pigment.b-pigment.r)
+        *smoothstep(0.18,0.65,normal.y);
+    return vec2<f32>(clamp(max(verdant,autumn)*(1.0-snow),0.0,1.0),snow);
+}
+
 // Project the same sky through tree tops, eaves, stairs and water onto the
 // ground. The three different wave directions travel smoothly through the
 // engine's hourly elapsed-time wrap. Reduced motion holds the sky still.
@@ -2179,7 +2195,47 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let open_sky = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
         let fill = mix(vec3<f32>(0.62, 0.65, 0.75), vec3<f32>(0.84, 0.91, 1.08), open_sky);
         let beam = mix(vec3<f32>(0.69, 0.81, 0.99), vec3<f32>(1.20, 1.09, 0.93), gap);
-        let light = mix(fill, beam, visibility * (0.27 + 0.73 * face));
+        var light = mix(fill, beam, visibility * (0.27 + 0.73 * face));
+@if(VOXEL_HDR && VERTEX_UVS_A) {
+        // The rooted crown tag is exclusive to native tree geometry; the
+        // grass tag owns actual blade strips. No prop, sprite or water role
+        // can pick up the foliage response from its color alone.
+        let rooted_crown=abs(in.uv.x-86300.0)<0.5;
+        let native_blade=abs(in.uv.x-84000.0)<0.5;
+        if rooted_crown || native_blade {
+            let pigment=surface.material.base_color.rgb;
+            let weights=crown_material_weights(pigment,surface.world_normal);
+            let leaf=select(weights.x,0.88,native_blade);
+            let snow=select(weights.y,0.0,native_blade);
+            let woody=clamp(1.0-leaf-snow,0.0,1.0);
+            let normal=surface.world_normal;
+            let ndotl=dot(normal,sun_direction);
+            // Thin, layered leaf/needle surfaces have a broad wrapped
+            // diffuse response rather than the hard lit/unlit break of wax.
+            let wrapped=clamp((ndotl+0.36)/1.36,0.0,1.0);
+            let key_weight=mix(face,wrapped,leaf*0.84);
+            // Wood remains a denser matte volume. Cold cap pigment belongs
+            // to the actual modeled snow surface; keep its sun neutral and
+            // its underside softly cool, not saturated green/blue plastic.
+            let matte_fill=mix(vec3<f32>(0.68,0.72,0.75),
+                vec3<f32>(0.88,0.92,0.97),open_sky);
+            let woody_fill=mix(fill,matte_fill,0.32*woody);
+            let leaf_fill=mix(woody_fill,matte_fill,leaf*0.74);
+            let snow_fill=mix(vec3<f32>(0.70,0.76,0.83),vec3<f32>(0.92,0.95,1.0),open_sky);
+            let diffuse_fill=mix(leaf_fill,snow_fill,snow);
+            let diffuse_beam=mix(beam,vec3<f32>(1.06,1.035,0.985),leaf*0.72+snow*0.84);
+            light=mix(diffuse_fill,diffuse_beam,visibility*(0.24+0.76*key_weight));
+            // Bounded single-scattering approximation on translucent
+            // needle/leaf rims only. The lobe appears when the light really
+            // lies behind a leaf relative to the camera, not as an emissive
+            // halo in the crown's shaded interior or moonlit snow.
+            let back=max(dot(-sun_direction,surface.V),0.0);
+            let rim=smoothstep(0.02,0.70,-ndotl)*back*back;
+            let transmission=leaf*rim*day*sun_gain*(0.18+0.82*visibility)
+                *select(0.095,0.070,native_blade);
+            shaded+=pigment*mix(vec3<f32>(1.0),sun_tint,0.55)*transmission;
+        }
+}
         shaded *= mix(vec3<f32>(1.0), light, day);
         // Resolve sky occlusion even on flat painted surfaces that receive
         // direct light. Avoid applying a second directional shadow.
