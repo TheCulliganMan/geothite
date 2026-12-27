@@ -21,6 +21,7 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             | b'O'
             | b'v'
             | b'w'
+            | b'T'
     ) {
         return false;
     }
@@ -441,80 +442,6 @@ fn partition(k: &mut Kit<'_>, pp: &[&Plot], vertical: bool) {
     }
 }
 
-fn window(k: &mut Kit<'_>, pp: &[&Plot]) {
-    let oak = [0.26, 0.12, 0.068];
-    let trim = [0.55, 0.32, 0.16];
-    let cream = [0.72, 0.57, 0.34];
-    k.block([0., 16., 0., 1.4, 13., 16.], oak);
-    k.block([0., 16., 1.4, 26.8, 13., 14.6], oak);
-    full_front(k, pp, 1.55, 25.6, 14.602, 0.30);
-    k.block([0.1, 15.9, 1.4, 2.3, 14.65, 16.], trim);
-    for x in [0.25, 15.05] {
-        k.block([x, x + 0.70, 2.25, 18.2, 14.7, 15.85], trim);
-    }
-    k.block([7.7, 8.3, 2.25, 23.6, 14.72, 15.1], trim);
-    k.block([0.7, 15.3, 10.40, 11.05, 14.72, 15.4], trim);
-    // Two beveled rafters follow the native Gothic pane triangle.
-    for (x0, x1) in [(0.55, 8.), (15.45, 8.)] {
-        k.face(
-            [
-                [x0, 17.7, 15.15],
-                [x1, 25.35, 15.15],
-                [x1, 26.1, 15.15],
-                [x0, 18.45, 15.15],
-            ],
-            cream,
-        );
-        k.face(
-            [
-                [x0, 18.45, 14.65],
-                [x1, 26.1, 14.65],
-                [x1, 26.1, 15.15],
-                [x0, 18.45, 15.15],
-            ],
-            trim,
-        );
-    }
-    cap(k, 26.8, 27.6, [0., 16., 12.8, 16.]);
-}
-fn dining(k: &mut Kit<'_>) {
-    let f = k.p;
-    let walnut = [0.28, 0.11, 0.058];
-    let cushion = [0.18, 0.34, 0.30];
-    for x in [4.4, 11.1] {
-        for z in [4.0, 11.0] {
-            k.block([x, x + 0.55, 0.03, 8.3, z, z + 0.55], walnut);
-        }
-    }
-    k.block([3.55, 12.4, 8.3, 9.0, 3.0, 12.9], walnut);
-    cap(k, 9.0, 9.65, [3.0, 13., 2.6, 13.4]);
-    for (x, z) in [(1.2, 5.1), (1.2, 9.4), (13.1, 5.1), (13.1, 9.4)] {
-        for dx in [0.1, 1.25] {
-            for dz in [0.1, 1.8] {
-                k.block(
-                    [x + dx, x + dx + 0.22, 0.04, 2.8, z + dz, z + dz + 0.22],
-                    walnut,
-                );
-            }
-        }
-        k.block([x, x + 1.75, 2.8, 3.45, z, z + 2.25], cushion);
-        let back = if x < 8. { x } else { x + 1.45 };
-        k.block([back, back + 0.30, 3.45, 7.7, z, z + 2.25], walnut);
-        k.block([back - 0.05, back + 0.38, 7.7, 8.25, z, z + 2.25], f.edge);
-    }
-    for z in [5.0, 10.8] {
-        k.ring(
-            [8., z],
-            &[
-                (0.55, 9.66, f.edge),
-                (0.37, 10.05, f.edge),
-                (0.22, 11.5, [0.82, 0.69, 0.46]),
-                (0., 11.8, [0.96, 0.73, 0.26]),
-            ],
-        );
-    }
-}
-
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(first) = plots.first() else { return };
     let p = &plans()[first.plan];
@@ -522,7 +449,47 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         return;
     }
     let f = finish(&p.style);
+    // Actual paired shafts: floor 1/2 use x20, floor 2/3 x2.
+    // The walkable warp and landing at y2/y3 are NOT owned here.
+    let shafts: &[(usize, u8, bool)] = match p.map.as_str() {
+        "MnDuluthManorHall" => &[(20, b'T', true)],
+        "MnDuluthManorGallery" => &[(2, b'T', true), (20, b'n', false)],
+        "MnDuluthManorAttic" => &[(2, b'n', false)],
+        _ => &[],
+    };
+    let mut modeled_shafts = Vec::new();
+    for &(x, role, up) in shafts {
+        if let Some(pp) = rect(mesh, g, plots, role, x, 0, 1, 2) {
+            let start = mesh.solid.positions.len();
+            signature::stair_head(&mut kit(mesh, g, &pp, f), up);
+            mesh.solid
+                .cutaway_ranges
+                .push(start..mesh.solid.positions.len());
+            modeled_shafts.push(x);
+        }
+    }
+    // The original hall's west-parlor divider is four solid by two solid
+    // native squares. Its hearth faces the existing southern parlor, backed
+    // by the existing dividing wall rather than claiming a new obstruction.
+    let mut hearth = false;
+    if p.map == "MnDuluthManorHall" {
+        if let Some(pp) = rect(mesh, g, plots, b'q', 2, 8, 4, 2) {
+            let sb = mesh.solid.positions.len();
+            let tb = mesh.textured.positions.len();
+            signature::fireplace(&mut kit(mesh, g, &pp, f));
+            mesh.solid
+                .cutaway_ranges
+                .push(sb..mesh.solid.positions.len());
+            mesh.textured
+                .cutaway_ranges
+                .push(tb..mesh.textured.positions.len());
+            hearth = true;
+        }
+    }
     for x in 0..p.width {
+        if modeled_shafts.contains(&x) {
+            continue;
+        }
         if let Some(pp) = rect(mesh, g, plots, b'n', x, 0, 1, 2) {
             let sb = mesh.solid.positions.len();
             let tb = mesh.textured.positions.len();
@@ -538,6 +505,9 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     for z in (0..p.height).step_by(2) {
         for x in (0..p.width).step_by(2) {
             let role = p.role(x, z);
+            if hearth && z == 8 && (x == 2 || x == 4) {
+                continue;
+            }
             let size = match role {
                 b'k' if z == 0 => (2, 4),
                 b'f' if z == 0 && x == 10 => (4, 4),
@@ -560,8 +530,8 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                 b'r' => horse(&mut k),
                 b'i' => crib(&mut k),
                 b'u' => haunt(&mut k),
-                b'v' => window(&mut k, &pp),
-                b'w' => dining(&mut k),
+                b'v' => signature::art_glass(&mut k),
+                b'w' => signature::manor_dining(&mut k),
                 b'o' | b'p' => chest(&mut k, &pp, role == b'p'),
                 b'q' => {
                     let vertical = z.checked_sub(2).is_some_and(|z| p.role(x, z) == b'q')
@@ -579,5 +549,33 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                     .push(tb..mesh.textured.positions.len());
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn manor_stair_architectures_leave_every_native_landing_open() {
+        for (name, x, required) in [
+            ("MnDuluthManorHall", 20, b'T'),
+            ("MnDuluthManorGallery", 2, b'T'),
+            ("MnDuluthManorGallery", 20, b'n'),
+            ("MnDuluthManorAttic", 2, b'n'),
+        ] {
+            let p = plans().iter().find(|p| p.map == name).unwrap();
+            assert_eq!(p.role(x, 0), required);
+            assert_eq!(p.role(x, 1), required);
+            // Source warp and arrival tile remain outside relief ownership.
+            assert_eq!(p.role(x, 2), b'.');
+            assert_eq!(p.role(x, 3), b'.');
+        }
+        let p = plans()
+            .iter()
+            .find(|p| p.map == "MnDuluthManorHall")
+            .unwrap();
+        assert!((8..10).all(|z| (2..6).all(|x| p.role(x, z) == b'q')));
+        assert!((12..16).all(|z| (18..22).all(|x| p.role(x, z) == b'w')));
     }
 }

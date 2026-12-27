@@ -19,6 +19,11 @@ enum Asset {
     ChampionElevation,
     Forge,
     Switchgear,
+    ArtGlass,
+    Fireplace,
+    StairUp,
+    StairDown,
+    Dining,
 }
 fn asset(a: Asset) -> &'static Model {
     static ORGAN: OnceLock<Model> = OnceLock::new();
@@ -33,7 +38,42 @@ fn asset(a: Asset) -> &'static Model {
     static CHAMPION: OnceLock<Model> = OnceLock::new();
     static FORGE: OnceLock<Model> = OnceLock::new();
     static SWITCHGEAR: OnceLock<Model> = OnceLock::new();
+    static ARTGLASS: OnceLock<Model> = OnceLock::new();
+    static FIREPLACE: OnceLock<Model> = OnceLock::new();
+    static STAIRUP: OnceLock<Model> = OnceLock::new();
+    static STAIRDOWN: OnceLock<Model> = OnceLock::new();
+    static DINING: OnceLock<Model> = OnceLock::new();
     match a {
+        Asset::ArtGlass => ARTGLASS.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/manor_oak_art_glass.mesh.json"
+            ))
+            .expect("manor_oak_art_glass")
+        }),
+        Asset::Fireplace => FIREPLACE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/manor_red_marble_fireplace.mesh.json"
+            ))
+            .expect("manor_red_marble_fireplace")
+        }),
+        Asset::StairUp => STAIRUP.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/manor_oak_stair_up.mesh.json"
+            ))
+            .expect("manor_oak_stair_up")
+        }),
+        Asset::StairDown => STAIRDOWN.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/manor_oak_stair_down.mesh.json"
+            ))
+            .expect("manor_oak_stair_down")
+        }),
+        Asset::Dining => DINING.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/manor_mahogany_dining.mesh.json"
+            ))
+            .expect("manor_mahogany_dining")
+        }),
         Asset::ChampionElevation => CHAMPION.get_or_init(|| {
             Model::parse(crate::model_storage::include_model!(
                 "models/northstar_furnishings/northstar_champion_elevation.mesh.json"
@@ -224,6 +264,11 @@ mod tests {
             Asset::ChampionElevation,
             Asset::Forge,
             Asset::Switchgear,
+            Asset::ArtGlass,
+            Asset::Fireplace,
+            Asset::StairUp,
+            Asset::StairDown,
+            Asset::Dining,
         ] {
             let mut surface = crate::mesh::SurfaceMeshData::default();
             asset(a).append_fitted(&mut surface, [3., 11., 4., 14.], 0.06, 12.);
@@ -257,4 +302,24 @@ pub(super) fn forge(k: &mut Kit<'_>) {
 pub(super) fn switchgear(k: &mut Kit<'_>) {
     underlay(k, 2, 2, [10, 16]);
     fit(k, Asset::Switchgear, [0.3, 15.7, 0.4, 15.6], 19.);
+}
+
+pub(super) fn art_glass(k: &mut Kit<'_>) {
+    fit(k, Asset::ArtGlass, [0.1, 15.9, 12.5, 15.98], 27.6);
+}
+pub(super) fn fireplace(k: &mut Kit<'_>) {
+    underlay(k, 4, 2, [6, 7]);
+    fit(k, Asset::Fireplace, [0.1, 15.9, 0.3, 15.8], 26.);
+}
+pub(super) fn stair_head(k: &mut Kit<'_>, up: bool) {
+    fit(
+        k,
+        if up { Asset::StairUp } else { Asset::StairDown },
+        [0.10, 15.9, 0.3, 15.8],
+        26.0,
+    );
+}
+pub(super) fn manor_dining(k: &mut Kit<'_>) {
+    underlay(k, 4, 4, [6, 7]);
+    fit(k, Asset::Dining, [0.4, 15.6, 0.4, 15.6], 12.);
 }
