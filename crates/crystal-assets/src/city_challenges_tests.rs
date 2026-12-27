@@ -15,6 +15,131 @@ use crate::{
     read_verified_compiled_game_pack,
 };
 
+/// The one explicitly Surf-gated city trainer has a native two-tile island
+/// landing, not a fabricated dry shore. Establish the legal field-move
+/// capability at the mainland bank reached from the existing town entrance;
+/// then actually run native movement across the water and dismount.
+fn leech_island_dry_approaches(
+    pack: &crate::CompiledGamePack,
+    mainland: &BTreeSet<[u16; 2]>,
+    exits: &[[u16; 2]],
+) -> Result<BTreeSet<[u16; 2]>> {
+    use crystal_core::models::LearnedMove;
+    use crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS;
+    use crystal_core::world::movement::{
+        MovementMode, StepOptions, StepOutcome, attempt_step_with_occupied_tiles,
+    };
+    const LAKE: &str = "MnLeechLake";
+    let data = &pack.data;
+    let room = &data.maps[LAKE];
+    let bank = TilePosition::new(31, 29);
+    let landing = TilePosition::new(46, 30);
+    assert!(
+        mainland.contains(&[31, 29]),
+        "Surf bank must be reachable from a real town entry"
+    );
+    assert!(
+        !mainland.contains(&[46, 30]) && !mainland.contains(&[52, 30]),
+        "island trainer must remain inaccessible without Surf"
+    );
+    let mut session = data.overworld_session(LAKE, bank, 0)?;
+    session.player.facing = Direction::Right;
+    let mut state = GameState::reset_wram_for_new_game();
+    let mut swimmer = data.create_pokemon("VOYAGEAR", 60, Dv::default())?;
+    assert!(
+        swimmer
+            .species
+            .tmhm_learnset
+            .iter()
+            .any(|name| name == "SURF")
+    );
+    swimmer.moves = vec![LearnedMove {
+        name: "SURF".into(),
+        current_pp: data.moves["SURF"].pp,
+        pp_ups: 0,
+    }];
+    assert!(state.storage.party.add_pokemon(swimmer));
+    state.sync_party_from_storage();
+    let rule = &data.field_moves.surf.badge;
+    assert_eq!(rule.region, "johto");
+    let mut denied = session.player.clone();
+    assert!(
+        data.apply_surf_field_move(
+            &state,
+            &state.storage,
+            &session.map,
+            &session.tileset,
+            &mut denied,
+            0,
+        )
+        .is_err(),
+        "island field move requires the actual badge"
+    );
+    assert_eq!(denied.tile, bank);
+    assert_eq!(denied.mode, MovementMode::Normal);
+    // Declared isolated earned-badge checkpoint, not a campaign or a
+    // relaxation of the production field-move prerequisite.
+    state.badges.johto[rule.index] = true;
+    state
+        .flags
+        .set_engine_flag(BADGE_ENGINE_FLAGS[rule.index], true)?;
+    let launched = data.apply_surf_field_move(
+        &state,
+        &state.storage,
+        &session.map,
+        &session.tileset,
+        &mut session.player,
+        0,
+    )?;
+    assert_eq!(launched.to_tile, TilePosition::new(32, 29));
+    assert_eq!(session.player.tile, launched.to_tile);
+    assert_eq!(session.player.mode, MovementMode::Surf);
+    let occupied = session.occupied_tiles_checked()?;
+    let options = StepOptions {
+        force_step_after_turn: true,
+        ..Default::default()
+    };
+    // The same actual bank/dock as the dedicated Leech island input fixture:
+    // reach the western open-water landing, avoiding every active object.
+    let steps = (33..=45)
+        .map(|x| (Direction::Right, TilePosition::new(x, 29)))
+        .chain([
+            (Direction::Down, TilePosition::new(45, 30)),
+            (Direction::Right, landing),
+        ]);
+    for (direction, to) in steps {
+        let outcome = attempt_step_with_occupied_tiles(
+            &mut session.player,
+            direction,
+            &session.map,
+            &session.tileset,
+            options,
+            &occupied,
+        );
+        assert!(
+            matches!(outcome, StepOutcome::Moved { to: actual, .. } if actual == to),
+            "native Surf crossing blocked at {to:?}: {outcome:?}"
+        );
+        assert_eq!(session.player.tile, to);
+        assert_eq!(
+            session.player.mode,
+            if to == landing {
+                MovementMode::Normal
+            } else {
+                MovementMode::Surf
+            }
+        );
+    }
+    // Only after the actual dismount do we search ordinary walking tiles;
+    // no free mount or water-to-land teleport is granted to the other cast.
+    let reached =
+        crate::northstar_cave_geometry::resting_tiles_avoiding(pack, room, [46, 30], false, exits)?;
+    assert!(
+        reached.contains(&[52, 30]),
+        "native island trainer approach must be reachable on foot"
+    );
+    Ok(reached)
+}
 #[test]
 #[ignore = "requires the Headwaters pack in CRYSTAL_FAIR_TEST_PACK"]
 fn city_consent_and_fair_lanes() -> Result<()> {
@@ -183,7 +308,18 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                 )?);
             }
         }
+        let island = if map == "MnLeechLake" {
+            Some(leech_island_dry_approaches(&pack, &reachable, &exits)?)
+        } else {
+            None
+        };
         for (id, request) in &room.trainer_scripts {
+            let naturalist = map == "MnLeechLake" && id == "MN_EXTRA_LEECH_ISLAND_NATURALIST";
+            let accessible = if naturalist {
+                island.as_ref().context("proved native island landing")?
+            } else {
+                &reachable
+            };
             let (index, actor) = room.objects.iter().enumerate()
                 .find(|(_, o)| &o.script == id).context("trainer object")?;
             assert_eq!(actor.radius, 0);
@@ -206,7 +342,8 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                 for _ in 0..2 {
                     player_tile = player_tile.moved(outward);
                     let (Ok(x), Ok(y)) = (u16::try_from(player_tile.x), u16::try_from(player_tile.y)) else { continue };
-                    if !reachable.contains(&[x, y])
+                    if !accessible.contains(&[x, y])
+                        || (naturalist && [x, y] != [52, 30])
                         || room.objects.iter().any(|o| (o.x, o.y) == (x, y))
                     {
                         continue;
