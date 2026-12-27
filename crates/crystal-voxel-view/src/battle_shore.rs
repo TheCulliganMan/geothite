@@ -83,17 +83,14 @@ fn ridges(mesh: &mut SurfaceMeshData) {
             triangle(mesh, b, c, e, color);
         }
     }
-    for i in 0..96 {
-        let x = (i as f32 - 48.) * 0.39;
-        let h = 0.45 + sample(i) * 0.88;
-        append_cone(
-            mesh,
-            point(x, 15.8, -0.04),
-            0.28,
-            h,
-            5,
-            [0.032, 0.166, 0.185, 1.],
-        );
+    // The distant tree fringe is a reduced collection of actual Northstar
+    // crown families. Irregular gaps and sizes replace the old equidistant
+    // triangular sawtooth wallpaper.
+    for i in 0..39 {
+        let x = (i as f32 - 19.) * 0.92 + (sample(i + 190) - 0.5) * 0.52;
+        let d = 15.6 + sample(i + 22) * 0.65;
+        let h = 0.68 + sample(i + 450) * 0.91;
+        super::diorama::shore_tree(mesh, point(x, d, -0.04), h, i + 717);
     }
 }
 
@@ -147,7 +144,13 @@ fn boughs(mesh: &mut SurfaceMeshData, base: Vec3, height: f32, seed: u32, tier: 
 
 fn crowns(tier: u32) -> SurfaceMeshData {
     let mut mesh = SurfaceMeshData::default();
-    pines(|base, height, seed| boughs(&mut mesh, base, height, seed, tier));
+    pines(|base, height, seed| {
+        // Distant wisps retain their existing animated crowns. Closer
+        // specimens are the same high-detail Northstar trees as the field.
+        if base.dot(BACK) > 8.8 {
+            boughs(&mut mesh, base, height, seed, tier);
+        }
+    });
     mesh
 }
 
@@ -186,55 +189,85 @@ fn lighthouse(mesh: &mut SurfaceMeshData) {
     }
 }
 
+// A single rock shelf follows the actual crag line, rather than sixteen
+// disconnected decorative cylinders. The outer granite apron slopes from the
+// submerged rock to a narrow moss terrace; trees root in that same terrace.
+fn headland(mesh: &mut SurfaceMeshData, side: f32) {
+    const N: u32 = 31;
+    let cross = |i: u32, row: usize| {
+        let f = i as f32 / (N - 1) as f32;
+        let x = side * (5.12 + 12.8 * f);
+        let d = 11.5 - 10.7 * f;
+        let scallop = (i as f32 * 0.84 + side).sin() * 0.36 + 0.22 * (i as f32 * 1.73).cos();
+        let (off, dy, y) = match row {
+            0 => (-1.82 + scallop, -0.86, -0.09),
+            1 => (-1.38 + scallop * 0.78, -0.51, 0.11 + sample(i + 21) * 0.07),
+            2 => (-0.81 + scallop * 0.41, -0.24, 0.34 + sample(i + 91) * 0.065),
+            3 => (0.66, 0.27, 0.40 + 0.045 * (f * 8.).sin()),
+            _ => (2.70, 1.5, 0.42),
+        };
+        point(x + side * off, d + dy, y)
+    };
+    for i in 0..N - 1 {
+        for row in 0..4 {
+            let [a, b, c, d] = [
+                cross(i, row),
+                cross(i + 1, row),
+                cross(i, row + 1),
+                cross(i + 1, row + 1),
+            ];
+            let shade = 0.87 + 0.19 * sample(i + row as u32 * 54);
+            let pigment = match row {
+                0 => [0.14, 0.19, 0.20, 1.],
+                1 => [0.31, 0.32, 0.30, 1.],
+                2 => [0.16, 0.28, 0.13, 1.],
+                _ => [0.13, 0.25, 0.105, 1.],
+            };
+            let color = [
+                pigment[0] * shade,
+                pigment[1] * shade,
+                pigment[2] * shade,
+                1.,
+            ];
+            // All surfaces face out of the actual shoreline slope; do not
+            // rely on double-sided material to show a rear-facing bank.
+            let add = |mesh: &mut SurfaceMeshData, p: Vec3, q: Vec3, r: Vec3| {
+                if (q - p).cross(r - p).y < 0. {
+                    triangle(mesh, p, r, q, color);
+                } else {
+                    triangle(mesh, p, q, r, color);
+                }
+            };
+            add(mesh, a, b, c);
+            add(mesh, c, b, d);
+        }
+        if i % 3 == 0 {
+            let center = cross(i, 1);
+            let r = 0.22 + sample(i + 55) * 0.30;
+            super::diorama::rock(mesh, center, r, 0.13 + sample(i + 42) * 0.18, i + 71, false);
+        }
+    }
+}
 pub(super) fn append(mesh: &mut SurfaceMeshData) {
     lake::water(mesh);
     ridges(mesh);
     for side in [-1., 1.] {
-        for i in 0..16 {
-            let seed = i + if side > 0. { 151 } else { 331 };
-            let x = side * (5.57 + i as f32 * 0.68);
-            let d = 11.35 - i as f32 * 0.56 + sample(seed) * 0.51;
-            let h = 0.33 + sample(seed + 60) * 0.21;
-            let crag = point(x, d, -0.16);
-            super::diorama::rock(mesh, crag, 1.62, h + 0.15, seed, false);
-            // Irregular mossy headland grows over the grey broken shore.
-            // The overlapping slabs meet beneath the rooted animated pines.
-            let top = crag + Vec3::Y * (h + 0.12);
-            let ring = |j: u32| {
-                let angle = j as f32 * std::f32::consts::TAU / 9.;
-                top + Vec3::new(angle.cos(), 0., angle.sin()) * (1.28 + sample(seed + j) * 0.29)
-            };
-            for j in 0..9 {
-                triangle(
-                    mesh,
-                    top + Vec3::Y * 0.025,
-                    ring((j + 1) % 9),
-                    ring(j),
-                    [
-                        0.11 + 0.04 * sample(seed + j),
-                        0.24 + 0.045 * sample(seed + j + 40),
-                        0.10,
-                        1.,
-                    ],
-                );
-            }
-            for j in 0..3 {
-                let r = 0.16 + sample(seed * 3 + j) * 0.38;
-                let pos = point(x - side * 1.3, d - 0.48 - j as f32 * 0.59, -0.08);
-                super::diorama::rock(mesh, pos, r * 1.37, r * 0.52, seed * 3 + j, false);
-            }
-        }
+        headland(mesh, side);
     }
     pines(|base, h, seed| {
-        append_cylinder(
-            mesh,
-            base - Vec3::Y * 0.29,
-            h * 0.032,
-            h * 0.68 + 0.29,
-            5,
-            [0.13, 0.068, 0.036, 1.],
-        );
-        boughs(mesh, base, h, seed, 0);
+        if base.dot(BACK) <= 8.8 {
+            super::diorama::shore_tree(mesh, base, h, seed);
+        } else {
+            append_cylinder(
+                mesh,
+                base - Vec3::Y * 0.29,
+                h * 0.032,
+                h * 0.68 + 0.29,
+                5,
+                [0.13, 0.068, 0.036, 1.],
+            );
+            boughs(mesh, base, h, seed, 0);
+        }
     });
     lighthouse(mesh);
 }
