@@ -497,12 +497,86 @@ fn partition(k: &mut Kit<'_>, pp: &[&Plot], vertical: bool) {
     }
 }
 
+// The native north perimeter is a continuous first row of authored wall,
+// organ, sconce, art-glass, portrait and shaft source quarters. Previously
+// only the freestanding modeled/art fixtures supplied the rear silhouette,
+// leaving a black void between their backs and at their different heights.
+// The backing here stays on that exact rear row, BEHIND every visible front.
+// A shallow cutaway remains open overhead and at both sides.
+fn rear_architecture(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], p: &Plan) {
+    if !matches!(
+        p.map.as_str(),
+        "MnDuluthManorHall" | "MnDuluthManorGallery" | "MnDuluthManorAttic"
+    ) {
+        return;
+    }
+    let f = finish(&p.style);
+    for &plot in plots {
+        if plot.z != 0
+            || !matches!(plot.role, b'n' | b'v' | b'O' | b'm' | b'k' | b'f' | b'T')
+            || !own(mesh, g, &plot)
+        {
+            continue;
+        }
+        let (w, _, n, _) = g.bounds(plot.column, plot.row);
+        let (_, e, _, s) = g.bounds(plot.column + 1, plot.row + 1);
+        let start = mesh.solid.positions.len();
+        let mut k = Kit {
+            mesh,
+            grid: g,
+            plot,
+            p: f,
+            origin: [w, n],
+            scale: [(e - w) / 16., g.tile_height / 8., (s - n) / 16.],
+        };
+        // The original stairs remain open below the lintel. No added wall,
+        // even a paper-thin one, may close the north stair shaft.
+        let shaft = match p.map.as_str() {
+            "MnDuluthManorHall" => plot.x == 20,
+            "MnDuluthManorGallery" => matches!(plot.x, 2 | 20),
+            "MnDuluthManorAttic" => plot.x == 2,
+            _ => false,
+        };
+        let bottom = if shaft { 29.5 } else { 0. };
+        // A continuous matte wall course with a quiet dark ochre upper field.
+        // Solid backing is narrower than the organ's rear inset; the front
+        // windows, paintings, clock, organ and sconces remain unchanged.
+        let plaster = [0.28, 0.21, 0.18];
+        let wainscot = [0.25, 0.12, 0.075];
+        let oak = [0.37, 0.18, 0.095];
+        let trim = [0.48, 0.28, 0.14];
+        if !shaft {
+            k.block([0., 16., bottom, 23.5, 0., 0.035], wainscot);
+        }
+        k.block([0., 16., 23.5_f32.max(bottom), 39., 0., 0.035], plaster);
+        // Slim picture rail and continuous three-course crown above the
+        // tallest modeled display (organ 33.5). They join across the actual
+        // source cell edges, without covering any artwork face.
+        if !shaft {
+            k.block([0., 16., 23.5, 24.0, 0.035, 0.11], oak);
+        }
+        k.block([0., 16., 36.7, 37.05, 0.035, 0.18], oak);
+        k.block([0., 16., 37.05, 37.35, 0.035, 0.25], trim);
+        k.block([0., 16., 37.35, 39.0, 0.035, 0.32], oak);
+        k.block([0., 16., 39.0, 39.35, 0.0, 0.37], wainscot);
+        // Narrow framing on alternate bays, only behind the display group.
+        if plot.x % 2 == 0 && !shaft {
+            k.block([0.25, 0.82, 24.0, 36.7, 0.035, 0.12], oak);
+        }
+        k.mesh
+            .solid
+            .cutaway_ranges
+            .push(start..k.mesh.solid.positions.len());
+    }
+}
+
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(first) = plots.first() else { return };
     let p = &plans()[first.plan];
     if !p.map.starts_with("MnDuluthManor") {
         return;
     }
+    rear_architecture(mesh, g, plots, p);
     let f = finish(&p.style);
     // Actual paired shafts: floor 1/2 use x20, floor 2/3 x2.
     // The walkable warp and landing at y2/y3 are NOT owned here.
@@ -610,6 +684,73 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn manor_rear_course_closes_exact_owned_row_leaving_native_shafts_open() {
+        for (name, shafts) in [
+            ("MnDuluthManorHall", &[20][..]),
+            ("MnDuluthManorGallery", &[2, 20][..]),
+            ("MnDuluthManorAttic", &[2][..]),
+        ] {
+            let (id, p) = plans()
+                .iter()
+                .enumerate()
+                .find(|(_, p)| p.map == name)
+                .unwrap();
+            let g = GridGeometry {
+                width: p.width * 2,
+                height: p.height * 2,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let plots: Vec<_> = (0..p.width)
+                .map(|x| Plot {
+                    column: x * 2,
+                    row: 0,
+                    x,
+                    z: 0,
+                    role: p.role(x, 0),
+                    plan: id,
+                })
+                .collect();
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; g.width * g.height],
+                footing_heights: vec![0.; g.width * g.height],
+                ..Default::default()
+            };
+            for pp in &plots {
+                for i in pp.indices(g.width) {
+                    mesh.authored_cells[i] = Some("northstar/room-relief");
+                }
+            }
+            let ownership = mesh.authored_cells.clone();
+            rear_architecture(&mut mesh, &g, &plots, p);
+            assert_eq!(mesh.solid.cutaway_ranges.len(), p.width);
+            for (x, range) in mesh.solid.cutaway_ranges.iter().enumerate() {
+                let verts = &mesh.solid.positions[range.clone()];
+                let (w, _, n, _) = g.bounds(x * 2, 0);
+                let (_, e, _, _) = g.bounds(x * 2 + 1, 1);
+                assert!(
+                    verts
+                        .iter()
+                        .all(|v| v[0] >= w && v[0] <= e && v[2] >= n && v[2] <= n + 0.38)
+                );
+                let low = verts.iter().map(|v| v[1]).fold(f32::INFINITY, f32::min);
+                let high = verts.iter().map(|v| v[1]).fold(f32::NEG_INFINITY, f32::max);
+                assert_eq!(low, if shafts.contains(&x) { 29.5 } else { 0. });
+                assert_eq!(high, 39.35);
+            }
+            assert_eq!(mesh.authored_cells, ownership);
+            assert!(mesh.footing_heights.iter().all(|&h| h == 0.));
+            // A changed source quarter or competing owner cannot gain backing.
+            mesh.authored_cells[0] = None;
+            mesh.solid = Default::default();
+            rear_architecture(&mut mesh, &g, &plots, p);
+            assert_eq!(mesh.solid.cutaway_ranges.len(), p.width - 1);
+        }
+    }
 
     #[test]
     fn manor_stair_architectures_leave_every_native_landing_open() {
