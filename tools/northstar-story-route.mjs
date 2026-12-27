@@ -177,7 +177,7 @@ export function storyRoute(world, spatial, practice) {
         seen.add(last);
         if(last===script) {entry=item; break;}
         for(const step of room.scripts[last]??[]) if(step.kind==='branch' && room.scripts[step.target])
-          pending.push({trigger:item.trigger,path:[...item.path,step.target]});
+          pending.push({...item,path:[...item.path,step.target]});
       }
       // A prior automatic scene can finish a second stage within the same
       // encounter. Record the declared actor interaction as a secondary root
