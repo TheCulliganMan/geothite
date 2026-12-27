@@ -109,6 +109,13 @@ impl Stream {
     }
 }
 
+pub(super) fn all_resident(cache: &TerrainRevisionCache) -> bool {
+    cache
+        .groves
+        .as_ref()
+        .is_none_or(|s| s.active.len() == s.source.len())
+}
+
 /// A stationary fully published grove does not need to re-enter the scene
 /// synchronizer solely because it owns a stream. Sun changes can alter the
 /// shadow-caster footprint even when the player stands still, so compare the

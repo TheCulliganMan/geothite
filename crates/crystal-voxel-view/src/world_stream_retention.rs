@@ -28,6 +28,29 @@ pub(super) struct RetainedWindows {
 }
 
 impl RetainedWindows {
+    /// A completed hidden exterior can satisfy the door prediction itself.
+    /// Do not start a second copy of the same terrain while still indoors.
+    pub(super) fn has_ready_for(
+        &mut self,
+        live: &VisualWorldFrame,
+        profiles: &live_profiles::LiveProfiles,
+    ) -> bool {
+        self.windows.iter_mut().any(|window| {
+            window.cache.uploads.ready()
+                && crate::grove_stream::all_resident(&window.cache)
+                && window
+                    .cache
+                    .key
+                    .as_ref()
+                    .is_some_and(|k| k.profiles_revision == profiles.revision)
+                && window
+                    .cache
+                    .built_frame
+                    .as_ref()
+                    .is_some_and(|built| cached_compatible(built, live, &mut window.compatibility))
+        })
+    }
+
     pub(super) fn take_ready(
         &mut self,
         resident: &VisualWorldFrame,
@@ -110,6 +133,45 @@ mod tests {
 
     #[derive(Resource, Default)]
     struct History(RetainedWindows);
+
+    #[test]
+    fn remembered_exterior_satisfies_the_return_lookahead_without_a_second_build() {
+        let frame = VisualWorldFrame {
+            map_id: "MnRochester".into(),
+            grid_size: UVec2::new(20, 18),
+            ..default()
+        };
+        let profiles = live_profiles::LiveProfiles::default();
+        let mut key = TerrainCacheKey::from_frame(&frame);
+        key.profiles_revision = profiles.revision;
+        let mut retained = RetainedWindows::default();
+        retained.windows.push_back(Window {
+            cache: TerrainRevisionCache {
+                key: Some(key),
+                built_frame: Some(frame.clone()),
+                ..default()
+            },
+            compatibility: None,
+        });
+        assert!(retained.has_ready_for(&frame, &profiles));
+        assert_eq!(
+            retained.windows.len(),
+            1,
+            "prediction must not consume the return scene"
+        );
+        let mut stale = frame.clone();
+        stale.terrain_revision += 1;
+        // An exact key mismatch may still be compatible if source artwork is
+        // identical; a different map without a connected shift may not.
+        stale.map_id = "MnDuluth".into();
+        assert!(!retained.has_ready_for(&stale, &profiles));
+        let resident = VisualWorldFrame {
+            map_id: "MnRochesterPokecenter1F".into(),
+            ..default()
+        };
+        assert!(retained.take_ready(&resident, &frame, &profiles).is_some());
+        assert!(retained.windows.is_empty());
+    }
 
     #[test]
     fn larger_windows_keep_the_return_cache_within_its_original_acreage_budget() {
