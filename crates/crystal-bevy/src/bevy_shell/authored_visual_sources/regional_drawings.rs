@@ -197,6 +197,24 @@ fn route_canopy(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
             matches!(block, 0x86..=0x88 | 0x8a | 0x8c..=0x8f | 0x92 | 0x94 | 0x95),
         "mn_headwaters_thaw" =>
             matches!(block, 0x8a | 0xa1 | 0xba | 0xbb | 0xbf..=0xc1 | 0xc6 | 0xc8 | 0xcc | 0xd0 | 0xd5 | 0xd6 | 0xd8 | 0xdb..=0xdd | 0xe4),
+        // Exact late-route crown recipes, audited against the native atlas.
+        // Mixed flower beds, logs, signs, clearings and snow banks are not crowns.
+        "mn_outdoor_winter_stairs" => matches!(block, 0x8f | 0x90 | 0x9b..=0xa0)
+            && glyphs.iter().all(|g| matches!(g, 0xd0..=0xdf)),
+        "mn_winter_north_shore" => matches!(block, 0x8f | 0x90 | 0x91 | 0x92 | 0xa2..=0xa7 | 0xaf | 0xb1 | 0xb3 | 0xb6 | 0xba | 0xbb)
+            && glyphs.iter().all(|g| matches!(g, 0xc8..=0xd7)),
+        "mn_winter_gunflint" => matches!(block, 0x5a | 0x5b | 0x6d..=0x72)
+            && glyphs.iter().all(|g| matches!(g, 0xca..=0xd9)),
+        "mn_winter_border_pines" => (matches!(block, 0x4c | 0x4d | 0x63..=0x68)
+            && glyphs.iter().all(|g| matches!(g, 0xcc..=0xdb)))
+            || (matches!(block, 0x5d | 0x5e | 0x6b..=0x71)
+            && glyphs.iter().all(|g| matches!(g, 0x9c..=0xa9))),
+        "mn_winter_border_pines_south" => matches!(block, 0x3c..=0x3e | 0x46..=0x48 | 0x4b..=0x4f | 0x51)
+            && glyphs.iter().all(|g| matches!(g, 0xd4..=0xfe)),
+        "mn_winter_tamarack" => matches!(block, 0x90 | 0x91 | 0x9e..=0xa3)
+            && glyphs.iter().all(|g| matches!(g, 0xd4..=0xf7)),
+        "mn_tamarack_thaw" => matches!(block, 0xd8..=0xda | 0xdc..=0xdd | 0xee..=0xf0 | 0xf2..=0xf3 | 0xf8..=0xfa | 0xfc | 0xff)
+            && glyphs.iter().all(|g| matches!(g, 0xc1..=0xdf)),
         _ => false,
     }
 }
@@ -425,7 +443,9 @@ pub(super) fn resolve<'a>(
                 && sheet.collision.get(&format!("{i:02x}")).is_some_and(|v|
                     v.len() == 4 && v.iter().all(|token| token == "WALL"))
             {
-                *drawing = Some(Drawing { tileset: "johto", block: 5, glyphs: *crown });
+                if !drawing.as_ref().is_some_and(|d| matches!(d.tileset, "forest" | "johto") && d.block == 5) {
+                    *drawing = Some(Drawing { tileset: "johto", block: 5, glyphs: *crown });
+                }
             }
         }
     }
@@ -434,7 +454,16 @@ pub(super) fn resolve<'a>(
 
 #[cfg(test)]
 mod tests {
-    use super::{Sheet, painted_variant};
+    use super::{Sheet, painted_variant, route_canopy};
+
+    #[test]
+    fn late_route_crowns_require_both_native_id_and_full_crown_glyphs() {
+        assert!(route_canopy("mn_winter_north_shore", 0xa2, &[0xc8; 16]));
+        assert!(!route_canopy("mn_winter_north_shore", 0xa2, &[0xc4; 16]));
+        assert!(!route_canopy("mn_winter_north_shore", 0x94, &[0xc8; 16]));
+        assert!(route_canopy("mn_outdoor_winter_stairs", 0x9b, &[0xd0; 16]));
+        assert!(!route_canopy("mn_outdoor_winter_stairs", 0x93, &[0xd0; 16]));
+    }
 
     #[test]
     fn itasca_gauge_keeps_the_readable_post_and_flows_beside_it() {
