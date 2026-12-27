@@ -88,9 +88,11 @@ type Ground = (
 // keep the blades in front of the legs and boots on both contact poses.
 pub(super) const HUMAN_ROWS: i16 = 13;
 
+// Original drawn trainer variants are baked directional sprite sheets, not procedural
+// field designs. Both are humans with the same 16px body/feet proportions.
 pub(super) fn regional_person(actor: &VisibleObjectSprite, sprite: &Sprite) -> bool {
     !actor.above_priority
-        && actor.field_design.is_some()
+        && (actor.field_design.is_some() || actor.source_id.starts_with("mn_var_"))
         && sprite.custom_size == Some(Vec2::splat(2.0 * TILE_SIZE))
         && sprite.rect.is_none()
 }

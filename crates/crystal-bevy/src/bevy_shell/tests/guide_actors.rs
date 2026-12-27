@@ -351,6 +351,19 @@ impl Layer {
                     + ((tr.translation.x - size.x / 2. - PLAYFIELD_LEFT) / scale).round() as i32;
                 let top = i32::from(vy) * SOURCE_TILE_SIZE as i32
                     + ((PLAYFIELD_TOP - tr.translation.y - size.y / 2.) / scale).round() as i32;
+                // Do not stamp a distant actor whose body extends beyond this camera's
+                // priority texture. Fullscreen can retain object sprites at its fringe;
+                // a cropped mask must not become a permanently head-only map stamp.
+                // Leave the actor pending for its own centered camera below.
+                let mask_left = i32::from(vx - CLASSIC_SCROLL_HALO_TILES) * SOURCE_TILE_SIZE as i32;
+                let mask_top = i32::from(vy - CLASSIC_SCROLL_HALO_TILES) * SOURCE_TILE_SIZE as i32;
+                if !actor.above_priority
+                    && (left < mask_left || top < mask_top
+                        || left + width as i32 > mask_left + priority.width() as i32
+                        || top + height as i32 > mask_top + priority.height() as i32)
+                {
+                    continue;
+                }
                 let mut pixels = raster(images, &sprite.image, sprite.flip_x)?;
                 if pixels.dimensions() != (width, height) {
                     pixels =

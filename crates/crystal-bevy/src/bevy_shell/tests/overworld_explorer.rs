@@ -1352,3 +1352,83 @@ fn duluth_manor_native_room_review() -> Result<()> {
     ])?;
     Ok(())
 }
+
+/// Regression for the visible 2603 grass/Guide clipping defects. Fixtures only
+/// place a stationary camera in the affected map, never advance the campaign.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_ART_PROOF_DIR"]
+fn regional_actor_occlusion_native_and_guide_review() -> Result<()> {
+    use crate::bevy_shell::{VisibleObjectSprite, minnesota_grass_priority};
+    use bevy::prelude::{Sprite, Transform, Visibility, With};
+    let out = PathBuf::from(env::var("NORTHSTAR_ART_PROOF_DIR")?);
+    fs::create_dir_all(&out)?;
+    let (root, runtime) = badge_trails::load();
+    let (green, snow) = preview_dates()?;
+    for (name, slot, period, date, hour, grass) in [
+        ("MnR01C00R00", 11usize, "day", green, 12, true),
+        ("MnR01C00R00", 11, "snow-night", snow, 22, true),
+        ("MnR10C00R00", 11, "day", green, 12, true),
+        ("MnR20C01R00", 7, "day", green, 12, true),
+        ("MnR16C01R00", 2, "day", green, 12, false),
+    ] {
+        let map = &runtime.data().maps[name];
+        let object = &map.objects[slot - 1];
+        let tile = TilePosition::new(object.x as i16, object.y as i16);
+        let id = format!("{name}:object:{slot}");
+        let slug = format!("{}-{slot}", name.to_lowercase());
+        let section = Section { map: name.into(), x: 0, y: 0,
+            width: i32::from(map.attributes.width) * 2,
+            height: i32::from(map.attributes.height) * 2 };
+        let mut layer = actors::Layer::new(section.width, section.height);
+        let (terrain, ox, oy) = frame(&root, &runtime, name, tile, date, hour,
+            Some((&section, &mut layer)))?;
+        let info = layer.publish(&out, &slug, period)?;
+        let stamp = info["sprites"].as_array().context("Guide sprites")?.iter()
+            .find(|value| value["id"] == id).context("affected actor must be visible")?;
+        let bounds: [u32;4] = serde_json::from_value(stamp["bounds"].clone())?;
+        let facing = stamp["facing"].as_str().context("facing")?;
+        let pose: [u32;4] = serde_json::from_value(stamp["frames"][facing][0].clone())?;
+        let actors = image::open(out.join(info["file"].as_str().context("actor file")?))?.to_rgba8();
+        let atlas = image::open(out.join(info["atlas"].as_str().context("pose file")?))?.to_rgba8();
+        let count = |im: &RgbaImage, b: [u32;4]| imageops::crop_imm(im,b[0],b[1],b[2],b[3]).to_image().pixels().filter(|p| p[3] != 0).count();
+        let visible = count(&actors,bounds);
+        let complete = count(&atlas,pose);
+        eprintln!("{id} {period} visible={visible}/{complete}");
+        ensure!(visible * 100 >= complete * if grass { 75 } else { 90 }, "clipped actor {id}: {visible}/{complete}");
+        let mut composite = terrain;
+        imageops::overlay(&mut composite, &actors, -i64::from(ox), -i64::from(oy));
+        let sx = (bounds[0] as i32 - ox - 32).max(0) as u32;
+        let sy = (bounds[1] as i32 - oy - 32).max(0) as u32;
+        write_png(&out.join(format!("{slug}-{period}-guide.png")),imageops::crop_imm(&composite,sx,sy,80.min(composite.width()-sx),80.min(composite.height()-sy)).to_image())?;
+        let anchor = (1..=3).flat_map(|r| [(tile.x-r,tile.y),(tile.x+r,tile.y),(tile.x,tile.y-r),(tile.x,tile.y+r)])
+            .find(|&p| interior_life::collision(&runtime,map,p)==Some("FLOOR") && !map.objects.iter().any(|o| (o.x as i16,o.y as i16)==p))
+            .context("nearby camera floor")?;
+        let mut fixture = field_fixture(&root,&runtime,name,anchor)?;
+        fixture.shell.shell.update_clock_from_datetime(date,hour,0,0)?;
+        mark_runtime_snapshot_dirty(&mut fixture.shell);
+        let mut app = menu_render_test_app(fixture.shell);
+        app.insert_resource(NativeRtcSource::fixed(RuntimeRtcSample { date,hour,minute:0,second:0 }));
+        app.update(); app.update();
+        let world = app.world_mut();
+        if grass {
+            let (image, position) = world.query::<(&VisibleObjectSprite,&Sprite,&Transform,&Visibility)>().iter(world)
+                .find(|(a,_,_,v)| a.source_id.starts_with("mn_var_") && a.object_identifier == object.object_identifier && **v != Visibility::Hidden)
+                .map(|(a,s,t,_)| { assert!(minnesota_grass_priority::regional_person(a,s)); (s.image.clone(),t.translation) })
+                .context("native affected trainer")?;
+            ensure!(world.query_filtered::<(&Sprite,&Transform),With<minnesota_grass_priority::ForegroundPiece>>().iter(world)
+                .any(|(s,t)| s.image == image && (t.translation.x-position.x).abs() <= 32.0 && (t.translation.y-position.y).abs() <=32.0), "native renderer must restore head above blades: {id}");
+        }
+        let images = world.remove_resource::<Assets<Image>>().context("native assets")?;
+        let lcd = super::pokemon_overworld_context_canvas_scaled(world,&images,4);
+        lcd.save(out.join(format!("{slug}-{period}-lcd.png")))?;
+    }
+    // Native seasonal water snapshots from the actual Rainy river basin.
+    // The thaw should have the same painted wave vocabulary as other lakes;
+    // the snow view retains the native ice-crack artwork and fishing holes.
+    for (period,date,hour) in [("day",green,12),("night",green,22),("snow-day",snow,12),("snow-night",snow,22)] {
+        let (terrain,ox,oy) = frame(&root,&runtime,"MnRainyRiverIcefields",TilePosition::new(31,23),date,hour,None)?;
+        let (sx,sy) = ((8*16-ox).max(0) as u32,(5*16-oy).max(0) as u32);
+        write_png(&out.join(format!("rainy-{period}-native.png")),imageops::crop_imm(&terrain,sx,sy,700.min(terrain.width()-sx),620.min(terrain.height()-sy)).to_image())?;
+    }
+    Ok(())
+}
