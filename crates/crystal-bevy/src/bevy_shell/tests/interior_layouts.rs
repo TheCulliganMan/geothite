@@ -300,57 +300,65 @@ fn jo_home_native_architecture_receipt() {
         }
     }
     assert_eq!(expected.len(), 38);
-    let controller = fixture(&root, &runtime, name, (7, 4));
-    let mut app = super::menu_render_test_app(controller.shell);
-    app.init_resource::<VisualWorldFrame>()
-        .add_systems(Update, publish_visual_world_frame.after(render_playfield));
-    app.update();
-    app.update();
-    let f = app.world().resource::<VisualWorldFrame>();
-    assert!(f.active);
-    let before = app
-        .world()
-        .resource::<BevyRuntimeShell>()
-        .shell
-        .snapshot()
-        .unwrap()
-        .state_checksum;
-    let mesh = crystal_voxel_view::audit_terrain_mesh_with_images(
-        f,
-        app.world().resource::<Assets<Image>>(),
-    )
-    .unwrap();
-    let mut seen = 0;
-    for (x, z) in expected {
-        let x = x as i32 * 2 - f.grid_origin.x;
-        let z = z as i32 * 2 - f.grid_origin.y;
-        if x < 0 || z < 0 || x + 1 >= f.grid_size.x as i32 || z + 1 >= f.grid_size.y as i32 {
-            continue;
+    // Exercise actual safe floor positions on both sides of the room and
+    // the original central fixture. The group contract is atomic: a cropped
+    // bed/desk/paired display may fall back, but cannot be half-claimed.
+    let mut safe = Vec::new();
+    for y in 0i16..8 {
+        for x in 0i16..14 {
+            if super::interior_life::collision(&runtime,map,(x,y)) == Some("FLOOR")
+                && !map.objects.iter().any(|a| (i32::from(a.x),i32::from(a.y))==(i32::from(x),i32::from(y)))
+                && !map.events.warps.iter().any(|w| (i32::from(w.x),i32::from(w.y))==(i32::from(x),i32::from(y)))
+            { safe.push((x,y)); }
         }
-        for (dx, dz) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            let i = (z + dz) as usize * f.grid_size.x as usize + (x + dx) as usize;
-            assert_eq!(
-                mesh.authored_cells[i],
-                Some("northstar/room-relief"),
-                "live Jo native source owner"
-            );
-            assert_eq!(mesh.footing_heights[i], 0.);
-        }
-        seen += 1;
     }
-    assert!(
-        seen >= 22,
-        "native Jo viewport must exercise the architecture, got {seen}"
-    );
-    assert_eq!(
-        before,
-        app.world()
-            .resource::<BevyRuntimeShell>()
-            .shell
-            .snapshot()
-            .unwrap()
-            .state_checksum
-    );
+    assert!(safe.contains(&(7,4)));
+    let west=*safe.iter().min_by_key(|&&(x,y)|(x,(y-4).abs())).expect("west native floor");
+    let east=*safe.iter().max_by_key(|&&(x,y)|(x,-(y-4).abs())).expect("east native floor");
+    let mut union=std::collections::BTreeSet::new();
+    let groups=[(0usize,1usize,2usize,1usize),(8,1,2,1),(8,2,2,1),(8,3,2,1),
+        (10,2,1,2),(13,2,1,2),(1,3,2,2),(12,6,2,2)];
+    for at in [west,(7,4),east] {
+        let controller = fixture(&root, &runtime, name, at);
+        let mut app = super::menu_render_test_app(controller.shell);
+        app.init_resource::<VisualWorldFrame>()
+            .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+        app.update();
+        app.update();
+        let f = app.world().resource::<VisualWorldFrame>();
+        assert!(f.active);
+        assert_eq!(f.map_id.as_ref(),name);
+        assert_eq!(f.source_map_size_core_tiles,Some(bevy::prelude::UVec2::new(14,8)));
+        let before = app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum;
+        let mesh = crystal_voxel_view::audit_terrain_mesh_with_images(f,app.world().resource::<Assets<Image>>()).unwrap();
+        let complete=|x:usize,z:usize| {
+            let gx=x as i32*2-f.grid_origin.x;
+            let gz=z as i32*2-f.grid_origin.y;
+            gx>=0 && gz>=0 && gx+1<f.grid_size.x as i32 && gz+1<f.grid_size.y as i32
+        };
+        for &(x,z) in &expected {
+            if !complete(x,z) {continue;}
+            let full_group=groups.iter().find(|&&(gx,gz,w,h)|(gx..gx+w).contains(&x) && (gz..gz+h).contains(&z))
+                .is_none_or(|&(gx,gz,w,h)| (gz..gz+h).all(|zz|(gx..gx+w).all(|xx|complete(xx,zz))));
+            let gx=x as i32*2-f.grid_origin.x;
+            let gz=z as i32*2-f.grid_origin.y;
+            for (dx,dz) in [(0,0),(1,0),(0,1),(1,1)] {
+                let i=(gz+dz) as usize*f.grid_size.x as usize+(gx+dx) as usize;
+                if full_group {
+                    assert_eq!(mesh.authored_cells[i],Some("northstar/room-relief"),
+                        "Jo exact source at {at:?} map plot {x},{z} glyph {dx},{dz}: {:?}",f.tiles[i].source);
+                    assert_eq!(mesh.footing_heights[i],0.);
+                } else {
+                    assert_ne!(mesh.authored_cells[i],Some("northstar/room-relief"),
+                        "Jo partial group must not claim half of a composition at {at:?} {x},{z}");
+                }
+            }
+            if full_group {union.insert((x,z));}
+        }
+        assert_eq!(before,app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum);
+    }
+    assert_eq!(union,expected.into_iter().collect::<std::collections::BTreeSet<_>>(), "all 38 authenticated native Jo plots must be rendered across actual fixtures");
+
 }
 
 #[test]
