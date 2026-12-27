@@ -316,7 +316,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             "THE LAKE BADGE",
             [
                 "ROUTE 6 TO BRAINERD.",
-                "FISH LOOBIT FOR FLY.",
+                "TEACH FLY TO A PARTNER.",
                 "MEET THE LAKE RANGER.",
                 "CHALLENGE SIVREN.",
             ],

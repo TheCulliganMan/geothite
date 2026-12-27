@@ -390,8 +390,8 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnRCDeliveryText",
         &[
-            "IVY: Tamarack's reading? Let me see.",
-            "Oh no! Our river fell at dawn too! Both at once? This can't be a coincidence.",
+            "IVY: You came from Winona? Let me see Tamarack's chart.",
+            "Wait. The same hour! Two rivers fell at dawn. That isn't possible this far apart.",
         ],
     );
     let program = rows(room, "MN_ROCHESTER_RECIPIENT")?;
@@ -404,8 +404,8 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthIvyReportText",
         &[
-            "I just saw a water creature collapse! We're losing water much too fast.",
-            "Take my report back to TAMARACK. Now! Follow Route 1 east to WINONA. I'll tell VAREL to wait.",
+            "A fisherman just brought in a GILLPUP. Its pool dried up while it slept. I can't leave the ward.",
+            "Take these readings back to TAMARACK now! Follow Route 1 east to WINONA. I'll tell VAREL to wait.",
         ],
     );
     put(
@@ -497,9 +497,9 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthDebrief",
         DEBRIEF,
         &[
-            "TAMARACK: Both at once? This is no drought! Someone's moving the water.",
-            "I'll send word to TORVEN in MANKATO. First show VAREL this field report and earn your badge. She can teach you to travel safely.",
-            "Then head west along Route 2 to MANKATO. Find TORVEN at his GYM.",
+            "TAMARACK: The water fell in both towns at the same hour. Rain can't explain that. Someone is moving it!",
+            "TORVEN in MANKATO maintains the prairie pumps. I'll call him. First tell VAREL what we found and earn her badge.",
+            "Then take Route 2 west to MANKATO. Find TORVEN at his GYM. Keep your own Pokemon safe, too.",
         ],
     );
     put(
@@ -572,7 +572,7 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthVarelCue",
         B1,
         &[
-            "VAREL: Well done! Tamarack sent us a message. Torven's irrigation channels are failing.",
+            "VAREL: That badge means you've learned to protect your team. Tamarack called. Torven's irrigation channels are failing now, too.",
             "Take Route 2 west to MANKATO. Find TORVEN at his GYM. Tell him Tamarack sent you.",
         ],
     );
@@ -616,8 +616,8 @@ fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthWitness",
         WITNESS,
         &[
-            "WORKER: Our pumps are gone! Uniformed people took them in the night.",
-            "TORVEN told us to get to MANKATO. Please hurry down the prairie road!",
+            "WORKER: Our pumps are gone! They had an ICE emblem and a work order. I thought the men were fixing them!",
+            "The fields are drying out. TORVEN sent me for help. Hurry west to MANKATO!",
         ],
     );
     put(
@@ -711,8 +711,8 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthMankatoWarning",
         ACTIVE,
         &[
-            "TORVEN: Team ICE have blocked the north road! They're loading pumps onto a convoy.",
-            "Come to my GYM on the west side of town. I'll talk to the guards.",
+            "TORVEN: Team ICE showed me a repair permit. Now they're taking every pump out of town! The north road is blocked.",
+            "Meet me at my GYM on the west side. I'll ask for a copy of that permit. If it's false, we'll stop the convoy.",
         ],
     );
     put(
@@ -745,8 +745,8 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthConvoyDepartureText",
         &[
-            "ICE CAPTAIN: Move out! Everyone to MINNEAPOLIS! Dispatch wants the pumps there before dark!",
-            "TORVEN: That's the crew! Follow them north along Route 3. Something's wrong at Rail Dispatch.",
+            "ICE CAPTAIN: Move out! MINNEAPOLIS, before dark! VOSS says the freight clerk mustn't make that call!",
+            "TORVEN: They ran when I asked for the permit! A freight clerk? Follow Route 3 north to MINNEAPOLIS. Find Rail Dispatch!",
         ],
     );
     movement(room, "MnN2SouthRush", &["RIGHT", "RIGHT", "RIGHT"]);
@@ -762,6 +762,12 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("moveobject", &[CREW, "11", "13"]),
             c("applymovement", &[CAP, "MnN2SouthRush"]),
             c("applymovement", &[CREW, "MnN2SouthRush"]),
+            // Torven had promised to question the permit. Show him arriving
+            // at the very tile the fleeing convoy member just vacated, so the
+            // second speaker is physically present at the normal gym exit.
+            c("moveobject", &[TORVEN, "11", "13"]),
+            c("turnobject", &[TORVEN, "UP"]),
+            c("showemote", &["EMOTE_SHOCK", TORVEN, "15"]),
             c("sjump", &["MnN2SouthConvoySpeech"]),
         ],
     );
@@ -822,6 +828,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         c("setevent", &[LEFT]),
         c("disappear", &[CAP]),
         c("disappear", &[CREW]),
+        c("disappear", &[TORVEN]),
         end(),
     ]);
     put(room, "MnN2SouthConvoySpeech", depart);
@@ -919,7 +926,7 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthTailChallengeText",
         &[
-            "ICE GRUNT: Hey! You were in MANKATO! We're only moving pumps to RAIL DISPATCH. Stay out of it!",
+            "ICE GRUNT: You again? The pumps are at RAIL DISPATCH by now. VOSS told me to keep witnesses off this road!",
         ],
     );
     text(
@@ -935,7 +942,7 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     text(
         room,
         "MnN2SouthTailAfterText",
-        &["Fine, fine! I give up. The others are at Rail Dispatch in MINNEAPOLIS!"],
+        &["Fine! The clerk saw our false orders. He tried to call the police. VOSS took him into Rail Dispatch in MINNEAPOLIS!"],
     );
     let mut fight = page("MnN2SouthTailChallengeText");
     fight.insert(0, c("appear", &[FIELD]));
@@ -1043,8 +1050,8 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthJoStreetText",
         &[
-            "JO: You're from Tamarack's team? Have you seen ELLIS? He was working the freight shift. He never came home!",
-            "Please help me! My home is south of Rail Dispatch, on the west bank. Come with me.",
+            "JO: You're the trainer from Tamarack's team? ELLIS called me before his freight shift ended. He said the orders were false. Then the line went dead!",
+            "Please help me find him! I have his shift papers at home. My house is south of Rail Dispatch, on the west bank. Come there!",
         ],
     );
     text(
@@ -1109,9 +1116,9 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         REUNION,
         &[
             "JO: ELLIS! You're safe!",
-            "ELLIS: Thanks to this trainer. The pumps went to ST. PAUL. Mina at Union Depot knows about the shipments.",
-            "JO: Thank you. I can finally sleep.",
-            "ELLIS: AVRIN needs to know. Go to the GYM, then head east to ST. PAUL.",
+            "ELLIS: JO! I'm all right. This trainer freed me. I have the real car numbers. Mina at Union Depot in ST. PAUL can trace them.",
+            "JO: I thought I'd never hear your voice again. Thank you, trainer.",
+            "ELLIS: I'll bring the papers to AVRIN. Go to his GYM, then take the east road to ST. PAUL. MINA will be waiting.",
         ],
     );
     put(
@@ -1203,8 +1210,8 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthJoPromise",
         SEARCH,
         &[
-            "JO: He should have been home hours ago. Look, his coat is still missing.",
-            "A neighbor saw Team ICE seal the freight hall. ELLIS is still inside!",
+            "JO: Here, his shift paper. ELLIS wrote the same car numbers twice. Someone changed the shipping orders after he signed them.",
+            "A neighbor saw Team ICE seal the freight hall. ELLIS never came out. He'll know which car took the pumps!",
             "Go straight north to RAIL DISPATCH. It's west of the GYM. Please bring ELLIS back safely!",
         ],
     );
@@ -1264,7 +1271,7 @@ fn dispatch(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthDispatchDeniedText",
         &[
-            "A guard shuts the door. You need to know who is missing first. JO lives in the house just south of this building.",
+            "GUARD: Staff only! ELLIS? I don't know him. Ask for the clerk's shift papers at his house just south of here. JO lives there.",
         ],
     );
     let mut redirect = page("MnN2SouthDispatchDeniedText");
@@ -1277,7 +1284,7 @@ fn dispatch(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnFlowEllisAtDeskText",
         &[
-            "ELLIS: Look at that split-ring mark. ICE sent these pumps to ST. PAUL. Mina at UNION DEPOT will know where they went.",
+            "ELLIS: That split-ring stamp! They stamped my real forms with it. I copied the car numbers. The pumps went to ST. PAUL. MINA at UNION DEPOT needs to see this!",
             "Come with me. Jo must be worried sick!",
         ],
     );
@@ -1331,7 +1338,7 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnIceHQCardOfferText",
         &[
-            "ADA: Thank goodness! ICE locked the cargo and holding areas. Take my CARD KEY. It opens the staff doors.",
+            "ADA: Ellis tried to call for help. They locked him up, then seized our keys. I hid mine. Take this CARD KEY before they come back!",
         ],
     );
     text(
