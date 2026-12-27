@@ -404,6 +404,7 @@ impl GameDataSet {
             self.adapt_friend_team(&mut team, &state.storage.party)?;
         }
         crate::gym_specialties::prepare(self, &mut team)?;
+        crate::battle_quality::prepare(self, &mut team)?;
         let mut start = trainer_battle_start_from_trainer(
             &team,
             &self.pokemon,

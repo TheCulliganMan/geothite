@@ -3556,6 +3556,27 @@ impl GameDataSet {
         {
             crate::gym_specialties::prepare(self, trainer.to_mut())?;
         }
+        // Accept one complete authored version, never a mixture of old and
+        // revised slots or a move copied out of an untrusted save.
+        let mut quality = trainer.clone().into_owned();
+        if crate::battle_quality::prepare(self, &mut quality)? {
+            let revised_party = materialize_trainer_party(
+                &quality,
+                &self.pokemon,
+                &self.learnsets,
+                &self.moves,
+                &self.growth_rates,
+            )
+            .map_err(|error| anyhow::anyhow!("compiled battle quality party: {error}"))?;
+            if validate_saved_trainer_enemy_party_identity(
+                &trainer.trainer_id,
+                enemy_party,
+                enemy_pokemon,
+                &revised_party,
+            ).is_ok() {
+                return Ok(());
+            }
+        }
         let expected_party = materialize_trainer_party(
             &trainer,
             &self.pokemon,
