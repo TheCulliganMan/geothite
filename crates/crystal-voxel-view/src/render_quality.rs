@@ -30,6 +30,10 @@ pub(super) fn register(app: &mut App) {
         sync_cave_palette_tonemapping.after(crate::sync_voxel_view),
     );
     app.add_systems(
+        Update,
+        sync_exterior_grade.after(crate::sync_voxel_atmosphere),
+    );
+    app.add_systems(
         PostUpdate,
         (
             sync_overlay_format,
@@ -102,6 +106,56 @@ fn sync_cave_palette_tonemapping(
         }
     }
     previous.retain(|entity, _| cameras.contains(*entity));
+}
+
+/// Separate the (physical, native) sun from the camera's response. The
+/// exposure adjustment is deliberate and clock-driven, never histogram based:
+/// walking past an illuminated window cannot brighten/darken the whole forest.
+fn exterior_grade(second: u32, cover: f32, snow: bool) -> ColorGrading {
+    let hour = (second % 86_400) as f32 / 3600.0;
+    let smooth = |x: f32| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let moon = 1.0 - smooth((hour - 4.0).min(20.0 - hour) / 2.0);
+    let cover = cover.clamp(0.0, 1.0);
+    let snow = if snow { 1.0 } else { 0.0 };
+    let mut grade = ColorGrading::default();
+    // A small moonlight exposure recovery retains model faces without
+    // repainting time. Sunlit snow keeps distinct blue shade and white ridges.
+    grade.global.exposure = 0.19 * moon + 0.06 * cover - 0.10 * snow * (1.0 - moon);
+    grade.shadows.gamma = 1.0 + 0.045 * moon;
+    grade.shadows.lift = 0.009 * moon;
+    grade.midtones.contrast = 1.03 + 0.025 * cover * (1.0 - moon);
+    grade.highlights.gain = 1.0 - 0.035 * snow * (1.0 - moon);
+    grade
+}
+
+fn sync_exterior_grade(
+    frame: Option<Res<crystal_render_api::VisualWorldFrame>>,
+    clock: Option<Res<crystal_render_api::VisualWorldClock>>,
+    lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
+    weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
+    settings: Option<Res<crate::VoxelViewSettings>>,
+    mut cameras: Query<&mut ColorGrading, With<crate::VoxelWorldCamera>>,
+) {
+    let grade = frame.as_deref().zip(settings.as_deref()).filter(|(f,s)| {
+        f.active && s.enabled && crate::minnesota::outdoors(&f.map_id)
+    }).map_or_else(ColorGrading::default, |(frame,_)| {
+        let second = clock.as_deref().and_then(|c| c.seconds_of_day())
+            .unwrap_or_else(|| match lighting.as_deref() {
+                Some(crystal_render_api::VisualWorldLighting::Morning) => 7 * 3600,
+                Some(crystal_render_api::VisualWorldLighting::Night | crystal_render_api::VisualWorldLighting::Dark) => 22 * 3600,
+                _ => 12 * 3600,
+            });
+        exterior_grade(second, crate::sky::cloud_cover(frame, weather.as_deref()),
+            frame.snow_ground.unwrap_or(false))
+    });
+    for mut current in &mut cameras {
+        if *current != grade {
+            *current = grade.clone();
+        }
+    }
 }
 
 fn tilt_shift_enabled(quality: Quality, first_person: bool) -> bool {
@@ -863,6 +917,23 @@ mod tests {
             )
             .is_some()
         );
+    }
+    #[test]
+    fn fixed_clock_exposure_retains_moon_detail_and_snow_highlights() {
+        let green = exterior_grade(12 * 3600, 0.0, false);
+        let snow = exterior_grade(12 * 3600, 0.0, true);
+        let night = exterior_grade(22 * 3600, 0.0, false);
+        assert_eq!(green.global.exposure, 0.0);
+        assert!(snow.global.exposure < green.global.exposure);
+        assert!(snow.highlights.gain < green.highlights.gain);
+        assert!(night.global.exposure > 0.0 && night.global.exposure < 0.25);
+        assert!(night.shadows.gamma > green.shadows.gamma);
+        assert_eq!(night.global.temperature, 0.0);
+        for second in [4, 6, 18, 20, 24] {
+            let before = exterior_grade(second * 3600 - 1, 0.0, false);
+            let after = exterior_grade(second * 3600, 0.0, false);
+            assert!((before.global.exposure - after.global.exposure).abs() < 0.0001);
+        }
     }
     #[test]
     fn high_quality_filters_route_shadows_and_bounds_resolution_by_device() {
