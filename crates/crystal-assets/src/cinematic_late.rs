@@ -536,7 +536,11 @@ impl GameDataSet {
             + 1;
         ensure!(number <= 255, "freight guard trainer capacity");
         guard_trainer.trainer_id = "MN_N2_NORTH_BELL_GUARD".into();
-        guard_trainer.name = "FREIGHT".into();
+        guard_trainer.name = "VOSS".into();
+        let partner = guard_trainer.party.get_mut(1).context("freight partner")?;
+        let mon = self.create_pokemon("TROLLURE", partner.level, partner.dvs)?;
+        partner.species = "TROLLURE".into();
+        partner.moves = mon.moves;
         self.trainers.insert(guard_trainer)?;
         self.story_event_script_constants
             .global
@@ -626,7 +630,7 @@ impl GameDataSet {
             text(
                 room,
                 "MnN2LateFreightText",
-                &["ICE GUARD: That's classified cargo. Get off this ship!"],
+                &["VOSS: That crate is private. No inspections. Get off this ship!"],
             );
             text(
                 room,
