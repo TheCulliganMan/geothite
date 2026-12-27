@@ -2,6 +2,7 @@
 //! true alpha-blended glazing. These are scenery meshes, never world actors
 //! or encounter entries. The exact two hatchery equipment lots contain them.
 use super::*;
+use crate::mesh::SurfaceMeshData;
 use crate::scenery_surfaces::{ScenerySurface, SceneryTexture};
 
 fn mix(a: Paint, b: Paint, t: f32) -> Paint {
