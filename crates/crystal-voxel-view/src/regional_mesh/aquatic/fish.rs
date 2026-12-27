@@ -330,8 +330,16 @@ fn sturgeon(m: &mut Model, adult: bool) {
     super::super::starter_sculpts::append(m, name);
     mouth(m, LIGHT, [28, 68], 16, 23, 2);
     gills(m, [LIGHT, DARK], [22, 38, 28], if adult { 17 } else { 14 });
-    m.pair(HEAD, DARK, [16, 48, 45], [7, 8, 8]);
-    eyes(m, [48, 51], 16, 7);
+    if adult {
+        // Articulated blade fins start inside the armored shoulder.
+        for (side, joint) in FINS { m.hinge(joint, [side * 14, 38, 22]); }
+        // Preserve the native live response without bulbous projecting eyes.
+        m.pair(HEAD, DARK, [16, 48, 45], [6, 5, 7]);
+        eyes(m, [48, 51], 16, 6);
+    } else {
+        m.pair(HEAD, DARK, [16, 48, 45], [7, 8, 8]);
+        eyes(m, [48, 51], 16, 7);
+    }
 }
 
 fn paddlefish(m: &mut Model, adult: bool) {

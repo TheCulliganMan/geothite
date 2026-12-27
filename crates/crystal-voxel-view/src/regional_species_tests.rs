@@ -505,6 +505,20 @@ fn apple_native_rigs_keep_veined_leaf_hinges_and_fermentation_cheek_motion() {
     }
 }
 #[test]
+fn barbelisk_native_angular_armor_fins_and_heterocercal_tail_stay_attached() {
+    let rig=fixture("barbelisk");
+    check_skin(&rig);
+    for joint in [LEFT_FOOT,RIGHT_FOOT,RIGHT,RIGHT_TIP] {
+        assert!(rig.joint_indices.iter().zip(&rig.joint_weights).any(|(ids,w)|ids.iter().zip(w).any(|(&j,&v)|usize::from(j)==joint && v>0.5)));
+    }
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {for frame in 0..=12 {
+        rig.sample_into(clip,rig.clip(clip).duration*frame as f32/12.,Playback::Clamp,&mut pose).expect("native articulated sturgeon");
+        check_attachments(&rig,&pose,frame);
+    }}
+}
+
+#[test]
 fn verdigrim_native_wolf_ore_anatomy_keeps_four_feet_mandible_and_tail_attached() {
     let rig=fixture("verdigrim");
     assert_eq!(rig.species.name(),"verdigrim");

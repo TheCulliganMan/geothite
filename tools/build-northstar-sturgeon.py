@@ -50,6 +50,9 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 from mathutils import Vector
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
+def arc(v,p):return math.copysign(abs(v)**p,v)
+def tapered(t):return min(1,t*7)*(1-t)**.92
+def band(t):return (.5+.5*math.cos(2*PI*t))**9
 def curve(species,name,joint,rows,sides,center,width,depth,colour):
  frames=[];prev=None
  for j in range(rows+1):
@@ -73,6 +76,14 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
  def body(t,a):
   u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   shoulder=.76+.28*math.exp(-((t-.68)/.24)**2)
+  if adult:
+   x=r*26*shoulder*arc(u,.76)*(.82+.18*abs(f))
+   y=37+4*t+r*18*shoulder*arc(f,.73)
+   z=-length*.64+(length*.64+44)*t
+   flank=clamp((abs(u)-.38)*4)*band(t*5+.25*abs(f))
+   dorsal=clamp((f-.24)*2.5)
+   edge=clamp((abs(u)-.45)*3)*band(t*5+.32*f+.10)
+   return(x,y,z),pigment(.38*edge,.96*(1-max(.85*dorsal,.72*flank)),.96*max(.85*dorsal,.72*flank))
   x=r*(25 if adult else 25)*shoulder*u
   y=37+4*t+r*(18 if adult else 20)*shoulder*f
   z=-length*.64+(length*.64+44)*t
@@ -85,6 +96,13 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
  # into the extended pointed snout; no square head block.
  def head(t,a):
   u=math.cos(a);f=math.sin(a);r=wave(t)**.54
+  if adult:
+   x=r*30*(1-.52*t)*arc(u,.70)
+   y=39+4*t+r*(17-9*t)*arc(f,.64)
+   z=15+62*t
+   dark=clamp((f-.48)*2.2)*clamp((.82-t)*4)
+   brow=clamp((abs(u)-.60)*4)*band(t*2.1+.1)*clamp(f+.4)
+   return(x,y,z),pigment(.70*brow,.97*(1-max(.84*dark,.55*brow)),.95*.84*dark)
   width=(29 if adult else 27)*(1-.52*t)
   x=r*width*u
   y=39+4*t+r*(16-8*t)*f
@@ -99,7 +117,7 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
  for i in (-3,-1,1,3):
   def sensor(t,i=i):
    return(i*(5+.55*t),35-(28 if adult else 18)*t,56+12*t-4*wave(t))
-  curve(species,'pendant sensory barbel','head',24,22,sensor,lambda t:4.3-2*t,lambda t:4.0-1.8*t,lambda t,u,f:pigment(.50*clamp((f+.12)*2),.90*(1-.50*clamp((f+.12)*2)),0))
+  curve(species,'pendant sensory barbel','head',24,22,sensor,lambda t:(2.55-1.35*t if adult else 4.3-2*t),lambda t:(2.65-1.3*t if adult else 4.0-1.8*t),lambda t,u,f:pigment(.50*clamp((f+.12)*2),.90*(1-.50*clamp((f+.12)*2)),0))
  # Distinct tapering dorsal scutes and lateral scute row, each is one
  # closed angular mineral plate with actual curved triangular profile.
  count=5 if adult else 3
@@ -107,6 +125,14 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
   z0=25-i*(12 if adult else 15);scl=1-.12*i
   def keel(t,a,i=i):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.60
+   if adult:
+    # Sharp swept dorsal armor, beveled root embedded in hull.
+    r=tapered(t)
+    x=r*7*scl*arc(u,.6)
+    y=46+31*scl*t+r*2.5*f
+    z=z0-17*t+r*12*scl*arc(f,.64)
+    edge=clamp((f-.27)*3)*clamp((.91-t)*6)
+    return(x,y,z),pigment(.73*edge,.30*edge,.96*(1-edge))
    x=r*(10*scl)*u
    y=47+(30 if adult else 22)*scl*t
    z=z0-12*t+r*(9*scl)*f
@@ -116,6 +142,14 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
   for side in (-1,1):
    def lateral_plate(t,a,i=i):
     u=math.cos(a);f=math.sin(a);r=wave(t)**.61
+    if adult:
+     # Shallow raised chevrons seated into tapered hull, not isolated beads.
+     r=tapered(t)
+     x=side*(13+10*scl*t+r*5.5*arc(f,.57))
+     y=31+17*scl*t+r*3.4*arc(u,.63)
+     z=z0+6-8*t+r*10*scl*arc(u,.62)
+     glint=clamp((f-.30)*3)*clamp((.88-t)*5)
+     return(x,y,z),pigment(.68*glint,.34*glint,.97*(1-glint))
     x=side*(18+(6*scl)*wave(t))+r*(5*scl)*f
     y=36+12*scl*(2*t-1)+r*3*u
     z=z0+1+r*(11*scl)*u
@@ -131,10 +165,23 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
    ray=(.5+.5*math.cos(7*PI*f+.5*t))**7
    line=clamp((.30+t-abs(f))*2.2)*ray
    return pigment(.60*line,.30*line,.96*(1-line))
-  curve(species,'broad ray-bearing pectoral fin',foot,30,30,pectoral_path,
+  if adult:
+   def blade(t,a):
+    u,f=math.cos(a),math.sin(a);r=tapered(t)
+    x=side*(14+46*t);chord=u*19*r
+    z=22-31*t+chord
+    y=38-24*t+f*r*(2.5+.9*band(3*u+.18*t))-.22*chord
+    line=band(u*3+.18*t)*clamp(r*2.6)*.60
+    edge=clamp((abs(u)-.70)*3)*clamp(r*3)
+    return(x,y,z),pigment(.40*line,.93*max(line,edge),.97*(1-max(line,edge)))
+   mesh_part(species,'broad ray-bearing pectoral fin',foot,30,30,blade,0)
+  else:curve(species,'broad ray-bearing pectoral fin',foot,30,30,pectoral_path,
    lambda t:5+1.3*wave(t),lambda t:(18 if adult else 15)*(.78+.58*t),pectoral_colour)
   def pelvic(t,a):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.58
+   if adult:
+    r=tapered(t)
+    return(side*(9+26*t),33-14*t+r*2*f,-12-24*t+r*12*u),pigment(.33*clamp(u),.52*clamp(u),.95*(1-.7*clamp(u)))
    return(side*(9+25*t)+r*5*f,33-12*t+r*4*f,-12-17*t+r*11*u),pigment(.13*clamp(f),.22*clamp(f),.96)
   mesh_part(species,'paired pelvic fin','body',24,24,pelvic,0)
  # Curved narrowing muscular caudal stock ends at actual native tail
@@ -143,7 +190,15 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
  def tail_colour(t,u,f):
   pale=clamp((-f-.10)*2.2)
   return pigment(.09*pale,.93*pale,.96*(1-pale))
- curve(species,'narrowing muscular tail stock','right',36,32,tail,lambda t:17-9*t,lambda t:16-7*t,tail_colour)
+ if adult:
+  def peduncle(t,a):
+   u,f=math.cos(a),math.sin(a)
+   r=min(1,t*6)*(1-t)**.65
+   x,y,z=tail(t)
+   stripe=band(t*4+.18*abs(f))*clamp(abs(u)*1.8)
+   return(x+r*(15-6*t)*arc(u,.74),y+r*(13-5*t)*arc(f,.72),z),pigment(.26*stripe,.65*stripe,.96*(1-stripe*.55))
+  mesh_part(species,'narrowing muscular tail stock','right',36,32,peduncle,0)
+ else:curve(species,'narrowing muscular tail stock','right',36,32,tail,lambda t:17-9*t,lambda t:16-7*t,tail_colour)
  for upper in (True,False):
   # The native sturgeon tail is unmistakably asymmetric. Transport
   # the fluke thickness along the true bent path rather than letting a
@@ -154,7 +209,19 @@ for species,adult in [('scutlet',False),('barbelisk',True)]:
    ray=(.5+.5*math.cos(7*PI*f+1.6*t))**8
    edge=clamp((abs(f)-.58)*3)+.2*ray
    return pigment(.65*clamp(edge)*clamp(u),.43*clamp(edge),.96*(1-clamp(edge)))
-  curve(species,'long upper heterocercal tail lobe' if upper else 'short lower heterocercal tail lobe',
+  if adult:
+   def blade(t,a,upper=upper):
+    u,f=math.cos(a),math.sin(a);r=tapered(t)
+    x=26+8*t+r*2.4*f
+    dy,dz=(40,-29) if upper else (-21,-35)
+    norm=math.hypot(dy,dz);chord=r*(15 if upper else 13)*u
+    y=44+dy*t+(-dz/norm)*chord
+    z=-length-13+dz*t+(dy/norm)*chord-7*wave(t)
+    line=band(u*2.8+.2*t)*clamp(r*3)*.72
+    edge=clamp((abs(u)-.65)*3)*clamp(r*3)
+    return(x,y,z),pigment(.55*line,.91*max(line,edge),.97*(1-max(line,edge)))
+   mesh_part(species,'long upper heterocercal tail lobe' if upper else 'short lower heterocercal tail lobe','tip_right',30,32,blade,0)
+  else:curve(species,'long upper heterocercal tail lobe' if upper else 'short lower heterocercal tail lobe',
    'tip_right',30,32,fluke,lambda t:3.7-1.0*t,lambda t:((13 if upper else 10)*(.77+.48*t)),fluke_color)
 scene['source']='Original Minnesota F084 Scutlet and Barbelisk anatomically sculpted native sturgeon, approved normal/shiny pigments'
 (out/'sturgeon-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')

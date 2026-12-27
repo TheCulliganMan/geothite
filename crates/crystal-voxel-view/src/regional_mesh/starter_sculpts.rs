@@ -809,6 +809,32 @@ mod tests {
     }
 
     #[test]
+    fn barbelisk_armor_is_swept_and_fins_are_true_thin_blades() {
+        let parts:Vec<_>=STURGEON.parts.iter().filter(|p|p.species=="barbelisk").collect();
+        assert_eq!(parts.len(),28);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),15850);
+        let extent=|p:&Part,axis:usize|p.positions.iter().map(|v|v[axis]).fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),x|(lo.min(x),hi.max(x)));
+        let surfaces=|name:&str|parts.iter().copied().filter(|p|p.name==name).collect::<Vec<_>>();
+        for p in surfaces("dorsal scute") {
+            let root=p.positions[0];let crown=p.positions.iter().max_by(|a,b|a[1].total_cmp(&b[1])).unwrap();
+            assert!(crown[2]<root[2]-12. && crown[1]>root[1]+15.);
+        }
+        for p in surfaces("broad ray-bearing pectoral fin") {
+            let (lo,hi)=extent(p,0);assert!(hi-lo>44.);
+            let x=if p.joint=="foot_left"{-33.}else{33.};
+            let cross=p.positions.iter().filter(|v|(v[0]-x).abs()<1.).collect::<Vec<_>>();
+            assert!(cross.len()>20);
+            let residual:Vec<_>=cross.iter().map(|v|v[1]+0.22*v[2]).collect();
+            let range=residual.iter().copied().fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),n|(lo.min(n),hi.max(n)));
+            assert!(range.1-range.0<6.,"blade must stay thin across its actual cambered section");
+        }
+        let upper=surfaces("long upper heterocercal tail lobe")[0];let lower=surfaces("short lower heterocercal tail lobe")[0];
+        assert!(extent(upper,1).1>82. && extent(lower,1).0<25.);
+        assert!(extent(upper,0).1-extent(upper,0).0<12. && extent(lower,0).1-extent(lower,0).0<12.);
+        for p in surfaces("pendant sensory barbel") {let (lo,hi)=extent(p,0);assert!(hi-lo<5.);}
+    }
+
+    #[test]
     fn native_pine_evolutions_keep_exact_resin_organs_and_anatomical_owners() {
         for (name, scales, lamps, buds) in [("pinit", 4, 0, 1), ("pitchwick", 0, 2, 0), ("pyropine", 3, 3, 0)] {
             let selected = PINES.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
