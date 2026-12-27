@@ -1519,7 +1519,8 @@ impl GameDataSet {
                 for (suffix, lines) in labels {
                     let label = format!("{id}{suffix}");
                     ensure!(
-                        room.scripts.contains_key(&label),
+                        room.scripts.contains_key(&label)
+                            || room.script_text_bodies.contains_key(&label),
                         "missing course plaque {label}"
                     );
                     text(room, &label, lines);
@@ -1621,8 +1622,8 @@ impl GameDataSet {
                 "MnBasinLakeSafeText",
                 &[
                     "Lake feed clear.",
-                    "Read the LAKE panel for the service lift to B1.",
-                    "Or take the south stairs. RUSK is at the east motor hall.",
+                    "South stairs lead back to B1.",
+                    "RUSK is at the east motor hall.",
                 ],
             );
             Ok(())
