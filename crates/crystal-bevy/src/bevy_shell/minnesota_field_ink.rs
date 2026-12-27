@@ -33,6 +33,7 @@ mod wildlife;
 mod winter;
 mod winter_streets;
 mod world_art_south;
+mod dynamic_ice;
 
 use std::borrow::Cow;
 
@@ -587,8 +588,7 @@ pub(super) fn seasonal_water_paint<'a>(
     };
     let p = TilePosition::new((position[0].div_euclid(2)) as i16,(position[1].div_euclid(2)) as i16);
     let night = source.art_key.time_of_day == "nite" || source.art_key.time_of_day == "night";
-    let ice = if night { [[104,122,176],[88,108,155],[65,88,133],[49,78,121]] }
-        else { [[228,245,251],[194,222,240],[146,191,219],[67,143,188]] };
+    let ice = dynamic_ice::palette(night);
     let water = if night { [[90,149,183],[63,119,165],[42,88,143],[29,67,114]] }
         else { [[148,216,244],[95,184,225],[49,145,208],[34,113,178]] };
     // The park pool edge uses actual WALL quadrants with some water art.
@@ -630,6 +630,9 @@ pub(super) fn seasonal_water_paint<'a>(
             if night { [[104,122,176],[65,88,133],[55,95,153],[26,55,98]] }
                 else { [[228,245,251],[146,191,219],[95,184,225],[34,113,178]] }
         } else { ice };
+        // World-space phase is shared by the connected numbered route
+        // sections. Keep collision-local coordinates for the exact hole.
+        let chart = world_art_south::chart_origin(name);
         for y in 0..8 {
             for x in 0..8 {
                 let gx=position[0]*8+x as i32;
@@ -642,8 +645,7 @@ pub(super) fn seasonal_water_paint<'a>(
                     if radius<115 { if pattern<4 {2} else {3} }
                     else if radius<190 {1} else {0}
                 } else {
-                    if (gx+gy*2).rem_euclid(53)==0 && gy.rem_euclid(16)<7 {2}
-                    else if pattern<2 {1} else {0}
+                    dynamic_ice::ink(gx + chart[0]*8, gy + chart[1]*8)
                 };
             }
         }
