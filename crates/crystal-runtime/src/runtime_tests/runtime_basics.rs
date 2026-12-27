@@ -9646,3 +9646,45 @@ fn runtime_mount_write_failure_cleans_partial_files_and_allows_retry() {
     drop(parent);
     let _ = std::fs::remove_dir_all(source_path);
 }
+
+#[test]
+#[cfg(not(target_arch = "wasm32"))]
+#[ignore = "requires the actual Northstar pack in CRYSTAL_RENDER_TEST_PACK"]
+fn effective_pike_normal_palette_reaches_the_native_presentation_mount() {
+    let path = std::env::var_os("CRYSTAL_RENDER_TEST_PACK")
+        .expect("actual Northstar verified pack");
+    let loaded = crystal_assets::read_loaded_verified_compiled_game_pack(&path)
+        .expect("verify actual pack");
+    let cases = [
+        ("pikeling", [32767_u16, 8112, 9634, 0]),
+        ("pikeman", [32767_u16, 3839, 15713, 0]),
+        ("musketunge", [32767_u16, 32457, 20713, 0]),
+    ];
+    let original: BTreeMap<_, _> = cases
+        .iter()
+        .flat_map(|(name, _)| {
+            ["front.2bpp", "back.2bpp", "shiny.pal", "overworld.gbcpal"]
+                .map(|file| format!("gfx/pokemon/{name}/{file}"))
+        })
+        .map(|key| {
+            let bytes = loaded.pack().runtime_files()[&key].clone();
+            (key, bytes)
+        })
+        .collect();
+    let root = AssetRoot::new(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded).unwrap();
+    let mount = runtime.mount_presentation_assets().unwrap();
+    for (name, words) in cases {
+        let key = format!("gfx/pokemon/{name}/normal.gbcpal");
+        let expected: Vec<_> = words.into_iter().flat_map(u16::to_le_bytes).collect();
+        assert_eq!(runtime.runtime_file(&key), Some(expected.as_slice()));
+        assert_eq!(read_runtime_asset(mount.runtime_assets().join(&key)).unwrap(), expected);
+        for side in ["front", "back"] {
+            let file = format!("gfx/pokemon/{name}/{side}.png");
+            assert_eq!(read_runtime_asset(mount.runtime_assets().join(&file)).unwrap(), runtime.runtime_file(&file).unwrap());
+        }
+    }
+    for (key, bytes) in original {
+        assert_eq!(runtime.runtime_file(&key), Some(bytes.as_slice()), "{key}");
+    }
+}

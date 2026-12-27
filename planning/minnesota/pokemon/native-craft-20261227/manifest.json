@@ -416,8 +416,8 @@
       "changed_pixels": 648,
       "normal_rgb555": [
         32767,
-        16180,
-        9607,
+        8112,
+        9634,
         0
       ],
       "shiny_rgb555": [
@@ -429,14 +429,20 @@
       "files": [
         {
           "name": "mn-263-front.png",
-          "sha256": "02a33d72023cfef5ac01c87a83a7d58eaad4e67d455bc9e3e96c534a9a2fee86"
+          "sha256": "223c3fa20b2b5709d9b344b32baac1ae7e9872b8af2ada9b53dddd4c09f72fab"
         },
         {
           "name": "mn-263-front-shiny.png",
           "sha256": "a6f473ceb44dd21d5ad7d87d46d2ef083d58a3c024bac1973dd352af90b4eda9"
         }
       ],
-      "visible_pixels": 637
+      "visible_pixels": 637,
+      "installed_source_normal_rgb555": [
+        32767,
+        16180,
+        9607,
+        0
+      ]
     },
     {
       "species": "pikeling",
@@ -450,8 +456,8 @@
       "changed_pixels": 1180,
       "normal_rgb555": [
         32767,
-        16180,
-        9607,
+        8112,
+        9634,
         0
       ],
       "shiny_rgb555": [
@@ -463,14 +469,20 @@
       "files": [
         {
           "name": "mn-263-back.png",
-          "sha256": "34e10418686fcdcd75a67df673609153e2cfe7db66453ec9087ce9a9f40fc265"
+          "sha256": "7974e23f2efbc4222af4f60880ed6281b4cfa2b2d522e36a3f01ccc25da8da5f"
         },
         {
           "name": "mn-263-back-shiny.png",
           "sha256": "b73a3be50bf055a12bc8d818a790fe719c3a93cfcb0070060638b24dd114f7ad"
         }
       ],
-      "visible_pixels": 839
+      "visible_pixels": 839,
+      "installed_source_normal_rgb555": [
+        32767,
+        16180,
+        9607,
+        0
+      ]
     },
     {
       "species": "pikeman",
@@ -484,8 +496,8 @@
       "changed_pixels": 1008,
       "normal_rgb555": [
         32767,
-        12983,
-        12645,
+        3839,
+        15713,
         0
       ],
       "shiny_rgb555": [
@@ -497,14 +509,20 @@
       "files": [
         {
           "name": "mn-264-front.png",
-          "sha256": "a41d73578df5a983483270b492e811875a6370ad2387bc80cbce853481c9535c"
+          "sha256": "f474fdd35cbd17ce20dcedcdf81dcf4e22127bb0dcaf0a123c6e1ccc756de262"
         },
         {
           "name": "mn-264-front-shiny.png",
           "sha256": "3afa73e2d86d8d6664a3a6f569a7e058d1b4d9014a4c23293091c238c23d2c4b"
         }
       ],
-      "visible_pixels": 1099
+      "visible_pixels": 1099,
+      "installed_source_normal_rgb555": [
+        32767,
+        12983,
+        12645,
+        0
+      ]
     },
     {
       "species": "pikeman",
@@ -518,8 +536,8 @@
       "changed_pixels": 916,
       "normal_rgb555": [
         32767,
-        12983,
-        12645,
+        3839,
+        15713,
         0
       ],
       "shiny_rgb555": [
@@ -531,14 +549,20 @@
       "files": [
         {
           "name": "mn-264-back.png",
-          "sha256": "56151330881c21090fa3a99c1a0b383deae661608523fa95200831ae97ed6d95"
+          "sha256": "171bba9670cab3c7671acad1abdc8ef59a009fab4d2dcdb45240f33865c208c4"
         },
         {
           "name": "mn-264-back-shiny.png",
           "sha256": "9f68a6df6a02b5da034a330a1db982f85f3fe363798b3fb68396ddba4090f38c"
         }
       ],
-      "visible_pixels": 1124
+      "visible_pixels": 1124,
+      "installed_source_normal_rgb555": [
+        32767,
+        12983,
+        12645,
+        0
+      ]
     },
     {
       "species": "musketunge",
@@ -552,8 +576,8 @@
       "changed_pixels": 1517,
       "normal_rgb555": [
         32767,
-        26356,
-        8521,
+        32457,
+        20713,
         0
       ],
       "shiny_rgb555": [
@@ -565,14 +589,20 @@
       "files": [
         {
           "name": "mn-265-front.png",
-          "sha256": "3d68e73cb9c57d3bd52448055c9ea1b3befcb17386c18cda601115dcbd81b3da"
+          "sha256": "b63af89f6c19a848d71fcc4698fef4f9a82baaa590514a52bf4885745791865a"
         },
         {
           "name": "mn-265-front-shiny.png",
           "sha256": "361439d15d13fbd0701297ae95363f4249df69d03d9354e4e78c6abbd933f4d0"
         }
       ],
-      "visible_pixels": 1505
+      "visible_pixels": 1505,
+      "installed_source_normal_rgb555": [
+        32767,
+        26356,
+        8521,
+        0
+      ]
     },
     {
       "species": "musketunge",
@@ -586,8 +616,8 @@
       "changed_pixels": 1190,
       "normal_rgb555": [
         32767,
-        26356,
-        8521,
+        32457,
+        20713,
         0
       ],
       "shiny_rgb555": [
@@ -599,14 +629,20 @@
       "files": [
         {
           "name": "mn-265-back.png",
-          "sha256": "09733f9b298beb33da7780d256bfddbc6d33ad8ad97a90fbc14e70f13813f596"
+          "sha256": "79d61cd710dea3efdad655e649078547ed491b33ce941fe1476dfb747fa18a09"
         },
         {
           "name": "mn-265-back-shiny.png",
           "sha256": "c0014fb733da95f1c1f919170c9e06de4cdccc51634506fcf16d0dc6841ad78e"
         }
       ],
-      "visible_pixels": 1485
+      "visible_pixels": 1485,
+      "installed_source_normal_rgb555": [
+        32767,
+        26356,
+        8521,
+        0
+      ]
     }
   ]
 }
