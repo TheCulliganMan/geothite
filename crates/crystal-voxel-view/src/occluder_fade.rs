@@ -107,6 +107,12 @@ pub(crate) fn prepared_reveal_policies(groups: &[PreparedGroup]) -> Vec<(bool, b
     policies
 }
 
+/// Test the very same indexed source intersections used by live visibility.
+#[cfg(test)]
+pub(crate) fn prepared_source_blocks(group: &PreparedGroup, start: Vec3, end: Vec3) -> bool {
+    group.surface.blocks(start, end)
+}
+
 /// Layered palette foliage shares one visibility sample across all needles.
 /// Keep ordinary walls and their existing translucent reveal unchanged.
 pub(super) fn use_coverage_fade(groups: &mut [PreparedGroup]) {

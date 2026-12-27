@@ -308,17 +308,25 @@ fn sculpted_tower() -> &'static crate::interior_models::Model {
         .expect("original Blender Duluth lift tower")
     })
 }
-pub(super) fn sculpted_span(h: &mut Structure, from: f32, to: f32, z: f32) {
+fn sculpted_span_model() -> &'static crate::interior_models::Model {
     static SPAN: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
-    let model = SPAN.get_or_init(|| {
+    SPAN.get_or_init(|| {
         crate::interior_models::Model::parse(crate::model_storage::include_model!(
             "models/northstar_landmarks/duluth_lift_span.mesh.json"
         ))
         .expect("original Blender Duluth lift span")
-    });
+    })
+}
+pub(super) fn sculpted_span(
+    h: &mut Structure,
+    from: f32,
+    to: f32,
+    z: f32,
+) -> Vec<std::ops::Range<usize>> {
     let (u, v) = (h.grid.tile_width, h.grid.tile_height);
-    model.append_fitted(
-        h.surface,
+    let mut fitted = crate::mesh::SurfaceMeshData::default();
+    sculpted_span_model().append_fitted(
+        &mut fitted,
         [
             h.west + from * u,
             h.west + to * u,
@@ -328,6 +336,134 @@ pub(super) fn sculpted_span(h: &mut Structure, from: f32, to: f32, z: f32) {
         4.6 * v,
         2.3 * v,
     );
+    append_span_panels(h.surface, fitted)
+}
+
+/// Keep the original complete steel members (including bevels, flanges and
+/// rivets), but give each Pratt truss bay its own reveal range. The original
+/// Blender export groups triangles by material, not object. Weld *identity*
+/// at coincident positions only to recover connected members; do not modify
+/// a single vertex, normal, index winding, or triangle in the rendered model.
+/// The two continuous chord assemblies remain separate physical members.
+fn append_span_panels(
+    target: &mut crate::mesh::SurfaceMeshData,
+    fitted: crate::mesh::SurfaceMeshData,
+) -> Vec<std::ops::Range<usize>> {
+    use std::collections::HashMap;
+    const BAYS: usize = 6;
+    const GROUPS: usize = BAYS + 2;
+    let n = fitted.positions.len();
+    let mut parent: Vec<_> = (0..n).collect();
+    fn root(parent: &mut [usize], mut i: usize) -> usize {
+        while parent[i] != i {
+            let p = parent[i];
+            parent[i] = parent[p];
+            i = parent[i];
+        }
+        i
+    }
+    fn unite(parent: &mut [usize], a: usize, b: usize) {
+        let a = root(parent, a);
+        let b = root(parent, b);
+        parent[a] = b;
+    }
+    let mut positions = HashMap::with_capacity(n);
+    for (i, &p) in fitted.positions.iter().enumerate() {
+        let key = p.map(|v| if v == 0. { 0 } else { v.to_bits() });
+        let other = *positions.entry(key).or_insert(i);
+        unite(&mut parent, i, other);
+    }
+    for ids in fitted.indices.chunks_exact(3) {
+        let i = ids[0] as usize;
+        unite(&mut parent, i, ids[1] as usize);
+        unite(&mut parent, i, ids[2] as usize);
+    }
+    let mut extents = vec![
+        [f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::NEG_INFINITY]; n
+    ];
+    let (mut west, mut east, mut floor, mut ceiling) = (
+        f32::INFINITY, f32::NEG_INFINITY, f32::INFINITY, f32::NEG_INFINITY,
+    );
+    for (i, &[x, y, _]) in fitted.positions.iter().enumerate() {
+        let e = &mut extents[root(&mut parent, i)];
+        e[0] = e[0].min(x);
+        e[1] = e[1].max(x);
+        e[2] = e[2].min(y);
+        e[3] = e[3].max(y);
+        west = west.min(x);
+        east = east.max(x);
+        floor = floor.min(y);
+        ceiling = ceiling.max(y);
+    }
+    let spacing = (east - west) / BAYS as f32;
+    let group_of: Vec<_> = (0..n)
+        .map(|i| {
+            let [lo, hi, bottom, top] = extents[root(&mut parent, i)];
+            if hi - lo > spacing * 1.5 {
+                BAYS + usize::from(bottom + top >= floor + ceiling)
+            } else {
+                ((((lo + hi) * 0.5 - west) / spacing).floor() as usize).min(BAYS - 1)
+            }
+        })
+        .collect();
+    let mut vertices: [Vec<usize>; GROUPS] = std::array::from_fn(|_| Vec::new());
+    for (i, &group) in group_of.iter().enumerate() {
+        vertices[group].push(i);
+    }
+    let mut remap = vec![0; n];
+    let mut ranges = Vec::new();
+    for members in vertices {
+        let start = target.positions.len();
+        for i in members {
+            remap[i] = target.positions.len() as u32;
+            target.positions.push(fitted.positions[i]);
+            target.normals.push(fitted.normals[i]);
+            target.uvs.push(fitted.uvs[i]);
+            target.colors.push(fitted.colors[i]);
+        }
+        if start < target.positions.len() {
+            ranges.push(start..target.positions.len());
+        }
+    }
+    target.indices.extend(fitted.indices.into_iter().map(|i| remap[i as usize]));
+    ranges
+}
+
+#[cfg(test)]
+#[test]
+fn original_blender_span_has_six_panel_bays_two_chords_and_identical_triangles() {
+    use crate::mesh::SurfaceMeshData;
+    let mut original = SurfaceMeshData::default();
+    sculpted_span_model().append_fitted(&mut original, [10., 118., 59., 62.], 36.8, 18.4);
+    let mut segmented = SurfaceMeshData::default();
+    let ranges = append_span_panels(&mut segmented, original.clone());
+    assert_eq!(ranges.len(), 8);
+    assert_eq!(segmented.positions.len(), original.positions.len());
+    assert_eq!(segmented.indices.len(), original.indices.len());
+    for (&before, &after) in original.indices.iter().zip(&segmented.indices) {
+        let (a, b) = (before as usize, after as usize);
+        assert_eq!(original.positions[a], segmented.positions[b]);
+        assert_eq!(original.normals[a], segmented.normals[b]);
+        assert_eq!(original.uvs[a], segmented.uvs[b]);
+        assert_eq!(original.colors[a], segmented.colors[b]);
+    }
+    for ids in segmented.indices.chunks_exact(3) {
+        assert_eq!(ranges.iter().filter(|r| {
+            ids.iter().all(|&i| r.contains(&(i as usize)))
+        }).count(), 1);
+    }
+    for (group, range) in ranges.iter().enumerate() {
+        let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
+        for &p in &segmented.positions[range.clone()] {
+            lo = lo.min(p[0]);
+            hi = hi.max(p[0]);
+        }
+        if group < 6 {
+            assert!(hi - lo < 25.);
+        } else {
+            assert!(hi - lo > 100.);
+        }
+    }
 }
 pub(super) fn lattice_tower(h: &mut Structure, x: f32, z: f32, snow: bool) {
     let (u, v) = (h.grid.tile_width, h.grid.tile_height);

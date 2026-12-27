@@ -1285,14 +1285,16 @@ pub(in crate::mesh) fn append_landmarks(
                             ZINC,
                         );
                     }
-                    let truss_start = h.surface.positions.len();
                     for x in [0.35, w - 1.8] {
+                        let tower_start = h.surface.positions.len();
                         details::lattice_tower(&mut h, x, dep, snow);
+                        bridge_parts.push(tower_start..h.surface.positions.len());
                     }
-                    details::sculpted_span(&mut h, 1.25, w - 1.25, dep);
+                    bridge_parts.extend(details::sculpted_span(&mut h, 1.25, w - 1.25, dep));
                     // Slim deck suspension rods connect the travelling
                     // span to the fixed native rail; do not mask the road.
                     for i in 0..6 {
+                        let rod_start = h.surface.positions.len();
                         let x = 1.45 + i as f32 * (w - 2.9) / 6.;
                         h.block(
                             [x - 0.055, x + 0.055],
@@ -1300,12 +1302,12 @@ pub(in crate::mesh) fn append_landmarks(
                             [dep + 0.08, dep + 0.19],
                             IRON,
                         );
+                        bridge_parts.push(rod_start..h.surface.positions.len());
                     }
-                    bridge_parts.push(truss_start..h.surface.positions.len());
                 }
                 // Twin crossbars well above the native walking surface.
-                let cross_start = h.surface.positions.len();
                 for x in [0.55, w - 1.45] {
+                    let cross_start = h.surface.positions.len();
                     // Open cross-tie at the top of the towers, not a wide
                     // opaque blue slab over the road. The braces occupy
                     // only high clearance; native road remains untouched.
@@ -1340,8 +1342,10 @@ pub(in crate::mesh) fn append_landmarks(
                         [0.06, 0.27],
                         GOLD,
                     );
+                    bridge_parts.push(cross_start..h.surface.positions.len());
                 }
                 // Suspended operator cabin's base is above actor head height.
+                let cabin_start = h.surface.positions.len();
                 h.block(
                     [w / 2. - 1.15, w / 2. + 1.15],
                     [5.0, 6.65],
@@ -1355,7 +1359,7 @@ pub(in crate::mesh) fn append_landmarks(
                     [d - 1.97, d - 0.12],
                     if snow { SNOW } else { IRON },
                 );
-                bridge_parts.push(cross_start..h.surface.positions.len());
+                bridge_parts.push(cabin_start..h.surface.positions.len());
             }
             _ => {
                 h.block([0.25, w - 0.25], [0., 0.4], [0.25, d - 0.25], STONE);
@@ -1379,12 +1383,11 @@ pub(in crate::mesh) fn append_landmarks(
             mesh.solid
                 .cutaway_ranges
                 .extend(bridge_parts.iter().cloned());
-            // This open steel bridge must fade as an entire source group.
-            // Depth-aperture reveals were slicing foreground tower feet and
-            // retaining blue trapezoid remnants. Low masonry/rail geometry
-            // is outside these cutaway ranges and remains fully connected.
-            // Generic whole-group alpha is deliberate here; never request
-            // body-depth coverage for these attached upper spans.
+            // Only complete individual steel members/panel bays reveal.
+            // The true source triangle-ray test can fade a near rod or bay
+            // without dissolving the entire foreground or distant towers.
+            // Do not use a body-depth aperture (it sliced steel and tower
+            // feet); native deck, low rail and masonry stay wholly opaque.
         } else {
             mesh.solid.cutaway_ranges.push(range.clone());
             mesh.depth_coverage_solid_ranges.push(range.clone());
@@ -1455,6 +1458,28 @@ fn northern_landmarks_exactly_keep_public_bridge_deck_walkable() {
             &mut claimed,
         );
         assert_eq!(mesh.rigid_buildings.len(), 1);
+        if l.kind == 2 {
+            use bevy::prelude::Vec3;
+            use crate::occluder_fade as fade;
+            assert_eq!(mesh.solid.cutaway_ranges.len(), 35);
+            assert!(mesh.depth_coverage_solid_ranges.is_empty());
+            let (opaque, groups) = fade::prepare(mesh.solid.clone());
+            assert_eq!(groups.len(), 35);
+            assert!(!opaque.indices.is_empty());
+            assert!(opaque.positions.iter().any(|p| p[1] == 0.));
+            assert!(fade::prepared_reveal_policies(&groups).iter().all(|&(coverage, depth, _)| !coverage && !depth));
+            // Central suspension rod: from the south-facing camera toward
+            // the road's centre. Only this one real near rod is occluding;
+            // rear truss, the four towers, both crossbars and all far bays
+            // must remain independently opaque. No source ray hits a root,
+            // deck or low rail because they are not reveal groups at all.
+            let start = Vec3::new(64., 20., 80.);
+            let end = Vec3::new(64., 20., 32.);
+            let hit: Vec<_> = groups.iter().filter(|g| fade::prepared_source_blocks(g, start, end)).collect();
+            assert_eq!(hit.len(), 1);
+            let (low, high) = fade::prepared_bounds(std::slice::from_ref(hit[0])).unwrap();
+            assert!(high.x - low.x < 1.0 && low.z > 56. && high.z < 64.);
+        }
         assert!(
             mesh.solid
                 .positions
