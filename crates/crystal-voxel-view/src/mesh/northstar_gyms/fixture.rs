@@ -85,6 +85,42 @@ impl<'a> Fixture<'a> {
         }
     }
 
+    /// Source-confirmed switchboard casing; only the dial/status panel uses
+    /// live atlas pixels, so its actual armed/resting state is never guessed.
+    pub(super) fn substation_switch(&mut self, name: &str) {
+        self.picture([0., 16.], [0., 0.], [0., 16.]);
+        let start_solid = self.mesh.solid.positions.len();
+        let start_textured = self.mesh.textured.positions.len();
+        let h = if name == "breaker" { 13. } else { 6. };
+        self.block([0., 16., 0., 1.2, 0., 16.], INK);
+        self.block([0.4, 15.6, 1.2, h, 0.4, 15.6], STEEL);
+        self.block([1.3, 14.7, h, h + 0.8, 1.4, 8.5], INK);
+        self.inlay(
+            [2., 14.],
+            [h + 0.82, 2.],
+            [h + 0.82, 8.],
+            [2., 4., 14., 12.],
+        );
+        self.block([1.3, 14.7, h, h + 0.35, 9.2, 14.7], [0.22, 0.28, 0.36]);
+        for x in [2.5, 6., 9.5, 13.] {
+            self.block([x - 0.7, x + 0.7, h + 0.35, h + 1.0, 11., 13.5], INK);
+            self.block(
+                [x - 0.45, x + 0.45, h + 1., h + 1.5, 11.6, 12.9],
+                [0.75, 0.64, 0.44],
+            );
+        }
+        self.block([1.4, 14.6, 1.5, 2.2, 15.2, 15.8], [0.58, 0.29, 0.15]);
+        if name == "breaker" {
+            self.mesh
+                .solid
+                .cutaway_ranges
+                .push(start_solid..self.mesh.solid.positions.len());
+            self.mesh
+                .textured
+                .cutaway_ranges
+                .push(start_textured..self.mesh.textured.positions.len());
+        }
+    }
     fn point(&self, point: [f32; 3]) -> [f32; 3] {
         (self.origin + self.scale * Vec3::from_array(point)).to_array()
     }

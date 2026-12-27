@@ -9,6 +9,7 @@ use crate::profile::SOURCE_TILE_HEIGHT;
 mod fixture;
 mod galleries;
 mod landscape;
+mod substation;
 
 type Drawing = (&'static str, [u8; 4]);
 
@@ -155,6 +156,7 @@ pub(super) fn append(
     let Some(size) = frame.source_map_size_core_tiles else {
         return;
     };
+    substation::append(mesh, frame, course, cells, grid, claimed);
     let mut heights = vec![0.; cells.len()];
     let mut placements = Vec::new();
     for (i, tile) in cells.iter().enumerate() {
@@ -201,7 +203,23 @@ pub(super) fn append(
         } else {
             let at = [col / 2, row / 2];
             let mut stage = fixture::Fixture::new(mesh, grid, i, at);
-            stage.furnish(name, course.map, height);
+            if course.map == "MnMinneapolisGym"
+                && size.x == 18
+                && size.y == 22
+                && row == 0
+                && name == "beam"
+            {
+                stage.picture([0., 16.], [0., 0.], [0., 16.]);
+                substation::rear_wall(&mut stage);
+            } else if course.map == "MnMinneapolisGym"
+                && size.x == 18
+                && size.y == 22
+                && matches!(name, "breaker" | "control")
+            {
+                stage.substation_switch(name);
+            } else {
+                stage.furnish(name, course.map, height);
+            }
         }
     }
     for i in placements {
