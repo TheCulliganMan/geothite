@@ -132,6 +132,36 @@ impl Face {
         } else {
             rows
         };
+        // The three named major portraits have distinct bone silhouettes,
+        // not only different hair and palette. Keep the same skull rows so
+        // the existing eye/lip overlays continue to follow the actual skin.
+        let mut rows = rows;
+        match d.source {
+            "mn_rival_reed" => {
+                for row in &mut rows[2..6] {
+                    row[1] *= 1.045;
+                    row[3] += 0.013;
+                }
+                rows[6][2] += 0.018;
+                rows[7][1] *= 1.045;
+            }
+            "mn_portrait_ice_enforcer" => {
+                rows[2][1] *= 1.12;
+                rows[3][1] *= 1.10;
+                rows[4][1] *= 1.08;
+                rows[5][2] += 0.020;
+                rows[6][2] += 0.028;
+                rows[7][2] += 0.025;
+            }
+            "mn_story_ivy" => {
+                rows[2][1] *= 0.96;
+                rows[3][1] *= 0.97;
+                rows[5][1] *= 1.045;
+                rows[6][2] += 0.012;
+                rows[7][1] *= 1.025;
+            }
+            _ => {}
+        }
         let eye = if young {
             3.018
         } else if mature {

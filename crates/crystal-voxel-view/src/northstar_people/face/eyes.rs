@@ -3,7 +3,10 @@
 use super::{Design, Expression, Face, Figure, Gaze, INK, WHITE, mix, v};
 
 pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) {
-    if !f.young && matches!(e.gaze, Gaze::Sharp | Gaze::Level) {
+    if !f.young
+        && d.source != "mn_portrait_ice_enforcer"
+        && matches!(e.gaze, Gaze::Sharp | Gaze::Level)
+    {
         super::ink::eye(m, d, f, e, s);
         return;
     }

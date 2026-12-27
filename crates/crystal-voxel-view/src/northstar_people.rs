@@ -2,6 +2,7 @@
 //! animation controllers. The source name is also the worker cache identity.
 mod authored_body;
 mod authored_wardrobe;
+mod major_portraits;
 mod clothes;
 mod face;
 mod gear;
