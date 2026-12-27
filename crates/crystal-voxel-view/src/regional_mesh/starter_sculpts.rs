@@ -683,7 +683,7 @@ mod tests {
             -p.positions.iter().map(|p|p[axis]).fold(f32::INFINITY,f32::min);
         assert!(span(upper,0)>60. && span(upper,1)>37.);
         assert!(upper.positions.iter().any(|p|p[1]>102.));
-        assert!(upper.pigments.iter().filter(|p|p[0]>.8).count()*100/upper.pigments.len()>=27);
+        assert!(upper.pigments.iter().filter(|p|p[0]>0.8).count()*100/upper.pigments.len()>=27);
         for name in ["jagged base spray blade 3","jagged base spray blade 4"] {
             let sheet=parts.iter().find(|p|p.name==name).unwrap();
             assert!(span(sheet,0)>30. && span(sheet,1)>30. && span(sheet,2)>20.);
@@ -696,7 +696,7 @@ mod tests {
         assert_eq!(parts.iter().filter(|p|p.name.starts_with("jagged base spray blade")).count(),5);
         assert_eq!(parts.iter().filter(|p|p.name=="surface foam eddy ribbon"&&p.joint=="body").count(),4);
         for sheet in parts.iter().filter(|p|p.name=="surface foam eddy ribbon") {
-            assert!(sheet.pigments.iter().all(|p|p[0]>.76),"actual white crest surface");
+            assert!(sheet.pigments.iter().all(|p|p[0]>0.76),"actual white crest surface");
         }
         for pool in parts.iter().filter(|p|p.name=="braced water foot") {
             assert!(span(pool,0)>55. && span(pool,2)>30. && span(pool,1)<8.,
