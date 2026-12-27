@@ -46,6 +46,85 @@ mod tests {
     use super::{GridGeometry, sample};
 
     #[test]
+    fn rainy_river_both_seasons_paint_the_same_complete_canopy_footprint() {
+        let sources = (0..4)
+            .flat_map(|row| {
+                (0..5).map(move |column| {
+                    let canopy = column < 4;
+                    let mut source = super::super::super::tests::source_with_tile(
+                        if canopy { 5 } else { 1 },
+                        column,
+                        row,
+                        if canopy {
+                            0x0c + u16::from(row) * 0x10 + u16::from(column)
+                        } else {
+                            5
+                        },
+                    );
+                    source.tileset_id = if canopy { "forest" } else { "johto" }.into();
+                    source
+                })
+            })
+            .collect();
+        let mut frame = super::super::super::tests::frame(5, 4, sources);
+        frame.map_id = "MnRainyRiverIcefields".into();
+        let g = GridGeometry {
+            width: 5,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for snow in [false, true] {
+            frame.snow_ground = Some(snow);
+            let cells: Vec<_> = frame.tiles.iter().collect();
+            let shapes: Vec<_> = cells
+                .iter()
+                .map(|tile| shape_for_source(&tile.source))
+                .collect();
+            let tree = complete_tree_placements(&cells, &g)[0];
+            let mut mesh = TerrainMeshData {
+                snow_ground: Some(snow),
+                footing_heights: vec![0.; 20],
+                authored_cells: vec![None; 20],
+                ..Default::default()
+            };
+            let mut claimed = vec![false; 20];
+            assert!(append_tree(
+                &mut mesh,
+                &cells,
+                &shapes,
+                &g,
+                &frame.map_id,
+                tree,
+                &mut claimed,
+                [0, 0]
+            ));
+            assert_eq!(mesh.textured.quad_count(), 16);
+            let expected = if snow {
+                "winter/pine"
+            } else {
+                "forest/ancient_tree"
+            };
+            assert_eq!(mesh.authored_cells[0], Some(expected));
+            let ownership = mesh.authored_cells.clone();
+            let footing = mesh.footing_heights.clone();
+            super::super::super::new_bark::polish_world_surfaces_from_frame(
+                &mut mesh, &frame, &cells, &g, &shapes,
+            );
+            assert_eq!(
+                mesh.textured.quad_count(),
+                0,
+                "continuous high-resolution lawn under native canopy in snow={snow}"
+            );
+            assert_eq!(mesh.authored_cells, ownership);
+            assert_eq!(mesh.footing_heights, footing);
+            assert_eq!(claimed, (0..20).map(|i| i % 5 < 4).collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
     fn falls_snow_builds_a_solid_canopy_without_borrowing_unrelated_ground() {
         let sources = (0..4)
             .flat_map(|row| {
