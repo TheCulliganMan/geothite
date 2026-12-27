@@ -1,0 +1,652 @@
+//! Hand-built northern public buildings. Match every native source subtile
+//! and the actual door address; never infer a building from forest colour.
+use super::*;
+
+#[derive(Clone, Copy)]
+struct Lot {
+    owner: &'static str,
+    bank: &'static str,
+    wall: u16,
+    door: u16,
+    address: [i32; 2],
+    width: usize,
+    depth: usize,
+    offset: usize,
+    kind: Kind,
+}
+#[derive(Clone, Copy)]
+enum Kind {
+    Grain,
+    Locks,
+    Harbor,
+    Hatchery,
+    Observatory,
+    Canoe,
+    Portage,
+}
+const LOTS: &[Lot] = &[
+    Lot {
+        owner: "MnMoorhead",
+        bank: "johto_modern",
+        wall: 0x88,
+        door: 0x8a,
+        address: [19, 31],
+        width: 10,
+        depth: 6,
+        offset: 5,
+        kind: Kind::Grain,
+    },
+    Lot {
+        owner: "MnBrainerd",
+        bank: "mn_outdoor_johto_stairs",
+        wall: 0x96,
+        door: 0x97,
+        address: [35, 19],
+        width: 6,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Locks,
+    },
+    Lot {
+        owner: "MnGrandMarais",
+        bank: "mn_marais_shore",
+        wall: 0x95,
+        door: 0x97,
+        address: [31, 5],
+        width: 6,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Harbor,
+    },
+    Lot {
+        owner: "MnLeechLake",
+        bank: "mn_headwaters",
+        wall: 0xa5,
+        door: 0xa4,
+        address: [19, 13],
+        width: 8,
+        depth: 6,
+        offset: 3,
+        kind: Kind::Hatchery,
+    },
+    Lot {
+        owner: "MnMilleLacs",
+        bank: "mn_headwaters",
+        wall: 0xa5,
+        door: 0xa4,
+        address: [17, 7],
+        width: 8,
+        depth: 6,
+        offset: 3,
+        kind: Kind::Observatory,
+    },
+    Lot {
+        owner: "MnDetroitLakes",
+        bank: "mn_detroit_lakes_glacier_rail",
+        wall: 0x96,
+        door: 0x90,
+        address: [3, 17],
+        width: 6,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Canoe,
+    },
+    Lot {
+        owner: "MnEly",
+        bank: "mn_ely_snow",
+        wall: 0x85,
+        door: 0x8e,
+        address: [21, 27],
+        width: 6,
+        depth: 4,
+        offset: 1,
+        kind: Kind::Portage,
+    },
+];
+fn source_match(s: &VisualTileSource, lot: Lot, id: u16) -> bool {
+    (s.metatile_id == id && s.tileset_id.as_ref() == lot.bank)
+        || (lot.owner == "MnEly" && s.metatile_id == id && s.tileset_id.as_ref() == "kanto")
+}
+pub(super) fn locate(
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    tile: &VisualTile,
+    owner: &str,
+) -> Option<Facade> {
+    let left = tile.column as usize;
+    let top = tile.row as usize;
+    for &lot in LOTS.iter().filter(|lot| lot.owner == owner) {
+        let (width, height) = (lot.width * 2, lot.depth * 2);
+        let door = lot.offset * 2;
+        if left + width > grid.width || top + height > grid.height {
+            continue;
+        }
+        let whole = (0..height).all(|y| {
+            (0..width).all(|x| {
+                let s = &cells[(top + y) * grid.width + left + x].source;
+                let id = if y / 4 == height / 4 - 1 && x / 4 == door / 4 {
+                    lot.door
+                } else {
+                    lot.wall
+                };
+                usize::from(s.subtile_column) == x % 4
+                    && usize::from(s.subtile_row) == y % 4
+                    && source_match(s, lot, id)
+            })
+        });
+        if whole {
+            return Some(Facade {
+                left,
+                top,
+                width,
+                height,
+                roof_rows: 0,
+                door,
+                double: false,
+                west_sign: false,
+                style: Civic,
+            });
+        }
+    }
+    None
+}
+pub(super) fn address(owner: &str, door: [i32; 2], site: Facade) -> bool {
+    LOTS.iter().any(|lot| {
+        lot.owner == owner
+            && lot.address == door
+            && lot.width * 2 == site.width
+            && lot.depth * 2 == site.height
+    })
+}
+
+const BLUE: Paint = [0.06, 0.28, 0.43];
+const TEAL: Paint = [0.09, 0.42, 0.43];
+const GLASS: Paint = [0.26, 0.61, 0.69];
+const ZINC: Paint = [0.60, 0.66, 0.67];
+const RED: Paint = [0.58, 0.18, 0.12];
+const CEDAR: Paint = [0.58, 0.34, 0.17];
+const SNOW: Paint = [0.88, 0.94, 0.98];
+
+fn lit(h: &mut Structure, owner: usize, x: [f32; 2], y: [f32; 2], d: [f32; 2], color: Paint) {
+    let start = h.surface.positions.len();
+    h.block(x, y, d, color);
+    let end = h.surface.positions.len();
+    city_lights::mark_window(h.surface, start..end, owner, false);
+}
+fn window(h: &mut Structure, owner: usize, x: f32, y: f32, width: f32, height: f32, d: f32) {
+    h.block([x, x + width], [y, y + height], [d - 0.08, d + 0.12], IRON);
+    lit(
+        h,
+        owner,
+        [x + 0.12, x + width - 0.12],
+        [y + 0.12, y + height - 0.12],
+        [d - 0.10, d],
+        GLASS,
+    );
+    h.block(
+        [x + width * 0.5 - 0.055, x + width * 0.5 + 0.055],
+        [y + 0.10, y + height - 0.10],
+        [d - 0.13, d - 0.075],
+        CREAM,
+    );
+    h.block(
+        [x - 0.08, x + width + 0.08],
+        [y - 0.09, y + 0.08],
+        [d - 0.20, d + 0.13],
+        STONE,
+    );
+}
+/// Recessed actual doorway, not a decorative black rectangle on the wall.
+fn shell(
+    h: &mut Structure,
+    owner: usize,
+    w: f32,
+    d: f32,
+    c: f32,
+    height: f32,
+    wall: Paint,
+    trim: Paint,
+) {
+    let front = 1.35;
+    let back = d - 0.25;
+    h.block([0.24, w - 0.24], [0., 0.33], [0.18, back + 0.08], SLATE);
+    for (x0, x1) in [(0.34, c - 0.94), (c + 0.94, w - 0.34)] {
+        h.block([x0, x1], [0.31, height], [front, back], wall);
+    }
+    h.block([c - 0.94, c + 0.94], [2.85, height], [front, back], wall);
+    h.block([c - 0.94, c + 0.94], [0.33, 2.85], [2.12, back], IRON);
+    for x in [c - 0.94, c + 0.78] {
+        h.block([x, x + 0.16], [0.31, 2.9], [1.15, 1.65], trim);
+    }
+    h.block([c - 0.98, c + 0.98], [2.81, 3.04], [1.06, 1.67], trim);
+    lit(
+        h,
+        owner,
+        [c - 0.67, c - 0.11],
+        [0.92, 2.48],
+        [1.96, 2.10],
+        GLASS,
+    );
+    lit(
+        h,
+        owner,
+        [c + 0.11, c + 0.67],
+        [0.92, 2.48],
+        [1.96, 2.10],
+        GLASS,
+    );
+    h.block([c - 0.08, c + 0.08], [0.48, 2.61], [1.88, 2.10], trim);
+    h.block([c - 0.96, c + 0.96], [0.15, 0.35], [0.15, 2.11], STONE);
+    h.block(
+        [0.27, w - 0.27],
+        [height - 0.22, height + 0.04],
+        [1.18, back + 0.1],
+        trim,
+    );
+    let mut x = 0.8;
+    while x + 1.45 < w - 0.5 {
+        if x + 1.45 < c - 1.10 || x > c + 1.10 {
+            window(h, owner, x, 1.25, 1.45, 1.55, front);
+        }
+        x += 2.15;
+    }
+    // Fine masonry courses on the visible side, not texture billboards.
+    for a in 1..(height * 2.) as usize {
+        let y = a as f32 * 0.5;
+        h.block([w - 0.34, w - 0.30], [y, y + 0.035], [front, back], trim);
+    }
+}
+fn gable(h: &mut Structure, w: f32, d: f32, y: f32, rise: f32, roof: Paint, snow: bool) {
+    let x0 = 0.15;
+    let x1 = w - 0.15;
+    let mid = w * 0.5;
+    let f = 0.78;
+    let b = d - 0.10;
+    // Front/back solid gable triangles have a tiny flat ridge.
+    for (dep, rev) in [(f, false), (b, true)] {
+        let mut p = [
+            [x0, y, dep],
+            [x1, y, dep],
+            [mid + 0.035, y + rise, dep],
+            [mid - 0.035, y + rise, dep],
+        ];
+        if rev {
+            p.reverse();
+        }
+        h.panel(p, roof);
+    }
+    for (a, z0, q, z1) in [(x0, y, mid, y + rise), (mid, y + rise, x1, y)] {
+        h.panel(
+            [[a, z0, f], [q, z1, f], [q, z1, b], [a, z0, b]],
+            if snow { SNOW } else { roof },
+        );
+        h.panel(
+            [[a, z0 - 0.16, f], [q, z1 - 0.16, f], [q, z1, f], [a, z0, f]],
+            IRON,
+        );
+    }
+    for i in 0..(d - 1.) as usize {
+        let a = f + i as f32 * 0.9;
+        let b = (a + 0.055).min(d - 0.10);
+        if b <= a {
+            break;
+        }
+        for (x, y0, q, y1) in [(x0, y, mid, y + rise), (mid, y + rise, x1, y)] {
+            h.panel(
+                [
+                    [x, y0 + 0.03, a],
+                    [q, y1 + 0.03, a],
+                    [q, y1 + 0.03, b],
+                    [x, y0 + 0.03, b],
+                ],
+                if snow { STONE } else { IRON },
+            );
+        }
+    }
+    h.block(
+        [mid - 0.10, mid + 0.10],
+        [y + rise - 0.02, y + rise + 0.17],
+        [f, b],
+        if snow { SNOW } else { roof },
+    );
+}
+fn ring(h: &mut Structure, c: [f32; 2], y0: f32, r0: f32, y1: f32, r1: f32, color: Paint) {
+    const N: usize = 16;
+    for n in 0..N {
+        let a = n as f32 * std::f32::consts::TAU / N as f32;
+        let b = (n + 1) as f32 * std::f32::consts::TAU / N as f32;
+        let p = |a: f32, y: f32, r: f32| [c[0] + r * a.cos(), y, c[1] + r * a.sin()];
+        h.panel(
+            [p(a, y0, r0), p(b, y0, r0), p(b, y1, r1), p(a, y1, r1)],
+            color,
+        );
+    }
+}
+fn silo(h: &mut Structure, c: [f32; 2], r: f32, height: f32, snow: bool) {
+    ring(h, c, 0.3, r, height, r, ZINC);
+    for y in [0.42, 1.9, 3.45, 5.0, height - 0.15] {
+        if y < height {
+            ring(h, c, y, r + 0.04, y + 0.12, r + 0.04, SLATE);
+        }
+    }
+    ring(
+        h,
+        c,
+        height,
+        r + 0.06,
+        height + 1.45,
+        0.18,
+        if snow { SNOW } else { BLUE },
+    );
+    h.block(
+        [c[0] - 0.13, c[0] + 0.13],
+        [height + 1.40, height + 1.63],
+        [c[1] - 0.13, c[1] + 0.13],
+        ZINC,
+    );
+    for x in [c[0] - 0.28, c[0] + 0.28] {
+        h.block(
+            [x - 0.045, x + 0.045],
+            [0.7, height + 0.1],
+            [c[1] - r - 0.14, c[1] - r - 0.04],
+            IRON,
+        );
+    }
+    for n in 0..(height * 2.) as usize {
+        let y = 0.7 + n as f32 * 0.5;
+        if y < height {
+            h.block(
+                [c[0] - 0.28, c[0] + 0.28],
+                [y, y + 0.06],
+                [c[1] - r - 0.14, c[1] - r - 0.04],
+                IRON,
+            );
+        }
+    }
+}
+fn sawtooth(h: &mut Structure, w: f32, d: f32, y: f32, snow: bool, owner: usize) {
+    for i in 0..3 {
+        let x0 = 0.18 + i as f32 * (w - 0.36) / 3.;
+        let x1 = 0.18 + (i + 1) as f32 * (w - 0.36) / 3.;
+        h.panel(
+            [
+                [x0, y, 0.9],
+                [x1, y + 1.6, 0.9],
+                [x1, y + 1.6, d - 0.1],
+                [x0, y, d - 0.1],
+            ],
+            if snow { SNOW } else { BLUE },
+        );
+        h.panel(
+            [
+                [x0, y, 0.9],
+                [x1, y, 0.9],
+                [x1, y + 1.6, 0.9],
+                [x1 - 0.025, y + 1.6, 0.9],
+            ],
+            ZINC,
+        );
+        let start = h.surface.positions.len();
+        h.panel(
+            [
+                [x1, y, d - 0.1],
+                [x1, y, 0.9],
+                [x1, y + 1.6, 0.9],
+                [x1, y + 1.6, d - 0.1],
+            ],
+            GLASS,
+        );
+        let end = h.surface.positions.len();
+        city_lights::mark_window(h.surface, start..end, owner, false);
+        for n in 1..4 {
+            let a = 0.9 + (d - 1.) * n as f32 / 4.;
+            h.block(
+                [x1 - 0.04, x1 + 0.04],
+                [y, y + 1.62],
+                [a - 0.06, a + 0.06],
+                IRON,
+            );
+        }
+    }
+}
+pub(super) fn append(
+    mesh: &mut TerrainMeshData,
+    grid: &GridGeometry,
+    owner: &str,
+    door: [i32; 2],
+    site: Facade,
+) -> bool {
+    let Some(lot) = LOTS
+        .iter()
+        .find(|lot| lot.owner == owner && lot.address == door)
+    else {
+        return false;
+    };
+    let snow = crate::minnesota::snow_at(
+        mesh.snow_ground,
+        owner,
+        [door[0] as f32 * 2., door[1] as f32 * 2.],
+    ) >= 0.5;
+    let (west, _, _, _) = grid.bounds(site.left, site.top);
+    let (_, _, _, south) = grid.bounds(site.left + site.width - 1, site.top + site.height - 1);
+    let start = mesh.solid.positions.len();
+    let mut h = Structure {
+        surface: &mut mesh.solid,
+        grid,
+        west,
+        south,
+    };
+    let (w, d, c) = (site.width as f32, site.height as f32, site.door as f32 + 1.);
+    match lot.kind {
+        Kind::Grain => {
+            shell(&mut h, start, w, d, c, 4.2, RED, CREAM);
+            h.block(
+                [0.18, w - 0.18],
+                [4.16, 4.38],
+                [0.76, d - 0.1],
+                if snow { SNOW } else { BLUE },
+            );
+            for (x, height) in [(3.7, 7.6), (w * 0.5, 8.7), (w - 3.7, 7.6)] {
+                silo(&mut h, [x, d - 3.6], 2.85, height, snow);
+            }
+            h.block([3.6, w - 3.6], [7.0, 7.38], [d - 3.9, d - 3.35], IRON);
+            h.block([c - 2.1, c + 2.1], [3.21, 3.94], [0.99, 1.30], CREAM);
+            h.block([c - 1.9, c + 1.9], [3.33, 3.78], [0.85, 1.0], BLUE);
+        }
+        Kind::Locks => {
+            shell(&mut h, start, w, d, c, 4.35, [0.40, 0.30, 0.23], ZINC);
+            sawtooth(&mut h, w, d, 4.35, snow, start);
+            // Raised service tower and visible mechanical hoist.
+            h.block(
+                [w - 2.55, w - 0.45],
+                [3.5, 6.1],
+                [d - 2.45, d - 0.40],
+                SLATE,
+            );
+            h.block(
+                [w - 2.65, w - 0.35],
+                [6.1, 6.28],
+                [d - 2.55, d - 0.30],
+                if snow { SNOW } else { IRON },
+            );
+            for x in [c - 1.25, c + 1.25] {
+                h.block([x - 0.12, x + 0.12], [0.2, 3.35], [0.45, 0.78], RED);
+            }
+            h.block([c - 1.4, c + 1.4], [3.19, 3.49], [0.35, 1.18], ZINC);
+            lit(
+                &mut h,
+                start,
+                [c - 0.24, c + 0.24],
+                [3.38, 3.73],
+                [0.30, 0.45],
+                GOLD,
+            );
+        }
+        Kind::Harbor => {
+            shell(&mut h, start, w, d, c, 4.3, CREAM, BLUE);
+            gable(&mut h, w, d, 4.3, 1.7, BLUE, snow);
+            h.canopy([4.5, w - 0.55], 3.43, 1.5, BLUE, 8);
+            for x in [w - 1.2, w - 2.3] {
+                h.block([x - 0.21, x + 0.21], [0.32, 1.1], [0.50, 0.92], RED);
+                h.block([x - 0.27, x + 0.27], [0.52, 0.72], [0.43, 0.98], CREAM);
+            }
+        }
+        Kind::Hatchery => {
+            shell(&mut h, start, w, d, c, 4.3, [0.67, 0.72, 0.66], TEAL);
+            // Glass sawtooth lab, deep tanks and vent housings above.
+            sawtooth(&mut h, w, d, 4.3, snow, start);
+            for x in [2.5, w - 2.5] {
+                silo(&mut h, [x, d - 2.5], 1.22, 5.55, snow);
+            }
+            for x in [1.0, w - 3.4] {
+                h.block([x, x + 2.4], [0.35, 0.86], [0.55, 1.22], BLUE);
+                h.block([x + 0.12, x + 2.28], [0.85, 0.96], [0.65, 1.12], GLASS);
+            }
+        }
+        Kind::Observatory => {
+            shell(&mut h, start, w, d, c, 4.05, CREAM, BLUE);
+            h.block(
+                [0.12, w - 0.12],
+                [3.98, 4.24],
+                [0.76, d - 0.1],
+                if snow { SNOW } else { SLATE },
+            );
+            let center = [w / 2., d / 2. + 0.5];
+            ring(&mut h, center, 4.24, 4.25, 4.7, 4.25, BLUE);
+            for i in 0..8 {
+                let a = i as f32 * std::f32::consts::FRAC_PI_2 / 8.;
+                let b = (i + 1) as f32 * std::f32::consts::FRAC_PI_2 / 8.;
+                ring(
+                    &mut h,
+                    center,
+                    4.7 + 4.25 * a.sin(),
+                    4.25 * a.cos(),
+                    4.7 + 4.25 * b.sin(),
+                    (4.25 * b.cos()).max(0.02),
+                    if snow && i >= 3 { SNOW } else { BLUE },
+                );
+            }
+            // Real raised meridian housing follows the dome's south face.
+            for i in 0..7 {
+                let a = (i as f32 + 0.5) * std::f32::consts::FRAC_PI_2 / 8.;
+                let y = 4.7 + 4.25 * a.sin();
+                let z = center[1] - 4.25 * a.cos();
+                h.block(
+                    [center[0] - 0.55, center[0] + 0.55],
+                    [y - 0.10, y + 0.58],
+                    [z - 0.14, z + 0.10],
+                    IRON,
+                );
+            }
+        }
+        Kind::Canoe => {
+            shell(&mut h, start, w, d, c, 4.25, CEDAR, CREAM);
+            gable(&mut h, w, d, 4.25, 1.25, SPRUCE, snow);
+            h.block([4.1, w - 0.6], [3.33, 3.98], [0.84, 1.33], IRON);
+            // A shallow wall-mounted cedar canoe with pointed bow/stern.
+            let a = 4.45;
+            let b = w - 0.95;
+            let m = (a + b) * 0.5;
+            h.panel(
+                [
+                    [a, 3.85, 0.73],
+                    [b, 3.85, 0.73],
+                    [m + 1.8, 3.41, 0.68],
+                    [m - 1.8, 3.41, 0.68],
+                ],
+                GOLD,
+            );
+            h.block([a, b], [3.79, 3.90], [0.55, 0.77], CEDAR);
+        }
+        Kind::Portage => {
+            shell(&mut h, start, w, d, c, 4.65, SLATE, CEDAR);
+            gable(&mut h, w, d, 4.65, 2.15, SPRUCE, snow);
+            // Hewn posts and a covered gear rack along the wall.
+            for x in [4.7, 6.5, 8.3, 10.1] {
+                h.block([x - 0.13, x + 0.13], [0.30, 3.7], [0.78, 1.16], CEDAR);
+                h.block([x - 0.07, x + 0.07], [0.65, 2.85], [0.50, 0.78], CREAM);
+                h.block([x - 0.21, x + 0.21], [0.64, 1.17], [0.39, 0.77], GOLD);
+            }
+            h.block([4.3, w - 0.5], [3.59, 3.83], [0.38, 1.35], CEDAR);
+        }
+    }
+    let end = mesh.solid.positions.len();
+    let range = start..end;
+    mesh.solid.cutaway_ranges.push(range.clone());
+    mesh.depth_coverage_solid_ranges.push(range.clone());
+    mesh.rigid_buildings
+        .push(super::super::rigid_buildings::Building {
+            vertices: range,
+            doorway: Vec2::new(west + c * grid.tile_width, south - grid.tile_height * 0.5),
+        });
+    super::super::mark_authored_rect(
+        mesh,
+        grid,
+        [site.left, site.top, site.width, site.height],
+        "north-city-public",
+    );
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::tests as fixture;
+    use bevy::prelude::IVec2;
+
+    #[test]
+    fn northern_public_buildings_own_exact_native_lot_and_three_dimensions() {
+        for &lot in LOTS {
+            let (width, depth) = (lot.width * 2, lot.depth * 2);
+            let mut sources = Vec::new();
+            for y in 0..depth {
+                for x in 0..width {
+                    let id = if y / 4 == depth / 4 - 1 && x / 4 == lot.offset / 2 {
+                        lot.door
+                    } else {
+                        lot.wall
+                    };
+                    let mut s = fixture::source_with_tile(id, (x % 4) as u8, (y % 4) as u8, 6);
+                    s.tileset_id = lot.bank.into();
+                    sources.push(s);
+                }
+            }
+            let mut frame = fixture::frame(width as u32, depth as u32, sources);
+            frame.map_id = lot.owner.into();
+            frame.grid_origin = IVec2::new(
+                (lot.address[0] - lot.offset as i32) * 2,
+                (lot.address[1] + 1 - lot.depth as i32) * 2,
+            );
+            let (mesh, claimed) = super::super::tests::render(&frame, &vec![false; width * depth]);
+            assert!(claimed.iter().all(|c| *c), "{}", lot.owner);
+            assert_eq!(mesh.rigid_buildings.len(), 1, "{}", lot.owner);
+            let range = mesh.rigid_buildings[0].vertices.clone();
+            let points = &mesh.solid.positions[range.clone()];
+            assert!(points.len() > 1200, "{}", lot.owner);
+            assert!(points.iter().all(|v| v.iter().all(|x| x.is_finite())));
+            assert!(points.iter().any(|v| v[1] > 5.0 * 8.));
+            assert_eq!(
+                mesh.rigid_buildings[0].doorway.x,
+                -32. + (lot.offset as f32 * 2. + 1.) * 8.
+            );
+            assert!(
+                mesh.authored_cells
+                    .iter()
+                    .all(|cell| *cell == Some("north-city-public"))
+            );
+            frame.grid_origin.x += 2;
+            assert!(
+                !super::super::tests::render(&frame, &vec![false; width * depth])
+                    .1
+                    .contains(&true)
+            );
+            frame.grid_origin.x -= 2;
+            frame.tiles[width + 1].source.subtile_row = 3;
+            assert!(
+                !super::super::tests::render(&frame, &vec![false; width * depth])
+                    .1
+                    .contains(&true)
+            );
+        }
+    }
+}

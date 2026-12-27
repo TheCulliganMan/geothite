@@ -20,6 +20,7 @@ mod fronts;
 mod homes;
 mod marais;
 mod north_bays;
+mod north_districts;
 mod prairie_lab;
 mod rooflines;
 mod shopfronts;
@@ -489,6 +490,9 @@ fn locate(
     if source.subtile_column != 0 || source.subtile_row != 0 || !crate::minnesota::outdoors(owner) {
         return None;
     }
+    if let Some(site) = north_districts::locate(cells, grid, tile, owner) {
+        return Some(site);
+    }
     drawings(owner)
         .iter()
         .chain(SERVICES)
@@ -634,6 +638,9 @@ impl Facade {
     }
 
     fn at_address(self, owner: &str, door: [i32; 2]) -> bool {
+        if self.roof_rows == 0 {
+            return north_districts::address(owner, door, self);
+        }
         // A single left-hand bay is a complete townhouse only at the
         // Street Garden. The lab and both houses on Rochester's western
         // street share a drawing, as do several unrelated route gates.
@@ -1232,6 +1239,9 @@ fn build(
     site: Facade,
     paintings: &mut northstar::Paintings,
 ) {
+    if site.roof_rows == 0 && north_districts::append(mesh, grid, owner, door, site) {
+        return;
+    }
     if site.style == Lodge && owner == "MnMaraisCedarApproach" && door == [30, 9] {
         super::mothlight::lodge_exterior::append(mesh, grid, [site.left, site.top], paintings);
         return;
