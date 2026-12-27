@@ -40,7 +40,7 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     }
     true
 }
-fn group<'a>(
+pub(super) fn group<'a>(
     mesh: &TerrainMeshData,
     g: &GridGeometry,
     plots: &'a [Plot],
@@ -60,7 +60,7 @@ fn group<'a>(
         .collect();
     (members.len() == w * h).then_some(members)
 }
-fn model<'a>(
+pub(super) fn model<'a>(
     mesh: &'a mut TerrainMeshData,
     g: &'a GridGeometry,
     p: &[&Plot],
@@ -81,7 +81,7 @@ fn model<'a>(
         scale: [(e - x) / 16., g.tile_height / 8., (s - z) / 16.],
     }
 }
-fn wall_picture(k: &mut Kit<'_>, p: &[&Plot], y0: f32, y1: f32, z: f32) {
+pub(super) fn wall_picture(k: &mut Kit<'_>, p: &[&Plot], y0: f32, y1: f32, z: f32) {
     let l = p.iter().map(|p| p.column).min().unwrap();
     let r = p.iter().map(|p| p.column).max().unwrap() + 1;
     let t = p.iter().map(|p| p.row).min().unwrap();
