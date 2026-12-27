@@ -57,6 +57,8 @@ fn capture_manor_page(c: &mut VisibleShellController) {
         "MnManorOrganText" if body.contains("IONA") => "manor-02-mitten.png",
         "MnManorGalleryArrivalText" if body.contains("steamer") => "manor-03-apparition.png",
         "MnManorModelText" if body.contains("brass key") => "manor-04-key.png",
+        "MnManorIonaEchoText" if body.contains("lining") => "manor-02b-iona-apparition.png",
+        "MnManorMarenEchoText" if body.contains("toy boat") => "manor-04b-maren-apparition.png",
         "MnManorFinaleText" if body.contains("signed") => "manor-05-will.png",
         "MnManorFinaleText" if body.contains("ALDERCREST") => "manor-06-refuge.png",
         "MnManorFinaleText" if body.contains("never sold") => "manor-07-proof.png",
@@ -206,6 +208,15 @@ fn settle(c: &mut VisibleShellController, required: Option<&str>) -> String {
         capture_manor_page(c);
         let s = c.snapshot().expect("native arrival");
         if let Some(t) = s.ui.text {
+            if let Some((actor,anchor))=match t.label.as_str() {
+                "MnManorIonaEchoText"=>Some(("MnManorHallSpirit",(8,6))),
+                "MnManorMarenEchoText"=>Some(("MnManorGallerySpirit",(16,5))),
+                _=>None,
+            } {
+                let tile=s.overworld.visible_object_runtime_tiles.get(actor)
+                    .expect("native apparition actually visible during its speech");
+                assert_eq!((tile.x,tile.y),anchor);
+            }
             seen.push_str(&t.label);
             seen.push_str(&t.asm_text.unwrap_or_default());
         }
@@ -261,13 +272,21 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_INTRO"));
     let mitten = read(&mut c, &r, (6, 3), "MnManorOrganText");
     assert!(mitten.contains("IONA") && mitten.contains("steamer"));
+    assert!(mitten.contains("MnManorIonaEchoText"),"the first keepsake must trigger its physical apparition");
+    assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorHallSpirit"));
+    let repeat=read(&mut c,&r,(6,3),"MnManorKeysText");
+    assert!(!repeat.contains("MnManorIonaEchoText"),"old receipt must not replay the apparition");
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN"));
     cross(&mut c, &r, (20, 2), "MnDuluthManorGallery", (20, 3));
     settle(&mut c, Some("MnManorGalleryArrivalText"));
     // The actual model and portrait are visible in the gallery, not remote notes.
     let portrait = read(&mut c, &r, (11, 3), "MnManorPortraitText");
     assert!(portrait.contains("ASHWICK") && portrait.contains("IONA"));
-    read(&mut c, &r, (19, 7), "MnManorModelText");
+    let key=read(&mut c, &r, (19, 7), "MnManorModelText");
+    assert!(key.contains("MnManorMarenEchoText"),"the second keepsake must trigger MAREN");
+    assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorGallerySpirit"));
+    let repeat=read(&mut c,&r,(19,7),"MnManorWheelText");
+    assert!(!repeat.contains("MnManorMarenEchoText"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
     cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
     settle(&mut c, Some("MnManorAtticArrivalText"));
@@ -290,6 +309,7 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     settle(&mut c, None);
     cross(&mut c, &r, (20, 2), "MnDuluthManorHall", (20, 3));
     settle(&mut c, None);
+    assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorHallSpirit"),"departed IONA stays departed after reentry");
     super::super::winona::continue_in_place(&mut c, &root, &r, "manor-hall-return");
     assert_eq!(at(&mut c), (20, 3));
     walk(&mut c, &r, (10, 16));

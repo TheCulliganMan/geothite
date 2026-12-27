@@ -1,4 +1,5 @@
 mod studio_playback;
+mod manor_echoes;
 use crate::runtime_script_authoring::text;
 use crate::runtime_script_authoring::{command as c, refresh_event_section};
 use crate::{GameDataSet, MapModule};
@@ -1249,6 +1250,7 @@ impl GameDataSet {
             studio_playback::install(data, room)?;
             Ok(())
         })?;
+        manor_echoes::install(self)?;
         edit(self, "MnDepotYard", |data, room| {
             intro(
                 data,
