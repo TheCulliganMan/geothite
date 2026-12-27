@@ -262,6 +262,68 @@ fn mineral_field(p: vec3<f32>) -> f32 {
     return mix(mix(a, b, f.y), mix(c, d, f.y), f.z);
 }
 
+// Value-noise derivatives are evaluated analytically. No derivative of a
+// conditionally sampled height and no finite-difference texture tripling.
+// Cubic interpolation has a zero slope at cell boundaries; neighboring
+// stone faces use the same world field rather than a restarted UV tile.
+fn relief_field(p: vec3<f32>) -> vec4<f32> {
+    let cell=floor(p);
+    let t=fract(p);
+    let f=t*t*(vec3<f32>(3.0)-2.0*t);
+    let df=6.0*t*(vec3<f32>(1.0)-t);
+    let a=mineral_hash(cell);
+    let b=mineral_hash(cell+vec3<f32>(1.0,0.0,0.0));
+    let c=mineral_hash(cell+vec3<f32>(0.0,1.0,0.0));
+    let d=mineral_hash(cell+vec3<f32>(1.0,1.0,0.0));
+    let e=mineral_hash(cell+vec3<f32>(0.0,0.0,1.0));
+    let g=mineral_hash(cell+vec3<f32>(1.0,0.0,1.0));
+    let h=mineral_hash(cell+vec3<f32>(0.0,1.0,1.0));
+    let j=mineral_hash(cell+vec3<f32>(1.0,1.0,1.0));
+    let ab=mix(a,b,f.x);
+    let cd=mix(c,d,f.x);
+    let eg=mix(e,g,f.x);
+    let hj=mix(h,j,f.x);
+    let lower=mix(ab,cd,f.y);
+    let upper=mix(eg,hj,f.y);
+    let gx=mix(mix(b-a,d-c,f.y),mix(g-e,j-h,f.y),f.z)*df.x;
+    let gy=mix(cd-ab,hj-eg,f.z)*df.y;
+    let gz=(upper-lower)*df.z;
+    return vec4<f32>(gx,gy,gz,mix(lower,upper,f.z));
+}
+fn timber_relief(p:vec2<f32>) -> vec3<f32> {
+    let cell=floor(p);
+    let t=fract(p);
+    let f=t*t*(vec2<f32>(3.0)-2.0*t);
+    let df=6.0*t*(vec2<f32>(1.0)-t);
+    let a=mineral_hash(vec3<f32>(cell,43.1));
+    let b=mineral_hash(vec3<f32>(cell+vec2<f32>(1.0,0.0),43.1));
+    let c=mineral_hash(vec3<f32>(cell+vec2<f32>(0.0,1.0),43.1));
+    let d=mineral_hash(vec3<f32>(cell+vec2<f32>(1.0,1.0),43.1));
+    let low=mix(a,b,f.x);
+    let high=mix(c,d,f.x);
+    return vec3<f32>(mix(b-a,d-c,f.y)*df.x,(high-low)*df.y,mix(low,high,f.y));
+}
+fn relief_fade(footprint:f32) -> f32 {
+    // Fade before a wavelength becomes subpixel. The core relief still
+    // reads at normal game zoom; pores disappear cleanly in a distant vista.
+    return 1.0-smoothstep(0.30,0.85,footprint);
+}
+fn bounded_bump(normal:vec3<f32>,gradient:vec3<f32>) -> vec3<f32> {
+    let tangent=gradient-normal*dot(normal,gradient);
+    let bounded=tangent*min(1.0,0.32/max(length(tangent),0.0001));
+    return normalize(normal-bounded);
+}
+// Cotangent frame converts directional, authored timber grain height into
+// a physical world slope even on rotated posts and narrow roof supports.
+fn relief_uv_gradient(normal:vec3<f32>,dx:vec3<f32>,dy:vec3<f32>,
+    height_dx:f32,height_dy:f32) -> vec3<f32> {
+    let r1=cross(dy,normal);
+    let r2=cross(normal,dx);
+    let det=dot(dx,r1);
+    let safe=select(max(det,0.0000001),min(det,-0.0000001),det<0.0);
+    return (r1*height_dx+r2*height_dy)/safe;
+}
+
 // The tide line, rock bands and alluvial fans stay registered to the source
 // map when the camera or the retained terrain window moves. The cap uses the
 // same folded beds as the vertical face, including its irregular crest.
@@ -765,6 +827,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var town_paint_kind = -1.0;
     var timber_pigment = 1.0;
     var pane = vec2<f32>(0.0);
+    var source_stone_relief = false;
+    var timber_relief_uv = vec2<f32>(0.0);
     var source_forest_floor = false;
     var woodland_floor_light = vec3<f32>(1.0);
 @if(VERTEX_UVS_A) {
@@ -790,6 +854,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     town_glass=town_glass || source_glass;
     let timber=vec2<f32>(in.uv.x,in.uv.y-1184.0);
     town_timber=all(timber>=vec2<f32>(0.0)) && all(timber<vec2<f32>(16.0));
+    timber_relief_uv=timber;
     city_source_window = in.uv.y >= 1280.0 && in.uv.y <= 1280.25;
     atlas_paint = abs(in.uv.x - 86400.0) < 0.5;
     source_road=in.uv.x>=79500.0 && in.uv.x<81500.0
@@ -799,8 +864,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     source_fabric = in.uv.x >= 82000.0 && in.uv.x < 82100.0
         && in.uv.y >= 3500.0 && in.uv.y < 4000.0;
     source_painted = source_painted || (abs(in.uv.x - 86100.0) < 0.5 && abs(in.uv.y - 85000.0) < 0.5) || source_fabric || source_paving || city_source_window || abs(in.uv.x - 85000.0) < 0.5 || abs(in.uv.x - 86200.0) < 0.5 || town_source_paint || town_glass || town_timber;
-    if (abs(in.uv.x - 86100.0) < 0.5 || abs(in.uv.x - 85000.0) < 0.5)
-        && abs(in.uv.y - 85000.0) < 0.5 {
+    source_stone_relief=(abs(in.uv.x - 86100.0) < 0.5 || abs(in.uv.x - 85000.0) < 0.5)
+        && abs(in.uv.y - 85000.0) < 0.5;
+    if source_stone_relief {
         // Native dry stone and rooted sea stone retain their source pigment.
         // Continuous world coordinates weld grain across the sculpt's paint
         // seams; fine pores fade before they can shimmer at a distance.
@@ -1960,7 +2026,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if source_paving { response = vec3<f32>(0.94, 0.025, 0.30); }
     if source_fabric { response = vec3<f32>(0.98, 0.02, 0.15); }
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
-    if source_mineral { response = vec3<f32>(0.96, 0.025, 0.30); }
+    if source_mineral || source_stone_relief || styled_outdoor_rock {
+        response = vec3<f32>(0.92, 0.028, 0.36);
+    }
     if source_buoy { response = vec3<f32>(0.65, 0.035, 0.40); }
     if town_paint_kind == 0.0 { response = vec3<f32>(0.40, 0.04, 0.85); } // ceramic
     if town_paint_kind == 1.0 { response = vec3<f32>(0.94, 0.025, 0.35); } // plaster
@@ -1978,6 +2046,81 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if water_reflection.w > 0.5 {
         response = vec3<f32>(0.22, 0.02, water_reflection.z);
         N = water_normal;
+    }
+    // Apply only authenticated hard/wood materials in a real Minnesota
+    // outdoor scene; no atlas sprites, foliage, skin, water, emitters or
+    // interior palettes can accidentally inherit this relief. All shadow
+    // and occluder passes continue using the true geometric normal.
+    let craft_mineral=source_stone_relief||styled_outdoor_rock||source_mineral;
+    let craft_solid=source_paving||source_concrete||town_paint_kind>=0.0||craft_mineral;
+    if terrain.sun_plane.z>0.0 && water_reflection.w<0.5
+        && !frozen_platform && !town_glass && !city_source_window && (craft_solid||town_timber) {
+        let unit=max(terrain.water_enabled.y,0.001);
+        let world=vec3<f32>(surface.world_position.x+terrain.water_enabled.z,
+            surface.world_position.y,surface.world_position.z+terrain.water_enabled.w)/unit;
+        let footprint=max(length(world_dx),length(world_dy))/unit;
+        let geom=surface.world_normal;
+        var gradient=vec3<f32>(0.0);
+        var value=0.5;
+        var roughness_variation=0.04;
+        var relief_weight=0.80;
+        // Distinct matte profiles, with larger shallow mineral relief and
+        // trowelled plaster rather than common generic noise/specularity.
+        if craft_solid {
+            var frequency=vec3<f32>(5.0);
+            var height=0.023;
+            var pore_frequency=vec3<f32>(23.0);
+            var pore_height=0.0038;
+            if source_paving {frequency=vec3<f32>(8.0,5.0,8.0);height=0.015;pore_height=0.0027;}
+            if source_road {frequency=vec3<f32>(12.0,5.0,12.0);height=0.009;pore_height=0.0020;}
+            if source_concrete {frequency=vec3<f32>(6.0);height=0.012;pore_height=0.0020;}
+            if town_paint_kind==0.0 {frequency=vec3<f32>(4.0,6.0,4.0);height=0.009;pore_height=0.0010;roughness_variation=0.065;}
+            if town_paint_kind==1.0 {frequency=vec3<f32>(7.0,4.0,7.0);height=0.008;pore_height=0.0018;}
+            if town_paint_kind==2.0 {frequency=vec3<f32>(8.0,3.5,8.0);height=0.013;pore_height=0.0024;}
+            if town_paint_kind==3.0 {frequency=vec3<f32>(11.0);height=0.012;pore_height=0.0028;}
+            if town_paint_kind==4.0 {frequency=vec3<f32>(4.0,11.0,4.0);height=0.018;pore_height=0.0024;}
+            if craft_mineral {frequency=vec3<f32>(4.6,5.8,4.6);height=0.029;pore_frequency=vec3<f32>(19.0);pore_height=0.0040;}
+            let coarse=relief_fade(footprint*max(max(frequency.x,frequency.y),frequency.z));
+            let pore=relief_fade(footprint*max(max(pore_frequency.x,pore_frequency.y),pore_frequency.z));
+            if coarse>0.0 {
+                let field=relief_field(world*frequency);
+                gradient=field.xyz*frequency*height*coarse;
+                value=mix(0.5,field.w,coarse);
+            }
+            if pore>0.0 {
+                let field=relief_field(world*pore_frequency+vec3<f32>(11.3,4.7,29.1));
+                gradient+=field.xyz*pore_frequency*pore_height*pore;
+                value=mix(value,field.w,0.28*pore);
+            }
+        }
+@if(VERTEX_UVS_A) {
+        if town_timber {
+            // Long narrow fibers follow the model's actual UV member axis.
+            // A lower-frequency annual-ring warp prevents uniform scratches.
+            let freq=vec2<f32>(14.0,0.68);
+            let warped=timber_relief_uv+vec2<f32>(
+                0.025*sin(timber_relief_uv.y*1.7),0.0);
+            let fade=relief_fade(max(length(uv_dx*freq),length(uv_dy*freq)));
+            if fade>0.0 {
+                let wood=timber_relief(warped*freq);
+                let slope=wood.xy*freq*fade;
+                let warp_x=0.0425*cos(timber_relief_uv.y*1.7);
+                let corrected=vec2<f32>(slope.x,slope.y+slope.x*warp_x);
+                gradient=relief_uv_gradient(geom,world_dx,world_dy,
+                    dot(corrected,uv_dx)*unit*0.010,dot(corrected,uv_dy)*unit*0.010);
+                value=mix(0.5,wood.z,fade);
+            }
+            roughness_variation=0.13;
+            relief_weight=0.68;
+        }
+}
+        let bumped=bounded_bump(geom,gradient);
+        N=normalize(N+(bumped-geom));
+        response.x=clamp(response.x+(value-0.5)*roughness_variation,0.12,1.0);
+        // Relative diffuse key change adds actual raking-light depth rather
+        // than painting extra dark speckles over the existing source colors.
+        let key_delta=max(dot(bumped,sun_direction),0.0)-max(dot(geom,sun_direction),0.0);
+        shaded*=1.0+clamp(key_delta*relief_weight,-0.19,0.19)*sun_gain*visibility;
     }
     let metallic = clamp(surface.material.metallic, 0.0, 1.0);
     if metallic > 0.0 { response.z = max(response.z, metallic); }
