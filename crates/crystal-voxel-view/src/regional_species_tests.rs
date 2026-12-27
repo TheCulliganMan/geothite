@@ -1084,3 +1084,26 @@ fn native_driftless_karst_rock_jaws_and_braces_remain_attached_in_real_poses() {
         }
     }
 }
+
+#[test]
+fn native_orthocone_chamber_shell_and_articulated_tendrils_remain_attached_in_poses() {
+    for name in ["siphlet","obelurk"] {
+        let rig=fixture(name);check_skin(&rig);
+        assert!(rig.anatomy.iter().any(|p|p.name.contains("continuous articulated chambered orthocone shell")));
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("broad grasping cephalopod fin")).count(),2);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("curved weight-bearing muscular tendril")).count(),4);
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate(){
+            for step in 0..4 {
+                let at=step as f32/4.*rig.clip(clip).duration;
+                rig.sample_into(clip,at,Playback::Clamp,&mut pose).expect("actual native orthocone pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4{
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+            rig.sample_swimming(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,16+step);
+        }
+    }
+}
