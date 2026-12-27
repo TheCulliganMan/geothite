@@ -13,7 +13,8 @@ kit=bpy.data.collections.new('Northstar / hero wardrobe sources');scene.collecti
 parts=[]
 palette={'cloth':(.025,.10,.29,1),'shade':(.014,.035,.075,1),'edge':(.13,.37,.64,1),
  'stitch':(.54,.74,.92,1),'rubber':(.89,.85,.73,1),'sole':(.04,.037,.055,1),
- 'leather':(.50,.12,.075,1),'accent':(.90,.33,.12,1),'hardware':(.82,.55,.20,1)}
+ 'leather':(.50,.12,.075,1),'accent':(.90,.33,.12,1),'hardware':(.82,.55,.20,1),
+ 'hair':(.14,.075,.036,1),'hair-shadow':(.063,.025,.013,1),'hair-glint':(.27,.14,.064,1)}
 materials={}
 for n,c in palette.items():
  m=bpy.data.materials.new(n);m.diffuse_color=c;m.use_nodes=True
@@ -106,6 +107,35 @@ cap_bill('cap')
 # Ranger field cap is its own style: broad sun visor and crown patch. It
 # inherits ranger greens, gold rank hardware and the actual model's face.
 cap_bill('ranger',1.085,1.12)
+# Anime sweep fringe beneath the hero cap: four asymmetric tapered hair
+# volumes, attached to the native skull. Curves deliberately frame rather
+# than cover both eye whites. Hair color is selected by the existing editor.
+def lock_mesh(name,role,control,radii):
+ cols=12;rows=16;verts=[];faces=[]
+ points=[Vector(p) for p in control]
+ for j in range(rows+1):
+  t=j/rows; u=1-t
+  p=u**3*points[0]+3*u*u*t*points[1]+3*u*t*t*points[2]+t**3*points[3]
+  d=(3*u*u*(points[1]-points[0])+6*u*t*(points[2]-points[1])+3*t*t*(points[3]-points[2])).normalized()
+  x=d.cross(Vector((0,0,1))).normalized();z=x.cross(d).normalized()
+  # Broad elliptical outer lock, tapering to a pointed swept tip.
+  r=math.sin(math.pi*t)**.54
+  width=r*(radii[0]*(1-t)+radii[1]*t)
+  n=1 if j in (0,rows) else cols
+  for k in range(n):
+   a=2*math.pi*k/cols
+   verts.append(tuple(p+width*(math.cos(a)*x+.7*math.sin(a)*z)))
+ def idx(j,k):return 1+(j-1)*cols+k%cols
+ for k in range(cols):
+  faces.append((0,idx(1,k),idx(1,k+1)))
+  for j in range(1,rows-1):faces.append((idx(j,k),idx(j+1,k),idx(j+1,k+1),idx(j,k+1)))
+  faces.append((idx(rows-1,k),len(verts)-1,idx(rows-1,k+1)))
+ make('sweep',name,'Head',role,verts,faces,1)
+lock_mesh('left swept fringe','hair',[(-.13,3.48,.37),(-.21,3.36,.55),(-.30,3.28,.53),(-.45,3.126,.31)],(.115,.09))
+lock_mesh('left narrow companion','hair-glint',[(-.31,3.45,.38),(-.38,3.35,.47),(-.44,3.25,.42),(-.49,3.15,.28)],(.060,.045))
+lock_mesh('right temple lock','hair-shadow',[(.24,3.46,.34),(.33,3.34,.46),(.41,3.22,.37),(.438,3.077,.27)],(.09,.065))
+lock_mesh('short side swept point','hair',[(.15,3.43,.42),(.21,3.33,.54),(.30,3.28,.49),(.33,3.18,.37)],(.082,.06))
+
 # Original adventure pack outer shell: rounded bottom roll, fuller
 # independent front pocket, raised flap and zipper path instead of flat box.
 rings('pack','shaped canvas bag','Chest','cloth',
@@ -155,7 +185,7 @@ scene['source']='Native weighted wardrobe / original Blender geometry'
 # Save source in bind pose first; the studio gallery is a separate file.
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'hero-wardrobe.blend').resolve()),compress=True)
 groups={'cap':(-2.0,0,-3.345),'ranger':(-.48,0,-3.345),'pack':(.95,0,-1.426),
- 'shoe_left':(2.1,.1,0),'shoe_right':(2.1,.1,0)}
+ 'shoe_left':(2.1,.1,0),'shoe_right':(2.1,.1,0),'sweep':(-2.0,0,-3.345)}
 # The field ranger shares the tailored crown shape but has its own longer
 # visor, native forest-green cloth, and gold-toned stitch material.
 for ob in list(kit.objects):
@@ -165,6 +195,7 @@ for ob in list(kit.objects):
 for ob in kit.objects:
  g=ob.name.split(' / ')[0]
  ob.location=groups[g]
+ if g=='sweep': ob.hide_render=True
  if g=='ranger':
   role=ob.get('material_role','cloth')
   if role in ('cloth','shade','edge','stitch'):
