@@ -1,0 +1,1356 @@
+{
+  "source": "2603 guide/v1/encounters + canonical acquisition-v01 encounter-progression-gates + candidate ecology 1f62b04e (R1 Snugslug/Hushbat; R2 Pendulop/Settkit, R3 Burrowbill/Tactunnel, R4 Pucklet/Flossail).",
+  "scope": "Live regional display numbering only; stable IDs unchanged. Biome bands reflect practical travel/field-method progression.",
+  "species": [
+    {
+      "id": "MN_001",
+      "name": "Pouchid",
+      "old": 1,
+      "new": 1
+    },
+    {
+      "id": "MN_002",
+      "name": "Slipperina",
+      "old": 2,
+      "new": 2
+    },
+    {
+      "id": "MN_003",
+      "name": "Cyprielle",
+      "old": 3,
+      "new": 3
+    },
+    {
+      "id": "MN_274",
+      "name": "Kindlit",
+      "old": 4,
+      "new": 4
+    },
+    {
+      "id": "MN_275",
+      "name": "Rimepelt",
+      "old": 5,
+      "new": 5
+    },
+    {
+      "id": "MN_276",
+      "name": "Borealynx",
+      "old": 6,
+      "new": 6
+    },
+    {
+      "id": "MN_010",
+      "name": "Birchit",
+      "old": 7,
+      "new": 7
+    },
+    {
+      "id": "MN_011",
+      "name": "Portabeau",
+      "old": 8,
+      "new": 8
+    },
+    {
+      "id": "MN_012",
+      "name": "Voyagear",
+      "old": 9,
+      "new": 9
+    },
+    {
+      "id": "MN_110",
+      "name": "Nibbin",
+      "old": 10,
+      "new": 10
+    },
+    {
+      "id": "MN_111",
+      "name": "Cacheek",
+      "old": 11,
+      "new": 11
+    },
+    {
+      "id": "MN_112",
+      "name": "Furrowbank",
+      "old": 12,
+      "new": 12
+    },
+    {
+      "id": "MN_125",
+      "name": "Podlet",
+      "old": 59,
+      "new": 13
+    },
+    {
+      "id": "MN_126",
+      "name": "Flossail",
+      "old": 60,
+      "new": 14
+    },
+    {
+      "id": "MN_127",
+      "name": "Parafloss",
+      "old": 61,
+      "new": 15
+    },
+    {
+      "id": "MN_025",
+      "name": "Pinit",
+      "old": 22,
+      "new": 16
+    },
+    {
+      "id": "MN_026",
+      "name": "Pitchwick",
+      "old": 23,
+      "new": 17
+    },
+    {
+      "id": "MN_027",
+      "name": "Pyropine",
+      "old": 24,
+      "new": 18
+    },
+    {
+      "id": "MN_215",
+      "name": "Tesslarv",
+      "old": 31,
+      "new": 19
+    },
+    {
+      "id": "MN_216",
+      "name": "Mothosaic",
+      "old": 32,
+      "new": 20
+    },
+    {
+      "id": "MN_022",
+      "name": "Rustlebee",
+      "old": 19,
+      "new": 21
+    },
+    {
+      "id": "MN_023",
+      "name": "Patchebee",
+      "old": 20,
+      "new": 22
+    },
+    {
+      "id": "MN_024",
+      "name": "Rivetqueen",
+      "old": 21,
+      "new": 23
+    },
+    {
+      "id": "MN_241",
+      "name": "Dewdant",
+      "old": 62,
+      "new": 24
+    },
+    {
+      "id": "MN_242",
+      "name": "Barricant",
+      "old": 63,
+      "new": 25
+    },
+    {
+      "id": "MN_065",
+      "name": "Midgebit",
+      "old": 113,
+      "new": 26
+    },
+    {
+      "id": "MN_066",
+      "name": "Skeeterex",
+      "old": 114,
+      "new": 27
+    },
+    {
+      "id": "MN_192",
+      "name": "Driptip",
+      "old": 39,
+      "new": 28
+    },
+    {
+      "id": "MN_193",
+      "name": "Sinknook",
+      "old": 40,
+      "new": 29
+    },
+    {
+      "id": "MN_194",
+      "name": "Karstalker",
+      "old": 41,
+      "new": 30
+    },
+    {
+      "id": "MN_257",
+      "name": "Hushiss",
+      "old": 35,
+      "new": 31
+    },
+    {
+      "id": "MN_258",
+      "name": "Castanake",
+      "old": 36,
+      "new": 32
+    },
+    {
+      "id": "MN_334",
+      "name": "Hushbat",
+      "old": 201,
+      "new": 33
+    },
+    {
+      "id": "MN_335",
+      "name": "Deepulse",
+      "old": 202,
+      "new": 34
+    },
+    {
+      "id": "MN_336",
+      "name": "Noctector",
+      "old": 203,
+      "new": 35
+    },
+    {
+      "id": "MN_344",
+      "name": "Tactunnel",
+      "old": 211,
+      "new": 36
+    },
+    {
+      "id": "MN_067",
+      "name": "Clinklaw",
+      "old": 115,
+      "new": 37
+    },
+    {
+      "id": "MN_068",
+      "name": "Trapnack",
+      "old": 116,
+      "new": 38
+    },
+    {
+      "id": "MN_139",
+      "name": "Chorip",
+      "old": 73,
+      "new": 39
+    },
+    {
+      "id": "MN_140",
+      "name": "Choirbog",
+      "old": 74,
+      "new": 40
+    },
+    {
+      "id": "MN_320",
+      "name": "Snugslug",
+      "old": 187,
+      "new": 41
+    },
+    {
+      "id": "MN_321",
+      "name": "Mantlsnail",
+      "old": 188,
+      "new": 42
+    },
+    {
+      "id": "MN_322",
+      "name": "Cloisterra",
+      "old": 189,
+      "new": 43
+    },
+    {
+      "id": "MN_201",
+      "name": "Trilume",
+      "old": 44,
+      "new": 44
+    },
+    {
+      "id": "MN_202",
+      "name": "Panoplite",
+      "old": 45,
+      "new": 45
+    },
+    {
+      "id": "MN_203",
+      "name": "Siphlet",
+      "old": 46,
+      "new": 46
+    },
+    {
+      "id": "MN_204",
+      "name": "Obelurk",
+      "old": 47,
+      "new": 47
+    },
+    {
+      "id": "MN_107",
+      "name": "Tussnip",
+      "old": 16,
+      "new": 48
+    },
+    {
+      "id": "MN_108",
+      "name": "Silksod",
+      "old": 17,
+      "new": 49
+    },
+    {
+      "id": "MN_109",
+      "name": "Dakotaskip",
+      "old": 18,
+      "new": 50
+    },
+    {
+      "id": "MN_053",
+      "name": "Crispip",
+      "old": 25,
+      "new": 51
+    },
+    {
+      "id": "MN_054",
+      "name": "Cidermaw",
+      "old": 26,
+      "new": 52
+    },
+    {
+      "id": "MN_113",
+      "name": "Pipboom",
+      "old": 51,
+      "new": 53
+    },
+    {
+      "id": "MN_114",
+      "name": "Boomruff",
+      "old": 52,
+      "new": 54
+    },
+    {
+      "id": "MN_115",
+      "name": "Prairondo",
+      "old": 53,
+      "new": 55
+    },
+    {
+      "id": "MN_116",
+      "name": "Bluestip",
+      "old": 54,
+      "new": 56
+    },
+    {
+      "id": "MN_117",
+      "name": "Stembolt",
+      "old": 55,
+      "new": 57
+    },
+    {
+      "id": "MN_118",
+      "name": "Prairion",
+      "old": 56,
+      "new": 58
+    },
+    {
+      "id": "MN_143",
+      "name": "Clickit",
+      "old": 57,
+      "new": 59
+    },
+    {
+      "id": "MN_144",
+      "name": "Windhopper",
+      "old": 58,
+      "new": 60
+    },
+    {
+      "id": "MN_135",
+      "name": "Vanechick",
+      "old": 64,
+      "new": 61
+    },
+    {
+      "id": "MN_136",
+      "name": "Silohawk",
+      "old": 65,
+      "new": 62
+    },
+    {
+      "id": "MN_104",
+      "name": "Sodcalf",
+      "old": 67,
+      "new": 63
+    },
+    {
+      "id": "MN_105",
+      "name": "Rumblehide",
+      "old": 68,
+      "new": 64
+    },
+    {
+      "id": "MN_106",
+      "name": "Thundraze",
+      "old": 69,
+      "new": 65
+    },
+    {
+      "id": "MN_218",
+      "name": "Zapsap",
+      "old": 70,
+      "new": 66
+    },
+    {
+      "id": "MN_219",
+      "name": "Tapacitor",
+      "old": 71,
+      "new": 67
+    },
+    {
+      "id": "MN_220",
+      "name": "Beetynamo",
+      "old": 72,
+      "new": 68
+    },
+    {
+      "id": "MN_028",
+      "name": "Oatlet",
+      "old": 76,
+      "new": 69
+    },
+    {
+      "id": "MN_029",
+      "name": "Millimp",
+      "old": 77,
+      "new": 70
+    },
+    {
+      "id": "MN_030",
+      "name": "Flourgeist",
+      "old": 78,
+      "new": 71
+    },
+    {
+      "id": "MN_137",
+      "name": "Knotlet",
+      "old": 181,
+      "new": 72
+    },
+    {
+      "id": "MN_138",
+      "name": "Lasserp",
+      "old": 182,
+      "new": 73
+    },
+    {
+      "id": "MN_270",
+      "name": "Knotitan",
+      "old": 183,
+      "new": 74
+    },
+    {
+      "id": "MN_347",
+      "name": "Pendulop",
+      "old": 214,
+      "new": 75
+    },
+    {
+      "id": "MN_348",
+      "name": "Settkit",
+      "old": 215,
+      "new": 76
+    },
+    {
+      "id": "MN_349",
+      "name": "Braclaw",
+      "old": 216,
+      "new": 77
+    },
+    {
+      "id": "MN_350",
+      "name": "Riftmaul",
+      "old": 217,
+      "new": 78
+    },
+    {
+      "id": "MN_267",
+      "name": "Tapduck",
+      "old": 13,
+      "new": 79
+    },
+    {
+      "id": "MN_268",
+      "name": "Dartduck",
+      "old": 14,
+      "new": 80
+    },
+    {
+      "id": "MN_092",
+      "name": "Greytag",
+      "old": 15,
+      "new": 81
+    },
+    {
+      "id": "MN_063",
+      "name": "Mayquip",
+      "old": 29,
+      "new": 82
+    },
+    {
+      "id": "MN_064",
+      "name": "Hatchrush",
+      "old": 30,
+      "new": 83
+    },
+    {
+      "id": "MN_291",
+      "name": "Mudnip",
+      "old": 48,
+      "new": 84
+    },
+    {
+      "id": "MN_292",
+      "name": "Bankmaw",
+      "old": 49,
+      "new": 85
+    },
+    {
+      "id": "MN_154",
+      "name": "Hissip",
+      "old": 130,
+      "new": 86
+    },
+    {
+      "id": "MN_155",
+      "name": "Crosspout",
+      "old": 131,
+      "new": 87
+    },
+    {
+      "id": "MN_156",
+      "name": "Contrakett",
+      "old": 132,
+      "new": 88
+    },
+    {
+      "id": "MN_312",
+      "name": "Velvawn",
+      "old": 140,
+      "new": 89
+    },
+    {
+      "id": "MN_313",
+      "name": "Shedstag",
+      "old": 141,
+      "new": 90
+    },
+    {
+      "id": "MN_293",
+      "name": "Burrbud",
+      "old": 133,
+      "new": 91
+    },
+    {
+      "id": "MN_294",
+      "name": "Burroot",
+      "old": 134,
+      "new": 92
+    },
+    {
+      "id": "MN_337",
+      "name": "Burrowbill",
+      "old": 204,
+      "new": 93
+    },
+    {
+      "id": "MN_338",
+      "name": "Bankwing",
+      "old": 205,
+      "new": 94
+    },
+    {
+      "id": "MN_298",
+      "name": "Bristub",
+      "old": 27,
+      "new": 95
+    },
+    {
+      "id": "MN_299",
+      "name": "Latchquill",
+      "old": 28,
+      "new": 96
+    },
+    {
+      "id": "MN_149",
+      "name": "Pothollow",
+      "old": 75,
+      "new": 97
+    },
+    {
+      "id": "MN_013",
+      "name": "Riceling",
+      "old": 105,
+      "new": 98
+    },
+    {
+      "id": "MN_014",
+      "name": "Reedraft",
+      "old": 106,
+      "new": 99
+    },
+    {
+      "id": "MN_015",
+      "name": "Zizalith",
+      "old": 107,
+      "new": 100
+    },
+    {
+      "id": "MN_259",
+      "name": "Rillbow",
+      "old": 37,
+      "new": 101
+    },
+    {
+      "id": "MN_260",
+      "name": "Torrout",
+      "old": 38,
+      "new": 102
+    },
+    {
+      "id": "MN_211",
+      "name": "Pinglet",
+      "old": 33,
+      "new": 103
+    },
+    {
+      "id": "MN_212",
+      "name": "Paddarray",
+      "old": 34,
+      "new": 104
+    },
+    {
+      "id": "MN_182",
+      "name": "Scutlet",
+      "old": 156,
+      "new": 105
+    },
+    {
+      "id": "MN_183",
+      "name": "Barbelisk",
+      "old": 157,
+      "new": 106
+    },
+    {
+      "id": "MN_316",
+      "name": "Rondive",
+      "old": 50,
+      "new": 107
+    },
+    {
+      "id": "MN_049",
+      "name": "Castorock",
+      "old": 42,
+      "new": 108
+    },
+    {
+      "id": "MN_050",
+      "name": "Castoroar",
+      "old": 43,
+      "new": 109
+    },
+    {
+      "id": "MN_186",
+      "name": "Jotlet",
+      "old": 98,
+      "new": 110
+    },
+    {
+      "id": "MN_187",
+      "name": "Memofold",
+      "old": 99,
+      "new": 111
+    },
+    {
+      "id": "MN_188",
+      "name": "Recallisk",
+      "old": 100,
+      "new": 112
+    },
+    {
+      "id": "MN_189",
+      "name": "Riffbit",
+      "old": 101,
+      "new": 113
+    },
+    {
+      "id": "MN_190",
+      "name": "Dynarill",
+      "old": 102,
+      "new": 114
+    },
+    {
+      "id": "MN_191",
+      "name": "Cascavolt",
+      "old": 103,
+      "new": 115
+    },
+    {
+      "id": "MN_198",
+      "name": "Pipulse",
+      "old": 95,
+      "new": 116
+    },
+    {
+      "id": "MN_199",
+      "name": "Cadenset",
+      "old": 96,
+      "new": 117
+    },
+    {
+      "id": "MN_200",
+      "name": "Valorythm",
+      "old": 97,
+      "new": 118
+    },
+    {
+      "id": "MN_045",
+      "name": "Flapip",
+      "old": 79,
+      "new": 119
+    },
+    {
+      "id": "MN_046",
+      "name": "Stackajack",
+      "old": 80,
+      "new": 120
+    },
+    {
+      "id": "MN_083",
+      "name": "Berryboo",
+      "old": 81,
+      "new": 121
+    },
+    {
+      "id": "MN_084",
+      "name": "Muffiend",
+      "old": 82,
+      "new": 122
+    },
+    {
+      "id": "MN_077",
+      "name": "Totlit",
+      "old": 83,
+      "new": 123
+    },
+    {
+      "id": "MN_078",
+      "name": "Casserogre",
+      "old": 84,
+      "new": 124
+    },
+    {
+      "id": "MN_079",
+      "name": "Curdlet",
+      "old": 85,
+      "new": 125
+    },
+    {
+      "id": "MN_080",
+      "name": "Squeakurd",
+      "old": 86,
+      "new": 126
+    },
+    {
+      "id": "MN_195",
+      "name": "Doughlin",
+      "old": 87,
+      "new": 127
+    },
+    {
+      "id": "MN_196",
+      "name": "Crumcone",
+      "old": 88,
+      "new": 128
+    },
+    {
+      "id": "MN_197",
+      "name": "Pailbaron",
+      "old": 89,
+      "new": 129
+    },
+    {
+      "id": "MN_230",
+      "name": "Pipcorn",
+      "old": 90,
+      "new": 130
+    },
+    {
+      "id": "MN_231",
+      "name": "Pufflare",
+      "old": 91,
+      "new": 131
+    },
+    {
+      "id": "MN_232",
+      "name": "Popummel",
+      "old": 92,
+      "new": 132
+    },
+    {
+      "id": "MN_213",
+      "name": "Chislet",
+      "old": 93,
+      "new": 133
+    },
+    {
+      "id": "MN_214",
+      "name": "Buttermuse",
+      "old": 94,
+      "new": 134
+    },
+    {
+      "id": "MN_180",
+      "name": "Cinderfin",
+      "old": 149,
+      "new": 135
+    },
+    {
+      "id": "MN_181",
+      "name": "Brinebraze",
+      "old": 150,
+      "new": 136
+    },
+    {
+      "id": "MN_034",
+      "name": "Pucklet",
+      "old": 165,
+      "new": 137
+    },
+    {
+      "id": "MN_035",
+      "name": "Skatuff",
+      "old": 166,
+      "new": 138
+    },
+    {
+      "id": "MN_036",
+      "name": "Goalossus",
+      "old": 167,
+      "new": 139
+    },
+    {
+      "id": "MN_089",
+      "name": "Lutebrisk",
+      "old": 171,
+      "new": 140
+    },
+    {
+      "id": "MN_016",
+      "name": "Agatot",
+      "old": 142,
+      "new": 141
+    },
+    {
+      "id": "MN_017",
+      "name": "Bandrake",
+      "old": 143,
+      "new": 142
+    },
+    {
+      "id": "MN_018",
+      "name": "Fortigard",
+      "old": 144,
+      "new": 143
+    },
+    {
+      "id": "MN_163",
+      "name": "Mitwist",
+      "old": 151,
+      "new": 144
+    },
+    {
+      "id": "MN_164",
+      "name": "Mispair",
+      "old": 152,
+      "new": 145
+    },
+    {
+      "id": "MN_165",
+      "name": "Shawlter",
+      "old": 153,
+      "new": 146
+    },
+    {
+      "id": "MN_308",
+      "name": "Crookit",
+      "old": 138,
+      "new": 147
+    },
+    {
+      "id": "MN_309",
+      "name": "Crookveil",
+      "old": 139,
+      "new": 148
+    },
+    {
+      "id": "MN_325",
+      "name": "Owletch",
+      "old": 192,
+      "new": 149
+    },
+    {
+      "id": "MN_326",
+      "name": "Hollowl",
+      "old": 193,
+      "new": 150
+    },
+    {
+      "id": "MN_327",
+      "name": "Gloamowl",
+      "old": 194,
+      "new": 151
+    },
+    {
+      "id": "MN_051",
+      "name": "Leechimp",
+      "old": 111,
+      "new": 152
+    },
+    {
+      "id": "MN_052",
+      "name": "Leechurge",
+      "old": 112,
+      "new": 153
+    },
+    {
+      "id": "MN_043",
+      "name": "Jiglet",
+      "old": 117,
+      "new": 154
+    },
+    {
+      "id": "MN_044",
+      "name": "Trollure",
+      "old": 118,
+      "new": 155
+    },
+    {
+      "id": "MN_318",
+      "name": "Crappeller",
+      "old": 119,
+      "new": 156
+    },
+    {
+      "id": "MN_263",
+      "name": "Pikeling",
+      "old": 120,
+      "new": 157
+    },
+    {
+      "id": "MN_264",
+      "name": "Pikeman",
+      "old": 121,
+      "new": 158
+    },
+    {
+      "id": "MN_265",
+      "name": "Musketunge",
+      "old": 122,
+      "new": 159
+    },
+    {
+      "id": "MN_131",
+      "name": "Tugget",
+      "old": 147,
+      "new": 160
+    },
+    {
+      "id": "MN_132",
+      "name": "Lakernaut",
+      "old": 148,
+      "new": 161
+    },
+    {
+      "id": "MN_261",
+      "name": "Keypout",
+      "old": 123,
+      "new": 162
+    },
+    {
+      "id": "MN_262",
+      "name": "Latchusk",
+      "old": 124,
+      "new": 163
+    },
+    {
+      "id": "MN_040",
+      "name": "Loobit",
+      "old": 108,
+      "new": 164
+    },
+    {
+      "id": "MN_041",
+      "name": "Yodeloon",
+      "old": 109,
+      "new": 165
+    },
+    {
+      "id": "MN_042",
+      "name": "Reverloon",
+      "old": 110,
+      "new": 166
+    },
+    {
+      "id": "MN_047",
+      "name": "Hatchit",
+      "old": 128,
+      "new": 167
+    },
+    {
+      "id": "MN_048",
+      "name": "Doublehex",
+      "old": 129,
+      "new": 168
+    },
+    {
+      "id": "MN_119",
+      "name": "Pasquib",
+      "old": 175,
+      "new": 169
+    },
+    {
+      "id": "MN_120",
+      "name": "Thawbonnet",
+      "old": 176,
+      "new": 170
+    },
+    {
+      "id": "MN_121",
+      "name": "Vernacape",
+      "old": 177,
+      "new": 171
+    },
+    {
+      "id": "MN_328",
+      "name": "Bitterry",
+      "old": 195,
+      "new": 172
+    },
+    {
+      "id": "MN_331",
+      "name": "Trailpup",
+      "old": 198,
+      "new": 173
+    },
+    {
+      "id": "MN_332",
+      "name": "Pathfang",
+      "old": 199,
+      "new": 174
+    },
+    {
+      "id": "MN_333",
+      "name": "Waywolf",
+      "old": 200,
+      "new": 175
+    },
+    {
+      "id": "MN_345",
+      "name": "Rekink",
+      "old": 212,
+      "new": 176
+    },
+    {
+      "id": "MN_346",
+      "name": "Revertail",
+      "old": 213,
+      "new": 177
+    },
+    {
+      "id": "MN_277",
+      "name": "Kensigard",
+      "old": 104,
+      "new": 178
+    },
+    {
+      "id": "MN_221",
+      "name": "Emberm",
+      "old": 125,
+      "new": 179
+    },
+    {
+      "id": "MN_222",
+      "name": "Smoulden",
+      "old": 126,
+      "new": 180
+    },
+    {
+      "id": "MN_223",
+      "name": "Cinderfen",
+      "old": 127,
+      "new": 181
+    },
+    {
+      "id": "MN_295",
+      "name": "Wadebud",
+      "old": 135,
+      "new": 182
+    },
+    {
+      "id": "MN_296",
+      "name": "Rakehorn",
+      "old": 136,
+      "new": 183
+    },
+    {
+      "id": "MN_297",
+      "name": "Marshrack",
+      "old": 137,
+      "new": 184
+    },
+    {
+      "id": "MN_004",
+      "name": "Cindore",
+      "old": 159,
+      "new": 185
+    },
+    {
+      "id": "MN_005",
+      "name": "Pelletor",
+      "old": 160,
+      "new": 186
+    },
+    {
+      "id": "MN_006",
+      "name": "Mesablast",
+      "old": 161,
+      "new": 187
+    },
+    {
+      "id": "MN_145",
+      "name": "Cartick",
+      "old": 162,
+      "new": 188
+    },
+    {
+      "id": "MN_146",
+      "name": "Haulgeist",
+      "old": 163,
+      "new": 189
+    },
+    {
+      "id": "MN_150",
+      "name": "Canalarm",
+      "old": 164,
+      "new": 190
+    },
+    {
+      "id": "MN_101",
+      "name": "Taconib",
+      "old": 184,
+      "new": 191
+    },
+    {
+      "id": "MN_102",
+      "name": "Pelletank",
+      "old": 185,
+      "new": 192
+    },
+    {
+      "id": "MN_103",
+      "name": "Taconarch",
+      "old": 186,
+      "new": 193
+    },
+    {
+      "id": "MN_329",
+      "name": "Cubluff",
+      "old": 196,
+      "new": 194
+    },
+    {
+      "id": "MN_330",
+      "name": "Talursa",
+      "old": 197,
+      "new": 195
+    },
+    {
+      "id": "MN_174",
+      "name": "Loomlet",
+      "old": 154,
+      "new": 196
+    },
+    {
+      "id": "MN_175",
+      "name": "Inverveil",
+      "old": 155,
+      "new": 197
+    },
+    {
+      "id": "MN_339",
+      "name": "Snowpip",
+      "old": 206,
+      "new": 198
+    },
+    {
+      "id": "MN_340",
+      "name": "Squallfin",
+      "old": 207,
+      "new": 199
+    },
+    {
+      "id": "MN_341",
+      "name": "Whitewhirl",
+      "old": 208,
+      "new": 200
+    },
+    {
+      "id": "MN_075",
+      "name": "Wickit",
+      "old": 145,
+      "new": 201
+    },
+    {
+      "id": "MN_076",
+      "name": "Splitbeam",
+      "old": 146,
+      "new": 202
+    },
+    {
+      "id": "MN_094",
+      "name": "Wreckquiem",
+      "old": 158,
+      "new": 203
+    },
+    {
+      "id": "MN_147",
+      "name": "Crowscare",
+      "old": 66,
+      "new": 204
+    },
+    {
+      "id": "MN_128",
+      "name": "Driftpeg",
+      "old": 172,
+      "new": 205
+    },
+    {
+      "id": "MN_129",
+      "name": "Fencicle",
+      "old": 173,
+      "new": 206
+    },
+    {
+      "id": "MN_130",
+      "name": "Rimeguard",
+      "old": 174,
+      "new": 207
+    },
+    {
+      "id": "MN_037",
+      "name": "Sparkveil",
+      "old": 178,
+      "new": 208
+    },
+    {
+      "id": "MN_038",
+      "name": "Aurorill",
+      "old": 179,
+      "new": 209
+    },
+    {
+      "id": "MN_039",
+      "name": "Polarisma",
+      "old": 180,
+      "new": 210
+    },
+    {
+      "id": "MN_323",
+      "name": "Flurrit",
+      "old": 190,
+      "new": 211
+    },
+    {
+      "id": "MN_324",
+      "name": "Hareskift",
+      "old": 191,
+      "new": 212
+    },
+    {
+      "id": "MN_342",
+      "name": "Skimnymph",
+      "old": 209,
+      "new": 213
+    },
+    {
+      "id": "MN_343",
+      "name": "Rimefoil",
+      "old": 210,
+      "new": 214
+    },
+    {
+      "id": "MN_087",
+      "name": "Scraplow",
+      "old": 168,
+      "new": 215
+    },
+    {
+      "id": "MN_088",
+      "name": "Plowzer",
+      "old": 169,
+      "new": 216
+    },
+    {
+      "id": "MN_090",
+      "name": "Sludgeski",
+      "old": 170,
+      "new": 217
+    },
+    {
+      "id": "MN_151",
+      "name": "Wrigglet",
+      "old": 218,
+      "new": 218
+    },
+    {
+      "id": "MN_152",
+      "name": "Pupump",
+      "old": 219,
+      "new": 219
+    },
+    {
+      "id": "MN_153",
+      "name": "Mosquitan",
+      "old": 220,
+      "new": 220
+    },
+    {
+      "id": "MN_095",
+      "name": "Babehemoth",
+      "old": 221,
+      "new": 221
+    },
+    {
+      "id": "MN_096",
+      "name": "Kettlurk",
+      "old": 222,
+      "new": 222
+    },
+    {
+      "id": "MN_319",
+      "name": "Verdigrim",
+      "old": 223,
+      "new": 223
+    },
+    {
+      "id": "MN_098",
+      "name": "Bunjant",
+      "old": 224,
+      "new": 224
+    },
+    {
+      "id": "MN_099",
+      "name": "Vergloom",
+      "old": 225,
+      "new": 225
+    }
+  ]
+}
