@@ -133,190 +133,33 @@ pub(super) fn loon(m: &mut Model, name: &str) {
 }
 pub(super) fn duck(m: &mut Model, name: &str) {
     let baby = name == "tapduck";
-    let runner = name == "dartduck";
-    let plumage = if baby { LIGHT } else { DARK };
-    let chest = if runner { WHITE } else { LIGHT };
-    let stride = if baby {
-        7
-    } else if runner {
-        17
-    } else {
-        23
-    };
-    m.tilt(BODY, plumage, [0, 37, 0], [19, 23, 23], [25, 0, 0]);
-    m.ball(BODY, chest, [0, 36, 12], [16, 19, 15]);
-    m.taper(BODY, plumage, [0, 42, 4], [0, 65, 17], 13, 10);
-    m.ball(HEAD, LIGHT, [0, 68, 18], [21, 19, 20]);
+    // Original one/two/four signal crests, wing feathers and pivoting
+    // webbed feet are now real authored geometry. Keep native wing and
+    // wrist owners at their actual sculpted shoulder and folded wrist.
+    for (s, arm, tip) in WINGS {
+        let wrist = if baby { [28 * s, 44, 13] } else { [31 * s, 45 + s * 5, -s * 18] };
+        m.hinge(arm, [s * 10, 42, 0]);
+        m.hinge(tip, wrist);
+        m.hinge(if s < 0 { CREST } else { RIGHT_CREST }, [s * if baby { 0 } else { 3 }, 77, 18]);
+    }
+    super::super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, 71, 6);
     m.pair(lid, WHITE, [10, 71, 33], [6, 7, 4]);
     m.eyes(HEAD, [0, 71, 37], 10, 6);
-    m.tilt(HEAD, DARK, [0, 62, 40], [13, 5, 13], [5, 0, 0]);
     let jaw = m.jaw([0, 60, 32]);
     m.ball(jaw, INK, [0, 59, 42], [12, 2, 11]);
     m.ball(jaw, DARK, [0, 57, 39], [12, 3, 13]);
     m.ball(jaw, LIGHT, [0, 60, 46], [8, 1, 6]);
     m.pair(HEAD, INK, [5, 66, 43], [1, 1, 2]);
-    if baby {
-        m.tilt(HEAD, WHITE, [-10, 82, 26], [5, 3, 5], [26, -11, 19]);
-        m.tilt(HEAD, WHITE, [-12, 79, 6], [5, 3, 5], [-28, 13, 21]);
-        m.leaf(BODY, WHITE, [-9, 42, 23], [-11, 30, 20], 4, 4);
-    } else {
-        for s in [-1, 1] {
-            // A pale cheek stripe runs behind the eye and up the nape.
-            m.leaf(HEAD, WHITE, [s * 8, 68, 35], [s * 21, 72, 17], 4, 4);
-            m.leaf(HEAD, WHITE, [s * 20, 71, 20], [s * 8, 76, -1], 5, 4);
-            m.leaf(HEAD, DARK, [s * 7, 73, 35], [s * 23, 81, 18], 4, 4);
-        }
-        m.tilt(BODY, WHITE, [0, 53, 8], [14, 5, 14], [-18, 0, 0]);
-        m.tilt(BODY, plumage, [0, 57, 10], [14, 4, 14], [-18, 0, 0]);
-    }
-    let digits = if baby {
-        1
-    } else if runner {
-        2
-    } else {
-        4
-    };
-    for i in 0..digits {
-        let d = 2 * i + 1 - digits;
-        let h = 99 - 2 * i32::abs(d);
-        let owner = if d <= 0 { CREST } else { RIGHT_CREST };
-        // The crest stays joined at the forehead. Its tips open into
-        // the one, two and four fingers of the tag signal.
-        let tip = [d * 6, h + 7, if baby { 6 } else { -8 }];
-        blade(
-            m,
-            owner,
-            [[d * 2, 77, 18], tip],
-            [6, 6],
-            [-d, 3, 4],
-            Planform::Paddle,
-            |t, u| {
-                if (0.56..0.82).contains(&t) && u.abs() < 0.31 {
-                    WHITE
-                } else {
-                    LIGHT
-                }
-            },
-        );
-    }
-    for (s, arm, tip) in WINGS {
+    for s in [-1, 1] {
         m.brow(
             [s * 11, if baby { 80 } else { 78 }, 32],
             if baby { LIGHT } else { DARK },
             [8, 2, 4],
             s * if baby { 1 } else { 18 },
         );
-        m.leaf(HEAD, LIGHT, [s * 9, 64, 31], [s * 23, 61, 14], 7, 6);
-        m.tilt(HEAD, LIGHT, [s * 13, 66, 30], [9, 6, 6], [0, s * 25, 0]);
-        let wrist = if baby {
-            [28 * s, 44, 13]
-        } else {
-            [31 * s, 45 + s * 5, -s * 18]
-        };
-        m.taper(arm, plumage, [10 * s, 42, 0], wrist, 10, 6);
-        m.leaf(
-            arm,
-            chest,
-            [s * 8, 44, 0],
-            [wrist[0], wrist[1] - 11, wrist[2] - 3],
-            8,
-            8,
-        );
-        m.ball(arm, LIGHT, wrist, [10, 10, 9]);
-        for i in 0..3 {
-            let x = wrist[0] - (5 + i * 3) * s;
-            let z = wrist[2] * (4 - i) / 5;
-            m.leaf(
-                arm,
-                plumage,
-                [s * 11, 47, 0],
-                [x, wrist[1] - 11 - 3 * i, z - 9],
-                7,
-                6,
-            );
-        }
-        m.taper(
-            arm,
-            LIGHT,
-            wrist,
-            [wrist[0] - s * 4, wrist[1] + 12, wrist[2] + 7],
-            6,
-            3,
-        );
-        if !baby {
-            m.leaf(
-                arm,
-                WHITE,
-                [s * 11, 47, 0],
-                [wrist[0], wrist[1] + 4, wrist[2]],
-                5,
-                8,
-            );
-        }
-        for i in -1..=1 {
-            let edge = [
-                wrist[0] + s * (16 - 3 * i * i),
-                wrist[1] + 10 * i,
-                wrist[2] - s * 5,
-            ];
-            m.taper(
-                tip,
-                LIGHT,
-                [wrist[0], wrist[1] + i * 4, wrist[2]],
-                edge,
-                6,
-                4,
-            );
-            m.ball(tip, LIGHT, edge, [4; 3]);
-        }
-        let plume = [
-            s * if baby { 14 } else { 24 },
-            if baby { 55 } else { 59 },
-            -35 - stride / 2,
-        ];
-        blade(
-            m,
-            BODY,
-            [[0, 30, -10], plume],
-            [11, 7],
-            [s * 4, -6, -4],
-            Planform::Fan,
-            |t, u| {
-                if t > 0.80 && !baby {
-                    WHITE
-                } else if u.abs() < 0.5 {
-                    LIGHT
-                } else {
-                    plumage
-                }
-            },
-        );
-    }
-    m.leaf(BODY, chest, [0, 35, -16], [0, 62, -34], 7, 6);
-    for (s, foot) in FEET {
-        let kick = -s * stride;
-        let lift = if s > 0 { stride / 2 } else { 0 };
-        let ankle = [s * (11 + stride / 4), 7 + lift, kick];
-        m.taper(foot, DARK, [s * 9, 30, 0], ankle, 8, 4);
-        m.tilt(
-            foot,
-            DARK,
-            [ankle[0], 5 + lift, kick + 8],
-            [11, 5, 15],
-            [0, 11 * s, 0],
-        );
-        for i in -1..=1 {
-            m.ball(
-                foot,
-                DARK,
-                [ankle[0] + 7 * i, 4 + lift, kick + 18 - 3 * i * i],
-                [5, 4, 7],
-            );
-        }
     }
 }
-
 pub(super) fn grouse(m: &mut Model, name: &str) {
     let chick = name == "pipboom";
     let adult = name == "prairondo";

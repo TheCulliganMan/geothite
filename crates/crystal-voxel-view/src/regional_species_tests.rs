@@ -283,6 +283,24 @@ fn cloud_rice_family_keeps_original_native_panicle_and_motion() {
         }
     }
 }
+
+#[test]
+fn tag_duck_native_rigs_keep_feather_signals_pivots_and_drum_motion() {
+    for (name, crests) in [("tapduck", 1), ("dartduck", 2), ("greytag", 4)] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("native signal crest feather")).count(), crests);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing tag duck native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

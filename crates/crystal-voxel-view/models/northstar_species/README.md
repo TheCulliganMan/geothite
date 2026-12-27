@@ -144,3 +144,34 @@ Rebuild:
 
 Review source mesh:
     blender -b --threads 2 --python tools/render-northstar-quill-brace.py -- target/quill-brace-family
+
+### Tapduck / Dartduck / Greytag — original native tag waterfowl
+
+MN_267 (#79, 12 inches), MN_268 (#80, 24 inches), MN_092 (#81, 34 inches).
+Exact original RGB555 normal palettes (32767,6975,3378,0),
+(32767,19309,9603,0), (32767,25300,18858,0). The original rounded yellow
+chick evolves into a narrow sprinting green duck and broad gray athlete.
+Their actual one/two/four signal crest feathers, curved flight-feather
+primaries and overlapping coverts, rounded webbed pivot feet and flattened
+upper bills are editable closed authored meshes. Native moving eye, jaw,
+wing, wrist, crest and feet owners and existing drum clips remain. Exact
+species dimensions, types, normal/shiny palette bank and all unrelated
+species unchanged.
+
+Native source front/back 2bpp SHA256:
+- Tapduck: fa367443fa9afcb8b7117b9b1a5e6bd2e49eac7377759ca5c7fe98c53509635c / 95fe2f6241a5437999e444a79b464aa108440d0750bbf5a35be7513e54b44c3c
+- Dartduck: cd9e2daf9faf71af60c4dc0e4c03791ac7f9c7ba68e2ecd65f3b9b1952a26881 / 65e280f64b20701f18f43709b2e43f74aa88fa3004e940f3a4aaf118b0416a27
+- Greytag: d16e485476edca09e0733e403eca252cc28383f719e694ac1f3ad9fc4177e623 / 4980845780c827f697f8becd3a27f2a32eea6872273b94681843501090f0e3d2
+
+Source receipt: 27/30/32 closed components, 13726/14866/15626 vertices,
+27344/29612/31124 triangles. Independent topology validation confirms all
+89 components are closed manifolds with outward volumes, unit normals,
+valid finite attributes, exact pigment limits and connected neutral
+anatomical bounds. CPU preview renders actual authored skins without
+the runtime native animated eyes and lower jaw.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-tag-ducks.py -- target/tag-duck-family
+
+Review source mesh:
+    blender -b --threads 2 --python tools/render-northstar-tag-ducks.py -- target/tag-duck-family

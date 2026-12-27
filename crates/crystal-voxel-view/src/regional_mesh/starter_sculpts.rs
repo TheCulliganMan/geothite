@@ -187,6 +187,14 @@ static RICE: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static TAG_DUCKS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/tag-duck-family.json"
+    ))
+    .expect("checked original tag duck family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -208,6 +216,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "tapduck" | "dartduck" | "greytag") {
+        &*TAG_DUCKS
     } else if matches!(species, "bristub" | "latchquill") {
         &*QUILL_BRACE
     } else if matches!(species, "chorip" | "choirbog") {
@@ -435,6 +445,24 @@ mod tests {
         }
     }
     #[test]
+    fn tag_ducks_preserve_evolution_signal_crests_and_webbed_pivot_feet() {
+        for (name, count, verts, crests) in [("tapduck", 27, 13726, 1), ("dartduck", 30, 14866, 2), ("greytag", 32, 15626, 4)] {
+            let selected = TAG_DUCKS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), count);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
+            assert_eq!(selected.iter().filter(|p| p.name == "native signal crest feather").count(), crests);
+            assert_eq!(selected.iter().filter(|p| p.name == "splayed three-toed continuous webbed foot").count(), 2);
+            assert_eq!(selected.iter().filter(|p| p.name == "independent tag wing primary feather").count(), 6);
+            for owner in ["head", "body", "foot_left", "foot_right", "left", "right", "tip_left", "tip_right", "crest"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            if name != "tapduck" {
+                assert!(selected.iter().any(|p| p.joint == "crest_right"));
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -487,6 +515,9 @@ mod tests {
             ("choirbog", 16),
             ("bristub", 45),
             ("latchquill", 45),
+            ("tapduck", 27),
+            ("dartduck", 30),
+            ("greytag", 32),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
