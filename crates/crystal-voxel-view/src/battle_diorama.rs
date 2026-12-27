@@ -30,25 +30,32 @@ fn height(x: f32, d: f32, env: Env) -> f32 {
     // A flat playable datum covers both actor stations, contact shadows,
     // effects and double-battle positions. Only the unoccupied backdrop rolls.
     let away = blend(x, d);
-    let hill = if d > 0. { (d * 0.062).min(1.) } else { 0. };
-    0.07 + away
-        * (wave(x, d) * 0.25
-            + hill
-                * match env {
-                    Env::Meadow => 0.48,
-                    Env::Forest => 0.76,
-                    Env::Ice => 0.31,
-                    Env::Cave => 0.89,
-                    _ => 0.,
-                })
+    let hill = (d.max(0.) * 0.08).min(1.);
+    // Natural shore/bluff snowbanks are broad, layered rises with irregular
+    // crests, not identical rocks on a uniformly flat white plane. The
+    // stage itself remains the exact original actor/shadow datum.
+    let drifts = match env {
+        Env::Ice => {
+            let crest = 0.65 + 0.35 * (x * 0.43 + 0.25).sin();
+            let back = (1.0 - ((d - 9.2 - (x * 0.14).sin()) / 4.5).powi(2)).max(0.) * crest;
+            let flank = (1. - ((x.abs() - 9.4) / 3.8).powi(2)).max(0.)
+                * (1. - ((d - 0.9) / 9.).powi(2)).max(0.);
+            back * 1.36 + flank * 0.68 + hill * 0.56
+        }
+        Env::Forest => hill * 1.22 + (1. - ((d - 9.4) / 5.).powi(2)).max(0.) * 0.53,
+        Env::Meadow => hill * 0.86 + (1. - ((d - 10.8) / 5.).powi(2)).max(0.) * 0.47,
+        Env::Cave => hill * 1.28,
+        _ => 0.,
+    };
+    0.07 + away * (wave(x, d) * 0.36 + drifts)
 }
 fn color(x: f32, d: f32, env: Env, palette: &ArenaPalette) -> [f32; 4] {
     let grain = wave(x * 1.58, d * 1.58) * 0.11 + wave(x * 0.28, d * 0.28) * 0.075;
     let stage = Vec3::from_slice(&palette.stage[..3]);
     let (center, field) = match env {
-        Env::Meadow => (Vec3::new(0.43, 0.52, 0.22), Vec3::new(0.16, 0.31, 0.11)),
-        Env::Forest => (Vec3::new(0.27, 0.35, 0.16), Vec3::new(0.09, 0.22, 0.12)),
-        Env::Ice => (Vec3::new(0.35, 0.58, 0.69), Vec3::new(0.72, 0.84, 0.87)),
+        Env::Meadow => (Vec3::new(0.47, 0.40, 0.23), Vec3::new(0.17, 0.33, 0.10)),
+        Env::Forest => (Vec3::new(0.31, 0.25, 0.15), Vec3::new(0.085, 0.22, 0.10)),
+        Env::Ice => (Vec3::new(0.25, 0.45, 0.64), Vec3::new(0.78, 0.89, 0.97)),
         Env::Cave => (Vec3::new(0.28, 0.25, 0.23), Vec3::new(0.14, 0.17, 0.20)),
         _ => (stage, Vec3::from_slice(&palette.ground[..3])),
     };
@@ -58,7 +65,8 @@ fn color(x: f32, d: f32, env: Env, palette: &ArenaPalette) -> [f32; 4] {
 fn mesh_vertex(mesh: &mut SurfaceMeshData, point: Vec3, n: Vec3, c: [f32; 4]) {
     mesh.positions.push(point.to_array());
     mesh.normals.push(n.to_array());
-    mesh.uvs.push([0., 0.]);
+    mesh.uvs
+        .push([point.dot(RIGHT) / 4.8, point.dot(BACK) / 4.8]);
     mesh.colors.push(c);
 }
 fn terrain(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPalette) {
@@ -89,55 +97,67 @@ fn terrain(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPalette) {
 /// than triangular spikes. Rings taper asymmetrically and sink into dirt.
 pub(super) fn rock(mesh: &mut SurfaceMeshData, center: Vec3, r: f32, h: f32, id: u32, snow: bool) {
     const SIDES: usize = 7;
-    let ring = |j: usize, top: bool| {
-        let a = (j as f32 / SIDES as f32) * std::f32::consts::TAU;
-        let rr = r * (0.82 + seed(id * 13 + j as u32) * 0.37);
+    let ring = |j: usize, course: usize| {
+        let a = j as f32 / SIDES as f32 * std::f32::consts::TAU;
+        let rr = r * (0.77 + 0.41 * seed(id * 13 + j as u32));
+        let [radial, rise] = match course {
+            0 => [1., -0.09],
+            1 => [0.89, h * (0.32 + 0.28 * seed(id + 33 + j as u32))],
+            _ => [
+                0.45 + 0.19 * seed(id + 41 + j as u32),
+                h * (0.75 + 0.19 * seed(id + j as u32)),
+            ],
+        };
         center
             + Vec3::new(
-                a.cos() * rr * if top { 0.67 } else { 1. },
-                if top {
-                    h * (0.72 + 0.25 * seed(id + j as u32))
-                } else {
-                    -0.09
-                },
-                a.sin() * rr * if top { 0.72 } else { 0.86 },
+                a.cos() * rr * radial + if course == 2 { r * 0.11 } else { 0. },
+                rise,
+                a.sin() * rr * 0.86 * radial - if course == 2 { r * 0.07 } else { 0. },
             )
     };
-    let top = center + Vec3::new(r * 0.09, h * 0.94, -r * 0.12);
-    let stone = if snow {
-        Vec3::new(0.29, 0.42, 0.47)
+    let top = center + Vec3::new(r * 0.17, h * 0.97, -r * 0.095);
+    let mineral = if snow {
+        Vec3::new(0.22, 0.31, 0.39)
     } else {
         Vec3::new(0.23, 0.25, 0.24)
     };
-    let cap = if snow {
-        Vec3::new(0.78, 0.88, 0.92)
+    let pale = if snow {
+        Vec3::new(0.81, 0.90, 0.98)
     } else {
-        Vec3::new(0.37, 0.38, 0.34)
+        Vec3::new(0.42, 0.41, 0.35)
     };
     for j in 0..SIDES {
         let k = (j + 1) % SIDES;
-        let (a, b, c, d) = (ring(j, false), ring(k, false), ring(j, true), ring(k, true));
-        triangle(
-            mesh,
-            a,
-            c,
-            d,
-            tint(stone, 0.88 + seed(id + j as u32) * 0.21),
-        );
-        triangle(
-            mesh,
-            a,
-            d,
-            b,
-            tint(stone, 0.83 + seed(id + 20 + j as u32) * 0.19),
-        );
-        triangle(
-            mesh,
-            top,
-            d,
-            c,
-            tint(cap, 0.93 + seed(id + 50 + j as u32) * 0.14),
-        );
+        for course in 0..2 {
+            let [a, b, c, d] = [
+                ring(j, course),
+                ring(k, course),
+                ring(j, course + 1),
+                ring(k, course + 1),
+            ];
+            let seam = if course == 0 { 0.68 } else { 0.98 };
+            triangle(
+                mesh,
+                a,
+                c,
+                d,
+                tint(mineral, seam * (0.82 + seed(id + j as u32) * 0.30)),
+            );
+            triangle(
+                mesh,
+                a,
+                d,
+                b,
+                tint(mineral, seam * (0.79 + seed(id + 20 + j as u32) * 0.24)),
+            );
+        }
+        let (a, b) = (ring(j, 2), ring(k, 2));
+        let edge = if snow {
+            0.66 + 0.34 * seed(id + 80 + j as u32)
+        } else {
+            0.91 + 0.12 * seed(id + 80 + j as u32)
+        };
+        triangle(mesh, top, b, a, tint(pale, edge));
     }
 }
 fn tree(mesh: &mut SurfaceMeshData, x: f32, d: f32, env: Env, id: u32, kind: Tree, size: f32) {
@@ -301,8 +321,13 @@ fn cracks(mesh: &mut SurfaceMeshData, env: Env) {
         }
     }
 }
-pub(super) fn landscape(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPalette) {
-    terrain(mesh, env, palette);
+pub(super) fn landscape(
+    ground: &mut SurfaceMeshData,
+    mesh: &mut SurfaceMeshData,
+    env: Env,
+    palette: &ArenaPalette,
+) {
+    terrain(ground, env, palette);
     ridges(mesh, env);
     if matches!(env, Env::Meadow | Env::Forest) {
         let forest = env == Env::Forest;
@@ -354,7 +379,7 @@ pub(super) fn landscape(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPal
             for i in 0..12 {
                 let id = (row * 12 + i) as u32;
                 let x = (i as f32 - 5.5) * 2.75 + (seed(id + 19) - 0.5) * 1.7;
-                let d = 8.2 + row as f32 * 4.6 + seed(id + 80) * 1.65;
+                let d = 7.6 + row as f32 * 4.0 + seed(id + 80) * 2.05;
                 tree(
                     mesh,
                     x,
@@ -366,9 +391,28 @@ pub(super) fn landscape(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPal
                     } else {
                         Tree::SnowSpruce
                     },
-                    0.65 + seed(id + 22) * 0.45,
+                    0.89 + seed(id + 22) * 0.61,
                 );
             }
+        }
+        // Taller near side trees bracket the scene, never its central actors.
+        for (i, (x, d)) in [(-8.9, 4.8), (-10.8, 3.7), (8.6, 5.2), (10.8, 4.1)]
+            .into_iter()
+            .enumerate()
+        {
+            tree(
+                mesh,
+                x,
+                d,
+                env,
+                700 + i as u32,
+                if i % 2 == 0 {
+                    Tree::SnowSpruce
+                } else {
+                    Tree::SnowPine
+                },
+                1.35,
+            );
         }
         for i in 0..34 {
             let x = (seed(i * 7 + 82) - 0.5) * 28.;
@@ -376,8 +420,8 @@ pub(super) fn landscape(mesh: &mut SurfaceMeshData, env: Env, palette: &ArenaPal
             rock(
                 mesh,
                 p(x, d, height(x, d, env)),
-                0.30 + seed(i + 320) * 0.78,
-                0.19 + seed(i + 94) * 0.48,
+                0.26 + seed(i + 320) * 0.78,
+                0.26 + seed(i + 94) * 0.73,
                 i,
                 true,
             );
@@ -406,7 +450,7 @@ pub(super) fn beach_limit(angle: f32) -> f32 {
         + 0.27 * (angle * 5. - 0.35).cos()
         + 4.65 * (-angle.sin()).max(0.).powi(3)
 }
-pub(super) fn beach(mesh: &mut SurfaceMeshData) {
+pub(super) fn beach(mesh: &mut SurfaceMeshData, scenery: &mut SurfaceMeshData) {
     const S: usize = 96;
     const R: usize = 12;
     let start = mesh.positions.len() as u32;
@@ -449,7 +493,7 @@ pub(super) fn beach(mesh: &mut SurfaceMeshData) {
         let x = a.cos() * r;
         let d = a.sin() * r;
         rock(
-            mesh,
+            scenery,
             p(x, d, 0.074),
             0.066 + seed(i + 219) * 0.14,
             0.045 + seed(i + 747) * 0.10,
