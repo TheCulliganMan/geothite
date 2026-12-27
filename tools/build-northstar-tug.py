@@ -62,7 +62,10 @@ def trunk(s,adult):
  # The authentic black-lined orange firebox lies in front of the body.
  def grill(t,a):
   u,f=pw(math.cos(a),.45),pw(math.sin(a),.48);h=math.sin(math.pi*t)**.36
-  x=(26 if adult else 18)*h*u;y=22+28*t;z=(39 if adult else 31)+h*7*f
+  x=(26 if adult else 18)*h*u;y=22+28*t;# The rear furnace casting seats deep into the steel boiler, rather
+  # than hovering one source unit ahead of the hull on the adult.
+  # Keep the visible front silhouette and original vents unchanged.
+  z=(39 if adult else 31)+h*(7 if f>=0 else (16 if adult else 10))*f
   # Recessed vent slots alternate with the five actual grille bars.
   front=max(0,f);slots=max(0,1-abs(math.sin((u*2.5+.5)*math.pi))*4);inset=max(0,min(1,(.78-abs(u))*10))*max(0,min(1,(.37-abs(t-.5))*10))*front
   z-=inset*slots*2
@@ -78,7 +81,11 @@ def trunk(s,adult):
  for i in range(-2,3):
   x=i*span*.26
   def rib(t,a):
-   r=math.sin(math.pi*t)**.4;y=26+20*t;return(x+2.1*r*math.cos(a),y,base+8.5+2.3*r*math.sin(a)),mix(.04,.96,0)
+   # Outer bars are shorter on the radiused slotbed. Their ends turn
+   # back into the casting so the ribs are seated metal, not floating rods.
+   r=max(0,math.sin(math.pi*t));h=r**.4;inset=abs(i)*1.5
+   y=26+inset+(20-2*inset)*t;z=base+5.2+3.3*r**.5
+   return(x+2.1*h*math.cos(a),y,z+2.3*h*math.sin(a)),mix(.04,.96,0)
   surface(s,'raised golden firebox grille rib '+str(i),'body',12,14,rib)
 def head(s,adult):
  c=68 if adult else 59;w=30 if adult else 22

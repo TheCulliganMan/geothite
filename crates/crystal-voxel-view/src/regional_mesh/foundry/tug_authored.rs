@@ -91,6 +91,20 @@ mod tests {
             assert_eq!(parts.iter().filter(|p|p.name.contains("recessed dark vents")).count(),1);
             assert_eq!(parts.iter().filter(|p|p.name.contains("raised golden firebox grille rib")).count(),5);
             assert_eq!(parts.iter().filter(|p|p.name.contains("propulsive gauntlet nozzle")).count(),if stacks==2{2}else{0});
+            let hull = parts.iter().find(|p| p.name == "radiused steel boiler hull").unwrap();
+            let furnace = parts.iter().find(|p| p.name.contains("recessed dark vents")).unwrap();
+            assert_eq!(hull.joint, furnace.joint);
+            // The adult casting must embed in the hull at its broad central
+            // cross section, not simply approach it within a seam tolerance.
+            assert!(furnace.positions.iter().any(|p| p[0].abs() < 1. && (33. ..39.).contains(&p[1]) && p[2] < 26.));
+            let bed = parts.iter().find(|p| p.name.contains("cast-metal firebox slotbed")).unwrap();
+            for rib in parts.iter().filter(|p| p.name.contains("raised golden firebox grille rib")) {
+                assert_eq!(rib.joint, bed.joint);
+                // Both tips are recessed below the outer face of the slotbed.
+                for tip in [rib.positions.first().unwrap(), rib.positions.last().unwrap()] {
+                    assert!(tip[2] < bed.positions.iter().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max) - 2.);
+                }
+            }
             let mut m=Model::new([[255;3],[255,150,90],[40,70,110],[0;3]],Gaze::for_species(species));
             assert!(super::super::sculpt(&mut m,species));
             for j in [LEFT,RIGHT,LEFT_TIP,RIGHT_TIP,LEFT_FOOT,RIGHT_FOOT,CREST] { assert!(m.owners.contains(&j)); }
