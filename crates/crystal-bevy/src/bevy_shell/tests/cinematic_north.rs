@@ -132,12 +132,60 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     super::winona::at(&mut c, "MnGrandRapids", (45, 24));
     walk(&mut c, &r, (21, 24));
     travel(&mut c, Up, "MnGrandRapidsSurveyDepot", (12, 19));
+    page(&mut c, "MnN2NorthMnGrandRapidsSurveyDepotMeterEscortText");
+    let world = c.shell.shell.session().overworld();
+    let tech = world
+        .objects
+        .iter()
+        .find(|o| o.script == "MN_DEPOT_RECIPIENT")
+        .expect("real depot technician");
+    assert!(world.is_object_visible(tech));
+    assert_eq!(
+        world.object_runtime_tile_by_id("MN_DEPOT_RECIPIENT").unwrap(),
+        crystal_core::world::map::TilePosition::new(11, 17)
+    );
+    capture(&mut c, "meter-escort");
+    assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
     page(&mut c, "MnN2NorthMnGrandRapidsSurveyDepotArrivalText");
+    super::winona::at(&mut c, "MnGrandRapidsSurveyDepot", (12, 10));
+    let world = c.shell.shell.session().overworld();
+    let tech = world
+        .objects
+        .iter()
+        .find(|o| o.script == "MN_DEPOT_RECIPIENT")
+        .expect("real reading technician");
+    assert!(world.is_object_visible(tech));
+    assert_eq!(
+        world.object_runtime_tile_by_id("MN_DEPOT_RECIPIENT").unwrap(),
+        crystal_core::world::map::TilePosition::new(15, 7)
+    );
     capture(&mut c, "meter-reading");
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
+    assert!(!event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
     assert!(event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
+    assert_eq!(
+        c.shell
+            .shell
+            .session()
+            .overworld()
+            .object_runtime_tile_by_id("MN_DEPOT_RECIPIENT")
+            .unwrap(),
+        crystal_core::world::map::TilePosition::new(11, 9)
+    );
+    let (root, _) = load();
+    continue_in_place(&mut c, &root, &r, "real-meter-return");
+    assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
+    assert_eq!(
+        c.shell
+            .shell
+            .session()
+            .overworld()
+            .object_runtime_tile_by_id("MN_DEPOT_RECIPIENT")
+            .unwrap(),
+        crystal_core::world::map::TilePosition::new(11, 9)
+    );
     walk(&mut c, &r, (12, 18));
     travel(&mut c, Down, "MnGrandRapids", (21, 24));
     walk(&mut c, &r, (45, 24));
