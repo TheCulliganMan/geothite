@@ -30,7 +30,11 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         VisibleShellController::load_save(root.clone(), r.clone(), PathBuf::from(path), None)
             .expect("actual earned St Paul arrival with matching pack identity");
     c.set_runtime_journal_enabled(false);
-    location(&mut c, CITY, st_paul_arrival(&r));
+    if event(&c, COURIER) {
+        location(&mut c, DEPOT, (19, 16));
+    } else {
+        location(&mut c, CITY, st_paul_arrival(&r));
+    }
     assert_eq!(
         c.shell.shell.session().state().badges.johto,
         [true, true, true, false, false, false, false, false]
