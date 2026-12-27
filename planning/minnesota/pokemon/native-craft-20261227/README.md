@@ -102,3 +102,18 @@ approved words; all six shiny images are byte-identical to the previous art.
 The actual read-only rlib direct Rust projection test passed independent of
 the native integration build; the actual 225-entry predecessor-guide stage
 and idempotence regression passed with the corrected 36-image art release.
+
+## Prairie ice guardians, original morphology retained
+
+Driftpeg, Fencicle and Rimeguard (MN_128-130) retain the original
+quadrupedal frost-wall morphology, growth, curled/slatted snow-catching
+arch, stance and rear crop. The ink craft gives each face a distinct
+expressive eye and catchlight, adds darker foot joints, icy rail facets
+and light glints on the rear snow caps without a painted eye. No
+silhouette replacement is used. Six original CRC guards protect custom
+drawings and all four inks retain exact approved normal and shiny palette
+words. Actual compiled before/after native ink+mask dumps confirm all
+six original masks, including enclosed rail holes and cropped rear
+contours, are byte-identical. Both the eight isolated compiled native
+mask tests and 225-entry web regression pass. This is an incremental
+portrait refinement, not a new species design.
