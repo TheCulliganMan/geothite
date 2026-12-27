@@ -37,7 +37,7 @@ fn theme(style: &str) -> Theme {
             [0.15, 0.32, 0.48],
             5.3,
         ),
-        "medical" => (
+        "medical" | "clinic-modern" => (
             [0.88, 0.96, 1.02],
             [0.075, 0.14, 0.19],
             [0.22, 0.42, 0.42],
@@ -143,6 +143,13 @@ fn anchors(p: &Plan, t: Theme) -> Vec<Anchor> {
                     b'u' => (0.65, false, Vec3::new(0.11, 0.39, 0.49), 3.0),
                     _ => continue,
                 },
+                "clinic-modern" => {
+                    if role == b'y' {
+                        (0.8, false, t.lamp, t.radius)
+                    } else {
+                        continue;
+                    }
+                }
                 "medical" => {
                     if z >= 2 && matches!(role, b'D' | b'B' | b'M') && (x + z) % 4 == 0 {
                         (0.65, false, t.lamp, t.radius)
