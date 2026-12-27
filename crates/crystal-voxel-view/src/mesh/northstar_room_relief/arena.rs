@@ -151,7 +151,25 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
     // source rows. Preserve the entire window and arch panorama in one plane;
     // never repeat each source square as a separate cube. The door's lower
     // actual walkable opening is excluded and its two-row arch is respected.
+    let mut champion_bays = Vec::new();
+    if plan.style == "champion" {
+        for x in [2, 14] {
+            if let Some(pp) = exact_rect(mesh, g, plots, b'N', x, 0, 10, 3) {
+                let start = mesh.solid.positions.len();
+                signature::champion_elevation(&mut kit(mesh, g, &pp, f));
+                let range = start..mesh.solid.positions.len();
+                let south = pp.iter().map(|p| p.row).max().unwrap() + 1;
+                let (_, _, _, z) = g.bounds(pp[0].column, south);
+                mesh.solid.cutaway_ranges.push(range.clone());
+                mesh.camera_wall_solid_ranges.push((range, [0., 1., z]));
+                champion_bays.push(x..x + 10);
+            }
+        }
+    }
     for x in 0..plan.width {
+        if champion_bays.iter().any(|r| r.contains(&x)) {
+            continue;
+        }
         let height = (0..3).take_while(|&z| plan.role(x, z) == b'N').count();
         if height < 2 {
             continue;
@@ -194,36 +212,6 @@ fn rear(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot], plan: &Pla
         mesh.textured.cutaway_ranges.push(tr.clone());
         mesh.camera_wall_solid_ranges.push((sr, [0., 1., s]));
         mesh.camera_wall_textured_ranges.push((tr, [0., 1., s]));
-    }
-}
-fn forge(k: &mut Kit<'_>) {
-    let f = k.p;
-    let iron = [0.14, 0.12, 0.11];
-    let ember = [0.77, 0.22, 0.055];
-    let fire = [1., 0.62, 0.13];
-    // One broad continuous firebox per side, dark cavity behind short flames.
-    k.block([0.1, 15.9, 0., 3.0, 0.2, 15.8], f.dark);
-    k.block([0.4, 15.6, 3., 4.2, 0.4, 15.6], f.edge);
-    k.block([0.1, 2.15, 4.2, 17., 0.4, 13.8], f.body);
-    k.block([13.85, 15.9, 4.2, 17., 0.4, 13.8], f.body);
-    k.block([2., 14., 4.2, 15.8, 0.5, 3.1], iron);
-    for z in [1., 5., 9.] {
-        k.block([1.3, 14.7, 15.8, 17.2, z, z + 3.8], f.cap);
-    }
-    k.block([0.1, 15.9, 17.2, 18.6, 0.1, 14.4], f.edge);
-    for i in 0..8 {
-        let x = 2.4 + i as f32 * 1.49;
-        k.block([x, x + 1.3, 4.3, 5.4, 9., 13.4], ember);
-        let h = 9. + (i % 3) as f32 * 1.55;
-        k.ring(
-            [x + 0.62, 12.15],
-            &[
-                (0.72, 5.4, ember),
-                (0.63, 6.4, fire),
-                (0.33, h - 1.6, f.glow),
-                (0., h, fire),
-            ],
-        );
     }
 }
 fn champion_plinth(k: &mut Kit<'_>, brazier: bool) {
@@ -290,7 +278,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         for x in [2, plan.width - 6] {
             if let Some(pp) = exact_rect(mesh, g, plots, b'U', x, 5, 4, 3) {
                 let first = mesh.solid.positions.len();
-                forge(&mut kit(mesh, g, &pp, f));
+                signature::forge(&mut kit(mesh, g, &pp, f));
                 mesh.solid
                     .cutaway_ranges
                     .push(first..mesh.solid.positions.len());

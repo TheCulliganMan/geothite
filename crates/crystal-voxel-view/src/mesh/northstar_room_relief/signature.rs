@@ -16,6 +16,9 @@ enum Asset {
     Trade,
     Battle,
     Archive,
+    ChampionElevation,
+    Forge,
+    Switchgear,
 }
 fn asset(a: Asset) -> &'static Model {
     static ORGAN: OnceLock<Model> = OnceLock::new();
@@ -27,7 +30,28 @@ fn asset(a: Asset) -> &'static Model {
     static TRADE: OnceLock<Model> = OnceLock::new();
     static BATTLE: OnceLock<Model> = OnceLock::new();
     static ARCHIVE: OnceLock<Model> = OnceLock::new();
+    static CHAMPION: OnceLock<Model> = OnceLock::new();
+    static FORGE: OnceLock<Model> = OnceLock::new();
+    static SWITCHGEAR: OnceLock<Model> = OnceLock::new();
     match a {
+        Asset::ChampionElevation => CHAMPION.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_champion_elevation.mesh.json"
+            ))
+            .expect("Northstar Champion elevation")
+        }),
+        Asset::Forge => FORGE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_league_forge.mesh.json"
+            ))
+            .expect("Northstar League forge")
+        }),
+        Asset::Switchgear => SWITCHGEAR.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_ice_switchgear.mesh.json"
+            ))
+            .expect("Northstar ICE switchgear")
+        }),
         Asset::Healing => HEALING.get_or_init(|| {
             Model::parse(crate::model_storage::include_model!(
                 "models/northstar_furnishings/northstar_healing_station.mesh.json"
@@ -197,6 +221,9 @@ mod tests {
             Asset::Trade,
             Asset::Battle,
             Asset::Archive,
+            Asset::ChampionElevation,
+            Asset::Forge,
+            Asset::Switchgear,
         ] {
             let mut surface = crate::mesh::SurfaceMeshData::default();
             asset(a).append_fitted(&mut surface, [3., 11., 4., 14.], 0.06, 12.);
@@ -219,4 +246,15 @@ mod tests {
             assert_eq!(surface.positions.len(), surface.colors.len());
         }
     }
+}
+
+pub(super) fn champion_elevation(k: &mut Kit<'_>) {
+    fit(k, Asset::ChampionElevation, [0., 16., 12.3, 15.98], 30.);
+}
+pub(super) fn forge(k: &mut Kit<'_>) {
+    fit(k, Asset::Forge, [0.2, 15.8, 0.2, 15.8], 24.0);
+}
+pub(super) fn switchgear(k: &mut Kit<'_>) {
+    underlay(k, 2, 2, [10, 16]);
+    fit(k, Asset::Switchgear, [0.3, 15.7, 0.4, 15.6], 19.);
 }
