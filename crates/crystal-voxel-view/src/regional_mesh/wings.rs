@@ -1,6 +1,7 @@
 //! Field birds, bats, prairie grasses and the insects of the upper Midwest.
 
 mod birds;
+mod caddis_authored;
 mod insects;
 
 use std::f32::consts::PI;

@@ -911,37 +911,8 @@ pub(super) fn hopper(m: &mut Model, name: &str) {
 }
 
 pub(super) fn caddis(m: &mut Model, name: &str) {
+    super::caddis_authored::append(m, name);
     if name == "tesslarv" {
-        m.tilt(BODY, DARK, [0, 37, -7], [22, 22, 31], [-28, 0, 0]);
-        for i in -1..=1 {
-            for j in -1..=1 {
-                let color = if i == j { DARK } else { LIGHT };
-                let p = [16 * i, 54 - 8 * i32::abs(i) - 11 * j, -11 + 15 * j];
-                // The case rises toward the rear. Overlapping river stones
-                // sit at different angles rather than forming a regular grid.
-                let turn = [-32, 18 * i, 22 * i - 10 * j];
-                let size = 14 - i32::abs(j);
-                m.tilt(BODY, INK, p, [size + 1, 10, 14], turn);
-                m.tilt(
-                    BODY,
-                    color,
-                    [p[0] + 2 * i, p[1] + 2, p[2] + j * 2],
-                    [size, 10, 14],
-                    turn,
-                );
-                if i != 0 {
-                    m.tilt(
-                        BODY,
-                        if i == j { LIGHT } else { DARK },
-                        [i * 22, p[1] - 15, p[2]],
-                        [9, 10, 11],
-                        [-17, 0, i * 23],
-                    );
-                }
-            }
-        }
-        m.tilt(BODY, LIGHT, [0, 38, -35], [15, 14, 9], [-18, 4, 12]);
-        m.tilt(BODY, DARK, [0, 54, -38], [12, 8, 6], [-21, 0, 0]);
         let jaw = m.jaw([0, 23, 25]);
         m.ball(jaw, LIGHT, [0, 19, 32], [10, 5, 6]);
         m.ball(jaw, DARK, [0, 20, 37], [6, 3, 3]);
@@ -951,56 +922,22 @@ pub(super) fn caddis(m: &mut Model, name: &str) {
             m.taper(jaw, DARK, [s * 7, 22, 31], [s * 15, 16, 44], 4, 1);
             m.leaf(HEAD, LIGHT, [s * 3, 39, 31], [s * 18, 40, 13], 5, 5);
         }
-        m.ball(HEAD, DARK, [0, 28, 19], [17; 3]);
         let (lid, _) = m.eye_joints(HEAD, 30, 6);
         m.pair(lid, WHITE, [9, 30, 32], [6, 8, 5]);
         m.eyes(HEAD, [0, 30, 37], 9, 6);
         legs(m, DARK, 22, 26);
     } else {
-        m.ball(BODY, LIGHT, [0, 43, 0], [14, 25, 20]);
-        m.ball(HEAD, LIGHT, [0, 56, 18], [15; 3]);
         let (lid, _) = m.eye_joints(HEAD, 57, 7);
         m.pair(lid, WHITE, [8, 57, 28], [7, 9, 4]);
         m.eyes(HEAD, [0, 57, 32], 8, 7);
         m.tilt(HEAD, DARK, [0, 48, 29], [6, 3, 5], [11, 0, 0]);
         m.tilt(HEAD, WHITE, [0, 46, 29], [5, 2, 4], [11, 0, 0]);
         feelers(m, DARK, WHITE, [4, 66, 15], 15);
-        for (s, arm, tip) in WINGS {
+        for (s, arm, _) in WINGS {
             m.brow([s * 8, 65, 27], LIGHT, [7, 3, 4], s * 12);
             m.leaf(HEAD, WHITE, [s * 5, 50, 28], [s * 20, 48, 16], 6, 4);
-            // Dark seams divide the tiled canopy on both faces. Stagger
-            // the diagonal joints between the short and long panels.
             m.ball(arm, DARK, [s * 16, 50, 1], [10, 13, 11]);
             m.leaf(BODY, DARK, [s * 8, 53, -4], [s * 7, 23, -18], 8, 7);
-            for (x, y, color) in [
-                (36, 105, LIGHT),
-                (75, 86, DARK),
-                (95, 38, LIGHT),
-                (61, 19, DARK),
-            ] {
-                let a = [s * x, y, -20];
-                let inset = if color == LIGHT { DARK } else { LIGHT };
-                blade(
-                    m,
-                    tip,
-                    [[s * 7, 45, 2], a],
-                    [22, 8],
-                    [s * 4, 4, 2],
-                    Planform::Sail,
-                    |t, u| {
-                        let tile = t + 0.20 * u * s as f32;
-                        if u.abs() > 0.89 || t > 0.94 || (tile - 0.49).abs() < 0.036 {
-                            INK
-                        } else if (tile - 0.77).abs() < 0.05 || u.abs() < 0.10 && t < 0.37 {
-                            WHITE
-                        } else if !(0.49..=0.77).contains(&tile) {
-                            inset
-                        } else {
-                            color
-                        }
-                    },
-                );
-            }
         }
         legs_from(m, DARK, 22, 26, [4, 43, 5]);
     }
