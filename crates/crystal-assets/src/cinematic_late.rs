@@ -576,7 +576,7 @@ impl GameDataSet {
                 BRIEF,
                 &[
                     "ENGINEER: Wait! Those pump serials match the ore cargo that came in last night.",
-                    "The captain has the manifest. Her ship is the NORTH BELL.",
+                    "The captain has a manifest showing where it was ordered. Her ship is the NORTH BELL.",
                     "Go to the southwest docks. Board the ship by the gangway. I'll wait in the HARBOR WORKSHOP.",
                 ],
             );
@@ -589,7 +589,7 @@ impl GameDataSet {
                 "DockCaptain",
                 "SPRITE_COOLTRAINER_F",
                 &[
-                    "CAPTAIN: Those aren't orders from my company. A stranger put his guard in the hold.",
+                    "CAPTAIN: My signature's on that order, but I never signed it! A stranger put a guard in my hold. He refuses an inspection.",
                     "Come aboard the NORTH BELL. My mate will show you to the cargo. We won't sail until we know the truth.",
                 ],
             )?;
@@ -601,7 +601,7 @@ impl GameDataSet {
                 &[(RESTORED, true)],
                 HARBOR,
                 &[
-                    "ENGINEER: The creek gauges are rising! Your work at the intake saved our harbor.",
+                    "ENGINEER: The creek gauges are rising! Winona called. Rochester called. Boats are afloat again. You did it!",
                     "NOREK has reopened DULUTH GYM. He wants to challenge you himself.",
                     "Once you win the HARBOR BADGE, go north to ELY and register for the LEAGUE.",
                 ],
@@ -814,10 +814,10 @@ impl GameDataSet {
                 "MnN2LateMaraisAlarmText",
                 &[
                     "GALE: Stop! That emergency announcement is coming from UNION DEPOT!",
-                    "RADIO: Dam break! Clear the lake! ...Choo!",
-                    "GALE: Listen. The exact same sneeze twice! It's a recording. MINA is at UNION DEPOT. She can't reach the studio.",
+                    "RADIO: Dam break! Evacuate all shore stations! Leave the water and pumps behind!",
+                    "GALE: That was the spring DRILL announcement! I was there. They cut out the part saying it's a practice! MINA is at UNION DEPOT. Her line went dead.",
                     "JOSIE is beside the Pokemon Center. She can fly you to SAINT PAUL.",
-                    "Go now. Find MINA at UNION DEPOT. People can't tell that this warning is fake!",
+                    "Go now! If every ranger leaves their station, ICE can take the whole lake without a witness. Find MINA at UNION DEPOT!",
                 ],
             );
             let pose = stage(
@@ -890,8 +890,8 @@ impl GameDataSet {
                 &[(CLEAR, true), (RESTORED, false)],
                 HANDOFF,
                 &[
-                    "GALE: You stopped the false broadcast! Now we have a real emergency.",
-                    "The Boundary Waters are dropping. I've seen pipes beneath CEDAR TACKLE.",
+                    "GALE: Your message reached every shore radio. The rangers are returning. But one station hasn't answered: Boundary Waters.",
+                    "The water is falling there now. I saw pipes beneath CEDAR TACKLE. I think the fake warning was meant to leave that intake unattended.",
                     "Take the cedar trail to the BOUNDARY WATERS camp. CEDAR TACKLE is on the east side of the lake.",
                     "HALE is inside. Find out what's happening beneath the lake.",
                 ],
@@ -907,8 +907,8 @@ impl GameDataSet {
                 &[(ALERT, true), (CLEAR, false)],
                 DEPOT_INTRO,
                 &[
-                    "MINA: Thank goodness! TEAM ICE is using the emergency studio below this depot.",
-                    "They recorded my drill and are frightening people away from the lake.",
+                    "MINA: I tried to recall the evacuations, but the studio stopped answering. TEAM ICE took over the old emergency lines below this depot.",
+                    "They stole my practice warning. Without the rangers, no one can turn off the pumps. We have to put the real recording back on air.",
                     "Look left, on the WEST side by the old mail stairs. The hatch that was locked before is OPEN.",
                     "Downstairs, find the sorting clerk. I'll keep the passengers here safe.",
                 ],
@@ -1015,7 +1015,7 @@ impl GameDataSet {
                 ],
                 TOWER,
                 &[
-                    "TECH: There's BELL. He's still broadcasting the fake dam break.",
+                    "TECH: BELL has cut the coast off from us. Every station is hearing his false dam warning instead of ours.",
                     "Walk straight up and challenge him. Then use the MICROPHONE just behind him.",
                     "Play the genuine tape to let every household know the truth.",
                 ],
@@ -1045,7 +1045,7 @@ impl GameDataSet {
                 room,
                 "MnRadioBellText",
                 &[
-                    "BELL: You've stopped me. The live microphone is behind me. Go on. Play the real recording.",
+                    "BELL: I was paid to keep those shores empty. HALE wanted the pumps working until the last boat left. The microphone is behind me. Fine! Tell them the truth.",
                 ],
             );
             text(
@@ -1072,7 +1072,7 @@ impl GameDataSet {
                 room,
                 "MnRadioReturnText",
                 &[
-                    "MINA: Everyone heard you! The pilot outside UNION DEPOT is waiting. Return to GRAND MARAIS and tell GALE what happened.",
+                    "MINA: The rangers heard you! They're going back to the shore. But CEDAR hasn't answered yet. The pilot outside UNION DEPOT is waiting. Return to GRAND MARAIS. Tell GALE what we learned.",
                 ],
             );
             Ok(())
@@ -1106,7 +1106,7 @@ impl GameDataSet {
                 &[(CLEAR, true), (RESTORED, false), (CHIEF, false)],
                 CEDAR,
                 &[
-                    "ASSISTANT: The fish are trapped in the shallows. There is machinery below this shop!",
+                    "ASSISTANT: I stayed when the radio told us to leave. I watched the fish pool empty into a pipe under this shop!",
                     "HALE won't let us down. Please confront him at the counter.",
                 ],
             );
@@ -1128,7 +1128,7 @@ impl GameDataSet {
                 room,
                 "MnArcLinkText",
                 &[
-                    "IVY: We're trapped below the shop! The intake is stealing the lake water. Follow the stairs and find us.",
+                    "IVY: Is that you? We came to check the fish and HALE sealed the stairs. The intake is draining the lake. Please find FINN and the crew!",
                 ],
             );
             text(
@@ -1215,7 +1215,7 @@ impl GameDataSet {
                 "Intake",
                 B4,
                 vec![
-                    "IVY: We're at the INTAKE. KETTLURK is trapped by REED's machines!",
+                    "IVY: That GILLPUP in Rochester's ward was our first warning. Now look at KETTLURK! The drill is pulling water through its cage.",
                     "Stop REED. Shut down the drill, close the dirty outlet and then open the clean bypass. Don't leave until the water returns.",
                 ],
             ),
@@ -1319,7 +1319,7 @@ impl GameDataSet {
                 room,
                 "MnLeagueChampionBeforeText",
                 &[
-                    "CHAMPION CASEY: I've seen you cross lakes and forests, and seen the people you helped.",
+                    "CHAMPION CASEY: Every harbor I've visited has a story about you. But you came all this way with a team of your own.",
                     "Now we're here. No more emergency calls, no more missing friends. Just you and me and our Pokemon.",
                     "Show me what the journey has taught you!",
                 ],
@@ -1714,6 +1714,10 @@ impl GameDataSet {
                     "Intake closing text terminator"
                 );
                 done.extend([
+                    c("para", &["\"IVY: Listen!\""]),
+                    c("line", &["\"No more pumps.\""]),
+                    c("para", &["\"Water flows past\""]),
+                    c("line", &["\"the empty cage.\""]),
                     c("para", &["\"The freight lift\""]),
                     c("line", &["\"is running again.\""]),
                     c("para", &["\"Read CLEAN BYPASS\""]),

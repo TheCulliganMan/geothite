@@ -147,7 +147,14 @@ fn cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin() -> 
             c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-grand-marais-gale-alarm")?;
         }
         assert!(!event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
-        finish(&mut c);
+        if legacy {
+            finish(&mut c);
+        } else {
+            super::winona::cinematic_read(
+                &mut c, "MnN2LateMaraisAlarmText",
+                &["spring DRILL", "practice", "UNION DEPOT", "MINA", "ranger"],
+            );
+        }
         assert!(event(&c, "EVENT_MN_RADIO_ICE_ALERT"));
         assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
     }
