@@ -6293,17 +6293,38 @@ fn render_playfield(
             time_of_day: effective_time_of_day.to_string(),
             palette_map: tileset.palette_map.clone(),
         };
+        // Choose the retained spatial basis before resolving the connected
+        // source contributors. A desired window shifted by four subtiles
+        // can cross a distant map boundary even when the entire old atlas
+        // remains valid. Hashing that new contributor set would otherwise
+        // misclassify ordinary camera motion as a true source-content edit.
+        let desired_visual_window = visual_world_map_window(
+            visual_world_enabled,
+            IVec2::new(i32::from(start_x), i32::from(start_y)),
+            map,
+        );
+        #[cfg(feature = "voxel-view")]
+        let (visual_window, source_basis_retained) = source_window::select(
+            rendered.visual_world_texture.as_ref().map(|_| VisualWorldWindow {
+                origin: rendered.visual_world_grid_origin,
+                size: rendered.visual_world_grid_size,
+            }),
+            desired_visual_window,
+            visual_world_enabled
+                && rendered.visual_world_enabled
+                && rendered.map_name.as_deref() == Some(map.map_name.as_str())
+                && rendered.visual_tiles_revision.is_some()
+                && !rendered.visual_tiles.is_empty(),
+        );
+        #[cfg(not(feature = "voxel-view"))]
+        let visual_window = desired_visual_window;
         // Resolve every region inside the preload area, even when several small
         // intervening maps put it beyond the regular connection neighborhood.
         let connected_maps = match if cfg!(feature = "voxel-view") && visual_world_enabled {
             connected_world_sources::placements(
                 &map.map_name,
                 &snapshot.maps,
-                visual_world_map_window(
-                    true,
-                    IVec2::new(i32::from(start_x), i32::from(start_y)),
-                    map,
-                ),
+                visual_window,
             )
         } else {
             connected_render_map_placements(&map.map_name, &snapshot.maps)
@@ -6726,28 +6747,12 @@ fn render_playfield(
         let mut priority_viewport_tiles = Vec::with_capacity(
             usize::try_from(CLASSIC_SCROLL_TILES_X * CLASSIC_SCROLL_TILES_Y).unwrap_or_default(),
         );
-        let visual_window = visual_world_map_window(
-            visual_world_enabled,
-            IVec2::new(i32::from(start_x), i32::from(start_y)),
-            map,
-        );
+        // A real source edit still invalidates all content and recomposes
+        // the chosen basis. Its full guard remains intact, so the edit need
+        // not also trigger an unrelated spatial rebase or speculative worker.
         #[cfg(feature = "voxel-view")]
-        let (visual_window, retain_visual_world) = source_window::select(
-            rendered
-                .visual_world_texture
-                .as_ref()
-                .map(|_| VisualWorldWindow {
-                    origin: rendered.visual_world_grid_origin,
-                    size: rendered.visual_world_grid_size,
-                }),
-            visual_window,
-            visual_world_enabled
-                && rendered.visual_world_enabled
-                && rendered.map_name.as_deref() == Some(map.map_name.as_str())
-                && rendered.map_visual_key == Some(map_visual_key)
-                && rendered.visual_tiles_revision.is_some()
-                && !rendered.visual_tiles.is_empty(),
-        );
+        let retain_visual_world = source_basis_retained
+            && rendered.map_visual_key == Some(map_visual_key);
         #[cfg(not(feature = "voxel-view"))]
         let retain_visual_world = false;
         let visual_world_tiles_x = visual_window.size.x as i16;

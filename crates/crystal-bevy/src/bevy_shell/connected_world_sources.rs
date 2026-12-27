@@ -112,6 +112,23 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn tiny_walk_does_not_change_distant_source_membership_inside_resident_guard() {
+        use super::super::source_window;
+        let maps=chain("east",48);
+        let previous=VisualWorldWindow { origin:IVec2::new(-96,-96),size:UVec2::splat(216) };
+        let desired=VisualWorldWindow { origin:previous.origin+IVec2::new(4,0),..previous };
+        let old=placements("Region0",&maps,previous).unwrap();
+        let wanted=placements("Region0",&maps,desired).unwrap();
+        assert_ne!(old.len(),wanted.len(),"fixture crosses a distant region boundary");
+        let (basis,retained)=source_window::select(Some(previous),desired,true);
+        assert!(retained);
+        assert_eq!(basis,previous);
+        assert_eq!(placements("Region0",&maps,basis).unwrap(),old);
+        let outside=VisualWorldWindow {origin:previous.origin+IVec2::new(16,0),..previous};
+        assert_eq!(source_window::select(Some(previous),outside,true),(outside,false));
+    }
+
     fn chain(direction: &str, count: usize) -> Vec<crate::RuntimeMapCatalogSnapshot> {
         let opposite = match direction {
             "north" => "south",
