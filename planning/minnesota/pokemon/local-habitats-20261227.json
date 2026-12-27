@@ -979,7 +979,7 @@
       "index": 5,
       "before": "ZAPSAP",
       "level": 11,
-      "after": "SODCALF"
+      "after": "PENDULOP"
     },
     {
       "map": "MnR02C00R00",
@@ -989,7 +989,7 @@
       "index": 5,
       "before": "ZAPSAP",
       "level": 11,
-      "after": "KNOTLET"
+      "after": "SETTKIT"
     },
     {
       "map": "MnR03C00R00",
@@ -2806,10 +2806,12 @@
     {
       "group": "FISHGROUP_MN_ECO_MNMILLELACS",
       "candidates": [
-        "KEYPOUT",
         "JIGLET",
         "TROLLURE",
-        "PIKELING"
+        "PIKELING",
+        "SCUTLET",
+        "RILLBOW",
+        "KEYPOUT"
       ]
     },
     {
@@ -2818,15 +2820,18 @@
         "RILLBOW",
         "CLINKLAW",
         "HISSIP",
+        "PINGLET",
         "CHORIP"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR03C00R00",
       "candidates": [
+        "CLINKLAW",
         "LEECHIMP",
         "RICELING",
         "HISSIP",
+        "PINGLET",
         "CROSSPOUT"
       ]
     },
@@ -2836,66 +2841,82 @@
         "LEECHIMP",
         "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR05C00R00",
       "candidates": [
-        "LEECHIMP",
         "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
+        "LEECHIMP"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR05C00R01",
       "candidates": [
-        "LEECHIMP",
-        "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
+        "LEECHIMP",
+        "RICELING"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR05C00R02",
       "candidates": [
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
         "LEECHIMP",
         "RICELING",
-        "HISSIP",
-        "CROSSPOUT"
+        "HISSIP"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR06C00R00",
       "candidates": [
-        "KEYPOUT",
-        "JIGLET",
         "TROLLURE",
-        "PIKELING"
+        "PIKELING",
+        "SCUTLET",
+        "RILLBOW",
+        "KEYPOUT",
+        "JIGLET"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR06C00R01",
       "candidates": [
+        "PIKELING",
+        "SCUTLET",
+        "RILLBOW",
         "KEYPOUT",
         "JIGLET",
-        "TROLLURE",
-        "PIKELING"
+        "TROLLURE"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR07C00R00",
       "candidates": [
+        "PIKELING",
+        "SCUTLET",
+        "RILLBOW",
         "KEYPOUT",
         "JIGLET",
-        "TROLLURE",
-        "PIKELING"
+        "TROLLURE"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR07C00R01",
       "candidates": [
+        "SCUTLET",
+        "RILLBOW",
         "KEYPOUT",
         "JIGLET",
         "TROLLURE",
@@ -2905,33 +2926,37 @@
     {
       "group": "FISHGROUP_MN_ECO_MNR08C00R00",
       "candidates": [
-        "LEECHIMP",
-        "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "CROSSPOUT",
+        "CLINKLAW",
+        "LEECHIMP",
+        "RICELING"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR08C00R01",
       "candidates": [
+        "CROSSPOUT",
+        "CLINKLAW",
         "LEECHIMP",
         "RICELING",
-        "HISSIP",
-        "CROSSPOUT"
+        "HISSIP"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR08C01R00",
       "candidates": [
+        "CROSSPOUT",
+        "CLINKLAW",
         "LEECHIMP",
         "RICELING",
-        "HISSIP",
-        "CROSSPOUT"
+        "HISSIP"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR08C01R01",
       "candidates": [
+        "CLINKLAW",
         "LEECHIMP",
         "RICELING",
         "HISSIP",
@@ -2941,10 +2966,12 @@
     {
       "group": "FISHGROUP_MN_ECO_MNR09C00R00",
       "candidates": [
+        "SKIMNYMPH",
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET"
       ]
     },
     {
@@ -2952,8 +2979,10 @@
       "candidates": [
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET",
+        "SKIMNYMPH"
       ]
     },
     {
@@ -2961,22 +2990,28 @@
       "candidates": [
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET",
+        "SKIMNYMPH"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR10C00R00",
       "candidates": [
+        "SCUTLET",
+        "KEYPOUT",
+        "PIKELING",
         "TUGGET",
         "TORROUT",
-        "RILLBOW",
-        "SCUTLET"
+        "RILLBOW"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR10C01R00",
       "candidates": [
+        "KEYPOUT",
+        "PIKELING",
         "TUGGET",
         "TORROUT",
         "RILLBOW",
@@ -2986,6 +3021,8 @@
     {
       "group": "FISHGROUP_MN_ECO_MNR11C00R00",
       "candidates": [
+        "KEYPOUT",
+        "PIKELING",
         "TUGGET",
         "TORROUT",
         "RILLBOW",
@@ -2995,10 +3032,12 @@
     {
       "group": "FISHGROUP_MN_ECO_MNR11C00R01",
       "candidates": [
+        "PIKELING",
         "TUGGET",
         "TORROUT",
         "RILLBOW",
-        "SCUTLET"
+        "SCUTLET",
+        "KEYPOUT"
       ]
     },
     {
@@ -3007,25 +3046,31 @@
         "TUGGET",
         "TORROUT",
         "RILLBOW",
-        "SCUTLET"
+        "SCUTLET",
+        "KEYPOUT",
+        "PIKELING"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR11C00R03",
       "candidates": [
-        "TUGGET",
         "TORROUT",
         "RILLBOW",
-        "SCUTLET"
+        "SCUTLET",
+        "KEYPOUT",
+        "PIKELING",
+        "TUGGET"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR11C01R00",
       "candidates": [
+        "PIKELING",
         "TUGGET",
         "TORROUT",
         "RILLBOW",
-        "SCUTLET"
+        "SCUTLET",
+        "KEYPOUT"
       ]
     },
     {
@@ -3034,34 +3079,42 @@
         "TUGGET",
         "TORROUT",
         "RILLBOW",
-        "SCUTLET"
+        "SCUTLET",
+        "KEYPOUT",
+        "PIKELING"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR11C01R02",
       "candidates": [
-        "TUGGET",
         "TORROUT",
         "RILLBOW",
-        "SCUTLET"
+        "SCUTLET",
+        "KEYPOUT",
+        "PIKELING",
+        "TUGGET"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR11C01R03",
       "candidates": [
-        "TUGGET",
-        "TORROUT",
         "RILLBOW",
-        "SCUTLET"
+        "SCUTLET",
+        "KEYPOUT",
+        "PIKELING",
+        "TUGGET",
+        "TORROUT"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR12C00R00",
       "candidates": [
+        "SKIMNYMPH",
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET"
       ]
     },
     {
@@ -3069,8 +3122,10 @@
       "candidates": [
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET",
+        "SKIMNYMPH"
       ]
     },
     {
@@ -3078,80 +3133,98 @@
       "candidates": [
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET",
+        "SKIMNYMPH"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR13C00R01",
       "candidates": [
-        "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET",
+        "SKIMNYMPH",
+        "KEYPOUT"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR14C00R00",
       "candidates": [
-        "LEECHIMP",
         "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
+        "LEECHIMP"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR14C00R01",
       "candidates": [
-        "LEECHIMP",
-        "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
+        "LEECHIMP",
+        "RICELING"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR14C01R00",
       "candidates": [
-        "LEECHIMP",
-        "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
+        "LEECHIMP",
+        "RICELING"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR14C01R01",
       "candidates": [
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
         "LEECHIMP",
         "RICELING",
-        "HISSIP",
-        "CROSSPOUT"
+        "HISSIP"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR15C00R00",
       "candidates": [
-        "KEYPOUT",
-        "JIGLET",
         "TROLLURE",
-        "PIKELING"
+        "PIKELING",
+        "SCUTLET",
+        "RILLBOW",
+        "KEYPOUT",
+        "JIGLET"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR17C00R01",
       "candidates": [
+        "JIGLET",
         "SKIMNYMPH",
         "KEYPOUT",
         "PIKELING",
-        "SCUTLET"
+        "SCUTLET",
+        "RILLBOW"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR18C00R00",
       "candidates": [
+        "RILLBOW",
         "KEYPOUT",
         "JIGLET",
         "TROLLURE",
-        "PIKELING"
+        "PIKELING",
+        "SCUTLET"
       ]
     },
     {
@@ -3160,34 +3233,42 @@
         "KEYPOUT",
         "JIGLET",
         "TROLLURE",
-        "PIKELING"
+        "PIKELING",
+        "SCUTLET",
+        "RILLBOW"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR20C00R00",
       "candidates": [
+        "SCUTLET",
+        "SKIMNYMPH",
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
+        "TROLLURE",
         "PIKELING"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR20C00R01",
       "candidates": [
+        "SKIMNYMPH",
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET"
       ]
     },
     {
       "group": "FISHGROUP_MN_ECO_MNR20C01R00",
       "candidates": [
+        "SKIMNYMPH",
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET"
       ]
     },
     {
@@ -3195,8 +3276,10 @@
       "candidates": [
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET",
+        "SKIMNYMPH"
       ]
     },
     {
@@ -3205,34 +3288,42 @@
         "LEECHIMP",
         "RICELING",
         "HISSIP",
-        "CROSSPOUT"
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW"
       ]
     },
     {
       "group": "FISHGROUP_MN_LAKE",
       "candidates": [
+        "RILLBOW",
         "KEYPOUT",
         "JIGLET",
         "TROLLURE",
-        "PIKELING"
+        "PIKELING",
+        "SCUTLET"
       ]
     },
     {
       "group": "FISHGROUP_MN_QWILFISH",
       "candidates": [
+        "SKIMNYMPH",
         "KEYPOUT",
         "JIGLET",
-        "YODELOON",
-        "PIKELING"
+        "TROLLURE",
+        "PIKELING",
+        "SCUTLET"
       ]
     },
     {
       "group": "FISHGROUP_MN_SHORE",
       "candidates": [
+        "PINGLET",
+        "CROSSPOUT",
+        "CLINKLAW",
         "LEECHIMP",
         "RICELING",
-        "HISSIP",
-        "CROSSPOUT"
+        "HISSIP"
       ]
     }
   ]
