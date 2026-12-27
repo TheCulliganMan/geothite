@@ -12,8 +12,8 @@ pub(super) fn water(mesh: &mut SurfaceMeshData) {
     let start = mesh.positions.len() as u32;
     // Use shared vertices across rings for a continuous depth gradient.
     let bands = [
-        (5.34, 0., [0.42, 0.82, 0.75]),
-        (5.62, 0.17, [0.13, 0.64, 0.59]),
+        (4.65, 0., [0.24, 0.52, 0.51]),
+        (5.62, 0.17, [0.11, 0.45, 0.47]),
         (6.46, 0.52, [0.046, 0.451, 0.48]),
         (7.77, 0.88, [0.023, 0.255, 0.381]),
         (10.3, 0.98, [0.036, 0.304, 0.455]),
@@ -46,7 +46,7 @@ pub(super) fn water(mesh: &mut SurfaceMeshData) {
     for i in 0..68 {
         let theta = i as f32 * TAU / 68.;
         let (s, c) = theta.sin_cos();
-        let r = 5.52 + 0.18 * sample(340 + i);
+        let r = super::super::diorama::beach_limit(theta) + 0.14 + 0.16 * sample(340 + i);
         facet(
             mesh,
             point(c * r, s * r, 0.004),
@@ -85,7 +85,9 @@ pub(super) fn glints(layer: u32) -> SurfaceMeshData {
         let seed = (i + 1) * 51 + layer * 517;
         let x = (sample(seed) - 0.5) * 26.;
         let d = sample(seed + 1) * 21.5 - 6.75;
-        if x * x + d * d < 6.42 * 6.42 || (x.abs() > 7. && d > 9.) {
+        if x.hypot(d) < (super::super::diorama::beach_limit(d.atan2(x)) + 0.70).max(6.42)
+            || (x.abs() > 7. && d > 9.)
+        {
             continue;
         }
         let swell = 0.5 + 0.5 * (x * 0.8 + d * 3.17).cos();

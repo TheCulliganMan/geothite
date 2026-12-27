@@ -3346,6 +3346,8 @@ fn element_color(element: &str) -> [f32; 4] {
 mod flourish;
 #[path = "battle_shore.rs"]
 mod shore;
+#[path = "battle_diorama.rs"]
+mod diorama;
 
 #[path = "double_arena.rs"]
 mod double_arena;
@@ -3358,6 +3360,15 @@ fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
 fn arena_geometry(environment: VisualBattleEnvironment, doubles: bool) -> SurfaceMeshData {
     let p = palette(environment);
     let mut mesh = SurfaceMeshData::default();
+    if environment == VisualBattleEnvironment::Water {
+        diorama::beach(&mut mesh);
+        shore::append(&mut mesh);
+        return mesh;
+    }
+    if environment != VisualBattleEnvironment::Interior {
+        diorama::landscape(&mut mesh, environment, p);
+        return mesh;
+    }
     append_cylinder(
         &mut mesh,
         Vec3::new(0.0, -0.18, 0.0),
@@ -3392,87 +3403,14 @@ fn arena_geometry(environment: VisualBattleEnvironment, doubles: bool) -> Surfac
         append_ring(&mut mesh, center, 1.56, 1.59, p.edge);
     }
     shore::inlay(&mut mesh, p);
-    if environment == VisualBattleEnvironment::Water {
-        shore::append(&mut mesh);
-        return mesh;
-    }
-    let interior = environment == VisualBattleEnvironment::Interior;
-    for i in 0..28 {
+    for i in (0..28).step_by(2) {
         let angle = i as f32 / 28.0 * TAU;
         let radius = 9.5 + (i % 3) as f32 * 1.9;
-        let center = Vec3::new(angle.cos() * radius, 0.0, angle.sin() * radius);
-        if matches!(
-            environment,
-            VisualBattleEnvironment::Meadow | VisualBattleEnvironment::Forest
-        ) {
-            // Preserve the foreground sightline. Distant tree silhouettes give
-            // the arena geographic depth without obscuring either battler.
-            if center.z < 2.0 || center.x.abs() > 11.0 {
-                let mut trees = crate::mesh::TerrainMeshData::default();
-                crate::foliage::append_grove_tree(
-                    &mut trees,
-                    [
-                        center.x - 0.6,
-                        center.x + 0.6,
-                        center.z - 0.6,
-                        center.z + 0.6,
-                    ],
-                    0.,
-                    0.6,
-                    [i, 500],
-                    [false; 4],
-                );
-                append_transformed(
-                    &mut mesh,
-                    &trees.solid,
-                    Vec3::ZERO,
-                    Vec3::ONE,
-                    Quat::IDENTITY,
-                );
-            }
-            for j in 0..3 {
-                let c = center + Vec3::new(j as f32 * 0.27, 0.0, 0.3);
-                append_cone(
-                    &mut mesh,
-                    c,
-                    0.12,
-                    0.43 + (i % 3) as f32 * 0.08,
-                    4,
-                    p.ground,
-                );
-            }
-        } else if interior {
-            if i % 2 == 0 {
-                append_cylinder(&mut mesh, center, 0.40, 3.5, 8, p.edge);
-                append_cylinder(&mut mesh, center + Vec3::Y * 3.5, 0.58, 0.20, 8, p.accent);
-            }
-        } else if matches!(
-            environment,
-            VisualBattleEnvironment::Cave | VisualBattleEnvironment::Ice
-        ) {
-            if center.z < 4.0 || center.x.abs() > 8.0 {
-                append_cone(
-                    &mut mesh,
-                    center,
-                    1.1 + (i % 4) as f32 * 0.16,
-                    2.0 + (i % 5) as f32 * 0.65,
-                    5,
-                    if i % 3 == 0 { p.edge } else { p.ground },
-                );
-                if environment == VisualBattleEnvironment::Ice {
-                    append_cone(
-                        &mut mesh,
-                        center + Vec3::new(0.6, 0.0, 0.2),
-                        0.25,
-                        2.2,
-                        5,
-                        p.accent,
-                    );
-                }
-            }
-        }
+        let center = Vec3::new(angle.cos() * radius, 0., angle.sin() * radius);
+        append_cylinder(&mut mesh, center, 0.40, 3.5, 8, p.edge);
+        append_cylinder(&mut mesh, center + Vec3::Y * 3.5, 0.58, 0.20, 8, p.accent);
     }
-    if interior {
+    {
         for i in -9..10 {
             for j in -9..10 {
                 let center = Vec3::new(i as f32 * 1.4, 0.001, j as f32 * 1.4);
@@ -4774,40 +4712,15 @@ pub(super) mod tests {
         }
     }
     #[test]
-    fn outdoor_battle_arenas_include_the_shared_grove_geometry() {
-        let i = 14;
-        let angle = i as f32 / 28.0 * TAU;
-        let radius = 9.5 + (i % 3) as f32 * 1.9;
-        let center = Vec3::new(angle.cos() * radius, 0., angle.sin() * radius);
-        // The back tree at index fourteen remains outside the battlers' sightline.
-        let mut tree = crate::mesh::TerrainMeshData::default();
-        crate::foliage::append_grove_tree(
-            &mut tree,
-            [
-                center.x - 0.6,
-                center.x + 0.6,
-                center.z - 0.6,
-                center.z + 0.6,
-            ],
-            0.,
-            0.6,
-            [14, 500],
-            [false; 4],
-        );
-        assert!(!tree.solid.positions.is_empty());
-        assert!(tree.scenery.is_empty());
-        for environment in [
-            VisualBattleEnvironment::Meadow,
-            VisualBattleEnvironment::Forest,
-        ] {
-            let arena = arena_mesh(environment);
-            assert!(
-                arena
-                    .positions
-                    .windows(tree.solid.positions.len())
-                    .any(|vertices| vertices == tree.solid.positions.as_slice()),
-                "battle trees must match the shared overworld producer"
-            );
+    fn outdoor_battle_arenas_include_dimensional_regional_scenery() {
+        for environment in [VisualBattleEnvironment::Meadow, VisualBattleEnvironment::Forest, VisualBattleEnvironment::Ice] {
+            let arena=arena_mesh(environment);
+            let raised = arena.positions.iter().filter(|p|p[1]>1.2).count();
+            assert!(raised>1000,"native tree crowns and trunks must fill the distant landscape");
+            assert!(arena.colors.iter().filter(|c|c[0]!=c[1]).count()>5000);
+            // More than a ring at an identical datum: preserve the open actor
+            // stage while rolling the distant framing habitat.
+            assert!(arena.positions.iter().any(|p|p[1]>2.0));
         }
     }
 
