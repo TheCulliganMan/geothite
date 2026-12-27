@@ -12,6 +12,8 @@ pub(super) enum Asset {
     Mobility,
     Pulse,
     Device,
+    Seed,
+    Archive,
 }
 impl Asset {
     fn source(self) -> model_storage::Source<'static> {
@@ -25,16 +27,30 @@ impl Asset {
             Self::Device => {
                 model_storage::include_model!("models/northstar_architecture/device-lab.glb")
             }
+            Self::Seed => {
+                model_storage::include_model!("models/northstar_architecture/seed-house.glb")
+            }
+            Self::Archive => {
+                model_storage::include_model!("models/northstar_architecture/river-archive.glb")
+            }
         }
     }
     fn width(self) -> f32 {
-        if self == Self::Mobility { 12. } else { 16. }
+        if matches!(self, Self::Pulse | Self::Device) {
+            16.
+        } else {
+            12.
+        }
     }
     pub(super) fn fits(self, width: f32, door: f32) -> bool {
         width == self.width() && door == self.door()
     }
     fn door(self) -> f32 {
-        if self == Self::Mobility { 7. } else { 11. }
+        if matches!(self, Self::Pulse | Self::Device) {
+            11.
+        } else {
+            7.
+        }
     }
 }
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -62,15 +78,20 @@ fn finish(name: &str) -> Finish {
         Finish::Glass
     } else if name.starts_with("light") {
         Finish::Light
-    } else if name.contains("limestone") || name == "mortar" {
+    } else if name.contains("limestone")
+        || name.contains("brick")
+        || name == "sandstone"
+        || name == "mortar"
+    {
         Finish::Stone
-    } else if name == "roof mineral" {
+    } else if name.starts_with("roof ") {
         Finish::Roof
     } else if name.contains("stainless")
         || name.contains("copper")
         || name.contains("navy")
         || name.contains("louver")
         || name.contains("brass")
+        || name.contains("ironwork")
     {
         Finish::Metal
     } else {
@@ -81,10 +102,14 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     static M: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static P: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static D: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static S: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static A: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     let cache = match asset {
         Asset::Mobility => &M,
         Asset::Pulse => &P,
         Asset::Device => &D,
+        Asset::Seed => &S,
+        Asset::Archive => &A,
     };
     cache.get_or_init(|| decode(asset)).as_ref()
 }
@@ -283,7 +308,13 @@ mod tests {
     use super::*;
     #[test]
     fn authored_glb_is_dimensioned_materialized_and_seasonal_in_native_lot() {
-        for asset in [Asset::Mobility, Asset::Pulse, Asset::Device] {
+        for asset in [
+            Asset::Mobility,
+            Asset::Pulse,
+            Asset::Device,
+            Asset::Seed,
+            Asset::Archive,
+        ] {
             let m = model(asset).expect("actual authored binary asset");
             assert!(m.len() > 100, "{asset:?}");
             assert!(

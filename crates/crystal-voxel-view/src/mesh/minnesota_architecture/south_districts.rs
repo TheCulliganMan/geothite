@@ -640,13 +640,31 @@ pub(super) fn append(
                 }
             }
         }
-        District::Seed => seed(&mut h, w, c, snowy, start),
+        District::Seed => {
+            let asset = mobility_authored::Asset::Seed;
+            if !asset.fits(w, c)
+                || !mobility_authored::append(asset, h.surface, grid, west, south, snowy)
+            {
+                seed(&mut h, w, c, snowy, start);
+            }
+        }
         District::Granite => factory(&mut h, w, c, kind, snowy, start),
-        District::Archive => archive(&mut h, w, c, snowy, start),
+        District::Archive => {
+            let asset = mobility_authored::Asset::Archive;
+            if !asset.fits(w, c)
+                || !mobility_authored::append(asset, h.surface, grid, west, south, snowy)
+            {
+                archive(&mut h, w, c, snowy, start);
+            }
+        }
     }
     if matches!(
         kind,
-        District::Mobility | District::Pulse | District::Device
+        District::Mobility
+            | District::Pulse
+            | District::Device
+            | District::Seed
+            | District::Archive
     ) {
         // The real door leaves already meet the native warp. Do not leave
         // an empty texture reveal link that could hide an unrelated face.
@@ -776,10 +794,10 @@ mod tests {
                     > 34.
             );
             counts.push(range.len());
-            if owner == "MnRochester" || owner == "MnMinneapolis" {
+            if owner != "MnStCloud" {
                 assert!(
                     mesh.rigid_paint.is_empty(),
-                    "medical warp has real solid glass leaves"
+                    "authored warp has real solid doors"
                 );
                 assert!(mesh.cutaway_links.is_empty(), "no orphan texture link");
             }
