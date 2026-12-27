@@ -99,6 +99,15 @@ static VERDIGRIM: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static PINES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/pine-family.json"
+    ))
+    .expect("checked native pine seed and lantern guardians");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -116,6 +125,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*RHYTHM
     } else if species == "verdigrim" {
         &*VERDIGRIM
+    } else if matches!(species, "pinit" | "pitchwick" | "pyropine") {
+        &*PINES
     } else {
         &*EVOLUTIONS
     };
@@ -172,6 +183,18 @@ mod tests {
     use super::*;
     use crate::regional_mesh::Gaze;
     #[test]
+    fn native_pine_evolutions_keep_exact_resin_organs_and_anatomical_owners() {
+        for (name, scales, lamps, buds) in [("pinit", 4, 0, 1), ("pitchwick", 0, 2, 0), ("pyropine", 3, 3, 0)] {
+            let selected = PINES.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.iter().filter(|p| p.name == "overlapping cone scale").count(), scales);
+            assert_eq!(selected.iter().filter(|p| p.name == "closed resin lantern organ").count(), lamps);
+            assert_eq!(selected.iter().filter(|p| p.name == "single unlit resin bud").count(), buds);
+            assert!(selected.iter().filter(|p| p.name == "closed resin lantern organ")
+                .all(|p| matches!(p.joint.as_str(), "tip_left" | "tip_right" | "crest_right")));
+        }
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -199,6 +222,9 @@ mod tests {
             ("cadenset", 27),
             ("valorythm", 39),
             ("verdigrim", 19),
+            ("pinit", 18),
+            ("pitchwick", 13),
+            ("pyropine", 19),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],

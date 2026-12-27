@@ -204,144 +204,32 @@ fn rice(m: &mut Model, name: &str) {
 fn pine(m: &mut Model, name: &str) {
     let bud = name == "pinit";
     let old = name == "pyropine";
-    m.taper(
-        BODY,
-        if bud { DARK } else { LIGHT },
-        [0, 9, 0],
-        [0, 66, 0],
-        18,
-        10,
-    );
-    m.ball(HEAD, DARK, [0, 39, 2], [24, 26, 23]);
-    let (lid, _) = m.eye_joints(HEAD, 41, 6);
-    m.pair(lid, WHITE, [11, 41, 21], [7, 7, 5]);
-    m.eyes(HEAD, [0, 41, 23], 10, 6);
-    for side in [-1, 1] {
+    // Seed cone -> branching living trunk -> asymmetrical resin guardian.
+    // Closed resin organs follow their actual branch/crest motion; they
+    // are not loose fire props. Keep the original native gaze skeleton.
+    m.hinge(CREST, [0, 60, 0]);
+    if old {
+        m.hinge(RIGHT_CREST, [12, 64, -7]);
+    }
+    for (s, _, tip, _, _) in SIDES {
         if !bud {
+            m.hinge(tip, [s * if old { 54 } else { 42 }, if old { 38 + 8 * s } else { 41 }, 13]);
+        }
+    }
+    super::starter_sculpts::append(m, name);
+    let (lid, _) = m.eye_joints(HEAD, 41, 6);
+    m.pair(lid, WHITE, [11, 41, 23], [7, 7, 5]);
+    m.eyes(HEAD, [0, 41, 26], 10, 6);
+    if !bud {
+        for side in [-1, 1] {
             m.brow(
-                [side * 11, 48, 20],
+                [side * 11, 48, 23],
                 DARK,
                 [9, 3, 5],
                 side * if old { 27 } else { 11 },
             );
         }
     }
-    // Alternating whorls sweep around the back of the living trunk.
-    let bark = m.pigment(DARK);
-    let pitch = m.pigment(LIGHT);
-    m.surface(BODY, "heartwood", [40, 24], |row, angle| {
-        let t = row as f32 / 24.;
-        let (front, across) = angle.sin_cos();
-        let ridge = (8. * angle + t * 4.).cos();
-        let r = (PI * t).sin().max(0.).powf(0.45) * (20. + 1.6 * ridge);
-        let sap = if bud {
-            0.
-        } else {
-            0.78 * (1. - 3. * (across - 0.4 * (6. * t).sin()).abs()).max(0.)
-        };
-        (
-            Vec3::new(r * across, 5. + 59. * t, r * front - 6.),
-            bark.lerp(pitch, sap),
-        )
-    });
-    for i in 0..if bud {
-        2
-    } else if old {
-        4
-    } else {
-        3
-    } {
-        let y = if bud { 51 } else { 53 } + i * 12;
-        let w = if bud { 26 - i * 5 } else { 38 - i * 6 };
-        for (x, z) in [
-            (10, 0),
-            (7, 7),
-            (-7, 7),
-            (-10, 0),
-            (-7, -7),
-            (7, -7),
-            (0, -10),
-        ] {
-            botany::blade(
-                m,
-                CREST,
-                DARK,
-                [0, y + 14, 0],
-                [
-                    w * x / 10 + i * 2,
-                    y - 8 + (i + x).rem_euclid(5),
-                    w * z / 10,
-                ],
-                [10, 9, z / 3],
-            );
-        }
-    }
-    for (s, arm, tip, _, foot) in SIDES {
-        if bud || old {
-            let height = if bud { 41 } else { 50 };
-            m.taper(foot, DARK, [s * 5, height, 0], [s * 17, 10, 7], 7, 8);
-        }
-        m.leaf(foot, DARK, [0, 19, 0], [33 * s, 1, 13], 10, 11);
-        if old {
-            // Fork the torch-bearing branch into the trunk well above the
-            // wrist so the elbow can swing clear of the lower boughs.
-            m.taper(arm, DARK, [3 * s, 42, 0], [20 * s, 28, 1], 9, 8);
-        }
-        botany::branch(
-            m,
-            arm,
-            DARK,
-            [12 * s, 22, 0],
-            [40 * s, if bud { 18 } else { 42 }, 4],
-            [9, 5, 4],
-        );
-        botany::branch(m, foot, DARK, [s * 7, 13, 2], [s * 19, 2, 24], [7, 2, 4]);
-        if !bud {
-            m.hinge(tip, [s * 38, 40, 4]);
-            flame(m, tip, [39 * s, 34, 4], s);
-            botany::blade(m, arm, DARK, [s * 12, 23, 0], [s * 48, 38, -3], [8, 10, -3]);
-        }
-    }
-    if old {
-        flame(m, CREST, [4, 82, -4], -1);
-    } else if bud {
-        for s in [-1, 1] {
-            botany::blade(m, CREST, LIGHT, [0, 62, 0], [s * 29, 88, -4], [7, 4, 1]);
-        }
-        m.taper(RIGHT_CREST, LIGHT, [0, 60, 0], [16, 87, 4], 5, 3);
-        m.ball(RIGHT_CREST, LIGHT, [16, 87, 4], [8, 8, 7]);
-    }
-    if !bud {
-        // A live resin seam emerges below the whorls at the root.
-        m.surface(BODY, "sap", [18, 20], |row, a| {
-            let t = row as f32 / 20.;
-            let (f, x) = a.sin_cos();
-            let w = (PI * t).sin().max(0.).sqrt();
-            let point = Vec3::new(
-                5. * (7. * t).sin() + w * 6. * x,
-                7. + 28. * t,
-                9. + w * (6. * f + 7.) + 10. * t,
-            );
-            (point, pitch)
-        });
-    }
-}
-
-fn flame(m: &mut Model, joint: usize, [x, y, z]: [i32; 3], side: i32) {
-    let amber = m.pigment(LIGHT);
-    let white = m.pigment(WHITE);
-    m.surface(joint, "resin", [32, 22], |row, angle| {
-        let t = row as f32 / 22.;
-        let (front, across) = angle.sin_cos();
-        let r = (PI * t).sin().max(0.).powf(0.7) * (20. - 17. * t);
-        let point = Vec3::new(
-            x as f32 + side as f32 * (6. * t * (7. * t).sin()) + across * r,
-            y as f32 + 39. * t,
-            z as f32 + front * r,
-        );
-        let core = ((0.67 - t - 0.56 * across.abs()) * 7.).clamp(0., 1.);
-        (point, amber.lerp(white, core))
-    });
 }
 
 fn mill(m: &mut Model, name: &str) {
