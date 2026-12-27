@@ -25,13 +25,14 @@ fn twilight(second: u32) -> f32 {
 fn climate(frame: &VisualWorldFrame, map: &str, point: Vec2) -> Vec3 {
     use minnesota::habitat::Habitat;
     let relief = match Habitat::at(map, point.to_array()) {
-        Habitat::Prairie => 0.17,
-        Habitat::Fen | Habitat::Bottomland => 0.36,
+        Habitat::Prairie => 0.12,
+        Habitat::Fen | Habitat::Bottomland => 0.24,
         Habitat::Town if map == "MnWinona" => 1.08,
-        Habitat::Town | Habitat::Thicket => 0.6,
-        Habitat::Lakes | Habitat::Pine | Habitat::Tamarack => 0.79,
-        Habitat::Granite | Habitat::Iron | Habitat::Bluffs => 1.23,
-        Habitat::Superior => 1.0,
+        Habitat::Town => 0.31,
+        Habitat::Thicket => 0.43,
+        Habitat::Lakes | Habitat::Pine | Habitat::Tamarack => 0.63,
+        Habitat::Granite | Habitat::Iron | Habitat::Bluffs => 1.08,
+        Habitat::Superior => 0.83,
     };
     Vec3::new(
         minnesota::frame_snow_cover(frame, map, point.to_array()),

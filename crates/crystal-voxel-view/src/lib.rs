@@ -2068,15 +2068,14 @@ fn sync_voxel_atmosphere(
                     // Use the same blended distances as the landscape. Keep
                     // nearby buildings and clearings in color on both sides
                     // of a town/route connection, then fade the far canopy.
-                    if let Some(region) = regional {
-                        (
-                            region.fog_start * 0.69,
-                            region.fog_end,
-                            0.30 + 0.12 * woodland_haze,
-                        )
-                    } else {
-                        (16.0, 56.0, 0.30 + 0.12 * woodland_haze)
-                    }
+                    // Clear air retains near and middle-detail contrast; a
+                    // true mist/precipitation front brings the veil closer.
+                    let mist = sky::front(&frame,weather.as_deref())
+                        ==Some(crystal_render_api::VisualSkyFront::Mist);
+                    let haze = if mist {0.85} else {overcast*0.65};
+                    let (start,end)=regional.map_or((24.,64.),|r|(r.fog_start,r.fog_end));
+                    (start*(0.87-0.28*haze),end*(1.06-0.21*haze),
+                         0.19+0.08*woodland_haze+0.23*haze)
                 })
         })
         // Match the battle camera's distance-fog treatment: keep the player

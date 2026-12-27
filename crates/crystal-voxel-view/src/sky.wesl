@@ -74,6 +74,37 @@ fn northern_stars(ray: vec3<f32>) -> vec3<f32> {
     return mix(vec3<f32>(0.56, 0.77, 1.0), vec3<f32>(1.0, 0.87, 0.67), jitter.y) * star;
 }
 
+// Low-frequency volume with a sharper, warped scalloped fringe. Separate
+// heights give the banks parallax in angular space instead of flat airbrushed
+// noise. The density gradient toward the actual sun forms self-shadowing.
+fn cloud_mass(p: vec2<f32>) -> vec3<f32> {
+    let warp = vec2<f32>(sheet_noise(p*0.55+vec2<f32>(17.3,9.4)),
+        sheet_noise(p*0.61+vec2<f32>(-6.8,24.1)));
+    let q=p+(warp-vec2<f32>(0.5))*0.58;
+    let trunk=sheet_noise(q);
+    let lobes=sheet_noise(q*2.21+vec2<f32>(9.3,-12.4));
+    let fringe=sheet_noise(q*5.37+vec2<f32>(-3.2,7.6));
+    return vec3<f32>(trunk*0.55+lobes*0.30+fringe*0.15,lobes,fringe);
+}
+
+fn cloud_volume(p: vec2<f32>, light: vec2<f32>, overcast: f32,
+    height: f32, threshold: f32, direct: f32, night: f32) -> vec4<f32> {
+    let mass=cloud_mass(p);
+    let density=mass.x-threshold+overcast*0.24;
+    let opacity=1.0-exp(-max(0.0,density)*10.0);
+    let shade_probe=cloud_mass(p+light*0.27).x;
+    let scatter=smoothstep(-0.14,0.12,mass.x-shade_probe);
+    let pocket=smoothstep(0.18,0.84,mass.y*0.68+mass.z*0.32);
+    // The lofted rim catches directional light; the thicker underside
+    // takes diffuse blue-gray illumination through the whole cloud body.
+    let rim=(1.0-smoothstep(0.02,0.16,abs(density)))*scatter;
+    let under=mix(sky.horizon.rgb*0.69,sky.cloud.rgb*vec3<f32>(0.39,0.48,0.60),0.64);
+    let lit=sky.cloud.rgb*(0.74+0.30*scatter*direct+0.11*pocket);
+    let body=mix(under,lit,clamp(height*0.27+0.34*scatter*direct+0.32*pocket,0.0,1.0));
+    let silver=sky.cloud.rgb*rim*(0.22*direct+0.06);
+    return vec4<f32>(body+silver,opacity*(0.89-0.20*night));
+}
+
 fn northstar(ray: vec3<f32>) -> vec3<f32> {
     // Continue the low, wind-driven cloud bank down to the distant lake.
     // Keep the light, aurora and star field in their actual sky directions.
@@ -125,77 +156,101 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     if h <= 0.012 {
         return color;
     }
-    // Circular advection has equal position and velocity at both ends of
-    // elapsed_secs_wrapped(). It also stays perfectly still at reduced motion.
-    let angle = sky.parameters.x * 0.58177642;
-    let wind = vec2<f32>(sin(angle), cos(angle) - 1.0) * 5.0;
-    let plane = ray.xz / (0.32 + h);
-    let p = plane * 2.2 + wind;
-    let base = sheet_noise(p);
-    let middle = sheet_noise(p * 2.17 + vec2<f32>(7.3, 12.8));
-    let detail = sheet_noise(p * 4.33 + vec2<f32>(-9.0, 3.5));
-    let fine = sheet_noise(p * 9.6 + vec2<f32>(12.4, -8.2));
-    let plume = base * 0.51 + middle * 0.27 + detail * 0.15 + fine * 0.07;
-    let strands = plane * vec2<f32>(3.61, 24.0) + wind * 0.53 + vec2<f32>(0.0, base + 1.3 * middle);
-    let streak = sheet_noise(strands);
-    let field = plume + 0.034 * haze + 0.124 * snow + 0.32 * storm - 0.052 * night
-        + shore * (0.24 * (0.49 - h) + 0.11 * (streak - 0.5));
-    let depth = smoothstep(0.47, 0.72, field);
-    let bank = smoothstep(0.495, 0.601, field) * smoothstep(0.012, 0.131 + 0.024 * shore, h);
-    let rim = 1.0 - smoothstep(0.01, 0.085, abs(field - 0.56));
-    let cirrus = smoothstep(0.54, 0.88, streak) * smoothstep(0.12, 0.43, h);
-    color = mix(color, sky.cloud.rgb, cirrus * (0.117 - 0.071 * night));
-
-    let silver = (0.085 + 0.135 * to_light) * rim;
-    let pearl = sky.cloud.rgb * (1.0 + silver);
-    let shade = mix(blue * 0.76, horizon, 0.32) + sky.cloud.rgb * 0.18;
-    let billow = smoothstep(0.32, 0.93, middle + detail * 0.41 + fine * 0.14 - depth * 0.36);
-    let body = mix(shade, pearl, (0.17 + 0.43 * billow + 0.29 * rim) * (1.0 - 0.32 * snow));
-    color = mix(color, body, bank * (0.97 - 0.36 * night + 0.23 * storm * night));
-    let mist = min(1.0, 0.62 * shore + 0.29 * snow + 0.24 * storm) * smoothstep(0.012, 0.063, h)
-        * (1.0 - smoothstep(0.065, 0.24, h)) * (0.57 + 0.43 * streak);
-    return mix(color, mix(horizon, sky.cloud.rgb, 0.57), mist);
+    // Two volumetric banks and a finer cirrus veil. Their intersections with
+    // horizontal planes move at different speeds and preserve direction-space
+    // continuity at the wrapped clock and all camera rotations.
+    let angle=sky.parameters.x*0.58177642;
+    let wind=vec2<f32>(sin(angle),cos(angle)-1.0);
+    let unit=sky.sun.xz/max(length(sky.sun.xz),0.001);
+    let plane=ray.xz/max(0.115,h+0.105);
+    let high=plane*2.36+wind*1.44;
+    let strands=high*vec2<f32>(2.2,13.8)+vec2<f32>(11.1,5.6);
+    let cirrus=sheet_noise(strands);
+    let cirrus_mask=smoothstep(0.54,0.89,cirrus)*smoothstep(0.10,0.41,h);
+    color=mix(color,sky.cloud.rgb, cirrus_mask*(0.12-0.075*night)*(1.0-0.62*storm));
+    let upper=cloud_volume(plane*1.82+wind*2.7+vec2<f32>(23.3,-6.5),
+        unit,storm,0.82,0.59,direct,night);
+    let near_cloud=cloud_volume(plane*1.07+wind*4.4,unit,storm,0.24,0.52,direct,night);
+    let depth_fade=smoothstep(0.018,0.16,h);
+    let distance_tint=mix(sky.horizon.rgb,sky.cloud.rgb,0.32);
+    color=mix(color,mix(distance_tint,upper.rgb,depth_fade),
+        upper.a*depth_fade*(0.51+0.14*storm));
+    color=mix(color,mix(distance_tint,near_cloud.rgb,depth_fade),
+        near_cloud.a*depth_fade);
+    let mist_front=(sky_bits&2u)!=0u;
+    let damp=select(0.0,0.36,mist_front);
+    let mist=min(0.95,0.37*shore+0.14*snow+0.20*storm+damp)
+        *smoothstep(0.012,0.052,h)*(1.0-smoothstep(0.08,0.26,h))
+        *(0.65+0.35*cirrus);
+    return mix(color,mix(sky.horizon.rgb,sky.cloud.rgb,0.45),mist);
 }
 
-// Two low ridges on the far side of the lake. They live on the world-space
-// sky dome, so turning the camera reveals the rest of the same shoreline.
-// The planar slopes and windbreak silhouettes stay fixed as the clouds drift.
+// Distant Minnesotan terrain, in world-angle coordinates. The terrain is
+// dry below an inland sightline and open water below a Superior sightline.
+// Low-frequency glacial ridges are broken by smaller shoulders and a
+// filtered, irregular treeline, rather than two giant flat color bands.
+fn ridge_field(q:vec2<f32>)->f32 {
+    let land=sheet_noise(q);
+    let folds=sheet_noise(q*2.91+vec2<f32>(7.1,-3.6));
+    let fine=sheet_noise(q*8.4+vec2<f32>(-21.4,11.2));
+    return land*0.64+folds*0.27+fine*0.09;
+}
+fn treeline(dir:vec2<f32>,density:f32)->f32 {
+    let turn=fract(atan2(dir.y,dir.x)/6.283185307+1.0);
+    let lane=turn*270.0;
+    let cell=floor(lane);
+    let seed=hash(vec3<f32>(cell,17.0,9.0));
+    let offset=0.29+hash(vec3<f32>(cell,8.1,12.4))*0.42;
+    let crown=pow(max(0.0,1.0-abs(fract(lane)-offset)*2.24),1.65);
+    let taper=smoothstep(0.14,0.8,seed);
+    return crown*taper*(0.003+0.006*density);
+}
 fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
-    let shore = sky.cloud.w;
-    let relief = sky.center.w;
-    let height = ray.y + sky.parameters.w;
-    if height > 0.30 {
-        return sky_color;
-    }
-    let day = sky.parameters.z * (1.0 - 0.78 * sky.zenith.w);
-    let dir = ray.xz / max(length(ray.xz), 0.001);
-    let band = vec2<f32>(dot(dir, vec2<f32>(2.1, 4.9)), dot(dir, vec2<f32>(-6.0, 2.6)));
-    let far_line = 0.014 + relief * (0.022 + 0.066 * sheet_noise(band) + 0.017 * sheet_noise(band * 2.5));
-    let slope = 0.004 + relief * (0.005 + 0.039 * sheet_noise(band * 1.67 + vec2<f32>(15.7, 2.4)));
-    let streak = sheet_noise(band * 7.7);
-    let pine = abs(fract((dir.x + 0.37 * dir.y) * 208.0) - 0.5) * 0.016;
-    let near_line = slope + 0.007 * streak + pine * (0.29 + 0.71 * hash(vec3<f32>(floor(dir * 116.0), 6.0)));
-    let air = sky.horizon.rgb + vec3<f32>(0.009, 0.020, 0.037) * sky.parameters.y;
-    let far_color = mix(air * 0.71, vec3<f32>(0.293, 0.456, 0.485), day);
-    let near_color = mix(air * vec3<f32>(0.29, 0.38, 0.45),
-        vec3<f32>(0.111, 0.254, 0.241) * (0.94 + 0.14 * streak), day);
-    let sky_blue = mix(sky_color, vec3<f32>(0.212, 0.565, 0.84), day * 0.52);
-    let upper = mix(sky_blue, sky_color, smoothstep(0.17, 0.30, height));
-    let shoulder = 0.007 + relief * (0.007 + 0.054 * sheet_noise(band * 1.31 + vec2<f32>(8.5, 4.7)));
-    let mist = mix(far_color, upper, smoothstep(far_line - 0.002, far_line + 0.002, height));
-    let bluff = mix(mix(near_color, far_color, 0.49), mist, smoothstep(shoulder - 0.001, shoulder + 0.001, height));
-    let frost = sky.horizon.w * day;
-    let pasture = 1.0 - smoothstep(0.15, 0.58, relief);
-    let land = mix(near_color, vec3<f32>(0.25, 0.32, 0.14), day * pasture);
-    let leaves = mix(land, vec3<f32>(0.43, 0.55, 0.62), frost * 0.58);
-    let trees = mix(leaves, far_color, 0.34 * (1.0 - smoothstep(-0.009, 0.028, height)));
-    let hills = mix(trees, bluff, smoothstep(near_line - 0.001, near_line + 0.001, height));
-    let lake = mix(sky.horizon.rgb * 0.53, vec3<f32>(0.197, 0.37, 0.592), day);
-    let ripple = sheet_noise(dir * 29.0 + vec2<f32>(0., height * 480.0));
-    let reflected = mix(lake, far_color, 0.47 * smoothstep(-0.18, 0.0, height))
-        + vec3<f32>((ripple - 0.4) * 0.057 * day);
-    let woods = mix(trees, sky.horizon.rgb, 0.24 * smoothstep(0.0, 0.2, -height));
-    return mix(mix(woods, reflected, shore), hills, smoothstep(-0.014, -0.009, height));
+    let shore=sky.cloud.w;
+    let relief=sky.center.w;
+    let height=ray.y+sky.parameters.w;
+    if height>0.19{return sky_color;}
+    let day=sky.parameters.z*(1.0-0.73*sky.zenith.w);
+    let night=sky.parameters.y;
+    let dir=ray.xz/max(length(ray.xz),0.001);
+    let q=vec2<f32>(dot(dir,vec2<f32>(3.1,7.7)),dot(dir,vec2<f32>(-7.8,3.5)));
+    let r0=ridge_field(q*0.69+vec2<f32>(19.3,9.2));
+    let r1=ridge_field(q*1.12+vec2<f32>(5.2,-14.9));
+    let r2=ridge_field(q*1.45+vec2<f32>(-8.4,7.7));
+    let texture=sheet_noise(q*17.3);
+    let forest=smoothstep(0.12,0.62,relief);
+    let farline=0.008+relief*(0.011+0.032*r0);
+    let midline=0.004+relief*(0.008+0.022*r1);
+    let nearline=0.002+relief*(0.005+0.014*r2)+treeline(dir,forest);
+    // Far geometry approaches the true fog palette; each nearer ridge gains
+    // mineral/foliage color and a slightly directional relief shadow.
+    let air=sky.horizon.rgb;
+    let sun=0.52+0.48*dot(dir,sky.sun.xz/max(length(sky.sun.xz),0.001));
+    let illumination=0.76+0.23*sun;
+    let cold=sky.horizon.w*day;
+    let field=mix(vec3<f32>(0.115,0.165,0.070),vec3<f32>(0.064,0.133,0.112),forest);
+    let hills=mix(field,vec3<f32>(0.29,0.39,0.44),cold*0.58);
+    let daylight=mix(vec3<f32>(0.21,0.27,0.30),hills,day);
+    let pigment=daylight*illumination*(0.81+0.24*texture);
+    let night_dark=vec3<f32>(0.28,0.36,0.49);
+    let ground=mix(pigment,air*night_dark,night*0.95);
+    let distant=mix(ground,air,0.79+0.08*shore);
+    let middle=mix(ground,air,0.60+0.06*shore);
+    let close=mix(ground,air,0.30+0.07*shore);
+    // Analytic edge antialiasing keeps fine crowns in place during a walking
+    // camera orbit rather than making the horizon crawl.
+    let edge=clamp(fwidth(height)*0.85,0.0008,0.004);
+    var hills_color=mix(distant,sky_color,smoothstep(farline-edge,farline+edge,height));
+    hills_color=mix(middle,hills_color,smoothstep(midline-edge,midline+edge,height));
+    hills_color=mix(close,hills_color,smoothstep(nearline-edge,nearline+edge,height));
+    // The lake reflects its distant shore but not the fictitious land under
+    // the camera. Low, broken horizontal wave bands at the water horizon.
+    let sheen=sheet_noise(dir*17.4+vec2<f32>(height*121.0,3.7));
+    let water=mix(air*0.40,vec3<f32>(0.105,0.28,0.43),day);
+    let reflected=mix(water,distant,0.36*smoothstep(-0.12,0.0,height))
+        +vec3<f32>((sheen-0.5)*0.028*day);
+    let lower=mix(close,reflected,shore);
+    return mix(lower,hills_color,smoothstep(-0.008-edge,-0.003+edge,height));
 }
 
 @fragment
