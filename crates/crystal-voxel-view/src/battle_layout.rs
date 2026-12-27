@@ -149,7 +149,12 @@ pub(crate) struct BattleBody {
     pub visual_bounds: Option<(Vec3, Vec3)>,
     /// Picture-bank sight coverage, separate from neutral size/contact and rig motion.
     pub source_bank_bounds: Option<(Vec3, Vec3)>,
+    /// Native rig bound before the source-picture overlay is added.
+    pub native_motion_bounds: Option<(Vec3, Vec3)>,
     pub scale: Vec3,
+    /// Battle-only readability multiplier. World/pack/art dimensions stay
+    /// canonical; a genuinely tiny combatant can have a larger stage model.
+    pub presentation_boost: f32,
     pub reference_height: f32,
     /// Neutral model-space contact datum. Ground bodies use min.y; an authored
     /// stationary water stance can put its waterline at the sampled surface.
@@ -175,7 +180,9 @@ impl BattleBody {
             max,
             visual_bounds: None,
             source_bank_bounds: None,
+            native_motion_bounds: None,
             scale: Vec3::splat(scale),
+            presentation_boost: 1.,
             reference_height,
             support_y: min.y,
             modeled: true,
@@ -190,7 +197,9 @@ impl BattleBody {
             max: Vec3::new(0.95, 0.95, 0.001),
             visual_bounds: None,
             source_bank_bounds: None,
+            native_motion_bounds: None,
             scale: Vec3::new(aspect, 1.0, 1.0),
+            presentation_boost: 1.,
             reference_height: 1.9,
             support_y: -0.95,
             modeled: false,
@@ -215,6 +224,9 @@ impl BattleBody {
             radius / self.scale.z,
         );
         let (previous_min, previous_max) = self.visual_bounds.unwrap_or((self.min, self.max));
+        if self.source_bank_bounds.is_none() {
+            self.native_motion_bounds = Some((previous_min, previous_max));
+        }
         self.visual_bounds = Some((previous_min.min(min), previous_max.max(max)));
         self.source_bank_bounds = Some(
             self.source_bank_bounds
@@ -240,6 +252,56 @@ impl BattleBody {
             ))
         })
     }
+}
+
+/// A battle is a staged, readable duel rather than a literal field-scale
+/// distance measurement. Compress severe size disparities continuously,
+/// preserving the giant's exact scale and every species' own proportions.
+/// Only native freestanding singles call this; retained terrain, source
+/// cards, trainers, doubles, world models and Pokédex dimensions are untouched.
+pub(crate) fn readable_native_stage_pair(
+    mut bodies: [Option<BattleBody>; 2],
+) -> [Option<BattleBody>; 2] {
+    let [Some(a), Some(b)] = bodies else {
+        return bodies;
+    };
+    if [a, b]
+        .iter()
+        .any(|b| !b.modeled || !b.regional || b.human || b.presentation_boost != 1.)
+    {
+        return bodies;
+    }
+    let physical = |b: BattleBody| ((b.max - b.min) * b.scale).max_element();
+    let sizes = [physical(a), physical(b)];
+    let small = usize::from(sizes[1] < sizes[0]);
+    let large = 1 - small;
+    if !sizes[small].is_finite() || !sizes[large].is_finite() || sizes[small] <= 0. {
+        return bodies;
+    }
+    let ratio = sizes[large] / sizes[small];
+    if ratio <= 3.0 {
+        return bodies;
+    }
+    // The knee is continuous at 3:1, and grows gently rather than making
+    // every small species a same-sized mascot. Cap the multiplier at 3.5.
+    let display_ratio = 3.0 + 0.25 * (ratio / 3.0).ln();
+    let boost = (ratio / display_ratio).min(3.5);
+    let original = bodies[small].unwrap();
+    let mut body = original;
+    body.scale *= boost;
+    body.presentation_boost *= boost;
+    // Original source-bank overlays remain their literal world-unit size.
+    // Keep the genuine native all-motion envelope and rebuild only the
+    // registered source bank at its original literal world-unit size.
+    if let Some((lo, hi)) = body.source_bank_bounds.as_mut() {
+        let contact = Vec3::Y * body.support_y;
+        *lo = contact + (*lo - contact) / boost;
+        *hi = contact + (*hi - contact) / boost;
+        let (native_lo, native_hi) = body.native_motion_bounds.unwrap_or((body.min, body.max));
+        body.visual_bounds = Some((native_lo.min(*lo), native_hi.max(*hi)));
+    }
+    bodies[small] = Some(body);
+    bodies
 }
 
 #[cfg(test)]
@@ -904,6 +966,14 @@ impl BattleSceneLayout {
         bodies: [Option<BattleBody>; 2],
         idle_bounds: [(Vec3, Vec3); 2],
     ) -> Option<Self> {
+        self.native_command_portrait_boxes(bodies, idle_bounds, [&[], &[]])
+    }
+    pub(crate) fn native_command_portrait_boxes(
+        &self,
+        bodies: [Option<BattleBody>; 2],
+        idle_bounds: [(Vec3, Vec3); 2],
+        boxes: [&[(Vec3, Vec3)]; 2],
+    ) -> Option<Self> {
         let [Some(a), Some(b)] = bodies else {
             return None;
         };
@@ -922,7 +992,9 @@ impl BattleSceneLayout {
         let small = usize::from(size[1] < size[0]);
         let large = 1 - small;
         let ratio = size[large] / size[small];
-        let extreme = ratio >= 4.5;
+        let physical_ratio =
+            ratio * [a, b][small].presentation_boost / [a, b][large].presentation_boost;
+        let extreme = physical_ratio >= 4.5;
         let axis = ((self.origins[1] - self.origins[0]) * Vec3::new(1., 0., 1.)).try_normalize()?;
         let area = |r: (Vec2, Vec2)| {
             let d = r.1 - r.0;
@@ -942,7 +1014,7 @@ impl BattleSceneLayout {
         // disparity and creates genuine depth beside the small foreground
         // body. Comparable combatants keep the exact existing positions.
         let spacings: &[f32] = if extreme {
-            &[1., 1.15, 1.35, 1.6, 1.9]
+            &[1., 1.15, 1.35, 1.6, 1.9, 2.15]
         } else {
             &[1.]
         };
@@ -966,11 +1038,20 @@ impl BattleSceneLayout {
                         c.hit_anchors[i] += shift;
                         c.body_poses[i].as_mut()?.translation += shift;
                     }
-                    let points: Vec<_> = idle[0]
-                        .corners(c.body_poses[0]?)
-                        .into_iter()
-                        .chain(idle[1].corners(c.body_poses[1]?))
-                        .collect();
+                    let mut points =
+                        Vec::with_capacity((boxes[0].len() + boxes[1].len()).max(2) * 8);
+                    for i in 0..2 {
+                        let pose = c.body_poses[i]?;
+                        if boxes[i].is_empty() {
+                            points.extend(idle[i].corners(pose));
+                        } else {
+                            for &bound in boxes[i] {
+                                let mut body = idle[i];
+                                body.visual_bounds = Some(bound);
+                                points.extend(body.corners(pose));
+                            }
+                        }
+                    }
                     let back = (-axis * yaw.cos() + axis.cross(Vec3::Y) * yaw.sin()) * pitch.cos()
                         + Vec3::Y * pitch.sin();
                     c.camera = Transform::from_translation(back).looking_at(Vec3::ZERO, Vec3::Y);
@@ -1009,10 +1090,10 @@ impl BattleSceneLayout {
                     // just a wider side view. Prefer a compact lens subject
                     // pair with enough distinct screen space for the opponent.
                     let score = if extreme {
-                        heights[small] * 4. + heights[large] * 1.1 + 0.03 * yaw.cos().abs()
+                        heights[small] * 5. + heights[large] * 1.3 + 0.08 * yaw.cos().abs()
                             - 0.035 * (spacing - 1.)
                     } else {
-                        heights[0].min(heights[1]) * 2. + heights[0] + heights[1] + 0.08 * yaw.cos()
+                        heights[0].min(heights[1]) * 2. + heights[0] + heights[1] + 0.14 * yaw.cos()
                     };
                     c.native_crop_bounds = Some(idle_bounds);
                     c.regional_portrait_arc = Some(RegionalPortraitArc {
@@ -1961,6 +2042,135 @@ mod framing_tests {
             mixed,
             BattleSceneLayout::for_free_stage([bodies[0], Some(giant)], viewport, false)
         );
+    }
+
+    #[test]
+    fn extreme_native_presentation_scales_only_small_model_and_tight_idle_hull_keeps_real_vertices()
+    {
+        use crate::species_rig::{Clip, Playback};
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.267, 0.72);
+        let pinit = regional_layout_body("PINIT", "pinit", 0.254);
+        let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
+        let pinit_rig = crate::regional_species::tests::fixture("pinit");
+        let guardian_rig = crate::regional_species::tests::fixture("kettlurk");
+        let (p_idle, p_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&pinit_rig);
+        let (g_idle, g_boxes) = crate::species_rig::motion::battle_idle_view_boxes(&guardian_rig);
+        assert!((4..=27).contains(&g_boxes.len()));
+        for flipped in [false, true] {
+            let original = if flipped {
+                [Some(guardian), Some(pinit)]
+            } else {
+                [Some(pinit), Some(guardian)]
+            };
+            let small = usize::from(flipped);
+            let large = 1 - small;
+            let presented = readable_native_stage_pair(original);
+            assert_eq!(presented, readable_native_stage_pair(presented));
+            assert_eq!(presented[large], original[large]);
+            let boosted = presented[small].unwrap();
+            assert!(boosted.presentation_boost >= 2.2 && boosted.presentation_boost <= 3.5);
+            assert_eq!(boosted.scale, pinit.scale * boosted.presentation_boost);
+            assert_eq!(boosted.support_y, pinit.support_y);
+            let bank_extent = |b: BattleBody| {
+                let (lo, hi) = b.source_bank_bounds.unwrap();
+                (hi - lo) * b.scale
+            };
+            assert!((bank_extent(boosted) - bank_extent(pinit)).length() < 0.0001);
+            let original_layout =
+                BattleSceneLayout::for_free_stage_with_ui(original, viewport, safe);
+            let old_idle = if flipped {
+                [g_idle, p_idle]
+            } else {
+                [p_idle, g_idle]
+            };
+            let original_close = original_layout
+                .native_command_portrait(original, old_idle)
+                .unwrap_or(original_layout);
+            let stage = BattleSceneLayout::for_free_stage_with_ui(presented, viewport, safe);
+            let areas = if flipped {
+                [g_boxes.as_slice(), p_boxes.as_slice()]
+            } else {
+                [p_boxes.as_slice(), g_boxes.as_slice()]
+            };
+            let shot = stage
+                .native_command_portrait_boxes(presented, old_idle, areas)
+                .unwrap_or(stage);
+            let projected = |layout: &BattleSceneLayout, b: BattleBody, i: usize| {
+                let (lo, hi) = neutral_screen_bounds(layout, b, layout.body_poses[i].unwrap());
+                (hi - lo).y * viewport.y
+            };
+            let before = projected(&original_close, pinit, small);
+            let after = projected(&shot, boosted, small);
+            eprintln!(
+                "Native presentation Pinit lane {small} neutral height {before:.1} -> {after:.1}px; boost {:.3}",
+                boosted.presentation_boost
+            );
+            assert!(after >= before * 1.7, "tiny combatant remains illegible");
+            for i in 0..2 {
+                let b = presented[i].unwrap();
+                let p = shot.body_poses[i].unwrap();
+                assert_eq!(p.scale, b.scale);
+                assert!(
+                    (p.transform_point(Vec3::Y * b.support_y) - shot.origins[i]).length() < 0.0001
+                );
+            }
+            let axis = (shot.origins[1] - shot.origins[0]).normalize();
+            assert!((shot.body_poses[0].unwrap().rotation * Vec3::Z).dot(axis) > 0.9999);
+            assert!((shot.body_poses[1].unwrap().rotation * Vec3::Z).dot(-axis) > 0.9999);
+        }
+        let pair = [Some(guardian); 2];
+        assert_eq!(readable_native_stage_pair(pair), pair);
+        let old = BattleSceneLayout::for_free_stage_with_ui(pair, viewport, safe);
+        let coarse = old
+            .native_command_portrait(pair, [g_idle; 2])
+            .unwrap_or_else(|| old.clone());
+        let tight = old
+            .native_command_portrait_boxes(pair, [g_idle; 2], [&g_boxes, &g_boxes])
+            .expect("closer authentic split idle hull");
+        assert_eq!(tight.origins, old.origins);
+        assert_eq!(tight.body_poses, old.body_poses);
+        let heights = |shot: &BattleSceneLayout| {
+            shot.body_poses.map(|p| {
+                let (lo, hi) = neutral_screen_bounds(shot, guardian, p.unwrap());
+                (hi - lo).y * viewport.y
+            })
+        };
+        eprintln!(
+            "Native mirror split hull neutral height {:?} -> {:?} pixels",
+            heights(&coarse),
+            heights(&tight)
+        );
+        // Test actual weighted vertices between authored key times, not the
+        // fictitious extremes of a single whole-model AABB.
+        let mut pose = vec![Transform::IDENTITY; guardian_rig.joints.len()];
+        let mut skin = vec![Mat4::IDENTITY; pose.len()];
+        for i in 0..=24 {
+            let t = (i as f32 + 0.37) / 25.;
+            guardian_rig
+                .sample_into(
+                    Clip::Idle,
+                    guardian_rig.clip(Clip::Idle).duration * t,
+                    Playback::Clamp,
+                    &mut pose,
+                )
+                .unwrap();
+            crate::species_rig::motion::battle_float(&guardian_rig, &mut pose);
+            guardian_rig.skin_matrices_into(&pose, &mut skin).unwrap();
+            for vi in 0..guardian_rig.neutral.positions.len() {
+                let point = guardian_rig.skin_point(vi, &skin);
+                assert!(
+                    g_boxes
+                        .iter()
+                        .any(|(lo, hi)| point.cmpge(*lo).all() && point.cmple(*hi).all()),
+                    "partition underbound at frame {i}"
+                );
+                for actor in tight.body_poses.iter().flatten() {
+                    let uv = tight.project_point(actor.transform_point(point), viewport);
+                    assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
+                }
+            }
+        }
     }
 
     #[test]

@@ -10558,11 +10558,14 @@ impl SpeciesRig {
     }
 
     fn compute_envelope(&self) -> (Vec3, Vec3) {
+        self.compute_envelope_vertices(&self.unique_motion_vertices())
+    }
+    fn unique_motion_vertices(&self) -> Vec<usize> {
         // Hard normals and paint seams duplicate render vertices. Their skin
         // motion is identical when position, joint IDs and weights have the
         // same bits; evaluate that motion once without changing any extrema.
         let mut seen: bevy::platform::collections::HashSet<_> = Default::default();
-        let vertices = (0..self.neutral.positions.len())
+        (0..self.neutral.positions.len())
             .filter(|&i| {
                 seen.insert((
                     self.neutral.positions[i].map(f32::to_bits),
@@ -10570,19 +10573,37 @@ impl SpeciesRig {
                     self.joint_weights[i].map(f32::to_bits),
                 ))
             })
-            .collect::<Vec<_>>();
-        self.compute_envelope_vertices(&vertices)
+            .collect::<Vec<_>>()
     }
 
     fn compute_envelope_vertices(&self, vertices: &[usize]) -> (Vec3, Vec3) {
-        self.compute_adjusted_envelope(vertices, &[], &Clip::ALL)
+        self.compute_adjusted_envelope(vertices, &[], &Clip::ALL, None)
     }
 
     /// A renderer can compose a fixed resting pose with the authored idle
     /// without changing the canonical battle clips or their source clock.
     pub(crate) fn idle_bounds_with_joint_offsets(&self, offsets: &[(usize, Quat)]) -> (Vec3, Vec3) {
         let vertices = (0..self.neutral.positions.len()).collect::<Vec<_>>();
-        self.compute_adjusted_envelope(&vertices, offsets, &[Clip::Idle])
+        self.compute_adjusted_envelope(&vertices, offsets, &[Clip::Idle], None)
+    }
+
+    /// Partition the neutral geometry into 3x3x3 persistent spatial groups.
+    /// Each group's swept idle box is measured with exactly the existing
+    /// conservative continuous-motion error bound. Their union is the
+    /// true camera envelope, but does not couple a crest's height with a
+    /// distant hand's width/depth as one enormous impossible AABB corner.
+    pub(crate) fn idle_view_boxes(&self) -> ((Vec3, Vec3), Vec<(Vec3, Vec3)>) {
+        let vertices = self.unique_motion_vertices();
+        let mut boxes = [(Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)); 27];
+        let bounds =
+            self.compute_adjusted_envelope(&vertices, &[], &[Clip::Idle], Some(&mut boxes));
+        (
+            bounds,
+            boxes
+                .into_iter()
+                .filter(|(lo, hi)| lo.is_finite() && hi.is_finite())
+                .collect(),
+        )
     }
 
     fn compute_adjusted_envelope(
@@ -10590,6 +10611,7 @@ impl SpeciesRig {
         vertices: &[usize],
         offsets: &[(usize, Quat)],
         clips: &[Clip],
+        mut partitions: Option<&mut [(Vec3, Vec3); 27]>,
     ) -> (Vec3, Vec3) {
         let _trace = crate::loading_trace::span("actor.animation_envelope", || {
             serde_json::json!({
@@ -10604,6 +10626,23 @@ impl SpeciesRig {
         let mut bounds = initial_bounds;
         let mut pose = vec![Transform::IDENTITY; self.joints.len()];
         let mut matrices = vec![Mat4::IDENTITY; self.joints.len()];
+        // Assign a stable region by rest geometry, never by animated pose.
+        // Region membership therefore cannot change between motion samples.
+        let groups = partitions.as_ref().map(|_| {
+            let range = (self.neutral_bounds.1 - self.neutral_bounds.0).max(Vec3::splat(0.00001));
+            vertices
+                .iter()
+                .map(|&i| {
+                    let p = (Vec3::from_array(self.neutral.positions[i]) - self.neutral_bounds.0)
+                        / range;
+                    let cell = (p * 3.)
+                        .floor()
+                        .clamp(Vec3::ZERO, Vec3::splat(2.))
+                        .as_uvec3();
+                    (cell.x + 3 * cell.y + 9 * cell.z) as usize
+                })
+                .collect::<Vec<_>>()
+        });
         for &which in clips {
             let clip = self.clip(which);
             let mut angular_speed = vec![0.0_f32; self.joints.len()];
@@ -10686,6 +10725,16 @@ impl SpeciesRig {
             let margin =
                 Vec3::splat(maximum_speed * (clip.duration / steps as f32) * 0.5 + FLOAT_MARGIN);
             let mut clip_bounds = initial_bounds;
+            let mut group_bounds =
+                [(Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)); 27];
+            if let Some(groups) = groups.as_ref() {
+                for (&i, &group) in vertices.iter().zip(groups) {
+                    let bind = Vec3::from_array(self.neutral.positions[i]);
+                    let b = &mut group_bounds[group];
+                    b.0 = b.0.min(bind);
+                    b.1 = b.1.max(bind);
+                }
+            }
             for frame in 0..=steps {
                 let time = clip.duration * (frame as f32 / steps as f32);
                 self.sample_into(which, time, Playback::Clamp, &mut pose)
@@ -10694,10 +10743,23 @@ impl SpeciesRig {
                     pose[joint].rotation = (rotation * pose[joint].rotation).normalize();
                 }
                 self.skin_matrices_into(&pose, &mut matrices).unwrap();
-                for &i in vertices {
+                for (j, &i) in vertices.iter().enumerate() {
                     let point = self.skin_point(i, &matrices);
                     clip_bounds.0 = clip_bounds.0.min(point);
                     clip_bounds.1 = clip_bounds.1.max(point);
+                    if let Some(groups) = groups.as_ref() {
+                        let b = &mut group_bounds[groups[j]];
+                        b.0 = b.0.min(point);
+                        b.1 = b.1.max(point);
+                    }
+                }
+            }
+            if let Some(boxes) = partitions.as_deref_mut() {
+                for (b, (lo, hi)) in boxes.iter_mut().zip(group_bounds) {
+                    if lo.is_finite() && hi.is_finite() {
+                        b.0 = b.0.min(lo - margin);
+                        b.1 = b.1.max(hi + margin);
+                    }
                 }
             }
             bounds.0 = bounds.0.min(clip_bounds.0 - margin);

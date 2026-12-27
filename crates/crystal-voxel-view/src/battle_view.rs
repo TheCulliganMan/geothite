@@ -710,7 +710,7 @@ struct BattleScene {
     formation: Option<double_arena::Formation>,
     species_meshes: HashMap<Arc<str>, Option<&'static SurfaceMeshData>>,
     species_bounds: HashMap<Arc<str>, BattleModelBounds>,
-    native_idle_bounds: HashMap<Arc<str>, (Vec3, Vec3)>,
+    native_idle_bounds: HashMap<Arc<str>, ((Vec3, Vec3),Vec<(Vec3,Vec3)>)>,
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<StandardMaterial>,
     ground_materials: [Handle<StandardMaterial>; ground_material::COUNT],
@@ -1054,6 +1054,9 @@ fn sync_battle_layout(
         && previous
             .as_ref()
             .is_some_and(|previous| previous.4.0 == scenery.generation());
+    let stage_bodies = if frame.map_id.starts_with("Mn") {
+        crate::battle_layout::readable_native_stage_pair(bodies)
+    } else { bodies };
     let supported = scenery.supported_bodies(
         bodies,
         std::array::from_fn(|index| {
@@ -1230,10 +1233,10 @@ fn sync_battle_layout(
             {
                 anchored
             } else {
-                BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe_y)
+                BattleSceneLayout::for_free_stage_with_ui(stage_bodies, viewport, safe_y)
             }
         } else {
-            BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe_y)
+            BattleSceneLayout::for_free_stage_with_ui(stage_bodies, viewport, safe_y)
         };
         #[cfg(not(target_arch = "wasm32"))]
         if std::env::var_os("CRYSTAL_ENCOUNTER_TRACE").is_some() {
@@ -1248,7 +1251,7 @@ fn sync_battle_layout(
         let shot_bodies = if scenery.accepted() {
             supported.unwrap_or(bodies)
         } else {
-            bodies
+            stage_bodies
         };
         let next = if shot_bodies
             .iter()
@@ -1299,23 +1302,17 @@ fn sync_battle_layout(
                 .all(|body| body.modeled && body.regional && !body.human)
             && frame.battlers.iter().all(Option::is_some)
         {
-            let mut bounds = [None; 2];
-            for (i, battler) in frame.battlers.iter().flatten().enumerate() {
-                let id = battler.model_id();
-                if let Some(value) = scene.native_idle_bounds.get(id) {
-                    bounds[i] = Some(*value);
-                } else if let Some(rig) = crate::species_rig::for_species(id) {
-                    let value = crate::species_rig::motion::battle_idle_bounds(rig);
-                    scene.native_idle_bounds.insert(Arc::from(id), value);
-                    bounds[i] = Some(value);
+            for battler in frame.battlers.iter().flatten() {
+                let id=battler.model_id();
+                if !scene.native_idle_bounds.contains_key(id) && let Some(rig)=crate::species_rig::for_species(id){
+                    let value=crate::species_rig::motion::battle_idle_view_boxes(rig);
+                    scene.native_idle_bounds.insert(Arc::from(id),value);
                 }
             }
-            if let [Some(a), Some(b)] = bounds {
-                next.native_command_portrait(shot_bodies, [a, b])
-                    .unwrap_or(next)
-            } else {
-                next
-            }
+            let volumes=frame.battlers.each_ref().map(|b|b.as_ref().and_then(|b|scene.native_idle_bounds.get(b.model_id())));
+            if let [Some((a,ab)),Some((b,bb))]=volumes {
+                next.native_command_portrait_boxes(shot_bodies,[*a,*b],[ab,bb]).unwrap_or(next)
+            } else {next}
         } else {
             next
         };
@@ -1327,7 +1324,7 @@ fn sync_battle_layout(
         let shot_bodies = if scenery.accepted() {
             supported.unwrap_or(bodies)
         } else {
-            bodies
+            stage_bodies
         };
         let literal_picture = frame
             .source

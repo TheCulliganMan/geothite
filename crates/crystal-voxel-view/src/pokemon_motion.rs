@@ -99,7 +99,10 @@ fn rests_on_tentacles(name: &str) -> bool {
 pub(crate) fn battle_hovers(name: &str) -> bool {
     use regional_species::Gait;
     if let Some(mode) = regional_species::gait(name) {
-        return matches!(regional_species::battle_support_gait(name, mode), Gait::Wing | Gait::Hover | Gait::Swim);
+        return matches!(
+            regional_species::battle_support_gait(name, mode),
+            Gait::Wing | Gait::Hover | Gait::Swim
+        );
     }
     // Aerodactyl and Fearow's captured battle idles are airborne. World Fly
     // alone does not describe the resting battle stance of other flyers.
@@ -130,6 +133,17 @@ pub(crate) fn battle_bounds(rig: &SpeciesRig) -> (Vec3, Vec3) {
 pub(crate) fn battle_idle_bounds(rig: &SpeciesRig) -> (Vec3, Vec3) {
     let (min, max) = rig.idle_bounds_with_joint_offsets(&[]);
     (min, max + Vec3::Y * battle_clearance(rig))
+}
+
+/// Battle camera hull, including the same actual hover clearance as the
+/// whole model. Boxes are native spatial regions, not individual poses.
+pub(crate) fn battle_idle_view_boxes(rig: &SpeciesRig) -> ((Vec3, Vec3), Vec<(Vec3, Vec3)>) {
+    let ((lo, hi), mut boxes) = rig.idle_view_boxes();
+    let lift = Vec3::Y * battle_clearance(rig);
+    for (_, hi) in &mut boxes {
+        *hi += lift;
+    }
+    ((lo, hi + lift), boxes)
 }
 
 /// A hovering battler keeps its clearance throughout idle, attack and recoil.
