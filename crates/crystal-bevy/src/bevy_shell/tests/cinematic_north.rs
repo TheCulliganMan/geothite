@@ -402,3 +402,42 @@ fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() 
     assert!(old.snapshot()?.battle.is_none());
     Ok(())
 }
+
+#[test]
+#[ignore = "targeted native clinic arrival, no campaign playthrough"]
+fn cinematic_ivy_ward_actual_loobit_and_report_before_tamarack() -> anyhow::Result<()> {
+    const CLINIC: &str = "MnRochesterPokecenter1F";
+    const IVY: &str = "MN_ROCHESTER_RECIPIENT";
+    const BIRD: &str = "MN_ARC_GILLPUP";
+    let (root, r, mut c) = fixture(
+        "MnRochester", (15, 8),
+        &["EVENT_MN_STARTER_RECEIVED", "EVENT_MN_R01_PARCEL_RECEIVED"], None,
+    );
+    super::winona::enter_room(&mut c, Up, CLINIC);
+    page(&mut c, "MnRCDeliveryText");
+    assert!(!event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
+    page(&mut c, "MnN2SouthIvyReportText");
+    let live = c.snapshot()?;
+    for (actor, expected) in [(IVY, (2, 5)), (BIRD, (1, 5))] {
+        let tile = live.visible_object_runtime_tiles.get(actor).expect("real ward actor");
+        assert_eq!((tile.x, tile.y), expected, "{actor} approached before the report");
+    }
+    assert_eq!(live.visible_object_facings[IVY], crystal_core::world::map::Direction::Left);
+    assert_eq!(live.visible_object_facings[BIRD], crystal_core::world::map::Direction::Right);
+    assert!(!event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
+    assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+    c = super::minneapolis::capture(c, "NORTHSTAR_CHARACTER_ART", "ivy-ward-loobit-report")?;
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
+    assert!(event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
+    assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
+    for (actor, expected) in [(IVY, (2, 3)), (BIRD, (1, 6))] {
+        let tile = c.shell.shell.session().overworld().object_runtime_tile_by_id(actor).expect("ward restored");
+        assert_eq!((tile.x, tile.y), expected);
+    }
+    continue_in_place(&mut c, &root, &r, "ivy-ward-report");
+    arrival(&mut c);
+    assert!(!c.snapshot()?.ui.text_window_open);
+    assert!(event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
+    Ok(())
+}

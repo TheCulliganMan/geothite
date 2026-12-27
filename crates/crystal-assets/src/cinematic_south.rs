@@ -510,6 +510,61 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         .position(|r| r == &c("closetext", &[]))
         .context("Ivy closes report")?;
     report.insert(i + 1, c("setlasttalked", &["-1"]));
+    // Show the reason the professor must see the chart: the actual rescued
+    // Loobit, not another NPC claiming an invisible animal is suffering.
+    // This is the existing ward actor; never conjure another one or reset
+    // its restoration flag. The lower clinic floor and doorway are verified.
+    const IVY_ACTOR: &str = "MN_ROCHESTER_RECIPIENT";
+    const LOOBIT: &str = "MN_ARC_GILLPUP";
+    let originals = [(IVY_ACTOR, 2, 3), (LOOBIT, 1, 6)];
+    let ward_safe = originals.iter().all(|&(id, x, y)| {
+        room.objects.iter().any(|o| o.script == id && (o.x, o.y) == (x, y))
+    }) && [(2, 4), (2, 5), (1, 5)]
+        .into_iter()
+        .all(|(x, y)| staging_floor(data, room, x, y, &[]));
+    if ward_safe {
+        movement(room, "MnN2SouthIvyToWard", &["DOWN", "DOWN"]);
+        movement(room, "MnN2SouthIvyToDesk", &["UP", "UP"]);
+        movement(room, "MnN2SouthLoobitApproach", &["UP"]);
+        movement(room, "MnN2SouthLoobitReturn", &["DOWN"]);
+        put(room, "MnN2SouthWardCheck", vec![
+            c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
+            c("iftrue", &["MnN2SouthIvyReport"]),
+            c("checkevent", &["EVENT_MN_LIGHTHOUSE_SIGNAL"]),
+            c("iftrue", &["MnN2SouthIvyReport"]),
+            c("readvar", &["VAR_XCOORD"]),
+            c("ifequal", &["3", "MnN2SouthWardCheckY"]),
+            c("ifequal", &["4", "MnN2SouthWardCheckY"]),
+            c("sjump", &["MnN2SouthIvyReport"]),
+        ]);
+        put(room, "MnN2SouthWardCheckY", vec![
+            c("readvar", &["VAR_YCOORD"]),
+            c("ifless", &["5", "MnN2SouthIvyReport"]),
+            c("sjump", &["MnN2SouthWardActed"]),
+        ]);
+        put(room, "MnN2SouthWardActed", vec![
+            c("closetext", &[]),
+            c("applymovement", &[IVY_ACTOR, "MnN2SouthIvyToWard"]),
+            c("applymovement", &[LOOBIT, "MnN2SouthLoobitApproach"]),
+            c("faceobject", &[IVY_ACTOR, LOOBIT]),
+            c("faceobject", &[LOOBIT, IVY_ACTOR]),
+            c("cry", &["LOOBIT"]),
+            c("waitsfx", &[]),
+            c("pause", &["12"]),
+            c("setlasttalked", &[IVY_ACTOR]),
+            c("opentext", &[]),
+            c("scall", &["MnN2SouthIvyReport"]),
+            c("applymovement", &[LOOBIT, "MnN2SouthLoobitReturn"]),
+            c("applymovement", &[IVY_ACTOR, "MnN2SouthIvyToDesk"]),
+            c("turnobject", &[IVY_ACTOR, "DOWN"]),
+            c("turnobject", &[LOOBIT, "DOWN"]),
+            end(),
+        ]);
+        let entry = rows(room, "MnN2SouthClinicEntry")?;
+        let last = entry.last_mut().context("ward turnout")?;
+        ensure!(*last == c("sjump", &["MnN2SouthIvyReport"]));
+        *last = c("sjump", &["MnN2SouthWardCheck"]);
+    }
     open_scene(data, room, "MnN2SouthClinicEntry");
     Ok(())
 }
