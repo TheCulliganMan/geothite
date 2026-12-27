@@ -476,7 +476,7 @@ fn northstar_room_relief_native_collision_and_mesh_receipt() {
         // Even when a gated warp has a WALL collision token until the
         // native script opens it, the actual visual frame must never
         // authenticate an authored relief cell over any of its four subtiles.
-        for warp in &frame.boundary_warps {
+        for warp in frame.boundary_warps.iter() {
             for dy in 0..2 {
                 for dx in 0..2 {
                     let x = warp.x * 2 + dx - frame.grid_origin.x;
