@@ -34,6 +34,11 @@ pub(super) fn player_actor(map: &str, sprite: &Arc<str>) -> Arc<str> {
 // The first eighteen Minneapolis riders used the Camper and Picnicker banks
 // until the cast revision gave them dedicated portraits.
 pub(super) fn opponent<'a>(trainer_id: &str, portrait: &'a str) -> &'a str {
+    // The cargo encounter clones a radio crew battle bank, but the script and
+    // roster name prove this is the same named captain from Minneapolis.
+    if matches!(trainer_id, "MN_ICE_ENFORCER" | "MN_N2_NORTH_BELL_GUARD") {
+        return "mn_portrait_ice_enforcer";
+    }
     if trainer_id.starts_with("MN_EXTRA_MPLS_CYCLE_") {
         match portrait {
             "mn_portrait_camper" => return "mn_portrait_city_cyclist_m",
@@ -44,6 +49,27 @@ pub(super) fn opponent<'a>(trainer_id: &str, portrait: &'a str) -> &'a str {
     portrait
 }
 
+// Only the native story actor is the captain. Keep the actual 2D source,
+// authored palette, movement, and temporary appear/disappear state intact.
+pub(super) fn story_actor<'a>(
+    map: &str,
+    object: &ObjectEvent,
+    visible_sprite: &str,
+    bitmap: &str,
+    fallback: &'a str,
+) -> &'a str {
+    if map == "MnDuluthOreHold"
+        && object.object_identifier.as_deref() == Some("MN_N2_LATE_FREIGHTGUARD")
+        && object.script == "MnN2LateFreightGuardActor"
+        && object.sprite == "SPRITE_ROCKET"
+        && visible_sprite == object.sprite
+        && bitmap == "rocket"
+    {
+        "mn_portrait_ice_enforcer"
+    } else {
+        fallback
+    }
+}
 fn field_portrait(portrait: &str) -> &str {
     match portrait {
         "mn_portrait_champion" => "mn_casey",
@@ -227,6 +253,43 @@ mod tests {
         assert_eq!(super::field_portrait("mn_portrait_champion"), "mn_casey");
     }
 
+    #[test]
+    fn voss_is_same_body_on_freighter_and_dispatch_floor() {
+        let body = "mn_portrait_ice_enforcer";
+        assert_eq!(super::opponent("MN_ICE_ENFORCER", body), body);
+        assert_eq!(
+            super::opponent("MN_N2_NORTH_BELL_GUARD", "mn_portrait_ice_agent"),
+            body
+        );
+        let mut actor = crystal_core::map::ObjectEvent {
+            sprite: "SPRITE_ROCKET".into(),
+            sprite_has_facings: true,
+            x: 3,
+            y: 5,
+            spritemovedata: "SPRITEMOVEDATA_STANDING_DOWN".into(),
+            move_range_x: 0,
+            move_range_y: 0,
+            hram_x: -1,
+            hram_y: -1,
+            pal: 0,
+            object_type: "OBJECTTYPE_SCRIPT".into(),
+            radius: 0,
+            script: "MnN2LateFreightGuardActor".into(),
+            label: Some("MN_N2_LATE_FREIGHTGUARD".into()),
+            event_flag: "-1".into(),
+            object_identifier: Some("MN_N2_LATE_FREIGHTGUARD".into()),
+            sightline_direction_override: None,
+        };
+        let resolved = |o: &crystal_core::map::ObjectEvent, bitmap: &str| {
+            super::story_actor("MnDuluthOreHold", o, "SPRITE_ROCKET", bitmap, "rocket")
+        };
+        assert_eq!(resolved(&actor, "rocket"), body);
+        assert_eq!(resolved(&actor, "mn_rival_reed"), "rocket");
+        actor.script = "DifferentGuard".into();
+        assert_eq!(resolved(&actor, "rocket"), "rocket");
+        #[cfg(feature = "voxel-view")]
+        assert!(crystal_voxel_view::has_modeled_battle_trainer(body));
+    }
     #[test]
     #[ignore = "requires CRYSTAL_CAST_PACK with the Minnesota trainer portrait bindings"]
     fn regional_models_cover_compiled_field_and_battle_cast() -> Result<()> {

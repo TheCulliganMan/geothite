@@ -358,9 +358,9 @@ pub(super) fn append(
             ).context("neighbor actor source artwork")?;
             // The active map uses this same exact model identity. Entering a
             // connected town must not change a resident's skin or costume.
-            let visual_source = if picture_art.strides.is_some() {
+            let visual_source = northstar_models::story_actor(&map.map_name, object, sprite, &sprite_id, if picture_art.strides.is_some() {
                 look.and_then(northstar_field::Look::model_source).unwrap_or(source.as_str())
-            } else { source.as_str() };
+            } else { source.as_str() });
             let picture = picture_art.views.direction(view).frame(false);
             let model_palette = visible_map_object_model_palette(
                 &runtime.asset_root,

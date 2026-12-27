@@ -358,7 +358,50 @@ fn portrait_fringe(m: &mut Figure, d: &Design) -> bool {
                 ],
             ),
         ],
-        "mn_elite_veil" | "mn_portrait_ice_enforcer" => &[
+        // Voss' native portrait has slick charcoal hair swept back from
+        // his eyes, with a single silver stripe. Veil's loose fringe is
+        // the opposite silhouette; never recycle it for the captain.
+        "mn_portrait_ice_enforcer" => &[
+            (
+                0x222938,
+                0.155,
+                [[-0.43, 3.42, 0.34], [-0.21, 3.68, 0.39], [0.39, 3.59, 0.04]],
+            ),
+            (
+                0x41485c,
+                0.123,
+                [
+                    [-0.32, 3.44, 0.455],
+                    [-0.04, 3.64, 0.43],
+                    [0.39, 3.58, 0.13],
+                ],
+            ),
+            (
+                0x222938,
+                0.131,
+                [[-0.11, 3.46, 0.49], [0.23, 3.60, 0.42], [0.46, 3.54, 0.04]],
+            ),
+            (
+                0x8a96ac,
+                0.057,
+                [[-0.39, 3.49, 0.38], [-0.17, 3.67, 0.41], [0.34, 3.63, 0.17]],
+            ),
+            (
+                0x41485c,
+                0.105,
+                [[0.32, 3.52, 0.36], [0.46, 3.42, 0.20], [0.51, 3.20, 0.11]],
+            ),
+            (
+                0x222938,
+                0.087,
+                [
+                    [-0.43, 3.43, 0.26],
+                    [-0.52, 3.31, 0.13],
+                    [-0.50, 3.15, 0.03],
+                ],
+            ),
+        ],
+        "mn_elite_veil" => &[
             (
                 c,
                 0.186,
