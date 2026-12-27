@@ -944,6 +944,85 @@ impl BattleSceneLayout {
         candidate.fit_anchored_camera(&points).then_some(candidate)
     }
 
+    /// A source-timed action may dolly closer than the establishing distance.
+    /// Fit the real full animated and picture-bank envelopes, preserve both
+    /// world-space hit anchors and do not resize or move either participant.
+    /// At the end of the cue its angular caller returns the original camera.
+    pub(crate) fn action_dolly(&self, bodies: [Option<BattleBody>; 2], strength: f32) -> Self {
+        let [Some(a), Some(b)] = bodies else {
+            return self.clone();
+        };
+        if !strength.is_finite()
+            || strength <= 0.0
+            || !a.modeled
+            || !b.modeled
+            || !a.regional
+            || !b.regional
+            || a.human
+            || b.human
+        {
+            return self.clone();
+        }
+        let [Some(pa), Some(pb)] = self.body_poses else {
+            return self.clone();
+        };
+        let points: Vec<_> = a.corners(pa).into_iter().chain(b.corners(pb)).collect();
+        // Solve actual camera-local frustum inequalities instead of inheriting
+        // the wide command-shot distance as a hard lower bound.
+        let mut tight = self.clone();
+        if !tight.fit_asymmetric_portrait(&points) || tight.distance >= self.distance {
+            return self.clone();
+        }
+        let mut candidate = self.clone();
+        // Camera translation, not model dimensions, makes the action larger.
+        // Both endpoints meet the same frustum inequalities; blend in camera
+        // space at a fixed rotation and verify the full envelopes once more.
+        let blend = strength.clamp(0.0, 1.0);
+        candidate.camera.translation = self
+            .camera
+            .translation
+            .lerp(tight.camera.translation, blend);
+        candidate.distance = self.distance + (tight.distance - self.distance) * blend;
+        candidate.far = self.far.max(tight.far);
+        if candidate.camera.translation.y < FLOOR_Y + 0.65
+            || points.iter().any(|p| {
+                let uv = candidate.project_point(*p, candidate.viewport);
+                !uv.is_finite()
+                    || !(0.0899..=0.9101).contains(&uv.x)
+                    || !(candidate.safe_y.x..=candidate.safe_y.y).contains(&uv.y)
+            })
+        {
+            return self.clone();
+        }
+        let projection = candidate.source_projection(candidate.viewport);
+        if !projection.is_finite() || !projection.inverse().is_finite() {
+            return self.clone();
+        }
+        // A generous shared frame must not become an overlapping or crossed
+        // portrait. Compare projected neutral geometry, not billboard sizes.
+        let measure = |shot: &Self, mut body: BattleBody, pose: Transform| {
+            body.visual_bounds = None;
+            body.source_bank_bounds = None;
+            body.corners(pose)
+                .into_iter()
+                .map(|p| shot.project_point(p, shot.viewport))
+                .fold(
+                    (Vec2::splat(f32::INFINITY), Vec2::splat(f32::NEG_INFINITY)),
+                    |(lo, hi), p| (lo.min(p), hi.max(p)),
+                )
+        };
+        let old = [measure(self, a, pa), measure(self, b, pb)];
+        let new = [measure(&candidate, a, pa), measure(&candidate, b, pb)];
+        let left = usize::from(old[1].0.x < old[0].0.x);
+        let right = 1 - left;
+        if new[left].1.x + 0.015 > new[right].0.x
+            || (0..2).any(|i| (new[i].1.y - new[i].0.y) + 0.0001 < old[i].1.y - old[i].0.y)
+        {
+            return self.clone();
+        }
+        candidate
+    }
+
     /// Open modeled silhouettes slightly toward the establishing camera while
     /// keeping the opponent as their primary facing direction. This changes
     /// no feet, physical size or source art, and is fixed for the whole shot.
@@ -1459,6 +1538,74 @@ mod framing_tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn authored_northstar_action_dolly_preserves_contacts_and_uses_real_frustum_headroom() {
+        let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.23, 0.72);
+        let mut improved = 0;
+        for (id, token, meters) in [
+            ("PINIT", "pinit", 0.254),
+            ("MUSKETUNGE", "musketunge", 2.0828),
+            ("VERDIGRIM", "verdigrim", 2.8448),
+        ] {
+            let subject = regional_layout_body(id, token, meters);
+            for bodies in [
+                [Some(subject), Some(guardian)],
+                [Some(guardian), Some(subject)],
+            ] {
+                let base = BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe);
+                // Native free-stage comparison plus a deliberately distant
+                // staging camera (same geometry, not a larger Pokémon) which
+                // exercises recoverable headroom even if the current command
+                // shot is already at its minimum fit.
+                for wide in [false, true] {
+                    let mut command = base.clone();
+                    if wide {
+                        command.distance *= 1.65;
+                    }
+                    let Some(angular) =
+                        command.battle_shot(bodies, 90_f32.to_radians(), 24_f32.to_radians())
+                    else {
+                        continue;
+                    };
+                    let view = angular.action_dolly(bodies, 0.88);
+                    assert_eq!(view.origins, angular.origins);
+                    assert_eq!(view.body_poses, angular.body_poses);
+                    assert_eq!(view.hit_anchors, angular.hit_anchors);
+                    assert_eq!(view.arena_scale, angular.arena_scale);
+                    assert_eq!(view.camera.rotation, angular.camera.rotation);
+                    assert_eq!(angular.action_dolly(bodies, 0.), angular);
+                    assert_eq!(view, angular.action_dolly(bodies, 0.88));
+                    for (body, pose) in bodies.into_iter().zip(view.body_poses) {
+                        let body = body.unwrap();
+                        let pose = pose.unwrap();
+                        assert_eq!(body.scale, pose.scale);
+                        for point in body.corners(pose) {
+                            let uv = view.project_point(point, viewport);
+                            assert!(
+                                (0.0899..=0.9101).contains(&uv.x)
+                                    && (safe.x - 0.0001..=safe.y + 0.0001).contains(&uv.y)
+                            );
+                        }
+                    }
+                    if view.camera != angular.camera {
+                        assert!(view.distance < angular.distance);
+                        improved += 1;
+                    }
+                    eprintln!(
+                        "{id}: {wide} camera distance {:.3} -> {:.3}",
+                        angular.distance, view.distance
+                    );
+                }
+            }
+        }
+        assert!(
+            improved > 0,
+            "native models have no recoverable dolly headroom"
+        );
     }
 
     #[test]

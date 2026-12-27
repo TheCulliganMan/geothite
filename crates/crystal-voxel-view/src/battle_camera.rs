@@ -108,8 +108,22 @@ pub(super) fn shot(
     // Keep the orbit, but consume only the available downward headroom.
     let minimum_elevation = elevation.min(6.0_f32.to_radians());
     let shot_elevation = (elevation - dip.to_radians()).max(minimum_elevation);
-    base.battle_shot(bodies, yaw + sweep.to_radians(), shot_elevation)
-        .unwrap_or_else(|| base.clone())
+    let Some(angular) = base.battle_shot(bodies, yaw + sweep.to_radians(), shot_elevation) else {
+        return base.clone();
+    };
+    // No new timer or action trigger: during an actual move or sendout
+    // use the same source envelope to dolly into a verified two-body shot.
+    // Impact (HP tween) and faint remain at the shared establishing camera.
+    if regional
+        && matches!(
+            cue.kind,
+            VisualBattleCueKind::Move | VisualBattleCueKind::SendOut
+        )
+    {
+        angular.action_dolly(bodies, envelope * 0.88)
+    } else {
+        angular
+    }
 }
 
 /// Stay as close as possible to the requested shot along its angular path.
@@ -140,6 +154,41 @@ pub(super) fn constrain_shot(
     };
     let start = angles(base);
     let end = angles(requested);
+    // A rejected dolly may still have a perfectly valid angular shot. Ease
+    // back along the same camera ray/translation before sacrificing the
+    // angle, so approaching foreground scenery cannot abruptly snap wide.
+    if bodies
+        .iter()
+        .flatten()
+        .all(|body| body.regional && body.modeled)
+        && let Some(mut angular) = base.battle_shot(bodies, end.x, end.y)
+        && angular
+            .camera
+            .translation
+            .distance(requested.camera.translation)
+            > 0.0001
+        && accept(&mut angular)
+    {
+        let mut chosen = angular.clone();
+        let (mut low, mut high) = (0.0, 1.0);
+        for _ in 0..8 {
+            let fraction = (low + high) * 0.5;
+            let mut trial = angular.clone();
+            trial.camera.translation = angular
+                .camera
+                .translation
+                .lerp(requested.camera.translation, fraction);
+            trial.distance = angular.distance + (requested.distance - angular.distance) * fraction;
+            trial.far = angular.far.max(requested.far);
+            if accept(&mut trial) {
+                low = fraction;
+                chosen = trial;
+            } else {
+                high = fraction;
+            }
+        }
+        return accept(&mut chosen).then_some(chosen);
+    }
     let yaw = end.x - start.x;
     let delta = Vec2::new(yaw.sin().atan2(yaw.cos()), end.y - start.y);
     let (mut low, mut high) = (0.0, 1.0);
