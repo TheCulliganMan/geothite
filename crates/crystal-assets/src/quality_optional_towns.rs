@@ -13,6 +13,7 @@ const MOOR: &str = "EVENT_MN_QT_MOOR_PRAIRIE";
 const DETROIT: &str = "EVENT_MN_QT_DETROIT_SHORE";
 const MILLE: &str = "EVENT_MN_QT_MILLE_BIRDS";
 const LEECH: &str = "EVENT_MN_QT_LEECH_PINE";
+const ROOST: &str = "EVENT_MN_QT_MILLE_ROOST_VISITED";
 
 impl GameDataSet {
     pub fn materialize_quality_optional_towns(&mut self) -> Result<()> {
@@ -28,7 +29,7 @@ impl GameDataSet {
             .map(|(_, v)| *v)
             .max()
             .unwrap_or(0);
-        for flag in [MILL, FALLS, MOOR, DETROIT, MILLE, LEECH] {
+        for flag in [MILL, FALLS, MOOR, DETROIT, MILLE, LEECH, ROOST] {
             next += 1;
             ensure!(next <= i64::from(u16::MAX), "optional town flag capacity");
             ensure!(!constants.global.contains_key(flag), "duplicate {flag}");
@@ -136,12 +137,13 @@ impl GameDataSet {
             "DARTDUCK",
             "MOTHOSAIC",
         )?;
+        roost(self)?;
         field(
             self,
             "MnMilleLacs",
             "MN_ML_PARK_BIRDER",
             MILLE,
-            None,
+            Some(ROOST),
             &["DARTDUCK", "MOTHOSAIC"],
             "SHARP_BEAK",
             &[
@@ -151,8 +153,10 @@ impl GameDataSet {
                 "during the day.",
                 "MOTHOSAIC flies",
                 "there at night.",
-                "Bring either here",
-                "and I'll fit a kit.",
+                "Land on that isle",
+                "and walk its grass.",
+                "Then bring either",
+                "bird or moth here.",
             ],
             &["A lovely sight!", "Take this field kit."],
             "MART_MN_QT_BIRDER",
@@ -570,4 +574,70 @@ fn zone(
         grass,
     });
     Ok(())
+}
+
+/// The actual island visit is the field survey, not a generic Pokédex check.
+/// Every arrival lane reaches the same one-time scene. Neither the lake
+/// derby nor the existing held-item pickup is consumed or replaced.
+fn roost(data: &mut GameDataSet) -> Result<()> {
+    let mut room = data.maps["MnMilleLacs"].clone();
+    let label = "MnQtRoostArrival";
+    let collision = &data.tilesets[&room.attributes.tileset_name].collision;
+    for y in 30..=31 {
+        for x in 34..=37 {
+            let block = room.blocks
+                [usize::from(y / 2) * usize::from(room.attributes.width) + usize::from(x / 2)];
+            ensure!(
+                collision[&format!("{block:02x}")][usize::from(y % 2 * 2 + x % 2)] == "TALL_GRASS",
+                "roost native grass {x},{y}"
+            );
+            ensure!(
+                !room.objects.iter().any(|o| (o.x, o.y) == (x, y))
+                    && !room.events.warps.iter().any(|w| (w.x, w.y) == (x, y))
+                    && !room.events.bg_events.iter().any(|e| (e.x, e.y) == (x, y))
+                    && !room
+                        .events
+                        .coord_events
+                        .iter()
+                        .any(|e| (e.x, e.y) == (x, y)),
+                "blocked island survey {x},{y}"
+            );
+            room.events
+                .coord_events
+                .push(crystal_core::map::CoordEvent {
+                    x,
+                    y,
+                    scene_id: "-1".into(),
+                    script_name: label.into(),
+                });
+        }
+    }
+    words(
+        &mut room,
+        "MnQtRoostText",
+        &[
+            "Wings rustle in",
+            "the island grass.",
+            "You record the",
+            "roost's location.",
+            "Show the birder",
+            "a local partner!",
+        ],
+    )?;
+    put(&mut room, "MnQtRoostEnd", vec![c("end", &[])])?;
+    put(
+        &mut room,
+        label,
+        vec![
+            c("checkevent", &[ROOST]),
+            c("iftrue", &["MnQtRoostEnd"]),
+            c("opentext", &[]),
+            c("writetext", &["MnQtRoostText"]),
+            c("waitbutton", &[]),
+            c("closetext", &[]),
+            c("setevent", &[ROOST]),
+            c("end", &[]),
+        ],
+    )?;
+    publish(data, room)
 }
