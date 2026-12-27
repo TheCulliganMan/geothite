@@ -246,134 +246,20 @@ pub(super) fn mirage(m: &mut Model, name: &str) {
 /// angular water-gargoyle face, broad planted feet and webbed hands replace
 /// the generic mirage head and soft tapered paddles.
 fn kettlurk(m: &mut Model) {
-    let [cyan, navy, foam] = [LIGHT, DARK, WHITE].map(|c| m.pigment(c));
-    // Sweeping, angular crest from a narrow forward-facing face.
-    let sections = [
-        (74., 0., 6.),
-        (77., 7., 11.),
-        (83., 10., 17.),
-        (91., 12., 14.),
-        (99., 10., 9.),
-        (103., 0., 0.),
-    ];
-    m.surface(HEAD, "water mask", [32, 5], |row, a| {
-        let (y, w, d) = sections[row as usize];
-        let (f, u) = a.sin_cos();
-        let p = Vec3::new(w * u, y + 2. * f * u.abs(), 6. + d * f);
-        let crease = (1. - 8. * (u.abs() - 0.44).abs()).max(0.);
-        (
-            p,
-            cyan.lerp(navy, 0.56 * (-f).max(0.))
-                .lerp(foam, 0.68 * crease * f.max(0.)),
-        )
-    });
-    m.eyes(HEAD, [0, 91, 20], 7, 4);
+    // A massive sculpted current guardian, not a thin upright mascot.
+    // Preserve the existing live shoulder, ear-blade, hand and foot rigs.
     for (s, arm, tip, crest, foot) in SIDES {
         m.hinge(crest, [s * 8, 97, 4]);
-        m.surface(crest, "swept horn", [24, 24], |row, a| {
-            let t = row as f32 / 24.;
-            let (f, u) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.59);
-            let p = Vec3::new(
-                s as f32 * (7. + 11. * t) + 6. * u * span,
-                96. + 27. * t + 5. * span,
-                4. - 31. * t + 8. * f * span,
-            );
-            (
-                p,
-                navy.lerp(cyan, 0.86 * f.max(0.))
-                    .lerp(foam, 0.75 * u.abs().powi(8)),
-            )
-        });
-        m.brow([s * 7, 95, 20], DARK, [5, 2, 3], s * 25);
-        // The shoulder crest flows into muscular arms with actual joints.
         m.hinge(arm, [s * 16, 71, 0]);
         m.hinge(tip, [s * 37, 43, 10]);
-        m.surface(arm, "upper current arm", [24, 24], |row, a| {
-            let t = row as f32 / 24.;
-            let (f, u) = a.sin_cos();
-            let r = (PI * t).sin().max(0.).powf(0.45);
-            let x = s as f32 * (13. + 24. * t);
-            let p = Vec3::new(
-                x + 9. * u * r,
-                72. - 29. * t + 6. * r,
-                2. + 10. * t + 10. * f * r,
-            );
-            let ridge = (1. - 8. * (u - 0.36 * s as f32).abs()).max(0.);
-            (
-                p,
-                cyan.lerp(navy, 0.72 * (-f).max(0.))
-                    .lerp(foam, 0.82 * ridge),
-            )
-        });
-        // From the wrist, the much broader water palm branches into three
-        // connected curved webbed lobes; their shared skin weight follows it.
-        m.surface(tip, "webbed palm", [28, 20], |row, a| {
-            let t = row as f32 / 20.;
-            let (f, u) = a.sin_cos();
-            let r = (PI * t).sin().max(0.).powf(0.43);
-            let p = Vec3::new(
-                s as f32 * (37. + 8. * t) + 11. * r * u,
-                44. - 24. * t,
-                11. + 5. * t + 8. * r * f,
-            );
-            (
-                p,
-                cyan.lerp(navy, 0.64 * (-f).max(0.))
-                    .lerp(foam, 0.55 * u.abs().powi(8)),
-            )
-        });
-        for i in -1i32..=1 {
-            botany::blade(
-                m,
-                tip,
-                LIGHT,
-                [s * 43 + i * 6, 28, 15],
-                [s * 48 + i * 10, 8 + i.abs() * 6, 21],
-                [7, 7, -2],
-            );
-        }
         m.hinge(foot, [s * 12, 18, 0]);
-        m.surface(foot, "braced water foot", [28, 22], |row, a| {
-            let t = row as f32 / 22.;
-            let (f, u) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.46);
-            let p = Vec3::new(
-                s as f32 * (10. + 16. * t) + 12. * span * u,
-                20. - 20. * t + 7. * span * f,
-                4. + 18. * t + 8. * span * f,
-            );
-            (
-                p,
-                navy.lerp(cyan, 0.85 * f.max(0.))
-                    .lerp(foam, 0.65 * u.abs().powi(6)),
-            )
-        });
     }
-    // Two thick, crossing water ribbons circle the opening at different
-    // depths. The crossing belongs above/below the opening, never fills it.
-    for side in [-1.0f32, 1.] {
-        m.surface(BODY, "interwoven current", [40, 48], |row, a| {
-            let t = row as f32 / 48.;
-            let (f, u) = a.sin_cos();
-            let r = (5. * (PI * t).sin()).clamp(0., 1.).powf(0.45);
-            let curve = (2. * PI * t - 0.35).cos();
-            let offset = side * 13. * (2. * PI * t + 0.4).sin();
-            // Both bands share top/bottom, while one passes behind the
-            // other around the edge. The widest middle opening stays empty.
-            let x = side * (PI * t).sin().max(0.).powf(0.64) * (26. + 5. * curve);
-            let p = Vec3::new(
-                x + 11. * r * u,
-                15. + 59. * t + 2.4 * r * f,
-                offset + 10. * r * f,
-            );
-            let seam = (1. - 6. * (u - 0.48 * side).abs()).max(0.);
-            (
-                p,
-                cyan.lerp(navy, 0.26 + 0.55 * (-f).max(0.))
-                    .lerp(foam, 0.9 * seam),
-            )
-        });
+    super::super::starter_sculpts::append(m, "kettlurk");
+    let (lid, _) = m.eye_joints(HEAD, 91, 4);
+    m.pair(lid, WHITE, [7, 91, 22], [4, 5, 3]);
+    m.eyes(HEAD, [0, 91, 24], 7, 4);
+    for s in [-1, 1] {
+        m.brow([s * 7, 96, 22], DARK, [6, 2, 3], s * 25);
     }
 }
 
