@@ -240,6 +240,7 @@ impl CrystalRuntime {
             data.materialize_exploration_quality(&mut runtime_files)?;
             data.materialize_route_hidden_items_south()?;
             data.materialize_route_hidden_items_north()?;
+            data.materialize_world_city_south()?;
             data.materialize_world_city_north()?;
             data.materialize_world_quests_south()?;
             data.materialize_world_quests_north(&mut trainer_portraits)?;

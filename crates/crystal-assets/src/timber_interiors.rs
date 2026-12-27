@@ -245,6 +245,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/brainerd-homes.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/northern-districts.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/medical-device-district.json"),
+            include_str!("../../../planning/minnesota/revisions/world-city-south/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/landmark-districts.json"),
             include_str!("../../../planning/minnesota/towns/world-city-north/room-art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/hq.json"),

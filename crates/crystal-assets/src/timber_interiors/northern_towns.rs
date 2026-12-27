@@ -76,11 +76,18 @@ pub(crate) static CITY_NORTH_ROOMS: LazyLock<Vec<DistrictRoom>> = LazyLock::new(
     .expect("native northern public room plans")
 });
 
+pub(crate) static SOUTH_ROOMS: LazyLock<Vec<DistrictRoom>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../../planning/minnesota/revisions/world-city-south/rooms.json"
+    ))
+    .expect("southern district rooms")
+});
 pub(super) fn plan(name: &str) -> Option<&'static DistrictRoom> {
     ROOMS
         .iter()
         .chain(MED_ROOMS.iter())
         .chain(CITY_NORTH_ROOMS.iter())
+        .chain(SOUTH_ROOMS.iter())
         .find(|room| room.name == name)
 }
 
@@ -125,7 +132,13 @@ impl DistrictRoom {
                     | solid(x + 1, y) << 1
                     | solid(x, y + 1) << 2
                     | solid(x + 1, y + 1) << 3;
-                let block = if x == usize::from(self.entry()) && y == height - 2 {
+                let block = if self.name == "MnMinneapolisPulseLab"
+                    && (x, y) == (0, 4)
+                    && rows[y][x] == ".SouthPulseAnnexUpper"
+                {
+                    ensure!(mask == 0, "blocked Pulse Lab annex threshold");
+                    0x17
+                } else if x == usize::from(self.entry()) && y == height - 2 {
                     ensure!(mask == 0, "blocked exit in {}", self.name);
                     0x0b
                 } else {

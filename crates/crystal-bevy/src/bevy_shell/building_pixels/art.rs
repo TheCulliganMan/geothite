@@ -37,6 +37,7 @@ mod storefronts;
 mod streets;
 mod trades;
 mod waterfront;
+mod world_south;
 
 type Ink = u32;
 type Ramp = [Ink; 5];
@@ -217,6 +218,8 @@ fn render(
             | HeadwatersPost
     ) {
         sprite.scenery(plot, street, morning);
+    } else if sprite.south_district() {
+        // Purpose-built southern civic elevations.
     } else if sprite.is_site("MN_MINNEAPOLIS_PULSE_LAB") || sprite.is_site("MN_MINNEAPOLIS_DEVICE_WORKS") {
         sprite.medtech();
     } else if sprite.north_city() {

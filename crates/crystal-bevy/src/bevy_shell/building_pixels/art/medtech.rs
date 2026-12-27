@@ -37,6 +37,13 @@ impl Sprite {
                 self.rect(x + 2, 12, 4, 1, COPPER[3]);
             }
         }
+        // Actual roof services remain readable at night and in snow. The two
+        // manufacturing vents are charcoal; the research bank is glazed.
+        if self.snow {
+            self.rect(3, 5, w - 6, 2, SNOW);
+            self.rect(6, 7, w - 12, 1, ICE);
+            self.rect(2, 23, w - 4, 1, SNOW);
+        }
         self.rect(3, 27, w - 6, h - 28, wall[2]);
         self.rect(4, 28, w - 8, h - 30, wall[3]);
         if fab {
@@ -61,10 +68,42 @@ impl Sprite {
                 self.rect(x, 41, 1, h - 49, roof[3]);
                 self.rect(x + 2, 42, 4, 1, ICE);
                 self.dot(x + 3, 43, ICE);
+                self.rect(x + 4, 45, 4, 1, roof[3]);
+                self.rect(x + 3, 46, 2, 1, roof[4]);
                 if self.night {
                     self.rect(x + 2, 46, 4, 3, GOLD | LIT);
+                    self.fixtures.pane(x + 2, 45, 4, 4);
                 }
             }
+        }
+        // A glazed testing gallery at Pulse Lab; a roll-up calibration/loading
+        // bay beside the Device Works office. Neither projects into the door.
+        if fab && left >= 34 {
+            self.rect(7, 38, 26, h - 43, LINE);
+            self.rect(9, 40, 22, h - 47, SLATE[2]);
+            for y in (42..h - 7).step_by(3) {
+                self.rect(10, y, 20, 1, SLATE[1]);
+                self.rect(10, y + 1, 20, 1, SLATE[3]);
+            }
+            self.rect(16, h - 12, 7, 2, BRASS);
+            self.rect(6, h - 6, 28, 2, wall[4]);
+        } else if !fab && right + 23 < w - 7 {
+            let x = right + 2;
+            self.rect(x, 39, 22, h - 44, LINE);
+            self.rect(x + 2, 41, 18, h - 48, roof[1]);
+            for (i, dy) in [0, 0, 0, -2, 2, -4, 0, 0, 0, 0, 0, 0, 0, 0]
+                .into_iter()
+                .enumerate()
+            {
+                self.rect(
+                    x + 4 + i as i32,
+                    45 + dy,
+                    1,
+                    2,
+                    if self.night { GOLD | LIT } else { ICE },
+                );
+            }
+            self.rect(x + 2, h - 7, 18, 1, roof[3]);
         }
         // Wide enamel equipment-brand marquee. Simple 5px original lettering.
         self.depth = EAVE;
@@ -100,6 +139,7 @@ impl Sprite {
         self.courses(c - 11, h - 5, 23, &[LINE, wall[4], wall[2], wall[1]]);
         self.rect(c - 13, 37, 27, 2, BEAM);
         self.rect(c - 12, 38, 25, 1, roof[3]);
+        self.rect(c - 12, 36, 25, 1, if self.snow { SNOW } else { roof[4] });
         if self.night {
             self.fixtures.signs.push([w / 2, 32]);
         }

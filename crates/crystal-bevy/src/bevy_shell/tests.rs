@@ -486,6 +486,8 @@ mod held_picnic;
 mod interior_layouts;
 #[path = "tests/interior_life.rs"]
 mod interior_life;
+#[path = "tests/world_city_south.rs"]
+mod world_city_south;
 #[path = "tests/northstar_fly_handoff.rs"]
 mod northstar_fly_handoff;
 #[path = "tests/first_hour.rs"]
