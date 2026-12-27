@@ -363,7 +363,7 @@ fn publish_visual_world_frame(
         let Some(mut actor) = visual_actor(
             crystal_render_api::VisualActorId::Player,
             _frames
-                .map(|frames| northstar_models::player_actor(map_id, &frames.source_id))
+                .map(|frames| northstar_models::player_actor(&runtime_shell.runtime, &frames.source_id))
                 .unwrap_or_else(|| Arc::from("player")),
             texture,
             sprite,
@@ -436,7 +436,7 @@ fn publish_visual_world_frame(
             crystal_render_api::VisualActorId::RemotePlayer(remote_player_visual_id(
                 &ghost.user_id,
             )),
-            northstar_models::player_actor(map_id, &ghost.source_id),
+            northstar_models::player_actor(&runtime_shell.runtime, &ghost.source_id),
             texture,
             sprite,
             transform,

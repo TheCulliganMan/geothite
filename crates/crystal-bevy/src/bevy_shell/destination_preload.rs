@@ -348,7 +348,7 @@ fn actor_sources(
     } else {
         "chris"
     };
-    let mut sources = vec![Arc::from(northstar_models::player(&map.map_name, player))];
+    let mut sources = vec![Arc::from(northstar_models::player(&runtime.runtime, player))];
     for object in &map.objects {
         let bitmap = resolve_visible_object_sprite_asset_id(
             &runtime.asset_root,
