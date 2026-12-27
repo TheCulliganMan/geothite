@@ -9,6 +9,8 @@ use serde::Deserialize;
 use std::sync::OnceLock;
 #[path = "northstar_room_relief/arena.rs"]
 mod arena;
+#[path = "northstar_room_relief/depot.rs"]
+mod depot;
 
 #[derive(Deserialize)]
 struct Plan {
@@ -346,7 +348,7 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if arena::floor(self, role) {
+        if arena::floor(self, role) || depot::floor(self, role) {
             return;
         }
         let f = self.p;
@@ -535,7 +537,7 @@ pub(super) fn append(
         // Ground remains present under a camera-faded model. This wafer is
         // never in the occluder range and does not raise player footing.
         let (_, e, _, s) = grid.bounds(plot.column + 1, plot.row + 1);
-        if plot.role != b'Q' {
+        if !matches!(plot.role, b'Q' | b't') {
             append_solid_quad(
                 &mut mesh.solid,
                 [[w, -0.01, n], [w, -0.01, s], [e, -0.01, s], [e, -0.01, n]],
@@ -579,7 +581,18 @@ pub(super) fn append(
         // projected floor image is not retained beneath geometry by mistake.
         if matches!(
             plot.role,
-            b'W' | b'S' | b'P' | b'I' | b'M' | b'R' | b'V' | b'G' | b'F' | b'A' | b'O' | b'T'
+            b'W' | b'S'
+                | b'P'
+                | b'I'
+                | b'M'
+                | b'R'
+                | b'V'
+                | b'G'
+                | b'F'
+                | b'A'
+                | b'O'
+                | b'T'
+                | b'a'
         ) {
             mesh.solid
                 .cutaway_ranges
@@ -598,6 +611,7 @@ pub(super) fn append(
     }
     append_manor_displays(mesh, grid, plots);
     arena::append(mesh, grid, plots);
+    depot::append(mesh, grid, plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
@@ -830,7 +844,7 @@ mod tests {
                 assert_eq!(p.rows[z].len(), 3 * p.width);
                 for x in 0..p.width {
                     let (_, r) = p.cell(x, z).unwrap();
-                    assert!(b".WDCSBPMIGFVQRLAOTJNUEKH".contains(&r));
+                    assert!(b".WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZ".contains(&r));
                 }
             }
         }
@@ -855,7 +869,7 @@ mod tests {
             role: b'D',
             plan: 0,
         };
-        for role in b"WDCSBPMIGFVQRLAOTJNUEKH" {
+        for role in b"WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZ" {
             let mut m = TerrainMeshData::default();
             let mut k = Kit {
                 mesh: &mut m,
