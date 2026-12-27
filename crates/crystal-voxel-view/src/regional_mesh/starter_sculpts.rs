@@ -427,6 +427,14 @@ static SLUDGESKI: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static BERRY_MUFFINS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/berry-muffin-family.json"
+    ))
+    .expect("checked original Minnesota berry muffin family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -448,6 +456,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "berryboo" | "muffiend") {
+        &*BERRY_MUFFINS
     } else if matches!(species, "flapip" | "stackajack") {
         &*GRIDDLE_CAKES
     } else if matches!(species, "crispip" | "cidermaw") {
@@ -956,6 +966,21 @@ mod tests {
         }
     }
     #[test]
+    fn berry_muffins_preserve_calyx_and_real_crimped_crust() {
+        for (name, count, verts) in [("berryboo", 12, 9372), ("muffiend", 17, 10520)] {
+            let selected = BERRY_MUFFINS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), count);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
+            assert_eq!(selected.iter().filter(|p| p.name == "five-lobed wrist berry calyx").count(), 2);
+            assert_eq!(selected.iter().filter(|p| p.name == "five-point folded blueberry crown sepal").count(), if name == "berryboo" { 5 } else { 0 });
+            assert_eq!(selected.iter().filter(|p| p.name == "sixteen crimped baking-paper pleats").count(), if name == "muffiend" { 1 } else { 0 });
+            for owner in ["head", "body", "left", "right", "tip_left", "tip_right", "crest"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn griddle_cakes_preserve_toasted_single_disc_and_three_layer_syrup_stack() {
         for (name, count, verts, layers) in [("flapip", 10, 6528, 1), ("stackajack", 16, 13266, 3)] {
             let selected = GRIDDLE_CAKES.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -1110,6 +1135,8 @@ mod tests {
             ("cidermaw", 22),
             ("flapip", 10),
             ("stackajack", 16),
+            ("berryboo", 12),
+            ("muffiend", 17),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],

@@ -205,100 +205,19 @@ fn curd(m: &mut Model, name: &str) {
 fn muffin(m: &mut Model, name: &str) {
     let baked = name == "muffiend";
     stance(m, 19);
+    super::starter_sculpts::append(m, name);
     if baked {
-        let paper = m.pigment(LIGHT);
-        let berry = m.pigment(DARK);
-        m.surface(BODY, "wrapper", [64, 18], |row, a| {
-            let t = row as f32 / 18.;
-            let (f, x) = a.sin_cos();
-            let pleat = (16. * a).cos();
-            let r =
-                (23. + 12. * t + 1.8 * pleat) * (1. - (2. * t - 1.).powi(18)).max(0.).powf(0.37);
-            (
-                Vec3::new(x * r, 14. + 42. * t + 2.8 * pleat * t, f * r),
-                paper.lerp(berry, 0.53 * (0.5 + 0.5 * pleat)),
-            )
-        });
-        m.surface(HEAD, "split-top", [52, 26], |row, a| {
-            let t = row as f32 / 26.;
-            let (f, x) = a.sin_cos();
-            let ridge = (6. * a + 2. * t).sin();
-            let span = (PI * t).sin().max(0.).powf(0.6);
-            let point = Vec3::new(
-                x * span * (42. + 2. * ridge),
-                39. + 47. * t + span * ridge * 3.,
-                f * span * 35.,
-            );
-            let freckle = (0.5 + 0.5 * (11. * a + 5. * t).cos()).powi(5)
-                * (0.5 + 0.5 * (21. * t - 2. * a).sin()).powi(4);
-            (
-                point,
-                paper.lerp(berry, 0.11 * (1. + ridge) + 0.7 * freckle),
-            )
-        });
         let jaw = m.jaw([0, 58, 28]);
         m.tilt(jaw, INK, [0, 55, 33], [22, 7, 4], [0, 0, -5]);
         for s in [-1, 1] {
             m.brow([s * 14, 75 + s, 25], DARK, [9, 3, 6], s * 23 - 6);
         }
-        for i in -2..=2 {
-            m.taper(HEAD, WHITE, [i * 8, 60, 35], [i * 8, 52, 35], 4, 0);
-            m.ball(CREST, DARK, [i * 14, 80 - i * i * 2, 8 - i * i * 6], [9; 3]);
-        }
         m.eyes(HEAD, [0, 69, 31], 13, 5);
     } else {
-        let blue = m.pigment(LIGHT);
-        let indigo = m.pigment(DARK);
-        let white = m.pigment(WHITE);
-        m.surface(HEAD, "blueberry", [44, 28], |row, a| {
-            let t = row as f32 / 28.;
-            let (f, x) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).sqrt();
-            let r = span * (32.7 + 0.9 * (6. * a).cos());
-            let point = Vec3::new(x * r, 12. + 66. * t, r * f);
-            let bloom = (1. - ((t - 0.8) * 14.).powi(2) - ((x + 0.54) * 5.).powi(2)).max(0.);
-            (
-                point,
-                blue.lerp(indigo, 0.78 * (1. - t).powi(3))
-                    .lerp(white, 0.88 * bloom),
-            )
-        });
-        for s in [-1, 1] {
-            m.tilt(BODY, DARK, [s * 12, 29, -18], [16, 20, 15], [0, 0, -s * 31]);
-            m.leaf(CREST, DARK, [0, 64, 0], [s * 22, 88, -5], 7, 7);
-        }
         face(m, 46, 31, [6., 2.4]);
-        for i in -2..=2 {
-            m.leaf(
-                CREST,
-                DARK,
-                [0, 68, 0],
-                [i * 11, 91 - 4 * i * i, i * 6],
-                8,
-                9,
-            );
-        }
     }
-    let bloom = m.pigment(LIGHT);
-    let berry = m.pigment(DARK);
-    for (s, arm, tip, _) in SIDES {
+    for (s, _, tip, _) in SIDES {
         m.hinge(tip, [36 * s, 36, 12]);
-        m.taper(arm, DARK, [s * 20, 36, 4], [s * 42, 36, 16], 7, 9);
-        // A five-lobed calyx folds into the end of each blueberry.
-        m.surface(tip, "calyx", [40, 20], |row, a| {
-            let t = row as f32 / 20.;
-            let (f, u) = a.sin_cos();
-            let span = (PI * t).sin().max(0.);
-            let crown = (0.5 + 0.5 * (5. * a).cos()).powi(2);
-            let r = (12. + 1.5 * crown) * span;
-            let p = Vec3::new(
-                s as f32 * (39. + 5. * t) + u * r,
-                36. - f * r,
-                19. - 10. * (PI * t).cos() + span * (3. + 2. * crown),
-            );
-            let star = ((t - 0.79) * 10. + 1.4 * crown).clamp(0., 1.);
-            (p, berry.lerp(bloom, 0.8 * star))
-        });
     }
 }
 
