@@ -59,6 +59,13 @@ fn route_pacing_native_geometry_receipt() -> anyhow::Result<()> {
         terrain_exceptions.is_object(),
         "document each intended terrain redesign"
     );
+    let trainer_exceptions: serde_json::Value = serde_json::from_slice(&std::fs::read(
+        repo.join("planning/minnesota/routes/20261227-redesigned-trainer-posts.json"),
+    )?)?;
+    assert!(
+        trainer_exceptions.is_object(),
+        "document explicitly redesigned posts"
+    );
     let mut rows = std::collections::BTreeMap::new();
     for view in manifest["maps"].as_array().expect("Guide views") {
         let id = view["id"].as_str().expect("Guide view");
@@ -114,11 +121,38 @@ fn route_pacing_native_geometry_receipt() -> anyhow::Result<()> {
                     "movement":o.spritemovedata,"override":o.sightline_direction_override,"sight":ray}));
             }
             trainers.sort_by(|a, b| a["script"].as_str().cmp(&b["script"].as_str()));
-            assert_eq!(
-                old["trainers"],
-                json!(trainers),
-                "original trainer pressure changed on {name}"
-            );
+            let mut seen = std::collections::BTreeSet::new();
+            for actor in &trainers {
+                assert!(
+                    seen.insert(actor["script"].as_str().expect("trainer ID")),
+                    "duplicate trainer on {name}"
+                );
+            }
+            for original in old["trainers"]
+                .as_array()
+                .expect("original trainer receipt")
+            {
+                let script = original["script"].as_str().expect("original trainer ID");
+                let actual = trainers
+                    .iter()
+                    .find(|a| a["script"] == script)
+                    .expect("original trainer may not be removed");
+                if let Some(reason) = trainer_exceptions.get(name).and_then(|m| m.get(script)) {
+                    assert!(
+                        reason.as_str().is_some_and(|s| !s.trim().is_empty()),
+                        "post redesign requires reason"
+                    );
+                    assert!(
+                        actual["range"].as_u64().unwrap() >= original["range"].as_u64().unwrap(),
+                        "redesigned post may not silently shrink range {name}:{script}"
+                    );
+                } else {
+                    assert_eq!(
+                        original, actual,
+                        "original trainer pressure changed on {name}:{script}"
+                    );
+                }
+            }
             let record = json!({"view":id,"x":section["x"],"y":section["y"],
                 "map":name,"geometry":sampled,"objects":actors,
                 "warps":map.events.warps,"coordEvents":map.events.coord_events});
