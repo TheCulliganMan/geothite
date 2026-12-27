@@ -605,116 +605,14 @@ fn woodsman(m: &mut Model, name: &str) {
     }
 }
 
+// Original cloud-authored beet sculptures use native gaze and skeletal clips.
 fn beet(m: &mut Model, name: &str) {
-    let root = name == "zapsap";
-    let old = name == "beetynamo";
-    let light = m.pigment(LIGHT);
-    let vein = m.pigment(DARK);
-    if old {
-        // Two arched root lobes meet beneath the crown. The lower
-        // junction is hollow so the background shows through the bulb.
-        for s in [-1., 1.] {
-            m.surface(BODY, "root-ring", [32, 24], |row, a| {
-                let t = row as f32 / 24.;
-                let (f, x) = a.sin_cos();
-                let span = (PI * t).sin().max(0.);
-                let w = span.powf(0.51) * (15. + 4. * t);
-                let point = Vec3::new(s * (8. + 23. * span) + w * x, 8. + 54. * t, w * f);
-                (
-                    point,
-                    light.lerp(vein, 0.13 * (0.5 + 0.5 * (7. * a + 4. * t).sin()).powi(3)),
-                )
-            });
-        }
-        m.tilt(BODY, LIGHT, [0, 13, -2], [23, 7, 9], [0, 0, 0]);
-        m.tilt(HEAD, LIGHT, [0, 64, 1], [17, 19, 15], [0, 0, -7]);
-        m.eyes(HEAD, [0, 65, 15], 7, 4);
-        botany::mouth(m, [59, 15], [4., -0.8]);
+    if name == "beetynamo" {
+        m.eye_joints(HEAD, 65, 4);
     } else {
-        m.surface(HEAD, "bulb", [44, 26], |row, a| {
-            let t = row as f32 / 26.;
-            let (front, across) = a.sin_cos();
-            let width = (PI * t).sin().max(0.).powf(0.67) * (17. + 21. * t);
-            let rib = (7. * a + 1.6 * t).cos();
-            let point = Vec3::new(
-                across * width,
-                8. + 64. * t,
-                (0.91 + 0.025 * rib) * width * front + 2.,
-            );
-            (point, light.lerp(vein, 0.11 * (0.5 + 0.5 * rib).powi(3)))
-        });
-        m.eyes(HEAD, [0, 43, 26], 11, 6);
-        botany::mouth(m, [36, 26], [5., if root { 1.1 } else { 2.4 }]);
-        m.pair(HEAD, WHITE, [16, 36, 22], [4, 2, 3]);
+        m.eye_joints(HEAD, 43, 6);
     }
-    for (s, arm, tip, crest, foot) in SIDES {
-        if !old {
-            botany::branch(m, foot, DARK, [9 * s, 40, -3], [17 * s, 10, 7], [9, 7, -4]);
-        }
-        m.leaf(foot, LIGHT, [13 * s, 24, 0], [27 * s, 1, 16], 10, 12);
-        if old {
-            m.taper(foot, LIGHT, [27 * s, 28, 0], [16 * s, 8, 8], 11, 6);
-        }
-        for i in 0..if old {
-            3
-        } else if root {
-            1
-        } else {
-            2
-        } {
-            m.taper(
-                crest,
-                DARK,
-                [0, 60, 0],
-                [s * 21, 88 - 10 * i, 12 * i - 6],
-                4,
-                4,
-            );
-            let side = s as f32;
-            let layer = i as f32;
-            m.surface(crest, "beet-leaf", [28, 22], |row, a| {
-                let t = row as f32 / 22.;
-                let (f, x) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).powf(0.68);
-                let lobe = 1. + 0.18 * (7. * PI * t + layer).sin();
-                let point = Vec3::new(
-                    side * (3. + 51. * t),
-                    64. + if root {
-                        26. * t
-                    } else {
-                        31. * span - 10. * t - 13. * layer
-                    } - side * x * 11. * span * lobe,
-                    -7. + layer * 9. + span * (7. * f + 4. * x.abs()),
-                );
-                let stripe = (1. - 5. * x.abs()).max(0.);
-                let fork = (0.5 + 0.5 * (19. * t - 6. * x.abs()).cos()).powi(5);
-                (
-                    point,
-                    vein.lerp(light, 0.58 * stripe.max(span * fork * 0.54)),
-                )
-            });
-        }
-        if !root {
-            botany::branch(
-                m,
-                arm,
-                LIGHT,
-                [s * 20, 38, 0],
-                [s * 37, 23, 10],
-                [10, if old { 15 } else { 8 }, 3],
-            );
-            for i in -1..=1 {
-                botany::branch(
-                    m,
-                    tip,
-                    LIGHT,
-                    [s * (35 + 6 * i), 26, 11],
-                    [s * (41 + 10 * i), 5 + i * i * 4, 25],
-                    [7, 1, 6],
-                );
-            }
-        }
-    }
+    super::starter_sculpts::append(m, name);
 }
 
 fn acorn(m: &mut Model, name: &str) {

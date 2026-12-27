@@ -210,6 +210,14 @@ static LURES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static BEETS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/beet-family.json"
+    )).expect("checked original cloud native beet family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -243,6 +251,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*SEED_CHEEKS
     } else if matches!(species, "riceling" | "reedraft" | "zizalith") {
         &*RICE
+    } else if matches!(species, "zapsap" | "tapacitor" | "beetynamo") {
+        &*BEETS
     } else if matches!(species, "hissip" | "crosspout" | "contrakett") {
         &*SOFTSHELLS
     } else if matches!(species, "trollure" | "crappeller") {
@@ -517,6 +527,9 @@ mod tests {
             ("riceling", 20),
             ("reedraft", 31),
             ("zizalith", 40),
+            ("zapsap", 20),
+            ("tapacitor", 32),
+            ("beetynamo", 37),
             ("hissip", 13),
             ("crosspout", 18),
             ("contrakett", 30),
