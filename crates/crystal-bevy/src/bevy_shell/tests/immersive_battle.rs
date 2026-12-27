@@ -1065,6 +1065,7 @@ fn immersive_battle_starter_preview_controller(
         enemy_gust,
         poke_ball_failure,
         starter,
+        None,
         false,
         None,
     )
