@@ -527,6 +527,50 @@ fn manor(h: &mut Structure, owner: usize, snow: bool) {
         }
     }
 }
+fn site_plot(
+    s: Site,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+) -> Option<[usize; 4]> {
+    let tile = cells.iter().find(|tile| {
+        frame.scenery_map_at(tile.column, tile.row) == OWNER && {
+            let o = frame.scenery_grid_origin_at(tile.column, tile.row);
+            [o.x + tile.column as i32, o.y + tile.row as i32] == s.at.map(|v| v * 2)
+        }
+    })?;
+    let (left, top) = (tile.column as usize, tile.row as usize);
+    let [w, d] = s.span.map(|n| n * 2);
+    if left + w > g.width || top + d > g.height {
+        return None;
+    }
+    (0..d)
+        .all(|y| {
+            (0..w).all(|x| {
+                let t = cells[(top + y) * g.width + left + x];
+                frame.scenery_map_at(t.column, t.row) == OWNER && matches(s, &t.source, x, y)
+            })
+        })
+        .then_some([left, top, w, d])
+}
+pub(super) fn reserve(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    reserved: &mut [bool],
+) {
+    for &s in SITES {
+        let Some([left, top, w, d]) = site_plot(s, frame, cells, g) else {
+            continue;
+        };
+        if (0..d).any(|y| (0..w).any(|x| reserved[(top + y) * g.width + left + x])) {
+            continue;
+        }
+        for y in top..top + d {
+            reserved[y * g.width + left..y * g.width + left + w].fill(true);
+        }
+    }
+}
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -535,27 +579,13 @@ pub(super) fn append(
     claimed: &mut [bool],
 ) {
     for &s in SITES {
-        let Some(tile) = cells.iter().find(|tile| {
-            frame.scenery_map_at(tile.column, tile.row) == OWNER && {
-                let o = frame.scenery_grid_origin_at(tile.column, tile.row);
-                [o.x + tile.column as i32, o.y + tile.row as i32] == s.at.map(|v| v * 2)
-            }
-        }) else {
+        let Some([left, top, w, d]) = site_plot(s, frame, cells, g) else {
             continue;
         };
-        let (left, top) = (tile.column as usize, tile.row as usize);
-        let [w, d] = s.span.map(|n| n * 2);
-        if left + w > g.width || top + d > g.height {
-            continue;
-        }
-        if !(0..d).all(|y| {
-            (0..w).all(|x| {
+        if (0..d).any(|y| {
+            (0..w).any(|x| {
                 let i = (top + y) * g.width + left + x;
-                let t = cells[i];
-                !claimed[i]
-                    && mesh.authored_cells.get(i).is_none_or(Option::is_none)
-                    && frame.scenery_map_at(t.column, t.row) == OWNER
-                    && matches(s, &t.source, x, y)
+                claimed[i] || mesh.authored_cells.get(i).is_some_and(Option::is_some)
             })
         }) {
             continue;
