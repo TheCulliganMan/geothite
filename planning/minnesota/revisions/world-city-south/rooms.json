@@ -1,0 +1,676 @@
+[
+  {
+    "name": "MnRochesterMobilityLab",
+    "constant": "MN_ROCHESTER_MOBILITY_LAB",
+    "town": "MnRochester",
+    "door": [
+      35,
+      5
+    ],
+    "frontage": 6,
+    "depth": 4,
+    "offset": 3,
+    "palette": "medPulse",
+    "floor": [
+      "medPulseFloor0",
+      "medPulseFloor1"
+    ],
+    "rows": [
+      "medPulseB medPulseB medRearGlassA medRearGlassB medRearGlassC medRearGlassD medPulseB medPulseB medRearGlassA medRearGlassB medRearGlassC medRearGlassD medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB",
+      "medPulseB medPulseB medRearGlassE medRearGlassF medRearGlassG medRearGlassH medPulseB medPulseB medRearGlassE medRearGlassF medRearGlassG medRearGlassH medPulseB medPulseB medPulseB medPulseB medPulseB medPulseB",
+      "medPulseL . medCotA medCotB medCotC medCotD medCotE medCotF . . medEcgA medEcgB medEcgC medEcgD . . . medPulseR",
+      "medPulseL . medCotG medCotH medCotI medCotJ medCotK medCotL . . medEcgE medEcgF medEcgG medEcgH . . . medPulseR",
+      "medPulseL . .SouthMobilityWalk00 .SouthMobilityWalk10 .SouthMobilityWalk00 .SouthMobilityWalk10 . . . . . . .SouthMobilityWalk00 .SouthMobilityWalk10 .SouthMobilityWalk00 .SouthMobilityWalk10 . medPulseR",
+      "medPulseL . .SouthMobilityWalk01 .SouthMobilityWalk11 .SouthMobilityWalk01 .SouthMobilityWalk11 . . . . . . .SouthMobilityWalk01 .SouthMobilityWalk11 .SouthMobilityWalk01 .SouthMobilityWalk11 . medPulseR",
+      "medPulseL . SouthGait_0_0 SouthGait_1_0 SouthGait_2_0 SouthGait_3_0 . . . . . . SouthTherapy_0_0 SouthTherapy_1_0 SouthTherapy_2_0 SouthTherapy_3_0 . medPulseR",
+      "medPulseL . SouthGait_0_1 SouthGait_1_1 SouthGait_2_1 SouthGait_3_1 . . . . . . SouthTherapy_0_1 SouthTherapy_1_1 SouthTherapy_2_1 SouthTherapy_3_1 . medPulseR",
+      "medPulseL . .SouthMobilityWalk00 .SouthMobilityWalk10 .SouthMobilityWalk00 .SouthMobilityWalk10 . . . . . . .SouthMobilityWalk00 .SouthMobilityWalk10 .SouthMobilityWalk00 .SouthMobilityWalk10 . medPulseR",
+      "medPulseL . .SouthMobilityWalk01 .SouthMobilityWalk11 .SouthMobilityWalk01 .SouthMobilityWalk11 . . . . . . .SouthMobilityWalk01 .SouthMobilityWalk11 .SouthMobilityWalk01 .SouthMobilityWalk11 . medPulseR",
+      "medPulseL . medScopeA medScopeB .SouthMobilityWalk00 .SouthMobilityWalk10 . . . . . . .SouthMobilityWalk00 .SouthMobilityWalk10 medSupplyKitA medSupplyKitB . medPulseR",
+      "medPulseL . medScopeC medScopeD .SouthMobilityWalk01 .SouthMobilityWalk11 . . . . . . .SouthMobilityWalk01 .SouthMobilityWalk11 medSupplyKitC medSupplyKitD . medPulseR",
+      "medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF . . medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF",
+      "medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF .lakeEntryA .lakeEntryB medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF medPulseF"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_NURSE",
+        "at": [
+          8,
+          5
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "We test how well",
+            "a partner walks."
+          ],
+          [
+            "No rushing here.",
+            "Rest when needed."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_SCIENTIST",
+        "at": [
+          11,
+          9
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "The mat measures",
+            "each little step."
+          ],
+          [
+            "Center nurses use",
+            "the walking chart."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          3,
+          3
+        ],
+        "pages": [
+          [
+            "LOW EXAM TABLE.",
+            "For small"
+          ],
+          [
+            "partners."
+          ]
+        ]
+      },
+      {
+        "at": [
+          11,
+          3
+        ],
+        "pages": [
+          [
+            "HEART TEST.",
+            "Watch the"
+          ],
+          [
+            "waveform."
+          ]
+        ]
+      },
+      {
+        "at": [
+          3,
+          7
+        ],
+        "pages": [
+          [
+            "GAIT TRAINER.",
+            "Practice a stride."
+          ]
+        ]
+      },
+      {
+        "at": [
+          13,
+          7
+        ],
+        "pages": [
+          [
+            "THERAPY WEIGHTS.",
+            "Start with one."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  },
+  {
+    "name": "MnMankatoSeedHouse",
+    "constant": "MN_MANKATO_SEED_HOUSE",
+    "town": "MnMankato",
+    "door": [
+      39,
+      5
+    ],
+    "frontage": 6,
+    "depth": 4,
+    "offset": 3,
+    "palette": "northWorkshop",
+    "floor": [
+      "farmPlank0",
+      "farmPlank1"
+    ],
+    "rows": [
+      "districtWorkshopB districtWorkshopB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtWorkshopB districtWorkshopB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB",
+      "districtWorkshopB districtWorkshopB lakeSill lakeSill lakeSill lakeSill districtWorkshopB districtWorkshopB lakeSill lakeSill lakeSill lakeSill districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB",
+      "districtWorkshopL . SouthSprouts_0_0 SouthSprouts_1_0 SouthSprouts_2_0 SouthSprouts_3_0 . . SouthSoil_0_0 SouthSoil_1_0 SouthSoil_2_0 SouthSoil_3_0 . . . districtWorkshopR",
+      "districtWorkshopL . SouthSprouts_0_1 SouthSprouts_1_1 SouthSprouts_2_1 SouthSprouts_3_1 . . SouthSoil_0_1 SouthSoil_1_1 SouthSoil_2_1 SouthSoil_3_1 . . . districtWorkshopR",
+      "districtWorkshopL . .SouthSeedWalk00 .SouthSeedWalk10 .SouthSeedWalk00 .SouthSeedWalk10 . . .SouthSeedWalk00 .SouthSeedWalk10 .SouthSeedWalk00 .SouthSeedWalk10 .SouthSeedWalk00 .SouthSeedWalk10 . districtWorkshopR",
+      "districtWorkshopL . .SouthSeedWalk01 .SouthSeedWalk11 .SouthSeedWalk01 .SouthSeedWalk11 . . .SouthSeedWalk01 .SouthSeedWalk11 .SouthSeedWalk01 .SouthSeedWalk11 .SouthSeedWalk01 .SouthSeedWalk11 . districtWorkshopR",
+      "districtWorkshopL . SouthIrrigation_0_0 SouthIrrigation_1_0 SouthIrrigation_2_0 SouthIrrigation_3_0 . . . . SouthSeedCase_0_0 SouthSeedCase_1_0 SouthSeedCase_2_0 SouthSeedCase_3_0 . districtWorkshopR",
+      "districtWorkshopL . SouthIrrigation_0_1 SouthIrrigation_1_1 SouthIrrigation_2_1 SouthIrrigation_3_1 . . . . SouthSeedCase_0_1 SouthSeedCase_1_1 SouthSeedCase_2_1 SouthSeedCase_3_1 . districtWorkshopR",
+      "districtWorkshopL . .SouthSeedWalk00 .SouthSeedWalk10 .SouthSeedWalk00 .SouthSeedWalk10 . . .SouthSeedWalk00 .SouthSeedWalk10 .SouthSeedWalk00 .SouthSeedWalk10 .SouthSeedWalk00 .SouthSeedWalk10 . districtWorkshopR",
+      "districtWorkshopL . .SouthSeedWalk01 .SouthSeedWalk11 .SouthSeedWalk01 .SouthSeedWalk11 . . .SouthSeedWalk01 .SouthSeedWalk11 .SouthSeedWalk01 .SouthSeedWalk11 .SouthSeedWalk01 .SouthSeedWalk11 . districtWorkshopR",
+      "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF . . districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF",
+      "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF .lakeEntryA .lakeEntryB districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_TEACHER",
+        "at": [
+          7,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "Each seed gets a",
+            "small clay pot."
+          ],
+          [
+            "We hand the best",
+            "plants to growers."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_SCIENTIST",
+        "at": [
+          9,
+          8
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "Wet soil can still",
+            "starve a seed."
+          ],
+          [
+            "The trays compare",
+            "how roots breathe."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          3,
+          3
+        ],
+        "pages": [
+          [
+            "GERMINATION TRAYS.",
+            "Dry, damp and wet."
+          ]
+        ]
+      },
+      {
+        "at": [
+          9,
+          3
+        ],
+        "pages": [
+          [
+            "SOIL SAMPLES.",
+            "Sand, silt, loam."
+          ]
+        ]
+      },
+      {
+        "at": [
+          3,
+          7
+        ],
+        "pages": [
+          [
+            "DRIP TEST BENCH.",
+            "Slowly saves"
+          ],
+          [
+            "water."
+          ]
+        ]
+      },
+      {
+        "at": [
+          11,
+          7
+        ],
+        "pages": [
+          [
+            "SEED LIBRARY.",
+            "Each tray is"
+          ],
+          [
+            "dated."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  },
+  {
+    "name": "MnStCloudGraniteWorks",
+    "constant": "MN_ST_CLOUD_GRANITE_WORKS",
+    "town": "MnStCloud",
+    "door": [
+      33,
+      5
+    ],
+    "frontage": 6,
+    "depth": 4,
+    "offset": 3,
+    "palette": "cloudGranite",
+    "floor": [
+      "cloudPaving",
+      "cloudPaving"
+    ],
+    "rows": [
+      "districtWorkshopB districtWorkshopB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtWorkshopB districtWorkshopB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB",
+      "districtWorkshopB districtWorkshopB lakeSill lakeSill lakeSill lakeSill districtWorkshopB districtWorkshopB lakeSill lakeSill lakeSill lakeSill districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB districtWorkshopB",
+      "districtWorkshopL . SouthGraniteSlabs_0_0 SouthGraniteSlabs_1_0 SouthGraniteSlabs_2_0 SouthGraniteSlabs_3_0 . . . . SouthDiamondSaw_0_0 SouthDiamondSaw_1_0 SouthDiamondSaw_2_0 SouthDiamondSaw_3_0 . . . districtWorkshopR",
+      "districtWorkshopL . SouthGraniteSlabs_0_1 SouthGraniteSlabs_1_1 SouthGraniteSlabs_2_1 SouthGraniteSlabs_3_1 . . . . SouthDiamondSaw_0_1 SouthDiamondSaw_1_1 SouthDiamondSaw_2_1 SouthDiamondSaw_3_1 . . . districtWorkshopR",
+      "districtWorkshopL . .SouthGraniteWalk00 .SouthGraniteWalk10 .SouthGraniteWalk00 .SouthGraniteWalk10 . . . . .SouthGraniteWalk00 .SouthGraniteWalk10 .SouthGraniteWalk00 .SouthGraniteWalk10 .SouthGraniteWalk00 .SouthGraniteWalk10 . districtWorkshopR",
+      "districtWorkshopL . .SouthGraniteWalk01 .SouthGraniteWalk11 .SouthGraniteWalk01 .SouthGraniteWalk11 . . . . .SouthGraniteWalk01 .SouthGraniteWalk11 .SouthGraniteWalk01 .SouthGraniteWalk11 .SouthGraniteWalk01 .SouthGraniteWalk11 . districtWorkshopR",
+      "districtWorkshopL . cloudGraySlab cloudGrayCut cloudViseNW cloudViseNE . . . . . . SouthPolishedSamples_0_0 SouthPolishedSamples_1_0 SouthPolishedSamples_2_0 SouthPolishedSamples_3_0 . districtWorkshopR",
+      "districtWorkshopL . cloudRoseSlab cloudRoseCut cloudViseSW cloudViseSE . . . . . . SouthPolishedSamples_0_1 SouthPolishedSamples_1_1 SouthPolishedSamples_2_1 SouthPolishedSamples_3_1 . districtWorkshopR",
+      "districtWorkshopL . .SouthGraniteWalk00 .SouthGraniteWalk10 .SouthGraniteWalk00 .SouthGraniteWalk10 . . . . .SouthGraniteWalk00 .SouthGraniteWalk10 .SouthGraniteWalk00 .SouthGraniteWalk10 .SouthGraniteWalk00 .SouthGraniteWalk10 . districtWorkshopR",
+      "districtWorkshopL . .SouthGraniteWalk01 .SouthGraniteWalk11 .SouthGraniteWalk01 .SouthGraniteWalk11 . . . . .SouthGraniteWalk01 .SouthGraniteWalk11 .SouthGraniteWalk01 .SouthGraniteWalk11 .SouthGraniteWalk01 .SouthGraniteWalk11 . districtWorkshopR",
+      "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF . . districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF",
+      "districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF .lakeEntryA .lakeEntryB districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF districtWorkshopF"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_MN_VAR_QUARRY_WORKER",
+        "at": [
+          9,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "The gray granite",
+            "is hard to split."
+          ],
+          [
+            "We mark the grain",
+            "before any cut."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_MN_VAR_MINER",
+        "at": [
+          9,
+          8
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "The pink slab has",
+            "bits of feldspar."
+          ],
+          [
+            "I polish it for",
+            "the river walks."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          3,
+          3
+        ],
+        "pages": [
+          [
+            "ROUGH GRANITE.",
+            "Rose, gray, black."
+          ]
+        ]
+      },
+      {
+        "at": [
+          11,
+          3
+        ],
+        "pages": [
+          [
+            "WATER-COOLED SAW.",
+            "Keeps the dust"
+          ],
+          [
+            "low."
+          ]
+        ]
+      },
+      {
+        "at": [
+          4,
+          7
+        ],
+        "pages": [
+          [
+            "HAND VISE.",
+            "Holds a cut"
+          ],
+          [
+            "sample."
+          ]
+        ]
+      },
+      {
+        "at": [
+          13,
+          7
+        ],
+        "pages": [
+          [
+            "POLISHED STONE.",
+            "Feel the surface."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  },
+  {
+    "name": "MnMinneapolisFlowExchange",
+    "constant": "MN_MINNEAPOLIS_FLOW_EXCHANGE",
+    "town": "MnMinneapolisPulseLab",
+    "door": [
+      0,
+      5
+    ],
+    "frontage": 6,
+    "depth": 4,
+    "offset": 3,
+    "palette": "medFab",
+    "floor": [
+      "medFabFloor0",
+      "medFabFloor1"
+    ],
+    "rows": [
+      "medFabB medFabB medRearGlassA medRearGlassB medRearGlassC medRearGlassD medFabB medFabB medRearGlassA medRearGlassB medRearGlassC medRearGlassD medFabB medFabB medFabB medFabB medFabB medFabB",
+      "medFabB medFabB medRearGlassE medRearGlassF medRearGlassG medRearGlassH medFabB medFabB medRearGlassE medRearGlassF medRearGlassG medRearGlassH medFabB medFabB medFabB medFabB medFabB medFabB",
+      "medFabL . SouthFlowLoop_0_0 SouthFlowLoop_1_0 SouthFlowLoop_2_0 SouthFlowLoop_3_0 SouthFlowLoop_4_0 SouthFlowLoop_5_0 . . SouthFlowCal_0_0 SouthFlowCal_1_0 SouthFlowCal_2_0 SouthFlowCal_3_0 SouthFlowCal_4_0 SouthFlowCal_5_0 . medFabR",
+      "medFabL . SouthFlowLoop_0_1 SouthFlowLoop_1_1 SouthFlowLoop_2_1 SouthFlowLoop_3_1 SouthFlowLoop_4_1 SouthFlowLoop_5_1 . . SouthFlowCal_0_1 SouthFlowCal_1_1 SouthFlowCal_2_1 SouthFlowCal_3_1 SouthFlowCal_4_1 SouthFlowCal_5_1 . medFabR",
+      "medFabL . . . . . .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 . . . . . medFabR",
+      "medFabL . . . . . .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 . . . . . medFabR",
+      "medFabL . SouthPressureBench_0_0 SouthPressureBench_1_0 SouthPressureBench_2_0 SouthPressureBench_3_0 .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 SouthCalibrationBay_0_0 SouthCalibrationBay_1_0 SouthCalibrationBay_2_0 SouthCalibrationBay_3_0 . medFabR",
+      "medFabL . SouthPressureBench_0_1 SouthPressureBench_1_1 SouthPressureBench_2_1 SouthPressureBench_3_1 .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 SouthCalibrationBay_0_1 SouthCalibrationBay_1_1 SouthCalibrationBay_2_1 SouthCalibrationBay_3_1 . medFabR",
+      "medFabL . . . . . .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 . . . . . medFabR",
+      "medFabL . . . . . .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 . . . . . medFabR",
+      "medFabL . . . medCoilsA medCoilsB .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 .SouthFlowWalk00 .SouthFlowWalk10 . . medPackA medPackB . medFabR",
+      "medFabL . . . medCoilsC medCoilsD .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 .SouthFlowWalk01 .SouthFlowWalk11 . . medPackE medPackF . medFabR",
+      "medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF . . medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF",
+      "medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF .lakeEntryA .lakeEntryB medFabF medFabF medFabF medFabF medFabF medFabF medFabF medFabF"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_SCIENTIST",
+        "at": [
+          9,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "We test the flow",
+            "in model tubing."
+          ],
+          [
+            "Pulse Lab checks",
+            "rhythm; we do"
+          ],
+          [
+            "flow."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_LASS",
+        "at": [
+          10,
+          9
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "Device Works makes",
+            "the cases for us."
+          ],
+          [
+            "I inspect each",
+            "seal"
+          ],
+          [
+            "before it ships."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          3,
+          3
+        ],
+        "pages": [
+          [
+            "TRANSPARENT LOOP.",
+            "Track a test"
+          ],
+          [
+            "pulse."
+          ]
+        ]
+      },
+      {
+        "at": [
+          11,
+          3
+        ],
+        "pages": [
+          [
+            "CALIBRATION BENCH.",
+            "A known test load."
+          ]
+        ]
+      },
+      {
+        "at": [
+          3,
+          7
+        ],
+        "pages": [
+          [
+            "PRESSURE MANIFOLD.",
+            "Never skip the"
+          ],
+          [
+            "test."
+          ]
+        ]
+      },
+      {
+        "at": [
+          13,
+          7
+        ],
+        "pages": [
+          [
+            "FLOW COMPARISON.",
+            "The two lines"
+          ],
+          [
+            "match."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  },
+  {
+    "name": "MnStPaulRiverArchive",
+    "constant": "MN_ST_PAUL_RIVER_ARCHIVE",
+    "town": "MnStPaul",
+    "door": [
+      71,
+      39
+    ],
+    "frontage": 6,
+    "depth": 4,
+    "offset": 3,
+    "palette": "northGallery",
+    "floor": [
+      "districtGalleryFloor0",
+      "districtGalleryFloor1"
+    ],
+    "rows": [
+      "districtGalleryB districtGalleryB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtGalleryB districtGalleryB lakeDrapeWest lakePaneA lakePaneB lakeDrapeEast districtGalleryB districtGalleryB districtGalleryB districtGalleryB",
+      "districtGalleryB districtGalleryB lakeSill lakeSill lakeSill lakeSill districtGalleryB districtGalleryB lakeSill lakeSill lakeSill lakeSill districtGalleryB districtGalleryB districtGalleryB districtGalleryB",
+      "districtGalleryL . SouthRiverFiles_0_0 SouthRiverFiles_1_0 SouthRiverFiles_2_0 SouthRiverFiles_3_0 . . . . SouthBridgeFiles_0_0 SouthBridgeFiles_1_0 SouthBridgeFiles_2_0 SouthBridgeFiles_3_0 . districtGalleryR",
+      "districtGalleryL . SouthRiverFiles_0_1 SouthRiverFiles_1_1 SouthRiverFiles_2_1 SouthRiverFiles_3_1 . . . . SouthBridgeFiles_0_1 SouthBridgeFiles_1_1 SouthBridgeFiles_2_1 SouthBridgeFiles_3_1 . districtGalleryR",
+      "districtGalleryL . . .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 . . districtGalleryR",
+      "districtGalleryL . . .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 . . districtGalleryR",
+      "districtGalleryL . . . SouthFloodMap_0_0 SouthFloodMap_1_0 SouthFloodMap_2_0 SouthFloodMap_3_0 SouthFloodMap_4_0 SouthFloodMap_5_0 . . . . . districtGalleryR",
+      "districtGalleryL . . . SouthFloodMap_0_1 SouthFloodMap_1_1 SouthFloodMap_2_1 SouthFloodMap_3_1 SouthFloodMap_4_1 SouthFloodMap_5_1 . . . . . districtGalleryR",
+      "districtGalleryL . . .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 .SouthRiverWalk10 .SouthRiverWalk00 . . districtGalleryR",
+      "districtGalleryL . . .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 .SouthRiverWalk11 .SouthRiverWalk01 . . districtGalleryR",
+      "districtGalleryL . SouthBridgeModel_0_0 SouthBridgeModel_1_0 SouthBridgeModel_2_0 SouthBridgeModel_3_0 . . . . SouthPortLedger_0_0 SouthPortLedger_1_0 SouthPortLedger_2_0 SouthPortLedger_3_0 . districtGalleryR",
+      "districtGalleryL . SouthBridgeModel_0_1 SouthBridgeModel_1_1 SouthBridgeModel_2_1 SouthBridgeModel_3_1 . . . . SouthPortLedger_0_1 SouthPortLedger_1_1 SouthPortLedger_2_1 SouthPortLedger_3_1 . districtGalleryR",
+      "districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF . . districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF",
+      "districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF .lakeEntryA .lakeEntryB districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF districtGalleryF"
+    ],
+    "residents": [
+      {
+        "sprite": "SPRITE_GENTLEMAN",
+        "at": [
+          8,
+          4
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "Each high-water",
+            "line has a date."
+          ],
+          [
+            "The river redraws",
+            "the city in"
+          ],
+          [
+            "spring."
+          ]
+        ]
+      },
+      {
+        "sprite": "SPRITE_TEACHER",
+        "at": [
+          11,
+          8
+        ],
+        "facing": "DOWN",
+        "pages": [
+          [
+            "The bridge model",
+            "shows the spans."
+          ],
+          [
+            "Look for the old",
+            "stone pier below."
+          ]
+        ]
+      }
+    ],
+    "signs": [
+      {
+        "at": [
+          3,
+          3
+        ],
+        "pages": [
+          [
+            "FLOOD RECORDS.",
+            "Spring, year by"
+          ],
+          [
+            "year."
+          ]
+        ]
+      },
+      {
+        "at": [
+          11,
+          3
+        ],
+        "pages": [
+          [
+            "BRIDGE DRAWINGS.",
+            "A century of"
+          ],
+          [
+            "plans."
+          ]
+        ]
+      },
+      {
+        "at": [
+          5,
+          7
+        ],
+        "pages": [
+          [
+            "RIVER MAP TABLE.",
+            "Two banks, one"
+          ],
+          [
+            "river."
+          ]
+        ]
+      },
+      {
+        "at": [
+          3,
+          10
+        ],
+        "pages": [
+          [
+            "SCALE BRIDGE.",
+            "A truss bears a"
+          ],
+          [
+            "load."
+          ]
+        ]
+      },
+      {
+        "at": [
+          11,
+          10
+        ],
+        "pages": [
+          [
+            "PORT LEDGERS.",
+            "Boats once"
+          ],
+          [
+            "unloaded."
+          ]
+        ]
+      }
+    ],
+    "quest": null,
+    "shop": null
+  }
+]

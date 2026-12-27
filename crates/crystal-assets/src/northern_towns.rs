@@ -11,6 +11,9 @@ use crate::timber_interiors::northern_towns::{DistrictRoom, MED_ROOMS, ROOMS};
 use crate::trainer_rematches::command as op;
 use crate::{GameDataSet, MapModule};
 
+#[path = "world_city_south.rs"]
+mod world_city_south;
+
 const RAPIDS: &str = "MnGrandRapids";
 const FALLS: &str = "MnInternationalFalls";
 

@@ -14,6 +14,7 @@ mod duluth;
 pub(super) mod legends;
 mod residences;
 mod spoon;
+mod south_plazas;
 mod st_cloud;
 mod stairs;
 
@@ -96,6 +97,7 @@ pub(super) fn paint(
         } else if source.map.map_name == "MnDuluth" {
             duluth::paint(source, col, row, data, tiles, ground_snow);
         }
+        south_plazas::paint(source, col, row, data, tiles, ground_snow);
         residences::paint(source, col, row, data, tiles);
         stairs::paint(source, col, row, data, tiles);
         // The classic furniture plans already include complete rugs and

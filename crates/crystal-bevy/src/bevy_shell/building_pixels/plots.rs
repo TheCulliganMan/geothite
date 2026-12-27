@@ -224,6 +224,7 @@ fn purpose(target: &str) -> Kind {
 // Joined row houses, stepped hillside blocks and back-to-back roofs touch.
 fn elevation(map: &str, door: (i32, i32)) -> (i32, i32, i32) {
     match (map, door) {
+        ("MnRochester", (35, 5)) | ("MnMankato", (39, 5)) | ("MnStCloud", (33, 5)) | ("MnStPaul", (71, 39)) => (3, 6, 4),
         ("MnR13C00R02", (27, 17)) => (5, 12, 8),
         ("MnBemidji", (10, 9))
         | ("MnBrainerd", (12, 35))
