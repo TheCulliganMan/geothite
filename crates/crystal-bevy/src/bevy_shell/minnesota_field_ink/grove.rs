@@ -49,8 +49,13 @@ const WHITE_PINE: Tree = [
 pub(super) fn northwoods(source: &super::ResolvedRenderSource<'_>) -> Option<landscape::Light> {
     if !matches!(
         source.map.map_name.as_str(),
-        "MnLeechLake" | "MnLakeItasca" | "MnMilleLacs" | "MnBrainerd" | "MnGrandMarais"
-            | "MnDetroitLakes" | "MnR14C00R00"
+        "MnLeechLake"
+            | "MnLakeItasca"
+            | "MnMilleLacs"
+            | "MnBrainerd"
+            | "MnGrandMarais"
+            | "MnDetroitLakes"
+            | "MnR14C00R00"
     ) {
         return None;
     }
@@ -70,7 +75,12 @@ pub(super) fn mixed_stand(
     let (col, row) = (x.div_euclid(4), y.div_euclid(4));
     let (u, v) = (x.rem_euclid(4) * 8, y.rem_euclid(4) * 8);
     tile.palette = light.illuminate(if snow {
-        [[246, 252, 255], [203, 230, 243], [70, 132, 138], [33, 67, 87]]
+        [
+            [246, 252, 255],
+            [203, 230, 243],
+            [70, 132, 138],
+            [33, 67, 87],
+        ]
     } else {
         [[255, 243, 204], [159, 210, 94], [53, 138, 87], [23, 74, 66]]
     });
@@ -88,12 +98,26 @@ pub(super) fn mixed_stand(
         };
         let size = 15 + (pick % 3) as i32;
         let dx = ((pick / 4) % (18 - size) as usize) as i32;
-        stamp(tile, [left + dx - u, top + 17 - size - v], tree, size, pick, inks);
+        stamp(
+            tile,
+            [left + dx - u, top + 17 - size - v],
+            tree,
+            size,
+            pick,
+            inks,
+        );
     }
     // Ferns along the roots, with occasional light-catching fiddleheads.
     if seed % 4 != 0 {
         let side = if seed & 8 == 0 { 2 } else { 12 };
-        for (dx, dy, ink) in [(0, 1, 3), (1, 2, 1), (2, 3, 3), (2, 1, 1), (3, 2, 1), (4, 1, 0)] {
+        for (dx, dy, ink) in [
+            (0, 1, 3),
+            (1, 2, 1),
+            (2, 3, 3),
+            (2, 1, 1),
+            (3, 2, 1),
+            (4, 1, 0),
+        ] {
             let (a, b) = (side + dx - u, 27 + dy - v);
             if (0..8).contains(&a) && (0..8).contains(&b) {
                 tile.indices[(b * 8 + a) as usize] = ink;
@@ -272,7 +296,7 @@ pub(super) fn draw(
             }
         }
     }
-    if interior {
+    if interior && landscape::variation(cx, cy) % 5 == 0 {
         let seed = landscape::variation(cx, cy);
         let size = 13 + (seed % 4) as i32;
         stamp(
@@ -327,6 +351,135 @@ pub(super) fn draw(
     }
 }
 
+/// Neutral ground pigment used only on the exposed edges of a southern
+/// stand. The caller binds it to the actual local meadow clock colour.
+pub(super) const SOUTH_FOREST_GROUND: [u8; 3] = [176, 220, 126];
+
+/// Mixed forest drawn in whole movement-square crowns rather than repeating
+/// a strip of the same two halves. Regional stands cluster species naturally:
+/// driftless/river oak and birch, bluff cedar, northern pine/tamarack.
+pub(super) fn southern_stand(
+    tile: &mut BattleTransitionTile,
+    snow: bool,
+    x: i32,
+    y: i32,
+    style: u8,
+    tree_at: impl Fn(i32, i32) -> bool,
+) {
+    let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
+    let (u, v) = (x.rem_euclid(2) * 8, y.rem_euclid(2) * 8);
+    let (cx, cy) = (gx + x.rem_euclid(2), gy + y.rem_euclid(2));
+    let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
+        .into_iter()
+        .all(|(a, b)| tree_at(cx + a, cy + b));
+    tile.palette = if snow {
+        [
+            [236, 247, 254],
+            [181, 219, 234],
+            [80, 140, 148],
+            [40, 78, 96],
+        ]
+    } else {
+        [
+            SOUTH_FOREST_GROUND,
+            [143, 195, 103],
+            [61, 137, 84],
+            [27, 76, 62],
+        ]
+    };
+    tile.indices.fill(if interior { 2 } else { 0 });
+    // Ground visible beneath a crown's outer edge carries a soft root shadow,
+    // not a rectangular wall of its own. Interior understory stays dense.
+    if !interior && !tree_at(gx, gy + 1) {
+        for (i, p) in tile.indices.iter_mut().enumerate() {
+            let a = u + (i % 8) as i32;
+            let b = v + (i / 8) as i32;
+            if b >= 13 && (2 * a - 15).abs() <= 10 - (b - 14).abs() * 2 {
+                *p = if snow { 1 } else { 2 };
+            }
+        }
+    }
+    // A second rank of saplings fills true four-way intersections.
+    if interior && landscape::variation(cx, cy) % 5 == 0 {
+        let seed = landscape::variation(cx, cy);
+        let small = if style == 0 && !snow { &OAK } else { &SPRUCE };
+        stamp(
+            tile,
+            [(cx - gx) * 16 - u - 8, (cy - gy) * 16 - v - 8],
+            small,
+            13 + (seed % 4) as i32,
+            seed,
+            [1, 1, 2, 3],
+        );
+    }
+    for row in gy..=gy + 1 {
+        for col in gx..=gx + 1 {
+            if !tree_at(col, row) {
+                continue;
+            }
+            let local = landscape::variation(col, row);
+            let stand = landscape::variation(col.div_euclid(5), row.div_euclid(6));
+            let north = tree_at(col, row - 1);
+            let west = tree_at(col - 1, row);
+            let east = tree_at(col + 1, row);
+            let south = tree_at(col, row + 1);
+            let corner = tree_at(col - 1, row - 1);
+            let shift = if west && (!north || corner) {
+                (local % 5) as i32 + if row % 2 != 0 && east { 3 } else { 0 }
+            } else {
+                0
+            };
+            let rise = if north { (local / 5 % 7) as i32 } else { 0 };
+            let size = 16 + shift.min(rise);
+            let dx = if east { shift } else { size - 16 };
+            let dy = if south { rise } else { size - 16 };
+            let origin = [(col - gx) * 16 - u - dx, (row - gy) * 16 - v - dy];
+            // Species is chosen by the stand as well as each anchor, so
+            // pockets of rounded broadleaf or spruce emerge naturally.
+            let broad = match style {
+                0 => stand % 8 < 3,
+                1 => stand % 5 == 1,
+                _ => stand % 7 == 1,
+            };
+            let deciduous = broad && local % 5 != 0;
+            let tree = if snow {
+                if deciduous && local % 3 == 0 {
+                    &BIRCH
+                } else if local % 3 == 0 {
+                    &WHITE_PINE
+                } else if local % 3 == 1 {
+                    &SPRUCE
+                } else {
+                    &FIR
+                }
+            } else if deciduous {
+                if local % 4 == 0 {
+                    &BIRCH
+                } else if local % 2 == 0 {
+                    &OAK
+                } else {
+                    &MAPLE
+                }
+            } else if local % 3 == 0 {
+                &WHITE_PINE
+            } else if local % 3 == 1 {
+                &SPRUCE
+            } else {
+                &FIR
+            };
+            let inks = if snow {
+                [0, 1, 2, 3]
+            } else if deciduous {
+                [1, 1, 2, 3]
+            } else {
+                // Keep the brightest needles on the exposed crown, not the
+                // bare floor. A darker evergreen stand contrasts with oaks.
+                [1, if stand % 3 == 0 { 2 } else { 1 }, 2, 3]
+            };
+            stamp(tile, origin, tree, size, local, inks);
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::{BattleTransitionTile, cluster, draw};
