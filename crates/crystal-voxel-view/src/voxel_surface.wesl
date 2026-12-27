@@ -2055,7 +2055,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         if rooted_crown || native_blade {
             let pigment=surface.material.base_color.rgb;
             let weights=crown_material_weights(pigment,surface.world_normal);
-            let leaf=select(weights.x,0.88,native_blade);
+            let leaf=select(weights.x,mix(0.30,0.88,weights.x),native_blade);
             let snow=select(weights.y,0.0,native_blade);
             let woody=clamp(1.0-leaf-snow,0.0,1.0);
             let normal=surface.world_normal;
