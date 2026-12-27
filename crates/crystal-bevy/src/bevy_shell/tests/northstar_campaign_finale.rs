@@ -51,6 +51,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     assert!(s.battle.is_none() && s.ui.text.is_none() && s.ui.menu.is_none());
     assert!(
         s.overworld.map_name.starts_with("MnR11C")
+            || s.overworld.map_name.starts_with("MnR12C")
             || matches!(
                 s.overworld.map_name.as_str(),
                 "MnDuluthHarborWorkshop"
@@ -58,6 +59,8 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                     | "MnDuluthGym"
                     | "MnDuluthPokecenter1F"
                     | "MnGrandMarais"
+                    | "MnMaraisCedarApproach"
+                    | "MnGrandMaraisShoreGate"
                     | "MnBoundaryIntake"
                     | "MnBoundaryLanding"
                     | CAMP
@@ -573,6 +576,59 @@ fn recruit_fly_on_lake(c: &mut VisibleShellController, r: &CrystalRuntime, root:
     continue_in_place(c, root, r, "campaign-fly-partner");
 }
 
+fn has_fly_hm(c: &VisibleShellController, r: &CrystalRuntime) -> bool {
+    c.shell
+        .shell
+        .session()
+        .state()
+        .bag
+        .quantity(&r.data().items["HM_FLY"])
+        > 0
+}
+/// Reverse the actual cleared coast if the optional travel HM has not been acquired.
+fn return_duluth_on_foot(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
+    let current = |c: &mut VisibleShellController| {
+        c.snapshot().expect("actual return map").overworld.map_name
+    };
+    if current(c) == CAMP {
+        super::super::northstar_ice_lair::walk(c, r, (63, 24));
+        travel(c, GameButton::Right, "MnR12C00R00", (0, 28));
+    }
+    if current(c).starts_with("MnR12C") {
+        road(c, r, 12, (63, 54));
+        travel(c, GameButton::Right, "MnMaraisCedarApproach", (0, 14));
+        finish(c);
+    }
+    if current(c) == "MnMaraisCedarApproach" {
+        walk_cedar(c, r, (18, 14));
+        travel(c, GameButton::Right, "MnGrandMaraisShoreGate", (1, 4));
+    }
+    if current(c) == "MnGrandMaraisShoreGate" {
+        walk_to(c, r, (8, 4));
+        travel(c, GameButton::Right, "MnMaraisCedarApproach", (25, 14));
+        walk_cedar(c, r, (26, 23));
+        super::super::winona::enter_room(c, GameButton::Down, "MnGrandMarais");
+        finish(c);
+    }
+    if current(c) == "MnGrandMarais" {
+        continue_in_place(c, root, r, "campaign-restored-marais-return");
+        super::super::northstar_ice_lair::walk(c, r, (0, 8));
+        travel(c, GameButton::Left, "MnR11C01R00", (7, 8));
+    }
+    if current(c).starts_with("MnR11C") {
+        if super::super::authored_route_fixture::position(c).1 < 24 {
+            road(c, r, 11, (23, 24));
+        }
+        road(c, r, 11, (46, 191));
+        super::super::winona::enter_room(c, GameButton::Down, "MnDuluth");
+        finish(c);
+    }
+    assert_eq!(current(c), "MnDuluth");
+    assert!(event(c, "EVENT_MN_N2_HARBOR_RESTORED_SEEN"));
+    care(c, r, "MnDuluth", (69, 32));
+    continue_in_place(c, root, r, "campaign-harbor-gym-ready");
+}
+
 pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     let (root, r, mut c) = arrival();
     let cinematic = r.data().maps["MnDuluthOreHold"]
@@ -631,17 +687,19 @@ pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 .map_name
                 == ROOM
             {
-                supplies_for_fly(&mut c, &r);
+                if has_fly_hm(&c, &r) {
+                    supplies_for_fly(&mut c, &r);
+                }
                 walk_to(&mut c, &r, (9, 10));
                 travel(&mut c, GameButton::Down, CAMP, (43, 20));
                 finish(&mut c);
             }
-            if c.snapshot()
+            let here = c
+                .snapshot()
                 .expect("actual gym approach")
                 .overworld
-                .map_name
-                == CAMP
-            {
+                .map_name;
+            if here == CAMP && has_fly_hm(&c, &r) {
                 continue_in_place(&mut c, &root, &r, "campaign-fly-capture-ready");
                 recruit_fly_on_lake(&mut c, &r, &root);
                 super::northstar_earned_return::fly_to(
@@ -654,6 +712,8 @@ pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 assert!(event(&c, "EVENT_MN_N2_HARBOR_RESTORED_SEEN"));
                 care(&mut c, &r, "MnDuluth", (69, 32));
                 continue_in_place(&mut c, &root, &r, "campaign-harbor-gym-ready");
+            } else if here != "MnDuluth" && here != "MnDuluthGym" {
+                return_duluth_on_foot(&mut c, &r, &root);
             }
             super::northstar_campaign_iron::gym(&mut c, &r, &root);
         }
@@ -662,13 +722,15 @@ pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         eprintln!(
             "EARNED EIGHT BADGES: actual restored waterworks, North Bell, Depot and Harbor victory"
         );
-        super::northstar_earned_return::fly_to(
-            &mut c,
-            &r,
-            "ENGINE_FLYPOINT_MN_GRAND_MARAIS",
-            "MnGrandMarais",
-        );
-        finish(&mut c);
+        if has_fly_hm(&c, &r) {
+            super::northstar_earned_return::fly_to(
+                &mut c,
+                &r,
+                "ENGINE_FLYPOINT_MN_GRAND_MARAIS",
+                "MnGrandMarais",
+            );
+            finish(&mut c);
+        }
         coast(&mut c, &r, &root);
         // The restoration and badge are earned; the original south exit and
         // Route 13 still control admission to Ely.
