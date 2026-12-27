@@ -1228,3 +1228,22 @@ fn snapper_native_original_shell_and_independent_bite_remain_attached_in_motion(
         }
     }
 }
+
+#[test]
+fn curd_native_rigs_keep_batter_fist_owners_and_existing_drum_motion() {
+    for name in ["curdlet", "squeakurd"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("fried batter fist")).count(), if name == "curdlet" { 0 } else { 2 });
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing curd family motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
+

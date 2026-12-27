@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "asset_family": "curd-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "curd-family.blend",
+    "sha256": "bac6d19f4f2ae3f0cd29fb169635906b9e2bb103969c82556f1a14001096c7bf"
+  },
+  "evaluated_native_mesh": {
+    "filename": "curd-family.json",
+    "sha256": "ed58ccbc5ca93d8cf260194cefd2dfb2c9e752a0ae958b69535bade5b8ebb8dd"
+  },
+  "builder": "tools/build-northstar-curds.py",
+  "cpu_preview": "tools/render-northstar-curds.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "curdlet",
+      "id": "MN_079",
+      "dex_number": 125,
+      "height_inches": 6,
+      "normal_rgb555": [
+        32767,
+        14207,
+        4565,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/curdlet/front.2bpp": "4b5b629d8eb28fc796068d0650f73c595eba42cb8f04ce39b6c6756893e5c1b0",
+        "gfx/pokemon/curdlet/back.2bpp": "888657ca325d4213660725a3973438d38411c1df3c591e63c4fb1246946cc074",
+        "gfx/pokemon/curdlet/normal.gbcpal": "0f6ccfa50db2c2860182f594cadc39670f58ee3f0041112d87f936048e4370f5"
+      },
+      "parts": 11,
+      "vertices": 10646,
+      "triangles": 21248,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "squeakurd",
+      "id": "MN_080",
+      "dex_number": 126,
+      "height_inches": 27,
+      "normal_rgb555": [
+        32767,
+        6847,
+        2321,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/squeakurd/front.2bpp": "85a6b8aa09db03d85fcb9c2d263bd5ada8c49827daa3ded65bb1066619432821",
+        "gfx/pokemon/squeakurd/back.2bpp": "67b31659e8374ae11432cc4f282c89625219a927e3b26b80232c76acaa83fc4b",
+        "gfx/pokemon/squeakurd/normal.gbcpal": "8b0b81161ccb9bf7fd1372232dc2e7ad57f2498789fc3a9e0540c6f54842bad3"
+      },
+      "parts": 13,
+      "vertices": 14354,
+      "triangles": 28656,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}

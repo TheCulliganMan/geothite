@@ -264,68 +264,17 @@ fn hotdish(m: &mut Model, name: &str) {
 
 fn curd(m: &mut Model, name: &str) {
     let fighter = name == "squeakurd";
-    stance(m, if fighter { 27 } else { 15 });
-    let cheese = m.pigment(LIGHT);
-    let crust = m.pigment(DARK);
-    m.surface(BODY, "curd", [36, 24], |row, a| {
-        let t = row as f32 / 24.;
-        let (f, x) = a.sin_cos();
-        let lump = (3. * a + 6. * t).cos();
-        let w = (PI * t).sin().max(0.).powf(0.5) * (23. + 4. * lump);
-        (
-            Vec3::new(x * w + 5. * (6. * t).sin(), 12. + 52. * t, f * w),
-            cheese.lerp(crust, 0.27 * (1. - t)),
-        )
-    });
-    m.tilt(HEAD, LIGHT, [0, 60, 4], [27, 19, 23], [0, 0, -12]);
-    for s in [-1, 1] {
-        // The asymmetrical cheese pulls hook back toward the brow.
-        m.surface(CREST, "cheese-pull", [32, 22], |row, a| {
-            let t = row as f32 / 22.;
-            let (f, u) = a.sin_cos();
-            let fold = (3. * a + 4. * t).cos();
-            let span = (PI * t).sin().max(0.).powf(0.54);
-            let r = span * (13. + 1.8 * fold);
-            let point = Vec3::new(
-                s as f32 * (7. + 20. * t + 6. * span) + r * u,
-                55. + (36. - 4. * s as f32) * t,
-                -3. + 13. * t * t + r * f,
-            );
-            let toast = (1. - 5. * (u - s as f32 * 0.62).abs()).max(0.);
-            (
-                point,
-                cheese.lerp(crust, span * (0.52 * toast + 0.09 * (1. + fold))),
-            )
-        });
-        m.leaf(HEAD, WHITE, [s * 4, 68, 24], [s * 20, 73, 15], 3, 3);
-    }
-    face(m, 60, 25, if fighter { [8., -1.] } else { [6., 2.7] });
-    m.leaf(BODY, LIGHT, [3, 25, 0], [38, 40, -21], 9, 8);
-    for (s, arm, tip, _) in SIDES {
-        if fighter {
+    // Authored pressed dairy curds have actual uneven folds and pores;
+    // the adult batter fists grow thumb, knuckle and crust relief. Native
+    // jaw/eyes and the original stance, arm, tip and crest owners remain.
+    if fighter {
+        for (s, _, tip, _) in SIDES {
             m.hinge(tip, [s * 33, 38, 9]);
-            m.taper(arm, DARK, [14 * s, 41, 0], [37 * s, 38, 10], 8, 10);
-            m.surface(tip, "batter", [32, 22], |row, a| {
-                let t = row as f32 / 22.;
-                let (f, x) = a.sin_cos();
-                let ridge = (4. * a + 2. * t).sin();
-                let fold = (1. - 10. * (t - 0.33 + 0.12 * f).abs()).max(0.);
-                let w = (PI * t).sin().max(0.).powf(0.47) * (18. + 2.6 * ridge - 2.1 * fold);
-                (
-                    Vec3::new(
-                        s as f32 * 42. + x * w,
-                        23. + 4. * s as f32 + 38. * t,
-                        17. + f * w,
-                    ),
-                    crust.lerp(cheese, (t + 0.18 * ridge - 0.45 * fold).clamp(0., 1.)),
-                )
-            });
-        } else {
-            m.tilt(arm, LIGHT, [21 * s, 39, 3], [11, 17, 12], [0, 0, -35 * s]);
         }
     }
+    super::starter_sculpts::append(m, name);
+    face(m, 60, 25, if fighter { [8., -1.] } else { [6., 2.7] });
 }
-
 fn muffin(m: &mut Model, name: &str) {
     let baked = name == "muffiend";
     stance(m, 19);
