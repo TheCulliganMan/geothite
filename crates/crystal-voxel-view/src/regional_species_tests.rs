@@ -1712,3 +1712,36 @@ fn native_lutebrisk_keeps_three_dorsal_fins_and_forked_tail_in_swimming_poses() 
         rig.sample_swimming(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
     }
 }
+
+/// Exhaustive source-registered native geometry scan. A failing species must
+/// not stop discovery of the other independently authored models.
+#[test]
+fn northstar_225_native_geometry_and_motion_budget_receipt() {
+    use std::panic::{AssertUnwindSafe, catch_unwind};
+    let mut failed = Vec::new();
+    let mut checked = 0;
+    for &(_, name) in ROSTER {
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            let rig = fixture(name);
+            assert_eq!(rig.species.name(), name);
+            check_skin(&rig);
+            let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+            for clip in Clip::ALL {
+                for phase in [0., 0.5, 1.] {
+                    rig.sample_into(clip, rig.clip(clip).duration * phase,
+                        Playback::Clamp, &mut pose).expect("native authored clip");
+                    check_attachments(&rig, &pose, (phase * 4.) as usize);
+                }
+            }
+        }));
+        checked += 1;
+        if let Err(error) = outcome {
+            let reason = error.downcast_ref::<String>().cloned()
+                .or_else(|| error.downcast_ref::<&str>().map(|v| (*v).to_owned()))
+                .unwrap_or_else(|| "non-text native validation failure".to_owned());
+            failed.push(format!("{name}: {reason}"));
+        }
+    }
+    assert_eq!(checked, 225, "exact active Northstar roster");
+    assert!(failed.is_empty(), "native failures ({}):\n{}", failed.len(), failed.join("\n"));
+}
