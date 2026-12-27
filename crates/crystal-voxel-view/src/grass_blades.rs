@@ -63,6 +63,20 @@ impl PatchKind {
                 Self::ParkLong => 4.75,
             }
     }
+
+    /// Overworld actors are a different scale from the retained battle set.
+    /// Keep the encounter grass recognizably tall without swallowing an
+    /// entire walkable character. Native battle scenery retains its height.
+    pub(crate) fn overworld_height(self, tile_height: f32, map: &str) -> f32 {
+        if !crate::minnesota::outdoors(map) {
+            return self.height(tile_height);
+        }
+        tile_height * match self {
+            Self::Meadow => 1.72,
+            Self::ParkShort => 1.45,
+            Self::ParkLong => 2.10,
+        }
+    }
 }
 
 pub(crate) fn append_styled_patch(
@@ -307,6 +321,18 @@ pub(crate) fn append_styled_patch(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn northstar_overworld_grass_preserves_readable_actor_scale() {
+        for tile in [8., 32., 64.] {
+            let meadow = PatchKind::Meadow.overworld_height(tile, "MnR01C00R00");
+            let short = PatchKind::ParkShort.overworld_height(tile, "MnR04C00R00");
+            let long = PatchKind::ParkLong.overworld_height(tile, "MnR04C00R00");
+            assert!(short < meadow && meadow < long && long < 2.2 * tile);
+            assert_eq!(PatchKind::Meadow.overworld_height(tile, "Route29"), PatchKind::Meadow.height(tile));
+            assert_eq!(PatchKind::Meadow.height(tile), 3. * tile);
+        }
+    }
+
     #[test]
     fn tall_grass_reaches_trainer_chest_height_in_retained_battles() {
         // Retained scenery uses 16 source pixels per battle world unit. Even
