@@ -1,5 +1,6 @@
 //! Earned opening/travel/delivery plus a separately identified gym combat fixture.
-use std::collections::BTreeMap;
+use crystal_core::world::map::{Direction, TilePosition};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use crystal_core::input::GameButton;
 use crystal_core::models::Dv;
@@ -10,7 +11,7 @@ use super::super::{
     complete_visible_smoke_player_name_if_needed, initialize_bevy_runtime_shell,
     mark_runtime_snapshot_dirty,
 };
-use super::authored_route_fixture::{RouteGrid, RouteSpec, indoor_walk};
+use super::authored_route_fixture::indoor_walk;
 use super::northstar_earned_gyms;
 use super::winona::{at, continued, finish, load, opening, press, travel};
 
@@ -139,6 +140,115 @@ pub(super) fn trail_with(
     );
 }
 
+/// A dry planning probe uses the same movement/collision kernel as normal
+/// controller inputs, on a disposable copy of movement state only. This
+/// exposes directional cliff walls and retained moving-actor footprints that a
+/// static undirected FLOOR grid cannot represent. No game state, battle RNG,
+/// events, objects, or player position are modified by this path search.
+fn r01_next_input(
+    c: &VisibleShellController,
+    target: TilePosition,
+    failed: &HashSet<(TilePosition, Direction)>,
+) -> Option<(Direction, GameButton)> {
+    use crystal_core::world::collision::{can_jump_ledge, is_warp_permission, sample_collision};
+    use crystal_core::world::movement::{
+        LedgeJumpOutcome, StepOptions, StepOutcome, attempt_ledge_jump_with_occupied_tiles,
+        attempt_step_with_occupied_tiles,
+    };
+    let world = c.shell.shell.session().overworld();
+    let start = world.player.tile;
+    let occupied = world
+        .occupied_tiles_checked()
+        .expect("actual loaded object occupancy");
+    let options = StepOptions {
+        force_step_after_turn: true,
+        ..StepOptions::default()
+    };
+    let warp_tiles: HashSet<_> = world
+        .map_events
+        .warps
+        .iter()
+        .filter_map(|warp| {
+            let tile = TilePosition::new(i16::try_from(warp.x).ok()?, i16::try_from(warp.y).ok()?);
+            sample_collision(&world.map, &world.tileset, tile)
+                .filter(|s| is_warp_permission(s.permission))
+                .map(|_| tile)
+        })
+        .collect();
+    let mut seen = HashSet::from([start]);
+    let mut queue = VecDeque::from([start]);
+    let mut predecessor = HashMap::<TilePosition, (TilePosition, Direction, GameButton)>::new();
+    while let Some(tile) = queue.pop_front() {
+        if tile == target {
+            let mut end = target;
+            while let Some((prior, direction, button)) = predecessor.get(&end).copied() {
+                if prior == start {
+                    return Some((direction, button));
+                }
+                end = prior;
+            }
+            return None;
+        }
+        for (direction, button) in [
+            (Direction::Left, GameButton::Left),
+            (Direction::Right, GameButton::Right),
+            (Direction::Up, GameButton::Up),
+            (Direction::Down, GameButton::Down),
+        ] {
+            if failed.contains(&(tile, direction)) {
+                continue;
+            }
+            let mut probe = world.player.clone();
+            probe.tile = tile;
+            let landing = if can_jump_ledge(
+                &world.map,
+                &world.tileset,
+                tile,
+                direction,
+                options.stride_tiles,
+            ) {
+                match attempt_ledge_jump_with_occupied_tiles(
+                    &mut probe,
+                    direction,
+                    &world.map,
+                    &world.tileset,
+                    options,
+                    &occupied,
+                ) {
+                    LedgeJumpOutcome::Jumped { to, .. } => to,
+                    _ => continue,
+                }
+            } else {
+                match attempt_step_with_occupied_tiles(
+                    &mut probe,
+                    direction,
+                    &world.map,
+                    &world.tileset,
+                    options,
+                    &occupied,
+                ) {
+                    StepOutcome::Moved { to, .. } => to,
+                    _ => continue,
+                }
+            };
+            // A road path is not an invitation to enter a cave or farmhouse.
+            // Stop at native map edges; the caller owns the intended crossing.
+            if landing.x < 0
+                || landing.y < 0
+                || landing.x >= world.map.width as i16 * 2
+                || landing.y >= world.map.height as i16 * 2
+                || (warp_tiles.contains(&landing) && landing != target)
+                || !seen.insert(landing)
+            {
+                continue;
+            }
+            queue.push_back(landing);
+            predecessor.insert(landing, (tile, direction, button));
+        }
+    }
+    None
+}
+
 /// A blackout ends this walk at the real recovery map instead of resuming a
 /// stale route plan. The caller must heal and plan a fresh departure.
 pub(super) fn try_trail_with(
@@ -147,78 +257,27 @@ pub(super) fn try_trail_with(
     to: (i16, i16),
     mut encounter: impl FnMut(&mut VisibleShellController),
 ) -> bool {
-    let s = c.snapshot().expect("route start");
-    let start = (s.overworld.tile.x, s.overworld.tile.y);
-    let mut grid = RouteGrid::new_for_battles(
-        r,
-        RouteSpec {
-            prefix: "MnR01",
-            columns: 1,
-            rows: 1,
-            tileset: "johto",
-            start,
-            doors: BTreeMap::from([((18, 17), "MnR01Cave1F"), ((49, 15), "MnR01Farmhouse")]),
-        },
-    );
-    // This path is for the road itself, never an unrequested cave/farmhouse.
-    // Consult the loaded native warp permissions rather than the old authored
-    // pair; later route revisions can install additional doorway coordinates.
-    {
-        use crystal_core::world::collision::{is_warp_permission, sample_collision};
-        use crystal_core::world::map::TilePosition;
-        let world = c.shell.shell.session().overworld();
-        for warp in &world.map_events.warps {
-            let tile = TilePosition::new(
-                i16::try_from(warp.x).expect("warp x"),
-                i16::try_from(warp.y).expect("warp y"),
-            );
-            let point = (tile.x, tile.y);
-            if point != to
-                && point != start
-                && sample_collision(&world.map, &world.tileset, tile)
-                    .is_some_and(|sample| is_warp_permission(sample.permission))
-            {
-                grid.blocked.insert(point);
-            }
-        }
-    }
-    let original_blocked = grid.blocked.clone();
+    let target = TilePosition::new(to.0, to.1);
+    let mut failed_edges = HashSet::new();
     let mut blocked_attempts = 0;
     for _ in 0..4096 {
         let snapshot = c.snapshot().expect("live trail position");
         let tile = snapshot.overworld.tile;
-        let here = (tile.x, tile.y);
-        if here == to {
+        if tile == target {
             return true;
         }
-        // A native hop or encounter can finish beyond the originally planned
-        // quadrant. Replan from the actual position rather than replaying a
-        // stale suffix of the route's input list.
-        grid.blocked.clone_from(&original_blocked);
-        for object in &snapshot.visible_objects {
-            let id = object
-                .object_identifier
-                .as_deref()
-                .expect("visible actor id");
-            let position = c
-                .shell
-                .shell
-                .session()
-                .overworld()
-                .object_runtime_tile_by_id(id)
-                .expect("live actor position");
-            grid.blocked.insert((position.x, position.y));
-        }
-        let Some(path) = grid.try_path(here, to) else {
+        let Some((direction, button)) = r01_next_input(c, target, &failed_edges) else {
             c.wait_frames(24).expect("wait for route actor");
+            // Temporary failed edges must not permanently remove a one-way
+            // narrow corridor after its real moving NPC steps aside.
+            failed_edges.clear();
             blocked_attempts += 1;
             assert!(
                 blocked_attempts < 32,
-                "R01 route remains blocked at {here:?}"
+                "R01 native collision route remains blocked at {tile:?} toward {to:?}"
             );
             continue;
         };
-        let button = *path.first().expect("remaining R01 step");
         let old = c.snapshot().expect("before trail tile").overworld.tile;
         for _ in 0..8 {
             let input = if c.shell.field_notice.is_some()
@@ -282,9 +341,31 @@ pub(super) fn try_trail_with(
         }
         let after = c.snapshot().expect("native trail step outcome");
         if after.overworld.tile == old {
+            // If a newly loaded object or native presentation blocks the
+            // predicted edge, use the observed failure to replan. Never
+            // teleport, remove the NPC, or substitute a fake trainer result.
+            let world = c.shell.shell.session().overworld();
+            let blocked = old.moved(direction);
+            eprintln!(
+                "R01 OBSERVED BLOCK: {old:?} {direction:?} -> {blocked:?}, collision {:?}, occupied {:?}",
+                crystal_core::world::collision::sample_collision(
+                    &world.map,
+                    &world.tileset,
+                    blocked
+                )
+                .map(|s| s.permission),
+                world
+                    .occupied_tiles_checked()
+                    .expect("current loaded actor occupancy")
+                    .into_iter()
+                    .filter(|o| o.tile == blocked)
+                    .collect::<Vec<_>>()
+            );
+            failed_edges.insert((old, direction));
             blocked_attempts += 1;
             if blocked_attempts < 32 {
-                c.wait_frames(24).expect("wait for moving route actor");
+                c.wait_frames(24)
+                    .expect("wait or replan around the actual route blocker");
                 continue;
             }
             if let Some(directory) = std::env::var_os("CRYSTAL_WINONA_SAVE_DIR") {
@@ -614,4 +695,55 @@ fn rochester_gym_native_trainers_badge_tm_both_city_returns_and_continue() {
             travel(&mut c, GameButton::Up, "MnRochesterGym", (6, 17));
         }
     }
+}
+
+// This is a real earned campaign save at the observed native R01 blocker.
+// The optional environment input points to that exact, same-pack checkpoint,
+// not an arbitrary state fixture. Only actual movement and battles follow.
+#[test]
+#[ignore = "requires actual same-pack CRYSTAL_R01_NATIVE_BLOCKED_SAVE"]
+fn r01_earned_blocked_checkpoint_replans_around_directional_collision() {
+    let (root, runtime) = load();
+    let save = std::path::PathBuf::from(
+        std::env::var_os("CRYSTAL_R01_NATIVE_BLOCKED_SAVE").expect("actual reached R01 blocker"),
+    );
+    let mut c = VisibleShellController::load_save(root, runtime.clone(), save, None)
+        .expect("Continue exact earned blocked route state");
+    c.set_runtime_journal_enabled(false);
+    let before = c.snapshot().expect("actual blocker checkpoint");
+    assert_eq!(before.overworld.map_name, "MnR01C00R00");
+    assert_eq!(before.overworld.tile, TilePosition::new(37, 18));
+    let state = c.shell.shell.session().state();
+    let badges = state.badges.johto;
+    assert!(
+        state
+            .flags
+            .is_event_flag_set("EVENT_MN_N2_TAMARACK_DEBRIEF")
+            .expect("actual report receipt")
+    );
+    let first = r01_next_input(&c, TilePosition::new(33, 14), &HashSet::new());
+    eprintln!(
+        "R01 saved route first native plan from {:?}: {first:?}",
+        before.overworld.tile
+    );
+    assert!(
+        first.is_some(),
+        "saved route must have a legal native approach"
+    );
+    assert!(
+        try_trail_with(&mut c, &runtime, (33, 14), flee),
+        "native route must reach the remaining trainer approach or actually battle on the way"
+    );
+    at(&mut c, "MnR01C00R00", (33, 14));
+    let state = c.shell.shell.session().state();
+    assert_eq!(
+        state.badges.johto, badges,
+        "route navigation cannot grant a gym badge"
+    );
+    assert!(
+        state
+            .flags
+            .is_event_flag_set("EVENT_MN_N2_TAMARACK_DEBRIEF")
+            .expect("retained report receipt")
+    );
 }
