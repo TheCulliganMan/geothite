@@ -292,6 +292,9 @@ fn build_terrain_mesh_internal_with_background(
         Vec::new()
     };
     let mut authored_reserved = vec![false; cell_count];
+    if images.is_some() && authored_enabled {
+        minnesota_architecture::reserve_landmarks(frame, &original_cells, &geometry, &mut authored_reserved);
+    }
     let northstar_room_plots = if images.is_some() && authored_enabled {
         northstar_room_relief::resolve(frame, &original_cells, &geometry, &mut authored_reserved)
     } else { Vec::new() };

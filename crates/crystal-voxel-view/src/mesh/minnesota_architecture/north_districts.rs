@@ -1005,6 +1005,60 @@ fn brace(h: &mut Structure, a: [f32; 2], b: [f32; 2], d: f32, width: f32, color:
         );
     }
 }
+fn landmark_plot(
+    l: Landmark,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+) -> Option<[usize; 4]> {
+    let tile = cells.iter().find(|tile| {
+        frame.scenery_map_at(tile.column, tile.row) == l.owner && {
+            let o = frame.scenery_grid_origin_at(tile.column, tile.row);
+            [o.x + tile.column as i32, o.y + tile.row as i32] == l.at.map(|x| x * 2)
+        }
+    })?;
+    let (left, top) = (tile.column as usize, tile.row as usize);
+    let [width, height] = l.span.map(|x| x * 2);
+    if left + width > g.width || top + height > g.height {
+        return None;
+    }
+    (0..height)
+        .all(|y| {
+            (0..width).all(|x| {
+                let t = cells[(top + y) * g.width + left + x];
+                landmark_source(l, &t.source, x, y)
+                    && frame.scenery_map_at(t.column, t.row) == l.owner
+            })
+        })
+        .then_some([left, top, width, height])
+}
+fn blocked(l: Landmark, y: usize, height: usize) -> bool {
+    l.kind != 2 || y < 2 || y >= height - 2
+}
+/// Reserve verified source lots before generic live-object lookup masks or
+/// claims their cells. The central lift deck stays available to native terrain.
+pub(in crate::mesh) fn reserve_landmarks(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    reserved: &mut [bool],
+) {
+    duluth::reserve(frame, cells, g, reserved);
+    for &l in LANDMARKS {
+        let Some([left, top, width, height]) = landmark_plot(l, frame, cells, g) else {
+            continue;
+        };
+        if (0..height)
+            .filter(|&y| blocked(l, y, height))
+            .any(|y| (0..width).any(|x| reserved[(top + y) * g.width + left + x]))
+        {
+            continue;
+        }
+        for y in (0..height).filter(|&y| blocked(l, y, height)) {
+            reserved[(top + y) * g.width + left..(top + y) * g.width + left + width].fill(true);
+        }
+    }
+}
 pub(in crate::mesh) fn append_landmarks(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -1014,30 +1068,16 @@ pub(in crate::mesh) fn append_landmarks(
 ) {
     duluth::append(mesh, frame, cells, g, claimed);
     for &l in LANDMARKS {
-        let Some(tile) = cells.iter().find(|tile| {
-            frame.scenery_map_at(tile.column, tile.row) == l.owner && {
-                let o = frame.scenery_grid_origin_at(tile.column, tile.row);
-                [o.x + tile.column as i32, o.y + tile.row as i32] == l.at.map(|x| x * 2)
-            }
-        }) else {
+        let Some([left, top, width, height]) = landmark_plot(l, frame, cells, g) else {
             continue;
         };
-        let (left, top) = (tile.column as usize, tile.row as usize);
-        let [width, height] = l.span.map(|x| x * 2);
-        if left + width > g.width || top + height > g.height {
-            continue;
-        }
-        let blocked = |y: usize| l.kind != 2 || y < 2 || y >= height - 2;
-        if !(0..height).all(|y| {
-            (0..width).all(|x| {
+        let occupied = (0..height).filter(|&y| blocked(l, y, height)).any(|y| {
+            (0..width).any(|x| {
                 let i = (top + y) * g.width + left + x;
-                let tile = cells[i];
-                landmark_source(l, &tile.source, x, y)
-                    && frame.scenery_map_at(tile.column, tile.row) == l.owner
-                    && (!blocked(y)
-                        || !claimed[i] && mesh.authored_cells.get(i).is_none_or(Option::is_none))
+                claimed[i] || mesh.authored_cells.get(i).is_some_and(Option::is_some)
             })
-        }) {
+        });
+        if occupied {
             continue;
         }
         let (west, _, _, _) = g.bounds(left, top);
@@ -1053,6 +1093,7 @@ pub(in crate::mesh) fn append_landmarks(
             west,
             south,
         };
+        let mut bridge_parts = Vec::new();
         match l.kind {
             0 => {
                 // Raised cylindrical city tank on four cross-braced iron legs.
@@ -1201,6 +1242,7 @@ pub(in crate::mesh) fn append_landmarks(
             }
             2 => {
                 for dep in [0.22, d - 1.75] {
+                    let truss_start = h.surface.positions.len();
                     h.block([0., w], [0., 0.34], [dep, dep + 1.53], SLATE);
                     for x in [0.35, w - 1.8] {
                         h.block([x, x + 1.42], [0.3, 7.4], [dep, dep + 1.4], BLUE);
@@ -1233,8 +1275,10 @@ pub(in crate::mesh) fn append_landmarks(
                         brace(&mut h, [x, 4.8], [right, 6.66], dep, 0.075, ZINC);
                         brace(&mut h, [x, 6.66], [right, 4.8], dep, 0.075, ZINC);
                     }
+                    bridge_parts.push(truss_start..h.surface.positions.len());
                 }
                 // Twin crossbars well above the native walking surface.
+                let cross_start = h.surface.positions.len();
                 for x in [0.55, w - 1.45] {
                     h.block([x, x + 0.92], [6.95, 7.45], [0.25, d - 0.25], BLUE);
                     lit(
@@ -1260,6 +1304,7 @@ pub(in crate::mesh) fn append_landmarks(
                     [d - 1.97, d - 0.12],
                     if snow { SNOW } else { IRON },
                 );
+                bridge_parts.push(cross_start..h.surface.positions.len());
             }
             _ => {
                 h.block([0.25, w - 0.25], [0., 0.4], [0.25, d - 0.25], STONE);
@@ -1279,15 +1324,22 @@ pub(in crate::mesh) fn append_landmarks(
             }
         }
         let range = start..mesh.solid.positions.len();
-        mesh.solid.cutaway_ranges.push(range.clone());
-        mesh.depth_coverage_solid_ranges.push(range.clone());
+        if l.kind == 2 {
+            mesh.solid
+                .cutaway_ranges
+                .extend(bridge_parts.iter().cloned());
+            mesh.depth_coverage_solid_ranges.extend(bridge_parts);
+        } else {
+            mesh.solid.cutaway_ranges.push(range.clone());
+            mesh.depth_coverage_solid_ranges.push(range.clone());
+        }
         mesh.rigid_buildings
             .push(super::super::rigid_buildings::Building {
                 vertices: range,
                 doorway: Vec2::new(west + w * g.tile_width / 2., south - g.tile_height / 2.),
             });
         for y in 0..height {
-            if blocked(y) {
+            if blocked(l, y, height) {
                 for x in 0..width {
                     claimed[(top + y) * g.width + left + x] = true;
                 }
@@ -1333,6 +1385,12 @@ fn northern_landmarks_exactly_keep_public_bridge_deck_walkable() {
             ..Default::default()
         };
         let mut claimed = vec![false; w * d];
+        let mut reserved = vec![false; w * d];
+        reserve_landmarks(&f, &f.tiles.iter().collect::<Vec<_>>(), &g, &mut reserved);
+        for y in 0..d {
+            let expect = blocked(l, y, d);
+            assert!(reserved[y * w..(y + 1) * w].iter().all(|&v| v == expect));
+        }
         append_landmarks(
             &mut mesh,
             &f,

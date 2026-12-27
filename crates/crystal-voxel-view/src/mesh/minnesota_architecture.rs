@@ -21,13 +21,13 @@ mod homes;
 mod marais;
 mod north_bays;
 mod north_districts;
-pub(super) use north_districts::append_landmarks;
+pub(super) use north_districts::{append_landmarks, reserve_landmarks};
 mod prairie_lab;
 mod rooflines;
 mod shopfronts;
 mod south_districts;
-mod warehouse;
 mod visitor_center;
+mod warehouse;
 mod winona_clinic;
 use self::elevation::Elevation;
 
@@ -663,7 +663,9 @@ impl Facade {
             return door == [15, 27];
         }
         match (owner, self.style) {
-            ("MnR13C00R02", Civic) => door == [27, 17] && self.width == 24 && self.height == 16 && self.double,
+            ("MnR13C00R02", Civic) => {
+                door == [27, 17] && self.width == 24 && self.height == 16 && self.double
+            }
             (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
             ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9]),
             ("MnDetroitLakes", Timber) => matches!(door, [25, 3] | [33, 27] | [41, 27]),
