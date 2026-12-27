@@ -741,26 +741,7 @@ pub(super) fn append(
             h.block([4.3, w - 0.5], [3.59, 3.83], [0.38, 1.35], CEDAR);
         }
         Kind::LoggingMuseum => {
-            shell(&mut h, start, w, d, c, 5.0, CEDAR, CREAM);
-            gable(&mut h, w, d, 5.0, 2.3, SPRUCE, snow);
-            // Timber truss porch and elevated crosscut saw exhibit.
-            for x in [c - 3.3, c + 3.3] {
-                h.block([x - 0.18, x + 0.18], [0.2, 4.4], [0.33, 0.76], TIMBER);
-            }
-            h.block([c - 3.65, c + 3.65], [4.18, 4.45], [0.27, 1.45], TIMBER);
-            h.block([1.0, 4.5], [3.4, 3.62], [0.75, 1.2], ZINC);
-            for i in 0..8 {
-                let x = 1.1 + i as f32 * 0.40;
-                h.panel(
-                    [
-                        [x, 3.42, 0.72],
-                        [x + 0.36, 3.42, 0.72],
-                        [x + 0.22, 3.12, 0.72],
-                        [x + 0.19, 3.12, 0.72],
-                    ],
-                    ZINC,
-                );
-            }
+            super::visitor_center::sculpted_hall(&mut h, false, snow, w, d);
         }
         Kind::Millwright => {
             shell(&mut h, start, w, d, c, 4.8, RED, ZINC);
@@ -898,7 +879,9 @@ pub(super) fn append(
             );
         }
     }
-    details::finish(&mut h, start, lot.kind, w, d, c, snow);
+    if !matches!(lot.kind, Kind::LoggingMuseum) {
+        details::finish(&mut h, start, lot.kind, w, d, c, snow);
+    }
     let end = mesh.solid.positions.len();
     let range = start..end;
     mesh.solid.cutaway_ranges.push(range.clone());
