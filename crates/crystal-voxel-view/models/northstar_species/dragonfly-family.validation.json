@@ -1,0 +1,70 @@
+{
+  "skimnymph": {
+    "parts": 61,
+    "vertices": 16352,
+    "triangles": 32460,
+    "bounds_min": [
+      -37.559322,
+      0.0,
+      -94.0
+    ],
+    "bounds_max": [
+      37.559322,
+      60.620713,
+      45.907223
+    ],
+    "joint_counts": {
+      "body": 4,
+      "head": 7,
+      "jaw": 4,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "crest": 2,
+      "left": 4,
+      "hind_left": 4,
+      "foot_right": 8,
+      "foot_left": 8,
+      "brow_right": 1,
+      "crest_right": 2,
+      "right": 4,
+      "hind_right": 4
+    }
+  },
+  "rimefoil": {
+    "parts": 61,
+    "vertices": 16352,
+    "triangles": 32460,
+    "bounds_min": [
+      -92.000002,
+      0.0,
+      -94.0
+    ],
+    "bounds_max": [
+      92.000002,
+      91.469353,
+      45.907223
+    ],
+    "joint_counts": {
+      "body": 4,
+      "head": 7,
+      "jaw": 4,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "crest": 2,
+      "left": 2,
+      "tip_left": 2,
+      "hind_left": 4,
+      "foot_right": 8,
+      "foot_left": 8,
+      "brow_right": 1,
+      "crest_right": 2,
+      "right": 2,
+      "tip_right": 2,
+      "hind_right": 4
+    }
+  }
+}

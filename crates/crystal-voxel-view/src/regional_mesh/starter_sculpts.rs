@@ -337,6 +337,11 @@ static MILL_SPIRITS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static DRAGONFLIES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/dragonfly-family.json")).expect("checked original native dragonfly family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -418,6 +423,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*BEES
     } else if matches!(species, "clickit" | "windhopper") {
         &*HOPPERS
+    } else if matches!(species, "skimnymph" | "rimefoil") {
+        &*DRAGONFLIES
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -843,6 +850,8 @@ mod tests {
             ("rivetqueen", 93),
             ("clickit", 37),
             ("windhopper", 43),
+            ("skimnymph", 61),
+            ("rimefoil", 61),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),

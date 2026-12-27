@@ -442,114 +442,16 @@ pub(super) fn ant(m: &mut Model, name: &str) {
 }
 
 pub(super) fn dragonfly(m: &mut Model, name: &str) {
-    let adult = name == "rimefoil";
-    m.ball(BODY, DARK, [0, 33, 0], [14, 14, 21]);
-    m.ball(HEAD, DARK, [0, 35, 20], [20, 13, 15]);
-    m.tilt(HEAD, LIGHT, [0, 35, 31], [10, 10, 7], [-15, 0, 0]);
-    m.ball(HEAD, WHITE, [0, 38, 37], [4, 5, 2]);
-    m.pair(HEAD, LIGHT, [15, 36, 27], [10, 13, 10]);
-    m.eyes(HEAD, [0, 37, 35], 15, 9);
-    let jaw = m.jaw([0, 29, 29]);
-    m.ball(jaw, INK, [0, 29, 34], [9, 4, 6]);
-    m.ball(jaw, LIGHT, [0, 26, 34], [8, 4, 6]);
+    m.eye_joints(HEAD, 37, 9);
+    m.jaw([0, 29, 29]);
     for (s, crest) in EARS {
         m.hinge(crest, [s * 3, 40, 18]);
-        m.brow(
-            [s * 14, 46, 32],
-            LIGHT,
-            [9, 3, 5],
-            s * if adult { 22 } else { -7 },
-        );
-        m.leaf(HEAD, DARK, [s * 14, 44, 26], [s * 24, 52, 5], 6, 5);
-        m.taper(jaw, WHITE, [s * 8, 28, 34], [s * 6, 25, 42], 3, 1);
-        m.leaf(crest, LIGHT, [s * 3, 40, 18], [s * 10, 58, 1], 6, 5);
-        m.leaf(crest, WHITE, [s * 3, 42, 21], [s * 10, 58, 4], 4, 4);
+        let brow = if s < 0 {
+            crate::regional_species::LEFT_BROW
+        } else {
+            crate::regional_species::RIGHT_BROW
+        };
+        m.hinge(brow, [s * 14, 46, 32]);
     }
-    abdomen(
-        m,
-        [[0, 33, 2], [0, if adult { 76 } else { 48 }, -79]],
-        [11, 10, if adult { -7 } else { 1 }],
-        |t, _, up| {
-            let segment = (PI * (5. * t + 0.08 * up)).sin().abs();
-            let shell = if segment < 0.45 || up < -0.61 {
-                DARK
-            } else {
-                LIGHT
-            };
-            (1.34 - 0.86 * t + 0.08 * segment, shell)
-        },
-    );
-    let tail = if adult { 69 } else { 45 };
-    for s in [-1, 1] {
-        blade(
-            m,
-            BODY,
-            [[0, tail - 4, -59], [s * 13, tail + 13, -94]],
-            [7, 4],
-            [s * 3, 0, 0],
-            Planform::Sickle,
-            |_, u| {
-                if u.abs() > 0.79 { DARK } else { LIGHT }
-            },
-        );
-    }
-    for (s, arm, tip) in WINGS {
-        let span = if adult { 92 } else { 33 };
-        let h = if adult { 83 } else { 48 };
-        for i in 0..2 {
-            let a = [s * 7, 36, 9 - 15 * i];
-            let end = [s * (span - 9 * i), h - i * 25, -18 - 30 * i];
-            m.ball(arm, LIGHT, a, [7; 3]);
-            let joint = if adult { tip } else { arm };
-            let width = if adult { 16 } else { 10 };
-            blade(
-                m,
-                joint,
-                [a, end],
-                [width, 5],
-                [s * 3, 11 - i * 4, 0],
-                if adult {
-                    Planform::Sail
-                } else {
-                    Planform::Paddle
-                },
-                |t, u| {
-                    if u.abs() > 0.91 || t < 0.18 || (t - 0.83).abs() < 0.06 && u.abs() > 0.57 {
-                        DARK
-                    } else if !adult
-                        || u.abs() < 0.16
-                        || u.abs() > 0.74
-                        || (t - 0.52 - 0.18 * u.abs()).abs() < 0.036
-                    {
-                        LIGHT
-                    } else {
-                        WHITE
-                    }
-                },
-            );
-        }
-    }
-    if adult {
-        legs_from(m, DARK, 26, 31, [4, 34, 5]);
-    } else {
-        legs(m, DARK, 26, 31);
-    }
-    m.pair(LEFT_FOOT, LIGHT, [31, 4, 30], [5, 4, 15]);
-    m.pair(LEFT_HIND, LIGHT, [31, 4, -27], [5, 4, 15]);
-    for (s, front, middle, rear) in [
-        (-1, LEFT_FOOT, RIGHT_FOOT, LEFT_HIND),
-        (1, RIGHT_FOOT, LEFT_FOOT, RIGHT_HIND),
-    ] {
-        for (joint, z) in [(front, 28), (middle, 0), (rear, -28)] {
-            m.taper(joint, LIGHT, [s * 30, 8, z], [s * 35, 2, z + 14], 5, 1);
-            m.tilt(joint, LIGHT, [s * 31, 3, z], [5, 3, 14], [0, s * 11, 0]);
-            m.tilt(
-                joint,
-                if adult { WHITE } else { DARK },
-                [s * 31, 2, z + 1],
-                [3, 2, 17],
-                [0, s * 11, 0],
-            );
-        }
-    }
+    super::super::starter_sculpts::append(m, name);
 }
