@@ -1367,19 +1367,17 @@ pub(in crate::mesh) fn append_landmarks(
                     for x in [0.35, w - 1.8] {
                         details::lattice_tower(&mut h, x, dep, snow);
                     }
-                    h.block([1.25, w - 1.25], [4.6, 4.85], [dep, dep + 0.34], BLUE);
-                    h.block([1.25, w - 1.25], [6.6, 6.9], [dep, dep + 0.34], BLUE);
+                    details::sculpted_span(&mut h, 1.25, w - 1.25, dep);
+                    // Slim deck suspension rods connect the travelling
+                    // span to the fixed native rail; do not mask the road.
                     for i in 0..6 {
                         let x = 1.45 + i as f32 * (w - 2.9) / 6.;
-                        let right = 1.45 + (i + 1) as f32 * (w - 2.9) / 6.;
                         h.block(
-                            [x - 0.075, x + 0.075],
-                            [0.34, 4.75],
-                            [dep + 0.08, dep + 0.24],
-                            ZINC,
+                            [x - 0.055, x + 0.055],
+                            [1.15, 4.75],
+                            [dep + 0.08, dep + 0.19],
+                            IRON,
                         );
-                        brace(&mut h, [x, 4.8], [right, 6.66], dep, 0.075, ZINC);
-                        brace(&mut h, [x, 6.66], [right, 4.8], dep, 0.075, ZINC);
                     }
                     bridge_parts.push(truss_start..h.surface.positions.len());
                 }
