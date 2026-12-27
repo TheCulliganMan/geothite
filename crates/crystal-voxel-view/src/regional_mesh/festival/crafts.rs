@@ -32,8 +32,14 @@ pub(super) fn mittens(m: &mut Model, name: &str) {
             m.hinge(tip, [x + 13 * s, y - 7, 3]);
         }
         let (lid, _) = m.eye_joints(j, y + 7, 7);
-        m.ball(lid, WHITE, [x, y + 8, 13], [8, 11, 6]);
-        m.eye(j, [x - 2 * s, y + 7, 17], 7);
+        // Mispair's native knit face is shallower than the legacy oval
+        // mitten (at the right upper eye the cloth front is z=11.8).
+        // Seat the live iris and closing edge 1 unit deeper in a thicker
+        // curved scleral socket, keeping its white/ink native face visible
+        // while the two independently moving mitten parents blink.
+        let paired = name == "mispair";
+        m.ball(lid, WHITE, [x, y + 8, 13], [8, 11, if paired { 7 } else { 6 }]);
+        m.eye(j, [x - 2 * s, y + 7, if paired { 16 } else { 17 }], 7);
     }
 }
 

@@ -1745,3 +1745,19 @@ fn northstar_225_native_geometry_and_motion_budget_receipt() {
     assert_eq!(checked, 225, "exact active Northstar roster");
     assert!(failed.is_empty(), "native failures ({}):\n{}", failed.len(), failed.join("\n"));
 }
+
+#[test]
+fn native_mispair_both_animated_eye_edges_stay_seated_in_real_knit_sockets() {
+    let rig=fixture("mispair");
+    check_skin(&rig);
+    // Both independently moving parents must keep their existing
+    // three gaze tracks, and every real closed part stays attached.
+    assert_eq!(rig.joints.len(), super::EYES+2*super::EYE_TRACKS);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for phase in [0.,0.25,0.5,0.75,1.] {
+            rig.sample_into(clip,rig.clip(clip).duration*phase,Playback::Clamp,&mut pose).expect("native paired mitten pose");
+            check_attachments(&rig,&pose,(phase*4.)as usize);
+        }
+    }
+}
