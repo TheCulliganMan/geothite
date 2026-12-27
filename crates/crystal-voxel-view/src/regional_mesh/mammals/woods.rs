@@ -170,161 +170,29 @@ fn bear(m: &mut Model, adult: bool) {
 fn trail_wolf(m: &mut Model, stage: i32) {
     let gap = 18 + stage * 8;
     let h = 39 + stage * 5;
-    let r = 24 - stage;
-    m.ball(BODY, LIGHT, [0, h, -1], [r, r, gap + 16]);
-    m.ball(BODY, WHITE, [0, h - 8, 6], [r - 3, r - 6, gap + 12]);
-    m.tilt(
-        BODY,
-        DARK,
-        [0, h + 12, -5],
-        [r - 2, r - 6, gap + 10],
-        [4, 0, 0],
-    );
-    m.ball(BODY, DARK, [0, h + 5, gap], [25, 24, 20]);
-    m.taper(
-        BODY,
-        WHITE,
-        [0, h + 16, gap + 8],
-        [0, h - 19, gap + 17],
-        19,
-        5,
-    );
-    let tip = if stage == 0 { 68 } else { 86 - stage * 8 };
-    let brush = m.brush([0, h + 4, -gap]);
-    let tail = [20 + 3 * stage, tip + 14, -gap - 43 - stage * 9];
-    super::plume(
-        m,
-        brush,
-        [DARK, WHITE],
-        [
-            [0, h + 4, -gap + 9],
-            [12, h + 6, -gap - 13],
-            [15, tip + 5, -gap - 22],
-            tail,
-        ],
-        [15, 17],
-        Vec3::X,
-    );
-    for (s, front, hind) in LEGS {
-        for (joint, z) in [(front, gap), (hind, -gap)] {
-            let x = s * (15 + stage);
-            let t = if joint == front { 3 } else { -5 };
-            super::leg(m, joint, LIGHT, [x, h, z], [x + s * 3, 10, z + t], [11, 7]);
-            super::paw(m, joint, WHITE, WHITE, [x + s * 3, z + t + 4], 10);
-            for fork in [-1, 1] {
-                m.taper(
-                    joint,
-                    WHITE,
-                    [x + s * 2, 10, z + t + 7],
-                    [x + s * 2 + fork * 7, 19, z + t + 6],
-                    3,
-                    2,
-                );
-            }
-            if stage > 0 {
-                m.tilt(joint, WHITE, [x + s * 2, 23, z + t], [9, 4, 9], [16, 0, 0]);
-            }
-        }
-        if stage == 2 {
-            for i in 0..3 {
-                m.leaf(
-                    BODY,
-                    WHITE,
-                    [s * 14, h - 7 + i * 8, gap + 12],
-                    [s * 34, h + 6 + i * 10, gap - 14],
-                    9,
-                    6,
-                );
-            }
-        }
-    }
-    // Fur crests lengthen down the spine, ending in blue direction marks.
-    for s in [-1, 1] {
-        for i in 0..=stage {
-            let z = gap - 7 - 19 * i;
-            super::plume(
-                m,
-                BODY,
-                [DARK, LIGHT],
-                [
-                    [s * 9, h + 9, z + 8],
-                    [s * 15, h + 27, z],
-                    [s * 16, h + 30, z - 13],
-                    [s * 12, h + 31 + stage * 4, z - 22],
-                ],
-                [8, 9],
-                Vec3::X,
-            );
-        }
-        super::plume(
-            m,
-            HEAD,
-            [DARK, if stage == 0 { DARK } else { LIGHT }],
-            [
-                [s * 14, h + 20, gap + 19],
-                [s * 23, h + 13, gap + 14],
-                [s * 26, h + 19, gap + 4],
-                [s * (31 + stage * 3), h + 19 + stage * 4, gap - 8],
-            ],
-            [8, 9],
-            Vec3::Y,
-        );
-        m.leaf(
-            HEAD,
-            WHITE,
-            [s * 10, h + 20, gap + 26],
-            [s * 26, h + 10, gap + 13],
-            6,
-            6,
-        );
-    }
     let y = h + 22;
     let z = gap + 9;
-    super::head(
-        m,
-        super::Skull::Canine,
-        DARK,
-        [0, y, z],
-        [27 - stage * 2, 23 - stage, 22],
-    );
-    m.ball(
-        HEAD,
-        WHITE,
-        [0, y - 7, z + 13],
-        [22 - stage * 2, 13, 15 + 3 * stage],
-    );
+    let name = ["trailpup", "pathfang", "waywolf"][stage as usize];
+    // Native gait and rotating ear/brush owners remain. The original
+    // layered crest, underside and trail markings are not separate props.
+    m.brush([0, h + 4, -gap]);
     for s in [-1, 1] {
-        // The ear cups the lighter inner fur. The root widens before
-        // tapering, with a turned-back tip on the older wolves.
-        let [outer, inner] = [DARK, LIGHT].map(|i| m.pigment(i));
         let joint = if s < 0 {
             super::super::CREST
         } else {
             super::super::RIGHT_CREST
         };
         m.hinge(joint, [s * 14, y + 13, z]);
-        m.surface(joint, "pinna", [24, 18], |row, a| {
-            let t = row as f32 / 18.;
-            let (front, across) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).sqrt() * (16. - 13. * t);
-            let bowl = front.max(0.).powi(4);
-            let p = Vec3::new(
-                s as f32 * (13. + 9. * t) + span * across,
-                y as f32 + 6. + (28. + 1.5 * stage as f32) * t,
-                z as f32 + 2. - (6. + stage as f32) * t * t + span * (0.84 * front - 0.37 * bowl),
-            );
-            let patch = ((front - 0.64 - 0.46 * t.powi(3)) * 9.).clamp(0., 1.);
-            (p, outer.lerp(inner * (1. - 0.20 * bowl), patch))
-        });
     }
-    m.taper(HEAD, LIGHT, [0, y + 18, z + 12], [0, y - 2, z + 22], 8, 2);
-    if stage == 0 {
-        m.eyes(HEAD, [0, y + 1, z + 20], 12, 6);
-    } else {
-        super::glare(m, [12, y + 2, z + 18], 6, DARK);
-        m.pair(HEAD, WHITE, [12, y - 14, z + 23], [2, 5, 3]);
+    super::super::starter_sculpts::append(m, name);
+
+    let (lid, _) = m.eye_joints(HEAD, y + 2, 6);
+    m.pair(lid, WHITE, [13, y + 2, z + 18], [6, 7, 5]);
+    m.eyes(HEAD, [0, y + 2, z + 21], 13, 6);
+    for s in [-1, 1] {
+        m.brow([s * 13, y + 10, z + 17], DARK, [8, 3, 4], s * if stage == 0 { 4 } else { 20 });
     }
-    super::nose(m, [y - 4, z + 28 + stage * 3], 6);
+    super::nose(m, [y - 6, z + 30 + stage * 3], 6);
     let jaw = m.jaw([0, y - 11, z + 16]);
     m.ball(jaw, INK, [0, y - 12, z + 25 + stage * 3], [10, 3, 4]);
     m.ball(jaw, WHITE, [0, y - 16, z + 19 + stage * 3], [12, 4, 9]);
