@@ -13,6 +13,8 @@ mod arena;
 mod depot;
 #[path = "northstar_room_relief/hatchery.rs"]
 mod hatchery;
+#[path = "northstar_room_relief/ice.rs"]
+mod ice;
 #[path = "northstar_room_relief/link.rs"]
 mod link;
 #[path = "northstar_room_relief/manor.rs"]
@@ -361,7 +363,8 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if link::floor(self, role)
+        if ice::floor(self, role)
+            || link::floor(self, role)
             || arena::floor(self, role)
             || depot::floor(self, role)
             || manor::floor(self, role)
@@ -653,6 +656,7 @@ pub(super) fn append(
     depot::append(mesh, grid, plots);
     manor::append(mesh, grid, plots);
     link::append(mesh, grid, plots);
+    ice::append(mesh, grid, plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
@@ -885,7 +889,7 @@ mod tests {
                 assert_eq!(p.rows[z].len(), 3 * p.width);
                 for x in 0..p.width {
                     let (_, r) = p.cell(x, z).unwrap();
-                    assert!(b".WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriu".contains(&r));
+                    assert!(b".WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriujl".contains(&r));
                 }
             }
         }
@@ -910,7 +914,7 @@ mod tests {
             role: b'D',
             plan: 0,
         };
-        for role in b"WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriu" {
+        for role in b"WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriujl" {
             let mut m = TerrainMeshData::default();
             let mut k = Kit {
                 mesh: &mut m,
@@ -949,6 +953,13 @@ mod tests {
             "MnGrandMaraisLighthouseLantern",
             "MnLeagueRoom4",
             "MnMinneapolisPulseLab",
+            "Pokecenter2F",
+            "TradeCenter",
+            "Colosseum",
+            "TimeCapsule",
+            "MnIceRecords",
+            "MnIceMaintenance",
+            "MnIceTransfer",
         ] {
             let p = plans().iter().find(|p| p.map == target).unwrap();
             let w = p.width * 2;
