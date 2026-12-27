@@ -5,6 +5,7 @@ mod crocus_authored;
 mod bunjant_sculpt;
 mod orchids;
 mod sky;
+mod crowscare_sculpt;
 
 use std::f32::consts::PI;
 
@@ -21,6 +22,10 @@ const SIDES: [(i32, usize, usize, usize, usize); 2] = [
 ];
 
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
+    if name == "crowscare" {
+        crowscare_sculpt::sculpt(m);
+        return true;
+    }
     match name {
         "pouchid" => super::pouchid::sculpt(m),
         "slipperina" => orchids::slipperina(m),
