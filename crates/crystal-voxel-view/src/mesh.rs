@@ -274,10 +274,15 @@ pub use terrace_datum::source_terrace_datum;
 #[path = "mesh/terrace_regions.rs"]
 mod terrace_regions;
 pub use terrace_regions::{TerraceSourceRegion, connected_source_terrace_datum};
-/// Saffron and the Seafoam coast are level ground; Tin Tower hops cross barriers on one floor.
-/// Their collision edges must not create cumulative outdoor hills.
+/// Saffron and the Seafoam coast are level ground; Tin Tower hops cross
+/// barriers on one floor. The three source-authored Minnesota indoor
+/// industrial courses have raised fixture/sky/ice geometry on an explicit
+/// shared floor plane, not stacked outdoor terraces. Their native jump
+/// edges still control movement and hop animation; do not grade the floor
+/// cumulatively across a series of indoor puzzle barriers.
 pub fn jump_changes_floor_level(map: &str) -> bool {
-    !matches!(map, "SaffronCity" | "Route20") && !modeled_dungeons::tin_tower_guardian_map(map)
+    !matches!(map, "SaffronCity" | "Route20" | "MnMinneapolisGym" | "MnStCloudGym" | "MnDuluthGym")
+        && !modeled_dungeons::tin_tower_guardian_map(map)
 }
 pub(crate) fn terrace_support_correction(
     frame: &VisualWorldFrame,
