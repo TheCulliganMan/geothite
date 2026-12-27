@@ -337,7 +337,29 @@ pub(super) fn opening(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShellC
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_STARTER_RECEIVED"));
     assert!(event(&c, "EVENT_MN_R01_PARCEL_RECEIVED"));
-    assert!(!event(&c, "EVENT_MN_WINONA_BALLS_RECEIVED"));
+    // The installed Opening Flow gives supplies during the actual assignment
+    // before the rival, so losing that first battle cannot strand the player.
+    // The older opening granted them from the aide near the exit.
+    let supplied_with_assignment = r.data().maps["MnWinonaFieldStation"].scripts["MnWFollowup"]
+        .as_array()
+        .expect("actual assignment")
+        .iter()
+        .any(|row| row["command"] == "scall" && row["args"][0] == "MnWSupplies");
+    assert_eq!(
+        event(&c, "EVENT_MN_WINONA_BALLS_RECEIVED"),
+        supplied_with_assignment
+    );
+    if supplied_with_assignment {
+        assert_eq!(
+            c.shell
+                .shell
+                .session()
+                .state()
+                .bag
+                .quantity(&r.data().items["POKE_BALL"]),
+            5
+        );
+    }
     at(&mut c, "MnWinonaFieldStation", (4, 2));
     let before = c.snapshot().expect("partner");
     assert_eq!(before.party.slots.len(), 1);
@@ -364,7 +386,8 @@ pub(super) fn opening(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShellC
     press(&mut c, GameButton::Down);
     at(&mut c, "MnWinonaFieldStation", (4, 9));
     assert!(
-        !event(&c, "EVENT_MN_WINONA_BALLS_RECEIVED")
+        supplied_with_assignment
+            || !event(&c, "EVENT_MN_WINONA_BALLS_RECEIVED")
             || c.snapshot().expect("aide").ui.text_window_open
     );
     finish(&mut c);
