@@ -95,25 +95,40 @@ fn fish(m: &mut Model, f: Fish, c: [f32; 3], len: f32, heading: f32) {
             Fish::Jiglet => 0.24,
             _ => 0.165,
         } * m.scale[2];
-    let start = m.mesh.solid.positions.len();
+    let mut mesh = SurfaceMeshData::default();
     specimen(f).append_fitted(
-        &mut m.mesh.solid,
-        [cx - half_w, cx + half_w, cz - half_d, cz + half_d],
-        cy - height * 0.5,
+        &mut mesh,
+        [-half_w, half_w, -half_d, half_d],
+        -height * 0.5,
         height,
     );
-    let (sin, cos) = heading.sin_cos();
-    for p in &mut m.mesh.solid.positions[start..] {
-        let (x, z) = (p[0] - cx, p[2] - cz);
-        p[0] = cx + x * cos - z * sin;
-        p[2] = cz + x * sin + z * cos;
-    }
-    for n in &mut m.mesh.solid.normals[start..] {
-        let (x, z) = (n[0], n[2]);
-        n[0] = x * cos - z * sin;
-        n[2] = x * sin + z * cos;
-    }
-    m.mesh.solid.uvs[start..].fill(ATLAS_PAINT_UV);
+    mesh.uvs.fill(ATLAS_PAINT_UV);
+    // Authored center is always inside this exact native blocked tank.
+    // Bounded virtual swim lane keeps the entire fish away from glazing.
+    let lane = [
+        (len * 0.19).min(3.4) * m.scale[0],
+        (len * 0.11).min(1.9) * m.scale[2],
+    ];
+    let phase = (c[0] * 0.49 + c[2] * 0.28).rem_euclid(std::f32::consts::TAU);
+    let rate = match f {
+        Fish::Pikeling => 0.62,
+        Fish::Jiglet => 0.52,
+        Fish::Keypout => 0.43,
+        Fish::Rillbow => 0.59,
+    };
+    m.mesh
+        .hatchery_swimmers
+        .push(crate::hatchery_swimmers::Specimen {
+            mesh,
+            swim: crate::hatchery_swimmers::Swim {
+                center: [cx, cy, cz],
+                heading,
+                lane,
+                phase,
+                rate,
+                bob: 0.33 * m.scale[1],
+            },
+        });
 }
 fn transparent(m: &Model, mesh: &mut SurfaceMeshData, p: [[f32; 3]; 4], color: [f32; 4]) {
     let v = p.map(|x| m.point(x));

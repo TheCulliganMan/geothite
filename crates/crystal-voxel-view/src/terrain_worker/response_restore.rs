@@ -12,6 +12,7 @@ pub(crate) struct Restore {
     scenery_fades: Vec<(u32, u8)>,
     ready_groups: VecDeque<(Vec<crate::occluder_fade::PreparedGroup>, u32, u8)>,
     scenery: VecDeque<(Batch, u32)>,
+    hatchery_swimmers: VecDeque<(MeshWire, [u32; 9])>,
     textured: VecDeque<Batch>,
     solid: VecDeque<Batch>,
     background: Option<(MeshWire, u32)>,
@@ -42,6 +43,7 @@ impl Restore {
             scenery_fades: response.scenery_fades,
             ready_groups: VecDeque::new(),
             scenery: response.scenery.into(),
+            hatchery_swimmers: response.hatchery_swimmers.into(),
             textured: response.textured.into(),
             solid: response.solid.into(),
             background: response.background,
@@ -54,6 +56,7 @@ impl Restore {
             pillars: Some(response.pillars),
             streamed: response.streamed,
             built: BuiltTerrain {
+                hatchery_swimmers: Vec::new(),
                 city_emitters: response
                     .city_emitters
                     .into_iter()
@@ -165,6 +168,17 @@ impl Restore {
                 self.built.scenery.push((batch.restore()?, texture));
                 continue;
             }
+            if let Some((mesh, _)) = self.hatchery_swimmers.front_mut() {
+                if !mesh.resolve(blobs)? {
+                    break;
+                }
+                let (mesh, swim) = self.hatchery_swimmers.pop_front().unwrap();
+                self.built.hatchery_swimmers.push((
+                    mesh.into_mesh()?,
+                    crate::hatchery_swimmers::Swim::from_wire(swim)?,
+                ));
+                continue;
+            }
             if let Some((mesh, _)) = &mut self.background {
                 if !mesh.resolve(blobs)? {
                     break;
@@ -255,6 +269,7 @@ impl Restore {
         Ok(self.groups.is_none()
             && self.textures.is_empty()
             && self.scenery.is_empty()
+            && self.hatchery_swimmers.is_empty()
             && self.textured.is_empty()
             && self.solid.is_empty()
             && self.background.is_none()

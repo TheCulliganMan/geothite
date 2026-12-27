@@ -194,6 +194,8 @@ pub(super) struct Response {
     group_lengths: Vec<u64>,
     textures: Vec<TextureWire>,
     scenery: Vec<(Batch, u32)>,
+    #[serde(default)]
+    hatchery_swimmers: Vec<(MeshWire, [u32; 9])>,
     scenery_fades: Vec<(u32, u8)>,
     background: Option<(MeshWire, u32)>,
     enclosure: Option<MeshWire>,
@@ -249,6 +251,11 @@ impl Response {
             .map(|(_, texture, d)| (texture_slot(texture), domain(*d)))
             .collect();
         Ok(Self {
+            hatchery_swimmers: built
+                .hatchery_swimmers
+                .iter()
+                .map(|(mesh, swim)| Ok((MeshWire::capture(mesh)?, swim.wire())))
+                .collect::<Result<_, String>>()?,
             job,
             streamed: built
                 .streamed_groves
@@ -374,6 +381,11 @@ impl Response {
             .map(|(_, texture, d)| (texture_slot(texture), domain(*d)))
             .collect();
         Ok(Self {
+            hatchery_swimmers: built
+                .hatchery_swimmers
+                .into_iter()
+                .map(|(mesh, swim)| Ok((MeshWire::capture_owned(mesh)?, swim.wire())))
+                .collect::<Result<_, String>>()?,
             job,
             streamed: built
                 .streamed_groves
@@ -485,6 +497,16 @@ impl Response {
                 .ok_or_else(|| "invalid scenery texture slot".to_string())
         };
         Ok(BuiltTerrain {
+            hatchery_swimmers: self
+                .hatchery_swimmers
+                .into_iter()
+                .map(|(mesh, swim)| {
+                    Ok((
+                        mesh.into_mesh()?,
+                        crate::hatchery_swimmers::Swim::from_wire(swim)?,
+                    ))
+                })
+                .collect::<Result<_, String>>()?,
             city_emitters: self
                 .city_emitters
                 .into_iter()
