@@ -468,6 +468,7 @@ pub mod link_club;
 pub mod lakelight;
 pub mod lakecountry_lessons;
 mod northstar_species;
+pub mod northstar_pike_palette;
 mod quality_creature_progression;
 mod northstar_dex_balance;
 pub mod northstar_palette_repair;

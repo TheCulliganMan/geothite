@@ -239,6 +239,7 @@ impl CrystalRuntime {
             crystal_assets::northstar_palette_repair::restore_musketunge_palette(&mut runtime_files)?;
             data.materialize_local_habitat_variety()?;
             data.materialize_regional_dex_order()?;
+            crystal_assets::northstar_pike_palette::apply(&mut runtime_files)?;
             data.materialize_character_continuity()?;
             data.materialize_northstar_opening_quality()?;
             data.materialize_exploration_quality(&mut runtime_files)?;
