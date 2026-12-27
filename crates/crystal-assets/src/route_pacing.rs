@@ -73,17 +73,17 @@ const POSTS: &[Post] = &[
 /// river, story barrier, door or cliff. Copy the route's own dry path block.
 struct Cut(&'static str, (u16, u16), &'static str, (u16, u16));
 const CUTS: &[Cut] = &[
-    Cut("MnR07C00R00", (3, 16), "MnR07C00R00", (2, 16)),
-    Cut("MnR07C00R00", (2, 22), "MnR07C00R00", (2, 16)),
-    Cut("MnR07C00R00", (2, 23), "MnR07C00R00", (2, 16)),
-    Cut("MnR07C00R01", (2, 0), "MnR07C00R00", (2, 16)),
-    Cut("MnR07C00R01", (2, 1), "MnR07C00R00", (2, 16)),
+    Cut("MnR07C00R00", (3, 16), "MnR07C00R00", (8, 11)),
+    Cut("MnR07C00R00", (2, 22), "MnR07C00R00", (8, 11)),
+    Cut("MnR07C00R00", (2, 23), "MnR07C00R00", (8, 11)),
+    Cut("MnR07C00R01", (2, 0), "MnR07C00R00", (8, 11)),
+    Cut("MnR07C00R01", (2, 1), "MnR07C00R00", (8, 11)),
     // Inland footpath past the pie shop, retaining the old scenic loop.
-    Cut("MnR11C00R01", (20, 18), "MnR11C00R01", (20, 17)),
-    Cut("MnR11C00R01", (20, 19), "MnR11C00R01", (20, 17)),
-    Cut("MnR11C00R01", (20, 20), "MnR11C00R01", (20, 17)),
+    Cut("MnR11C00R01", (20, 18), "MnR11C00R01", (20, 15)),
+    Cut("MnR11C00R01", (20, 19), "MnR11C00R01", (20, 15)),
+    Cut("MnR11C00R01", (20, 20), "MnR11C00R01", (20, 15)),
     // Direct walking link over level ground beside the basalt overlook.
-    Cut("MnR11C00R01", (19, 0), "MnR11C00R01", (19, 1)),
+    Cut("MnR11C00R01", (19, 0), "MnR11C00R01", (20, 15)),
 ];
 
 struct Care(
