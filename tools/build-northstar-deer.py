@@ -1,6 +1,6 @@
 """Original native white-tailed deer family: authentic 2603 regional artwork.
 Blender -- OUT [PREVIEW]. Native skin joints and original palette coverage.
-Shedstag deliberately retains detached branching phantom antlers.
+Shedstag retains floating branching phantom antlers, bound through narrow spectral tethers.
 """
 import bpy,bmesh,json,sys,math
 from pathlib import Path
@@ -75,7 +75,7 @@ def sweep(s,name,joint,path,width,depth,kind,normal=(0,0,1)):
    cup=max(0,f)*max(0,1-abs(u)*1.1)*r;p+=across*(width*r*u)+n*(depth*r*f-2.6*cup);col=mix(0,.95*(1-cup),.96*cup)
   else:p+=across*(width*r*u)+n*(depth*r*f);col=mix(.92,.08,0)
   return tuple(p),col
- surface(s,name,joint,26 if kind=='antler' else 24,24,sample)
+ surface(s,name,joint,16 if kind=='tether' else 26 if kind=='antler' else 24,12 if kind=='tether' else 24,sample)
 def leg(s,adult,side,joint,z,hind):
  rows=[(46,side*12,z,0,0),(42,side*13,z,8 if hind else 6,8 if hind else 7),(35,side*13,z-2 if hind else z+1,7 if hind else 5,6),(27,side*14,z-8 if hind else z-1,4,5),(19,side*15,z-9 if hind else z-3,3,4),(12,side*15,z-4,3,3),(5,side*15,z-4,3,4),(3,side*15,z-4,0,0)]
  def sample(t,a):
@@ -94,6 +94,8 @@ for s,adult in [('velvawn',False),('shedstag',True)]:
   sweep(s,'velvet growing bud '+str(side),'head',[(side*6,85,34),(side*7,91,33),(side*9,96,32),(side*9,99,32)],4 if not adult else 2.5,3,'bud')
   if adult:
    # Original Grass/Ghost identity: floating shed antlers beside shoulders.
+   # A thin spectral root follows the native head parent and reaches the actual crest hinge.
+   sweep(s,'spectral shed-antler tether '+str(side),'head',[(side*8,73,31),(side*13,64,23),(side*18,48,7),(side*31,45,3)],2.0,1.3,'tether')
    joint='crest' if side<0 else 'crest_right';mirror=lambda p:(side*p[0],p[1],p[2]);beam=[(28,41,3),(43,62,2),(69,65,0),(52,99,-4)]
    sweep(s,'shed guardian antler main beam '+str(side),joint,list(map(mirror,beam)),5.3,4.5,'antler')
    for k,path in enumerate([[(35,52,3),(31,59,5),(31,70,4),(28,76,3)],[(44,60,2),(40,66,5),(38,77,7),(37,83,7)],[(53,68,0),(52,78,1),(45,83,1),(43,91,0)],[(60,78,-1),(65,88,-1),(65,93,-3),(62,101,-5)]]):

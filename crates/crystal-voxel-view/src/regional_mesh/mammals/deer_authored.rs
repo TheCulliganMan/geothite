@@ -123,7 +123,8 @@ mod tests {
                         .filter(|p| matches!(p.joint.as_str(), "crest" | "crest_right"))
                         .all(|p| p.positions.iter().all(|v| v[0].abs() > 25.))
                 );
-                // Detached guardian beams are the approved GRASS/GHOST identity.
+                // Spectral tethers bind the approved hovering beams without making them rooted skull antlers.
+                assert_eq!(parts.iter().filter(|p|p.joint=="head"&&p.name.starts_with("spectral shed-antler tether")).count(),2);
 
                 for joint in ["crest", "crest_right"] {
                     assert_eq!(

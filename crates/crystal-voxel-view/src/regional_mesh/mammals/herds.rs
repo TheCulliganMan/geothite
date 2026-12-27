@@ -99,6 +99,13 @@ fn moose(m: &mut Model, stage: i32) {
 fn deer(m: &mut Model, adult: bool) {
     let back = if adult { -34 } else { -23 };
     m.brush([0, 49, back - 6]);
+    if adult {
+        // The spectral tethers share HEAD, the parent of both crest joints.
+        // Place each antler's actual root at its existing distinct beam base,
+        // so crest movement cannot leave the tether dangling in space.
+        m.hinge(crate::regional_species::CREST, [-28, 41, 3]);
+        m.hinge(crate::regional_species::RIGHT_CREST, [28, 41, 3]);
+    }
     super::deer_authored::append(m, if adult { "shedstag" } else { "velvawn" });
     // Existing expressive eyes, nose and chin keep the exact native animation.
     m.eyes(HEAD, [0, 75, 50], 10, if adult { 5 } else { 6 });
