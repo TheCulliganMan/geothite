@@ -76,6 +76,68 @@ pub(super) fn overlay_spec(
     Ok(covers_subtile(tileset, block, sub_x, sub_y)?.then(|| (source_handle.clone(), 0)))
 }
 
+/// The two original Route 16 timber bridges use mixed metatiles: the
+/// upper/lower half of each is animated river water and the other half is
+/// the wooden deck. Authenticate the actual source map and board glyph,
+/// not visual color alone. Resolve per source, including the east/west
+/// connection that divides the smaller bridge down its center.
+pub(super) fn prairie_snow_board(
+    source: &ResolvedRenderSource<'_>, block: u16, [x,y]: [i32;2], glyph: u8,
+) -> bool {
+    if source.tileset.tileset_id!="mn_prairie_headwaters" || x<0 || y<0 {
+        return false;
+    }
+    let (bx,by)=(x.div_euclid(4),y.div_euclid(4));
+    let expected=match source.map.map_name.as_str() {
+        "MnR16C00R00" if (source.map.attributes.width,source.map.attributes.height)==(32,24)
+            && (5..=12).contains(&bx) && (11..=12).contains(&by) => 0xca+(by-11) as u16,
+        "MnR16C00R00" if (source.map.attributes.width,source.map.attributes.height)==(32,24)
+            && bx==31 && (14..=15).contains(&by) => 0xca+(by-14) as u16,
+        "MnR16C01R00" if (source.map.attributes.width,source.map.attributes.height)==(16,24)
+            && bx==0 && (14..=15).contains(&by) => 0xca+(by-14) as u16,
+        _ => return false,
+    };
+    block==expected && source.map.blocks.get((by*i32::from(source.map.attributes.width)+bx) as usize)==Some(&block)
+        && match block {
+            0xca => matches!(glyph,0xd3..=0xd7) && y.rem_euclid(4)>=2,
+            0xcb => matches!(glyph,0xd9|0xdb|0xdc) && y.rem_euclid(4)<2,
+            _ => false,
+        }
+}
+
+/// Tint only the original opaque source board pixels on the bridge layer.
+/// Same native four-ink geometry and alpha; the untouched water layer
+/// remains animated and fully passable in either season. The explicit
+/// native day/night RGB555 ramps are authenticated by the rendered 2603
+/// source proof; other pigments are not guessed or globally desaturated.
+pub(super) fn snow_prairie_boards(mask:&[bool], data:&mut [u8]) {
+    let cols=super::CLASSIC_SCROLL_TILES_X as usize;
+    let rows=super::CLASSIC_SCROLL_TILES_Y as usize;
+    let width=cols*8;
+    if mask.len()!=cols*rows || data.len()!=cols*rows*64*4 {return;}
+    for (tile,enabled) in mask.iter().enumerate() {
+        if !enabled {continue;}
+        let (tx,ty)=(tile%cols*8,tile/cols*8);
+        for v in 0..8 {
+            for u in 0..8 {
+                let p=(ty+v)*width*4+(tx+u)*4;
+                if data[p+3]!=255 {continue;}
+                let old=[data[p],data[p+1],data[p+2]];
+                let new=match old {
+                    [198,148,57] => [222,234,241],
+                    [165,123,24] => [172,189,204],
+                    [57,57,57] => [75,94,111],
+                    [99,74,123] => [111,131,206],
+                    [66,33,41] => [86,105,179],
+                    [0,0,0] => [37,52,108],
+                    _ => continue,
+                };
+                data[p..p+3].copy_from_slice(&new);
+            }
+        }
+    }
+}
+
 /// Keeps every ordinary map and every Foot actor at exactly its previous depth.
 /// Apply identically in full actor spawn and every retained-motion update.
 pub(super) fn actor_depth(
