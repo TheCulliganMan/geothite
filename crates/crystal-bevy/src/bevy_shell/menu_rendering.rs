@@ -8085,10 +8085,9 @@ fn render_playfield(
                         // The 3D renderer must use the same selected local wardrobe as the
                         // generated 2D actor. Keep authored native-sheet IDs when a
                         // custom bank was used instead of the generated design.
-                        source_id: Arc::from(match look {
-                            Some(northstar_field::Look::Person { design, .. } | northstar_field::Look::LinkStaff(design)) if strides.is_some() => design.source,
-                            _ => model_source_id.as_str(),
-                        }),
+                        source_id: Arc::from(if strides.is_some() {
+                            look.and_then(northstar_field::Look::model_source).unwrap_or(model_source_id.as_str())
+                        } else { model_source_id.as_str() }),
                         field_design: match look {
                             Some(northstar_field::Look::Person { design, .. } | northstar_field::Look::LinkStaff(design)) if strides.is_some() => {
                                 Some(design)

@@ -157,3 +157,29 @@ fn northstar_open_quest_dialogue_survives_2d_3d_switch() {
     assert_eq!(before.state_checksum, after.state_checksum);
     assert_eq!(before.overworld.tile, after.overworld.tile);
 }
+
+#[test]
+fn six_family_skin_choices_use_the_same_authored_mom_model() {
+    let d = crystal_render_api::northstar_cast::find("mn_resident_mom").unwrap();
+    for skin in 0..6 {
+        let appearance = crystal_core::player_appearance::PlayerAppearance {
+            skin,
+            ..Default::default()
+        };
+        let ramp = appearance.skin_colors();
+        let look = super::super::northstar_field::Look::Person {
+            design: d,
+            skin: Some(ramp),
+        };
+        let source = look.model_source().unwrap();
+        let model = crystal_render_api::northstar_cast::FAMILY_MOM_LOOKS
+            .iter()
+            .find(|m| m.source == source)
+            .unwrap();
+        assert_eq!(model.skin, ramp[1]);
+        assert_eq!(
+            crystal_voxel_view::authored_actor_source(source),
+            Some(source)
+        );
+    }
+}

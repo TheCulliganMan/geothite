@@ -2717,6 +2717,65 @@ pub const LINK_TIME: Design = field_design(
     (Hair::Bob, Hat::None, Cut::Blazer, Mark::Spectacles),
 );
 
+/// Model identities for the six native family skin tones. Mom keeps her
+/// blouse, hair and jewelry; the exact player family colors stay in 2D.
+pub const FAMILY_MOM_LOOKS: [Design; 6] = [
+    field_design(
+        "mn_resident_mom_wardrobe_family_warm",
+        true,
+        [1.38, 1.00],
+        [
+            0xffb789, 0x82402d, 0x41856b, 0x384159, 0xf6e0b9, 0xd89137, 0x5d3a31,
+        ],
+        (Hair::Bob, Hat::None, Cut::Tunic, Mark::Pin),
+    ),
+    field_design(
+        "mn_resident_mom_wardrobe_family_light",
+        true,
+        [1.38, 1.00],
+        [
+            0xffccaa, 0x82402d, 0x41856b, 0x384159, 0xf6e0b9, 0xd89137, 0x5d3a31,
+        ],
+        (Hair::Bob, Hat::None, Cut::Tunic, Mark::Pin),
+    ),
+    field_design(
+        "mn_resident_mom_wardrobe_family_gold",
+        true,
+        [1.38, 1.00],
+        [
+            0xe99a59, 0x82402d, 0x41856b, 0x384159, 0xf6e0b9, 0xd89137, 0x5d3a31,
+        ],
+        (Hair::Bob, Hat::None, Cut::Tunic, Mark::Pin),
+    ),
+    field_design(
+        "mn_resident_mom_wardrobe_family_tan",
+        true,
+        [1.38, 1.00],
+        [
+            0xce7651, 0x82402d, 0x41856b, 0x384159, 0xf6e0b9, 0xd89137, 0x5d3a31,
+        ],
+        (Hair::Bob, Hat::None, Cut::Tunic, Mark::Pin),
+    ),
+    field_design(
+        "mn_resident_mom_wardrobe_family_brown",
+        true,
+        [1.38, 1.00],
+        [
+            0xa4513c, 0x82402d, 0x41856b, 0x384159, 0xf6e0b9, 0xd89137, 0x5d3a31,
+        ],
+        (Hair::Bob, Hat::None, Cut::Tunic, Mark::Pin),
+    ),
+    field_design(
+        "mn_resident_mom_wardrobe_family_deep",
+        true,
+        [1.38, 1.00],
+        [
+            0x793c38, 0x82402d, 0x41856b, 0x384159, 0xf6e0b9, 0xd89137, 0x5d3a31,
+        ],
+        (Hair::Bob, Hat::None, Cut::Tunic, Mark::Pin),
+    ),
+];
+
 /// Additional field-only designs retain the exact established appearance.
 pub const EXTENDED_CAST_GROUPS: &[&[Design]] = &[
     CIVILIAN_WARDROBES,
@@ -2735,4 +2794,5 @@ pub const EXTENDED_CAST_GROUPS: &[&[Design]] = &[
     &[LINK_TRADE],
     &[LINK_BATTLE],
     &[LINK_TIME],
+    &FAMILY_MOM_LOOKS,
 ];
