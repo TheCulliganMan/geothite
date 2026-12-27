@@ -911,6 +911,7 @@ impl GameDataSet {
                 }
                 "MnGrandRapids" => {
                     let a = "MnN2NorthTech";
+                    grand_rapids_gate(&mut m, &free)?;
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
                     beat(
                         &mut m,
@@ -1043,10 +1044,96 @@ fn uniquify(m: &mut MapModule) {
             replace(s);
         }
     }
+    for event in &mut m.events.coord_events {
+        replace(&mut event.script_name);
+    }
     for obj in &mut m.objects {
         replace(&mut obj.script);
         if let Some(s) = &mut obj.object_identifier {
             replace(s);
         }
     }
+}
+
+/// Restore a real eastbound story checkpoint at the final expanded town's
+/// two road lanes. Returning from Duluth never strands a player, and older
+/// saves with later proof are already clear. The keeper is on nearby walkable
+/// ground, not on either crossing lane.
+fn grand_rapids_gate(m: &mut MapModule, free: &[(u16, u16)]) -> Result<()> {
+    let x = m.attributes.width * 2 - 2;
+    let name = "MnN2NorthEastGate";
+    let mut gate = vec![
+        c("readvar", &["VAR_FACING"]),
+        c("ifnotequal", &["RIGHT", DONE]),
+    ];
+    for flag in [
+        DEPOT,
+        "EVENT_MN_LIGHTHOUSE_SIGNAL",
+        "EVENT_MN_SURVEY_RESTORED",
+    ] {
+        gate.extend(guard(flag, true, DONE));
+    }
+    gate.extend(guard("ENGINE_ICEBADGE", true, DONE));
+    gate.extend(say(
+        m,
+        "MnGrandRapidsEastCheckEvidenceText",
+        &[
+            "TECH: Wait! The depot must read Finn's meter.",
+            "Find the Survey Depot in town before going east to Duluth.",
+        ],
+    ));
+    gate.extend([
+        c("applymovement", &["PLAYER", "MnN2NorthEastRetreat"]),
+        end(),
+    ]);
+    put(m, name, gate);
+    put(
+        m,
+        "MnN2NorthEastRetreat",
+        vec![c("step", &["LEFT"]), c("step_end", &[])],
+    );
+    let lanes: Vec<_> = [24, 25]
+        .into_iter()
+        .filter(|&y| free.contains(&(x, y)) && free.contains(&(x - 1, y)))
+        .collect();
+    ensure!(
+        !lanes.is_empty(),
+        "no safe eastbound Survey Depot checkpoint"
+    );
+    for y in lanes {
+        m.events.coord_events.push(crystal_core::map::CoordEvent {
+            x,
+            y,
+            scene_id: "-1".into(),
+            script_name: name.into(),
+        });
+    }
+    let &(xx, yy) = free
+        .iter()
+        .filter(|&&(xx, yy)| {
+            xx.abs_diff(x) <= 4
+                && yy.abs_diff(24) <= 3
+                && yy != 24
+                && yy != 25
+                && !m.objects.iter().any(|o| o.x == xx && o.y == yy)
+        })
+        .min_by_key(|&&(xx, yy)| xx.abs_diff(x) + yy.abs_diff(24))
+        .context("Survey Depot roadside keeper")?;
+    let (guard_actor, _) = resident("MnN2NorthEastOfficer", "SPRITE_OFFICER", (xx, yy), "DOWN");
+    m.objects.push(guard_actor);
+    let mut tips = vec![c("faceplayer", &[])];
+    tips.extend(guard(DEPOT, true, "MnN2NorthEastClear"));
+    tips.push(c("jumptext", &["MnGrandRapidsEastCheckEvidenceText"]));
+    put(m, "MnN2NorthEastOfficer", tips);
+    put(
+        m,
+        "MnN2NorthEastClear",
+        vec![c("jumptext", &["MnN2NorthEastClearText"])],
+    );
+    text(
+        m,
+        "MnN2NorthEastClearText",
+        &["The meter is read. Route 10 is clear. Safe travels!"],
+    );
+    Ok(())
 }
