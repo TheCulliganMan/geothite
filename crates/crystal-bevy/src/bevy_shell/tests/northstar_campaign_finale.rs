@@ -49,17 +49,20 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     }
     let s = c.snapshot().expect("settled northern checkpoint");
     assert!(s.battle.is_none() && s.ui.text.is_none() && s.ui.menu.is_none());
-    assert!(matches!(
-        s.overworld.map_name.as_str(),
-        "MnDuluthHarborWorkshop"
-            | "MnDuluth"
-            | "MnDuluthGym"
-            | "MnGrandMarais"
-            | "MnBoundaryIntake"
-            | "MnBoundaryLanding"
-            | CAMP
-            | ROOM
-    ));
+    assert!(
+        s.overworld.map_name.starts_with("MnR11C")
+            || matches!(
+                s.overworld.map_name.as_str(),
+                "MnDuluthHarborWorkshop"
+                    | "MnDuluth"
+                    | "MnDuluthGym"
+                    | "MnGrandMarais"
+                    | "MnBoundaryIntake"
+                    | "MnBoundaryLanding"
+                    | CAMP
+                    | ROOM
+            )
+    );
     (root, r, c)
 }
 
@@ -197,7 +200,19 @@ fn coast(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
             walk_to(c, r, (5, 6));
             travel(c, GameButton::Down, "MnR11C00R00", (23, 22));
         }
-        // The accepted compact coast reaches town by its walking seam.
+    }
+    if c.snapshot()
+        .expect("actual coast")
+        .overworld
+        .map_name
+        .starts_with("MnR11C")
+    {
+        // Follow the established shore trail along the western chunks before
+        // turning east toward the town; no optional cabin visit.
+        if super::super::authored_route_fixture::position(c).1 > 24 {
+            road(c, r, 11, (23, 24));
+            continue_in_place(c, root, r, "campaign-upper-shore-trail");
+        }
         road(c, r, 11, (71, 8));
         travel(c, GameButton::Right, "MnGrandMarais", (0, 8));
         finish(c);

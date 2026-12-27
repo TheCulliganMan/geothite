@@ -212,11 +212,16 @@ fn drive_road(
     let original_blocked = grid.blocked.clone();
     let mut blocked_attempts = 0;
     let mut refused = std::collections::HashSet::new();
-    for _ in 0..2048 {
+    let mut reached = std::collections::HashMap::<(i16, i16), usize>::new();
+    for step in 0..2048 {
         let old = position(c);
         if old == target {
             return true;
         }
+        if step % 128 == 0 {
+            println!("native route {prefix} step {step} at {old:?} toward {target:?}");
+        }
+        *reached.entry(old).or_default() += 1;
         // Native hops can land beyond the planned adjacent tile. Encounters
         // also settle movement before returning control. Observe that landing
         // before choosing another direction, as an actual player must.
@@ -343,9 +348,23 @@ fn drive_road(
             );
         } else {
             blocked_attempts = 0;
+            let actual = position(c);
+            if reached.get(&actual).copied().unwrap_or(0) >= 3
+                && reached.get(&old).copied().unwrap_or(0) >= 3
+            {
+                if refused.insert((old, button)) {
+                    println!(
+                        "Observed native repeated edge {old:?} {button:?} -> {actual:?}; replanning"
+                    );
+                }
+            }
         }
     }
-    panic!("bounded native {prefix} road did not reach {target:?}");
+    save_earned_road(c, n, "bounded-actual");
+    panic!(
+        "bounded native {prefix} road did not reach {target:?}; actual {:?}",
+        position(c)
+    );
 }
 
 #[test]
