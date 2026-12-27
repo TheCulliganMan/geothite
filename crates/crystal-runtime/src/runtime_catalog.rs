@@ -236,6 +236,7 @@ impl CrystalRuntime {
             data.materialize_quality_optional_towns()?;
             data.materialize_quality_creature_progression()?;
             data.materialize_dex_balance()?;
+            crystal_assets::northstar_palette_repair::restore_musketunge_palette(&mut runtime_files)?;
             data.materialize_local_habitat_variety()?;
             data.materialize_regional_dex_order()?;
             data.materialize_character_continuity()?;
