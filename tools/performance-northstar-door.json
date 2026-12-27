@@ -1,0 +1,15 @@
+[
+  {
+    "name": "northstar-link-club-stair-transition",
+    "map": "MnRochesterPokecenter1F",
+    "tile": [1, 7],
+    "fixture": "field",
+    "prepare": [],
+    "steps": [
+      {"key": "wait", "until": {"seconds": 2}, "timeout_seconds": 15},
+      {"key": "left", "until": {"map": "Pokecenter2F", "battle": false}, "timeout_seconds": 30},
+      {"key": "wait", "until": {"map": "Pokecenter2F", "seconds": 2}, "timeout_seconds": 15}
+    ],
+    "seconds": 8
+  }
+]
