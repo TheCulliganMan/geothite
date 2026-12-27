@@ -672,6 +672,26 @@ mod tests {
             assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total>=8,"{} ink edge coverage",p.name);
         }
         assert_eq!(parts.iter().filter(|p|p.name=="raised blade of spiral foam").count(),2);
+        // The guardian is a living breaker, not a helmet and armored
+        // humanoid. Real crown surf spans from shoulder to outer curl,
+        // filling volume above its characteristic open centre; both
+        // broad spilling tongues reach the supporting shallow pool.
+        let upper=parts.iter().filter(|p|p.name=="raised blade of spiral foam")
+            .max_by(|a,b|a.positions.iter().map(|p|p[1]).fold(0.,f32::max)
+                .total_cmp(&b.positions.iter().map(|p|p[1]).fold(0.,f32::max))).unwrap();
+        let span=|p:&Part, axis:usize|p.positions.iter().map(|p|p[axis]).fold(f32::NEG_INFINITY,f32::max)
+            -p.positions.iter().map(|p|p[axis]).fold(f32::INFINITY,f32::min);
+        assert!(span(upper,0)>60. && span(upper,1)>37.);
+        assert!(upper.positions.iter().any(|p|p[1]>102.));
+        assert!(upper.pigments.iter().filter(|p|p[0]>.8).count()*100/upper.pigments.len()>=27);
+        for name in ["jagged base spray blade 3","jagged base spray blade 4"] {
+            let sheet=parts.iter().find(|p|p.name==name).unwrap();
+            assert!(span(sheet,0)>30. && span(sheet,1)>30. && span(sheet,2)>20.);
+            assert!(sheet.positions.iter().any(|p|p[1]<2.5));
+        }
+        let mask=parts.iter().find(|p|p.name=="angular water mask").unwrap();
+        assert!(span(mask,0)>38. && span(mask,2)>30.,"the horned wave lip continues directly into the breaker");
+
         assert_eq!(parts.iter().filter(|p|p.name=="forked crown crest").count(),2);
         assert_eq!(parts.iter().filter(|p|p.name.starts_with("jagged base spray blade")).count(),5);
         assert_eq!(parts.iter().filter(|p|p.name=="tiny pointed spectral gaze"&&p.joint=="focus_0").count(),2);
