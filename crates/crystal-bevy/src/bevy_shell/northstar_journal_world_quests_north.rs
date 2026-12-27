@@ -393,7 +393,7 @@ mod tests {
         let old = super::super::super::TRIPS.len();
         let blank = BTreeSet::new();
         assert_eq!(south, 4);
-        assert_eq!(super::super::trip_count(&full), base + south + 4);
+        assert_eq!(super::super::trip_count(&full), base + south + 4 + 2);
         assert_eq!(
             super::super::trip(base - old, &blank, &full).title,
             "THE LOST KITE"

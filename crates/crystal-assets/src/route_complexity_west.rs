@@ -54,6 +54,7 @@ const ROUTES: &[Route] = &[
                 "Follow the wooded",
                 "bends to the dam.",
             ),
+            ("MN_R15_SIGN_01Text", "LAKE CIRCUIT at", "DETROIT station."),
             (
                 "MN_R15_SIGN_02Text",
                 "East path bends",
@@ -102,6 +103,7 @@ const ROUTES: &[Route] = &[
                 "Follow the lanes",
                 "around windbreaks.",
             ),
+            ("MN_R16_SIGN_MOORHEADText", "RED RIVER WATCH", "Ask river neighbor"),
             (
                 "MN_R16_SIGN_LOW_BANKText",
                 "Long route east",
@@ -347,5 +349,27 @@ impl GameDataSet {
             *tile = landing;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod quest_sign_tests {
+    use super::*;
+
+    #[test]
+    fn western_quest_signs_keep_original_direction_and_native_line_width() {
+        for (map, label, direction, clue) in [
+            ("MnR15C00R00", "MN_R15_SIGN_01Text", "Follow the wooded", "LAKE CIRCUIT at"),
+            ("MnR16C00R00", "MN_R16_SIGN_MOORHEADText", "Follow the lanes", "RED RIVER WATCH"),
+        ] {
+            let route = ROUTES.iter().find(|route| route.id == map).unwrap();
+            let rows: Vec<_> = route.signs.iter().filter(|(key, ..)| *key == label).collect();
+            assert_eq!(rows.len(), 2, "{map}: retain route direction and quest cue");
+            assert_eq!(rows[0].1, direction);
+            assert_eq!(rows[1].1, clue);
+            for (_, first, second) in rows {
+                assert!(first.chars().count() <= 18 && second.chars().count() <= 18);
+            }
+        }
     }
 }
