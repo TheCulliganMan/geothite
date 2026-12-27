@@ -10,6 +10,7 @@ use super::{
 };
 
 mod fish;
+mod pike_authored;
 mod invertebrates;
 mod serpents;
 mod wetlands;

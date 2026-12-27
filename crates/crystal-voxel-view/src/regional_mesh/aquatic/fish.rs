@@ -703,161 +703,41 @@ fn burbot(m: &mut Model, adult: bool) {
     }
 }
 
+/// Long source-authentic northern pike; native eye/jaw/fin/tail joints remain.
 fn pike(m: &mut Model, stage: i32) {
-    let jaw = if stage == 3 { 78 } else { 78 + stage * 10 };
-    let [dark, light, white] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 45, -1], [27, 23, 53], |p| {
-        let bars = ((p.z * 14. + p.y * 3.).cos() - 0.28) * 1.7;
-        let mask = ((0.78 - p.y.abs()) * 4.).clamp(0., 1.);
-        let chin = ((-p.y - 0.25) * 3.).clamp(0., 1.);
-        dark.lerp(light, bars.clamp(0., 1.) * mask)
-            .lerp(white, chin)
-    });
-    mantle(m, HEAD, [0, 44, 35], [30, 26, 32], |p| {
-        let mask = ((0.22 - (p.y - 0.44 * p.z).abs()) * 7.).clamp(0., 1.);
-        let chin = ((-p.y - 0.09) * 4.).clamp(0., 1.);
-        dark.lerp(light, mask).lerp(white, chin)
-    });
-    let lip = m.jaw([0, 39, 46]);
-    gills(
-        m,
-        [LIGHT, DARK],
-        [if stage == 3 { 36 } else { 29 }, 44, 18],
-        13 + 3 * stage,
-    );
-    m.tilt(lip, WHITE, [0, 36, 56], [22, 9, jaw - 51], [6, 0, 0]);
-    if stage < 3 {
-        m.taper(HEAD, LIGHT, [0, 48, 44], [0, 44, jaw], 18, 3);
-        m.tilt(lip, INK, [0, 41, 64], [21, 4, jaw - 67], [8, 0, 0]);
-    } else {
-        m.block(HEAD, DARK, [0, 44, 66], [22, 14, 13]);
-        m.block(HEAD, LIGHT, [0, 47, 78], [20, 11, 5]);
-        m.block(HEAD, INK, [0, 44, 80], [16, 5, 4]);
-        m.pair(HEAD, DARK, [10, 54, 81], [4, 3, 3]);
-        m.block(lip, LIGHT, [0, 38, 76], [19, 3, 8]);
-        for i in 0..3 {
-            m.pair(HEAD, LIGHT, [25, 46, 12 + i * 9], [13, 20, 7]);
-        }
+    let (species,spacing,size,width) = if stage == 1 { ("pikeling",12,6,18) } else { ("pikeman",16,7,24) };
+    super::pike_authored::append(m,species);
+    m.jaw([0,33,44]);
+    gills(m,[LIGHT,DARK],[width-3,43,26],13+2*stage);
+    eyes(m,[52,51],spacing,size);
+    for (s,joint) in FINS {
+        m.brow([s*spacing,59,52],if stage==1 {DARK} else {LIGHT},[8,3,5],s*19);
+        m.hinge(joint,[s*(width-7),37,12]);
     }
-    eyes(m, [51, 54], 22, 8);
-    for (s, joint) in FINS {
-        m.brow(
-            [s * 21, 60, 54],
-            if stage == 1 { DARK } else { LIGHT },
-            [11, 4, 7],
-            s * 23,
-        );
-        if stage > 1 {
-            for i in 0..3 {
-                let z = 55 + 6 * i;
-                m.taper(
-                    lip,
-                    WHITE,
-                    [s * (17 - i), 36, z],
-                    [s * (18 - i), 45 - i, z + 2],
-                    3,
-                    0,
-                );
-            }
-        }
-        m.leaf(HEAD, DARK, [s * 10, 58, 63], [s * 32, 73, 27], 8, 7);
-        fin(
-            m,
-            joint,
-            [LIGHT, DARK],
-            [s * 18, 43, 16],
-            [s * (38 + 7 * stage), 10, -20],
-            13 + stage,
-        );
-        if stage > 1 {
-            m.leaf(
-                HEAD,
-                LIGHT,
-                [s * 12, 58, 24],
-                [s * (18 + stage * 6), 76, -20],
-                11,
-                7,
-            );
-        }
-    }
-    m.tail_pivots([10, 48, -29], [38, 56, -63]);
-    m.taper(RIGHT, DARK, [2, 45, -19], [39, 57, -64], 23, 7);
-    sail(
-        m,
-        RIGHT,
-        [LIGHT, DARK],
-        [7, 54, -26],
-        [29, 57, -62],
-        19 + 4 * stage,
-        stage + 3,
-    );
-    fork(m, DARK, [38, 56, -63], 26, 28);
+    m.tail_pivots([0,43,-46],[18,49,-89]);
 }
 
-/// Squat, living pressure-chamber muskellunge, from the reviewed native
-/// front/rear sprite. Do not reuse the northern pike's long lance face.
+/// Long pressure-chamber muskellunge: exact original authored paired chamber
+/// plates and recoil fins retained; the new body/skull/tail use the 949b art.
 fn musketunge(m: &mut Model) {
-    let [blue, violet, white, ink] = [LIGHT, DARK, WHITE, INK].map(|c| m.pigment(c));
-    mantle(m, BODY, [0, 42, -9], [30, 27, 42], |p| {
-        blue.lerp(violet, (0.12 + 0.68 * (-p.y).max(0.)).clamp(0., 1.))
-    });
-    // Blender-authored, hand-shaped closed pressure plates and bracing
-    // fins. The imported cage is never retained as a separate render.
-    // Every point is part of the same native skin, palette and clip rig.
+    let [blue,violet,white,ink]=[LIGHT,DARK,WHITE,INK].map(|c|m.pigment(c));
+    super::pike_authored::append(m,"musketunge");
     append_musketunge_carapace(m);
-    // A broad sloped skull and broad hollow water-launching mouth.
-    m.surface(HEAD, "sloped muzzle skull", [32, 24], |row, a| {
-        let t = row as f32 / 24.;
-        let (f, u) = a.sin_cos();
-        let span = (PI * t).sin().max(0.).powf(0.47);
-        let p = Vec3::new(
-            24. * span * u,
-            48. + 15. * (1. - t) + span * (14. * f - 5. * t),
-            3. + 65. * t,
-        );
-        let stripe = (1. - 6. * (u.abs() - 0.34).abs()).max(0.) * f.max(0.);
-        (
-            p,
-            blue.lerp(violet, 0.48 * (-f).max(0.))
-                .lerp(white, stripe * 0.48),
-        )
+    // The thin, genuine recessed water-launching mouth is now long and flat
+    // like the approved pike portrait. No square nozzle protrudes from it.
+    let rings=[(69.,0.,0.),(76.,11.,3.),(86.,17.,4.),(98.,18.,4.),(106.,15.,3.),(106.,11.,2.),(87.,10.,2.),(70.,0.,0.)];
+    m.surface(HEAD,"pressure mouth",[40,7],|row,a| {
+        let (z,w,h)=rings[row as usize];let (f,u)=a.sin_cos();
+        let p=Vec3::new(w*u,35.+h*f,z);
+        let color=match row {0..=2=>blue,3..=4=>white,5=>violet,_=>ink};(p,color)
     });
-    // The quadrilateral opening is a genuine recessed throat with thick
-    // organic lips, not nostrils in an opaque cuboid.
-    let rings = [
-        (36., 0., 0.),
-        (46., 14., 9.),
-        (59., 23., 14.),
-        (68., 24., 15.),
-        (72., 21., 12.),
-        (71., 16., 8.),
-        (59., 13., 7.),
-        (48., 0., 0.),
-    ];
-    m.surface(HEAD, "pressure mouth", [40, 7], |row, a| {
-        let (z, w, h) = rings[row as usize];
-        let (f, u) = a.sin_cos();
-        let square = |v: f32| v.signum() * v.abs().powf(0.40);
-        let p = Vec3::new(w * square(u), 40. + h * square(f), z);
-        let color = match row {
-            0..=2 => blue,
-            3..=4 => white,
-            5 => violet,
-            _ => ink,
-        };
-        (p, color)
-    });
-    let lip = m.jaw([0, 34, 47]);
-    m.tilt(lip, LIGHT, [0, 25, 62], [20, 5, 15], [0, 0, 0]);
-    // Compact fierce near-side eyes frame the slopes under the armored cheeks.
-    eyes(m, [53, 48], 19, 8);
-    for (s, joint) in FINS {
-        m.brow([s * 18, 61, 53], LIGHT, [11, 3, 6], s * 24);
-        m.hinge(joint, [s * 15, 30, 5]);
+    m.jaw([0,34,47]);
+    eyes(m,[53,58],19,8);
+    for (s,joint) in FINS {
+        m.brow([s*18,61,59],LIGHT,[11,3,6],s*24);
+        m.hinge(joint,[s*15,30,5]);
     }
-    m.tail_pivots([4, 49, -32], [22, 74, -59]);
-    m.taper(RIGHT, DARK, [3, 47, -27], [22, 74, -59], 18, 7);
-    fork(m, LIGHT, [22, 74, -59], 23, 23);
+    m.tail_pivots([0,43,-46],[18,49,-89]);
 }
 
 #[derive(serde::Deserialize)]
@@ -939,7 +819,8 @@ mod musketunge_shape_tests {
             ("segmented armor rib", 6),
             ("pressure mouth", 1),
             ("recoil fin", 2),
-            ("tail fan", 1),
+            ("upper forked tail lobe", 1),
+            ("lower forked tail lobe", 1),
         ] {
             assert_eq!(
                 m.parts
