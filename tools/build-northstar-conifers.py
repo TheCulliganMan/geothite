@@ -24,7 +24,7 @@ def rotate(a):return V(cos(a),sin(a),0)
 
 class Mesh:
     def __init__(self):
-        self.p=[];self.f=[];self.c=[];self.leaf=[];self.lod=[]
+        self.p=[];self.f=[];self.c=[];self.leaf=[];self.lod=[];self.coarse=set();self.sprays=[]
     def vertex(self,p,c,leaf):
         self.p.append(tuple(p));self.c.append(c);self.leaf.append(leaf);return len(self.p)-1
     def tri(self,a,b,c):
@@ -62,6 +62,8 @@ class Mesh:
         # A feather-fan: six jagged edges, a bent spine and an underside.
         # Needle tips taper along the actual woody branch direction, while
         # light top facets read as separate needle bundles at game scale.
+        first=len(self.f)
+        self.sprays.append((a.copy(),b.copy(),width,thick,green))
         axis=(b-a).normalized()
         side=Z.cross(axis).normalized()
         if side.length<.1:side=V(0,1,0)
@@ -81,6 +83,7 @@ class Mesh:
         for i in range(len(ids)):
             j=(i+1)%len(ids)
             self.tri(top,ids[j],ids[i]);self.tri(low,ids[i],ids[j])
+        self.coarse.update(range(first,len(self.f)))
         # Keep the leader and both long tips on the distant six-lobe
         # shape; the deepest serrations/needles are for the near mesh.
         selection=[ids[i] for i in (0,2,4,6,8,10)]
@@ -88,14 +91,54 @@ class Mesh:
             j=(i+1)%len(selection)
             self.lod.extend([(top,selection[j],selection[i]),(low,selection[i],selection[j])])
         return positions
+    def fine_spray(self,a,b,width,thick,green,pine):
+        axis=(b-a).normalized()
+        side=Z.cross(axis)
+        if side.length<.1:side=V(1,0,0)
+        else:side.normalize()
+        # Fine needles rise from a slim living stem, in paired alternating
+        # sprays. Pearlescent needle edges are narrow facets, not large
+        # polygonal leaves. Growth is shorter and denser on spruce.
+        for j in range(4):
+            t=.16+.173*j
+            p=a.lerp(b,t)
+            taper=(1.-t)**.63
+            for sign in [-1.,1.]:
+                out=side*sign
+                length=width*(.86+.30*rng.random())*taper
+                # A natural bundle of three closely spaced narrow needles:
+                # two on each side and one rising gently above the stem.
+                q=p+out*length+axis*(b-a).length*(.18+.045*rng.random())+Z*(thick*.65)
+                self.needle(p,q,width*(.155 if pine else .18),thick*.34,green)
+                p2=a.lerp(b,t+.04)
+                q2=p2+out*(length*.76)+axis*(b-a).length*.12+Z*thick*(.86 if sign==1 else -.23)
+                if j%2==0: self.needle(p2,q2,width*(.13 if pine else .16),thick*.27,green)
+        # A genuinely slender central leaf/leader runs out to the tip;
+        # a few points in the negative space make the tuft read as pine.
+        self.needle_core(a,b,width*.49,thick*.92,green)
+    def needle_core(self,a,b,width,thick,green):
+        # The dense innermost needles are represented as a narrow solid
+        # spine of clustered material. Individual needles extend beyond
+        # that body; the broad paper fan is never drawn on the near mesh.
+        axis=(b-a).normalized();side=Z.cross(axis)
+        if side.length<.1:side=V(1,0,0)
+        else:side.normalize()
+        pts=[a,a.lerp(b,.32)+side*width,a.lerp(b,.65)+side*width*.73,
+             b,a.lerp(b,.65)-side*width*.68,a.lerp(b,.32)-side*width]
+        ring=[self.vertex(p,color(green,.78+.18*rng.random()),True) for p in pts]
+        center=a.lerp(b,.50)
+        top=self.vertex(center+Z*thick,color(green,1.14),True)
+        low=self.vertex(center-Z*thick*.69,color(green,.70),True)
+        for j in range(6):
+            k=(j+1)%6;self.tri(top,ring[k],ring[j]);self.tri(low,ring[j],ring[k])
     def needle(self,a,b,width,thick,green):
         axis=(b-a).normalized();side=Z.cross(axis).normalized()
         if side.length<.1:side=V(0,1,0)
         mid=mix(a,b,.43)
         idx=[self.vertex(q,color(green,k),True) for q,k in [
-            (a,.82),(mid+side*width,.95),(b,1.13),(mid-side*width,.87),(mid+Z*thick,1.21)]]
-        p,q,r,s,t=idx
-        for x,y,z in [(p,t,q),(q,t,r),(r,t,s),(s,t,p),(p,q,r),(p,r,s)]:self.tri(x,y,z)
+            (a,.82),(mid+side*width,.95),(b,1.13),(mid-side*width+Z*thick,1.06)]]
+        p,q,r,s=idx
+        for x,y,z in [(p,r,q),(p,s,r),(q,r,s),(p,q,s)]:self.tri(x,y,z)
 
 def hull(points):
     p=sorted(set((v[0],v[1]) for v in points))
@@ -131,7 +174,7 @@ def sculpt(kind):
             a=rotate(1.6+i*2.1)
             m.tube([trunk(z),trunk(z)+a*.09+Z*.025],[.018,.007],bark,5)
     branch_plan=[]
-    levels=[(.39, .66,4),(.49, .92,4),(.60,1.01,4),(.70,.92,4),(.80,.64,3),(.91,.36,3)] if pine else [(.13,1.09,5),(.25,.97,4),(.37,.84,4),(.49,.71,4),(.61,.59,3),(.73,.44,3),(.85,.29,3),(.94,.15,2)]
+    levels=[(.39, .66,4),(.49, .92,4),(.60,1.01,4),(.70,.92,4),(.80,.64,3),(.91,.36,3)] if pine else [(.13,1.09,6),(.25,.97,5),(.37,.84,4),(.49,.71,4),(.61,.59,3),(.73,.44,3),(.85,.29,2),(.94,.15,1)]
     phase=rng.uniform(0,tau)
     for row,(z,radius,count) in enumerate(levels):
         for limb in range(count):
@@ -152,49 +195,43 @@ def sculpt(kind):
                 start=root+radial*r*t+side*r*.12*t+Z*((.011 if pine else -.038)*(1-t))
                 q=start+radial*r*.21+side*r*.25*dir+Z*(.017 if pine else .035)
                 if j==0 and (limb+row)%2==0: m.tube([start,q],[.005,.0018],bark,4)
-                tip=q+radial*r*.34+side*r*.10*dir+Z*(.055 if pine else .065)
-                width=r*(.165 if pine else .22)
+                tip=q+radial*r*.34+side*r*.10*dir+Z*(.055 if pine else (.050-.035*(1-z)))
+                width=r*(.165 if pine else .25)
                 m.spray(start,tip,width,.011 if pine else .009,leaf)
                 branch_plan.append((q,tip,width,dir,r,radial,side))
-            m.spray(mix(root,elbow,.45 if pine else .26),end+radial*r*.15+Z*(.041 if pine else .055),r*(.19 if pine else .22),.012,leaf)
+            m.spray(mix(root,elbow,.45 if pine else .26),end+radial*r*.15+Z*(.041 if pine else (.052-.060*(1-z))),r*(.19 if pine else .25),.012,leaf)
             branch_plan.append((shoulder,end+radial*r*.12,r*.10,1,r,radial,side))
     if not pine:
         # Interstitial shorter branch sprays obscure the exposed trunk
         # between large whorls. Staggered tips build a dense, botanical
         # spruce outline while the pine remains deliberately airy.
         for row,(z,radius,_) in enumerate(levels[:-1]):
-            for j in range(2):
-                a=phase+row*2.39+(j+.2)*pi
+            for j in range(3):
+                a=phase+row*2.39+(j+.2)*tau/3.
                 axis=rotate(a);side=rotate(a+pi/2)
                 start=trunk(z+.065)
-                end=start+axis*radius*.55+side*radius*.10+Z*.045
-                m.spray(start,end,radius*.18,.011,leaf)
+                end=start+axis*radius*.65+side*radius*.10+Z*.025
+                m.spray(start,end,radius*.23,.011,leaf)
     # The tapered central leader gains small shoots reaching up to the tip.
     m.spray(trunk(.89)+rotate(.4)*.015,trunk(1.)+Z*.005,.075,.010,leaf)
     farv=len(m.p);farf=len(m.f)
     outline=hull(m.p)
-    # Fine needles trail between the principal sprays. The distant subset
-    # keeps every extreme: all extra detail is strictly inside its hull.
-    for i,(a,b,w,dir,r,axis,side) in enumerate(branch_plan):
-        if (i%2==0 if not pine else i%3==0):continue
-        origin=mix(a,b,.40)
-        tip=mix(a,b,.80)+side*w*.72*dir+axis*r*.025+Z*.012
+    # Every visible near branchlet is rebuilt as fine needle bundles.
+    # Coarse sprays remain ONLY in the proven distant LOD, and all near
+    # needles remain within its horizontal convex hull and vertical bounds.
+    for a,b,width,thick,green in m.sprays:
         first=len(m.p)
-        # Three sharp little needle clusters rather than a duplicate solid
-        # leaf blob. Each is an elongated folded prism with tiny width.
-        for j in range(3):
-            o=mix(a,b,.26+.20*j)
-            e=o+axis*r*(.12+.016*j)+side*w*(.65 if j%2 else -.62)*dir+Z*.017
-            m.needle(o,e,w*.12,.004,leaf)
+        m.fine_spray(a,b,width,thick,green,pine)
         for j in range(first,len(m.p)):
             q=Vector(m.p[j])
             while not inside(q,outline):
                 q.x*=.99;q.y*=.99
             q.z=max(.015,min(.995,q.z))
             m.p[j]=tuple(q)
-    assert len(m.p)<2940,(kind,len(m.p))
-    assert len(m.f)<4900,(kind,len(m.f))
-    assert len(m.lod)<len(m.f)*.66,(kind,len(m.lod),len(m.f))
+    visible=[f for i,f in enumerate(m.f) if i not in m.coarse]
+    assert len(m.p)<9700,(kind,len(m.p))
+    assert len(visible)<9000,(kind,len(visible))
+    assert len(m.lod)<len(visible)*.55,(kind,len(m.lod),len(visible))
     # This is the mesh actually sent through Blender, saved, rendered and
     # exported. Its runtime array is obtained from Blender's own topology.
     return m,farv,farf
@@ -211,9 +248,9 @@ def material():
     mat.node_tree.links.new(v.outputs["Color"],bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value=.86
     return mat
-def bpy_mesh(name,m,snow=False,farv=None,farf=None):
+def bpy_mesh(name,m,snow=False,farv=None,farf=None,preview=False):
     mesh=bpy.data.meshes.new(name)
-    mesh.from_pydata(m.p,[],m.f)
+    mesh.from_pydata(m.p,[],[f for i,f in enumerate(m.f) if i not in m.coarse] if preview else m.f)
     mesh.update()
     for poly in mesh.polygons:poly.use_smooth=True
     obj=bpy.data.objects.new(name,mesh)
@@ -223,7 +260,7 @@ def bpy_mesh(name,m,snow=False,farv=None,farf=None):
     for i,v in enumerate(mesh.vertices):
         c=m.c[i]
         if snow and m.leaf[i]:
-            f=max(0.,min(1.,(v.normal.z-.25)*1.35))
+            f=max(0.,min(1.,(v.normal.z-.25)*2.35))
             # The boughs retain green undersides. Snow gathers on upper
             # crowns in rhythm with the branch growth, not paint all over.
             f*=.65+.35*sin(v.co.x*14+v.co.y*9+v.co.z*22)**2
@@ -241,14 +278,17 @@ def save_model(kind,m,farv,farf):
         norm.append([round(n.x,7),round(n.z,7),round(-n.y,7)])
         paint.append([round(c,6) for c in data.color_attributes["Paint"].data[i].color])
         needle.append(m.leaf[i])
-    indices=[int(i) for tri in data.loop_triangles for i in tri.vertices]
-    assert indices[:farf*3]==[v for face in m.f[:farf] for v in face]
-    assert all(i<farv for i in indices[:farf*3])
+    triangles=[tuple(int(i) for i in tri.vertices) for tri in data.loop_triangles]
+    assert triangles==m.f
+    indices=[v for i,face in enumerate(triangles) if i not in m.coarse for v in face]
+    assert all(i<farv for face in m.lod for i in face)
     out={"name":kind,"positions":pos,"normals":norm,"colors":paint,"needles":needle,"indices":indices,"far_vertices":farv,"far_indices":[v for face in m.lod for v in face]}
     path=OUT/(kind+".mesh.json")
     path.write_text(json.dumps(out,separators=(",",":")),encoding="utf8")
-    bpy.ops.object.select_all(action="DESELECT");obj.select_set(True);bpy.context.view_layer.objects.active=obj
+    preview=bpy_mesh(kind+"_visible",m,preview=True)
+    bpy.ops.object.select_all(action="DESELECT");preview.select_set(True);bpy.context.view_layer.objects.active=preview
     bpy.ops.export_scene.gltf(filepath=str(OUT/(kind+".glb")),export_format="GLB",use_selection=True)
+    bpy.data.objects.remove(preview,do_unlink=True)
     print(kind,len(pos),len(indices)//3,"far",farv,len(m.lod),hashlib.sha256(path.read_bytes()).hexdigest())
     bpy.data.objects.remove(obj,do_unlink=True)
 def setup_render():
@@ -282,7 +322,7 @@ for kind in ["white_pine","spruce"]:
     save_model(kind,model,n,k)
 scene=setup_render()
 for i,(kind,snow) in enumerate([("white_pine",False),("white_pine",True),("spruce",False),("spruce",True)]):
-    obj=bpy_mesh(kind+("_snow" if snow else "_green"),assets[kind],snow)
+    obj=bpy_mesh(kind+("_snow" if snow else "_green"),assets[kind],snow,preview=True)
     obj.location.x=(i-1.5)*3.65
     obj.scale=(1.54,1.54,5.2)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"native-conifers.blend"))
