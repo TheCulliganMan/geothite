@@ -2376,6 +2376,12 @@ fn build_terrain_mesh_internal_with_background(
             }
         }
     }
+    if authored_enabled && images.is_some() {
+        winona_field_station::append(
+            &mut mesh, frame, &original_cells, &geometry, &mut claimed_by_tree,
+            &claimed_by_building, &claimed_by_casino_stool, &claimed_by_house_furniture,
+        );
+    }
     crate::loading_trace::phase(&mut trace_phase, "region.build_tiles");
     let bank_runs = bank_column_runs(&shapes, &geometry);
     // Fallbacks and tier resolution can change which ground actually renders.

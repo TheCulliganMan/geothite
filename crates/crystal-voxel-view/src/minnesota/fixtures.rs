@@ -63,7 +63,7 @@ pub(crate) fn shape(source: &VisualTileSource) -> Option<CellShape> {
         // Writing desks, specimen benches and the League reception desk.
         ("mn_echo_loft", 0x47, NW | NE)
         | ("mn_echo_kitchen", 0x43 | 0x5e, NE | SE)
-        | ("mn_echo_survey", 0x46..=0x48, SW | SE)
+        | ("mn_echo_survey", 0x46..=0x48 | 0x5f | 0x60, SW | SE)
         | ("mn_echo_survey", 0x59..=0x5c, _)
         | ("mn_echo_survey", 0x5d | 0x5e, SW | SE)
         | ("mn_echo_ranger", 0x48 | 0x49, SW | SE)

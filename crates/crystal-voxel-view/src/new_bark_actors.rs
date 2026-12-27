@@ -1465,12 +1465,12 @@ fn winona_starter_height(
 ) -> Option<f32> {
     let local = frame.grid_origin + crate::tile_at_visual_point(frame, center)?.as_ivec2();
     let block = match local.to_array() {
-        [12..=15, 6..=7] => 0x46,
-        [16..=17, 6..=7] => 0x47,
+        [12..=15, 6..=7] => [0x46, 0x5f],
+        [16..=17, 6..=7] => [0x47, 0x60],
         _ => return None,
     };
     let source = source_at(built, (local - built.grid_origin).as_uvec2())?;
-    if source.tileset_id.as_ref() != "mn_echo_survey" || source.metatile_id != block {
+    if source.tileset_id.as_ref() != "mn_echo_survey" || !block.contains(&source.metatile_id) {
         return None;
     }
     Some(crate::minnesota::fixtures::shape(source)?.surface_height(frame.tile_size.y))
@@ -5455,8 +5455,8 @@ mod tests {
                     source: VisualTileSource {
                         tileset_id: "mn_echo_survey".into(),
                         metatile_id: match (x, y) {
-                            (12..=15, 6..=7) => 0x46,
-                            (16..=17, 6..=7) => 0x47,
+                            (12..=15, 6..=7) => 0x5f,
+                            (16..=17, 6..=7) => 0x60,
                             _ => 0x45,
                         },
                         subtile_column: (x % 4) as u8,

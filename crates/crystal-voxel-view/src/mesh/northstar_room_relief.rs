@@ -20,7 +20,7 @@ mod depot;
 #[path = "northstar_room_relief/floor_material.rs"]
 mod floor_material;
 #[path = "northstar_room_relief/hatchery.rs"]
-mod hatchery;
+pub(in crate::mesh) mod hatchery;
 #[path = "northstar_room_relief/home.rs"]
 mod home;
 #[path = "northstar_room_relief/ice.rs"]

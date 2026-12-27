@@ -390,6 +390,14 @@ impl Model<'_> {
         }
     }
 }
+/// The independent Winona river-survey tank uses the same native freshwater
+/// glass, filter, moving fish and fitted substrate recipe. The caller owns
+/// the authenticated plot and handles the terrain claim.
+pub(in crate::mesh) fn append_survey_tank(mesh: &mut TerrainMeshData, origin: [f32;2], scale: [f32;3]) {
+    let first = mesh.solid.positions.len();
+    Model { mesh, origin, scale, width: 64., depth: 32. }.tank();
+    mesh.solid.cutaway_ranges.push(first..mesh.solid.positions.len());
+}
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     g: &GridGeometry,
