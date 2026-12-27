@@ -133,6 +133,59 @@ pub(super) fn finish_rock_geometry_with_source_regions(
         mineral_normals(&mut mesh.solid);
     }
     finish_mountain_cap_pigment(&mut mesh.solid, map);
+    regional_geology(mesh,map,shapes,g,origin,regions);
+}
+
+fn geological_color(habitat: crate::minnesota::habitat::Habitat, chart:Vec2, elevation:f32, crown:f32, snowy:bool) -> Vec3 {
+    use crate::minnesota::habitat::Habitat;
+    let (deep,light) = match habitat {
+        Habitat::Bluffs | Habitat::Bottomland => (Vec3::new(0.38,0.27,0.14),Vec3::new(0.59,0.46,0.30)),
+        Habitat::Superior => (Vec3::new(0.15,0.19,0.23),Vec3::new(0.36,0.40,0.41)),
+        Habitat::Iron => (Vec3::new(0.29,0.14,0.10),Vec3::new(0.55,0.32,0.19)),
+        Habitat::Granite => (Vec3::new(0.23,0.24,0.28),Vec3::new(0.48,0.39,0.36)),
+        _ => (Vec3::new(0.24,0.28,0.22),Vec3::new(0.43,0.44,0.35)),
+    };
+    // A single broad exposed bed flows across source sections. Narrow
+    // differential weathering and fissure pigment are subordinate.
+    let broad = super::new_bark::meadow_noise(chart.x*0.13,chart.y*0.13);
+    let strata=(elevation*0.61 + chart.x*0.041 + chart.y*0.033 + 0.50*broad).sin();
+    let streak=(0.5+0.5*strata)*0.44;
+    let datum=(0.41+crown*0.18+0.28*broad+streak*(1.-crown*0.72)).clamp(0.,1.);
+    let color=deep.lerp(light,datum);
+    if snowy {color.lerp(Vec3::new(0.68,0.78,0.84), (crown*crown*0.53).clamp(0.,0.53))}else{color}
+}
+
+/// Color only already-authenticated native mineral geometry. This is
+/// a material finish over the existing rock, never a new cliff/height.
+fn regional_geology(mesh:&mut TerrainMeshData,map:&str,shapes:&[CellShape],g:&GridGeometry,origin:[i32;2],
+    regions:&[crystal_render_api::VisualSourceRegion]) {
+    let surface=&mut mesh.solid;
+    let snowy=mesh.snow_ground.unwrap_or(false);
+    for i in 0..surface.positions.len() {
+        let uv=surface.uvs[i];
+        if uv[0]>=-9000. {continue;}
+        let p=surface.positions[i];
+        let source=super::mineral_coords::point(p,uv,g,origin,regions);
+        let x=source.x.floor()as isize;let z=source.y.floor()as isize;
+        if x<0||z<0||x>=g.width as isize||z>=g.height as isize {continue;}
+        let cell=z as usize*g.width+x as usize;
+        if !matches!(shapes.get(cell),Some(CellShape::LedgeBand{..}|CellShape::ShoreBand|CellShape::RaisedTop{solid:SolidKind::Bank|SolidKind::Rock,..})) {continue;}
+        let active=source+Vec2::new(origin[0]as f32,origin[1]as f32);
+        let region=regions.iter().find(|r|{
+            let delta=active-r.origin.as_vec2();
+            delta.x>=0.&&delta.y>=0.&&delta.x<r.size.x as f32&&delta.y<r.size.y as f32
+        });
+        let owner=region.map_or(map,|r|r.map_id.as_ref());
+        if !crate::minnesota::route(owner){continue;}
+        let local=active-region.map_or(Vec2::ZERO,|r|r.origin.as_vec2());
+        let chart=local+Vec2::from_array(crate::minnesota::habitat::origin(owner));
+        let habitat=crate::minnesota::habitat::Habitat::at(owner,local.to_array());
+        let crown=surface.normals[i][1].clamp(0.,1.);
+        let target=geological_color(habitat,chart,p[1]/g.tile_height.max(0.001),crown,snowy);
+        let old=Vec3::new(surface.colors[i][0],surface.colors[i][1],surface.colors[i][2]);
+        let c=old.lerp(target,0.44);
+        surface.colors[i][..3].copy_from_slice(&c.to_array());
+    }
 }
 
 pub(super) fn retain_mineral_cap_ownership(mesh: &mut TerrainMeshData) {
@@ -1585,6 +1638,19 @@ fn append_with_pigment(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn northstar_geology_distinguishes_rock_provinces_and_snow_without_height_changes() {
+        use crate::minnesota::habitat::Habitat;
+        let p=Vec2::new(23.,71.);
+        let bluff=geological_color(Habitat::Bluffs,p,3.,0.1,false);
+        let basalt=geological_color(Habitat::Superior,p,3.,0.1,false);
+        let iron=geological_color(Habitat::Iron,p,3.,0.1,false);
+        assert!(bluff.x>basalt.x&&basalt.z>basalt.x&&iron.x>iron.z);
+        let dry=geological_color(Habitat::Superior,p,3.,1.,false);
+        let frost=geological_color(Habitat::Superior,p,3.,1.,true);
+        assert!(frost.z>dry.z&&frost.x>dry.x);
+    }
 
     #[test]
     fn chipped_wall_samples_retain_their_cap_column() {

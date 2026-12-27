@@ -710,7 +710,13 @@ pub(super) fn append(
             park.get(&(start + IVec2::new(j % 12, j / 12)))
                 .is_some_and(|i| {
                     let s = &cells[*i].source;
-                    park_source(s) && s.metatile_id == 7 && s.tile_index == 0x14
+                    (park_source(s)
+                        || matches!(
+                            s.tileset_id.as_ref(),
+                            "mn_live_ice" | "mn_live_ice_hole" | "mn_live_water"
+                        ))
+                        && s.metatile_id == 7
+                        && s.tile_index == 0x14
                 })
         })
     {
