@@ -500,7 +500,15 @@ mod tests {
         let path =
             std::env::var_os("CRYSTAL_MINNESOTA_BATTLE_TEST_PACK").context("Northstar pack")?;
         let pack = crate::read_verified_compiled_game_pack(path)?;
-        let data = pack.data();
+        // The compiled source pack does not include script-only runtime
+        // trainer overlays (such as Radio Bell). Validate every explicit
+        // move against the same effective species projection as native play,
+        // regardless of whether that trainer exists in the raw dictionary.
+        let mut data = pack.data().clone();
+        crate::lakecountry_lessons::apply(&mut data);
+        data.normalize_northstar_species();
+        data.materialize_quality_creature_progression()?;
+        data.materialize_dex_balance()?;
         let mut checked = 0;
         let mut keys = std::collections::BTreeSet::new();
         for lesson in LESSONS {
@@ -510,11 +518,6 @@ mod tests {
                 lesson.trainer,
                 lesson.species,
                 lesson.level
-            );
-            ensure!(
-                data.trainers.get(lesson.trainer).is_some(),
-                "missing explicit lesson trainer {}",
-                lesson.trainer
             );
             let learned = data
                 .learnsets
@@ -582,7 +585,6 @@ mod tests {
             "MN_GYM_8",
             "MN_REED_MINE",
             "MN_REED_BOUNDARY",
-            "MN_RADIO_BELL",
             "MN_LEAGUE_1",
             "MN_LEAGUE_2",
             "MN_LEAGUE_3",
