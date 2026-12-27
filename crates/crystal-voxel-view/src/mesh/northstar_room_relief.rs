@@ -148,8 +148,8 @@ pub(super) fn resolve(
                 .all(|(i, k)| {
                     let s = &cells[k].source;
                     !reserved[k]
-                        && s.tileset_id.as_ref() == p.bank
-                        && s.metatile_id == block
+                        && ((s.tileset_id.as_ref() == p.bank && s.metatile_id == block)
+                            || clinic::projected_source(p, x, z, block, role, s))
                         && usize::from(s.subtile_column) == 2 * (x % 2) + i % 2
                         && usize::from(s.subtile_row) == 2 * (z % 2) + i / 2
                 })

@@ -458,6 +458,38 @@ fn northstar_room_relief_native_collision_and_mesh_receipt() {
             .filter(|c| **c == Some("northstar/room-relief"))
             .count();
         assert!(claims >= 4, "{name}: no new relief in actual viewport");
+        if matches!(name, "MnWinonaPokecenter1F" | "MnMinneapolisPokecenter1F") {
+            assert_eq!(
+                claims, 40,
+                "{name}: all ten projected native clinic cabinet/counter core cells must be physically realized"
+            );
+            for y in 0..3_i32 {
+                for x in 0..if y < 2 { 2 } else { 6 } {
+                    for dy in 0..2 {
+                        for dx in 0..2 {
+                            let col = x * 2 + dx - frame.grid_origin.x;
+                            let row = y * 2 + dy - frame.grid_origin.y;
+                            let i = (row as usize) * frame.grid_size.x as usize + col as usize;
+                            let source = &frame.tiles[i].source;
+                            assert_eq!(
+                                source.tileset_id.as_ref(),
+                                "pokecenter",
+                                "{name}: authenticated host donor"
+                            );
+                            assert_eq!(
+                                source.metatile_id,
+                                if y < 2 { 1 } else { 5 + (x / 2) as u16 }
+                            );
+                            assert_eq!(
+                                mesh.authored_cells[i],
+                                Some("northstar/room-relief"),
+                                "{name} {x},{y} native projected phase not realized"
+                            );
+                        }
+                    }
+                }
+            }
+        }
         assert!(
             mesh.solid
                 .positions
