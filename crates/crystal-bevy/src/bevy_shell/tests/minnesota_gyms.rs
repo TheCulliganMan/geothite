@@ -4367,7 +4367,8 @@ fn native_minneapolis_and_st_cloud_physical_gym_ownership_receipt() {
     let (root,runtime)=super::winona::load();
     for (name,at,expected_label,allowed_ids) in [
         ("MnMinneapolisGym",(8,19),"northstar/gym/substation",&[0x09u16,0x0a,0x0e,0x0f][..]),
-        ("MnStCloudGym",(2,10),"northstar/gym/airworks",&[0x04u16,0x07,0x12,0x13][..])
+        ("MnStCloudGym",(2,10),"northstar/gym/airworks",&[0x04u16,0x07,0x12,0x13][..]),
+        ("MnDuluthGym",(8,17),"northstar/gym/harbor",&[0x05u16,0x06][..])
     ] {
         let controller=super::interior_life::fixture(&root,&runtime,name,at);
         let mut app=super::menu_render_test_app(controller.shell);
@@ -4402,3 +4403,4 @@ fn native_minneapolis_and_st_cloud_physical_gym_ownership_receipt() {
         println!("{name}: {} exact blocked whole machinery groups, unchanged native state",groups.len());
     }
 }
+

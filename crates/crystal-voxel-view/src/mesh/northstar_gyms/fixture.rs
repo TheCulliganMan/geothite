@@ -176,6 +176,26 @@ impl<'a> Fixture<'a> {
             .cutaway_ranges
             .push(first_t..self.mesh.textured.positions.len());
     }
+    /// Low continuous metal ice-chute guard, on the original barrier block.
+    /// The gold upper indicator tracks the edge; no geometry covers ICE.
+    pub(super) fn harbor_rail(&mut self, brake: bool) {
+        self.picture([0., 16.], [0., 0.], [0., 16.]);
+        let bedrock = [0.10, 0.18, 0.27];
+        let cold = [0.23, 0.39, 0.55];
+        let frost = [0.60, 0.79, 0.89];
+        self.block([0., 16., 0., 1.2, 3., 13.], bedrock);
+        self.block([0., 16., 1.2, 2.4, 4., 12.], cold);
+        for x in [0.9, 8., 15.1] {
+            self.block([x - 0.7, x + 0.7, 2.4, 6., 6.2, 9.8], cold);
+        }
+        self.block([0., 16., 5.4, 6.5, 5.7, 10.3], frost);
+        self.block([0., 16., 3.2, 4.0, 6.4, 9.6], cold);
+        if brake {
+            for x in [1., 6., 11.] {
+                self.block([x, x + 2.7, 6.5, 6.8, 6.1, 9.9], BRASS);
+            }
+        }
+    }
     fn point(&self, point: [f32; 3]) -> [f32; 3] {
         (self.origin + self.scale * Vec3::from_array(point)).to_array()
     }

@@ -9,6 +9,7 @@ use crate::profile::SOURCE_TILE_HEIGHT;
 mod airworks;
 mod fixture;
 mod galleries;
+mod harbor;
 mod landscape;
 mod substation;
 
@@ -159,6 +160,7 @@ pub(super) fn append(
     };
     substation::append(mesh, frame, course, cells, grid, claimed);
     airworks::append(mesh, frame, course, cells, grid, claimed);
+    harbor::append(mesh, frame, course, cells, grid, claimed);
     let mut heights = vec![0.; cells.len()];
     let mut placements = Vec::new();
     for (i, tile) in cells.iter().enumerate() {
@@ -235,6 +237,12 @@ pub(super) fn append(
                 && matches!(name, "window" | "glass")
             {
                 stage.airworks_porthole();
+            } else if course.map == "MnDuluthGym"
+                && size.x == 18
+                && size.y == 20
+                && matches!(name, "beam" | "barrier")
+            {
+                stage.harbor_rail(name == "barrier");
             } else {
                 stage.furnish(name, course.map, height);
             }
