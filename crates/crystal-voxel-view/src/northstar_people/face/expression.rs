@@ -165,6 +165,23 @@ impl Expression {
             source if source.starts_with("mn_var_fisher_") => (Wise, Calm, MOSS, 229, -7),
             _ => (Kind, Smile, COCOA, 215, 0),
         };
+        // These twelve existing wardrobe actors receive individual
+        // expressions, not a single expression inherited by a whole class.
+        let (gaze, mouth, iris, spacing, tilt) = match d.source {
+            "mn_var_schoolboy_copper" => (Bright, Grin, HONEY, 213, 9),
+            "mn_var_schoolboy_moss" => (Quiet, Smile, MOSS, 222, -2),
+            "mn_var_schoolboy_sky" => (Curious, Wonder, LAKE, 219, 1),
+            "mn_var_schoolboy_maroon" => (Bold, Smirk, COCOA, 216, 13),
+            "mn_var_schoolboy_teal" => (Bright, Smile, TEAL, 208, 6),
+            "mn_var_schoolboy_sand" => (Kind, Laugh, HONEY, 224, -4),
+            "mn_resident_scientist_wardrobe_gray" => (Wise, Calm, SLATE, 223, -5),
+            "mn_resident_scientist_wardrobe_teal" => (Curious, Smile, COCOA, 217, 10),
+            "mn_resident_nurse_wardrobe_blue" => (Quiet, Calm, BLUE, 213, 3),
+            "mn_resident_nurse_wardrobe_deep" => (Bright, Smile, HONEY, 220, -2),
+            "mn_resident_gentleman_wardrobe_bronze" => (Kind, Smirk, MOSS, 225, 7),
+            "mn_duty_ranger_b_wardrobe_deep" => (Bold, Smile, TEAL, 216, 14),
+            _ => (gaze, mouth, iris, spacing, tilt),
+        };
         Self {
             gaze,
             mouth,

@@ -3,6 +3,7 @@
 mod authored_body;
 mod authored_wardrobe;
 mod major_portraits;
+mod everyday_portraits;
 mod clothes;
 mod face;
 mod gear;
