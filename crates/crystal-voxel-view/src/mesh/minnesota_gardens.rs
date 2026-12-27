@@ -76,7 +76,7 @@ pub(super) fn animated_flower(
     }
     let map = frame.scenery_map_at(tile.column, tile.row);
     let winter = minnesota::outdoors(map) && !minnesota::route(map) && minnesota::frame_snow_cover(frame, map, [0.,0.]) >= 0.5;
-    let palette = if winter { None } else { colors(map).or_else(|| frame.snow_ground.is_some().then_some([CREAM, GOLD])) };
+    let palette = if winter { None } else { colors(map).or_else(|| (frame.snow_ground.is_some() && minnesota::outdoors(map) && !minnesota::route(map)).then_some(match map {"MnEly"|"MnInternationalFalls"=>[VIOLET,CREAM],"MnBemidji"|"MnGrandRapids"=>[GOLD,ROSE],_=>[CREAM,GOLD]})) };
     if !winter && palette.is_none() {
         return false;
     }
