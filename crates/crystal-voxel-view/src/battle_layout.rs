@@ -522,12 +522,76 @@ fn disparate_stage_portrait(
                 let score = small_height / (1. + 0.04 * (spacing - 1.));
                 if score > best_score * 1.005 {
                     best_score = score;
+                    // This is an asymmetric establishing shot, so a source-
+                    // timed action must use the same frustum solver. An
+                    // ordinary centred refit at exactly this angle otherwise
+                    // changes depth and abruptly shrinks the foreground body.
+                    // First hold the measured safe angle. Then widen the
+                    // orbit only below, at this fixed physical ring spacing.
+                    candidate.regional_portrait_arc = Some(RegionalPortraitArc {
+                        min_yaw: yaw,
+                        max_yaw: yaw,
+                        min_elevation: pitch.to_radians(),
+                        max_elevation: pitch.to_radians(),
+                    });
                     best = Some(candidate);
                 }
             }
         }
     }
-    best.filter(|_| best_score >= base_small * 1.15)
+    let mut best = best.filter(|_| best_score >= base_small * 1.15)?;
+    let arc = best.regional_portrait_arc?;
+    let yaw = arc.min_yaw;
+    let elevation = arc.min_elevation;
+    let fits = |angle: f32, pitch: f32| -> bool {
+        let mut shot = best.clone();
+        shot.regional_portrait_arc = None;
+        let back = (-axis * angle.cos() + axis.cross(Vec3::Y) * angle.sin()) * pitch.cos()
+            + Vec3::Y * pitch.sin();
+        shot.camera = Transform::from_translation(back).looking_at(Vec3::ZERO, Vec3::Y);
+        let points: Vec<_> = a
+            .corners(shot.body_poses[0].unwrap())
+            .into_iter()
+            .chain(b.corners(shot.body_poses[1].unwrap()))
+            .collect();
+        if !shot.fit_asymmetric_portrait(&points) {
+            return false;
+        }
+        let m = [bounds(&shot, a, 0), bounds(&shot, b, 1)];
+        let depth = shot
+            .origins
+            .map(|p| (shot.camera.rotation.inverse() * (shot.camera.translation - p)).z);
+        m[0].1.x + 0.035 <= m[1].0.x
+            && (m[small].1 - m[small].0).y >= base_small * 1.10
+            && (m[large].1 - m[large].0).y >= base_large * 0.90
+            && depth[small] < depth[large]
+    };
+    // A small, coherent orbit is desirable; the dramatic depth composition
+    // stays locked when the full animation bank leaves insufficient room.
+    let step = 2.0_f32.to_radians();
+    let low_pitch = (elevation - step).max(6.0_f32.to_radians());
+    let lower = if fits(yaw - step, elevation) && fits(yaw - step, low_pitch) {
+        yaw - step
+    } else {
+        yaw
+    };
+    let upper = if fits(yaw + step, elevation) && fits(yaw + step, low_pitch) {
+        yaw + step
+    } else {
+        yaw
+    };
+    let pitch = if fits(lower, low_pitch) && fits(upper, low_pitch) {
+        low_pitch
+    } else {
+        elevation
+    };
+    best.regional_portrait_arc = Some(RegionalPortraitArc {
+        min_yaw: lower,
+        max_yaw: upper,
+        min_elevation: pitch,
+        max_elevation: elevation,
+    });
+    Some(best)
 }
 
 /// A fixed, prevalidated orbit interval for a close regional command portrait.
@@ -650,7 +714,17 @@ fn regional_command_portrait(
                 continue;
             }
             let gain = [coverage(m[0]) / old_area[0], coverage(m[1]) / old_area[1]];
-            if gain[0].min(gain[1]) < 1.03 || (gain[0] + gain[1]) * 0.5 < 1.14 {
+            let balanced = gain[0].min(gain[1]) >= 1.03 && (gain[0] + gain[1]) * 0.5 >= 1.14;
+            // Intermediate size contrast: prioritise a visibly bigger small
+            // foreground player over marginal extra giant coverage. This is
+            // allowed only if the already smaller player's area increases
+            // substantially and the opponent loses at most 4% of its area.
+            // No ring enlargement or size/anchor shift is used here.
+            let moderate = sb / sa >= 2.2
+                && gain[0] >= 1.20
+                && gain[1] >= 0.96
+                && (m[0].1 - m[0].0).y >= (old_measured[0].1 - old_measured[0].0).y * 1.10;
+            if !balanced && !moderate {
                 continue;
             }
             // Choose a robust interval for source-timed action orbits. Each
@@ -1715,6 +1789,29 @@ mod framing_tests {
                 .origins
                 .map(|p| (new.camera.rotation.inverse() * (new.camera.translation - p)).z);
             assert!(depth[small] < depth[1 - small]);
+            assert!(new.regional_portrait_arc.is_some());
+            let axis = ((new.origins[1] - new.origins[0]) * Vec3::new(1., 0., 1.)).normalize();
+            let back = new.camera.rotation * Vec3::Z;
+            let yaw = back.dot(axis.cross(Vec3::Y)).atan2(back.dot(-axis));
+            let pitch = back.y.asin();
+            let same = new.battle_shot(pair, yaw, pitch).unwrap();
+            assert!(same.camera.translation.distance(new.camera.translation) < 0.0001);
+            for i in 0..=40 {
+                let shift = (i as f32 / 40. * std::f32::consts::TAU).sin();
+                let shot = new
+                    .battle_shot(pair, yaw + shift * 0.2, pitch - shift.abs() * 0.10)
+                    .unwrap();
+                assert_eq!(shot.body_poses, new.body_poses);
+                assert_eq!(shot.hit_anchors, new.hit_anchors);
+                for (b, p) in pair.into_iter().zip(shot.body_poses) {
+                    for corner in b.unwrap().corners(p.unwrap()) {
+                        let uv = shot.project_point(corner, viewport);
+                        assert!(
+                            (0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y)
+                        );
+                    }
+                }
+            }
             for (i, body) in pair.iter().flatten().enumerate() {
                 let pose = new.body_poses[i].unwrap();
                 assert_eq!(pose.scale, body.scale);
@@ -1728,6 +1825,36 @@ mod framing_tests {
                     let uv = new.project_point(p, viewport);
                     assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn barricant_and_guardian_moderate_size_contrast_preserves_physical_duel() {
+        let small = regional_layout_body("BARRICANT", "barricant", 0.762);
+        let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.267, 0.72);
+        let pair = [Some(small), Some(guardian)];
+        let base = BattleSceneLayout::for_bodies(pair, viewport).reserve_ui(pair, safe);
+        let new = BattleSceneLayout::for_free_stage_with_ui(pair, viewport, safe);
+        assert_eq!(new.origins, base.origins);
+        assert_eq!(new.hit_anchors, base.hit_anchors);
+        assert_eq!(new.body_poses, base.body_poses);
+        for (index, body) in pair.into_iter().enumerate() {
+            let body = body.unwrap();
+            let pose = new.body_poses[index].unwrap();
+            let before = neutral_screen_bounds(&base, body, pose);
+            let after = neutral_screen_bounds(&new, body, pose);
+            let old_pixels = (before.1 - before.0) * viewport;
+            let new_pixels = (after.1 - after.0) * viewport;
+            eprintln!(
+                "Barricant/guardian lane {index} {:?} -> {:?} neutral pixels",
+                old_pixels, new_pixels
+            );
+            for p in body.corners(pose) {
+                let uv = new.project_point(p, viewport);
+                assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
             }
         }
     }
