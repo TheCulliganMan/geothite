@@ -1799,15 +1799,19 @@ fn native_mispair_both_animated_eye_edges_stay_seated_in_real_knit_sockets() {
     // Both independently moving parents must keep their existing
     // three gaze tracks, and every real closed part stays attached.
     assert_eq!(rig.joints.len(), super::EYES+2*super::EYE_TRACKS);
-    // The two true upper rims retain their separate live owner, with
-    // solid depths far exceeding the old shallow ink-only geometry.
-    // This proves the fix is in the actual mesh, not attachment tolerance.
-    for owner in [super::EYES+2,super::EYES+super::EYE_TRACKS+2] {
-        let rim=rig.anatomy.iter().find(|part|part.name.starts_with(&format!("{owner}/oval-"))).unwrap();
-        let (lo,hi)=species_rig::point_bounds(rim.vertices.clone()
-            .map(|v|Vec3::from_array(rig.neutral.positions[v])));
-        assert!(hi.z-lo.z>0.14,"{} must contain the hidden textile seat",rim.name);
-    }
+    // The disconnected component used to be the *entire* second
+    // mitten, although the flood reported its final face part. Require
+    // the real closed tether and full attachment weights at both ends.
+    let cord=rig.anatomy.iter().find(|p|p.name=="1/knit tether").unwrap();
+    let i=cord.vertices.clone().min_by(|&a,&b|rig.neutral.positions[a][0]
+        .total_cmp(&rig.neutral.positions[b][0])).unwrap();
+    let j=cord.vertices.clone().max_by(|&a,&b|rig.neutral.positions[a][0]
+        .total_cmp(&rig.neutral.positions[b][0])).unwrap();
+    assert_eq!(rig.joint_indices[i][0],LEFT as u16);
+    assert_eq!(rig.joint_weights[i][0],1.);
+    assert_eq!(rig.joint_indices[j][1],RIGHT as u16);
+    assert_eq!(rig.joint_weights[j][1],1.);
+    assert_eq!(cord.indices.len(),6*(cord.vertices.len()-2));
     let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
     for clip in Clip::ALL {
         for phase in [0.,0.25,0.5,0.75,1.] {

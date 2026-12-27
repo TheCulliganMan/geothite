@@ -424,9 +424,23 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
     let mut animated = bounds;
     let mut indices = Vec::with_capacity(neutral.positions.len());
     let mut weights = Vec::with_capacity(neutral.positions.len());
-    for (&point, owner) in neutral.positions.iter().zip(model.owners) {
+    // Original Mispair is two physically sewn mittens. The single
+    // continuous cord has a rigid attachment at each end and a smooth
+    // transition between them, rather than inheriting the body root.
+    let knit = (name=="mispair").then(|| {
+        let part=model.parts.iter().find(|p|p.name=="1/knit tether")
+            .expect("native Mispair sewn cord");
+        let (lo,hi)=species_rig::point_bounds(part.vertices.clone()
+            .map(|v|Vec3::from_array(neutral.positions[v])));
+        (part.vertices.clone(),lo.x,hi.x)
+    });
+    for (vertex, (&point, owner)) in neutral.positions.iter().zip(model.owners).enumerate() {
         let p = Vec3::from_array(point);
-        let (bearing, blend) = if owner >= JOINTS {
+        let (bearing, blend) = if let Some((range,lo,hi))=&knit
+            && range.contains(&vertex) {
+            let right=smooth((p.x-lo-0.04)/(hi-lo-0.08));
+            ([LEFT,RIGHT,0,0],[1.-right,right,0.,0.])
+        } else if owner >= JOINTS {
             ([owner, 0, 0, 0], [1., 0., 0., 0.])
         } else {
             // Ground only the bearing joints and low torso. Kettlurk's long
