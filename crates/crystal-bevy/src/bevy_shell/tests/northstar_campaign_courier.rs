@@ -49,7 +49,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     ] {
         assert!(event(&c, flag), "actual earned prerequisite {flag}");
     }
-    assert!(!event(&c, COURIER) && !event(&c, MANIFEST));
+    assert!(!event(&c, MANIFEST));
     (root, r, c)
 }
 
@@ -124,6 +124,9 @@ pub(super) fn capitol() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         .scripts
         .contains_key("MnOverhaulDepotEntry");
     for attempt in 0..4 {
+        if event(&c, COURIER) {
+            break;
+        }
         care(&mut c, &r);
         supplies(&mut c, &r);
         indoor_walk(&mut c, &r, city_port(&r, CITY, DEPOT).0);
@@ -210,8 +213,7 @@ pub(super) fn capitol() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             );
         }
         assert!(event(&c, "EVENT_MN_REED_STPAUL_DEFEATED"));
-        finish(&mut c);
-        super::super::northstar_ice_lair::talk(&mut c, GameButton::Left);
+        // Mina immediately takes the floor after Reed's loss; the choice is open.
         super::super::northstar_ice_lair::choice(&mut c, true);
         finish(&mut c);
     } else {
