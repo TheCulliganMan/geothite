@@ -462,7 +462,19 @@ fn reveal(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) 
     receiver(c, r);
     let before = c.shell.shell.session().state().clone();
     let revised_rescue = super::super::northstar_dialogue::evidence_opens_rescue(r);
-    if revised_rescue {
+    let cinematic = r.data().maps["MnDuluthOreHold"]
+        .scripts
+        .contains_key("MnN2LateFreightBattle");
+    if cinematic {
+        for label in super::super::northstar_dialogue::RESCUE_RADIO_EXCHANGE {
+            super::super::northstar_ice_lair::page(c, label);
+            assert!(
+                !event(c, SIGNAL),
+                "signal waits for the whole actual crew handoff"
+            );
+        }
+        finish(c);
+    } else if revised_rescue {
         for label in super::super::northstar_dialogue::RESCUE_RADIO_EXCHANGE {
             super::super::northstar_ice_lair::page(c, label);
             super::super::northstar_dialogue::acknowledge(c, "MS10", label, SIGNAL);
@@ -517,7 +529,7 @@ fn reveal(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) 
             press(c, GameButton::A);
         }
     }
-    if !revised_rescue && r.data().maps.contains_key("MnBoundaryIntake") {
+    if !cinematic && !revised_rescue && r.data().maps.contains_key("MnBoundaryIntake") {
         assert!(
             !event(c, SIGNAL),
             "the intake directions also require acknowledgment"

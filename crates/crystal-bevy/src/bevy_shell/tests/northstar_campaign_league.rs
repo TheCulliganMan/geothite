@@ -312,7 +312,17 @@ pub(super) fn play_chapter(
         registrar(&mut c, &r);
         choice(&mut c, true);
         finish(&mut c);
-        at(&mut c, "MnLeagueRoom1", (4, 16));
+        let first = &r.data().maps["MnLeagueRoom1"];
+        let centered = first
+            .events
+            .coord_events
+            .iter()
+            .any(|e| e.script_name.contains("WalkUp"));
+        at(
+            &mut c,
+            "MnLeagueRoom1",
+            if centered { (11, 16) } else { (4, 16) },
+        );
         assert!(event(&c, ACTIVE));
         continue_in_place(&mut c, &root, &r, "campaign-league-registered");
     }
@@ -322,6 +332,18 @@ pub(super) fn play_chapter(
         } else {
             format!("MnLeagueRoom{index}")
         };
+        let layout = &r.data().maps[&map];
+        let actor = layout
+            .objects
+            .iter()
+            .find(|o| o.script == format!("{map}Challenge"))
+            .expect("native League opponent");
+        let actor_tile = (actor.x as i16, actor.y as i16);
+        let centered = layout
+            .events
+            .coord_events
+            .iter()
+            .any(|e| e.script_name.contains("WalkUp"));
         if run(&c) < index {
             assert_eq!(
                 c.snapshot().expect("sequential room").overworld.map_name,
@@ -329,14 +351,32 @@ pub(super) fn play_chapter(
             );
             assert_eq!(run(&c), index - 1);
             heal(&mut c, &r);
-            walk_to(&mut c, &r, (4, 4));
-            if index < 5 {
-                press(&mut c, GameButton::Up);
-                let tile = c.snapshot().expect("closed door").overworld.tile;
-                press(&mut c, GameButton::Up);
-                assert_eq!(c.snapshot().expect("no battle skip").overworld.tile, tile);
+            if centered {
+                let here = c.snapshot().expect("native court entrance").overworld.tile;
+                assert_eq!(here.x, actor_tile.0, "the entrance lane meets the opponent");
+                for _ in 0..96 {
+                    let snap = c.snapshot().expect("northbound court approach");
+                    assert_eq!(snap.overworld.tile.x, actor_tile.0);
+                    if snap.ui.text_window_open || snap.battle.is_some() {
+                        break;
+                    }
+                    press(&mut c, GameButton::Up);
+                }
+                let snap = c.snapshot().expect("auto challenge");
+                assert!(
+                    snap.ui.text_window_open || snap.battle.is_some(),
+                    "walk straight up to trigger the real challenge"
+                );
+            } else {
+                walk_to(&mut c, &r, (4, 4));
+                if index < 5 {
+                    press(&mut c, GameButton::Up);
+                    let tile = c.snapshot().expect("closed door").overworld.tile;
+                    press(&mut c, GameButton::Up);
+                    assert_eq!(c.snapshot().expect("no battle skip").overworld.tile, tile);
+                }
+                interact(&mut c, &r, (5, 7));
             }
-            interact(&mut c, &r, (5, 7));
             let id = accept_first_match(&mut c, &r, index);
             assert!(try_league_battle(&mut c, &r, id, index));
             assert_eq!(run(&c), index);
@@ -353,7 +393,14 @@ pub(super) fn play_chapter(
         if c.snapshot().expect("won room").overworld.map_name != map {
             continue;
         }
-        walk_to(&mut c, &r, if index == 5 { (4, 2) } else { (4, 3) });
+        walk_to(
+            &mut c,
+            &r,
+            (
+                if centered { actor_tile.0 } else { 4 },
+                if index == 5 { 2 } else { 3 },
+            ),
+        );
         let next = if index == 5 {
             "MnLeagueHallOfFame".into()
         } else if index == 4 {
@@ -376,9 +423,16 @@ pub(super) fn play_chapter(
         std::process::id()
     ));
     c.shell.quick_save_path = Some(path.clone());
-    walk_to(&mut c, &r, (5, 6));
+    let hall = &r.data().maps["MnLeagueHallOfFame"];
+    let record = hall
+        .objects
+        .iter()
+        .find(|o| o.script == "MnElyRecordVictory")
+        .expect("original Hall witness");
+    let record_tile = (record.x as i16, record.y as i16);
+    walk_to(&mut c, &r, (record_tile.0, record_tile.1 + 1));
     let team = c.shell.shell.session().state().storage.party.clone();
-    interact(&mut c, &r, (5, 5));
+    interact(&mut c, &r, record_tile);
     for _ in 0..128 {
         if c.shell.credits_screen.is_some() {
             break;
