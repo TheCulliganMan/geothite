@@ -60,7 +60,10 @@ def stream(label,joint,center,width,depth,rows=42,sides=30,turn=0.,pointed=False
   # Sinuous ridges actually rise from the water sheet; sharply folded
   # outer edges avoid the inflatable rounded profile of the rejected art.
   phase=1.1*math.sin(2*PI*t)+turn;groove=(.5+.5*math.cos(5*a+2*t+turn))**4
-  x=r*width(t)*soft(u,.53)*(1+.22*groove);d=r*depth(t)*soft(v,.76)*(1+.24*groove)
+  x=r*width(t)*soft(u,.55)*(1+.17*groove);d=r*depth(t)*soft(v,.88)*(1+.38*groove)*(.25+.75*max(0,1-abs(u))**.40)
+  if label in ('interwoven current','raised blade of spiral foam'):
+   # Edge crests rise and fall in actual longitudinal perspective, not an oval tube.
+   x*=1+.15*math.sin(7*PI*t+turn)*abs(u)**3;d+=r*depth(t)*.22*math.cos(9*t+3*a+turn)*abs(v)**4
   P=p+U*(x*math.cos(phase*.23)-d*math.sin(phase*.23))+V*(x*math.sin(phase*.23)+d*math.cos(phase*.23))
   # White crest on BOTH visible faces. Broad cyan middle and deep narrow
   # trough recur around the side so original back is as readable as front.
@@ -74,32 +77,32 @@ def stream(label,joint,center,width,depth,rows=42,sides=30,turn=0.,pointed=False
 for s in (-1,1):
  def arc(t):
   theta=PI*(1.42*t-.21);RR=1+.04*math.sin(2*PI*t)
-  return(s*((32+3*math.sin(2*theta))*math.sin(theta))*RR,49+s*32*math.cos(theta),5+s*(4+7*math.sin(theta))+4*math.sin(2*PI*t))
- stream('interwoven current','body',arc,lambda t:9+4*wave(t),lambda t:4+3*wave(t),48,32,s*.7)
+  return(s*((29+5*math.sin(2*theta))*math.sin(theta))*RR+8*s*math.cos(theta)+2.6*s*math.sin(theta)**2,49+s*32*math.cos(theta)+5*math.sin(theta),5+s*(5+8*math.sin(theta))+5*math.sin(2*PI*t))
+ stream('interwoven current','body',arc,lambda t:5+9*wave(t)**1.7*(.76+.24*math.cos(2*PI*t+s)),lambda t:2.8+2.8*wave(t),48,32,s*.7)
 for s in (-1,1):
  def surge(t):
   theta=PI*(.12+1.10*t)
-  return(s*38*math.sin(theta),49+s*33*math.cos(theta),11+s*5+4*math.sin(2*theta))
- stream('raised blade of spiral foam','body',surge,lambda t:4+3*wave(t),lambda t:1.8+wave(t),34,18,s*.55,True)
+  return(s*35*math.sin(theta)+8*s*math.cos(theta),49+s*32*math.cos(theta)+5*math.sin(theta),8+s*7+6*math.sin(2*theta))
+ stream('raised blade of spiral foam','body',surge,lambda t:4+7*wave(t),lambda t:1.0+wave(t),34,18,s*.55,True)
 # A shallow sculpted bridge over the vortex attaches the face/two shoulders
 # to the current body, cutting cleanly across its crown instead of a ball.
-def cross(t):return(-36+72*t,73+8*wave(t)+2*math.sin(2*PI*t),4+7*wave(t))
-stream('transverse shoulder surge','body',cross,lambda t:9+3*wave(t),lambda t:4+2*wave(t),34,28,.4)
+def cross(t):return(-36+72*t,70+9*wave(t)+5*math.sin(2*PI*t),4+7*wave(t))
+stream('transverse shoulder surge','body',cross,lambda t:7+2*wave(t),lambda t:2.5+1.5*wave(t),34,28,.4)
 # Tapered central face of translucent ice-like water, strongly angular nose
 # and white flared forehead planes. Eyes and brows stay native animated.
 def mask(t,a):
- u,v=math.cos(a),math.sin(a);r=wave(t)**.43;X=13*r*soft(u,.48)*(0.5+.6*t);Y=76+32*t+2.2*r*u;Z=7+2*t+r*13*soft(v,.48)+7*(1-t)**2
+ u,v=math.cos(a),math.sin(a);r=wave(t)**.43;X=15*r*soft(u,.45)*(0.34+.80*t);Y=72+35*t+3.5*r*u;Z=7+2*t+r*12*soft(v,.48)+11*(1-t)**2
  bridge=clamp((.22-abs(u))*6)*smooth(.0,.48,v);side=smooth(.2,.7,abs(u));upper=smooth(.63,.82,t);white=clamp(bridge*.85+side*.55+upper*.35);dark=smooth(.05,.73,-v)*.94
- slash=smooth(.28,.56,abs(u))*smooth(.32,.56,v)*smooth(.14,.50,t)*(1-smooth(.66,.83,t));dark=max(dark,.93*slash);white*=1-.94*slash
+ slash=smooth(.14,.38,abs(u))*smooth(.16,.56,v)*smooth(.17,.39,t)*(1-smooth(.58,.83,t));dark=max(dark,.93*slash);white*=1-.94*slash
  return(X,Y,Z),pigment(white,.97*(1-white)*(1-dark),.98*(1-white)*dark)
 part(name,'angular water mask','head',32,32,mask)
 # Sharp forked white water-crown horns; broader ridged root, taper to a
 # directed sweep, no floppy rabbit ears. Tiny center crest joins two forks.
 for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'right','tip_right','crest_right','foot_right')]:
- def horn(t):return(s*(5+11*t+4*wave(t)),98+29*t+2*wave(t),8-16*t+4*wave(t))
- stream('swept horn',crest,horn,lambda t:6+2*wave(t),lambda t:2.8+wave(t),26,22,s*.4,True)
- def fork(t):return(s*(9+19*t),98+20*t+4*wave(t),5-14*t)
- stream('forked crown crest',crest,fork,lambda t:4.8+wave(t),lambda t:2.2+wave(t),20,18,s*.6,True)
+ def horn(t):return(s*(5+10*t+2*wave(t)),99+24*t+3*wave(t),7-39*t+3*wave(t))
+ stream('swept horn',crest,horn,lambda t:4.4+1.8*wave(t),lambda t:2.2+wave(t),26,22,s*.4,True)
+ def fork(t):return(s*(9+20*t),99+14*t+6*wave(t),4-30*t)
+ stream('forked crown crest',crest,fork,lambda t:3.7+wave(t),lambda t:1.7+wave(t),20,18,s*.6,True)
  # Native shoulder and palm hinges remain fixed. Flow over hinge and joint
  # overlap rather than visibly segmented rounded upper arms and wrists.
  def upper(t):return(s*(19+23*t+6*wave(t)),77-26*t,3+13*t+3*wave(t))
@@ -116,12 +119,12 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  # Low splashing wavelike feet, broad white front ridges, on y=0 native floor.
  def step(t,a):
   u,v=math.cos(a),math.sin(a);r=wave(t)**.40;ridge=(.5+.5*math.cos(4*a+2*t))**5
-  X=s*(19+10*t)+r*(12+7*t)*soft(u,.66);Y=max(0,7-4*t+r*(6+2*(1-t))*soft(v,.61));Z=2+30*t+3*r*math.cos(3*PI*u)
+  X=s*(19+10*t)+r*(10+7*(1-t))*soft(u,.80);Y=max(0,6-5*t+r*(3.5+2*(1-t))*soft(v,.75));Z=2+34*t+5*r*math.cos(3*PI*u)
   light=smooth(-.1,.65,v);white=clamp(light*(.5+.5*ridge));return(X,Y,Z),pigment(white,(1-white)*light*.95,(1-white)*(1-light)*.95)
  part(name,'braced water foot',foot,24,26,step)
  for i in (-1,1):
   def splash(t,i=i):return(s*(24+9*t)+i*9*t,4+13*wave(t)-3*t,12+16*t+3*i)
-  stream('foaming foot spur',foot,splash,lambda t:5+wave(t),lambda t:3.4,16,16,s*.4,True)
+  stream('foaming foot spur',foot,splash,lambda t:4.8+wave(t),lambda t:1.9,16,16,s*.4,True)
 scene['source']='Authorized Northstar F045 Kettlurk, redesigned from 2603 sprite; true open vortex and sculpted foam sheets.'
 (out/'kettlurk-guardian.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8');bpy.ops.wm.save_as_mainfile(filepath=str(out/'kettlurk-guardian.blend'),compress=True)
 print('vertices',sum(len(p['positions'])for p in parts),'parts',len(parts),flush=True)
@@ -129,7 +132,7 @@ print('vertices',sum(len(p['positions'])for p in parts),'parts',len(parts),flush
 def proxy(p,r,c):
  bpy.ops.mesh.primitive_uv_sphere_add(segments=22,ring_count=12,location=xyz(p));ob=bpy.context.object;ob.name='STUDIO ONLY native eye proxy';ob.scale=[r[0]/100,r[2]/100,r[1]/100];m=bpy.data.materials.new('eye');m.diffuse_color=(*c,1);ob.data.materials.append(m);return ob
 for s in (-1,1):
- proxy((s*7,91,24),(3.4,4,2.5),(.96,.98,1));proxy((s*7,91,26),(1.7,2.5,1.5),(.01,.015,.03));proxy((s*7,95,24),(6,2,3),(.06,.06,.32)).rotation_euler.y=-s*.436
+ proxy((s*7,91,21.5),(3.8,1.55,1.2),(.04,.11,.18)).rotation_euler.y=-s*.40;proxy((s*7,91.4,22.55),(1.6,.85,.65),(.58,.86,.93)).rotation_euler.y=-s*.40;proxy((s*7,93,22),(4.2,.95,1.1),(.06,.06,.32)).rotation_euler.y=-s*.40
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.008));m=bpy.data.materials.new('neutral studio ground');m.diffuse_color=(.23,.26,.26,1);bpy.context.object.data.materials.append(m)
 scene.world.color=(.20,.20,.20);scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.18
 for loc,power,size,col in [((-4,-4,5),500,4,(1,.95,.87)),((4,-2,4),280,3,(.82,.90,1)),((1,4,5),380,3,(.95,1,1))]:

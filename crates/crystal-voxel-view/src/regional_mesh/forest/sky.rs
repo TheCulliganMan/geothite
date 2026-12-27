@@ -51,11 +51,26 @@ fn kettlurk(m: &mut Model) {
         m.hinge(foot, [s * 12, 18, 0]);
     }
     super::super::starter_sculpts::append(m, "kettlurk");
-    let (lid, _) = m.eye_joints(HEAD, 91, 3);
-    m.pair(lid, WHITE, [7, 91, 22], [3, 4, 2]);
-    m.eyes(HEAD, [0, 91, 24], 7, 3);
+    // The reference is a narrow spectral stare, not a pair of spherical
+    // white mascot eyes. Keep the existing eye owner/height and full
+    // blink/pupil track, shaping just this species' eye mesh.
+    let first = m.mesh.positions.len();
+    m.eyes(HEAD, [0, 91, 22], 7, 3);
+    for (position, normal) in m.mesh.positions[first..]
+        .iter_mut()
+        .zip(&mut m.mesh.normals[first..])
+    {
+        let side = position[0].signum();
+        let x = position[0] - side * 7.;
+        position[1] = 91. + 0.53 * (position[1] - 91.) + x * side * 0.26;
+        position[2] = 22. + 0.48 * (position[2] - 22.);
+        let n = Vec3::from_array(*normal);
+        *normal = Vec3::new(n.x - side * 0.26 * n.y / 0.53, n.y / 0.53, n.z / 0.48)
+            .normalize_or(Vec3::Y)
+            .to_array();
+    }
     for s in [-1, 1] {
-        m.brow([s * 7, 95, 24], DARK, [6, 2, 3], s * 25);
+        m.brow([s * 7, 93, 22], DARK, [5, 1, 2], s * 26);
     }
 }
 
@@ -97,6 +112,22 @@ mod kettlurk_shape_tests {
             assert!(!center_range.is_empty());
             assert!(center_range.iter().all(|p| p[0].abs() > 6.));
         }
+        assert_eq!(m.eyes.len(), 1);
+        assert_eq!(m.eyes[0].parent, HEAD);
+        assert_eq!(m.eyes[0].height, 91.);
+        let eye = m
+            .mesh
+            .positions
+            .iter()
+            .zip(&m.owners)
+            .filter(|(_, owner)| **owner >= crate::regional_species::EYES)
+            .map(|(p, _)| *p)
+            .collect::<Vec<_>>();
+        assert!(!eye.is_empty());
+        assert!(
+            eye.iter().all(|p| (87.0..95.0).contains(&p[1])),
+            "spectral slit kept narrow while animated"
+        );
         m.finish();
         assert!(m.mesh.positions.iter().flatten().all(|v| v.is_finite()));
     }
