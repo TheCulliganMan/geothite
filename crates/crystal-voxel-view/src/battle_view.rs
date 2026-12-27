@@ -714,6 +714,7 @@ struct BattleScene {
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<StandardMaterial>,
     ground_materials: [Handle<StandardMaterial>; ground_material::COUNT],
+    kettlurk_surface: Option<crate::kettlurk_flow::Surface>,
     fallback_mesh: Handle<Mesh>,
     particle_mesh: Handle<Mesh>,
     particle_materials: Vec<Handle<StandardMaterial>>,
@@ -1619,6 +1620,7 @@ fn setup_battle_scene(
     scene.ground_materials = std::array::from_fn(|i| {
         materials.add(ground_material::material(i, &mut images, vertex_lighting))
     });
+    scene.kettlurk_surface = Some(crate::kettlurk_flow::Surface::new(&mut images));
     scene.fallback_mesh = meshes.add(Rectangle::new(FALLBACK_CARD_HEIGHT, FALLBACK_CARD_HEIGHT));
     scene.particle_mesh = meshes.add(flourish::crystal());
     for element in [
@@ -2589,6 +2591,12 @@ fn sync_battle_scene(
             });
         }
         let vertex_lighting = scene.vertex_lighting;
+        // One authored water creature only. Textures are scene-cached;
+        // no vertex uploads, joint changes or shared render shader changes.
+        let wave = if modeled && battler.model_id().eq_ignore_ascii_case("kettlurk") {
+            scene.kettlurk_surface.clone()
+        } else { None };
+        let wave_uv=crate::kettlurk_flow::phase(scene.elapsed,reduced.as_deref().is_some_and(|v|v.0));
         if let Some(instance) = scene.actor_mut(slot).as_mut() {
             if instance.base_pose != base_pose {
                 instance.base_pose = base_pose;
@@ -2646,13 +2654,20 @@ fn sync_battle_scene(
             let flash = formation.map_or(0., |(_, doubles)| doubles.poses[slot].flash)
                 * flash_mode.palette_strength();
             let color = Color::srgb(1. + flash, 1. + flash, 1. + flash);
-            let glow = LinearRgba::new(flash, flash, flash, 1.);
+            // Native palette flashes own their exact silhouettes and colors.
+            // Disable water texture/BRDF while the source palette or double
+            // flash is active, then resume the same visual phase afterward.
+            let wave_enabled=wave.is_some() && bgp==0xe4 && flash==0.;
+            let glow = wave.as_ref().map_or(LinearRgba::new(flash, flash, flash, 1.),
+                |surface| surface.glow(wave_enabled,!unlit,flash,battler.model_palette));
             if materials.get(&instance.material).is_some_and(|material| {
                 material.unlit != unlit || material.base_color != color || material.emissive != glow
+                    || wave.as_ref().is_some_and(|surface| surface.needs_update(material,wave_enabled,!unlit,wave_uv))
             }) && let Some(mut material) = materials.get_mut(&instance.material) {
                 material.unlit = unlit;
                 material.base_color = color;
                 material.emissive = glow;
+                if let Some(surface)=&wave { surface.apply(&mut material,wave_enabled,!unlit,wave_uv); }
             }
             if instance.source_rect != battler.source_rect
                 || instance.source_opaque_rect != battler.source_opaque_rect
@@ -5481,6 +5496,52 @@ pub(super) mod tests {
                 .iter()
                 .all(|(_, _, visibility)| *visibility == Visibility::Hidden)
         );
+    }
+
+    #[test]
+    fn kettlurk_flow_updates_only_its_live_material_and_yields_to_native_palette() {
+        let mut app=headless_battle_app();
+        {
+            let mut frame=app.world_mut().resource_mut::<VisualBattleFrame>();
+            let player=frame.battlers[0].as_mut().unwrap();
+            player.species_id=Arc::from("KETTLURK");
+            player.pokedex_size_m=Some(2.1336);
+            frame.battlers[1].as_mut().unwrap().species_id=Arc::from("CYNDAQUIL");
+        }
+        app.update();
+        let (handle,mesh,other)={
+            let s=app.world().resource::<BattleScene>();
+            let k=s.actors[0].as_ref().expect("actual Kettlurk actor");
+            assert!(k.skinned.is_some());
+            (k.material.clone(),k.mesh.clone().unwrap(),s.actors[1].as_ref().unwrap().material.clone())
+        };
+        let material=|app:&App,h:&Handle<StandardMaterial>| app.world().resource::<Assets<StandardMaterial>>().get(h).unwrap().clone();
+        let first=material(&app,&handle);
+        assert!(first.base_color_texture.is_some());
+        if !first.unlit { assert!(first.emissive_texture.is_some() && first.metallic_roughness_texture.is_some()); }
+        assert!(material(&app,&other).base_color_texture.is_none());
+        let image_count=app.world().resource::<Assets<Image>>().len();
+        app.world_mut().resource_mut::<BattleScene>().elapsed=0.79;
+        app.update();
+        let next=material(&app,&handle);
+        assert_ne!(first.uv_transform,next.uv_transform);
+        assert_eq!(first.base_color_texture,next.base_color_texture);
+        assert_eq!(app.world().resource::<BattleScene>().actors[0].as_ref().unwrap().mesh.as_ref(),Some(&mesh));
+        assert_eq!(app.world().resource::<Assets<Image>>().len(),image_count);
+        // Full native palette animation temporarily owns the actor. Source
+        // canvas colors are not multiplied by the flowing water material.
+        app.world_mut().resource_mut::<VisualBattleFrame>().source=Some(source_test_frame(0x1b));
+        app.update();
+        let flash=material(&app,&handle);
+        assert!(flash.base_color_texture.is_none() && flash.emissive_texture.is_none() && flash.metallic_roughness_texture.is_none());
+        app.world_mut().resource_mut::<VisualBattleFrame>().source=Some(source_test_frame(0xe4));
+        app.world_mut().insert_resource(crate::ReducedMotion(true));
+        app.update();
+        let paused=material(&app,&handle);
+        assert!(paused.base_color_texture.is_some());
+        assert_eq!(paused.uv_transform,bevy::math::Affine2::IDENTITY);
+        assert!(material(&app,&other).base_color_texture.is_none());
+        assert_eq!(app.world().resource::<BattleScene>().actors[0].as_ref().unwrap().mesh.as_ref(),Some(&mesh));
     }
 
     #[test]

@@ -1,0 +1,331 @@
+//! Kettlurk's living waterfall surface. Real source loft rings carry the
+//! longitudinal advection coordinate; white native pigment controls foam
+//! coverage. Only the Kettlurk battle instance opts into these textures.
+//! No geometry, skin, shared shader, combat state, or source effect changes.
+use bevy::{
+    asset::RenderAssetUsages,
+    image::{ImageAddressMode, ImageSampler, ImageSamplerDescriptor},
+    math::Affine2,
+    prelude::*,
+    render::render_resource::{Extent3d, TextureDimension, TextureFormat},
+};
+use std::f32::consts::TAU;
+
+const WIDTH: usize = 128;
+const HEIGHT: usize = 64;
+
+/// The authored Blender generator writes collapsed end caps and equal
+/// cross-section rings. Keep t continuous along that *actual* current,
+/// not world-space projection (which would crawl across articulated skin).
+pub(crate) fn loft_uv(label: &str, part: usize, pigments: &[[f32; 3]]) -> Vec<[f32; 2]> {
+    let n = pigments.len();
+    let sides = match label {
+        "surface foam eddy ribbon" => 10,
+        "narrow angular spectral eye socket"
+        | "tiny pointed spectral gaze"
+        | "sharp angled brow blade" => return vec![[0., 0.015]; n],
+        "swept horn" => 18,
+        "forked crown crest"
+        | "curved web finger"
+        | "foaming foot spur"
+        | "dark angular inner current cut"
+        | "dark angular upper current cut" => 16,
+        "raised blade of spiral foam" => {
+            if (n - 2) % 20 == 0 {
+                20
+            } else {
+                18
+            }
+        }
+        _ if label.starts_with("jagged base spray blade") => 16,
+        "interwoven current"
+        | "slanted neck and shoulder surge"
+        | "angular water mask"
+        | "upper current arm"
+        | "webbed palm"
+        | "lower current leg"
+        | "braced water foot" => 20,
+        _ => panic!("unregistered Kettlurk flow loft {label}"),
+    };
+    assert!(
+        n > 2 && (n - 2) % sides == 0,
+        "Kettlurk loft topology {label}"
+    );
+    let rows = 1 + (n - 2) / sides;
+    // Each current and its two actual raised eddy seams share phase and
+    // longitudinal span. The other lobes are independently articulated
+    // streams, staggered so the entire monster does not flash in unison.
+    let (lo, hi, phase) = match (label, part) {
+        ("interwoven current", 0) => (0., 1., 0.14),
+        ("interwoven current", 3) => (0., 1., 0.53),
+        ("surface foam eddy ribbon", 1) => (0.17, 0.88, 0.14),
+        ("surface foam eddy ribbon", 2) => (0.25, 0.82, 0.14),
+        ("surface foam eddy ribbon", 4) => (0.17, 0.88, 0.53),
+        ("surface foam eddy ribbon", 5) => (0.25, 0.82, 0.53),
+        _ => (0., 1., (part as f32 * 0.173).fract()),
+    };
+    pigments
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let (t, angle) = if i == 0 {
+                (0., 0.)
+            } else if i == n - 1 {
+                (1., 0.)
+            } else {
+                (
+                    (1 + (i - 1) / sides) as f32 / rows as f32,
+                    ((i - 1) % sides) as f32 / sides as f32 * TAU,
+                )
+            };
+            // White foam stays matte. Indigo and cyan are deep water; the
+            // cross-section angle breaks the advancing ripple into curls.
+            let foam = w[0].clamp(0., 1.).powf(1.2);
+            let y = (0.18 + 0.68 * foam + 0.048 * angle.cos()).clamp(0.09, 0.94);
+            [(lo + (hi - lo) * t) * 1.75 + phase, y]
+        })
+        .collect()
+}
+
+/// Fraction of one periodic texture traverse. Quantized to at most 30
+/// material updates per second; replay/reduce-motion never changes poses.
+pub(super) fn phase(elapsed: f32, reduced: bool) -> Affine2 {
+    let time = if reduced || !elapsed.is_finite() {
+        0.
+    } else {
+        (elapsed.max(0.) * 30.).floor() / 30.
+    };
+    Affine2::from_translation(Vec2::new(-(time * 0.62).rem_euclid(1.), 0.))
+}
+
+fn smooth(a: f32, b: f32, x: f32) -> f32 {
+    let t = ((x - a) / (b - a)).clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+
+#[derive(Clone, Copy, Debug)]
+struct WaveSample {
+    albedo: f32,
+    roughness: f32,
+    glint: f32,
+}
+fn sample(u: f32, v: f32) -> WaveSample {
+    // A flat protected row is used for the spectral eye and brow meshes.
+    let surface = smooth(0.045, 0.09, v);
+    let foam = smooth(0.47, 0.80, v);
+    // Two unequal periodic fronts cross and break along the crest. Both
+    // are U-periodic; texture advection never reveals a seam at wrap.
+    let a = (0.5 + 0.5 * (TAU * (u * 2. + v * 1.45 + 0.14 * (TAU * v * 3.).sin())).cos()).powf(7.);
+    let b = (0.5 + 0.5 * (TAU * (u * 3. - v * 2.60 + 0.11 * (TAU * v * 5.).cos())).cos()).powf(11.);
+    let broken = (0.5 + 0.5 * (TAU * (u + v * 2.1)).sin()).powf(2.);
+    let glint = (a * (0.45 + 0.55 * broken) + b * 0.35).clamp(0., 1.);
+    WaveSample {
+        // Native pigments remain the base; only modest moving contrast.
+        albedo: 1.
+            - surface * ((1. - foam) * (0.055 - 0.042 * glint) + foam * (0.063 - 0.053 * glint)),
+        // Wet clear-water troughs, diffuse aerated white foam.
+        roughness: (1. - surface) * 0.94
+            + surface * ((1. - foam) * (0.30 + 0.06 * (1. - glint)) + foam * 0.86),
+        // Very restrained emission preserves depth even in the dark
+        // waterfall stage. Aerated foam is bright by pigment, not glow.
+        glint: surface * (1. - foam) * (0.10 + 0.90 * glint),
+    }
+}
+fn byte(v: f32) -> u8 {
+    (v.clamp(0., 1.) * 255.).round() as u8
+}
+
+fn image(data: Vec<u8>, srgb: bool) -> Image {
+    let mut image = Image::new(
+        Extent3d {
+            width: WIDTH as u32,
+            height: HEIGHT as u32,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        if srgb {
+            TextureFormat::Rgba8UnormSrgb
+        } else {
+            TextureFormat::Rgba8Unorm
+        },
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+        address_mode_u: ImageAddressMode::Repeat,
+        address_mode_v: ImageAddressMode::ClampToEdge,
+        ..ImageSamplerDescriptor::linear()
+    });
+    if srgb {
+        crate::texture_filtering::mipmap(&mut image, None);
+    } else {
+        // Linear-data roughness levels must not be gamma converted.
+        let (mut w, mut h) = (WIDTH, HEIGHT);
+        let mut offset = 0;
+        let data = image.data.as_mut().expect("flow data");
+        while w > 1 || h > 1 {
+            let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+            let mut next = Vec::with_capacity(nw * nh * 4);
+            for y in 0..nh {
+                for x in 0..nw {
+                    let mut sum = 0u32;
+                    for dy in 0..2 {
+                        for dx in 0..2 {
+                            let at = offset
+                                + ((y * 2 + dy).min(h - 1) * w + (x * 2 + dx).min(w - 1)) * 4
+                                + 1;
+                            sum += u32::from(data[at]);
+                        }
+                    }
+                    next.extend([255, ((sum + 2) / 4) as u8, 0, 255]);
+                }
+            }
+            offset = data.len();
+            data.extend(next);
+            w = nw;
+            h = nh;
+            image.texture_descriptor.mip_level_count += 1;
+        }
+    }
+    image
+}
+
+#[derive(Clone)]
+pub(super) struct Surface {
+    albedo: Handle<Image>,
+    roughness: Handle<Image>,
+    glints: Handle<Image>,
+}
+impl Surface {
+    pub(super) fn new(images: &mut Assets<Image>) -> Self {
+        let (mut base, mut rough, mut glow) = (
+            Vec::with_capacity(WIDTH * HEIGHT * 4),
+            Vec::with_capacity(WIDTH * HEIGHT * 4),
+            Vec::with_capacity(WIDTH * HEIGHT * 4),
+        );
+        for y in 0..HEIGHT {
+            for x in 0..WIDTH {
+                let v = sample(
+                    (x as f32 + 0.5) / WIDTH as f32,
+                    (y as f32 + 0.5) / HEIGHT as f32,
+                );
+                let b = byte(v.albedo);
+                base.extend([b, b, b, 255]);
+                rough.extend([255, byte(v.roughness), 0, 255]);
+                // Material emission uses the creature's own palette ink
+                // (including alternate palettes), rather than baking cyan.
+                let g = byte(v.glint);
+                glow.extend([g, g, g, 255]);
+            }
+        }
+        Self {
+            albedo: images.add(image(base, true)),
+            roughness: images.add(image(rough, false)),
+            glints: images.add(image(glow, true)),
+        }
+    }
+    pub(super) fn glow(
+        &self,
+        enabled: bool,
+        lit: bool,
+        flash: f32,
+        palette: Option<crystal_render_api::VisualPokemonModelPalette>,
+    ) -> LinearRgba {
+        if enabled && lit {
+            let ink = palette
+                .map_or([98, 205, 238], |p| p.appearance[1])
+                .map(crate::pokemon_appearance::linear);
+            LinearRgba::new(
+                0.08 + 0.22 * ink[0],
+                0.08 + 0.30 * ink[1],
+                0.08 + 0.34 * ink[2],
+                1.,
+            )
+        } else {
+            LinearRgba::new(flash, flash, flash, 1.)
+        }
+    }
+    pub(super) fn needs_update(
+        &self,
+        m: &StandardMaterial,
+        enabled: bool,
+        lit: bool,
+        uv: Affine2,
+    ) -> bool {
+        let wet = enabled && lit;
+        m.base_color_texture.as_ref() != enabled.then_some(&self.albedo)
+            || m.metallic_roughness_texture.as_ref() != wet.then_some(&self.roughness)
+            || m.emissive_texture.as_ref() != wet.then_some(&self.glints)
+            || m.perceptual_roughness != if wet { 1. } else { 0.92 }
+            || m.reflectance != if wet { 0.35 } else { 0.15 }
+            || m.uv_transform != if enabled { uv } else { Affine2::IDENTITY }
+    }
+    pub(super) fn apply(&self, m: &mut StandardMaterial, enabled: bool, lit: bool, uv: Affine2) {
+        let wet = enabled && lit;
+        m.base_color_texture = enabled.then(|| self.albedo.clone());
+        m.metallic_roughness_texture = wet.then(|| self.roughness.clone());
+        m.emissive_texture = wet.then(|| self.glints.clone());
+        m.perceptual_roughness = if wet { 1. } else { 0.92 };
+        m.reflectance = if wet { 0.35 } else { 0.15 };
+        m.uv_transform = if enabled { uv } else { Affine2::IDENTITY };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn kettlurk_current_flow_material_is_periodic_foam_matte_and_phase_safe() {
+        let mut lo = 1.;
+        let mut hi = 0.;
+        for i in 0..128 {
+            let t = i as f32 / 128.;
+            let water = sample(t, 0.25);
+            let foam = sample(t, 0.88);
+            let eye = sample(t, 0.015);
+            assert!(water.roughness < foam.roughness);
+            assert!(foam.glint < 0.005);
+            assert_eq!(eye.glint, 0.);
+            assert_eq!(eye.albedo, 1.);
+            assert!((sample(t + 1., 0.25).glint - water.glint).abs() < 0.0001);
+            lo = f32::min(lo, water.glint);
+            hi = f32::max(hi, water.glint);
+        }
+        assert!(
+            hi - lo > 0.5,
+            "water surface must actually advect visible glints"
+        );
+        assert_ne!(phase(0., false), phase(0.5, false));
+        assert_eq!(phase(1., true), phase(0., true));
+        assert_eq!(phase(0.001, false), phase(0.02, false));
+        let mut images = Assets::<Image>::default();
+        let surface = Surface::new(&mut images);
+        assert_eq!(images.len(), 3);
+        for handle in [&surface.albedo, &surface.roughness, &surface.glints] {
+            assert_eq!(
+                images
+                    .get(handle)
+                    .unwrap()
+                    .texture_descriptor
+                    .mip_level_count,
+                8
+            );
+        }
+        let mut material = StandardMaterial::default();
+        let uv = phase(0.5, false);
+        surface.apply(&mut material, true, true, uv);
+        assert!(
+            material.metallic_roughness_texture.is_some() && material.emissive_texture.is_some()
+        );
+        assert!(!surface.needs_update(&material, true, true, uv));
+        surface.apply(&mut material, false, true, uv);
+        assert!(material.base_color_texture.is_none() && material.emissive_texture.is_none());
+        assert_eq!(material.uv_transform, Affine2::IDENTITY);
+        surface.apply(&mut material, true, false, uv);
+        assert!(
+            material.base_color_texture.is_some()
+                && material.metallic_roughness_texture.is_none()
+                && material.emissive_texture.is_none()
+        );
+    }
+}

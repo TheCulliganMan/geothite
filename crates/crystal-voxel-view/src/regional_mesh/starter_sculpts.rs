@@ -634,7 +634,11 @@ pub(super) fn append(m: &mut Model, species: &str) {
             let w = Vec3::from_array(*w).clamp(Vec3::ZERO, Vec3::ONE);
             (w / w.element_sum().max(1.)).extend(1.).to_array()
         }));
-        m.mesh.uvs.extend(std::iter::repeat_n([0.; 2], n));
+        if species == "kettlurk" {
+            m.mesh.uvs.extend(crate::kettlurk_flow::loft_uv(&p.name, m.parts.len(), &p.pigments));
+        } else {
+            m.mesh.uvs.extend(std::iter::repeat_n([0.; 2], n));
+        }
         m.owners.extend(std::iter::repeat_n(joint, n));
         m.mesh
             .indices
@@ -652,6 +656,33 @@ pub(super) fn append(m: &mut Model, species: &str) {
 mod tests {
     use super::*;
     use crate::regional_mesh::Gaze;
+    #[test]
+    fn kettlurk_uv_advection_follows_actual_loft_and_white_foam_without_changing_geometry() {
+        let mut m=Model::new([[255;3],[98,205,238],[57,57,164],[0;3]],Gaze::for_species("kettlurk"));
+        append(&mut m,"kettlurk");
+        assert_eq!(m.mesh.positions.len(),15768);
+        assert_eq!(m.mesh.uvs.len(),m.mesh.positions.len());
+        let mut first=0;
+        for (i,part) in KETTLURK.parts.iter().enumerate() {
+            let n=part.positions.len();
+            let uv=&m.mesh.uvs[first..first+n];
+            assert_eq!(&m.mesh.positions[first..first+n],part.positions.as_slice(),"source geometry is immutable");
+            assert_eq!(uv,crate::kettlurk_flow::loft_uv(&part.name,i,&part.pigments).as_slice());
+            if part.name=="interwoven current" {
+                assert!(uv[n-1][0]-uv[0][0]>1.7);
+                assert!(uv.windows(2).all(|p|p[1][0]>=p[0][0]));
+                assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[0]>0.8&&t[1]>0.7));
+                assert!(part.pigments.iter().zip(uv).any(|(p,t)|p[2]>0.8&&t[1]<0.3));
+            }
+            if part.name=="tiny pointed spectral gaze" { assert!(uv.iter().all(|t|*t==[0.,0.015])); }
+            first+=n;
+        }
+        assert_eq!(first,m.mesh.positions.len());
+        let mut other=Model::new([[255;3],[98,205,238],[57,57,164],[0;3]],Gaze::for_species("barbelisk"));
+        append(&mut other,"barbelisk");
+        assert!(other.mesh.uvs.iter().all(|t|*t==[0.;2]),"no surface changes to any other species");
+    }
+
     #[test]
     fn kettlurk_native_white_current_ribbons_and_indigo_troughs_survive_palette_binding() {
         let parts=&KETTLURK.parts;
@@ -1117,7 +1148,7 @@ mod tests {
             ("trailpup", 19),
             ("pathfang", 21),
             ("waywolf", 23),
-            ("kettlurk", 41),
+            ("kettlurk", 45),
             ("pipulse", 15),
             ("cadenset", 27),
             ("valorythm", 39),

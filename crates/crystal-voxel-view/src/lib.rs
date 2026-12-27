@@ -42,6 +42,7 @@ pub use regional_species::{is_regional_species, prepare_regional_species, region
 pub(crate) use species_rig::regional_species;
 mod battle_tower;
 mod battle_view;
+mod kettlurk_flow;
 mod bicycle;
 mod human_idle;
 mod human_locomotion;
