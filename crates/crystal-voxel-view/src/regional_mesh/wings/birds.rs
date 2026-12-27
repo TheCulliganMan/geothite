@@ -204,76 +204,13 @@ pub(super) fn hawk(m: &mut Model, name: &str) {
     toes(m, LIGHT, 13, 4);
 }
 
-pub(super) fn canary(m: &mut Model) {
-    m.ball(BODY, DARK, [0, 32, 0], [23, 25, 20]);
-    m.ball(BODY, LIGHT, [0, 44, -2], [25, 20, 22]);
-    m.tilt(BODY, LIGHT, [0, 41, -16], [17, 20, 8], [23, 0, 0]);
-    m.ball(HEAD, LIGHT, [0, 62, 8], [24, 22, 22]);
-    m.eyes(HEAD, [0, 66, 28], 11, 7);
-    bill(m, DARK, [57, 23], [18, 9, 7, 2]);
-    m.leaf(CREST, LIGHT, [-6, 74, 1], [-14, 102, -10], 8, 6);
-    m.leaf(RIGHT_CREST, LIGHT, [1, 74, 3], [19, 96, -16], 8, 6);
-    for (s, arm, tip) in WINGS {
-        m.brow([s * 10, 74, 25], DARK, [8, 3, 4], -s * 6);
-        m.tilt(
-            HEAD,
-            WHITE,
-            [s * 17, 60, 22],
-            [5, 3, 3],
-            [0, s * 25, -s * 19],
-        );
-        m.leaf(HEAD, DARK, [s * 6, 74, 26], [s * 22, 72, 11], 4, 4);
-        m.leaf(HEAD, LIGHT, [s * 15, 59, 16], [s * 34, 61, 1], 9, 8);
-        m.ball(arm, LIGHT, [s * 24, 47, 4], [17, 17, 16]);
-        m.ball(arm, WHITE, [s * 24 - 3, 54, 17], [5, 4, 3]);
-        m.ball(arm, WHITE, [s * 24 + 3, 50, 20], [2; 3]);
-        m.leaf(arm, DARK, [s * 16, 38, 15], [s * 41, 37, 2], 6, 5);
-        m.tilt(arm, WHITE, [s * 29, 53, -9], [7, 4, 4], [0, 0, -s * 33]);
-        m.leaf(arm, DARK, [s * 15, 44, -2], [s * 38, 24, -15], 9, 7);
-        for i in 0..3 {
-            blade(
-                m,
-                tip,
-                [[24 * s, 48, 0], [s * (60 - i * 8), 31 - i * 8, -6 * i]],
-                [10, 6],
-                [s * 5, 5, -4],
-                Planform::Paddle,
-                |t, u| {
-                    if i == 0 || t > 0.77 || u.abs() > 0.83 {
-                        DARK
-                    } else {
-                        LIGHT
-                    }
-                },
-            );
-        }
-    }
-    // The tail zigzags like the light signal. Taper the outermost
-    // fork away from its bend and carry the dark wing edge along it.
-    let root = [0, 26, -11];
-    let bend = [27, 49, -32];
-    let fork = [15, 54, -39];
-    m.taper(BODY, LIGHT, root, bend, 8, 5);
-    m.taper(BODY, LIGHT, bend, fork, 6, 5);
-    blade(
-        m,
-        BODY,
-        [fork, [44, 86, -53]],
-        [10, 5],
-        [-4, 4, 0],
-        Planform::Sickle,
-        |_, u| {
-            if u.abs() > 0.72 { DARK } else { LIGHT }
-        },
-    );
-    m.ball(BODY, DARK, [0, 32, 16], [17, 17, 7]);
-    m.ball(BODY, WHITE, [0, 32, 18], [14, 14, 6]);
-    for (x, y) in [(-9, 36), (-5, 41), (0, 43), (5, 41), (9, 36)] {
-        m.ball(BODY, DARK, [x, y, 22], [1, 2, 2]);
-    }
-    m.taper(BODY, DARK, [0, 30, 24], [6, 40, 23], 2, 1);
-    m.ball(BODY, DARK, [0, 30, 24], [3; 3]);
-    toes(m, LIGHT, 10, 1);
+pub(super) fn canary(m:&mut Model) {
+    super::canalarm_authored::append(m,"canalarm");
+    let (lid,_)=m.eye_joints(HEAD,66,7);
+    m.pair(lid,WHITE,[11,66,25],[8,10,5]);
+    m.eyes(HEAD,[0,66,28],11,7);
+    m.jaw([0,56,25]);
+    for (s,_,_) in WINGS {m.brow([s*10,74,25],DARK,[8,3,4],-s*6);}
 }
 
 pub(super) fn owl(m: &mut Model, name: &str) {

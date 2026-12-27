@@ -2,6 +2,7 @@
 
 mod birds;
 mod caddis_authored;
+mod canalarm_authored;
 mod insects;
 mod bat_authored;
 
