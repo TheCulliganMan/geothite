@@ -472,6 +472,21 @@ fn badger_native_rigs_keep_braced_forepaws_claws_and_grounded_motion() {
         }
     }
 }
+#[test]
+fn pendulop_native_rig_keeps_weight_arc_and_original_leap_motion() {
+    let rig = fixture("pendulop");
+    assert_eq!(rig.species.name(), "pendulop");
+    check_skin(&rig);
+    assert!(rig.anatomy.iter().any(|p| p.name.contains("solid faceted blue pendulum weight")));
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in [0, 2, 4] {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                .expect("existing native pendulum mouse motion clip");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+}
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "asset_family": "pendulop",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "pendulop.blend",
+    "sha256": "0aad16ec8eff323bd3a6d3123cbdb6c1376ee83ff3540c8ed71c9162a6807a63"
+  },
+  "evaluated_native_mesh": {
+    "filename": "pendulop.json",
+    "sha256": "d3f477fbb18984a9accdebf1d0a31d76fddc137b2953b04267fb098bc285f13d"
+  },
+  "builder": "tools/build-northstar-pendulop.py",
+  "cpu_preview": "tools/render-northstar-pendulop.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "pendulop",
+      "id": "MN_347",
+      "dex_number": 75,
+      "height_inches": 17,
+      "normal_rgb555": [
+        32767,
+        3935,
+        24870,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/pendulop/front.2bpp": "7870aa10c6f6298e806e7078bf8f5c384620ef0f6f23f8cb2d764427d20e093b",
+        "gfx/pokemon/pendulop/back.2bpp": "1ead62a49f1fb932f02b12991de5ff883904c731d1339d3bf0c5b95c1c0f2085",
+        "gfx/pokemon/pendulop/normal.gbcpal": "c90658cfcd5c6dd14b4cffd6b964a68dba5331791c455edce169ebebc14806f0"
+      },
+      "parts": 14,
+      "vertices": 10274,
+      "triangles": 20492,
+      "native_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "right"
+      ]
+    }
+  ]
+}

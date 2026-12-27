@@ -373,6 +373,14 @@ static AURORAS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static PENDULOP: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/pendulop.json"
+    ))
+    .expect("checked original Minnesota pendulum mouse");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -394,6 +402,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if species == "pendulop" {
+        &*PENDULOP
     } else if matches!(species, "settkit" | "braclaw" | "riftmaul") {
         &*BADGERS
     } else if matches!(species, "knotlet" | "lasserp" | "knotitan") {
@@ -854,6 +864,18 @@ mod tests {
         }
     }
     #[test]
+    fn pendulop_preserves_weighted_return_curve_on_same_native_owner() {
+        let selected = &PENDULOP.parts;
+        assert_eq!(selected.len(), 14);
+        assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), 10274);
+        for part in ["long original golden pendulum return curve", "solid faceted blue pendulum weight"] {
+            assert!(selected.iter().any(|p| p.name == part && p.joint == "right"));
+        }
+        assert_eq!(selected.iter().filter(|p| p.name == "long flattened leaping foot").count(), 2);
+        assert_eq!(selected.iter().filter(|p| p.name == "rounded gold-cupped blue ear").count(), 2);
+        assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -975,6 +997,7 @@ mod tests {
             ("settkit", 23),
             ("braclaw", 27),
             ("riftmaul", 31),
+            ("pendulop", 14),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],

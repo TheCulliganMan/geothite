@@ -104,44 +104,17 @@ fn mole(m: &mut Model) {
 }
 
 fn mouse(m: &mut Model) {
+    // The full original pendulum return and faceted weight swing on
+    // the same native RIGHT owner. Real seed-stone strata, ear folds,
+    // and leaping feet remain in the authored skin.
     m.tail_pivots([0, 30, -29], [36, 80, 41]);
-    m.ball(BODY, DARK, [0, 34, -7], [24, 22, 35]);
-    m.ball(BODY, LIGHT, [0, 26, 1], [20, 17, 31]);
-    for z in [-22, -6] {
-        m.tilt(BODY, LIGHT, [0, 40, z], [24, 13, 5], [-24, 0, 0]);
-    }
-    super::head(m, super::Skull::Burrower, DARK, [0, 40, 24], [22, 19, 23]);
-    m.ball(HEAD, LIGHT, [0, 32, 38], [18, 12, 19]);
-    m.pair(HEAD, DARK, [18, 57, 16], [11, 12, 7]);
-    m.pair(HEAD, LIGHT, [18, 58, 20], [7, 8, 5]);
+    super::super::starter_sculpts::append(m, "pendulop");
     super::glare(m, [11, 41, 43], 6, DARK);
     super::nose(m, [35, 56], 5);
     super::chin(m, LIGHT, [27, 56], 10);
     super::whiskers(m, LIGHT, [12, 32, 51], 18);
-    for (s, foot, _) in LEGS {
-        m.ball(foot, DARK, [s * 17, 22, -17], [15, 19, 19]);
-        m.tilt(foot, LIGHT, [s * 22, 7, 3], [10, 7, 28], [0, s * 14, 0]);
-        m.taper(BODY, LIGHT, [s * 10, 25, 17], [s * 10, 9, 31], 6, 4);
-    }
-    // The stone and the full return curve swing on a single tail joint.
-    let gold = m.pigment(LIGHT);
-    m.surface(RIGHT, "loop", [12, 48], |i, a| {
-        let t = i as f32 / 48.;
-        let (rise, reach) = (t * 4.39 - 1.17).sin_cos();
-        let (across, side) = a.sin_cos();
-        let r = 2.35 * (48. * t).min(48. - 48. * t).min(1.);
-        let p = Vec3::new(
-            36. * (1. - (1. - t).powi(3)) - r * side,
-            62. + (36. + r * across) * rise,
-            -9. - (51. + r * across) * reach,
-        );
-        (p, gold)
-    });
-    m.tilt(RIGHT, DARK, [38, 65, 43], [7, 11, 7], [0, 0, 16]);
-    m.ball(RIGHT, WHITE, [36, 69, 49], [2; 3]);
     m.pair(HEAD, LIGHT, [13, 47, 41], [6, 2, 3]);
 }
-
 fn badger(m: &mut Model, stage: i32) {
     let gap = 22 + stage * 6;
     let name = ["settkit", "braclaw", "riftmaul"][stage as usize];
