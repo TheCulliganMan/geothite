@@ -7,7 +7,7 @@ use super::super::VisibleShellController;
 use super::northstar_ice_lair::{choice, event, path, save, talk, walk};
 use super::winona::{finish, travel};
 
-fn source() -> Value {
+pub(super) fn source() -> Value {
     serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/lairs/iron-workings/network.json"
     ))
@@ -19,7 +19,13 @@ fn point(v: &Value) -> (i16, i16) {
         v[1].as_i64().expect("y") as i16,
     )
 }
-fn cross(c: &mut VisibleShellController, r: &CrystalRuntime, n: &Value, id: &str, reverse: bool) {
+pub(super) fn cross(
+    c: &mut VisibleShellController,
+    r: &CrystalRuntime,
+    n: &Value,
+    id: &str,
+    reverse: bool,
+) {
     let link = n["links"]
         .as_array()
         .expect("links")

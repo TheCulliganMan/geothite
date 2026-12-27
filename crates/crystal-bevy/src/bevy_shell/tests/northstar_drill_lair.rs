@@ -508,6 +508,10 @@ fn play_cinematic(
     }
     actual_cross(&mut c, r, APPROACH);
     actual_cross(&mut c, r, "MnIronHaulage");
+    let network = super::northstar_iron_workings::source();
+    super::northstar_iron_workings::cross(&mut c, r, &network, "service_loop", false);
+    super::northstar_iron_workings::cross(&mut c, r, &network, "service_rise", false);
+    super::northstar_iron_workings::cross(&mut c, r, &network, "east_drop", true);
     if !event(&c, "EVENT_MN_IRON_HAUL_PRESSURE_OFF") {
         actual_talk(&mut c, r, "MnIronPressureHAUL");
         choice(&mut c, true);
@@ -515,7 +519,8 @@ fn play_cinematic(
     }
     assert!(event(&c, "EVENT_MN_IRON_HAUL_PRESSURE_OFF"));
     assert!(!event(&c, FEED));
-    actual_cross(&mut c, r, "MnIronVentilation");
+    super::northstar_iron_workings::cross(&mut c, r, &network, "haul_down", false);
+    super::northstar_iron_workings::cross(&mut c, r, &network, "sump_rise", false);
     if !event(&c, "EVENT_MN_IRON_VENT_PRESSURE_OFF") {
         actual_talk(&mut c, r, "MnIronPressureVENT");
         choice(&mut c, true);
@@ -523,8 +528,9 @@ fn play_cinematic(
     }
     assert!(event(&c, "EVENT_MN_IRON_VENT_PRESSURE_OFF"));
     c = save(&mut c, root, r, "v2-iron-two-valves");
-    actual_cross(&mut c, r, "MnIronSump");
-    actual_cross(&mut c, r, GALLERY);
+    super::northstar_iron_workings::cross(&mut c, r, &network, "upper_crossing", false);
+    super::northstar_iron_workings::cross(&mut c, r, &network, "east_drop", false);
+    super::northstar_iron_workings::cross(&mut c, r, &network, "pump_access", false);
     if !event(&c, FEED) {
         actual_talk(&mut c, r, "MnNDrillGalleryFeed");
         choice(&mut c, true);
