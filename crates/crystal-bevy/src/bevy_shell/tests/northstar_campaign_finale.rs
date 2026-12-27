@@ -511,25 +511,38 @@ fn recruit_fly_on_lake(c: &mut VisibleShellController, r: &CrystalRuntime, root:
     assert_eq!(actual.mode, MovementMode::Surf);
     assert_eq!((actual.tile.x, actual.tile.y), p);
     for count in 0..320 {
-        let button = if count % 2 == 0 { out } else { back };
-        press(c, button);
-        if let Some(battle) = c.snapshot().expect("native lake movement").battle {
-            if battle
-                .enemy_pokemon
-                .species
-                .tmhm_learnset
-                .iter()
-                .any(|m| m == "FLY")
-            {
-                let _ = super::super::rochester_earned::try_recruit(c, r);
-            } else {
-                super::super::rochester::flee(c);
+        let (button, target) = if count % 2 == 0 { (out, q) } else { (back, p) };
+        for _ in 0..8 {
+            press(c, button);
+            let snap = c.snapshot().expect("native lake movement");
+            if let Some(battle) = snap.battle {
+                println!(
+                    "Actual wild lake encounter {}",
+                    battle.enemy_pokemon.species.id
+                );
+                if battle
+                    .enemy_pokemon
+                    .species
+                    .tmhm_learnset
+                    .iter()
+                    .any(|m| m == "FLY")
+                {
+                    let _ = super::super::rochester_earned::try_recruit(c, r);
+                } else {
+                    super::super::rochester::flee(c);
+                }
+            }
+            let after = c.snapshot().expect("real lake step").overworld;
+            assert_eq!(after.map_name, map);
+            if (after.tile.x, after.tile.y) == target {
+                break;
             }
         }
+        let after = c.snapshot().expect("paddled lake tile").overworld;
+        assert_eq!((after.tile.x, after.tile.y), target);
         if have_fly_partner(c) {
             break;
         }
-        assert_eq!(c.snapshot().expect("lake outing").overworld.map_name, map);
     }
     assert!(
         have_fly_partner(c),
