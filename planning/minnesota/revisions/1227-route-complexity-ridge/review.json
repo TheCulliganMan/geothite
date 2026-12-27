@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "method": "Projection of exact published 2603 Guide directed native walking graph, including first-pass R10 care post; native integrated verification pending. No campaign traversal.",
+  "route8": {
+    "shortest_walk": [
+      148,
+      171
+    ],
+    "shortest_walk_trainer_rays": [
+      3,
+      4
+    ],
+    "minimum_distinct_battles": [
+      0,
+      3
+    ],
+    "minimum_battle_route_distance": [
+      213,
+      177
+    ],
+    "individually_unavoidable_before": [],
+    "individually_unavoidable_after": [
+      "MN_R08_T01",
+      "MN_R08_T04"
+    ],
+    "old_reachable_interactions_preserved": true,
+    "original_actor_count": 19,
+    "seam_lanes": 84,
+    "triggers": 9
+  },
+  "route10": {
+    "shortest_walk": [
+      110,
+      136
+    ],
+    "shortest_walk_trainer_rays": [
+      6,
+      6
+    ],
+    "minimum_distinct_battles": [
+      2,
+      4
+    ],
+    "minimum_battle_route_distance": [
+      120,
+      138
+    ],
+    "individually_unavoidable_before": [
+      "MN_R10_T02",
+      "MN_R10_T07"
+    ],
+    "individually_unavoidable_after": [
+      "MN_R10_T02",
+      "MN_R10_T07",
+      "MN_R10_T14",
+      "MN_R10_T16"
+    ],
+    "old_reachable_interactions_preserved": true,
+    "original_actor_count": 24,
+    "seam_lanes": 34,
+    "triggers": 8,
+    "warps": 1
+  },
+  "terrain_edits": 33,
+  "forest_footprints": 28,
+  "sightline_exceptions": [
+    {
+      "map": "MnR08C00R01",
+      "reason": "Camp cook checks the only dry trail mouth from Leech Lake; same two-square view, now unavoidable before shore choice.",
+      "before": {
+        "script": "MN_R08_T01",
+        "x": 20,
+        "y": 34,
+        "range": 2,
+        "movement": "SPRITEMOVEDATA_STANDING_LEFT",
+        "override": "LEFT",
+        "sight": [
+          [
+            18,
+            34
+          ],
+          [
+            19,
+            34
+          ]
+        ]
+      },
+      "after": {
+        "script": "MN_R08_T01",
+        "x": 25,
+        "y": 45,
+        "range": 2,
+        "movement": "SPRITEMOVEDATA_STANDING_RIGHT",
+        "override": "RIGHT",
+        "sight": [
+          [
+            26,
+            45
+          ],
+          [
+            27,
+            45
+          ]
+        ]
+      }
+    },
+    {
+      "map": "MnR08C00R00",
+      "reason": "Previously obscured spinner now watches the north passage from a new small native pine alcove; same radius with actual view restored.",
+      "before": {
+        "script": "MN_R08_T04",
+        "x": 15,
+        "y": 19,
+        "range": 3,
+        "movement": "SPRITEMOVEDATA_SPINCLOCKWISE",
+        "override": null,
+        "sight": []
+      },
+      "after": {
+        "script": "MN_R08_T04",
+        "x": 23,
+        "y": 2,
+        "range": 3,
+        "movement": "SPRITEMOVEDATA_STANDING_RIGHT",
+        "override": "RIGHT",
+        "sight": [
+          [
+            24,
+            2
+          ],
+          [
+            25,
+            2
+          ]
+        ]
+      }
+    },
+    {
+      "map": "MnR08C00R01",
+      "reason": "Side turnout changes the old parallel four-square sight into a four-square cross-trail view. West bank remains a meaningful option.",
+      "before": {
+        "script": "MN_R08_T11",
+        "x": 18,
+        "y": 17,
+        "range": 4,
+        "movement": "SPRITEMOVEDATA_WALK_UP_DOWN",
+        "override": "DOWN",
+        "sight": [
+          [
+            18,
+            18
+          ],
+          [
+            18,
+            19
+          ],
+          [
+            18,
+            20
+          ],
+          [
+            18,
+            21
+          ]
+        ]
+      },
+      "after": {
+        "script": "MN_R08_T11",
+        "x": 21,
+        "y": 18,
+        "range": 4,
+        "movement": "SPRITEMOVEDATA_STANDING_LEFT",
+        "override": "LEFT",
+        "sight": [
+          [
+            17,
+            18
+          ],
+          [
+            18,
+            18
+          ],
+          [
+            19,
+            18
+          ],
+          [
+            20,
+            18
+          ]
+        ]
+      }
+    },
+    {
+      "map": "MnR08C01R01",
+      "reason": "East shore woods pinch the lake trail beside the existing lookout; five visible tiles rather than four, with dry lane around once defeated.",
+      "before": {
+        "script": "MN_R08_T08",
+        "x": 5,
+        "y": 37,
+        "range": 4,
+        "movement": "SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW",
+        "override": null,
+        "sight": [
+          [
+            6,
+            37
+          ],
+          [
+            7,
+            37
+          ],
+          [
+            8,
+            37
+          ],
+          [
+            9,
+            37
+          ]
+        ]
+      },
+      "after": {
+        "script": "MN_R08_T08",
+        "x": 4,
+        "y": 37,
+        "range": 5,
+        "movement": "SPRITEMOVEDATA_STANDING_RIGHT",
+        "override": "RIGHT",
+        "sight": [
+          [
+            5,
+            37
+          ],
+          [
+            6,
+            37
+          ],
+          [
+            7,
+            37
+          ],
+          [
+            8,
+            37
+          ],
+          [
+            9,
+            37
+          ]
+        ]
+      }
+    },
+    {
+      "map": "MnR10C01R00",
+      "reason": "One-square position correction at the narrowed coastal exit, retains full radius and both native sight tiles; lower shore spur stops the prior bypass.",
+      "before": {
+        "script": "MN_R10_T16",
+        "x": 28,
+        "y": 23,
+        "range": 2,
+        "movement": "SPRITEMOVEDATA_STANDING_DOWN",
+        "override": "DOWN",
+        "sight": [
+          [
+            28,
+            24
+          ],
+          [
+            28,
+            25
+          ]
+        ]
+      },
+      "after": {
+        "script": "MN_R10_T16",
+        "x": 29,
+        "y": 23,
+        "range": 2,
+        "movement": "SPRITEMOVEDATA_STANDING_DOWN",
+        "override": "DOWN",
+        "sight": [
+          [
+            29,
+            24
+          ],
+          [
+            29,
+            25
+          ]
+        ]
+      }
+    }
+  ]
+}

@@ -154,3 +154,44 @@ fn route_pacing_original_bridge_trainer_starts_unavoidable_battle() {
     }
     panic!("original bridge sightline did not start the native trainer challenge");
 }
+
+#[test]
+#[ignore = "requires published Minnesota compiled pack"]
+fn route_complexity_ridge_landing_only_migrates_new_tree_footprints() -> anyhow::Result<()> {
+    use crystal_core::state::{GameState, OverworldMemory};
+    use crystal_core::world::{
+        collision::{PlayerTraversalState, can_enter_tile},
+        map::{Direction, TilePosition},
+        movement::MovementMode,
+    };
+    let (_, runtime, _) = load();
+    let data = runtime.data();
+    for (id, x, y) in [("MnR08C00R00", 44, 37), ("MnR10C00R00", 30, 20)] {
+        let original = TilePosition::new(x, y);
+        let mut state = GameState::reset_wram_for_new_game();
+        state.overworld = OverworldMemory::Active {
+            map_name: id.into(),
+            tile: original,
+            facing: Direction::Up,
+            mode: MovementMode::Normal,
+        };
+        data.restore_route_complexity_ridge_landing(&mut state);
+        let (_, landing, facing, _) = state.overworld.snapshot_identity().unwrap();
+        assert_ne!(landing, original);
+        assert_eq!(facing, Direction::Up);
+        assert!(original.x.abs_diff(landing.x) + original.y.abs_diff(landing.y) <= 8);
+        let session = data.overworld_session(id, landing, state.frame_counter)?;
+        assert!(can_enter_tile(
+            &session.map,
+            &session.tileset,
+            landing,
+            Direction::Up,
+            PlayerTraversalState::Walk,
+        ));
+        // Idempotent on the next Continue, and does not destroy a legitimate
+        // saved position after an old footprint was repaired.
+        data.restore_route_complexity_ridge_landing(&mut state);
+        assert_eq!(state.overworld.snapshot_identity().unwrap().1, landing);
+    }
+    Ok(())
+}
