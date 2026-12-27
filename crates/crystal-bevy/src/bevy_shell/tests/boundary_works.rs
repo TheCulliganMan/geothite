@@ -1183,6 +1183,23 @@ pub(super) fn play_earned(
     talk(&mut c, Up);
     c = battle(c, &r, "MN_BASIN_FOREMAN", FOREMAN, "rusk")?;
     c = save(&mut c, &root, &r, "works-rusk");
+    finish_earned_intake(c, r, root)
+}
+
+/// Resume the authoritative checkpoint saved after Rusk's actual battle.
+/// No new battles, flags, party members, HP or items are manufactured.
+fn finish_earned_intake(
+    mut c: VisibleShellController,
+    r: &CrystalRuntime,
+    root: &AssetRoot,
+) -> Result<VisibleShellController> {
+    for receipt in [
+        CLEAR, CHIEF, LATCH, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH, ISOLATED, POWER,
+        DRAINED, PONTOON, EVAC, WEST, EAST, KEEPER, REEDBED, LAKE, FOREMAN,
+    ] {
+        assert!(event(&c, receipt), "earned pre-intake receipt {receipt}");
+    }
+    assert!(!event(&c, SEEN) && !event(&c, REED) && !event(&c, RESTORED));
     enter_intake(&mut c, &r);
     if r.data().maps[INTAKE]
         .scripts
@@ -1235,4 +1252,29 @@ pub(super) fn play_earned(
         [true, true, true, true, true, true, true, false]
     );
     Ok(c)
+}
+
+#[test]
+#[ignore = "requires actual previously earned works-rusk checkpoint, not an authored fixture"]
+fn boundary_works_resume_earned_rusk_and_restoration() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let path = PathBuf::from(
+        std::env::var_os("CRYSTAL_N2_WORKS_RUSK_SAVE")
+            .expect("actual prior native Rusk checkpoint"),
+    );
+    let mut c = VisibleShellController::load_save(root.clone(), r.clone(), path, None)?;
+    c.set_runtime_journal_enabled(false);
+    assert_eq!(c.snapshot()?.overworld.map_name, LANDING);
+    assert_eq!(
+        c.shell.shell.session().state().badges.johto,
+        [true, true, true, true, true, true, true, false]
+    );
+    let c = finish_earned_intake(c, &r, &root)?;
+    for receipt in [REED, DRIVE, OUTLET, BYPASS, RELEASED, RESTORED] {
+        assert!(
+            event(&c, receipt),
+            "actual resumed intake receipt {receipt}"
+        );
+    }
+    Ok(())
 }
