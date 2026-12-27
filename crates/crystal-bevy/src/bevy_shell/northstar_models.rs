@@ -7,8 +7,14 @@ use crystal_core::map::ObjectEvent;
 use crystal_render_api::northstar_cast::{self, Design};
 use crystal_runtime::CrystalRuntime;
 
-pub(super) fn player<'a>(map: &str, sprite: &'a str) -> &'a str {
-    if !map.starts_with("Mn") {
+// The player belongs to the loaded campaign, not a map-name prefix.
+// Shared Cable Club rooms retain the classic map IDs in every campaign.
+pub(super) fn player<'a>(runtime: &CrystalRuntime, sprite: &'a str) -> &'a str {
+    player_for_campaign(super::startup_policy::is_minnesota(runtime), sprite)
+}
+
+fn player_for_campaign(regional: bool, sprite: &str) -> &str {
+    if !regional {
         return sprite;
     }
     match sprite {
@@ -22,8 +28,8 @@ pub(super) fn player<'a>(map: &str, sprite: &'a str) -> &'a str {
     }
 }
 
-pub(super) fn player_actor(map: &str, sprite: &Arc<str>) -> Arc<str> {
-    let model = player(map, sprite);
+pub(super) fn player_actor(runtime: &CrystalRuntime, sprite: &Arc<str>) -> Arc<str> {
+    let model = player(runtime, sprite);
     if model == sprite.as_ref() {
         Arc::clone(sprite)
     } else {
@@ -236,8 +242,8 @@ mod tests {
             ("mn_canoe_kris", "mn_player_f_canoe"),
             ("surf", "surf"),
         ] {
-            let original = Arc::from(sprite);
-            assert_eq!(super::player_actor("MnBrainerd", &original).as_ref(), model);
+            let original: Arc<str> = Arc::from(sprite);
+            assert_eq!(super::player_for_campaign(true, &original), model);
             #[cfg(feature = "voxel-view")]
             if model.starts_with("mn_player_") {
                 assert!(
@@ -245,10 +251,7 @@ mod tests {
                     "{model}"
                 );
             }
-            assert!(Arc::ptr_eq(
-                &super::player_actor("NewBarkTown", &original),
-                &original
-            ));
+            assert_eq!(super::player_for_campaign(false, &original), sprite);
         }
         assert_eq!(
             super::opponent("MN_EXTRA_MPLS_CYCLE_02", "mn_portrait_picnicker"),
@@ -333,6 +336,26 @@ mod tests {
         #[cfg(feature = "voxel-view")]
         assert!(crystal_voxel_view::authored_actor_source("mn_story_ivy").is_some());
     }
+    #[test]
+    #[ignore = "requires CRYSTAL_CAST_PACK with the native Minnesota campaign"]
+    fn regional_hero_survives_shared_link_club_rooms() -> Result<()> {
+        let path = PathBuf::from(std::env::var_os("CRYSTAL_CAST_PACK").context("cast pack")?);
+        let root = AssetRoot::new(path.parent().context("pack directory")?);
+        let loaded = read_loaded_verified_compiled_game_pack(&path)?;
+        let runtime = CrystalRuntime::from_loaded_compiled_pack(&root, loaded)?;
+        assert!(super::super::startup_policy::is_minnesota(&runtime));
+        for name in ["Pokecenter2F", "TradeCenter", "TimeCapsule", "Colosseum"] {
+            assert!(runtime.data().maps.contains_key(name), "missing native room {name}");
+            for (sprite, expected) in [("chris", "mn_player_m"), ("kris", "mn_player_f")] {
+                let sprite: Arc<str> = Arc::from(sprite);
+                assert_eq!(super::player_actor(&runtime, &sprite).as_ref(), expected);
+                #[cfg(feature = "voxel-view")]
+                assert!(crystal_voxel_view::authored_actor_source(expected).is_some());
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     #[ignore = "requires CRYSTAL_CAST_PACK with the Minnesota trainer portrait bindings"]
     fn regional_models_cover_compiled_field_and_battle_cast() -> Result<()> {

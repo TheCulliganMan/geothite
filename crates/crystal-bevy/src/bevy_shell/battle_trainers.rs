@@ -14,7 +14,7 @@ fn immersive_battle_trainers(
     };
     let player = crystal_render_api::VisualBattleTrainer {
         source_id: Arc::from(northstar_models::player(
-            &snapshot.overworld.map_name,
+            &shell.runtime,
             player_source,
         )),
         visible: shell.visible_battle_sliding_intro.is_some()
