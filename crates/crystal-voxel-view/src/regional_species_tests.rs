@@ -1488,3 +1488,24 @@ fn native_prairie_rattlers_keep_coiling_body_and_articulated_mouth_and_rattle() 
         }
     }
 }
+
+#[test]
+fn native_trilobites_have_pleural_shell_and_articulated_digging_claws_in_poses() {
+    for (i,species) in ["trilume","panoplite"].into_iter().enumerate() {
+        let rig=fixture(species);check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("overlapping three-lobed fossil shell pleuron")).count(),5);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("adult sculpted digging claw finger")).count(),4*i);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("articulated segmented crawling limb")).count(),6);
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+            for step in 0..4 {
+                rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native trilobite pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4 {
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+        }
+    }
+}

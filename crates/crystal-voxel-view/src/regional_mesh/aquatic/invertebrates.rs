@@ -1,5 +1,6 @@
 //! Shelled crawlers, bellows and lake-bottom fossils.
 
+mod trilobites;
 use std::f32::consts::{PI, TAU};
 
 use bevy::prelude::Vec3;
@@ -22,8 +23,7 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "driptip" => karst::sculpt(m, 0),
         "sinknook" => karst::sculpt(m, 1),
         "karstalker" => karst::sculpt(m, 2),
-        "trilume" => trilobite(m, false),
-        "panoplite" => trilobite(m, true),
+        "trilume" | "panoplite" => trilobites::sculpt(m, name),
         "siphlet" => orthocone::sculpt(m, false),
         "obelurk" => orthocone::sculpt(m, true),
         "leechimp" => leech(m, false),
@@ -48,166 +48,6 @@ fn crayfish(m: &mut Model, trapped: bool) {
     }
     eyes(m, [78, 47], 20, 7);
     m.brush([0, 33, -35]);
-}
-
-fn trilobite(m: &mut Model, adult: bool) {
-    // Overlapping pleura narrow towards the tail. Keep the soft underside
-    // below them so the central ridge reads all the way down the back.
-    m.ball(BODY, DARK, [0, 32, -4], [34, 21, 42]);
-    for s in [-1, 1] {
-        // The genal spines grow back alongside the ribs, enclosing the
-        // tail fan in the heavier adult.
-        m.leaf(
-            BODY,
-            LIGHT,
-            [s * 31, 48, 5],
-            [s * 22, 25, if adult { -78 } else { -59 }],
-            10,
-            7,
-        );
-        m.leaf(
-            BODY,
-            DARK,
-            [s * 28, 53, 4],
-            [s * 19, 30, if adult { -70 } else { -49 }],
-            6,
-            6,
-        );
-    }
-    m.leaf(BODY, LIGHT, [0, 41, -23], [0, 27, -71], 15, 8);
-    let [shield, edge] = [LIGHT, DARK].map(|i| m.pigment(i));
-    for (z, y, width, pitch) in [
-        (16, 48, 46, -8),
-        (0, 47, 45, -14),
-        (-16, 45, 42, -21),
-        (-31, 40, 36, -30),
-        (-43, 34, 27, -44),
-    ] {
-        // Each rib wraps down and back around its neighbors. A raised
-        // pale central plate is set off by the dark trailing bevel.
-        m.surface(BODY, "pleura", [24, 32], |row, theta| {
-            let (radius, side) = (row as f32 * PI / 32.).sin_cos();
-            let (back, up) = theta.sin_cos();
-            let rib = radius.max(0.).powf(0.74);
-            let w = side * side;
-            let p = Vec3::new(
-                side * width as f32,
-                y as f32 + 20. * up * rib - 14. * w,
-                z as f32 + 12. * back * rib - 17. * w + 5. * up * rib,
-            );
-            let line = ((0.1 - (side.abs() - 0.4).abs()) * 10.).clamp(0., 1.);
-            let lip = ((-back - 0.71) * 2.).clamp(0., 0.46);
-            (p, shield.lerp(edge, line.max(lip)))
-        });
-        m.tilt(
-            BODY,
-            if adult { DARK } else { LIGHT },
-            [0, y + 21, z - 4],
-            [width / 3, 8, 11],
-            [pitch, 0, 0],
-        );
-    }
-    m.block(HEAD, DARK, [0, 43, 34], [38, 20, 20]);
-    m.block(HEAD, INK, [0, 45, 50], [35, 14, 9]);
-    // The glabella rises from the last thoracic plate and drops to a
-    // point between the eyes. The adult's median keel splits the shield.
-    m.surface(HEAD, "glabella", [36, 40], |row, theta| {
-        let t = row as f32 / 40.;
-        let r = (PI * t).sin().max(0.).powf(0.53);
-        let (down, side) = theta.sin_cos();
-        let width = if adult { 22. } else { 16. };
-        let crest = if adult { 16. } else { 10. };
-        let keel = (1. - side.abs()).powi(3);
-        let height = 13. + crest * keel * (-down).max(0.);
-        let p = Vec3::new(
-            width * side * r * (1.42 - t),
-            60. - 12. * t.powi(4) - down * r * height,
-            4. + 61. * t,
-        );
-        let groove = ((0.18 - (side.abs() - 0.52).abs()) * 9.).clamp(0., 1.);
-        let line = if adult {
-            keel.max(groove * 0.7)
-        } else {
-            groove * 0.57
-        };
-        (p, shield.lerp(edge, line))
-    });
-    let (_, gaze) = m.eye_joints(HEAD, 44, 6);
-    let jaw = m.jaw([0, 33, 45]);
-    m.tilt(jaw, DARK, [0, 30, 48], [22, 7, 11], [8, 0, 0]);
-    for (s, arm, foot, hind) in SIDES {
-        m.hinge(arm, [s * 25, 40, 25]);
-        let slant = if adult { 24 } else { 9 };
-        m.brow([s * 17, 53, 56], LIGHT, [17, 5, 6], s * slant);
-        m.taper(
-            jaw,
-            LIGHT,
-            [s * 18, 33, 51],
-            [s * 8, if adult { 17 } else { 22 }, 61],
-            6,
-            1,
-        );
-        m.taper(HEAD, DARK, [s * 22, 31, 36], [s * 29, 22, 59], 6, 2);
-        m.tilt(
-            gaze,
-            WHITE,
-            [s * 18, 44, 59],
-            [12, if adult { 5 } else { 7 }, 3],
-            [0, 0, s * slant],
-        );
-        m.tilt(HEAD, LIGHT, [s * 22, 60, 36], [21, 9, 27], [12, 0, s * 16]);
-        // The cheek guard wraps around the eye socket and sweeps back
-        // to a spur behind the head. A dark bevel follows its underside.
-        sweep(
-            m,
-            HEAD,
-            Vec3::Y,
-            32,
-            |t| {
-                let arc = (1.8 * t).sin();
-                let span = if adult { 28. } else { 20. };
-                Vec3::new(
-                    s as f32 * (27. + span * arc),
-                    62. - 13. * arc + 8. * t * t,
-                    49. - 46. * t * t,
-                )
-            },
-            |t, z| {
-                let thickness = if adult { 13. } else { 9. };
-                let lip = ((-z - 0.45) * 3.).clamp(0., 1.);
-                (2. + thickness * (1. - t * t), shield.lerp(edge, lip))
-            },
-        );
-        for (joint, z) in [(foot, 14), (hind, -12), (hind, -32)] {
-            m.taper(joint, LIGHT, [s * 23, 32, z], [s * 42, 0, z + 7], 10, 4);
-        }
-        if adult {
-            m.leaf(HEAD, DARK, [s * 17, 62, 34], [s * 39, 80, 52], 10, 7);
-            m.leaf(HEAD, LIGHT, [s * 16, 60, 39], [s * 36, 78, 54], 9, 6);
-            m.taper(jaw, LIGHT, [s * 21, 32, 53], [s * 24, 20, 67], 6, 4);
-            m.taper(jaw, LIGHT, [s * 24, 20, 67], [s * 12, 25, 76], 5, 0);
-            m.ball(arm, DARK, [s * 39, 35, 25], [17, 18, 18]);
-            m.tilt(arm, LIGHT, [s * 42, 22, 48], [17, 12, 29], [37, 0, 0]);
-            m.tilt(arm, DARK, [s * 42, 27, 51], [5, 11, 22], [32, 0, 0]);
-            m.tilt(HEAD, LIGHT, [s * 33, 39, 47], [5, 16, 10], [15, 0, 19 * s]);
-        } else {
-            sweep(
-                m,
-                jaw,
-                Vec3::Y,
-                24,
-                |t| {
-                    Vec3::new(
-                        s as f32 * (11. + 22. * t * t),
-                        32. - 9. * (3.6 * t).sin(),
-                        51. + 28. * (1.8 * t).sin(),
-                    )
-                },
-                |t, _| (4.2 - 2.7 * t, edge.lerp(shield, t)),
-            );
-            m.leaf(arm, LIGHT, [s * 19, 38, 30], [s * 48, 11, 48], 10, 8);
-        }
-    }
 }
 
 fn leech(m: &mut Model, adult: bool) {
