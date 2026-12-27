@@ -87,176 +87,20 @@ fn squirrel(m: &mut Model, adult: bool) {
 
 fn hare(m: &mut Model, adult: bool) {
     let length = if adult { 38 } else { 27 };
-    let end = if adult { -33 } else { 3 };
-    m.ball(BODY, LIGHT, [0, 34, 0], [24, 21, length + 4]);
-    m.ball(BODY, WHITE, [0, 31, 5], [23, 20, length]);
-    let brush = m.brush([0, 41, 7 - length]);
-    m.ball(brush, WHITE, [0, 44, -length - 3], [13, 12, 13]);
-    for (s, front, hind) in LEGS {
-        m.ball(hind, LIGHT, [s * 18, 25, -length + 10], [15, 20, 17]);
-        m.tilt(
-            hind,
-            WHITE,
-            [s * 22, 8, -length + 15],
-            [17, 8, 25],
-            [0, -s * 14, 0],
-        );
-        m.taper(
-            front,
-            WHITE,
-            [s * 12, 32, length - 6],
-            [s * 15, 7, length + 6],
-            8,
-            6,
-        );
-        m.ball(front, WHITE, [s * 16, 5, length + 11], [10, 5, 14]);
-        m.leaf(
-            hind,
-            DARK,
-            [s * 22, 29, 9 - length],
-            [s * 30, 14, 5 - length],
-            4,
-            4,
-        );
-        if adult {
-            m.leaf(BODY, WHITE, [s * 10, 46, 22], [s * 26, 57, -26], 11, 8);
-            m.leaf(
-                hind,
-                WHITE,
-                [s * 20, 9, -length + 16],
-                [s * 42, 11, -length - 13],
-                10,
-                7,
-            );
-            m.leaf(brush, WHITE, [s * 5, 43, -30], [s * 16, 67, -63], 12, 9);
-        }
-    }
-    super::head(
-        m,
-        super::Skull::Burrower,
-        WHITE,
-        [0, 43, length + 4],
-        [21, 18, 18],
-    );
-    m.ball(HEAD, WHITE, [0, 37, length + 17], [14, 10, 11]);
-    m.pair(HEAD, LIGHT, [15, 38, length + 13], [7, 5, 6]);
-    m.eyes(HEAD, [0, 45, length + 20], 10, 5);
-    super::nose(m, [39, length + 27], 4);
-    super::chin(m, WHITE, [33, length + 27], 8);
-    m.pair(HEAD, WHITE, [2, 32, length + 28], [2, 3, 2]);
-    super::whiskers(m, LIGHT, [10, 37, length + 24], 17);
+    m.brush([0, 41, 7 - length]);
+    m.eye_joints(HEAD, 45, 5);
+    m.jaw([0, 33, length + 19]);
     for (s, joint) in [(-1, CREST), (1, RIGHT_CREST)] {
         m.hinge(joint, [s * 9, 49, length + 4]);
-        // Taper the ear around a recessed coloured center. Both the rim
-        // and tip belong to the same hinge, including the wind-swept form.
-        let [snow, lining, tip] = [WHITE, LIGHT, DARK].map(|i| m.pigment(i));
-        m.surface(joint, "ear", [32, 26], |i, angle| {
-            let t = i as f32 / 26.;
-            let (front, x) = angle.sin_cos();
-            let arch = (std::f32::consts::PI * t).sin().max(0.);
-            let span = arch.powf(0.64) * (0.74 + 0.58 * t);
-            let a = s as f32;
-            let p = Vec3::new(
-                a * (9. + 18. * t + 3. * arch) + 12. * span * x,
-                49. + 52. * t + arch * (8. - 4. * a * x),
-                (length + 4) as f32
-                    + t * (end - length - 4) as f32
-                    + span * (front * 6. + 4. * x * x),
-            );
-            let inset = ((front - 0.66) * 5.).clamp(0., 1.);
-            let cap = ((t - 0.78) * 14. + x * 0.6).clamp(0., 1.);
-            (p, snow.lerp(lining, inset).lerp(tip, cap))
-        });
-        m.leaf(
-            HEAD,
-            LIGHT,
-            [s * 7, 54, length + 6],
-            [s * 12, 45, length - 14],
-            6,
-            4,
-        );
     }
+    super::super::starter_sculpts::append(m, if adult { "hareskift" } else { "flurrit" });
 }
 
 fn mole(m: &mut Model) {
-    let [fur, mark] = [DARK, LIGHT].map(|i| m.pigment(i));
-    super::coat(m, BODY, [0, 50, -6], [41, 39, 47], |p| {
-        let stripe = (p.x.abs() - 0.46 - 0.18 * (p.z * 4.).sin()).abs();
-        let fork = (p.x.abs() - 0.69 + 0.64 * p.y).abs();
-        let stripe = if p.z < -0.48 {
-            stripe.min(fork)
-        } else {
-            stripe
-        };
-        fur.lerp(
-            mark,
-            ((0.19 - stripe) * 11.).clamp(0., 1.) * (p.y * 4. + 0.74).clamp(0., 1.),
-        )
-    });
-    let brush = m.brush([0, 47, -40]);
-    super::plume(
-        m,
-        brush,
-        [DARK, DARK],
-        [[0, 46, -34], [0, 41, -58], [19, 48, -73], [23, 58, -78]],
-        [9, 8],
-        Vec3::X,
-    );
-    super::head(m, super::Skull::Burrower, DARK, [0, 44, 30], [32, 26, 29]);
-    m.ball(HEAD, INK, [0, 34, 48], [24, 16, 21]);
+    super::super::starter_sculpts::append(m, "tactunnel");
+    m.brush([0, 47, -40]);
     super::glare(m, [16, 49, 53], 8, DARK);
-    for (s, front, hind) in LEGS {
-        super::leg(
-            m,
-            hind,
-            DARK,
-            [s * 21, 41, -20],
-            [s * 28, 12, -28],
-            [16, 10],
-        );
-        m.ball(hind, INK, [s * 28, 12, -25], [14, 12, 17]);
-        super::leg(m, front, DARK, [s * 25, 50, 5], [s * 48, 22, 32], [16, 17]);
-        m.ball(front, DARK, [s * 46, 22, 32], [20, 15, 21]);
-        for d in -1..=1 {
-            m.leaf(
-                front,
-                LIGHT,
-                [s * 42 + d * 8, 36, 29],
-                [s * 49 + d * 9, 28, 47],
-                4,
-                4,
-            );
-        }
-        m.leaf(HEAD, LIGHT, [s * 7, 54, 51], [s * 13, 65, 24], 5, 5);
-        for i in [-1, 0, 1] {
-            m.taper(
-                front,
-                WHITE,
-                [s * 45 + i * 11, 24, 43],
-                [s * 42 + i * 15, 1, 68 - i * i * 5],
-                8,
-                2,
-            );
-        }
-    }
-    m.ball(HEAD, LIGHT, [0, 32, 67], [10, 8, 6]);
-    for (x, y) in [
-        (15, 0),
-        (11, 10),
-        (5, 14),
-        (-5, 14),
-        (-11, 10),
-        (-15, 0),
-        (-11, -10),
-        (-5, -12),
-        (5, -12),
-        (11, -10),
-    ] {
-        m.taper(HEAD, LIGHT, [0, 32, 66], [x, 32 + y, 69], 4, 2);
-        m.ball(HEAD, LIGHT, [x, 32 + y, 69], [3; 3]);
-    }
     super::chin(m, INK, [25, 68], 11);
-    m.pair(HEAD, INK, [4, 32, 73], [2; 3]);
 }
 
 fn mouse(m: &mut Model) {

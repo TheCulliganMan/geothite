@@ -1,0 +1,58 @@
+{
+  "trollure": {
+    "parts": 33,
+    "vertices": 16612,
+    "triangles": 33092,
+    "bounds_min": [
+      -56.0,
+      16.0,
+      -69.711232
+    ],
+    "bounds_max": [
+      73.705316,
+      90.344781,
+      50.0
+    ],
+    "joint_counts": {
+      "body": 3,
+      "head": 3,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "jaw": 1,
+      "foot_left": 3,
+      "foot_right": 3,
+      "crest": 2,
+      "right": 2,
+      "tip_right": 6
+    }
+  },
+  "crappeller": {
+    "parts": 40,
+    "vertices": 15846,
+    "triangles": 31532,
+    "bounds_min": [
+      -63.999999,
+      12.0,
+      -69.712657
+    ],
+    "bounds_max": [
+      73.661757,
+      97.924656,
+      52.999997
+    ],
+    "joint_counts": {
+      "body": 7,
+      "head": 3,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "jaw": 1,
+      "foot_left": 3,
+      "foot_right": 3,
+      "crest": 2,
+      "right": 2,
+      "tip_right": 9
+    }
+  }
+}

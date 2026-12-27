@@ -38,6 +38,12 @@ mats={s:materials(s) for s in specs}
 colls={s:bpy.data.collections.new(s+' | original F026') for s in specs}
 for c in colls.values():scene.collection.children.link(c)
 def part(species,name,joint,rows,sides,sampler,level=0,export=True):
+ # Adult-only native budget optimisation; leave juvenile source geometry
+ # exactly unchanged. Maintain original continuous sampled sculpt functions.
+ if export and species=='skeeterex':
+  count=(rows-1)*sides+2
+  scale=.90 if count>600 else .95 if count>400 else 1.
+  rows=max(10,round(rows*scale));sides=max(9,round(sides*scale))
  verts=[];colors=[];faces=[]
  for j in range(rows+1):
   for i in range(1 if j in (0,rows) else sides):
@@ -173,7 +179,7 @@ for s,adult in [('midgebit',False),('skeeterex',True)]:
 # Studio framing and honest comparison: each original model separately rendered
 # from front 3/4 and back 3/4. Editable .blend includes all models (named collections).
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'mosquito-family.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=80
+scene.render.engine='CYCLES';scene.cycles.samples=64
 scene.cycles.use_denoising=False;scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'

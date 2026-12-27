@@ -33,112 +33,19 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
 }
 
 fn crayfish(m: &mut Model, trapped: bool) {
-    m.ball(BODY, DARK, [0, 41, -3], [36, 28, 51]);
-    let [armor, ivory] = [DARK, LIGHT].map(|i| m.pigment(i));
-    mantle(m, HEAD, [0, 43, 32], [30, 21, 27], |p| {
-        let seam = (p.z + 0.63 * p.x.abs() - 0.6).abs();
-        ivory.lerp(armor, (1. - seam * 7.).max(0.))
-    });
+    super::super::starter_sculpts::append(m, if trapped { "trapnack" } else { "clinklaw" });
     let jaw = mouth(m, LIGHT, [37, 63], 14, 18, 3);
-    for (s, arm, foot, hind) in SIDES {
-        m.taper(HEAD, LIGHT, [s * 12, 49, 37], [s * 20, 78, 41], 6, 4);
-        m.ball(HEAD, LIGHT, [s * 20, 78, 41], [11; 3]);
+    for (s, arm, _, _) in SIDES {
         let feeler = if s < 0 { CREST } else { RIGHT_CREST };
         m.hinge(feeler, [s * 7, 46, 51]);
-        sweep(
-            m,
-            feeler,
-            Vec3::Z,
-            28,
-            |t| {
-                let reach = if trapped { 51. } else { 35. };
-                Vec3::new(
-                    s as f32 * (7. + (reach - 7.) * t * (0.75 + 0.25 * t)),
-                    45. + 23. * (t * 1.91).sin(),
-                    51. + 27. * t,
-                )
-            },
-            |t, _| (3.6 - 2.4 * t, ivory.lerp(armor, t.powi(2))),
-        );
-        // Folded mouthparts under the rostrum move with the lower jaw.
         m.taper(jaw, DARK, [s * 13, 39, 52], [s * 6, 32, 64], 5, 2);
         m.taper(HEAD, LIGHT, [s * 10, 50, 52], [s * 7, 41, 63], 5, 2);
-        for (joint, z) in [(foot, 21), (foot, 0), (hind, -23)] {
-            m.taper(joint, DARK, [s * 15, 38, z], [s * 38, 27, z], 9, 7);
-            m.taper(joint, LIGHT, [s * 36, 31, z], [s * 45, 0, z + 14], 8, 1);
-        }
         let claw = if s < 0 { LEFT_TIP } else { RIGHT_TIP };
         m.hinge(arm, [s * 19, 47, 24]);
         m.hinge(claw, [s * 41, 43, 46]);
-        m.taper(arm, LIGHT, [s * 12, 48, 19], [s * 47, 42, 51], 12, 9);
-        let r = if trapped { 21 } else { 16 };
-        m.ball(claw, DARK, [s * 49, 43, 53], [r, r, r]);
-        // Arch both fingers over a tapered gap. The cutting edges remain
-        // visible from above as the claw rolls with the forearm.
-        for finger in [-1., 1.] {
-            sweep(
-                m,
-                claw,
-                Vec3::X,
-                28,
-                |t| {
-                    let x = 49. + 7. * finger + 6. * (t * PI).sin() - 13. * t;
-                    let y = 47. + finger * (6. + 9. * (t * 2.57).sin());
-                    Vec3::new(s as f32 * x, y, 53. + 37. * t)
-                },
-                |t, z| {
-                    let edge = ((t - 0.65) * 4. + 0.53 * (z * s as f32)).clamp(0., 1.);
-                    ((r - 4) as f32 * (1. - t) + 2., armor.lerp(ivory, edge))
-                },
-            );
-        }
-        for i in 0..2 {
-            m.taper(
-                claw,
-                LIGHT,
-                [s * (46 - i * 3), 36, 69 + i * 8],
-                [s * (48 - i * 3), 44, 72 + i * 8],
-                4,
-                0,
-            );
-        }
-        if trapped {
-            m.taper(claw, LIGHT, [s * 48, 57, 74], [s * 40, 46, 77], 6, 0);
-        }
     }
     eyes(m, [78, 47], 20, 7);
-    for i in 0..if trapped { 5 } else { 3 } {
-        m.ball(
-            BODY,
-            LIGHT,
-            [0, 41 - i * 2, 16 - 14 * i],
-            [39 - 2 * i, 30 - i, 9],
-        );
-    }
-    if trapped {
-        m.pair(BODY, DARK, [21, 59, -6], [6, 8, 40]);
-        m.tilt(BODY, DARK, [0, 67, -6], [6, 7, 39], [-7, 0, 0]);
-    }
-    let tail = m.brush([0, 33, -35]);
-    // Abdominal plates telescope towards the fan, the last hugging
-    // the tail stem so the joint is hidden as the fan turns.
-    for i in 0..4 {
-        let size = 27 - i * 4;
-        let z = -30 - i * 11;
-        m.tilt(tail, LIGHT, [0, 36, z], [size, size - 3, 11], [-18, 0, 0]);
-        m.tilt(
-            tail,
-            DARK,
-            [0, 37, z - 3],
-            [size - 1, size - 3, 9],
-            [-18, 0, 0],
-        );
-    }
-    m.taper(tail, DARK, [0, 33, -27], [0, 32, -68], 23, 10);
-    for x in [-34, -17, 0, 17, 34] {
-        m.leaf(tail, LIGHT, [0, 31, -55], [x, 45, -87], 14, 8);
-        m.leaf(tail, DARK, [0, 35, -58], [x, 48, -82], 5, 6);
-    }
+    m.brush([0, 33, -35]);
 }
 
 fn limestone(m: &mut Model, stage: i32) {

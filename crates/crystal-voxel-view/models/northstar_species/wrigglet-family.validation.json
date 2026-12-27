@@ -1,0 +1,57 @@
+{
+  "status": "PASS",
+  "mesh_sha256": "6b0a3a33d0b51e51c7ed4ffba4b1e366ff564c403fad07454cf876067ae4e4fe",
+  "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
+  "species": {
+    "wrigglet": {
+      "components": 11,
+      "vertices": 7376,
+      "triangles": 14708,
+      "bounds_native": [
+        [
+          -21.12397,
+          3.60514,
+          -45.47418
+        ],
+        [
+          21.12397,
+          83.0,
+          49.12604
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "head",
+        "jaw"
+      ]
+    },
+    "pupump": {
+      "components": 25,
+      "vertices": 15742,
+      "triangles": 31384,
+      "bounds_native": [
+        [
+          -40.09348,
+          1.0,
+          -34.0
+        ],
+        [
+          40.09348,
+          104.0,
+          33.98024
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "head",
+        "left",
+        "right"
+      ]
+    }
+  }
+}

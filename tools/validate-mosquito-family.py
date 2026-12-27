@@ -30,6 +30,7 @@ for s in ('midgebit','skeeterex'):
  assert .5<=bounds[0][1]<=1.1 and 93<=bounds[1][1]<=99
  assert -64<=bounds[0][2]<=-60 and 73<=bounds[1][2]<=76
  assert bounds[1][0]<=(58 if s=='midgebit' else 80)
+ assert total_v<=16500
  stats[s]={'components':len(pieces),'vertices':total_v,'triangles':total_t,'bounds_native':bounds,'joint_owners':sorted({x['joint']for x in pieces})}
 assert set(x['species']for x in a['parts'])==set(stats)
 print(json.dumps({'status':'PASS','mesh_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'topology':'every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage','species':stats},indent=2))

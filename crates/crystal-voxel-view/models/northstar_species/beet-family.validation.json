@@ -1,0 +1,86 @@
+{
+  "zapsap": {
+    "parts": 20,
+    "vertices": 7906,
+    "triangles": 15732,
+    "bounds_min": [
+      -54.000002,
+      0.558685,
+      -24.252026
+    ],
+    "bounds_max": [
+      54.000002,
+      93.028003,
+      30.301949
+    ],
+    "joint_counts": {
+      "head": 4,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "foot_left": 2,
+      "crest": 2,
+      "foot_right": 2,
+      "crest_right": 2
+    }
+  },
+  "tapacitor": {
+    "parts": 32,
+    "vertices": 14346,
+    "triangles": 28564,
+    "bounds_min": [
+      -54.000002,
+      0.558685,
+      -25.880736
+    ],
+    "bounds_max": [
+      54.000002,
+      101.831663,
+      31.083307
+    ],
+    "joint_counts": {
+      "head": 4,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "foot_left": 2,
+      "crest": 4,
+      "left": 1,
+      "tip_left": 3,
+      "foot_right": 2,
+      "crest_right": 4,
+      "right": 1,
+      "tip_right": 3
+    }
+  },
+  "beetynamo": {
+    "parts": 37,
+    "vertices": 16004,
+    "triangles": 31860,
+    "bounds_min": [
+      -54.000002,
+      0.566541,
+      -17.024009
+    ],
+    "bounds_max": [
+      54.000002,
+      101.782,
+      25.14039
+    ],
+    "joint_counts": {
+      "body": 3,
+      "head": 2,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "foot_left": 2,
+      "crest": 6,
+      "left": 1,
+      "tip_left": 3,
+      "foot_right": 2,
+      "crest_right": 6,
+      "right": 1,
+      "tip_right": 3
+    }
+  }
+}

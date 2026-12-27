@@ -1,0 +1,43 @@
+# Original Zapsap / Tapacitor / Beetynamo — studio native art
+Original verified source bundle SHA256 6329d61a8855031edd28429e3e1606ce9f6b8c2d3eb089cc5faaaede1630ea4f.
+MN_218 ZAPSAP 469 (8 in, 7 lb); MN_219 TAPACITOR 470 (30 in, 58 lb);
+MN_220 BEETYNAMO 471 (66 in, 245 lb). All native Electric/Grass identity,
+statistics, progression and original palettes preserved. Root anatomy and
+explicitly hollow final adult root ring. This is real Blender-model geometry,
+not image-to-mesh. Native JSON uses normalized white/light/dark/black
+interpolation same as original; Studio material is for proof only.
+ 
+## Proposed narrow desktop integration
+Copy output/beet-family.json to crates/crystal-voxel-view/models/northstar_species/beet-family.json.
+Add BEETS Asset LazyLock and species selection matches!("zapsap" | "tapacitor" | "beetynamo")
+in existing regional_mesh/starter_sculpts.rs. Dynamic attachments
+"lid_0" => EYES, "focus_0" => EYES+1, "edge_0" => EYES+2, already in ant pass.
+Existing arm, tip, crest and foot attachments unchanged.
+Replace regional_mesh/forest.rs::beet function with
+
+```rust
+fn beet(m: &mut Model, name: &str) {
+    if name == "beetynamo" {
+        m.eye_joints(HEAD, 65, 4);
+    } else {
+        m.eye_joints(HEAD, 43, 6);
+    }
+    super::starter_sculpts::append(m, name);
+}
+```
+
+Original beet does not establish specific crest/arm/foot hinges; default
+native rig remains authoritative. No added pivots/geometry duplication or
+manual normalization. Root contact raw bounds are normalized by native
+Model::finish as before. Hollow adult ring is two independent continuous
+closed root arches with lower bridge/head, not torus unsupported by native
+closed topology contract; central negative space remains genuine.
+ 
+## Verification
+blender -b -t 3 --python-exit-code 1 -P build-beet-family.py
+Actual evaluated Blender mesh export. Verify all edge incidence 2, positive
+volume, finite unit normals, nondegenerate triangles, exact triangle
+sphere-topology contract, original palette weights.
+Native executable not run in cloud; desktop targeted preview tests for the
+real model/skin, blink, leaf/arm/foot animation and actual see-through root
+ring should verify each species normal/shiny. No full campaign.

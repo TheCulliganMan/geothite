@@ -1,0 +1,71 @@
+{
+  "status": "PASS",
+  "mesh_sha256": "c8821bbb171c80572d8e3840ff70d1e09e38f4f1011ce355df5f0cad278c4123",
+  "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
+  "species": {
+    "clinklaw": {
+      "components": 34,
+      "vertices": 11276,
+      "triangles": 22416,
+      "bounds_native": [
+        [
+          -70.15511,
+          0.0,
+          -87.0
+        ],
+        [
+          70.15511,
+          89.0,
+          90.0
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "brush",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    "trapnack": {
+      "components": 54,
+      "vertices": 15014,
+      "triangles": 29812,
+      "bounds_native": [
+        [
+          -71.82382,
+          0.0,
+          -87.0
+        ],
+        [
+          71.82382,
+          89.0,
+          90.0
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "brush",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  }
+}

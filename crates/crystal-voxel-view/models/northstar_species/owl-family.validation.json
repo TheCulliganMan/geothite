@@ -1,0 +1,99 @@
+{
+  "owletch": {
+    "parts": 68,
+    "vertices": 16238,
+    "triangles": 32204,
+    "bounds_min": [
+      -49.885434,
+      0.570367,
+      -36.000001
+    ],
+    "bounds_max": [
+      49.885434,
+      94.999999,
+      47.0
+    ],
+    "joint_counts": {
+      "body": 7,
+      "head": 18,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "brow_right": 1,
+      "jaw": 1,
+      "left": 3,
+      "tip_left": 3,
+      "foot_left": 9,
+      "right": 3,
+      "tip_right": 3,
+      "foot_right": 9
+    }
+  },
+  "hollowl": {
+    "parts": 72,
+    "vertices": 15694,
+    "triangles": 31100,
+    "bounds_min": [
+      -53.23835,
+      0.686328,
+      -36.000001
+    ],
+    "bounds_max": [
+      53.135788,
+      97.010368,
+      47.0
+    ],
+    "joint_counts": {
+      "body": 7,
+      "head": 20,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "brow_right": 1,
+      "jaw": 1,
+      "crest": 1,
+      "left": 3,
+      "tip_left": 3,
+      "foot_left": 9,
+      "crest_right": 1,
+      "right": 3,
+      "tip_right": 3,
+      "foot_right": 9
+    }
+  },
+  "gloamowl": {
+    "parts": 82,
+    "vertices": 16552,
+    "triangles": 32776,
+    "bounds_min": [
+      -105.999994,
+      0.570367,
+      -36.000001
+    ],
+    "bounds_max": [
+      105.999994,
+      88.741958,
+      47.0
+    ],
+    "joint_counts": {
+      "body": 7,
+      "head": 20,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "brow_right": 1,
+      "jaw": 1,
+      "crest": 1,
+      "left": 3,
+      "tip_left": 8,
+      "foot_left": 9,
+      "crest_right": 1,
+      "right": 3,
+      "tip_right": 8,
+      "foot_right": 9
+    }
+  }
+}

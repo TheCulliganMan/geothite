@@ -503,172 +503,21 @@ pub(super) fn canary(m: &mut Model) {
 pub(super) fn owl(m: &mut Model, name: &str) {
     let chick = name == "owletch";
     let ghost = name == "gloamowl";
-    let head = if chick { 32 } else { 27 };
     let y = if ghost { 59 } else { 69 };
-    m.ball(BODY, DARK, [0, 37, -2], [26, 28, 23]);
-    for i in 0..3 {
-        m.ball(BODY, LIGHT, [0, 26 + 9 * i, 6], [20 + i, 9, 16 + i]);
-        m.ball(BODY, WHITE, [0, 22 + 9 * i, 9], [17 + i, 6, 14 + i]);
-    }
-    m.ball(HEAD, LIGHT, [0, y, 12], [head + 3, 26, 23]);
-    m.tilt(HEAD, DARK, [0, y - 4, 6], [head + 4, 20, 19], [19, 0, 0]);
-    m.pair(HEAD, LIGHT, [head / 2, y, 26], [head / 2 + 3, 19, 10]);
-    m.pair(HEAD, WHITE, [head / 2, y - 1, 28], [head / 2 + 1, 16, 9]);
-    let (lid, _) = m.eye_joints(HEAD, y, if chick { 11 } else { 8 });
-    m.pair(lid, WHITE, [head / 2, y, 31], [12, 14, 7]);
-    m.eyes(HEAD, [0, y, 36], head / 2, if chick { 11 } else { 8 });
-    bill(m, DARK, [y - 8, 31], [16, 6, 6, 9]);
+    m.eye_joints(HEAD, y, if chick { 11 } else { 8 });
+    m.jaw([0, y - 9, 33]); // exact bill helper anchor from original
     for (s, ear) in EARS {
-        m.brow(
-            [s * 13, y + if chick { 14 } else { 10 }, 35],
-            if chick { WHITE } else { DARK },
-            [11, 3, 4],
-            s * if chick { -9 } else { 25 },
-        );
-        for i in 0..3 {
-            m.leaf(
-                HEAD,
-                if i == 1 { LIGHT } else { WHITE },
-                [s * (head - 9), y + 6 - i * 6, 29],
-                [s * (head + 7 - 2 * i), y - 2 - i * 8, 13],
-                6,
-                5,
-            );
-        }
-        // The white brow narrows to a V. Continue the barred pattern down
-        // the nape to the short tail beneath the folded wings.
-        m.leaf(HEAD, DARK, [0, y + 13, 32], [s * 25, y + 20, 11], 6, 6);
-        m.leaf(HEAD, WHITE, [0, y + 11, 34], [s * 23, y + 23, 14], 4, 6);
-        m.leaf(HEAD, DARK, [s * 2, y + 21, 26], [s * 21, y + 19, 2], 3, 4);
-        m.leaf(HEAD, WHITE, [s * 3, y + 19, -5], [s * 18, y + 20, 2], 3, 4);
-        for i in 0..2 {
-            m.leaf(
-                HEAD,
-                LIGHT,
-                [0, y + 10 - i * 11, -13],
-                [s * (head - 2), y + 17 - i * 11, -1],
-                5,
-                5,
-            );
-            m.leaf(
-                BODY,
-                LIGHT,
-                [0, 38 - i * 11, -23],
-                [s * 22, 50 - i * 11, -14],
-                5,
-                5,
-            );
-        }
-        blade(
-            m,
-            BODY,
-            [[s * 5, 38, -11], [s * 18, 10, -36]],
-            [11, 7],
-            [s * 4, 1, -3],
-            Planform::Fan,
-            |t, _| {
-                if (0.54..0.72).contains(&t) {
-                    LIGHT
-                } else {
-                    DARK
-                }
-            },
-        );
+        let brow = if s < 0 {
+            crate::regional_species::LEFT_BROW
+        } else {
+            crate::regional_species::RIGHT_BROW
+        };
+        m.hinge(brow, [s * 13, y + if chick { 14 } else { 10 }, 35]);
         if !chick {
             m.hinge(ear, [s * 12, y + 11, 4]);
-            m.leaf(HEAD, DARK, [0, y + 1, 40], [29 * s, y + 20, 26], 6, 5);
-            vane(
-                m,
-                ear,
-                [s * 10, y + 5, 6],
-                [s * 34, y + 28, -6],
-                [8, 6],
-                [s * 2, 4, 0],
-                |t, u| {
-                    if u.abs() < 0.45 && t < 0.85 {
-                        LIGHT
-                    } else {
-                        DARK
-                    }
-                },
-            );
         }
     }
-    for (s, arm, tip) in WINGS {
-        m.tilt(BODY, DARK, [s * 13, 21, 7], [12, 13, 12], [0, 0, s * 13]);
-        for i in 0..3 {
-            m.leaf(
-                BODY,
-                if i == 1 { LIGHT } else { DARK },
-                [s * 6, 30, 11],
-                [s * (9 + 5 * i), 10 + 3 * i, 15],
-                5,
-                4,
-            );
-        }
-        if ghost {
-            m.leaf(arm, DARK, [s * 10, 38, 0], [s * 81, 88, -10], 20, 10);
-            m.leaf(arm, LIGHT, [s * 19, 41, -3], [s * 71, 88, -18], 9, 8);
-            m.leaf(arm, LIGHT, [s * 27, 54, 8], [s * 77, 86, -7], 6, 6);
-            for i in 0..4 {
-                // Stagger the open slots between the branches of the wing.
-                let root = [s * (44 - i * 5), 63 - i * 6, -6];
-                let end = [s * (106 - i * 11), 70 - i * 19, -16 - i * 2];
-                blade(
-                    m,
-                    tip,
-                    [root, end],
-                    [10, 7],
-                    [s * 6, 15 - 2 * i, 0],
-                    Planform::Sickle,
-                    |t, u| {
-                        if t > 0.78 || u.abs() < 0.24 {
-                            DARK
-                        } else {
-                            LIGHT
-                        }
-                    },
-                );
-                m.taper(
-                    tip,
-                    DARK,
-                    [end[0] - s * 9, end[1] + 4, end[2] + 2],
-                    [end[0] - s * 5, end[1] - 9, end[2]],
-                    5,
-                    0,
-                );
-            }
-        } else {
-            m.tilt(arm, DARK, [s * 27, 39, 1], [15, 25, 16], [22, 0, s * 22]);
-            m.leaf(arm, LIGHT, [s * 19, 55, -3], [s * 45, 29, -12], 11, 10);
-            m.leaf(arm, DARK, [s * 21, 51, -8], [s * 42, 20, -16], 8, 8);
-            for i in 0..3 {
-                blade(
-                    m,
-                    tip,
-                    [
-                        [s * 25, 53, 11],
-                        [
-                            s * (if chick { 42 } else { 47 } - i * 6),
-                            if chick { 24 - i * 4 } else { 19 - i * 5 },
-                            6 - 4 * i,
-                        ],
-                    ],
-                    [9, 7],
-                    [s * 7, 3, 4],
-                    Planform::Fan,
-                    |t, _| {
-                        if (0.5..0.65).contains(&t) || t > 0.85 {
-                            DARK
-                        } else {
-                            LIGHT
-                        }
-                    },
-                );
-            }
-        }
-    }
-    toes(m, DARK, 12, 7);
+    super::super::starter_sculpts::append(m, name);
 }
 
 pub(super) fn swallow(m: &mut Model, name: &str) {

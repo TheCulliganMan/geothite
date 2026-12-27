@@ -255,6 +255,26 @@ static CURDS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static OWLS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/owl-family.json")).expect("checked original native owl-family");
+    assert_eq!(a.schema, 1);
+    a
+});
+static HARES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/hare-family.json")).expect("checked original native hare-family");
+    assert_eq!(a.schema, 1);
+    a
+});
+static CRAYFISH: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/crayfish-family.json")).expect("checked original native crayfish-family");
+    assert_eq!(a.schema, 1);
+    a
+});
+static TACTUNNEL: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/tactunnel.json")).expect("checked original native tactunnel");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -308,6 +328,14 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*ANTS
     } else if matches!(species, "midgebit" | "skeeterex") {
         &*MOSQUITOES
+    } else if matches!(species, "owletch" | "hollowl" | "gloamowl") {
+        &*OWLS
+    } else if matches!(species, "flurrit" | "hareskift") {
+        &*HARES
+    } else if matches!(species, "clinklaw" | "trapnack") {
+        &*CRAYFISH
+    } else if species == "tactunnel" {
+        &*TACTUNNEL
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -627,6 +655,14 @@ mod tests {
             ("barricant", 46),
             ("midgebit", 31),
             ("skeeterex", 39),
+            ("owletch", 68),
+            ("hollowl", 72),
+            ("gloamowl", 82),
+            ("flurrit", 41),
+            ("hareskift", 49),
+            ("clinklaw", 34),
+            ("trapnack", 54),
+            ("tactunnel", 49),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),

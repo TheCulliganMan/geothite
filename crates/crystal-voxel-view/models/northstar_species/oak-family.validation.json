@@ -1,0 +1,60 @@
+{
+  "burrbud": {
+    "parts": 34,
+    "vertices": 11822,
+    "triangles": 23508,
+    "bounds_min": [
+      -44.999999,
+      0.883979,
+      -30.072927
+    ],
+    "bounds_max": [
+      44.999999,
+      108.098876,
+      36.811796
+    ],
+    "joint_counts": {
+      "body": 1,
+      "head": 2,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "crest": 16,
+      "foot_left": 1,
+      "left": 2,
+      "foot_right": 1,
+      "crest_right": 1,
+      "right": 2
+    }
+  },
+  "burroot": {
+    "parts": 44,
+    "vertices": 16378,
+    "triangles": 32580,
+    "bounds_min": [
+      -56.999999,
+      0.933316,
+      -40.913215
+    ],
+    "bounds_max": [
+      56.999999,
+      108.09989,
+      36.568707
+    ],
+    "joint_counts": {
+      "body": 1,
+      "head": 2,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "crest": 19,
+      "foot_left": 1,
+      "left": 1,
+      "tip_left": 3,
+      "foot_right": 1,
+      "crest_right": 4,
+      "right": 1,
+      "tip_right": 3
+    }
+  }
+}

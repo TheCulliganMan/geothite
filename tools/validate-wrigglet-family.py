@@ -30,6 +30,7 @@ for s in ('wrigglet','pupump'):
  assert 0<=bounds[0][1]<=4 and abs(bounds[1][1]-{'wrigglet':83,'pupump':104}[s])<2
  assert abs(bounds[1][2]-{'wrigglet':49,'pupump':34}[s])<2
  assert bounds[1][0]<=(24 if s=='wrigglet' else 42)
+ assert total_v<=16500
  stats[s]={'components':len(pieces),'vertices':total_v,'triangles':total_t,'bounds_native':bounds,'joint_owners':sorted({x['joint']for x in pieces})}
 assert set(x['species']for x in a['parts'])==set(stats)
 print(json.dumps({'status':'PASS','mesh_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'topology':'every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage','species':stats},indent=2))

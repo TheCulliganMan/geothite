@@ -38,6 +38,15 @@ mats={s:materials(s) for s in specs}
 colls={s:bpy.data.collections.new(s+' | original marsh-pressure adult') for s in specs}
 for c in colls.values():scene.collection.children.link(c)
 def part(species,name,joint,rows,sides,sampler,level=0,export=True):
+ # Adaptive topology budget: preserve the sculpt sampling functions and all
+ # pigment weights, preserve tiny expressive pieces, lower only excessive
+ # curved-surface sampling. Native model hard ceiling is 20k total.
+ if export:
+  if level:
+   rows=round(rows*1.10);sides=round(sides*1.10);level=0
+  count=(rows-1)*sides+2
+  scale=0.71 if count>1000 else 0.76 if count>550 else 0.90 if count>300 else 1.
+  rows=max(10,round(rows*scale));sides=max(9,round(sides*scale))
  verts=[];colors=[];faces=[]
  for j in range(rows+1):
   for i in range(1 if j in (0,rows) else sides):
@@ -170,7 +179,7 @@ for sign in (-1,1):
  tube(s,'preview native severe brow','head',[(sign*4,66,38),(sign*8,69,38),(sign*15,72,35)],[2.3,3,2],dark,rows=14,export=False)
 (out/'mosquitan-guardian.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'mosquitan-guardian.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=80;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'

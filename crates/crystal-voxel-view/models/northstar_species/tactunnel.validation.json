@@ -1,0 +1,33 @@
+{
+  "status": "PASS",
+  "mesh_sha256": "aa919b90b49108170d1f93db5085c815964bddaa08b10690e899911473a523d3",
+  "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
+  "species": {
+    "tactunnel": {
+      "components": 49,
+      "vertices": 17090,
+      "triangles": 33984,
+      "bounds_native": [
+        [
+          -66.0,
+          0.0,
+          -81.02543
+        ],
+        [
+          66.0,
+          89.09565,
+          74.39233
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    }
+  }
+}
