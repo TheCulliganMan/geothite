@@ -291,6 +291,26 @@ impl Model {
             }
         }
         self.close_loft(first, [sides, rows], part, false);
+        // Curved mirrored limbs and recessed cavities can traverse their
+        // longitudinal path in opposite directions. Each closed piece has
+        // one outward orientation regardless of the chosen control frame.
+        // Existing outward-authored surfaces are untouched.
+        let last = self.parts.last().expect("closed surface");
+        let mut volume = 0_f64;
+        let origin = Vec3::from_array(self.mesh.positions[first]);
+        for tri in self.mesh.indices[last.indices.clone()].as_chunks::<3>().0 {
+            let [a, b, c] = tri.map(|i| Vec3::from_array(self.mesh.positions[i as usize]) - origin);
+            volume += f64::from(a.dot((b - a).cross(c - a)));
+        }
+        if volume < 0. {
+            let (triangles, _) = self.mesh.indices[last.indices.clone()].as_chunks_mut::<3>();
+            for tri in triangles {
+                tri.swap(1, 2);
+            }
+            for normal in &mut self.mesh.normals[last.vertices.clone()] {
+                *normal = normal.map(|v| -v);
+            }
+        }
     }
 
     fn close_loft(&mut self, first: usize, [sides, rows]: [u32; 2], part: &str, smooth: bool) {
