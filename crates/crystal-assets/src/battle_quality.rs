@@ -406,12 +406,16 @@ const LESSONS: &[Lesson] = &[
 /// alter collection-scaling or rematch rules, or any starter-choice party.
 /// Every new move must be available at the actual lowered Journey level,
 /// or in the species' native machine lessons (not just the authored level).
+pub(crate) fn applies(data: &GameDataSet, id: &str) -> bool {
+    data.competitive_battles
+        && !data.minnesota_trainer_scaling
+        && !data.trainer_rematches
+        && data.maps.contains_key("MnBoundaryIntake")
+        && (id == "MN_GYM_1" || LESSONS.iter().any(|lesson| lesson.trainer == id))
+}
+
 pub(crate) fn prepare(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
-    if !data.competitive_battles
-        || data.minnesota_trainer_scaling
-        || data.trainer_rematches
-        || !data.maps.contains_key("MnBoundaryIntake")
-    {
+    if !applies(data, &team.trainer_id) {
         return Ok(false);
     }
     let mut changed = false;
