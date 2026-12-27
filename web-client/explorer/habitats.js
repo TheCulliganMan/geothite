@@ -79,6 +79,7 @@ export function createHabitats(capture, focusTile, closeTile) {
   }
   function drawOverlay(map,regions) {
     overlay.width=map.width;overlay.height=map.height;
+    overlay.classList.toggle('species-focus',Boolean(selection.species));
     const ctx=overlay.getContext('2d');ctx.clearRect(0,0,map.width,map.height);
     ctx.globalAlpha=selection.species?0.8:0.46;
     for(const region of regions) {
@@ -112,6 +113,7 @@ export function createHabitats(capture, focusTile, closeTile) {
   function select(label,choices,selected,onchange) {
     const wrap=element('label',label,'habitat-field');
     const control=element('select');
+    control.setAttribute('aria-label',label);
     for (const [value,text] of choices) control.add(new Option(text,value));
     control.value=selected;
     control.onchange=()=>onchange(control.value);
@@ -240,7 +242,7 @@ export function createHabitats(capture, focusTile, closeTile) {
       }
       panel.append(legend);
       const count=regions.reduce((n,r)=>n+r.cells.length,0);
-      panel.append(element('p',count+' catchable tiles · '+regions.length+' habitat groups','habitat-caption'));
+      panel.append(element('p',count+' catchable tiles · '+regions.length+(regions.length===1?' habitat group':' habitat groups'),'habitat-caption'));
       if(!regions.length)panel.append(element('p','No matching catchable tiles for these conditions.'));
       for(const region of regions) {
         const coord=region.cells[Math.floor(region.cells.length/2)];

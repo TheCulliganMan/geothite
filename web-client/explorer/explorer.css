@@ -146,3 +146,4 @@ main { display:grid; min-height:0; min-width:0; grid-template-columns:minmax(0,1
 .habitat-choice .habitat-choice-head .habitat-choice-count { margin-left:auto; color:var(--mint); font-size:11px; white-space:nowrap }
 .habitat-back { margin:8px 0; min-height:40px; color:var(--mint) }
 @media(max-width:840px) { #habit-toggle { top:6px; right:6px; font-size:13px; min-height:40px; padding:0 9px } }
+#scene:has(#habitat-overlay.species-focus:not([hidden])) #art { filter:brightness(.68) saturate(.75) }

@@ -91,6 +91,34 @@ try {
         await mkdir(out,{recursive:true});await page.screenshot({path:join(out,(mobile?'mobile':'desktop')+'-water.png')});
       }
     }
+    // Verify exact native per-species highlighting, including mobile and
+    // multiple rooms in composites. Canvas alpha is one pixel per tile.
+    await mapView(grass.view,'green','day');
+    await guide.locator('#habit-toggle').click();
+    const directory=guide.locator('#habit-detail:not([hidden])');
+    const species=directory.getByLabel('Pokémon',{exact:true});
+    await species.locator('option').nth(1).waitFor({state:'attached'});
+    const selected=await species.locator('option').nth(1).getAttribute('value');
+    await species.selectOption(selected);
+    let expectedTiles=0;
+    for(const section of grass.view.sections){
+      const room=encounters.rooms[section.map];
+      for(const row of room.rows)for(let x=0;x<room.width;x++){
+        const group=room.groups[parseInt(row.slice(x*2,x*2+2),16)];
+        if(group.methods.some(m=>matched(m)&&m.entries.some(e=>e.species===selected&&e.weight>0)))expectedTiles++;
+      }
+    }
+    await directory.getByText(new RegExp('^'+expectedTiles+' catchable tiles')).waitFor();
+    const painted=await guide.locator('#habitat-overlay').evaluate(c=>Array.from(
+      c.getContext('2d').getImageData(0,0,c.width,c.height).data).filter((v,i)=>i%4===3&&v>0).length);
+    assert.equal(painted,expectedTiles);
+    if(out)await page.screenshot({path:join(out,(mobile?'mobile':'desktop')+'-species.png')});
+    await directory.locator('.habitat-choice').first().click();
+    await directory.locator('.habitat-table').first().waitFor();
+    await directory.getByRole('button',{name:'← All catchable areas'}).click();
+    await directory.getByRole('heading',{name:'Catchable Pokémon'}).waitFor();
+    await guide.locator('#habit-toggle').click();
+    assert.equal(await guide.locator('#habitat-overlay').isVisible(),false);
     const grove=manifest.maps.find(v=>v.id==='room-mnstillrootgrove');
     await mapView(grove,'snow','day');
     assert.equal(await guide.locator('#weather').isDisabled(),true);
