@@ -497,6 +497,7 @@ mod northstar_fly_handoff;
 mod route_pacing;
 mod character_continuity;
 pub mod world_quests_north;
+pub mod route19_forest_study;
 mod route_complexity;
 mod route_complexity_lakes;
 mod route_hidden_items_north;

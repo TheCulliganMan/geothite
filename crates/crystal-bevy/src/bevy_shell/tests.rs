@@ -851,5 +851,8 @@ mod quality_optional_towns;
 #[path = "tests/world_quests_north.rs"]
 mod world_quests_north;
 
+#[path = "tests/route19_forest_study.rs"]
+mod route19_forest_study;
+
 #[path = "tests/world_city_north.rs"]
 mod world_city_north;
