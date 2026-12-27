@@ -1,5 +1,5 @@
-//! Minnesota's wide orbit frames the street above the walking line. Share
-//! the baseline across connected routes, with extra room near tall harbors.
+//! Minnesota's wide orbit keeps the walking line and actual landmarks in
+//! the same composition. Share its baseline across connected routes.
 
 use bevy::math::{Vec2, Vec3};
 use crystal_render_api::VisualWorldFrame;
@@ -25,9 +25,9 @@ fn waterfront(frame: &VisualWorldFrame, foot: Vec2) -> f32 {
     smooth((12. - distance) / 9.)
 }
 
-// Return the aim offset as a fraction of the eye-to-pivot distance. The
-// perspective rig has a unit-height gate at that distance. A maximum of
-// 0.18 leaves at least a quarter frame below the trainer's feet.
+// Return the aim offset as a fraction of the eye-to-pivot distance.
+// Keep the walking line in the lower-middle image, not at the bottom of
+// a sky-heavy vista. The native zoom remains the actual framing scale.
 pub(super) fn orbit(
     pose: &mut VoxelCameraPose,
     controls: VoxelCameraControls,
@@ -44,16 +44,21 @@ pub(super) fn orbit(
     let pitch = controls.pitch_degrees;
     let wide = smooth((1. - controls.zoom_step) / 0.40);
     let harbor = waterfront(frame, foot);
-    // Preserve level and overhead inspection. A lower orbit reveals
-    // window awnings, roof pitch and the far shore over the trainer.
+    // Explicit level and overhead views remain honest. The previous wide
+    // rig stacked a ~10-degree tilt, 53% pullback and 16% upward aim near
+    // harbors. This shrank the trainer even at an unchanged zoom setting,
+    // leaving a broad empty skyline rather than useful neighboring streets.
     let level = smooth((pitch - 5.) / 30.) * smooth((80. - pitch) / 30.);
     let offset = pose.eye - pose.target;
     let azimuth = Vec3::new(offset.x, 0., offset.z).normalize_or_zero();
-    let angle = (pitch - wide * level * (5.5 + 5. * harbor)).to_radians();
-    let distance = offset.length() * (1. + wide * (0.055 + 0.48 * harbor));
+    let angle = (pitch - wide * level * (1.5 + 1.8 * harbor)).to_radians();
+    // Only an actual harbor site needs modest extra room to show its tall
+    // bridge or lighthouse. Ordinary paths honor the requested distance.
+    let distance = offset.length() * (1. + wide * level * 0.12 * harbor);
     pose.eye = pose.target + (azimuth * angle.cos() + Vec3::Y * angle.sin()) * distance;
-    let lift = (wide * (0.11 + 0.10 * harbor)).min(0.16);
-    lift * smooth((80. - pitch) / 30.) * smooth((pitch - 4.) / 17.)
+    // Aim just above the character's mid-torso, retaining nearby pavement
+    // and foreground obstacles rather than filling the upper frame with sky.
+    wide * level * (0.050 + 0.025 * harbor)
 }
 
 #[cfg(test)]
@@ -96,6 +101,61 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn premium_exploration_frames_trainer_and_local_path_without_a_second_zoom() {
+        use bevy::math::Vec3;
+        let project=|pose:super::VoxelCameraPose, p:Vec3| {
+            let forward=(pose.target-pose.eye).normalize();
+            let right=forward.cross(pose.up).normalize();
+            let up=right.cross(forward);
+            let d=p-pose.eye;
+            let tangent=(pose.vertical_fov_radians*0.5).tan();
+            0.5-up.dot(d)/(2.0*forward.dot(d)*tangent)
+        };
+        for map in ["MnRochester","MnRainyRiverIcefields","MnStateFairgrounds","MnR01C00R00"] {
+            let frame=scene(map);
+            for yaw in [0.0,1.25,4.0,7.75] {
+                for zoom in [0.0,0.75] {
+                    let controls=VoxelCameraControls::with_pose(zoom,yaw,35.0,false);
+                    let plain=controls.pose(frame.viewport_size);
+                    let composed=controls.world_pose(&frame,&[]);
+                    let expected=(plain.eye-plain.target).length();
+                    // The native view scale should not be stretched on an
+                    // ordinary road merely because the user moves between maps.
+                    assert!(((composed.eye-plain.target).length()-expected).abs()<0.01);
+                    let feet=project(composed,Vec3::ZERO);
+                    let head=project(composed,Vec3::Y*16.0);
+                    assert!((0.52..0.69).contains(&feet),"{map} {zoom}: {feet}");
+                    assert!(feet-head>0.055 && head>0.30,"{map} {zoom}: {head}..{feet}");
+                    let horizontal=Vec3::new(composed.eye.x,0.0,composed.eye.z).normalize();
+                    // Two movement tiles ahead and behind the trainer stay
+                    // within the playable frame at each cardinal/diagonal yaw.
+                    for p in [horizontal*32.0,-horizontal*32.0] {
+                        assert!((0.08..0.93).contains(&project(composed,p)),"{map} {zoom}");
+                    }
+                    let forward=(composed.target-composed.eye).normalize();
+                    assert!(-forward.y>0.44,"look down into the world, not a broad sky band");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn inspection_extremes_and_harbor_distance_are_bounded() {
+        let frame=scene("MnGrandMarais");
+        for pitch in [5.0,80.0,85.0] {
+            let controls=VoxelCameraControls::with_pose(0.0,0.0,pitch,false);
+            let raw=controls.pose(frame.viewport_size);
+            let actual=controls.world_pose(&frame,&[]);
+            assert!((actual.eye-raw.eye).length()<0.001);
+            assert!((actual.target-raw.target).length()<0.001);
+        }
+        let controls=VoxelCameraControls::with_pose(0.0,0.0,35.0,false);
+        let raw=controls.pose(frame.viewport_size);
+        let actual=controls.world_pose(&frame,&[]);
+        assert!((actual.eye-raw.target).length() <= (raw.eye-raw.target).length()*1.121);
     }
 
     #[test]

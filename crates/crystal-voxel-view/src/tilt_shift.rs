@@ -80,6 +80,15 @@ impl TiltShift {
         self
     }
 
+    /// Premium landscape models have authored bevels, windows and foliage
+    /// right up to the edge. Keep almost the entire street in focus, with
+    /// only a slight optical falloff: not a toy-sized tilt-shift photograph.
+    pub fn native_landscape(mut self) -> Self {
+        self.band.y = self.band.y.max(0.27);
+        self.band.w *= 0.25;
+        self
+    }
+
     pub fn for_trainer(
         projection: &Projection,
         camera: &Transform,
