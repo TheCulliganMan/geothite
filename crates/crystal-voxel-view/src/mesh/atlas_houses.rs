@@ -15,6 +15,8 @@ use crate::scenery_finish::ATLAS_PAINT_UV;
 mod footings;
 #[path = "atlas_joinery.rs"]
 mod joinery;
+#[path = "atlas_mankato.rs"]
+mod mankato;
 #[path = "atlas_tulips.rs"]
 mod tulips;
 pub(super) use tulips::tree_border;
@@ -120,6 +122,9 @@ fn frontage(style: Style, town: &str, door: [i32; 2], width: usize, depth: usize
             | ("MnLeechLake", [9, 35])
             | ("MnDetroitLakes", [25, 3]) => None,
             ("MnMinneapolis", _) if width == 8 && depth == 8 => None,
+            ("MnMankato", [21, 21]) => Some(MARKET),
+            ("MnMankato", [29, 21]) => Some(BAKERY),
+            ("MnMankato", [41, 15] | [29, 31]) => Some(BOATHOUSE),
             ("MnStPaul", [5, 39] | [5, 11] | [11, 13]) => Some(BAKERY),
             ("MnStPaul", [17, 13]) | ("MnBrainerd", [51, 23]) => Some(MARKET),
             ("MnDuluth", [39, 51] | [23, 81])
@@ -196,9 +201,15 @@ pub(super) fn street(
     )
 }
 
+pub(super) fn mankato_home_address(door: [i32; 2]) -> bool {
+    mankato::home_address(door)
+}
+
 fn neighborhood_asset(town: &str, door: [i32; 2], style: Style) -> Option<Asset> {
     use Style::*;
     match (town, door, style) {
+        ("MnMankato", [7, 5] | [13, 5], Timber) => Some(Asset::Bungalow),
+        ("MnMankato", [19, 5], Timber) => Some(Asset::Store),
         ("MnRochester", [7, 7] | [7, 17], Timber)
         | (
             "MnMinneapolis",
@@ -396,7 +407,8 @@ impl Lot<'_> {
         let snow =
             crate::minnesota::snow_at(mesh.snow_ground, town, address.map(|v| v as f32 * 2. + 1.))
                 >= 0.5;
-        let variant = ((address[0] * 7 + address[1] * 11).rem_euclid(3)) as u8;
+        let variant = mankato::roof_variant(town, address)
+            .unwrap_or_else(|| ((address[0] * 7 + address[1] * 11).rem_euclid(3)) as u8);
         let start = mesh.solid.positions.len();
         let paint = paintings.surface.positions.len();
         if !mobility_authored::append_fitted(
@@ -413,7 +425,11 @@ impl Lot<'_> {
         ) {
             return false;
         }
-        if asset == Asset::Store {
+        // The three bluff-front addresses carry authored architectural
+        // details from the actual 2D house designs, not an unrelated atlas
+        // storefront symbol. Keep these in the same cutaway ownership range.
+        let decorated = mankato::details(&mut mesh.solid, g, west, south, town, address);
+        if asset == Asset::Store && !decorated {
             // Preserve the original illustrated shop emblem as a restrained
             // small enamel medallion, not a stretched building elevation.
             let col = left + entrance - 1;
