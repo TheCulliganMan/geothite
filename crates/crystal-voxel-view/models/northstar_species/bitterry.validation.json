@@ -1,0 +1,29 @@
+{
+  "bitterry": {
+    "parts": 58,
+    "vertices": 15641,
+    "triangles": 31050,
+    "bounds_min": [
+      -52.999997,
+      0.0,
+      -39.644048
+    ],
+    "bounds_max": [
+      53.006488,
+      104.612875,
+      40.644047
+    ],
+    "joint_counts": {
+      "head": 1,
+      "crest": 35,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "left": 3,
+      "foot_left": 2,
+      "right": 3,
+      "foot_right": 2,
+      "jaw": 2
+    }
+  }
+}

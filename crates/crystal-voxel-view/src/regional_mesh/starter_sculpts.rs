@@ -456,6 +456,16 @@ static KENSIGARD: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static BITTERRY: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/bitterry.json")).expect("checked original native bitterry");
+    assert_eq!(a.schema, 1);
+    a
+});
+static HOCKEY_ICE: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/hockey-family.json")).expect("checked original native hockey-family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -575,6 +585,10 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*SLUDGESKI
     } else if matches!(species, "totlit" | "casserogre") {
         &*HOTDISH
+    } else if species == "bitterry" {
+        &*BITTERRY
+    } else if matches!(species, "pucklet" | "skatuff" | "goalossus") {
+        &*HOCKEY_ICE
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -1145,6 +1159,10 @@ mod tests {
             ("sludgeski", 56),
             ("totlit", 27),
             ("casserogre", 45),
+            ("bitterry", 58),
+            ("pucklet", 10),
+            ("skatuff", 35),
+            ("goalossus", 59),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),

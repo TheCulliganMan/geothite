@@ -1,0 +1,90 @@
+{
+  "status": "PASS",
+  "mesh_sha256": "88a580a51e2989d0fafe399daabeb775a7ea81107a33b7c306b3263d625b8445",
+  "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
+  "species": {
+    "pucklet": {
+      "components": 10,
+      "vertices": 7444,
+      "triangles": 14848,
+      "bounds_native": [
+        [
+          -67.98106,
+          0.0,
+          -45.28299
+        ],
+        [
+          67.98106,
+          46.90929,
+          45.28299
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    "skatuff": {
+      "components": 35,
+      "vertices": 14824,
+      "triangles": 29508,
+      "bounds_native": [
+        [
+          -55.0268,
+          0.0,
+          -39.0
+        ],
+        [
+          55.0268,
+          121.74722,
+          41.57326
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    "goalossus": {
+      "components": 59,
+      "vertices": 16450,
+      "triangles": 32664,
+      "bounds_native": [
+        [
+          -71.0,
+          0.0,
+          -21.76637
+        ],
+        [
+          79.6937,
+          108.0,
+          46.72709
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  }
+}

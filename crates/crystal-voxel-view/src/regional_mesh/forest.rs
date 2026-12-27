@@ -140,59 +140,10 @@ fn apple(m: &mut Model, name: &str) {
         }
     }
 }
-fn fruit(m: &mut Model, _name: &str) {
-    m.ball(HEAD, DARK, [0, 30, 1], [35, 19, 27]);
-    for [x, y, z] in [
-        [0, 80, 0],
-        [-21, 61, 0],
-        [21, 61, 0],
-        [0, 57, 20],
-        [0, 56, -19],
-    ] {
-        let skin = m.pigment(LIGHT);
-        let white = m.pigment(WHITE);
-        m.surface(CREST, "berry", [28, 16], |row, a| {
-            let t = row as f32 / 16.;
-            let (f, u) = a.sin_cos();
-            let (span, h) = (PI * t).sin_cos();
-            let ridge = (5. * a + 0.1 * x as f32).cos();
-            let r = span * (20. + 0.86 * ridge);
-            let p = Vec3::new(
-                x as f32 + r * u,
-                y as f32 - h * (16. + 11. * span),
-                z as f32 + r * f,
-            );
-            let shine = (1. - ((t - 0.64) * 8.).powi(2) - ((u + 0.37) * 4.).powi(2)).max(0.);
-            (p, skin.lerp(white, 0.94 * shine))
-        });
-        for s in [-1, 1] {
-            botany::blade(
-                m,
-                CREST,
-                DARK,
-                [x, y + 12, z],
-                [x + 13 * s, y + 23, z + 4],
-                [5, 5, 1],
-            );
-        }
-    }
-    let (y, z) = (31, 26);
-    let (lid, _) = m.eye_joints(HEAD, y, 7);
-    for s in [-1, 1] {
-        m.tilt(lid, WHITE, [13 * s, y, z - 2], [9, 6, 4], [0, 0, s * 32]);
-    }
-    m.eyes(HEAD, [0, y, z], 12, 7);
-    let jaw = m.jaw([0, y - 7, z - 7]);
-    m.ball(jaw, INK, [0, y - 11, z], [5, 6, 4]);
-    m.ball(jaw, DARK, [0, y - 14, z + 3], [3, 2, 2]);
-    for (s, arm, _, _, foot) in SIDES {
-        m.taper(foot, DARK, [s * 12, 23, 1], [s * 20, 7, 9], 8, 6);
-        m.tilt(foot, DARK, [s * 21, 8, 9], [11, 8, 16], [0, 25 * s, 0]);
-        botany::blade(m, arm, DARK, [s * 14, 42, 2], [s * 53, 21, 10], [12, 9, 5]);
-        for i in [-1, 1] {
-            botany::blade(m, arm, DARK, [0, 51, 10 * i], [s * 47, 31, 32 * i], [10, 8, 5 * i]);
-        }
-    }
+fn fruit(m: &mut Model, name: &str) {
+    m.eye_joints(HEAD, 31, 7);
+    m.jaw([0, 24, 19]);
+    super::starter_sculpts::append(m, name);
 }
 fn crocus(m: &mut Model, name: &str) {
     crocus_authored::append(m, name);
