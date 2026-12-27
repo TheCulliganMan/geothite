@@ -839,6 +839,9 @@ mod cinematic_optional;
 #[path = "tests/watershed_watch.rs"]
 mod watershed_watch;
 
+#[path = "tests/champion_field_expedition.rs"]
+mod champion_field_expedition;
+
 #[path = "tests/cinematic_north.rs"]
 mod cinematic_north;
 

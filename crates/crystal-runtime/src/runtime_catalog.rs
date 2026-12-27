@@ -249,6 +249,7 @@ impl CrystalRuntime {
             data.materialize_world_city_north()?;
             data.materialize_world_quests_south()?;
             data.materialize_world_quests_north(&mut trainer_portraits)?;
+            data.materialize_champion_field_expedition(&mut trainer_portraits)?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {

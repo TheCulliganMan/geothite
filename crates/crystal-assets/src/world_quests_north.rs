@@ -1022,7 +1022,7 @@ fn register(data: &mut GameDataSet, portraits: &mut TrainerPortraitOverrides) ->
 
 // Publish changed script labels only. Native typed-only geometry/objects from
 // earlier overlays and art branches are deliberately not rebuilt or relocated.
-fn edit(
+pub(super) fn edit(
     data: &mut GameDataSet,
     name: &str,
     f: impl FnOnce(&mut MapModule) -> Result<()>,

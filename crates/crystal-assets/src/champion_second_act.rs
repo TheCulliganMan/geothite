@@ -1085,3 +1085,134 @@ impl GameDataSet {
         Ok(())
     }
 }
+
+// A veteran completes the expedition by observation, not ownership. The
+// previous saved survey receipts and reward keep their exact identities;
+// this refinement is applied after all previously shipped event allocations.
+const SURVEY_WON: &str = "EVENT_MN_CUP_FIELD_ROWE_WON";
+const SURVEY_GIFT: &str = "EVENT_MN_CUP_FIELD_ROWE_GIFT";
+const SURVEY_TRAINER: &str = "MN_CUP_FIELD_ROWE";
+const BIRCH_SEEN: &str = "EVENT_MN_ANCIENT_MIRE_TRACKS_READ";
+const OX_SEEN: &str = "EVENT_MN_TALL_TALE_OX_REVEALED";
+const KEEPER_SEEN: &str = "EVENT_MN_TALL_TALE_CAMP_KEEPER_REVEALED";
+
+impl GameDataSet {
+    /// Extend the existing optional Champion field survey with a genuine
+    /// end-of-expedition trainer challenge. No title or legendary gate moves.
+    pub fn materialize_champion_field_expedition(
+        &mut self,
+        portraits: &mut TrainerPortraitOverrides,
+    ) -> Result<()> {
+        if !self.maps.contains_key("MnChampionSurvey")
+            || self.saved_story_event_constant_declares_flag(SURVEY_WON)
+        {
+            return Ok(());
+        }
+        for f in [CHAMP, GROVE, TALE, REPORT, CAUGHT, BABE, BUN, BIRCH_SEEN, OX_SEEN, KEEPER_SEEN] {
+            ensure!(self.saved_story_event_constant_declares_flag(f), "field survey receipt {f}");
+        }
+        ensure!(self.items.contains_key("LEFTOVERS"), "field expedition prize");
+        let constants = &mut self.story_event_script_constants;
+        let mut last = constants.global.iter().chain(constants.maps.values().flatten())
+            .filter(|(k, _)| k.starts_with("EVENT_")).map(|(_, v)| *v)
+            .max().context("field expedition event floor")?;
+        for flag in [SURVEY_WON, SURVEY_GIFT] {
+            last += 1;
+            ensure!(last <= i64::from(u16::MAX), "field expedition event capacity");
+            ensure!(constants.global.insert(flag.into(), last).is_none(), "duplicate field expedition receipt");
+        }
+        let class = register(self, portraits, "MN_RIVER_CONFLUENCE_FISHER", SURVEY_TRAINER, &[
+            ("BARBELISK", 58), ("SHEDSTAG", 59), ("GLOAMOWL", 60), ("RIMEGUARD", 61),
+        ])?;
+        self.trainers.trainers.get_mut(SURVEY_TRAINER).context("field curator battle")?.name = "ROWE".into();
+        let mut r = self.maps["MnChampionSurvey"].clone();
+        // Every prior text label and menu destination remains present, even
+        // on an existing save with either completed report or caught rare.
+        say(&mut r, "MnCupSurveyIntro", &[
+            &["ROWE: A field map", "needs witnesses."],
+            &["Route 8 leads to", "STILLROOT GROVE."],
+            &["Read all 3 clues.", "Reveal VERGLOOM."],
+            &["A sighting is", "enough. No catch."],
+            &["Return here with", "your field notes."],
+        ])?;
+        say(&mut r, "MnCupSurveyTaleIntro", &[
+            &["ROWE: Good work.", "Next: BEMIDJI."],
+            &["TALL TALE TRAIL.", "Read the culvert,"],
+            &["the tracks and", "the timber stack."],
+            &["Help the worker.", "Find both keepers."],
+            &["No catch needed.", "Report back here."],
+        ])?;
+        say(&mut r, "MnCupSurveyDone", &[
+            &["ROWE: Two legends", "now have records."],
+            &["Claim your PP UP", "from the clerk."],
+            &["One last test.", "Talk to me again."],
+        ])?;
+        talk(&mut r, "MnCupSurveyBoard", &[
+            &["FIELD EXPEDITION", "1. STILLROOT"],
+            &["2. TALL TALE", "Just observe."],
+            &["3. ROWE's trial", "LV 58-61."],
+        ])?;
+        body(&mut r, "MnCupSurveyCurator", vec![
+            c("faceplayer", &[]), c("checkevent", &[CHAMP]),
+            c("iffalse", &["MnFieldBeforeTitle"]),
+            c("checkevent", &[GROVE]), c("iftrue", &["MnCupSurveySecond"]),
+            c("checkevent", &[CAUGHT]), c("iftrue", &["MnFieldGroveReport"]),
+            c("checkevent", &[BIRCH_SEEN]), c("iffalse", &["MnCupSurveyGoGrove"]),
+            c("sjump", &["MnFieldGroveReport"]),
+        ]);
+        body(&mut r, "MnFieldGroveReport", vec![c("opentext", &[]), c("sjump", &["MnCupSurveyGroveMenu"])]);
+        body(&mut r, "MnCupSurveySecond", vec![
+            c("checkevent", &[TALE]), c("iftrue", &["MnCupSurveyComplete"]),
+            c("checkevent", &[BABE]), c("iftrue", &["MnFieldKeeperCheck"]),
+            c("checkevent", &[OX_SEEN]), c("iffalse", &["MnCupSurveyGoTale"]),
+            c("sjump", &["MnFieldKeeperCheck"]),
+        ]);
+        body(&mut r, "MnFieldKeeperCheck", vec![
+            c("checkevent", &[BUN]), c("iftrue", &["MnFieldTaleReport"]),
+            c("checkevent", &[KEEPER_SEEN]), c("iffalse", &["MnCupSurveyGoTale"]),
+            c("sjump", &["MnFieldTaleReport"]),
+        ]);
+        body(&mut r, "MnFieldTaleReport", vec![c("opentext", &[]), c("sjump", &["MnCupSurveyTaleMenu"])]);
+        talk(&mut r, "MnFieldBeforeTitle", &[&["Field expedition", "for CHAMPIONS."]])?;
+        body(&mut r, "MnCupSurveyComplete", vec![
+            c("checkevent", &[SURVEY_WON]), c("iftrue", &["MnFieldRowePrize"]),
+            c("sjump", &["MnFieldRowe"]),
+        ]);
+        fight(&mut r, "MnFieldRowe", &class, SURVEY_TRAINER, SURVEY_WON, Some(TALE),
+            &[
+                &["ROWE: Every trail", "has its keepers."],
+                &["My team knows", "lake and woods."],
+                &["Four partners.", "LV 58-61."],
+                &["Ready to battle?"],
+            ],
+            &[
+                &["ROWE: Well done!", "You know the land."],
+                &["Your field prize", "is here with me."],
+            ],
+        )?;
+        // The existing clerk PP UP prize remains unchanged. The new reward
+        // has its own saved claim with the standard full-Bag retry.
+        prize(&mut r, "MnFieldRowePrize", SURVEY_WON, SURVEY_GIFT, "LEFTOVERS", "1")?;
+        talk(&mut r, "MnFieldRowePrizeDone", &[
+            &["ROWE: Our map is", "open to everyone."],
+            &["Let the legends", "roam in peace."],
+        ])?;
+        crate::world_quests_north::edit(self, "MnChampionSurvey", |room| {
+            room.scripts = r.scripts;
+            Ok(())
+        })?;
+        crate::world_quests_north::edit(self, "MnChampionAnnex", |a| say(a, "MnCupFieldOffer", &[
+            &["ROWE needs help", "with our map."],
+            &["Find 3 legends.", "Catch none if you"],
+            &["wish. Then battle", "the curator."],
+            &["Visit our station?"],
+        ]))?;
+        crate::world_quests_north::edit(self, LOBBY, |lobby| say(lobby, "MnCupLobbyOffer", &[
+            &["CHAMPION!", "The Cup is open."],
+            &["Four strong foes", "or a new field"],
+            &["expedition with", "ROWE. Your choice."],
+            &["Go to the annex?"],
+        ]))?;
+        Ok(())
+    }
+}

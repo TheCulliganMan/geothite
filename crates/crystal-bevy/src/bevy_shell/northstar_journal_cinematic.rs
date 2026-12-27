@@ -117,6 +117,41 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             ));
         }
         if has("EVENT_MN_WATCH_DONE") && has("EVENT_MN_REED_CHAMPION_DEFEATED") {
+            // After the home epilogue and Watch, give the Champion one
+            // concrete optional trail instead of a permanent generic
+            // destination. Preexisting capture receipts also qualify.
+            if !has("EVENT_MN_SURVEY_GROVE") {
+                if has("EVENT_MN_ANCIENT_MIRE_TRACKS_READ") || has("EVENT_MN_ANCIENT_MIRE_VERGLOOM_CAUGHT") {
+                    return Some(note_at(Town("ELY"), Pines, "FIELD EXPEDITION", [
+                        "REPORT THE BIRCH SIGHTING", "TO ROWE AT THE LEAGUE",
+                        "ANNEX FIELD STATION.", "NO CAPTURE IS REQUIRED.",
+                    ]));
+                }
+                return Some(note_at(Road(8), Pines, "FIELD EXPEDITION", [
+                    "ROWE AT THE ELY ANNEX", "NEEDS A BIRCH SIGHTING.",
+                    "READ STILLROOT'S 3 CLUES.", "REVEAL THE OLD GUARDIAN.",
+                ]));
+            }
+            if !has("EVENT_MN_SURVEY_TALE") {
+                if (has("EVENT_MN_TALL_TALE_OX_REVEALED") || has("EVENT_MN_TALL_TALE_BABEHEMOTH_CAUGHT"))
+                    && (has("EVENT_MN_TALL_TALE_CAMP_KEEPER_REVEALED") || has("EVENT_MN_TALL_TALE_BUNJANT_CAUGHT")) {
+                    return Some(note_at(Town("ELY"), Pines, "FIELD EXPEDITION", [
+                        "BOTH KEEPERS WERE FOUND.", "RETURN TO ROWE AT THE",
+                        "LEAGUE ANNEX FIELD", "STATION WITH YOUR NOTES.",
+                    ]));
+                }
+                return Some(note_at(Town("BEMIDJI"), Pines, "FIELD EXPEDITION", [
+                    "FOLLOW TALL TALE TRAIL.", "READ THE THREE CLUES.",
+                    "HELP THE WORKER FIND", "BOTH OLD GUARDIANS.",
+                ]));
+            }
+            if !has("EVENT_MN_CUP_FIELD_ROWE_GIFT") {
+                return Some(note_at(Town("ELY"), Pines, "ROWE'S FIELD TRIAL", [
+                    "THE FIELD MAP IS READY.", "RETURN TO ROWE AT THE",
+                    if has("EVENT_MN_CUP_FIELD_ROWE_WON") { "ANNEX FOR YOUR PRIZE." } else { "ANNEX FOR A BATTLE." },
+                    "FOUR PARTNERS LV 58-61.",
+                ]));
+            }
             return Some(note_at(
                 Town("ELY"),
                 Pines,
