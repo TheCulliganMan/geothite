@@ -124,12 +124,12 @@ button('voss',0,1.52,'metal',.040)
 # Ivy: tapered scarlet clinic blouse, cream Peter Pan collar and
 # pressed waist. Existing native skirt, pin and dancing gait retained.
 for side in [-1,1]:
- panel('ivy','fitted scarlet blouse front','coat',[(1.33,.01,.358),(1.48,.008,.35),(1.67,.004,.30),(1.89,.015,.36),(2.18,.018,.40),(2.39,.09,.315),(2.47,.13,.22)],side,.022,.020)
+ panel('ivy','fitted scarlet blouse front','coat',[(1.565,.01,.307),(1.62,.008,.31),(1.67,.004,.30),(1.89,.015,.36),(2.18,.018,.40),(2.39,.09,.315),(2.47,.13,.22)],side,.022,.020)
  panel('ivy','rounded cream collar','lining',[(2.29,.04,.13),(2.34,.035,.20),(2.41,.059,.245),(2.47,.097,.205),(2.50,.130,.18)],side,.052,.023)
- pts=[(side*.018,y,front(side*.018,y,.032)) for y in [1.38,1.62,1.88,2.13,2.29]]
+ pts=[(side*.018,y,front(side*.018,y,.032)) for y in [1.58,1.70,1.88,2.13,2.29]]
  tube('ivy','central sewn placket','edge',pts,.008,7,0)
 for yy in (1.84,2.03,2.20):button('ivy',0,yy,'metal',.012)
-ring_mesh('ivy','fitted waist band','pants',[(1.55,.349,.296,.020,0),(1.59,.362,.310,.02,0),(1.65,.349,.309,.019,0),(1.68,.342,.295,.018,0)],28,.86,1)
+ring_mesh('ivy','fitted waist band','pants',[(1.508,.399,.346,.025,0),(1.53,.402,.346,.025,0),(1.60,.394,.343,.021,0),(1.64,.370,.332,.019,0)],28,.86,1)
 scene['source']='Native adaptive authored tailoring for actual named Northstar characters'
 (out/'major-tailoring.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'major-tailoring.blend').resolve()),compress=True)

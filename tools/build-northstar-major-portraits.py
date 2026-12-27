@@ -41,32 +41,42 @@ def shell(group,name,role,rows,sides,sample,sub=0):
  make(group,name,role,verts,faces,sub)
 
 def cap(group,front,back,radius,top):
+ # Fit the exterior to the actual native Face rows instead of a free
+ # ellipsoid. The prior ellipsoid tapered far too quickly and exposed a
+ # huge skull patch between the named actors' bangs and nape.
+ envelope=[(2.90,.48,.49,.025),(3.060,.565,.535,.008),
+           (3.173,.590,.525,.001),(3.314,.545,.496,-.006),
+           (3.478,.500,.456,-.011),(3.601,.363,.350,-.015),
+           (3.669,.151,.168,-.015)]
+ def profile(y):
+  for lo,hi in zip(envelope,envelope[1:]):
+   if y<=hi[0]:
+    q=clamp((y-lo[0])/(hi[0]-lo[0]))
+    return tuple((1-q)*a+q*b for a,b in zip(lo[1:],hi[1:]))
+  q=clamp((y-envelope[-1][0])/(top-envelope[-1][0]))
+  return (.151*math.sqrt(1-q),.168*math.sqrt(1-q),-.015)
+ def signed_pow(x,p):return math.copysign(abs(x)**p,x)
  def surface(t,a):
   u=math.sin(a);f=math.cos(a)
-  # Hairline is a distinct uneven contour: Voss's receding temples,
-  # Reed's loose ragged forehead, Ivy's parted sweep and long sideburns.
   frontness=clamp((f+.15)/1.15)
   if group=='reed': edge=.043*math.sin(5*a+.40)+.035*math.cos(3*a-1.1)
   elif group=='voss': edge=.10*(abs(u)**2)*frontness-.038*math.cos(3*a)*frontness
   else: edge=.075*math.cos(2*a+.40)*frontness
-  if t<.22:
-   # Underside closes inside the skull, no exposed shell seam.
-   v=t/.22;rr=v
-   height=3.19
-  else:
-   q=(t-.22)/.78;rr=math.cos(q*PI/2)
-   height=3.19+(top-3.19)*math.sin(q*PI/2)
-   hairline=back+(front-back)*frontness+edge
-   height+= (hairline-3.19)*rr**2
-  if t<.22:
-   hairline=back+(front-back)*frontness+edge
-   height=3.19+(hairline-3.19)*rr
-  wave=(.5+.5*math.cos(10*a+5*t))**6
-  # Actual sculpted narrow flow seams across the scalp; no separate
-  # plastic helmet strip or repeated broad raised discs.
-  flow=.020*wave*rr*clamp((t-.22)*5)
-  return((radius+flow)*rr*u,height+flow*clamp((t-.3)*4),(radius-.055+flow)*rr*f-.018)
- shell(group,'continuous sculpted scalp','hair',34,44,surface,0)
+  hairline=back+(front-back)*frontness+edge
+  if t<.20:
+   q=t/.20;height=3.19+(hairline-3.19)*q;rr=q
+   w,d,z=profile(hairline)
+   return((w+.036)*rr*signed_pow(u,.9),height,z+(d+.036)*rr*signed_pow(f,.9))
+  q=(t-.20)/.80
+  height=hairline+(top-hairline)*q
+  w,d,z=profile(height)
+  taper=math.sqrt(clamp((top-height)/.075))
+  ridge=(.5+.5*math.cos((7 if group=='ivy' else 10)*a+7*q))**6
+  # Close crop has modest relief, the pulled-up Ivy style has broader
+  # combed ribbons. A genuine fitted layer remains beneath all locks.
+  relief=(.035+.015*ridge+max(0,radius-.56)*.35)*taper
+  return((w+relief)*signed_pow(u,.9),height,z+(d+relief)*signed_pow(f,.9))
+ shell(group,'continuous sculpted scalp','hair',52,56,surface,0)
 
 def lock(group,name,role,pts,width,depth,roll=.4):
  # Parallel-transported elliptical sections keep the sculpt tangent
