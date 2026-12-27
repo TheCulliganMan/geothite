@@ -17,6 +17,8 @@ mod city_fixtures;
 mod clinic;
 #[path = "northstar_room_relief/depot.rs"]
 mod depot;
+#[path = "northstar_room_relief/floor_material.rs"]
+mod floor_material;
 #[path = "northstar_room_relief/hatchery.rs"]
 mod hatchery;
 #[path = "northstar_room_relief/home.rs"]
@@ -557,6 +559,7 @@ pub(super) fn finish_scene(
     frame: &VisualWorldFrame,
     grid: &GridGeometry,
 ) {
+    floor_material::append(mesh, frame, grid);
     presentation::finish(mesh, frame, grid);
 }
 
