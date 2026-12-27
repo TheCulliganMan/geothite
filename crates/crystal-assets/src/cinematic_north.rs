@@ -456,6 +456,8 @@ impl GameDataSet {
             "MnBemidji",
             "MnLakeItasca",
             "MnBemidjiGym",
+            "MnR09C00R01",
+            "MnR09C00R00",
             "MnR09C01R00",
             "MnR09Cave1F",
             "MnIronDrillApproach",
@@ -797,7 +799,7 @@ impl GameDataSet {
                         ],
                     );
                 }
-                "MnR09C01R00" => {
+                "MnR09C00R01" | "MnR09C00R00" | "MnR09C01R00" => {
                     let a = "MnN2NorthRailKeeper";
                     cast(&mut m, &free, a, "SPRITE_OFFICER", &mut actors)?;
                     beat(
@@ -816,7 +818,7 @@ impl GameDataSet {
                         &[
                             "KEEPER: Stop! The railway ahead is unsafe.",
                             "ICE's drill is shaking the tracks. No trains can pass.",
-                            "Find Nell at the Route 9 survey cave west of here.",
+                            "Find Nell at the Route 9 survey cave near the railway.",
                         ],
                         &[RAIL],
                         None,
