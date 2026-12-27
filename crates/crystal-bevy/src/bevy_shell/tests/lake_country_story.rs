@@ -134,9 +134,11 @@ fn drive_road(
         )
     } else if n == 7 {
         ("MnR07", 1, 2, BTreeMap::new())
-    } else {
-        assert_eq!(n, 8);
+    } else if n == 8 {
         ("MnR08", 2, 2, BTreeMap::new())
+    } else {
+        assert_eq!(n, 14);
+        ("MnR14", 2, 2, BTreeMap::new())
     };
     let spec = || RouteSpec {
         prefix,

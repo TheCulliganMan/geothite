@@ -68,6 +68,15 @@ fn text(c: &mut VisibleShellController) -> String {
         .unwrap_or_default()
 }
 fn road(c: &mut VisibleShellController, r: &CrystalRuntime, prefix: &'static str, to: (i16, i16)) {
+    if prefix == "MnR14"
+        && std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_some()
+    {
+        assert!(
+            super::lake_country_story::try_road_safely(c, r, 14, to, flee),
+            "actual Itasca journey lost a battle; resume recorded Continue"
+        );
+        return;
+    }
     let start = position(c);
     let grid = RouteGrid::new_with_grass(
         r,

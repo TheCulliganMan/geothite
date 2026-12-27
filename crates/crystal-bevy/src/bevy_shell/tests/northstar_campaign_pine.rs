@@ -342,8 +342,10 @@ pub(super) fn pine() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         if cinematic(&r) && !event(&c, REPORT) {
             if c.snapshot().expect("keeper approach").overworld.map_name == CITY {
                 assert!(event(&c, "EVENT_MN_N2_ITASCA_REQUEST"));
+                care(&mut c, &r);
                 from_bemidji(&mut c, &r, 0);
                 assert!(event(&c, "EVENT_MN_N2_ITASCA_WITNESSED"));
+                continue_in_place(&mut c, &root, &r, "campaign-itasca-keeper-witness");
             }
             assert!(event(&c, READING));
             assert!(!event(&c, REPORT));
