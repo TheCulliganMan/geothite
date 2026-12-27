@@ -54,12 +54,14 @@
       <div id="stage" role="region" tabindex="0" aria-label="Map" aria-describedby="help">
         <div id="scene" hidden>
           <img id="art" alt="" draggable="false">
+          <canvas id="habitat-overlay" hidden aria-hidden="true"></canvas>
           <img id="actor-layer" alt="" draggable="false" hidden>
           <div id="atlas"></div>
           <div id="pins"></div>
           <div id="targets"></div>
           <div id="habit-marker" hidden aria-hidden="true"></div>
         </div>
+        <button id="habit-toggle" aria-pressed="false" aria-controls="habit-detail" hidden title="Highlight exact catchable areas and find Pokémon">Encounters</button>
         <span id="message" role="status">Loading map…</span>
         <noscript>Enable JavaScript or open the <a href="manifest.json">map files</a>.</noscript>
       </div>

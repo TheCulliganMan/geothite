@@ -401,7 +401,7 @@ function openView() {
   byId('weather').disabled=Boolean(map.permanentWinter);
   byId('weather').options[0].text=map.permanentWinter?'Always winter':'Snow';
   habitat=null;
-  habitats?.clear();
+  habitats?.clear({preserveOverlay:true});
   const overview = map === atlas;
   if (overview) labels = params.get('pins') !== 'off';
   else markers = params.get('pins') !== 'off';
@@ -643,7 +643,7 @@ function controls() {
   }, { passive: false });
   let start, dragged;
   stage.onpointerdown = event => {
-    if (event.button !== 0 || touches.size === 2 || event.target.closest('#message')) return;
+    if (event.button !== 0 || touches.size === 2 || event.target.closest('#message,#habit-toggle')) return;
     const pos = local(event);
     if (!touches.size) start = pos;
     dragged = touches.size > 0;
@@ -664,14 +664,14 @@ function controls() {
     touches.delete(event.pointerId);
   };
   stage.addEventListener('click', event => {
-    if (dragged && event.detail && !event.target.closest('#message')) {
+    if (dragged && event.detail && !event.target.closest('#message,#habit-toggle')) {
       event.preventDefault();
       event.stopPropagation();
     }
   }, true);
   stage.addEventListener('click', event=>{
     if (event.defaultPrevented || map===atlas || scene.hidden || !weatherAvailable ||
-        event.target.closest('.pin,.atlas-cell,#message') || !event.detail) return;
+        event.target.closest('.pin,.atlas-cell,#message,#habit-toggle') || !event.detail) return;
     const box=scene.getBoundingClientRect();
     const hx=Math.floor((event.clientX-box.left)/box.width*map.width);
     const hy=Math.floor((event.clientY-box.top)/box.height*map.height);

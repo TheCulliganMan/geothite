@@ -31,6 +31,38 @@ export function habitatSamples(index,map,weather="green") {
   return results;
 }
 
+// Derived only from exact native habitat cells. One view may contain several
+// rooms with different encounter tables; never combine them by visual terrain.
+export function habitatRegions(index,map,{weather='green',time='day',story='After the League',method='',species=''}={}) {
+  const regions=[];
+  for(const section of map.sections||[]) {
+    const room=index.rooms[section.map];
+    if(!room||room.width!==section.width||room.height!==section.height) continue;
+    const rows=weather==='snow'&&room.snowRows?room.snowRows:room.rows;
+    const groups=new Map();
+    for(let y=0;y<room.height;y++) {
+      if(typeof rows[y]!=='string'||rows[y].length!==room.width*2)continue;
+      for(let x=0;x<room.width;x++) {
+        const id=Number.parseInt(rows[y].slice(x*2,x*2+2),16);
+        if(!id)continue;
+        const group=room.groups[id];
+        if(!group)continue;
+        if(!groups.has(id)) {
+          const methods=group.methods.filter(m=>(!m.time||m.time===time)&&
+            (!m.weather||m.weather===weather)&&(m.story==='All journeys'||m.story===story)&&
+            (!method||m.method===method)&&m.entries.some(e=>e.weight>0&&(!species||e.species===species)));
+          groups.set(id,{label:group.label,room:section.map,methods,cells:[]});
+        }
+        const region=groups.get(id);
+        if(region.methods.length)region.cells.push({x:x+section.x,y:y+section.y});
+      }
+    }
+    regions.push(...[...groups.values()].filter(region=>region.cells.length));
+  }
+  return regions;
+}
+const methodColor=m=>m==='Grass'?'#79ef73':m==='Surf'?'#63bfff':m.endsWith('Rod')?'#ffd06d':m==='Cave floor'?'#b8a0ff':m==='Headbutt'?'#fda477':'#f390d6';
+const regionColor=r=>methodColor(r.methods[0].method);
 const element=(tag,text,cls)=>{const node=document.createElement(tag); if(text)node.textContent=text;if(cls)node.className=cls;return node;};
 const percent=(n,d)=>new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1}).format(n/d);
 const title=value=>value[0].toUpperCase()+value.slice(1);
@@ -39,7 +71,22 @@ export function createHabitats(capture, focusTile, closeTile) {
   const panel=document.getElementById('habit-detail');
   const button=document.getElementById('habit-browse');
   const marker=document.getElementById('habit-marker');
-  let current=0, request;
+  const toggle=document.getElementById('habit-toggle');
+  const overlay=document.getElementById('habitat-overlay');
+  let current=0, request, overlayOn=false, activeMap=null, selection={time:'day',weather:'green',story:'After the League',species:'',method:''};
+  function hideOverlay() {
+    overlayOn=false;overlay.hidden=true;toggle.setAttribute('aria-pressed','false');
+  }
+  function drawOverlay(map,regions) {
+    overlay.width=map.width;overlay.height=map.height;
+    const ctx=overlay.getContext('2d');ctx.clearRect(0,0,map.width,map.height);
+    ctx.globalAlpha=selection.species?0.8:0.46;
+    for(const region of regions) {
+      ctx.fillStyle=regionColor(region);
+      for(const cell of region.cells)ctx.fillRect(cell.x,cell.y,1,1);
+    }
+    overlay.hidden=!overlayOn;
+  }
   function read() {
     request ??= fetch(guideAsset('encounters.json')).then(async response=>{
       if (!response.ok) throw Error('Habitat index unavailable');
@@ -74,6 +121,9 @@ export function createHabitats(capture, focusTile, closeTile) {
   function render(at, selection, coords) {
     const {group,room,localX,localY}=at;
     header(group.label);
+    const back=element('button','← All catchable areas','habitat-back');
+    back.onclick=()=>browse(activeMap,selection.weather,selection.time);
+    panel.append(back);
     panel.append(element('p',coords+' · Wild encounters','habitat-caption'));
     if (!group.methods.length) {
       panel.append(element('p','No ordinary wild encounter is configured at this tile. Try grass, cave floor, open water or a marked field encounter.'));return;
@@ -138,6 +188,7 @@ export function createHabitats(capture, focusTile, closeTile) {
   }
   async function show(map,x,y,weather,time) {
     const token=++current;
+    activeMap=map;selection.weather=weather;
     marker.hidden=false;
     marker.style.left=x/map.width*100+'%';marker.style.top=y/map.height*100+'%';
     marker.style.width=100/map.width+'%';marker.style.height=100/map.height+'%';
@@ -149,39 +200,79 @@ export function createHabitats(capture, focusTile, closeTile) {
       if (token!==current) return;
       const at=habitatAt(index,map,x,y,weather);
       if (!at) {panel.append(element('p','No mapped room at this coordinate.'));return;}
-      render(at,{time,weather,story:'After the League'},'X '+x+' · Y '+y);
+      render(at,selection,'X '+x+' · Y '+y);
       panel.focus({preventScroll:true});
     } catch(error) {
       if(token===current) {header('Wild encounters unavailable');panel.append(element('p',error.message));}
     }
   }
   async function browse(map,weather,time) {
+    if(!map)return;
     const token=++current;
+    activeMap=map;selection.weather=weather;selection.time=time;
+    overlayOn=true;toggle.setAttribute('aria-pressed','true');
     marker.hidden=true;
-    header('Habitats in '+map.name);
-    panel.append(element('p','Tap a map tile to inspect exactly what can appear there, or choose a habitat below.'));
+    header('Catchable Pokémon');
+    panel.append(element('p','Highlighted tiles are exact native encounter areas. Select a Pokémon or method, then tap a tile for levels and odds.','habitat-caption'));
     panel.parentElement.scrollTop=0;
     try {
       const index=await read();
-      if (token!==current) return;
-      const samples=habitatSamples(index,map,weather);
-      if(!samples.length) panel.append(element('p','No ordinary wild encounter locations in this map.'));
-      for (const sample of samples) {
-        const choice=element('button',sample.label+' · '+sample.x+', '+sample.y,'habitat-choice');
-        choice.onclick=()=>focusTile(sample.x,sample.y);panel.append(choice);
+      if(token!==current)return;
+      const unfiltered=habitatRegions(index,map,{...selection,method:'',species:''});
+      const allMethods=[...new Set(unfiltered.flatMap(r=>r.methods.map(m=>m.method)))].sort();
+      const names=new Map(unfiltered.flatMap(r=>r.methods.flatMap(m=>m.entries.map(e=>[e.species,e.name]))));
+      if(selection.species&&!names.has(selection.species))selection.species='';
+      if(selection.method&&!allMethods.includes(selection.method))selection.method='';
+      const refresh=(key,value)=>{selection[key]=value;browse(map,weather,selection.time);};
+      const filters=element('div',null,'habitat-filters');
+      filters.append(select('Pokémon',[['','All Pokémon'],...[...names].sort((a,b)=>a[1].localeCompare(b[1]))],selection.species,v=>refresh('species',v)));
+      filters.append(select('Method',[['','All methods'],...allMethods.map(m=>[m,m])],selection.method,v=>refresh('method',v)));
+      filters.append(select('Time',[['morning','Morning'],['day','Day'],['night','Night']],selection.time,v=>refresh('time',v)));
+      const stories=[...new Set((map.sections||[]).flatMap(s=>index.rooms[s.map]?.groups.flatMap(g=>g.methods.map(m=>m.story))||[]))].filter(s=>s!=='All journeys');
+      if(stories.length)filters.append(select('Story',[['After the League','After the League'],...stories.filter(s=>s!=='After the League').map(s=>[s,s])],selection.story,v=>refresh('story',v)));
+      panel.append(filters);
+      const regions=habitatRegions(index,map,selection);
+      drawOverlay(map,regions);
+      const legend=element('div',null,'habitat-legend');
+      for(const method of [...new Set(regions.flatMap(r=>r.methods.map(m=>m.method)))]) {
+        const item=element('span'),chip=element('i',null,'habitat-chip');chip.style.background=methodColor(method);
+        item.append(chip,document.createTextNode(method));legend.append(item);
       }
-      panel.focus({preventScroll:true});
+      panel.append(legend);
+      const count=regions.reduce((n,r)=>n+r.cells.length,0);
+      panel.append(element('p',count+' catchable tiles · '+regions.length+' habitat groups','habitat-caption'));
+      if(!regions.length)panel.append(element('p','No matching catchable tiles for these conditions.'));
+      for(const region of regions) {
+        const coord=region.cells[Math.floor(region.cells.length/2)];
+        const choice=element('button',null,'habitat-choice');
+        const head=element('span',null,'habitat-choice-head');
+        const chip=element('i',null,'habitat-chip');chip.style.background=regionColor(region);
+        head.append(chip,element('strong',region.label),element('span',region.cells.length+' tiles','habitat-choice-count'));
+        const speciesNames=[...new Set(region.methods.flatMap(m=>m.entries.filter(e=>!selection.species||e.species===selection.species).map(e=>e.name)))];
+        choice.append(head,element('small',speciesNames.join(' · ')),element('small',region.room+' · X '+coord.x+', Y '+coord.y));
+        choice.onclick=()=>focusTile(coord.x,coord.y);
+        panel.append(choice);
+      }
     } catch(error) {
-      if(token===current) {header('Wild encounters unavailable');panel.append(element('p',error.message));}
+      if(token===current){hideOverlay();header('Wild encounters unavailable');panel.append(element('p',error.message));}
     }
   }
   return {
-    clear() {current++;panel.hidden=true;panel.replaceChildren();marker.hidden=true;},
+    clear({preserveOverlay=false}={}) {
+      current++;panel.hidden=true;panel.replaceChildren();marker.hidden=true;overlay.hidden=true;
+      if(!preserveOverlay)hideOverlay();
+    },
     open:show,
     browse,
     setMap(map,weather,time,available) {
-      button.hidden=!available;
-      button.onclick=()=>browse(map,weather,time);
+      button.hidden=!available;toggle.hidden=!available;
+      if(!available){hideOverlay();activeMap=null;return;}
+      const same=activeMap?.id===map.id;
+      if(!same){selection.species='';selection.method='';selection.story='After the League';}
+      activeMap=map;selection.weather=weather;selection.time=time;
+      button.onclick=()=>browse(map,weather,selection.time);
+      toggle.onclick=event=>{event.stopPropagation();if(overlayOn)closeTile();else browse(map,weather,selection.time);};
+      if(overlayOn)browse(map,weather,time);
     },
   };
 }
