@@ -1,5 +1,5 @@
 //! Snow backing for the imported forest drawing on Minnesota's winter sheets.
-use super::{CellShape, GridGeometry, TreePlacement, VisualTile};
+use super::{CellShape, GridGeometry, TreePlacement, VisualTile, VisualTileSource};
 
 pub(super) fn sample(
     map: &str,
@@ -12,8 +12,15 @@ pub(super) fn sample(
     if source.tileset_id.as_ref() != "forest" || source.metatile_id != 0x05 {
         return None;
     }
-    // Each sheet imports the same crown onto a different snow floor.
-    // Borrow a real, flat sample only from the matching ground drawing.
+    cells.iter().zip(shapes).position(|(tile, shape)| {
+        donor_matches(map, &tile.source)
+            && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0.0 })
+    })
+}
+
+// The imported forest drawing keeps exactly the same backing proof when
+// the local canopy and ground thaw. This is a source identity, not a season.
+pub(super) fn donor_matches(map: &str, source: &VisualTileSource) -> bool {
     let (sheet, block, glyph) = match map {
         "MnInternationalFalls" => ("mn_international_falls", 0x80, None),
         "MnEly" => ("kanto", 0x0a, Some(0x2c)),
@@ -26,14 +33,11 @@ pub(super) fn sample(
         {
             ("johto", 1, Some(5))
         }
-        _ => return None,
+        _ => return false,
     };
-    cells.iter().zip(shapes).position(|(tile, shape)| {
-        tile.source.tileset_id.as_ref() == sheet
-            && tile.source.metatile_id == block
-            && glyph.is_none_or(|expected| tile.source.tile_index == expected)
-            && matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0.0 })
-    })
+    source.tileset_id.as_ref() == sheet
+        && source.metatile_id == block
+        && glyph.is_none_or(|expected| source.tile_index == expected)
 }
 
 #[cfg(test)]
