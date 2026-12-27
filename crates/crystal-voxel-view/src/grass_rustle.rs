@@ -9,8 +9,37 @@ pub(super) struct GrassUniform {
     /// X: zero selects native height; retained battles remove LCD display zoom.
     /// Y: blossom animation clock, shared by forward and shadow vertex passes.
     pub height_scale: Vec4,
-    /// Shared map-space anchor, inverse tile scale and optional wind movement.
+    /// Shared map-space anchor, inverse tile scale and quantized local wind magnitude.
     pub wind: Vec4,
+}
+
+/// Same anchored field as the lighting plane, but the last component
+/// carries local wind response, not a second clock or a gameplay state.
+pub(super) fn outdoor_wind(
+    mut plane: Vec4,
+    weather: Option<&crystal_render_api::VisualOutdoorWeather>,
+    snow: bool,
+) -> Vec4 {
+    use crystal_render_api::VisualSkyFront::*;
+    if plane.w <= 0.0 {
+        return plane;
+    }
+    let front = weather.and_then(|w| w.front).unwrap_or(Clear);
+    let natural = match front {
+        Clear | Mist | Aurora => 0.78,
+        Rain => 1.06,
+        Wind => 1.38,
+        Storm => 1.47,
+        Snow => 0.86,
+        Flurries => 1.13,
+    };
+    let precipitation = weather.and_then(|w| w.intensity).unwrap_or(Vec2::ZERO);
+    // Quantize the tiny climate changes, so weather cannot invalidate every
+    // cloned terrain material on each frame of an animated shower.
+    let breeze =
+        (natural + 0.14 * precipitation.max_element().clamp(0., 1.)) * if snow { 0.88 } else { 1. };
+    plane.w = (breeze.clamp(0.5, 1.55) * 16.).round() / 16.;
+    plane
 }
 
 #[derive(Resource, Default)]
@@ -170,6 +199,22 @@ fn sync(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn weather_wind_changes_strength_not_registration_and_honors_reduced_motion() {
+        let plane = Vec4::new(24., 13., 0.125, 1.);
+        let storm = crystal_render_api::VisualOutdoorWeather {
+            front: Some(crystal_render_api::VisualSkyFront::Storm),
+            intensity: Some(Vec2::X),
+        };
+        let calm = outdoor_wind(plane, None, false);
+        let gust = outdoor_wind(plane, Some(&storm), false);
+        assert_eq!(calm.truncate(), plane.truncate());
+        assert_eq!(gust.truncate(), plane.truncate());
+        assert!(gust.w > calm.w && gust.w <= 1.5625);
+        assert!(outdoor_wind(plane, Some(&storm), true).w < gust.w);
+        let reduced = Vec4::new(24., 13., 0.125, 0.);
+        assert_eq!(outdoor_wind(reduced, Some(&storm), false), reduced);
+    }
     fn frame() -> VisualWorldFrame {
         let player = VisualActor {
             id: VisualActorId::Player,

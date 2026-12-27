@@ -3845,6 +3845,7 @@ fn sync_interior_cutaway(
     reduced: Option<Res<ReducedMotion>>,
     mut sun_plane: Local<north_light::SunPlane>,
     lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
+    weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     status: Res<VoxelViewStatus>,
     cache: Res<TerrainRevisionCache>,
     images: Res<Assets<Image>>,
@@ -3893,6 +3894,7 @@ fn sync_interior_cutaway(
     } else {
         Vec4::ZERO
     };
+    let wind = grass_rustle::outdoor_wind(plane, weather.as_deref(), frame.snow_ground == Some(true));
     // Update terrain and actors together, so entering the daylight spill also
     // lights the trainer. Exits are cleared on every non-cave frame.
     let light_changed: Vec<_> = materials
@@ -3900,6 +3902,7 @@ fn sync_interior_cutaway(
         .filter_map(|(id, material)| {
             (material.extension.cave_exits != exits
                 || material.extension.sun_plane != plane
+                || material.extension.grass_rustle.wind != wind
                 || material.extension.cave_sky != sky
                 || material.extension.cave_reveal.y != if dark { 1.0 } else { 0.0 })
             .then_some(id)
@@ -3909,7 +3912,7 @@ fn sync_interior_cutaway(
         if let Some(mut material) = materials.get_mut(id) {
             material.extension.cave_exits = exits;
             material.extension.sun_plane = plane;
-            material.extension.grass_rustle.wind = plane;
+            material.extension.grass_rustle.wind = wind;
             material.extension.cave_sky = sky;
             material.extension.cave_reveal.y = if dark { 1.0 } else { 0.0 };
         }

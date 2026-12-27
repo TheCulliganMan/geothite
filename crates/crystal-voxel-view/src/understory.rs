@@ -264,6 +264,16 @@ fn native_models() -> &'static [Model; SPECIES * 2] {
         })
     })
 }
+/// Reserved source-native plant flex. The root never moves. Different
+/// species have different stiffness; dormant winter stalks retain their
+/// own silhouettes instead of behaving like rubber summer grass.
+const NATIVE_SWAY_TAG: f32 = 86600.;
+fn authored_flex(height: f32, species: usize, winter: bool) -> f32 {
+    let stem = [0.12, 0.065, 0.21, 0.16][species];
+    let h = height.max(0.);
+    h * (h / 0.36).clamp(0., 1.) * stem * if winter { 0.66 } else { 1. }
+}
+
 pub(crate) fn prototype(variant: usize) -> SurfaceMeshData {
     let native = variant >= PALETTE_VARIANTS;
     let winter = variant >= PALETTE_VARIANTS * 2;
@@ -281,6 +291,14 @@ pub(crate) fn prototype(variant: usize) -> SurfaceMeshData {
         uvs: vec![[0.; 2]; model.positions.len()],
         ..Default::default()
     };
+    if native {
+        for (p, uv) in mesh.positions.iter().zip(&mut mesh.uvs) {
+            *uv = [
+                NATIVE_SWAY_TAG,
+                authored_flex(p[1], variant % SPECIES, winter),
+            ];
+        }
+    }
     for c in &mut mesh.colors {
         if native {
             // The native Blender materials are already botanical paint;
@@ -327,7 +345,10 @@ pub(crate) fn append_native_sedge(
         mesh.normals
             .push((turn * (Vec3::from_array(model.normals[i]) / scale).normalize()).to_array());
         mesh.colors.push(model.colors[i]);
-        mesh.uvs.push([0., 0.]);
+        mesh.uvs.push([
+            NATIVE_SWAY_TAG,
+            authored_flex(model.positions[i][1], 2, winter) * scale.y,
+        ]);
     }
     mesh.indices
         .extend(model.indices.iter().map(|&i| first + i));
@@ -361,7 +382,13 @@ pub(crate) fn append(
                 .map(|&n| (normals * Vec3::from_array(n)).normalize().to_array()),
         );
         mesh.colors.extend_from_slice(&source.colors);
-        mesh.uvs.extend_from_slice(&source.uvs);
+        mesh.uvs.extend(source.uvs.iter().map(|&uv| {
+            if uv[0] == NATIVE_SWAY_TAG {
+                [uv[0], uv[1] * plant.transform.scale.y]
+            } else {
+                uv
+            }
+        }));
         mesh.indices
             .extend(source.indices.iter().map(|&i| first + i));
     }
@@ -369,6 +396,30 @@ pub(crate) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn native_plant_motion_is_rooted_and_winter_is_stiffer() {
+        for species in 0..SPECIES {
+            let clear = prototype(PALETTE_VARIANTS + species);
+            let winter = prototype(PALETTE_VARIANTS * 2 + species);
+            for mesh in [&clear, &winter] {
+                assert!(
+                    mesh.uvs
+                        .iter()
+                        .all(|uv| uv[0] == NATIVE_SWAY_TAG && uv[1] >= 0.)
+                );
+                assert!(
+                    mesh.positions
+                        .iter()
+                        .zip(&mesh.uvs)
+                        .all(|(p, uv)| p[1] > 0. || uv[1] == 0.)
+                );
+                assert!(mesh.uvs.iter().any(|uv| uv[1] > 0.));
+            }
+            assert!(authored_flex(0.7, species, true) < authored_flex(0.7, species, false));
+            assert!(prototype(species).uvs.iter().all(|uv| *uv == [0., 0.]));
+        }
+    }
+
     #[test]
     fn northstar_botanicals_change_season_without_changing_source_placement() {
         let clear = GroveFamily::Minnesota {
