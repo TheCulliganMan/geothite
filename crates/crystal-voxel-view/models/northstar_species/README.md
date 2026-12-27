@@ -116,3 +116,31 @@ Rebuild:
 
 Review source mesh:
     blender -b --threads 2 --python tools/render-northstar-chorus.py -- target/chorus-family
+
+### Bristub / Latchquill — original bark brace porcupines
+
+MN_298 (#95, 13 inches) and MN_299 (#96, 36 inches). Exact original
+normal RGB555 (32767,9784,6410,0), (32767,25332,6443,0). Based on the
+installed approved native front and rear 2bpp silhouettes: the juvenile
+carries blunt ivory guard quills, and mature Latchquill develops taller
+inward-curved blue-green locking bars around its broad climbing tail.
+The authored strap geometry includes real longitudinal ridges and the
+adult bars' darker center channels. Native four-foot gait, brace-tail
+brush, dynamic pupil, eyes, jaw and whiskers retain their established
+owners and motion; species dimensions, type, and shiny palettes are untouched.
+
+Native source front/back 2bpp SHA256:
+- Bristub: 1a75b149ba53e845b1153c807ecc421546de5982e45378979e5a7edf08233954 / 6080ce72714cf52d25997fa627b58894b867328cd39a0965e334ad1fe0c5b99b
+- Latchquill: 31fe735e285851c2b5949a7ab0c16abbc54b139229e5a182ec574e19b6db332a / c6bf8daa2c1244ecc3ec3c3bc839a61ade49307713ef9de36845fec1d06dfb1f
+
+Source receipt: 45 closed components, 15938 vertices and 31696 triangles
+per species. Independent source checks verify all 90 pieces' manifold
+topology, outward volume, unit normals, finite attributes, pigment limits
+and connected neutral anatomical bounds. CPU studio preview shows the
+actual authored parts; native dynamic face is assembled separately.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-quill-brace.py -- target/quill-brace-family
+
+Review source mesh:
+    blender -b --threads 2 --python tools/render-northstar-quill-brace.py -- target/quill-brace-family
