@@ -208,7 +208,7 @@ fn optional_falls_native_skier_and_weather_service() -> Result<()> {
         state.badges.johto[i] = i < 7;
         state.flags.set_engine_flag(name, i < 7)?;
     }
-    assert!(state.bag.add_item(&r.data().items["HYPER_POTION"], 10)?);
+    assert!(state.bag.add_item(&r.data().items["HYPER_POTION"], 10).map_err(anyhow::Error::msg)?);
     state.repel_steps_remaining = 250;
     state.active_repel_item = Some("MAX_REPEL".into());
     mark_runtime_snapshot_dirty(&mut c.shell);
