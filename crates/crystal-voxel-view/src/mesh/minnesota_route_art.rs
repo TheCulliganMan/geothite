@@ -93,8 +93,9 @@ fn boxy(mesh: &mut SurfaceMeshData, b: [f32; 6], c: [f32; 4]) {
     super::modeled_interiors::architecture_box(mesh, b, [c[0], c[1], c[2]]);
 }
 fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32; 4], n: usize) {
+    let rows = if n >= 12 { 10 } else { 6 };
     let p = |row: usize, col: usize| {
-        let v = std::f32::consts::PI * (row as f32 / 6.);
+        let v = std::f32::consts::PI * (row as f32 / rows as f32);
         let a = TAU * (col as f32 / n as f32);
         center
             + Vec3::new(
@@ -103,7 +104,7 @@ fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32
                 a.sin() * v.sin() * radius.z,
             )
     };
-    for row in 0..6 {
+    for row in 0..rows {
         for col in 0..n {
             let mut points = [
                 p(row, col),
@@ -119,7 +120,7 @@ fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32
                     p(row + 1, col),
                 ];
             }
-            if row == 5 {
+            if row == rows - 1 {
                 points = [
                     p(row, col),
                     p(row, col + 1),
@@ -135,7 +136,7 @@ fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32
             {
                 points.reverse();
             }
-            let shade = 0.82 + 0.24 * (row as f32 / 6.).cos();
+            let shade = 0.94 + 0.08 * (row as f32 / rows as f32).cos();
             paint(mesh, points, tint(color, shade));
         }
     }
@@ -383,10 +384,10 @@ fn sculpture(mesh: &mut SurfaceMeshData, at: Vec3, u: f32, snow: bool) {
         paint(
             mesh,
             [
-                sample(1., i, -0.14),
                 sample(1., i + 1, -0.14),
-                sample(1., i + 1, 0.05),
+                sample(1., i, -0.14),
                 sample(1., i, 0.05),
+                sample(1., i + 1, 0.05),
             ],
             silver,
         );
