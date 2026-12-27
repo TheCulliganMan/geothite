@@ -1726,6 +1726,57 @@ fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         }
     }
     speaker(room, "MnN2SouthMinaTip", "MnN2SouthDepotRunner")?;
+    // Route 4's two real seam lanes land at (0,48/49). The original
+    // runner at (4,47) is visible there, but a clinic exit (13,42), Fair
+    // Gate Five return (28/29,2), or Union Depot exit (8,8) is far outside
+    // the native camera. Stage the same runner in a verified nearby lane
+    // on those real authored arrivals, never on the player or a warp.
+    let mut cases = vec![c("readvar", &["VAR_XCOORD"])];
+    for (tag, xs, y, start, path, approach, leave) in [
+        ("Clinic", &[13u16][..], 42u16, (11u16, 44u16),
+            &[(11u16,44u16),(11,43),(11,42)][..], &["UP","UP"][..], &["DOWN","DOWN"][..]),
+        ("Fair", &[28u16,29][..], 2u16, (28u16,5u16),
+            &[(28u16,5u16),(28,4),(28,3)][..], &["UP","UP"][..], &["DOWN","DOWN"][..]),
+        ("Depot", &[8u16][..], 8u16, (6u16,8u16),
+            &[(6u16,8u16),(7,8)][..], &["RIGHT"][..], &["LEFT"][..]),
+    ] {
+        if !path.iter().all(|&(x,y)| staging_floor(data, room, x,y, &[])) {
+            continue;
+        }
+        let test = format!("MnN2SouthRunner{tag}CheckY");
+        let scene = format!("MnN2SouthRunner{tag}Scene");
+        for x in xs { cases.push(c("ifequal", &[&x.to_string(), &test])); }
+        put(room, &test, vec![
+            c("readvar", &["VAR_YCOORD"]),
+            c("ifequal", &[&y.to_string(), &scene]),
+            c("sjump", &["MnN2SouthMinaTip"]),
+        ]);
+        let walk = format!("MnN2SouthRunner{tag}Approach");
+        let back = format!("MnN2SouthRunner{tag}Leave");
+        movement(room, &walk, approach);
+        movement(room, &back, leave);
+        let mut acted = vec![
+            c("moveobject", &[RUNNER, &start.0.to_string(), &start.1.to_string()]),
+            c("applymovement", &[RUNNER, &walk]),
+            c("faceobject", &[RUNNER, "PLAYER"]),
+            c("setlasttalked", &[RUNNER]),
+        ];
+        acted.extend(page("MnN2SouthMinaTipText"));
+        // Same receipt at the same acknowledgement, no new gate or flag.
+        acted.extend([
+            c("setlasttalked", &["-1"]),
+            c("setevent", &[MINA]),
+            c("applymovement", &[RUNNER, &back]),
+            c("disappear", &[RUNNER]),
+            end(),
+        ]);
+        put(room, &scene, acted);
+    }
+    cases.push(c("sjump", &["MnN2SouthMinaTip"]));
+    put(room,"MnN2SouthRunnerByArrival",cases);
+    let last = rows(room,"MnN2SouthStPaulEntry")?.last_mut().context("runner entry dispatch")?;
+    ensure!(*last == c("sjump", &["MnN2SouthMinaTip"]));
+    *last = c("sjump", &["MnN2SouthRunnerByArrival"]);
     open_scene(data, room, "MnN2SouthStPaulEntry");
     Ok(())
 }

@@ -448,3 +448,46 @@ fn cinematic_ivy_ward_actual_loobit_and_report_before_tamarack() -> anyhow::Resu
     assert!(event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
     Ok(())
 }
+
+#[test]
+#[ignore = "targeted native Saint Paul messenger entrances and legacy checkpoints"]
+fn cinematic_st_paul_runner_visible_at_actual_road_and_return_ports() -> anyhow::Result<()> {
+    const RUNNER: &str = "MnN2SouthDepotRunner";
+    const TIP: &str = "EVENT_MN_N2_MINA_MET";
+    let before = ["EVENT_MN_ICE_CAPTIVE_RESCUED", "EVENT_MN_DISPATCH_NOTE", "EVENT_MN_N2_JO_MET"];
+    // Route 4 has two actual seam lanes. The Center and Gate Five are
+    // independent real return warps far from the original runner on R04.
+    for (map, source, key, landing, expected, name) in [
+        ("MnR04C00R00", (55,18), Right, (0,48), (2,47), "road-upper"),
+        ("MnR04C00R00", (55,19), Right, (0,49), (2,47), "road-lower"),
+        ("MnStPaulPokecenter1F", (3,6), Down, (13,42), (11,42), "clinic-return"),
+        ("MnStateFairgrounds", (92,69), Down, (28,2), (28,3), "fair-return"),
+    ] {
+        let (root,r,mut c) = fixture(map,source,&before,Some((2,"ENGINE_PLAINBADGE")));
+        travel(&mut c,key,"MnStPaul",landing);
+        page(&mut c,"MnN2SouthMinaTipText");
+        let snap = c.snapshot()?;
+        let actor = snap.visible_object_runtime_tiles.get(RUNNER).expect("actual local messenger");
+        assert_eq!((actor.x,actor.y),expected,"runner visible near {name}");
+        assert!(!event(&c,TIP));
+        assert!(!event(&c,"EVENT_MN_COURIER_DEFEATED"));
+        capture(&mut c,&format!("st-paul-runner-{name}"));
+        finish(&mut c);
+        assert!(event(&c,TIP));
+        assert!(!event(&c,"EVENT_MN_COURIER_DEFEATED"));
+        assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(RUNNER));
+        continue_in_place(&mut c,&root,&r,&format!("mina-runner-{name}"));
+        arrival(&mut c);
+        assert!(!c.snapshot()?.ui.text_window_open);
+        assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(RUNNER));
+    }
+    let mut legacy = before.to_vec();
+    legacy.push("EVENT_MN_COURIER_DEFEATED");
+    let (_,_,mut c) = fixture("MnR04C00R00",(55,18),&legacy,Some((2,"ENGINE_PLAINBADGE")));
+    travel(&mut c,Right,"MnStPaul",(0,48));
+    c.wait_frames(120)?;
+    assert!(!c.snapshot()?.ui.text_window_open);
+    assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(RUNNER));
+    assert!(!event(&c,TIP));
+    Ok(())
+}
