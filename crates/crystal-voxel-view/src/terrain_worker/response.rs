@@ -195,7 +195,7 @@ pub(super) struct Response {
     textures: Vec<TextureWire>,
     scenery: Vec<(Batch, u32)>,
     #[serde(default)]
-    hatchery_swimmers: Vec<(MeshWire, [u32; 9])>,
+    hatchery_swimmers: Vec<(MeshWire, [u32; 10])>,
     scenery_fades: Vec<(u32, u8)>,
     background: Option<(MeshWire, u32)>,
     enclosure: Option<MeshWire>,

@@ -120,7 +120,9 @@ fn fish(m: &mut Model, f: Fish, c: [f32; 3], len: f32, heading: f32) {
         .hatchery_swimmers
         .push(crate::hatchery_swimmers::Specimen {
             mesh,
+            support: None,
             swim: crate::hatchery_swimmers::Swim {
+                mode: crate::hatchery_swimmers::Mode::Fish,
                 center: [cx, cy, cz],
                 heading,
                 lane,

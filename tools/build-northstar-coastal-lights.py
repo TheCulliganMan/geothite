@@ -111,30 +111,47 @@ for j in range(12):
 lathe('Lens drum',[(.31,low+.39),(.43,low+.53),(.46,low+.68),(.43,low+.81),(.31,low+.95)],'lens',32,True)
 for z,rr in [(low+.45,.37),(low+.55,.435),(low+.67,.465),(low+.79,.44),(low+.91,.35)]:
  bpy.ops.mesh.primitive_torus_add(major_segments=40,minor_segments=8,location=(0,0,z),major_radius=rr,minor_radius=.025);put(bpy.context.object,'Fresnel prismatic ring','reflect')
+# Directional polished backing and clear prismatic aperture give the
+# rotating optical assembly a visible facing instead of a symmetric
+# drum that appears stationary when spun. Remains entirely inside lantern.
+box('Lens rotating reflector backing',(0,.37,low+.66),(.62,.10,.49),'black',.035)
+box('Lens polished reflector inner',(0,.307,low+.66),(.52,.035,.40),'reflect',.024)
+box('Lens brass focal aperture',(0,-.43,low+.65),(.29,.045,.32),'lens',.025)
+for x in (-.11,0,.11):box('Lens aperture prismatic ribs',(x,-.462,low+.65),(.035,.027,.28),'reflect',.005)
 lathe('Lantern roof gutter',[(.95,high),(.95,high+.12)],trim,32)
 lathe('Stepped metal dome',[(.95,high+.12),(.87,high+.28),(.64,high+.56),(.38,high+.78),(.09,high+.91)],trim,32,True)
 cylinder('Roof finial',(0,0,high+.85),(0,0,high+1.17),.075,'gold',16)
 objs=list(bpy.context.scene.objects);bpy.context.view_layer.update()
 # Export native model format from evaluated Blender geometry using same
 # right-handed coordinate convention as the repository's furniture kit.
-groups={}
-for obj in objs:
- if obj.type!='MESH':continue
- me=obj.data;me.calc_loop_triangles();nm=obj.matrix_world.to_3x3().inverted().transposed()
- for tri in me.loop_triangles:
-  if tri.area<1e-9:continue
-  mat=me.materials[tri.material_index];d=groups.setdefault(mat.name,{'positions':[],'normals':[],'indices':[],'base_color':[round(v,6) for v in mat.diffuse_color],'material':mat.name,'lookup':{}})
-  for vi,li in zip(tri.vertices,tri.loops):
-   v=obj.matrix_world@me.vertices[vi].co;n=(nm@me.corner_normals[li].vector).normalized();p=(round(v.x,6),round(v.z,6),round(-v.y,6));q=(round(n.x,6),round(n.z,6),round(-n.y,6));key=p+q
-   if key not in d['lookup']:d['lookup'][key]=len(d['positions'])//3;d['positions'].extend(p);d['normals'].extend(q)
-   d['indices'].append(d['lookup'][key])
-primitives=[]
-for _,d in sorted(groups.items()):del d['lookup'];primitives.append(d)
-points=[tuple(g['positions'][i:i+3]) for g in primitives for i in range(0,len(g['positions']),3)]
-bounds={'min':[min(v[i] for v in points) for i in range(3)],'max':[max(v[i] for v in points) for i in range(3)]}
-data={'name':light,'coordinate_system':'right-handed; +Y up; front +Z','origin':'floor-center','bounds':bounds,'triangle_count':sum(len(g['indices'])//3 for g in primitives),'primitives':primitives}
-(runtime/f'{light}.mesh.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
-print('NATIVE TOWER',data['triangle_count'],bounds,flush=True)
+def export_model(asset,objs,pivot=(0,0,0)):
+ groups={}
+ for obj in objs:
+  if obj.type!='MESH':continue
+  me=obj.data;me.calc_loop_triangles();nm=obj.matrix_world.to_3x3().inverted().transposed()
+  for tri in me.loop_triangles:
+   if tri.area<1e-9:continue
+   mat=me.materials[tri.material_index];d=groups.setdefault(mat.name,{'positions':[],'normals':[],'indices':[],'base_color':[round(v,6) for v in mat.diffuse_color],'material':mat.name,'lookup':{}})
+   for vi,li in zip(tri.vertices,tri.loops):
+    v=obj.matrix_world@me.vertices[vi].co-Vector(pivot);n=(nm@me.corner_normals[li].vector).normalized();p=(round(v.x,6),round(v.z,6),round(-v.y,6));q=(round(n.x,6),round(n.z,6),round(-n.y,6));key=p+q
+    if key not in d['lookup']:d['lookup'][key]=len(d['positions'])//3;d['positions'].extend(p);d['normals'].extend(q)
+    d['indices'].append(d['lookup'][key])
+ primitives=[]
+ for _,d in sorted(groups.items()):del d['lookup'];primitives.append(d)
+ points=[tuple(g['positions'][i:i+3]) for g in primitives for i in range(0,len(g['positions']),3)]
+ bounds={'min':[min(v[i] for v in points) for i in range(3)],'max':[max(v[i] for v in points) for i in range(3)]}
+ data={'name':asset,'coordinate_system':'right-handed; +Y up; front +Z','origin':'floor-center','bounds':bounds,'triangle_count':sum(len(g['indices'])//3 for g in primitives),'primitives':primitives}
+ (runtime/f'{asset}.mesh.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
+ print('NATIVE TOWER',data['triangle_count'],bounds,flush=True)
+
+optics=[o for o in objs if o.name.startswith(('Lens drum','Fresnel prismatic ring','Lens rotating reflector','Lens polished reflector','Lens brass focal aperture','Lens aperture prismatic ribs'))]
+stationary=[o for o in objs if o not in optics]
+export_model(light,stationary)
+if kind!='marais':
+ export_model('coastal_lighthouse_optics',optics,(0,0,low+.66))
+ bpy.ops.object.select_all(action='DESELECT')
+ for o in optics:o.select_set(True)
+ bpy.ops.export_scene.gltf(filepath=str(out/'coastal_lighthouse_optics.glb'),export_format='GLB',use_selection=True,export_apply=True)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=str(out/f'{light}.glb'),export_format='GLB',use_selection=True,export_apply=True)
 # Studio render uses same evaluated objects, with a neutral pedestal for scale.

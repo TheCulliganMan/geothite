@@ -3147,6 +3147,11 @@ impl Model {
         ((height - self.min[1]) / (self.max[1] - self.min[1])).clamp(0., 1.)
     }
 
+    /// Original evaluated asset bounds for exact independently exported
+    /// moving subassemblies fitted to their stationary authored structure.
+    pub(crate) fn source_bounds(&self)->([f32;3],[f32;3]) {
+        (self.min,self.max)
+    }
     pub(crate) fn append_fitted(
         &self,
         target: &mut SurfaceMeshData,

@@ -210,24 +210,39 @@ flush_bricks()
 objs=list(bpy.context.scene.objects);bpy.context.view_layer.update()
 # Export native model format from evaluated Blender geometry using same
 # right-handed coordinate convention as the repository's furniture kit.
-groups={}
-for obj in objs:
- if obj.type!='MESH':continue
- me=obj.data;me.calc_loop_triangles();nm=obj.matrix_world.to_3x3().inverted().transposed()
- for tri in me.loop_triangles:
-  if tri.area<1e-9:continue
-  mat=me.materials[tri.material_index];d=groups.setdefault(mat.name,{'positions':[],'normals':[],'indices':[],'base_color':[round(v,6) for v in mat.diffuse_color],'material':mat.name,'lookup':{}})
-  for vi,li in zip(tri.vertices,tri.loops):
-   v=obj.matrix_world@me.vertices[vi].co;n=(nm@me.corner_normals[li].vector).normalized();p=(round(v.x,6),round(v.z,6),round(-v.y,6));q=(round(n.x,6),round(n.z,6),round(-n.y,6));key=p+q
-   if key not in d['lookup']:d['lookup'][key]=len(d['positions'])//3;d['positions'].extend(p);d['normals'].extend(q)
-   d['indices'].append(d['lookup'][key])
-primitives=[]
-for _,d in sorted(groups.items()):del d['lookup'];primitives.append(d)
-points=[tuple(g['positions'][i:i+3]) for g in primitives for i in range(0,len(g['positions']),3)]
-bounds={'min':[min(v[i] for v in points) for i in range(3)],'max':[max(v[i] for v in points) for i in range(3)]}
-data={'name':asset,'coordinate_system':'right-handed; +Y up; front +Z','origin':'floor-center','bounds':bounds,'triangle_count':sum(len(g['indices'])//3 for g in primitives),'primitives':primitives}
-(runtime/f'{asset}.mesh.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
-print('NATIVE TOWER',data['triangle_count'],bounds,flush=True)
+def export_model(asset,objs,pivot=(0,0,0)):
+ groups={}
+ for obj in objs:
+  if obj.type!='MESH':continue
+  me=obj.data;me.calc_loop_triangles();nm=obj.matrix_world.to_3x3().inverted().transposed()
+  for tri in me.loop_triangles:
+   if tri.area<1e-9:continue
+   mat=me.materials[tri.material_index];d=groups.setdefault(mat.name,{'positions':[],'normals':[],'indices':[],'base_color':[round(v,6) for v in mat.diffuse_color],'material':mat.name,'lookup':{}})
+   for vi,li in zip(tri.vertices,tri.loops):
+    v=obj.matrix_world@me.vertices[vi].co-Vector(pivot);n=(nm@me.corner_normals[li].vector).normalized();p=(round(v.x,6),round(v.z,6),round(-v.y,6));q=(round(n.x,6),round(n.z,6),round(-n.y,6));key=p+q
+    if key not in d['lookup']:d['lookup'][key]=len(d['positions'])//3;d['positions'].extend(p);d['normals'].extend(q)
+    d['indices'].append(d['lookup'][key])
+ primitives=[]
+ for _,d in sorted(groups.items()):del d['lookup'];primitives.append(d)
+ points=[tuple(g['positions'][i:i+3]) for g in primitives for i in range(0,len(g['positions']),3)]
+ bounds={'min':[min(v[i] for v in points) for i in range(3)],'max':[max(v[i] for v in points) for i in range(3)]}
+ data={'name':asset,'coordinate_system':'right-handed; +Y up; front +Z','origin':'floor-center','bounds':bounds,'triangle_count':sum(len(g['indices'])//3 for g in primitives),'primitives':primitives}
+ (runtime/f'{asset}.mesh.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
+ print('NATIVE TOWER',data['triangle_count'],bounds,flush=True)
+
+if kind=='weather':
+ radar=[o for o in objs if o.name.startswith(('Radar swivel base','Curved weather radar receiver','Radar feed support','Receiver horn'))]
+ cups=[o for o in objs if o.name.startswith(('Anemometer arm','Vane cup'))]
+ stationary=[o for o in objs if o not in radar and o not in cups]
+ export_model(asset,stationary)
+ if not snow:
+  export_model('international_falls_weather_radar',radar,(dx,dy,3.21))
+  export_model('international_falls_weather_cups',cups,(mx,my,4.98))
+  for name,part in [('international_falls_weather_radar',radar),('international_falls_weather_cups',cups)]:
+   bpy.ops.object.select_all(action='DESELECT')
+   for o in part:o.select_set(True)
+   bpy.ops.export_scene.gltf(filepath=str(out/f'{name}.glb'),export_format='GLB',use_selection=True,export_apply=True)
+else:export_model(asset,objs)
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.export_scene.gltf(filepath=str(out/f'{asset}.glb'),export_format='GLB',use_selection=True,export_apply=True)
 # Studio render uses same evaluated objects, with a neutral pedestal for scale.
