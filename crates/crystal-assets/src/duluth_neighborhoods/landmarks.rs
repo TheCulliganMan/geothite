@@ -501,7 +501,34 @@ impl GameDataSet {
         let legal = u16::try_from(tile.x)
             .ok()
             .zip(u16::try_from(tile.y).ok())
-            .is_some_and(|p| super::vacant(self, room, p, "FLOOR"));
+            .is_some_and(|p| {
+                if super::vacant(self, room, p, "FLOOR") {
+                    return true;
+                }
+                // Static source objects are not collision after their own
+                // canonical departure receipt. Exempt only the EXACT
+                // original apparition tile, never a furniture cell, warp,
+                // another object or a still-unresolved ghost.
+                let (id,local,callback)=match (map_name.as_str(),p) {
+                    ("MnDuluthManorHall",(15,5))=>("MnManorHallSpirit","EVENT_MN_DULUTH_NELL_MITTEN","MnManorHallObjects"),
+                    ("MnDuluthManorGallery",(15,6))=>("MnManorGallerySpirit","EVENT_MN_DULUTH_NELL_KEY","MnManorGalleryObjects"),
+                    ("MnDuluthManorAttic",(14,10))=>("MnManorAtticSpirit","EVENT_MN_DULUTH_NELL_REUNITED","MnManorAtticObjects"),
+                    ("MnDuluthManorAttic",(11,8))=>("MnManorBoatSpirit","EVENT_MN_DULUTH_NELL_REUNITED","MnManorAtticObjects"),
+                    _=>return false,
+                };
+                let departed=["EVENT_MN_DULUTH_NELL_REUNITED","EVENT_MN_DULUTH_NELL_TAG"]
+                    .iter().any(|flag|state.flags.is_event_flag_set(flag).unwrap_or(false))
+                    || (state.flags.is_event_flag_set(local).unwrap_or(false)
+                        && room.scripts.get(callback).and_then(Value::as_array).is_some_and(|rows|
+                            rows.windows(2).any(|pair|pair[0]==command("checkevent",&[local])
+                                && pair[1]==command("iftrue",&[&format!("{callback}Hide")]))));
+                if !departed || !room.objects.iter().any(|o|o.script==id && (o.x,o.y)==p) {
+                    return false;
+                }
+                let mut cleared=room.clone();
+                cleared.objects.retain(|o|!(o.script==id && (o.x,o.y)==p));
+                super::vacant(self,&cleared,p,"FLOOR")
+            });
         if !legal && !safe.contains(&(tile.x, tile.y)) {
             *tile = TilePosition::new(landing.0, landing.1);
         }

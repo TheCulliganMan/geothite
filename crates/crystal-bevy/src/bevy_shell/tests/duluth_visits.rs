@@ -276,6 +276,10 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorHallSpirit"));
     let repeat=read(&mut c,&r,(6,3),"MnManorKeysText");
     assert!(!repeat.contains("MnManorIonaEchoText"),"old receipt must not replay the apparition");
+    walk(&mut c,&r,(15,5));
+    super::super::winona::continue_in_place(&mut c,&root,&r,"manor-departed-iona");
+    assert_eq!(at(&mut c),(15,5),"Continue must preserve the vacated original IONA square");
+    assert!(event(&c,"EVENT_MN_DULUTH_NELL_MITTEN"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_MITTEN"));
     cross(&mut c, &r, (20, 2), "MnDuluthManorGallery", (20, 3));
     settle(&mut c, Some("MnManorGalleryArrivalText"));
@@ -287,6 +291,10 @@ fn duluth_manor_aligned_stairs_story_and_retry() {
     assert!(!c.snapshot().unwrap().overworld.visible_object_runtime_tiles.contains_key("MnManorGallerySpirit"));
     let repeat=read(&mut c,&r,(19,7),"MnManorWheelText");
     assert!(!repeat.contains("MnManorMarenEchoText"));
+    walk(&mut c,&r,(15,6));
+    super::super::winona::continue_in_place(&mut c,&root,&r,"manor-departed-maren");
+    assert_eq!(at(&mut c),(15,6),"Continue must preserve the vacated original MAREN square");
+    assert!(event(&c,"EVENT_MN_DULUTH_NELL_KEY"));
     assert!(event(&c, "EVENT_MN_DULUTH_NELL_KEY"));
     cross(&mut c, &r, (2, 2), "MnDuluthManorAttic", (2, 3));
     settle(&mut c, Some("MnManorAtticArrivalText"));
@@ -409,6 +417,15 @@ fn duluth_manor_native_ghost_encounters_and_continue_repair() {
     let mut c = fixture_at_tile(&root, &r, "MnDuluthManorHall", (10, 16));
     settle(&mut c, None);
     let mut state = c.shell.shell.session().state().clone();
+    // An older unresolved save at the original IONA source square is
+    // still blocked. Do not globally exempt visible actors/furniture.
+    let mut unresolved=state.clone();
+    let OverworldMemory::Active{tile,..}=&mut unresolved.overworld else {panic!("local save")};
+    *tile=TilePosition::new(15,5);
+    assert!(!unresolved.flags.is_event_flag_set("EVENT_MN_DULUTH_NELL_MITTEN").unwrap());
+    r.data().restore_town_neighbors(&mut unresolved);
+    assert_eq!(unresolved.overworld.snapshot_identity().unwrap().1,TilePosition::new(10,18));
+
     state
         .flags
         .set_event_flag("EVENT_MN_DULUTH_NELL_MITTEN", true)
