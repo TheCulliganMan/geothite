@@ -1870,11 +1870,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
                 sky_response = 0.13 + water_reflection.x * 0.86 + horizon * 0.23
                     + water_reflection.y * 0.15;
             }
-            if terrain.water_motion.w != 0.0 && sun_gain < 0.68 {
+            if abs(terrain.water_motion.w) >= 3.0 && sun_gain < 0.68 {
                 // Reflect the sky arc, softened by the wind. The rippled normal
                 // already accounts for wave motion and the viewer's position.
                 let phase = mesh_view_bindings::globals.time * 0.251327412
-                    * max(0.0, terrain.water_motion.w);
+                    * select(0.0,1.0,terrain.water_motion.w>0.0);
                 let along = dot(reflected.xz, vec2<f32>(0.86, 0.51));
                 let side = dot(reflected.xz, vec2<f32>(-0.51, 0.86));
                 let arc = 0.105 + 0.056 * sin(5.0 * along + phase)

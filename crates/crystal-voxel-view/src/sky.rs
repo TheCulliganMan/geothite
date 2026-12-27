@@ -13,7 +13,7 @@ use bevy::{
     },
     shader::ShaderRef,
 };
-use crystal_render_api::{VisualOutdoorWeather, VisualWorldClock, VisualWorldFrame, VisualWorldLighting};
+use crystal_render_api::{VisualOutdoorWeather, VisualSkyFront, VisualWorldClock, VisualWorldFrame, VisualWorldLighting};
 
 const SHADER: Handle<Shader> = Handle::Uuid(
     bevy::asset::uuid::Uuid::from_u128(0x4367_dc38_77ad_4e42_b18d_688e_a65f_ba90),
@@ -172,10 +172,28 @@ pub(super) fn woodland_color(horizon: Color) -> Color {
 }
 /// A single atmospheric extinction scalar from the live controller; legacy
 /// render frames and enclosed spaces retain their existing appearance.
+pub(super) fn front(frame:&VisualWorldFrame, weather:Option<&VisualOutdoorWeather>) -> Option<VisualSkyFront> {
+    crate::minnesota::outdoors(&frame.map_id).then(||weather.and_then(|w|w.front)).flatten()
+}
 pub(super) fn cloud_cover(frame: &VisualWorldFrame, weather: Option<&VisualOutdoorWeather>) -> f32 {
     if crate::minnesota::outdoors(&frame.map_id) {
-        weather.and_then(|w| w.intensity).map_or(0., |v| v.max_element().clamp(0., 1.))
-    } else { 0. }
+        let rain=weather.and_then(|w| w.intensity).map_or(0., |v| v.max_element().clamp(0., 1.));
+        rain.max(if front(frame,weather)==Some(VisualSkyFront::Mist) {0.18}else{0.})
+    } else {0.}
+}
+/// Preserve the six-vector sky uniform layout. Mode marker is one, with a
+/// fractional precipitation value and two non-overlapping actual-front bits.
+fn sky_marker(frame:&VisualWorldFrame, weather:Option<&VisualOutdoorWeather>)->f32 {
+    1. + cloud_cover(frame,weather) + match front(frame,weather) {
+        Some(VisualSkyFront::Aurora)=>2.,Some(VisualSkyFront::Mist)=>4.,_=>0.,
+    }
+}
+/// Preserve the old +/- reduced-motion convention on actual water faces.
+/// Only the rare native aurora forecast enables its reflected light.
+pub(super) fn water_marker(frame:&VisualWorldFrame,weather:Option<&VisualOutdoorWeather>,reduced:bool)->f32 {
+    if !crate::minnesota::outdoors(&frame.map_id){return 0.;}
+    let magnitude=1.+cloud_cover(frame,weather)+if front(frame,weather)==Some(VisualSkyFront::Aurora){2.}else{0.};
+    if reduced {-magnitude}else{magnitude}
 }
 
 /// Neutralize horizon chroma toward cold, soft diffuse daylight. Preserve a
@@ -313,7 +331,7 @@ fn sync(
                 sky.sun = crate::north_light::direction(second).normalize().extend(0.);
                 northstar::apply(&mut sky, &frame, second);
                 let cover = cloud_cover(&frame, weather.as_deref());
-                sky.sun.w = 1. + cover;
+                sky.sun.w = sky_marker(&frame, weather.as_deref());
                 let horizon = storm_color(DayCycle::at_seconds(second).horizon, cover);
                 sky.horizon = horizon.to_linear().to_vec4().truncate().extend(sky.horizon.w);
                 // Meet the visible edge of the terrain at a high orbit.
@@ -333,7 +351,7 @@ mod tests {
     #[test]
     fn storm_extinction_is_live_outdoor_only_and_preserves_night_energy() {
         let mut frame = VisualWorldFrame { map_id: "MnDuluth".into(), ..Default::default() };
-        let weather = VisualOutdoorWeather { intensity: Some(Vec2::new(0.2, 0.8)) };
+        let weather = VisualOutdoorWeather { intensity: Some(Vec2::new(0.2, 0.8)), front:None };
         assert_eq!(cloud_cover(&frame, Some(&weather)), 0.8);
         assert_eq!(cloud_cover(&frame, None), 0.);
         frame.map_id = "MnGrandRapidsLoggingMuseum".into();
@@ -343,6 +361,19 @@ mod tests {
         assert!(next.max_element() < 0.06);
         assert!(next.x > 0.015 && next.z < 0.055);
         assert_eq!(storm_color(dark, 0.).to_linear(), dark.to_linear());
+    }
+    #[test]
+    fn sky_and_water_emit_aurora_only_for_the_real_local_front() {
+        let frame=VisualWorldFrame {map_id:"MnRainyRiverIcefields".into(),..Default::default()};
+        let mut weather=VisualOutdoorWeather { intensity:Some(Vec2::ZERO), front:Some(VisualSkyFront::Clear)};
+        assert_eq!(sky_marker(&frame,Some(&weather)),1.);
+        assert_eq!(water_marker(&frame,Some(&weather),false),1.);
+        weather.front=Some(VisualSkyFront::Aurora);
+        assert_eq!(sky_marker(&frame,Some(&weather)),3.);
+        assert_eq!(water_marker(&frame,Some(&weather),true),-3.);
+        weather.front=Some(VisualSkyFront::Mist);
+        assert!((sky_marker(&frame,Some(&weather))-5.18).abs()<0.001);
+        assert!((water_marker(&frame,Some(&weather),false)-1.18).abs()<0.001);
     }
     fn grove_frame() -> VisualWorldFrame {
         let tile = crystal_render_api::VisualTile {

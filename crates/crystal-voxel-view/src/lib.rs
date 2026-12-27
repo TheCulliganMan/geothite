@@ -1788,6 +1788,7 @@ fn voxel_projection_needs_update(projection: &Projection, pose: VoxelCameraPose)
 fn sync_cave_water_phases(
     time: Res<Time>,
     reduced: Option<Res<ReducedMotion>>,
+    weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     frame: Res<VisualWorldFrame>,
     phases: Option<Res<crystal_render_api::VisualTileAnimationFrame>>,
     status: Res<VoxelViewStatus>,
@@ -1850,7 +1851,16 @@ fn sync_cave_water_phases(
     // A new terrain/atlas/mask must still receive the current phase once.
     let new_surface = applied.as_ref() != Some(&next);
     let refresh_source = new_surface || phases.is_changed();
+    let marker = sky::water_marker(&frame,weather.as_deref(),reduced.as_deref().is_some_and(|r|r.0));
     if !refresh_source {
+        // Aurora/cloud cover can change while the native source animation
+        // remains static. Write only a material uniform, not the atlas.
+        if let Some(mask)=mask.as_ref() {
+            let matching=materials.iter().filter_map(|(id,m)|
+                (m.extension.water_mask.as_ref()==Some(mask) && m.extension.water_motion.w!=marker).then_some(id))
+                .collect::<Vec<_>>();
+            for id in matching { if let Some(mut m)=materials.get_mut(id){m.extension.water_motion.w=marker;} }
+        }
         return;
     }
     if phases.map_id != frame.map_id {
@@ -1863,13 +1873,6 @@ fn sync_cave_water_phases(
     if let Some(mask) = mask {
         let (changed, steps, palette) =
             water.refresh(built, &mask, &mut images, new_surface, edits.as_deref_mut());
-        let aurora = if !minnesota::outdoors(&built.map_id) {
-            0.0
-        } else if reduced.as_deref().is_some_and(|r| r.0) {
-            -1.0
-        } else {
-            1.0
-        };
         let ripple_height = if changed || new_surface {
             let shore = material_handle
                 .as_ref()
@@ -1892,7 +1895,7 @@ fn sync_cave_water_phases(
         } else {
             None
         };
-        if changed || palette.is_some() || ripple_height.is_some() {
+        if changed || palette.is_some() || ripple_height.is_some() || new_surface {
             // Re-uploading an Image replaces its GPU texture. Refresh every
             // material that binds it, including cloned cave occluder groups.
             let users: Vec<_> = materials
@@ -1903,7 +1906,7 @@ fn sync_cave_water_phases(
                 .collect();
             for id in users {
                 if let Some(mut material) = materials.get_mut(id) {
-                    material.extension.water_motion.w = aurora;
+                    material.extension.water_motion.w = marker;
                     if changed {
                         material.extension.water_motion =
                             water_surface::advance_motion(material.extension.water_motion, steps);

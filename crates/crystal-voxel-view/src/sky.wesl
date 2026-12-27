@@ -85,7 +85,9 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
         return horizon;
     }
     let snow = sky.horizon.w;
-    let storm = clamp(sky.sun.w - 1.0, 0.0, 1.0);
+    let sky_bits=u32(floor(max(0.0,sky.sun.w-1.0)/2.0));
+    let storm=clamp(sky.sun.w-1.0-f32(sky_bits)*2.0,0.0,1.0);
+    let aurora=(sky_bits&1u)!=0u;
     let direct = 1.0 - storm * 0.94;
     let shore = sky.cloud.w;
     let twilight = sky.zenith.w;
@@ -116,7 +118,7 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     color += direct * disc * mix(vec3<f32>(0.79, 0.87, 1.0) * (1.0 - cut), vec3<f32>(1.5, 1.32, 0.95), day);
     if night > 0.0 && ray.y > 0.018 {
         color += direct * direct * northern_stars(ray) * night * smoothstep(0.018, 0.115, ray.y);
-        if ray.y < 0.65 {
+        if aurora && ray.y < 0.65 {
             color += direct * direct * northern_lights(ray) * night * night * smoothstep(0.018, 0.08, ray.y);
         }
     }
