@@ -31,7 +31,8 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "crispip" | "cidermaw" | "bitterry" => fruit(m, name),
         "pasquib" | "thawbonnet" | "vernacape" => crocus(m, name),
         "podlet" | "flossail" | "parafloss" => milkweed(m, name),
-        "crowscare" | "bunjant" | "vergloom" => woodsman(m, name),
+        "crowscare" | "bunjant" => woodsman(m, name),
+        "vergloom" => vergloom_authored(m),
         "loomlet" | "inverveil" | "kettlurk" => sky::mirage(m, name),
         "zapsap" | "tapacitor" | "beetynamo" => beet(m, name),
         "burrbud" | "burroot" => acorn(m, name),
@@ -278,6 +279,16 @@ fn milkweed(m: &mut Model, name: &str) {
     // a second texture eye onto the Blender face.
     m.eyes(HEAD, [0, 32, 17], 8, 5);
     botany::mouth(m, [25, 18], [4.5, if pod { 1.2 } else { 2.6 }]);
+}
+
+fn vergloom_authored(m: &mut Model) {
+    super::starter_sculpts::append(m, "vergloom");
+    m.eyes(HEAD, [0, 74, 20], 9, 5);
+    for (s, arm, tip, _, _) in SIDES {
+        m.hinge(arm, [s * 23, 54, 1]);
+        m.hinge(tip, [s * 43, 37, 10]);
+        m.brow([s * 10, 81, 17], DARK, [8, 3, 5], s * 29);
+    }
 }
 
 fn woodsman(m: &mut Model, name: &str) {
