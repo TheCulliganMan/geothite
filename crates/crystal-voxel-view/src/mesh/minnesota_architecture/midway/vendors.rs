@@ -46,78 +46,212 @@ fn goods(address: [i32; 2]) -> Option<(&'static str, Paint, Goods)> {
         _ => return None,
     })
 }
-fn font(c: u8) -> [u8; 5] {
+// Continuous sign-painter's monoline capitals. Coordinates describe a
+// normalized 0..4 x 0..6 outline, with rounded angled bowls and joins;
+// independent paths (e.g. crossbars) never depend on raster texel masks.
+pub(super) fn glyph(c: u8) -> &'static [&'static [[f32; 2]]] {
     match c {
-        b'A' => [2, 5, 7, 5, 5],
-        b'B' => [6, 5, 6, 5, 6],
-        b'C' => [7, 4, 4, 4, 7],
-        b'D' => [6, 5, 5, 5, 6],
-        b'E' => [7, 4, 6, 4, 7],
-        b'F' => [7, 4, 6, 4, 4],
-        b'G' => [7, 4, 5, 5, 7],
-        b'H' => [5, 5, 7, 5, 5],
-        b'I' => [7, 2, 2, 2, 7],
-        b'K' => [5, 5, 6, 5, 5],
-        b'L' => [4, 4, 4, 4, 7],
-        b'M' => [5, 7, 7, 5, 5],
-        b'N' => [5, 7, 7, 7, 5],
-        b'O' => [7, 5, 5, 5, 7],
-        b'P' => [7, 5, 7, 4, 4],
-        b'R' => [6, 5, 6, 5, 5],
-        b'S' => [7, 4, 7, 1, 7],
-        b'T' => [7, 2, 2, 2, 2],
-        b'U' => [5, 5, 5, 5, 7],
-        b'W' => [5, 5, 7, 7, 5],
-        b'Y' => [5, 5, 2, 2, 2],
-        _ => [0; 5],
+        b'A' => &[&[[0., 0.], [2., 6.], [4., 0.]], &[[0.9, 2.5], [3.1, 2.5]]],
+        b'B' => &[
+            &[
+                [0., 0.],
+                [0., 6.],
+                [2.5, 6.],
+                [3.75, 5.25],
+                [3.75, 3.9],
+                [2.5, 3.1],
+                [0., 3.1],
+            ],
+            &[[2.5, 3.1], [4., 2.3], [4., 0.85], [2.6, 0.], [0., 0.]],
+        ],
+        b'C' => &[&[
+            [4., 5.25],
+            [3.25, 6.],
+            [1., 6.],
+            [0., 5.],
+            [0., 1.],
+            [1., 0.],
+            [3.25, 0.],
+            [4., 0.75],
+        ]],
+        b'D' => &[&[
+            [0., 0.],
+            [0., 6.],
+            [2.4, 6.],
+            [4., 4.6],
+            [4., 1.4],
+            [2.4, 0.],
+            [0., 0.],
+        ]],
+        b'E' => &[
+            &[[4., 6.], [0., 6.], [0., 0.], [4., 0.]],
+            &[[0., 3.1], [3.3, 3.1]],
+        ],
+        b'F' => &[&[[0., 0.], [0., 6.], [4., 6.]], &[[0., 3.1], [3.3, 3.1]]],
+        b'G' => &[&[
+            [4., 5.25],
+            [3.25, 6.],
+            [1., 6.],
+            [0., 5.],
+            [0., 1.],
+            [1., 0.],
+            [3.25, 0.],
+            [4., 0.75],
+            [4., 2.7],
+            [2.3, 2.7],
+        ]],
+        b'H' => &[
+            &[[0., 0.], [0., 6.]],
+            &[[4., 0.], [4., 6.]],
+            &[[0., 3.1], [4., 3.1]],
+        ],
+        b'I' => &[
+            &[[0.7, 0.], [3.3, 0.]],
+            &[[2., 0.], [2., 6.]],
+            &[[0.7, 6.], [3.3, 6.]],
+        ],
+        b'K' => &[&[[0., 0.], [0., 6.]], &[[4., 6.], [0.1, 2.8], [4., 0.]]],
+        b'L' => &[&[[0., 6.], [0., 0.], [4., 0.]]],
+        b'M' => &[&[[0., 0.], [0., 6.], [2., 3.2], [4., 6.], [4., 0.]]],
+        b'N' => &[&[[0., 0.], [0., 6.], [4., 0.], [4., 6.]]],
+        b'O' => &[&[
+            [1., 0.],
+            [0., 1.],
+            [0., 5.],
+            [1., 6.],
+            [3., 6.],
+            [4., 5.],
+            [4., 1.],
+            [3., 0.],
+            [1., 0.],
+        ]],
+        b'P' => &[&[
+            [0., 0.],
+            [0., 6.],
+            [2.7, 6.],
+            [4., 5.],
+            [4., 3.8],
+            [2.7, 3.],
+            [0., 3.],
+        ]],
+        b'R' => &[
+            &[
+                [0., 0.],
+                [0., 6.],
+                [2.7, 6.],
+                [4., 5.],
+                [4., 3.8],
+                [2.7, 3.],
+                [0., 3.],
+            ],
+            &[[2.2, 3.], [4., 0.]],
+        ],
+        b'S' => &[&[
+            [4., 5.4],
+            [3.1, 6.],
+            [1., 6.],
+            [0., 5.1],
+            [0., 3.8],
+            [1., 3.],
+            [3., 3.],
+            [4., 2.2],
+            [4., 0.9],
+            [3., 0.],
+            [0.8, 0.],
+            [0., 0.6],
+        ]],
+        b'T' => &[&[[0., 6.], [4., 6.]], &[[2., 6.], [2., 0.]]],
+        b'U' => &[&[[0., 6.], [0., 1.], [1., 0.], [3., 0.], [4., 1.], [4., 6.]]],
+        b'W' => &[&[[0., 6.], [0.7, 0.], [2., 3.], [3.3, 0.], [4., 6.]]],
+        b'Y' => &[&[[0., 6.], [2., 3.], [4., 6.]], &[[2., 3.], [2., 0.]]],
+        b'Z' => &[&[[0., 6.], [4., 6.], [0., 0.], [4., 0.]]],
+        _ => &[],
     }
 }
-// Flat luminous lettering uses 1 quad per pixel, not dozens of tiny cubes.
-// Readable front-facing enamel lettering and metal framing, mounted in
-// front of (never behind) the actual fabric canopy.
-pub(super) fn label(h: &mut Structure<'_>, name: &str, color: Paint, center: Vec2, depth: f32) {
-    let unit = 0.145;
-    let width = (name.len() * 4 - 1) as f32 * unit;
-    h.brick(center, depth + 0.08, [width + 0.63, 0.96, 0.22], IRON);
-    h.brick(center, depth + 0.01, [width + 0.43, 0.82, 0.15], color);
-    h.brick(
-        center + Vec2::Y * 0.39,
-        depth - 0.035,
-        [width + 0.49, 0.058, 0.10],
-        GOLD,
-    );
-    for side in [-1., 1.] {
-        h.bulb(
-            center + Vec2::X * side * (width * 0.5 + 0.21),
-            depth - 0.09,
-            0.09,
-            MILK,
-        );
-    }
-    for (i, c) in name.bytes().enumerate() {
-        for (y, bits) in font(c).into_iter().enumerate() {
-            for x in 0..3 {
-                if bits & (4 >> x) == 0 {
-                    continue;
-                }
-                let a = center.x - width * 0.5 + (i * 4 + x) as f32 * unit;
-                let b = center.y + 0.34 - y as f32 * unit;
-                let start = h.surface.positions.len();
-                let d = depth - 0.095;
-                h.panel(
-                    [
-                        [a, b - unit, d],
-                        [a + unit * 0.91, b - unit, d],
-                        [a + unit * 0.91, b, d],
-                        [a, b, d],
-                    ],
-                    MILK,
-                );
-                h.surface.uvs[start..].fill([0., crate::city_lights::UV_BASE + 2.]);
+/// Paint continuous joined strokes on the front face with smooth silhouettes.
+/// Thin caps overlap only within the ink itself. This is world-space polygon
+/// geometry, not a bitmap or a collection of bright little squares.
+pub(super) fn paint_letter(
+    h: &mut Structure<'_>,
+    c: u8,
+    origin: Vec2,
+    scale: Vec2,
+    d: f32,
+    ink: Paint,
+    reverse: bool,
+) {
+    let uv = |p: [f32; 2]| {
+        origin
+            + Vec2::new(
+                (if reverse { 4. - p[0] } else { p[0] }) * scale.x,
+                p[1] * scale.y,
+            )
+    };
+    let radius = 0.43 * scale.x;
+    let depth = if reverse { d + 0.001 } else { d - 0.001 };
+    let face = |h: &mut Structure<'_>, v: [Vec2; 4]| {
+        let mut poly = v.map(|p| [p.x, p.y, depth]);
+        if reverse {
+            poly.reverse();
+        }
+        h.panel(poly, ink);
+    };
+    for path in glyph(c) {
+        for w in path.windows(2) {
+            let (a, b) = (uv(w[0]), uv(w[1]));
+            let n = (b - a).normalize().perp() * radius;
+            face(h, [a - n, b - n, b + n, a + n]);
+        }
+        for &point in *path {
+            let p = uv(point);
+            for k in 0..8 {
+                let unit = |i| {
+                    let a = i as f32 * std::f32::consts::TAU / 8.;
+                    Vec2::new(a.cos(), a.sin())
+                };
+                face(h, [p, p + unit(k) * radius, p + unit(k + 1) * radius, p]);
             }
         }
     }
 }
+// A painted enamel panel with real rounded letter strokes, a restrained
+// edge bead and small brass screw heads. Daylight does not use emissive ink.
+pub(super) fn label(h: &mut Structure<'_>, name: &str, color: Paint, center: Vec2, depth: f32) {
+    let advance = 0.61;
+    let width = name.len() as f32 * advance - 0.1;
+    let ground = color.map(|c| 0.08 + c * 0.47);
+    h.brick(center, depth + 0.08, [width + 0.68, 0.99, 0.22], IRON);
+    h.brick(center, depth + 0.01, [width + 0.50, 0.84, 0.15], ground);
+    for y in [-0.38, 0.38] {
+        h.brick(
+            center + Vec2::Y * y,
+            depth - 0.035,
+            [width + 0.50, 0.052, 0.10],
+            GOLD,
+        );
+    }
+    for side in [-1., 1.] {
+        h.brick(
+            center + Vec2::X * side * (width * 0.5 + 0.15),
+            depth - 0.085,
+            [0.067, 0.067, 0.04],
+            GOLD,
+        );
+    }
+    for (i, c) in name.bytes().enumerate() {
+        let x = center.x - width * 0.5 + i as f32 * advance + 0.035;
+        paint_letter(
+            h,
+            c,
+            Vec2::new(x, center.y - 0.30),
+            Vec2::new(0.11, 0.10),
+            depth - 0.091,
+            [0.94, 0.85, 0.68],
+            false,
+        );
+    }
+}
+
 // Rounded produce and bottle profiles are deliberately low-poly, matching the
 // authored 3D street's painted bright roofs rather than generic abstract signs.
 fn jar(h: &mut Structure<'_>, x: f32, base: f32, color: Paint, cap: Paint, height: f32) {
@@ -434,6 +568,18 @@ mod tests {
     use super::*;
     use crate::mesh::{GridGeometry, SurfaceMeshData};
     #[test]
+    fn all_native_signs_have_continuous_finite_vector_letters() {
+        for c in b"BERRYWATERLEMONMILKCROPSBAKEGEARFEEDSNACKHONEYHERBSCRAFTAPPLEBLOOMAIDGARDENCOOKIEPRETZCURDSROOTCREAMPICKLEKETTLEGRANDSTANDDAIRYBARNFAIR" {
+            let paths=glyph(*c);
+            assert!(!paths.is_empty(),"missing letter {}",*c as char);
+            assert!(paths.iter().all(|p|p.len()>=2 && p.windows(2).all(|w|w[0]!=w[1])));
+        }
+        assert!(glyph(b'N').iter().any(|p| {
+            p.windows(2)
+                .any(|w| w[0][0] != w[1][0] && w[0][1] != w[1][1])
+        }));
+    }
+    #[test]
     fn craft_counters_keep_goods_on_the_native_blocked_end_caps() {
         let g = GridGeometry {
             width: 8,
@@ -467,9 +613,10 @@ mod tests {
             );
             assert!(
                 surface
-                    .uvs
+                    .colors
                     .iter()
-                    .any(|v| v[1] > crate::city_lights::UV_BASE)
+                    .zip(&surface.positions)
+                    .any(|(c, p)| c[..3] == [0.94, 0.85, 0.68] && p[1] > 2.7 && p[2] > -1.6)
             );
         }
     }

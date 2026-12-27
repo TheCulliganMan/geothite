@@ -647,10 +647,10 @@ mod tests {
             assert!(surface.normals.iter().flatten().all(|n| n.is_finite()));
             assert!(
                 surface
-                    .uvs
+                    .colors
                     .iter()
                     .zip(&surface.positions)
-                    .any(|(uv, p)| uv[1] > crate::city_lights::UV_BASE
+                    .any(|(c, p)| c[..3]==[0.94,0.85,0.68]
                         && p[2] > -1.6
                         && p[1] > 2.7)
             );

@@ -274,41 +274,30 @@ impl Structure<'_> {
                 self.bulb(center + offset + Vec2::X * x, depth - 0.29, 0.13, SUN);
             }
         }
-        for (index, c) in label.chars().enumerate() {
-            let mask: [u8; 5] = match c {
-                'A' => [2, 5, 7, 5, 5],
-                'B' => [6, 5, 6, 5, 6],
-                'D' => [6, 5, 5, 5, 6],
-                'F' => [7, 4, 6, 4, 4],
-                'G' => [7, 4, 5, 5, 7],
-                'I' => [7, 2, 2, 2, 7],
-                'N' => [5, 7, 7, 7, 5],
-                'R' => [6, 5, 6, 5, 5],
-                'S' => [7, 4, 7, 1, 7],
-                'T' => [7, 2, 2, 2, 2],
-                'Y' => [5, 5, 2, 2, 2],
-                _ => continue,
-            };
-            for (row, bits) in mask.into_iter().enumerate() {
-                for col in 0..3 {
-                    if bits & (4 >> col) == 0 {
-                        continue;
-                    }
-                    let x = (index * 4 + col) as f32 * unit - (width - unit) * 0.5;
-                    let y = (2. - row as f32) * unit;
-                    for sign in [-1., 1.] {
-                        let p = center + Vec2::new(x * sign, y);
-                        let first = self.surface.positions.len();
-                        self.brick(
-                            p,
-                            depth - sign * 0.28,
-                            [unit * 0.97, unit * 0.97, 0.085],
-                            MILK,
-                        );
-                        self.surface.uvs[first..].fill([0., crate::city_lights::UV_BASE + 2.]);
-                    }
-                }
-            }
+        for (index, c) in label.bytes().enumerate() {
+            // Keep actual destination lettering on both sides of the arch,
+            // with enameled contours rather than luminous voxel pixels.
+            let x = (index * 4) as f32 * unit - width * 0.5;
+            let scale = Vec2::new(unit * 0.66, unit * 0.65);
+            let y = center.y - unit * 1.95;
+            super::vendors::paint_letter(
+                self,
+                c,
+                Vec2::new(center.x + x, y),
+                scale,
+                depth - 0.259,
+                MILK,
+                false,
+            );
+            super::vendors::paint_letter(
+                self,
+                c,
+                Vec2::new(center.x - x - scale.x * 4., y),
+                scale,
+                depth + 0.259,
+                MILK,
+                true,
+            );
         }
     }
 }

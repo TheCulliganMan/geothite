@@ -664,6 +664,12 @@ fn build_terrain_mesh_internal_with_background(
         // Mixed props and incomplete groups retain the existing live-profile path.
         live_placements.retain(|placement| !placement.indices(width).all(|index| reserved[index]));
     }
+    if authored_enabled && images.is_some() && crate::minnesota::outdoors(&frame.map_id) {
+        // Whole Gate Five source drawings must not be claimed first by
+        // generic live tree/sign profiles, including the ladder threshold.
+        live_placements.retain(|placement| !placement.indices(width).any(|i|
+            minnesota_fair::gate_art(frame, original_cells[i])));
+    }
     // Mask complete overridden drawings from all compiled object matchers.
     // Texture slots stay fixed so the live mesher still uses the original art.
     let mut live_cells: Vec<VisualTile> =
@@ -1198,6 +1204,10 @@ fn build_terrain_mesh_internal_with_background(
     if let Some(images) = images {
         if minnesota {
             minnesota_fair::append_gate(
+                &mut mesh, frame, &original_cells, &geometry,
+                &mut claimed_by_building, &claimed_by_tree,
+            );
+            minnesota_fair::append_thresholds(
                 &mut mesh, frame, &original_cells, &geometry,
                 &mut claimed_by_building, &claimed_by_tree,
             );
