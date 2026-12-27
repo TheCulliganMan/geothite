@@ -249,6 +249,24 @@ fn cloud_insect_families_preserve_native_skin_and_motion() {
         }
     }
 }
+
+#[test]
+fn quill_brace_native_rigs_keep_gripping_limbs_brush_and_existing_motion() {
+    for name in ["bristub", "latchquill"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("curved climbing claw")).count(), 12);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing quill brace native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

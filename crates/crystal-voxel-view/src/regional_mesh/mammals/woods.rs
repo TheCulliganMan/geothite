@@ -223,43 +223,11 @@ fn copper_wolf(m: &mut Model) {
 fn porcupine(m: &mut Model, adult: bool) {
     let coat = if adult { DARK } else { LIGHT };
     let tip = if adult { LIGHT } else { WHITE };
-    m.ball(BODY, coat, [0, 41, 0], [34, 32, 45]);
-    m.ball(BODY, DARK, [0, 49, -9], [35, 30, 40]);
-    let brush = m.brush([0, 36, -31]);
-    super::plume(
-        m,
-        brush,
-        [coat, coat],
-        [[0, 36, -25], [2, 19, -45], [22, 29, -71], [26, 43, -82]],
-        [17, 15],
-        Vec3::X,
-    );
-    // Shorter quills lie back along the paddle and fan out at the tip.
-    for j in -1..=1 {
-        super::plume(
-            m,
-            brush,
-            [coat, tip],
-            [
-                [6 + j * 6, 33, -41],
-                [11 + j * 11, 49, -53],
-                [20 + j * 12, 52, -71],
-                [24 + j * 13, if adult { 34 } else { 49 }, -83 + j * j * 7],
-            ],
-            [6, 6],
-            Vec3::X,
-        );
-    }
-    for (s, front, hind) in LEGS {
-        for (joint, z) in [(front, 26), (hind, -23)] {
-            super::leg(m, joint, coat, [s * 21, 39, z], [s * 25, 8, z], [12, 9]);
-            super::paw(m, joint, coat, tip, [s * 25, z + 5], 11);
-        }
-        m.ball(HEAD, coat, [s * 18, 58, 33], [9, 10, 8]);
-        m.ball(HEAD, DARK, [s * 19, 60, 39], [4, 5, 4]);
-    }
-    super::head(m, super::Skull::Burrower, coat, [0, 41, 34], [26, 24, 27]);
-    m.ball(HEAD, coat, [0, 36, 55], [14, 12, 13]);
+    // Original broad keratin brace quills and thick brush-bound bark
+    // paddle are now actual closed authored anatomy. Existing native
+    // four-foot gait and animated tail and face remain intact.
+    m.brush([0, 36, -31]);
+    super::super::starter_sculpts::append(m, if adult { "latchquill" } else { "bristub" });
     if adult {
         super::glare(m, [13, 44, 56], 6, DARK);
     } else {
@@ -269,46 +237,7 @@ fn porcupine(m: &mut Model, adult: bool) {
     super::chin(m, coat, [31, 67], 10);
     m.pair(HEAD, tip, [3, 28, 65], [2, 4, 2]);
     super::whiskers(m, coat, [10, 35, 62], 14);
-    for z in [-27, -8, 14] {
-        for (x, y) in [(-28, 47), (-15, 63), (0, 69), (15, 63), (28, 47)] {
-            let bend = if adult { 33 } else { 18 };
-            let height = if adult { 42 } else { 27 };
-            let flank = x * 3 / 2;
-            super::plume(
-                m,
-                BODY,
-                [coat, tip],
-                [
-                    [x, y - 8, z + 7],
-                    [flank, y + height, z + 2],
-                    [flank, y + height, z - bend + 6],
-                    [flank, if adult { y - 1 } else { y + 13 }, z - bend],
-                ],
-                [8, 8],
-                Vec3::X,
-            );
-        }
-    }
     for s in [-1, 1] {
-        super::plume(
-            m,
-            HEAD,
-            [coat, tip],
-            [
-                [s * 3, 57, 37],
-                [s * 7, 66, 35],
-                [s * 6, 76, 28],
-                [s * 8, if adult { 92 } else { 84 }, 14],
-            ],
-            [6, 8],
-            Vec3::X,
-        );
-        m.tilt(
-            HEAD,
-            WHITE,
-            [s * 13, 44, 55],
-            [6, 5, 4],
-            [0, s * 12, s * 21],
-        );
+        m.tilt(HEAD, WHITE, [s * 13, 44, 55], [6, 5, 4], [0, s * 12, s * 21]);
     }
 }

@@ -170,6 +170,14 @@ static MOSQUITOES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static QUILL_BRACE: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/quill-brace-family.json"
+    ))
+    .expect("checked original quill brace family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -191,6 +199,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "bristub" | "latchquill") {
+        &*QUILL_BRACE
     } else if matches!(species, "chorip" | "choirbog") {
         &*CHORUS
     } else if matches!(species, "podlet" | "flossail" | "parafloss") {
@@ -399,6 +409,21 @@ mod tests {
         }
     }
     #[test]
+    fn quill_brace_family_preserves_native_latching_keratin_and_articulated_brace() {
+        for (name, bar) in [("bristub", "blunt ivory brace quill"), ("latchquill", "adult hooked quill bar")] {
+            let selected = QUILL_BRACE.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), 45);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), 15938);
+            assert_eq!(selected.iter().filter(|p| p.name == bar && p.joint == "body").count(), 15);
+            assert_eq!(selected.iter().filter(|p| p.name == "tail brace locking quill" && p.joint == "brush").count(), 3);
+            assert_eq!(selected.iter().filter(|p| p.name == "curved climbing claw").count(), 12);
+            for owner in ["head", "body", "foot_left", "foot_right", "hind_left", "hind_right", "brush"] {
+                assert!(selected.iter().any(|p| p.joint == owner));
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -446,6 +471,8 @@ mod tests {
             ("parafloss", 13),
             ("chorip", 15),
             ("choirbog", 16),
+            ("bristub", 45),
+            ("latchquill", 45),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
