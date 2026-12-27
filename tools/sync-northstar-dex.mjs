@@ -8,6 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { JSDOM } from 'jsdom';
+import { loadSpriteCraft, craftSpriteUrl } from './northstar-sprite-craft.mjs';
 
 const [data, site, output, report] = process.argv.slice(2);
 assert(output, 'Usage: node tools/sync-northstar-dex.mjs RECORD_DIR STAGED_DEX DELTA_DIR|--check [REPORT.json]');
@@ -27,6 +28,7 @@ assert.match(provenance.pack_content_hash, /^[a-f0-9]{64}$/);
 assert.equal(areas.size, records.length);
 
 const changes = [];
+const spriteCraft = loadSpriteCraft();
 function change(id, field, before, after, apply) {
   if (isDeepStrictEqual(before, after)) return;
   changes.push({ id, field, before, after });
@@ -50,6 +52,15 @@ function page(path) {
   assert(match, 'Missing Northstar guide template in ' + path);
   const root = JSDOM.fragment(match[1]).querySelector('.dex-page');
   assert(root, 'Missing guide content in ' + path);
+  // All card, evolution, and specimen state URLs for these exact stable
+  // species point at the same immutable artwork release as the native edit.
+  for (const image of root.querySelectorAll('img')) {
+    for (const attr of [...image.attributes]) {
+      const revised = craftSpriteUrl(spriteCraft, attr.value);
+      change(path, 'sprite.' + attr.name, attr.value, revised,
+        () => image.setAttribute(attr.name, revised));
+    }
+  }
   return { root, save: () => write(path, source.replace(match[0],
     () => match[0].replace(match[1], () => root.outerHTML))) };
 }
@@ -414,6 +425,12 @@ field('guide', '', catalog, 'game_data', {
   moves_sha256: fingerprint(JSON.stringify(moves)),
   areas_sha256: fingerprint(JSON.stringify([...areas])),
 });
+for (const [name, bytes] of spriteCraft.assets) {
+  const assetPath = spriteCraft.prefix + name;
+  if (output === '--check') assert.deepEqual(readFileSync(join(site, assetPath)), bytes, assetPath);
+  else write(assetPath, bytes);
+}
+field('guide', '', catalog, 'sprite_craft_release', spriteCraft.prefix);
 const body = JSON.stringify(catalog);
 const destination = 'releases/northstar-' + fingerprint(body).slice(0, 20) + '/pokedex.json';
 write(destination, body);
