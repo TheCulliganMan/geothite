@@ -69,10 +69,18 @@ pub(crate) static MED_ROOMS: LazyLock<Vec<DistrictRoom>> = LazyLock::new(|| {
     .expect("medical device district rooms")
 });
 
+pub(crate) static CITY_NORTH_ROOMS: LazyLock<Vec<DistrictRoom>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!(
+        "../../../../planning/minnesota/towns/world-city-north/room-plans.json"
+    ))
+    .expect("native northern public room plans")
+});
+
 pub(super) fn plan(name: &str) -> Option<&'static DistrictRoom> {
     ROOMS
         .iter()
         .chain(MED_ROOMS.iter())
+        .chain(CITY_NORTH_ROOMS.iter())
         .find(|room| room.name == name)
 }
 

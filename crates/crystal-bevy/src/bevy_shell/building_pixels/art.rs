@@ -23,6 +23,7 @@ mod mankato;
 mod marais;
 mod minneapolis;
 mod medtech;
+mod north_city;
 mod neighborhood_homes;
 mod roofs;
 mod scenery;
@@ -218,6 +219,8 @@ fn render(
         sprite.scenery(plot, street, morning);
     } else if sprite.is_site("MN_MINNEAPOLIS_PULSE_LAB") || sprite.is_site("MN_MINNEAPOLIS_DEVICE_WORKS") {
         sprite.medtech();
+    } else if sprite.north_city() {
+        // Unique public north-country landmark fronts use their exact live door.
     } else if plot.kind == Manor {
         sprite.manor();
     } else if plot.kind == House

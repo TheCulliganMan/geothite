@@ -272,7 +272,7 @@ fn room_dialogue(data: &mut GameDataSet, plan: &DistrictRoom, i: usize, label: &
     Ok(())
 }
 
-fn install_room(
+pub(crate) fn install_room(
     data: &mut GameDataSet,
     city: &MapModule,
     plan: &DistrictRoom,
