@@ -1265,6 +1265,30 @@ fn sync_battle_layout(
         } else {
             next
         };
+        // Use actual full-body frustum headroom for the ordinary command
+        // shot as well as action shots. This keeps small native species
+        // readable without altering world scale, face, or impact anchors.
+        // Source-row captures retain their original pixel registration.
+        let next = if frame.map_id.starts_with("Mn")
+            && !frame.source.as_ref().is_some_and(|source| {
+                source.battler_rows.iter().any(Option::is_some)
+            })
+        {
+            let mut close = next.action_dolly(shot_bodies, 0.70);
+            if close.camera == next.camera {
+                next
+            } else if !scenery.accepted()
+                || scenery.constrain_camera(&mut close, shot_bodies, viewport)
+            {
+                close
+            } else {
+                let mut restored = next;
+                scenery.constrain_layout(&mut restored, shot_bodies, viewport);
+                restored
+            }
+        } else {
+            next
+        };
         *establishing = Some(next.clone());
         layout.set_if_neq(next);
         *previous = Some(key);
