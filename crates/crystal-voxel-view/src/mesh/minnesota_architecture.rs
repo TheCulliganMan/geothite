@@ -1441,6 +1441,15 @@ fn stall_width(cells: &[&VisualTile], grid: &GridGeometry, tile: &VisualTile) ->
     None
 }
 
+// The existing quiz attendant stands in the Wheel booth's front service
+// bay (native map x9,y24, two gameplay tiles north of player x8,y26).
+// Its full pitched canopy was visibly covering the head at the standard
+// field camera. Keep that exact roof behind the standing point; other
+// vendors retain the previously authored service profile.
+fn fair_canopy_front(address:[i32;2])->f32 {
+    if address == [8,24] {3.25} else {1.54}
+}
+
 fn stall(
     mesh: &mut TerrainMeshData,
     grid: &GridGeometry,
@@ -1506,34 +1515,35 @@ fn stall(
     // blocked rear course rather than occupied counter/visitor cells.
     if width == 8 {
         let accent = midway::stripe(address, 0).unwrap_or(color);
+        let front = fair_canopy_front(address);
         stand.block([0.12, span - 0.12], [0.15, 2.48], [5.82, 5.99], TIMBER);
         for x in [0.35, span - 0.35] {
             stand.block([x - 0.19, x + 0.19], [0.0, 2.9], [4.3, 5.88], accent);
-            stand.block([x - 0.2, x + 0.2], [2.75, 3.0], [1.55, 4.33], TIMBER);
+            stand.block([x - 0.2, x + 0.2], [2.75, 3.0], [front + 0.01, 4.33], TIMBER);
         }
         for i in 0..width {
             let a = i as f32;
             let b = a + 1.;
             let band = if i % 2 == 0 { accent } else { CREAM };
-            // Sloped fabric spans the entire kiosk, not only its rear
-            // roof tile. This leaves an unobstructed 2.6-unit service gap.
-            stand.panel([[a, 2.72, 1.54], [b, 2.72, 1.54],
+            // Sloped fabric remains behind the native Wheel attendant;
+            // all other kiosks retain a complete front service canopy.
+            stand.panel([[a, 2.72, front], [b, 2.72, front],
                          [b, 3.06, 4.05], [a, 3.06, 4.05]], band);
-            stand.panel([[a, 2.48, 1.54], [b, 2.48, 1.54],
-                         [b, 2.72, 1.54], [a, 2.72, 1.54]], band);
+            stand.panel([[a, 2.48, front], [b, 2.48, front],
+                         [b, 2.72, front], [a, 2.72, front]], band);
             if snowy {
-                stand.panel([[a+0.035, 2.745, 1.64], [b-0.035, 2.745, 1.64],
+                stand.panel([[a+0.035, 2.745, front + 0.10], [b-0.035, 2.745, front + 0.10],
                              [b-0.035, 3.085, 4.02], [a+0.035, 3.085, 4.02]],
                              [0.89, 0.95, 0.98]);
             }
         }
-        stand.block([0.06, span - 0.06], [2.68, 2.78], [1.46, 1.57], CREAM);
+        stand.block([0.06, span - 0.06], [2.68, 2.78], [front - 0.08, front + 0.03], CREAM);
         // Mid-span horizontal string lighting: discrete warm lamps
         // distinguish every booth at night without creating a floor obstacle.
         for i in 1..width {
             let x = i as f32;
             let lamp = stand.surface.positions.len();
-            stand.block([x-0.075,x+0.075],[2.42,2.58],[1.48,1.62],GOLD);
+            stand.block([x-0.075,x+0.075],[2.42,2.58],[front - 0.06, front + 0.08],GOLD);
             city_lights::mark_window(stand.surface,lamp..stand.surface.positions.len(),start,false);
         }
     }
@@ -2179,6 +2189,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn fair_wheel_canopy_keeps_attendant_head_out_of_the_forward_roof() {
+        // Native x9,y24 actor's center is three 8px cells north of the
+        // south edge of the counter; the new front edge is behind this
+        // center. Other vendors and the rear roof course are unchanged.
+        assert!(super::fair_canopy_front([8,24]) > 3.0);
+        assert!(super::fair_canopy_front([8,24]) < 4.01);
+        assert_eq!(super::fair_canopy_front([86,58]),1.54);
+        assert_eq!(super::fair_canopy_front([16,24]),1.54);
     }
 
     #[test]
