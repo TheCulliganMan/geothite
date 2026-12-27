@@ -5656,14 +5656,15 @@ fn restore_visible_loaded_runtime_state(
     // without making that player leave town or granting fictional convoy
     // progress. Never replace a resumed conversation, battle, or active VM.
     let legacy_jo_arrival = {
+        let restored = runtime_shell.shell.snapshot()?;
         let state = runtime_shell.shell.session().state();
-        snapshot.overworld.map_name == "MnMinneapolis"
-            && snapshot.phase == RuntimeShellPhase::Overworld
-            && snapshot.battle.is_none()
-            && !snapshot.ui.text_window_open
-            && snapshot.ui.text.is_none()
-            && snapshot.ui.menu.is_none()
-            && snapshot.ui.pending_yes_no.is_none()
+        restored.overworld.map_name == "MnMinneapolis"
+            && restored.phase == RuntimeShellPhase::Overworld
+            && restored.battle.is_none()
+            && !restored.ui.text_window_open
+            && restored.ui.text.is_none()
+            && restored.ui.menu.is_none()
+            && restored.ui.pending_yes_no.is_none()
             && !runtime_shell.shell.has_pending_script_work()
             && runtime_shell.active_script_cursor.is_none()
             && runtime_shell.pending_scene_script.is_none()
