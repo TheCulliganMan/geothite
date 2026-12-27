@@ -18,6 +18,8 @@ pub(in crate::mesh) enum Asset {
     Store,
     Lodge,
     GateFive,
+    Spoon,
+    Wheel,
 }
 impl Asset {
     fn source(self) -> model_storage::Source<'static> {
@@ -49,12 +51,18 @@ impl Asset {
             Self::GateFive => {
                 model_storage::include_model!("models/northstar_architecture/fair-gate-five.glb")
             }
+            Self::Spoon => {
+                model_storage::include_model!("models/northstar_architecture/spoon.glb")
+            }
+            Self::Wheel => {
+                model_storage::include_model!("models/northstar_architecture/wheel.glb")
+            }
         }
     }
     fn width(self) -> f32 {
         match self {
             Self::Pulse | Self::Device => 16.,
-            Self::Bungalow | Self::Store | Self::Lodge => 8.,
+            Self::Bungalow | Self::Store | Self::Lodge | Self::Wheel => 8.,
             _ => 12.,
         }
     }
@@ -125,6 +133,8 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     static T: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static L: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static G: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static SP: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static W: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     let cache = match asset {
         Asset::Mobility => &M,
         Asset::Pulse => &P,
@@ -135,6 +145,8 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
         Asset::Store => &T,
         Asset::Lodge => &L,
         Asset::GateFive => &G,
+        Asset::Spoon => &SP,
+        Asset::Wheel => &W,
     };
     cache.get_or_init(|| decode(asset)).as_ref()
 }
@@ -220,7 +232,12 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
     if out.is_empty() || out.iter().map(|p| p.indices.len()).sum::<usize>() > 240_000 {
         return None;
     }
-    let depth = if asset == Asset::GateFive { 4. } else { 8. };
+    let depth = match asset {
+        Asset::GateFive => 4.,
+        Asset::Wheel => 6.,
+        _ => 8.,
+    };
+    let high = if asset == Asset::Wheel { 12.6 } else { 7. };
     if out
         .iter()
         .flat_map(|p| p.positions.iter())
@@ -228,7 +245,7 @@ fn decode(asset: Asset) -> Option<Vec<Piece>> {
             x < -0.02
                 || x > asset.width() + 0.02
                 || y < -0.02
-                || y > 7.0
+                || y > high
                 || z < -depth - 0.02
                 || z > 0.02
         })
@@ -299,6 +316,27 @@ pub(in crate::mesh) fn append_fitted(
     append_transformed(asset, target, origin, scale, snowy, variant)
 }
 
+// Preserve the previous park landmark's actual spoon anchor at pool
+// center, rather than creating a new source claim or changing its water.
+pub(in crate::mesh) fn append_spoon(
+    target: &mut SurfaceMeshData,
+    at: Vec3,
+    unit: f32,
+    snowy: bool,
+) -> bool {
+    if unit <= 0. {
+        return false;
+    }
+    append_transformed(
+        Asset::Spoon,
+        target,
+        at + Vec3::Z * 4. * unit,
+        Vec3::splat(unit),
+        snowy,
+        0,
+    )
+}
+
 fn append_transformed(
     asset: Asset,
     target: &mut SurfaceMeshData,
@@ -358,7 +396,11 @@ fn append_transformed(
                 // smooth normals with the live field shader; winter coats
                 // only upward roof and coping surfaces, never glass or letters.
                 if snowy
-                    && (p.y > 3.92 || (primitive.finish == Finish::Roof && p.y > 2.5))
+                    && (p.y > 3.92
+                        || (primitive.finish == Finish::Roof && p.y > 2.5)
+                        || (asset == Asset::Spoon
+                            && primitive.finish == Finish::Metal
+                            && p.y > 0.20))
                     && normal.y > 0.72
                     && matches!(
                         primitive.finish,
@@ -400,7 +442,13 @@ fn append_transformed(
             bounds[3] = bounds[3].max(bounds[2] + 0.001);
             scenery_finish::mark_source_glass(target, start..end, bounds, true);
         } else if primitive.finish == Finish::Light {
-            city_lights::mark_window(target, start..end, owner, false);
+            if asset == Asset::Wheel {
+                // Reuse the established emissive fair marquee shader; a
+                // single ride must not exhaust the city's point-light allocation.
+                target.uvs[start..end].fill([0., city_lights::UV_BASE + 2.]);
+            } else {
+                city_lights::mark_window(target, start..end, owner, false);
+            }
         }
     }
     target.positions.len() > owner
@@ -553,5 +601,40 @@ mod tests {
                 .iter()
                 .any(|&[x, y, _]| (x - 48.).abs() < 1. && y > 43.)
         );
+    }
+
+    #[test]
+    fn actual_landmark_models_fit_pool_and_wheel_native_counter() {
+        let unit = 8.;
+        let mut spoon = SurfaceMeshData::default();
+        let mut winter = SurfaceMeshData::default();
+        assert!(append_spoon(&mut spoon, Vec3::ZERO, unit, false));
+        assert!(append_spoon(&mut winter, Vec3::ZERO, unit, true));
+        assert_eq!(spoon.positions, winter.positions);
+        assert_ne!(spoon.colors, winter.colors);
+        assert!(
+            spoon
+                .positions
+                .iter()
+                .all(|&[x, y, z]| x >= 0. && x < 96. && y >= 0. && z.abs() < 16.)
+        );
+        assert!(spoon.positions.iter().any(|p| p[1] > 30.));
+        let grid = GridGeometry {
+            width: 8,
+            height: 6,
+            tile_width: unit,
+            tile_height: unit,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut wheel = SurfaceMeshData::default();
+        assert!(append(Asset::Wheel, &mut wheel, &grid, 0., 0., false));
+        assert!(wheel.positions.iter().all(|&[x, y, z]| x >= 0.
+            && x < 64.
+            && y >= 2.7 * unit
+            && y <= 12.6 * unit
+            && z > -48.
+            && z < -32.));
+        assert!(wheel.positions.iter().any(|p| p[1] > 90.));
     }
 }

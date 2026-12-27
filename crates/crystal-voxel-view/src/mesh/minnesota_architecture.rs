@@ -1533,7 +1533,7 @@ fn stall(
         }
     }
     midway::food_pavilion(&mut stand, address, width, snowy);
-    midway::append(&mut stand, address, width);
+    midway::append(&mut stand, address, width, snowy);
     let range = start..mesh.solid.positions.len();
     mesh.solid.cutaway_ranges.push(range.clone());
     mesh.depth_coverage_solid_ranges.push(range);

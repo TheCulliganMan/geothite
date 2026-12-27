@@ -84,3 +84,21 @@ All meshes/materials authored locally; no downloaded geometry or textures.
   existing fair attractions' collision-connectivity checks. No campaign
   required. Canonical Blender preview, asset and source generator are kept
   beside the other neighborhood models.
+
+## Regional icons
+
+- Spoon-inspired park sculpture: original polished, tapered sculptural
+  handle, closed double-wall concave bowl with rolled elliptical lip,
+  smoothly contoured lacquer cherry with subtle stem recess and swept
+  bronze stem. Exact existing Route 4 native pond source and rail layout;
+  the model stays within the former sculpture bounds and winter dusts
+  only the silver surface. No new pond claim or movement changes.
+- Fair Giant Wheel: actual authored twin circular rims, radial and
+  triangulated steel trusses, rear mechanical supports, central bearing,
+  sixteen independently level suspended gondolas with seats and safety
+  rails, and marquee/emissive lighting without consuming point-light
+  allocation. The existing 8-cell native midway counter [8,24] retains its
+  booth and service lane; the wheel is entirely above the rear mounting.
+- Editable spoon/wheel.blend and actual Blender previews, imported
+  native binary models, shared material-aware source generator
+  tools/build-northstar-icons.py; model bounds independently validated.

@@ -32,13 +32,27 @@ pub(super) fn stripe([x, y]: [i32; 2], bay: usize) -> Option<Paint> {
     }
 }
 
-pub(super) fn append(stand: &mut Structure<'_>, address: [i32; 2], width: usize) {
+pub(super) fn append(stand: &mut Structure<'_>, address: [i32; 2], width: usize, snowy: bool) {
     if vendors::append(stand, address, width) {
         vendors::countercraft(stand, address, width);
         return;
     }
     match (address, width) {
-        ([8, 24], 8) => stand.wheel(),
+        ([8, 24], 8) => {
+            // Existing whole counter source authenticates this exact rear
+            // wheel mount; keep its ground and service lane unchanged.
+            use super::south_districts::mobility_authored::{self, Asset};
+            if !mobility_authored::append(
+                Asset::Wheel,
+                stand.surface,
+                stand.grid,
+                stand.west,
+                stand.south,
+                snowy,
+            ) {
+                stand.wheel();
+            }
+        }
         ([16, 24], 8) => stand.ring_toss(),
         ([24, 24], 8) => stand.balloons(),
         ([32, 24] | [20, 64], 8) => stand.rosette(),
@@ -670,9 +684,9 @@ mod tests {
                 west: 0.,
                 south: 0.,
             };
-            append(&mut stand, address, width - 1);
+            append(&mut stand, address, width - 1, false);
             assert!(stand.surface.positions.is_empty());
-            append(&mut stand, address, width);
+            append(&mut stand, address, width, false);
             assert!(!surface.positions.is_empty());
             assert!(surface.normals.iter().flatten().all(|n| n.is_finite()));
             assert!(
@@ -683,7 +697,12 @@ mod tests {
                 }),
                 "{address:?}"
             );
-            assert_eq!(surface.indices.len() * 2, surface.positions.len() * 3);
+            if address == [8, 24] {
+                assert_eq!(surface.indices.len() * 4, surface.positions.len() * 3);
+                assert!(surface.positions.iter().all(|p| (0.0..=8.).contains(&p[0])));
+            } else {
+                assert_eq!(surface.indices.len() * 2, surface.positions.len() * 3);
+            }
             assert!(crate::city_lights::collect(&surface).is_empty());
         }
     }

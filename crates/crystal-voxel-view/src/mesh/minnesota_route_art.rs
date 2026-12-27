@@ -437,7 +437,12 @@ fn curved_tube(
 }
 
 fn sculpture(mesh: &mut SurfaceMeshData, at: Vec3, u: f32, snow: bool) {
-    // Spoonbridge: a bowed silver handle meets a wide, upward-tilted bowl,
+    if super::minnesota_architecture::south_districts::mobility_authored::append_spoon(
+        mesh, at, u, snow,
+    ) {
+        return;
+    }
+    // Spoonbridge fallback, if the authored binary is unavailable: a bowed silver handle meets a wide, upward-tilted bowl,
     // cradling one lacquered cherry. Shape is original, not a flat texture.
     let silver = [0.80, 0.88, 0.92, 1.];
     let points = (0..=20)
