@@ -99,10 +99,15 @@ pub(super) fn append(
         roof_color,
     );
     for x in [0.48, 23.52] {
+        let (front, back) = if x < 12. {
+            (15.78, 0.65)
+        } else {
+            (0.65, 15.78)
+        };
         h.panel(
             [
-                [x, eave, 0.65],
-                [x, eave, 15.78],
+                [x, eave, front],
+                [x, eave, back],
                 [x, ridge, 8.],
                 [x, ridge, 8.],
             ],
@@ -148,6 +153,15 @@ pub(super) fn append(
         ],
         cedar,
     );
+    h.panel(
+        [
+            [15.5, 4.72, 7.8],
+            [8.5, 4.72, 7.8],
+            [12., 7.8, 7.8],
+            [12., 7.8, 7.8],
+        ],
+        cedar,
+    );
     for x in [8.55, 15.45] {
         h.block([x - 0.19, x + 0.19], [0.42, 4.74], [0.14, 0.6], TIMBER);
     }
@@ -168,7 +182,7 @@ pub(super) fn append(
         };
         h.panel([p(i, 0.), p(i, 1.05), p(i + 1, 1.05), p(i + 1, 0.)], SPRUCE);
         h.panel(
-            [p(i, 1.04), p(i + 1, 1.04), p(i + 1, 1.20), p(i, 1.20)],
+            [p(i, 1.04), p(i, 1.20), p(i + 1, 1.20), p(i + 1, 1.04)],
             GOLD,
         );
     }
