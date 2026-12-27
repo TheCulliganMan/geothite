@@ -335,7 +335,8 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       assert.deepEqual(stages.map(s=>s.id),story.stages.map(s=>s.id));
       for(const index of story.stages) {
         const s=stages.find(s=>s.id===index.id);
-        assert.deepEqual([s.requires,s.grants],[index.requires,index.grants]);
+        assert.deepEqual([s.title,s.map,s.view,s.category,s.chapter],[index.title,index.map,index.view,index.category,index.chapter]);
+        assert.ok(Array.isArray(s.requires) && Array.isArray(s.grants));
         assert.ok(story.stagePages.some(page=>page.url===index.details && page.first<=index.id && index.id<=page.last));
       }
     }

@@ -33,7 +33,7 @@ const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:s
 const chapter={type:'integer',minimum:1};
 const category={enum:['main','required','alternate','optional','postgame']};
 const stageDetail=record({id:string,chapter,category,title:string,view:string,map:string,script:string,requires:list(string),grants:list(string),evidence:url});
-const stageIndex=record({id:string,chapter,category,title:string,view:string,map:string,requires:list(string),grants:list(string),details:url});
+const stageIndex=record({id:string,chapter,category,title:string,view:string,map:string,details:url});
 const witnessSteps=list(record({stage:string,via:{anyOf:[{type:'null'},list(record({from:string,to:string,kind:string}))]},
   local:list({type:'object'}),grants:list(string)}));
 const shapes={
