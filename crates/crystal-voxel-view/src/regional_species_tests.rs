@@ -1600,3 +1600,25 @@ fn native_folded_paper_family_distinct_notes_and_articulation_remain_attached() 
         }
     }
 }
+
+#[test]
+fn native_mining_starters_ore_crown_pellet_heart_and_furnace_articulation() {
+    for (i,species) in ["cindore","pelletor","mesablast"].into_iter().enumerate() {
+        let rig=fixture(species);check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("splitting molten iron ore crown")).count(),if i<2{1}else{0});
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("bright molten circular pellet heart")).count(),if i==1{1}else{0});
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("hollow flared iron furnace chimney")).count(),if i==2{1}else{0});
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("faceted articulated ore fist")).count(),2);
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+            for step in 0..4 {
+                rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native ore starter pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4 {
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+        }
+    }
+}
