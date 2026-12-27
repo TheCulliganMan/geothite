@@ -1,19 +1,19 @@
 {
-  "version": 2026122602,
+  "version": 2026122603,
   "edition": "minnesota-mille-lacs-basin-v01",
   "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
   "hosted": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "content": "43246225b99a6666435f6ed0a974a85b042e2f0a1747be0ee279864f89f4ad72",
-  "previousVersion": 2026122601,
+  "previousVersion": 2026122602,
   "desktop": {
-    "version": 2026122602,
+    "version": 2026122603,
     "raw": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
     "checksums": "c5305a06fefff62f86ded9600742da8ea68d1e969ac62426f0f1d335a0d7c861",
-    "previousVersion": 2026122601,
-    "previousWindowsClient": "21267c37fd1083d94f17b7e3f9fb61ec26c348c6e81973bd60c8aa83cbb2af8d",
+    "previousVersion": 2026122602,
+    "previousWindowsClient": "935ffed57868c2c8a59940e4bfbdaa93f0211951290743c81ee114e83c5c74f6",
     "previousPack": "e682f4473626b5c0062e7886bb6f4dd5a749506da226191bbaf5bc1e210d88e5",
-    "previousRelease": "northstar-quality-2d-2026122601-5f618930",
-    "previousChecksums": "5637b0d5245646de528308e227ad2691bd0cb7b26693352dac320ad8fb27e3c1"
+    "previousRelease": "northstar-quality-2d-2026122602-abec69a9",
+    "previousChecksums": "c5305a06fefff62f86ded9600742da8ea68d1e969ac62426f0f1d335a0d7c861"
   },
   "rendererSha256": "f3ec5aa0d743551454e80000cd76d4ab1bfcf5c9d5d19c3729048183a1d3c5fa"
 }
