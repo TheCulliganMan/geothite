@@ -685,10 +685,27 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("sjump", &["MnN2SouthConvoySpeech"]),
         ],
     );
-    for (label, a, b) in [
-        ("MnN2SouthConvoyNorth", ("24", "2"), ("25", "3")),
-        ("MnN2SouthConvoyEast", ("44", "18"), ("43", "19")),
-        ("MnN2SouthConvoyClinic", ("21", "13"), ("22", "13")),
+    movement(room, "MnN2SouthRushNorth", &["UP", "UP"]);
+    movement(room, "MnN2SouthRushWest", &["LEFT", "LEFT", "LEFT"]);
+    for (label, a, b, path) in [
+        (
+            "MnN2SouthConvoyNorth",
+            ("24", "2"),
+            ("25", "3"),
+            "MnN2SouthRushNorth",
+        ),
+        (
+            "MnN2SouthConvoyEast",
+            ("44", "18"),
+            ("43", "19"),
+            "MnN2SouthRushWest",
+        ),
+        (
+            "MnN2SouthConvoyClinic",
+            ("21", "13"),
+            ("22", "13"),
+            "MnN2SouthRush",
+        ),
     ] {
         put(
             room,
@@ -696,8 +713,8 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             vec![
                 c("moveobject", &[CAP, a.0, a.1]),
                 c("moveobject", &[CREW, b.0, b.1]),
-                c("applymovement", &[CAP, "MnN2SouthRush"]),
-                c("applymovement", &[CREW, "MnN2SouthRush"]),
+                c("applymovement", &[CAP, path]),
+                c("applymovement", &[CREW, path]),
                 c("sjump", &["MnN2SouthConvoySpeech"]),
             ],
         );
@@ -837,6 +854,7 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         &["Fine, fine! I give up. The others are at Rail Dispatch in MINNEAPOLIS!"],
     );
     let mut fight = page("MnN2SouthTailChallengeText");
+    fight.insert(0, c("appear", &[FIELD]));
     fight.extend([
         c(
             "winlosstext",
@@ -1033,7 +1051,7 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("appear", &[GUIDE]),
             c("moveobject", &[GUIDE, "23", "36"]),
             c("applymovement", &[ELLIS, "MnN2SouthEllisWalk"]),
-            c("turnobject", &[ELLIS, "RIGHT"]),
+            c("turnobject", &[ELLIS, "LEFT"]),
         ],
     );
     let i = cue.len() - 1;

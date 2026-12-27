@@ -462,3 +462,87 @@ fn cinematic_mankato_both_lanes_block_before_prairie_and_legacy_returns_are_safe
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
 }
+
+// The local fixture declares two earlier badges and a previously heard convoy.
+// The first fight has only a one-HP weak partner available. Blackout actually
+// heals the carried reserve and returns the player to the Mankato Center. The
+// second fight must be entered by walking the road again; no state is edited
+// after setup and no story result is injected.
+#[test]
+#[ignore = "requires final cinematic candidate via CRYSTAL_WINONA_TEST_PACK"]
+fn cinematic_tail_loss_blackout_reentry_actual_win() {
+    let (_, r, mut c) = fixture("MnR03C00R01", (18, 15), true);
+    let mut weak = r
+        .data()
+        .create_pokemon("NIBBIN", 3, crystal_core::models::Dv::default())
+        .expect("weak fixture partner");
+    weak.hp = 1;
+    let mut reserve = r
+        .data()
+        .create_pokemon("RIMEPELT", 22, crystal_core::models::Dv::default())
+        .expect("fainted reserve");
+    reserve.hp = 0;
+    let state = c.shell.shell.session_mut().state_mut();
+    state.badges.johto[1] = true;
+    state
+        .flags
+        .set_engine_flag("ENGINE_HIVEBADGE", true)
+        .expect("earlier Prairie");
+    for flag in ["EVENT_MN_N2_R3_CONVOY_ACTIVE", "EVENT_MN_N2_CONVOY_LEFT"] {
+        state
+            .flags
+            .set_event_flag(flag, true)
+            .expect("fixture earlier convoy");
+    }
+    state.last_spawn_map_constant = Some("MN_MANKATO_POKECENTER_1F".into());
+    assert!(state.storage.party.add_pokemon(weak));
+    assert!(state.storage.party.add_pokemon(reserve));
+    state.sync_party_from_storage();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    finish(&mut c);
+    travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 14));
+    super::northstar_ice_lair::page(&mut c, "MnN2SouthTailChallengeText");
+    assert!(!super::rochester_earned::try_battle(
+        &mut c,
+        &r,
+        "MN_N2_CONVOY_TAIL",
+        "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"
+    ));
+    assert!(!event(&c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
+    assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    assert_eq!(
+        c.snapshot().expect("blackout").overworld.map_name,
+        "MnMankatoPokecenter1F"
+    );
+    assert!(
+        c.snapshot()
+            .expect("Center restored reserve")
+            .party
+            .slots
+            .iter()
+            .all(|p| p.pokemon.hp > 0)
+    );
+    super::northstar_arc_campaign::switch_lead(&mut c, 1);
+    let (outside, inside) =
+        super::native_city_ports::city_port(&r, "MnMankato", "MnMankatoPokecenter1F");
+    indoor_walk(&mut c, &r, inside);
+    travel(&mut c, GameButton::Down, "MnMankato", outside);
+    finish(&mut c);
+    indoor_walk(&mut c, &r, (24, 2));
+    press(&mut c, GameButton::Up);
+    finish(&mut c);
+    travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 15));
+    // Entering the southern map normally triggers this fight. If this build
+    // arms coord events only on stepping, advance onto the visible approach.
+    if c.snapshot().expect("tail approach").ui.text.is_none() && !c.has_pending_script_work() {
+        travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 14));
+    }
+    super::northstar_ice_lair::page(&mut c, "MnN2SouthTailChallengeText");
+    assert!(super::rochester_earned::try_battle(
+        &mut c,
+        &r,
+        "MN_N2_CONVOY_TAIL",
+        "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"
+    ));
+    assert!(event(&c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
+}
