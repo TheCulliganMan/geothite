@@ -173,11 +173,11 @@ fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
         "MnGrandRapidsLoggingMuseumTalk1",
         &["MILL_START", "MILL_NOTE", "MILL_WHEEL"],
     )?;
-    // Explicitly boosted test team only for this isolated real optional battle.
-    for s in ["KINDLIT", "CROOKVEIL", "HAULGEIST"] {
+    // Explicitly boosted, fully evolved synthetic checkpoint team only for this isolated real optional battle.
+    for s in ["BOREALYNX", "VOYAGEAR", "CROOKVEIL"] {
         c.shell.shell.add_party_pokemon(
             s,
-            57,
+            65,
             None,
             None,
             "CHRIS",
