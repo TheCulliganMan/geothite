@@ -301,57 +301,148 @@ pub(super) fn finish(
 /// the lake and trees behind; no opaque blue slab masquerading as a truss.
 pub(super) fn lattice_tower(h: &mut Structure, x: f32, z: f32, snow: bool) {
     let (l, r, n, s) = (x + 0.14, x + 1.28, z + 0.13, z + 1.26);
-    h.block(
-        [x - 0.04, x + 1.46],
-        [0.28, 0.58],
-        [z - 0.025, z + 1.43],
-        SLATE,
-    );
+    let steel = [0.23, 0.36, 0.40];
+    let bright = [0.51, 0.59, 0.60];
+    // Four structural angle sections rise above the travelling span.
+    // Diagonal lattice panels, bearing plates, and exposed rivets avoid
+    // the old tall opaque pillars; tower face remains open in every view.
     for a in [l, r] {
         for b in [n, s] {
             h.block(
-                [a - 0.10, a + 0.10],
-                [0.58, 7.43],
-                [b - 0.10, b + 0.10],
+                [a - 0.13, a + 0.13],
+                [0.58, 9.85],
+                [b - 0.065, b + 0.065],
+                steel,
+            );
+            h.block(
+                [a - 0.065, a + 0.065],
+                [0.58, 9.85],
+                [b - 0.13, b + 0.13],
                 BLUE,
             );
             h.block(
-                [a - 0.045, a + 0.045],
-                [0.60, 7.43],
-                [b - 0.12, b - 0.10],
-                ZINC,
+                [a - 0.17, a + 0.17],
+                [0.58, 0.75],
+                [b - 0.17, b + 0.17],
+                IRON,
             );
-            h.block(
-                [a - 0.15, a + 0.15],
-                [0.58, 0.78],
-                [b - 0.15, b + 0.15],
-                GOLD,
-            );
+            for y in [0.76, 2.1, 3.45, 4.8, 6.15, 7.5, 8.85, 9.7] {
+                h.block(
+                    [a - 0.10, a + 0.10],
+                    [y - 0.12, y + 0.12],
+                    [b - 0.085, b + 0.085],
+                    bright,
+                );
+                h.block(
+                    [a - 0.034, a + 0.034],
+                    [y - 0.038, y + 0.038],
+                    [b - 0.105, b - 0.083],
+                    IRON,
+                );
+            }
         }
     }
-    for y in [0.83, 2.42, 4.01, 5.60, 7.19] {
+    for i in 0..7 {
+        let y = 0.76 + i as f32 * 1.3;
         for b in [n, s] {
-            beam(h, [l, y, b], [r, y, b], 0.078, BLUE);
+            beam(h, [l, y, b], [r, y, b], 0.075, steel);
+            beam(h, [l, y, b], [r, y + 1.3, b], 0.053, bright);
+            beam(h, [r, y, b], [l, y + 1.3, b], 0.053, steel);
         }
         for a in [l, r] {
-            beam(h, [a, y, n], [a, y, s], 0.078, BLUE);
+            beam(h, [a, y, n], [a, y, s], 0.075, steel);
+            beam(h, [a, y, n], [a, y + 1.3, s], 0.047, bright);
+            beam(h, [a, y, s], [a, y + 1.3, n], 0.047, steel);
         }
-        if y < 7.0 {
-            for b in [n, s] {
-                beam(h, [l, y, b], [r, y + 1.59, b], 0.055, ZINC);
-                beam(h, [r, y, b], [l, y + 1.59, b], 0.055, ZINC);
-            }
-            for a in [l, r] {
-                beam(h, [a, y, n], [a, y + 1.59, s], 0.05, BLUE);
-                beam(h, [a, y, s], [a, y + 1.59, n], 0.05, BLUE);
+    }
+    // Counterweight inside the tower and two guides, not painted stripes.
+    h.block(
+        [x + 0.30, x + 1.13],
+        [2.0, 3.15],
+        [z + 0.35, z + 1.05],
+        [0.39, 0.41, 0.40],
+    );
+    for y in [2.18, 2.51, 2.84] {
+        h.block(
+            [x + 0.30, x + 1.13],
+            [y, y + 0.055],
+            [z + 0.31, z + 0.35],
+            IRON,
+        );
+    }
+    for a in [x + 0.23, x + 1.18] {
+        beam(h, [a, 0.65, z + 0.70], [a, 9.76, z + 0.70], 0.028, bright);
+    }
+    // A small maintenance deck on each tower with an actual exposed
+    // two-groove wire sheave and cables. These circular forms establish
+    // instantly that the bridge is a lift, not an ordinary truss.
+    h.block(
+        [x - 0.05, x + 1.48],
+        [9.82, 10.0],
+        [z - 0.08, z + 1.47],
+        if snow { SNOW } else { IRON },
+    );
+    let (cx, cy, depth) = (x + 0.72, 10.48, z + 0.7);
+    for dd in [depth - 0.18, depth + 0.13] {
+        for i in 0..24 {
+            let t = i as f32 * std::f32::consts::TAU / 24.;
+            let u = (i + 1) as f32 * std::f32::consts::TAU / 24.;
+            let p = |angle: f32, radius: f32, z: f32| {
+                [cx + angle.cos() * radius, cy + angle.sin() * radius, z]
+            };
+            h.panel(
+                [
+                    p(t, 0.48, dd),
+                    p(u, 0.48, dd),
+                    p(u, 0.48, dd + 0.08),
+                    p(t, 0.48, dd + 0.08),
+                ],
+                IRON,
+            );
+            h.panel(
+                [
+                    p(t, 0.48, dd),
+                    p(t, 0.35, dd),
+                    p(u, 0.35, dd),
+                    p(u, 0.48, dd),
+                ],
+                bright,
+            );
+            if i % 4 == 0 {
+                beam(
+                    h,
+                    p(t, 0.12, dd + 0.04),
+                    p(t, 0.35, dd + 0.04),
+                    0.033,
+                    steel,
+                );
             }
         }
     }
+    beam(h, [cx, cy, z + 0.35], [cx, cy, z + 1.06], 0.12, steel);
+    for (a, b) in [(cx - 0.46, 3.15), (cx + 0.46, 5.0)] {
+        for dd in [depth - 0.1, depth + 0.21] {
+            beam(h, [a, b, dd], [a, cy, dd], 0.019, bright);
+        }
+    }
+    // Short red obstruction beacon on the roof rim with dark lens housing.
     h.block(
-        [x - 0.05, x + 1.48],
-        [7.39, 7.55],
-        [z - 0.08, z + 1.47],
-        if snow { SNOW } else { IRON },
+        [x + 1.14, x + 1.31],
+        [10.0, 10.34],
+        [z + 1.12, z + 1.28],
+        IRON,
+    );
+    h.block(
+        [x + 1.12, x + 1.33],
+        [10.34, 10.54],
+        [z + 1.10, z + 1.30],
+        RED,
+    );
+    h.block(
+        [x + 1.10, x + 1.35],
+        [10.54, 10.62],
+        [z + 1.08, z + 1.32],
+        IRON,
     );
 }
 pub(super) fn water_tower(h: &mut Structure, c: [f32; 2]) {
