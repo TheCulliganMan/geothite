@@ -625,7 +625,7 @@ pub const CAST: &[Design] = &[
         false,
         [1.53, 1.17],
         [
-            0xe69663, 0x615864, 0x555d3e, 0x383632, 0xbabd83, 0xf7bd41, 0x242330,
+            0xd1927a, 0x41485c, 0x3f536c, 0x243346, 0x667b92, 0x8ed0e2, 0x242938,
         ],
         (Hair::Fringe, Hat::None, Cut::Peacoat, Mark::Cuffs),
     ),

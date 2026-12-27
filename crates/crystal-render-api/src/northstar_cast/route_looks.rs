@@ -810,14 +810,15 @@ fn ice_operative(canvas: &mut Canvas, facing: Facing) {
     }
 }
 
-// Gray temples and brass buttons identify the enforcer without a cap.
+// Voss: dark swept-back hair, silver temple, lowered brows and a high
+// charcoal collar. The frost-blue diamond is the fictional Team ICE device.
 fn ice_enforcer(canvas: &mut Canvas, facing: Facing) {
     canvas.0[..4].fill([b'.'; 16]);
     canvas.layer(
         0,
         0,
         &[
-            ".....######", "...##ihhihh##", "..#iijjhhihiH#", "..#hiHhhhhHHH#",
+            ".....######", "...##ihhhih##", "..#iihhhhhihH#", "..#hiHhhhhHiH#",
         ],
     );
     match facing {
@@ -826,19 +827,22 @@ fn ice_enforcer(canvas: &mut Canvas, facing: Facing) {
                 3,
                 3,
                 &[
-                    "hiHsssshHH", "hHssllssHh", "hHsllllsHh", "hfffssfffh", "lsw#ll#wss",
-                    "hs#slls#hh",
+                    "hiHsssshHH", "hHssssssHh", "hHsllllsHh", "hff#ss#ffh",
+                    "lsw#ll#wsS", "hs#hllh#hh",
                 ],
             );
-            canvas.layer(3, 10, &["ggccgzzcgg", "vcCgccgcCC", "CczggzzcCC"]);
+            canvas.layer(3, 10, &["zzccCczczz", "vcCccCcCcC", "CczccCCcCC"]);
+            canvas.layer(10, 10, &[".m.", "mtm", ".m."]);
         }
         Facing::Back => {
             canvas.layer(3, 4, &["ihhhhhhhhh", "ihHhhhhHhh", "hhHhhhhHhH"]);
-            canvas.layer(3, 10, &["ggccccccgg", "cczzzzzzcc", "ccggggggcc"]);
+            canvas.layer(3, 10, &["zzcccccczz", "cczzzzzzcc", "ccCCCCCCcc"]);
+            canvas.layer(7, 10, &[".m.", "mtm", ".m."]);
         }
         Facing::Profile => {
-            canvas.layer(3, 3, &["hiHshhh", "HsssHhh", "ssslHhh", "#fff", "sl#wS", "sb#eh"]);
-            canvas.layer(6, 10, &["aggg", "#cgc"]);
+            canvas.layer(3, 3, &["hiHshhh", "HsssHhh", "ssslHhh", "#ff#", "sl#wS", "sS#eh"]);
+            canvas.layer(6, 10, &["azcc", "#cCc"]);
+            canvas.layer(9, 10, &[".m.", "mtm", ".m."]);
         }
     }
 }
