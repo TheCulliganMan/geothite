@@ -8,7 +8,7 @@ scene=bpy.context.scene
 coll=bpy.data.collections.new('Northstar named cast / fitted original uniforms');scene.collection.children.link(coll)
 parts=[]
 roles={'coat':(.035,.25,.40,1),'lining':(.89,.86,.72,1),'seam':(.11,.38,.52,1),
-'edge':(.024,.12,.20,1),'metal':(.8,.65,.37,1),'pants':(.085,.13,.24,1),'denim-fold':(.045,.075,.15,1)}
+'edge':(.024,.12,.20,1),'metal':(.8,.65,.37,1),'belt':(.07,.065,.045,1),'buckle':(.96,.92,.82,1),'pants':(.085,.13,.24,1),'denim-fold':(.045,.075,.15,1)}
 mat={}
 for r,c in roles.items():
  m=bpy.data.materials.new(r);m.diffuse_color=c;m.use_nodes=True
@@ -116,10 +116,10 @@ for side in [-1,1]:
  panel('voss','tailored winter coat front','coat',[(1.32,.004,.37),(1.48,.001,.375),(1.72,.006,.335),(1.98,.012,.38),(2.22,.035,.42),(2.42,.10,.31)],side,.024,.031)
  panel('voss','folded heavy lapel','edge',[(1.83,.032,.065),(1.97,.058,.17),(2.17,.10,.30),(2.36,.085,.35),(2.45,.16,.30)],side,.064,.027)
  panel('voss','welt seam','seam',[(1.45,.225,.337),(1.49,.215,.34),(1.53,.215,.337)],side,.055,.014)
- for yy in (1.74,1.96):button('voss',side*.111,yy,'metal',.030)
+ for yy in (1.74,1.96):button('voss',side*.135,yy,'metal',.044)
 ring_mesh('voss','raised stand collar','coat',[(2.40,.268,.218,-.028,0),(2.47,.257,.209,-.028,0),(2.55,.235,.194,-.022,0),(2.58,.23,.185,-.020,0)],28,.86,1)
-ring_mesh('voss','dark leather waist belt','edge',[(1.46,.37,.295,.024,0),(1.49,.383,.307,.024,0),(1.55,.365,.309,.024,0),(1.58,.35,.298,.021,0)],28,.86,1)
-button('voss',0,1.52,'metal',.040)
+ring_mesh('voss','dark leather waist belt','belt',[(1.46,.37,.295,.024,0),(1.49,.383,.307,.024,0),(1.55,.365,.309,.024,0),(1.58,.35,.298,.021,0)],28,.86,1)
+panel('voss','rectangular pale belt buckle','buckle',[(1.485,-.053,.053),(1.49,-.058,.058),(1.55,-.058,.058),(1.555,-.053,.053)],1,.045,.022,0)
 
 # Ivy: tapered scarlet clinic blouse, cream Peter Pan collar and
 # pressed waist. Existing native skirt, pin and dancing gait retained.

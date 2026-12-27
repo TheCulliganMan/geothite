@@ -120,16 +120,17 @@ for i,(a,b,c,d,w) in enumerate([
  ((.04,3.64,-.39),(.12,3.81,-.48),(.29,3.63,-.54),(.41,3.43,-.42),.17),
 ]):
  lock('reed','windswept red lock '+str(i),'hair-light' if i in (1,4) else 'hair',[a,b,c,d],w*.88,.060)
-# Captain Voss's authoritative closed charcoal crop and swept silver
-# streak use a tightly fitted scalp; no loose spikes or anime helmet.
-cap('voss',3.43,3.05,.553,3.73)
+# Current approved Voss: clipped severe crop with high forehead and short
+# temple stubble. Remove the superseded tall swept silver wave. All pieces
+# remain attached to HEAD exactly as the existing named-cast groom.
+cap('voss',3.48,3.15,.553,3.710)
 for i in range(5):
- x=-.44+i*.17
- lock('voss','combed wave '+str(i),'hair-light' if i==1 else 'hair',
- [(x,3.44,.37),(x-.01,3.61,.43),(min(.43,x+.18),3.70,.11),(min(.37,x+.12),3.53,-.41)],.094,.045)
-lock('voss','single silver temple streak','silver',[(-.49,3.40,.30),(-.41,3.64,.52),(-.10,3.80,.31),(.12,3.68,-.32)],.044,.030)
-for s in [-1,1]:
- lock('voss','clean temple','hair-shadow',[(s*.44,3.47,.19),(s*.53,3.38,.14),(s*.53,3.23,.02),(s*.48,3.07,.03)],.075,.046)
+ x=-.35+i*.145
+ lock('voss','close comb grain '+str(i),'hair-light' if i==1 else 'hair',
+ [(x,3.51,.30),(x-.005,3.60,.365),(min(.35,x+.10),3.665,.08),(min(.31,x+.09),3.55,-.31)],.064,.022)
+lock('voss','short muted crown part','hair-light',[(-.34,3.49,.24),(-.32,3.59,.35),(-.12,3.68,.13),(.05,3.61,-.25)],.025,.016)
+for side in [-1,1]:
+ lock('voss','cropped temple','hair-shadow',[(side*.44,3.47,.13),(side*.51,3.38,.10),(side*.52,3.29,.02),(side*.49,3.17,.02)],.045,.024)
 # Ivy: broad chestnut swept bangs, coiled high knot and actual gold pin.
 cap('ivy',3.36,2.94,.558,3.72)
 for s in [-1,1]:

@@ -39,10 +39,10 @@ pub(super) fn draw(m: &mut Figure, d: &Design) -> bool {
         assert_eq!(p.normals.len(), n);
         assert_eq!(p.indices.len(), 6 * (n - 2), "{}", p.name);
         assert!(p.indices.iter().all(|&i| (i as usize) < n), "{}", p.name);
-        let base = if group == "voss" { 0x222938 } else { d.hair_color };
+        let base = d.hair_color;
         let c = match p.role.as_str() {
             "hair" => base,
-            "hair-light" if group == "voss" => 0x41485c,
+            "hair-light" if group == "voss" => 0x343331,
             "hair-light" => shade(base, 1.19),
             "hair-shadow" => shade(base, 0.68),
             "silver" => 0x8a96ac,

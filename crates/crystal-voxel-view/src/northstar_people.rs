@@ -29,6 +29,15 @@ pub(crate) struct Model(u16);
 
 // Static, indexed identities keep lookup and actor-worker requests cheap, even
 // in the busy Fairgrounds. Only currently visible bodies are instantiated.
+// Voss's current approved native portrait is the short-cropped olive
+// greatcoat leader, not the superseded sleeveless blue officer. Keep this
+// 3D-only design separate from the verified classic packed sprite/palette.
+static VOSS_3D: Design = designs::field_design(
+    "mn_portrait_ice_enforcer", false, [1.53, 1.17],
+    [0xf7ce9c, 0x252523, 0x4a5a20, 0x202018, 0x323d16, 0xf7ce9c, 0x171918],
+    (designs::Hair::Crop, designs::Hat::None, Cut::Peacoat, designs::Mark::Cuffs),
+);
+
 static MODELS: std::sync::LazyLock<Vec<&'static Design>> = std::sync::LazyLock::new(|| {
     CAST.iter()
         .chain(EXTENDED_CAST_GROUPS.iter().flat_map(|group| group.iter()))
@@ -63,7 +72,8 @@ impl Model {
         MODEL_IDS.get(source).copied().map(Self)
     }
     fn design(self) -> &'static Design {
-        MODELS[usize::from(self.0)]
+        let d = MODELS[usize::from(self.0)];
+        if d.source == VOSS_3D.source { &VOSS_3D } else { d }
     }
     pub(crate) fn source(self) -> &'static str {
         self.design().source
@@ -162,6 +172,25 @@ mod tests {
     use crate::battle_view::trainers;
     use crate::new_bark_actors::character_meshes::{CharacterKind, kind_for_source};
     use std::collections::HashSet;
+
+    #[test]
+    fn voss_native_revised_olive_coat_preserves_the_existing_body_and_skin() {
+        let model=Model::find("mn_portrait_ice_enforcer").unwrap();
+        let old=CAST.iter().find(|d|d.source==model.source()).unwrap();
+        let d=model.design();
+        assert_eq!((d.height,d.width,d.female),(old.height,old.width,old.female));
+        assert_eq!(d.top,0x4a5a20);
+        assert_eq!(d.accent,0xf7ce9c);
+        assert!(d.hair==super::designs::Hair::Crop);
+        let f=model.figure();
+        assert_eq!(f.positions.len(),f.joints.len());
+        assert_eq!(f.positions.len(),f.weights.len());
+        assert!(f.positions.iter().flatten().all(|x|x.is_finite()));
+        assert!(f.weights.iter().all(|w|(w.iter().sum::<f32>()-1.).abs()<0.0001));
+        for joint in [5u16,6,8,9] {
+            assert!(f.joints.iter().zip(&f.colors).any(|(j,c)|j[0]==joint && c[1]>c[0] && c[0]>c[2]),"olive sleeve must cover live arm joint {joint}");
+        }
+    }
 
     #[test]
     fn uncustomized_trainers_wear_the_fitted_field_model() {
