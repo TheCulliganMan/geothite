@@ -552,7 +552,7 @@ fn cinematic_legacy_prairie_jo_on_city_continue_and_native_reentry() {
         "EVENT_MN_N2_CONVOY_LEFT",
         "EVENT_MN_N2_CONVOY_TAIL_DEFEATED",
     ];
-    for in_city in [true, false] {
+    for in_city in [false, true] {
         let (root, r, mut c) = if in_city {
             fixture("MnMinneapolis", (41, 63), true)
         } else {
@@ -579,6 +579,11 @@ fn cinematic_legacy_prairie_jo_on_city_continue_and_native_reentry() {
             assert!(!event(&c, flag), "legacy fixture must not contain {flag}");
         }
         if in_city {
+            // Initial fixture map load happened before its declared earlier
+            // badge was installed. The saved checkpoint represents a fully
+            // idle legacy player, not a callback in mid-execution.
+            finish(&mut c);
+            assert!(!c.has_pending_script_work());
             c = continued(c, &root, &r, "legacy-prairie-city-before-jo");
         } else {
             let road = &r.data().maps["MnR03C00R00"];
