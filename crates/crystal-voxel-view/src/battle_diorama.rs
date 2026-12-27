@@ -270,123 +270,133 @@ fn ridge_paint(layer: usize, x: f32, t: f32, env: Env) -> Vec3 {
         base
     }
 }
-fn ridge_copse(
+// A distant woodland should read as a contiguous canopy, not separately
+// modeled landscape props. The real near trees retain their detailed models;
+// the far bluff keeps a dense, source-space canopy heightfield with softly
+// scalloped crown tops. No collision, billboard or extra foliage instance.
+fn woodland_cover(layer: usize, x: f32, t: f32) -> f32 {
+    let l = layer as f32;
+    // The tree line descends toward ravines and retreats from occasional
+    // exposed slopes. Keep the entire upland backbone wooded, not a row of
+    // identical ornamental islands.
+    let front = 0.235 + 0.064 * (x * 0.23 + l).sin() + 0.036 * (x * 0.77 + 1.3 * l).cos();
+    let back = 0.78 + 0.075 * (x * 0.18 - l).cos() + 0.026 * (x * 0.69 + l).sin();
+    let band = smooth((t - front) / 0.105) * smooth((back - t) / 0.12);
+    let glade = smooth(((x * 0.32 + l * 1.4).sin() + (x * 0.61).cos() * 0.28 - 0.70) / 0.50)
+        * smooth((0.50 - t) / 0.20);
+    band * (1. - glade * 0.77)
+}
+fn canopy_micro(layer: usize, x: f32, d: f32) -> (f32, f32) {
+    // A spatially jittered, overlapping crown field. Each crown has a
+    // consistent center and size, while shared edges are nested into the
+    // forest mass. All coordinates belong to the bluff, never the camera.
+    let spacing = 0.74 - layer as f32 * 0.10;
+    let (a, b) = ((x / spacing).floor() as i32, (d / spacing).floor() as i32);
+    let mut height = 0.0;
+    let mut pigment = 0.5;
+    for z in b - 1..=b + 1 {
+        for k in a - 1..=a + 1 {
+            let id = (k as u32).wrapping_mul(16777619)
+                ^ (z as u32).wrapping_mul(2166136261)
+                ^ (layer as u32).wrapping_mul(0x9e3779b9);
+            let cx = (k as f32 + 0.5 + (seed(id.wrapping_add(31)) - 0.5) * 0.64) * spacing;
+            let cz = (z as f32 + 0.5 + (seed(id.wrapping_add(53)) - 0.5) * 0.64) * spacing;
+            let r = spacing * (0.72 + 0.19 * seed(id.wrapping_add(79)));
+            let q = ((x - cx) / r).powi(2) + ((d - cz) / (r * 0.88)).powi(2);
+            let crown = (1. - q).max(0.).sqrt() * (0.57 + 0.33 * seed(id.wrapping_add(113)));
+            if crown > height {
+                height = crown;
+                pigment = seed(id.wrapping_add(137));
+            }
+        }
+    }
+    (height, pigment)
+}
+fn wooded_point(layer: usize, x: f32, t: f32, env: Env) -> Vec3 {
+    let p = ridge_point(layer, x, t, env);
+    let cover = woodland_cover(layer, x, t);
+    let (crown, _) = canopy_micro(layer, x, p.dot(BACK));
+    let scale = if layer == 0 { 1. } else { 0.80 };
+    let winter = if env == Env::Ice { 0.84 } else { 1. };
+    // Stay beneath the previous highest individual silhouette. Continuous
+    // low crest relief suggests crowns with depth rather than giant bumps.
+    p + Vec3::Y * (cover * (0.25 + crown * 0.78) * scale * winter)
+}
+fn wooded_paint(layer: usize, x: f32, t: f32, env: Env) -> Vec3 {
+    let base = ridge_paint(layer, x, t, env);
+    let p = ridge_point(layer, x, t, env);
+    let (crown, pigment) = canopy_micro(layer, x, p.dot(BACK));
+    let (deep, light) = match (layer, env) {
+        (0, Env::Ice) => (Vec3::new(0.07, 0.14, 0.14), Vec3::new(0.26, 0.39, 0.39)),
+        (_, Env::Ice) => (Vec3::new(0.15, 0.25, 0.29), Vec3::new(0.35, 0.45, 0.47)),
+        (0, _) => (Vec3::new(0.025, 0.085, 0.037), Vec3::new(0.12, 0.25, 0.11)),
+        _ => (Vec3::new(0.08, 0.17, 0.10), Vec3::new(0.22, 0.32, 0.23)),
+    };
+    // Interleaved dark crown recesses and warmer/snow-dusted upper leaves.
+    // Enough contrast remains after the existing distance fog.
+    let treetops = deep.lerp(
+        light,
+        (smooth((crown - 0.32) / 0.54) * 0.80 + pigment * 0.20).clamp(0., 1.),
+    );
+    base.lerp(treetops, woodland_cover(layer, x, t))
+}
+fn canopy_tuft(
     mesh: &mut SurfaceMeshData,
     root: Vec3,
     r: f32,
     h: f32,
     phase: f32,
-    shade: Vec3,
+    pigment: Vec3,
     pine: bool,
 ) {
-    // Small narrow trunks support distinct vertical woodland silhouettes.
-    // Layered, irregular crown skirts and tapered leaders read as real
-    // conifers/hardwoods at distance rather than rocks along a ridgeline.
-    const S: usize = 7;
-    let trunk_top = root + Vec3::Y * h * 0.35;
-    let trunk_color = tint(shade, 0.64);
-    for side in [RIGHT, BACK] {
-        triangle(
-            mesh,
-            root - side * r * 0.08,
-            root + side * r * 0.08,
-            trunk_top,
-            trunk_color,
-        );
-        triangle(
-            mesh,
-            root + side * r * 0.08,
-            root - side * r * 0.08,
-            trunk_top,
-            trunk_color,
-        );
-    }
-    let base = mesh.positions.len() as u32;
-    for row in 0..3 {
-        for j in 0..S {
-            let theta = j as f32 * std::f32::consts::TAU / S as f32 + phase + row as f32 * 0.23;
-            let (s, c) = theta.sin_cos();
-            let course = if pine {
-                [0.72, 0.92, 0.38][row]
-            } else {
-                [0.64, 0.98, 0.64][row]
-            };
-            let radius = r
-                * course
-                * (1. + 0.20 * (theta * 3. + phase).sin() + 0.08 * (theta * 5. - phase).cos());
-            let height = if pine {
-                [0.26, 0.45, 0.76][row]
-            } else {
-                [0.34, 0.55, 0.82][row]
-            };
-            let rise = h * (height + 0.075 * (theta * 2. + phase).sin());
-            let point = root + RIGHT * (c * radius) + BACK * (s * radius * 0.86) + Vec3::Y * rise;
-            let up = if row == 0 {
-                -0.12
-            } else if row == 1 {
-                0.18
-            } else {
-                0.66
-            };
-            let normal = (RIGHT * c + BACK * s + Vec3::Y * up).normalize();
-            mesh_vertex(
-                mesh,
-                point,
-                normal,
-                tint(
-                    shade,
-                    0.79 + 0.13 * row as f32 + 0.08 * (theta + phase).cos(),
-                ),
-            );
-        }
-    }
-    let tip = base + 3 * S as u32;
-    mesh_vertex(
-        mesh,
-        root + RIGHT * (r * 0.11 * phase.sin()) + Vec3::Y * h,
-        Vec3::Y,
-        tint(shade, 1.13),
-    );
-    let bottom = tip + 1;
-    mesh_vertex(
-        mesh,
-        root + Vec3::Y * h * 0.27,
-        Vec3::Y * (-1.),
-        tint(shade, 0.64),
-    );
+    // Tiny exposed treetops emerge from the connected foliage skin. Unlike
+    // the old boulder-sized props, all roots are buried into the canopy;
+    // only the upper leafy tier shapes the actual skyline.
+    const S: usize = 6;
+    let first = mesh.positions.len() as u32;
     for j in 0..S {
-        let a = base + j as u32;
-        let b = base + ((j + 1) % S) as u32;
-        let c = a + S as u32;
-        let d = b + S as u32;
-        let e = c + S as u32;
-        let f = d + S as u32;
-        mesh.indices
-            .extend([bottom, b, a, a, b, d, a, d, c, c, d, f, c, f, e, e, f, tip]);
+        let theta = j as f32 * std::f32::consts::TAU / S as f32 + phase;
+        let (a, b) = theta.sin_cos();
+        let rr = r * (1. + (theta * 3. + phase).sin() * 0.14);
+        let y = h * (0.16 + 0.16 * (theta * 2. + phase).cos());
+        mesh_vertex(
+            mesh,
+            root + RIGHT * (a * rr) + BACK * (b * rr) + Vec3::Y * y,
+            (RIGHT * a + BACK * b + Vec3::Y * 0.35).normalize(),
+            tint(pigment, 0.84),
+        );
+    }
+    let tip = first + S as u32;
+    let top = root + RIGHT * (r * 0.17 * phase.sin()) + Vec3::Y * h * if pine { 1. } else { 0.75 };
+    mesh_vertex(mesh, top, Vec3::Y, tint(pigment, 1.17));
+    for j in 0..S {
+        let a = first + j as u32;
+        let b = first + ((j + 1) % S) as u32;
+        // RIGHT/HORIZONTAL back basis has the source terrain's winding.
+        mesh.indices.extend([b, a, tip]);
     }
 }
 fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
     if env == Env::Cave {
         return;
     }
-    // The old face had two large triangles sharing one linear peak. A
-    // regular 101 by 13 indexed mesh per ridge gives continuous slope normals
-    // across ravines, without a visible polygon seam or overdraw burden.
-    const COLS: usize = 101;
-    const ROWS: usize = 13;
+    // Continuous triangulated mesh with canopy relief and smooth normals:
+    // 12,240 triangles, below the prior 16,024 individual-prop approach.
+    const COLS: usize = 171;
+    const ROWS: usize = 19;
     for layer in 0..2 {
         let first = mesh.positions.len() as u32;
         for row in 0..ROWS {
             let t = row as f32 / (ROWS - 1) as f32;
             for col in 0..COLS {
-                let x = col as f32 * 0.68 - 34.;
-                let point = ridge_point(layer, x, t, env);
+                let x = col as f32 * 0.4 - 34.;
+                let point = wooded_point(layer, x, t, env);
                 let tx =
-                    ridge_point(layer, x + 0.04, t, env) - ridge_point(layer, x - 0.04, t, env);
+                    wooded_point(layer, x + 0.04, t, env) - wooded_point(layer, x - 0.04, t, env);
                 let tz =
-                    ridge_point(layer, x, t + 0.006, env) - ridge_point(layer, x, t - 0.006, env);
+                    wooded_point(layer, x, t + 0.006, env) - wooded_point(layer, x, t - 0.006, env);
                 let norm = tx.cross(tz).normalize_or_zero();
-                mesh_vertex(mesh, point, norm, tint(ridge_paint(layer, x, t, env), 1.));
+                mesh_vertex(mesh, point, norm, tint(wooded_paint(layer, x, t, env), 1.));
                 if row > 0 && col > 0 {
                     let i = first + (row * COLS + col) as u32;
                     let a = i - COLS as u32 - 1;
@@ -396,53 +406,29 @@ fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
                 }
             }
         }
-        // Irregular interlocking groves continue down the shoulder. Upper
-        // and lower trees overlap in projection; selective open areas show
-        // real pale bluff stone rather than evenly spaced pebbles.
-        for row in 0..2 {
-            let count = if row == 0 { 94 } else { 48 };
-            for i in 0..count {
-                let id = i + row * 203 + layer as u32 * 480 + 1901;
-                let step = if row == 0 { 0.70 } else { 1.31 };
-                let x =
-                    (i as f32 - (count as f32 - 1.) * 0.5) * step + (seed(id + 19) - 0.5) * 1.02;
-                let stand = (x * 0.41 + 0.9 * row as f32).sin() * 0.68 + (x * 0.13).cos() * 0.32;
-                if (row == 1 && stand < -0.28)
-                    || (layer == 0 && stand > 0.87 && seed(id + 47) < 0.28)
-                {
-                    continue;
-                }
-                let t = if row == 0 {
-                    0.47 + (x * 0.27 + 0.7).sin() * 0.11 + (seed(id + 57) - 0.5) * 0.34
-                } else {
-                    0.33 + (x * 0.33 - 0.6).cos() * 0.08 + (seed(id + 57) - 0.5) * 0.24
-                }
-                .clamp(0.21, 0.69);
-                let root = ridge_point(layer, x, t, env) - Vec3::Y * 0.024;
-                let pine = env == Env::Ice || seed(id + 101) > 0.60;
-                let r = 0.36 + seed(id + 83) * 0.31;
-                let h = if pine {
-                    0.72 + seed(id + 37) * 0.47
-                } else {
-                    0.59 + seed(id + 37) * 0.38
-                };
-                let woodland = match (layer, env) {
-                    (0, Env::Ice) => Vec3::new(0.12, 0.24, 0.25),
-                    (_, Env::Ice) => Vec3::new(0.24, 0.37, 0.39),
-                    (0, _) => Vec3::new(0.06, 0.17, 0.085),
-                    _ => Vec3::new(0.18, 0.29, 0.24),
-                };
-                let color = woodland.lerp(ridge_paint(layer, x, t, env), seed(id + 81) * 0.34);
-                ridge_copse(
-                    mesh,
-                    root,
-                    r * if pine { 0.73 } else { 1. },
-                    h,
-                    seed(id + 71) * 6.28,
-                    color,
-                    pine,
-                );
+        // Forest skyline relief is intentionally attached to the contiguous
+        // crown field, with gaps and overlapping groups rather than planted
+        // rows. Tiny tips cannot detach or turn into giant distant rocks.
+        for i in 0..88 {
+            let id = i + layer as u32 * 113 + 811;
+            let x = (i as f32 - 43.5) * 0.77 + (seed(id + 11) - 0.5) * 0.64;
+            let t = 0.49 + 0.065 * (x * 0.43 + layer as f32).sin() + (seed(id + 17) - 0.5) * 0.105;
+            if seed(id + 37) < 0.15 || woodland_cover(layer, x, t) < 0.85 {
+                continue;
             }
+            let root = wooded_point(layer, x, t, env) - Vec3::Y * 0.13;
+            let pine = env == Env::Ice || seed(id + 61) > 0.60;
+            let r = 0.17 + 0.13 * seed(id + 74);
+            let h = 0.31 + 0.15 * seed(id + 96);
+            canopy_tuft(
+                mesh,
+                root,
+                r,
+                h,
+                seed(id + 53) * 6.28,
+                wooded_paint(layer, x, t, env),
+                pine,
+            );
         }
     }
 }
@@ -705,8 +691,8 @@ mod tests {
         for env in [Env::Meadow, Env::Forest, Env::Ice] {
             let mut m = SurfaceMeshData::default();
             ridges(&mut m, env);
-            assert!(m.positions.len() > 9000 && m.positions.len() < 14000);
-            assert!(m.indices.len() / 3 < 18500);
+            assert!(m.positions.len() > 2 * 171 * 19 && m.positions.len() < 7800);
+            assert!(m.indices.len() / 3 > 12240 && m.indices.len() / 3 < 13500);
             assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
             assert!(
                 m.positions
@@ -725,6 +711,13 @@ mod tests {
                 let b = ridge_point(0, x, 1., env);
                 assert!(summit.y > a.y + 0.50 && summit.y > b.y + 0.50);
                 assert!((ridge_point(0, x + 0.05, 0.5, env).y - summit.y).abs() < 0.09);
+                assert_eq!(wooded_point(0, x, 0., env), a);
+                assert_eq!(wooded_point(0, x, 1., env), b);
+                // True continuous forest backbone, calibrated to smaller
+                // height than the old miniature individual tree props.
+                assert!(woodland_cover(0, x, 0.50) > 0.95);
+                assert!(wooded_point(0, x, 0.50, env).y > summit.y + 0.22);
+                assert!(wooded_point(0, x, 0.50, env).y < summit.y + 1.0);
             }
         }
         let mut m = SurfaceMeshData::default();
