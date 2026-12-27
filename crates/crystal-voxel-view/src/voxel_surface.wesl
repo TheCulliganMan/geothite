@@ -655,6 +655,171 @@ fn river_froth(map: vec2<f32>, phase: f32, pixel: f32, impact: f32) -> f32 {
     return feather * (0.13 + froth * 0.53 + crest * 0.26);
 }
 
+// Original Northstar interior floor pigments: use physical source pixel
+// coordinates but continuous analytic inlay and filtered grain. There is
+// no nearest-neighbor sample of the handheld floor artwork.
+fn ns_mask(v:f32,edge:f32,aa:f32)->f32 {
+    return 1.0-smoothstep(edge-aa,edge+aa,v);
+}
+fn ns_band(v:f32,edge:f32,width:f32,aa:f32)->f32 {
+    return ns_mask(abs(v-edge),width,aa);
+}
+fn ns_ellipse(p:vec2<f32>,r:vec2<f32>)->f32 {return length(p/r);}
+fn ns_stone(p:vec2<f32>,aa:f32)->vec3<f32> {
+    let cloud=mineral_field(vec3<f32>(p*0.045,5.1));
+    let shale=mineral_field(vec3<f32>(p*0.16,11.0));
+    let speckle=mineral_field(vec3<f32>(p*2.3,4.0));
+    let resolved=1.0-smoothstep(0.4,1.4,aa);
+    let vein=ns_band(sin(p.x*0.046+p.y*0.025+cloud*3.2),0.,0.07,max(0.015,aa*0.055));
+    let q=vec2<f32>(p.x+floor(p.y/16.0)*8.0,p.y);
+    let seam=min(abs(fract(q.x/24.0+0.5)-0.5)*24.0,abs(fract(q.y/16.0+0.5)-0.5)*16.0);
+    let joint=ns_mask(seam,0.21,aa);
+    let base=vec3<f32>(0.62,0.58,0.48)*(0.90+cloud*0.16+(shale-0.5)*0.05+(speckle-0.5)*0.07*resolved);
+    return mix(base+vec3<f32>(0.015,0.013,0.004)*vein,vec3<f32>(0.33,0.32,0.29),joint*0.55);
+}
+fn ns_wood(p0:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    var p=p0;
+    if kind==1.0 {
+        let group=vec2<f32>(floor(p0.x/12.0),floor(p0.y/12.0));
+        if fract((group.x+group.y)*0.5)>0.1 {p=p0.yx;}
+    }
+    let row=floor(p.y/4.8);
+    let length=32.0+mineral_hash(vec3<f32>(row,12.0,8.0))*13.0;
+    let shifted=p.x+mineral_hash(vec3<f32>(row,6.0,4.0))*31.0;
+    let piece=vec2<f32>(floor(shifted/length),row);
+    let panel=mineral_hash(vec3<f32>(piece,11.0));
+    let wide=mineral_field(vec3<f32>(p.x*0.035,p.y*0.4,7.0));
+    let fine=mineral_field(vec3<f32>(p.x*0.13,p.y*3.4,4.0));
+    let grain=0.5+0.5*sin(p.y*3.7+wide*2.2+p.x*0.055);
+    let resolved=1.0-smoothstep(0.22,0.85,aa);
+    let seam=min(abs(fract(shifted/length+0.5)-0.5)*length,abs(fract(p.y/4.8+0.5)-0.5)*4.8);
+    let join=ns_mask(seam,0.10,aa);
+    let oak=select(select(vec3<f32>(0.28,0.145,0.075),vec3<f32>(0.25,0.145,0.085),kind==1.0),vec3<f32>(0.20,0.15,0.115),kind==2.0);
+    let pigment=0.80+panel*0.24+wide*0.10+(fine-0.5)*0.080*resolved-pow(grain,6.0)*0.09*resolved;
+    return mix(oak*pigment,oak*0.44,join*0.68);
+}
+fn ns_weave(p:vec2<f32>,aa:f32)->f32 {
+    let fine=1.0-smoothstep(0.18,0.95,aa);
+    let coarse=1.0-smoothstep(0.5,1.65,aa);
+    let warp=sin(p.x*5.2)*sin(p.y*5.2);
+    let twill=sin((p.x+p.y)*1.8)*sin((p.x-p.y)*1.8);
+    return 1.0+warp*0.055*fine+twill*0.055*coarse;
+}
+fn ns_runner(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    var u=p.x-160.0;
+    var v=p.y;
+    var width=64.0;
+    if kind==4.0 {u=p.y-64.0;v=p.x;width=32.0;}
+    let edge=min(u,width-u);
+    let body=vec3<f32>(0.23,0.047,0.064);
+    let border=vec3<f32>(0.39,0.21,0.10);
+    let warm=vec3<f32>(0.53,0.36,0.16);
+    let center=abs(u-width*0.5);
+    let along=abs(fract(v/32.0+0.5)-0.5)*32.0;
+    let diamond=center/(width*0.29)+along/11.0;
+    let ornament=ns_band(diamond,1.0,0.065,max(0.01,aa*0.11));
+    let petal=ns_band(center/(width*0.17)+along/6.0,1.0,0.075,max(0.01,aa*0.13));
+    let inner=ns_mask(center,1.0,aa)*ns_mask(along,1.2,aa);
+    var col=mix(body,border,ornament*0.60+petal*0.38+inner*0.43);
+    col=mix(col,vec3<f32>(0.085,0.033,0.035),ns_mask(edge,1.45,aa));
+    col=mix(col,warm,ns_band(edge,2.4,0.38,aa)*0.85+ns_band(edge,4.8,0.34,aa)*0.74);
+    return col*ns_weave(p,aa);
+}
+fn ns_compass(p:vec2<f32>,center:vec2<f32>,r:vec2<f32>,aa:f32,stone:vec3<f32>)->vec3<f32> {
+    let q=p-center;
+    let v=ns_ellipse(q,r);
+    let a=max(0.006,aa/min(r.x,r.y));
+    let navy=vec3<f32>(0.035,0.085,0.15);
+    let gold=vec3<f32>(0.59,0.405,0.16);
+    let dark=vec3<f32>(0.17,0.15,0.115);
+    var result=mix(stone,dark,ns_mask(v,1.0,a));
+    result=mix(result,gold,ns_mask(v,0.925,a));
+    result=mix(result,navy,ns_mask(v,0.86,a));
+    result=mix(result,gold,ns_band(v,0.75,0.018,a));
+    let axy=abs(q);
+    let cross=max(ns_mask(axy.x,0.73,aa)*ns_mask(axy.y,r.y*0.59,aa),ns_mask(axy.y,0.73,aa)*ns_mask(axy.x,r.x*0.58,aa));
+    let point=axy.x/(r.x*0.55)+axy.y/(r.y*0.55);
+    let arms=ns_mask(point,1.0,a)*ns_mask(min(axy.x,axy.y),1.9,aa);
+    let diag=ns_mask(abs(axy.x-axy.y*r.x/r.y),0.58,aa)*ns_mask(point,0.75,a);
+    result=mix(result,gold,max(max(cross,arms),diag));
+    return mix(result,vec3<f32>(0.81,0.72,0.46),ns_mask(length(q),2.0,aa));
+}
+fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind<=2.0 {return ns_wood(p,kind,aa);}
+    if kind<=4.0 {return ns_runner(p,kind,aa);}
+    let stone=ns_stone(p,aa);
+    if kind==5.0 {return stone;}
+    let gold=vec3<f32>(0.54,0.37,0.15);
+    let navy=vec3<f32>(0.045,0.10,0.16);
+    if kind==6.0 {
+        let local=p-vec2<f32>(32.0,64.0);
+        var col=mix(stone,vec3<f32>(0.33,0.29,0.21),max(ns_band(local.y,29.,0.25,aa),ns_band(local.y,34.,0.25,aa))*0.70);
+        for(var i=0u;i<4u;i=i+1u) {
+            let cx=select(48.0+f32(i)*64.0,304.0,i==3u);
+            let q=local-vec2<f32>(cx,20.0);
+            let d=length(q);
+            let tint=select(select(vec3<f32>(0.42,0.095,0.09),vec3<f32>(0.11,0.30,0.48),i==1u),select(vec3<f32>(0.58,0.37,0.09),vec3<f32>(0.10,0.37,0.31),i==3u),i>=2u);
+            col=mix(col,gold,ns_mask(d,12.3,aa));
+            col=mix(col,tint,ns_mask(d,10.4,aa));
+            col=mix(col,vec3<f32>(0.84,0.79,0.62),ns_mask(abs(q.x)+abs(q.y),3.4,aa));
+        }
+        return col;
+    }
+    if kind==7.0 || kind==8.0 {
+        let local=p-vec2<f32>(select(32.0,256.0,kind==8.0),128.0);
+        let edge=min(min(local.x,128.-local.x),min(local.y,96.-local.y));
+        let cut=min(min(local.x+local.y,128.-local.x+local.y),min(local.x+96.-local.y,224.-local.x-local.y));
+        let shape=min(edge,cut*0.7071-5.65);
+        let color=select(vec3<f32>(0.065,0.25,0.24),vec3<f32>(0.075,0.17,0.32),kind==8.0);
+        var rug=mix(color,navy,ns_mask(shape,2.9,aa));
+        rug=mix(rug,gold,ns_band(shape,4.9,0.45,aa));
+        rug=mix(rug,color*1.3,ns_band(shape,7.5,0.30,aa));
+        let d=abs(fract(local.x/12.0+0.5)-0.5)+abs(fract(local.y/12.0+0.5)-0.5);
+        rug+=vec3<f32>(0.026,0.030,0.022)*ns_mask(d,0.065,max(0.008,aa/12.));
+        return mix(stone,rug*ns_weave(local,aa),smoothstep(0.5-aa,0.5+aa,shape));
+    }
+    if kind==9.0 {return ns_compass(p,vec2<f32>(208.,176.),vec2<f32>(30.,22.),aa,stone);}
+    if kind>=10.0 && kind<=12.0 {
+        let local=p-vec2<f32>(16.,16.);
+        let q=abs(local-vec2<f32>(64.,56.));
+        let shape=max(max(q.x/54.,q.y/40.),(q.x+q.y)/75.);
+        let a=max(0.006,aa/40.);
+        let hue=select(select(vec3<f32>(0.40,0.075,0.09),vec3<f32>(0.095,0.28,0.47),kind==11.0),vec3<f32>(0.49,0.30,0.08),kind==12.0);
+        var result=mix(stone,navy,ns_mask(shape,1.04,a));
+        result=mix(result,hue,ns_mask(shape,0.98,a));
+        result=mix(result,gold,ns_band(shape,0.90,0.015,a));
+        result=mix(result,stone*0.83,ns_mask(shape,0.83,a));
+        for(var i=0u;i<2u;i=i+1u) {
+            let d=ns_ellipse(local-vec2<f32>(40.+f32(i)*48.,56.),vec2<f32>(10.,8.5));
+            result=mix(result,hue,ns_mask(d,1.,max(0.02,aa/8.5)));
+            result=mix(result,gold,ns_band(d,0.76,0.07,max(0.02,aa/8.5)));
+        }
+        return result;
+    }
+    if kind==13.0 {
+        let local=p-vec2<f32>(192.,64.);
+        let edge=min(min(local.x,128.-local.x),min(local.y,96.-local.y));
+        let cut=min(min(local.x+local.y,128.-local.x+local.y),min(local.x+96.-local.y,224.-local.x-local.y));
+        let shape=min(edge,cut*0.7071-5.65);
+        var green=vec3<f32>(0.085,0.25,0.19)*(0.94+fract(local.y/24.0)*0.14);
+        green=mix(green,vec3<f32>(0.55,0.66,0.45),ns_band(local.x,64.,0.32,aa)*0.82);
+        let circle=ns_ellipse(local-vec2<f32>(64.,48.),vec2<f32>(24.,22.));
+        green=mix(green,gold,ns_band(circle,1.,0.020,max(0.006,aa/22.)));
+        green=ns_compass(local,vec2<f32>(64.,48.),vec2<f32>(9.,8.),aa,green);
+        var court=mix(green,navy,ns_mask(shape,4.,aa));
+        court=mix(court,gold,ns_band(shape,5.6,0.50,aa));
+        return mix(stone,court,smoothstep(0.5-aa,0.5+aa,shape));
+    }
+    let local=p-vec2<f32>(192.,96.);
+    let q=local-vec2<f32>(64.,31.);
+    let d=ns_ellipse(q,vec2<f32>(54.,26.));let a=max(0.006,aa/26.);
+    var mosaic=mix(stone,vec3<f32>(0.20,0.14,0.26),ns_mask(d,1.,a));
+    mosaic=mix(mosaic,gold,ns_band(d,0.89,0.022,a));
+    mosaic=mix(mosaic,stone,ns_mask(d,0.79,a));
+    mosaic=mix(mosaic,vec3<f32>(0.36,0.23,0.45),ns_band(ns_ellipse(q,vec2<f32>(34.,14.)),1.,0.022,max(0.01,aa/14.)));
+    return ns_compass(local,vec2<f32>(64.,31.),vec2<f32>(14.,10.),aa,mosaic);
+}
+
 @fragment
 fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     var in=raw;
@@ -1099,6 +1264,17 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             surface.material.base_color = vec4<f32>(mix(surface.material.base_color.rgb,
                 mineral,exposed),surface.material.base_color.a);
         }
+    }
+    // High-resolution Northstar floor material charts are authored from
+    // exact source glyph footprints, and never alter a height or a warp.
+    let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
+        && in.uv.y>=10000.0 && in.uv.y<25360.0;
+    if ns_floor {
+        let k=floor((in.uv.y-10000.0)/1024.0);
+        let p=vec2<f32>(in.uv.x-84050.0,in.uv.y-10000.0-k*1024.0);
+        let aa=clamp(max(length(uv_dx),length(uv_dy))*0.55,0.035,2.0);
+        let pigment=ns_floor_color(p,k,aa);
+        surface.material.base_color=vec4<f32>(surface.material.base_color.rgb*pigment,surface.material.base_color.a);
     }
     // Reserved source-guarded room finishes and live entry cloth, separate from atlas UVs,
     // live water, fountain threads and the rock material coordinate ranges.
@@ -1907,6 +2083,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         dot(surface.material.reflectance, vec3<f32>(0.333333)) * 0.08, 0.0);
     if source_paving { response = vec3<f32>(0.94, 0.025, 0.30); }
     if source_fabric { response = vec3<f32>(0.98, 0.02, 0.15); }
+    if ns_floor {
+        let k=floor((in.uv.y-10000.0)/1024.0);
+        let cloth=(k==3.0 || k==4.0 || k==7.0 || k==8.0);
+        response=select(select(vec3<f32>(0.42,0.035,0.55),vec3<f32>(0.64,0.035,0.55),k<=2.0),vec3<f32>(0.94,0.02,0.18),cloth);
+    }
+
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
     if source_mineral { response = vec3<f32>(0.96, 0.025, 0.30); }
     if source_buoy { response = vec3<f32>(0.65, 0.035, 0.40); }
