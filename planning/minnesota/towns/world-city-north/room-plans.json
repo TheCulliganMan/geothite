@@ -33,7 +33,7 @@
     ],
     "residents": [
       {
-        "sprite": "SPRITE_POKEFAN_M",
+        "sprite": "SPRITE_MN_VAR_RICE_HARVESTER",
         "at": [
           8,
           6
@@ -148,7 +148,7 @@
     ],
     "residents": [
       {
-        "sprite": "SPRITE_POKEFAN_M",
+        "sprite": "SPRITE_MN_VAR_TUNNEL_ENGINEER",
         "at": [
           8,
           5
@@ -166,7 +166,7 @@
         ]
       },
       {
-        "sprite": "SPRITE_SCIENTIST",
+        "sprite": "SPRITE_SUPER_NERD",
         "at": [
           11,
           8
@@ -263,7 +263,7 @@
     ],
     "residents": [
       {
-        "sprite": "SPRITE_FISHER",
+        "sprite": "SPRITE_MN_VAR_HARBOR_MECHANIC",
         "at": [
           8,
           5
@@ -280,7 +280,7 @@
         ]
       },
       {
-        "sprite": "SPRITE_POKEFAN_F",
+        "sprite": "SPRITE_MN_VAR_ICE_ANGLER_F",
         "at": [
           11,
           8
@@ -383,7 +383,7 @@
     ],
     "residents": [
       {
-        "sprite": "SPRITE_SCIENTIST",
+        "sprite": "SPRITE_MN_VAR_FOSSIL_RESEARCHER",
         "at": [
           8,
           6
@@ -401,7 +401,7 @@
         ]
       },
       {
-        "sprite": "SPRITE_FISHER",
+        "sprite": "SPRITE_MN_VAR_WILDLIFE_RANGER",
         "at": [
           8,
           9
@@ -498,7 +498,7 @@
     ],
     "residents": [
       {
-        "sprite": "SPRITE_SCIENTIST",
+        "sprite": "SPRITE_MN_VAR_WEATHER_WATCHER",
         "at": [
           8,
           7
@@ -516,7 +516,7 @@
         ]
       },
       {
-        "sprite": "SPRITE_TEACHER",
+        "sprite": "SPRITE_MN_VAR_PARK_RANGER",
         "at": [
           11,
           8
@@ -617,7 +617,7 @@
     ],
     "residents": [
       {
-        "sprite": "SPRITE_POKEFAN_M",
+        "sprite": "SPRITE_MN_VAR_CANOE_GUIDE",
         "at": [
           8,
           5
@@ -735,7 +735,7 @@
     ],
     "residents": [
       {
-        "sprite": "SPRITE_POKEFAN_M",
+        "sprite": "SPRITE_MN_VAR_BACKCOUNTRY_GUIDE",
         "at": [
           8,
           5
@@ -753,7 +753,7 @@
         ]
       },
       {
-        "sprite": "SPRITE_TEACHER",
+        "sprite": "SPRITE_MN_VAR_FIELD_RANGER",
         "at": [
           11,
           8

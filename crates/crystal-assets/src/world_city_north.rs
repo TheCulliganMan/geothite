@@ -313,7 +313,7 @@ fn add_moorhead_yard(
     for (id, sprite, (x, y), facing, lines) in [
         (
             "MnWcnMoorheadDockWorker",
-            "SPRITE_FISHER",
+            "SPRITE_MN_VAR_RIVER_WARDEN",
             (12, 29),
             "RIGHT",
             [
@@ -325,7 +325,7 @@ fn add_moorhead_yard(
         ),
         (
             "MnWcnMoorheadScaleClerk",
-            "SPRITE_POKEFAN_M",
+            "SPRITE_CLERK",
             (29, 33),
             "LEFT",
             [
@@ -417,6 +417,14 @@ impl GameDataSet {
                     warp(x, y, &plan.constant, 3),
                     warp(x, y + 1, &constant, sidewalk),
                 ],
+            );
+            ensure!(
+                plan.residents
+                    .iter()
+                    .all(|p| !p.sprite.starts_with("SPRITE_MN_VAR_")
+                        || self.sprite_palette_defaults.contains_key(&p.sprite)),
+                "northern city actual regional uniform unavailable {}",
+                plan.name
             );
             install_room(self, &city, plan, sidewalk)?;
             if lot.town == "MnMoorhead" {
