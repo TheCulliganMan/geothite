@@ -181,6 +181,26 @@ fn painted_variant(name: &str, block: u16) -> Option<(&'static str, u16)> {
     }
 }
 
+/// These are complete authored crown drawings in the current regional
+/// landscape sheets. Unlike donor pixel equality, their geometry survives
+/// the deliberate new canopy artist. The caller also verifies all four
+/// native quadrants are wall and never promotes props/mixed plots.
+fn route_canopy(name: &str, block: u16, glyphs: &[u8; 16]) -> bool {
+    match name {
+        "mn_outdoor_johto_stairs" => matches!(block, 0xa5 | 0xa6 | 0xb0..=0xb5)
+            && glyphs.iter().all(|g| matches!(g, 0x9d..=0x9f | 0xc8..=0xcb)),
+        "mn_outdoor_headwaters_stairs" | "mn_headwaters" | "mn_river_park" =>
+            glyphs.iter().all(|g| matches!(g, 0xf0..=0xfe)),
+        "mn_winter_headwaters_stairs" =>
+            matches!(block, 0x8e | 0x8f | 0x90 | 0x93..=0x95 | 0x9b..=0x9d | 0xa0 | 0xa4 | 0xa6),
+        "mn_winter_headwaters" =>
+            matches!(block, 0x86..=0x88 | 0x8a | 0x8c..=0x8f | 0x92 | 0x94 | 0x95),
+        "mn_headwaters_thaw" =>
+            matches!(block, 0x8a | 0xa1 | 0xba | 0xbb | 0xbf..=0xc1 | 0xc6 | 0xc8 | 0xcc | 0xd0 | 0xd5 | 0xd6 | 0xd8 | 0xdb..=0xdd | 0xe4),
+        _ => false,
+    }
+}
+
 struct Sheet<'a> {
     layout: &'a [[u8; 16]],
     pixels: &'a [[u8; 16]],
@@ -392,6 +412,22 @@ pub(super) fn resolve<'a>(
         mothlight::project(runtime, name, source.layout, &mut result, &donor, blocks);
     } else if let Some((first, parents)) = repaint {
         mothlight::restore(runtime, name, source.layout, &mut result, first, parents);
+    }
+    // Keep newly drawn full crowns volumetric. Do this after Mothlight's
+    // existing archive restoration, which covers only the old donor blocks.
+    if let (Some(sheet), Some(crown)) = (
+        runtime.data().tilesets.get(name),
+        runtime.runtime_file("data/tilesets/johto_metatiles.bin")
+            .and_then(|bytes| bytes.as_chunks::<16>().0.get(5)),
+    ) {
+        for (i, drawing) in result.iter_mut().enumerate() {
+            if source.layout.get(i).is_some_and(|art| route_canopy(name, i as u16, art))
+                && sheet.collision.get(&format!("{i:02x}")).is_some_and(|v|
+                    v.len() == 4 && v.iter().all(|token| token == "WALL"))
+            {
+                *drawing = Some(Drawing { tileset: "johto", block: 5, glyphs: *crown });
+            }
+        }
     }
     Some(result)
 }
