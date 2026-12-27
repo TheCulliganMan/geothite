@@ -9,7 +9,10 @@ use super::super::{
 use super::northstar_ice_lair::{event, page, walk};
 use super::winona::{continue_in_place, finish, load, travel};
 use crystal_assets::AssetRoot;
-use crystal_core::{input::GameButton::Up, models::Dv};
+use crystal_core::{
+    input::GameButton::{Down, Left, Right, Up},
+    models::Dv,
+};
 use crystal_runtime::CrystalRuntime;
 
 fn fixture(
@@ -121,6 +124,12 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     capture(&mut c, "rapids-intercept");
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
+    walk(&mut c, &r, (45, 24));
+    travel(&mut c, Right, "MnGrandRapids", (46, 24));
+    page(&mut c, "MnGrandRapidsEastCheckEvidenceText");
+    assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
+    finish(&mut c);
+    super::winona::at(&mut c, "MnGrandRapids", (45, 24));
     walk(&mut c, &r, (21, 24));
     travel(&mut c, Up, "MnGrandRapidsSurveyDepot", (12, 19));
     page(&mut c, "MnN2NorthMnGrandRapidsSurveyDepotArrivalText");
@@ -129,6 +138,16 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
     assert!(event(&c, "EVENT_MN_N2_DULUTH_WITNESS_CALL"));
+    walk(&mut c, &r, (12, 18));
+    travel(&mut c, Down, "MnGrandRapids", (21, 24));
+    walk(&mut c, &r, (45, 24));
+    travel(&mut c, Right, "MnGrandRapids", (47, 24));
+    travel(&mut c, Right, "MnR10C00R00", (0, 10));
+    assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
+    let (_, _, mut old) = fixture("MnGrandRapids", (47, 24), &[], None);
+    arrival(&mut old);
+    travel(&mut old, Left, "MnGrandRapids", (45, 24));
+    assert!(!event(&old, "EVENT_MN_DEPOT_CLEARED"));
 }
 #[test]
 #[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK"]
