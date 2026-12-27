@@ -10,6 +10,7 @@ use super::super::{
 use super::{SIDES, curve, eyes, mantle, mouth, point, sweep};
 
 mod karst;
+mod orthocone;
 mod snail;
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
@@ -23,8 +24,8 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "karstalker" => karst::sculpt(m, 2),
         "trilume" => trilobite(m, false),
         "panoplite" => trilobite(m, true),
-        "siphlet" => cephalopod(m, false),
-        "obelurk" => cephalopod(m, true),
+        "siphlet" => orthocone::sculpt(m, false),
+        "obelurk" => orthocone::sculpt(m, true),
         "leechimp" => leech(m, false),
         "leechurge" => leech(m, true),
         "rondive" => whirligig(m),
@@ -205,91 +206,6 @@ fn trilobite(m: &mut Model, adult: bool) {
                 |t, _| (4.2 - 2.7 * t, edge.lerp(shield, t)),
             );
             m.leaf(arm, LIGHT, [s * 19, 38, 30], [s * 48, 11, 48], 10, 8);
-        }
-    }
-}
-
-fn cephalopod(m: &mut Model, adult: bool) {
-    let end = if adult { [42, 123, -35] } else { [14, 91, -10] };
-    let [skin, line] = [DARK, LIGHT].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 33, 0], [28, 27, 29], |p| {
-        let chevron = (p.y - 0.73 * p.x.abs() + 0.49).abs();
-        skin.lerp(line, ((0.22 - chevron) * 7.).clamp(0., 1.))
-    });
-    m.ball(HEAD, INK, [0, 40, 12], [24, 16, 21]);
-    eyes(m, [40, 28], 11, 7);
-    let jaw = mouth(m, DARK, [30, 37], 13, 15, 4);
-    m.taper(HEAD, LIGHT, [0, 35, 30], [0, 28, 39], 6, 1);
-    m.taper(jaw, LIGHT, [0, 25, 29], [0, 29, 38], 5, 1);
-    let [shell, edge, white] = [LIGHT, DARK, WHITE].map(|i| m.pigment(i));
-    let base = point([0, 46, 0]);
-    let axis = (point(end) - base).normalize();
-    let across = axis.cross(Vec3::Z).normalize();
-    let levels = if adult { 4. } else { 2. };
-    m.surface(HEAD, "spire", [40, 64], |row, theta| {
-        let t = ((row as f32 - 1.) / 63.).max(0.);
-        let ridge = (TAU * levels * t - theta).cos();
-        let lip = if row <= 2 {
-            1.
-        } else {
-            ((ridge - 0.37) * 2.4).clamp(0., 1.)
-        };
-        let flute = (theta * 11. + t * TAU).cos();
-        let r = if row == 0 {
-            0.
-        } else {
-            (35. + 5.2 * lip + 1.4 * flute) * (1. - t).powf(0.79)
-        };
-        let (z, x) = theta.sin_cos();
-        let p = base.lerp(point(end), t) + r * (across * x + across.cross(axis) * z);
-        let nacre = (x * 0.64 + z * 0.77 - 0.7).max(0.);
-        (
-            p,
-            shell
-                .lerp(white, nacre + 0.18 * flute.max(0.))
-                .lerp(edge, lip),
-        )
-    });
-    for (s, arm, foot, hind) in SIDES {
-        m.hinge(arm, [s * 20, 26, -4]);
-        if adult {
-            m.brow([s * 11, 47, 27], DARK, [10, 4, 5], s * 22);
-        }
-        m.tilt(
-            arm,
-            LIGHT,
-            [s * 29, 24, -1],
-            [13, 10, 27],
-            [27, -27 * s, -10 * s],
-        );
-        // The adult's spire puts the old arm bases below the hip blend.
-        // Root the walking tentacles inside the mantle so the tips can
-        // clear a full stride without pulling away from the body.
-        if adult {
-            m.taper(foot, DARK, [s * 9, 45, 6], [s * 15, 14, 24], 11, 8);
-            m.taper(hind, DARK, [s * 9, 44, -6], [s * 21, 13, -18], 11, 8);
-        }
-        curve(
-            m,
-            foot,
-            DARK,
-            8,
-            &[[s * 10, 24, 15], [s * 16, 9, 27], [s * 24, 10, 37]],
-        );
-        for i in 0..3 {
-            m.ball(foot, LIGHT, [s * (19 + i * 4), 12, 31 + i * 5], [5, 4, 4]);
-            m.ball(foot, DARK, [s * (20 + i * 4), 14, 33 + i * 5], [3, 2, 3]);
-        }
-        curve(
-            m,
-            hind,
-            DARK,
-            7,
-            &[[s * 13, 26, -11], [s * 22, 9, -19], [s * 35, 7, -20]],
-        );
-        if adult {
-            m.taper(HEAD, DARK, [s * 18, 43, 3], [s * 42, 70, 0], 12, 2);
-            m.leaf(arm, DARK, [s * 22, 33, -3], [s * 53, 16, -45], 20, 9);
         }
     }
 }
