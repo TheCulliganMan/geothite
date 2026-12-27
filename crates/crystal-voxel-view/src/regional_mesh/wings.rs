@@ -102,7 +102,8 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
         "rustlebee" | "patchebee" | "rivetqueen" => insects::bee(m, name),
         "mayquip" | "hatchrush" => insects::mayfly(m, name),
-        "midgebit" | "skeeterex" | "mosquitan" => insects::mosquito(m, name),
+        "midgebit" | "skeeterex" => insects::mosquito_authored(m, name),
+        "mosquitan" => insects::mosquito(m, name),
         "wrigglet" | "pupump" => insects::wriggler(m, name),
         "tussnip" | "silksod" | "dakotaskip" => insects::skipper(m, name),
         "clickit" | "windhopper" => insects::hopper(m, name),

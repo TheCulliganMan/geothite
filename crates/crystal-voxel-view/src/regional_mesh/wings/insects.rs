@@ -384,6 +384,22 @@ pub(super) fn mayfly(m: &mut Model, name: &str) {
     legs_from(m, DARK, 22, 25, [5, y, 10]);
 }
 
+// Cloud-authored Northstar mosquito family. The unrelated Mosquitan
+// remains on its separate native procedural model.
+pub(super) fn mosquito_authored(m: &mut Model, name: &str) {
+    super::super::starter_sculpts::append(m, name);
+    let (lid, _) = m.eye_joints(HEAD, 63, 6);
+    m.pair(lid, WHITE, [10, 63, 34], [7, 9, 5]);
+    m.eyes(HEAD, [0, 63, 38], 10, 6);
+    m.jaw([0, 57, 32]);
+    for (s, ear) in EARS {
+        m.hinge(ear, [s * 5, 71, 21]);
+        if name == "skeeterex" {
+            m.brow([s * 9, 69, 36], DARK, [10, 3, 4], s * 29);
+        }
+    }
+}
+
 pub(super) fn mosquito(m: &mut Model, name: &str) {
     let vampire = name == "skeeterex";
     let giant = name == "mosquitan";
@@ -943,83 +959,21 @@ pub(super) fn caddis(m: &mut Model, name: &str) {
     }
 }
 
+// Cloud-authored original native ant surfaces, with the existing dynamic eye,
+    // jaw, antenna, brow, and tripod joints still owned by the production rig.
 pub(super) fn ant(m: &mut Model, name: &str) {
-    let guard = name == "barricant";
-    let r = if guard { 31 } else { 20 };
-    m.ball(BODY, DARK, [0, 32, 1], [18, 17, 26]);
-    // A single droplet narrows at the waist. Its far end curls up as
-    // it fills, and the white reflections follow the actual surface.
-    abdomen(
-        m,
-        [[0, 31, -7], [0, 49 + r, -44 - r]],
-        [r, r, if guard { -6 } else { -2 }],
-        |t, x, up| {
-            let shine = (0.43..0.61).contains(&t) && (x + 0.41).abs() < 0.2 && up > 0.;
-            // The upturned tip presents the underside of the drop from
-            // behind. Give the rear flank its own reflected highlight.
-            let reflection = (0.66..0.83).contains(&t) && (x - 0.79).abs() < 0.12 && up < 0.;
-            let glint = (0.81..0.9).contains(&t) && (x - 0.38).abs() < 0.11 && up < 0.;
-            let pigment = if shine || reflection || glint {
-                WHITE
-            } else if t < 0.18 || up < -0.81 && t < 0.53 {
-                DARK
-            } else {
-                LIGHT
-            };
-            let falloff = 1.24 - 0.33 * t - 0.77 * t.powi(5);
-            (falloff, pigment)
-        },
-    );
-    m.ball(HEAD, DARK, [0, 41, 28], [19, 18, 20]);
-    let (lid, _) = m.eye_joints(HEAD, 42, 6);
-    m.pair(lid, WHITE, [11, 42, 43], [7, 8, 5]);
-    m.eyes(HEAD, [0, 42, 48], 11, 6);
-    let jaw = m.jaw([0, 32, 36]);
-    m.ball(jaw, INK, [0, 31, 42], [9, 5, 7]);
-    m.ball(jaw, DARK, [0, 28, 42], [9, 4, 8]);
-    // Keep the stalks rooted inside the skull through the full attack lean.
-    feelers(m, DARK, LIGHT, [6, 47, 25], 24);
-    for s in [-1, 1] {
-        let tooth = if guard { 74 } else { 58 };
-        m.tilt(HEAD, LIGHT, [s * 15, 33, 38], [4, 3, 5], [0, s * 25, 0]);
-        m.taper(jaw, LIGHT, [s * 10, 32, 38], [s * 15, 26, tooth - 8], 6, 8);
-        m.taper(
-            jaw,
-            LIGHT,
-            [s * 15, 26, tooth - 8],
-            [s * 4, 33, tooth],
-            7,
-            1,
-        );
-        m.brow(
-            [s * 11, 50, 42],
-            if guard { LIGHT } else { DARK },
-            [10, 3, 5],
-            s * if guard { 21 } else { -6 },
-        );
-        if guard {
-            m.tilt(jaw, DARK, [s * 15, 30, 58], [5, 3, 11], [4, s * 9, 0]);
-            m.taper(jaw, LIGHT, [s * 12, 27, 56], [s * 5, 30, 62], 4, 1);
-            m.leaf(HEAD, DARK, [s * 14, 41, 32], [s * 25, 55, 21], 7, 6);
-        }
+    m.eye_joints(HEAD, 42, 6);
+    m.jaw([0, 32, 36]);
+    for (s, crest) in EARS {
+        m.hinge(crest, [s * 6, 47, 25]);
+        let brow = if s < 0 {
+            crate::regional_species::LEFT_BROW
+        } else {
+            crate::regional_species::RIGHT_BROW
+        };
+        m.hinge(brow, [s * 11, 50, 42]);
     }
-    // The guard braces its hooked forelegs out to either side of the gate.
-    // Its middle pair plants forward beneath the mandibles.
-    for (s, fore, middle, rear) in [
-        (-1, LEFT_FOOT, RIGHT_FOOT, LEFT_HIND),
-        (1, RIGHT_FOOT, LEFT_FOOT, RIGHT_HIND),
-    ] {
-        for (z, joint) in [(-1, rear), (0, middle), (1, fore)] {
-            let span = if guard { 44 + 6 * z } else { 29 };
-            let knee = [s * (span - 9), 28 + 4 * z, z * 22];
-            let toe = [s * span, 4, z * 31 + 3];
-            let radius = if guard { 6 } else { 4 };
-            m.taper(joint, DARK, [s * 8, 30, z * 12], knee, radius + 1, radius);
-            m.ball(joint, DARK, knee, [radius + 1; 3]);
-            m.taper(joint, DARK, knee, toe, radius, 3);
-            m.tilt(joint, DARK, toe, [6, 4, 8], [0, -s * 29, 0]);
-        }
-    }
+    super::super::starter_sculpts::append(m, name);
 }
 
 pub(super) fn dragonfly(m: &mut Model, name: &str) {

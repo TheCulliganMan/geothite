@@ -1,7 +1,7 @@
 //! Original Blender starter sculpts evaluated into the exact existing
 //! regional skin. Art palette weights are independent of normal/shiny bank.
 use super::{BODY, CREST, HEAD, LEFT, LEFT_TIP, Model, RIGHT, RIGHT_CREST, RIGHT_TIP};
-use crate::regional_species::{BRUSH, LEFT_FOOT, LEFT_HIND, RIGHT_FOOT, RIGHT_HIND};
+use crate::regional_species::{BRUSH, EYES, JAW, LEFT_BROW, LEFT_FOOT, LEFT_HIND, RIGHT_BROW, RIGHT_FOOT, RIGHT_HIND};
 use bevy::prelude::Vec3;
 
 #[derive(serde::Deserialize)]
@@ -152,6 +152,24 @@ static CHORUS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static ANTS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/ant-family.json"
+    ))
+    .expect("checked original native cloud ant family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
+static MOSQUITOES: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/mosquito-family.json"
+    ))
+    .expect("checked original native cloud mosquito family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -179,6 +197,10 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*MILKWEED
     } else if matches!(species, "nibbin" | "cacheek" | "furrowbank") {
         &*SEED_CHEEKS
+    } else if matches!(species, "dewdant" | "barricant") {
+        &*ANTS
+    } else if matches!(species, "midgebit" | "skeeterex") {
+        &*MOSQUITOES
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -188,6 +210,12 @@ pub(super) fn append(m: &mut Model, species: &str) {
         let joint = match p.joint.as_str() {
             "body" => BODY,
             "head" => HEAD,
+            "jaw" => JAW,
+            "brow_left" => LEFT_BROW,
+            "brow_right" => RIGHT_BROW,
+            "lid_0" => EYES,
+            "focus_0" => EYES + 1,
+            "edge_0" => EYES + 2,
             "left" => LEFT,
             "right" => RIGHT,
             "tip_left" => LEFT_TIP,
@@ -403,6 +431,10 @@ mod tests {
             ("pyropine", 19),
             ("scutlet", 22),
             ("barbelisk", 28),
+            ("dewdant", 36),
+            ("barricant", 46),
+            ("midgebit", 31),
+            ("skeeterex", 39),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),
