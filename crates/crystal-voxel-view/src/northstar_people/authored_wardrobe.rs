@@ -52,8 +52,8 @@ fn add(m: &mut Figure, p: &Part, color: u32) {
 
 fn light_mixed(a: u32, b: u32, amount: f32) -> u32 {
     let ch = |shift| {
-        let x = (a >> shift) & 255;
-        let y = (b >> shift) & 255;
+        let x = (a >> shift) & 255u32;
+        let y = (b >> shift) & 255u32;
         ((x as f32 + (y as f32 - x as f32) * amount).round() as u32) << shift
     };
     ch(16) | ch(8) | ch(0)

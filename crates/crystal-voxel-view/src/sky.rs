@@ -74,7 +74,7 @@ impl Material for SkyMaterial {
             depth.depth_write_enabled = Some(false);
             // The sky vertex places the dome at reverse-Z depth zero. Only
             // untouched camera depth can pass, regardless of mesh extent.
-            depth.depth_compare = CompareFunction::GreaterEqual;
+            depth.depth_compare = Some(CompareFunction::GreaterEqual);
         }
         Ok(())
     }
@@ -354,7 +354,7 @@ fn sync(
             sky.parameters.w = 1.0;
         }
         if materials.get(&handle.0).is_some_and(|current| current != &sky) {
-            if let Some(current) = materials.get_mut(&handle.0) {
+            if let Some(mut current) = materials.get_mut(&handle.0) {
                 *current = sky;
             }
         }
