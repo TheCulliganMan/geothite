@@ -1474,7 +1474,7 @@ impl GameDataSet {
                 acted.extend([
                     c("setlasttalked", &["-1"]),
                     c("applymovement", &[ASSISTANT,"MnN2LateCedarAssistantDesk"]),
-                    c("turnobject", &[ASSISTANT,"DOWN"]),
+                    c("turnobject", &[ASSISTANT,"RIGHT"]),
                     c("end", &[]),
                 ]);
                 put(room,"MnN2LateCedarAssistantReveal",acted);
