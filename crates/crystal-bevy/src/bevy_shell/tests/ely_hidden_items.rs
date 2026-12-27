@@ -629,3 +629,97 @@ fn northstar_offshoot_hidden_items_and_tms_are_discoverable_and_durable() -> any
     );
     Ok(())
 }
+
+#[test]
+#[ignore = "requires the regional pack with the new offshoot rewards"]
+fn northstar_offshoot_visible_tm_ball_and_legacy_landing() -> anyhow::Result<()> {
+    let (root, runtime) = load();
+    let data = runtime.data();
+    let room = &data.maps["MnR05C00R01"];
+    let script = "MN_OFFSHOOT_SOUTH_R05_CLIFF_FLOWERS";
+    let actor = room
+        .objects
+        .iter()
+        .find(|o| o.script == script)
+        .expect("new cliff TM ball");
+    let flag = &actor.event_flag;
+    let item = &data.items["TM_DETECT"];
+    let target = TilePosition::new(actor.x as i16, actor.y as i16);
+    // A previous save standing on the newly placed ball must remain playable.
+    let mut prior = crystal_core::state::GameState::reset_wram_for_new_game();
+    prior.overworld = crystal_core::state::OverworldMemory::Active {
+        map_name: room.id.clone(),
+        tile: target,
+        facing: Direction::Down,
+        mode: MovementMode::Normal,
+    };
+    // Initialize flags using a real regional checkpoint before old-save repair.
+    let mock = BackgroundEvent {
+        x: actor.x,
+        y: actor.y,
+        event_type: "BGEVENT_ITEM".into(),
+        script: script.into(),
+    };
+    let mut c = fixture(&root, &runtime, room, &mock);
+    prior.flags = c.shell.shell.session().state().flags.clone();
+    data.restore_route_hidden_items_south_landing(&mut prior)?;
+    let (_, landing, _, _) = prior
+        .overworld
+        .snapshot_identity()
+        .expect("recovered route");
+    assert_ne!(landing, target);
+    assert_eq!(
+        collision(&runtime, room, (landing.x, landing.y)),
+        Some("FLOOR")
+    );
+    assert_eq!(
+        c.shell
+            .shell
+            .current_overworld_interaction_checked()?
+            .expect("real A ball")
+            .script,
+        script
+    );
+    let before = c.shell.shell.session().state().bag.quantity(item);
+    c = super::super::minneapolis::capture(
+        c,
+        "NORTHSTAR_OFFSHOOT_ART",
+        "route-5-tm-offshoot-before",
+    )?;
+    press(&mut c, GameButton::A);
+    assert!(matches!(
+        c.shell
+            .visible_field_item_notice
+            .as_ref()
+            .map(|n| &n.presentation),
+        Some(VisibleFieldItemPresentation::ItemBall)
+    ));
+    c = super::super::minneapolis::capture(c, "NORTHSTAR_OFFSHOOT_ART", "route-5-detect-found")?;
+    settle(&mut c, script);
+    assert_eq!(
+        c.shell.shell.session().state().bag.quantity(item),
+        before + 1
+    );
+    assert!(
+        c.shell
+            .shell
+            .session()
+            .state()
+            .flags
+            .is_event_flag_set(flag)
+            .expect("found TM flag")
+    );
+    let mut c = continue_at_site(&root, &runtime, &mut c, false);
+    assert!(
+        c.shell
+            .shell
+            .current_overworld_interaction_checked()?
+            .is_none()
+    );
+    press(&mut c, GameButton::A);
+    assert_eq!(
+        c.shell.shell.session().state().bag.quantity(item),
+        before + 1
+    );
+    Ok(())
+}
