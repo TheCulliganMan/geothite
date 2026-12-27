@@ -964,152 +964,24 @@ pub(super) fn bunting(m: &mut Model, name: &str) {
     let small = name == "snowpip";
     let spiral = name == "whitewhirl";
     let y = if small { 48 } else { 52 };
-    m.ball(BODY, LIGHT, [0, 34, -3], [23, 23, 25]);
-    m.ball(BODY, WHITE, [0, 32, 8], [21, 19, 20]);
-    m.ball(HEAD, WHITE, [0, y, 10], [21, 19, 18]);
-    m.tilt(HEAD, LIGHT, [0, y + 4, 1], [21, 14, 14], [-16, 0, 0]);
-    m.tilt(HEAD, DARK, [0, y - 1, 0], [20, 8, 13], [-16, 0, 0]);
-    m.tilt(HEAD, DARK, [0, y + 1, -4], [21, 13, 10], [-12, 0, 0]);
-    m.tilt(HEAD, WHITE, [0, y + 12, 11], [17, 8, 16], [18, 0, 0]);
-    m.eyes(HEAD, [0, y, 25], 11, 7);
-    bill(m, DARK, [y - 6, 22], [17, 6, 5, 2]);
-    if spiral {
-        // The wind lifts the crown into the sweep of the raised wing.
-        for i in 0..3 {
-            let owner = if i == 0 { CREST } else { RIGHT_CREST };
-            vane(
-                m,
-                owner,
-                [i * 8 - 17, 57, 14],
-                [16 + i * 14, 100 - 5 * i, -8],
-                [9, 7],
-                [-12, 15, -2],
-                |t, u| {
-                    if i == 1 || u.abs() > 0.85 && t < 0.61 {
-                        LIGHT
-                    } else {
-                        WHITE
-                    }
-                },
-            );
-        }
-    }
+    // Actual compact snow bunting, two anatomical feather fans and
+    // three attached tail feathers. Each moving wing keeps native owners.
     for (s, arm, tip) in WINGS {
+        m.hinge(arm, [s * 12, 36, 1]);
+        let up = if spiral { s } else { 1 };
+        m.hinge(tip, [s * if small { 22 } else { 40 }, if small { 35 } else { 42 + up * 18 }, -5]);
+    }
+    super::super::starter_sculpts::append(m, name);
+    let (lid, _) = m.eye_joints(HEAD, y, 7);
+    m.pair(lid, WHITE, [11, y, 24], [6, 7, 5]);
+    m.eyes(HEAD, [0, y, 27], 11, 7);
+    bill(m, DARK, [y - 6, 22], [17, 6, 5, 2]);
+    for s in [-1, 1] {
         m.brow(
             [s * 10, y + if small { 9 } else { 7 }, 25],
             if small { WHITE } else { DARK },
             [7, 2, 4],
             s * if small { 4 } else { 16 },
         );
-        m.leaf(HEAD, WHITE, [s * 8, y - 7, 24], [s * 25, y - 4, 15], 6, 5);
-        for i in 0..3 {
-            m.leaf(
-                BODY,
-                if i == 2 { LIGHT } else { WHITE },
-                [s * 9, 38, 16],
-                [s * (12 + i * 4), 15 + 4 * i, 12],
-                6,
-                5,
-            );
-        }
-        m.leaf(HEAD, DARK, [s * 5, y, 29], [s * 20, y + 6, 16], 3, 3);
-        m.leaf(HEAD, LIGHT, [s * 13, y - 6, 25], [s * 25, y + 1, 9], 5, 4);
-        m.leaf(HEAD, WHITE, [s * 5, y + 1, -11], [s * 17, y + 9, -5], 4, 5);
-        if small {
-            m.ball(arm, LIGHT, [s * 21, 32, -3], [12, 15, 15]);
-            for i in 0..3 {
-                blade(
-                    m,
-                    arm,
-                    [[s * 19, 34, 7], [s * (39 - 3 * i), 46 - i * 11, -23]],
-                    [9, 7],
-                    [s * 6, 3, -1],
-                    Planform::Paddle,
-                    |t, u| {
-                        if t > 0.6 || u.abs() < 0.37 {
-                            WHITE
-                        } else {
-                            LIGHT
-                        }
-                    },
-                );
-            }
-        } else {
-            let up = if spiral { s } else { 1 };
-            m.taper(
-                arm,
-                DARK,
-                [s * 10, 36, 1],
-                [s * 44, 42 + up * 18, -5],
-                11,
-                9,
-            );
-            for i in 0..4 {
-                let start = [s * (20 + i * 5), 38 + i * up * 4, -2 * i];
-                let edge = [
-                    s * (43 + 11 * i),
-                    44 + up * (if up < 0 { 41 - 9 * i } else { 56 - 12 * i }),
-                    -24 + i * 5,
-                ];
-                let sweep = if spiral { 18 } else { 11 };
-                blade(
-                    m,
-                    tip,
-                    [start, edge],
-                    [13, 7],
-                    [s * sweep, -up * sweep, 4],
-                    Planform::Sickle,
-                    |t, u| {
-                        if u.abs() > 0.87 || t < 0.18 {
-                            DARK
-                        } else if i % 2 == 0 && t < 0.89 || u.abs() > 0.63 {
-                            LIGHT
-                        } else {
-                            WHITE
-                        }
-                    },
-                );
-            }
-        }
-        let tail = if spiral {
-            41
-        } else if small {
-            15
-        } else {
-            24
-        };
-        blade(
-            m,
-            BODY,
-            [[0, 31, -11], [s * tail, 42, if small { -39 } else { -53 }]],
-            [11, 8],
-            [s * 7, -4, 0],
-            Planform::Paddle,
-            |t, _| {
-                if t > 0.78 {
-                    WHITE
-                } else if t > 0.57 {
-                    DARK
-                } else {
-                    LIGHT
-                }
-            },
-        );
-        if spiral {
-            // The two streamers twist in the same direction around the body.
-            blade(
-                m,
-                BODY,
-                [[s * 8, 35, -17], [s * 18, 47 - 36 * s, -67]],
-                [14, 8],
-                [s * 31, -8, -3],
-                Planform::Sickle,
-                |_, u| {
-                    if u.abs() > 0.72 { LIGHT } else { WHITE }
-                },
-            );
-        }
     }
-    m.pair(LEFT_FOOT, LIGHT, [9, 17, 0], [8, 10, 9]);
-    toes(m, DARK, 9, 2);
 }

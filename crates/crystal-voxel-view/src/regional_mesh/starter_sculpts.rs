@@ -117,6 +117,15 @@ static STURGEON: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static BUNTINGS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/bunting-family.json"
+    ))
+    .expect("checked native snow bunting family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -138,6 +147,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
+        &*BUNTINGS
     } else {
         &*EVOLUTIONS
     };
@@ -193,6 +204,16 @@ pub(super) fn append(m: &mut Model, species: &str) {
 mod tests {
     use super::*;
     use crate::regional_mesh::Gaze;
+    #[test]
+    fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
+        for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
+            let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.iter().filter(|p| p.name == "broad snow feather vane").count(), count);
+            assert_eq!(selected.iter().filter(|p| p.name == "curved leading wing and shoulder").count(), 2);
+            assert_eq!(selected.iter().filter(|p| p.name.contains("attached tail feather")).count(), 3);
+        }
+    }
+
     #[test]
     fn native_sturgeon_sculpts_keep_four_barbels_and_unequal_animated_tail() {
         for (name, dorsal) in [("scutlet", 3), ("barbelisk", 5)] {
@@ -251,6 +272,9 @@ mod tests {
             ("pyropine", 19),
             ("scutlet", 22),
             ("barbelisk", 28),
+            ("snowpip", 21),
+            ("squallfin", 25),
+            ("whitewhirl", 25),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
