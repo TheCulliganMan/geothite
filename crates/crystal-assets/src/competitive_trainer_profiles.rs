@@ -84,7 +84,7 @@ impl TrainerBattleProfile {
             "BIRD_KEEPER" | "PICNICKER" | "CAMPER" | "BIKER" | "FIREBREATHER" | "BOARDER"
             | "SKIER" | "GRUNTM" | "GRUNTF" | "EXECUTIVEM" | "EXECUTIVEF" | "GRUNT_M"
             | "GRUNT_F" | "EXECUTIVE_M" | "EXECUTIVE_F" | "BLUE" => Self::Switching,
-            // Rivals, Cooltrainers, the Champion, RED, Battle Tower opponents,
+            // Other rivals, Cooltrainers, the Champion, RED, Battle Tower opponents,
             // and new/custom classes retain the full-strength balanced policy.
             _ => Self::Balanced,
         }
