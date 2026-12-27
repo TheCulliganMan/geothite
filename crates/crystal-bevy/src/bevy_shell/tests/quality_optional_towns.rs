@@ -214,7 +214,10 @@ fn optional_falls_native_skier_and_weather_service() -> Result<()> {
     mark_runtime_snapshot_dirty(&mut c.shell);
 
     talk(&mut c, Up);
-    super::northstar_ice_lair::choice(&mut c, true);
+    // Current released Marit launches directly; historical offers may present a choice.
+    if c.snapshot()?.battle.is_none() && c.snapshot()?.ui.pending_yes_no.is_some() {
+        super::northstar_ice_lair::choice(&mut c, true);
+    }
     assert!(super::rochester_earned::try_battle(
         &mut c,
         &r,
