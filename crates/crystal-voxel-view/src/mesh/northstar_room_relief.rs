@@ -11,6 +11,8 @@ use std::sync::OnceLock;
 mod arena;
 #[path = "northstar_room_relief/depot.rs"]
 mod depot;
+#[path = "northstar_room_relief/hatchery.rs"]
+mod hatchery;
 
 #[derive(Deserialize)]
 struct Plan {
@@ -528,9 +530,20 @@ pub(super) fn append(
     plots: &[Plot],
     claimed: &mut [bool],
 ) {
+    hatchery::append(mesh, grid, plots, claimed);
     for &plot in plots {
         let p = &plans()[plot.plan];
-        let f = finish(&p.style);
+        let mut f = finish(&p.style);
+        let northern_public = p.map.starts_with("MnWcn");
+        if northern_public {
+            f.cap = match p.map.as_str() {
+                "MnWcnMoorheadGrainExchange" => [0.35, 0.16, 0.12],
+                "MnWcnGrandMaraisHarborCooperative" => [0.14, 0.30, 0.42],
+                "MnWcnLeechLakeHatcheryLab" | "MnWcnElyPortageWorkshop" => [0.15, 0.34, 0.28],
+                "MnWcnDetroitShorecraftExchange" => [0.42, 0.23, 0.14],
+                _ => [0.24, 0.36, 0.41],
+            };
+        }
         let idx = plot.indices(grid.width);
         // Prior authored reservation owns this cell; if some other source
         // deliberately claimed it, the older object wins rather than clipping.
@@ -571,7 +584,15 @@ pub(super) fn append(
             // Rear wall is a room-scale architectural surface; front and
             // side returns are low cutaways. Internal partitions remain tall
             // enough to read but not tall enough to hide the player corridor.
-            let h = if plot.z < 2 {
+            let h = if northern_public && plot.z == 0 {
+                29.
+            } else if northern_public && plot.z == 1 {
+                14.0
+            } else if northern_public && plot.z + 2 >= p.height {
+                2.8
+            } else if northern_public && (plot.x < 2 || plot.x + 2 >= p.width) {
+                5.5
+            } else if plot.z < 2 {
                 22.
             } else if plot.z + 2 >= p.height {
                 3.5
@@ -581,6 +602,9 @@ pub(super) fn append(
                 11.5
             };
             k.wall(h);
+            if northern_public {
+                k.mesh.solid.uvs[first_s..].fill(crate::scenery_finish::ATLAS_PAINT_UV);
+            }
         } else {
             k.furniture(plot.role)
         };
