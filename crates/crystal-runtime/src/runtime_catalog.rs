@@ -237,6 +237,7 @@ impl CrystalRuntime {
             data.materialize_quality_creature_progression()?;
             data.materialize_dex_balance()?;
             data.materialize_local_habitat_variety()?;
+            data.materialize_regional_dex_order()?;
             data.materialize_character_continuity()?;
             data.materialize_northstar_opening_quality()?;
             data.materialize_exploration_quality(&mut runtime_files)?;
