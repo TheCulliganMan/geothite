@@ -9,10 +9,9 @@ offsets={'pinit':-1.65,'pitchwick':0,'pyropine':1.8}
 for ob in list(scene.objects):
  if ob.type!='MESH' or 'native_species' not in ob:continue
  name=ob['native_species'];ob.location.x+=offsets[name]
- a=ob.data.color_attributes['NativePigmentWeights'];c=ob.data.color_attributes.new(name='StudioNativeDisplay',type='FLOAT_COLOR',domain='POINT');light,dark=pals[name]
- for i,p in enumerate(a.data):
-  w,l,d,_=p.color
-  c.data[i].color=(w+l*light[0]+d*dark[0],w+l*light[1]+d*dark[1],w+l*light[2]+d*dark[2],1)
+ weights=[tuple(p.color) for p in ob.data.color_attributes['NativePigmentWeights'].data];c=ob.data.color_attributes.new(name='StudioNativeDisplay',type='FLOAT_COLOR',domain='POINT');light,dark=pals[name]
+ for i,(w,l,d,_) in enumerate(weights):
+  c.data[i].color=tuple(max(0,min(1,w+l*light[k]+d*dark[k]))**2.2 for k in range(3))+(1,)
  ob.data.color_attributes.active_color=c;ob.data.color_attributes.active_color_index=len(ob.data.color_attributes)-1;ob.data.color_attributes.render_color_index=len(ob.data.color_attributes)-1
 for ob in list(bpy.data.objects):
  if ob.type=='CAMERA':bpy.data.objects.remove(ob,do_unlink=True)
