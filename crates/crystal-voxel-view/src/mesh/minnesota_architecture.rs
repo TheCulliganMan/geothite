@@ -1269,6 +1269,10 @@ fn build(
         super::mothlight::lodge_exterior::append(mesh, grid, [site.left, site.top], paintings);
         return;
     }
+    if owner == "MnR11C00R02" && door == [51, 3] && site.style == Lighthouse {
+        marais::split_rock(mesh, grid, site, paintings);
+        return;
+    }
     if owner == "MnGrandMarais" && marais::append(mesh, grid, site, door, paintings) {
         return;
     }
