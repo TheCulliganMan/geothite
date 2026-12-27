@@ -90,23 +90,42 @@ def split_image(prefix,img,keys):
         names.append(row)
     return names
 def motif(prefix,w,h,keys,fn,bg='stone'):
-    im=Image.new('RGB',(w*16,h*16),shade(bg,2));d=ImageDraw.Draw(im)
+    im=Image.new('RGB',(w*16,h*16),shade(bg,1));d=ImageDraw.Draw(im)
     # floor underneath an industrial display, one pixel rim around furniture.
     fn(d,im.width,im.height)
     return split_image(prefix,im,keys),im
 def grain(d,w,h):
-    # Two tall hoppers feed an enclosed grain sorter and bagging scale.
-    for x in (2,24,46):
-        drum(d,x,2,16,22,'gold')
-        d.polygon([(x+1,23),(x+14,23),(x+10,29),(x+6,29)],fill=shade('gold',2),outline=shade('gold',3))
-    stripe(d,2,26,w-4,6,'steel')
-    for x in range(6,w-6,8):d.line((x,28,x+3,28),fill=shade('gold',0))
+    # A connected processing line: intake chutes, sorter windows, recessed
+    # belt, feed outlet and three physically different sample bins.
+    stripe(d,1,1,w-2,h-2,'steel')
+    for x in (3,24,45):
+        drum(d,x,2,16,20,'gold')
+        d.polygon([(x+1,20),(x+14,20),(x+10,26),(x+5,26)],fill=shade('gold',2),outline=shade('gold',3))
+        d.line((x+3,21,x+7,24),fill=shade('gold',0))
+        # Feed pipe continues visibly into the enclosure below.
+        rect(d,(x+6,23,x+9,26),'steel',1)
+    rect(d,(3,26,w-4,h-3),'steel',3)
+    for x in range(6,w-6,7):
+        d.line((x,27,x+3,27),fill=shade('steel',1))
+        d.point((x+1,28),fill=shade('gold',1))
+    rect(d,(2,h-3,w-3,h-1),'steel',2)
 def grain_bags(d,w,h):
-    bench(d,0,4,w,h-4,'wood')
-    for x in range(3,w-7,10):
-        d.ellipse((x,2,x+8,18),fill=shade('gold',1),outline=shade('gold',3))
-        d.line((x+2,4,x+6,4),fill=shade('gold',0));d.line((x+3,1,x+5,1),fill=shade('gold',3))
-        d.line((x+3,11,x+6,11),fill=shade('green',2))
+    # Low open sampling counter, alternating full cotton sacks and tagged
+    # trays, with a shadowed apron below instead of an orange rectangle.
+    bench(d,1,6,w-2,h-6,'wood')
+    rect(d,(2,h-7,w-3,h-4),'wood',3)
+    for i,x in enumerate(range(3,w-7,10)):
+        if i%3==2:
+            rect(d,(x,7,x+8,18),'gold',3)
+            rect(d,(x+1,8,x+7,15),'gold',1)
+            for q in (2,4,6): d.point((x+q,10+i%2),fill=shade('gold',0))
+        else:
+            d.polygon([(x+2,3),(x+6,3),(x+8,9),(x+8,16),(x+6,19),(x+1,19),(x,16),(x,9)],fill=shade('gold',1),outline=shade('gold',3))
+            d.line((x+2,5,x+5,5),fill=shade('gold',0))
+            d.line((x+2,12,x+2,16),fill=shade('gold',0))
+            rect(d,(x+3,11,x+6,13),'gold',0)
+            d.point((x+4,12),fill=shade('gold',3))
+        d.line((x,h-3,x+8,h-3),fill=shade('wood',2))
 def press(d,w,h):
     stripe(d,1,2,w-2,h-4,'steel')
     for x in range(4,w-12,17):
@@ -144,43 +163,64 @@ def harbor(d,w,h):
         basin(d,x,3,18,20);fish(d,x+4,11,'green')
     gauge(d,w-14,h-14,'steel')
 def gear(d,w,h):
-    bench(d,0,8,w,h-8)
-    for x in range(4,w-5,9):
-        d.ellipse((x,2,x+5,11),fill=shade('red',2),outline=shade('wood',3))
-        d.line((x+2,1,x+3,1),fill=shade('gold',1))
-        d.line((x+2,8,x+4,8),fill=shade('gold',0))
+    stripe(d,1,1,w-2,h-2,'wood')
+    rect(d,(3,3,w-4,h-5),'wood',3)
+    for i,x in enumerate(range(5,w-6,11)):
+        if i%2==0:
+            d.ellipse((x,4,x+7,11),fill=shade('wood',1),outline=shade('wood',2))
+            d.ellipse((x+2,6,x+5,9),outline=shade('wood',3))
+            d.line((x+4,11,x+5,18),fill=shade('wood',0))
+        else:
+            d.line((x+2,3,x+2,17),fill=shade('wood',0))
+            d.ellipse((x,13,x+6,20),outline=shade('wood',1),width=1)
+            d.line((x+2,16,x+4,19),fill=shade('wood',2))
+    d.line((3,h-6,w-4,h-6),fill=shade('wood',0))
+    rect(d,(3,h-5,w-4,h-3),'wood',2)
 def tanks(d,w,h):
-    # Raised concrete tank, lit pale-blue water, three live silhouettes at
-    # different depths, oxygen pipes and the gravel substrate through glass.
-    basin(d,1,1,w-2,h-2)
-    for y in range(6,h-5,7):
-        for x in range(6,w-6,13):
-            d.line((x,y,x+4,y),fill=shade('glass',1))
-    fish(d,9,10,'gold',1);fish(d,w-25,18,'green',1)
-    if h>40:
-        fish(d,w//2-12,h//2+7,'gold',2)
-        fish(d,12,h-21,'green',1)
-        for x in range(8,w-5,12):
-            for y in range(h-11,h-5,3):
-                d.point((x+(y%4),y),fill=shade('glass',0))
-        for x in (7,w-14,w//2):
-            for dx in (-2,0,2):
-                d.line((x,h-6,x+dx,h-16-(dx*dx)%5),fill=shade('green',2))
-                d.point((x+dx,h-15-(dx*dx)%5),fill=shade('green',1))
-    for x in (5,w-9):
-        for y in range(6,h-8,5):d.ellipse((x,y,x+2,y+2),outline=shade('glass',0))
-    d.line((w//2,4,w//2,h-4),fill=shade('glass',1))
-    # Steel overflow rim and two distinct water intake fittings
-    for x in (12,w-16):
-        rect(d,(x,0,x+6,5),'steel',3)
-        rect(d,(x+1,1,x+5,4),'steel',1)
-        d.line((x+2,2,x+4,2),fill=shade('steel',0))
-def eggs(d,w,h):
+    # Raised aquaculture tank: thick galvanised curb, glass sidewall,
+    # water surface with broken ripple highlights, connected filter ports.
     stripe(d,1,1,w-2,h-2,'steel')
-    for y in (6,18):
+    rect(d,(4,4,w-5,h-6),'glass',2)
+    for y in range(8,h-9,8):
+        for x in range(7+(y%3),w-7,15):
+            d.line((x,y,x+4,y),fill=shade('glass',1))
+            d.point((x+1,y-1),fill=shade('glass',0))
+    # Intake pipe and separated dark reed substrate make the tank read
+    # as working hatchery equipment, not a flat aquarium poster.
+    rect(d,(5,5,w-6,7),'glass',1)
+    for x in (8,w-13):
+        rect(d,(x,1,x+6,5),'steel',3)
+        rect(d,(x+1,2,x+5,4),'steel',1)
+        rect(d,(x+2,5,x+4,10),'glass',1)
+        d.point((x+3,7),fill=shade('glass',0))
+    fish(d,10,12,'gold',1)
+    fish(d,w-24,18,'green',1)
+    if h>40:
+        fish(d,w//2-12,h//2+3,'gold',2)
+        fish(d,12,h-21,'green',1)
+        for x in (9,w-14,w//2):
+            for dx in (-2,0,2):
+                d.line((x,h-9,x+dx,h-19-(dx*dx)%5),fill=shade('green',2))
+                d.point((x+dx,h-18-(dx*dx)%5),fill=shade('green',1))
+        # Bubble chains below the oxygen manifold.
+        for x in (15,w-22):
+            for y in range(11,h-12,6):d.ellipse((x,y,x+2,y+2),outline=shade('glass',0))
+    d.line((w//2,8,w//2,h-8),fill=shade('glass',1))
+    rect(d,(2,h-6,w-3,h-3),'steel',2)
+    for x in range(6,w-6,12):
+        d.line((x,h-5,x+3,h-5),fill=shade('steel',0))
+        d.point((x,h-4),fill=shade('steel',3))
+def eggs(d,w,h):
+    # Incubator with separate trays, thermostat and lamp strip.
+    stripe(d,1,1,w-2,h-2,'steel')
+    rect(d,(4,4,w-5,7),'gold',1)
+    for x in range(5,w-7,11):d.line((x,5,x+5,5),fill=shade('gold',0))
+    for y in (9,18):
+        rect(d,(4,y,w-5,y+9),'glass',3)
         for x in range(6,w-5,7):
-            d.ellipse((x,y,x+4,y+7),fill=shade('stone',0),outline=shade('gold',2))
-            d.point((x+1,y+2),fill=shade('gold',1))
+            d.ellipse((x,y+1,x+4,y+7),fill=shade('stone',0),outline=shade('gold',2))
+            d.point((x+1,y+3),fill=shade('gold',1))
+    rect(d,(5,h-3,w-6,h-1),'steel',2)
 def lake_model(d,w,h):
     # Actual hand sculpted topographic model: broad basin with shallow marsh
     # bays, emergent islands, graded depth contour lines and access pin.
@@ -238,11 +278,17 @@ def canoe(d,w,h):
         d.line((x-2,cy-8,x+2,cy-8),fill=shade('wood',0))
     d.line((24,cy-12,w-24,cy-12),fill=shade('red',0),width=1)
 def ropes(d,w,h):
-    bench(d,0,h-8,w,8)
-    for x in (3,20,37):
-        if x+12>=w:continue
-        for r in [0,2,4]:d.ellipse((x+r,3+r,x+13-r,16-r),outline=shade('gold',1 if r%4==0 else 3),width=1)
-        d.line((x+6,17,x+8,h-7),fill=shade('gold',1),width=2)
+    # Deep wood-framed bench with recessed coils and hanging free ends.
+    stripe(d,1,4,w-2,h-5,'wood')
+    rect(d,(3,6,w-4,h-9),'wood',3)
+    for i,x in enumerate(range(4,w-12,17)):
+        for r in (0,2,4):
+            d.ellipse((x+r,7+r,x+11-r,19-r),outline=shade('gold',1 if r%4==0 else 0))
+        d.line((x+5,18,x+8,h-10),fill=shade('gold',1),width=2)
+        d.point((x+8,h-10),fill=shade('gold',0))
+    d.line((2,h-7,w-3,h-7),fill=shade('wood',0))
+    rect(d,(2,h-6,w-3,h-3),'wood',2)
+    for x in range(3,w-4,14):d.line((x,h-6,x,h-3),fill=shade('wood',3))
 def cable_cabinet(d,w,h):
     stripe(d,2,2,w-4,h-2,'steel')
     for x in range(5,w-6,11):
@@ -264,12 +310,27 @@ def ice_bins(d,w,h):
         d.line((x+2,8,x+10,8),fill=shade('glass',1))
         d.line((x+4,h-8,x+9,h-8),fill=shade('glass',3))
 def worktable(d,w,h):
+    # Shadowed steel/wood repair worktop, a vice and individually placed
+    # tools. The dark apron beneath provides depth beyond the bare tabletop.
     bench(d,1,3,w-2,h-3,'wood')
-    for x in range(6,w-8,12):
-        d.line((x,4,x+5,10),fill=shade('steel',3),width=3)
-        d.line((x,4,x+3,8),fill=shade('steel',1),width=2)
-        d.ellipse((x+3,7,x+8,12),outline=shade('steel',3),width=1)
-    rect(d,(7,h-12,17,h-8),'gold',2);rect(d,(9,h-11,15,h-9),'wood',0)
+    rect(d,(2,h-8,w-3,h-4),'wood',3)
+    stripe(d,5,4,14,10,'steel')
+    rect(d,(7,7,16,11),'steel',3)
+    d.line((8,8,15,8),fill=shade('steel',1))
+    d.line((10,13,10,17),fill=shade('steel',2),width=2)
+    d.line((6,17,14,17),fill=shade('steel',1))
+    for i,x in enumerate(range(22,w-7,11)):
+        if i%2:
+            d.line((x,5,x+5,13),fill=shade('steel',3),width=2)
+            d.line((x+1,6,x+4,11),fill=shade('steel',1))
+            d.ellipse((x+2,11,x+7,16),outline=shade('steel',3))
+        else:
+            rect(d,(x,4,x+6,8),'steel',3)
+            d.line((x+3,8,x+3,17),fill=shade('gold',3),width=3)
+            d.line((x+2,9,x+2,16),fill=shade('gold',1))
+    rect(d,(w-18,h-15,w-8,h-10),'gold',2)
+    d.line((w-17,h-14,w-9,h-14),fill=shade('gold',0))
+    for x in range(6,w-5,14):d.line((x,h-6,x+6,h-6),fill=shade('wood',1))
 def pack_shelves(d,w,h):
     stripe(d,1,1,w-2,h-2,'wood')
     for y in [3,16]:
@@ -292,16 +353,38 @@ def public_counter(d,w,h):
         for y in (5,8,11):d.line((x+2,y,x+5,y),fill=shade('steel',2))
     for x in range(4,w-4,12):d.line((x,h-6,x+7,h-6),fill=shade('wood',2))
 def map_rack(d,w,h):
+    # Each chart depicts a different route, not copies of the same squiggle.
     stripe(d,1,1,w-2,h-2,'wood')
-    for x in range(4,w-8,12):
+    rect(d,(3,4,w-4,h-4),'wood',3)
+    for i,x in enumerate(range(4,w-8,12)):
         rect(d,(x,5,x+9,h-6),'stone',0)
-        d.line((x+2,7,x+7,10,x+3,13,x+6,16),fill=shade('glass',2))
+        if i%3==0:
+            track=[(x+2,7),(x+7,10),(x+3,13),(x+6,16)]
+        elif i%3==1:
+            track=[(x+7,7),(x+3,10),(x+5,14),(x+2,17)]
+        else:
+            track=[(x+2,9),(x+4,8),(x+7,13),(x+5,17)]
+        d.line(track,fill=shade('glass',2))
+        d.point(track[0],fill=shade('stone',3))
+        d.point(track[-1],fill=shade('stone',3))
         d.line((x+1,h-9,x+8,h-9),fill=shade('green',2))
+    d.line((3,h-5,w-4,h-5),fill=shade('wood',1))
 def paddle_rack(d,w,h):
+    # Rack with a dark recess behind different paddle shapes and shaft
+    # lengths. Blades are visibly flat and elongated, not round pegs.
     stripe(d,1,1,w-2,h-2,'wood')
-    for x in range(6,w-5,10):
-        d.line((x,4,x+4,h-7),fill=shade('gold',1),width=2)
-        d.ellipse((x+1,h-11,x+8,h-4),fill=shade('red',1),outline=shade('wood',3))
+    rect(d,(3,3,w-4,h-4),'wood',3)
+    for i,x in enumerate(range(6,w-7,10)):
+        y=4+i%2*3
+        d.line((x+2,y,x+2,h-10),fill=shade('wood',0),width=2)
+        d.line((x,y,x+5,y),fill=shade('gold',1))
+        if i%2:
+            blade=[(x+1,h-13),(x+4,h-13),(x+6,h-7),(x+4,h-4),(x,h-4),(x-1,h-7)]
+        else:
+            blade=[(x+1,h-12),(x+4,h-12),(x+5,h-7),(x+3,h-4),(x,h-4),(x-1,h-7)]
+        d.polygon(blade,fill=shade('wood',1),outline=shade('wood',2))
+        d.line((x+1,h-11,x+1,h-6),fill=shade('wood',0))
+    d.line((3,h-3,w-4,h-3),fill=shade('wood',0))
 
 # Public-facing palettes and exact collision-aware layouts. Each main exhibit
 # uses a custom 32–64px panorama assembled from independent native tiles.
@@ -328,14 +411,32 @@ def title_art(d,w,h,txt,k='steel'):
             for z,b in enumerate(row):
                 if b=='1':d.point((x+a*4+z,6+y),fill=shade(k,0))
 def walls(d,w,h,k='stone',side='back'):
+    # Quiet wall panels, thin crown bead and crisp dark skirting. Real
+    # vertical trim left/right breaks the formerly endless bright bricks.
     rect(d,(0,0,w-1,h-1),k,2)
-    if side in ('back','front'):
-        for y in range(0,h,8):
-            d.line((0,y,w-1,y),fill=shade(k,3));d.line((0,y+1,w-1,y+1),fill=shade(k,1))
-            for x in range((y//8%2)*8,w,16):d.line((x,y+2,x,y+7),fill=shade(k,3))
+    if side=='back':
+        rect(d,(0,0,w-1,2),k,3)
+        d.line((0,3,w-1,3),fill=shade(k,1))
+        rect(d,(1,5,w-2,11),k,2)
+        d.line((1,5,w-2,5),fill=shade(k,1))
+        d.line((1,6,1,10),fill=shade(k,1))
+        d.line((0,12,w-1,12),fill=shade(k,3))
+        d.line((0,13,w-1,13),fill=shade(k,1))
+        rect(d,(0,14,w-1,15),k,3)
+    elif side=='front':
+        rect(d,(0,0,w-1,3),k,3)
+        d.line((0,4,w-1,4),fill=shade(k,1))
+        rect(d,(0,5,w-1,11),k,2)
+        d.line((0,11,w-1,11),fill=shade(k,3))
+        d.line((0,13,w-1,13),fill=shade(k,1))
+        rect(d,(0,14,w-1,15),k,3)
     else:
-        for x in (0,w-1):d.line((x,0,x,h-1),fill=shade(k,3))
-        d.line((w//2,0,w//2,h-1),fill=shade(k,1))
+        edge=0 if side=='left' else w-1
+        inner=w-2 if side=='left' else 1
+        d.line((edge,0,edge,h-1),fill=shade(k,3))
+        d.line((inner,0,inner,h-1),fill=shade(k,3))
+        d.line((inner-1 if side=='left' else inner+1,0,inner-1 if side=='left' else inner+1,h-1),fill=shade(k,1))
+        for y in (0,8):d.line((2,y,w-3,y),fill=shade(k,3))
 def window(d,w,h,k='wood',lake=False):
     rect(d,(0,0,w-1,h-1),k,2)
     rect(d,(1,0,w-2,h-3),k,3)
@@ -348,37 +449,126 @@ def window(d,w,h,k='wood',lake=False):
         d.polygon([(8,11),(11,6),(w-4,11)],fill=shade('green',3))
     d.line((w//2,1,w//2,h-4),fill=shade(k,3));d.line((3,h-3,w-4,h-3),fill=shade(k,0))
     rect(d,(0,h-2,w-1,h-1),k,3)
-def rug(d,w,h,k='green',mode=0):
-    rect(d,(0,0,w-1,h-1),k,2)
-    d.rectangle((1,1,w-2,h-2),outline=shade(k,3),width=1)
-    d.rectangle((3,3,w-4,h-4),outline=shade(k,1),width=1)
-    if mode==0:
-        for y in range(7,h-4,8):
-            for x in range(7,w-4,8):d.point((x,y),fill=shade(k,1))
-    elif mode==1:
-        for x in range(7,w-4,8):d.line((x,5,x,h-6),fill=shade(k,1))
+
+def wall_display(d,w,h,k,side):
+    # Wall finish only: tiny diagram/cubby artwork on the same solid
+    # wall course, not additional furniture or interactive objects.
+    theme={'Moor':'gold','Brainerd':'steel','Marais':'glass','Leech':'green','Mille':'glass','Detroit':'wood','Ely':'green'}[k]
+    stripe(d,1,1,w-2,h-2,theme)
+    if k in ('Brainerd','Marais','Mille','Ely'):
+        for i,x in enumerate(range(5,w-5,16)):
+            rect(d,(x,4,x+12,11),theme,3)
+            if k=='Brainerd':
+                d.line((x+1,6,x+11,6),fill=shade('steel',1))
+                d.line((x+1,10,x+7,10,x+10,7),fill=shade('steel',0))
+                d.point((x+4,5),fill=shade('green',0))
+            elif k=='Marais':
+                d.line((x+1,5,x+4,7,x+7,5,x+11,8),fill=shade('glass',1))
+                d.line((x+1,10,x+11,10),fill=shade('glass',0))
+            elif k=='Mille':
+                d.ellipse((x+1,5,x+10,10),outline=shade('glass',1))
+                d.ellipse((x+3,6,x+8,9),outline=shade('glass',0))
+            else:
+                d.line((x+1,6,x+5,9,x+9,5,x+11,6),fill=shade('green',0))
+                d.point((x+5,9),fill=shade('green',1))
+    elif k=='Moor':
+        for x in range(5,w-5,14):
+            if side==0:
+                for xx,yy in [(0,5),(3,6),(6,5),(1,9),(5,9)]:
+                    d.ellipse((x+xx,yy,x+xx+2,yy+2),fill=shade(theme,0),outline=shade(theme,2))
+            else:
+                rect(d,(x,4,x+9,11),theme,0)
+                for yy in (6,8,10):d.line((x+2,yy,x+7,yy),fill=shade(theme,2))
+    elif k=='Leech':
+        for x in range(5,w-7,12):
+            rect(d,(x,4,x+8,11),theme,3)
+            d.line((x+2,5,x+2,9,x+6,9),fill=shade(theme,1))
+            d.point((x+6,5),fill=shade(theme,0))
     else:
-        for y in range(7,h-4,8):d.line((5,y,w-6,y),fill=shade(k,1))
-def floor(d,w,h,k='stone',variant=0,style='brick'):
+        for i,x in enumerate(range(5,w-5,10)):
+            if side:
+                d.line((x,4,x+5,11),fill=shade(theme,0),width=2)
+                d.line((x+1,4,x+3,7),fill=shade(theme,3))
+            else:
+                d.arc((x,4,x+8,11),0,180,fill=shade(theme,0),width=1)
+                d.line((x+4,5,x+4,10),fill=shade(theme,1))
+
+def rug(d,w,h,k='green',mode=0,base='stone',style='slab'):
+    # Grounded painted circulation strip: native floor still visible,
+    # just two inlaid lane edges and tiny direction marks. Tile across
+    # connected walking cells rather than creating a rectangular "table".
+    rect(d,(0,0,w-1,h-1),base,1)
+    for y in range(0,h,16):
+        for x in range(0,w,16):
+            d.line((x,y,x+15,y),fill=shade(base,2))
+            if style=='plank':
+                d.line((x,y+8,x+15,y+8),fill=shade(base,2))
+            else:d.line((x,y,x,y+15),fill=shade(base,2))
+    for x in (1,w-2):
+        d.line((x,0,x,h-1),fill=shade(base,2),width=1)
+        for y in range(4,h-3,12):d.line((x,y,x,y+2),fill=shade(base,0))
+    for x in (w//2-8,w//2+8):
+        y=h//2
+        d.line((x-2,y+2,x,y-2,x+2,y+2),fill=shade(base,2))
+    # A few safety-colored studs, placed where the aisle meets equipment.
+    if k!=base:
+        for x in (5,w-6):
+            d.rectangle((x-1,12,x+1,15),fill=shade(k,1))
+def floor(d,w,h,k='stone',variant=0,style='slab'):
+    # Larger quiet surfaces; contrast reserved for exhibit edges and wear.
     rect(d,(0,0,w-1,h-1),k,1)
     if style=='plank':
-        for y in (0,5,10,15):
+        # Long, narrow floorboards. No bright repetitive checker or
+        # dashed floor-wide highlights; occasional fine grain only.
+        for y in (0,8):
             d.line((0,y,w-1,y),fill=shade(k,2))
-            x=(y*3+variant*7)%13
-            d.line((x,y+1,x,min(y+4,h-1)),fill=shade(k,2))
-            for j in range(x+2,w-1,7):d.line((j,y+2,min(j+2,w-1),y+2),fill=shade(k,0))
-        return
-    if style=='checker':
-        for y in range(0,h,8):
-            for x in range(0,w,8):
-                rect(d,(x,y,x+7,y+7),k,1 if (x//8+y//8+variant)%2 else 0)
-                d.line((x,y,x+7,y),fill=shade(k,2));d.line((x,y,x,y+7),fill=shade(k,2))
-        return
-    for y in range(0,h,8):
-        d.line((0,y,w-1,y),fill=shade(k,2))
-        for x in range((4*variant+8*(y//8%2))%16,w,16):
+            x=(variant*9+y*3)%16
             d.line((x,y+1,x,y+7),fill=shade(k,2))
-            if x+1<w:d.point((x+1,y+1),fill=shade(k,0))
+            if (x+3)%16<w-2:d.line(((x+3)%16,y+3,(x+3)%16+1,y+3),fill=shade(k,0))
+        return
+    if style=='lab':
+        # Pale epoxy panels on wide square bays; the fine edge is washed
+        # out at room scale while the tank and wet aisle stand out.
+        d.line((0,0,w-1,0),fill=shade(k,2))
+        d.line((0,1,0,h-1),fill=shade(k,2))
+        d.line((1,1,w-2,1),fill=shade(k,0))
+        if variant:d.point((12,12),fill=shade(k,0))
+        else:d.point((4,10),fill=shade(k,2))
+        return
+    if style=='gallery':
+        # Honed stone squares with restrained inset edge, no checkerboard.
+        d.line((0,0,w-1,0),fill=shade(k,2));d.line((0,0,0,h-1),fill=shade(k,2))
+        d.line((1,1,w-2,1),fill=shade(k,0))
+        d.point((13 if variant else 5,12),fill=shade(k,2))
+        return
+    # Concrete slabs, lightly worn. Brainerd/Moorhead retain distinct
+    # colors and have real warning stripes only at their visitor zone.
+    d.line((0,0,w-1,0),fill=shade(k,2))
+    x=0 if not variant else 8
+    d.line((x,1,x,h-1),fill=shade(k,2))
+    for a,b in ((3,7),(10,12)):
+        d.point(((a+variant*5)%16,b),fill=shade(k,2))
+
+def flush_detail(d,w,h,k,base):
+    # Recessed utility detail completely flush with the walking floor:
+    # drainage grilles at work bays or surveying plate at the observatory.
+    rect(d,(0,0,w-1,h-1),base,1)
+    d.line((0,0,w-1,0),fill=shade(base,2))
+    d.line((0,0,0,h-1),fill=shade(base,2))
+    if k=='Mille':
+        d.ellipse((3,3,12,12),outline=shade(base,2))
+        d.line((7,3,7,12),fill=shade(base,2))
+        d.line((3,7,12,7),fill=shade(base,2))
+        d.polygon([(7,4),(6,8),(8,7)],fill=shade(base,0))
+    elif k in ('Moor','Brainerd','Leech','Marais'):
+        rect(d,(3,3,12,12),base,2)
+        d.line((3,3,12,3),fill=shade(base,0))
+        for y in range(5,12,2):d.line((5,y,10,y),fill=shade(base,3))
+    else:
+        # Flush brass workshop utility cover in the cedar floor.
+        d.rectangle((3,4,12,11),outline=shade(base,2))
+        d.line((4,5,11,5),fill=shade(base,0))
+        d.point((5,9),fill=shade(base,3));d.point((10,9),fill=shade(base,3))
 for s in specs:
     keys=s['keys'];k=s['key'];p='Wcn'+k+'Palette';art['palettes'][p]=palette(keys)
     W,H=s['W'],s['H']
@@ -386,9 +576,12 @@ for s in specs:
     def asset(label,w,h,fn,bg='stone'):
         a,im=motif(k+label,w,h,keys,fn,bg)
         motif_tiles[label]=(a,im);return a
+    wallkey={'Moor':'red','Brainerd':'steel','Marais':'glass','Leech':'green','Mille':'steel','Detroit':'wood','Ely':'green'}[k]
+    floorkey={'Moor':'stone','Brainerd':'steel','Marais':'wood','Leech':'steel','Mille':'stone','Detroit':'wood','Ely':'wood'}[k]
+    floorstyle={'Moor':'slab','Brainerd':'slab','Marais':'plank','Leech':'lab','Mille':'gallery','Detroit':'plank','Ely':'plank'}[k]
     for side in ('back','front','left','right'):
-        asset(side,1,1,lambda d,w,h,side=side:walls(d,w,h,'wood' if k in ('Moor','Detroit','Ely','Marais') else 'steel',side))
-    for v in (0,1):asset('floor'+str(v),1,1,lambda d,w,h,v=v:floor(d,w,h,'wood' if k in ('Detroit','Ely','Marais') else 'stone',v,'plank' if k in ('Detroit','Ely','Marais') else 'checker' if k in ('Leech','Mille') else 'brick'))
+        asset(side,1,1,lambda d,w,h,side=side:walls(d,w,h,wallkey,side))
+    for v in (0,1):asset('floor'+str(v),1,1,lambda d,w,h,v=v:floor(d,w,h,floorkey,v,floorstyle))
     back=motif_tiles['back'][0][0][0];left=motif_tiles['left'][0][0][0];right=motif_tiles['right'][0][0][0];front=motif_tiles['front'][0][0][0]
     rows=[['.' for _ in range(W)]for _ in range(H)]
     for x in range(W):rows[0][x]=rows[1][x]=back;rows[H-2][x]=rows[H-1][x]=front
@@ -402,16 +595,36 @@ for s in specs:
     # Glazed rear wall bays, each uses real native wall (never pretend doors).
     windows=asset('rearWindow',1,1,lambda d,w,h:window(d,w,h,'wood' if k in ('Moor','Detroit','Ely','Marais') else 'steel',k in ('Marais','Leech','Mille')))
     for x in (2,3,W-4,W-3):rows[0][x]=windows[0][0]
+    # Theme-specific wall diagrams are on the existing solid back
+    # wall row. Native collision, role, and standing fixtures do not move.
+    for side,x in enumerate((2,W-6)):
+        panel=asset('backDisplay'+str(side),4,1,lambda d,w,h,side=side:wall_display(d,w,h,k,side))
+        for i,t in enumerate(panel[0]):rows[1][x+i]=t
     # Room identity in the entrance: navigation strips and big walkable floor
     # rugs beneath the public viewing lanes, not an undifferentiated empty hall.
-    rugkey='gold' if k=='Moor' else 'glass' if k in ('Leech','Mille') else 'steel' if k=='Brainerd' else 'green' if k=='Ely' else 'wood'
-    r=asset('visitorRug',4,2,lambda d,w,h:rug(d,w,h,rugkey,1 if k in ('Moor','Leech') else 2 if k in ('Marais','Detroit') else 0))
-    for yy in range(2):
-        for xx in range(4):rows[(6 if k=='Mille' else 4)+yy][W//2-2+xx]='.'+r[yy][xx]
+    rugkey={'Moor':'gold','Leech':'glass','Mille':'glass','Brainerd':'steel','Marais':'wood','Detroit':'wood','Ely':'green'}[k]
+    r=asset('visitorRug',4,2,lambda d,w,h:rug(d,w,h,rugkey,1 if k in ('Moor','Leech','Brainerd') else 2 if k in ('Marais','Detroit') else 0,floorkey,floorstyle))
+    # Continuous marked floor lane from the public entrance to the
+    # principal display. Existing exhibits overwrite their own tiles below.
+    for y in range(6 if k in ('Leech','Mille','Detroit') else 4,H-2):
+        for xx in range(4):rows[y][W//2-2+xx]='.'+r[y%2][xx]
     for x,y,w,h,fn,name in s['objects']:
-        cells=asset(name,w,h,fn)
+        cells=asset(name,w,h,fn,floorkey)
         for yy,r in enumerate(cells):
             for xx,t in enumerate(r):rows[y+yy][x+xx]=t
+    # Small floor fixtures mark working areas without adding obstruction.
+    # Only existing walkable, non-staff positions are altered visually.
+    flush=asset('floorFlush',1,1,lambda d,w,h:flush_detail(d,w,h,k,floorkey),floorkey)[0][0]
+    fittings={
+        'Moor':[(5,6),(13,10)],'Brainerd':[(3,5),(11,9)],
+        'Marais':[(5,5),(10,8)],'Leech':[(3,6),(14,6)],
+        'Mille':[(3,5),(11,5)],'Detroit':[(4,8),(10,5)],
+        'Ely':[(5,8),(10,7)]
+    }[k]
+    staffspots={(x,y) for _,x,y,_,_ in s['staff']}
+    for x,y in fittings:
+        assert rows[y][x].startswith('.') and (x,y) not in staffspots,(k,x,y)
+        rows[y][x]='.'+flush
     # high quality floor shading, one step toward doorway, exact FLOOR.
     # Walkable teal entry mat using native row appearance rather than a block.
     mat=asset('entry',2,2,lambda d,w,h:(rect(d,(0,0,w-1,h-1),'green',3),rect(d,(1,1,w-2,h-2),'green',1),d.rectangle((3,3,w-4,h-4),outline=shade('green',0)),d.line((6,h-4,w-6,h-4),fill=shade('green',2))))
