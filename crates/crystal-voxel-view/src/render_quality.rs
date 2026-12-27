@@ -420,15 +420,17 @@ pub(super) fn shadow_resolution(quality: Quality, limit: u32, requested: Option<
         Some("512") => 512,
         Some("1024") => 1024,
         Some("2048") => 2048,
-        Some("3072") => 3072,
+        Some("3072") => 2048,
         Some("4096") => 4096,
         _ => match quality {
             Quality::Low => 1024,
-            Quality::High if limit >= 8192 => 3072,
+            Quality::High if limit >= 8192 => 4096,
             _ => 2048,
         },
     };
-    preferred.min(limit.max(1))
+    // Even a nonstandard reported device limit must not round up.
+    let maximum = 1u32 << (31 - limit.max(1).leading_zeros());
+    preferred.min(maximum)
 }
 
 /// Stable depth bins allocate cascades to the visible miniature rather than a
@@ -953,7 +955,9 @@ mod tests {
         assert_eq!(route_shadow_filter(true, false, Quality::High), ShadowFilteringMethod::Gaussian);
         assert_eq!(route_shadow_filter(true, false, Quality::Low), ShadowFilteringMethod::Hardware2x2);
         assert_eq!(route_shadow_filter(true, true, Quality::Low), ShadowFilteringMethod::Gaussian);
-        assert_eq!(shadow_resolution(Quality::High, 8192, None), 3072);
+        assert_eq!(shadow_resolution(Quality::High, 8192, None), 4096);
+        assert_eq!(shadow_resolution(Quality::High, 3000, Some("4096")), 2048);
+        assert_eq!(shadow_resolution(Quality::High, 8192, Some("3072")), 2048);
         assert_eq!(shadow_resolution(Quality::High, 2048, None), 2048);
         assert_eq!(shadow_resolution(Quality::Low, 8192, None), 1024);
         assert_eq!(shadow_resolution(Quality::High, 8192, Some("512")), 512);
