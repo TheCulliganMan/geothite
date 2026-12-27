@@ -3,6 +3,7 @@
 use super::*;
 mod details;
 mod duluth;
+mod heritage;
 mod institutions;
 mod outfitters;
 
@@ -1021,6 +1022,7 @@ pub(in crate::mesh) fn reserve_landmarks(
     reserved: &mut [bool],
 ) {
     duluth::reserve(frame, cells, g, reserved);
+    heritage::reserve(frame, cells, g, reserved);
     for &l in LANDMARKS {
         let Some([left, top, width, height]) = landmark_plot(l, frame, cells, g) else {
             continue;
@@ -1044,6 +1046,7 @@ pub(in crate::mesh) fn append_landmarks(
     claimed: &mut [bool],
 ) {
     duluth::append(mesh, frame, cells, g, claimed);
+    heritage::append(mesh, frame, cells, g, claimed);
     for &l in LANDMARKS {
         let Some([left, top, width, height]) = landmark_plot(l, frame, cells, g) else {
             continue;
@@ -1300,7 +1303,32 @@ pub(in crate::mesh) fn append_landmarks(
                 // Twin crossbars well above the native walking surface.
                 let cross_start = h.surface.positions.len();
                 for x in [0.55, w - 1.45] {
-                    h.block([x, x + 0.92], [6.95, 7.45], [0.25, d - 0.25], BLUE);
+                    // Open cross-tie at the top of the towers, not a wide
+                    // opaque blue slab over the road. The braces occupy
+                    // only high clearance; native road remains untouched.
+                    for yy in [8.95, 9.65] {
+                        details::beam(
+                            &mut h,
+                            [x + 0.45, yy, 0.25],
+                            [x + 0.45, yy, d - 0.25],
+                            0.095,
+                            IRON,
+                        );
+                    }
+                    details::beam(
+                        &mut h,
+                        [x + 0.45, 8.95, 0.25],
+                        [x + 0.45, 9.65, d - 0.25],
+                        0.055,
+                        ZINC,
+                    );
+                    details::beam(
+                        &mut h,
+                        [x + 0.45, 9.65, 0.25],
+                        [x + 0.45, 8.95, d - 0.25],
+                        0.055,
+                        ZINC,
+                    );
                     lit(
                         &mut h,
                         start,
@@ -1348,7 +1376,12 @@ pub(in crate::mesh) fn append_landmarks(
             mesh.solid
                 .cutaway_ranges
                 .extend(bridge_parts.iter().cloned());
-            mesh.depth_coverage_solid_ranges.extend(bridge_parts);
+            // This open steel bridge must fade as an entire source group.
+            // Depth-aperture reveals were slicing foreground tower feet and
+            // retaining blue trapezoid remnants. Low masonry/rail geometry
+            // is outside these cutaway ranges and remains fully connected.
+            // Generic whole-group alpha is deliberate here; never request
+            // body-depth coverage for these attached upper spans.
         } else {
             mesh.solid.cutaway_ranges.push(range.clone());
             mesh.depth_coverage_solid_ranges.push(range.clone());
