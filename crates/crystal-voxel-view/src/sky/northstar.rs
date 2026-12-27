@@ -22,7 +22,7 @@ fn twilight(second: u32) -> f32 {
 }
 
 // Relief is a continuous channel across connections, like cloud and snow.
-fn climate(map: &str, point: Vec2) -> Vec3 {
+fn climate(frame: &VisualWorldFrame, map: &str, point: Vec2) -> Vec3 {
     use minnesota::habitat::Habitat;
     let relief = match Habitat::at(map, point.to_array()) {
         Habitat::Prairie => 0.17,
@@ -34,7 +34,7 @@ fn climate(map: &str, point: Vec2) -> Vec3 {
         Habitat::Superior => 1.0,
     };
     Vec3::new(
-        minnesota::snow_cover(map, point.to_array()),
+        minnesota::frame_snow_cover(frame, map, point.to_array()),
         if minnesota::shore(map) { 1. } else { 0. },
         relief,
     )
@@ -67,14 +67,14 @@ fn weather(frame: &VisualWorldFrame) -> Vec3 {
         let nearest = point.clamp(origin, origin + region.size.as_vec2());
         let weight = smooth(1. - nearest.distance(point) / TRANSITION_WIDTH);
         if weight > 0. {
-            weather += climate(&region.map_id, nearest - origin) * weight;
+            weather += climate(frame, &region.map_id, nearest - origin) * weight;
             total += weight;
         }
     }
     if total > 0. {
         weather / total
     } else {
-        climate(&frame.map_id, point)
+        climate(frame, &frame.map_id, point)
     }
 }
 
@@ -102,12 +102,12 @@ mod tests {
 
     #[test]
     fn inland_profiles_range_from_grassland_to_bluffs_without_gaining_lake_water() {
-        let plains = super::climate("MnMoorhead", Vec2::ZERO);
-        let pine = super::climate("MnR08C00R00", Vec2::ZERO);
-        let bluffs = super::climate("MnR01C00R00", Vec2::ZERO);
+        let plains = super::climate(&VisualWorldFrame::default(), "MnMoorhead", Vec2::ZERO);
+        let pine = super::climate(&VisualWorldFrame::default(), "MnR08C00R00", Vec2::ZERO);
+        let bluffs = super::climate(&VisualWorldFrame::default(), "MnR01C00R00", Vec2::ZERO);
         assert!(plains.z < pine.z && pine.z < bluffs.z);
         assert_eq!(plains.y + pine.y + bluffs.y, 0.);
-        assert_eq!(super::climate("MnDuluth", Vec2::ZERO).y, 1.);
+        assert_eq!(super::climate(&VisualWorldFrame::default(), "MnDuluth", Vec2::ZERO).y, 1.);
     }
 
     #[test]

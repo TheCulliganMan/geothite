@@ -471,6 +471,7 @@ mod tests {
             "cached bank retains outer datum"
         );
         let frame = VisualWorldFrame {
+            snow_ground: None,
             source_regions: Default::default(),
             view_center: bevy::prelude::Vec2::ZERO,
             terrace_datum: None,

@@ -123,7 +123,7 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
         let snow = if outside {
             let origin = frame.scenery_grid_origin_at(tile.column, tile.row);
             let point = [origin.x + tile.column as i32, origin.y + tile.row as i32];
-            let snow = crate::minnesota::snow_cover(source_map, point.map(|c| c as f32)) >= 0.5;
+            let snow = crate::minnesota::frame_snow_cover(frame, source_map, point.map(|c| c as f32)) >= 0.5;
             if !snow && !cave {
                 let site = match shape {
                     CellShape::Cutout {
@@ -145,7 +145,7 @@ fn rebuild(frame: &VisualWorldFrame, emitters: &mut Emitters) {
         } else {
             false
         };
-        if snow {
+        if snow || (outside && frame.snow_ground.is_some()) {
             emitters.ice.push(p);
         }
         if !snow
@@ -445,6 +445,7 @@ fn animate(
     time: Res<Time>,
     mut emitters: ResMut<Emitters>,
     scope: Option<Res<MinnesotaWeather>>,
+    weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     reduced: Option<Res<crate::ReducedMotion>>,
     mut was_active: Local<bool>,
     mut particles: Query<(&Particle, &mut Transform, &mut Visibility)>,
@@ -479,7 +480,10 @@ fn animate(
             Kind::Mist => &emitters.visible[2],
             Kind::Frost => &emitters.visible[3],
         };
-        if !active || anchors.is_empty() {
+        let snow_hidden = particle.kind == Kind::Snow
+            && weather.as_ref().and_then(|w| w.intensity).is_some_and(|v|
+                particle.slot as f32 >= v.y.clamp(0., 1.) * Kind::Snow.count() as f32);
+        if !active || anchors.is_empty() || snow_hidden {
             if *visibility != Visibility::Hidden {
                 *visibility = Visibility::Hidden;
             }

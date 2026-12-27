@@ -44,7 +44,7 @@ pub(super) struct Roof {
 
 impl Roof {
     pub(super) fn new(site: Facade, street: Elevation, town: &str, door: [i32; 2]) -> Self {
-        let snowy = crate::minnesota::snowy(town);
+        let snowy = street.snowy;
         let (_, trim, _) = site.style.finishes();
         let width = site.width as f32;
         let depth = site.height as f32;

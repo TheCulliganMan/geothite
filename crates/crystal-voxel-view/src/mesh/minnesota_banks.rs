@@ -402,7 +402,7 @@ pub(super) fn append(
         let root = center + out * inset + along * (variation - 0.5) * 0.10;
         let first = mesh.solid.positions.len();
         let point = cell.as_vec2().to_array();
-        let winter = minnesota::snow_cover(owner, point) > 0.45;
+        let winter = minnesota::frame_snow_cover(frame, owner, point) > 0.45;
         let area = Habitat::at(owner, point);
         // A single bed can occupy several neighboring margin cells. Use its
         // broad sample to group like plants and the finer sample for pose.

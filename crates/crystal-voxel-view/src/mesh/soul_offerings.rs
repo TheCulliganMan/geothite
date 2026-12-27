@@ -230,6 +230,7 @@ mod tests {
         mesh.footing_heights = vec![1.25; 16];
         mesh.authored_cells = vec![None; 16];
         let frame = VisualWorldFrame {
+            snow_ground: None,
             source_regions: Default::default(),
             view_center: Vec2::ZERO,
             terrace_datum: None,

@@ -706,6 +706,7 @@ struct VoxelScene {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct TerrainCacheKey {
+    snow_ground: Option<bool>,
     map_id: std::sync::Arc<str>,
     source_regions: std::sync::Arc<[crystal_render_api::VisualSourceRegion]>,
     source_map_size_core_tiles: Option<UVec2>,
@@ -722,6 +723,7 @@ struct TerrainCacheKey {
 impl TerrainCacheKey {
     fn from_frame(frame: &VisualWorldFrame) -> Self {
         Self {
+            snow_ground: frame.snow_ground,
             map_id: frame.map_id.clone(),
             source_regions: frame.source_regions.clone(),
             source_map_size_core_tiles: frame.source_map_size_core_tiles,
@@ -1940,6 +1942,7 @@ fn sync_voxel_atmosphere(
     status: Option<Res<VoxelViewStatus>>,
     lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
     clock: Option<Res<crystal_render_api::VisualWorldClock>>,
+    weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     profiles: Res<live_profiles::LiveProfiles>,
     settings: Res<VoxelViewSettings>,
     adapter: Option<Res<RenderAdapterInfo>>,
@@ -1983,6 +1986,11 @@ fn sync_voxel_atmosphere(
         cycle.map_or_else(|| voxel_clear_color(&frame), |cycle| cycle.horizon)
     };
     let regional = regional_atmosphere::sample(&frame);
+    // Live squalls flatten direct contrast, never dim an enclosed room. Keep
+    // warm windows and snowy terrain readable instead of tinting all blue.
+    let overcast = if minnesota::outdoors(&frame.map_id) {
+        weather.as_ref().and_then(|w| w.intensity).map_or(0., |v| v.max_element().clamp(0.,1.))
+    } else { 0. };
     let woodland_haze = if settings.enabled && !unlit_map {
         // Routes need clear landmarks. Retain only a faint distant veil;
         // dedicated forests keep their authored atmosphere.
@@ -2024,6 +2032,7 @@ fn sync_voxel_atmosphere(
         && !settings.is_changed()
         && !clock.as_ref().is_some_and(|clock| clock.is_changed())
         && !lighting.as_ref().is_some_and(|period| period.is_changed())
+        && !weather.as_ref().is_some_and(|w| w.is_changed())
     {
         return;
     }
@@ -2157,7 +2166,8 @@ fn sync_voxel_atmosphere(
     if let Some(ambient) = ambient.as_mut() {
         let brightness = GlobalAmbientLight::default().brightness
             * ambient_gain
-            * cycle.map_or(period_gain, |cycle| cycle.ambient_gain);
+            * cycle.map_or(period_gain, |cycle| cycle.ambient_gain)
+            * (1. + 0.12 * overcast);
         if ambient.brightness != brightness {
             ambient.brightness = brightness;
         }
@@ -2197,7 +2207,8 @@ fn sync_voxel_atmosphere(
                 *transform = desired;
             }
         }
-        let illuminance = 3_000.0 * sun_gain * cycle.map_or(period_gain, |cycle| cycle.direct_gain);
+        let illuminance = 3_000.0 * sun_gain * cycle.map_or(period_gain, |cycle| cycle.direct_gain)
+            * (1. - 0.38 * overcast);
         if light.illuminance != illuminance {
             light.illuminance = illuminance;
         }
@@ -6656,6 +6667,7 @@ Visibility::Hidden,))).id();
             &cache
         ));
         cache.key = Some(TerrainCacheKey {
+            snow_ground: None,
             source_regions: Default::default(),
             map_id: Default::default(),
             source_map_size_core_tiles: None,
@@ -6689,6 +6701,7 @@ Visibility::Hidden,))).id();
     #[test]
     fn movement_coalesces_terrain_rebuilds_while_one_is_in_flight() {
         let key = |revision| TerrainCacheKey {
+            snow_ground: None,
             source_regions: Default::default(),
             map_id: Default::default(),
             source_map_size_core_tiles: None,

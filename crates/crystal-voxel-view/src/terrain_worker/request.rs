@@ -6,6 +6,8 @@ use std::sync::Arc;
 /// Binary float bits make signed zero and every finite source value exact.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Frame {
+    #[serde(default)]
+    snow_ground: Option<bool>,
     active: bool,
     map: String,
     source_size: Option<[u32; 2]>,
@@ -191,6 +193,7 @@ impl Frame {
             })
             .collect();
         Self {
+            snow_ground: frame.snow_ground,
             active: frame.active,
             map: frame.map_id.to_string(),
             source_size: frame.source_map_size_core_tiles.map(|v| v.to_array()),
@@ -303,6 +306,7 @@ impl Frame {
             return Err("terrain frame exceeds element limits".into());
         }
         let frame = VisualWorldFrame {
+            snow_ground: self.snow_ground,
             active: self.active,
             map_id: Arc::from(self.map.as_str()),
             source_regions: self
@@ -527,6 +531,7 @@ mod tests {
         let a = bindings.handle(0).unwrap();
         let b = bindings.handle(1).unwrap();
         let mut frame = VisualWorldFrame {
+            snow_ground: Some(true),
             active: true,
             map_id: Arc::from("NewBarkTown"),
             source_regions: vec![

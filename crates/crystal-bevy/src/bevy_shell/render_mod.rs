@@ -90,6 +90,7 @@ fn publish_visual_world_frame(
     timing: (
         Option<ResMut<crystal_render_api::VisualTileAnimationFrame>>,
         Option<ResMut<crystal_render_api::VisualWorldClock>>,
+        Option<ResMut<crystal_render_api::VisualOutdoorWeather>>,
         Local<Option<u64>>,
         Local<Vec<crystal_render_api::VisualActor>>,
     ),
@@ -103,7 +104,18 @@ fn publish_visual_world_frame(
             appearance.0 = style;
         }
     }
-    let (phases, clock, mut last_animation, mut spare_actors) = timing;
+    let (phases, clock, weather, mut last_animation, mut spare_actors) = timing;
+    if let Some(mut weather) = weather {
+        let next = runtime_shell.cached_snapshot.as_ref().filter(|(_, snapshot)| {
+            rendered.map_name.as_deref() == Some(snapshot.overworld.map_name.as_str())
+        }).map(|(_, snapshot)| {
+            let live = outdoor_precipitation::scene_weather(snapshot, runtime_shell.shell.session().state());
+            Vec2::new(live.rain, live.snow)
+        });
+        if let Some(next) = next {
+            if weather.intensity != Some(next) { weather.intensity = Some(next); }
+        }
+    }
     #[cfg(feature = "voxel-view")]
     let _trace = crystal_voxel_view::loading_trace::span("frame.publish_world", || serde_json::json!({"map": rendered.map_name.as_deref()}));
     if let Some(mut lighting) = lighting {
@@ -567,7 +579,9 @@ fn publish_visual_world_frame(
         }
     }
 
+    let snow_ground = map_id.starts_with("Mn").then(|| outdoor_weather_policy::snow_cover(&runtime_shell.shell.session().state().time));
     let terrain_unchanged = published.active
+        && published.snow_ground == snow_ground
         && published.source_regions == rendered.visual_source_regions
         && published.map_id.as_ref() == map_id
         && published.source_map_size_core_tiles == rendered.source_map_size_core_tiles
@@ -672,6 +686,7 @@ fn publish_visual_world_frame(
         return;
     }
     let next = crystal_render_api::VisualWorldFrame {
+        snow_ground,
         active: true,
         map_id: Arc::from(map_id),
         source_regions: rendered.visual_source_regions.clone(),

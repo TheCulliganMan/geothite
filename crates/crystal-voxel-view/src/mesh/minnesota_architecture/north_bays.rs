@@ -26,7 +26,7 @@ pub(super) fn append(house: &mut Structure<'_>, site: Facade, street: Elevation,
     let bays = (site.width / 4).max(1);
     let spacing = width / bays as f32;
     let (_, trim, accent) = site.style.finishes();
-    let cap = if crate::minnesota::snowy(town) {
+    let cap = if street.snowy {
         SNOW
     } else {
         accent

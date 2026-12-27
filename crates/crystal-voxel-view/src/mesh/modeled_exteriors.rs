@@ -1729,10 +1729,10 @@ pub(super) fn append_tree_with_groves(
         return false;
     };
     let imported_pine = winter_tree_ground::sample(map, cells, shapes, g, p).is_some();
-    let winter_tree = imported_pine
+    let winter_tree = (mesh.snow_ground.is_none() && imported_pine)
         || (kind == Asset::GroveTree
-            && crate::minnesota::snow_cover(
-                map,
+            && crate::minnesota::snow_at(
+                mesh.snow_ground, map,
                 [
                     (map_origin[0] + p.column as i32) as f32 + 1.,
                     (map_origin[1] + p.row as i32) as f32 + 1.,
@@ -1868,7 +1868,7 @@ pub(super) fn append_tree_with_groves(
                 )
             };
             let recipe = super::new_bark::GroveRecipe {
-                family: native_family.regional(map, coordinates),
+                family: native_family.regional_ground(map, coordinates, mesh.snow_ground),
                 bounds: b,
                 base_height: p.base_height,
                 tile_height: g.tile_height

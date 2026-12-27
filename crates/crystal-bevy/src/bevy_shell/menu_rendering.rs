@@ -6670,6 +6670,8 @@ fn render_playfield(
         // texture, animation and priority lookup dominated walking CPU profiles.
         // Keep exact palette/time identity at this boundary, then borrow that same
         // art throughout this scan without changing source or animation selection.
+        #[cfg(feature = "voxel-view")]
+        let mut visual_seasonal = std::mem::take(&mut tileset_art.visual_seasonal);
         let source_art_by_map: HashMap<_, _> = render_sources
             .iter()
             .filter_map(|source| {
@@ -6979,9 +6981,8 @@ fn render_playfield(
                         resolved_visual_render_source_at(&render_sources,map_x,map_y)
                     } else {(source,source_x,source_y)};
                     let source_tileset=visual_source.tileset;
-                    let source_art = source_art_by_map
-                        .get(visual_source.map.map_name.as_str())
-                        .map(|(art, _)| *art);
+                    let source_sheet = source_art_by_map.get(visual_source.map.map_name.as_str());
+                    let source_art = source_sheet.map(|(art, _)| *art);
                     let resolved=if std::ptr::eq(visual_source,source) && sx==source_x && sy==source_y {
                         Ok((block,sub_x,sub_y,source_tile_index,tile_handle.clone(),priority,foreground_bottom))
                     } else {
@@ -7022,15 +7023,22 @@ fn render_playfield(
                         })
                         .unwrap_or((source_tile_index, tile_handle));
                     #[cfg(feature = "voxel-view")]
-                    if visual_world_enabled {
-                        visual_world_tile_handles.push(tile_handle.clone());
-                    }
+                    let (tile_handle, seasonal_visual) = if visual_world_enabled && visual_source.map.map_name.starts_with("Mn") && let Some((art, classic))=source_sheet {
+                        let phase = if visual_source.map.map_name == snapshot.overworld.map_name && snapshot.seasonal_water != crystal_core::northstar::winter_water::Phase::Native { snapshot.seasonal_water } else if snow {crystal_core::northstar::winter_water::Phase::Frozen}else{crystal_core::northstar::winter_water::Phase::Open};
+                        let changed=art.transition_tiles.get(source_tile_index as usize).and_then(|tile| visual_seasonal.project(visual_source, classic, tile.clone(), block, sub_x, sub_y, source_tile_index, [sx,sy], phase, &mut shape, &mut images));
+                        let changed_flag=changed.is_some();
+                        (changed.unwrap_or(tile_handle),changed_flag)
+                    }else{(tile_handle,false)};
+                    #[cfg(not(feature = "voxel-view"))]
+                    let seasonal_visual=false;
+                    #[cfg(feature = "voxel-view")]
+                    if visual_world_enabled { visual_world_tile_handles.push(tile_handle.clone()); }
                     visual_tiles.push(crystal_render_api::VisualTile {
                         column: visual_x as u32,
                         row: visual_y as u32,
                         source: shape,
                         texture: tile_handle.clone(),
-                        animation_frames: source_art.and_then(|art| {
+                        animation_frames: (!seasonal_visual).then_some(source_art).flatten().and_then(|art| {
                             art.animated_tiles
                                 .get(&(source_tile_index as usize))
                                 .filter(|animation| !animation.frames.is_empty())
@@ -7291,6 +7299,8 @@ fn render_playfield(
             }
             base
         };
+        #[cfg(feature = "voxel-view")]
+        {tileset_art.visual_seasonal=visual_seasonal;}
         let priority_viewport_texture = if facing_only_redraw || retained_texture_content {
             rendered
                 .map_priority_texture

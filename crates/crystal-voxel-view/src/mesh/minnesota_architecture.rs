@@ -1261,7 +1261,7 @@ fn build(
     let (west, _, north, _) = grid.bounds(site.left, site.top);
     let (_, east, _, south) = grid.bounds(site.left + site.width - 1, site.top + site.height - 1);
     let unit = grid.tile_height;
-    let elevation = Elevation::new(site, owner, door);
+    let elevation = Elevation::new_ground(site, owner, door, mesh.snow_ground);
     let Elevation {
         wall,
         rise,

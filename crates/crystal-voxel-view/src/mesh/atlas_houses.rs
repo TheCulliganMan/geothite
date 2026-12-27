@@ -379,9 +379,9 @@ impl Lot<'_> {
         }
         let (town, address) = street.unwrap_or(("MnWinona", [0, 0]));
         let paintwork = finish(town, address);
-        let snow = crate::minnesota::snowy(town);
+        let snow = crate::minnesota::snow_at(mesh.snow_ground, town, [0.,0.]) >= 0.5;
         if let Some((town, door)) = street {
-            if town != "MnWinona" {
+            if town != "MnWinona" || snow {
                 finish_paint(mesh, model, start, paintwork, snow);
             }
             if town == "MnMoorhead" && door == [25, 11] {
