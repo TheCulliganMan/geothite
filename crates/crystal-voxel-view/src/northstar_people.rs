@@ -98,7 +98,9 @@ impl Model {
         let mut data = Figure::default();
         clothes::build(&mut data, d);
         face::build(&mut data, d);
+        let first_gear = data.positions.len();
         gear::build(&mut data, d);
+        face::fit_head_equipment(&mut data, d, first_gear);
         proportions::fit(&mut data, d);
         data
     }
@@ -181,6 +183,55 @@ mod tests {
             assert!(
                 head_radius > 0.25 && head_radius < shoulder_radius,
                 "{source} cap radius {head_radius} vs shoulders {shoulder_radius}"
+            );
+        }
+    }
+
+    #[test]
+    fn anatomical_fit_preserves_graded_heads_and_keeps_occupational_veils_attached() {
+        use super::surface::{Figure, HEAD};
+        for source in [
+            "mn_portrait_fisher",
+            "mn_var_schoolboy_copper",
+            "mn_var_beekeeper",
+            "mn_story_ivy",
+        ] {
+            let model = Model::find(source).expect("native role");
+            let d = model.design();
+            let mut figure = Figure::default();
+            super::clothes::build(&mut figure, d);
+            super::face::build(&mut figure, d);
+            let gear = figure.positions.len();
+            super::gear::build(&mut figure, d);
+            let original = figure.positions.clone();
+            super::face::fit_head_equipment(&mut figure, d, gear);
+            if source == "mn_var_beekeeper" {
+                let head_prop = (gear..figure.positions.len())
+                    .find(|&i| figure.joints[i][0] == HEAD)
+                    .expect("native head wearable geometry");
+                assert_ne!(original[head_prop], figure.positions[head_prop]);
+                assert!(figure.positions[head_prop][0].abs() <= original[head_prop][0].abs());
+            }
+            let fitted = figure.positions.clone();
+            let weights = figure.weights.clone();
+            let joints = figure.joints.clone();
+            super::proportions::fit(&mut figure, d);
+            for (i, joint) in figure.joints.iter().enumerate() {
+                if joint[0] == HEAD {
+                    assert_eq!(
+                        figure.positions[i], fitted[i],
+                        "{source} head was fitted twice"
+                    );
+                }
+            }
+            assert_eq!(figure.weights, weights);
+            assert_eq!(figure.joints, joints);
+            assert!(
+                figure
+                    .positions
+                    .iter()
+                    .zip(fitted)
+                    .any(|(p, old)| *p != old)
             );
         }
     }

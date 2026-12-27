@@ -240,22 +240,47 @@ impl Face {
         })
     }
 }
+// One anatomical scale for each full portrait. Previously face::build fitted
+// the head and proportions::fit shrank it again, resulting in tiny caps and
+// faces on the otherwise life-size regional adults. A single fitted profile
+// keeps the eyes/jaw readable and the accessories on the skull.
+fn portrait_scale(d: &Design) -> Vec3 {
+    let young = d.height < 1.22;
+    let broad = d.width > 1.08;
+    if young {
+        v(0.647, 0.752, 0.697)
+    } else if broad {
+        v(0.554, 0.666, 0.610)
+    } else if d.height >= 1.49 {
+        v(0.525, 0.640, 0.592)
+    } else {
+        v(0.562, 0.680, 0.621)
+    }
+}
+
+/// Head-weighted costume pieces added by gear (e.g. the beekeeper's veil)
+/// must use the same silhouette as its skull, rather than float around a
+/// doubly-shrunken portrait. Preserve the original bones and weights.
+pub(super) fn fit_head_equipment(m: &mut Figure, d: &Design, first: usize) {
+    let scale = portrait_scale(d);
+    let pivot = v(0., 2.638, 0.032);
+    for i in first..m.positions.len() {
+        if m.joints[i][0] != H {
+            continue;
+        }
+        let p = Vec3::from_array(m.positions[i]);
+        let n = Vec3::from_array(m.normals[i]);
+        m.positions[i] = (pivot + (p - pivot) * scale).to_array();
+        m.normals[i] = (n / scale).normalize_or(n).to_array();
+    }
+}
+
 pub(super) fn build(m: &mut Figure, d: &Design) {
     let first = m.positions.len();
     let locks = face(m, d, None);
-    // Size the entire portrait in bind space, including rigid accessories.
-    // The custom player has a separate fit step after clothing and gear.
-    let young = d.height < 1.22;
-    let broad = d.width > 1.08;
-    let size = if young {
-        v(0.621, 0.722, 0.675)
-    } else if broad {
-        v(0.496, 0.595, 0.552)
-    } else if d.height >= 1.49 {
-        v(0.466, 0.561, 0.526)
-    } else {
-        v(0.496, 0.595, 0.547)
-    };
+    // Fit the entire portrait together exactly once, including hats, hair
+    // and facial features; player customization has its own matching fit.
+    let size = portrait_scale(d);
     let pivot = v(0., 2.638, 0.032);
     for (i, (point, normal)) in m.positions[first..]
         .iter_mut()
