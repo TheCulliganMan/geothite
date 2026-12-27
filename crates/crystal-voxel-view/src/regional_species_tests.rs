@@ -1713,6 +1713,23 @@ fn native_lutebrisk_keeps_three_dorsal_fins_and_forked_tail_in_swimming_poses() 
     }
 }
 
+// The canvas porter has two rear buckles seated in its authored pack.
+// Exercise all native motion clips at finer spacing than the full roster
+// sweep so the old floating buckle cannot hide inside broad neutral bounds.
+#[test]
+fn portabeau_rear_pack_buckles_keep_canvas_attachment() {
+    let rig = fixture("portabeau");
+    check_skin(&rig);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 8.,
+                Playback::Clamp, &mut pose).expect("native Portabeau pose");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+}
+
 /// Exhaustive source-registered native geometry scan. A failing species must
 /// not stop discovery of the other independently authored models.
 #[test]
