@@ -870,28 +870,60 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ],
     );
     movement(room, "MnN2SouthRush", &["RIGHT", "RIGHT", "RIGHT"]);
-    // Preserve the original canonical convoy walk. Torven's extra reaction
-    // may only use the crew's vacated tile if all four cells are native floor
-    // without unrelated actors or events, even on a newly revised town.
+    // Genuine native LCD review showed the old positions y13 hidden by the
+    // dialogue box and x15 clipped. The real gym facade occupies y11 and
+    // north; put the three speakers on the same public sidewalk as the
+    // player at y12, not on the building. Check every authored actor step
+    // before using this tighter camera-aware choreography.
+    let visible_lane = [
+        (7, 12),
+        (8, 12),
+        (9, 12),
+        (11, 12),
+        (12, 12),
+        (13, 12),
+        (10, 13),
+        (11, 13),
+    ]
+    .into_iter()
+    .all(|(x, y)| staging_floor(data, room, x, y, &[]));
     let torven_lane = (11..=14).all(|x| staging_floor(data, room, x, 13, &[]));
     let mut departure = vec![
         c("readvar", &["VAR_XCOORD"]),
         c("ifnotequal", &["10", "MnN2SouthConvoySpeech"]),
         c("readvar", &["VAR_YCOORD"]),
         c("ifnotequal", &["12", "MnN2SouthConvoySpeech"]),
-        c("moveobject", &[CAP, "12", "12"]),
-        c("moveobject", &[CREW, "11", "13"]),
-        c("applymovement", &[CAP, "MnN2SouthRush"]),
-        c("applymovement", &[CREW, "MnN2SouthRush"]),
     ];
-    if torven_lane {
-        // Torven had promised to question the permit. Show him arriving on
-        // the crew's vacated sidewalk, beside the player's real gym return.
+    if visible_lane {
+        movement(room, "MnN2SouthCameraRush", &["RIGHT", "RIGHT"]);
+        movement(room, "MnN2SouthCameraCrew", &["RIGHT", "UP"]);
         departure.extend([
-            c("moveobject", &[TORVEN, "11", "13"]),
-            c("turnobject", &[TORVEN, "UP"]),
+            c("moveobject", &[CAP, "11", "12"]),
+            c("moveobject", &[CREW, "10", "13"]),
+            c("applymovement", &[CAP, "MnN2SouthCameraRush"]),
+            c("applymovement", &[CREW, "MnN2SouthCameraCrew"]),
+            c("turnobject", &[CREW, "RIGHT"]),
+            c("moveobject", &[TORVEN, "7", "12"]),
+            c("applymovement", &[TORVEN, "MnN2SouthCameraRush"]),
+            c("turnobject", &[TORVEN, "RIGHT"]),
             c("showemote", &["EMOTE_SHOCK", TORVEN, "15"]),
         ]);
+    } else {
+        // Different authored map dimensions retain their original proven
+        // convoy staging and the same required story/roadblock release.
+        departure.extend([
+            c("moveobject", &[CAP, "12", "12"]),
+            c("moveobject", &[CREW, "11", "13"]),
+            c("applymovement", &[CAP, "MnN2SouthRush"]),
+            c("applymovement", &[CREW, "MnN2SouthRush"]),
+        ]);
+        if torven_lane {
+            departure.extend([
+                c("moveobject", &[TORVEN, "11", "13"]),
+                c("turnobject", &[TORVEN, "UP"]),
+                c("showemote", &["EMOTE_SHOCK", TORVEN, "15"]),
+            ]);
+        }
     }
     departure.push(c("sjump", &["MnN2SouthConvoySpeech"]));
     put(room, "MnN2SouthConvoyDeparture", departure);
