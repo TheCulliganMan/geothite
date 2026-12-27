@@ -90,6 +90,15 @@ static RHYTHM: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static VERDIGRIM: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/verdigrim-guardian.json"
+    ))
+    .expect("checked native float-copper guardian");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -105,6 +114,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*KETTLURK
     } else if matches!(species, "pipulse" | "cadenset" | "valorythm") {
         &*RHYTHM
+    } else if species == "verdigrim" {
+        &*VERDIGRIM
     } else {
         &*EVOLUTIONS
     };
@@ -187,6 +198,7 @@ mod tests {
             ("pipulse", 15),
             ("cadenset", 27),
             ("valorythm", 39),
+            ("verdigrim", 19),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
