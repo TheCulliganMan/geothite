@@ -1315,7 +1315,7 @@ fn style(m: &mut Figure, d: &Design) {
 }
 
 pub(super) fn draw(m: &mut Figure, d: &Design) {
-    if super::super::major_portraits::draw(m, d) {
+    if super::super::major_portraits::draw(m, d) || super::super::everyday_portraits::draw(m, d) {
         return;
     }
     let c = d.hair_color;

@@ -54,6 +54,10 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     } else {
         (w, h)
     };
+    let (w, h) = if !closed {
+        super::super::everyday_portraits::profile(d)
+            .map_or((w, h), |p| (w * p[3].sqrt(), h * p[3]))
+    } else { (w, h) };
     let line = match d.source {
         "mn_leader_varel" => 0.039,
         "mn_leader_torven" | "mn_portrait_pokefan_m" => 0.035,

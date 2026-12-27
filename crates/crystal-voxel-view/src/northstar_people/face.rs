@@ -162,6 +162,15 @@ impl Face {
             }
             _ => {}
         }
+        if let Some([jaw, cheek, forehead, _]) = super::everyday_portraits::profile(d) {
+            for row in &mut rows[2..5] {
+                row[1] *= jaw;
+            }
+            rows[5][1] *= cheek;
+            rows[6][1] *= cheek;
+            rows[7][2] *= forehead;
+            rows[8][2] *= forehead;
+        }
         let eye = if young {
             3.018
         } else if mature {
