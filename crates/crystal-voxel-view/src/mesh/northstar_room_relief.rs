@@ -363,11 +363,11 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if ice::floor(self, role)
+        if manor::floor(self, role)
+            || ice::floor(self, role)
             || link::floor(self, role)
             || arena::floor(self, role)
             || depot::floor(self, role)
-            || manor::floor(self, role)
         {
             return;
         }
@@ -773,42 +773,88 @@ fn append_manor_displays(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots:
             scale: [(e - w) / 16., grid.tile_height / 8., (s - n) / 16.],
         };
         if role == b'O' {
-            // Wide, stepped walnut pipe organ with a recessed pedalboard and
-            // thirteen graduated metal pipes framed by two decorative towers.
-            k.block([0.2, 15.8, 2.82, 4.6, 0.3, 15.7], f.body);
-            k.block([0.35, 15.65, 4.6, 15., 0.2, 5.9], f.body);
-            for x in [0.3, 14.7] {
-                k.block([x, x + 1., 4.6, 24., 0.3, 6.6], f.edge);
-                k.block([x - 0.15, x + 1.15, 24., 25., 0.2, 6.7], f.cap);
-            }
-            for i in 0..13 {
-                let x = 1.55 + i as f32 * 1.08;
-                let h = 12.5 + (6. - (i as f32 - 6.).abs()) * 1.8;
-                k.ring(
-                    [x, 4.25],
-                    &[
-                        (0.40, 5., f.dark),
-                        (0.48, 5.6, f.edge),
-                        (0.42, h, f.cap),
-                        (0.39, h + 0.45, f.edge),
-                        (0.30, h + 0.35, f.dark),
-                        (0., h - 0.8, f.dark),
-                    ],
-                );
-            }
-            k.block([3.0, 13., 4.6, 7.7, 5.8, 10.1], f.body);
-            k.block([2.8, 13.2, 7.7, 8.2, 5.65, 10.4], f.edge);
-            for i in 0..18 {
-                let x = 3.3 + i as f32 * 0.52;
-                k.block([x, x + 0.44, 8.23, 8.52, 8.3, 9.95], [0.82, 0.73, 0.54]);
-                if i % 3 != 2 {
-                    k.block([x + 0.30, x + 0.48, 8.53, 8.85, 8.0, 8.9], f.dark)
+            // One tall, triptych pipe organ: pipes sit FORWARD of the
+            // rear timberwork, not buried in the giant backing cuboid.
+            let oak = [0.29, 0.13, 0.079];
+            let dark = [0.105, 0.059, 0.046];
+            let gold = [0.71, 0.46, 0.21];
+            let silver = [0.71, 0.75, 0.70];
+            for x in [0.7, 14.3] {
+                for z in [0.7, 12.8] {
+                    k.block([x, x + 0.55, 0., 2.0, z, z + 0.5], dark);
                 }
             }
-            for i in 0..10 {
-                let x = 4. + i as f32 * 0.82;
-                k.block([x, x + 0.65, 3.0, 3.4, 10.5, 13.6], f.edge)
+            k.block([0.3, 15.7, 2., 3.1, 0.5, 13.55], oak);
+            k.block([0.45, 15.55, 3.1, 25., 0.5, 3.5], dark);
+            k.block([0.35, 15.65, 3.1, 6.8, 0.45, 8.1], oak);
+            // Three visibly separate arched banks, each framed in hammered
+            // gilt. The original arched organ silhouette is now physical.
+            for center in [3.0, 8.0, 13.0] {
+                for x in [center - 2.35, center + 2.05] {
+                    k.block([x, x + 0.3, 6.8, 26.9, 3.1, 6.1], oak);
+                    k.block([x + 0.03, x + 0.27, 7., 27.3, 6.11, 6.3], gold);
+                }
+                for j in 0..8 {
+                    let a = std::f32::consts::PI * j as f32 / 8.;
+                    let b = std::f32::consts::PI * (j + 1) as f32 / 8.;
+                    let q =
+                        |t: f32, r: f32, d: f32| [center + r * t.cos(), 23. + r * 2.6 * t.sin(), d];
+                    k.face(
+                        [
+                            q(a, 2.25, 6.0),
+                            q(a, 2.45, 6.0),
+                            q(b, 2.45, 6.0),
+                            q(b, 2.25, 6.0),
+                        ],
+                        gold,
+                    );
+                }
+                for (j, dx) in [-1.36, -0.68, 0., 0.68, 1.36].into_iter().enumerate() {
+                    let h = 22.5 + (2. - (j as f32 - 2.).abs()) * 2.4;
+                    let x = center + dx;
+                    k.ring(
+                        [x, 4.95],
+                        &[
+                            (0.24, 7., dark),
+                            (0.29, 7.4, gold),
+                            (0.25, h, silver),
+                            (0.29, h + 0.25, gold),
+                            (0.21, h + 0.3, dark),
+                            (0., h - 0.1, dark),
+                        ],
+                    );
+                    k.block([x - 0.12, x + 0.12, 9.2, 10.3, 5.12, 5.22], dark);
+                }
             }
+            k.block([0.6, 15.4, 6.8, 7.5, 5.6, 8.2], gold);
+            // Recessed keyboard desk and separate pedal stand. No solid
+            // block fills the leg aperture or buries the pedals.
+            for x in [0.75, 13.0] {
+                k.block([x, x + 2.1, 3.1, 10.0, 7.7, 12.9], oak);
+                for y in [4.0, 6.0, 8.0] {
+                    k.block([x + 0.2, x + 1.9, y, y + 0.32, 12.92, 13.2], gold);
+                }
+            }
+            k.block([2.5, 13.5, 9.0, 9.7, 7.75, 11.3], dark);
+            k.block([2.4, 13.6, 9.7, 10.15, 7.6, 11.5], gold);
+            for i in 0..24 {
+                let x = 2.75 + i as f32 * 0.425;
+                k.block([x, x + 0.39, 10.18, 10.43, 8.65, 11.18], [0.86, 0.82, 0.65]);
+                if i % 7 != 2 && i % 7 != 6 {
+                    k.block([x + 0.25, x + 0.43, 10.46, 10.75, 8.5, 9.72], dark);
+                }
+            }
+            for i in 0..14 {
+                let x = 3.25 + i as f32 * 0.67;
+                k.block([x, x + 0.50, 3.18, 3.62, 10.1, 13.5], oak);
+                k.block([x, x + 0.50, 3.62, 3.78, 12.6, 13.52], gold);
+            }
+            // Open-legged carved bench fits the same original obstacle.
+            for x in [4.0, 11.5] {
+                k.block([x, x + 0.6, 0.05, 5.0, 14.0, 15.2], oak);
+            }
+            k.block([3.7, 12.5, 5., 5.9, 13.65, 15.75], dark);
+            k.block([3.7, 12.5, 5.9, 6.4, 13.65, 15.75], oak);
         } else {
             // The lake-captain's model schooner: pronounced dark keel,
             // curved bright hull planks, two masts, triangular cloth sails.
@@ -889,7 +935,7 @@ mod tests {
                 assert_eq!(p.rows[z].len(), 3 * p.width);
                 for x in 0..p.width {
                     let (_, r) = p.cell(x, z).unwrap();
-                    assert!(b".WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriujl".contains(&r));
+                    assert!(b".WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriujlopq".contains(&r));
                 }
             }
         }
@@ -914,7 +960,7 @@ mod tests {
             role: b'D',
             plan: 0,
         };
-        for role in b"WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriujl" {
+        for role in b"WDCSBPMIGFVQRLAOTJNUEKHhvxytacbdwsZnmkfgriujlopq" {
             let mut m = TerrainMeshData::default();
             let mut k = Kit {
                 mesh: &mut m,
