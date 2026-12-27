@@ -810,7 +810,8 @@ fn prepare_map_trainer_encounter_preview_for_object(mut shell: BevyRuntimeShell,
     anyhow::ensure!(event_flag.is_empty() || !shell.shell.session().state().flags.is_event_flag_set(&event_flag)
         .map_err(|error| anyhow::anyhow!("check trainer event: {error}"))?,
         "trainer review requires an unbeaten original trainer");
-    shell.shell.add_party_pokemon("CYNDAQUIL", 20, None, None,
+    let starter = if map_name.starts_with("Mn") && data.pokemon.contains_key("KINDLIT") { "KINDLIT" } else { "CYNDAQUIL" };
+    shell.shell.add_party_pokemon(starter, 20, None, None,
         &initial.trainer.player_name, initial.trainer.player_id, Dv::from_non_hp(9, 9, 9, 9))?;
     {
         let (state, overworld) = shell.shell.session_mut().state_and_overworld_mut();

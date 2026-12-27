@@ -1233,6 +1233,15 @@ fn prepare_immersive_battle_preview(
         initial.overworld.map_name == expected_map && initial.party.slots.is_empty(),
         "immersive battle preview requires a fresh empty-party {expected_map} session"
     );
+    #[cfg(not(target_arch = "wasm32"))]
+    if std::env::var("CRYSTAL_RENDER_TEST_NATIVE_TRAINER_ENTRY").as_deref() == Ok("1") {
+        let script = regional_trainer.context("native entry proof requires a regional trainer script")?;
+        anyhow::ensure!(regional && shell.quick_save_path.is_none(), "native entry proof requires a disposable regional preview");
+        let id = shell.shell.runtime().data().maps[expected_map].objects.iter()
+            .find(|o| o.script == script && o.object_type == "OBJECTTYPE_TRAINER")
+            .and_then(|o| o.object_identifier.clone()).context("native original trainer identifier")?;
+        return prepare_map_trainer_encounter_preview_for_object(shell, expected_map, Some(&id));
+    }
     let trainer = initial.trainer;
     let move_fixture = if shadow_ball {
         // A legal level-25 actor keeps the level-20 Sudowoodo alive on this
