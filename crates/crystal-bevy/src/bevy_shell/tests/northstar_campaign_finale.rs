@@ -395,6 +395,142 @@ fn departure(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoo
     continue_in_place(c, root, r, "campaign-ely-frontier");
 }
 
+/// Obtain an actual regional Fly partner only if the carried party has none.
+/// No species, ball, money, experience or movement is injected.
+fn have_fly_partner(c: &mut VisibleShellController) -> bool {
+    c.snapshot()
+        .expect("actual carried Fly partner")
+        .party
+        .slots
+        .iter()
+        .any(|slot| {
+            slot.pokemon
+                .species
+                .tmhm_learnset
+                .iter()
+                .any(|m| m == "FLY")
+        })
+}
+fn supplies_for_fly(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    if have_fly_partner(c) {
+        return;
+    }
+    let item = &r.data().items["ULTRA_BALL"];
+    let qty = 8_u16
+        .saturating_sub(c.shell.shell.session().state().bag.quantity(item))
+        .min((c.shell.shell.session().state().money / u32::from(item.price)) as u16);
+    if qty > 0 {
+        super::super::northstar_ice_lair::walk(c, r, (3, 8));
+        super::super::northstar_ice_lair::talk(c, GameButton::Down);
+        super::super::rochester_earned::checkout(c, r, "ULTRA_BALL", qty);
+    }
+    super::super::northstar_ice_lair::walk(c, r, (4, 7));
+    super::super::northstar_ice_lair::talk(c, GameButton::Left);
+    finish(c);
+    if let Some(slot) = c
+        .snapshot()
+        .expect("earned Surf partner")
+        .party
+        .slots
+        .iter()
+        .find(|slot| {
+            slot.pokemon
+                .species
+                .tmhm_learnset
+                .iter()
+                .any(|m| m == "SURF")
+        })
+        .map(|s| s.index)
+    {
+        super::northstar_campaign::learn_machine_on(c, r, "HM_SURF", "SURF", "GROWL", slot);
+    }
+}
+fn recruit_fly_on_lake(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
+    use super::super::northstar_ice_lair::path;
+    use crystal_core::world::{
+        collision::{permissions, sample_collision},
+        map::TilePosition,
+        movement::MovementMode,
+    };
+    if have_fly_partner(c) {
+        return;
+    }
+    let map = c.snapshot().expect("lake location").overworld.map_name;
+    let directions = [
+        ((0, -1), GameButton::Up, GameButton::Down),
+        ((0, 1), GameButton::Down, GameButton::Up),
+        ((-1, 0), GameButton::Left, GameButton::Right),
+        ((1, 0), GameButton::Right, GameButton::Left),
+    ];
+    let (w, h) = {
+        let world = c.shell.shell.session().overworld();
+        (world.map.width as i16 * 2, world.map.height as i16 * 2)
+    };
+    let mut candidates = vec![];
+    for y in 1..h - 1 {
+        for x in 1..w - 1 {
+            for &((dx, dy), out, back) in &directions {
+                let p = (x + dx, y + dy);
+                let q = (p.0 + dx, p.1 + dy);
+                let valid = {
+                    let world = c.shell.shell.session().overworld();
+                    let collision = |t: (i16, i16)| {
+                        sample_collision(
+                            &world.map,
+                            &world.tileset,
+                            TilePosition { x: t.0, y: t.1 },
+                        )
+                        .map(|c| c.permission)
+                    };
+                    collision((x, y)) == Some(permissions::FLOOR)
+                        && collision(p) == Some(permissions::WATER)
+                        && collision(q) == Some(permissions::WATER)
+                };
+                if valid && let Some(route) = path(c, r, (x, y)) {
+                    candidates.push((route.len(), (x, y), p, q, out, back));
+                }
+            }
+        }
+    }
+    let (_, stand, p, q, out, back) = candidates
+        .into_iter()
+        .min_by_key(|c| c.0)
+        .expect("open lake shore with actual water encounters");
+    println!("Actual Fly recruitment on {map} shore {stand:?} water {p:?},{q:?}");
+    super::super::northstar_ice_lair::walk(c, r, stand);
+    super::super::boundary_waters::mount_surf(c, out, p);
+    for count in 0..320 {
+        let button = if count % 2 == 0 { out } else { back };
+        press(c, button);
+        if let Some(battle) = c.snapshot().expect("native lake movement").battle {
+            if battle
+                .enemy_pokemon
+                .species
+                .tmhm_learnset
+                .iter()
+                .any(|m| m == "FLY")
+            {
+                let _ = super::super::rochester_earned::try_recruit(c, r);
+            } else {
+                super::super::rochester::flee(c);
+            }
+        }
+        if have_fly_partner(c) {
+            break;
+        }
+        assert_eq!(c.snapshot().expect("lake outing").overworld.map_name, map);
+    }
+    assert!(
+        have_fly_partner(c),
+        "actual Fly-capable species recruited from lake"
+    );
+    while c.snapshot().expect("native landing").overworld.mode == MovementMode::Surf {
+        press(c, back);
+    }
+    finish(c);
+    continue_in_place(c, root, r, "campaign-fly-partner");
+}
+
 pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     let (root, r, mut c) = arrival();
     let cinematic = r.data().maps["MnDuluthOreHold"]
