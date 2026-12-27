@@ -481,7 +481,10 @@ impl Illustration {
                 };
                 let frame = art.portraits.present(front, images);
                 commands.spawn((
-                    art.northstar_windows.scene(Scene::Station, images),
+                    art.northstar_windows.scene(
+                        super::super::northstar_window::Starter::scene(species),
+                        images,
+                    ),
                     SceneDialogMarker,
                 ));
                 self.stand(commands, frame);

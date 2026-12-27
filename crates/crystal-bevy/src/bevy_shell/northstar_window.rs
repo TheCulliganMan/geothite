@@ -14,8 +14,52 @@ const PINE: Ink = [29, 94, 105];
 pub(super) enum Scene {
     Mother(super::northstar_field::Skin),
     Station,
+    Partner(Starter),
 }
 
+#[derive(Clone, Copy, Eq, Hash, PartialEq)]
+pub(super) enum Starter {
+    Pouchid,
+    Kindlit,
+    Birchit,
+}
+
+impl Starter {
+    pub(super) fn scene(species: &str) -> Scene {
+        match species {
+            "POUCHID" => Scene::Partner(Self::Pouchid),
+            "KINDLIT" => Scene::Partner(Self::Kindlit),
+            "BIRCHIT" => Scene::Partner(Self::Birchit),
+            _ => Scene::Station,
+        }
+    }
+}
+
+// The native frontsprite stays on its bench at x=80. Keep the UI wholly outside
+// the 56x56 sprite footprint and textbox, with a visible type cue through both
+// the animated preview and the actual yes/no choice.
+fn partner_station(starter: Starter) -> Vec<u8> {
+    let (index, kind, trim, face) = match starter {
+        Starter::Pouchid => ("01/03", "GRASS", [163, 226, 134], [34, 82, 53]),
+        Starter::Kindlit => ("02/03", "FIRE", [255, 170, 100], [108, 48, 45]),
+        Starter::Birchit => ("03/03", "WATER", [122, 213, 255], [37, 76, 117]),
+    };
+    let mut p = Panel {
+        width: 160,
+        pixels: super::keepsakes_illustrations::station(),
+    };
+    p.rect(0, 0, 160, 13, INK);
+    p.rect(1, 1, 158, 11, face);
+    p.rect(2, 12, 156, 1, trim);
+    p.label(5, 3, "FIELD PARTNER", PAPER);
+    p.label(127, 3, index, trim);
+    p.rect(92, 82, 64, 14, INK);
+    p.rect(93, 83, 62, 12, trim);
+    p.rect(94, 84, 60, 10, face);
+    let width = kind.len() * 6 - 1;
+    p.label(94 + (60 - width) / 2, 86, kind, PAPER);
+    p.pixels
+}
 #[derive(Default)]
 pub(super) struct Windows {
     pub(super) active: bool,
@@ -113,6 +157,7 @@ impl Windows {
             let pixels = match scene {
                 Scene::Mother(skin) => super::keepsakes_illustrations::mother(skin),
                 Scene::Station => super::keepsakes_illustrations::station(),
+                Scene::Partner(starter) => partner_station(starter),
             };
             Panel { width: 160, pixels }.texture(images, &mut None)
         });

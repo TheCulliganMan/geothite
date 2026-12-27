@@ -484,6 +484,8 @@ mod held_picnic;
 mod interior_layouts;
 #[path = "tests/interior_life.rs"]
 mod interior_life;
+#[path = "tests/first_hour.rs"]
+mod first_hour;
 
 /// Offscreen art only. No movement, conversations, save files or campaign input.
 #[test]
