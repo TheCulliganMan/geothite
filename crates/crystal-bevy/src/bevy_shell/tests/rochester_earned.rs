@@ -543,6 +543,32 @@ fn play_battle(
                 battle.enemy_pokemon.species.id != "CASTOROCK"
                     || battle.enemy_pokemon.stat_boosts[&Stat::Accuracy] <= -2
             });
+        let can_damage_current_enemy = b.is_some_and(|battle| {
+            let enemy_types =
+                if battle.enemy_pokemon.species.type1 == battle.enemy_pokemon.species.type2 {
+                    vec![battle.enemy_pokemon.species.type1.clone()]
+                } else {
+                    vec![
+                        battle.enemy_pokemon.species.type1.clone(),
+                        battle.enemy_pokemon.species.type2.clone(),
+                    ]
+                };
+            battle.player_moves.iter().any(|m| {
+                let definition = &r.data().moves[&m.name];
+                m.current_pp > 0
+                    && definition.power > 0
+                    && battle.player_disabled_move.as_deref() != Some(m.name.as_str())
+                    && calculate_type_effectiveness_multiplier(
+                        &r.data().type_effectiveness,
+                        &definition.move_type,
+                        &enemy_types,
+                    )
+                    .expect("current visible opponent type")
+                    .numerator
+                        > 0
+            })
+        });
+        let exhausted_counter = league && !can_damage_current_enemy;
         let mine_partner = if prairie_switch {
             s.party
                 .slots
@@ -730,9 +756,10 @@ fn play_battle(
             } else if heal || catch {
                 2
             } else if switch_training
-                || (!switched_since_attack
+                || ((!switched_since_attack || exhausted_counter)
                     && mine_partner.is_some_and(|target| target != active)
                     && (!react_to_enemy_change
+                        || exhausted_counter
                         || b.is_some_and(|battle| {
                             battle.active_enemy_party_index != last_league_enemy
                         })))
