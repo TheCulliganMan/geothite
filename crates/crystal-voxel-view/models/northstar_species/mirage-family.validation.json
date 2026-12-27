@@ -1,0 +1,60 @@
+{
+  "loomlet": {
+    "parts": 17,
+    "vertices": 9854,
+    "triangles": 19640,
+    "bounds_min": [
+      -33.000001,
+      0.806391,
+      -18.000001
+    ],
+    "bounds_max": [
+      33.000001,
+      107.000005,
+      18.937464
+    ],
+    "joint_counts": {
+      "head": 3,
+      "body": 2,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "crest": 1,
+      "foot_left": 1,
+      "crest_right": 1,
+      "foot_right": 1
+    }
+  },
+  "inverveil": {
+    "parts": 33,
+    "vertices": 14869,
+    "triangles": 29606,
+    "bounds_min": [
+      -58.478135,
+      0.802255,
+      -17.982031
+    ],
+    "bounds_max": [
+      58.478135,
+      107.000005,
+      19.001409
+    ],
+    "joint_counts": {
+      "head": 13,
+      "body": 2,
+      "lid_0": 2,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "crest": 1,
+      "foot_left": 1,
+      "left": 1,
+      "tip_left": 1,
+      "brow_right": 1,
+      "crest_right": 1,
+      "foot_right": 1,
+      "right": 1,
+      "tip_right": 1
+    }
+  }
+}

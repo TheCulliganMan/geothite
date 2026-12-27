@@ -99,147 +99,21 @@ pub(super) fn mirage(m: &mut Model, name: &str) {
         kettlurk(m);
         return;
     }
-    let vortex = false;
     let upper = name == "inverveil";
-    let light = m.pigment(LIGHT);
-    let dark = m.pigment(DARK);
-    let white = m.pigment(WHITE);
-    // A sharp lower edge and a widening reflected plane distinguish
-    // the mirage from the rounded channels of the waterfall.
-    m.surface(HEAD, "reflection", [40, 26], |row, a| {
-        let t = row as f32 / 26.;
-        let (f, x) = a.sin_cos();
-        let width = (PI * t).sin().max(0.).powf(0.7);
-        let radius = if upper { 35. } else { 24. };
-        let point = Vec3::new(
-            width * radius * x + if vortex { 9. * t } else { 0. },
-            56. + 43. * t + width * (7. * x.abs() + 4. * x),
-            17. * f * width,
-        );
-        let stripe = (1. - (t - 0.23).abs() * 13.).max(0.);
-        let shine = (1. - (t - 0.79 + 0.13 * x).abs() * 15.).max(0.);
-        (point, light.lerp(dark, stripe).lerp(white, 0.75 * shine))
-    });
-    m.eyes(HEAD, [0, 78, 15], 10, 5);
-    if upper || vortex {
-        for s in [-1, 1] {
-            m.brow([s * 11, 84, 13], DARK, [8, 2, 4], s * 24);
-        }
-    }
-    if vortex {
-        // The two currents bend apart beneath the head, leaving clear
-        // air through the middle. Their blue-white seams rejoin below.
-        for (s, _, _, _, _) in SIDES {
-            let side = s as f32;
-            m.surface(BODY, "current", [32, 30], |row, a| {
-                let t = row as f32 / 30.;
-                let (f, x) = a.sin_cos();
-                let span = (PI * t).sin().max(0.);
-                let w = (4. * span).min(1.).sqrt();
-                let point = Vec3::new(
-                    side * (28. * span - 3.) + w * 10. * x,
-                    6. + 71. * t,
-                    w * 12. * f + side * 8. * (6. * t).sin(),
-                );
-                let foam = (0.5 + 0.5 * (4. * a + 11. * t).cos()).powi(4);
-                (
-                    point,
-                    light
-                        .lerp(dark, 0.54 + 0.44 * (2. * a + 7. * t).sin())
-                        .lerp(white, foam * 0.8),
-                )
-            });
-        }
-    } else {
-        let layers = if upper { 3 } else { 1 };
-        // Narrow connection between the mirage and its real body.
-        m.surface(BODY, "inversion", [20, 26], |row, a| {
-            let t = row as f32 / 26.;
-            let (f, x) = a.sin_cos();
-            let r = (PI * t).sin().max(0.).sqrt() * (4. + 2. * (23. * t).cos());
-            (
-                Vec3::new(6. * (11. * t).sin() + x * r, 11. + 65. * t, f * r),
-                light.lerp(white, 0.54),
-            )
-        });
-        for i in 0..layers {
-            let width = if upper { 56 - i * 4 } else { 21 };
-            for s in [-1, 1] {
-                m.leaf(
-                    HEAD,
-                    LIGHT,
-                    [0, 76 - 10 * i, -1],
-                    [width * s, 96 - 11 * i, 1],
-                    6,
-                    7,
-                );
-                if upper {
-                    m.leaf(
-                        HEAD,
-                        DARK,
-                        [0, 72 - 10 * i, -2],
-                        [width * s, 92 - 11 * i, 0],
-                        5,
-                        5,
-                    );
-                }
-            }
-        }
-        m.tilt(
-            BODY,
-            DARK,
-            [0, 17, -4],
-            [if upper { 31 } else { 18 }, 12, 14],
-            [0, 0, -11],
-        );
-    }
-    for (s, arm, tip, crest, foot) in SIDES {
-        let x = if upper {
-            3 * s
-        } else if vortex {
-            -14 + 7 * s
-        } else {
-            21 + 5 * s
-        };
-        botany::blade(m, crest, LIGHT, [4 * s, 72, 0], [x, 107, -7], [9, 8, -4]);
-        m.surface(foot, "undertow", [28, 20], |row, a| {
-            let t = row as f32 / 20.;
-            let (f, u) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.59);
-            let crest = (3. * a + 7. * t).cos();
-            let p = Vec3::new(
-                s as f32 * (36. * t - 3.),
-                24. - 21. * t + span * (1.5 - 10. * s as f32 * u),
-                -3. + 15. * t + span * (12. * f + 4. * crest),
-            );
-            (p, dark.lerp(light, 0.58 * (0.5 + 0.5 * crest).powi(4)))
-        });
-        if upper || vortex {
-            let (root, elbow, wrist) = if upper {
-                // Inverveil's arms rise from the low reflection. Keep the
-                // shoulder inside the pool and the wrist within its fold.
-                m.hinge(arm, [s * 12, 20, -3]);
-                m.hinge(tip, [s * 34, 21, 2]);
-                ([s * 2, 19, -4], [s * 52, 22, 4], [s * 27, 23, -2])
+    m.eye_joints(HEAD, 78, 5);
+    if upper {
+        for (s, arm, tip, _, _) in SIDES {
+            let brow = if s < 0 {
+                crate::regional_species::LEFT_BROW
             } else {
-                ([s * 6, 67, -3], [s * 52, 57, 4], [s * 32, 66, 2])
+                crate::regional_species::RIGHT_BROW
             };
-            botany::blade(m, arm, LIGHT, root, elbow, [13, 12, -3]);
-            botany::blade(m, tip, DARK, wrist, [s * 58, 12, 15], [10, 8, 4]);
-            if vortex {
-                for i in -1..=1 {
-                    botany::blade(
-                        m,
-                        tip,
-                        LIGHT,
-                        [s * 47, 39, 7],
-                        [s * (53 + i * 10), 10 + i * i * 5, 23],
-                        [6, 5, 1],
-                    );
-                }
-            }
+            m.hinge(brow, [s*11, 84, 13]);
+            m.hinge(arm, [s*12, 20, -3]);
+            m.hinge(tip, [s*34, 21, 2]);
         }
     }
+    super::super::starter_sculpts::append(m, name);
 }
 
 /// Devil's Kettle guardian, two genuinely interlaced currents. A narrow
