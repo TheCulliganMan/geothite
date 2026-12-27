@@ -1,6 +1,6 @@
 //! Original Blender starter sculpts evaluated into the exact existing
 //! regional skin. Art palette weights are independent of normal/shiny bank.
-use super::{BODY, CREST, HEAD, LEFT, Model, RIGHT, RIGHT_CREST};
+use super::{BODY, CREST, HEAD, LEFT, LEFT_TIP, Model, RIGHT, RIGHT_CREST, RIGHT_TIP};
 use crate::regional_species::BRUSH;
 use bevy::prelude::Vec3;
 
@@ -28,13 +28,29 @@ static ART: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static EVOLUTIONS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/starter-evolutions.json"
+    ))
+    .expect("checked native starter evolutions");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
-    for p in ART.parts.iter().filter(|p| p.species == species) {
+    let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
+        &*ART
+    } else {
+        &*EVOLUTIONS
+    };
+    for p in asset.parts.iter().filter(|p| p.species == species) {
         let joint = match p.joint.as_str() {
             "body" => BODY,
             "head" => HEAD,
             "left" => LEFT,
             "right" => RIGHT,
+            "tip_left" => LEFT_TIP,
+            "tip_right" => RIGHT_TIP,
             "crest" => CREST,
             "crest_right" => RIGHT_CREST,
             "brush" => BRUSH,
@@ -77,7 +93,17 @@ mod tests {
     use crate::regional_mesh::Gaze;
     #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
-        for (name, expected) in [("pouchid", 3), ("birchit", 5), ("kindlit", 6)] {
+        for (name, expected) in [
+            ("pouchid", 3),
+            ("birchit", 5),
+            ("kindlit", 6),
+            ("slipperina", 4),
+            ("cyprielle", 7),
+            ("portabeau", 5),
+            ("voyagear", 5),
+            ("rimepelt", 8),
+            ("borealynx", 11),
+        ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
                 Gaze::for_species(name),

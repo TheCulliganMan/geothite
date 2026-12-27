@@ -101,15 +101,11 @@ fn muzzle(m: &mut Model, y: i32, z: i32) {
     super::nose(m, [y, z + 2], 6);
 }
 
-fn voyageur(m: &mut Model, width: i32, ear: usize, chevrons: &[i32]) {
+fn voyageur(m: &mut Model, width: i32, ear: usize, _chevrons: &[i32]) {
     // A low, flat tail attached at the haunches. Its raised ridges continue
     // under the pack so the silhouette reads from the rear battle camera.
-    let paddle = m.brush([5, 16, -14]);
-    m.tilt(paddle, DARK, [16, 14, -35], [21, 10, 33], [5, -25, 0]);
-    for (x, y, z, length) in [(15, 21, -33, 17), (20, 21, -43, 16), (25, 20, -53, 13)] {
-        m.tilt(paddle, INK, [x, y + 2, z], [length, 2, 2], [0, -25, 0]);
-    }
-    m.tilt(BODY, LIGHT, [0, 36, 0], [width, 32, 26], [15, 0, 0]);
+    m.brush([5, 16, -14]);
+    super::super::starter_sculpts::append(m, if width == 29 { "portabeau" } else { "voyagear" });
     m.pair(LEFT_FOOT, LIGHT, [width - 7, 20, -3], [16, 16, 18]);
     m.pair(LEFT_FOOT, DARK, [width - 7, 8, 5], [15, 8, 18]);
     for (s, foot, _) in LEGS {
@@ -132,22 +128,6 @@ fn voyageur(m: &mut Model, width: i32, ear: usize, chevrons: &[i32]) {
             );
         }
     }
-    // The sash must stand clear of the round belly at both hems.
-    m.ball(BODY, DARK, [0, 34, 0], [width + 3, 13, 28]);
-    m.ball(BODY, WHITE, [0, 34, 0], [width + 4, 10, 30]);
-    // Run the chevrons in one direction around the waist. Each outer
-    // stitch sits a little deeper than its point on the curved sash.
-    for face in [-1, 1] {
-        for &x in chevrons {
-            let start = x - 4;
-            let tip = x + 4;
-            let point = [face * tip, 34, face * (30 - tip * tip / 90)];
-            for y in [29, 39] {
-                let stitch = [face * start, y, face * (27 - start * start / 90)];
-                m.taper(BODY, DARK, stitch, point, 3, 3);
-            }
-        }
-    }
     for side in [-1, 1] {
         m.leaf(HEAD, LIGHT, [side * 12, 57, 19], [side * 31, 60, 6], 9, 9);
     }
@@ -168,19 +148,6 @@ fn voyageur(m: &mut Model, width: i32, ear: usize, chevrons: &[i32]) {
 fn portabeau(m: &mut Model) {
     voyageur(m, 29, LIGHT, &[-8, 8]);
     forelock(m, 3);
-    m.block(BODY, LIGHT, [0, 50, -26], [27, 22, 14]);
-    m.block(BODY, DARK, [0, 61, -29], [29, 10, 15]);
-    // Cinches press a roll of canvas into the top of the canoe pack.
-    // The exposed core on each side shows the folded material in profile.
-    m.taper(BODY, LIGHT, [-30, 67, -31], [30, 67, -31], 14, 14);
-    m.tilt(BODY, WHITE, [0, 73, -43], [29, 2, 3], [-18, 0, 0]);
-    m.pair(BODY, DARK, [30, 67, -31], [2, 9, 9]);
-    m.pair(BODY, LIGHT, [31, 67, -31], [2, 6, 6]);
-    m.pair(BODY, DARK, [32, 67, -31], [2, 3, 3]);
-    m.pair(BODY, DARK, [17, 53, -40], [4, 24, 7]);
-    m.pair(BODY, DARK, [17, 67, -31], [5, 16, 16]);
-    m.block(BODY, DARK, [0, 43, -40], [11, 8, 2]);
-    m.block(BODY, LIGHT, [0, 42, -42], [10, 6, 2]);
     m.pair(BODY, DARK, [20, 54, 0], [6, 14, 25]);
     // Keep the cross strap and its buckle on the pack as the paws lift.
     m.taper(BODY, DARK, [-15, 40, 25], [12, 49, 26], 4, 4);
@@ -203,30 +170,7 @@ fn portabeau(m: &mut Model) {
 
 fn voyagear(m: &mut Model) {
     voyageur(m, 34, DARK, &[-16, 0, 16]);
-    // The turned brim follows the slope of the soft wool crown.
-    m.tilt(HEAD, LIGHT, [0, 90, 1], [27, 16, 23], [-17, 0, -7]);
-    m.tilt(HEAD, DARK, [0, 84, 5], [30, 8, 27], [-6, 0, -7]);
-    m.tilt(HEAD, DARK, [0, 81, 5], [30, 7, 27], [-6, 0, -7]);
     m.leaf(HEAD, WHITE, [1, 84, 25], [-3, 68, 31], 6, 3);
-    for s in [-1, 1] {
-        m.tilt(
-            HEAD,
-            LIGHT,
-            [s * 10, 94 - s, -9],
-            [11, 7, 12],
-            [15, 0, s * 18],
-        );
-        m.leaf(HEAD, LIGHT, [s * 6, 105, -3], [s * 21, 90, 17], 6, 5);
-        for z in [-1, 1] {
-            m.tilt(
-                HEAD,
-                DARK,
-                [s * 16, 83 - 2 * s + 2 * z, 5 + 22 * z],
-                [4, 6, 3],
-                [-6, s * z * 30, -9],
-            );
-        }
-    }
     for z in [-20, 20] {
         m.tilt(BODY, DARK, [0, 50, z], [34, 6, 11], [0, 0, 24]);
         m.tilt(BODY, DARK, [5, 43, z], [31, 2, 10], [0, 0, 24]);
@@ -264,86 +208,6 @@ fn voyagear(m: &mut Model) {
             [-39 + i * 5, 72, -24 - i],
             [4, 7, 5],
             [-18, 0, -9],
-        );
-    }
-    m.taper(LEFT, WHITE, [-61, 70, -14], [72, 70, -41], 3, 3);
-    m.block(LEFT, WHITE, [-60, 70, -14], [3, 6, 6]);
-    m.taper(LEFT, LIGHT, [36, 70, -34], [52, 70, -37], 4, 6);
-    m.tilt(LEFT, LIGHT, [65, 70, -39], [23, 12, 5], [0, 11, 0]);
-    m.tilt(LEFT, LIGHT, [76, 70, -41], [11, 12, 5], [0, 11, 0]);
-    m.tilt(LEFT, WHITE, [64, 70, -39], [24, 2, 7], [0, 11, 0]);
-}
-
-fn lynx_ears(m: &mut Model, y: i32, z: i32, fire: i32) {
-    for (s, joint) in [(-1, CREST), (1, RIGHT_CREST)] {
-        // Flick the ear from its broad base. The flame and the narrow
-        // ear tip must travel together even when the head recoils.
-        m.taper(
-            joint,
-            INK,
-            [s * 15, y - 2, z],
-            [s * 23, y + 24, z - 6],
-            14,
-            2,
-        );
-        m.tilt(
-            joint,
-            DARK,
-            [s * 17, y + 5, z - 8],
-            [10, 14, 5],
-            [-11, 0, -s * 20],
-        );
-        m.taper(
-            joint,
-            WHITE,
-            [s * 16, y + 1, z + 10],
-            [s * 22, y + 18, z + 2],
-            8,
-            0,
-        );
-        // Blend the root into the ear and fork its flame into a long
-        // swept tip and a smaller tongue facing the crown.
-        let h = y + 23 + fire;
-        m.taper(
-            joint,
-            LIGHT,
-            [s * 22, y + 19, z - 5],
-            [s * 26, y + 29, z - 9],
-            4,
-            6,
-        );
-        m.taper(
-            joint,
-            LIGHT,
-            [s * 25, y + 27, z - 8],
-            [s * 33, h + 11, z - 20],
-            6,
-            0,
-        );
-        m.taper(
-            joint,
-            LIGHT,
-            [s * 24, y + 25, z - 7],
-            [s * 19, h + 7, z - 9],
-            4,
-            0,
-        );
-        // A pale core follows the curve of the tuft on the ear itself.
-        m.leaf(
-            joint,
-            WHITE,
-            [s * 22, y + 20, z - 3],
-            [s * 29, h + 4, z - 10],
-            3,
-            3,
-        );
-        m.leaf(
-            joint,
-            INK,
-            [s * 14, y + 2, z - 9],
-            [s * 28, y + 21, z - 12],
-            5,
-            4,
         );
     }
 }
@@ -390,26 +254,11 @@ fn kindlit(m: &mut Model) {
 }
 
 fn rimepelt(m: &mut Model) {
-    m.ball(BODY, DARK, [0, 41, -7], [25, 24, 46]);
-    let tail = m.brush([0, 46, -40]);
-    m.ball(tail, WHITE, [0, 56, -51], [12, 12, 12]);
-    m.tilt(tail, DARK, [0, 52, -51], [12, 10, 13], [-12, 0, 0]);
-    m.taper(tail, WHITE, [0, 60, -52], [7, 72, -62], 8, 1);
-    m.ball(BODY, LIGHT, [0, 49, 18], [31, 29, 26]);
-    m.tilt(BODY, LIGHT, [0, 62, 2], [27, 15, 24], [-15, 0, 0]);
+    m.brush([0, 46, -40]);
+    m.hinge(CREST, [-15, 70, 38]);
+    m.hinge(RIGHT_CREST, [15, 70, 38]);
+    super::super::starter_sculpts::append(m, "rimepelt");
     for (s, front, hind) in LEGS {
-        m.taper(BODY, LIGHT, [s * 13, 68, 13], [s * 9, 71, -29], 13, 0);
-        m.tilt(
-            BODY,
-            LIGHT,
-            [s * 23, 49, 18],
-            [14, 17, 16],
-            [-17, 0, s * 15],
-        );
-        m.taper(BODY, LIGHT, [s * 22, 57, 15], [s * 36, 68, -21], 15, 0);
-        m.taper(BODY, LIGHT, [s * 25, 52, 16], [s * 42, 46, -9], 12, 0);
-        m.taper(BODY, LIGHT, [s * 24, 46, 23], [s * 36, 31, 18], 11, 0);
-        m.leaf(BODY, DARK, [s * 12, 61, -22], [s * 31, 63, 3], 4, 6);
         m.ball(hind, DARK, [s * 21, 34, -29], [14, 19, 19]);
         super::leg(m, hind, DARK, [s * 21, 35, -27], [s * 25, 10, -39], [11, 8]);
         m.tilt(hind, LIGHT, [s * 24, 19, -35], [11, 5, 12], [-19, 0, 0]);
@@ -423,7 +272,6 @@ fn rimepelt(m: &mut Model) {
         m.leaf(HEAD, DARK, [s * 18, 53, 59], [s * 29, 56, 45], 3, 4);
     }
     super::head(m, super::Skull::Lynx, DARK, [0, 58, 39], [26, 21, 23]);
-    lynx_ears(m, 70, 38, 8);
     m.ball(HEAD, WHITE, [0, 51, 54], [23, 14, 13]);
     m.taper(HEAD, LIGHT, [0, 78, 39], [0, 75, 53], 6, 8);
     m.taper(HEAD, LIGHT, [0, 75, 51], [0, 58, 65], 8, 2);
@@ -440,26 +288,11 @@ fn rimepelt(m: &mut Model) {
 }
 
 fn borealynx(m: &mut Model) {
-    // A single low snow shelf caps the broad orange chest. The blue
-    // underside continues into the cheek wedges and snowshoe paws.
-    m.ball(BODY, INK, [0, 40, -8], [31, 25, 46]);
-    let tail = m.brush([0, 49, -39]);
-    m.ball(tail, INK, [0, 54, -50], [13, 13, 13]);
-    m.ball(tail, WHITE, [0, 59, -54], [12, 11, 11]);
-    m.taper(tail, WHITE, [0, 62, -56], [7, 73, -66], 8, 1);
-    m.ball(BODY, LIGHT, [0, 44, 23], [39, 32, 30]);
-    m.tilt(BODY, DARK, [0, 56, -14], [42, 20, 42], [-9, 0, 0]);
-    m.tilt(BODY, WHITE, [0, 63, -14], [40, 17, 41], [-9, 0, 0]);
-    m.taper(BODY, WHITE, [0, 45, 48], [0, 22, 51], 11, 0);
+    m.brush([0, 49, -39]);
+    m.hinge(CREST, [-15, 73, 40]);
+    m.hinge(RIGHT_CREST, [15, 73, 40]);
+    super::super::starter_sculpts::append(m, "borealynx");
     for (s, front, hind) in LEGS {
-        m.taper(BODY, DARK, [s * 27, 56, -30], [s * 37, 33, -43], 11, 0);
-        m.taper(BODY, DARK, [s * 33, 59, -13], [s * 43, 32, -21], 11, 0);
-        m.taper(BODY, WHITE, [s * 20, 65, -31], [s * 25, 49, -46], 10, 0);
-        m.taper(BODY, WHITE, [s * 30, 63, -16], [s * 41, 47, -25], 10, 0);
-        m.leaf(BODY, DARK, [s * 9, 76, -31], [s * 28, 62, -38], 4, 5);
-        m.taper(BODY, LIGHT, [s * 19, 64, 21], [s * 25, 81, -4], 15, 0);
-        m.taper(BODY, LIGHT, [s * 28, 54, 21], [s * 45, 63, -9], 15, 0);
-        m.taper(BODY, LIGHT, [s * 23, 51, 30], [s * 31, 34, 45], 12, 0);
         m.ball(hind, INK, [s * 23, 33, -31], [17, 21, 20]);
         super::leg(m, hind, DARK, [s * 24, 32, -30], [s * 28, 8, -39], [13, 14]);
         super::leg(m, front, INK, [s * 24, 47, 20], [s * 29, 12, 32], [16, 15]);
@@ -480,7 +313,6 @@ fn borealynx(m: &mut Model) {
         }
     }
     super::head(m, super::Skull::Lynx, INK, [0, 61, 42], [30, 23, 24]);
-    lynx_ears(m, 73, 40, 9);
     m.ball(HEAD, WHITE, [0, 54, 56], [25, 16, 15]);
     for s in [-1, 1] {
         m.taper(HEAD, DARK, [s * 16, 54, 55], [s * 39, 51, 43], 11, 0);

@@ -1,0 +1,254 @@
+"""Original Northstar first-partner sculptures, native Blender kit.
+Blender 4.5:
+ blender -b --threads 2 --python tools/build-northstar-starter-evolutions.py -- OUTPUT
+
+Approved art: F001 starter-orchid-r8, F004 starter-beaver-r8, F125
+starter-lynx-r8. The evaluated closed meshes carry original native joint
+names and pigment weights, not a duplicate fixed-color material bank.
+"""
+import bpy,bmesh,json,math,sys
+from pathlib import Path
+PI=math.pi
+out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
+bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+scene=bpy.context.scene;coll=bpy.data.collections.new('Northstar · original evolved first partners');scene.collection.children.link(coll)
+parts=[]
+def xyz(p): x,y,z=p;return(x/100,-z/100,y/100)
+def native(p):return[round(p.x*100,5),round(p.z*100,5),round(-p.y*100,5)]
+def pigment(w,l,d):
+ w=max(0,w);l=max(0,l);d=max(0,d);s=max(1,w+l+d);return(w/s,l/s,d/s,1)
+def mesh_part(species,name,joint,rows,sides,sampler,level=1):
+ verts=[];colors=[];faces=[]
+ for j in range(rows+1):
+  for i in range(1 if j in (0,rows) else sides):
+   p,c=sampler(j/rows,2*PI*i/sides);verts.append(xyz(p));colors.append(c)
+ def ring(j,i):return 1+(j-1)*sides+i%sides
+ for i in range(sides):
+  faces.append((0,ring(1,i),ring(1,i+1)))
+  for j in range(1,rows-1):faces.append((ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)))
+  faces.append((ring(rows-1,i),len(verts)-1,ring(rows-1,i+1)))
+ label=f'{species} / {name} / {joint}'
+ me=bpy.data.meshes.new(label);me.from_pydata(verts,[],faces);me.update()
+ bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(me);bm.free()
+ attr=me.color_attributes.new(name='NativePigmentWeights',type='FLOAT_COLOR',domain='POINT')
+ for i,c in enumerate(colors):attr.data[i].color=c
+ for poly in me.polygons:poly.use_smooth=True
+ ob=bpy.data.objects.new(label,me);coll.objects.link(ob);ob['native_joint']=joint;ob['native_part']=name;ob['native_species']=species
+ mod=ob.modifiers.new('Sculpt surface','SUBSURF');mod.levels=level;mod.render_levels=level
+ bpy.context.view_layer.update();graph=bpy.context.evaluated_depsgraph_get()
+ ev=ob.evaluated_get(graph);m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=graph);m.calc_loop_triangles();attr=m.color_attributes['NativePigmentWeights']
+ parts.append(dict(species=species,name=name,joint=joint,positions=[native(v.co)for v in m.vertices],
+   normals=[[round(v.normal.x,6),round(v.normal.z,6),round(-v.normal.y,6)]for v in m.vertices],
+   pigments=[[round(max(0,min(1,attr.data[i].color[k])),6)for k in range(3)]for i in range(len(m.vertices))],
+   indices=[i for tri in m.loop_triangles for i in tri.vertices]))
+ ev.to_mesh_clear()
+ # Conserve coverage separately from actual palette; studio material color
+ # is for editing only, runtime recolors all vertex pigments.
+ mats={'pouchid':(.18,.58,.14,1),'birchit':(.82,.55,.20,1),'kindlit':(.89,.28,.045,1)}
+ mat=bpy.data.materials.new(label);mat.diffuse_color=mats.get(species,(.35,.45,.60,1));me.materials.append(mat)
+
+
+# SLIPPERINA / lavender dancing orchid. The hood is not a helmet:
+# soft asymmetric flower tissue curls around the face, with a physically
+# folded edge, fluting, and purple-to-white pigment coverage.
+def orchid_hood(t,a):
+ u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.64
+ x=-29+61*t+3*r*u
+ y=81-18*t+16*arch+r*(-15*u-3*f*f)
+ z=4+7*t+r*(18*f+5*u+2*math.cos(7*u+t))
+ stripe=max(0,1-4*abs(u+.24));vein=(.5+.5*math.cos(10*u-4*t))**3
+ return(x,y,z),pigment(.43*stripe+.10*vein,.94-.43*stripe-.1*vein,0)
+mesh_part('slipperina','hood','crest',28,28,orchid_hood,1)
+def fold(t,a):
+ u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.68
+ return(16-27*t+r*17*u,63+36*t+7*r*u,-9+10*t+r*(7*f-7+5*abs(u))),pigment(.27*max(0,1-4*abs(u)),.83,0)
+mesh_part('slipperina','hood-fold','crest',20,24,fold,0)
+for side,joint in [(-1,'tip_left'),(1,'tip_right')]:
+ def petal(t,a):
+  u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.64*(.68+.74*t)
+  y=58-4*side
+  p=(side*(15+27*t+6*arch)-10*r*u,y+2-(36-3*side)*t-side*7*r*u,
+     6+7*t*t+r*(6*f+5*u*u-1.8*math.cos(7*u)))
+  rib=max(0,1-4.4*abs(u));shadow=.13*(.5+.5*math.cos(8*u-t))**3
+  return p,pigment(.98-rib*.66-shadow,rib*.66+shadow,0)
+ mesh_part('slipperina','petal',joint,22,24,petal,1)
+
+# CYPRIELLE / three large dramatic crown lobes, deep pink recurved orchid
+# skirt, two folded rear lobes. Individual petals remain articulated,
+# not one rigid umbrella; stems and dancing curls stay native.
+def ribs(t,u):
+ center=max(0,1-4.0*abs(u));inner=max(0,1-5.4*abs(abs(u)-t*.8))
+ outer=max(0,1-6.0*abs(abs(u)-t*1.3))
+ return max(center,.90*inner,.69*outer)*(1-t**4)
+def standard(t,a):
+ u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.61*(1.3-.57*t)
+ rise=math.sin(1.63*t);lateral=math.cos(1.63*t)
+ p=(3+15*arch-36*t*t+17*r*u*lateral,75+30*t+14*arch-7*t**9+17*r*u*rise,
+    -2+11*t*t+r*(8*f+6*u*u-1.65*math.cos(8*u)))
+ stripe=ribs(t,u)
+ return p,pigment(.99-.94*stripe,.94*stripe,0)
+mesh_part('cyprielle','standard','crest',28,28,standard,1)
+for side,joint in [(-1,'crest'),(1,'crest_right')]:
+ def crown_side(t,a):
+  u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.70*(.8+.52*t)
+  p=(side*(4+38*t+4*arch)-4*u*r,79-15*t+8*arch-side*13*u*r,
+     -2+8*t*t+r*(6*f+6*u*u-1.4*math.cos(10*u)))
+  stripe=ribs(t,u)
+  return p,pigment(.99-.92*stripe,.92*stripe,0)
+ mesh_part('cyprielle','petal',joint,22,24,crown_side,0)
+ def lower(t,a):
+  u=math.cos(a);f=math.sin(a);arch=max(0,math.sin(PI*t));r=arch**.57*(.52+1.02*t)
+  p=(side*(1+45*t)-8.8*u*r,49-(26+4*side)*t-3*arch-side*13*u*r,
+    -3+9*t*t+r*(8*f+4*u*u-1.6*math.cos(8*u+.65*t)))
+  vein=max(0,1-3.2*abs(side*u+.30));fold=(.5+.5*math.cos(8*u+t))**3
+  return p,pigment(.57*vein+.12*fold,.96-.57*vein-.12*fold,0)
+ mesh_part('cyprielle','lip','body',24,24,lower,1)
+ def rear(t,a):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.61*(.68+.68*t)
+  p=(side*(2+14*t)-12*r*u,48-29*t-side*6*r*u,-3-24*t+r*(7*f+4*abs(u)-3))
+  vein=max(0,1-4*abs(u))
+  return p,pigment(.40*vein,.93-.40*vein,.04)
+ mesh_part('cyprielle','rear-petal','body',20,20,rear,0)
+
+# PORTABEAU and VOYAGEAR share round beaver anatomy, but not the same
+# body volume: the porter is compact and the adult heavy-hipped with
+# wider chest. Both retained genuine low paddle tails and proper paws.
+for species,width,adult in [('portabeau',29,False),('voyagear',34,True)]:
+ def torso(t,a,width=width,adult=adult):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.49
+  y=3+66*t;center=2+3*t
+  x=width*r*u*(1.12-.14*t)
+  z=center+(29 if adult else 26)*r*f
+  shadow=.1+.43*max(0,-f)*(1-.53*t)
+  if adult:shadow+=.17*max(0,abs(u)-.45)
+  return(x,y,z),pigment(.07*max(0,f),.96-shadow-.07*max(0,f),shadow)
+ mesh_part(species,'voyageur barrel torso','body',24,28,torso,0)
+ def tail(t,a,width=width):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.57
+  x=6+24*t+22*r*u
+  y=15+3*t+9*r*f
+  z=-14-60*t
+  grain=(.5+.5*math.cos(18*t+4*u))**4
+  return(x,y,z),pigment(.05*grain,0,.83-.06*grain)
+ mesh_part(species,'low attached paddle tail','brush',24,24,tail,0)
+ # Genuine curved sash ring lying on the barrel (closed toroidal sweep
+ # with caps joining inside the body). Painted directional chevrons.
+ def sash(t,a,width=width):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.33
+  y=23+22*t;rx=(width+3)*r;rz=29*r
+  x=rx*u;z=rz*f
+  angle=math.atan2(x,z)
+  pattern=max(0,1-14*abs((angle*3.2)%1-.50-abs(t-.50)*.7))
+  blue=pattern*.91 if .22<t<.78 else .85*(1-r)
+  return(x,y,z),pigment(.95-blue,0,blue)
+ mesh_part(species,'woven curved voyageur sash','body',20,36,sash,0)
+
+# Rounded canoe pack for the adolescent. The rolled canvas itself is
+# modeled as one closed thick volume with two blue compressing cinches.
+def porter_pack(t,a):
+ u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.42
+ p=(27*r*u,25+48*t,-27+16*r*f)
+ edge=max(0,min(1,(abs(u)-.67)*3))
+ return p,pigment(.07*max(0,f),.95-.62*edge-.07*max(0,f),.62*edge)
+mesh_part('portabeau','rounded canoe pack','body',22,24,porter_pack,1)
+def canvas_roll(t,a):
+ u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.36
+ x=-33+66*t;y=67+13*r*u;z=-31+14*r*f
+ band=max(0,1-15*abs(t-.24));band=max(band,max(0,1-15*abs(t-.76)))
+ return(x,y,z),pigment(.18*(1-band)*max(0,u),.92*(1-band)-.18*(1-band)*max(0,u),.92*band)
+mesh_part('portabeau','canvas bedroll with cinches','body',28,24,canvas_roll,1)
+
+# Adult wool tuque and straight solid canoe paddle. Hat band is deep blue
+# and soft round rust knit crown folds backward above the native brow.
+def tuque(t,a):
+ u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.42
+ ribs=.025*math.cos(15*a)
+ x=29*r*u*(1+ribs);y=77+29*t;z=3-10*t+26*r*f
+ band=max(0,min(1,1-(t-.34)*11)) if t<.45 else 0.
+ return(x,y,z),pigment(.035*max(0,f),.94*(1-band),.92*band)
+mesh_part('voyagear','soft knitted voyageur tuque','head',24,32,tuque,0)
+def paddle(t,a):
+ u=math.cos(a);f=math.sin(a)
+ x=-61+150*t;z=-14-.207*(x+61);y=70
+ cap=min(1,8*max(0,math.sin(PI*t)))
+ # Broad blade grows out of a straight narrow shaft. It remains entirely
+ # on LEFT, so native grip never detaches or bends through another bone.
+ blade=max(0,min(1,(t-.67)*8))
+ width=(3+9*blade)*cap;depth=(3+2*blade)*cap
+ white=.94*(1-blade)+.32*blade*max(0,1-5*abs(u))
+ return(x,y+width*u,z+depth*f),pigment(white,.96-white,0)
+mesh_part('voyagear','straight single canoe paddle','left',32,20,paddle,1)
+
+# RIMEPELT/Borealynx. Mature quadrupeds retain their real stance, now
+# contiguous muscular pelt geometry instead of stacked generic ovals.
+for species,adult in [('rimepelt',False),('borealynx',True)]:
+ def pelt(t,a,adult=adult):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.50
+  z=(-56 if adult else -53)+(108 if adult else 96)*t
+  center=41+7*t+3*math.sin(PI*t)
+  x=(36 if adult else 29)*r*u;y=center+(30 if adult else 25)*r*f
+  orange=max(0,min(1,(t-.32)*2.3))*(.82+.14*max(0,f))
+  black=(1-orange)*(.78 if adult else .10)
+  return(x,y,z),pigment(0,orange, max(0,1-orange-black)*.92)
+ mesh_part(species,'coherent mature lynx pelt','body',26,28,pelt,0)
+ def bobtail(t,a,adult=adult):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.48
+  z=-40-(22 if adult else 20)*t
+  y=47+12*t+11*r*f;x=12*r*u
+  white=max(0, min(1,(f-.05)*1.5))
+  return(x,y,z),pigment(.89*white,0,.72*(1-white))
+ mesh_part(species,'mature lynx bobtail','brush',16,20,bobtail,0)
+ for side,joint in [(-1,'crest'),(1,'crest_right')]:
+  def ear(t,a,side=side,adult=adult):
+   u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.52*(1-.57*t)
+   x=side*(15+9*t)+15*r*u;y=(71 if adult else 68)+26*t
+   z=(40 if adult else 38)-7*t+8*r*f
+   white=max(0,min(1,(f-.25)*1.7))*max(0,1-abs(u)*1.5)*.80
+   return(x,y,z),pigment(white,0,.32*(1-white))
+  mesh_part(species,'mature dark ear',joint,18,24,ear,0)
+  def flame(t,a,side=side,adult=adult):
+   u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.55*(1-.16*t)
+   x=side*(24+8*t+5*math.sin(PI*t))+8*r*u;y=(95 if adult else 92)+24*t+3*r
+   z=(33 if adult else 31)-16*t+5*math.sin(PI*t)+7*r*f
+   core=max(0,1-4.5*abs(u-.15))*.43
+   return(x,y,z),pigment(core,.96-core,0)
+  mesh_part(species,'plumed ember tuft',joint,18,24,flame,0)
+for side in [-1,1]:
+ def flame_shoulder(t,a,side=side):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.68
+  x=side*(7+28*t)+15*r*u
+  y=60-13*t+15*r*f;z=22-38*t-8*r
+  glint=.12*max(0,f)
+  return(x,y,z),pigment(glint,.96-glint,0.)
+ mesh_part('rimepelt','flowing ember shoulder mantle','body',22,24,flame_shoulder,1)
+# Borealynx's white and cyan solid frost mantle, flowing downward into
+# its shoulder blades. The wide cap is not a disconnected snowball.
+def frost(t,a):
+ u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.44
+ z=-52+82*t
+ x=42*r*u
+ # low dorsal shelf, fur scallops along lower edge only
+ scallop=2.3*(.5+.5*math.cos(5*a+8*t))
+ y=54+r*(18*f-scallop*max(0,-f))
+ snow=max(0,min(1,(f+.13)*2.3))
+ return(x,y,z),pigment(.96*snow,0,.92*(1-snow))
+mesh_part('borealynx','contiguous frost mantle','body',28,32,frost,1)
+for side in [-1,1]:
+ def snow_shoulder(t,a,side=side):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.58
+  x=side*(12+31*t)+13*r*u;y=67-20*t+12*r*f;z=10-32*t-5*r
+  white=max(0,min(1,(f+.08)*2.1))
+  return(x,y,z),pigment(.95*white,0,.92*(1-white))
+ mesh_part('borealynx','frost shoulder flare','body',20,24,snow_shoulder,0)
+ def chest_flare(t,a,side=side):
+  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.58
+  x=side*(12+31*t)+13*r*u
+  y=59-18*t+12*r*f;z=36-18*t-6*r
+  glint=.07*max(0,f)
+  return(x,y,z),pigment(glint,.95-glint,0)
+ mesh_part('borealynx','flaming chest ruff','body',24,24,chest_flare,0)
+
+scene['source']='Original Northstar starter evolutions from approved r8 family art, native joints and four-ink coverage'
+(out/'starter-evolutions.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
+bpy.ops.wm.save_as_mainfile(filepath=str((out/'starter-evolutions.blend').resolve()),compress=True)
+print('parts',len(parts),'vertices',sum(len(p['positions'])for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts))
