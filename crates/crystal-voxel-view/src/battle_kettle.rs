@@ -12,7 +12,8 @@ const RIGHT: Vec3 = Vec3::new(0.830, 0., -0.558);
 const BACK: Vec3 = Vec3::new(-0.558, 0., -0.830);
 const WATER: [f32; 4] = [0.047, 0.37, 0.43, 1.];
 const CLIFF: [f32; 4] = [0.24, 0.31, 0.34, 1.];
-const FALLS: [(f32, f32, f32); 2] = [(-3.2, 1.65, 3.7), (2.25, 2.30, 4.45)];
+const FALLS: [(f32, f32, f32); 2] = [(-4.5, 2.55, 6.4), (2.1, 4.60, 8.1)];
+const EXTENT: f32 = 44.;
 fn p(x: f32, d: f32, y: f32) -> Vec3 {
     RIGHT * x + BACK * d + Vec3::Y * y
 }
@@ -35,22 +36,44 @@ fn ground_tri(m: &mut SurfaceMeshData, a: Vec3, b: Vec3, c: Vec3, col: [f32; 4])
     }
 }
 fn shore(x: f32) -> f32 {
-    3.15 + 0.32 * (x * 0.83).sin() + 0.27 * (x * 1.71 + 0.4).cos()
+    3.9 + 0.55 * (x * 0.49).sin() + 0.30 * (x * 1.31 + 0.4).cos()
+}
+fn cliff_depth(x: f32) -> f32 {
+    // A sinuous, concave gorge: a central cleft and projecting shoulders.
+    9.8 + 0.88 * (x * 0.27).cos() + 0.48 * (x * 1.14).sin() - (x.abs() - 7.).max(0.) * 0.32
+}
+fn cliff_top(x: f32) -> f32 {
+    let ridge = 11.1 + 2.4 * (x * 0.19 + 0.8).sin() + 1.35 * (x * 0.47).cos();
+    let mut top = ridge;
+    for &(cx, w, h) in &FALLS {
+        let q = ((x - cx).abs() / (w * 0.75)).clamp(0., 1.);
+        let s = q * q * (3. - 2. * q);
+        top = top.min((h - 0.10) * (1. - s) + ridge * s);
+    }
+    top
+}
+fn fall_depth(x: f32) -> f32 {
+    // Plunge faces project in front of the solid rock and follow its lip.
+    cliff_depth(x) - 1.15
 }
 fn shelf(ground: &mut SurfaceMeshData, m: &mut SurfaceMeshData) {
-    // Unbroken rock forebank, not a separate island. Stone datum agrees
-    // with native actor contact shadows and keeps the battle floor flat.
-    for i in 0..32 {
-        let x = -12. + i as f32 * 0.75;
-        let xx = x + 0.75;
-        for j in 0..22 {
-            let t = j as f32 / 22.;
-            let q = (j + 1) as f32 / 22.;
-            let d = -13. + (shore(x) + 13.) * t;
-            let dd = -13. + (shore(x) + 13.) * q;
-            let e = -13. + (shore(xx) + 13.) * t;
-            let ee = -13. + (shore(xx) + 13.) * q;
-            let color = tint([0.47, 0.43, 0.37, 1.], 0.84 + 0.22 * hash(i * 29 + j));
+    // The playable datum is unchanged. Extend the natural bank beneath
+    // every camera ray, beyond the old visibly finite rectangle.
+    for i in 0..88 {
+        let x = -EXTENT + i as f32;
+        let xx = x + 1.;
+        for j in 0..30 {
+            let t = j as f32 / 30.;
+            let q = (j + 1) as f32 / 30.;
+            let d = -EXTENT + (shore(x) + EXTENT) * t;
+            let dd = -EXTENT + (shore(x) + EXTENT) * q;
+            let e = -EXTENT + (shore(xx) + EXTENT) * t;
+            let ee = -EXTENT + (shore(xx) + EXTENT) * q;
+            let wet = (t - 0.88).max(0.) * 2.2;
+            let color = tint(
+                [0.48 - wet * 0.16, 0.46 - wet * 0.11, 0.42 - wet * 0.08, 1.],
+                0.94 + 0.10 * hash(i * 29 + j),
+            );
             ground_tri(
                 ground,
                 p(x, d, 0.07),
@@ -66,31 +89,30 @@ fn shelf(ground: &mut SurfaceMeshData, m: &mut SurfaceMeshData) {
                 color,
             );
         }
-        // Low dark wet rim, natural rock not a raised battler platform.
         quad(
             m,
-            p(x, shore(x), -0.40),
-            p(xx, shore(xx), -0.40),
+            p(x, shore(x), -0.53),
+            p(xx, shore(xx), -0.48),
             p(xx, shore(xx), 0.07),
             p(x, shore(x), 0.07),
-            CLIFF,
+            tint(CLIFF, 0.65),
         );
     }
 }
 fn basin(m: &mut SurfaceMeshData) {
-    // Plunge pool between the shelf and the gorge. No sea horizon,
-    // sailboat, lighthouse or green sand. A current leads out of view.
-    for i in 0..32 {
-        let x = -12. + i as f32 * 0.75;
-        let xx = x + 0.75;
-        for j in 0..18 {
-            let a = j as f32 / 18.;
-            let b = (j + 1) as f32 / 18.;
-            let z = shore(x) + (18. - shore(x)) * a;
-            let zz = shore(x) + (18. - shore(x)) * b;
-            let w = shore(xx) + (18. - shore(xx)) * a;
-            let ww = shore(xx) + (18. - shore(xx)) * b;
-            let shade = 0.87 + 0.16 * hash(i * 31 + j) + 0.12 * (a * 5.).sin();
+    // The Brule River continues behind terrain and out of frame. Wet
+    // turquoise shallows become a deep slate-green main channel.
+    for i in 0..88 {
+        let x = -EXTENT + i as f32;
+        let xx = x + 1.;
+        for j in 0..24 {
+            let a = j as f32 / 24.;
+            let b = (j + 1) as f32 / 24.;
+            let z = shore(x) + (28. - shore(x)) * a;
+            let zz = shore(x) + (28. - shore(x)) * b;
+            let w = shore(xx) + (28. - shore(xx)) * a;
+            let ww = shore(xx) + (28. - shore(xx)) * b;
+            let shade = 0.84 + 0.13 * hash(i * 31 + j) + 0.16 * (a * 9.).sin();
             quad(
                 m,
                 p(x, z, -0.10),
@@ -101,128 +123,161 @@ fn basin(m: &mut SurfaceMeshData) {
             );
         }
     }
-    // Narrow current highlights downstream from both separate falls.
-    for i in 0..90 {
-        let x = (hash(i * 9 + 3) - 0.5) * 18.;
-        let d = 4.0 + hash(i * 7 + 7) * 5.1;
-        let l = 0.23 + hash(i * 13 + 19) * 0.72;
+    for i in 0..260 {
+        let x = (hash(i * 9 + 3) - 0.5) * 58.;
+        let d = shore(x) + 0.2 + hash(i * 7 + 7) * 5.2;
+        let l = 0.18 + hash(i * 13 + 19) * 1.05;
+        let bend = 0.05 * (i as f32 * 0.9).sin();
         quad(
             m,
-            p(x, d, -0.085),
-            p(x + l, d + 0.045, -0.085),
-            p(x + l, d + 0.09, -0.085),
-            p(x, d + 0.035, -0.085),
-            [0.14, 0.49, 0.51, 1.],
+            p(x, d, -0.082),
+            p(x + l, d + bend, -0.082),
+            p(x + l, d + bend + 0.036, -0.082),
+            p(x, d + 0.022, -0.082),
+            tint([0.27, 0.53, 0.54, 1.], 0.76 + hash(i + 379) * 0.26),
         );
     }
 }
 fn wall(m: &mut SurfaceMeshData) {
-    // Geological layered basalt: long varying-height strata, chipped
-    // connected vertical joints, ledges, upper watercourse and wooded rim.
-    // All wall geometry lies behind the basin and actor plane.
-    for row in 0..5 {
-        let y = row as f32 * 0.90 - 0.18;
-        for i in 0..24 {
-            let x = -13.5 + i as f32 * 1.125;
-            let xx = x + 1.125;
-            let f = hash(i * 7 + row * 67);
-            let mid = 9.2 + 0.17 * (i as f32 * 1.31 + row as f32).sin() + row as f32 * 0.12;
-            let next = 9.2 + 0.17 * ((i + 1) as f32 * 1.31 + row as f32).sin() + row as f32 * 0.12;
-            let a = p(x, mid, y);
-            let b = p(xx, next, y);
-            let c = p(xx, next + 0.18, y + 0.82);
-            let d = p(x, mid + 0.18, y + 0.89);
-            quad(m, a, b, c, d, tint(CLIFF, 0.76 + 0.38 * f));
-            // Thin differential erosion sill actually protrudes from rock.
-            quad(
-                m,
-                d,
-                c,
-                c - BACK * 0.24,
-                d - BACK * 0.24,
-                tint(CLIFF, 1.12 + 0.18 * f),
-            );
-            quad(
-                m,
-                d - BACK * 0.24,
-                c - BACK * 0.24,
-                c - BACK * 0.17 - Vec3::Y * 0.12,
-                d - BACK * 0.17 - Vec3::Y * 0.12,
-                tint(CLIFF, 0.61 + 0.15 * f),
-            );
+    // A continuous rough bedrock face, not disconnected pyramids or a
+    // masonry grid. Continuous shared vertices prevent open seams.
+    // Each stratum has variable thickness and weathering; the upper lip
+    // climbs through fractured outcrops and moss into wooded shoulders.
+    const BANDS: [f32; 9] = [0., 0.095, 0.23, 0.29, 0.46, 0.60, 0.76, 0.86, 1.];
+    let rock = [
+        [0.135, 0.175, 0.19, 1.],
+        [0.23, 0.27, 0.27, 1.],
+        [0.16, 0.21, 0.22, 1.],
+        [0.30, 0.31, 0.29, 1.],
+        [0.19, 0.235, 0.23, 1.],
+        [0.27, 0.30, 0.27, 1.],
+        [0.22, 0.28, 0.25, 1.],
+        [0.30, 0.34, 0.28, 1.],
+    ];
+    let node = |i: u32, k: usize| {
+        let nominal = -EXTENT + i as f32;
+        let x = nominal + 0.24 * (hash(i * 997 + k as u32 * 63) - 0.5);
+        let t = BANDS[k];
+        let h = cliff_top(x);
+        let y = -0.45 + t * (h + 0.45) + 0.43 * (x * 0.6 + k as f32).sin() * (4. * t * (1. - t));
+        let mut d = cliff_depth(x)
+            + 0.85 * t
+            + 0.64 * (x * 0.88 + k as f32 * 1.6).sin()
+            + 0.31 * (hash(i * 127 + k as u32 * 79) - 0.5);
+        // The active waterfalls occupy eroded gullies, never hidden by
+        // an accidental rock tooth. Their channels remain physically cut.
+        for &(cx, w, h) in &FALLS {
+            if (x - cx).abs() < w * 0.62 && y < h + 0.3 {
+                d = d.max(fall_depth(cx) + 0.82);
+            }
         }
-    }
-    // Rocky upper terrace and twin flowing upland channels.
-    quad(
-        m,
-        p(-13.5, 9.75, 4.44),
-        p(13.5, 9.75, 4.44),
-        p(13.5, 15., 4.44),
-        p(-13.5, 15., 4.44),
-        [0.32, 0.37, 0.35, 1.],
-    );
-    for &(x, w, h) in &FALLS {
+        p(x, d, y)
+    };
+    for i in 0..88u32 {
+        let x = -EXTENT + i as f32;
+        for k in 0..8 {
+            let a = node(i, k);
+            let b = node(i + 1, k);
+            let c = node(i + 1, k + 1);
+            let d = node(i, k + 1);
+            let f = 0.78 + 0.38 * hash(i * 29 + k as u32 * 127);
+            let center =
+                (a + b + c + d) * 0.25 - BACK * (0.05 + 0.31 * hash(i * 7 + k as u32 * 41));
+            let col = tint(rock[k], f);
+            // Four connected irregular facets, geology not flat triangles
+            // sticking upright from the river.
+            for (ii, (u, v)) in [(a, b), (b, c), (c, d), (d, a)].into_iter().enumerate() {
+                triangle(
+                    m,
+                    u,
+                    v,
+                    center,
+                    tint(col, 0.90 + 0.16 * hash(i * 17 + k as u32 * 61 + ii as u32)),
+                );
+            }
+            if (k == 3 || k == 6) && hash(i * 21 + k as u32) > 0.64 {
+                // Sparse exposed erosion ledges: actual deep shelves,
+                // never continuous repetitive parallel bright courses.
+                let front = d - BACK * (0.26 + hash(i + 47) * 0.58);
+                let mate = c - BACK * (0.15 + hash(i + 93) * 0.36);
+                quad(m, d, c, mate, front, tint(col, 1.17));
+                quad(
+                    m,
+                    front,
+                    mate,
+                    mate - Vec3::Y * 0.23,
+                    front - Vec3::Y * 0.35,
+                    tint(col, 0.61),
+                );
+            }
+        }
+        let a = node(i, 8);
+        let b = node(i + 1, 8);
+        let c = p(x + 1., 18.0, cliff_top(x + 1.) + 0.8);
+        let d = p(x, 18.0, cliff_top(x) + 0.7);
         quad(
             m,
-            p(x - w * 0.5, 9.37, h),
-            p(x + w * 0.5, 9.37, h),
-            p(x + w * 0.57, 14.5, h),
-            p(x - w * 0.57, 14.5, h),
-            [0.095, 0.44, 0.47, 1.],
+            a,
+            b,
+            c,
+            d,
+            tint([0.23, 0.30, 0.22, 1.], 0.84 + 0.25 * hash(i + 433)),
         );
-    }
-    for i in 0..27 {
-        let x = -13. + i as f32;
-        if FALLS
-            .iter()
-            .any(|&(c, w, _)| (x - c).abs() < w * 0.68 + 0.2)
+        quad(
+            m,
+            d,
+            c,
+            p(x + 1., 29., cliff_top(x + 1.) + 3.0),
+            p(x, 29., cliff_top(x) + 2.6),
+            [0.18, 0.25, 0.21, 1.],
+        );
+        // Trees nested along the lip at varied depth, not an even row.
+        if i % 2 == 0
+            && hash(i * 11 + 28) > 0.17
+            && !FALLS
+                .iter()
+                .any(|&(cx, w, _)| (x - cx).abs() < w * 0.7 + 0.6)
         {
-            continue;
-        }
-        let d = 10.6 + hash(i + 40) * 2.4;
-        super::diorama::shore_tree(m, p(x, d, 4.44), 0.95 + hash(i + 17) * 1.35, i + 941);
-    }
-    // Dark geological side shoulders/rock noses make the enclosed gorge
-    // distinct from a wall behind an open lake.
-    for s in [-1., 1.] {
-        for i in 0..7 {
-            let d = 4.3 + i as f32 * 0.68;
-            let x = s * (7.9 + hash(i + 203) * 1.0);
-            let h = 0.58 + i as f32 * 0.25;
-            let a = p(x - s * 0.72, d, -0.15);
-            let b = p(x + s * 2.3, d + 0.12, -0.15);
-            let c = p(x + s * 2.3, d + 0.75, -0.15);
-            let e = p(x - s * 0.68, d + 0.75, -0.15);
-            let top = p(x, d + 0.42, h);
-            let col = tint(CLIFF, 0.88 + hash(i + 13) * 0.28);
-            for (u, v) in [(a, b), (b, c), (c, e), (e, a)] {
-                triangle(m, u, v, top, col);
-            }
+            super::diorama::shore_tree(
+                m,
+                p(
+                    x,
+                    cliff_depth(x) + 2.4 + hash(i + 40) * 3.,
+                    cliff_top(x) + 0.03,
+                ),
+                2.1 + hash(i + 17) * 2.0,
+                i + 941,
+            );
         }
     }
 }
 fn waterfall(m: &mut SurfaceMeshData, x: f32, w: f32, h: f32) {
     // Separate actual sheets skirt the irregular cliff. The larger east
     // plunge and narrow kettle fall are distinct volumes, not a flat icon.
-    for i in 0..14 {
-        let u = i as f32 / 14.;
-        let v = (i + 1) as f32 / 14.;
-        for j in 0..18 {
-            let t = j as f32 / 18.;
-            let q = (j + 1) as f32 / 18.;
+    for i in 0..28 {
+        let u = i as f32 / 28.;
+        let v = (i + 1) as f32 / 28.;
+        for j in 0..32 {
+            let t = j as f32 / 32.;
+            let q = (j + 1) as f32 / 32.;
             let at = |u: f32, t: f32| {
                 let spread = 1. + 0.18 * (1. - t).powi(3);
                 p(
                     x + (u - 0.5) * w * spread,
-                    8.7 + 0.45 * t - 0.55 * (1. - t).powi(4) + 0.065 * (u * 29. + t * 13.).sin(),
+                    fall_depth(x) + 0.15 * t - 0.85 * (1. - t).powi(3)
+                        + 0.10 * (u * 22. + t * 13.).sin(),
                     -0.06 + h * t,
                 )
             };
-            let color = if i % 4 == 0 || i % 7 == 0 {
-                [0.76, 0.93, 0.94, 1.]
-            } else {
-                tint([0.32, 0.70, 0.77, 1.], 0.94 + 0.17 * hash(i * 13 + j))
-            };
+            let streak = (u * 21.0 + (t * 7.0 + u * 3.0).sin() * 0.66).sin();
+            let white = (0.39 + 0.34 * streak + 0.15 * hash(i * 13 + j) + 0.19 * (1. - t).powi(5))
+                .clamp(0.20, 0.96);
+            let color = [
+                0.24 + white * 0.56,
+                0.53 + white * 0.40,
+                0.61 + white * 0.35,
+                1.,
+            ];
             quad(m, at(u, t), at(v, t), at(v, q), at(u, q), color);
         }
     }
@@ -234,7 +289,7 @@ fn waterfall(m: &mut SurfaceMeshData, x: f32, w: f32, h: f32) {
         let at = |t: f32, widen: f32| {
             p(
                 x + t.cos() * (w * 0.62 + widen),
-                8.3 - t.sin() * (r + widen),
+                fall_depth(x) - 0.9 - t.sin() * (r + widen),
                 -0.075,
             )
         };
@@ -247,6 +302,23 @@ fn waterfall(m: &mut SurfaceMeshData, x: f32, w: f32, h: f32) {
             [0.77, 0.94, 0.94, 1.],
         );
     }
+    // Scattered aerated plunge surface, irregular overlapping pale foam
+    // patches and a few airborne droplets immediately above the basin.
+    for i in 0..86 {
+        let xx = x + (hash(i * 73 + 201) - 0.5) * w * 1.52;
+        let d = fall_depth(x) - 0.7 - hash(i * 71 + 83) * 2.0;
+        let len = 0.08 + hash(i * 31 + 12) * 0.56;
+        let rise = 0.01 + hash(i * 23 + 19) * 0.16;
+        let col = tint([0.68, 0.88, 0.87, 1.], 0.73 + hash(i + 631) * 0.30);
+        quad(
+            m,
+            p(xx - len, d, -0.07 + rise),
+            p(xx, d - 0.09, -0.07 + rise),
+            p(xx + len * 0.7, d + 0.02, -0.07 + rise),
+            p(xx, d + 0.08, -0.07 + rise),
+            col,
+        );
+    }
 }
 
 pub(super) fn append(ground: &mut SurfaceMeshData, m: &mut SurfaceMeshData) {
@@ -255,6 +327,16 @@ pub(super) fn append(ground: &mut SurfaceMeshData, m: &mut SurfaceMeshData) {
     wall(m);
     for &(x, w, h) in &FALLS {
         waterfall(m, x, w, h);
+        // Physical upstream tongue joins the crest to the eroded bedrock.
+        // Both waterfalls have a separate source, not ribbons stuck to stone.
+        quad(
+            m,
+            p(x - w * 0.49, fall_depth(x) + 0.15, h - 0.06),
+            p(x + w * 0.49, fall_depth(x) + 0.15, h - 0.06),
+            p(x + w * 0.38, cliff_depth(x) + 3.3, h + 0.05),
+            p(x - w * 0.42, cliff_depth(x) + 3.3, h + 0.05),
+            [0.27, 0.56, 0.59, 1.],
+        );
     }
 }
 
@@ -279,7 +361,7 @@ pub(super) fn populate(
                 // falling surface, masked by leaving top/bottom margins.
                 let y = 0.83 + j as f32 * (h - 1.68) / 6.;
                 let a = x - w * 0.43 + ((j + phase) % 5) as f32 * w * 0.15;
-                let d = 8.55 + 0.45 * (y / h);
+                let d = fall_depth(x) - 0.10 + 0.15 * (y / h) - 0.85 * (1. - y / h).powi(3);
                 quad(
                     &mut m,
                     p(a, d, y),
@@ -349,6 +431,24 @@ mod tests {
         assert!(g.positions.iter().all(|p| (p[1] - 0.07).abs() < 1e-6));
         assert!(g.positions.iter().all(|p| p.iter().all(|v| v.is_finite())));
         assert_eq!(g.positions.len(), g.uvs.len());
+        let limits = |basis: Vec3| {
+            g.positions
+                .iter()
+                .fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b, v)| {
+                    let q = Vec3::from_array(*v).dot(basis);
+                    (a.min(q), b.max(q))
+                })
+        };
+        assert!(limits(RIGHT).0 < -43. && limits(RIGHT).1 > 43.);
+        assert!(limits(BACK).0 < -43.);
+        // Gorge cliff and canopy fill camera-facing skyline through
+        // both lateral edges; no detached diorama stage.
+        assert!(
+            m.positions
+                .iter()
+                .any(|v| v[1] > 12. && Vec3::from_array(*v).dot(RIGHT) > 27.)
+        );
+        assert!(m.positions.iter().any(|v|v[1]>12. && Vec3::from_array(*v).dot(RIGHT)<-27.));
         assert_eq!(m.positions.len(), m.uvs.len());
         for &(x, w, h) in &FALLS {
             let mut drop = SurfaceMeshData::default();
@@ -358,7 +458,7 @@ mod tests {
             assert!(
                 drop.positions
                     .iter()
-                    .all(|v| Vec3::from_array(*v).dot(BACK) > 7.0)
+                    .all(|v| Vec3::from_array(*v).dot(BACK) > 4.0)
             );
         }
         assert_ne!(

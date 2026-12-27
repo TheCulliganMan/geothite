@@ -2191,7 +2191,8 @@ fn sync_battle_scene(
             let (fog_start, fog_end) = scenery
                 .fog_range()
                 .unwrap_or((layout.distance + 10.0, layout.distance + 30.0));
-            let fallback_water = regional_stage && frame.environment == VisualBattleEnvironment::Water;
+            let kettle_gorge = regional_stage && kettle_arena(&frame);
+            let fallback_water = regional_stage && frame.environment == VisualBattleEnvironment::Water && !kettle_gorge;
             let former_alpha = if frame.map_id.starts_with("Route") {0.12} else {0.38};
             fog.falloff = FogFalloff::Linear {
                 start: fog_start,
@@ -2200,7 +2201,7 @@ fn sync_battle_scene(
                 } else { fog_end },
             };
             let (dark, light) = source_environment_palette(frame.source.as_ref(), *flash_mode);
-            let sky = rgb(palette(frame.environment).sky)
+            let sky = (if kettle_gorge { Color::srgb(0.40, 0.51, 0.55) } else { rgb(palette(frame.environment).sky) })
                 .mix(&Color::BLACK, dark)
                 .mix(&Color::WHITE, light);
             if !matches!(camera.clear_color, ClearColorConfig::Custom(color) if color == sky) {
@@ -2208,7 +2209,7 @@ fn sync_battle_scene(
             }
             // Keep route battle backgrounds as clear as their field view.
             // Dedicated forests retain the existing authored atmosphere.
-            let fog_color = if fallback_water {
+            let fog_color = if kettle_gorge { sky.with_alpha(0.72) } else if fallback_water {
                 // Continue open water into the actual sky without altering
                 // the original local shore fog, unlike a transparent fog cap.
                 sky
