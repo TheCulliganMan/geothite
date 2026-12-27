@@ -266,7 +266,6 @@ fn edit(
 }
 fn clinic(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
     actor(data, room, GUIDE, "SPRITE_SCIENTIST", 5, 4, &[])?;
-    talk(room, "MnWatchEnd", &["See you out there."]);
     put(room, "MnWatchEnd", vec![c("end", &[])]);
     text(
         room,
@@ -280,6 +279,7 @@ fn clinic(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
     let mut auto = guarded(CHAMP, true, "MnWatchEnd");
     auto.extend(guarded(BRIEF, false, "MnWatchEnd"));
     auto.extend([
+        c("appear", &[GUIDE]),
         c("setlasttalked", &[GUIDE]),
         c("showemote", &["EMOTE_SHOCK", GUIDE, "12"]),
     ]);
@@ -527,7 +527,6 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         (NORTH_ACTOR, NORTH, EAST, "NORTH RIB"),
         (EAST_ACTOR, EAST, NORTH, "EAST POOL"),
     ] {
-        let done = format!("{label}Done");
         let t = format!("{label}Text");
         let ready = format!("{label}Ready");
         text(
@@ -560,7 +559,6 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
                 c("jumptext", &["MnWatchFenBothText"]),
             ],
         );
-        put(room, &done, vec![c("end", &[])]);
     }
     put(room, "MnWatchFenNo", close());
     talk(
