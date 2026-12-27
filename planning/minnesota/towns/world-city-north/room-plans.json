@@ -368,16 +368,16 @@
     "rows": [
       "WcnLeechback0_0 WcnLeechback0_0 WcnLeechrearWindow0_0 WcnLeechrearWindow0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechtitle0_0 WcnLeechtitle1_0 WcnLeechtitle2_0 WcnLeechtitle3_0 WcnLeechtitle4_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechrearWindow0_0 WcnLeechrearWindow0_0 WcnLeechback0_0 WcnLeechback0_0",
       "WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0 WcnLeechback0_0",
-      "WcnLeechleft0_0 . WcnLeechbroodTank0_0 WcnLeechbroodTank1_0 WcnLeechbroodTank2_0 WcnLeechbroodTank3_0 . . . . WcnLeecheggIncubator0_0 WcnLeecheggIncubator1_0 WcnLeecheggIncubator2_0 WcnLeecheggIncubator3_0 . . . WcnLeechright0_0",
-      "WcnLeechleft0_0 . WcnLeechbroodTank0_1 WcnLeechbroodTank1_1 WcnLeechbroodTank2_1 WcnLeechbroodTank3_1 . . . . WcnLeecheggIncubator0_1 WcnLeecheggIncubator1_1 WcnLeecheggIncubator2_1 WcnLeecheggIncubator3_1 . . . WcnLeechright0_0",
-      "WcnLeechleft0_0 . WcnLeechsampleDesk0_0 WcnLeechsampleDesk1_0 . . . .WcnLeechvisitorRug0_0 .WcnLeechvisitorRug1_0 .WcnLeechvisitorRug2_0 .WcnLeechvisitorRug3_0 . . . WcnLeechfilterControls0_0 WcnLeechfilterControls1_0 . WcnLeechright0_0",
-      "WcnLeechleft0_0 . WcnLeechsampleDesk0_1 WcnLeechsampleDesk1_1 . . . .WcnLeechvisitorRug0_1 .WcnLeechvisitorRug1_1 .WcnLeechvisitorRug2_1 .WcnLeechvisitorRug3_1 . . . WcnLeechfilterControls0_1 WcnLeechfilterControls1_1 . WcnLeechright0_0",
+      "WcnLeechleft0_0 . WcnLeechbroodTank0_0 WcnLeechbroodTank1_0 WcnLeechbroodTank2_0 WcnLeechbroodTank3_0 WcnLeechbroodTank4_0 WcnLeechbroodTank5_0 . . WcnLeecheggIncubator0_0 WcnLeecheggIncubator1_0 WcnLeecheggIncubator2_0 WcnLeecheggIncubator3_0 . . . WcnLeechright0_0",
+      "WcnLeechleft0_0 . WcnLeechbroodTank0_1 WcnLeechbroodTank1_1 WcnLeechbroodTank2_1 WcnLeechbroodTank3_1 WcnLeechbroodTank4_1 WcnLeechbroodTank5_1 . . WcnLeecheggIncubator0_1 WcnLeecheggIncubator1_1 WcnLeecheggIncubator2_1 WcnLeecheggIncubator3_1 . . . WcnLeechright0_0",
+      "WcnLeechleft0_0 . WcnLeechbroodTank0_2 WcnLeechbroodTank1_2 WcnLeechbroodTank2_2 WcnLeechbroodTank3_2 WcnLeechbroodTank4_2 WcnLeechbroodTank5_2 .WcnLeechvisitorRug1_0 .WcnLeechvisitorRug2_0 .WcnLeechvisitorRug3_0 . . . WcnLeechfilterControls0_0 WcnLeechfilterControls1_0 . WcnLeechright0_0",
+      "WcnLeechleft0_0 . WcnLeechbroodTank0_3 WcnLeechbroodTank1_3 WcnLeechbroodTank2_3 WcnLeechbroodTank3_3 WcnLeechbroodTank4_3 WcnLeechbroodTank5_3 .WcnLeechvisitorRug1_1 .WcnLeechvisitorRug2_1 .WcnLeechvisitorRug3_1 . . . WcnLeechfilterControls0_1 WcnLeechfilterControls1_1 . WcnLeechright0_0",
       "WcnLeechleft0_0 . . . . . . . . . . . . . . . . WcnLeechright0_0",
       "WcnLeechleft0_0 . . . . . . . . . . . . . . . . WcnLeechright0_0",
       "WcnLeechleft0_0 . WcnLeechfryTank0_0 WcnLeechfryTank1_0 WcnLeechfryTank2_0 WcnLeechfryTank3_0 . . . . . . WcnLeechwaterBench0_0 WcnLeechwaterBench1_0 WcnLeechwaterBench2_0 WcnLeechwaterBench3_0 . WcnLeechright0_0",
       "WcnLeechleft0_0 . WcnLeechfryTank0_1 WcnLeechfryTank1_1 WcnLeechfryTank2_1 WcnLeechfryTank3_1 . . . . . . WcnLeechwaterBench0_1 WcnLeechwaterBench1_1 WcnLeechwaterBench2_1 WcnLeechwaterBench3_1 . WcnLeechright0_0",
-      "WcnLeechleft0_0 . . . . . . . . . . . . . . . . WcnLeechright0_0",
-      "WcnLeechleft0_0 . . . . . . . . . . . . . . . . WcnLeechright0_0",
+      "WcnLeechleft0_0 . WcnLeechsampleDesk0_0 WcnLeechsampleDesk1_0 . . . . . . . . . . . . . WcnLeechright0_0",
+      "WcnLeechleft0_0 . WcnLeechsampleDesk0_1 WcnLeechsampleDesk1_1 . . . . . . . . . . . . . WcnLeechright0_0",
       "WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 .WcnLeechentry0_0 .WcnLeechentry1_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0",
       "WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 .WcnLeechentry0_1 .WcnLeechentry1_1 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0 WcnLeechfront0_0"
     ],
@@ -422,8 +422,8 @@
     "signs": [
       {
         "at": [
-          5,
-          3
+          7,
+          5
         ],
         "pages": [
           [
@@ -604,10 +604,10 @@
     "rows": [
       "WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitrearWindow0_0 WcnDetroitrearWindow0_0 WcnDetroitback0_0 WcnDetroittitle0_0 WcnDetroittitle1_0 WcnDetroittitle2_0 WcnDetroittitle3_0 WcnDetroittitle4_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitrearWindow0_0 WcnDetroitrearWindow0_0 WcnDetroitback0_0 WcnDetroitback0_0",
       "WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0 WcnDetroitback0_0",
-      "WcnDetroitleft0_0 . WcnDetroitrepairCanoe0_0 WcnDetroitrepairCanoe1_0 WcnDetroitrepairCanoe2_0 WcnDetroitrepairCanoe3_0 . . . . WcnDetroitpaddleRack0_0 WcnDetroitpaddleRack1_0 WcnDetroitpaddleRack2_0 WcnDetroitpaddleRack3_0 . WcnDetroitright0_0",
-      "WcnDetroitleft0_0 . WcnDetroitrepairCanoe0_1 WcnDetroitrepairCanoe1_1 WcnDetroitrepairCanoe2_1 WcnDetroitrepairCanoe3_1 . . . . WcnDetroitpaddleRack0_1 WcnDetroitpaddleRack1_1 WcnDetroitpaddleRack2_1 WcnDetroitpaddleRack3_1 . WcnDetroitright0_0",
-      "WcnDetroitleft0_0 . . . . . .WcnDetroitvisitorRug0_0 .WcnDetroitvisitorRug1_0 .WcnDetroitvisitorRug2_0 .WcnDetroitvisitorRug3_0 . . . . . WcnDetroitright0_0",
-      "WcnDetroitleft0_0 . . . . . .WcnDetroitvisitorRug0_1 .WcnDetroitvisitorRug1_1 .WcnDetroitvisitorRug2_1 .WcnDetroitvisitorRug3_1 . . . . . WcnDetroitright0_0",
+      "WcnDetroitleft0_0 . WcnDetroitrepairCanoe0_0 WcnDetroitrepairCanoe1_0 WcnDetroitrepairCanoe2_0 WcnDetroitrepairCanoe3_0 WcnDetroitrepairCanoe4_0 WcnDetroitrepairCanoe5_0 . . WcnDetroitpaddleRack0_0 WcnDetroitpaddleRack1_0 WcnDetroitpaddleRack2_0 WcnDetroitpaddleRack3_0 . WcnDetroitright0_0",
+      "WcnDetroitleft0_0 . WcnDetroitrepairCanoe0_1 WcnDetroitrepairCanoe1_1 WcnDetroitrepairCanoe2_1 WcnDetroitrepairCanoe3_1 WcnDetroitrepairCanoe4_1 WcnDetroitrepairCanoe5_1 . . WcnDetroitpaddleRack0_1 WcnDetroitpaddleRack1_1 WcnDetroitpaddleRack2_1 WcnDetroitpaddleRack3_1 . WcnDetroitright0_0",
+      "WcnDetroitleft0_0 . WcnDetroitrepairCanoe0_2 WcnDetroitrepairCanoe1_2 WcnDetroitrepairCanoe2_2 WcnDetroitrepairCanoe3_2 WcnDetroitrepairCanoe4_2 WcnDetroitrepairCanoe5_2 .WcnDetroitvisitorRug2_0 .WcnDetroitvisitorRug3_0 . . . . . WcnDetroitright0_0",
+      "WcnDetroitleft0_0 . WcnDetroitrepairCanoe0_3 WcnDetroitrepairCanoe1_3 WcnDetroitrepairCanoe2_3 WcnDetroitrepairCanoe3_3 WcnDetroitrepairCanoe4_3 WcnDetroitrepairCanoe5_3 .WcnDetroitvisitorRug2_1 .WcnDetroitvisitorRug3_1 . . . . . WcnDetroitright0_0",
       "WcnDetroitleft0_0 . WcnDetroitrepairBench0_0 WcnDetroitrepairBench1_0 WcnDetroitrepairBench2_0 WcnDetroitrepairBench3_0 . . . . . . WcnDetroitdryRopeBench0_0 WcnDetroitdryRopeBench1_0 . WcnDetroitright0_0",
       "WcnDetroitleft0_0 . WcnDetroitrepairBench0_1 WcnDetroitrepairBench1_1 WcnDetroitrepairBench2_1 WcnDetroitrepairBench3_1 . . . . . . WcnDetroitdryRopeBench0_1 WcnDetroitdryRopeBench1_1 . WcnDetroitright0_0",
       "WcnDetroitleft0_0 . . . . . . . . . . . WcnDetroitrepairCounter0_0 WcnDetroitrepairCounter1_0 . WcnDetroitright0_0",
@@ -655,8 +655,8 @@
     "signs": [
       {
         "at": [
-          3,
-          3
+          7,
+          5
         ],
         "pages": [
           [

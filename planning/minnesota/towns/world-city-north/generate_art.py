@@ -150,11 +150,31 @@ def gear(d,w,h):
         d.line((x+2,1,x+3,1),fill=shade('gold',1))
         d.line((x+2,8,x+4,8),fill=shade('gold',0))
 def tanks(d,w,h):
+    # Raised concrete tank, lit pale-blue water, three live silhouettes at
+    # different depths, oxygen pipes and the gravel substrate through glass.
     basin(d,1,1,w-2,h-2)
+    for y in range(6,h-5,7):
+        for x in range(6,w-6,13):
+            d.line((x,y,x+4,y),fill=shade('glass',1))
     fish(d,9,10,'gold',1);fish(d,w-25,18,'green',1)
+    if h>40:
+        fish(d,w//2-12,h//2+7,'gold',2)
+        fish(d,12,h-21,'green',1)
+        for x in range(8,w-5,12):
+            for y in range(h-11,h-5,3):
+                d.point((x+(y%4),y),fill=shade('glass',0))
+        for x in (7,w-14,w//2):
+            for dx in (-2,0,2):
+                d.line((x,h-6,x+dx,h-16-(dx*dx)%5),fill=shade('green',2))
+                d.point((x+dx,h-15-(dx*dx)%5),fill=shade('green',1))
     for x in (5,w-9):
-        for y in (6,11,16):d.ellipse((x,y,x+2,y+2),outline=shade('glass',0))
+        for y in range(6,h-8,5):d.ellipse((x,y,x+2,y+2),outline=shade('glass',0))
     d.line((w//2,4,w//2,h-4),fill=shade('glass',1))
+    # Steel overflow rim and two distinct water intake fittings
+    for x in (12,w-16):
+        rect(d,(x,0,x+6,5),'steel',3)
+        rect(d,(x+1,1,x+5,4),'steel',1)
+        d.line((x+2,2,x+4,2),fill=shade('steel',0))
 def eggs(d,w,h):
     stripe(d,1,1,w-2,h-2,'steel')
     for y in (6,18):
@@ -162,12 +182,28 @@ def eggs(d,w,h):
             d.ellipse((x,y,x+4,y+7),fill=shade('stone',0),outline=shade('gold',2))
             d.point((x+1,y+2),fill=shade('gold',1))
 def lake_model(d,w,h):
-    stripe(d,1,1,w-2,h-2,'wood');rect(d,(4,4,w-5,h-5),'green',1)
-    coast=[(9,8),(w//4,6),(w//2-8,7),(w//2,11),(w//2+12,9),(w-9,13),(w-13,h-7),(w//2,h-7),(w//3,h-10),(12,h-6)]
+    # Actual hand sculpted topographic model: broad basin with shallow marsh
+    # bays, emergent islands, graded depth contour lines and access pin.
+    stripe(d,1,1,w-2,h-2,'wood')
+    rect(d,(4,4,w-5,h-5),'green',1)
+    coast=[(10,8),(21,6),(35,7),(41,11),(55,8),(68,9),(w-10,17),(w-12,25),(w-9,36),(w-17,h-6),(51,h-8),(40,h-12),(27,h-9),(18,h-13),(11,h-10),(7,h//2),(11,h//3)]
     d.polygon(coast,fill=shade('glass',2),outline=shade('glass',3))
-    d.line([(10,9),(w//4,8),(w//2-8,9),(w//2,13),(w//2+12,11),(w-11,14)],fill=shade('glass',0),width=1)
-    for y in range(18,h-9,6):d.line((w//3,y,w//2+15,y+2),fill=shade('glass',1))
-    for x,y in [(w//3,h//3),(w//2+8,h//2),(w//2-4,2*h//3)]:d.ellipse((x,y,x+3,y+2),fill=shade('green',0),outline=shade('green',3))
+    # depth shelf and deep-water central basin follow lake morphology.
+    shelf=[(14,10),(28,9),(38,10),(43,15),(57,11),(69,13),(w-14,19),(w-16,30),(w-14,37),(w-20,h-11),(52,h-13),(41,h-16),(28,h-13),(19,h-17),(13,h-14),(11,h//2),(15,h//3)]
+    d.line(shelf+[shelf[0]],fill=shade('glass',0),width=1)
+    deep=[(24,20),(40,17),(57,19),(69,26),(66,38),(54,45),(38,42),(27,35)]
+    d.polygon(deep,fill=shade('glass',3))
+    d.line(deep+[deep[0]],fill=shade('glass',1),width=1)
+    for x,y in [(w//3,h//3),(w//2+8,h//2),(w//2-4,2*h//3)]:
+        d.ellipse((x,y,x+6,y+4),fill=shade('green',0),outline=shade('green',3))
+    for x,y in [(12,8),(8,h-8),(w-14,10),(w-10,h-8)]:
+        d.ellipse((x-2,y-2,x+2,y+2),fill=shade('green',2),outline=shade('green',3))
+    for x,y in [(17,16),(21,h-18)]:
+        d.line((x,y,x,y-5),fill=shade('gold',3))
+        rect(d,(x,y-5,x+4,y-3),'red',2)
+    # Tiny native scale on the lower edge.
+    d.line((w-27,h-4,w-8,h-4),fill=shade('wood',0))
+    for x in (w-27,w-17,w-8):d.point((x,h-5),fill=shade('wood',0))
 def sonar(d,w,h):
     bench(d,0,h-8,w,8,'steel')
     stripe(d,4,1,w-8,h-9,'steel')
@@ -176,11 +212,31 @@ def sonar(d,w,h):
     for rr in (4,8,12):d.arc((cx-rr,6,cx+rr,6+rr*2),0,180,fill=shade('green',1))
     d.line((cx,7,cx+8,18),fill=shade('glass',0))
 def canoe(d,w,h):
-    bench(d,0,h-8,w,8,'wood')
-    d.polygon([(3,h//2),(12,5),(w-13,5),(w-4,h//2),(w-13,h-10),(12,h-10)],fill=shade('red',2),outline=shade('wood',3))
-    d.polygon([(9,h//2),(15,8),(w-16,8),(w-10,h//2),(w-16,h-13),(15,h-13)],fill=shade('wood',1),outline=shade('wood',3))
-    for x in range(17,w-16,10):d.line((x,8,x,h-13),fill=shade('wood',3),width=2)
-    d.line((14,6,w-15,6),fill=shade('red',0))
+    # Long, shallow hull under restoration, resting on wooden trestles. This
+    # is a boat work bay, not a decorative house seating area.
+    cy=h//2
+    d.rectangle((1,1,w-2,h-2),outline=shade('steel',3),width=1)
+    d.rectangle((3,3,w-4,h-4),outline=shade('steel',1),width=1)
+    for x in range(4,w-5,8):
+        d.line((x,2,x+3,2),fill=shade('gold',1))
+        d.line((x,h-3,x+3,h-3),fill=shade('gold',1))
+    for x in [w//4,w*3//4]:
+        rect(d,(x-7,cy+6,x+7,cy+20),'wood',3)
+        rect(d,(x-5,cy+7,x+5,cy+18),'wood',2)
+        d.line((x-5,cy+8,x+5,cy+17),fill=shade('wood',0))
+        d.line((x+5,cy+8,x-5,cy+17),fill=shade('wood',1))
+    d.ellipse((5,cy-5,w-5,cy+15),fill=shade('stone',3))
+    hull=[(3,cy),(11,cy-8),(22,cy-13),(w-23,cy-13),(w-12,cy-8),(w-4,cy),(w-12,cy+8),(w-23,cy+13),(22,cy+13),(11,cy+8)]
+    d.polygon(hull,fill=shade('red',2),outline=shade('wood',3))
+    inner=[(9,cy),(19,cy-7),(25,cy-10),(w-25,cy-10),(w-19,cy-7),(w-10,cy),(w-19,cy+7),(w-25,cy+9),(25,cy+9),(19,cy+7)]
+    d.polygon(inner,fill=shade('wood',1),outline=shade('wood',3))
+    for x in range(26,w-25,9):
+        d.line((x,cy-9,x,cy+8),fill=shade('wood',3),width=2)
+        d.line((x+2,cy-8,x+2,cy+7),fill=shade('wood',0))
+    for x in (w//3,w*2//3):
+        rect(d,(x-3,cy-9,x+3,cy+9),'wood',2)
+        d.line((x-2,cy-8,x+2,cy-8),fill=shade('wood',0))
+    d.line((24,cy-12,w-24,cy-12),fill=shade('red',0),width=1)
 def ropes(d,w,h):
     bench(d,0,h-8,w,8)
     for x in (3,20,37):
@@ -253,9 +309,9 @@ specs=[
  dict(key='Moor',name='MnWcnMoorheadGrainExchange',constant='MN_WCN_MOOR_GRAIN_EXCHANGE',town='MnMoorhead',door=[19,31],frontage=10,depth=6,offset=5,W=18,H=14,pal='northWorkshop',keys=['stone','wood','green','red','glass','gold','steel','dark'], objects=[(2,2,4,2,grain,'grainHoppers'),(10,2,4,2,grain_bags,'grainSacks'),(2,8,4,2,grain_bags,'sampleSacks'),(12,8,4,2,map_rack,'prairieSamples'),(14,4,2,2,storage,'grainCabinet'),(2,4,2,2,public_counter,'orderDesk')], reads=[(5,3,['GRAIN SORTER','Three grades enter.','The light seeds','move to the top.']), (11,3,['RED RIVER SOIL','Dark river soil','feeds the roots.','The crop grows','on the prairie.'])], staff=[('SPRITE_POKEFAN_M',8,6,'DOWN',['Welcome to the','grain exchange!','We stock stones','for crop POKEMON.']),('SPRITE_SCIENTIST',8,9,'LEFT',['A CROWSCARE keeps','the seed yard','clear of pests.'])],shop=['LEAF_STONE','SUN_STONE','GOLD_BERRY','HEAL_POWDER']),
  dict(key='Brainerd',name='MnWcnBrainerdLockworks',constant='MN_WCN_BRAINERD_LOCKWORKS',town='MnBrainerd',door=[35,19],frontage=6,depth=4,offset=1,W=16,H=12,pal='northStation',keys=['stone','steel','green','red','glass','gold','wood','dark'],objects=[(2,2,4,2,signals,'signalPanel'),(10,2,4,2,lockmodel,'lockModel'),(2,6,4,2,worktable,'relayBench'),(12,6,2,2,cable_cabinet,'relayCabinet'),(12,8,2,2,public_counter,'partsDesk')],reads=[(3,3,['RAIL SIGNALS','Green means the','next block is','clear. Red means','the track is held.']), (11,3,['LOCK MODEL','The gate closes.','Water rises to','the next level.'])],staff=[('SPRITE_POKEFAN_M',8,5,'DOWN',['We fix signal','lamps and locks.','A healthy crew','is a safe crew.']),('SPRITE_SCIENTIST',11,8,'LEFT',['The same relay','can switch a gate','or a track.'])],shop=['PARLYZ_HEAL','X_ACCURACY','X_SPEED','ESCAPE_ROPE']),
  dict(key='Marais',name='MnWcnGrandMaraisHarborCooperative',constant='MN_WCN_MARAIS_HARBOR_COOP',town='MnGrandMarais',door=[31,5],frontage=6,depth=4,offset=1,W=16,H=12,pal='northTackle',keys=['stone','wood','green','red','glass','gold','steel','dark'],objects=[(2,2,4,2,harbor,'packingRail'),(10,2,4,2,gear,'netRack'),(2,6,4,2,ice_bins,'coldBins'),(12,6,2,2,storage,'shippingCrates'),(2,8,2,2,public_counter,'buyingDesk')],reads=[(3,3,['CATCH TABLE','Cold trays keep','the catch fresh.','The small ones','go back alive.']), (11,3,['HARBOR BUOYS','Red markers warn','boats away from','rocks. Fog makes','them hard to see.'])],staff=[('SPRITE_FISHER',8,5,'DOWN',['Harbor co-op!','The crews share','gear and supplies.']),('SPRITE_POKEFAN_F',11,8,'LEFT',['A lake gale can','rise in minutes.','Pack before you','leave the shore.'])],shop=['HEAVY_BALL','ULTRA_BALL','HYPER_POTION','FULL_HEAL']),
- dict(key='Leech',name='MnWcnLeechLakeHatcheryLab',constant='MN_WCN_LEECH_HATCHERY_LAB',town='MnLeechLake',door=[19,13],frontage=8,depth=6,offset=3,W=18,H=14,pal='northGallery',keys=['stone','glass','green','red','steel','gold','wood','dark'],objects=[(2,2,4,2,tanks,'broodTank'),(10,2,4,2,eggs,'eggIncubator'),(2,8,4,2,tanks,'fryTank'),(12,8,4,2,sonar,'waterBench'),(14,4,2,2,cable_cabinet,'filterControls'),(2,4,2,2,public_counter,'sampleDesk')],reads=[(5,3,['BROOD TANK','Fish POKEMON can','lay eggs here.','Clear, cool water','helps them thrive.']), (11,3,['INCUBATOR','The trays let','water circulate','around each egg.'])],staff=[('SPRITE_SCIENTIST',8,6,'DOWN',['The hatchery','cares for young','fish POKEMON.','Need field gear?']),('SPRITE_FISHER',8,9,'LEFT',['We release the','young in reeds,','away from large','predators.'])],shop=['WATER_STONE','NET_BALL','SUPER_REPEL']),
+ dict(key='Leech',name='MnWcnLeechLakeHatcheryLab',constant='MN_WCN_LEECH_HATCHERY_LAB',town='MnLeechLake',door=[19,13],frontage=8,depth=6,offset=3,W=18,H=14,pal='northGallery',keys=['stone','glass','green','red','steel','gold','wood','dark'],objects=[(2,2,6,4,tanks,'broodTank'),(10,2,4,2,eggs,'eggIncubator'),(2,8,4,2,tanks,'fryTank'),(12,8,4,2,sonar,'waterBench'),(14,4,2,2,cable_cabinet,'filterControls'),(2,10,2,2,public_counter,'sampleDesk')],reads=[(7,5,['BROOD TANK','Fish POKEMON can','lay eggs here.','Clear, cool water','helps them thrive.']), (11,3,['INCUBATOR','The trays let','water circulate','around each egg.'])],staff=[('SPRITE_SCIENTIST',8,6,'DOWN',['The hatchery','cares for young','fish POKEMON.','Need field gear?']),('SPRITE_FISHER',8,9,'LEFT',['We release the','young in reeds,','away from large','predators.'])],shop=['WATER_STONE','NET_BALL','SUPER_REPEL']),
  dict(key='Mille',name='MnWcnMilleLacsObservatory',constant='MN_WCN_MILLE_LAKE_OBSERVATORY',town='MnMilleLacs',door=[17,7],frontage=8,depth=6,offset=3,W=16,H=12,pal='northGallery',keys=['stone','glass','green','red','wood','gold','steel','dark'],objects=[(4,2,6,4,lake_model,'lakeRelief'),(12,2,2,2,sonar,'sonarDesk'),(2,6,2,2,map_rack,'depthCharts'),(12,6,2,2,public_counter,'surveyConsole')],reads=[(6,5,['LAKE MODEL','This shallow bay','freezes first.','The deeper middle','stays warm longer.']), (12,3,['SONAR','A pulse returns','from the lake bed.','The delay reveals','the water depth.'])],staff=[('SPRITE_SCIENTIST',8,7,'DOWN',['The observatory','maps deep water.','We sell gear for','safe field work.']),('SPRITE_TEACHER',11,8,'LEFT',['Look for fishing','holes in winter.','The birds visit','the island too.'])],shop=['LURE_BALL','SUPER_REPEL','ICE_HEAL','FULL_HEAL']),
- dict(key='Detroit',name='MnWcnDetroitShorecraftExchange',constant='MN_WCN_DETROIT_SHORECRAFT',town='MnDetroitLakes',door=[3,17],frontage=6,depth=4,offset=1,W=16,H=12,pal='northWorkshop',keys=['stone','wood','green','red','glass','gold','steel','dark'],objects=[(2,2,4,2,canoe,'repairCanoe'),(10,2,4,2,paddle_rack,'paddleRack'),(2,6,4,2,worktable,'repairBench'),(12,6,2,2,ropes,'dryRopeBench'),(12,8,2,2,public_counter,'repairCounter')],reads=[(3,3,['CANOE RIBS','Curved ribs hold','the hull in shape.','Wet wood bends','without cracking.']), (11,3,['PADDLE RACK','A broad blade','moves more water.','A narrow blade','is easier to use.'])],staff=[('SPRITE_POKEFAN_M',8,5,'DOWN',['Shorecraft!','We repair canoes','and carry field','supplies.']),('SPRITE_FISHER',11,8,'LEFT',['A dry line and','good knot keep','your gear safe.'])],shop=['ESCAPE_ROPE','CLEANSE_TAG','GREAT_BALL','REVIVE']),
+ dict(key='Detroit',name='MnWcnDetroitShorecraftExchange',constant='MN_WCN_DETROIT_SHORECRAFT',town='MnDetroitLakes',door=[3,17],frontage=6,depth=4,offset=1,W=16,H=12,pal='northWorkshop',keys=['stone','wood','green','red','glass','gold','steel','dark'],objects=[(2,2,6,4,canoe,'repairCanoe'),(10,2,4,2,paddle_rack,'paddleRack'),(2,6,4,2,worktable,'repairBench'),(12,6,2,2,ropes,'dryRopeBench'),(12,8,2,2,public_counter,'repairCounter')],reads=[(7,5,['CANOE RIBS','Curved ribs hold','the hull in shape.','Wet wood bends','without cracking.']), (11,3,['PADDLE RACK','A broad blade','moves more water.','A narrow blade','is easier to use.'])],staff=[('SPRITE_POKEFAN_M',8,5,'DOWN',['Shorecraft!','We repair canoes','and carry field','supplies.']),('SPRITE_FISHER',11,8,'LEFT',['A dry line and','good knot keep','your gear safe.'])],shop=['ESCAPE_ROPE','CLEANSE_TAG','GREAT_BALL','REVIVE']),
  dict(key='Ely',name='MnWcnElyPortageWorkshop',constant='MN_WCN_ELY_PORTAGE_WORKSHOP',town='MnEly',door=[21,27],frontage=6,depth=4,offset=1,W=16,H=12,pal='northTackle',keys=['stone','wood','green','red','glass','gold','steel','dark'],objects=[(2,2,4,2,map_rack,'portageCharts'),(10,2,4,2,paddle_rack,'outfitterTools'),(2,6,4,2,ropes,'packHarness'),(12,6,2,2,pack_shelves,'expeditionPacks'),(12,8,2,2,public_counter,'equipmentCounter')],reads=[(3,3,['PORTAGE MAPS','Carry paths join','the small lakes.','Follow the marked','trails between.']), (11,3,['PACK HARNESS','Keep heavy gear','close to the back.','Tie loose straps','before you walk.'])],staff=[('SPRITE_POKEFAN_M',8,5,'DOWN',['The portage shop','packs for long','northwood trips.','Stock up here.']),('SPRITE_TEACHER',11,8,'LEFT',['Winter ice can','hide the shore.','Never run onto','a fishing hole.'])],shop=['MAX_REPEL','FULL_RESTORE','ULTRA_BALL','ESCAPE_ROPE'])
 ]
 
