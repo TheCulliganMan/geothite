@@ -781,6 +781,9 @@ pub(crate) fn publish(pack: CompiledGamePack, baseline: &Path, output: &Path) ->
     {
         world.materialize_minnesota_talk()?;
     }
+    if identity.runtime_modpack_id.split('+').any(|id|id=="northstar-mille-lacs-basin-v1") {
+        world.materialize_quality_creature_progression()?;
+    }
     let sources = collect(&world, &report.manifests)?;
     let active: BTreeSet<_> = catalog["species"]
         .as_array()

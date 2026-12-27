@@ -111,8 +111,14 @@ fn northstar_effective_dex_records_and_water_starter() -> Result<()> {
         assert_eq!([p.type1.as_str(), p.type2.as_str()], expected);
         let mut types = vec![p.type1.clone(), p.type2.clone()];
         types.dedup();
-        let damage = calculate_type_effectiveness_multiplier(&data.type_effectiveness, attack, &types).expect("effective damage chart");
-        assert_eq!(damage.numerator * denominator, numerator * damage.denominator, "{id} vs {attack}");
+        let damage =
+            calculate_type_effectiveness_multiplier(&data.type_effectiveness, attack, &types)
+                .expect("effective damage chart");
+        assert_eq!(
+            damage.numerator * denominator,
+            numerator * damage.denominator,
+            "{id} vs {attack}"
+        );
     }
     let roster: Value = serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/pokemon/roster.json"
@@ -164,8 +170,13 @@ fn northstar_effective_dex_records_and_water_starter() -> Result<()> {
         assert_eq!(json!(types), member["types"], "{k} canonical types");
         for evolution in data.evolutions.0.get(k).into_iter().flatten() {
             let next = &data.pokemon[&evolution.species];
-            assert!(types.iter().all(|t| *t == kind(&next.type1) || *t == kind(&next.type2)),
-                "{k} drops a type on evolution to {}", evolution.species);
+            assert!(
+                types
+                    .iter()
+                    .all(|t| *t == kind(&next.type1) || *t == kind(&next.type2)),
+                "{k} drops a type on evolution to {}",
+                evolution.species
+            );
         }
         let record = json!({
             "id": member["id"], "name": member["name"], "runtime_name": k, "number": number,
@@ -221,8 +232,8 @@ fn northstar_effective_dex_records_and_water_starter() -> Result<()> {
 #[test]
 #[ignore = "requires CRYSTAL_KEEPSAKES_PACK and POKEDEX_RENDER_DIR; disposable prior type records"]
 fn older_type_records_continue_without_changing_learned_moves() -> Result<()> {
-    use crystal_core::models::Dv;
     use super::super::super::VisibleShellController;
+    use crystal_core::models::Dv;
     let mut c = setup()?;
     let root = c.shell.asset_root.clone();
     let runtime = c.shell.runtime.clone();
@@ -230,15 +241,27 @@ fn older_type_records_continue_without_changing_learned_moves() -> Result<()> {
     let mut found = 0;
     for p in std::fs::read_dir(real)? {
         let path = p?.path();
-        if path.extension().and_then(|x| x.to_str()) != Some("crystalsave") { continue; }
+        if path.extension().and_then(|x| x.to_str()) != Some("crystalsave") {
+            continue;
+        }
         let old = runtime.load_save(path)?;
-        let mon = old.storage.party.pokemon.iter().flatten().find(|p|p.species.id=="PIKEMAN").context("original 2601 Pike")?;
-        assert_eq!(mon.species.type2,"STEEL");
-        assert!(mon.moves.iter().any(|m|m.name=="SURF"));
+        let mon = old
+            .storage
+            .party
+            .pokemon
+            .iter()
+            .flatten()
+            .find(|p| p.species.id == "PIKEMAN")
+            .context("original 2601 Pike")?;
+        assert_eq!(mon.species.type2, "STEEL");
+        assert!(mon.moves.iter().any(|m| m.name == "SURF"));
         found += 1;
     }
-    assert_eq!(found,2,"two genuine previous-version Pike checkpoints");
-    let expected = [("PIKEMAN", "FIGHTING", "STEEL"), ("PORTABEAU", "NORMAL", "WATER")];
+    assert_eq!(found, 2, "two genuine previous-version Pike checkpoints");
+    let expected = [
+        ("PIKEMAN", "FIGHTING", "STEEL"),
+        ("PORTABEAU", "NORMAL", "WATER"),
+    ];
     let mut saved = Vec::new();
     for (id, before, after) in expected {
         let mut mon = runtime.data().create_pokemon(id, 33, Dv::default())?;
@@ -250,17 +273,143 @@ fn older_type_records_continue_without_changing_learned_moves() -> Result<()> {
         state.sync_party_from_storage();
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
-    let path = PathBuf::from(std::env::var("POKEDEX_RENDER_DIR")?).join("legacy-typing-disposable.crystalsave");
+    let path = PathBuf::from(std::env::var("POKEDEX_RENDER_DIR")?)
+        .join("legacy-typing-disposable.crystalsave");
     // A current runtime intentionally refuses to write obsolete species records.
     // Encode the exact historical records with the unchanged core save schema.
-    crystal_core::save::write_save_game_for_modpack(&path, c.shell.shell.session().state().clone(), runtime.modpack(), &runtime.pack_identity().content_hash)?;
+    crystal_core::save::write_save_game_for_modpack(
+        &path,
+        c.shell.shell.session().state().clone(),
+        runtime.modpack(),
+        &runtime.pack_identity().content_hash,
+    )?;
     let loaded = VisibleShellController::load_save(root, runtime, path, None)?;
     let state = loaded.shell.shell.session().state();
     for ((id, _, after), prior) in expected.into_iter().zip(saved) {
-        let mon = state.storage.party.pokemon.iter().flatten().find(|p| p.species.id == id).context("continued partner")?;
+        let mon = state
+            .storage
+            .party
+            .pokemon
+            .iter()
+            .flatten()
+            .find(|p| p.species.id == id)
+            .context("continued partner")?;
         assert_eq!(mon.species.type2, after);
         assert_eq!(mon.moves, prior.moves);
         assert_eq!(mon.hp, prior.hp);
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires CRYSTAL_KEEPSAKES_PACK and POKEDEX_RENDER_DIR"]
+fn northstar_quality_creature_effective_dex_and_young_habitats() -> Result<()> {
+    let mut c = setup()?;
+    let out = PathBuf::from(std::env::var("POKEDEX_RENDER_DIR")?);
+    fs::create_dir_all(&out)?;
+    c.shell
+        .shell
+        .session_mut()
+        .state_mut()
+        .flags
+        .set_engine_flag("ENGINE_POKEDEX", true)?;
+    for species in ["MAYQUIP", "CINDORE", "DEEPULSE", "RILLBOW"] {
+        c.shell.shell.record_pokedex_caught(species)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    open_visible_pokedex_menu(&mut c.shell)?;
+    let s = c.shell.shell.presentation_snapshot()?;
+    c.shell.pokedex_detail_open = true;
+    // Native stats and trackable local habitats from the very same runtime
+    // catalogs used by map clicks. No detached mockups or full progression run.
+    let catalog = s
+        .pokemon
+        .iter()
+        .filter(|p| p.minnesota_dex_number.is_some())
+        .map(|p| (p.species_id.as_str(), p))
+        .collect::<BTreeMap<_, _>>();
+    assert_eq!(catalog.len(), 225);
+    let data = c.shell.runtime.data();
+    for (from, edges) in &data.evolutions.0 {
+        let Some(a) = catalog.get(from.as_str()) else {
+            continue;
+        };
+        for edge in edges {
+            let Some(b) = catalog.get(edge.species.as_str()) else {
+                continue;
+            };
+            for typ in [&a.type1, &a.type2] {
+                assert!(
+                    typ == &b.type1 || typ == &b.type2,
+                    "lost type: {from} → {}",
+                    edge.species
+                );
+            }
+        }
+    }
+    let stats = &data.pokemon["MAYQUIP"].base_stats;
+    assert_eq!(
+        [
+            stats.hp,
+            stats.attack,
+            stats.defense,
+            stats.speed,
+            stats.special_attack,
+            stats.special_defense
+        ],
+        [41, 39, 35, 70, 58, 47]
+    );
+    assert!(
+        data.learnsets["RILLBOW"]
+            .iter()
+            .any(|e| e.0 == 16 && e.1 == "LOW_KICK")
+    );
+    let ore = data.wild_encounters["MnR09C00R00"]
+        .zones
+        .iter()
+        .find(|z| z.id == "MN_HABITAT_ORE_AIR")
+        .context("native ore nursery")?;
+    assert!(
+        ore.grass
+            .day
+            .iter()
+            .any(|s| s.species == "CINDORE" && s.level == 13)
+    );
+    let bats = &data.wild_encounters["MnR09Cave1F"]
+        .grass
+        .as_ref()
+        .context("native cave")?
+        .night;
+    assert_eq!((&bats[3].species[..], bats[3].level), ("DEEPULSE", 33));
+    assert_eq!(
+        (&data.wild_encounters["MnDuluth"]
+            .water
+            .as_ref()
+            .context("Duluth harbor")?
+            .day[1]
+            .species[..]),
+        "TUGGET"
+    );
+    let encounters = slots(data);
+    let receipt = json!({
+      "active":catalog.len(),
+      "mayquipStats":stats,
+      "cindoreHabitat":encounters["CINDORE"],
+      "deepulseHabitat":encounters["DEEPULSE"],
+      "tuggetHabitat":encounters["TUGGET"],
+    });
+    fs::write(
+        out.join("quality-creature-native-receipt.json"),
+        serde_json::to_vec_pretty(&receipt)?,
+    )?;
+    for id in ["MAYQUIP", "CINDORE", "DEEPULSE", "RILLBOW"] {
+        c.shell.pokedex_cursor = s
+            .pokemon
+            .iter()
+            .position(|p| p.species_id == id)
+            .context("native dex row")?;
+        c.shell.pokedex_controls.stats_open = true;
+        screen(&c, &format!("quality-{id}-stats"), false)?;
     }
     Ok(())
 }

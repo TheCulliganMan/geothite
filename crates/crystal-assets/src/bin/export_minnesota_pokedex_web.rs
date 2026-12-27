@@ -460,6 +460,7 @@ fn main() -> Result<()> {
                     .with_context(|| format!("missing active species {runtime_name}"))?;
                 let mut revised = species.clone();
                 crystal_assets::GameDataSet::normalize_northstar_species_record(&mut revised);
+                profile["base_stats"] = serde_json::to_value(revised.base_stats)?;
                 let first = if revised.type1 == "PSYCHIC_TYPE" { "PSYCHIC" } else { revised.type1.as_str() };
                 let second = if revised.type2 == "PSYCHIC_TYPE" { "PSYCHIC" } else { revised.type2.as_str() };
                 let expected = if first == second { vec![first] } else { vec![first, second] };
@@ -475,10 +476,11 @@ fn main() -> Result<()> {
                 .with_context(|| format!("TM/HM learnset for {runtime_name}"))?;
             }
             if let Some(learnset) = pack.data().learnsets.get(&runtime_name) {
-                let rows: Vec<_> = learnset.iter().map(|row| {
+                let mut rows: Vec<_> = learnset.iter().map(|row| {
                     let move_id = crystal_assets::lakecountry_lessons::lesson_at(&runtime_name, row.0, &row.1);
-                    (row.0, crystal_assets::GameDataSet::northstar_species_lesson(&runtime_name, row.0, move_id))
+                    crystal_assets::LearnsetEntry(row.0, crystal_assets::GameDataSet::northstar_species_lesson(&runtime_name, row.0, move_id).to_owned())
                 }).collect();
+                crystal_assets::GameDataSet::quality_creature_lessons(&runtime_name, &mut rows)?;
                 profile["level_moves"] = serde_json::to_value(rows)?;
             }
         }

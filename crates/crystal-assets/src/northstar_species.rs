@@ -6,6 +6,7 @@ impl GameDataSet {
     /// The 225 active species were reconciled to the canonical roster; do not
     /// overwrite third-party species, stats, IDs, or already revised profiles.
     pub fn normalize_northstar_species_record(species: &mut PokemonSpecies) -> bool {
+        let stats_changed = Self::quality_creature_record(species);
         let updated = match (
             species.id.as_str(),
             species.int_id,
@@ -31,7 +32,7 @@ impl GameDataSet {
             ("SMOULDEN", 473, "FIRE", "POISON") => ("FIRE", "FIRE"),
             ("PIKEMAN", 515, "WATER", "FIGHTING" | "WATER") => ("WATER", "STEEL"),
             ("CROOKVEIL", 560, "DARK", "DARK") => ("NORMAL", "DARK"),
-            _ => return false,
+            _ => return stats_changed,
         };
         species.type1 = updated.0.into();
         species.type2 = updated.1.into();
