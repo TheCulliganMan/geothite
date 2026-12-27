@@ -1,4 +1,4 @@
-"""Original Minnesota aspen, maple and oak, modeled in Blender. Run blender -b --python tools/build-northstar-broadleaf.py -- target/native-broadleaf."""
+"""Original Minnesota aspen, maple, oak and American elm, modeled in Blender. Run blender -b --python tools/build-northstar-broadleaf.py -- target/native-broadleaf."""
 from pathlib import Path
 from math import sin, cos, tau, pi
 from mathutils import Vector
@@ -6,6 +6,7 @@ import bpy, json, random, sys, hashlib
 
 OUT=Path(sys.argv[sys.argv.index("--")+1]).resolve()
 OUT.mkdir(parents=True,exist_ok=True)
+KINDS=sys.argv[sys.argv.index("--")+2:]
 rng=None
 Z=Vector((0,0,1))
 
@@ -68,6 +69,7 @@ def inside(point,h):
 PROFILES={
     "aspen":(218, (.63,.65,.59),(.15,.28,.07),[(.37,.38,3),(.52,.58,4),(.67,.67,4),(.81,.46,3),(.91,.25,2)]),
     "maple":(672,(.28,.21,.15),(.075,.23,.075),[(.29,.48,3),(.46,.73,4),(.59,.78,4),(.72,.71,4),(.86,.40,3)]),
+    "elm":(913,(.18,.13,.09),(.095,.23,.044),[(.36,.38,3),(.48,.60,3),(.61,.72,3),(.74,.62,3),(.83,.42,2)]),
     "oak":(862,(.24,.16,.11),(.15,.24,.075),[(.29,.62,3),(.43,.77,4),(.54,.85,4),(.68,.70,4),(.81,.43,3)])
 }
 def leaf(m,a,axis,length,width,c,kind,angle,far=False):
@@ -80,6 +82,7 @@ def leaf(m,a,axis,length,width,c,kind,angle,far=False):
     profile={
        "aspen":[(.16,.65),(.40,1.),(.70,.70)],
        "maple":[(.24,.92),(.42,.36),(.69,1.0),(.79,.30)],
+       "elm":[(.16,.62),(.32,.89),(.46,.73),(.60,1.),(.73,.60)],
        "oak":[(.20,.55),(.34,.94),(.48,.49),(.64,.78),(.78,.43)],
     }[kind]
     length*=1.33
@@ -105,6 +108,44 @@ def leaf(m,a,axis,length,width,c,kind,angle,far=False):
         for i in range(4):
             j=(i+1)%4
             m.lod.extend([(top,sel[j],sel[i]),(low,sel[i],sel[j])])
+def elm_spray(m,root,axis,green):
+    # Flattened, asymmetric lobed twig masses, supported by living outer
+    # leaflets. Cluster leaf-sized geometry, never inflated fruit balls.
+    axis=axis.normalized();side=Z.cross(axis).normalized()
+    if side.length<.2:side=V(1,0,0)
+    anchor=root+axis*.055+Z*.018
+    n=11; phase=rng.random()*tau
+    rings=[]
+    # Broad low crown and tapering fluted ridge, swept outward like an
+    # elm's draping twig spray. Four scallops break the edge, not a sphere.
+    for level,rad in [(-.065,.58),(-.015,1.0),(.048,.72)]:
+        ring=[]
+        for i in range(n):
+            a=i*tau/n
+            rr=(.89+.14*sin(4*a+phase)+.08*sin(7*a-phase))*rad
+            p=anchor+axis*(.18*rr*cos(a))+side*(.145*rr*sin(a))+Z*(level+.022*sin(3*a+phase)-.046*cos(a))
+            ring.append(m.vertex(p,color(green,.67+.22*(level+.065)/.113+.16*rng.random()),True))
+        if rings:
+            for i in range(n):
+                j=(i+1)%n
+                m.tri(rings[-1][i],rings[-1][j],ring[i]);m.tri(rings[-1][j],ring[j],ring[i])
+        rings.append(ring)
+    low=m.vertex(anchor-Z*.078,color(green,.57),True);high=m.vertex(anchor+axis*.018+Z*.078,color(green,1.12),True)
+    first=len(m.f)-4*n
+    for i in range(n):
+        j=(i+1)%n
+        m.tri(low,rings[0][j],rings[0][i]);m.tri(high,rings[-1][i],rings[-1][j])
+    # The far copy is a closed, low-order silhouette over the actual
+    # broadest scalloped mid-ring. Same vertices, no additional model.
+    for i in range(n):
+        j=(i+1)%n
+        m.lod.extend([(high,rings[1][i],rings[1][j]),(low,rings[1][j],rings[1][i])])
+    for i in range(5):
+        a=i*tau/5.+phase/2.
+        direction=(axis*cos(a)+side*sin(a)+Z*rng.uniform(-.36,.27)).normalized()
+        # Distributed real, pointed fine leaflets on outer scallops.
+        p=anchor+direction*.10+Z*rng.uniform(-.02,.045)
+        m.sprays.append((p,direction,.085*rng.uniform(.85,1.2),.036,color(green,rng.uniform(.8,1.35))[:3]))
 def small_leaf(m,a,axis,L,w,c):
     axis=axis.normalized();side=Z.cross(axis)
     if side.length<.05:side=V(1,0,0)
@@ -128,6 +169,7 @@ def small_leaf(m,a,axis,L,w,c):
 FOOTPRINTS={
     "aspen":((-.8333645,.6317067),(-.8568498,.6766798),(0.,1.1395832)),
     "maple":((-.9512325,.9653035),(-.8737985,.860338),(0.,1.0933167)),
+    "elm":((-1.0497883,1.1029147),(-1.0422436,1.1045791),(0.,1.)),
     "oak":((-1.1050425,.9228944),(-1.0143968,1.0031239),(0.,.9966158)),
 }
 def preserve_footprint(kind,m):
@@ -176,32 +218,55 @@ def sculpt(kind):
             elbow=base+rad*length*.41+side*length*.05+Z*.04
             shoulder=base+rad*length*.72+side*length*.08+Z*(.105 if kind=="aspen" else .065)
             tip=base+rad*length+side*length*.12+Z*(.135 if kind=="aspen" else .065)
+            if kind=="elm":
+                # The American elm splits early into upward-arching vase
+                # leaders, then turns out and descends in distinct twig fans.
+                base=trunk(max(.24,z-.13))
+                elbow=base+rad*length*.20+Z*.16
+                shoulder=base+rad*length*.68+side*length*.06+Z*.28
+                tip=base+rad*length+side*length*.12+Z*.25
             m.tube([base,elbow,shoulder,tip],[.036*(1-z)+.008,.019,.010,.003],bark,6)
             # Twig fans and distributed leaf sprays around every branch.
-            for j,s in enumerate([-1.,1.,-.6]):
+            for j,s in enumerate([-1.,1.] if kind=="elm" else [-1.,1.,-.6]):
                 p=elbow.lerp(shoulder,j*.35)
                 q=p+rad*length*(.32+.055*j)+side*length*.28*s+Z*(.055+.035*j)
+                if kind=="elm":
+                    p=elbow.lerp(shoulder,.68+.24*j)
+                    q=p+rad*length*.38+side*length*.36*s-Z*.055
                 m.tube([p,q],[.006,.002],bark,4)
+                if kind=="elm":
+                    elm_spray(m,q,(q-p).normalized(),green)
+                    continue
                 for k in range(2):
                     start=p.lerp(q,.42+.41*k)
                     az=a+s*(.63+.73*k)+rng.uniform(-.4,.4)
-                    axis=rotate(az)+Z*rng.uniform(-.38,.65)
-                    L=(.22 if kind=="aspen" else .245)*rng.uniform(.75,1.12)
+                    axis=rotate(az)+Z*rng.uniform(-.60,.20) if kind=="elm" else rotate(az)+Z*rng.uniform(-.38,.65)
+                    L=(.18 if kind=="elm" else .22 if kind=="aspen" else .245)*rng.uniform(.75,1.12)
                     width=L*(.29 if kind=="oak" else .41 if kind=="maple" else .37)
                     leaf(m,start,axis,L,width,color(green,rng.uniform(.72,1.28))[:3],kind,rng.uniform(-1.1,1.1),far=True)
                     shoots.append((start,axis,L,width,az))
-            shoots.append((tip,rad+.25*Z,.18,.07,a))
+            if kind=="elm":elm_spray(m,tip,rad-.18*Z,green)
+            else:shoots.append((tip,rad+.25*Z,.18,.07,a))
     # Include an upper leader and leaf clusters, establish the exact outline.
     for j in range(7):
         a=j*tau/7
-        leaf(m,trunk(.88),rotate(a)+Z*.68,.16,.063,green,kind,.5*sin(a),far=True)
+        if kind=="elm":
+            if j%2==0:elm_spray(m,trunk(.83)+rotate(a)*.14,rotate(a)+Z*.22,green)
+        else:leaf(m,trunk(.88),rotate(a)+Z*.68,.16,.063,green,kind,.5*sin(a),far=True)
     farv=len(m.p)
     outline=hull(m.p)
     top=max(p[2] for p in m.p)
+    for root,axis,L,w,c in m.sprays:
+        start=len(m.p);small_leaf(m,root,axis,L,w,c)
+        shift=max(0.,max(v[2] for v in m.p[start:])-top)
+        for i in range(start,len(m.p)):
+            v=Vector(m.p[i]);v.z-=shift
+            while not inside(v,outline):v.x*=.985;v.y*=.985
+            v.z=max(.015,v.z);m.p[i]=tuple(v)
     # Fine extra leaves are true profile meshes; deliberately not a blob or
     # a larger billboard. Clamp to the shared convex footprint for LOD.
     for p,axis,L,w,a in shoots:
-        for j in range(3):
+        for j in range(2 if kind=="elm" else 3):
             q=p+axis.normalized()*L*.26+Z*rng.uniform(-.025,.045)
             angle=a+(1 if j%2 else -1)*rng.uniform(.4,2.8)
             start=len(m.p)
@@ -271,7 +336,7 @@ def save_model(kind,m,farv,farf):
 def setup_render():
     scene=bpy.context.scene
     scene.render.engine="CYCLES"
-    scene.cycles.samples=48
+    scene.cycles.samples=32;scene.cycles.device="CPU"
     scene.cycles.use_denoising=True
     scene.render.resolution_x=1600;scene.render.resolution_y=1000;scene.render.resolution_percentage=100
     scene.world.color=(.20,.20,.20)
@@ -294,12 +359,12 @@ def setup_render():
 
 reset()
 assets={}
-for kind in PROFILES:
+for kind in (KINDS or PROFILES):
     model,n,k=sculpt(kind);assets[kind]=model;save_model(kind,model,n,k)
 scene=setup_render()
-scene.camera.data.ortho_scale=12.5
+scene.camera.data.ortho_scale=9.7 if len(assets)==1 else 16.0 if len(assets)==4 else 12.5
 for i,(kind,model) in enumerate(assets.items()):
-    o=bpy_mesh(kind,model,preview=True);o.location.x=(i-1)*3.6;o.scale=(1.72,1.72,5.2)
+    o=bpy_mesh(kind,model,preview=True);o.location.x=(i-(len(assets)-1)/2)*3.6;o.scale=(1.72,1.72,5.2)
 bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"native-broadleaf.blend"))
 scene.render.filepath=str(OUT/"native-broadleaf.png")
 bpy.ops.render.render(write_still=True)

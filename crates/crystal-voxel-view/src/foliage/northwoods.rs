@@ -134,6 +134,7 @@ impl Tree {
                 | Self::AtlasSpruce
                 | Self::AtlasAspen
                 | Self::AtlasMaple
+                | Self::AtlasElm
                 | Self::AtlasOak
         )
     }

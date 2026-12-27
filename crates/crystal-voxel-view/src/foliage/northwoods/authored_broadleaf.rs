@@ -66,12 +66,16 @@ pub(super) fn append(
     static ASPEN: OnceLock<Option<Model>> = OnceLock::new();
     static MAPLE: OnceLock<Option<Model>> = OnceLock::new();
     static OAK: OnceLock<Option<Model>> = OnceLock::new();
+    static ELM: OnceLock<Option<Model>> = OnceLock::new();
     let model = match species {
         Tree::AtlasAspen => ASPEN.get_or_init(|| {
             Model::checked(include_model!("models/northstar_woodlands/aspen.mesh.json"))
         }),
         Tree::AtlasMaple => MAPLE.get_or_init(|| {
             Model::checked(include_model!("models/northstar_woodlands/maple.mesh.json"))
+        }),
+        Tree::AtlasElm => ELM.get_or_init(|| {
+            Model::checked(include_model!("models/northstar_woodlands/elm.mesh.json"))
         }),
         Tree::AtlasOak => OAK.get_or_init(|| {
             Model::checked(include_model!("models/northstar_woodlands/oak.mesh.json"))
@@ -176,6 +180,28 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn native_elm_replaces_neon_atlas_fallback_at_exact_footprint_and_bounded_lod() {
+        let m=Model::checked(include_model!("models/northstar_woodlands/elm.mesh.json")).expect("actual exported elm");
+        assert_eq!((m.positions.len(),m.indices.len()/3,m.far_vertices,m.far_indices.len()/3),(3656,5917,2276,2053));
+        assert!(leaf_area_from_side(&m,&m.indices)>4.8);
+        assert!(leaf_area_from_side(&m,&m.far_indices)>2.9);
+        let extrema=|points:&[[f32;3]]|points.iter().fold(([f32::INFINITY;3],[f32::NEG_INFINITY;3]),|(mut lo,mut hi),p|{for i in 0..3 {lo[i]=lo[i].min(p[i]);hi[i]=hi[i].max(p[i]);}(lo,hi)});
+        assert_eq!(extrema(&m.positions),extrema(&m.positions[..m.far_vertices]));
+        let (lo,hi)=extrema(&m.positions);
+        // Old GLB projected pre-fringe radius: original bounding xyz *
+        // .48 / .73, with 0..1 height after the native foot correction.
+        assert_eq!(lo,[-1.0497884,0.,-1.1045791]);
+        assert_eq!(hi,[1.1029147,1.,1.0422436]);
+        assert!(m.colors.iter().zip(&m.leafs).filter(|(_,leaf)|**leaf).all(|(p,_)|p[0]<0.18 && p[1]<0.39 && p[2]<0.10));
+        let mut mesh=SurfaceMeshData::default();
+        let canopy=Canopy{root:Vec3::ZERO,width:2.,height:4.,phase:0.,detail:Default::default()};
+        assert!(append(&mut mesh,&canopy,Tree::AtlasElm).is_some());
+        // No lost local atlas fallback: this family actually consumes the
+        // new mesh, not just a separately exported offline studio prop.
+        assert_eq!(mesh.positions.len(),3656);
+    }
+
     #[test]
     fn exact_blender_broadleaf_models_have_shared_lod_and_leaf_paint() {
         for src in [
