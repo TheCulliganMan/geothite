@@ -370,6 +370,14 @@ pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, t
         .filter(|w| w.target_map_constant == constant)
     {
         let (x, y) = (warp.x as i16, warp.y as i16);
+        let permission = crystal_core::world::collision::sample_collision(
+            &c.shell.shell.session().overworld().map,
+            &c.shell.shell.session().overworld().tileset,
+            crystal_core::world::map::TilePosition::new(x, y),
+        )
+        .expect("actual native warp collision")
+        .permission;
+        let allowed = crystal_core::world::collision::directional_warp_facing(permission);
         let Some(arrival) = dest
             .events
             .warps
@@ -402,27 +410,40 @@ pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, t
             }
         }
     }
-    let (_, approach, dir, arrival) = choices
-        .into_iter()
-        .min_by_key(|p| p.0)
-        .unwrap_or_else(|| panic!("no open door {from} -> {to}"));
-    walk(c, r, approach);
-    for _ in 0..12 {
-        let snapshot = c.snapshot().expect("actual native warp");
-        if snapshot.overworld.map_name == to {
-            assert!(
-                snapshot.overworld.tile.x.abs_diff(arrival.0) <= 2
-                    && snapshot.overworld.tile.y.abs_diff(arrival.1) <= 2,
-                "{} arrived unexpectedly far from published landing {:?}",
-                to,
-                arrival
+    choices.sort_by_key(|p| p.0);
+    assert!(!choices.is_empty(), "no open door {from} -> {to}");
+    for (_, approach, dir, arrival) in choices {
+        walk(c, r, approach);
+        for _ in 0..4 {
+            let snapshot = c.snapshot().expect("actual native warp");
+            if snapshot.overworld.map_name == to {
+                assert!(
+                    snapshot.overworld.tile.x.abs_diff(arrival.0) <= 2
+                        && snapshot.overworld.tile.y.abs_diff(arrival.1) <= 2,
+                    "unexpected native landing {:?}",
+                    snapshot.overworld.tile
+                );
+                finish(c);
+                return;
+            }
+            assert_eq!(
+                snapshot.overworld.map_name, from,
+                "unexpected different warp"
             );
+            press(c, dir);
+        }
+        if c.snapshot().expect("post-step").overworld.map_name == to {
             finish(c);
             return;
         }
-        press(c, dir);
+        println!(
+            "native door {from}->{to} approach {approach:?} direction {dir:?} refused, trying next"
+        );
     }
-    panic!("{from}: native ladder did not reach {to}");
+    panic!(
+        "{from}: native ladder did not reach {to}; actual {:?}",
+        c.snapshot().expect("warp outcome").overworld.tile
+    );
 }
 pub(super) fn actual_talk(c: &mut VisibleShellController, r: &CrystalRuntime, target: &str) {
     finish(c);
