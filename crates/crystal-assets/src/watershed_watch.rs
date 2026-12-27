@@ -861,14 +861,32 @@ impl GameDataSet {
         }
         let class = register(self, portraits)?;
         edit(self, "MnLeagueHallOfFame", |_, r| {
+            // Keep every existing Hall-of-Fame line. Add an actual final page
+            // to the original recorder text rather than supplanting the honor.
+            let mut previous = r
+                .scripts
+                .remove("MnElyRecordText")
+                .and_then(|v| v.as_array().cloned())
+                .context("Hall recorder text")?;
+            ensure!(
+                previous.pop() == Some(c("done", &[])),
+                "Hall text terminator"
+            );
             text(
                 r,
-                "MnElyRecordText",
+                "MnWatchHallLead",
                 &[
-                    "Your partners made this journey with you. Their names belong in the Hall of Fame.",
                     "After the ceremony, surveyor ANJA is waiting at ELY CENTER. She has a new challenge for our champion.",
                 ],
             );
+            let mut lead = r
+                .scripts
+                .remove("MnWatchHallLead")
+                .and_then(|v| v.as_array().cloned())
+                .context("Watch Hall lead")?;
+            lead[0]["command"] = Value::String("para".into());
+            previous.extend(lead);
+            put(r, "MnElyRecordText", previous);
             Ok(())
         })?;
         edit(self, CLINIC, clinic)?;
