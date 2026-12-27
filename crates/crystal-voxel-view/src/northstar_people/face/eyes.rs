@@ -44,6 +44,13 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
     } else {
         (w * 0.926, h * if f.mature { 0.9 } else { 0.796 })
     };
+    // Hero eyes retain selectable expression and iris. Increase their
+    // visible white/iris aperture for the actual pitched game camera.
+    let (w, h) = if !closed && d.source.starts_with("mn_player_") {
+        (w * 1.105, h * 1.19)
+    } else {
+        (w, h)
+    };
     let line = match d.source {
         "mn_leader_varel" => 0.039,
         "mn_leader_torven" | "mn_portrait_pokefan_m" => 0.035,
@@ -117,7 +124,9 @@ pub(super) fn eye(m: &mut Figure, d: &Design, f: &Face, e: &Expression, s: f32) 
             });
         }
         let px = at(center);
-        let shine = if !f.young || fierce && !d.female {
+        let shine = if d.source.starts_with("mn_player_") {
+            0.021
+        } else if !f.young || fierce && !d.female {
             0.015
         } else {
             0.021

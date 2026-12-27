@@ -90,7 +90,7 @@ impl Bodice {
             ],
         }
     }
-    fn at(&self, y: f32) -> (f32, f32, f32) {
+    pub(super) fn at(&self, y: f32) -> (f32, f32, f32) {
         let i = self.sections.partition_point(|a| a.0 < y).clamp(1, 10);
         let (y0, x, z, p) = self.sections[i - 1];
         let (y1, a, b, c) = self.sections[i];
@@ -135,7 +135,7 @@ impl Bodice {
         m.loft(c, Quat::IDENTITY, 24, 0.84, &rings);
     }
 }
-fn bind(y: f32) -> (u16, u16, f32) {
+pub(super) fn bind(y: f32) -> (u16, u16, f32) {
     if y < 1.718 {
         (HIPS, SPINE, ((y - 1.415) / 0.303).clamp(0., 1.))
     } else if y < 2.05 {
@@ -156,7 +156,11 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
         let (a, b, t) = bind(y);
         Ring::at(a, v(0., y, p), x, z).blend(b, t)
     });
-    m.loft(d.top, Quat::IDENTITY, 24, 0.847, &torso);
+    if super::authored_body::uses_torso(d) {
+        super::authored_body::torso(m, d, &body, "torso");
+    } else {
+        m.loft(d.top, Quat::IDENTITY, 24, 0.847, &torso);
+    }
     // Flare into the collar, then narrow below the ears. The upper
     // section overlaps the skull as the head turns on its own joint.
     let neck_width = if d.width > 1.08 {
@@ -205,6 +209,9 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
     }
     hems::build(m, d, &body, bottoms);
     jacket(m, d, &body, bottoms == Some(PlayerBottoms::Skirt));
+    if super::authored_body::uses_torso(d) && d.cut == Cut::Jacket {
+        super::authored_body::torso(m, d, &body, "parka");
+    }
     embroidery::sew(m, d, &body);
     for (s, arm, leg) in SIDES {
         limbs::sleeve(m, d, s, arm);

@@ -540,7 +540,11 @@ pub(super) fn trousers(
         } else {
             &leg_rings[..]
         };
-        m.loft(sock, Quat::IDENTITY, 15, 0.915, cloth);
+        if !sandal && matches!(d.source, "mn_player_m" | "mn_player_f") {
+            super::super::authored_body::trousers(m, d, s, leg, radius, calf, waistband);
+        } else {
+            m.loft(sock, Quat::IDENTITY, 15, 0.915, cloth);
+        }
     }
     if waistband.is_some() {
         super::smooth_trouser_front(m, first);
