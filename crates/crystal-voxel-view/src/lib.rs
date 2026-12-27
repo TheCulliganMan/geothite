@@ -127,6 +127,7 @@ mod robe_drape;
 mod roof_tiles;
 mod scenery_finish;
 mod scenery_surfaces;
+mod hatchery_swimmers;
 mod scenery_variants;
 mod tailored_trousers;
 mod understory;
@@ -511,6 +512,7 @@ impl Plugin for VoxelViewPlugin {
         grass_rustle::register(app);
         outdoor_wind::register(app);
         pond_boats::register(app);
+        hatchery_swimmers::register(app);
         sidewalk_art::register(app);
         sky_parade::register(app);
         street_art::register(app);
@@ -922,6 +924,10 @@ fn prepare_runtime_terrain(
     // Grove ownership is independent of linked wall/label anchors.
     fade_solid_groups.extend(grove_groups);
     let source_bounds = authentic_mesh_bounds(&build_frame);
+    let hatchery_swimmers = std::mem::take(&mut terrain.hatchery_swimmers)
+        .into_iter()
+        .map(|fish| (fish.mesh.into_mesh(), fish.swim))
+        .collect();
     let mut scenery = Vec::new();
     let mut scenery_fades = Vec::new();
     for (index, part) in std::mem::take(&mut terrain.scenery).into_iter().enumerate() {
@@ -987,6 +993,7 @@ fn prepare_runtime_terrain(
         }
     }
     BuiltTerrain {
+        hatchery_swimmers,
         city_emitters,
         streamed_groves,
         scenery,
@@ -1008,6 +1015,7 @@ fn prepare_runtime_terrain(
 }
 
 struct BuiltTerrain {
+    hatchery_swimmers: Vec<(Mesh, hatchery_swimmers::Swim)>,
     city_emitters: Vec<city_lights::Emitter>,
     streamed_groves: Option<std::sync::Arc<mesh::StreamedGroves>>,
     scenery_fades: Vec<(
@@ -3168,6 +3176,17 @@ fn apply_built_terrain(
                 batch,
             ))
             .id();
+        commands.entity(root).add_child(child);
+    }
+    // Cheap transform-only entities for the eight verified tank specimens.
+    // Retained-terrain parenting handles scrolling/despawn with the room.
+    for (mesh, swim) in terrain.hatchery_swimmers {
+        let child = commands.spawn((
+            Mesh3d(meshes.add(mesh)), MeshMaterial3d(solid_material_handle.clone()),
+            swim.resting(), Visibility::Inherited, swim,
+            bevy::light::NotShadowCaster,
+            RenderLayers::layer(VOXEL_RENDER_LAYER),
+        )).id();
         commands.entity(root).add_child(child);
     }
     let mut scenery_materials = HashMap::new();
@@ -5449,6 +5468,7 @@ mod renderer_tests {
             let mut grass_mesh = actor_quad_mesh();
             grass_mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, vec![[84000.0, 0.5]; 4]);
             let terrain = BuiltTerrain {
+                hatchery_swimmers: Vec::new(),
                 city_emitters: Vec::new(),
                 streamed_groves: None,
                 scenery: Vec::new(),
@@ -5782,6 +5802,7 @@ mod renderer_tests {
             let water = water_surface::PreparedImages::for_frame(&captured);
             let expected = water.mask.as_ref().unwrap().data.clone();
             let terrain = BuiltTerrain {
+                hatchery_swimmers: Vec::new(),
                 city_emitters: Vec::new(),
                 streamed_groves: None,
                 scenery: Vec::new(),
@@ -5889,6 +5910,7 @@ mod renderer_tests {
         let key = TerrainCacheKey::from_frame(&frame);
         let build_frame = frame.clone();
         let terrain = BuiltTerrain {
+            hatchery_swimmers: Vec::new(),
             city_emitters: Vec::new(),
             streamed_groves: None,
             scenery: Vec::new(),

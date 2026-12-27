@@ -570,6 +570,7 @@ pub struct TerrainMeshData {
     /// Painted roof and front ranges sharing the shell's doorway datum.
     pub(crate) rigid_paint: Vec<rigid_buildings::Building>,
     pub(crate) scenery: Vec<crate::scenery_surfaces::ScenerySurface>,
+    pub(crate) hatchery_swimmers: Vec<crate::hatchery_swimmers::Specimen>,
     pub(crate) background: Option<RepeatingBackground>,
     pub(crate) tree_instances: Vec<TreeMeshInstance>,
     tree_cache: Option<HashMap<TreeMeshKey, usize>>,
@@ -695,6 +696,9 @@ impl TerrainMeshData {
         }
         append(&mut self.textured, self.animated_textured);
         append(&mut self.solid, self.animated_solid);
+        for fish in self.hatchery_swimmers {
+            crate::hatchery_swimmers::append_resting(&mut self.solid, fish);
+        }
         (self.textured.into_mesh(), self.solid.into_mesh())
     }
 }

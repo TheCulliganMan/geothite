@@ -524,6 +524,48 @@ fn hatchery_equipment_is_complete_native_volume_and_leaves_every_path() {
         .map(|p| p.size[0] * p.size[1] * 4)
         .sum::<usize>();
     assert_eq!(claimed.iter().filter(|&&v| v).count(), count);
+    assert_eq!(m.hatchery_swimmers.len(), 8);
+    for fish in &m.hatchery_swimmers {
+        let s = fish.swim;
+        let [cx, cy, cz] = s.center;
+        let tank = EQUIPMENT
+            .iter()
+            .filter(|t| t.kind == 0)
+            .find(|tank| {
+                let (a, _, n, _) = g.bounds(tank.at[0] * 2, tank.at[1] * 2);
+                let (_, b, _, z) = g.bounds(
+                    (tank.at[0] + tank.size[0]) * 2 - 1,
+                    (tank.at[1] + tank.size[1]) * 2 - 1,
+                );
+                (a..b).contains(&cx) && (n..z).contains(&cz)
+            })
+            .expect("fish spawned only in an authenticated tank");
+        let (a, _, n, _) = g.bounds(tank.at[0] * 2, tank.at[1] * 2);
+        let (_, b, _, z) = g.bounds(
+            (tank.at[0] + tank.size[0]) * 2 - 1,
+            (tank.at[1] + tank.size[1]) * 2 - 1,
+        );
+        let radius = fish
+            .mesh
+            .positions
+            .iter()
+            .map(|p| p[0].hypot(p[2]))
+            .fold(0., f32::max);
+        let max_y = fish
+            .mesh
+            .positions
+            .iter()
+            .map(|p| p[1].abs())
+            .fold(0., f32::max);
+        assert!(cx - s.lane[0] - radius >= a + 1.2 && cx + s.lane[0] + radius <= b - 1.2);
+        assert!(cz - s.lane[1] - radius >= n + 1.2 && cz + s.lane[1] + radius <= z - 1.2);
+        let vertical = max_y + s.bob + 0.075 * radius;
+        assert!(cy - vertical > 5.1 && cy + vertical < 15.95);
+        assert_eq!(
+            crate::hatchery_swimmers::Swim::from_wire(s.wire()).unwrap(),
+            s
+        );
+    }
     assert_eq!(m.solid.cutaway_ranges.len(), EQUIPMENT.len());
     assert!(m.cutaway_links.is_empty());
     assert!(m.scenery.len() >= 11);
@@ -565,6 +607,7 @@ fn hatchery_equipment_is_complete_native_volume_and_leaves_every_path() {
     let mut claimed = vec![false; w * h];
     append(&mut m, &g, &incomplete, &mut claimed);
     assert_eq!(m.solid.cutaway_ranges.len(), EQUIPMENT.len() - 1);
+    assert_eq!(m.hatchery_swimmers.len(), 3);
     for z in 4..12 {
         for x in 4..16 {
             assert!(!claimed[z * w + x]);
