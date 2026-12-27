@@ -5,10 +5,10 @@ use std::collections::BTreeSet;
 
 #[path = "northstar_journal_cinematic.rs"]
 mod cinematic;
-#[path = "northstar_journal_world_quests_south.rs"]
-mod world_quests_south;
 #[path = "northstar_journal_world_quests_north.rs"]
 mod world_quests_north;
+#[path = "northstar_journal_world_quests_south.rs"]
+mod world_quests_south;
 
 use crystal_assets::northstar_friend::{
     BEACON, BEACON_V1, BEACON_V2, BEACON_V3, BEACON_V4, BEACON_V5, BEACON_V6, CURRENT,
@@ -342,8 +342,8 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             [
                 "THE DEPOT PILOT CAN FLY",
                 "YOU TO GRAND MARAIS.",
-                "ROUTE 12 TO CEDAR TACKLE",
-                "AT THE SURVEY SHELTER.",
+                "SEE GALE, THEN ROUTE 12",
+                "TO CEDAR TACKLE.",
             ],
         );
     }
