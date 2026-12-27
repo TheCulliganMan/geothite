@@ -4224,8 +4224,8 @@ fn polish_world_surfaces_from_sources(
             && cells[i].source.tileset_id.as_ref()=="mn_live_ice_hole"
         {
             let source=&cells[i].source;
-            ice_ground::append_lake_hole(&mut mesh.solid,positions,geometry,map_origin,
-                [source.subtile_column%2,source.subtile_row%2]);
+            ice_ground::append_lake_hole_on_shore(&mut mesh.solid,positions,geometry,map_origin,
+                [source.subtile_column%2,source.subtile_row%2],cells);
             continue;
         }
         if let Some(i) = sampled_cell(&uvs, geometry).filter(|&i| {
@@ -4646,7 +4646,7 @@ fn polish_world_surfaces_from_sources(
             }
             if material == GroundMaterial::Ice && crate::minnesota::outdoors(map) {
                 if sampled_cell(&uvs,geometry).is_some_and(|i| cells[i].source.tileset_id.as_ref()=="mn_live_ice") {
-                    ice_ground::append_lake(&mut mesh.solid, positions, geometry,map_origin);
+                    ice_ground::append_lake_shore(&mut mesh.solid, positions, geometry,map_origin,cells);
                 }else{ice_ground::append(&mut mesh.solid, positions, true, geometry, map_origin);}
                 continue;
             }
