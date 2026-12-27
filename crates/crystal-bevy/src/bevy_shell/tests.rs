@@ -486,6 +486,8 @@ mod interior_layouts;
 mod interior_life;
 #[path = "tests/northstar_fly_handoff.rs"]
 mod northstar_fly_handoff;
+#[path = "tests/first_hour.rs"]
+mod first_hour;
 
 /// Offscreen art only. No movement, conversations, save files or campaign input.
 #[test]

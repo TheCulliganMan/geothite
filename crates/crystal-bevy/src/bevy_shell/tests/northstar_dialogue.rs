@@ -41,6 +41,34 @@ pub(super) const RESCUE_RADIO_EXCHANGE: &[&str] = &[
 ];
 
 pub(super) fn canonical_pages(runtime: &CrystalRuntime, id: &str, label: &str) -> Vec<String> {
+    if runtime
+        .modpack()
+        .id()
+        .split('+')
+        .any(|part| part == "northstar-mille-lacs-basin-v1")
+    {
+        let reviewed: Value = serde_json::from_str(include_str!(
+            "../../../../../planning/minnesota/revisions/opening-quality/dialogue.json"
+        ))
+        .expect("reviewed first-hour pages");
+        if let Some(pages) = reviewed
+            .as_object()
+            .and_then(|rooms| rooms.values().find_map(|texts| texts.get(label)))
+            .and_then(Value::as_array)
+        {
+            return pages
+                .iter()
+                .map(|page| {
+                    page.as_array()
+                        .expect("reviewed lines")
+                        .iter()
+                        .map(|line| line.as_str().expect("reviewed text"))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                })
+                .collect();
+        }
+    }
     if label == "MnWHomeIntroText"
         && runtime
             .data()

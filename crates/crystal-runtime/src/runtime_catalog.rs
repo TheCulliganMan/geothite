@@ -232,6 +232,7 @@ impl CrystalRuntime {
             data.materialize_quality_optional_towns()?;
             data.materialize_quality_creature_progression()?;
             data.materialize_character_continuity()?;
+            data.materialize_northstar_opening_quality()?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
