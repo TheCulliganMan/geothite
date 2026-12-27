@@ -19,7 +19,22 @@ fn authored_plow(m: &mut Model, name: &str) {
     }
 }
 
+fn authored_sludgeski(m: &mut Model) {
+    super::super::starter_sculpts::append(m, "sludgeski");
+    visor(m, 63, 39, 12);
+    for (s, arm, _, _, _) in SIDES {
+        let lamp = if s < 0 { CREST } else { RIGHT_CREST };
+        m.hinge(lamp, [s * 18, 64, 11]);
+        m.hinge(arm, [s * 23, 59, 1]);
+        m.brow([s * 12, 70, 40], WHITE, [12, 3, 5], s * 12);
+    }
+}
+
 pub(super) fn plow(m: &mut Model, name: &str) {
+    if name == "sludgeski" {
+        authored_sludgeski(m);
+        return;
+    }
     if matches!(name, "scraplow" | "plowzer") {
         authored_plow(m, name);
         return;
