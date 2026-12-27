@@ -124,7 +124,7 @@ mod northstar_3d_actor_parity;
 mod indoor_camera;
 #[path = "tests/northstar_dispatch_course.rs"]
 mod northstar_dispatch_course;
-#[cfg(all(feature = "fullscreen-scaling", not(feature = "voxel-view")))]
+#[cfg(feature = "fullscreen-scaling")]
 #[path = "tests/overworld_explorer.rs"]
 mod overworld_explorer;
 #[path = "tests/exploration_quality.rs"]

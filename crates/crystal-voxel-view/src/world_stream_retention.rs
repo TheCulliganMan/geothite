@@ -145,7 +145,7 @@ mod tests {
         let mut key = TerrainCacheKey::from_frame(&frame);
         key.profiles_revision = profiles.revision;
         let mut retained = RetainedWindows::default();
-        retained.windows.push_back(Window {
+        retained.windows.push_back(super::Window {
             cache: TerrainRevisionCache {
                 key: Some(key),
                 built_frame: Some(frame.clone()),
