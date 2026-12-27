@@ -618,6 +618,20 @@ export function storyRoute(world, spatial, practice) {
       'N2_FALLS_WELCOME',[],optional);
     stage(8,'falls-weather-register','Opt into the actual Voyageurs circuit at the weather station','MnInternationalFallsWeatherStation',
       'MnInternationalFallsWeatherStationTalk0','BORDER_REPORT',[badgeFlags[6]],{...optional,via:['MnN2OptionalWeatherAccept']});
+    scene(8,'manor-arrival','The Aldercrest caretaker explains the haunting','MnDuluthManorHall','MnManorArrival',
+      'DULUTH_NELL_INTRO',[],optional);
+    stage(8,'manor-organ','Inspect the pipe organ for Iona’s mitten','MnDuluthManorHall','MnManorOrgan',
+      'DULUTH_NELL_MITTEN',[],optional);
+    scene(8,'manor-gallery','Maren’s apparition draws you to the steamer','MnDuluthManorGallery','MnManorGalleryArrival',
+      'DULUTH_NELL_GALLERY',[],optional);
+    stage(8,'manor-model','Examine the model steamer for the brass key','MnDuluthManorGallery','MnManorModel',
+      'DULUTH_NELL_KEY',[],optional);
+    scene(8,'manor-attic','Meet both spirits beside the toy steamer','MnDuluthManorAttic','MnManorAtticArrival',
+      'DULUTH_NELL_ATTIC',[],optional);
+    stage(8,'manor-reunion','Open the hidden will and resolve both spirits’ story','MnDuluthManorAttic','MnManorToy',
+      'DULUTH_NELL_REUNITED',['DULUTH_NELL_MITTEN','DULUTH_NELL_KEY'],optional);
+    stage(8,'manor-prize','Claim the Spell Tag with room in the Pack','MnDuluthManorAttic','MnManorClaim',
+      'DULUTH_NELL_TAG',['DULUTH_NELL_REUNITED'],{...optional,via:['MnManorToy']});
     scene(10,'stillroot-welcome','Enter the post-League frost grove','MnStillrootGrove','MnN2OptionalStillEntry',
       'N2_STILLROOT_WELCOME',['LEAGUE_CHAMPION'],{category:'postgame'});
     for(const [i,flag,title] of [[0,'TIMBER','Read the fallen log'],[1,'FOOTPRINT','Inspect the tracks'],[2,'MOSS','Inspect the glowing moss']])
