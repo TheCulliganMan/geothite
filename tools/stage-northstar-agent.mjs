@@ -157,7 +157,7 @@ export function buildAgentGuide(manifest,world,trainers,native) {
       // full stage pages with the same IDs and evidence links.
       const detailed=stages.map((s,ordinal)=>({...s,ordinal})).sort((a,b)=>order(a.id,b.id));
       const stagePages=pages('stages','story',detailed,'id');
-      const index=stages.map(({id,chapter,category,title,view,map,requires,grants})=>({id,chapter,category,title,view,map,requires,grants,
+      const index=stages.map(({id,chapter,category,title,view,map})=>({id,chapter,category,title,view,map,
         details:stagePages.find(page=>page.first<=id&&id<=page.last).url}));
       storyUrl=put(base+'progression.json',{...story,stages:index,stagePages,evidencePages,witness:witnessUrl});
     } else storyUrl=put(base+'progression.json',{...story,stages,evidencePages,witness:witnessUrl});

@@ -25,14 +25,14 @@ const notes = {
 };
 
 const cinematicNotes = {
-  1:'Meet Josie and visit Nelson. After Ivy receives the parcel in Rochester, return to Tamarack in Winona before Varel’s challenge.',
+  1:'Meet Josie and visit Nelson. After Ivy receives the parcel in Rochester, return to Tamarack in Winona before Varelâ€™s challenge.',
   2:'A worker warns about stolen pumps. Torven at Mankato Gym explains the convoy blocking the north road.',
   3:'Win the Mankato badge, watch ICE leave, challenge the trailing grunt and meet Jo on arrival in Minneapolis.',
-  4:'After rescuing Ellis and reuniting him with Jo, challenge Avrin and follow Mina’s lead to Union Depot.',
+  4:'After rescuing Ellis and reuniting him with Jo, challenge Avrin and follow Minaâ€™s lead to Union Depot.',
   9:'A railway keeper warns you about the drill. See Nell in the survey cave, rescue Finn, then return the meter to Grand Rapids.',
   10:'The depot reads the meter; the east road opens. Board the North Bell cargo ship, defeat the guard and deliver the manifest to the harbor workshop.',
-  11:'After Pine and the Duluth signal, hear Gale’s fake-warning report. Return to St. Paul, stop the broadcast, then come back to Grand Marais.',
-  12:'Follow Gale to Cedar Tackle. Confront Hale; the assistant reveals the stairs and workers explain each floor’s controls.',
+  11:'After Pine and the Duluth signal, hear Galeâ€™s fake-warning report. Return to St. Paul, stop the broadcast, then come back to Grand Marais.',
+  12:'Follow Gale to Cedar Tackle. Confront Hale; the assistant reveals the stairs and workers explain each floorâ€™s controls.',
   14:'Mina sends you to the keeper at Lake Itasca. Hear the actual eyewitness statement and return for her signature before Orlis.',
 };
 function routeOrder(number, view) {
@@ -170,7 +170,7 @@ export function storyRoute(world, spatial, practice) {
     let entry;
     if (cinematic && extra.automatic) {
       const roots = room.triggers.filter(t=>['scene','walk over','callback','interact'].includes(t.kind));
-      const pending=roots.map(t=>({trigger:t,path:[t.script]})), seen=new Set();
+      const pending=[...roots.map(t=>({trigger:t,path:[t.script]})), ...room.objects.filter(o=>o.script).map(o=>({actor:o.id,path:[o.script]}))], seen=new Set();
       while(pending.length) {
         const item=pending.shift(), last=item.path.at(-1);
         if(seen.has(last)) continue;
@@ -212,9 +212,8 @@ export function storyRoute(world, spatial, practice) {
     const prefix = 'MnRescue' + n, ready = prefix + 'Ready';
     const via = n === 4 ? ['MnCapitolWon'] : [];
     let legacy, current = [];
-    const oldLeader=cinematic && n===7 ? N(map,'Old'+script) : null;
-    const leader=oldLeader ? scripts[oldLeader] : scripts[script];
-    if (oldLeader) via.push(oldLeader);
+    const leader=scripts[script];
+    if (cinematic && n===7) via.push(N(map,'LeaderProof'));
     if (cinematic && n===1) via.push('MnN2SouthVarelCheck');
     if (leader.some(s => s.branch === 'call' && s.target === ready)) {
       via.push(ready, prefix + 'Court');
@@ -286,7 +285,7 @@ export function storyRoute(world, spatial, practice) {
       'N2_CONVOY_TAIL_DEFEATED',['N2_CONVOY_LEFT'],{via:['MnN2SouthTailFight','MnN2SouthTailEntry'],choices:['MnN2SouthTailGrunt']});
     scene(3,'jo-meet','Meet Jo on arrival in Minneapolis','MnMinneapolis','MnN2SouthMetroEntry','N2_JO_MET',
       ['N2_CONVOY_LEFT'],{via:['MnN2SouthJoWords'],choices:['MnN2SouthJoStreet']});
-    scene(3,'jo-search','Go to Jo’s house and learn where Ellis disappeared','MnMinneapolisDispatcherHouse','MnN2SouthJoHouseEntry',
+    scene(3,'jo-search','Go to Joâ€™s house and learn where Ellis disappeared','MnMinneapolisDispatcherHouse','MnN2SouthJoHouseEntry',
       'N2_JO_SEARCH_STARTED',['N2_JO_MET'],{via:['MnN2SouthJoPromise'],choices:['MN_MP_DISPATCHER_PARTNER']});
   }
 
@@ -372,7 +371,7 @@ export function storyRoute(world, spatial, practice) {
   stage(7, 'ranger', 'Ask the Brainerd ranger for the lake date', 'MnBrainerd', 'MN_BRAINERD_RANGER',
     'BRAINERD_REPORT', [badgeFlags[5]], {category:'optional'});
   if(cinematic) {
-    north(7,'itasca','Hear the headwaters keeper’s eyewitness statement','MnLakeItasca','Arrival',
+    north(7,'itasca','Hear the headwaters keeperâ€™s eyewitness statement','MnLakeItasca','Arrival',
       ['HEADWATERS_READING','N2_ITASCA_WITNESSED'],['N2_ITASCA_REQUEST'],{choices:['MN_ITASCA_OBSERVER']});
     stage(7,'itasca-gauge','Inspect the old gauge as optional corroboration','MnLakeItasca','MN_ITASCA_MARKER',
       'HEADWATERS_READING',[],{category:'optional',via:['MnFlowItascaCopy']});
@@ -426,19 +425,19 @@ export function storyRoute(world, spatial, practice) {
   if(cinematic) {
     north(8,'rapids-arrival','The Grand Rapids technician leads you to the survey depot','MnGrandRapids','Arrival',
       'N2_RAPIDS_ARRIVAL',['MINE_INSTRUMENT_RECOVERED']);
-    north(8,'depot','Read Finn’s meter and trace the shipment to North Bell','MnGrandRapidsSurveyDepot','Arrival',
+    north(8,'depot','Read Finnâ€™s meter and trace the shipment to North Bell','MnGrandRapidsSurveyDepot','Arrival',
       ['DEPOT_CLEARED','N2_DULUTH_WITNESS_CALL'],['DEPOT_FOREMAN_DEFEATED','MINE_INSTRUMENT_RECOVERED'],
       {choices:['MN_DEPOT_RECIPIENT']});
     late(8,'ship-brief','The harbor engineer points you to the North Bell','MnDuluth','DuluthCargo',
       'N2_NORTH_BELL_BRIEFED',['DEPOT_CLEARED']);
-    late(8,'ship-deck','Board the North Bell and hear the mate’s warning','MnDuluthOreDeck','NorthBellDeck',
+    late(8,'ship-deck','Board the North Bell and hear the mateâ€™s warning','MnDuluthOreDeck','NorthBellDeck',
       ['N2_NORTH_BELL_DECK_SEEN','N2_NORTH_BELL_BRIEFED'],['DEPOT_CLEARED']);
     scene(8,'ship-guard','Challenge the Team Ice freight guard in the cargo hold','MnDuluthOreHold',
       'MnN2LateFreightDispatch0','N2_NORTH_BELL_GUARD_WON',['DEPOT_CLEARED'],
       {via:['MnN2LateFreightBattle','MnN2LateFreightConfront']});
-    scene(8,'ship-manifest','Captain Eero reveals the pumps’ destination','MnDuluthOreHold','MnN2LateFreightCleared',
+    scene(8,'ship-manifest','Captain Eero reveals the pumpsâ€™ destination','MnDuluthOreHold','MnN2LateFreightCleared',
       ['N2_NORTH_BELL_CLEARED','N2_NORTH_BELL_BRIEFED'],['N2_NORTH_BELL_GUARD_WON'],{via:['MnN2LateFreightBattle']});
-    stage(8,'signal','Deliver North Bell’s evidence and send the lighthouse signal','MnDuluthHarborWorkshop','MN_HARBOR_RECEIVER',
+    stage(8,'signal','Deliver North Bellâ€™s evidence and send the lighthouse signal','MnDuluthHarborWorkshop','MN_HARBOR_RECEIVER',
       'LIGHTHOUSE_SIGNAL',['DEPOT_CLEARED','N2_NORTH_BELL_CLEARED'],
       {via:['MnN2LateReceiverAccept'],legacy:{anyOf:[flagId('SURVEY_RESTORED'),badgeFlags[7]],replaces:[flagId('N2_NORTH_BELL_CLEARED')]}});
   } else {
@@ -522,7 +521,7 @@ export function storyRoute(world, spatial, practice) {
     late(8,'gale-handoff','Gale redirects you to the real water emergency at Cedar Tackle',marais,'GaleHandoff',
       'N2_GALE_RESCUE_HANDOFF',['RADIO_ICE_CLEAR']);
     for(const [map,name] of [['MnMaraisCedarApproach','CedarApproach'],['MnBoundaryWaters','BoundaryApproach']])
-      late(8,'gale-'+name.toLowerCase(),'A ranger repeats Gale’s rescue handoff',map,name,'N2_GALE_RESCUE_HANDOFF',
+      late(8,'gale-'+name.toLowerCase(),'A ranger repeats Galeâ€™s rescue handoff',map,name,'N2_GALE_RESCUE_HANDOFF',
         ['RADIO_ICE_CLEAR'],{category:'alternate'});
   }
   const shelter = 'MnBoundaryWatersSurveyShelter';
@@ -652,15 +651,15 @@ export function storyRoute(world, spatial, practice) {
       'MnInternationalFallsWeatherStationTalk0','BORDER_REPORT',[badgeFlags[6]],{...optional,via:['MnN2OptionalWeatherAccept']});
     scene(8,'manor-arrival','The Aldercrest caretaker explains the haunting','MnDuluthManorHall','MnManorArrival',
       'DULUTH_NELL_INTRO',[],optional);
-    stage(8,'manor-organ','Inspect the pipe organ for Iona’s mitten','MnDuluthManorHall','MnManorOrgan',
+    stage(8,'manor-organ','Inspect the pipe organ for Ionaâ€™s mitten','MnDuluthManorHall','MnManorOrgan',
       'DULUTH_NELL_MITTEN',[],optional);
-    scene(8,'manor-gallery','Maren’s apparition draws you to the steamer','MnDuluthManorGallery','MnManorGalleryArrival',
+    scene(8,'manor-gallery','Marenâ€™s apparition draws you to the steamer','MnDuluthManorGallery','MnManorGalleryArrival',
       'DULUTH_NELL_GALLERY',[],optional);
     stage(8,'manor-model','Examine the model steamer for the brass key','MnDuluthManorGallery','MnManorModel',
       'DULUTH_NELL_KEY',[],optional);
     scene(8,'manor-attic','Meet both spirits beside the toy steamer','MnDuluthManorAttic','MnManorAtticArrival',
       'DULUTH_NELL_ATTIC',[],optional);
-    stage(8,'manor-reunion','Open the hidden will and resolve both spirits’ story','MnDuluthManorAttic','MnManorToy',
+    stage(8,'manor-reunion','Open the hidden will and resolve both spiritsâ€™ story','MnDuluthManorAttic','MnManorToy',
       'DULUTH_NELL_REUNITED',['DULUTH_NELL_MITTEN','DULUTH_NELL_KEY'],optional);
     stage(8,'manor-prize','Claim the Spell Tag with room in the Pack','MnDuluthManorAttic','MnManorClaim',
       'DULUTH_NELL_TAG',['DULUTH_NELL_REUNITED'],{...optional,via:['MnManorToy']});
@@ -678,7 +677,7 @@ export function storyRoute(world, spatial, practice) {
       {category:'postgame',via:['MnAncientCaptured']});
     scene(8,'kettle-welcome','A keeper shows where Kettlurk returned','MnDevilsKettle','MnN2OptionalKettleEntry',
       'N2_KETTLE_WELCOME',['SURVEY_RESTORED','KETTLURK_RELEASED'],{...optional,until:[flagId('DEVILS_KETTLE_CAUGHT')]});
-    scene(8,'kettle-wake','See Kettlurk’s wake at the pool','MnDevilsKettle','MnN2OptionalKettleWake',
+    scene(8,'kettle-wake','See Kettlurkâ€™s wake at the pool','MnDevilsKettle','MnN2OptionalKettleWake',
       'N2_KETTLE_WAKE',['SURVEY_RESTORED','KETTLURK_RELEASED'],{...optional,until:[flagId('DEVILS_KETTLE_CAUGHT')]});
     stage(8,'kettle-capture','Capture Kettlurk if desired; retreat leaves a later retry','MnDevilsKettle',
       'MN_DEVILS_KETTLURK','DEVILS_KETTLE_CAUGHT',['SURVEY_RESTORED','KETTLURK_RELEASED'],
