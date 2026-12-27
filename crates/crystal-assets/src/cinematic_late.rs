@@ -1416,6 +1416,69 @@ impl GameDataSet {
                 c("disappear", &["MN_N2_LATE_CEDARREVEAL"]),
                 c("jumptext", &["MnCedarOpenedText"]),
             ]);
+            // Give the rack reveal to the permanent shop assistant. The
+            // actor must stand on the floor immediately west of the rack
+            // when it changes. Retain the old scene for unusual radio entry
+            // positions or a future altered interior layout.
+            const ASSISTANT: &str = "MN_BOUNDARY_SURVEY_ASSISTANT";
+            let path = [(4,3),(5,3),(6,3),(7,3),(8,3),(9,3),(10,3),(11,3),
+                (11,4),(11,5),(11,6),(11,7),(11,8)];
+            if room.objects.iter().any(|o| {
+                o.object_identifier.as_deref() == Some(ASSISTANT)
+                    && (o.x,o.y) == (3,3)
+                    && o.move_range_x == 0 && o.move_range_y == 0
+            }) && path.into_iter().all(|(x,y)| floor(data,room,x,y)) {
+                for (label, steps) in [
+                    ("MnN2LateCedarAssistantRack", ["RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","DOWN","DOWN","DOWN","DOWN","DOWN"]),
+                    ("MnN2LateCedarAssistantDesk", ["UP","UP","UP","UP","UP","LEFT","LEFT","LEFT","LEFT","LEFT","LEFT","LEFT","LEFT"]),
+                ] {
+                    let mut moves = steps.into_iter().map(|dir| c("step", &[dir])).collect::<Vec<_>>();
+                    moves.push(c("step_end", &[]));
+                    put(room,label,moves);
+                }
+                // After the distress call and LATCH, choose the authored
+                // staging only from an actual front-door or Hale encounter
+                // square. Not from the assistant's own aisle.
+                let after_call = reveal.iter().position(|row| row == &c("scall", &[&pose]))
+                    .context("Cedar reveal staging")?;
+                let fallback = reveal.split_off(after_call);
+                put(room,"MnN2LateCedarRevealFallback",fallback);
+                reveal.push(c("readvar", &["VAR_XCOORD"]));
+                for (x, ys) in [(8, &[5,11][..]), (9,&[4,6,11][..]), (10,&[5][..]),(12,&[4][..])] {
+                    let label = format!("MnN2LateCedarRackX{x}");
+                    reveal.push(c("ifequal", &[&x.to_string(),&label]));
+                    let mut checks = vec![c("readvar", &["VAR_YCOORD"])];
+                    for y in ys {
+                        checks.push(c("ifequal", &[&y.to_string(),"MnN2LateCedarAssistantReveal"]));
+                    }
+                    checks.push(c("sjump", &["MnN2LateCedarRevealFallback"]));
+                    put(room,&label,checks);
+                }
+                reveal.push(c("sjump", &["MnN2LateCedarRevealFallback"]));
+                let mut acted = vec![
+                    c("appear", &[ASSISTANT]),
+                    c("applymovement", &[ASSISTANT,"MnN2LateCedarAssistantRack"]),
+                    c("faceobject", &[ASSISTANT,"PLAYER"]),
+                    c("setlasttalked", &[ASSISTANT]),
+                ];
+                acted.extend(say("MnN2LateCedarRevealText"));
+                acted.extend([
+                    c("turnobject", &[ASSISTANT,"RIGHT"]),
+                    c("showemote", &["EMOTE_SHOCK",ASSISTANT,"12"]),
+                    c("setevent", &[LINK]),
+                    c("changeblock", &["12","8","10"]),
+                    c("refreshmap", &[]),
+                    c("turnobject", &[ASSISTANT,"LEFT"]),
+                ]);
+                acted.extend(say("MnCedarOpenedText"));
+                acted.extend([
+                    c("setlasttalked", &["-1"]),
+                    c("applymovement", &[ASSISTANT,"MnN2LateCedarAssistantDesk"]),
+                    c("turnobject", &[ASSISTANT,"RIGHT"]),
+                    c("end", &[]),
+                ]);
+                put(room,"MnN2LateCedarAssistantReveal",acted);
+            }
             put(room, "MnShelterBoatOnAir", reveal);
             put(
                 room,
@@ -1547,7 +1610,7 @@ impl GameDataSet {
                 room,
                 "MnN2LateElyText",
                 &[
-                    "RANGER: The lakes are recovering because you helped! The LEAGUE entrance is straight north.",
+                    "RANGER: The lakes are recovering because you helped! The LEAGUE is in the town square.",
                     "Heal at the Pokemon Center and stock up at the Mart. Register in the north lobby when you have all eight badges.",
                 ],
             );
@@ -1559,10 +1622,65 @@ impl GameDataSet {
                 &[(RESTORED, true), ("EVENT_MN_GYM_8_DEFEATED", true)],
                 ELY,
                 &[
-                    "RANGER: The lakes are recovering because you helped! The LEAGUE entrance is straight north.",
+                    "RANGER: The lakes are recovering because you helped! The LEAGUE is in the town square.",
                     "Heal at the Pokemon Center and stock up at the Mart. Register in the north lobby when you have all eight badges.",
                 ],
             );
+            // North trail arrivals face south into town. The old "straight
+            // north" instruction sent them back out the very seam they used.
+            // Eino is already stationed by the trail; no new resident.
+            const EINO: &str = "MN_ELY_EINO";
+            if room.objects.iter().any(|o| {
+                o.object_identifier.as_deref() == Some(EINO)
+                    && (o.x, o.y) == (21, 5)
+                    && o.move_range_x == 0 && o.move_range_y == 0
+            }) && [(21,4),(22,4),(22,3),(22,2),(23,2)]
+                .into_iter().all(|(x,y)| floor(data, room, x,y))
+            {
+                for (label, steps) in [
+                    ("MnN2LateEinoApproach", ["UP","RIGHT","UP","UP","RIGHT"]),
+                    ("MnN2LateEinoReturn", ["LEFT","DOWN","DOWN","LEFT","DOWN"]),
+                ] {
+                    let mut moves = steps.into_iter().map(|dir| c("step", &[dir])).collect::<Vec<_>>();
+                    moves.push(c("step_end", &[]));
+                    put(room, label, moves);
+                }
+                text(room, "MnN2LateEinoArrivalText", &[
+                    "EINO: Welcome! The water has returned to our creeks. I heard what you did.",
+                    "Your eight badges are ready? Walk SOUTH into ELY. Follow the road round the trees to the town square.",
+                    "Heal west at the Pokemon Center. Buy supplies south at the Mart. The LEAGUE hall faces the square.",
+                    "Register there. Four members, then CASEY. Good luck!",
+                ]);
+                let mut approach = vec![
+                    c("appear", &[EINO]),
+                    c("applymovement", &[EINO,"MnN2LateEinoApproach"]),
+                    c("faceobject", &[EINO,"PLAYER"]),
+                    c("showemote", &["EMOTE_HAPPY",EINO,"15"]),
+                    c("setlasttalked", &[EINO]),
+                ];
+                approach.extend(say("MnN2LateEinoArrivalText"));
+                approach.extend([
+                    c("setlasttalked", &["-1"]),
+                    c("applymovement", &[EINO,"MnN2LateEinoReturn"]),
+                    c("turnobject", &[EINO,"UP"]),
+                    c("setevent", &[ELY]),
+                    c("end", &[]),
+                ]);
+                put(room, "MnN2LateEinoArrival", approach);
+                let fallback = room.scripts["MnN2LateElyArrivalScene"].clone();
+                room.scripts.insert("MnN2LateElyArrivalFallback".into(), fallback);
+                put(room, "MnN2LateElyArrivalScene", vec![
+                    c("readvar", &["VAR_XCOORD"]),
+                    c("ifequal", &["24","MnN2LateEinoNorth"]),
+                    c("ifequal", &["25","MnN2LateEinoNorth"]),
+                    c("sjump", &["MnN2LateElyArrivalFallback"]),
+                ]);
+                put(room, "MnN2LateEinoNorth", vec![
+                    c("readvar", &["VAR_YCOORD"]),
+                    c("ifequal", &["0","MnN2LateEinoArrival"]),
+                    c("sjump", &["MnN2LateElyArrivalFallback"]),
+                ]);
+            }
             Ok(())
         })?;
         edit(self, "MnDuluthGym", |_, room| {

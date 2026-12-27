@@ -102,9 +102,20 @@ fn cinematic_late_cedar_legacy_chief_auto_reveals_real_stairs() -> Result<()> {
     finish(&mut c);
     travel(&mut c, Up, "MnBoundaryWatersSurveyShelter", (8, 11));
     page(&mut c, "MnN2LateCedarRevealText");
+    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (11, 8))?;
+    let closed = c.shell.shell.session().overworld().map.metatile_at(6, 4);
+    assert_ne!(closed, Some(10));
     assert!(!event(&c, "EVENT_MN_ARC_LINK_SENT"));
     c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-reveals-rack")?;
+    page(&mut c, "MnCedarOpenedText");
+    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (11, 8))?;
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(6, 4), Some(10));
+    c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "n2-cedar-assistant-open-rack")?;
     finish(&mut c);
+    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (3, 3))?;
+    c = super::winona::continued(c, &root, &r, "cedar-assistant-rack-return");
+    assert_witness(&c, "MN_BOUNDARY_SURVEY_ASSISTANT", (3, 3))?;
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(6, 4), Some(10));
     assert!(event(&c, "EVENT_MN_BASIN_LATCH"));
     assert!(event(&c, "EVENT_MN_ARC_LINK_SENT"));
     assert!(!event(&c, "EVENT_MN_SURVEY_RESTORED"));
@@ -259,5 +270,39 @@ fn cinematic_late_retired_depot_does_not_replay_or_move_passenger() -> Result<()
     assert_witness(&c, "MN_ST_PAUL_DEPOT_WAITING_PASSENGER", (12, 20))?;
     assert!(event(&c, "EVENT_MN_INTAKE_FIRST_SEEN"));
     assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));
+    Ok(())
+}
+
+/// Native Route 13 seam, not a teleport into a cinematic. Eino steps into
+/// sight, indicates the town to the south, and returns to his trail post.
+#[test]
+#[ignore = "requires external native Minnesota pack"]
+fn cinematic_late_ely_north_arrival_eino_points_south() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    let receipt = "EVENT_MN_N2_ELY_ARRIVAL_SEEN";
+    let mut c = interior_life::fixture(&root, &r, "MnR13C00R02", (34, 127));
+    for i in 0..8 {
+        c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
+    }
+    let state = c.shell.shell.session_mut().state_mut();
+    for e in ["EVENT_MN_SURVEY_RESTORED", "EVENT_MN_GYM_8_DEFEATED"] {
+        state.flags.set_event_flag(e, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    travel(&mut c, Down, "MnEly", (24, 0));
+    page(&mut c, "MnN2LateEinoArrivalText");
+    assert_witness(&c, "MN_ELY_EINO", (23, 2))?;
+    assert!(!event(&c, receipt));
+    c = minneapolis::capture(c, "CRYSTAL_RADIO_ART", "ely-north-eino")?;
+    super::winona::cinematic_read(&mut c, "MnN2LateEinoArrivalText", &["SOUTH", "town square", "LEAGUE", "CASEY"]);
+    assert!(event(&c, receipt));
+    assert_witness(&c, "MN_ELY_EINO", (21, 5))?;
+    let mut c = super::winona::continued(c, &root, &r, "ely-eino-north-return");
+    assert!(event(&c, receipt));
+    assert_witness(&c, "MN_ELY_EINO", (21, 5))?;
+    travel(&mut c, Down, "MnEly", (24, 1));
+    walk(&mut c, &r, (25, 14));
+    travel(&mut c, Up, "MnLeagueLobby", (11, 17));
+    assert!(!event(&c, "EVENT_MN_LEAGUE_RUN_ACTIVE"));
     Ok(())
 }
