@@ -408,7 +408,7 @@ fn grand_rapids_controller_decline_continue_retry_acknowledgment_and_repeat() {
         let before = c.snapshot().expect("pre-custody party");
         let state = c.shell.shell.session().state();
         let resources = (state.money, state.bag.clone(), state.badges.clone());
-        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 17));
+        enter(&mut c, &runtime, frontage(&runtime, DEPOT), DEPOT, (12, 19));
         super::northstar_ice_lair::page(&mut c, "MnN2NorthMnGrandRapidsSurveyDepotArrivalText");
         assert!(!event(&c, CLEARED));
         let at = position(&mut c);
