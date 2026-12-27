@@ -583,173 +583,24 @@ fn rhythm(m: &mut Model, name: &str) {
         _ => 3,
     };
     let y = if n == 1 { 52 } else { 69 };
-    stance(m, 13 + n * 4);
-    m.ball(BODY, DARK, [0, 35, 0], [20, 27, 16]);
-    let white = m.pigment(WHITE);
-    let gold = m.pigment(LIGHT);
-    let blue = m.pigment(DARK);
-    // The alternating pulse stripe travels from breast to nape.
-    m.surface(BODY, "pulse", [48, 24], |row, a| {
-        let t = row as f32 / 24.;
-        let (f, x) = a.sin_cos();
-        let span = (PI * t).sin().max(0.).sqrt();
-        let point = Vec3::new(22. * span * x, 12. + 46. * t, 3. + 19. * span * f);
-        let line = (t - 0.55 - 0.13 * (6. * a).sin()).abs();
-        let color = if line < 0.09 {
-            gold
-        } else if f > 0.2 {
-            white
-        } else {
-            blue
-        };
-        (point, color)
-    });
-    m.surface(HEAD, "cowl", [48, 26], |row, a| {
-        let t = row as f32 / 26.;
-        let (f, x) = a.sin_cos();
-        let span = (PI * t).sin().max(0.).sqrt();
-        let point = Vec3::new(
-            22. * span * x,
-            y as f32 - 21. + 42. * t,
-            5. + span * 21. * f - 8. * t.powi(3),
-        );
-        let chevron = (1. - 14. * (t - 0.28 - 0.43 * x.abs()).abs()).max(0.);
-        (point, blue.lerp(gold, 0.86 * chevron * (-f).max(0.)))
-    });
-    m.tilt(HEAD, WHITE, [0, y - 2, 19], [20, 15, 9], [0, 0, 0]);
+    // The exact source evolution owns one/two beat paddles, two/four
+    // arms and a living paired-lobe body. All mesh parts remain bound
+    // to the same native pulse gesture, gaze and moving hand joints.
+    for (s, arm, tip, _) in SIDES {
+        m.hinge(arm, [s * 15, 44, 0]);
+        m.hinge(tip, [s * 34, 35, 9]);
+    }
+    m.hinge(CREST, [4, y + 12, 3]);
+    super::starter_sculpts::append(m, name);
+    let (lid, _) = m.eye_joints(HEAD, y, 6);
+    m.pair(lid, WHITE, [12, y, 20], [7, 8, 5]);
     m.eyes(HEAD, [0, y, 26], 12, 6);
     let jaw = m.jaw([0, y - 6, 23]);
     m.taper(jaw, DARK, [0, y - 6, 24], [0, y - 9, 30], 4, 2);
-    m.hinge(CREST, [4, y + 12, 3]);
     if n > 1 {
         for side in [-1, 1] {
             m.brow([side * 12, y + 7, 23], LIGHT, [8, 2, 4], side * 18);
         }
-    }
-    m.surface(CREST, "sweep", [32, 28], |row, a| {
-        let t = row as f32 / 28.;
-        let (f, x) = a.sin_cos();
-        let span = (PI * t).sin().max(0.).powf(0.68);
-        let point = Vec3::new(
-            1. + t * (19. + 10. * n as f32),
-            y as f32 + 8. + 23. * t + span * (21. - 11. * x) - (n - 1) as f32 * t.powi(3) * 6.,
-            5. - 25. * t + 11. * span * f,
-        );
-        (
-            point,
-            if f < -0.2 {
-                blue
-            } else {
-                gold.lerp(white, 0.95 * (1. - x.abs()))
-            },
-        )
-    });
-    // The approved family sprite has a compact single-tailed Pipulse,
-    // two open hands on Cadenset, and exactly FOUR hands on Valorythm.
-    // Distinct upper/lower shoulder roots keep the four arms anatomical.
-    for (s, arm, tip, _) in SIDES {
-        m.hinge(arm, [s * 15, 44, 0]);
-        m.hinge(tip, [s * 34, 35, 9]);
-        let lanes: &[(i32, i32, i32)] = match n {
-            1 => &[(32, 24, 26)],
-            2 => &[(49, 36, 39)],
-            _ => &[(51, 65, 39), (35, 28, 42)],
-        };
-        for &(root, h, reach) in lanes {
-            m.surface(arm, "rhythm arm", [28, 20], |row, a| {
-                let t = row as f32 / 20.;
-                let (f, u) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).powf(0.45);
-                let p = Vec3::new(
-                    s as f32 * (12. + (reach - 12) as f32 * t),
-                    root as f32 + (h - root) as f32 * t - 6. * span * s as f32 * u - 5. * span,
-                    10. * t * t + 8. * span * f,
-                );
-                let band = (1. - 10. * (t - 0.28).abs())
-                    .max(0.)
-                    .max((1. - 12. * (t - 0.79).abs()).max(0.));
-                (p, blue.lerp(gold, band))
-            });
-            if n == 1 {
-                // The baby has rounded small paws, not conductor gloves.
-                m.tilt(tip, WHITE, [s * reach, h, 11], [9, 7, 10], [0, 0, s * 14]);
-                continue;
-            }
-            // Cuffed shoulder crescent with open inner surface, not a floating ring.
-            if root >= 49 {
-                m.surface(arm, "shoulder crescent", [18, 24], |row, a| {
-                    let t = row as f32 / 24.;
-                    let (f, u) = a.sin_cos();
-                    let angle = -0.35 + 3.8 * t;
-                    let span = (4. * (PI * t).sin()).clamp(0., 1.).sqrt();
-                    let r = 12. + 3.6 * u * span;
-                    let p = Vec3::new(
-                        s as f32 * (20. + r * angle.cos()),
-                        root as f32 + r * angle.sin(),
-                        2. + 5. * f * span,
-                    );
-                    (p, gold.lerp(blue, 0.20 * (-f).max(0.)))
-                });
-            }
-            // White open palm and four distinct digits (three pads and thumb).
-            // Keep all distal meshes on the same animated hand joint.
-            m.surface(tip, "electrode palm", [28, 18], |row, a| {
-                let t = row as f32 / 18.;
-                let (f, u) = a.sin_cos();
-                let r = (PI * t).sin().max(0.).powf(0.55);
-                let p = Vec3::new(
-                    s as f32 * reach as f32 + 9. * r * u,
-                    h as f32 + 16. * (t - 0.5),
-                    13. + 5. * f * r,
-                );
-                (p, white)
-            });
-            for i in -1i32..=1 {
-                let start = [s * reach + i * 5, h + 5, 13];
-                let end = [s * reach + i * 9, h + 15 - 2 * i.abs(), 14];
-                m.taper(tip, WHITE, start, end, 4, 3);
-                m.ball(tip, WHITE, end, [3, 4, 4]);
-            }
-            m.taper(
-                tip,
-                WHITE,
-                [s * (reach + 6), h - 2, 13],
-                [s * (reach + 13), h + 5, 15],
-                4,
-                3,
-            );
-            m.ball(tip, WHITE, [s * (reach + 13), h + 5, 15], [4, 4, 4]);
-            m.ball(tip, LIGHT, [s * reach, h, 18], [6, 6, 2]);
-        }
-    }
-    // Paired counterweights balance the mature conductor's crest. The
-    // original baby sprite has only one, with its own curved tail stalk.
-    let weights: &[(i32, i32, i32)] = if n == 1 {
-        &[(20, 42, -32)]
-    } else {
-        &[(29, 32, -41), (-19, 20, -40)]
-    };
-    for &(x, h, z) in weights {
-        m.taper(BODY, DARK, [0, 29, -11], [x / 2, h - 9, z + 9], 5, 4);
-        m.taper(BODY, DARK, [x / 2, h - 9, z + 9], [x, h, z], 4, 3);
-        m.surface(BODY, "beat counterweight", [28, 18], |row, a| {
-            let t = row as f32 / 18.;
-            let (f, u) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.63);
-            let p = Vec3::new(
-                x as f32 + 10. * span * u,
-                h as f32 + 25. * (t - 0.5),
-                z as f32 + 7. * span * f,
-            );
-            (
-                p,
-                if t > 0.34 && u * x.signum() as f32 > -0.15 {
-                    gold
-                } else {
-                    blue
-                },
-            )
-        });
     }
 }
 
