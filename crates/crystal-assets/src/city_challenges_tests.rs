@@ -220,6 +220,18 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                         let lead = data.create_pokemon("BIRCHIT", 12, Dv::default())?;
                         assert!(accepted.storage.party.add_pokemon(lead));
                         accepted.sync_party_from_storage();
+                        // Town consent must lead to the exact same native
+                        // battle as the original trainer-table request. The
+                        // effective lineup may be revised by authored battle
+                        // quality/local ecology, without mutating its stored
+                        // trainer record.
+                        let stored = data.trainers.get(id).context("street team")?.clone();
+                        let direct = data.trainer_battle_start(
+                            &accepted, data.scripted_trainer_battle_request(map, id, 0)?,
+                        )?;
+                        let TrainerBattleStartStatus::Started(expected) = direct else {
+                            anyhow::bail!("native original trainer request failed for {id}");
+                        };
                         let result = data.resolve_map_trainer_interaction(
                             &mut accepted, map, map, target, 0, false,
                         )?;
@@ -230,12 +242,15 @@ fn city_consent_and_fair_lanes() -> Result<()> {
                         };
                         assert_eq!(battle.trainer_id, *id);
                         assert_eq!(battle.event_flag, request.event_flag);
-                        let team = &data.trainers.get(id).context("street team")?.party;
-                        assert!(battle
-                            .enemy_party
-                            .iter()
-                            .map(|p| (&p.species.id, p.level))
-                            .eq(team.iter().map(|p| (&p.species, p.level))));
+                        // Exact full battle equality: all party slots,
+                        // species/levels/moves/stats, AI, reward and callback,
+                        // not merely the same trainer ID.
+                        assert_eq!(battle, expected, "{map}/{id}: consent changed native battle");
+                        assert_eq!(data.trainers.get(id), Some(&stored), "{id}: stored trainer changed");
+                        data.validate_saved_trainer_enemy_party_for_player(
+                            &stored, &battle.enemy_party, &battle.enemy_pokemon, target,
+                            &accepted.storage.party,
+                        ).with_context(|| format!("validate complete native town team {map}/{id}"))?;
                     }
                 } else {
                     let ScriptControlAction::Jump { target_script, .. } = action else {
