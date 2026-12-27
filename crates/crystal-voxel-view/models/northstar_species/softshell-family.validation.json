@@ -1,0 +1,83 @@
+{
+  "status": "PASS",
+  "mesh_sha256": "9e270ed6394170b6d36b994799f295a7e189743344bb87b1a3cae52c50b6d7aa",
+  "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
+  "species": {
+    "hissip": {
+      "components": 13,
+      "vertices": 9378,
+      "triangles": 18704,
+      "bounds_native": [
+        [
+          -45.60634,
+          0.0,
+          -48.9
+        ],
+        [
+          45.60634,
+          82.0,
+          58.0
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    "crosspout": {
+      "components": 18,
+      "vertices": 11926,
+      "triangles": 23780,
+      "bounds_native": [
+        [
+          -49.93404,
+          0.0,
+          -58.6
+        ],
+        [
+          49.93404,
+          101.55988,
+          76.02767
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    "contrakett": {
+      "components": 30,
+      "vertices": 14566,
+      "triangles": 29012,
+      "bounds_native": [
+        [
+          -61.95114,
+          2.57393,
+          -81.0
+        ],
+        [
+          62.06922,
+          63.46899,
+          116.97119
+        ]
+      ],
+      "joint_owners": [
+        "body",
+        "brush",
+        "foot_left",
+        "foot_right",
+        "head",
+        "hind_left",
+        "hind_right"
+      ]
+    }
+  }
+}

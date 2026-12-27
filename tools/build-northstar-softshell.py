@@ -38,6 +38,13 @@ mats={s:materials(s) for s in specs}
 colls={s:bpy.data.collections.new(s+' | original softshell family') for s in specs}
 for c in colls.values():scene.collection.children.link(c)
 def part(species,name,joint,rows,sides,sampler,level=0,export=True):
+ # Native 20k total rig ceiling: adult-only adaptive sampling. Leave
+ # Hissip and Crosspout exactly unchanged. Maintain the shape sampling
+ # functions, socket/vent profiles, all pigment weights and joint owners.
+ if export and species=='contrakett':
+  count=(rows-1)*sides+2
+  scale=.83 if count>1000 else .88 if count>500 else .92 if count>300 else 1.
+  rows=max(12,round(rows*scale));sides=max(12,round(sides*scale))
  verts=[];colors=[];faces=[]
  for j in range(rows+1):
   for i in range(1 if j in (0,rows) else sides):
@@ -212,7 +219,7 @@ preview_eye(s,43,82,15,7,True)
 tube(s,'preview native jaw','head',[(-15,30,86),(0,28,91),(15,30,86)],[2,2,2],lambda t,a:pigment(0,.12,.82),rows=18,export=False)
 (out/'softshell-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'softshell-family.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=80;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8
 scene.view_settings.view_transform='AgX';scene.view_settings.look='AgX - Medium High Contrast'
@@ -220,7 +227,7 @@ def aim(ob,at):ob.rotation_euler=(Vector(at)-ob.location).to_track_quat('-Z','Y'
 for name,pos,power,size in [('key',(2,-3,4),350,4),('fill',(-3,-1,2),190,3),('rim',(1,3,3),410,2)]:
  data=bpy.data.lights.new(name,'AREA');data.energy=power;data.shape='DISK';data.size=size;ob=bpy.data.objects.new(name,data);scene.collection.objects.link(ob);ob.location=pos;aim(ob,(0,0,.45))
 camd=bpy.data.cameras.new('Studio inspection');cam=bpy.data.objects.new('Studio inspection',camd);scene.collection.objects.link(cam);scene.camera=cam;camd.type='ORTHO'
-for species in specs:
+for species in ('contrakett',):
  for ss,c in colls.items():c.hide_render=ss!=species
  cap=species=='contrakett';camd.ortho_scale=2.18 if cap else 1.48
  for view,pos in [('front',(2.35,-4.3,2.15)),('back',(-2.35,4.3,2.15))]:

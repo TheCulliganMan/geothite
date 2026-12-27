@@ -30,6 +30,7 @@ for s in ('hissip','crosspout','contrakett'):
  assert -1<=bounds[0][1]<=3 and 55<=bounds[1][1]<=105
  assert abs(bounds[1][2]-{'hissip':58,'crosspout':76,'contrakett':117}[s])<3
  assert bounds[1][0]<=64
+ assert total_v<=15500
  stats[s]={'components':len(pieces),'vertices':total_v,'triangles':total_t,'bounds_native':bounds,'joint_owners':sorted({x['joint']for x in pieces})}
 assert set(x['species']for x in a['parts'])==set(stats)
 print(json.dumps({'status':'PASS','mesh_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'topology':'every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage','species':stats},indent=2))
