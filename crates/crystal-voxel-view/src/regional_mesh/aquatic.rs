@@ -14,6 +14,7 @@ mod pike_authored;
 mod invertebrates;
 mod serpents;
 mod wetlands;
+mod trout_authored;
 
 const SIDES: [(i32, usize, usize, usize); 2] = [
     (-1, LEFT, LEFT_FOOT, LEFT_HIND),

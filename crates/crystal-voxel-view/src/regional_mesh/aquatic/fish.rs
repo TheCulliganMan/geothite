@@ -530,120 +530,16 @@ fn paddlefish(m: &mut Model, adult: bool) {
 }
 
 fn trout(m: &mut Model, adult: bool) {
-    let width = if adult { 34 } else { 27 };
-    let [back, flank, belly] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 50, 0], [width, 26, 40], |p| {
-        let wave = p.y + 0.19 * (p.z * TAU).sin();
-        let speckle = ((p.z * 15.).cos() * (p.y * 14.).sin() - 0.6).max(0.);
-        let bar = ((0.18 - (wave - 0.25).abs()) * 7.).clamp(0., 1.);
-        back.lerp(flank, bar).lerp(belly, speckle)
-    });
-    m.ball(BODY, LIGHT, [0, 41, 5], [width - 2, 20, 38]);
-    m.ball(HEAD, LIGHT, [0, 46, 33], [width, 27, 30]);
-    mantle(m, HEAD, [0, 56, 32], [width, 20, 27], |p| {
-        let eyebrow = (p.y - 0.19 + 0.55 * p.z).abs();
-        let cheek = (p.x.abs() - 0.55 + 0.38 * p.z).abs();
-        back.lerp(flank, ((0.16 - eyebrow.min(cheek)) * 7.).clamp(0., 1.))
-    });
+    super::trout_authored::append(m, if adult { "torrout" } else { "rillbow" });
+    // The original short, expressive trout jaw and dynamic eyes remain native;
+    // the narrow authored opercula and true fin membranes carry the same joints.
     eyes(m, [50, 54], 19, 10);
-    mouth(
-        m,
-        LIGHT,
-        [35, 66],
-        width - 8,
-        21,
-        if adult { -4 } else { 4 },
-    );
-    gills(m, [DARK, LIGHT], [width, 47, 21], 18);
+    mouth(m, LIGHT, [35, 66], if adult { 20 } else { 16 }, 21, if adult { -4 } else { 4 });
     m.pair(HEAD, DARK, [8, 44, 61], [2, 2, 3]);
-    for (s, joint) in FINS {
-        fin(
-            m,
-            joint,
-            [DARK, WHITE],
-            [s * 11, 43, 20],
-            [s * 50, 25, -9],
-            13,
-        );
-        m.tilt(
-            BODY,
-            LIGHT,
-            [s * (width - 2), 57, 0],
-            [5, 10, 5],
-            [25, 0, 0],
-        );
-        m.ball(BODY, LIGHT, [s * (width - 5), 54, -16], [5, 6, 5]);
-        if adult {
-            m.tilt(HEAD, DARK, [s * 24, 43, 21], [12, 24, 11], [30, 0, 0]);
-        }
+    for (side, joint) in FINS {
+        m.hinge(joint, [side * 20, 39, 13]);
     }
     m.tail_pivots([13, 52, -20], [49, 75, -52]);
-    sweep(
-        m,
-        RIGHT,
-        Vec3::Y,
-        48,
-        |t| Vec3::new(11. + 38. * t, 49. + 26. * t * t, -19. - 33. * t),
-        |t, z| {
-            let stripe = (z - 0.32 + 0.21 * (t * TAU).sin()).abs();
-            let spot = ((t * 22.).cos() * (z * 14.).sin() - 0.42).max(0.);
-            (
-                20. - 7. * t,
-                back.lerp(flank, ((0.27 - stripe) * 5.).clamp(0., 1.))
-                    .lerp(belly, spot),
-            )
-        },
-    );
-    fin(
-        m,
-        RIGHT_TIP,
-        [DARK, LIGHT],
-        [43, 61, -46],
-        [63, 104, -61],
-        16,
-    );
-    fin(
-        m,
-        RIGHT_TIP,
-        [DARK, WHITE],
-        [43, 66, -46],
-        [75, 77, -74],
-        11,
-    );
-    sail(
-        m,
-        BODY,
-        [DARK, LIGHT],
-        [0, 67, 15],
-        [22, 63, -38],
-        if adult { 39 } else { 31 },
-        5,
-    );
-    curve(
-        m,
-        BODY,
-        LIGHT,
-        4,
-        &[[0, 65, 10], [2, 78, 3], [9, 86, -14], [17, 85, -28]],
-    );
-    // A continuous pale keel curls up into the tail. The adult carries
-    // its much deeper belly below the waterline of the flank.
-    let drop = if adult { 23. } else { 14. };
-    sweep(
-        m,
-        BODY,
-        Vec3::X,
-        48,
-        |t| {
-            let (y, z) = (t * PI).sin_cos();
-            Vec3::new(3. + 32. * t, 33. + 19. * t * t - drop * y, 41. * z)
-        },
-        |t, z| {
-            let band = (0.72 - z.abs()) * 2.;
-            let radius = 11. + 6. * (t * PI).sin();
-            (radius, flank.lerp(belly, band.clamp(0., 1.)))
-        },
-    );
 }
 
 fn burbot(m: &mut Model, adult: bool) {
