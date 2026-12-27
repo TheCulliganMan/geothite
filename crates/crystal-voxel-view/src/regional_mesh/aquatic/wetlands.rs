@@ -21,101 +21,22 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
 }
 
 fn chorus(m: &mut Model, adult: bool) {
-    let [dark, light, white] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 39, -5], [37, 30, 35], |p| {
-        let spots = (p.x * 9.).cos() * (p.y * 10. - p.z * 3.).sin();
-        let stripes = (0.3 + p.y * 0.23 - p.x.abs()).abs();
-        dark.lerp(
-            light,
-            ((spots - 0.56) * 3.)
-                .clamp(0., 1.)
-                .max((1. - 9. * stripes).max(0.)),
-        )
-    });
-    mantle(m, HEAD, [0, 57, 12], [37, 21, 27], |p| {
-        let lip = ((-p.y - 0.16 + 0.45 * p.x.abs()) * 6.).clamp(0., 1.);
-        dark.lerp(light, lip)
-    });
-    m.pair(HEAD, DARK, [21, 74, 20], [15, 16, 15]);
+    // Closed authored skin retains the raised orbital crests, large
+    // resonator(s), folded haunches, webbed limbs and existing native joints.
+    // Facial expressions are still the dynamic native lid, pupil and jaw.
+    for (s, arm, _, _) in SIDES {
+        m.hinge(arm, [s * 27, 45, 4]);
+    }
+    super::super::starter_sculpts::append(m, if adult { "choirbog" } else { "chorip" });
     eyes(m, [75, 30], 21, 10);
     m.pair(HEAD, INK, [5, 63, 38], [2; 3]);
     mouth(m, LIGHT, [56, 46], if adult { 30 } else { 25 }, 24, 7);
-    mantle(m, HEAD, [0, 35, 30], [26, 25, 22], |p| {
-        let folds = (p.x * 12.).cos() * (1. - p.z.abs());
-        let shine = (p.y * 0.55 + p.z * 0.4 - 0.32).max(0.);
-        light.lerp(white, shine) * (0.92 + 0.08 * folds)
-    });
-    m.ball(HEAD, WHITE, [-9, 46, 48], [5, 4, 2]);
-    for (s, arm, foot, _) in SIDES {
-        // Low dorsolateral folds carry the stripe over the haunches.
-        sweep(
-            m,
-            BODY,
-            Vec3::Y,
-            32,
-            |t| {
-                Vec3::new(
-                    s as f32 * (18. + 6. * (t * 3.5).sin()),
-                    59. - 22. * t * t,
-                    11. - 46. * t,
-                )
-            },
-            |t, z| {
-                let spot = (18. * t).cos().max(0.);
-                (
-                    5.6 - 1.8 * t + spot,
-                    dark.lerp(light, (0.62 * z + 0.47 * spot).clamp(0., 1.)),
-                )
-            },
-        );
-        if adult {
-            m.tilt(BODY, LIGHT, [s * 13, 49, -32], [6, 8, 6], [-18, 0, s * 13]);
-            m.tilt(BODY, DARK, [s * 14, 52, -34], [4, 5, 5], [-18, 0, s * 13]);
-        }
-        // Paired tympana behind the eyes, surrounded by the cheek stripe.
-        m.tilt(HEAD, LIGHT, [s * 34, 60, 11], [5, 10, 10], [18, 0, s * 12]);
-        m.tilt(HEAD, DARK, [s * 36, 60, 11], [4, 7, 7], [18, 0, s * 12]);
-        m.hinge(arm, [s * 27, 45, 4]);
-        if adult {
+    if adult {
+        for s in [-1, 1] {
             m.brow([s * 21, 84, 29], DARK, [12, 4, 6], s * 9);
-        }
-        mantle(m, foot, [s * 37, 26, -13], [19, 22, 24], |p| {
-            let knee = ((p.y + 0.54 * p.z + 0.06) * 6.).sin();
-            dark.lerp(light, (knee - 0.58).max(0.) * 1.7)
-        });
-        m.tilt(foot, DARK, [s * 35, 13, 4], [13, 10, 26], [12, 0, 0]);
-        m.ball(foot, LIGHT, [s * 35, 6, 19], [16, 6, 19]);
-        if adult {
-            let size = if s < 0 { 17 } else { 13 };
-            m.ball(HEAD, LIGHT, [s * 30, 41, 26], [size; 3]);
-            m.ball(HEAD, WHITE, [s * 30 - 5, 48, 24 + size], [4, 3, 2]);
-            m.taper(arm, DARK, [s * 32, 48, 2], [s * 50, 31, 10], 11, 9);
-            m.taper(arm, DARK, [s * 49, 34, 8], [s * 49, 9, 25], 10, 7);
-            m.ball(BODY, LIGHT, [s * 28, 47, -23], [6; 3]);
-        } else {
-            m.taper(arm, DARK, [s * 22, 45, 5], [s * 28, 15, 32], 9, 6);
-            m.leaf(HEAD, LIGHT, [s * 28, 60, 10], [s * 48, 73, -10], 9, 5);
-        }
-        for digit in -1..=1 {
-            let x = if adult { 49 } else { 28 };
-            m.ball(
-                arm,
-                LIGHT,
-                [s * x + digit * 10, 9, 41 - digit * digit],
-                [5, 3, 5],
-            );
-            m.tilt(
-                arm,
-                LIGHT,
-                [s * x + digit * 6, 10, 32],
-                [4, 4, 11],
-                [10, digit * 25, 0],
-            );
-            m.ball(foot, LIGHT, [s * 35 + digit * 9, 4, 32], [5, 4, 8]);
         }
     }
 }
-
 fn basin(m: &mut Model) {
     let [dark, light, white] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));
     mantle(m, BODY, [0, 32, -7], [50, 24, 49], |p| {

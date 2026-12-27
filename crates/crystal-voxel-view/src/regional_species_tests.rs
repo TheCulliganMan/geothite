@@ -216,6 +216,23 @@ fn milkweed_native_rigs_keep_original_crest_sails_and_hover_motion() {
     }
 }
 
+#[test]
+fn chorus_native_rigs_keep_webbed_limbs_singing_jaw_and_existing_motion() {
+    for name in ["chorip", "choirbog"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("continuous three-webbed rear foot")).count(), 2);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing chorus native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

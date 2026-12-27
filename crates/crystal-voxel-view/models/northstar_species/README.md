@@ -89,3 +89,30 @@ Rebuild:
 
 Review authored mesh:
     blender -b --threads 2 --python tools/render-northstar-milkweed.py -- target/milkweed-family
+
+### Chorip / Choirbog — original native chorus frogs
+
+MN_139 (#39, 10 inches) and MN_140 (#40, 36 inches), based on the
+installed approved original front/rear pixel sources. Normal RGB555:
+(32767,23311,17704,0), (32767,27159,16618,0).
+Chorip's single huge inflated blue-green bell becomes Choirbog's two broad
+purple resonators. The raised orbital crests, folded hind haunches, closed
+three-lobed webbed feet and mottled dorsal skin are real authored mesh.
+Native eye, jaw and arm joints are unchanged; the exact species dimensions,
+field gait, call and battle clips, shinies and palette roles remain native.
+
+Native source front/back 2bpp SHA256:
+- Chorip: bc7f3130e92e4ce3148222f7dc47c07ce394a9a3bdac1cb88b6ab7506d0ca1b2 / 92d499d8433c239e1a76dfe1ea5172091733d55bba59c9b117083b98c76f8e39
+- Choirbog: e6e04b0ad511329a65ad69a9a0ce4e23febe2083bd31a11cd76b720d7a086e57 / 4f58fa45116537e4e296fa08aa0af5ddbbdd9b04ea44f46d6c06f98fde6041f7
+
+Source receipt: 15/16 closed components, 12332/13666 vertices,
+24604/27268 triangles. Independent source topology test verifies every
+closed component, outward volume, unit normals, valid indices, exact pigment
+limits and connected neutral anatomical bounds. CPU studio proof renders
+the actual authored skin; native animated eye and jaw geometry is separate.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-chorus.py -- target/chorus-family
+
+Review source mesh:
+    blender -b --threads 2 --python tools/render-northstar-chorus.py -- target/chorus-family
