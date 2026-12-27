@@ -437,6 +437,10 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       assert.ok(stageById('signal').requires.includes('EVENT_MN_N2_NORTH_BELL_CLEARED'));
       const blockade=story.routes.find(r=>r.number===3).gates.find(g=>g.map==='MnMankato');
       assert.deepEqual([blockade.direction,blockade.requires,blockade.next],['north',['ENGINE_HIVEBADGE'],'route-3']);
+      const depotGate=story.routes.find(r=>r.number===10).gates.find(g=>g.map==='MnGrandRapids');
+      assert.deepEqual([depotGate.direction,depotGate.requires,depotGate.next],['east',['EVENT_MN_DEPOT_CLEARED'],'route-10']);
+      assert.ok(depotGate.legacy.anyOf.includes('EVENT_MN_SURVEY_RESTORED'));
+      assert.equal(stageById('radio-alert').script,'MnN2LateMaraisAlert');
       for(const id of ['fair-welcome','fair-chase','fair-reunion','mille-welcome','mille-pier','detroit-welcome','detroit-patrol',
         'detroit-dock','moorhead-welcome','moorhead-press','falls-welcome','falls-weather-register','manor-arrival','manor-organ','manor-gallery','manor-model','manor-attic','manor-reunion','manor-prize','stillroot-welcome',
         'stillroot-solve','stillroot-capture','kettle-welcome','kettle-wake','kettle-capture','home-finale']) assert.ok(witness.skipped.includes(id),id);
