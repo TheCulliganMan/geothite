@@ -1305,8 +1305,65 @@ pub(in crate::mesh) fn append_landmarks(
             }
             2 => {
                 for dep in [0.22, d - 1.75] {
+                    // Permanent concrete channel edge, capped granite piers and
+                    // small marine clearance lamps. The low stone/rail geometry
+                    // must never dissolve with the overhead cutaway.
+                    h.block([0., w], [0., 0.20], [dep, dep + 1.53], STONE);
+                    h.block([0., w], [0.20, 0.34], [dep, dep + 1.53], [0.63, 0.65, 0.63]);
+                    for x in [0.20, w - 1.95] {
+                        h.block(
+                            [x, x + 1.75],
+                            [0.04, 0.51],
+                            [dep, dep + 1.53],
+                            [0.49, 0.51, 0.49],
+                        );
+                        h.block(
+                            [x + 0.08, x + 1.67],
+                            [0.51, 0.58],
+                            [dep + 0.08, dep + 1.45],
+                            [0.72, 0.72, 0.65],
+                        );
+                        // Brass capped steel mooring post and inset lamp: fixed
+                        // on the blocked native channel edge, not on roadway.
+                        let xx = x + 0.87;
+                        h.block(
+                            [xx - 0.13, xx + 0.13],
+                            [0.58, 0.87],
+                            [dep + 0.08, dep + 0.34],
+                            SLATE,
+                        );
+                        h.block(
+                            [xx - 0.18, xx + 0.18],
+                            [0.86, 0.93],
+                            [dep + 0.04, dep + 0.38],
+                            GOLD,
+                        );
+                        lit(
+                            &mut h,
+                            start,
+                            [xx - 0.12, xx + 0.12],
+                            [0.66, 0.81],
+                            [dep + 0.035, dep + 0.085],
+                            if dep < 1.0 { RED } else { GLASS },
+                        );
+                    }
+                    // Split low continuous rail from the tall movable steel.
+                    h.block(
+                        [0.24, w - 0.24],
+                        [1.04, 1.16],
+                        [dep + 0.49, dep + 0.61],
+                        BLUE,
+                    );
+                    for n in 1..w as usize {
+                        let x = n as f32;
+                        h.block(
+                            [x - 0.045, x + 0.045],
+                            [0.34, 1.11],
+                            [dep + 0.47, dep + 0.63],
+                            ZINC,
+                        );
+                    }
                     let truss_start = h.surface.positions.len();
-                    h.block([0., w], [0., 0.34], [dep, dep + 1.53], SLATE);
                     for x in [0.35, w - 1.8] {
                         details::lattice_tower(&mut h, x, dep, snow);
                     }
@@ -1323,22 +1380,6 @@ pub(in crate::mesh) fn append_landmarks(
                         );
                         brace(&mut h, [x, 4.8], [right, 6.66], dep, 0.075, ZINC);
                         brace(&mut h, [x, 6.66], [right, 4.8], dep, 0.075, ZINC);
-                    }
-                    // Low handrail and rail tie remain on each existing WALL course.
-                    h.block(
-                        [0.24, w - 0.24],
-                        [1.04, 1.16],
-                        [dep + 0.49, dep + 0.61],
-                        BLUE,
-                    );
-                    for n in 1..w as usize {
-                        let x = n as f32;
-                        h.block(
-                            [x - 0.045, x + 0.045],
-                            [0.34, 1.11],
-                            [dep + 0.47, dep + 0.63],
-                            ZINC,
-                        );
                     }
                     bridge_parts.push(truss_start..h.surface.positions.len());
                 }
