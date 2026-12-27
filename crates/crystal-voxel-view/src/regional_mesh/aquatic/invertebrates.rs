@@ -9,6 +9,7 @@ use super::super::{
 };
 use super::{SIDES, curve, eyes, mantle, mouth, point, sweep};
 
+mod karst;
 mod snail;
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
@@ -17,9 +18,9 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "cloisterra" => snail::sculpt(m, 2),
         "clinklaw" => crayfish(m, false),
         "trapnack" => crayfish(m, true),
-        "driptip" => limestone(m, 1),
-        "sinknook" => limestone(m, 2),
-        "karstalker" => limestone(m, 3),
+        "driptip" => karst::sculpt(m, 0),
+        "sinknook" => karst::sculpt(m, 1),
+        "karstalker" => karst::sculpt(m, 2),
         "trilume" => trilobite(m, false),
         "panoplite" => trilobite(m, true),
         "siphlet" => cephalopod(m, false),
@@ -46,182 +47,6 @@ fn crayfish(m: &mut Model, trapped: bool) {
     }
     eyes(m, [78, 47], 20, 7);
     m.brush([0, 33, -35]);
-}
-
-fn limestone(m: &mut Model, stage: i32) {
-    let width = 27 + 6 * stage;
-    let crown = if stage == 3 { 68 } else { 43 };
-    m.block(BODY, DARK, [0, 30, -2], [width - 6, 18, 17 + stage * 5]);
-    for i in -stage..=stage {
-        let x = i * 10;
-        let z = -17 - stage * 5 + i.abs() * 2;
-        let peak = 48 + stage * 3;
-        m.taper(
-            BODY,
-            LIGHT,
-            [x, peak, z],
-            [x + 3, 21 + 4 * i.abs(), z - 5],
-            9,
-            1,
-        );
-        m.taper(
-            BODY,
-            DARK,
-            [x, peak - 1, z - 3],
-            [x + 2, 30 + 3 * i.abs(), z - 7],
-            6,
-            1,
-        );
-    }
-    for (s, arm, foot, hind) in SIDES {
-        let stance = if stage == 1 { width - 11 } else { width };
-        m.taper(
-            foot,
-            LIGHT,
-            [s * (width - 11), 33, 16],
-            [s * stance, 2, 25],
-            10,
-            12,
-        );
-        m.block(foot, LIGHT, [s * stance, 6, 28], [13, 6, 15]);
-        if stage >= 2 {
-            m.taper(
-                hind,
-                LIGHT,
-                [s * (width - 11), 35, -15],
-                [s * width, 0, -30],
-                11,
-                14,
-            );
-            m.block(BODY, LIGHT, [s * (width - 2), 41, -10], [12, 8, 36]);
-        }
-        if stage == 3 {
-            m.taper(arm, DARK, [s * 27, 34, 11], [s * 48, 67, 30], 15, 12);
-            m.taper(arm, LIGHT, [s * 47, 58, 26], [s * 38, 51, 54], 10, 3);
-        }
-    }
-    if stage == 1 {
-        m.taper(HEAD, LIGHT, [0, 44, 0], [4, 82, -10], 28, 2);
-        m.tilt(HEAD, LIGHT, [0, 52, 0], [34, 8, 31], [0, 0, 9]);
-        m.taper(HEAD, DARK, [1, 57, -3], [2, 60, -4], 21, 17);
-    } else {
-        m.tilt(
-            HEAD,
-            DARK,
-            [0, crown + 10, -6],
-            [width + 1, 6, 47],
-            [-4, 0, -5],
-        );
-        m.tilt(
-            HEAD,
-            LIGHT,
-            [0, crown + 16, -8],
-            [width + 4, 11, 47],
-            [-4, 0, -5],
-        );
-        m.tilt(
-            HEAD,
-            WHITE,
-            [-11, crown + 24, -18],
-            [15, 4, 26],
-            [-4, 21, -5],
-        );
-        m.tilt(HEAD, LIGHT, [9, crown + 21, 3], [17, 8, 31], [-4, 16, -5]);
-    }
-    // Faceted limestone ledges with a dark bedding plane and a pale,
-    // overhanging rim. The outcrop projects farther over the mouth with age.
-    let [stone, shadow, white] = [LIGHT, DARK, WHITE].map(|i| m.pigment(i));
-    let strata = [
-        (0., -9., shadow),
-        (0.78, -9., shadow),
-        (0.99, -5., stone),
-        (0.94, -2., stone),
-        (0.91, 0., shadow),
-        (1., 2., stone),
-        (1.02, 6., stone),
-        (0.91, 10., white.lerp(stone, 0.56)),
-        (0., 12., stone),
-    ];
-    m.surface(HEAD, "limestone", [40, 8], |row, theta| {
-        let (r, y, paint) = strata[row as usize];
-        let (z, x) = theta.sin_cos();
-        let fracture = (8. * theta + 0.17 * y).cos().max(0.).powi(4);
-        let flake = 1. + 0.09 * (5. * theta).sin() - 0.13 * fracture;
-        let ledge = Vec3::new(
-            (width + 9) as f32 * x,
-            5. * x + 3. * z - 5. * fracture,
-            (stage * 11 + 24) as f32 * z,
-        );
-        (
-            Vec3::new(0., crown as f32 + y, 8.) + ledge * r * flake,
-            paint.lerp(shadow, 0.69 * fracture * r),
-        )
-    });
-    // Drips grow on the low corners of the ledge, lengthening into
-    // the outer fangs of the adult's cavern mouth.
-    for s in [-1, 1] {
-        let x = s * (width - 6);
-        let z = 13 + 9 * stage;
-        m.taper(
-            HEAD,
-            LIGHT,
-            [x, crown + 1, z],
-            [x - 3 * s, crown - 10 - 5 * stage, z + 4],
-            8,
-            1,
-        );
-        m.taper(
-            HEAD,
-            LIGHT,
-            [x - 7 * s, crown + 1, z + 2],
-            [x - 9 * s, crown - 8 - 2 * stage, z + 6],
-            5,
-            1,
-        );
-    }
-    if stage == 3 {
-        m.block(HEAD, INK, [0, 38, 35], [34, 29, 19]);
-        let hinge = m.jaw([0, 12, 47]);
-        m.block(hinge, LIGHT, [0, 17, 46], [39, 7, 23]);
-        m.block(hinge, DARK, [0, 23, 44], [32, 5, 18]);
-        for x in [-25, 0, 25] {
-            m.taper(
-                HEAD,
-                LIGHT,
-                [x, 72, 52],
-                [x, if x == 0 { 42 } else { 48 }, 57],
-                8,
-                2,
-            );
-            m.taper(
-                hinge,
-                LIGHT,
-                [x, 17, 59],
-                [x, if x == 0 { 31 } else { 37 }, 58],
-                8,
-                2,
-            );
-        }
-        eyes(m, [46, 54], 13, 6);
-        for s in [-1, 1] {
-            m.brow([s * 13, 53, 54], DARK, [11, 3, 6], s * 24);
-            m.taper(hinge, LIGHT, [s * 34, 18, 53], [s * 35, 35, 47], 7, 2);
-        }
-    } else {
-        m.ball(HEAD, DARK, [0, 30, 24], [25, 14, 16]);
-        eyes(m, [30, 36], 11, 6);
-        mouth(m, DARK, [21, 43], 11, 12, 4);
-        if stage == 1 {
-            m.tilt(HEAD, LIGHT, [8, 63, 8], [14, 5, 15], [-17, 0, -20]);
-            m.tilt(HEAD, DARK, [6, 60, 8], [15, 3, 15], [-17, 0, -20]);
-        }
-        if stage == 2 {
-            m.pair(HEAD, LIGHT, [17, 28, 34], [4, 4, 5]);
-            for s in [-1, 1] {
-                m.taper(HEAD, LIGHT, [s * 26, 41, 36], [s * 23, 24, 35], 7, 2);
-            }
-        }
-    }
 }
 
 fn trilobite(m: &mut Model, adult: bool) {
