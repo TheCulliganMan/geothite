@@ -3,6 +3,7 @@
 use super::*;
 mod details;
 mod duluth;
+mod institutions;
 
 #[derive(Clone, Copy)]
 struct Lot {
@@ -624,33 +625,7 @@ pub(super) fn append(
             h.block([c - 1.9, c + 1.9], [3.33, 3.78], [0.85, 1.0], BLUE);
         }
         Kind::Locks => {
-            shell(&mut h, start, w, d, c, 4.35, [0.40, 0.30, 0.23], ZINC);
-            sawtooth(&mut h, w, d, 4.35, snow, start);
-            // Raised service tower and visible mechanical hoist.
-            h.block(
-                [w - 2.55, w - 0.45],
-                [3.5, 6.1],
-                [d - 2.45, d - 0.40],
-                SLATE,
-            );
-            h.block(
-                [w - 2.65, w - 0.35],
-                [6.1, 6.28],
-                [d - 2.55, d - 0.30],
-                if snow { SNOW } else { IRON },
-            );
-            for x in [c - 1.25, c + 1.25] {
-                h.block([x - 0.12, x + 0.12], [0.2, 3.35], [0.45, 0.78], RED);
-            }
-            h.block([c - 1.4, c + 1.4], [3.19, 3.49], [0.35, 1.18], ZINC);
-            lit(
-                &mut h,
-                start,
-                [c - 0.24, c + 0.24],
-                [3.38, 3.73],
-                [0.30, 0.45],
-                GOLD,
-            );
+            institutions::append(&mut h, false, snow, w, d);
         }
         Kind::Harbor => {
             shell(&mut h, start, w, d, c, 4.3, CREAM, BLUE);
@@ -800,39 +775,7 @@ pub(super) fn append(
             );
         }
         Kind::Weather => {
-            shell(&mut h, start, w, d, c, 4.55, [0.66, 0.73, 0.75], TEAL);
-            h.block(
-                [0.12, w - 0.12],
-                [4.5, 4.75],
-                [0.82, d - 0.12],
-                if snow { SNOW } else { SLATE },
-            );
-            let x = w * 0.55;
-            let z = d - 2.;
-            h.block([x - 0.1, x + 0.1], [4.75, 8.1], [z - 0.1, z + 0.1], ZINC);
-            h.block(
-                [x - 1.25, x + 1.25],
-                [7.6, 7.73],
-                [z - 0.08, z + 0.08],
-                IRON,
-            );
-            for a in [-1.2, 1.2] {
-                ring(&mut h, [x + a, z], 7.45, 0.16, 7.85, 0.36, BLUE);
-            }
-            h.panel(
-                [
-                    [x, 8.05, z],
-                    [x + 1.35, 8.05, z],
-                    [x + 0.72, 8.50, z],
-                    [x, 8.52, z],
-                ],
-                RED,
-            );
-            h.block([1.1, 3.6], [4.72, 5.14], [d - 3.7, d - 1.2], BLUE);
-            for i in 0..4 {
-                let x = 1.2 + i as f32 * 0.6;
-                h.block([x, x + 0.42], [5.14, 5.22], [d - 3.55, d - 1.35], TEAL);
-            }
+            institutions::append(&mut h, true, snow, w, d);
         }
         Kind::Tackle => {
             shell(&mut h, start, w, d, c, 4.15, BLUE, CREAM);
@@ -879,7 +822,7 @@ pub(super) fn append(
             );
         }
     }
-    if !matches!(lot.kind, Kind::LoggingMuseum) {
+    if !matches!(lot.kind, Kind::LoggingMuseum | Kind::Locks | Kind::Weather) {
         details::finish(&mut h, start, lot.kind, w, d, c, snow);
     }
     let end = mesh.solid.positions.len();
