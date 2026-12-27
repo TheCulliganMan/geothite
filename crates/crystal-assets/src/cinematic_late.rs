@@ -385,6 +385,146 @@ fn followup(
     rows.splice(at..at, extra);
     Ok(())
 }
+/// An existing commuter or shore resident reacts to a real emergency, then
+/// returns to the previously authored station. The canonical arrival alone
+/// guarantees the actor can walk here without occupying the player. Other
+/// entrance paths still hear the original unavoidable main speaker.
+fn resident_reaction(
+    data: &GameDataSet,
+    room: &mut MapModule,
+    prefix: &str,
+    body: &str,
+    pose: &str,
+    receipt: &str,
+    actor: &str,
+    source: (u16, u16),
+    origin: (u16, u16),
+    callback: Option<&str>,
+    steps: &[&str],
+    restore_facing: &str,
+    arrivals_x: &[u16],
+    arrivals_y: &[u16],
+    lines: &[&str],
+    after: &[&str],
+) -> Result<()> {
+    if !room.objects.iter().any(|o| {
+        o.object_identifier.as_deref() == Some(actor)
+            && (o.x, o.y) == source
+            && o.move_range_x == 0
+            && o.move_range_y == 0
+    }) {
+        return Ok(());
+    }
+    // The emergency depot callback deliberately gathers evacuees around the
+    // benches. Verify its actual relocation instead of assuming the passive
+    // Guide source coordinates are the current actor coordinates.
+    if let Some(label) = callback {
+        let expected = c(
+            "moveobject",
+            &[actor, &origin.0.to_string(), &origin.1.to_string()],
+        );
+        if !room
+            .scripts
+            .get(label)
+            .and_then(Value::as_array)
+            .is_some_and(|rows| rows.contains(&expected))
+        {
+            return Ok(());
+        }
+    } else if source != origin {
+        return Ok(());
+    }
+    let mut at = origin;
+    let mut reverse = Vec::new();
+    for direction in steps {
+        let (dx, dy, opposite) = match *direction {
+            "RIGHT" => (1, 0, "LEFT"),
+            "LEFT" => (-1, 0, "RIGHT"),
+            "DOWN" => (0, 1, "UP"),
+            "UP" => (0, -1, "DOWN"),
+            _ => return Ok(()),
+        };
+        let (x, y) = (i32::from(at.0) + dx, i32::from(at.1) + dy);
+        let (Ok(x), Ok(y)) = (u16::try_from(x), u16::try_from(y)) else {
+            return Ok(());
+        };
+        if !floor(data, room, x, y) || (arrivals_x.contains(&x) && arrivals_y.contains(&y)) {
+            return Ok(());
+        }
+        at = (x, y);
+        reverse.push(opposite);
+    }
+    reverse.reverse();
+    let name = |suffix: &str| format!("MnN2Late{prefix}{suffix}");
+    let text_label = name("Text");
+    let walk = name("Approach");
+    let back = name("Return");
+    text(room, &text_label, lines);
+    for (label, directions) in [(&walk, steps), (&back, reverse.as_slice())] {
+        let mut moves = directions
+            .iter()
+            .map(|direction| c("step", &[*direction]))
+            .collect::<Vec<_>>();
+        moves.push(c("step_end", &[]));
+        put(room, label, moves);
+    }
+    for (phase, target) in [("Before", name("Act")), ("After", name("Restore"))] {
+        let root = name(phase);
+        let y = format!("{root}Y");
+        let mut check_x = vec![c("readvar", &["VAR_XCOORD"])];
+        for x in arrivals_x {
+            check_x.push(c("ifequal", &[&x.to_string(), &y]));
+        }
+        check_x.push(c("end", &[]));
+        put(room, &root, check_x);
+        let mut check_y = vec![c("readvar", &["VAR_YCOORD"])];
+        for at in arrivals_y {
+            check_y.push(c("ifequal", &[&at.to_string(), &target]));
+        }
+        check_y.push(c("end", &[]));
+        put(room, &y, check_y);
+    }
+    let mut react = vec![
+        c("applymovement", &[actor, &walk]),
+        c("faceobject", &[actor, "PLAYER"]),
+        c("showemote", &["EMOTE_SHOCK", actor, "15"]),
+        c("setlasttalked", &[actor]),
+    ];
+    react.extend(say(&text_label));
+    react.extend([c("setlasttalked", &["-1"]), c("end", &[])]);
+    put(room, &name("Act"), react);
+    let response = name("ResponseText");
+    text(room, &response, after);
+    let mut restore = vec![
+        c("faceobject", &[actor, "PLAYER"]),
+        c("setlasttalked", &[actor]),
+    ];
+    restore.extend(say(&response));
+    restore.extend([
+        c("setlasttalked", &["-1"]),
+        c("applymovement", &[actor, &back]),
+        c("turnobject", &[actor, restore_facing]),
+        c("end", &[]),
+    ]);
+    put(room, &name("Restore"), restore);
+    let rows = room
+        .scripts
+        .get_mut(body)
+        .and_then(Value::as_array_mut)
+        .with_context(|| format!("reaction body {body}"))?;
+    let start = rows
+        .iter()
+        .position(|r| r == &c("scall", &[pose]))
+        .context("canonical reaction before main speaker")?;
+    rows.insert(start, c("scall", &[&name("Before")]));
+    let end = rows
+        .iter()
+        .position(|r| r == &c("setevent", &[receipt]))
+        .context("canonical reaction cleanup before receipt")?;
+    rows.insert(end, c("scall", &[&name("After")]));
+    Ok(())
+}
+
 fn edit<F>(data: &mut GameDataSet, id: &str, run: F) -> Result<()>
 where
     F: FnOnce(&mut GameDataSet, &mut MapModule) -> Result<()>,
@@ -844,9 +984,11 @@ impl GameDataSet {
             original.splice(
                 at..at,
                 [
-                    c("scall", &[&pose]),
+                    // Sound the warning before the resident reacts, not
+                    // after the explanation by Gale.
                     c("playsound", &["SFX_HEAL_BELL"]),
                     c("waitsfx", &[]),
+                    c("scall", &[&pose]),
                 ],
             );
             let done = original
@@ -882,6 +1024,29 @@ impl GameDataSet {
                 .position(|row| row == &c("disappear", &["MN_N2_LATE_ALARMJOSIE"]))
                 .context("alarm Josie exit")?;
             alert.insert(at + 1, c("appear", &["MN_RADIO_JOSIE"]));
+            resident_reaction(
+                data,
+                room,
+                "MaraisShoreWitness",
+                "MnN2LateMaraisAlert",
+                &pose,
+                ALERT,
+                "MNGRANDMARAIS_NPC3",
+                (12, 11),
+                (12, 11),
+                None,
+                &["RIGHT"],
+                "DOWN",
+                &[15],
+                &[9],
+                &[
+                    "STUDENT: Did you hear that? A dam broke! My grandpa is at the lake. I have to find him!",
+                    "Wait, that's Gale. He works with the shore radio. What happened?",
+                ],
+                &[
+                    "STUDENT: I'll find Grandpa and tell him to wait for the real warning. Please hurry to MINA!",
+                ],
+            )?;
             intro(
                 data,
                 room,
@@ -913,6 +1078,29 @@ impl GameDataSet {
                     "Downstairs, find the sorting clerk. I'll keep the passengers here safe.",
                 ],
             );
+            resident_reaction(
+                data,
+                room,
+                "DepotPassengerWitness",
+                "MnN2LateDepotScene",
+                "MnN2LateDepotStage",
+                DEPOT_INTRO,
+                "MN_ST_PAUL_DEPOT_WAITING_PASSENGER",
+                (12, 20),
+                (13, 16),
+                Some("MnRadioStaff"),
+                &["RIGHT", "RIGHT", "DOWN", "DOWN", "DOWN", "DOWN"],
+                "RIGHT",
+                &[14, 15, 16, 17],
+                &[22, 23],
+                &[
+                    "PASSENGER: The lake train is packed! The radio told us to leave our homes.",
+                    "My brother stayed at the ranger station. I haven't heard from him! Officer Mina is trying to fix the radio.",
+                ],
+                &[
+                    "PASSENGER: I'll stay here with the other passengers. If you get that message on the air, maybe my brother will hear it.",
+                ],
+            )?;
             text(
                 room,
                 "MnRadioMinaText",
