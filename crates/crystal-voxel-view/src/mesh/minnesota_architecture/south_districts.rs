@@ -300,6 +300,63 @@ fn clinic(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, st
             );
         }
     }
+    // A two-height glass circulation atrium gives these medical buildings
+    // a silhouette of their own, without covering adjacent source cells.
+    // The front portal and mechanical core are distinct planes, and real
+    // glass mullions reveal a second level above the very low entrance.
+    let core = if pulse {
+        [c - 2.2, c + 2.2]
+    } else {
+        [c - 2.5, c + 2.5]
+    };
+    let crown = wall + if pulse { 2.65 } else { 1.95 };
+    h.block(core, [wall - 0.1, crown - 0.21], [1.20, 5.78], PEARL);
+    h.block(
+        [core[0] - 0.12, core[1] + 0.12],
+        [crown - 0.25, crown],
+        [1.04, 5.95],
+        cap,
+    );
+    if snowy {
+        h.block(
+            [core[0] - 0.075, core[1] + 0.075],
+            [crown, crown + 0.08],
+            [1.10, 5.86],
+            SNOW,
+        );
+    }
+    for x in [
+        core[0] + 0.28,
+        core[0] + 1.25,
+        core[1] - 1.25,
+        core[1] - 0.28,
+    ] {
+        h.block(
+            [x - 0.07, x + 0.07],
+            [wall + 0.17, crown - 0.47],
+            [1.04, 1.22],
+            SLATE,
+        );
+    }
+    let lamp = h.surface.positions.len();
+    h.block(
+        [core[0] + 0.21, core[1] - 0.21],
+        [wall + 0.22, crown - 0.44],
+        [1.10, 1.19],
+        pane,
+    );
+    city_lights::mark_window(h.surface, lamp..h.surface.positions.len(), start, false);
+    h.block(
+        [core[0] - 0.07, core[1] + 0.07],
+        [wall + 0.05, wall + 0.20],
+        [0.92, 1.26],
+        cap,
+    );
+    // Taller structural pilasters frame a projecting, readable entry bay.
+    for x in [c - 1.71, c + 1.71] {
+        h.block([x - 0.12, x + 0.12], [0.24, wall - 0.26], [0.47, 1.20], cap);
+        h.block([x - 0.22, x + 0.22], [0.05, 0.30], [0.37, 1.20], STONE);
+    }
     entry(h, c, wall, cap, pane);
     motif(
         h,

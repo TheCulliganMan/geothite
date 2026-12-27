@@ -1490,6 +1490,42 @@ fn stall(
         }
         stand.block([x + 0.04, x + 1.96], [2.21, 2.48], [4.03, 4.27], stripe);
     }
+    // A fair stall is a roofed pavilion, not a low table in a field.
+    // The full canopy floats above the vendor's head; piers stay in the
+    // blocked rear course rather than occupied counter/visitor cells.
+    if width == 8 {
+        let accent = midway::stripe(address, 0).unwrap_or(color);
+        stand.block([0.12, span - 0.12], [0.15, 2.48], [5.82, 5.99], TIMBER);
+        for x in [0.35, span - 0.35] {
+            stand.block([x - 0.19, x + 0.19], [0.0, 2.9], [4.3, 5.88], accent);
+            stand.block([x - 0.2, x + 0.2], [2.75, 3.0], [1.55, 4.33], TIMBER);
+        }
+        for i in 0..width {
+            let a = i as f32;
+            let b = a + 1.;
+            let band = if i % 2 == 0 { accent } else { CREAM };
+            // Sloped fabric spans the entire kiosk, not only its rear
+            // roof tile. This leaves an unobstructed 2.6-unit service gap.
+            stand.panel([[a, 2.72, 1.54], [b, 2.72, 1.54],
+                         [b, 3.06, 4.05], [a, 3.06, 4.05]], band);
+            stand.panel([[a, 2.48, 1.54], [b, 2.48, 1.54],
+                         [b, 2.72, 1.54], [a, 2.72, 1.54]], band);
+            if snowy {
+                stand.panel([[a+0.035, 2.745, 1.64], [b-0.035, 2.745, 1.64],
+                             [b-0.035, 3.085, 4.02], [a+0.035, 3.085, 4.02]],
+                             [0.89, 0.95, 0.98]);
+            }
+        }
+        stand.block([0.06, span - 0.06], [2.68, 2.78], [1.46, 1.57], CREAM);
+        // Mid-span horizontal string lighting: discrete warm lamps
+        // distinguish every booth at night without creating a floor obstacle.
+        for i in 1..width {
+            let x = i as f32;
+            let lamp = stand.surface.positions.len();
+            stand.block([x-0.075,x+0.075],[2.42,2.58],[1.48,1.62],GOLD);
+            city_lights::mark_window(stand.surface,lamp..stand.surface.positions.len(),start,false);
+        }
+    }
     midway::append(&mut stand, address, width);
     let range = start..mesh.solid.positions.len();
     mesh.solid.cutaway_ranges.push(range.clone());
