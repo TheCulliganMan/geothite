@@ -681,28 +681,125 @@ pub(super) fn play_earned(
     travel(&mut c, Up, STUDIO, (3, 10));
     walk(&mut c, &r, (7, 10));
     c = shot(c, "sound-desk")?;
+    walk(&mut c, &r, (9, 6));
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioLockedText");
     finish(&mut c);
-    let boss = "EVENT_MN_RADIO_ICE_BELL";
+    assert!(!event(&c, "EVENT_MN_RADIO_ICE_FIRST"));
+    walk(&mut c, &r, (5, 9));
+    lead(&mut c, "CACHEEK"); // Cacheek is immune to Psychic and Electric.
+    beat(&mut c, &r, "MN_RADIO_TOVA", TECH);
+    walk(&mut c, &r, (9, 6));
+    c = shot(c, "studio")?;
+    // Standing under the printed numbers reaches the same decks as
+    // standing under the lamps. The recorder has a readable order slip.
+    walk(&mut c, &r, (14, 4));
+    talk(&mut c, Up);
+    page(&mut c, "MnRadioOrderText");
+    finish(&mut c);
+    for x in [9, 5, 8, 12, 4] {
+        walk(&mut c, &r, (x, 6));
+        talk(&mut c, Up);
+        finish(&mut c);
+        if x == 5 && !event(&c, "EVENT_MN_RADIO_ICE_TUNED") {
+            assert!(!event(&c, "EVENT_MN_RADIO_ICE_FIRST"));
+        }
+        if x == 12 {
+            c = save(&mut c, &root, &r, "studio-mid");
+        }
+    }
+    assert!(event(&c, "EVENT_MN_RADIO_ICE_TUNED"));
+    walk(&mut c, &r, (15, 4));
+    talk(&mut c, Up);
+    choice(&mut c, false);
+    finish(&mut c);
+    assert!(!event(&c, FEED));
+    talk(&mut c, Up);
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(event(&c, FEED));
+    c = shot(c, "recorded")?;
+    walk(&mut c, &r, (3, 10));
+    travel(&mut c, Down, LINE, (3, 4));
+    // Walk back to the clinic before Bell. The solved boards and shortcut
+    // must survive leaving the station and returning through the public hall.
+    public_hall(&mut c, &r);
+    walk(&mut c, &r, (15, 22));
+    travel(&mut c, Down, "MnStPaul", (8, 8));
+    c = visit_clinic(c, &r, "clinic-bell")?;
+    main_lift(&mut c, &r);
+    assert!(event(&c, GUARD) && event(&c, TECH) && event(&c, FEED));
+    walk(&mut c, &r, (15, 4));
+    c = shot(c, "shortcut")?;
+    c = rail_route(c, &r, &root)?;
+    // The current layout automatically begins Bell's original challenge
+    // from the front approach; legacy layouts retain the authored A-button.
     if r.data().maps[AIR]
         .scripts
         .contains_key("MnN2LateBellApproach")
     {
+        finish(&mut c);
+        let boss = "EVENT_MN_RADIO_ICE_BELL";
         lead(&mut c, "BANKMAW");
-        // Direct movement into the authored coordinate event, not an
-        // invented battle token or generic interaction.
         walk(&mut c, r, (9, 10));
-        press(&mut c, Up);
-        assert!(rochester_earned::try_battle(
-            &mut c,
-            r,
-            "MN_RADIO_BELL",
-            boss
-        ));
+        for _ in 0..6 {
+            let snap = c.snapshot()?;
+            if snap.ui.text_window_open || snap.battle.is_some() {
+                break;
+            }
+            press(&mut c, Up);
+        }
+        if !rochester_earned::try_battle(&mut c, r, "MN_RADIO_BELL", boss) {
+            assert!(!event(&c, CLEAR) && event(&c, FEED));
+            c = save(&mut c, root, r, "bell-retry");
+            at(&mut c, "MnStPaulPokecenter1F", (3, 5));
+            interior_life::walk(&mut c, r, (3, 7));
+            walk(&mut c, r, (8, 9));
+            travel(&mut c, Up, DEPOT, (15, 23));
+            main_lift(&mut c, r);
+            studios(&mut c, r);
+            finish(&mut c);
+            lead(&mut c, "LATCHQUILL");
+            walk(&mut c, r, (9, 10));
+            for _ in 0..6 {
+                let snap = c.snapshot()?;
+                if snap.ui.text_window_open || snap.battle.is_some() {
+                    break;
+                }
+                press(&mut c, Up);
+            }
+            assert!(rochester_earned::try_battle(
+                &mut c,
+                r,
+                "MN_RADIO_BELL",
+                boss
+            ));
+        }
         finish(&mut c);
     } else {
-        walk(&mut c, r, (9, 8));
+        walk(&mut c, &r, (9, 6));
+        talk(&mut c, Up);
+        page(&mut c, "MnRadioUnreadyText");
+        finish(&mut c);
+        assert!(!event(&c, CLEAR));
+        walk(&mut c, &r, (9, 8));
+        c = shot(c, "bell")?;
+        // Bankmaw covers Splitbeam and can keep attacking when Bell switches.
         lead(&mut c, "BANKMAW");
-        beat(&mut c, r, "MN_RADIO_BELL", boss);
+        let boss = "EVENT_MN_RADIO_ICE_BELL";
+        if !attempt(&mut c, &r, "MN_RADIO_BELL", boss) {
+            assert!(!event(&c, CLEAR) && event(&c, FEED));
+            c = save(&mut c, &root, &r, "bell-retry");
+            at(&mut c, "MnStPaulPokecenter1F", (3, 5));
+            interior_life::walk(&mut c, &r, (3, 7));
+            walk(&mut c, &r, (8, 9));
+            travel(&mut c, Up, DEPOT, (15, 21));
+            main_lift(&mut c, &r);
+            studios(&mut c, &r);
+            walk(&mut c, &r, (9, 8));
+            lead(&mut c, "LATCHQUILL"); // Latchquill resists the opener's Normal moves.
+            beat(&mut c, &r, "MN_RADIO_BELL", boss);
+        }
     }
     c = save(&mut c, &root, &r, "bell");
     walk(&mut c, &r, (9, 6));
