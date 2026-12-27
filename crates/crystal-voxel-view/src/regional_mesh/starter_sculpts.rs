@@ -205,6 +205,25 @@ mod tests {
     use super::*;
     use crate::regional_mesh::Gaze;
     #[test]
+    fn kettlurk_native_white_current_ribbons_and_indigo_troughs_survive_palette_binding() {
+        // This source sculpt has no special shader, no invented colors and
+        // no extra meshes. Wide foam and dark channels are point-domain
+        // mixtures of the same four installed portrait inks.
+        let parts=&KETTLURK.parts;
+        assert_eq!(parts.len(),24);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),17904);
+        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),35712);
+        for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"transverse shoulder surge"|"upper current arm"|"webbed palm"|"swept horn")) {
+            let total=p.pigments.len();
+            let white=p.pigments.iter().filter(|w|w[0]>w[1].max(w[2]).max((1.-w[0]-w[1]-w[2]).max(0.))).count();
+            let dark=p.pigments.iter().filter(|w|w[2]>w[0].max(w[1]).max((1.-w[0]-w[1]-w[2]).max(0.))).count();
+            assert!((20..=29).contains(&(white*100/total)),"{} lacks wide crests",p.name);
+            assert!((25..=36).contains(&(dark*100/total)),"{} lacks deep indigo trough",p.name);
+        }
+        assert!(parts.iter().flat_map(|p| &p.pigments).all(|w|w.iter().all(|v|(0.0..=1.0).contains(v)) && w.iter().sum::<f32>()<=1.00001));
+    }
+
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
