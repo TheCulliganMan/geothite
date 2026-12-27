@@ -73,8 +73,38 @@ assert(sourcePath, 'Invalid catalog download path');
 const catalog = JSON.parse(read(join(site, sourcePath)));
 const cards = all(index.root, '.pokemon-card[data-cut=false]');
 const ids = records.map(row => row.id);
-assert.deepEqual(catalog.species.map(row => row.identity.id), ids, 'Catalog order or membership diverged');
-assert.deepEqual(cards.map(card => card.dataset.id), ids, 'Guide order or membership diverged');
+function assertMembership(actual, expected, label) {
+  assert.equal(new Set(actual).size, actual.length, label + ' duplicate ID');
+  assert.deepEqual(actual.toSorted(), expected.toSorted(), label + ' membership diverged');
+}
+// Stable IDs, not legacy display numbers, are the release join key. Never
+// create a card or rewrite a media URL to accommodate an order revision.
+const previousIds = catalog.species.map(row => row.identity.id);
+assertMembership(previousIds, ids, 'Catalog');
+assertMembership(cards.map(card => card.dataset.id), ids, 'Guide');
+const catalogById = new Map(catalog.species.map(row => [row.identity.id, row]));
+const cardsById = new Map(cards.map(card => [card.dataset.id, card]));
+change('guide', 'catalog.order', previousIds, ids, () => {
+  catalog.species = ids.map(id => catalogById.get(id));
+});
+// Move the existing active nodes through their original slots. Archived
+// cards, section headings and all non-card nodes remain exactly where they
+// were and no active artwork or saved-notebook identity is replaced.
+function reorderActive(nodes, expected, key, label) {
+  const actual = nodes.map(node => node.dataset[key]);
+  assertMembership(actual, expected, label);
+  const byKey = new Map(nodes.map(node => [node.dataset[key], node]));
+  assert(nodes.every(node => node.parentElement === nodes[0].parentElement), label + ' split parent');
+  change('guide', label + '.order', actual, expected, () => {
+    const slots = nodes.map(node => {
+      const placeholder = node.ownerDocument.createComment('active-card-slot');
+      node.replaceWith(placeholder);
+      return placeholder;
+    });
+    slots.forEach((slot, index) => slot.replaceWith(byKey.get(expected[index])));
+  });
+}
+reorderActive(cards, ids, 'id', 'cards');
 const links = new Map(cards.map(card => [card.dataset.id, one(card, '.card-link').getAttribute('href')]));
 const badges = new Map(all(index.root, '.pokemon-card .type-badge').map(el => [el.textContent.toUpperCase(), el]));
 function badge(type) {
@@ -108,9 +138,10 @@ const machines = new Set(catalog.machine_catalog.map(item => item.move_id));
 const lines = new Map();
 for (const [i, row] of records.entries()) {
   const { id } = row;
-  const { identity, family, profile } = catalog.species[i];
+  const species = catalogById.get(id);
+  const { identity, family, profile } = species;
   assert.equal(row.number, i + 1);
-  assert.equal(identity.regional_number, row.number, id + ' regional number');
+  field(id, 'catalog.', identity, 'regional_number', row.number);
   assert.equal(identity.name, row.name, id + ' name');
   assert.equal(profile.id, id);
   assert(row.evolutions.length <= 1, id + ' needs a branching evolution layout');
@@ -126,11 +157,11 @@ for (const [i, row] of records.entries()) {
     assert(Object.hasOwn(row, key), id + ' missing ' + key);
     field(id, 'catalog.', profile, key, row[key]);
   }
-  field(id, 'catalog.', catalog.species[i], 'machine_learnset',
+  field(id, 'catalog.', species, 'machine_learnset',
     catalog.machine_catalog.filter(item => row.tmhm_moves.includes(item.move_id)));
-  field(id, 'catalog.', catalog.species[i], 'tutor_moves', row.tmhm_moves.filter(move => !machines.has(move)));
+  field(id, 'catalog.', species, 'tutor_moves', row.tmhm_moves.filter(move => !machines.has(move)));
   assert(areas.has(id), id + ' missing field guide');
-  field(id, 'catalog.', catalog.species[i], 'areas', areas.get(id));
+  field(id, 'catalog.', species, 'areas', areas.get(id));
 }
 
 // Keep the animation library scoped to clips that really exist. Newly taught
@@ -277,10 +308,11 @@ function showAreas(root, card, row) {
 
 for (const [i, row] of records.entries()) {
   const { id, name, classification, level_moves: lessons } = row;
-  const { family, machine_learnset: machines, tutor_moves: tutors, theme } = catalog.species[i];
-  const card = cards[i];
+  const { family, machine_learnset: machines, tutor_moves: tutors, theme } = catalogById.get(id);
+  const card = cardsById.get(id);
   assert.equal(card.dataset.name, name);
-  assert.equal(Number(card.dataset.number), row.number);
+  field(id, 'card.', card.dataset, 'number', String(row.number));
+  setText(card, '.card-top span', '#' + number(row), id);
   assert.equal(card.dataset.family, family);
   field(id, 'card.', card.dataset, 'types', row.types.join(' '));
   field(id, 'card.', card.dataset, 'total', String(total(row)));
@@ -297,11 +329,28 @@ for (const [i, row] of records.entries()) {
   const { root } = entry;
   assert.equal(root.dataset.species, id, path);
   assert.equal(text(root, '.entry-intro h1'), name);
-  assert.equal(text(root, '.breadcrumb span'), 'REGIONAL NO. ' + number(row));
-  assert.equal(text(root, '.portrait-meta span'), 'POKÉDEX / ' + number(row));
-  const adjacent = all(root, '.entry-pager a').filter(a => a.querySelector('strong'));
-  assert.deepEqual(adjacent.map(a => a.getAttribute('href')),
-    [records[i - 1], records[i + 1]].filter(Boolean).map(item => links.get(item.id)), id + ' navigation');
+  setText(root, '.breadcrumb span', 'REGIONAL NO. ' + number(row), id);
+  setText(root, '.portrait-meta span', 'POKÉDEX / ' + number(row), id);
+  const pager = one(root, '.entry-pager');
+  assert.equal(pager.children.length, 3, id + ' pager slots');
+  assert.equal(pager.children[1].getAttribute('href'), '/pokedex/#guide', id + ' index link');
+  for (const [slot, offset, arrow] of [[0, -1, '←'], [2, 1, '→']]) {
+    const member = records[i + offset];
+    const current = pager.children[slot];
+    const expected = member ? [links.get(member.id), 'NO. ' + number(member), member.name] : null;
+    const before = current.tagName === 'A'
+      ? [current.getAttribute('href'), text(current, 'span'), text(current, 'strong')]
+      : null;
+    assert(current.tagName === 'A' || (current.tagName === 'SPAN' && !current.textContent.trim()), id + ' invalid pager slot');
+    change(id, 'pager.' + (offset < 0 ? 'previous' : 'next'), before, expected, () => {
+      const replacement = element(member ? 'a' : 'span', member ? arrow : '');
+      if (member) {
+        replacement.setAttribute('href', expected[0]);
+        replacement.append(element('span', expected[1]), element('strong', expected[2]));
+      }
+      current.replaceWith(replacement);
+    });
+  }
   setTypes(root, '.entry-types', row);
   const category = one(root, '.entry-intro .eyebrow').firstChild;
   change(id, 'classification', category.textContent.trim(), classification + ' POKÉMON',
@@ -342,10 +391,14 @@ for (const [i, row] of records.entries()) {
   entry.save();
 }
 
-for (const card of all(index.root, '.family-card[data-cut=false]')) {
+const familyCards = all(index.root, '.family-card[data-cut=false]');
+reorderActive(familyCards, [...lines.keys()], 'family', 'families');
+for (const card of familyCards) {
   const family = card.dataset.family;
   const line = lines.get(family);
   assert.deepEqual(all(card, '.family-art a').map(a => a.getAttribute('href')), line.map(r => links.get(r.id)), family);
+  // LINE xxx is the stable family identifier, not the regional entry number.
+  field(family, 'family.', card.dataset, 'number', String(line[0].number));
   field(family, 'family.', card.dataset, 'total', String(Math.max(...line.map(total))));
 }
 const search = one(index.root, '#dex-search');
