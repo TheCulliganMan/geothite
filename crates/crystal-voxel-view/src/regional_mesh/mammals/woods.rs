@@ -199,63 +199,25 @@ fn trail_wolf(m: &mut Model, stage: i32) {
 }
 
 fn copper_wolf(m: &mut Model) {
-    m.ball(BODY, DARK, [0, 44, -7], [34, 30, 56]);
-    m.ball(BODY, LIGHT, [0, 55, -7], [35, 23, 51]);
-    m.ball(BODY, DARK, [0, 49, 23], [39, 34, 37]);
-    let brush = m.brush([0, 49, -39]);
-    m.taper(brush, DARK, [0, 49, -39], [27, 29, -79], 16, 18);
-    m.tilt(brush, LIGHT, [20, 48, -66], [13, 9, 26], [27, -25, 0]);
-    super::plume(
-        m,
-        brush,
-        [DARK, LIGHT],
-        [[17, 42, -62], [22, 27, -74], [29, 26, -92], [45, 14, -108]],
-        [16, 14],
-        Vec3::X,
-    );
+    // The approved float-copper guardian is one massive mineral wolf,
+    // with rounded natural lobes and exposed copper on the high surfaces,
+    // not a stack of armor leaves or pointed fur. Native gait preserved.
+    m.brush([0, 49, -39]);
     for s in [-1, 1] {
-        for i in 0..3 {
-            let z = 32 - i * 20;
-            super::plume(
-                m,
-                BODY,
-                [DARK, LIGHT],
-                [
-                    [s * 17, 53, z + 9],
-                    [s * 33, 64, z + 6],
-                    [s * 38, 58, z - 11],
-                    [s * 41, 40, z - 22],
-                ],
-                [10, 11],
-                Vec3::Z,
-            );
-        }
-        m.leaf(HEAD, LIGHT, [s * 8, 76, 58], [s * 33, 65, 39], 8, 5);
-        m.leaf(HEAD, DARK, [s * 19, 61, 50], [s * 33, 31, 34], 12, 8);
+        let crest = if s < 0 { super::super::CREST } else { super::super::RIGHT_CREST };
+        m.hinge(crest, [s * 14, 75, 48]);
     }
-    for (s, front, hind) in LEGS {
-        m.ball(BODY, LIGHT, [s * 24, 63, 19], [19, 18, 24]);
-        m.ball(BODY, DARK, [s * 27, 59, 23], [17, 16, 19]);
-        m.ball(BODY, WHITE, [s * 35, 75, 26], [4, 3, 4]);
-        for (joint, z) in [(front, 32), (hind, -36)] {
-            super::leg(m, joint, DARK, [s * 25, 51, z], [s * 29, 9, z], [17, 12]);
-            super::paw(m, joint, DARK, LIGHT, [s * 29, z + 4], 16);
-        }
-        m.taper(HEAD, LIGHT, [s * 14, 75, 48], [s * 22, 102, 44], 11, 1);
-        m.taper(HEAD, DARK, [s * 14, 76, 55], [s * 21, 98, 46], 7, 0);
-        m.leaf(HEAD, LIGHT, [s * 12, 67, 57], [s * 34, 38, 42], 10, 7);
+    super::super::starter_sculpts::append(m, "verdigrim");
+    let (lid, _) = m.eye_joints(HEAD, 67, 6);
+    m.pair(lid, WHITE, [13, 67, 68], [6, 6, 5]);
+    m.eyes(HEAD, [0, 67, 72], 13, 6);
+    for s in [-1, 1] {
+        m.brow([s * 13, 74, 68], LIGHT, [9, 3, 5], s * 25);
     }
-    super::head(m, super::Skull::Canine, DARK, [0, 65, 49], [27, 23, 24]);
-    m.ball(HEAD, LIGHT, [0, 54, 67], [17, 12, 18]);
-    m.ball(HEAD, DARK, [0, 51, 73], [14, 10, 14]);
-    m.taper(HEAD, LIGHT, [0, 86, 57], [0, 63, 73], 11, 2);
-    super::glare(m, [13, 67, 69], 6, LIGHT);
     super::nose(m, [56, 85], 8);
-    super::whiskers(m, LIGHT, [12, 53, 80], 18);
     let jaw = m.jaw([0, 51, 69]);
     m.ball(jaw, INK, [0, 48, 84], [12, 4, 5]);
     m.ball(jaw, DARK, [0, 44, 77], [13, 5, 10]);
-    m.pair(HEAD, WHITE, [9, 48, 85], [2, 4, 2]);
 }
 
 fn porcupine(m: &mut Model, adult: bool) {
