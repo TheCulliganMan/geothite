@@ -82,7 +82,14 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
             | Hat::Alpine
             | Hat::Hardhat
     ) {
-        let tilt = Quat::from_rotation_x(-0.076);
+        // The avatar's larger anime face needs an unobscured brows/eyes
+        // silhouette at the native steep camera. Set the cap back slightly,
+        // without tipping every occupational helmet or character costume.
+        let tilt = Quat::from_rotation_x(if style.is_some() && d.hat == Hat::Cap {
+            -0.155
+        } else {
+            -0.076
+        });
         let pivot = v(0., 3.37, 0.);
         for (p, n) in m.positions[start..].iter_mut().zip(&mut m.normals[start..]) {
             *p = (pivot + tilt * (Vec3::from_array(*p) - pivot)).to_array();

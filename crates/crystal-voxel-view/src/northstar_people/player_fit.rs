@@ -14,11 +14,11 @@ pub(super) fn tailor(m: &mut Figure, style: PlayerStyle) {
     let slim = style.build == PlayerBuild::Slim;
     let broad = style.build == PlayerBuild::Broad;
     let head_width = if broad {
-        0.532
+        0.635
     } else if slim {
-        0.501
+        0.604
     } else {
-        0.517
+        0.620
     };
     for i in 0..m.positions.len() {
         let p = Vec3::from_array(m.positions[i]);
@@ -40,9 +40,9 @@ pub(super) fn tailor(m: &mut Figure, style: PlayerStyle) {
                 (
                     v(0., 2.639, 0.032),
                     v(
-                        head_width + 0.348 * tip,
-                        0.616 + 0.227 * tip,
-                        0.571 + 0.363 * tip,
+                        head_width + 0.26 * tip,
+                        0.718 + 0.18 * tip,
+                        0.660 + 0.27 * tip,
                     ),
                 )
             }
