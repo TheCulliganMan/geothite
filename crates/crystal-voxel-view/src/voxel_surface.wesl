@@ -483,6 +483,23 @@ fn pool_optics(map: vec2<f32>, distance: f32, depth_distance: f32, deep: vec3<f3
     return result;
 }
 
+// The two Route 4 stone basins have a wide body and a narrow landing-side
+// neck, mirrored across the boardwalk. Coordinates here are their actual
+// source subtiles, not a texture or a camera-dependent footprint.
+fn formal_pool_edge(p: vec2<f32>) -> f32 {
+    let north_pool = p.y < 39.0;
+    let top = select(42.0, 13.0, north_pool);
+    let bottom = select(55.0, 34.0, north_pool);
+    let neck = select(44.0 - p.y, p.y - 32.0, north_pool);
+    let broad_side = min(p.x-49.0,67.0-p.x);
+    let narrow_side = min(p.x-52.0,64.0-p.x);
+    let shoulder = min(abs(p.y-select(44.0,32.0,north_pool)),
+        min(abs(p.x-52.0),abs(p.x-64.0)));
+    let side = select(broad_side,narrow_side,neck>0.0);
+    let inset = select(8.0,shoulder,broad_side<3.0);
+    return max(0.0,min(min(side,inset),min(p.y-top,bottom-p.y)));
+}
+
 // Value and analytic gradient of a map-anchored random field. Quintic
 // interpolation keeps slopes and their derivatives continuous at cell edges;
 // independent seeds decorrelate wave groups without per-frame random jitter.
@@ -1530,9 +1547,45 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         surface.material.base_color = vec4<f32>(surface.material.base_color.rgb * pigment,
             surface.material.base_color.a);
     }
-    // Verified park water carries source coordinates, not atlas UVs. Its flat
-    // depth tint stays registered across source cells and camera scrolling.
-    if in.uv.x > 40000.0 && in.uv.x < 60000.0 && in.uv.y < -40000.0 {
+    // Water material ownership comes from the two verified native basins
+    // after terrain fitting. Explicitly skip the generic sampled atlas mask.
+    let formal_park = in.uv.x > 54040.0 && in.uv.x < 54075.0
+        && in.uv.y > -53995.0 && in.uv.y < -53935.0;
+    let park_water = in.uv.x > 40000.0 && in.uv.x < 60000.0 && in.uv.y < -40000.0;
+    if formal_park {
+        let map = in.uv - vec2<f32>(54000.0,-54000.0);
+        let distance = formal_pool_edge(map);
+        let elapsed = (mesh_view_bindings::globals.time-terrain.water_phase.x+3600.0)%3600.0;
+        let blend = clamp(elapsed/max(terrain.water_phase.y,0.001),0.0,1.0);
+        let phase = mix(terrain.water_motion.y,terrain.water_motion.x,blend);
+        let pixel=max(length(uv_dx),length(uv_dy));
+        // Crossed, filtered capillary ripples share the native water clock.
+        // The pattern is continuous over every projected source cell.
+        let ripple0=lake_wavelet(map,vec2<f32>(0.940,0.342),1.4,-phase*2.0,47.1,pixel);
+        let ripple1=lake_wavelet(map,vec2<f32>(-0.447,0.894),2.1,phase*3.0,83.9,pixel);
+        let flow=(ripple0.yz+ripple1.yz*0.8)*0.12*smoothstep(0.05,1.2,distance);
+        water_normal=normalize(vec3<f32>(-flow.x,1.0,-flow.y));
+        let fresnel=0.025+0.975*pow(1.0-clamp(dot(water_normal,surface.V),0.0,1.0),5.0);
+        // Light through shallow clear water reveals a fine, mineral bed with
+        // real wavelength attenuation. There is no literal blue texture.
+        let depth=0.26+0.70*smoothstep(0.0,3.0,distance);
+        let refracted=refract(-surface.V,water_normal,0.75);
+        let bed_point=map+refracted.xz*depth/max(abs(refracted.y),0.5);
+        let stone=mineral_field(vec3<f32>(bed_point*0.78,17.3));
+        let grain=mineral_field(vec3<f32>(bed_point*4.1,8.7))*(1.0-smoothstep(0.12,0.52,pixel));
+        let substrate=mix(vec3<f32>(0.21,0.27,0.23),vec3<f32>(0.34,0.38,0.30),stone)
+            *(0.96+grain*0.08);
+        let transmission=exp(-depth*vec3<f32>(2.15,0.80,0.54));
+        let body=vec3<f32>(0.023,0.105,0.132);
+        let pigment=mix(body,substrate,transmission);
+        let caustic=pow(max(0.0,1.0-abs(ripple0.x+ripple1.x)*2.0),6.0)
+            *0.055*exp(-depth*1.8)*(1.0-smoothstep(0.10,0.45,pixel));
+        let meniscus=(1.0-smoothstep(0.0,0.13,distance))*0.08;
+        surface.material.base_color=vec4<f32>(pigment+vec3<f32>(0.18,0.30,0.31)*meniscus,1.0);
+        water_caustic=vec3<f32>(0.35,0.53,0.48)*caustic;
+        water_reflection=vec4<f32>(fresnel,0.38,0.42,1.0);
+        source_painted=true;
+    } else if park_water {
         let map = in.uv - vec2<f32>(50000.0, -50000.0);
         let optics = pool_optics(map, 1.8, 1.8,
             vec3<f32>(0.025, 0.12, 0.16), vec3<f32>(0.085, 0.32, 0.34),
@@ -1796,7 +1849,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         }
     }
     if terrain.water_enabled.x > 0.5 && !room_paint && !room_prop
-        && !fountain_bowl && !fountain_pool && !fountain_stone && !fountain_stream {
+        && !park_water && !fountain_bowl && !fountain_pool && !fountain_stone && !fountain_stream {
         let water = textureSampleLevel(water_mask, water_mask_sampler, in.uv, 0.0);
         let kind = water.rg;
         if max(kind.x, kind.y) > 0.5 {
