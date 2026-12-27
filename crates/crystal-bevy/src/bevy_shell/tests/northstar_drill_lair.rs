@@ -407,8 +407,22 @@ pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, t
         .min_by_key(|p| p.0)
         .unwrap_or_else(|| panic!("no open door {from} -> {to}"));
     walk(c, r, approach);
-    travel(c, dir, to, arrival);
-    finish(c);
+    for _ in 0..12 {
+        let snapshot = c.snapshot().expect("actual native warp");
+        if snapshot.overworld.map_name == to {
+            assert!(
+                snapshot.overworld.tile.x.abs_diff(arrival.0) <= 2
+                    && snapshot.overworld.tile.y.abs_diff(arrival.1) <= 2,
+                "{} arrived unexpectedly far from published landing {:?}",
+                to,
+                arrival
+            );
+            finish(c);
+            return;
+        }
+        press(c, dir);
+    }
+    panic!("{from}: native ladder did not reach {to}");
 }
 pub(super) fn actual_talk(c: &mut VisibleShellController, r: &CrystalRuntime, target: &str) {
     finish(c);

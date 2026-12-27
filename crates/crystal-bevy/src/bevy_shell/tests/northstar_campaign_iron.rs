@@ -164,7 +164,7 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         }
         road(c, r, 9, (40, 42));
         if cinematic(r) {
-            travel(c, GameButton::Up, "MnR09Cave1F", (5, 17));
+            super::super::northstar_drill_lair::actual_cross(c, r, "MnR09Cave1F");
             finish(c);
         } else {
             travel(c, GameButton::Up, "MnR09Cave1F", (13, 19));
@@ -238,7 +238,12 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
     finish(c);
     assert!(!event(c, DEPOT));
     walk_to(c, r, town_approach(r, "MnGrandRapidsSurveyDepot"));
-    travel(c, GameButton::Up, "MnGrandRapidsSurveyDepot", (12, 17));
+    travel(
+        c,
+        GameButton::Up,
+        "MnGrandRapidsSurveyDepot",
+        if cinematic(r) { (12, 19) } else { (12, 17) },
+    );
 }
 
 fn handover(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
