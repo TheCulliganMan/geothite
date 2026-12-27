@@ -499,123 +499,15 @@ pub(super) fn ship(m: &mut Model, name: &str) {
     }
 }
 
-pub(super) fn cart(m: &mut Model, name: &str) {
-    let ghost = name == "haulgeist";
-    let [iron, ore, spark, shadow] = [DARK, LIGHT, WHITE, INK].map(|i| m.pigment(i));
-    // Fold the rolled lip back inside a deep ore hopper. The wider
-    // haunted cart has glowing seams that continue around the rear.
-    let profile = [
-        (0., 18., iron),
-        (0.7, 18., iron),
-        (0.77, 23., ore),
-        (0.78, 26., ore),
-        (0.8, 28., iron),
-        (0.88, 38., iron),
-        (0.95, 49., iron),
-        (1., 51., ore),
-        (1., 56., ore),
-        (0.92, 58., ore),
-        (0.86, 56., iron),
-        (0.78, 39., shadow),
-        (0., 38., shadow),
-    ];
-    m.surface(BODY, "hopper", [48, 12], |row, theta| {
-        let (r, y, paint) = profile[row as usize];
-        let (z, x) = theta.sin_cos();
-        let bevel = |v: f32| v.signum() * v.abs().powf(0.34);
-        let p = Vec3::new(
-            bevel(x) * r * if ghost { 46. } else { 39. },
-            y,
-            bevel(z) * r * 32.,
-        );
-        let crack = if ghost && (3..7).contains(&row) {
-            ((theta * 12. + (y * 0.19).cos()).cos() - 0.72).max(0.) * 2.7
-        } else {
-            0.
-        };
-        (p, paint.lerp(ore, crack))
-    });
-    m.block(HEAD, DARK, [0, 43, 25], [21, 15, 9]);
-    visor(m, 44, 33, 10);
-    m.hinge(CREST, [0, 55, 0]);
-    m.hinge(RIGHT_CREST, [17, 55, 0]);
-    if ghost {
-        // Wisps grow together at the heap, then peel off in opposite
-        // directions as the cart's hands open.
-        for i in -2_i32..=2 {
-            let joint = if i > 0 { RIGHT_CREST } else { CREST };
-            let h = (63 - 10 * i.abs()) as f32;
-            m.surface(joint, "wisp", [20, 36], |row, theta| {
-                let t = row as f32 / 36.;
-                let (z, x) = theta.sin_cos();
-                let r = (PI * t).sin().max(0.).powf(0.59) * (16. - 8. * t);
-                let wave = (t * 8. + i as f32 * 0.43).sin() * 8.;
-                let p = Vec3::new(
-                    i as f32 * (13. + 5. * t) + wave + r * x,
-                    47. + h * t,
-                    5. - 21. * t * t + r * z,
-                );
-                let core = (z - 0.43 - 0.22 * t).max(0.);
-                (p, ore.lerp(spark, core).lerp(iron, 0.75 * t * t))
-            });
-        }
-    } else {
-        m.tilt(CREST, LIGHT, [0, 65, -4], [15, 18, 15], [0, 0, 35]);
-        m.tilt(CREST, WHITE, [-4, 72, 7], [4, 7, 3], [0, 0, -35]);
-    }
-    m.block(BODY, LIGHT, [0, 27, -27], [29, 3, 3]);
-    for (s, arm, tip, foot, hind) in SIDES {
-        m.brow(
-            [s * 11, 52, 34],
-            LIGHT,
-            [12, 3, 4],
-            s * if ghost { 21 } else { 8 },
-        );
-        m.hinge(arm, [s * 29, 47, 0]);
-        m.hinge(tip, [s * 49, 37, 7]);
-        for (j, z) in [(foot, 19), (hind, -19)] {
-            // Slanted axle brackets stay seated inside the chassis.
-            m.taper(j, DARK, [s * 24, 42, z / 2], [s * 31, 13, z], 7, 8);
-            m.taper(j, DARK, [s * 25, 13, z], [s * 43, 13, z], 13, 13);
-            m.taper(j, INK, [s * 41, 13, z], [s * 44, 13, z], 10, 10);
-            m.taper(j, LIGHT, [s * 42, 13, z], [s * 47, 13, z], 7, 4);
-            for i in -1..=1 {
-                m.tilt(j, DARK, [s * 44, 13, z], [2, 11, 2], [i * 60, 0, 0]);
-            }
-        }
-        m.ball(BODY, DARK, [s * 15, 58, 0], [17, 11, 18]);
-        m.tilt(BODY, LIGHT, [s * 30, 37, -27], [3, 15, 3], [0, 0, -s * 9]);
-        m.tilt(BODY, LIGHT, [s * 30, 37, 26], [3, 15, 3], [0, 0, -s * 9]);
-        m.tilt(BODY, LIGHT, [s * 17, 61, 9], [11, 12, 10], [0, 0, -s * 35]);
-        m.tilt(BODY, DARK, [s * 21, 63, -12], [13, 13, 12], [0, 0, s * 41]);
-        if !ghost {
-            m.taper(BODY, LIGHT, [s * 22, 51, -29], [0, 26, -27], 4, 3);
-            m.taper(BODY, DARK, [s * 17, 49, -26], [s * 17, 48, -39], 5, 4);
-            let stalk = if s < 0 { CREST } else { RIGHT_CREST };
-            m.taper(stalk, LIGHT, [s * 14, 53, 3], [s * 30, 82, -6], 6, 3);
-            m.tilt(stalk, LIGHT, [s * 27, 85, -6], [5, 10, 5], [0, 0, s * 33]);
-            m.tilt(stalk, WHITE, [s * 25, 87, -2], [2, 4, 2], [0, 0, s * 33]);
-            m.tilt(arm, DARK, [s * 35, 36, 1], [8, 13, 10], [0, 0, s * 29]);
-            m.tilt(arm, LIGHT, [s * 37, 31, 6], [8, 7, 11], [0, 0, s * 29]);
-        }
-        if ghost {
-            // Ghost fire leaks through splits along the rear seam.
-            m.taper(BODY, LIGHT, [s * 23, 53, -29], [s * 9, 42, -29], 4, 2);
-            m.taper(BODY, LIGHT, [s * 9, 42, -29], [s * 15, 36, -28], 3, 2);
-            m.taper(BODY, LIGHT, [s * 15, 36, -28], [s * 4, 26, -26], 3, 0);
-            m.leaf(BODY, LIGHT, [s * 19, 51, -24], [s * 36, 77, -35], 8, 6);
-            m.leaf(arm, DARK, [s * 27, 51, 0], [s * 58, 33, 7], 11, 12);
-            m.taper(tip, DARK, [s * 50, 44, 6], [s * 55, 23, 15], 9, 8);
-            for i in -1..=1 {
-                m.leaf(
-                    tip,
-                    LIGHT,
-                    [s * (55 + i * 4), 35, 11],
-                    [s * (48 + i * 9), 9 + i * i * 3, 30],
-                    5,
-                    5,
-                );
-            }
-        }
+pub(super) fn cart(m:&mut Model,name:&str) {
+    super::cart_authored::append(m,name);
+    let ghost=name=="haulgeist";
+    visor(m,44,33,10);
+    m.hinge(CREST,[0,55,0]);
+    m.hinge(RIGHT_CREST,[17,55,0]);
+    for (s,arm,tip,_,_) in SIDES {
+        m.brow([s*11,52,34],LIGHT,[12,3,4],s*if ghost {21}else{8});
+        m.hinge(arm,[s*29,47,0]);
+        m.hinge(tip,[s*49,37,7]);
     }
 }

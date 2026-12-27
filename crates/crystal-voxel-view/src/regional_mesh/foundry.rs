@@ -16,6 +16,7 @@ mod transport;
 mod tug_authored;
 mod wreck_authored;
 mod beacon_authored;
+mod cart_authored;
 
 const SIDES: [(i32, usize, usize, usize, usize); 2] = [
     (-1, LEFT, LEFT_TIP, LEFT_FOOT, LEFT_HIND),
