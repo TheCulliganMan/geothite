@@ -248,6 +248,11 @@ fn fit(k: &mut Kit<'_>, a: Asset, [x0, x1, z0, z1]: [f32; 4], height: f32) {
     );
 }
 fn underlay(k: &mut Kit<'_>, w: usize, h: usize, donor: [usize; 2]) {
+    // The matching analytic room material is already continuous beneath the
+    // claimed source cell. Never reproject a low-resolution donor texture.
+    if floor_material::has_furnishing_material(k) {
+        return;
+    }
     // The original painting is a fallback for a camera-clipped object. A
     // complete model covers that old miniature with the actual room-floor
     // tile; the player footing remains exactly the source's native plane.

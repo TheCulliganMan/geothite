@@ -939,12 +939,14 @@ fn build_terrain_mesh_internal_with_background(
         debug_assert!(appended, "validated gate network reservation must append");
     }
     for placement in &cable_club_placements {
-        let appended = cable_club::append(
+        let appended = cable_club::append_regional(
             &mut mesh,
             &original_cells,
             &geometry,
             placement,
             &mut claimed_by_tree,
+            frame.map_id.as_ref() == "Pokecenter2F" &&
+                frame.source_map_size_core_tiles.is_some_and(|s| s.x == 28 && s.y == 16),
         );
         debug_assert!(appended, "validated Cable Club reservation must append");
     }

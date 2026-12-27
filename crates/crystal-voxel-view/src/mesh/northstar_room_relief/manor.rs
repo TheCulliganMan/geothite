@@ -25,8 +25,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     ) {
         return false;
     }
-    // Keep the complete painted ground backing for clipping/camera cutaway.
-    k.top(0.02);
+    // Continuous analytic timber beneath the exact solid source footprint.
+
     true
 }
 fn own(mesh: &TerrainMeshData, g: &GridGeometry, p: &Plot) -> bool {
@@ -98,9 +98,24 @@ fn walnut(k: &mut Kit<'_>, pp: &[&Plot]) {
     // Two source rows become one real upright carved wall. Its 3D thickness
     // is on the blocked side of the chamber, leaving the moving aisle clear.
     k.block([0., 16., 0., 1.5, 14., 16.], f.dark);
-    k.block([0., 16., 1.5, 25., 14., 16.], f.body);
+    k.block([0., 16., 1.5, 25., 14., 15.65], f.body);
     k.block([0., 16., 25., 26.8, 13.5, 16.], f.edge);
-    full_front(k, pp, 1.55, 24.9, 16.002, 0.02);
+    let _ = pp;
+    for (a, b) in [(0.65, 7.65), (8.35, 15.35)] {
+        k.block([a, b, 2.2, 11.4, 15.65, 15.76], f.dark);
+        k.block(
+            [a + 0.55, b - 0.55, 2.9, 10.7, 15.76, 15.90],
+            [0.32, 0.15, 0.09],
+        );
+        k.block([a, b, 12.4, 23.4, 15.65, 15.76], f.dark);
+        k.block(
+            [a + 0.55, b - 0.55, 13.0, 22.8, 15.76, 15.90],
+            [0.36, 0.18, 0.10],
+        );
+    }
+    for y in [1.65, 11.65, 23.65] {
+        k.block([0., 16., y, y + 0.45, 15.6, 16.0], f.edge);
+    }
 }
 fn candle(k: &mut Kit<'_>, rear: bool) {
     let f = k.p;
@@ -361,7 +376,22 @@ fn chest(k: &mut Kit<'_>, pp: &[&Plot], upholstered: bool) {
     k.block([0.8, 15.2, 2.5, h - 0.8, 1., 14.6], f.body);
     k.block([0.35, 15.65, h - 0.8, h - 0.32, 0.5, 15.2], walnut);
     cap(k, h - 0.32, h + 0.45, [0.35, 15.65, 0.5, 15.2]);
-    lower_front(k, pp, 2.65, h - 0.95, 14.602, 0.85, 15.15);
+    let _ = pp;
+    for x in [1.25, 8.25] {
+        k.block([x, x + 6.5, 2.9, h - 1.15, 14.61, 14.79], dark);
+        k.block([x + 0.38, x + 6.12, 3.27, h - 1.5, 14.79, 14.91], walnut);
+        k.block(
+            [
+                x + 2.58,
+                x + 3.92,
+                (h + 2.5) * 0.5,
+                (h + 2.5) * 0.5 + 0.34,
+                14.92,
+                15.20,
+            ],
+            brass,
+        );
+    }
     for x in [0.85, 14.75] {
         k.block([x, x + 0.35, 2.45, h - 0.8, 14.65, 15.0], brass);
     }
@@ -373,9 +403,17 @@ fn chest(k: &mut Kit<'_>, pp: &[&Plot], upholstered: bool) {
             [0.85, 15.15, h + 0.46, h + 1.4, 1.25, 13.8],
             [0.24, 0.38, 0.36],
         );
-        top_illustration(k, pp, h + 1.42);
+        // Real upholstery seams rather than stretched source pixels.
+        k.block(
+            [1.0, 15.0, h + 1.42, h + 1.50, 2., 2.15],
+            [0.48, 0.58, 0.49],
+        );
+        k.block(
+            [1.0, 15.0, h + 1.42, h + 1.50, 12.9, 13.05],
+            [0.48, 0.58, 0.49],
+        );
     } else {
-        top_illustration(k, pp, h + 0.48);
+        // The grain-finished cap is the tabletop, not its old pixel decal.
         for x in [3.0, 11.3] {
             k.block([x, x + 1.4, 4.1, 4.45, 14.65, 15.25], brass);
         }
@@ -424,7 +462,23 @@ fn partition(k: &mut Kit<'_>, pp: &[&Plot], vertical: bool) {
     );
     cap(k, 13.5, 14.4, b);
     let z = b[3] - 0.298;
-    lower_front(k, pp, 1.8, 13.3, z, b[0] + 0.35, b[1] - 0.35);
+    let _ = pp;
+    for (a, e) in [
+        (b[0] + 0.9, (b[0] + b[1]) * 0.5 - 0.55),
+        ((b[0] + b[1]) * 0.5 + 0.55, b[1] - 0.9),
+    ] {
+        k.block([a, e, 2.1, 11.8, z, z + 0.04], dark);
+        k.block(
+            [a + 0.36, e - 0.36, 2.65, 11.25, z + 0.04, z + 0.19],
+            [0.33, 0.15, 0.08],
+        );
+        for y in [2.32, 11.48] {
+            k.block([a + 0.10, e - 0.10, y, y + 0.24, z + 0.04, z + 0.22], trim);
+        }
+        for x in [a + 0.10, e - 0.29] {
+            k.block([x, x + 0.17, 2.54, 11.45, z + 0.04, z + 0.22], trim);
+        }
+    }
     for y in [1.5, 6.3, 11.7] {
         k.block([b[0] + 0.03, b[1] - 0.03, y, y + 0.45, z, z + 0.25], trim);
     }
