@@ -604,7 +604,7 @@ fn section_family(name: &str) -> &str {
         name.get(..5).unwrap_or(name)
     }
 }
-fn chart_origin(name: &str) -> [i32; 2] {
+pub(super) fn chart_origin(name: &str) -> [i32; 2] {
     let suffix = name.get(name.len().saturating_sub(6)..).unwrap_or_default();
     let col = suffix
         .get(1..3)
@@ -776,12 +776,9 @@ pub(super) fn ice_edge(
     [x, y]: [i32; 2],
     frame: &mut BattleTransitionTile,
 ) {
-    if !matches!(
-        Region::from_map(&source.map.map_name),
-        Some(Region::Park | Region::Lakes | Region::Boreal)
-    ) {
-        return;
-    }
+    // This runs only after seasonal_water_paint has authenticated live
+    // dynamic frozen water. The same thin shore bevel belongs on every
+    // standing basin, not just the initial Lakes/Boreal route art.
     let width = i32::from(source.map.attributes.width) * 2;
     let height = i32::from(source.map.attributes.height) * 2;
     let tx = x.div_euclid(2);
