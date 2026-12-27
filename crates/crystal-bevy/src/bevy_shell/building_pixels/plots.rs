@@ -381,7 +381,7 @@ pub(super) fn build(
             ("MnGrandMarais", 31, 5, "MN_WCN_MARAIS_HARBOR_COOP") if !double => (1, 6, 4, Kind::Harbor),
             ("MnLeechLake", 19, 13, "MN_WCN_LEECH_HATCHERY_LAB") if !double => (3, 8, 6, Kind::Civic),
             ("MnMilleLacs", 17, 7, "MN_WCN_MILLE_LAKE_OBSERVATORY") if !double => (3, 8, 6, Kind::Civic),
-            ("MnDetroitLakes", 3, 17, "MN_WCN_DETROIT_SHORECRAFT") if !double => (1, 6, 4, Kind::Shop),
+            ("MnDetroitLakes", 7, 17, "MN_WCN_DETROIT_SHORECRAFT") if !double => (5, 6, 4, Kind::Shop),
             ("MnEly", 21, 27, "MN_WCN_ELY_PORTAGE_WORKSHOP") if !double => (1, 6, 4, Kind::Lodge),
             ("MnDuluth", 33, 85, "MN_DULUTH_ORE_DECK") if !double => (3, 30, 8, Kind::OreCarrier),
             ("MnDuluth", 83, 29, "MN_DULUTH_MANOR_HALL") if !double => (5, 14, 8, Kind::Manor),
