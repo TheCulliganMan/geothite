@@ -779,6 +779,59 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
             "{id} must be in the visible LCD field above the dialogue"
         );
     }
+    // Actual visible actor records must select two distinct regional ICE
+    // appearances, not the identical black stock Rocket pose. Exercise the
+    // same art upload path used by the native LCD and Guide export.
+    let snapshot = c.shell.shell.presentation_snapshot()?;
+    let mut cache = super::super::RenderedTilesetArt::default();
+    let mut images = bevy::prelude::Assets::default();
+    for (id, expected) in [
+        ("MnN2SouthConvoyCaptain", "mn_portrait_ice_operative"),
+        ("MnN2SouthConvoyCrew", "mn_portrait_ice_agent"),
+    ] {
+        let actor = world.objects.iter().find(|o| o.script == id).unwrap();
+        let bitmap = super::super::resolve_visible_object_sprite_asset_id(
+            &c.shell.asset_root,
+            &actor.sprite,
+            &snapshot.script_events.variable_sprites,
+            &snapshot.presentation.menu_icons,
+        );
+        let field = super::super::northstar_models::field(
+            &r,
+            "MnMankato",
+            actor,
+            &actor.sprite,
+            &bitmap,
+            &snapshot.script_events.variable_sprites,
+            &snapshot.presentation.menu_icons,
+        );
+        assert_eq!(field.model, expected);
+        let look = super::super::northstar_field::Look::for_actor(
+            field.design,
+            actor,
+            "MnMankato",
+            &snapshot.trainer,
+        );
+        assert!(
+            matches!(look, Some(super::super::northstar_field::Look::Person { design, .. }) if design.source == expected)
+        );
+        let palette = super::super::resolve_visible_object_palette(
+            &actor.sprite,
+            actor.pal,
+            &snapshot.presentation.sprite_palette_defaults,
+        );
+        let art = super::super::northstar_field::art(
+            &mut cache,
+            &c.shell.asset_root,
+            &bitmap,
+            look,
+            palette,
+            "day",
+            &mut images,
+        )
+        .expect("native convoy regional art");
+        assert!(art.strides.is_some(), "stock silhouette fallback for {id}");
+    }
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
     c = story_proof_read(
         c,

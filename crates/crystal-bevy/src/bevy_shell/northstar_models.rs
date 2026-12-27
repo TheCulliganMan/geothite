@@ -156,7 +156,22 @@ pub(super) fn field(
         };
     }
     let shared = resident(bitmap);
-    let model = if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
+    // These two transient Mankato actors have no battle request. Their shared
+    // stock Rocket sheets are only placeholders, not the regional ICE art.
+    // The captain is a subordinate reporting Voss's orders, not Voss himself.
+    // Store the selected regional identity here so field, Guide and 3D agree.
+    let convoy = if bitmap == "rocket" && object.object_type == "OBJECTTYPE_SCRIPT" {
+        match (map, object.script.as_str()) {
+            ("MnMankato", "MnN2SouthConvoyCaptain") => Some("mn_portrait_ice_operative"),
+            ("MnMankato", "MnN2SouthConvoyCrew") => Some("mn_portrait_ice_agent"),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let model = if let Some(convoy) = convoy {
+        convoy.to_owned()
+    } else if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
         && let Some(model) = legacy_trainer(runtime, map, &object.script)
     {
         model
