@@ -321,96 +321,11 @@ fn moose(m: &mut Model, stage: i32) {
 }
 
 fn deer(m: &mut Model, adult: bool) {
-    let leg = if adult { DARK } else { LIGHT };
     let back = if adult { -34 } else { -23 };
-    let brush = m.brush([0, 49, back - 6]);
-    m.ball(BODY, LIGHT, [0, 48, -4], [20, 17, 17 - back]);
-    m.taper(BODY, LIGHT, [0, 43, 19], [0, 75, 29], 16, 12);
-    m.taper(BODY, WHITE, [0, 42, 29], [0, 69, 37], 9, 10);
-    let [fur, leaf, cream] = [LIGHT, DARK, WHITE].map(|i| m.pigment(i));
-    super::coat(m, HEAD, [0, 74, 34], [19, 18, 20], |p| {
-        let marking = ((0.15 - (p.x.abs() - 0.48 + 0.32 * p.y).abs()) * 16.).clamp(0., 1.);
-        fur.lerp(
-            if adult { leaf } else { cream },
-            marking * (p.z * 2.).clamp(0., 1.),
-        )
-    });
-    m.ball(HEAD, WHITE, [0, 67, 49], [12, 8, 10]);
-    m.eyes(HEAD, [0, 75, 50], 10, 5);
-    super::nose(m, [70, 58], 5);
-    super::chin(m, WHITE, [63, 58], 8);
-    for (s, front, hind) in LEGS {
-        for (joint, z) in [(front, 20), (hind, back)] {
-            super::leg(m, joint, leg, [s * 12, 48, z], [s * 15, 7, z - 4], [7, 4]);
-            hoof(m, joint, if adult { INK } else { DARK }, s * 15, z - 4, 6);
-        }
-        super::plume(
-            m,
-            HEAD,
-            [leg, leg],
-            [
-                [s * 9, 78, 34],
-                [s * 22, 84, 31],
-                [s * 28, 93, 28],
-                [s * 34, 104, 34],
-            ],
-            [10, 5],
-            Vec3::Z.cross(Vec3::new(s as f32, 1., 0.)),
-        );
-        m.leaf(
-            HEAD,
-            if adult { LIGHT } else { DARK },
-            [s * 10, 81, 38],
-            [s * 30, 96, 35],
-            5,
-            3,
-        );
-        m.taper(HEAD, DARK, [s * 6, 85, 34], [s * 8, 98, 32], 4, 3);
-        if adult {
-            m.ball(HEAD, WHITE, [s * 8, 98, 32], [3, 1, 3]);
-            m.leaf(
-                brush,
-                WHITE,
-                [0, 47, back - 10],
-                [s * 23, 74, back - 27],
-                10,
-                8,
-            );
-        } else {
-            m.ball(HEAD, DARK, [s * 8, 97, 32], [5, 8, 5]);
-            for (x, y, z) in [(17, 56, -12), (15, 50, -29), (14, 59, 5)] {
-                m.ball(BODY, WHITE, [s * x, y, z], [4, 4, 4]);
-            }
-        }
-    }
-    m.tilt(
-        brush,
-        WHITE,
-        [0, 60, back - 13],
-        [9, if adult { 25 } else { 13 }, 9],
-        [-30, 0, 0],
-    );
-    if adult {
-        // Two separate guardian antlers hover beside the shoulders.
-        for (s, joint) in [(-1, CREST), (1, RIGHT_CREST)] {
-            super::plume(
-                m,
-                joint,
-                [WHITE, WHITE],
-                [
-                    [s * 28, 41, 3],
-                    [s * 33, 57, 4],
-                    [s * 54, 56, 2],
-                    [s * 56, 81, 3],
-                ],
-                [5, 6],
-                Vec3::Z,
-            );
-            m.taper(joint, WHITE, [s * 49, 64, 4], [s * 59, 88, 0], 5, 3);
-            m.taper(joint, WHITE, [s * 59, 85, 1], [s * 47, 99, -4], 4, 0);
-            for (x, y) in [(44, 60), (52, 72)] {
-                m.taper(joint, WHITE, [s * x, y, 4], [s * (x - 8), y + 17, 8], 4, 1);
-            }
-        }
-    }
+    m.brush([0, 49, back - 6]);
+    super::deer_authored::append(m, if adult { "shedstag" } else { "velvawn" });
+    // Existing expressive eyes, nose and chin keep the exact native animation.
+    m.eyes(HEAD, [0, 75, 50], 10, if adult { 5 } else { 6 });
+    super::nose(m, [70, 60], 5);
+    super::chin(m, WHITE, [64, 59], 8);
 }

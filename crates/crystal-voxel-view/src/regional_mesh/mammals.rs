@@ -8,6 +8,7 @@ use super::{HEAD, INK, LEFT_FOOT, LEFT_HIND, Model, Point, RIGHT_FOOT, RIGHT_HIN
 
 mod burrows;
 mod herds;
+mod deer_authored;
 mod starters;
 mod woods;
 
