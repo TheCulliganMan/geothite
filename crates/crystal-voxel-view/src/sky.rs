@@ -13,7 +13,7 @@ use bevy::{
     },
     shader::ShaderRef,
 };
-use crystal_render_api::{VisualWorldClock, VisualWorldFrame, VisualWorldLighting};
+use crystal_render_api::{VisualOutdoorWeather, VisualWorldClock, VisualWorldFrame, VisualWorldLighting};
 
 const SHADER: Handle<Shader> = Handle::Uuid(
     bevy::asset::uuid::Uuid::from_u128(0x4367_dc38_77ad_4e42_b18d_688e_a65f_ba90),
@@ -170,6 +170,24 @@ pub(super) fn woodland_color(horizon: Color) -> Color {
     let energy = rgb.dot(Vec3::new(0.2126, 0.7152, 0.0722));
     Color::linear_rgb(energy * 0.20, energy * 0.30, energy * 0.26)
 }
+/// A single atmospheric extinction scalar from the live controller; legacy
+/// render frames and enclosed spaces retain their existing appearance.
+pub(super) fn cloud_cover(frame: &VisualWorldFrame, weather: Option<&VisualOutdoorWeather>) -> f32 {
+    if crate::minnesota::outdoors(&frame.map_id) {
+        weather.and_then(|w| w.intensity).map_or(0., |v| v.max_element().clamp(0., 1.))
+    } else { 0. }
+}
+
+/// Neutralize horizon chroma toward cold, soft diffuse daylight. Preserve a
+/// dim but readable nocturnal overcast instead of lifting midnight to noon.
+pub(super) fn storm_color(color: Color, cover: f32) -> Color {
+    let rgb = color.to_linear().to_vec4().truncate();
+    let energy = rgb.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+    let cloud = Vec3::new(0.88, 0.96, 1.08) * energy;
+    let next = rgb.lerp(cloud, 0.68 * cover);
+    Color::linear_rgb(next.x, next.y, next.z)
+}
+
 pub(super) fn environment_colors(second: u32) -> [Vec3; 3] {
     let palette = Palette::at(second);
     let cycle = DayCycle::at_seconds(second);
@@ -234,6 +252,7 @@ fn sync(
     reduced: Option<Res<crate::ReducedMotion>>,
     clock: Option<Res<VisualWorldClock>>,
     period: Option<Res<VisualWorldLighting>>,
+    weather: Option<Res<VisualOutdoorWeather>>,
     time: Res<Time>,
     cameras: Query<Ref<Transform>, (With<VoxelWorldCamera>, Without<SkyDome>)>,
     mut domes: Query<
@@ -293,6 +312,10 @@ fn sync(
             if crate::minnesota::outdoors(&frame.map_id) {
                 sky.sun = crate::north_light::direction(second).normalize().extend(0.);
                 northstar::apply(&mut sky, &frame, second);
+                let cover = cloud_cover(&frame, weather.as_deref());
+                sky.sun.w = 1. + cover;
+                let horizon = storm_color(DayCycle::at_seconds(second).horizon, cover);
+                sky.horizon = horizon.to_linear().to_vec4().truncate().extend(sky.horizon.w);
                 // Meet the visible edge of the terrain at a high orbit.
                 // Sheltered inland horizons sit a little higher over the trees.
                 let amount = 0.92 + 0.08 * sky.cloud.w;
@@ -307,6 +330,20 @@ fn sync(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn storm_extinction_is_live_outdoor_only_and_preserves_night_energy() {
+        let mut frame = VisualWorldFrame { map_id: "MnDuluth".into(), ..Default::default() };
+        let weather = VisualOutdoorWeather { intensity: Some(Vec2::new(0.2, 0.8)) };
+        assert_eq!(cloud_cover(&frame, Some(&weather)), 0.8);
+        assert_eq!(cloud_cover(&frame, None), 0.);
+        frame.map_id = "MnGrandRapidsLoggingMuseum".into();
+        assert_eq!(cloud_cover(&frame, Some(&weather)), 0.);
+        let dark = Color::linear_rgb(0.015, 0.025, 0.055);
+        let next = storm_color(dark, 1.).to_linear().to_vec4().truncate();
+        assert!(next.max_element() < 0.06);
+        assert!(next.x > 0.015 && next.z < 0.055);
+        assert_eq!(storm_color(dark, 0.).to_linear(), dark.to_linear());
+    }
     fn grove_frame() -> VisualWorldFrame {
         let tile = crystal_render_api::VisualTile {
             column: 0,

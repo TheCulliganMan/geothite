@@ -9,7 +9,7 @@ use bevy::{
         Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
     },
 };
-use crystal_render_api::{VisualWorldClock, VisualWorldFrame, VisualWorldLighting};
+use crystal_render_api::{VisualOutdoorWeather, VisualWorldClock, VisualWorldFrame, VisualWorldLighting};
 
 // The procedural pixels describe normalized sky colors. StandardMaterial
 // consumes environment radiance in cd/m² before camera exposure; intensity 1
@@ -18,7 +18,7 @@ const SKY_RADIANCE_CD_M2: f32 = 600.0;
 
 #[derive(Resource, Default)]
 struct EnvironmentCache {
-    key: Option<u32>,
+    key: Option<(u32, u8)>,
     diffuse: Handle<Image>,
     specular: Handle<Image>,
 }
@@ -33,6 +33,7 @@ fn sync(
     frame: Res<VisualWorldFrame>,
     clock: Option<Res<VisualWorldClock>>,
     lighting: Option<Res<VisualWorldLighting>>,
+    weather: Option<Res<VisualOutdoorWeather>>,
     mut images: ResMut<Assets<Image>>,
     mut cache: ResMut<EnvironmentCache>,
     mut cameras: Query<(Entity, Option<&mut EnvironmentMapLight>), With<crate::VoxelWorldCamera>>,
@@ -48,9 +49,22 @@ fn sync(
             Some(VisualWorldLighting::Night | VisualWorldLighting::Dark) => 22 * 3600,
             _ => 12 * 3600,
         });
-    let key = second / 300;
+    // Quantize live precipitation into four change thresholds instead of
+    // regenerating all cube faces on every controller intensity change.
+    let cover = crate::sky::cloud_cover(&frame, weather.as_deref());
+    let key = (second / 300, (cover * 4.).round() as u8);
     if cache.key != Some(key) {
-        let colors = crate::sky::environment_colors(key * 300);
+        let mut colors = crate::sky::environment_colors(key.0 * 300);
+        let storm = f32::from(key.1) / 4.;
+        if storm > 0. {
+            for color in &mut colors[..2] {
+                let neutral = crate::sky::storm_color(
+                    Color::linear_rgb(color.x, color.y, color.z), storm
+                );
+                *color = neutral.to_linear().to_vec4().truncate();
+            }
+            colors[0] = colors[0].lerp(colors[1], 0.40 * storm);
+        }
         let diffuse = cubemap(colors, 8, 1, true);
         let specular = cubemap(colors, 32, 6, false);
         if cache.key.is_none() {

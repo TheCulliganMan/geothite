@@ -1988,9 +1988,8 @@ fn sync_voxel_atmosphere(
     let regional = regional_atmosphere::sample(&frame);
     // Live squalls flatten direct contrast, never dim an enclosed room. Keep
     // warm windows and snowy terrain readable instead of tinting all blue.
-    let overcast = if minnesota::outdoors(&frame.map_id) {
-        weather.as_ref().and_then(|w| w.intensity).map_or(0., |v| v.max_element().clamp(0.,1.))
-    } else { 0. };
+    let overcast = sky::cloud_cover(&frame, weather.as_deref());
+    let horizon = if overcast > 0. { sky::storm_color(horizon, overcast) } else { horizon };
     let woodland_haze = if settings.enabled && !unlit_map {
         // Routes need clear landmarks. Retain only a faint distant veil;
         // dedicated forests keep their authored atmosphere.
