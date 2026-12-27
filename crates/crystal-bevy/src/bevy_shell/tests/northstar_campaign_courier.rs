@@ -242,9 +242,9 @@ pub(super) fn capitol() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         for attempt in 0..4 {
             care(&mut c, &r);
             supplies(&mut c, &r);
-            let (door, arrival) = city_port(&r, CITY, "MnStPaulGym");
+            let (door, _) = city_port(&r, CITY, "MnStPaulGym");
             indoor_walk(&mut c, &r, door);
-            travel(&mut c, GameButton::Up, "MnStPaulGym", arrival);
+            northstar_earned_gyms::enter(&mut c, 4);
             interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 4, id));
             if try_battle(&mut c, &r, id, &flag) {
                 northstar_earned_gyms::leave(&mut c, &r, 4, CITY, door);

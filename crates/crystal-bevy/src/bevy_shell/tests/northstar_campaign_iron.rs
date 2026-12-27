@@ -279,12 +279,7 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         walk_to(c, r, (8, 10));
         travel(c, GameButton::Down, "MnDuluth", (72, 42));
         walk_to(c, r, (48, 32));
-        travel(
-            c,
-            GameButton::Up,
-            "MnDuluthGym",
-            northstar_earned_gyms::arrival(r, 8),
-        );
+        northstar_earned_gyms::enter(c, 8);
     }
     for id in [
         "MN_GYM_8_TRAINER_1",
@@ -312,12 +307,7 @@ fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
         care(c, r, "MnDuluth", (69, 32));
         if id != "MN_GYM_8" {
             walk_to(c, r, (48, 32));
-            travel(
-                c,
-                GameButton::Up,
-                "MnDuluthGym",
-                northstar_earned_gyms::arrival(r, 8),
-            );
+            northstar_earned_gyms::enter(c, 8);
         }
     }
     assert_eq!(c.shell.shell.session().state().badges.johto, [true; 8]);

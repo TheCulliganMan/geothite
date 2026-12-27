@@ -87,9 +87,9 @@ pub(super) fn current() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         for attempt in 0..4 {
             care(&mut c, &r);
             supplies(&mut c, &r);
-            let (door, arrival) = city_port(&r, "MnMinneapolis", "MnMinneapolisGym");
+            let (door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisGym");
             indoor_walk(&mut c, &r, door);
-            travel(&mut c, GameButton::Up, "MnMinneapolisGym", arrival);
+            northstar_earned_gyms::enter(&mut c, 3);
             for (trainer, side) in [(1, "WEST"), (2, "EAST")] {
                 let powered = format!("EVENT_MN_GYM_3_V2_{side}_FEED_ON");
                 if event(&c, &format!("EVENT_MN_GYM_3_TRAINER_{trainer}_DEFEATED"))

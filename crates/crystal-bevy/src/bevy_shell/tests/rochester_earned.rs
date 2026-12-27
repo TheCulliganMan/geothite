@@ -1605,12 +1605,7 @@ pub(super) fn care_badge() -> (
             heal(&mut c, &r);
             clinic_exit(&mut c, &r);
             indoor_walk(&mut c, &r, gym_front(&r));
-            travel(
-                &mut c,
-                GameButton::Up,
-                "MnRochesterGym",
-                northstar_earned_gyms::arrival(&r, 1),
-            );
+            northstar_earned_gyms::enter(&mut c, 1);
             super::minnesota_gyms::interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 1, id));
             if try_battle(&mut c, &r, id, win) {
                 break;
