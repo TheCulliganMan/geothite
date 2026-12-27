@@ -144,63 +144,111 @@ fn approach_route_trainer(
         .find_map(|(name, m)| m.objects.iter().find(|o| o.script == id).map(|o| (name, o)))
         .expect("actual installed Route 3 trainer");
     let (ox, oy) = origin(map);
-    let target = (ox + actor.x as i16, oy + actor.y as i16);
-    let start = position(c);
-    let grid = RouteGrid::new_for_battles(
-        r,
-        RouteSpec {
-            prefix: "MnR03",
-            columns: 1,
-            rows: 2,
-            tileset: "mn_headwaters",
-            start,
-            doors: std::collections::BTreeMap::from([((8, 37), "MnR03Cave1F")]),
-        },
-    );
-    let mut approaches = [
-        ((target.0 - 1, target.1), GameButton::Right),
-        ((target.0 + 1, target.1), GameButton::Left),
-        ((target.0, target.1 - 1), GameButton::Down),
-        ((target.0, target.1 + 1), GameButton::Up),
-    ]
-    .into_iter()
-    .filter_map(|(tile, facing)| {
-        grid.try_path(start, tile)
-            .map(|path| (path.len(), tile, facing))
-    })
-    .collect::<Vec<_>>();
-    approaches.sort_by_key(|entry| entry.0);
-    assert!(
-        !approaches.is_empty(),
-        "{id}: no native static approach to {target:?}"
-    );
-    for (_, tile, facing) in approaches {
-        if !try_road_with(c, r, tile, flee) || event(c, flag) {
-            return;
+    let authored = (ox + actor.x as i16, oy + actor.y as i16);
+    let mut target = authored;
+    for _ in 0..8 {
+        {
+            let w = c.shell.shell.session().overworld();
+            if &w.map.name == map {
+                let (index, actor) = w
+                    .objects
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o.script == id)
+                    .expect("actual loaded route trainer");
+                let live = w
+                    .object_runtime_tile_checked(index, actor)
+                    .expect("native trainer tile");
+                target = (ox + live.x, oy + live.y);
+                println!(
+                    "native Route 3 {id} authored={authored:?} live={target:?} eligible={} loaded={} flag={} hours=({}, {})",
+                    w.is_object_visible(actor),
+                    w.object_has_loaded_struct(index),
+                    actor.event_flag,
+                    actor.hram_x,
+                    actor.hram_y
+                );
+            }
         }
-        // The exact target's native sight challenge may already own input.
-        if c.shell.pending_trainer_intro.as_ref().is_some_and(|t| t.source_script == id)
+        let start = position(c);
+        let grid = RouteGrid::new_for_battles(
+            r,
+            RouteSpec {
+                prefix: "MnR03",
+                columns: 1,
+                rows: 2,
+                tileset: "mn_headwaters",
+                start,
+                doors: std::collections::BTreeMap::from([((8, 37), "MnR03Cave1F")]),
+            },
+        );
+        let mut approaches = [
+            ((target.0 - 1, target.1), GameButton::Right),
+            ((target.0 + 1, target.1), GameButton::Left),
+            ((target.0, target.1 - 1), GameButton::Down),
+            ((target.0, target.1 + 1), GameButton::Up),
+        ]
+        .into_iter()
+        .filter_map(|(tile, facing)| {
+            grid.try_path(start, tile)
+                .map(|path| (path.len(), tile, facing))
+        })
+        .collect::<Vec<_>>();
+        approaches.sort_by_key(|entry| entry.0);
+        assert!(
+            !approaches.is_empty(),
+            "{id}: no native static approach to {target:?}"
+        );
+        for (_, tile, facing) in approaches {
+            if !try_road_with(c, r, tile, flee) || event(c, flag) {
+                return;
+            }
+            // The exact target's native sight challenge may already own input.
+            if c.shell.pending_trainer_intro.as_ref().is_some_and(|t| t.source_script == id)
             || c.shell.pending_trainer_sight.as_ref().is_some_and(|t| t.interaction.script == id)
             || c.snapshot().expect("actual trainer sight").battle.as_ref().is_some_and(|b| matches!(&b.kind, crystal_runtime::RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == id))
         {
             let _ = try_battle(c, r, id, flag);
             return;
         }
-        press(c, facing);
-        let actual = c
-            .shell
-            .shell
-            .current_overworld_interaction_checked()
-            .expect("native route trainer approach");
-        println!(
-            "native Route 3 {id} authored={target:?} stand={tile:?} interaction={:?}",
-            actual.as_ref().map(|event| event.script.as_str())
-        );
-        if actual.is_some_and(|event| event.script == id) {
-            press(c, GameButton::A);
-            let _ = try_battle(c, r, id, flag);
-            return;
+            let now = {
+                let w = c.shell.shell.session().overworld();
+                let (index, live) = w
+                    .objects
+                    .iter()
+                    .enumerate()
+                    .find(|(_, o)| o.script == id)
+                    .expect("trainer on actual loaded chunk");
+                let live_tile = w
+                    .object_runtime_tile_checked(index, live)
+                    .expect("actual native tile");
+                (ox + live_tile.x, oy + live_tile.y)
+            };
+            if now != target {
+                println!("{id} moved from {target:?} to {now:?}; replanning");
+                target = now;
+                break;
+            }
+            press(c, facing);
+            let actual = c
+                .shell
+                .shell
+                .current_overworld_interaction_checked()
+                .expect("native route trainer approach");
+            println!(
+                "native Route 3 {id} live={target:?} stand={tile:?} actual_position={:?} interaction={:?}",
+                position(c),
+                actual.as_ref().map(|event| event.script.as_str())
+            );
+            if actual.is_some_and(|event| event.script == id) {
+                press(c, GameButton::A);
+                let _ = try_battle(c, r, id, flag);
+                return;
+            }
         }
+    }
+    if let Some(dir) = std::env::var_os("CRYSTAL_WINONA_SAVE_DIR") {
+        let _ = c.save(PathBuf::from(dir).join(format!("route-trainer-{id}-stalled.crystalsave")));
     }
     panic!("{id}: no actual native trainer interaction at any reachable adjacent tile");
 }
