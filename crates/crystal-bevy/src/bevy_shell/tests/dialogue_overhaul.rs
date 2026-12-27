@@ -447,7 +447,11 @@ pub(super) fn delivery(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShell
         assert!(!event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
         super::northstar_ice_lair::page(&mut c, "MnN2SouthIvyReportText");
         assert!(!event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
-        finish(&mut c);
+        super::winona::cinematic_read(
+            &mut c,
+            "MnN2SouthIvyReportText",
+            &["TAMARACK", "WINONA", "Route 1"],
+        );
         assert!(event(&c, "EVENT_MN_DELIVERED_ROCHESTER_PARCEL"));
         assert!(event(&c, "EVENT_MN_N2_IVY_REPORT_SENT"));
         assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
