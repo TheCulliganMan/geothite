@@ -210,45 +210,179 @@ pub(super) fn shore_tree(mesh: &mut SurfaceMeshData, base: Vec3, height: f32, id
     append_transformed(mesh, &source.solid, base, Vec3::ONE, Quat::IDENTITY);
 }
 
-// Behind the native local foreground, rounded overlapping bluffs re-create
-// the regional landform in continuous strips, not a row of pyramids. Each
-// ridge has a full descending back slope. Muted colors recede into the same
-// atmospheric fog as the native actor stage.
+// Minnesota's far landform is a sculpted terrain skin, not a line of
+// extruded wedges. The bluff rises out of the actual ground and descends on
+// the other side; small wooded summits break the horizon in three dimensions.
+fn smooth(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
+}
+fn bluff_profile(t: f32) -> f32 {
+    smooth(t / 0.43) * (1. - smooth((t - 0.57) / 0.43))
+}
+fn ridge_point(layer: usize, x: f32, t: f32, env: Env) -> Vec3 {
+    let l = layer as f32;
+    let center =
+        24.0 + l * 8.2 + 0.74 * (x * 0.19 + l * 0.7).sin() + 0.37 * (x * 0.42 - l * 0.3).cos();
+    let depth = 10.2 + l * 0.8 + (x * 0.16 + l * 1.4).sin() * 1.35;
+    let d = center + (t - 0.50) * depth;
+    // Round limestone-capped driftless bluffs, and the quieter northern
+    // uplands. Broad asymmetrical shelves are interrupted by wooded ravines.
+    let h = 1.68
+        + l * 0.94
+        + 0.60 * (x * 0.153 + l * 1.5).sin()
+        + 0.30 * (x * 0.337 - l * 0.7).cos()
+        + 0.12 * (x * 0.71 + l).sin();
+    let rise = if env == Env::Ice { h * 0.72 } else { h };
+    let profile = bluff_profile(t);
+    let ravine = wave(x * 0.46, d * 0.54) * 0.23 * profile;
+    let shelf = (smooth((t - 0.18) / 0.11) - smooth((t - 0.43) / 0.13))
+        * if layer == 0 && env != Env::Ice {
+            0.17 + 0.08 * (x * 0.42).sin()
+        } else {
+            0.06
+        };
+    p(
+        x,
+        d,
+        height(x, d, env) - 0.12 + rise * profile + ravine + shelf,
+    )
+}
+fn ridge_paint(layer: usize, x: f32, t: f32, env: Env) -> Vec3 {
+    let (shade, light) = match (layer, env) {
+        (0, Env::Ice) => (Vec3::new(0.17, 0.30, 0.34), Vec3::new(0.39, 0.51, 0.52)),
+        (_, Env::Ice) => (Vec3::new(0.32, 0.43, 0.50), Vec3::new(0.49, 0.59, 0.63)),
+        (0, _) => (Vec3::new(0.115, 0.24, 0.145), Vec3::new(0.22, 0.34, 0.215)),
+        _ => (Vec3::new(0.27, 0.37, 0.34), Vec3::new(0.40, 0.48, 0.43)),
+    };
+    let canopy =
+        (0.48 + wave(x * 1.17, t * 27.) * 0.31 + wave(x * 0.31, t * 8.) * 0.22).clamp(0., 1.);
+    let base = shade.lerp(light, canopy);
+    // Sparse bands of eroded limestone are nested in the steep slopes, not
+    // an artificial straight stripe across the entire hill.
+    if layer == 0 && env != Env::Ice {
+        let outcrop = smooth((t - 0.22) / 0.10)
+            * (1. - smooth((t - 0.35) / 0.08))
+            * smooth(((x * 0.32 + 1.3).sin() + (x * 0.73).cos() * 0.30 - 0.42) / 0.5)
+            * 0.48;
+        base.lerp(Vec3::new(0.34, 0.34, 0.26), outcrop)
+    } else {
+        base
+    }
+}
+fn ridge_copse(
+    mesh: &mut SurfaceMeshData,
+    root: Vec3,
+    r: f32,
+    h: f32,
+    phase: f32,
+    shade: Vec3,
+    pine: bool,
+) {
+    // Compact uneven crown masses are distant trees, not full expensive
+    // individual foreground models. Two lofted rings keep a real parallax
+    // silhouette from any battle angle, with no transparent sprite/cards.
+    const S: usize = 7;
+    let base = mesh.positions.len() as u32;
+    for row in 0..2 {
+        let a = row as f32;
+        for j in 0..S {
+            let theta = j as f32 * std::f32::consts::TAU / S as f32 + phase;
+            let (s, c) = theta.sin_cos();
+            let radius = r
+                * (1. + 0.17 * (theta * 3. + phase).sin())
+                * if row == 0 {
+                    0.84
+                } else if pine {
+                    0.52
+                } else {
+                    0.94
+                };
+            let rise = h * (0.19 + a * 0.46 + 0.05 * (theta * 2. + phase).sin());
+            let point = root + RIGHT * (c * radius) + BACK * (s * radius * 0.86) + Vec3::Y * rise;
+            let normal =
+                (RIGHT * c + BACK * s + Vec3::Y * (if row == 0 { 0.12 } else { 0.61 })).normalize();
+            mesh_vertex(
+                mesh,
+                point,
+                normal,
+                tint(shade, 0.81 + a * 0.23 + 0.07 * (theta + phase).cos()),
+            );
+        }
+    }
+    let tip = base + 2 * S as u32;
+    mesh_vertex(
+        mesh,
+        root + RIGHT * (r * 0.11 * phase.sin()) + Vec3::Y * h,
+        Vec3::Y,
+        tint(shade, 1.08),
+    );
+    for j in 0..S {
+        let a = base + j as u32;
+        let b = base + ((j + 1) % S) as u32;
+        let c = a + S as u32;
+        let d = b + S as u32;
+        mesh.indices.extend([a, b, d, a, d, c, c, d, tip]);
+    }
+}
 fn ridges(mesh: &mut SurfaceMeshData, env: Env) {
     if env == Env::Cave {
         return;
     }
+    // The old face had two large triangles sharing one linear peak. A
+    // regular 101 by 13 indexed mesh per ridge gives continuous slope normals
+    // across ravines, without a visible polygon seam or overdraw burden.
+    const COLS: usize = 101;
+    const ROWS: usize = 13;
     for layer in 0..2 {
-        let d = 22. + layer as f32 * 6.5;
-        let ice = env == Env::Ice;
-        let palette = if ice {
-            [Vec3::new(0.16, 0.31, 0.39), Vec3::new(0.49, 0.62, 0.69)]
-        } else {
-            [Vec3::new(0.13, 0.26, 0.17), Vec3::new(0.24, 0.39, 0.27)]
-        };
-        let at = |i: i32, row: i32| {
-            let x = i as f32 * 1.15;
-            let crest = 2.2
-                + layer as f32 * 0.65
-                + 0.76 * (x * 0.20 + layer as f32).sin()
-                + 0.47 * (x * 0.39).cos()
-                + 0.22 * (x * 0.92 + layer as f32).sin();
-            let d = d + 0.66 * (x * 0.23).sin();
-            match row {
-                0 => p(x, d - 3.1, 0.34),
-                1 => p(x, d, crest),
-                _ => p(x, d + 4.5, 0.65),
+        let first = mesh.positions.len() as u32;
+        for row in 0..ROWS {
+            let t = row as f32 / (ROWS - 1) as f32;
+            for col in 0..COLS {
+                let x = col as f32 * 0.68 - 34.;
+                let point = ridge_point(layer, x, t, env);
+                let tx =
+                    ridge_point(layer, x + 0.04, t, env) - ridge_point(layer, x - 0.04, t, env);
+                let tz =
+                    ridge_point(layer, x, t + 0.006, env) - ridge_point(layer, x, t - 0.006, env);
+                let norm = tx.cross(tz).normalize_or_zero();
+                mesh_vertex(mesh, point, norm, tint(ridge_paint(layer, x, t, env), 1.));
+                if row > 0 && col > 0 {
+                    let i = first + (row * COLS + col) as u32;
+                    let a = i - COLS as u32 - 1;
+                    let b = i - COLS as u32;
+                    let c = i - 1;
+                    mesh.indices.extend([a, b, i, a, i, c]);
+                }
             }
-        };
-        for i in -28..28 {
-            let color = tint(
-                palette[layer as usize],
-                0.96 + 0.07 * (i as f32 * 0.3).cos(),
+        }
+        // Forest occupies uneven summit stands instead of repeating exact
+        // tree icons. Small gaps expose the near bluff's pale stone shelf.
+        for i in 0..78 {
+            let id = i + layer as u32 * 280 + 1901;
+            let x = (i as f32 - 38.5) * 0.85 + (seed(id + 19) - 0.5) * 0.53;
+            if layer == 0 && (x * 0.43).sin() > 0.86 && seed(id + 47) < 0.38 {
+                continue;
+            }
+            let t = 0.47 + (seed(id + 57) - 0.5) * 0.21;
+            let root = ridge_point(layer, x, t, env) - Vec3::Y * 0.024;
+            let pine = env == Env::Ice || seed(id + 101) > 0.64;
+            let r = 0.37 + seed(id + 83) * 0.35;
+            let h = if pine {
+                0.46 + seed(id + 37) * 0.42
+            } else {
+                0.31 + seed(id + 37) * 0.42
+            };
+            let color = ridge_paint(layer, x, t, env) * (0.77 + seed(id + 81) * 0.15);
+            ridge_copse(
+                mesh,
+                root,
+                r * if pine { 0.70 } else { 1. },
+                h,
+                seed(id + 71) * 6.28,
+                color,
+                pine,
             );
-            triangle(mesh, at(i, 0), at(i + 1, 0), at(i + 1, 1), color);
-            triangle(mesh, at(i, 0), at(i + 1, 1), at(i, 1), color);
-            triangle(mesh, at(i, 1), at(i + 1, 1), at(i + 1, 2), color);
-            triangle(mesh, at(i, 1), at(i + 1, 2), at(i, 2), color);
         }
     }
 }
@@ -506,6 +640,38 @@ pub(super) fn beach(mesh: &mut SurfaceMeshData, scenery: &mut SurfaceMeshData) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn distant_bluffs_form_smooth_volumetric_woodland_without_stage_geometry() {
+        for env in [Env::Meadow, Env::Forest, Env::Ice] {
+            let mut m = SurfaceMeshData::default();
+            ridges(&mut m, env);
+            assert!(m.positions.len() > 4000 && m.positions.len() < 5200);
+            assert!(m.indices.len() / 3 < 8500);
+            assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
+            assert!(
+                m.positions
+                    .iter()
+                    .all(|&v| Vec3::from_array(v).dot(BACK) > 16.0)
+            );
+            assert!(
+                m.normals
+                    .iter()
+                    .all(|&n| Vec3::from_array(n).is_normalized())
+            );
+            for x in -18..=18 {
+                let x = x as f32;
+                let a = ridge_point(0, x, 0., env);
+                let summit = ridge_point(0, x, 0.50, env);
+                let b = ridge_point(0, x, 1., env);
+                assert!(summit.y > a.y + 0.50 && summit.y > b.y + 0.50);
+                assert!((ridge_point(0, x + 0.05, 0.5, env).y - summit.y).abs() < 0.09);
+            }
+        }
+        let mut m = SurfaceMeshData::default();
+        ridges(&mut m, Env::Cave);
+        assert!(m.positions.is_empty());
+    }
+
     #[test]
     fn stage_stays_flat_and_cleared_at_every_actor_station() {
         for env in [Env::Meadow, Env::Forest, Env::Ice, Env::Cave] {
