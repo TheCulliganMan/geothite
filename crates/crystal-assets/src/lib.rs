@@ -629,6 +629,7 @@ pub use wild_challenge::{
     WILD_CHALLENGE_MANIFEST_ID, WildChallengeRules, build_wild_challenge_modpack,
 };
 mod gym_specialties;
+mod battle_quality;
 mod operations_guard;
 mod journey_teams;
 mod journey_lessons;

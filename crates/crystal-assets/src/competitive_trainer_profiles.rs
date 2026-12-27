@@ -31,6 +31,47 @@ impl TrainerBattleProfile {
             "MN_LEADER_SIVREN" => Self::Offensive,
             "MN_LEADER_ORLIS" => Self::Setup,
             "MN_LEADER_NOREK" => Self::Endurance,
+            // The regional roster uses bespoke classes rather than generic
+            // Bug Catcher/Bird Keeper clones. Give those identities a battle
+            // preference without changing the planner or its search budget.
+            "MN_ELITE_FERN"
+            | "MN_ICE_TOVA"
+            | "MN_VAR_BOTANIST"
+            | "MN_VAR_FOSSIL_RESEARCHER"
+            | "MN_VAR_WEATHER_WATCHER"
+            | "MN_VAR_ORE_SURVEYOR"
+            | "MN_VAR_TUNNEL_ENGINEER"
+            | "MN_VAR_HARBOR_MECHANIC"
+            | "MN_VAR_FORESTER"
+            | "MN_VAR_ORCHARD_KEEPER" => Self::Setup,
+            "MN_ELITE_HALDEN"
+            | "MN_ICE_DAX"
+            | "MN_VAR_RUNNER"
+            | "MN_VAR_SNOWMOBILE"
+            | "MN_VAR_SKI_PATROLLER"
+            | "MN_VAR_SMELTER"
+            | "MN_VAR_QUARRY_WORKER" => Self::Offensive,
+            "MN_ICE_BELL"
+            | "MN_VAR_BEEKEEPER"
+            | "MN_VAR_NIGHT_NATURALIST"
+            | "MN_VAR_FORAGER"
+            | "MN_VAR_PHOTOGRAPHER" => Self::Disruption,
+            "MN_VAR_MINER"
+            | "MN_VAR_ROCKHOUND"
+            | "MN_VAR_PROSPECTOR"
+            | "MN_VAR_ICE_ANGLER"
+            | "MN_VAR_ICE_ANGLER_F"
+            | "MN_VAR_CAMP_COOK"
+            | "MN_VAR_RICE_HARVESTER" => Self::Endurance,
+            "MN_RIVAL_REED"
+            | "MN_VAR_CANOE_GUIDE"
+            | "MN_VAR_RIVER_WARDEN"
+            | "MN_VAR_BACKCOUNTRY_GUIDE"
+            | "MN_VAR_FIELD_RANGER"
+            | "MN_VAR_PARK_RANGER"
+            | "MN_VAR_WILDLIFE_RANGER"
+            | "MN_VAR_FIRE_LOOKOUT"
+            | "MN_VAR_COURIER" => Self::Switching,
             "YOUNGSTER" | "LASS" | "SAILOR" | "BLACKBELT_T" | "KARATE_KING" | "CHUCK" | "BRUNO"
             | "LT_SURGE" | "BLAINE" | "BROCK" | "PRYCE" | "FALKNER" | "CAL" => Self::Offensive,
             "MN_ELITE_VEIL" | "PSYCHIC_T" | "SAGE" | "MEDIUM" | "SCIENTIST" | "SUPER_NERD"
