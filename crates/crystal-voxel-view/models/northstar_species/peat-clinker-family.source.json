@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "asset_family": "peat-clinker-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "peat-clinker-family.blend",
+    "sha256": "f5921c3b7a25d531b9e5e4b3872f2e9039fd35e9ba65d8a91a545a2904859123"
+  },
+  "evaluated_native_mesh": {
+    "filename": "peat-clinker-family.json",
+    "sha256": "17e8ad6f1d664ace213ddcfcf814e0eefd8123cb199a8f5f9f96dacadda99eda"
+  },
+  "builder": "tools/build-northstar-peat-clinkers.py",
+  "cpu_preview": "tools/render-northstar-peat-clinkers.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "emberm",
+      "id": "MN_221",
+      "dex_number": 179,
+      "height_inches": 7,
+      "normal_rgb555": [
+        32767,
+        8798,
+        7372,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/emberm/front.2bpp": "9739da8e8a23ca42ff0334efc690b71a4606772f3c0023791a0e7b1e4b409de9",
+        "gfx/pokemon/emberm/back.2bpp": "b0a807566ba4254cc1c312767ad19668ae547dc7223707d5b119d30411141874",
+        "gfx/pokemon/emberm/normal.gbcpal": "9359aaf12b09e486cf65b21a1754cc590f288bd627d232990340e9d7888e1ea9"
+      },
+      "parts": 14,
+      "vertices": 9086,
+      "triangles": 18116,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head"
+      ]
+    },
+    {
+      "name": "smoulden",
+      "id": "MN_222",
+      "dex_number": 180,
+      "height_inches": 24,
+      "normal_rgb555": [
+        32767,
+        10780,
+        12458,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/smoulden/front.2bpp": "b15dc7006ae8e69ff06a8750194e88d80edbaa2130add6363bb88127f95409ff",
+        "gfx/pokemon/smoulden/back.2bpp": "fa027403d4428aa1a83fdeb897ba0f34c7fee274d2bc904b8fcbe6d5bb1c059a",
+        "gfx/pokemon/smoulden/normal.gbcpal": "b7c8906ab39510cf5c5e5b2fa0cf18ab705b4e24a5201fc8a68c0106190f76fd"
+      },
+      "parts": 19,
+      "vertices": 14586,
+      "triangles": 29096,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "cinderfen",
+      "id": "MN_223",
+      "dex_number": 181,
+      "height_inches": 58,
+      "normal_rgb555": [
+        32767,
+        9789,
+        15595,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/cinderfen/front.2bpp": "a79e10d350134a30ed76d7a5607c7a16724826b8fb4731be46db9e7669b901ec",
+        "gfx/pokemon/cinderfen/back.2bpp": "7693aec91bf2832cbf2265eb4e5a94e0a267cd09eab2e58f596372d07ffb85ea",
+        "gfx/pokemon/cinderfen/normal.gbcpal": "77020ba6e6a41e4543859ce16e20f32e35fc55165712429ea3a4eca207447a8d"
+      },
+      "parts": 17,
+      "vertices": 16290,
+      "triangles": 32512,
+      "native_owners": [
+        "body",
+        "crest",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}

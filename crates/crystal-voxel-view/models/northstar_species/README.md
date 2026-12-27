@@ -532,3 +532,15 @@ See berry-muffin-family.source.json for source pack and exact bank hashes.
 
     blender -b --threads 2 --python tools/build-northstar-berry-muffins.py -- target/berry-muffin-family
     blender -b --threads 2 --python tools/render-northstar-berry-muffins.py -- target/berry-muffin-family
+
+
+### Emberm, Smoulden and Cinderfen
+One/two/three fractured peat clinker slabs with a recessed hot seam,
+swept ember crests with hot cores, grounded coal toes evolving into
+articulated fists and a floating cinder spiral. Native visor and crest
+pivot preserved. 14/19/17 parts, 9086/14586/16290 vertices,
+18116/29096/32512 triangles. All independently validated for manifold,
+normal, positive volume, pigment and attached neutral bounds.
+Source provenance: peat-clinker-family.source.json.
+    blender -b --threads 2 --python tools/build-northstar-peat-clinkers.py -- target/peat-clinker-family
+    blender -b --threads 2 --python tools/render-northstar-peat-clinkers.py -- target/peat-clinker-family

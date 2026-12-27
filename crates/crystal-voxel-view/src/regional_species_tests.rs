@@ -505,6 +505,23 @@ fn apple_native_rigs_keep_veined_leaf_hinges_and_fermentation_cheek_motion() {
     }
 }
 #[test]
+fn peat_clinker_native_rigs_keep_ember_crest_and_coal_limb_motion() {
+    for name in ["emberm", "smoulden", "cinderfen"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("swept ember flame with hot core")).count(), 2);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing peat clinker native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
+#[test]
 fn berry_muffin_native_rigs_keep_folded_crown_and_wrist_motion() {
     for name in ["berryboo", "muffiend"] {
         let rig = fixture(name);

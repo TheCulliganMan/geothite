@@ -440,6 +440,14 @@ static HOTDISH: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static PEAT_CLINKERS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/peat-clinker-family.json"
+    ))
+    .expect("checked original Minnesota peat clinker family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -461,6 +469,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "emberm" | "smoulden" | "cinderfen") {
+        &*PEAT_CLINKERS
     } else if matches!(species, "berryboo" | "muffiend") {
         &*BERRY_MUFFINS
     } else if matches!(species, "flapip" | "stackajack") {
@@ -973,6 +983,19 @@ mod tests {
         }
     }
     #[test]
+    fn peat_clinkers_keep_fractured_magma_layers_and_elemental_progression() {
+        for (name, count, verts, layers) in [("emberm", 14, 9086, 1), ("smoulden", 19, 14586, 2), ("cinderfen", 17, 16290, 3)] {
+            let selected = PEAT_CLINKERS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), count);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), verts);
+            assert_eq!(selected.iter().filter(|p| p.name == "fractured peat clinker slab with recessed magma seam").count(), layers);
+            assert_eq!(selected.iter().filter(|p| p.name == "swept ember flame with hot core").count(), 2);
+            assert_eq!(selected.iter().filter(|p| p.name == "floating cinder spiral with hot helical fractures").count(), if layers == 3 { 1 } else { 0 });
+            assert_eq!(selected.iter().filter(|p| p.name == "molten fissure through articulated coal fist").count(), if layers > 1 { 2 } else { 0 });
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+    #[test]
     fn berry_muffins_preserve_calyx_and_real_crimped_crust() {
         for (name, count, verts) in [("berryboo", 12, 9372), ("muffiend", 17, 10520)] {
             let selected = BERRY_MUFFINS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -1146,6 +1169,9 @@ mod tests {
             ("stackajack", 16),
             ("berryboo", 12),
             ("muffiend", 17),
+            ("emberm", 14),
+            ("smoulden", 19),
+            ("cinderfen", 17),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],
