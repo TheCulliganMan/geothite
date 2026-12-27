@@ -82,6 +82,11 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
         let mut c = fixture(&root, &runtime, map, start);
         travel(&mut c, step, map, arrival);
         let visible = c.snapshot()?.ui.text_window_open || c.has_pending_script_work();
+        c = super::minneapolis::capture(
+            c,
+            "NORTHSTAR_CINEMATIC_QA_DIR",
+            &format!("n2-optional-{map}-{}-{}", arrival.0, arrival.1),
+        )?;
         let pages = finish(&mut c);
         assert!(
             visible || pages > 0,
@@ -103,6 +108,7 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
         c.snapshot()?.ui.pending_yes_no.is_some(),
         "Fair offer must reach an actual choice"
     );
+    c = super::minneapolis::capture(c, "NORTHSTAR_CINEMATIC_QA_DIR", "n2-optional-fair-offer")?;
     press(&mut c, B);
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_WELCOME"));
@@ -120,7 +126,13 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_CHASE"));
     assert!(!event(&c, "EVENT_MN_N2_FAIR_REUNION"));
+    c = super::minneapolis::capture(c, "NORTHSTAR_CINEMATIC_QA_DIR", "n2-optional-fair-chase")?;
     walk(&mut c, &runtime, (28, 50));
+    c = super::minneapolis::capture(
+        c,
+        "NORTHSTAR_CINEMATIC_QA_DIR",
+        "n2-optional-fair-ring-reunion",
+    )?;
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_REUNION"));
     assert!(!event(&c, "EVENT_MN_FAIR_PRIZE_CLAIMED"));
@@ -139,6 +151,13 @@ fn cinematic_optional_legendary_gates_preserved() -> Result<()> {
             flags.set_event_flag(RELEASED, true)?;
         }
         press(&mut c, Down);
+        if restored {
+            c = super::minneapolis::capture(
+                c,
+                "NORTHSTAR_CINEMATIC_QA_DIR",
+                "n2-optional-kettle-keeper",
+            )?;
+        }
         finish(&mut c);
         assert_eq!(event(&c, "EVENT_MN_N2_KETTLE_WELCOME"), restored);
         assert!(!event(&c, "EVENT_MN_DEVILS_KETTLE_CAUGHT"));
@@ -154,6 +173,13 @@ fn cinematic_optional_legendary_gates_preserved() -> Result<()> {
                 .set_event_flag(TITLE, true)?;
         }
         press(&mut c, Down);
+        if champion {
+            c = super::minneapolis::capture(
+                c,
+                "NORTHSTAR_CINEMATIC_QA_DIR",
+                "n2-optional-stillroot-arrival",
+            )?;
+        }
         finish(&mut c);
         assert_eq!(event(&c, "EVENT_MN_N2_STILLROOT_WELCOME"), champion);
         for clue in [
