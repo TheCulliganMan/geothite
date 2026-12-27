@@ -1500,14 +1500,14 @@ fn route_one(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnJosieTrailPlanText",
         &[
             "You're taking a chart to IVY? She's at the ROCHESTER POKEMON CENTER.",
-            "Stop at NELSON FARM. Practice with the two trainers there. VAREL wants you to pass her bluff test.",
+            "Meet me inside NELSON FARM, north of the road! Beat any two ROUTE 1 trainers. Then battle me on the bluff west of the farm for your GYM VOUCHER.",
         ],
     );
     text(
         room,
         "MnJosieFarmAfterText",
         &[
-            "You did it! That's your gym voucher. Find IVY at the ROCHESTER POKEMON CENTER, then see VAREL.",
+            "You did it! That's your gym voucher. VAREL is in the ROCHESTER GYM. If IVY has a field report for you, take care of it first.",
         ],
     );
     put(

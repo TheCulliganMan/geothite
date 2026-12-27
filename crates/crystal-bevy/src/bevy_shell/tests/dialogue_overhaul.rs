@@ -431,8 +431,13 @@ pub(super) fn delivery(index: usize) -> (AssetRoot, CrystalRuntime, VisibleShell
         .global
         .contains_key("EVENT_MN_N2_IVY_REPORT_SENT")
     {
-        finish(&mut c);
+        super::winona::cinematic_read(
+            &mut c,
+            "MnJosieTrailPlanText",
+            &["NELSON FARM", "ROUTE 1", "GYM VOUCHER"],
+        );
         assert!(event(&c, "EVENT_MN_JOSIE_MET"));
+        super::rochester_earned::visit_nelson(&mut c, &r);
     }
     super::rochester::trail(&mut c, &r, (0, 24));
     travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
