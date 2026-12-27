@@ -992,7 +992,7 @@ mod framing_tests {
             )),
         ]
     }
-    /// Heights match the hosted Northstar Pokédex receipts:
+    /// Heights match the hosted Northstar PokÃ©dex receipts:
     /// Kindlit 1 ft 1 in; Nibbin 8 in. Test original authored neutral and
     /// motion geometry rather than invented boxes or a visual-only scale.
     #[test]
