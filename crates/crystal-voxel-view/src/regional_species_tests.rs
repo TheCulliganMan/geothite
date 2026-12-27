@@ -437,6 +437,21 @@ fn apple_native_rigs_keep_veined_leaf_hinges_and_fermentation_cheek_motion() {
     }
 }
 #[test]
+fn kensigard_native_rig_keeps_incised_stele_and_limb_motion() {
+    let rig = fixture("kensigard");
+    assert_eq!(rig.species.name(), "kensigard");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("incised fictional rune")).count(), 1);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in [0, 2, 4] {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                .expect("existing runestone native motion clip");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+}
+#[test]
 fn peat_clinker_native_rigs_keep_ember_crest_and_coal_limb_motion() {
     for name in ["emberm", "smoulden", "cinderfen"] {
         let rig = fixture(name);
