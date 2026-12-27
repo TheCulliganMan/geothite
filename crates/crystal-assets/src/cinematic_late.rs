@@ -853,6 +853,21 @@ impl GameDataSet {
                     "Go now. I'm headed to the Pokemon Center to arrange a ride. Come see me if you need one.",
                 ],
             )?;
+            let alert = room
+                .scripts
+                .get_mut("MnN2LateMaraisAlert")
+                .and_then(Value::as_array_mut)
+                .context("alarm Josie handoff")?;
+            let at = alert
+                .iter()
+                .position(|row| row == &c("scall", &["MnN2LateAlarmJosieStage"]))
+                .context("alarm Josie staging")?;
+            alert.insert(at, c("disappear", &["MN_RADIO_JOSIE"]));
+            let at = alert
+                .iter()
+                .position(|row| row == &c("disappear", &["MN_N2_LATE_ALARMJOSIE"]))
+                .context("alarm Josie exit")?;
+            alert.insert(at + 1, c("appear", &["MN_RADIO_JOSIE"]));
             intro(
                 data,
                 room,
@@ -1324,6 +1339,32 @@ impl GameDataSet {
                     "Come visit when you have time. My next photograph can wait. I'm glad you're home.",
                 ],
             )?;
+            put(
+                room,
+                "MnN2LateHomeJosieRestore",
+                vec![
+                    c("checkevent", &["EVENT_MN_JOSIE_LEAGUE_WON"]),
+                    c("iffalse", &["MnN2LateHomeJosieRestoreEnd"]),
+                    c("appear", &["MN_FRIEND_WINONA"]),
+                    c("end", &[]),
+                ],
+            );
+            put(room, "MnN2LateHomeJosieRestoreEnd", end());
+            let finale = room
+                .scripts
+                .get_mut("MnN2LateHomeScene")
+                .and_then(Value::as_array_mut)
+                .context("home Josie handoff")?;
+            let at = finale
+                .iter()
+                .position(|row| row == &c("scall", &["MnN2LateHomeJosieStage"]))
+                .context("home Josie staging")?;
+            finale.insert(at, c("disappear", &["MN_FRIEND_WINONA"]));
+            let at = finale
+                .iter()
+                .position(|row| row == &c("disappear", &["MN_N2_LATE_HOMEJOSIE"]))
+                .context("home Josie exit")?;
+            finale.insert(at + 1, c("scall", &["MnN2LateHomeJosieRestore"]));
             Ok(())
         })?;
         Ok(())
