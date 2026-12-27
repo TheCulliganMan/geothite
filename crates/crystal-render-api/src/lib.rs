@@ -81,9 +81,17 @@ impl Plugin for VisualWorldRenderPlugin {
 
 /// Actual presentation-only precipitation from the controller RTC. None is
 /// an external/legacy producer whose authored ambiance remains supported.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VisualSkyFront {
+    Clear, Rain, Storm, Snow, Mist, Aurora, Wind, Flurries,
+}
+
 #[derive(Resource, Default, Clone, Copy, Debug, PartialEq)]
 pub struct VisualOutdoorWeather {
     pub intensity: Option<Vec2>, // x rain, y snow; each 0..1
+    /// Actual local forecast, independent of transient ninety-second showers.
+    /// Legacy and interior publishers may omit it.
+    pub front: Option<VisualSkyFront>,
 }
 
 /// Controller-authored battle-entry effects applied to the selected 3D field.

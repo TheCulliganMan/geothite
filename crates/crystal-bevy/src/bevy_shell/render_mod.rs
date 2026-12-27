@@ -109,11 +109,26 @@ fn publish_visual_world_frame(
         let next = runtime_shell.cached_snapshot.as_ref().filter(|(_, snapshot)| {
             rendered.map_name.as_deref() == Some(snapshot.overworld.map_name.as_str())
         }).map(|(_, snapshot)| {
-            let live = outdoor_precipitation::scene_weather(snapshot, runtime_shell.shell.session().state());
-            Vec2::new(live.rain, live.snow)
+            let state = runtime_shell.shell.session().state();
+            let live = outdoor_precipitation::scene_weather(snapshot, state);
+            let front = if snapshot.overworld.map_name.starts_with("Mn") && snapshot.battle.is_none()
+                && snapshot.maps.iter().find(|m|m.map_name==snapshot.overworld.map_name)
+                    .is_some_and(|m|matches!(m.attributes.environment.as_deref()
+                        .or_else(||m.metadata.as_ref().map(|v|v.environment.as_str())),
+                        Some("TOWN"|"ROUTE"|"FOREST"))) {
+                use crystal_core::northstar::weather::Weather as Front;
+                use crystal_render_api::VisualSkyFront;
+                Some(match outdoor_weather_policy::sky(&snapshot.overworld.map_name,&state.time).weather {
+                    Front::Fair => VisualSkyFront::Clear, Front::Rain => VisualSkyFront::Rain,
+                    Front::Storm => VisualSkyFront::Storm, Front::Snow => VisualSkyFront::Snow,
+                    Front::Mist => VisualSkyFront::Mist, Front::Aurora => VisualSkyFront::Aurora,
+                    Front::Wind => VisualSkyFront::Wind, Front::Flurries => VisualSkyFront::Flurries,
+                })
+            } else {None};
+            crystal_render_api::VisualOutdoorWeather {intensity:Some(Vec2::new(live.rain,live.snow)),front}
         });
         if let Some(next) = next {
-            if weather.intensity != Some(next) { weather.intensity = Some(next); }
+            if *weather != next { *weather = next; }
         }
     }
     #[cfg(feature = "voxel-view")]
