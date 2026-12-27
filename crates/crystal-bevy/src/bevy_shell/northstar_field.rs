@@ -47,7 +47,7 @@ impl<'a> Look<'a> {
     pub(super) fn model_source(self) -> Option<&'a str> {
         match self {
             Self::Person {design, skin: Some(skin)} if design.source == "mn_resident_mom" =>
-                Some(northstar_cast::FAMILY_MOM_LOOKS.iter().find(|d|d.skin==skin[1]).map_or(design.source, |d|d.source)),
+                Some(crystal_render_api::northstar_cast::FAMILY_MOM_LOOKS.iter().find(|d|d.skin==skin[1]).map_or(design.source, |d|d.source)),
             Self::Person{design,..} | Self::LinkStaff(design) => Some(design.source),
             _=>None,
         }
