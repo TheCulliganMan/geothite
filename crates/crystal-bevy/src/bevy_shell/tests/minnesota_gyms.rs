@@ -9,6 +9,8 @@ mod ely_pine_camp;
 mod gym_care;
 #[path = "gym_eight_approach.rs"]
 mod gym_eight_approach;
+#[path = "route_pacing.rs"]
+mod route_pacing;
 #[path = "gym_four_approach.rs"]
 mod gym_four_approach;
 #[path = "gym_transition_audit.rs"]
