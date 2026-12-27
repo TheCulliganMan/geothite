@@ -1,0 +1,94 @@
+{
+  "tussnip": {
+    "parts": 35,
+    "vertices": 9788,
+    "triangles": 19436,
+    "bounds_min": [
+      -22.0,
+      0.0,
+      -41.270265
+    ],
+    "bounds_max": [
+      22.0,
+      75.999999,
+      51.999998
+    ],
+    "joint_counts": {
+      "body": 3,
+      "head": 5,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "jaw": 5,
+      "brow_left": 1,
+      "crest": 1,
+      "foot_left": 2,
+      "hind_left": 2,
+      "brow_right": 1,
+      "crest_right": 1,
+      "foot_right": 2,
+      "hind_right": 2
+    }
+  },
+  "silksod": {
+    "parts": 46,
+    "vertices": 10875,
+    "triangles": 21566,
+    "bounds_min": [
+      -32.049519,
+      0.0,
+      -30.000001
+    ],
+    "bounds_max": [
+      32.049519,
+      103.670442,
+      34.720001
+    ],
+    "joint_counts": {
+      "body": 19,
+      "head": 11,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "brow_left": 1,
+      "foot_left": 2,
+      "brow_right": 1,
+      "foot_right": 2
+    }
+  },
+  "dakotaskip": {
+    "parts": 56,
+    "vertices": 14135,
+    "triangles": 28046,
+    "bounds_min": [
+      -82.695162,
+      0.0,
+      -34.0
+    ],
+    "bounds_max": [
+      82.695162,
+      113.283229,
+      40.962982
+    ],
+    "joint_counts": {
+      "body": 6,
+      "head": 3,
+      "lid_0": 4,
+      "focus_0": 4,
+      "edge_0": 2,
+      "jaw": 1,
+      "crest": 2,
+      "brow_left": 1,
+      "left": 1,
+      "tip_left": 2,
+      "hind_left": 4,
+      "foot_right": 8,
+      "foot_left": 8,
+      "crest_right": 2,
+      "brow_right": 1,
+      "right": 1,
+      "tip_right": 2,
+      "hind_right": 4
+    }
+  }
+}

@@ -529,151 +529,25 @@ pub(super) fn wriggler(m: &mut Model, name: &str) {
 }
 
 pub(super) fn skipper(m: &mut Model, name: &str) {
-    if name == "dakotaskip" {
-        m.ball(BODY, DARK, [0, 43, -3], [15, 23, 21]);
-        m.ball(BODY, LIGHT, [0, 54, 7], [19, 13, 20]);
-        m.ball(HEAD, LIGHT, [0, 68, 12], [19; 3]);
-        m.pair(HEAD, DARK, [12, 68, 21], [9, 12, 7]);
-        m.eyes(HEAD, [0, 68, 26], 11, 9);
-        let jaw = m.jaw([0, 60, 22]);
-        // The nectar tube curls back beneath the face.
-        m.taper(jaw, DARK, [0, 61, 25], [0, 53, 33], 3, 2);
-        m.taper(jaw, DARK, [0, 54, 32], [0, 56, 39], 2, 2);
-        m.taper(jaw, DARK, [0, 56, 39], [0, 60, 37], 2, 1);
-        feelers(m, DARK, LIGHT, [6, 77, 11], 23);
-        for (s, arm, tip) in WINGS {
-            m.leaf(HEAD, WHITE, [s * 4, 60, 22], [s * 22, 63, 8], 6, 5);
-            m.brow([s * 9, 77, 23], LIGHT, [8, 3, 4], -s * 11);
-            m.taper(arm, DARK, [s * 7, 51, -1], [s * 41, 59, -9], 9, 11);
-            m.leaf(BODY, WHITE, [s * 3, 61, 21], [s * 19, 42, 15], 7, 6);
-            m.leaf(BODY, LIGHT, [s * 5, 60, -8], [s * 11, 33, -22], 9, 6);
-            for (x, y, bow) in [(80, 105, 7), (64, 9, -3)] {
-                // Each wing carries a white courier arrow, with a dark
-                // submarginal line that continues around the leading edge.
-                let plan = if y > 50 {
-                    Planform::Sail
-                } else {
-                    Planform::Paddle
-                };
-                blade(
-                    m,
-                    tip,
-                    [[s * 6, 48, 0], [s * x, y, -23]],
-                    [if y > 50 { 24 } else { 20 }, 7],
-                    [s * 4, bow, 2],
-                    plan,
-                    |t, u| {
-                        let chevron = t + 0.27 * u.abs();
-                        if u.abs() > 0.9 || !(0.19..=0.92).contains(&t) {
-                            DARK
-                        } else if (0.68..0.84).contains(&chevron) {
-                            WHITE
-                        } else if chevron > 0.86 || t < 0.38 && u.abs() < 0.2 {
-                            DARK
-                        } else {
-                            LIGHT
-                        }
-                    },
-                );
-            }
-        }
-        legs_from(m, DARK, 26, 21, [4, 43, 5]);
-    } else if name == "silksod" {
-        m.ball(BODY, DARK, [0, 43, -2], [32, 39, 28]);
-        m.ball(HEAD, DARK, [0, 54, 11], [24, 19, 18]);
-        let (lid, _) = m.eye_joints(HEAD, 54, 6);
-        m.pair(lid, WHITE, [10, 54, 26], [7, 8, 5]);
-        m.eyes(HEAD, [0, 54, 31], 10, 6);
-        for s in [-1, 1] {
-            m.brow([s * 10, 61, 26], LIGHT, [9, 3, 5], -s * 14);
-            m.leaf(HEAD, WHITE, [s * 6, 61, 26], [s * 16, 73, 22], 3, 3);
-            m.leaf(HEAD, LIGHT, [s * 17, 54, 22], [s * 27, 66, 9], 6, 5);
-        }
-        for i in 0..3 {
-            m.tilt(BODY, LIGHT, [0, 15 + i * 13, 8], [32, 11, 23], [0, 0, 13]);
-        }
-        // Interleave the folded sod over the hood and around the back.
-        for s in [-1, 1] {
-            blade(
-                m,
-                HEAD,
-                [[-s * 25, 50, 11], [5, 92, -3]],
-                [17, 15],
-                [s * 3, 4, 5],
-                Planform::Sickle,
-                |_, u| {
-                    if u.abs() > 0.72 { DARK } else { LIGHT }
-                },
-            );
-            m.leaf(HEAD, LIGHT, [-s * 24, 54, 15], [s * 13, 81, 10], 10, 10);
-        }
-        blade(
-            m,
-            HEAD,
-            [[-14, 60, 0], [12, 102, -12]],
-            [19, 14],
-            [-4, 4, 3],
-            Planform::Sickle,
-            |_, u| if u.abs() > 0.81 { DARK } else { LIGHT },
-        );
-        m.leaf(HEAD, WHITE, [-19, 69, 15], [8, 96, -6], 3, 4);
-        for i in 0..3 {
-            let h = 19 + i * 18;
-            m.tilt(BODY, LIGHT, [0, h + 4, -15], [32, 11, 15], [0, 0, -19]);
-            for z in [-1, 1] {
-                m.taper(BODY, WHITE, [8, h, z * 29], [19, h + 6, z * 23], 2, 2);
-                m.taper(BODY, WHITE, [8, h + 6, z * 29], [19, h, z * 23], 2, 2);
-            }
-        }
-        for (s, foot) in FEET {
-            let toe = [s * 16, 9, 0];
-            m.taper(foot, DARK, [s * 8, 43, 0], toe, 7, 6);
-            m.ball(foot, DARK, toe, [9, 9, 11]);
-        }
-    } else {
-        abdomen(m, [[0, 25, 26], [0, 33, -41]], [20, 19, 1], |t, x, up| {
-            let groove = (PI * (3.2 * t + 0.12 * up)).sin().abs();
-            let spot = x.abs() > 0.89 && groove > 0.9;
-            (
-                0.92 + 0.11 * groove,
-                if groove < 0.31 || spot { DARK } else { LIGHT },
-            )
-        });
-        m.leaf(BODY, DARK, [0, 23, -27], [0, 55, -41], 10, 8);
-        m.leaf(BODY, LIGHT, [0, 32, -32], [0, 51, -37], 5, 4);
-        m.ball(HEAD, LIGHT, [0, 40, 22], [22; 3]);
-        m.eyes(HEAD, [0, 41, 41], 11, 7);
-        m.ball(HEAD, WHITE, [0, 30, 39], [15, 8, 7]);
-        let jaw = m.jaw([0, 28, 35]);
-        m.ball(jaw, INK, [0, 27, 43], [10, 6, 5]);
-        m.ball(jaw, LIGHT, [0, 24, 46], [6, 3, 3]);
-        m.ball(jaw, DARK, [0, 21, 41], [9, 4, 6]);
-        m.leaf(HEAD, DARK, [0, 54, 22], [0, 76, 8], 6, 4);
-        for (s, ear) in EARS {
-            m.hinge(ear, [s * 4, 54, 16]);
-            m.brow([s * 10, 49, 39], LIGHT, [8, 3, 4], -s * 9);
-            blade(
-                m,
-                ear,
-                [[s * 4, 54, 16], [s * 17, 76, 4]],
-                [7, 4],
-                [s * 3, 0, 0],
-                Planform::Sickle,
-                |_, u| if u.abs() < 0.22 { LIGHT } else { DARK },
-            );
-            m.taper(jaw, DARK, [s * 12, 28, 40], [s * 4, 22, 52], 6, 1);
-            m.leaf(HEAD, LIGHT, [s * 2, 56, 34], [s * 16, 60, 20], 6, 5);
-        }
-        m.pair(LEFT_FOOT, DARK, [14, 9, 13], [7, 9, 9]);
-        m.pair(LEFT_HIND, DARK, [14, 11, -19], [8, 11, 9]);
-        // The prolegs extend into the belly past the narrow grooves.
-        // Their upper rings follow the abdomen during recoil while the
-        // rounded pads stay planted.
-        for (s, fore, rear) in [(-1, LEFT_FOOT, LEFT_HIND), (1, RIGHT_FOOT, RIGHT_HIND)] {
-            m.taper(fore, DARK, [s * 6, 28, 7], [s * 14, 10, 13], 6, 5);
-            m.taper(rear, DARK, [s * 7, 30, -15], [s * 14, 12, -19], 7, 6);
-        }
+    let (eye_y, eye_radius, brow_y, brow_z) = match name {
+        "dakotaskip" => (68, 9, 77, 23),
+        "silksod" => (54, 6, 61, 26),
+        _ => (41, 7, 49, 39),
+    };
+    m.eye_joints(HEAD, eye_y, eye_radius);
+    if name == "dakotaskip" { m.jaw([0, 60, 22]); }
+    if name == "tussnip" { m.jaw([0, 28, 35]); }
+    for (s, ear) in EARS {
+        if name == "dakotaskip" { m.hinge(ear, [s*6, 77, 11]); }
+        if name == "tussnip" { m.hinge(ear, [s*4, 54, 16]); }
+        let brow = if s < 0 {
+            crate::regional_species::LEFT_BROW
+        } else {
+            crate::regional_species::RIGHT_BROW
+        };
+        m.hinge(brow, [s * if name == "dakotaskip" { 9 } else { 10 }, brow_y, brow_z]);
     }
+    super::super::starter_sculpts::append(m, name);
 }
 
 pub(super) fn hopper(m: &mut Model, name: &str) {

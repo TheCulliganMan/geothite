@@ -301,6 +301,16 @@ static BLUESTEM: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     assert_eq!(a.schema, 1);
     a
 });
+static SKIPPERS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/skip-family.json")).expect("checked original native skip-family");
+    assert_eq!(a.schema, 1);
+    a
+});
+static PRAIRIE_HAWKS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!("../../models/northstar_species/prairie-hawk-family.json")).expect("checked original native prairie-hawk-family");
+    assert_eq!(a.schema, 1);
+    a
+});
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -370,6 +380,10 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*FENCES
     } else if matches!(species, "burrowbill" | "bankwing") {
         &*BANK_SWALLOWS
+    } else if matches!(species, "tussnip" | "silksod" | "dakotaskip") {
+        &*SKIPPERS
+    } else if matches!(species, "vanechick" | "silohawk") {
+        &*PRAIRIE_HAWKS
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
         &*BUNTINGS
     } else {
@@ -738,6 +752,11 @@ mod tests {
             ("rimeguard", 83),
             ("burrowbill", 24),
             ("bankwing", 28),
+            ("tussnip", 35),
+            ("silksod", 46),
+            ("dakotaskip", 56),
+            ("vanechick", 38),
+            ("silohawk", 48),
             ("snowpip", 21),
             ("squallfin", 25),
             ("whitewhirl", 25),

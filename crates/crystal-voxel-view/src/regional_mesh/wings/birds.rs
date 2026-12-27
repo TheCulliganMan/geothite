@@ -187,142 +187,18 @@ pub(super) fn grouse(m: &mut Model, name: &str) {
 }
 pub(super) fn hawk(m: &mut Model, name: &str) {
     let adult = name == "silohawk";
-    m.tilt(BODY, DARK, [0, 41, 0], [24, 28, 23], [17, 0, 0]);
-    m.ball(BODY, LIGHT, [0, 40, 13], [18, 24, 15]);
-    m.ball(HEAD, DARK, [0, 69, 14], [23, 19, 20]);
+    super::super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, 69, 6);
     m.pair(lid, WHITE, [12, 69, 28], [7, 7, 5]);
     m.eyes(HEAD, [0, 69, 33], 12, 6);
     bill(m, LIGHT, [61, 27], [if adult { 25 } else { 21 }, 9, 8, 11]);
-    if adult {
-        // The mature grain guardian wears a mane of swept-back husks.
-        for i in -2_i32..=2 {
-            m.leaf(
-                HEAD,
-                DARK,
-                [4 * i, 76, 16],
-                [12 * i, 103 - 9 * i.abs(), -24],
-                9,
-                6,
-            );
-            m.leaf(BODY, DARK, [6 * i, 52, 20], [8 * i, 20, 24], 4, 3);
-        }
-    }
     for (s, ear) in EARS {
         m.hinge(ear, [s * 10, 76, 22]);
         m.brow(
-            [s * 11, 75, 30],
-            LIGHT,
             [10, 3, 5],
             s * if adult { 26 } else { 13 },
         );
-        m.leaf(HEAD, LIGHT, [s * 7, 63, 28], [s * 27, 58, 13], 5, 5);
-        m.leaf(HEAD, DARK, [s * 11, 64, 28], [s * 27, 54, 11], 6, 5);
-        m.leaf(ear, LIGHT, [s * 3, 73, 32], [s * 30, 94, -5], 6, 5);
-        m.leaf(HEAD, LIGHT, [s * 2, 70, 33], [s * 26, 79, 21], 4, 3);
-        m.leaf(HEAD, LIGHT, [s * 19, 72, 19], [s * 9, 79, -7], 5, 4);
-        m.leaf(HEAD, DARK, [s * 16, 63, 25], [s * 29, 57, -4], 9, 7);
-        m.leaf(BODY, LIGHT, [s * 12, 46, -17], [s * 26, 28, -25], 6, 6);
     }
-    for (s, arm, tip) in WINGS {
-        let span = if adult { 98 } else { 38 };
-        // Slotted coverts sit over the quills, leaving the tips free.
-        for i in 0..3 {
-            let out = if adult { 36 + 10 * i } else { 27 + 5 * i };
-            let lift = if adult { 12 } else { 0 };
-            vane(
-                m,
-                arm,
-                [s * (16 + 4 * i), 60 + i, 7],
-                [s * out, 33 + lift + i * 3, 14 - 3 * i],
-                [7, 6],
-                [s * 3, 3, 3],
-                |t, _| {
-                    if t > 0.72 { LIGHT } else { DARK }
-                },
-            );
-        }
-        m.tilt(BODY, DARK, [s * 12, 21, 2], [10, 13, 10], [0, 0, s * 13]);
-        m.leaf(BODY, LIGHT, [s * 9, 43, 25], [s * 16, 17, 14], 6, 5);
-        m.tilt(arm, DARK, [s * 23, 47, 0], [14, 18, 21], [0, 0, s * 26]);
-        blade(
-            m,
-            BODY,
-            [[s * 5, 41, -4], [s * 21, if adult { 9 } else { 15 }, -46]],
-            [13, 8],
-            [s * 2, 2, -3],
-            Planform::Fan,
-            |t, u| {
-                if (0.6..0.75).contains(&t) || u.abs() < 0.22 {
-                    LIGHT
-                } else {
-                    DARK
-                }
-            },
-        );
-        if adult {
-            // The arched leading edge overlaps the fan of long flight feathers.
-            m.tilt(arm, DARK, [s * 42, 55, 2], [30, 13, 13], [0, 0, -s * 10]);
-            for i in 0..3 {
-                m.leaf(
-                    arm,
-                    LIGHT,
-                    [s * (22 + i * 9), 63, -2],
-                    [s * (46 + i * 9), 42, -11],
-                    5,
-                    5,
-                );
-            }
-        } else {
-            m.leaf(arm, LIGHT, [s * 14, 60, -7], [s * 36, 38, -21], 7, 7);
-        }
-        for i in 0..4 {
-            let to = [
-                s * (span - i * (span / 8)),
-                if adult { 58 - i * 14 } else { 13 + i * 6 },
-                -8 * i,
-            ];
-            let root = [13 * s, 64 - i * 4, 5];
-            blade(
-                m,
-                arm,
-                [root, to],
-                [14, 8],
-                [s * 8, if adult { 13 } else { 7 }, -7],
-                Planform::Sickle,
-                |t, u| {
-                    if (t + 0.13 * u.abs() > 0.72 && t < 0.83) || u.abs() < 0.08 && t > 0.35 {
-                        LIGHT
-                    } else {
-                        DARK
-                    }
-                },
-            );
-            m.leaf(
-                tip,
-                LIGHT,
-                [
-                    (root[0] + to[0]) / 2,
-                    (root[1] + to[1]) / 2 + if adult { 7 } else { 3 },
-                    6 - i * 4,
-                ],
-                [to[0], to[1] - 2, to[2]],
-                8,
-                5,
-            );
-        }
-    }
-    // A compass vane rises from the rump.
-    let pivot = [32, 76, -52];
-    m.taper(BODY, LIGHT, [0, 30, -10], [12, 44, -50], 8, 5);
-    m.taper(BODY, LIGHT, [12, 44, -50], pivot, 5, 3);
-    m.taper(BODY, LIGHT, [12, 76, -52], [57, 76, -52], 3, 3);
-    for dy in [-9, 9] {
-        m.taper(BODY, LIGHT, [21, 76, -52], [10, 76 + dy, -52], 4, 2);
-        m.taper(BODY, LIGHT, [52, 76 + dy, -52], [69, 76, -52], 3, 2);
-    }
-    m.taper(BODY, LIGHT, [52, 76, -52], [71, 76, -52], 11, 0);
-    m.ball(BODY, LIGHT, [32, 82, -52], [6; 3]);
     toes(m, LIGHT, 13, 4);
 }
 
