@@ -146,3 +146,32 @@ fn route_pacing_native_geometry_receipt() -> anyhow::Result<()> {
     std::fs::write(path, serde_json::to_vec(&receipt)?)?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires published Minnesota compiled pack"]
+fn route_pacing_talk_only_optional_battle_is_playable() {
+    let (root, r, _) = load();
+    let mut c = controller(
+        &root,
+        &r,
+        &json!({"id":"MnR03C00R01","arrival_core":[17,6],"slot":3}),
+        false,
+    );
+    let before = c.snapshot().expect("optional battle start");
+    assert!(
+        before.battle.is_none(),
+        "short through-route no longer starts this fight"
+    );
+    interact(&mut c, &r, (16, 6));
+    for _ in 0..96 {
+        let s = c.snapshot().expect("optional trainer interaction");
+        if let Some(battle) = s.battle {
+            assert!(
+                matches!(battle.kind, crystal_runtime::RuntimeBattleKind::Trainer {ref trainer_id,..} if trainer_id=="MN_R03_T06")
+            );
+            return;
+        }
+        press(&mut c, GameButton::A);
+    }
+    panic!("A-button invitation did not start the original optional match");
+}
