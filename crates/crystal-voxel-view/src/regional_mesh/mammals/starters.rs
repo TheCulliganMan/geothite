@@ -155,8 +155,12 @@ fn portabeau(m: &mut Model) {
     m.block(BODY, WHITE, [12, 48, 27], [4, 4, 3]);
     m.block(BODY, DARK, [12, 48, 30], [2, 2, 1]);
     for (s, arm) in [(-1, LEFT), (1, RIGHT)] {
-        m.block(BODY, WHITE, [s * 17, 51, -46], [5, 4, 2]);
-        m.block(BODY, DARK, [s * 17, 51, -47], [3, 2, 2]);
+        // The authored rounded pack tapers to z=-39.5 here, not the
+        // old flat block's z=-46 back. Seat the buckle through the actual
+        // curved canvas, with its inset sharing the white buckle volume.
+        // Both remain on BODY, so no tail/arm motion can separate them.
+        m.block(BODY, WHITE, [s * 17, 51, -41], [5, 4, 4]);
+        m.block(BODY, DARK, [s * 17, 51, -44], [3, 2, 2]);
         m.tilt(arm, LIGHT, [s * 29, 48, 6], [12, 14, 14], [20, 0, s * 18]);
         m.taper(arm, LIGHT, [s * 31, 44, 7], [s * 27, 49, 25], 10, 10);
         m.taper(BODY, DARK, [s * 24, 61, 13], [s * 18, 42, 24], 6, 4);
