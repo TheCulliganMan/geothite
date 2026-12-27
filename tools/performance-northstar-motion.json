@@ -1,0 +1,584 @@
+[
+  {
+    "name": "northstar-route1-motion",
+    "map": "MnR01C00R00",
+    "tile": [
+      5,
+      8
+    ],
+    "fixture": "field",
+    "prepare": [],
+    "steps": [
+      {
+        "key": "right",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            7,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            7,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            4,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            4,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            5,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            7,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            7,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            4,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            4,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            5,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            7,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            7,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            4,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            4,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnR01C00R00",
+          "tile": [
+            5,
+            8
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      }
+    ],
+    "continuous_movement": true,
+    "seconds": 12
+  },
+  {
+    "name": "northstar-rochester-motion",
+    "map": "MnRochester",
+    "tile": [
+      35,
+      6
+    ],
+    "fixture": "field",
+    "prepare": [],
+    "steps": [
+      {
+        "key": "left",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            32,
+            6
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            32,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            35,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            35,
+            6
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            32,
+            6
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            32,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            35,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            35,
+            6
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            32,
+            6
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            32,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            35,
+            9
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnRochester",
+          "tile": [
+            35,
+            6
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      }
+    ],
+    "continuous_movement": true,
+    "seconds": 12
+  },
+  {
+    "name": "northstar-fair-motion",
+    "map": "MnStateFairgrounds",
+    "tile": [
+      58,
+      24
+    ],
+    "fixture": "field",
+    "prepare": [],
+    "steps": [
+      {
+        "key": "left",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            26
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            26
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            26
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            26
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "down",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            26
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "left",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            26
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "up",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            54,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      },
+      {
+        "key": "right",
+        "until": {
+          "map": "MnStateFairgrounds",
+          "tile": [
+            58,
+            24
+          ],
+          "battle": false
+        },
+        "timeout_seconds": 10
+      }
+    ],
+    "continuous_movement": true,
+    "seconds": 12
+  }
+]
