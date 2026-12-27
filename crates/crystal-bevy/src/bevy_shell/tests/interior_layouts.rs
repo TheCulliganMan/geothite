@@ -484,3 +484,104 @@ fn northstar_room_relief_native_collision_and_mesh_receipt() {
         );
     }
 }
+
+/// Prior native GPU capture showed the stock house pink carpet/black cabinet
+/// textures in the real 3D manor. The 3D compositor must sample the same
+/// authored Classic artwork while retaining native collision/shape IDs.
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn manor_3d_frame_preserves_classic_room_art() {
+    use super::super::{normalize_palette_component, publish_visual_world_frame, render_playfield};
+    use bevy::prelude::{IntoScheduleConfigs, Update};
+    use crystal_render_api::VisualWorldFrame;
+    let (root, runtime) = winona::load();
+    for (name, at, samples) in [
+        (
+            "MnDuluthManorHall",
+            (10, 6),
+            [(9usize, 6usize), (10, 6), (5, 1), (2, 6)],
+        ),
+        (
+            "MnDuluthManorGallery",
+            (12, 6),
+            [(12, 6), (12, 10), (18, 6), (10, 2)],
+        ),
+        (
+            "MnDuluthManorAttic",
+            (12, 6),
+            [(12, 6), (12, 10), (10, 8), (2, 5)],
+        ),
+    ] {
+        let controller = fixture(&root, &runtime, name, at);
+        let mut app = super::menu_render_test_app(controller.shell);
+        app.init_resource::<VisualWorldFrame>()
+            .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+        app.update();
+        app.update();
+        let frame = app.world().resource::<VisualWorldFrame>();
+        assert!(frame.active, "{name}");
+        let imgs = app.world().resource::<Assets<Image>>();
+        let atlas = imgs.get(&frame.map_texture).expect("actual 3D map atlas");
+        let atlas_pixels = atlas.data.as_ref().expect("CPU atlas pixels");
+        let stride = atlas.texture_descriptor.size.width as usize * 4;
+        let source = &runtime.data().maps[name];
+        let w = usize::from(source.attributes.width);
+        let painted = timber_interiors::resolve(
+            name,
+            &source.attributes.tileset_name,
+            w,
+            &source.blocks,
+            &[],
+        )
+        .expect("room drawing")
+        .expect("native authored room");
+        for (x, y) in samples {
+            let cell = painted.cells[y * w * 2 + x].expect("complete painted room square");
+            assert!(
+                cell.classic_only(),
+                "fixture must exercise the former stock fallback"
+            );
+            for (q, glyph) in cell.classic().glyphs().iter().enumerate() {
+                let col = x * 2 + q % 2;
+                let row = y * 2 + q / 2;
+                let c = usize::try_from(col as i32 - frame.grid_origin.x).unwrap();
+                let r = usize::try_from(row as i32 - frame.grid_origin.y).unwrap();
+                let tile = &frame.tiles[r * frame.grid_size.x as usize + c];
+                assert_eq!(
+                    tile.source.tileset_id.as_ref(),
+                    source.attributes.tileset_name.as_str(),
+                    "{name}: raw source bank must not change"
+                );
+                assert_eq!(
+                    tile.source.metatile_id,
+                    source.blocks[y / 2 * w + x / 2],
+                    "{name}: raw source block must not change"
+                );
+                let image = imgs.get(&tile.texture).unwrap();
+                let pixels = image.data.as_ref().unwrap();
+                assert_eq!(pixels.len(), 256);
+                // The optional plank-joint painter can alter only the last
+                // row. Actual visible texture and composed atlas must agree
+                // with every upper-row source pixel, including the rug.
+                for i in 0..56 {
+                    let ink = glyph.indices[i] as usize;
+                    let expected = std::array::from_fn::<_, 3, _>(|a| {
+                        normalize_palette_component(glyph.colors[ink * 3 + a])
+                    });
+                    assert_eq!(
+                        &pixels[i * 4..i * 4 + 3],
+                        &expected,
+                        "{name} ({x},{y}) quadrant {q} pixel {i}: projected native texture"
+                    );
+                    let off = (r * 8 + i / 8) * stride + (c * 8 + i % 8) * 4;
+                    assert_eq!(
+                        &atlas_pixels[off..off + 3],
+                        &expected,
+                        "{name} ({x},{y}) quadrant {q} pixel {i}: composed 3D atlas"
+                    );
+                }
+            }
+        }
+    }
+}

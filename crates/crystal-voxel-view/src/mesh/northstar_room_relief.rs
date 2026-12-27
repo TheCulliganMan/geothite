@@ -28,6 +28,11 @@ fn plans() -> &'static [Plan] {
             .expect("reviewed native room relief plans")
     })
 }
+/// These source-complete projected rooms have explicit native relief. Their
+/// original painted Classic room cells are the 3D surface texture as well.
+pub(crate) fn contains(map: &str) -> bool {
+    plans().iter().any(|p| p.map == map)
+}
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Plot {
     column: usize,
@@ -342,7 +347,9 @@ impl Kit<'_> {
     }
     fn wall(&mut self, h: f32) {
         let f = self.p;
-        self.block([0., 16., 0., h, 0., 16.], f.body);
+        // Partition the cap, body and plinth; never stack coincident top
+        // triangles. The native GPU showed a checker of alternating materials.
+        self.block([0., 16., 1.15, h - 1.25, 0., 16.], f.body);
         self.block([0., 16., 0., 1.15, 0., 16.], f.dark);
         self.block([0., 16., h - 1.25, h, 0., 16.], f.cap);
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);

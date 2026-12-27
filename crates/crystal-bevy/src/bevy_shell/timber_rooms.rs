@@ -46,6 +46,8 @@ struct Cell {
     base: u16,
     #[cfg(any(test, feature = "voxel-view"))]
     fixture: Option<u16>,
+    #[cfg(any(test, feature = "voxel-view"))]
+    authored_shape: bool,
 }
 
 pub(super) struct Drawing {
@@ -194,6 +196,8 @@ impl Room {
                 base: original,
                 #[cfg(any(test, feature = "voxel-view"))]
                 fixture: None,
+                #[cfg(any(test, feature = "voxel-view"))]
+                authored_shape: true,
             })
         };
         let cells = (0..width * height * 4)
@@ -227,6 +231,14 @@ impl Room {
         images: &mut Assets<Image>,
     ) -> Self {
         let width = usize::from(source.map.attributes.width);
+        // A Classic::Only illustration historically served the 2D view
+        // while older 3D fixtures used their stock bank. Our explicitly
+        // mapped native relief consumes the complete painted wall/floor art
+        // instead, but must not substitute the old modeled shape identity.
+        #[cfg(feature = "voxel-view")]
+        let modeled_native_art = crystal_voxel_view::native_room_relief_map(&source.map.map_name);
+        #[cfg(not(feature = "voxel-view"))]
+        let modeled_native_art = false;
         let clinic_tray = matches!(
             interior.cells.first(),
             Some(Some(cell)) if cell.name == "clinicMachineNW"
@@ -283,7 +295,7 @@ impl Room {
                     .and_then(|_| classic.walkable_border());
                 let (flat, edge) = draw(border.unwrap_or_else(|| classic.glyphs()), &classic_plank);
                 let base = if cell.classic_only() {
-                    None
+                    modeled_native_art.then_some(flat)
                 } else if cell.has_finish() || border.is_some() || plank != classic_plank {
                     Some(draw(cell.glyphs(), &plank).0)
                 } else {
@@ -300,6 +312,8 @@ impl Room {
                     base: cell.block,
                     #[cfg(any(test, feature = "voxel-view"))]
                     fixture: crystal_render_api::timber::furniture(cell.name),
+                    #[cfg(any(test, feature = "voxel-view"))]
+                    authored_shape: !cell.classic_only(),
                 })
             })
             .collect();
@@ -324,7 +338,11 @@ pub(super) fn prepare(
 ) -> Result<()> {
     // Parse the shared room drawings while the player is outside. Resolution
     // still uses the same LazyLock if the player arrives before the worker.
-    #[cfg(all(feature = "standalone", not(feature = "voxel-view"), not(target_arch = "wasm32")))]
+    #[cfg(all(
+        feature = "standalone",
+        not(feature = "voxel-view"),
+        not(target_arch = "wasm32")
+    ))]
     {
         static PRELOAD: std::sync::Once = std::sync::Once::new();
         if !PRELOAD.is_completed()
@@ -339,16 +357,20 @@ pub(super) fn prepare(
             && let Some(pool) = bevy::tasks::AsyncComputeTaskPool::try_get()
         {
             PRELOAD.call_once(|| {
-                pool.spawn(async { timber_interiors::preload_drawings() }).detach();
+                pool.spawn(async { timber_interiors::preload_drawings() })
+                    .detach();
             });
         }
     }
     for source in sources {
         let map = source.map;
-        if (!map.map_name.starts_with("Mn") && !crystal_assets::link_club::is_link_club_map(&map.map_name))
+        if (!map.map_name.starts_with("Mn")
+            && !crystal_assets::link_club::is_link_club_map(&map.map_name))
             || source.art_key.time_of_day == "dark"
-            || !(matches!(map.attributes.environment.as_deref(), Some("INDOOR" | "GATE"))
-                || map.map_name == "MnLeagueLobby"
+            || !(matches!(
+                map.attributes.environment.as_deref(),
+                Some("INDOOR" | "GATE")
+            ) || map.map_name == "MnLeagueLobby"
                 || (map.attributes.environment.as_deref() == Some("DUNGEON")
                     && (timber_interiors::headquarters(&map.map_name)
                         || timber_interiors::has_landmark_plan(&map.map_name)
@@ -454,6 +476,7 @@ impl Cache {
     ) {
         if let Some((room, cell)) = self.cell(source, x, y)
             && cell.drawings.is_some()
+            && cell.authored_shape
             && let Some(sheet) = &room.sheet
         {
             tile.tileset_id = Arc::clone(sheet);

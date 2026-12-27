@@ -293,6 +293,11 @@ pub use profile::{
     support_height, supports_frame_profile,
 };
 
+/// Opt-in for projected Classic room textures. The host keeps native shape
+/// identities while publishing the exact painted surfaces for these rooms.
+pub fn native_room_relief_map(map:&str)->bool {
+    mesh::northstar_room_relief::contains(map)
+}
 /// Count the production window emitters in a complete outdoor map mesh, before
 /// selecting the nearest visible sources. Interior maps have no exterior lights.
 pub fn audit_city_window_sources(map: &str, mesh: &SurfaceMeshData) -> Option<usize> {
