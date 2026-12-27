@@ -66,13 +66,13 @@ const CACHES: &[Cache] = &[
         approach: (25, 20),
         ground: "WALL",
     },
-    // Golden prairie thicket tucked off the field lanes.
+    // Remote ledge behind the upper wheat-field walking lanes.
     Cache {
         map: "MnR16C00R00",
-        id: "PRAIRIE_THICKET",
+        id: "PRAIRIE_LEDGE",
         item: "HP_UP",
-        target: (29, 27),
-        approach: (30, 27),
+        target: (49, 17),
+        approach: (49, 16),
         ground: "WALL",
     },
     // A visibly split tree stump set into the pines below the trail.
