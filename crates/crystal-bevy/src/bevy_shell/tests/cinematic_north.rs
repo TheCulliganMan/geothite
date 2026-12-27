@@ -178,11 +178,12 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
 fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
     let (root, r, mut c) = fixture(
         "MnR09Cave1F",
-        (5, 17),
+        (9, 4),
         &[REPORT],
         Some((6, "ENGINE_GLACIERBADGE")),
     );
-    // Explicit losing fixture. Beyond this setup use only native player inputs.
+    // Explicit losing fixture beside the actual foreman, avoiding an unrelated
+    // wild encounter before the intended 1-HP defeat. Beyond setup, use native inputs.
     let state = c.shell.shell.session_mut().state_mut();
     let party = state
         .storage
