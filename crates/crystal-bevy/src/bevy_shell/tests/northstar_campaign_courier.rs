@@ -58,27 +58,7 @@ fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
         c.snapshot().expect("native clinic").overworld.map_name,
         CLINIC
     );
-    indoor_walk(c, r, (3, 3));
-    let money = c.shell.shell.session().state().money;
-    press(c, GameButton::Up);
-    press(c, GameButton::A);
-    finish(c);
-    assert!(
-        c.snapshot()
-            .expect("free native care")
-            .party
-            .slots
-            .iter()
-            .all(|s| {
-                s.pokemon.hp == s.pokemon.max_hp
-                    && s.pokemon.status.is_none()
-                    && s.pokemon
-                        .moves
-                        .iter()
-                        .all(|m| m.current_pp == r.data().moves[&m.name].pp)
-            })
-    );
-    assert_eq!(c.shell.shell.session().state().money, money);
+    super::super::rochester_earned::heal_party(c, r);
     assert_eq!(
         c.shell
             .shell
