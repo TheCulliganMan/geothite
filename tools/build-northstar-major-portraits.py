@@ -15,30 +15,37 @@ for r,c in roles.items():
  mat[r]=m
 def bl(p):x,y,z=p;return(x,-z,y)
 def nt(p):return[round(p.x,6),round(p.z,6),round(-p.y,6)]
-def make(group,name,role,verts,faces,sub=1):
+def make(group,name,role,verts,faces,sub=1,tones=None):
  me=bpy.data.meshes.new(name);me.from_pydata([bl(v)for v in verts],[],faces);me.update()
  bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(me);bm.free()
  ob=bpy.data.objects.new(name,me);coll.objects.link(ob);me.materials.append(mat[role])
  ob['native_group']=group;ob['semantic_material']=role
+ if tones is not None:
+  assert len(tones)==len(me.vertices) and sub==0
+  a=me.color_attributes.new(name='NativeHairTone',type='FLOAT_COLOR',domain='POINT')
+  for i,tone in enumerate(tones):a.data[i].color=(tone,tone,tone,1)
  for p in me.polygons:p.use_smooth=True
  if sub:
   mod=ob.modifiers.new('Tailored sculpt smooth','SUBSURF');mod.levels=sub;mod.render_levels=sub
  bpy.context.view_layer.update();g=bpy.context.evaluated_depsgraph_get();ev=ob.evaluated_get(g)
  m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=g);m.calc_loop_triangles()
- parts.append(dict(group=group,name=name,role=role,positions=[nt(v.co)for v in m.vertices],normals=[nt(v.normal)for v in m.vertices],indices=[i for t in m.loop_triangles for i in t.vertices]));ev.to_mesh_clear()
+ part=dict(group=group,name=name,role=role,positions=[nt(v.co)for v in m.vertices],normals=[nt(v.normal)for v in m.vertices],indices=[i for t in m.loop_triangles for i in t.vertices])
+ if tones is not None:part['tone']=[round(float(v.color[0]),5)for v in m.color_attributes['NativeHairTone'].data]
+ parts.append(part);ev.to_mesh_clear()
 PI=math.pi
 def clamp(x):return max(0,min(1,x))
-def shell(group,name,role,rows,sides,sample,sub=0):
- verts=[];faces=[]
+def shell(group,name,role,rows,sides,sample,sub=0,tone=None):
+ verts=[];faces=[];tones=[]
  for j in range(rows+1):
   for i in range(1 if j in (0,rows) else sides):
-   verts.append(sample(j/rows,2*PI*i/sides))
+   t=j/rows;a=2*PI*i/sides;verts.append(sample(t,a))
+   if tone is not None:tones.append(tone(t,a))
  def ring(j,i):return 1+(j-1)*sides+i%sides
  for i in range(sides):
   faces.append((0,ring(1,i),ring(1,i+1)))
   for j in range(1,rows-1):faces.append((ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)))
   faces.append((ring(rows-1,i),len(verts)-1,ring(rows-1,i+1)))
- make(group,name,role,verts,faces,sub)
+ make(group,name,role,verts,faces,sub,tones if tone is not None else None)
 
 def cap(group,front,back,radius,top):
  # Fit the exterior to the actual native Face rows instead of a free
@@ -48,13 +55,32 @@ def cap(group,front,back,radius,top):
            (3.173,.590,.525,.001),(3.314,.545,.496,-.006),
            (3.478,.500,.456,-.011),(3.601,.363,.350,-.015),
            (3.669,.151,.168,-.015)]
+ count,sweep,volume,nape,scallop={'reed':(8,5.1,.065,.050,.11),'voss':(12,-3.2,.025,.16,.040),'ivy':(9,-6.6,.046,.020,.050)}[group]
+ def rear_flow(a,q):
+  rear=clamp((.18-math.cos(a))/.99)
+  phase=count*a+sweep*q+.35*math.sin(3*a+.5)
+  return rear,(.5+.5*math.cos(phase))**2.6,(.5+.5*math.cos(phase+.8))**5
+ def tone(t,a):
+  q=clamp((t-.20)/.80);rear,strand,ribbon=rear_flow(a,q)
+  return 1+rear*math.sin(PI*q)**.63*(-.12+.16*strand+.075*ribbon)-rear*.10*(1-q)**7
+ # Smooth radius-squared support interpolation follows the native skull
+ # without the obvious horizontal terraces in the previous rear turntable.
+ # Monotone Hermite slopes keep each span inside its authored support rows.
+ rows=[(2.84,.445,.465,.036),*envelope,(top,0.,0.,-.015)]
+ def support(column):
+  ys=[r[0] for r in rows];xs=[r[column]**2 if column<3 else r[column] for r in rows]
+  slopes=[(xs[i+1]-xs[i])/(ys[i+1]-ys[i]) for i in range(len(rows)-1)]
+  ds=[slopes[0]]
+  for i in range(1,len(rows)-1):
+   a,b=slopes[i-1],slopes[i];ds.append(0. if a*b<=0. else 2*a*b/(a+b))
+  ds.append(slopes[-1]);return xs,ds
+ columns=[support(i)for i in range(1,4)]
  def profile(y):
-  for lo,hi in zip(envelope,envelope[1:]):
-   if y<=hi[0]:
-    q=clamp((y-lo[0])/(hi[0]-lo[0]))
-    return tuple((1-q)*a+q*b for a,b in zip(lo[1:],hi[1:]))
-  q=clamp((y-envelope[-1][0])/(top-envelope[-1][0]))
-  return (.151*math.sqrt(1-q),.168*math.sqrt(1-q),-.015)
+  for i in range(len(rows)-1):
+   if y<=rows[i+1][0]:break
+  h=rows[i+1][0]-rows[i][0];t=clamp((y-rows[i][0])/h);t2=t*t;t3=t2*t
+  vals=[(2*t3-3*t2+1)*xs[i]+(t3-2*t2+t)*h*ds[i]+(-2*t3+3*t2)*xs[i+1]+(t3-t2)*h*ds[i+1]for xs,ds in columns]
+  return(math.sqrt(max(0,vals[0])),math.sqrt(max(0,vals[1])),vals[2])
  def signed_pow(x,p):return math.copysign(abs(x)**p,x)
  def surface(t,a):
   u=math.sin(a);f=math.cos(a)
@@ -62,11 +88,15 @@ def cap(group,front,back,radius,top):
   if group=='reed': edge=.043*math.sin(5*a+.40)+.035*math.cos(3*a-1.1)
   elif group=='voss': edge=.10*(abs(u)**2)*frontness-.038*math.cos(3*a)*frontness
   else: edge=.075*math.cos(2*a+.40)*frontness
-  hairline=back+(front-back)*frontness+edge
+  rear,strand,_=rear_flow(a,0)
+  # The clipped Voss cut graduates down at the nape while his severe
+  # high forehead stays intact; Reed and Ivy retain their loose/gathered cuts.
+  edge-=rear*(nape*(.25+.75*abs(f))+scallop*strand)
+  hairline=max(2.86,back+(front-back)*frontness+edge)
   if t<.20:
    q=t/.20;height=3.19+(hairline-3.19)*q;rr=q
    w,d,z=profile(hairline)
-   return((w+.036)*rr*signed_pow(u,.9),height,z+(d+.036)*rr*signed_pow(f,.9))
+   return((w+.018)*rr*signed_pow(u,.9),height,z+(d+.018)*rr*signed_pow(f,.9))
   q=(t-.20)/.80
   height=hairline+(top-hairline)*q
   w,d,z=profile(height)
@@ -74,9 +104,10 @@ def cap(group,front,back,radius,top):
   ridge=(.5+.5*math.cos((7 if group=='ivy' else 10)*a+7*q))**6
   # Close crop has modest relief, the pulled-up Ivy style has broader
   # combed ribbons. A genuine fitted layer remains beneath all locks.
-  relief=(.035+.015*ridge+max(0,radius-.56)*.35)*taper
+  rear,strand,_=rear_flow(a,q)
+  relief=(.018+.017*clamp(q/.08)+.015*ridge*(1-.7*rear)+max(0,radius-.56)*.35+rear*volume*math.sin(PI*q)**.56*(.22+1.03*strand))*taper
   return((w+relief)*signed_pow(u,.9),height,z+(d+relief)*signed_pow(f,.9))
- shell(group,'continuous sculpted scalp','hair',52,56,surface,0)
+ shell(group,'continuous sculpted scalp','hair',52,64,surface,0,tone)
 
 def lock(group,name,role,pts,width,depth,roll=.4):
  # Parallel-transported elliptical sections keep the sculpt tangent
