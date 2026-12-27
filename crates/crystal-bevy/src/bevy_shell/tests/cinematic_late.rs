@@ -218,7 +218,7 @@ fn cinematic_late_depot_native_evacuee_returns_after_mina() -> Result<()> {
     super::winona::cinematic_read(
         &mut c,
         "MnN2LateDepotText",
-        &["MINA", "WEST", "old mail stairs"],
+        &["MINA", "WEST mail stairs", "sorting clerk downstairs"],
     );
     assert!(event(&c, "EVENT_MN_N2_DEPOT_INTRO_SEEN"));
     assert!(!event(&c, "EVENT_MN_RADIO_ICE_CLEAR"));

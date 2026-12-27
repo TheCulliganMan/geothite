@@ -846,7 +846,9 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
         state.flags.set_event_flag(flag, true)?;
     }
     mark_runtime_snapshot_dirty(&mut c.shell);
-    travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 10));
+    // Real current native south carpet landing (4,11); the cinematic
+    // also accepts (4,10) for older rooms, but the fixture must not guess.
+    travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 11));
     super::northstar_ice_lair::page(&mut c, "MnN2SouthAideReadingText");
     assert_actor(&c, "MN_W_AIDE", 3, 9)?;
     assert_actor(&c, "MN_W_TAMARACK", 5, 8)?;
