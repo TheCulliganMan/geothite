@@ -1228,10 +1228,10 @@ fn sync_battle_layout(
             {
                 anchored
             } else {
-                BattleSceneLayout::for_bodies(bodies, viewport).reserve_ui(bodies, safe_y)
+                BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe_y)
             }
         } else {
-            BattleSceneLayout::for_bodies(bodies, viewport).reserve_ui(bodies, safe_y)
+            BattleSceneLayout::for_free_stage_with_ui(bodies, viewport, safe_y)
         };
         #[cfg(not(target_arch = "wasm32"))]
         if std::env::var_os("CRYSTAL_ENCOUNTER_TRACE").is_some() {
