@@ -76,118 +76,26 @@ fn twine(m: &mut Model, stage: i32) {
         }
     }
 }
+
+#[path = "skink_sculpt.rs"]
+mod skink_sculpt;
+
 fn skink(m: &mut Model, adult: bool) {
     m.tail_pivots([0, 32, -31], [57, 71, -30]);
-    let [dark, stripe] = [DARK, LIGHT].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 31, -4], [25, 19, 51], |p| {
-        let line = (p.y - 0.13 * p.z - 0.12 * (p.z * 8.).sin()).abs();
-        let ridge = p.x.abs() + 0.16 * p.z * p.z;
-        dark.lerp(stripe, ((0.21 - line.min(ridge)) * 8.).clamp(0., 1.))
-    });
-    m.ball(BODY, LIGHT, [0, 24, -1], [23, 15, 48]);
-    mantle(m, HEAD, [0, 35, 42], [26, 18, 25], |p| {
-        let blaze = (p.x.abs() - 0.29 + 0.25 * p.z).abs();
-        dark.lerp(stripe, ((0.17 - blaze) * 9.).clamp(0., 1.))
-    });
-    m.ball(HEAD, LIGHT, [0, 30, 52], [23, 12, 26]);
+    skink_sculpt::append(m, if adult { "revertail" } else { "rekink" });
     let jaw = mouth(m, LIGHT, [26, 82], 19, 24, 3);
     if adult {
         m.pair(jaw, WHITE, [13, 27, 72], [2, 4, 3]);
     }
     m.pair(HEAD, INK, [6, 34, 75], [2; 3]);
-    eyes(m, [40, 57], 16, 7);
-    for (s, front, hind) in [(-1, LEFT_FOOT, LEFT_HIND), (1, RIGHT_FOOT, RIGHT_HIND)] {
-        m.leaf(BODY, LIGHT, [s * 17, 46, 36], [s * 12, 42, -45], 6, 5);
-        if adult {
-            m.brow([s * 16, 47, 56], LIGHT, [9, 4, 6], s * 18);
-            m.taper(HEAD, DARK, [s * 14, 44, 39], [s * 15, 64, 14], 8, 1);
-            m.leaf(HEAD, LIGHT, [s * 10, 44, 54], [s * 22, 57, 23], 6, 5);
-        }
-        for (joint, z) in [(front, 29), (hind, -32)] {
-            m.taper(joint, DARK, [s * 9, 30, z], [s * 30, 19, z - 6], 11, 8);
-            m.taper(joint, LIGHT, [s * 28, 22, z - 7], [s * 32, 4, z + 5], 8, 6);
-            for i in -1..=1 {
-                m.tilt(
-                    joint,
-                    LIGHT,
-                    [s * 32 + i * 6, 4, z + 10],
-                    [4, 4, 10],
-                    [0, i * 22, 0],
-                );
-            }
-        }
-    }
-    sweep(
-        m,
-        RIGHT,
-        Vec3::Y,
-        56,
-        |t| {
-            Vec3::new(
-                63. * (t * 2.01).sin(),
-                32. + 39. * t * t,
-                -31. - 32. * (t * PI).sin(),
-            )
-        },
-        |t, z| {
-            let pattern = ((0.2 - (z - 0.21).abs()) * 8.).clamp(0., 1.);
-            let bands = (t * TAU * 4.).cos().max(0.) * t;
-            (14. - 5. * t, dark.lerp(stripe, pattern.max(bands)))
-        },
-    );
+    let (lid, _) = m.eye_joints(HEAD, 40, 5);
+    m.pair(lid, WHITE, [16, 40, 57], [6, 5, 4]);
+    m.eyes(HEAD, [0, 40, 61], 16, 5);
     if adult {
         for s in [-1, 1] {
-            m.tilt(
-                RIGHT_TIP,
-                DARK,
-                [55 + s * 10, 83, -20],
-                [11, 23, 7],
-                [26, 0, -s * 35],
-            );
-            m.tilt(
-                RIGHT_TIP,
-                LIGHT,
-                [55 + s * 10, 86, -13],
-                [8, 13, 4],
-                [26, 0, -s * 35],
-            );
+            m.brow([s * 16, 47, 56], LIGHT, [8, 2, 4], s * 18);
             m.eye(RIGHT_TIP, [55 + s * 11, 88, -10], 5);
-            // Repeat the false eye on the back of each folded lobe.
-            m.tilt(
-                RIGHT_TIP,
-                LIGHT,
-                [55 + s * 11, 83, -26],
-                [8, 14, 4],
-                [26, 0, -s * 35],
-            );
-            m.tilt(
-                RIGHT_TIP,
-                DARK,
-                [55 + s * 12, 84, -29],
-                [4, 7, 3],
-                [26, 0, -s * 35],
-            );
         }
-    } else {
-        sweep(
-            m,
-            RIGHT_TIP,
-            Vec3::Y,
-            28,
-            |t| {
-                Vec3::new(
-                    58. - 32. * t,
-                    69. + 14. * (t * 2.).sin(),
-                    -33. + 20. * t * t,
-                )
-            },
-            |t, z| {
-                (
-                    12. - 11. * t,
-                    dark.lerp(stripe, ((1. - z.abs() * 3.) + t * 0.35).clamp(0., 1.)),
-                )
-            },
-        );
     }
 }
 
