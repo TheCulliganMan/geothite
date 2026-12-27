@@ -1,0 +1,206 @@
+"""Original Minnesota bison herd family: grounded cloven hooves, rising hump, shaggy coat and native electric markings."""
+import bpy,bmesh,json,math,sys
+from pathlib import Path
+PI=math.pi
+out=Path(sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
+bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+scene=bpy.context.scene;coll=bpy.data.collections.new('Northstar · original Minnesota bison herd family');scene.collection.children.link(coll)
+parts=[]
+def xyz(p): x,y,z=p;return(x/100,-z/100,y/100)
+def native(p):return[round(p.x*100,5),round(p.z*100,5),round(-p.y*100,5)]
+def pigment(w,l,d):
+ w=max(0,w);l=max(0,l);d=max(0,d);s=max(1,w+l+d);return(w/s,l/s,d/s,1)
+def mesh_part(species,name,joint,rows,sides,sampler,level=1):
+ verts=[];colors=[];faces=[]
+ for j in range(rows+1):
+  for i in range(1 if j in (0,rows) else sides):
+   p,c=sampler(j/rows,2*PI*i/sides);verts.append(xyz(p));colors.append(c)
+ def ring(j,i):return 1+(j-1)*sides+i%sides
+ for i in range(sides):
+  faces.append((0,ring(1,i),ring(1,i+1)))
+  for j in range(1,rows-1):faces.append((ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1)))
+  faces.append((ring(rows-1,i),len(verts)-1,ring(rows-1,i+1)))
+ label=f'{species} / {name} / {joint}'
+ me=bpy.data.meshes.new(label);me.from_pydata(verts,[],faces);me.update()
+ bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=list(bm.faces));bm.to_mesh(me);bm.free()
+ attr=me.color_attributes.new(name='NativePigmentWeights',type='FLOAT_COLOR',domain='POINT')
+ for i,c in enumerate(colors):attr.data[i].color=c
+ for poly in me.polygons:poly.use_smooth=True
+ ob=bpy.data.objects.new(label,me);coll.objects.link(ob);ob['native_joint']=joint;ob['native_part']=name;ob['native_species']=species
+ mod=ob.modifiers.new('Sculpt surface','SUBSURF');mod.levels=level;mod.render_levels=level
+ bpy.context.view_layer.update();graph=bpy.context.evaluated_depsgraph_get()
+ ev=ob.evaluated_get(graph);m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=graph);m.calc_loop_triangles();attr=m.color_attributes['NativePigmentWeights']
+ parts.append(dict(species=species,name=name,joint=joint,positions=[native(v.co)for v in m.vertices],
+   normals=[[round(v.normal.x,6),round(v.normal.z,6),round(-v.normal.y,6)]for v in m.vertices],
+   pigments=[[round(max(0,min(1,attr.data[i].color[k])),6)for k in range(3)]for i in range(len(m.vertices))],
+   indices=[i for tri in m.loop_triangles for i in tri.vertices]))
+ ev.to_mesh_clear()
+ # Conserve coverage separately from actual palette; studio material color
+ # is for editing only, runtime recolors all vertex pigments.
+ # Studio-only materials use exact selected native RGB555 pigments.
+ words={'sodcalf':(10872,4364),'rumblehide':(8759,5353),'thundraze':(6975,6410)}
+ def rgb(w):return tuple(((w>>i)&31)/31 for i in (0,5,10))
+ light,dark=map(rgb,words[species]);mat=bpy.data.materials.new(label);mat.diffuse_color=(*light,1);mat.use_nodes=True
+ nodes=mat.node_tree.nodes;links=mat.node_tree.links;attr=nodes.new('ShaderNodeVertexColor');attr.layer_name='NativePigmentWeights';sep=nodes.new('ShaderNodeSeparateColor');links.new(attr.outputs['Color'],sep.inputs[0])
+ channels=[]
+ for j,c in enumerate(((1,1,1),light,dark)):
+  scale=nodes.new('ShaderNodeVectorMath');scale.operation='SCALE';scale.inputs[0].default_value=c;links.new(sep.outputs[j],scale.inputs['Scale']);channels.append(scale.outputs['Vector'])
+ add=nodes.new('ShaderNodeVectorMath');add.operation='ADD';links.new(channels[0],add.inputs[0]);links.new(channels[1],add.inputs[1])
+ add2=nodes.new('ShaderNodeVectorMath');add2.operation='ADD';links.new(add.outputs['Vector'],add2.inputs[0]);links.new(channels[2],add2.inputs[1]);links.new(add2.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);nodes.get('Principled BSDF').inputs['Roughness'].default_value=.65;me.materials.append(mat)
+
+from mathutils import Vector
+def clamp(v):return max(0.,min(1.,v))
+def wave(t):return max(0.,math.sin(PI*t))
+def smoothstep(v):v=clamp(v);return v*v*(3-2*v)
+def curve(species,name,joint,rows,sides,control,width,depth,colour):
+ # Piecewise smooth Catmull-Rom path and parallel transported transverse frame.
+ control=[Vector(p) for p in control]
+ def center(t):
+  x=clamp(t)*(len(control)-1);i=min(len(control)-2,int(x));u=x-i
+  a,b,c,d=control[max(i-1,0)],control[i],control[i+1],control[min(i+2,len(control)-1)]
+  return .5*((2*b)+(-a+c)*u+(2*a-5*b+4*c-d)*u*u+(-a+3*b-3*c+d)*u*u*u)
+ frames=[];prev=None
+ for j in range(rows+1):
+  t=j/rows;p=center(t);tangent=(center(min(1,t+.002))-center(max(0,t-.002))).normalized()
+  if prev is None:
+   lateral=tangent.cross(Vector((0,0,1))).normalized()
+   if lateral.length<.5:lateral=tangent.cross(Vector((1,0,0))).normalized()
+  else:
+   lateral=prev.rotation_difference(tangent)@lateral
+   lateral=(lateral-tangent*lateral.dot(tangent)).normalized()
+  normal=lateral.cross(tangent).normalized();frames.append((p,lateral.copy(),normal));prev=tangent
+ def sample(t,a):
+  p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
+  r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
+  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+ mesh_part(species,name,joint,rows,sides,sample,0)
+
+
+for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
+    calf=stage==0;storm=stage==2;fore=26+stage*3;back=-22-stage*5
+    # Bison family has a high shoulder hump, sloping dorsal spine and
+    # distinctly smaller rear quarter, not a stack of spherical bodies.
+    def torso(t,a):
+        u,f=math.cos(a),math.sin(a);r=wave(t)**.52
+        shoulder=math.exp(-((t-.70)/.29)**2)
+        hump=(16+12*stage)*shoulder
+        shag=(.5+.5*math.cos(12*a+24*t))**5
+        lock=(.5+.5*math.cos(19*a-12*t))**7
+        front=smoothstep((t-.26)*2.8)
+        width=(20+14*shoulder+stage*2)*r
+        x=width*u*(1+.04*shag*front)
+        yy=37+11*shoulder+r*f*(19+hump*.79)+shag*2.6*front*r*max(0,f)
+        z=back-23+(fore-back+48)*t
+        # The lightning pattern is an actual bright zigzag around the adult
+        # shoulder on both flanks, echoing source bands not generic sparks.
+        stripe=abs(f-(.44+.23*math.cos(7*PI*t+1.6*abs(u))+.15*math.sin(12*PI*t)))
+        gold=smoothstep((.115-stripe)*12)*smoothstep((t-.25)*5) if storm else 0
+        light=clamp((.82 if calf else .68 if not storm else .13)*(1-front*.6)+.13*lock*(1-front)+gold)
+        dark=max(.88*(1-light),.27*front*shag)
+        return (x,yy,z),pigment(.04*lock,.96*light,.94*dark)
+    mesh_part(species,'continuous sloping bison shoulder and low rump','body',36,34,torso,0)
+    def mantle(t,a):
+        u,f=math.cos(a),math.sin(a);r=wave(t)**.57
+        droop=(.5+.5*math.cos(12*a+16*t))**6
+        fine=(.5+.5*math.cos(24*a-25*t))**7
+        hump=(14+10*stage)*wave(t)
+        x=u*r*(33+2*stage+1.6*droop)
+        yy=51+3*t+r*f*(23+hump*.72)+r*(2.2*droop+.7*fine)*max(0,f)-r*4.5*droop*max(0,-f)
+        z=back+8+(fore-back+18)*t
+        band=abs(f-(.34+.24*math.cos(7*PI*t+1.4*abs(u))+.16*math.sin(12*PI*t)))
+        gold=smoothstep((.14-band)*12)*smoothstep((t-.14)*4) if storm else 0
+        if storm:
+            dors=abs(u-(.35*math.sin(6*PI*t)+.16*math.sin(12*PI*t)))
+            flash=smoothstep((.21-dors)*8)*smoothstep((f-.45)*4)*smoothstep((t-.12)*5)*smoothstep((.87-t)*5)
+            gold=max(gold,flash)
+        light=max(gold,(.58 if calf else .46 if not storm else .08)*(1-.44*droop))
+        return (x,yy,z),pigment(.018*fine,.95*light,.96*(1-light))
+    mesh_part(species,'continuous layered shaggy high bison mane','body',34,32,mantle,0)
+    # Shaggy front shoulder cloak. Several closed swept curls taper
+    # together into a single mane silhouette; fine ridges sculpt fur,
+    # lighter hair tips and darker roots follow the actual color banks.
+    for side in (-1,1):
+        for j in range(1+stage):
+            z=fore+7-j*10
+            ctrl=[(side*15,65+stage*5,z),(side*(30+stage),65+stage*5-j*2,z),(side*(33+stage),46,z-3),(side*(33+stage),28-j*2,z-7)]
+            def coat(t,u,f):
+                locks=(.5+.5*math.cos(5*PI*u+13*t))**9
+                gold=0
+                if storm:
+                    gold=smoothstep((.13-abs(t-.43-.13*math.cos(u*PI*2+j)))*7)
+                light=max(gold,(.80 if calf else .48)*(1-.70*t)*(1-.40*locks))
+                return pigment(.035*locks,.94*light,.94*(1-light)+.02*locks)
+            curve(species,'swept shaggy shoulder mane lock','body',24,18,ctrl,lambda t:9-5.6*t,lambda t:6-3.1*t,coat)
+    # A broad muzzle, true horn roots and forehead forehead hair. Native
+    # expressive eyes and lower lip remain dynamic Rust geometry.
+    def skull(t,a):
+        u,f=math.cos(a),math.sin(a);r=wave(t)**.49
+        tuft=(.5+.5*math.cos(9*a+23*t))**8
+        x=r*(27+2*stage-10*t)*u*(1+.045*tuft)
+        yy=54-8*t+f*r*(24-10*t)+2*tuft*r*max(0,f)
+        z=fore+1+45*t
+        nose=smoothstep((t-.57)*5)
+        light=(.84 if calf else .55)*(1-nose)*(.82+.16*tuft)
+        stroke=0
+        if storm:
+            stroke=smoothstep((.21-abs(f-(.55-.3*abs(u))))*7)*smoothstep((t-.18)*4)*smoothstep((.90-t)*4)
+            flash=smoothstep((.20-abs(u-.27*math.sin(10*PI*t)))*9)*smoothstep((f-.38)*4)*smoothstep((t-.15)*5)*smoothstep((.86-t)*5)
+            stroke=max(stroke,flash)
+        light=max(light,stroke)
+        return (x,yy,z),pigment(.04*tuft,.96*light,.92*(1-light))
+    mesh_part(species,'heavy tapering muzzle and horn-bearing skull','head',32,32,skull,0)
+    # Short shaggy chin becomes the great bison beard.
+    curve(species,'tapered shaggy chin beard','head',28,24,[(0,42,fore+28),(0,32,fore+29),(0,19 if calf else 12,fore+25)],lambda t:(11 if calf else 14)-6*t,lambda t:8-3*t,lambda t,u,f:pigment(.025,.25*(1-t),.93))
+    for side in (-1,1):
+        def ear(t,a):
+            u,f=math.cos(a),math.sin(a);r=wave(t)**.62
+            x=side*(20+19*t)+r*5*u
+            yy=61-3*t+r*5*f
+            z=fore+15-6*t+3*r*f
+            rim=smoothstep((abs(u)-.4)*3)
+            return (x,yy,z),pigment(.02,.79*rim,.9*(1-rim))
+        mesh_part(species,'low padded rounded bison ear','head',23,22,ear,0)
+        horn=(20,37,47)[stage]
+        ctrl=[(side*16,60,fore+15),(side*(horn+3 if calf else horn+12),65,fore+20),(side*(horn+2 if calf else horn+6),71+stage*10,fore+15),(side*(horn-7 if calf else horn-4),74+stage*11,fore+11)]
+        # Horn has genuine longitudinal keratin ridges and near-black
+        # root, then original ivory or gold sweeping tip.
+        def horncol(t,u,f):
+            rib=(.5+.5*math.cos(6*PI*u))**9
+            bright=smoothstep((t-.07)*2.8)*(1-.17*rib)
+            return pigment(bright*(.15 if storm else .96),bright*(.88 if storm else .12),.95*(1-bright)+.15*rib)
+        curve(species,'upturned solid keratin bison horn','head',31,24,ctrl,lambda t:(7 if calf else 9)-5.6*t,lambda t:(6.5 if calf else 8)-4.7*t,horncol)
+        # Four cloven hooves and articulated muscular legs, with shoulders
+        # front legs stocky and back legs narrower and bent.
+        for front in (True,False):
+            owner=('foot_' if front else 'hind_')+('left' if side<0 else 'right')
+            z=fore-4 if front else back;xx=21 if front else 19
+            ctrl=[(side*xx,44,z),(side*(xx+3),30,z+(2 if front else -4)),(side*(xx+4),17,z-5),(side*(xx+4),8,z-4)]
+            def legcol(t,u,f):
+                hair=(.5+.5*math.cos(6*PI*u+18*t))**8
+                light=(.69 if calf else .42)*(1-.35*t)
+                if storm:light=.22+.2*hair*smoothstep((.5-t)*3)
+                return pigment(.02,.94*light,.95*(1-light)+.03*hair)
+            curve(species,'weight bearing bison leg',owner,24,20,ctrl,lambda t:(13 if front else 11)-5*t,lambda t:10-3.5*t,legcol)
+            # Each hoof has two physically separate rounded cloven digits
+            # merging at the fetlock, rather than a flat texture cleft.
+            for digit in (-1,1):
+                def hoof(t,a):
+                    u,f=math.cos(a),math.sin(a);r=wave(t)**.31
+                    x=side*(xx+4)+digit*4.2+r*(5.5-1.2*t)*u
+                    yy=1+13*t
+                    zz=z-3+r*(9.5-1.8*t)*f+1.5*(1-t)
+                    shade=.84+.13*smoothstep((-f-.15)*3)
+                    return (x,yy,zz),pigment(.025*smoothstep(f),.06*(1-shade),.94*shade)
+                mesh_part(species,'individual cloven bison hoof digit',owner,16,16,hoof,0)
+    # Continuous native brush-owned low bison tail and layered fork tip.
+    paint=lambda t,u,f:pigment(.02,.43*(1-smoothstep((t-.4)*3)),.93)
+    curve(species,'bent bison brush tail','brush',28,22,[(0,52,back-4),(1,51,back-20),(10,36,back-28),(16,48,back-33)],lambda t:6-2*t,lambda t:5.5-1.8*t,paint)
+    for j in range(1 if calf else 2):
+        ctrl=[(7,45,back-24),(16-4*j,39+j*3,back-30),(21-7*j,56+j*2,back-35),(19+4*stage-8*j,62+j*4,back-35)]
+        col=lambda t,u,f:pigment(.04,.92*smoothstep((t-.30)*2.5) if storm else .39*smoothstep(f),.93*(1-smoothstep((t-.3)*2.5)) if storm else .86)
+        curve(species,'tapered tail brush hair tuft','brush',22,20,ctrl,lambda t:7-3*t,lambda t:6-2.3*t,col)
+
+scene['source']='Original MN_104/105/106 Minnesota bison herd: native shaded shaggy hump and forequarters, real curling keratin horns, split cloven hooves and mature lightning coat markings. Native eyes and lower jaw dynamic geometry preserved.'
+(out/'bison-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
+bpy.ops.wm.save_as_mainfile(filepath=str((out/'bison-family.blend').resolve()),compress=True)
+print('parts',len(parts),'vertices',sum(len(p['positions'])for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts))

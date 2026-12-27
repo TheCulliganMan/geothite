@@ -297,3 +297,35 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-bluestem.py -- target/bluestem-family
+
+### Sodcalf / Rumblehide / Thundraze — original Minnesota bison herd
+
+MN_104 (#63, 24 inches), MN_105 (#64, 60 inches), MN_106 (#65, 100 inches).
+Exact original normal RGB555 (32767,10872,4364,0), (32767,8759,5353,0),
+(32767,6975,6410,0). Native calf develops a broad rising bison hump,
+continuous draped shaggy mane, lower rump, larger keratin horns and four
+weight-bearing independent legs with physically split cloven digits.
+Mature Thundraze has raised gold-marked shaggy locks, a golden dorsal
+lightning band and golden horn keratin using only the installed original
+pigments. Native head, eyes, lower jaw and original brush-tail owner and
+four-foot gait remain; no change to canonical stats, type, dimensions,
+shiny or field bank.
+
+Native source front/back 2bpp SHA256:
+- Sodcalf: 6b5d373655e3ce18cfcc9f39e636a6ae09b6b4f6d2491630677cf25d25a3d7ff / bb947573afffef43dfac48aa186c2120f7fb53340f961026dca1004b9e075cfb
+- Rumblehide: 09fc6ea36e341c948fe8b8fc2e24bbdf5ae12eb1707d98e4df76ff64513bbed2 / f64e66b6cc96eebedb07e817c8f6c0ef8a7143fb3124f8a8edd6ac1b9a933adf
+- Thundraze: eabfac8ad2a4b5f79d4123ec5a3fe3ac920d6ca5ae29e4335a0675f65ec9aff8 / 526b9c12e0271f7ee108af61aa4e7a17a9475cf337a09907c70a7183bbd424e6
+
+Source receipt: 24/27/29 closed components, 11944/13198/14030 authored
+vertices, 23792/26288/27944 triangles. All 80 source parts independently
+verified manifold, outward volume, unit normals and valid finite geometry,
+exact pigment limits and neutral attached anatomical bounds. Original
+source banks, canonical dimensions and owner counts, editable and
+evaluated asset hashes are recorded in bison-family.source.json. Native
+animated eyes/jaw are assembled separately from CPU studio proof.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-bison.py -- target/bison-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-bison.py -- target/bison-family

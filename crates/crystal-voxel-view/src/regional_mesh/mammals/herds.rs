@@ -51,178 +51,23 @@ fn hoof(m: &mut Model, joint: usize, color: usize, x: i32, z: i32, r: i32) {
 }
 
 fn bison(m: &mut Model, stage: i32) {
-    let hump = 5 * stage;
-    let coat = if stage == 2 { DARK } else { LIGHT };
     let fore = 26 + stage * 3;
     let back = -22 - stage * 5;
-    m.ball(BODY, coat, [0, 45, 0], [29, 28, 40 + hump]);
-    m.ball(BODY, DARK, [0, 55, 12], [32 + stage, 26 + hump, 30]);
-    m.ball(BODY, coat, [0, 52, fore], [32, 30, 23]);
-    let brush = m.brush([0, 52, back - 7]);
-    // The brush emerges below the hump in a low arc. Spread the locks
-    // into a fork as the lightning pattern develops.
-    super::plume(
-        m,
-        brush,
-        [coat, DARK],
-        [
-            [0, 52, back - 4],
-            [1, 51, back - 20],
-            [10, 36, back - 28],
-            [16, 48, back - 33],
-        ],
-        [6, 5],
-        Vec3::X,
-    );
-    super::plume(
-        m,
-        brush,
-        [DARK, coat],
-        [
-            [7, 45, back - 24],
-            [16, 38, back - 30],
-            [21, 56, back - 35],
-            [19 + 4 * stage, 62, back - 35],
-        ],
-        [7, 7],
-        Vec3::Z,
-    );
-    if stage > 0 {
-        // A second tuft catches the lightning color on the final form.
-        super::plume(
-            m,
-            brush,
-            [DARK, LIGHT],
-            [
-                [9, 45, back - 28],
-                [14, 46, back - 34],
-                [10, 57, back - 39],
-                [8, 63 + stage * 3, back - 33],
-            ],
-            [5, 5],
-            Vec3::X,
-        );
-    }
-    for (s, front, hind) in LEGS {
-        for (joint, z, x) in [(front, fore - 4, 21), (hind, back, 19)] {
-            super::leg(
-                m,
-                joint,
-                coat,
-                [s * x, 44, z],
-                [s * (x + 4), 12, z - 4],
-                [13, 9],
-            );
-            hoof(m, joint, DARK, s * (x + 4), z - 4, 11);
-        }
-        m.taper(
-            BODY,
-            DARK,
-            [s * 18, 39, fore],
-            [s * 21, 19, fore + 7],
-            11,
-            0,
-        );
-        m.leaf(
-            HEAD,
-            coat,
-            [s * 19, 59, fore + 15],
-            [s * 39, 58, fore + 11],
-            7,
-            6,
-        );
-        let horn = 27 + stage * 10;
-        let ivory = if stage == 2 { LIGHT } else { WHITE };
-        super::plume(
-            m,
-            HEAD,
-            [ivory, WHITE],
-            [
-                [s * 16, 60, fore + 15],
-                [s * (horn + 12), 65, fore + 20],
-                [s * (horn + 6), 71 + stage * 10, fore + 15],
-                [s * (horn - 4), 79 + stage * 10, fore + 11],
-            ],
-            [8, 9],
-            Vec3::Z,
-        );
-        for i in 0..=stage + 1 {
-            let z = fore + 5 - i * 11;
-            super::plume(
-                m,
-                BODY,
-                [coat, DARK],
-                [
-                    [s * 17, 72, z],
-                    [s * 34, 72, z],
-                    [s * 34, 46, z - 3],
-                    [s * 37, 31 - i * 3, z - 6],
-                ],
-                [10, 10],
-                Vec3::Z,
-            );
-        }
-    }
-    super::head(
-        m,
-        super::Skull::Horned,
-        coat,
-        [0, 53, fore + 15],
-        [26, 25, 24],
-    );
-    m.ball(HEAD, DARK, [0, 43, fore + 31], [17, 11, 13]);
+    let coat = if stage == 2 { DARK } else { LIGHT };
+    let name = ["sodcalf", "rumblehide", "thundraze"][stage as usize];
+    // Original low rump, high shaggy shoulder, paired curved keratin horns,
+    // cloven hooves and the mature golden lightning stripe are real
+    // authored geometry. Native four-foot gait, brush and head remain.
+    m.brush([0, 52, back - 7]);
+    super::super::starter_sculpts::append(m, name);
     super::chin(m, DARK, [38, fore + 43], 12);
     m.pair(HEAD, INK, [7, 46, fore + 42], [4, 3, 3]);
     if stage == 0 {
         m.eyes(HEAD, [0, 56, fore + 36], 12, 6);
-        for x in [-13, 0, 13] {
-            m.ball(HEAD, LIGHT, [x, 72, fore + 22], [13, 13, 15]);
-        }
-        m.tilt(HEAD, LIGHT, [0, 69, fore + 34], [9, 12, 8], [0, 0, -30]);
     } else {
         super::glare(m, [13, 55, fore + 36], 6, coat);
-        m.taper(HEAD, DARK, [0, 39, fore + 20], [0, 14, fore + 24], 14, 1);
-        for row in 0..3 {
-            let z = 26 - row * 13;
-            m.tilt(
-                BODY,
-                DARK,
-                [0, 65 + hump + row * 2, z],
-                [33, 17, 11],
-                [22, 0, 0],
-            );
-        }
-    }
-    if stage == 2 {
-        // Broken lightning encircles the high part of the hump.
-        let [gold, umber] = [LIGHT, DARK].map(|i| m.pigment(i));
-        super::coat(m, BODY, [0, 69, 11], [36, 28, 40], |p| {
-            let band = p.y - 0.36 * p.z - 0.24 * (p.x.abs() * 6.).sin();
-            let flash = (1.5 - 7. * (band - 0.40).abs()).clamp(0., 1.);
-            umber.lerp(gold, flash)
-        });
-    }
-    if stage == 2 {
-        // Raised lightning running up both faces of the hump.
-        for s in [-1, 1] {
-            m.taper(
-                HEAD,
-                LIGHT,
-                [s * 18, 69, fore + 32],
-                [0, 63, fore + 38],
-                5,
-                2,
-            );
-            for step in 0..2 {
-                let z = 29 - step * 17;
-                m.taper(BODY, LIGHT, [s * 27, 72, z + 4], [s * 21, 89, z - 6], 5, 2);
-                m.taper(BODY, LIGHT, [s * 22, 89, z - 6], [s * 28, 72, z - 9], 4, 2);
-                m.ball(BODY, LIGHT, [s * 30, 76, z], [4, 5, 4]);
-            }
-        }
     }
 }
-
 fn ox(m: &mut Model) {
     m.ball(BODY, LIGHT, [0, 45, -7], [36, 31, 51]);
     m.ball(BODY, WHITE, [0, 60, 14], [42, 33, 39]);
