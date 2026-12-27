@@ -1,6 +1,7 @@
 //! Prairie flowers, forest spirits and the northern lights.
 
 mod botany;
+mod crocus_authored;
 mod orchids;
 mod sky;
 
@@ -388,90 +389,17 @@ fn fruit(m: &mut Model, name: &str) {
 }
 
 fn crocus(m: &mut Model, name: &str) {
-    let open = name != "pasquib";
-    let cape = name == "vernacape";
-    m.ball(BODY, DARK, [0, 34, 0], [17, 21, 16]);
-    m.ball(HEAD, INK, [0, 60, 0], [23, 24, 21]);
+    crocus_authored::append(m, name);
+    // The native sprite has a black seed-core with two glowing white eye
+    // marks, not an invented human face. Keep the existing animated gaze.
     let (_, gaze) = m.eye_joints(HEAD, 60, 6);
-    m.pair(gaze, WHITE, [9, 60, 19], [3, 6, 3]);
-    botany::blade(m, CREST, WHITE, [0, 74, 7], [1, 103, -8], [17, 12, -1]);
-    for (s, arm, tip, crest, foot) in SIDES {
-        m.leaf(foot, DARK, [0, 33, 0], [17 * s, 0, 6], 7, 9);
-        let light = m.pigment(LIGHT);
-        let dark = m.pigment(DARK);
-        let white = m.pigment(WHITE);
-        let side = s as f32;
-        // Cupped bonnet with a snowy scalloped edge. The bud holds
-        // the two tips together until its lateral petals unfold.
-        m.surface(crest, "bonnet", [36, 26], |row, a| {
-            let t = row as f32 / 26.;
-            let (f, x) = a.sin_cos();
-            let span = (PI * t).sin().max(0.).powf(0.67);
-            let spread = if cape {
-                24. * t
-            } else if open {
-                11. * t
-            } else {
-                0.
-            };
-            let point = Vec3::new(
-                side * (17. * span + spread) + 16. * span * x,
-                37. + (63. + side * 3.) * t,
-                -5. + span * (18. * f - 6. * (5. * x).cos()) + 8. * t,
-            );
-            let frost = ((t - 0.68 + 0.09 * (6. * x).cos()) * 8.).clamp(0., 1.);
-            let vein = span * (1. - 7. * (x.abs() - 0.53 * t).abs()).max(0.);
-            (
-                point,
-                dark.lerp(light, (1.5 * t).min(1.))
-                    .lerp(white, frost.max(0.42 * vein)),
-            )
-        });
-        botany::blade(m, crest, LIGHT, [0, 44, -5], [s * 8, 94, -14], [17, 10, -9]);
-        botany::blade(
-            m,
-            arm,
-            LIGHT,
-            [-s * 4, 28, 5],
-            [
-                s * (if open { 49 } else { 34 }),
-                if open { 40 } else { 65 },
-                11,
-            ],
-            if open { [13, 10, 6] } else { [11, 9, 2] },
-        );
-        botany::blade(
-            m,
-            BODY,
-            LIGHT,
-            [0, 22, -4],
-            [s * if open { 28 } else { 15 }, 51, -22],
-            [10, 6, -3],
-        );
-        if open {
-            botany::blade(m, crest, LIGHT, [0, 45, -8], [s * 48, 76, -3], [14, 12, 3]);
-        }
-        if cape {
-            for i in 0..3 {
-                botany::blade(
-                    m,
-                    tip,
-                    DARK,
-                    [s * 2, 47, -2],
-                    [s * (66 - 16 * i), 7 + i * 3, -13 - i * 11],
-                    [15, 10, -4],
-                );
-                botany::blade(
-                    m,
-                    tip,
-                    WHITE,
-                    [s * 5, 44, -1],
-                    [s * (62 - 16 * i), 12 + i * 3, -5 - i * 11],
-                    [3, 3, -2],
-                );
-            }
-            m.leaf(BODY, LIGHT, [s * 5, 39, 5], [s * 27, 3, 14], 13, 7);
-            m.leaf(arm, WHITE, [s * 6, 48, 11], [s * 34, 33, 20], 7, 5);
+    let spacing = if name == "pasquib" { 7 } else { 9 };
+    let height = if name == "vernacape" { 7 } else { 6 };
+    for (side, _, _, _, _) in SIDES {
+        if name == "vernacape" {
+            m.tilt(gaze, WHITE, [side * spacing, 60, 20], [3, height, 3], [0, 0, side * 13]);
+        } else {
+            m.ball(gaze, WHITE, [side * spacing, 60, 20], [3, height, 3]);
         }
     }
 }
