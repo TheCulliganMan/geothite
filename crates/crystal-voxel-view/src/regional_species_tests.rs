@@ -436,6 +436,23 @@ fn apple_native_rigs_keep_veined_leaf_hinges_and_fermentation_cheek_motion() {
         }
     }
 }
+#[test]
+fn griddle_cake_native_rigs_keep_syrup_wrist_owners_and_ground_motion() {
+    for name in ["flapip", "stackajack"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("rounded hanging maple syrup wrist curl")).count(), 2);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing griddle cake native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

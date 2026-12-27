@@ -488,3 +488,33 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-apples.py -- target/apple-family
+
+### Flapip / Stackajack — original Minnesota griddle cake family
+
+MN_045 (#119, 6 inches), MN_046 (#120, 34 inches). Exact approved native
+normal RGB555 (32767,12062,5457,0), (32767,8927,4336,0). Flapip balances
+on the edge of one real toasted griddle cake, which becomes the original
+three horizontal uneven cakes of Stackajack. Actual closed porous crumb
+relief, toasted rim, softened bevelled butter pat, scalloped maple
+syrup crown, connected syrup drips and flowing syrup beard. Both have
+two articulated syrup wrist curls and flared cake feet. Native face/jaw,
+eyebrows and arm/tip/crest owners, canonical sizes, type and shiny banks
+are unchanged.
+
+Native original front/back 2bpp SHA256:
+- Flapip: 33456edf11e70659fc80aff0c1aebf2efb1ffb3edec3e5041892336ec6a8e9aa / b0fb543ad56a474db704ea1b05974e8fcf368eb3360772dca8ecde90286428b0
+- Stackajack: a834c57aa712d3b812a6258aac54549bfea2c54bde6261c8368a1023bdc430cd / d6b0dd2654ecd4b4fe81d449cedc34c7f10130af70efb22593a6a4be87587b33
+
+Source receipt: 10/16 closed components, 6528/13266 vertices,
+13016/26468 triangles. All 26 parts independently verified closed
+manifold, outward volume, valid unit normals, finite attributes,
+exact pigment limits and attached neutral bounds. Original bank,
+editable/evaluated asset hashes and canonical IDs/owner counts in
+griddle-cake-family.source.json. CPU studio preview intentionally
+excludes animated eye and native mouth/brow geometry.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-griddle-cakes.py -- target/griddle-cake-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-griddle-cakes.py -- target/griddle-cake-family
