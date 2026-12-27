@@ -1143,30 +1143,42 @@ pub(super) fn clinic_arrival(r: &CrystalRuntime) -> (i16, i16) {
 /// Leave through the real downward exit carpet, not the whiteout anchor.
 /// The room's indexed return supplies the actual exterior destination.
 pub(super) fn leave_service_room(c: &mut VisibleShellController, r: &CrystalRuntime, city: &str) {
-    let name = c.snapshot().expect("service room exit").overworld.map_name;
-    let room = &r.data().maps[&name];
-    let carpet = room
-        .events
-        .warps
-        .iter()
-        .find_map(|warp| {
-            let tile = (i16::try_from(warp.x).ok()?, i16::try_from(warp.y).ok()?);
-            if super::interior_life::target_name(r, &warp.target_map_constant) == city
-                && super::interior_life::collision(r, room, tile) == Some("WARP_CARPET_DOWN")
-            {
-                Some((warp, tile))
-            } else {
-                None
-            }
-        })
-        .expect("actual downward service exit");
-    let return_warp = &r.data().maps[city].events.warps
-        [usize::try_from(carpet.0.target_warp_id - 1).expect("indexed city return")];
-    let outside = (
-        i16::try_from(return_warp.x).expect("return x"),
-        i16::try_from(return_warp.y).expect("return y"),
-    );
-    indoor_walk(c, r, (carpet.1.0, carpet.1.1 - 1));
+    use crystal_core::world::collision::{directional_warp_facing, sample_collision};
+    use crystal_core::world::map::{Direction, TilePosition};
+    use crystal_core::world::session::WarpTrigger;
+    let (carpet, outside) = {
+        let world = c.shell.shell.session().overworld();
+        let (warp, tile, permission) = world
+            .map_events
+            .warps
+            .iter()
+            .find_map(|warp| {
+                let tile =
+                    TilePosition::new(i16::try_from(warp.x).ok()?, i16::try_from(warp.y).ok()?);
+                let permission = sample_collision(&world.map, &world.tileset, tile)?.permission;
+                if super::interior_life::target_name(r, &warp.target_map_constant) == city
+                    && directional_warp_facing(permission) == Some(Direction::Down)
+                {
+                    Some((warp, tile, permission))
+                } else {
+                    None
+                }
+            })
+            .expect("actual loaded downward service exit");
+        let target = r
+            .data()
+            .resolve_warp_transition(&WarpTrigger {
+                map_name: world.map.name.clone(),
+                tile,
+                permission,
+                warp: warp.clone(),
+            })
+            .expect("native indexed city return")
+            .destination;
+        assert_eq!(target.map_name, city);
+        ((tile.x, tile.y), (target.tile.x, target.tile.y))
+    };
+    indoor_walk(c, r, (carpet.0, carpet.1 - 1));
     travel(c, GameButton::Down, city, outside);
 }
 
