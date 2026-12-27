@@ -589,6 +589,7 @@ pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 .map_name
                 == ROOM
             {
+                supplies_for_fly(&mut c, &r);
                 walk_to(&mut c, &r, (9, 10));
                 travel(&mut c, GameButton::Down, CAMP, (43, 20));
                 finish(&mut c);
@@ -599,6 +600,7 @@ pub(super) fn finale() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
                 .map_name
                 == CAMP
             {
+                recruit_fly_on_lake(&mut c, &r, &root);
                 super::northstar_earned_return::fly_to(
                     &mut c,
                     &r,
