@@ -1,4 +1,6 @@
 # Trail pacing review (release 2026122603)
+
+**SUPERSEDED:** The candidate reductions below were rejected by the owner. Do not reintroduce the encounter bypasses. The correction restores all original unavoidable sightlines and route topology; only optional care remains. See 20261227-route-complexity.md for the replacement design.
  
 The shipped guide geometry and route-path receipts were the starting point, source
 16b31c9a70f3a70235c55b5585f7d62dceffe847. All 20 numbered route views were checked
