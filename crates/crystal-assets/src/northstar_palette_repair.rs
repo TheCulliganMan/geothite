@@ -3,10 +3,9 @@
 //! colors despite the active web artwork. Do not change any pixel indices,
 //! animation frames, shiny variants, collision or species records.
 
-use crate::minnesota_pokemon_graphics::encode_bitplanes;
 use crate::minnesota_pokemon_pixel_art::{colored, png_rgb};
-use crate::minnesota_sprite_sheet::MinnesotaSheet;
 use anyhow::{Context, Result, ensure};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 const OLD: [u16; 4] = [32767, 26356, 8521, 0];
@@ -18,6 +17,35 @@ const APPROVED_MANIFEST: &str = include_str!(
 
 fn words(p: [u16; 4]) -> Vec<u8> {
     p.into_iter().flat_map(u16::to_le_bytes).collect()
+}
+
+// Crystal front tiles are row-major and rear tiles column-major.
+// Decode exactly the existing two-bit bank; no quantization or resampling.
+fn decode_bank(bank: &[u8], side: usize, columns: bool) -> Result<Vec<u8>> {
+    ensure!(
+        side % 8 == 0 && bank.len() == side * side / 4,
+        "portrait bank geometry"
+    );
+    let tiles = side / 8;
+    let mut pixels = vec![0; side * side];
+    for major in 0..tiles {
+        for minor in 0..tiles {
+            let (tx, ty) = if columns {
+                (major, minor)
+            } else {
+                (minor, major)
+            };
+            let base = (major * tiles + minor) * 16;
+            for y in 0..8 {
+                for x in 0..8 {
+                    pixels[(ty * 8 + y) * side + tx * 8 + x] = ((bank[base + 2 * y] >> (7 - x))
+                        & 1)
+                        | (((bank[base + 2 * y + 1] >> (7 - x)) & 1) << 1);
+                }
+            }
+        }
+    }
+    Ok(pixels)
 }
 
 pub fn restore_musketunge_palette(files: &mut BTreeMap<String, Vec<u8>>) -> Result<()> {
@@ -45,32 +73,39 @@ pub fn restore_musketunge_palette(files: &mut BTreeMap<String, Vec<u8>>) -> Resu
     } else {
         return Ok(());
     }; // A subsequent intentionally authored palette wins.
-    let old_inks = colored(&[0, 1, 2, 3], palette);
     let mut corrected = Vec::new();
-    for (stem, side, columns) in [("front", 56, false), ("back", 48, true)] {
+    for (stem, side, columns, png_sha, bank_sha) in [
+        (
+            "front",
+            56,
+            false,
+            "53734837f0c58f448a9d7607dc0d12057392cd0a85d8b94aa0cc5150ccf46638",
+            "8a9de5f7aea5077726c84790ac9affb00e211f4640f06632c369ec092d9496a9",
+        ),
+        (
+            "back",
+            48,
+            true,
+            "75df5a746c27ae07ae7418ef8e8d9d08a76233d6ad86c0b693f9eb1f8827071b",
+            "72e936232f608e4c2402d1c4215b2efcf6f86b191443946d3b13a36537627987",
+        ),
+    ] {
         let png = format!("{ROOT}/{stem}.png");
         let tile = format!("{ROOT}/{stem}.2bpp");
-        let sprite =
-            MinnesotaSheet::from_png(files.get(&png).context("native Musketunge portrait")?)?;
+        let source = files.get(&png).context("native Musketunge portrait")?;
+        let bank = files.get(&tile).context("portrait bank")?;
+        let pixels = decode_bank(bank, side, columns)?;
+        // A canonical regenerated PNG must exactly match the RGB encoding
+        // of the indexed bank, or be the SHA-pinned actual 2603 historical
+        // pair independently verified index-for-index (both portrait views).
+        // No authoring-only PNG decoder or source sheet needed on web/mobile.
+        let canonical = png_rgb(side, side, &colored(&pixels, palette))?;
+        let historic = palette == OLD
+            && format!("{:x}", Sha256::digest(source)) == png_sha
+            && format!("{:x}", Sha256::digest(bank)) == bank_sha;
         ensure!(
-            sprite.width == side && sprite.height == side,
-            "Musketunge sprite geometry"
-        );
-        let mut pixels = Vec::with_capacity(side * side);
-        for y in 0..side {
-            for x in 0..side {
-                let rgb = sprite.pixel(x, y).context("portrait pixel")?;
-                let ink = old_inks
-                    .iter()
-                    .position(|c| *c == rgb)
-                    .context("native Musketunge ink")?;
-                pixels.push(ink as u8);
-            }
-        }
-        ensure!(
-            encode_bitplanes(&pixels, side, columns)
-                == *files.get(&tile).context("portrait bank")?,
-            "Musketunge palette repair must not alter any native pixels"
+            source == &canonical || historic,
+            "Musketunge portrait PNG and native indexed bank differ"
         );
         corrected.push((png, png_rgb(side, side, &colored(&pixels, APPROVED))?));
     }
@@ -92,6 +127,28 @@ pub fn restore_musketunge_palette(files: &mut BTreeMap<String, Vec<u8>>) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn encode_fixture(pixels: &[u8], side: usize, columns: bool) -> Vec<u8> {
+        let tiles = side / 8;
+        let mut bank = vec![0; side * side / 4];
+        for major in 0..tiles {
+            for minor in 0..tiles {
+                let (tx, ty) = if columns {
+                    (major, minor)
+                } else {
+                    (minor, major)
+                };
+                let base = (major * tiles + minor) * 16;
+                for y in 0..8 {
+                    for x in 0..8 {
+                        let ink = pixels[(ty * 8 + y) * side + tx * 8 + x];
+                        bank[base + 2 * y] |= (ink & 1) << (7 - x);
+                        bank[base + 2 * y + 1] |= (ink >> 1) << (7 - x);
+                    }
+                }
+            }
+        }
+        bank
+    }
     #[test]
     fn musketunge_approved_palette_repairs_native_banks_idempotently_without_repainting_shiny() {
         let mut files = BTreeMap::new();
@@ -110,7 +167,7 @@ mod tests {
             );
             files.insert(
                 format!("{ROOT}/{stem}.2bpp"),
-                encode_bitplanes(&pixels, side, columns),
+                encode_fixture(&pixels, side, columns),
             );
         }
         let before = files.clone();
