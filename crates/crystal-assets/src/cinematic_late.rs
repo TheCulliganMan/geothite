@@ -1,3 +1,4 @@
+mod studio_playback;
 use crate::runtime_script_authoring::text;
 use crate::runtime_script_authoring::{command as c, refresh_event_section};
 use crate::{GameDataSet, MapModule};
@@ -1245,6 +1246,7 @@ impl GameDataSet {
                     "TOVA: Middle console first. Then right, then left. Now use the master recorder. That's the original recording.",
                 ],
             );
+            studio_playback::install(data, room)?;
             Ok(())
         })?;
         edit(self, "MnDepotYard", |data, room| {

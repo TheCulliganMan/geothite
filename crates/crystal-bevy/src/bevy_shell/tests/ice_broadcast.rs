@@ -842,3 +842,56 @@ pub(super) fn play_earned(
     finish(&mut c);
     Ok(c)
 }
+
+/// Isolated studio fixture: no campaign traversal, no battles injected
+/// past this room. Every relay, monitor and recorder uses native A input.
+#[test]
+#[ignore = "requires installed Northstar Basin pack"]
+fn ice_broadcast_studio_headset_diagnoses_each_physical_relay() -> Result<()> {
+    let (root,r,_)=interior_life::load();
+    let mut c=interior_life::fixture(&root,&r,STUDIO,(9,6));
+    for i in 0..7 {c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?;}
+    let first="EVENT_MN_RADIO_ICE_FIRST";
+    let second="EVENT_MN_RADIO_ICE_SECOND";
+    let tuned="EVENT_MN_RADIO_ICE_TUNED";
+    for flag in [ALERT,GUARD,TECH,PASS,ROOK,POWER,"EVENT_MN_N2_STUDIO_SEEN"] {
+        c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+    }
+    let (state,world)=c.shell.shell.session_mut().state_and_overworld_mut();
+    r.data().apply_map_setup_callbacks(state,world,STUDIO,"MAPSETUP_WARP")?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.wait_frames(48)?;
+    let headset=r.data().maps[STUDIO].events.bg_events.iter()
+        .find(|e|e.script=="MnRadioHeadset").expect("authored headset");
+    assert_eq!(headset.y,9);
+    let at=(headset.x as i16,10);
+    let listen=|c:&mut VisibleShellController,label:&str| {
+        walk(c,&r,at);talk(c,Up);page(c,label);finish(c);
+    };
+    listen(&mut c,"MnRadioOrderText");
+    // Wrong first input is a real reset; no progression skipped.
+    walk(&mut c,&r,(12,6));talk(&mut c,Up);page(&mut c,"MnRadioResetText");finish(&mut c);
+    assert!(!event(&c,first)&&!event(&c,second)&&!event(&c,tuned));
+    walk(&mut c,&r,(9,6));talk(&mut c,Up);page(&mut c,"MnRadioMiddleText");finish(&mut c);
+    assert!(event(&c,first)&&!event(&c,second));
+    listen(&mut c,"MnRadioHeadsetOneText");
+    // The actual master recorder refuses partial activation and supplies
+    // the same actionable status, never pretending to have a complete tape.
+    walk(&mut c,&r,(14,4));talk(&mut c,Up);page(&mut c,"MnRadioHeadsetOneText");finish(&mut c);
+    assert!(!event(&c,FEED));
+    walk(&mut c,&r,(12,6));talk(&mut c,Up);page(&mut c,"MnRadioRightText");finish(&mut c);
+    assert!(event(&c,first)&&event(&c,second)&&!event(&c,tuned));
+    listen(&mut c,"MnRadioHeadsetTwoText");
+    walk(&mut c,&r,(4,6));talk(&mut c,Up);page(&mut c,"MnRadioLeftText");finish(&mut c);
+    assert!(event(&c,tuned));
+    listen(&mut c,"MnRadioHeadsetReadyText");
+    walk(&mut c,&r,(15,4));talk(&mut c,Up);choice(&mut c,false);finish(&mut c);
+    assert!(!event(&c,FEED));
+    talk(&mut c,Up);choice(&mut c,true);finish(&mut c);
+    assert!(event(&c,FEED));
+    // Existing recorder visual status is authoritative, block 4 after patch.
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(7,1),Some(4));
+    listen(&mut c,"MnRadioHeadsetAfterText");
+    assert!(!event(&c,"EVENT_MN_RADIO_ICE_BELL")&&!event(&c,CLEAR));
+    Ok(())
+}
