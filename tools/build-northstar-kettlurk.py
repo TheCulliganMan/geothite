@@ -50,6 +50,8 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 from mathutils import Vector
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
+def smooth(lo,hi,x):
+ t=clamp((x-lo)/(hi-lo));return t*t*(3-2*t)
 def current(name,joint,rows,sides,center,width,depth,rib=.42):
  frames=[];prev=None
  for j in range(rows+1):
@@ -68,9 +70,16 @@ def current(name,joint,rows,sides,center,width,depth,rib=.42):
   # white highlights are physically part of the flowing surface.
   r=wave(t)**.38;crest=(.5+.5*math.cos(3*a-3.4*t))**6
   point=p+lateral*(r*width(t)*u)+normal*(r*depth(t)*f*(1+.12*crest))
-  foam=clamp(1-8*abs(u-rib*math.cos(2*t)))*clamp((f+.3)*2.4)
-  dark=clamp((-f+.1)*2.0)
-  return tuple(point),pigment(.94*foam,.98*(1-foam)*(1-dark),.95*(1-foam)*dark)
+  # Two continuous crest ribbons follow the cross-section's real twist.
+  # Keep approved opaque white as foam, the cyan body and broad indigo
+  # channel as distinct native pigments, not specular lighting or decals.
+  phase=2.2*t+1.7*rib
+  ridge=math.cos(2*a-phase)
+  foam=smooth(.46,.93,ridge)*(.72+.28*wave(t))
+  if 'finger' in name:foam*=.78
+  trough=-math.cos(a+.8*phase)
+  dark=.98*smooth(-.02,.63,trough)
+  return tuple(point),pigment(.97*foam,.98*(1-foam)*(1-dark),.98*(1-foam)*dark)
  mesh_part('kettlurk',name,joint,rows,sides,sample,0)
 # Thick crossing current pieces: broad open ring, real three-dimensional
 # torsion and lower hooked basin. Each side leaves x > 6 in the opening.
@@ -89,8 +98,11 @@ def mask(t,a):
  x=12.5*r*u*(.48+.58*t)
  y=77+29*t+r*2.1*f*u
  z=3+5*t+r*(11+8*wave(t))*f+5*(1-t)**2
- crease=clamp(1-8*abs(abs(u)-.46))*clamp((f-.1)*2.8)
- return(x,y,z),pigment(.94*crease,.95*clamp((f+.48)*1.6)*(1-crease),.93*clamp((-f+.08)*2.2)*(1-crease))
+ # Broad pale ridges framing the eyes and a dark indigo recess below
+ # the angular forehead are in the approved portrait, not new anatomy.
+ crease=clamp(1-3.5*abs(abs(u)-.53))*smooth(.02,.52,f)
+ depth=smooth(-.08,.65,-f)
+ return(x,y,z),pigment(.97*crease,.98*(1-crease)*(1-depth),.98*(1-crease)*depth)
 mesh_part('kettlurk','angular water mask','head',36,36,mask,0)
 for side,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'right','tip_right','crest_right','foot_right')]:
  # Low swept curved blades, not long straight ears.
@@ -120,9 +132,9 @@ for side,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'r
   x=side*(18+10*t)+r*(12+7*t)*u
   y=9-6*t+r*(5+3*(1-t))*f
   z=1+29*t+3*r*math.cos(3*PI*u)
-  crest=clamp(1-8*abs(abs(u)-.52))*clamp((t-.35)*5)
-  white=clamp((f-.30)*2.3)*crest
-  dark=clamp((-f-.10)*2.6)
+  crest=clamp(1-3.5*abs(abs(u)-.52))*smooth(.22,.54,t)
+  white=smooth(.10,.62,f)*crest
+  dark=smooth(-.04,.60,-f)
   return(x,y,z),pigment(.95*white,.97*(1-white)*(1-dark),.97*(1-white)*dark)
  mesh_part('kettlurk','braced water foot',foot,30,32,foot_mesh,0)
  for i in (-1,1):
