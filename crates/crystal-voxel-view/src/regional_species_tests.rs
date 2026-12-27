@@ -1334,3 +1334,23 @@ fn native_driftless_karst_rock_jaws_and_braces_remain_attached_in_real_poses() {
     }
 }
 
+
+#[test]
+fn cloud_winter_and_bluff_species_keep_native_skin_and_motion() {
+    for name in ["flurrit", "hareskift", "owletch", "hollowl", "gloamowl",
+        "clinklaw", "trapnack", "tactunnel", "driftpeg", "fencicle",
+        "rimeguard", "burrowbill", "bankwing"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4.,
+                    Playback::Clamp, &mut pose)
+                    .expect("original native cloud-authored family motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
