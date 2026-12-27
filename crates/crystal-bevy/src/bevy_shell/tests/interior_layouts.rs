@@ -330,3 +330,157 @@ fn harbor_care_clinic_counter_and_beach_rest_restore_resources_after_continue() 
         }
     }
 }
+
+/// Native generated-room collision and viewport handoff receipt. This uses
+/// isolated loaded map fixtures, not campaign traversal or new saves.
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires the current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn northstar_room_relief_native_collision_and_mesh_receipt() {
+    use super::super::{publish_visual_world_frame, render_playfield};
+    use bevy::prelude::{IntoScheduleConfigs, Update};
+    use crystal_render_api::VisualWorldFrame;
+    let (root, runtime) = winona::load();
+    let data = runtime.data();
+    let plans: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../../crystal-voxel-view/src/mesh/northstar_room_relief/plans.json"
+    ))
+    .expect("room relief registry");
+    let mut active = 0;
+    let mut count = 0;
+    for p in &plans {
+        let name = p["map"].as_str().unwrap();
+        let Some(map) = data.maps.get(name) else {
+            continue;
+        };
+        let (w, h) = (
+            p["width"].as_u64().unwrap() as usize,
+            p["height"].as_u64().unwrap() as usize,
+        );
+        if usize::from(map.attributes.width) * 2 != w
+            || usize::from(map.attributes.height) * 2 != h
+            || map.attributes.tileset_name != p["bank"].as_str().unwrap()
+        {
+            continue;
+        }
+        let bank = &data.tilesets[&map.attributes.tileset_name].collision;
+        let mut local = 0;
+        let mut expected = 0;
+        for (y, row) in p["rows"].as_array().unwrap().iter().enumerate() {
+            for (x, cell) in row.as_str().unwrap().as_bytes().chunks_exact(3).enumerate() {
+                if cell[2] == b'.' {
+                    continue;
+                }
+                expected += 1;
+                let block =
+                    u16::from_str_radix(std::str::from_utf8(&cell[..2]).unwrap(), 16).unwrap();
+                if map.blocks[y / 2 * (w / 2) + x / 2] != block {
+                    continue;
+                }
+                let kind = &bank[&format!("{block:02x}")][(y % 2) * 2 + x % 2];
+                assert!(
+                    matches!(
+                        kind.as_str(),
+                        "WALL"
+                            | "BOOKSHELF"
+                            | "COUNTER"
+                            | "WINDOW"
+                            | "PC"
+                            | "RADIO"
+                            | "TV"
+                            | "TOWN_MAP"
+                    ),
+                    "relief over live movement tile {name} ({x},{y}) {kind}"
+                );
+                assert!(
+                    !map.events
+                        .warps
+                        .iter()
+                        .any(|warp| warp.x as usize == x && warp.y as usize == y),
+                    "relief over live warp {name} ({x},{y})"
+                );
+                local += 1;
+            }
+        }
+        if local > 0 {
+            active += 1;
+            count += local;
+            println!("native room relief {name}: {local}/{expected}");
+        }
+    }
+    assert!(
+        active >= 50,
+        "only {active} active native room plans, check bank and room dimensions"
+    );
+    assert!(
+        count >= 6500,
+        "only {count} actual collision-guarded relief positions"
+    );
+    for (name, at) in [
+        ("MnDuluthManorHall", (10, 6)),
+        ("MnDuluthManorGallery", (12, 6)),
+        ("MnGrandMaraisLighthouseLantern", (6, 7)),
+        ("MnR11SplitRockLighthouseLantern", (6, 8)),
+        ("MnDepotExchange", (15, 4)),
+        ("MnBoundaryLanding", (43, 58)),
+        ("MnLeagueRoom4", (12, 10)),
+        ("MnMinneapolisPulseLab", (8, 9)),
+    ] {
+        let controller = fixture(&root, &runtime, name, at);
+        let mut app = super::menu_render_test_app(controller.shell);
+        app.init_resource::<VisualWorldFrame>()
+            .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+        app.update();
+        app.update();
+        let frame = app.world().resource::<VisualWorldFrame>();
+        assert!(frame.active, "{name}");
+        let before = app
+            .world()
+            .resource::<BevyRuntimeShell>()
+            .shell
+            .snapshot()
+            .unwrap()
+            .state_checksum;
+        let mesh = crystal_voxel_view::audit_terrain_mesh_with_images(
+            frame,
+            app.world().resource::<Assets<Image>>(),
+        )
+        .expect("native source-complete room mesh");
+        let claims = mesh
+            .authored_cells
+            .iter()
+            .filter(|c| **c == Some("northstar/room-relief"))
+            .count();
+        assert!(claims >= 4, "{name}: no new relief in actual viewport");
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .all(|p| p.iter().all(|v| v.is_finite())),
+            "{name}: nonfinite mesh"
+        );
+        for (i, claim) in mesh.authored_cells.iter().enumerate() {
+            if *claim == Some("northstar/room-relief") {
+                assert_eq!(
+                    mesh.footing_heights[i], 0.,
+                    "{name}: new relief changed the walking datum"
+                );
+            }
+        }
+        assert_eq!(
+            before,
+            app.world()
+                .resource::<BevyRuntimeShell>()
+                .shell
+                .snapshot()
+                .unwrap()
+                .state_checksum,
+            "{name}: mesh mutated game state"
+        );
+        println!(
+            "native room relief mesh {name}: {claims} source subtiles, {} solid vertices, {} cutaways",
+            mesh.solid.positions.len(),
+            mesh.solid.cutaway_ranges.len()
+        );
+    }
+}
