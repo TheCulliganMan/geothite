@@ -260,7 +260,8 @@ fn shuttle(
         m,
         &travel,
         vec![
-            c("faceplayer", &[]),
+            // The caller already owns the real assistant/ranger interaction.
+            // This transferred program must not assume a current object.
             c("opentext", &[]),
             c("writetext", &[&prompt]),
             c("yesorno", &[]),
