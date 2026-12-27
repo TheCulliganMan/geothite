@@ -610,8 +610,22 @@ pub(super) fn wind() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             supplies(&mut c, &r);
             indoor_walk(&mut c, &r, (8, 28));
             northstar_earned_gyms::enter(&mut c, 5);
+            if cinematic && id == "MN_GYM_5_TRAINER_2" && !event(&c, "EVENT_MN_GYM_5_V2_RELAY_EAST")
+            {
+                super::walk_to(&mut c, &r, (7, 14));
+                super::super::gym_walk_relays::choose_fan(&mut c, false);
+                finish(&mut c);
+                assert!(event(&c, "EVENT_MN_GYM_5_V2_RELAY_EAST"));
+            }
             interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 5, id));
             if try_battle(&mut c, &r, id, &flag) {
+                if cinematic && id == "MN_GYM_5_TRAINER_2" {
+                    super::walk_to(&mut c, &r, (15, 4));
+                    super::super::gym_walk_relays::choose_fan(&mut c, true);
+                    finish(&mut c);
+                    assert!(event(&c, "EVENT_MN_GYM_5_V2_RELAY_WEST"));
+                    assert!(event(&c, "EVENT_MN_GYM_5_COURT_OPEN"));
+                }
                 northstar_earned_gyms::leave(&mut c, &r, 5, CITY, (8, 28));
                 continue_in_place(&mut c, &root, &r, &format!("campaign-{id}-win"));
                 break;

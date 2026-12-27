@@ -150,7 +150,7 @@ fn gym_walk_breaker_fronts_report_the_guard_and_save_both_bridges() {
     }
 }
 
-fn choose_fan(c: &mut VisibleShellController, west: bool) {
+pub(super) fn choose_fan(c: &mut VisibleShellController, west: bool) {
     face_and_read(c, GameButton::Up);
     for _ in 0..12 {
         c.wait_frames(128).expect("print fan prompt");
@@ -181,7 +181,11 @@ fn choose_fan(c: &mut VisibleShellController, west: bool) {
             for _ in 0..6 {
                 c.wait_frames(128).expect("print fan response");
                 let ui = c.snapshot().expect("fan selection").ui;
-                if !ui.text.as_ref().is_some_and(|t| t.label.ends_with("RoutingPrompt")) {
+                if !ui
+                    .text
+                    .as_ref()
+                    .is_some_and(|t| t.label.ends_with("RoutingPrompt"))
+                {
                     break;
                 }
                 press(c, GameButton::A);
