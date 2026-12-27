@@ -1656,3 +1656,25 @@ fn native_mining_starters_ore_crown_pellet_heart_and_furnace_articulation() {
         }
     }
 }
+
+#[test]
+fn native_taconite_dragons_progressive_shell_jaw_claws_and_tail_stay_attached() {
+    for (i,species) in ["taconib","pelletank","taconarch"].into_iter().enumerate() {
+        let rig=fixture(species);check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("overlapping wrapped taconite dorsal armor scute")).count(),i+2);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("individual ivory ore dragon claw")).count(),12);
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("mature fluted ore crown swept shield blade")).count(),if i==2{2}else{0});
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("long muscular armored ore dragon tail")).count(),1);
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+            for step in 0..4 {
+                rig.sample_into(clip,step as f32/4.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native taconite dragon pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4 {
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,12+step);
+        }
+    }
+}
