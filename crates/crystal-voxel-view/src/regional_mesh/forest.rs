@@ -235,171 +235,22 @@ fn pine(m: &mut Model, name: &str) {
 fn mill(m: &mut Model, name: &str) {
     let small = name == "oatlet";
     let ghost = name == "flourgeist";
-    m.tilt(
-        BODY,
-        if ghost { WHITE } else { LIGHT },
-        [0, 39, 0],
-        [20, 28, 19],
-        [0, 0, -15],
-    );
-    m.ball(
-        HEAD,
-        if ghost { WHITE } else { LIGHT },
-        [0, 63, 6],
-        [21, 24, 18],
-    );
+    // Native grain hull, recessed grinding discs, ghost flour tendrils
+    // and original animation ownership, including spinning wrist tips.
+    for (s, arm, tip, _, _) in SIDES {
+        m.hinge(arm, [s * 8, 37, 2]);
+        if !small {
+            m.hinge(tip, [s * 26, 51, 0]);
+        }
+    }
+    super::starter_sculpts::append(m, name);
     m.eyes(HEAD, [0, 63, 21], 9, 6);
     botany::mouth(
         m,
         [56, 23],
         [if ghost { 7. } else { 5. }, if small { 2. } else { -0.6 }],
     );
-    if name == "millimp" {
-        // Two swept awns, the larger one curling over the smaller.
-        botany::blade(m, CREST, LIGHT, [-8, 68, 10], [23, 106, -13], [12, 10, 5]);
-        botany::blade(m, CREST, LIGHT, [3, 67, 4], [32, 94, -14], [8, 7, -2]);
-    } else {
-        for i in -1..=1 {
-            botany::blade(
-                m,
-                CREST,
-                if ghost { WHITE } else { LIGHT },
-                [i * 5, 66, 7],
-                [16 + i * 11, 104 - i * i * 9, 2],
-                [9, 8, -2],
-            );
-        }
-    }
-    for (s, arm, tip, _, foot) in SIDES {
-        botany::blade(m, arm, LIGHT, [8 * s, 37, 2], [44 * s, 54, 7], [12, 11, 4]);
-        if small {
-            botany::blade(
-                m,
-                arm,
-                LIGHT,
-                [8 * s, 33, 1],
-                [40 * s, 39 + 4 * s, 7],
-                [8, 6, -3],
-            );
-        }
-        if !small {
-            m.hinge(tip, [s * 26, 51, 0]);
-            let dark = m.pigment(DARK);
-            let light = m.pigment(if ghost { WHITE } else { LIGHT });
-            // Lay radial furrows across the face of each turning millstone.
-            let profile = [
-                (18., 0.),
-                (19., 17.),
-                (22., 22.),
-                (35., 23.),
-                (43., 22.),
-                (46., 20.),
-                (47., 8.),
-                (44., 6.),
-                (43., 0.),
-            ];
-            m.surface(tip, "millstone", [64, 8], |row, a| {
-                let (x, r) = profile[row as usize];
-                let (front, across) = a.sin_cos();
-                let tooth = (12. * a + 0.08 * r).cos();
-                let r = r * (1. + if ghost { 0.038 } else { 0.012 } * tooth);
-                let color = if !ghost {
-                    // Expose the sandy stone grain through the lighter
-                    // outer edge and leave a dark socket for the axle.
-                    let pits = (0.5 + 0.5 * (13. * a + r * 0.71).sin()).powi(7);
-                    let rim = match row {
-                        3 => 0.5,
-                        4..=6 => 0.78,
-                        _ => 0.19,
-                    };
-                    dark.lerp(light, rim * (1. - 0.64 * pits))
-                } else if !(4..=6).contains(&row) {
-                    dark.lerp(light, 0.19 * (0.5 + 0.5 * tooth).powi(3))
-                } else {
-                    light.lerp(dark, 0.68 + 0.3 * (0.5 + 0.5 * tooth).powi(3))
-                };
-                (
-                    Vec3::new(
-                        s as f32 * (x + 0.55 * tooth),
-                        51. - s as f32 * r * across,
-                        r * front,
-                    ),
-                    color,
-                )
-            });
-            if !ghost {
-                let spindle = [
-                    (39., 0.),
-                    (42., 6.),
-                    (47., 6.),
-                    (54., 5.5),
-                    (55., 4.5),
-                    (55., 0.),
-                ];
-                m.surface(tip, "axle", [24, 5], |row, a| {
-                    let (x, r) = spindle[row as usize];
-                    let (f, u) = a.sin_cos();
-                    let radius = r / (f.powi(4) + u.powi(4)).sqrt().sqrt();
-                    let p = Vec3::new(s as f32 * x, 51. - s as f32 * radius * u, radius * f);
-                    (p, dark.lerp(light, if row == 3 { 0.72 } else { 0.24 }))
-                });
-            }
-        }
-        if ghost {
-            botany::branch(m, tip, LIGHT, [39 * s, 51, 3], [62 * s, 34, 11], [8, 5, -3]);
-            botany::blade(m, tip, LIGHT, [60 * s, 39, 11], [49 * s, 14, 16], [6, 6, 6]);
-        } else {
-            m.taper(foot, DARK, [7 * s, 34, 0], [19 * s, 9, 3], 8, 10);
-            m.ball(foot, LIGHT, [21 * s, 7, 8], [13, 7, 16]);
-        }
-    }
-    if ghost {
-        let flour = m.pigment(WHITE);
-        let shade = m.pigment(LIGHT);
-        m.surface(BODY, "flour", [36, 38], |row, a| {
-            let t = row as f32 / 38.;
-            let (f, x) = a.sin_cos();
-            let curl = 15. * t + 3. * a;
-            let r = (PI * t).sin().max(0.).powf(0.56) * (8. + 33. * t + 3. * curl.sin());
-            (
-                Vec3::new(11. * (11. * t).sin() + r * x, 57. * t, r * f),
-                flour.lerp(shade, 0.48 + 0.44 * curl.cos()),
-            )
-        });
-    } else if small {
-        for side in [-1, 1] {
-            botany::blade(
-                m,
-                BODY,
-                LIGHT,
-                [0, 17, -4],
-                [side * 18, 76, -12],
-                [13, 8, -6],
-            );
-        }
-    } else {
-        // The overlapping husks cross the spine diagonally. Their
-        // raised edges continue down the back between the stone wheels.
-        let oat = m.pigment(LIGHT);
-        let groove = m.pigment(DARK);
-        for (i, side) in [1., -1.].into_iter().enumerate() {
-            m.surface(BODY, "oat-husk", [36, 24], |row, a| {
-                let t = row as f32 / 24.;
-                let (f, u) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).powf(0.66);
-                let crease = (1. - 7. * (u - side * (t - 0.48)).abs()).max(0.);
-                let p = Vec3::new(
-                    side * (27. * t - 11.) + 19. * u * span,
-                    16. + i as f32 * 27. + 39. * t - 6. * u * span * side,
-                    -9. + span * (10. * f - 10. + 5. * u.abs() + 1.7 * crease),
-                );
-                let shade = 0.47 * (1. - t).powi(2) + 0.43 * crease * span;
-                (p, oat.lerp(groove, shade))
-            });
-        }
-    }
 }
-
 fn fruit(m: &mut Model, name: &str) {
     let tree = name == "bitterry";
     let sour = name == "cidermaw";

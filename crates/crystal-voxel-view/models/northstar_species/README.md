@@ -329,3 +329,35 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-bison.py -- target/bison-family
+
+### Oatlet / Millimp / Flourgeist — original Minnesota grain mill spirits
+
+MN_028 (#69, 8 inches), MN_029 (#70, 26 inches), MN_030 (#71, 54 inches).
+Approved original RGB555 (32767,13051,5422,0), (32767,12952,7467,0),
+(32767,22298,17740,0). The oat grain imp's tapered husks and split grain
+seam evolve into the sandy turning millstone spirit, with true closed
+radial grinding furrows, recessed axial sockets and square spindles.
+Flourgeist retains both original purple grinding stones and becomes a
+white floating powder shroud with attached spiralling dust tendrils,
+without invented feet. The original crest, arm, turning tip wrist, head
+and foot owners and native dynamic eyes/jaw remain; canonical dimensions,
+types, normal/shiny and field banks are unchanged.
+
+Native source front/back 2bpp SHA256:
+- Oatlet: be341a90e8dd92fe2f2e543e747f2cd68661bc3cce399dd69ff4728932c40106 / 90df01c772b436006bdbf0bc3fd5f2848cb0e7f92b8f2de535665807b5009d24
+- Millimp: cfbf2dc04893342ee6b6789087be9919dc4e6175ec75b3a1e104e803bc74b92e / b89bae4b0ad1bc826bd2a650f77c003ea62ccb0aab0214483894611de59cb3a8
+- Flourgeist: 0c0e48414841667b712856b7be65c502e4659ae1598e42bc6c7b694ec32678c2 / 0069df85cac494943ea5eb934aed3e2155fe6f392d4ed85d8a33634b32e48b29
+
+Source receipt: 15/16/13 closed components, 10052/13884/12602 authored
+vertices, 20044/27704/25152 triangles. All 44 source components
+independently verified closed manifold, outward volume, finite valid
+geometry, unit normals and exact pigment coverage, neutral bounds
+attached. Canonical source bank, editable and evaluated mesh SHA and
+native owner counts are recorded in mill-spirit-family.source.json.
+Studio preview intentionally excludes runtime animated face geometry.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-mill-spirits.py -- target/mill-spirit-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-mill-spirits.py -- target/mill-spirit-family

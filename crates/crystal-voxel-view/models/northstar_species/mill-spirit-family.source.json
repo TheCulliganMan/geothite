@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "asset_family": "mill-spirit-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "mill-spirit-family.blend",
+    "sha256": "a971ab996f38c0f56bc07c04c648890665c81dea5c423d61cf6bf44906cc4bd6"
+  },
+  "evaluated_native_mesh": {
+    "filename": "mill-spirit-family.json",
+    "sha256": "660410d4cd79222834ac201ca42c7bd7839427ec9a88be07182a041037732a0d"
+  },
+  "builder": "tools/build-northstar-mill-spirits.py",
+  "cpu_preview": "tools/render-northstar-mill-spirits.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "oatlet",
+      "id": "MN_028",
+      "dex_number": 69,
+      "height_inches": 8,
+      "normal_rgb555": [
+        32767,
+        13051,
+        5422,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/oatlet/front.2bpp": "be341a90e8dd92fe2f2e543e747f2cd68661bc3cce399dd69ff4728932c40106",
+        "gfx/pokemon/oatlet/back.2bpp": "90df01c772b436006bdbf0bc3fd5f2848cb0e7f92b8f2de535665807b5009d24",
+        "gfx/pokemon/oatlet/normal.gbcpal": "1e52f7eeae3f9dad441d5c551bf6efcbe9ec065d58853f17e6de832afdddb1f4"
+      },
+      "parts": 15,
+      "vertices": 10052,
+      "triangles": 20044,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "millimp",
+      "id": "MN_029",
+      "dex_number": 70,
+      "height_inches": 26,
+      "normal_rgb555": [
+        32767,
+        12952,
+        7467,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/millimp/front.2bpp": "cfbf2dc04893342ee6b6789087be9919dc4e6175ec75b3a1e104e803bc74b92e",
+        "gfx/pokemon/millimp/back.2bpp": "b89bae4b0ad1bc826bd2a650f77c003ea62ccb0aab0214483894611de59cb3a8",
+        "gfx/pokemon/millimp/normal.gbcpal": "ba61d77e04e1d7ec6f8438c5fd93a4db3d03a261031c5caf3edbc10e86f7a9bc"
+      },
+      "parts": 16,
+      "vertices": 13884,
+      "triangles": 27704,
+      "native_owners": [
+        "body",
+        "crest",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "flourgeist",
+      "id": "MN_030",
+      "dex_number": 71,
+      "height_inches": 54,
+      "normal_rgb555": [
+        32767,
+        22298,
+        17740,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/flourgeist/front.2bpp": "0c0e48414841667b712856b7be65c502e4659ae1598e42bc6c7b694ec32678c2",
+        "gfx/pokemon/flourgeist/back.2bpp": "0069df85cac494943ea5eb934aed3e2155fe6f392d4ed85d8a33634b32e48b29",
+        "gfx/pokemon/flourgeist/normal.gbcpal": "400df03cb21992f3648d5beb1ad47b04d06dd34e9e53fa57dc717816064a3cb3"
+      },
+      "parts": 13,
+      "vertices": 12602,
+      "triangles": 25152,
+      "native_owners": [
+        "body",
+        "crest",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}
