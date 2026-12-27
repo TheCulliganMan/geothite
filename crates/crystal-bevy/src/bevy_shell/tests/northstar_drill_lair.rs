@@ -377,6 +377,9 @@ pub(super) fn actual_cross(c: &mut VisibleShellController, r: &CrystalRuntime, t
         )
         .expect("actual native warp collision")
         .permission;
+        if !crystal_core::world::collision::is_warp_permission(permission) {
+            continue;
+        }
         let allowed = crystal_core::world::collision::directional_warp_facing(permission);
         let Some(arrival) = dest
             .events
