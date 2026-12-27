@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use crystal_assets::{AssetRoot, MapModule};
 use crystal_core::input::GameButton;
 use crystal_core::map::BackgroundEvent;
-use crystal_core::models::item::{ITEM_POCKET_BALL, ITEM_POCKET_ITEM};
+use crystal_core::models::item::{ITEM_POCKET_BALL, ITEM_POCKET_ITEM, ITEM_POCKET_TM_HM};
 use crystal_core::models::{
     BALL_POCKET_CAPACITY, Dv, ITEM_POCKET_CAPACITY, LearnedMove, MAX_ITEM_STACK,
 };
@@ -299,6 +299,11 @@ fn ely_hidden_items_survive_full_pockets_and_continue() {
                 .expect("hidden item payload");
             let item = &data.items[pickup.item_id.as_deref().expect("reward")];
             let flag = pickup.event_flag.as_deref().expect("receipt");
+            // Keep the published 59-site baseline exact; the new offshoot
+            // inventory has its own bounded mechanical checkpoint below.
+            if flag.starts_with("EVENT_MN_OFFSHOOT_") {
+                continue;
+            }
             assert!(claims.insert(flag), "shared receipt {flag}");
             rooms.insert(&room.id);
             assert_eq!(pickup.quantity, 1);
@@ -380,4 +385,243 @@ fn ely_hidden_items_survive_full_pockets_and_continue() {
         }
     }
     assert_eq!((claims.len(), rooms.len(), balls), (59, 49, 11));
+}
+
+/// All newly authored offshoot rewards are native field pickups, not text-only
+/// decoration. Exercise one item and one TM from each half, never a campaign.
+#[test]
+#[ignore = "requires the Northstar regional pack and new offshoot reward materializers"]
+fn northstar_offshoot_hidden_items_and_tms_are_discoverable_and_durable() -> anyhow::Result<()> {
+    let (root, runtime) = load();
+    let data = runtime.data();
+    let mut flags = BTreeSet::new();
+    let mut tm_ids = BTreeSet::new();
+    let mut fixtures = std::collections::BTreeMap::new();
+    let mut hidden = 0usize;
+    let mut visible = 0usize;
+    for room in data.maps.values().filter(|r| r.id.starts_with("Mn")) {
+        for pickup in &room.script_field_pickups {
+            if !matches!(pickup.command.as_str(), "hiddenitem" | "itemball") {
+                continue;
+            }
+            let flag = pickup.event_flag.as_deref().or_else(|| {
+                room.objects
+                    .iter()
+                    .find(|a| {
+                        a.script == pickup.source_script
+                            && a.event_flag.starts_with("EVENT_MN_OFFSHOOT_")
+                    })
+                    .map(|a| a.event_flag.as_str())
+            });
+            let Some(flag) = flag.filter(|f| f.starts_with("EVENT_MN_OFFSHOOT_")) else {
+                continue;
+            };
+            let region = if flag.starts_with("EVENT_MN_OFFSHOOT_SOUTH_") {
+                "south"
+            } else if flag.starts_with("EVENT_MN_OFFSHOOT_NORTH_") {
+                "north"
+            } else {
+                panic!("unscoped offshoot receipt {flag}")
+            };
+            assert!(flags.insert(flag), "duplicate offshoot receipt {flag}");
+            assert_eq!(pickup.quantity, 1);
+            let item = &data.items[pickup.item_id.as_deref().expect("real item")];
+            let machine = item.pocket == ITEM_POCKET_TM_HM;
+            if machine {
+                assert!(item.script_name.starts_with("TM_"), "not a progression HM");
+                assert!(
+                    tm_ids.insert(item.script_name.as_str()),
+                    "duplicate new TM {}",
+                    item.script_name
+                );
+                assert!(item.tmhm_index.is_some());
+                let movement = item.tmhm_move.as_deref().expect("indexed TM move");
+                assert!(data.moves.contains_key(movement));
+                assert!(
+                    data.pokemon
+                        .values()
+                        .any(|p| p.tmhm_learnset.iter().any(|m| m == movement)),
+                    "unlearnable TM {movement}"
+                );
+            }
+            let (x, y) = if pickup.command == "hiddenitem" {
+                let event = room
+                    .events
+                    .bg_events
+                    .iter()
+                    .find(|e| e.event_type == "BGEVENT_ITEM" && e.script == pickup.source_script)
+                    .expect("native hidden background item");
+                hidden += 1;
+                fixtures
+                    .entry((region, machine))
+                    .or_insert((room, event, pickup));
+                (event.x, event.y)
+            } else {
+                let actor = room
+                    .objects
+                    .iter()
+                    .find(|a| {
+                        a.object_type == "OBJECTTYPE_ITEMBALL"
+                            && a.script == pickup.source_script
+                            && a.event_flag == flag
+                    })
+                    .expect("native visible itemball");
+                visible += 1;
+                (actor.x, actor.y)
+            };
+            assert!(x < room.attributes.width * 2 && y < room.attributes.height * 2);
+            assert_eq!(
+                room.events
+                    .warps
+                    .iter()
+                    .filter(|e| (e.x, e.y) == (x, y))
+                    .count(),
+                0
+            );
+            assert_eq!(
+                room.events
+                    .coord_events
+                    .iter()
+                    .filter(|e| (e.x, e.y) == (x, y))
+                    .count(),
+                0
+            );
+            assert!(
+                [(0i16, -1i16), (0, 1), (-1, 0), (1, 0)]
+                    .into_iter()
+                    .any(|(dx, dy)| {
+                        let at = (x as i16 + dx, y as i16 + dy);
+                        matches!(
+                            collision(&runtime, room, at),
+                            Some(
+                                "FLOOR"
+                                    | "TALL_GRASS"
+                                    | "LONG_GRASS"
+                                    | "BRIDGE_EW_DECK"
+                                    | "BRIDGE_NS_DECK"
+                            )
+                        ) && !room.objects.iter().any(|a| (a.x as i16, a.y as i16) == at)
+                    }),
+                "no on-foot search approach {flag}"
+            );
+            eprintln!(
+                "offshoot {} ({},{}) {} {} {}",
+                room.id, x, y, item.script_name, pickup.command, flag
+            );
+        }
+    }
+    assert!(flags.len() >= 16, "expected broad regional distribution");
+    assert!(tm_ids.len() >= 6, "expected meaningful machine rewards");
+    assert!(hidden >= 8, "expected genuine buried pickups");
+    assert_eq!(
+        fixtures.len(),
+        4,
+        "both halves need real hidden items and TMs"
+    );
+    for ((region, machine), (room, event, pickup)) in fixtures {
+        let item = &data.items[pickup.item_id.as_deref().unwrap()];
+        let flag = pickup.event_flag.as_deref().unwrap();
+        let mut c = fixture(&root, &runtime, room, event);
+        let player = c.shell.shell.session().overworld().player.tile;
+        {
+            let state = c.shell.shell.session_mut().state_mut();
+            // Isolate this site: the native finder returns first in screen
+            // order, not nearest. Prior nearby caches are marked claimed only
+            // in this synthetic local checkpoint to prove the new site's cue.
+            for p in room
+                .script_field_pickups
+                .iter()
+                .filter(|p| p.command == "hiddenitem")
+            {
+                if let Some(other) = p.event_flag.as_deref().filter(|other| *other != flag) {
+                    state
+                        .flags
+                        .set_event_flag(other, true)
+                        .expect("synthetic prior claim");
+                }
+            }
+            let found = data
+                .find_itemfinder_hidden_item(state, &room.id, player)?
+                .expect("Itemfinder locates new hidden cache");
+            assert_eq!(found.event_flag, flag);
+            assert_eq!(found.item_id, item.script_name);
+            let (filler, slots) = match item.pocket.as_str() {
+                ITEM_POCKET_TM_HM => (item, 1),
+                ITEM_POCKET_ITEM => (&data.items["AWAKENING"], ITEM_POCKET_CAPACITY),
+                ITEM_POCKET_BALL => (&data.items["FAST_BALL"], BALL_POCKET_CAPACITY),
+                p => panic!("unexpected offshoot pocket {p}"),
+            };
+            for _ in 0..slots {
+                assert!(
+                    state
+                        .bag
+                        .add_item(filler, MAX_ITEM_STACK)
+                        .expect("fill pocket")
+                );
+            }
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        let before = c.shell.shell.session().state().bag.clone();
+        search(&mut c, event, Search::Full);
+        assert_eq!(c.shell.shell.session().state().bag, before);
+        assert!(
+            !c.shell
+                .shell
+                .session()
+                .state()
+                .flags
+                .is_event_flag_set(flag)
+                .expect("event receipt")
+        );
+        let mut c = continue_at_site(&root, &runtime, &mut c, false);
+        let mut expected = c.shell.shell.session().state().bag.clone();
+        {
+            let state = c.shell.shell.session_mut().state_mut();
+            let (filler, amount) = match item.pocket.as_str() {
+                ITEM_POCKET_TM_HM => (item, 1),
+                ITEM_POCKET_ITEM => (&data.items["AWAKENING"], MAX_ITEM_STACK),
+                ITEM_POCKET_BALL => (&data.items["FAST_BALL"], MAX_ITEM_STACK),
+                _ => unreachable!(),
+            };
+            assert!(state.bag.remove_item(filler, amount).expect("free space"));
+            assert!(
+                expected
+                    .remove_item(filler, amount)
+                    .expect("expected space")
+            );
+            assert!(expected.add_item(item, 1).expect("expected item"));
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        search(&mut c, event, Search::Collected);
+        assert_eq!(c.shell.shell.session().state().bag, expected);
+        assert!(
+            c.shell
+                .shell
+                .session()
+                .state()
+                .flags
+                .is_event_flag_set(flag)
+                .expect("event receipt")
+        );
+        let mut c = continue_at_site(&root, &runtime, &mut c, false);
+        search(&mut c, event, Search::Spent);
+        let state = c.shell.shell.session().state();
+        assert_eq!(state.bag, expected);
+        assert!(state.flags.is_event_flag_set(flag).expect("event receipt"));
+        assert!(
+            data.find_itemfinder_hidden_item(state, &room.id, player)?
+                .is_none()
+        );
+        eprintln!(
+            "offshoot native checkpoint {region} TM={machine} {}",
+            item.script_name
+        );
+    }
+    eprintln!(
+        "new offshoot native rewards: {} hidden / {} visible; {} TMs",
+        hidden,
+        visible,
+        tm_ids.len()
+    );
+    Ok(())
 }
