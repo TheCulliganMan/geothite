@@ -406,27 +406,11 @@ impl Kit<'_> {
                     self.block([x, x + 1., 4.3, 14.9, 12.9, 13.75], f.edge);
                 }
             }
-            b'O' => {
-                // The manor organ has multiple hollow pipes in a walnut housing;
-                // neighboring cells share the same top band and source artwork.
-                self.block([0., 16., 0., 3.5, 1., 15.], f.dark);
-                self.block([0., 16., 3.5, 5., 1., 15.], f.body);
-                let offs = [3.2, 8., 12.8];
-                for (i, x) in offs.into_iter().enumerate() {
-                    let h = 14. + ((self.plot.x + i) % 3) as f32 * 1.1;
-                    self.ring(
-                        [x, 7.6],
-                        &[
-                            (1.7, 5., f.body),
-                            (1.9, 5.5, f.edge),
-                            (1.8, h, f.cap),
-                            (1.45, h + 0.3, f.edge),
-                            (1.25, h, f.dark),
-                            (0., h - 0.7, f.dark),
-                        ],
-                    );
-                }
-                self.front([0.2, 15.8, 0.6, 3.4, 15.005]);
+            b'O' | b'J' => {
+                // The organ and ship museum model are a single fitted object
+                // built below only when the whole original drawing is visible.
+                self.block([0., 16., 0., 2.8, 0., 16.], f.dark);
+                self.top(2.82);
             }
             b'P' => {
                 self.block([1., 15., 0., 3., 1., 15.], f.dark);
@@ -607,6 +591,7 @@ pub(super) fn append(
             mesh.footing_heights[i] = 0.;
         }
     }
+    append_manor_displays(mesh, grid, plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
@@ -679,6 +664,153 @@ pub(super) fn append(
         .push(start..mesh.solid.positions.len());
 }
 
+// A source-complete cluster must own all its identical planned quarters.
+// A partial camera crop keeps the real pixel-art cap, not half a ship or a
+// disconnected free-floating pipe. Both display pieces stay on blocked plots.
+fn append_manor_displays(mesh: &mut TerrainMeshData, grid: &GridGeometry, plots: &[Plot]) {
+    for role in [b'O', b'J'] {
+        let Some(&first) = plots.iter().find(|p| p.role == role) else {
+            continue;
+        };
+        let plan = &plans()[first.plan];
+        let expected = (0..plan.height)
+            .map(|z| (0..plan.width).filter(|&x| plan.role(x, z) == role).count())
+            .sum::<usize>();
+        let group: Vec<_> = plots
+            .iter()
+            .filter(|p| {
+                p.role == role
+                    && p.indices(grid.width)
+                        .iter()
+                        .all(|&i| mesh.authored_cells[i] == Some("northstar/room-relief"))
+            })
+            .collect();
+        if expected != group.len() || group.is_empty() {
+            continue;
+        }
+        let x0 = group.iter().map(|p| p.column).min().unwrap();
+        let x1 = group.iter().map(|p| p.column).max().unwrap() + 2;
+        let y0 = group.iter().map(|p| p.row).min().unwrap();
+        let y1 = group.iter().map(|p| p.row).max().unwrap() + 2;
+        if expected * 4 != (x1 - x0) * (y1 - y0) {
+            continue;
+        } // rectangular fully solid footprint only
+        let (w, _, n, _) = grid.bounds(x0, y0);
+        let (_, e, _, s) = grid.bounds(x1 - 1, y1 - 1);
+        let f = finish(&plan.style);
+        let start = mesh.solid.positions.len();
+        let mut k = Kit {
+            mesh,
+            grid,
+            plot: first,
+            p: f,
+            origin: [w, n],
+            scale: [(e - w) / 16., grid.tile_height / 8., (s - n) / 16.],
+        };
+        if role == b'O' {
+            // Wide, stepped walnut pipe organ with a recessed pedalboard and
+            // thirteen graduated metal pipes framed by two decorative towers.
+            k.block([0.2, 15.8, 2.82, 4.6, 0.3, 15.7], f.body);
+            k.block([0.35, 15.65, 4.6, 15., 0.2, 5.9], f.body);
+            for x in [0.3, 14.7] {
+                k.block([x, x + 1., 4.6, 24., 0.3, 6.6], f.edge);
+                k.block([x - 0.15, x + 1.15, 24., 25., 0.2, 6.7], f.cap);
+            }
+            for i in 0..13 {
+                let x = 1.55 + i as f32 * 1.08;
+                let h = 12.5 + (6. - (i as f32 - 6.).abs()) * 1.8;
+                k.ring(
+                    [x, 4.25],
+                    &[
+                        (0.40, 5., f.dark),
+                        (0.48, 5.6, f.edge),
+                        (0.42, h, f.cap),
+                        (0.39, h + 0.45, f.edge),
+                        (0.30, h + 0.35, f.dark),
+                        (0., h - 0.8, f.dark),
+                    ],
+                );
+            }
+            k.block([3.0, 13., 4.6, 7.7, 5.8, 10.1], f.body);
+            k.block([2.8, 13.2, 7.7, 8.2, 5.65, 10.4], f.edge);
+            for i in 0..18 {
+                let x = 3.3 + i as f32 * 0.52;
+                k.block([x, x + 0.44, 8.23, 8.52, 8.3, 9.95], [0.82, 0.73, 0.54]);
+                if i % 3 != 2 {
+                    k.block([x + 0.30, x + 0.48, 8.53, 8.85, 8.0, 8.9], f.dark)
+                }
+            }
+            for i in 0..10 {
+                let x = 4. + i as f32 * 0.82;
+                k.block([x, x + 0.65, 3.0, 3.4, 10.5, 13.6], f.edge)
+            }
+        } else {
+            // The lake-captain's model schooner: pronounced dark keel,
+            // curved bright hull planks, two masts, triangular cloth sails.
+            k.block([0.3, 15.7, 2.82, 4.35, 0.4, 15.6], f.body);
+            k.block([0.1, 15.9, 4.35, 4.75, 0.2, 15.8], f.edge);
+            let col = [0.52, 0.24, 0.11];
+            let rail = [0.84, 0.54, 0.20];
+            for sign in [-1., 1.] {
+                let z = 8. + sign * 2.;
+                let tip = 8. + sign * 0.3;
+                k.face(
+                    [
+                        [1.4, 7.1, tip],
+                        [3.5, 5.7, z],
+                        [12.7, 5.7, z],
+                        [14.7, 7.1, tip],
+                    ],
+                    f.dark,
+                );
+                k.face(
+                    [
+                        [1.4, 7.1, tip],
+                        [14.7, 7.1, tip],
+                        [12.7, 9.0, z],
+                        [3.5, 9.0, z],
+                    ],
+                    col,
+                );
+                k.face(
+                    [
+                        [1.4, 7.1, tip],
+                        [3.5, 9.0, z],
+                        [12.7, 9.0, z],
+                        [14.7, 7.1, tip],
+                    ],
+                    rail,
+                );
+            }
+            k.block([3.6, 12.6, 8.1, 8.7, 6.55, 9.45], f.cap);
+            for (x, h) in [(5.7, 15.3), (10.3, 17.3)] {
+                k.block([x - 0.12, x + 0.12, 8.7, h, 7.85, 8.15], f.edge);
+                let cloth = [0.87, 0.76, 0.52];
+                k.face(
+                    [
+                        [x, 9.6, 8.],
+                        [x + 3.0, 10.15, 8.1],
+                        [x, h - 0.5, 8.],
+                        [x, 9.6, 8.],
+                    ],
+                    cloth,
+                );
+                k.face(
+                    [
+                        [x, 9.6, 8.],
+                        [x, h - 0.5, 8.],
+                        [x + 3.0, 10.15, 8.1],
+                        [x, 9.6, 8.],
+                    ],
+                    cloth,
+                );
+            }
+        }
+        mesh.solid
+            .cutaway_ranges
+            .push(start..mesh.solid.positions.len());
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -692,7 +824,7 @@ mod tests {
                 assert_eq!(p.rows[z].len(), 3 * p.width);
                 for x in 0..p.width {
                     let (_, r) = p.cell(x, z).unwrap();
-                    assert!(b".WDCSBPMIGFVQRLAOT".contains(&r));
+                    assert!(b".WDCSBPMIGFVQRLAOTJ".contains(&r));
                 }
             }
         }
@@ -717,7 +849,7 @@ mod tests {
             role: b'D',
             plan: 0,
         };
-        for role in b"WDCSBPMIGFVQRLAOT" {
+        for role in b"WDCSBPMIGFVQRLAOTJ" {
             let mut m = TerrainMeshData::default();
             let mut k = Kit {
                 mesh: &mut m,
