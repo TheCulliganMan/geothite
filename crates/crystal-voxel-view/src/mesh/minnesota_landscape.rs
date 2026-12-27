@@ -362,14 +362,15 @@ impl Palette {
         };
         let bounds = face_bounds(&positions);
         let sides = blend.lawn_sides(bounds, g);
+        let point = [(bounds[0]+bounds[1])*0.5/g.tile_width+origin[0] as f32-g.origin_x/g.tile_width, (bounds[2]+bounds[3])*0.5/g.tile_height+origin[1] as f32-g.origin_z/g.tile_height];
         let clip = if sides.contains(&true) {
             verge::append(
                 mesh,
                 positions[0][1],
                 bounds,
                 sides,
-                habitat.lawn,
-                habitat.path,
+                if self.live_snow {self.pigment(GroundMaterial::Lawn,point,0.)}else{habitat.lawn},
+                if self.live_snow {self.pigment(GroundMaterial::Path,point,0.)}else{habitat.path},
             )
         } else {
             bounds
@@ -398,7 +399,6 @@ impl Palette {
         } else {
             habitat.path
         };
-        let point = [(bounds[0]+bounds[1])*0.5/g.tile_width+origin[0] as f32-g.origin_x/g.tile_width, (bounds[2]+bounds[3])*0.5/g.tile_height+origin[1] as f32-g.origin_z/g.tile_height];
         let frost = if self.live_snow {self.snow.cover(point)} else {0.};
         for color in &mut mesh.colors[first..] {
             for i in 0..3 {
