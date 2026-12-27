@@ -492,6 +492,7 @@ mod route_pacing;
 mod character_continuity;
 mod route_complexity;
 mod route_complexity_lakes;
+mod route_complexity_west;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
 mod ice_broadcast;
