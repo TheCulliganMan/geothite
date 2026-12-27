@@ -1,9 +1,9 @@
 //! Focused native flight receipt/return checks; never a campaign traversal.
 use super::{
-    interior_life::{fixture, load, talk},
+    interior_life::{collision, fixture, load, talk},
     minneapolis::capture,
     northstar_ice_lair::choice,
-    winona::{finish, press},
+    winona::{finish, finish_dialogue, press},
 };
 use crate::bevy_shell::{RuntimeBadgeRegion, mark_runtime_snapshot_dirty};
 use crystal_core::input::GameButton;
@@ -42,8 +42,36 @@ fn northstar_fly_receipt_and_return() -> anyhow::Result<()> {
         );
     }
     // Distinct checkpoint after restoring the basin, deliberately no flying party.
+    let room = &r.data().maps["MnBoundaryWatersSurveyShelter"];
+    let assistant = room
+        .objects
+        .iter()
+        .find(|o| o.script == "MN_BOUNDARY_SURVEY_ASSISTANT")
+        .expect("actual restored Cedar assistant");
+    let (x, y) = (assistant.x as i16, assistant.y as i16);
+    let (start, facing) = [
+        ((x + 1, y), GameButton::Left),
+        ((x - 1, y), GameButton::Right),
+        ((x, y - 1), GameButton::Down),
+        ((x, y + 1), GameButton::Up),
+    ]
+    .into_iter()
+    .find(|(tile, _)| {
+        collision(&r, room, *tile) == Some("FLOOR")
+            && room
+                .objects
+                .iter()
+                .all(|o| (o.x as i16, o.y as i16) != *tile)
+            && room
+                .events
+                .warps
+                .iter()
+                .all(|w| (w.x as i16, w.y as i16) != *tile)
+    })
+    .expect("assistant needs an actual unobstructed talking square");
+    println!("Cedar assistant at ({x},{y}), native approach {start:?}, facing {facing:?}");
     for yes in [false, true] {
-        let mut c = fixture(&root, &r, "MnBoundaryWatersSurveyShelter", (3, 4));
+        let mut c = fixture(&root, &r, "MnBoundaryWatersSurveyShelter", start);
         for i in 0..7 {
             c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
         }
@@ -57,9 +85,10 @@ fn northstar_fly_receipt_and_return() -> anyhow::Result<()> {
             .shell
             .set_script_flag_for_smoke("ENGINE_FLYPOINT_MN_DULUTH")?;
         mark_runtime_snapshot_dirty(&mut c.shell);
-        press(&mut c, GameButton::Up);
+        press(&mut c, facing);
         press(&mut c, GameButton::A);
         if yes {
+            finish_dialogue(&mut c, true);
             c = capture(c, "CRYSTAL_FLY_ART", "cedar-return-shuttle")?;
         }
         choice(&mut c, yes);
