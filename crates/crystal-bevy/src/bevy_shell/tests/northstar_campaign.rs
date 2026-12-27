@@ -169,18 +169,73 @@ fn depart_prairie(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Ass
         println!("earned convoy tail loss attempt {attempt}; retry from actual clinic");
     }
     assert!(!tail_required || event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
-    assert!(super::river_cities::try_road_with(c, r, (31, 30), |c| {
-        super::super::earned_rod_visits::encounter(c, r)
-    }));
-    super::super::earned_rod_visits::claim(
-        c,
-        r,
-        root,
-        "MnRiverValleyFishingGuruHouse",
-        "MnR03C00R00",
-        "GOOD_ROD",
+    for attempt in 0..6 {
+        // Trainer sight encounters en route may knock out the party. The native
+        // route driver returns false after blackout, preserving each win
+        // already earned. Re-enter by the actual clinic and road after care.
+        let good_rod = c
+            .shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&r.data().items["GOOD_ROD"]);
+        let mut arrived = good_rod == 1
+            || super::river_cities::try_road_with(c, r, (31, 30), |c| {
+                super::super::earned_rod_visits::encounter(c, r)
+            });
+        if arrived && good_rod == 0 {
+            super::super::earned_rod_visits::claim(
+                c,
+                r,
+                root,
+                "MnRiverValleyFishingGuruHouse",
+                "MnR03C00R00",
+                "GOOD_ROD",
+            );
+        }
+        if arrived {
+            arrived = super::river_cities::try_road_with(c, r, (20, 0), |c| {
+                super::super::earned_rod_visits::encounter(c, r)
+            });
+        }
+        if arrived {
+            break;
+        }
+        assert_eq!(
+            c.snapshot()
+                .expect("actual Route 3 recovery")
+                .overworld
+                .map_name,
+            "MnMankatoPokecenter1F"
+        );
+        assert!(
+            !tail_required || event(c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"),
+            "route loss must not erase genuine convoy victory"
+        );
+        println!("earned Route 3 blackout attempt {attempt}; retry after actual clinic care");
+        care(c, r);
+        supplies(c, r);
+        walk_to(c, r, (24, 2));
+        travel(c, GameButton::Up, "MnMankato", (24, 1));
+        super::super::winona::finish(c);
+        travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
+    }
+    assert_eq!(
+        c.snapshot()
+            .expect("actual north connection")
+            .overworld
+            .map_name,
+        "MnR03C00R00"
     );
-    super::river_cities::road(c, r, (20, 0));
+    assert_eq!(
+        c.snapshot()
+            .expect("actual north connection tile")
+            .overworld
+            .tile
+            .y,
+        0
+    );
     enter_minneapolis(c, r);
 }
 
