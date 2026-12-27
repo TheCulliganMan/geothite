@@ -186,7 +186,27 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
     assert!(event(&c, REPORT));
     assert!(!event(&c, "EVENT_MN_PRAIRIE_NOTEBOOK"));
     assert!(!c.shell.shell.session().state().badges.johto[6]);
+    assert!(
+        !c.snapshot()
+            .expect("staged speakers dismissed")
+            .visible_object_runtime_tiles
+            .keys()
+            .any(|id| id.starts_with("MnN2North") && (id.contains("Mina") || id.contains("Orlis")))
+    );
     continue_in_place(&mut c, &root, &r, "signed-report-without-notebook");
+    let (door, _) = super::native_city_ports::city_port(&r, "MnBemidji", "MnBemidjiPokecenter1F");
+    walk(&mut c, &r, door);
+    super::winona::enter_room(&mut c, Up, "MnBemidjiPokecenter1F");
+    super::rochester_earned::heal_party(&mut c, &r);
+    super::rochester_earned::leave_service_room(&mut c, &r, "MnBemidji");
+    assert!(event(&c, REPORT));
+    assert!(
+        !c.snapshot()
+            .expect("no actor leak into clinic or city")
+            .visible_object_runtime_tiles
+            .keys()
+            .any(|id| id.starts_with("MnN2North") && (id.contains("Mina") || id.contains("Orlis")))
+    );
     arrival(&mut c);
     assert!(!c.snapshot().expect("no repeat").ui.text_window_open);
 }
