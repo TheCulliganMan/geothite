@@ -40,6 +40,7 @@ fn main() -> Result<()> {
     let mut pidgeotto = false;
     let mut enemy_gust = false;
     let mut wild_species = false;
+    let mut regional_trainer: Option<(String, String)> = None;
     let mut starter = None;
     let mut study_move = None;
     let mut shiny = false;
@@ -104,6 +105,17 @@ fn main() -> Result<()> {
                 );
                 starter = Some(name);
             }
+            "--regional-trainer" => {
+                let value = args.next().context("--regional-trainer MAP:SCRIPT")?;
+                let (map, script) = value
+                    .split_once(':')
+                    .context("--regional-trainer expects MAP:SCRIPT")?;
+                anyhow::ensure!(
+                    map.starts_with("Mn") && !script.is_empty() && regional_trainer.is_none(),
+                    "use one native Minnesota trainer map and script"
+                );
+                regional_trainer = Some((map.into(), script.into()));
+            }
             "--species" | "--wild-species" => {
                 wild_species = flag == "--wild-species";
                 let name = args
@@ -113,7 +125,7 @@ fn main() -> Result<()> {
                 anyhow::ensure!(starter.is_none(), "choose only one --starter or --species");
                 anyhow::ensure!(
                     crystal_voxel_view::has_authored_battle_species(&name)
-                        || (wild_species && crystal_voxel_view::is_regional_species(&name)),
+                        || crystal_voxel_view::is_regional_species(&name),
                     "--species requires an authored battle model"
                 );
                 starter = Some(name);
@@ -159,6 +171,7 @@ fn main() -> Result<()> {
             pidgeotto,
             enemy_gust,
             wild_species,
+            regional_trainer.is_some(),
             poke_ball_failure
         ]
         .into_iter()
@@ -168,11 +181,11 @@ fn main() -> Result<()> {
         "choose only one encounter or move fixture, --enemy-gust, --wild-species, or --poke-ball-failure"
     );
     anyhow::ensure!(
-        starter.is_none() || enemy_gust || wild_species,
-        "--starter/--species requires --enemy-gust"
+        starter.is_none() || enemy_gust || wild_species || regional_trainer.is_some(),
+        "--starter/--species requires --enemy-gust, --wild-species or --regional-trainer"
     );
     anyhow::ensure!(
-        !shiny || enemy_gust || wild_species,
+        !shiny || enemy_gust || wild_species || regional_trainer.is_some(),
         "--shiny requires --enemy-gust or --wild-species"
     );
     anyhow::ensure!(
@@ -249,6 +262,10 @@ fn main() -> Result<()> {
     }
     let spawn_identifier = runtime.title_new_game_spawn_identifier()?;
     let regional = runtime.data().maps.contains_key("MnDevilsKettle");
+    anyhow::ensure!(
+        regional_trainer.is_none() || regional,
+        "--regional-trainer requires a Minnesota runtime pack"
+    );
     if let Some(id) = &study_move {
         anyhow::ensure!(
             enabled
@@ -300,7 +317,50 @@ fn main() -> Result<()> {
                 .any(|active| active),
             "Minnesota battle preview supports --wild-species with an active regional species"
         );
-        ("MnDevilsKettle", 21, 12)
+        if let Some((map_name, script)) = &regional_trainer {
+            use crystal_runtime::core::world::collision::{permissions, sample_collision};
+            use crystal_runtime::core::world::map::TilePosition;
+            let data = runtime.data();
+            let module = data
+                .maps
+                .get(map_name)
+                .context("native regional trainer map")?;
+            let object = module.objects.iter().find(|o| o.script == *script && o.object_type == "OBJECTTYPE_TRAINER")
+                .context("native ordinary trainer object; scripted story battles require their own scene")?;
+            let map = data.overworld_map(map_name)?;
+            let tileset = data.tileset_collision(data.map_tileset_name(map_name)?)?;
+            data.scripted_trainer_battle_request(map_name, script, 0)?;
+            let (x, y) = [(0, 1), (0, -1), (-1, 0), (1, 0)]
+                .into_iter()
+                .find_map(|(dx, dy)| {
+                    let x = object.x as i16 + dx;
+                    let y = object.y as i16 + dy;
+                    let tile = TilePosition::new(x, y);
+                    (x >= 0
+                        && y >= 0
+                        && !module
+                            .objects
+                            .iter()
+                            .any(|o| (o.x as i16, o.y as i16) == (x, y))
+                        && !module
+                            .events
+                            .warps
+                            .iter()
+                            .any(|w| (w.x as i16, w.y as i16) == (x, y))
+                        && !module
+                            .events
+                            .coord_events
+                            .iter()
+                            .any(|e| (e.x as i16, e.y as i16) == (x, y))
+                        && sample_collision(&map, &tileset, tile)
+                            .is_some_and(|s| s.permission == permissions::FLOOR))
+                    .then_some((x, y))
+                })
+                .context("ordinary trainer needs adjacent native floor")?;
+            (map_name.as_str(), x, y)
+        } else {
+            ("MnDevilsKettle", 21, 12)
+        }
     } else if rival_encounter {
         ("CherrygroveCity", 32, 7)
     } else if surf_encounter {
@@ -399,6 +459,9 @@ fn main() -> Result<()> {
             render_test_pidgeotto: pidgeotto,
             render_test_enemy_gust: enemy_gust,
             render_test_battle_starter: starter,
+            render_test_regional_trainer: regional_trainer
+                .as_ref()
+                .map(|(_, script)| script.clone()),
             render_test_study_move: study_move,
             render_test_battle_shiny: shiny,
             render_test_unown_form: unown_form,

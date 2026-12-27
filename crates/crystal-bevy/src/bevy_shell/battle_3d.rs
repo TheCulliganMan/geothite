@@ -1177,6 +1177,7 @@ fn prepare_immersive_battle_preview(
     enemy_gust: bool,
     poke_ball_failure: bool,
     starter: Option<&str>,
+    regional_trainer: Option<&str>,
     shiny: bool,
     unown_form: Option<u8>,
 ) -> Result<BevyRuntimeShell> {
@@ -1184,7 +1185,7 @@ fn prepare_immersive_battle_preview(
     let regional = starter.is_some_and(|name| prepare_regional_species(&shell.asset_root, name));
     anyhow::ensure!(
         !regional || (shell.quick_save_path.is_none() && !enemy_gust),
-        "regional battle preview requires a disposable wild fixture"
+        "regional battle preview requires a disposable native fixture"
     );
 
     anyhow::ensure!(
@@ -1217,7 +1218,9 @@ fn prepare_immersive_battle_preview(
     );
     complete_visible_smoke_player_name_if_needed(&mut shell, Some("CHRIS"))?;
     let initial = shell.shell.snapshot()?;
-    let expected_map = if regional {
+    let expected_map = if regional && regional_trainer.is_some() {
+        initial.overworld.map_name.as_str()
+    } else if regional {
         "MnDevilsKettle"
     } else if size_comparison {
         "UnionCave1F"
@@ -1396,7 +1399,20 @@ fn prepare_immersive_battle_preview(
         .set_engine_flag("ENGINE_POKEDEX", true)?;
     mark_runtime_snapshot_dirty(&mut shell);
     settle_visible_shell_smoke_until_idle(&mut shell)?;
-    if regional {
+    if let Some(script) = regional_trainer {
+        anyhow::ensure!(regional && expected_map.starts_with("Mn"),
+            "regional trainer preview requires a named native source map");
+        let data = shell.shell.runtime().data();
+        let object = data.maps[expected_map].objects.iter().find(|o| o.script == script
+            && o.object_type == "OBJECTTYPE_TRAINER").context("ordinary native trainer source")?;
+        let request = data.scripted_trainer_battle_request(expected_map, &object.script, 0)?;
+        let actual_id = request.trainer_id.clone();
+        shell.shell.start_scripted_trainer_battle(expected_map, script, 0)?;
+        let snapshot = shell.shell.snapshot()?;
+        anyhow::ensure!(snapshot.battle.as_ref().is_some_and(|b| matches!(&b.kind,
+            RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == &actual_id)),
+            "preview must use the actual original trainer");
+    } else if regional {
         // Use this pack's compiled command index. The isolated render has no
         // progression inputs, quest flags, controller walk or save destination.
         let script = "MN_DEVILS_KETTLURK";
