@@ -612,10 +612,20 @@ pub(super) fn seasonal_water_paint<'a>(
         if !phase.frozen() && matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
         // The permanent Rainy slip courses retain native ice art when frozen.
         if phase.frozen() && !hole && !park_edge && !matches!(permission, permissions::WATER | permissions::WATER_21) { return None; }
+        // Former ice cells are real open water in the thaw. Use the regional
+        // animated ripple field, not a uniform arithmetic stipple that repeats
+        // visibly across the entire Rainy River basin. Native water already
+        // uses this layer and keeps its existing bank artwork above.
+        if !phase.frozen() {
+            frame.palette = water;
+            frame.indices.fill(2);
+            frame.priority_from_row = None;
+            return Some(Paint { slot, fill: Fill::Lake(lake::Ripples::at(position), lake::WaterMask::OPEN) });
+        }
         frame.palette = if hole {
             if night { [[104,122,176],[65,88,133],[55,95,153],[26,55,98]] }
                 else { [[228,245,251],[146,191,219],[95,184,225],[34,113,178]] }
-        } else if phase.frozen() { ice } else { water };
+        } else { ice };
         for y in 0..8 {
             for x in 0..8 {
                 let gx=position[0]*8+x as i32;
@@ -627,12 +637,9 @@ pub(super) fn seasonal_water_paint<'a>(
                 frame.indices[y*8+x]=if hole {
                     if radius<115 { if pattern<4 {2} else {3} }
                     else if radius<190 {1} else {0}
-                } else if phase.frozen() {
+                } else {
                     if (gx+gy*2).rem_euclid(53)==0 && gy.rem_euclid(16)<7 {2}
                     else if pattern<2 {1} else {0}
-                } else {
-                    if gy.rem_euclid(7)==0 && (gx+gy*3).rem_euclid(31)<8 {1}
-                    else if pattern==0 {0} else {2}
                 };
             }
         }
