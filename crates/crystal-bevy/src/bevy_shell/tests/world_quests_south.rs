@@ -79,6 +79,16 @@ fn checkpoint(
 fn southern_lost_kite_native_checkpoints() {
     let (root, r, design) = load();
     let frames = std::env::var_os("NORTHSTAR_SOUTH_QUEST_FRAMES").map(PathBuf::from);
+    let kid = r.data().maps["MnWinona"]
+        .objects
+        .iter()
+        .find(|o| o.script == "MN_W_KITE_KID")
+        .expect("native kite quest host");
+    assert_eq!(
+        (kid.hram_x, kid.hram_y),
+        (-1, -1),
+        "quest host must be visible at every native time of day"
+    );
     let (mut c, p) = checkpoint(&root, &r, &design, "MnWinona", "MN_W_KITE_KID", 0, &[]);
     interact(&mut c, &r, p);
     c = capture(c, frames.as_deref(), "01-kite-offer.png");
