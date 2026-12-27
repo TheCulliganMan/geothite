@@ -1437,6 +1437,126 @@ fn train_for_care(
     );
 }
 
+/// The existing registration clerk will refuse the first gym until Josie's
+/// actual Nelson Farm visit and bluff battle are finished. Following her
+/// visible directions is part of the earned journey, not a gym fixture flag.
+pub(super) fn visit_nelson(c: &mut VisibleShellController, r: &CrystalRuntime) {
+    const FARM: &str = "EVENT_MN_JOSIE_FARM_VISIT";
+    if !r.data().maps["MnRochesterGym"]
+        .scripts
+        .contains_key("MnJosieRegister")
+        || event(c, FARM)
+    {
+        return;
+    }
+    assert!(event(c, "EVENT_MN_JOSIE_MET"));
+    // Read the actual farmhouse facade/return from the native route, then
+    // walk to its approach and enter with Up (not a scripted teleport).
+    let door = r.data().maps["MnR01C00R00"]
+        .events
+        .warps
+        .iter()
+        .find(|warp| {
+            super::interior_life::target_name(r, &warp.target_map_constant) == "MnR01Farmhouse"
+                && super::interior_life::collision(
+                    r,
+                    &r.data().maps["MnR01C00R00"],
+                    (warp.x as i16, warp.y as i16),
+                ) == Some("DOOR")
+        })
+        .expect("native Nelson Farm facade");
+    trail(c, r, (door.x as i16, door.y as i16 + 1));
+    super::winona::enter_room(c, GameButton::Up, "MnR01Farmhouse");
+    finish(c);
+    let actor = {
+        let world = c.shell.shell.session().overworld();
+        world
+            .object_runtime_tile_by_id("MN_FRIEND_NELSON")
+            .expect("loaded Josie at Nelson Farm")
+    };
+    super::minnesota_gyms::interact(c, r, (actor.x as u16, actor.y as u16));
+    super::northstar_ice_lair::page(c, "MnJosieNelsonVisitText");
+    assert!(!event(c, FARM));
+    super::winona::cinematic_read(c, "MnJosieNelsonVisitText", &["ROUTE 1", "GYM VOUCHER"]);
+    assert!(event(c, FARM));
+    assert!(!event(c, "EVENT_MN_JOSIE_BLUFF_WON"));
+    leave_service_room(c, r, "MnR01C00R00");
+}
+
+fn earn_josie_bluff(
+    c: &mut VisibleShellController,
+    r: &CrystalRuntime,
+    root: &crystal_assets::AssetRoot,
+) {
+    const WON: &str = "EVENT_MN_JOSIE_BLUFF_WON";
+    if !r.data().maps["MnRochesterGym"]
+        .scripts
+        .contains_key("MnJosieRegister")
+        || event(c, WON)
+    {
+        return;
+    }
+    assert!(event(c, "EVENT_MN_JOSIE_FARM_VISIT"));
+    assert!(
+        crystal_assets::northstar_friend::PRACTICE
+            .iter()
+            .filter(|flag| event(c, flag))
+            .count()
+            >= 2
+    );
+    for attempt in 0..4 {
+        if c.snapshot().expect("voucher route").overworld.map_name != "MnR01C00R00" {
+            // A native loss is recovered through the clinic and real wild
+            // training. Never put the voucher, levels or HP into the save.
+            if attempt > 0 {
+                train_for_care(c, r, root, 9 + attempt);
+            }
+            if c.snapshot().expect("voucher clinic").overworld.map_name == "MnRochester" {
+                indoor_walk(c, r, (15, 8));
+                super::winona::enter_room(c, GameButton::Up, "MnRochesterPokecenter1F");
+            }
+            heal(c, r);
+            clinic_exit(c, r);
+            indoor_walk(c, r, (38, 18));
+            travel(c, GameButton::Right, "MnR01C00R00", (0, 24));
+        }
+        let actor = c
+            .shell
+            .shell
+            .session()
+            .overworld()
+            .object_runtime_tile_by_id("MN_FRIEND_BLUFF")
+            .expect("native Josie bluff actor");
+        trail(c, r, (actor.x, actor.y + 1));
+        super::northstar_ice_lair::talk(c, GameButton::Up);
+        super::northstar_ice_lair::page(c, "MnJosieFarmOfferText");
+        assert!(!event(c, WON));
+        super::northstar_ice_lair::choice(c, true);
+        let battle = c
+            .snapshot()
+            .expect("accepted real bluff challenge")
+            .battle
+            .expect("native Josie battle");
+        let RuntimeBattleKind::Trainer { trainer_id, .. } = battle.kind else {
+            panic!("bluff challenge must be a trainer")
+        };
+        assert!(trainer_id.starts_with("MN_JOSIE_FARM_"));
+        if try_battle(c, r, &trainer_id, WON) {
+            finish(c);
+            assert!(event(c, WON));
+            continue_in_place(c, root, r, "earned-actual-josie-bluff-voucher");
+            break;
+        }
+        assert!(!event(c, WON), "a loss does not register the gym voucher");
+        continue_in_place(c, root, r, &format!("actual-josie-bluff-loss-{attempt}"));
+    }
+    assert!(
+        event(c, WON),
+        "actual Josie victory is mandatory for Rochester admission"
+    );
+    assert!(!c.shell.shell.session().state().badges.johto[0]);
+}
+
 pub(super) fn care_badge() -> (
     crystal_assets::AssetRoot,
     CrystalRuntime,
@@ -1473,6 +1593,9 @@ pub(super) fn care_badge() -> (
         indoor_walk(&mut c, &r, (4, 18));
         travel(&mut c, GameButton::Left, "MnR01C00R00", (63, 24));
     }
+    // Legacy opening drivers also owe this actual conversation whenever the
+    // installed gym has Josie's voucher registration.
+    visit_nelson(&mut c, &r);
     for (tile, facing, id, win) in [
         (
             (44, 27),
@@ -1525,6 +1648,7 @@ pub(super) fn care_badge() -> (
             .quantity(&r.data().items["POTION"]),
         potions + 1
     );
+    earn_josie_bluff(&mut c, &r, &root);
     trail(&mut c, &r, (0, 24));
     travel(&mut c, GameButton::Left, "MnRochester", (39, 18));
     for id in ["MN_GYM_1_TRAINER_1", "MN_GYM_1_TRAINER_2", "MN_GYM_1"] {
@@ -1606,6 +1730,15 @@ pub(super) fn care_badge() -> (
             clinic_exit(&mut c, &r);
             indoor_walk(&mut c, &r, gym_front(&r));
             northstar_earned_gyms::enter(&mut c, 1);
+            finish(&mut c); // resolve actual Josie registration before movement.
+            assert_eq!(
+                c.snapshot()
+                    .expect("earned gym admission")
+                    .overworld
+                    .map_name,
+                "MnRochesterGym",
+                "the real voucher must grant admission, not redirect"
+            );
             super::minnesota_gyms::interact(&mut c, &r, northstar_earned_gyms::opponent(&r, 1, id));
             if try_battle(&mut c, &r, id, win) {
                 break;
