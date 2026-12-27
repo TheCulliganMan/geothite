@@ -119,6 +119,16 @@ impl GameDataSet {
         let maps = PATCHES.iter().map(|p| p.0).collect::<BTreeSet<_>>();
         for map in maps {
             let mut room = self.maps.get(map).with_context(|| map.to_owned())?.clone();
+            let bank = match map {
+                "MnR17C00R00" | "MnR17C00R01" => "mn_winter_border_pines",
+                "MnR17C00R02" => "mn_winter_border_pines_south",
+                "MnR18C00R00" | "MnR18C01R00" => "mn_r18_shore",
+                _ => unreachable!("only explicit lake route patches"),
+            };
+            ensure!(
+                room.attributes.tileset_name == bank,
+                "lake route tileset changed: {map}"
+            );
             for p in PATCHES.iter().filter(|p| p.0 == map) {
                 let Patch(_, x, y, old, new, kind) = *p;
                 ensure!(
@@ -135,8 +145,21 @@ impl GameDataSet {
                 if room.blocks[i] == new {
                     continue;
                 }
-                ensure!(room.blocks[i] == old, "lake route preimage {map}:{x},{y}");
-                let before = collision_for(self, &room, old)?;
+                let installed = room.blocks[i];
+                let before = collision_for(self, &room, installed)?;
+                let expected = collision_for(self, &room, old)?;
+                // Late Routes mints native trail variants from the installed
+                // art on these four sites. The same geometry is the exact
+                // preimage even when the allocated metatile ID is different.
+                let late_trail_variant = matches!(
+                    (map, x, y),
+                    ("MnR17C00R00", 18, 8 | 9) | ("MnR17C00R01", 9, 12) | ("MnR17C00R02", 16, 4)
+                ) && kind == Kind::Close
+                    && before == expected;
+                ensure!(
+                    installed == old || late_trail_variant,
+                    "lake route preimage {map}:{x},{y}: expected {old:02x} {expected:?}, installed {installed:02x} {before:?}"
+                );
                 let after = collision_for(self, &room, new)?;
                 let land = |s: &String| matches!(s.as_str(), "FLOOR" | "TALL_GRASS");
                 match kind {
