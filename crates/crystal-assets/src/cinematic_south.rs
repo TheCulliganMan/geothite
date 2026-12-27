@@ -54,6 +54,20 @@ fn seen(room: &mut MapModule, label: &str, flag: &str, lines: &[&str]) {
     s.extend([c("setevent", &[flag]), end()]);
     put(room, label, s);
 }
+fn speaker(room: &mut MapModule, script: &str, actor: &str) -> Result<()> {
+    let s = rows(room, script)?;
+    let pos = s
+        .iter()
+        .position(|r| r == &c("opentext", &[]))
+        .context("cinematic text start")?;
+    s.insert(pos, c("setlasttalked", &[actor]));
+    let pos = s
+        .iter()
+        .rposition(|r| r == &c("closetext", &[]))
+        .context("cinematic text end")?;
+    s.insert(pos + 1, c("setlasttalked", &["-1"]));
+    Ok(())
+}
 fn conclude(room: &mut MapModule) {
     put(room, DONE, vec![end()]);
 }
@@ -412,6 +426,18 @@ fn clinic(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthIvyAfterDebrief",
         vec![c("jumptext", &["MnN2SouthIvyAfterDebriefText"])],
     );
+    let entry = rows(room, "MnN2SouthClinicEntry")?;
+    let i = entry
+        .iter()
+        .position(|r| r == &c("opentext", &[]))
+        .context("Ivy speaks")?;
+    entry.insert(i, c("setlasttalked", &["MN_ROCHESTER_RECIPIENT"]));
+    let report = rows(room, "MnN2SouthIvyReport")?;
+    let i = report
+        .iter()
+        .position(|r| r == &c("closetext", &[]))
+        .context("Ivy closes report")?;
+    report.insert(i + 1, c("setlasttalked", &["-1"]));
     open_scene(data, room, "MnN2SouthClinicEntry");
     Ok(())
 }
@@ -446,6 +472,7 @@ fn station(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ],
     );
     rows(room, "MN_W_TAMARACK")?.insert(0, c("scall", &["MnN2SouthStationEntry"]));
+    speaker(room, "MnN2SouthDebrief", "MN_W_TAMARACK")?;
     open_scene(data, room, "MnN2SouthStationEntry");
     Ok(())
 }
@@ -519,6 +546,7 @@ fn gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ],
     );
     rows(room, "MnRochesterGymLeaderReward")?.insert(0, c("scall", &["MnN2SouthVarelEntry"]));
+    speaker(room, "MnN2SouthVarelCue", "MnRochesterGymLeader")?;
     open_scene(data, room, "MnN2SouthVarelEntry");
     Ok(())
 }
@@ -583,6 +611,7 @@ fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             *row = c("iffalse", &["MnN2SouthWorkerHide"])
         }
     }
+    speaker(room, "MnN2SouthWitness", "MnN2SouthPrairieWorker")?;
     open_scene(data, room, "MnN2SouthWitnessEntry");
     Ok(())
 }
@@ -793,6 +822,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         ],
     );
     rows(room, "MnN2SouthMankatoEntry")?.insert(0, c("disappear", &[TORVEN]));
+    speaker(room, "MnN2SouthMankatoWarning", "MnN2SouthTorvenStreet")?;
     open_scene(data, room, "MnN2SouthMankatoEntry");
     Ok(())
 }
@@ -921,6 +951,25 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     for x in [18, 19] {
         coordinate(room, x, 14, "MnN2SouthTailApproach");
     }
+    speaker(room, "MnN2SouthTailFight", FIELD)?;
+    let steps = rows(room, "MnN2SouthTailFight")?;
+    let i = steps
+        .iter()
+        .position(|r| r == &c("opentext", &[]))
+        .context("tail starts challenge")?;
+    let j = steps
+        .iter()
+        .skip(i + 1)
+        .position(|r| r == &c("closetext", &[]))
+        .context("tail closes challenge")?
+        + i
+        + 1;
+    steps.insert(j + 1, c("setlasttalked", &["-1"]));
+    let i = steps
+        .iter()
+        .rposition(|r| r == &c("opentext", &[]))
+        .context("tail aftermath")?;
+    steps.insert(i, c("setlasttalked", &[FIELD]));
     open_scene(data, room, "MnN2SouthTailEntry");
     Ok(())
 }
@@ -1077,6 +1126,7 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             *row = c("iftrue", &["MnN2SouthJoHide"])
         }
     }
+    speaker(room, "MnN2SouthJoWords", GUIDE)?;
     open_scene(data, room, "MnN2SouthMetroEntry");
     Ok(())
 }
@@ -1110,6 +1160,7 @@ fn jo_house(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MN_MP_DISPATCHER_PARTNERText",
         &["Rail Dispatch is straight north of this house. Please find Ellis!"],
     );
+    speaker(room, "MnN2SouthJoPromise", "MN_MP_DISPATCHER_PARTNER")?;
     open_scene(data, room, "MnN2SouthJoHouseEntry");
     Ok(())
 }
@@ -1248,6 +1299,7 @@ fn ada(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     );
     movement(room, "MnN2SouthAdaApproach", &["LEFT", "LEFT"]);
     movement(room, "MnN2SouthAdaReturn", &["RIGHT", "RIGHT"]);
+    speaker(room, "MnN2SouthAdaGive", "MN_ICE_HQ_ADA")?;
     open_scene(data, room, "MnN2SouthAdaEntry");
     Ok(())
 }
@@ -1316,6 +1368,7 @@ fn st_paul(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             *row = c("iffalse", &["MnN2SouthRunnerHide"])
         }
     }
+    speaker(room, "MnN2SouthMinaTip", "MnN2SouthDepotRunner")?;
     open_scene(data, room, "MnN2SouthStPaulEntry");
     Ok(())
 }
@@ -1357,6 +1410,7 @@ fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthAideHide",
         vec![c("disappear", &[AIDE]), end()],
     );
+    speaker(room, "MnN2SouthAideGuide", "MnN2SouthWinonaAide")?;
     open_scene(data, room, "MnN2SouthWinonaEntry");
     Ok(())
 }
@@ -1402,6 +1456,7 @@ fn route_one(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             end(),
         ],
     );
+    speaker(room, "MnN2SouthJosieEntry", "MN_FRIEND_TRAIL")?;
     open_scene(data, room, "MnN2SouthJosieEntry");
     Ok(())
 }
