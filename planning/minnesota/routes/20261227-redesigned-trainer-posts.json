@@ -1,1 +1,15 @@
-{}
+{
+  "MnR08C00R01": {
+    "MN_R08_T11": "Side turnout changes the old parallel four-square sight into a four-square cross-trail view. West bank remains a meaningful option.",
+    "MN_R08_T01": "Camp cook checks the only dry trail mouth from Leech Lake; same two-square view, now unavoidable before shore choice."
+  },
+  "MnR08C00R00": {
+    "MN_R08_T04": "Previously obscured spinner now watches the north passage from a new small native pine alcove; same radius with actual view restored."
+  },
+  "MnR08C01R01": {
+    "MN_R08_T08": "East shore woods pinch the lake trail beside the existing lookout; five visible tiles rather than four, with dry lane around once defeated."
+  },
+  "MnR10C01R00": {
+    "MN_R10_T16": "One-square position correction at the narrowed coastal exit, retains full radius and both native sight tiles; lower shore spur stops the prior bypass."
+  }
+}

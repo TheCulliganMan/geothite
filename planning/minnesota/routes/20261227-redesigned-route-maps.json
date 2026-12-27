@@ -9,5 +9,10 @@
   "MnR18C01R00": "Intentional native northwoods and lakeshore geometry; preserve original actor rays and required crossings",
   "MnR15C00R00": "Intentional western rail/lakes and field shelterbelt terrain; preserve trainer rays and original crossings",
   "MnR16C00R00": "Intentional western rail/lakes and field shelterbelt terrain; preserve trainer rays and original crossings",
-  "MnR16C01R00": "Intentional western rail/lakes and field shelterbelt terrain; preserve trainer rays and original crossings"
+  "MnR16C01R00": "Intentional western rail/lakes and field shelterbelt terrain; preserve trainer rays and original crossings",
+  "MnR08C00R00": "Intentional native ridge and shoreline bends; no reduction in baseline mandatory encounter identities",
+  "MnR08C00R01": "Intentional native ridge and shoreline bends; no reduction in baseline mandatory encounter identities",
+  "MnR08C01R01": "Intentional native ridge and shoreline bends; no reduction in baseline mandatory encounter identities",
+  "MnR10C00R00": "Intentional native ridge and shoreline bends; no reduction in baseline mandatory encounter identities",
+  "MnR10C01R00": "Intentional native ridge and shoreline bends; no reduction in baseline mandatory encounter identities"
 }

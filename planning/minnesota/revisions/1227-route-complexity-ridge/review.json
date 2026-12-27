@@ -144,7 +144,7 @@
         "y": 17,
         "range": 4,
         "movement": "SPRITEMOVEDATA_WALK_UP_DOWN",
-        "override": "DOWN",
+        "override": null,
         "sight": [
           [
             18,
