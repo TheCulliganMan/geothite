@@ -1,0 +1,22 @@
+# Northstar: the missing water — director's trigger board
+
+Installed eight-badge narrative, not a new disconnected quest system. The beats occur through native entry/return, reward, rescue and gate paths. Optional notebooks are not required.
+
+| Badge / act | Trigger and visible story | Cause and next action |
+|---|---|---|
+| 1: Winona–Rochester | Mom sends child to Field Station; Ivy opens the chart in Center. The ward's GILLPUP collapsed; both towns lost water at dawn. | Ivy sends the player east on Route 1 to report to Tamarack. On entry she compares readings and sends for Varel and Torven. Gym's existing gate checks real debrief; badge opens Route 2 west. |
+| 2: Mankato | Worker approaches on Route 2: men had ICE emblem and repair orders. Torven promises to inspect permit; ICE block north road until Prairie Badge. | Normal gym return shows two fleeing convoy actors, captain mentions Voss and freight clerk; Torven appears visibly at vacated tile, startled. He sends player north on Route 3. Actual tail battle reveals clerk tried to expose false shipping orders. Notebook remains optional. |
+| 3: Minneapolis | Jo intercepts entrances: Ellis called about false orders, then line died. House scene shows his altered freight orders. | Go north to Rail Dispatch west of gym, meet Ada in staff wing for CARD KEY, rescue Ellis in real locked cell. City reunion reveals true car numbers. Avrin Gym then east to Mina at Union Depot. |
+| 4: Saint Paul | Mina's courier intercepts at city entry; original courier/depot quest follows. | Chase suspicious freight. Existing badge and bridge gate unaffected. |
+| 5: St Cloud | Sera stages confrontation and reveals ICE is sending a drill north. | Wind Badge grants Fly as before. Head to Brainerd ranger. |
+| 6: Brainerd–Leech Lake | Ranger reports stranded boat and dying fish; Elle saw ICE truck and recorded same dawn time. | Lake Badge and Surf; north to Mina in Bemidji. |
+| 7: Bemidji–Itasca | Mina compares reports and demands a real witness; Itasca keeper recorded river falling before ICE survey. | Route 14, meet keeper, return to Mina; signed headwater report still checks at gym. Badge 7 then Route 9 railway emergency, Nell, drill, trapped Finn, his real meter. Grand Rapids technician identifies original pump pulses and the Duluth cargo manifest. |
+| Pre-8: Duluth–Grand Marais | Captain says manifest signature was forged; hold guard and lighthouse signal lead to Gale. She identifies old practice warning falsely broadcast as real. Josie offers Fly to St Paul. | Purpose is to empty ranger stations and leave the real pumps unattended. Mina at Union Depot directs west mail stairs. Actual lift/pass/breaker/studio/yard/token/transmitter battle. Correcting the broadcast recalls the crew. Cedar hasn't answered; return to Gale. |
+| Pre-8: Boundary Waters | Gale reports real falling water. Cedar assistant watched a fish pool drain into pipe. Hale blocks rack. Ivy calls from below. | Defeat Hale; rack/stairs reveal. B1 Grit then worker, brass valve, Barbelisk. B2 Wick, east CUT, west START, DRAIN, WINCH, speak to pilot. B3 west/east floats, Vale, REED BED then LAKE, return to B1 motor hall Rusk. B4 Reed, stop drill drive, close dirty outlet, clean bypass. Rescue closing scene gives quiet-water payoff and freight lift instructions. |
+| 8: Duluth–League | Engineer gets word that Winona and Rochester water flows again. Norek reopens Gym. | Earn eighth badge, north to Ely and register with eight. Champion Casey acknowledges journey; actual Elite and Hall remain as before. |
+
+## Execution and QA
+
+* Native runtime modules: cinematic_south.rs, cinematic_north.rs, cinematic_late.rs. Existing receipt/required battles and geometry retained. No new flag, trainer, warp or badge IDs. At the normal gym return the already-authored Torven object is staged at (11,13), just vacated by the existing convoy member, then cleaned up with the two grunts.
+* `cinematic_convoy_gym_exit_permit_and_dispatch_witness` is a focused fixture: actual hall exit, cold-read sequence, native receipt only after A, optional notebook untouched, Continue. `cinematic_late_shore_alarm_first_clinic_arrival_and_legacy_cedar_origin` reads the actual native false warning scene and retains legacy Cedar branch. These are release gates; no full campaign replay.
+* Prior first-gym report, Minneapolis entrance, Ellis rescue, depot and basin checkpoint tests remain relevant. Native integrated execution and capture pending; authored source is not independent proof of successful runtime execution.

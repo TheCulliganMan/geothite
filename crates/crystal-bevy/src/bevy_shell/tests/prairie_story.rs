@@ -647,3 +647,32 @@ fn cinematic_legacy_prairie_jo_on_city_continue_and_native_reentry() {
         }
     }
 }
+
+/// Local post-Prairie fixture: exercise the actual gym return, not a replay of
+/// the campaign, and inspect the dialogue before its receipt is committed.
+#[test]
+#[ignore = "requires external native Minnesota pack"]
+fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()> {
+    let (_, runtime) = load();
+    let (outside, inside) = super::native_city_ports::city_port(
+        &runtime, "MnMankato", "MnMankatoGym",
+    );
+    let (root, r, mut c) = fixture("MnMankatoGym", inside, true);
+    c.shell.shell.award_badge(super::super::RuntimeBadgeRegion::Johto, 1)?;
+    let state = c.shell.shell.session_mut().state_mut();
+    for flag in ["EVENT_MN_GYM_2_DEFEATED", "EVENT_MN_N2_R3_CONVOY_ACTIVE"] {
+        state.flags.set_event_flag(flag, true)?;
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    super::northstar_earned_gyms::leave(&mut c, &r, 2, "MnMankato", outside);
+    super::northstar_ice_lair::page(&mut c, "MnN2SouthConvoyDepartureText");
+    assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    super::winona::cinematic_read(&mut c, "MnN2SouthConvoyDepartureText", &[
+        "VOSS", "freight clerk", "permit", "MINNEAPOLIS", "Route 3", "Rail Dispatch",
+    ]);
+    assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    assert!(!event(&c, NOTE), "the notebook is not made mandatory");
+    let c = continued(c, &root, &r, "permit-convoy-gym-return");
+    assert!(event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
+    Ok(())
+}

@@ -527,7 +527,7 @@ impl GameDataSet {
                         ],
                         &[
                             "SERA: Reed, stop! You saw what happened at the relay.",
-                            "ICE is sending a drill north. I heard them at the station.",
+                            "I heard ICE on the station radio. They're sending a drill north, along the rail line. They aren't repairing those pumps.",
                             "I radioed Brainerd. Find the ranger at the lake!",
                         ],
                         &[RELEASED, "EVENT_MN_SERA_RADIO_SENT"],
@@ -593,8 +593,8 @@ impl GameDataSet {
                             (REPORT, false),
                         ],
                         &[
-                            "RANGER: Help! Our survey boat is stranded.",
-                            "The lake fell overnight. Fish are trapped in the shallows.",
+                            "RANGER: Help! Last night our boat floated here. This morning the dock is above its mast!",
+                            "Fish are trapped in the shallows. The pump crew told us this was planned maintenance. They left no warning.",
                             "I've logged the date. Beat Sivren, then meet me again.",
                         ],
                         &[CRISIS, "EVENT_MN_BRAINERD_REPORT"],
@@ -646,8 +646,8 @@ impl GameDataSet {
                         a,
                         &[(LAKE, true), (LEECH, false), (REPORT, false), (PINE, false)],
                         &[
-                            "ELLE: Look! That LOOBIT hurt its wing.",
-                            "A big ICE truck drove past as the water fell.",
+                            "ELLE: That LOOBIT used to nest beside the water. It hurt its wing trying to reach a shrinking pool!",
+                            "I saw an ICE truck pass at dawn, then heard a pump start. I wrote down the time for Mina.",
                             "Josie went after it. Find Officer Mina in Bemidji!",
                         ],
                         &[LEECH],
@@ -679,8 +679,8 @@ impl GameDataSet {
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
                         &[
-                            "MINA: We have reports from Brainerd and Leech.",
-                            "The dates don't match ICE's story. Go to Itasca through Route 14.",
+                            "MINA: The same dawn reading again, from Brainerd and Leech. ICE claims the lakes dried out before their pumps started.",
+                            "One witness could settle it. The keeper at Itasca logs the river every morning. Take Route 14 to ITASCA.",
                             "Find the keeper at the headwaters. Come back here with her reading.",
                         ],
                         &[REQUEST],
@@ -970,8 +970,8 @@ impl GameDataSet {
                     );
                     cast(&mut m, &free, a, "SPRITE_SCIENTIST", &mut actors)?;
                     let lines = [
-                        "TECH: Finn's meter recorded ICE's drill pulses.",
-                        "The pulses came from the Duluth harbor! They're loading the North Bell.",
+                        "TECH: Finn's meter shows every drill pulse. They match the first drop at Winona and Rochester!",
+                        "The pump numbers lead to one freight manifest. At DULUTH, the NORTH BELL is loading the same equipment again.",
                         "Go to the Harbor Workshop in Duluth, by Route 10. Tell them what you saw!",
                     ];
                     beat(
