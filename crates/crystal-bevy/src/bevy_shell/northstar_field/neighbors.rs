@@ -419,7 +419,8 @@ fn occupation(script: &str) -> Option<&'static str> {
         | "MN_ST_PAUL_CLINIC_FISHER"
         | "MN_ST_CLOUD_STATION_PASSENGER" => "mn_local_traveler",
         "MN_ICE_CAPTIVE_DISPATCHER"
-        | "MN_MP_RESCUED_DISPATCHER" => "mn_local_dispatcher",
+        | "MN_MP_RESCUED_DISPATCHER"
+        | "MnN2SouthEllisStreet" => "mn_local_dispatcher",
 
         // Children keep the short frame and stride, even in heavy boots.
         "MN_MP_LIBRARY_READER"
