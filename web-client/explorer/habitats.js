@@ -65,6 +65,14 @@ const methodColor=m=>m==='Grass'?'#79ef73':m==='Surf'?'#63bfff':m.endsWith('Rod'
 const regionColor=r=>methodColor(r.methods[0].method);
 const element=(tag,text,cls)=>{const node=document.createElement(tag); if(text)node.textContent=text;if(cls)node.className=cls;return node;};
 const percent=(n,d)=>new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1}).format(n/d);
+// Native species selection follows a successful encounter/bite check. Show
+// both conditional species odds and their combined base chance per attempt.
+export function encounterOdds(method,mon) {
+  return {
+    conditional: mon.weight/method.weightOutOf,
+    perAttempt: method.chance*mon.weight/(method.chanceOutOf*method.weightOutOf),
+  };
+}
 const title=value=>value[0].toUpperCase()+value.slice(1);
 
 export function createHabitats(capture, focusTile, closeTile) {
@@ -73,9 +81,19 @@ export function createHabitats(capture, focusTile, closeTile) {
   const marker=document.getElementById('habit-marker');
   const toggle=document.getElementById('habit-toggle');
   const overlay=document.getElementById('habitat-overlay');
+  const stage=document.getElementById('stage');
   let current=0, request, overlayOn=false, activeMap=null, selection={time:'day',weather:'green',story:'After the League',species:'',method:''};
+  function setOverlayMode(on) {
+    overlayOn=on;
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.textContent=on?'Encounters on':'Encounters';
+    toggle.title=on?'Inspect exact encounter tiles; turn off to select map pins and people':'Highlight exact catchable areas and find Pokémon';
+    // While inspecting habitats, a catchable tile under a trainer or map
+    // badge must receive the map tap, not open a different NPC or exit.
+    stage.toggleAttribute('data-habitat-mode',on);
+  }
   function hideOverlay() {
-    overlayOn=false;overlay.hidden=true;toggle.setAttribute('aria-pressed','false');
+    setOverlayMode(false);overlay.hidden=true;
   }
   function drawOverlay(map,regions) {
     overlay.width=map.width;overlay.height=map.height;
@@ -120,7 +138,7 @@ export function createHabitats(capture, focusTile, closeTile) {
     wrap.append(control);
     return wrap;
   }
-  function render(at, selection, coords) {
+  function render(at, selection, coords, index) {
     const {group,room,localX,localY}=at;
     header(group.label);
     const back=element('button','← All catchable areas','habitat-back');
@@ -128,18 +146,23 @@ export function createHabitats(capture, focusTile, closeTile) {
     panel.append(back);
     panel.append(element('p',coords+' · Wild encounters','habitat-caption'));
     if (!group.methods.length) {
+      if(overlayOn)drawOverlay(activeMap,habitatRegions(index,activeMap,selection));
       panel.append(element('p','No ordinary wild encounter is configured at this tile. Try grass, cave floor, open water or a marked field encounter.'));return;
     }
     const story=[...new Set(group.methods.map(m=>m.story).filter(s=>s!=='All journeys'))];
     if (story.length && !story.includes(selection.story)) selection.story=story[0];
+    // A weather/time change restores the selected coordinate immediately.
+    // Recompute the overlay in this same completed request so an older
+    // asynchronous browse request cannot leave a pressed but blank overlay.
+    if(overlayOn)drawOverlay(activeMap,habitatRegions(index,activeMap,selection));
     const filters=element('div',null,'habitat-filters');
-    filters.append(select('Encounter time',[['morning','Morning (4–10 am)'],['day','Day (10 am–6 pm)'],['night','Night (6 pm–4 am)']],selection.time,value=>{selection.time=value;render(at,selection,coords);}));
-    if (story.length) filters.append(select('Story state',story.map(s=>[s,s]),selection.story,value=>{selection.story=value;render(at,selection,coords);}));
+    filters.append(select('Encounter time',[['morning','Morning (4–10 am)'],['day','Day (10 am–6 pm)'],['night','Night (6 pm–4 am)']],selection.time,value=>{selection.time=value;render(at,selection,coords,index);}));
+    if (story.length) filters.append(select('Story state',story.map(s=>[s,s]),selection.story,value=>{selection.story=value;render(at,selection,coords,index);}));
     panel.append(filters);
     const methods=group.methods.filter(m=>(!m.time||m.time===selection.time) &&
       (!m.weather||m.weather===selection.weather) &&
       (m.story==='All journeys'||m.story===selection.story));
-    const summary=element('p','Rates are from the installed game’s tables. Species % is conditional on a successful encounter or bite.','habitat-caption');
+    const summary=element('p','Rates use the installed game’s tables. Each row shows the species chance after a bite or encounter and its combined base chance per attempt.','habitat-caption');
     panel.append(summary);
     for (const method of methods) {
       const card=element('article',null,'habitat-method');
@@ -160,7 +183,7 @@ export function createHabitats(capture, focusTile, closeTile) {
       else {
         const table=element('table',null,'habitat-table');
         const thead=element('thead'),labels=element('tr');
-        for (const column of ['Pokémon','Base Lv.','Chance']) labels.append(element('th',column));
+        for (const column of ['Pokémon','Base Lv.','Species odds']) labels.append(element('th',column));
         thead.append(labels);table.append(thead);
         const body=element('tbody');
         for (const mon of method.entries) {
@@ -170,7 +193,13 @@ export function createHabitats(capture, focusTile, closeTile) {
           name.append(link);
           const levels=mon.low===mon.high?String(mon.low):mon.low+'–'+mon.high;
           const chance=element('td',percent(mon.weight,method.weightOutOf),'habitat-weight');
-          chance.title=mon.weight+' / '+method.weightOutOf+' species outcomes';
+          chance.title=mon.weight+' / '+method.weightOutOf+' species outcomes after a successful roll';
+          const odds=encounterOdds(method,mon);
+          const unit=method.method.endsWith('Rod')?'cast':['Headbutt','Rock Smash'].includes(method.method)?'use':'step';
+          const perAttempt=element('small',percent(odds.perAttempt,1)+' / '+unit,'habitat-attempt');
+          perAttempt.title=method.chance+' / '+method.chanceOutOf+' successful outcomes × '+mon.weight+' / '+method.weightOutOf+' species outcomes; native base odds before modifiers';
+          chance.append(perAttempt);
+          if(selection.species===mon.species)row.classList.add('habitat-species-match');
           const bar=element('span',null,'habitat-bar');
           bar.style.width=(100*mon.weight/method.weightOutOf)+'%';bar.setAttribute('aria-hidden','true');
           chance.append(bar);
@@ -190,6 +219,7 @@ export function createHabitats(capture, focusTile, closeTile) {
   }
   async function show(map,x,y,weather,time) {
     const token=++current;
+    if(activeMap?.id!==map.id)selection.time=time;
     activeMap=map;selection.weather=weather;
     marker.hidden=false;
     marker.style.left=x/map.width*100+'%';marker.style.top=y/map.height*100+'%';
@@ -202,7 +232,7 @@ export function createHabitats(capture, focusTile, closeTile) {
       if (token!==current) return;
       const at=habitatAt(index,map,x,y,weather);
       if (!at) {panel.append(element('p','No mapped room at this coordinate.'));return;}
-      render(at,selection,'X '+x+' · Y '+y);
+      render(at,selection,'X '+x+' · Y '+y,index);
       panel.focus({preventScroll:true});
     } catch(error) {
       if(token===current) {header('Wild encounters unavailable');panel.append(element('p',error.message));}
@@ -212,10 +242,10 @@ export function createHabitats(capture, focusTile, closeTile) {
     if(!map)return;
     const token=++current;
     activeMap=map;selection.weather=weather;selection.time=time;
-    overlayOn=true;toggle.setAttribute('aria-pressed','true');
+    setOverlayMode(true);
     marker.hidden=true;
     header('Catchable Pokémon');
-    panel.append(element('p','Highlighted tiles are exact native encounter areas. Select a Pokémon or method, then tap a tile for levels and odds.','habitat-caption'));
+    panel.append(element('p','Highlighted tiles are exact native encounter areas. Select a Pokémon or method, then tap any tile, even underneath a person or pin. Turn off Encounters to inspect people and doors.','habitat-caption'));
     panel.parentElement.scrollTop=0;
     try {
       const index=await read();

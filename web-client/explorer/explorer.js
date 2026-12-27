@@ -524,6 +524,9 @@ function showChapter(preferred) {
 }
 
 function changeAudit(view = map.id, id = '', landing) {
+  // Explicitly selecting an NPC from the details list exits encounter
+  // picking, restoring ordinary pin interactions.
+  if(id){habitat=null;habitats?.clear();}
   saveView();
   const params = new URLSearchParams(link(view, !id && view === map.id && !landing).slice(1));
   for (const key of ['trainer','audit','guide','habitatX','habitatY']) params.delete(key);
