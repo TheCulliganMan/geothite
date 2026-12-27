@@ -442,6 +442,8 @@ struct BattleLight;
 #[derive(Component)]
 struct BattleArena(VisualBattleEnvironment, bool);
 #[derive(Component)]
+struct BattleGround;
+#[derive(Component)]
 struct BattleContactShadow(VisualBattleSide, GroundShade, usize);
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum GroundShade {
@@ -701,6 +703,7 @@ struct BattleScene {
     species_bounds: HashMap<Arc<str>, BattleModelBounds>,
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<StandardMaterial>,
+    ground_materials: [Handle<StandardMaterial>; ground_material::COUNT],
     fallback_mesh: Handle<Mesh>,
     particle_mesh: Handle<Mesh>,
     particle_materials: Vec<Handle<StandardMaterial>>,
@@ -1541,6 +1544,10 @@ fn setup_battle_scene(
         unlit: scene.vertex_lighting,
         ..default()
     });
+    let vertex_lighting=scene.vertex_lighting;
+    scene.ground_materials = std::array::from_fn(|i| {
+        materials.add(ground_material::material(i, &mut images, vertex_lighting))
+    });
     scene.fallback_mesh = meshes.add(Rectangle::new(FALLBACK_CARD_HEIGHT, FALLBACK_CARD_HEIGHT));
     scene.particle_mesh = meshes.add(flourish::crystal());
     for element in [
@@ -2201,9 +2208,10 @@ fn sync_battle_scene(
         }
     }
     if create_stage {
-        let mut geometry = arena_geometry(frame.environment, frame.doubles.is_some());
+        let (mut geometry, mut ground) = arena_parts(frame.environment, frame.doubles.is_some());
         if scene.vertex_lighting {
             geometry.colors = vertex_lit_colors(&geometry, Quat::IDENTITY);
+            ground.colors = vertex_lit_colors(&ground, Quat::IDENTITY);
         }
         let stage = commands
             .spawn((
@@ -2215,6 +2223,23 @@ fn sync_battle_scene(
                 RenderLayers::layer(BATTLE_LAYER),
             ))
             .id();
+        if let Some(slot) = ground_material::slot(frame.environment)
+            && !ground.indices.is_empty()
+        {
+            let mut ground_mesh = ground.into_mesh();
+            if !scene.vertex_lighting {
+                let _ = ground_mesh.generate_tangents();
+            }
+            commands.spawn((
+                Mesh3d(meshes.add(ground_mesh)),
+                MeshMaterial3d(scene.ground_materials[slot].clone()),
+                Transform::IDENTITY,
+                Visibility::Inherited,
+                RenderLayers::layer(BATTLE_LAYER),
+                ChildOf(stage),
+                BattleGround,
+            ));
+        }
         if frame.environment == VisualBattleEnvironment::Water {
             shore::populate(&mut commands, &mut meshes, &scene.surface_material, stage);
         }
@@ -2262,6 +2287,16 @@ fn sync_battle_scene(
         let mut material = materials.get_mut(&scene.surface_material).unwrap();
         material.base_color = base_color;
         material.emissive = emissive;
+    }
+    if let Some(slot) = ground_material::slot(frame.environment) {
+        let handle = &scene.ground_materials[slot];
+        if materials.get(handle).is_some_and(|material| {
+            material.base_color != base_color || material.emissive != emissive
+        }) {
+            let material = materials.get_mut(handle).unwrap();
+            material.base_color = base_color;
+            material.emissive = emissive;
+        }
     }
     if scene.vertex_lighting && scene.surface_white_strength != Some(light) {
         // Unlit materials deliberately skip emissive. Apply the BGP white
@@ -3348,26 +3383,31 @@ mod flourish;
 mod shore;
 #[path = "battle_diorama.rs"]
 mod diorama;
+#[path = "battle_ground_material.rs"]
+mod ground_material;
 
 #[path = "double_arena.rs"]
 mod double_arena;
 
 #[cfg(test)]
 fn arena_mesh(environment: VisualBattleEnvironment) -> SurfaceMeshData {
-    arena_geometry(environment, false)
+    let (mesh, mut ground) = arena_parts(environment, false);
+    append_transformed(&mut ground, &mesh, Vec3::ZERO, Vec3::ONE, Quat::IDENTITY);
+    ground
 }
 
-fn arena_geometry(environment: VisualBattleEnvironment, doubles: bool) -> SurfaceMeshData {
+fn arena_parts(environment: VisualBattleEnvironment, doubles: bool) -> (SurfaceMeshData, SurfaceMeshData) {
     let p = palette(environment);
     let mut mesh = SurfaceMeshData::default();
+    let mut ground = SurfaceMeshData::default();
     if environment == VisualBattleEnvironment::Water {
-        diorama::beach(&mut mesh);
+        diorama::beach(&mut ground, &mut mesh);
         shore::append(&mut mesh);
-        return mesh;
+        return (mesh, ground);
     }
     if environment != VisualBattleEnvironment::Interior {
-        diorama::landscape(&mut mesh, environment, p);
-        return mesh;
+        diorama::landscape(&mut ground, &mut mesh, environment, p);
+        return (mesh, ground);
     }
     append_cylinder(
         &mut mesh,
@@ -3427,7 +3467,7 @@ fn arena_geometry(environment: VisualBattleEnvironment, doubles: bool) -> Surfac
             }
         }
     }
-    mesh
+    (mesh, ground)
 }
 fn append_transformed(
     out: &mut SurfaceMeshData,
@@ -4725,6 +4765,24 @@ pub(super) mod tests {
     }
 
     #[test]
+    fn regional_outdoor_stage_separates_world_uv_floor_from_scenery() {
+        for environment in [
+            VisualBattleEnvironment::Meadow,
+            VisualBattleEnvironment::Forest,
+            VisualBattleEnvironment::Water,
+            VisualBattleEnvironment::Ice,
+            VisualBattleEnvironment::Cave,
+        ] {
+            let (scenery,ground)=arena_parts(environment,false);
+            assert!(ground.positions.len()>1000 && !scenery.indices.is_empty());
+            assert!(ground.uvs.iter().any(|uv|uv[0].abs()>1.));
+            assert_eq!(ground.positions.len(),ground.uvs.len());
+        }
+        let (_,ground)=arena_parts(VisualBattleEnvironment::Interior,false);
+        assert!(ground.positions.is_empty());
+    }
+
+    #[test]
     fn every_authored_arena_has_finite_grounded_geometry() {
         for environment in [
             VisualBattleEnvironment::Meadow,
@@ -5833,10 +5891,18 @@ pub(super) mod tests {
         let mesh = mesh.0.id();
         assert_eq!(arena.0, VisualBattleEnvironment::Ice);
         assert_eq!(*visible, Visibility::Visible);
+        let ground = {
+            let mut children=world.query_filtered::<(Entity,&ChildOf,&MeshMaterial3d<StandardMaterial>),With<BattleGround>>();
+            let (entity,parent,material)=children.single(world).expect("one textured ground child");
+            assert_eq!(parent.parent(),first);
+            assert!(world.resource::<Assets<StandardMaterial>>().get(&material.0).unwrap().base_color_texture.is_some());
+            entity
+        };
         app.update();
         let (second, _, reused, _) = query.single(app.world()).expect("retained stage");
         assert_eq!(first, second);
         assert_eq!(reused.0.id(), mesh);
+        assert!(app.world().get::<BattleGround>(ground).is_some());
         app.world_mut().resource_mut::<VisualBattleFrame>().active = false;
         app.update();
         assert_eq!(
@@ -6911,7 +6977,7 @@ fn trace_battle_visibility(
             &ViewVisibility,
             Option<&bevy::camera::primitives::Aabb>,
         ),
-        Or<(With<BattleActor>, With<BattleArena>)>,
+        Or<(With<BattleActor>, With<BattleArena>, With<BattleGround>)>,
     >,
     mut enabled: Local<Option<bool>>,
     mut emitted: Local<bool>,
