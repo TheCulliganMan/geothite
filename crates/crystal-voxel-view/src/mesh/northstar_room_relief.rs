@@ -25,6 +25,8 @@ pub(in crate::mesh) mod hatchery;
 mod home;
 #[path = "northstar_room_relief/ice.rs"]
 mod ice;
+#[path = "northstar_room_relief/ice_operations.rs"]
+mod ice_operations;
 #[path = "northstar_room_relief/jo_home.rs"]
 mod jo_home;
 #[path = "northstar_room_relief/link.rs"]
@@ -180,6 +182,7 @@ pub(super) fn resolve(
     }
     jo_home::prune_partial(p, grid, &mut result, reserved);
     north_bell::prune_partial(p, grid, &mut result, reserved);
+    ice_operations::prune_partial(p, grid, &mut result, reserved);
     result
 }
 
@@ -390,7 +393,8 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if north_bell::floor(self, role)
+        if ice_operations::floor(self, role)
+            || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
             || city_fixtures::floor(self, role)
@@ -655,7 +659,9 @@ pub(super) fn append(
             } else {
                 11.5
             };
-            if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z + 2 >= p.height {
+            if ice_operations::wall(&mut k,p) {
+                // Source-authenticated dimensional steel wall.
+            } else if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z + 2 >= p.height {
                 // Keep the original wall texture as a low architectural
                 // cutaway, rather than an opaque green foreground slab.
                 k.block([0., 16., 0., 0.65, 0., 16.], f.dark);
@@ -709,6 +715,7 @@ pub(super) fn append(
     manor::append(mesh, grid, plots);
     link::append(mesh, grid, plots);
     ice::append(mesh, grid, plots);
+    ice_operations::append(mesh, grid, plots);
     home::append(mesh, grid, plots);
     jo_home::append(mesh, grid, plots);
     north_bell::append(mesh, grid, plots);

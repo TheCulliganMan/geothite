@@ -19,6 +19,9 @@ enum Asset {
     ChampionElevation,
     Forge,
     Switchgear,
+    OperationsDesk,
+    OperationsRelay,
+    OperationsIsolator,
     ArtGlass,
     Fireplace,
     StairUp,
@@ -49,6 +52,9 @@ fn asset(a: Asset) -> &'static Model {
     static CHAMPION: OnceLock<Model> = OnceLock::new();
     static FORGE: OnceLock<Model> = OnceLock::new();
     static SWITCHGEAR: OnceLock<Model> = OnceLock::new();
+    static OPERATIONS_DESK: OnceLock<Model> = OnceLock::new();
+    static OPERATIONS_RELAY: OnceLock<Model> = OnceLock::new();
+    static OPERATIONS_ISOLATOR: OnceLock<Model> = OnceLock::new();
     static ARTGLASS: OnceLock<Model> = OnceLock::new();
     static FIREPLACE: OnceLock<Model> = OnceLock::new();
     static STAIRUP: OnceLock<Model> = OnceLock::new();
@@ -173,6 +179,24 @@ fn asset(a: Asset) -> &'static Model {
                 "models/northstar_furnishings/northstar_league_forge.mesh.json"
             ))
             .expect("Northstar League forge")
+        }),
+        Asset::OperationsDesk => OPERATIONS_DESK.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_operations_control_desk.mesh.json"
+            ))
+            .expect("Northstar operations desk")
+        }),
+        Asset::OperationsRelay => OPERATIONS_RELAY.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_operations_relay_column.mesh.json"
+            ))
+            .expect("Northstar operations relay")
+        }),
+        Asset::OperationsIsolator => OPERATIONS_ISOLATOR.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/northstar_operations_isolator.mesh.json"
+            ))
+            .expect("Northstar operations isolator")
         }),
         Asset::Switchgear => SWITCHGEAR.get_or_init(|| {
             Model::parse(crate::model_storage::include_model!(
@@ -357,6 +381,9 @@ mod tests {
             Asset::ChampionElevation,
             Asset::Forge,
             Asset::Switchgear,
+            Asset::OperationsDesk,
+            Asset::OperationsRelay,
+            Asset::OperationsIsolator,
             Asset::ArtGlass,
             Asset::Fireplace,
             Asset::StairUp,
@@ -402,6 +429,15 @@ pub(super) fn champion_elevation(k: &mut Kit<'_>) {
 }
 pub(super) fn forge(k: &mut Kit<'_>) {
     fit(k, Asset::Forge, [0.2, 15.8, 0.2, 15.8], 24.0);
+}
+pub(super) fn operations_desk(k: &mut Kit<'_>) {
+    fit(k, Asset::OperationsDesk, [0.15, 15.85, 0.35, 15.75], 22.0);
+}
+pub(super) fn operations_relay(k: &mut Kit<'_>) {
+    fit(k, Asset::OperationsRelay, [0.35, 15.65, 0.4, 15.6], 25.0);
+}
+pub(super) fn operations_isolator(k: &mut Kit<'_>) {
+    fit(k, Asset::OperationsIsolator, [0.35, 15.65, 0.4, 15.6], 15.5);
 }
 pub(super) fn switchgear(k: &mut Kit<'_>) {
     underlay(k, 2, 2, [10, 16]);

@@ -160,7 +160,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     };
     if !matches!(
         p.map.as_str(),
-        "MnIceOperations" | "MnIceRecords" | "MnIceMaintenance" | "MnIceTransfer"
+        "MnIceRecords" | "MnIceMaintenance" | "MnIceTransfer"
     ) {
         return;
     }
@@ -185,13 +185,6 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                     turbine(&mut k)
                 }
                 ("MnIceTransfer", 0x5e) => roller(&mut k, vertical),
-                ("MnIceOperations", 0x5b)
-                    if [(12, 6), (16, 6), (24, 8), (4, 8), (16, 12), (16, 18)]
-                        .contains(&(x, z)) =>
-                {
-                    signature::switchgear(&mut k)
-                }
-                ("MnIceOperations", 0x5b) => switchboard(&mut k, &pp, true),
                 ("MnIceRecords", 0x5d) => drawer(&mut k, &pp, 14.5),
                 _ => switchboard(&mut k, &pp, false),
             }

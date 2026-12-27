@@ -130,5 +130,31 @@
     "..........ff......ff..",
     "......................",
     "......................"
+  ],
+  "MnIceOperations": [
+    "................................",
+    "................................",
+    "..pppppppppp......pppppppppppp..",
+    "..pppppppppp......pppppppppppp..",
+    "..pp..pppppp..pp..pp..pppppppp..",
+    "..pp..pppppp..pp..pp..pppppppp..",
+    "..pppppppppp..pp..pppppp..pppp..",
+    "..pppppppppp..pp..pppppp..pppp..",
+    "..............pp..pppppp..pppp..",
+    "..............pp..pppppp..pppp..",
+    "..ppppppppqqpppp..pppppppppppp..",
+    "..ppppppppqqpppp..pppppppppppp..",
+    "..pp..ppppqqpppp..pppp....pppp..",
+    "..pp..ppppqqpppp..pppp....pppp..",
+    "..ppppppppqqqqqq..qqqq....pppp..",
+    "..ppppppppqqqqqq..qqqq....pppp..",
+    "..ppppppppqqpppp..pppppppppppp..",
+    "..ppppppppqqpppp..pppppppppppp..",
+    "..pp..ppppqqpppp..pppppppp..pp..",
+    "..pp..ppppqqpppp..pppppppp..pp..",
+    "..pppppppppppppp..pppppppppppp..",
+    "..pppppppppppppp..pppppppppppp..",
+    "................................",
+    "................................"
   ]
 }
