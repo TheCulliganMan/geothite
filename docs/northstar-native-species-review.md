@@ -46,3 +46,42 @@ scale, texture and evolution family fidelity. Do not substitute mockups.
 
 Tool-only test (no native renderer execution):
 `py -3.12 tools/test_native_northstar_225_review.py`
+
+## Post-capture visual QA gallery
+
+After the native capture process has stopped, create a clickable HTML and
+PNG contact-sheet review from the authenticated receipts. This companion
+script leaves the capture harness, its hash and every original receipt/file
+untouched; it revalidates the actual executable, source build receipt, pack,
+Dex and per-ID image/log/proof SHA before including either image.
+
+Example (same variables as above):
+
+```powershell
+# Optional isolated Pillow dependency for PNG pages, not for HTML.
+py -3.12 -m pip install --target "$build/gallery-python" Pillow
+$env:PYTHONPATH="$build/gallery-python"
+py -3.12 tools/native-northstar-225-contact-sheet.py `
+  --review "$build/species-225" --exe "$build/immersive_battle_3d.exe" `
+  --build-receipt "$build/receipt.json" --source $commit --pack $pack `
+  --dex-dir $nativeDex
+```
+
+Use `--html-only` without Pillow. Open `species-225/qa-gallery/index.html`.
+Each card contains the full authentic native 3D frame and same-state 2D
+comparison, click-through to originals, receipt/log/state proof and native
+full-image color/luma diagnostics. Default 12 per PNG contact sheet (19
+pages for the full roster). Images are resized without cropping; the original
+frames remain untouched. `gallery-manifest.json` lists all 225 canonical
+species IDs, authenticated file hashes and exact relative paths, page and
+HTML anchors, missing/failure status and objective warning diagnostics.
+Missing/invalid species are explicit no-image cards, never substituted art.
+Exact duplicate image bytes and reported scenery-camera fallbacks are flagged;
+none of these full-frame diagnostics measures creature geometry quality,
+pose, expression or subject coverage. Manual art review remains required.
+
+Pure tooling tests, no GPU or campaign:
+
+```powershell
+py -3.12 tools/test_native_northstar_225_contact_sheet.py
+```
