@@ -267,6 +267,40 @@ fn foam_clusters(p: vec2<f32>) -> f32 {
     return clamp(foam, 0.0, 1.0);
 }
 
+// Frozen lake plates break along sparse connected pressure ridges, not
+// intersecting sinusoidal loops. A row of displaced deterministic knots spans
+// the lake, with a finite branch growing from occasional shared nodes. The
+// field is in absolute source pixels and independent of tile/stream boundaries.
+fn lake_pressure_field(p:vec2<f32>, footprint:f32)->vec2<f32> {
+    let q=vec2<f32>(dot(p,vec2<f32>(0.906,0.423)),dot(p,vec2<f32>(-0.423,0.906)));
+    let row=floor((q.y+31.0)/72.0);
+    let segment=floor(q.x/27.0);
+    let along=q.x-segment*27.0;
+    let base=row*72.0-4.0;
+    let offset0=(mineral_hash(vec3<f32>(segment,row,19.3))-0.5)*17.0;
+    let offset1=(mineral_hash(vec3<f32>(segment+1.0,row,19.3))-0.5)*17.0;
+    let rise=offset1-offset0;
+    let ridge=base+mix(offset0,offset1,along/27.0);
+    let distance=abs(q.y-ridge)/sqrt(1.0+(rise/27.0)*(rise/27.0));
+    var branch_distance=100.0;
+    let chance=mineral_hash(vec3<f32>(segment,row,43.2));
+    if chance>0.68 {
+        let len=13.0+mineral_hash(vec3<f32>(segment,row,81.7))*11.0;
+        let direction=select(-1.0,1.0,chance>0.85);
+        let endpoint=vec2<f32>(len,rise*len/27.0+direction*(9.0+chance*7.0));
+        let delta=vec2<f32>(along,q.y-base-offset0);
+        let t=clamp(dot(delta,endpoint)/dot(endpoint,endpoint),0.0,1.0);
+        // A narrower branch tapers to a visible stop rather than curling.
+        branch_distance=length(delta-endpoint*t)+t*0.18;
+    }
+    let antialias=clamp(footprint*0.62,0.055,1.25);
+    let resolved=1.0-smoothstep(1.15,2.6,footprint);
+    let primary=1.0-smoothstep(0.20,0.39+antialias,distance);
+    let subsidiary=(1.0-smoothstep(0.11,0.22+antialias,branch_distance))*0.62;
+    let edge=1.0-smoothstep(0.50,0.92+antialias,min(distance,branch_distance));
+    return vec2<f32>(max(primary,subsidiary),edge)*resolved;
+}
+
 fn mineral_field(p: vec3<f32>) -> f32 {
     let cell = floor(p);
     let t = fract(p);
@@ -1490,22 +1524,24 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
             var pigment = surface.material.base_color.rgb
                 * mix(1.0, clamp(plate_luma, 0.45, 1.65), 0.16);
             if lake_ice {
-                // Two intersecting meandering pressure seams. Distinct pale
-                // fracture cores and a darker edge survive moonlit scenes;
-                // larger frost clouds are not an all-over flat white coating.
-                let bend = mineral_field(vec3<f32>(rock.x * 0.009, 5.2, rock.z * 0.009));
-                let warp = mineral_field(vec3<f32>(rock.x * 0.014, 19.1, rock.z * 0.012));
-                let fractured=abs(sin(rock.x*0.043-rock.z*0.041+warp*6.0))*0.24;
-                let q1 = abs(sin(rock.x * (0.015+0.006*warp) + rock.z * 0.023 + bend * 2.4 + fractured));
-                let q2 = abs(sin(rock.x * 0.026 - rock.z * (0.012+0.007*bend) + warp * 2.1 - fractured));
-                let pix = min(0.05,max(length(rock_dx.xz),length(rock_dy.xz))*0.014);
-                let gate = smoothstep(0.24,0.48,mineral_field(vec3<f32>(rock.x*0.013,15.0,rock.z*0.013)));
-                let split = min(q1,select(1.0,q2,gate>0.5));
-                let edge = 1.0-smoothstep(0.047,0.096+pix,split);
-                let core = 1.0-smoothstep(0.014,0.043+pix,split);
+                let pix=max(length(rock_dx.xz),length(rock_dy.xz));
+                let fractures=lake_pressure_field(rock.xz,pix);
                 let rim_frost=smoothstep(0.30,0.60,surface.material.base_color.r);
-                pigment = mix(pigment,vec3<f32>(0.095,0.23,0.31),edge*0.43*(1.0-rim_frost*0.84));
-                pigment = mix(pigment,vec3<f32>(0.56,0.79,0.85),core*0.72*(1.0-rim_frost*0.74));
+                // The compressed dark wall sits beside a pale narrow core;
+                // most of the entire lake remains quiet translucent blue.
+                pigment = mix(pigment,vec3<f32>(0.08,0.20,0.30),fractures.y*0.42*(1.0-rim_frost*0.84));
+                pigment = mix(pigment,vec3<f32>(0.59,0.79,0.84),fractures.x*0.78*(1.0-rim_frost*0.74));
+                // Sparse trapped air inclusions are underneath the plate, not
+                // oversized white circles embossed on the surface.
+                let bubble_grid=rock.xz/8.7;
+                let bubble_cell=floor(bubble_grid);
+                let bubble_id=mineral_hash(vec3<f32>(bubble_cell,26.7));
+                let bubble_center=vec2<f32>(mineral_hash(vec3<f32>(bubble_cell,61.2)),
+                    mineral_hash(vec3<f32>(bubble_cell,73.5)))*0.55+0.23;
+                let bubble_d=length((fract(bubble_grid)-bubble_center)*8.7);
+                let bubble=(1.0-smoothstep(0.20,0.38+pix*0.35,bubble_d))
+                    *step(0.91,bubble_id)*(1.0-smoothstep(0.7,1.5,pix));
+                pigment=mix(pigment,vec3<f32>(0.41,0.66,0.75),bubble*0.30*(1.0-rim_frost));
 
             }
             surface.material.base_color = vec4<f32>(mix(pigment,
@@ -2001,7 +2037,10 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     if enclosing_wall { response = vec3<f32>(0.90, 0.035, 0.35); }
     if frozen_platform { response = vec3<f32>(0.28, 0.025, 0.70); }
 @if(VERTEX_UVS_A) {
-    if in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 11.0 { response = vec3<f32>(0.37,0.035,0.63); }
+    if in.uv.x > 90000.0 && round(in.uv.y / 100000.0) == 11.0 {
+        let glazed=1.0-smoothstep(0.28,0.54,surface.material.base_color.r);
+        response=vec3<f32>(mix(0.70,0.23,glazed),0.035,mix(0.24,0.72,glazed));
+    }
 }
     if town_glass || city_source_window { response = vec3<f32>(0.16, 0.04, 0.90); }
     var N = surface.N;
