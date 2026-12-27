@@ -1771,15 +1771,33 @@ pub(super) fn append_tree_with_groves(
             ) >= 0.5);
     floor(mesh, cells, shapes, g, rect, sample, claimed);
     if park_tree {
+        let coordinates = [map_origin[0] + p.column as i32, map_origin[1] + p.row as i32];
+        let family = crate::foliage::GroveFamily::ParkBroadleaf;
+        // Route Four's actual 28×18-block map uses $00 exclusively as its
+        // synthetic border. Retain its four-cell plot and lawn, but not the
+        // immense, full-detail National Park specimen repeated as a wall
+        // along the horizon. Adjacent native trees use the regional canopy
+        // scale and seasonal LOD. The authored $06 old oak at (24,56), and
+        // all real National Park specimens, retain their own mature crowns.
+        let native = &cells[p.row * g.width + p.column].source;
+        let outside_route_four = coordinates[0] < 0
+            || coordinates[0] >= 28 * 4
+            || coordinates[1] < 0
+            || coordinates[1] >= 18 * 4;
+        let family = if map == "MnR04C00R00"
+            && native.metatile_id == 0x00
+            && outside_route_four
+        {
+            family.regional_ground(map, coordinates, mesh.snow_ground)
+        } else {
+            family
+        };
         let recipe = super::new_bark::GroveRecipe {
-            family: crate::foliage::GroveFamily::ParkBroadleaf,
+            family,
             bounds: bounds(g, rect),
             base_height: p.base_height,
             tile_height: g.tile_height,
-            coordinates: [
-                map_origin[0] + p.column as i32,
-                map_origin[1] + p.row as i32,
-            ],
+            coordinates,
             neighbors: [false; 4],
             understory_bounds: None,
             coverage_fade: true,
@@ -2973,16 +2991,32 @@ mod tests {
                     &frame.map_id,
                     tree,
                     &mut claimed,
-                    [0, 0],
+                    if block == 0 { [0, -4] } else { [24, 56] },
                     Some(&mut recipes)
                 ));
                 assert_eq!(claimed.iter().filter(|&&b| b).count(), 16);
                 assert_eq!(mesh.textured.quad_count(), 16);
                 assert_eq!(recipes.len(), 1);
-                assert_eq!(
-                    recipes[0].family,
-                    crate::foliage::GroveFamily::ParkBroadleaf
-                );
+                let recipe = &recipes[0];
+                let old_family = crate::foliage::GroveFamily::ParkBroadleaf;
+                if block == 0 {
+                    assert_eq!(recipe.family, old_family.regional_ground(&frame.map_id, [0,-4], Some(snow)));
+                    assert_ne!(recipe.family, old_family);
+                    let mut old_mesh = TerrainMeshData::default();
+                    let mut old = recipe.clone();
+                    old.family = old_family;
+                    old.append(&mut old_mesh);
+                    let mut regional_mesh = TerrainMeshData::default();
+                    recipe.clone().append(&mut regional_mesh);
+                    let height = |mesh: &TerrainMeshData| {
+                        mesh.solid.positions.iter().map(|p| p[1]).fold(0.0, f32::max)
+                    };
+                    assert!(height(&old_mesh) > 8. * g.tile_height);
+                    assert!(height(&regional_mesh) < 8. * g.tile_height);
+                    assert!(regional_mesh.solid.indices.len() < old_mesh.solid.indices.len());
+                } else {
+                    assert_eq!(recipe.family, old_family);
+                }
                 super::super::new_bark::polish_world_surfaces_from_frame(
                     &mut mesh, &frame, &cells, &g, &shapes,
                 );
