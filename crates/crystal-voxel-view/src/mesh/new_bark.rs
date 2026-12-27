@@ -4066,16 +4066,6 @@ fn polish_world_surfaces_from_sources(
         if let Some(&(forest, johto)) = styles.get(map) {
             finish.select_source_style(map, map_origin, forest, johto, frame.and_then(|f| f.snow_ground));
         }
-        if crate::minnesota::outdoors(map) && normal[1] > 0.999
-            && let Some(i)=sampled_cell(&uvs,geometry)
-            && cell_at(geometry, midpoint.x, midpoint.z)==Some(i)
-            && cells[i].source.tileset_id.as_ref()=="mn_live_ice_hole"
-        {
-            let source=&cells[i].source;
-            ice_ground::append_lake_hole(&mut mesh.solid,positions,geometry,map_origin,
-                [source.subtile_column%2,source.subtile_row%2]);
-            continue;
-        }
         // A vertex on a cell boundary still belongs to the tagged bank face.
         // Nearest dry source ground is independent of triangle/chunk order.
         let column = ((p[0] - geometry.origin_x) / geometry.tile_width).floor() as isize;
