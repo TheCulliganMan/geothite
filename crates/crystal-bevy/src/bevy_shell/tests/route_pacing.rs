@@ -52,6 +52,13 @@ fn route_pacing_native_geometry_receipt() -> anyhow::Result<()> {
     let golden: serde_json::Value = serde_json::from_slice(&std::fs::read(
         repo.join("planning/minnesota/routes/2026122603-pressure-baseline.json"),
     )?)?;
+    let terrain_exceptions: serde_json::Value = serde_json::from_slice(&std::fs::read(
+        repo.join("planning/minnesota/routes/20261227-redesigned-route-maps.json"),
+    )?)?;
+    assert!(
+        terrain_exceptions.is_object(),
+        "document each intended terrain redesign"
+    );
     let mut rows = std::collections::BTreeMap::new();
     for view in manifest["maps"].as_array().expect("Guide views") {
         let id = view["id"].as_str().expect("Guide view");
@@ -81,10 +88,17 @@ fn route_pacing_native_geometry_receipt() -> anyhow::Result<()> {
                 .map(|r| r.as_str().unwrap())
                 .collect::<String>();
             let hash = format!("{:x}", Sha256::digest(encoded.as_bytes()));
-            assert_eq!(
-                old["rowsSha256"], hash,
-                "collision/directional lane changed on {name}"
-            );
+            if terrain_exceptions.get(name).is_none() {
+                assert_eq!(
+                    old["rowsSha256"], hash,
+                    "collision/directional lane changed on {name}"
+                );
+            } else {
+                assert_ne!(
+                    old["rowsSha256"], hash,
+                    "declared terrain redesign did not change {name}"
+                );
+            }
             let mut trainers = Vec::new();
             for (o, a) in map
                 .objects
@@ -153,4 +167,171 @@ fn route_pacing_original_bridge_trainer_starts_unavoidable_battle() {
         press(&mut c, GameButton::A);
     }
     panic!("original bridge sightline did not start the native trainer challenge");
+}
+
+/// Sample only the three redesigned native route rooms, not a campaign.
+/// Every old opening remains a valid directional seam. Required trainer
+/// rays are excluded in separate graph searches: if a crossing exists
+/// while excluding the ray, the redesign has improperly bypassed a battle.
+#[test]
+#[ignore = "requires published Minnesota compiled pack"]
+fn route_complexity_original_crossings_longer_and_required_sight_preserved() -> anyhow::Result<()> {
+    use std::collections::{BTreeMap, BTreeSet, VecDeque};
+    type Pt = (i16, i16);
+    fn steps(
+        g: &serde_json::Value,
+        occ: &BTreeSet<Pt>,
+        warps: &BTreeSet<Pt>,
+        from: &BTreeSet<Pt>,
+        to: &BTreeSet<Pt>,
+        skip: &BTreeSet<Pt>,
+        ledge: bool,
+    ) -> Option<usize> {
+        let mut cells: BTreeMap<Pt, Vec<Pt>> = BTreeMap::new();
+        let rows = g["rows"].as_array().unwrap();
+        let width = g["width"].as_u64().unwrap() as usize;
+        for (y, row) in rows.iter().enumerate() {
+            let row = row.as_str().unwrap();
+            for x in 0..width {
+                let mask = u8::from_str_radix(&row[x * 4 + 2..x * 4 + 4], 16).unwrap();
+                if mask & 16 == 0 {
+                    continue;
+                }
+                let p = (x as i16, y as i16);
+                cells.insert(
+                    p,
+                    [(0, -1), (1, 0), (0, 1), (-1, 0)]
+                        .into_iter()
+                        .enumerate()
+                        .filter_map(|(i, (dx, dy))| {
+                            (mask & (1 << i) != 0).then_some((p.0 + dx, p.1 + dy))
+                        })
+                        .collect(),
+                );
+            }
+        }
+        if ledge {
+            for j in g["jumps"].as_array().unwrap() {
+                let q: Vec<i16> = serde_json::from_value(j.clone()).unwrap();
+                if let Some(next) = cells.get_mut(&(q[0], q[1])) {
+                    next.push((q[2], q[3]));
+                }
+            }
+        }
+        let mut seen = BTreeSet::new();
+        let mut q = VecDeque::new();
+        for &p in from {
+            if cells.contains_key(&p) && !occ.contains(&p) && !skip.contains(&p) {
+                seen.insert(p);
+                q.push_back((p, 0));
+            }
+        }
+        while let Some((p, d)) = q.pop_front() {
+            if to.contains(&p) {
+                return Some(d);
+            }
+            if warps.contains(&p) && !from.contains(&p) {
+                continue;
+            }
+            for &next in cells.get(&p).into_iter().flatten() {
+                if cells.contains_key(&next)
+                    && !occ.contains(&next)
+                    && !skip.contains(&next)
+                    && seen.insert(next)
+                {
+                    q.push_back((next, d + 1));
+                }
+            }
+        }
+        None
+    }
+    let (_, r, _) = load();
+    for (name, west, east, shortest, forward, reverse) in [
+        (
+            "MnR01C00R00",
+            "MnRochester",
+            "MnWinona",
+            79,
+            &["MN_R01_T01", "MN_R01_T02"][..],
+            &["MN_R01_T01"][..],
+        ),
+        (
+            "MnR02C00R00",
+            "MnMankato",
+            "MnRochester",
+            93,
+            &["MN_R02_T02"][..],
+            &["MN_R02_T02"][..],
+        ),
+        (
+            "MnR04C00R00",
+            "MnMinneapolis",
+            "MnStPaul",
+            67,
+            &["MN_R04_T01"][..],
+            &["MN_R04_T01"][..],
+        ),
+    ] {
+        let room = &r.data().maps[name];
+        let g = geometry::room(r.data(), name)?;
+        let occ = room
+            .objects
+            .iter()
+            .map(|o| (o.x as i16, o.y as i16))
+            .collect::<BTreeSet<_>>();
+        let warps = room
+            .events
+            .warps
+            .iter()
+            .map(|w| (w.x as i16, w.y as i16))
+            .collect::<BTreeSet<_>>();
+        let seams = |target: &str| {
+            g["seams"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| s["to"] == target)
+                .map(|s| {
+                    (
+                        s["x"].as_i64().unwrap() as i16,
+                        s["y"].as_i64().unwrap() as i16,
+                    )
+                })
+                .collect::<BTreeSet<_>>()
+        };
+        let west = seams(west);
+        let east = seams(east);
+        assert_eq!(west.len(), 2, "old west mouth lanes {name}");
+        assert_eq!(east.len(), 2, "old east mouth lanes {name}");
+        for (a, b, required) in [(&west, &east, forward), (&east, &west, reverse)] {
+            assert_eq!(
+                steps(&g, &occ, &warps, a, b, &BTreeSet::new(), false),
+                Some(shortest),
+                "new authored route walk {name}"
+            );
+            assert!(
+                steps(&g, &occ, &warps, a, b, &BTreeSet::new(), true).is_some(),
+                "native ledge-aware through route {name}"
+            );
+            for id in required {
+                let o = g["actors"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|o| o["script"] == *id)
+                    .expect("original trainer");
+                let ray: Vec<[i16; 2]> = serde_json::from_value(o["sight"].clone())?;
+                assert!(!ray.is_empty(), "original required sight area {id}");
+                let exclude = ray
+                    .into_iter()
+                    .map(|[x, y]| (x, y))
+                    .collect::<BTreeSet<_>>();
+                assert!(
+                    steps(&g, &occ, &warps, a, b, &exclude, true).is_none(),
+                    "new route bypasses required trainer {id}"
+                );
+            }
+        }
+    }
+    Ok(())
 }

@@ -219,6 +219,7 @@ impl CrystalRuntime {
         // missing named receipt only after all regional additions have
         // allocated their event IDs, preserving prior save numbering.
         if modpack.id().split('+').any(|part| part == "northstar-mille-lacs-basin-v1") {
+            data.materialize_route_complexity()?;
             data.materialize_route_pacing()?;
             let added = data.materialize_trainer_event_receipts()?;
             if !added.is_empty() {
@@ -4691,6 +4692,7 @@ impl CrystalRuntime {
         league_arena_save::restore(self.data(), &mut state)?;
         outdoor_mods::restore_posts(self.data(), &mut state);
         self.data().restore_town_neighbors(&mut state);
+        self.data().restore_route_complexity_position(&mut state);
         self.data().restore_route_pacing_posts(&mut state);
         crate::save_compatibility::restore_species_typings(self.data(), &mut state);
         self.validate_save_state_for_runtime_pack(&state)?;

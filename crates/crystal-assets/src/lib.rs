@@ -490,6 +490,7 @@ mod cinematic_optional;
 mod northstar_fly_handoff;
 mod route_pacing;
 mod character_continuity;
+mod route_complexity;
 pub use western_towns::record_pier_landing;
 mod rescue_routes;
 mod ice_broadcast;
