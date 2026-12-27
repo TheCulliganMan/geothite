@@ -37,12 +37,8 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         .map_name
         .as_str()
     {
-        "MnMinneapolis" => location(&mut c, "MnMinneapolis", (40, 62)),
-        "MnMinneapolisPokecenter1F" => location(
-            &mut c,
-            "MnMinneapolisPokecenter1F",
-            city_port(&r, "MnMinneapolis", "MnMinneapolisPokecenter1F").1,
-        ),
+        "MnMinneapolis" => {}
+        "MnMinneapolisPokecenter1F" => {}
         road if road.starts_with("MnR03") => return_to_city(&mut c, &r),
         _ => panic!("expected an earned Minneapolis arrival or native blackout recovery"),
     }
@@ -301,33 +297,34 @@ pub(super) fn ice() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             .iter()
             .any(|m| m.name == "HEADBUTT")
     );
-    let (home_door, home_arrival) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatcherHouse");
-    indoor_walk(&mut c, &r, home_door);
-    travel(
-        &mut c,
-        GameButton::Up,
-        "MnMinneapolisDispatcherHouse",
-        home_arrival,
-    );
-    if r.data()
+    let story = r
+        .data()
         .story_event_script_constants
         .global
-        .contains_key("EVENT_MN_N2_JO_SEARCH_STARTED")
-        && event(&c, "EVENT_MN_N2_JO_MET")
-    {
-        super::super::winona::cinematic_read(
-            &mut c,
-            "MnN2SouthJoPromiseText",
-            &["RAIL DISPATCH", "ELLIS", "GYM"],
-        );
-        assert!(event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
+        .contains_key("EVENT_MN_N2_JO_SEARCH_STARTED");
+    if !story || !event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED") {
+        let (home_door, _) = city_port(&r, "MnMinneapolis", "MnMinneapolisDispatcherHouse");
+        indoor_walk(&mut c, &r, home_door);
+        super::super::winona::enter_room(&mut c, GameButton::Up, "MnMinneapolisDispatcherHouse");
+        if story && event(&c, "EVENT_MN_N2_JO_MET") {
+            super::super::winona::cinematic_read(
+                &mut c,
+                "MnN2SouthJoPromiseText",
+                &["RAIL DISPATCH", "ELLIS", "GYM"],
+            );
+            assert!(event(&c, "EVENT_MN_N2_JO_SEARCH_STARTED"));
+        } else {
+            let jo = r.data().maps["MnMinneapolisDispatcherHouse"]
+                .objects
+                .iter()
+                .find(|o| o.script == "MN_MP_DISPATCHER_PARTNER")
+                .expect("actual Jo at home");
+            super::interact(&mut c, &r, (jo.x, jo.y));
+            finish(&mut c);
+        }
+        super::super::rochester_earned::leave_service_room(&mut c, &r, "MnMinneapolis");
+        continue_in_place(&mut c, &root, &r, "campaign-earned-jo-home");
     }
-    indoor_walk(&mut c, &r, (6, 4));
-    press(&mut c, GameButton::Up);
-    press(&mut c, GameButton::A);
-    finish(&mut c);
-    indoor_walk(&mut c, &r, (5, 6));
-    travel(&mut c, GameButton::Down, "MnMinneapolis", home_door);
     road_trainers(&mut c, &r, &root);
     train(&mut c, &r, &root, 18);
     if r.data().maps.contains_key("MnBoundaryIntake") {
