@@ -123,6 +123,63 @@ fn art(c: VisibleShellController, label: &str) -> Result<VisibleShellController>
 
 #[test]
 #[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
+fn north_quest_finn_and_oatlet_native_two_ring_reunion() -> Result<()> {
+    let (root, r) = load();
+    const MAP: &str = "MnGrandRapids";
+    const FINN: &str = "MN_MILL_FINN";
+    const OATLET: &str = "MN_MILL_OATLET";
+    const BELL: &str = "EVENT_MN_MILL_BELL";
+    const HOME: &str = "EVENT_MN_MILL_HOME";
+    const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
+    let approaches = candidates(&r, MAP, FINN)?;
+    assert!(!approaches.is_empty());
+    for (stand, face) in approaches {
+        let mut c = fixture(&root, &r, MAP, stand);
+        let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
+        // An ordinary earlier visit cannot have Finn or a homecoming.
+        let actor = world.objects.iter().find(|o| o.script == FINN).unwrap();
+        assert!(!world.is_object_visible(actor));
+        for flag in [BELL, RESTORED] {
+            state.flags.set_event_flag(flag, true)?;
+        }
+        r.data().apply_map_setup_callbacks(state, world, MAP, "MAPSETUP_WARP")?;
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        talk(&mut c, face);
+        page(&mut c, "MnMillHomeText");
+        choice(&mut c, false);
+        finish(&mut c);
+        assert!(!event(&c, HOME));
+        talk(&mut c, face);
+        page(&mut c, "MnMillHomeText");
+        choice(&mut c, true);
+        page(&mut c, "MnWqnMillReunionText");
+        let world = c.shell.shell.session().overworld();
+        let actor = world.objects.iter().find(|o| o.script == OATLET).unwrap();
+        assert!(world.is_object_visible(actor));
+        assert_eq!(
+            world.object_runtime_tile_by_id(OATLET)?,
+            crystal_core::world::map::TilePosition::new(6, 9)
+        );
+        assert!(!event(&c, HOME));
+        c = art(c, &format!("rapids-finn-oatlet-two-rings-{}-{}", stand.0, stand.1))?;
+        finish(&mut c);
+        assert!(event(&c, HOME));
+        assert_eq!(
+            c.shell.shell.session().overworld().object_runtime_tile_by_id(OATLET)?,
+            crystal_core::world::map::TilePosition::new(43, 10)
+        );
+        c = continued(c, &root, &r, &format!("two-rings-{}-{}", stand.0, stand.1));
+        assert!(event(&c, HOME));
+        talk(&mut c, face);
+        page(&mut c, "MnMillSupperText");
+        finish(&mut c);
+        assert!(event(&c, HOME));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local checkpoint fixtures only"]
 fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
     let (root, r) = load();
     let museum = "MnGrandRapidsLoggingMuseum";
