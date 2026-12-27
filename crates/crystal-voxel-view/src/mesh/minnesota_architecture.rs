@@ -25,7 +25,7 @@ pub(super) use north_districts::{append_landmarks, reserve_landmarks};
 mod prairie_lab;
 mod rooflines;
 mod shopfronts;
-mod south_districts;
+pub(in crate::mesh) mod south_districts;
 mod visitor_center;
 mod warehouse;
 mod winona_clinic;

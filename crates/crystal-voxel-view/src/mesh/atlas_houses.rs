@@ -4,6 +4,7 @@
 
 use bevy::prelude::{Vec2, Vec3};
 
+use super::minnesota_architecture::south_districts::mobility_authored::{self, Asset};
 use super::{
     GridGeometry, TerrainMeshData, atlas_art, minnesota_architecture::Style, minnesota_skyline,
     modeled_interiors, northstar,
@@ -76,6 +77,16 @@ pub(super) fn append(
     rect: [usize; 4],
     entrance: usize,
 ) -> bool {
+    if label == "northstar/winona-home" && (rect[2], rect[3], entrance) == (8, 8, 3) {
+        let lot = Lot {
+            grid,
+            rect,
+            entrance,
+        };
+        if lot.authored_neighborhood(mesh, paintings, Asset::Bungalow, label, "MnWinona", [7, 7]) {
+            return true;
+        }
+    }
     let model = match (label, rect[2], rect[3], entrance) {
         ("northstar/glacier-station", 8, 8, 3) => STATION,
         ("northstar/winona-home" | "northstar/riverside-cottage", 8, 8, 3) => COTTAGE,
@@ -146,6 +157,19 @@ pub(super) fn street(
     rect: [usize; 4],
     entrance: usize,
 ) -> bool {
+    // Complete source drawing and threshold have been authenticated by
+    // minnesota_architecture; these known room addresses are residences,
+    // shops or cabins, never anonymous gates, mission labs or landmarks.
+    if let Some(asset) = neighborhood_asset(town, door, style) {
+        let lot = Lot {
+            grid,
+            rect,
+            entrance,
+        };
+        if lot.authored_neighborhood(mesh, paintings, asset, "northstar/street-front", town, door) {
+            return true;
+        }
+    }
     let Some(model) = frontage(style, town, door, rect[2], rect[3]) else {
         return false;
     };
@@ -170,6 +194,29 @@ pub(super) fn street(
         rows,
         Some((town, door)),
     )
+}
+
+fn neighborhood_asset(town: &str, door: [i32; 2], style: Style) -> Option<Asset> {
+    use Style::*;
+    match (town, door, style) {
+        ("MnRochester", [7, 7] | [7, 17], Timber)
+        | (
+            "MnMinneapolis",
+            [23, 41] | [53, 17] | [74, 9] | [5, 57] | [44, 51] | [49, 51],
+            Timber,
+        )
+        | ("MnDuluth", [41, 31] | [39, 7] | [111, 9] | [23, 57], Timber) => Some(Asset::Bungalow),
+        ("MnMinneapolis", [9, 11] | [47, 17], Civic | Mill | Harbor | Timber)
+        | ("MnStPaul", [5, 39] | [55, 39], Civic | Mill | Harbor | Timber)
+        | ("MnDuluth", [86, 9] | [116, 21] | [12, 77] | [90, 77], Civic | Mill | Harbor | Timber) => {
+            Some(Asset::Store)
+        }
+        ("MnMinneapolis", [7, 45] | [63, 51], Timber)
+        | ("MnDuluth", [39, 51] | [117, 85], Timber)
+        | ("MnDetroitLakes", [33, 27] | [41, 27], Timber)
+        | ("MnBemidji", [7, 15] | [33, 17], Timber) => Some(Asset::Lodge),
+        _ => None,
+    }
 }
 
 type Pigment = [f32; 3];
@@ -332,6 +379,80 @@ struct Lot<'a> {
 }
 
 impl Lot<'_> {
+    fn authored_neighborhood(
+        &self,
+        mesh: &mut TerrainMeshData,
+        paintings: &mut northstar::Paintings,
+        asset: Asset,
+        label: &'static str,
+        town: &str,
+        address: [i32; 2],
+    ) -> bool {
+        let [left, top, width, depth] = self.rect;
+        let entrance = self.entrance;
+        let g = self.grid;
+        let (west, _, _, _) = g.bounds(left, top);
+        let (x, _, z, south) = g.bounds(left + entrance, top + depth - 1);
+        let snow =
+            crate::minnesota::snow_at(mesh.snow_ground, town, address.map(|v| v as f32 * 2. + 1.))
+                >= 0.5;
+        let variant = ((address[0] * 7 + address[1] * 11).rem_euclid(3)) as u8;
+        let start = mesh.solid.positions.len();
+        let paint = paintings.surface.positions.len();
+        if !mobility_authored::append_fitted(
+            asset,
+            &mut mesh.solid,
+            g,
+            west,
+            south,
+            width,
+            depth,
+            entrance,
+            snow,
+            variant,
+        ) {
+            return false;
+        }
+        if asset == Asset::Store {
+            // Preserve the original illustrated shop emblem as a restrained
+            // small enamel medallion, not a stretched building elevation.
+            let col = left + entrance - 1;
+            let row = top + depth - 4;
+            let (u0, _, v0, _) = g.uv(col, row);
+            let (_, u1, _, v1) = g.uv(col + 1, row + 1);
+            let sy = g.tile_height * if depth <= 4 { 0.84 } else { 1. };
+            let dz = g.tile_height * depth as f32 / 8.;
+            let sign_z = south - 0.14 * dz;
+            let (a, b) = (x - 0.34 * g.tile_width, x + 0.34 * g.tile_width);
+            super::append_quad(
+                &mut paintings.surface,
+                [
+                    [a, 2.43 * sy, sign_z],
+                    [b, 2.43 * sy, sign_z],
+                    [b, 2.77 * sy, sign_z],
+                    [a, 2.77 * sy, sign_z],
+                ],
+                [0., 0., 1.],
+                [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
+                super::TEXTURED_SHADE,
+            );
+            paintings.link_reveal(mesh, start, paint, Vec2::new(x, z));
+        } else {
+            // No floating billboard or unrelated painted facade. A real
+            // wood door meets the same native collision threshold.
+            let range = start..mesh.solid.positions.len();
+            mesh.solid.cutaway_ranges.push(range.clone());
+            mesh.depth_coverage_solid_ranges.push(range.clone());
+            mesh.rigid_buildings.push(super::rigid_buildings::Building {
+                vertices: range,
+                doorway: Vec2::new(x, z),
+            });
+        }
+        plinth(mesh, g, self.rect, asset != Asset::Store);
+        super::mark_authored_rect(mesh, g, self.rect, label);
+        true
+    }
+
     fn place(
         &self,
         mesh: &mut TerrainMeshData,
@@ -379,7 +500,7 @@ impl Lot<'_> {
         }
         let (town, address) = street.unwrap_or(("MnWinona", [0, 0]));
         let paintwork = finish(town, address);
-        let snow = crate::minnesota::snow_at(mesh.snow_ground, town, [0.,0.]) >= 0.5;
+        let snow = crate::minnesota::snow_at(mesh.snow_ground, town, [0., 0.]) >= 0.5;
         if let Some((town, door)) = street {
             if town != "MnWinona" || snow {
                 finish_paint(mesh, model, start, paintwork, snow);

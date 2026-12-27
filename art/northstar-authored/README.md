@@ -49,3 +49,22 @@ All meshes/materials authored locally; no downloaded geometry or textures.
   Shared linked mesh material and relief primitives keep asset sizes small.
   Existing native cutaway/doorway registration applies to each authentic lot;
   no native route, walls, warp or actor changes.
+## Neighborhood families
+
+- Craftsman bungalow: distinct warm clapboard, real projecting dormer,
+  side sashes, roof seams and brackets; articulated front porch, steps,
+  hand-finished foliage planter and divided-light timber door.
+- Brick storefront: two-story bonded masonry, raised decorative cornice,
+  roof daylight lantern and vents, inset glass, paneled shopfront and
+  striped awning. Its actual native shop emblem is retained as a small plate.
+- Timber lodge: 3D hand-hewn log ends and chinking, deep covered porch,
+  timber beam joinery, side windows, raised stone hearth chimney and warm
+  modeled lamps, not a re-colored bungalow.
+- All three canonical 8x8 Blender models reuse linked component geometry;
+  native fitting preserves the actual existing source lot and original
+  leading door glyph pair. Affine mirroring handles opposite door bays,
+  including inverse transformed normals and reversed triangle winding.
+  Only specific existing residential, shop and cabin destinations qualify,
+  after matching their native source drawing; special gates remain untouched.
+  Canonical asset art: bungalow/store/lodge.blend and actual renderer
+  previews; regenerate with tools/build-northstar-neighborhood.py.

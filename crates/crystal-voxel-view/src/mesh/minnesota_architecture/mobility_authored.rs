@@ -8,12 +8,15 @@ use bevy::prelude::{Mat4, Vec3};
 use std::sync::OnceLock;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Asset {
+pub(in crate::mesh) enum Asset {
     Mobility,
     Pulse,
     Device,
     Seed,
     Archive,
+    Bungalow,
+    Store,
+    Lodge,
 }
 impl Asset {
     fn source(self) -> model_storage::Source<'static> {
@@ -33,23 +36,32 @@ impl Asset {
             Self::Archive => {
                 model_storage::include_model!("models/northstar_architecture/river-archive.glb")
             }
+            Self::Bungalow => {
+                model_storage::include_model!("models/northstar_architecture/bungalow.glb")
+            }
+            Self::Store => {
+                model_storage::include_model!("models/northstar_architecture/store.glb")
+            }
+            Self::Lodge => {
+                model_storage::include_model!("models/northstar_architecture/lodge.glb")
+            }
         }
     }
     fn width(self) -> f32 {
-        if matches!(self, Self::Pulse | Self::Device) {
-            16.
-        } else {
-            12.
+        match self {
+            Self::Pulse | Self::Device => 16.,
+            Self::Bungalow | Self::Store | Self::Lodge => 8.,
+            _ => 12.,
         }
     }
     pub(super) fn fits(self, width: f32, door: f32) -> bool {
         width == self.width() && door == self.door()
     }
     fn door(self) -> f32 {
-        if matches!(self, Self::Pulse | Self::Device) {
-            11.
-        } else {
-            7.
+        match self {
+            Self::Pulse | Self::Device => 11.,
+            Self::Bungalow | Self::Store | Self::Lodge => 3.,
+            _ => 7.,
         }
     }
 }
@@ -104,12 +116,18 @@ fn model(asset: Asset) -> Option<&'static Vec<Piece>> {
     static D: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static S: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     static A: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static B: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static T: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
+    static L: OnceLock<Option<Vec<Piece>>> = OnceLock::new();
     let cache = match asset {
         Asset::Mobility => &M,
         Asset::Pulse => &P,
         Asset::Device => &D,
         Asset::Seed => &S,
         Asset::Archive => &A,
+        Asset::Bungalow => &B,
+        Asset::Store => &T,
+        Asset::Lodge => &L,
     };
     cache.get_or_init(|| decode(asset)).as_ref()
 }
@@ -214,15 +232,71 @@ pub(super) fn append(
     south: f32,
     snowy: bool,
 ) -> bool {
-    let Some(model) = model(asset) else {
-        return false;
-    };
     let unit = grid.tile_height;
     if unit <= 0. || grid.tile_width <= 0. {
         return false;
     }
     let scale = Vec3::new(grid.tile_width, unit, unit);
     let origin = Vec3::new(west, 0., south);
+    append_transformed(asset, target, origin, scale, snowy, 0)
+}
+
+/// Reuse the authored mesh only inside an already authenticated whole native
+/// course. Fit a single affine model about the actual paired door axis; even
+/// mirrored storefronts preserve normals and do not spill into an adjacent lot.
+pub(in crate::mesh) fn append_fitted(
+    asset: Asset,
+    target: &mut SurfaceMeshData,
+    grid: &GridGeometry,
+    west: f32,
+    south: f32,
+    width: usize,
+    depth: usize,
+    entrance: usize,
+    snowy: bool,
+    variant: u8,
+) -> bool {
+    if !matches!(asset, Asset::Bungalow | Asset::Store | Asset::Lodge)
+        || !matches!(
+            (width, entrance),
+            (8, 3 | 5) | (12, 5 | 7) | (16, 5 | 7 | 9)
+        )
+        || !(4..=12).contains(&depth)
+        || grid.tile_width <= 0.
+        || grid.tile_height <= 0.
+    {
+        return false;
+    }
+    let mirror = entrance * 2 > width;
+    let left = if mirror { 5. } else { 3. };
+    let right = 8. - left;
+    let sx = (entrance as f32 / left)
+        .min((width - entrance) as f32 / right)
+        .min(1.55);
+    let scale = Vec3::new(
+        grid.tile_width * sx * if mirror { -1. } else { 1. },
+        grid.tile_height * if depth <= 4 { 0.84 } else { 1. },
+        grid.tile_height * depth as f32 / 8.,
+    );
+    let origin = Vec3::new(
+        west + grid.tile_width * entrance as f32 - scale.x * asset.door(),
+        0.,
+        south,
+    );
+    append_transformed(asset, target, origin, scale, snowy, variant)
+}
+
+fn append_transformed(
+    asset: Asset,
+    target: &mut SurfaceMeshData,
+    origin: Vec3,
+    scale: Vec3,
+    snowy: bool,
+    variant: u8,
+) -> bool {
+    let Some(model) = model(asset) else {
+        return false;
+    };
     let owner = target.positions.len();
     for primitive in model {
         let start = target.positions.len();
@@ -233,7 +307,10 @@ pub(super) fn append(
             f32::NEG_INFINITY,
         ];
         for tri in primitive.indices.chunks_exact(3) {
-            let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+            let [a, mut b, mut c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+            if scale.x < 0. {
+                std::mem::swap(&mut b, &mut c);
+            }
             let points =
                 [a, b, c].map(|i| origin + scale * Vec3::from_array(primitive.positions[i]));
             if (points[1] - points[0])
@@ -251,11 +328,24 @@ pub(super) fn append(
                 let normal = (Vec3::from_array(primitive.normals[i]) / scale).normalize();
                 let q = origin + scale * p;
                 let mut color = primitive.pigment;
+                if matches!(asset, Asset::Bungalow | Asset::Store | Asset::Lodge)
+                    && primitive.finish == Finish::Roof
+                    && variant % 3 != 0
+                {
+                    let tint = if variant % 3 == 1 {
+                        [0.16, 0.24, 0.23]
+                    } else {
+                        [0.27, 0.18, 0.12]
+                    };
+                    for k in 0..3 {
+                        color[k] = color[k] * 0.72 + tint[k] * 0.28;
+                    }
+                }
                 // Preserve authored base colors, per-material optics and
                 // smooth normals with the live field shader; winter coats
                 // only upward roof and coping surfaces, never glass or letters.
                 if snowy
-                    && p.y > 3.92
+                    && (p.y > 3.92 || (primitive.finish == Finish::Roof && p.y > 2.5))
                     && normal.y > 0.72
                     && matches!(
                         primitive.finish,
@@ -365,6 +455,62 @@ mod tests {
                     .iter()
                     .any(|p| (p[0] - x).abs() < 0.4 && p[1] < 4. && p[2] > -5.0)
             );
+        }
+    }
+
+    #[test]
+    fn actual_neighborhood_assets_fit_mirrored_and_wider_native_doors() {
+        for asset in [Asset::Bungalow, Asset::Store, Asset::Lodge] {
+            let parts = model(asset).expect("real Blender model");
+            assert!(parts.len() > 100);
+            for (width, depth, door) in [(8, 8, 3), (8, 6, 5), (12, 8, 5), (16, 12, 9)] {
+                let grid = GridGeometry {
+                    width,
+                    height: depth,
+                    tile_width: 8.,
+                    tile_height: 8.,
+                    origin_x: 0.,
+                    origin_z: 0.,
+                };
+                let mut green = SurfaceMeshData::default();
+                let mut snow = SurfaceMeshData::default();
+                assert!(append_fitted(
+                    asset, &mut green, &grid, 0., 0., width, depth, door, false, 1
+                ));
+                assert!(append_fitted(
+                    asset, &mut snow, &grid, 0., 0., width, depth, door, true, 1
+                ));
+                assert_eq!(green.positions, snow.positions);
+                assert_ne!(green.colors, snow.colors);
+                assert!(
+                    green.positions.iter().all(|&[x, y, z]| x >= -0.01
+                        && x <= width as f32 * 8. + 0.01
+                        && y >= -0.01
+                        && z >= -(depth as f32) * 8. - 0.01
+                        && z <= 0.01),
+                    "{asset:?}: {width} {depth} {door}"
+                );
+                assert!(green.normals.iter().flatten().all(|n| n.is_finite()));
+                assert!(
+                    green
+                        .uvs
+                        .iter()
+                        .any(|&u| scenery_finish::source_glass_coordinates(u).is_some())
+                );
+                let pivot = door as f32 * 8.;
+                for sign in [-1., 1.] {
+                    assert!(
+                        green
+                            .positions
+                            .iter()
+                            .any(|&[x, y, z]| (x - pivot) * sign > 1.
+                                && (x - pivot).abs() < 10.
+                                && y > 2.
+                                && y < 20.
+                                && z > -14.)
+                    );
+                }
+            }
         }
     }
 }

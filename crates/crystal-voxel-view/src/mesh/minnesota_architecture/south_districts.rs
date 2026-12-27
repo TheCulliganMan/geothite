@@ -107,7 +107,7 @@ const SNOW: Paint = [0.83, 0.92, 0.95];
 #[path = "south_craft.rs"]
 mod craft;
 #[path = "mobility_authored.rs"]
-mod mobility_authored;
+pub(in crate::mesh) mod mobility_authored;
 
 fn window(
     h: &mut Structure<'_>,
