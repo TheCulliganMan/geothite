@@ -94,6 +94,33 @@ impl Inlay {
         true
     }
 
+    /// The two authenticated native R4 bronze compass medallions share
+    /// this existing cut-stone mesh. Caller verifies all 16 source faces.
+    pub(in crate::mesh) fn park_section(
+        mesh: &mut SurfaceMeshData,
+        bounds: [f32; 4],
+        dx: i32,
+        dz: i32,
+        snowy: bool,
+    ) {
+        let first = mesh.colors.len();
+        Self {
+            center: [0, 0],
+            emblem: Emblem::Compass,
+            field: JADE,
+            rim: [0.64, 0.34, 0.12],
+            paving: [0.72, 0.70, 0.61],
+        }
+        .section(mesh, bounds, dx, dz);
+        if snowy {
+            for color in &mut mesh.colors[first..] {
+                for (c, frost) in color[..3].iter_mut().zip([0.75, 0.84, 0.90]) {
+                    *c = *c * 0.74 + frost * 0.26;
+                }
+            }
+        }
+    }
+
     fn section(self, mesh: &mut SurfaceMeshData, bounds: [f32; 4], dx: i32, dz: i32) {
         compass::append(mesh, bounds, [dx, dz], self);
     }

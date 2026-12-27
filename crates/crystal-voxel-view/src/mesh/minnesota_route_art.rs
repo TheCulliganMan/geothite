@@ -26,6 +26,17 @@ fn hedge_cell(s: &VisualTileSource) -> bool {
         && s.subtile_row < 4
         && s.tile_index == 0x0c + u16::from(s.subtile_column) + 16 * u16::from(s.subtile_row)
 }
+// Block 01 is the original level park path (FLOOR in all four core
+// quadrants). The live 2D painter uses it for ashlar, two bronze medallions
+// and the timber promenade bridge. Reject partial/replaced native courses.
+fn park_walk_source(s: &VisualTileSource) -> bool {
+    const GLYPHS: [u16; 16] = [0, 16, 0, 16, 6, 0, 6, 0, 0, 16, 0, 16, 6, 0, 6, 0];
+    park_source(s)
+        && s.metatile_id == 1
+        && s.subtile_row < 4
+        && s.subtile_column < 4
+        && s.tile_index == GLYPHS[usize::from(s.subtile_row) * 4 + usize::from(s.subtile_column)]
+}
 fn field(s: &VisualTileSource) -> bool {
     if s.tileset_id.as_ref() != "mn_prairie_kanto"
         || !matches!(s.tile_index, 0x11 | 0x80 | 0x81)
@@ -92,6 +103,106 @@ fn flat(mesh: &mut SurfaceMeshData, b: [f32; 4], y: f32, c: [f32; 4]) {
 fn boxy(mesh: &mut SurfaceMeshData, b: [f32; 6], c: [f32; 4]) {
     super::modeled_interiors::architecture_box(mesh, b, [c[0], c[1], c[2]]);
 }
+// Fine, disjoint ashlar courses anchored to regional source units rather
+// than the viewport. Limestone is deliberately cooler than the soil.
+fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+    let [w, e, n, s] = b;
+    let dx = e - w;
+    let dz = s - n;
+    let clip = |a: [f32; 4]| [a[0].max(w), a[1].min(e), a[2].max(n), a[3].min(s)];
+    let base = if snow {
+        [0.75, 0.83, 0.90, 1.]
+    } else {
+        [0.61, 0.59, 0.52, 1.]
+    };
+    let joint = if snow {
+        [0.58, 0.70, 0.78, 1.]
+    } else {
+        [0.36, 0.37, 0.34, 1.]
+    };
+    let frame = if snow {
+        [0.61, 0.75, 0.82, 1.]
+    } else {
+        [0.46, 0.46, 0.38, 1.]
+    };
+    let lower = if p.y == 36 { n + dz * 0.32 } else { n };
+    let upper = if p.y == 39 { s - dz * 0.32 } else { s };
+    if lower > n {
+        flat(mesh, [w, e, n, lower], 0., frame);
+    }
+    if upper < s {
+        flat(mesh, [w, e, upper, s], 0., frame);
+    }
+    let cell = [w, e, lower, upper];
+    let local_w = p.x as f32;
+    let local_n = p.y as f32;
+    let stone_x = 2.25;
+    let stone_z = 1.5;
+    let gap = 0.045;
+    for iz in ((local_n / stone_z).floor() as i32)..=((local_n + 1.) / stone_z).floor() as i32 {
+        let qn = n + (iz as f32 * stone_z - local_n) * dz;
+        let qs = qn + stone_z * dz;
+        let offset = if iz.rem_euclid(2) == 0 {
+            0.
+        } else {
+            stone_x * 0.5
+        };
+        for ix in (((local_w - offset) / stone_x).floor() as i32)
+            ..=(((local_w + 1. - offset) / stone_x).floor() as i32)
+        {
+            let qw = w + (ix as f32 * stone_x + offset - local_w) * dx;
+            let qe = qw + stone_x * dx;
+            let strip = |mesh: &mut SurfaceMeshData, a: [f32; 4], c| {
+                let b = clip([a[0], a[1], a[2].max(cell[2]), a[3].min(cell[3])]);
+                if b[1] > b[0] && b[3] > b[2] {
+                    flat(mesh, b, 0., c);
+                }
+            };
+            let grain =
+                ((ix.wrapping_mul(73) ^ iz.wrapping_mul(113)).rem_euclid(13) as f32 - 6.) * 0.009;
+            let stone = tint(base, 1. + grain);
+            strip(mesh, [qw, qe, qn, qn + gap * dz], joint);
+            strip(mesh, [qw, qw + gap * dx, qn + gap * dz, qs], joint);
+            strip(mesh, [qw + gap * dx, qe, qn + gap * dz, qs], stone);
+        }
+    }
+}
+
+fn park_board(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+    let [w, e, n, s] = b;
+    let u = e - w;
+    let seam = if snow {
+        [0.55, 0.62, 0.67, 1.]
+    } else {
+        [0.22, 0.11, 0.065, 1.]
+    };
+    let board = if snow {
+        [0.79, 0.84, 0.86, 1.]
+    } else {
+        [0.62, 0.39, 0.20, 1.]
+    };
+    let grain = if snow {
+        [0.69, 0.76, 0.79, 1.]
+    } else {
+        [0.46, 0.26, 0.12, 1.]
+    };
+    flat(mesh, [w, w + u * 0.06, n, s], 0., seam);
+    flat(
+        mesh,
+        [w + u * 0.06, w + u * 0.15, n, s],
+        0.,
+        tint(board, 1.08),
+    );
+    flat(
+        mesh,
+        [w + u * 0.15, w + u * 0.75, n, s],
+        0.,
+        tint(board, 0.96 + 0.025 * p.x.rem_euclid(5) as f32),
+    );
+    flat(mesh, [w + u * 0.75, w + u * 0.80, n, s], 0., grain);
+    flat(mesh, [w + u * 0.80, e, n, s], 0., board);
+}
+
 fn ellipsoid(mesh: &mut SurfaceMeshData, center: Vec3, radius: Vec3, color: [f32; 4], n: usize) {
     let rows = if n >= 12 { 10 } else { 6 };
     let p = |row: usize, col: usize| {
@@ -670,6 +781,74 @@ pub(super) fn append(
             }
         }
     }
+    // The exact native R4 park route has a 5-block bridge deck and
+    // two 4x4 compass tiles. Finish the authentic source plots before the
+    // generic limestone pass can flatten the wood and bronze into sand.
+    let complete_walk = |start: IVec2, w: i32, h: i32| {
+        (0..w * h).all(|j| {
+            park.get(&(start + IVec2::new(j % w, j / w)))
+                .is_some_and(|i| {
+                    park_walk_source(&cells[*i].source)
+                        && !cells[*i].priority
+                        && free(*i, claimed)
+                        && mesh.authored_cells[*i].is_none()
+                        && mesh.footing_heights[*i].abs() < 0.001
+                })
+        })
+    };
+    let deck = complete_walk(IVec2::new(48, 36), 20, 4);
+    let west = complete_walk(IVec2::new(44, 36), 4, 4);
+    let east = complete_walk(IVec2::new(68, 36), 4, 4);
+    for (p, i) in ordered(&park) {
+        if !park_walk_source(&cells[i].source)
+            || cells[i].priority
+            || !free(i, claimed)
+            || mesh.authored_cells[i].is_some()
+            || mesh.footing_heights[i].abs() > 0.001
+        {
+            continue;
+        }
+        let b: [f32; 4] = g.bounds(i % g.width, i / g.width).into();
+        let snowy = snow(frame, PARK, p);
+        let on_row = (36..40).contains(&p.y);
+        let label = if on_row && (44..48).contains(&p.x) && west {
+            super::new_bark::minnesota_mosaic::Inlay::park_section(
+                &mut mesh.solid,
+                b,
+                p.x - 46,
+                p.y - 38,
+                snowy,
+            );
+            "northstar/park-compass"
+        } else if on_row && (68..72).contains(&p.x) && east {
+            super::new_bark::minnesota_mosaic::Inlay::park_section(
+                &mut mesh.solid,
+                b,
+                p.x - 70,
+                p.y - 38,
+                snowy,
+            );
+            "northstar/park-compass"
+        } else if on_row && (48..68).contains(&p.x) && deck {
+            park_board(&mut mesh.solid, b, p, snowy);
+            "northstar/park-boardwalk"
+        } else if on_row && (44..72).contains(&p.x) {
+            // Do not paint half of an incomplete landmark or cross an
+            // authored actor/warp/prop reservation.
+            continue;
+        } else if (((48..52).contains(&p.x) || (64..68).contains(&p.x)) && (20..24).contains(&p.y))
+            || (on_row && ((8..12).contains(&p.x) || (100..104).contains(&p.x)))
+        {
+            // The two tiny original fishing piers and directional stone
+            // arrows retain their own source drawing.
+            continue;
+        } else {
+            park_ashlar(&mut mesh.solid, b, p, snowy);
+            "northstar/park-ashlar"
+        };
+        claimed[i] = true;
+        mesh.authored_cells[i] = Some(label);
+    }
     let full = |p: IVec2| {
         p!=IVec2::new(24,56) // native old oak at (block 6,14)
         && (0..16).all(|j| park.get(&(p+IVec2::new(j%4,j/4))).is_some_and(|i| {
@@ -768,7 +947,14 @@ mod tests {
                     let park_hedge = (x / 4 == 3 || x / 4 == 4) && y / 4 == 1;
                     let oak = x / 4 == 6 && y / 4 == 14;
                     let pool = (52..64).contains(&x) && (44..52).contains(&y);
-                    let (block, glyph) = if park_hedge || oak {
+                    let bridge = (44..72).contains(&x) && (36..40).contains(&y);
+                    let (block, glyph) = if bridge {
+                        (
+                            1,
+                            [0, 16, 0, 16, 6, 0, 6, 0, 0, 16, 0, 16, 6, 0, 6, 0]
+                                [(y % 4 * 4 + x % 4) as usize],
+                        )
+                    } else if park_hedge || oak {
                         (6, 0x0c + x % 4 + 16 * (y % 4))
                     } else if pool {
                         (7, 0x14)
@@ -816,7 +1002,19 @@ mod tests {
             &mut claimed,
             &vec![false; count],
         );
-        assert_eq!(claimed.iter().filter(|&&v| v).count(), 32);
+        assert_eq!(claimed.iter().filter(|&&v| v).count(), 32 + 112);
+        assert_eq!(
+            mesh.authored_cells[36 * w as usize + 44],
+            Some("northstar/park-compass")
+        );
+        assert_eq!(
+            mesh.authored_cells[36 * w as usize + 48],
+            Some("northstar/park-boardwalk")
+        );
+        assert_eq!(
+            mesh.authored_cells[36 * w as usize + 68],
+            Some("northstar/park-compass")
+        );
         assert!(
             !claimed[56 * w as usize + 24],
             "standalone oak belongs to old native canopy"
@@ -833,6 +1031,57 @@ mod tests {
             "actual volumetric cherry above lower pond"
         );
         assert!(mesh.footing_heights.iter().all(|h| *h == 0.));
+    }
+
+    #[test]
+    fn park_ashlar_and_boards_are_disjoint_level_native_floor() {
+        let area = |m: &SurfaceMeshData| {
+            m.indices
+                .chunks_exact(3)
+                .map(|ids| {
+                    let [a, b, c] =
+                        [ids[0], ids[1], ids[2]].map(|i| Vec3::from_array(m.positions[i as usize]));
+                    (b - a).cross(c - a).length() * 0.5
+                })
+                .sum::<f32>()
+        };
+        let bounds = [0., 8., 0., 8.];
+        for snowy in [false, true] {
+            for point in [
+                IVec2::new(5, 8),
+                IVec2::new(10, 36),
+                IVec2::new(19, 39),
+                IVec2::new(55, 37),
+            ] {
+                for draw in [
+                    park_ashlar as fn(&mut SurfaceMeshData, [f32; 4], IVec2, bool),
+                    park_board,
+                ] {
+                    let mut m = SurfaceMeshData::default();
+                    draw(&mut m, bounds, point, snowy);
+                    assert!(
+                        (area(&m) - 64.).abs() < 0.025,
+                        "whole original floor, no overlaps"
+                    );
+                    assert!(m.positions.iter().all(|p| p[1] == 0.
+                        && (0.0..=8.0).contains(&p[0])
+                        && (0.0..=8.0).contains(&p[2])));
+                }
+            }
+        }
+        let mut source = VisualTileSource {
+            tileset_id: "park".into(),
+            metatile_id: 1,
+            tile_index: 16,
+            subtile_column: 1,
+            subtile_row: 0,
+        };
+        assert!(park_walk_source(&source));
+        source.tile_index = 0x14;
+        assert!(!park_walk_source(&source));
+        source.tile_index = 16;
+        source.metatile_id = 7;
+        assert!(!park_walk_source(&source));
     }
 
     #[test]

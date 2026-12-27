@@ -1798,7 +1798,7 @@ pub(super) fn append_connected_grass(
         target,
         [w, e, n, s],
         base_height,
-        crate::grass_blades::PatchKind::Meadow.height(geometry.tile_height),
+        crate::grass_blades::PatchKind::Meadow.overworld_height(geometry.tile_height, map),
         [
             map_origin[0] + tile.column as i32,
             map_origin[1] + tile.row as i32,

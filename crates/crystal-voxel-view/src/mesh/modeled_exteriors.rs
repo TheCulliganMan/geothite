@@ -2473,7 +2473,7 @@ pub(super) fn append_connected_grass(
         target,
         [w, e, n, s],
         base_height,
-        kind.height(g.tile_height),
+        kind.overworld_height(g.tile_height, _map),
         [
             _origin[0] + tile.column as i32,
             _origin[1] + tile.row as i32,
