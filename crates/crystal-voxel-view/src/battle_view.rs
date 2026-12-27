@@ -2296,7 +2296,7 @@ fn sync_battle_scene(
         if materials.get(handle).is_some_and(|material| {
             material.base_color != base_color || material.emissive != emissive
         }) {
-            let material = materials.get_mut(handle).unwrap();
+            let mut material = materials.get_mut(handle).unwrap();
             material.base_color = base_color;
             material.emissive = emissive;
         }

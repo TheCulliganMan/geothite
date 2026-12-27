@@ -31,25 +31,30 @@ const fn f(kind: Kind, rect: [usize; 4], role: u8, donor: [usize; 2]) -> Fixture
 }
 fn fixtures(map: &str) -> &'static [Fixture] {
     use Kind::*;
+    const PULSE: &[Fixture] = &[
+        f(Ecg, [2, 2, 4, 2], b'D', [8, 5]),
+        f(TestBench, [10, 2, 4, 2], b'D', [8, 5]),
+        f(Cot, [2, 6, 6, 2], b'D', [8, 5]),
+    ];
+    const DEVICE: &[Fixture] = &[
+        f(Fabrication, [2, 2, 8, 2], b'D', [8, 5]),
+        f(Fabrication, [10, 2, 8, 2], b'D', [8, 5]),
+    ];
+    const MOBILITY: &[Fixture] = &[
+        f(Cot, [2, 2, 6, 2], b'D', [8, 5]),
+        f(Ecg, [10, 2, 4, 2], b'D', [8, 5]),
+    ];
+    const LOGGING: &[Fixture] = &[
+        f(Logging, [2, 2, 4, 2], b'S', [6, 5]),
+        f(Mill, [8, 2, 4, 2], b'S', [6, 5]),
+    ];
+    const LIBRARY: &[Fixture] = &[f(RiverArchive, [2, 2, 2, 2], b'D', [4, 5])];
     match map {
-        "MnMinneapolisPulseLab" => &[
-            f(Ecg, [2, 2, 4, 2], b'D', [8, 5]),
-            f(TestBench, [10, 2, 4, 2], b'D', [8, 5]),
-            f(Cot, [2, 6, 6, 2], b'D', [8, 5]),
-        ],
-        "MnMinneapolisDeviceWorks" => &[
-            f(Fabrication, [2, 2, 8, 2], b'D', [8, 5]),
-            f(Fabrication, [10, 2, 8, 2], b'D', [8, 5]),
-        ],
-        "MnRochesterMobilityLab" => &[
-            f(Cot, [2, 2, 6, 2], b'D', [8, 5]),
-            f(Ecg, [10, 2, 4, 2], b'D', [8, 5]),
-        ],
-        "MnGrandRapidsLoggingMuseum" => &[
-            f(Logging, [2, 2, 4, 2], b'S', [6, 5]),
-            f(Mill, [8, 2, 4, 2], b'S', [6, 5]),
-        ],
-        "MnGrandRapidsRiverLibrary" => &[f(RiverArchive, [2, 2, 2, 2], b'D', [4, 5])],
+        "MnMinneapolisPulseLab" => PULSE,
+        "MnMinneapolisDeviceWorks" => DEVICE,
+        "MnRochesterMobilityLab" => MOBILITY,
+        "MnGrandRapidsLoggingMuseum" => LOGGING,
+        "MnGrandRapidsRiverLibrary" => LIBRARY,
         _ => &[],
     }
 }
