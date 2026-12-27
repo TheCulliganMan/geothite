@@ -51,11 +51,32 @@ function interiorTrips(world,story,links,passages) {
   assert.ok(south.from===stage('radio-alert').view && north.from===south.to && north.to===south.from,
     'Broken radio flight return');
   links.push(south,north);
-  const radio=trip(south.to,'radio-hatch','radio-clear');
+  const cinematic=Boolean(stage('tamarack-report'));
+  let tamarack,ship;
+  if(cinematic) {
+    const steps=story.witness.steps, first=steps.findIndex(s=>s.stage==='tamarack-report');
+    const last=steps.findIndex(s=>s.stage==='badge-1');
+    const stops=['rochester'];
+    for(const edge of steps.slice(first,last+1).flatMap(s=>s.via)) {
+      const from=views.get(edge.from), to=views.get(edge.to);
+      if(from===to || (stops.length===1 && from!=='rochester')) continue;
+      if(to===stage('badge-1').view) break;
+      if(stops.at(-1)!==from) continue;
+      if(to===stage('tamarack-report').view || from===stage('tamarack-report').view) {
+        passages.push({from,to,kind:'door',at:edge.at,landing:edge.landing});
+        if(!links.some(l=>l.from===from&&l.to===to&&l.kind==='door')) links.push({from,to,kind:'door'});
+      }
+      stops.push(to);
+    }
+    assert.ok(stops.includes(stage('tamarack-report').view) && stops.at(-1)==='rochester','Incomplete Tamarack return');
+    tamarack={chapter:1,city:'rochester',stops};
+    ship=trip('duluth','ship-deck','ship-manifest');
+  }
+  const radio=trip(south.to,cinematic?'depot-arrival':'radio-hatch','radio-clear');
   radio.depot=stage('radio-hatch').view;
   radio.stops=[south.from,...radio.stops,north.to];
-  const basin=trip(views.get('MnBoundaryWaters'),'chief','intake');
-  return {radio,basin};
+  const basin=trip(views.get('MnBoundaryWaters'),cinematic?'cedar-cue':'chief','intake');
+  return {...(cinematic?{tamarack,ship}:{}),radio,basin};
 }
 
 function progression(panels,links,world,story) {

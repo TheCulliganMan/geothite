@@ -32,13 +32,15 @@ const coordinate=record({id:string,x:{type:'integer'},y:{type:'integer'},guide:s
   appearance:record({day:appearance,night:appearance}),trade},['id','x','y','guide','appearance']);
 const chapter={type:'integer',minimum:1};
 const category={enum:['main','required','alternate','optional','postgame']};
+const stageDetail=record({id:string,chapter,category,title:string,view:string,map:string,script:string,requires:list(string),grants:list(string),evidence:url});
+const stageIndex=record({id:string,chapter,category,title:string,view:string,map:string,requires:list(string),grants:list(string),details:url});
 const witnessSteps=list(record({stage:string,via:{anyOf:[{type:'null'},list(record({from:string,to:string,kind:string}))]},
   local:list({type:'object'}),grants:list(string)}));
 const shapes={
   index:{routes:list(record({number:{type:'integer'},url})),chapters:list(record({id:string,url})),search:url,quests:url,review:url,capture:{type:'object'},scope:{type:'object'}},
   progression:{
     routes:list(record({number:{type:'integer'},chapter,category,view:string,maps:list(string),from:string,to:string,exits:list(string),gates:list(record({map:string,script:string,direction:string,requires:list(string)}))})),
-    stages:list(record({id:string,chapter,category,title:string,view:string,map:string,script:string,requires:list(string),grants:list(string),evidence:url})),
+    stages:list({oneOf:[stageDetail,stageIndex]}),stagePages:list(page),
     evidencePages:list(page),witness:url,
   },
   witness:{
@@ -57,6 +59,7 @@ const shapes={
 };
 const itemTypes={
   evidence:record({id:string,map:string,steps:list(record({script:string,at:{type:'integer'},flag:string,action:string}))}),
+  stages:stageDetail,
   npcs:coordinate,events:record({id:string,label:string,context:list(string),steps:list(record({kind:string,id:string,at:{type:'integer'},trade},['id','kind']))}),
   dialogue:record({id:string,label:string,text:string,calls:list({type:'object'}),context:list(string)}),
   triggers:record({id:string,kind:string}),encounters:record({id:string,method:string}),
@@ -72,7 +75,8 @@ export const contract={
   title:'Northstar Guide v1 response',
   ...record({api:{const:1},kind:string,release:record({source:hex(40),packSha256:hex(64),contentSha256:hex(64),version:{type:'integer'},edition:string})}),
   oneOf:[
-    ...Object.entries(shapes).map(([kind,fields])=>record({kind:{const:kind},...fields})),
+    ...Object.entries(shapes).map(([kind,fields])=>record({kind:{const:kind},...fields},
+      kind==='progression'?['kind','routes','stages','evidencePages','witness']:undefined)),
     record({kind:{enum:['maps','rooms','trainers','search','quests']},pages:list(page)}),
     ...Object.entries(itemTypes).map(([kind,row])=>record({kind:{const:kind},id:string,items:list(row),next:{anyOf:[url,{type:'null'}]}})),
     record({kind:{const:'schema'}})
@@ -86,7 +90,7 @@ export const contract={
   'x-evidence':{
     crossing:'After basin-evac the witness returns to the Landing and descends to the Crossing. It turns the west wheel before raising the east fish ladder. Its eastFirst steps show the reverse order. Both controls and the challenge at the center bridge are on the same floor.',
     trails:'A walk exit is a fixed transfer owned by a walk-over script. Its id links to the trigger at that tile. The return anchor is a landing point. Walking the trail and starting a local encounter have separate requirements.',
-    progression:'Follow index.progression for the Journal itinerary and its witness URL for a directed room and flag trace through all five League battles. Check complete and missing before inferring optional branches. A route category describes its role in the journey. Gates apply only to the listed directions. Stage requires and grants are local flag checks and effects. Any set flag in until closes a temporary action. A legacy.anyOf match replaces only the named checks. Read the stage evidence URL and select the item with the same stage ID. Resolve its steps by map, script and at in room events.',
+    progression:'Follow index.progression for the Journal itinerary and its witness URL for a directed room and flag trace through all five League battles. Check complete and missing before inferring optional branches. A route category describes its role in the journey. Gates apply only to the listed directions. Stage requires and grants are local flag checks and effects. Any set flag in until closes a temporary action. A legacy.anyOf match replaces only the named checks. Read the stage details page when present, then its evidence URL and select the item with the same stage ID. Automatic cinematic stages include the actual native trigger and branch path. Resolve its steps by map, script and at in room events.',
     trades:'Search for trader or either species. A trader NPC and its Pokemon trade step share the trade ID. The player hands over playerGives and gets playerReceives. The Guide cannot see whether the save has used the offer.',
     actors:'Each renders[period].actors URL is a transparent overlay matching terrain dimensions. NPC and trainer appearance[period] gives native visibility, facing, view coordinates and bounds [left,top,width,height] in pixels. Frames by direction are atlas crops in the same format. Hidden previews are inspector-only. Static directions have one crop. Timed opponent entrance uses entrance.url and cell, then the regular portrait for withdrawal and result. Clip x arrays to width at tickMs per sample.',
     identity:'Require api 1 and equal release objects. Each URL is relative to the site origin. Follow the listed page URLs OR the first page and next to null. Ranges are inclusive ASCII order. Use IDs for joins, not page numbers.',
