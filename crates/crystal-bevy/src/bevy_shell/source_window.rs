@@ -1,4 +1,6 @@
-//! Retain the wide source atlas while the smaller LCD viewport scrolls.
+//! Select a resident spatial basis before resolving or hashing its source maps.
+//! Content invalidation is a separate decision after the selected basis
+//! contributors have been resolved; changed content can rebuild in place.
 use super::VisualWorldWindow;
 
 // Keep this below the resident halo's 32-cell movement reserve. The renderer
@@ -8,9 +10,9 @@ const SCROLL_RESERVE: i32 = 16;
 pub(super) fn select(
     previous: Option<VisualWorldWindow>,
     desired: VisualWorldWindow,
-    same_content: bool,
+    same_map_valid_basis: bool,
 ) -> (VisualWorldWindow, bool) {
-    if same_content
+    if same_map_valid_basis
         && desired.size.min_element() >= 192
         && let Some(previous) = previous
         && previous.size == desired.size
