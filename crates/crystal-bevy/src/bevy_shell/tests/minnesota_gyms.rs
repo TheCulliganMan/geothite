@@ -4355,3 +4355,50 @@ pub(super) fn earned_arc_through_hall_of_fame(verify_service_return: bool) {
         northstar_earned_return::play(&mut c, &r, &root);
     }
 }
+
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn native_minneapolis_and_st_cloud_physical_gym_ownership_receipt() {
+    use super::super::{publish_visual_world_frame, render_playfield, BevyRuntimeShell};
+    use bevy::prelude::{Assets, Image, IntoScheduleConfigs, Update};
+    use crystal_render_api::VisualWorldFrame;
+    use std::collections::BTreeMap;
+    let (root,runtime)=super::winona::load();
+    for (name,at,expected_label,allowed_ids) in [
+        ("MnMinneapolisGym",(8,19),"northstar/gym/substation",&[0x09u16,0x0a,0x0e,0x0f][..]),
+        ("MnStCloudGym",(2,10),"northstar/gym/airworks",&[0x04u16,0x07,0x12,0x13][..])
+    ] {
+        let controller=super::interior_life::fixture(&root,&runtime,name,at);
+        let mut app=super::menu_render_test_app(controller.shell);
+        app.init_resource::<VisualWorldFrame>().add_systems(Update,publish_visual_world_frame.after(render_playfield));
+        app.update();app.update();
+        let frame=app.world().resource::<VisualWorldFrame>();
+        assert!(frame.active);
+        assert_eq!(frame.map_id.as_ref(),name);
+        let before=app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum;
+        let mesh=crystal_voxel_view::audit_terrain_mesh_with_images(frame,app.world().resource::<Assets<Image>>()).expect("production mesh");
+        let map=&runtime.data().maps[name];
+        let bank=&runtime.data().tilesets[&map.attributes.tileset_name].collision;
+        let mut groups=BTreeMap::new();
+        for (i,owner) in mesh.authored_cells.iter().enumerate() {
+            if *owner!=Some(expected_label){continue;}
+            let t=&frame.tiles[i];let src=&t.source;
+            assert_eq!(src.tileset_id.as_ref(),map.attributes.tileset_name);
+            assert!(allowed_ids.contains(&src.metatile_id),"{name}: dynamic/non-machinery tile got captured");
+            let x=frame.grid_origin.x+t.column as i32;let y=frame.grid_origin.y+t.row as i32;
+            assert!(x>=0 && y>=0 && x<4*i32::from(map.attributes.width) && y<4*i32::from(map.attributes.height));
+            let current=map.blocks[y as usize/4 * usize::from(map.attributes.width)+x as usize/4];
+            assert_eq!(current,src.metatile_id);
+            assert_eq!(bank[&format!("{current:02x}")][(y as usize/2%2)*2+x as usize/2%2],"WALL");
+            assert!(!map.events.warps.iter().any(|w| i32::from(w.x)==x/2 && i32::from(w.y)==y/2));
+            assert_eq!(mesh.footing_heights[i],0.);
+            *groups.entry((x/4,y/4)).or_insert(0usize)+=1;
+        }
+        assert!(groups.len()>=2,"{name}: no complete physical turbine/transformer groups in actual native viewport");
+        assert!(groups.values().all(|&n|n==16),"{name}: incomplete machinery grouping");
+        assert!(mesh.solid.positions.iter().all(|p|p.iter().all(|v|v.is_finite())));
+        assert_eq!(before,app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum);
+        println!("{name}: {} exact blocked whole machinery groups, unchanged native state",groups.len());
+    }
+}
