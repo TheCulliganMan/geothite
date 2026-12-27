@@ -7,7 +7,7 @@ use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad, m
 
 mod fair_planters;
 mod gate_five;
-pub(super) use gate_five::append_gate;
+pub(super) use gate_five::{append_gate, append_thresholds, gate_art};
 mod star_garden;
 
 type Paint = [f32; 3];
