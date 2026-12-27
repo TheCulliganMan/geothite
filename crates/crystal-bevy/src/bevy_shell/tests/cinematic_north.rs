@@ -491,3 +491,139 @@ fn cinematic_st_paul_runner_visible_at_actual_road_and_return_ports() -> anyhow:
     assert!(!event(&c,TIP));
     Ok(())
 }
+
+#[test]
+#[ignore = "targeted lake-town seam scenes, not a campaign"]
+fn northern_brainerd_expedition_and_elle_actual_seam_lanes() -> anyhow::Result<()> {
+    // Both lanes from the south, and both northbound-return lanes, are
+    // independently legitimate city arrivals. Seed the earned Lake badge
+    // and earlier crisis only; neither new scene receipt is granted.
+    for (city, road, x, y, key, to_y, label, scene, actors) in [
+        ("MnBrainerd", "MnR06C00R00", 42, 0, Up, 47,
+            "MnN2NorthMnBrainerdExpeditionText", "EVENT_MN_N2_NORTH_EXPEDITION",
+            ["MnN2NorthMnBrainerdRanger", "MnN2NorthMnBrainerdActorSivren"]),
+        ("MnBrainerd", "MnR07C00R01", 20, 95, Down, 0,
+            "MnN2NorthMnBrainerdExpeditionText", "EVENT_MN_N2_NORTH_EXPEDITION",
+            ["MnN2NorthMnBrainerdRanger", "MnN2NorthMnBrainerdActorSivren"]),
+        ("MnLeechLake", "MnR07C00R00", 20, 0, Up, 47,
+            "MnN2NorthMnLeechLakeArrivalText", "EVENT_MN_N2_LEECH_HANDOFF",
+            ["MnN2NorthMnLeechLakeElle", "MnN2NorthMnLeechLakeActorLoobit"]),
+        ("MnLeechLake", "MnR08C00R01", 26, 95, Down, 0,
+            "MnN2NorthMnLeechLakeArrivalText", "EVENT_MN_N2_LEECH_HANDOFF",
+            ["MnN2NorthMnLeechLakeElle", "MnN2NorthMnLeechLakeActorLoobit"]),
+    ] {
+        for lane in 0..=1 {
+            let (root,r,mut c) = fixture(road,(x+lane,y),
+                &["EVENT_MN_N2_BRAINERD_CRISIS","EVENT_MN_BRAINERD_REPORT"],
+                Some((5,"ENGINE_MINERALBADGE")));
+            for index in 0..5 {
+                c.shell.shell.award_badge(super::super::RuntimeBadgeRegion::Johto,index)?;
+            }
+            travel(&mut c,key,city,(32+lane,to_y));
+            page(&mut c,label);
+            let snap = c.snapshot()?;
+            for actor in actors {
+                let tile = snap.visible_object_runtime_tiles.get(actor).expect("real local cast");
+                assert!((tile.x - snap.overworld.tile.x).abs() <= 4 && (tile.y - snap.overworld.tile.y).abs() <= 4,
+                    "{actor} out of local arrival camera: {tile:?}");
+                assert_ne!(tile,&snap.overworld.tile,"actor cannot occupy the player");
+            }
+            assert!(!event(&c,scene));
+            assert!(!event(&c,REQUEST));
+            let proof = format!("lake-{city}-{to_y}-{lane}");
+            capture(&mut c,&proof);
+            c = super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART",&proof)?;
+            super::winona::cinematic_read(&mut c,label,if city=="MnBrainerd" { &["LEECH LAKE","SURF"] } else { &["Bemidji"] });
+            finish(&mut c);
+            assert!(event(&c,scene));
+            assert!(!event(&c,REQUEST));
+            for actor in actors { assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(actor)); }
+            if lane == 0 {
+                continue_in_place(&mut c,&root,&r,&proof);
+                arrival(&mut c);
+                assert!(!c.snapshot()?.ui.text_window_open);
+                assert!(event(&c,scene));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "targeted restored harbor payoff before badge eight"]
+fn cinematic_restored_harbor_engineer_harbor_badge_then_ely() -> anyhow::Result<()> {
+    const HARBOR: &str = "EVENT_MN_N2_HARBOR_RESTORED_SEEN";
+    const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
+    const SPEAKER: &str = "MN_N2_LATE_HARBORTHANKS";
+    let (root,r,mut c) = fixture("MnDuluthHarborWorkshop",(8,10),
+        &[RESTORED,"EVENT_MN_DEPOT_CLEARED","EVENT_MN_LIGHTHOUSE_SIGNAL"], Some((6,"ENGINE_GLACIERBADGE")));
+    travel(&mut c,Down,"MnDuluth",(72,42));
+    page(&mut c,"MnN2LateHarborThanksText");
+    let snap = c.snapshot()?;
+    let tile = snap.visible_object_runtime_tiles.get(SPEAKER).expect("actual engineer in local scene");
+    assert!((tile.x-snap.overworld.tile.x).abs() <= 4 && (tile.y-snap.overworld.tile.y).abs() <= 4);
+    assert!(!event(&c,HARBOR));
+    assert!(!event(&c,"EVENT_MN_GYM_8_DEFEATED"));
+    capture(&mut c,"restored-harbor-engineer");
+    c = super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","restored-harbor-engineer")?;
+    super::winona::cinematic_read(&mut c,"MnN2LateHarborThanksText", &["NOREK","HARBOR BADGE","ELY","LEAGUE"]);
+    finish(&mut c);
+    assert!(event(&c,HARBOR));
+    assert!(event(&c,RESTORED));
+    assert!(!event(&c,"EVENT_MN_GYM_8_DEFEATED"));
+    assert!(!c.shell.shell.session().state().badges.johto[7]);
+    assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(SPEAKER));
+    continue_in_place(&mut c,&root,&r,"restored-harbor-engineer");
+    arrival(&mut c);
+    assert!(!c.snapshot()?.ui.text_window_open);
+    Ok(())
+}
+
+#[test]
+#[ignore = "targeted transmitter microphone pose, lamp state and Continue"]
+fn cinematic_transmitter_real_tech_watches_lamp_before_clear() -> anyhow::Result<()> {
+    use super::northstar_ice_lair::{choice, talk};
+    const TOWER: &str = "MnIceTransmitter";
+    const TECH: &str = "MN_N2_LATE_TOWERTECH";
+    const CLEAR: &str = "EVENT_MN_RADIO_ICE_CLEAR";
+    let (root,r,mut c) = fixture(TOWER,(9,6), &[
+        "EVENT_MN_RADIO_ICE_ALERT", "EVENT_MN_RADIO_ICE_FEED", "EVENT_MN_RADIO_ICE_TRAIN",
+        "EVENT_MN_RADIO_ICE_BELL", "EVENT_MN_N2_TRANSMITTER_SEEN",
+    ], Some((6,"ENGINE_GLACIERBADGE")));
+    assert!(r.data().maps[TOWER].scripts.contains_key("MnN2LateRadioMicAct"));
+    let (state,world)=c.shell.shell.session_mut().state_and_overworld_mut();
+    r.data().apply_map_setup_callbacks(state,world,TOWER,"MAPSETUP_WARP")?;
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.wait_frames(48)?;
+    let lamp = |c: &VisibleShellController| c.shell.shell.session().overworld().map.metatile_at(4,0);
+    let before = lamp(&c);
+    assert_ne!(before,Some(35));
+    talk(&mut c,Up); choice(&mut c,false); finish(&mut c);
+    assert!(!event(&c,CLEAR)); assert_eq!(lamp(&c),before);
+    talk(&mut c,Up); choice(&mut c,true);
+    page(&mut c,"MnN2LateRadioTechReadyText");
+    let ready = c.snapshot()?;
+    let pos=ready.visible_object_runtime_tiles.get(TECH).expect("technician watching the red relay");
+    assert_eq!((pos.x,pos.y),(7,6));
+    assert_eq!(ready.visible_object_facings[TECH],crystal_core::world::map::Direction::Up);
+    assert!(!event(&c,CLEAR)); assert_eq!(lamp(&c),before);
+    capture(&mut c,"transmitter-tech-red");
+    c = super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","transmitter-tech-red")?;
+    page(&mut c,"MnRadioLiveText");
+    assert!(!event(&c,CLEAR)); assert_eq!(lamp(&c),Some(35));
+    page(&mut c,"MnN2LateRadioTechClearText");
+    let clear = c.snapshot()?;
+    let pos=clear.visible_object_runtime_tiles.get(TECH).expect("technician sees the changed relay");
+    assert_eq!((pos.x,pos.y),(7,6));
+    assert_eq!(clear.visible_object_facings[TECH],crystal_core::world::map::Direction::Right);
+    assert!(event(&c,CLEAR)); assert_eq!(lamp(&c),Some(35));
+    capture(&mut c,"transmitter-tech-clear");
+    c = super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","transmitter-tech-clear")?;
+    super::winona::cinematic_read(&mut c,"MnRadioReturnText", &["UNION DEPOT","GRAND MARAIS","GALE"]);
+    finish(&mut c);
+    assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(TECH));
+    continue_in_place(&mut c,&root,&r,"transmitter-tech-clear");
+    assert!(event(&c,CLEAR)); assert_eq!(lamp(&c),Some(35));
+    assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(TECH));
+    Ok(())
+}
