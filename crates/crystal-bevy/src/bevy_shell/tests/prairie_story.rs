@@ -397,7 +397,7 @@ pub(super) fn mankato_arrival() -> (AssetRoot, CrystalRuntime, VisibleShellContr
         assert!(event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE"));
         assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
         indoor_walk(&mut c, &r, (24, 2));
-        press(&mut c, GameButton::Up);
+        travel(&mut c, GameButton::Up, "MnMankato", (24, 1));
         super::northstar_ice_lair::page(&mut c, "MnN2SouthRoadBlockText");
         finish(&mut c);
         at(&mut c, "MnMankato", (24, 2));
@@ -434,7 +434,7 @@ fn cinematic_mankato_both_lanes_block_before_prairie_and_legacy_returns_are_safe
         finish(&mut c);
         assert!(event(&c, "EVENT_MN_N2_R3_CONVOY_ACTIVE"));
         assert!(!event(&c, NOTE));
-        press(&mut c, GameButton::Up);
+        travel(&mut c, GameButton::Up, "MnMankato", (x, 1));
         super::northstar_ice_lair::page(&mut c, "MnN2SouthRoadBlockText");
         finish(&mut c);
         at(&mut c, "MnMankato", (x, 2));
@@ -453,7 +453,7 @@ fn cinematic_mankato_both_lanes_block_before_prairie_and_legacy_returns_are_safe
         .expect("legacy entry");
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
-    press(&mut c, GameButton::Up);
+    travel(&mut c, GameButton::Up, "MnMankato", (24, 1));
     finish(&mut c);
     travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 15));
     finish(&mut c);
@@ -531,7 +531,7 @@ fn cinematic_tail_loss_blackout_reentry_actual_win() {
     travel(&mut c, GameButton::Down, "MnMankato", outside);
     finish(&mut c);
     indoor_walk(&mut c, &r, (24, 2));
-    press(&mut c, GameButton::Up);
+    travel(&mut c, GameButton::Up, "MnMankato", (24, 1));
     finish(&mut c);
     travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 15));
     // Entering the southern map normally triggers this fight. If this build

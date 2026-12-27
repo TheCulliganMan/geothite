@@ -108,7 +108,7 @@ fn depart_prairie(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Ass
     }
     super::super::earned_route_machines::cut(c, r, root);
     walk_to(c, r, (24, 2));
-    press(c, GameButton::Up);
+    travel(c, GameButton::Up, "MnMankato", (24, 1));
     super::super::winona::finish(c); // Torven's original road potion.
     travel(c, GameButton::Up, "MnR03C00R01", (18, 15));
     if r.data()
