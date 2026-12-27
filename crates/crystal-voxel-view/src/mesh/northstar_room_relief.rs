@@ -21,6 +21,9 @@ mod ice;
 mod link;
 #[path = "northstar_room_relief/manor.rs"]
 mod manor;
+#[path = "northstar_room_relief/presentation.rs"]
+mod presentation;
+pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
 struct Plan {
@@ -538,6 +541,14 @@ impl Kit<'_> {
     }
 }
 
+pub(super) fn finish_scene(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    grid: &GridGeometry,
+) {
+    presentation::finish(mesh, frame, grid);
+}
+
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
     grid: &GridGeometry,
@@ -622,7 +633,7 @@ pub(super) fn append(
                 k.block([0., 16., 0.65, 0.95, 0., 16.], f.cap);
                 k.top(0.97);
                 k.block([0., 16., 0.95, 1.14, 0., 0.27], f.edge);
-            } else {
+            } else if !presentation::cutaway(&mut k, p) {
                 k.wall(h);
             }
             if northern_public {

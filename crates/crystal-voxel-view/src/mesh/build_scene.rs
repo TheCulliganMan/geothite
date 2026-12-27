@@ -2748,6 +2748,9 @@ fn build_terrain_mesh_internal_with_background(
             &interior_placements,
         );
     }
+    if authored_enabled && images.is_some() {
+        northstar_room_relief::finish_scene(&mut mesh, frame, &geometry);
+    }
     if let Some(deferred) = deferred_groves {
         deferred.terrace_datum=frame.terrace_datum.clone();
         deferred.recipes = detached_groves.into();
