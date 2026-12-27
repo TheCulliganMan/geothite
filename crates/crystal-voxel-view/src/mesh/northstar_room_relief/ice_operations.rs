@@ -91,7 +91,7 @@ pub(super) fn wall(k: &mut Kit<'_>, p: &Plan) -> bool {
         // Low side and foreground cuts avoid obscuring the movement lane.
         let h = if front { 2.5 } else { 5.4 };
         k.block([0., 16., 0., h - 0.65, 0.3, 15.7], STEEL);
-        k.block([0., 16., h - 0.65, h, 0, 16.], EDGE);
+        k.block([0., 16., h - 0.65, h, 0., 16.], EDGE);
         k.block([0., 16., 0.50, 0.85, 15.7, 15.9], DARK);
     } else {
         // Internal authored solid boundaries retain their original blocked
