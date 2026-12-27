@@ -1971,11 +1971,13 @@ fn sync_voxel_atmosphere(
         .and_then(|clock| clock.seconds_of_day())
         .filter(|_| sky::outdoors(&frame))
         .map(|second| {
-            let mut cycle = day_cycle::DayCycle::at_seconds(second);
             if minnesota::outdoors(&frame.map_id) {
+                let mut cycle = day_cycle::DayCycle::northstar_at_seconds(second);
                 cycle.direction = north_light::direction(second);
+                cycle
+            } else {
+                day_cycle::DayCycle::at_seconds(second)
             }
-            cycle
         });
     let unlit_map = lighting
         .as_ref()
