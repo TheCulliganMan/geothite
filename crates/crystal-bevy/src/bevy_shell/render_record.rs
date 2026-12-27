@@ -425,7 +425,8 @@ pub(super) fn install(
             .world()
             .contains_resource::<super::render_capture::Capture>()
     {
-        super::render_capture::install_recording_target(app, directory.join("target-only.png"))?;
+        let world_walk = !on_move && !on_capture && app.world().contains_resource::<super::render_walk::RenderWalk>();
+        super::render_capture::install_recording_target(app, directory.join("target-only.png"), world_walk)?;
     }
     std::fs::create_dir_all(directory)?;
     anyhow::ensure!(
