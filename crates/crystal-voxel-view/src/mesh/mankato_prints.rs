@@ -1,0 +1,415 @@
+//! Dimensional equivalents of just nine original Mankato source prints.
+//! The original indexed art/ink identity is shared with the LCD renderer;
+//! no generic floor stamp is reinterpreted and no gameplay object moves.
+use super::*;
+use crystal_render_api::minnesota_places::MankatoPrint;
+use std::f32::consts::{PI, TAU};
+
+type Ink = [f32; 4];
+struct TileArt<'a> {
+    mesh: &'a mut SurfaceMeshData,
+    west: f32,
+    north: f32,
+    scale: [f32; 3],
+    base: f32,
+    colors: [Ink; 4],
+    snow: bool,
+}
+impl TileArt<'_> {
+    fn point(&self, p: [f32; 3]) -> Vec3 {
+        Vec3::new(
+            self.west + p[0] * self.scale[0],
+            self.base + p[1] * self.scale[1],
+            self.north + p[2] * self.scale[2],
+        )
+    }
+    fn tint(&self, i: usize) -> Ink {
+        let c = self.colors[i];
+        if !self.snow {
+            return c;
+        }
+        let f = if i < 2 { 0.42 } else { 0.25 };
+        [
+            c[0] * (1. - f) + 0.76 * f,
+            c[1] * (1. - f) + 0.85 * f,
+            c[2] * (1. - f) + 0.92 * f,
+            1.,
+        ]
+    }
+    fn triangle(&mut self, p: [[f32; 3]; 3], ink: Ink) {
+        let mut v = p.map(|p| self.point(p));
+        let mut n = (v[1] - v[0]).cross(v[2] - v[0]).normalize_or_zero();
+        if n.length_squared() < 0.1 {
+            return;
+        }
+        if n.y < 0. {
+            v.swap(1, 2);
+            n = -n;
+        }
+        let first = self.mesh.positions.len() as u32;
+        self.mesh.positions.extend(v.map(|p| p.to_array()));
+        self.mesh.normals.extend([n.to_array(); 3]);
+        self.mesh.colors.extend([ink; 3]);
+        self.mesh.uvs.extend([[0., 0.]; 3]);
+        self.mesh
+            .indices
+            .extend_from_slice(&[first, first + 1, first + 2]);
+    }
+    fn flat(&mut self, p: &[[f32; 2]], height: f32, ink: Ink) {
+        if p.len() < 3 {
+            return;
+        }
+        for i in 1..p.len() - 1 {
+            self.triangle([p[0], p[i], p[i + 1]].map(|p| [p[0], height, p[1]]), ink);
+        }
+    }
+    fn oval(&mut self, c: [f32; 2], r: [f32; 2], h: f32, ink: Ink) {
+        for i in 0..20 {
+            let f = |i| {
+                let a = i as f32 * TAU / 20.;
+                [c[0] + r[0] * a.cos(), c[1] + r[1] * a.sin()]
+            };
+            self.flat(&[c, f(i), f(i + 1)], h, ink);
+        }
+    }
+    fn stroke(&mut self, a: [f32; 2], b: [f32; 2], width: f32, h: f32, ink: Ink) {
+        let a = Vec2::from(a);
+        let b = Vec2::from(b);
+        let d = (b - a).normalize_or_zero();
+        if d.length_squared() < 0.1 {
+            return;
+        }
+        let q = Vec2::new(-d.y, d.x) * width * 0.5;
+        self.flat(&[a - q, a + q, b + q, b - q].map(|v| v.to_array()), h, ink);
+    }
+    fn arch_line(&mut self, c: [f32; 2], r: [f32; 2], width: f32, h: f32, ink: Ink, full: bool) {
+        let n = if full { 20 } else { 12 };
+        let f = |i| {
+            let a = i as f32 * (if full { TAU } else { PI }) / n as f32;
+            [c[0] + r[0] * a.cos(), c[1] - r[1] * a.sin()]
+        };
+        for i in 0..n {
+            self.stroke(f(i), f(i + 1), width, h, ink);
+        }
+    }
+    fn cup(&mut self) {
+        let [pale, brass, plum, deep] = [0, 1, 2, 3].map(|i| self.tint(i));
+        // Same lilac cup and bronze/pale original colors, a continuous
+        // circular enamel inlay with thin brass edging instead of pixel bars.
+        self.oval([8., 8.], [6.75, 6.75], 0.006, deep);
+        self.arch_line([8., 8.], [6.1, 6.1], 0.48, 0.014, brass, true);
+        // Handles lie behind the cup's curved bowl.
+        self.arch_line([4.0, 5.6], [1.6, 1.7], 0.65, 0.021, pale, true);
+        self.arch_line([12., 5.6], [1.6, 1.7], 0.65, 0.021, pale, true);
+        let bowl = [
+            [4.6, 4.0],
+            [11.4, 4.0],
+            [11.0, 6.4],
+            [10.1, 8.2],
+            [8.9, 9.2],
+            [7.1, 9.2],
+            [5.9, 8.2],
+            [5.0, 6.4],
+        ];
+        self.flat(&bowl, 0.025, plum);
+        self.stroke([4.5, 4.0], [11.5, 4.0], 0.65, 0.028, pale);
+        for i in 1..bowl.len() {
+            self.stroke(bowl[i - 1], bowl[i], 0.4, 0.029, brass);
+        }
+        self.stroke([8., 9.0], [8., 11.3], 0.86, 0.031, brass);
+        self.stroke([5.6, 11.6], [10.4, 11.6], 0.86, 0.032, pale);
+    }
+    fn bridge(&mut self) {
+        let [brass, pale, water, deep] = [0, 1, 2, 3].map(|i| self.tint(i));
+        // The original two-square bridge emblem, remade as a smooth local
+        // stone/enamel inlay with three recognizable limestone arches.
+        let outline = [
+            [2., 6.],
+            [8., 4.6],
+            [16., 3.0],
+            [24., 4.6],
+            [30., 6.],
+            [30., 12.],
+            [2., 12.],
+        ];
+        self.flat(&outline, 0.006, deep);
+        let deck = [[2.8, 6.1], [8., 4.9], [16., 3.7], [24., 4.9], [29.2, 6.1]];
+        for i in 1..deck.len() {
+            self.stroke(deck[i - 1], deck[i], 0.62, 0.018, brass);
+        }
+        for x in [7.5, 16., 24.5] {
+            self.arch_line([x, 10.8], [3.7, 4.0], 0.72, 0.025, pale, false);
+            self.stroke([x - 3.7, 10.8], [x - 3.7, 11.8], 0.72, 0.025, pale);
+            self.stroke([x + 3.7, 10.8], [x + 3.7, 11.8], 0.72, 0.025, pale);
+        }
+        self.stroke([2.5, 12.], [29.5, 12.], 0.56, 0.016, water);
+        for x in [4., 11., 18., 25.] {
+            self.stroke([x, 13.5], [x + 3., 13.5], 0.43, 0.013, water);
+        }
+    }
+    fn leaf(&mut self, a: [f32; 3], b: [f32; 3], width: f32, ink: Ink) {
+        let a = Vec3::from(a);
+        let b = Vec3::from(b);
+        let d = b - a;
+        let side = Vec3::Y.cross(d).normalize_or_zero() * width;
+        let m = a.lerp(b, 0.57) + Vec3::Y * 0.25;
+        let l = m - side;
+        let r = m + side;
+        self.triangle([a, l, b].map(|v| v.to_array()), ink);
+        self.triangle([a, b, r].map(|v| v.to_array()), ink);
+    }
+    fn aster(&mut self) {
+        let flower = self.tint(if self.snow { 0 } else { 1 });
+        if self.snow {
+            for (x, z) in [(4., 5.), (10., 4.), (12., 12.)] {
+                self.leaf([x, 0., z], [x + 0.6, 1.2, z - 0.6], 0.3, self.tint(2));
+                self.oval([x + 0.6, z - 0.6], [0.45, 0.45], 0.02, flower);
+            }
+        } else {
+            for (x, z, angle) in [(4., 5., 0.5), (10., 4., 1.5), (11.5, 11.5, 2.1)] {
+                // Original asters stay walkable and only a few pixels high.
+                let root = self.point([x, 0., z]);
+                let u = self.scale[0].min(self.scale[2]) * 2.7;
+                super::super::minnesota_gardens::perennial(self.mesh, root, u, angle, flower);
+            }
+        }
+    }
+    fn fern(&mut self) {
+        for (j, (x, z)) in [(4., 11.), (9., 7.), (11., 4.)].into_iter().enumerate() {
+            for i in 0..7 {
+                let a = i as f32 * TAU / 7. + j as f32 * 0.9;
+                let dir = Vec2::new(a.cos(), a.sin());
+                let b = [x + dir.x * 2.2, 1.3, z + dir.y * 2.2];
+                self.leaf([x, 0.05, z], b, 0.43, self.tint(2));
+                for side in [-1., 1.] {
+                    let d = Vec2::new(-dir.y, dir.x) * side;
+                    self.leaf(
+                        [x + dir.x * 0.75, 0.65, z + dir.y * 0.75],
+                        [
+                            x + dir.x * 1.55 + d.x * 0.48,
+                            0.95,
+                            z + dir.y * 1.55 + d.y * 0.48,
+                        ],
+                        0.27,
+                        self.tint(1),
+                    );
+                }
+            }
+        }
+    }
+    fn clover(&mut self) {
+        for (i, (x, z)) in [(4., 4.), (11., 6.), (7., 11.)].into_iter().enumerate() {
+            for j in 0..3 {
+                let a = j as f32 * TAU / 3. + i as f32 * 0.8;
+                let d = Vec2::new(a.cos(), a.sin());
+                self.leaf(
+                    [x, 0.2, z],
+                    [x + d.x * 1.9, 1.1, z + d.y * 1.9],
+                    0.73,
+                    self.tint(1 + j % 2),
+                );
+            }
+        }
+    }
+}
+
+pub(super) fn append(
+    surface: &Surface<'_>,
+    out: &mut SurfaceMeshData,
+    cells: &[&VisualTile],
+    region: Option<&VisualSourceRegion>,
+    print: Print,
+) -> bool {
+    let owner = region.map_or(surface.frame.map_id.as_ref(), |r| r.map_id.as_ref());
+    if owner != "MnMankato" {
+        return false;
+    }
+    let Some(kind) = minnesota_places::mankato_print(&print) else {
+        return false;
+    };
+    let origin = region.map_or(IVec2::ZERO, |r| r.origin);
+    let local = IVec2::new(print.x, print.y) * 2;
+    let start = local + origin - surface.frame.grid_origin;
+    let width = (print.art[0].len() / 8) as i32;
+    let height = (print.art.len() / 8) as i32;
+    let g = surface.grid;
+    // This complete original FLOOR footprint is non-priority and unwarped.
+    // At a crop/changed source the whole replacement is withheld, never
+    // partially placed over a wall, water, live NPC or unsupported grade.
+    if start.x < 0
+        || start.y < 0
+        || start.x + width > g.width as i32
+        || start.y + height > g.height as i32
+    {
+        return true;
+    }
+    let (b, glyph) = if matches!(kind, MankatoPrint::Cup | MankatoPrint::Arch) {
+        (1, 6)
+    } else {
+        (2, 5)
+    };
+    let index = |x: i32, y: i32| (start.y + y) as usize * g.width + (start.x + x) as usize;
+    let first = index(0, 0);
+    let base = surface.heights[first];
+    let unit = g.tile_width.min(g.tile_height);
+    if !base.is_finite()
+        || !(0..height).all(|y| {
+            (0..width).all(|x| {
+                let i = index(x, y);
+                let t = cells[i];
+                let s = &t.source;
+                surface.frame.source_region_at(t.column, t.row) == region
+                    && surface.frame.source_map_at(t.column, t.row) == owner
+                    && !t.priority
+                    && s.tileset_id.as_ref() == "johto"
+                    && s.metatile_id == b
+                    && s.tile_index == glyph
+                    && [s.subtile_column, s.subtile_row]
+                        == [
+                            (local.x + x).rem_euclid(4) as u8,
+                            (local.y + y).rem_euclid(4) as u8,
+                        ]
+                    && matches!(
+                        surface.shapes[i],
+                        CellShape::Flat | CellShape::PlaneAt { height: 0. }
+                    )
+                    && (surface.heights[i] - base).abs() < unit * 0.005
+            })
+        })
+    {
+        return true;
+    }
+    // Also refuse a grade interpolated within source cells, not only changes
+    // between their center supports. All current nine native source prints
+    // are flat and the newly drawn motifs are themselves level.
+    if let Some(field) = &surface.field {
+        let (w, _, n, _) = g.bounds(start.x as usize, start.y as usize);
+        let (_, e, _, s) = g.bounds(
+            (start.x + width - 1) as usize,
+            (start.y + height - 1) as usize,
+        );
+        let v = [
+            Vec2::new(w, n),
+            Vec2::new(e, n),
+            Vec2::new(e, s),
+            Vec2::new(w, s),
+        ];
+        let center = (v[0] + v[2]) * 0.5;
+        let level = field.height(center);
+        if v.into_iter()
+            .any(|p| (field.height(p.lerp(center, 0.001)) - level).abs() > unit * 0.006)
+        {
+            return true;
+        }
+    }
+    let (west, _, north, _) = g.bounds(start.x as usize, start.y as usize);
+    let scale = [g.tile_width / 8., g.tile_height / 8., g.tile_height / 8.];
+    let colors = print
+        .inks
+        .map(|[r, g, b]| Color::srgb_u8(r, g, b).to_linear().to_f32_array());
+    let snow = crate::minnesota::frame_snow_cover(
+        surface.frame,
+        owner,
+        [local.x as f32 + 1., local.y as f32 + 1.],
+    ) >= 0.5;
+    let mut art = TileArt {
+        mesh: out,
+        west,
+        north,
+        scale,
+        base: base + scale[1] * INK_LIFT,
+        colors,
+        snow,
+    };
+    match kind {
+        MankatoPrint::Cup => art.cup(),
+        MankatoPrint::Arch => art.bridge(),
+        MankatoPrint::Aster => art.aster(),
+        MankatoPrint::Fern => art.fern(),
+        MankatoPrint::Clover => art.clover(),
+    }
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::tests::{frame, source_with_tile};
+    #[test]
+    fn real_mankato_prints_have_smooth_geometry_on_exact_floor_and_veto_changes() {
+        let mut prints = Vec::new();
+        minnesota_places::draw("MnMankato", &mut |p| {
+            if minnesota_places::mankato_print(&p).is_some() {
+                prints.push(p);
+            }
+        });
+        assert_eq!(prints.len(), 9);
+        for print in prints {
+            let kind = minnesota_places::mankato_print(&print).unwrap();
+            let width = (print.art[0].len() / 8) as u32;
+            let height = 2u32;
+            let (b, glyph) = if matches!(kind, MankatoPrint::Cup | MankatoPrint::Arch) {
+                (1, 6)
+            } else {
+                (2, 5)
+            };
+            let mut f = frame(
+                width,
+                height,
+                (0..width * height)
+                    .map(|i| {
+                        let x = i % width + print.x as u32 * 2;
+                        let y = i / width + print.y as u32 * 2;
+                        source_with_tile(b, (x % 4) as u8, (y % 4) as u8, glyph)
+                    })
+                    .collect(),
+            );
+            f.map_id = "MnMankato".into();
+            f.grid_origin = IVec2::new(print.x * 2, print.y * 2);
+            let grid = GridGeometry {
+                width: width as usize,
+                height: height as usize,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let render = |f: &VisualWorldFrame, print: Print| {
+                let cells = f.tiles.iter().collect::<Vec<_>>();
+                let heights = vec![0.; cells.len()];
+                let shapes = vec![CellShape::Flat; cells.len()];
+                let view = Surface {
+                    frame: f,
+                    grid: &grid,
+                    field: None,
+                    shapes: &shapes,
+                    heights: &heights,
+                };
+                let mut out = SurfaceMeshData::default();
+                let handled = append(&view, &mut out, &cells, None, print);
+                (handled, out)
+            };
+            let (handled, out) = render(&f, print);
+            assert!(handled);
+            assert!(out.indices.len() > 12, "{kind:?}");
+            for [x, y, z] in out.positions {
+                assert!(
+                    x >= 0. && x <= width as f32 * 8. && z >= 0. && z <= 16. && y >= 0. && y < 8.,
+                    "{kind:?}: {x},{y},{z}"
+                );
+                if matches!(kind, MankatoPrint::Cup | MankatoPrint::Arch) {
+                    assert!(y < 0.1);
+                }
+            }
+            f.tiles[0].priority = true;
+            assert!(render(&f, print).1.indices.is_empty());
+            f.tiles[0].priority = false;
+            f.tiles[0].source.tile_index ^= 1;
+            assert!(render(&f, print).1.indices.is_empty());
+            f.tiles[0].source.tile_index ^= 1;
+            let mut altered = print;
+            altered.inks[0][0] ^= 1;
+            assert!(!render(&f, altered).0, "not the authentic pigment identity");
+        }
+    }
+}

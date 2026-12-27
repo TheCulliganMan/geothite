@@ -9,6 +9,8 @@ use super::terraces::Field;
 use super::{GridGeometry, SOURCE_TILE_PIXELS, SurfaceMeshData, TerrainMeshData};
 use crate::profile::{CellShape, SOURCE_TILE_HEIGHT, WATER_HEIGHT};
 
+#[path = "mankato_prints.rs"]
+mod mankato_prints;
 #[path = "room_fittings.rs"]
 mod room_fittings;
 
@@ -42,7 +44,9 @@ pub(super) fn append(
     };
     if frame.source_regions.is_empty() {
         minnesota_places::draw(&frame.map_id, &mut |print| {
-            surface.paint(&mut mesh.solid, None, print);
+            if !mankato_prints::append(&surface, &mut mesh.solid, cells, None, print) {
+                surface.paint(&mut mesh.solid, None, print);
+            }
         });
         return;
     }
@@ -54,7 +58,9 @@ pub(super) fn append(
             continue;
         }
         minnesota_places::draw(&region.map_id, &mut |print| {
-            surface.paint(&mut mesh.solid, Some(region), print);
+            if !mankato_prints::append(&surface, &mut mesh.solid, cells, Some(region), print) {
+                surface.paint(&mut mesh.solid, Some(region), print);
+            }
         });
     }
 }

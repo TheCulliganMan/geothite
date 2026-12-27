@@ -51,6 +51,22 @@ pub fn draw(map: &str, put: &mut impl FnMut(Print)) {
     }
 }
 
+/// Existing Mankato prints with authentic positions, art and pigments.
+/// Semantic identification lets the dimensional renderer give only these
+/// native designs smoother stonework or low living foliage. The classic
+/// renderer continues to draw precisely the original source print.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MankatoPrint {
+    Cup,
+    Arch,
+    Aster,
+    Fern,
+    Clover,
+}
+pub fn mankato_print(print: &Print) -> Option<MankatoPrint> {
+    outdoors::mankato_print(print)
+}
+
 /// True only for a physical snow drift, frost or snow-track motif. Callers
 /// suppress it on live thawed ground without removing architectural art.
 pub fn snow_only(print: &Print) -> bool {
