@@ -191,7 +191,11 @@ fn beekeeper(m: &mut Figure) {
 
 pub(super) fn build(m: &mut Figure, d: &Design) {
     match d.semantic_source() {
-        "mn_var_camp_cook" => cook(m, d),
+        "mn_var_camp_cook" => {
+            if !super::super::occupation_authored::cook(m, d) {
+                cook(m, d);
+            }
+        }
         "mn_local_baker" => vendor_apron(m, d, true),
         "mn_local_snack_vendor" => vendor_apron(m, d, false),
         "mn_var_beekeeper" => beekeeper(m),
@@ -202,7 +206,11 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
         | "mn_var_fire_lookout"
         | "mn_var_park_ranger"
         | "mn_var_backcountry_guide"
-        | "mn_var_river_warden" => binoculars(m, 0x38454c),
+        | "mn_var_river_warden" => {
+            if !super::super::occupation_authored::ranger(m, d) {
+                binoculars(m, 0x38454c);
+            }
+        }
         "mn_var_miner"
         | "mn_var_quarry_worker"
         | "mn_var_tunnel_engineer"

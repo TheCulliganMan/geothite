@@ -387,6 +387,9 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
             }
         }
         Mark::Tackle | Mark::Cage => {
+            if d.mark == Mark::Tackle && super::occupation_authored::angler(m, d) {
+                return;
+            }
             let color = if d.mark == Mark::Cage {
                 0x528ad6
             } else {

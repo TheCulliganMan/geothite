@@ -32,34 +32,40 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
         _ => d.top,
     });
     let start = m.positions.len();
-    match d.hat {
-        Hat::None | Hat::Goggles => {}
-        Hat::Band => band(m, c),
-        Hat::Nurse => {
-            m.block(H, c, v(0., 3.765, 0.218), v(0.363, 0.151, 0.225));
-            m.block(H, d.accent, v(0., 3.792, 0.451), v(0.091, 0.028, 0.012));
-            m.block(H, d.accent, v(0., 3.792, 0.452), v(0.028, 0.088, 0.012));
+    if style.is_none() && super::super::occupation_authored::hardhat(m, d, c) {
+        if d.mark != Mark::Lamp {
+            badge(m, d);
         }
-        Hat::Hood => hood(m, d, c),
-        _ => {
-            let wrap = matches!(
-                d.hat,
-                Hat::Bucket | Hat::Alpine | Hat::Top | Hat::Straw | Hat::Hardhat
-            );
-            let ranger = d.semantic_source() == "mn_var_field_ranger";
-            if d.hat == Hat::Cap && (style.is_some() || ranger) {
-                super::super::authored_wardrobe::cap(m, d, c, ranger);
-            } else {
-                crown(m, d, c, ease);
-                if wrap
-                    || matches!(
-                        d.hat,
-                        Hat::Cap | Hat::Backcap | Hat::Visor | Hat::Cycle | Hat::Sailor
-                    )
-                {
-                    brim(m, d, c, wrap, ease);
-                }
-                if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
+    } else {
+        match d.hat {
+            Hat::None | Hat::Goggles => {}
+            Hat::Band => band(m, c),
+            Hat::Nurse => {
+                m.block(H, c, v(0., 3.765, 0.218), v(0.363, 0.151, 0.225));
+                m.block(H, d.accent, v(0., 3.792, 0.451), v(0.091, 0.028, 0.012));
+                m.block(H, d.accent, v(0., 3.792, 0.452), v(0.028, 0.088, 0.012));
+            }
+            Hat::Hood => hood(m, d, c),
+            _ => {
+                let wrap = matches!(
+                    d.hat,
+                    Hat::Bucket | Hat::Alpine | Hat::Top | Hat::Straw | Hat::Hardhat
+                );
+                let ranger = d.semantic_source() == "mn_var_field_ranger";
+                if d.hat == Hat::Cap && (style.is_some() || ranger) {
+                    super::super::authored_wardrobe::cap(m, d, c, ranger);
+                } else {
+                    crown(m, d, c, ease);
+                    if wrap
+                        || matches!(
+                            d.hat,
+                            Hat::Cap | Hat::Backcap | Hat::Visor | Hat::Cycle | Hat::Sailor
+                        )
+                    {
+                        brim(m, d, c, wrap, ease);
+                    }
+    }
+    if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
                     helmet(m, d, c, ease);
                 }
             }

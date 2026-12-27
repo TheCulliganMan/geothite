@@ -7,6 +7,7 @@ mod everyday_portraits;
 mod clothes;
 mod face;
 mod gear;
+mod occupation_authored;
 mod player;
 mod proportions;
 mod surface;
