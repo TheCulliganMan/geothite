@@ -77,6 +77,17 @@ pub(super) fn finish_dialogue(c: &mut VisibleShellController, stop_at_choice: bo
     for _ in 0..128 {
         c.wait_frames(1).expect("settle the shared native printer");
         let s = c.snapshot().expect("dialogue");
+        // A native wild victory may enqueue move learning during the
+        // post-battle evolution sequence, after the active battle disappears.
+        // Handle the same deliberate move choice here as within the battle
+        // driver; repeatedly confirming A can strand a four-move party.
+        if s.pending_move_learn.is_some() {
+            let runtime = c.shell.shell.runtime().clone();
+            if let Some(button) = super::rochester_earned::learning_button(c, &runtime) {
+                press(c, button);
+                continue;
+            }
+        }
         if c.shell
             .shell
             .runtime()
@@ -160,7 +171,23 @@ pub(super) fn finish_dialogue(c: &mut VisibleShellController, stop_at_choice: bo
         }
         press(c, GameButton::A);
     }
-    panic!("opening dialogue did not release input");
+    let s = c.snapshot().expect("dialogue stuck diagnostic");
+    if let Some(dir) = std::env::var_os("CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR") {
+        let path = std::path::PathBuf::from(dir).join("earned-stalled-dialogue.crystalsave");
+        let _ = c.save(path);
+    }
+    panic!(
+        "opening dialogue did not release input: map={} tile={:?} phase={:?} text={:?} learn={:?} battle_messages={} evolution={} pending_script={} field_notice={:?}",
+        s.overworld.map_name,
+        s.overworld.tile,
+        s.phase,
+        s.ui.text,
+        s.pending_move_learn,
+        c.shell.battle_messages.len(),
+        c.shell.visible_evolution.is_some(),
+        c.has_pending_script_work(),
+        c.shell.field_notice
+    );
 }
 pub(super) fn travel(c: &mut VisibleShellController, b: GameButton, map: &str, tile: (i16, i16)) {
     for _ in 0..12 {
