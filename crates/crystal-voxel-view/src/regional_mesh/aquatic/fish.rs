@@ -348,104 +348,15 @@ fn cod(m: &mut Model) {
 }
 
 fn whitefish(m: &mut Model, adult: bool) {
-    let length = if adult { 54 } else { 32 };
-    let [skin, coal, white] = [LIGHT, DARK, WHITE].map(|i| m.pigment(i));
-    mantle(m, BODY, [0, 44, -5], [30, 30, length], |p| {
-        let curl = p.z - 0.21 * p.y - 0.17 * (p.y * 4.).cos();
-        let bars = (curl * 13.).cos();
-        let underside = ((-p.y - 0.43) * 4.).clamp(0., 1.);
-        coal.lerp(skin, ((bars - 0.07) * 1.36).clamp(0., 1.))
-            .lerp(white, underside)
-    });
-    mantle(m, HEAD, [0, 44, 29], [31, 28, 27], |p| {
-        let blaze = (0.19 - p.x.abs() + 0.25 * p.y) * 8.;
-        let mask = (p.x.abs() - 0.71 + 0.15 * (p.y * 7.).sin()) * 5.;
-        skin.lerp(coal, mask.clamp(0., 1.))
-            .lerp(white, blaze.clamp(0., 1.))
-    });
-    m.ball(HEAD, WHITE, [0, 34, 37], [28, 16, 22]);
-    eyes(m, [46, 48], 18, 9);
-    mouth(
-        m,
-        WHITE,
-        [34, 63],
-        if adult { 21 } else { 17 },
-        19,
-        if adult { -2 } else { 3 },
-    );
-    gills(m, [LIGHT, WHITE], [31, 44, 17], if adult { 22 } else { 17 });
-    for (s, joint) in FINS {
-        m.brow(
-            [s * 17, 57, 48],
-            WHITE,
-            [14, 4, 8],
-            if adult { 24 * s } else { 15 * s },
-        );
-        m.leaf(HEAD, WHITE, [s * 12, 54, 49], [s * 29, 69, 29], 7, 6);
-        fin(
-            m,
-            joint,
-            [LIGHT, DARK],
-            [s * 15, 42, 9],
-            [s * 51, 9, -12],
-            14,
-        );
-        if adult {
-            m.leaf(HEAD, WHITE, [s * 20, 42, 46], [s * 31, 25, 8], 9, 7);
-            m.tilt(joint, DARK, [s * 35, 24, -2], [4, 12, 5], [20, 0, 41 * s]);
-        }
+    super::whitefish_authored::append(m, if adult { "brinebraze" } else { "cinderfin" });
+    eyes(m,[46,48],18,9);
+    mouth(m,WHITE,[34,63],if adult {21}else{17},19,if adult {-2}else{3});
+    for (s,joint) in FINS {
+        m.brow([s*17,57,48],WHITE,[14,4,8],if adult {24*s}else{15*s});
+        m.hinge(joint,[s*24,34,4]);
     }
-    let count = if adult { 3 } else { 1 };
-    for i in 0..count {
-        m.tilt(
-            BODY,
-            LIGHT,
-            [0, 46, 10 - 16 * i],
-            [34 - i * 2, 31 - i, 12],
-            [24, 0, 0],
-        );
-        m.tilt(
-            BODY,
-            DARK,
-            [0, 46, 6 - 16 * i],
-            [34 - i * 2, 30 - i, 8],
-            [24, 0, 0],
-        );
-    }
-    sail(
-        m,
-        BODY,
-        [LIGHT, DARK],
-        [0, 63, 16],
-        [1, 60, if adult { -32 } else { -22 }],
-        if adult { 33 } else { 26 },
-        4,
-    );
-    if adult {
-        m.tail_pivots([9, 45, -34], [34, 54, -65]);
-        m.tilt(RIGHT, DARK, [20, 49, -48], [22, 17, 36], [14, -40, 0]);
-        m.taper(RIGHT_TIP, DARK, [33, 50, -69], [64, 80, -80], 15, 5);
-        fin(
-            m,
-            RIGHT_TIP,
-            [DARK, LIGHT],
-            [48, 64, -74],
-            [83, 99, -87],
-            11,
-        );
-        fin(
-            m,
-            RIGHT_TIP,
-            [DARK, LIGHT],
-            [48, 64, -74],
-            [88, 63, -99],
-            12,
-        );
-    } else {
-        m.tail_pivots([8, 45, -21], [26, 46, -43]);
-        m.taper(RIGHT, DARK, [0, 45, -12], [27, 46, -43], 18, 10);
-        fork(m, DARK, [26, 46, -43], 29, 18);
-    }
+    if adult {m.tail_pivots([9,45,-34],[34,54,-65]);}
+    else {m.tail_pivots([8,45,-21],[26,46,-43]);}
 }
 
 fn sturgeon(m: &mut Model, adult: bool) {
