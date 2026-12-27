@@ -453,6 +453,62 @@ fn route3_native_north_bridge_has_seasonal_stone_deck() -> Result<()> {
     Ok(())
 }
 
+/// Native Route 16 has two real timber crossings, the narrow one split
+/// across the section boundary. Only the 32-pixel board surface is now
+/// snowy; the original open river and raw traversal roles are preserved.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route16_native_timber_bridges_keep_water_and_seasonal_boards() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let west="MnR16C00R00";
+    let east="MnR16C01R00";
+    let maps=&runtime.data().maps;
+    let blocks=[maps[west].blocks.clone(),maps[east].blocks.clone()];
+    ensure!((maps[west].attributes.width,maps[west].attributes.height)==(32,24),"west prairie extent");
+    ensure!((maps[east].attributes.width,maps[east].attributes.height)==(16,24),"east prairie extent");
+    let roles=&runtime.data().tilesets["mn_prairie_headwaters"].collision;
+    ensure!(roles["ca"].iter().map(String::as_str).eq(["BRIDGE_NS_RAIL","BRIDGE_NS_RAIL","BRIDGE_NS_DECK","BRIDGE_NS_DECK"]),"top source bridge role");
+    ensure!(roles["cb"].iter().map(String::as_str).eq(["BRIDGE_NS_DECK","BRIDGE_NS_DECK","BRIDGE_NS_RAIL","BRIDGE_NS_RAIL"]),"bottom source bridge role");
+    let regions=[(west,64,vec![(160,368,256),(992,464,32)]),(east,32,vec![(0,464,32)])];
+    for (i,(name,width,boxes)) in regions.into_iter().enumerate() {
+        let section=Section{map:name.into(),x:0,y:0,width,height:48};
+        for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
+            ("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);
+            let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let old=if hour==12 {[[198,148,57],[165,123,24]]}else{[[99,74,123],[66,33,41]]};
+            let new=if hour==12 {[[222,234,241],[172,189,204]]}else{[[111,131,206],[86,105,179]]};
+            for &(left,top,w) in &boxes {
+                let count=|palette:[[u8;3];2]| (top..top+32).map(|y|
+                    (left..left+w).filter(|&x|palette.iter().any(|rgb|pixels.get_pixel(x,y).0[..3]==*rgb)).count()).sum::<usize>();
+                let old_count=count(old);
+                let new_count=count(new);
+                eprintln!("{name} {period} {left},{top}: old timber={old_count}, snow timber={new_count}");
+                if frozen {
+                    ensure!(old_count<64 && new_count>(w*16) as usize,"native winter board retains summer ochre");
+                }else {
+                    ensure!(old_count>(w*16) as usize,"clear timber changed");
+                }
+                // The exact adjacent 16-pixel source-water band must not
+                // receive snowy wood coloring. Keep its native water pixels.
+                for y in top-16..top {
+                    for x in left..left+w {
+                        ensure!(!new.iter().any(|rgb|pixels.get_pixel(x,y).0[..3]==*rgb),"snow board spilled into river");
+                    }
+                }
+            }
+            if let Some(path)=env::var_os("NORTHSTAR_R16_BRIDGE_PROOF_DIR") {
+                let path=PathBuf::from(path);
+                fs::create_dir_all(&path)?;
+                write_png(&path.join(format!("{name}-{period}.png")),pixels)?;
+            }
+        }
+        ensure!(runtime.data().maps[name].blocks==blocks[i],"original prairie bridge blocks changed");
+    }
+    Ok(())
+}
+
 /// Render selected views and their actual links, without creating release artifacts.
 pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path, slugs: &[&str]) -> Result<()> {
     let out = dir.join("guide");
