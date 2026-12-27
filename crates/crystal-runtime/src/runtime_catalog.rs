@@ -224,6 +224,7 @@ impl CrystalRuntime {
             data.materialize_route_complexity_lakes()?;
             data.materialize_route_complexity_west()?;
             data.materialize_route_complexity_ridge()?;
+            data.materialize_route12_bog_shore()?;
             let added = data.materialize_trainer_event_receipts()?;
             if !added.is_empty() {
                 eprintln!("Northstar trainer receipt declarations ({}): {}", added.len(), added.join(", "));
@@ -4710,6 +4711,7 @@ impl CrystalRuntime {
         self.data().restore_town_neighbors(&mut state);
         self.data().restore_route_complexity_position(&mut state);
         self.data().restore_route_complexity_lakes_landing(&mut state);
+        self.data().restore_route12_bog_shore_landing(&mut state);
         self.data().restore_route_pacing_posts(&mut state);
         self.data().restore_world_quests_south(&mut state);
         self.data().restore_route_complexity_ridge_landing(&mut state);

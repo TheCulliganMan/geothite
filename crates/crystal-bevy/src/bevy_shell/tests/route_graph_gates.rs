@@ -389,3 +389,143 @@ fn route_graph_gated_endpoints_and_native_patrol_evidence() -> Result<()> {
     )?;
     Ok(())
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_GYM_TEST_PACK and the native Gunflint bog candidate"]
+fn route12_bog_native_crossings_preserve_pressure_rewards_and_saves() -> Result<()> {
+    use crystal_core::state::OverworldMemory;
+    use crystal_core::world::{map::Direction, movement::MovementMode};
+    const MAP: &str = "MnR12C00R01";
+    const PATCH: &[(usize, usize, u16, u16)] = &[
+        (7, 3, 0x3d, 0x6e),
+        (6, 4, 0x36, 0x70),
+        (7, 4, 0x36, 0x71),
+        (6, 5, 0x3c, 0x6f),
+        (7, 5, 0x3c, 0x72),
+        (20, 4, 0x3c, 0x6d),
+        (21, 4, 0x36, 0x71),
+        (24, 3, 0x36, 0x6e),
+        (24, 4, 0x36, 0x72),
+        (25, 4, 0x36, 0x70),
+    ];
+    let (_, runtime, _) = super::minnesota_gyms::load();
+    let data = runtime.data();
+    let mut old = data.clone();
+    let map = &data.maps[MAP];
+    // The exact preimage of these ten source blocks, with every other
+    // native object, trigger, collision, warp and actor state left identical.
+    let prior = old.maps.get_mut(MAP).context("original portage")?;
+    for &(x, y, from, to) in PATCH {
+        assert_eq!(map.blocks[y * 32 + x], to);
+        prior.blocks[y * 32 + x] = from;
+    }
+    assert_eq!(prior.events, map.events);
+    assert_eq!(prior.objects, map.objects);
+    assert_eq!(prior.attributes, map.attributes);
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest: Value = serde_json::from_slice(&std::fs::read(
+        repo.join("web-client/explorer/manifest.json"),
+    )?)?;
+    let ends = ["MnBoundaryWaters", "MnMaraisCedarApproach", "MnR13C00R00"];
+    let before = audit(&old, &manifest, "route-12", &ends)?;
+    let after = audit(data, &manifest, "route-12", &ends)?;
+    for (a, b) in before["crossings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(after["crossings"].as_array().unwrap())
+    {
+        assert_eq!(a["from"], b["from"]);
+        assert_eq!(a["to"], b["to"]);
+        let steps = a["ordinarySteps"]
+            .as_u64()
+            .context("original dry crossing")?;
+        let new = b["ordinarySteps"].as_u64().context("new dry crossing")?;
+        assert!(new >= steps, "shortened crossing {a} -> {b}");
+        assert!(
+            b["minInitialSampleRays"].as_u64().unwrap()
+                >= a["minInitialSampleRays"].as_u64().unwrap(),
+            "removed initial trainer pressure"
+        );
+        if [a["from"].as_str().unwrap(), a["to"].as_str().unwrap()]
+            .contains(&"MnMaraisCedarApproach")
+            && [a["from"].as_str().unwrap(), a["to"].as_str().unwrap()].contains(&"MnR13C00R00")
+        {
+            assert!(
+                new >= steps + 10,
+                "main portage should be meaningfully longer"
+            );
+        }
+    }
+    // Every changed footprint is recoverable without modifying the rest of
+    // the serialized game state. Treat an old save on a new tree as migration,
+    // never a reason to move unaffected checkpoints.
+    let live = data.overworld_map(MAP)?;
+    let tiles = data.tileset_collision(&map.attributes.tileset_name)?;
+    for &(x, y, _, _) in PATCH {
+        for dx in 0..2 {
+            for dy in 0..2 {
+                let mut state = GameState::reset_wram_for_new_game();
+                let original = TilePosition::new((2 * x + dx) as i16, (2 * y + dy) as i16);
+                state.overworld = OverworldMemory::Active {
+                    map_name: MAP.into(),
+                    tile: original,
+                    facing: Direction::Right,
+                    mode: MovementMode::Normal,
+                };
+                let mut expected = state.clone();
+                data.restore_route12_bog_shore_landing(&mut state);
+                let (name, land, facing, mode) = state
+                    .overworld
+                    .snapshot_identity()
+                    .context("old save landing")?;
+                assert_eq!(name, MAP);
+                assert_ne!(land, original);
+                assert_eq!(facing, Direction::Right);
+                assert_eq!(mode, MovementMode::Normal);
+                assert_eq!(
+                    sample_collision(&live, &tiles, land)
+                        .context("safe landing")?
+                        .permission,
+                    permissions::FLOOR
+                );
+                expected.overworld = state.overworld.clone();
+                assert_eq!(state, expected, "save migration changed unrelated state");
+                let once = state.clone();
+                data.restore_route12_bog_shore_landing(&mut state);
+                assert_eq!(state, once, "save repair is idempotent");
+            }
+        }
+    }
+    // All old actors and native interactions keep their exact placement and
+    // occupied cells; check that the original south item approach is still
+    // dry and physically adjacent to the historic berry ball.
+    let camp = map
+        .objects
+        .iter()
+        .find(|a| a.script == "MN_INLAND_CAMP_SUPPLY")
+        .context("camp berries")?;
+    assert_eq!((camp.x, camp.y), (51, 5));
+    assert_eq!(
+        sample_collision(&live, &tiles, TilePosition::new(51, 6))
+            .context("camp approach")?
+            .permission,
+        permissions::FLOOR
+    );
+    let repel = map
+        .objects
+        .iter()
+        .find(|a| a.script == "MN_R12_ITEM_03")
+        .context("Max Repel")?;
+    assert_eq!((repel.x, repel.y), (3, 7));
+    let upper = &data.maps["MnR12C00R00"];
+    assert!(
+        upper
+            .script_field_pickups
+            .iter()
+            .any(|p| p.source_script == "MN_OFFSHOOT_NORTH_CEDAR_MARKER"
+                && p.item_id.as_deref() == Some("RARE_CANDY"))
+    );
+    assert_eq!(upper.events.warps, old.maps["MnR12C00R00"].events.warps);
+    Ok(())
+}
