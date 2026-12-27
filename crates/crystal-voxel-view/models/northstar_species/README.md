@@ -57,3 +57,35 @@ Rebuild source:
 
 Review actual authored mesh (CPU studio, no game/GPU):
     blender -b --threads 2 --python tools/render-northstar-seed-cheeks.py -- target/seed-cheek-family
+
+## Original Podlet, Flossail and Parafloss milkweed family
+
+MN_125 / 126 / 127, regional #13 / 14 / 15, 8 / 26 / 55 inches.
+The original selected native sprite silhouettes remain unchanged. Podlet's
+single pointed seedpod is a continuous asymmetrical volume with a dorsal
+split seam and paired animated valve leaves. Flossail retains a triangular
+silk sail with two closed curved membranes. Parafloss evolves into a raised
+rounded central floss lobe and two broader side fans, with curled leaves.
+The front and rear retain white/light/dark native RGB555 pigment geometry:
+(32767,14135,6570,0), (32767,29367,16652,0), (32767,28249,15595,0).
+Native eye and mouth geometry and existing gait, crest, arm/foot/tip owners
+remain; only their original sculpted contact roots are made explicit. There
+is no change to Dex stats, types, levels, sprite banks or dimensions.
+
+Original source front/back 2bpp SHA256:
+- Podlet: 53116e26ccd34f3ac22a1064c721ad04423f1599756b87bb43c4488fa6184011 / 450643cc3c7d6e6011c50721847612ee6311ea3b1ac9890448b016ed94e306a2
+- Flossail: 5b5ad6ad336476e6ba96b37c9f9448a5518b3d2d00a1010d72b538e0952af980 / b1d5cc0325f8226eb3d77e05e2c2c9a690e301caac6cd60351a6f48792ee9d7d
+- Parafloss: ecf7e342c11cabb130166eaed6a34db25eb132a01d9ee4c967ba2a8e1512eef5 / 4179a5dca35a10f0ef9b8e98afb2b4aabc73fd9af045c83dcaf0c05ad2110521
+
+Source receipt: 8/10/13 closed components, 5678/7158/9366 vertices,
+11324/14276/18680 triangles. Independent source check verified all 31
+components' closed manifold topology, outward volume, unit normals, valid
+indices, pigment limits and neutral anatomical bounds connectivity.
+CPU authoring proof displays the actual exported geometry but not native
+animated eyes/mouth; runtime rig/motion verification is separately tested.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-milkweed.py -- target/milkweed-family
+
+Review authored mesh:
+    blender -b --threads 2 --python tools/render-northstar-milkweed.py -- target/milkweed-family

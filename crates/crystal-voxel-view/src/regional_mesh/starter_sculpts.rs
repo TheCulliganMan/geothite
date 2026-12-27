@@ -135,6 +135,15 @@ static SEED_CHEEKS: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     a
 });
 
+static MILKWEED: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
+    let a: Asset = serde_json::from_str(include_str!(
+        "../../models/northstar_species/milkweed-family.json"
+    ))
+    .expect("checked original milkweed drift family");
+    assert_eq!(a.schema, 1);
+    a
+});
+
 pub(super) fn append(m: &mut Model, species: &str) {
     let asset = if matches!(species, "pouchid" | "kindlit" | "birchit") {
         &*ART
@@ -156,6 +165,8 @@ pub(super) fn append(m: &mut Model, species: &str) {
         &*PINES
     } else if matches!(species, "scutlet" | "barbelisk") {
         &*STURGEON
+    } else if matches!(species, "podlet" | "flossail" | "parafloss") {
+        &*MILKWEED
     } else if matches!(species, "nibbin" | "cacheek" | "furrowbank") {
         &*SEED_CHEEKS
     } else if matches!(species, "snowpip" | "squallfin" | "whitewhirl") {
@@ -315,6 +326,26 @@ mod tests {
     }
 
     #[test]
+    fn milkweed_family_preserves_closed_valves_and_distinct_sail_canopies() {
+        for (name, parts, vertices, valves, sails, crown) in [
+            ("podlet", 8, 5678, 2, 0, 0),
+            ("flossail", 10, 7158, 0, 2, 0),
+            ("parafloss", 13, 9366, 0, 2, 1),
+        ] {
+            let selected = MILKWEED.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
+            assert_eq!(selected.len(), parts);
+            assert_eq!(selected.iter().map(|p| p.positions.len()).sum::<usize>(), vertices);
+            assert_eq!(selected.iter().filter(|p| p.name == "curved articulated pod valve").count(), valves);
+            assert_eq!(selected.iter().filter(|p| matches!(p.name.as_str(),"triangular silk sail half" | "rounded silk bloom side fan")).count(), sails);
+            assert_eq!(selected.iter().filter(|p| p.name == "raised mature central floss lobe").count(), crown);
+            for owner in ["head", "body", "foot_left", "foot_right", "left", "right", "crest", "crest_right"] {
+                assert!(selected.iter().any(|p| p.joint == owner), "{name}: absent {owner}");
+            }
+            assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
+        }
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -353,6 +384,9 @@ mod tests {
             ("nibbin", 11),
             ("cacheek", 20),
             ("furrowbank", 22),
+            ("podlet", 8),
+            ("flossail", 10),
+            ("parafloss", 13),
         ] {
             let mut m = Model::new(
                 [[255; 3], [239, 189, 99], [90, 57, 33], [0; 3]],

@@ -627,58 +627,28 @@ fn crocus(m: &mut Model, name: &str) {
 }
 
 fn milkweed(m: &mut Model, name: &str) {
-    let stage = match name {
-        "podlet" => 0,
-        "flossail" => 1,
-        _ => 2,
-    };
-    m.taper(BODY, DARK, [0, 7, 0], [0, 40, 0], 7, 18);
-    m.ball(HEAD, LIGHT, [0, 32, 2], [18, 22, 17]);
-    m.eyes(HEAD, [0, 32, 17], 8, 5);
-    botany::mouth(m, [25, 18], [4.5, if stage == 0 { 1.2 } else { 2.6 }]);
-    for (s, arm, tip, crest, foot) in SIDES {
-        m.ball(foot, DARK, [8 * s, 8, 0], [7, 7, 9]);
-        botany::blade(m, arm, DARK, [7 * s, 34, 0], [s * 37, 18, 6], [10, 8, 4]);
-        botany::blade(m, BODY, DARK, [0, 12, -2], [s * 16, 41, -15], [9, 6, -4]);
-        if stage == 0 {
-            m.taper(foot, DARK, [s * 3, 32, 0], [s * 8, 8, 0], 6, 5);
-            botany::blade(m, crest, DARK, [s * 9, 10, -4], [8, 76, 3], [16, 13, -9]);
-            botany::blade(m, crest, LIGHT, [s * 13, 23, 4], [8, 76, 3], [12, 9, 3]);
+    let pod = name == "podlet";
+    let mature = name == "parafloss";
+    // Native original split sticky pod, triangular floss sail and mature
+    // three-lobed canopy authored as continuous closed surfaces. The two
+    // crest owners still flex at the living stalk/valve roots.
+    for (side, arm, tip, crest, _) in SIDES {
+        if pod {
+            m.hinge(crest, [side * 7, 16, -2]);
+            m.hinge(arm, [side * 4, 23, -2]);
         } else {
-            m.hinge(crest, [3 * s, 58, 0]);
-            m.taper(crest, DARK, [0, 43, 0], [5 * s, 79, 0], 4, 2);
-            for j in [-1, 0, 1] {
-                m.leaf(crest, DARK, [0, 62, 0], [s * 28, 77, j * 14], 3, 3);
-            }
-            let floss = m.pigment(WHITE);
-            let shade = m.pigment(LIGHT);
-            let side = s as f32;
-            // A shallow radial canopy with a distinct rolled hem and
-            // a contrasting underside. The first sail is triangular.
-            m.surface(crest, "sail", [44, 26], |row, a| {
-                let t = row as f32 / 26.;
-                let (f, x) = a.sin_cos();
-                let width = (PI * t)
-                    .sin()
-                    .max(0.)
-                    .powf(if stage == 1 { 0.83 } else { 0.52 });
-                let ridge = (12. * f + (4. * t).sin()).cos();
-                let length = if stage == 1 { 52. } else { 63. };
-                let point = Vec3::new(
-                    side * (length * t - 6. + 2.8 * ridge * width * t),
-                    74. + 14. * width - 9. * t - width * (7. * x * side + 7. * f * f + 2.6 * ridge),
-                    37. * width * f,
-                );
-                let underside = (0.63 + side * x * 0.62 + 0.21 * ridge).clamp(0., 1.);
-                let silk = (0.5 + 0.5 * ridge).powi(4);
-                (point, floss.lerp(shade, underside.max(silk * 0.4)))
-            });
-            m.taper(arm, DARK, [s * 2, 34, 0], [s * 24, 26, 3], 8, 6);
-            if stage == 2 {
-                botany::blade(m, tip, LIGHT, [s * 17, 26, 2], [s * 42, 9, 11], [7, 6, -3]);
+            m.hinge(crest, [side * 3, 58, 0]);
+            m.hinge(arm, [side * 7, 35, 0]);
+            if mature {
+                m.hinge(tip, [side * 34, 23, 7]);
             }
         }
     }
+    super::starter_sculpts::append(m, name);
+    // Native blink/gaze, lip shape and animation are unchanged; do not bake
+    // a second texture eye onto the Blender face.
+    m.eyes(HEAD, [0, 32, 17], 8, 5);
+    botany::mouth(m, [25, 18], [4.5, if pod { 1.2 } else { 2.6 }]);
 }
 
 fn woodsman(m: &mut Model, name: &str) {
