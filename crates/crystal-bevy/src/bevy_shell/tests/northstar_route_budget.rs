@@ -611,7 +611,10 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
         )?));
         state.sync_party_from_storage();
         for (id, rs) in &grouped {
-            let authored = data.trainers.get(id).context(id)?;
+            let authored = data
+                .trainers
+                .get(id)
+                .with_context(|| format!("missing trainer {id}"))?;
             let owner = &data.maps[rs[0]["map"].as_str().context("owner")?];
             let request = owner
                 .trainer_scripts
