@@ -1773,7 +1773,7 @@ pub(super) fn append_tree_with_groves(
     if park_tree {
         let coordinates = [map_origin[0] + p.column as i32, map_origin[1] + p.row as i32];
         let family = crate::foliage::GroveFamily::ParkBroadleaf;
-        // Route Four's actual 28×18-block map uses $00 exclusively as its
+        // Route Four's actual 28Ã—18-block map uses $00 exclusively as its
         // synthetic border. Retain its four-cell plot and lawn, but not the
         // immense, full-detail National Park specimen repeated as a wall
         // along the horizon. Adjacent native trees use the regional canopy
