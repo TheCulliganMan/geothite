@@ -5,13 +5,6 @@ use super::*;
 use crate::mesh::SurfaceMeshData;
 use crate::scenery_surfaces::{ScenerySurface, SceneryTexture};
 
-fn mix(a: Paint, b: Paint, t: f32) -> Paint {
-    [
-        a[0] + (b[0] - a[0]) * t,
-        a[1] + (b[1] - a[1]) * t,
-        a[2] + (b[2] - a[2]) * t,
-    ]
-}
 pub(super) fn ellipsoid(m: &mut Model, c: [f32; 3], r: [f32; 3], paint: Paint, facets: usize) {
     for i in 0..5 {
         // Rounded, capped latitudes avoid degenerate pole triangles.
@@ -41,152 +34,87 @@ enum Fish {
     Keypout,
     Rillbow,
 }
-fn palette(f: Fish) -> (Paint, Paint, Paint) {
+fn specimen(f: Fish) -> &'static crate::interior_models::Model {
+    use crate::{interior_models::Model, model_storage::include_model};
+    use std::sync::OnceLock;
+    static PIKE: OnceLock<Model> = OnceLock::new();
+    static JIG: OnceLock<Model> = OnceLock::new();
+    static POUT: OnceLock<Model> = OnceLock::new();
+    static RILL: OnceLock<Model> = OnceLock::new();
     match f {
-        Fish::Pikeling => ([0.24, 0.56, 0.14], [0.55, 0.82, 0.30], [0.13, 0.30, 0.15]),
-        Fish::Jiglet => ([0.16, 0.33, 0.49], [0.92, 0.62, 0.21], [0.12, 0.23, 0.38]),
-        Fish::Keypout => ([0.10, 0.28, 0.30], [0.39, 0.65, 0.49], [0.06, 0.17, 0.19]),
-        Fish::Rillbow => ([0.19, 0.46, 0.57], [0.73, 0.82, 0.70], [0.65, 0.31, 0.29]),
+        Fish::Pikeling => PIKE.get_or_init(|| {
+            Model::parse(include_model!(
+                "models/northstar_landmarks/hatchery_pikeling.mesh.json"
+            ))
+            .expect("original Pikeling specimen")
+        }),
+        Fish::Jiglet => JIG.get_or_init(|| {
+            Model::parse(include_model!(
+                "models/northstar_landmarks/hatchery_jiglet.mesh.json"
+            ))
+            .expect("original Jiglet specimen")
+        }),
+        Fish::Keypout => POUT.get_or_init(|| {
+            Model::parse(include_model!(
+                "models/northstar_landmarks/hatchery_keypout.mesh.json"
+            ))
+            .expect("original Keypout specimen")
+        }),
+        Fish::Rillbow => RILL.get_or_init(|| {
+            Model::parse(include_model!(
+                "models/northstar_landmarks/hatchery_rillbow.mesh.json"
+            ))
+            .expect("original Rillbow specimen")
+        }),
     }
 }
-fn fin(m: &mut Model, p: [[f32; 3]; 4], col: Paint) {
-    m.face(p, col);
-    let mut q = p;
-    q.reverse();
-    m.face(q, col);
+fn underwater_bed() -> &'static crate::interior_models::Model {
+    static BED: std::sync::OnceLock<crate::interior_models::Model> = std::sync::OnceLock::new();
+    BED.get_or_init(|| {
+        crate::interior_models::Model::parse(crate::model_storage::include_model!(
+            "models/northstar_landmarks/hatchery_reef.mesh.json"
+        ))
+        .expect("original freshwater nursery substrate")
+    })
 }
-/// Simplified native shapes inspired by the installed pike/lure/burbot/trout
-/// sculpts: spear nose, rounded jig body, trailing barbel and striped trout.
-/// Real closed side profiles, forked caudal planes and small dorsal fins.
+/// Real Blender-authored fish forms from the verified Northstar indexed
+/// palette and sprite anatomy, decorative only. The fitted specimen stays
+/// below water and inside the existing blocked aquarium footprint.
 fn fish(m: &mut Model, f: Fish, c: [f32; 3], len: f32, heading: f32) {
-    let (base, light, tail) = palette(f);
-    let (width, height) = match f {
-        Fish::Pikeling => (0.095, 0.12),
-        Fish::Jiglet => (0.18, 0.18),
-        Fish::Keypout => (0.11, 0.11),
-        Fish::Rillbow => (0.13, 0.15),
-    };
-    let p = |x: f32, y: f32, z: f32| {
-        [
-            c[0] + x * heading.cos() - z * heading.sin(),
-            c[1] + y,
-            c[2] + x * heading.sin() + z * heading.cos(),
-        ]
-    };
-    let stations = match f {
-        Fish::Pikeling => [
-            (-0.48, 0.14, 0.18),
-            (-0.32, 0.60, 0.65),
-            (-0.05, 1., 1.),
-            (0.22, 0.88, 0.86),
-            (0.43, 0.42, 0.40),
-            (0.57, 0.055, 0.08),
-        ],
-        Fish::Jiglet => [
-            (-0.48, 0.15, 0.18),
-            (-0.32, 0.68, 0.78),
-            (-0.05, 1., 1.),
-            (0.22, 0.92, 0.92),
-            (0.43, 0.44, 0.55),
-            (0.51, 0.06, 0.07),
-        ],
-        Fish::Keypout => [
-            (-0.48, 0.15, 0.20),
-            (-0.32, 0.50, 0.52),
-            (-0.05, 0.85, 0.85),
-            (0.22, 1., 1.),
-            (0.43, 0.58, 0.57),
-            (0.51, 0.06, 0.08),
-        ],
-        Fish::Rillbow => [
-            (-0.48, 0.15, 0.20),
-            (-0.32, 0.66, 0.72),
-            (-0.05, 1., 1.),
-            (0.22, 0.91, 0.86),
-            (0.43, 0.42, 0.50),
-            (0.53, 0.06, 0.08),
-        ],
-    };
-    let point = |(x, w, h): (f32, f32, f32), t: f32| {
-        p(
-            x * len,
-            t.cos() * height * len * h,
-            t.sin() * width * len * w,
-        )
-    };
-    for (i, pair) in stations.windows(2).enumerate() {
-        let a = pair[0];
-        let b = pair[1];
-        for j in 0..12 {
-            let t = j as f32 * std::f32::consts::TAU / 12.;
-            let u = (j + 1) as f32 * std::f32::consts::TAU / 12.;
-            let side = ((t + u) * 0.5).cos();
-            let col = if matches!(f, Fish::Rillbow) && side.abs() < 0.25 && i > 0 && i < 4 {
-                tail
-            } else if matches!(f, Fish::Jiglet) && ((i + j) % 5 == 0) {
-                light
-            } else {
-                mix(base, light, ((1. - side) * 0.37).clamp(0., 1.))
-            };
-            m.face([point(a, t), point(a, u), point(b, u), point(b, t)], col);
-        }
-    }
-    // Forked or rounded tail, dorsal profile, paired pectoral fins.
-    let fork = if matches!(f, Fish::Keypout) {
-        0.17
-    } else {
-        0.26
-    };
-    fin(
-        m,
-        [
-            p(-0.44 * len, 0., 0.),
-            p(-0.67 * len, fork * len, 0.04 * len),
-            p(-0.59 * len, 0., 0.05 * len),
-            p(-0.67 * len, -fork * len, 0.04 * len),
-        ],
-        tail,
+    let [cx, cy, cz] = m.point(c);
+    let height = (match f {
+        Fish::Pikeling => 0.34,
+        Fish::Jiglet => 0.43,
+        Fish::Keypout => 0.28,
+        Fish::Rillbow => 0.43,
+    } * len)
+        .min(6.0)
+        * m.scale[1];
+    let half_w = len * 0.5 * m.scale[0];
+    let half_d =
+        len * match f {
+            Fish::Jiglet => 0.24,
+            _ => 0.165,
+        } * m.scale[2];
+    let start = m.mesh.solid.positions.len();
+    specimen(f).append_fitted(
+        &mut m.mesh.solid,
+        [cx - half_w, cx + half_w, cz - half_d, cz + half_d],
+        cy - height * 0.5,
+        height,
     );
-    let dorsal_x = if matches!(f, Fish::Pikeling) {
-        -0.29
-    } else {
-        -0.06
-    };
-    fin(
-        m,
-        [
-            p((dorsal_x - 0.14) * len, height * len * 0.65, 0.),
-            p(dorsal_x * len, height * len * 1.55, 0.04 * len),
-            p((dorsal_x + 0.17) * len, height * len * 0.78, 0.),
-            p((dorsal_x - 0.12) * len, height * len * 0.70, 0.03),
-        ],
-        tail,
-    );
-    for side in [-1., 1.] {
-        fin(
-            m,
-            [
-                p(0.18 * len, -0.04 * len, side * width * len * 0.85),
-                p(-0.08 * len, -0.10 * len, side * width * len * 1.7),
-                p(-0.13 * len, -0.06 * len, side * width * len),
-                p(0.11 * len, -0.03 * len, side * width * len * 0.82),
-            ],
-            light,
-        );
-        let eye = p(0.35 * len, 0.035 * len, side * width * len * 0.47);
-        ellipsoid(m, eye, [0.40, 0.40, 0.40], [0.025, 0.045, 0.050], 8);
-        let shine = [eye[0], eye[1] + 0.20, eye[2]];
-        ellipsoid(m, shine, [0.12, 0.13, 0.12], [0.79, 0.91, 0.85], 6);
+    let (sin, cos) = heading.sin_cos();
+    for p in &mut m.mesh.solid.positions[start..] {
+        let (x, z) = (p[0] - cx, p[2] - cz);
+        p[0] = cx + x * cos - z * sin;
+        p[2] = cz + x * sin + z * cos;
     }
-    if matches!(f, Fish::Keypout) {
-        // Small characteristic chin barbel.
-        let a = p(0.44 * len, -0.08 * len, 0.);
-        let b = p(0.38 * len, -0.23 * len, 0.);
-        m.face(
-            [a, [a[0] + 0.14, a[1], a[2]], b, [b[0] - 0.12, b[1], b[2]]],
-            light,
-        );
+    for n in &mut m.mesh.solid.normals[start..] {
+        let (x, z) = (n[0], n[2]);
+        n[0] = x * cos - z * sin;
+        n[2] = x * sin + z * cos;
     }
+    m.mesh.solid.uvs[start..].fill(ATLAS_PAINT_UV);
 }
 fn transparent(m: &Model, mesh: &mut SurfaceMeshData, p: [[f32; 3]; 4], color: [f32; 4]) {
     let v = p.map(|x| m.point(x));
@@ -213,44 +141,24 @@ fn publish(m: &mut Model, part: SurfaceMeshData) {
 pub(super) fn aquarium(m: &mut Model) {
     let (w, d) = (m.width, m.depth);
     let big = w > 70.;
-    // Deep blue/green bottom visible under the water and fish.
-    m.block([1.3, w - 1.3, 4.75, 5.1, 1.3, d - 1.3], [0.075, 0.24, 0.30]);
-    // Natural rounded substrate and oxygen plants, all behind tank rim.
-    for i in 0..(if big { 23 } else { 13 }) {
-        let x = 4.0 + (i * 17 % ((w - 9.) as usize)) as f32;
-        let z = 4.0 + (i * 11 % ((d - 9.) as usize)) as f32;
-        let r = 0.65 + (i % 3) as f32 * 0.28;
-        ellipsoid(
-            m,
-            [x, 5.25, z],
-            [r, 0.35, r * 0.78],
-            if i % 3 == 0 {
-                [0.25, 0.41, 0.35]
-            } else {
-                [0.18, 0.32, 0.33]
-            },
-            7,
-        );
-    }
-    for (x, z) in [(7., 6.), (w - 8., 6.), (w * 0.52, d - 9.)] {
-        for i in 0..3 {
-            let a = 2.0 * (i as f32 - 1.);
-            fin(
-                m,
-                [
-                    [x, 5.1, z],
-                    [x + a, 8.5, z - 0.8],
-                    [x + a * 1.3, 11.2, z - 0.2],
-                    [x + 0.7, 5.2, z + 0.4],
-                ],
-                [0.11, 0.37, 0.27],
-            );
-        }
-    }
+    // Bright freshwater river gravel, original submerged basalt and
+    // driftwood/ribbon-leaf relief. A dense physical bed replaces the
+    // featureless dark sheet; all vegetation stays below fish/water.
+    m.block([1.3, w - 1.3, 4.75, 5.1, 1.3, d - 1.3], [0.36, 0.40, 0.29]);
+    let a = m.point([2.1, 5.12, 2.1]);
+    let b = m.point([w - 2.1, 5.12, d - 2.1]);
+    let start = m.mesh.solid.positions.len();
+    underwater_bed().append_fitted(
+        &mut m.mesh.solid,
+        [a[0], b[0], a[2], b[2]],
+        a[1],
+        4.0 * m.scale[1],
+    );
+    m.mesh.solid.uvs[start..].fill(ATLAS_PAINT_UV);
     if big {
-        fish(m, Fish::Pikeling, [w * 0.28, 11.5, d * 0.30], 16., 0.38);
-        fish(m, Fish::Jiglet, [w * 0.56, 11.7, d * 0.52], 13., 2.90);
-        fish(m, Fish::Rillbow, [w * 0.75, 11.4, d * 0.28], 13., 2.46);
+        fish(m, Fish::Pikeling, [w * 0.28, 11.5, d * 0.30], 18., 0.38);
+        fish(m, Fish::Jiglet, [w * 0.56, 11.7, d * 0.52], 15., 2.90);
+        fish(m, Fish::Rillbow, [w * 0.75, 11.4, d * 0.28], 15., 2.46);
         fish(m, Fish::Keypout, [w * 0.28, 9.0, d * 0.73], 13., -0.22);
         fish(m, Fish::Rillbow, [w * 0.71, 9.0, d * 0.76], 11., 0.48);
     } else {
@@ -275,7 +183,7 @@ pub(super) fn aquarium(m: &mut Model) {
     }
     // Transparent vertical sides use the existing scenery blend renderer.
     // Separate plane groups sort as real glass instead of an opaque box.
-    let alpha = [0.33, 0.67, 0.73, 0.15];
+    let alpha = [0.50, 0.76, 0.78, 0.085];
     for p in [
         [
             [1.2, 5.1, 1.2],
@@ -318,10 +226,10 @@ pub(super) fn aquarium(m: &mut Model) {
             [w - 1.4, 15.95, 1.4],
             [1.4, 15.95, 1.4],
         ],
-        [0.08, 0.39, 0.53, 0.24],
+        [0.20, 0.58, 0.65, 0.115],
     );
     // Sparse continuous glints on the surface, separated from submerged fish.
-    for i in 0..(if big { 12 } else { 7 }) {
+    for i in 0..(if big { 18 } else { 11 }) {
         let x = 4.0 + (i * 19 % ((w - 12.) as usize)) as f32;
         let z = 4.0 + (i * 11 % ((d - 9.) as usize)) as f32;
         let len = 2.5 + (i % 3) as f32 * 0.9;
@@ -334,7 +242,7 @@ pub(super) fn aquarium(m: &mut Model) {
                 [x + len - 0.25, 15.99, z],
                 [x + 0.15, 15.99, z],
             ],
-            [0.65, 0.87, 0.88, 0.18],
+            [0.73, 0.92, 0.91, 0.14],
         );
     }
     publish(m, water);
