@@ -3,7 +3,7 @@
 use super::landscape::{Light, Surface};
 use super::{
     BattleTransitionTile, CEDAR, GREEN, Ground, LEAVES, MAPLE, NIGHT_GREEN, ORCHARD, PINE, Palette,
-    Pattern, Sheet, pattern, seasonal_palette, winter,
+    DAY, DAWN, Pattern, Sheet, pattern, seasonal_palette, winter,
 };
 
 pub(super) const PINES: Palette = [
@@ -45,7 +45,12 @@ pub(super) fn apply(
         if matches!(surface, Surface::Lake | Surface::Ice) {
             continue;
         }
-        let native_green = matches!(tile.palette, GREEN | NIGHT_GREEN);
+        // Connection forest glyphs can use the neutral clock background
+        // while retaining all three original foliage inks. Match this exact
+        // alternate ramp too; a borrowed palette slot is not itself proof of
+        // vegetation. The Fen/Northwoods seam used to stay vivid green in snow.
+        let native_green = matches!(tile.palette, GREEN | NIGHT_GREEN)
+            || (tile.palette[1..] == GREEN[1..] && matches!(tile.palette[0], DAY | DAWN));
         let [_, a, b, c] = tile.palette;
         let crown = matches!([a, b, c], PINE | CEDAR | LEAVES | ORCHARD | MAPLE);
         let colors = if scene.snow {
