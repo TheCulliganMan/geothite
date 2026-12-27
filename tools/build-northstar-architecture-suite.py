@@ -39,7 +39,7 @@ def kiln():
  begin('northstar_league_forge')
  cube('Load-bearing stone kiln podium',(0,0,.23),(3.6,1.93,.46),'warm_stone',.09,4)
  cube('Cast iron ash lip',(0,-.20,.50),(3.45,1.70,.14),'iron_grey',.045)
- # arch profile in individual mortar joints, visible masonry backs. 
+ # arch profile in individual mortar joints, visible masonry backs.
  cube('Masonry rear wall',(0,.55,1.33),(3.38,.48,1.56),'brick',.08)
  for x in [-1.43,1.43]:
   for j in range(4):cube('Individual fire brick',(x,-.18,.69+j*.32),(.52,1.35,.30),'brick' if j%2 else 'warm_stone',.042)
@@ -94,4 +94,3 @@ bpy.ops.object.camera_add(location=(8,-15,9));o=bpy.context.object;o.rotation_eu
 scene.render.engine='CYCLES';scene.cycles.samples=24;scene.cycles.use_denoising=True;scene.render.resolution_x=1500;scene.render.resolution_y=1150;scene.render.resolution_percentage=100;scene.render.image_settings.file_format='PNG';scene.render.filepath=str(out/'northstar-architecture-suite.png');scene.view_settings.view_transform='AgX'
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'northstar-architecture-suite.blend'),compress=True)
 if '--skip-preview'not in args:bpy.ops.render.render(write_still=True)
-
