@@ -208,11 +208,13 @@ pub(super) fn outfit(m: &mut Figure, d: &Design, bottoms: Option<PlayerBottoms>)
         smooth_trouser_front(m, waist);
     }
     hems::build(m, d, &body, bottoms);
-    jacket(m, d, &body, bottoms == Some(PlayerBottoms::Skirt));
-    if super::authored_body::uses_torso(d) && d.cut == Cut::Jacket {
-        super::authored_body::torso(m, d, &body, "parka");
+    if !super::authored_body::major_outfit(m, d, &body) {
+        jacket(m, d, &body, bottoms == Some(PlayerBottoms::Skirt));
+        if super::authored_body::uses_torso(d) && d.cut == Cut::Jacket {
+            super::authored_body::torso(m, d, &body, "parka");
+        }
+        embroidery::sew(m, d, &body);
     }
-    embroidery::sew(m, d, &body);
     for (s, arm, leg) in SIDES {
         limbs::sleeve(m, d, s, arm);
         let first = m.positions.len();
