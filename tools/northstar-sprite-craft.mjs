@@ -12,7 +12,7 @@ export function loadSpriteCraft() {
   assert.equal(manifest.schema_version, 1);
   const assets = new Map();
   for (const view of manifest.views) {
-    const species = { mitwist: 'mn-163', mispair: 'mn-164', shawlter: 'mn-165', hushbat: 'mn-334', deepulse: 'mn-335', noctector: 'mn-336' };
+    const species = { mitwist: 'mn-163', mispair: 'mn-164', shawlter: 'mn-165', hushbat: 'mn-334', deepulse: 'mn-335', noctector: 'mn-336', pikeling: 'mn-263', pikeman: 'mn-264', musketunge: 'mn-265' };
     assert.equal(view.id, species[view.species]);
     for (const entry of view.files) {
       assert(entry.name === view.id + '-' + view.view + '.png' || entry.name === view.id + '-' + view.view + '-shiny.png');
@@ -24,7 +24,7 @@ export function loadSpriteCraft() {
       assets.set(entry.name, bytes);
     }
   }
-  assert.equal(assets.size, 24);
+  assert.equal(assets.size, 36);
   const fingerprint = sha(Buffer.concat([...assets.values()])).slice(0, 20);
   return { assets, prefix: 'releases/northstar-art-' + fingerprint + '/sprites/' };
 }

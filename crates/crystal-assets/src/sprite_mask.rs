@@ -395,6 +395,77 @@ mod tests {
                 1703,
             ),
         ];
+        verify_replacement_poses(cases);
+    }
+
+    #[test]
+    fn native_pike_family_has_authoritative_long_body_and_real_rear_poses() {
+        let cases: [(&str, usize, &[u8], u32, u32, usize); 6] = [
+            (
+                "pikeling",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeling-front.2bpp"
+                ),
+                0x1f9ee47b,
+                0x581a5315,
+                637,
+            ),
+            (
+                "pikeling",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeling-back.2bpp"
+                ),
+                0x2d735536,
+                0xd626d275,
+                839,
+            ),
+            (
+                "pikeman",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeman-front.2bpp"
+                ),
+                0x4b148aa6,
+                0xe7eb7eeb,
+                1099,
+            ),
+            (
+                "pikeman",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/pikeman-back.2bpp"
+                ),
+                0xd6b76d49,
+                0xcd0bd9f7,
+                1124,
+            ),
+            (
+                "musketunge",
+                56,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/musketunge-front.2bpp"
+                ),
+                0x73858b82,
+                0x53fbd2dc,
+                1505,
+            ),
+            (
+                "musketunge",
+                48,
+                include_bytes!(
+                    "../../../planning/minnesota/pokemon/native-craft-20261227/preimages/musketunge-back.2bpp"
+                ),
+                0x057a080b,
+                0x436178af,
+                1485,
+            ),
+        ];
+        verify_replacement_poses(cases);
+    }
+
+    fn verify_replacement_poses(cases: [(&str, usize, &[u8], u32, u32, usize); 6]) {
         let crc = |data: &[u8]| {
             let mut hash = flate2::Crc::new();
             hash.update(data);

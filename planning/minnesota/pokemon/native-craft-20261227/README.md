@@ -52,3 +52,26 @@ The static guide now stages 24 PNGs (six stable source species, both views,
 both palettes) in one content-addressed release. No field-sprite, ID, type,
 moves, ecology or story changes. The staged predecessor regression exercises
 all 225 entries and confirms unrelated art/archived content unchanged.
+
+## Northern pike and muskellunge line
+
+Pikeling/Pikeman/Musketunge (MN_263/264/265) receive six full original native
+pose drawings. The old small shark-like profiles were weak and their
+silhouettes did not convincingly communicate a northern pike evolution.
+The new line shifts from a green alert spotted fry, to a longer gold/teal
+lance-jawed pike with a shaped gill plate, to a broad silver/charcoal muskie
+whose asymmetric diving pose has a biological pressure-chamber cheek
+and muscular lateral bars. Each has a flattened snout, real fork tail,
+separately placed rear dorsal/anal fins, near-side pectoral and meaningful
+fin rays; no manufactured weapon or armor. The actual rear three-quarter
+poses show the dorsal flank, posterior fins and natural cheek backs rather
+than an eye pasted onto the rear. Exact native rgb555 and shiny colors are
+unchanged, as are types, levels, moves, field sprites and IDs.
+
+All six original CRCs and independent source SHA256s are authenticated.
+Explicit transparent masks and four visible inks are verified by the
+complete native renderer portrait path; each silhouette is 8-connected.
+Actual direct Rust verification (shared dependency rlib read-only, output
+isolated) passed all seven portrait-mask tests, including the wool,
+hibernation and pike families. The staged website assets now total 36
+normal/shiny PNGs across exactly nine native species.
