@@ -24,111 +24,20 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     true
 }
 
+#[path = "crook_sculpt.rs"]
+mod crook_sculpt;
+
 fn marten(m: &mut Model, adult: bool) {
     let gap = if adult { 37 } else { 24 };
     let neck = if adult { 38 } else { 49 };
-    let r = if adult { 17 } else { 20 };
     let face = if adult { DARK } else { LIGHT };
-    // A continuous branch with two bends and a single split at the tip.
-    m.taper(BODY, face, [0, 41, gap], [0, 57, 0], r, r);
-    m.taper(BODY, face, [0, 57, 0], [0, 41, -gap], r, r);
-    m.ball(BODY, LIGHT, [0, 61, 0], [r, r - 3, r]);
-    m.ball(BODY, face, [0, 43, -gap], [r, r, r]);
-    let brush = m.brush([0, 41, -gap + 8]);
-    let fork = [12, 78, -gap - 29];
-    super::plume(
-        m,
-        brush,
-        [face, LIGHT],
-        [
-            [0, 36, -gap + 9],
-            [9, 52, -gap - 25],
-            [11, 57, -gap - 26],
-            [12, 91, -gap - 29],
-        ],
-        [12, 11],
-        Vec3::X,
-    );
-    for s in [-1, 1] {
-        super::plume(
-            m,
-            brush,
-            [LIGHT, DARK],
-            [
-                [11, 65, -gap - 27],
-                fork,
-                [12 + s * 15, 86, -gap - 29],
-                [
-                    12 + s * if adult { 23 } else { 17 },
-                    if adult { 107 } else { 99 },
-                    -gap - 32,
-                ],
-            ],
-            [8, 7],
-            Vec3::Z,
-        );
-        // The stripe breaks at the shoulder, then runs all the way to the fork.
-        super::plume(
-            m,
-            BODY,
-            [LIGHT, DARK],
-            [
-                [s * 11, 48, gap],
-                [s * 18, 66, gap / 2],
-                [s * 14, 67, -gap / 2],
-                [s * 12, 47, -gap],
-            ],
-            [4, 6],
-            Vec3::X,
-        );
-        m.taper(BODY, LIGHT, [s * 5, 56, gap], [s * 5, 67, 1], 10, 11);
-        m.taper(BODY, LIGHT, [s * 5, 66, 2], [s * 5, 53, -gap], 11, 9);
-    }
-    for (s, front, hind) in LEGS {
-        for (joint, z) in [(front, gap), (hind, -gap)] {
-            super::leg(m, joint, DARK, [s * 10, 44, z], [s * 15, 9, z - 4], [9, 6]);
-            super::paw(m, joint, DARK, DARK, [s * 15, z], 10);
-        }
-    }
-    m.ball(BODY, face, [0, 45, gap], [r, r + 3, r]);
-    super::head(
-        m,
-        super::Skull::Canine,
-        face,
-        [0, neck, gap + 14],
-        [21, 18, 18],
-    );
-    m.pair(HEAD, face, [16, neck + 12, gap + 8], [7, 8, 7]);
-    m.pair(
-        HEAD,
-        if adult { LIGHT } else { DARK },
-        [16, neck + 13, gap + 13],
-        [4, 5, 4],
-    );
-    let mask = if adult { INK } else { DARK };
-    m.ball(
-        HEAD,
-        if adult { DARK } else { WHITE },
-        [0, neck - 6, gap + 26],
-        [14, 8, 10],
-    );
-    for s in [-1, 1] {
-        m.leaf(
-            HEAD,
-            mask,
-            [s * 8, neck + 5, gap + 28],
-            [s * 21, neck - 4, gap + 15],
-            6,
-            5,
-        );
-        m.tilt(
-            HEAD,
-            mask,
-            [s * 16, neck + 14, gap + 9],
-            [6, 3, 7],
-            [0, 0, -s * 29],
-        );
-    }
+    let name = if adult { "crookveil" } else { "crookit" };
+    // The original fork-tail root, native gaze, nose, jaw, and whiskers
+    // remain exactly where the live animation expects them. The continuous
+    // torso, pointed mature crests, cheek, four paws and forked brush are
+    // original evaluated and editable Blender anatomy.
+    m.brush([0, 41, -gap + 8]);
+    crook_sculpt::append(m, name);
     super::glare(m, [10, neck + 1, gap + 29], 5, face);
     super::nose(m, [neck - 3, gap + 36], 5);
     super::chin(
@@ -163,7 +72,12 @@ fn bear(m: &mut Model, adult: bool) {
     m.pair(lid, WHITE, [15, 65, gap + 39], [6, 7, 5]);
     m.eyes(HEAD, [0, 65, gap + 43], 15, 6);
     for s in [-1, 1] {
-        m.brow([s * 15, 73, gap + 37], DARK, [9, 3, 5], s * if adult { 18 } else { 4 });
+        m.brow(
+            [s * 15, 73, gap + 37],
+            DARK,
+            [9, 3, 5],
+            s * if adult { 18 } else { 4 },
+        );
     }
 }
 
@@ -190,7 +104,12 @@ fn trail_wolf(m: &mut Model, stage: i32) {
     m.pair(lid, WHITE, [13, y + 2, z + 18], [6, 7, 5]);
     m.eyes(HEAD, [0, y + 2, z + 21], 13, 6);
     for s in [-1, 1] {
-        m.brow([s * 13, y + 10, z + 17], DARK, [8, 3, 4], s * if stage == 0 { 4 } else { 20 });
+        m.brow(
+            [s * 13, y + 10, z + 17],
+            DARK,
+            [8, 3, 4],
+            s * if stage == 0 { 4 } else { 20 },
+        );
     }
     super::nose(m, [y - 6, z + 30 + stage * 3], 6);
     let jaw = m.jaw([0, y - 11, z + 16]);
@@ -204,7 +123,11 @@ fn copper_wolf(m: &mut Model) {
     // not a stack of armor leaves or pointed fur. Native gait preserved.
     m.brush([0, 49, -39]);
     for s in [-1, 1] {
-        let crest = if s < 0 { super::super::CREST } else { super::super::RIGHT_CREST };
+        let crest = if s < 0 {
+            super::super::CREST
+        } else {
+            super::super::RIGHT_CREST
+        };
         m.hinge(crest, [s * 14, 75, 48]);
     }
     super::super::starter_sculpts::append(m, "verdigrim");
