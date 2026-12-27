@@ -135,6 +135,12 @@ mod tests {
                 Gaze::for_species(species),
             );
             assert!(super::super::sculpt(&mut m, species));
+            if species == "hushbat" {
+                assert_eq!(m.hinges[LEFT], Some(Vec3::new(-11.,62.,-6.)));
+                assert_eq!(m.hinges[RIGHT], Some(Vec3::new(11.,62.,-6.)));
+                assert_eq!(m.hinges[LEFT_TIP], Some(Vec3::new(-14.,56.,10.)));
+                assert_eq!(m.hinges[RIGHT_TIP], Some(Vec3::new(14.,56.,10.)));
+            }
             assert!(m.owners.contains(&LEFT) && m.owners.contains(&RIGHT));
             assert!(m.owners.contains(&CREST) && m.owners.contains(&RIGHT_CREST));
             assert!(!m.eyes.is_empty());

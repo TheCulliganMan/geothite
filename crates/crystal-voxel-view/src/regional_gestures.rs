@@ -404,6 +404,19 @@ fn wingbeat(style: Gesture, t: f32, pose: &mut Pose) {
 // additional timers, controller updates or per-frame species lookup.
 fn details(name: &str, t: f32, pose: &mut Pose) {
     match name {
+        "hushbat" => {
+            // Unlike the broad flying bats, its resting wrap has almost no
+            // lateral lever. Open the folded sleeve at its real shoulder,
+            // and roll the thumb outward on the power stroke. Keep the
+            // exact six-beat Burst cadence and existing continuous keys.
+            let angle = TAU * 6. * t + 0.53 * (TAU * t).sin();
+            let (wave, lag) = angle.sin_cos();
+            for (arm, tip, side) in [(LEFT, LEFT_TIP, -1.), (RIGHT, RIGHT_TIP, 1.)] {
+                pose[arm].rotation *= Quat::from_rotation_z(side * 0.26 * wave);
+                pose[tip].rotation *= Quat::from_rotation_z(side * 0.16 * wave)
+                    * Quat::from_rotation_y(-side * 0.16 * (1. - lag));
+            }
+        }
         "flurrit" | "hareskift" | "velvawn" | "kindlit" | "rimepelt" | "borealynx" => {
             // Pick up a sound with one ear, listen with the other, release.
             let long = matches!(name, "flurrit" | "hareskift");

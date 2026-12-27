@@ -154,6 +154,11 @@ fn bat(m: &mut Model, name: &str) {
     }
     for (s, arm, tip) in WINGS {
         if resting {
+            // Mount the folded membranes at the actual upper mantle and
+            // inner thumb roots. The ordinary lateral wing pivots lie part
+            // way down this tightly wrapped bat's anatomy.
+            m.hinge(arm, [s * 11, 62, -6]);
+            m.hinge(tip, [s * 14, 56, 10]);
             // The folded thumb grips the opposing panel over the belly.
             m.taper(tip, LIGHT, [s * 17, 36, 23], [s * 9, 32, 30], 5, 3);
             m.taper(tip, DARK, [s * 10, 33, 29], [s * 6, 26, 30], 3, 0);
