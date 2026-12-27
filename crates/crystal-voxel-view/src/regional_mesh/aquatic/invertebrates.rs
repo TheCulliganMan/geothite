@@ -9,11 +9,12 @@ use super::super::{
 };
 use super::{SIDES, curve, eyes, mantle, mouth, point, sweep};
 
+mod snail;
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
-        "snugslug" => snail(m, 1),
-        "mantlsnail" => snail(m, 2),
-        "cloisterra" => snail(m, 3),
+        "snugslug" => snail::sculpt(m, 0),
+        "mantlsnail" => snail::sculpt(m, 1),
+        "cloisterra" => snail::sculpt(m, 2),
         "clinklaw" => crayfish(m, false),
         "trapnack" => crayfish(m, true),
         "driptip" => limestone(m, 1),
@@ -29,111 +30,6 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         _ => return false,
     }
     true
-}
-
-fn snail(m: &mut Model, stage: i32) {
-    let width = 19 + 7 * stage;
-    let height = 26 + 6 * stage;
-    // Broad muscular foot with an undulating margin below the mantle.
-    let [foot, rim] = [LIGHT, DARK].map(|i| m.pigment(i));
-    m.surface(BODY, "mantle fringe", [48, 22], |row, theta| {
-        let t = row as f32 / 22.;
-        let (z, x) = theta.sin_cos();
-        let wave = (theta * 14.).cos();
-        let r = (t * PI).sin().max(0.).powf(0.46) * (1. + wave * 0.045);
-        let p = Vec3::new(
-            x * r * (width + 4) as f32,
-            28. * t + wave * r * 1.3,
-            z * r * (45 + stage * 5) as f32 - 1.,
-        );
-        (p, foot.lerp(rim, ((0.43 - t) * 3.).clamp(0., 1.)))
-    });
-    let [shell, band, white] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));
-    mantle(
-        m,
-        BODY,
-        [0, height + 10, -9],
-        [width + 1, height, 32 + 6 * stage],
-        |p| {
-            let growth = (p.z * 10. + p.y * 7. + p.x.abs() * 8.).cos();
-            let rim = (p.y * 0.87 + p.z * 0.32 - 0.53)
-                .abs()
-                .min((p.y - 0.28 * (p.x * 6.).cos() + 0.09 * stage as f32).abs());
-            let gleam = ((p.y - p.z * 0.4 - 0.76) * 2.4).clamp(0., 0.69);
-            shell.lerp(band, (1. - 7. * rim).max(0.)).lerp(white, gleam) * (0.94 + growth * 0.06)
-        },
-    );
-    m.ball(HEAD, LIGHT, [0, 32, 36], [24, 21, 20]);
-    let jaw = mouth(m, LIGHT, [26, 60], 13, 16, 5 - stage);
-    for (s, arm, _, _) in SIDES {
-        m.hinge(arm, [s * (width - 9), 21, 11]);
-        // Short tactile tentacles curve out below the long eye stalks.
-        sweep(
-            m,
-            jaw,
-            Vec3::Y,
-            20,
-            |t| {
-                Vec3::new(
-                    s as f32 * (11. + (8. + stage as f32 * 2.) * t),
-                    26. + 6. * t * t,
-                    46. + 17. * t,
-                )
-            },
-            |t, _| (4. - 2. * t + 1.7 * t.powi(7), band.lerp(shell, t.powi(3))),
-        );
-        let eye_y = if stage == 3 { 42 } else { 60 };
-        m.taper(HEAD, LIGHT, [s * 11, 33, 44], [s * 15, eye_y, 49], 6, 4);
-        m.ball(HEAD, LIGHT, [s * 15, eye_y, 49], [10, 11, 9]);
-        m.tilt(
-            arm,
-            LIGHT,
-            [s * (width - 5), 17, 26],
-            [13, 10, 27],
-            [13, -22 * s, 0],
-        );
-        // Both flanks carry a spiral in relief.
-        sweep(
-            m,
-            BODY,
-            Vec3::X,
-            88,
-            |t| {
-                let (a, b) = (t * TAU * 1.46).sin_cos();
-                let r = 0.12 + 0.68 * t;
-                let x = (1. - r * r).sqrt() * (width + 1) as f32;
-                Vec3::new(
-                    s as f32 * x,
-                    height as f32 * (1. + r * a) + 10.,
-                    (32 + 6 * stage) as f32 * r * b - 9.,
-                )
-            },
-            |t, z| {
-                let seam = (z * s as f32).max(0.);
-                (2.1 + 3.6 * t, band.lerp(shell, 0.78 * seam))
-            },
-        );
-    }
-    eyes(m, [if stage == 3 { 42 } else { 60 }, 54], 15, 6);
-    if stage >= 2 {
-        m.tilt(
-            BODY,
-            LIGHT,
-            [0, height + 10, -30 - 6 * stage],
-            [width - 11, 6, 9],
-            [14, 0, 0],
-        );
-        m.tilt(BODY, LIGHT, [0, 56, 12], [width + 3, 14, 29], [-22, 0, 0]);
-        m.tilt(BODY, DARK, [0, 61, 10], [width, 14, 30], [-22, 0, 0]);
-        m.pair(BODY, LIGHT, [15, 75, -6], [7, 4, 9]);
-    }
-    if stage == 3 {
-        m.tilt(BODY, LIGHT, [0, 63, 28], [49, 10, 33], [11, 0, 0]);
-        m.tilt(BODY, DARK, [0, 69, 24], [46, 11, 33], [11, 0, 0]);
-        m.ball(BODY, DARK, [0, 71, -4], [32, 20, 31]);
-        m.pair(BODY, LIGHT, [13, 88, -3], [9, 5, 8]);
-        m.ball(BODY, LIGHT, [0, 82, 18], [7; 3]);
-    }
 }
 
 fn crayfish(m: &mut Model, trapped: bool) {

@@ -1033,3 +1033,27 @@ fn snapper_native_original_shell_and_independent_bite_remain_attached_in_motion(
         }
     }
 }
+
+#[test]
+fn native_sanctuary_snails_preserve_shell_aperture_and_attached_moving_face() {
+    for name in ["snugslug","mantlsnail","cloisterra"] {
+        let rig=fixture(name);
+        check_skin(&rig);
+        assert!(rig.anatomy.iter().any(|p|p.name.contains("closed living shell with carved bilateral spiral")));
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("embedded continuous spiral growth ridge")).count(),2);
+        assert!(rig.anatomy.iter().any(|p|p.name.contains("curved animated lower snail lip")));
+        let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+        for (i,clip) in [Clip::Idle,Clip::Attack,Clip::Hit].into_iter().enumerate() {
+            for step in 0..4 {
+                let at=step as f32/4.*rig.clip(clip).duration;
+                rig.sample_into(clip,at,Playback::Clamp,&mut pose).expect("original snail native pose");
+                check_attachments(&rig,&pose,i*4+step);
+            }
+        }
+        for step in 0..4 {
+            let t=step as f32/4.;
+            rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+            check_attachments(&rig,&pose,12+step);
+        }
+    }
+}
