@@ -919,7 +919,7 @@ pub(crate) mod validation {
             let stance = 0.54 - 0.32 * run;
             for side in 0..2 {
                 for lag in [0., 0.08, 0.35, 0.8, 1.9] {
-                    let mut prior = None;
+                    let mut prior: Option<f32> = None;
                     for k in 0..=400 {
                         let contact = k as f32 / 400. * TAU;
                         let actual = (contact + side as f32 * PI).rem_euclid(TAU);
