@@ -175,7 +175,9 @@ pub(super) fn to_bemidji(c: &mut VisibleShellController, r: &CrystalRuntime, lan
         .global
         .contains_key("EVENT_MN_N2_ITASCA_WITNESSED")
     {
-        walk_to(c, r, (4, 24 + lane));
+        if std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_none() {
+            walk_to(c, r, (4, 24 + lane));
+        }
     } else {
         travel(c, GameButton::Right, "MnBemidji", (4, 24 + lane as i16));
     }
