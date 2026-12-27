@@ -280,7 +280,10 @@ fn cinematic_late_retired_depot_does_not_replay_or_move_passenger() -> Result<()
 fn cinematic_late_ely_north_arrival_eino_points_south() -> Result<()> {
     let (root, r, _) = interior_life::load();
     let receipt = "EVENT_MN_N2_ELY_ARRIVAL_SEEN";
-    let mut c = interior_life::fixture(&root, &r, "MnR13C00R02", (34, 127));
+    // The native League road connection declares the two south-edge
+    // lanes (34,31)/(35,31) -> Ely (24,0)/(25,0); the old y127 was
+    // outside the actual route. Cross the first lane by real input.
+    let mut c = interior_life::fixture(&root, &r, "MnR13C00R02", (34, 31));
     for i in 0..8 {
         c.shell.shell.award_badge(RuntimeBadgeRegion::Johto, i)?;
     }
