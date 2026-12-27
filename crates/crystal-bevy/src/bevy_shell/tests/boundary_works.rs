@@ -1426,6 +1426,32 @@ fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<(
 #[ignore = "isolated restored Intake checkpoint"]
 fn boundary_quality_intake_freight_lift_requires_the_rescue() -> Result<()> {
     let (root, r, _) = interior_life::load();
+    // Inspect the effective runtime's closing pages, AFTER every overlay.
+    // Character continuity used to erase the elevator directions entirely.
+    let closing = r.data().maps[INTAKE].scripts["MnArcIntakeDoneText"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|row| row["args"][0].as_str())
+        .map(|row| row.trim_matches('"'))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let ordered = [
+        "Read CLEAN BYPASS again",
+        "up to CEDAR TACKLE",
+        "ride to DULUTH",
+        "eighth badge",
+        "north to ELY",
+    ];
+    let mut remainder = closing.as_str();
+    for instruction in ordered {
+        remainder = remainder
+            .split_once(instruction)
+            .unwrap_or_else(|| {
+                panic!("missing or out-of-order rescue direction {instruction}: {closing}")
+            })
+            .1;
+    }
     let base = [
         CLEAR,
         CHIEF,

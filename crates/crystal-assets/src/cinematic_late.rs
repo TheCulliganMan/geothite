@@ -1368,7 +1368,7 @@ impl GameDataSet {
                 CEDAR,
                 &[
                     "ASSISTANT: I stayed when the radio told us to leave. I watched the fish pool empty into a pipe under this shop!",
-                    "HALE won't let us down. Please confront him at the counter.",
+                    "HALE won't let us go downstairs. He's guarding the rack. Please confront him at the counter.",
                 ],
             );
             let pose = stage(
