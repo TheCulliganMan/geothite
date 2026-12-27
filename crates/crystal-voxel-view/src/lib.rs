@@ -38,7 +38,7 @@ mod barn;
 mod battle_species_models;
 mod pokemon_appearance;
 mod regional_mesh;
-pub use regional_species::{is_regional_species, prepare_regional_species};
+pub use regional_species::{is_regional_species, prepare_regional_species, regional_species_prepared};
 pub(crate) use species_rig::regional_species;
 mod battle_tower;
 mod battle_view;

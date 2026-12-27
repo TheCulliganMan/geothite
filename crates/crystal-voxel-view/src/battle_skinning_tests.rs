@@ -28,6 +28,16 @@ fn close_pose(a: &[Transform], b: &[Transform]) {
 }
 
 #[test]
+fn immutable_per_rig_influence_boxes_reuse_exact_bounds_without_geometry_copy() {
+    let rig=crate::species_rig::for_species("MEW").unwrap();
+    let first=cached_influence_bounds(rig);
+    let second=cached_influence_bounds(rig);
+    assert!(Arc::ptr_eq(&first,&second));
+    assert_eq!(first.as_ref(),influence_bounds(rig).as_slice());
+    assert_eq!(first.len(),rig.joints.len());
+}
+
+#[test]
 fn posed_bounds_match_corners_for_affine_joint_transforms() {
     let lo = Vec3::new(-0.1, -1.2, 0.65);
     let hi = Vec3::new(2.1, 0.9, 1.8);

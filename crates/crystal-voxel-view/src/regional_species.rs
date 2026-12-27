@@ -1,7 +1,7 @@
 //! Lazy, pack-colored skins shared by battles and field actors.
 //! The renderer has one immutable verified pack for the lifetime of its app.
 
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use bevy::prelude::{Mat4, Transform, Vec3};
 
@@ -33,6 +33,14 @@ struct CachedSkin {
 }
 
 static RIGS: [OnceLock<CachedSkin>; ROSTER.len()] = [const { OnceLock::new() }; ROSTER.len()];
+// The field lookahead and the actual battle publisher can request the same
+// skin. Serialize only that species' cold construction, not different species
+// or any cached access. Missing/malformed pack art still retries honestly.
+static BUILD_LOCKS: [Mutex<()>; ROSTER.len()] = [const { Mutex::new(()) }; ROSTER.len()];
+
+pub fn regional_species_prepared(species: &str) -> bool {
+    slot(species).is_some_and(|i| RIGS[i].get().is_some())
+}
 
 /// Original full-figure front and rear portrait from one verified species bank.
 pub(crate) struct RegionalSpeciesArt {
@@ -85,19 +93,28 @@ pub fn prepare_regional_species(species: &str, read: impl FnMut(&str) -> Option<
     let Some(i) = slot(species) else { return false };
     let name = ROSTER[i].1;
     if RIGS[i].get().is_none() {
+        let _lock = BUILD_LOCKS[i].lock().unwrap_or_else(|err| err.into_inner());
+        if RIGS[i].get().is_some() {
+            return true;
+        }
+        let _trace = crate::loading_trace::span(
+            "battle.species_build",
+            || serde_json::json!({"species":species,"thread":std::thread::current().name()}),
+        );
         let Some(mut model) = RegionalSpeciesArt::read(name, read)
             .as_ref()
             .and_then(|art| regional_mesh::build(name, art))
         else {
             return false;
         };
-        RIGS[i].get_or_init(|| {
+        let cached = RIGS[i].get_or_init(|| {
             let paint = std::mem::take(&mut model.paint);
             CachedSkin {
                 rig: skin(name, model),
                 paint,
             }
         });
+        crate::battle_view::warm_species_visibility(&cached.rig);
     }
     true
 }
