@@ -25,6 +25,8 @@ pub(in crate::mesh) mod hatchery;
 mod home;
 #[path = "northstar_room_relief/ice.rs"]
 mod ice;
+#[path = "northstar_room_relief/jo_home.rs"]
+mod jo_home;
 #[path = "northstar_room_relief/link.rs"]
 mod link;
 #[path = "northstar_room_relief/luminaires.rs"]
@@ -49,8 +51,11 @@ struct Plan {
 fn plans() -> &'static [Plan] {
     static PLANS: OnceLock<Vec<Plan>> = OnceLock::new();
     PLANS.get_or_init(|| {
-        serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
-            .expect("reviewed native room relief plans")
+        let mut all: Vec<Plan> = serde_json::from_str(include_str!("northstar_room_relief/plans.json"))
+            .expect("reviewed native room relief plans");
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/jo_home.json"))
+            .expect("source-authenticated dispatcher residence"));
+        all
     })
 }
 /// These source-complete projected rooms have explicit native relief. Their
@@ -170,6 +175,7 @@ pub(super) fn resolve(
             result.push(pp);
         }
     }
+    jo_home::prune_partial(p, grid, &mut result, reserved);
     result
 }
 
@@ -380,7 +386,8 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
-        if boundary_plant::floor(self, role)
+        if jo_home::floor(self, role)
+            || boundary_plant::floor(self, role)
             || city_fixtures::floor(self, role)
             || clinic::floor(self, role)
             || home::floor(self, role)
@@ -698,6 +705,7 @@ pub(super) fn append(
     link::append(mesh, grid, plots);
     ice::append(mesh, grid, plots);
     home::append(mesh, grid, plots);
+    jo_home::append(mesh, grid, plots);
     clinic::append(mesh, grid, plots);
     city_fixtures::append(mesh, grid, plots);
     boundary_plant::append(mesh, grid, plots);

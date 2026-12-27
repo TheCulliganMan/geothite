@@ -18,6 +18,104 @@ use super::{
     pokemon_overworld_context_canvas_scaled, tile_animation_app, winona,
 };
 
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn jo_home_native_architecture_receipt() {
+    use super::super::{publish_visual_world_frame, render_playfield};
+    use bevy::prelude::{IntoScheduleConfigs, Update};
+    use crystal_render_api::VisualWorldFrame;
+    let (root, runtime) = winona::load();
+    let name = "MnMinneapolisDispatcherHouse";
+    let map = &runtime.data().maps[name];
+    let plan: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../crystal-voxel-view/src/mesh/northstar_room_relief/jo_home.json"
+    ))
+    .unwrap();
+    assert_eq!((map.attributes.width, map.attributes.height), (7, 4));
+    assert_eq!(map.attributes.tileset_name, plan["bank"].as_str().unwrap());
+    let bank = &runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    let mut expected = Vec::new();
+    for (z, row) in plan["rows"].as_array().unwrap().iter().enumerate() {
+        for (x, cell) in row.as_str().unwrap().as_bytes().chunks_exact(3).enumerate() {
+            if cell[2] == b'.' {
+                continue;
+            }
+            let id = u16::from_str_radix(std::str::from_utf8(&cell[..2]).unwrap(), 16).unwrap();
+            assert_eq!(map.blocks[z / 2 * 7 + x / 2], id);
+            let token = &bank[&format!("{id:02x}")][z % 2 * 2 + x % 2];
+            assert!(
+                matches!(token.as_str(), "WALL" | "BOOKSHELF" | "MART_SHELF"),
+                "{x},{z}: {token}"
+            );
+            assert!(
+                !map.events
+                    .warps
+                    .iter()
+                    .any(|w| (w.x as usize, w.y as usize) == (x, z))
+            );
+            assert!(
+                !map.objects
+                    .iter()
+                    .any(|a| (a.x as usize, a.y as usize) == (x, z))
+            );
+            expected.push((x, z));
+        }
+    }
+    assert_eq!(expected.len(), 38);
+    let controller = fixture(&root, &runtime, name, (7, 4));
+    let mut app = super::menu_render_test_app(controller.shell);
+    app.init_resource::<VisualWorldFrame>()
+        .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+    app.update();
+    app.update();
+    let f = app.world().resource::<VisualWorldFrame>();
+    assert!(f.active);
+    let before = app
+        .world()
+        .resource::<BevyRuntimeShell>()
+        .shell
+        .snapshot()
+        .unwrap()
+        .state_checksum;
+    let mesh = crystal_voxel_view::audit_terrain_mesh_with_images(
+        f,
+        app.world().resource::<Assets<Image>>(),
+    )
+    .unwrap();
+    let mut seen = 0;
+    for (x, z) in expected {
+        let x = x as i32 * 2 - f.grid_origin.x;
+        let z = z as i32 * 2 - f.grid_origin.y;
+        if x < 0 || z < 0 || x + 1 >= f.grid_size.x as i32 || z + 1 >= f.grid_size.y as i32 {
+            continue;
+        }
+        for (dx, dz) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let i = (z + dz) as usize * f.grid_size.x as usize + (x + dx) as usize;
+            assert_eq!(
+                mesh.authored_cells[i],
+                Some("northstar/room-relief"),
+                "live Jo native source owner"
+            );
+            assert_eq!(mesh.footing_heights[i], 0.);
+        }
+        seen += 1;
+    }
+    assert!(
+        seen >= 22,
+        "native Jo viewport must exercise the architecture, got {seen}"
+    );
+    assert_eq!(
+        before,
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .shell
+            .snapshot()
+            .unwrap()
+            .state_checksum
+    );
+}
+
 #[test]
 #[ignore = "requires Minnesota homes in CRYSTAL_WINONA_TEST_PACK"]
 fn home_furnishings_reach_the_native_viewport() {
