@@ -1491,3 +1491,50 @@ fn regional_actor_occlusion_native_and_guide_review() -> Result<()> {
     }
     Ok(())
 }
+
+/// The old International Falls preview put perennial bright-blue ski grooves
+/// across the municipal lawn. Native block 7 is a normal FLOOR (not ICE).
+/// The authentic winter artwork must only be visible with live snow cover;
+/// all four source metatiles and walk permissions remain unchanged.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_ART_PROOF_DIR"]
+fn international_falls_actual_ski_stripe_is_lawn_in_thaw_and_snow_in_winter() -> Result<()> {
+    let out=PathBuf::from(env::var("NORTHSTAR_ART_PROOF_DIR")?);
+    fs::create_dir_all(&out)?;
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    const MAP:&str="MnInternationalFalls";
+    let map=&runtime.data().maps[MAP];
+    assert_eq!(map.attributes.tileset_name,"mn_international_falls");
+    let width=usize::from(map.attributes.width);
+    for x in 11..15 {
+        assert_eq!(map.blocks[7*width+x],7,"original authored ski stripe must survive");
+        for yy in 14..=15 {
+            for xx in (x*2)..(x*2+2) {
+                assert_eq!(interior_life::collision(&runtime,map,(xx as i16,yy)),Some("FLOOR"));
+            }
+        }
+    }
+    let mut crops=Vec::new();
+    for (period,date,hour) in [("day",green,12),("night",green,22),("snow-day",snow,12),("snow-night",snow,22)] {
+        let (terrain,ox,oy)=frame(&root,&runtime,MAP,TilePosition::new(26,14),date,hour,None)?;
+        let left=u32::try_from(22*16-ox)?;
+        let top=u32::try_from(14*16-oy)?;
+        ensure!(left+8*16<=terrain.width() && top+2*16<=terrain.height(),"complete authentic stripe crop");
+        let crop=imageops::crop_imm(&terrain,left,top,8*16,2*16).to_image();
+        assert!(crop.pixels().all(|p| p[3]>=254));
+        let count=|pred:fn(u8,u8,u8)->bool| crop.pixels().filter(|p|pred(p[0],p[1],p[2])).count();
+        let turf=count(|r,g,b| i16::from(g)-i16::from(r)>8 && i16::from(g)-i16::from(b)>8);
+        let frost=count(|r,g,b| r>=145 && g>=165 && b>=170 && b>=r);
+        eprintln!("{MAP} {period}: actual ski stripe turf={turf}, frost={frost}");
+        if period=="day" { ensure!(turf>2048 && frost<128,"summer must show actual green lawn, not old ski ice"); }
+        if period=="snow-day" { ensure!(frost>2048 && turf<128,"winter must retain pale snow and ski grooves"); }
+        write_png(&out.join(format!("falls-ski-stripe-{period}.png")),crop.clone())?;
+        let sx=left.saturating_sub(32);let sy=top.saturating_sub(32);
+        write_png(&out.join(format!("falls-civic-{period}.png")),imageops::crop_imm(&terrain,sx,sy,192.min(terrain.width()-sx),96.min(terrain.height()-sy)).to_image())?;
+        crops.push(crop);
+    }
+    assert_ne!(crops[0],crops[2],"day season must affect the actual source stripe");
+    assert_ne!(crops[1],crops[3],"night season must affect the actual source stripe");
+    Ok(())
+}
