@@ -46,17 +46,22 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
                 d.hat,
                 Hat::Bucket | Hat::Alpine | Hat::Top | Hat::Straw | Hat::Hardhat
             );
-            crown(m, d, c, ease);
-            if wrap
-                || matches!(
-                    d.hat,
-                    Hat::Cap | Hat::Backcap | Hat::Visor | Hat::Cycle | Hat::Sailor
-                )
-            {
-                brim(m, d, c, wrap, ease);
-            }
-            if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
-                helmet(m, d, c, ease);
+            let ranger = d.semantic_source() == "mn_var_field_ranger";
+            if d.hat == Hat::Cap && (style.is_some() || ranger) {
+                super::super::authored_wardrobe::cap(m, d, c, ranger);
+            } else {
+                crown(m, d, c, ease);
+                if wrap
+                    || matches!(
+                        d.hat,
+                        Hat::Cap | Hat::Backcap | Hat::Visor | Hat::Cycle | Hat::Sailor
+                    )
+                {
+                    brim(m, d, c, wrap, ease);
+                }
+                if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
+                    helmet(m, d, c, ease);
+                }
             }
             // The ponytail's tie occupies the pompom opening.
             if d.hat == Hat::Knit && style.is_none_or(|s| s.haircut != PlayerHair::HighPony) {

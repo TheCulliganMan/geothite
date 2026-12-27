@@ -1,5 +1,6 @@
 //! Northstar's individual human meshes share the field skeleton and all its
 //! animation controllers. The source name is also the worker cache identity.
+mod authored_wardrobe;
 mod clothes;
 mod face;
 mod gear;
