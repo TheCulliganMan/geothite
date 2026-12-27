@@ -18,16 +18,18 @@ use crate::{
 #[test]
 #[ignore = "requires the Headwaters pack in CRYSTAL_FAIR_TEST_PACK"]
 fn city_consent_and_fair_lanes() -> Result<()> {
-    let pack = read_verified_compiled_game_pack(std::env::var("CRYSTAL_FAIR_TEST_PACK")?)?;
-    let mut data = pack.data;
+    let mut pack = read_verified_compiled_game_pack(std::env::var("CRYSTAL_FAIR_TEST_PACK")?)?;
+    let data = &mut pack.data;
     let unchanged = [
         "MnStPaulGym",
         "MnMinneapolisGym",
         "MnIceCargoBasement",
-        "MnR04C00R00",
         "MnMississippiConfluenceC01R00",
     ]
     .map(|map| (map, data.maps[map].objects.clone()));
+    const PARK: &str = "MnR04C00R00";
+    let park_before = data.maps[PARK].objects.clone();
+    let park_events_before = data.maps[PARK].map_event_section_commands.clone();
     let josie = data.maps["MnDuluth"].scripted_trainer_battles.clone();
     data.materialize_minnesota_talk()?;
     data.materialize_st_paul_fair_gate()?;
@@ -35,6 +37,76 @@ fn city_consent_and_fair_lanes() -> Result<()> {
         assert_eq!(actors, data.maps[map].objects, "{map}");
     }
     assert_eq!(josie, data.maps["MnDuluth"].scripted_trainer_battles);
+    // River Park is intentionally augmented by rose_walk during talk
+    // materialization. Preserve its original slots/events, and allow only
+    // the four authored garden visitors to be appended.
+    let park = &data.maps[PARK];
+    assert!(park.objects.starts_with(&park_before), "River Park original actors changed");
+    assert!(park.map_event_section_commands.starts_with(&park_events_before),
+        "River Park original event rows changed");
+    let expected_visitors = [
+        ("MN_R04_T03", "LIN", 14, 20, "UP", [14, 19]),
+        ("MN_R04_T04", "BEA", 8, 15, "LEFT", [7, 15]),
+        ("MN_R04_T05", "ROY", 35, 11, "UP", [35, 10]),
+        ("MN_R04_T06", "NELS", 40, 16, "DOWN", [40, 17]),
+    ];
+    let expected_new: Vec<_> = expected_visitors.iter()
+        .filter(|(id, ..)| !park_before.iter().any(|actor| actor.script == *id))
+        .map(|(id, ..)| *id)
+        .collect();
+    assert_eq!(park.objects[park_before.len()..].iter().map(|actor| actor.script.as_str())
+        .collect::<Vec<_>>(), expected_new);
+
+    // A static native movement graph, not a campaign run: the actual
+    // garden challenge approaches must be reachable without Surf.
+    let mut reachable = crate::northstar_cave_geometry::resting_tiles(
+        &pack, &pack.data.maps[PARK], [0, 18], false)?;
+    reachable.extend(crate::northstar_cave_geometry::resting_tiles(
+        &pack, &pack.data.maps[PARK], [55, 18], false)?);
+    let data = &pack.data;
+    let park = &data.maps[PARK];
+    for (id, name, x, y, direction, approach) in expected_visitors {
+        let actor = park.objects.iter().find(|actor| actor.script == id).context(id)?;
+        assert_eq!(park.objects.iter().filter(|actor| actor.script == id).count(), 1);
+        assert_eq!((actor.x, actor.y, actor.radius), (x, y, 2), "{id}");
+        assert_eq!(actor.object_type, "OBJECTTYPE_TRAINER");
+        assert_eq!(actor.object_identifier.as_deref(), Some(id));
+        assert_eq!(actor.sightline_direction_override.as_deref(), Some(direction));
+        let row = park.map_event_section_commands.iter().find(|row| {
+            row.command == "object_event" && row.args.get(11).is_some_and(|script| script == id)
+        }).context(id)?;
+        assert_eq!(row.args[9], "OBJECTTYPE_TRAINER");
+        assert_eq!(row.args[10], "2");
+        let request = &park.trainer_scripts[id];
+        let flag = format!("EVENT_MN_R04_TRAINER_{}", &id[id.len() - 2..]);
+        assert_eq!(request.trainer_id, id);
+        assert_eq!(request.event_flag, flag);
+        assert_eq!(data.trainers.get(id).context(id)?.name, name);
+        assert!(reachable.contains(&approach), "{id} unreachable from Route 4 entrances");
+        let mut visitor_state = GameState::reset_wram_for_new_game();
+        // Isolate this visitor's ray from other still-present trainers.
+        for (other, request) in &park.trainer_scripts {
+            if other != id {
+                visitor_state.flags.set_event_flag(&request.event_flag, true)?;
+            }
+        }
+        let lead = data.create_pokemon("BIRCHIT", 12, Dv::default())?;
+        assert!(visitor_state.storage.party.add_pokemon(lead));
+        visitor_state.sync_party_from_storage();
+        let session = data.overworld_session(PARK,
+            TilePosition::new(approach[0] as i16, approach[1] as i16), 0)?;
+        let sight = data.check_trainer_sight_after_step(&visitor_state, &session)?;
+        assert_eq!(sight.as_ref().map(|hit| hit.script.as_str()), Some(id), "{id}");
+        let result = data.resolve_map_trainer_interaction(
+            &mut visitor_state, PARK, PARK, id, 0, false)?;
+        let RuntimeMapTrainerInteractionOutcome::BattleStarted(
+            TrainerBattleStartStatus::Started(battle),
+        ) = result else {
+            anyhow::bail!("garden visitor battle failed: {id}");
+        };
+        assert_eq!(battle.trainer_id, id);
+        assert_eq!(battle.event_flag, flag);
+    }
     let state = GameState::reset_wram_for_new_game();
     for (map, x, y, expected) in [
         ("MnStPaul", 20, 29, None),
