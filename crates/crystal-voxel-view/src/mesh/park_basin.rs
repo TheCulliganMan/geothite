@@ -87,6 +87,44 @@ fn raw_basin(p: IVec2) -> Option<(usize, u16)> {
     (mask & (1u16 << ordinal) != 0).then_some((usize::from(z >= 10), block))
 }
 
+/// Own the south basin presentation only. The immutable native collision
+/// receipt has WALL on the entire ornamental rim, and WATER_21 on the
+/// central six movement tiles wide by four high (raw block $07).
+/// Do not claim the FLOOR halves of the $43 approach, the boardwalk, or
+/// any unrecognized/mixed source. All raw water cells in the interior are
+/// delivered back at the same native actor datum, including live ice holes.
+pub(super) const CHERRY_LANDSCAPE: &str = "northstar/spoonbridge-pond";
+fn cherry_source(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
+    let p=point(frame,t);
+    (40..56).contains(&p.y) && (48..68).contains(&p.x)
+        && (basin(frame,t)==Some(1) || super::minnesota_route_art::blocked_coping(frame,t))
+}
+pub(super) fn resolve_cherry_profiles(
+    frame:&VisualWorldFrame, cells:&[&VisualTile], shapes:&mut [crate::profile::CellShape],
+) {
+    for (t,shape) in cells.iter().zip(shapes) {
+        if cherry_source(frame,t) {
+            // This is the render profile, not the movement permission.
+            // No old sea-level ShoreBand/Water profile may manufacture a
+            // tall generic retaining wall before the site's own mesh.
+            *shape=crate::profile::CellShape::Flat;
+        }
+    }
+}
+pub(super) fn claim_cherry_landscape(
+    mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],
+    claimed:&mut [bool],buildings:&[bool],stools:&[bool],furniture:&[bool],
+) {
+    for (i,t) in cells.iter().enumerate() {
+        if cherry_source(frame,t) && !claimed[i] && !buildings[i] && !stools[i] && !furniture[i]
+            && mesh.authored_cells.get(i).is_some_and(Option::is_none)
+        {
+            claimed[i]=true;
+            mesh.authored_cells[i]=Some(CHERRY_LANDSCAPE);
+        }
+    }
+}
+
 fn basin(frame: &VisualWorldFrame, t: &VisualTile) -> Option<usize> {
     let s = &t.source;
     if frame.scenery_map_at(t.column, t.row) != MAP || s.tile_index != 0x14 {
@@ -164,6 +202,37 @@ fn remove_sampled_water(surface: &mut SurfaceMeshData, slots: &[Option<usize>], 
     }
     surface.indices = indices;
 }
+// Adjacent old shore passes may still generate a leftover solid cliff face
+// inside the newly claimed source footprint. Remove only terrain-tagged or
+// atlas-sampled faces, and only when all probes lie in owned south cells;
+// never touch the actual rail or temporary sculpture material.
+fn remove_cherry_relics(surface:&mut SurfaceMeshData,owned:&[bool],g:&GridGeometry,atlas:bool) {
+    let mut keep=Vec::with_capacity(surface.indices.len());
+    let u=g.tile_width.min(g.tile_height);
+    let contains=|v:Vec3| {
+        [-0.0003,0.,0.0003].into_iter().any(|dx|[-0.0003,0.,0.0003].into_iter().any(|dz|
+            new_bark::cell_at(g,v.x+u*dx,v.z+u*dz).is_some_and(|i|owned.get(i)==Some(&true))))
+    };
+    for tri in surface.indices.chunks_exact(3) {
+        let ids=[tri[0] as usize,tri[1] as usize,tri[2] as usize];
+        let p=ids.map(|i|Vec3::from_array(surface.positions[i]));
+        let center=(p[0]+p[1]+p[2])/3.;
+        let sampled=atlas && new_bark::sampled_cell(&ids.map(|i|surface.uvs[i]),g).is_some_and(|i|owned.get(i)==Some(&true));
+        let old_cliff=ids.iter().all(|&i|surface.uvs[i][0]>87900. && surface.uvs[i][0]<88300.
+            && surface.uvs[i][1]< -19900. && surface.uvs[i][1]>-20300.);
+        let old_green_bank=ids.iter().all(|&i| {
+            let [r,g,b,_]=surface.colors[i];g>r*1.04 && g>b*1.08
+        }) && (p[1]-p[0]).cross(p[2]-p[0]).normalize_or_zero().y.abs()<0.8
+            && p.iter().map(|q|q.y).fold(f32::NEG_INFINITY,f32::max)
+                -p.iter().map(|q|q.y).fold(f32::INFINITY,f32::min)>u*0.21;
+        let inside=p.into_iter().chain([(p[0]+p[1])*0.5,(p[1]+p[2])*0.5,(p[2]+p[0])*0.5,center]).all(contains)
+            && p.iter().all(|v|(v.x-center.x).abs()<u*2.1 && (v.z-center.z).abs()<u*2.1);
+        if !(inside && (sampled || old_cliff || old_green_bank)) {
+            keep.extend_from_slice(tri);
+        }
+    }
+    surface.indices=keep;
+}
 fn remove_old_ice(
     surface: &mut SurfaceMeshData,
     slots: &[Option<usize>],
@@ -228,6 +297,117 @@ fn append_formal_pool(mesh: &mut SurfaceMeshData, bounds: [f32; 4], level: f32, 
     );
 }
 
+/// Deliberately rounded ornamental shoreline, clipped to the exact raw
+/// south basin water glyphs. All central $07 movement cells are strictly
+/// inside this ellipse; only WALL decoration can transition into land.
+fn cherry_distance(x:f32,z:f32)->f32 {
+    let c=58.+0.25*((z-48.5)*0.47).sin();
+    let xr=(x-c)/9.;let zr=(z-48.5)/6.7;
+    ((xr*xr+zr*zr).sqrt()-1.)*6.7
+}
+fn split_cherry_triangle(tri:[bevy::prelude::Vec2;3],wet:bool)->Vec<bevy::prelude::Vec2> {
+    let mut out=Vec::with_capacity(4);
+    let mut prev=tri[2];let mut prev_d=cherry_distance(prev.x,prev.y);
+    for p in tri {
+        let d=cherry_distance(p.x,p.y);
+        if (d<0.)!=(prev_d<0.) {
+            out.push(prev.lerp(p,(prev_d/(prev_d-d)).clamp(0.,1.)));
+        }
+        if (d<0.)==wet {out.push(p);}
+        prev=p;prev_d=d;
+    }
+    out
+}
+fn cherry_terrace_height(distance:f32,level:f32,unit:f32)->f32 {
+    level+unit*0.15*(distance.max(0.)/0.85).clamp(0.,1.)
+}
+fn cherry_terrain_color(p:bevy::prelude::Vec2,d:f32,winter:bool)->[f32;4] {
+    let grain=new_bark::meadow_noise(p.x*1.7+13.,p.y*1.7-7.);
+    let near=Vec3::new(0.26,0.265,0.22);let far=Vec3::new(0.29,0.34,0.19);
+    let t=(d.max(0.)/1.35).clamp(0.,1.);
+    let mixed=near.lerp(far,t)+Vec3::splat(grain*0.045);
+    let snow=if winter {Vec3::new(0.73,0.82,0.86)}else{mixed};
+    mixed.lerp(snow,t).extend(1.).to_array()
+}
+fn append_cherry_triangle(
+    mesh:&mut SurfaceMeshData,points:[Vec3;3],colors:[[f32;4];3],uvs:[[f32;2];3],
+) {
+    let n=(points[1]-points[0]).cross(points[2]-points[0]);
+    if n.length_squared()<1e-8 {return;}
+    let n=n.normalize();
+    let idx=mesh.positions.len() as u32;
+    mesh.positions.extend(points.map(|v|v.to_array()));
+    mesh.colors.extend(colors);mesh.uvs.extend(uvs);
+    mesh.normals.extend([n.to_array();3]);mesh.indices.extend([idx,idx+1,idx+2]);
+}
+fn cherry_cell(
+    mesh:&mut SurfaceMeshData, p:IVec2,bounds:[f32;4],level:f32,wet_raw:bool,ice:bool,
+    winter:bool,g:&GridGeometry,origin:[i32;2],
+) {
+    use bevy::prelude::Vec2;
+    let [w,e,n,s]=bounds;let unit=g.tile_width.min(g.tile_height);
+    let to_world=|q:Vec2,y:f32|Vec3::new(w+(q.x-p.x as f32)*(e-w),y,n+(q.y-p.y as f32)*(s-n));
+    // Only subdivide the ornamental WALL border where a curve cuts the
+    // underlying 8px glyph. Shared exact map coordinates make every
+    // neighboring cell generate the same contour vertices while streaming.
+    let steps=if wet_raw {4} else {1};
+    for z in 0..steps {for x in 0..steps {
+        let f=steps as f32;
+        let a=p.as_vec2()+Vec2::new(x as f32/f,z as f32/f);
+        let b=a+Vec2::new(0.,1./f);let c=a+Vec2::splat(1./f);let d=a+Vec2::new(1./f,0.);
+        for tri in [[a,b,c],[a,c,d]] {
+            for is_water in [false,true] {
+                if is_water && !wet_raw {continue;}
+                let poly=if wet_raw {split_cherry_triangle(tri,is_water)} else {tri.to_vec()};
+                for j in 1..poly.len().saturating_sub(1) {
+                    let uv=[poly[0],poly[j],poly[j+1]];
+                    if is_water {
+                        let pos=uv.map(|q|to_world(q,level));
+                        if ice {
+                            ice_ground::append_lake_triangle(mesh,pos,g,origin);
+                        } else {
+                            append_cherry_triangle(mesh,pos,[[0.055,0.23,0.25,1.];3],uv.map(|v|[FORMAL_UV[0]+v.x,FORMAL_UV[1]+v.y]));
+                        }
+                    } else {
+                        // Old square coping recedes into a warm mineral bank
+                        // with a low bevel, never higher than the plaza.
+                        let distance=uv.map(|q|cherry_distance(q.x,q.y).max(0.));
+                        let pos=std::array::from_fn(|k|to_world(uv[k],cherry_terrace_height(distance[k],level,unit)));
+                        let colors=std::array::from_fn(|k|cherry_terrain_color(uv[k],distance[k],winter));
+                        append_cherry_triangle(mesh,pos,colors,[[0.;2];3]);
+                    }
+                }
+            }
+        }
+    }}
+    // A sparse handful of small rooted native sedge groups and water-worn
+    // stones only on the newly visible dry part of an original WALL cell.
+    let q=p.as_vec2()+Vec2::splat(0.5);
+    let d=cherry_distance(q.x,q.y);
+    let seed=((p.x.wrapping_mul(73)^p.y.wrapping_mul(151)).rem_euclid(19)) as f32/19.;
+    if wet_raw && d>0.33 && d<1.75 && seed>0.30 && p.y>=42 && p.y<55 {
+        let root=to_world(q,cherry_terrace_height(d,level,unit));
+        if seed>0.65 {
+            crate::understory::append_native_sedge(mesh,root,Vec3::new(unit*0.18,unit*0.31,unit*0.18),seed*6.283185,winter);
+        } else {
+            // Three ring, beveled, water-worn granite/limestone pebble:
+            // no massive rectangular ledge protruding into the pond.
+            let radial=|i:usize,r:f32,y:f32| {
+                let a=i as f32*std::f32::consts::TAU/7.+seed*7.;
+                root+Vec3::new(a.cos()*r*(0.85+seed*0.31),y,a.sin()*r*0.73)*unit
+            };
+            let stone=if winter {[0.67,0.75,0.79,1.]}else{[0.42,0.41,0.34,1.]};
+            for i in 0..7 {
+                let j=(i+1)%7;
+                let [a,b,c,d]=[radial(i,0.24,-0.02),radial(j,0.24,-0.02),radial(j,0.17,0.105),radial(i,0.17,0.105)];
+                for tri in [[a,b,c],[a,c,d],[d,c,root+Vec3::Y*unit*0.14]] {
+                    append_cherry_triangle(mesh,tri,[stone;3],[[0.;2];3]);
+                }
+            }
+        }
+    }
+}
+
 pub(super) fn finish(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -245,7 +425,8 @@ pub(super) fn finish(
     }
     let trace = std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some();
     let slots = cells.iter().map(|t| basin(frame, t)).collect::<Vec<_>>();
-    if !slots.iter().any(Option::is_some) {
+    let has_cherry=mesh.authored_cells.iter().any(|&v|v==Some(CHERRY_LANDSCAPE));
+    if !slots.iter().any(Option::is_some) && !has_cherry {
         if trace && frame.map_id.as_ref() == MAP {
             eprintln!(
                 "northstar park basin no eligible raw water glyphs; origin={:?} grid={:?}",
@@ -281,15 +462,38 @@ pub(super) fn finish(
         );
     }
     let level = plaza - unit * 0.12;
+    let owned=mesh.authored_cells.iter().map(|&c|c==Some(CHERRY_LANDSCAPE)).collect::<Vec<_>>();
+    if owned.iter().any(|&v|v) {
+        remove_cherry_relics(&mut mesh.textured,&owned,g,true);
+        remove_cherry_relics(&mut mesh.animated_textured,&owned,g,true);
+        remove_cherry_relics(&mut mesh.solid,&owned,g,false);
+        remove_cherry_relics(&mut mesh.animated_solid,&owned,g,false);
+    }
     remove_sampled_water(&mut mesh.textured, &slots, g);
     remove_sampled_water(&mut mesh.animated_textured, &slots, g);
     remove_old_ice(&mut mesh.solid, &slots, cells, g);
     remove_old_ice(&mut mesh.animated_solid, &slots, cells, g);
+    // The central core stays a complete full wet or ice tile. The south
+    // WALL ornament cells alone become a curved low landscape shore.
+    for (i,t) in cells.iter().enumerate() {
+        if mesh.authored_cells.get(i).copied().flatten()!=Some(CHERRY_LANDSCAPE) {continue;}
+        let p=point(frame,t);
+        let core=raw_basin(p).is_some_and(|(_,raw)|raw==7);
+        if core {continue;}
+        let (w,e,n,s)=g.bounds(i%g.width,i/g.width);
+        let origin=frame.scenery_grid_origin_at(t.column,t.row).to_array();
+        let winter=crate::minnesota::frame_snow_cover(frame,MAP,[p.x as f32,p.y as f32])>=0.5;
+        cherry_cell(&mut mesh.solid,p,[w,e,n,s],level,slots[i]==Some(1),frozen[1],winter,g,origin);
+    }
     for (i, slot) in slots.iter().enumerate() {
         let Some(b) = *slot else {
             continue;
         };
         let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
+        if mesh.authored_cells.get(i).copied().flatten()==Some(CHERRY_LANDSCAPE)
+            && !raw_basin(point(frame,cells[i])).is_some_and(|(_,raw)|raw==7) {
+            continue;
+        }
         if frozen[b] {
             let points = [[w, level, n], [w, level, s], [e, level, s], [e, level, n]];
             let t = cells[i];
@@ -315,6 +519,9 @@ pub(super) fn finish(
                 *height = level;
             }
         }
+        // The new continuous south landscape owns the waterline; do not
+        // reintroduce tiny rectangular bars at the previous source contour.
+        if b==1 && mesh.authored_cells.get(i).copied().flatten()==Some(CHERRY_LANDSCAPE) {continue;}
         // Narrow, low dressed limestone lip inside each exact wet-to-dry
         // contact. No overhang onto the public path or existing outer coping.
         for (dx, dz, bounds) in [
@@ -355,6 +562,104 @@ pub(super) fn finish(
 mod tests {
     use super::*;
     use crystal_render_api::VisualTileSource;
+    #[test]
+    fn rounded_cherry_bank_only_carves_native_wall_decoration_never_walking_water() {
+        use bevy::prelude::Vec2;
+        let mut carved=0.;
+        for z in 40..56 {for x in 48..68 {
+            let p=IVec2::new(x,z);
+            let Some((b,block))=raw_basin(p) else {continue;};
+            assert_eq!(b,1);
+            if block==7 {
+                // Every point of the complete WATER_21 central rectangle,
+                // not just each cell center, remains inside the new water.
+                for dz in 0..=4 {for dx in 0..=4 {
+                    assert!(cherry_distance(x as f32+dx as f32/4.,z as f32+dz as f32/4.)<0.);
+                }}
+                continue;
+            }
+            let area=|poly:&[Vec2]|(1..poly.len().saturating_sub(1)).map(|i|
+                (poly[i]-poly[0]).perp_dot(poly[i+1]-poly[0]).abs()*0.5).sum::<f32>();
+            let mut total=0.;
+            for j in 0..4 {for i in 0..4 {
+                let a=p.as_vec2()+Vec2::new(i as f32/4.,j as f32/4.);
+                let b=a+Vec2::new(0.,0.25);let c=a+Vec2::splat(0.25);let d=a+Vec2::new(0.25,0.);
+                for t in [[a,b,c],[a,c,d]] {
+                    let wet=split_cherry_triangle(t,true);let dry=split_cherry_triangle(t,false);
+                    assert!((area(&wet)+area(&dry)-0.03125).abs()<1e-5);
+                    total+=area(&wet)+area(&dry);carved+=area(&dry);
+                    for q in wet.iter().chain(dry.iter()) {
+                        assert!(q.x>=p.x as f32 && q.x<=p.x as f32+1.);
+                        assert!(q.y>=p.y as f32 && q.y<=p.y as f32+1.);
+                    }
+                }
+            }}
+            assert!((total-1.).abs()<1e-4);
+        }}
+        assert!(carved>12. && carved<100.,"a genuine substantial rounded bank, not a renamed rectangle");
+        // Raw presentation and shader use the same map-registered curve.
+        let shader=include_str!("../voxel_surface.wesl");
+        assert!(shader.contains("58.0+0.25*sin((p.y-48.5)*0.47)") && shader.contains("(p.x-cx)/9.0,(p.y-48.5)/6.7"));
+    }
+
+    #[test]
+    fn cherry_border_keeps_same_contour_when_water_freezes() {
+        let g=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        // Partial wet WALL tile at the curved western bank. No planted prop
+        // at this seed; both representations must fill the same exact mask.
+        let p=IVec2::new(49,45);
+        let mut warm=SurfaceMeshData::default();let mut cold=SurfaceMeshData::default();
+        cherry_cell(&mut warm,p,[0.,8.,0.,8.],-0.96,true,false,false,&g,[49,45]);
+        cherry_cell(&mut cold,p,[0.,8.,0.,8.],-0.96,true,true,true,&g,[49,45]);
+        assert_eq!(warm.positions,cold.positions);
+        assert_eq!(warm.indices,cold.indices);
+        assert!(warm.positions.iter().all(|q|q[0]>=0. && q[0]<=8. && q[2]>=0. && q[2]<=8. && q[1]>=-0.96 && q[1]<=0.25));
+        assert!(warm.uvs.iter().any(|v|v[0]>54000.) && cold.uvs.iter().any(|v|v[0]>90000.));
+        let area=|m:&SurfaceMeshData|m.indices.chunks_exact(3).map(|t|{
+            let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(m.positions[i as usize]));
+            (b-a).cross(c-a).y.abs()*0.5
+        }).sum::<f32>();
+        assert!((area(&warm)-64.).abs()<0.01 && (area(&cold)-64.).abs()<0.01);
+    }
+
+    #[test]
+    fn cherry_relic_cleanup_keeps_landmark_and_public_lane_faces() {
+        let g=GridGeometry{width:2,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let mut surface=SurfaceMeshData::default();
+        let bank=[Vec3::new(1.,0.,1.),Vec3::new(1.,4.,6.),Vec3::new(6.,4.,6.)];
+        append_cherry_triangle(&mut surface,bank,[[0.3,0.32,0.2,1.];3],[[88049.,-20044.];3]);
+        append_cherry_triangle(&mut surface,bank.map(|p|p+Vec3::X*8.),[[0.3,0.32,0.2,1.];3],[[88049.,-20044.];3]);
+        append_cherry_triangle(&mut surface,bank,[[0.7,0.7,0.7,1.];3],[SCULPTURE;3]);
+        remove_cherry_relics(&mut surface,&[true,false],&g,false);
+        assert_eq!(surface.indices,[3,4,5,6,7,8]);
+    }
+
+    #[test]
+    fn cherry_reservation_does_not_consume_promenade_or_conflicting_source_owner() {
+        use bevy::prelude::{Handle,UVec2,Vec2};
+        let source=|b:u16,x:u8,z:u8,glyph:u16|VisualTileSource{tileset_id:"mn_river_park".into(),metatile_id:b,subtile_column:x,subtile_row:z,tile_index:glyph};
+        let tile=|column,row,source|VisualTile{column,row,source,priority:false,texture:Handle::default(),animation_frames:None};
+        let frame=VisualWorldFrame{
+            map_id:MAP.into(),grid_origin:IVec2::new(48,40),grid_size:UVec2::new(20,16),tile_size:Vec2::splat(8.),
+            tiles:vec![
+                tile(0,0,source(0x43,0,0,0)), // real FLOOR approach
+                tile(0,2,source(0x43,0,2,0x23)), // blocked hoop course
+                tile(4,4,source(7,0,0,0x14)), // actual core water
+                tile(0,4,source(0x41,0,0,0x15)), // outer side bank
+                tile(5,4,source(7,1,0,0x16)), // changed glyph, reject
+            ],..Default::default()
+        };
+        let cells=frame.tiles.iter().collect::<Vec<_>>();
+        let mut mesh=TerrainMeshData{authored_cells:vec![None,None,None,Some("preserved"),None],footing_heights:vec![2.;5],..Default::default()};
+        let mut claims=vec![false;5];let no=vec![false;5];
+        claim_cherry_landscape(&mut mesh,&frame,&cells,&mut claims,&no,&no,&no);
+        assert_eq!(claims,[false,true,true,false,false]);
+        assert_eq!(mesh.authored_cells,[None,Some(CHERRY_LANDSCAPE),Some(CHERRY_LANDSCAPE),Some("preserved"),None]);
+        assert_eq!(mesh.footing_heights,[2.;5]);
+        let mut shapes=vec![crate::profile::CellShape::Water;5];resolve_cherry_profiles(&frame,&cells,&mut shapes);
+        assert_eq!(shapes,[crate::profile::CellShape::Water,crate::profile::CellShape::Flat,crate::profile::CellShape::Flat,crate::profile::CellShape::Flat,crate::profile::CellShape::Water]);
+    }
+
     #[test]
     fn formal_pool_optics_contour_covers_exact_native_wet_dry_boundary_without_internal_edges() {
         use std::collections::BTreeSet;

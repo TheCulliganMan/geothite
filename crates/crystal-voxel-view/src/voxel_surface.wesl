@@ -518,7 +518,12 @@ fn formal_pool_edge(p: vec2<f32>) -> f32 {
     if p.y < 39.0 {
         return formal_boundary_distance(p, FORMAL_NORTH_BOUNDARY);
     }
-    return formal_boundary_distance(p, FORMAL_SOUTH_BOUNDARY);
+    // The original southern WALL ornament now carries a shallow curved
+    // landscape. The native raw contour remains a strict outer bound.
+    let cx=58.0+0.25*sin((p.y-48.5)*0.47);
+    let q=vec2<f32>((p.x-cx)/9.0,(p.y-48.5)/6.7);
+    let curved = max(0.0,(1.0-length(q))*6.7);
+    return min(formal_boundary_distance(p, FORMAL_SOUTH_BOUNDARY),curved);
 }
 
 // Value and analytic gradient of a map-anchored random field. Quintic

@@ -76,6 +76,22 @@ pub(super) fn append_lake(
     );
 }
 
+/// A clipped shoreline polygon uses the same actual lake material and
+/// shared coordinates as the intact sheet without a degenerate fourth corner.
+pub(super) fn append_lake_triangle(
+    out:&mut SurfaceMeshData,points:[Vec3;3],g:&GridGeometry,origin:[i32;2],
+) {
+    let n=(points[1]-points[0]).cross(points[2]-points[0]);
+    if n.length_squared()<1e-8 {return;}
+    let idx=out.positions.len() as u32;
+    for p in points {
+        out.positions.push(p.to_array());out.normals.push([0.,1.,0.]);
+        let mut uv=ice_uv(p,g,origin);uv[1]+=300000.;out.uvs.push(uv);
+        out.colors.push(lake_pigment(p,g,origin));
+    }
+    out.indices.extend([idx,idx+1,idx+2]);
+}
+
 // A lake edge is not a perfectly straight blue rectangle in winter. Use only
 // known dry neighbours, never the streaming boundary or a fishing hole. The
 // frost reaches inward less than one visual cell; collision, ice support and

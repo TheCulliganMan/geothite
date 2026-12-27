@@ -276,6 +276,9 @@ fn build_terrain_mesh_internal_with_background(
         .iter()
         .map(|tile| shape_for_source_on_map(frame.scenery_map_at(tile.column, tile.row), &tile.source))
         .collect();
+    if authored_enabled {
+        park_basin::resolve_cherry_profiles(frame,&original_cells,&mut source_shapes);
+    }
     cave_crowns::resolve(frame, &original_cells, &mut source_shapes, &geometry);
     let northstar_cave = crate::minnesota::cave(&frame.map_id);
     if northstar_cave {
@@ -720,6 +723,9 @@ fn build_terrain_mesh_internal_with_background(
             && matches!(original_cells[i].source.tileset_id.as_ref(), "cave" | "dark_cave") {
             *shape = source_shapes[i];
         }
+    }
+    if authored_enabled {
+        park_basin::resolve_cherry_profiles(frame,&original_cells,&mut shapes);
     }
     resolve_rock_platform_tiers(&cells, &mut shapes, width);
     // The production canyon owns complete Johto mounds as well as their
@@ -2381,6 +2387,10 @@ fn build_terrain_mesh_internal_with_background(
             &mut mesh, frame, &original_cells, &geometry, &mut claimed_by_tree,
             &claimed_by_building, &claimed_by_casino_stool, &claimed_by_house_furniture,
         );
+    }
+    if authored_enabled {
+        park_basin::claim_cherry_landscape(&mut mesh,frame,&original_cells,&mut claimed_by_tree,
+            &claimed_by_building,&claimed_by_casino_stool,&claimed_by_house_furniture);
     }
     crate::loading_trace::phase(&mut trace_phase, "region.build_tiles");
     let bank_runs = bank_column_runs(&shapes, &geometry);

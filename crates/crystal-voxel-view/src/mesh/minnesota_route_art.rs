@@ -1056,7 +1056,7 @@ fn adjacent_basin(
 
 // Only ornamental source cells whose raw collision is WALL. Block 40/43's
 // other half remains the actual FLOOR, including the public boardwalk.
-fn blocked_coping(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
+pub(super) fn blocked_coping(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
     let p = local(frame, t);
     if owner(frame, t) != PARK || !basin_footprint(p) || !park_source(&t.source) {
         return false;
@@ -1331,6 +1331,7 @@ fn convert_coping(
     cells: &[&VisualTile],
     g: &GridGeometry,
     mask: &[bool],
+    custom: &[bool],
     plaza: f32,
 ) -> usize {
     let mut preserve = Vec::with_capacity(source.indices.len());
@@ -1349,10 +1350,11 @@ fn convert_coping(
         };
         let t = cells[i];
         let exact = owner(frame, t) == PARK
+            && !custom[i]
             && basin_footprint(local(frame, t))
             && (gold_coping_source(&t.source) || blue_coping_source(&t.source));
         // Liquid 0x14 is strictly reserved to the basin pass.
-        let ramp = t.source.tile_index != 0x14
+        let ramp = !custom[i] && t.source.tile_index != 0x14
             && steep_bank(points, g.tile_height)
             && adjacent_basin(frame, cells, g, i);
         if !exact && !ramp {
@@ -1377,6 +1379,7 @@ fn convert_solid_ramps(
     cells: &[&VisualTile],
     g: &GridGeometry,
     mask: &[bool],
+    custom: &[bool],
     plaza: f32,
 ) -> usize {
     let indices = std::mem::take(&mut mesh.indices);
@@ -1395,6 +1398,7 @@ fn convert_solid_ramps(
             c[1] > c[0] * 1.045 && c[1] > c[2] * 1.08
         });
         if let Some(i) = i.filter(|&i| i < cells.len())
+            && !custom[i]
             && green
             && steep_bank(points, g.tile_height)
             && adjacent_basin(frame, cells, g, i)
@@ -1432,10 +1436,12 @@ pub(in crate::mesh) fn finish_park_coping(
     }
     let mask = cells
         .iter()
-        .map(|t| blocked_coping(frame, t))
+        .enumerate()
+        .map(|(i,t)| blocked_coping(frame, t) && mesh.authored_cells.get(i).copied().flatten()!=Some(super::park_basin::CHERRY_LANDSCAPE))
         .collect::<Vec<_>>();
     let plaza = super::park_basin::plaza_level(frame, cells, mesh).unwrap_or(0.);
-    let ramps = convert_solid_ramps(&mut mesh.solid, frame, cells, g, &mask, plaza);
+    let custom=cells.iter().enumerate().map(|(i,_)|mesh.authored_cells.get(i).copied().flatten()==Some(super::park_basin::CHERRY_LANDSCAPE)).collect::<Vec<_>>();
+    let ramps = convert_solid_ramps(&mut mesh.solid, frame, cells, g, &mask, &custom, plaza);
     let faces = convert_coping(
         &mut mesh.textured,
         &mut mesh.solid,
@@ -1443,6 +1449,7 @@ pub(in crate::mesh) fn finish_park_coping(
         cells,
         g,
         &mask,
+        &custom,
         plaza,
     ) + convert_coping(
         &mut mesh.animated_textured,
@@ -1451,6 +1458,7 @@ pub(in crate::mesh) fn finish_park_coping(
         cells,
         g,
         &mask,
+        &custom,
         plaza,
     );
     cap_coping(&mut mesh.solid, frame, cells, g, &mask, plaza);
