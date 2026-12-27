@@ -13,6 +13,37 @@ use crate::minnesota::habitat::Habitat;
 /// habitat uses the Atlas palette, with native flowering trees, tall pines
 /// and waterside species retained where they define the landscape.
 pub(crate) fn pick(map: &str, area: Habitat, seed: f32, stand: f32) -> Tree {
+    // The revised route art differentiates real conifer stands from
+    // deciduous pockets. Keep the public town canopy choices below intact.
+    let region = crate::minnesota::chunk(map).unwrap_or(map);
+    if matches!(region, "MnR01" | "MnR05") && area == Habitat::Bluffs {
+        return if seed > 0.61 {
+            Tree::Birch
+        } else if stand < -0.40 {
+            Tree::AtlasOak
+        } else if stand > 0.51 {
+            Tree::AtlasMaple
+        } else if seed < -0.45 {
+            Tree::WhitePine
+        } else if stand > 0.04 {
+            Tree::AtlasCedar
+        } else {
+            Tree::AtlasSpruce
+        };
+    }
+    if matches!(region, "MnR07" | "MnR08") && area == Habitat::Lakes {
+        return if stand < -0.64 {
+            Tree::Willow
+        } else if seed > 0.60 {
+            Tree::Birch
+        } else if stand > 0.44 {
+            Tree::WhitePine
+        } else if stand < -0.11 {
+            Tree::AtlasSpruce
+        } else {
+            Tree::AtlasCedar
+        };
+    }
     match area {
         Habitat::Town if seed > 0.39 => Tree::Crabapple,
         Habitat::Town if stand < -0.52 => Tree::AtlasOak,

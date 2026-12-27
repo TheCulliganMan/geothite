@@ -44,8 +44,34 @@ impl Preserve {
     }
 }
 
-/// Offset into the two multi-map landscapes with internal habitat changes.
+/// Stable source chart for connected route sections. The numbered route
+/// native layouts are 64x48 core movement cells (128x96 visual cells).
+/// Confluence uses its actual shorter western sections instead.
 pub(crate) fn origin(map: &str) -> [f32; 2] {
+    if let Some(family) = super::chunk(map) {
+        let suffix = &map[family.len()..];
+        let col = suffix[1..3].parse::<u8>().unwrap_or_default();
+        let row = suffix[4..6].parse::<u8>().unwrap_or_default();
+        if matches!(
+            family.as_bytes(),
+            [b'M', b'n', b'R', b'0'..=b'9', b'0'..=b'9']
+        ) || family == "MnMississippiUpstreamWoods"
+        {
+            return [f32::from(col) * 128., f32::from(row) * 96.];
+        }
+        if family == "MnMississippiConfluence" {
+            return [
+                match col {
+                    0 => 0.,
+                    1 => 24.,
+                    2 => 152.,
+                    3 => 280.,
+                    _ => 0.,
+                },
+                if col == 0 { 16. } else { 0. },
+            ];
+        }
+    }
     match map {
         "MnBoundarySafariC01R00" => [128., 0.],
         "MnBoundarySafariC00R01" | "MnR19C00R01" => [0., 96.],
