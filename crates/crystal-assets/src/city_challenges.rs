@@ -179,7 +179,10 @@ fn fair_plaza(room: &mut MapModule) {
         || room.attributes.tileset_name != "mn_state_fair_native"
         || room.blocks.get(32 * 48 + 46) != Some(&0x71)
         || ![DAIRY, RING].iter().all(|id| room.trainer_scripts.contains_key(*id))
-        || room.objects.iter().any(|actor| matches!((actor.x, actor.y), (89, 61) | (93, 60)))
+        || room.objects.iter().any(|actor| {
+            matches!((actor.x, actor.y), (89, 61) | (93, 60))
+                && !matches!(actor.script.as_str(), DAIRY | RING)
+        })
     {
         return;
     }
@@ -195,7 +198,12 @@ fn fair_plaza(room: &mut MapModule) {
         actor.move_range_y = 0;
         actor.spritemovedata = format!("SPRITEMOVEDATA_STANDING_{direction}");
         actor.radius = radius;
-        actor.sightline_direction_override = None;
+        // These are deliberately fixed facing lanes, not ordinary wandering
+        // Minnesota trainers. A None override enables periodic turns and
+        // the core eight-tile minimum, letting Hugo challenge straight
+        // south onto Gate 5 after the child's unavoidable arrival scene.
+        // Preserve both original challenge posts and their intended lanes.
+        actor.sightline_direction_override = Some(direction.into());
     }
     sync_trainers(room, |id| matches!(id, DAIRY | RING));
 }

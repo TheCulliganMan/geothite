@@ -204,6 +204,21 @@ fn city_consent_and_fair_lanes() -> Result<()> {
     for x in 90..=92 {
         assert_eq!(sight(x, 60)?.as_deref(), Some(RING));
     }
+    // In actual play ordinary Minnesota trainers turn and get an eight
+    // tile minimum. The plaza posts must remain fixed despite the actor
+    // facing state changing. Prove the former failure square and the
+    // intended battle lane on the very same loaded session.
+    for (id, direction, radius) in [(DAIRY, "DOWN", 8), (RING, "LEFT", 4)] {
+        let actor = data.maps[FAIR].objects.iter().find(|o| o.script == id).context(id)?;
+        assert_eq!(actor.radius, radius);
+        assert_eq!(actor.sightline_direction_override.as_deref(), Some(direction));
+    }
+    let mut gate = data.overworld_session(FAIR, TilePosition::new(93, 68), 0)?;
+    gate.object_facings.insert(RING.into(), Direction::Down);
+    assert!(data.check_trainer_sight_after_step(&state, &gate)?.is_none());
+    let mut intended = data.overworld_session(FAIR, TilePosition::new(91, 60), 0)?;
+    intended.object_facings.insert(RING.into(), Direction::Down);
+    assert_eq!(data.check_trainer_sight_after_step(&state, &intended)?.as_ref().map(|hit| hit.script.as_str()), Some(RING));
     let mut beaten = state;
     for id in [DAIRY, RING] {
         beaten.flags.set_event_flag(&data.maps[FAIR].trainer_scripts[id].event_flag, true)?;

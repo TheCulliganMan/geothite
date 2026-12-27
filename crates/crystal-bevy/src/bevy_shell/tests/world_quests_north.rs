@@ -133,18 +133,30 @@ fn north_quest_finn_and_oatlet_native_two_ring_reunion() -> Result<()> {
     const RESTORED: &str = "EVENT_MN_SURVEY_RESTORED";
     let approaches = candidates(&r, MAP, FINN)?;
     assert!(!approaches.is_empty());
+    // The pre-rescue fixture starts where the worker should be hidden.
+    // Do not manually replay map callbacks on a live shell that entered
+    // with an absent object's struct roster: that is not a real transition.
+    let before = fixture(&root, &r, MAP, approaches[0].0);
+    let world = before.shell.shell.session().overworld();
+    let actor = world.objects.iter().find(|o| o.script == FINN).unwrap();
+    assert!(!world.is_object_visible(actor));
     for (stand, face) in approaches {
-        let mut c = fixture(&root, &r, MAP, stand);
-        let (state, world) = c.shell.shell.session_mut().state_and_overworld_mut();
-        // An ordinary earlier visit cannot have Finn or a homecoming.
-        let actor = world.objects.iter().find(|o| o.script == FINN).unwrap();
-        assert!(!world.is_object_visible(actor));
+        // Seed only preceding rescue receipts in the clinic, then exit via
+        // its genuine front door. Native MAPSETUP_WARP loads Finn's visible
+        // actor and event interaction together, as on a player's return.
+        let mut c = fixture(&root, &r, "MnGrandRapidsPokecenter1F", (3, 6));
         for flag in [BELL, RESTORED] {
-            state.flags.set_event_flag(flag, true)?;
+            c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag, true)?;
         }
-        r.data().apply_map_setup_callbacks(state, world, MAP, "MAPSETUP_WARP")?;
         mark_runtime_snapshot_dirty(&mut c.shell);
-        talk(&mut c, face);
+        travel(&mut c, Down, MAP, (9, 22));
+        finish(&mut c);
+        walk(&mut c, &r, stand);
+        assert!(c.snapshot()?.visible_objects.iter().any(|o| o.object_identifier.as_deref() == Some(FINN)), "Finn must actually be loaded on the return at {stand:?}");
+        press(&mut c, face);
+        assert_eq!(c.snapshot()?.overworld.tile, crystal_core::world::map::TilePosition::new(stand.0,stand.1));
+        assert_eq!(c.shell.shell.current_overworld_interaction_checked()?.as_ref().map(|hit| hit.script.as_str()), Some(FINN), "actual Finn dispatch at {stand:?}");
+        press(&mut c, A);
         page(&mut c, "MnMillHomeText");
         choice(&mut c, false);
         finish(&mut c);
