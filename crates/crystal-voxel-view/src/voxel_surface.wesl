@@ -2578,7 +2578,38 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         shaded += surface.material.base_color.rgb * 0.50;
     }
 }
-    if terrain.city_night.x > 0.0 {
+    if terrain.city_night.z > 0.5 {
+        // Source-authenticated indoor luminaires: directional incidence and
+        // finite soft falloff evaluated at the actual fragment, not painted
+        // vertex brightness or a screen-space gradient. The original baked
+        // contact shadow and material pigment remain below the light spill.
+        let manor = terrain.city_night.z < 1.5;
+        shaded *= select(vec3<f32>(0.87,0.90,0.94),vec3<f32>(0.68,0.72,0.80),manor);
+        var lamp_light = vec3<f32>(0.0);
+        var reflected_light = vec3<f32>(0.0);
+        let count = min(u32(terrain.city_night.y),32u);
+        for (var i=0u; i<count; i+=1u) {
+            let lamp=terrain.city_windows[i];
+            if lamp.w<=0.0 {continue;}
+            let kind=terrain.city_window_planes[i];
+            let delta=lamp.xyz-surface.world_position.xyz;
+            let distance=length(delta);
+            if distance>=lamp.w {continue;}
+            let incoming=delta/max(distance,0.001);
+            let incidence=max(dot(surface.world_normal,incoming),0.0);
+            // Area glass is north-facing in source space; do not cast its
+            // highlight behind the wall. Candelabra emit into both sides.
+            let front=select(1.0,smoothstep(0.0,lamp.w*0.20,-delta.z),kind.w>1.5);
+            let falloff=1.0-smoothstep(lamp.w*0.08,lamp.w,distance);
+            let energy=falloff*falloff*front;
+            let power=select(0.72,0.94,kind.w<1.5);
+            lamp_light+=kind.rgb*(energy*power*(0.20+0.80*incidence));
+            let half_dir=normalize(incoming+surface.V+vec3<f32>(0.0,0.0001,0.0));
+            reflected_light+=kind.rgb*(energy*incidence*0.07*pow(max(dot(surface.world_normal,half_dir),0.0),18.0));
+        }
+        shaded+=surface.material.base_color.rgb*lamp_light/(vec3<f32>(1.0)+lamp_light*0.75);
+        shaded+=min(reflected_light,vec3<f32>(0.10));
+    } else if terrain.city_night.x > 0.0 {
         // Integrate the actual finite luminous pane over the receiving
         // hemisphere. Area emitters have a bounded near field and a broad,
         // naturally soft falloff, rather than point or spotlight hotspots.
