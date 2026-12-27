@@ -65,6 +65,14 @@ fn arrival(c: &mut VisibleShellController) {
     arm_visible_current_scene_script(&mut c.shell, "northern_story_entry").expect("native arrival");
     c.wait_frames(512).expect("actor approaches");
 }
+fn capture(c: &mut VisibleShellController, label: &str) {
+    if let Some(folder) = std::env::var_os("CRYSTAL_NORTHSTAR_EVENTS_SAVE_DIR") {
+        let folder = std::path::PathBuf::from(folder);
+        std::fs::create_dir_all(&folder).expect("isolated visual receipts");
+        c.save(folder.join(format!("cinematic-north-{label}.crystalsave")))
+            .expect("actual native scene capture");
+    }
+}
 const REQUEST: &str = "EVENT_MN_N2_ITASCA_REQUEST";
 const WITNESS: &str = "EVENT_MN_N2_ITASCA_WITNESSED";
 const REPORT: &str = "EVENT_MN_HEADWATERS_REPORT";
@@ -82,6 +90,7 @@ fn northern_itascawitness_both_gate_lanes_and_continue() {
         );
         arrival(&mut c);
         page(&mut c, "MnN2NorthMnLakeItascaArrivalText");
+        capture(&mut c, &format!("keeper-lane-{}", tile.1));
         let snapshot = c.snapshot().expect("keeper scene");
         assert!(
             snapshot
@@ -109,11 +118,13 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     );
     arrival(&mut c);
     page(&mut c, "MnN2NorthMnGrandRapidsArrivalText");
+    capture(&mut c, "rapids-intercept");
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
     walk(&mut c, &r, (21, 24));
     travel(&mut c, Up, "MnGrandRapidsSurveyDepot", (12, 17));
     page(&mut c, "MnN2NorthMnGrandRapidsSurveyDepotArrivalText");
+    capture(&mut c, "meter-reading");
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_DEPOT_CLEARED"));
@@ -151,6 +162,7 @@ fn northern_signed_report_requires_public_witness_but_not_optional_notebook() {
     );
     arrival(&mut c);
     page(&mut c, "MnN2NorthMnBemidjiSignedText");
+    capture(&mut c, "public-signature");
     assert!(!event(&c, REPORT));
     finish(&mut c);
     assert!(event(&c, REPORT));
@@ -189,6 +201,7 @@ fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
     mark_runtime_snapshot_dirty(&mut c.shell);
     arrival(&mut c);
     page(&mut c, "MnN2NorthMnR09Cave1FArrivalText");
+    capture(&mut c, "nell-warning");
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_NELL_WARNING"));
     super::northstar_drill_lair::actual_talk(&mut c, &r, "MN_R09_DEPOT_FOREMAN");
