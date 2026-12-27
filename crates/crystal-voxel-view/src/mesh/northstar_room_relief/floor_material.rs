@@ -18,7 +18,7 @@ const UV_STRIDE: f32 = 1024.;
 
 fn material(name: &str, x: usize, z: usize) -> Option<u8> {
     let c = *floors().get(name)?.get(z)?.as_bytes().get(x)?;
-    (b'a'..=b'o').contains(&c).then(|| c - b'a')
+    (b'a'..=b'q').contains(&c).then(|| c - b'a')
 }
 fn uv(kind: u8, x: f32, z: f32) -> [f32; 2] {
     [UV_START + x, UV_Y + UV_STRIDE * f32::from(kind) + z]
@@ -46,6 +46,7 @@ fn furnishing_kind(p: &Plan, x: usize, z: usize, role: u8) -> Option<u8> {
             }
         }
         "TradeCenter" | "Colosseum" | "TimeCapsule" => 5,
+        "MnIceOperations" => 17,
         _ => return None,
     })
 }
@@ -194,6 +195,37 @@ mod tests {
         }
     }
     #[test]
+    fn operations_steel_matches_only_original_floor_not_ladders_pads_and_shutters() {
+        let p = plans().iter().find(|p| p.map == "MnIceOperations").unwrap();
+        let (mut plain, mut tread) = (0, 0);
+        for z in 0..p.height {
+            for x in 0..p.width {
+                let (block, role) = p.cell(x, z).unwrap();
+                let got = material(&p.map, x, z);
+                match block {
+                    0x57 if role == b'.' => {
+                        assert_eq!(got, Some(15));
+                        plain += 1;
+                    }
+                    0x68 if role == b'.' => {
+                        assert_eq!(got, Some(16));
+                        tread += 1;
+                    }
+                    _ => assert_eq!(
+                        got, None,
+                        "native control or apparatus {block:02x} at {x},{z}"
+                    ),
+                }
+            }
+        }
+        assert_eq!((plain, tread), (400, 36));
+        assert_eq!(furnishing_kind(p, 8, 8, b'v'), Some(17));
+        assert_eq!(material(&p.map, 5, 18), None); // ladder/arrow 4d stays native
+        assert_eq!(material(&p.map, 6, 8), None); // actual security shutter
+        assert_eq!(material(&p.map, 5, 4), None); // authentic H panel
+    }
+
+    #[test]
     fn room_floor_materials_match_exact_native_unclaimed_plans() {
         let mut cells = 0;
         for (name, rows) in floors() {
@@ -203,7 +235,7 @@ mod tests {
                 assert_eq!(row.len(), p.width);
                 for x in 0..p.width {
                     if let Some(k) = material(name, x, z) {
-                        assert!(k <= 14 && p.role(x, z) == b'.');
+                        assert!(k <= 16 && p.role(x, z) == b'.');
                         cells += 1;
                     }
                 }

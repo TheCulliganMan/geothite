@@ -21,6 +21,133 @@ use super::{
 #[cfg(feature = "voxel-view")]
 #[test]
 #[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn ice_operations_physical_native_receipt() {
+    use super::super::{publish_visual_world_frame, render_playfield};
+    use bevy::prelude::{IntoScheduleConfigs, Update};
+    use crystal_render_api::VisualWorldFrame;
+    let (root, runtime) = winona::load();
+    let name = "MnIceOperations";
+    let map = &runtime.data().maps[name];
+    assert_eq!((map.attributes.width, map.attributes.height), (16, 12));
+    assert_eq!(map.attributes.tileset_name, "mn_ice_headquarters");
+    let bank = &runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    let mut count = [0; 2];
+    for (i, &block) in map.blocks.iter().enumerate() {
+        if matches!(block, 0x57 | 0x68) {
+            assert!(bank[&format!("{block:02x}")].iter().all(|s| s == "FLOOR"));
+            count[usize::from(block == 0x68)] += 4;
+        }
+        if matches!(block, 0x5f | 0x60) {
+            assert!(
+                bank[&format!("{block:02x}")].iter().all(|s| s == "WALL"),
+                "evidence workstation must be blocked: ({},{})",
+                i % 16,
+                i / 16
+            );
+        }
+    }
+    assert_eq!(count, [400, 36]);
+    for (x, z, id) in [(8, 8, 0x5f), (10, 8, 0x60)] {
+        assert_eq!(map.blocks[z / 2 * 16 + x / 2], id);
+        for y in z..z + 2 {
+            for u in x..x + 2 {
+                assert!(
+                    !map.events
+                        .warps
+                        .iter()
+                        .any(|w| (w.x as usize, w.y as usize) == (u, y))
+                );
+                assert!(
+                    !map.objects
+                        .iter()
+                        .any(|a| (a.x as usize, a.y as usize) == (u, y))
+                );
+            }
+        }
+    }
+    let controller = fixture(&root, &runtime, name, (10, 16));
+    let mut app = super::menu_render_test_app(controller.shell);
+    app.init_resource::<VisualWorldFrame>()
+        .add_systems(Update, publish_visual_world_frame.after(render_playfield));
+    app.update();
+    app.update();
+    let f = app.world().resource::<VisualWorldFrame>();
+    let before = app
+        .world()
+        .resource::<BevyRuntimeShell>()
+        .shell
+        .snapshot()
+        .unwrap()
+        .state_checksum;
+    let mesh = crystal_voxel_view::audit_terrain_mesh_with_images(
+        f,
+        app.world().resource::<Assets<Image>>(),
+    )
+    .unwrap();
+    assert!(
+        mesh.solid
+            .positions
+            .iter()
+            .all(|pos| pos.iter().all(|x| x.is_finite()))
+    );
+    let mut high_res = 0;
+    for uv in &mesh.solid.uvs {
+        if (84050.0..84900.0).contains(&uv[0]) && (10000.0..28432.0).contains(&uv[1]) {
+            let k = ((uv[1] - 10000.) / 1024.).floor() as usize;
+            assert!(matches!(k, 15 | 16 | 17));
+            high_res += 1;
+        }
+    }
+    assert!(high_res >= 128, "native material was not actually emitted");
+    for (x, z) in [
+        (8, 8),
+        (9, 8),
+        (10, 8),
+        (11, 8),
+        (8, 9),
+        (9, 9),
+        (10, 9),
+        (11, 9),
+    ] {
+        let col = x * 2 - f.grid_origin.x;
+        let row = z * 2 - f.grid_origin.y;
+        if col < 0 || row < 0 || col + 1 >= f.grid_size.x as i32 || row + 1 >= f.grid_size.y as i32
+        {
+            continue;
+        }
+        for (dx, dz) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            let i = (row + dz) as usize * f.grid_size.x as usize + (col + dx) as usize;
+            assert_eq!(mesh.authored_cells[i], Some("northstar/room-relief"));
+            assert_eq!(mesh.footing_heights[i], 0.);
+        }
+    }
+    for warp in &f.boundary_warps {
+        for (dx, dz) in [(0, 0), (0, 1), (1, 0), (1, 1)] {
+            let col = warp.x * 2 + dx - f.grid_origin.x;
+            let row = warp.y * 2 + dz - f.grid_origin.y;
+            if col >= 0 && row >= 0 && col < f.grid_size.x as i32 && row < f.grid_size.y as i32 {
+                assert_ne!(
+                    mesh.authored_cells[row as usize * f.grid_size.x as usize + col as usize],
+                    Some("northstar/room-relief")
+                );
+            }
+        }
+    }
+    assert_eq!(
+        before,
+        app.world()
+            .resource::<BevyRuntimeShell>()
+            .shell
+            .snapshot()
+            .unwrap()
+            .state_checksum
+    );
+    println!("operations native high-resolution steel vertices: {high_res}");
+}
+
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
 fn north_bell_native_ship_architecture_receipt() {
     use super::super::{publish_visual_world_frame, render_playfield};
     use bevy::prelude::{IntoScheduleConfigs, Update};

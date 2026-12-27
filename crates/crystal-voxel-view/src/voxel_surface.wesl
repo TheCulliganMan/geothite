@@ -924,7 +924,114 @@ fn ns_compass(p:vec2<f32>,center:vec2<f32>,r:vec2<f32>,aa:f32,stone:vec3<f32>)->
     result=mix(result,gold,max(max(cross,arms),diag));
     return mix(result,vec3<f32>(0.81,0.72,0.46),ns_mask(length(q),2.0,aa));
 }
+// Exact joined floor graphics authored in
+// place_pixels/legends/works/headquarters.rs::operations. Coordinates are
+// native room pixels, never viewport-relative. Only 57/68 floor source
+// phases can sample this material, so labels, stairs, shutters and pads
+// still use the original composited atlas.
+fn ns_ops_box(p:vec2<f32>,origin:vec2<f32>,extent:vec2<f32>,aa:f32)->f32 {
+    let d=abs(p-origin-extent*0.5)-extent*0.5;
+    return 1.0-smoothstep(-aa,aa,max(d.x,d.y));
+}
+fn ns_operations_markings(p:vec2<f32>,aa:f32,base:vec3<f32>)->vec3<f32> {
+    var c=base;
+    let lane=array<vec4<f32>,7>(vec4<f32>(4.,16.,3.,4.),vec4<f32>(9.,10.,4.,10.),
+        vec4<f32>(2.,14.,7.,2.),vec4<f32>(13.,14.,9.,2.),vec4<f32>(22.,16.,7.,4.),
+        vec4<f32>(19.,3.,4.,4.),vec4<f32>(4.,3.,4.,4.));
+    for(var i=0u;i<7u;i=i+1u){
+        let v=lane[i]*16.;
+        let mask=ns_ops_box(p,v.xy,v.zw,aa);
+        if mask<=0.0 {continue;}
+        let q=p-v.xy;
+        let e=min(min(q.x,v.z-q.x),min(q.y,v.w-q.y));
+        c=mix(c,base*vec3<f32>(.89,.94,1.04),mask*.80);
+        c=mix(c,vec3<f32>(.16,.23,.29),ns_mask(e,1.0,aa)*mask*.9);
+        c=mix(c,vec3<f32>(.43,.54,.59),ns_band(e,1.50,.23,aa)*mask*.85);
+    }
+    // Original two interrupted boundary lines. Their gaps are the
+    // actual card doors and machine faces, not arbitrary new crossing gates.
+    let dash_x=36.+floor((p.x-36.)/16.)*16.;
+    if dash_x>=36. && dash_x<350. && !(dash_x>=142. && dash_x<208.) && !(dash_x>=256. && dash_x<288.){
+        let dash=max(ns_ops_box(p,vec2<f32>(dash_x,227.),vec2<f32>(9.,2.),aa),
+                    ns_ops_box(p,vec2<f32>(dash_x,251.),vec2<f32>(9.,2.),aa));
+        c=mix(c,vec3<f32>(.68,.78,.78),dash*.92);
+    }
+    let rail=array<vec4<f32>,5>(vec4<f32>(48.,32.,96.,1.),vec4<f32>(156.,32.,96.,1.),
+        vec4<f32>(397.,160.,32.,1.),vec4<f32>(416.,124.,64.,0.),vec4<f32>(288.,201.,64.,0.));
+    for(var i=0u;i<5u;i=i+1u){
+        let v=rail[i];let q=p-v.xy;
+        let along=select(q.x,q.y,v.w>0.5);let cross=select(q.y,q.x,v.w>0.5);
+        let mask=ns_ops_box(vec2<f32>(along,cross),vec2<f32>(0.),vec2<f32>(v.z,7.),aa);
+        if mask<=0.0 {continue;}
+        let e=min(cross,7.-cross);
+        var track=mix(vec3<f32>(.13,.20,.26),vec3<f32>(.45,.55,.59),ns_band(e,.45,.27,aa));
+        let wire=select(vec3<f32>(.35,.75,.81),vec3<f32>(.77,.23,.16),i==0u);
+        track=mix(track,wire,ns_band(cross,3.2,.62,aa)*.94);
+        let b=fract((along-5.)/16.)*16.;
+        let cover=ns_ops_box(vec2<f32>(b,cross),vec2<f32>(0.,1.),vec2<f32>(5.,5.),aa);
+        track=mix(track,vec3<f32>(.40,.47,.51),cover*.94);
+        c=mix(c,track,mask);
+    }
+    let drain=array<vec3<f32>,7>(vec3<f32>(80.,109.,56.),vec3<f32>(158.,180.,36.),
+        vec3<f32>(158.,291.,36.),vec3<f32>(52.,327.,72.),vec3<f32>(371.,326.,72.),
+        vec3<f32>(307.,135.,52.),vec3<f32>(429.,213.,40.));
+    for(var i=0u;i<7u;i=i+1u){
+        let v=drain[i];let q=p-v.xy;let ext=vec2<f32>(v.z,11.);
+        let mask=ns_ops_box(q,vec2<f32>(0.),ext,aa);
+        if mask<=0.0 {continue;}
+        let edge=min(min(q.x,v.z-q.x),min(q.y,11.-q.y));
+        var grate=mix(vec3<f32>(.25,.35,.40),vec3<f32>(.54,.65,.67),ns_band(edge,.55,.3,aa));
+        let sx=fract((q.x-3.)/4.)*4.;
+        let slot=ns_ops_box(vec2<f32>(sx,q.y),vec2<f32>(.25,2.),vec2<f32>(1.5,6.),aa)
+            *ns_ops_box(q,vec2<f32>(3.,2.),vec2<f32>(v.z-6.,6.),aa);
+        grate=mix(grate,vec3<f32>(.055,.09,.115),slot*.94);
+        c=mix(c,grate,mask);
+    }
+    // Existing TV bay corner brackets retain their four exact positions.
+    for(var x=0u;x<2u;x=x+1u){for(var y=0u;y<2u;y=y+1u){
+        let origin=vec2<f32>(342.+f32(x)*72.,183.+f32(y)*70.);
+        let q=p-origin;
+        let flip=vec2<f32>(select(q.x,10.-q.x,x==1u),select(q.y,10.-q.y,y==1u));
+        let bracket=max(ns_ops_box(flip,vec2<f32>(0.),vec2<f32>(10.,1.6),aa),
+            ns_ops_box(flip,vec2<f32>(0.),vec2<f32>(1.6,10.),aa));
+        c=mix(c,vec3<f32>(.61,.72,.73),bracket*.92);
+    }}
+    return c;
+}
+fn ns_industrial_floor(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    // Native operations block: 32px welded panel, fine recessed seam and
+    // four real flush fasteners. World-stable granular brushed steel.
+    let grain=town_grain(p*2.1)*(1.0-smoothstep(0.3,2.0,aa));
+    let cloud=town_grain(p*0.055);
+    let panel=floor(p/16.0);
+    let local=p-panel*16.0;
+    let edge=min(min(local.x,16.-local.x),min(local.y,16.-local.y));
+    var steel=vec3<f32>(0.34,0.43,0.47)*(0.93+cloud*0.12+(grain-0.5)*0.06);
+    steel=mix(steel,vec3<f32>(0.13,0.20,0.24),ns_mask(edge,0.32,aa)*0.95);
+    steel=mix(steel,vec3<f32>(0.49,0.57,0.60),ns_band(edge,0.72,0.17,aa)*0.48);
+    let nearest=abs(local-vec2<f32>(8.0));
+    let bolt=length(nearest-vec2<f32>(6.15,6.15));
+    steel=mix(steel,vec3<f32>(0.17,0.25,0.28),ns_mask(bolt,.60,aa)*0.88);
+    steel=mix(steel,vec3<f32>(0.55,0.62,0.64),ns_band(bolt,.49,.09,aa)*0.6);
+    // The exact 68 native tread occupies the lower quarter of its
+    // original 32px drawing (rows 20..30), not a new obstacle.
+    let q=p-floor(p/32.)*32.;
+    if kind==16.0 {
+        let r=abs(q-vec2<f32>(16.,25.));
+        let outer=max(r.x/16.,r.y/5.5);
+        let mask=ns_mask(outer,1.,max(.025,aa/5.5));
+        var grate=mix(steel,vec3<f32>(0.17,0.24,0.27),ns_mask(outer,0.90,max(.025,aa/5.5)));
+        let bar=abs(fract((q.x+0.5)/4.0)-0.5)*4.0;
+        let slot=ns_mask(bar,0.58,aa)*ns_mask(r.y,3.6,aa)*ns_mask(r.x,15.3,aa);
+        grate=mix(grate,vec3<f32>(0.055,0.092,0.11),slot*.88);
+        grate=mix(grate,vec3<f32>(0.45,0.54,0.56),ns_band(outer,.94,.028,max(.015,aa/5.5)));
+        steel=mix(steel,grate,mask);
+    }
+    if kind==17.0 {return steel;} // unmarked blocked furnishing underlay
+    return ns_operations_markings(p,aa,steel);
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind>=15.0 {return ns_industrial_floor(p,kind,aa);}
     if kind<=2.0 {return ns_wood(p,kind,aa);}
     if kind<=4.0 {return ns_runner(p,kind,aa);}
     let stone=ns_stone(p,aa);
@@ -1456,7 +1563,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
-        && in.uv.y>=10000.0 && in.uv.y<25360.0;
+        && in.uv.y>=10000.0 && in.uv.y<28432.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
         ns_floor_kind = k;
@@ -2329,6 +2436,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let k=ns_floor_kind;
         let cloth=(k==3.0 || k==4.0 || k==7.0 || k==8.0);
         response=select(select(vec3<f32>(0.42,0.035,0.55),vec3<f32>(0.64,0.035,0.55),k<=2.0),vec3<f32>(0.94,0.02,0.18),cloth);
+        if k>=15.0 { response=vec3<f32>(0.63,0.045,0.43); }
     }
 
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
