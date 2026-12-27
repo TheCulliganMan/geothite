@@ -1012,73 +1012,59 @@ pub(super) fn learning_button(
 
 pub(super) fn heal_party(c: &mut VisibleShellController, r: &CrystalRuntime) {
     let clinic = c.snapshot().expect("clinic location").overworld.map_name;
-    let map = &r.data().maps[&clinic];
-    let direct_regional_heal = [
-        "MN_RC_NURSE",
-        "MN_MK_NURSE",
-        "MN_MP_NURSE",
-        "MN_ST_CLOUD_NURSE",
-        "MN_BRAINERD_NURSE",
-    ]
-    .iter()
-    .filter_map(|label| map.scripts.get(*label))
-    .any(|program| {
-        program.as_array().is_some_and(|body| {
-            body.iter()
-                .any(|row| row["command"] == "special" && row["args"][0] == "HealParty")
-        })
-    });
-    // Service implementation and room footprint are independent: compact
-    // regional clinics may use direct healing at their original counter.
-    let counter = if map.attributes.width >= 8 {
-        (7, 5)
-    } else {
-        (3, 3)
+    // The installed clinic can be compact even when legacy service metadata
+    // describes a larger room. Read the actual loaded nurse actor and approach
+    // its counter with ordinary D-pad inputs. Verify the resolved interaction
+    // before spending A; never heal by invoking the script directly.
+    let (nurse_script, nurse_tile) = {
+        let world = c.shell.shell.session().overworld();
+        let (index, nurse) = world
+            .objects
+            .iter()
+            .enumerate()
+            .find(|(_, actor)| {
+                actor.sprite == "SPRITE_NURSE"
+                    || actor.script.to_ascii_uppercase().contains("NURSE")
+            })
+            .expect("actual loaded nurse actor");
+        (
+            nurse.script.clone(),
+            world
+                .object_runtime_tile_checked(index, nurse)
+                .expect("loaded nurse tile"),
+        )
     };
-    for _ in 0..8 {
-        indoor_walk(c, r, counter);
-        // A field-poison notice can interrupt the walk to the counter.
-        finish(c);
-        let tile = c
-            .snapshot()
-            .expect("clinic counter approach")
-            .overworld
-            .tile;
-        if (tile.x, tile.y) == counter {
-            break;
-        }
-    }
-    at(c, &clinic, counter);
-    press(c, GameButton::Up);
-    press(c, GameButton::A);
-    for _ in 0..if direct_regional_heal { 0 } else { 48 } {
-        if c.snapshot()
-            .expect("nurse question")
-            .ui
-            .pending_yes_no
-            .is_some()
-        {
-            if c.shell
-                .yes_no_cursor
-                .as_ref()
-                .expect("nurse cursor")
-                .option_index
-                != 0
-            {
-                press(c, GameButton::Up);
+    let mut reached_counter = false;
+    for distance in [2, 1] {
+        for offset in [0, -1, 1] {
+            let counter = (nurse_tile.x + offset, nurse_tile.y + distance);
+            if super::northstar_ice_lair::path(c, r, counter).is_none() {
+                continue;
             }
+            indoor_walk(c, r, counter);
+            finish(c); // settle any field-poison notice on the walk.
+            at(c, &clinic, counter);
+            press(c, GameButton::Up);
+            let interaction = c
+                .shell
+                .shell
+                .current_overworld_interaction_checked()
+                .expect("live nurse interaction");
+            if interaction.is_some_and(|event| event.script == nurse_script) {
+                reached_counter = true;
+                break;
+            }
+        }
+        if reached_counter {
             break;
         }
-        press(c, GameButton::A);
     }
     assert!(
-        direct_regional_heal
-            || c.snapshot()
-                .expect("nurse choice")
-                .ui
-                .pending_yes_no
-                .is_some()
+        reached_counter,
+        "actual nurse at {nurse_tile:?} / {nurse_script} has no reachable counter on {clinic}"
     );
+    let money = c.shell.shell.session().state().money;
+    press(c, GameButton::A);
     let mut released = false;
     for _ in 0..256 {
         let snapshot = c.snapshot().expect("nurse recovery");
@@ -1101,6 +1087,11 @@ pub(super) fn heal_party(c: &mut VisibleShellController, r: &CrystalRuntime) {
         }
     }
     assert!(released, "nurse recovery did not release input");
+    assert_eq!(
+        c.shell.shell.session().state().money,
+        money,
+        "native nurse service is free"
+    );
     let s = c.snapshot().expect("earned clinic recovery");
     for slot in &s.party.slots {
         let p = &slot.pokemon;
