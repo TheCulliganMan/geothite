@@ -100,3 +100,49 @@ fn route_pacing_coastal_bypass_and_optional_posts_are_native() {
         );
     }
 }
+
+#[path = "../../guide_geometry.rs"]
+mod geometry;
+
+/// Dump the exact same directed movement and sight samples the public Guide
+/// uses, restricted to numbered routes. No saves or game time are advanced.
+#[test]
+#[ignore = "requires CRYSTAL_GYM_TEST_PACK and NORTHSTAR_PACING_METADATA"]
+fn route_pacing_native_geometry_receipt() -> anyhow::Result<()> {
+    let (_, r, _) = load();
+    let path = std::path::PathBuf::from(std::env::var("NORTHSTAR_PACING_METADATA")?);
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest: serde_json::Value = serde_json::from_slice(&std::fs::read(
+        repo.join("web-client/explorer/manifest.json"),
+    )?)?;
+    let mut rows = std::collections::BTreeMap::new();
+    for view in manifest["maps"].as_array().expect("Guide views") {
+        let id = view["id"].as_str().expect("Guide view");
+        if !id
+            .strip_prefix("route-")
+            .is_some_and(|s| s.parse::<u8>().is_ok())
+        {
+            continue;
+        }
+        for section in view["sections"].as_array().expect("sections") {
+            let name = section["map"].as_str().expect("native map");
+            let map = &r.data().maps[name];
+            let sampled = geometry::room(r.data(), name)?;
+            let actors: Vec<_> = map.objects.iter().map(|o| {
+                let trainer = map.trainer_scripts.get(&o.script);
+                json!({"script":o.script,"x":o.x,"y":o.y,"kind":o.object_type,
+                       "radius":o.radius,"flag":o.event_flag,"trainer":trainer.map(|t|&t.trainer_id),
+                       "defeatFlag":trainer.map(|t|&t.event_flag)})
+            }).collect();
+            assert_eq!(actors.len(), sampled["actors"].as_array().unwrap().len());
+            let record = json!({"view":id,"x":section["x"],"y":section["y"],
+                "map":name,"geometry":sampled,"objects":actors,
+                "warps":map.events.warps,"coordEvents":map.events.coord_events});
+            assert!(rows.insert(name.to_owned(), record).is_none());
+        }
+    }
+    let receipt = json!({"packContent":r.pack_identity().content_hash,
+                         "maps":rows});
+    std::fs::write(path, serde_json::to_vec(&receipt)?)?;
+    Ok(())
+}
