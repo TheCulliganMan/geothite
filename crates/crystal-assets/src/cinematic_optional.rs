@@ -272,6 +272,14 @@ fn fair(room: &mut MapModule) -> Result<()> {
         "MnN2OptionalFairAfter",
         &["OATLET is safe.", "Try the fair games"],
     )?;
+    put(
+        room,
+        "MnN2OptionalFairNo",
+        vec![
+            c("closetext", &[]),
+            c("sjump", &["MnN2OptionalFairDecline"]),
+        ],
+    )?;
     movement(room, "MnN2OptionalFairOatRun", &["LEFT", "LEFT", "LEFT"])?;
     movement(room, "MnN2OptionalFairFollow", &["LEFT", "LEFT"])?;
     let mut intro = vec![
@@ -292,8 +300,8 @@ fn fair(room: &mut MapModule) -> Result<()> {
             c("opentext", &[]),
             c("writetext", &["MnN2OptionalFairOfferText"]),
             c("yesorno", &[]),
+            c("iffalse", &["MnN2OptionalFairNo"]),
             c("closetext", &[]),
-            c("iffalse", &["MnN2OptionalFairDecline"]),
             c("moveobject", &[steward, "91", "65"]),
             c("moveobject", &[animal, "91", "66"]),
             c("applymovement", &[animal, "MnN2OptionalFairOatRun"]),
@@ -669,6 +677,7 @@ fn weather(room: &mut MapModule) -> Result<()> {
         room,
         "MnN2OptionalWeatherAccept",
         vec![
+            c("closetext", &[]),
             c("setevent", &["EVENT_MN_BORDER_REPORT"]),
             c("jumptext", &["MnN2OptionalWeatherRegisteredText"]),
         ],
@@ -684,8 +693,8 @@ fn weather(room: &mut MapModule) -> Result<()> {
             c("opentext", &[]),
             c("writetext", &["MnN2OptionalWeatherOffer"]),
             c("yesorno", &[]),
-            c("closetext", &[]),
             c("iftrue", &["MnN2OptionalWeatherAccept"]),
+            c("closetext", &[]),
             c("sjump", &["MnN2OptionalWeatherOld"])
         ]),
     );
@@ -763,6 +772,11 @@ fn still_grove(room: &mut MapModule) -> Result<()> {
     rows.extend(speech("MnN2OptionalStillText"));
     scene(room, "MnN2OptionalStillEntry", STILL, rows)?;
     coord(room, "MnN2OptionalStillEntry", &[(16, 27), (17, 27)])?;
+    put(
+        room,
+        "MnN2OptionalStillNo",
+        vec![c("closetext", &[]), c("end", &[])],
+    )?;
     // Never grant observations on mere arrival. Each prompt is freely declined.
     for (idx, flag, point, lines) in [
         (
@@ -799,8 +813,8 @@ fn still_grove(room: &mut MapModule) -> Result<()> {
                 c("opentext", &[]),
                 c("writetext", &[&prompt]),
                 c("yesorno", &[]),
+                c("iffalse", &["MnN2OptionalStillNo"]),
                 c("closetext", &[]),
-                c("iffalse", &[END]),
                 c("sjump", &[&clue]),
             ],
         )?;
@@ -862,8 +876,8 @@ fn kettle(room: &mut MapModule) -> Result<()> {
         "MnN2OptionalKettleWakeText",
         &[
             "A ripple spreads.",
-            "KETTLURK surfaces.",
-            "It watches from",
+            "KETTLURK was here.",
+            "Look carefully at",
             "the pool edge.",
         ],
     )?;

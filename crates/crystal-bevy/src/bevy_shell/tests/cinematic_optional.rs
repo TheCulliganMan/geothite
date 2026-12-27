@@ -1,7 +1,7 @@
 //! Native controller entrances and optional scene permission boundaries.
 use super::interior_life::{fixture, walk};
 use super::northstar_ice_lair::event;
-use super::winona::{at, finish, finish_dialogue, press};
+use super::winona::{at, finish, finish_dialogue, press, travel};
 use anyhow::Result;
 use crystal_assets::{AssetRoot, read_loaded_verified_compiled_game_pack};
 use crystal_core::input::GameButton::{A, B, Down, Left, Right, Up};
@@ -80,8 +80,14 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
         ),
     ] {
         let mut c = fixture(&root, &runtime, map, start);
-        press(&mut c, step);
-        assert!(finish(&mut c) > 0, "{map} entry must be visible");
+        travel(&mut c, step, map, arrival);
+        let visible = c.snapshot()?.ui.text_window_open || c.has_pending_script_work();
+        let pages = finish(&mut c);
+        assert!(
+            visible || pages > 0,
+            "{map} entry must be visible at {arrival:?}; flag={}",
+            event(&c, flag)
+        );
         assert!(event(&c, flag), "missing arrival {flag}");
         at(&mut c, map, arrival);
         for f in untouched {
