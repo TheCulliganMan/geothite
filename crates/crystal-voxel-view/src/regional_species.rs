@@ -429,7 +429,16 @@ fn skin(name: &'static str, model: regional_mesh::Model) -> SpeciesRig {
         let (bearing, blend) = if owner >= JOINTS {
             ([owner, 0, 0, 0], [1., 0., 0., 0.])
         } else {
-            influences(owner, p, joints[owner].bind.translation, support_mode, half)
+            // Ground only the bearing joints and low torso. Kettlurk's long
+            // hanging claw tips come close to the floor but are never feet;
+            // retain the free Hover arm weights so a planted Swirl does not
+            // stretch the distal fingers against a stationary root.
+            let part_mode = if matches!(owner, BODY | LEFT_FOOT | RIGHT_FOOT | LEFT_HIND | RIGHT_HIND) {
+                support_mode
+            } else {
+                mode
+            };
+            influences(owner, p, joints[owner].bind.translation, part_mode, half)
         };
         let mut low = p - Vec3::splat(0.0001);
         let mut high = p + Vec3::splat(0.0001);
