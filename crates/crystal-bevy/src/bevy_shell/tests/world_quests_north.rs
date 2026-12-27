@@ -95,6 +95,28 @@ fn open(
     }
     anyhow::bail!("no public facing tile for {map}/{script}")
 }
+fn select_menu(c: &mut VisibleShellController, index: Option<usize>) -> Result<()> {
+    for _ in 0..100 {
+        if c.snapshot()?
+            .ui
+            .menu
+            .as_ref()
+            .is_some_and(|m| m.window_open)
+        {
+            if let Some(index) = index {
+                for _ in 0..index {
+                    press(c, Down);
+                }
+                press(c, A);
+            } else {
+                press(c, B);
+            }
+            return Ok(());
+        }
+        press(c, A);
+    }
+    anyhow::bail!("quest choice menu did not open")
+}
 fn art(c: VisibleShellController, label: &str) -> Result<VisibleShellController> {
     capture(c, "NORTHSTAR_NORTH_QUEST_ART", label)
 }
@@ -203,12 +225,12 @@ fn north_quest_tall_tale_testimony_both_display_choices() -> Result<()> {
         "MnTaleGateAttendant",
         &["TALE_START", "TALE_MARK"],
     )?;
-    choice(&mut c, true);
+    choice(&mut c, false);
     page(&mut c, "MnWqnGateWrongText");
     finish(&mut c);
     assert!(!has(&c, "TALE_GATE"));
     talk(&mut c, face);
-    choice(&mut c, false);
+    choice(&mut c, true);
     finish(&mut c);
     assert!(has(&c, "TALE_GATE"));
     for both in [true, false] {
@@ -220,7 +242,11 @@ fn north_quest_tall_tale_testimony_both_display_choices() -> Result<()> {
             &["TALE_START", "TALE_MARK", "TALE_GATE"],
         )?;
         let before = quantity(&c, "LEAF_STONE");
-        choice(&mut c, both);
+        select_menu(&mut c, None)?;
+        finish(&mut c);
+        assert!(!has(&c, "TALE_DONE"));
+        talk(&mut c, face);
+        select_menu(&mut c, Some(if both { 0 } else { 1 }))?;
         page(
             &mut c,
             if both {
@@ -300,7 +326,7 @@ fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
     talk(&mut c, face);
     page(&mut c, "MnWqnMenderAskText");
     c = art(c, "north-quest-07-traveler-before")?;
-    choice(&mut c, true);
+    choice(&mut c, false);
     finish(&mut c);
     assert!(!has(&c, "SNOW_HUT"));
     assert!(
@@ -309,7 +335,7 @@ fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
             .contains_key("MnWqnSnowTraveler")
     );
     talk(&mut c, face);
-    choice(&mut c, false);
+    choice(&mut c, true);
     page(&mut c, "MnWqnMenderSafeText");
     c = art(c, "north-quest-08-safe-shore-choice")?;
     finish(&mut c);
@@ -401,7 +427,11 @@ fn north_quest_two_lights_observations_and_saved_harbor_choice() -> Result<()> {
         &["LIGHT_START", "LIGHT_SPLIT", "LIGHT_HORN", "LIGHT_MARAIS"],
     )?;
     let before = quantity(&c, "WATER_STONE");
-    choice(&mut c, false);
+    select_menu(&mut c, None)?;
+    finish(&mut c);
+    assert!(!has(&c, "LIGHT_DONE"));
+    talk(&mut c, face);
+    select_menu(&mut c, Some(1))?;
     page(&mut c, "MnWqnArtistHarborText");
     c = art(c, "north-quest-11-harbor-postcard")?;
     finish(&mut c);
