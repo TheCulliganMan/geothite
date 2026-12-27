@@ -692,6 +692,10 @@ pub(super) fn trousers(
     } else {
         0x211c29
     };
+    if sport && matches!(d.source, "mn_player_m" | "mn_player_f") {
+        super::super::authored_wardrobe::shoe(m, d, s);
+        return;
+    }
     let ring = |(y, w, z, f)| Ring::at(foot, v(x, y, f), w, z);
     let shape = [
         (0.039, 0.168, 0.302, 0.019),
