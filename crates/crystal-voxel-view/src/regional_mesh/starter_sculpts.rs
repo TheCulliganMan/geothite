@@ -664,9 +664,10 @@ mod tests {
             let dominant=|j:usize|p.pigments.iter().filter(|w|w[j]>(0..3).filter(|&k|k!=j).map(|k|w[k]).fold(ink(w),f32::max)).count()*100/total;
             // Source has bright interrupted crests, deeper troughs and a true
             // black edge; the articulated distal water blades carry greater white coverage.
-            let white_range=if matches!(p.name.as_str(),"webbed palm"|"swept horn") {22..=33} else {14..=23};
+            let white_range=match p.name.as_str() {"webbed palm"=>46..=53,"swept horn"=>31..=37,_=>24..=31};
             assert!(white_range.contains(&dominant(0)),"{} white crest coverage",p.name);
-            assert!((24..=46).contains(&dominant(1)),"{} cyan coverage",p.name);
+            let cyan_range=if p.name=="webbed palm" {8..=15} else {23..=34};
+            assert!(cyan_range.contains(&dominant(1)),"{} cyan coverage",p.name);
             assert!((28..=45).contains(&dominant(2)),"{} indigo trough coverage",p.name);
             assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total>=8,"{} ink edge coverage",p.name);
         }

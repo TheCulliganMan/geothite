@@ -140,7 +140,12 @@ mod kettlurk_shape_tests {
         let xmin=m.mesh.positions.iter().map(|p|p[0]).fold(f32::INFINITY,f32::min);
         let xmax=m.mesh.positions.iter().map(|p|p[0]).fold(f32::NEG_INFINITY,f32::max);
         let ymax=m.mesh.positions.iter().map(|p|p[1]).fold(f32::NEG_INFINITY,f32::max);
-        assert!((xmax-xmin)/ymax>1.0,"source lateral reach must exceed height");
+        assert!((xmax-xmin)/ymax>1.15,"guardian must be wider than its crown height, not a narrow eel");
+        for palm in m.parts.iter().filter(|p|p.name.contains("/webbed palm-")) {
+            let verts=&m.mesh.positions[palm.vertices.clone()];
+            let span=|axis:usize| verts.iter().map(|p|p[axis]).fold(f32::NEG_INFINITY,f32::max)-verts.iter().map(|p|p[axis]).fold(f32::INFINITY,f32::min);
+            assert!(span(0)>26. && span(1)>29. && span(2)>22.,"claw palm must read as broad sculptural water, including oblique views");
+        }
         assert!(m.mesh.positions.len()<=16500);
         assert!(crate::regional_species::gait("kettlurk")==Some(crate::regional_species::Gait::Hover));
         m.finish();

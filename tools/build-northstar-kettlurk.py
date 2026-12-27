@@ -59,11 +59,11 @@ def colors(t,u,f,phase=0,foam=False):
  # A narrow ink accent follows the trough edge like native sprite ink.
  shift=.16*math.sin(9*t+phase)+.09*math.sin(21*t+phase*.5)
  band=u+shift
- white=clamp((.31-abs(band-.47))*7.8)
- dark=clamp((-band+.08)*4.8)
- ink=.68*clamp((-band-.79)*6.0)+.32*clamp((abs(u)-.93)*15)
+ white=clamp((.40-abs(band-.42))*11.0)
+ dark=clamp((-band-.05)*5.8)
+ ink=.54*clamp((-band-.83)*8.0)+.25*clamp((abs(u)-.95)*15)
  if foam:
-  white=max(white,.72*clamp((u-.12)*2.6));dark*=.78
+  white=max(white,.88*clamp((u-.07)*2.9));dark*=.65
  return pigment(white*(1-ink),.98*(1-white)*(1-dark)*(1-ink),.99*(1-white)*dark*(1-ink))
 def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,serrated=False,sharp=False):
  frames=[]
@@ -77,7 +77,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   # cylinders. On serrated crests and fingers, individual teeth are geometry.
   teeth=max(0,1-abs((t*(6 if serrated else 3)+phase*.16)%1-.57)/.22) if serrated else (.5+.5*math.sin(t*PI*5+phase))**4
   skew=(.11 if serrated else .045)*math.sin(t*13+phase)
-  W=width(t)*r*(1+skew*u+(.35 if serrated else .05)*teeth*max(0,u)**3)
+  W=width(t)*r*(1+skew*u+(.53 if serrated and label in ('webbed palm','upper current arm') else .35 if serrated else .05)*teeth*max(0,u)**3)
   D=depth(t)*r*(.85+.15*abs(f))
   pos=p+U*(u*W)+V*(f*D)
   if label=="lower current leg":pos.y=max(.25,pos.y)
@@ -102,11 +102,11 @@ yaw=-1.02;cy=math.cos(yaw);sy=math.sin(yaw)
 def headturn(p):
  x,y,z=p;zz=z-9;return(-10+x*cy+zz*sy,y,-x*sy+zz*cy+9)
 def mask(t,a):
- vals=[(-5,0,94,0,0),(0,0,94,7,9),(7,0,93,10.3,10),(14,0,91,8.9,8.4),(23,0,85,4.8,4),(29,0,81,0,0)]
+ vals=[(-7,0,93,0,0),(0,0,93,9.7,12),(7,0,92,11.8,12),(14,0,91,10.4,10.1),(20,0,86,6.6,7),(25,0,81,0,0)]
  q=t*(len(vals)-1);i=min(len(vals)-2,int(q));f=q-i;z,x,y,w,h=[a+(b-a)*f for a,b in zip(vals[i],vals[i+1])]
  u,v=section(a);pos=headturn((x+w*u,y+h*v,z))
- stripe=clamp((.19-abs(v-.30+.72*t))*8.5)*clamp((abs(u)-.27)*3.2)
- dark=clamp((.31-v+.25*t)*3.3);white=.95*stripe
+ stripe=clamp((.35-abs(v-.36+.92*t))*10.5)*clamp((abs(u)-.12)*3.8)
+ dark=max(clamp((.15-v+.19*t)*4.7),.96*clamp((v-.48)*4.3));crown=clamp((.18-abs(u-.15*math.sin(t*7)))*12)*clamp((v-.12)*3.7);white=max(stripe,.98*crown)
  return pos,pigment(white,.94*(1-white)*(1-dark),.92*(1-white)*dark)
 part(name,'angular water mask','head',26,20,mask)
 # Actual lateral eye slots are cut into the side of the narrow face,
@@ -114,16 +114,16 @@ part(name,'angular water mask','head',26,20,mask)
 # very shallow angular dark rim move with native blink/focus.
 for side in (-1,1):
  def slit(t,a):
-  r=stip(t)**.48;u,f=section(a);x=side*(10.35-3.1*t);y=93.7-2.3*t;z=9.5+8*t
-  return headturn((x+.30*r*f,y+1.25*r*u,z)),pigment(0,0,.28)
+  r=stip(t)**.48;u,f=section(a);x=side*(11.95-2.4*t);y=93.15-2.3*t;z=9.5+8*t
+  return headturn((x+.30*r*f,y+2.0*r*u,z)),pigment(0,0,.28)
  part(name,'narrow angular spectral eye socket','lid_0',12,14,slit)
  def focus(t,a):
-  r=stip(t)**.48;u,f=section(a);x=side*(10.05-2.2*t)+side*.45;y=93.4-1.80*t;z=10.7+5.6*t
-  return headturn((x+.25*r*f,y+.55*r*u,z)),pigment(.62,.37,.01)
+  r=stip(t)**.48;u,f=section(a);x=side*(11.9-2.0*t)+side*.35;y=93.4-1.80*t;z=10.7+5.6*t
+  return headturn((x+.25*r*f,y+1.05*r*u,z)),pigment(.96,.04,0)
  part(name,'tiny pointed spectral gaze','focus_0',12,14,focus)
  def ridge(t,a):
-  r=stip(t)**.53;u,f=section(a);x=side*(10.1-2.8*t);y=95.0-2.0*t;z=8.7+8.6*t
-  return headturn((x+.25*r*f,y+.62*r*u,z)),pigment(0,.025,.72)
+  r=stip(t)**.53;u,f=section(a);x=side*(12.1-2.9*t);y=94.2-2.0*t;z=8.7+8.6*t
+  return headturn((x+.25*r*f,y+.95*r*u,z)),pigment(0,.025,.72)
  part(name,'sharp angled brow blade','brow_left' if side<0 else 'brow_right',12,14,ridge)
 # Two strongly swept, asymmetric narrow serrated crown blades.
 for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'right','tip_right','crest_right','foot_right')]:
@@ -135,8 +135,8 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
   horn=[(5,97,1),(6,103,-4),(7,108,-12),(9,113,-20),(10,116,-26)]
   fork=[(6,100,-1),(13,104,-8),(17,107,-16),(19,110,-23)]
  horn=[headturn(p) for p in horn];fork=[headturn(p) for p in fork]
- blade('swept horn',crest,horn,lambda t:4.0-1.8*t+1.5*wave(t),lambda t:1.9-.5*t,24,18,s*.5,False,True,True)
- blade('forked crown crest',crest,fork,lambda t:3.3-1.7*t,lambda t:1.4,20,16,s*.7,False,True,True)
+ blade('swept horn',crest,horn,lambda t:4.9-1.8*t+1.8*wave(t),lambda t:2.8-.5*t,24,18,s*.5,False,True,True)
+ blade('forked crown crest',crest,fork,lambda t:4.3-1.7*t,lambda t:2.1,20,16,s*.7,False,True,True)
  # Super lanky separated, angular arm sheets, no joint-ball shoulders.
  if s<0:
   upper=[(-15,75,3),(-22,69,-8),(-30,62,-19),(-36,55,-20),(-42,47,-9),(-45,41,5)]
@@ -144,20 +144,20 @@ for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'righ
  else:
   upper=[(17,77,-5),(24,70,9),(30,62,19),(37,54,21),(43,47,14),(46,41,8)]
   palm=[(43,45,12),(48,38,9),(53,30,3),(54,25,0)]
- blade('upper current arm',arm,upper,lambda t:5.4+2.6*wave(t),lambda t:3.0+2.0*wave(t),30,20,s*.9,False,True)
- blade('webbed palm',tip,palm,lambda t:6.6+1.7*wave(t),lambda t:3.7+2.2*wave(t),24,20,s*.3,False,True)
+ blade('upper current arm',arm,upper,lambda t:6.7+4.2*wave(t)+.8*t,lambda t:4.7+3.0*wave(t),30,20,s*.9,False,True)
+ blade('webbed palm',tip,palm,lambda t:9.4+3.6*wave(t),lambda t:6.0+3.0*wave(t),24,20,s*.3,True,True)
  # Three long separated thin hooked talons, with differing lengths and
  # sharply faceted edge radii. Their base overlaps the narrow palm.
  for i in (-1,0,1):
-  X=s*(53+5*i);outer=s*(4+3*i);Y=28+2*abs(i)
-  Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=9*i;points=[(X,Y,Z+offset*.30),(X+outer*.26,23,Z+d*3+offset*.65),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X-outer*.18,12+2*abs(i),Z+d*4+offset*1.12)]
-  blade('curved web finger',tip,points,lambda t:3.7*(1-.67*t),lambda t:1.7-0.55*t,24,16,s*.9+i*.6,False,True,True)
+  X=s*(53+6.9*i);outer=s*(5+5*i);Y=28+1.5*abs(i)
+  Z=23 if s<0 else 0;d=1 if s<0 else -1;offset=13*i;points=[(s*(53+3.5*i),Y+5,Z+offset*.17),(X,Y,Z+offset*.42),(X+outer*.26,23,Z+d*3+offset*.70),(X+outer*.72,16+2*abs(i),Z+d*5+offset),(X+outer*.86,9+3*abs(i),Z+d*6+offset),(X+outer*.22,12+2*abs(i),Z+d*4+offset*1.10)]
+  blade('curved web finger',tip,points,lambda t:4.6*(1-.72*t),lambda t:3.0-1.15*t,24,16,s*.9+i*.6,True,True,True)
  # Slim irregular shins with a shadow on the long midsection.
  depth=1 if s<0 else -1;leg=[(s*12,30,3),(s*14,22,depth*3),(s*16,14,depth*8),(s*20,6,depth*12),(s*22,3,depth*16)]
- blade('lower current leg',foot,leg,lambda t:5.3+1.4*wave(t),lambda t:2.6+1.2*wave(t),24,20,s*.6,False,True)
+ blade('lower current leg',foot,leg,lambda t:6.3+2.2*wave(t),lambda t:3.3+1.5*wave(t),24,20,s*.6,False,True)
  # Thin wedge feet: source's sharp triangular feet, not bulbous boots.
  def footmesh(t,a):
-  u,f=section(a);r=stip(t)**.34;X=s*(16+9*t)+r*(10+7*t)*u;Y=max(0,3.6-2.0*t+3.2*r*f);Z=depth*10+depth*25*t+2.5*r*math.sin(t*9)
+  u,f=section(a);r=stip(t)**.34;X=s*(16+9*t)+r*(11.5+8*t)*u;Y=max(0,3.6-2.0*t+3.2*r*f);Z=depth*10+depth*25*t+2.5*r*math.sin(t*9)
   return(X,Y,Z),colors(t,u,f,s*.6,True)
  part(name,'braced water foot',foot,20,20,footmesh)
  for i in (-1,1):
