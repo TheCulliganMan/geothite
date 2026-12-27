@@ -4,8 +4,8 @@ Run Blender 4.5 in background:
   blender -b -t 4 --python tools/build-northstar-conifers.py -- target/native-conifers
 The .mesh.json files are derived from actual Blender mesh vertices/triangles,
 and are the runtime assets. GLB and editable BLEND are companion exports.
-Branches are tubes; needles are serrated folded 3D sprays, not alpha planes.
-The lower detail mesh reuses the exact indexed vertex prefix, with simplified six-lobe fans.
+Branches are tubes; needle boughs are staggered three-dimensional clusters, not alpha planes.
+The lower detail mesh reuses the exact indexed vertex prefix, with paired compact needle tufts.
 """
 from pathlib import Path
 from math import sin, cos, tau, pi
@@ -57,81 +57,68 @@ class Mesh:
         # closed woody tip
         tip=self.vertex(path[-1],color(bark,.83),False)
         for i in range(sides):self.tri(rings[-1][i],rings[-1][(i+1)%sides],tip)
-        self.lod.extend(self.f[first:])
+        if sides==5 and len(path)>2 or sides==4 and len(path)==2:
+            # Thin far limbs use three existing ring vertices. Spend the
+            # saved triangles on the actual crown silhouette.
+            select=[0,2,4] if sides==5 else [0,1,3]
+            for prev,curr in zip(rings,rings[1:]):
+                for i,j in zip(select,select[1:]+select[:1]):
+                    self.lod.extend([(prev[i],prev[j],curr[i]),(curr[i],prev[j],curr[j])])
+            for i,j in zip(select,select[1:]+select[:1]):
+                self.lod.append((rings[-1][i],rings[-1][j],tip))
+        else:self.lod.extend(self.f[first:])
     def spray(self,a,b,width,thick,green):
-        # A feather-fan: six jagged edges, a bent spine and an underside.
-        # Needle tips taper along the actual woody branch direction, while
-        # light top facets read as separate needle bundles at game scale.
+        # Two short, overlapping distant tufts instead of one giant lance.
         first=len(self.f)
         self.sprays.append((a.copy(),b.copy(),width,thick,green))
-        axis=(b-a).normalized()
-        side=Z.cross(axis).normalized()
-        if side.length<.1:side=V(0,1,0)
-        mid=mix(a,b,.48)+Z*thick*.86
-        ids=[]
-        positions=[a]
-        for j,(t,w) in enumerate([(0.18,.20),(.35,1.),(.51,.27),(.67,.86),(.82,.18)]):
-            positions.append(mix(a,b,t)+side*width*w+Z*thick*(.15*sin(j*1.8)))
-        positions.append(b)
-        for j,(t,w) in enumerate([(.82,.19),(.67,.87),(.51,.28),(.35,1.),(.18,.21)]):
-            positions.append(mix(a,b,t)-side*width*w+Z*thick*(.14*sin(j*1.7)))
-        for j,q in enumerate(positions):
-            ids.append(self.vertex(q,color(green,.80+.20*rng.random()),True))
-        top=self.vertex(mid+Z*thick*2.5,color(green,1.08+.08*rng.random()),True)
-        low=self.vertex(mid-Z*thick*2.10,color(green,.65+.13*rng.random()),True)
-        # Order is right-hand orientation in the plane normal to Z.
-        for i in range(len(ids)):
-            j=(i+1)%len(ids)
-            self.tri(top,ids[j],ids[i]);self.tri(low,ids[i],ids[j])
-        self.coarse.update(range(first,len(self.f)))
-        # Keep the leader and both long tips on the distant six-lobe
-        # shape; the deepest serrations/needles are for the near mesh.
-        selection=[ids[i] for i in (0,2,4,6,8,10)]
-        for i in range(len(selection)):
-            j=(i+1)%len(selection)
-            self.lod.extend([(top,selection[j],selection[i]),(low,selection[i],selection[j])])
-        return positions
-    def fine_spray(self,a,b,width,thick,green,pine):
-        axis=(b-a).normalized()
-        side=Z.cross(axis)
-        if side.length<.1:side=V(1,0,0)
-        else:side.normalize()
-        # Fine needles rise from a slim living stem, in paired alternating
-        # sprays. Pearlescent needle edges are narrow facets, not large
-        # polygonal leaves. Growth is shorter and denser on spruce.
-        for j in range(4):
-            t=.16+.173*j
-            p=a.lerp(b,t)
-            taper=(1.-t)**.63
-            for sign in [-1.,1.]:
-                out=side*sign
-                length=width*(.86+.30*rng.random())*taper
-                # A natural bundle of three closely spaced narrow needles:
-                # two on each side and one rising gently above the stem.
-                q=p+out*length+axis*(b-a).length*(.18+.045*rng.random())+Z*(thick*.65)
-                self.needle(p,q,width*(.155 if pine else .18),thick*.34,green)
-                p2=a.lerp(b,t+.04)
-                q2=p2+out*(length*.76)+axis*(b-a).length*.12+Z*thick*(.86 if sign==1 else -.23)
-                if j%2==0: self.needle(p2,q2,width*(.13 if pine else .16),thick*.27,green)
-        # A genuinely slender central leaf/leader runs out to the tip;
-        # a few points in the negative space make the tuft read as pine.
-        self.needle_core(a,b,width*.86,thick*3.5,green)
-    def needle_core(self,a,b,width,thick,green):
-        # The clustered interior needles form a volumetric bough rather
-        # than a flat feather card. Broad shoulders and deep lower facets
-        # keep real green coverage at native game scale; individual needles
-        # project irregularly beyond each branch, retaining a fine silhouette.
         axis=(b-a).normalized();side=Z.cross(axis)
         if side.length<.1:side=V(1,0,0)
         else:side.normalize()
-        pts=[a,a.lerp(b,.32)+side*width,a.lerp(b,.65)+side*width*.73,
-             b,a.lerp(b,.65)-side*width*.68,a.lerp(b,.32)-side*width]
-        ring=[self.vertex(p,color(green,.78+.18*rng.random()),True) for p in pts]
+        for j,(lo,hi,spread) in enumerate([(.02,.68,1.),(.37,1.0,.83)]):
+            p=a.lerp(b,lo);q=a.lerp(b,hi);center=p.lerp(q,.49)
+            offset=side*width*(.07 if j==0 else -.05);center+=offset
+            ring=[p+offset,p.lerp(q,.42)+side*width*spread,q+offset,
+                  p.lerp(q,.57)-side*width*spread]
+            ids=[self.vertex(v,color(green,.78+.24*rng.random()),True) for v in ring]
+            top=self.vertex(center+Z*thick*2.15,color(green,1.16),True)
+            low=self.vertex(center-Z*thick*2.15,color(green,.75),True)
+            for k in range(4):
+                n=(k+1)%4
+                self.tri(top,ids[n],ids[k]);self.tri(low,ids[k],ids[n])
+        self.coarse.update(range(first,len(self.f)))
+        self.lod.extend(self.f[first:])
+
+    def fine_spray(self,a,b,width,thick,green,pine):
+        axis=(b-a).normalized();side=Z.cross(axis)
+        if side.length<.1:side=V(1,0,0)
+        else:side.normalize()
+        # Asymmetric short layered clusters, not one continuous spear.
+        for j,(lo,hi,w) in enumerate([(.02,.48,.95),(.26,.79,1.00),(.58,1.0,.72)]):
+            sign=1 if j%2 else -1
+            p=a.lerp(b,lo)+side*width*sign*.12
+            q=a.lerp(b,hi)+side*width*sign*.26+Z*thick*(.65 if pine else -.24)
+            self.needle_core(p,q,width*w,thick*(1.75 if pine else 1.80),green)
+        # Six needle prisms and three 12-tri cores retain the 60-tri budget.
+        for j,t in enumerate([.19,.43,.69]):
+            p=a.lerp(b,t)
+            for sign in [-1.,1.]:
+                length=width*(1.28+.23*rng.random())*(1.-t*.38)
+                q=p+side*sign*length+axis*(b-a).length*(.17+.04*rng.random())+Z*thick*(.45 if sign>0 else -.38)
+                self.needle(p,q,width*(.08 if pine else .10),thick*.38,green)
+
+    def needle_core(self,a,b,width,thick,green):
+        axis=(b-a).normalized();side=Z.cross(axis)
+        if side.length<.1:side=V(1,0,0)
+        else:side.normalize()
+        pts=[a,a.lerp(b,.28)+side*width*.84,a.lerp(b,.72)+side*width*.72,
+             b,a.lerp(b,.70)-side*width*.86,a.lerp(b,.30)-side*width]
+        ring=[self.vertex(p,color(green,.80+.23*rng.random()),True) for p in pts]
         center=a.lerp(b,.50)
-        top=self.vertex(center+Z*thick,color(green,1.08),True)
-        low=self.vertex(center-Z*thick*.85,color(green,.73),True)
+        top=self.vertex(center+Z*thick,color(green,1.13),True)
+        low=self.vertex(center-Z*thick*1.16,color(green,.76),True)
         for j in range(6):
-            k=(j+1)%6;self.tri(top,ring[k],ring[j]);self.tri(low,ring[j],ring[k])
+            k=(j+1)%6
+            self.tri(top,ring[k],ring[j]);self.tri(low,ring[j],ring[k])
     def needle(self,a,b,width,thick,green):
         axis=(b-a).normalized();side=Z.cross(axis).normalized()
         if side.length<.1:side=V(0,1,0)
@@ -229,6 +216,13 @@ def sculpt(kind):
                 q.x*=.99;q.y*=.99
             q.z=max(.015,min(.995,q.z))
             m.p[j]=tuple(q)
+    # Exact original live source bounding envelopes, shared by both LODs.
+    ext={
+       "spruce":[(-1.4768814,1.2229844),(-1.2420328,1.2170061),(0.,1.0147278)],
+       "white_pine":[(-1.2428261,1.2682854),(-1.4242432,1.2660393),(0.,1.005)]
+    }[kind]
+    bounds=[(min(v[i] for v in m.p[:farv]),max(v[i] for v in m.p[:farv])) for i in range(3)]
+    m.p=[tuple(ext[i][0]+(max(bounds[i][0],min(bounds[i][1],v[i]))-bounds[i][0])*(ext[i][1]-ext[i][0])/(bounds[i][1]-bounds[i][0]) for i in range(3)) for v in m.p]
     visible=[f for i,f in enumerate(m.f) if i not in m.coarse]
     assert len(m.p)<9700,(kind,len(m.p))
     assert len(visible)<9000,(kind,len(visible))
@@ -321,6 +315,7 @@ for kind in ["white_pine","spruce"]:
     model,n,k=sculpt(kind)
     assets[kind]=model
     save_model(kind,model,n,k)
+if "--export-only" in sys.argv:sys.exit(0)
 scene=setup_render()
 for i,(kind,snow) in enumerate([("white_pine",False),("white_pine",True),("spruce",False),("spruce",True)]):
     obj=bpy_mesh(kind+("_snow" if snow else "_green"),assets[kind],snow,preview=True)

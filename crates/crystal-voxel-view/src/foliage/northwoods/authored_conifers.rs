@@ -148,6 +148,54 @@ mod tests {
         }
     }
     #[test]
+    fn layered_tuft_models_preserve_the_live_envelope_and_near_budget() {
+        for (src, near_triangles, max_far_triangles, max_vertices, bounds, near_area, far_area) in [
+            (
+                include_model!("models/northstar_woodlands/white_pine.mesh.json"),
+                6473,
+                2220,
+                6100,
+                [
+                    [-1.2428261, 1.2682854],
+                    [0., 1.005],
+                    [-1.2660393, 1.4242432],
+                ],
+                3.50,
+                2.35,
+            ),
+            (
+                include_model!("models/northstar_woodlands/spruce.mesh.json"),
+                7667,
+                2579,
+                7200,
+                [
+                    [-1.4768814, 1.2229844],
+                    [0., 1.0147278],
+                    [-1.2170061, 1.2420328],
+                ],
+                4.20,
+                2.80,
+            ),
+        ] {
+            let m = Model::checked(src).expect("layered authored asset");
+            assert_eq!(m.indices.len() / 3, near_triangles);
+            assert!(m.far_indices.len() / 3 <= max_far_triangles);
+            assert!(m.positions.len() <= max_vertices);
+            for (axis, [low, high]) in bounds.into_iter().enumerate() {
+                for vertices in [&m.positions[..], &m.positions[..m.far_vertices]] {
+                    let (actual_low, actual_high) = vertices
+                        .iter()
+                        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), p| {
+                            (lo.min(p[axis]), hi.max(p[axis]))
+                        });
+                    assert_eq!([actual_low, actual_high], [low, high]);
+                }
+            }
+            assert!(lateral_leaf_area(&m, &m.indices) > near_area);
+            assert!(lateral_leaf_area(&m, &m.far_indices) > far_area);
+        }
+    }
+    #[test]
     fn exact_blender_models_have_bounded_indexed_lod_and_actual_needle_paint() {
         for src in [
             include_model!("models/northstar_woodlands/white_pine.mesh.json"),
