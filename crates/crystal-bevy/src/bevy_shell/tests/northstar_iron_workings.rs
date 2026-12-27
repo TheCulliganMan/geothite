@@ -41,14 +41,45 @@ pub(super) fn cross(
         c.snapshot().expect("shaft").overworld.map_name,
         from["map"].as_str().expect("map")
     );
-    let (x, y) = point(&from["active"]);
-    walk(c, r, (x, y + 1));
-    travel(
-        c,
-        GameButton::Up,
-        to["map"].as_str().expect("destination"),
-        point(&to["arrival"]),
+    // The reviewed cave layouts moved ladder tiles but preserved their index
+    // pairs. Resolve actual core coordinates from the installed event module.
+    let pair = match id {
+        "mouth" => (3, 1),
+        "haul_down" => (3, 1),
+        "sump_rise" => (3, 1),
+        "upper_crossing" => (3, 5),
+        "east_drop" => (7, 5),
+        "pump_access" => (7, 1),
+        "service_loop" => (9, 5),
+        "service_rise" => (7, 9),
+        _ => panic!("unknown authored ladder {id}"),
+    };
+    let source_name = from["map"].as_str().expect("source");
+    let dest_name = to["map"].as_str().expect("destination");
+    let index = if reverse { pair.1 } else { pair.0 };
+    let source = &r.data().maps[source_name];
+    let dest = &r.data().maps[dest_name];
+    let warp = source
+        .events
+        .warps
+        .iter()
+        .find(|w| w.index == index)
+        .expect("installed active shaft index");
+    assert_eq!(
+        Some(warp.target_map_constant.as_str()),
+        dest.attributes.map_constant.as_deref()
     );
+    let arrival = dest
+        .events
+        .warps
+        .iter()
+        .find(|w| i16::try_from(w.index) == Ok(warp.target_warp_id))
+        .expect("installed passive arrival index");
+    let (x, y) = (warp.x as i16, warp.y as i16);
+    let landing = (arrival.x as i16, arrival.y as i16);
+    println!("actual shaft {id}: {source_name} ({x},{y}) -> {dest_name} {landing:?}");
+    walk(c, r, (x, y + 1));
+    travel(c, GameButton::Up, dest_name, landing);
 }
 
 pub(super) fn enter_gallery(
