@@ -118,29 +118,29 @@ fn trail_wolf(m: &mut Model, stage: i32) {
 }
 
 fn copper_wolf(m: &mut Model) {
-    // The approved float-copper guardian is one massive mineral wolf,
-    // with rounded natural lobes and exposed copper on the high surfaces,
-    // not a stack of armor leaves or pointed fur. Native gait preserved.
-    m.brush([0, 49, -39]);
+    // Raised wolf skull, deep upright chest and huge connected ore paws
+    // follow the accepted rounded float-copper V4 anatomy. Keep the same
+    // native joints/clips, re-seat their hinges at the newly sculpted roots.
+    m.brush([0, 63, -39]);
     for s in [-1, 1] {
         let crest = if s < 0 {
             super::super::CREST
         } else {
             super::super::RIGHT_CREST
         };
-        m.hinge(crest, [s * 14, 75, 48]);
+        m.hinge(crest, [s * 15, 96, 51]);
     }
     super::super::starter_sculpts::append(m, "verdigrim");
-    let (lid, _) = m.eye_joints(HEAD, 67, 6);
-    m.pair(lid, WHITE, [13, 67, 68], [6, 6, 5]);
-    m.eyes(HEAD, [0, 67, 72], 13, 6);
+    let (lid, _) = m.eye_joints(HEAD, 94, 6);
+    m.pair(lid, WHITE, [18, 94, 72], [5, 4, 3]);
+    m.eyes(HEAD, [0, 94, 74], 18, 6);
     for s in [-1, 1] {
-        m.brow([s * 13, 74, 68], LIGHT, [9, 3, 5], s * 25);
+        m.brow([s * 18, 100, 73], LIGHT, [10, 3, 5], s * 23);
     }
-    super::nose(m, [56, 85], 8);
-    let jaw = m.jaw([0, 51, 69]);
-    m.ball(jaw, INK, [0, 48, 84], [12, 4, 5]);
-    m.ball(jaw, DARK, [0, 44, 77], [13, 5, 10]);
+    super::nose(m, [84, 97], 8);
+    // The new closed lower jaw in the authored mesh uses this existing
+    // live owner, rather than separate generic mouth/jaw ovals.
+    m.jaw([0, 78, 72]);
 }
 
 fn porcupine(m: &mut Model, adult: bool) {

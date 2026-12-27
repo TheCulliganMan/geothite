@@ -48,99 +48,134 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
 
 
 from mathutils import Vector
+SPECIES='verdigrim'
 def clamp(x):return max(0,min(1,x))
 def wave(t):return max(0,math.sin(PI*t))
-def oxide(t,a,exposed,variation=.18):
- # Large irregular low-frequency oxidation patches follow the rounded
- # sculpt; no fur streaks, noisy rock texture, paint or metal armor.
- irregular=(.58*math.sin(7*t+2.3*a)+.27*math.cos(12*t-3.1*a)+.15*math.sin(15*t+4.2*a))
- copper=clamp((exposed+variation*irregular-.26)*2.3)
- white=clamp((copper-.81)*4.2)*clamp((math.sin(a)-.54)*2.7)*.78
- return pigment(white,.97*copper*(1-white),.98*(1-copper)*(1-white))
-# Main contiguous nugget mass has high broad withers, deep chest,
-# compact rump and only a few natural flowing lobe elevations.
-def hull(t,a):
- u=math.cos(a);f=math.sin(a);r=wave(t)**.55
- hump=math.exp(-((t-.68)/.21)**2)
- haunch=math.exp(-((t-.22)/.18)**2)
- lobes=.08*math.cos(4*a+3*t)+.05*math.cos(7*a-4*t)
- x=r*(31+12*hump+5*haunch)*(1+lobes)*u
- y=44+14*hump+5*haunch+r*(26+6*hump)*(1+lobes)*f
- z=-61+121*t+2.5*r*math.cos(3*a+7*t)
- exposed=.42*clamp((f+.1)*2.2)+.22*clamp((abs(u)-.54)*2.2)*hump
- return(x,y,z),oxide(t,a,exposed,.32)
-mesh_part('verdigrim','continuous floated-copper body','body',36,36,hull,0)
-# Two huge irregular shoulder elevations flow directly into the hull,
-# not a stack of disconnected leaves or manufactured armor plates.
+def smooth(t):t=clamp(t);return t*t*(3-2*t)
+def pow_s(v,e):return math.copysign(abs(v)**e,v)
+def interp(rows,t):
+ # Shape-preserving interpolation of hand-authored silhouette sections.
+ # Smooth neighboring tangents without flattening the defined shoulders,
+ # hocks and massive knuckles into anonymous ellipsoids.
+ u=t*(len(rows)-1);i=min(len(rows)-2,int(u));f=u-i;f2=f*f;f3=f2*f
+ out=[]
+ for k in range(len(rows[0])):
+  a,b=rows[i][k],rows[i+1][k]
+  prev=rows[i-1][k] if i else a-(b-a);nxt=rows[i+2][k] if i+2<len(rows) else b+(b-a)
+  ab=b-a;pa=a-prev;bn=nxt-b
+  m0=2*pa*ab/(pa+ab) if pa*ab>0 else 0
+  m1=2*ab*bn/(ab+bn) if ab*bn>0 else 0
+  value=(2*f3-3*f2+1)*a+(f3-2*f2+f)*m0+(-2*f3+3*f2)*b+(f3-f2)*m1
+  out.append(min(max(value,min(a,b)),max(a,b)))
+ return out
+
+def oxide(t,a,exposed,variation=.20,glint=.0,toe=0):
+ # The approved float-copper surface has real, unmixed copper high points
+ # broken by irregular dark-green corrosion crust. Broad authored regions,
+ # crisp but antialiased edges, sparse white highlights; never noisy fur or
+ # a blanket gold/green material. Weight roles bind both normal and shiny.
+ barrier=.53*math.sin(8.2*t+2.8*a)+.28*math.cos(13*t-3.4*a)+.19*math.sin(22*t+4.3*a)
+ val=exposed+variation*barrier-.52
+ copper=smooth((val+.085)/.17)*(1-toe*.84)
+ white=smooth((copper-.78)/.22)*glint*smooth((math.sin(a)-.47)/.43)*.73
+ shadow=toe*.38+.08*(1-copper)*smooth((-.20-math.sin(a))/.70)
+ return pigment(white,.98*copper*(1-white),(.97-shadow)*(1-copper)*(1-white))
+
+def zloft(name,joint,rows,coat,segments=34,sides=32,power=.82,facets=.035):
+ # Rings follow the wolf's actual sagittal profile. Soft angular mineral
+ # cross sections create natural rounded ore lobes, no spiky fur or armor.
+ def sample(t,a):
+  z,x,y,w,h=interp(rows,t);u=pow_s(math.cos(a),power);f=pow_s(math.sin(a),power)
+  relief=1+facets*(.55*math.cos(3*a+2*t)+.30*math.cos(5*a-4*t)+.15*math.sin(8*a+3*t))*wave(t)
+  return(x+w*u*relief,y+h*f*relief,z),coat(t,a,u,f)
+ mesh_part(SPECIES,name,joint,segments,sides,sample,0)
+
+def yloft(name,joint,rows,coat,segments=30,sides=28,power=.82,facets=.045):
+ def sample(t,a):
+  y,x,z,w,d=interp(rows,t);u=pow_s(math.cos(a),power);f=pow_s(math.sin(a),power)
+  relief=1+facets*(.56*math.cos(3*a+3*t)+.30*math.cos(5*a-2*t)+.14*math.sin(8*a+4*t))*wave(t)
+  return(x+w*u*relief,y,z+d*f*relief),coat(t,a,u,f)
+ mesh_part(SPECIES,name,joint,segments,sides,sample,0)
+
+# The accepted guardian is an imposing upright, deep-chested timber wolf.
+# The front withers rise well above the rump, the waist tucks in behind the
+# ribs, and the central spine is a single coherent mineral mass.
+body=[(-47,0,60,0,0),(-43,0,61,18,14),(-32,0,64,29,20),(-17,0,66,31,23),(-3,0,67,27,21),(12,0,70,32,27),(28,0,76,38,29),(42,0,75,34,27),(49,0,72,22,19),(55,0,70,0,0)]
+zloft('continuous floated-copper body','body',body,lambda t,a,u,f:oxide(t,a,.35+.36*smooth((f+.12)/.94)+.22*smooth((abs(u)-.46)/.47),.22,.63),34,30,.83,.060)
+
+# Large shoulder ore lobes sleeve onto the deep chest, not spherical side
+# balloons. They turn forward and upward, following the scapular anatomy;
+# each lower edge flows directly into its load-bearing forequarter.
 for side in (-1,1):
- def shoulder(t,a):
-  u=math.cos(a);f=math.sin(a);r=wave(t)**.57
-  x=side*(15+18*wave(t)+3*t)+r*17*u
-  y=41+45*t+r*7*f
-  z=22-12*t+r*(23+4*wave(t))*f
-  outer=.83*clamp((side*u+.41)*1.7)*clamp((t-.16)*2.9)
-  return(x,y,z),oxide(t,a,outer,.30)
- mesh_part('verdigrim','rounded copper shoulder nugget','body',32,30,shoulder,0)
-# Chest and neck are one broad merged mineral progression, with a
-# lower rounded throat/chest concavity.
-def chest(t,a):
- u=math.cos(a);f=math.sin(a);r=wave(t)**.55
- x=r*(26+8*wave(t))*u
- y=24+54*t
- z=31+13*t+r*(20+4*wave(t))*f
- exposed=.63*clamp((f-.18)*2.4)*clamp((.88-t)*4.5)
- return(x,y,z),oxide(t,a,exposed,.23)
-mesh_part('verdigrim','deep massive chest and neck','body',32,32,chest,0)
-# Broad weathered mineral wolf head. Short muzzle and tall angular ears
-# are the only pointed accents; no spikes or large fur silhouette.
-def skull(t,a):
- u=math.cos(a);f=math.sin(a);r=wave(t)**.62
- return(r*(29-5*t)*u,66-7*t+r*24*f,30+49*t),oxide(t,a,.82*clamp((f-.23)*2.6),.26)
-mesh_part('verdigrim','massive mineral wolf skull','head',34,34,skull,0)
-def muzzle(t,a):
- u=math.cos(a);f=math.sin(a);r=wave(t)**.59
- return(r*(18-6*t)*u,56-2*t+r*12*f,61+26*t),oxide(t,a,.84*clamp((f+.08)*2.3),.14)
-mesh_part('verdigrim','natural short blunt wolf muzzle','head',30,28,muzzle,0)
+ rows=[(42,side*24,29,0,0),(50,side*28,28,12,13),(65,side*29,25,16,19),(80,side*25,23,19,22),(92,side*19,23,16,18),(101,side*12,25,8,9),(104,side*10,28,0,0)]
+ yloft('rounded copper shoulder nugget','body',rows,lambda t,a,u,f:oxide(t,a,.47+.37*smooth((side*u+.35)/1.15)+.22*smooth((t-.27)/.52),.25,.83),32,30,.73,.08)
+
+# The upright throat and chest replace the old low belly/front. The head
+# seats in a thick upward neck, and the chest has two broad converging
+# mineral folds suggested by its pigment and directional cross section.
+chest=[(30,0,40,0,0),(37,0,42,17,11),(49,0,45,28,18),(65,0,42,31,23),(80,0,42,28,21),(95,0,45,22,18),(105,0,48,12,10),(108,0,49,0,0)]
+yloft('deep massive chest and neck','body',chest,lambda t,a,u,f:oxide(t,a,.34+.48*smooth((f-.05)/.90)*smooth((.88-t)/.52)+.17*abs(u),.28,.75),32,28,.78,.075)
+
+# Distinct canine head, raised above the forequarters. A triangular strong
+# cranium and projecting flattened muzzle yield an unmistakable wolf from
+# the front, rear quarter and side, not a bull's round head or short snout.
+skull=[(35,0,87,0,0),(42,0,91,17,16),(49,0,93,24,19),(58,0,93,27,19),(67,0,92,24,17),(75,0,89,20,14),(82,0,86,14,10),(88,0,83,0,0)]
+zloft('massive mineral wolf skull','head',skull,lambda t,a,u,f:oxide(t,a,.29+.58*smooth((f-.06)/.95)+.17*smooth(t),.15,.65),36,32,.75,.045)
+muzzle=[(65,0,85,0,0),(70,0,85,17,12),(78,0,84,18,9),(87,0,84,16,7.6),(94,0,84,13.5,6.7),(98,0,84,7.5,4.8),(100,0,84,0,0)]
+zloft('natural short blunt wolf muzzle','head',muzzle,lambda t,a,u,f:oxide(t,a,.41+.51*smooth((f+.12)/.91),.13,.44),30,28,.65,.035)
+# A genuine integrated lower canine mandible skins to the original jaw
+# hinge rather than the old hanging green sphere. Its upper inner surface
+# falls into the explicit native ink while the lower mineral lip stays green.
+mandible=[(63,0,78,0,0),(69,0,77,12,7),(78,0,75,14,6),(85,0,74,13,5),(92,0,75,10,3.8),(96,0,77,5,2),(98,0,77,0,0)]
+def mandible_coat(t,a,u,f):
+ dark=.96*(1-smooth((f-.45)/.55))
+ return pigment(0,.25*smooth((-f-.35)/.6)*(1-f*.25),dark)
+zloft('articulated living canine mandible','jaw',mandible,mandible_coat,24,24,.72,.025)
+
 for side,front,hind,crest in [(-1,'foot_left','hind_left','crest'),(1,'foot_right','hind_right','crest_right')]:
+ # High, genuinely tapered canine ears with broad polygonal outer rims
+ # and recessed green-patina inner face. These are the sole tall points.
  def ear(t,a):
-  u=math.cos(a);f=math.sin(a);r=wave(t)**.60*(1.31-.54*t)
-  return(side*(13+8*t)+r*11*u,75+31*t,49-7*t*t+r*8*f),oxide(t,a,.82*clamp((-f+.43)*2.4),.21)
- mesh_part('verdigrim','angular copper wolf ear',crest,28,24,ear,0)
- for joint,z0,isfront in [(front,32,True),(hind,-36,False)]:
-  def leg(t,a):
-   u=math.cos(a);f=math.sin(a);r=wave(t)**.44
-   x=side*(23+6*t)+r*(18-5*t)*u
-   y=56-44*t
-   z=z0+(-4 if isfront else 5)*t+(-6 if isfront else 10)*wave(t)+r*(17-5*t)*f
-   exposed=.54*clamp((f+.12)*2.1)+.21*clamp((t-.43)*3.0)
-   return(x,y,z),oxide(t,a,exposed,.32)
-  mesh_part('verdigrim','mineral forequarter' if isfront else 'mineral haunch',joint,30,30,leg,0)
-  # Rounded fused copper nugget toes and flat sole, no detachable pads.
+  y,x,z,w,d=interp([(96,side*15,51,0,0),(99,side*17,52,10,8),(106,side*19,53,12,8),(115,side*22,51,8,5),(124,side*24,49,2.5,2),(127,side*24,49,0,0)],t)
+  u=pow_s(math.cos(a),.70);f=pow_s(math.sin(a),.72)
+  hollow=smooth((f-.12)/.82)*smooth((.81-abs(u))/.63)*wave(t)
+  p=(x+w*u,y,z+d*f-2.8*hollow)
+  return p,oxide(t,a,.78-.63*hollow+.12*abs(u),.09,.19)
+ mesh_part(SPECIES,'angular copper wolf ear',crest,28,24,ear,0)
+
+ # Front legs are deliberately tall, aligned bearers rather than elbows
+ # folded under a fat torso. The rear has a real digitigrade hock / knee.
+ fore=[(8,side*27,37,0,0),(14,side*27,37,9,8),(24,side*27,34,10,9),(40,side*26,38,14,14),(58,side*25,31,17,18),(74,side*25,27,15,16),(84,side*22,28,0,0)]
+ hind_rows=[(8,side*24,-22,0,0),(15,side*24,-23,8,8),(24,side*24,-35,9,9),(37,side*23,-18,12,13),(52,side*22,-20,17,21),(67,side*21,-27,18,18),(78,side*17,-29,0,0)]
+ for joint,rows,isfront,z0 in [(front,fore,True,37),(hind,hind_rows,False,-23)]:
+  yloft('mineral forequarter' if isfront else 'mineral haunch',joint,rows,lambda t,a,u,f:oxide(t,a,.33+.4*smooth((f+.07)/.83)+.21*smooth((t-.39)/.49),.25,.5),32,26,.75,.065)
+  # One closed broad nugget paw, not a foot-pad disc. Three independently
+  # readable knuckle volumes are sculpted into the front edge. Actual
+  # flat sole sits at y=0 and the upper ankle overlaps the limb's root.
+  x0=side*(27 if isfront else 24);w0=18 if isfront else 15;zrad=18 if isfront else 14
   def paw(t,a):
-   u=math.cos(a);f=math.sin(a);r=wave(t)**.55
-   x=side*29+r*16*u
-   y=8+r*(8+.7*math.cos(3*PI*u))*f
-   z=z0-10+31*t+2*r*math.cos(3*PI*u)
-   exposed=.68*clamp((t-.36)*3.1)*clamp((f+.30)*2.0)
-   return(x,y,z),oxide(t,a,exposed,.22)
-  mesh_part('verdigrim','grounded nugget-knuckle paw',joint,30,30,paw,0)
- # Exactly two white thick upper canine teeth, tapered and slightly
- # recurved. Their root is anatomically embedded in the upper jaw.
+   y,w,d,z=interp([(0,0,0,z0+2),(.7,w0*.84,zrad*.88,z0+2),(3,w0,zrad,z0+2),(8,w0*.99,zrad,z0+2),(12,w0*.80,zrad*.84,z0+1),(17,w0*.47,zrad*.48,z0),(21,0,0,z0)],t)
+   u=pow_s(math.cos(a),.55);f=pow_s(math.sin(a),.60)
+   grooves=max(math.exp(-((u-.34)/.14)**2),math.exp(-((u+.34)/.14)**2))
+   toe=smooth((f-.22)/.72)*grooves*smooth((.90-t)/.55)*smooth(t/.15)
+   # Sculpted vertical creases inset only the front of the paw. The sole
+   # stays an unbroken closed support and the ankle remains contiguous.
+   knuckle=smooth((f-.30)/.70)*(1-grooves)*wave(t)
+   p=(x0+w*u,y+2.5*knuckle-2.0*toe*wave(t),z+d*f-6.7*toe)
+   return p,oxide(t,a,.40+.57*smooth((f+.10)/.8)*smooth((.96-t)/.58),.14,.55,toe)
+  mesh_part(SPECIES,'grounded nugget-knuckle paw',joint,28,32,paw,0)
+
+ # Exactly two upper white canines, integrated into the living muzzle.
  def fang(t,a):
-  u=math.cos(a);f=math.sin(a);r=wave(t)**.55*(1.23-.45*t)
-  return(side*(9-1.8*t)+r*3.5*u,54-14*t,zfang+2*t+r*3*f),pigment(.98,.02,0)
- zfang=83
- mesh_part('verdigrim','upper ivory fang','head',22,20,fang,0)
-# Broad single connected tail with two/three fused rounded masses.
-def tail(t,a):
- u=math.cos(a);f=math.sin(a);r=wave(t)**.53
- nugget=(.78+.22*math.cos(3*PI*t-.6))
- x=34*t+r*nugget*18*u
- y=49-28*t+5*wave(t)+r*nugget*16*f
- z=-40-66*t+5*r*u
- exposed=.77*clamp((f+.07)*2.5)
- return(x,y,z),oxide(t,a,exposed,.31)
-mesh_part('verdigrim','single fused nugget tail','brush',36,32,tail,0)
+  y,x,z,w,d=interp([(80,side*10,91,0,0),(78,side*10,92,3.9,3.3),(73,side*10,93,3.5,3),(67,side*8.8,92,2.2,2),(63,side*8,91,0,0)],t)
+  return (x+w*math.cos(a),y,z+d*math.sin(a)),pigment(.98,.02,0)
+ mesh_part(SPECIES,'upper ivory fang','head',22,20,fang,0)
+
+# A heavy channel-sealing ore tail: thick root, two broad connected
+# mineral lobes curving downward, deliberate wide rounded flattened tip.
+# Its upper root rests inside the rump, the low end remains above y=0.
+tail=[(-34,0,64,0,0),(-42,0,62,15,12),(-53,3,51,21,17),(-63,8,39,22,19),(-72,14,28,20,18),(-80,18,19,15,13),(-85,19,14,8,7),(-89,18,13,0,0)]
+zloft('single fused nugget tail','brush',tail,lambda t,a,u,f:oxide(t,a,.38+.53*smooth((f+.08)/.91)+.08*smooth(t),.28,.72),36,32,.72,.10)
 scene['source']='Original Northstar F145 guardian Verdigrim / approved float-copper anatomy and pigment roles'
 (out/'verdigrim-guardian.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'verdigrim-guardian.blend').resolve()),compress=True)

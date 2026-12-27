@@ -505,6 +505,25 @@ fn apple_native_rigs_keep_veined_leaf_hinges_and_fermentation_cheek_motion() {
     }
 }
 #[test]
+fn verdigrim_native_wolf_ore_anatomy_keeps_four_feet_mandible_and_tail_attached() {
+    let rig=fixture("verdigrim");
+    assert_eq!(rig.species.name(),"verdigrim");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("grounded nugget-knuckle paw")).count(),4);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("articulated living canine mandible")).count(),1);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("angular copper wolf ear")).count(),2);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("single fused nugget tail")).count(),1);
+    for joint in [LEFT_FOOT,RIGHT_FOOT,super::LEFT_HIND,super::RIGHT_HIND,super::JAW,super::BRUSH,CREST,RIGHT_CREST] {
+        assert!(rig.joint_indices.iter().zip(&rig.joint_weights).any(|(ids,w)|ids.iter().zip(w).any(|(&j,&v)|usize::from(j)==joint && v>0.5)),"joint {joint} has no actual owned skin");
+    }
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {for frame in 0..=12 {
+        rig.sample_into(clip,rig.clip(clip).duration*frame as f32/12.,Playback::Clamp,&mut pose).expect("original native wolf clip");
+        check_attachments(&rig,&pose,frame);
+    }}
+}
+
+#[test]
 fn kensigard_native_rig_keeps_incised_stele_and_limb_motion() {
     let rig = fixture("kensigard");
     assert_eq!(rig.species.name(), "kensigard");

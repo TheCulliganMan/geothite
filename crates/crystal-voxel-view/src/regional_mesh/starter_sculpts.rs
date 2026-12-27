@@ -764,6 +764,38 @@ mod tests {
     }
 
     #[test]
+    fn verdigrim_has_high_canine_head_real_ore_knuckles_heavy_tail_and_live_mandible() {
+        let parts:Vec<_>=VERDIGRIM.parts.iter().filter(|p|p.species=="verdigrim").collect();
+        assert_eq!(parts.len(),20);
+        assert!(parts.iter().map(|p|p.positions.len()).sum::<usize>()<=16500);
+        let part=|name:&str|parts.iter().find(|p|p.name==name).copied().unwrap();
+        let extent=|p:&Part,axis:usize|p.positions.iter().map(|v|v[axis]).fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),x|(lo.min(x),hi.max(x)));
+        let skull=part("massive mineral wolf skull");let chest=part("deep massive chest and neck");let tail=part("single fused nugget tail");
+        assert!(extent(skull,1).1>110. && extent(skull,1).0>73.);
+        assert!(extent(chest,1).0<=31. && extent(chest,1).1>=104.);
+        assert!(extent(tail,1).0<10. && extent(tail,1).1>72. && extent(tail,2).0<=-88.);
+        assert_eq!(tail.joint,"brush");
+        let jaw=part("articulated living canine mandible");assert_eq!(jaw.joint,"jaw");assert!(extent(jaw,2).1>96.);
+        let ears:Vec<_>=parts.iter().filter(|p|p.name=="angular copper wolf ear").collect();assert_eq!(ears.len(),2);
+        assert!(ears.iter().all(|p|extent(p,1).1>=125. && extent(p,1).0<=97.));
+        let paws:Vec<_>=parts.iter().filter(|p|p.name=="grounded nugget-knuckle paw").collect();assert_eq!(paws.len(),4);
+        for paw in paws {let (lo,hi)=extent(paw,1);assert!(lo.abs()<0.001 && hi>=20.);
+            if paw.joint.starts_with("foot_") {
+                let center=if paw.joint.ends_with("left"){-27.}else{27.};
+                let forward=|x:f32|paw.positions.iter().filter(|p|(p[0]-center-x).abs()<2.5 && (5.0..12.).contains(&p[1])).map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max);
+                // Three actual toe peaks, with two geometry channels. Not
+                // three purely painted lines or an isolated circular pad.
+                assert!(forward(-12.)>forward(-6.)+2.0 && forward(0.)>forward(-6.)+2.0);
+                assert!(forward(0.)>forward(6.)+2.0 && forward(12.)>forward(6.)+2.0);
+            }
+        }
+        let mut colors=[0;3];for p in parts {for w in &p.pigments {let i=if w[2]>w[0].max(w[1]){2}else if w[1]>w[0]{1}else{0};colors[i]+=1;}}
+        // Copper and green remain broad dominant regions, white highlights
+        // remain selective. Normal/shiny remapping still uses native inks.
+        assert!(colors[0]>200 && colors[1]>4000 && colors[2]>2000);
+    }
+
+    #[test]
     fn native_sturgeon_sculpts_keep_four_barbels_and_unequal_animated_tail() {
         for (name, dorsal) in [("scutlet", 3), ("barbelisk", 5)] {
             let selected = STURGEON.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
@@ -1152,7 +1184,7 @@ mod tests {
             ("pipulse", 15),
             ("cadenset", 27),
             ("valorythm", 39),
-            ("verdigrim", 19),
+            ("verdigrim", 20),
             ("pinit", 18),
             ("pitchwick", 13),
             ("pyropine", 19),
