@@ -129,32 +129,88 @@ fn return_to_city(c: &mut VisibleShellController, r: &CrystalRuntime) {
     }
 }
 
+fn approach_route_trainer(
+    c: &mut VisibleShellController,
+    r: &CrystalRuntime,
+    id: &str,
+    flag: &str,
+) {
+    use super::super::authored_route_fixture::{RouteGrid, RouteSpec, origin, position};
+    let (map, actor) = r
+        .data()
+        .maps
+        .iter()
+        .filter(|(name, _)| name.starts_with("MnR03C00R"))
+        .find_map(|(name, m)| m.objects.iter().find(|o| o.script == id).map(|o| (name, o)))
+        .expect("actual installed Route 3 trainer");
+    let (ox, oy) = origin(map);
+    let target = (ox + actor.x as i16, oy + actor.y as i16);
+    let start = position(c);
+    let grid = RouteGrid::new_for_battles(
+        r,
+        RouteSpec {
+            prefix: "MnR03",
+            columns: 1,
+            rows: 2,
+            tileset: "mn_headwaters",
+            start,
+            doors: std::collections::BTreeMap::from([((8, 37), "MnR03Cave1F")]),
+        },
+    );
+    let mut approaches = [
+        ((target.0 - 1, target.1), GameButton::Right),
+        ((target.0 + 1, target.1), GameButton::Left),
+        ((target.0, target.1 - 1), GameButton::Down),
+        ((target.0, target.1 + 1), GameButton::Up),
+    ]
+    .into_iter()
+    .filter_map(|(tile, facing)| {
+        grid.try_path(start, tile)
+            .map(|path| (path.len(), tile, facing))
+    })
+    .collect::<Vec<_>>();
+    approaches.sort_by_key(|entry| entry.0);
+    assert!(
+        !approaches.is_empty(),
+        "{id}: no native static approach to {target:?}"
+    );
+    for (_, tile, facing) in approaches {
+        if !try_road_with(c, r, tile, flee) || event(c, flag) {
+            return;
+        }
+        // The exact target's native sight challenge may already own input.
+        if c.shell.pending_trainer_intro.as_ref().is_some_and(|t| t.source_script == id)
+            || c.shell.pending_trainer_sight.as_ref().is_some_and(|t| t.interaction.script == id)
+            || c.snapshot().expect("actual trainer sight").battle.as_ref().is_some_and(|b| matches!(&b.kind, crystal_runtime::RuntimeBattleKind::Trainer { trainer_id, .. } if trainer_id == id))
+        {
+            let _ = try_battle(c, r, id, flag);
+            return;
+        }
+        press(c, facing);
+        let actual = c
+            .shell
+            .shell
+            .current_overworld_interaction_checked()
+            .expect("native route trainer approach");
+        println!(
+            "native Route 3 {id} authored={target:?} stand={tile:?} interaction={:?}",
+            actual.as_ref().map(|event| event.script.as_str())
+        );
+        if actual.is_some_and(|event| event.script == id) {
+            press(c, GameButton::A);
+            let _ = try_battle(c, r, id, flag);
+            return;
+        }
+    }
+    panic!("{id}: no actual native trainer interaction at any reachable adjacent tile");
+}
+
 fn road_trainers(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
-    for (tile, facing, id, flag) in [
-        (
-            (36, 49),
-            GameButton::Right,
-            "MN_R03_T01",
-            "EVENT_MN_R03_TRAINER_01",
-        ),
-        (
-            (14, 17),
-            GameButton::Right,
-            "MN_R03_T02",
-            "EVENT_MN_R03_TRAINER_02",
-        ),
-        (
-            (15, 30),
-            GameButton::Up,
-            "MN_R03_T03",
-            "EVENT_MN_R03_TRAINER_03",
-        ),
-        (
-            (36, 37),
-            GameButton::Right,
-            "MN_R03_T04",
-            "EVENT_MN_R03_TRAINER_04",
-        ),
+    for (id, flag) in [
+        ("MN_R03_T01", "EVENT_MN_R03_TRAINER_01"),
+        ("MN_R03_T02", "EVENT_MN_R03_TRAINER_02"),
+        ("MN_R03_T03", "EVENT_MN_R03_TRAINER_03"),
+        ("MN_R03_T04", "EVENT_MN_R03_TRAINER_04"),
     ] {
         for attempt in 0..4 {
             if event(c, flag) {
@@ -163,11 +219,7 @@ fn road_trainers(c: &mut VisibleShellController, r: &CrystalRuntime, root: &Asse
             care(c, r);
             indoor_walk(c, r, (40, 62));
             travel(c, GameButton::Down, "MnR03C00R00", (20, 0));
-            if try_road_with(c, r, tile, flee) && !event(c, flag) {
-                press(c, facing);
-                press(c, GameButton::A);
-                let _ = try_battle(c, r, id, flag);
-            }
+            approach_route_trainer(c, r, id, flag);
             return_to_city(c, r);
             continue_in_place(c, root, r, &format!("campaign-{id}-{attempt}"));
         }
