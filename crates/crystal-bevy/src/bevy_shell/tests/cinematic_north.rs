@@ -122,7 +122,7 @@ fn northern_grand_rapids_meter_is_read_on_real_depot_entry() {
     finish(&mut c);
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));
     walk(&mut c, &r, (21, 24));
-    travel(&mut c, Up, "MnGrandRapidsSurveyDepot", (12, 17));
+    travel(&mut c, Up, "MnGrandRapidsSurveyDepot", (12, 19));
     page(&mut c, "MnN2NorthMnGrandRapidsSurveyDepotArrivalText");
     capture(&mut c, "meter-reading");
     assert!(!event(&c, "EVENT_MN_DEPOT_CLEARED"));

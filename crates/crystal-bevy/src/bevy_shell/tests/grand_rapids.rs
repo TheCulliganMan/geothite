@@ -371,7 +371,7 @@ fn grand_rapids_controller_requires_both_win_and_recovered_evidence() {
                 .global
                 .contains_key("EVENT_MN_N2_RAPIDS_ARRIVAL")
             {
-                (12, 17)
+                (12, 19)
             } else {
                 (12, 18)
             },
@@ -485,7 +485,7 @@ fn grand_rapids_controller_decline_continue_retry_acknowledgment_and_repeat() {
                 .global
                 .contains_key("EVENT_MN_N2_RAPIDS_ARRIVAL")
             {
-                (12, 17)
+                (12, 19)
             } else {
                 (12, 18)
             },
