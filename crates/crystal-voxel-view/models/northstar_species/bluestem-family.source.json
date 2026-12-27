@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "asset_family": "bluestem-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "bluestem-family.blend",
+    "sha256": "30575d83f91e690597a76b2c78ac643cd9ee7641c8c6974c035a69222445964d"
+  },
+  "evaluated_native_mesh": {
+    "filename": "bluestem-family.json",
+    "sha256": "75efa6caf0ec44a6094d65f44d933962a30852339f0b927a0496097e7c740ea8"
+  },
+  "builder": "tools/build-northstar-bluestem.py",
+  "cpu_preview": "tools/render-northstar-bluestem.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "bluestip",
+      "id": "MN_116",
+      "dex_number": 56,
+      "height_inches": 10,
+      "normal_rgb555": [
+        32767,
+        15121,
+        10630,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/bluestip/front.2bpp": "5a8107646116769ecc95f2d9dc061fff9565632359eabc60a2fec7855b936bf6",
+        "gfx/pokemon/bluestip/back.2bpp": "2e31c74a78ec5a7ce7c37fd626931ed2561e8254f8e39dc69deb1eb1cbe9bfee",
+        "gfx/pokemon/bluestip/normal.gbcpal": "17df6eea2da5bbe2238c5150dbccd385bdc737824f75d136c3ec8c8fb804883f"
+      },
+      "parts": 23,
+      "vertices": 9506,
+      "triangles": 18920,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right"
+      ]
+    },
+    {
+      "name": "stembolt",
+      "id": "MN_117",
+      "dex_number": 57,
+      "height_inches": 36,
+      "normal_rgb555": [
+        32767,
+        19182,
+        11589,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/stembolt/front.2bpp": "eae53bdf77447a7cfc2ee1df10bc73095519a2aef1b35d215c3cc99a091ae665",
+        "gfx/pokemon/stembolt/back.2bpp": "e82a92e1f2d493ce9920e76833b61cc0675b99c39a95d4487a980e566dbbf818",
+        "gfx/pokemon/stembolt/normal.gbcpal": "c1af4ebcf7b50295132b9c84ec768187f498b2916e966ba0d3b4e8014b771591"
+      },
+      "parts": 29,
+      "vertices": 12602,
+      "triangles": 25088,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "prairion",
+      "id": "MN_118",
+      "dex_number": 58,
+      "height_inches": 70,
+      "normal_rgb555": [
+        32767,
+        14135,
+        13701,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/prairion/front.2bpp": "7faa321f2fb2c8bfc7c569b0e49663f88434e25446b7dc23c440078cb3ba47f5",
+        "gfx/pokemon/prairion/back.2bpp": "f0007231fcb4cb10ae64a4ad8b28c79e82ba62789d20289eecbbf57dde5585bd",
+        "gfx/pokemon/prairion/normal.gbcpal": "b98054f18dc0fad9953692a531e5c72c6fe39f99d08bd2b4ef00ca331d57b882"
+      },
+      "parts": 33,
+      "vertices": 14286,
+      "triangles": 28440,
+      "native_owners": [
+        "body",
+        "crest",
+        "crest_right",
+        "foot_left",
+        "foot_right",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}
