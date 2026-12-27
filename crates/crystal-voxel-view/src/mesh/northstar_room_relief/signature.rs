@@ -1,0 +1,152 @@
+//! Runtime fit for the original Blender-authored static furnishing library.
+//! Complete native drawings and collision ownership are admitted by the
+//! parent room plan first. These higher-detail models never acquire a new
+//! collision square, trigger, interaction or dynamic doorway.
+use super::*;
+use crate::interior_models::Model;
+
+#[derive(Clone, Copy)]
+enum Asset {
+    Organ,
+    Clock,
+    Cabinet,
+    Sofa,
+}
+fn asset(a: Asset) -> &'static Model {
+    static ORGAN: OnceLock<Model> = OnceLock::new();
+    static CLOCK: OnceLock<Model> = OnceLock::new();
+    static CABINET: OnceLock<Model> = OnceLock::new();
+    static SOFA: OnceLock<Model> = OnceLock::new();
+    match a {
+        Asset::Organ => ORGAN.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/gothic_pipe_organ.mesh.json"
+            ))
+            .expect("authored Gothic organ")
+        }),
+        Asset::Clock => CLOCK.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/gothic_longcase_clock.mesh.json"
+            ))
+            .expect("authored Gothic clock")
+        }),
+        Asset::Cabinet => CABINET.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/carved_library_cabinet.mesh.json"
+            ))
+            .expect("authored library cabinet")
+        }),
+        Asset::Sofa => SOFA.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/rounded_link_lounge_sofa.mesh.json"
+            ))
+            .expect("authored lounge sofa")
+        }),
+    }
+}
+fn fit(k: &mut Kit<'_>, a: Asset, [x0, x1, z0, z1]: [f32; 4], height: f32) {
+    let a0 = k.point([x0, 0., z0]);
+    let a1 = k.point([x1, 0., z1]);
+    asset(a).append_fitted(
+        &mut k.mesh.solid,
+        [a0[0], a1[0], a0[2], a1[2]],
+        0.06 * k.scale[1],
+        height * k.scale[1],
+    );
+}
+fn underlay(k: &mut Kit<'_>, w: usize, h: usize, donor: [usize; 2]) {
+    // The original painting is a fallback for a camera-clipped object. A
+    // complete model covers that old miniature with the actual room-floor
+    // tile; the player footing remains exactly the source's native plane.
+    let col = k.plot.column as i32 + (donor[0] as i32 - k.plot.x as i32) * 2;
+    let row = k.plot.row as i32 + (donor[1] as i32 - k.plot.z as i32) * 2;
+    let (Ok(col), Ok(row)) = (usize::try_from(col), usize::try_from(row)) else {
+        return;
+    };
+    if col + 1 >= k.grid.width || row + 1 >= k.grid.height {
+        return;
+    }
+    let (u0, _, v0, _) = k.grid.uv(col, row);
+    let (_, u1, _, v1) = k.grid.uv(col + 1, row + 1);
+    for z in 0..h {
+        for x in 0..w {
+            let a = k.point([16. * x as f32 / w as f32, 0.045, 16. * z as f32 / h as f32]);
+            let b = k.point([
+                16. * (x + 1) as f32 / w as f32,
+                0.045,
+                16. * (z + 1) as f32 / h as f32,
+            ]);
+            append_top(
+                &mut k.mesh.textured,
+                [a[0], b[0], a[2], b[2]],
+                a[1],
+                (u0, u1, v0, v1),
+            );
+        }
+    }
+}
+fn manor_donor(k: &Kit<'_>) -> [usize; 2] {
+    match plans()[k.plot.plan].map.as_str() {
+        "MnDuluthManorGallery" => [12, 6],
+        "MnDuluthManorAttic" => [5, 4],
+        _ => [6, 7],
+    }
+}
+pub(super) fn organ(k: &mut Kit<'_>) {
+    let d = manor_donor(k);
+    underlay(k, 6, 4, d);
+    fit(k, Asset::Organ, [0.15, 15.85, 0.2, 15.8], 33.5);
+}
+pub(super) fn clock(k: &mut Kit<'_>) {
+    let d = manor_donor(k);
+    underlay(k, 2, 4, d);
+    fit(k, Asset::Clock, [0.45, 15.55, 1.3, 7.4], 29.5);
+}
+pub(super) fn cabinet(k: &mut Kit<'_>) -> bool {
+    // Only the actual illustrated reading nooks accept the library cabinet
+    // with reference volumes and reading lamp. Dishes/looms need their own
+    // exact source top, rather than repeating the same furnished drawer.
+    if !matches!(
+        (plans()[k.plot.plan].map.as_str(), k.plot.x, k.plot.z),
+        ("MnDuluthManorHall", 4, 4) | ("MnDuluthManorGallery", 6, 12)
+    ) {
+        return false;
+    }
+    let d = manor_donor(k);
+    underlay(k, 2, 2, d);
+    fit(k, Asset::Cabinet, [0.4, 15.6, 1.0, 15.0], 14.0);
+    true
+}
+pub(super) fn sofa(k: &mut Kit<'_>) {
+    underlay(k, 4, 2, [8, 9]);
+    fit(k, Asset::Sofa, [0.15, 15.85, 0.6, 15.4], 12.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sculpted_signature_models_parse_and_fit_native_bounds() {
+        for a in [Asset::Organ, Asset::Clock, Asset::Cabinet, Asset::Sofa] {
+            let mut surface = crate::mesh::SurfaceMeshData::default();
+            asset(a).append_fitted(&mut surface, [3., 11., 4., 14.], 0.06, 12.);
+            assert!(surface.indices.len() > 5000);
+            assert!(
+                surface
+                    .positions
+                    .iter()
+                    .all(|p| p.iter().all(|v| v.is_finite())
+                        && (2.999..=11.001).contains(&p[0])
+                        && (0.059..=12.061).contains(&p[1])
+                        && (3.999..=14.001).contains(&p[2]))
+            );
+            assert!(
+                surface
+                    .indices
+                    .iter()
+                    .all(|&i| (i as usize) < surface.positions.len())
+            );
+            assert_eq!(surface.positions.len(), surface.colors.len());
+        }
+    }
+}

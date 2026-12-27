@@ -111,19 +111,7 @@ fn rear(k: &mut Kit<'_>, p: &[&Plot]) {
     );
 }
 fn sofa(k: &mut Kit<'_>) {
-    let blue = [0.13, 0.42, 0.43];
-    let cushion = [0.28, 0.65, 0.60];
-    k.block([0.7, 15.3, 0.1, 1.3, 1.6, 14.4], DARK);
-    k.block([0.2, 15.8, 1.3, 4.4, 1., 15.], CASE);
-    for i in 0..4 {
-        let x = 0.9 + i as f32 * 3.55;
-        k.block([x, x + 3.35, 4.4, 6.2, 5.0, 14.2], cushion);
-        k.block([x, x + 3.35, 4.45, 11.1, 1.8, 5.0], blue);
-        k.block([x + 0.15, x + 3.2, 10.3, 11.4, 1.5, 5.2], cushion);
-    }
-    for x in [0.1, 15.1] {
-        k.block([x, x + 0.8, 4.5, 8.0, 2.0, 14.8], blue);
-    }
+    signature::sofa(k);
 }
 fn cabinet(k: &mut Kit<'_>, p: &[&Plot], h: f32) {
     k.block([0.3, 15.7, 0.1, 1.25, 1., 15.], DARK);

@@ -168,20 +168,8 @@ fn candle(k: &mut Kit<'_>, rear: bool) {
         );
     }
 }
-fn clock(k: &mut Kit<'_>, pp: &[&Plot]) {
-    let f = k.p;
-    k.block([0.6, 15.4, 0., 2., 1., 15.], f.dark);
-    k.block([1.3, 14.7, 2., 24., 2., 14.7], f.body);
-    k.block([0.5, 15.5, 24., 25.4, 1.4, 15.4], f.edge);
-    k.block([1., 15., 25.4, 26.4, 2., 14.8], f.cap);
-    full_front(k, pp, 2.2, 23.9, 14.72, 1.5);
-    for x in [1.1, 14.2] {
-        k.block([x, x + 0.7, 2.1, 24., 14.6, 15.2], f.edge);
-    }
-    // Original face is mapped whole; brass pendulum bob and shaft visibly
-    // sit behind its lower raised wood bezel, not twelve repeated clock boxes.
-    k.block([7.87, 8.13, 4.0, 12., 14.75, 15.0], f.edge);
-    k.block([6.5, 9.5, 3.4, 4.4, 14.7, 15.1], f.edge);
+fn clock(k: &mut Kit<'_>, _pp: &[&Plot]) {
+    signature::clock(k);
 }
 fn portrait(k: &mut Kit<'_>, pp: &[&Plot]) {
     let f = k.p;
@@ -355,6 +343,9 @@ fn top_illustration(k: &mut Kit<'_>, pp: &[&Plot], h: f32) {
     );
 }
 fn chest(k: &mut Kit<'_>, pp: &[&Plot], upholstered: bool) {
+    if !upholstered && signature::cabinet(k) {
+        return;
+    }
     let f = k.p;
     let dark = [0.12, 0.055, 0.04];
     let walnut = [0.28, 0.115, 0.067];
