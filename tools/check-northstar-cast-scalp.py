@@ -17,8 +17,8 @@ def at(y):
    t=(y-a[0])/(b[0]-a[0]);return [(1-t)*a[i]+t*b[i] for i in (1,2,3)]
  raise ValueError(y)
 def sp(x):return math.copysign(abs(x)**.9,x)
-for group in ('reed','voss','ivy'):
- part=next(p for p in asset['parts'] if p['group']==group and p['name']=='continuous sculpted scalp')
+for part in (p for p in asset['parts'] if p['name'] in ('continuous sculpted scalp','continuous styled scalp')):
+ group=part['group']
  vs=[Vector(v) for v in part['positions']];ix=part['indices'];fs=[tuple(ix[i:i+3]) for i in range(0,len(ix),3)]
  tree=BVHTree.FromPolygons(vs,fs,all_triangles=True)
  minimum=99.;count=0
@@ -26,7 +26,7 @@ for group in ('reed','voss','ivy'):
   w,d,c=at(y)
   for deg in range(0,360,5):
    # Lower front forehead and exposed ears intentionally uncovered.
-   if y<3.48 and math.cos(math.radians(deg))>.05:continue
+   if y<(3.66 if group=='scientist-gray' else 3.48) and math.cos(math.radians(deg))>.05:continue
    if y<3.20 and math.cos(math.radians(deg))>-.30:continue
    a=math.radians(deg);base=Vector((w*sp(math.sin(a)),y,c+d*sp(math.cos(a))))
    radial=Vector((base.x,0.,base.z-c)).normalized()

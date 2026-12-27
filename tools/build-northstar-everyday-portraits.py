@@ -41,20 +41,37 @@ def shell(group,name,role,rows,sides,sample,sub=0):
  make(group,name,role,verts,faces,sub)
 
 def cap(group,front,back,radius,top,part=0.0,texture=.01,temple=.0):
+ # Use the actual native skull envelope at each height. An arbitrary
+ # elliptical cap used to taper into the native skull halfway up the
+ # back, causing the same bald patches caught on named cast turntables.
+ envelope=[(2.90,.49,.49,.025),(3.060,.575,.535,.008),
+           (3.173,.570,.535,.001),(3.314,.545,.515,-.006),
+           (3.478,.500,.456,-.011),(3.601,.363,.350,-.015),
+           (3.669,.151,.168,-.015)]
+ top=max(top,3.72)
+ def profile(y):
+  for lo,hi in zip(envelope,envelope[1:]):
+   if y<=hi[0]:
+    q=clamp((y-lo[0])/(hi[0]-lo[0]))
+    return tuple((1-q)*a+q*b for a,b in zip(lo[1:],hi[1:]))
+  q=clamp((y-envelope[-1][0])/(top-envelope[-1][0]))
+  return (.151*math.sqrt(1-q),.168*math.sqrt(1-q),-.015)
+ def sp(x):return math.copysign(abs(x)**.9,x)
  def surface(t,a):
   u=math.sin(a);f=math.cos(a)
   frontness=clamp((f+.15)/1.15)
   edge=(.037*math.sin(4*a+part)+.029*math.cos(2*a-part))*frontness+temple*abs(u)**2*frontness
   hairline=back+(front-back)*frontness+edge
-  if t<.22:
-   q=t/.22;rr=q;height=3.19+(hairline-3.19)*rr
-  else:
-   q=(t-.22)/.78;rr=math.cos(q*PI/2)
-   height=3.19+(top-3.19)*math.sin(q*PI/2)+(hairline-3.19)*rr**2
-  ridge=(.5+.5*math.cos(11*a+5*t+part))**7
-  flow=texture*ridge*rr*clamp((t-.22)*5)
-  return((radius+flow)*rr*u,height+flow*clamp((t-.3)*4),(radius-.055+flow)*rr*f-.018)
- shell(group,'continuous styled scalp','hair',28,40,surface,0)
+  if t<.20:
+   q=t/.20;height=3.19+(hairline-3.19)*q
+   w,d,z=profile(hairline)
+   return((w+.034)*q*sp(u),height,z+(d+.034)*q*sp(f))
+  q=(t-.20)/.80;height=hairline+(top-hairline)*q
+  w,d,z=profile(height);taper=math.sqrt(clamp((top-height)/.075))
+  ridge=(.5+.5*math.cos(11*a+7*q+part))**7
+  relief=(.034+texture*ridge+max(0,radius-.56)*.35)*taper
+  return((w+relief)*sp(u),height,z+(d+relief)*sp(f))
+ shell(group,'continuous styled scalp','hair',44,48,surface,0)
 
 def lock(group,name,role,pts,width,depth,roll=.4):
  # Parallel-transported elliptical sections keep the sculpt tangent
