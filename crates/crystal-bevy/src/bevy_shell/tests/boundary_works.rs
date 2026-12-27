@@ -1365,3 +1365,59 @@ fn boundary_works_legacy_cleared_depot_can_begin_and_continue() -> Result<()> {
     shot(c, "legacy-depot-landing-continue")?;
     Ok(())
 }
+
+#[test]
+#[ignore = "isolated solved/unsolved Boundary Works checkpoint"]
+fn boundary_quality_service_lift_is_one_way_and_does_not_skip_rusk() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    // Begin on the static dry square facing the final control, not at a
+    // campaign start. Every preceding earned receipt is present.
+    let flags = [
+        CLEAR,
+        CHIEF,
+        LINK,
+        GUARD,
+        WORKER,
+        DIVERTED,
+        RESCUE,
+        WATCH,
+        ISOLATED,
+        POWER,
+        DRAINED,
+        PONTOON,
+        EVAC,
+        WEST,
+        EAST,
+        KEEPER,
+        REEDBED,
+        "EVENT_MN_N2_CROSSING_SEEN",
+        "EVENT_MN_N2_LANDING_SEEN",
+    ];
+    let mut c = checkpoint(&root, &r, CROSSING, (56, 12), &flags)?;
+    talk(&mut c, Up);
+    choice(&mut c, false);
+    finish(&mut c);
+    at(&c, CROSSING, (56, 12));
+    assert!(!event(&c, LAKE) && !event(&c, FOREMAN));
+    talk(&mut c, Up);
+    choice(&mut c, true);
+    page(&mut c, "MnBasinLakeDoneText");
+    finish(&mut c);
+    assert!(event(&c, LAKE) && !event(&c, FOREMAN));
+    talk(&mut c, Up);
+    page(&mut c, "MnQualityBasinServiceLiftText");
+    choice(&mut c, false);
+    finish(&mut c);
+    at(&c, CROSSING, (56, 12));
+    talk(&mut c, Up);
+    page(&mut c, "MnQualityBasinServiceLiftText");
+    c = shot(c, "quality-lift-prompt")?;
+    choice(&mut c, true);
+    finish(&mut c);
+    at(&c, LANDING, (70, 10));
+    assert!(event(&c, LAKE));
+    assert!(!event(&c, FOREMAN) && !event(&c, REED) && !event(&c, RESTORED));
+    assert!(path(&mut c, &r, (71, 11)).is_some());
+    shot(c, "quality-lift-return")?;
+    Ok(())
+}

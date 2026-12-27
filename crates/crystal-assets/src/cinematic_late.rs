@@ -1384,3 +1384,250 @@ impl GameDataSet {
         Ok(())
     }
 }
+
+impl GameDataSet {
+    /// Improve the already-installed courses and the basin's last return.
+    /// No new story flags, map IDs, object IDs, or required trainers.
+    pub fn materialize_dungeon_quality(&mut self) -> Result<()> {
+        for (id, labels) in [
+            (
+                "MnMankatoGym",
+                &[
+                    (
+                        "GuideText",
+                        &[
+                            "GUIDE: This quarry has one-way ledges.",
+                            "Beat the west trainer first. Cross the ledges to the east trainer.",
+                            "Grass moves beat MUDNIP. Flying types dodge DIG.",
+                        ][..],
+                    ),
+                    (
+                        "ProgressWestText",
+                        &[
+                            "GUIDE: West course clear. Take the ledges to the east trainer.",
+                            "Follow the quarry survey marks. You cannot climb back up a drop.",
+                        ][..],
+                    ),
+                    (
+                        "SunText",
+                        &[
+                            "QUARRY COURSE",
+                            "Cross the ledges in the marked direction. Clear both trainers.",
+                        ][..],
+                    ),
+                    (
+                        "MoonText",
+                        &[
+                            "WEST TERRACE",
+                            "A drop is one-way. Circle back along the stone path.",
+                        ][..],
+                    ),
+                    (
+                        "StarText",
+                        &[
+                            "EAST TERRACE",
+                            "Beat the trainer here to open TORVEN's court.",
+                        ][..],
+                    ),
+                ][..],
+            ),
+            (
+                "MnMinneapolisGym",
+                &[
+                    (
+                        "GuideText",
+                        &[
+                            "GUIDE: Both feeder switches must be ON.",
+                            "Beat LENVI in the west lab first. Read the control ahead of the numbered pad.",
+                            "Electric can't hit Ground, but TAPACITOR is part Grass.",
+                        ][..],
+                    ),
+                    (
+                        "ProgressWestText",
+                        &[
+                            "GUIDE: LENVI is beaten. Use switch 1, WEST, by the striped pad.",
+                            "It opens the next bridge.",
+                        ][..],
+                    ),
+                    (
+                        "ProgressEastText",
+                        &[
+                            "GUIDE: WEST is on. Find JOSSA and the second control in the east lab.",
+                            "Keep both switches ON to open AVRIN's court.",
+                        ][..],
+                    ),
+                    (
+                        "SunText",
+                        &[
+                            "FEEDER TEST",
+                            "Two circuits power the court. WEST first, then EAST.",
+                        ][..],
+                    ),
+                    (
+                        "MoonText",
+                        &[
+                            "MAINTENANCE",
+                            "A dark relay means OFF. Read the panel again to turn it ON.",
+                        ][..],
+                    ),
+                    (
+                        "StarText",
+                        &["HIGH VOLTAGE", "Both feeders are on. AVRIN is ready."][..],
+                    ),
+                ][..],
+            ),
+            (
+                "MnDuluthGym",
+                &[
+                    (
+                        "GuideText",
+                        &[
+                            "GUIDE: The rink has dry grip mats. Use them to turn between ice lanes.",
+                            "Battle LIVRA down west, then TORDEL and ANVER on the upper rink.",
+                            "Try Fire or Fighting on Ice types.",
+                        ][..],
+                    ),
+                    (
+                        "ProgressUpperText",
+                        &[
+                            "GUIDE: LIVRA is beaten. Use the dry turn pads to reach the upper rink.",
+                            "Two trainers guard the north court.",
+                        ][..],
+                    ),
+                    (
+                        "SunText",
+                        &[
+                            "HARBOR ICE COURSE",
+                            "Dry mats provide traction. On ice expect an occasional extra step.",
+                        ][..],
+                    ),
+                    (
+                        "MoonText",
+                        &[
+                            "UPPER RINK",
+                            "Two more trainers. The court opens after three wins.",
+                        ][..],
+                    ),
+                    (
+                        "StarText",
+                        &["FINAL COURT", "No ice on the battle floor. NOREK awaits."][..],
+                    ),
+                ][..],
+            ),
+        ] {
+            edit(self, id, |_, room| {
+                for (suffix, lines) in labels {
+                    let label = format!("{id}{suffix}");
+                    ensure!(
+                        room.scripts.contains_key(&label),
+                        "missing course plaque {label}"
+                    );
+                    text(room, &label, lines);
+                }
+                Ok(())
+            })?;
+        }
+        edit(self, "MnBoundaryLanding", |_, room| {
+            text(
+                room,
+                "MnBasinFreightPlanText",
+                &[
+                    "B1 FREIGHT LANDING",
+                    "Stop the drill to save the water and fish.",
+                    "Beat GRIT, then ask the worker at the west lock.",
+                    "Follow the brass wheel west. Free the fish below the falls.",
+                    "Use NW DAM stairs. Read boards again for the next job.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnBoundaryReservoir", |_, room| {
+            text(
+                room,
+                "MnBasinReservoirPlanText",
+                &[
+                    "B2 RESERVOIR",
+                    "Beat WICK first. Restore four controls in order.",
+                    "1: EAST CUT. 2: WEST START.",
+                    "3: DRAIN. 4: WINCH.",
+                    "Then speak to the PILOT at the NE dock.",
+                ],
+            );
+            text(
+                room,
+                "MnBasinWatchAfterText",
+                &[
+                    "WICK: Four jobs.",
+                    "1 CUT the east feed. 2 START the west pump.",
+                    "3 DRAIN the chamber. 4 WINCH at the docks.",
+                    "Follow the numbered floor plates.",
+                ],
+            );
+            Ok(())
+        })?;
+        edit(self, "MnBoundaryCrossing", |_, room| {
+            let program = room
+                .scripts
+                .get_mut("MnBasinLake")
+                .and_then(Value::as_array_mut)
+                .context("LAKE control")?;
+            let index = program
+                .windows(2)
+                .position(|pair| {
+                    pair[0] == c("checkevent", &["EVENT_MN_BASIN_LAKE"])
+                        && (pair[1] == c("iftrue", &["MnBasinLakeSafe"])
+                            || pair[1] == c("iftrue", &["MnQualityBasinServiceLift"]))
+                })
+                .context("LAKE solved branch")?;
+            // Preserve every preceding retired/compatibility check. Change only
+            // the destination of the already-completed lake flag branch.
+            program[index + 1] = c("iftrue", &["MnQualityBasinServiceLift"]);
+            put(
+                room,
+                "MnQualityBasinServiceLift",
+                vec![
+                    c("checkevent", &["EVENT_MN_BASIN_LAKE"]),
+                    c("iffalse", &["MnBasinLakeSafe"]),
+                    c("opentext", &[]),
+                    c("writetext", &["MnQualityBasinServiceLiftText"]),
+                    c("yesorno", &[]),
+                    c("iffalse", &["MnBasinDecline"]),
+                    c("closetext", &[]),
+                    c("warp", &["MN_BOUNDARY_LANDING", "70", "10"]),
+                    c("end", &[]),
+                ],
+            );
+            text(
+                room,
+                "MnQualityBasinServiceLiftText",
+                &[
+                    "SERVICE LIFT: B1",
+                    "Lake gate clear.",
+                    "Ride up to the east motor hall?",
+                ],
+            );
+            text(
+                room,
+                "MnBasinLakeDoneText",
+                &[
+                    "Water rushes back to the lake!",
+                    "The service lift has power again.",
+                    "Read the LAKE panel again to ride up to B1.",
+                    "RUSK is at the motor hall there. Stop him and find the Intake.",
+                ],
+            );
+            text(
+                room,
+                "MnBasinLakeSafeText",
+                &[
+                    "Lake feed clear.",
+                    "Read the LAKE panel for the service lift to B1.",
+                    "Or take the south stairs. RUSK is at the east motor hall.",
+                ],
+            );
+            Ok(())
+        })?;
+        Ok(())
+    }
+}
+

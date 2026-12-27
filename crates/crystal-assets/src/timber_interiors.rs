@@ -23,6 +23,7 @@ mod minneapolis;
 pub(crate) mod northern_towns;
 pub(crate) mod district_landmarks;
 mod projection;
+mod dungeon_quality;
 mod quality;
 mod service;
 mod saint_paul;
@@ -261,6 +262,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/1227-service-interiors/art.json"),
             include_str!("../../../planning/minnesota/gyms/grand-arenas-v01/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-dungeon-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-homes-quality/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/st-cloud.json"),
             include_str!("../../../planning/minnesota/revisions/winona-v01/woodwork.json"),

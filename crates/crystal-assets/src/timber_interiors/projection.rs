@@ -456,7 +456,9 @@ pub fn resolve(
             return Ok(Some(interior));
         }
     }
-    resolve_prior(map, tileset, width, blocks, layout)
+    let mut base = resolve_prior(map, tileset, width, blocks, layout)?;
+    super::dungeon_quality::project(drawings()?, map, tileset, width, blocks, &mut base)?;
+    Ok(base)
 }
 
 pub(super) fn resolve_prior(
