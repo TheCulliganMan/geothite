@@ -377,6 +377,14 @@ pub(super) fn hopper(m: &mut Model, name: &str) {
     m.pair(HEAD, DARK, [12, 50, 36], [9, 13, 7]);
     m.eyes(HEAD, [0, 50, 42], 12, 9);
     let jaw = m.jaw([0, 40, 34]);
+    m.ball(jaw, DARK, [0, 38, 40], [8, 4, 5]);
+    m.ball(jaw, LIGHT, [0, 35, 40], [7, 4, 5]);
+    for (s, ear) in EARS {
+        m.hinge(ear, [s * 6, 57, 24]);
+        m.leaf(jaw, DARK, [s * 11, 38, 34], [s * 6, 30, 46], 5, 4);
+        m.brow(
+            [s * 11, 61, 38],
+            LIGHT,
             [8, 3, 5],
             s * if fan { 18 } else { 4 },
         );
