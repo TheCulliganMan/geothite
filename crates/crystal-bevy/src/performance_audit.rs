@@ -36,6 +36,8 @@ pub enum AuditFixture {
     Field,
     /// Controlled Route36 field fixture; preparation enters the real battle.
     Battle,
+    /// Regional trainer at the checked Route 1 approach, disposable legal lead.
+    RegionalTrainer,
     /// Existing checked land-to-water Surf preview, before ordinary A/Yes.
     SurfShore,
     /// Checked Route36 Weird Tree interaction, before ordinary A/Yes.

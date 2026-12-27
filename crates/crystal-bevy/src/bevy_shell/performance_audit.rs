@@ -26,7 +26,7 @@ use super::{
     BevyRuntimeShell, RenderedViewport, apply_keyboard_input, handheld_input, render_capture,
 };
 use crate::performance_audit::{AuditExpectation, AuditFixture, AuditRequest};
-use crystal_core::models::Dv;
+use crystal_core::{models::Dv,world::map::{Direction,TilePosition}};
 
 #[path = "audit_readiness.rs"]
 mod audit_readiness;
@@ -153,6 +153,7 @@ pub(super) fn install(app: &mut App, request: AuditRequest) -> Result<()> {
     match request.scenario.fixture {
         AuditFixture::SurfShore => prepare_repelled_surf(app)?,
         AuditFixture::Battle => prepare_battle_lead(app)?,
+        AuditFixture::RegionalTrainer => prepare_regional_trainer_lead(app)?,
         _ => {}
     }
     render_capture::install_recording_target(app, request.directory.join("warmup.png"))?;
@@ -238,6 +239,30 @@ fn prepare_battle_lead(app: &mut App) -> Result<()> {
         .shell
         .use_bag_tmhm_on_party_pokemon("TM_SWIFT", 1, replacement)?;
     runtime.shell.swap_party_pokemon(0, 1)?;
+    super::mark_runtime_snapshot_dirty(&mut runtime);
+    Ok(())
+}
+
+// A single real Northstar trainer confrontation, not a mocked battle or
+// user save. The initial Kindlit party is an explicit disposable fixture;
+// the ordinary A input, encounter intro, species and camera stay native.
+fn prepare_regional_trainer_lead(app:&mut App)->Result<()> {
+    let mut runtime=app.world_mut().resource_mut::<BevyRuntimeShell>();
+    let initial=runtime.shell.snapshot()?;
+    anyhow::ensure!(initial.overworld.map_name=="MnR01C00R00"
+        && initial.overworld.tile==TilePosition::new(45,26)
+        && initial.party.slots.is_empty() && initial.battle.is_none(),
+        "regional audit requires the checked empty-party Route 1 trainer approach");
+    runtime.shell.add_party_pokemon("KINDLIT",12,None,None,
+        &initial.trainer.player_name,initial.trainer.player_id,Dv::from_non_hp(9,9,9,9))?;
+    {
+        let (state,overworld)=runtime.shell.session_mut().state_and_overworld_mut();
+        overworld.set_player_facing(Direction::Down);
+        state.overworld=crate::core::state::OverworldMemory::from_snapshot(&overworld.snapshot());
+    }
+    anyhow::ensure!(runtime.shell.current_overworld_interaction_checked()?
+        .is_some_and(|i|i.script=="MN_R01_T01"),
+        "checked regional trainer fixture must face the authored trainer");
     super::mark_runtime_snapshot_dirty(&mut runtime);
     Ok(())
 }
