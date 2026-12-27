@@ -51,6 +51,19 @@ fn fair_wheel_delta(code: f32, seconds: f32) -> vec2<f32> {
     return fair_turn(p,seconds) - p;
 }
 
+// One traveling wind field for adjacent blades, shrubs, sedges and crowns.
+// All periods divide the engine's hourly wrap, and the source-space
+// phase follows a retained/connected map instead of drifting with camera.
+fn native_leaf_wind(world: vec4<f32>, t: f32) -> vec2<f32> {
+    let map = world.xz * grass.wind.z + grass.wind.xy;
+    let plume = dot(map, vec2<f32>(0.29, -0.23)) - t * 0.523598776;
+    let wave = dot(map, vec2<f32>(0.48, 0.27)) - t * 1.570796327;
+    let gust = 0.58 + 0.42 * sin(plume);
+    let bend = (0.62 * sin(wave) + 0.21 * sin(wave*2.0+plume) + 0.17) * gust;
+    let rustle = 0.30 * cos(wave+0.6) + 0.11 * sin(plume);
+    return vec2<f32>(bend, rustle*gust) * grass.wind.w;
+}
+
 fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta: f32) -> vec4<f32> {
     var point = world;
 @if(PREPASS_PIPELINE)
@@ -72,14 +85,13 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         let ripple = 0.011 * sin(2.0 * uv.y + t * 1.9634954);
         point.y += (swell + ripple) * world_scale / grass.wind.z;
     }
-    if abs(uv.x - 86300.0) < 0.5 && grass.wind.w > 0.0 {
-        let map = world.xz * grass.wind.z + grass.wind.xy;
-        let wave = dot(map, vec2<f32>(0.29, -0.23)) - time * 0.523598776;
-        let swell = 0.64 + 0.36 * sin(wave);
-        let phase = dot(map, vec2<f32>(0.48, 0.27)) - time * 1.570796327;
-        let tip = uv.y * world_scale * swell;
-        point.x += tip * (0.78 * sin(phase) + 0.22 * sin(phase * 3.0 + wave));
-        point.z += tip * (0.34 * cos(phase) + 0.13 * sin(wave));
+    if (abs(uv.x - 86300.0) < 0.5 || abs(uv.x - 86600.0) < 0.5)
+        && uv.y > 0.0 && grass.wind.w > 0.0 {
+        // Trunks/roots carry zero flex. Understory amplitude is authored
+        // above the plant's own root, including merged steep-bank reeds.
+        let bend = native_leaf_wind(world, time-frame_delta) * uv.y * world_scale;
+        point.x += bend.x;
+        point.z += bend.y;
     }
     if abs(uv.x - 84000.0) < 0.5 {
         // Walking views keep the trainer's upper body clear. Retained battle
@@ -89,6 +101,11 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         // UV.y is height above the blade root in mesh space. Floors and roots
         // retain their exact elevation; forward, depth and shadow passes agree.
         point.y -= height * world_scale * (1.0 - scale);
+        if grass.wind.w > 0.0 && height > 0.0 {
+            let wind = native_leaf_wind(world,time-frame_delta) * (height * scale * world_scale * 0.15);
+            point.x += wind.x;
+            point.z += wind.y;
+        }
         if grass.contact.z > 0.0 {
             let delta = point.xz - grass.contact.xy;
             let distance = length(delta);
@@ -101,14 +118,25 @@ fn grass_position(world: vec4<f32>, uv: vec2<f32>, world_scale: f32, frame_delta
         }
     }
     if abs(uv.x - 86000.0) < 0.5 || abs(uv.x - 86200.0) < 0.5 {
-        let t = grass.height_scale.y;
-        let phase = (world.x + grass.height_scale.z) * 0.045
-            + (world.z + grass.height_scale.w) * 0.031;
-        let gust = pow(max(0.0, sin(t * 0.29)), 4.0);
-        let bend = max(uv.y, 0.0) * world_scale
-            * (0.055 * sin(t * 1.7 + phase) + 0.035 * gust);
-        point.x += bend;
-        point.z += bend * 0.45;
+        if grass.wind.z > 0.0 {
+            // Native outdoor blossoms join the same moving breeze and
+            // reduced-motion hold. Legacy non-Northstar retains its clock.
+            if grass.wind.w > 0.0 {
+                let bend = native_leaf_wind(world,time-frame_delta)
+                    * max(uv.y,0.0) * world_scale * 0.12;
+                point.x += bend.x;
+                point.z += bend.y;
+            }
+        } else {
+            let t = grass.height_scale.y;
+            let phase = (world.x + grass.height_scale.z) * 0.045
+                + (world.z + grass.height_scale.w) * 0.031;
+            let gust = pow(max(0.0, sin(t * 0.29)), 4.0);
+            let bend = max(uv.y, 0.0) * world_scale
+                * (0.055 * sin(t * 1.7 + phase) + 0.035 * gust);
+            point.x += bend;
+            point.z += bend * 0.45;
+        }
     }
     return point;
 }
