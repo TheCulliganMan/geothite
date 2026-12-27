@@ -23,7 +23,7 @@ struct Part {
 }
 static BUNJANT: std::sync::LazyLock<Asset> = std::sync::LazyLock::new(|| {
     let asset: Asset =
-        serde_json::from_str(include_str!("../../models/northstar_species/bunjant.json"))
+        serde_json::from_str(include_str!("../../../models/northstar_species/bunjant.json"))
             .expect("checked original legendary Bunjant");
     assert_eq!(asset.schema, 1);
     asset
