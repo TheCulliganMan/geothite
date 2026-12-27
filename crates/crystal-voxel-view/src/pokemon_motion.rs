@@ -125,6 +125,13 @@ pub(crate) fn battle_bounds(rig: &SpeciesRig) -> (Vec3, Vec3) {
     (min, max + Vec3::Y * battle_clearance(rig))
 }
 
+/// Rigorous cached-per-specimen idle envelope for an ordinary modeled battle
+/// portrait. The animated body and its genuine hover are both included.
+pub(crate) fn battle_idle_bounds(rig: &SpeciesRig) -> (Vec3, Vec3) {
+    let (min, max) = rig.idle_bounds_with_joint_offsets(&[]);
+    (min, max + Vec3::Y * battle_clearance(rig))
+}
+
 /// A hovering battler keeps its clearance throughout idle, attack and recoil.
 /// Source cue time still controls the authored rotations.
 pub(crate) fn battle_float(rig: &SpeciesRig, pose: &mut [Transform]) {

@@ -28,6 +28,10 @@ impl SkinnedActor {
             .expect("effect anchors share the validated body pose");
     }
 
+    pub(super) fn crop_needs_pose_guard(&self) -> bool {
+        self.pose.clip != Clip::Idle || self.pose.blend_seconds < BLEND_SECONDS
+    }
+
     pub(super) fn visible_bounds(&mut self) -> Option<(Vec3, Vec3)> {
         self.rig
             .skin_matrices_into(&self.pose.current, &mut self.visibility_matrices)

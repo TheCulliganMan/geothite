@@ -186,8 +186,9 @@ impl Plugin for BattleViewPlugin {
                     sync_battle_scene,
                     stage_lighting::sync,
                     trainers::sync,
-                    sync_battle_source_registration,
                     skinning::sync,
+                    sync_native_crop_guard,
+                    sync_battle_source_registration,
                     aura::sync,
                     sync_grass_visibility,
                     encounter_terrain::sync,
@@ -709,6 +710,7 @@ struct BattleScene {
     formation: Option<double_arena::Formation>,
     species_meshes: HashMap<Arc<str>, Option<&'static SurfaceMeshData>>,
     species_bounds: HashMap<Arc<str>, BattleModelBounds>,
+    native_idle_bounds: HashMap<Arc<str>, (Vec3, Vec3)>,
     skin_inverse_binds: HashMap<&'static str, Handle<SkinnedMeshInverseBindposes>>,
     surface_material: Handle<StandardMaterial>,
     ground_materials: [Handle<StandardMaterial>; ground_material::COUNT],
@@ -1289,6 +1291,34 @@ fn sync_battle_layout(
         } else {
             next
         };
+        let next = if !scenery.accepted()
+            && frame.map_id.starts_with("Mn")
+            && shot_bodies
+                .iter()
+                .flatten()
+                .all(|body| body.modeled && body.regional && !body.human)
+            && frame.battlers.iter().all(Option::is_some)
+        {
+            let mut bounds = [None; 2];
+            for (i, battler) in frame.battlers.iter().flatten().enumerate() {
+                let id = battler.model_id();
+                if let Some(value) = scene.native_idle_bounds.get(id) {
+                    bounds[i] = Some(*value);
+                } else if let Some(rig) = crate::species_rig::for_species(id) {
+                    let value = crate::species_rig::motion::battle_idle_bounds(rig);
+                    scene.native_idle_bounds.insert(Arc::from(id), value);
+                    bounds[i] = Some(value);
+                }
+            }
+            if let [Some(a), Some(b)] = bounds {
+                next.native_command_portrait(shot_bodies, [a, b])
+                    .unwrap_or(next)
+            } else {
+                next
+            }
+        } else {
+            next
+        };
         *establishing = Some(next.clone());
         layout.set_if_neq(next);
         *previous = Some(key);
@@ -1299,6 +1329,18 @@ fn sync_battle_layout(
         } else {
             bodies
         };
+        let literal_picture = frame
+            .source
+            .as_ref()
+            .is_some_and(|source| source.battler_rows.iter().any(Option::is_some))
+            || frame
+                .battlers
+                .iter()
+                .flatten()
+                .any(|b| uses_source_picture(&frame, b));
+        let literal_safety = (base.has_native_crop() && literal_picture)
+            .then(|| base.native_source_safety(shot_bodies));
+        let base = literal_safety.as_ref().unwrap_or(base);
         let next = if frame.map_id.starts_with("Mn") && reduced.as_deref().is_some_and(|v| v.0) {
             base.clone()
         } else {
@@ -2804,6 +2846,73 @@ fn sync_grass_visibility(
         Some((BattleBody::modeled(&actor.key.species, min, max, 1.0), pose))
     });
     terrain.set_visible_apertures(layout.camera, bodies, contacts);
+}
+
+/// The freestanding native crop leaves the display's actual articulated
+/// skins in charge of the final action frustum. This is after skin sampling,
+/// before source-object registration and camera propagation, so a fast
+/// gesture cannot clip or cause a stale one-frame screen mapping.
+fn sync_native_crop_guard(
+    frame: Res<VisualBattleFrame>,
+    status: Res<BattleViewStatus>,
+    mut layout: ResMut<BattleSceneLayout>,
+    mut scene: ResMut<BattleScene>,
+    actors: Query<&Transform, With<BattleActor>>,
+    mut cameras: Query<
+        (&mut Transform, &mut Projection),
+        (With<BattleCamera>, Without<BattleActor>),
+    >,
+) {
+    if !layout.has_native_crop() || !status.active || frame.doubles.is_some() {
+        return;
+    }
+    let displaced = frame
+        .source
+        .as_ref()
+        .is_some_and(|s| s.battler_offsets.iter().any(|x| *x != Vec2::ZERO));
+    let moving = scene.actors.iter().flatten().any(|a| {
+        a.skinned
+            .as_ref()
+            .is_some_and(|s| s.crop_needs_pose_guard())
+    });
+    if !moving && !displaced {
+        return;
+    }
+    let mut points = Vec::with_capacity(16);
+    for i in 0..2 {
+        if !frame.battlers[i].as_ref().is_some_and(|b| b.visible) {
+            continue;
+        }
+        let Some(actor) = scene.actors[i].as_mut() else {
+            continue;
+        };
+        let Ok(pose) = actors.get(actor.entity) else {
+            continue;
+        };
+        let Some(skin) = actor.skinned.as_mut() else {
+            continue;
+        };
+        let Some((lo, hi)) = skin.visible_bounds() else {
+            continue;
+        };
+        for i in 0..8 {
+            points.push(pose.transform_point(Vec3::new(
+                if i & 1 == 0 { lo.x } else { hi.x },
+                if i & 2 == 0 { lo.y } else { hi.y },
+                if i & 4 == 0 { lo.z } else { hi.z },
+            )));
+        }
+    }
+    let fitted = layout.protect_native_crop(&points);
+    if fitted.camera != layout.camera {
+        for (mut transform, mut projection) in &mut cameras {
+            transform.set_if_neq(fitted.camera);
+            if let Projection::Perspective(p) = &mut *projection {
+                p.far = fitted.far;
+            }
+        }
+        layout.set_if_neq(fitted);
+    }
 }
 
 fn sync_battle_source_registration(

@@ -839,6 +839,9 @@ pub struct BattleSceneLayout {
     viewport: Vec2,
     safe_y: Vec2,
     regional_portrait_arc: Option<RegionalPortraitArc>,
+    // Only a genuine freestanding modeled pair can use this tight idle fit.
+    // The rendered posed skin is checked again after its actual update.
+    native_crop_bounds: Option<[(Vec3, Vec3); 2]>,
 }
 impl Default for BattleSceneLayout {
     fn default() -> Self {
@@ -856,6 +859,7 @@ impl Default for BattleSceneLayout {
             viewport: Vec2::new(16.0, 9.0),
             safe_y: Vec2::new(0.23, 0.75),
             regional_portrait_arc: None,
+            native_crop_bounds: None,
         }
     }
 }
@@ -890,6 +894,206 @@ impl BattleSceneLayout {
         disparate_stage_portrait(&base, bodies)
             .or_else(|| regional_command_portrait(&base, bodies))
             .unwrap_or(base)
+    }
+
+    /// Movie-style native command composition. Fit the tworeal idle model
+    /// envelopes rather than the union of every attack and a legacy-size
+    /// picture bank. The native 3D actors still occupy their actual sizes.
+    pub(crate) fn native_command_portrait(
+        &self,
+        bodies: [Option<BattleBody>; 2],
+        idle_bounds: [(Vec3, Vec3); 2],
+    ) -> Option<Self> {
+        let [Some(a), Some(b)] = bodies else {
+            return None;
+        };
+        if [a, b].iter().any(|b| !b.modeled || !b.regional || b.human)
+            || self.viewport.x / self.viewport.y < 1.2
+        {
+            return None;
+        }
+        let mut idle = [a, b];
+        for i in 0..2 {
+            idle[i].visual_bounds = Some(idle_bounds[i]);
+            idle[i].source_bank_bounds = None;
+        }
+        let span = |body: BattleBody| ((body.max - body.min) * body.scale).max_element();
+        let size = [span(a), span(b)];
+        let small = usize::from(size[1] < size[0]);
+        let large = 1 - small;
+        let ratio = size[large] / size[small];
+        let extreme = ratio >= 4.5;
+        let axis = ((self.origins[1] - self.origins[0]) * Vec3::new(1., 0., 1.)).try_normalize()?;
+        let area = |r: (Vec2, Vec2)| {
+            let d = r.1 - r.0;
+            d.x * d.y
+        };
+        let measure = |shot: &Self| {
+            [
+                neutral_screen_bounds(shot, a, shot.body_poses[0].unwrap()),
+                neutral_screen_bounds(shot, b, shot.body_poses[1].unwrap()),
+            ]
+        };
+        let before = measure(self);
+        let before_height = before.map(|r| (r.1 - r.0).y);
+        let before_area = before.map(area);
+        let mut best: Option<(f32, Self)> = None;
+        // Extra physical ring spacing is reserved solely for a real size
+        // disparity and creates genuine depth beside the small foreground
+        // body. Comparable combatants keep the exact existing positions.
+        let spacings: &[f32] = if extreme {
+            &[1., 1.15, 1.35, 1.6, 1.9]
+        } else {
+            &[1.]
+        };
+        for &spacing in spacings {
+            for degrees in [24.0_f32, 30., 36., 42., 48., 54., 60., 66., 72., 78.] {
+                let yaw = if extreme && small == 1 {
+                    (180. - degrees).to_radians()
+                } else {
+                    degrees.to_radians()
+                };
+                for degrees in [6.0_f32, 10., 14., 18., 22.] {
+                    let pitch = degrees.to_radians();
+                    let mut c = self.clone();
+                    c.regional_portrait_arc = None;
+                    c.arena_scale *= spacing;
+                    for i in 0..2 {
+                        let old = c.origins[i];
+                        let new = old * Vec3::new(spacing, 1., spacing);
+                        let shift = new - old;
+                        c.origins[i] = new;
+                        c.hit_anchors[i] += shift;
+                        c.body_poses[i].as_mut()?.translation += shift;
+                    }
+                    let points: Vec<_> = idle[0]
+                        .corners(c.body_poses[0]?)
+                        .into_iter()
+                        .chain(idle[1].corners(c.body_poses[1]?))
+                        .collect();
+                    let back = (-axis * yaw.cos() + axis.cross(Vec3::Y) * yaw.sin()) * pitch.cos()
+                        + Vec3::Y * pitch.sin();
+                    c.camera = Transform::from_translation(back).looking_at(Vec3::ZERO, Vec3::Y);
+                    if !c.fit_asymmetric_portrait(&points) {
+                        continue;
+                    }
+                    let m = measure(&c);
+                    let heights = m.map(|r| (r.1 - r.0).y);
+                    let areas = m.map(area);
+                    if m[0].1.x + 0.014 > m[1].0.x || heights[large] < before_height[large] * 0.98 {
+                        continue;
+                    }
+                    let depths = c
+                        .origins
+                        .map(|p| (c.camera.rotation.inverse() * (c.camera.translation - p)).z);
+                    if extreme && depths[small] >= depths[large] {
+                        continue;
+                    }
+                    let player = (c.camera.translation - c.origins[0]) * Vec3::new(1., 0., 1.);
+                    let enemy = (c.camera.translation - c.origins[1]) * Vec3::new(1., 0., 1.);
+                    if (!extreme || small == 0)
+                        && (player.try_normalize()?.dot(-axis) < 0.18
+                            || enemy.try_normalize()?.dot(-axis) < 0.25)
+                    {
+                        continue;
+                    }
+                    let gains = [areas[0] / before_area[0], areas[1] / before_area[1]];
+                    if extreme {
+                        if heights[small] < before_height[small] * 1.25 || gains[small] < 1.25 {
+                            continue;
+                        }
+                    } else if gains[0].min(gains[1]) < 1.08 || (gains[0] + gains[1]) * 0.5 < 1.18 {
+                        continue;
+                    }
+                    // A large silhouette needs real vertical coverage, not
+                    // just a wider side view. Prefer a compact lens subject
+                    // pair with enough distinct screen space for the opponent.
+                    let score = if extreme {
+                        heights[small] * 4. + heights[large] * 1.1 + 0.03 * yaw.cos().abs()
+                            - 0.035 * (spacing - 1.)
+                    } else {
+                        heights[0].min(heights[1]) * 2. + heights[0] + heights[1] + 0.08 * yaw.cos()
+                    };
+                    c.native_crop_bounds = Some(idle_bounds);
+                    c.regional_portrait_arc = Some(RegionalPortraitArc {
+                        min_yaw: yaw,
+                        max_yaw: yaw,
+                        min_elevation: pitch,
+                        max_elevation: pitch,
+                    });
+                    if best.as_ref().is_none_or(|(s, _)| score > *s) {
+                        best = Some((score, c));
+                    }
+                }
+            }
+        }
+        best.map(|(_, c)| c)
+    }
+    pub(crate) fn has_native_crop(&self) -> bool {
+        self.native_crop_bounds.is_some()
+    }
+    /// Remain on the very same composition when a legacy source-picture
+    /// row is captured, reserving its complete original safety envelope.
+    pub(crate) fn native_source_safety(&self, bodies: [Option<BattleBody>; 2]) -> Self {
+        let mut c = self.clone();
+        c.native_crop_bounds = None;
+        c.regional_portrait_arc = None;
+        let points: Vec<_> = bodies
+            .into_iter()
+            .zip(c.body_poses)
+            .filter_map(|(b, p)| Some(b?.corners(p?)))
+            .flatten()
+            .collect();
+        if !c.fit_asymmetric_portrait(&points) {
+            c.fit_camera(&points);
+        }
+        c
+    }
+    /// Actual current posed geometry from skinning is the authoritative
+    /// action safety check. Keep the quiet portrait fixed unless the current
+    /// animation approaches its crop. Only translate the camera; never
+    /// adjust the world poses or hit/source registration anchors.
+    pub(crate) fn protect_native_crop(&self, points: &[Vec3]) -> Self {
+        if self.native_crop_bounds.is_none() || points.is_empty() {
+            return self.clone();
+        }
+        let fits = |layout: &Self| {
+            points.iter().all(|&p| {
+                let uv = layout.project_point(p, layout.viewport);
+                let depth = (layout.camera.rotation.inverse() * (layout.camera.translation - p)).z;
+                uv.is_finite()
+                    && depth > 0.20
+                    && (0.09..=0.91).contains(&uv.x)
+                    && (layout.safe_y.x + 0.005..=layout.safe_y.y - 0.005).contains(&uv.y)
+            })
+        };
+        if fits(self) {
+            return self.clone();
+        }
+        let mut c = self.clone();
+        if !c.fit_asymmetric_portrait(points) || !fits(&c) {
+            return self.clone();
+        }
+        // The least camera translation crossing the safe frustum boundary
+        // varies continuously with the actually sampled animation. Avoid a
+        // sudden whole-envelope zoom when a wrist just touches the margin.
+        let mut best = c.clone();
+        let mut lo = 0.;
+        let mut hi = 1.;
+        for _ in 0..14 {
+            let t = (lo + hi) * 0.5;
+            let mut probe = self.clone();
+            probe.camera.translation = self.camera.translation.lerp(c.camera.translation, t);
+            probe.distance = self.distance + (c.distance - self.distance) * t;
+            probe.far = self.far.max(c.far);
+            if fits(&probe) {
+                best = probe;
+                hi = t;
+            } else {
+                lo = t;
+            }
+        }
+        best
     }
 
     fn for_free_stage(
@@ -1176,6 +1380,9 @@ impl BattleSceneLayout {
         if !yaw.is_finite() || !elevation.is_finite() {
             return None;
         }
+        if self.has_native_crop() {
+            return Some(self.clone());
+        }
         let delta = self.origins[1] - self.origins[0];
         let axis = Vec3::new(delta.x, 0.0, delta.z).try_normalize()?;
         let points: Vec<Vec3> = bodies
@@ -1217,6 +1424,9 @@ impl BattleSceneLayout {
         let [Some(a), Some(b)] = bodies else {
             return self.clone();
         };
+        if self.has_native_crop() {
+            return self.clone();
+        }
         if !strength.is_finite()
             || strength <= 0.0
             || !a.modeled
@@ -1751,6 +1961,109 @@ mod framing_tests {
             mixed,
             BattleSceneLayout::for_free_stage([bodies[0], Some(giant)], viewport, false)
         );
+    }
+
+    #[test]
+    fn native_close_command_uses_true_idle_and_guards_displayed_action_geometry() {
+        use crate::species_rig::{Clip, Playback};
+        let viewport = Vec2::new(1024., 576.);
+        let safe = Vec2::new(0.267, 0.72); // a946/a1a actual HUD exclusion
+        for (id, token, meters) in [
+            ("PINIT", "pinit", 0.254),
+            ("BARRICANT", "barricant", 0.762),
+            ("KETTLURK", "kettlurk", 2.1336),
+        ] {
+            let pair = [
+                Some(regional_layout_body(id, token, meters)),
+                Some(regional_layout_body("KETTLURK", "kettlurk", 2.1336)),
+            ];
+            let old = BattleSceneLayout::for_free_stage_with_ui(pair, viewport, safe);
+            let rigs = [
+                crate::regional_species::tests::fixture(token),
+                crate::regional_species::tests::fixture("kettlurk"),
+            ];
+            let idle = rigs
+                .each_ref()
+                .map(crate::species_rig::motion::battle_idle_bounds);
+            let close = old
+                .native_command_portrait(pair, idle)
+                .expect("native free pair has measurable close command crop");
+            let source = close.native_source_safety(pair);
+            assert!(!source.has_native_crop());
+            assert_eq!(source.origins, close.origins);
+            assert_eq!(source.hit_anchors, close.hit_anchors);
+            assert_eq!(source.body_poses, close.body_poses);
+            let axis = (close.origins[1] - close.origins[0]).normalize();
+            let old_axis = (old.origins[1] - old.origins[0]).normalize();
+            assert!(axis.dot(old_axis) > 0.9999);
+            let mut old_pixels = [0.; 2];
+            let mut new_pixels = [0.; 2];
+            for i in 0..2 {
+                let b = pair[i].unwrap();
+                let p = close.body_poses[i].unwrap();
+                let o = old.body_poses[i].unwrap();
+                assert_eq!(p.scale, o.scale);
+                assert_eq!(p.rotation, o.rotation);
+                assert!(
+                    (p.transform_point(Vec3::Y * b.support_y) - close.origins[i]).length() < 0.0001
+                );
+                let a = neutral_screen_bounds(&old, b, o);
+                let c = neutral_screen_bounds(&close, b, p);
+                old_pixels[i] = (a.1 - a.0).y * viewport.y;
+                new_pixels[i] = (c.1 - c.0).y * viewport.y;
+                for p in b.corners(p) {
+                    let uv = source.project_point(p, viewport);
+                    assert!((0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y));
+                }
+            }
+            eprintln!(
+                "native {id}/guardian: neutral heights {:?} -> {:?} pixels; depth {:.3} -> {:.3}",
+                old_pixels, new_pixels, old.distance, close.distance
+            );
+            assert!(new_pixels[0] >= old_pixels[0] * 1.08);
+            assert!(new_pixels[1] >= old_pixels[1] * 0.98);
+            if id == "KETTLURK" {
+                assert_eq!(close.origins, old.origins);
+                assert_eq!(close.body_poses, old.body_poses);
+            }
+            for clip in [Clip::Idle, Clip::Attack, Clip::Hit] {
+                for step in 0..=12 {
+                    let mut points = Vec::new();
+                    for (i, rig) in rigs.iter().enumerate() {
+                        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+                        rig.sample_into(
+                            clip,
+                            rig.clip(clip).duration * step as f32 / 12.,
+                            Playback::Clamp,
+                            &mut pose,
+                        )
+                        .unwrap();
+                        crate::species_rig::motion::battle_float(rig, &mut pose);
+                        let mut mats = vec![Mat4::IDENTITY; pose.len()];
+                        rig.skin_matrices_into(&pose, &mut mats).unwrap();
+                        let mut body = pair[i].unwrap();
+                        let (lo, hi) = crate::species_rig::point_bounds(
+                            (0..rig.neutral.positions.len()).map(|j| rig.skin_point(j, &mats)),
+                        );
+                        body.visual_bounds = Some((lo, hi));
+                        points.extend(body.corners(close.body_poses[i].unwrap()));
+                    }
+                    let fit = close.protect_native_crop(&points);
+                    assert_eq!(fit.body_poses, close.body_poses);
+                    assert_eq!(fit.hit_anchors, close.hit_anchors);
+                    if clip == Clip::Idle {
+                        assert_eq!(fit.camera, close.camera);
+                    }
+                    for p in points {
+                        let uv = fit.project_point(p, viewport);
+                        assert!(
+                            (0.0899..=0.9101).contains(&uv.x) && (safe.x..=safe.y).contains(&uv.y),
+                            "{id} {clip:?} step {step} {uv:?}"
+                        );
+                    }
+                }
+            }
+        }
     }
 
     #[test]
