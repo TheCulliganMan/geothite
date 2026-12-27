@@ -146,129 +146,24 @@ fn marten(m: &mut Model, adult: bool) {
 }
 
 fn bear(m: &mut Model, adult: bool) {
-    let r = if adult { 37 } else { 29 };
     let gap = if adult { 31 } else { 21 };
     let coat = if adult { DARK } else { LIGHT };
-    m.ball(BODY, DARK, [0, 45, 0], [r, 31, gap + 18]);
-    // A little tuft at the rump, with a split cap of lichen that runs
-    // down from the last pair of basalt shelves.
-    let tail = m.brush([0, 46, -gap - 8]);
-    m.tilt(tail, DARK, [0, 48, -gap - 17], [10, 9, 11], [19, 0, 0]);
-    for side in [-1, 1] {
-        m.leaf(
-            tail,
-            LIGHT,
-            [side, 53, -gap - 20],
-            [side * 9, 49, -gap - 27],
-            4,
-            3,
-        );
-    }
-    m.ball(BODY, coat, [0, 56, gap - 6], [r + 4, 28, 29]);
-    for side in [-1, 1] {
-        // Lichen crosses the basalt in angled shelves, broadening with age.
-        for (z, y) in [(gap - 6, 64), (0, 57), (-gap + 4, 49)] {
-            m.tilt(
-                BODY,
-                if adult { LIGHT } else { DARK },
-                [side * (r - 1), y, z],
-                [8, 10, 17],
-                [-26, 0, side * 15],
-            );
-            m.tilt(
-                BODY,
-                if adult { DARK } else { LIGHT },
-                [side * r, y - 6, z],
-                [9, 8, 17],
-                [-26, 0, side * 15],
-            );
-        }
-        for i in 0..2 {
-            m.leaf(
-                HEAD,
-                if adult { LIGHT } else { DARK },
-                [side * 12, 78 - i * 11, gap + 30],
-                [side * 31, 66 - i * 10, gap + 8],
-                7,
-                6,
-            );
-        }
-    }
-    // Small patches of lichen break up the alternating stone shelves.
-    for s in [-1, 1] {
-        for (x, y, z) in [(r + 5, 66, gap - 6), (r + 4, 54, -4), (r + 4, 50, -gap + 4)] {
-            m.tilt(BODY, LIGHT, [s * x, y, z], [3, 4, 7], [-28, 0, 0]);
-            m.tilt(BODY, WHITE, [s * x, y + 3, z + 3], [2, 2, 3], [-21, 0, 0]);
-        }
-    }
-    let brush = m.brush([0, 44, -gap - 12]);
-    m.ball(brush, DARK, [0, 47, -gap - 19], [9, 8, 9]);
-    for (s, front, hind) in LEGS {
-        for (joint, z) in [(front, gap), (hind, -gap)] {
-            let x = s * (r - 9);
-            super::leg(
-                m,
-                joint,
-                coat,
-                [x, 51, z],
-                [x + s * 4, 12, z],
-                [r - 17, r - 22],
-            );
-            m.ball(joint, DARK, [x + s * 3, 9, z + 4], [r - 17, 9, r - 14]);
-            for i in [-1, 0, 1] {
-                m.taper(
-                    joint,
-                    WHITE,
-                    [x + s * 3 + i * 7, 10, z + r - 20],
-                    [x + s * 3 + i * 8, 2, z + r - 8],
-                    4,
-                    2,
-                );
-            }
-        }
-    }
-    super::head(m, super::Skull::Bear, coat, [0, 60, gap + 18], [29, 23, 23]);
-    m.pair(HEAD, coat, [22, 78, gap + 14], [10, 10, 9]);
-    m.pair(HEAD, INK, [22, 78, gap + 21], [6, 6, 4]);
-    m.ball(
-        HEAD,
-        if adult { DARK } else { LIGHT },
-        [0, 53, gap + 35],
-        [18, 12, 13],
-    );
-    super::nose(m, [57, gap + 47], 8);
+    let name = if adult { "talursa" } else { "cubluff" };
+
+    // Sculpted continuous bear anatomy, genuine overlapping fractured
+    // basalt growths, articulated shoulder/hip paws and a short tail.
+    m.brush([0, 46, -gap - 8]);
+    super::super::starter_sculpts::append(m, name);
+    // The actual animated gaze, nostril, lower jaw and brow remain native.
+    super::nose(m, [55, gap + 50], 8);
     let jaw = m.jaw([0, 51, gap + 39]);
     m.ball(jaw, INK, [0, 49, gap + 46], [8, 3, 3]);
     m.ball(jaw, coat, [0, 45, gap + 41], [11, 4, 7]);
-    if adult {
-        super::glare(m, [14, 64, gap + 37], 6, DARK);
-        // Interlocking basalt columns with light fractured caps.
-        for (x, y, z) in [
-            (0, 97, 10),
-            (14, 93, 13),
-            (27, 87, 14),
-            (35, 77, 19),
-            (12, 86, -10),
-            (25, 77, -10),
-            (9, 76, -27),
-        ] {
-            for s in [-1, 1] {
-                if x == 0 && s == 1 {
-                    continue;
-                }
-                m.block(BODY, DARK, [x * s, y - 19, z], [9, 20, 11]);
-                m.block(BODY, LIGHT, [x * s, y, z], [9, 3, 11]);
-                m.block(BODY, WHITE, [x * s, y + 3, z + 2], [4, 1, 6]);
-            }
-        }
-    } else {
-        m.eyes(HEAD, [0, 63, gap + 39], 13, 6);
-        for x in [-19, 0, 19] {
-            let y = if x == 0 { 88 } else { 81 };
-            m.block(BODY, DARK, [x, y - 11, 1], [10, 12, 12]);
-            m.block(BODY, LIGHT, [x, y, 1], [9, 3, 11]);
-            m.tilt(BODY, WHITE, [x - 2, y + 3, 3], [4, 1, 5], [0, 20, 0]);
-        }
+    let (lid, _) = m.eye_joints(HEAD, 65, 6);
+    m.pair(lid, WHITE, [15, 65, gap + 39], [6, 7, 5]);
+    m.eyes(HEAD, [0, 65, gap + 43], 15, 6);
+    for s in [-1, 1] {
+        m.brow([s * 15, 73, gap + 37], DARK, [9, 3, 5], s * if adult { 18 } else { 4 });
     }
 }
 
