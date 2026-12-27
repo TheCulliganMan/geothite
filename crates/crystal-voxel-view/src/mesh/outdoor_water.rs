@@ -95,6 +95,77 @@ fn fit_surface(
     }
 }
 
+// Source trim drawings can contain the same animated water glyph as the
+// pond itself. A steep backing face is a retaining bank, not liquid: keeping
+// the source UV there creates a giant painted waterfall on every edge. Fit
+// the final geometry first, then change material only on steep standing-water
+// faces. Genuine falls and current channels retain their original source art.
+fn mineral_bank_faces(
+    from: &mut SurfaceMeshData,
+    solid: &mut SurfaceMeshData,
+    map: &str,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+) -> usize {
+    let mut indices = Vec::with_capacity(from.indices.len());
+    let mut count = 0;
+    for tri in from.indices.chunks_exact(3) {
+        let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        let p = ids.map(|i| from.positions[i]);
+        let [a, b, c] = p.map(Vec3::from_array);
+        let normal = (b - a).cross(c - a).normalize_or_zero();
+        let rise = p.iter().map(|p| p[1]).fold(f32::NEG_INFINITY, f32::max)
+            - p.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        let source = (normal.y.abs() < 0.74
+            && normal.length_squared() > 0.5
+            && rise > g.tile_height * 0.065)
+            .then(|| new_bark::sampled_cell(&ids.map(|i| from.uvs[i]), g))
+            .flatten()
+            .and_then(|i| cells.get(i).map(|t| &t.source));
+        let water_bank = source.is_some_and(|s| {
+            // Both native park ponds share these exact trim blocks. Their
+            // water pixels and outline belong to a nonwalkable coping course.
+            let park_trim = matches!(s.tileset_id.as_ref(), "park" | "mn_river_park")
+                && matches!(s.metatile_id, 0x0c | 0x0d | 0x40..=0x47)
+                && matches!(s.tile_index, 0x14 | 0x15);
+            (park_trim || crate::cave_water::standing_water_source(s))
+                && !crate::minnesota::rapids(s)
+                && !crate::minnesota::kettle_channel(s)
+                && shape_for_source(s) != CellShape::Waterfall
+        });
+        if !water_bank {
+            indices.extend_from_slice(tri);
+            continue;
+        }
+        let base = solid.positions.len() as u32;
+        for i in ids {
+            let pos = from.positions[i];
+            let grain =
+                new_bark::meadow_noise(pos[0] / g.tile_width * 0.61, pos[2] / g.tile_height * 0.61);
+            let wet = (pos[1] / g.tile_height * 0.9 + 0.8).clamp(0.42, 1.0);
+            let amount = wet * (0.93 + 0.22 * grain);
+            let pigment = if crate::minnesota::chunk(map) == Some("MnR04") {
+                [0.44, 0.38, 0.29] // limestone of formal park coping
+            } else {
+                [0.27, 0.275, 0.26] // quiet regional water-worn bank
+            };
+            solid.positions.push(pos);
+            solid.normals.push(from.normals[i]);
+            solid.uvs.push([0., 0.]); // explicitly no animated atlas sample
+            solid.colors.push([
+                pigment[0] * amount,
+                pigment[1] * amount,
+                pigment[2] * amount,
+                1.,
+            ]);
+        }
+        solid.indices.extend_from_slice(&[base, base + 1, base + 2]);
+        count += 1;
+    }
+    from.indices = indices;
+    count
+}
+
 pub(super) fn finish(
     mesh: &mut TerrainMeshData,
     map: &str,
@@ -140,6 +211,15 @@ pub(super) fn finish(
             native,
             drop,
         );
+    }
+    if crate::minnesota::outdoors(map) {
+        let n = mineral_bank_faces(&mut mesh.textured, &mut mesh.solid, map, cells, g)
+            + mineral_bank_faces(&mut mesh.animated_textured, &mut mesh.solid, map, cells, g);
+        if n > 0 && std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some() {
+            eprintln!(
+                "northstar water bank material: {map} {n} triangles replaced; level/collision unchanged"
+            );
+        }
     }
     for (i, height) in mesh.footing_heights.iter_mut().enumerate() {
         let source_water = matches!(shape_for_source(&cells[i].source), CellShape::Water);
@@ -214,6 +294,40 @@ mod tests {
             g.uv(1, 0),
         );
         (f, g, mesh)
+    }
+
+    #[test]
+    fn northstar_park_retaining_face_is_stone_but_native_water_sheet_stays_live() {
+        let (mut f, g, _) = fixture(1.);
+        f.map_id = "MnR04C00R00".into();
+        f.tiles[1].source.tileset_id = "park".into();
+        f.tiles[1].source.metatile_id = 0x41;
+        f.tiles[2].source.tileset_id = "park".into();
+        f.tiles[2].source.metatile_id = 7;
+        let cells = f.tiles.iter().collect::<Vec<_>>();
+        let mut source = SurfaceMeshData::default();
+        let mut solid = SurfaceMeshData::default();
+        append_top(&mut source, [16., 24., 0., 8.], -0.5, g.uv(2, 0));
+        append_textured_shoreline(
+            &mut source,
+            &g,
+            1,
+            0,
+            Direction::East,
+            [8., 16., 0., 8.],
+            -2.,
+            4.,
+        );
+        let before = source.positions.clone();
+        assert_eq!(
+            mineral_bank_faces(&mut source, &mut solid, &f.map_id, &cells, &g),
+            2
+        );
+        assert_eq!(source.indices, vec![0, 1, 2, 0, 2, 3]);
+        assert_eq!(source.positions, before);
+        assert_eq!(solid.indices.len(), 6);
+        assert!(solid.positions.iter().all(|p| before[4..].contains(p)));
+        assert!(solid.uvs.iter().all(|uv| *uv == [0., 0.]));
     }
 
     #[test]
