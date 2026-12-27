@@ -106,6 +106,8 @@ const GRANITE: Paint = [0.43, 0.32, 0.32];
 const SNOW: Paint = [0.83, 0.92, 0.95];
 #[path = "south_craft.rs"]
 mod craft;
+#[path = "mobility_authored.rs"]
+mod mobility_authored;
 
 fn window(
     h: &mut Structure<'_>,
@@ -622,7 +624,12 @@ pub(super) fn append(
     };
     let (w, c) = (site.width as f32, site.door as f32 + 1.);
     match kind {
-        District::Mobility | District::Pulse => clinic(&mut h, w, c, kind, snowy, start),
+        District::Mobility => {
+            if !mobility_authored::append(h.surface, grid, west, south, snowy) {
+                clinic(&mut h, w, c, kind, snowy, start);
+            }
+        }
+        District::Pulse => clinic(&mut h, w, c, kind, snowy, start),
         District::Seed => seed(&mut h, w, c, snowy, start),
         District::Granite | District::Device => factory(&mut h, w, c, kind, snowy, start),
         District::Archive => archive(&mut h, w, c, snowy, start),
