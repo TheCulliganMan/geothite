@@ -162,3 +162,125 @@ fn regional_area_tracks_only_the_current_native_roaming_slots() -> anyhow::Resul
     );
     Ok(())
 }
+
+// Local native regression for the reported level-11 Pinit healing surprise.
+// The RNG input is deterministic; the actual mounted habitat, encounter
+// chooser, scaling, battle materializer and active enemy state are not mocked.
+#[test]
+#[ignore = "requires integrated Northstar pack in CRYSTAL_WINONA_TEST_PACK"]
+fn pinit_actual_route_one_wild_battle_respects_level_37_giga_drain() -> anyhow::Result<()> {
+    use anyhow::Context;
+    use crystal_core::models::Dv;
+    use crystal_core::random::{CrystalRandom, ReplayDivider};
+    use crystal_core::state::BattleMemory;
+    use crystal_core::systems::map_context::SpawnMemoryUpdate;
+    use crystal_core::world::encounters::{EncounterSurface, TimeOfDay};
+    use crystal_core::world::map::TilePosition;
+
+    let (_, runtime) = super::winona::load();
+    let data = runtime.data();
+    const MAP: &str = "MnR01C00R00";
+    let lessons = &data.learnsets["PINIT"];
+    assert_eq!(
+        lessons.iter().filter(|row| row.1 == "GIGA_DRAIN")
+            .map(|row| row.0).collect::<Vec<_>>(),
+        [37],
+        "actual installed natural debut"
+    );
+    for level in 1..37 {
+        assert!(!data.create_pokemon("PINIT", level, Dv::default())?
+            .moves.iter().any(|m| m.name == "GIGA_DRAIN"));
+    }
+    let (width, height) = data.saved_map_tile_bounds(MAP).context("early Route 1")?;
+    let habitat = &data.wild_encounters[MAP];
+    let world = (0..height).find_map(|y| {
+        (0..width).find_map(|x| {
+            let tile = TilePosition::new(x as i16, y as i16);
+            if habitat.zone_at(tile.x, tile.y).is_some() {
+                return None;
+            }
+            if super::interior_life::collision(
+                &runtime, &data.maps[MAP], (tile.x, tile.y),
+            ) != Some("TALL_GRASS") {
+                return None;
+            }
+            let mut world = data.overworld_session(MAP, tile, 0).ok()?;
+            world.set_time(12, TimeOfDay::Day);
+            (world.current_encounter_surface_checked_with_land_encounters(false).ok()?
+                == Some(EncounterSurface::Grass)).then_some(world)
+        })
+    }).context("native unzoned Route 1 grass")?;
+    assert!(habitat.grass.as_ref().context("R01 grass table")?
+        .day.iter().any(|slot| slot.species == "PINIT" && slot.level <= 4));
+    let music = data.audio_ids().into_iter().map(str::to_owned).collect();
+    for (target, starter, badges) in [(4, 5, false), (11, 12, true), (36, 37, true), (37, 38, true)] {
+        let (mut state, _) = data.start_overworld_session_from_spawn(
+            data.runtime_spawn_point(0).context("actual HOME spawn")?, &music,
+        )?;
+        assert!(state.storage.party.add_pokemon(
+            data.create_pokemon("POUCHID", starter, Dv::default())?
+        ));
+        state.sync_party_from_storage();
+        state.time.registers.hours = 12;
+        state.time.time_of_day = TimeOfDay::Day;
+        if badges {
+            // Explicit return visit after badge 1: ordinary scaling may reach
+            // level 11 even though the authored species slot is level 4.
+            state.badges.johto[0] = true;
+            state.flags.set_engine_flag("ENGINE_ZEPHYRBADGE", true)?;
+        }
+        data.commit_overworld_snapshot(&mut state, &world, SpawnMemoryUpdate::Preserve);
+        // A repeatable hardware divider stream varies each rate/slot draw.
+        // We do not construct a result or adjust any generated enemy level.
+        let mut seed = 0x4e4f_5254u32;
+        let samples = std::iter::repeat_with(move || {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            (seed >> 24) as u8
+        }).take(250_000);
+        let mut divider = ReplayDivider::new(samples);
+        let mut rng = CrystalRandom::new(state.random_state, &mut divider);
+        let mut chosen = None;
+        for _ in 0..8192 {
+            let roll = data.check_wild_encounter_after_step(&mut state, &world, &mut rng)?;
+            if roll.as_ref().and_then(|r| r.resolved.as_ref())
+                .is_some_and(|r| r.encounter.species == "PINIT" && r.level == target) {
+                chosen = roll;
+                break;
+            }
+        }
+        let roll = chosen.with_context(|| format!("native Pinit L{target} roll"))?;
+        assert_eq!(roll.surface, EncounterSurface::Grass);
+        assert_eq!(roll.map_name, MAP);
+        assert_eq!(roll.tile, world.player.tile);
+        assert!(roll.roaming_slot.is_none());
+        let battle = data.start_resolved_wild_encounter_after_step(
+            &mut state, &world, &Some(roll), &mut rng,
+        )?.context("actual ordinary wild battle")?;
+        assert_eq!(battle.battle_type, "BATTLETYPE_NORMAL");
+        let enemy = &battle.enemy_pokemon;
+        assert_eq!(enemy.species.id, "PINIT");
+        assert_eq!(enemy.level, target);
+        let natural = data.create_pokemon("PINIT", target, Dv::default())?;
+        assert_eq!(enemy.moves, natural.moves, "no fabricated competitive kit at L{target}");
+        let names = enemy.moves.iter().map(|m| m.name.as_str()).collect::<Vec<_>>();
+        if target == 4 {
+            assert_eq!(names, ["TACKLE", "GROWTH"]);
+        }
+        if target == 11 {
+            assert_eq!(names, ["TACKLE", "GROWTH", "ABSORB", "EMBER"]);
+        }
+        assert_eq!(names.contains(&"GIGA_DRAIN"), target == 37);
+        match &state.battle {
+            BattleMemory::Wild { battle_type, map_name, enemy_pokemon, enemy_party, .. } => {
+                assert_eq!(battle_type, "BATTLETYPE_NORMAL");
+                assert_eq!(map_name, MAP);
+                assert_eq!(enemy_pokemon, enemy);
+                assert_eq!(enemy_party.as_slice(), std::slice::from_ref(enemy));
+            }
+            other => anyhow::bail!("expected active native wild battle, got {other:?}"),
+        }
+        assert_eq!(state.battle_active_enemy_party_index, Some(0));
+        println!("native {MAP} {:?} Pinit L{target}: {names:?}", world.player.tile);
+    }
+    Ok(())
+}
