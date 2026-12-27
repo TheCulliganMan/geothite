@@ -213,8 +213,19 @@ pub(super) fn capitol() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
             );
         }
         assert!(event(&c, "EVENT_MN_REED_STPAUL_DEFEATED"));
-        // Mina immediately takes the floor after Reed's loss; the choice is open.
+        // Mina immediately takes the floor after Reed's loss. Read her
+        // actual request, then separately confirm the privacy choice.
+        super::super::northstar_ice_lair::page(&mut c, "MnNSTPMinaReadyText");
         super::super::northstar_ice_lair::choice(&mut c, true);
+        super::super::northstar_ice_lair::page(&mut c, "MnNSTPMinaQuestText");
+        assert!(!event(&c, MANIFEST));
+        if r.data().maps[DEPOT].scripts.contains_key("MnBlueRollAsk") {
+            super::super::northstar_ice_lair::page(&mut c, "MnBlueRollAskText");
+            assert!(event(&c, MANIFEST));
+            assert!(!event(&c, "EVENT_MN_ROLL_DECIDED"));
+            super::super::northstar_ice_lair::choice(&mut c, false);
+            super::super::northstar_ice_lair::page(&mut c, "MnBlueNumbersText");
+        }
         finish(&mut c);
     } else {
         c = acknowledge_manifest(&root, &r, c);
