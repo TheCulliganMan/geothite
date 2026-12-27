@@ -71,6 +71,21 @@ change('PIKEMAN','REVERSAL',28,'AGILITY',28,'Water/Steel spearfish uses accelera
 change('CARTICK','SLUDGE_BOMB',37,'IRON_HEAD',37,'Steel cart keeps smoke/poison flavor, but the endgame STAB is Steel.');change('HAULGEIST','SLUDGE_BOMB',38,'IRON_HEAD',38,'Steel/Ghost hauling spirit gains reliable Steel STAB instead of a discarded Poison finisher.');
 for(let [n,lv]of [['PASQUIB',50],['THAWBONNET',51],['VERNACAPE',53]])change(n,'SOLARBEAM',lv,'BLIZZARD',lv,'Ice/Psychic winter bonnet develops a powerful Ice finisher instead of a Grass solar nuke.');
 change('PIPULSE','STORM_HOOF',20,'THUNDERPUNCH',20,'Pulse monitor Pokémon delivers a physical electrical jolt; herd-themed hoof animation is off-concept.');
+// Second targeted receipt: the native caught-move constructor takes the last
+// four eligible lessons, not all learned moves. On actual 2603 wild table
+// levels these eight species had 183 slots whose generated four were entirely
+// off-type/status, plus Deepulse's three Lv39 cave slots without Flying STAB.
+// Preserve the encounter tables and all previous plan decisions.
+change('TESSLARV','LEECH_LIFE',7,'LEECH_LIFE',1,'The Lv2-6 cave/route larva needs a modest natural Bug move from capture, not only Tackle.');
+add('TESSLARV','HATCH_CLOUD',33,'Late caught larvae restore Bug identity among their stone and Psychic lessons; a 45-power hatch cloud is not a raw damage escalation.');
+change('CRISPIP','MEGA_DRAIN',27,'MEGA_DRAIN',18,'Fair-orchard Lv21-25 fruit otherwise forgets its only Grass attack, retaining only Bite, Acid and status.');
+add('POTHOLLOW','WATER_PULSE',32,'Lv34-36 filter-pool catches keep a modest Water attack among the defensive treatment lessons.');
+add('PIKELING','WATER_PULSE',36,'Late Lv37-45 pike catches need a Water attack before Hydro Pump at 46; pulse suits its nearly even offenses.');
+add('LOOBIT','WATER_PULSE',39,'Late lake-call catches otherwise carry four spectral/status lessons and no Water attack.');
+change('CLINKLAW','FURY_CUTTER',30,'FURY_CUTTER',1,'Lv3-6 metal claw catches can use weak accumulating Bug STAB; it now precedes stronger X-Scissor rather than following it.');
+change('KNOTLET','TWISTER',9,'TWISTER',7,'The actual Lv8 twine drake catch gains modest Dragon identity two levels earlier.');
+change('HUSHBAT','GUST',9,'GUST',1,'Lv2-4 cave bats learn a basic Flying stroke instead of only off-type Leech Life and Growl.');
+change('DEEPULSE','RAZOR_WIND',41,'GALE_ARC',31,'The special-oriented psychic flyer gets reliable special Flying STAB by its actual Lv39 cave catch, not physical two-turn Normal Razor Wind.');
 // Preserve exact authored learnset ordering at a shared level; only stable-sort
 // by level after edits. Already-known moves on saves are not rewritten.
 for(let s of rows)s.profile.level_moves.sort((a,b)=>a[0]-b[0]);

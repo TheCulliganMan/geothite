@@ -189,7 +189,7 @@ mod tests {
         assert_eq!(p.records.iter().filter(|r| r.before != r.after).count(), 61);
         assert_eq!(
             p.records.iter().filter(|r| r.learn_after.is_some()).count(),
-            34
+            43
         );
         let find = |n: &str| p.records.iter().find(|r| r.species == n).unwrap();
         assert_eq!(bst(find("TUSSNIP").after), 230);
@@ -224,6 +224,111 @@ mod tests {
                 assert_eq!(&rows, after);
             }
         }
+    }
+    #[test]
+    fn caught_move_identity_receipt_is_narrow_and_preserves_old_profiles() {
+        let get = |id: &str| plan().records.iter().find(|r| r.species == id).unwrap();
+        for (id, mv, level) in [
+            ("TESSLARV", "LEECH_LIFE", 1),
+            ("TESSLARV", "HATCH_CLOUD", 33),
+            ("CRISPIP", "MEGA_DRAIN", 18),
+            ("POTHOLLOW", "WATER_PULSE", 32),
+            ("PIKELING", "WATER_PULSE", 36),
+            ("LOOBIT", "WATER_PULSE", 39),
+            ("CLINKLAW", "FURY_CUTTER", 1),
+            ("KNOTLET", "TWISTER", 7),
+            ("HUSHBAT", "GUST", 1),
+            ("DEEPULSE", "GALE_ARC", 31),
+        ] {
+            let r = get(id);
+            assert!(
+                r.learn_after
+                    .as_ref()
+                    .unwrap()
+                    .iter()
+                    .any(|x| x.0 == level && x.1 == mv)
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "requires exact external native Northstar pack"]
+    fn dex_caught_moves_cover_real_authored_wild_slots_without_battle_rewrites() -> Result<()> {
+        use crystal_core::world::encounters::WildEncounterTable;
+        let path =
+            std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").context("verified native pack")?;
+        let pack = crate::read_verified_compiled_game_pack(path)?;
+        let mut data = pack.data().clone();
+        crate::lakecountry_lessons::apply(&mut data);
+        data.normalize_northstar_species();
+        data.materialize_quality_creature_progression()?;
+        const TARGETS: [&str; 8] = [
+            "TESSLARV",
+            "CRISPIP",
+            "POTHOLLOW",
+            "PIKELING",
+            "LOOBIT",
+            "CLINKLAW",
+            "KNOTLET",
+            "HUSHBAT",
+        ];
+        let mut samples = Vec::new();
+        let mut table = |t: &WildEncounterTable| {
+            for slot in t.morning.iter().chain(&t.day).chain(&t.night) {
+                if TARGETS.contains(&slot.species.as_str()) {
+                    samples.push((slot.species.clone(), slot.level));
+                }
+            }
+        };
+        for map in data.wild_encounters.values() {
+            if let Some(t) = &map.grass {
+                table(t);
+            }
+            if let Some(t) = &map.water {
+                table(t);
+            }
+            for z in &map.zones {
+                table(&z.grass);
+            }
+            for swarm in map.swarm_overrides.values() {
+                table(&swarm.grass);
+            }
+        }
+        let bad = |d: &GameDataSet| -> Result<usize> {
+            let mut count = 0;
+            for (id, level) in &samples {
+                let mon = d.create_pokemon(id, *level, Dv::default())?;
+                if !mon.moves.iter().any(|m| {
+                    let def = &d.moves[&m.name];
+                    def.power > 0
+                        && (def.move_type == mon.species.type1
+                            || def.move_type == mon.species.type2)
+                }) {
+                    count += 1;
+                }
+            }
+            Ok(count)
+        };
+        let before = bad(&data)?;
+        data.materialize_dex_balance()?;
+        let after = bad(&data)?;
+        assert!(
+            before >= 100,
+            "source-pack fixtures must actually contain the audited gap: {before}"
+        );
+        assert_eq!(
+            after, 0,
+            "every selected authored catch slot has a damaging same-type move"
+        );
+        let bat = data.create_pokemon("DEEPULSE", 39, Dv::default())?;
+        assert!(bat.moves.iter().any(|m| m.name == "GALE_ARC"));
+        assert!(bat.moves.iter().any(|m| m.name == "PSYCHIC_M"));
+        eprintln!(
+            "actual native authored wild slots {}: no STAB {before} -> {after}; Deepulse {:?}",
+            samples.len(),
+            bat.moves
+        );
+        Ok(())
     }
     #[test]
     #[ignore = "requires exact external native Northstar pack"]
