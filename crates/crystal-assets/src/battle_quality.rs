@@ -512,7 +512,7 @@ mod tests {
                 lesson.level
             );
             ensure!(
-                data.trainers.contains_key(lesson.trainer),
+                data.trainers.get(lesson.trainer).is_some(),
                 "missing explicit lesson trainer {}",
                 lesson.trainer
             );
