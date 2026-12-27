@@ -181,6 +181,112 @@ fn plant(h: &mut Structure<'_>, color: Paint, flower: bool) {
         }
     }
 }
+/// At player eye height the counters need recognizable merchandise, not
+/// empty slabs. The exact two end caps of the blocked native counter are
+/// the only support; keep the central service bay completely empty.
+pub(super) fn countercraft(h: &mut Structure<'_>, address: [i32; 2], width: usize) -> bool {
+    if width != 8 {
+        return false;
+    }
+    let Some((_, ink, kind)) = goods(address) else {
+        return false;
+    };
+    use Goods::*;
+    // Recessed tongue-and-groove joinery with a contrasting lower skirting.
+    h.block([0.10, 7.90], [0.07, 0.14], [0.045, 0.10], BARK);
+    for j in 0..8 {
+        let a = 0.18 + j as f32 * 0.97;
+        h.block([a, a + 0.68], [0.20, 0.48], [0.055, 0.11], ink);
+        h.block([a, a + 0.039], [0.20, 0.48], [0.02, 0.10], CREAM);
+    }
+    h.block([0.14, 7.86], [0.49, 0.57], [0.025, 0.105], CREAM);
+    // Small shallow baskets and service trays read from a walk-up camera,
+    // rather than oversized props or another obstruction across the door.
+    for side in [false, true] {
+        let center = if side { 6.80 } else { 1.20 };
+        h.block(
+            [center - 0.68, center + 0.68],
+            [0.745, 0.84],
+            [0.45, 1.49],
+            BARK,
+        );
+        h.block(
+            [center - 0.62, center + 0.62],
+            [0.84, 0.90],
+            [0.48, 0.57],
+            CREAM,
+        );
+        for i in 0..3 {
+            let x = center + (i as f32 - 1.) * 0.36;
+            match kind {
+                Milk | Water | Lemon | Honey | Herbs => {
+                    let c = match kind {
+                        Milk => MILK,
+                        Water => SKY,
+                        Lemon => SUN,
+                        Honey => GOLD,
+                        _ => LEAF,
+                    };
+                    h.turned(
+                        Vec2::new(x, 0.84),
+                        0.98,
+                        &[
+                            [0., 0.10],
+                            [0.08, 0.13],
+                            [0.32, 0.13],
+                            [0.39, 0.07],
+                            [0.47, 0.07],
+                        ],
+                        c,
+                    );
+                    h.turned(Vec2::new(x, 0.84), 0.98, &[[0.45, 0.09], [0.5, 0.09]], ink);
+                }
+                Berry | Apple | Crops | Bake | Snacks => {
+                    let c = match kind {
+                        Berry => BERRY,
+                        Apple => CHERRY,
+                        Crops => LEAF,
+                        _ => SUN,
+                    };
+                    h.turned(
+                        Vec2::new(x, 0.84),
+                        0.98,
+                        &[
+                            [0., 0.06],
+                            [0.065, 0.16],
+                            [0.19, 0.18],
+                            [0.26, 0.11],
+                            [0.28, 0.02],
+                        ],
+                        c,
+                    );
+                }
+                Blooms | Garden => {
+                    h.turned(
+                        Vec2::new(x, 0.84),
+                        0.98,
+                        &[[0., 0.10], [0.19, 0.15], [0.21, 0.15]],
+                        BARK,
+                    );
+                    h.brick(Vec2::new(x, 1.13), 0.98, [0.055, 0.22, 0.055], LEAF);
+                    h.brick(
+                        Vec2::new(x, 1.26),
+                        0.98,
+                        [0.18, 0.14, 0.15],
+                        if matches!(kind, Blooms) { PLUM } else { LEAF },
+                    );
+                }
+                Feed | Gear | Craft | Aid => {
+                    let c = if matches!(kind, Aid) { MILK } else { ink };
+                    h.brick(Vec2::new(x, 1.02), 0.98, [0.27, 0.36, 0.41], c);
+                    h.brick(Vec2::new(x, 1.09), 0.765, [0.18, 0.08, 0.055], CREAM);
+                }
+            }
+        }
+    }
+    true
+}
+
 pub(super) fn stripe(address: [i32; 2]) -> Option<Paint> {
     goods(address).map(|(_, c, _)| c)
 }
@@ -308,6 +414,41 @@ pub(super) fn append(h: &mut Structure<'_>, address: [i32; 2], width: usize) -> 
 mod tests {
     use super::*;
     use crate::mesh::{GridGeometry, SurfaceMeshData};
+    #[test]
+    fn craft_counters_keep_goods_on_the_native_blocked_end_caps() {
+        let g = GridGeometry {
+            width: 8,
+            height: 8,
+            tile_width: 1.,
+            tile_height: 1.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for address in [[56, 22], [64, 22], [80, 22], [54, 40], [78, 58], [86, 58]] {
+            let mut surface = SurfaceMeshData::default();
+            let mut h = Structure {
+                surface: &mut surface,
+                grid: &g,
+                west: 0.,
+                south: 0.,
+            };
+            assert!(!countercraft(&mut h, address, 7));
+            assert!(countercraft(&mut h, address, 8));
+            assert!(surface.positions.iter().all(|&[x, y, z]| x >= 0.
+                && x <= 8.
+                && z >= -1.76
+                && z <= 0.
+                && y >= 0.
+                && y < 1.4));
+            assert!(
+                surface
+                    .positions
+                    .iter()
+                    .all(|&[x, y, _]| y < 0.745 || !(2.0..6.0).contains(&x))
+            );
+        }
+    }
+
     #[test]
     fn sixteen_native_vendor_landmarks_clear_active_service_lanes() {
         let g = GridGeometry {

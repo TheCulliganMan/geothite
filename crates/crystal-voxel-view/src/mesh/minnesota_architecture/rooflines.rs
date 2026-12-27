@@ -290,6 +290,18 @@ impl Roof {
             Form::Hip { inset, run } => {
                 self.slopes(house, site, street, paint, [inset, run]);
                 self.deck(house, inset, run);
+                if self.relief {
+                    super::winona_clinic::standing_seams(
+                        house,
+                        self.width,
+                        self.depth,
+                        self.eave,
+                        self.rise,
+                        inset,
+                        run,
+                        street.snowy,
+                    );
+                }
                 if site.style == Civic && !street.capitol {
                     let bays = (site.width / 4).max(2);
                     let step = (self.width - 2. * inset) / bays as f32;

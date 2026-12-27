@@ -34,6 +34,7 @@ pub(super) fn stripe([x, y]: [i32; 2], bay: usize) -> Option<Paint> {
 
 pub(super) fn append(stand: &mut Structure<'_>, address: [i32; 2], width: usize) {
     if vendors::append(stand, address, width) {
+        vendors::countercraft(stand, address, width);
         return;
     }
     match (address, width) {

@@ -21,6 +21,60 @@ pub(super) fn roof(house: &mut Structure<'_>, eave: f32, run: f32, rise: f32) {
     });
 }
 
+/// Hand-seamed metal roofing follows the actual hip's slanted surface.
+/// The center of the south slope stays free for the historic raised heart.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn standing_seams(
+    house: &mut Structure<'_>,
+    w: f32,
+    d: f32,
+    eave: f32,
+    rise: f32,
+    inset: f32,
+    run: f32,
+    snowy: bool,
+) {
+    let shade = if snowy {
+        [0.60, 0.70, 0.79]
+    } else {
+        [0.31, 0.12, 0.07]
+    };
+    let edge = if snowy {
+        [0.86, 0.94, 0.97]
+    } else {
+        [0.74, 0.30, 0.16]
+    };
+    for rear in [false, true] {
+        for i in 0..8 {
+            let u = (i as f32 + 0.65) / 8.;
+            if !rear && (0.20..=0.57).contains(&u) {
+                continue;
+            }
+            let pos = |t: f32, dx: f32, lift: f32| {
+                let x = inset * t + (w - 2. * inset * t) * u + dx;
+                [
+                    x,
+                    eave + rise * t + lift,
+                    if rear { d - run * t } else { run * t },
+                ]
+            };
+            for (lo, hi, ink, lift) in [(-0.045, 0.035, shade, 0.032), (0.018, 0.041, edge, 0.052)]
+            {
+                let mut q = [
+                    pos(0.06, lo, lift),
+                    pos(0.06, hi, lift),
+                    pos(0.98, hi, lift),
+                    pos(0.98, lo, lift),
+                ];
+                if rear {
+                    q.reverse();
+                }
+                house.panel(q, ink);
+            }
+        }
+    }
+}
+
 pub(super) fn sign(house: &mut Structure<'_>, street: Elevation) {
     let h = street.wall * 0.5;
     house.block([4., 6.], [0., h], [0.23, street.setback + 0.01], TIMBER);

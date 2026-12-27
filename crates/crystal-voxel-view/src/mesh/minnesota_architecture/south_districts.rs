@@ -104,6 +104,8 @@ const PLUM: Paint = [0.23, 0.145, 0.19];
 const SAND: Paint = [0.66, 0.47, 0.29];
 const GRANITE: Paint = [0.43, 0.32, 0.32];
 const SNOW: Paint = [0.83, 0.92, 0.95];
+#[path = "south_craft.rs"]
+mod craft;
 
 fn window(
     h: &mut Structure<'_>,
@@ -122,21 +124,7 @@ fn window(
         [d - 0.09, d + 0.09],
         frame,
     );
-    let lamp = h.surface.positions.len();
-    h.block(x, y, [d - 0.13, d - 0.085], glass);
-    city_lights::mark_window(h.surface, lamp..h.surface.positions.len(), start, false);
-    h.block(
-        [(a + b) * 0.5 - 0.035, (a + b) * 0.5 + 0.035],
-        y,
-        [d - 0.16, d - 0.12],
-        frame,
-    );
-    h.block(
-        [a + 0.12, a + 0.32],
-        [lo + 0.12, hi - 0.12],
-        [d - 0.17, d - 0.135],
-        REFLECTION,
-    );
+    craft::glazing(h, x, y, d, glass, frame, start);
     h.block(
         [a - 0.16, b + 0.16],
         [lo - 0.14, lo - 0.06],
@@ -247,18 +235,22 @@ fn clinic(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, st
         }
     }
     side_windows(h, w, wall, PEARL, pane);
-    for i in 0..3 {
-        let x = 1.1 + i as f32 * (w - 4.) / 3.;
-        h.block([x, x + 2.35], [wall + 0.25, wall + 0.78], [3.0, 6.45], cap);
-        for d in [3.38, 4.1, 4.82, 5.54, 6.25] {
-            h.block(
-                [x + 0.1, x + 2.25],
-                [wall + 0.77, wall + 0.86],
-                [d, d + 0.13],
-                IRON,
-            );
-        }
+    craft::medical_cladding(h, w, c, wall, cap);
+    let slots: &[f32] = if pulse {
+        &[0.90, 4.06, 13.37]
+    } else {
+        &[0.72, 9.56]
+    };
+    for &x in slots {
+        craft::air_handler(h, x, wall, cap, snowy);
     }
+    craft::wordmark(
+        h,
+        [0.72, c - 1.96],
+        if pulse { 4.07 } else { 3.45 },
+        if pulse { "PULSE LAB" } else { "MOBILITY" },
+        cap,
+    );
     if pulse {
         // Distinct lab roof pavilion, monitor rhythm in enamel glass.
         h.block(
@@ -273,7 +265,7 @@ fn clinic(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, st
             [1.38, 3.38],
             cap,
         );
-        h.block([0.55, c - 1.55], [3.14, 3.75], [0.61, 0.94], IRON);
+        h.block([0.55, c - 1.85], [3.05, 3.58], [0.61, 0.94], IRON);
         let points: [(f32, f32); 8] = [
             (0., 0.),
             (0.22, 0.),
@@ -291,10 +283,10 @@ fn clinic(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, st
             let dx = 1.0 + b.0 * 2.85;
             h.panel(
                 [
-                    [x, 3.44 + a.1, 0.60],
-                    [dx, 3.44 + b.1, 0.60],
-                    [dx, 3.49 + b.1, 0.60],
-                    [x, 3.49 + a.1, 0.60],
+                    [x, 3.32 + a.1, 0.60],
+                    [dx, 3.32 + b.1, 0.60],
+                    [dx, 3.38 + b.1, 0.60],
+                    [x, 3.38 + a.1, 0.60],
                 ],
                 REFLECTION,
             );
@@ -325,27 +317,15 @@ fn clinic(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, st
             SNOW,
         );
     }
-    for x in [
-        core[0] + 0.28,
-        core[0] + 1.25,
-        core[1] - 1.25,
-        core[1] - 0.28,
-    ] {
-        h.block(
-            [x - 0.07, x + 0.07],
-            [wall + 0.17, crown - 0.47],
-            [1.04, 1.22],
-            SLATE,
-        );
-    }
-    let lamp = h.surface.positions.len();
-    h.block(
-        [core[0] + 0.21, core[1] - 0.21],
-        [wall + 0.22, crown - 0.44],
-        [1.10, 1.19],
+    craft::glazing(
+        h,
+        [core[0] + 0.23, core[1] - 0.23],
+        [wall + 0.21, crown - 0.46],
+        1.19,
         pane,
+        SLATE,
+        start,
     );
-    city_lights::mark_window(h.surface, lamp..h.surface.positions.len(), start, false);
     h.block(
         [core[0] - 0.07, core[1] + 0.07],
         [wall + 0.05, wall + 0.20],
@@ -505,6 +485,13 @@ fn factory(h: &mut Structure<'_>, w: f32, c: f32, kind: District, snowy: bool, s
             );
         }
     }
+    craft::wordmark(
+        h,
+        [0.72, c - 1.72],
+        3.57,
+        if device { "DEVICE WORKS" } else { "GRANITE" },
+        trim,
+    );
     entry(h, c, wall, trim, BLUE_GLASS);
     motif(
         h,
