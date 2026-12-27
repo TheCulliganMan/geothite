@@ -385,11 +385,20 @@ fn beat(
     if let Some(other) = support {
         rows.push(c("disappear", &[other]));
     }
-    if next != Some("MnSurveyWitnesses") {
+    if next != Some("MnSurveyWitnesses") && next != Some("MnN2NorthCloudRestore") {
         rows.push(c("disappear", &[actor]));
     }
     for f in set {
         rows.push(c("setevent", &[f]));
+    }
+    if next == Some("MnN2NorthCloudRestore") {
+        rows.extend([
+            c("scall", &["MnSurveySeraSigns"]),
+            c("disappear", &[actor]),
+            c("sjump", &["MnN2NorthCloudRestore"]),
+        ]);
+        put(m, &body, rows);
+        return Ok(());
     }
     if next == Some("MnSurveyWitnesses") {
         rows.extend([
