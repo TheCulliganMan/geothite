@@ -654,23 +654,26 @@ mod tests {
     use crate::regional_mesh::Gaze;
     #[test]
     fn kettlurk_native_white_current_ribbons_and_indigo_troughs_survive_palette_binding() {
-        // This source sculpt has no special shader, no invented colors and
-        // no extra meshes. Wide foam and dark channels are point-domain
-        // mixtures of the same four installed portrait inks.
         let parts=&KETTLURK.parts;
-        assert_eq!(parts.len(),28);
-        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16048);
-        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),31984);
-        for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"transverse shoulder surge"|"upper current arm"|"webbed palm"|"swept horn")) {
+        assert_eq!(parts.len(),41);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),14910);
+        assert_eq!(parts.iter().map(|p|p.indices.len()/3).sum::<usize>(),29656);
+        for p in parts.iter().filter(|p| matches!(p.name.as_str(),"interwoven current"|"upper current arm"|"webbed palm"|"swept horn")) {
             let total=p.pigments.len();
-            let white=p.pigments.iter().filter(|w|w[0]>w[1].max(w[2]).max((1.-w[0]-w[1]-w[2]).max(0.))).count();
-            let dark=p.pigments.iter().filter(|w|w[2]>w[0].max(w[1]).max((1.-w[0]-w[1]-w[2]).max(0.))).count();
-            assert!((30..=38).contains(&(white*100/total)),"{} lacks wide crests",p.name);
-            assert!((30..=38).contains(&(dark*100/total)),"{} lacks deep indigo trough",p.name);
+            let ink=|w:&[f32;3]|(1.-w[0]-w[1]-w[2]).max(0.);
+            let dominant=|j:usize|p.pigments.iter().filter(|w|w[j]>(0..3).filter(|&k|k!=j).map(|k|w[k]).fold(ink(w),f32::max)).count()*100/total;
+            // Source has narrow interrupted crests, deep troughs and a true
+            // black edge, rather than equal broad periodic white stripes.
+            assert!((8..=19).contains(&dominant(0)),"{} white crest coverage",p.name);
+            assert!((26..=46).contains(&dominant(1)),"{} cyan coverage",p.name);
+            assert!((28..=45).contains(&dominant(2)),"{} indigo trough coverage",p.name);
+            assert!(p.pigments.iter().filter(|w|ink(w)>w[0].max(w[1]).max(w[2])).count()*100/total>=12,"{} ink edge coverage",p.name);
         }
-        assert_eq!(parts.iter().filter(|p| p.name == "raised blade of spiral foam").count(), 2);
-        assert_eq!(parts.iter().filter(|p| p.name == "forked crown crest").count(), 2);
-        assert!(parts.iter().flat_map(|p| &p.pigments).all(|w|w.iter().all(|v|(0.0..=1.0).contains(v)) && w.iter().sum::<f32>()<=1.00001));
+        assert_eq!(parts.iter().filter(|p|p.name=="raised blade of spiral foam").count(),2);
+        assert_eq!(parts.iter().filter(|p|p.name=="forked crown crest").count(),2);
+        assert_eq!(parts.iter().filter(|p|p.name.starts_with("jagged base spray blade")).count(),5);
+        assert_eq!(parts.iter().filter(|p|p.name=="tiny pointed spectral gaze"&&p.joint=="focus_0").count(),2);
+        assert!(parts.iter().flat_map(|p|&p.pigments).all(|w|w.iter().all(|v|(0.0..=1.0).contains(v))&&w.iter().sum::<f32>()<=1.00001));
     }
 
     #[test]
@@ -1083,7 +1086,7 @@ mod tests {
             ("trailpup", 19),
             ("pathfang", 21),
             ("waywolf", 23),
-            ("kettlurk", 28),
+            ("kettlurk", 41),
             ("pipulse", 15),
             ("cadenset", 27),
             ("valorythm", 39),
