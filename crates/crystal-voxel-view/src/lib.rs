@@ -1231,11 +1231,11 @@ fn setup_voxel_view(
     // Face colors retain their authored shade; this light supplies only
     // the scene's depth-tested cast-shadow visibility.
     #[cfg(not(target_arch = "wasm32"))]
-    let shadow_size = match std::env::var("CRYSTAL_MODELED_SHADOW_RESOLUTION").as_deref() {
-        Ok("512") => 512,
-        Ok("1024") => 1024,
-        _ => 2048,
-    };
+    let shadow_size = render_quality::shadow_resolution(
+        render_quality::effective(adapter.as_deref()),
+        device.as_deref().map_or(2048, |d| d.limits().max_texture_dimension_2d),
+        std::env::var("CRYSTAL_MODELED_SHADOW_RESOLUTION").ok().as_deref(),
+    );
     #[cfg(target_arch = "wasm32")]
     let shadow_size = 2048;
     commands.insert_resource(DirectionalLightShadowMap { size: shadow_size });

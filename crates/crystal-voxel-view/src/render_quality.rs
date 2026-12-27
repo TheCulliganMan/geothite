@@ -44,8 +44,8 @@ pub fn configure_route_shadow_filter(gaussian: bool) {
     let _ = ROUTE_GAUSSIAN_SHADOWS.set(gaussian);
 }
 
-fn route_shadow_filter(route: bool, gaussian: bool) -> ShadowFilteringMethod {
-    if route && !gaussian {
+fn route_shadow_filter(route: bool, gaussian: bool, quality: Quality) -> ShadowFilteringMethod {
+    if route && !gaussian && quality != Quality::High {
         ShadowFilteringMethod::Hardware2x2
     } else {
         ShadowFilteringMethod::Gaussian
@@ -54,6 +54,7 @@ fn route_shadow_filter(route: bool, gaussian: bool) -> ShadowFilteringMethod {
 
 fn sync_route_shadow_filter(
     frame: Option<Res<crystal_render_api::VisualWorldFrame>>,
+    adapter: Option<Res<RenderAdapterInfo>>,
     mut cameras: Query<&mut ShadowFilteringMethod, With<crate::VoxelWorldCamera>>,
 ) {
     let gaussian = *ROUTE_GAUSSIAN_SHADOWS
@@ -63,7 +64,7 @@ fn sync_route_shadow_filter(
     let route = frame
         .as_ref()
         .is_some_and(|frame| crate::cave_water::outdoor(&frame.map_id));
-    let next = route_shadow_filter(route, gaussian);
+    let next = route_shadow_filter(route, gaussian, effective(adapter.as_deref()));
     for mut filter in &mut cameras {
         if *filter != next {
             *filter = next;
@@ -337,16 +338,40 @@ pub(super) fn configure_camera(
             commands
                 .entity(camera)
                 .insert(bevy::pbr::ScreenSpaceAmbientOcclusion {
-                    // Eight spatial samples retain Bevy's depth-aware denoiser
-                    // and contact radius without the 18-sample full-screen cost.
-                    quality_level: bevy::pbr::ScreenSpaceAmbientOcclusionQualityLevel::Medium,
-                    radius: 2.5,
-                    constant_object_thickness: 0.8,
+                    // World units are source pixels: an 8-unit visual cell
+                    // is half a movement tile. A sub-cell radius grounds deck
+                    // rails, porch posts, canopy roots and model feet without
+                    // making neighboring houses occlude the entire street.
+                    quality_level: if quality == Quality::High {
+                        bevy::pbr::ScreenSpaceAmbientOcclusionQualityLevel::High
+                    } else {
+                        bevy::pbr::ScreenSpaceAmbientOcclusionQualityLevel::Medium
+                    },
+                    radius: if quality == Quality::High { 5.2 } else { 2.5 },
+                    constant_object_thickness: if quality == Quality::High { 1.2 } else { 0.8 },
                 });
         }
     }
     #[cfg(target_arch = "wasm32")]
     let _ = device;
+}
+
+/// Bound depth-map cost by profile and actual device limits. 3072² is
+/// 56% of a 4096² cascade; Low keeps a single inexpensive 1024² map.
+pub(super) fn shadow_resolution(quality: Quality, limit: u32, requested: Option<&str>) -> u32 {
+    let preferred = match requested {
+        Some("512") => 512,
+        Some("1024") => 1024,
+        Some("2048") => 2048,
+        Some("3072") => 3072,
+        Some("4096") => 4096,
+        _ => match quality {
+            Quality::Low => 1024,
+            Quality::High if limit >= 8192 => 3072,
+            _ => 2048,
+        },
+    };
+    preferred.min(limit.max(1))
 }
 
 /// Stable depth bins allocate cascades to the visible miniature rather than a
@@ -838,6 +863,16 @@ mod tests {
             )
             .is_some()
         );
+    }
+    #[test]
+    fn high_quality_filters_route_shadows_and_bounds_resolution_by_device() {
+        assert_eq!(route_shadow_filter(true, false, Quality::High), ShadowFilteringMethod::Gaussian);
+        assert_eq!(route_shadow_filter(true, false, Quality::Low), ShadowFilteringMethod::Hardware2x2);
+        assert_eq!(route_shadow_filter(true, true, Quality::Low), ShadowFilteringMethod::Gaussian);
+        assert_eq!(shadow_resolution(Quality::High, 8192, None), 3072);
+        assert_eq!(shadow_resolution(Quality::High, 2048, None), 2048);
+        assert_eq!(shadow_resolution(Quality::Low, 8192, None), 1024);
+        assert_eq!(shadow_resolution(Quality::High, 8192, Some("512")), 512);
     }
     #[test]
     fn shadow_coverage_tracks_zoom_and_world_scale_without_map_switches() {
