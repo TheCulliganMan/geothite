@@ -2428,6 +2428,10 @@ fn build_terrain_mesh_internal_with_background(
             {
                 continue;
             }
+            if authored_enabled && images.is_some() && minnesota
+                && fair_paving::append_street_cell(&mut mesh,frame,&original_cells,&geometry,index,source_shapes[index]) {
+                continue;
+            }
             // The complete curved sheet owns this plot, including its level
             // landing. A second zero-height water plane would fight that lip.
             if native_fall_surface[index] {continue;}

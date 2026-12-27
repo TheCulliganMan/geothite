@@ -11,6 +11,7 @@
 mod battle;
 mod battle_location;
 pub mod glacier_line;
+pub mod fair_surface;
 pub mod minnesota_places;
 pub mod northstar_cast;
 mod player_style;

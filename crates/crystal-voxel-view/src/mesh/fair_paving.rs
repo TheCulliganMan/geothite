@@ -1,6 +1,8 @@
 // Level inlays for the Minnesota fairgrounds. Each pattern partitions one
 // 32-pixel square. No overlapping decal planes, extra height or collision.
 
+use crate::profile::CellShape;
+use crystal_render_api::fair_surface::{self, Paving};
 use crystal_render_api::{VisualTile, VisualWorldFrame};
 
 use super::{GridGeometry, SurfaceMeshData, TerrainMeshData, append_solid_quad};
@@ -112,6 +114,197 @@ pub(super) fn winter_colors(mesh: &mut SurfaceMeshData, start: usize, snow: f32,
             color[i] += (winter[i] - color[i]) * alpha;
         }
     }
+}
+
+/// Source-proved ordinary Fair paving. 01 and 02 are complete FLOOR
+/// metatiles in the native sheet and its exact Johto donors; the pack's
+/// 16 subtile indices are respectively 06 (earth) and 05 (short lawn).
+/// All flower 04, grass encounter 03, counters, water and custom mosaics
+/// are excluded by their source identity, not by a heuristic color sample.
+fn street_style(frame: &VisualWorldFrame, t: &VisualTile) -> Option<(Paving, [i32; 2])> {
+    let s = &t.source;
+    if frame.scenery_map_at(t.column, t.row) != "MnStateFairgrounds"
+        || t.priority
+        || !matches!(
+            s.tileset_id.as_ref(),
+            "mn_state_fair_native" | "johto" | "johto_modern"
+        )
+        || !matches!((s.metatile_id, s.tile_index), (1, 6) | (2, 5))
+    {
+        return None;
+    }
+    let o = frame.scenery_grid_origin_at(t.column, t.row);
+    let [x, z] = [o.x + t.column as i32, o.y + t.row as i32];
+    if fair_surface::preserve_special(x.div_euclid(2), z.div_euclid(2)) {
+        return None;
+    }
+    let qx = x.div_euclid(2);
+    let qz = z.div_euclid(2);
+    fair_surface::queue(qx, qz)
+        .map(|_| Paving::Food)
+        .or_else(|| fair_surface::paving(qx, qz, s.metatile_id))
+        .map(|p| (p, [x, z]))
+}
+
+/// After all native object claims are resolved, replace only a genuine
+/// level floor cell. No extra plane, collision, raised curb or borrowed
+/// donor geometry is introduced. World-pixel joints align across the halo.
+pub(super) fn append_street_cell(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    grid: &GridGeometry,
+    index: usize,
+    shape: CellShape,
+) -> bool {
+    if mesh.authored_cells[index].is_some()
+        || !matches!(shape, CellShape::Flat | CellShape::PlaneAt { height: 0.0 })
+    {
+        return false;
+    }
+    let t = cells[index];
+    let Some((style, [x, z])) = street_style(frame, t) else {
+        return false;
+    };
+    let edge_offsets = [(-1i32, 0i32), (1, 0), (0, -1), (0, 1)];
+    let col = index % grid.width;
+    let row = index / grid.width;
+    let sides = edge_offsets.map(|(dx, dz)| {
+        col.checked_add_signed(dx as isize)
+            .and_then(|c| row.checked_add_signed(dz as isize).map(|r| (c, r)))
+            .filter(|&(c, r)| c < grid.width && r < grid.height)
+            .and_then(|(c, r)| street_style(frame, cells[r * grid.width + c]))
+            .is_some_and(|(other, _)| other == style)
+    });
+    let (west, _, north, _) = grid.bounds(col, row);
+    let start = mesh.solid.positions.len();
+    let mut square = Square {
+        out: &mut mesh.solid,
+        west,
+        north,
+        dx: grid.tile_width / 8.,
+        dz: grid.tile_height / 8.,
+    };
+    let [px, pz] = [x * 8, z * 8];
+    let snow = crate::minnesota::frame_snow_cover(
+        frame,
+        "MnStateFairgrounds",
+        [x as f32 + 0.5, z as f32 + 0.5],
+    );
+    let ice = [0.81, 0.89, 0.956];
+    let queue = fair_surface::queue(x.div_euclid(2), z.div_euclid(2));
+    if let Some([l, top, w, h, id]) = queue {
+        // Painted lanes follow the original 2D queue rectangles. The
+        // boundary and dashes are surface bands, not a new obstacle.
+        let ox = px - l * 16;
+        let oz = pz - top * 16;
+        let colors = match id {
+            0 => [[0.67, 0.45, 0.15], [0.92, 0.77, 0.36]],
+            1 => [[0.39, 0.66, 0.27], [0.75, 0.84, 0.41]],
+            _ => [[0.68, 0.30, 0.16], [0.91, 0.68, 0.45]],
+        };
+        for v in 0..8 {
+            let mut a = 0;
+            let pigment = |u: i32| {
+                let a = ox + u;
+                let b = oz + v;
+                if a <= 1 || a >= w * 16 - 2 || b <= 1 || b >= h * 16 - 2 {
+                    colors[0].map(|k| k * 0.73)
+                } else if (3..=4).contains(&a)
+                    || (w * 16 - 5..=w * 16 - 4).contains(&a)
+                    || ((a - w * 8).abs() <= 1 && b.rem_euclid(12) < 6)
+                {
+                    colors[1]
+                } else {
+                    colors[0]
+                }
+            };
+            while a < 8 {
+                let ink = pigment(a);
+                let mut b = a + 1;
+                while b < 8 && pigment(b) == ink {
+                    b += 1;
+                }
+                let c: Pigment = std::array::from_fn(|k| ink[k] + (ice[k] - ink[k]) * snow * 0.72);
+                square.strip(a as f32, v as f32, b as f32, (v + 1) as f32, c);
+                a = b;
+            }
+        }
+    } else {
+        let (span, run, base, mortar) = match style {
+            Paving::Avenue => (16, 8, [0.61, 0.34, 0.25], [0.37, 0.19, 0.15]),
+            Paving::Walk => (32, 16, [0.64, 0.59, 0.50], [0.44, 0.41, 0.35]),
+            Paving::Food => (32, 16, [0.55, 0.56, 0.50], [0.38, 0.40, 0.36]),
+            Paving::Midway => (16, 8, [0.60, 0.50, 0.39], [0.42, 0.34, 0.28]),
+            Paving::Stock => (24, 12, [0.62, 0.43, 0.26], [0.55, 0.37, 0.22]),
+            Paving::Court => (24, 12, [0.66, 0.55, 0.39], [0.56, 0.46, 0.34]),
+            Paving::Ring => (24, 12, [0.71, 0.61, 0.44], [0.61, 0.50, 0.35]),
+        };
+        let soften = matches!(style, Paving::Stock | Paving::Court | Paving::Ring);
+        // Center is plowed/compacted with exposed slab joins. Unpaved
+        // outer edges hold more settled snow, in a low continuous sheen.
+        let winter = |ink: Pigment, u: f32, v: f32| {
+            let edge = [u, 8. - u, v, 8. - v]
+                .into_iter()
+                .zip(sides)
+                .filter_map(|(d, connected)| (!connected).then_some(d))
+                .fold(8., f32::min);
+            let alpha = snow * (0.59 + (1. - edge / 8.).max(0.) * 0.25);
+            std::array::from_fn(|i| ink[i] + (ice[i] - ink[i]) * alpha)
+        };
+        // Analytically clip each joint and slab into this 8px source cell,
+        // with at most a handful of rectangular faces, no per-pixel mesh.
+        // Fixed 1/8-pixel integers avoid fractional-stall gaps at seams.
+        let mut v = 0i32;
+        let unit = |a: i32| a as f32 / 8.;
+        while v < 64 {
+            let global = pz * 8 + v;
+            let line = global.div_euclid(run * 8);
+            let rem = global.rem_euclid(run * 8);
+            let seam = rem < 3;
+            let end = (v + if seam { 3 - rem } else { run * 8 - rem }).min(64);
+            if seam {
+                square.strip(
+                    0.,
+                    unit(v),
+                    8.,
+                    unit(end),
+                    winter(mortar, 4., unit(v + end) * 0.5),
+                );
+            } else {
+                let shift = line.rem_euclid(2) * span / 2;
+                let mut u = 0i32;
+                while u < 64 {
+                    let global = (px + shift) * 8 + u;
+                    let band = global.div_euclid(span * 8);
+                    let rem = global.rem_euclid(span * 8);
+                    let joint = rem < 3;
+                    let e = (u + if joint { 3 - rem } else { span * 8 - rem }).min(64);
+                    let tone = [0.95, 1.00, 1.065, 0.985, 1.027]
+                        [(band.wrapping_mul(13) + line.wrapping_mul(7)).rem_euclid(5) as usize];
+                    let ink = if joint && !soften {
+                        mortar
+                    } else {
+                        base.map(|k| k * tone)
+                    };
+                    square.strip(
+                        unit(u),
+                        unit(v),
+                        unit(e),
+                        unit(end),
+                        winter(ink, unit(u + e) * 0.5, unit(v + end) * 0.5),
+                    );
+                    u = e;
+                }
+            }
+            v = end;
+        }
+    }
+    if mesh.solid.positions.len() == start {
+        return false;
+    }
+    mesh.authored_cells[index] = Some("northstar/fair-authentic-street");
+    true
 }
 
 struct Square<'a> {
@@ -318,6 +511,76 @@ impl Square<'_> {
 mod tests {
     use super::{GridGeometry, TerrainMeshData, append};
     use crate::mesh::tests::{frame, source_with_tile};
+
+    #[test]
+    fn fair_native_food_and_gray_streets_cover_exact_level_source_cells() {
+        let grid = GridGeometry {
+            width: 4,
+            height: 4,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for (block, tile, glyph, expected) in [
+            (1, 6, [58, 24], true),
+            (2, 5, [56, 28], true),
+            (2, 5, [60, 30], true),
+            (4, 5, [58, 24], false),
+            (2, 5, [80, 18], false),
+            (2, 5, [53, 49], false),
+            (1, 5, [58, 24], false),
+        ] {
+            for family in ["mn_state_fair_native", "johto"] {
+                let mut f = frame(
+                    4,
+                    4,
+                    (0..16)
+                        .map(|i| {
+                            let mut s = source_with_tile(block, i % 4, i / 4, tile);
+                            s.tileset_id = family.into();
+                            s
+                        })
+                        .collect(),
+                );
+                f.map_id = "MnStateFairgrounds".into();
+                f.grid_origin = bevy::prelude::IVec2::from_array(glyph) * 2;
+                let mut run = |winter| {
+                    f.snow_ground = Some(winter);
+                    let cells = f.tiles.iter().collect::<Vec<_>>();
+                    let mut mesh = TerrainMeshData {
+                        authored_cells: vec![None; 16],
+                        ..Default::default()
+                    };
+                    let hit = append_street_cell(&mut mesh, &f, &cells, &grid, 0, CellShape::Flat);
+                    assert_eq!(hit, expected, "{family} {block} {glyph:?}");
+                    if hit {
+                        let area = mesh
+                            .solid
+                            .positions
+                            .chunks_exact(4)
+                            .map(|q| {
+                                let w = q.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
+                                let e = q.iter().map(|p| p[0]).fold(f32::NEG_INFINITY, f32::max);
+                                let n = q.iter().map(|p| p[2]).fold(f32::INFINITY, f32::min);
+                                let s = q.iter().map(|p| p[2]).fold(f32::NEG_INFINITY, f32::max);
+                                (e - w) * (s - n)
+                            })
+                            .sum::<f32>();
+                        assert!((area - 64.).abs() < 0.001);
+                        assert!(mesh.solid.positions.iter().all(|p| p[1] == 0.));
+                    }
+                    mesh
+                };
+                let clear = run(false);
+                let winter = run(true);
+                assert_eq!(clear.solid.positions, winter.solid.positions);
+                if expected {
+                    assert_ne!(clear.solid.colors, winter.solid.colors);
+                }
+            }
+        }
+    }
 
     #[test]
     fn fair_paving_covers_one_level_block_and_honors_reservations() {
