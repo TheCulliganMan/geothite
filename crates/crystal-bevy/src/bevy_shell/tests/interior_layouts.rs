@@ -473,6 +473,29 @@ fn northstar_room_relief_native_collision_and_mesh_receipt() {
                 );
             }
         }
+        // Even when a gated warp has a WALL collision token until the
+        // native script opens it, the actual visual frame must never
+        // authenticate an authored relief cell over any of its four subtiles.
+        for warp in &frame.boundary_warps {
+            for dy in 0..2 {
+                for dx in 0..2 {
+                    let x = warp.x * 2 + dx - frame.grid_origin.x;
+                    let y = warp.y * 2 + dy - frame.grid_origin.y;
+                    if x >= 0
+                        && y >= 0
+                        && x < frame.grid_size.x as i32
+                        && y < frame.grid_size.y as i32
+                    {
+                        assert_ne!(
+                            mesh.authored_cells
+                                [y as usize * frame.grid_size.x as usize + x as usize],
+                            Some("northstar/room-relief"),
+                            "{name}: actual warp received modeled relief"
+                        );
+                    }
+                }
+            }
+        }
         assert_eq!(
             before,
             app.world()
@@ -542,6 +565,44 @@ fn manor_3d_frame_preserves_classic_room_art() {
         )
         .expect("room drawing")
         .expect("native authored room");
+        // The native individual texture still contains the timber source.
+        // The composed 3D atlas independently overlays the same original
+        // cinematic panels as the Classic LCD. Read the original authored
+        // RGBA files directly, not the compositor or its own output.
+        let panels: Vec<([usize; 2], image::RgbaImage)> = match name {
+            "MnDuluthManorGallery" => vec![
+                (
+                    [160, 0],
+                    include_bytes!("../place_pixels/legends/cinematic-panels/manor-portrait.png")
+                        .as_slice(),
+                ),
+                (
+                    [288, 96],
+                    include_bytes!("../place_pixels/legends/cinematic-panels/manor-steamer.png")
+                        .as_slice(),
+                ),
+            ],
+            "MnDuluthManorAttic" => vec![(
+                [192, 128],
+                include_bytes!("../place_pixels/legends/cinematic-panels/manor-toy.png").as_slice(),
+            )],
+            _ => vec![],
+        }
+        .into_iter()
+        .map(|(pos, png)| {
+            (
+                pos,
+                image::load_from_memory(png)
+                    .expect("original cinema artwork")
+                    .into_rgba8(),
+            )
+        })
+        .collect();
+        let mut altered = 0;
+        let mut samples = samples.to_vec();
+        if name == "MnDuluthManorAttic" {
+            samples.push((12, 8)); // actual authored toy bay
+        }
         for (x, y) in samples {
             let cell = painted.cells[y * w * 2 + x].expect("complete painted room square");
             assert!(
@@ -581,13 +642,40 @@ fn manor_3d_frame_preserves_classic_room_art() {
                         "{name} ({x},{y}) quadrant {q} pixel {i}: projected native texture"
                     );
                     let off = (r * 8 + i / 8) * stride + (c * 8 + i % 8) * 4;
+                    let px = col * 8 + i % 8;
+                    let py = row * 8 + i / 8;
+                    let mut composed = expected;
+                    for (pos, panel) in &panels {
+                        let Some(x) = px.checked_sub(pos[0]) else {
+                            continue;
+                        };
+                        let Some(y) = py.checked_sub(pos[1]) else {
+                            continue;
+                        };
+                        if x < panel.width() as usize && y < panel.height() as usize {
+                            let [r, g, b, a] = panel.get_pixel(x as u32, y as u32).0;
+                            let opacity = u16::from(a);
+                            composed = std::array::from_fn(|c| {
+                                ((u16::from(expected[c]) * (255 - opacity)
+                                    + u16::from([r, g, b][c]) * opacity
+                                    + 127)
+                                    / 255) as u8
+                            });
+                        }
+                    }
+                    altered += usize::from(composed != expected);
                     assert_eq!(
                         &atlas_pixels[off..off + 3],
-                        &expected,
-                        "{name} ({x},{y}) quadrant {q} pixel {i}: composed 3D atlas"
+                        &composed,
+                        "{name} ({x},{y}) quadrant {q} pixel {i}: composed 3D atlas including authored panels"
                     );
                 }
             }
         }
+        assert_eq!(
+            altered > 0,
+            !panels.is_empty(),
+            "{name}: actual cinematic art must reach the composed atlas"
+        );
     }
 }
