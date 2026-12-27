@@ -258,6 +258,9 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
             );
         }
         Mark::Bag | Mark::Satchel | Mark::Case | Mark::Basket => bag(m, d),
+        // Reed's map is sewn into his fitted breast pocket by major_outfit;
+        // do not attach the old stack of floating board-game tiles.
+        Mark::Map if d.source == "mn_rival_reed" => {}
         Mark::Map => {
             for i in -1..=1 {
                 let x = i as f32 * 0.109 - 0.252;

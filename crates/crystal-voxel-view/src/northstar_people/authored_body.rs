@@ -53,6 +53,8 @@ pub(super) fn major_outfit(m: &mut Figure, d: &Design, b: &Bodice) -> bool {
         let color = match part.role.as_str() {
             "coat" => d.top,
             "lining" => d.trim,
+            "paper" => 0xeadebc,
+            "paper-fold" => 0x9d956f,
             "seam" => shade(d.top, 1.14),
             "edge" => shade(d.top, 0.54),
             "metal" if group == "voss" => d.accent,
@@ -238,7 +240,7 @@ mod tests {
     use super::*;
     #[test]
     fn named_cast_tailoring_preserves_weighted_native_animation_skin() {
-        for (source, group, count) in [("mn_rival_reed", "reed", 13), ("mn_portrait_ice_enforcer", "voss", 13), ("mn_story_ivy", "ivy", 10)] {
+        for (source, group, count) in [("mn_rival_reed", "reed", 15), ("mn_portrait_ice_enforcer", "voss", 13), ("mn_story_ivy", "ivy", 10)] {
             let model = Model::find(source).expect("named cast");
             assert_eq!(major_group(model.design()), Some(group));
             assert_eq!(MAJOR_TAILORING.parts.iter().filter(|p| p.group == group).count(), count);
@@ -248,6 +250,21 @@ mod tests {
             assert!(f.weights.iter().all(|w| (w.iter().sum::<f32>() - 1.).abs() < 0.0001));
             assert!(f.joints.iter().zip(&f.weights).any(|(j, w)| j[0] != j[1] && w[1] > 0.1));
         }
+    }
+    #[test]
+    fn reed_chart_is_fitted_inside_the_breast_pocket_not_a_floating_grid() {
+        let model = Model::find("mn_rival_reed").unwrap();
+        let d = model.design();
+        let original = super::super::CAST.iter().find(|x| x.source == d.source).unwrap();
+        assert_eq!((d.height, d.width, d.female), (original.height, original.width, original.female));
+        assert_eq!(d.top, 0xa52952);
+        let chart = MAJOR_TAILORING.parts.iter().find(|p| p.group == "reed" && p.role == "paper").unwrap();
+        assert!(chart.positions.iter().all(|p| (-0.32..=-0.20).contains(&p[0]) && (2.14..=2.25).contains(&p[1])));
+        let f = model.figure();
+        assert!(f.colors.contains(&pigment(0xeadebc)));
+        assert!(!f.colors.contains(&pigment(0x90b581)));
+        assert!(!f.colors.contains(&pigment(0xb2d5bf)));
+        assert!(f.weights.iter().all(|w| (w.iter().sum::<f32>() - 1.).abs() < 0.0001));
     }
     #[test]
     fn hero_body_authored_mesh_is_layered_and_retargeted_to_live_native_skin() {

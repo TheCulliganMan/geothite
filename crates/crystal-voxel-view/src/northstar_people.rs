@@ -38,6 +38,14 @@ static VOSS_3D: Design = designs::field_design(
     (designs::Hair::Crop, designs::Hat::None, Cut::Peacoat, designs::Mark::Cuffs),
 );
 
+// The approved Reed battle card uses burgundy hair and overshirt ink.
+// Keep the packed indexed field sprite untouched; only the fitted 3D skin changes.
+static REED_3D: Design = designs::field_design(
+    "mn_rival_reed", false, [1.35, 1.14],
+    [0xffbc8b, 0x85213e, 0xa52952, 0x30283a, 0xffe3ca, 0xf0a743, 0xe3d5bb],
+    (designs::Hair::Shag, designs::Hat::None, Cut::Shirt, designs::Mark::Map),
+);
+
 static MODELS: std::sync::LazyLock<Vec<&'static Design>> = std::sync::LazyLock::new(|| {
     CAST.iter()
         .chain(EXTENDED_CAST_GROUPS.iter().flat_map(|group| group.iter()))
@@ -73,7 +81,11 @@ impl Model {
     }
     fn design(self) -> &'static Design {
         let d = MODELS[usize::from(self.0)];
-        if d.source == VOSS_3D.source { &VOSS_3D } else { d }
+        match d.source {
+            "mn_portrait_ice_enforcer" => &VOSS_3D,
+            "mn_rival_reed" => &REED_3D,
+            _ => d,
+        }
     }
     pub(crate) fn source(self) -> &'static str {
         self.design().source

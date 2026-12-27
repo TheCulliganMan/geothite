@@ -8,7 +8,7 @@ scene=bpy.context.scene
 coll=bpy.data.collections.new('Northstar named cast / fitted original uniforms');scene.collection.children.link(coll)
 parts=[]
 roles={'coat':(.035,.25,.40,1),'lining':(.89,.86,.72,1),'seam':(.11,.38,.52,1),
-'edge':(.024,.12,.20,1),'metal':(.8,.65,.37,1),'belt':(.07,.065,.045,1),'buckle':(.96,.92,.82,1),'pants':(.085,.13,.24,1),'denim-fold':(.045,.075,.15,1)}
+'edge':(.024,.12,.20,1),'paper':(.90,.86,.73,1),'paper-fold':(.67,.64,.52,1),'metal':(.8,.65,.37,1),'belt':(.07,.065,.045,1),'buckle':(.96,.92,.82,1),'pants':(.085,.13,.24,1),'denim-fold':(.045,.075,.15,1)}
 mat={}
 for r,c in roles.items():
  m=bpy.data.materials.new(r);m.diffuse_color=c;m.use_nodes=True
@@ -107,8 +107,14 @@ for side in [-1,1]:
  panel('reed','sewn breast pocket','coat',[(1.94,.205,.32),(2.001,.19,.34),(2.11,.19,.34),(2.15,.20,.33)],side,.064,.023)
  panel('reed','pocket flap','seam',[(2.11,.19,.34),(2.15,.19,.34),(2.18,.205,.325)],side,.085,.015)
  pts=[(side*x,y,front(side*x,y,.046)) for y,x in [(1.35,.185),(1.65,.177),(1.87,.157),(2.13,.137),(2.34,.12)]]
- tube('reed','open shirt piping','edge',pts,.009,7,0)
+ tube('reed','open shirt piping','edge',pts,.012,7,0)
  button('reed',side*.259,2.13,'metal',.012)
+# Paper is tucked inside the left sewn pocket, below its raised flap; only
+# the folded top edge protrudes above the lip. It shares the same torso fit.
+panel('reed','pocket folded chart','paper',[(2.145,.213,.307),(2.188,.208,.311),(2.232,.209,.311),(2.246,.221,.299)],-1,.061,.012,0)
+pts=[(-.261,y,front(-.261,y,.080)) for y in (2.186,2.207,2.232)]
+tube('reed','chart fold crease','paper-fold',pts,.0035,6,0)
+
 
 # Voss: directly shaped double-breasted winter peacoat, high structured
 # collar, prominent layered lapels, four brass buttons and dark belt.
