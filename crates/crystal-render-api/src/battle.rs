@@ -259,6 +259,8 @@ pub struct VisualBattleTrainer {
     /// Resolved trainer artwork identity, independent of its dialogue name.
     pub source_id: Arc<str>,
     pub visible: bool,
+    /// Existing native trainer exit fraction, only when it leads directly to send-out.
+    pub release_progress: Option<f32>,
 }
 
 /// One controller-timed pose. Displacements are LCD pixels, positive down.

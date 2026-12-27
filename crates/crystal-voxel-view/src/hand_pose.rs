@@ -76,8 +76,13 @@ impl Hands {
     /// stays gentler than index-chain flexion, leaving the palm open inside.
     /// Pulse is a tiny, continuous change in tension, never a grasp event.
     pub(crate) fn sample(&self, activity: f32, pulse: f32, pose: &mut [Transform]) {
+        self.sample_hand(activity, pulse, None, pose);
+    }
+
+    pub(crate) fn sample_hand(&self, activity: f32, pulse: f32, side: Option<usize>, pose: &mut [Transform]) {
         let activity = activity.clamp(0., 1.);
         for finger in &self.fingers {
+            if side.is_some_and(|side| side != finger.side) { continue; }
             let pulse = pulse.clamp(-1., 1.) * if finger.side == 0 { 1. } else { -1. };
             let amount = if finger.thumb {
                 0.18 + 0.32 * activity + pulse * (0.004 + 0.008 * activity)
