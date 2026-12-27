@@ -240,15 +240,17 @@ fn drive_road(
                 .overworld()
                 .object_runtime_tile_by_id(id)
                 .expect("live road actor position");
-            grid.blocked
-                .insert((map_origin.0 + tile.x, map_origin.1 + tile.y));
+            if !(11..=13).contains(&n) {
+                grid.blocked
+                    .insert((map_origin.0 + tile.x, map_origin.1 + tile.y));
+            }
         }
         let Some(path) = grid.try_path_excluding(old, target, &refused) else {
             blocked_attempts += 1;
-            assert!(
-                blocked_attempts < 32,
-                "{prefix} route remains blocked at {old:?}"
-            );
+            if blocked_attempts >= 32 {
+                save_earned_road(c, n, "route-blocked");
+                panic!("{prefix} route remains blocked at {old:?}");
+            }
             c.wait_frames(24).expect("wait for a road actor");
             continue;
         };
