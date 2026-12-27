@@ -105,6 +105,7 @@ impl Expression {
             "mn_resident_officer" => (Level, Calm, HONEY, 222, 10),
             "mn_resident_fisher" => (Kind, Smirk, SLATE, 229, -6),
             "mn_resident_gramps" => (Closed, Smile, BLUE, 230, -4),
+            "mn_story_ivy" => (Kind, Calm, HONEY, 214, -4),
             "mn_resident_teacher" => (Kind, Smile, MOSS, 216, 4),
             "mn_resident_pokefan_m" => (Kind, Grin, TEAL, 223, 9),
             "mn_resident_gym_guide" => (Bright, Smile, LAKE, 217, 0),

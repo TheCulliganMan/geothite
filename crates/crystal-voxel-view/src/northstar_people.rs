@@ -206,7 +206,7 @@ mod tests {
                 Some(d.source)
             );
         }
-        assert_eq!(sources.len(), 447);
+        assert_eq!(sources.len(), 448);
         let json: serde_json::Value = serde_json::from_str(include_str!(
             "../../../planning/minnesota/npcs/route-variety-v1/wardrobes.json"
         ))
