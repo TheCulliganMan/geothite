@@ -24,6 +24,13 @@ enum Asset {
     StairUp,
     StairDown,
     Dining,
+    Ecg,
+    Cot,
+    TestBench,
+    Fabrication,
+    Logging,
+    Mill,
+    RiverArchive,
 }
 fn asset(a: Asset) -> &'static Model {
     static ORGAN: OnceLock<Model> = OnceLock::new();
@@ -43,7 +50,56 @@ fn asset(a: Asset) -> &'static Model {
     static STAIRUP: OnceLock<Model> = OnceLock::new();
     static STAIRDOWN: OnceLock<Model> = OnceLock::new();
     static DINING: OnceLock<Model> = OnceLock::new();
+    static ECG: OnceLock<Model> = OnceLock::new();
+    static COT: OnceLock<Model> = OnceLock::new();
+    static TESTBENCH: OnceLock<Model> = OnceLock::new();
+    static FABRICATION: OnceLock<Model> = OnceLock::new();
+    static LOGGING: OnceLock<Model> = OnceLock::new();
+    static MILL: OnceLock<Model> = OnceLock::new();
+    static RIVERARCHIVE: OnceLock<Model> = OnceLock::new();
     match a {
+        Asset::Ecg => ECG.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/minnesota_ecg_research_bench.mesh.json"
+            ))
+            .expect("minnesota_ecg_research_bench")
+        }),
+        Asset::Cot => COT.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/minnesota_adjustable_patient_cot.mesh.json"
+            ))
+            .expect("minnesota_adjustable_patient_cot")
+        }),
+        Asset::TestBench => TESTBENCH.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/minnesota_precision_test_bench.mesh.json"
+            ))
+            .expect("minnesota_precision_test_bench")
+        }),
+        Asset::Fabrication => FABRICATION.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/minnesota_cleanroom_assembly_line.mesh.json"
+            ))
+            .expect("minnesota_cleanroom_assembly_line")
+        }),
+        Asset::Logging => LOGGING.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/minnesota_logging_heritage_exhibit.mesh.json"
+            ))
+            .expect("minnesota_logging_heritage_exhibit")
+        }),
+        Asset::Mill => MILL.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/minnesota_mill_heritage_exhibit.mesh.json"
+            ))
+            .expect("minnesota_mill_heritage_exhibit")
+        }),
+        Asset::RiverArchive => RIVERARCHIVE.get_or_init(|| {
+            Model::parse(crate::model_storage::include_model!(
+                "models/northstar_furnishings/minnesota_river_archive_desk.mesh.json"
+            ))
+            .expect("minnesota_river_archive_desk")
+        }),
         Asset::ArtGlass => ARTGLASS.get_or_init(|| {
             Model::parse(crate::model_storage::include_model!(
                 "models/northstar_furnishings/manor_oak_art_glass.mesh.json"
@@ -269,6 +325,13 @@ mod tests {
             Asset::StairUp,
             Asset::StairDown,
             Asset::Dining,
+            Asset::Ecg,
+            Asset::Cot,
+            Asset::TestBench,
+            Asset::Fabrication,
+            Asset::Logging,
+            Asset::Mill,
+            Asset::RiverArchive,
         ] {
             let mut surface = crate::mesh::SurfaceMeshData::default();
             asset(a).append_fitted(&mut surface, [3., 11., 4., 14.], 0.06, 12.);
@@ -322,4 +385,25 @@ pub(super) fn stair_head(k: &mut Kit<'_>, up: bool) {
 pub(super) fn manor_dining(k: &mut Kit<'_>) {
     underlay(k, 4, 4, [6, 7]);
     fit(k, Asset::Dining, [0.4, 15.6, 0.4, 15.6], 12.);
+}
+
+pub(super) fn field_fixture(
+    k: &mut Kit<'_>,
+    slot: city_fixtures::Kind,
+    w: usize,
+    h: usize,
+    donor: [usize; 2],
+) {
+    use city_fixtures::Kind;
+    let (a, hi) = match slot {
+        Kind::Ecg => (Asset::Ecg, 21.),
+        Kind::Cot => (Asset::Cot, 13.),
+        Kind::TestBench => (Asset::TestBench, 19.),
+        Kind::Fabrication => (Asset::Fabrication, 22.),
+        Kind::Logging => (Asset::Logging, 15.),
+        Kind::Mill => (Asset::Mill, 15.),
+        Kind::RiverArchive => (Asset::RiverArchive, 12.),
+    };
+    underlay(k, w, h, donor);
+    fit(k, a, [0.2, 15.8, 0.4, 15.6], hi);
 }
