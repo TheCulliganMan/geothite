@@ -230,6 +230,7 @@ impl CrystalRuntime {
             data.materialize_northstar_fly_handoff()?;
             data.materialize_watershed_watch(&mut trainer_portraits)?;
             data.materialize_quality_optional_towns()?;
+            data.materialize_quality_creature_progression()?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {

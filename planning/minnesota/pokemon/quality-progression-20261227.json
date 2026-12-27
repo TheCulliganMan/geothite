@@ -1,0 +1,1096 @@
+{
+  "schema": 1,
+  "nurseries": [
+    {
+      "map": "MnGrandMarais",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 4,
+      "species": "SLIPPERINA",
+      "before": 41,
+      "after": 33
+    },
+    {
+      "map": "MnR17Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 3,
+      "species": "RIMEPELT",
+      "before": 37,
+      "after": 33
+    },
+    {
+      "map": "MnR04C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_TERRITORIAL_GEESE",
+      "phase": "day",
+      "index": 0,
+      "species": "TAPDUCK",
+      "before": 17,
+      "after": 13
+    },
+    {
+      "map": "MnR04C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_TERRITORIAL_GEESE",
+      "phase": "morning",
+      "index": 0,
+      "species": "TAPDUCK",
+      "before": 17,
+      "after": 13
+    },
+    {
+      "map": "MnR04C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_TERRITORIAL_GEESE",
+      "phase": "night",
+      "index": 0,
+      "species": "TAPDUCK",
+      "before": 17,
+      "after": 13
+    },
+    {
+      "map": "MnFieldMargin",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 0,
+      "species": "SILKSOD",
+      "before": 29,
+      "after": 19
+    },
+    {
+      "map": "MnStateFairgrounds",
+      "method": "grass",
+      "zone": "cookie-side",
+      "phase": "day",
+      "index": 0,
+      "species": "DOUGHLIN",
+      "before": 21,
+      "after": 17
+    },
+    {
+      "map": "MnStateFairgrounds",
+      "method": "grass",
+      "zone": "cookie-side",
+      "phase": "morning",
+      "index": 0,
+      "species": "DOUGHLIN",
+      "before": 21,
+      "after": 17
+    },
+    {
+      "map": "MnStateFairgrounds",
+      "method": "grass",
+      "zone": "cookie-side",
+      "phase": "night",
+      "index": 0,
+      "species": "DOUGHLIN",
+      "before": 21,
+      "after": 17
+    },
+    {
+      "map": "MnStateFairgrounds",
+      "method": "grass",
+      "zone": "popcorn",
+      "phase": "day",
+      "index": 0,
+      "species": "PIPCORN",
+      "before": 21,
+      "after": 15
+    },
+    {
+      "map": "MnStateFairgrounds",
+      "method": "grass",
+      "zone": "popcorn",
+      "phase": "morning",
+      "index": 0,
+      "species": "PIPCORN",
+      "before": 21,
+      "after": 15
+    },
+    {
+      "map": "MnStateFairgrounds",
+      "method": "grass",
+      "zone": "popcorn",
+      "phase": "night",
+      "index": 0,
+      "species": "PIPCORN",
+      "before": 21,
+      "after": 15
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_ECHO_LOGS",
+      "phase": "day",
+      "index": 0,
+      "species": "LOOBIT",
+      "before": 25,
+      "after": 19
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_ECHO_LOGS",
+      "phase": "morning",
+      "index": 0,
+      "species": "LOOBIT",
+      "before": 25,
+      "after": 19
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_ECHO_LOGS",
+      "phase": "night",
+      "index": 0,
+      "species": "LOOBIT",
+      "before": 25,
+      "after": 19
+    },
+    {
+      "map": "MnMississippiUpstreamWoodsC00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 1,
+      "species": "LEECHIMP",
+      "before": 27,
+      "after": 21
+    },
+    {
+      "map": "MnR06C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 0,
+      "species": "JIGLET",
+      "before": 25,
+      "after": 21
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 0,
+      "species": "PIKELING",
+      "before": 25,
+      "after": 22
+    },
+    {
+      "map": "MnR08C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_PEAT_PUMP",
+      "phase": "day",
+      "index": 0,
+      "species": "EMBERM",
+      "before": 31,
+      "after": 21
+    },
+    {
+      "map": "MnR08C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_PEAT_PUMP",
+      "phase": "morning",
+      "index": 0,
+      "species": "EMBERM",
+      "before": 31,
+      "after": 21
+    },
+    {
+      "map": "MnR08C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_PEAT_PUMP",
+      "phase": "night",
+      "index": 0,
+      "species": "EMBERM",
+      "before": 31,
+      "after": 21
+    },
+    {
+      "map": "MnR07C00R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 0,
+      "species": "WADEBUD",
+      "before": 29,
+      "after": 17
+    },
+    {
+      "map": "MnR11C00R02",
+      "method": "grass",
+      "zone": "MN_HABITAT_LIGHTHOUSE_HEATH",
+      "phase": "day",
+      "index": 0,
+      "species": "WICKIT",
+      "before": 39,
+      "after": 27
+    },
+    {
+      "map": "MnR11C00R02",
+      "method": "grass",
+      "zone": "MN_HABITAT_LIGHTHOUSE_HEATH",
+      "phase": "morning",
+      "index": 0,
+      "species": "WICKIT",
+      "before": 39,
+      "after": 27
+    },
+    {
+      "map": "MnR11C00R02",
+      "method": "grass",
+      "zone": "MN_HABITAT_LIGHTHOUSE_HEATH",
+      "phase": "night",
+      "index": 0,
+      "species": "WICKIT",
+      "before": 39,
+      "after": 27
+    },
+    {
+      "map": "MnR05C00R01",
+      "method": "grass",
+      "zone": "MN_HABITAT_ROADSIDE_RINK",
+      "phase": "day",
+      "index": 1,
+      "species": "MITWIST",
+      "before": 22,
+      "after": 19
+    },
+    {
+      "map": "MnR05C00R01",
+      "method": "grass",
+      "zone": "MN_HABITAT_ROADSIDE_RINK",
+      "phase": "morning",
+      "index": 1,
+      "species": "MITWIST",
+      "before": 22,
+      "after": 19
+    },
+    {
+      "map": "MnR05C00R01",
+      "method": "grass",
+      "zone": "MN_HABITAT_ROADSIDE_RINK",
+      "phase": "night",
+      "index": 1,
+      "species": "MITWIST",
+      "before": 22,
+      "after": 19
+    },
+    {
+      "map": "MnR11C00R03",
+      "method": "grass",
+      "zone": "MN_HABITAT_SMOKEHOUSE_PORCH",
+      "phase": "day",
+      "index": 3,
+      "species": "MISPAIR",
+      "before": 41,
+      "after": 37
+    },
+    {
+      "map": "MnR11C00R03",
+      "method": "grass",
+      "zone": "MN_HABITAT_SMOKEHOUSE_PORCH",
+      "phase": "morning",
+      "index": 3,
+      "species": "MISPAIR",
+      "before": 41,
+      "after": 37
+    },
+    {
+      "map": "MnR11C00R03",
+      "method": "grass",
+      "zone": "MN_HABITAT_SMOKEHOUSE_PORCH",
+      "phase": "night",
+      "index": 3,
+      "species": "MISPAIR",
+      "before": 41,
+      "after": 37
+    },
+    {
+      "map": "MnR10C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 0,
+      "species": "LOOMLET",
+      "before": 36,
+      "after": 29
+    },
+    {
+      "map": "MnR09C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_ORE_AIR",
+      "phase": "day",
+      "index": 0,
+      "species": "CINDORE",
+      "before": 34,
+      "after": 13
+    },
+    {
+      "map": "MnR09C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_ORE_AIR",
+      "phase": "morning",
+      "index": 0,
+      "species": "CINDORE",
+      "before": 34,
+      "after": 13
+    },
+    {
+      "map": "MnR09C00R00",
+      "method": "grass",
+      "zone": "MN_HABITAT_ORE_AIR",
+      "phase": "night",
+      "index": 0,
+      "species": "CINDORE",
+      "before": 34,
+      "after": 13
+    },
+    {
+      "map": "MnR09Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 0,
+      "species": "CARTICK",
+      "before": 34,
+      "after": 29
+    },
+    {
+      "map": "MnR20Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 5,
+      "species": "SKATUFF",
+      "before": 47,
+      "after": 37
+    },
+    {
+      "map": "MnRainyRiverIcefields",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 4,
+      "species": "SCRAPLOW",
+      "before": 47,
+      "after": 29
+    },
+    {
+      "map": "MnR18C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "species": "DRIFTPEG",
+      "before": 31,
+      "after": 21
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_GLADE_R06",
+      "phase": "day",
+      "index": 6,
+      "species": "PASQUIB",
+      "before": 28,
+      "after": 19
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_GLADE_R06",
+      "phase": "morning",
+      "index": 6,
+      "species": "PASQUIB",
+      "before": 28,
+      "after": 19
+    },
+    {
+      "map": "MnR17C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 0,
+      "species": "SPARKVEIL",
+      "before": 34,
+      "after": 21
+    },
+    {
+      "map": "MnR20C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "species": "AURORILL",
+      "before": 48,
+      "after": 41
+    },
+    {
+      "map": "MnR09C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 0,
+      "species": "TACONIB",
+      "before": 34,
+      "after": 25
+    },
+    {
+      "map": "MnR11C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "species": "MANTLSNAIL",
+      "before": 44,
+      "after": 33
+    },
+    {
+      "map": "MnR18C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 1,
+      "species": "FLURRIT",
+      "before": 30,
+      "after": 25
+    },
+    {
+      "map": "MnR05C00R02",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 1,
+      "species": "OWLETCH",
+      "before": 22,
+      "after": 15
+    },
+    {
+      "map": "MnR09C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 1,
+      "species": "CUBLUFF",
+      "before": 35,
+      "after": 25
+    },
+    {
+      "map": "MnR06C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 3,
+      "species": "TRAILPUP",
+      "before": 28,
+      "after": 15
+    },
+    {
+      "map": "MnR09Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 6,
+      "species": "DEEPULSE",
+      "before": 39,
+      "after": 33
+    },
+    {
+      "map": "MnR18C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 0,
+      "species": "SNOWPIP",
+      "before": 29,
+      "after": 15
+    },
+    {
+      "map": "MnMilleLacs",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 0,
+      "species": "SKIMNYMPH",
+      "before": 29,
+      "after": 25
+    },
+    {
+      "map": "MnR16C01R00",
+      "method": "grass",
+      "zone": null,
+      "phase": "morning",
+      "index": 0,
+      "species": "SETTKIT",
+      "before": 29,
+      "after": 15
+    },
+    {
+      "map": "MnR08C00R01",
+      "method": "grass",
+      "zone": "MN_GLADE_R08",
+      "phase": "day",
+      "index": 0,
+      "species": "WRIGGLET",
+      "before": 31,
+      "after": 27
+    },
+    {
+      "map": "MnR08C00R01",
+      "method": "grass",
+      "zone": "MN_GLADE_R08",
+      "phase": "morning",
+      "index": 0,
+      "species": "WRIGGLET",
+      "before": 31,
+      "after": 27
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_GLADE_R06",
+      "phase": "night",
+      "index": 6,
+      "species": "PASQUIB",
+      "before": 28,
+      "after": 30,
+      "replacement": "OWLETCH"
+    },
+    {
+      "map": "MnR06C00R00",
+      "method": "grass",
+      "zone": "MN_GLADE_R06",
+      "phase": "night",
+      "index": 3,
+      "species": "OWLETCH",
+      "before": 30,
+      "after": 19,
+      "replacement": "PASQUIB"
+    },
+    {
+      "map": "MnR09Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "species": "DEEPULSE",
+      "before": 39,
+      "after": 37,
+      "replacement": "PELLETANK"
+    },
+    {
+      "map": "MnR09Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 3,
+      "species": "PELLETANK",
+      "before": 37,
+      "after": 33,
+      "replacement": "DEEPULSE"
+    },
+    {
+      "map": "MnR20C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "species": "AURORILL",
+      "before": 48,
+      "after": 45,
+      "replacement": "BANDRAKE"
+    },
+    {
+      "map": "MnR20C01R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 3,
+      "species": "BANDRAKE",
+      "before": 45,
+      "after": 41,
+      "replacement": "AURORILL"
+    },
+    {
+      "map": "MnR11C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 6,
+      "species": "MANTLSNAIL",
+      "before": 44,
+      "after": 41,
+      "replacement": "LATCHQUILL"
+    },
+    {
+      "map": "MnR11C00R01",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 3,
+      "species": "LATCHQUILL",
+      "before": 41,
+      "after": 33,
+      "replacement": "MANTLSNAIL"
+    },
+    {
+      "map": "MnR20Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 5,
+      "species": "SKATUFF",
+      "before": 47,
+      "after": 45,
+      "replacement": "SKIMNYMPH"
+    },
+    {
+      "map": "MnR20Cave1F",
+      "method": "grass",
+      "zone": null,
+      "phase": "night",
+      "index": 3,
+      "species": "SKIMNYMPH",
+      "before": 45,
+      "after": 37,
+      "replacement": "SKATUFF"
+    },
+    {
+      "map": "MnDuluth",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 1,
+      "species": "SCUTLET",
+      "before": 39,
+      "after": 39,
+      "replacement": "TUGGET"
+    },
+    {
+      "map": "MnGrandMarais",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 1,
+      "species": "SCUTLET",
+      "before": 41,
+      "after": 41,
+      "replacement": "KEYPOUT"
+    },
+    {
+      "map": "MnR11C00R01",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 1,
+      "species": "SCUTLET",
+      "before": 41,
+      "after": 41,
+      "replacement": "HISSIP"
+    },
+    {
+      "map": "MnLakeItasca",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 0,
+      "species": "REEDRAFT",
+      "before": 30,
+      "after": 30,
+      "replacement": "LOOBIT"
+    },
+    {
+      "map": "MnLeechLake",
+      "method": "water",
+      "zone": null,
+      "phase": "day",
+      "index": 2,
+      "species": "SCUTLET",
+      "before": 34,
+      "after": 34,
+      "replacement": "RONDIVE"
+    },
+    {
+      "map": "MnR15C00R00",
+      "method": "water",
+      "zone": null,
+      "phase": "morning",
+      "index": 2,
+      "species": "POTHOLLOW",
+      "before": 34,
+      "after": 34,
+      "replacement": "MAYQUIP"
+    },
+    {
+      "map": "MnR16C01R00",
+      "method": "water",
+      "zone": null,
+      "phase": "night",
+      "index": 2,
+      "species": "RONDIVE",
+      "before": 34,
+      "after": 34,
+      "replacement": "POTHOLLOW"
+    }
+  ],
+  "stats": [
+    {
+      "species": "MAYQUIP",
+      "int_id": 314,
+      "before": {
+        "hp": 36,
+        "attack": 39,
+        "defense": 31,
+        "speed": 64,
+        "special_attack": 53,
+        "special_defense": 39
+      },
+      "after": {
+        "hp": 41,
+        "attack": 39,
+        "defense": 35,
+        "speed": 70,
+        "special_attack": 58,
+        "special_defense": 47
+      }
+    },
+    {
+      "species": "TESSLARV",
+      "int_id": 466,
+      "before": {
+        "hp": 39,
+        "attack": 28,
+        "defense": 50,
+        "speed": 50,
+        "special_attack": 62,
+        "special_defense": 50
+      },
+      "after": {
+        "hp": 47,
+        "attack": 28,
+        "defense": 60,
+        "speed": 50,
+        "special_attack": 67,
+        "special_defense": 58
+      }
+    },
+    {
+      "species": "PINGLET",
+      "int_id": 462,
+      "before": {
+        "hp": 45,
+        "attack": 31,
+        "defense": 39,
+        "speed": 53,
+        "special_attack": 64,
+        "special_defense": 53
+      },
+      "after": {
+        "hp": 52,
+        "attack": 31,
+        "defense": 39,
+        "speed": 61,
+        "special_attack": 73,
+        "special_defense": 59
+      }
+    },
+    {
+      "species": "RILLBOW",
+      "int_id": 510,
+      "before": {
+        "hp": 45,
+        "attack": 62,
+        "defense": 39,
+        "speed": 62,
+        "special_attack": 39,
+        "special_defense": 42
+      },
+      "after": {
+        "hp": 52,
+        "attack": 70,
+        "defense": 44,
+        "speed": 68,
+        "special_attack": 39,
+        "special_defense": 46
+      }
+    },
+    {
+      "species": "CHORIP",
+      "int_id": 390,
+      "before": {
+        "hp": 50,
+        "attack": 28,
+        "defense": 42,
+        "speed": 31,
+        "special_attack": 67,
+        "special_defense": 59
+      },
+      "after": {
+        "hp": 60,
+        "attack": 28,
+        "defense": 47,
+        "speed": 31,
+        "special_attack": 75,
+        "special_defense": 68
+      }
+    },
+    {
+      "species": "LEECHIMP",
+      "int_id": 302,
+      "before": {
+        "hp": 50,
+        "attack": 48,
+        "defense": 36,
+        "speed": 42,
+        "special_attack": 50,
+        "special_defense": 42
+      },
+      "after": {
+        "hp": 60,
+        "attack": 56,
+        "defense": 41,
+        "speed": 42,
+        "special_attack": 50,
+        "special_defense": 50
+      }
+    },
+    {
+      "species": "MIDGEBIT",
+      "int_id": 316,
+      "before": {
+        "hp": 39,
+        "attack": 53,
+        "defense": 31,
+        "speed": 64,
+        "special_attack": 48,
+        "special_defense": 39
+      },
+      "after": {
+        "hp": 43,
+        "attack": 61,
+        "defense": 31,
+        "speed": 73,
+        "special_attack": 48,
+        "special_defense": 44
+      }
+    },
+    {
+      "species": "CLINKLAW",
+      "int_id": 318,
+      "before": {
+        "hp": 39,
+        "attack": 62,
+        "defense": 70,
+        "speed": 25,
+        "special_attack": 22,
+        "special_defense": 48
+      },
+      "after": {
+        "hp": 47,
+        "attack": 70,
+        "defense": 82,
+        "speed": 25,
+        "special_attack": 22,
+        "special_defense": 55
+      }
+    },
+    {
+      "species": "KEYPOUT",
+      "int_id": 512,
+      "before": {
+        "hp": 50,
+        "attack": 36,
+        "defense": 42,
+        "speed": 36,
+        "special_attack": 59,
+        "special_defense": 59
+      },
+      "after": {
+        "hp": 58,
+        "attack": 36,
+        "defense": 48,
+        "speed": 36,
+        "special_attack": 67,
+        "special_defense": 67
+      }
+    },
+    {
+      "species": "WICKIT",
+      "int_id": 326,
+      "before": {
+        "hp": 39,
+        "attack": 25,
+        "defense": 39,
+        "speed": 45,
+        "special_attack": 64,
+        "special_defense": 62
+      },
+      "after": {
+        "hp": 45,
+        "attack": 25,
+        "defense": 39,
+        "speed": 51,
+        "special_attack": 73,
+        "special_defense": 72
+      }
+    },
+    {
+      "species": "TUGGET",
+      "int_id": 382,
+      "before": {
+        "hp": 62,
+        "attack": 48,
+        "defense": 53,
+        "speed": 20,
+        "special_attack": 64,
+        "special_defense": 45
+      },
+      "after": {
+        "hp": 72,
+        "attack": 48,
+        "defense": 63,
+        "speed": 20,
+        "special_attack": 72,
+        "special_defense": 52
+      }
+    },
+    {
+      "species": "SCUTLET",
+      "int_id": 433,
+      "before": {
+        "hp": 53,
+        "attack": 53,
+        "defense": 64,
+        "speed": 22,
+        "special_attack": 42,
+        "special_defense": 50
+      },
+      "after": {
+        "hp": 63,
+        "attack": 59,
+        "defense": 74,
+        "speed": 22,
+        "special_attack": 42,
+        "special_defense": 58
+      }
+    },
+    {
+      "species": "CARTICK",
+      "int_id": 396,
+      "before": {
+        "hp": 50,
+        "attack": 39,
+        "defense": 39,
+        "speed": 36,
+        "special_attack": 62,
+        "special_defense": 53
+      },
+      "after": {
+        "hp": 57,
+        "attack": 39,
+        "defense": 49,
+        "speed": 36,
+        "special_attack": 70,
+        "special_defense": 60
+      }
+    },
+    {
+      "species": "SCRAPLOW",
+      "int_id": 338,
+      "before": {
+        "hp": 53,
+        "attack": 62,
+        "defense": 67,
+        "speed": 22,
+        "special_attack": 28,
+        "special_defense": 42
+      },
+      "after": {
+        "hp": 61,
+        "attack": 72,
+        "defense": 77,
+        "speed": 22,
+        "special_attack": 28,
+        "special_defense": 50
+      }
+    },
+    {
+      "species": "SKIMNYMPH",
+      "int_id": 593,
+      "before": {
+        "hp": 45,
+        "attack": 55,
+        "defense": 55,
+        "speed": 40,
+        "special_attack": 35,
+        "special_defense": 50
+      },
+      "after": {
+        "hp": 50,
+        "attack": 63,
+        "defense": 62,
+        "speed": 51,
+        "special_attack": 35,
+        "special_defense": 50
+      }
+    },
+    {
+      "species": "REKINK",
+      "int_id": 596,
+      "before": {
+        "hp": 45,
+        "attack": 50,
+        "defense": 45,
+        "speed": 60,
+        "special_attack": 50,
+        "special_defense": 50
+      },
+      "after": {
+        "hp": 54,
+        "attack": 50,
+        "defense": 52,
+        "speed": 67,
+        "special_attack": 50,
+        "special_defense": 57
+      }
+    }
+  ],
+  "lessons": [
+    {
+      "species": "TESSLARV",
+      "move_id": "SILK_STITCH",
+      "before": null,
+      "after": 14
+    },
+    {
+      "species": "RUSTLEBEE",
+      "move_id": "NEEDLE_SIP",
+      "before": null,
+      "after": 15
+    },
+    {
+      "species": "CLICKIT",
+      "move_id": "FURY_CUTTER",
+      "before": 30,
+      "after": 15
+    },
+    {
+      "species": "KEYPOUT",
+      "move_id": "NIGHT_SHADE",
+      "before": 24,
+      "after": 16
+    },
+    {
+      "species": "RILLBOW",
+      "move_id": "LOW_KICK",
+      "before": 24,
+      "after": 16
+    }
+  ]
+}

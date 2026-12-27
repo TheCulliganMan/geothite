@@ -2,7 +2,7 @@
 //! The runtime still checks the entire species record against the destination.
 
 use crystal_assets::GameDataSet;
-use crystal_core::models::{Pokemon, PokemonSpecies};
+use crystal_core::models::{Pokemon, PokemonSpecies, StatExperience, calculate_stats};
 use crystal_core::state::{BattleMemory, GameState};
 
 // The active pack's checksum did not change. Current slots can therefore
@@ -20,7 +20,45 @@ pub(crate) fn restore_species_typings(data: &GameDataSet, state: &mut GameState)
             *species = revised;
         }
     };
-    visit_owned(state, |mon| repair(&mut mon.species));
+    // A suspended combat owns its exact already-calculated turn stats;
+    // keep those numbers intact. Idle partners receive the reviewed base
+    // stats now, retaining damage, HP=0, PP, move identities, status and DV.
+    let idle = !crystal_assets::lakecountry_lessons::slots_in_use(state);
+    let stats_changed = std::cell::Cell::new(false);
+    visit_owned(state, |mon| {
+        let old = mon.species.base_stats;
+        repair(&mut mon.species);
+        if idle && old != mon.species.base_stats {
+            stats_changed.set(true);
+            let stats = calculate_stats(
+                &mon.species,
+                mon.level,
+                mon.dvs,
+                StatExperience {
+                    hp: mon.hp_exp,
+                    attack: mon.attack_exp,
+                    defense: mon.defense_exp,
+                    speed: mon.speed_exp,
+                    special: mon.special_exp,
+                },
+            );
+            let damage = mon.max_hp.saturating_sub(mon.hp);
+            mon.hp = if mon.hp == 0 {
+                0
+            } else {
+                stats.max_hp.saturating_sub(damage).max(1)
+            };
+            mon.max_hp = stats.max_hp;
+            mon.attack = stats.attack;
+            mon.defense = stats.defense;
+            mon.speed = stats.speed;
+            mon.special_attack = stats.special_attack;
+            mon.special_defense = stats.special_defense;
+        }
+    });
+    if stats_changed.get() {
+        state.sync_party_from_storage();
+    }
     match &mut state.battle {
         BattleMemory::Inactive => {}
         BattleMemory::Wild {
@@ -105,5 +143,59 @@ fn visit_owned(state: &mut GameState, update: impl Fn(&mut Pokemon)) {
         .chain(&mut contest.pending_caught_mon)
     {
         update(pokemon);
+    }
+}
+
+#[cfg(test)]
+mod creature_progression_tests {
+    use super::*;
+    use crystal_core::models::{BaseStats, Dv, LearnedMove};
+    #[test]
+    fn quality_creature_migration_preserves_moves_damage_and_fainted_state() {
+        let mut old = PokemonSpecies::new_for_tests(
+            "MAYQUIP",
+            BaseStats {
+                hp: 36,
+                attack: 39,
+                defense: 31,
+                speed: 64,
+                special_attack: 53,
+                special_defense: 39,
+            },
+        );
+        old.int_id = 314;
+        let mut current = old.clone();
+        assert!(GameDataSet::normalize_northstar_species_record(
+            &mut current
+        ));
+        let mut data = GameDataSet::default();
+        data.pokemon.insert(current.id.clone(), current.clone());
+        let mut state = GameState::default();
+        let mut a = Pokemon::new_for_tests(old.clone(), 15, Dv::default());
+        a.hp = a.max_hp - 7;
+        a.moves = vec![LearnedMove {
+            name: "TACKLE".into(),
+            current_pp: 3,
+            pp_ups: 1,
+        }];
+        let mut b = a.clone();
+        b.hp = 0;
+        let before = a.moves.clone();
+        assert!(state.storage.party.add_pokemon(a));
+        assert!(state.storage.party.add_pokemon(b));
+        state.sync_party_from_storage();
+        restore_species_typings(&data, &mut state);
+        let a = state.storage.party.pokemon[0].as_ref().unwrap();
+        let b = state.storage.party.pokemon[1].as_ref().unwrap();
+        assert_eq!(a.species, current);
+        assert_eq!(a.max_hp - a.hp, 7);
+        assert_eq!(a.moves, before);
+        assert_eq!(b.hp, 0);
+        assert_eq!(b.species, current);
+        let mut foreign = old;
+        foreign.base_stats.hp += 1;
+        assert!(!GameDataSet::normalize_northstar_species_record(
+            &mut foreign
+        ));
     }
 }

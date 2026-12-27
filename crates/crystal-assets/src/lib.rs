@@ -468,6 +468,7 @@ pub mod link_club;
 pub mod lakelight;
 pub mod lakecountry_lessons;
 mod northstar_species;
+mod quality_creature_progression;
 mod northstar_trades;
 mod runtime_script_authoring;
 mod champion_second_act;
