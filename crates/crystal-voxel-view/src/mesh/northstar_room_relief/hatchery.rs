@@ -3,6 +3,7 @@
 //! plots, preserving its native visual meanings in dimensional equipment.
 use super::*;
 use crate::scenery_finish::ATLAS_PAINT_UV;
+#[path = "hatchery/aquatic.rs"]
 mod aquatic;
 const OWNER: &str = "MnWcnLeechLakeHatcheryLab";
 const STEEL: Paint = [0.42, 0.52, 0.56];

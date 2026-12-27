@@ -329,9 +329,10 @@ fn lower_front(k: &mut Kit<'_>, pp: &[&Plot], y0: f32, y1: f32, z: f32, x0: f32,
     let s = y + 1;
     let (u0, _, v0, _) = k.grid.uv(x, y);
     let (_, u1, _, v1) = k.grid.uv(e, s);
+    let points = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(|v| k.point(v));
     append_quad(
         &mut k.mesh.textured,
-        [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]].map(|v| k.point(v)),
+        points,
         [0., 0., 1.],
         [[u0, v1], [u1, v1], [u1, v0], [u0, v0]],
         [1.; 4],
