@@ -1495,13 +1495,16 @@ pub(super) fn care_badge() -> (
     {
         trail(&mut c, &r, (63, 24));
         travel(&mut c, GameButton::Right, "MnWinona", (0, 18));
-        super::northstar_ice_lair::page(&mut c, "MnN2SouthWinonaAideText");
-        finish(&mut c);
+        super::winona::cinematic_read(&mut c, "MnN2SouthWinonaAideText", &["TAMARACK"]);
         indoor_walk(&mut c, &r, (18, 20));
         travel(&mut c, GameButton::Up, "MnWinonaFieldStation", (4, 10));
         super::northstar_ice_lair::page(&mut c, "MnN2SouthDebriefText");
         assert!(!event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
-        finish(&mut c);
+        super::winona::cinematic_read(
+            &mut c,
+            "MnN2SouthDebriefText",
+            &["VAREL", "MANKATO", "TORVEN"],
+        );
         assert!(event(&c, "EVENT_MN_N2_TAMARACK_DEBRIEF"));
         assert!(!c.shell.shell.session().state().badges.johto[0]);
         continue_in_place(&mut c, &root, &r, "cinematic-tamarack-debrief");
