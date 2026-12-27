@@ -64,20 +64,20 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
                     {
                         brim(m, d, c, wrap, ease);
                     }
-    }
-    if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
-                    helmet(m, d, c, ease);
+                    if matches!(d.hat, Hat::Hardhat | Hat::Cycle) {
+                        helmet(m, d, c, ease);
+                    }
                 }
-            }
-            // The ponytail's tie occupies the pompom opening.
-            if d.hat == Hat::Knit && style.is_none_or(|s| s.haircut != PlayerHair::HighPony) {
-                m.oval(H, d.accent, v(0., 3.936, 0.), v(0.142, 0.152, 0.142));
-            }
-            if d.mark == Mark::Lamp {
-                m.oval(H, INK, v(0., 3.583, 0.589), v(0.182, 0.171, 0.086));
-                m.oval(H, 0xffe898, v(0., 3.583, 0.646), v(0.138, 0.132, 0.053));
-            } else {
-                badge(m, d);
+                // The ponytail's tie occupies the pompom opening.
+                if d.hat == Hat::Knit && style.is_none_or(|s| s.haircut != PlayerHair::HighPony) {
+                    m.oval(H, d.accent, v(0., 3.936, 0.), v(0.142, 0.152, 0.142));
+                }
+                if d.mark == Mark::Lamp {
+                    m.oval(H, INK, v(0., 3.583, 0.589), v(0.182, 0.171, 0.086));
+                    m.oval(H, 0xffe898, v(0., 3.583, 0.646), v(0.138, 0.132, 0.053));
+                } else {
+                    badge(m, d);
+                }
             }
         }
     }
