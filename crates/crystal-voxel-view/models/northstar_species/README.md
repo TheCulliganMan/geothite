@@ -457,3 +457,34 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-pendulop.py -- target/pendulop
+
+### Crispip / Cidermaw — original Minnesota orchard apple family
+
+MN_053 (#51, 8 inches), MN_054 (#52, 26 inches). Approved exact native
+normal RGB555 (32767,10813,7754,0), (32767,15770,16586,0). Real five-lobed
+pome with recessed stem basin, curled calyx, petiole and serrated veined
+leaf arms and crown uses intrinsic native pigment and true peel
+lenticel relief. The ripe orange Crispip becomes the original bruised
+pink Cidermaw with two inflated purple fermentation-pressure cheeks and
+physically attached foam curls, preserving the native sour fangs,
+gaze and jaw. Native leaf and arm/feet owners and canonical sizes,
+stats and type/normal/shiny banks remain unchanged. Existing Bitterry
+geometry and expression are preserved separately.
+
+Native original front/back 2bpp SHA256:
+- Crispip: abe0c079abc2bc3780004f4db562d353450fef3a2baed009a76a15123769661c / 6b8ba75cef12c54afec7bd8d7523063cea59da50ffb471c8b03c86c113aadb38
+- Cidermaw: b7e71a5ffa071a176b0838db633dbff927f451cb3ea0a5bef82407e340b3302f / f47e10c37753e3e54b72f557875a743f7a82d7a0b07a5623714cd5b1f5e6b2e5
+
+Source receipt: 16/22 components, 9751/13579 vertices, 19438/27070
+triangles. All 38 parts independently verified manifold, outward
+positive volume, valid unit normals, finite attributes, exact
+pigment limits, neutral anatomical bounds connected. Source bank,
+editable/evaluated asset hashes and canonical species owner counts
+recorded in apple-family.source.json. CPU studio proof excludes
+native moving eyes/jaw/fangs.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-apples.py -- target/apple-family
+
+Review source:
+    blender -b --threads 2 --python tools/render-northstar-apples.py -- target/apple-family

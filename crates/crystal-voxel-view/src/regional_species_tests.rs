@@ -487,6 +487,23 @@ fn pendulop_native_rig_keeps_weight_arc_and_original_leap_motion() {
         }
     }
 }
+#[test]
+fn apple_native_rigs_keep_veined_leaf_hinges_and_fermentation_cheek_motion() {
+    for (name, cheeks) in [("crispip", 0), ("cidermaw", 2)] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("inflated fermentation pressure cheek")).count(), cheeks);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing apple native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

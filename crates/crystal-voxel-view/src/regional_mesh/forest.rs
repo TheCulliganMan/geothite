@@ -29,7 +29,8 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "pinit" | "pitchwick" | "pyropine" => pine(m, name),
         "oatlet" | "millimp" | "flourgeist" => mill(m, name),
         "sparkveil" | "aurorill" | "polarisma" => sky::star(m, name),
-        "crispip" | "cidermaw" | "bitterry" => fruit(m, name),
+        "crispip" | "cidermaw" => apple(m, name),
+        "bitterry" => fruit(m, name),
         "pasquib" | "thawbonnet" | "vernacape" => crocus(m, name),
         "podlet" | "flossail" | "parafloss" => milkweed(m, name),
         "bunjant" => bunjant_sculpt::sculpt(m),
@@ -105,78 +106,20 @@ fn mill(m: &mut Model, name: &str) {
         [if ghost { 7. } else { 5. }, if small { 2. } else { -0.6 }],
     );
 }
-fn fruit(m: &mut Model, name: &str) {
-    let tree = name == "bitterry";
+fn apple(m: &mut Model, name: &str) {
     let sour = name == "cidermaw";
-    if tree {
-        m.ball(HEAD, DARK, [0, 30, 1], [35, 19, 27]);
-        for [x, y, z] in [
-            [0, 80, 0],
-            [-21, 61, 0],
-            [21, 61, 0],
-            [0, 57, 20],
-            [0, 56, -19],
-        ] {
-            let skin = m.pigment(LIGHT);
-            let white = m.pigment(WHITE);
-            m.surface(CREST, "berry", [28, 16], |row, a| {
-                let t = row as f32 / 16.;
-                let (f, u) = a.sin_cos();
-                let (span, h) = (PI * t).sin_cos();
-                let ridge = (5. * a + 0.1 * x as f32).cos();
-                let r = span * (20. + 0.86 * ridge);
-                let p = Vec3::new(
-                    x as f32 + r * u,
-                    y as f32 - h * (16. + 11. * span),
-                    z as f32 + r * f,
-                );
-                let shine = (1. - ((t - 0.64) * 8.).powi(2) - ((u + 0.37) * 4.).powi(2)).max(0.);
-                (p, skin.lerp(white, 0.94 * shine))
-            });
-            for s in [-1, 1] {
-                botany::blade(
-                    m,
-                    CREST,
-                    DARK,
-                    [x, y + 12, z],
-                    [x + 13 * s, y + 23, z + 4],
-                    [5, 5, 1],
-                );
-            }
-        }
-    } else {
-        let flesh = m.pigment(LIGHT);
-        let white = m.pigment(WHITE);
-        m.surface(HEAD, "apple", [56, 32], |row, a| {
-            let t = row as f32 / 32.;
-            let (f, x) = a.sin_cos();
-            let (span, height) = (PI * t).sin_cos();
-            let ridge = (5. * a + 0.45).cos();
-            let w = span.max(0.).powf(0.76) * (35. + 6. * t + 1.3 * ridge);
-            let point = Vec3::new(
-                w * x,
-                44. - height * (24. + 10. * span + ridge * span),
-                0.92 * w * f,
-            );
-            let glint = (1. - ((t - 0.76) * 8.).powi(2) - ((x + 0.56) * 4.).powi(2)).max(0.);
-            let lenticel = (0.5 + 0.5 * (13. * a + 7. * t).cos()).powi(8)
-                * (0.5 + 0.5 * (43. * t + a).sin()).powi(6);
-            (
-                point,
-                flesh.lerp(white, (0.85 * glint).max(0.29 * lenticel)),
-            )
-        });
-        m.hinge(CREST, [0, 65, 0]);
-        m.hinge(RIGHT_CREST, [0, 66, 0]);
-        botany::branch(m, CREST, DARK, [0, 58, 0], [-8, 94, -4], [6, 3, 4]);
-        botany::blade(m, CREST, DARK, [0, 66, -1], [-19, 78, -12], [6, 4, 1]);
-        // The leaf has its own petiole down into the stem socket.
-        m.taper(RIGHT_CREST, DARK, [0, 63, 0], [-3, 84, 0], 4, 3);
-        botany::blade(m, RIGHT_CREST, DARK, [-5, 78, 0], [32, 96, 3], [10, 5, 3]);
+    // Original five-lobed ripe pome and veined apple leaves, with real
+    // petioles at native hinges; Cidermaw retains the two inflated sour
+    // cheeks and the original articulated face/jaw and fangs.
+    m.hinge(CREST, [0, 65, 0]);
+    m.hinge(RIGHT_CREST, [0, 66, 0]);
+    for (s, arm, _, _, _) in SIDES {
+        m.hinge(arm, [s * 14, 42, 2]);
     }
-    let (y, z) = if tree { (31, 26) } else { (48, 34) };
+    super::starter_sculpts::append(m, name);
+    let (y, z) = (48, 34);
     let (lid, _) = m.eye_joints(HEAD, y, 7);
-    if tree || sour {
+    if sour {
         for s in [-1, 1] {
             m.tilt(lid, WHITE, [13 * s, y, z - 2], [9, 6, 4], [0, 0, s * 32]);
         }
@@ -184,64 +127,68 @@ fn fruit(m: &mut Model, name: &str) {
     m.eyes(HEAD, [0, y, z], 12, 7);
     let jaw = m.jaw([0, y - 7, z - 7]);
     m.ball(jaw, INK, [0, y - 11, z], [if sour { 18 } else { 5 }, 6, 4]);
-    m.ball(
-        jaw,
-        DARK,
-        [0, y - 14, z + 3],
-        [if sour { 10 } else { 3 }, 2, 2],
-    );
+    m.ball(jaw, DARK, [0, y - 14, z + 3], [if sour { 10 } else { 3 }, 2, 2]);
+    if sour {
+        for s in [-1, 1] {
+            m.brow([s * 13, y + 8, z - 4], DARK, [9, 3, 4], s * 24);
+            m.taper(HEAD, WHITE, [s * 9, y - 7, z + 2], [s * 8, y - 16, z + 5], 4, 0);
+        }
+    }
+}
+fn fruit(m: &mut Model, _name: &str) {
+    m.ball(HEAD, DARK, [0, 30, 1], [35, 19, 27]);
+    for [x, y, z] in [
+        [0, 80, 0],
+        [-21, 61, 0],
+        [21, 61, 0],
+        [0, 57, 20],
+        [0, 56, -19],
+    ] {
+        let skin = m.pigment(LIGHT);
+        let white = m.pigment(WHITE);
+        m.surface(CREST, "berry", [28, 16], |row, a| {
+            let t = row as f32 / 16.;
+            let (f, u) = a.sin_cos();
+            let (span, h) = (PI * t).sin_cos();
+            let ridge = (5. * a + 0.1 * x as f32).cos();
+            let r = span * (20. + 0.86 * ridge);
+            let p = Vec3::new(
+                x as f32 + r * u,
+                y as f32 - h * (16. + 11. * span),
+                z as f32 + r * f,
+            );
+            let shine = (1. - ((t - 0.64) * 8.).powi(2) - ((u + 0.37) * 4.).powi(2)).max(0.);
+            (p, skin.lerp(white, 0.94 * shine))
+        });
+        for s in [-1, 1] {
+            botany::blade(
+                m,
+                CREST,
+                DARK,
+                [x, y + 12, z],
+                [x + 13 * s, y + 23, z + 4],
+                [5, 5, 1],
+            );
+        }
+    }
+    let (y, z) = (31, 26);
+    let (lid, _) = m.eye_joints(HEAD, y, 7);
+    for s in [-1, 1] {
+        m.tilt(lid, WHITE, [13 * s, y, z - 2], [9, 6, 4], [0, 0, s * 32]);
+    }
+    m.eyes(HEAD, [0, y, z], 12, 7);
+    let jaw = m.jaw([0, y - 7, z - 7]);
+    m.ball(jaw, INK, [0, y - 11, z], [5, 6, 4]);
+    m.ball(jaw, DARK, [0, y - 14, z + 3], [3, 2, 2]);
     for (s, arm, _, _, foot) in SIDES {
         m.taper(foot, DARK, [s * 12, 23, 1], [s * 20, 7, 9], 8, 6);
         m.tilt(foot, DARK, [s * 21, 8, 9], [11, 8, 16], [0, 25 * s, 0]);
         botany::blade(m, arm, DARK, [s * 14, 42, 2], [s * 53, 21, 10], [12, 9, 5]);
-        if tree {
-            for i in [-1, 1] {
-                botany::blade(
-                    m,
-                    arm,
-                    DARK,
-                    [0, 51, 10 * i],
-                    [s * 47, 31, 32 * i],
-                    [10, 8, 5 * i],
-                );
-            }
-        }
-        if sour {
-            m.brow([s * 13, y + 8, z - 4], DARK, [9, 3, 4], s * 24);
-            // Fermentation freckles lie within the inflated cheek.
-            let fruit = m.pigment(LIGHT);
-            let fizz = m.pigment(DARK);
-            let white = m.pigment(WHITE);
-            m.surface(arm, "cider", [36, 24], |row, a| {
-                let t = row as f32 / 24.;
-                let (f, x) = a.sin_cos();
-                let span = (PI * t).sin().max(0.).sqrt();
-                let point = Vec3::new(
-                    s as f32 * 34. + 16. * x * span,
-                    20. + 39. * t,
-                    17. + 16. * f * span,
-                );
-                let bubble = (0.5 + 0.5 * (7. * a + 3. * t).cos()).powi(4)
-                    * (0.5 + 0.5 * (25. * t).sin()).powi(3);
-                (
-                    point,
-                    fruit
-                        .lerp(fizz, 0.26 + 0.7 * bubble)
-                        .lerp(white, 0.35 * bubble),
-                )
-            });
-            m.taper(
-                HEAD,
-                WHITE,
-                [s * 9, y - 7, z + 2],
-                [s * 8, y - 16, z + 5],
-                4,
-                0,
-            );
+        for i in [-1, 1] {
+            botany::blade(m, arm, DARK, [0, 51, 10 * i], [s * 47, 31, 32 * i], [10, 8, 5 * i]);
         }
     }
 }
-
 fn crocus(m: &mut Model, name: &str) {
     crocus_authored::append(m, name);
     // The native sprite has a black seed-core with two glowing white eye
