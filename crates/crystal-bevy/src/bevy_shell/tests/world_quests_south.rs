@@ -1,0 +1,264 @@
+//! Localized optional adventure checkpoints, not a campaign traversal.
+use super::super::brainerd_guide::capture;
+use super::north_shore_story::choice;
+use super::{
+    VisibleShellController, choose, controller, event, finish, interact, load,
+    mark_runtime_snapshot_dirty,
+};
+use crystal_assets::{AssetRoot, world_quests_south as q};
+use crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS;
+use crystal_runtime::CrystalRuntime;
+use serde_json::{Value, json};
+use std::path::PathBuf;
+
+fn checkpoint(
+    root: &AssetRoot,
+    r: &CrystalRuntime,
+    design: &Value,
+    map: &str,
+    script: &str,
+    badges: usize,
+    flags: &[&str],
+) -> (VisibleShellController, (u16, u16)) {
+    let m = &r.data().maps[map];
+    let target = m
+        .objects
+        .iter()
+        .find(|o| o.script == script)
+        .map(|o| (o.x, o.y))
+        .or_else(|| {
+            m.events
+                .bg_events
+                .iter()
+                .find(|o| o.script == script)
+                .map(|o| (o.x, o.y))
+        })
+        .expect("visible quest anchor");
+    let tile = [(0, 1), (-1, 0), (1, 0), (0, -1)]
+        .into_iter()
+        .find_map(|(dx, dy)| {
+            let x = (target.0 as i32 + dx) as u16;
+            let y = (target.1 as i32 + dy) as u16;
+            if x >= m.attributes.width * 2
+                || y >= m.attributes.height * 2
+                || m.objects.iter().any(|o| (o.x, o.y) == (x, y))
+                || m.events.warps.iter().any(|o| (o.x, o.y) == (x, y))
+                || m.events.coord_events.iter().any(|o| (o.x, o.y) == (x, y))
+            {
+                return None;
+            }
+            let block =
+                m.blocks[usize::from(y / 2) * usize::from(m.attributes.width) + usize::from(x / 2)];
+            (r.data().tilesets[&m.attributes.tileset_name].collision[&format!("{block:02x}")]
+                [usize::from(2 * (y % 2) + x % 2)]
+                == "FLOOR")
+                .then_some([x, y])
+        })
+        .expect("visible adjacent quest floor");
+    let mut placement = design["gyms"][0].clone();
+    placement["id"] = map.into();
+    placement["arrival_core"] = json!(tile);
+    let mut c = controller(root, r, &placement, false);
+    let s = c.shell.shell.session_mut().state_mut();
+    s.badges.johto = std::array::from_fn(|i| i < badges);
+    for (i, f) in BADGE_ENGINE_FLAGS[..8].iter().enumerate() {
+        s.flags.set_engine_flag(f, i < badges).unwrap();
+    }
+    s.flags
+        .set_event_flag("EVENT_MN_STARTER_RECEIVED", true)
+        .unwrap();
+    for f in flags {
+        s.flags.set_event_flag(f, true).unwrap();
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    (c, target)
+}
+
+#[test]
+#[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; localized only"]
+fn southern_lost_kite_native_checkpoints() {
+    let (root, r, design) = load();
+    let frames = std::env::var_os("NORTHSTAR_SOUTH_QUEST_FRAMES").map(PathBuf::from);
+    let (mut c, p) = checkpoint(&root, &r, &design, "MnWinona", "MN_W_KITE_KID", 0, &[]);
+    interact(&mut c, &r, p);
+    c = capture(c, frames.as_deref(), "01-kite-offer.png");
+    choice(&mut c, true);
+    finish(&mut c);
+    assert!(event(&c, q::KITE));
+    assert!(!event(&c, q::KITE_FOUND));
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnWinonaNetHouse",
+        "MN_W_NET_MENDER",
+        0,
+        &[q::KITE],
+    );
+    interact(&mut c, &r, p);
+    finish(&mut c);
+    assert!(event(&c, q::KITE_CLUE));
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnR01C00R00",
+        "MnSouthKiteBundle",
+        0,
+        &[q::KITE, q::KITE_CLUE],
+    );
+    interact(&mut c, &r, p);
+    c = capture(c, frames.as_deref(), "02-kite-dock.png");
+    finish(&mut c);
+    assert!(event(&c, q::KITE_FOUND));
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnWinona",
+        "MN_W_KITE_KID",
+        0,
+        &[q::KITE, q::KITE_CLUE, q::KITE_FOUND],
+    );
+    interact(&mut c, &r, p);
+    finish(&mut c);
+    assert!(event(&c, q::KITE_DONE));
+    let item = &r.data().items["QUICK_CLAW"];
+    assert_eq!(c.shell.shell.session().state().bag.quantity(item), 1);
+    interact(&mut c, &r, p);
+    finish(&mut c);
+    assert_eq!(c.shell.shell.session().state().bag.quantity(item), 1);
+}
+
+#[test]
+#[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; localized only"]
+fn southern_drain_and_demo_native_decisions() {
+    let (root, r, design) = load();
+    let frames = std::env::var_os("NORTHSTAR_SOUTH_QUEST_FRAMES").map(PathBuf::from);
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnR02C00R00",
+        "MN_R02_DRAIN_KEEPER",
+        2,
+        &[q::SEED, q::SEED_LOW, q::SEED_HIGH],
+    );
+    interact(&mut c, &r, p);
+    choose(&mut c, 1);
+    finish(&mut c);
+    assert!(!event(&c, q::SEED_FIXED));
+    interact(&mut c, &r, p);
+    c = capture(c, frames.as_deref(), "03-drain-decision.png");
+    choose(&mut c, 0);
+    finish(&mut c);
+    assert!(event(&c, q::SEED_FIXED));
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnMankatoSeedHouse",
+        "MN_MK_SEEDER",
+        2,
+        &[q::SEED, q::SEED_LOW, q::SEED_HIGH, q::SEED_FIXED],
+    );
+    interact(&mut c, &r, p);
+    finish(&mut c);
+    assert!(event(&c, q::SEED_DONE));
+    assert_eq!(
+        c.shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&r.data().items["SOFT_SAND"]),
+        1
+    );
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnMinneapolisPulseLab",
+        "MnMinneapolisPulseLabTalk2",
+        3,
+        &[q::PULSE, q::PULSE_NOTE, q::PULSE_TRACE, q::PULSE_QA],
+    );
+    interact(&mut c, &r, p);
+    choose(&mut c, 1);
+    finish(&mut c);
+    assert!(!event(&c, q::PULSE_DONE));
+    interact(&mut c, &r, p);
+    c = capture(c, frames.as_deref(), "04-demo-decision.png");
+    choose(&mut c, 0);
+    finish(&mut c);
+    assert!(event(&c, q::PULSE_DONE));
+    assert_eq!(
+        c.shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&r.data().items["MAGNET"]),
+        1
+    );
+}
+
+#[test]
+#[ignore = "current external Minnesota pack via CRYSTAL_GYM_TEST_PACK; localized only"]
+fn southern_june_original_battle_and_show_receipt() {
+    let (root, r, design) = load();
+    let frames = std::env::var_os("NORTHSTAR_SOUTH_QUEST_FRAMES").map(PathBuf::from);
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnStPaulFairBreederBarn",
+        "MN_SPX_TRAINER_2",
+        4,
+        &[q::SHOW, q::SHOW_RIBBON, q::SHOW_TIP],
+    );
+    interact(&mut c, &r, p);
+    super::battle(&mut c, false);
+    finish(&mut c);
+    assert!(event(&c, q::SHOW_BATTLE));
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnStPaulFairBreederBarn",
+        "MN_SPX_FAIRBREEDERBARN_HOST",
+        4,
+        &[q::SHOW, q::SHOW_RIBBON, q::SHOW_TIP, q::SHOW_BATTLE],
+    );
+    interact(&mut c, &r, p);
+    finish(&mut c);
+    assert!(event(&c, q::SHOW_READY));
+    let (mut c, p) = checkpoint(
+        &root,
+        &r,
+        &design,
+        "MnStPaulFairExhibitionHall",
+        "MN_SP_INTERIOR_FIRST_EXHIBITOR",
+        4,
+        &[
+            q::SHOW,
+            q::SHOW_RIBBON,
+            q::SHOW_TIP,
+            q::SHOW_BATTLE,
+            q::SHOW_READY,
+        ],
+    );
+    interact(&mut c, &r, p);
+    c = capture(c, frames.as_deref(), "05-fair-show.png");
+    finish(&mut c);
+    assert!(event(&c, q::SHOW_DONE));
+    assert_eq!(
+        c.shell
+            .shell
+            .session()
+            .state()
+            .bag
+            .quantity(&r.data().items["PINK_BOW"]),
+        1
+    );
+}

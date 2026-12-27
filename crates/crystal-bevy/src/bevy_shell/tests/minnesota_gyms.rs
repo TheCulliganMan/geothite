@@ -71,6 +71,8 @@ mod state_fair;
 
 #[path = "city_life.rs"]
 mod city_life;
+#[path = "world_quests_south.rs"]
+mod world_quests_south;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;
