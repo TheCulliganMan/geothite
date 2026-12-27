@@ -77,6 +77,18 @@ pub(super) fn cap(m: &mut Figure, d: &Design, cloth: u32, ranger: bool) {
     }
 }
 
+pub(super) fn sweep_fringe(m: &mut Figure, hair: u32) {
+    for p in WARDROBE.parts.iter().filter(|p| p.group == "sweep") {
+        let color = match p.role.as_str() {
+            "hair" => hair,
+            "hair-shadow" => shade(hair, 0.71),
+            "hair-glint" => light_mixed(hair, 0xffdbb2, 0.17),
+            _ => panic!("unexpected swept fringe material"),
+        };
+        add(m, p, color);
+    }
+}
+
 pub(super) fn pack(m: &mut Figure, canvas: u32, tape: u32) {
     for p in WARDROBE.parts.iter().filter(|p| p.group == "pack") {
         let c = match p.role.as_str() {
@@ -117,6 +129,7 @@ mod tests {
         for (group, expected) in [
             ("cap", "Head"),
             ("ranger", "Head"),
+            ("sweep", "Head"),
             ("pack", "Chest"),
             ("shoe_left", "LeftFoot"),
             ("shoe_right", "RightFoot"),

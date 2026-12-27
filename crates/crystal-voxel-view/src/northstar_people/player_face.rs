@@ -173,6 +173,12 @@ pub(super) fn fringe(m: &mut Figure, d: &Design) {
         1.
     };
     let mut curl = |col, p, w| lock(m, col, side(direction, p), w);
+    if d.hat == Hat::Cap && d.hair == Hair::Shag {
+        // Real sculpted tapered locks follow the same chosen hair color.
+        // The temple pieces avoid the brows and do not obscure either eye.
+        super::super::authored_wardrobe::sweep_fringe(m, d.hair_color);
+        return;
+    }
     if covered {
         // Separate the wisps at the temples from the dark shadow cast by the cap.
         curl(
