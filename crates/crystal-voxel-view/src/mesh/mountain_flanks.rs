@@ -98,6 +98,52 @@ fn waterfall_shelf([x, z]: [i32; 2]) -> Option<f32> {
     }
 }
 
+// Actual installed 2603 MnMankato source, Johto WALL metatile $0a.
+// Keep the broad north bluff and $71 adjoining cliff courses untouched. These
+// disconnected smaller authored lots are one or two source blocks, and the
+// two-block beds span their shared interior seam instead of two pyramids.
+fn mankato_shelf(base: [i32; 2], point: [i32; 2]) -> Option<f32> {
+    let (origin, extent, variant) = match base {
+        [72 | 76, 8] => ([72, 8], [8, 4], 0),
+        [84, 16 | 20] => ([84, 16], [4, 8], 1),
+        [8, 12 | 16] => ([8, 12], [4, 8], 0),
+        [8, 40 | 44] => ([8, 40], [4, 8], 1),
+        [12 | 16, 60] => ([12, 60], [8, 4], 1),
+        [80, 12] | [8, 32] | [12, 36] | [12, 52] | [80, 56] => {
+            (base, [4, 4], ((base[0] + 2 * base[1]) / 4).rem_euclid(3))
+        }
+        _ => return None,
+    };
+    let [x, z] = [point[0] - origin[0], point[1] - origin[1]];
+    // All outward perimeter vertices remain on the original continuous toe.
+    if x <= 0 || z <= 0 || x >= extent[0] || z >= extent[1] {
+        return None;
+    }
+    if extent == [4, 4] {
+        let heights = match variant {
+            0 => [[0.81, 1.14, 1.35], [0.95, 1.29, 1.12], [0.66, 0.92, 0.87]],
+            1 => [[1.15, 0.88, 0.77], [1.31, 1.14, 0.98], [1.04, 0.79, 0.64]],
+            _ => [[0.74, 1.08, 1.14], [0.91, 1.20, 1.38], [0.84, 0.94, 1.02]],
+        };
+        return Some(heights[(z - 1) as usize][(x - 1) as usize]);
+    }
+    // A moderately raised, weathered bed instead of a single central tip.
+    // The midpoint at a native metatile boundary is an ordinary bed sample,
+    // never an exposed rock edge. Each bed has a different asymmetric crest.
+    let heights = [
+        [0.68, 0.92, 1.22, 1.29, 1.15, 1.24, 0.83],
+        [0.95, 1.36, 1.58, 1.48, 1.54, 1.31, 1.02],
+        [0.64, 0.93, 1.09, 1.03, 1.21, 0.85, 0.72],
+    ];
+    let (along, across) = if extent[0] > extent[1] {
+        (x - 1, z - 1)
+    } else {
+        (z - 1, x - 1)
+    };
+    let along = if variant == 1 { 6 - along } else { along };
+    Some(heights[across as usize][along as usize])
+}
+
 // Isolated shore rocks are only four source cells wide. A
 // distance-to-edge ridge there has just one peak. Set the
 // nine interior corners of each rock to an uneven, weathered shelf and
@@ -129,6 +175,9 @@ pub(super) fn lakeside_outcrop(
         && matches!(base, [60 | 72, 12 | 16] | [76, 16])
     {
         return waterfall_shelf([p.x as i32, p.y as i32]);
+    }
+    if map == Some("MnMankato") && cell.tileset_id.as_ref() == "johto" {
+        return mankato_shelf(base, [p.x as i32, p.y as i32]);
     }
     let col = col.checked_sub(1)?;
     let row = row.checked_sub(1)?;
@@ -376,6 +425,77 @@ mod tests {
         rock.tile_index = 0x4d;
         region.map_id = "MnDuluth".into();
         assert_eq!(lakeside_outcrop(point, origin, &[region], &rock), None);
+    }
+
+    #[test]
+    fn mankato_small_native_rock_beds_keep_perimeter_and_shared_seams() {
+        let regions = [VisualSourceRegion {
+            map_id: "MnMankato".into(),
+            origin: IVec2::new(-12, 24),
+            size: UVec2::new(96, 72),
+        }];
+        let drawing = [
+            [0x2b, 0x2c, 0x2c, 0x2d],
+            [0x3b, 0x3c, 0x3c, 0x3d],
+            [0x3b, 0x3c, 0x3c, 0x3d],
+            [0x4b, 0x4c, 0x4c, 0x4d],
+        ];
+        let sample = |x: i32, z: i32, offset: IVec2, family: &str, block: u16, bad: bool| {
+            let (col, row) = (x.rem_euclid(4) as usize, z.rem_euclid(4) as usize);
+            let mut rock = super::super::tests::source_with_tile(
+                block,
+                col as u8,
+                row as u8,
+                if bad { 0x14 } else { drawing[row][col] },
+            );
+            rock.tileset_id = family.into();
+            let point = (IVec2::new(x, z) + regions[0].origin - offset).as_vec2();
+            lakeside_outcrop(point, offset.to_array(), &regions, &rock)
+        };
+        for ([x, z], [w, h]) in [
+            ([72, 8], [8, 4]),
+            ([84, 16], [4, 8]),
+            ([8, 12], [4, 8]),
+            ([8, 40], [4, 8]),
+            ([12, 60], [8, 4]),
+            ([80, 12], [4, 4]),
+            ([8, 32], [4, 4]),
+            ([12, 36], [4, 4]),
+            ([12, 52], [4, 4]),
+            ([80, 56], [4, 4]),
+        ] {
+            let mut heights = Vec::new();
+            for dy in 0..h {
+                for dx in 0..w {
+                    let first = sample(x + dx, z + dy, IVec2::ZERO, "johto", 0x0a, false);
+                    assert_eq!(
+                        first,
+                        sample(x + dx, z + dy, IVec2::new(13, -9), "johto", 0x0a, false),
+                        "same retained rock under changed scroll origin"
+                    );
+                    if dx == 0 || dy == 0 {
+                        assert_eq!(first, None);
+                    } else {
+                        heights.push(first.expect("native interior bed"));
+                    }
+                }
+            }
+            assert!(heights.iter().all(|h| (0.6..=1.6).contains(h)));
+            assert!(heights.iter().any(|h| (h - heights[0]).abs() > 0.2));
+        }
+        assert!(sample(76, 10, IVec2::ZERO, "johto", 0x0a, false).is_some());
+        assert!(sample(86, 20, IVec2::ZERO, "johto", 0x0a, false).is_some());
+        assert_eq!(
+            sample(13, 5, IVec2::ZERO, "johto", 0x0a, false),
+            None,
+            "broad north bluff retains mountain profile"
+        );
+        assert_eq!(sample(81, 13, IVec2::ZERO, "johto", 0x0a, true), None);
+        assert_eq!(
+            sample(81, 13, IVec2::ZERO, "johto_modern", 0x0a, false),
+            None
+        );
+        assert_eq!(sample(81, 13, IVec2::ZERO, "johto", 0x71, false), None);
     }
 
     #[test]
