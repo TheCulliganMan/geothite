@@ -122,10 +122,13 @@ impl GameDataSet {
             for p in PATCHES.iter().filter(|p| p.0 == map) {
                 let Patch(_, x, y, old, new, kind) = *p;
                 ensure!(
-                    x > 0
-                        && y > 0
-                        && x + 1 < room.attributes.width
-                        && y + 1 < room.attributes.height,
+                    x < room.attributes.width
+                        && y < room.attributes.height
+                        && (kind == Kind::Paint
+                            || (x > 0
+                                && y > 0
+                                && x + 1 < room.attributes.width
+                                && y + 1 < room.attributes.height)),
                     "lake route edge/seam protected {map}:{x},{y}"
                 );
                 let i = usize::from(y) * usize::from(room.attributes.width) + usize::from(x);
