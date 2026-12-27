@@ -132,7 +132,7 @@ mod tests {
     fn residential_plans_have_unique_ids_and_exact_native_extents() {
         let mut ids = BTreeSet::new();
         for p in PLANS.iter() {
-            assert!(ids.insert(&p.id));
+            assert!(ids.insert(p.id.clone()));
             assert_eq!(p.old.len(), usize::from(p.old_width) * usize::from(p.height));
             assert_eq!(p.blocks.len(), usize::from(p.width) * usize::from(p.height));
             assert_eq!(p.draw.len(), p.blocks.len() * 4);
