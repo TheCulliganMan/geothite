@@ -1934,7 +1934,6 @@ enum NativeAudioOutput {
         _stream: rodio::OutputStream,
         handle: rodio::OutputStreamHandle,
     },
-    #[cfg(feature = "native-2d-profile")]
     NoDevice,
 }
 
@@ -1950,30 +1949,36 @@ macro_rules! native_audio_trace {
 #[cfg(all(not(test), not(target_arch = "wasm32")))]
 impl NativeAudioBackend {
     fn new() -> Result<Self> {
+        // Validate the explicit capture policy before opening any OS audio
+        // device. A silent location/preview runner can operate without audio
+        // hardware; real audible gameplay still requires a working device.
+        let preview_muted = preview_audio_policy::muted(
+            cfg!(any(feature = "location-tester", feature = "dev-tools")),
+            std::env::var_os("CRYSTAL_PREVIEW_MUTE").is_some(),
+            std::env::var("CRYSTAL_PREVIEW_AUDIO").ok().as_deref(),
+        )?;
         // CoreAudio/device enumeration can block for hundreds of milliseconds.
         // Open the stream before app.run(), so first music playback cannot
         // freeze a presented game frame. Keep the stream on its owning thread.
-        let output = match rodio::OutputStream::try_default() {
-            Ok((stream, handle)) => NativeAudioOutput::Device {
-                _stream: stream,
-                handle,
-            },
-            #[cfg(feature = "native-2d-profile")]
-            Err(rodio::StreamError::NoDevice) if native_profile::enabled() => {
-                native_profile::stage("audio.no_device", true);
-                NativeAudioOutput::NoDevice
+        let output = if preview_muted {
+            NativeAudioOutput::NoDevice
+        } else {
+            match rodio::OutputStream::try_default() {
+                Ok((stream, handle)) => NativeAudioOutput::Device {
+                    _stream: stream,
+                    handle,
+                },
+                #[cfg(feature = "native-2d-profile")]
+                Err(rodio::StreamError::NoDevice) if native_profile::enabled() => {
+                    native_profile::stage("audio.no_device", true);
+                    NativeAudioOutput::NoDevice
+                }
+                Err(error) => return Err(error).context("open native audio output stream"),
             }
-            Err(error) => return Err(error).context("open native audio output stream"),
         };
         Ok(Self {
             output,
-            // Ordinary native gameplay plays sound in development and shipped
-            // builds. Capture tools and an explicit preview mute stay silent.
-            preview_muted: preview_audio_policy::muted(
-                cfg!(any(feature = "location-tester", feature = "dev-tools")),
-                std::env::var_os("CRYSTAL_PREVIEW_MUTE").is_some(),
-                std::env::var("CRYSTAL_PREVIEW_AUDIO").ok().as_deref(),
-            )?,
+            preview_muted,
             music_sink: None,
             music_volume: 1.0,
             master_volume: 1.0,
@@ -2142,7 +2147,6 @@ impl NativeAudioBackend {
                 rodio::Sink::try_new(handle).context("create native audio sink")?
             }
             // Retain the real decoded sources and one-shot deadlines without a device.
-            #[cfg(feature = "native-2d-profile")]
             NativeAudioOutput::NoDevice => rodio::Sink::new_idle().0,
         };
         if matches!(command.kind, ModpackAudioKind::Music) {
