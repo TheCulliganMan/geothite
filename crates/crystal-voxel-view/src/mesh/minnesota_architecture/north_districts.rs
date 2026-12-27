@@ -913,3 +913,445 @@ mod tests {
         }
     }
 }
+
+// The bridge deck remains the native four-subtile-wide east-west roadway.
+// Only original collision WALL courses are replaced by dimensional steel.
+#[derive(Clone, Copy)]
+struct Landmark {
+    owner: &'static str,
+    bank: &'static str,
+    at: [i32; 2],
+    span: [usize; 2],
+    kind: u8,
+}
+const LANDMARKS: &[Landmark] = &[
+    Landmark {
+        owner: "MnBrainerd",
+        bank: "mn_outdoor_johto_stairs",
+        at: [54, 32],
+        span: [4, 6],
+        kind: 0,
+    },
+    Landmark {
+        owner: "MnBemidji",
+        bank: "mn_winter_bemidji",
+        at: [16, 30],
+        span: [8, 6],
+        kind: 1,
+    },
+    Landmark {
+        owner: "MnDuluth",
+        bank: "mn_duluth_expanded",
+        at: [64, 50],
+        span: [8, 4],
+        kind: 2,
+    },
+    Landmark {
+        owner: "MnDuluth",
+        bank: "mn_duluth_expanded",
+        at: [62, 48],
+        span: [2, 2],
+        kind: 3,
+    },
+    Landmark {
+        owner: "MnDuluth",
+        bank: "mn_duluth_expanded",
+        at: [72, 50],
+        span: [2, 2],
+        kind: 3,
+    },
+];
+fn landmark_id(l: Landmark, y: usize) -> u16 {
+    match l.kind {
+        0 | 1 => 5,
+        2 if y < 4 => 0x41,
+        2 => 0x49,
+        _ => 0x0a,
+    }
+}
+fn landmark_source(l: Landmark, s: &VisualTileSource, x: usize, y: usize) -> bool {
+    s.metatile_id == landmark_id(l, y)
+        && (s.tileset_id.as_ref() == l.bank
+            || match l.kind {
+                0 => s.tileset_id.as_ref() == "johto",
+                2 | 3 => matches!(s.tileset_id.as_ref(), "johto" | "johto_modern"),
+                _ => false,
+            })
+        && s.subtile_column as usize == x % 4
+        && s.subtile_row as usize == y % 4
+}
+fn brace(h: &mut Structure, a: [f32; 2], b: [f32; 2], d: f32, width: f32, color: Paint) {
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let len = (dx * dx + dy * dy).sqrt();
+    let (x, y) = (-dy * width / len, dx * width / len);
+    let p = [
+        [a[0] - x, a[1] - y, d],
+        [b[0] - x, b[1] - y, d],
+        [b[0] + x, b[1] + y, d],
+        [a[0] + x, a[1] + y, d],
+    ];
+    h.panel(p, color);
+    let mut back = p.map(|[x, y, z]| [x, y, z + 0.18]);
+    back.reverse();
+    h.panel(back, color);
+    for i in 0..4 {
+        let a = p[i];
+        let b = p[(i + 1) % 4];
+        h.panel(
+            [a, b, [b[0], b[1], b[2] + 0.18], [a[0], a[1], a[2] + 0.18]],
+            SLATE,
+        );
+    }
+}
+pub(in crate::mesh) fn append_landmarks(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    claimed: &mut [bool],
+) {
+    for &l in LANDMARKS {
+        let Some(tile) = cells.iter().find(|tile| {
+            frame.scenery_map_at(tile.column, tile.row) == l.owner && {
+                let o = frame.scenery_grid_origin_at(tile.column, tile.row);
+                [o.x + tile.column as i32, o.y + tile.row as i32] == l.at.map(|x| x * 2)
+            }
+        }) else {
+            continue;
+        };
+        let (left, top) = (tile.column as usize, tile.row as usize);
+        let [width, height] = l.span.map(|x| x * 2);
+        if left + width > g.width || top + height > g.height {
+            continue;
+        }
+        let blocked = |y: usize| l.kind != 2 || y < 2 || y >= height - 2;
+        if !(0..height).all(|y| {
+            (0..width).all(|x| {
+                let i = (top + y) * g.width + left + x;
+                let tile = cells[i];
+                landmark_source(l, &tile.source, x, y)
+                    && frame.scenery_map_at(tile.column, tile.row) == l.owner
+                    && (!blocked(y)
+                        || !claimed[i] && mesh.authored_cells.get(i).is_none_or(Option::is_none))
+            })
+        }) {
+            continue;
+        }
+        let (west, _, _, _) = g.bounds(left, top);
+        let (_, _, _, south) = g.bounds(left + width - 1, top + height - 1);
+        let snow =
+            crate::minnesota::snow_at(mesh.snow_ground, l.owner, l.at.map(|x| 2. * x as f32))
+                >= 0.5;
+        let (w, d) = (width as f32, height as f32);
+        let start = mesh.solid.positions.len();
+        let mut h = Structure {
+            surface: &mut mesh.solid,
+            grid: g,
+            west,
+            south,
+        };
+        match l.kind {
+            0 => {
+                // Raised cylindrical city tank on four cross-braced iron legs.
+                h.block([0.12, w - 0.12], [0., 0.3], [0.12, d - 0.12], STONE);
+                let c = [w / 2., d / 2.];
+                for x in [1.45, w - 1.45] {
+                    for z in [d / 2. - 2.45, d / 2. + 2.45] {
+                        h.block(
+                            [x - 0.21, x + 0.21],
+                            [0.3, 6.9],
+                            [z - 0.21, z + 0.21],
+                            SLATE,
+                        );
+                        h.block(
+                            [x - 0.45, x + 0.45],
+                            [0.28, 0.70],
+                            [z - 0.45, z + 0.45],
+                            ZINC,
+                        );
+                    }
+                }
+                for z in [d / 2. - 2.45, d / 2. + 2.45] {
+                    brace(&mut h, [1.45, 1.], [w - 1.45, 6.5], z, 0.09, IRON);
+                    brace(&mut h, [w - 1.45, 1.], [1.45, 6.5], z, 0.09, IRON);
+                }
+                ring(&mut h, c, 5.45, 1.4, 6.8, 3.25, SLATE);
+                ring(&mut h, c, 6.8, 3.25, 9.65, 3.25, BLUE);
+                ring(&mut h, c, 7.15, 3.29, 7.36, 3.29, CREAM);
+                ring(
+                    &mut h,
+                    c,
+                    9.65,
+                    3.29,
+                    10.85,
+                    0.14,
+                    if snow { SNOW } else { SLATE },
+                );
+                h.block(
+                    [c[0] - 0.16, c[0] + 0.16],
+                    [10.72, 11.15],
+                    [c[1] - 0.16, c[1] + 0.16],
+                    ZINC,
+                );
+            }
+            1 => {
+                // Historic logging sled, end-grain courses, carved woodsman.
+                h.block([0.08, w - 0.08], [0., 0.36], [0.08, d - 0.08], STONE);
+                for z in [2.7, d - 2.7] {
+                    h.block([0.72, w * 0.63], [0.36, 0.62], [z - 0.22, z + 0.22], IRON);
+                    h.block([0.45, 1.08], [0.62, 0.93], [z - 0.24, z + 0.24], IRON);
+                    h.block([1.35, w * 0.61], [0.72, 1.0], [z - 0.23, z + 0.23], CEDAR);
+                }
+                for (i, cy) in [(4, 1.68), (3, 2.70), (2, 3.72)] {
+                    for n in 0..i {
+                        let x = 1.75 + n as f32 * 1.62 + (4 - i) as f32 * 0.81;
+                        let a = 3.25;
+                        let b = d - 3.25;
+                        for j in 0..12 {
+                            let t = j as f32 * std::f32::consts::TAU / 12.;
+                            let u = (j + 1) as f32 * std::f32::consts::TAU / 12.;
+                            let p = |a: f32, z: f32| [x + a.cos() * 0.75, cy + a.sin() * 0.75, z];
+                            h.panel(
+                                [p(t, a), p(u, a), p(u, b), p(t, b)],
+                                if j % 3 == 0 { TIMBER } else { CEDAR },
+                            );
+                        }
+                        // concentric end-grain discs facing south
+                        for (r, col) in
+                            [(0.74, TIMBER), (0.58, CREAM), (0.36, CEDAR), (0.21, CREAM)]
+                        {
+                            for j in 0..12 {
+                                let t = j as f32 * std::f32::consts::TAU / 12.;
+                                let u = (j + 1) as f32 * std::f32::consts::TAU / 12.;
+                                let z = a - 0.03 * (1. - r);
+                                h.panel(
+                                    [
+                                        [x, cy, z],
+                                        [x + r * t.cos(), cy + r * t.sin(), z],
+                                        [x + r * u.cos(), cy + r * u.sin(), z],
+                                        [x + 0.001, cy, z],
+                                    ],
+                                    col,
+                                );
+                            }
+                        }
+                    }
+                }
+                let x = w - 3.5;
+                let z = d / 2.;
+                h.block([x - 1.3, x + 1.3], [0.35, 0.7], [z - 1.1, z + 1.1], SLATE);
+                for off in [-0.65, 0.65] {
+                    h.block(
+                        [x + off - 0.40, x + off + 0.40],
+                        [0.7, 2.5],
+                        [z - 0.47, z + 0.47],
+                        BLUE,
+                    );
+                    h.block(
+                        [x + off - 0.45, x + off + 0.45],
+                        [0.7, 1.18],
+                        [z - 0.79, z + 0.51],
+                        TIMBER,
+                    );
+                }
+                h.block([x - 1.15, x + 1.15], [2.5, 4.8], [z - 0.65, z + 0.65], RED);
+                for i in 0..4 {
+                    let y = 2.6 + i as f32 * 0.55;
+                    h.block(
+                        [x - 1.17, x + 1.17],
+                        [y, y + 0.11],
+                        [z - 0.68, z + 0.68],
+                        TIMBER,
+                    );
+                }
+                h.block(
+                    [x - 0.68, x + 0.68],
+                    [4.8, 6.0],
+                    [z - 0.63, z + 0.63],
+                    CREAM,
+                );
+                h.block(
+                    [x - 0.62, x + 0.62],
+                    [4.8, 5.18],
+                    [z - 0.74, z - 0.59],
+                    TIMBER,
+                );
+                h.block([x - 0.83, x + 0.83], [5.9, 6.23], [z - 0.77, z + 0.77], RED);
+                h.block(
+                    [x - 0.60, x + 0.60],
+                    [6.23, 6.58],
+                    [z - 0.55, z + 0.55],
+                    RED,
+                );
+                h.block(
+                    [x + 1.5, x + 1.68],
+                    [1.2, 6.4],
+                    [z - 0.20, z + 0.20],
+                    TIMBER,
+                );
+                h.block(
+                    [x + 1.65, x + 2.5],
+                    [5.35, 6.35],
+                    [z - 0.26, z + 0.26],
+                    ZINC,
+                );
+            }
+            2 => {
+                for dep in [0.22, d - 1.75] {
+                    h.block([0., w], [0., 0.34], [dep, dep + 1.53], SLATE);
+                    for x in [0.35, w - 1.8] {
+                        h.block([x, x + 1.42], [0.3, 7.4], [dep, dep + 1.4], BLUE);
+                        for q in [0.2, 1.1] {
+                            h.block(
+                                [x + q, x + q + 0.12],
+                                [0.45, 7.54],
+                                [dep - 0.05, dep + 1.5],
+                                ZINC,
+                            );
+                        }
+                        h.block(
+                            [x - 0.08, x + 1.50],
+                            [7.27, 7.57],
+                            [dep - 0.10, dep + 1.48],
+                            if snow { SNOW } else { IRON },
+                        );
+                    }
+                    h.block([1.25, w - 1.25], [4.6, 4.85], [dep, dep + 0.34], BLUE);
+                    h.block([1.25, w - 1.25], [6.6, 6.9], [dep, dep + 0.34], BLUE);
+                    for i in 0..6 {
+                        let x = 1.45 + i as f32 * (w - 2.9) / 6.;
+                        let right = 1.45 + (i + 1) as f32 * (w - 2.9) / 6.;
+                        h.block(
+                            [x - 0.075, x + 0.075],
+                            [0.34, 4.75],
+                            [dep + 0.08, dep + 0.24],
+                            ZINC,
+                        );
+                        brace(&mut h, [x, 4.8], [right, 6.66], dep, 0.075, ZINC);
+                        brace(&mut h, [x, 6.66], [right, 4.8], dep, 0.075, ZINC);
+                    }
+                }
+                // Twin crossbars well above the native walking surface.
+                for x in [0.55, w - 1.45] {
+                    h.block([x, x + 0.92], [6.95, 7.45], [0.25, d - 0.25], BLUE);
+                    lit(
+                        &mut h,
+                        start,
+                        [x + 0.16, x + 0.76],
+                        [5.6, 6.02],
+                        [0.06, 0.27],
+                        GOLD,
+                    );
+                }
+                // Suspended operator cabin's base is above actor head height.
+                h.block(
+                    [w / 2. - 1.15, w / 2. + 1.15],
+                    [5.0, 6.65],
+                    [d - 1.85, d - 0.22],
+                    BLUE,
+                );
+                window(&mut h, start, w / 2. - 0.82, 5.34, 1.64, 0.84, d - 1.87);
+                h.block(
+                    [w / 2. - 1.27, w / 2. + 1.27],
+                    [6.65, 6.86],
+                    [d - 1.97, d - 0.12],
+                    if snow { SNOW } else { IRON },
+                );
+            }
+            _ => {
+                h.block([0.25, w - 0.25], [0., 0.4], [0.25, d - 0.25], STONE);
+                for x in [0.55, w - 0.75] {
+                    h.block([x, x + 0.2], [0.4, 2.8], [1.05, 2.95], BLUE);
+                }
+                h.block([0.72, w - 0.72], [0.55, 2.1], [1.25, 2.75], SLATE);
+                for y in [0.7, 1.12, 1.54, 1.96] {
+                    h.block([0.70, w - 0.70], [y, y + 0.08], [1.13, 2.87], ZINC);
+                }
+                h.block(
+                    [0.45, w - 0.45],
+                    [2.65, 2.9],
+                    [0.8, 3.2],
+                    if snow { SNOW } else { IRON },
+                );
+            }
+        }
+        let range = start..mesh.solid.positions.len();
+        mesh.solid.cutaway_ranges.push(range.clone());
+        mesh.depth_coverage_solid_ranges.push(range.clone());
+        mesh.rigid_buildings
+            .push(super::super::rigid_buildings::Building {
+                vertices: range,
+                doorway: Vec2::new(west + w * g.tile_width / 2., south - g.tile_height / 2.),
+            });
+        for y in 0..height {
+            if blocked(y) {
+                for x in 0..width {
+                    claimed[(top + y) * g.width + left + x] = true;
+                }
+                super::super::mark_authored_rect(
+                    mesh,
+                    g,
+                    [left, top + y, width, 1],
+                    "north-city-landmark",
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn northern_landmarks_exactly_keep_public_bridge_deck_walkable() {
+    use crate::mesh::tests as fixture;
+    for &l in LANDMARKS {
+        let [w, d] = l.span.map(|x| x * 2);
+        let mut sources = Vec::new();
+        for y in 0..d {
+            for x in 0..w {
+                let mut s =
+                    fixture::source_with_tile(landmark_id(l, y), (x % 4) as u8, (y % 4) as u8, 6);
+                s.tileset_id = l.bank.into();
+                sources.push(s);
+            }
+        }
+        let mut f = fixture::frame(w as u32, d as u32, sources);
+        f.map_id = l.owner.into();
+        f.grid_origin = bevy::prelude::IVec2::new(l.at[0] * 2, l.at[1] * 2);
+        let g = GridGeometry {
+            width: w,
+            height: d,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![None; w * d],
+            ..Default::default()
+        };
+        let mut claimed = vec![false; w * d];
+        append_landmarks(
+            &mut mesh,
+            &f,
+            &f.tiles.iter().collect::<Vec<_>>(),
+            &g,
+            &mut claimed,
+        );
+        assert_eq!(mesh.rigid_buildings.len(), 1);
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .all(|v| v.iter().all(|n| n.is_finite()))
+        );
+        for y in 0..d {
+            let should_claim = l.kind != 2 || y < 2 || y >= d - 2;
+            assert!(
+                claimed[y * w..(y + 1) * w]
+                    .iter()
+                    .all(|&v| v == should_claim)
+            );
+        }
+    }
+}

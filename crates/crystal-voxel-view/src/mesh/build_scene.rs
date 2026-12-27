@@ -810,6 +810,9 @@ fn build_terrain_mesh_internal_with_background(
     let mut claimed_by_building = vec![false; cell_count];
     let mut claimed_by_tree = live_claimed;
     glacier_clearing::append(&mut mesh, &geometry, &clearing, &mut claimed_by_tree);
+    if authored_enabled && images.is_some() {
+        minnesota_architecture::append_landmarks(&mut mesh, frame, &original_cells, &geometry, &mut claimed_by_tree);
+    }
     if authored_enabled && crate::cave_water::outdoor(frame.map_id.as_ref()) {
         // Exterior Johto seas share the Den's exact complete whirlpool art.
         // Native funnels retain the local water phase and authoritative tiles.
@@ -2865,3 +2868,4 @@ fn build_terrain_mesh_internal_with_background(
     mesh.understory_coverage = HashMap::new();
     Ok(mesh)
 }
+
