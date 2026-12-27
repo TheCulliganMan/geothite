@@ -327,6 +327,7 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
                 v(0.062, 0.024, 0.011),
             );
         }
+        Mark::Medic if d.cut == Cut::Work => {}
         Mark::Medic => {
             m.block(C, a, v(-0.202, 2.116, 0.286), v(0.084, 0.026, 0.024));
             m.block(C, a, v(-0.202, 2.116, 0.288), v(0.026, 0.082, 0.024));

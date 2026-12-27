@@ -267,6 +267,10 @@ fn smooth_trouser_front(m: &mut Figure, start: usize) {
 }
 
 fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
+    if d.cut == Cut::Work && d.mark == Mark::Medic {
+        clinical_scrubs(m, d, b);
+        return;
+    }
     let varel = d.mark == Mark::Whistle;
     let lapel = matches!(d.cut, Cut::Peacoat | Cut::Formal | Cut::Coat | Cut::Blazer);
     let strap = matches!(d.mark, Mark::Pack | Mark::Rescue) || d.cut == Cut::Work;
@@ -282,7 +286,17 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
         Mark::Spark | Mark::Cape | Mark::Armor | Mark::Star | Mark::Watch => d.accent,
         _ => d.trim,
     };
-    let neck = if matches!(
+    // These exact white-coated designs share a tan cuff/collar swatch;
+    // the actual native lab silhouette has slate clothing beneath the coat.
+    let lab_layer = matches!(
+        d.source,
+        "mn_resident_scientist_wardrobe_gray"
+            | "mn_local_botanist_wardrobe_silver"
+            | "mn_local_pharmacist_wardrobe_silver"
+    );
+    let neck = if lab_layer {
+        d.bottom
+    } else if matches!(
         d.mark,
         Mark::Armor | Mark::Watch | Mark::Earrings | Mark::Cuffs
     ) || matches!(d.cut, Cut::Gi | Cut::Race)
@@ -692,6 +706,103 @@ fn jacket(m: &mut Figure, d: &Design, b: &Bodice, tucked: bool) {
     }
 }
 
+/// `civilian_looks::scrubs` draws clinical workwear, not a tradesman's
+/// suspenders. Preserve the chosen garment colors and the underlying body,
+/// and translate the actual V neck, dark chart pocket and medical pin into
+/// fitted fabric. All seams follow the same native chest/hip blends.
+fn clinical_scrubs(m: &mut Figure, d: &Design, b: &Bodice) {
+    let edge = shade(d.top, 0.72);
+    for (side, _, _) in SIDES {
+        b.paint(
+            m,
+            d.trim,
+            side,
+            0.025,
+            &[
+                (2.255, 0.004, 0.037),
+                (2.340, 0.054, 0.096),
+                (2.430, 0.107, 0.150),
+                (2.500, 0.128, 0.165),
+            ],
+        );
+        b.paint(
+            m,
+            edge,
+            side,
+            0.027,
+            &[
+                (2.255, 0.037, 0.051),
+                (2.340, 0.096, 0.106),
+                (2.430, 0.150, 0.160),
+                (2.500, 0.165, 0.172),
+            ],
+        );
+        // Hip-level cloth pockets, not chest tool-loop buckles.
+        let pocket = [
+            (1.441, 0.080, 0.251),
+            (1.480, 0.070, 0.271),
+            (1.625, 0.074, 0.267),
+            (1.650, 0.080, 0.259),
+        ];
+        b.paint(m, edge, side, 0.019, &pocket);
+        b.paint(
+            m,
+            shade(d.top, 1.05),
+            side,
+            0.031,
+            &pocket.map(|(y, l, r)| (y + 0.006, l + 0.012, r - 0.012)),
+        );
+        b.paint(
+            m,
+            d.trim,
+            side,
+            0.038,
+            &[(1.630, 0.086, 0.246), (1.642, 0.086, 0.246)],
+        );
+    }
+    // Native 2D scrubs use n (indigo), m (cyan) and g (gold) on
+    // the chest pocket. Keep the same exact accessory inks in 3D.
+    b.paint(
+        m,
+        0x293153,
+        -1.,
+        0.033,
+        &[(1.948, 0.122, 0.257), (2.094, 0.122, 0.257)],
+    );
+    b.paint(
+        m,
+        0x79d5f2,
+        -1.,
+        0.041,
+        &[(2.047, 0.142, 0.237), (2.087, 0.142, 0.237)],
+    );
+    // A sewn cross on the opposite chest remains readable during both walks
+    // and reaches. No floating rigid prop or arbitrary organization mark.
+    b.paint(
+        m,
+        d.trim,
+        1.,
+        0.035,
+        &[(1.980, 0.142, 0.246), (2.098, 0.142, 0.246)],
+    );
+    b.paint(
+        m,
+        d.accent,
+        1.,
+        0.042,
+        &[(2.025, 0.154, 0.234), (2.051, 0.154, 0.234)],
+    );
+    b.paint(
+        m,
+        d.accent,
+        1.,
+        0.043,
+        &[(1.998, 0.181, 0.207), (2.077, 0.181, 0.207)],
+    );
+    // The loose top sits over the trousers without a belt or brass buckle.
+    b.band(m, shade(d.top, 0.86), 1.362, 0.028, 0.010);
+}
+
 fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
     let life = d.mark == Mark::Rescue;
     let c = if life {
@@ -763,5 +874,38 @@ fn braces(m: &mut Figure, d: &Design, b: &Bodice, s: f32) {
                 .blend(b, t)
                 .lit(if i == 0 || i == 6 { 0.719 } else { 1. })
         });
+    }
+}
+
+#[cfg(test)]
+mod medical_tests {
+    use super::*;
+    #[test]
+    fn clinical_workwear_is_not_tradesman_suspenders() {
+        for id in [
+            "mn_resident_nurse_wardrobe_deep",
+            "mn_resident_nurse_wardrobe_blue",
+            "mn_resident_scientist_wardrobe_scrubs",
+            "mn_resident_scientist_wardrobe_young",
+        ] {
+            let model = super::super::Model::find(id).expect("native clinic wardrobe");
+            let d = model.design();
+            assert!(d.cut == Cut::Work);
+            assert!(d.mark == Mark::Medic);
+            let b = Bodice::new(d, d.female && d.width < 1.);
+            let mut m = Figure::default();
+            jacket(&mut m, d, &b, false);
+            assert!(m.positions.len() > 100);
+            assert!(m.positions.iter().flatten().all(|v| v.is_finite()));
+            // Only the hem goes around the back; a full cream X across the
+            // shoulders wrongly turned scrubs into industrial overalls.
+            assert!(m.positions.iter().all(|p| p[2] >= 0. || p[1] < 1.42));
+            assert!(m.joints.iter().all(|j| j[0] <= SHOULDERS));
+            assert!(
+                m.weights
+                    .iter()
+                    .all(|w| (w.iter().sum::<f32>() - 1.).abs() < 0.0001)
+            );
+        }
     }
 }
