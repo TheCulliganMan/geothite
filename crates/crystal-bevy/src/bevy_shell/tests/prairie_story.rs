@@ -499,8 +499,10 @@ fn cinematic_tail_loss_blackout_reentry_actual_win() {
     assert!(state.storage.party.add_pokemon(reserve));
     state.sync_party_from_storage();
     mark_runtime_snapshot_dirty(&mut c.shell);
-    finish(&mut c);
-    travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 14));
+    c.wait_frames(64).expect("initial scene presentation");
+    if c.snapshot().expect("tail initial").ui.text.is_none() && !c.has_pending_script_work() {
+        travel(&mut c, GameButton::Up, "MnR03C00R01", (18, 14));
+    }
     super::northstar_ice_lair::page(&mut c, "MnN2SouthTailChallengeText");
     assert!(!super::rochester_earned::try_battle(
         &mut c,
@@ -522,7 +524,7 @@ fn cinematic_tail_loss_blackout_reentry_actual_win() {
             .iter()
             .all(|p| p.pokemon.hp > 0)
     );
-    super::northstar_arc_campaign::switch_lead(&mut c, 1);
+    super::minnesota_gyms::northstar_arc_campaign::switch_lead(&mut c, 1);
     let (outside, inside) =
         super::native_city_ports::city_port(&r, "MnMankato", "MnMankatoPokecenter1F");
     indoor_walk(&mut c, &r, inside);
