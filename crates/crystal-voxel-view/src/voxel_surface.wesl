@@ -2271,8 +2271,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         dot(surface.material.reflectance, vec3<f32>(0.333333)) * 0.08, 0.0);
     if source_paving { response = vec3<f32>(0.94, 0.025, 0.30); }
     if source_fabric { response = vec3<f32>(0.98, 0.02, 0.15); }
-    if ns_floor {
-        let k=floor((in.uv.y-10000.0)/1024.0);
+    if ns_floor_kind >= 0.0 {
+        let k=ns_floor_kind;
         let cloth=(k==3.0 || k==4.0 || k==7.0 || k==8.0);
         response=select(select(vec3<f32>(0.42,0.035,0.55),vec3<f32>(0.64,0.035,0.55),k<=2.0),vec3<f32>(0.94,0.02,0.18),cloth);
     }
