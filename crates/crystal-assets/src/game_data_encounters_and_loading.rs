@@ -1894,6 +1894,74 @@ impl GameDataSet {
         ))
     }
 
+    /// Explicitly declare every named trainer battle receipt used by the
+    /// installed map modules. A native `trainer` command itself supplies
+    /// the victory flag, even where no separate `setevent` opcode exists.
+    ///
+    /// Run after regional materializers have finished allocating their own
+    /// events. Existing numeric IDs are left untouched, including scoped
+    /// map constants. Missing names receive stable, lexically sorted IDs
+    /// above the highest existing event number. This is a declaration only:
+    /// no flags are awarded or cleared in player saves.
+    ///
+    /// # Errors
+    /// Returns an error if the existing event ID space cannot fit all new
+    /// declarations.
+    pub fn materialize_trainer_event_receipts(&mut self) -> Result<Vec<String>> {
+        let receipts = self
+            .maps
+            .values()
+            .flat_map(|module| {
+                module.trainer_scripts.values().chain(
+                    module
+                        .scripted_trainer_battles
+                        .iter()
+                        .map(|battle| &battle.request),
+                )
+            })
+            .map(|request| request.event_flag.as_str())
+            .filter(|flag| flag.starts_with("EVENT_"))
+            .map(str::to_owned)
+            .collect::<std::collections::BTreeSet<_>>();
+        let missing = receipts
+            .into_iter()
+            .filter(|flag| {
+                !self.saved_story_event_constant_declares_flag(flag)
+                    && !self
+                        .initialize_events
+                        .event_flags
+                        .iter()
+                        .any(|known| known == flag)
+            })
+            .collect::<Vec<_>>();
+        if missing.is_empty() {
+            return Ok(missing);
+        }
+        let constants = &mut self.story_event_script_constants;
+        let last = constants
+            .global
+            .iter()
+            .chain(constants.maps.values().flatten())
+            .filter(|(name, _)| name.starts_with("EVENT_"))
+            .filter_map(|(_, value)| u16::try_from(*value).ok())
+            .max()
+            .unwrap_or(0);
+        let count = u16::try_from(missing.len()).context("trainer receipt event count")?;
+        last.checked_add(count)
+            .context("trainer receipt event ID capacity")?;
+        for (index, flag) in missing.iter().enumerate() {
+            let id = last + u16::try_from(index + 1)?;
+            anyhow::ensure!(
+                constants
+                    .global
+                    .insert(flag.clone(), i64::from(id))
+                    .is_none(),
+                "trainer receipt {flag} was already declared"
+            );
+        }
+        Ok(missing)
+    }
+
     pub fn saved_event_flag_exists(&self, flag: &str) -> bool {
         self.initialize_events
             .event_flags
