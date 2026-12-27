@@ -1,3 +1,4 @@
+mod basin_interlock;
 mod studio_playback;
 mod manor_echoes;
 use crate::runtime_script_authoring::text;
@@ -2020,6 +2021,7 @@ impl GameDataSet {
             Ok(())
         })?;
         edit(self, "MnBoundaryCrossing", |_, room| {
+            basin_interlock::install(room)?;
             let program = room
                 .scripts
                 .get_mut("MnBasinLake")

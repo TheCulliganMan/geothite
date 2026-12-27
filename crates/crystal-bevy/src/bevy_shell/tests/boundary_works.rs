@@ -912,7 +912,11 @@ fn raise_floats(
         assert!(!event(&c, flag) && path(&mut c, r, (bridge, top)).is_none());
         talk(&mut c, Up);
         choice(&mut c, true);
-        page(&mut c, &format!("MnBasin{side}DoneText"));
+        if index == 1 && r.data().maps[CROSSING].scripts.contains_key("MnQualityBasinPairEngaged") {
+            page(&mut c, "MnQualityBasinPairEngagedText");
+        } else {
+            page(&mut c, &format!("MnBasin{side}DoneText"));
+        }
         finish(&mut c);
         assert!(path(&mut c, r, (bridge, bottom)).is_some());
         c = save(&mut c, root, r, &format!("works-{route}-{index}"));
@@ -923,12 +927,71 @@ fn raise_floats(
         walk(&mut c, r, (bridge, bottom));
         walk(&mut c, r, (gauge, 60));
         talk(&mut c, Up);
-        page(&mut c, &format!("MnBasin{side}HighText"));
+        if index == 1 && r.data().maps[CROSSING].scripts.contains_key("MnQualityBasinPairEngaged") {
+            page(&mut c, "MnBasinBothFloatsText");
+        } else {
+            page(&mut c, &format!("MnBasin{side}HighText"));
+        }
         finish(&mut c);
         assert_eq!(path(&mut c, r, (49, 41)).is_some(), index == 1);
     }
     assert!(event(&c, WEST) && event(&c, EAST));
     Ok(c)
+}
+
+#[test]
+#[ignore = "requires final installed Basin and isolated event checkpoints"]
+fn boundary_works_paired_interlock_reports_real_gauge_state() -> Result<()> {
+    let (root, r, _) = interior_life::load();
+    assert!(r.data().maps[CROSSING].scripts.contains_key("MnQualityBasinPairEngaged"));
+    let flags = [
+        CLEAR, CHIEF, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH, ISOLATED,
+        POWER, DRAINED, PONTOON, EVAC,
+    ];
+    for (first, second, control, notice, first_text) in [
+        (WEST, EAST, (73, 38), (37, 60), "MnBasinWestHighText"),
+        (EAST, WEST, (25, 40), (63, 60), "MnBasinEastHighText"),
+    ] {
+        let earned = flags.into_iter().chain([first]).collect::<Vec<_>>();
+        let mut c = checkpoint(&root, &r, CROSSING, notice, &earned)?;
+        talk(&mut c, Up);
+        page(&mut c, first_text);
+        finish(&mut c);
+        assert!(event(&c, first) && !event(&c, second));
+        assert!(path(&mut c, &r, (49, 41)).is_none());
+        let gauge = |c: &VisibleShellController| {
+            let m = &c.shell.shell.session().overworld().map;
+            [m.metatile_at(23, 29), m.metatile_at(25, 29)]
+        };
+        assert_eq!(gauge(&c).map(|g| g == Some(9)), [first == WEST, first == EAST]);
+        // Start directly at the other real control, a focused save checkpoint
+        // rather than walking the whole cavern or campaign.
+        let mut c = checkpoint(&root, &r, CROSSING, control, &earned)?;
+        talk(&mut c, Up);
+        choice(&mut c, false);
+        finish(&mut c);
+        assert!(!event(&c, second));
+        talk(&mut c, Up);
+        choice(&mut c, true);
+        page(&mut c, "MnQualityBasinPairEngagedText");
+        finish(&mut c);
+        assert_eq!(gauge(&c), [Some(9), Some(9)]);
+        assert!(event(&c, first) && event(&c, second));
+        assert!(path(&mut c, &r, (49, 41)).is_some());
+        talk(&mut c, Up);
+        page(&mut c, "MnBasinBothFloatsText");
+        finish(&mut c);
+        for held in [KEEPER, REEDBED, LAKE, FOREMAN, REED, RELEASED, RESTORED] {
+            assert!(!event(&c, held), "paired floats gave {held}");
+        }
+        let mut c = checkpoint(&root, &r, CROSSING, notice, &flags.into_iter()
+            .chain([first, second]).collect::<Vec<_>>())?;
+        talk(&mut c, Up);
+        page(&mut c, "MnBasinBothFloatsText");
+        finish(&mut c);
+        assert_eq!(gauge(&c), [Some(9), Some(9)]);
+    }
+    Ok(())
 }
 
 #[test]
