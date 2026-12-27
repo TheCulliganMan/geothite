@@ -1416,6 +1416,69 @@ impl GameDataSet {
                 c("disappear", &["MN_N2_LATE_CEDARREVEAL"]),
                 c("jumptext", &["MnCedarOpenedText"]),
             ]);
+            // Give the rack reveal to the permanent shop assistant. The
+            // actor must stand on the floor immediately north of the rack
+            // when it changes. Retain the old scene for unusual radio entry
+            // positions or a future altered interior layout.
+            const ASSISTANT: &str = "MN_BOUNDARY_SURVEY_ASSISTANT";
+            let path = [(4,3),(5,3),(6,3),(7,3),(8,3),(9,3),(10,3),(11,3),
+                (11,4),(11,5),(11,6),(11,7),(12,7)];
+            if room.objects.iter().any(|o| {
+                o.object_identifier.as_deref() == Some(ASSISTANT)
+                    && (o.x,o.y) == (3,3)
+                    && o.move_range_x == 0 && o.move_range_y == 0
+            }) && path.into_iter().all(|(x,y)| floor(data,room,x,y)) {
+                for (label, steps) in [
+                    ("MnN2LateCedarAssistantRack", ["RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","RIGHT","DOWN","DOWN","DOWN","DOWN","RIGHT"]),
+                    ("MnN2LateCedarAssistantDesk", ["LEFT","UP","UP","UP","UP","LEFT","LEFT","LEFT","LEFT","LEFT","LEFT","LEFT","LEFT"]),
+                ] {
+                    let mut moves = steps.into_iter().map(|dir| c("step", &[dir])).collect::<Vec<_>>();
+                    moves.push(c("step_end", &[]));
+                    put(room,label,moves);
+                }
+                // After the distress call and LATCH, choose the authored
+                // staging only from an actual front-door or Hale encounter
+                // square. Not from the assistant's own aisle.
+                let after_call = reveal.iter().position(|row| row == &c("scall", &[&pose]))
+                    .context("Cedar reveal staging")?;
+                let fallback = reveal.split_off(after_call);
+                put(room,"MnN2LateCedarRevealFallback",fallback);
+                reveal.push(c("readvar", &["VAR_XCOORD"]));
+                for (x, ys) in [(8, &[5,11][..]), (9,&[4,6,11][..]), (10,&[5][..]),(12,&[4][..])] {
+                    let label = format!("MnN2LateCedarRackX{x}");
+                    reveal.push(c("ifequal", &[&x.to_string(),&label]));
+                    let mut checks = vec![c("readvar", &["VAR_YCOORD"])];
+                    for y in ys {
+                        checks.push(c("ifequal", &[&y.to_string(),"MnN2LateCedarAssistantReveal"]));
+                    }
+                    checks.push(c("sjump", &["MnN2LateCedarRevealFallback"]));
+                    put(room,&label,checks);
+                }
+                reveal.push(c("sjump", &["MnN2LateCedarRevealFallback"]));
+                let mut acted = vec![
+                    c("appear", &[ASSISTANT]),
+                    c("applymovement", &[ASSISTANT,"MnN2LateCedarAssistantRack"]),
+                    c("faceobject", &[ASSISTANT,"PLAYER"]),
+                    c("setlasttalked", &[ASSISTANT]),
+                ];
+                acted.extend(say("MnN2LateCedarRevealText"));
+                acted.extend([
+                    c("turnobject", &[ASSISTANT,"DOWN"]),
+                    c("showemote", &["EMOTE_SHOCK",ASSISTANT,"12"]),
+                    c("setevent", &[LINK]),
+                    c("changeblock", &["12","8","10"]),
+                    c("refreshmap", &[]),
+                    c("turnobject", &[ASSISTANT,"LEFT"]),
+                ]);
+                acted.extend(say("MnCedarOpenedText"));
+                acted.extend([
+                    c("setlasttalked", &["-1"]),
+                    c("applymovement", &[ASSISTANT,"MnN2LateCedarAssistantDesk"]),
+                    c("turnobject", &[ASSISTANT,"DOWN"]),
+                    c("end", &[]),
+                ]);
+                put(room,"MnN2LateCedarAssistantReveal",acted);
+            }
             put(room, "MnShelterBoatOnAir", reveal);
             put(
                 room,
