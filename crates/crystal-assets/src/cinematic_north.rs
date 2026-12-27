@@ -990,6 +990,10 @@ impl GameDataSet {
                 attrs.map_events_label.as_deref().context("event section")?,
                 &m,
             )?;
+            // The assembler otherwise returns the cached old map before parsing split payloads.
+            self.maps
+                .remove(id)
+                .context("replace cached north scene map")?;
             let mut next = self
                 .assemble_map_module_from_compiled_payloads(id)
                 .with_context(|| format!("north cinematic rebuild {id}"))?;
