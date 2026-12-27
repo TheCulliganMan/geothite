@@ -109,6 +109,18 @@ impl Stream {
     }
 }
 
+/// A stationary fully published grove does not need to re-enter the scene
+/// synchronizer solely because it owns a stream. Sun changes can alter the
+/// shadow-caster footprint even when the player stands still, so compare the
+/// exact light direction and never bypass pending/battle interest.
+pub(super) fn idle_selection_complete(cache: &TerrainRevisionCache, sun: Option<Vec3>) -> bool {
+    cache.groves.as_ref().is_none_or(|stream| {
+        stream.active.len() == stream.source.len()
+            && stream.battle_area.is_none()
+            && stream.stable.is_some_and(|key| key.sun == sun)
+    })
+}
+
 pub(super) fn clear_battle_interest(cache: &mut TerrainRevisionCache) {
     if let Some(stream) = cache.groves.as_mut()
         && stream.battle_area.take().is_some()
@@ -683,6 +695,34 @@ fn sync_interest(
 #[cfg(test)]
 mod tests {
     #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn idle_grove_fast_path_requires_full_publication_and_unchanged_sun() {
+        let (_, source) = crate::world_stream::test_frames::grove_window();
+        let library = Arc::new(crate::forest_instances::Library::default());
+        let mut cache = TerrainRevisionCache {
+            groves: Some(Stream::new(source, library)),
+            ..default()
+        };
+        assert!(!idle_selection_complete(&cache, None));
+        let stream = cache.groves.as_mut().unwrap();
+        for i in 0..stream.source.len() {
+            stream.active.insert(i, Entity::PLACEHOLDER);
+        }
+        stream.stable = Some(CameraKey {
+            matrix: Mat4::IDENTITY,
+            offset: Vec3::ZERO,
+            sun: None,
+            ground: 0.,
+        });
+        assert!(idle_selection_complete(&cache, None));
+        assert!(!idle_selection_complete(&cache, Some(Vec3::Y)));
+        cache.groves.as_mut().unwrap().battle_area =
+            Some(Rect::from_corners(Vec2::ZERO, Vec2::ONE));
+        assert!(!idle_selection_complete(&cache, None));
+        cache.groves = None;
+        assert!(idle_selection_complete(&cache, None));
+    }
+
     #[test]
     fn field_updates_keep_the_battle_neighborhood_resident_during_entry() {
         use bevy::math::proj;

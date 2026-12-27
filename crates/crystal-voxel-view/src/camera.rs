@@ -244,7 +244,12 @@ impl VoxelCameraControls {
             .find(|a| a.id == crystal_render_api::VisualActorId::Player)
             && let Some((height, arc)) =
                 crate::footing::traversal_height(frame, player, heights, traversal)
-            && arc > 0.0
+            && let Some(step) = traversal
+                .filter(|t| t.map_id == frame.map_id)
+                .and_then(|t| t.step)
+            && !player.source_id.ends_with("_bike")
+            && !player.source_id.starts_with("surf")
+            && !crate::new_bark_actors::is_canoe(player)
         {
             let ground = crate::footing::resolved_footing_height(
                 frame,
@@ -252,22 +257,97 @@ impl VoxelCameraControls {
                 heights,
             )
             .unwrap_or(height);
-            let step = traversal.and_then(|t| t.step).unwrap();
             let offset = Vec2::Y * frame.tile_size.y;
-            let from = crate::footing::resolved_footing_height(frame, step.from + offset, heights)
-                .unwrap_or(ground);
-            let to = crate::footing::resolved_footing_height(frame, step.to + offset, heights)
-                .unwrap_or(ground);
-            let camera_height = if self.first_person {
-                height
-            } else {
-                from + (to - from) * step.progress.clamp(0.0, 1.0)
-            };
-            pose.eye.y += camera_height - ground;
-            pose.target.y += camera_height - ground;
+            let from_point = step.from + offset;
+            let to_point = step.to + offset;
+            let progress = step.progress.clamp(0., 1.);
+            // Ordinary flat ground is by far the common case. The actor pose
+            // already sampled native support; avoid repeating the expensive
+            // stair/terrace queries if the raw endpoint levels agree.
+            if arc == 0.0 && same_raw_support(frame, from_point, to_point, heights) {
+                return pose;
+            }
+            if let (Some(from), Some(to)) = (
+                camera_endpoint_height(frame, from_point, heights),
+                camera_endpoint_height(frame, to_point, heights),
+            ) {
+                // The horizontal pivot is already the authoritative subframe
+                // foot. Do not add a second lag/interpolation layer to it.
+                let camera_height = if arc > 0.0 {
+                    if self.first_person {
+                        height
+                    } else {
+                        from + (to - from) * progress
+                    }
+                } else if [from_point, to_point].into_iter().any(|point| {
+                    crate::footing::tile_at_visual_point(frame, point + Vec2::Y * 0.01).is_some_and(
+                        |cell| {
+                            crate::mesh::lighthouse_stair_support(frame, cell, point, heights)
+                                .is_some()
+                                || crate::mesh::mountain_walking_surface(frame, cell)
+                        },
+                    )
+                }) {
+                    ground
+                } else {
+                    grounded_camera_height(ground, from, to, progress, frame.tile_size.y)
+                };
+                pose.eye.y += camera_height - ground;
+                pose.target.y += camera_height - ground;
+            }
         }
         pose
     }
+}
+
+fn same_raw_support(
+    frame: &crystal_render_api::VisualWorldFrame,
+    from: Vec2,
+    to: Vec2,
+    heights: &[f32],
+) -> bool {
+    let sample = |point| {
+        let tile = crate::footing::tile_at_visual_point(frame, point + Vec2::Y * 0.01)?;
+        heights
+            .get(tile.y as usize * frame.grid_size.x as usize + tile.x as usize)
+            .copied()
+            .filter(|h| h.is_finite())
+    };
+    matches!((sample(from),sample(to)),(Some(a),Some(b)) if a==b)
+}
+
+// No fallback to zero for an endpoint outside the retained window. A camera
+// must not sweep toward missing terrain during a route/map publication.
+fn camera_endpoint_height(
+    frame: &crystal_render_api::VisualWorldFrame,
+    point: Vec2,
+    heights: &[f32],
+) -> Option<f32> {
+    crate::footing::tile_at_visual_point(frame, point + Vec2::Y * 0.01)?;
+    crate::footing::resolved_footing_height(frame, point, heights)
+}
+
+// Flat/ordinary movement has zero camera lag. A resolved support often jumps
+// between two small height plateaus halfway through the same visual step.
+// Interpolate just that vertical step on the existing native clock. Authentic
+// continuous stairs/ramp contact (ground between its endpoints) stays exact.
+fn grounded_camera_height(ground: f32, from: f32, to: f32, progress: f32, tile: f32) -> f32 {
+    let rise = to - from;
+    let epsilon = (tile * 0.002).max(0.001);
+    if !ground.is_finite()
+        || !rise.is_finite()
+        || !progress.is_finite()
+        || rise.abs() < epsilon
+        || rise.abs() > tile
+        || ((ground - from).abs() > epsilon && (ground - to).abs() > epsilon)
+    {
+        return ground;
+    }
+    let p = progress.clamp(0., 1.);
+    // Ease only the takeoff/landing acceleration; no frame-rate state, no
+    // overshoot, no temporal lag to chase after a turn or warp.
+    let eased = p * p * (3. - 2. * p);
+    from + rise * eased
 }
 
 /// Pan within the camera plane when a clamped interior viewport would cut off
@@ -441,6 +521,36 @@ pub fn card_rotation_toward_camera(pose: VoxelCameraPose) -> Quat {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn camera_small_discrete_rise_and_descent_are_continuous_without_planar_lag() {
+        for (a, b) in [(0., 2.), (6., 0.)] {
+            let values = (0..=120)
+                .map(|n| {
+                    let p = n as f32 / 120.;
+                    grounded_camera_height(if p < 0.5 { a } else { b }, a, b, p, 8.)
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(values[0], a);
+            assert_eq!(*values.last().unwrap(), b);
+            assert!(values.windows(2).all(|v| (v[1] - v[0]).abs() < 0.08));
+        }
+        assert_eq!(
+            grounded_camera_height(3.1, 0., 6., 0.5, 8.),
+            3.1,
+            "real stairs remain exact"
+        );
+        assert_eq!(
+            grounded_camera_height(0., 0., 24., 0.4, 8.),
+            0.,
+            "large warp does not ease"
+        );
+        assert_eq!(
+            grounded_camera_height(2., 2., 2., 0.2, 8.),
+            2.,
+            "flat movement unchanged"
+        );
+    }
 
     #[test]
     fn orbit_pivots_on_interpolated_trainer_away_from_clamped_room_center() {

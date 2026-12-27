@@ -1434,6 +1434,12 @@ fn sync_voxel_view(
     if status.profiles_pending {
         status.active_frames = 0;
     }
+    let grove_sun = sun.iter().find_map(|(light, transform)| {
+        (light.shadow_maps_enabled && light.illuminance > 0.)
+            .then(|| -transform.forward().as_vec3())
+    });
+    let projection_unchanged=scene.camera.and_then(|entity| cameras.get_mut(entity).ok())
+        .is_some_and(|(_,projection,_)| !projection.is_changed());
     if status.active
         && previous_root == destination_preload::roots(&terrain_cache).next()
         && !status.terrain_pending
@@ -1442,7 +1448,9 @@ fn sync_voxel_view(
         && !frame.is_changed()
         && !settings.is_changed()
         && terrain_builds.key.is_none()
-        && terrain_cache.groves.is_none()
+        && projection_unchanged
+        && traversal.as_ref().is_none_or(|step| !step.is_changed())
+        && grove_stream::idle_selection_complete(&terrain_cache,grove_sun)
     {
         // The published frame is retained and Bevy change detection proves
         // there is no camera, actor, texture, or terrain work to synchronize.
@@ -1640,14 +1648,10 @@ fn sync_voxel_view(
             });
         if let Some(projection) = projection {
             let view_projection = projection * Mat4::look_at_rh(pose.eye, pose.target, Vec3::Y);
-            let sun = sun.iter().find_map(|(light, transform)| {
-                (light.shadow_maps_enabled && light.illuminance > 0.)
-                    .then(|| -transform.forward().as_vec3())
-            });
             status.terrain_pending |= grove_stream::sync(
                 &frame,
                 view_projection,
-                sun,
+                grove_sun,
                 &mut terrain_cache,
                 &mut commands,
                 &mut meshes,
