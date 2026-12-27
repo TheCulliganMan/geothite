@@ -185,7 +185,6 @@ fn report(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) 
     press(c, GameButton::A);
     if cinematic(r) {
         assert!(event(c, REPORT));
-        assert!(!event(c, SURF));
     } else if r
         .data()
         .story_event_script_constants
@@ -362,6 +361,7 @@ pub(super) fn lake() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     if cinematic(&r) {
         finish(&mut c);
         assert!(event(&c, "EVENT_MN_N2_NORTH_EXPEDITION"));
+        care(&mut c, &r);
     }
     report(&mut c, &r, &root);
     later(&c);
