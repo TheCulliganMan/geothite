@@ -82,21 +82,26 @@ def leaf(m,a,axis,length,width,c,kind,angle,far=False):
        "maple":[(.24,.92),(.42,.36),(.69,1.0),(.79,.30)],
        "oak":[(.20,.55),(.34,.94),(.48,.49),(.64,.78),(.78,.43)],
     }[kind]
+    length*=1.33
+    width*=1.47
     d=[a]+[a+axis*(length*t)+side*(width*w) for t,w in profile]+[a+axis*length]+[a+axis*(length*t)-side*(width*w) for t,w in reversed(profile)]
     def flatten(v):
-        v=v.copy();v.z=a.z+(v.z-a.z)*.38
+        v=v.copy();v.z=a.z+(v.z-a.z)*0.94
         return v
     ring=[m.vertex(flatten(p),color(c,.82+.18*rng.random()),True) for p in d]
     center=a+axis*length*.48
-    top=m.vertex(flatten(center+normal*length*.052),color(c,1.16),True)
-    low=m.vertex(flatten(center-normal*length*.027),color(c,.62),True)
+    top=m.vertex(flatten(center+normal*length*.12),color(c,1.16),True)
+    low=m.vertex(flatten(center-normal*length*.062),color(c,.62),True)
     for i in range(len(ring)):
         j=(i+1)%len(ring)
         m.tri(top,ring[j],ring[i]);m.tri(low,ring[i],ring[j])
     if far:
-        # Keep the widest lobe and tips, simplifying the distant leaf.
+        # Keep the actual broadest profile lobe on BOTH sides. Maple
+        # formerly selected the narrow slot (width .36), making the distant
+        # crown look bare. The closed loft retains the real leaf volume.
         mid=1+len(profile)
-        sel=[ring[i] for i in (0,2,mid,mid+2)]
+        widest=1+max(range(len(profile)),key=lambda i:profile[i][1])
+        sel=[ring[i] for i in (0,widest,mid,len(ring)-widest)]
         for i in range(4):
             j=(i+1)%4
             m.lod.extend([(top,sel[j],sel[i]),(low,sel[i],sel[j])])
@@ -104,16 +109,38 @@ def small_leaf(m,a,axis,L,w,c):
     axis=axis.normalized();side=Z.cross(axis)
     if side.length<.05:side=V(1,0,0)
     side.normalize()
+    turn=rng.uniform(-1.25,1.25)
+    side=(side*cos(turn)+axis.cross(side)*sin(turn)).normalized()
     mid=a+axis*L*.42
     ring=[a,mid+side*w,a+axis*L,mid-side*w]
     # Broad fold and narrow leaf edge, no alpha card.
-    center=mid+axis.cross(side)*L*.055
+    center=mid+axis.cross(side)*L*.10
     ids=[m.vertex(p,color(c,.83+.17*rng.random()),True) for p in ring]
     ridge=m.vertex(center,color(c,1.11),True)
-    low=m.vertex(mid-axis.cross(side)*L*.018,color(c,.66),True)
+    low=m.vertex(mid-axis.cross(side)*L*.045,color(c,.66),True)
     for j in range(4):
         m.tri(ridge,ids[(j+1)%4],ids[j])
         m.tri(low,ids[j],ids[(j+1)%4])
+# Original runtime model bounds, in Blender x/y/z. New leaf lofts use
+# exactly those extents: no canopy growth over native paths, no LOD pop,
+# no trunk or tree placement/collision changes. Every near leaf remains
+# inside the far convex hull.
+FOOTPRINTS={
+    "aspen":((-.8333645,.6317067),(-.8568498,.6766798),(0.,1.1395832)),
+    "maple":((-.9512325,.9653035),(-.8737985,.860338),(0.,1.0933167)),
+    "oak":((-1.1050425,.9228944),(-1.0143968,1.0031239),(0.,.9966158)),
+}
+def preserve_footprint(kind,m):
+    target=FOOTPRINTS[kind]
+    bounds=[(min(p[i] for p in m.p),max(p[i] for p in m.p)) for i in range(3)]
+    def fit(v,i):
+        if v<0:
+            return v*target[i][0]/bounds[i][0]
+        if v>0:
+            return v*target[i][1]/bounds[i][1]
+        return 0.
+    m.p=[tuple(fit(v,i) for i,v in enumerate(p)) for p in m.p]
+
 def sculpt(kind):
     global rng
     seed,bark,green,levels=PROFILES[kind];rng=random.Random(seed)
@@ -158,7 +185,7 @@ def sculpt(kind):
                 for k in range(2):
                     start=p.lerp(q,.42+.41*k)
                     az=a+s*(.63+.73*k)+rng.uniform(-.4,.4)
-                    axis=rotate(az)+Z*rng.uniform(-.18,.43)
+                    axis=rotate(az)+Z*rng.uniform(-.38,.65)
                     L=(.22 if kind=="aspen" else .245)*rng.uniform(.75,1.12)
                     width=L*(.29 if kind=="oak" else .41 if kind=="maple" else .37)
                     leaf(m,start,axis,L,width,color(green,rng.uniform(.72,1.28))[:3],kind,rng.uniform(-1.1,1.1),far=True)
@@ -178,12 +205,13 @@ def sculpt(kind):
             q=p+axis.normalized()*L*.26+Z*rng.uniform(-.025,.045)
             angle=a+(1 if j%2 else -1)*rng.uniform(.4,2.8)
             start=len(m.p)
-            small_leaf(m,q+Z*rng.uniform(-.035,.065),rotate(angle)+Z*rng.uniform(-.10,.18),L*rng.uniform(.82,1.08),w*1.08,color(green,rng.uniform(.72,1.35))[:3])
+            small_leaf(m,q+Z*rng.uniform(-.035,.065),rotate(angle)+Z*rng.uniform(-.31,.38),L*rng.uniform(.82,1.08),w*1.08,color(green,rng.uniform(.72,1.35))[:3])
             shift=max(0.,max(v[2] for v in m.p[start:])-top)
             for i in range(start,len(m.p)):
                 v=Vector(m.p[i]);v.z-=shift
                 while not inside(v,outline):v.x*=.985;v.y*=.985
                 v.z=max(.015,v.z);m.p[i]=tuple(v)
+    preserve_footprint(kind,m)
     return m,farv,len(m.lod)
 def reset():
     bpy.ops.object.select_all(action="SELECT");bpy.ops.object.delete(use_global=False)

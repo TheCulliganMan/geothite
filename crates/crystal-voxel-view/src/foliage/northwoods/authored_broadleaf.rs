@@ -112,6 +112,70 @@ pub(super) fn append(
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Far LOD used to inherit nearly horizontal, narrow leaf facets.
+    // Keep enough real vertical foliage area for the game camera while
+    // preserving original authored bounds and the distant triangle budget.
+    fn leaf_area_from_side(model: &Model, indices: &[u32]) -> f32 {
+        indices
+            .chunks_exact(3)
+            .filter_map(|tri| {
+                let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+                if !ids.iter().all(|&i| model.leafs[i]) {
+                    return None;
+                }
+                let [a, b, c] = ids.map(|i| Vec3::from_array(model.positions[i]));
+                let cross = (b - a).cross(c - a).abs();
+                Some((cross.x + cross.z) * 0.25)
+            })
+            .sum()
+    }
+    #[test]
+    fn native_broadleaf_far_keeps_crown_volume_and_reviewed_footprint() {
+        for (source, bounds, near_triangles, far_triangles) in [
+            (
+                include_model!("models/northstar_woodlands/aspen.mesh.json"),
+                [
+                    [-0.8333645, 0.0, -0.6766798],
+                    [0.6317067, 1.1395832, 0.8568498],
+                ],
+                5737,
+                2225,
+            ),
+            (
+                include_model!("models/northstar_woodlands/maple.mesh.json"),
+                [
+                    [-0.9512325, 0.0, -0.860338],
+                    [0.9653035, 1.0933167, 0.8737985],
+                ],
+                6845,
+                2441,
+            ),
+            (
+                include_model!("models/northstar_woodlands/oak.mesh.json"),
+                [
+                    [-1.1050425, 0.0, -1.0031239],
+                    [0.9228944, 0.9966158, 1.0143968],
+                ],
+                7305,
+                2441,
+            ),
+        ] {
+            let m = Model::checked(source).expect("reviewed broadleaf");
+            assert_eq!(m.indices.len() / 3, near_triangles);
+            assert_eq!(m.far_indices.len() / 3, far_triangles);
+            assert!(leaf_area_from_side(&m, &m.indices) > 5.9);
+            assert!(leaf_area_from_side(&m, &m.far_indices) > 2.0);
+            for axis in 0..3 {
+                let extrema = m
+                    .positions
+                    .iter()
+                    .fold([f32::INFINITY, f32::NEG_INFINITY], |a, v| {
+                        [a[0].min(v[axis]), a[1].max(v[axis])]
+                    });
+                assert_eq!(extrema, [bounds[0][axis], bounds[1][axis]]);
+            }
+        }
+    }
     #[test]
     fn exact_blender_broadleaf_models_have_shared_lod_and_leaf_paint() {
         for src in [
