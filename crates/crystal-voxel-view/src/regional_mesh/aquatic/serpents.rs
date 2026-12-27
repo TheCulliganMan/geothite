@@ -9,11 +9,11 @@ use super::super::{
     RIGHT_FOOT, RIGHT_HIND, RIGHT_TIP, WHITE,
 };
 use super::{eyes, mantle, mouth, sweep};
+mod prairie_rattlers;
 
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
-        "hushiss" => rattler(m, false),
-        "castanake" => rattler(m, true),
+        "hushiss" | "castanake" => prairie_rattlers::sculpt(m, name),
         "knotlet" => twine(m, 1),
         "lasserp" => twine(m, 2),
         "knotitan" => twine(m, 3),
@@ -25,122 +25,6 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         _ => return false,
     }
     true
-}
-
-fn rattler(m: &mut Model, adult: bool) {
-    let r = if adult { 13 } else { 10 };
-    m.tail_pivots([19, r, -23], [61, 46, -18]);
-    let [light, dark] = [LIGHT, DARK].map(|i| m.pigment(i));
-    sweep(
-        m,
-        BODY,
-        Vec3::Y,
-        64,
-        |t| {
-            let (x, z) = (4.51 * t).sin_cos();
-            Vec3::new(-25. * x, r as f32, 19. * z - 18.)
-        },
-        |t, z| {
-            let saddle = (t * TAU * 3.3 - z * 1.76).cos();
-            (
-                r as f32,
-                light.lerp(dark, ((saddle - 0.1) * 2.).clamp(0., 1.)),
-            )
-        },
-    );
-    sweep(
-        m,
-        BODY,
-        Vec3::X,
-        32,
-        |t| Vec3::new(5. * (t * PI).sin(), r as f32 + (49 - r) as f32 * t, 17. * t),
-        |t, z| {
-            let collar = (t * TAU * 2. - z * 0.57).cos();
-            (
-                r as f32,
-                light.lerp(dark, ((collar - 0.16) * 2.).clamp(0., 1.)),
-            )
-        },
-    );
-    // Ventral shields widen below the jaw. Behind the head the adult's
-    // scales flare out into a pair of keeled ridges.
-    for i in 0..4 {
-        m.tilt(
-            BODY,
-            WHITE,
-            [4, 21 + i * 6, r + 4 + i * 3],
-            [r - 3 + i, 4, 6],
-            [23, 0, 0],
-        );
-    }
-    if adult {
-        for s in [-1, 1] {
-            m.leaf(HEAD, DARK, [s * 9, 69, 29], [s * 20, 63, -1], 7, 5);
-            m.leaf(HEAD, LIGHT, [s * 13, 65, 20], [s * 27, 51, 7], 8, 6);
-        }
-    }
-    mantle(m, HEAD, [0, 57, 25], [r + 12, 17, 20], |p| {
-        let arrow = (p.x.abs() + (p.z - 0.23).abs() * 0.76 - 0.55).abs();
-        let temple = (p.y - 0.1 - p.z * 0.26).abs();
-        light.lerp(dark, ((0.2 - arrow.min(temple)) * 8.).clamp(0., 1.))
-    });
-    let jaw = mouth(m, WHITE, [48, 52], 19, 22, if adult { -1 } else { 4 });
-    m.ball(jaw, WHITE, [0, 46, 34], [17, 6, 12]);
-    // The tongue emerges below the upper lip and follows the moving jaw.
-    if !adult {
-        m.taper(jaw, DARK, [0, 49, 46], [0, 46, 58], 2, 2);
-        for s in [-1, 1] {
-            m.taper(jaw, DARK, [0, 46, 57], [s * 4, 45, 63], 2, 0);
-        }
-    }
-    m.ball(HEAD, LIGHT, [0, 54, 35], [18, 9, 15]);
-    m.pair(HEAD, INK, [5, 56, 49], [2; 3]);
-    eyes(m, [62, 37], 13, 7);
-    m.pair(HEAD, DARK, [10, 70, 25], [6, 4, 8]);
-    sweep(
-        m,
-        RIGHT,
-        Vec3::Z,
-        48,
-        |t| {
-            let x = (t * PI * 0.53).sin();
-            Vec3::new(
-                15. + 46. * x,
-                r as f32 + (46 - r) as f32 * t.powi(4),
-                -25. + 7. * t + 13. * (t * PI).sin(),
-            )
-        },
-        |t, z| {
-            let chevron = (t * TAU * 3. - z.abs() * 1.8).cos();
-            (
-                r as f32 - 2. - t,
-                light.lerp(dark, ((chevron - 0.12) * 2.).clamp(0., 1.)),
-            )
-        },
-    );
-    if adult {
-        m.tilt(RIGHT, DARK, [44, r, -9], [7, r, r], [0, -12, 0]);
-        for s in [-1, 1] {
-            m.brow([s * 14, 68, 35], LIGHT, [13, 4, 9], s * 21);
-            m.taper(HEAD, WHITE, [s * 11, 51, 46], [s * 10, 43, 47], 3, 0);
-        }
-        m.tilt(RIGHT_TIP, DARK, [70, 56, -18], [11, 17, 10], [-10, 0, -26]);
-        m.tilt(RIGHT_TIP, LIGHT, [73, 61, -17], [11, 7, 10], [-10, 0, -26]);
-    }
-    sweep(
-        m,
-        RIGHT_TIP,
-        Vec3::Z,
-        36,
-        |t| Vec3::new(61. - 9. * t, 45. + 26. * t, -18.),
-        |t, _| {
-            let ring = (t * TAU * 2.7).cos();
-            (
-                10.5 - 3.8 * t + 1.9 * ring,
-                dark.lerp(light, (-ring * 1.2).clamp(0., 1.)),
-            )
-        },
-    );
 }
 
 fn twine(m: &mut Model, stage: i32) {
