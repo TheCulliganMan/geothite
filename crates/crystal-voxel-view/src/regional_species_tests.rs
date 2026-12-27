@@ -437,6 +437,23 @@ fn apple_native_rigs_keep_veined_leaf_hinges_and_fermentation_cheek_motion() {
     }
 }
 #[test]
+fn berry_muffin_native_rigs_keep_folded_crown_and_wrist_motion() {
+    for name in ["berryboo", "muffiend"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("five-lobed wrist berry calyx")).count(), 2);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing blueberry native motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
+#[test]
 fn griddle_cake_native_rigs_keep_syrup_wrist_owners_and_ground_motion() {
     for name in ["flapip", "stackajack"] {
         let rig = fixture(name);

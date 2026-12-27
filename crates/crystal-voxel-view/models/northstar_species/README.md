@@ -518,3 +518,17 @@ Rebuild:
 
 Review source:
     blender -b --threads 2 --python tools/render-northstar-griddle-cakes.py -- target/griddle-cake-family
+
+
+### Berryboo and Muffiend
+Original waxy five-point crown, folded basal leaves and articulated
+berry wrist calyx mature into a real sixteen-pleat baking-paper cup,
+split baked crust, attached blueberries and five ivory teeth.
+12/17 parts; 9372/10520 vertices, 18696/20972 triangles.
+Source geometry independently verified closed manifold, outward volume,
+unit normals, pigment limits and attached neutral bounds.
+Original native dynamic eyes, brow, mouth, stance and wrist hinge retained.
+See berry-muffin-family.source.json for source pack and exact bank hashes.
+
+    blender -b --threads 2 --python tools/build-northstar-berry-muffins.py -- target/berry-muffin-family
+    blender -b --threads 2 --python tools/render-northstar-berry-muffins.py -- target/berry-muffin-family

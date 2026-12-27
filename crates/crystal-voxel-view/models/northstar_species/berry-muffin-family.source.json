@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "asset_family": "berry-muffin-family",
+  "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
+  "editable_source": {
+    "filename": "berry-muffin-family.blend",
+    "sha256": "52808623607f60a544ec07f1b646afb22db38cf08e575851e5f32081e688f187"
+  },
+  "evaluated_native_mesh": {
+    "filename": "berry-muffin-family.json",
+    "sha256": "7aa96969c7fb1ab7aba51dc70b634e410b7effa834c9487aee44ef2f62ab3ad5"
+  },
+  "builder": "tools/build-northstar-berry-muffins.py",
+  "cpu_preview": "tools/render-northstar-berry-muffins.py",
+  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "species": [
+    {
+      "name": "berryboo",
+      "id": "MN_083",
+      "dex_number": 121,
+      "height_inches": 5,
+      "normal_rgb555": [
+        32767,
+        29229,
+        15621,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/berryboo/front.2bpp": "8673f8628350c97d38b95f3ccfded8f05fefee176208237e45899d2942f51636",
+        "gfx/pokemon/berryboo/back.2bpp": "c58c8a45e5d61a965baebdd79fca5f505c8f79817afba22905cbe1d213e66fe6",
+        "gfx/pokemon/berryboo/normal.gbcpal": "ff376f705716826116a616a65bb5603efad9aa57e01cd62a181afac1ebafc011"
+      },
+      "parts": 12,
+      "vertices": 9372,
+      "triangles": 18696,
+      "native_owners": [
+        "body",
+        "crest",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    },
+    {
+      "name": "muffiend",
+      "id": "MN_084",
+      "dex_number": 122,
+      "height_inches": 24,
+      "normal_rgb555": [
+        32767,
+        12955,
+        17607,
+        0
+      ],
+      "source_banks": {
+        "gfx/pokemon/muffiend/front.2bpp": "4b1142ffa40c5ef68f3a6ac4f9c155709d851e2dc0611f4cf788262bdcc7d048",
+        "gfx/pokemon/muffiend/back.2bpp": "029430f5c84dc8f32a7ac769d44877fadcf87ba7a2892bab96f15b2fe58029f7",
+        "gfx/pokemon/muffiend/normal.gbcpal": "9b645505e11cee606d5d0b6fe69d18da0a6d267cfdd7e7048bea27935b326301"
+      },
+      "parts": 17,
+      "vertices": 10520,
+      "triangles": 20972,
+      "native_owners": [
+        "body",
+        "crest",
+        "head",
+        "left",
+        "right",
+        "tip_left",
+        "tip_right"
+      ]
+    }
+  ]
+}
