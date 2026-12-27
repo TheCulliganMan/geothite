@@ -407,3 +407,32 @@ fn duluth_manor_native_ghost_encounters_and_continue_repair() {
     assert_eq!(state.bag, old_bag);
     assert_eq!(state.flags, flags);
 }
+
+/// A player who goes straight to the attic must receive the actual two-shaft
+/// return route, rather than be told to use an east stair that does not exist
+/// on 3F. No quest outcome is manufactured by the missing-keepsake prompts.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn duluth_manor_missing_keepsakes_give_correct_stair_directions() {
+    let (root, r) = badge_trails::load();
+    let mut c = fixture_at_tile(&root, &r, "MnDuluthManorAttic", (2, 3));
+    settle(&mut c, None);
+    test_party(&r, &mut c, true);
+    let cold = read(&mut c, &r, (12, 9), "MnManorColdText");
+    for word in ["NW organ on 1F.", "west", "stair to 2F.", "east", "stairs lead to 1F."] {
+        assert!(cold.contains(word), "missing physical return clue {word}: {cold}");
+    }
+    for flag in ["EVENT_MN_DULUTH_NELL_MITTEN", "EVENT_MN_DULUTH_NELL_KEY", "EVENT_MN_DULUTH_NELL_REUNITED", "EVENT_MN_DULUTH_NELL_TAG"] {
+        assert!(!event(&c, flag), "missing prompt cannot award {flag}");
+    }
+    // Independent local checkpoint after the first documented keepsake.
+    c.shell.shell.session_mut().state_mut().flags.set_event_flag("EVENT_MN_DULUTH_NELL_MITTEN",true).unwrap();
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let wind = read(&mut c, &r, (12,9), "MnManorWindText");
+    for word in ["2F model ship.", "west", "stair to 2F.", "gallery's east"] {
+        assert!(wind.contains(word), "missing key clue {word}: {wind}");
+    }
+    for flag in ["EVENT_MN_DULUTH_NELL_KEY", "EVENT_MN_DULUTH_NELL_REUNITED", "EVENT_MN_DULUTH_NELL_TAG"] {
+        assert!(!event(&c, flag), "missing key prompt cannot award {flag}");
+    }
+}
