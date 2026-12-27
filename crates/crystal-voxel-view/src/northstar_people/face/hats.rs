@@ -32,7 +32,14 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
         _ => d.top,
     });
     let start = m.positions.len();
-    if style.is_none() && super::super::occupation_authored::hardhat(m, d, c) {
+    if style.is_none()
+        && matches!(
+            d.source,
+            "mn_resident_nurse_wardrobe_blue" | "mn_resident_nurse_wardrobe_deep"
+        )
+    {
+        scrub_cap(m, d);
+    } else if style.is_none() && super::super::occupation_authored::hardhat(m, d, c) {
         if d.mark != Mark::Lamp {
             badge(m, d);
         }
@@ -594,6 +601,47 @@ fn knit(m: &mut Figure, c: u32, band: u32, ease: f32) {
 
 // Wrap under the front bangs and sit above the occipital hair. The two
 // tapered ends twist out from a knot instead of piercing the rear curls.
+/// The native 2D civilian wardrobe explicitly overlays a fitted surgical
+/// cap for these two nominally Hat::None nurses. Use the same top swatch
+/// and canonical white/red sewn patch, with the existing bob/puffs left
+/// exposed at the edges. The shape belongs to the normal head joint.
+fn scrub_cap(m: &mut Figure, d: &Design) {
+    let rows = [
+        (3.386, 0.497, 0.444),
+        (3.400, 0.585, 0.528),
+        (3.444, 0.605, 0.550),
+        (3.550, 0.569, 0.516),
+        (3.656, 0.425, 0.407),
+        (3.738, 0.256, 0.255),
+        (3.771, 0.038, 0.042),
+    ]
+    .map(|(y, x, z)| Ring::at(H, v(0., y, -0.024), x, z));
+    m.loft(d.top, Quat::IDENTITY, 32, 0.91, &rows);
+    let hem = [
+        (3.380, 0.570, 0.515),
+        (3.398, 0.600, 0.543),
+        (3.432, 0.609, 0.556),
+        (3.445, 0.603, 0.551),
+    ]
+    .map(|(y, x, z)| Ring::at(H, v(0., y, -0.024), x, z));
+    m.loft(shade(d.top, 0.80), Quat::IDENTITY, 32, 0.91, &hem);
+    // A raised sewn field patch, not a floating cross on the forehead.
+    m.turned(
+        H,
+        0xfffafa,
+        v(-0.147, 3.516, 0.516),
+        v(0.090, 0.056, 0.019),
+        Quat::from_rotation_y(-0.24),
+    );
+    m.turned(
+        H,
+        0xe5464b,
+        v(-0.173, 3.516, 0.539),
+        v(0.049, 0.034, 0.009),
+        Quat::from_rotation_y(-0.24),
+    );
+}
+
 fn band(m: &mut Figure, c: u32) {
     let shadow = mix(c, INK, 0.24);
     let light = mix(c, WHITE, 0.22);
@@ -645,4 +693,27 @@ fn band(m: &mut Figure, c: u32) {
         });
     }
     m.oval(H, c, knot, v(0.095, 0.087, 0.103));
+}
+
+#[cfg(test)]
+mod clinical_tests {
+    use super::*;
+    #[test]
+    fn field_scrub_cap_survives_hat_none_and_preserves_native_patch() {
+        for id in [
+            "mn_resident_nurse_wardrobe_deep",
+            "mn_resident_nurse_wardrobe_blue",
+        ] {
+            let model = super::super::super::Model::find(id).expect("native nurse");
+            let d = model.design();
+            assert!(d.hat == Hat::None);
+            let mut m = Figure::default();
+            draw(&mut m, d, None);
+            assert!(m.positions.len() > 250);
+            assert!(m.joints.iter().all(|j| j[0] == H));
+            assert!(m.colors.iter().any(|c| *c == pigment(d.top)));
+            assert!(m.colors.iter().any(|c| *c == pigment(0xe5464b)));
+            assert!(m.positions.iter().all(|p| p[1] > 3.3));
+        }
+    }
 }
