@@ -15,6 +15,7 @@ mod molten;
 mod transport;
 mod tug_authored;
 mod wreck_authored;
+mod beacon_authored;
 
 const SIDES: [(i32, usize, usize, usize, usize); 2] = [
     (-1, LEFT, LEFT_TIP, LEFT_FOOT, LEFT_HIND),
@@ -27,7 +28,7 @@ pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
         "agatot" | "bandrake" | "fortigard" => agate::agate(m, name),
         "pucklet" | "skatuff" | "goalossus" => frost::hockey(m, name),
         "hatchit" | "doublehex" => timber(m, name),
-        "wickit" | "splitbeam" => beacon(m, name),
+        "wickit" | "splitbeam" => beacon_authored::sculpt(m,name),
         "scraplow" | "plowzer" | "sludgeski" => transport::plow(m, name),
         "wreckquiem" => wreck_authored::sculpt(m),
         "tugget" | "lakernaut" => transport::ship(m,name),
@@ -107,152 +108,6 @@ fn timber(m: &mut Model, name: &str) {
     }
 }
 
-fn beacon(m: &mut Model, name: &str) {
-    if name == "wickit" {
-        m.ball(BODY, LIGHT, [0, 22, 0], [25, 20, 24]);
-        // The wax lip folds in to a pool at the base of the wick.
-        let [wax, pool] = [WHITE, LIGHT].map(|i| m.pigment(i));
-        m.surface(HEAD, "wax", [36, 30], |row, a| {
-            let (f, x) = a.sin_cos();
-            let t = row as f32 / 30.;
-            let lip = (14. * (t - 0.57)).clamp(0., PI).sin().max(0.);
-            let r = (9. * t).min(1.) * (3.5 * (1. - t)).min(1.) * (19. + 2.6 * lip);
-            let y = 24. + 47. * t.min(0.75) - 17. * (t - 0.75).max(0.)
-                + lip * (2.1 * (a * 4.).cos() + (a * 7.).sin());
-            let cream = (1. - 7. * (t - 0.70).abs()).clamp(0., 1.);
-            (Vec3::new(x * r, y, f * r), pool.lerp(wax, cream))
-        });
-        m.eyes(HEAD, [0, 38, 18], 8, 6);
-        let lip = m.jaw([0, 33, 13]);
-        m.ball(lip, DARK, [0, 31, 18], [4, 3, 3]);
-        for s in [-1, 1] {
-            m.tilt(HEAD, WHITE, [s * 12, 32, 15], [3, 1, 2], [0, 39 * s, 0]);
-        }
-        for (x, y) in [(-8, 47), (5, 42), (14, 50)] {
-            let z = if x == 14 { -13 } else { -17 };
-            m.tilt(HEAD, WHITE, [x, y, z], [4, 10, 3], [0, -2 * x, 8]);
-        }
-        m.taper(CREST, DARK, [0, 57, 0], [-4, 70, 0], 3, 2);
-        m.hinge(CREST, [0, 58, 0]);
-        let [bright, fire] = [WHITE, LIGHT].map(|i| m.pigment(i));
-        m.surface(CREST, "flicker", [24, 30], |i, a| {
-            let t = i as f32 / 30.;
-            let (front, x) = a.sin_cos();
-            let r = (PI * t).sin().max(0.).powf(0.62) * (17. - 15. * t);
-            let p = Vec3::new(
-                -4. - 7. * (t * 7.).sin() + r * x,
-                65. + 38. * t,
-                r * front - 6. * t * t,
-            );
-            let core = ((0.59 - t - 0.31 * x.abs()) * 10.).clamp(0., 1.);
-            (p, fire.lerp(bright, core))
-        });
-        for (s, arm, _, foot, _) in SIDES {
-            m.leaf(
-                HEAD,
-                WHITE,
-                [s * 12, 60, 10],
-                [s * 16, 35 - 9 * s, 14],
-                5,
-                6,
-            );
-            m.leaf(
-                HEAD,
-                WHITE,
-                [s * 8, 59, -16],
-                [s * 11, 32 + 6 * s, -19],
-                7,
-                5,
-            );
-            m.taper(arm, LIGHT, [s * 12, 33, 0], [s * 31, 8, 8], 10, 7);
-            m.ball(arm, LIGHT, [s * 31, 9, 7], [11, 6, 11]);
-            m.taper(foot, LIGHT, [s * 7, 27, 0], [s * 14, 8, 13], 10, 8);
-            m.ball(foot, DARK, [s * 14, 7, 12], [14, 7, 16]);
-            m.leaf(foot, LIGHT, [s * 8, 22, 9], [s * 18, 5, 29], 10, 7);
-        }
-        return;
-    }
-    m.taper(BODY, DARK, [0, 11, 0], [0, 71, 0], 28, 14);
-    m.taper(BODY, LIGHT, [0, 24, 0], [0, 30, 0], 27, 25);
-    m.taper(BODY, LIGHT, [0, 51, 0], [0, 56, 0], 21, 20);
-    // The balcony wraps the back of the light. The negative space
-    // between its posts separates the lantern room from the tower.
-    for i in -3..=3 {
-        let theta = i as f32 * PI / 7.;
-        let (x, z) = theta.sin_cos();
-        let post = |angle: f32| {
-            [
-                (26. * angle.sin()).round() as i32,
-                65,
-                (-26. * angle.cos()).round() as i32,
-            ]
-        };
-        let top = post(theta);
-        m.taper(BODY, DARK, [top[0], 53, top[2]], top, 2, 1);
-        m.taper(
-            BODY,
-            LIGHT,
-            [(17. * x) as i32, 50, (-17. * z) as i32],
-            [top[0], 54, top[2]],
-            3,
-            2,
-        );
-        if i < 3 {
-            m.taper(BODY, LIGHT, top, post(theta + PI / 7.), 2, 2);
-        }
-    }
-    for (r, c) in [(21, DARK), (18, LIGHT), (14, INK), (10, LIGHT)] {
-        m.taper(HEAD, c, [0, 41, 32 - r], [0, 41, 51 - r], r, r);
-    }
-    let (_, beam) = m.eye_joints(HEAD, 41, 8);
-    // Concentric ridges on the moving lens catch the light from the side.
-    let [gold, beam_color] = [LIGHT, WHITE].map(|i| m.pigment(i));
-    m.surface(beam, "lens", [28, 22], |row, a| {
-        let t = row as f32 / 22.;
-        let (up, x) = a.sin_cos();
-        let band = (PI * t * 6.).cos();
-        let r = (PI * t).sin().max(0.) * (8.7 + 0.55 * band);
-        let p = Vec3::new(-r * x, 41. + r * up, 35. + 12. * t);
-        (p, gold.lerp(beam_color, 0.63 + 0.32 * band))
-    });
-    for i in 0..8 {
-        let (dy, dx) = (i as f32 * PI / 4.).sin_cos();
-        m.ball(
-            HEAD,
-            WHITE,
-            [(15. * dx) as i32, 41 + (15. * dy) as i32, 34],
-            [2; 3],
-        );
-    }
-    for (s, arm, _, foot, _) in SIDES {
-        m.taper(foot, DARK, [s * 12, 37, 0], [s * 21, 5, 7], 10, 15);
-        m.block(foot, DARK, [s * 21, 6, 8], [18, 6, 18]);
-        m.tilt(foot, LIGHT, [s * 20, 17, 8], [16, 3, 15], [0, 0, s * 26]);
-        m.tilt(arm, DARK, [s * 29, 49, 0], [15, 14, 17], [0, 0, -s * 36]);
-        m.tilt(arm, LIGHT, [s * 32, 54, 6], [14, 6, 15], [0, 0, -s * 36]);
-        m.taper(arm, DARK, [s * 26, 51, 3], [s * 45, 36, 3], 12, 4);
-        m.taper(HEAD, LIGHT, [s * 14, 79, 0], [s * 34, 79, 0], 8, 5);
-        m.taper(HEAD, INK, [s * 28, 79, 0], [s * 42, 79, 1], 9, 9);
-        m.ball(HEAD, LIGHT, [s * 42, 79, 1], [5, 6, 6]);
-    }
-    // Four concave arcs and a raised central ridge form the lantern star.
-    let [sky, sun, glint] = [DARK, LIGHT, WHITE].map(|i| m.pigment(i));
-    m.surface(HEAD, "lantern star", [64, 20], |i, a| {
-        let t = i as f32 / 20.;
-        let (y, x) = a.sin_cos();
-        let rim = 1. - (2. * t - 1.).abs();
-        let r = rim * 37. / (x.abs().powf(0.63) + y.abs().powf(0.63)).powf(1. / 0.63);
-        let p = Vec3::new(-1.18 * x * r, 79. + y * r, (2. * t - 1.) * 23. + 4.);
-        let color = if x.abs().min(y.abs()) < 0.08 {
-            glint
-        } else if x * y < 0. {
-            sun
-        } else {
-            sky
-        };
-        (p, color)
-    });
-}
 
 fn dragon(m: &mut Model, name: &str) {
     let n = match name {
