@@ -80,6 +80,7 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     assert!(s.battle.is_none() && s.ui.text.is_none() && s.ui.menu.is_none());
     assert!(
         s.overworld.map_name.starts_with("MnR08C")
+            || s.overworld.map_name.starts_with("MnR09C")
             || matches!(
                 s.overworld.map_name.as_str(),
                 "MnBemidji"
@@ -170,6 +171,17 @@ fn mine(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
             travel(c, GameButton::Up, "MnR09Cave1F", (13, 19));
             travel(c, GameButton::Up, "MnR09Cave1F", (13, 18));
         }
+    }
+    if c.snapshot()
+        .expect("carried mine route")
+        .overworld
+        .map_name
+        .starts_with("MnR09C")
+        && c.snapshot().expect("route or cave").overworld.map_name != "MnR09Cave1F"
+    {
+        road(c, r, 9, (40, 42));
+        super::super::northstar_drill_lair::actual_cross(c, r, "MnR09Cave1F");
+        finish(c);
     }
     if r.data().maps.contains_key("MnBoundaryIntake") && !event(c, METER) {
         if !cinematic(r) {

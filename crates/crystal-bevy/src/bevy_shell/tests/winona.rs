@@ -165,6 +165,37 @@ pub(super) fn finish_dialogue(c: &mut VisibleShellController, stop_at_choice: bo
             super::northstar_rival_arc::settle_walk_scene(c, &runtime);
             continue;
         }
+        if std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_some()
+            && let Some(crystal_runtime::RuntimeBattleSnapshot {
+                kind:
+                    crystal_runtime::RuntimeBattleKind::Trainer {
+                        ref trainer_id,
+                        ref event_flag,
+                        ..
+                    },
+                ..
+            }) = s.battle
+            && trainer_id != "MN_REED_WINONA"
+        {
+            let runtime = c.shell.shell.runtime().clone();
+            let won = super::rochester_earned::try_battle(c, &runtime, trainer_id, event_flag);
+            println!("actual trainer interruption {trainer_id}: won={won}");
+            if let Some(dir) = std::env::var_os("CRYSTAL_WINONA_SAVE_DIR") {
+                c.save(PathBuf::from(dir).join(format!(
+                    "campaign-interruption-{trainer_id}-{won}.crystalsave"
+                )))
+                .expect("retained actual interruption outcome");
+            }
+            continue;
+        }
+        if std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_some()
+            && s.battle
+                .as_ref()
+                .is_some_and(|b| matches!(b.kind, crystal_runtime::RuntimeBattleKind::Wild { .. }))
+        {
+            super::rochester::flee(c);
+            continue;
+        }
         if s.battle.is_some() {
             // The event-driven story explicitly adds this early rival fight.
             // Every other battle remains unexpected in ordinary dialogue.
