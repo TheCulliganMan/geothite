@@ -511,6 +511,9 @@ pub struct BevyShellConfig {
     /// Normal play continues to use the live/new-game clock path.
     #[cfg(any(test, feature = "location-tester"))]
     pub render_test_hour: Option<u8>,
+    /// Optional fixed date, restricted to fresh location fixtures.
+    #[cfg(any(test,feature="location-tester"))]
+    pub render_test_date: Option<GameDate>,
     /// Disposable location fixture only: seed comma-separated verified flags and
     /// rerun normal entry callbacks. This is visual-state evidence, not progression.
     #[cfg(feature = "location-tester")]
@@ -6392,7 +6395,7 @@ pub fn run_bevy_shell(
         .render_test_hour
         .map(|hour| {
             NativeRtcSource::fixed(RuntimeRtcSample {
-                date: GameDate::new(2000, 1, 1),
+                date: config.render_test_date.unwrap_or(GameDate::new(2000, 1, 1)),
                 hour,
                 minute: 0,
                 second: 0,
@@ -9520,9 +9523,13 @@ fn initialize_bevy_runtime_shell(
         title_state.lucky_id_number = saved_state.lucky_id_number;
     }
     #[cfg(any(test, feature = "location-tester"))]
+    if config.render_test_date.is_some() {
+        anyhow::ensure!(runtime_tile_start && config.quick_save_path.is_none() && config.render_test_hour.is_some(),"render-test date requires a fresh disposable location fixture and fixed hour");
+    }
+    #[cfg(any(test, feature = "location-tester"))]
     if let Some(hour) = config.render_test_hour {
         anyhow::ensure!(hour < 24, "render-test hour {hour} is outside 0..24");
-        shell.update_clock_from_datetime(GameDate::new(2000, 1, 1), hour, 0, 0)?;
+        shell.update_clock_from_datetime(config.render_test_date.unwrap_or(GameDate::new(2000,1,1)), hour, 0, 0)?;
     }
     #[cfg(feature = "location-tester")]
     if let Some(flag) = config.render_test_preview_flag.as_deref() {
