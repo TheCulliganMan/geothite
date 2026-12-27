@@ -181,7 +181,7 @@ fn carrier(h: &mut Structure, owner: usize, snow: bool) {
             if snow { SNOW } else { [0.55, 0.53, 0.38] },
         );
         for j in 1..4 {
-            let q = x + j * 1.08;
+            let q = x + j as f32 * 1.08;
             h.block([q, q + 0.10], [4.06, 4.14], [4.12, 11.88], IRON);
         }
         h.block([x + 0.32, x + 4.45], [3.65, 3.84], [3.95, 4.12], ENAMEL);
