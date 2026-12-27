@@ -1,4 +1,9 @@
-import bevy_pbr::render::{forward_io::VertexOutput};
+import bevy_pbr::render::{
+    forward_io::{Vertex,decompress_vertex},
+    mesh_functions,
+    view_transformations::position_world_to_clip,
+    mesh_view_bindings,
+};
 
 struct SkyMaterial {
     center: vec4<f32>,
@@ -9,6 +14,27 @@ struct SkyMaterial {
     parameters: vec4<f32>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> sky: SkyMaterial;
+
+struct SkyVertexOutput {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+}
+@vertex
+fn vertex(input:Vertex) -> SkyVertexOutput {
+    let decoded=decompress_vertex(input,input.instance_index);
+    let from_local=mesh_functions::get_world_from_local(input.instance_index);
+    let world=mesh_functions::mesh_position_local_to_world(from_local,vec4<f32>(decoded.position,1.0));
+    var out:SkyVertexOutput;
+    out.world_position=world;
+    out.position=position_world_to_clip(world.xyz);
+    // Reverse-Z clear depth. Hardware early depth testing rejects this
+    // background behind every opaque surface, even beyond the old sphere.
+    out.position.z=0.0;
+    return out;
+}
+fn sky_elapsed() -> f32 {
+    return mesh_view_bindings::globals.time*0.003*(1.0-sky.parameters.x);
+}
 
 fn hash(p: vec3<f32>) -> f32 {
     let q = fract(p * vec3<f32>(0.1031, 0.11369, 0.13787));
@@ -39,7 +65,7 @@ fn sheet_noise(p: vec2<f32>) -> f32 {
 fn northern_lights(ray: vec3<f32>) -> vec3<f32> {
     // A 25-second fold cycle fits the wrapped hour. The second bank curves
     // away from the first instead of repeating its crest across the dome.
-    let phase = sky.parameters.x * 83.775804;
+    let phase = sky_elapsed() * 83.775804;
     let u = dot(ray.xz, vec2<f32>(0.86, 0.51));
     let v = dot(ray.xz, vec2<f32>(-0.51, 0.86));
     let wave = sin(5.0 * u + phase);
@@ -159,7 +185,7 @@ fn northstar(ray: vec3<f32>) -> vec3<f32> {
     // Two volumetric banks and a finer cirrus veil. Their intersections with
     // horizontal planes move at different speeds and preserve direction-space
     // continuity at the wrapped clock and all camera rotations.
-    let angle=sky.parameters.x*0.58177642;
+    let angle=sky_elapsed()*0.58177642;
     let wind=vec2<f32>(sin(angle),cos(angle)-1.0);
     let unit=sky.sun.xz/max(length(sky.sun.xz),0.001);
     let plane=ray.xz/max(0.115,h+0.105);
@@ -254,8 +280,8 @@ fn distant_shore(ray: vec3<f32>, sky_color: vec3<f32>) -> vec3<f32> {
 }
 
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let ray = normalize(in.world_position.xyz - sky.center.xyz);
+fn fragment(in: SkyVertexOutput) -> @location(0) vec4<f32> {
+    let ray = normalize(in.world_position.xyz - mesh_view_bindings::view.world_position.xyz);
     if sky.sun.w > 0.5 {
         return vec4<f32>(distant_shore(ray, northstar(ray)), 1.0);
     }
@@ -275,7 +301,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // Below this elevation the authored cloud mask is exactly zero. Avoid
     // three octaves (24 corner hashes) where none can contribute.
     if elevation > 0.015 {
-        let p = ray * vec3<f32>(5.0, 9.0, 5.0) + vec3<f32>(sky.parameters.x, 0.0, sky.parameters.x * 0.4);
+        let p = ray * vec3<f32>(5.0, 9.0, 5.0) + vec3<f32>(sky_elapsed(), 0.0, sky_elapsed() * 0.4);
         let field = noise(p)*0.57 + noise(p*2.03)*0.29 + noise(p*4.07)*0.14;
         clouds = smoothstep(0.51, 0.72, field) * smoothstep(0.015, 0.16, elevation);
         let cloud_shading = 0.78 + 0.22 * smoothstep(0.45, 0.8, field);
@@ -283,7 +309,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     if summit > 0.5 {
         let wisps = noise(ray * vec3<f32>(9.0, 28.0, 9.0)
-            + vec3<f32>(sky.parameters.x * 0.5, 7.0, 0.0));
+            + vec3<f32>(sky_elapsed() * 0.5, 7.0, 0.0));
         let veil = smoothstep(0.49, 0.73, wisps)
             * (1.0 - smoothstep(-0.45, 0.12, ray.y));
         color = mix(color, sky.cloud.rgb * 0.86, veil * 0.35);

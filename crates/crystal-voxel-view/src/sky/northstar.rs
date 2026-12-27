@@ -144,7 +144,7 @@ mod tests {
     #[test]
     fn sky_uses_the_authored_snow_line_and_preserves_the_scene_light() {
         let second = 18 * 3600;
-        let base = super::super::material(second, Vec3::Y, 0.);
+        let base = super::super::material(second, false);
         let mut sky = base.clone();
         let mut frame = VisualWorldFrame {
             map_id: "MnElyShorePass".into(),
