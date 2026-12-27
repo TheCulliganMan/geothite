@@ -79,7 +79,14 @@ fn no_story(c: &VisibleShellController) {
         assert!(!event(c, name), "no free story progress: {name}");
     }
 }
-fn road(c: &mut VisibleShellController, r: &CrystalRuntime, n: u8, target: (i16, i16)) {
+pub(super) fn road(c: &mut VisibleShellController, r: &CrystalRuntime, n: u8, target: (i16, i16)) {
+    if std::env::var_os("CRYSTAL_NORTHSTAR_CAMPAIGN_ROUTE_CHECKPOINTS").is_some() {
+        assert!(
+            super::lake_country_story::try_road_safely(c, r, n, target, flee),
+            "actual northern route battle defeat; resume the recorded checkpoint with native care"
+        );
+        return;
+    }
     let start = position(c);
     let (prefix, columns) = if n == 7 { ("MnR07", 1) } else { ("MnR08", 2) };
     let grid = RouteGrid::new_with_grass(

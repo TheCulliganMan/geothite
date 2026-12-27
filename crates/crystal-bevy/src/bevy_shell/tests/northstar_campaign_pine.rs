@@ -78,7 +78,8 @@ fn arrival() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         }
         CITY if won => at(&mut c, CITY, (10, 10)),
         CITY => at(&mut c, CITY, (24, 46)),
-        CLINIC => at(&mut c, CLINIC, (3, 5)),
+        CLINIC => {}
+        "MnLeechLake" => {}
         PARK if event(&c, READING)
             && (won || super::super::northstar_dialogue::timely_evidence(&r)) =>
         {
@@ -155,10 +156,10 @@ fn witnesses(c: &mut VisibleShellController, r: &CrystalRuntime) {
 }
 
 fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
-    let (door, arrival) = city_port(r, CITY, CLINIC);
+    let (door, _) = city_port(r, CITY, CLINIC);
     if c.snapshot().expect("Bemidji care").overworld.map_name == CITY {
         indoor_walk(c, r, door);
-        travel(c, GameButton::Up, CLINIC, arrival);
+        super::super::winona::enter_room(c, GameButton::Up, CLINIC);
     }
     let money = c.shell.shell.session().state().money;
     super::super::rochester_earned::heal_party(c, r);
@@ -178,8 +179,7 @@ fn care(c: &mut VisibleShellController, r: &CrystalRuntime) {
                         .all(|m| m.current_pp == r.data().moves[&m.name].pp)
             })
     );
-    indoor_walk(c, r, (3, 4));
-    travel(c, GameButton::Down, CITY, door);
+    super::super::rochester_earned::leave_service_room(c, r, CITY);
 }
 
 fn gym(c: &mut VisibleShellController, r: &CrystalRuntime, root: &AssetRoot) {
@@ -324,6 +324,9 @@ pub(super) fn pine() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
         } else {
             witnesses(&mut c, &r);
         }
+        continue_in_place(&mut c, &root, &r, "campaign-leech-handoff");
+    }
+    if c.snapshot().expect("Leech departure").overworld.map_name == "MnLeechLake" {
         to_bemidji(&mut c, &r);
         continue_in_place(&mut c, &root, &r, "campaign-bemidji-arrival");
     }

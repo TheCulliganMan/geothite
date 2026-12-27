@@ -118,18 +118,29 @@ fn drive_road(
     mut encounter: impl FnMut(&mut VisibleShellController),
 ) -> bool {
     let start = position(c);
-    let (prefix, rows, doors) = if n == 5 {
+    let (prefix, columns, rows, doors) = if n == 5 {
         (
             "MnR05",
+            1,
             3,
             BTreeMap::from([((16, 77), "MnR05RockCut"), ((30, 27), "MnR05RockCut")]),
         )
+    } else if n == 6 {
+        (
+            "MnR06",
+            1,
+            2,
+            BTreeMap::from([((9, 61), "MnR06NeedleCabin")]),
+        )
+    } else if n == 7 {
+        ("MnR07", 1, 2, BTreeMap::new())
     } else {
-        ("MnR06", 2, BTreeMap::from([((9, 61), "MnR06NeedleCabin")]))
+        assert_eq!(n, 8);
+        ("MnR08", 2, 2, BTreeMap::new())
     };
     let spec = || RouteSpec {
         prefix,
-        columns: 1,
+        columns,
         rows,
         tileset: "mn_headwaters",
         start,
