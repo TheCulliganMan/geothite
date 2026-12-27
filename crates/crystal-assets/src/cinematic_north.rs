@@ -368,7 +368,8 @@ fn beat(
     let stage_id = format!("{name}Stage");
     let mut start = Vec::new();
     for &(flag, yes) in guards {
-        start.extend(guard(flag, yes, DONE));
+        // Guards describe required state; skip the scene when that state is absent.
+        start.extend(guard(flag, !yes, DONE));
     }
     start.push(c("sjump", &[&stage_id]));
     put(m, name, start);
