@@ -6,7 +6,7 @@ use super::super::{
 };
 
 impl Sprite {
-    pub(super) fn glazed_portal(&mut self, double: bool) {
+    pub(in crate::bevy_shell::building_pixels::art) fn glazed_portal(&mut self, double: bool) {
         let c = self.door;
         let compact = self.h <= 32;
         let y = self.h - if compact { 16 } else { 21 };

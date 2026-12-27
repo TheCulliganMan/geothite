@@ -427,7 +427,7 @@ impl Sprite {
             self.rect(c - 10, 41, 5, 4, BRASS);
             self.rect(c + 6, 41, 5, 4, GOLD);
         } else {
-            for y in 0..8 {
+            for y in 0_i32..8 {
                 let margin = (y - 3).abs() + 1;
                 self.rect(c - 13 + margin, 43 + y, 26 - margin * 2, 1, LINE);
                 self.rect(
