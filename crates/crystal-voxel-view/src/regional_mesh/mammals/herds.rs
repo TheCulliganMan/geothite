@@ -5,12 +5,13 @@ use bevy::prelude::Vec3;
 use super::super::{BODY, CREST, DARK, HEAD, INK, LIGHT, Model, RIGHT_CREST, WHITE};
 use super::LEGS;
 
+mod babehemoth;
 pub(super) fn sculpt(m: &mut Model, name: &str) -> bool {
     match name {
         "sodcalf" => bison(m, 0),
         "rumblehide" => bison(m, 1),
         "thundraze" => bison(m, 2),
-        "babehemoth" => ox(m),
+        "babehemoth" => babehemoth::sculpt(m),
         "wadebud" => moose(m, 0),
         "rakehorn" => moose(m, 1),
         "marshrack" => moose(m, 2),
@@ -223,82 +224,6 @@ fn bison(m: &mut Model, stage: i32) {
     }
 }
 
-fn ox(m: &mut Model) {
-    m.ball(BODY, LIGHT, [0, 45, -7], [36, 31, 51]);
-    m.ball(BODY, WHITE, [0, 60, 14], [42, 33, 39]);
-    let brush = m.brush([0, 44, -44]);
-    m.taper(brush, LIGHT, [0, 44, -44], [12, 50, -75], 7, 4);
-    for i in -1..=1 {
-        super::plume(
-            m,
-            brush,
-            [WHITE, WHITE],
-            [
-                [9, 45, -68],
-                [15 + 7 * i, 54, -82],
-                [21 + 10 * i, 66, -77],
-                [12 + 11 * i, 79 - i * i * 10, -69 + 9 * i],
-            ],
-            [8, 9],
-            Vec3::X,
-        );
-    }
-    for (s, front, hind) in LEGS {
-        for (joint, z) in [(front, 22), (hind, -34)] {
-            super::leg(
-                m,
-                joint,
-                LIGHT,
-                [s * 24, 48, z],
-                [s * 31, 11, z - 6],
-                [17, 10],
-            );
-            hoof(m, joint, WHITE, s * 31, z - 6, 12);
-        }
-        m.leaf(BODY, WHITE, [s * 23, 65, 25], [s * 43, 23, 10], 16, 11);
-        m.leaf(BODY, WHITE, [s * 20, 74, 6], [s * 44, 44, -19], 17, 12);
-        m.leaf(BODY, WHITE, [s * 17, 77, -6], [s * 39, 63, -40], 13, 11);
-        m.leaf(HEAD, LIGHT, [s * 22, 67, 43], [s * 44, 55, 38], 7, 5);
-        super::plume(
-            m,
-            HEAD,
-            [WHITE, WHITE],
-            [
-                [s * 14, 63, 43],
-                [s * 38, 70, 52],
-                [s * 58, 71, 44],
-                [s * 45, 108, 32],
-            ],
-            [10, 12],
-            Vec3::Z,
-        );
-        for i in 0..3 {
-            let z = 18 - i * 16;
-            super::plume(
-                m,
-                BODY,
-                [WHITE, WHITE],
-                [
-                    [s * 16, 82, z + 11],
-                    [s * 40, 89, z + 6],
-                    [s * 47, 57, z],
-                    [s * 43, 23 + i * 7, z - 7],
-                ],
-                [12, 10],
-                Vec3::Z,
-            );
-        }
-    }
-    super::head(m, super::Skull::Horned, LIGHT, [0, 56, 42], [29, 26, 25]);
-    m.ball(HEAD, DARK, [0, 42, 59], [19, 13, 16]);
-    super::chin(m, DARK, [36, 73], 14);
-    m.pair(HEAD, INK, [7, 44, 73], [4, 3, 2]);
-    super::glare(m, [14, 58, 63], 6, DARK);
-    m.tilt(HEAD, WHITE, [0, 79, 47], [16, 12, 16], [0, 0, 0]);
-    m.taper(HEAD, WHITE, [6, 80, 54], [-9, 64, 65], 11, 0);
-    m.taper(HEAD, WHITE, [0, 39, 53], [0, 15, 39], 13, 1);
-}
-
 fn moose(m: &mut Model, stage: i32) {
     let fore = 18 + stage * 4;
     let length = 34 + stage * 6;
@@ -316,7 +241,12 @@ fn moose(m: &mut Model, stage: i32) {
     m.pair(lid, WHITE, [13, 74, fore + 27], [5, 6, 5]);
     m.eyes(HEAD, [0, 74, fore + 30], 13, 5);
     for s in [-1, 1] {
-        m.brow([s * 13, 80, fore + 26], if stage == 0 { DARK } else { LIGHT }, [7, 2, 4], s * 10);
+        m.brow(
+            [s * 13, 80, fore + 26],
+            if stage == 0 { DARK } else { LIGHT },
+            [7, 2, 4],
+            s * 10,
+        );
     }
 }
 
