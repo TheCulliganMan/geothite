@@ -158,10 +158,14 @@ fn drive_road(
         prefix,
         columns,
         rows,
-        tileset: r.data().maps[&format!("{prefix}C00R00")]
-            .attributes
-            .tileset_name
-            .as_str(),
+        tileset: match n {
+            9 => "mn_iron_range",
+            10 if r.data().maps["MnR10C00R00"].attributes.tileset_name == "mn_r10_rockstairs" => {
+                "mn_r10_rockstairs"
+            }
+            10 => "johto",
+            _ => "mn_headwaters",
+        },
         start,
         doors: doors.clone(),
     };
