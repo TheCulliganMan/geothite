@@ -1264,6 +1264,64 @@ mod framing_tests {
             model_scale(species, Some(meters), min, max).unwrap(),
         )
     }
+    // Regional meshes are lazy, unlike the legacy Kanto/Johto catalog.
+    // A cold global lookup can return None even when an exact authored
+    // sculpt exists. Build the same regional geometry locally when running
+    // pure layout tests without a pack; never seed the global cache with
+    // synthetic portrait art. With the native pack supplied, verify the
+    // actual mounted bank, dimensions, prepared runtime rig and bounds too.
+    fn regional_layout_body(id: &str, token: &'static str, meters: f32) -> BattleBody {
+        static PACK: std::sync::OnceLock<Option<crystal_assets::CompiledGamePack>> =
+            std::sync::OnceLock::new();
+        let local = crate::regional_species::tests::fixture(token);
+        assert_eq!(local.species.name(), token);
+        let rig = if let Some(pack) = PACK.get_or_init(|| {
+            std::env::var_os("CRYSTAL_RENDER_TEST_PACK").map(|path| {
+                crystal_assets::read_verified_compiled_game_pack(path)
+                    .expect("verified Northstar source pack")
+            })
+        }) {
+            let digits = pack.data().pokedex_entries[id].height_digits;
+            assert!(digits > 0 && digits % 100 < 12);
+            let native_meters = f32::from(digits / 100 * 12 + digits % 100) * 0.0254;
+            assert!(
+                (native_meters - meters).abs() < 0.0001,
+                "{id}: native Pokédex size"
+            );
+            assert!(
+                crate::regional_species::prepare_regional_species(id, |key| pack
+                    .runtime_files()
+                    .get(key)
+                    .cloned()),
+                "{id}: complete original native bank"
+            );
+            let actual =
+                crate::battle_species_models::rig(id).expect("prepared native authored species");
+            assert_eq!(actual.species.name(), token);
+            assert_eq!(
+                actual.neutral_bounds, local.neutral_bounds,
+                "{id}: native model bounds"
+            );
+            assert_eq!(
+                crate::species_rig::motion::battle_bounds(actual),
+                crate::species_rig::motion::battle_bounds(&local),
+                "{id}: native motion envelope"
+            );
+            actual
+        } else {
+            &local
+        };
+        let (min, max) = rig.neutral_bounds;
+        let mut body = BattleBody::modeled(
+            id,
+            min,
+            max,
+            model_scale(id, Some(meters), min, max).unwrap(),
+        );
+        body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
+        body.with_source_card_envelope(1.0)
+    }
+
     fn pair() -> [Option<BattleBody>; 2] {
         [
             Some(body(
@@ -1285,17 +1343,9 @@ mod framing_tests {
     /// motion geometry rather than invented boxes or a visual-only scale.
     #[test]
     fn compact_native_early_pair_fills_more_frame_without_changing_size_or_backdrop() {
-        let original_body = |id: &str, meters: f32| {
-            let rig = crate::battle_species_models::rig(id).expect("native species art");
-            let (min, max) = rig.neutral_bounds;
-            let scale = model_scale(id, Some(meters), min, max).unwrap();
-            let mut body = BattleBody::modeled(id, min, max, scale);
-            body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
-            body.with_source_card_envelope(1.0)
-        };
         let bodies = [
-            Some(original_body("KINDLIT", 0.3302)),
-            Some(original_body("NIBBIN", 0.2032)),
+            Some(regional_layout_body("KINDLIT", "kindlit", 0.3302)),
+            Some(regional_layout_body("NIBBIN", "nibbin", 0.2032)),
         ];
         let compact = compact_regional_pair(bodies);
         assert!(
@@ -1347,7 +1397,7 @@ mod framing_tests {
                 );
             }
         }
-        let giant = original_body("KETTLURK", 2.1336);
+        let giant = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
         assert_eq!(compact_regional_pair([bodies[0], Some(giant)]), 0.0);
         let mixed = BattleSceneLayout::for_bodies([bodies[0], Some(giant)], viewport);
         assert!(mixed.arena_scale >= 1.0);
@@ -1360,20 +1410,8 @@ mod framing_tests {
 
     #[test]
     fn pinit_and_kettlurk_get_real_foreground_depth_without_scale_changes() {
-        let body = |id: &str, meters: f32| {
-            let rig = crate::battle_species_models::rig(id).expect("native authored beast");
-            let (min, max) = rig.neutral_bounds;
-            let mut body = BattleBody::modeled(
-                id,
-                min,
-                max,
-                model_scale(id, Some(meters), min, max).unwrap(),
-            );
-            body.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
-            body.with_source_card_envelope(1.)
-        };
-        let pinit = body("PINIT", 0.254);
-        let guardian = body("KETTLURK", 2.1336);
+        let pinit = regional_layout_body("PINIT", "pinit", 0.254);
+        let guardian = regional_layout_body("KETTLURK", "kettlurk", 2.1336);
         let viewport = Vec2::new(1024., 576.);
         let safe = Vec2::new(0.23, 0.75);
         // Both lineup orders matter: an opponent-side newborn also gets
@@ -1425,16 +1463,7 @@ mod framing_tests {
 
     #[test]
     fn real_trainer_and_nibbin_use_a_readable_free_stage_without_rescaling() {
-        let rig = crate::battle_species_models::rig("NIBBIN").expect("native creature mesh");
-        let (min, max) = rig.neutral_bounds;
-        let mut enemy = BattleBody::modeled(
-            "NIBBIN",
-            min,
-            max,
-            model_scale("NIBBIN", Some(0.2032), min, max).unwrap(),
-        );
-        enemy.visual_bounds = Some(crate::species_rig::motion::battle_bounds(rig));
-        enemy = enemy.with_source_card_envelope(1.0);
+        let enemy = regional_layout_body("NIBBIN", "nibbin", 0.2032);
         let look = crate::npc_appearance::look(
             crate::new_bark_actors::character_meshes::CharacterKind::Trainer,
         );
