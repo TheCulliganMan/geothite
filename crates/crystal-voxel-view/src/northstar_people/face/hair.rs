@@ -923,7 +923,7 @@ fn style(m: &mut Figure, d: &Design) {
         }
     }
     if d.hair == Hair::Bun {
-        let high = d.source == "mn_portrait_firebreather";
+        let high = matches!(d.source, "mn_portrait_firebreather" | "mn_story_ivy");
         let y = if high {
             3.796
         } else if d.source == "mn_prof_tamarack" {
@@ -954,6 +954,17 @@ fn style(m: &mut Figure, d: &Design) {
             v(0., y - 0.1, z + 0.126),
             v(0.273, 0.076, 0.168),
         );
+    }
+    if d.source == "mn_story_ivy" {
+        // Ivy's gold hairpin peeks out beside the high chestnut knot.
+        m.line(
+            H,
+            0xffcc4b,
+            v(0.13, 3.58, -0.05),
+            v(0.37, 3.77, -0.07),
+            0.029,
+        );
+        m.oval(H, 0xffcc4b, v(0.37, 3.77, -0.07), v(0.065, 0.061, 0.055));
     }
     if d.hair == Hair::Pony {
         pony(m, d);

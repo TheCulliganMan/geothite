@@ -66,6 +66,18 @@ pub(super) fn story_actor<'a>(
         && bitmap == "rocket"
     {
         "mn_portrait_ice_enforcer"
+    } else if object.sprite == "SPRITE_TEACHER"
+        && visible_sprite == object.sprite
+        && bitmap == "teacher"
+        && matches!(
+            (map, object.script.as_str()),
+            ("MnRochesterPokecenter1F", "MN_ROCHESTER_RECIPIENT")
+                | ("MnBoundaryIntake", "MN_ARC_INTAKE_IVY")
+                | ("MnBoundaryIntake", "MnN2LateIntakeActor")
+        )
+    {
+        // Three authored appearances of the same aide, not anonymous teachers.
+        "mn_story_ivy"
     } else {
         fallback
     }
@@ -254,7 +266,7 @@ mod tests {
     }
 
     #[test]
-    fn voss_is_same_body_on_freighter_and_dispatch_floor() {
+    fn named_story_bodies_remain_consistent_between_encounters() {
         let body = "mn_portrait_ice_enforcer";
         assert_eq!(super::opponent("MN_ICE_ENFORCER", body), body);
         assert_eq!(
@@ -289,6 +301,37 @@ mod tests {
         assert_eq!(resolved(&actor, "rocket"), "rocket");
         #[cfg(feature = "voxel-view")]
         assert!(crystal_voxel_view::has_modeled_battle_trainer(body));
+
+        actor.sprite = "SPRITE_TEACHER".into();
+        for (map, script) in [
+            ("MnRochesterPokecenter1F", "MN_ROCHESTER_RECIPIENT"),
+            ("MnBoundaryIntake", "MN_ARC_INTAKE_IVY"),
+            ("MnBoundaryIntake", "MnN2LateIntakeActor"),
+        ] {
+            actor.script = script.into();
+            assert_eq!(
+                super::story_actor(
+                    map,
+                    &actor,
+                    "SPRITE_TEACHER",
+                    "teacher",
+                    "mn_resident_teacher"
+                ),
+                "mn_story_ivy"
+            );
+        }
+        assert_eq!(
+            super::story_actor(
+                "MnWinona",
+                &actor,
+                "SPRITE_TEACHER",
+                "teacher",
+                "mn_resident_teacher"
+            ),
+            "mn_resident_teacher"
+        );
+        #[cfg(feature = "voxel-view")]
+        assert!(crystal_voxel_view::authored_actor_source("mn_story_ivy").is_some());
     }
     #[test]
     #[ignore = "requires CRYSTAL_CAST_PACK with the Minnesota trainer portrait bindings"]

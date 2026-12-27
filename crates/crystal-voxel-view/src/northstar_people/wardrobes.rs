@@ -580,4 +580,15 @@ pub(super) const WARDROBES: &[Design] = &[
         ],
         (Hair::Wave, Hat::Visor, Cut::Formal, Mark::Badge),
     ),
+    // Ivy's actual native dialogue card: chestnut, red shoulders, cream
+    // collar and golden pin. Only the three named clinic/intake actors use it.
+    field_design(
+        "mn_story_ivy",
+        true,
+        [1.35, 0.96],
+        [
+            0xffc591, 0x974b36, 0xdb4443, 0x35415b, 0xfffae4, 0xffcc4b, 0x8f2b3f,
+        ],
+        (Hair::Bun, Hat::None, Cut::Skirt, Mark::Pin),
+    ),
 ];
