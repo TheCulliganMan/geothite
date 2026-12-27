@@ -11,6 +11,7 @@ use crate::mesh::SurfaceMeshData;
 use crate::minnesota;
 use crate::minnesota::habitat::{self, Habitat};
 
+mod authored_broadleaf;
 mod authored_conifers;
 mod bole;
 mod broadleaf;
@@ -123,10 +124,17 @@ impl Tree {
     }
 
     #[cfg(test)]
-    fn high_detail_conifer(self) -> bool {
+    fn high_detail_authored_tree(self) -> bool {
         matches!(
             self,
-            Self::Spruce | Self::SnowSpruce | Self::WhitePine | Self::SnowPine | Self::AtlasSpruce
+            Self::Spruce
+                | Self::SnowSpruce
+                | Self::WhitePine
+                | Self::SnowPine
+                | Self::AtlasSpruce
+                | Self::AtlasAspen
+                | Self::AtlasMaple
+                | Self::AtlasOak
         )
     }
 
@@ -222,6 +230,9 @@ impl Tree {
         tree.roots(mesh, self, spacing);
         let first = mesh.positions.len();
         if let Some(detail) = authored_conifers::append(mesh, &tree, self) {
+            return detail;
+        }
+        if let Some(detail) = authored_broadleaf::append(mesh, &tree, self) {
             return detail;
         }
         if crate::mesh::atlas_groves::append(mesh, self, root, tree.width, tree.height, tree.phase)
@@ -646,7 +657,7 @@ mod tests {
                 // Premium conifers retain the authored close-up needles;
                 // the existing projected-size LOD uses 2,200-2,600
                 // triangles instead of that close-up mesh at distance.
-                let budget = if tree.high_detail_conifer() {
+                let budget = if tree.high_detail_authored_tree() {
                     9000
                 } else {
                     3000
@@ -754,7 +765,7 @@ mod tests {
                 assert_eq!(near.positions.len(), far.positions.len());
                 assert!(
                     near.indices.len()
-                        <= if tree.high_detail_conifer() {
+                        <= if tree.high_detail_authored_tree() {
                             8200 * 3
                         } else {
                             5200 * 3
