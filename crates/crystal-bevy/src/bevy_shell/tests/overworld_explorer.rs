@@ -336,6 +336,65 @@ fn winter_quality_native_review() -> Result<()> {
     }
 }
 
+/// The complete native Fen waterline must become frost-coated stone, not
+/// an amber summer rim around a frozen lake. Test the same stationary
+/// compositor used by the published Guide, both climates at both clocks.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn layered_fen_native_winter_bank_keeps_real_shore_and_clear_weather_palette() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnLayeredFen";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(20,13),"original Fen dimensions");
+    let section=Section{map:name.into(),x:0,y:0,width:40,height:26};
+    let drawing=include_str!("../../../../../planning/minnesota/revisions/fen-waterline-v01/fen-shore.txt");
+    let marks=drawing.lines().enumerate().flat_map(|(y,row)|row.bytes().enumerate()
+        .filter_map(move |(x,m)| b"nesw7913ABCD".contains(&m).then_some((x as u32,y as u32))))
+        .collect::<Vec<_>>();
+    ensure!(marks.len()==240,"same native authored shoreline");
+    let old_blocks=map.blocks.clone();
+    let mut old_counts=[0usize;2];
+    for (period,date,hour,frozen) in [
+        ("day",green,12,false),("night",green,22,false),
+        ("snow-day",snow,12,true),("snow-night",snow,22,true),
+    ] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let legacy=if hour==12 {
+            [[82,57,57],[173,107,66],[222,165,82],[255,222,148]]
+        } else {
+            [[0,0,0],[66,33,41],[99,74,123],[123,115,198]]
+        };
+        let mut count=0;
+        for &(x,y) in &marks {
+            for row in y*8..y*8+8 {
+                for col in x*8..x*8+8 {
+                    if legacy.iter().any(|rgb| pixels.get_pixel(col,row).0[..3]==*rgb) {count+=1;}
+                }
+            }
+        }
+        eprintln!("{period}: original warm shoreline pixels={count}/{}", marks.len()*64);
+        let i=usize::from(hour!=12);
+        if frozen {
+            // The pre-fix native frame contained >12,000 of these exact
+            // summer inks on this verified shoreline; none should survive
+            // except minor overlay/crossing pixels not owned by the bank.
+            ensure!(count*10 < old_counts[i],"snow shoreline retains summer amber inks");
+        } else {
+            ensure!(count > 12_000,"clear-weather Fen bank artwork changed");
+            old_counts[i]=count;
+        }
+        if let Some(path)=env::var_os("NORTHSTAR_FEN_WINTER_PROOF_DIR") {
+            let path=PathBuf::from(path);
+            fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("fen-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==old_blocks,"visual polish changed native map");
+    Ok(())
+}
+
 /// Render selected views and their actual links, without creating release artifacts.
 pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path, slugs: &[&str]) -> Result<()> {
     let out = dir.join("guide");
