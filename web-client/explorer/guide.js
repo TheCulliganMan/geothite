@@ -69,11 +69,11 @@ export const legs = [
 
 export const itascaGate = 'room-mnitascagatehouse';
 
-// Insert the two out-and-back trips on the first pass through each stop.
+// Insert native out-and-back trips on the first pass through each stop.
 // The League journey shares the North Shore roads after the rescue.
 export function chapterRoute(index, progression) {
   const path = [...(legs[index] ?? [])];
-  for (const trip of [progression?.radio, progression?.basin]) {
+  for (const trip of [progression?.tamarack, progression?.ship, progression?.radio, progression?.basin]) {
     if (trip?.chapter !== index + 1) continue;
     const at = path.indexOf(trip.stops[0]);
     if (at < 0 || trip.stops[0] !== trip.stops.at(-1))

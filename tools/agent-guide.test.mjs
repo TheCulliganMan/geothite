@@ -329,7 +329,17 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.equal(witness.flags.filter(f=>/^ENGINE_.*BADGE$/.test(f)).length,8);
     assert.ok(witness.flags.includes('EVENT_MN_LEAGUE_CHAMPION'));
     const proofs=await rows(story.evidencePages);
-    for(const stage of story.stages) {
+    const cinematic=Boolean(story.stagePages);
+    const stages=cinematic?(await rows(story.stagePages)).sort((a,b)=>a.ordinal-b.ordinal):story.stages;
+    if(cinematic) {
+      assert.deepEqual(stages.map(s=>s.id),story.stages.map(s=>s.id));
+      for(const index of story.stages) {
+        const s=stages.find(s=>s.id===index.id);
+        assert.deepEqual([s.requires,s.grants],[index.requires,index.grants]);
+        assert.ok(story.stagePages.some(page=>page.url===index.details && page.first<=index.id && index.id<=page.last));
+      }
+    }
+    for(const stage of stages) {
       const page=story.evidencePages.find(p=>p.url===stage.evidence);
       assert.ok(page.first<=stage.id && stage.id<=page.last);
       const proof=proofs.find(p=>p.id===stage.id);
@@ -337,26 +347,36 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       const scripts=audit.maps.find(r=>r.id===stage.map).scripts;
       for(const e of proof.steps) assert.ok(scripts[e.script].some(s=>
         s.at===e.at && s.flag===e.flag && s.action===e.action),stage.id);
+      if(cinematic&&stage.automatic) {
+        const room=audit.maps.find(r=>r.id===stage.map);
+        assert.deepEqual(proof.entry,stage.entry);
+        assert.ok(stage.entry?.path?.length);
+        const path=stage.entry.path;
+        assert.equal(path.at(-1),stage.script);
+        if(stage.entry.trigger) assert.ok(room.triggers.some(t=>JSON.stringify(t)===JSON.stringify(stage.entry.trigger)));
+        else assert.ok(room.objects.some(o=>o.id===stage.entry.actor&&o.script===path[0]));
+        for(let i=1;i<path.length;i++) assert.ok(scripts[path[i-1]].some(o=>o.kind==='branch'&&o.target===path[i]));
+      }
     }
     const chapter=witness.steps.map(s=>s.stage);
-    const stageById=id=>story.stages.find(s=>s.id===id);
+    const stageById=id=>stages.find(s=>s.id===id);
     const via=id=>witness.steps.find(s=>s.stage===id).via;
     assert.deepEqual(chapter.filter(id=>/^(radio-|basin-)/.test(id) ||
       ['badge-6','badge-7','signal','chief','cedar-latch','link','hatch','landing','intake','badge-8'].includes(id)),
       ['badge-6','badge-7','signal','radio-alert','radio-hatch','radio-pass','radio-rook','radio-power',
         'radio-guard','radio-tech','radio-middle','radio-right','radio-tune','radio-feed',
         'radio-token','radio-train','radio-bell',
-        'radio-clear','chief','cedar-latch','link','hatch','basin-guard','basin-worker','basin-valve','basin-rescue',
+        'radio-clear','chief','cedar-latch',...(cinematic?[]:['link']),'hatch','basin-guard','basin-worker','basin-valve','basin-rescue',
         'basin-watch','basin-cut','basin-power','basin-drain','basin-winch','basin-evac',
         'basin-west','basin-east','basin-keeper','basin-reedbed','basin-lake','basin-foreman','landing','intake','badge-8']);
-    assert.deepEqual(via('radio-pass').map(e=>e.at),[[4,11],[3,3],[3,3],[31,7]]);
+    assert.deepEqual([...(cinematic?via('sorting-cue'):[]),...via('radio-pass')].map(e=>e.at),[[4,11],[3,3],[3,3],[31,7]]);
     assert.deepEqual(via('radio-rook').map(e=>e.at),[[3,3],[29,19]]);
     assert.equal(via('radio-guard')[0].shortcut.flag,'EVENT_MN_RADIO_ICE_POWER');
     assert.equal(via('radio-token').at(-1).toWing,'east');
     assert.deepEqual(via('radio-train').map(e=>e.to),['MnDepotRings','MnDepotYard']);
-    assert.deepEqual(via('radio-bell').map(e=>e.to),['MnDepotUplink','MnIceTransmitter']);
+    assert.deepEqual(via(cinematic?'tower-cue':'radio-bell').map(e=>e.to),['MnDepotUplink','MnIceTransmitter']);
     assert.equal(views.get(stageById('chief').view).name,'Cedar Tackle');
-    assert.deepEqual(stageById('cedar-latch').grants,['EVENT_MN_BASIN_LATCH']);
+    assert.deepEqual(stageById('cedar-latch').grants,['EVENT_MN_BASIN_LATCH',...(cinematic?['EVENT_MN_ARC_LINK_SENT']:[])]);
     assert.equal(stageById('link').script,'MnCedarPaddles');
     assert.ok(stageById('link').requires.includes('EVENT_MN_BASIN_LATCH'));
     assert.deepEqual(stageById('link').grants,['EVENT_MN_ARC_LINK_SENT']);
@@ -380,8 +400,9 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       [['basin-east','basin-west','basin-keeper'],witness.eastFirst],
     ]) {
       assert.deepEqual(steps.map(s=>s.stage),order);
-      assert.deepEqual(steps[0].via.map(e=>e.to),['MnBoundaryLanding','MnBoundaryCrossing']);
-      assert.deepEqual(steps[0].via.at(-1).landing,[49,76]);
+      const approach=cinematic?via('crossing-cue'):steps[0].via;
+      assert.deepEqual(approach.map(e=>e.to),['MnBoundaryLanding','MnBoundaryCrossing']);
+      assert.deepEqual(approach.at(-1).landing,[49,76]);
       assert.deepEqual(steps[1].via,[]);
       assert.deepEqual(steps[2].via,[]);
       for(const step of steps.slice(0,2)) {
@@ -392,13 +413,36 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.deepEqual(stageById('basin-keeper').requires,['EVENT_MN_BASIN_WEST','EVENT_MN_BASIN_EAST']);
     for(const id of ['basin-worker','basin-valve','basin-rescue','basin-cut','basin-power','basin-drain',
       'basin-winch','basin-evac','basin-reedbed','basin-lake']) assert.deepEqual(via(id),[],id);
-    assert.deepEqual(via('basin-watch').map(e=>e.to),['MnBoundaryReservoir']);
+    assert.deepEqual(via(cinematic?'reservoir-cue':'basin-watch').map(e=>e.to),['MnBoundaryReservoir']);
     assert.deepEqual(via('basin-foreman').map(e=>[e.to,e.at,e.landing]),[['MnBoundaryLanding',[49,77],[43,4]]]);
-    assert.deepEqual(via('landing').map(e=>e.to),['MnBoundaryIntake']);
-    for(const stage of story.stages.filter(s=>['optional','postgame'].includes(s.category)))
+    assert.deepEqual(via(cinematic?'intake-cue':'landing').map(e=>e.to),['MnBoundaryIntake']);
+    for(const stage of stages.filter(s=>['optional','postgame'].includes(s.category)))
       assert.ok(witness.skipped.includes(stage.id));
     assert.ok(witness.flags.includes('EVENT_MN_RADIO_ICE_CLEAR'));
-    assert.deepEqual(stageById('badge-7').requires,['ENGINE_MINERALBADGE','EVENT_MN_GYM_7_COURT_OPEN']);
+    assert.deepEqual(stageById('badge-7').requires,['ENGINE_MINERALBADGE','EVENT_MN_GYM_7_COURT_OPEN',...(cinematic?['EVENT_MN_HEADWATERS_REPORT']:[])]);
+    if(cinematic) {
+      const mandatory=['parcel','tamarack-report','badge-1','varel-handoff','route2-witness','mankato-blockade','badge-2',
+        'convoy-left','convoy-tail','jo-meet','jo-search','recruitment','rescue','ellis-reunion','badge-3','mina-tip',
+        'sera','brainerd-crisis','badge-6','brainerd-expedition','leech-handoff','itasca-request','itasca','proof','report','badge-7',
+        'rail-warning','nell-warning','mine-crew','rapids-arrival','depot','ship-brief','ship-deck','ship-guard','ship-manifest',
+        'signal','radio-alert','depot-arrival','sorting-cue','studio-cue','yard-cue','tower-cue','radio-clear','gale-handoff',
+        'cedar-cue','cedar-latch','landing-cue','reservoir-cue','crossing-cue','intake-cue','intake','harbor-restored','badge-8','ely-arrival','champion'];
+      let prior=-1;
+      for(const id of mandatory) {
+        const at=chapter.indexOf(id); assert.ok(at>prior,'Cinematic required order: '+id); prior=at;
+        assert.ok(witness.steps[at].grants.every(f=>witness.flags.includes(f)));
+      }
+      assert.ok(witness.skipped.includes('notebook')&&!witness.flags.includes('EVENT_MN_PRAIRIE_NOTEBOOK'));
+      assert.ok(!stages.filter(s=>s.category==='required').some(s=>s.requires.includes('EVENT_MN_PRAIRIE_NOTEBOOK')));
+      assert.ok(stageById('signal').requires.includes('EVENT_MN_N2_NORTH_BELL_CLEARED'));
+      const blockade=story.routes.find(r=>r.number===3).gates.find(g=>g.map==='MnMankato');
+      assert.deepEqual([blockade.direction,blockade.requires,blockade.next],['north',['ENGINE_HIVEBADGE'],'route-3']);
+      for(const id of ['fair-welcome','fair-chase','fair-reunion','mille-welcome','mille-pier','detroit-welcome','detroit-patrol',
+        'detroit-dock','moorhead-welcome','moorhead-press','falls-welcome','falls-weather-register','stillroot-welcome',
+        'kettle-welcome','kettle-wake','home-finale']) assert.ok(witness.skipped.includes(id),id);
+      assert.deepEqual(atlas.progression.tamarack.stops,['rochester','route-1','winona',stageById('tamarack-report').view,'winona','route-1','rochester']);
+      assert.ok(atlas.progression.ship.stops.includes(stageById('ship-guard').view));
+    }
     const south=stageById('radio-flight-south'), north=stageById('radio-flight-north');
     assert.deepEqual([south.flight.position,south.flight.landing],[[14,11],[8,9]]);
     assert.deepEqual([north.flight.position,north.flight.landing],[[6,9],[15,11]]);
@@ -407,24 +451,27 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     assert.ok(!north.until.includes('EVENT_MN_RADIO_ICE_CLEAR'));
     for(const id of ['chief','cedar-latch','link','hatch']) {
       assert.ok(stageById(id).requires.includes('EVENT_MN_RADIO_ICE_CLEAR'));
+      if(cinematic&&id==='cedar-latch') continue;
       assert.deepEqual(stageById(id).legacy.anyOf,north.until);
       assert.ok(stageById(id).legacy.anyOf.includes('EVENT_MN_BASIN_BACKSTAIR'));
       assert.ok(!stageById(id).legacy.anyOf.some(f=>['EVENT_MN_GYM_7_DEFEATED','ENGINE_GLACIERBADGE'].includes(f)));
     }
     const {radio,basin}=atlas.progression;
     assert.equal(radio.chapter,8);
-    assert.deepEqual(radio.stops,['grand-marais','st-paul','room-mnstpauluniondepot',
+    if(!cinematic) assert.deepEqual(radio.stops,['grand-marais','st-paul','room-mnstpauluniondepot',
       'room-mndepotsorting','room-mndepotexchange','room-mndepotsorting','room-mndepotvault',
       'room-mndepotsorting','room-mndepotexchange','room-mndepotvault','room-mnicelineroom',
       'room-mnicestudio','room-mnicelineroom','room-mndepotyard','room-mndepotrings','room-mndepotuplink',
       'room-mndepotrings','room-mndepotyard','room-mndepotuplink','room-mnicetransmitter',
       'room-mndepotuplink','room-mndepotyard','room-mnicelineroom',
       'room-mndepotvault','room-mndepotsorting','room-mnstpauluniondepot','st-paul','grand-marais']);
+    if(cinematic) for(const id of ['depot-arrival','sorting-cue','radio-pass','radio-rook','studio-cue','yard-cue','tower-cue'])
+      assert.ok(radio.stops.includes(stageById(id).view),id);
     assert.deepEqual(basin.stops,['boundary-waters',stageById('chief').view,'room-mnboundarylanding',
       'room-mnboundaryreservoir','room-mnboundarylanding','room-mnboundarycrossing','room-mnboundarylanding',
       stageById('intake').view,'room-mnboundarylanding',stageById('chief').view,'boundary-waters']);
     const chapter8=await read(root.chapters[7].url);
-    for(const trip of [radio,basin]) {
+    for(const trip of [radio,basin,...(cinematic?[atlas.progression.ship]:[])]) {
       const start=chapter8.itinerary.indexOf(trip.stops[0]);
       assert.deepEqual(chapter8.itinerary.slice(start,start+trip.stops.length),trip.stops);
     }
@@ -432,7 +479,7 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
       assert.ok(!witness.visited.includes(panel.id));
     for(const gate of story.routes.flatMap(r=>r.gates)) {
       assert.ok(gate.keeper && gate.reopened && gate.affectedExits.length);
-      const source=story.stages.find(s=>s.id===gate.resolution);
+      const source=stages.find(s=>s.id===gate.resolution);
       assert.ok(source && gate.requires.every(f=>source.grants.includes(f)));
     }
     const chapter5=await read(root.chapters[4].url);

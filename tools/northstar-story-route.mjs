@@ -70,6 +70,8 @@ function crossing(room, number) {
 export function storyRoute(world, spatial, practice) {
   const rooms = new Map(world.maps.map(room => [room.id, room]));
   if (!rooms.has('MnWinona')) return;
+  const cinematic = Boolean(rooms.get('MnRochesterPokecenter1F')?.scripts.MnN2SouthIvyReport);
+  const N = (map, name) => 'MnN2North' + map + name;
 
   const routes = Array.from({length:20}, (_, i) => {
     const number = i + 1, view = 'route-' + number;
@@ -77,6 +79,18 @@ export function storyRoute(world, spatial, practice) {
     const maps = world.maps.filter(room => room.view === view).map(room => room.id);
     assert.ok(maps.length, 'Missing road ' + view);
     const gates = maps.flatMap(map => crossing(rooms.get(map), number));
+    if (cinematic && number===3) {
+      const city=rooms.get('MnMankato'), script='MnPrairieRoadGift';
+      const tiles=city.triggers.filter(t=>t.kind==='walk over' && t.script===script).map(t=>[t.x,t.y]);
+      const actor=city.objects.find(o=>o.script==='MnN2SouthConvoyCaptain');
+      const steps=city.scripts[script];
+      assert.ok(tiles.length && actor && steps.some(o=>o.condition==='does not equal UP')
+        && branchFlags(steps,'true / yes','MnN2SouthGiftAfterDeparture').includes(badgeFlags[1]),'Missing Mankato northbound blockade');
+      gates.push({map:city.id,script,signal:'Team Ice convoy',redirect:'Mankato Gym',
+        actor:actor.id,keeper:actor.script,reopened:'MnN2SouthRoadClear',position:[actor.x,actor.y],
+        cleared:'MnN2SouthConvoyDepartureText',warning:'MnN2SouthRoadBlockText',
+        alternative:'Southbound return remains open.',direction:'north',tiles,requires:[badgeFlags[1]],toView:view});
+    }
     const exits = new Set();
     for (const map of maps) {
       for (const edge of spatial.exits.get(map)) {
@@ -126,7 +140,41 @@ export function storyRoute(world, spatial, practice) {
     for (const flag of grants) locate(flag, 'sets');
     for (const flag of extra.legacy?.anyOf ?? []) locate(flag, 'requires/checks');
     for (const flag of extra.until ?? []) locate(flag, 'requires/checks');
-    stages.push({id, chapter, category, title, map, view:room.view, script, requires, grants, evidence, ...extra});
+    let entry;
+    if (cinematic && extra.automatic) {
+      const roots = room.triggers.filter(t=>['scene','walk over','callback','interact'].includes(t.kind));
+      const pending=roots.map(t=>({trigger:t,path:[t.script]})), seen=new Set();
+      while(pending.length) {
+        const item=pending.shift(), last=item.path.at(-1);
+        if(seen.has(last)) continue;
+        seen.add(last);
+        if(last===script) {entry=item; break;}
+        for(const step of room.scripts[last]??[]) if(step.kind==='branch' && room.scripts[step.target])
+          pending.push({trigger:item.trigger,path:[...item.path,step.target]});
+      }
+      // A prior automatic scene can finish a second stage within the same
+      // encounter. Record the declared actor interaction as a secondary root
+      // only when it really has a branch path to the same program.
+      if(!entry) {
+        const actor=room.objects.find(o=>o.script===script);
+        if(actor) entry={actor:actor.id,path:[script]};
+      }
+      assert.ok(entry,'Automatic stage has no native entry/actor path: '+map+'/'+script);
+    }
+    stages.push({id, chapter, category, title, map, view:room.view, script, requires, grants, evidence, ...(entry?{entry}:{}), ...extra});
+  }
+
+  // Source-backed cinematic dispatchers and bodies are identified independently
+  // from earned action flags. Never derive these stages from handbook prose.
+  function scene(chapter,id,title,map,script,grants,requires,details={}) {
+    stage(chapter,id,title,map,script,grants,requires,{automatic:true,...details});
+  }
+  function north(chapter,id,title,map,name,grants,requires,details={}) {
+    scene(chapter,id,title,map,N(map,name),grants,requires,{...details,via:[N(map,name+'Body'),...(details.via??[])]});
+  }
+  function late(chapter,id,title,map,name,grants,requires,details={}) {
+    scene(chapter,id,title,map,'MnN2Late'+name+'Dispatch0',grants,requires,
+      {...details,via:['MnN2Late'+name+'Scene',...(details.via??[])]});
   }
 
   function badge(n, town) {
@@ -137,12 +185,21 @@ export function storyRoute(world, spatial, practice) {
     const prefix = 'MnRescue' + n, ready = prefix + 'Ready';
     const via = n === 4 ? ['MnCapitolWon'] : [];
     let legacy, current = [];
-    if (scripts[script].some(s => s.branch === 'call' && s.target === ready)) {
+    const oldLeader=cinematic && n===7 ? N(map,'Old'+script) : null;
+    const leader=oldLeader ? scripts[oldLeader] : scripts[script];
+    if (oldLeader) via.push(oldLeader);
+    if (cinematic && n===1) via.push('MnN2SouthVarelCheck');
+    if (leader.some(s => s.branch === 'call' && s.target === ready)) {
       via.push(ready, prefix + 'Court');
       current = branchFlags(scripts[ready], 'false / no', prefix + 'Hold');
       const anyOf = branchFlags(scripts[ready], 'true / yes', prefix + 'Court');
       assert.ok(current.length, 'Missing rescue guard ' + ready);
       if (anyOf.length) legacy = {anyOf, replaces:current};
+    }
+    if (cinematic && n===1) current.push(flagId('N2_TAMARACK_DEBRIEF'));
+    if (cinematic && n===7) {
+      current.push(flagId('HEADWATERS_REPORT'));
+      legacy={anyOf:[flagId('GYM_7_DEFEATED'),badgeFlags[6]],replaces:[flagId('HEADWATERS_REPORT')]};
     }
     const qualification = map + 'V2Qualify';
     assert.ok(scripts[qualification], 'Missing gym court check ' + qualification);
@@ -166,21 +223,49 @@ export function storyRoute(world, spatial, practice) {
   stage(1, 'field-test', 'Win two practice battles and challenge Josie', 'MnR01C00R00', 'MN_FRIEND_BLUFF',
     'JOSIE_BLUFF_WON', ['JOSIE_FARM_VISIT'], {via:['MnJosieFarmActors', 'MnJosieFarmVictory'],
       practice:practice && {any:practice.any, of:practice.of}});
-  stage(1, 'parcel', 'Deliver the parcel to Ivy', 'MnRochesterPokecenter1F', 'MN_ROCHESTER_RECIPIENT',
-    'DELIVERED_ROCHESTER_PARCEL', ['STARTER_RECEIVED', 'R01_PARCEL_RECEIVED'], {via:['MnLifeCut']});
+  if (cinematic) {
+    scene(1,'parcel','Ivy urgently sends her report back to Tamarack','MnRochesterPokecenter1F','MnN2SouthClinicEntry',
+      ['DELIVERED_ROCHESTER_PARCEL','N2_IVY_REPORT_SENT'],['STARTER_RECEIVED','R01_PARCEL_RECEIVED'],
+      {via:['MnN2SouthIvyReport'],choices:['MN_ROCHESTER_RECIPIENT']});
+    scene(1,'tamarack-report','Return to Tamarack in Winona before challenging Varel','MnWinonaFieldStation',
+      'MnN2SouthStationEntry','N2_TAMARACK_DEBRIEF',['N2_IVY_REPORT_SENT'],
+      {via:['MnN2SouthDebrief'],choices:['MN_W_TAMARACK']});
+  } else {
+    stage(1, 'parcel', 'Deliver the parcel to Ivy', 'MnRochesterPokecenter1F', 'MN_ROCHESTER_RECIPIENT',
+      'DELIVERED_ROCHESTER_PARCEL', ['STARTER_RECEIVED', 'R01_PARCEL_RECEIVED'], {via:['MnLifeCut']});
+  }
   stage(1, 'clinic-reed', 'Accept Reedâ€™s challenge at the Rochester clinic',
     'MnRochesterPokecenter1F', 'MN_ARC_RC_REED', 'REED_ROCHESTER_DEFEATED',
     ['DELIVERED_ROCHESTER_PARCEL'], {category:'optional', via:['MnArcRCBattle']});
   badge(1, 'Rochester');
+  if (cinematic) {
+    scene(1,'varel-handoff','Varel sends you west to Torven','MnRochesterGym','MnN2SouthVarelEntry',
+      'N2_B1_HANDOFF',[badgeFlags[0],'N2_TAMARACK_DEBRIEF'],{via:['MnN2SouthVarelCue']});
+    scene(2,'route2-witness','Hear the fleeing worker describe stolen pumps','MnR02C00R00','MnN2SouthWitnessEntry',
+      'N2_ROUTE2_WITNESS',[badgeFlags[0],'N2_B1_HANDOFF'],{via:['MnN2SouthWitness']});
+    scene(2,'mankato-blockade','Torven warns that Team Ice has blocked the north road','MnMankato','MnN2SouthMankatoEntry',
+      'N2_R3_CONVOY_ACTIVE',[badgeFlags[0]],{via:['MnN2SouthMankatoWarning']});
+  }
   stage(2, 'prairie', 'Challenge Josie on Route 2', 'MnR02C00R00', 'MN_FRIEND_PRAIRIE',
     'JOSIE_PRAIRIE_WON', ['JOSIE_BLUFF_WON', 'GYM_1_DEFEATED'],
     {category:'optional', via:['MnJosiePrairieActors', 'MnJosiePrairieVictory']});
   stage(2, 'notebook', 'Collect a sample for the ink comparison', 'MnMankato', 'MN_MANKATO_NOTEBOOK',
     'PRAIRIE_NOTEBOOK', [], {category:'optional'});
   badge(2, 'Mankato');
+  if (cinematic) {
+    scene(3,'convoy-left','See the convoy rush toward Minneapolis after Badge 2','MnMankato','MnN2SouthMankatoEntry',
+      'N2_CONVOY_LEFT',[badgeFlags[1],'N2_R3_CONVOY_ACTIVE'],{via:['MnN2SouthMankatoWon','MnN2SouthConvoySpeech']});
+    scene(3,'convoy-tail','Defeat the retreating Team Ice grunt on Route 3','MnR03C00R01','MnN2SouthTailApproach',
+      'N2_CONVOY_TAIL_DEFEATED',['N2_CONVOY_LEFT'],{via:['MnN2SouthTailFight','MnN2SouthTailEntry'],choices:['MnN2SouthTailGrunt']});
+    scene(3,'jo-meet','Meet Jo on arrival in Minneapolis','MnMinneapolis','MnN2SouthMetroEntry','N2_JO_MET',
+      ['N2_CONVOY_LEFT'],{via:['MnN2SouthJoWords'],choices:['MnN2SouthJoStreet']});
+    scene(3,'jo-search','Go to Jo’s house and learn where Ellis disappeared','MnMinneapolisDispatcherHouse','MnN2SouthJoHouseEntry',
+      'N2_JO_SEARCH_STARTED',['N2_JO_MET'],{via:['MnN2SouthJoPromise'],choices:['MN_MP_DISPATCHER_PARTNER']});
+  }
 
   stage(3, 'recruitment', 'See Reed join Team Ice at Rail Dispatch', 'MnMinneapolisDispatchOffice',
-    'MnNICEJoin', 'REED_JOINED_ICE', [], {automatic:true, via:['MnNICEJoinRight']});
+    'MnNICEJoin', 'REED_JOINED_ICE', cinematic?['N2_JO_SEARCH_STARTED']:[], {automatic:true,
+      via:cinematic?['MnNICEJoinRight','MnN2SouthJoinLeft','MnN2SouthJoinRight']:['MnNICEJoinRight']});
   stage(3, 'cargo', 'Cut the cargo feed', 'MnIceCargoBasement', 'MnNICEBreaker', 'ICE_CARGO_FEED_OFF');
   stage(3, 'card', 'Ask Ada for the Card Key', 'MnIceRecords', 'MN_ICE_HQ_ADA', 'ICE_HQ_CARD_RECEIVED');
   for (const door of ['RETURN', 'OPERATIONS']) {
@@ -194,7 +279,13 @@ export function storyRoute(world, spatial, practice) {
   stage(3, 'enforcer', 'Defeat the Dispatch enforcer', office, 'MN_ICE_ENFORCER', 'ICE_ENFORCER_DEFEATED', [badgeFlags[1]]);
   stage(3, 'rescue', 'Free Ellis and take the sketch', office, 'MnMPCellLatch',
     ['ICE_CAPTIVE_RESCUED', 'DISPATCH_NOTE'], ['ICE_HOLDING_POWER_OFF', 'ICE_ENFORCER_DEFEATED']);
+  if (cinematic) scene(3,'ellis-reunion','Return to Minneapolis and reunite Ellis and Jo',
+    'MnMinneapolis','MnN2SouthMetroEntry','N2_ELLIS_REUNION',['ICE_CAPTIVE_RESCUED','N2_JO_MET'],
+    {via:['MnN2SouthMetroRescued','MnN2SouthReunite']});
   badge(3, 'Minneapolis');
+  if(cinematic) scene(4,'mina-tip','A runner directs you to Mina at Union Depot','MnStPaul',
+    'MnN2SouthStPaulEntry','N2_MINA_MET',['ICE_CAPTIVE_RESCUED','DISPATCH_NOTE','N2_JO_MET'],
+    {via:['MnN2SouthMinaTip']});
 
   const station = 'MnStPaulUnionDepot';
   stage(4, 'courier', 'Show the sketch to the Union Depot courier', station, 'MN_ST_PAUL_DEPOT_COURIER',
@@ -232,18 +323,41 @@ export function storyRoute(world, spatial, practice) {
     stage(5, 'fair', 'Collect three State Fair stamps for the prize', fair, prize,
       'FAIR_PRIZE_CLAIMED', stamps, {category:'optional'});
   }
-  stage(5, 'sera', 'Meet Sera outside the station', 'MnStCloud', 'MN_ARC_SC_SERA',
+  if (cinematic) {
+    north(5,'sera','Meet Sera and hear her radio warning','MnStCloud','Arrival',
+      ['REED_WORKER_RELEASED','SERA_RADIO_SENT'],['REED_STPAUL_DEFEATED']);
+    stage(5,'sera-retry','Speak to Sera if the radio handoff was missed','MnStCloud','MN_ARC_SC_SERA',
+      'REED_WORKER_RELEASED',['REED_STPAUL_DEFEATED'],{category:'alternate',via:['MnArcSCScene']});
+  } else stage(5, 'sera', 'Meet Sera outside the station', 'MnStCloud', 'MN_ARC_SC_SERA',
     'REED_WORKER_RELEASED', ['REED_STPAUL_DEFEATED'], {via:['MnArcSCScene']});
   badge(5, 'StCloud');
+  if(cinematic) north(6,'brainerd-crisis','The stranded survey boat reveals a new crisis','MnBrainerd','Crisis',
+    ['N2_BRAINERD_CRISIS','BRAINERD_REPORT'],[badgeFlags[4]]);
   badge(6, 'Brainerd');
+  if(cinematic) {
+    north(7,'brainerd-expedition','The ranger sends you toward Leech Lake','MnBrainerd','Expedition',
+      ['N2_NORTH_EXPEDITION','BRAINERD_REPORT'],[badgeFlags[5]]);
+    north(7,'leech-handoff','Elle describes an ICE truck and directs you to Bemidji','MnLeechLake','Arrival',
+      'N2_LEECH_HANDOFF',[badgeFlags[5]]);
+    north(7,'itasca-request','Mina sends you to the headwaters keeper','MnBemidji','Request','N2_ITASCA_REQUEST',[badgeFlags[5]]);
+  }
 
   stage(7, 'ranger', 'Ask the Brainerd ranger for the lake date', 'MnBrainerd', 'MN_BRAINERD_RANGER',
     'BRAINERD_REPORT', [badgeFlags[5]], {category:'optional'});
-  stage(7, 'itasca', 'Read the bridge gauge or ask a witness at Lake Itasca', 'MnLakeItasca', 'MN_ITASCA_MARKER',
-    'HEADWATERS_READING', [], {via:['MnFlowItascaCopy'],
-      choices:['MN_ITASCA_MARKER', 'MN_ITASCA_OBSERVER', 'MN_ITASCA_TRAIL_WALKER']});
-  stage(7, 'proof', 'Compare reports with the Bemidji field officer', 'MnBemidji', 'MN_BEMIDJI_OFFICER',
-    'SURVEY_PROVEN', ['HEADWATERS_READING'], {via:['MnSurveyProof']});
+  if(cinematic) {
+    north(7,'itasca','Hear the headwaters keeper’s eyewitness statement','MnLakeItasca','Arrival',
+      ['HEADWATERS_READING','N2_ITASCA_WITNESSED'],['N2_ITASCA_REQUEST'],{choices:['MN_ITASCA_OBSERVER']});
+    stage(7,'itasca-gauge','Inspect the old gauge as optional corroboration','MnLakeItasca','MN_ITASCA_MARKER',
+      'HEADWATERS_READING',[],{category:'optional',via:['MnFlowItascaCopy']});
+    north(7,'proof','Return to Mina with the eyewitness statement','MnBemidji','Signed',
+      'SURVEY_PROVEN',['N2_ITASCA_WITNESSED'],{choices:['MN_BEMIDJI_OFFICER'],via:[N('MnBemidji','OfficerProof')]});
+  } else {
+    stage(7, 'itasca', 'Read the bridge gauge or ask a witness at Lake Itasca', 'MnLakeItasca', 'MN_ITASCA_MARKER',
+      'HEADWATERS_READING', [], {via:['MnFlowItascaCopy'],
+        choices:['MN_ITASCA_MARKER', 'MN_ITASCA_OBSERVER', 'MN_ITASCA_TRAIL_WALKER']});
+    stage(7, 'proof', 'Compare reports with the Bemidji field officer', 'MnBemidji', 'MN_BEMIDJI_OFFICER',
+      'SURVEY_PROVEN', ['HEADWATERS_READING'], {via:['MnSurveyProof']});
+  }
   const witnesses = ['ICE_CAPTIVE_RESCUED', 'DISPATCH_NOTE', 'COURIER_DEFEATED', 'REED_STPAUL_DEFEATED',
     'DEEP_BORE_MANIFEST_READ', 'REED_WORKER_RELEASED'];
   stage(7, 'report', 'Get the signed headwaters report', 'MnBemidji', 'MnSurveyWitnesses',
@@ -253,12 +367,20 @@ export function storyRoute(world, spatial, practice) {
       'HEADWATERS_REPORT', ['SURVEY_PROVEN', ...witnesses], {category:'alternate'});
   }
   badge(7, 'Bemidji');
-  assert.deepEqual(stages.at(-1).requires, [badgeFlags[5], flagId('GYM_7_COURT_OPEN')], 'Unexpected Orlis check');
+  assert.deepEqual(stages.at(-1).requires, [badgeFlags[5], flagId('GYM_7_COURT_OPEN'),...(cinematic?[flagId('HEADWATERS_REPORT')]:[])], 'Unexpected Orlis check');
+  if(cinematic) {
+    north(8,'rail-warning','A railway keeper warns that ICE’s drill is shaking the tracks','MnR09C01R00','Arrival',
+      'N2_RAIL_WARNING',[badgeFlags[6],'HEADWATERS_REPORT']);
+    north(8,'nell-warning','Nell asks you to rescue Finn and the trapped mining crew','MnR09Cave1F','Arrival',
+      'N2_NELL_WARNING',[badgeFlags[6],'HEADWATERS_REPORT']);
+  }
 
   stage(8, 'foreman', 'Challenge the foreman inside the Route 9 cave', 'MnR09Cave1F', 'MN_R09_DEPOT_FOREMAN',
     'DEPOT_FOREMAN_DEFEATED', [badgeFlags[6], 'HEADWATERS_REPORT']);
   stage(8, 'mine', 'Enter the mine from the cave', 'MnR09Cave1F', 'MnNDrillPublicTiles',
     [], ['DEPOT_FOREMAN_DEFEATED']);
+  if(cinematic) north(8,'mine-crew','The trapped worker explains the drill shutdown steps','MnIronDrillApproach','Arrival',
+    'N2_MINE_CREW',['DEPOT_FOREMAN_DEFEATED']);
   stage(8, 'haul', 'Release haulage pressure', 'MnIronHaulage', 'MnIronPressureHAUL', 'IRON_HAUL_PRESSURE_OFF');
   stage(8, 'vent', 'Release ventilation pressure', 'MnIronVentilation', 'MnIronPressureVENT', 'IRON_VENT_PRESSURE_OFF');
   stage(8, 'sump', 'Pass through the sump', 'MnIronSump', 'MnIronSumpGate',
@@ -271,10 +393,30 @@ export function storyRoute(world, spatial, practice) {
     'DRILL_STOPPED', ['DRILL_FEED_ISOLATED', 'REED_MINE_DEFEATED', 'DRILL_TEST_WITNESSED']);
   stage(8, 'meter', 'Recover the meter from Finn', core, 'MN_NDRILL_FINN',
     'MINE_INSTRUMENT_RECOVERED', ['DRILL_STOPPED']);
-  stage(8, 'depot', 'Bring the meter to the Grand Rapids survey depot', 'MnGrandRapidsSurveyDepot',
-    'MN_DEPOT_RECIPIENT', 'DEPOT_CLEARED', ['DEPOT_FOREMAN_DEFEATED', 'MINE_INSTRUMENT_RECOVERED']);
-  stage(8, 'signal', 'Send the lighthouse signal from Duluth', 'MnDuluthHarborWorkshop', 'MN_HARBOR_RECEIVER',
-    'LIGHTHOUSE_SIGNAL', ['DEPOT_CLEARED']);
+  if(cinematic) {
+    north(8,'rapids-arrival','The Grand Rapids technician leads you to the survey depot','MnGrandRapids','Arrival',
+      'N2_RAPIDS_ARRIVAL',['MINE_INSTRUMENT_RECOVERED']);
+    north(8,'depot','Read Finn’s meter and trace the shipment to North Bell','MnGrandRapidsSurveyDepot','Arrival',
+      ['DEPOT_CLEARED','N2_DULUTH_WITNESS_CALL'],['DEPOT_FOREMAN_DEFEATED','MINE_INSTRUMENT_RECOVERED'],
+      {choices:['MN_DEPOT_RECIPIENT']});
+    late(8,'ship-brief','The harbor engineer points you to the North Bell','MnDuluth','DuluthCargo',
+      'N2_NORTH_BELL_BRIEFED',['DEPOT_CLEARED']);
+    late(8,'ship-deck','Board the North Bell and hear the mate’s warning','MnDuluthOreDeck','NorthBellDeck',
+      'N2_NORTH_BELL_DECK_SEEN',['DEPOT_CLEARED']);
+    scene(8,'ship-guard','Challenge the Team Ice freight guard in the cargo hold','MnDuluthOreHold',
+      'MnN2LateFreightDispatch0','N2_NORTH_BELL_GUARD_WON',['DEPOT_CLEARED'],
+      {via:['MnN2LateFreightBattle','MnN2LateFreightConfront']});
+    scene(8,'ship-manifest','Captain Eero reveals the pumps’ destination','MnDuluthOreHold','MnN2LateFreightCleared',
+      'N2_NORTH_BELL_CLEARED',['N2_NORTH_BELL_GUARD_WON'],{via:['MnN2LateFreightBattle']});
+    stage(8,'signal','Deliver North Bell’s evidence and send the lighthouse signal','MnDuluthHarborWorkshop','MN_HARBOR_RECEIVER',
+      'LIGHTHOUSE_SIGNAL',['DEPOT_CLEARED','N2_NORTH_BELL_CLEARED'],
+      {via:['MnN2LateReceiverAccept'],legacy:{anyOf:[flagId('SURVEY_RESTORED'),badgeFlags[7]],replaces:[flagId('N2_NORTH_BELL_CLEARED')]}});
+  } else {
+    stage(8, 'depot', 'Bring the meter to the Grand Rapids survey depot', 'MnGrandRapidsSurveyDepot',
+      'MN_DEPOT_RECIPIENT', 'DEPOT_CLEARED', ['DEPOT_FOREMAN_DEFEATED', 'MINE_INSTRUMENT_RECOVERED']);
+    stage(8, 'signal', 'Send the lighthouse signal from Duluth', 'MnDuluthHarborWorkshop', 'MN_HARBOR_RECEIVER',
+      'LIGHTHOUSE_SIGNAL', ['DEPOT_CLEARED']);
+  }
 
   const alert = flagId('RADIO_ICE_ALERT'), clear = flagId('RADIO_ICE_CLEAR');
   const marais = 'MnGrandMarais';
@@ -300,9 +442,13 @@ export function storyRoute(world, spatial, practice) {
   }
   flight('south', 'Fly to St. Paul with Josie at the Grand Marais clinic', marais,
     'MN_RADIO_JOSIE', 'MnRadioFlightSouth');
+  if(cinematic) late(8,'depot-arrival','Mina points out the newly opened west mail stairs',station,'Depot',
+    'N2_DEPOT_INTRO_SEEN',['RADIO_ICE_ALERT']);
   stage(8, 'radio-hatch', 'Take the west stairs in Union Depot', station, hatch.script,
     [], hatch.requires, {automatic:true, until:hatch.until});
   const vault = 'MnDepotVault', exchange = 'MnDepotExchange';
+  if(cinematic) late(8,'sorting-cue','The sorting clerk explains lift A, B, C and D','MnDepotSorting','Sorting',
+    'N2_SORTING_SEEN',['RADIO_ICE_ALERT']);
   stage(8, 'radio-pass', 'Take A through the sorting annex, then B to challenge Pax', vault,
     'MN_RADIO_PAX', 'RADIO_ICE_PASS', [], {wing:'east'});
   stage(8, 'radio-rook', 'Return to Sorting and take C to challenge Rook', exchange,
@@ -313,6 +459,8 @@ export function storyRoute(world, spatial, practice) {
     'MN_RADIO_MEDIC', 'RADIO_ICE_MEDIC', ['RADIO_ICE_POWER'], {category:'optional'});
   const line = 'MnIceLineRoom', studio = 'MnIceStudio', tower = 'MnIceTransmitter';
   stage(8, 'radio-guard', 'Defeat Dax in the line room', line, 'MN_RADIO_DAX', 'RADIO_ICE_GUARD', ['RADIO_ICE_POWER']);
+  if(cinematic) late(8,'studio-cue','A technician explains the recording and console order',studio,'Studio',
+    'N2_STUDIO_SEEN',['RADIO_ICE_ALERT']);
   stage(8, 'radio-tech', 'Defeat Tova in the studio', studio, 'MN_RADIO_TOVA', 'RADIO_ICE_TECH', ['RADIO_ICE_GUARD']);
   stage(8, 'radio-middle', 'Start with the middle switch', studio, 'MnRadioMiddle',
     'RADIO_ICE_FIRST', ['RADIO_ICE_TECH']);
@@ -324,10 +472,14 @@ export function storyRoute(world, spatial, practice) {
     'RADIO_ICE_FEED', ['RADIO_ICE_GUARD', 'RADIO_ICE_TECH', 'RADIO_ICE_TUNED']);
   stage(8, 'radio-parcel', 'Collect the Hyper Potion in the rings', 'MnDepotRings',
     'MnRadioParcel', 'RADIO_ICE_PARCEL', [], {category:'optional'});
+  if(cinematic) late(8,'yard-cue','The yard porter explains the train token and the west rail','MnDepotYard','Yard',
+    'N2_YARD_SEEN',['RADIO_ICE_FEED']);
   stage(8, 'radio-token', 'Reach the east uplink through the rings and defeat Moss', 'MnDepotUplink',
     'MN_RADIO_MOSS', 'RADIO_ICE_TOKEN', ['RADIO_ICE_FEED'], {wing:'east'});
   stage(8, 'radio-train', 'Return to the yard and use the token to move the train', 'MnDepotYard',
     'MnRadioShunt', 'RADIO_ICE_TRAIN', ['RADIO_ICE_TOKEN']);
+  if(cinematic) late(8,'tower-cue','The technician points out Bell and the live microphone',tower,'Tower',
+    'N2_TRANSMITTER_SEEN',['RADIO_ICE_FEED','RADIO_ICE_TRAIN']);
   stage(8, 'radio-bell', 'Defeat Bell at the transmitter', tower, 'MN_RADIO_BELL',
     'RADIO_ICE_BELL', ['RADIO_ICE_FEED','RADIO_ICE_TRAIN']);
   stage(8, 'radio-clear', 'Broadcast the all clear at the microphone', tower, 'MnRadioMic',
@@ -335,23 +487,43 @@ export function storyRoute(world, spatial, practice) {
   flight('north', 'Ask the pilot outside Union Depot to fly back to Grand Marais', 'MnStPaul',
     'MN_ST_PAUL_DEPOT_PASSENGER', 'MnRadioFlightNorth');
 
+  if(cinematic) {
+    late(8,'gale-handoff','Gale redirects you to the real water emergency at Cedar Tackle',marais,'GaleHandoff',
+      'N2_GALE_RESCUE_HANDOFF',['RADIO_ICE_CLEAR']);
+    for(const [map,name] of [['MnMaraisCedarApproach','CedarApproach'],['MnBoundaryWaters','BoundaryApproach']])
+      late(8,'gale-'+name.toLowerCase(),'A ranger repeats Gale’s rescue handoff',map,name,'N2_GALE_RESCUE_HANDOFF',
+        ['RADIO_ICE_CLEAR'],{category:'alternate'});
+  }
   const shelter = 'MnBoundaryWatersSurveyShelter';
   stage(8, 'radio-shelter', 'Ask the assistant or check the radio at Cedar Tackle for a missed alert', shelter,
     'MnRadioAlert', alert, briefing, {category:'alternate', until,
       choices:['MN_SURVEY_CHIEF','MN_BOUNDARY_SURVEY_RECEIVER','MN_BOUNDARY_SURVEY_ASSISTANT']});
   const clearance = {anyOf:hatch.until, replaces:[clear]};
+  if(cinematic) late(8,'cedar-cue','The assistant reveals there is machinery beneath the shop',shelter,'Cedar',
+    'N2_CEDAR_INTRO_SEEN',['RADIO_ICE_CLEAR']);
   stage(8, 'chief', 'Challenge Hale at Cedar Tackle after the all clear', shelter, 'MN_SURVEY_CHIEF',
     'SURVEY_CHIEF_DEFEATED', ['LIGHTHOUSE_SIGNAL', clear], {legacy:clearance});
-  stage(8, 'cedar-latch', 'Hear the rescue call after Hale. Use the receiver if the call is still pending.',
-    shelter, 'MnShelterBoat', 'BASIN_LATCH', ['SURVEY_CHIEF_DEFEATED', clear],
-    {legacy:clearance, via:['MN_SURVEY_CHIEF', 'MnBoundarySurveyChiefAfter', 'MN_BOUNDARY_SURVEY_RECEIVER']});
-  stage(8, 'link', 'Inspect the rack at Cedar Tackle and pull the short paddle', shelter,
-    'MnCedarPaddles', 'ARC_LINK_SENT', ['BASIN_LATCH', clear],
-    {legacy:clearance, via:['MnCedarLatch','MnCedarSlide']});
+  if(cinematic) {
+    scene(8,'cedar-latch','Ivy calls for help and the assistant reveals the hidden stair',shelter,
+      'MnShelterBoatOnAir',['BASIN_LATCH','ARC_LINK_SENT'],['SURVEY_CHIEF_DEFEATED',clear],
+      {via:['MnN2LateCedarLegacyDispatch0','MnShelterBoat','MN_BOUNDARY_SURVEY_RECEIVER']});
+    stage(8,'link','Use the old paddle-rack action if a previous save still needs it',shelter,
+      'MnCedarPaddles','ARC_LINK_SENT',['BASIN_LATCH',clear],
+      {category:'alternate',legacy:clearance,via:['MnCedarLatch','MnCedarSlide']});
+  } else {
+    stage(8, 'cedar-latch', 'Hear the rescue call after Hale. Use the receiver if the call is still pending.',
+      shelter, 'MnShelterBoat', 'BASIN_LATCH', ['SURVEY_CHIEF_DEFEATED', clear],
+      {legacy:clearance, via:['MN_SURVEY_CHIEF', 'MnBoundarySurveyChiefAfter', 'MN_BOUNDARY_SURVEY_RECEIVER']});
+    stage(8, 'link', 'Inspect the rack at Cedar Tackle and pull the short paddle', shelter,
+      'MnCedarPaddles', 'ARC_LINK_SENT', ['BASIN_LATCH', clear],
+      {legacy:clearance, via:['MnCedarLatch','MnCedarSlide']});
+  }
   stage(8, 'hatch', 'Take the stairs revealed when the paddle rack moves', shelter, 'MnArcShelterHatch',
     [], ['ARC_LINK_SENT',clear], {legacy:clearance});
   const landing = 'MnBoundaryLanding', reservoir = 'MnBoundaryReservoir', maze = 'MnBoundaryCrossing';
   const basin = {until:hatch.until};
+  if(cinematic) late(8,'landing-cue','Worker describes the sluice, trapped fish and northwest stairs',landing,'Landing',
+    'N2_LANDING_SEEN',['RADIO_ICE_CLEAR','ARC_LINK_SENT']);
   stage(8, 'basin-guard', 'Defeat Grit on the Landing', landing, 'MN_BASIN_GUARD', 'BASIN_GUARD', [], basin);
   stage(8, 'basin-worker', 'Speak to the worker to open the west gate', landing, 'MN_BASIN_WORKER',
     'BASIN_WORKER', ['BASIN_GUARD'], basin);
@@ -359,6 +531,8 @@ export function storyRoute(world, spatial, practice) {
     'BASIN_DIVERTED', ['BASIN_WORKER'], basin);
   stage(8, 'basin-rescue', 'Free the trapped Barbelisk', landing, 'MN_BASIN_FISH',
     'BASIN_RESCUE', ['BASIN_DIVERTED'], basin);
+  if(cinematic) late(8,'reservoir-cue','Worker describes CUT, START, DRAIN, WINCH and the pilot',reservoir,'Reservoir',
+    'N2_RESERVOIR_SEEN',['RADIO_ICE_CLEAR','ARC_LINK_SENT']);
   stage(8, 'basin-watch', 'Take the northwest stairs to the Reservoir and beat Wick', reservoir,
     'MN_BASIN_WATCH', 'BASIN_WATCH', ['BASIN_RESCUE'], basin);
   stage(8, 'basin-cut', 'Isolate the circuit before starting the power', reservoir,
@@ -374,6 +548,8 @@ export function storyRoute(world, spatial, practice) {
   const channels = {until:[...basin.until, flagId('BASIN_FOREMAN')]};
   stage(8, 'basin-kit', 'Pick up the Hyper Potion on the west side of the Crossing', maze,
     'MnBasinKit', 'BASIN_KIT', [], {category:'optional'});
+  if(cinematic) late(8,'crossing-cue','Worker explains the independent river switches and Vale',maze,'Crossing',
+    'N2_CROSSING_SEEN',['RADIO_ICE_CLEAR','ARC_LINK_SENT']);
   stage(8, 'basin-west', 'Turn the brass wheel on the west side of the Crossing',
     maze, 'MnBasinWest', 'BASIN_WEST', ['BASIN_EVAC'], channels);
   stage(8, 'basin-east', 'Raise the fish ladder for Barbelisk on the east side of the Crossing',
@@ -387,6 +563,8 @@ export function storyRoute(world, spatial, practice) {
   stage(8, 'basin-foreman', 'Take the south stairs back to the Landing and face Rusk',
     landing, 'MN_BASIN_FOREMAN', 'BASIN_FOREMAN', ['BASIN_EVAC','BASIN_LAKE'], basin);
   const intake = 'MnBoundaryIntake';
+  if(cinematic) late(8,'intake-cue','Ivy explains Kettlurk is trapped and the order of controls',intake,'Intake',
+    'N2_INTAKE_SEEN',['RADIO_ICE_CLEAR','ARC_LINK_SENT']);
   stage(8, 'landing', 'Take the stairs past Rusk to the Intake', intake, 'MnArcIntakeEntry',
     'VERDIGRIM_COUNTER_CURRENT', [], {via:['MnVerdigrimExposure']});
   stage(8, 'intake-reed', 'Challenge Reed at the intake', intake, 'MN_ARC_INTAKE_REED',
@@ -398,8 +576,12 @@ export function storyRoute(world, spatial, practice) {
     'VERDIGRIM_OUTLET_CLOSED', [...controls, 'VERDIGRIM_DRILL_STOPPED']);
   stage(8, 'intake', 'Open the clean bypass', intake, 'MnVerdigrimBypass',
     'SURVEY_RESTORED', [...controls, 'VERDIGRIM_DRILL_STOPPED', 'VERDIGRIM_OUTLET_CLOSED']);
+  if(cinematic) late(8,'harbor-restored','The harbor has recovered and Norek reopens the Gym','MnDuluth','HarborThanks',
+    'N2_HARBOR_RESTORED_SEEN',['SURVEY_RESTORED']);
   badge(8, 'Duluth');
 
+  if(cinematic) late(9,'ely-arrival','The Ely ranger directs you to League registration','MnEly','ElyArrival',
+    'N2_ELY_ARRIVAL_SEEN',['SURVEY_RESTORED','GYM_8_DEFEATED']);
   stage(9, 'league', 'Register in Ely', 'MnLeagueLobby', 'MnElyRegister',
     'LEAGUE_RUN_ACTIVE', [...badgeFlags, 'SURVEY_RESTORED']);
   for (const [run, suffix] of ['Room1', 'Room2', 'Room3', 'Room4', 'Champion'].entries()) {
@@ -411,6 +593,43 @@ export function storyRoute(world, spatial, practice) {
     'LEAGUE_CHAMPION', ['LEAGUE_RUN_ACTIVE'], {run:5});
 
   const optional = {category:'optional'};
+  if(cinematic) {
+    scene(5,'fair-welcome','Meet the child and steward at Gate 5',fair,'MnN2OptionalFairEntry',
+      'N2_FAIR_WELCOME',[],{...optional,via:['MnN2OptionalFairOffer']});
+    stage(5,'fair-chase','Accept the optional runaway Oatlet chase',fair,'MnN2OptionalFairOffer',
+      'N2_FAIR_CHASE',[],optional);
+    scene(5,'fair-reunion','Follow Oatlet to the actual show ring',fair,'MnN2OptionalFairReunion',
+      'N2_FAIR_REUNION',['N2_FAIR_CHASE'],optional);
+    scene(7,'mille-welcome','Meet the young angler and learn where to fish','MnMilleLacs','MnN2OptionalMilleEntry',
+      'N2_MILLE_WELCOME',[],optional);
+    scene(7,'mille-pier','Ask Dot about the optional derby at the pier','MnMilleLacs','MnN2OptionalMillePier',
+      'N2_MILLE_PIER',['N2_MILLE_WELCOME'],optional);
+    scene(7,'detroit-welcome','Hear the washed-out landing warning','MnDetroitLakes','MnN2OptionalDetroitWest',
+      'N2_DETROIT_WELCOME',[],{...optional,choices:['MnN2OptionalDetroitEast','MnN2OptionalDetroitNorth']});
+    scene(7,'detroit-patrol','Meet the actual beach warden and opt into the patrol','MnDetroitLakes','MnN2OptionalDetroitPatrol',
+      'N2_DETROIT_PATROL',['N2_DETROIT_WELCOME'],optional);
+    scene(7,'detroit-dock','Meet the dock angler who teaches Ice Beam','MnDetroitLakes','MnN2OptionalDetroitDock',
+      'N2_DETROIT_DOCK',['N2_DETROIT_WELCOME'],optional);
+    scene(7,'moorhead-welcome','Meet the co-op delivery worker','MnMoorhead','MnN2OptionalMoorEntry',
+      'N2_MOORHEAD_WELCOME',[],optional);
+    scene(7,'moorhead-press','Visit the working specialty-ball press','MnMoorhead','MnN2OptionalMoorPress',
+      'N2_MOORHEAD_PRESS',['N2_MOORHEAD_WELCOME'],optional);
+    scene(8,'falls-welcome','The ranger and worker show the weather station','MnInternationalFalls','MnN2OptionalFallsEntry',
+      'N2_FALLS_WELCOME',[],optional);
+    stage(8,'falls-weather-register','Opt into the actual Voyageurs circuit at the weather station','MnInternationalFallsWeatherStation',
+      'MnInternationalFallsWeatherStationTalk0','BORDER_REPORT',[badgeFlags[6]],{...optional,via:['MnN2OptionalWeatherAccept']});
+    scene(10,'stillroot-welcome','Enter the post-League frost grove','MnStillrootGrove','MnN2OptionalStillEntry',
+      'N2_STILLROOT_WELCOME',['LEAGUE_CHAMPION'],{category:'postgame'});
+    for(const [i,flag,title] of [[0,'TIMBER','Read the fallen log'],[1,'FOOTPRINT','Inspect the tracks'],[2,'MOSS','Inspect the glowing moss']])
+      stage(10,'stillroot-clue-'+i,title,'MnStillrootGrove','MnN2OptionalStillClue'+i,'ANCIENT_MIRE_'+flag,
+        ['LEAGUE_CHAMPION'],{category:'postgame',via:['MnAncientClue'+i]});
+    scene(8,'kettle-welcome','A keeper shows where Kettlurk returned','MnDevilsKettle','MnN2OptionalKettleEntry',
+      'N2_KETTLE_WELCOME',['SURVEY_RESTORED','KETTLURK_RELEASED'],{...optional,until:[flagId('DEVILS_KETTLE_CAUGHT')]});
+    scene(8,'kettle-wake','See Kettlurk’s wake at the pool','MnDevilsKettle','MnN2OptionalKettleWake',
+      'N2_KETTLE_WAKE',['SURVEY_RESTORED','KETTLURK_RELEASED'],{...optional,until:[flagId('DEVILS_KETTLE_CAUGHT')]});
+    late(10,'home-finale','Return home to see the recovered river with Tamarack','MnWinona','Home',
+      'N2_HOME_FINALE_SEEN',['LEAGUE_CHAMPION','SURVEY_RESTORED'],{category:'postgame'});
+  }
   for (const [chapter, city, photo, previous, badge] of [
     [6, 'Brainerd', 'Lake', 'PRAIRIE', 4],
     [8, 'Duluth', 'Harbor', 'LAKE', 7],
@@ -462,8 +681,8 @@ export function storyRoute(world, spatial, practice) {
       road.category='unclassified';
     for (const gate of road.gates) {
       gate.resolution = stages.find(s=>s.grants.includes(gate.requires[0]))?.id;
-      gate.next = road.to;
-      gate.affectedExits = spatial.exits.get(gate.map).filter(e => !e.dynamic && e.toMap===road.to)
+      gate.next = gate.toView ?? road.to;
+      gate.affectedExits = spatial.exits.get(gate.map).filter(e => !e.dynamic && e.toMap===gate.next)
         .map(e => ({at:[e.x,e.y], to:e.toRoom}));
     }
   }
@@ -504,7 +723,7 @@ function journeyWitness(rooms, spatial, stages, routes) {
     allowed.add(rooms.get(transit).view);
   const objectives = stages.filter(s => s.category === 'required' || s.id === 'door-operations');
   for (const stage of objectives) allowed.add(stage.view);
-  const crossings = routes.flatMap(r => r.gates.map(g => ({...g, to:r.to})));
+  const crossings = routes.flatMap(r => r.gates.map(g => ({...g, to:g.toView??r.to})));
   let here = objectives[0].map, wing, wins = 0;
   // Sealed stairs have a passive landing on the reverse trip. Never treat
   // that landing as a trigger, even when the story predicate is satisfied.
@@ -528,7 +747,19 @@ function journeyWitness(rooms, spatial, stages, routes) {
     const gate = ops.find(o => o.condition === 'false / no')?.predicate?.flag;
     const count = ops.find(o => o.predicate?.variable === 'wMnLeagueRun');
     if (!gate || !flags.has(gate) || (league && count?.condition !== 'less than '+wins)) return [];
-    return r.doors.filter(d => !d.dynamic && d.x===x && d.y===y).map(d => ({
+    let doors;
+    if (league) {
+      // Arena redesigns move the door pairs. Match the actual next room and
+      // its northmost authored exit, never a stale x=4 or passive return pad.
+      const n=room==='MnLeagueChampion'?5:Number(room.at(-1));
+      const destination=n===5?'MnLeagueHallOfFame':n===4?'MnLeagueChampion':'MnLeagueRoom'+(n+1);
+      const forward=r.doors.filter(d=>!d.dynamic&&d.toMap===destination);
+      const north=Math.min(...forward.map(d=>d.y));
+      assert.ok(r.triggers.some(t=>t.scene==='MAPCALLBACK_TILES'&&t.script===script)&&forward.length,
+        'Missing League gate callback or forward warp '+room);
+      doors=forward.filter(d=>d.y===north);
+    } else doors=r.doors.filter(d=>!d.dynamic&&d.x===x&&d.y===y);
+    return doors.map(d => ({
       ...d, kind:'unlocked door', script, requires:[gate], toRoom:d.toMap, toMap:d.toView,
     }));
   }
@@ -570,7 +801,12 @@ function journeyWitness(rooms, spatial, stages, routes) {
   }
   for (const s of objectives) {
     const room = rooms.get(s.map), via = path(s), local = [];
-    if (!via) missing.push({from:here,to:s.map,stage:s.id});
+    if (!via) {
+      missing.push({from:here,to:s.map,stage:s.id});
+      steps.push({stage:s.id,via:null,local,grants:[]});
+      continue;
+    }
+    const missingBefore=missing.length;
     here = s.map;
     wing = s.wing;
     if (s.qualification) {
@@ -598,8 +834,9 @@ function journeyWitness(rooms, spatial, stages, routes) {
       if (!battle || Number(result?.values[0]) !== wins+1 || battle.at >= result.at) missing.push({script});
       else local.push({script, trainer:battle.trainer, at:battle.at, wins:++wins});
     }
-    s.grants.forEach(f => flags.add(f));
-    steps.push({stage:s.id, via, local, grants:s.grants});
+    const earned=missing.length===missingBefore?s.grants:[];
+    earned.forEach(f => flags.add(f));
+    steps.push({stage:s.id, via, local, grants:earned});
   }
   const complete = !missing.length && wins===5 && flags.has('EVENT_MN_LEAGUE_CHAMPION') &&
     badgeFlags.every(f => flags.has(f)) && flags.has('EVENT_MN_SURVEY_RESTORED');

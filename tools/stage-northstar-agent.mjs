@@ -146,12 +146,21 @@ export function buildAgentGuide(manifest,world,trainers,native) {
   // Link verbose script offsets by stable stage ID, independent of page size.
   let storyUrl;
   if (story) {
-    const proofs=story.stages.map(({id,map,evidence})=>({id,map,steps:evidence}))
+    const proofs=story.stages.map(({id,map,evidence,entry})=>({id,map,steps:evidence,...(entry?{entry}:{})}))
       .sort((a,b)=>order(a.id,b.id));
     const evidencePages=pages('evidence','story',proofs,'id');
     const stages=story.stages.map(s=>({...s,
       evidence:evidencePages.find(page=>page.first<=s.id && s.id<=page.last).url}));
-    storyUrl=put(base+'progression.json',{...story,stages,evidencePages,witness:witnessUrl});
+    if(stages.some(s=>s.id==='tamarack-report')) {
+      // Full native-authored story grew past a single 64 KiB resource. Keep
+      // an ordered, complete lightweight index and independently bounded
+      // full stage pages with the same IDs and evidence links.
+      const detailed=stages.map((s,ordinal)=>({...s,ordinal})).sort((a,b)=>order(a.id,b.id));
+      const stagePages=pages('stages','story',detailed,'id');
+      const index=stages.map(({id,chapter,category,title,view,map,requires,grants})=>({id,chapter,category,title,view,map,requires,grants,
+        details:stagePages.find(page=>page.first<=id&&id<=page.last).url}));
+      storyUrl=put(base+'progression.json',{...story,stages:index,stagePages,evidencePages,witness:witnessUrl});
+    } else storyUrl=put(base+'progression.json',{...story,stages,evidencePages,witness:witnessUrl});
   }
   // A location can serve more than one activity. Use its earliest main stop
   // for badge estimates, keeping optional return visits separate.
