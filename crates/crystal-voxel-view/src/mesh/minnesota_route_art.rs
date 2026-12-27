@@ -30,7 +30,7 @@ fn hedge_cell(s: &VisualTileSource) -> bool {
 // quadrants). The live 2D painter uses it for ashlar, two bronze medallions
 // and the timber promenade bridge. Reject partial/replaced native courses.
 fn park_walk_source(s: &VisualTileSource) -> bool {
-    const GLYPHS: [u16; 16] = [0, 16, 0, 16, 6, 0, 6, 0, 0, 16, 0, 16, 6, 0, 6, 0];
+    const GLYPHS: [u16; 16] = [0, 0x16, 0, 0x16, 6, 0, 6, 0, 0, 0x16, 0, 0x16, 6, 0, 6, 0];
     park_source(s)
         && s.metatile_id == 1
         && s.subtile_row < 4
@@ -799,6 +799,11 @@ pub(super) fn append(
     let deck = complete_walk(IVec2::new(48, 36), 20, 4);
     let west = complete_walk(IVec2::new(44, 36), 4, 4);
     let east = complete_walk(IVec2::new(68, 36), 4, 4);
+    if !park.is_empty() && std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some() {
+        eprintln!(
+            "northstar formal park native path: bridge={deck} west-compass={west} east-compass={east}"
+        );
+    }
     for (p, i) in ordered(&park) {
         if !park_walk_source(&cells[i].source)
             || cells[i].priority
@@ -843,7 +848,17 @@ pub(super) fn append(
             // arrows retain their own source drawing.
             continue;
         } else {
+            let first = mesh.solid.positions.len();
             park_ashlar(&mut mesh.solid, b, p, snowy);
+            let origin = frame
+                .scenery_grid_origin_at(cells[i].column, cells[i].row)
+                .to_array();
+            for (position, uv) in mesh.solid.positions[first..]
+                .iter()
+                .zip(&mut mesh.solid.uvs[first..])
+            {
+                *uv = super::new_bark::ledge_finish::cliff_material_uv(*position, g, origin);
+            }
             "northstar/park-ashlar"
         };
         claimed[i] = true;
@@ -903,7 +918,7 @@ pub(super) fn append(
         let (w, _, n, _) = g.bounds(i % g.width, i / g.width);
         let u = g.tile_height.min(g.tile_width);
         let winter = snow(frame, PARK, start);
-        let sculpture_start=mesh.solid.uvs.len();
+        let sculpture_start = mesh.solid.uvs.len();
         sculpture(
             &mut mesh.solid,
             Vec3::new(w + 0.3 * u, -0.08 * u, n + 3.8 * u),
@@ -930,27 +945,275 @@ pub(super) fn append(
     }
 }
 
-// The park source's two blocked bridge-rail recipes (native contract,
-// blocks 70 and 71) are made from two rows of the gold circular fence
-// drawing. In perspective the enlarged pixel drawing looks like wallpaper
-// across the entire waterfront. Convert precisely those source triangles
-// to matte dressed limestone coping, including their retaining faces.
-// Water, collision, actual boardwalk and both bronze inlays stay separate.
+// Exact native 2603 R4 pack: flanking blocks 0x40/43 and the three
+// central 0x46/47 blocks have the same two gold rail glyph rows, in
+// opposite phases. Only the exact glyph and row match authorizes a
+// coping replacement; decorative gold elsewhere retains its native art.
 fn gold_coping_source(s: &VisualTileSource) -> bool {
     if !park_source(s) || s.subtile_column >= 4 || s.subtile_row >= 4 {
         return false;
     }
     let row = match s.metatile_id {
-        70 if s.subtile_row >= 2 => s.subtile_row - 2,
-        71 if s.subtile_row < 2 => s.subtile_row,
+        0x43 | 0x46 if s.subtile_row >= 2 => s.subtile_row - 2,
+        0x40 | 0x47 if s.subtile_row < 2 => s.subtile_row,
         _ => return false,
     };
     s.tile_index == 0x23 + u16::from(row) * 16 + u16::from(s.subtile_column % 2)
 }
 
+// This is the non-liquid shoreline outline from actual pack metatiles.
+// Glyph 0x14 remains native live water and is handled by the basin fitter.
+fn blue_coping_source(s: &VisualTileSource) -> bool {
+    if !park_source(s) || s.tile_index != 0x15 || s.subtile_column >= 4 || s.subtile_row >= 4 {
+        return false;
+    }
+    let (x, y) = (s.subtile_column, s.subtile_row);
+    match s.metatile_id {
+        0x08 => match y {
+            0 => x > 0,
+            1 => x < 2,
+            _ => x == 0,
+        },
+        0x09 => match y {
+            0 => x < 3,
+            1 => x > 1,
+            _ => x == 3,
+        },
+        0x0c => match y {
+            0 | 1 => x == 0,
+            2 => x < 2,
+            _ => x > 0,
+        },
+        0x0d => match y {
+            0 | 1 => x == 3,
+            2 => x > 1,
+            _ => x < 3,
+        },
+        0x41 => x == 0,
+        0x42 => x == 3,
+        0x44 => y == 0,
+        0x45 => y == 3,
+        _ => false,
+    }
+}
+fn basin_footprint(p: IVec2) -> bool {
+    (48..68).contains(&p.x) && ((12..36).contains(&p.y) || (40..56).contains(&p.y))
+}
+fn boundary_ring(p: IVec2) -> bool {
+    if !(46..70).contains(&p.x) || !((10..37).contains(&p.y) || (39..58).contains(&p.y)) {
+        return false;
+    }
+    p.x < 50
+        || p.x >= 66
+        || p.y < 15
+        || (31..37).contains(&p.y)
+        || (39..45).contains(&p.y)
+        || p.y >= 52
+}
+fn native_pool_cell(frame: &VisualWorldFrame, t: &VisualTile) -> bool {
+    owner(frame, t) == PARK
+        && basin_footprint(local(frame, t))
+        && (blue_coping_source(&t.source)
+            || gold_coping_source(&t.source)
+            || (t.source.tile_index == 0x14
+                && matches!(t.source.metatile_id, 7 | 8 | 9 | 0x0c | 0x0d | 0x40..=0x47)
+                && (park_source(&t.source)
+                    || matches!(
+                        t.source.tileset_id.as_ref(),
+                        "mn_live_water" | "mn_live_ice" | "mn_live_ice_hole"
+                    ))))
+}
+fn adjacent_basin(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    i: usize,
+) -> bool {
+    if owner(frame, cells[i]) != PARK || !boundary_ring(local(frame, cells[i])) {
+        return false;
+    }
+    let (x, z) = (i % g.width, i / g.width);
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let (cx, cz) = (x as isize + dx, z as isize + dz);
+            if cx >= 0
+                && cz >= 0
+                && cx < g.width as isize
+                && cz < g.height as isize
+                && native_pool_cell(frame, cells[cz as usize * g.width + cx as usize])
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+fn clip_course(poly: &[Vec3], project: impl Fn(Vec3) -> f32, edge: f32, above: bool) -> Vec<Vec3> {
+    if poly.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    let mut previous = *poly.last().unwrap();
+    let mut pv = project(previous) - edge;
+    for &p in poly {
+        let v = project(p) - edge;
+        if (pv >= 0.) != (v >= 0.) {
+            let t = (pv / (pv - v)).clamp(0., 1.);
+            let q = previous.lerp(p, t);
+            // Only the geometric plane is clipped; the source triangle
+            // boundary never generates a new mortar joint or diagonal seam.
+            out.push(q);
+        }
+        if if above { v >= 0. } else { v <= 0. } {
+            out.push(p);
+        }
+        previous = p;
+        pv = v;
+    }
+    out
+}
+fn stone_poly(
+    mesh: &mut SurfaceMeshData,
+    poly: &[Vec3],
+    n: Vec3,
+    lift: f32,
+    color: Vec3,
+    g: &GridGeometry,
+    origin: [i32; 2],
+) {
+    if poly.len() < 3 {
+        return;
+    }
+    for j in 1..poly.len() - 1 {
+        let points = [poly[0], poly[j], poly[j + 1]];
+        if (points[1] - points[0])
+            .cross(points[2] - points[0])
+            .length_squared()
+            < 1e-8
+        {
+            continue;
+        }
+        let base = mesh.positions.len() as u32;
+        for p in points {
+            let p = (p + n * lift).to_array();
+            mesh.positions.push(p);
+            mesh.normals.push(n.to_array());
+            mesh.uvs
+                .push(super::new_bark::ledge_finish::cliff_material_uv(
+                    p, g, origin,
+                ));
+            mesh.colors.push([color.x, color.y, color.z, 1.]);
+        }
+        mesh.indices.extend_from_slice(&[base, base + 1, base + 2]);
+    }
+}
+fn limestone_courses(
+    mesh: &mut SurfaceMeshData,
+    points: [Vec3; 3],
+    g: &GridGeometry,
+    origin: [i32; 2],
+    snow: bool,
+) {
+    let n = (points[1] - points[0])
+        .cross(points[2] - points[0])
+        .normalize_or_zero();
+    if n.length_squared() < 0.5 {
+        return;
+    }
+    let unit = g.tile_width.min(g.tile_height);
+    let cap = n.y.abs() > 0.72;
+    let horizontal_x = cap || n.z.abs() > n.x.abs();
+    let proj_x = |p: Vec3| {
+        if horizontal_x {
+            (p.x - g.origin_x) / unit + origin[0] as f32
+        } else {
+            (p.z - g.origin_z) / unit + origin[1] as f32
+        }
+    };
+    let proj_y = |p: Vec3| {
+        if cap {
+            (p.z - g.origin_z) / unit + origin[1] as f32
+        } else {
+            p.y / unit
+        }
+    };
+    let mortar = if snow && cap {
+        Vec3::new(0.63, 0.73, 0.79)
+    } else {
+        Vec3::new(0.28, 0.29, 0.26)
+    };
+    let stone = if snow && cap {
+        Vec3::new(0.80, 0.88, 0.93)
+    } else if cap {
+        Vec3::new(0.65, 0.61, 0.52)
+    } else {
+        Vec3::new(0.47, 0.45, 0.38)
+    };
+    stone_poly(mesh, &points, n, 0., mortar, g, origin);
+    let step_x = if cap { 1.4 } else { 1.2 };
+    let step_y = if cap { 0.94 } else { 0.48 };
+    let min_y = points
+        .iter()
+        .map(|&p| proj_y(p))
+        .fold(f32::INFINITY, f32::min);
+    let max_y = points
+        .iter()
+        .map(|&p| proj_y(p))
+        .fold(f32::NEG_INFINITY, f32::max);
+    for row in (min_y / step_y).floor() as i32..=(max_y / step_y).floor() as i32 {
+        let y = row as f32 * step_y;
+        let offset = if row.rem_euclid(2) == 0 {
+            0.
+        } else {
+            step_x * 0.5
+        };
+        let min_x = points
+            .iter()
+            .map(|&p| proj_x(p))
+            .fold(f32::INFINITY, f32::min);
+        let max_x = points
+            .iter()
+            .map(|&p| proj_x(p))
+            .fold(f32::NEG_INFINITY, f32::max);
+        for col in
+            ((min_x - offset) / step_x).floor() as i32..=((max_x - offset) / step_x).floor() as i32
+        {
+            let x = col as f32 * step_x + offset;
+            let tone = 0.93
+                + ((row.wrapping_mul(79) ^ col.wrapping_mul(37)).rem_euclid(13) as f32) * 0.012;
+            // Two nested rectangular stone courses produce a real small
+            // chamfered relief. The dark mortar backing is the original
+            // source face, and all edges are clipped to that exact hull.
+            for (gap, lift, mul) in [(0.024, 0.007, 0.80), (0.055, 0.022, 1.0)] {
+                let q = clip_course(&points, &proj_x, x + gap, true);
+                let q = clip_course(&q, &proj_x, x + step_x - gap, false);
+                let q = clip_course(&q, &proj_y, y + gap, true);
+                let q = clip_course(&q, &proj_y, y + step_y - gap, false);
+                stone_poly(mesh, &q, n, lift * unit, stone * (tone * mul), g, origin);
+            }
+        }
+    }
+}
+fn steep_bank(points: [Vec3; 3], unit: f32) -> bool {
+    let n = (points[1] - points[0])
+        .cross(points[2] - points[0])
+        .normalize_or_zero();
+    let rise = points.iter().map(|p| p.y).fold(f32::NEG_INFINITY, f32::max)
+        - points.iter().map(|p| p.y).fold(f32::INFINITY, f32::min);
+    let width = [
+        points[0] - points[1],
+        points[1] - points[2],
+        points[2] - points[0],
+    ]
+    .into_iter()
+    .map(|p| p.with_y(0.).length())
+    .fold(0., f32::max);
+    n.length_squared() > 0.5 && n.y.abs() < 0.82 && rise > unit * 0.21 && width > unit * 0.42
+}
 fn convert_coping(
     source: &mut SurfaceMeshData,
     solid: &mut SurfaceMeshData,
+    frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
 ) -> usize {
@@ -962,48 +1225,98 @@ fn convert_coping(
             triangle[1] as usize,
             triangle[2] as usize,
         ];
-        let sampled = super::new_bark::sampled_cell(&ids.map(|i| source.uvs[i]), g)
-            .and_then(|i| cells.get(i));
-        if !sampled.is_some_and(|t| gold_coping_source(&t.source)) {
+        let points = ids.map(|i| Vec3::from_array(source.positions[i]));
+        let sample = super::new_bark::sampled_cell(&ids.map(|i| source.uvs[i]), g);
+        let Some(i) = sample.filter(|&i| i < cells.len()) else {
+            preserve.extend_from_slice(triangle);
+            continue;
+        };
+        let t = cells[i];
+        let exact = owner(frame, t) == PARK
+            && basin_footprint(local(frame, t))
+            && (gold_coping_source(&t.source) || blue_coping_source(&t.source));
+        // Liquid 0x14 is strictly reserved to the basin pass.
+        let ramp = t.source.tile_index != 0x14
+            && steep_bank(points, g.tile_height)
+            && adjacent_basin(frame, cells, g, i);
+        if !exact && !ramp {
             preserve.extend_from_slice(triangle);
             continue;
         }
-        let base = solid.positions.len() as u32;
-        for i in ids {
-            let position = source.positions[i];
-            let normal = source.normals[i];
-            let cap = normal[1].abs().clamp(0., 1.);
-            let grain = super::new_bark::meadow_noise(
-                position[0] / g.tile_width * 0.62,
-                position[2] / g.tile_height * 0.62,
-            );
-            let tone = 0.94 + grain * 0.09;
-            let shadow = Vec3::new(0.38, 0.31, 0.24);
-            let face = Vec3::new(0.65, 0.57, 0.45);
-            let c = shadow.lerp(face, cap) * tone;
-            solid.positions.push(position);
-            solid.normals.push(normal);
-            solid.uvs.push([0., 0.]);
-            solid.colors.push([c.x, c.y, c.z, 1.]);
-        }
-        solid.indices.extend_from_slice(&[base, base + 1, base + 2]);
+        let origin = frame.scenery_grid_origin_at(t.column, t.row).to_array();
+        limestone_courses(solid, points, g, origin, snow(frame, PARK, local(frame, t)));
         replaced += 1;
     }
     source.indices = preserve;
     replaced
 }
-
-pub(in crate::mesh) fn finish_park_coping(
-    mesh: &mut TerrainMeshData,
-    map: &str,
+fn convert_solid_ramps(
+    mesh: &mut SurfaceMeshData,
+    frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     g: &GridGeometry,
 ) -> usize {
-    if map != PARK {
+    let indices = std::mem::take(&mut mesh.indices);
+    let mut preserve = Vec::with_capacity(indices.len());
+    let mut replaced = 0;
+    for tri in indices.chunks_exact(3) {
+        let ids = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
+        let points = ids.map(|i| Vec3::from_array(mesh.positions[i]));
+        let middle = (points[0] + points[1] + points[2]) / 3.;
+        let i = super::new_bark::cell_at(g, middle.x, middle.z);
+        // Existing rails, the Spoonbridge, props and tree trunks are not
+        // broad sloping grass surfaces. Limit conversion to terrain-sized
+        // green slopes at the authenticated basin edge.
+        let green = ids.iter().all(|&i| {
+            let c = mesh.colors[i];
+            c[1] > c[0] * 1.045 && c[1] > c[2] * 1.08
+        });
+        if let Some(i) = i.filter(|&i| i < cells.len())
+            && green
+            && steep_bank(points, g.tile_height)
+            && adjacent_basin(frame, cells, g, i)
+        {
+            let t = cells[i];
+            limestone_courses(
+                mesh,
+                points,
+                g,
+                frame.scenery_grid_origin_at(t.column, t.row).to_array(),
+                snow(frame, PARK, local(frame, t)),
+            );
+            replaced += 1;
+        } else {
+            preserve.extend_from_slice(tri);
+        }
+    }
+    preserve.append(&mut mesh.indices);
+    mesh.indices = preserve;
+    replaced
+}
+pub(in crate::mesh) fn finish_park_coping(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+) -> usize {
+    if frame.map_id.as_ref() != PARK || cells.len() != g.width * g.height {
         return 0;
     }
-    convert_coping(&mut mesh.textured, &mut mesh.solid, cells, g)
-        + convert_coping(&mut mesh.animated_textured, &mut mesh.solid, cells, g)
+    let ramps = convert_solid_ramps(&mut mesh.solid, frame, cells, g);
+    let faces = convert_coping(&mut mesh.textured, &mut mesh.solid, frame, cells, g)
+        + convert_coping(
+            &mut mesh.animated_textured,
+            &mut mesh.solid,
+            frame,
+            cells,
+            g,
+        );
+    if std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some() {
+        eprintln!(
+            "northstar formal park limestone: {faces} atlas triangles, {ramps} planar grass triangles"
+        );
+    }
+    ramps + faces
 }
 
 #[cfg(test)]
@@ -1011,7 +1324,7 @@ mod tests {
     use super::*;
     #[test]
     fn gold_rail_conversion_requires_the_actual_source_recipe() {
-        for (metatile, first) in [(70, 2), (71, 0)] {
+        for (metatile, first) in [(0x40, 0), (0x43, 2), (0x46, 2), (0x47, 0)] {
             for y in 0..4 {
                 for x in 0..4 {
                     let s = VisualTileSource {
@@ -1038,6 +1351,63 @@ mod tests {
     }
 
     #[test]
+    fn original_park_blue_outline_is_not_a_water_surface() {
+        for (id, rows) in [
+            (8, [0b1110, 0b0011, 0b0001, 0b0001]),
+            (9, [0b0111, 0b1100, 0b1000, 0b1000]),
+            (0x0c, [1, 1, 3, 14]),
+            (0x0d, [8, 8, 12, 7]),
+            (0x41, [1; 4]),
+            (0x42, [8; 4]),
+            (0x44, [15, 0, 0, 0]),
+            (0x45, [0, 0, 0, 15]),
+        ] {
+            for y in 0..4 {
+                for x in 0..4 {
+                    let s = VisualTileSource {
+                        tileset_id: "mn_river_park".into(),
+                        metatile_id: id,
+                        tile_index: 0x15,
+                        subtile_column: x,
+                        subtile_row: y,
+                    };
+                    assert_eq!(blue_coping_source(&s), rows[y as usize] & (1 << x) != 0);
+                    let mut live = s;
+                    live.tile_index = 0x14;
+                    assert!(!blue_coping_source(&live));
+                }
+            }
+        }
+    }
+    #[test]
+    fn limestone_courses_keep_the_exact_trim_footprint_and_real_relief() {
+        let mut mesh = SurfaceMeshData::default();
+        let grid = GridGeometry {
+            width: 1,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        limestone_courses(
+            &mut mesh,
+            [Vec3::ZERO, Vec3::Z * 8., Vec3::X * 8.],
+            &grid,
+            [48, 36],
+            false,
+        );
+        assert!(
+            mesh.positions
+                .iter()
+                .all(|p| p[0] >= -0.001 && p[2] >= -0.001 && p[0] + p[2] <= 8.001)
+        );
+        assert!(mesh.positions.iter().any(|p| p[1] > 0.10));
+        assert!(mesh.positions.iter().all(|p| p[1] < 0.18));
+        assert!(mesh.indices.len() > 9);
+    }
+
+    #[test]
     fn exact_native_park_source_claims_only_hedges_and_keeps_oak_and_pool() {
         use bevy::prelude::{Handle, UVec2, Vec2};
         let w = 112;
@@ -1057,7 +1427,7 @@ mod tests {
                     let (block, glyph) = if bridge {
                         (
                             1,
-                            [0, 16, 0, 16, 6, 0, 6, 0, 0, 16, 0, 16, 6, 0, 6, 0]
+                            [0, 0x16, 0, 0x16, 6, 0, 6, 0, 0, 0x16, 0, 0x16, 6, 0, 6, 0]
                                 [(y % 4 * 4 + x % 4) as usize],
                         )
                     } else if park_hedge || oak {
@@ -1178,14 +1548,14 @@ mod tests {
         let mut source = VisualTileSource {
             tileset_id: "park".into(),
             metatile_id: 1,
-            tile_index: 16,
+            tile_index: 0x16,
             subtile_column: 1,
             subtile_row: 0,
         };
         assert!(park_walk_source(&source));
         source.tile_index = 0x14;
         assert!(!park_walk_source(&source));
-        source.tile_index = 16;
+        source.tile_index = 0x16;
         source.metatile_id = 7;
         assert!(!park_walk_source(&source));
     }
