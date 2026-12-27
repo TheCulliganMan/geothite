@@ -1232,6 +1232,21 @@ pub(super) fn finish_earned_intake(
     assert!(!event(&c, DRIVE));
     // Latchquill resists the opening Slash and cannot be poisoned.
     lead(&mut c, "LATCHQUILL")?;
+    let party = c.snapshot()?.party.slots;
+    if party
+        .first()
+        .is_some_and(|slot| slot.pokemon.hp * 2 < slot.pokemon.max_hp)
+    {
+        if let Some(slot) = party
+            .iter()
+            .filter(|slot| slot.pokemon.hp * 2 >= slot.pokemon.max_hp)
+            .max_by_key(|slot| slot.pokemon.level)
+        {
+            if slot.index != 0 {
+                switch_lead(&mut c, slot.index);
+            }
+        }
+    }
     walk(&mut c, &r, (14, 9));
     talk(&mut c, Right);
     choice(&mut c, true);
