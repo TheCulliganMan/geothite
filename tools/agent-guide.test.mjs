@@ -9,7 +9,7 @@ import { stageClient, verifyWorldGuide } from './stage-northstar-client.mjs';
 import { publishAgentGuide } from './stage-northstar-agent.mjs';
 
 import { minimumBattles } from './stage-northstar-minimum.mjs';
-import { availability, journeyState, leagueFights } from './stage-northstar-progress.mjs';
+import { actorVisibility, availability, journeyState, leagueFights } from './stage-northstar-progress.mjs';
 
 test('cheapest crossing keeps different victories at the same fork, uses directed edges and respects defeat flags',()=>{
   const graph={cells:new Map([[0,[1,3]],[1,[4]],[3,[4]],[4,[5]],[5,[8]],[8,[]]]),
@@ -219,6 +219,8 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
     let checked=0;
     for(const entry of root.routes) {
       const route=await read(entry.url),cells=new Map(),seams=new Set(),sight=new Map(),ledges=new Set();
+      const footprints=new Set(),activeFootprints=new Set();
+      const scenario=journeyState(route.firstVisit.badges);
       for(const section of route.rooms) {
         const room=await read(section.url);
         const grid=grids.get(room.id);
@@ -232,11 +234,17 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         for(const e of await rows(room.parts.exits)) if(e.kind==='seam' && e.toMap===route.id)
           seams.add([e.x,e.y,e.toX,e.toY].join(','));
         for(const p of await rows(room.parts.npcs)) {
-          cells.delete([p.x,p.y].join(','));
+          const key=[p.x,p.y].join(',');
+          footprints.add(key);
+          const rawRoom=audit.maps.find(r=>r.id===room.id);
+          const rawActor=rawRoom.objects.find(o=>o.id===p.id);
+          assert.ok(rawActor);
+          if(actorVisibility(rawRoom,rawActor,scenario).visible!==false) activeFootprints.add(key);
           if(p.trainer) sight.set((await read(p.trainer)).id,new Set(p.sight.map(xy=>xy.join(','))));
         }
       }
-      function witness(path,avoid=null) {
+      function witness(path,avoid=null,conditional=false) {
+        const blocked=conditional?activeFootprints:footprints;
         if(!path) return;
         const points=[path.turns[0]];
         for(const [tx,ty] of path.turns.slice(1)) {
@@ -252,7 +260,7 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
               x=jump.x;y=jump.y;points.push([x,y]);
               continue;
             }
-            assert.ok((cells.get(x+','+y)&bit)||seams.has([x,y,x+dx,y+dy].join(',')));
+            assert.ok((cells.get(x+','+y)&bit)||seams.has([x,y,x+dx,y+dy].join(',')), JSON.stringify({route:route.id, from:[x,y], to:[x+dx,y+dy], cell:cells.get(x+','+y), path, avoid}));
             x+=dx;y+=dy;points.push([x,y]);
           }
         }
@@ -267,6 +275,7 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
         for(const xy of points) {
           const key=xy.join(',');
           assert.ok(cells.get(key)&16);
+          assert.ok(!blocked.has(key), route.id+' occupied actor footprint '+key);
           for(const [id,set] of sight) if(avoid==='all'||avoid===id) assert.ok(!set.has(key));
         }
       }
@@ -282,8 +291,8 @@ test('release navigation covers all maps, actor IDs, text, story, teams and ever
           assert.deepEqual(pair.detour.legs.map(l=>l.steps),
             pair.from==='rainy-river-icefields'?[78,64,55]:[56,45,77]);
         }
-        witness(pair.minimum);
-        witness(pair.withPartner);
+        witness(pair.minimum,null,true);
+        witness(pair.withPartner,null,true);
         witness(pair.shortest);
         witness(pair.bypass==='shortest'?pair.shortest:pair.bypass,'all');
         for(const [id,proof] of Object.entries(pair.individual)) witness(proof,id);
