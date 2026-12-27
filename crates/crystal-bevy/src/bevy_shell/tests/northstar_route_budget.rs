@@ -586,9 +586,20 @@ fn check_lineups(data: &GameDataSet) -> Result<()> {
 fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     let (_, runtime) = winona::load();
     let data = runtime.data();
-    let rows: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+    let mut rows: Vec<serde_json::Value> = serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/teams.json"
     ))?;
+    let refinements: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/refinement-teams.json"
+    ))?;
+    ensure!(rows.len() == 204 && refinements.len() == 8, "reviewed receipt scope");
+    let refinement_slots: std::collections::BTreeSet<_> = refinements.iter()
+        .map(|r| (r["trainer"].as_str().unwrap().to_owned(), r["slot"].as_u64().unwrap()))
+        .collect();
+    ensure!(rows.iter().all(|r| !refinement_slots.contains(&(
+        r["trainer"].as_str().unwrap().to_owned(), r["slot"].as_u64().unwrap()
+    ))), "do not overwrite the original 204 reviewed members");
+    rows.extend(refinements);
     let mut grouped = std::collections::BTreeMap::<String, Vec<&serde_json::Value>>::new();
     let mut legacy_data = data.clone();
     for row in &rows {
@@ -602,6 +613,8 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     }
     let mut checked = 0usize;
     let mut rejected_mix = false;
+    let mut rejected_refinement_mix = false;
+    let mut previous_ecology_verified = 0;
     for level in [1, 100] {
         let mut state = GameState::reset_wram_for_new_game();
         assert!(state.storage.party.add_pokemon(data.create_pokemon(
@@ -691,6 +704,32 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
                 )
                 .with_context(|| format!("{id} preserve full saved roster"))?;
             }
+            // Rebuild the exact previous 204-member version by restoring
+            // only this pass's added slots from the authenticated legacy
+            // battle. Earlier reviewed substitutions remain on the party.
+            let mut prior = current.enemy_party.clone();
+            let mut new_slots = 0;
+            for (i, slot) in prior.iter_mut().enumerate() {
+                if refinement_slots.contains(&(id.clone(), i as u64)) {
+                    *slot = old.enemy_party[i].clone();
+                    new_slots += 1;
+                }
+            }
+            if new_slots > 0 && new_slots < rs.len() {
+                data.validate_saved_trainer_enemy_party_for_player(
+                    authored, &prior, &prior[0], &request.source_script, &state.storage.party,
+                ).with_context(|| format!("{id} preserve complete prior ecology version"))?;
+                previous_ecology_verified += 1;
+            }
+            if id == "MN_ICE_FISHER_BOUNDARY_RUTH" {
+                ensure!(new_slots == 2, "Ruth's two exact reviewed changes");
+                let mut mixed = current.enemy_party.clone();
+                mixed[1] = old.enemy_party[1].clone();
+                ensure!(data.validate_saved_trainer_enemy_party_for_player(
+                    authored, &mixed, &current.enemy_pokemon, &request.source_script, &state.storage.party,
+                ).is_err(), "refinement mixture must not resume");
+                rejected_refinement_mix = true;
+            }
             if !rejected_mix && rs.len() > 1 {
                 let slot = rs[1]["slot"].as_u64().unwrap() as usize;
                 if slot > 0 {
@@ -713,11 +752,11 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
         }
     }
     ensure!(
-        checked == rows.len() * 2 && rejected_mix,
+        checked == rows.len() * 2 && rejected_mix && rejected_refinement_mix && previous_ecology_verified == 2,
         "missing ecology receipt"
     );
     println!(
-        "Verified {} native prepared member substitutions across {} trainers at both Guide endpoints, complete legacy/current saves, and mixed-roster rejection",
+        "Verified {} native prepared member substitutions across {} trainers at both Guide endpoints, complete legacy/previous/current saves, and mixed-roster rejection",
         rows.len(),
         grouped.len()
     );

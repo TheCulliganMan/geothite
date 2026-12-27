@@ -3561,7 +3561,21 @@ impl GameDataSet {
         let mut quality = trainer.clone().into_owned();
         let quality_changed = crate::battle_quality::prepare(self, &mut quality)?;
         let mut ecology = quality.clone();
-        if crate::local_trainer_ecology::prepare(self, &mut ecology)? {
+        let ecology_changed = crate::local_trainer_ecology::prepare(self, &mut ecology)?;
+        let mut refined = ecology.clone();
+        if crate::local_trainer_ecology::refine(self, &mut refined)? {
+            let final_party = materialize_trainer_party(
+                &refined, &self.pokemon, &self.learnsets, &self.moves, &self.growth_rates,
+            ).map_err(|error| anyhow::anyhow!("compiled refined local trainer party: {error}"))?;
+            if validate_saved_trainer_enemy_party_identity(
+                &trainer.trainer_id, enemy_party, enemy_pokemon, &final_party,
+            ).is_ok() {
+                return Ok(());
+            }
+        }
+        // The entire first reviewed ecology party is also a valid historical
+        // version, independently of the new local refinement.
+        if ecology_changed {
             let local_party = materialize_trainer_party(
                 &ecology, &self.pokemon, &self.learnsets, &self.moves, &self.growth_rates,
             ).map_err(|error| anyhow::anyhow!("compiled local trainer party: {error}"))?;
