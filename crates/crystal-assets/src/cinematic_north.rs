@@ -402,11 +402,38 @@ fn beat(
         return Ok(());
     }
     if next == Some("MnSurveyWitnesses") {
-        rows.extend([
-            c("scall", &["MnSurveyWitnesses"]),
-            c("disappear", &[actor]),
-            end(),
-        ]);
+        // The preserved witness program ends through a native jumptext branch,
+        // not a normal returning subroutine. Never leave a caller holding a
+        // map-local actor mutation after the player regains movement.
+        let witness = m.scripts["MnSurveyWitnesses"]
+            .as_array()
+            .context("installed witness checks")?
+            .clone();
+        let flow = format!("{name}WitnessFlow");
+        let mut checks = Vec::new();
+        for (index, command) in witness.into_iter().enumerate() {
+            if command["command"] == "iffalse" {
+                let target = command["args"][0]
+                    .as_str()
+                    .context("missing witness branch")?;
+                let cleanup = format!("{flow}Missing{index}");
+                put(
+                    m,
+                    &cleanup,
+                    vec![c("disappear", &[actor]), c("sjump", &[target])],
+                );
+                checks.push(c("iffalse", &[&cleanup]));
+            } else {
+                if command["command"] == "sjump" {
+                    checks.push(c("disappear", &[actor]));
+                }
+                checks.push(command);
+            }
+        }
+        put(m, &flow, checks);
+        // Keep the old caller's resume index as a harmless END for a local
+        // candidate save from the prior implementation. No flag IDs changed.
+        rows.extend([c("sjump", &[&flow]), end()]);
         put(m, &body, rows);
         return Ok(());
     }
