@@ -538,3 +538,107 @@ fn cinematic_tail_loss_blackout_reentry_actual_win() {
     ));
     assert!(event(&c, "EVENT_MN_N2_CONVOY_TAIL_DEFEATED"));
 }
+
+// A disposable earlier-release checkpoint fixture declares only the actually
+// retained first two badges. No new convoy, Jo, rescue or reunion receipts
+// are installed; all subsequent progress uses actual Continue and movement.
+#[test]
+#[ignore = "requires cinematic candidate via CRYSTAL_WINONA_TEST_PACK"]
+fn cinematic_legacy_prairie_jo_on_city_continue_and_native_reentry() {
+    const JO: &str = "EVENT_MN_N2_JO_MET";
+    const SEARCH: &str = "EVENT_MN_N2_JO_SEARCH_STARTED";
+    const CONVOY: [&str; 3] = [
+        "EVENT_MN_N2_R3_CONVOY_ACTIVE",
+        "EVENT_MN_N2_CONVOY_LEFT",
+        "EVENT_MN_N2_CONVOY_TAIL_DEFEATED",
+    ];
+    for in_city in [true, false] {
+        let (root, r, mut c) = if in_city {
+            fixture("MnMinneapolis", (41, 63), true)
+        } else {
+            fixture("MnR03C00R00", (20, 0), true)
+        };
+        // Explicit local fixture equivalent to an older completed Prairie gym.
+        let state = c.shell.shell.session_mut().state_mut();
+        state.badges.johto[1] = true;
+        state
+            .flags
+            .set_engine_flag("ENGINE_HIVEBADGE", true)
+            .expect("old engine badge");
+        state
+            .flags
+            .set_event_flag("EVENT_MN_GYM_2_DEFEATED", true)
+            .expect("old gym result");
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        for flag in CONVOY.into_iter().chain([
+            JO,
+            SEARCH,
+            "EVENT_MN_ICE_CAPTIVE_RESCUED",
+            "EVENT_MN_REED_JOINED_ICE",
+        ]) {
+            assert!(!event(&c, flag), "legacy fixture must not contain {flag}");
+        }
+        if in_city {
+            c = continued(c, &root, &r, "legacy-prairie-city-before-jo");
+        } else {
+            let road = &r.data().maps["MnR03C00R00"];
+            let link = road
+                .attributes
+                .connections
+                .iter()
+                .find(|link| link.direction == "north" && link.target_map == "MnMinneapolis")
+                .expect("native city seam");
+            let arrival = (
+                i16::try_from(20 - link.offset * 2).expect("city landing x"),
+                i16::try_from(r.data().maps["MnMinneapolis"].attributes.height * 2 - 1)
+                    .expect("city landing y"),
+            );
+            travel(&mut c, GameButton::Up, "MnMinneapolis", arrival);
+        }
+        super::northstar_ice_lair::page(&mut c, "MnN2SouthJoStreetText");
+        assert!(!event(&c, JO));
+        super::winona::cinematic_read(
+            &mut c,
+            "MnN2SouthJoStreetText",
+            &["ELLIS", "Rail Dispatch", "home"],
+        );
+        assert!(event(&c, JO));
+        for flag in CONVOY {
+            assert!(!event(&c, flag));
+        }
+        assert!(!event(&c, SEARCH));
+        c = continued(c, &root, &r, "legacy-prairie-city-jo-met");
+        assert!(event(&c, JO));
+        assert!(
+            c.snapshot().expect("heard Jo Continue").ui.text.is_none(),
+            "heard lead cannot replay on Continue"
+        );
+        for flag in CONVOY {
+            assert!(!event(&c, flag));
+        }
+        assert!(!event(&c, "EVENT_MN_ICE_CAPTIVE_RESCUED"));
+    }
+    // Earlier completion must not force a second search or rewrite the rescue.
+    for old_result in ["EVENT_MN_REED_JOINED_ICE", "EVENT_MN_ICE_CAPTIVE_RESCUED"] {
+        let (root, r, mut c) = fixture("MnMinneapolis", (41, 63), true);
+        let state = c.shell.shell.session_mut().state_mut();
+        state.badges.johto[1] = true;
+        state
+            .flags
+            .set_engine_flag("ENGINE_HIVEBADGE", true)
+            .expect("old engine badge");
+        state
+            .flags
+            .set_event_flag(old_result, true)
+            .expect("declared older result");
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        c = continued(c, &root, &r, "legacy-prairie-prior-rescue-state");
+        assert!(event(&c, old_result));
+        assert!(c.snapshot().expect("legacy bypass").ui.text.is_none());
+        assert!(!event(&c, JO));
+        assert!(!event(&c, SEARCH));
+        for flag in CONVOY {
+            assert!(!event(&c, flag));
+        }
+    }
+}
