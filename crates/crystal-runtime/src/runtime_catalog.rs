@@ -233,6 +233,7 @@ impl CrystalRuntime {
             data.materialize_quality_creature_progression()?;
             data.materialize_character_continuity()?;
             data.materialize_northstar_opening_quality()?;
+            data.materialize_exploration_quality(&mut runtime_files)?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
