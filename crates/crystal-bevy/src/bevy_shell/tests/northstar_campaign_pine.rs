@@ -305,6 +305,14 @@ fn northstar_campaign_boosted_pine_itasca_and_independent_report() {
     let _ = pine();
 }
 
+#[test]
+#[ignore = "requires CRYSTAL_NORTHSTAR_PINE_SAVE, actual earned Lake report lineage"]
+fn northstar_campaign_earned_pine_itasca_and_independent_report() {
+    super::northstar_campaign_review::require_unboosted();
+    assert!(std::env::var_os("CRYSTAL_NORTHSTAR_PINE_SAVE").is_some());
+    let _ = pine();
+}
+
 pub(super) fn pine() -> (AssetRoot, CrystalRuntime, VisibleShellController) {
     let (root, r, mut c) = arrival();
     boost(&mut c, &r);
