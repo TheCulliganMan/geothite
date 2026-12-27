@@ -26,3 +26,34 @@ triangle edge used twice; normals are unit length; pigment coverage is
 bounded; native tests additionally check model dimensions, skin ownership
 and visible actual anatomy. Native render proof must use the actual battle
 preview executable with the installed Northstar pack.
+
+## Native Nibbin, Cacheek and Furrowbank seed-cheek family
+
+The original source sprites remain authoritative: MN_110 / 111 / 112,
+regional #10 / 11 / 12, 8 / 22 / 46 inches and original normal RGB555
+(32767,11931,5388,0), (32767,9782,8423,0), (32767,10839,5320,0).
+No sprite, type, size or species data is changed. Nibbin's standing seed
+cheeks, pointed ears, curled striped brush and grasping arms become a
+low quadruped with one contoured cache shell and ochre disks, then a
+more massive digging animal with three arched overlapping guard bands.
+The new Blender surfaces replace the old body/armor pieces, not the
+native animated face and gait. Eye and jaw geometry, runtime palette
+binding, existing limb and brush joint owners and clip timing remain.
+The original native 2603 front/back source portrait bank SHA256s:
+
+- Nibbin: 75dfcf525c48b79908b2527cefed9f28df4455a3f81de40adcc062558c716f77 / c26bde1dff98ba289fb7cd57e4f0d8b3915692c4fffa92779e14f9d35d125f30
+- Cacheek: dee575d9ff1a048010a1925b75d8f3676b280035d7b69c2d884814fd02cece39 / a424bb65468cc96be6399e9a3370f9d94f2487da2bdc056fd00c0bcbc67ee563
+- Furrowbank: 1b104c9d1bc7564043be6a82dd5b6fb9ce5d56df0b5f4675e29d2bb9d638e39b / 14d02c607d8ad376cf8b5f86b16ee3eec48d8a7c542288fae098be4104f906b6
+
+Source model receipt: 11/20/22 closed components, 6810/11824/12944 vertices,
+13576/23568/25800 triangles. All indices, finite unit normals, four ink
+coverage, manifold incidence and positive signed volume were independently
+checked; all 53 components overlap the neutral anatomical assembly by
+their bounds. Runtime test receipts are separate from Blender studio
+images (the latter omit the native animated eyes, chin, nose and whiskers).
+
+Rebuild source:
+    blender -b --threads 2 --python tools/build-northstar-seed-cheeks.py -- target/seed-cheek-family
+
+Review actual authored mesh (CPU studio, no game/GPU):
+    blender -b --threads 2 --python tools/render-northstar-seed-cheeks.py -- target/seed-cheek-family

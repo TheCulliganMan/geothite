@@ -175,6 +175,30 @@ fn every_active_species_has_a_distinct_closed_sculpt_and_rig() {
     }
 }
 
+/// Review the three rebuilt first-hour partners through the canonical skin,
+/// normalizing only to the existing unit reference. Keep all native clips,
+/// limb/jaw/eye joints and ground contact without creating a new runtime ID.
+#[test]
+fn seed_cheek_native_rigs_keep_closed_anatomy_and_existing_motion() {
+    for name in ["nibbin", "cacheek", "furrowbank"] {
+        let rig = fixture(name);
+        assert_eq!(rig.species.name(), name);
+        check_skin(&rig);
+        assert!(rig.anatomy.iter().any(|part| part.name.contains("continuous curled striped brush")));
+        assert!(rig.anatomy.iter().any(|part| part.name.contains("sculpted seed cheek skull")));
+        assert_eq!(rig.anatomy.iter().filter(|part| part.name.contains("long ivory digging claw")).count(),
+                   if name == "nibbin" { 0 } else { 6 });
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in [0, 2, 4] {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 4., Playback::Clamp, &mut pose)
+                    .expect("existing seed-cheek motion clip");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
+
 // A closed mesh can still have floating feet. Flood through overlapping
 // bounds after skinning to catch gaps even when another part hides them.
 fn check_attachments(rig: &SpeciesRig, pose: &[Transform], frame: usize) {

@@ -141,162 +141,33 @@ fn fossil(m: &mut Model, adult: bool) {
 }
 
 fn nibbin(m: &mut Model) {
-    m.ball(BODY, LIGHT, [0, 35, 0], [26, 31, 25]);
-    m.ball(BODY, WHITE, [0, 30, 11], [19, 24, 17]);
-    for (s, foot, _) in LEGS {
-        m.ball(foot, DARK, [s * 19, 17, -6], [14, 15, 19]);
-        m.ball(foot, WHITE, [s * 19, 6, 6], [12, 6, 16]);
-        m.taper(HEAD, LIGHT, [s * 19, 76, 5], [s * 21, 98, 3], 9, 2);
-        m.taper(HEAD, DARK, [s * 19, 80, 11], [s * 21, 95, 6], 5, 1);
-    }
-    super::head(m, super::Skull::Pouched, LIGHT, [0, 67, 11], [27, 23, 24]);
-    m.pair(HEAD, WHITE, [17, 57, 22], [13, 11, 10]);
+    // Original editable continuous seed-cheek torso, ears, curled striped
+    // brush and independent grasping forearms replace the old stacked ovals.
+    m.brush([0, 23, -14]);
+    m.hinge(LEFT, [-12, 45, 12]);
+    m.hinge(RIGHT, [12, 45, 12]);
+    super::super::starter_sculpts::append(m, "nibbin");
+    // The live native eye, jaw, teeth and whisker functions retain their
+    // original source coordinates and motion clip ownership.
     m.eyes(HEAD, [0, 68, 32], 11, 6);
     m.pair(HEAD, WHITE, [2, 54, 34], [2, 5, 2]);
     super::nose(m, [60, 35], 5);
     super::chin(m, WHITE, [53, 34], 9);
     super::whiskers(m, DARK, [16, 57, 29], 18);
-    m.pair(LEFT, DARK, [16, 37, 22], [10, 9, 12]);
-    m.tilt(BODY, LIGHT, [0, 38, 30], [10, 12, 9], [0, 0, 19]);
-    m.tilt(BODY, DARK, [-2, 45, 30], [11, 6, 10], [0, 0, 19]);
-    let brush = m.brush([0, 23, -14]);
-    // A striped brush coils in toward the hips, right down to its tip.
-    let [fur, stripe] = [LIGHT, DARK].map(|i| m.pigment(i));
-    super::plume(
-        m,
-        brush,
-        [DARK, LIGHT],
-        [[0, 21, -8], [21, 27, -25], [48, 31, -34], [52, 59, -35]],
-        [12, 15],
-        Vec3::Z,
-    );
-    m.surface(brush, "coil", [28, 38], |row, angle| {
-        let t = row as f32 / 38.;
-        let (s, c) = (-0.45 + 4.65 * t).sin_cos();
-        let (z, u) = angle.sin_cos();
-        let width = (std::f32::consts::PI * t).sin().max(0.).powf(0.56) * (16. - 7. * t);
-        let r = 20. - 12. * t + u * width;
-        let p = Vec3::new(34. + c * r, 53. + s * r, -36. + z * width);
-        let band = ((u.abs() - 0.24) * 4.).clamp(0., 1.);
-        (p, stripe.lerp(fur, band))
-    });
-    m.taper(BODY, DARK, [-2, 43, 31], [0, 53, 31], 3, 2);
     for s in [-1, 1] {
-        m.leaf(HEAD, WHITE, [s * 13, 57, 26], [s * 31, 62, 15], 6, 6);
-        m.tilt(HEAD, DARK, [s * 10, 77, 28], [5, 2, 2], [0, 0, s * 16]);
+        m.brow([s * 10, 77, 28], DARK, [5, 2, 2], s * 16);
     }
 }
 
 fn squirrel(m: &mut Model, adult: bool) {
     let gap = if adult { 30 } else { 20 };
-    m.ball(BODY, DARK, [0, 43, 0], [33, 30, gap + 17]);
-    m.ball(BODY, WHITE, [0, 34, 8], [30, 20, gap + 7]);
-    let brush = m.brush([0, 35, -gap - 2]);
-    if adult {
-        m.taper(brush, DARK, [0, 35, -32], [23, 50, -59], 9, 12);
-        super::plume(
-            m,
-            brush,
-            [LIGHT, DARK],
-            [[20, 40, -52], [42, 65, -68], [10, 98, -75], [-3, 64, -64]],
-            [16, 17],
-            Vec3::Z,
-        );
-        super::plume(
-            m,
-            brush,
-            [DARK, LIGHT],
-            [[22, 45, -59], [37, 69, -84], [10, 85, -87], [1, 67, -68]],
-            [7, 7],
-            Vec3::Z,
-        );
-        for z in [-27, -10, 7] {
-            m.tilt(BODY, LIGHT, [0, 54, z], [36, 29, 11], [-24, 0, 0]);
-            m.tilt(BODY, DARK, [0, 52, z - 4], [37, 27, 11], [-24, 0, 0]);
-        }
-    } else {
-        let [umber, tan] = [DARK, LIGHT].map(|i| m.pigment(i));
-        super::coat(m, BODY, [0, 55, -9], [37, 26, 37], |p| {
-            let curl = (p.z + 0.16 - 0.55 * p.y).abs();
-            let ring = ((p.x.abs() - 0.53).powi(2) + (p.y - 0.14).powi(2)).sqrt();
-            let shell = ((0.45 - ring) * 11.).clamp(0., 1.) * ((ring - 0.06) * 10.).clamp(0., 1.);
-            let stripe = ((0.34 - curl) * 9.).clamp(0., 1.);
-            umber.lerp(tan, stripe.max(shell * (-p.z * 4.).clamp(0., 1.)))
-        });
-        m.pair(BODY, LIGHT, [26, 62, -18], [12, 10, 12]);
-        // Cacheek tucks its smaller striped brush just below the shell.
-        m.taper(brush, DARK, [0, 35, -22], [12, 31, -45], 8, 9);
-        m.tilt(brush, LIGHT, [17, 35, -45], [9, 12, 9], [0, 0, -36]);
-        m.ball(brush, DARK, [22, 41, -45], [8; 3]);
-    }
-    for (s, front, hind) in LEGS {
-        m.ball(hind, LIGHT, [s * 24, 26, -gap], [15, 19, 16]);
-        m.ball(hind, DARK, [s * 28, 8, -gap + 4], [12, 8, 16]);
-        super::leg(
-            m,
-            front,
-            DARK,
-            [s * 24, 42, gap - 6],
-            [s * 31, 15, gap + 11],
-            [14, 15],
-        );
-        m.ball(front, DARK, [s * 31, 16, gap + 13], [15, 12, 13]);
-        for d in [-1, 0, 1] {
-            m.taper(
-                front,
-                WHITE,
-                [s * 31 + d * 8, 18, gap + 16],
-                [s * 29 + d * 10, 1, gap + 33],
-                6,
-                1,
-            );
-        }
-    }
-    super::head(
-        m,
-        super::Skull::Pouched,
-        DARK,
-        [0, 51, gap + 10],
-        [28, 24, 23],
-    );
-    m.pair(HEAD, LIGHT, [21, 45, gap + 20], [16, 16, 15]);
-    for s in [-1, 1] {
-        m.leaf(
-            HEAD,
-            LIGHT,
-            [s * 5, 67, gap + 16],
-            [s * 21, 54, gap + 30],
-            6,
-            5,
-        );
-        m.leaf(
-            HEAD,
-            DARK,
-            [s * 14, 52, gap + 32],
-            [s * 33, 41, gap + 27],
-            3,
-            3,
-        );
-        for i in 0..=i32::from(adult) {
-            let z = gap + 9 - i * 16;
-            super::plume(
-                m,
-                BODY,
-                [LIGHT, DARK],
-                [
-                    [s * 7, 62, z],
-                    [s * 30, 72, z - 3],
-                    [s * 39, 55, z - 8],
-                    [s * 32, 35, z - 16],
-                ],
-                [7, 7],
-                Vec3::Z,
-            );
-        }
-    }
-    m.pair(HEAD, LIGHT, [14, 70, gap + 4], [7, 12, 7]);
-    m.pair(HEAD, DARK, [14, 72, gap + 9], [3, 6, 3]);
-    m.ball(HEAD, WHITE, [0, 44, gap + 29], [15, 9, 8]);
+    let species = if adult { "furrowbank" } else { "cacheek" };
+    // Cacheek's continuous cache shell has the original pair of ochre
+    // disks. Furrowbank substitutes three broad curved armor bands, grounded
+    // digging claws and a mature curled brush. All geometry uses the same
+    // native body/head/limb/brush joints as the earlier regional rig.
+    m.brush([0, 35, -gap - 2]);
+    super::super::starter_sculpts::append(m, species);
     super::glare(m, [13, 55, gap + 30], 7, DARK);
     super::nose(m, [47, gap + 36], 5);
     super::chin(m, WHITE, [39, gap + 36], 11);
