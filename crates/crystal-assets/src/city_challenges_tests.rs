@@ -7,7 +7,7 @@ use crystal_core::state::{BattleMemory, GameState};
 use crystal_core::systems::script_control::{ScriptControlAction, resolve_script_control_command};
 use crystal_core::systems::script_text::apply_script_text_command;
 use crystal_core::world::map::{Direction, TilePosition};
-use crystal_core::world::session::{OverworldInteraction, OverworldInteractionTarget};
+use crystal_core::world::session::OverworldInteractionTarget;
 
 use super::{CLUB, DAIRY, FAIR, RING, invitation};
 use crate::{
@@ -145,6 +145,44 @@ fn city_consent_and_fair_lanes() -> Result<()> {
     ] {
         let room = &data.maps[map];
         assert_eq!(room.trainer_scripts.len(), count);
+        // Seed the static movement graph only with actual incoming compiled
+        // warp destinations (not arbitrary floor squares). For interiors this
+        // includes the safe stair arrival, never a shelf beneath the trainer.
+        let constant = room.attributes.map_constant.as_deref();
+        let incoming_to_room = |w: &crystal_core::map::WarpEvent| {
+            w.target_map == map
+                || constant == Some(w.target_map.as_str())
+                || constant == Some(w.target_map_constant.as_str())
+        };
+        let mut entrances = BTreeSet::new();
+        for (source_id, source) in &data.maps {
+            if source_id == map { continue; }
+            for w in source.events.warps.iter().filter(|w| incoming_to_room(w)) {
+                if let Some(arrival) = room.events.warps.iter()
+                    .find(|a| i16::try_from(a.index).ok() == Some(w.target_warp_id))
+                {
+                    let tile = TilePosition::new(arrival.x.try_into()?, arrival.y.try_into()?);
+                    if data.overworld_session(map, tile, 0).is_ok() {
+                        entrances.insert([arrival.x, arrival.y]);
+                    }
+                }
+            }
+        }
+        assert!(!entrances.is_empty(), "{map}: no walkable native incoming warp");
+        // Do not walk across another exit's trigger as though it were floor
+        // on the local map. Safe self anchors are not exit triggers.
+        let exits: Vec<_> = room.events.warps.iter()
+            .filter(|w| !incoming_to_room(w))
+            .map(|w| [w.x, w.y])
+            .collect();
+        let mut reachable = BTreeSet::new();
+        for entry in entrances {
+            if !reachable.contains(&entry) {
+                reachable.extend(crate::northstar_cave_geometry::resting_tiles_avoiding(
+                    &pack, room, entry, false, &exits,
+                )?);
+            }
+        }
         for (id, request) in &room.trainer_scripts {
             let (index, actor) = room.objects.iter().enumerate()
                 .find(|(_, o)| &o.script == id).context("trainer object")?;
@@ -154,18 +192,43 @@ fn city_consent_and_fair_lanes() -> Result<()> {
             }).context("town trainer event row")?;
             assert_eq!(row.args[10], "0", "{id}");
             let tile = TilePosition::new(actor.x.try_into()?, actor.y.try_into()?);
-            let hit = OverworldInteraction {
-                map_name: map.into(),
-                player_tile: tile.moved(Direction::Down),
-                facing: Direction::Up,
-                target_tile: tile,
-                script: id.clone(),
-                target: OverworldInteractionTarget::Object {
-                    object_index: (index + 1).try_into()?,
-                    object_identifier: actor.object_identifier.clone(),
-                    object_type: actor.object_type.clone(),
-                },
-            };
+            // Test the real facing interaction from a reachable walking tile,
+            // including a legal native shop-counter interaction if needed.
+            // No synthetic object event or assumed approach direction.
+            let mut approach = None;
+            for (outward, facing) in [
+                (Direction::Down, Direction::Up),
+                (Direction::Up, Direction::Down),
+                (Direction::Left, Direction::Right),
+                (Direction::Right, Direction::Left),
+            ] {
+                let mut player_tile = tile;
+                for _ in 0..2 {
+                    player_tile = player_tile.moved(outward);
+                    let (Ok(x), Ok(y)) = (u16::try_from(player_tile.x), u16::try_from(player_tile.y)) else { continue };
+                    if !reachable.contains(&[x, y])
+                        || room.objects.iter().any(|o| (o.x, o.y) == (x, y))
+                    {
+                        continue;
+                    }
+                    let Ok(mut session) = data.overworld_session(map, player_tile, 0) else { continue; };
+                    session.player.facing = facing;
+                    let Some(hit) = session.check_interaction_checked(1)? else { continue; };
+                    if hit.script == *id && hit.target_tile == tile
+                        && matches!(&hit.target, OverworldInteractionTarget::Object {
+                            object_index, object_identifier, object_type,
+                        } if usize::from(*object_index) == index + 1
+                           && object_identifier == &actor.object_identifier
+                           && object_type == &actor.object_type)
+                    {
+                        approach = Some((session, hit));
+                        break;
+                    }
+                }
+                if approach.is_some() { break; }
+            }
+            let (mut session, hit) = approach
+                .with_context(|| format!("{map}/{id}: no reachable native trainer interaction at {tile:?}"))?;
             let mut state = GameState::reset_wram_for_new_game();
             if id == super::COACH {
                 let needs_pair = data.resolve_overworld_interaction_dispatch(&state, &hit)?
@@ -197,7 +260,6 @@ fn city_consent_and_fair_lanes() -> Result<()> {
             let branch = room.script_control_commands.iter().find(|cmd| {
                 cmd.source_script == ask && cmd.command == "iffalse"
             }).context("decline branch")?;
-            let mut session = data.overworld_session(map, hit.player_tile, 0)?;
             for accepted in [false, true] {
                 apply_script_text_command(&mut state, prompt.clone(), &ids)?;
                 data.apply_runtime_mutation_command(
