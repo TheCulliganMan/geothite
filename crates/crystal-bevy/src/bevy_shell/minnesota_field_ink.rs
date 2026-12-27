@@ -121,7 +121,7 @@ fn palette(pattern: Pattern, source: Palette, morning: bool) -> Option<Palette> 
     let ink = match source {
         // Short steps for the checkerboard on open ground. Reserve the
         // strong green silhouettes for encounter grass and tree outlines.
-        GREEN => match pattern {
+        GREEN | [DAY | DAWN, [99, 206, 8], [41, 115, 0], [57, 57, 57]] => match pattern {
             Pattern::Meadow => [lawn, [165, 222, 115], [115, 198, 99], [33, 74, 57]],
             Pattern::Forest => [[140, 214, 115], [107, 189, 90], [49, 132, 74], [24, 74, 57]],
             _ => [lawn, [115, 206, 82], [49, 132, 74], [24, 66, 57]],
@@ -1045,6 +1045,25 @@ mod tests {
         assert_eq!(data[39], 255);
     }
 
+    #[test]
+    fn native_foliage_with_neutral_background_follows_the_same_season() {
+        use super::{DAY, DAWN, Ground, landscape::Light, seasons};
+        let aliases = [GREEN, [DAY, GREEN[1], GREEN[2], GREEN[3]],
+            [DAWN, GREEN[1], GREEN[2], GREEN[3]]];
+        let tiles = aliases.map(|palette| BattleTransitionTile {
+            palette, indices: [2; 64], priority_from_row: None,
+        });
+        let mut sheet = outdoor_sheet("johto", "day", &tiles, &[]);
+        for alias in aliases {
+            assert_eq!(palette(Pattern::Forest, alias, false), palette(Pattern::Forest, GREEN, false));
+        }
+        sheet.snow = true;
+        seasons::apply(&mut sheet, &tiles, "johto", Ground::Snow, Light::Day);
+        assert_eq!(sheet.tiles[0].palette, sheet.tiles[1].palette);
+        assert_eq!(sheet.tiles[0].palette, sheet.tiles[2].palette);
+        assert_ne!(sheet.tiles[1].palette, tiles[1].palette);
+        assert_eq!(sheet.tiles[1].indices, tiles[1].indices);
+    }
     #[test]
     fn shared_sheets_retain_other_regions_indoor_and_private_art() {
         assert!(outdoors("MnR01C00R00", Some("ROUTE")));
