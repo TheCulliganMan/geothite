@@ -5664,8 +5664,10 @@ fn restore_visible_loaded_runtime_state(
             && snapshot.ui.text.is_none()
             && snapshot.ui.menu.is_none()
             && snapshot.ui.pending_yes_no.is_none()
+            && !runtime_shell.shell.has_pending_script_work()
             && runtime_shell.active_script_cursor.is_none()
             && runtime_shell.pending_scene_script.is_none()
+            && runtime_shell.visible_walk_warp_phase.is_none()
             && state.badges.johto[1]
             && ["EVENT_MN_N2_R3_CONVOY_ACTIVE", "EVENT_MN_N2_CONVOY_LEFT", "EVENT_MN_N2_JO_MET",
                 "EVENT_MN_REED_JOINED_ICE", "EVENT_MN_ICE_CAPTIVE_RESCUED"]
