@@ -1,0 +1,176 @@
+[
+  {
+    "trainer": "MN_ICE_FISHER_LEECH_INEZ",
+    "map": "MnLeechLake",
+    "slot": 0,
+    "old": "REEDRAFT",
+    "new": "THAWBONNET",
+    "level": 35,
+    "high": 35,
+    "source": "MnLeechLake",
+    "caught": "PASQUIB",
+    "access": "grass",
+    "class": "ICE ANGLER",
+    "originLevels": [
+      32
+    ],
+    "phases": [
+      "day",
+      "morning",
+      "night"
+    ],
+    "bstDelta": 8,
+    "reason": "Inez keeps her named CLINKLAW, but now has a fitting winter partner."
+  },
+  {
+    "trainer": "MN_ICE_FISHER_ITASCA_NORA",
+    "map": "MnLakeItasca",
+    "slot": 2,
+    "old": "REEDRAFT",
+    "new": "YODELOON",
+    "level": 35,
+    "high": 35,
+    "source": "MnLakeItasca",
+    "caught": "LOOBIT",
+    "access": "grass",
+    "class": "ICE ANGLER",
+    "originLevels": [
+      35
+    ],
+    "phases": [
+      "night"
+    ],
+    "bstDelta": 8,
+    "reason": "Nora keeps the named shallow-water TAPDUCK; a headwaters loon joins the fishing team."
+  },
+  {
+    "trainer": "MN_ICE_FISHER_BOUNDARY_RUTH",
+    "map": "MnBoundaryWaters",
+    "slot": 0,
+    "old": "CLINKLAW",
+    "new": "KEYPOUT",
+    "level": 45,
+    "high": 45,
+    "source": "MnBoundaryWaters",
+    "caught": "KEYPOUT",
+    "access": "water",
+    "class": "ICE ANGLER",
+    "originLevels": [
+      45
+    ],
+    "phases": [
+      "night"
+    ],
+    "bstDelta": 11,
+    "reason": "A genuine locally caught burbot instead of a non-water bug."
+  },
+  {
+    "trainer": "MN_ICE_FISHER_BOUNDARY_RUTH",
+    "map": "MnBoundaryWaters",
+    "slot": 1,
+    "old": "RICELING",
+    "new": "LOOBIT",
+    "level": 46,
+    "high": 46,
+    "source": "MnBoundaryWaters",
+    "caught": "LOOBIT",
+    "access": "water",
+    "class": "ICE ANGLER",
+    "originLevels": [
+      41
+    ],
+    "phases": [
+      "morning"
+    ],
+    "bstDelta": 4,
+    "reason": "Keep named MUDNIP and add a native loon rather than an imported plant."
+  },
+  {
+    "trainer": "MN_ICE_FISHER_DETROIT_OWEN",
+    "map": "MnDetroitLakes",
+    "slot": 0,
+    "old": "JIGLET",
+    "new": "LOOBIT",
+    "level": 33,
+    "high": 33,
+    "source": "MnDetroitLakes",
+    "caught": "LOOBIT",
+    "access": "headbutt",
+    "class": "ICE ANGLER",
+    "originLevels": [
+      32
+    ],
+    "phases": [
+      "common"
+    ],
+    "bstDelta": 0,
+    "reason": "Retain favorite CRAPPELLER, remove repeated species family; local lake loon."
+  },
+  {
+    "trainer": "MN_ICE_FISHER_DETROIT_OWEN",
+    "map": "MnDetroitLakes",
+    "slot": 1,
+    "old": "TROLLURE",
+    "new": "HATCHRUSH",
+    "level": 35,
+    "high": 35,
+    "source": "MnDetroitLakes",
+    "caught": "HATCHRUSH",
+    "access": "grass",
+    "class": "ICE ANGLER",
+    "originLevels": [
+      32,
+      34,
+      35
+    ],
+    "phases": [
+      "day",
+      "morning",
+      "night"
+    ],
+    "bstDelta": 35,
+    "reason": "Retain favorite CRAPPELLER; add actual local aquatic insect."
+  },
+  {
+    "trainer": "MN_DULUTH_X_T06",
+    "map": "MnDuluthBoatClub1F",
+    "slot": 0,
+    "old": "AURORILL",
+    "new": "YODELOON",
+    "level": 41,
+    "high": 41,
+    "source": "MnDuluth",
+    "caught": "LOOBIT",
+    "access": "water",
+    "class": "FISHER",
+    "originLevels": [
+      41
+    ],
+    "phases": [
+      "night"
+    ],
+    "bstDelta": 1,
+    "reason": "Boat club fisherman has zero water partners; named JOTLET tactical lesson is unchanged."
+  },
+  {
+    "trainer": "MN_R11_T15",
+    "map": "MnR11C00R00",
+    "slot": 0,
+    "old": "BANKWING",
+    "new": "GLOAMOWL",
+    "level": 39,
+    "high": 39,
+    "source": "MnR11C00R00",
+    "caught": "GLOAMOWL",
+    "access": "grass",
+    "class": "COOLTRAINER",
+    "originLevels": [
+      39
+    ],
+    "phases": [
+      "night"
+    ],
+    "bstDelta": 40,
+    "reason": "Greta is not an exact duplicate of nearby ROCK HOUND. Actual local nocturnal owl, same level."
+  }
+]

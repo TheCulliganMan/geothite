@@ -32,12 +32,23 @@ fn swaps() -> &'static [Swap] {
         .expect("reviewed local trainer receipts")
     })
 }
+// A second narrow review retains the earlier 204-member projection as a
+// separately valid complete save alternative. No earlier reviewed slot changes.
+fn refinements() -> &'static [Swap] {
+    static ROWS: OnceLock<Vec<Swap>> = OnceLock::new();
+    ROWS.get_or_init(|| {
+        serde_json::from_str(include_str!(
+            "../../../planning/minnesota/revisions/1227-local-trainer-ecology/refinement-teams.json"
+        ))
+        .expect("reviewed local trainer refinement receipts")
+    })
+}
 pub(crate) fn applies(data: &GameDataSet, id: &str) -> bool {
     data.competitive_battles
         && !data.minnesota_trainer_scaling
         && !data.trainer_rematches
         && data.maps.contains_key("MnBoundaryIntake")
-        && swaps().iter().any(|s| s.trainer == id)
+        && swaps().iter().chain(refinements()).any(|s| s.trainer == id)
 }
 fn table_has(table: &WildEncounterTable, name: &str) -> bool {
     table
@@ -96,6 +107,51 @@ fn origin(data: &GameDataSet, s: &Swap) -> bool {
                     })
                 })
         }
+        _ => false,
+    }
+}
+// A refinement must have an actual native source slot no higher than its
+// trainer. Preserve earlier broad ecology policies instead of retroactively
+// rejecting their explicitly reviewed historical parties.
+fn origin_at_or_below(data: &GameDataSet, s: &Swap, level: u8) -> bool {
+    let name = s.caught.as_str();
+    let map = s.source.as_str();
+    let has_level = |table: &WildEncounterTable| {
+        table
+            .morning
+            .iter()
+            .chain(&table.day)
+            .chain(&table.night)
+            .any(|row| row.species == name && row.level <= level)
+    };
+    if !origin(data, s) {
+        return false;
+    }
+    match s.access.as_str() {
+        "grass" => data.wild_encounters.get(map).is_some_and(|w| {
+            w.grass_rates
+                .as_ref()
+                .is_some_and(|r| r.values().any(|v| *v > 0))
+                && w.grass.as_ref().is_some_and(has_level)
+                || w.zones
+                    .iter()
+                    .any(|z| z.grass_rates.values().any(|r| *r > 0) && has_level(&z.grass))
+        }),
+        "water" => data.wild_encounters.get(map).is_some_and(|w| {
+            w.water_rate.is_some_and(|r| r > 0) && w.water.as_ref().is_some_and(has_level)
+        }),
+        "headbutt" => data
+            .field_encounters
+            .get(map)
+            .and_then(|f| f.tables.get("headbutt"))
+            .is_some_and(|t| {
+                t.common
+                    .iter()
+                    .chain(&t.rare)
+                    .any(|e| e.species == name && e.weight > 0 && e.level <= level)
+            }),
+        // No conditional higher-rod substitutions were authorized by this
+        // particular second review.
         _ => false,
     }
 }
@@ -277,15 +333,34 @@ fn natural_moves(
 }
 
 pub(crate) fn prepare(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
+    prepare_rows(data, team, swaps(), false)
+}
+
+/// Apply only the eight reviewed new slots to the existing prepared party.
+/// Keeping this separate permits exact previous ecology teams to resume.
+pub(crate) fn refine(data: &GameDataSet, team: &mut Trainer) -> Result<bool> {
+    prepare_rows(data, team, refinements(), true)
+}
+
+fn prepare_rows(
+    data: &GameDataSet,
+    team: &mut Trainer,
+    rows: &[Swap],
+    strict_source_level: bool,
+) -> Result<bool> {
     if !applies(data, &team.trainer_id) {
         return Ok(false);
     }
     let mut changed = false;
-    for s in swaps().iter().filter(|s| s.trainer == team.trainer_id) {
+    for s in rows.iter().filter(|s| s.trainer == team.trainer_id) {
         let Some(slot) = team.party.get(s.slot) else {
             continue;
         };
-        if slot.species != s.old || slot.level < s.level || slot.level > s.high || !origin(data, s)
+        if slot.species != s.old
+            || slot.level < s.level
+            || slot.level > s.high
+            || !origin(data, s)
+            || strict_source_level && !origin_at_or_below(data, s, slot.level)
         {
             continue;
         }
@@ -345,13 +420,11 @@ impl GameDataSet {
         old: &str,
         new: &str,
     ) -> bool {
+        let matches = |s: &Swap| s.trainer == id && s.slot == index && s.old == old && s.new == new;
         applies(self, id)
-            && swaps().iter().any(|s| {
-                s.trainer == id
-                    && s.slot == index
-                    && s.old == old
-                    && s.new == new
-                    && origin(self, s)
-            })
+            && (swaps().iter().any(|s| matches(s) && origin(self, s))
+                || refinements()
+                    .iter()
+                    .any(|s| matches(s) && origin_at_or_below(self, s, s.level)))
     }
 }

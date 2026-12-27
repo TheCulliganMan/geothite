@@ -9,3 +9,48 @@ Gym leaders/students, Team ICE/LODE/basin/radio, rivals, elite/champion, specifi
 Changes are species/moves of the effective prepared first-journey battle only. No new trainers, positions, flags, prizes, levels, DVs, held items or battle count. Revised effective base-stat total difference per member is bounded by ±50; mean +3.84 points. Species must have a natural attack within the old level-appropriate damage ceiling (+10, min 40), valid native learnset, no surprise selfdestruct/fixed OHKO from this overlay, valid current source encounter, legitimate evolution stage and no new starter/legendary import. New team uses local legal moves with STAB/coverage and one natural tactical move when available. Original authored trainer and previous battle-quality party remain independently accepted in save validation; a mixture is rejected. Guide's native low/high party snapshots use the exact same battle entry path.
 
 The focused `northstar_local_trainer_ecology_native_receipt` checks both native Guide level endpoints, every planned member, encounter source, level/item/DV retention, learned moves, old and revised whole-party saves, and a mixed old/new rejection. Native execution is required by integration; this source receipt and the offline preflight are not a native test result.
+
+## Exact late review: winter anglers, duplicate coastal party and Boat Club
+
+A second source review uses the actual hosted-pack effective Guide native
+export (a6703662, pack SHA256 dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04,
+411 trainer records) and c01b6603 source. Intervening changes alter scripted
+presentation, Dex learnsets and two explicit battle moves, but not these
+native party lineups. Every candidate includes an actual catchable native
+source slot at or below the fixed trainer level, plus level-legal species
+growth; no imported or starter/legendary exceptions. Eight additional
+members across six trainers:
+
+| Trainer | Previous native party member(s) | Reviewed local member(s) | Actual catch |
+| --- | --- | --- | --- |
+| Leech Lake Inez | Reedraft Lv35 | Thawbonnet | Pasquib Lv32 walking; evolve Lv22 |
+| Itasca Nora | Reedraft Lv35 | Yodeloon | Loobit Lv35 night walking; evolve Lv22 |
+| Boundary Ruth | Clinklaw Lv45 / Riceling Lv46 | Keypout / Loobit | Keypout Lv45 night water / Loobit Lv41 morning water |
+| Detroit Owen | Jiglet Lv33 / Trollure Lv35 | Loobit / Hatchrush | Loobit Lv32 Headbutt common (tool-conditioned) / Hatchrush Lv32-35 walking |
+| Duluth Boat Club Sulo | Aurorill Lv41 | Yodeloon | Loobit Lv41 night water; evolve Lv22 |
+| Route 11 Greta | Bankwing Lv39 | Gloamowl | Gloamowl Lv39 walking |
+
+The actual Ice Angler class's Water/Ice members rise from 16/22 to 20/22.
+The two intentionally non-Water/Ice stage companions are retained because
+the real in-game dialogue names Inez's Clinklaw and Nora's shallow-water
+Tapduck. Ruth's dialogue still names Mudnip; Owen's favorite Crappeller
+remains, but his former three members were one evolution family. Now he
+has three distinct families. Sulo was a named Boat Club casting fisherman
+with zero Water partners. He retains Jotlet and its explicit 55-lesson
+tactical moves; his second member is a real Duluth loon. Greta's party
+was identical to nearby Route 11 rock hound despite a different class.
+Exact same-view duplicate multimon parties fall from five to four. Two
+Fair duplicates are intentional traveling exhibits; the remaining Route
+8 and Route 12 duplicates were not changed merely to inflate counts.
+The prior 204-member receipt and all its exact slots are unchanged.
+
+Source-aware new swaps have +0 to +40 BST differences and remain within
+the existing damage ceiling/learnability rules. No new trainer, collision,
+quest, battle trigger, event flag, party count, held item, DV or level;
+all original explicit tactical/narrative lessons remain. Runtime prepares
+a second reviewed native overlay; save validation independently accepts
+the complete original, lesson, prior ecology or refined ecology parties
+without accepting mixtures. The expanded focused native receipt covers all
+212 members at both endpoint fixtures, retains an actual complete prior
+ecology version for Greta, and rejects Ruth's mixed old/new team. Native
+integration must run the fixture; this audit is source/data evidence only.
