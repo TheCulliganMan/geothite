@@ -1538,3 +1538,33 @@ fn international_falls_actual_ski_stripe_is_lawn_in_thaw_and_snow_in_winter() ->
     assert_ne!(crops[1],crops[3],"night season must affect the actual source stripe");
     Ok(())
 }
+
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK and NORTHSTAR_LIGHTHOUSE_REVIEW_DIR"]
+fn split_rock_actual_fresnel_lens_exhibit_and_existing_stairs() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let out=PathBuf::from(env::var("NORTHSTAR_LIGHTHOUSE_REVIEW_DIR")?);
+    fs::create_dir_all(&out)?;
+    const QUARTERS:&str="MnR11SplitRockLighthouseQuarters";
+    const LANTERN:&str="MnR11SplitRockLighthouseLantern";
+    let map=&runtime.data().maps[LANTERN];
+    assert!(map.events.bg_events.iter().any(|e|(e.x,e.y)==(7,7) && e.script=="MnR11SplitRockFresnelExhibit"));
+    for y in 4..8 {for x in 6..10 {
+        assert_ne!(interior_life::collision(&runtime,map,(x,y)),Some("FLOOR"),"original blocked optic footprint");
+    }}
+    assert_eq!(interior_life::collision(&runtime,map,(7,8)),Some("FLOOR"));
+    let mut c=interior_life::fixture(&root,&runtime,QUARTERS,(12,3));
+    super::winona::enter_room(&mut c,crystal_core::input::GameButton::Up,LANTERN);
+    interior_life::walk(&mut c,&runtime,(7,8));
+    c=super::minneapolis::capture(c,"NORTHSTAR_LIGHTHOUSE_REVIEW_DIR","split-rock-fresnel-gallery")?;
+    let before=c.shell.shell.session().state().flags.clone();
+    super::northstar_ice_lair::talk(&mut c,crystal_core::input::GameButton::Up);
+    super::northstar_ice_lair::page(&mut c,"MnR11SplitRockFresnelExhibitText");
+    c=super::minneapolis::capture(c,"NORTHSTAR_LIGHTHOUSE_REVIEW_DIR","split-rock-fresnel-read")?;
+    super::winona::cinematic_read(&mut c,"MnR11SplitRockFresnelExhibitText", &["FRESNEL OPTIC","thin beam.","clockwork"]);
+    assert_eq!(c.shell.shell.session().state().flags,before,"optional optics display grants no flag or gate");
+    interior_life::walk(&mut c,&runtime,(2,3));
+    super::winona::enter_room(&mut c,crystal_core::input::GameButton::Up,QUARTERS);
+    review_views(&root,&runtime,&out,&["room-mnr11splitrocklighthouselantern"])?;
+    Ok(())
+}

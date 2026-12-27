@@ -885,6 +885,21 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
             ][..]
         },
     )?;
+    if split {
+        // The Fresnel assembly occupies its original 4x4 solid footprint.
+        // Read its own operating plate from the existing south walkway,
+        // independently of the story signal panel or stairs.
+        sign(&mut room, [7, 7], "MnR11SplitRockFresnelExhibit", &[
+            "FRESNEL OPTIC",
+            "The glass rings",
+            "gather lamp light",
+            "into a thin beam.",
+            "A brass clockwork",
+            "drive turns it.",
+            "Ships see flashes",
+            "and avoid rocks.",
+        ])?;
+    }
     let signal = format!("{base}SignalPanel");
     let signal_text = format!("{signal}Text");
     let after = format!("{signal}After");
@@ -893,11 +908,11 @@ fn tower(data: &mut GameDataSet, base: &str) -> Result<()> {
         signal_text.clone(),
         body(if split {
             &[
-                "The Fresnel lens",
-                "sweeps Lake",
-                "Superior. Clear",
-                "weather today?",
-                "Watch the horizon.",
+                "CLOCKWORK DRIVE",
+                "The keeper winds",
+                "the drive weight.",
+                "Gears slowly turn",
+                "the glass optic.",
             ][..]
         } else {
             &[
