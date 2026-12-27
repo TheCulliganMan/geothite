@@ -205,3 +205,31 @@ Rebuild:
 
 Review source mesh:
     blender -b --threads 2 --python tools/render-northstar-mayfly-hatch.py -- target/mayfly-hatch-family
+
+### Curdlet / Squeakurd — original Minnesota State Fair curds
+
+MN_079 (#125, 6 inches), MN_080 (#126, 27 inches). Exact approved native
+RGB555 (32767,14207,4565,0), (32767,6847,2321,0). The original soft cheese
+curd's two uneven ear pulls, tucked arms, curling curd tail and broad
+soft toes are sculpted into actual closed relief. Mature Squeakurd has
+two articulated giant fried batter fists with visible thumb, knuckle,
+fold and crispy pore/ridge geometry, no round placeholder boxing gloves.
+Original drum motions, moving eye/jaw, arm, crest and wrist owners,
+species dimensions and shiny/field palette banks remain unchanged.
+
+Native source front/back 2bpp SHA256:
+- Curdlet: 4b5b629d8eb28fc796068d0650f73c595eba42cb8f04ce39b6c6756893e5c1b0 / 888657ca325d4213660725a3973438d38411c1df3c591e63c4fb1246946cc074
+- Squeakurd: 85a6b8aa09db03d85fcb9c2d263bd5ada8c49827daa3ded65bb1066619432821 / 67b31659e8374ae11432cc4f282c89625219a927e3b26b80232c76acaa83fc4b
+
+Source receipt: 11/13 components, 10646/14354 vertices, 21248/28656 triangles.
+All 24 authored parts independently manifold with outward volume, unit
+normals, finite geometry and valid exact pigment coverage, neutral bounds
+connected. CPU source preview shows actual authored relief without the
+runtime animated native eyes/jaw. Exact file and bank hashes, canonical
+species dimensions, part counts and owners are in curd-family.source.json.
+
+Rebuild:
+    blender -b --threads 2 --python tools/build-northstar-curds.py -- target/curd-family
+
+Review source mesh:
+    blender -b --threads 2 --python tools/render-northstar-curds.py -- target/curd-family
