@@ -155,6 +155,56 @@ fn lamp_post(house: &mut Structure<'_>, x: f32) {
     house.block([x - 0.22, x + 0.22], [0., 0.33], [0.74, 1.18], IRON);
     house.block([x - 0.087, x + 0.087], [0.31, 3.14], [0.88, 1.06], IRON);
     house.block([x - 0.13, x + 0.13], [3.1, 3.22], [0.84, 1.1], GOLD);
+    // Real harbor lantern: four dark iron corner bars over a warm glazed
+    // chamber; peaked copper cap and brass finial, not a bare pole.
+    house.block([x - 0.27, x + 0.27], [3.19, 3.30], [0.68, 1.26], IRON);
+    let start = house.surface.positions.len();
+    house.block([x - 0.20, x + 0.20], [3.30, 3.83], [0.76, 1.18], GOLD);
+    let end = house.surface.positions.len();
+    city_lights::mark_window(house.surface, start..end, start, false);
+    for a in [x - 0.24, x + 0.19] {
+        for z in [0.72, 1.17] {
+            house.block([a, a + 0.05], [3.27, 3.86], [z, z + 0.05], IRON);
+        }
+    }
+    house.block([x - 0.29, x + 0.29], [3.83, 3.94], [0.66, 1.28], IRON);
+    house.panel(
+        [
+            [x - 0.28, 3.94, 0.66],
+            [x + 0.28, 3.94, 0.66],
+            [x + 0.08, 4.19, 0.96],
+            [x - 0.08, 4.19, 0.96],
+        ],
+        COPPER,
+    );
+    house.panel(
+        [
+            [x + 0.28, 3.94, 1.28],
+            [x - 0.28, 3.94, 1.28],
+            [x - 0.08, 4.19, 0.98],
+            [x + 0.08, 4.19, 0.98],
+        ],
+        COPPER,
+    );
+    house.panel(
+        [
+            [x - 0.28, 3.94, 1.28],
+            [x - 0.28, 3.94, 0.66],
+            [x - 0.08, 4.19, 0.96],
+            [x - 0.08, 4.19, 0.98],
+        ],
+        COPPER,
+    );
+    house.panel(
+        [
+            [x + 0.28, 3.94, 0.66],
+            [x + 0.28, 3.94, 1.28],
+            [x + 0.08, 4.19, 0.98],
+            [x + 0.08, 4.19, 0.96],
+        ],
+        COPPER,
+    );
+    house.block([x - 0.065, x + 0.065], [4.18, 4.29], [0.91, 1.03], GOLD);
 }
 
 fn waterfront(

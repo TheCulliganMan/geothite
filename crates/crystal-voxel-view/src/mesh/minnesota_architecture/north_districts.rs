@@ -1,6 +1,7 @@
 //! Hand-built northern public buildings. Match every native source subtile
 //! and the actual door address; never infer a building from forest colour.
 use super::*;
+mod details;
 mod duluth;
 
 #[derive(Clone, Copy)]
@@ -420,6 +421,7 @@ fn gable(h: &mut Structure, w: f32, d: f32, y: f32, rise: f32, roof: Paint, snow
         [f, b],
         if snow { SNOW } else { roof },
     );
+    details::eaves(h, w, d, y, snow);
 }
 fn ring(h: &mut Structure, c: [f32; 2], y0: f32, r0: f32, y1: f32, r1: f32, color: Paint) {
     const N: usize = 16;
@@ -474,6 +476,23 @@ fn silo(h: &mut Structure, c: [f32; 2], r: f32, height: f32, snow: bool) {
             );
         }
     }
+    for n in 0..8 {
+        let a = n as f32 * std::f32::consts::TAU / 8.;
+        let p = [
+            c[0] + (r + 0.045) * a.cos(),
+            4.40_f32.min(height - 0.2),
+            c[1] + (r + 0.045) * a.sin(),
+        ];
+        let q = [p[0], height, p[2]];
+        details::beam(h, p, q, 0.026, SLATE);
+        details::beam(
+            h,
+            [p[0], height + 0.055, p[2]],
+            [c[0] + 0.19 * a.cos(), height + 1.47, c[1] + 0.19 * a.sin()],
+            0.025,
+            if snow { STONE } else { SLATE },
+        );
+    }
 }
 fn sawtooth(h: &mut Structure, w: f32, d: f32, y: f32, snow: bool, owner: usize) {
     for i in 0..3 {
@@ -497,6 +516,40 @@ fn sawtooth(h: &mut Structure, w: f32, d: f32, y: f32, snow: bool, owner: usize)
             ],
             ZINC,
         );
+        // Rear triangle closes the structure when the camera rotates.
+        h.panel(
+            [
+                [x1, y, d - 0.1],
+                [x0, y, d - 0.1],
+                [x1 - 0.025, y + 1.6, d - 0.1],
+                [x1, y + 1.6, d - 0.1],
+            ],
+            ZINC,
+        );
+        h.block(
+            [x1 - 0.065, x1 + 0.065],
+            [y + 1.53, y + 1.74],
+            [0.84, d - 0.1],
+            if snow { SNOW } else { IRON },
+        );
+        h.block(
+            [x0 - 0.05, x0 + 0.08],
+            [y - 0.17, y + 0.03],
+            [0.86, d - 0.1],
+            IRON,
+        );
+        for n in 1..(d - 1.) as usize {
+            let z = 0.90 + n as f32 * 0.74;
+            if z < d - 0.16 {
+                details::beam(
+                    h,
+                    [x0, y + 0.025, z],
+                    [x1, y + 1.625, z],
+                    0.026,
+                    if snow { STONE } else { SLATE },
+                );
+            }
+        }
         let start = h.surface.positions.len();
         h.panel(
             [
@@ -509,6 +562,12 @@ fn sawtooth(h: &mut Structure, w: f32, d: f32, y: f32, snow: bool, owner: usize)
         );
         let end = h.surface.positions.len();
         city_lights::mark_window(h.surface, start..end, owner, false);
+        h.block(
+            [x1 - 0.05, x1 + 0.05],
+            [y + 0.75, y + 0.83],
+            [0.94, d - 0.13],
+            IRON,
+        );
         for n in 1..4 {
             let a = 0.9 + (d - 1.) * n as f32 / 4.;
             h.block(
@@ -649,6 +708,7 @@ pub(super) fn append(
                     IRON,
                 );
             }
+            details::dome_ribs(&mut h, center, 4.25, snow);
         }
         Kind::Canoe => {
             shell(&mut h, start, w, d, c, 4.25, CEDAR, CREAM);
@@ -838,6 +898,7 @@ pub(super) fn append(
             );
         }
     }
+    details::finish(&mut h, start, lot.kind, w, d, c, snow);
     let end = mesh.solid.positions.len();
     let range = start..end;
     mesh.solid.cutaway_ranges.push(range.clone());
@@ -1137,6 +1198,7 @@ pub(in crate::mesh) fn append_landmarks(
                     [c[1] - 0.16, c[1] + 0.16],
                     ZINC,
                 );
+                details::water_tower(&mut h, c);
             }
             1 => {
                 // Historic logging sled, end-grain courses, carved woodsman.
@@ -1239,27 +1301,14 @@ pub(in crate::mesh) fn append_landmarks(
                     [z - 0.26, z + 0.26],
                     ZINC,
                 );
+                details::woodsman(&mut h, x, z);
             }
             2 => {
                 for dep in [0.22, d - 1.75] {
                     let truss_start = h.surface.positions.len();
                     h.block([0., w], [0., 0.34], [dep, dep + 1.53], SLATE);
                     for x in [0.35, w - 1.8] {
-                        h.block([x, x + 1.42], [0.3, 7.4], [dep, dep + 1.4], BLUE);
-                        for q in [0.2, 1.1] {
-                            h.block(
-                                [x + q, x + q + 0.12],
-                                [0.45, 7.54],
-                                [dep - 0.05, dep + 1.5],
-                                ZINC,
-                            );
-                        }
-                        h.block(
-                            [x - 0.08, x + 1.50],
-                            [7.27, 7.57],
-                            [dep - 0.10, dep + 1.48],
-                            if snow { SNOW } else { IRON },
-                        );
+                        details::lattice_tower(&mut h, x, dep, snow);
                     }
                     h.block([1.25, w - 1.25], [4.6, 4.85], [dep, dep + 0.34], BLUE);
                     h.block([1.25, w - 1.25], [6.6, 6.9], [dep, dep + 0.34], BLUE);
@@ -1274,6 +1323,22 @@ pub(in crate::mesh) fn append_landmarks(
                         );
                         brace(&mut h, [x, 4.8], [right, 6.66], dep, 0.075, ZINC);
                         brace(&mut h, [x, 6.66], [right, 4.8], dep, 0.075, ZINC);
+                    }
+                    // Low handrail and rail tie remain on each existing WALL course.
+                    h.block(
+                        [0.24, w - 0.24],
+                        [1.04, 1.16],
+                        [dep + 0.49, dep + 0.61],
+                        BLUE,
+                    );
+                    for n in 1..w as usize {
+                        let x = n as f32;
+                        h.block(
+                            [x - 0.045, x + 0.045],
+                            [0.34, 1.11],
+                            [dep + 0.47, dep + 0.63],
+                            ZINC,
+                        );
                     }
                     bridge_parts.push(truss_start..h.surface.positions.len());
                 }
