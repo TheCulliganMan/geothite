@@ -261,3 +261,80 @@ fn northern_mine_foreman_defeat_retains_warning_but_not_rescue_or_meter() {
     assert!(event(&c, "EVENT_MN_N2_NELL_WARNING"));
     continue_in_place(&mut c, &root, &r, "mine-defeat-no-false-receipt");
 }
+
+#[test]
+#[ignore = "targeted staged character checkpoint fixtures, not a full campaign"]
+fn character_continuity_witnesses_speak_and_post_title_rematch_stays_optional() -> anyhow::Result<()>
+{
+    use super::northstar_ice_lair::{choice, talk};
+    // These are explicitly seeded preceding badges, not earned fresh saves.
+    // The two newly acted dialogue beats and their old receipts are real.
+    let (root, r, mut c) = fixture(
+        "MnStCloud",
+        (24, 35),
+        &["EVENT_MN_REED_STPAUL_DEFEATED"],
+        None,
+    );
+    arrival(&mut c);
+    page(&mut c, "MnN2NorthMnStCloudArrivalText");
+    assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
+    page(&mut c, "MnCharacterReedSeraReply");
+    assert!(!event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
+    assert!(
+        c.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MnN2NorthMnStCloudActorReed")
+    );
+    c = super::minneapolis::capture(c, "NORTHSTAR_CHARACTER_ART", "character-01-reed-and-sera")?;
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_REED_WORKER_RELEASED"));
+    assert!(event(&c, "EVENT_MN_SERA_RADIO_SENT"));
+    continue_in_place(&mut c, &root, &r, "character-sera-scene");
+    arrival(&mut c);
+    assert!(!c.snapshot()?.ui.text_window_open);
+    let (_, _, mut c) = fixture("MnBrainerd", (32, 47), &[], Some((4, "ENGINE_STORMBADGE")));
+    arrival(&mut c);
+    page(&mut c, "MnN2NorthMnBrainerdCrisisText");
+    assert!(!event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
+    page(&mut c, "MnCharacterJosieLakeReply");
+    assert!(
+        c.snapshot()?
+            .visible_object_runtime_tiles
+            .contains_key("MnN2NorthMnBrainerdActorJosie")
+    );
+    c = super::minneapolis::capture(c, "NORTHSTAR_CHARACTER_ART", "character-02-josie-ranger")?;
+    finish(&mut c);
+    assert!(event(&c, "EVENT_MN_N2_BRAINERD_CRISIS"));
+    assert!(event(&c, "EVENT_MN_BRAINERD_REPORT"));
+    let (_, _, mut c) = fixture(
+        "MnStCloudStation",
+        (15, 17),
+        &["EVENT_MN_SURVEY_RESTORED", "EVENT_MN_LEAGUE_CHAMPION"],
+        None,
+    );
+    talk(&mut c, Up);
+    page(&mut c, "MnRefineReedOfferText");
+    c = super::minneapolis::capture(c, "NORTHSTAR_CHARACTER_ART", "character-03-reed-no-orders")?;
+    choice(&mut c, false);
+    finish(&mut c);
+    assert!(!event(&c, "EVENT_MN_REED_CHAMPION_DEFEATED"));
+    // An older Champion rematch-complete fixture must get the new epilogue
+    // without a forced battle or new flag. No battle result was injected into
+    // the previous fixture; this is separate legacy compatibility proof.
+    let (_, _, mut old) = fixture(
+        "MnStCloudStation",
+        (15, 17),
+        &[
+            "EVENT_MN_SURVEY_RESTORED",
+            "EVENT_MN_LEAGUE_CHAMPION",
+            "EVENT_MN_REED_CHAMPION_DEFEATED",
+        ],
+        None,
+    );
+    talk(&mut old, Up);
+    page(&mut old, "MnRefineReedAfterText");
+    old = super::minneapolis::capture(old, "NORTHSTAR_CHARACTER_ART", "character-04-reed-after")?;
+    finish(&mut old);
+    assert!(old.snapshot()?.battle.is_none());
+    Ok(())
+}

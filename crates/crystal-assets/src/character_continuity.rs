@@ -1,0 +1,828 @@
+//! Relationship continuity for live Northstar. Old flags and battle/warp
+//! programs remain authoritative: this pass changes character dialogue and
+//! stages existing actors in two already-required encounters.
+use crate::runtime_script_authoring::{command as c, text};
+use crate::{GameDataSet, MapModule};
+use anyhow::{Context, Result, ensure};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+
+// The real script labels are from the 2603 runtime export, not invented
+// dialogue or invisible hints. Keep skill/badge/travel instructions explicit.
+const LINES: &[(&str, &[(&str, &[&str])])] = &[
+    (
+        "MnRochesterPokecenter1F",
+        &[
+            (
+                "MnArcRCPathsText",
+                &[
+                    "REED: VOSS hired me to haul a TEAM LODE pump. Finally, someone said yes!",
+                    "If I get the guard job, I can buy CROOKIT his own supplies.",
+                ],
+            ),
+            (
+                "MnArcRCChallengeText",
+                &[
+                    "REED: VOSS wants my battle record. Let's see which of us really belongs on a field team. Ready?",
+                ],
+            ),
+            (
+                "MnArcRCDeclinedText",
+                &["REED: Fine. I won't count a win if we didn't battle."],
+            ),
+            (
+                "MnArcRCWonText",
+                &[
+                    "REED: Nurse! CROOKIT's leg!",
+                    "Sorry, pal. I pushed you too hard.",
+                    "We're due at RAIL DISPATCH in MINNEAPOLIS. I'll ask VOSS for the job there.",
+                ],
+            ),
+            (
+                "MnN2SouthIvyReportText",
+                &[
+                    "IVY: I found a LOOBIT on dry mud. Its nest is empty.",
+                    "Two rivers fell at dawn. I need TAMARACK to see this herself!",
+                    "Take my report east on ROUTE 1 to WINONA. I'll ask VAREL to wait.",
+                ],
+            ),
+            (
+                "MnN2SouthIvyAfterDebriefText",
+                &[
+                    "IVY: Your report reached her. Good. VAREL is waiting at the GYM.",
+                    "I count the nests every morning. I'll let you know when they're full again.",
+                ],
+            ),
+            (
+                "MnOverhaulIvyNorthText",
+                &[
+                    "IVY: MINA noted the flood date. SERA saw the lift jam. I know her brother FINN.",
+                    "Find SERA west of ST CLOUD STATION. Listen to what she saw.",
+                ],
+            ),
+            (
+                "MnOverhaulIvyHarborText",
+                &[
+                    "IVY: Take the pump times to the engineer at DULUTH HARBOR WORKSHOP.",
+                    "I'm going north to help FINN. Someone needs to count the people, not just the pumps.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnWinonaFieldStation",
+        &[
+            (
+                "MnN2SouthDebriefText",
+                &[
+                    "TAMARACK: Two readings, same hour. Look at our old chart. Lakes don't fall like that.",
+                    "I was wrong to call it a dry spell. I'll tell TORVEN in MANKATO.",
+                    "Show VAREL this field report and earn your badge. Then take ROUTE 2 west to the MANKATO GYM.",
+                ],
+            ),
+            (
+                "MnArcTamarackAfterText",
+                &[
+                    "TAMARACK: IVY called. Everyone is out! I checked our old stake; the water's rising.",
+                    "You didn't just fill in my chart. You changed it.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnMinneapolisDispatchOffice",
+        &[
+            (
+                "MnNICECaptainOfferText",
+                &[
+                    "VOSS: One call from that dispatcher stops our train. Take his key, REED.",
+                    "I'll see that your kit and pay are waiting when the pump leaves.",
+                ],
+            ),
+            (
+                "MnNICEReedQuestionText",
+                &["REED: Lock him up? What's he done, CAPTAIN?"],
+            ),
+            (
+                "MnNICECaptainAnswerText",
+                &[
+                    "VOSS: He lacks a permit.",
+                    "ELLIS: That's my permit!",
+                    "VOSS slips it in his pocket.",
+                    "VOSS: Not anymore.",
+                ],
+            ),
+            (
+                "MnNICEReedAcceptText",
+                &[
+                    "REED: Just till the train goes?",
+                    "VOSS: That's right. Your uniform's here.",
+                    "REED: CROOKIT, we've got a job.",
+                ],
+            ),
+            (
+                "MnNICEReedPlayerText",
+                &[
+                    "REED: See these POTIONS? CROOKIT can heal whenever he needs to.",
+                    "ELLIS will be out after the shift. Stop looking at me like that!",
+                ],
+            ),
+            (
+                "MnMPICESeenText",
+                &[
+                    "VOSS: Hear the bridge bell? I cut the signal. The freight has the whole track.",
+                    "My crew is loading the pump during this match. Go on, battle me.",
+                ],
+            ),
+            (
+                "MnMPICEWonText",
+                &[
+                    "A whistle blows.",
+                    "VOSS: Right on time. Your win means nothing to the train.",
+                ],
+            ),
+            (
+                "MnMPICEAfterText",
+                &[
+                    "VOSS: Sign here. I SAW THE MAN LEAVE FREELY.",
+                    "You hear tapping from the cell.",
+                    "VOSS won't meet your eye.",
+                ],
+            ),
+            (
+                "MnFlowEllisAtDeskText",
+                &[
+                    "ELLIS: That split-ring stamp is on the bad pump. ICE sent it to ST. PAUL.",
+                    "MINA at UNION DEPOT can stop it. Come with me first. JO thinks I'm still on shift!",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnIceRelayFloor",
+        &[
+            (
+                "MnNICEReedSeenText",
+                &[
+                    "Tap, tap... TAP!",
+                    "REED: ELLIS keeps knocking. VOSS said he'd let him out when the train left.",
+                    "I can't leave the switch. CROOKIT, guard it!",
+                ],
+            ),
+            (
+                "MnNICEReedWonText",
+                &[
+                    "REED: My pay slip!",
+                    "CROOKIT, back. Don't lean on that paw.",
+                ],
+            ),
+            (
+                "MnNICEHoldingDoneText",
+                &[
+                    "The light dies.",
+                    "REED: VOSS said one shift! Now he wants another.",
+                    "HALE offered me a post at UNION DEPOT in ST PAUL. I'm going there.",
+                    "ELLIS: The bolt's free! Try the west latch on my cell!",
+                ],
+            ),
+            (
+                "MnSurveyReedAgainText",
+                &["REED: HALE put me back on this switch. Just one more shift. I need that pay."],
+            ),
+        ],
+    ),
+    (
+        "MnMinneapolis",
+        &[(
+            "MnN2SouthReuniteText",
+            &[
+                "JO: ELLIS! Your scarf! Here, let me.",
+                "ELLIS: I'm home. This trainer got the latch open.",
+                "The pumps went to ST. PAUL. MINA at Union Depot can stop them.",
+                "JO: Take your coat off. I'll make the tea.",
+                "ELLIS: Tell AVRIN at the GYM, then take ROUTE 4 east to ST. PAUL.",
+            ],
+        )],
+    ),
+    (
+        "MnMinneapolisDispatcherHouse",
+        &[
+            (
+                "MnNICEEllisQuestText",
+                &[
+                    "ELLIS: I copied the DEEP BORE stamp from the broken ring. Look at the split O.",
+                    "Take the sketch east on ROUTE 4 to ST PAUL. Show the courier at UNION DEPOT, then MINA beside him.",
+                ],
+            ),
+            (
+                "MnArcEllisAfterText",
+                &[
+                    "ELLIS: FINN called from the shelter. I read every name back to him. All safe.",
+                    "JO has the kettle on again. I still answer every ring.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnStPaulUnionDepot",
+        &[
+            (
+                "MnArcSPBeforeText",
+                &[
+                    "REED: Step aside, MINA. The wagon's ready.",
+                    "MINA: Same split ring as the pump that flooded our mine. Read this date!",
+                    "REED: HALE says it's a new seal. I'm not losing another job.",
+                ],
+            ),
+            (
+                "MnArcSPWonText",
+                &[
+                    "REED: There goes my delivery pay.",
+                    "MINA: The pump stays. Read the date before you sign something else.",
+                    "REED: HALE needs a radio guard in ST CLOUD. I'll get the work there.",
+                ],
+            ),
+            (
+                "MnArcSPAfterText",
+                &["REED: Take it up with HALE. He's the one who put my name down."],
+            ),
+            (
+                "MnNSTPMinaQuestText",
+                &[
+                    "MINA: Keep the flood date. I keep a copy of everything. SERA was on the lift that day.",
+                    "She called from ST CLOUD STATION. I heard REED, then nothing.",
+                    "ROUTE 5 runs north from MINNEAPOLIS. Find SERA.",
+                ],
+            ),
+            (
+                "MnN2LateDepotText",
+                &[
+                    "MINA: It's my voice on that fake warning! My father heard it and ran for the bus.",
+                    "ICE uses the studio below this depot. The WEST mail stairs are open now.",
+                    "Find the sorting clerk downstairs. I'll keep these passengers safe.",
+                ],
+            ),
+            (
+                "MnRadioLookoutText",
+                &[
+                    "REED: The clerk saw my uniform and handed me the radio key.",
+                    "They said it was an empty lake. I heard people running. That's not my job, is it?",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnStCloud",
+        &[
+            (
+                "MnN2NorthMnStCloudArrivalText",
+                &[
+                    "SERA: REED! You saw what happened at the relay. FINN could be next.",
+                    "Give me the radio. ICE is taking a drill north. I radioed BRAINERD. Find the ranger at the lake!",
+                ],
+            ),
+            (
+                "MnArcSCBeforeText",
+                &[
+                    "SERA: FINN's stuck in the mine! I need the radio to warn the next shift.",
+                    "REED: HALE wants your brother's meter. He said nobody was below.",
+                    "SERA: You heard my brother on the line! Move.",
+                ],
+            ),
+            (
+                "MnArcSCStandText",
+                &[
+                    "You stand beside SERA.",
+                    "SERA: FINN carved that F into his lamp. Do you think he'd just leave it?",
+                    "REED looks down. He steps aside.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnBrainerd",
+        &[
+            (
+                "MnN2NorthMnBrainerdCrisisText",
+                &[
+                    "RANGER: The survey boat is stranded. Fish are trapped in the shallows.",
+                    "I have the date. Beat SIVREN at the GYM, then meet me here for SURF.",
+                ],
+            ),
+            (
+                "MnN2NorthMnBrainerdExpeditionText",
+                &[
+                    "RANGER: Well done, you beat SIVREN! The lake at Leech fell too.",
+                    "Find ELLE on the LEECH LAKE shore. She saw the survey boat. Talk to me for SURF first.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnBemidji",
+        &[
+            (
+                "MnN2NorthMnBemidjiRequestText",
+                &[
+                    "MINA: Three witnesses now. Not one of their dates matches ICE's story.",
+                    "Go to ITASCA on ROUTE 14. Get the keeper's reading at the headwaters and bring it back to me.",
+                ],
+            ),
+            (
+                "MnN2NorthMnBemidjiSignedText",
+                &[
+                    "MINA: There. The keeper saw the water fall BEFORE ICE's survey began.",
+                    "No more 'broken gauges.' I'll compare the witnesses and sign this report.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnIronDrillCore",
+        &[
+            (
+                "MnNDrillReedSeenText",
+                &[
+                    "REED: FINN rang the stop bell. HALE said keep the bit turning.",
+                    "So I cut the cord. I get my own crew if this shift finishes!",
+                    "CROOKVEIL! Don't let them touch the switch!",
+                ],
+            ),
+            (
+                "MnNDrillReedWorkText",
+                &[
+                    "REED: FINN, toss me that meter. HALE wants it!",
+                    "FINN: It logged both pump starts!",
+                    "REED: ...Then I need it. Want the switch? Beat me first!",
+                ],
+            ),
+            (
+                "MnNDrillReedWonText",
+                &[
+                    "REED: Back, pal! Watch that paw.",
+                    "FINN knocks up the shaft. The drill pounds.",
+                    "REED goes quiet. He steps away.",
+                ],
+            ),
+            (
+                "MnNDrillReedAfterText",
+                &[
+                    "REED: I can't stay here. HALE needs a boss at the BOUNDARY WATERS intake.",
+                    "FINN: Shut off the DRILL MOTOR! Northeast corner!",
+                ],
+            ),
+            (
+                "MnBlueMineGiveText",
+                &[
+                    "REED: VOSS's signature got me this job. HALE will see who cost me my crew!",
+                    "FINN: Stop the DRILL MOTOR! Northeast corner!",
+                ],
+            ),
+            (
+                "MnBlueMineKeepText",
+                &[
+                    "REED: HALE took my pay when I lost that slip. Now this shift too!",
+                    "FINN: Stop the DRILL MOTOR! Northeast corner!",
+                ],
+            ),
+            (
+                "MnNDrillReedPostgameText",
+                &[
+                    "REED: I was here when FINN rang the bell. I cut the cord.",
+                    "I can't take that back. The report is going in with my name on it.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnGrandMarais",
+        &[
+            (
+                "MnN2LateAlarmJosieText",
+                &[
+                    "JOSIE: I heard Mina sneeze in that recording twice. I've got a photo of the dam too. No break.",
+                    "I'll get you a ride to SAINT PAUL from the POKEMON CENTER. Go to MINA at UNION DEPOT!",
+                ],
+            ),
+            (
+                "MnN2LateGaleHandoffText",
+                &[
+                    "GALE: Good. The false alarm's off the air. Now listen to my real one.",
+                    "The Boundary Waters are dropping. Pipes below CEDAR TACKLE. Take the cedar trail to the camp.",
+                    "Find HALE inside Cedar Tackle on the EAST side of the lake. I'll stay on the radio.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnDuluthOreHold",
+        &[(
+            "MnN2LateFreightText",
+            &[
+                "VOSS: That crate doesn't appear on your manifest. I'd keep it that way.",
+                "Get off this ship. Or try to make me.",
+            ],
+        )],
+    ),
+    (
+        "MnBoundaryIntake",
+        &[
+            (
+                "MnArcFinalBeforeText",
+                &[
+                    "REED: Remember WINONA? I couldn't even afford the nurse's kit. HALE put me in charge here.",
+                    "I've come too far to lose it now!",
+                ],
+            ),
+            (
+                "MnArcFinalReadyText",
+                &[
+                    "IVY: REED, did you see FINN on that ladder?",
+                    "REED: Third rung from the top.",
+                    "IVY: Then why did you write 'Shaft empty'?",
+                    "REED: HALE said he'd sign it. I signed first.",
+                    "Battle REED for the drill switch?",
+                ],
+            ),
+            (
+                "MnArcFinalWonText",
+                &[
+                    "REED: CROOKVEIL! No. Don't get up, pal.",
+                    "REED lets go of the drill switch.",
+                ],
+            ),
+            (
+                "MnArcFinalAfterText",
+                &[
+                    "REED: FINN was down there. I heard him.",
+                    "FINN: The drill is still running! Stand below the DRILL DRIVE by REED. Face north and turn it off.",
+                ],
+            ),
+            (
+                "MnArcIntakeReedExitText",
+                &[
+                    "IVY: REED, clear the stairs!",
+                    "REED: ...Put my name down. I signed the sheet.",
+                    "I'll go to ST CLOUD STATION and tell the clerk what I did.",
+                ],
+            ),
+            (
+                "MnArcIntakeDoneText",
+                &[
+                    "IVY: All here.",
+                    "IVER: Count us again.",
+                    "IVY takes his hand and starts at one.",
+                    "FINN: Meet me by the mill bell in GRAND RAPIDS, past the CENTER.",
+                    "NOREK: The boats are afloat! DULUTH GYM is open again.",
+                    "IVY: Eight BADGES for ELY. ROUTE 13 goes south from here.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnEly",
+        &[(
+            "MnAfterChampionReedText",
+            &[
+                "REED called from ST CLOUD STATION. He handed the clerk his signed report.",
+                "He asked for a match with the CHAMPION. Says he'd like one battle with nothing else riding on it.",
+            ],
+        )],
+    ),
+    (
+        "MnStCloudStation",
+        &[
+            (
+                "MnArcAftermathText",
+                &[
+                    "REED: I handed the clerk my report. HALE wants me to sign a new one. I won't.",
+                    "CROOKVEIL's paw healed. I've got a night loading shift here without that uniform.",
+                ],
+            ),
+            (
+                "MnRefineReedOfferText",
+                &[
+                    "REED: CHAMPION. I heard you made it.",
+                    "No job on the line. No orders. Just CROOKVEIL and my other five partners.",
+                    "Will you battle me?",
+                ],
+            ),
+            (
+                "MnRefineReedLostText",
+                &[
+                    "REED: We won, pal! All by ourselves.",
+                    "...That feels different. Another match sometime?",
+                ],
+            ),
+            (
+                "MnRefineReedWonText",
+                &[
+                    "REED: You got us again.",
+                    "Back at the clinic, I wanted VOSS to see me win. Now CROOKVEIL's the only one I need watching.",
+                    "Good match.",
+                ],
+            ),
+            (
+                "MnRefineReedAfterText",
+                &[
+                    "REED: Clerk says the report is with MINA. I wrote my real name, not worker twelve.",
+                    "We're loading the ordinary train tonight. CROOKVEIL gets the bench till then.",
+                ],
+            ),
+            (
+                "MnRefineReedAfterVisit0Text",
+                &[
+                    "REED: They heard my voice on that tape. I can't un-say it.",
+                    "I told MINA I'd answer her questions. The signed report is at the desk.",
+                ],
+            ),
+            (
+                "MnRefineReedAfterVisit1Text",
+                &[
+                    "REED: JO let me hear the tape. FINN called for me twice.",
+                    "I gave MINA the report. I don't want that part left out.",
+                ],
+            ),
+            (
+                "MnBluePillowVisit0Text",
+                &[
+                    "CROOKVEIL offers a paw.",
+                    "REED: One minute, pal. That's the trainer who gave me the slip back.",
+                    "MINA has the name from it now. No more twelve.",
+                ],
+            ),
+            (
+                "MnBluePillowVisit1Text",
+                &[
+                    "CROOKVEIL leans on your hand.",
+                    "REED: You kept my slip. I'm glad MINA saw it.",
+                    "He knows you from the clinic. Sit with him if you like.",
+                ],
+            ),
+            (
+                "MnBluePlatformAirText",
+                &[
+                    "REED: HALE heard my voice on the tape. He offered me another shift.",
+                    "I told the clerk I'd rather hand over the report than sign up again.",
+                ],
+            ),
+            (
+                "MnBluePlatformAirVisit0Text",
+                &[
+                    "CROOKVEIL noses the empty seat.",
+                    "REED: He remembers you from the clinic. He rides with me on the ordinary train now.",
+                ],
+            ),
+            (
+                "MnBluePlatformGiveText",
+                &[
+                    "REED: VOSS signed the pay slip you gave me back. MINA made a copy.",
+                    "I put my own name on the report, too.",
+                ],
+            ),
+            (
+                "MnBluePlatformGiveVisit0Text",
+                &[
+                    "REED: The signature on that slip is VOSS's. I used to think that made everything all right.",
+                    "MINA's keeping it with the report.",
+                ],
+            ),
+            (
+                "MnBluePlatformKeepText",
+                &["REED: You kept that pay slip? Show MINA. Don't let them lose it."],
+            ),
+            (
+                "MnBluePlatformKeepVisit0Text",
+                &["REED: Keep the slip safe till MINA has it. I was worker twelve. So was IVER."],
+            ),
+            (
+                "MnBluePlatformPrivateText",
+                &[
+                    "REED: JO invited me to hear the tape. I'm going over after my shift.",
+                    "No hiding behind the uniform again.",
+                ],
+            ),
+            (
+                "MnBluePlatformPrivateVisit0Text",
+                &[
+                    "REED: JO saved us a seat. CROOKVEIL fell asleep before the tape ended.",
+                    "I stayed. MINA heard the whole report from me.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnChampionFinal",
+        &[
+            (
+                "MnCupReedOffer",
+                &[
+                    "REED: Six partners this time. All of us wanted to come.",
+                    "Ready for the Cup final?",
+                ],
+            ),
+            (
+                "MnCupReedWin",
+                &[
+                    "REED: You got me! No excuses. That was a good match.",
+                    "Your Cup prize is at the annex.",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnWinona",
+        &[
+            (
+                "MnN2LateHomeText",
+                &[
+                    "TAMARACK: CHAMPION! Come look at our old stake. Water's up to the mark again.",
+                    "Your first partner's grown a bit, too. I'm proud of you.",
+                    "Go see your family. The field station can wait until tomorrow.",
+                ],
+            ),
+            (
+                "MnN2LateHomeJosieText",
+                &[
+                    "JOSIE: Look! My first nest photo. Same bend in the river. The nest's full again.",
+                    "No need to stand still for a photo this time. Let's just look.",
+                    "I'm glad you're home.",
+                ],
+            ),
+        ],
+    ),
+];
+
+fn add_reply(
+    room: &mut MapModule,
+    caller: &str,
+    actor: &str,
+    peer: &str,
+    label: &str,
+    lines: &[&str],
+    before: &str,
+) -> Result<()> {
+    ensure!(
+        room.objects
+            .iter()
+            .any(|o| o.object_identifier.as_deref() == Some(actor)),
+        "cast actor {actor}"
+    );
+    ensure!(
+        room.objects
+            .iter()
+            .any(|o| o.object_identifier.as_deref() == Some(peer)),
+        "cast peer {peer}"
+    );
+    text(room, label, lines);
+    let rows = room
+        .scripts
+        .get_mut(caller)
+        .and_then(Value::as_array_mut)
+        .with_context(|| format!("cast scene {caller}"))?;
+    let at = rows
+        .iter()
+        .position(|r| *r == c("disappear", &[before]))
+        .with_context(|| format!("cast scene {caller} actor departure"))?;
+    rows.splice(
+        at..at,
+        [
+            c("faceobject", &[actor, peer]),
+            c("faceobject", &[peer, actor]),
+            c("setlasttalked", &[actor]),
+            c("opentext", &[]),
+            c("writetext", &[label]),
+            c("waitbutton", &[]),
+            c("closetext", &[]),
+            c("turnobject", &[actor, "UP"]),
+            c("setlasttalked", &[peer]),
+        ],
+    );
+    Ok(())
+}
+
+fn scenes(room: &mut MapModule) -> Result<()> {
+    match room.id.as_str() {
+        "MnStCloud" => add_reply(
+            room,
+            "MnN2NorthMnStCloudArrivalBody",
+            "MnN2NorthMnStCloudActorReed",
+            "MnN2NorthMnStCloudSera",
+            "MnCharacterReedSeraReply",
+            &[
+                "REED: HALE said FINN wasn't down there...",
+                "SERA: I know my brother's voice.",
+                "REED: All right. Take the radio.",
+            ],
+            "MnN2NorthMnStCloudActorReed",
+        )?,
+        "MnBrainerd" => add_reply(
+            room,
+            "MnN2NorthMnBrainerdCrisisBody",
+            "MnN2NorthMnBrainerdActorJosie",
+            "MnN2NorthMnBrainerdRanger",
+            "MnCharacterJosieLakeReply",
+            &[
+                "JOSIE: My camera caught the boat on the mud at dawn. I'll leave the print with you.",
+                "RANGER: Good. I'll send a copy to MINA.",
+            ],
+            "MnN2NorthMnBrainerdActorJosie",
+        )?,
+        _ => {}
+    }
+    Ok(())
+}
+
+// Publish changed script rows only: gameplay, native placement, existing
+// collisions, flag IDs, trainer teams, and all unaffected text are preserved.
+fn edit(data: &mut GameDataSet, name: &str, updates: &[(&str, &[&str])]) -> Result<()> {
+    let mut room = data
+        .maps
+        .remove(name)
+        .with_context(|| format!("Character map {name}"))?;
+    let old = room.scripts.clone();
+    for (label, lines) in updates {
+        ensure!(
+            room.scripts.contains_key(*label),
+            "missing actual character text {name}/{label}"
+        );
+        text(&mut room, label, lines);
+    }
+    scenes(&mut room)?;
+    let changed: BTreeSet<_> = room
+        .scripts
+        .iter()
+        .filter(|(k, v)| old.get(k.as_str()) != Some(*v))
+        .map(|(k, _)| k.clone())
+        .collect();
+    let body = &room.scripts;
+    macro_rules! update {
+        ($field:ident,$parse:ident) => {{
+            room.$field.retain(|r| !changed.contains(&r.source_script));
+            room.$field.extend(
+                crate::$parse(name, body)?
+                    .into_iter()
+                    .filter(|r| changed.contains(&r.source_script)),
+            );
+        }};
+    }
+    update!(script_object_commands, parse_script_object_commands);
+    update!(script_flag_commands, parse_script_flag_commands);
+    update!(script_control_commands, parse_script_control_commands);
+    update!(script_text_commands, parse_script_text_commands);
+    update!(script_runtime_commands, parse_script_runtime_commands);
+    room.script_text_bodies.extend(
+        crate::parse_script_text_bodies(name, body)?
+            .into_iter()
+            .filter(|(k, _)| changed.contains(k)),
+    );
+    let names = data
+        .runtime_map_metadata
+        .values()
+        .map(|m| (m.constant.clone(), m.name.clone()))
+        .collect::<BTreeMap<_, _>>();
+    room.script_map_commands
+        .retain(|r| !changed.contains(&r.source_script));
+    room.script_map_commands.extend(
+        crate::parse_script_map_commands(name, body, &names)?
+            .into_iter()
+            .filter(|r| changed.contains(&r.source_script)),
+    );
+    let mut split = room.clone();
+    split.scripts.retain(|k, _| changed.contains(k));
+    split.script_text_bodies.retain(|k, _| changed.contains(k));
+    crate::insert_compiled_map_split_payloads(
+        &mut data.map_scripts,
+        &mut data.npcs,
+        name,
+        room.attributes
+            .map_scripts_label
+            .as_deref()
+            .context("character script section")?,
+        room.attributes
+            .map_events_label
+            .as_deref()
+            .context("character event section")?,
+        &split,
+    )?;
+    data.maps.insert(name.into(), room);
+    Ok(())
+}
+
+impl GameDataSet {
+    /// Preserve every story gate and battle, but give actors a coherent arc at
+    /// the already guaranteed encounters and their optional return dialogue.
+    pub fn materialize_character_continuity(&mut self) -> Result<()> {
+        if !self
+            .maps
+            .get("MnBrainerd")
+            .is_some_and(|m| m.scripts.contains_key("MnN2NorthMnBrainerdCrisisBody"))
+        {
+            return Ok(());
+        }
+        for &(name, updates) in LINES {
+            edit(self, name, updates)?;
+        }
+        Ok(())
+    }
+}
