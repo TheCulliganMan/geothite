@@ -155,6 +155,23 @@ pub(super) fn field(
             design: None,
         };
     }
+    // The same named woman appears first as an acted street copy and
+    // later at her own desk. Use the dedicated portrait-matching profile,
+    // not a hash-selected teacher wardrobe. Keep the native teacher sheet
+    // preimage/variable-sprite protections above for both records.
+    if bitmap == "teacher"
+        && object.object_type == "OBJECTTYPE_SCRIPT"
+        && matches!(
+            (map, object.script.as_str()),
+            ("MnMinneapolis", "MnN2SouthJoStreet")
+                | ("MnMinneapolisDispatcherHouse", "MN_MP_DISPATCHER_PARTNER")
+        )
+    {
+        return Field {
+            model: "mn_story_jo".into(),
+            design: northstar_cast::find("mn_story_jo"),
+        };
+    }
     let shared = resident(bitmap);
     // These two transient Mankato actors have no battle request. Their shared
     // stock Rocket sheets are only placeholders, not the regional ICE art.
