@@ -4,6 +4,7 @@ use super::*;
 mod details;
 mod duluth;
 mod institutions;
+mod outfitters;
 
 #[derive(Clone, Copy)]
 struct Lot {
@@ -628,13 +629,7 @@ pub(super) fn append(
             institutions::append(&mut h, false, snow, w, d);
         }
         Kind::Harbor => {
-            shell(&mut h, start, w, d, c, 4.3, CREAM, BLUE);
-            gable(&mut h, w, d, 4.3, 1.7, BLUE, snow);
-            h.canopy([4.5, w - 0.55], 3.43, 1.5, BLUE, 8);
-            for x in [w - 1.2, w - 2.3] {
-                h.block([x - 0.21, x + 0.21], [0.32, 1.1], [0.50, 0.92], RED);
-                h.block([x - 0.27, x + 0.27], [0.52, 0.72], [0.43, 0.98], CREAM);
-            }
+            outfitters::append(&mut h, true, snow, w, d);
         }
         Kind::Hatchery => {
             shell(&mut h, start, w, d, c, 4.3, [0.67, 0.72, 0.66], TEAL);
@@ -705,15 +700,7 @@ pub(super) fn append(
             h.block([a, b], [3.79, 3.90], [0.55, 0.77], CEDAR);
         }
         Kind::Portage => {
-            shell(&mut h, start, w, d, c, 4.65, SLATE, CEDAR);
-            gable(&mut h, w, d, 4.65, 2.15, SPRUCE, snow);
-            // Hewn posts and a covered gear rack along the wall.
-            for x in [4.7, 6.5, 8.3, 10.1] {
-                h.block([x - 0.13, x + 0.13], [0.30, 3.7], [0.78, 1.16], CEDAR);
-                h.block([x - 0.07, x + 0.07], [0.65, 2.85], [0.50, 0.78], CREAM);
-                h.block([x - 0.21, x + 0.21], [0.64, 1.17], [0.39, 0.77], GOLD);
-            }
-            h.block([4.3, w - 0.5], [3.59, 3.83], [0.38, 1.35], CEDAR);
+            outfitters::append(&mut h, false, snow, w, d);
         }
         Kind::LoggingMuseum => {
             super::visitor_center::sculpted_hall(&mut h, false, snow, w, d);
@@ -822,7 +809,10 @@ pub(super) fn append(
             );
         }
     }
-    if !matches!(lot.kind, Kind::LoggingMuseum | Kind::Locks | Kind::Weather) {
+    if !matches!(
+        lot.kind,
+        Kind::LoggingMuseum | Kind::Locks | Kind::Weather | Kind::Harbor | Kind::Portage
+    ) {
         details::finish(&mut h, start, lot.kind, w, d, c, snow);
     }
     let end = mesh.solid.positions.len();
