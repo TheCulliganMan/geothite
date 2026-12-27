@@ -10,6 +10,7 @@ mod countryside;
 mod crossing;
 mod dockyard;
 mod fairgrounds;
+mod north_civic;
 mod fishing;
 mod garden;
 mod grove;
@@ -321,6 +322,7 @@ pub(super) struct Sheet<'a> {
     pub(super) tiles: Cow<'a, [BattleTransitionTile]>,
     minneapolis: Option<minneapolis::Streets<'a>>,
     fairgrounds: Option<fairgrounds::Grounds<'a>>,
+    north_civic: Option<north_civic::Art<'a>>,
     meadow: Option<usize>,
     lake: Option<u8>,
     masked_water: bool,
@@ -343,6 +345,7 @@ impl<'a> Sheet<'a> {
             tiles: Cow::Borrowed(tiles),
             minneapolis: None,
             fairgrounds: None,
+            north_civic: None,
             meadow: None,
             lake: None,
             masked_water: false,
@@ -431,6 +434,7 @@ pub(super) fn sheet<'a>(
         landscape.cabin_ground(&mut classic.tiles);
     }
     classic.south = world_art_south::Art::new(source, layout, &classic.tiles, classic.snow);
+    classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic
 }
 
@@ -693,6 +697,10 @@ impl Sheet<'_> {
         animated: bool,
         frame: &mut BattleTransitionTile,
     ) -> Option<Paint<'_>> {
+        if let Some(civic) = &self.north_civic
+            && !animated && civic.draw(position,block,frame) {
+            return Some(Paint { slot, fill: Fill::Tile });
+        }
         if let Some(grounds) = &self.fairgrounds
             && !animated
             && grounds.draw(position, block, frame)
