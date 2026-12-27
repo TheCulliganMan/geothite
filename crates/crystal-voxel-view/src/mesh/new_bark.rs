@@ -1795,17 +1795,19 @@ pub(super) fn append_connected_grass(
         return false;
     }
     let (w, e, n, s) = geometry.bounds(tile.column as usize, tile.row as usize);
-    crate::grass_blades::append_patch(
+    let kind = crate::grass_blades::PatchKind::meadow_for_overworld(map);
+    crate::grass_blades::append_styled_patch(
         target,
         [w, e, n, s],
         base_height,
-        crate::grass_blades::PatchKind::Meadow.overworld_height(geometry.tile_height, map),
+        kind.overworld_height(geometry.tile_height, map),
         [
             map_origin[0] + tile.column as i32,
             map_origin[1] + tile.row as i32,
         ],
         !foliage_lod(geometry, (w + e) * 0.5, (n + s) * 0.5, 10.0),
         joined,
+        kind,
     );
     true
 }

@@ -49,17 +49,29 @@ pub(crate) fn append_patch(
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PatchKind {
     Meadow,
+    NativeMeadow,
     ParkShort,
     ParkLong,
 }
 
 impl PatchKind {
+    // Only the regional overworld uses natural encounter-patch shoulders.
+    // The original Meadow remains the retained battle and classic-world
+    // geometry, including its original full-height outer leaves.
+    pub(crate) fn meadow_for_overworld(map: &str) -> Self {
+        if crate::minnesota::outdoors(map) {
+            Self::NativeMeadow
+        } else {
+            Self::Meadow
+        }
+    }
+
     /// Source-pixel height before deterministic taper. Shared by the overworld
     /// and retained battle scenery (whose world scale is one sixteenth).
     pub(crate) fn height(self, tile_height: f32) -> f32 {
         tile_height
             * match self {
-                Self::Meadow | Self::ParkShort => 3.0,
+                Self::Meadow | Self::NativeMeadow | Self::ParkShort => 3.0,
                 Self::ParkLong => 4.75,
             }
     }
@@ -71,11 +83,12 @@ impl PatchKind {
         if !crate::minnesota::outdoors(map) {
             return self.height(tile_height);
         }
-        tile_height * match self {
-            Self::Meadow => 1.72,
-            Self::ParkShort => 1.45,
-            Self::ParkLong => 2.10,
-        }
+        tile_height
+            * match self {
+                Self::Meadow | Self::NativeMeadow => 1.72,
+                Self::ParkShort => 1.45,
+                Self::ParkLong => 2.10,
+            }
     }
 }
 
@@ -173,7 +186,7 @@ pub(crate) fn append_styled_patch(
         }
         // Park's two native grass drawings need different silhouettes as well
         // as heights: fine cool tufts and broader warm long-grass leaves.
-        let park = kind != PatchKind::Meadow;
+        let park = matches!(kind, PatchKind::ParkShort | PatchKind::ParkLong);
         let edge_distance = [
             (!joined[0]).then_some(root.x),
             (!joined[1]).then_some(unit - root.x),
@@ -186,13 +199,22 @@ pub(crate) fn append_styled_patch(
         let edge_height = if park {
             let t = (edge_distance / (unit * 0.30)).clamp(0., 1.);
             0.90 + 0.10 * t * t * (3. - 2. * t)
+        } else if kind == PatchKind::NativeMeadow && edge.is_none() {
+            // Keep the dedicated shared-edge blades exactly full-height so
+            // adjacent encounter cells overlap without a visible seam. The
+            // ordinary roots approaching an actual grass/non-grass border
+            // taper unevenly to shorter tufts, creating a natural perimeter
+            // instead of perfectly trimmed box-shaped grass hedges.
+            let t = ((edge_distance / unit - 0.16) / 0.29).clamp(0., 1.);
+            let toe = 0.49 + 0.19 * random(coordinates[0], coordinates[1], blade * 7 + 29);
+            toe + (1. - toe) * t * t * (3. - 2. * t)
         } else {
             1.
         };
         let h = height * (0.80 + seed * 0.20) * edge_height;
         // Pigment follows a continuous field in authored source coordinates,
         // with a weaker blade-to-blade change instead of a tint per tile.
-        let pigment = if kind == PatchKind::Meadow {
+        let pigment = if matches!(kind, PatchKind::Meadow | PatchKind::NativeMeadow) {
             let mut patch = crate::foliage::leaf_pigment(
                 Vec3::new(
                     coordinates[0] as f32 + root.x / unit,
@@ -212,12 +234,12 @@ pub(crate) fn append_styled_patch(
         };
         let width = unit
             * match kind {
-                PatchKind::Meadow => 0.035 + seed * 0.025,
+                PatchKind::Meadow | PatchKind::NativeMeadow => 0.035 + seed * 0.025,
                 PatchKind::ParkShort => 0.030 + seed * 0.016,
                 PatchKind::ParkLong => 0.062 + seed * 0.025,
             };
         let bend = match kind {
-            PatchKind::Meadow => {
+            PatchKind::Meadow | PatchKind::NativeMeadow => {
                 0.10 + random(coordinates[0], coordinates[1], blade * 7 + 5) * 0.08
             }
             PatchKind::ParkLong => 0.24,
@@ -287,7 +309,7 @@ pub(crate) fn append_styled_patch(
                             // remain the original map geometry.
                             out.uvs.push([84000.0, p[i].y]);
                             let color = match kind {
-                                PatchKind::Meadow => [
+                                PatchKind::Meadow | PatchKind::NativeMeadow => [
                                     0.055 + seed * 0.045 + t * 0.22,
                                     0.18 + seed * 0.05 + t * 0.27,
                                     0.065 + t * 0.035,
@@ -328,7 +350,10 @@ mod tests {
             let short = PatchKind::ParkShort.overworld_height(tile, "MnR04C00R00");
             let long = PatchKind::ParkLong.overworld_height(tile, "MnR04C00R00");
             assert!(short < meadow && meadow < long && long < 2.2 * tile);
-            assert_eq!(PatchKind::Meadow.overworld_height(tile, "Route29"), PatchKind::Meadow.height(tile));
+            assert_eq!(
+                PatchKind::Meadow.overworld_height(tile, "Route29"),
+                PatchKind::Meadow.height(tile)
+            );
             assert_eq!(PatchKind::Meadow.height(tile), 3. * tile);
         }
     }
@@ -448,6 +473,128 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn native_meadow_softens_only_exposed_edges_preserving_roots_budget_and_joins() {
+        assert!(PatchKind::meadow_for_overworld("MnR01C00R00") == PatchKind::NativeMeadow);
+        assert!(PatchKind::meadow_for_overworld("Route29") == PatchKind::Meadow);
+        for detailed in [false, true] {
+            for seed in 0..8 {
+                for mask in 0..16 {
+                    let joined = std::array::from_fn(|edge| mask & (1 << edge) != 0);
+                    let mut flat = SurfaceMeshData::default();
+                    let mut natural = SurfaceMeshData::default();
+                    let mut shifted = SurfaceMeshData::default();
+                    let coords = [seed * 19 - 71, seed * 13 + 3];
+                    append_styled_patch(
+                        &mut flat,
+                        [0., 8., 0., 8.],
+                        2.,
+                        13.76,
+                        coords,
+                        detailed,
+                        joined,
+                        PatchKind::Meadow,
+                    );
+                    append_styled_patch(
+                        &mut natural,
+                        [0., 8., 0., 8.],
+                        2.,
+                        13.76,
+                        coords,
+                        detailed,
+                        joined,
+                        PatchKind::NativeMeadow,
+                    );
+                    append_styled_patch(
+                        &mut shifted,
+                        [-8., 0., -16., -8.],
+                        2.,
+                        13.76,
+                        coords,
+                        detailed,
+                        joined,
+                        PatchKind::NativeMeadow,
+                    );
+                    assert!(
+                        natural.positions.len() <= flat.positions.len(),
+                        "no expanded blade budget"
+                    );
+                    let roots = |mesh: &SurfaceMeshData| {
+                        mesh.positions
+                            .iter()
+                            .filter(|p| p[1] == 2.)
+                            .map(|p| p.map(f32::to_bits))
+                            .collect::<std::collections::BTreeSet<_>>()
+                    };
+                    assert_eq!(roots(&natural), roots(&flat), "unchanged authored roots");
+                    assert_eq!(natural.indices, shifted.indices);
+                    assert_eq!(natural.normals, shifted.normals);
+                    assert_eq!(natural.colors, shifted.colors);
+                    assert_eq!(natural.uvs, shifted.uvs);
+                    for (p, q) in natural.positions.iter().zip(&shifted.positions) {
+                        assert!(
+                            (p[0] - q[0] - 8.).abs() < 0.00001
+                                && (p[2] - q[2] - 16.).abs() < 0.00001
+                        );
+                        assert_eq!(p[1], q[1]);
+                    }
+                    if mask == 15 {
+                        assert_eq!(
+                            natural.positions, flat.positions,
+                            "interior cells stay byte exact"
+                        );
+                        assert_eq!(natural.colors, flat.colors);
+                    }
+                    if mask == 0 {
+                        // Directly compare actual geometry, not an abstract taper:
+                        // an isolated patch has numerous tips lower than legacy.
+                        let lower = natural
+                            .positions
+                            .iter()
+                            .filter(|p| p[1] > 2. && p[1] < 7.5)
+                            .count();
+                        let baseline = flat
+                            .positions
+                            .iter()
+                            .filter(|p| p[1] > 2. && p[1] < 7.5)
+                            .count();
+                        assert!(
+                            lower > baseline,
+                            "soft lower shoulder requires actual shortened leaves"
+                        );
+                    }
+                    for edge in 0..4 {
+                        let across = |p: &[f32; 3]| match edge {
+                            0 => p[0] < 0.,
+                            1 => p[0] > 8.,
+                            2 => p[2] < 0.,
+                            _ => p[2] > 8.,
+                        };
+                        let crossing: Vec<_> =
+                            natural.positions.iter().filter(|p| across(p)).collect();
+                        if joined[edge] {
+                            let axis = if edge < 2 { 2 } else { 0 };
+                            let lo = crossing
+                                .iter()
+                                .map(|p| p[axis])
+                                .fold(f32::INFINITY, f32::min);
+                            let hi = crossing
+                                .iter()
+                                .map(|p| p[axis])
+                                .fold(f32::NEG_INFINITY, f32::max);
+                            assert!(
+                                hi - lo > 4.4,
+                                "every authenticated joined edge remains continuous"
+                            );
+                        } else {
+                            assert!(crossing.is_empty(), "no plant outside encounter footprint");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn every_shared_edge_has_distributed_foliage_for_all_neighbor_patterns() {
         for detailed in [false, true] {
