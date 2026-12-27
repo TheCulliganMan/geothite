@@ -9,7 +9,7 @@ use super::{
 impl Sprite {
     pub(super) fn north_city(&mut self) -> bool {
         if self.is_site("MN_WCN_MOOR_GRAIN_EXCHANGE") {
-            self.grain_exchange();
+            self.north_city_grain_exchange();
         } else if self.is_site("MN_WCN_BRAINERD_LOCKWORKS") {
             self.lockworks();
         } else if self.is_site("MN_WCN_MARAIS_HARBOR_COOP") {
@@ -17,7 +17,7 @@ impl Sprite {
         } else if self.is_site("MN_WCN_LEECH_HATCHERY_LAB") {
             self.hatchery();
         } else if self.is_site("MN_WCN_MILLE_LAKE_OBSERVATORY") {
-            self.observatory();
+            self.north_city_observatory();
         } else if self.is_site("MN_WCN_DETROIT_SHORECRAFT") {
             self.shorecraft(false);
         } else if self.is_site("MN_WCN_ELY_PORTAGE_WORKSHOP") {
@@ -186,7 +186,7 @@ impl Sprite {
             self.rect(c + half - 7, y, 5, 1, STONE[3]);
         }
     }
-    fn grain_exchange(&mut self) {
+    fn north_city_grain_exchange(&mut self) {
         let (w, h) = (self.w, self.h);
         self.roof = SLATE;
         // Tall galvanized storage towers rising behind a lower office wing.
@@ -347,7 +347,7 @@ impl Sprite {
         self.rect(w - 15, 50, 4, 12, SLATE[1]);
         self.rect(w - 14, 50, 1, 11, SLATE[4]);
     }
-    fn observatory(&mut self) {
+    fn north_city_observatory(&mut self) {
         let (w, h) = (self.w, self.h);
         self.roof = LAKE;
         self.north_wall(50, IVORY, false);
