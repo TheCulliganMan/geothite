@@ -433,7 +433,8 @@ impl Palette {
             bounds
         };
         let first = mesh.positions.len();
-        let brick = district.map_or(
+        let st_paul_brick = matches!(self.south,Some(SouthStreet::StPaul)) && material == GroundMaterial::Pavers;
+        let brick = st_paul_brick || district.map_or(
             matches!(self.paving, Paving::Brick) && material == GroundMaterial::Pavers,
             |(_, fine)| fine,
         );
@@ -454,7 +455,9 @@ impl Palette {
             Paving::Quay => [0.32, 0.395, 0.413],
             _ => [0.419, 0.389, 0.40],
         };
-        let tint = if let Some((stone, _)) = district {
+        let tint = if st_paul_brick {
+            [0.51, 0.255, 0.175]
+        } else if let Some((stone, _)) = district {
             let snow = self
                 .snow
                 .cover([local[0] as f32 + 0.5, local[1] as f32 + 0.5]);
