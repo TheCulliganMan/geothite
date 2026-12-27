@@ -62,6 +62,7 @@ const FLAGS: &[&str] = &[
 ];
 const TRAINER: &str = "MN_WQN_MILL_ARLO";
 const TRAVELER: &str = "MnWqnSnowTraveler";
+const TRAVELER_SPRITE: &str = "SPRITE_MN_VAR_BACKCOUNTRY_GUIDE";
 fn put(room: &mut MapModule, label: &str, rows: Vec<Value>) {
     room.scripts.insert(label.into(), Value::Array(rows));
 }
@@ -600,7 +601,7 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
         "Whiteout actor capacity"
     );
     room.objects.push(ObjectEvent {
-        sprite: "SPRITE_HIKER".into(),
+        sprite: TRAVELER_SPRITE.into(),
         sprite_has_facings: true,
         x: 6,
         y: 5,
@@ -1089,6 +1090,7 @@ impl GameDataSet {
         edit(self, "MnTallTaleForestGate", tale_gate)?;
         edit(self, "MnInternationalFallsWarmingHouse", snow_house)?;
         edit(self, "MnInternationalFallsWeatherStation", snow_weather)?;
+        ensure!(self.sprite_palette_defaults.contains_key(TRAVELER_SPRITE),"Whiteout traveler must use a registered native backcountry wardrobe");
         let hut = &self.maps["MnRainyRiverWarmingHut"];
         for (x, y) in [(6u16, 5u16), (6, 6)] {
             let block = hut.blocks
