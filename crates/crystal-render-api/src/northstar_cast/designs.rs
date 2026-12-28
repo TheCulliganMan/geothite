@@ -607,7 +607,7 @@ pub const CAST: &[Design] = &[
         false,
         [1.38, 1.03],
         [
-            0xffbc8b, 0x68392d, 0x37526e, 0x26364c, 0xa4c5d5, 0x8ee3f2, 0x1d293b,
+            0xffbc8b, 0x2a2926, 0x62604c, 0x494638, 0x827254, 0xc0a36b, 0x9a7950,
         ],
         (Hair::Crop, Hat::Knit, Cut::Jacket, Mark::Mittens),
     ),
@@ -616,7 +616,7 @@ pub const CAST: &[Design] = &[
         true,
         [1.40, 0.99],
         [
-            0xbc714b, 0x232235, 0x273d55, 0x202a3a, 0x9bbbc8, 0x89dbfe, 0x1b2536,
+            0xbc714b, 0x282725, 0x4d5341, 0x403e35, 0x7a6b53, 0xb49b69, 0xa0825c,
         ],
         (Hair::Bob, Hat::Hood, Cut::Jacket, Mark::Radio),
     ),
@@ -625,7 +625,7 @@ pub const CAST: &[Design] = &[
         false,
         [1.53, 1.17],
         [
-            0xf7ce9c, 0x252523, 0x4a5a20, 0x202018, 0x323d16, 0xf7ce9c, 0x171918,
+            0xf7ce9c, 0x252523, 0x4a5a20, 0x333729, 0x64634b, 0xc0a36b, 0x887451,
         ],
         (Hair::Crop, Hat::None, Cut::Peacoat, Mark::Cuffs),
     ),

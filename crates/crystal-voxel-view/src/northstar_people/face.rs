@@ -359,6 +359,17 @@ pub(super) fn face(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) -> us
     }
     f.draw(m, d.skin);
     features::draw(m, d, &f, &e, style);
+    if style.is_none() && matches!(d.source, "mn_portrait_ice_agent" | "mn_portrait_ice_operative" | "mn_ice_dax") {
+        // Curved knitted face covering, head-joint bound, below the eyes.
+        f.panel(m, [0x222321, 0x393a33], [-0.44, 0.44], 0.105, |t| {
+            let x = (2. * t - 1.).abs();
+            [2.70 + 0.105*x, 2.938 + 0.024*x]
+        });
+        f.panel(m, [0x292b27, 0x45463b], [-0.42, 0.42], 0.111, |t| {
+            let x = (2. * t - 1.).abs();
+            [2.915 + 0.024*x, 2.935 + 0.024*x]
+        });
+    }
     let locks = m.positions.len();
     if let Some(look) = style
         && matches!(look.haircut, PlayerHair::Bald | PlayerHair::HighPony)

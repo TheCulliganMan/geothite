@@ -2782,13 +2782,13 @@ pub const FAMILY_MOM_LOOKS: [Design; 6] = [
 // kit a shared regional identity so 2D, 3D and the Guide agree.
 pub const ICE_CREW: &[Design] = &[
     field_design("mn_ice_dax", false, [1.43, 1.07],
-        [0x976040, 0x211d27, 0x2d5468, 0x29394b, 0x90bac9, 0x8ce4f7, 0x222c3b],
+        [0x976040, 0x282726, 0x555543, 0x47433a, 0x80725b, 0xb7a272, 0x93794e],
         (Hair::Crop, Hat::Cap, Cut::Jacket, Mark::Radio)),
     field_design("mn_ice_tova", true, [1.38, 1.00],
-        [0xe4a47b, 0x8f5030, 0x51677c, 0x303d53, 0xb3cbd7, 0xa0e1ef, 0x282d3c],
+        [0xe4a47b, 0x6e4530, 0x66614b, 0x494539, 0x81745b, 0xc0a36b, 0x93794e],
         (Hair::Pony, Hat::Band, Cut::Jacket, Mark::Radio)),
     field_design("mn_ice_bell", false, [1.48, 1.12],
-        [0xffd59c, 0x655047, 0x394751, 0x26314c, 0xb2c3cc, 0x95dfef, 0x2c2a38],
+        [0xffd59c, 0x655047, 0x514f3c, 0x3d3a32, 0x77694d, 0xc0a36b, 0x94744f],
         (Hair::Wave, Hat::Cap, Cut::Peacoat, Mark::Badge)),
 ];
 pub const EXTENDED_CAST_GROUPS: &[&[Design]] = &[
