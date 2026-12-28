@@ -1,0 +1,286 @@
+//! Original crafted sign boards on the exact repeated Minnesota native
+//! 16x16 sign drawings. No event, tile ID, collision, or foreground mask
+//! changes. Raw 2bpp signatures reject reused glyph slots on other art.
+use super::super::tileset_collision_tokens;
+use super::{BattleTransitionTile, Palette, ResolvedRenderSource, landscape::Light};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Style {
+    Timber,
+    Enamel,
+}
+
+const JOHTO_GLYPHS: [u8; 4] = [0x4e, 0x4f, 0x5e, 0x5f];
+const JOHTO_HASHES: [u64; 4] = [
+    0xa756d221e8aeaf73,
+    0xa1ae86dc5d1bab47,
+    0x97b607e9359b9e2d,
+    0x48e7441b45ccf55,
+];
+const KANTO_GLYPHS: [u8; 4] = [0x46, 0x47, 0x56, 0x57];
+const KANTO_HASHES: [u64; 4] = [
+    0x61c683eee9efedcd,
+    0x8de2f8fe05d2d299,
+    0xbe7ec07d412f1cd9,
+    0x9e4b32749dd870d3,
+];
+const TIMBER: [&[u8; 16]; 16] = [
+    b"0000000000000000",
+    b"0003333333333000",
+    b"0031111111111300",
+    b"0322222222222230",
+    b"0321111111111230",
+    b"0321313131331230",
+    b"0321111111111230",
+    b"0321331213131230",
+    b"0321111111111230",
+    b"0322222222222230",
+    b"0033333333333300",
+    b"0003223003223000",
+    b"0003213003213000",
+    b"0023333003333200",
+    b"0002220000222000",
+    b"0000000000000000",
+];
+const ENAMEL: [&[u8; 16]; 16] = [
+    b"0000000000000000",
+    b"0003333333333000",
+    b"0031111111111300",
+    b"0322222222222230",
+    b"0321111111111230",
+    b"0321331313131230",
+    b"0321111111111230",
+    b"0321313131331230",
+    b"0321111111111230",
+    b"0322222222222230",
+    b"0033333333333300",
+    b"0000323003230000",
+    b"0000313003130000",
+    b"0022333223332200",
+    b"0002220002220000",
+    b"0000000000000000",
+];
+fn fingerprint(inks: &[u8; 64]) -> u64 {
+    inks.iter().fold(0xcbf29ce484222325u64, |v, &n| {
+        (v ^ u64::from(n)).wrapping_mul(0x100000001b3)
+    })
+}
+fn authentic(glyphs: &[u8; 16], tiles: &[BattleTransitionTile], quad: usize) -> Option<Style> {
+    let i = [0, 2, 8, 10][quad];
+    let found = [glyphs[i], glyphs[i + 1], glyphs[i + 4], glyphs[i + 5]];
+    for (style, ids, hashes) in [
+        (Style::Timber, JOHTO_GLYPHS, JOHTO_HASHES),
+        (Style::Enamel, KANTO_GLYPHS, KANTO_HASHES),
+    ] {
+        if found == ids
+            && found.iter().zip(hashes).all(|(&g, hash)| {
+                tiles.get(usize::from(g)).is_some_and(|tile| {
+                    fingerprint(&tile.indices) == hash && tile.priority_from_row.is_none()
+                })
+            })
+        {
+            return Some(style);
+        }
+    }
+    None
+}
+fn palette(style: Style, light: Light, snow: bool) -> Palette {
+    let colors = match (style, snow) {
+        (Style::Timber, false) => [[0; 3], [229, 198, 132], [114, 78, 45], [42, 38, 36]],
+        (Style::Timber, true) => [[0; 3], [220, 232, 228], [121, 93, 70], [40, 48, 55]],
+        (Style::Enamel, false) => [[0; 3], [229, 219, 170], [67, 116, 120], [31, 53, 69]],
+        (Style::Enamel, true) => [[0; 3], [224, 238, 237], [83, 127, 142], [30, 51, 75]],
+    };
+    light.illuminate(colors)
+}
+
+pub(super) struct Signs {
+    blocks: Vec<[Option<Style>; 4]>,
+    light: Light,
+    snow: bool,
+}
+impl Signs {
+    pub(super) fn new(
+        source: &ResolvedRenderSource<'_>,
+        tiles: &[BattleTransitionTile],
+        layout: &[u8],
+        snow: bool,
+    ) -> Option<Self> {
+        let light = Light::for_time(&source.art_key.time_of_day)?;
+        let bank = source.tileset.tileset_id.as_str();
+        // The exact 2603 city/route source is verified again by glyph
+        // fingerprint and blocked square; unknown banks remain unpainted.
+        if !matches!(
+            bank,
+            "mn_winter_bemidji"
+                | "mn_boundary_safari"
+                | "mn_outdoor_johto_stairs"
+                | "mn_detroit_lakes_glacier_rail"
+                | "mn_duluth_expanded"
+                | "mn_marais_shore"
+                | "mn_winter_grand_rapids"
+                | "mn_international_falls"
+                | "mn_headwaters"
+                | "johto"
+                | "mn_minneapolis_city"
+                | "johto_modern"
+                | "mn_outdoor_modern_stairs_glacier_rail"
+                | "mn_state_fair_native"
+                | "johto_glacier_rail"
+                | "kanto_glacier_rail"
+        ) {
+            return None;
+        }
+        let blocks = layout
+            .as_chunks::<16>()
+            .0
+            .iter()
+            .enumerate()
+            .map(|(b, glyphs)| {
+                let roles = tileset_collision_tokens(source.tileset, b as u16);
+                std::array::from_fn(|q| {
+                    if !roles
+                        .as_ref()
+                        .and_then(|r| r.get(q))
+                        .is_some_and(|r| r == "WALL")
+                    {
+                        return None;
+                    }
+                    authentic(glyphs, tiles, q)
+                })
+            })
+            .collect::<Vec<_>>();
+        blocks
+            .iter()
+            .any(|b| b.iter().any(Option::is_some))
+            .then_some(Self {
+                blocks,
+                light,
+                snow,
+            })
+    }
+    pub(super) fn draw(
+        &self,
+        p: [i32; 2],
+        block: u16,
+        glyph: u8,
+        frame: &mut BattleTransitionTile,
+    ) -> bool {
+        let sx = p[0].rem_euclid(4) as usize;
+        let sy = p[1].rem_euclid(4) as usize;
+        let q = sy / 2 * 2 + sx / 2;
+        let Some(style) = self.blocks.get(block as usize).and_then(|s| s[q]) else {
+            return false;
+        };
+        let dx = sx % 2;
+        let dy = sy % 2;
+        let i = dy * 2 + dx;
+        let (ids, hashes, rows) = match style {
+            Style::Timber => (JOHTO_GLYPHS, JOHTO_HASHES, &TIMBER),
+            Style::Enamel => (KANTO_GLYPHS, KANTO_HASHES, &ENAMEL),
+        };
+        if glyph != ids[i]
+            || fingerprint(&frame.indices) != hashes[i]
+            || frame.priority_from_row.is_some()
+        {
+            return false;
+        }
+        let ground = frame.palette[0];
+        frame.palette = palette(style, self.light, self.snow);
+        frame.palette[0] = ground;
+        frame.indices = std::array::from_fn(|n| rows[dy * 8 + n / 8][dx * 8 + n % 8] - b'0');
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    const RAW_JOHTO: [&str; 16] = [
+        "0000000000000000",
+        "0233333333333320",
+        "2000000000000002",
+        "3033333333333303",
+        "3031111111111303",
+        "3030220200020303",
+        "3030020202020303",
+        "3030000000000303",
+        "3032222222222303",
+        "3032222222222303",
+        "3130000000000313",
+        "3133333333333313",
+        "3130000000000313",
+        "3132222222222313",
+        "2322222222222232",
+        "0000000000000000",
+    ];
+    const RAW_KANTO: [&str; 16] = [
+        "0000000000000000",
+        "0033330000333300",
+        "0333333333333330",
+        "3222222222222223",
+        "3000000000000003",
+        "3002002022022003",
+        "3002202022020003",
+        "3000000000000003",
+        "3002202000202003",
+        "3002202020202003",
+        "3000000000000003",
+        "0333333333333330",
+        "0031130000311300",
+        "2230032222300322",
+        "2223322222233222",
+        "0000000000000000",
+    ];
+    fn raw(rows: &[&str; 16], i: usize) -> BattleTransitionTile {
+        let (x, y) = (i % 2 * 8, i / 2 * 8);
+        BattleTransitionTile {
+            priority_from_row: None,
+            indices: std::array::from_fn(|k| rows[y + k / 8].as_bytes()[x + k % 8] - b'0'),
+            palette: [[237, 227, 192], [172, 163, 143], [97, 97, 80], [30, 29, 28]],
+        }
+    }
+    #[test]
+    fn native_signs_authenticate_complete_drawings_preserve_ground_and_reject_priority() {
+        for (style, ids, rows, at) in [
+            (Style::Timber, JOHTO_GLYPHS, &RAW_JOHTO, 0),
+            (Style::Enamel, KANTO_GLYPHS, &RAW_KANTO, 3),
+        ] {
+            let mut layout = [0u8; 16];
+            let j = [0, 2, 8, 10][at];
+            for (k, slot) in [j, j + 1, j + 4, j + 5].into_iter().enumerate() {
+                layout[slot] = ids[k];
+            }
+            let mut tiles = vec![raw(rows, 0); 256];
+            for (i, &glyph) in ids.iter().enumerate() {
+                tiles[glyph as usize] = raw(rows, i);
+            }
+            assert_eq!(authentic(&layout, &tiles, at), Some(style));
+            tiles[ids[2] as usize].indices[15] ^= 1;
+            assert!(authentic(&layout, &tiles, at).is_none());
+            let mut blocks = vec![[None; 4]; 2];
+            blocks[1][at] = Some(style);
+            let signs = Signs {
+                blocks,
+                light: Light::Day,
+                snow: false,
+            };
+            for (i, &g) in ids.iter().enumerate() {
+                let p = [(at % 2 * 2 + i % 2) as i32, (at / 2 * 2 + i / 2) as i32];
+                let mut tile = raw(rows, i);
+                let old = tile.clone();
+                assert!(signs.draw(p, 1, g, &mut tile));
+                assert_eq!(tile.palette[0], old.palette[0]);
+                assert_ne!(tile.indices, old.indices);
+                assert_eq!(tile.priority_from_row, None);
+                for q in tile.indices {
+                    assert!(q <= 3);
+                }
+                let mut clipped = old.clone();
+                clipped.priority_from_row = Some(2);
+                assert!(!signs.draw(p, 1, g, &mut clipped));
+                assert!(!signs.draw(p, 1, g ^ 1, &mut old.clone()));
+            }
+        }
+    }
+}
