@@ -264,6 +264,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/rooms-v01/farmhouse.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-private.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-depot.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-depot-public-craft/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/saint-paul-shops.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/capital-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/1227-capitol-records/art.json"),

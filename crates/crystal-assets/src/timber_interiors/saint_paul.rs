@@ -72,6 +72,9 @@ pub(super) fn furnish(
             );
         }
     }
+    if map == "MnStPaulUnionDepot" {
+        craft_depot(art, room, blocks)?;
+    }
     Ok(())
 }
 
@@ -189,4 +192,102 @@ fn depot(block: u16, x: usize, y: usize) -> Option<&'static str> {
         (0x64, 9, _) | (0x65, 22, _) | (0x66, _, 22) => "capitolTile",
         _ => return None,
     })
+}
+
+/// Classic art only on the original public concourse benches and its existing
+/// inlaid station emblem. Train, boarding gates, timetable, and other native
+/// script-driven blocks are never part of this projection.
+fn craft_depot(art:&'static Collection,room:&mut Interior,blocks:&[u16])->Result<()>{
+    let groups=[(14,14,"seat"),(10,18,"seat"),(18,18,"seat"),(14,16,"mark")];
+    for (sx,y,kind) in groups{
+        let names=if kind=="seat"{
+            ["depotSeatL","depotSeat","depotSeat","depotSeatR"]
+        }else{
+            ["depotWingL","depotEngineL","depotEngineR","depotWingR"]
+        };
+        let palette=if kind=="seat"{"capitolStone"}else{"unionDepot"};
+        let colors=art.palettes.get(palette).context("depot craft palette")?;
+        let exact=(0..4).all(|i|{
+            let x=sx+i;let id=blocks[y/2*16+x/2];
+            if depot(id,x,y)!=Some(names[i]){return false}
+            room.cells[y*32+x].is_some_and(|c|{
+                let old=c.classic();
+                old.name==names[i] && old.block==id && std::ptr::eq(old.palette,colors)
+            })
+        });
+        if !exact{continue}
+        for i in 0..4{
+            room.cells[y*32+sx+i].as_mut().unwrap()
+                .set_classic(art,&format!("depot_craft_{kind}_{i}"),palette)
+                .context("depot bench/medallion finish")?;
+        }
+    }
+    // Quiet etched stone surround, only when every originally open cell has
+    // the exact original limestone owner. No raised structure is introduced.
+    let members:Vec<_>=(0..3).flat_map(|y|(0..8).map(move|x|(x,y)))
+        .filter(|&(x,y)|y!=1 || !(2..=5).contains(&x)).collect();
+    let colors=art.palettes.get("capitolStone").context("depot limestone")?;
+    if members.iter().all(|&(x,y)|{
+        let (x,y)=(x+12,y+15);let id=blocks[y/2*16+x/2];
+        depot(id,x,y)==Some("capitolTile") && room.cells[y*32+x].is_some_and(|c|{
+            let old=c.classic();
+            old.name=="capitolTile" && old.block==id && std::ptr::eq(old.palette,colors)
+        })
+    }){
+        for (x,y) in members{
+            room.cells[(y+15)*32+x+12].as_mut().unwrap()
+                .set_classic(art,&format!("depot_craft_frame_{x}_{y}"),"capitolStone")
+                .context("depot etched floor inlay")?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod depot_public_art_tests{
+    use super::*;
+    #[test]
+    fn depot_concourse_craft_keeps_native_bench_and_etched_floor_owners()->Result<()>{
+        let art=super::super::drawings()?;
+        // Use the real source's exact concourse block families and sentinels,
+        // without invoking any live train/story transition.
+        let mut blocks=vec![0;192];
+        blocks[85]=0x40;blocks[183..185].copy_from_slice(&[0x66,0x66]);
+        for x in (12..20).step_by(2){
+            blocks[7*16+x/2]=0x5e;
+            blocks[8*16+x/2]=0x5e;
+        }
+        for (sx,y) in [(14,14),(10,18),(18,18)]{
+            for x in [sx,sx+2]{blocks[y/2*16+x/2]=0x60;}
+        }
+        // Original y15 outer width needs 0x5e, whose own painter draws the
+        // same dry limestone at y15. Center y15 shares actual bench cells.
+        let mut room=Some(Interior{sheet:None,cells:vec![None;32*24]});
+        furnish(art,"MnStPaulUnionDepot","train_station",16,&blocks,&mut room)?;
+        let room=room.unwrap();
+        let mut counts=[0,0,0];
+        for (i,c) in room.cells.iter().enumerate(){
+            let Some(c)=c else{continue};
+            let name=c.classic().name;
+            if name.starts_with("depot_craft_"){
+                let (x,y)=(i%32,i/32);
+                assert_eq!(c.block,blocks[y/2*16+x/2]);
+                assert!(c.classic_only());
+                if name.contains("_seat_"){counts[0]+=1}
+                else if name.contains("_mark_"){counts[1]+=1}
+                else{counts[2]+=1}
+            }
+        }
+        assert_eq!(counts,[12,4,20]);
+        // A single stale source cell prevents the entire 4-cell bench group.
+        let mut mixed=Interior{sheet:None,cells:vec![None;32*24]};
+        for i in 0..4{
+            let name=["depotSeatL","depotSeat","depotSeat","depotSeatR"][i];
+            mixed.cells[14*32+14+i]=Some(art.classic_cell(name,0x60,"capitolStone").unwrap());
+        }
+        mixed.cells[14*32+15]=Some(art.classic_cell("depotSeatR",0x60,"capitolStone").unwrap());
+        craft_depot(art,&mut mixed,&blocks)?;
+        assert!(mixed.cells.iter().flatten().all(|c|!c.classic().name.starts_with("depot_craft_")));
+        Ok(())
+    }
 }
