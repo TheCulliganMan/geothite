@@ -31,12 +31,38 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// Actual Route17 private complete border-pines source families.
+// Native projection already proves the source bank and complete original
+// drawing before converting the geometry donor to Johto05. These exact
+// masks exclude every mixed rock, winter ice marker, path, grass and water.
+// The middle map's separate 9c..a9 source Crown blocks are NOT admitted by
+// the classic regional tree predicate; keep that authored family separate.
+#[rustfmt::skip]
+const BORDER_NORTH:[u32;24]=[
+0xfffbffff,0xfcfbfc07,0xfc3b9c03,0xfc220007,0xfc810007,0xf3008003,0xc020000f,0xc2602003,
+0x87fa0001,0x83cb03c1,0xc0000061,0xc0782021,0xc0382001,0x82002003,0x8010000b,0xc010000f,
+0xecf80e0f,0xfe08070f,0xffec071f,0xff470787,0xffef8707,0xffeac107,0xfe20000f,0xfe2fffdf,
+];
+#[rustfmt::skip]
+const BORDER_CENTRAL:[u32;24]=[
+0xfe2fdf4f,0xfe0bc82f,0xfc00482b,0xfc07400b,0xfc000009,0xfc000089,0xf80800b1,0xf8b802f1,
+0xf1fb00e1,0xf1c30041,0xf08b8023,0xe12a0007,0x2020187,0x61a018f,0x1a008f,0x2051f,
+0x83f,0x7f,0x3e0,0x6e0,0x0,0x0,0x0,0x0,
+];
+#[rustfmt::skip]
+const BORDER_SOUTH:[u32;8]=[
+0xfffe0fff,0xfffe7283,0xf2500001,0xc0006001,0xc0006101,0xe0006301,0xe58007c3,0xfffeffff,
+];
+
 pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
         "MnR14C01R00"=>(16,&EAST_NORTH,[128,0],"MnR14"),
         "MnR14C01R01"=>(16,&EAST_SOUTH,[128,96],"MnR14"),
+        "MnR17C00R00"=>(32,&BORDER_NORTH,[0,0],"MnR17"),
+        "MnR17C00R01"=>(32,&BORDER_CENTRAL,[0,96],"MnR17"),
+        "MnR17C00R02"=>(32,&BORDER_SOUTH,[0,192],"MnR17"),
         _=>return None,
     };
     let(x,y)=(p[0].div_euclid(4),p[1].div_euclid(4));
@@ -49,6 +75,27 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn route17_private_border_pines_preserve_boreal_front_anchors_in_all_connected_sections(){
+    let mut counts=[0;3];
+    for (i,map,rows,chart_y) in [(0,"MnR17C00R00",&BORDER_NORTH[..],0),
+        (1,"MnR17C00R01",&BORDER_CENTRAL[..],96),(2,"MnR17C00R02",&BORDER_SOUTH[..],192)] {
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];
+            if let Some(tree)=half_at(map,p){
+                assert_ne!(rows[y as usize]&(1<<x),0);
+                let(col,row)=(p[0]/2,(p[1]+chart_y)/2+1);let salt=salt("MnR17");
+                assert_eq!(tree,boreal_tree((hash(col+salt,row-salt)%9)as usize,hash(col.div_euclid(5)+salt,row.div_euclid(6)-salt)%7));
+                counts[i]+=1;
+            }else{assert_eq!(rows[y as usize]&(1<<x),0);}
+        }}}
+    }
+    assert_eq!(counts,[660,432,240]);
+    assert_eq!(half_at("MnR17C00R00",[0,96]),half_at("MnR17C00R01",[0,0]));
+    assert_eq!(half_at("MnR17C00R01",[0,96]),half_at("MnR17C00R02",[0,0]));
+    assert!(half_at("MnR17Cave1F",[0,0]).is_none());
+    // Actual middle map's alternate region is not the shared painter.
+    assert!(half_at("MnR17C00R01",[0,92]).is_none());
+ }
  #[test]fn route14_east_private_tree_receipts_keep_continuous_chart_and_real_owners(){
     let mut counts=[0;2];
     for (i,map,rows,chart_y) in [(0,"MnR14C01R00",&EAST_NORTH[..],0),(1,"MnR14C01R01",&EAST_SOUTH[..],96)]{

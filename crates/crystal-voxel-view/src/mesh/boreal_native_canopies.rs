@@ -4,7 +4,7 @@ use crate::foliage::{GroveFamily,Tree};
 use crystal_render_api::VisualTileSource;
 use crystal_core::northstar::tree_seasons::boreal::{BorealTree,half_at};
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(GroveFamily,f32)>{
-    let bank=match map{"MnBemidji"=>"johto_modern","MnR14C01R00"|"MnR14C01R01"=>"johto",_=>return None};
+    let bank=match map{"MnBemidji"=>"johto_modern","MnR14C01R00"|"MnR14C01R01"|"MnR17C00R00"|"MnR17C00R01"|"MnR17C00R02"=>"johto",_=>return None};
     if height!=4||s.tileset_id.as_ref()!=bank||s.metatile_id!=5||
         s.tile_index!=0x1e||s.subtile_row!=0||s.subtile_column!=p[0].rem_euclid(4)as u8{return None;}
     let (clear,scale)=match half_at(map,p)?{
@@ -17,6 +17,22 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn route17_three_exact_private_donors_keep_both_seasons_and_source_guard(){
+    for (map,h,expected) in [("MnR17C00R00",96,660),("MnR17C00R01",96,432),("MnR17C00R02",32,240)]{
+        let mut count=0;
+        for y in (0..h).step_by(4){for x in (0..128).step_by(2){
+            let Some(kind)=half_at(map,[x,y])else{continue;};
+            let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_column:(x%4)as u8,
+                subtile_row:0,tile_index:0x1e};
+            let (GroveFamily::Minnesota{tree:clear,..},scale)=screen(map,[x,y],&s,4,false).unwrap()else{panic!()};
+            assert_eq!(screen(map,[x,y],&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+            assert_eq!(matches!(kind,BorealTree::Tamarack|BorealTree::Aspen|BorealTree::Birch),matches!(clear,Tree::Tamarack|Tree::AtlasAspen|Tree::Birch));
+            s.metatile_id=0x4c;assert!(screen(map,[x,y],&s,4,true).is_none());
+            count+=1;
+        }}
+        assert_eq!(count,expected);
+    }
+ }
  #[test]fn exact_private_route14_projection_is_johto_and_retains_clear_family(){
     for (map,h,expected) in [("MnR14C01R00",96,328),("MnR14C01R01",32,68)]{
         let mut count=0;
