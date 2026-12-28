@@ -573,6 +573,49 @@ fn cedar_approach_native_trail_respects_snow_without_freezing_waterfall() -> Res
     Ok(())
 }
 
+/// Exact current native city Guide: freeze only the two named standing
+/// basins in all four image conditions; preserve the running Mississippi.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn minneapolis_native_ponds_render_ice_and_rod_holes_not_river() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let section=Section{map:"MnMinneapolis".into(),x:0,y:0,width:80,height:64};
+    let map=&runtime.data().maps["MnMinneapolis"];
+    ensure!((map.attributes.width,map.attributes.height)==(40,32),"native city extent");
+    let old_blocks=map.blocks.clone();
+    for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
+        ("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let ice=if hour==12 {[[187,222,237],[218,241,248],[131,179,207],[73,133,172]]}
+            else {[[91,119,163],[118,145,185],[61,91,137],[42,70,114]]};
+        let hole=if hour==12 {[34,113,178]} else {[26,55,98]};
+        let count=|(x,y):(u32,u32),pal:&[[u8;3]]| (y*16..y*16+16).map(|v|
+            (x*16..x*16+16).filter(|&u|pal.iter().any(|rgb|pixels.get_pixel(u,v).0[..3]==*rgb)).count()).sum::<usize>();
+        for p in [(10,40),(23,60)] { // verified full water glyphs 0x14
+            let n=count(p,&ice);
+            eprintln!("{period} pond {p:?} ice pixels={n}");
+            ensure!(if frozen {n>200}else{n<16},"pond surface inconsistent with actual climate");
+        }
+        for p in [(34,30),(34,8)] { // actual central river and its waterfall
+            ensure!(count(p,&ice)<16,"flowing river or waterfall painted frozen");
+        }
+        if frozen {
+            for p in [(5,36),(15,41),(23,58)] {
+                ensure!(count(p,&[hole])>20,"visible blue fishing opening missing at {p:?}");
+            }
+        }
+        if let Some(path)=env::var_os("NORTHSTAR_MINNEAPOLIS_POND_PROOF_DIR") {
+            let path=PathBuf::from(path);
+            fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("minneapolis-ponds-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps["MnMinneapolis"].blocks==old_blocks,"visual season changed native city geometry");
+    Ok(())
+}
+
 /// Render selected views and their actual links, without creating release artifacts.
 pub(super) fn review_views(root: &AssetRoot, runtime: &CrystalRuntime, dir: &Path, slugs: &[&str]) -> Result<()> {
     let out = dir.join("guide");

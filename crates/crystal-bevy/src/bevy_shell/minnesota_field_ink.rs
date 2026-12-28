@@ -607,12 +607,16 @@ pub(super) fn seasonal_water_paint<'a>(
         // hole (where present) is the same collision quantum and takes
         // precedence over the bank art.
         let shore = match name {
-            "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" =>
+            "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnMinneapolis" =>
                 matches!(glyph, 0x3b | 0x3d | 0x4b..=0x4d | 0x5c | 0x5d),
             "MnEly" => matches!(glyph, 0x31 | 0x33 | 0x54),
             _ => false,
         } && source.tileset.palette_map.get(usize::from(glyph)).is_some_and(|p| p & 7 == 5);
-        if phase.frozen() && !hole && shore {
+        // Minneapolis's south bank hole shares a movement quadrant with
+        // authentic stone-bank glyphs. The rod still targets the native WATER
+        // quadrant, while the opening's lower water pixels stay blue; do not
+        // erase the stone lip to make an artificial square in the quay.
+        if phase.frozen() && (!hole || name=="MnMinneapolis") && shore {
             frame.palette = winter_rock(source.art_key.time_of_day.as_str());
             return Some(Paint { slot, fill: Fill::Tile });
         }
