@@ -114,7 +114,9 @@ pub(super) fn for_source(source: &str) -> Option<Profile> {
             ));
         }
         "mn_player_m" | "mn_player_f" => return None,
-        "mn_city_cyclist_m" | "mn_city_cyclist_f" => return Some(ATHLETE),
+        "mn_city_cyclist_m_wardrobe_amber" => return Some(SENIOR),
+        "mn_city_cyclist_f_wardrobe_basket" => return Some(TRAVELER),
+        "mn_city_cyclist_m" | "mn_city_cyclist_f" | "mn_city_cyclist_m_wardrobe_wine" | "mn_city_cyclist_f_wardrobe_braid" => return Some(ATHLETE),
         "mn_trail_photographer" => return Some(WATCH),
         "mn_timekeeper" => return Some(RESEARCH),
         "mn_cabin_ryan" | "mn_cabin_adena" => return Some(LOCAL),

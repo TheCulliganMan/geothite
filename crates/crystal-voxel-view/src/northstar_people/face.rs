@@ -48,7 +48,7 @@ struct Face {
 impl Face {
     fn new(d: &Design) -> Self {
         let young = d.height < 1.22;
-        let mature = matches!(
+        let mature = matches!(d.source, "mn_city_cyclist_m_wardrobe_amber" | "mn_city_cyclist_f_wardrobe_basket") || matches!(
             d.semantic_source(),
             "mn_leader_brannic"
                 | "mn_leader_norek"

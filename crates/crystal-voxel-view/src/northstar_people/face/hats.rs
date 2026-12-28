@@ -19,6 +19,7 @@ pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
                 d.accent
             }
         }
+        Hat::Cycle if matches!(d.source, "mn_city_cyclist_f_wardrobe_braid" | "mn_city_cyclist_f_wardrobe_basket") => d.accent,
         Hat::Alpine if d.source == "mn_var_park_ranger" => d.top,
         Hat::Hardhat if d.mark != Mark::Lamp => WHITE,
         Hat::Nurse | Hat::Alpine => WHITE,

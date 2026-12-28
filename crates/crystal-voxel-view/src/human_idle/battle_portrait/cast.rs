@@ -277,6 +277,18 @@ impl BattlePortrait {
                 [-141, -107],
                 0,
             ),
+            "mn_city_cyclist_m_wardrobe_amber" => pose(
+                [580, 1880, 560], [-465, 1870, 580], [260, 160], [90, -35], 40,
+            ),
+            "mn_city_cyclist_m_wardrobe_wine" => pose(
+                [510, 1580, 700], [-700, 1950, 630], [490, -150], [245, 100], 190,
+            ),
+            "mn_city_cyclist_f_wardrobe_braid" => pose(
+                [625, 1950, 610], [-235, 1600, 470], [300, 145], [-115, -70], 35,
+            ),
+            "mn_city_cyclist_f_wardrobe_basket" => pose(
+                [790, 2320, 480], [-430, 1820, 585], [285, -145], [130, 65], 15,
+            ),
             "mn_city_cyclist_f" => pose(
                 [560, 1780, 870],
                 [-670, 1930, 850],

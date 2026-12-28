@@ -49,7 +49,12 @@ impl Expression {
         const RUSSET: u32 = 0x9a4033;
         const SLATE: u32 = 0x4b5a72;
         // The final two columns control eye spacing and cant in thousandths of a bind unit.
-        let (gaze, mouth, iris, spacing, tilt) = match d.semantic_source() {
+        let (gaze, mouth, iris, spacing, tilt) = match d.source {
+            "mn_city_cyclist_m_wardrobe_amber" => (Wise, Calm, HONEY, 225, 6),
+            "mn_city_cyclist_m_wardrobe_wine" => (Bold, Grin, COCOA, 221, 19),
+            "mn_city_cyclist_f_wardrobe_braid" => (Sharp, Set, HONEY, 209, 23),
+            "mn_city_cyclist_f_wardrobe_basket" => (Kind, Laugh, TEAL, 219, -6),
+            _ => match d.semantic_source() {
             "mn_leader_varel" => (Sharp, Calm, 0x086a86, 209, 25),
             "mn_leader_torven" => (Closed, Grin, MOSS, 215, 6),
             "mn_leader_avrin" => (Sharp, Smirk, PLUM, 214, 31),
@@ -164,6 +169,7 @@ impl Expression {
             source if source.starts_with("mn_var_scientist_") => (Curious, Smirk, HONEY, 228, 10),
             source if source.starts_with("mn_var_fisher_") => (Wise, Calm, MOSS, 229, -7),
             _ => (Kind, Smile, COCOA, 215, 0),
+        },
         };
         // These twelve existing wardrobe actors receive individual
         // expressions, not a single expression inherited by a whole class.

@@ -133,7 +133,6 @@ pub(super) const ASSIGNMENTS: &[(&str, &str, &str)] = &[
     ("mn_local_baker", "MN_SC_BAKER", "mn_local_baker_wardrobe_gray"),
     ("mn_local_baker", "MnFairCurdsVendor", "mn_local_baker_wardrobe_gold"),
     ("mn_local_baker", "MnFairKettleVendor", "mn_local_baker_wardrobe_gray"),
-    ("mn_local_baker", "MnFairMilkVendor", "mn_local_baker_wardrobe_gold"),
     ("mn_local_birder", "MN_ITASCA_OBSERVER", "mn_local_birder_wardrobe_crowd_08"),
     ("mn_local_birder", "MN_NEIGHBOR_BRAINERD_DUCKS", "mn_local_birder_wardrobe_crowd_07"),
     ("mn_local_birder", "MN_R03_BIRDWATCHER", "mn_local_birder_wardrobe_crowd_03"),
