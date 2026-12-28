@@ -23,6 +23,7 @@ enum Style {
     Iron,
     Cedar,
     Valley,
+    FrostFootbridge,
 }
 
 // Exact known metatile courses at the original authored crossing
@@ -35,7 +36,7 @@ fn native_block(style:Style,u:i32,v:i32)->u16 {
         Style::StoneArch=>0x9a+(v/2) as u16,
         Style::Iron=>0x80+(u/2) as u16,
         Style::Cedar=>0x91+v as u16,
-        Style::Valley=>0x83+(u/2) as u16,
+        Style::Valley|Style::FrostFootbridge=>0x83+(u/2) as u16,
     }
 }
 struct Span {
@@ -68,8 +69,8 @@ impl Crossings {
             for v in 0..h {
                 for u in 0..w {
                     let role = match style {
-                        Style::Iron | Style::Valley if u == 0 || u == w - 1 => "BRIDGE_EW_RAIL",
-                        Style::Iron | Style::Valley => "BRIDGE_EW_DECK",
+                        Style::Iron | Style::Valley | Style::FrostFootbridge if u == 0 || u == w - 1 => "BRIDGE_EW_RAIL",
+                        Style::Iron | Style::Valley | Style::FrostFootbridge => "BRIDGE_EW_DECK",
                         Style::Cedar => "BRIDGE_NS_DECK",
                         _ if v == 0 || v == h - 1 => "BRIDGE_NS_RAIL",
                         _ => "BRIDGE_NS_DECK",
@@ -94,6 +95,16 @@ impl Crossings {
                         field.block(x*2,y*2)==Some(0x83+(x-9) as u16))) =>
             {
                 add(Style::Valley,18,2,6,6);
+            }
+            // Actual Route 5 south footbridge is one native 83/84/85
+            // row. The 96x32 rail/deck layer retained the old summer
+            // references even in snow. Keep its clear art and exact role.
+            ("MnR05C00R02", "mn_headwaters")
+                if snow && (map.attributes.width,map.attributes.height)==(32,8)
+                    && (10..=12).all(|x|field.block(x*2,12)==Some(0x83+(x-10) as u16))
+                    && tileset.palette_map.get(6)==Some(&0) && tileset.palette_map.get(0x4a)==Some(&0) =>
+            {
+                add(Style::FrostFootbridge,20,12,6,2);
             }
             ("MnR15C00R00", "mn_shiner_narrows") => add(Style::Narrows, 38, 25, 8, 6),
             ("MnMinneapolis", "mn_minneapolis_city") => {
@@ -129,6 +140,7 @@ impl Crossings {
                 Style::Iron => p.iron(self.snow),
                 Style::Cedar => p.cedar(self.snow),
                 Style::Valley => p.valley(self.snow),
+                Style::FrostFootbridge => p.frost_footbridge(),
             }
         }
     }
@@ -393,6 +405,15 @@ impl Brush<'_> {
         }
     }
 
+    fn frost_footbridge(&mut self) {
+        for v in 0..32 {for u in 0..96 {
+            let Some(at)=self.window.offset(self.origin[0]+u,self.origin[1]+v)else{continue;};
+            if self.data.get(at+3)!=Some(&255){continue;}
+            let source=[self.data[at],self.data[at+1],self.data[at+2]];
+            if let Some(ink)=craft::frost_footbridge(u,v,source,self.window.night){self.dot(u,v,ink);}
+        }}
+    }
+
     fn valley(&mut self, snow: bool) {
         for v in 0..96 {
             for u in 0..96 {
@@ -437,7 +458,8 @@ mod exact_crossing_courses {
             (Style::StoneArch,4,6,vec![0x9a,0x9b,0x9c]),
             (Style::Iron,6,2,vec![0x80,0x81,0x82]),
             (Style::Cedar,2,2,vec![0x91,0x92]),
-            (Style::Valley,6,6,vec![0x83,0x84,0x85])];
+            (Style::Valley,6,6,vec![0x83,0x84,0x85]),
+            (Style::FrostFootbridge,6,2,vec![0x83,0x84,0x85])];
         for (style,w,h,expected) in cases {
             let found=(0..h).flat_map(|v|(0..w).map(move|u|native_block(style,u,v)))
                 .collect::<std::collections::BTreeSet<_>>();

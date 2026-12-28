@@ -1,6 +1,21 @@
 //! Original pixel material drawings for two authenticated native bridges.
 //! Coordinates are source-world pixels, not screen/camera phase. Both
 //! functions paint only existing opaque bridge-layer pixels.
+/// Route 5's original short open road bridge is a native speckled
+/// compacted deck and a single 8px iron rail on each bank. Frost only
+/// the observed raw palette; never replace a later artist's distinct ink.
+pub(in crate::bevy_shell) fn frost_footbridge(u:i32,v:i32,source:[u8;3],night:bool)->Option<u32> {
+    if !(0..96).contains(&u) || !(0..32).contains(&v) {return None;}
+    let rail=u<8 || u>=88;
+    let day=match (source,night) {
+        ([222,255,222]|[231,255,132],false)|([123,115,198],true)=>0xd5e4ef,
+        ([173,173,173],false)|([90,90,156],true)=>if rail {0xe6f2f7}else{0xb8cee0},
+        ([107,107,107],false)|([57,57,99],true) if rail=>0x778e9d,
+        ([57,57,57],false)|([0,0,0],true) if rail=>0x394b59,
+        _=>return None,
+    };
+    Some(day)
+}
 pub(in crate::bevy_shell) fn valley(u: i32, v: i32, snow: bool) -> u32 {
     let side = u.min(95 - u);
     let left = u < 48;
@@ -236,5 +251,23 @@ mod tests {
         let line = |x| (0..32).map(|y| prairie(x, y, true)).collect::<Vec<_>>();
         assert_ne!(line(36), line(4), "snow wear phase must not reset at seam");
         assert_ne!(line(31), line(32));
+    }
+}
+
+#[cfg(test)]
+mod frost_footbridge_tests {
+    use super::*;
+    #[test] fn native_short_bridge_frost_keeps_unknown_art_and_outside_extent() {
+        for (base,fleck,rail,deep,night) in [([222,255,222],[173,173,173],[107,107,107],[57,57,57],false),([123,115,198],[90,90,156],[57,57,99],[0,0,0],true)] {
+            assert_eq!(frost_footbridge(35,15,base,night),Some(0xd5e4ef));
+            assert_eq!(frost_footbridge(35,15,fleck,night),Some(0xb8cee0));
+            assert_eq!(frost_footbridge(3,15,fleck,night),Some(0xe6f2f7));
+            assert_eq!(frost_footbridge(92,15,rail,night),Some(0x778e9d));
+            assert_eq!(frost_footbridge(3,15,deep,night),Some(0x394b59));
+            assert!(frost_footbridge(40,15,rail,night).is_none());
+            assert!(frost_footbridge(40,15,[55,100,200],night).is_none());
+            assert!(frost_footbridge(96,15,base,night).is_none());
+            assert!(frost_footbridge(15,32,base,night).is_none());
+        }
     }
 }

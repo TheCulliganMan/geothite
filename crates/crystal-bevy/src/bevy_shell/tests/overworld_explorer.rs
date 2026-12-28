@@ -454,6 +454,49 @@ fn route3_native_north_bridge_has_seasonal_stone_deck() -> Result<()> {
     Ok(())
 }
 
+/// The short south Route 5 bridge is an independent native course.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route5_native_short_bridge_snow_replaces_only_legacy_lawn_and_iron() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnR05C00R02";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(32,8),"actual short bridge extent");
+    ensure!(map.attributes.tileset_name=="mn_headwaters","actual short bridge bank");
+    let blocks=map.blocks.clone();
+    ensure!(&blocks[6*32+10..6*32+13]==[0x83,0x84,0x85],"actual short bridge course");
+    let collision=&runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    let mounted=runtime.materialize_runtime_files()?;
+    let layout=fs::read(mounted.runtime_assets().join("data/tilesets/mn_headwaters_metatiles.bin"))?;
+    for (block,glyphs,roles) in [
+        (0x83,[74,6,6,6,74,6,6,6,74,6,6,6,74,6,6,6],["BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK"]),
+        (0x84,[6;16],["BRIDGE_EW_DECK";4]),
+        (0x85,[6,6,6,74,6,6,6,74,6,6,6,74,6,6,6,74],["BRIDGE_EW_DECK","BRIDGE_EW_RAIL","BRIDGE_EW_DECK","BRIDGE_EW_RAIL"]),
+    ] {
+        ensure!(&layout[block*16..block*16+16]==&glyphs,"original native glyph course");
+        ensure!(collision[&format!("{block:02x}")].iter().map(String::as_str).eq(roles),"original bridge collision");
+    }
+    let section=Section{map:name.into(),x:0,y:0,width:64,height:16};
+    for (date,hour,frost) in [(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let legacy=if hour==12 {[222,255,222]}else{[123,115,198]};
+        let powder=if hour==12 {[213,228,239]}else{[106,128,204]};
+        let mut old=0;let mut coated=0;
+        for y in 192..224 {for x in 320..416 {
+            let rgb=pixels.get_pixel(x,y).0;
+            ensure!(rgb[3]==255,"exact bridge layer remained opaque");
+            if rgb[..3]==legacy {old+=1;}
+            if rgb[..3]==powder {coated+=1;}
+        }}
+        if frost {ensure!(old==0 && coated>=2400,"actual short bridge powder missing: {old} {coated}");}
+        else {ensure!(old>=2400,"clear bridge was incorrectly altered");}
+    }
+    ensure!(runtime.data().maps[name].blocks==blocks,"visual polish mutated source");
+    Ok(())
+}
+
 /// Actual valley stone banks use solid BUOY quadrants, not ice. Their
 /// original amber stone pigment must be winter-integrated without tinting
 /// the adjacent open river, timber walls, or any bridge source.
