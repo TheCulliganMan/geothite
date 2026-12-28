@@ -304,3 +304,8 @@
 "crystal-bevy"	"ignored"	"CRYSTAL_GYM_TEST_PACK"	"NORTHSTAR_STORY_PROOF_DIR"	"story"	"cinematic_brannic_capitol_badge_keeps_unresolved_depot_objective_visible"
 "crystal-voxel-view"	"normal"	""	""	"species"	"rimefoil_four_broad_spatial_sails_read_from_both_oblique_sides"
 "crystal-voxel-view"	"normal"	""	""	"species"	"rimefoil_broad_ice_sails_keep_native_wing_attachment_and_motion"
+"crystal-bevy"	"normal"	""	""	"art"	"private_shore_uses_native_stone_and_water_only_and_preserves_other_phases"
+"crystal-bevy"	"normal"	""	""	"art"	"detroit_middle_pier_alias_matches_real_timber_and_rejects_other_roles"
+"crystal-bevy"	"ignored"	"MN_BADGE_TRAILS_PACK"	"NORTHSTAR_DETROIT_PIER_PROOF_DIR"	"art"	"detroit_lakes_native_pier_middle_matches_snowy_tip_without_water_changes"
+"crystal-voxel-view"	"normal"	""	""	"species"	"pelletor_two_rear_molten_ports_are_physical_recesses_with_dark_divider"
+"crystal-voxel-view"	"normal"	""	""	"species"	"pelletor_twin_rear_ports_follow_native_body_and_all_motion_clips"
