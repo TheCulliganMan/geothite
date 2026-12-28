@@ -1332,6 +1332,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     var cave_portal = false;
     var styled_outdoor_rock = false;
     var source_painted = source_atlas;
+    var spoon_finish = -1.0;
     var atlas_paint = false;
     var source_paving = false;
     var source_road = false;
@@ -1378,6 +1379,9 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     city_source_window = in.uv.y >= 1280.0 && in.uv.y <= 1280.25;
     // Motion tags use the original model pigments; the second component
     // is packed wheel displacement, not a texture or emissive UV address.
+    if in.uv.x>=86609.5 && in.uv.x<86613.5 {
+        spoon_finish=round(in.uv.x-86610.0);
+    }
     let fair_ride = in.uv.x >= 86499.5 && in.uv.x < 86503.5;
     atlas_paint = abs(in.uv.x - 86400.0) < 0.5 || fair_ride;
     source_road=in.uv.x>=79500.0 && in.uv.x<81500.0
@@ -2557,6 +2561,33 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         }
     }
     shaded *= woodland_floor_light;
+    // Spoonbridge's authenticated material roles survive the basin fitting
+    // pass. The berry is clear-coated lacquer, not flat saturated plastic.
+    // Steel reflects broad sky and dark surroundings; the bronze stem has
+    // quieter optics. Camera and light changes move the reflection naturally.
+    if spoon_finish>=1.0 && spoon_finish<=3.0 {
+        let normal=normalize(surface.world_normal);
+        let facing=max(dot(normal,sun_direction),0.0);
+        let view_cos=clamp(abs(dot(normal,surface.V)),0.0,1.0);
+        let reflected=reflect(-surface.V,normal);
+        let sky=smoothstep(-0.18,0.72,reflected.y);
+        let fresnel=0.04+0.96*pow(1.0-view_cos,5.0);
+        let hv=normalize(surface.V+sun_direction+vec3<f32>(0.0001));
+        let nh=max(dot(normal,hv),0.0);
+        let base=surface.material.base_color.rgb;
+        let lacquer=spoon_finish==1.0;
+        let steel=spoon_finish==3.0;
+        let frosted=select(0.0,smoothstep(0.77,0.93,base.b),steel);
+        let diffuse=base*(indirect_occlusion*ambient_tint*(0.26+0.30*max(normal.y,0.0))*ambient_gain
+            +sun_tint*sun_gain*visibility*(0.10+0.62*facing));
+        let environment=mix(vec3<f32>(0.10,0.16,0.20),vec3<f32>(0.74,0.86,0.98),sky);
+        let reflectance=select(select(0.13,0.20,lacquer),0.54,steel)*(1.0-0.72*frosted);
+        let environment_light=environment*(0.38*ambient_gain+0.62*sun_gain)*reflectance*(0.38+0.62*fresnel);
+        let highlight=pow(nh,select(select(24.0,76.0,lacquer),42.0,steel))*facing
+            *sun_gain*visibility*(1.0-0.86*frosted);
+        shaded=diffuse*select(1.0,0.72,steel)+environment_light
+            +sun_tint*highlight*select(select(0.16,0.48,lacquer),0.64,steel);
+    }
     if water_reflection.w > 0.5 {
         // Camera-dependent sky sheen and the actual directional light reflect
         // off the level water surface. Real scene shadows still suppress direct sun;
