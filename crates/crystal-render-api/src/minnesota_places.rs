@@ -85,6 +85,24 @@ pub fn winter_vegetation_inks(print: &Print) -> Option<[[u8; 3]; 4]> {
     outdoors::winter_vegetation_inks(print)
 }
 
+/// The same authored ink identity has different rights on native ground.
+/// A frost/track/drift print is physical snow, not a permanent blue decal.
+/// Seasonal lake surfaces already have their own pressure-crack, fishing hole
+/// and shelter art: never paint a second floor mark over those live aliases.
+/// Ordinary water motifs retain their source colors on open water.
+pub fn seasonal_ground_inks(
+    print: &Print,
+    snow: bool,
+    seasonal_ice: bool,
+    liquid: bool,
+) -> Option<[[u8;3];4]> {
+    if seasonal_ice || snow_only(print) && (!snow || liquid) {
+        return None;
+    }
+    Some(if snow {winter_vegetation_inks(print).unwrap_or(print.inks)}else{print.inks})
+}
+
+
 #[cfg(test)]
 mod tests {
     use super::{Print, draw};
@@ -170,6 +188,35 @@ mod tests {
             });
             assert!(snow > 0 && normal > 0, "{map}");
         }
+    }
+
+    #[test]
+    fn exact_route14_snow_marks_and_route8_leaves_follow_native_ground() {
+        let mut winter=0;
+        draw("MnR14C01R00",&mut |p| {
+            if super::snow_only(&p) {
+                winter+=1;
+                assert_eq!(super::seasonal_ground_inks(&p,false,false,false),None);
+                assert_eq!(super::seasonal_ground_inks(&p,true,false,false),Some(p.inks));
+                assert_eq!(super::seasonal_ground_inks(&p,true,false,true),None,"no paw or frost print on liquid");
+                assert_eq!(super::seasonal_ground_inks(&p,true,true,false),None,"native ice and rod holes retain own art");
+            }
+        });
+        assert_eq!(winter,11);
+        let mut dormant=0;
+        draw("MnR08C00R01",&mut |p| {
+            if let Some(winter_inks)=super::winter_vegetation_inks(&p) {
+                dormant+=1;
+                assert_eq!(super::seasonal_ground_inks(&p,false,false,false),Some(p.inks));
+                assert_eq!(super::seasonal_ground_inks(&p,true,false,false),Some(winter_inks));
+            }
+        });
+        assert!(dormant>0);
+        draw("MnMilleLacs",&mut |p| {
+            if !super::snow_only(&p) {
+                assert_eq!(super::seasonal_ground_inks(&p,true,true,false),None);
+            }
+        });
     }
 
     #[test]
