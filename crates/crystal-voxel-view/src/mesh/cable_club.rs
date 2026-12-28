@@ -272,6 +272,65 @@ pub(super) fn append(
     append_regional(mesh, cells, g, p, claimed, false)
 }
 
+// The expanded Northstar Link Club has three distinct service names in its
+// real native drawing. Each verified open portal owns its own architectural
+// lintel; the old shape-only refit dropped those headings altogether.
+fn service_label(n: &Network) -> Option<(&'static str, [f32;3])> {
+    if n.finish != Finish::Doorway { return None; }
+    match n.anchor {
+        [8, 0] => Some(("TRADE", [0.68,0.08,0.10])),
+        [16, 0] => Some(("BATTLE", [0.10,0.30,0.67])),
+        [25, 3] => Some(("TIME", [0.82,0.43,0.07])),
+        _=>None,
+    }
+}
+fn service_glyph(c: u8) -> [u8; 5] {
+    match c {
+        b'A'=>[2,5,7,5,5], b'B'=>[6,5,6,5,6], b'D'=>[6,5,5,5,6],
+        b'E'=>[7,4,6,4,7], b'I'=>[7,2,2,2,7], b'L'=>[4,4,4,4,7],
+        b'M'=>[5,7,7,5,5], b'R'=>[6,5,6,5,5], b'T'=>[7,2,2,2,2],
+        _=>[0;5],
+    }
+}
+fn append_service_label(out: &mut SurfaceMeshData, n: &Network, west: f32, south: f32, width: f32, unit: f32) -> bool {
+    let Some((name, accent)) = service_label(n) else { return false; };
+    use super::interior_surfaces::architecture_box as box_;
+    // All geometry stays over the exact native source portal footprint and
+    // above the actor-height opening. Two narrow metal uprights meet its
+    // original frame. Shallow beveled fascia holds a high-contrast face.
+    let from = if n.anchor == [25,3] {17.6} else {23.7};
+    let top=30.4;
+    let y0=24.0;
+    let front=south-0.14*unit;
+    let back=south-2.65*unit;
+    let actual_w=width;
+    let post=0.78*unit;
+    let rim=0.35*unit;
+    for x in [west+0.78*unit, west+actual_w-1.56*unit] {
+        box_(out,[x,x+post,from*unit,y0*unit,back,front-0.55*unit],[0.42,0.57,0.65]);
+    }
+    box_(out,[west,west+actual_w,y0*unit,top*unit,back,front-rim],[0.20,0.31,0.39]);
+    box_(out,[west+rim,west+actual_w-rim,(y0+0.35)*unit,(top-0.35)*unit,front-rim,front],accent);
+    // Physical lettering is sized by the actual available width, not by the
+    // tile atlas and not by an aspect-distorted texture on a sloped header.
+    let slots=(name.len()*4-1) as f32;
+    let pitch=((actual_w-1.7*unit)/slots).min(0.9*unit);
+    let left=west+(actual_w-slots*pitch)*0.5;
+    let height=0.89*unit;
+    let bottom=(y0+1.0)*unit;
+    for (i,c) in name.bytes().enumerate() {
+        for (r,bits) in service_glyph(c).into_iter().enumerate() {
+            for j in 0..3 {
+                if bits&(4>>j)==0 {continue;}
+                let x=left+(i*4+j) as f32*pitch;
+                let y=bottom+(4-r) as f32*height;
+                box_(out,[x,x+pitch,y,y+height,front,front+0.11*unit],[0.98,0.96,0.82]);
+            }
+        }
+    }
+    true
+}
+
 pub(super) fn append_regional(
     mesh: &mut TerrainMeshData,
     cells: &[&VisualTile],
@@ -371,6 +430,9 @@ pub(super) fn append_regional(
                         18. * g.tile_height / 8.,
                         6. * g.tile_height / 8.,
                     );
+            }
+            if regional_refit && is_door {
+                append_service_label(&mut mesh.solid,p.network,w,south,width as f32*g.tile_width,g.tile_height/8.);
             }
         }
         for i in p.indices(g.width) {

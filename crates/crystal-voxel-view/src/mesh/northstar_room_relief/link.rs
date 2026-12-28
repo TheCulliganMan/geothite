@@ -130,8 +130,15 @@ fn glyph(c: u8) -> [u8; 5] {
     }
 }
 fn raised_label(k: &mut Kit<'_>, text: &str) {
-    let pitch = 0.27_f32.min(13.9 / (text.len() * 4 - 1) as f32);
-    let left = 8. - (text.len() * 4 - 1) as f32 * pitch / 2.;
+    let height = 0.78;
+    let slots = (text.len() * 4 - 1) as f32;
+    let pitch = (height * k.scale[1] / k.scale[0]).min(13.9 / slots);
+    // The lobby sign is located immediately above the first staffed portion
+    // of the long network counter. Pod rooms use a centered physical sign.
+    let left = if plans()[k.plot.plan].style == "link-lobby" {
+        1.0
+    } else { 8. - slots * pitch / 2. };
+
     for (i, c) in text.bytes().enumerate() {
         for (row, bits) in glyph(c).into_iter().enumerate() {
             for column in 0..3 {
@@ -139,8 +146,8 @@ fn raised_label(k: &mut Kit<'_>, text: &str) {
                     continue;
                 }
                 let x = left + (4 * i + column) as f32 * pitch;
-                let y = 21.5 - (row + 1) as f32 * 0.36;
-                k.block([x, x + pitch, y, y + 0.36, 15.88, 16.0], CREAM);
+                let y = 22.65 - (row + 1) as f32 * height;
+                k.block([x, x + pitch, y, y + height, 15.90, 16.0], CREAM);
             }
         }
     }
@@ -158,9 +165,9 @@ fn rear(k: &mut Kit<'_>, p: &[&Plot]) {
         k.block([a + 0.3, b - 0.3, 7.5, 16.2, 15.95, 15.97], CASE);
         k.block([a + 0.45, b - 0.45, 15.2, 16.0, 15.98, 16.0], SCREEN);
     }
-    k.block([0.5, 15.5, 19.1, 22.1, 15.55, 15.85], DARK);
+    k.block([0.5, 15.5, 18.4, 23.20, 15.55, 15.85], DARK);
     k.block(
-        [0.7, 15.3, 21.7, 22.04, 15.95, 16.0],
+        [0.7, 15.3, 22.85, 23.14, 15.95, 16.0],
         accent(&plans()[k.plot.plan].style),
     );
     let label = match plans()[k.plot.plan].style.as_str() {
