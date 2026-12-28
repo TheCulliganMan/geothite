@@ -433,7 +433,8 @@ fn append_fleet(
                 level,
                 grid.origin_z + (2. * BRIDGE.z - frame.grid_origin.y as f32) * grid.tile_height,
             ];
-            canal::append(&mut mesh.solid, center, grid);
+            let snow=crate::minnesota::frame_snow_cover(frame,DULUTH,[2.*BRIDGE.x,2.*BRIDGE.z])>=0.5;
+            canal::append(&mut mesh.solid,center,grid,snow);
             quay = true;
         }
         site.append(&mut mesh.solid, base, [width, height, height]);
