@@ -461,6 +461,25 @@ fn details(name: &str, t: f32, pose: &mut Pose) {
                     * Quat::from_rotation_y(-side * 0.16 * (1. - lag));
             }
         }
+        "deepulse" | "noctector" => {
+            // The open cave wings are a real lateral fan. On the return
+            // stroke a compact wrist still flexes, but the adult's long
+            // membrane must not wrap behind the skull and eclipse its own
+            // profile. The attack power stroke remains unchanged.
+            let adult = name == "noctector";
+            let angle = TAU * 6. * t + 0.53 * (TAU * t).sin();
+            let (wave, lag) = angle.sin_cos();
+            let recovery = (0.5 + 0.5 * lag) * wave;
+            let remain = if adult { 0.11 } else { 0.07 };
+            for (arm,tip,side) in [(LEFT,LEFT_TIP,-1.),(RIGHT,RIGHT_TIP,1.)] {
+                pose[arm].rotation *= Quat::from_rotation_y(-side * remain * (1. - lag));
+                pose[tip].rotation *= Quat::from_rotation_y(side * remain * recovery);
+            }
+            let listen = pulse(t,0.23,0.52)-0.65*pulse(t,0.63,0.86);
+            pose[HEAD].rotation *= Quat::from_rotation_y(0.10*listen);
+            pose[CREST].rotation *= Quat::from_rotation_x(-0.14*listen);
+            pose[RIGHT_CREST].rotation *= Quat::from_rotation_x(0.10*listen);
+        }
         "flurrit" | "hareskift" | "velvawn" | "kindlit" | "rimepelt" | "borealynx" => {
             // Pick up a sound with one ear, listen with the other, release.
             let long = matches!(name, "flurrit" | "hareskift");
