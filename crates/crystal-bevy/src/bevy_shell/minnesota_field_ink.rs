@@ -80,6 +80,7 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+mod r3_ornamental_pond;
 mod r18_corner;
 /// The fixed map-space pressure fracture field, also used by the blocked
 /// rocks and rushes embedded in the actual frozen Preserve lakes.
@@ -795,6 +796,24 @@ pub(super) fn seasonal_water_paint<'a>(
         frame.palette=[if night{[101,112,204]}else{[213,228,239]},ice[0],ice[2],ice[1]];
         frame.indices=r18_corner::indices([(position[0]+chart[0])*8,(position[1]+chart[1])*8],dynamic_ice::ink);
         return Some(Paint{slot,fill:Fill::Tile});
+    }
+    // Route 3's fenced ornamental pool freezes visually, retaining the
+    // real upper timber edge and lower marked buoy course. Neither is
+    // a fishing opening or a new walkable access to the standing basin.
+    if phase.frozen() && name=="MnR03C00R01"
+        && let Some(roles)=super::tileset_collision_tokens(source.tileset,block)
+        && let Some(art)=layout.get(usize::from(block)*16..usize::from(block)*16+16)
+        && let Some(&palette)=source.tileset.palette_map.get(usize::from(glyph))
+        && let Some(light)=landscape::Light::for_time(&source.art_key.time_of_day)
+    {
+        if raw=="WATER" && r3_ornamental_pond::top(name,&source.tileset.tileset_id,position,block,art,glyph,&roles,palette)
+            && r3_ornamental_pond::paint_top(frame,light) {
+            return Some(Paint{slot,fill:Fill::Tile});
+        }
+        if raw=="BUOY" && r3_ornamental_pond::lower(name,&source.tileset.tileset_id,position,block,art,glyph,&roles,palette)
+            && r20_buoy::paint(frame,light,true) {
+            return Some(Paint{slot,fill:Fill::Tile});
+        }
     }
     // The park pool edge uses actual WALL quadrants with some water art.
     // Preserve the stone perimeter and fence, but freeze the underlying

@@ -537,6 +537,50 @@ fn route18_native_diagonal_shore_masks_freeze_without_changing_floor() -> Result
     Ok(())
 }
 
+/// Route 3's southern ornamental water garden is fenced, isolated from
+/// the actual northern river, and must visually freeze without rod access.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route3_south_native_ornamental_pool_freezes_but_separate_river_stays_open() -> Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::world::{collision::permissions,map::TilePosition};
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnR03C00R01";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(21,8));
+    ensure!(map.attributes.tileset_name=="mn_headwaters");
+    let blocks=map.blocks.clone();
+    let raw=&runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    let mut count=[0,0];
+    for y in 0..16 {for x in 0..42 {
+        let b=blocks[y/2*21+x/2];
+        let role=&raw[&format!("{b:02x}")][y%2*2+x%2];
+        let p=TilePosition::new(x as i16,y as i16);
+        if role=="WATER"{
+            let pond=winter_water::standing_basin(name,p);count[usize::from(!pond)]+=1;
+            ensure!(winter_water::effective_permission(name,Phase::Frozen,p,42,16,permissions::WATER)
+                ==if pond{permissions::WALL}else{permissions::WATER});
+            ensure!(winter_water::effective_permission(name,Phase::Open,p,42,16,permissions::WATER)==permissions::WATER);
+            ensure!(!winter_water::ice_hole(name,p,42,16)&&winter_water::ice_shack_origin(name,p).is_none());
+        }
+    }}
+    ensure!(count==[38,44],"exact ornamental pond/flow footprint");
+    let section=Section{map:name.into(),x:0,y:0,width:42,height:16};
+    for (date,hour,frost) in [(green,12,false),(green,22,false),(snow,12,true),(snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let liquid=if hour==12 {[49,148,222]}else{[24,24,82]};
+        let count_liquid=|gx:u32,gy:u32| (0..16).flat_map(|y|(0..16).map(move|x|(x,y)))
+            .filter(|&(x,y)|pixels.get_pixel(gx*16+x,gy*16+y).0[..3]==liquid).count();
+        ensure!(count_liquid(25,1)>40,"separate northern river didn't remain liquid");
+        if frost {ensure!(count_liquid(31,12)==0,"enclosed ornamental pool still visibly liquid");}
+        else {ensure!(count_liquid(31,12)>40,"warm original ornamental pool changed");}
+    }
+    ensure!(runtime.data().maps[name].blocks==blocks);
+    Ok(())
+}
+
 /// Actual valley stone banks use solid BUOY quadrants, not ice. Their
 /// original amber stone pigment must be winter-integrated without tinting
 /// the adjacent open river, timber walls, or any bridge source.

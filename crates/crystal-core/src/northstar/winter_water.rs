@@ -12,7 +12,7 @@ pub fn seasonal_water_map(map: &str) -> bool {
         | "MnBrainerd" | "MnGrandRapids" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
         | "MnR11C00R01" | "MnR11C00R02"
-        | "MnR01C00R00" | "MnR05C00R00" | "MnR05C00R01"
+        | "MnR01C00R00" | "MnR03C00R01" | "MnR05C00R00" | "MnR05C00R01"
         | "MnR06C00R00" | "MnR06C00R01"
         | "MnR09C00R00" | "MnR09C01R00" | "MnR09C01R01"
         | "MnR10C00R00" | "MnR10C01R00"
@@ -51,6 +51,15 @@ pub fn seasonal_raw(map: &str, raw: u8) -> bool {
         (formerly_frozen(map) && matches!(raw, permissions::ICE | permissions::ICE_2B)))
 }
 
+/// The fenced ornamental pond on Route 3's south approach occupies 38
+/// original WATER cells. Its full north/east/west WALL perimeter and
+/// southern BUOY chain have no entry or fishing access. It freezes
+/// visually like the park sculpture pond, not as a new traversable lake.
+pub fn r3_ornamental_pond(tile: TilePosition)->bool {
+    ((28..=35).contains(&tile.x) && (10..=13).contains(&tile.y))
+        || ((29..=34).contains(&tile.x) && tile.y==14)
+}
+
 /// On a mixed watershed, only the separately authored and collision-audited
 /// standing basin freezes. Bounds are native 16px movement coordinates.
 pub fn standing_basin(map: &str, tile: TilePosition) -> bool {
@@ -62,6 +71,7 @@ pub fn standing_basin(map: &str, tile: TilePosition) -> bool {
         // component with no map-edge connection or waterfall. The boardwalk
         // and dry mill shore remain native; no other river is changed.
         "MnGrandRapids" => (6..=41).contains(&tile.x) && (34..=43).contains(&tile.y),
+        "MnR03C00R01" => r3_ornamental_pond(tile),
         "MnR01C00R00" => (4..=7).contains(&tile.x) && (4..=7).contains(&tile.y),
         "MnR05C00R00" => (6..=13).contains(&tile.x) && (6..=11).contains(&tile.y),
         "MnR05C00R01" => (48..=57).contains(&tile.x) && (12..=19).contains(&tile.y),
@@ -392,6 +402,7 @@ pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
     if phase == Phase::Open {
         return if matches!(raw, permissions::WATER | permissions::WATER_21) { raw } else { permissions::WATER };
     }
+    if map=="MnR03C00R01" && r3_ornamental_pond(tile) { return permissions::WALL; }
     if ice_shack_origin(map,tile).is_some() { return permissions::WALL; }
     // The lower sculpture pond is ornamental and enclosed. The actual
     // Rose Walk runtime overlay adds the upper pond's public piers; that
@@ -559,4 +570,27 @@ fn north_shore_ponds_freeze_without_superior_or_waterfalls() {
         assert_eq!(effective_permission(map,Phase::FrozenLocked,p(ice),64,48,permissions::WATER),permissions::WALL);
         assert_eq!(effective_permission(map,Phase::Open,p(ice),64,48,permissions::WATER),permissions::WATER);
     }
+}
+
+
+#[cfg(test)]
+#[test]
+fn r3_fenced_pond_freezes_as_blocked_ornament_not_a_new_fishing_or_route_access() {
+    let map="MnR03C00R01";
+    let mut count=0;
+    for y in 0..16 {for x in 0..42 {
+        let p=TilePosition::new(x,y);
+        let inside=r3_ornamental_pond(p);
+        if inside {count+=1;}
+        assert_eq!(seasonal_raw_at(map,p,permissions::WATER),inside);
+        for phase in [Phase::Frozen,Phase::FrozenLocked] {
+            assert_eq!(effective_permission(map,phase,p,42,16,permissions::WATER),
+                if inside {permissions::WALL}else{permissions::WATER});
+        }
+        assert_eq!(effective_permission(map,Phase::Open,p,42,16,permissions::WATER),permissions::WATER);
+        assert_eq!(effective_permission(map,Phase::Frozen,p,42,16,permissions::FLOOR),permissions::FLOOR);
+        assert!(!ice_hole(map,p,42,16));assert!(ice_shack_origin(map,p).is_none());
+    }}
+    assert_eq!(count,38);
+    assert!(!seasonal_water_map("MnR03C00R00"));
 }
