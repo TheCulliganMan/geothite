@@ -6,7 +6,7 @@ use crystal_core::northstar::tree_seasons::shore::{ShoreTree,half_at};
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(GroveFamily,f32)>{
     let correct_bank=match map{
         "MnDuluth"=>matches!(s.tileset_id.as_ref(),"mn_duluth_expanded"|"johto_modern"),
-        "MnR11C00R00"|"MnR11C00R01"|"MnR11C00R02"|"MnR11C00R03"|"MnR11C01R00"|"MnR11C01R03"|"MnR13C00R00"|"MnR13C00R01"|"MnR13C00R02"=>s.tileset_id.as_ref()=="johto",
+        "MnDevilsKettle"|"MnR11C00R00"|"MnR11C00R01"|"MnR11C00R02"|"MnR11C00R03"|"MnR11C01R00"|"MnR11C01R03"|"MnR13C00R00"|"MnR13C00R01"|"MnR13C00R02"=>s.tileset_id.as_ref()=="johto",
         _=>false,
     };
     if height!=4||!correct_bank
@@ -25,6 +25,20 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 #[cfg(test)]
 mod tests{
  use super::*;
+ #[test]fn kettle_natural_forest_source_matches_shore_clear_and_snow_without_rim_claims(){
+    let mut count=0;
+    for y in (0..72).step_by(4){for x in (0..80).step_by(2){
+        let p=[x,y];let map="MnDevilsKettle";
+        let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_row:0,subtile_column:(x%4)as u8,tile_index:0x1e};
+        let Some(kind)=half_at(map,p)else{assert!(screen(map,p,&s,4,false).is_none());continue;};
+        let (GroveFamily::Minnesota{tree:clear,..},scale)=screen(map,p,&s,4,false).unwrap()else{panic!()};
+        assert_eq!(screen(map,p,&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+        assert_eq!(matches!(kind,ShoreTree::Aspen|ShoreTree::Tamarack),matches!(clear,Tree::AtlasAspen|Tree::Tamarack));
+        s.metatile_id=0x33;assert!(screen(map,p,&s,4,true).is_none());count+=1;
+    }}
+    assert_eq!(count,354);
+ }
+
  #[test]fn route11_authentic_motorless_woodland_retains_evergreens_and_deciduous_source(){
     for(map,w,expected)in[("MnR11C00R00",128,608),("MnR11C00R01",128,358),("MnR11C00R02",128,432),
         ("MnR11C00R03",128,702),("MnR11C01R00",16,28),("MnR11C01R03",96,8)]{

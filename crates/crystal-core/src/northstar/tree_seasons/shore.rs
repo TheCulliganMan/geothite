@@ -33,6 +33,13 @@ const DULUTH:[u64;46]=[
 0x0,0x1c00c0000000000,0x1c00c0000000000,0x100000000000000,
 0x0,0x0,0x0,0x0,0x0,0x0,
 ];
+// Devil's Kettle original forest, the same twelve exact North Shore
+// recipes but its own classic Shore map salt; separate rock/water rim omitted.
+#[rustfmt::skip]
+const KETTLE:[u64;18]=[
+0xfffff,0xfff07,0xff803,0xff003,0xfe003,0xfc003,0xfc003,0xdc003,0xe0003,0xd8003,
+0xb0003,0x80003,0x8001f,0x8001f,0x8007f,0x81fff,0xe1fff,0xfffff,
+];
 // Route11 native North Shore complete WALL crowns. Twelve exact original
 // 94/95/96/dc..e4 recipes, all f0..fe. Excludes mixed understory, rocks,
 // water and the entirely crown-less east middle sheets.
@@ -88,6 +95,7 @@ const ROUTE13_SOUTH:[u64;16]=[
 pub fn half_at(map:&str,p:[i32;2])->Option<ShoreTree> {
     if p[0]%2!=0||p[1]%4!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u64],[i32;2],&str)=match map{
+        "MnDevilsKettle"=>(20,&KETTLE,[0,0],"MnDevilsKettle"),
         "MnDuluth"=>(64,&DULUTH,[0,0],"MnDuluth"),
         "MnR11C00R00"=>(32,&R11_W0,[0,0],"MnR11"),
         "MnR11C00R01"=>(32,&R11_W1,[0,96],"MnR11"),
@@ -114,6 +122,17 @@ pub fn half_at(map:&str,p:[i32;2])->Option<ShoreTree> {
 #[cfg(test)]
 mod tests {
  use super::*;
+ #[test]fn kettle_complete_original_shore_woodland_excludes_water_and_rock_rim(){
+    let mut count=0;
+    for y in 0..18{for x in 0..20{for side in [0,2]{
+        let p=[x*4+side,y*4];let owned=KETTLE[y as usize]&(1<<x)!=0;
+        let (col,row)=(p[0]/2,p[1]/2+1);let s=salt("MnDevilsKettle");
+        let expected=owned.then(||shore_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+        assert_eq!(half_at("MnDevilsKettle",p),expected);count+=usize::from(owned);
+    }}}
+    assert_eq!(count,354);
+ }
+
  #[test]fn route11_complete_native_shore_crowns_share_the_true_chart_all_sections(){
     let mut counts=[0;6];
     for(i,map,w,rows,chart)in[(0,"MnR11C00R00",32,&R11_W0,[0,0]),(1,"MnR11C00R01",32,&R11_W1,[0,96]),

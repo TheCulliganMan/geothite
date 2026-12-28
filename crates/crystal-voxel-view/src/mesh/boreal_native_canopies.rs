@@ -4,7 +4,7 @@ use crate::foliage::{GroveFamily,Tree};
 use crystal_render_api::VisualTileSource;
 use crystal_core::northstar::tree_seasons::boreal::{BorealTree,half_at,HeadwatersTree,headwaters_half};
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(GroveFamily,f32)>{
-    let bank=match map{"MnBemidji"=>"johto_modern","MnR08C00R00"|"MnR08C00R01"|"MnR08C01R00"|"MnR08C01R01"|"MnR10C00R00"|"MnR20C01R00"|"MnR20C01R01"|"MnR20C00R00"|"MnR20C00R01"|"MnR09C00R00"|"MnR09C00R01"|"MnR09C01R00"|"MnR09C01R01"|"MnR12C00R00"|"MnR12C00R01"|"MnR14C00R00"|"MnR14C00R01"|"MnR14C01R00"|"MnR14C01R01"|"MnR17C00R00"|"MnR17C00R01"|"MnR17C00R02"=>"johto",_=>return None};
+    let bank=match map{"MnBemidji"=>"johto_modern","MnElyShorePass"|"MnR08C00R00"|"MnR08C00R01"|"MnR08C01R00"|"MnR08C01R01"|"MnR10C00R00"|"MnR20C01R00"|"MnR20C01R01"|"MnR20C00R00"|"MnR20C00R01"|"MnR09C00R00"|"MnR09C00R01"|"MnR09C01R00"|"MnR09C01R01"|"MnR12C00R00"|"MnR12C00R01"|"MnR14C00R00"|"MnR14C00R01"|"MnR14C01R00"|"MnR14C01R01"|"MnR17C00R00"|"MnR17C00R01"|"MnR17C00R02"=>"johto",_=>return None};
     if height!=4||s.tileset_id.as_ref()!=bank||s.metatile_id!=5||
         s.tile_index!=0x1e||s.subtile_row!=0||s.subtile_column!=p[0].rem_euclid(4)as u8{return None;}
     if let Some(kind)=headwaters_half(map,p){
@@ -25,6 +25,20 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn ely_pass_native_crown_remains_exact_in_clear_and_snow(){
+    let mut count=0;
+    for y in (0..48).step_by(4){for x in (0..28).step_by(2){
+        let p=[x,y];let map="MnElyShorePass";
+        let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_column:(x%4)as u8,subtile_row:0,tile_index:0x1e};
+        let Some(kind)=half_at(map,p)else{assert!(screen(map,p,&s,4,false).is_none());continue;};
+        let (GroveFamily::Minnesota{tree:clear,..},scale)=screen(map,p,&s,4,false).unwrap()else{panic!()};
+        assert_eq!(screen(map,p,&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+        assert_eq!(matches!(kind,BorealTree::Tamarack|BorealTree::Aspen|BorealTree::Birch),matches!(clear,Tree::Tamarack|Tree::AtlasAspen|Tree::Birch));
+        s.metatile_id=0x33;assert!(screen(map,p,&s,4,true).is_none());count+=1;
+    }}
+    assert_eq!(count,96);
+ }
+
  #[test]fn headwaters_original_southern_boreal_crowns_keep_species_and_exact_owner(){
     for (map,w,expected) in [("MnR08C00R00",128,388),("MnR08C00R01",128,450),("MnR08C01R00",32,170),("MnR08C01R01",32,96)]{
         let mut count=0;
