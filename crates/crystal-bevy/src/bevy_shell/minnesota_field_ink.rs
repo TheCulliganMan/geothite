@@ -45,6 +45,7 @@ mod northern_floor;
 mod regional_trails;
 mod regional_meadows;
 mod regional_canopies;
+mod shiner_crowns;
 mod regional_grass;
 mod regional_crop;
 mod regional_gravel;
@@ -403,6 +404,7 @@ pub(super) struct Sheet<'a> {
     regional_trails: Option<regional_trails::Art<'a>>,
     regional_meadows: Option<regional_meadows::Art<'a>>,
     regional_canopies: Option<regional_canopies::Art<'a>>,
+    shiner_crowns:Option<shiner_crowns::Art<'a>>,
     regional_grass: Option<regional_grass::Art<'a>>,
     regional_crop: Option<regional_crop::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
@@ -443,6 +445,7 @@ impl<'a> Sheet<'a> {
             regional_trails: None,
             regional_meadows: None,
             regional_canopies: None,
+            shiner_crowns:None,
             regional_grass: None,
             regional_crop: None,
             regional_gravel: None,
@@ -546,6 +549,7 @@ pub(super) fn sheet<'a>(
     classic.regional_trails = regional_trails::Art::new(source, layout, tiles, &classic.tiles, ground);
     classic.regional_meadows = regional_meadows::Art::new(source, layout, tiles, ground);
     classic.regional_canopies = regional_canopies::Art::new(source, layout, &classic.tiles, tiles, ground);
+    classic.shiner_crowns=shiner_crowns::Art::new(source,layout,classic.snow);
     classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
     classic.regional_crop = regional_crop::Art::new(source, layout, tiles, ground);
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
@@ -930,6 +934,7 @@ impl Sheet<'_> {
     // thousands of additional 8px materials in the bounded season cache.
     fn place_native(&self,slot:usize,glyph:u8,block:u16,position:[i32;2],animated:bool,
         frame:&mut BattleTransitionTile)->Option<Paint<'_>> {
+        if !animated && self.shiner_crowns.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.rapids_quay.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.shore_terrace.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.route20_islands.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
