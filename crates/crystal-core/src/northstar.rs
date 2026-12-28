@@ -10,6 +10,7 @@ pub mod tree_seasons;
 pub mod lake_groves;
 pub mod winter_scenery;
 pub mod ore_cave_source;
+pub mod winona_lots;
 pub mod weather;
 
 use std::collections::BTreeMap;

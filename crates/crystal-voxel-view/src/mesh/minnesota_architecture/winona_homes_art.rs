@@ -1,13 +1,7 @@
 //! Three original Winona neighborhood identities, using exact source plans.
-pub(super) const BANK: &str = "johto_glacier_rail";
+pub(super) use crystal_core::northstar::winona_lots::BANK;
 pub(super) fn source(x: usize, y: usize) -> (u16, u16) {
-    let block = [[8, 9], [0x1a, 0x11]][y / 4][x / 4];
-    let g = if block == 0x1a {
-        [26, 7, 7, 7, 26, 7, 7, 7, 26, 7, 55, 56, 1, 2, 57, 58][(y % 4) * 4 + x % 4]
-    } else {
-        0
-    };
-    (block, g)
+    crystal_core::northstar::winona_lots::house(x, y).expect("native house phase")
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kind {

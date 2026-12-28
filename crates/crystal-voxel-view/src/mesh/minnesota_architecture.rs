@@ -35,6 +35,7 @@ pub(super) fn reserve_landmarks(
 ) {
     north_districts::reserve_landmarks(frame, cells, g, reserved);
     rochester_clock::reserve(frame,cells,g,reserved);
+    winona_homes::reserve(frame,cells,g,reserved);
     cedar_plaza::reserve(frame, cells, g, reserved);
     shore_gate::reserve(frame,cells,g,reserved);
     winona_mart::reserve(frame,cells,g,reserved);
@@ -49,6 +50,7 @@ pub(super) fn append_landmarks(
 ) {
     north_districts::append_landmarks(mesh, frame, cells, g, claimed);
     rochester_clock::append(mesh,frame,cells,g,claimed);
+    winona_homes::append_landmarks(mesh,frame,cells,g,claimed);
     cedar_plaza::append(mesh, frame, cells, g, claimed);
     shore_gate::append(mesh,frame,cells,g,claimed);
     winona_mart::append(mesh,frame,cells,g,claimed);

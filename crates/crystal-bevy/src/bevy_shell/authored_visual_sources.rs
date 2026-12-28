@@ -206,6 +206,12 @@ impl<'a> Projection<'a> {
         if crystal_core::northstar::winter_scenery::north_timber_source(map,tileset,x,y,block,glyph.into()).is_some() {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
+        // The complete native Glacier homes otherwise lose the lower-left
+        // 1a doorway to a byte-identical Johto donor; Mart a1/a2 similarly
+        // alias to e2/e3. Retain only exact authored parcel phases.
+        if crystal_core::northstar::winona_lots::capture(map,tileset,x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::winter_scenery::outdoor_landmark(map,tileset,x,y,block,row,column,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }
@@ -943,6 +949,25 @@ mod farm_plot_projection_tests {
                 assert_eq!(source.tileset_id.as_ref(),"kanto");
                 assert_eq!(source.metatile_id,if expected_tree {0x0f}else{0x13});
                 assert_eq!(source.tile_index,if expected_tree {[0x40,0x50][dy as usize]+dx as u16}else{glyph.into()});
+            }}
+        }
+    }
+
+    #[test]
+    fn winona_mixed_donor_aliases_restore_exact_native_lots_before_voxel_admission() {
+        use crystal_core::northstar::winona_lots as lots;
+        type Recipe=fn(usize,usize)->Option<(u16,u16)>;
+        for (origin,recipe) in lots::HOUSE_ORIGINS.into_iter().map(|o|(o,lots::house as Recipe)).chain([(lots::MART_ORIGIN,lots::mart as Recipe)]) {
+            for y in 0..8 {for x in 0..8 {
+                let (block,glyph)=recipe(x,y).unwrap();
+                // Exact observed production aliases: the three blank house
+                // courses become johto00, door johto1a, Mart a1/e2 and a2/e3.
+                let (alias,donor)=match block {8|9|0x11=>(0,0),0x1a=>(0x1a,glyph),0xa1=>(0xe2,229),0xa2=>(0xe3,229),_=>(block,glyph)};
+                let mut source=VisualTileSource{tileset_id:"johto".into(),metatile_id:alias,subtile_column:(x%4)as u8,subtile_row:(y%4)as u8,tile_index:donor};
+                let prior=source.clone();let(px,py)=(origin[0]+x as i32,origin[1]+y as i32);
+                Projection::farm_plot_source("MnWinona",lots::BANK,px,py,block,x%4,y%4,glyph as u8,&mut source);
+                assert_eq!(source.tileset_id.as_ref(),lots::BANK);assert_eq!(source.metatile_id,block);assert_eq!(source.tile_index,glyph);
+                let mut outside=prior.clone();Projection::farm_plot_source("MnWinona",lots::BANK,px+128,py,block,x%4,y%4,glyph as u8,&mut outside);assert_eq!(outside,prior);
             }}
         }
     }

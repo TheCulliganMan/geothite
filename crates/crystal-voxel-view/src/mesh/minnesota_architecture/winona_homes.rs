@@ -51,6 +51,101 @@ pub(super) fn locate(
         style: Timber,
     })
 }
+/// Resolve the complete source lot at its actual owner-local coordinates;
+/// reserve it before generic live objects or blank atlas walls can claim it.
+fn lot(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    origin: [i32; 2],
+) -> Option<Facade> {
+    let t = cells.iter().find(|t| {
+        let o = frame.scenery_grid_origin_at(t.column, t.row);
+        frame.scenery_map_at(t.column, t.row) == "MnWinona"
+            && [o.x + t.column as i32, o.y + t.row as i32] == origin
+    })?;
+    let site = locate(cells, g, t, "MnWinona")?;
+    (0..site.height)
+        .all(|y| {
+            (0..site.width).all(|x| {
+                let t = cells[(site.top + y) * g.width + site.left + x];
+                let o = frame.scenery_grid_origin_at(t.column, t.row);
+                frame.scenery_map_at(t.column, t.row) == "MnWinona"
+                    && [o.x + t.column as i32, o.y + t.row as i32]
+                        == [origin[0] + x as i32, origin[1] + y as i32]
+            })
+        })
+        .then_some(site)
+}
+pub(super) fn reserve(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    reserved: &mut [bool],
+) {
+    for origin in crystal_core::northstar::winona_lots::HOUSE_ORIGINS {
+        let Some(s) = lot(frame, cells, g, origin) else {
+            continue;
+        };
+        if (0..s.height).any(|y| (0..s.width).any(|x| reserved[(s.top + y) * g.width + s.left + x]))
+        {
+            continue;
+        }
+        for y in s.top..s.top + s.height {
+            reserved[y * g.width + s.left..y * g.width + s.left + s.width].fill(true);
+        }
+    }
+}
+pub(super) fn append_landmarks(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    claimed: &mut [bool],
+) {
+    for origin in crystal_core::northstar::winona_lots::HOUSE_ORIGINS {
+        let Some(s) = lot(frame, cells, g, origin) else {
+            continue;
+        };
+        if (0..s.height).any(|y| {
+            (0..s.width).any(|x| {
+                let i = (s.top + y) * g.width + s.left + x;
+                claimed[i] || mesh.authored_cells.get(i).is_some_and(Option::is_some)
+            })
+        }) {
+            continue;
+        }
+        let door = [origin[0] / 2 + 1, origin[1] / 2 + 3];
+        if !applies("MnWinona", door, s) {
+            continue;
+        }
+        let snow =
+            crate::minnesota::frame_snow_cover(frame, "MnWinona", door.map(|v| v as f32 * 2.))
+                >= 0.5;
+        // A continuous opaque foundation remains at the old plane under the
+        // cutaway only within the original lot. No neighboring street tile,
+        // garden or approach is claimed, and no movement data changes.
+        for y in s.top..s.top + s.height {
+            for x in s.left..s.left + s.width {
+                claimed[y * g.width + x] = true;
+                let (w, e, n, z) = g.bounds(x, y);
+                super::super::append_solid_quad(
+                    &mut mesh.solid,
+                    [[w, 0., n], [w, 0., z], [e, 0., z], [e, 0., n]],
+                    [0., 1., 0.],
+                    if snow {
+                        [0.83, 0.89, 0.93, 1.]
+                    } else {
+                        [0.40, 0.38, 0.32, 1.]
+                    },
+                );
+            }
+        }
+        let mut p = northstar::Paintings::default();
+        append(mesh, g, s, &mut p, door, snow);
+        p.finish(mesh);
+    }
+}
 pub(super) fn applies(owner: &str, door: [i32; 2], s: Facade) -> bool {
     owner == "MnWinona"
         && art::home(door).is_some()
@@ -319,6 +414,43 @@ mod tests {
         let (mesh, claimed) = render(&frame, &reserved);
         assert_eq!(claimed.iter().filter(|&&v| v).count(), 192);
         assert_eq!(mesh.rigid_buildings.len(), 3);
+        // Actual production path reserves the complete source before lower
+        // priority atlas owners, and early append makes the late route a no-op.
+        let grid = GridGeometry {
+            width,
+            height,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: -32.,
+            origin_z: -32.,
+        };
+        let mut early = TerrainMeshData {
+            authored_cells: vec![None; count],
+            footing_heights: vec![0.; count],
+            ..Default::default()
+        };
+        let mut reservations = vec![false; count];
+        let mut early_claimed = vec![false; count];
+        let cells = frame.tiles.iter().collect::<Vec<_>>();
+        reserve(&frame, &cells, &grid, &mut reservations);
+        assert_eq!(reservations.iter().filter(|v| **v).count(), 192);
+        append_landmarks(&mut early, &frame, &cells, &grid, &mut early_claimed);
+        assert_eq!(early.rigid_buildings.len(), 3);
+        assert_eq!(early_claimed, reservations);
+        let mut p = northstar::Paintings::default();
+        let mut late = vec![false; count];
+        super::super::append_facades(
+            &mut early,
+            &frame,
+            &cells,
+            &vec![CellShape::Flat; count],
+            &grid,
+            &mut late,
+            &early_claimed,
+            &mut p,
+        );
+        assert_eq!(early.rigid_buildings.len(), 3);
+        assert!(!late.contains(&true));
         frame.tiles[(2 * 13 - 6) * width + 2 * 19 - 2]
             .source
             .tile_index = 1;
