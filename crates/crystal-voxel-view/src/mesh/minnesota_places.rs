@@ -13,6 +13,8 @@ use crate::profile::{CellShape, SOURCE_TILE_HEIGHT, WATER_HEIGHT};
 mod mankato_prints;
 #[path = "prairie_thistle.rs"]
 mod prairie_thistle;
+#[path="fallen_maple.rs"]
+mod fallen_maple;
 #[path = "room_fittings.rs"]
 mod room_fittings;
 
@@ -47,7 +49,8 @@ pub(super) fn append(
     if frame.source_regions.is_empty() {
         minnesota_places::draw(&frame.map_id, &mut |print| {
             if !mankato_prints::append(&surface, &mut mesh.solid, cells, None, print)
-                && !prairie_thistle::append(&surface,&mut mesh.solid,cells,None,print) {
+                && !prairie_thistle::append(&surface,&mut mesh.solid,cells,None,print)
+                && !fallen_maple::append(&surface,&mut mesh.solid,cells,None,print) {
                 surface.paint(&mut mesh.solid, cells, None, print);
             }
         });
@@ -62,7 +65,8 @@ pub(super) fn append(
         }
         minnesota_places::draw(&region.map_id, &mut |print| {
             if !mankato_prints::append(&surface, &mut mesh.solid, cells, Some(region), print)
-                && !prairie_thistle::append(&surface,&mut mesh.solid,cells,Some(region),print) {
+                && !prairie_thistle::append(&surface,&mut mesh.solid,cells,Some(region),print)
+                && !fallen_maple::append(&surface,&mut mesh.solid,cells,Some(region),print) {
                 surface.paint(&mut mesh.solid, cells, Some(region), print);
             }
         });
