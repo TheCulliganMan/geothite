@@ -88,3 +88,88 @@ fn ely_native_pond_retains_every_cast_or_movement_centre() {
     assert!(!ely_pond_glyph(12,16,0x1d,0x14));
     assert!(!ely_pond_glyph(12,28,0x1d,0x33));
 }
+
+/// Actual exposed Root/Headwaters crossing post pairs and four detached
+/// public piers in the native 624fbea2 Guide. The bridge centre remains its
+/// original road/dirt; the separate south WATER courses are never claimed.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+pub enum NorthTimber {PostCap,PostBody,Pier}
+
+pub fn north_timber_recipe(role:NorthTimber,block:u16)->Option<[u8;16]> {
+    use NorthTimber::*;
+    Some(match (role,block) {
+        (PostCap|PostBody,0x82)=>[0x20,0x20,0x20,0x20,0x30,0x30,0x30,0x30,6,6,6,6,6,6,6,6],
+        (PostCap|PostBody,0x81)=>[6,6,6,6,6,6,6,6,0x20,0x20,0x20,0x20,0x30,0x30,0x30,0x30],
+        (Pier,0x83|0x92)=>[0xc5,0xc4,0xc4,0xc4,0xc0,0xc1,0xc2,0xc3,0xce,0xcf,0xce,0xcf,0xc7,0xc6,0xc6,0xc6],
+        (Pier,0x84|0x91)=>[0xc4,0xc4,0xc4,0xc4,0xc0,0xc1,0xc2,0xc3,0xce,0xcf,0xce,0xcf,0xc6,0xc6,0xc6,0xc6],
+        _=>return None,
+    })
+}
+pub fn north_timber_source(map:&str,bank:&str,x:i32,y:i32,block:u16,glyph:u16)->Option<NorthTimber> {
+    use NorthTimber::*;
+    let (bx,by)=(x.div_euclid(4),y.div_euclid(4));
+    let role=match (map,bank,bx,by) {
+        ("MnR01C00R00","mn_outdoor_johto_stairs",6..=9,17) if block==if bx==6{0x83}else{0x84}=>Pier,
+        ("MnR05C00R01","mn_outdoor_headwaters_stairs",25..=30,20) if block==0x91=>Pier,
+        ("MnR06C00R00","mn_outdoor_headwaters_stairs",15..=18,21) if block==if bx==15{0x92}else{0x91}=>Pier,
+        ("MnR07C00R00","mn_outdoor_headwaters_stairs",16..=20,7) if block==0x91=>Pier,
+        ("MnR03C00R00","mn_outdoor_headwaters_stairs",9..=12,13|15)
+        |("MnR03C00R01","mn_headwaters",14..=17,2|4)
+        |("MnR06C00R01","mn_headwaters",13..=18,8|10)
+        |("MnR07C00R00","mn_outdoor_headwaters_stairs",12..=21,18|19)
+        |("MnR07C00R01","mn_headwaters",13..=21,9|11)=>{
+            let north=matches!((map,by),("MnR03C00R00",13)|("MnR03C00R01",2)|("MnR06C00R01",8)|("MnR07C00R00",18)|("MnR07C00R01",9));
+            if block!=if north{0x82}else{0x81}{return None}
+            match (north,y.rem_euclid(4),glyph) {
+                (true,0,0x20)|(false,2,0x20)=>PostCap,
+                (true,1,0x30)|(false,3,0x30)=>PostBody,
+                _=>return None,
+            }
+        }
+        _=>return None,
+    };
+    (u16::from(north_timber_recipe(role,block)?[(y.rem_euclid(4)*4+x.rem_euclid(4))as usize])==glyph).then_some(role)
+}
+
+#[cfg(test)]
+#[test]
+fn north_timber_claims_exact_pier_and_post_not_water_or_road() {
+    use NorthTimber::*;
+    assert_eq!(north_timber_source("MnR07C00R00","mn_outdoor_headwaters_stairs",48,72,0x82,0x20),Some(PostCap));
+    assert_eq!(north_timber_source("MnR07C00R00","mn_outdoor_headwaters_stairs",48,73,0x82,0x30),Some(PostBody));
+    assert_eq!(north_timber_source("MnR07C00R00","mn_outdoor_headwaters_stairs",48,74,0x82,6),None);
+    assert_eq!(north_timber_source("MnR07C00R00","mn_outdoor_headwaters_stairs",48,80,0x80,0x21),None);
+    assert_eq!(north_timber_source("MnR01C00R00","mn_outdoor_johto_stairs",28,70,0x84,0xce),Some(Pier));
+    assert_eq!(north_timber_source("MnR01C00R00","mn_outdoor_johto_stairs",28,70,0x84,0x14),None);
+    assert_eq!(north_timber_source("MnR01C00R00","mn_outdoor_johto_stairs",28,74,0x84,0xce),None);
+}
+
+#[cfg(test)]
+#[test]
+fn north_timber_receipt_counts_every_authored_glyph() {
+    use NorthTimber::*;
+    let sites = [
+        ("MnR01C00R00","mn_outdoor_johto_stairs",6,9,17,17),
+        ("MnR05C00R01","mn_outdoor_headwaters_stairs",25,30,20,20),
+        ("MnR06C00R00","mn_outdoor_headwaters_stairs",15,18,21,21),
+        ("MnR07C00R00","mn_outdoor_headwaters_stairs",16,20,7,7),
+        ("MnR03C00R00","mn_outdoor_headwaters_stairs",9,12,13,15),
+        ("MnR03C00R01","mn_headwaters",14,17,2,4),
+        ("MnR06C00R01","mn_headwaters",13,18,8,10),
+        ("MnR07C00R00","mn_outdoor_headwaters_stairs",12,21,18,19),
+        ("MnR07C00R01","mn_headwaters",13,21,9,11),
+    ];
+    let mut counts=[0;3];
+    for (map,bank,left,right,north,south) in sites {
+        for by in north..=south {for bx in left..=right {
+            for block in [0x81,0x82,0x83,0x84,0x91,0x92] {
+                let recipe=north_timber_recipe(if block<=0x82{PostCap}else{Pier},block).unwrap();
+                for (i,glyph) in recipe.into_iter().enumerate() {
+                    let role=north_timber_source(map,bank,bx*4+(i%4) as i32,by*4+(i/4) as i32,block,glyph.into());
+                    if let Some(role)=role {counts[match role {PostCap=>0,PostBody=>1,Pier=>2}]+=1;}
+                }
+            }
+        }}
+    }
+    assert_eq!(counts,[264,264,304]);
+}
