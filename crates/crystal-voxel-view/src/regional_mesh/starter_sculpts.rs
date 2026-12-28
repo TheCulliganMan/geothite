@@ -672,6 +672,43 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn birchit_bark_lenticels_are_real_dual_face_recesses_and_gaze_is_seated() {
+        let parts:Vec<_>=ART.parts.iter().filter(|p|p.species=="birchit").collect();
+        assert_eq!(parts.len(),5);
+        let tail=parts.iter().find(|p|p.name=="birch paddle").unwrap();
+        assert_eq!(tail.joint,"brush");
+        let sample=|t:f32, side:f32| {
+            let x=31.+17.*t-2.*(std::f32::consts::PI*t).sin();
+            let y=12.+63.*t;
+            let mut z=f32::NEG_INFINITY;
+            for idx in tail.indices.chunks_exact(3) {
+                let [a,b,c]=[idx[0],idx[1],idx[2]].map(|i|tail.positions[i as usize]);
+                let d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1]);
+                if d.abs()<0.000001 {continue}
+                let u=((b[1]-c[1])*(x-c[0])+(c[0]-b[0])*(y-c[1]))/d;
+                let v=((c[1]-a[1])*(x-c[0])+(a[0]-c[0])*(y-c[1]))/d;
+                if u.min(v).min(1.-u-v)>=-0.000001 {z=z.max(side*(u*a[2]+v*b[2]+(1.-u-v)*c[2]));}
+            }
+            z
+        };
+        for side in [-1.,1.] {
+            for t in [0.33,0.68] {
+                let depression=(sample(t-0.047,side)+sample(t+0.047,side))/2.-sample(t,side);
+                assert!(depression>0.35, "both real outer bark grooves {side} {t}: {depression}");
+            }
+        }
+        assert!(tail.pigments.iter().filter(|w|w[0]>0.8).count()>1300);
+        assert!(tail.pigments.iter().filter(|w|w[2]>0.8).count()>500);
+        let mut m=Model::new([[255;3],[230,165,74],[82,49,24],[0;3]],crate::regional_mesh::Gaze::for_species("birchit"));
+        assert!(super::super::mammals::sculpt(&mut m,"birchit"));
+        assert_eq!(m.eyes[0].radius,7.);
+        assert_eq!(m.hinges[BRUSH],Some(Vec3::new(0.,19.,-11.)));
+        let z=m.mesh.positions.iter().zip(&m.owners).filter(|(_,j)|**j>=EYES)
+            .map(|(p,_)|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(z<40.5, "native orbital projection {z}");
+    }
+
+    #[test]
     fn pouchid_clasping_leaf_is_thin_dark_veined_and_hood_bears_gold_arc() {
         let parts: Vec<_> = ART.parts.iter().filter(|p|p.species=="pouchid").collect();
         assert_eq!(parts.len(),3);

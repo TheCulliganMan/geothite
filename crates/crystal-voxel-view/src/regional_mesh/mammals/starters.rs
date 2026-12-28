@@ -1,5 +1,7 @@
 //! Paddle-tailed voyageurs and the fire-to-frost lynx line.
 
+use bevy::prelude::Vec3;
+
 use super::super::{
     BODY, CREST, DARK, HEAD, INK, LEFT, LEFT_FOOT, LIGHT, Model, RIGHT, RIGHT_CREST, WHITE,
 };
@@ -49,8 +51,21 @@ fn birchit(m: &mut Model) {
     m.pair(HEAD, DARK, [25, 80, 12], [5, 4, 3]);
     let (lid, _) = m.eye_joints(HEAD, 66, 7);
     for s in [-1, 1] {
+        let start = m.mesh.positions.len();
         m.tilt(lid, WHITE, [s * 12, 66, 32], [6, 8, 5], [0, s * 22, -s * 9]);
         m.eye(HEAD, [s * 11, 66, 36], 7);
+        // The first-partner's expressive eyes fit the actual round cheek.
+        // The original eye track and hinge remain unchanged; only visible
+        // orbital depth and yaw are refined.
+        let pivot=Vec3::new(s as f32*12.,66.,32.);
+        let (sn,cs)=(s as f32*0.15).sin_cos();
+        for (p,n) in m.mesh.positions[start..].iter_mut().zip(&mut m.mesh.normals[start..]) {
+            let d=Vec3::from_array(*p)-pivot;
+            let z=d.z*0.74;
+            *p=(pivot+Vec3::new(cs*d.x+sn*z,d.y,-sn*d.x+cs*z)).to_array();
+            let normal=Vec3::new(n[0],n[1],n[2]/0.74);
+            *n=Vec3::new(cs*normal.x+sn*normal.z,normal.y,-sn*normal.x+cs*normal.z).normalize().to_array();
+        }
         m.tilt(HEAD, LIGHT, [s * 17, 55, 26], [14, 10, 9], [0, 0, s * 15]);
         m.leaf(HEAD, LIGHT, [s * 16, 52, 25], [s * 36, 56, 14], 7, 7);
         m.tilt(HEAD, LIGHT, [s * 13, 76, 28], [6, 2, 4], [0, s * 20, s * 6]);
