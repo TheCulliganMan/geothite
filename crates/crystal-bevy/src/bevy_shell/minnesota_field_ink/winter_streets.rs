@@ -660,13 +660,18 @@ impl<'a> Native<'a> {
         self.field.block(x,y)==Some(block)&&super::marais_rocks::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
             &&super::marais_rocks::paint(tile,glyph,self.light)
     }
-    pub(super) fn draw_detroit_pier(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
-        if self.field.map.map_name!="MnDetroitLakes"||block!=0x8b{return false;}
+    pub(super) fn draw_native_pier_alias(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        if !matches!(self.field.map.map_name.as_str(),"MnDetroitLakes"|"MnR01C00R00"|"MnR05C00R01"|"MnR06C00R00"|"MnR07C00R00"){return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);
         let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
         let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
         if self.field.block(x,y)!=Some(block){return false;}
-        let Some(alias)=super::boundary_pier::detroit_alias(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)else{return false;};
+        let Some(alias)=super::boundary_pier::detroit_alias(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
+            .or_else(||{
+                let roles=self.field.tileset.collision.get(&format!("{block:02x}"))?;
+                if !roles.iter().map(String::as_str).eq(["FLOOR";4]){return None;}
+                super::boundary_pier::southern_alias(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,[u,v],self.field.cell(x,y),palette)
+            })else{return false;};
         super::boundary_pier::paint(tile,alias,self.light,[u,v])
     }
     pub(super) fn draw_shiner_winter(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {

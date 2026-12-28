@@ -39,6 +39,27 @@ pub(super) fn detroit_alias(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,x:u
     if name!="MnDetroitLakes"||bank!="mn_detroit_lakes_glacier_rail"||block!=0x8b||art!=DECK||role!=Some("FLOOR")||palette!=13||x>=4||y>=4||DECK[y*4+x]!=glyph||!matches!(glyph,0xd0..=0xd3|0xd8|0xd9){return None;}
     Some(glyph-8)
 }
+/// Four authentic early-route fishing docks. These complete timber
+/// floor blocks import exactly the same Boundary plank masks at different
+/// indices; neighboring mixed WATER, decks and ordinary fields retain
+/// their original ownership and collision.
+pub(super) fn southern_alias(name:&str,bank:&str,block:u16,art:&[u8],glyph:u8,[u,v]:[i32;2],role:Option<&str>,palette:u8)->Option<u8>{
+    const MID:[u8;16]=[196,196,196,196,192,193,194,195,206,207,206,207,198,198,198,198];
+    const END:[u8;16]=[197,196,196,196,192,193,194,195,206,207,206,207,199,198,198,198];
+    let (x,y)=(u.div_euclid(4),v.div_euclid(4));
+    let recipe=match (name,bank,x,y,block) {
+        ("MnR01C00R00","mn_outdoor_johto_stairs",6,17,0x83)
+        |("MnR06C00R00","mn_outdoor_headwaters_stairs",15,21,0x92)=>END,
+        ("MnR01C00R00","mn_outdoor_johto_stairs",7..=9,17,0x84)
+        |("MnR05C00R01","mn_outdoor_headwaters_stairs",25..=30,20,0x91)
+        |("MnR06C00R00","mn_outdoor_headwaters_stairs",16..=18,21,0x91)
+        |("MnR07C00R00","mn_outdoor_headwaters_stairs",16..=20,7,0x91)=>MID,
+        _=>return None,
+    };
+    if art!=recipe||role!=Some("FLOOR")||palette!=13
+        ||recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph{return None;}
+    Some(match glyph{0xc0..=0xc7=>glyph+8,0xce|0xcf=>glyph+2,_=>return None})
+}
 pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light,[u,v]:[i32;2])->bool {
     let Some(old)=original(glyph)else{return false;};
     if tile.indices!=old||tile.priority_from_row.is_some(){return false;}
@@ -78,4 +99,41 @@ fn detroit_middle_pier_alias_matches_real_timber_and_rejects_other_roles(){
             for n in 0..64{if indices[n]>=2{assert_eq!(indices[n],tile.indices[n]);}}
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn exact_four_early_route_docks_authenticate_all_304_native_source_glyphs() {
+    const MID:[u8;16]=[196,196,196,196,192,193,194,195,206,207,206,207,198,198,198,198];
+    const END:[u8;16]=[197,196,196,196,192,193,194,195,206,207,206,207,199,198,198,198];
+    let mut n=0;
+    for (map,bank,from,to,y,begin,mid) in [
+        ("MnR01C00R00","mn_outdoor_johto_stairs",6,9,17,0x83,0x84),
+        ("MnR05C00R01","mn_outdoor_headwaters_stairs",25,30,20,0x91,0x91),
+        ("MnR06C00R00","mn_outdoor_headwaters_stairs",15,18,21,0x92,0x91),
+        ("MnR07C00R00","mn_outdoor_headwaters_stairs",16,20,7,0x91,0x91),
+    ] {
+        for x in from..=to {
+            let block=if x==from{begin}else{mid};
+            let r=if block==0x83||block==0x92{END}else{MID};
+            for i in 0..16 {
+                let uv=[x*4+i%4,y*4+i/4];
+                let glyph=r[i as usize];
+                let alias= southern_alias(map,bank,block,&r,glyph,uv,Some("FLOOR"),13).unwrap();
+                assert!(southern_alias(map,bank,block,&r,glyph,uv,Some("WATER"),13).is_none());
+                assert!(southern_alias(map,bank,block,&r,glyph,[uv[0],uv[1]+4],Some("FLOOR"),13).is_none());
+                let mut edited=r;edited[(i as usize+1)%16]=0x14;
+                assert!(southern_alias(map,bank,block,&edited,glyph,uv,Some("FLOOR"),13).is_none());
+                let indices=original(alias).unwrap();
+                for (light,palette) in [(Light::Day,[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]),
+                    (Light::Night,[[0;3],[99,74,123],[66,33,41],[0,0,0]])] {
+                    let mut t=BattleTransitionTile{indices,palette,priority_from_row:None};
+                    assert!(paint(&mut t,alias,light,uv));
+                    for k in 0..64{if indices[k]>=2{assert_eq!(t.indices[k],indices[k]);}}
+                }
+                n+=1;
+            }
+        }
+    }
+    assert_eq!(n,304);
 }
