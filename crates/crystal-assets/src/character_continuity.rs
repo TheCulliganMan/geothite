@@ -678,11 +678,40 @@ fn add_reply(
         "cast peer {peer}"
     );
     text(room, label, lines);
+    // Stage buckets can fit the main witness but not their companion.
+    // Route a reply only from a native stage which actually appeared the
+    // companion; never face or speak as a concealed actor on a narrow lane.
+    let together = format!("{caller}Together");
+    let original = room.scripts.get(caller).context("cast base body")?.clone();
+    let mut count = 0;
+    for rows in room.scripts.values_mut().filter_map(Value::as_array_mut) {
+        if rows.iter().any(|r| *r == c("appear", &[actor]))
+            && rows.last() == Some(&c("sjump", &[caller]))
+        {
+            *rows.last_mut().expect("matching stage jump") = c("sjump", &[&together]);
+            count += 1;
+        }
+    }
+    ensure!(count > 0, "no local paired stage for {caller}");
+    room.scripts.insert(together.clone(), original);
+    if room.id == "MnStCloud" {
+        // Keep the essential warning even without room to show Reed.
+        let solo = "MnCharacterSeraNarrowWarning";
+        text(room, solo, &[
+            "SERA: I heard FINN's voice on the relay. I got the radio from REED.",
+            "ICE is taking a drill north. I warned BRAINERD. Find the ranger at the lake!",
+        ]);
+        let original = room.scripts.get_mut(caller).and_then(Value::as_array_mut)
+            .context("Sera narrow body")?;
+        let old = original.iter_mut().find(|r| **r == c("writetext", &["MnN2NorthMnStCloudArrivalText"]))
+            .context("Sera original warning")?;
+        *old = c("writetext", &[solo]);
+    }
     let rows = room
         .scripts
-        .get_mut(caller)
+        .get_mut(&together)
         .and_then(Value::as_array_mut)
-        .with_context(|| format!("cast scene {caller}"))?;
+        .with_context(|| format!("cast scene {together}"))?;
     let at = rows
         .iter()
         .position(|r| *r == c("disappear", &[before]))
