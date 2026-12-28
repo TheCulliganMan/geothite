@@ -46,7 +46,7 @@ fn cliff_top(x: f32) -> f32 {
     let ridge = 11.1 + 2.4 * (x * 0.19 + 0.8).sin() + 1.35 * (x * 0.47).cos();
     let mut top = ridge;
     for &(cx, w, h) in &FALLS {
-        let q = ((x - cx).abs() / (w * 0.75)).clamp(0., 1.);
+        let q = (((x-cx).abs()-w*0.53)/(w*0.31)).clamp(0.,1.);
         let s = q * q * (3. - 2. * q);
         top = top.min((h - 0.10) * (1. - s) + ridge * s);
     }
@@ -108,15 +108,40 @@ fn shelf(ground: &mut SurfaceMeshData, m: &mut SurfaceMeshData) {
         );
     }
 }
+// The authenticated MnDevilsKettle map has one dark left plunge basin
+// and an open receiving pool on the right. Represent the distinct
+// recirculating depth pigment without introducing a new walkable hole.
+fn receiving_color(x:f32,d:f32,base:[f32;4])->[f32;4] {
+    let (cx,w,_)=FALLS[0];
+    let r=((x-cx)/(w*0.68)).hypot((d-(fall_depth(cx)-1.05))/1.65);
+    let dark=(1.-r).clamp(0.,1.).powf(0.64);
+    let ring=(1.-((r-0.85)/0.34).abs()).max(0.)*0.23;
+    let (rx,rw,_)=FALLS[1];
+    let wash=(1.-((x-rx)/(rw*0.76)).hypot((d-(fall_depth(rx)-1.1))/1.6)).max(0.)*0.5;
+    let deep=[0.018,0.060,0.090,1.];
+    let churn=[0.20,0.47,0.49,1.];
+    std::array::from_fn(|i| {
+        if i==3 {1.} else {
+            (base[i]+(deep[i]-base[i])*dark)*(1.-ring-wash)+(ring+wash)*churn[i]
+        }
+    })
+}
 fn basin(m: &mut SurfaceMeshData) {
     // The Brule River continues behind terrain and out of frame. Wet
     // turquoise shallows become a deep slate-green main channel.
+    let mut xs=Vec::new();
     for i in 0..88 {
-        let x = -EXTENT + i as f32;
-        let xx = x + 1.;
-        for j in 0..24 {
-            let a = j as f32 / 24.;
-            let b = (j + 1) as f32 / 24.;
+        let x=-EXTENT+i as f32;
+        xs.push(x);
+        // Only the real twin plunge area needs a finer surface lattice.
+        if (-10.0..10.0).contains(&x){xs.push(x+0.5);}
+    }
+    xs.push(EXTENT);
+    for segment in xs.windows(2) {
+        let [x,xx]=[segment[0],segment[1]];
+        for j in 0..36 {
+            let a=j as f32/36.;
+            let b=(j+1) as f32/36.;
             let z = shore(x) + (28. - shore(x)) * a;
             let zz = shore(x) + (28. - shore(x)) * b;
             let w = shore(xx) + (28. - shore(xx)) * a;
@@ -128,7 +153,7 @@ fn basin(m: &mut SurfaceMeshData) {
                 let wave = 0.11 * (x * 1.3 - d * 0.92).sin()
                     + 0.07 * (x * 0.35 + d * 1.6).cos();
                 let a = tint(WATER, 1.14 - 0.28 * depth + wave * (1. - t * 0.5));
-                (p(x,d,-0.10),Vec3::Y,a)
+                (p(x,d,-0.10),Vec3::Y,receiving_color(x,d,a))
             };
             let (a,b,c,d)=(at(x,z,a),at(xx,w,a),at(xx,ww,b),at(x,zz,b));
             flowing_triangle(m,[a,b,c]);
@@ -143,6 +168,8 @@ fn basin(m: &mut SurfaceMeshData) {
         let l = 0.22 + hash(i * 13 + 19) * 1.52;
         let bend = 0.09 * (i as f32 * 0.9).sin();
         let width = 0.015 + hash(i * 17 + 81) * 0.045;
+        let (cx,cw,_)=FALLS[0];
+        if ((x-cx)/(cw*0.51)).hypot((d-(fall_depth(cx)-1.05))/1.18)<0.78 {continue;}
         let shade = 0.73 + hash(i + 379) * 0.35;
         let edge = tint(WATER,1.0);
         let glint = tint([0.17,0.42,0.445,1.],shade);
@@ -165,59 +192,52 @@ fn wall(m: &mut SurfaceMeshData, stone: &mut SurfaceMeshData) {
     // masonry grid. Continuous shared vertices prevent open seams.
     // Each stratum has variable thickness and weathering; the upper lip
     // climbs through fractured outcrops and moss into wooded shoulders.
-    const BANDS: [f32; 9] = [0., 0.095, 0.23, 0.29, 0.46, 0.60, 0.76, 0.86, 1.];
+    const BANDS: [f32; 13] = [0., 0.07, 0.14, 0.22, 0.27, 0.35, 0.46, 0.51, 0.61, 0.72, 0.83, 0.92, 1.];
     let rock = [
-        [0.26, 0.29, 0.29, 1.],
-        [0.45, 0.43, 0.39, 1.],
-        [0.33, 0.36, 0.36, 1.],
-        [0.47, 0.40, 0.33, 1.],
-        [0.36, 0.42, 0.40, 1.],
-        [0.49, 0.46, 0.38, 1.],
-        [0.32, 0.43, 0.29, 1.],
-        [0.42, 0.48, 0.29, 1.],
+        [0.21,0.27,0.29,1.],[0.29,0.34,0.35,1.],[0.34,0.39,0.38,1.],
+        [0.31,0.30,0.27,1.],[0.42,0.36,0.29,1.],[0.29,0.34,0.35,1.],
+        [0.31,0.35,0.36,1.],[0.40,0.37,0.31,1.],[0.33,0.39,0.38,1.],
+        [0.29,0.36,0.32,1.],[0.36,0.43,0.29,1.],[0.42,0.48,0.29,1.],
     ];
     let node = |i: u32, k: usize| {
-        let nominal = -EXTENT + i as f32;
-        let x = nominal + 0.24 * (hash(i * 997 + k as u32 * 63) - 0.5);
+        let nominal = -EXTENT + i as f32*0.5;
+        let x = nominal + 0.11 * (hash(i * 997 + k as u32 * 63) - 0.5);
         let t = BANDS[k];
         let h = cliff_top(x);
-        let y = -0.45 + t * (h + 0.45) + 0.43 * (x * 0.6 + k as f32).sin() * (4. * t * (1. - t));
+        let y = -0.45 + t * (h + 0.45) + 0.28 * (x * 0.56 + k as f32*0.58).sin() * (4. * t * (1. - t));
         let mut d = cliff_depth(x)
             + 0.85 * t
-            + 0.64 * (x * 0.88 + k as f32 * 1.6).sin()
-            + 0.31 * (hash(i * 127 + k as u32 * 79) - 0.5);
+            + 0.42 * (x * 0.72 + k as f32*0.68).sin()
+            + 0.15 * (x*2.1-k as f32*0.25).cos()
+            + 0.11 * (hash(i * 127 + k as u32 * 79) - 0.5);
         // The active waterfalls occupy eroded gullies, never hidden by
         // an accidental rock tooth. Their channels remain physically cut.
         for &(cx, w, h) in &FALLS {
             if (x - cx).abs() < w * 0.62 && y < h + 0.3 {
-                d = d.max(fall_depth(cx) + 0.82);
+                d = d.max(fall_depth(cx) + 0.93);
             }
         }
         p(x, d, y)
     };
-    for i in 0..88u32 {
-        let x = -EXTENT + i as f32;
-        for k in 0..8 {
-            let a = node(i, k);
-            let b = node(i + 1, k);
-            let c = node(i + 1, k + 1);
-            let d = node(i, k + 1);
-            let f = 0.93 + 0.12 * hash(i * 29 + k as u32 * 127);
-            let center =
-                (a + b + c + d) * 0.25 - BACK * (0.01 + 0.035 * hash(i * 7 + k as u32 * 41));
-            let col = tint(rock[k], f);
-            // Four connected irregular facets, geology not flat triangles
-            // sticking upright from the river.
-            for (ii, (u, v)) in [(a, b), (b, c), (c, d), (d, a)].into_iter().enumerate() {
-                triangle(
-                    stone,
-                    u,
-                    v,
-                    center,
-                    tint(col, 0.96 + 0.08 * hash(i * 17 + k as u32 * 61 + ii as u32)),
-                );
-            }
-            if (k == 3 || k == 6) && hash(i * 21 + k as u32) > 0.64 {
+    let normal=|i:u32,k:usize| {
+        let u=node((i+1).min(176),k)-node(i.saturating_sub(1),k);
+        let v=node(i,(k+1).min(12))-node(i,k.saturating_sub(1));
+        u.cross(v).normalize_or(-BACK)
+    };
+    for i in 0..176u32 {
+        let x = -EXTENT + i as f32*0.5;
+        for k in 0..12 {
+            let a=node(i,k);let b=node(i+1,k);let c=node(i+1,k+1);let d=node(i,k+1);
+            let col=|j:u32|tint(rock[k],0.88+hash(j/4*29+k as u32*127)*0.16);
+            // A welded smooth relief lattice. Distinct bedrock strata
+            // retain their material boundaries, but no center-pyramid
+            // facets shimmer through the waterfall's backdrop.
+            let av=(a,normal(i,k),col(i));let bv=(b,normal(i+1,k),col(i+1));
+            let cv=(c,normal(i+1,k+1),col(i+1));let dv=(d,normal(i,k+1),col(i));
+            flowing_triangle(stone,[av,bv,cv]);flowing_triangle(stone,[av,cv,dv]);
+            let col=col(i);
+            if matches!(k,3|6|9) && hash(i * 21+k as u32)>0.76
+                && !FALLS.iter().any(|&(cx,w,_)|(x-cx).abs()<w*0.66) {
                 // Sparse exposed erosion ledges: actual deep shelves,
                 // never continuous repetitive parallel bright courses.
                 let front = d - BACK * (0.26 + hash(i + 47) * 0.58);
@@ -233,10 +253,21 @@ fn wall(m: &mut SurfaceMeshData, stone: &mut SurfaceMeshData) {
                 );
             }
         }
-        let a = node(i, 8);
-        let b = node(i + 1, 8);
-        let c = p(x + 1., 18.0, cliff_top(x + 1.) + 0.8);
-        let d = p(x, 18.0, cliff_top(x) + 0.7);
+        let a = node(i, 12);
+        let b = node(i + 1, 12);
+        // Continue the two source streams through an actual shallow
+        // channel across the crest instead of burying them under the rock cap.
+        let channel_cap=|x:f32| {
+            let mut h=cliff_top(x)+0.75;
+            for &(cx,w,level) in &FALLS {
+                let q=(((x-cx).abs()-w*0.51)/(w*0.28)).clamp(0.,1.);
+                let s=q*q*(3.-2.*q);
+                h=h.min((level-0.14)*(1.-s)+h*s);
+            }
+            h
+        };
+        let c=p(x+0.5,18.,channel_cap(x+0.5));
+        let d=p(x,18.,channel_cap(x));
         quad(
             stone,
             a,
@@ -249,12 +280,12 @@ fn wall(m: &mut SurfaceMeshData, stone: &mut SurfaceMeshData) {
             stone,
             d,
             c,
-            p(x + 1., 29., cliff_top(x + 1.) + 3.0),
+            p(x + 0.5, 29., cliff_top(x + 0.5) + 3.0),
             p(x, 29., cliff_top(x) + 2.6),
             [0.18, 0.25, 0.21, 1.],
         );
         // Trees nested along the lip at varied depth, not an even row.
-        if i % 2 == 0
+        if i % 4 == 0
             && hash(i * 11 + 28) > 0.17
             && !FALLS
                 .iter()
@@ -306,13 +337,26 @@ fn waterfall(m: &mut SurfaceMeshData, falls: &mut SurfaceMeshData, x: f32, w: f3
     // undulating fabric folds. Native collision, distinct source lips and
     // all existing stage/camera dimensions remain exactly where they were.
     let at = |u: f32, t: f32| {
-        let spread = 1. + 0.23 * (1. - t).powi(3);
-        let wave = 0.011 * (u * 98. + t * 10.).sin()
-            + 0.019 * (u * 49. - t * 8.).cos()
-            + 0.018 * (u * 137. + t * 19.).sin() * (1. - t).powi(2);
-        p(x + (u - 0.5) * w * spread,
-            fall_depth(x) + 0.15 * t - 0.85 * (1. - t).powi(3) + wave,
-            -0.06 + h * t)
+        let tail=(1.-t).max(0.);
+        let spread=1.+0.23*tail.powi(3);
+        let wave=0.011*(u*98.+t*10.).sin()+0.019*(u*49.-t*8.).cos()
+            +0.018*(u*137.+t*19.).sin()*tail.powi(2);
+        let crest=((t-0.78)/0.22).clamp(0.,1.);
+        // The real bedrock lip bends a broad upstream stream into its
+        // vertical drop. A matched C1 profile at t=1 avoids the former
+        // blunt flat top and fake detachable tongue.
+        let (depth,y,width) = if t<=1. {
+            let rot=crest*crest*(1.-crest);
+            (fall_depth(x)+0.15*t-0.85*tail.powi(3)+0.70*crest*crest+wave,
+                -0.06+h*(t+0.22*rot), w*spread)
+        } else {
+            let q=(t-1.)/0.35;
+            // Initial depth tangent matches the rounded crest; the
+            // upstream reach then continues onto the actual source cap.
+            (fall_depth(x)+0.85+2.28*q+(18.-fall_depth(x)-0.85-2.28)*q*q+wave,
+                h-0.06+0.11*q*q,w*(1.-0.12*q*q))
+        };
+        p(x+(u-0.5)*width,depth,y)
     };
     let vertex = |u: f32, t: f32| {
         let du = at(u + 0.0008, t) - at(u - 0.0008, t);
@@ -321,10 +365,12 @@ fn waterfall(m: &mut SurfaceMeshData, falls: &mut SurfaceMeshData, x: f32, w: f3
         // Water shading stays longitudinal, with only small roughness in
         // its actual surface normal. A separate anisotropic flow material
         // provides fine streaming striae instead of smooth cloth highlights.
-        let normal = (-BACK * 0.79 + surface * 0.21).normalize_or_zero();
+        let blend=((t-0.78)/0.22).clamp(0.,1.);
+        let normal=(-BACK*(1.-0.93*blend)+surface*(0.21+0.79*blend)).normalize_or_zero();
         let stream = (u * 114. + 0.65*(t*7.+u*4.).sin()).sin()*0.5+0.5;
         let shear = (u * 53. - t * 7.3).sin()*0.5+0.5;
-        let foam = (0.43 + 0.20*stream + 0.17*shear + 0.31*(1.-t).powi(2)).clamp(0.35,1.);
+        let foam=(0.43+0.20*stream+0.17*shear+0.31*(1.-t).max(0.).powi(2))
+            .clamp(0.35,1.)*(1.-0.53*((t-1.)/0.35).clamp(0.,1.));
         let color = [0.24+foam*0.70,0.50+foam*0.48,0.56+foam*0.43,1.];
         (at(u,t),normal,color,[u*(w/2.6), (1.-t)*(h/4.1)])
     };
@@ -338,8 +384,9 @@ fn waterfall(m: &mut SurfaceMeshData, falls: &mut SurfaceMeshData, x: f32, w: f3
     };
     for i in 0..60 {
         let u=i as f32/60.;let v=(i+1) as f32/60.;
-        for j in 0..38 {
-            let t=j as f32/38.;let q=(j+1) as f32/38.;
+        for j in 0..52 {
+            let time=|k:usize| if k<=38 {k as f32/38.}else{1.+0.35*(k-38) as f32/14.};
+            let t=time(j);let q=time(j+1);
             let (a,b,c,d)=(vertex(u,t),vertex(v,t),vertex(v,q),vertex(u,q));
             face([a,b,c]);face([a,c,d]);
         }
@@ -348,7 +395,7 @@ fn waterfall(m: &mut SurfaceMeshData, falls: &mut SurfaceMeshData, x: f32, w: f3
     for i in 0..16 {
         let a = (i as f32 / 16.) * std::f32::consts::PI;
         let b = (i + 1) as f32 / 16. * std::f32::consts::PI;
-        let r = 0.54 + 0.7 * hash(i + 78);
+        let r = if x==FALLS[0].0 {1.2+0.24*hash(i+78)} else {0.54+0.7*hash(i+78)};
         let at = |t: f32, widen: f32| {
             p(
                 x + t.cos() * (w * 0.62 + widen),
@@ -372,6 +419,7 @@ fn waterfall(m: &mut SurfaceMeshData, falls: &mut SurfaceMeshData, x: f32, w: f3
         let reach=hash(i * 71 + 83).powi(2);
         let xx = x + (hash(i * 73 + 201) - 0.5) * w * (1.14 + 0.45*reach);
         let d = fall_depth(x) - 0.55 - reach * 2.5;
+        if x==FALLS[0].0 && ((xx-x)/(w*0.53)).hypot((d-(fall_depth(x)-1.05))/1.27)<0.72 {continue;}
         let rx = 0.08 + hash(i * 31 + 12) * (0.42 + 0.25*reach);
         let rz = 0.04 + hash(i * 23 + 19) * 0.16;
         let height = 0.018 + hash(i * 63 + 33) * 0.048;
@@ -392,6 +440,26 @@ fn waterfall(m: &mut SurfaceMeshData, falls: &mut SurfaceMeshData, x: f32, w: f3
             flowing_triangle(m, [(center, Vec3::Y, inner), at(k), at(k + 1)]);
         }
     }
+    // Sparse splash sheets rise into the physical falls plume and fall
+    // toward the water. No new colliders, camera-facing flat white bars,
+    // or fantasy mist walls. The left kettle stays a darker recirculating
+    // bowl while the right open plunge carries more aerated spray.
+    let left=x==FALLS[0].0;
+    for i in 0..if left {10} else {23} {
+        let t=hash(i*13+419);
+        let side=(hash(i*37+503)-0.5)*2.;
+        let base_x=x+side*w*0.45;
+        let base_d=fall_depth(x)-0.92-hash(i*39+701)*0.56;
+        let height=(0.14+0.48*hash(i*71+13))*(if left {0.65}else{1.});
+        let tip=p(base_x+side*0.16,base_d-0.20*t,height);
+        let a=p(base_x-0.035,base_d,-0.052);
+        let b=p(base_x+0.035,base_d,-0.052);
+        triangle(m,a,b,tip,[0.58,0.79,0.80,1.]);
+        let a=p(base_x,base_d-0.032,-0.052);
+        let b=p(base_x,base_d+0.032,-0.052);
+        triangle(m,a,b,tip,[0.68,0.86,0.87,1.]);
+    }
+
 }
 
 pub(super) fn append(
@@ -405,16 +473,6 @@ pub(super) fn append(
     wall(m, stone);
     for &(x, w, h) in &FALLS {
         waterfall(m, falls, x, w, h);
-        // Physical upstream tongue joins the crest to the eroded bedrock.
-        // Both waterfalls have a separate source, not ribbons stuck to stone.
-        quad(
-            m,
-            p(x - w * 0.49, fall_depth(x) + 0.15, h - 0.06),
-            p(x + w * 0.49, fall_depth(x) + 0.15, h - 0.06),
-            p(x + w * 0.38, cliff_depth(x) + 3.3, h + 0.05),
-            p(x - w * 0.42, cliff_depth(x) + 3.3, h + 0.05),
-            [0.27, 0.56, 0.59, 1.],
-        );
     }
 }
 
@@ -437,10 +495,11 @@ pub(super) fn populate(
         // Airborne spray gathers where a real plunge hits water, with
         // broad irregular translucent volumes formed from intersecting,
         // feathered elliptical sheets. No hard white discs.
-        for i in 0..11 {
+        let dark_kettle=x==FALLS[0].0;
+        for i in 0..if dark_kettle {8}else{14} {
             let xx = x + (hash(i * 21 + 29) - 0.5) * w * 1.44;
             let depth = fall_depth(x) - 0.9 - hash(i * 11 + 87) * 1.6;
-            let cy = 0.18 + hash(i * 151 + 3) * 0.65;
+            let cy=0.18+hash(i*151+3)*if dark_kettle {0.58}else{0.92};
             let rx = 0.40 + hash(i * 31 + 23) * 0.68;
             let ry = 0.25 + hash(i * 81 + 4) * 0.56;
             let center = p(xx, depth, cy);
@@ -457,15 +516,15 @@ pub(super) fn populate(
                     )
                 };
                 for j in 0..14 {
-                    let c = (center, -BACK, [0.88, 0.96, 0.95, 0.30]);
-                    flowing_triangle(&mut mist, [c, at(j, 0.48, 0.16), at(j + 1, 0.48, 0.16)]);
+                    let c=(center,-BACK,[0.88,0.96,0.95,if dark_kettle {0.16}else{0.26}]);
+                    flowing_triangle(&mut mist, [c, at(j, 0.48, if dark_kettle {0.09}else{0.14}), at(j + 1, 0.48, if dark_kettle {0.09}else{0.14})]);
                     flowing_triangle(
                         &mut mist,
-                        [at(j, 0.48, 0.16), at(j, 1., 0.), at(j + 1, 1., 0.)],
+                        [at(j, 0.48, if dark_kettle {0.09}else{0.14}), at(j, 1., 0.), at(j + 1, 1., 0.)],
                     );
                     flowing_triangle(
                         &mut mist,
-                        [at(j, 0.48, 0.16), at(j + 1, 1., 0.), at(j + 1, 0.48, 0.16)],
+                        [at(j, 0.48, if dark_kettle {0.09}else{0.14}), at(j + 1, 1., 0.), at(j + 1, 0.48, if dark_kettle {0.09}else{0.14})],
                     );
                 }
             }
@@ -601,16 +660,23 @@ mod tests {
             assert!(drop.positions.iter().any(|v| v[1] > h - 0.1));
             assert!(drop.positions.iter().any(|v| v[1] < 0.));
             assert!(drop.normals.iter().all(|n| n.iter().all(|v| v.is_finite())));
+            assert!(pool.positions.iter().all(|v|Vec3::from_array(*v).dot(BACK)>3.6),
+                "plunge foam/spray never enters the actual fighting platform");
             // Streaming sheets are not billowing cloth. The textured UVs flow
             // continuously from the source lip to the pool, facing camera.
             assert_eq!(drop.positions.len(), drop.uvs.len());
-            assert_eq!(drop.positions.len(), 60 * 38 * 6);
-            assert!(drop.normals.iter().all(|n| Vec3::from_array(*n).dot(-BACK) > 0.85));
+            assert_eq!(drop.positions.len(),60*52*6);
+            assert!(drop.positions.iter().zip(&drop.normals).any(|(v,n)|v[1]>h && n[1]>0.7));
+            assert!(drop.positions.iter().zip(&drop.normals).filter(|(v,_)|v[1]<0.75*h)
+                .all(|(_,n)|Vec3::from_array(*n).dot(-BACK)>0.85));
             assert!(drop.uvs.iter().any(|uv| uv[0] > w / 2.6 - 0.001));
             assert!(drop.uvs.iter().any(|uv| uv[1] > h / 4.1 - 0.001));
+            assert!(drop.uvs.iter().any(|uv| uv[1]<0.));
             for (vertex, uv) in drop.positions.iter().zip(&drop.uvs) {
-                let height_fraction = (vertex[1] + 0.06) / h;
-                assert!((uv[1] - (1. - height_fraction) * h / 4.1).abs() < 0.001);
+                if vertex[1]<0.75*h {
+                    let height_fraction=(vertex[1]+0.06)/h;
+                    assert!((uv[1]-(1.-height_fraction)*h/4.1).abs()<0.001);
+                }
             }
             assert!(drop.colors.iter().any(|c| c[0] > 0.80 && c[1] > 0.90));
             assert!(
@@ -619,6 +685,11 @@ mod tests {
                     .all(|v| Vec3::from_array(*v).dot(BACK) > 4.0)
             );
         }
+        let left=FALLS[0].0;
+        let right=FALLS[1].0;
+        let kettle=receiving_color(left,fall_depth(left)-1.05,WATER);
+        let pool=receiving_color(right,fall_depth(right)-1.1,WATER);
+        assert!(kettle[1]<pool[1]*0.5,"source dark plunge and open receiving pool are distinct");
         assert_ne!(
             Runoff(0.).pose(0.).translation,
             Runoff(0.).pose(0.1).translation
