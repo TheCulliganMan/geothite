@@ -3076,6 +3076,9 @@ pub(super) mod city_paving;
 mod forest_floor;
 #[path = "minnesota_turf.rs"]
 mod minnesota_turf;
+#[path = "native_floor_recovery.rs"]
+mod native_floor_recovery;
+pub(super) use native_floor_recovery::recover_native_floor;
 #[path = "ground_blend.rs"]
 mod ground_blend;
 #[path = "ice_rim.rs"]
