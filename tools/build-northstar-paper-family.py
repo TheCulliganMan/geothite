@@ -156,14 +156,60 @@ def sheet(species,name,joint,c,w,h,tilt=0,fold=1,depth=1.8,pitch=0,flip=1):
    support=name in ('underfolded dark backing support','articulated accordion paper upper arm')
    edge=clamp((abs(u)-.86)*7)
    fold_shade=max(clamp(2.35*corner),.88*crease,.30*edge)
-   dark=clamp(fold_shade+(.65 if support else 0.))
+   backing_shade=(.20 if sv<0 else .58) if name=='underfolded dark backing support' else (.65 if support else 0.)
+   dark=clamp(fold_shade+backing_shade)
    # A broad readable adhesive top strip and fine crease line,
    # part of each page, not an added office accessory or text.
    band=clamp((v-.58)*5)
    header_seam=clamp(1-19*abs(v-.59))*(1-dark)
    dark=max(dark,.30*header_seam)
    white=.22*band*(1-dark)
-   return(c[0]+x*ca-y*sa,c[1]+cp*(x*sa+y*ca)-z*sp,c[2]+sp*(x*sa+y*ca)+z*cp),pigment(white,.985*(1-dark)*(1-white),.98*dark)
+   X,Y,Z=c[0]+x*ca-y*sa,c[1]+cp*(x*sa+y*ca)-z*sp,c[2]+sp*(x*sa+y*ca)+z*cp
+   if name=='single folded rectangular front note face':
+    # The guardian mask is a folded, tapered page with a physical
+    # angular cheek plane. Keep the original head/eye envelope.
+    X*=1-.18*clamp((-v-.17)*1.7)*clamp((30-abs(X))/5)
+    q=clamp((Z-2.49066)/(20.87098-2.49066))
+    Z+=4*q*(1-q)*(2.0*abs(u)**2-1.1*clamp((-v-.34)*2))
+    shade=clamp((abs(u)-.90)*12)*clamp((-v-.18)*3)
+    dark=max(dark,.36*shade)
+   elif name=='underfolded dark backing support':
+    # At the top the paper spine actually returns into the central face,
+    # not a detached board behind it. The lower/rear anchors stay put.
+    upper=clamp((Y-32)/22)
+    center=clamp((8-abs(X))/5)
+    Z+=1.8*upper+4.5*upper*center**1.7
+   elif name=='outer bent reminder hand page':
+    # Each source hand is a broad folded wrapping page, not a rectangular
+    # block. Curl its distal/lower lip back around the articulated tip.
+    side=-1 if c[0]<0 else 1
+    lower=clamp((47-Y)/13);outer=clamp((u*flip+.35)*1.7)
+    Z+=5.6*lower*outer
+   elif name=='movable curled lower hand tip':
+    # A genuine narrow curled paper claw rooted in its own hand page.
+    # Old left tip had zero contact and right only one triangle vertex.
+    side=-1 if c[0]<0 else 1
+    X-=side*2.1
+    Z-=5.4
+    Z+=2.1*clamp((v-.08)*2)*abs(u)**2
+    dark=max(dark,.51*clamp((abs(u)-.68)*3)*clamp((v+.25)*2))
+   elif name=='broad folded base note':
+    # Broad low foot paper folds into the attached upturned toe,
+    # not a floating rectangular base over a separate boot.
+    side=-1 if c[0]<0 else 1
+    lower=clamp((15-Y)/9)
+    X+=side*6.0*lower
+    Z+=4.2*lower
+   elif name=='raised overlapping upper guardian note':
+    # Visible long creases on both rear paper panels, with a broad
+    # tapered upper corner and inward curl. Preserve the source
+    # highest/rearmost silhouette rather than enlarging the creature.
+    q=clamp((Z+21.55675)/(21.55675-5.64696))
+    Z+=4*q*(1-q)*(3.8*abs(u)**2-1.2*clamp((v-.3)*2))
+    X+=(-1 if c[0]<0 else 1)*1.5*clamp((v+.25)*1.2)*abs(u)**2
+    dark=max(dark,.67*clamp((abs(u)-.78)*4)*clamp((v-.25)*2))
+   white=.22*band*(1-dark)
+   return(X,Y,Z),pigment(white,.985*(1-dark)*(1-white),.98*dark)
   return(c[0]+x*ca-y*sa,c[1]+cp*(x*sa+y*ca)-z*sp,c[2]+sp*(x*sa+y*ca)+z*cp),pigment(.04*(1-dark),.98*(1-dark),.95*dark)
  mesh_part(species,name,joint,24,28,sample,0)
 
@@ -172,7 +218,7 @@ for stage,species in enumerate(('jotlet','memofold','recallisk'),1):
  # Rectangular actual note face, not a body slab. Young yellow note
  # has one unmarked folded face; the later paper golem gains layers.
  sheet(species,'single folded rectangular front note face','head',(0,y,5),26+2*(stage-1),25,0,1.0,2)
- sheet(species,'underfolded dark backing support','body',(0,y-12,-5),22,18,0,.45,2.8,-.3)
+ sheet(species,'underfolded dark backing support','body',(0,y-12,-5),22,18,0,.45,6.5 if stage==3 else 2.8,-.3)
  sheet(species,'native crest dog-eared reminder fold','crest',(15,y+15,5),10,11,.23,1.0,1.5,.35)
  if stage==3:
   # The exact promoted adult is a seven-note organism: one central
