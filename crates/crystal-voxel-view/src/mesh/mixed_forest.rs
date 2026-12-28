@@ -328,14 +328,15 @@ pub(super) fn append(
                 } else {
                     GroveFamily::JohtoPine
                 };
+                let lake=super::lake_native_canopies::mixed(map,coordinates,cells[z*g.width+x].source.metatile_id,winter);
                 let recipe = new_bark::GroveRecipe {
-                    family: if map=="MnR02C00R00" {
+                    family: if let Some((family,_))=lake {family} else if map=="MnR02C00R00" {
                         let clear=crate::foliage::Tree::orchard([coordinates[0],coordinates[1]+depth as i32-2]);
                         GroveFamily::Minnesota{tree:if winter{clear.winter_form()}else{clear},kanto:false}
                     } else {family.regional_ground(map, coordinates, mesh.snow_ground)},
                     bounds: [wx, wx + 2. * u, south - 2. * v, south],
                     base_height: 0.,
-                    tile_height: v*if map=="MnR02C00R00"{0.79}else{1.},
+                    tile_height: v*if let Some((_,scale))=lake {scale}else if map=="MnR02C00R00"{0.79}else{1.},
                     coordinates,
                     neighbors: [false; 4],
                     understory_bounds: None,

@@ -614,6 +614,12 @@ impl<'a> Art<'a> {
             .is_some_and(|r| r[(y % 2 * 2 + x % 2) as usize])
     }
     fn native_windbreak(&self,x:i32,y:i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree> {
+        if self.name=="MnMilleLacs" {
+            if x<0||y<0||x>=self.width*2||y>=self.height*2||!self.is_forest(x,y)||!self.is_forest(x,y^1){return None;}
+            let raw=*self.blocks.get((y/2*self.width+x/2) as usize)?;
+            let layout=self.layout.get(usize::from(raw)*16..(usize::from(raw)+1)*16)?;
+            return crystal_core::northstar::lake_groves::private_movement(self.name,self.bank,x,y,raw,layout);
+        }
         if !matches!(self.name,"MnMankato"|"MnRochester"|"MnR03C00R00"|"MnR03C00R01")
            || x<0 || y<0 || x>=self.width*2 || y>=self.height*2
            || !self.is_forest(x,y) || !self.is_forest(x,y^1) {return None;}
@@ -677,6 +683,16 @@ pub(super) fn proof_private(bank: &str, g: [u8; 4]) -> bool {
 mod tests {
     use super::*;
     #[test]
+    fn mille_private_rounded_left_and_evergreen_right_are_their_real_native_halves() {
+        use crystal_core::northstar::tree_seasons::WindbreakTree::*;
+        let mut blocks=vec![0;24*28];blocks[24+3]=0xae;
+        let mut layout=vec![0;0xaf*16];layout[0xae*16..0xaf*16].copy_from_slice(&[0xf7,0xf6,0xfe,0xfd,0xf5,0xf4,0xfb,0xfa,0xf3,0xf2,0xfb,0xfa,0xf1,0xf0,0xf9,0xf8]);
+        let mut forest=vec![[false;4];0xaf];forest[0xae]=[true;4];
+        let mut art=Art{name:"MnMilleLacs",bank:"mn_headwaters",blocks:&blocks,layout:&layout,forest,width:24,height:28,chart:[160,-4],salt:0,joins:[false;4],ground:[1,2,3],stand:Stand::Boreal,light:Light::Day,snow:false,seam:false,canopy_clearings:Default::default()};
+        for snow in [false,true] {art.snow=snow;for y in [2,3] {assert_eq!(art.native_windbreak(6,y),Some(Maple));assert_eq!(art.native_windbreak(7,y),Some(Spruce));}}
+        art.canopy_clearings.insert((6,3));assert!(art.native_windbreak(6,2).is_none());assert_eq!(art.native_windbreak(7,2),Some(Spruce));
+    }
+        #[test]
     fn rochester_modern_west_bank_keeps_true_conifer_not_civic_deciduous() {
         use crystal_core::northstar::tree_seasons::WindbreakTree::*;
         let mut blocks=vec![0;20*16];blocks[10*20]=5;
