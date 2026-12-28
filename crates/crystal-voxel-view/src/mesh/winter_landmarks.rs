@@ -57,7 +57,7 @@ fn timber_log(m:&mut Plot<'_>,x:f32,y:f32,z:f32,r:f32,depth:f32,snow_top:bool){
     m.ball([x,y,z+depth],[r,r,0.07],grain);m.ball([x,y,z+depth+0.05],[r*0.56,r*0.56,0.035],bark);m.ball([x,y,z+depth+0.07],[r*0.38,r*0.38,0.03],grain);
 }
 fn exhibit(m:&mut Plot<'_>){
-    // Exact native 4×3 metatile monument: dimensional lumber sled and carved
+    // Exact native 4Ã—3 metatile monument: dimensional lumber sled and carved
     // woodsman tableau. It is not a live NPC or any new traversable terrain.
     m.b([0.32,15.68,0.,0.42,1.0,10.7],STONE);
     if m.winter{m.b([0.35,15.65,0.42,0.50,1.03,10.67],SNOW);}
