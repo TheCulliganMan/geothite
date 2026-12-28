@@ -899,8 +899,12 @@ fn ns_stone(p:vec2<f32>,aa:f32)->vec3<f32> {
     let q=vec2<f32>(p.x+floor(p.y/16.0)*8.0,p.y);
     let seam=min(abs(fract(q.x/24.0+0.5)-0.5)*24.0,abs(fract(q.y/16.0+0.5)-0.5)*16.0);
     let joint=ns_mask(seam,0.21,aa);
-    let base=vec3<f32>(0.62,0.58,0.48)*(0.90+cloud*0.16+(shale-0.5)*0.05+(speckle-0.5)*0.07*resolved);
-    return mix(base+vec3<f32>(0.015,0.013,0.004)*vein,vec3<f32>(0.33,0.32,0.29),joint*0.55);
+    // Cream glazed limestone with a honey undertone, as painted on the
+    // original Link Club service floor. Broad glaze and warm grout remain
+    // visible under the blue booth shadows, instead of featureless gray.
+    let base=vec3<f32>(0.79,0.70,0.50)*(0.91+cloud*0.15+(shale-0.5)*0.045+(speckle-0.5)*0.06*resolved);
+    let glaze=ns_band(seam,0.59,0.11,aa)*0.12;
+    return mix(base+vec3<f32>(0.026,0.018,0.007)*(vein+glaze),vec3<f32>(0.56,0.44,0.29),joint*0.58);
 }
 fn ns_wood(p0:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     var p=p0;

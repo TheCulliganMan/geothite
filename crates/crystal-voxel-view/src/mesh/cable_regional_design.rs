@@ -1,17 +1,26 @@
 //! Expanded Northstar Link Club's exact original Cable Club source
 //! shells, refitted as an integrated clinic-grade network facility.
 //! Keep sparse owner masks and legacy Kanto artwork unchanged.
-use super::{SurfaceMeshData, append_solid_quad, modeled_interiors::architecture_box};
+use super::{SurfaceMeshData, append_quad, append_solid_quad, modeled_interiors::architecture_box};
 use bevy::prelude::Vec3;
 type Paint = [f32; 3];
 const DARK: Paint = [0.045, 0.10, 0.15];
-const PEARL: Paint = [0.69, 0.76, 0.76];
-const METAL: Paint = [0.29, 0.42, 0.49];
-const BLUE: Paint = [0.16, 0.34, 0.43];
-const GLASS: Paint = [0.15, 0.42, 0.50];
+const PEARL: Paint = [0.84, 0.76, 0.58];
+const METAL: Paint = [0.26, 0.35, 0.49];
+const BRONZE: Paint = [0.70, 0.46, 0.20];
+const BLUE: Paint = [0.115, 0.23, 0.42];
+const GLASS: Paint = [0.13, 0.37, 0.46];
 const SCREEN: Paint = [0.12, 0.43, 0.45];
-const WHITE: Paint = [0.81, 0.88, 0.86];
+const WHITE: Paint = [0.88, 0.86, 0.68];
 
+/// Use the same absolute source-coordinate glaze as the authored Link Club
+/// lobby floor finish. The original sparse network owns these floor cells.
+pub(super) fn floor_cell(mesh: &mut SurfaceMeshData, [w,e,n,s]: [f32;4], world:[i32;2]) {
+    let u=84050.+world[0] as f32*8.;
+    let v=10000.+1024.*5.+world[1] as f32*8.;
+    append_quad(mesh, [[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]], [0.,1.,0.],
+        [[u,v],[u,v+8.],[u+8.,v+8.],[u+8.,v]], [1.;4]);
+}
 struct Volume<'a> {
     out: &'a mut SurfaceMeshData,
     origin: [f32; 2],
@@ -76,6 +85,12 @@ pub(super) fn partition(
         );
     }
     h.box_([5., 11., 1.45, 10.2, 1.0, d - 1.0], BLUE);
+    // Brass shoe rail and blue-steel uprights read like the original
+    // colorful network bays, rather than blank hospital partitions.
+    for x in [4.56,11.21] {
+        h.box_([x,x+0.23,1.90,2.37,1.15,d-1.15],BRONZE);
+        h.box_([x,x+0.23,9.22,9.55,1.15,d-1.15],BRONZE);
+    }
     // Slightly raised insulated panel runs, with a complete clear upper
     // band of framed smoked glass. Panels differ by actual service colors.
     let n = (d / 16.) as usize;
@@ -116,6 +131,7 @@ pub(super) fn partition(
     h.box_([4.45, 11.55, 9.75, 10.27, 0.8, d - 0.8], METAL);
     h.box_([4.25, 11.75, 14.45, 15.1, 0.55, d - 0.55], METAL);
     h.box_([4.8, 11.2, 15.1, 15.68, 0.75, d - 0.75], PEARL);
+    h.box_([5.15,10.85,15.68,15.87,1.10,d-1.10], BRONZE);
     for z in [0.7, d - 1.2] {
         h.box_([4.3, 11.7, 1.6, 15.12, z, z + 0.5], METAL);
         // Endplates face the player aisle, show purposeful service badge
@@ -147,6 +163,8 @@ pub(super) fn console(out: &mut SurfaceMeshData, bounds: [f32; 4], unit: f32, ac
     // The reader tray belongs to the old counter, now with physical
     // control keys, inset card slot and an actual angled display.
     h.box_([0.9, 15.1, 10.25, 11.6, 12.4, 31.1], PEARL);
+    h.box_([1.35,14.65,10.68,10.98,31.10,31.32], BRONZE);
+    h.box_([1.60,14.40,10.98,11.27,31.10,31.36], accent);
     h.box_([2.1, 13.9, 11.6, 12.0, 24.0, 30.1], DARK);
     for i in 0..4 {
         let x = 3.2 + i as f32 * 2.4;
@@ -210,4 +228,17 @@ pub(super) fn console(out: &mut SurfaceMeshData, bounds: [f32; 4], unit: f32, ac
         accent,
     );
     h.box_([2.2, 13.8, 19.1, 19.5, 12.4, 16.6], PEARL);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn registered_glaze_keeps_true_floor_height_and_source_phase() {
+        let mut mesh=SurfaceMeshData::default();
+        floor_cell(&mut mesh,[12.,20.,24.,32.],[9,11]);
+        assert_eq!(mesh.positions,vec![[12.,0.,24.],[12.,0.,32.],[20.,0.,32.],[20.,0.,24.]]);
+        assert_eq!(mesh.uvs[0],[84050.+72.,10000.+5120.+88.]);
+        assert_eq!(mesh.uvs[2],[84050.+80.,10000.+5120.+96.]);
+    }
 }

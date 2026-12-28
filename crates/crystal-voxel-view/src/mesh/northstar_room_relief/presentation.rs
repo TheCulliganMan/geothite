@@ -88,9 +88,9 @@ fn theme(style: &str) -> Theme {
             3.7,
         ),
         "link-lobby" | "link-trade" | "link-battle" | "link-time" => (
-            [0.88, 0.91, 0.99],
+            [0.98, 0.96, 0.90],
             [0.09, 0.12, 0.18],
-            [0.31, 0.34, 0.43],
+            [0.60, 0.43, 0.22],
             [0.19, 0.30, 0.46],
             4.4,
         ),
@@ -207,7 +207,7 @@ fn anchors(p: &Plan, t: Theme) -> Vec<Anchor> {
                     }
                 }
                 "link-lobby" | "link-trade" | "link-battle" | "link-time" => {
-                    if matches!(role, b'i' | b'g' | b'a') && (x + z) % 4 == 0 {
+                    if (matches!(role, b'i' | b'g' | b'a') && (x + z) % 4 == 0) || (p.style == "link-lobby" && role == b'c' && (x,z)==(20,8)) {
                         (0.85, false, t.lamp, t.radius)
                     } else {
                         continue;
