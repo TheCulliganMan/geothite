@@ -211,6 +211,8 @@ mod metro_south_canopies;
 mod shore_native_canopies;
 mod boreal_native_canopies;
 mod moorhead_native_canopies;
+#[path = "mesh/moorhead_civic_turf.rs"]
+mod moorhead_civic_turf;
 mod boundary_native_canopies;
 mod lake_native_canopies;
 mod falls_native_canopies;

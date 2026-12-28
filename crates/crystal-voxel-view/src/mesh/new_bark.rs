@@ -4746,6 +4746,32 @@ fn polish_world_surfaces_from_sources(
                 continue;
             }
         }
+        // Native Moorhead civic $00 Green plots have a distinctive muted
+        // Red River turf in the classic view, not the generic yellow lawn.
+        // Verify the actual (unsampled) level source before replacing its one
+        // floor with graded green samples and separately rooted mown blades.
+        if normal == [0.,1.,0.] && !background_floor && let Some(i)=owned
+            && sampled_cell(&uvs,geometry)==Some(i) && mesh.authored_cells[i].is_none() {
+            let tile=cells[i];
+            let local=[map_origin[0]+tile.column as i32,map_origin[1]+tile.row as i32];
+            if super::moorhead_civic_turf::source(map,local,tile) {
+                let (w,e,n,s)=geometry.bounds(i%geometry.width,i/geometry.width);
+                if positions==[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]] {
+                    let snow=crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32+0.5));
+                    let paint=|p:[f32;3]| {
+                        let point=[local[0]as f32+(p[0]-w)/geometry.tile_width,local[1]as f32+(p[2]-n)/geometry.tile_height];
+                        let mut color=super::moorhead_civic_turf::color(point,snow);
+                        let dark=finish.darkness(p);for v in &mut color[..3]{*v*=1.-dark;}
+                        color
+                    };
+                    let first=mesh.solid.positions.len();
+                    super::moorhead_civic_turf::append_floor(&mut mesh.solid,[w,e,n,s],0.,&paint);
+                    finish.tag_floor(&mut mesh.solid,first,GroundMaterial::Lawn);
+                    minnesota_turf::append(&mut mesh.solid,positions,geometry,local,true,snow,paint);
+                    continue;
+                }
+            }
+        }
         let material = sampled_cell(&uvs, geometry).and_then(|i| {
             let t = cells[i];
             // Animated foreground and priority overlays remain their actual
