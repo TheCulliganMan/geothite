@@ -499,10 +499,17 @@ impl<'a> Native<'a> {
         true
     }
 
+    pub(super) fn draw_mille_rim(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
+        let Some(&palette)=self.field.tileset.palette_map.get(usize::from(glyph))else{return false;};
+        self.field.block(x,y)==Some(block) && super::mille_rim::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
+            && super::mille_rim::paint(tile,glyph,self.light)
+    }
     pub(super) fn draw_r18_pier(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         let x=u.div_euclid(2);let y=v.div_euclid(2);
-        if self.field.tileset.tileset_id!="mn_r18_shore"
-            || !matches!(self.field.map.map_name.as_str(),"MnR18C00R00"|"MnR18C01R00")
+        let mille=self.field.map.map_name=="MnMilleLacs" && self.field.tileset.tileset_id=="mn_headwaters";
+        if !(mille || self.field.tileset.tileset_id=="mn_r18_shore" && matches!(self.field.map.map_name.as_str(),"MnR18C00R00"|"MnR18C01R00"))
             || !matches!(glyph,0x9d|0x9e) || self.field.cell(x,y)!=Some("FLOOR")
             || self.field.block(x,y)!=Some(block)
             || self.field.tileset.palette_map.get(usize::from(glyph))!=Some(&13)
@@ -510,8 +517,8 @@ impl<'a> Native<'a> {
         let recipe=match block {0x88=>&R18_DOCK,0x89=>&R18_DOCK_EDGE,_=>return false};
         if self.layout.get(usize::from(block)*16..usize::from(block)*16+16)!=Some(recipe.as_slice())
             || recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph {return false;}
-        let ox=if self.field.map.map_name=="MnR18C01R00"{128}else{0};
-        r18_board_snow(tile,glyph,self.light,[u+ox,v])
+        let [ox,oy]=super::world_art_south::chart_origin(&self.field.map.map_name);
+        r18_board_snow(tile,glyph,self.light,[u+ox,v+oy])
     }
 
     pub(super) fn draw(
