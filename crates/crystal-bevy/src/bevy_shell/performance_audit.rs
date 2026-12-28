@@ -156,7 +156,9 @@ pub(super) fn install(app: &mut App, request: AuditRequest) -> Result<()> {
         AuditFixture::RegionalTrainer => prepare_regional_trainer_lead(app)?,
         _ => {}
     }
-    render_capture::install_recording_target(app, request.directory.join("warmup.png"))?;
+    // The audit owns its own stable-scene, completed GPU frame and
+    // validated screenshot gate; do not launch a second recorder warmup.
+    render_capture::install_recording_target(app, request.directory.join("warmup.png"), false)?;
     let shared = gpu::Shared::default();
     let now = Instant::now();
     let capture_gate = audit_capture_gate::CaptureGate::new(request.wait_for_metal_capture);
