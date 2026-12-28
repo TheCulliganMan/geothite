@@ -491,14 +491,10 @@ pub(super) fn draw(map: &str, put: &mut impl FnMut(Print)) {
         // bronze border. The old small-room stamps used only the left side
         // of the expanded floor and are absent from the actual 2D artwork.
         "MnLeagueChampion" => return,
-        "MnLeagueHallOfFame" => (
-            NAVY,
-            &[
-                (CROWN, &[(3, 8), (7, 8)]),
-                (BORDER, &[(1, 8), (2, 8), (8, 8), (9, 8)]),
-                (KNOT, &[(3, 11), (7, 11)]),
-            ],
-        ),
+        // The restored native archival hall is a burgundy and gold
+        // record court. The pre-expansion blue prints hung across its now
+        // blocked bookcases in 3D and were already suppressed in 2D.
+        "MnLeagueHallOfFame" => return,
         "MnLeagueLobby" => (
             HONEY,
             &[

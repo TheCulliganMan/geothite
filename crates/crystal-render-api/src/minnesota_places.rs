@@ -130,6 +130,13 @@ mod tests {
     }
 
     #[test]
+    fn restored_hall_of_fame_excludes_retired_blue_floor_marks() {
+        let mut stamps=Vec::new();
+        draw("MnLeagueHallOfFame",&mut |p|stamps.push((p.x,p.y)));
+        assert!(stamps.is_empty(),"retired original-size archive stamp: {stamps:?}");
+    }
+
+    #[test]
     fn gym_floor_art_is_owned_by_the_pack() {
         for city in [
             "Rochester",

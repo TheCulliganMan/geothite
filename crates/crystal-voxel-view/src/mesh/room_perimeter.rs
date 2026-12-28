@@ -502,6 +502,7 @@ pub(in crate::mesh) fn append(
     if super::super::northstar_room_relief::champion_source_shell_complete(frame,cells,g,mesh) {
         return;
     }
+    if super::super::hall_of_fame_mn::owns_view(frame,cells,g,mesh){return;}
     if winona_home::append(mesh, frame, cells, g) {
         return;
     }
