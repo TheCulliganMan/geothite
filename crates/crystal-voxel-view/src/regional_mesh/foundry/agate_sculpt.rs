@@ -208,3 +208,31 @@ fn bandrake_native_white_quartz_v_clears_face_and_wraps_rear_under_slate() {
             .filter(|(p,w)| p[0]*sign > 20. && p[1] > 43. && w[0] > 0.8).count() > 20);
     }
 }
+
+#[cfg(test)]
+#[test]
+fn fortigard_native_pointed_shield_has_actual_slate_relief_and_one_arm_band() {
+    let adult=AGATES.parts.iter().filter(|p|p.species=="fortigard").collect::<Vec<_>>();
+    assert_eq!(adult.len(),22);
+    assert!(adult.iter().map(|p|p.positions.len()).sum::<usize>()<=16_500);
+    let rear=adult.iter().find(|p|p.name=="cut rear agate deep core shield").unwrap();
+    // Old rear shield was a smooth uniform slate oval (depth range
+    // under .11 per inner ring). Actual source F006 has fused raised
+    // slate blocks, with clean seams incised in the original solid slab.
+    for ring in [36,38,40,42] {
+        let coords=&rear.positions[1+(ring-1)*64..1+ring*64];
+        let zmin=coords.iter().map(|p|p[2]).fold(f32::INFINITY,f32::min);
+        let zmax=coords.iter().map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        assert!(zmax-zmin>2.2, "actual rear crust geometry, not a decal");
+    }
+    for arm in adult.iter().filter(|p|p.name=="continuous striped orange mineral arm") {
+        let mut bands=0;
+        let mut in_white=false;
+        for ring in 1..28 {
+            let white=arm.pigments[1+(ring-1)*30][0]>0.7;
+            if white && !in_white { bands+=1; }
+            in_white=white;
+        }
+        assert_eq!(bands,1,"one broad native white arm stripe");
+    }
+}

@@ -98,8 +98,8 @@ def limb(species,name,joint,side,top,bottom,width,depth,striped=False,rows=22,si
   x=top[0]*(1-t)+bottom[0]*t+rad*width*soft(u,.65)*(1-.22*t)
   y=top[1]*(1-t)+bottom[1]*t+rad*2.4*v;z=top[2]*(1-t)+bottom[2]*t+rad*depth*soft(v,.70)
   if striped:
-   h=t+.055*side*u+.035*v
-   white=max(clamp((.07-abs(h-.42))*34),clamp((.06-abs(h-.67))*36))
+   h=t+.10*side*u+.045*v
+   white=clamp((.115-abs(h-.52))*35)
    pigment0=pigment(white,.97*(1-white),.03*(1-white))
   else:
    tip=clamp((t-.55)*5);pigment0=pigment(.04*clamp(v),.95*(1-tip),.95*tip)
@@ -131,6 +131,22 @@ for species in ('agatot','bandrake','fortigard'):
     pebble(species,'rounded dark grounded foot',foot,(side*18,10,z),(14,10,15),side,18,22,.08)
     pebble(species,'little dark stone fist',arm,(side*33,34,2),(10,13,12),side,20,24,.09)
   continue
+ # The original F006 shield is a solid pointed polygonal agate cut,
+ # broader at its upper shoulders, not a round painted oval. A convex
+ # cross-section with softly beveled corners preserves the exact silhouette.
+ shield_outline=[(38,10),(34,27),(17,37),(0,39),(-17,37),(-34,27),(-38,10),(-30,-13),(-16,-28),(0,-39),(16,-28),(30,-13)]
+ def shield_radius(a):
+  u,v=math.cos(a),math.sin(a);hits=[]
+  for p,q in zip(shield_outline,shield_outline[1:]+shield_outline[:1]):
+   dx,dy=q[0]-p[0],q[1]-p[1];den=u*dy-v*dx
+   if abs(den)<1e-7:continue
+   r=(p[0]*dy-p[1]*dx)/den;f=(p[0]*v-p[1]*u)/den
+   if r>=0 and -.00001<=f<=1.00001:hits.append(r)
+  return min(hits) if hits else 35.
+ # Six broad fused slate crystal faces in the exact rear source cut.
+ # They are actual shallow faceting of the existing solid slab, not added
+ # disconnected stones or generic noisy texture.
+ rear_crust=[(-.28,.26),(.11,.31),(.33,.05),(-.27,-.09),(-.03,-.35),(.23,-.24)]
  # Fortigard is a distinct upright mineral guardian. It keeps both
  # authentic cut faces, pointed lower shield outline, large navy fists
  # and a helmet-like head with its original animated visor left intact.
@@ -143,12 +159,15 @@ for species in ('agatot','bandrake','fortigard'):
    # polished exposed cut face narrowing inward to the dark crystal core.
    radius=(t/.16)**.57 if t<.16 else (1-t)/.84
    radius=max(0,radius);line=radius*(1+.030*math.cos(5*a+3*radius)+.024*math.sin(3*a-1.4*radius))
-   outline=1-.04*math.cos(4*a);x=35*soft(u,.86)*line*outline*(1+.29*v)
-   y=47+39*soft(v,.86)*line
-   # Surface thickness follows the shallow actual rings; narrow bands are
-   # slight sculpted bevels that catch mineral luster, never flat stickers.
+   r=shield_radius(a)
+   # Slight rounding preserves the source smooth bevel without losing
+   # the broad shoulders and distinctly pointed foot of the shield.
+   x=line*(.91*r*u+.09*35*soft(u,.86)*(1+.29*v))
+   y=47+line*(.91*r*v+.09*39*soft(v,.86))
+   # Off-centre nested mineral rings follow the actual shield perimeter.
    q=radius+.031*math.sin(5*a+2.7*radius)*radius*(1-radius)
    if front:
+    q+=.050*u*(1-radius)-.028*v*(1-radius)
     core=clamp((.32-q)*45)
     white=max(clamp((.060-abs(q-.40))*44),clamp((.085-abs(q-.71))*43))
    else:
@@ -157,9 +176,21 @@ for species in ('agatot','bandrake','fortigard'):
    white*=1-core
    mineral=.09*clamp((.33-q)*4)*clamp((.5+.5*math.cos(7*a+4*q))-.64)*core
    glint=clamp((.965-radius)*44)*clamp((radius-.88)*35)*(.5+.5*math.cos(a-.9))**7
-   # Authentic native dominant dark centre is larger on the rear.
    color=pigment(white+.20*mineral+.25*glint,(1-core)*(1-white)*.97,.97*core*(1-mineral))
    step=1.10*white*(.4+.6*radius)+.14*math.cos(9*a)*core*radius
+   if not front:
+    # Broad actual geological fracture boundaries. Each slate face is
+    # convex at its centre, low along its fused seam, and naturally
+    # brighter up-left. The outer single quartz ring remains untouched.
+    p=(u*radius,v*radius)
+    distances=sorted(((p[0]-cx)**2+(p[1]-cy)**2,k,cx,cy) for k,(cx,cy) in enumerate(rear_crust))
+    dist,k,cx,cy=distances[0];gap=distances[1][0]-dist
+    seam=clamp((.035-gap)*29)*core
+    plane=clamp(1-math.sqrt(dist)*3.3)*core
+    facet=core*(.66+1.16*plane)*(1-seam)-.88*seam
+    step+=facet
+    highlight=core*clamp((.18-math.sqrt((p[0]-cx+.07)**2+(p[1]-cy-.09)**2))*8)*(.10+.15*plane)*(1-seam)
+    color=pigment(color[0]+highlight,color[1],max(0,color[2]*(1-.40*seam)-highlight))
    z=side*(14+29*t+2*(1-radius)+step)
    return (x*side,y,z),color
   part(species,'cut front agate fortification shield' if front else 'cut rear agate deep core shield','body',52,64,cut)
@@ -174,7 +205,7 @@ for species in ('agatot','bandrake','fortigard'):
   return(rad*11*soft(u,.45),95+10*t,rad*14*soft(v,.55)),pigment(.52*clamp((t-.68)*5),.93*(1-clamp((t-.68)*5)),.025)
  part(species,'polished orange helmet crest','crest',18,22,crest)
  for side,arm,tip,foot in [(-1,'left','tip_left','foot_left'),(1,'right','tip_right','foot_right')]:
-  pebble(species,'towering slate shoulder crystal','head',(side*24,81,1),(10,16,14),side,22,26,.14)
+  pebble(species,'towering slate shoulder crystal','head',(side*24,82 if side>0 else 79,1),(10,18 if side>0 else 15,14),side,22,26,.14)
   pebble(species,'rear shield side mineral chip','body',(side*24,42,-21),(6,9,5),side,16,18,.13)
   limb(species,'continuous striped orange mineral arm',arm,side,(side*33,73,1),(side*41,32,5),14,15,True,28,30)
   pebble(species,'large dark slate fist',tip,(side*43,28,9),(12,13,13),side,20,24,.08)

@@ -2240,3 +2240,18 @@ fn native_wreckquiem_real_chain_links_and_bell_remain_attached_through_motion() 
         }
     }
 }
+
+#[test]
+fn native_fortigard_fused_slate_crust_and_arms_remain_attached_during_all_clips() {
+    let rig=fixture("fortigard");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("cut rear agate deep core shield")).count(),1);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.,
+                Playback::Clamp,&mut pose).expect("native agate fortress motion");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+}
