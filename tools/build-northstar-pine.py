@@ -123,6 +123,10 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
     point=center+lateral*(width*r*u)+outward*(r*(6+1.7*abs(u))*f)
     rim=clamp((f-.14)*2.6)*clamp((abs(u)-.55)*2.2)
     sheen=.48*rim
+    if stage==2:
+     seam=clamp(1-7.5*abs(t-(.21+.115*u)))*clamp((f+.32)*4)
+     thin=clamp(1-20*abs(t-(.19+.115*u)))*seam
+     return tuple(point),pigment(.16*thin,.98*seam*(1-.16*thin),.95*(1-seam))
     return tuple(point),pigment(sheen,.16*rim if stage==2 else 0,.96*(1-sheen))
    mesh_part(species,'overlapping cone scale','head' if stage==0 and i>=2 else 'body',24,32,scale,0)
   if stage==2:
@@ -155,8 +159,17 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
     radius=(30-5*i+(6 if stage==2 else 0))
     branches=(.5+.5*math.cos(9*a+.66*i))**6
     rad=r*radius*(.70+.28*branches)
+    if stage==2:
+     # Mature pine is cut into genuine sharply tapering bough fans,
+     # not a stack of inflated round pinecone scales. Nine regularly
+     # alternating angular silhouettes appear from every bearing.
+     phase=(9*a+.66*i)%(2*PI);tooth=1-abs(phase-PI)/PI
+     branches=(1-tooth)**1.7
+     rad=r*radius*(.49+.49*branches)
     x=rad*u+1.9*i
     yy=48+i*12+24*t-6*r*branches
+    if stage==2: yy-=7*branches*r*(1-t)
+
     zz=rad*f*(.992868 if stage==2 else 1.)-3
     vein=(.5+.5*math.cos(9*a+.66*i+.9*t))**10
     # The active dark-green shade is the real canopy ink, white glints
@@ -202,8 +215,17 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
      # dimensions and exact branch pivot, not a toy-like round pear.
      flare=1+.035*math.sin(3*a+8*t)*wave(t)
      tip_bias=clamp((t-.60)/.40)**2
-     x=side*(reach+4.2*tip_bias)+r*16*u*flare*(.98554 if side<0 else 1.004124)
-     zz=13+r*10*f*flare-3.3*t*t-2.3*tip_bias
+     # Breaking asymmetrical flame tongue; a secondary curl follows
+     # the rising outer wall rather than a circular pear shoulder.
+     r*=1.14-.82*clamp((t-.36)/.64)
+     lobe=1+.22*math.sin(3*a+6*t)*wave(t)
+     lean=side*6*math.sin(PI*t)*t+side*6*tip_bias
+     x=side*(reach+4.2*tip_bias)+r*16*u*flare*lobe*(.98554 if side<0 else 1.004124)+lean
+     # Preserve authored neutral width around the real wrist pivot.
+     x=side*reach+(x-side*reach)*((71.73837-54)/(76.22404-54) if side<0 else (71.73835-54)/(79.81336-54)) if side*x>reach else x
+
+     yy+=8*wave(t)*clamp((t-.34)*2)*(.5+.5*math.cos(2*a+7*t))**3
+     zz=13+r*10*f*flare*lobe-3.3*t*t-2.3*tip_bias
      return (x,yy,zz),mature_flame(t,a)
     shape=clamp(1-5*abs(u))*clamp((.76-t)*4)*clamp((t-.16)*6)
     wick=clamp((f-.25)*3.5)*shape*clamp(1-11*abs(u-.11*math.sin(PI*t)))
@@ -232,7 +254,11 @@ for stage,species in enumerate(('pinit','pitchwick','pyropine')):
    u=math.cos(a);f=math.sin(a);r=wave(t)**.64*(1.35-.52*t)
    flare=1+.035*math.sin(3*a+8*t)*wave(t)
    tip_bias=clamp((t-.60)/.40)**2
-   return(43+4.2*tip_bias+r*16*u*flare,92+43*t,-4+r*11*f*flare-3.3*t*t-2.3*tip_bias),mature_flame(t,a)
+   r*=1.14-.82*clamp((t-.36)/.64)
+   lobe=1+.22*math.sin(3*a+6*t)*wave(t)
+   lean=6*math.sin(PI*t)*t+6*tip_bias
+   rise=8*wave(t)*clamp((t-.34)*2)*(.5+.5*math.cos(2*a+7*t))**3
+   return(43+4.2*tip_bias+r*16*u*flare*lobe+lean,92+43*t+rise,-4+r*11*f*flare*lobe-3.3*t*t-2.3*tip_bias),mature_flame(t,a)
   mesh_part(species,'closed resin lantern organ','crest_right',28,28,highlamp,0)
 scene['source']='Original Minnesota F009 seed, sapling and resin-lantern pine guardian / approved anatomical forms'
 (out/'pine-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')

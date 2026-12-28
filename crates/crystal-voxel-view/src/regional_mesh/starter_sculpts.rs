@@ -1349,6 +1349,24 @@ mod tests {
     }
 
     #[test]
+    fn pyropine_has_tapered_flame_tongues_and_front_resin_seams() {
+        let parts=PINES.parts.iter().filter(|p|p.species=="pyropine").collect::<Vec<_>>();
+        for p in parts.iter().filter(|p| p.name=="closed resin lantern organ") {
+            let (lo,hi)=p.positions.iter().fold((f32::INFINITY,f32::NEG_INFINITY),
+                |(lo,hi),v|(lo.min(v[1]),hi.max(v[1])));
+            let span=|t:f32| {
+                let (lo_x,hi_x)=p.positions.iter().filter(|v|((v[1]-lo)/(hi-lo)-t).abs()<0.05)
+                    .fold((f32::INFINITY,f32::NEG_INFINITY),|(lo,hi),v|(lo.min(v[0]),hi.max(v[0])));
+                hi_x-lo_x
+            };
+            assert!(span(0.8)<0.55*span(0.25),"{} rounded bulb instead of flame tongue",p.joint);
+        }
+        let scales=parts.iter().filter(|p|p.name=="overlapping cone scale").collect::<Vec<_>>();
+        assert_eq!(scales.len(),3);
+        assert!(scales.iter().all(|p|p.pigments.iter().filter(|w|w[1]>0.5).count()>8));
+    }
+
+    #[test]
     fn pyropine_lantern_white_core_wraps_both_sides_and_rear_scales_are_real() {
         let parts = PINES.parts.iter().filter(|p| p.species == "pyropine").collect::<Vec<_>>();
         assert_eq!(parts.len(), 22);
