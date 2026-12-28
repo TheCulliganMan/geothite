@@ -93,6 +93,7 @@ pub(super) struct Landscape<'a> {
     layout: &'a [u8],
     pub(super) surfaces: Vec<Surface>,
     stands: Vec<[Option<Stand>; 4]>,
+    canopy_clearings: std::collections::BTreeSet<(i32,i32)>,
 }
 
 impl<'a> Landscape<'a> {
@@ -167,6 +168,7 @@ impl<'a> Landscape<'a> {
             .collect();
         Some(Self {
             stands,
+            canopy_clearings: super::super::building_pixels::canopy_clearings(source.map,source.tileset),
             light,
             portage: if snow {
                 None
@@ -261,7 +263,9 @@ impl<'a> Landscape<'a> {
             .and_then(|s| s[q as usize]);
         match stand {
             Some(Stand::Tree) => {
+                if self.canopy_clearings.contains(&(x.div_euclid(2), y.div_euclid(2))) {return false;}
                 grove::draw(tile, self.snow, self.farm, x, y, |col, row| {
+                    if self.canopy_clearings.contains(&(col,row)) {return false;}
                     if col == x.div_euclid(2) && row == y.div_euclid(2) {
                         return true;
                     }

@@ -41,9 +41,12 @@ pub(super) fn district(map: &str, plot: Plot, roof: &mut Ramp, wall: &mut Ramp) 
 
 impl Sprite {
     pub(super) fn scenery(&mut self, plot: Plot, street: Option<&Street<'_>>, morning: bool) {
-        // All the openings in a truss or between the spokes show the original
-        // shaded trees and stone. A doorless structure has no paved forecourt.
-        if let Some(street) = street {
+        // Open water and true truss clearances retain original scenery. A
+        // portage rack, barn, water-tower yard or other authenticated clearing
+        // instead uses the surrounding floor sampled by the normal backdrop
+        // pass. Repeating its raw collision-donor canopy here sliced trunks
+        // under the canoe/tower and reintroduced the summer tree in winter.
+        if let Some(street) = street.filter(|_| !plot.replaces_forest()) {
             let stride = usize::from(street.map.attributes.width);
             for y in 0..plot.height {
                 for x in 0..plot.width {

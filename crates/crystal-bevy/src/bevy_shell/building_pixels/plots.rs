@@ -77,6 +77,16 @@ pub(super) struct Plot {
 }
 
 impl Plot {
+    /// This active, fully authenticated scenery occupies forest-donor WALL
+    /// cells as a real clearing. Its visual opening must not duplicate the
+    /// raw collision donor's crowns. Bridges and tall open scenery that
+    /// deliberately preserve water or trees are not covered by this rule.
+    pub(super) fn replaces_forest(self) -> bool {
+        matches!(self.kind, Kind::Portage | Kind::NelsonFarm | Kind::WaterTower
+            | Kind::LogSled | Kind::WindPump | Kind::Paddock
+            | Kind::Granite | Kind::FallenCedar)
+    }
+
     // A split tower is one elevation with a different crop on each map.
     // Leave its two bottom walk rows at ground level, including the door.
     pub(super) fn overhead(self, row: i32) -> bool {
@@ -840,6 +850,20 @@ mod tests {
                 blocks: source.blocks.clone(),
             };
             let plots = build(&map, &tileset);
+            let clearings = super::super::canopy_clearings(&map,&tileset);
+            for (name,kind,x,y,w,h) in [
+                ("MnBoundaryWaters",Kind::Portage,20,20,4,4),
+                ("MnR01C00R00",Kind::NelsonFarm,44,4,6,8),
+                ("MnBrainerd",Kind::WaterTower,54,32,4,6),
+            ] {
+                if source.id != name {continue;}
+                let exact = plots.iter().any(|p|p.kind==kind && p.x==2*x && p.y==2*y);
+                assert!(exact,"required active canopy clearing missing for {name}");
+                for b in y..y+h { for a in x..x+w {
+                    assert!(clearings.contains(&(a,b)),"{name} missing plot movement square {a},{b}");
+                }}
+                assert!(!clearings.contains(&(x,y-1)),"{name} clearing must not spread into surrounding grove");
+            }
             if source.id == "MnBemidji"
                 && source.attributes.width == 24
                 && source.blocks.get(16 * 24 + 4..16 * 24 + 6) == Some(&[0x85, 0x86])
