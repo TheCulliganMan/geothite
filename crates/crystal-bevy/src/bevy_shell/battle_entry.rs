@@ -128,11 +128,13 @@ fn prepare_visible_battle_entry_with_music_reset(
 }
 
 fn advance_visible_battle_transition(runtime_shell: &mut BevyRuntimeShell) {
+    let Some(total) = runtime_shell.visible_battle_transition.as_ref()
+        .map(|transition| northstar_transition::duration(runtime_shell,transition)) else {return;};
     let Some(transition) = runtime_shell.visible_battle_transition.as_mut() else {
         return;
     };
     transition.frame = transition.frame.saturating_add(1);
-    if transition.frame >= visible_battle_transition_total_frames(transition) {
+    if transition.frame >= total {
         runtime_shell.visible_battle_transition = None;
         runtime_shell.visible_battle_sliding_intro = Some(0);
         advance_minnesota_entrance_text(runtime_shell);

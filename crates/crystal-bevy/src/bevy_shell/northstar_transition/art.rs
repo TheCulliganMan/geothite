@@ -196,7 +196,14 @@ fn enter(canvas: &mut Canvas, style: Style, t: f32) {
         Style::Beacon => (h, 0x57e3ff),
         Style::Eclipse => ((cx * cx + cy * cy).isqrt(), 0xffae48),
         Style::Duel(Intro::Compass) => (cx + cy * 2 / 3, 0xffae48),
-        Style::Duel(Intro::Faceoff) => (w, 0x57cbff),
+        Style::Duel(
+            Intro::Faceoff
+            | Intro::Woodland
+            | Intro::Prairie
+            | Intro::City
+            | Intro::Cave
+            | Intro::TeamIce,
+        ) => (w, 0x57cbff),
         Style::Duel(Intro::LiftBridge) => (h, 0xff865d),
         Style::Duel(Intro::Moonrise) => (cy + moonrise::WATERLINE, 0x7cffe2),
     };
@@ -219,7 +226,14 @@ fn enter(canvas: &mut Canvas, style: Style, t: f32) {
                 Style::Aurora | Style::Beacon => h - y + crest,
                 Style::Geode => h - 2 * dy.abs() + crest,
                 Style::Duel(Intro::Compass) => reach - (dx + dy * 2 / 3).abs() + (y / 4 * 13) % 6,
-                Style::Duel(Intro::Faceoff) => x + dy.abs() * 14 / h + (y / 3 * 7) % 4,
+                Style::Duel(
+                    Intro::Faceoff
+                    | Intro::Woodland
+                    | Intro::Prairie
+                    | Intro::City
+                    | Intro::Cave
+                    | Intro::TeamIce,
+                ) => x + dy.abs() * 14 / h + (y / 3 * 7) % 4,
                 Style::Duel(Intro::LiftBridge) => h - y - crest,
                 Style::Duel(Intro::Moonrise) => (dy - moonrise::WATERLINE).abs() + crest,
                 Style::Eclipse => (dx * dx + dy * dy).isqrt(),

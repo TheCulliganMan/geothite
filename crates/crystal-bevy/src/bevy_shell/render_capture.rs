@@ -100,7 +100,7 @@ fn hold_presented_entry(
         eprintln!("trainer release native hold: frame={} fraction={expected}", animation.frame);
     } else {
         let Some(transition) = runtime.visible_battle_transition.filter(|_| walk.started()) else { return; };
-        if request.after >= visible_battle_transition_total_frames(&transition) {
+        if request.after >= northstar_transition::duration(&runtime,&transition) {
             eprintln!("entry hold lies beyond this source transition");
             exit.write(AppExit::error());
             return;
