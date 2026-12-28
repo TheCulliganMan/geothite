@@ -12,7 +12,7 @@ pub(super) struct Grounds<'a> {
     snow: bool,
 }
 
-use crystal_render_api::fair_surface::{Paving, paving};
+use crystal_render_api::fair_surface::{Paving, paving, Waymark as Mark, waymark, WAY_RED, WAY_GOLD, WAY_GREEN};
 
 const AVENUE: Palette = [
     [248, 219, 169],
@@ -405,114 +405,6 @@ fn seed_pixel(px: i32, py: i32, fish: bool) -> u8 {
         _ => 0,
     }
 }
-// Permanent painted wayfinding on actual, standable paths. These little
-// event districts keep the route from Gate 5 legible without a thicket of
-// direction boards or artificial barriers in the busiest aisle.
-#[derive(Clone, Copy)]
-struct Mark {
-    label: &'static str,
-    x: i32,
-    y: i32,
-    w: i32,
-    h: i32,
-    arrow: char,
-    colors: Palette,
-}
-
-const WAY_BLUE: Palette = [
-    [253, 239, 190],
-    [124, 181, 198],
-    [50, 104, 154],
-    [43, 46, 74],
-];
-const WAY_RED: Palette = [[253, 236, 190], [236, 143, 96], [167, 72, 64], [82, 48, 63]];
-const WAY_GREEN: Palette = [
-    [251, 239, 193],
-    [160, 194, 120],
-    [54, 124, 92],
-    [42, 70, 66],
-];
-const WAY_GOLD: Palette = [
-    [252, 243, 198],
-    [235, 183, 86],
-    [170, 105, 55],
-    [97, 57, 42],
-];
-const WAYMARKS: [Mark; 7] = [
-    // Actual Gate 5 arrival, then the avenue's southern corner and T.
-    Mark {
-        label: "FAIR",
-        x: 90,
-        y: 64,
-        w: 4,
-        h: 2,
-        arrow: '<',
-        colors: WAY_BLUE,
-    },
-    Mark {
-        label: "NORTH",
-        x: 48,
-        y: 64,
-        w: 4,
-        h: 2,
-        arrow: '^',
-        colors: WAY_BLUE,
-    },
-    Mark {
-        label: "MIDWAY",
-        x: 48,
-        y: 34,
-        w: 4,
-        h: 2,
-        arrow: '<',
-        colors: WAY_RED,
-    },
-    // The three truly playable attractions have matching painted queue
-    // entrances, not fictional rides that the game does not support.
-    Mark {
-        label: "WHEEL",
-        x: 4,
-        y: 14,
-        w: 6,
-        h: 2,
-        arrow: '^',
-        colors: WAY_RED,
-    },
-    Mark {
-        label: "CORN ROAST",
-        x: 56,
-        y: 12,
-        w: 8,
-        h: 2,
-        arrow: '^',
-        colors: WAY_GOLD,
-    },
-    Mark {
-        label: "HAY SLIDE",
-        x: 6,
-        y: 52,
-        w: 8,
-        h: 2,
-        arrow: '^',
-        colors: WAY_GREEN,
-    },
-    Mark {
-        label: "RIBBONS",
-        x: 20,
-        y: 66,
-        w: 6,
-        h: 2,
-        arrow: '^',
-        colors: WAY_BLUE,
-    },
-];
-
-fn waymark(x: i32, y: i32) -> Option<Mark> {
-    WAYMARKS
-        .into_iter()
-        .find(|m| (m.x..m.x + m.w).contains(&x) && (m.y..m.y + m.h).contains(&y))
-}
-
 fn word_pixel(label: &str, x: i32, y: i32, scale: i32) -> bool {
     use crate::bevy_shell::northstar_journal::glyph;
     if x < 0 || y < 0 || y >= 7 * scale {
