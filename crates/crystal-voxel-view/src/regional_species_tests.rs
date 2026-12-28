@@ -128,6 +128,66 @@ fn fixture_art() -> RegionalSpeciesArt {
     art
 }
 
+// These are the original 18 cast Wreckquiem chain rings, not a blanket
+// genus-one allowance for an arbitrary closed sculpt. The part name is
+// the actual native anatomy key, including its joint and authored ordinal.
+const WRECKQUIEM_CHAIN_RINGS: [&str; 18] = [
+    "1/cast shoulder chain eyelet -1-21",
+    "3/cast open chain link -1 0-22",
+    "3/cast open chain link -1 1-23",
+    "3/cast open chain link -1 2-24",
+    "3/cast open chain link -1 3-25",
+    "9/cast open chain link -1 4-26",
+    "9/cast open chain link -1 5-27",
+    "9/cast open chain link -1 6-28",
+    "9/cast open chain link -1 7-29",
+    "1/cast shoulder chain eyelet 1-33",
+    "4/cast open chain link 1 0-34",
+    "4/cast open chain link 1 1-35",
+    "4/cast open chain link 1 2-36",
+    "4/cast open chain link 1 3-37",
+    "10/cast open chain link 1 4-38",
+    "10/cast open chain link 1 5-39",
+    "10/cast open chain link 1 6-40",
+    "10/cast open chain link 1 7-41",
+];
+
+fn assert_wreckquiem_chain_ring(part: &crate::species_rig::Anatomy, indices: &[u32]) {
+    use std::collections::{BTreeMap, BTreeSet};
+
+    assert_eq!(part.vertices.len(), 128, "{}", part.name);
+    assert_eq!(part.indices.len(), 768, "{}", part.name);
+    let mut edges = BTreeMap::<(u32, u32), (usize, i32)>::new();
+    let mut adjacent = BTreeMap::<u32, BTreeSet<u32>>::new();
+    for tri in indices.chunks_exact(3) {
+        for e in 0..3 {
+            let a = tri[e];
+            let b = tri[(e + 1) % 3];
+            assert!(part.vertices.contains(&(a as usize)), "{}", part.name);
+            assert!(part.vertices.contains(&(b as usize)), "{}", part.name);
+            assert_ne!(a, b, "{}", part.name);
+            let edge = edges.entry((a.min(b), a.max(b))).or_default();
+            edge.0 += 1;
+            edge.1 += if a < b { 1 } else { -1 };
+            adjacent.entry(a).or_default().insert(b);
+            adjacent.entry(b).or_default().insert(a);
+        }
+    }
+    assert_eq!(edges.len(), 384, "{}", part.name);
+    assert!(edges.values().all(|&(n, direction)| n == 2 && direction == 0), "{}", part.name);
+    let mut visited = BTreeSet::new();
+    let mut pending = vec![part.vertices.start as u32];
+    while let Some(v) = pending.pop() {
+        if visited.insert(v) {
+            pending.extend(adjacent[&v].iter().copied());
+        }
+    }
+    assert_eq!(visited.len(), part.vertices.len(), "{}", part.name);
+    // Every edge has two oppositely oriented faces, all vertices belong to
+    // one connected component, and V-E+F=0: one genuine closed ring.
+    assert_eq!(part.vertices.len() + part.indices.len() / 3, edges.len(), "{}", part.name);
+}
+
 #[test]
 fn every_active_species_has_a_distinct_closed_sculpt_and_rig() {
     use std::collections::HashMap;
@@ -155,10 +215,18 @@ fn every_active_species_has_a_distinct_closed_sculpt_and_rig() {
             "{name}"
         );
         assert!(rig.anatomy.len() > 1, "{name} has no articulated parts");
+        let mut seen_chain_rings = std::collections::BTreeSet::new();
         for part in &rig.anatomy {
             // A closed genus-zero loft has two more vertices than half
             // its triangle count. Its signed volume must face outward.
-            assert_eq!(part.indices.len(), 6 * (part.vertices.len() - 2), "{name}");
+            if name.eq_ignore_ascii_case("wreckquiem")
+                && WRECKQUIEM_CHAIN_RINGS.contains(&part.name.as_str())
+            {
+                assert!(seen_chain_rings.insert(part.name.as_str()), "duplicate {}", part.name);
+                assert_wreckquiem_chain_ring(part, &mesh.indices[part.indices.clone()]);
+            } else {
+                assert_eq!(part.indices.len(), 6 * (part.vertices.len() - 2), "{name}: {}", part.name);
+            }
             let mut volume = 0.;
             for face in mesh.indices[part.indices.clone()].as_chunks::<3>().0 {
                 let [a, b, c] = face.map(|id| Vec3::from_array(mesh.positions[id as usize]));
@@ -171,6 +239,9 @@ fn every_active_species_has_a_distinct_closed_sculpt_and_rig() {
                 volume += a.dot(normal);
             }
             assert!(volume > 0., "{name} inverted {}", part.name);
+        }
+        if name.eq_ignore_ascii_case("wreckquiem") {
+            assert_eq!(seen_chain_rings.len(), WRECKQUIEM_CHAIN_RINGS.len());
         }
     }
 }
