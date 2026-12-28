@@ -9,6 +9,7 @@ pub mod harbor_props;
 pub mod tree_seasons;
 pub mod lake_groves;
 pub mod winter_scenery;
+pub mod tall_tale_rock;
 pub mod ore_cave_source;
 pub mod winona_lots;
 pub mod winona_boardwalk;

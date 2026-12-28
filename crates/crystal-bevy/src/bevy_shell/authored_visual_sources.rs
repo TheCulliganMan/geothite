@@ -191,6 +191,9 @@ impl<'a> Projection<'a> {
             *source=VisualTileSource{tileset_id:Arc::from("kanto"),metatile_id:0x0f,
                 subtile_column:column as u8,subtile_row:row as u8,tile_index:donor};return;
         }
+        if crystal_core::northstar::tall_tale_rock::capture(map,tileset,x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if crystal_core::northstar::ore_cave_source::matches(map,tileset,x,y,block,glyph.into()) {
             *source=VisualTileSource{tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
         }

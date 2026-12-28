@@ -859,6 +859,7 @@ fn build_terrain_mesh_internal_with_background(
         winona_boardwalk::append(&mut mesh,frame,&geometry,&winona_wharf,&mut claimed_by_tree);
         winona_retaining::append(&mut mesh,frame,&geometry,&winona_terraces,&mut claimed_by_tree);
         north_exposed_piers::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
+        tall_tale_rock::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
         stcloud_causeway::append(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_tree);
     }
     ice_shacks::append(&mut mesh,&geometry,&winter_shacks,&mut claimed_by_tree);

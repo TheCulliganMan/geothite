@@ -82,6 +82,7 @@ mod voyageurs_causeway;
 mod stcloud_causeway;
 mod shiner_bridge;
 mod mixed_forest;
+mod tall_tale_rock;
 mod minnesota_places;
 mod minnesota_skyline;
 mod minnesota_streets;
