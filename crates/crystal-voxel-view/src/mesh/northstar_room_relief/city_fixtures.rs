@@ -20,6 +20,8 @@ mod ely_portage;
 mod moorhead_grain;
 #[path="marais_harbor.rs"]
 mod marais_harbor;
+#[path="millwright_hall.rs"]
+mod millwright_hall;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -82,6 +84,10 @@ pub(super) enum Kind {
     MaraisCold,
     MaraisCrates,
     MaraisDesk,
+    MillwrightModel,
+    MillwrightGauge,
+    MillwrightBench,
+    MillwrightSpares,
 }
 
 #[derive(Clone, Copy)]
@@ -198,6 +204,12 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(MaraisCrates,[12,6,2,2],b'C',[8,5]),
         f(MaraisDesk,[2,8,2,2],b'D',[8,5]),
     ];
+    const MILLWRIGHT:&[Fixture]=&[
+        f(MillwrightModel,[2,2,4,2],b'D',[5,5]),
+        f(MillwrightGauge,[8,2,2,2],b'D',[5,5]),
+        f(MillwrightBench,[2,6,2,2],b'B',[5,5]),
+        f(MillwrightSpares,[8,6,2,2],b'D',[5,5]),
+    ];
     match map {
         "MnMinneapolisPulseLab" => PULSE,
         "MnMinneapolisDeviceWorks" => DEVICE,
@@ -213,6 +225,7 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         "MnWcnElyPortageWorkshop" => ELY,
         "MnWcnMoorheadGrainExchange" => MOOR,
         "MnWcnGrandMaraisHarborCooperative" => MARAIS,
+        "MnGrandRapidsMillwrightHall" => MILLWRIGHT,
         _ => &[],
     }
 }
@@ -223,6 +236,7 @@ fn owns(f:&Fixture,x:usize,z:usize,role:u8)->bool {
         Kind::TackleNets if z==3=>b'S',
         Kind::RiverChest if (x,z)==(6,4)=>b'C',
         Kind::RiverChest if (x,z)==(7,4)=>b'P',
+        Kind::MillwrightModel if x>=4=>b'B',
         _=>f.role,
     };
     role==expected && (l..l+w).contains(&x) && (t..t+h).contains(&z)
@@ -249,6 +263,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             moorhead_grain::floor(k);
         } else if plans()[k.plot.plan].map=="MnWcnGrandMaraisHarborCooperative" {
             marais_harbor::floor(k);
+        } else if plans()[k.plot.plan].map=="MnGrandRapidsMillwrightHall" {
+            millwright_hall::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -260,7 +276,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         return;
     };
     for f in fixtures(&p.map) {
-        let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets|Kind::RiverChest) {
+        let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets|Kind::RiverChest|Kind::MillwrightModel) {
             // Supply cupboard and net shelf use mixed display/bookshelf
             // quarters; require their entire authentic native lot.
             let pp:Vec<_>=plots.iter().filter(|p|owns(f,p.x,p.z,p.role)
@@ -271,7 +287,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) || marais_harbor::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) || marais_harbor::fixture(&mut k,f.kind) || millwright_hall::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -304,7 +320,20 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 448);
+        assert_eq!(count, 468);
+        let mill=plans().iter().find(|p|p.map=="MnGrandRapidsMillwrightHall").unwrap();
+        assert_eq!((mill.width,mill.height),(12,10));
+        let mill_groups=fixtures(&mill.map);
+        assert_eq!(mill_groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),20);
+        for z in 2..8 {for x in 2..10 {
+            let intended=(((2..=5).contains(&x)||(8..=9).contains(&x))&&(2..=3).contains(&z)) ||
+                (((2..=3).contains(&x)||(8..=9).contains(&x))&&(6..=7).contains(&z));
+            assert_eq!(mill_groups.iter().filter(|f|owns(f,x,z,mill.role(x,z))).count(),usize::from(intended));
+            if intended {assert_eq!(mill.cell(x,z).unwrap().0,0x0a);}
+        }}
+        assert_eq!(mill.role(2,3),b'D');
+        assert_eq!(mill.role(4,3),b'B');
+        assert_eq!(mill.role(5,4),b'.');
         let marais=plans().iter().find(|p|p.map=="MnWcnGrandMaraisHarborCooperative").unwrap();
         assert_eq!((marais.width,marais.height),(16,12));
         let marais_groups=fixtures(&marais.map);

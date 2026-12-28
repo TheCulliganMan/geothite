@@ -390,6 +390,27 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // Millwright trial uses exact wheel/sluice plates. The art
+                // shows their connected trough and service tools, leaving all
+                // native interaction and progression untouched.
+                if self.name=="MnGrandRapidsMillwrightHall"
+                    && self.palette=="northWorkshop" && block==0x0a
+                {
+                    let fixture=match (x,y) {
+                        (2..=5,2..=3)=>Some(("MillModel",2,2,4,["northMillA","northMillB","districtMillSluiceA","districtMillSluiceB","northMillC","northMillD","districtMillSluiceC","districtMillSluiceD"])),
+                        (8..=9,2..=3)=>Some(("MillGauge",8,2,2,["districtMillPressure0_0","districtMillPressure0_1","districtMillPressure1_0","districtMillPressure1_1","","","",""])),
+                        (2..=3,6..=7)=>Some(("MillBench",2,6,2,["districtBenchA","districtBenchB","districtBenchC","districtBenchD","","","",""])),
+                        (8..=9,6..=7)=>Some(("MillSpares",8,6,2,["districtMillSpare0_0","districtMillSpare0_1","districtMillSpare1_0","districtMillSpare1_1","","","",""])),
+                        _=>None,
+                    };
+                    if let Some((prefix,ox,oy,stride,expected))=fixture {
+                        let (ix,iy)=(x-ox,y-oy);
+                        if name==expected[iy*stride+ix] {
+                            cell.set_classic(art,&format!("craft_{prefix}{ix}_{iy}"),&self.palette)
+                                .context("Millwright original wheel and service equipment")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -732,5 +753,34 @@ fn marais_harbor_equipment_preserves_original_catch_and_buoy_signs() -> Result<(
     assert_eq!(changed,32);
     let mut wrong=blocks.clone();wrong[0]^=1;
     assert!(room.project(art,"house",8,&wrong)?.is_none());
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn millwright_model_preserves_native_repair_and_service_plates() -> Result<()> {
+    let art=super::drawings()?;
+    let room=plan("MnGrandRapidsMillwrightHall").expect("millwright hall");
+    let blocks=room.blocks()?;
+    assert_eq!((room.width(),room.height()),(6,5));
+    assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[2,3],[4,3],[2,6]]);
+    assert_eq!(room.residents.iter().map(|r|r.at).collect::<Vec<_>>(),[[5,4]]);
+    assert!(room.shop.is_none());
+    let projection=room.project(art,"house",6,&blocks)?.unwrap();
+    let mut changed=0;
+    for (i,cell) in projection.cells.iter().enumerate() {
+        let cell=cell.unwrap();
+        if cell.classic().name.starts_with("craft_Mill") {
+            let (x,y)=(i%12,i/12);
+            assert!((((2..=5).contains(&x)||(8..=9).contains(&x))&&(2..=3).contains(&y)) ||
+                (((2..=3).contains(&x)||(8..=9).contains(&x))&&(6..=7).contains(&y)));
+            assert_eq!(cell.block,0x0a);
+            assert_ne!(cell.classic().glyphs(),cell.glyphs());
+            changed+=1;
+        }
+    }
+    assert_eq!(changed,20);
+    let mut wrong=blocks.clone();wrong[0]^=1;
+    assert!(room.project(art,"house",6,&wrong)?.is_none());
     Ok(())
 }

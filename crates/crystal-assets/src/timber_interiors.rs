@@ -272,6 +272,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1229-ely-portage/art.json"),
             include_str!("../../../planning/minnesota/revisions/1229-moorhead-grain/art.json"),
             include_str!("../../../planning/minnesota/revisions/1229-marais-harbor-coop/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1229-millwright-hall/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/medical-device-district.json"),
             include_str!("../../../planning/minnesota/revisions/world-city-south/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-river-archive/art.json"),
