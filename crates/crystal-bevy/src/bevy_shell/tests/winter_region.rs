@@ -730,6 +730,147 @@ fn seasonal_lake_save_thaw_freeze_and_fishing_holes() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Actual registered rod at the authored Leech Lake hole, ordinary RUN,
+/// then native walking/A/SELECT on adjacent frozen water. No injected battle.
+#[test]
+#[ignore = "requires exact current pack in CRYSTAL_WINTER_REGION_CONTROLLER_PACK"]
+fn winter_hole_registered_rod_native_bite_run_and_no_false_surf() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::systems::time::{GameDate,TimeState};
+    use crystal_core::world::{collision::{permissions,sample_collision,sample_raw_collision},map::TilePosition,movement::MovementMode};
+    use crystal_core::models::{Dv,LearnedMove};
+    use crystal_runtime::{RuntimeRtcSample,RuntimeBattleKind};
+    use super::super::super::{BevyShellConfig,BevyShellStart,BattleOriginContact,initialize_bevy_runtime_shell,
+        complete_visible_smoke_player_name_if_needed};
+    const MAP:&str="MnLeechLake";
+    const ROD:&str="GOOD_ROD";
+    let path=PathBuf::from(std::env::var_os("CRYSTAL_WINTER_REGION_CONTROLLER_PACK").expect("current pack")).canonicalize()?;
+    let root=AssetRoot::new(path.parent().unwrap());
+    let r=CrystalRuntime::from_loaded_compiled_pack(&root,read_loaded_verified_compiled_game_pack(path)?)?;
+    let hole=TilePosition::new(35,23);let ice=TilePosition::new(35,24);
+    let module=&r.data().maps[MAP];
+    let raw=crystal_core::world::map::OverworldMapData::from_attributes(MAP,&module.attributes,module.blocks.clone());
+    let tileset=r.data().tileset_collision(&module.attributes.tileset_name)?;
+    assert!(winter_water::ice_hole(MAP,hole,raw.width*2,raw.height*2));
+    for tile in [hole,ice,TilePosition::new(35,25),TilePosition::new(35,26),TilePosition::new(35,27)] {
+        assert_eq!(sample_raw_collision(&raw,&tileset,tile).unwrap().permission,permissions::WATER);
+        assert!(!module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(tile.x,tile.y)));
+        assert!(!module.events.warps.iter().any(|w|(w.x as i16,w.y as i16)==(tile.x,tile.y)));
+        assert!(!module.events.coord_events.iter().any(|e|(e.x as i16,e.y as i16)==(tile.x,tile.y)));
+        assert!(!module.events.bg_events.iter().any(|e|(e.x as i16,e.y as i16)==(tile.x,tile.y)));
+        if tile!=hole {assert!(!winter_water::ice_hole(MAP,tile,raw.width*2,raw.height*2));}
+    }
+    let mut weather=TimeState::default();
+    let date=(1..=28).find_map(|day| {
+        let date=GameDate::new(2026,1,day);weather.update_server_datetime(date,12,0,1);
+        winter_water::snow_cover(&weather).then_some(date)
+    }).expect("actual snowy front");
+    let shell=initialize_bevy_runtime_shell(root.clone(),r.clone(),BevyShellStart::NewGameAtRuntimeTile {
+        spawn_identifier:r.title_new_game_spawn_identifier()?,map_name:MAP.into(),tile_x:ice.x,tile_y:ice.y,
+    },BevyShellConfig{smoke_player_name:Some("CHRIS".into()),render_test_hour:Some(12),render_test_date:Some(date),..Default::default()})?;
+    let mut c=VisibleShellController{shell};
+    complete_visible_smoke_player_name_if_needed(&mut c.shell,Some("CHRIS"))?;
+    c.shell.test_controller_rtc_sample=Some(RuntimeRtcSample{date,hour:12,minute:0,second:1});
+    {
+        let (state,world)=c.shell.shell.session_mut().state_and_overworld_mut();
+        let mut partner=r.data().create_pokemon("VOYAGEAR",60,Dv::default())?;
+        assert!(partner.species.tmhm_learnset.iter().any(|m|m=="SURF"));
+        partner.moves.retain(|m|m.name!="SURF");
+        partner.moves.insert(0,LearnedMove{name:"SURF".into(),current_pp:r.data().moves["SURF"].pp,pp_ups:0});partner.moves.truncate(4);
+        partner.item=Some("SMOKE_BALL".into());
+        assert!(state.storage.party.add_pokemon(partner));state.sync_party_from_storage();
+        for (i,flag) in crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..6].iter().enumerate() {
+            state.badges.johto[i]=true;state.flags.set_engine_flag(flag,true)?;
+        }
+        // This is a post-arrival fishing checkpoint, not an automatic main
+        // story witness test. The actual previously heard Elle receipt is
+        // already present; no new battle or fishing result is seeded.
+        state.flags.set_event_flag("EVENT_MN_N2_LEECH_HANDOFF",true)?;
+        assert!(state.bag.add_item(&r.data().items["HM_SURF"],1)?);
+        assert!(state.bag.add_item(&r.data().items[ROD],1)?);
+        state.flags.set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F",false)?;
+        world.set_player_facing(Direction::Up);
+        state.overworld=crystal_core::state::OverworldMemory::from_snapshot(&world.snapshot());
+    }
+    c.shell.shell.register_key_item(ROD)?;
+    c.shell.shell.update_clock_from_datetime(date,12,0,1)?;
+    c.set_runtime_journal_enabled(false);
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let before=c.snapshot()?;
+    let world=c.shell.shell.session().overworld();
+    assert_eq!(world.map.seasonal_water,Phase::Frozen);
+    assert_eq!(world.player.tile,ice);assert_eq!(world.player.mode,MovementMode::Normal);
+    assert_eq!(sample_collision(&world.map,&world.tileset,ice).unwrap().permission,permissions::FLOOR);
+    assert_eq!(sample_collision(&world.map,&world.tileset,hole).unwrap().permission,permissions::WATER);
+    assert_eq!(r.data().checked_fishing_water_target(c.shell.shell.session().state(),world)?,hole);
+    assert!(c.shell.shell.session().state().badges.johto[r.data().field_moves.surf.badge.index]);
+    let (roll,species)={
+        let data=r.data();let group=data.map_fishing_group(MAP)?.expect("real lake rod table");
+        let (_,rod)=data.fishing_rod_item(ROD)?;let group=&data.fishing.groups[group];
+        assert!(group.bite_threshold>0);
+        let mut lower=0u8;
+        group.rod_tables[rod].slots.iter().find_map(|slot| {
+            let roll=lower;lower=slot.threshold.saturating_add(1);
+            slot.species.as_ref().filter(|s|!matches!(s.as_str(),"MAGIKARP"|"UNOWN"))
+                .filter(|_|roll<=slot.threshold).map(|species|(roll,species.clone()))
+        }).expect("actual native regional direct species")
+    };
+    // Same native Random trace contract as the registered-fishing origin
+    // test. First pair bites, next pair selects a real existing table slot;
+    // subsequent samples are reproducible ordinary battle/field RNG.
+    let trace=[0,0,0,0u8.wrapping_sub(roll),0,roll,0,0,0,0];
+    {
+        let session=c.shell.shell.session_mut();
+        session.state_mut().random_state=crystal_core::random::CrystalRandomState::default();
+        *session.divider_mut_for_tests()=crystal_core::random::RuntimeDividerSource::replay(trace.into_iter()
+            .chain((0u32..131072).map(|n|((n*73+19)%256) as u8)));
+    }
+    capture_save(&mut c,"leech-hole-before");
+    c.press(GameButton::Select)?;
+    assert!(c.shell.visible_fishing_animation.is_some());
+    assert!(c.snapshot()?.battle.is_none(),"cast notice still owns the field presentation");
+    assert!(c.shell.shell.snapshot()?.battle.is_some(),"real core bite, not injected battle");
+    let origin=c.battle_presentation_origin().expect("real winter cast location");
+    assert_eq!(origin.source.map_name,MAP);assert_eq!(origin.source.tile,ice);
+    assert_eq!(origin.contact,Some(BattleOriginContact::FishingWaterTarget{map_id:MAP.into(),tile:hole}));
+    for _ in 0..190 {
+        if c.snapshot()?.battle.is_some(){break;}
+        assert_eq!(c.snapshot()?.overworld.tile,ice);
+        c.press(GameButton::A)?;
+    }
+    let b=c.snapshot()?.battle.expect("acknowledged native bite");
+    assert_eq!(b.battle_type,"BATTLETYPE_FISH");assert_eq!(b.enemy_pokemon.species.id,species);
+    assert!(matches!(b.kind,RuntimeBattleKind::Wild{..}));
+    capture_save(&mut c,"leech-hole-actual-fish");
+    super::super::rochester::flee(&mut c);
+    let result=c.snapshot()?;
+    assert!(result.battle.is_none());assert_eq!(result.overworld.map_name,MAP);
+    assert_eq!(result.overworld.tile,ice);assert_eq!(result.overworld.mode,MovementMode::Normal);
+    assert_eq!(result.party,before.party);assert_eq!(result.bag,before.bag);
+    assert!(c.battle_presentation_origin().is_none(),"returned field retires exact encounter provenance");
+    assert_eq!(c.shell.shell.session().overworld().map.seasonal_water,Phase::Frozen);
+    capture_save(&mut c,"leech-hole-returned");
+    // Actually walk on adjacent lake ice. Allow its ordinary optional single
+    // slip, but never a Surf mount or a second unintended encounter.
+    c.press(GameButton::Down)?;c.wait_frames(80)?;
+    let walked=c.snapshot()?;
+    assert_eq!(walked.overworld.map_name,MAP);assert_eq!(walked.overworld.tile.x,35);
+    assert!((25..=26).contains(&walked.overworld.tile.y));assert_eq!(walked.overworld.mode,MovementMode::Normal);
+    let world=c.shell.shell.session().overworld();
+    assert_eq!(world.player.facing,Direction::Down);
+    assert_eq!(sample_collision(&world.map,&world.tileset,world.player.tile.moved(Direction::Down)).unwrap().permission,permissions::FLOOR);
+    assert!(r.data().checked_fishing_water_target(c.shell.shell.session().state(),world).is_err());
+    c.press(GameButton::A)?;c.wait_frames(8)?;
+    let no_surf=c.snapshot()?;
+    assert!(no_surf.battle.is_none() && no_surf.ui.pending_yes_no.is_none());
+    assert_eq!(no_surf.overworld.mode,MovementMode::Normal);
+    assert_eq!(no_surf.overworld.tile,walked.overworld.tile);
+    c.press(GameButton::Select)?;c.wait_frames(16)?;
+    assert!(c.shell.visible_fishing_animation.is_none(),"solid ice is not a rod target");
+    assert!(c.snapshot()?.battle.is_none());assert!(c.battle_presentation_origin().is_none());
+    Ok(())
+}
+
 /// The current source pack omitted both town lakes and the three headwater
 /// ponds. Check actual raw collision and RTC-driven movement, not just pixels.
 #[test]
