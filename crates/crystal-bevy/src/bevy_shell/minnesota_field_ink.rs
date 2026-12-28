@@ -43,6 +43,7 @@ mod northern_floor;
 mod regional_trails;
 mod regional_meadows;
 mod regional_canopies;
+mod regional_grass;
 
 // The final source-space place painter must not restamp a legacy furrow
 // on the already-authenticated winter Red River floor treatment.
@@ -50,6 +51,8 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+#[cfg(test)]
+pub(super) fn regional_grass_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<([u8;64],[[u8;3];3])>{regional_grass::proof(map,env,x,y,time)}
 #[cfg(test)]
 pub(super) fn regional_canopy_proof_source(bank:&str,roles:&[String],layout:&[u8])->bool{regional_canopies::proof_source(bank,roles,layout)}
 #[cfg(test)]
@@ -364,6 +367,7 @@ pub(super) struct Sheet<'a> {
     regional_trails: Option<regional_trails::Art<'a>>,
     regional_meadows: Option<regional_meadows::Art<'a>>,
     regional_canopies: Option<regional_canopies::Art<'a>>,
+    regional_grass: Option<regional_grass::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
     mouths: Vec<cave_mouth::Mouth>,
@@ -394,6 +398,7 @@ impl<'a> Sheet<'a> {
             regional_trails: None,
             regional_meadows: None,
             regional_canopies: None,
+            regional_grass: None,
             st_paul: None,
             steps: None,
             mouths: Vec::new(),
@@ -482,6 +487,7 @@ pub(super) fn sheet<'a>(
     classic.regional_trails = regional_trails::Art::new(source, layout, tiles, &classic.tiles, ground);
     classic.regional_meadows = regional_meadows::Art::new(source, layout, tiles, ground);
     classic.regional_canopies = regional_canopies::Art::new(source, layout, &classic.tiles, ground);
+    classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic
 }
@@ -880,6 +886,11 @@ impl Sheet<'_> {
         if !animated && !stair && !southern
             && self.regional_canopies.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
         { terrain=Some(Paint {slot,fill:Fill::Tile}); }
+        if !animated && !stair && !southern
+            && self.regional_grass.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
+        {
+            if terrain.is_none() {terrain=Some(Paint {slot,fill:Fill::Tile});}
+        }
         // Use the resolved wave frame and seasonal palette. Glints are tied
         // to the owning map, including when viewed across a connection.
         if animated && self.lake == Some(glyph) {
