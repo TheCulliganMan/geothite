@@ -826,7 +826,7 @@ pub(super) fn seasonal_water_paint<'a>(
                 };
             }
         }
-        if phase.frozen() && !hole { world_art_south::ice_edge(source, position, frame); }
+        if phase.frozen() && !hole { world_art_south::ice_edge(source, position, frame); world_art_south::river_ice_edge(source, position, frame); }
         frame.priority_from_row = None;
         return Some(Paint { slot, fill: Fill::Tile });
     }

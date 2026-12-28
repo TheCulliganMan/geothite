@@ -1472,3 +1472,38 @@ mod tests {
         assert_eq!(tile.indices, [1; 64]);
     }
 }
+
+/// Authenticate ice-current edges with the same exact source WATER
+/// permissions and river shelf mask as gameplay. A fishing hole, dry bank,
+/// standing pond, Superior, bridge and permanent puzzle are not river leads.
+pub(super) fn river_ice_edge(source:&ResolvedRenderSource<'_>,[x,y]:[i32;2],frame:&mut BattleTransitionTile) {
+    use crystal_core::{northstar::winter_water as winter,world::map::TilePosition};
+    let map=source.map.map_name.as_str();
+    if !winter::river_ice_map(map){return;}
+    let (tx,ty)=(x.div_euclid(2),y.div_euclid(2));
+    let pos=|a:i32,b:i32|TilePosition::new(a as i16,b as i16);
+    let width=i32::from(source.map.attributes.width)*2;let height=i32::from(source.map.attributes.height)*2;
+    let raw_water=|a:i32,b:i32| {
+        if !(0..width).contains(&a)||!(0..height).contains(&b){return false;}
+        source.map.blocks.get((b/2*(width/2)+a/2) as usize)
+            .and_then(|block|tileset_collision_tokens(source.tileset,*block))
+            .and_then(|r|r.get((b.rem_euclid(2)*2+a.rem_euclid(2)) as usize))
+            .is_some_and(|token|token=="WATER")
+    };
+    if !raw_water(tx,ty)||!winter::river_ice_at(map,pos(tx,ty))||winter::standing_basin(map,pos(tx,ty)){return;}
+    let current=|a:i32,b:i32|raw_water(a,b)&&!winter::seasonal_basin(map,pos(a,b));
+    let sides=[current(tx,ty-1),current(tx+1,ty),current(tx,ty+1),current(tx-1,ty)];
+    if !sides.iter().any(|s|*s){return;}
+    let chart=chart_origin(map);
+    for (i,p) in frame.indices.iter_mut().enumerate() {
+        let u=x.rem_euclid(2)*8+(i%8)as i32;let v=y.rem_euclid(2)*8+(i/8)as i32;
+        let px=(x+chart[0])*8+(i%8)as i32;let py=(y+chart[1])*8+(i/8)as i32;
+        let left=(tx*2+chart[0])*8;let top=(ty*2+chart[1])*8;
+        let distances=[v,15-u,15-v,u];
+        // At corners use the closest physical edge; no diagonal double tint.
+        if let Some(s)=(0..4).filter(|&s|sides[s]).min_by_key(|&s|distances[s]) {
+            let along=if s%2==0{px}else{py};let line=[top,left+16,top+16,left][s];
+            if let Some(ink)=super::dynamic_ice::river_fringe(along,line,distances[s],s){*p=ink;}
+        }
+    }
+}
