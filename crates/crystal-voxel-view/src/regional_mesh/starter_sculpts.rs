@@ -2290,6 +2290,36 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn marshrack_original_four_palminate_tines_and_hanging_browsing_bell() {
+        let selected: Vec<_> = MOOSE.parts.iter().filter(|p| p.species == "marshrack").collect();
+        let palms: Vec<_> = selected.iter().filter(|p| p.name == "scalloped rake palm").collect();
+        assert_eq!(palms.len(), 2);
+        for palm in palms {
+            let rings: Vec<_> = palm.positions[1..palm.positions.len()-1].chunks_exact(28).collect();
+            let heights: Vec<f32> = rings.iter().map(|r| r.iter().map(|v| v[1])
+                .fold(f32::NEG_INFINITY, f32::max)).collect();
+            let peaks: Vec<_> = (1..heights.len()-1).filter(|&i| heights[i] > heights[i-1] && heights[i] > heights[i+1]).collect();
+            assert_eq!(peaks.len(), 4, "the adult has four connected palmate tines");
+            for pair in peaks.windows(2) {
+                let notch = heights[pair[0]..=pair[1]].iter().copied().fold(f32::INFINITY, f32::min);
+                assert!(heights[pair[0]].min(heights[pair[1]])-notch > 9.0,
+                        "genuine deep physical notches separate the four tines");
+            }
+            let mut depths: Vec<_> = rings.iter().map(|r| r.iter().map(|v|v[2]).fold(f32::NEG_INFINITY,f32::max)
+                - r.iter().map(|v|v[2]).fold(f32::INFINITY,f32::min)).collect();
+            depths.sort_by(f32::total_cmp);
+            assert!(depths[depths.len()/2] < 10., "broad flattened antler palm rather than thick spikes");
+            assert!(palm.pigments.iter().filter(|w| w.iter().sum::<f32>() < 0.7).count() > 100, "actual dark channels on the folded rack");
+            assert!((heights.iter().copied().fold(f32::NEG_INFINITY, f32::max)-125.73155).abs()<0.00002,
+                "exact existing native neutral height retained");
+        }
+        let bell = selected.iter().find(|p| p.name == "hanging root bell").unwrap();
+        assert_eq!(bell.joint, "body");
+        assert_eq!(*bell.positions.last().unwrap(), [0., 23., 59.]);
+    }
+
     #[test]
     fn inverveil_original_thin_refraction_strata_and_dark_inverse_diamond() {
         let selected: Vec<_> = MIRAGES.parts.iter().filter(|p| p.species == "inverveil").collect();
