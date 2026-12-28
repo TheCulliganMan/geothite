@@ -680,6 +680,66 @@ fn toss(c: &mut VisibleShellController, r: &CrystalRuntime, cancel: bool) {
 }
 
 #[test]
+#[ignore = "requires the published regional-species fair pack"]
+fn fair_admission_checked_lanes_charge_exactly_once_and_honor_legacy_guest() {
+    const PAID: &str = "EVENT_MN_FAIR_ADMISSION_PAID";
+    let (root, r, _) = fixture(false);
+    let money = |c: &VisibleShellController| c.shell.shell.session().state().money;
+    let city = |c: &mut VisibleShellController| assert_eq!(c.snapshot().expect("gate city").overworld.map_name, "MnStPaul");
+    let offer = |c: &mut VisibleShellController| {
+        for _ in 0..4 {
+            press(c, GameButton::Up);
+            if c.snapshot().expect("admission prompt").ui.text.is_some() { break; }
+        }
+        read_question(c);
+    };
+    for lane in 0..2 {
+        let mut c = super::interior_life::fixture_at_tile(&root, &r, "MnStPaul", (28 + lane, 2));
+        c.shell.shell.session_mut().state_mut().money = 99;
+        offer(&mut c);
+        press(&mut c, GameButton::B);
+        finish(&mut c);
+        city(&mut c);
+        assert_eq!(money(&c), 99);
+        assert!(!event(&c, PAID));
+        assert_eq!(at(&mut c), (28 + lane, 2));
+        offer(&mut c);
+        press(&mut c, GameButton::A);
+        finish(&mut c);
+        city(&mut c);
+        assert_eq!(money(&c), 99, "insufficient funds must not debit anything");
+        assert!(!event(&c, PAID));
+        c.shell.shell.session_mut().state_mut().money = 100;
+        offer(&mut c);
+        press(&mut c, GameButton::A);
+        finish(&mut c);
+        assert_eq!(c.snapshot().expect("paid landing").overworld.map_name, FAIR);
+        assert_eq!(at(&mut c), (92 + lane, 69));
+        assert_eq!(money(&c), 0);
+        assert!(event(&c, PAID));
+        for _ in 0..4 {
+            press(&mut c, GameButton::Down);
+            if c.snapshot().expect("exit gate").overworld.map_name != FAIR { break; }
+        }
+        city(&mut c);
+        let other = 1 - lane;
+        walk(&mut c, &r, (28 + other, 2));
+        for _ in 0..4 { press(&mut c, GameButton::Up); if c.snapshot().expect("return").overworld.map_name == FAIR { break; } }
+        assert_eq!(c.snapshot().expect("same ticket return").overworld.map_name, FAIR);
+        assert_eq!(at(&mut c), (92 + other, 69));
+        assert_eq!(money(&c), 0);
+        assert!(event(&c, PAID));
+    }
+    let (_, _, mut old) = fixture(false);
+    old.shell.shell.session_mut().state_mut().money = 0;
+    assert!(!event(&old, PAID));
+    old = continue_save(&mut old, &root, &r);
+    assert_eq!(old.snapshot().expect("legacy fair Continue").overworld.map_name, FAIR);
+    assert_eq!(money(&old), 0);
+    assert!(event(&old, PAID));
+}
+
+#[test]
 #[ignore = "requires the external native State Fair pack"]
 fn state_fair_controller_counters_food_stamps_rooms_battle_and_continue() {
     let (root, r, mut c) = fixture(false);

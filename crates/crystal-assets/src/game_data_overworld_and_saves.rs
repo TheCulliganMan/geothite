@@ -748,6 +748,7 @@ impl GameDataSet {
             state, session, destination_map, player.tile,
         )?;
         let entering_fair = fair_recovery::entering(&session.map.name, destination_map);
+        self.honor_existing_fair_guest(state, &session.map.name)?;
         let frame = session.frame;
         let connection_movement = (map_setup == "MAPSETUP_CONNECTION")
             .then_some((session.player.facing, session.last_step_direction));
@@ -957,6 +958,7 @@ impl GameDataSet {
             .snapshot_identity()
             .with_context(|| "cannot resume overworld session from inactive GameState")?;
         let map_name = map_name.to_string();
+        self.honor_existing_fair_guest(&mut state, &map_name)?;
         let mut overworld = self.overworld_session_for_traversal_with_state(
             &map_name,
             tile,
@@ -1543,12 +1545,13 @@ impl GameDataSet {
             if !moved
                 && let Some(trigger) = warp_trigger.take()
             {
-                warp = Some(self.apply_player_warp(
-                    &mut staged_state,
-                    &mut staged_session,
-                    &trigger,
-                    music_ids,
-                )?);
+                if let Some(prompt) = self.fair_admission_prompt(&staged_state, &trigger)? {
+                    coord_event = Some(prompt);
+                } else {
+                    warp = Some(self.apply_player_warp(
+                        &mut staged_state, &mut staged_session, &trigger, music_ids,
+                    )?);
+                }
             }
             if moved {
                 // Safari counts the committed travel before trainer/connection/
@@ -1598,12 +1601,13 @@ impl GameDataSet {
                         )?;
                         connection = Some(transition);
                     } else if let Some(trigger) = warp_trigger {
-                        warp = Some(self.apply_player_warp(
-                            &mut staged_state,
-                            &mut staged_session,
-                            &trigger,
-                            music_ids,
-                        )?);
+                        if let Some(prompt) = self.fair_admission_prompt(&staged_state, &trigger)? {
+                            coord_event = Some(prompt);
+                        } else {
+                            warp = Some(self.apply_player_warp(
+                                &mut staged_state, &mut staged_session, &trigger, music_ids,
+                            )?);
+                        }
                     } else {
                         coord_event = self
                             .check_coord_event_after_step_checked(&staged_state, &staged_session)?;
