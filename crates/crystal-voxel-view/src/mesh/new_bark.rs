@@ -4772,6 +4772,28 @@ fn polish_world_surfaces_from_sources(
                 }
             }
         }
+        // The open Gym forecourt is the original compacted path, not the
+        // adjacent limestone courses. Its actual LCD winter surface is cold
+        // snow, not the generic warm tan path material.
+        if normal == [0.,1.,0.] && !background_floor && let Some(i)=owned
+            && sampled_cell(&uvs,geometry)==Some(i) && mesh.authored_cells[i].is_none() {
+            let tile=cells[i];
+            let local=[map_origin[0]+tile.column as i32,map_origin[1]+tile.row as i32];
+            if super::mankato_gym_forecourt::source(map,local,tile) {
+                let(w,e,n,s)=geometry.bounds(i%geometry.width,i/geometry.width);
+                let snow=crate::minnesota::snow_at(frame.and_then(|f|f.snow_ground),map,local.map(|v|v as f32+0.5));
+                if snow>0. && positions==[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]] {
+                    let paint=|p:[f32;3]| {
+                        let point=[local[0]as f32+(p[0]-w)/geometry.tile_width,local[1]as f32+(p[2]-n)/geometry.tile_height];
+                        let mut color=super::mankato_gym_forecourt::color(point,finish.color(GroundMaterial::Path,p),snow);
+                        let dark=finish.darkness(p);for v in &mut color[..3]{*v*=1.-dark*snow;}
+                        color
+                    };
+                    super::mankato_gym_forecourt::append(&mut mesh.solid,[w,e,n,s],paint);
+                    continue;
+                }
+            }
+        }
         // Native Mankato city lawn around the real Market and ornamental
         // pond: retain its bright green source role rather than straw clay.
         // The flower itself stays on its exact animated owner; only its
