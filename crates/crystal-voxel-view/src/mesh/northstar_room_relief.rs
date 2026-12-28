@@ -62,6 +62,8 @@ fn plans() -> &'static [Plan] {
         all.push(serde_json::from_str(include_str!("northstar_room_relief/jo_home.json"))
             .expect("source-authenticated dispatcher residence"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("northstar_room_relief/north_bell.json")).expect("source-authenticated North Bell ship"));
+        all.push(serde_json::from_str(include_str!("northstar_room_relief/grandstand.json"))
+            .expect("source-authenticated Fair stadium"));
         all
     })
 }
@@ -232,6 +234,13 @@ struct Finish {
 }
 fn finish(style: &str) -> Finish {
     let (body, cap, edge, glow, dark) = match style {
+        "fairStadium" => (
+            [0.24, 0.29, 0.30],
+            [0.40, 0.43, 0.43],
+            [0.73, 0.56, 0.27],
+            [0.88, 0.68, 0.39],
+            [0.10, 0.12, 0.15],
+        ),
         "manor" => (
             [0.23, 0.105, 0.071],
             [0.37, 0.19, 0.12],
@@ -428,6 +437,43 @@ impl Kit<'_> {
         self.front([0.1, 15.9, 1.3, h - 1.3, 16.001]);
     }
     fn furniture(&mut self, role: u8) {
+        if plans()[self.plot.plan].style == "fairStadium" {
+            match role {
+                b'q' => {
+                    // Flush stage and aisle surfaces preserve native standing height.
+                    self.top(0.018);
+                    return;
+                }
+                b'B' => {
+                    // Individual north-facing seats on concrete plinths. The rear
+                    // backrest is south of the pan, not towards the stage.
+                    let red = [0.46, 0.085, 0.11];
+                    let deep = [0.21, 0.032, 0.055];
+                    self.block([0.1, 15.9, 0., 1.2, 0.2, 15.8], self.p.cap);
+                    for x in [1.0, 13.1] {
+                        self.block([x, x + 1.9, 1.2, 4.6, 3., 13.7], self.p.dark);
+                        self.block([x, x + 1.9, 4.6, 6.0, 2., 13.9], self.p.edge);
+                    }
+                    self.block([2.1, 13.9, 3.3, 5.2, 2.1, 12.9], red);
+                    self.block([1.9, 14.1, 4.9, 11.7, 12.4, 14.8], deep);
+                    self.block([2.8, 13.2, 5.4, 11.1, 11.9, 12.45], red);
+                    return;
+                }
+                b'S' => {
+                    // Full stage speaker stacks, cabinet feet, stacked driver
+                    // relief and grille lip. Only own blocked side-stage squares.
+                    self.block([1., 15., 0., 1.2, 1., 15.], self.p.dark);
+                    self.block([1.5, 14.5, 1.2, 17.2, 1.7, 14.5], [0.075, 0.09, 0.11]);
+                    self.block([2.2, 13.8, 2.0, 16.3, 14.5, 15.1], [0.21, 0.23, 0.26]);
+                    for y in [3.0, 9.4] {
+                        self.block([4., 12., y, y+5.5, 15.1, 15.65], [0.055, 0.065, 0.08]);
+                        self.block([7., 9., y+1.8, y+3.7, 15.65, 15.8], [0.30, 0.32, 0.34]);
+                    }
+                    return;
+                }
+                _ => {}
+            }
+        }
         if ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
