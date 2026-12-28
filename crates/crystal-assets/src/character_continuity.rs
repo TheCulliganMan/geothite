@@ -656,6 +656,26 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         )],
     ),
     (
+        "MnR18C00R00",
+        &[
+            (
+                "MN_R18_DOCK_RANGERText",
+                &[
+                    "RANGER: Boat wakes flooded the grass where chicks nest. I have to hold the boats here.",
+                    "Please check the three shore watchers. Walk west off this long pier. The REED watcher is beside the shorter southern dock. The MEADOW watcher is in the grass north of the bay.",
+                    "For the BEACH watcher follow the north bank east toward MILLE LACS. All three are reachable on foot. Bring word back and I'll give you fishing gear.",
+                ],
+            ),
+            (
+                "MnShoreWatchBeachText",
+                &[
+                    "RANGER: We still need the beach report. Leave this pier west and walk around the bay.",
+                    "Follow the north bank east toward MILLE LACS. The watcher is on the sandy shore at the far east end of ROUTE 18. No CANOE needed.",
+                ],
+            ),
+        ],
+    ),
+    (
         "MnTallTaleTrail",
         &[(
             "MnTaleText_worker_partial",

@@ -147,6 +147,47 @@ fn reports(controller: &VisibleShellController) -> [bool; 3] {
 }
 
 #[test]
+#[ignore = "requires CRYSTAL_WINONA_TEST_PACK with the active Route 18 shore watchers"]
+fn shore_watch_current_land_directions_name_actual_far_east_beach() {
+    let (root, runtime) = super::winona::load();
+    for (map, id, point) in [
+        ("MnR18C00R00", "MN_R18_DOCK_RANGER", (27,23)),
+        ("MnR18C00R00", "MN_R18_WATCH_REED", (15,33)),
+        ("MnR18C00R00", "MN_R18_WATCH_MEADOW", (31,9)),
+        ("MnR18C01R00", "MN_R18_WATCH_BEACH", (11,17)),
+    ] {
+        let actual=runtime.data().maps[map].objects.iter()
+            .find(|o|o.script==id).expect("actual original shore volunteer");
+        assert_eq!((actual.x,actual.y),point);
+    }
+    for partial in [false,true] {
+        let mut c=super::interior_life::fixture(&root,&runtime,"MnR18C00R00",(26,23));
+        let state=c.shell.shell.session_mut().state_mut();
+        state.badges.johto=[true,true,true,true,true,true,false,false];
+        state.flags.set_engine_flag("ENGINE_MINERALBADGE",true).expect("earned Lake badge checkpoint");
+        if partial {
+            for flag in &SHORE_WATCH_REPORT_EVENTS[..2] {
+                state.flags.set_event_flag(flag,true).expect("two previously reported observations");
+            }
+        }
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        press(&mut c,GameButton::Right);
+        press(&mut c,GameButton::A);
+        if partial {
+            super::winona::cinematic_read(&mut c,"MnShoreWatchBeachText",
+                &["Leave this pier west","north bank east","MILLE LACS","far east end of ROUTE 18","No CANOE needed"]);
+            assert_eq!(reports(&c),[true,true,false]);
+        } else {
+            super::winona::cinematic_read(&mut c,"MN_R18_DOCK_RANGERText",
+                &["west off this long pier","shorter southern dock","grass north of the bay",
+                    "north bank east","MILLE LACS","reachable on foot"]);
+            assert_eq!(reports(&c),[false;3]);
+        }
+        assert!(!event(&c,SHORE_WATCH_REWARDED_EVENT));
+    }
+}
+
+#[test]
 #[ignore = "current external story pack; prepared regional party, followed by native shore quest"]
 fn mille_lacs_story_reports_battles_rod_handoff_and_continue() {
     let (root, runtime, mut controller, _) = fixture(true, None);
