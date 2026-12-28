@@ -49,6 +49,7 @@ mod boundary_pier;
 mod snow_ledge;
 mod duluth_terrace;
 mod shiner_winter;
+mod marais_rocks;
 
 // The final source-space place painter must not restamp a legacy furrow
 // on the already-authenticated winter Red River floor treatment.
@@ -774,7 +775,7 @@ impl Sheet<'_> {
         // a different fill (e.g. animated water, cave or grass underlay).
         if !animated && matches!(painted,None|Some(Paint{fill:Fill::Tile,..}))
             && let Some(streets)=&self.snow_paving
-            && (streets.draw_meadow(position,block,glyph,frame) || streets.draw_trail(position,block,glyph,frame) || streets.draw_r18_pier(position,block,glyph,frame) || streets.draw_mille_rim(position,block,glyph,frame) || streets.draw_boundary_pier(position,block,glyph,frame) || streets.draw_snow_ledge(position,block,glyph,frame) || streets.draw_duluth_terrace(position,block,glyph,frame) || streets.draw_shiner_winter(position,block,glyph,frame) || streets.draw_detroit_pier(position,block,glyph,frame))
+            && (streets.draw_meadow(position,block,glyph,frame) || streets.draw_trail(position,block,glyph,frame) || streets.draw_r18_pier(position,block,glyph,frame) || streets.draw_mille_rim(position,block,glyph,frame) || streets.draw_boundary_pier(position,block,glyph,frame) || streets.draw_snow_ledge(position,block,glyph,frame) || streets.draw_duluth_terrace(position,block,glyph,frame) || streets.draw_shiner_winter(position,block,glyph,frame) || streets.draw_detroit_pier(position,block,glyph,frame) || streets.draw_marais_rocks(position,block,glyph,frame))
         {return Some(Paint{slot,fill:Fill::Tile});}
         painted
     }
