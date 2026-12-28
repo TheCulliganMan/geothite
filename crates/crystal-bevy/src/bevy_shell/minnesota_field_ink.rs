@@ -75,6 +75,12 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+/// The fixed map-space pressure fracture field, also used by the blocked
+/// rocks and rushes embedded in the actual frozen Preserve lakes.
+pub(super) fn lake_ice_chart(name: &str) -> [i32;2] { world_art_south::chart_origin(name) }
+pub(super) fn lake_ice_pixel([x,y]: [i32;2], night: bool) -> [u8;3] {
+    dynamic_ice::palette(night)[usize::from(dynamic_ice::ink(x,y))]
+}
 mod ice_shacks;
 #[cfg(test)]
 pub(super) fn regional_flower_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<[[u8;3];3]>{regional_flowers::proof(map,env,x,y,time)}

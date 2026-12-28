@@ -17,6 +17,7 @@ pub(in crate::bevy_shell) struct Bank<'a> {
     ramp: Palette,
     snow: bool,
     night: bool,
+    frozen_chart: Option<[i32;2]>,
 }
 
 // Require both the open-water drawing and the adjoining rock family.
@@ -38,6 +39,25 @@ fn family(layout: &[u8], glyph: u8) -> Option<(u16, usize)> {
     } else {
         None
     }
+}
+
+// The exact native Preserve lake bars: glyph $58 is the BUOY donor,
+// repainted below as actual rock/rush relief. WATER $14 and navigation bars
+// on rivers/Superior must never acquire this frozen backing.
+const PRESERVE_BAR_MASK: [u8;64] = *b"0022222220023322222300322230013222301003220311032220333022220020";
+fn preserve_frozen_bar(name: &str, bank: &str, block: u16, layout: &[u8],
+    glyph: u8, quadrant: usize, palette: u8, indices: &[u8;64]) -> bool {
+    let (recipe, roles) = match block {
+        0x34 => ([88,88,20,20,88,88,20,20,88,88,20,20,88,88,20,20], [true,false,true,false]),
+        0x3a => ([20,20,88,88,20,20,88,88,88,88,88,88,88,88,88,88], [false,true,true,true]),
+        _ => return false,
+    };
+    matches!(name,"MnBoundarySafariC00R00"|"MnBoundarySafariC00R01"|
+        "MnBoundarySafariC00R02"|"MnBoundarySafariC01R00"|"MnBoundarySafariC01R01")
+        && bank=="mn_boundary_safari" && glyph==0x58 && palette==3
+        && roles.get(quadrant)==Some(&true)
+        && layout.get(usize::from(block)*16..usize::from(block)*16+16)==Some(recipe.as_slice())
+        && *indices==PRESERVE_BAR_MASK.map(|v|v-b'0')
 }
 
 pub(in crate::bevy_shell) fn resolve<'a>(
@@ -85,6 +105,14 @@ pub(in crate::bevy_shell) fn resolve<'a>(
             return None;
         }
     }
+    let frozen_chart = (snow
+        && matches!(tileset_collision_tokens(source.tileset, block)?.get(quadrant).map(String::as_str),Some("BUOY"))
+        && preserve_frozen_bar(&source.map.map_name, &source.tileset.tileset_id, block, layout,
+            glyph, quadrant, *source.tileset.palette_map.get(usize::from(glyph))?,
+            &art.transition_tiles.get(usize::from(glyph))?.indices)
+        && crystal_core::northstar::winter_water::seasonal_basin(
+            &source.map.map_name, crystal_core::world::map::TilePosition::new(x.div_euclid(2) as i16,y.div_euclid(2) as i16)
+        )).then(|| minnesota_field_ink::lake_ice_chart(&source.map.map_name));
     let stone = art.transition_tiles.get(rock)?;
     let winter = snow.then(|| minnesota_field_ink::winter_rock(&source.art_key.time_of_day));
     Some(Bank {
@@ -93,6 +121,7 @@ pub(in crate::bevy_shell) fn resolve<'a>(
         ramp: winter.unwrap_or(stone.palette),
         snow: winter.is_some(),
         night: matches!(source.art_key.time_of_day.as_str(), "nite" | "night"),
+        frozen_chart,
     })
 }
 
@@ -170,6 +199,26 @@ impl Bank<'_> {
         let row = (v + 1 - (seed / 2) % 4).clamp(0, outcrop.len() as i32 - 1);
         let glyph = outcrop[row as usize][col as usize];
         let ramp = self.ramp;
+        if let Some([cx,cy]) = self.frozen_chart {
+            // Real continuous pressure fractures underneath the exposed
+            // rocks. Existing rush blades remain rooted but dry in winter;
+            // the negative space is the exact same ice as the lake.
+            let ice = minnesota_field_ink::lake_ice_pixel([x+cx*8,y+cy*8],self.night);
+            let stalk = if self.night {[88,99,120]} else {[159,145,116]};
+            let stone = |i:usize| mix(ramp[i], ice, 3);
+            return match glyph {
+                b'*' => ramp[0],
+                b'+' => stone(1),
+                b'=' => stone(2),
+                b'#' => stone(3),
+                b'l' => mix(stalk,ramp[0],7),
+                b'g' => stalk,
+                b'G' => mix(stalk,ramp[3],9),
+                b'~' => mix(ice,ramp[0],3),
+                b'-' => mix(ice,ramp[3],5),
+                _ => ice,
+            };
+        }
         let stone = |i: usize| mix(ramp[i], water, 5);
         let green = if self.night {
             [39, 85, 92]
@@ -321,5 +370,49 @@ impl Bank<'_> {
             return mix(water, sky, 4);
         }
         water
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn preserve_bars_keep_exact_blocked_recipe_and_native_ice_bed() {
+        let mut layout = vec![0;0x3b0];
+        let recipes = [(0x34,[88,88,20,20,88,88,20,20,88,88,20,20,88,88,20,20]),
+            (0x3a,[20,20,88,88,20,20,88,88,88,88,88,88,88,88,88,88])];
+        let indices=PRESERVE_BAR_MASK.map(|p|p-b'0');
+        for (block,recipe) in recipes {
+            let at=usize::from(block)*16;
+            layout[at..at+16].copy_from_slice(&recipe);
+            for i in 0..16 {
+                let q=(i/4/2)*2+i%4/2;
+                let check=|bank,glyph| preserve_frozen_bar("MnBoundarySafariC00R01",bank,block,&layout,
+                    glyph,q,3,&indices);
+                assert_eq!(check("mn_boundary_safari",recipe[i]),recipe[i]==88);
+                assert!(!check("johto",recipe[i]));
+            }
+        }
+        assert!(!preserve_frozen_bar("MnMississippiLowerWoodsC00R01","mn_boundary_safari",0x3a,&layout,88,1,3,&indices));
+        for night in [false,true] {
+            let ramp=if night {[[123,128,177],[93,107,142],[64,84,112],[35,52,81]]}
+                else {[[233,245,249],[184,205,215],[125,148,164],[64,84,102]]};
+            let bank=Bank {water:0x35,indices:&indices,ramp,snow:true,night,
+                frozen_chart:Some([128,96])};
+            let mut ice=0;
+            let mut rock=0;
+            let old_water=if night {[24,24,82]}else{[49,148,222]};
+            let old_green=if night {[39,85,92]}else{[86,150,76]};
+            let chart=[128*8,96*8];
+            for y in 0..32 {for x in 0..32 {
+                let pixel=bank.bar(x,y,old_water,[true;4]);
+                let expected=minnesota_field_ink::lake_ice_pixel([x+chart[0],y+chart[1]],night);
+                assert_ne!(pixel,old_water);
+                assert_ne!(pixel,old_green);
+                if pixel==expected{ice+=1;}else{rock+=1;}
+            }}
+            assert!(ice>250&&rock>250,"ice={ice}, rock={rock}");
+        }
     }
 }
