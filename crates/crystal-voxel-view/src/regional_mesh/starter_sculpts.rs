@@ -1200,6 +1200,28 @@ mod tests {
         }
     }
     #[test]
+    fn borealynx_frost_cape_covers_pelt_and_ember_ruff_wraps_native_shoulders() {
+        let find = |name| EVOLUTIONS.parts.iter().find(|p|
+            p.species == "borealynx" && p.name == name).unwrap();
+        let pelt = find("coherent mature lynx pelt");
+        let cape = find("contiguous frost mantle");
+        let ruff = find("continuous dorsal ember neck ruff");
+        let top = |part: &Part| part.positions.iter().map(|p| p[1]).fold(0., f32::max);
+        assert!(top(cape) > top(pelt) + 2., "frost cape must cover the real haunch");
+        assert!(top(ruff) > top(cape), "orange shoulder crest must show at the rear");
+        assert_eq!(cape.joint, "body");
+        assert_eq!(ruff.joint, "body");
+        // White crown and cyan sculpted hem both remain broad enough to
+        // read at native camera scale without brightening the dark pelt.
+        let outer = cape.positions.iter().zip(&cape.pigments).filter(|(p,_)| p[0].abs()>30.);
+        assert!(outer.clone().any(|(_, w)| w[0] > 0.8));
+        assert!(outer.clone().any(|(_, w)| w[2] > 0.8));
+        assert!(ruff.positions.iter().zip(&ruff.pigments).any(|(p,w)| p[2] < 0. && p[1] > 65. && w[1] > 0.8));
+        assert!(ruff.positions.iter().any(|p| p[0] > 30.));
+        assert!(ruff.positions.iter().any(|p| p[0] < -30.));
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
@@ -1210,7 +1232,7 @@ mod tests {
             ("portabeau", 5),
             ("voyagear", 5),
             ("rimepelt", 8),
-            ("borealynx", 11),
+            ("borealynx", 12),
             ("loobit", 16),
             ("yodeloon", 16),
             ("reverloon", 18),

@@ -46,6 +46,25 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
  # is for editing only, runtime recolors all vertex pigments.
  mats={'pouchid':(.18,.58,.14,1),'birchit':(.82,.55,.20,1),'kindlit':(.89,.28,.045,1)}
  mat=bpy.data.materials.new(label);mat.diffuse_color=mats.get(species,(.35,.45,.60,1));me.materials.append(mat)
+ if species=='borealynx':
+  # The editable studio model uses exactly the live r8 four-ink
+  # bank, not the generic blue placeholder used before this art pass.
+  # It remains a view of the same pigment attributes exported above.
+  def lin(x):
+   v=x/255
+   return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
+  anchors=((255,255,255),(247,123,49),(140,214,231))
+  mat.use_nodes=True;nodes=mat.node_tree.nodes;links=mat.node_tree.links
+  attr=nodes.new('ShaderNodeVertexColor');attr.layer_name='NativePigmentWeights'
+  sep=nodes.new('ShaderNodeSeparateColor');links.new(attr.outputs['Color'],sep.inputs[0])
+  pieces=[]
+  for k,a in enumerate(anchors):
+   n=nodes.new('ShaderNodeVectorMath');n.operation='SCALE'
+   n.inputs[0].default_value=tuple(lin(x) for x in a);links.new(sep.outputs[k],n.inputs['Scale'])
+   pieces.append(n.outputs['Vector'])
+  first=nodes.new('ShaderNodeVectorMath');first.operation='ADD';links.new(pieces[0],first.inputs[0]);links.new(pieces[1],first.inputs[1])
+  total=nodes.new('ShaderNodeVectorMath');total.operation='ADD';links.new(first.outputs['Vector'],total.inputs[0]);links.new(pieces[2],total.inputs[1])
+  bsdf=nodes.get('Principled BSDF');links.new(total.outputs['Vector'],bsdf.inputs['Base Color']);bsdf.inputs['Roughness'].default_value=.63
 
 
 # SLIPPERINA / lavender dancing orchid. The hood is not a helmet:
@@ -221,18 +240,42 @@ for side in [-1,1]:
   glint=.12*max(0,f)
   return(x,y,z),pigment(glint,.96-glint,0.)
  mesh_part('rimepelt','flowing ember shoulder mantle','body',22,24,flame_shoulder,1)
-# Borealynx's white and cyan solid frost mantle, flowing downward into
-# its shoulder blades. The wide cap is not a disconnected snowball.
+# Borealynx's native white and cyan frost mantle is a fitted cape over
+# the actual pelt. The earlier loft's maximum y=71.9 fell *inside* the
+# pelt (y=77.6), exposing a dark capsule in the native rear gallery.
+# Three broad sculpted hem scallops give the white/cyan source's
+# coarse zig-zag silhouette; no new crystal spikes or armor.
 def frost(t,a):
  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.44
  z=-52+82*t
- x=42*r*u
- # low dorsal shelf, fur scallops along lower edge only
- scallop=2.3*(.5+.5*math.cos(5*a+8*t))
- y=54+r*(18*f-scallop*max(0,-f))
- snow=max(0,min(1,(f+.13)*2.3))
+ # The top clears the actual living haunch even at its tallest center.
+ # Lower outer edges extend down the flank with distinct uneven tips.
+ ridge=max(0,math.cos(3*math.tau*t+.55))**1.6
+ hem=abs(u)**2.5*max(0,1-2.0*abs(f+.32))
+ x=r*u*(42+4.4*ridge*hem)
+ y=57+r*(24*f-13.0*ridge*hem)
+ # Cyan ice fingers extend below the white crest instead of
+ # becoming a pale flat oval. Vary the actual pigment rim with
+ # the same three sculpted folds so the silhouette and ink agree.
+ snow=max(0,min(1,(f+.20-.14*ridge*hem)*3.5))
+ snow=snow*snow*(3-2*snow)
  return(x,y,z),pigment(.96*snow,0,.92*(1-snow))
 mesh_part('borealynx','contiguous frost mantle','body',28,32,frost,1)
+
+# A single broad true ember collar wraps the upper neck and shoulders.
+# The source back has a sweep of orange from the crown toward the side
+# of the white cape. It is not the two old round chest-only orange lobes.
+def dorsal_ruff(t,a):
+ u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.56
+ # Scalloped low rear edge, steeper shoulder root. Section wraps the
+ # shoulders, with the underside buried in the existing body.
+ sweep=max(0,math.cos(5*a+.65))**1.4
+ z=-7+50*t-10.0*r*sweep*(1-t)
+ x=r*u*(35.0+2.4*sweep)
+ y=62+2*t+r*(21.5*f+3.1*sweep*max(0,f))
+ orange=.96-.07*max(0,f)
+ return(x,y,z),pigment(.08*max(0,f),orange,0.)
+mesh_part('borealynx','continuous dorsal ember neck ruff','body',26,28,dorsal_ruff,0)
 for side in [-1,1]:
  def snow_shoulder(t,a,side=side):
   u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.58
