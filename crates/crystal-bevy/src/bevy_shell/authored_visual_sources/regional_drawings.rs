@@ -9,6 +9,8 @@ use crystal_runtime::CrystalRuntime;
 
 #[path = "mothlight.rs"]
 mod mothlight;
+#[path = "encounter_grass.rs"]
+mod encounter_grass;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -32,6 +34,9 @@ fn marais_bank(block: u16) -> Option<u16> {
 impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
+        if encounter_grass::native_grass(self.tileset, self.block, &self.glyphs) {
+            return encounter_grass::cell(glyph);
+        }
         if self.tileset == "mn_marais_shore"
             && let Some(bank) = marais_bank(self.block)
         {
@@ -328,7 +333,7 @@ pub(super) fn resolve<'a>(
     } else {
         None
     };
-    if families.is_empty() && repaint.is_none() && bindings.is_none() {
+    if families.is_empty() && repaint.is_none() && bindings.is_none() && name != "johto" {
         return None;
     }
     let source = Sheet::from_runtime(runtime, name)?;
@@ -446,6 +451,18 @@ pub(super) fn resolve<'a>(
                 if !drawing.as_ref().is_some_and(|d| matches!(d.tileset, "forest" | "johto") && d.block == 5) {
                     *drawing = Some(Drawing { tileset: "johto", block: 5, glyphs: *crown });
                 }
+            }
+        }
+    }
+    // Sparse encounter compositions use a mix of blade and open-ground
+    // phases. Restore only exact audited source drawings with four encounter
+    // roles; a neighboring floor or ornamental duplicate never becomes grass.
+    if let Some(sheet) = runtime.data().tilesets.get(name) {
+        for (i, drawing) in result.iter_mut().enumerate() {
+            if source.layout.get(i).is_some_and(|art| encounter_grass::native_grass(name, i as u16, art))
+                && sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles| encounter_grass::grass_roles(roles))
+            {
+                *drawing = Some(Drawing { tileset: name, block: i as u16, glyphs: source.layout[i] });
             }
         }
     }
