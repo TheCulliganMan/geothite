@@ -5,6 +5,12 @@ use super::{Design, Figure, H, Hat, INK, Mark, Quat, Ring, WHITE, shade, v};
 use super::{GOLD, mix};
 use crystal_render_api::{PlayerHair, PlayerStyle};
 
+// Exact original field hat-band swatch #673f29 for the forager; the
+// default straw designs keep their own established blue accents.
+fn straw_band(source: &str) -> u32 {
+    if source == "mn_var_forager" { 0x673f29 } else { 0x25488f }
+}
+
 pub(super) fn draw(m: &mut Figure, d: &Design, style: Option<PlayerStyle>) {
     let accent = style.map(|_| d.accent);
     // A selectable cap can sit over any of the longer hairstyles. Give it
@@ -240,7 +246,7 @@ fn crown(m: &mut Figure, d: &Design, c: u32, ease: f32) {
         Hat::Knit | Hat::Straw | Hat::Alpine | Hat::Top | Hat::Bucket
     ) {
         let band = match d.hat {
-            Hat::Straw => 0x25488f,
+            Hat::Straw => straw_band(d.source),
             Hat::Alpine => d.top,
             Hat::Bucket => 0x193457,
             Hat::Top => GOLD,
@@ -716,5 +722,16 @@ mod clinical_tests {
             assert!(m.colors.iter().any(|c| *c == pigment(0xe5464b)));
             assert!(m.positions.iter().all(|p| p[1] > 3.3));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forager_straw_band_uses_original_wardrobe_pigment_only() {
+        assert_eq!(straw_band("mn_var_forager"), 0x673f29);
+        assert_eq!(straw_band("mn_var_orchard_keeper"), 0x25488f);
     }
 }

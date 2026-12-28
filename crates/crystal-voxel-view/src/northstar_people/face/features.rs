@@ -42,6 +42,11 @@ pub(super) fn draw(
         Some(PlayerGlasses::None) => {}
         Some(PlayerGlasses::Visor) => super::player::visor(m, d, f),
         Some(frame) => glasses(m, d, f, e.spacing, Some(frame)),
+        // The native forager portrait has broad, square dark frames even
+        // though the field equipment mark is Basket. Preserve both.
+        None if d.source == "mn_var_forager" => {
+            glasses(m, d, f, e.spacing, Some(PlayerGlasses::Square))
+        }
         None if d.mark == Mark::Spectacles => glasses(m, d, f, e.spacing, None),
         None => {}
     }
@@ -478,7 +483,11 @@ fn glasses(m: &mut Figure, d: &Design, f: &Face, x: f32, frame: Option<PlayerGla
         };
         // Transport one continuous frame along the lens outline. Shared
         // tangent samples keep the corners smooth at portrait distance.
-        let gauge = if d.source == "mn_portrait_super_nerd" {
+        let gauge = if d.source == "mn_var_forager" {
+            // Actual PAT dialogue uses thick dark rims; they must remain
+            // readable at the ordinary field camera, not just close-up.
+            0.027
+        } else if d.source == "mn_portrait_super_nerd" {
             0.023
         } else {
             0.015
@@ -524,4 +533,34 @@ fn glasses(m: &mut Figure, d: &Design, f: &Face, x: f32, frame: Option<PlayerGla
         ],
         0.014,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn forager_native_spectacles_keep_basket_and_add_two_head_bound_frames() {
+        let d = super::super::super::Model::find("mn_var_forager").unwrap().design();
+        assert!(d.mark == Mark::Basket);
+        let control = Design { source: "mn_var_forager_test_control", ..*d };
+        let f = Face::new(d);
+        let e = Expression::for_design(d);
+        let mut plain = Figure::default();
+        let mut faithful = Figure::default();
+        draw(&mut plain, &control, &f, &e, None);
+        draw(&mut faithful, d, &f, &e, None);
+        let first = plain.positions.len();
+        assert_eq!(faithful.positions[..first], plain.positions);
+        assert_eq!(faithful.joints[..first], plain.joints);
+        assert_eq!(faithful.weights[..first], plain.weights);
+        assert!(faithful.positions.len() > first + 240);
+        // The newly appended head-local rims are on both sides of the face,
+        // not a single floating eyewear prop.
+        assert!(faithful.joints[first..].iter().all(|j| j[0] == H));
+        for side in [-1.0, 1.0] {
+            assert!(faithful.positions[first..].iter()
+                .filter(|p| p[0] * side > 0.12 && p[2] > 0.5).count() > 40);
+        }
+    }
 }
