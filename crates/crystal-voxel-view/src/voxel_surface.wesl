@@ -2586,6 +2586,12 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         vec3<f32>(0.2126, 0.7152, 0.0722));
     let ambient_tint = mesh_view_bindings::lights.ambient_color.rgb / max(ambient_luminance, 0.0001);
     let sun_gain = clamp(directional_energy / 3000.0, 0.0, 1.0);
+    // Only the registered, ground-facing native Guide receives the survey
+    // fill. Retain real cast-shadow geometry and contact but avoid the
+    // doubled theatrical dark/warm key across an entire map.
+    let survey_day = select(0.0,smoothstep(0.60,0.95,sun_gain),
+        terrain.guide_survey.x > 0.5 && terrain.sun_plane.z > 0.0);
+    visibility = mix(visibility,1.0,0.27*survey_day);
     var indirect_occlusion = vec3<f32>(1.0);
 @if(SCREEN_SPACE_AMBIENT_OCCLUSION) {
     // These palette-preserving materials bypass StandardMaterial's Lambert
@@ -2623,7 +2629,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // volume without applying full Lambert shading over authored paint.
         // Neutral fill preserves the surface pigment. Its temperature
         // follows the scene light instead of repainting warm paths cyan.
-        let town_fill = select(1.0, 0.75, terrain.cave_reveal.z > 1.5);
+        let town_fill = select(1.0, 0.75+0.11*survey_day, terrain.cave_reveal.z > 1.5);
         let sky = mix(vec3<f32>(0.62), vec3<f32>(0.72),
             clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0)) * town_fill;
         // Keep cast shade on the same color axis as the lit surface. Mixing
@@ -2663,7 +2669,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // whose exact authored material roles select live source paint.
         // The town flag changes cast shade only, never source pigment or the
         // forest fill. Low-energy dawn/night still suppress cast contrast.
-        let town_fill = select(1.0, 0.75, terrain.cave_reveal.z > 1.5);
+        let town_fill = select(1.0, 0.75+0.11*survey_day, terrain.cave_reveal.z > 1.5);
         let source_sky = mix(vec3<f32>(0.62), vec3<f32>(0.72),
             clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0)) * town_fill;
         let source_shadow_contrast = smoothstep(0.55, 0.95, sun_gain);
@@ -3010,7 +3016,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         let face = smoothstep(0.0, 0.9, sunlight_facing);
         let open_sky = clamp(surface.world_normal.y * 0.5 + 0.5, 0.0, 1.0);
         let fill = mix(vec3<f32>(0.62, 0.65, 0.75), vec3<f32>(0.84, 0.91, 1.08), open_sky);
-        let beam = mix(vec3<f32>(0.69, 0.81, 0.99), vec3<f32>(1.20, 1.09, 0.93), gap);
+        let warm_beam = mix(vec3<f32>(0.69, 0.81, 0.99), vec3<f32>(1.20, 1.09, 0.93), gap);
+        let beam = mix(warm_beam,mix(vec3<f32>(0.90,0.94,1.0),vec3<f32>(1.035,1.025,1.0),gap),survey_day*0.82);
         var light = mix(fill, beam, visibility * (0.27 + 0.73 * face));
 @if(VOXEL_HDR && VERTEX_UVS_A) {
         // The rooted crown tag is exclusive to native tree geometry; the
