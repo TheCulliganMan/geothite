@@ -238,9 +238,157 @@ pub(super) fn append(
     true
 }
 
+// The native Route 15 LCD art is a covered timber bridge. The old physical
+// deck had no superstructure at all. A rear slate pitch and open camera-side
+// pitch reconstruct the source's readable cutaway without turning its deck
+// into a roof billboard. Every emitted segment is restricted to the source
+// cell that the bridge pass just authenticated and claimed.
+fn pitched_strip(out:&mut SurfaceMeshData,b:[f32;4],north:f32,south:f32,depth:f32,color:[f32;3]){
+    let [w,e,n,s]=b;
+    let ink=|shade:f32|[color[0]*shade,color[1]*shade,color[2]*shade,1.];
+    let slope=(south-north)/(s-n);
+    let length=(1.+slope*slope).sqrt();
+    let normal=[0.,1./length,-slope/length];
+    super::append_solid_quad(out,[[w,north,n],[w,south,s],[e,south,s],[e,north,n]],normal,ink(1.));
+    super::append_solid_quad(out,[[w,north-depth,n],[e,north-depth,n],[e,south-depth,s],[w,south-depth,s]],
+        [0.,-1./length,slope/length],ink(0.53));
+    super::append_solid_quad(out,[[e,north-depth,n],[e,north,n],[e,south,s],[e,south-depth,s]],[1.,0.,0.],ink(0.83));
+    super::append_solid_quad(out,[[w,south-depth,s],[w,south,s],[w,north,n],[w,north-depth,n]],[-1.,0.,0.],ink(0.76));
+    super::append_solid_quad(out,[[w,north-depth,n],[w,north,n],[e,north,n],[e,north-depth,n]],[0.,0.,-1.],ink(0.72));
+    super::append_solid_quad(out,[[e,south-depth,s],[e,south,s],[w,south,s],[w,south-depth,s]],[0.,0.,1.],ink(0.88));
+}
+
+fn brace_piece(out:&mut SurfaceMeshData,b:[f32;4],y0:f32,y1:f32,h:f32,z0:f32,z1:f32,color:[f32;3]){
+    let [w,e,_,_]=b;
+    let ink=|shade:f32|[color[0]*shade,color[1]*shade,color[2]*shade,1.];
+    let slope=(y1-y0)/(e-w);let length=(1.+slope*slope).sqrt();
+    super::append_solid_quad(out,[[w,y0,z0],[w,y0,z1],[e,y1,z1],[e,y1,z0]],[-slope/length,1./length,0.],ink(1.));
+    super::append_solid_quad(out,[[w,y0-h,z1],[w,y0-h,z0],[e,y1-h,z0],[e,y1-h,z1]],[slope/length,-1./length,0.],ink(0.58));
+    super::append_solid_quad(out,[[e,y1-h,z1],[e,y1,z1],[w,y0,z1],[w,y0-h,z1]],[0.,0.,1.],ink(0.91));
+    super::append_solid_quad(out,[[w,y0-h,z0],[w,y0,z0],[e,y1,z0],[e,y1-h,z0]],[0.,0.,-1.],ink(0.74));
+    super::append_solid_quad(out,[[w,y0-h,z1],[w,y0,z1],[w,y0,z0],[w,y0-h,z0]],[-1.,0.,0.],ink(0.78));
+    super::append_solid_quad(out,[[e,y1-h,z0],[e,y1,z0],[e,y1,z1],[e,y1-h,z1]],[1.,0.,0.],ink(0.86));
+}
+
+fn roof_height(z:f32)->f32{
+    2.65+1.55*(1.-(z-6.).abs()/6.).clamp(0.,1.)
+}
+
+fn cover_cell(out:&mut SurfaceMeshData,b:[f32;4],p:IVec2,snow:bool,role:Role){
+    let [w,e,n,s]=b;let u=e-w;let v=s-n;let unit=u.min(v);
+    let col=p.x-76;let row=p.y-50;
+    let start=out.positions.len();
+    let timber=[0.39,0.19,0.087];let brace=[0.54,0.28,0.10];let dark=[0.18,0.084,0.042];
+    let slate=if snow{[0.79,0.87,0.92]}else{[0.23,0.30,0.34]};
+    let seam=if snow{[0.58,0.70,0.77]}else{[0.14,0.19,0.23]};
+    let edge=if snow{[0.70,0.81,0.87]}else{[0.38,0.46,0.48]};
+    let hn=roof_height(row as f32)*unit;
+    let hs=roof_height((row+1) as f32)*unit;
+    // Rear pitch is a full metal roof. The front slope retains its eave
+    // and every structural rafter; its missing middle matches the LCD
+    // cutaway and exposes the deck, occupants, and timber work from south.
+    if row<6 || row>=10 {
+        pitched_strip(out,b,hn,hs,0.095*unit,seam);
+        let a=w+u*0.065;let d=e-u*0.055;
+        let shade=0.94+0.012*((col*9+row*3).rem_euclid(7)) as f32;
+        pitched_strip(out,[a,d,n,s],hn+0.035*unit,hs+0.035*unit,0.048*unit,slate.map(|x|x*shade));
+        pitched_strip(out,[w+0.018*u,w+0.073*u,n,s],hn+0.07*unit,hs+0.07*unit,0.05*unit,edge);
+    }
+    // Raised transverse rafters tie both real side beams to the ridge.
+    // All rafter segments have authentic y>0 and never change the deck's
+    // level support, even on the open middle part of the cutaway.
+    let column=col%4==0||col==15;
+    if column {
+        let center=if col==15 {e-0.16*u}else{w+0.16*u};
+        pitched_strip(out,[center-0.115*u,center+0.115*u,n,s],
+            hn-0.10*unit,hs-0.10*unit,0.20*unit,timber);
+    }
+    if row==5 || row==6 {
+        // Continuous capped ridge only; the camera-side roof remains open.
+        let (z0,z1)=if row==5{(s-v*0.18,s)}else{(n,n+v*0.18)};
+        super::modeled_interiors::architecture_box(out,[w,e,4.14*unit,4.26*unit,z0,z1],edge);
+    }
+    if role==Role::OuterRail {
+        let z=if row==0{n+0.34*v}else{s-0.34*v};
+        // Real timber uprights sit directly over the native rail course.
+        if column {
+            let c=if col==15{e-0.20*u}else{w+0.20*u};
+            super::modeled_interiors::architecture_box(out,[c-0.13*u,c+0.13*u,0.88*unit,2.63*unit,z-0.16*v,z+0.16*v],timber);
+            super::modeled_interiors::architecture_box(out,[c-0.17*u,c+0.17*u,2.38*unit,2.63*unit,z-0.19*v,z+0.19*v],brace);
+        }
+        super::modeled_interiors::architecture_box(out,[w,e,2.37*unit,2.61*unit,z-0.15*v,z+0.15*v],timber);
+        super::modeled_interiors::architecture_box(out,[w,e,2.56*unit,2.68*unit,z-0.20*v,z+0.20*v],dark);
+        // Four actual truss bays, each pair of sloping timber strips meets
+        // at its next authenticated source cell. No brace spans unverified
+        // native water or puts a post in a walking deck square.
+        let phase=(col%4) as f32/4.;
+        let end=(col%4+1) as f32/4.;
+        for (a,d) in [(phase,end),(1.-phase,1.-end)] {
+            brace_piece(out,b,(1.05+1.32*a)*unit,(1.05+1.32*d)*unit,0.15*unit,z-0.115*v,z+0.115*v,brace);
+        }
+    }
+    // The small central ventilation dormer in the original slate roof.
+    if row==4 && matches!(col,7|8) {
+        super::modeled_interiors::architecture_box(out,[w+0.04*u,e-0.04*u,3.76*unit,4.38*unit,n+0.14*v,s-0.10*v],[0.43,0.14,0.075]);
+        super::modeled_interiors::architecture_box(out,[w+0.32*u,w+0.64*u,4.0*unit,4.32*unit,s-0.10*v,s-0.045*v],[0.80,0.69,0.44]);
+        super::modeled_interiors::architecture_box(out,[w,e,4.36*unit,4.47*unit,n+0.06*v,s-0.02*v],slate);
+    }
+    // The camera/actor occluder may reveal the truss and further soften
+    // those rear roof pieces that really overlap the player. Deck and
+    // original low rails deliberately remain outside this range.
+    if out.positions.len()>start{out.cutaway_ranges.push(start..out.positions.len());}
+}
+
+pub(super) fn append_cover_cell(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,t:&VisualTile,g:&GridGeometry,index:usize){
+    if !matches!(mesh.authored_cells.get(index).copied().flatten(),
+        Some("northstar/shiner-bridge-deck"|"northstar/shiner-bridge-rail")) ||
+        frame.scenery_map_at(t.column,t.row)!="MnR15C00R00" || t.source.tileset_id.as_ref()!="mn_shiner_narrows"{return}
+    let p=frame.scenery_grid_origin_at(t.column,t.row)+IVec2::new(t.column as i32,t.row as i32);
+    let Some((block,glyph,role))=native(p)else{return};
+    if t.source.metatile_id!=block || t.source.tile_index!=glyph ||
+        t.source.subtile_column!=p.x.rem_euclid(4) as u8 || t.source.subtile_row!=p.y.rem_euclid(4) as u8{return}
+    let snow=crate::minnesota::frame_snow_cover(frame,"MnR15C00R00",[p.x as f32,p.y as f32])>=0.5;
+    let b=g.bounds(index%g.width,index/g.width).into();
+    cover_cell(&mut mesh.solid,b,p,snow,role);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn covered_bridge_has_real_pitched_metal_roof_and_open_forward_bays(){
+        let mut entire=SurfaceMeshData::default();
+        for z in 50..62 {for x in 76..92 {
+            let p=IVec2::new(x,z);
+            let (_,_,role)=native(p).expect("exact native bridge coverage");
+            let b=[
+                (x-76) as f32*8.,(x-75) as f32*8.,
+                (z-48) as f32*8.,(z-47) as f32*8.,
+            ];
+            cover_cell(&mut entire,b,p,false,role);
+        }}
+        assert!(entire.positions.iter().all(|p|p[0]>=0.&&p[0]<=128.&&p[2]>=16.&&p[2]<=112.&&p[1]>=0.));
+        let max_y=entire.positions.iter().map(|p|p[1]).fold(0.,f32::max);
+        assert!((34.0..=36.0).contains(&max_y));
+        assert!(entire.positions.iter().zip(&entire.normals).zip(&entire.colors)
+            .any(|((p,n),c)|p[1]>24.&&p[2]<64.&&n[1]>0.9&&c[2]>c[0]*1.25));
+        assert!(!entire.cutaway_ranges.is_empty());
+        let mut open=SurfaceMeshData::default();
+        cover_cell(&mut open,[8.,16.,64.,72.],IVec2::new(77,56+2),false,Role::Deck);
+        assert!(open.positions.is_empty(),"the middle camera-facing roof bay stays open");
+        let mut upright=SurfaceMeshData::default();
+        cover_cell(&mut upright,[0.,8.,16.,24.],IVec2::new(76,50),false,Role::OuterRail);
+        assert!(upright.positions.iter().any(|p|p[1]<8.));
+        assert!(upright.positions.iter().any(|p|p[1]>20.));
+        let mut summer=SurfaceMeshData::default();
+        let mut winter=SurfaceMeshData::default();
+        for (mesh,snow) in [(&mut summer,false),(&mut winter,true)] {
+            cover_cell(mesh,[8.,16.,32.,40.],IVec2::new(77,52),snow,Role::Deck);
+        }
+        assert_eq!(summer.positions,winter.positions);
+        assert!(winter.colors.iter().zip(&summer.colors).any(|(w,s)|w[0]>s[0]+0.45));
+    }
+
     #[test]
     fn actual_shiner_bridge_has_exact_deck_and_blocked_rails_never_water_footing_changes() {
         use crate::mesh::tests::{frame, source_with_tile};
