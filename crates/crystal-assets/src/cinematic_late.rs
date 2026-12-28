@@ -853,12 +853,12 @@ impl GameDataSet {
             text(
                 room,
                 "MnN2LateFreightText",
-                &["VOSS: That crate is private. No inspections. Get off this ship!"],
+                &["VOSS: LODE wants the ore beneath the lakes. ICE wants the shore houses empty.", "A pump does both. This crate isn't your business. Get off my ship!"],
             );
             text(
                 room,
                 "MnN2LateFreightWon",
-                &["Fine! Keep the manifest. I was only guarding the shipment."],
+                &["VOSS: Keep the manifest. The first pumps are already drawing water.", "Our crew won't stop for a piece of paper."],
             );
             text(room, "MnN2LateFreightLost", &["Back on deck with you!"]);
             let pose = stage(
@@ -889,8 +889,8 @@ impl GameDataSet {
                 room,
                 "MnN2LateCaptainText",
                 &[
-                    "CAPTAIN: There it is! Heavy pumps. Destination: NORTH SHORE. They paid to conceal the crates.",
-                    "We can't let them use our lake to damage another. Go back up the ladder and off the ship.",
+                    "CAPTAIN: Heavy pumps. Destination: NORTH SHORE. The order lists each pump serial.",
+                    "The engineer can compare the order with FINN's meter. Go back up the ladder and off the ship.",
                     "Find the HARBOR WORKSHOP northeast of these docks, just south of DULUTH's Pokemon Center. Give the engineer this manifest.",
                 ],
             );
@@ -1034,11 +1034,10 @@ impl GameDataSet {
                 put(room,"MnN2LateReceiverMoveIn",vec![c("step", &["RIGHT"]),c("step_end", &[])]);
                 put(room,"MnN2LateReceiverMoveOut",vec![c("step", &["LEFT"]),c("step_end", &[])]);
                 text(room,"MnN2LateReceiverManifestText",&[
-                    "ENGINEER: FINN's meter and this manifest have the same pump serial!",
-                    "Let me check the receiver. We can find who is waiting for those crates.",
+                    "ENGINEER: Keep that manifest open. I'll check the receiver for whoever is waiting on these crates.",
                 ]);
                 text(room,"MnN2LateReceiverSignalText",&[
-                    "ENGINEER: There! The north shore frequency is answering. Listen to this!",
+                    "ENGINEER: There! A north shore station is calling.",
                 ]);
                 let mut acted = say("MnN2LateReceiverManifestText");
                 acted.extend([
@@ -1069,7 +1068,8 @@ impl GameDataSet {
                 room,
                 "MN_HARBOR_RECEIVERText",
                 &[
-                    "ENGINEER: A north shore delivery! That's the proof. I'll tune our receiver to the coastal rescue frequency.",
+                    "ENGINEER: The freight serial matches FINN's meter. These are the pumps taking water from the lakes.",
+                    "Listen to the coastal rescue frequency!",
                 ],
             );
             Ok(())

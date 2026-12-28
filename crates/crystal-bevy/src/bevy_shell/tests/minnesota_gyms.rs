@@ -4744,7 +4744,7 @@ fn cinematic_north_bell_actual_loader_hands_manifest_to_captain_after_guard() {
     assert_eq!(c.snapshot().expect("actual loader and captain").visible_object_runtime_tiles[LOADER],crystal_core::world::map::TilePosition::new(6,8));
     assert!(c.snapshot().expect("actual captain").visible_object_runtime_tiles.contains_key("MN_N2_LATE_FREIGHTCAPTAIN"));
     assert!(!event(&c,SHIP));
-    super::winona::cinematic_read(&mut c,"MnN2LateCaptainText",&["NORTH SHORE","HARBOR WORKSHOP"]);
+    super::winona::cinematic_read(&mut c,"MnN2LateCaptainText",&["NORTH SHORE","pump serial","FINN's meter","HARBOR WORKSHOP"]);
     assert!(event(&c,SHIP));assert!(!event(&c,"EVENT_MN_LIGHTHOUSE_SIGNAL"));
     for flag in ["EVENT_MN_DULUTH_SIGNAL_GOLD","EVENT_MN_DULUTH_SIGNAL_RED","EVENT_MN_DULUTH_SIGNAL_COAT"] {assert!(!event(&c,flag));}
     assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(LOADER).expect("actual loader source restored"),crystal_core::world::map::TilePosition::new(2,7));

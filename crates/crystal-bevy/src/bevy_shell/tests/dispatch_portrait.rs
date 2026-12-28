@@ -65,6 +65,14 @@ fn dispatch_recruitment_and_breaker_pages() -> Result<()> {
         snapshot.ui.text_window_open = true;
         snapshot.ui.text = Some(shell.shell.text_snapshot(label)?);
         let pages = visible_field_dialog_pages(&snapshot, &shell).context("dispatch pages")?;
+        let actual=pages.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+        let required:&[&str]=match label {
+            "MnNICECaptainOfferText"=>&["Anyone who might warn the shore goes on my list", "Take his key, REED"],
+            "MnMPICEWonText"=>&["Freight is gone", "ELLIS stays locked", "east wall"],
+            _=>&[],
+        };
+        for phrase in required {assert!(actual.contains(phrase),"{label}: actual native portrait transcript missing {phrase:?}: {actual}");}
+
         transcript.push_str(&format!("{label}\n{}\n\n", pages.join("\n---\n")));
         for (page_index, page) in pages.iter().enumerate() {
             shell.field_text_reveal = Some(VisibleFieldTextReveal {
