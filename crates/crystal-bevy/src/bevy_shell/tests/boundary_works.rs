@@ -1595,3 +1595,60 @@ fn boundary_quality_intake_freight_lift_requires_the_rescue() -> Result<()> {
     shot(c, "quality-intake-return")?;
     Ok(())
 }
+
+/// Cross-component native receipt for the rescue payoff. The isolated starting
+/// checkpoint owns only already-earned seven-badge/restoration prerequisites.
+/// All subsequent interactions, movement, warps and dialogue are production input.
+#[test]
+#[ignore = "requires final Northstar Basin pack, isolated restored Intake checkpoint"]
+fn boundary_quality_rescue_lift_to_actual_harbor_engineer_cold_read() -> Result<()> {
+    const HARBOR: &str = "EVENT_MN_N2_HARBOR_RESTORED_SEEN";
+    const SPEAKER: &str = "MN_N2_LATE_HARBORTHANKS";
+    let (root,r,_) = interior_life::load();
+    let flags = [
+        CLEAR, CHIEF, LINK, GUARD, WORKER, DIVERTED, RESCUE, WATCH,
+        ISOLATED, POWER, DRAINED, PONTOON, EVAC, WEST, EAST, KEEPER,
+        REEDBED, LAKE, FOREMAN, SEEN, REED, DRIVE, OUTLET, BYPASS,
+        RELEASED, RESTORED, "EVENT_MN_N2_INTAKE_SEEN",
+        "EVENT_MN_N2_CEDAR_INTRO_SEEN", "EVENT_MN_DEPOT_CLEARED",
+    ];
+    let mut c = checkpoint(&root,&r,INTAKE,(13,12),&flags)?;
+    let badges = [true,true,true,true,true,true,true,false];
+    assert_eq!(c.shell.shell.session().state().badges.johto,badges);
+    assert!(!event(&c,HARBOR));
+    talk(&mut c,Up);
+    page(&mut c,"MnQualityIntakeReturnText");
+    choice(&mut c,true);
+    finish(&mut c);
+    at(&mut c,SHELTER,(8,6));
+    // Exact existing permanent shop assistant (3,3) is accessible from
+    // the return lift, not a second fixture spawned at the conversation.
+    let clerk = r.data().maps[SHELTER].objects.iter()
+        .find(|o|o.object_identifier.as_deref()==Some("MN_BOUNDARY_SURVEY_ASSISTANT"))
+        .expect("actual Cedar clerk");
+    assert_eq!((clerk.x,clerk.y),(3,3));
+    assert!(path(&mut c,&r,(4,3)).is_some());
+    walk(&mut c,&r,(4,3));
+    talk(&mut c,Left);
+    page(&mut c,"MnQFlyCedarShuttleText");
+    choice(&mut c,true);
+    // No interaction/A input or explicit scene arming after the actual
+    // transportation selection. The city itself must schedule the engineer.
+    c.wait_frames(512)?;
+    let snap=c.snapshot()?;
+    assert_eq!(snap.overworld.map_name,"MnDuluth");
+    assert!(snap.ui.text.as_ref().is_some_and(|t|t.label=="MnN2LateHarborThanksText"),
+        "return shuttle did not automatically summon the engineer: {:?}",snap.ui.text);
+    let actor=snap.visible_object_runtime_tiles.get(SPEAKER).expect("engineer physically present");
+    assert!((actor.x-snap.overworld.tile.x).abs()<=4 && (actor.y-snap.overworld.tile.y).abs()<=4,
+        "engineer must be visible beside the actual arrival");
+    assert!(!event(&c,HARBOR));
+    c=shot(c,"quality-freight-shuttle-harbor-engineer")?;
+    super::winona::cinematic_read(&mut c,"MnN2LateHarborThanksText",
+        &["NOREK","DULUTH GYM","HARBOR BADGE","ELY","LEAGUE"]);
+    assert!(event(&c,HARBOR) && event(&c,RELEASED) && event(&c,RESTORED));
+    assert_eq!(c.shell.shell.session().state().badges.johto,badges);
+    assert!(!event(&c,"EVENT_MN_GYM_8_DEFEATED"));
+    assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(SPEAKER));
+    Ok(())
+}
