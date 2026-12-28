@@ -9502,15 +9502,21 @@ mod tests {
                     && p[2] <= 16.001
                     && p[1] >= 0.)
         );
-        // Ground flowers can rise above 0.6 outside the blocked tree plot.
-        // The pine owns explicit cutaway ranges; measure that geometry rather
-        // than treating every elevated ground accent as part of its crown.
-        assert!(!a.solid.cutaway_ranges.is_empty() && !b.solid.cutaway_ranges.is_empty());
+        // A full 2x4 source pine carries a separate ground-flora reveal
+        // range across all four original source rows, while the upper tree
+        // crown has its own first reveal range centered on the lower 2x2.
+        // Verify each genuine semantic volume independently: never mistake
+        // low plants on the upper two blocked rows for an oversized crown.
+        for mesh in [&a.solid,&b.solid] {
+            assert_eq!(mesh.cutaway_ranges.len(),2);
+            let ground=&mesh.cutaway_ranges[1];
+            assert!(!ground.is_empty());
+            assert!(mesh.positions[ground.clone()].iter().all(|p|p[0]>=-12.001 && p[0]<=4.001
+                && p[2]>=-16.001 && p[2]<=16.001 && p[1]>=0.),"understory must remain on all four native source rows");
+        }
         let crowns = || {
-            [&a.solid, &b.solid].into_iter().flat_map(|mesh| {
-                mesh.cutaway_ranges
-                    .iter()
-                    .flat_map(|range| mesh.positions[range.clone()].iter())
+            [&a.solid,&b.solid].into_iter().flat_map(|mesh| {
+                mesh.positions[mesh.cutaway_ranges[0].clone()].iter()
             })
         };
         assert!(
