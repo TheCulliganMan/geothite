@@ -672,6 +672,36 @@ pub(super) fn append(m: &mut Model, species: &str) {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn pouchid_clasping_leaf_is_thin_dark_veined_and_hood_bears_gold_arc() {
+        let parts: Vec<_> = ART.parts.iter().filter(|p|p.species=="pouchid").collect();
+        assert_eq!(parts.len(),3);
+        for leaf in parts.iter().filter(|p|p.name=="bract") {
+            let mut spans=std::collections::HashMap::<(i32,i32),(f32,f32)>::new();
+            for p in &leaf.positions {
+                let key=((p[0]*1000.).round() as i32,(p[1]*1000.).round() as i32);
+                let entry=spans.entry(key).or_insert((p[2],p[2]));
+                entry.0=entry.0.min(p[2]);entry.1=entry.1.max(p[2]);
+            }
+            let mut thickness: Vec<_>=spans.values().map(|&(lo,hi)|hi-lo).filter(|t|*t>0.1).collect();
+            thickness.sort_by(f32::total_cmp);
+            assert!(thickness.len()>900);
+            assert!(thickness[thickness.len()/2]<4.2 && thickness.last().unwrap()<&10.0);
+            assert!(leaf.pigments.iter().filter(|w| w[2]<0.65 && w[1]<0.07).count()>110);
+            assert!(leaf.pigments.iter().all(|w|w[2]>w[1]));
+        }
+        let hood=parts.iter().find(|p|p.name=="hood").unwrap();
+        assert!(hood.pigments.iter().filter(|w|w[1]>0.65).count()>100);
+        assert!(hood.pigments.iter().filter(|w|w[0]>0.85).count()>2300);
+        let mut m=Model::new([[255;3],[255,213,66],[49,139,49],[0;3]],crate::regional_mesh::Gaze::for_species("pouchid"));
+        super::super::pouchid::sculpt(&mut m);
+        assert_eq!(m.hinges[LEFT],Some(Vec3::new(-12.,22.,22.)));
+        assert_eq!(m.hinges[RIGHT],Some(Vec3::new(12.,22.,22.)));
+        assert_eq!(m.hinges[CREST],Some(Vec3::new(-8.,78.,-9.)));
+        assert_eq!(m.hinges[RIGHT_CREST],Some(Vec3::new(8.,78.,-9.)));
+        assert_eq!(m.parts.iter().filter(|p|p.name.contains("/calyx-")).count(),2);
+    }
+
+    #[test]
     fn tactunnel_organic_spade_connection_and_original_forked_coat() {
         let parts=&TACTUNNEL.parts;
         let coat=parts.iter().find(|p|p.name=="arched velvet coat with branching golden contour marks").unwrap();
