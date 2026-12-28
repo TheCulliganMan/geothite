@@ -812,7 +812,7 @@ mod tests {
         let horns = parts.iter().filter(|p| p.name == "rough shoulder twig spur");
         assert!(horns.flat_map(|p| &p.positions).any(|v| v[1] >= 80.));
         let mut m = Model::new([[255;3], [123,181,82], [41,82,74], [0;3]], Gaze::for_species("vergloom"));
-        assert!(super::super::sculpt(&mut m, "vergloom"));
+        assert!(super::super::forest::sculpt(&mut m, "vergloom"));
         assert_eq!(m.eyes.len(), 1);
         let eye_ink = m.owners.iter().zip(&m.mesh.colors).filter(|(j,_)| **j >= crate::regional_species::EYES)
             .map(|(_,c)| c).collect::<Vec<_>>();

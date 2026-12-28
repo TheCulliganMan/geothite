@@ -5224,7 +5224,7 @@ mod tests {
         let original=BattleSceneLayout::for_map_bodies(bodies,anchors,viewport).unwrap().reserve_ui(bodies,Vec2::new(0.23,0.75));
         let mut state=EncounterTerrain {frozen:Some(FrozenScene{
             root:Entity::from_raw_u32(1).unwrap(),anchors,authentic:AuthenticBounds{min:Vec2::new(-46.,-68.),max:Vec2::new(210.,124.)},
-            omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],grass_contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
+            omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
         }),..Default::default()};
         let mut close=original.clone();
         assert!(state.establish_camera_at(&mut close,bodies,viewport,&[24.,32.,40.],&[110.,-110.]),"actual source reservation must not force unreadable modeled animals: {:?}",state.reason());

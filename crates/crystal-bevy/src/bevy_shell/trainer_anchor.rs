@@ -801,7 +801,7 @@ fn prepare_map_trainer_encounter_preview_for_object(mut shell: BevyRuntimeShell,
             // Keep the existing ordinary-trainer selection when a map has
             // both types. An explicit object request can select its gym leader.
             let rank = (object.object_type == "OBJECTTYPE_TRAINER", score);
-            if best.as_ref().is_none_or(|(old, _, _, _)| rank > *old) {
+            if best.as_ref().is_none_or(|(old, _, _, _, _)| rank > *old) {
                 best = Some((rank, from, facing, request.event_flag.clone(),
                     crate::core::battle::double_trainers::is_double_trainer(
                         &request.trainer_class, &request.trainer_id)));
