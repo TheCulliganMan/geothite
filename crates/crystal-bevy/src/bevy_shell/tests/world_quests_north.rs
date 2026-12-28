@@ -402,8 +402,16 @@ fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
         &[],
     )?;
     choice(&mut c, true);
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWqnSnowAcceptText",
+        &["WEATHER STATION northeast","ski guide southeast of the MART","RAINY RIVER","follow the bank east"]);
     assert!(has(&c, "SNOW_START"));
+    let town=&r.data().maps["MnInternationalFalls"];
+    for (point,target) in [((37,9),"MnInternationalFallsWeatherStation"),((35,21),"MnInternationalFallsWarmingHouse")] {
+        let constant=r.data().maps[target].attributes.map_constant.as_deref().context("Falls destination constant")?;
+        assert!(town.events.warps.iter().any(|w|(w.x,w.y)==point && w.target_map_constant==constant));
+    }
+    assert_eq!(point(&r,"MnInternationalFalls","MnFallsSkiGuide")?,(28,14));
+    assert_eq!(point(&r,"MnRainyRiverIcefields","MnRainySkiGuide")?,(5,28));
     for (script, flag) in [
         ("MnInternationalFallsWeatherStationRead0", "SNOW_GAUGE"),
         ("MnInternationalFallsWeatherStationRead1", "SNOW_CHART"),
@@ -414,8 +422,17 @@ fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
     }
     // Real door transition after seeds, so the traveler visibility callback runs
     // against actual preceding weather receipts (rather than a stale fixture).
-    let mut c = fixture(&root, &r, "MnRainyRiverIcefields", (9, 29));
-    seed(&mut c, &["SNOW_START", "SNOW_GAUGE", "SNOW_CHART"])?;
+    let (mut c,face)=open(&root,&r,"MnInternationalFalls","MnFallsSkiGuide",
+        &["SNOW_START","SNOW_GAUGE","SNOW_CHART"])?;
+    choice(&mut c,false);
+    finish(&mut c);
+    assert_eq!(c.snapshot()?.overworld.map_name,"MnInternationalFalls");
+    talk(&mut c,face);
+    choice(&mut c,true);
+    finish(&mut c);
+    super::winona::at(&mut c,"MnRainyRiverIcefields",(5,29));
+    assert!(!has(&c,"SNOW_HUT"));
+    walk(&mut c,&r,(9,29));
     travel(&mut c, Up, "MnRainyRiverWarmingHut", (5, 6));
     assert!(
         c.snapshot()?
@@ -443,7 +460,8 @@ fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
     choice(&mut c, true);
     page(&mut c, "MnWqnMenderSafeText");
     c = art(c, "north-quest-08-safe-shore-choice")?;
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWqnMenderSafeText",
+        &["ski guide west of this hut","FALLS WARMING HOUSE","south of the weather station"]);
     assert!(has(&c, "SNOW_HUT"));
     assert!(
         !c.snapshot()?
@@ -457,6 +475,12 @@ fn north_quest_whiteout_safe_choice_releases_visible_traveler() -> Result<()> {
             .visible_object_runtime_tiles
             .contains_key("MnWqnSnowTraveler")
     );
+    let (mut c,_)=open(&root,&r,"MnRainyRiverIcefields","MnRainySkiGuide",
+        &["SNOW_START","SNOW_GAUGE","SNOW_CHART","SNOW_HUT"])?;
+    choice(&mut c,true);
+    finish(&mut c);
+    super::winona::at(&mut c,"MnInternationalFalls",(28,15));
+    assert!(has(&c,"SNOW_HUT") && !has(&c,"SNOW_DONE") && !has(&c,"SNOW_PRIZE"));
     let (mut c, face) = open(
         &root,
         &r,

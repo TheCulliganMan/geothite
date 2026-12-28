@@ -607,7 +607,7 @@ fn snow_house(room: &mut MapModule) -> Result<()> {
         SNOW,
         &[
             "Read both boards at the WEATHER STATION northeast of town. Then talk to the mitten mender in the Rainy River warming hut.",
-            "The ski guide can take you there. Don't cut across thin ice.",
+            "The ski guide southeast of the MART can take you to RAINY RIVER. Say YES, then follow the bank east to the hut. Don't cut across thin ice.",
         ],
         vec![],
     );
@@ -615,7 +615,7 @@ fn snow_house(room: &mut MapModule) -> Result<()> {
         room,
         "MnWqnSnowHint",
         &[
-            "Read both weather station boards, then visit my sister at the Rainy River warming hut. The ski guide is nearby.",
+            "Read both WEATHER STATION boards northeast of town. Ask the ski guide southeast of the MART to take you to RAINY RIVER. The warming hut is east of the guide there.",
         ],
     );
     let mut done = say("MnWqnSnowFinishText");
@@ -747,7 +747,7 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
         room,
         "MnWqnMenderMissing",
         &[
-            "INA: Is that Marta's weather report? Please read both boards in the International Falls weather station first.",
+            "INA: Is that Marta's weather report? The ski guide west of this hut can take you back. Read both boards in the FALLS WEATHER STATION northeast of town.",
         ],
     );
     ask(
@@ -784,7 +784,7 @@ fn snow_hut(room: &mut MapModule) -> Result<()> {
         "MnWqnMenderSafeText",
         &[
             "INA: Right. I'll keep the stove lit until they can take the marked LAND TRAIL with the guide.",
-            "PATCHEBEE, mend those mittens! Tell MARTA at the FALLS warming house I'll be all right.",
+            "PATCHEBEE, mend those mittens! Ask the ski guide west of this hut to take you back. Tell MARTA at the FALLS WARMING HOUSE just south of the weather station.",
         ],
     );
     put(room, "MnWqnMenderSafe", rows);
