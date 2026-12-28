@@ -2830,3 +2830,29 @@ fn regional_flowers_native_distinct_route_beds_and_four_climates() -> Result<()>
     }
     assert!(regional.len()>=3);Ok(())
 }
+
+/// Private winter-bank forests keep their own actual source families. Thawed
+/// crowns use geographic species, not generic source snow shapes; snow art
+/// and original WALL / interaction geometry remain independent.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_private_canopies_native_thaw_species_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for name in ["MnR09C00R00","MnR12C00R00","MnR17C00R00","MnR20C00R00"] {
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);let env=m.attributes.environment.as_deref().context("native private canopy environment")?;
+        let bank=&m.attributes.tileset_name;let roles=&runtime.data().tilesets[bank].collision;let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("native private canopy layout")?;
+        let mut forest=Vec::new();for(i,&b)in m.blocks.iter().enumerate(){let g=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let r=&roles[&format!("{b:02x}")];if r.iter().map(String::as_str).eq(["WALL";4])&&(0..4).all(|q|{let a=q/2*8+q%2*2;minnesota_field_ink::regional_private_canopy_proof(bank,[g[a],g[a+1],g[a+4],g[a+5]])}){forest.push(((i%w*32)as u32,(i/w*32)as u32));}}
+        ensure!(forest.len()>=8,"actual private source forest sections missing in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for(period,date,hour,frozen)in[("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};let palette=minnesota_field_ink::regional_canopy_proof_palette(name,env,clock).context("native clear crown pigment")?;
+            let(mut total,mut hits)=(0usize,0usize);let mut patterns=std::collections::BTreeSet::new();for &(left,top)in &forest{let mut p=Vec::new();for y in top+4..top+28{for x in left+4..left+28{let color=&pixels.get_pixel(x,y).0[..3];total+=1;if let Some(i)=palette[1..].iter().position(|a|a.as_slice()==color){hits+=1;p.push(i+1)}else{p.push(0)}}}patterns.insert(p);}
+            eprintln!("{name} {period}: actual private clear canopy pigments {hits}/{total}, distinct patterns {}",patterns.len());
+            if !frozen&&hour==12{ensure!(hits>total/3&&patterns.len()>5,"actual private native source failed regional crown binding");}if frozen{ensure!(hits<total/8,"private clear crown pigment leaked into winter");}
+            if let Some(dir)=env::var_os("NORTHSTAR_PRIVATE_CANOPY_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}

@@ -63,6 +63,8 @@ pub(super) fn regional_gravel_native_proof(map:&str,env:&str,x:i32,y:i32)->[u8;6
 #[cfg(test)]
 pub(super) fn regional_grass_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<([u8;64],[[u8;3];3])>{regional_grass::proof(map,env,x,y,time)}
 #[cfg(test)]
+pub(super) fn regional_private_canopy_proof(bank:&str,g:[u8;4])->bool{regional_canopies::proof_private(bank,g)}
+#[cfg(test)]
 pub(super) fn regional_canopy_proof_source(bank:&str,roles:&[String],layout:&[u8])->bool{regional_canopies::proof_source(bank,roles,layout)}
 #[cfg(test)]
 pub(super) fn regional_canopy_proof_palette(map:&str,env:&str,time:&str)->Option<Palette>{regional_canopies::proof_palette(map,env,time)}
@@ -501,7 +503,7 @@ pub(super) fn sheet<'a>(
     classic.northern_floor = northern_floor::Art::new(source, layout, tiles, ground);
     classic.regional_trails = regional_trails::Art::new(source, layout, tiles, &classic.tiles, ground);
     classic.regional_meadows = regional_meadows::Art::new(source, layout, tiles, ground);
-    classic.regional_canopies = regional_canopies::Art::new(source, layout, &classic.tiles, ground);
+    classic.regional_canopies = regional_canopies::Art::new(source, layout, &classic.tiles, tiles, ground);
     classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);

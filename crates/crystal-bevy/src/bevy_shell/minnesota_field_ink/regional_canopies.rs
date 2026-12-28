@@ -41,7 +41,62 @@ fn supported(bank: &str) -> bool {
             | "mn_winter_north_shore"
             | "mn_river_park"
             | "mn_winter_bemidji_northwoods"
+            | "mn_winter_iron_range"
+            | "mn_winter_gunflint"
+            | "mn_outdoor_winter_stairs"
+            | "mn_winter_border_pines"
+            | "mn_winter_border_pines_south"
+            | "mn_winter_tamarack"
+            | "mn_winter_headwaters_stairs"
+            | "mn_winter_headwaters"
+            | "mn_winter_itasca_trail"
     )
+}
+// Each private winter-bank family has a different packed tree address. The
+// interval is only a source candidate: the original clock-resolved native
+// tree palette class below must agree for every glyph of a complete WALL.
+fn private_tree_glyph(bank: &str, g: u8) -> bool {
+    match bank {
+        "mn_winter_iron_range" => matches!(g, 0xcf..=0xde),
+        "mn_iron_descent_thaw" => matches!(g,0x69..=0x6e|0xcc..=0xdb|0xe6..=0xeb),
+        "mn_winter_gunflint" => matches!(g, 0xca..=0xd9),
+        "mn_outdoor_winter_stairs" => matches!(g, 0xd0..=0xdf),
+        "mn_winter_north_shore" => matches!(g, 0xc8..=0xd7),
+        "mn_winter_border_pines" => matches!(g, 0xcc..=0xdb),
+        "mn_winter_border_pines_south" => matches!(g,0xd4..=0xdf|0xfc..=0xfe),
+        "mn_winter_tamarack" => matches!(g,0xd4..=0xdf|0xec..=0xf7),
+        "mn_winter_headwaters_stairs" | "mn_winter_itasca_trail" => {
+            matches!(g,0xdc..=0xdf|0xf0..=0xfb)
+        }
+        "mn_winter_headwaters" => matches!(g, 0xef..=0xfe),
+        _ => false,
+    }
+}
+fn private_map(map: &str, bank: &str) -> bool {
+    match bank {
+        "mn_winter_iron_range" => map.starts_with("MnR09C"),
+        "mn_iron_descent_thaw" => map.starts_with("MnR10C"),
+        "mn_winter_gunflint" => map.starts_with("MnR12C"),
+        "mn_outdoor_winter_stairs" | "mn_winter_north_shore" => {
+            map.starts_with("MnR13C") || map == "MnElyShorePass"
+        }
+        "mn_winter_border_pines" | "mn_winter_border_pines_south" => map.starts_with("MnR17C"),
+        "mn_winter_tamarack" => map.starts_with("MnR20C"),
+        "mn_winter_headwaters_stairs" | "mn_winter_headwaters" => map.starts_with("MnR08C"),
+        "mn_winter_itasca_trail" => map.starts_with("MnR14C"),
+        _ => false,
+    }
+}
+fn private_quad(
+    bank: &str,
+    role: &str,
+    g: [u8; 4],
+    surfaces: &[super::landscape::Surface],
+) -> bool {
+    role == "WALL"
+        && g.into_iter().all(|v| {
+            private_tree_glyph(bank, v) && surfaces.get(usize::from(v)).is_some_and(|s| s.tree())
+        })
 }
 fn recipe(bank: &str, roles: &[String], g: &[u8]) -> bool {
     if !roles.iter().map(String::as_str).eq(["WALL"; 4]) || g.len() != 16 || !supported(bank) {
@@ -116,6 +171,7 @@ impl<'a> Art<'a> {
         source: &ResolvedRenderSource<'a>,
         layout: &'a [u8],
         colored: &[BattleTransitionTile],
+        native: &[BattleTransitionTile],
         ground: Ground,
     ) -> Option<Self> {
         let name = &source.map.map_name;
@@ -129,6 +185,8 @@ impl<'a> Art<'a> {
             return None;
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
+        let private = private_map(name, bank)
+            .then(|| super::winter::surfaces(bank, &source.art_key.time_of_day, native));
         let forest = layout
             .chunks_exact(16)
             .enumerate()
@@ -154,6 +212,14 @@ impl<'a> Art<'a> {
                     let a = q / 2 * 8 + q % 2 * 2;
                     roles.and_then(|r| r.get(q)).is_some_and(|role| {
                         crown_quadrant(bank, role, [g[a], g[a + 1], g[a + 4], g[a + 5]])
+                            || private.as_ref().is_some_and(|surfaces| {
+                                private_quad(
+                                    bank,
+                                    role,
+                                    [g[a], g[a + 1], g[a + 4], g[a + 5]],
+                                    surfaces,
+                                )
+                            })
                     })
                 })
             })
@@ -252,8 +318,33 @@ pub(super) fn proof_source(bank: &str, roles: &[String], layout: &[u8]) -> bool 
     recipe(bank, roles, layout)
 }
 #[cfg(test)]
+pub(super) fn proof_private(bank: &str, g: [u8; 4]) -> bool {
+    g.into_iter().all(|v| private_tree_glyph(bank, v))
+}
+#[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn private_tree_requires_the_authored_bank_range_palette_and_wall() {
+        use super::super::landscape::Surface;
+        let mut surfaces = vec![Surface::Native; 256];
+        for g in [0xd1, 0xd2, 0xd5, 0xd6] {
+            surfaces[g] = Surface::Fir;
+        }
+        let g = [0xd6, 0xd5, 0xd2, 0xd1];
+        assert!(private_quad("mn_winter_iron_range", "WALL", g, &surfaces));
+        assert!(!private_quad(
+            "mn_winter_iron_range",
+            "HEADBUTT_TREE",
+            g,
+            &surfaces
+        ));
+        assert!(!private_quad("johto", "WALL", g, &surfaces));
+        surfaces[0xd1] = Surface::Snow;
+        assert!(!private_quad("mn_winter_iron_range", "WALL", g, &surfaces));
+        assert!(private_map("MnR09C00R00", "mn_winter_iron_range"));
+        assert!(!private_map("MnGrandRapids", "mn_winter_iron_range"));
+    }
     #[test]
     fn only_real_whole_forest_canopy_qualifies() {
         let wall = vec!["WALL".to_owned(); 4];
