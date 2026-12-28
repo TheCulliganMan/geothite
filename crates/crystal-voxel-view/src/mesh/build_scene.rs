@@ -2504,6 +2504,10 @@ fn build_terrain_mesh_internal_with_background(
                 continue;
             }
             if authored_enabled && minnesota
+                && mill_waterfront::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                continue;
+            }
+            if authored_enabled && minnesota
                 && rapids_quay::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
                 continue;
             }

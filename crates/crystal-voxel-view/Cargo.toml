@@ -29,6 +29,7 @@ bevy = { workspace = true, features = [
     "multi_threaded",
 ] }
 crystal-render-api.workspace = true
+crystal-core.workspace = true
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true, features = ["raw_value"] }
 base64.workspace = true
@@ -61,7 +62,6 @@ sha2.workspace = true
 
 [dev-dependencies]
 crystal-assets.workspace = true
-crystal-core.workspace = true
 
 [[bin]]
 name = "render_people_review"

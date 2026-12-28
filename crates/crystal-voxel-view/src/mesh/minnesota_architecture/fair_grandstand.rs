@@ -109,7 +109,7 @@ pub(super) fn append(
     );
     let (x, _, z, _) = grid.bounds(site.left + site.door + 1, site.top + site.height - 1);
     paintings.link_reveal(mesh, start, paint_start, Vec2::new(x, z));
-    super::mark_authored_rect(
+    super::super::mark_authored_rect(
         mesh,
         grid,
         [site.left, site.top, site.width, site.height],

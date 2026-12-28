@@ -13,6 +13,7 @@ pub(super) struct Streets<'a> {
     snow: bool,
     lawn: [BattleTransitionTile; 16],
     small_tree: [BattleTransitionTile; 4],
+    oak_valid: Vec<bool>,
 }
 
 const LIMESTONE: Palette = [
@@ -83,9 +84,12 @@ impl<'a> Streets<'a> {
                 coat(tile, light, Material::Tree)
             }
         }
+        let oak_valid = layout.chunks_exact(16).enumerate().map(|(i,a)|
+            crystal_render_api::mill_waterfront::recipe(i as u16).is_some_and(|r|a==r)).collect();
         Some(Self {
             lawn,
             small_tree,
+            oak_valid,
             field: Field {
                 map,
                 tileset: source.tileset,
@@ -164,7 +168,16 @@ impl<'a> Streets<'a> {
         if matches!(self.light, Light::Night) && palette == RIVER {
             tile.palette[0] = [253, 207, 112];
         }
-        tile.indices = std::array::from_fn(|i| draw(u * 8 + i as i32 % 8, v * 8 + i as i32 / 8));
+        // The verified old oak field has a shared source ledger with the 3D
+        // pier. Borrowed glyphs, doorstep art and mixed water never enter it.
+        let authored_oak=palette==OAK && !doorstep && tile.priority_from_row.is_none()
+            && self.field.block(x,y)==Some(block)
+            && self.oak_valid.get(block as usize).copied().unwrap_or(false)
+            && crystal_render_api::mill_waterfront::position(u,v,block).is_some();
+        tile.indices = std::array::from_fn(|i| {
+            let px=u*8+i as i32%8;let py=v*8+i as i32/8;
+            if authored_oak{crystal_render_api::mill_waterfront::ink(px,py)}else{draw(px,py)}
+        });
         if self.snow {
             use super::winter_streets::{Material, coat};
             coat(
