@@ -18,7 +18,9 @@ pub(super) fn entry(snapshot: &RuntimeShellSnapshot) -> Option<Entry> {
             .get("wMnLeagueRun")?
             .parse()
             .ok()?;
-        return league(&room.map_name, wins);
+        let walk_up = snapshot.boot.modpack_id.split('+').any(|part| part == crystal_assets::northstar_friend::SHORES)
+            && snapshot.boot.modpack_id.split('+').any(|part| part == "northstar-mille-lacs-basin-v1");
+        return league(&room.map_name, wins, walk_up);
     }
     if flags.contains("EVENT_MN_LEAGUE_CHAMPION") {
         if let Some(page) = cup(flags, &room.map_name) {
@@ -54,7 +56,7 @@ fn restored_intake(flags: &BTreeSet<String>, room: &str, pack: &str) -> Option<E
 }
 
 // The title survives a loss. Only the current run counter opens the next door.
-fn league(room: &str, wins: usize) -> Option<Entry> {
+fn league(room: &str, wins: usize, walk_up: bool) -> Option<Entry> {
     if wins == 5 {
         let directions = if room == "MnLeagueHallOfFame" {
             ["TALK TO THE ATTENDANT", "LEFT OF THE REGISTER."]
@@ -82,7 +84,13 @@ fn league(room: &str, wins: usize) -> Option<Entry> {
     ]
     .get(wins)?;
     let heading = format!("ELY LEAGUE / {wins} OF 5");
-    let challenge = format!("TALK TO {next} TO BATTLE.");
+    let challenge = if walk_up {
+        // The centered arena's adjacent coord event starts the existing
+        // consent dialogue. No lateral walk or manual interaction required.
+        format!("WALK UP TO {next}.")
+    } else {
+        format!("TALK TO {next} TO BATTLE.")
+    };
     let path = if room == target {
         "CHECK YOUR PARTY AND PP."
     } else {
@@ -380,19 +388,23 @@ mod tests {
             .into_iter()
             .enumerate()
         {
-            let page = league("MnLeagueRoom1", wins).expect("running challenge");
+            let page = league("MnLeagueRoom1", wins, true).expect("running challenge");
             assert_eq!(page.body[0].contains("NORTH"), wins > 0);
+            assert!(page.body[1].contains("WALK UP TO"));
             check(page, opponent);
+            let legacy = league("MnLeagueRoom1", wins, false).expect("pre-arena challenge");
+            assert!(legacy.body[1].contains("TALK TO"));
+            check(legacy, opponent);
         }
         check(
-            league("MnLeagueChampion", 5).expect("final win"),
+            league("MnLeagueChampion", 5, true).expect("final win"),
             "NORTH DOORS",
         );
         check(
-            league("MnLeagueHallOfFame", 5).expect("need to record"),
+            league("MnLeagueHallOfFame", 5, true).expect("need to record"),
             "ATTENDANT",
         );
-        assert!(league("MnLeagueRoom1", 6).is_none());
+        assert!(league("MnLeagueRoom1", 6, true).is_none());
     }
 
     #[test]
