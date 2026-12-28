@@ -300,7 +300,7 @@ fn mill_museum(room: &mut MapModule, class: &str) -> Result<()> {
         "MnWqnMillAccept",
         MILL,
         &[
-            "Read the RIVER NOTEBOOK at the river library. Then try my working mill model on this museum's north wall.",
+            "The RIVER LIBRARY is southeast of this museum, just north of the DEPOT. Read the RIVER NOTEBOOK on its north shelf. Then try my working mill model on this museum's north wall.",
         ],
         vec![],
     );
@@ -308,7 +308,7 @@ fn mill_museum(room: &mut MapModule, class: &str) -> Result<()> {
         room,
         "MnWqnMillNeedNote",
         &[
-            "The river library's notebook is the first lesson. Ask the librarian, then find the book on the north shelf.",
+            "The RIVER LIBRARY is just north of the DEPOT. Stand below the north shelf and press A to read its RIVER NOTEBOOK. You don't need to borrow it.",
         ],
     );
     line(
@@ -399,7 +399,7 @@ fn mill_museum(room: &mut MapModule, class: &str) -> Result<()> {
         MILL_WHEEL,
         &[
             "You lift the model's gate. The little wheel turns! Water runs past the main channel undisturbed.",
-            "OATLET gives a happy call. Tell ARLO at the bench.",
+            "OATLET gives a happy call. Tell ARLO near the bench on the right side of this museum.",
         ],
         vec![set("EVENT_MN_NORTH_MUSEUM_MILL"), c("cry", &["OATLET"])],
     );
@@ -422,7 +422,7 @@ fn mill_library(room: &mut MapModule) -> Result<()> {
         &[
             "RIVER NOTEBOOK: Arlo's father drew the mill with two channels.",
             "Water flows down the MAIN channel. A side gate feeds the wheel. A dam across the main river would trap the fish.",
-            "You sketch the side gate. Take the idea to Arlo's mill model at the logging museum.",
+            "You sketch the side gate. The LOGGING MUSEUM is northwest of this library. Read the working mill to the right of the crosscut saw.",
         ],
         vec![],
     );

@@ -195,6 +195,13 @@ fn north_quest_finn_and_oatlet_native_two_ring_reunion() -> Result<()> {
 fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
     let (root, r) = load();
     let museum = "MnGrandRapidsLoggingMuseum";
+    let town=&r.data().maps["MnGrandRapids"];
+    for (pos,target) in [((15,11),"MN_GR_LOGGING_MUSEUM"),((21,17),"MN_GR_RIVER_LIBRARY"),((21,23),"MN_GRAND_RAPIDS_SURVEY_DEPOT")] {
+        assert!(town.events.warps.iter().any(|w|(w.x,w.y)==pos && w.target_map_constant==target));
+    }
+    assert_eq!(point(&r,"MnGrandRapidsRiverLibrary","MnGrandRapidsRiverLibraryRead0")?,(6,3));
+    assert_eq!(point(&r,museum,"MnGrandRapidsLoggingMuseumRead1")?,(10,3));
+    assert_eq!(point(&r,museum,"MnGrandRapidsLoggingMuseumTalk1")?,(9,7));
     let (mut c, _) = open(&root, &r, museum, "MnGrandRapidsLoggingMuseumTalk1", &[])?;
     choice(&mut c, false);
     finish(&mut c);
@@ -203,8 +210,9 @@ fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
     page(&mut c, "MnWqnMillOfferText");
     c = art(c, "north-quest-01-mill-offer")?;
     choice(&mut c, true);
-    finish(&mut c);
-    assert!(has(&c, "MILL_START"));
+    super::winona::cinematic_read(&mut c,"MnWqnMillAcceptText",
+        &["RIVER LIBRARY is southeast","north of the DEPOT","RIVER NOTEBOOK on its north shelf"]);
+    assert!(has(&c, "MILL_START") && !has(&c,"MILL_NOTE"));
     let (mut c, _) = open(
         &root,
         &r,
@@ -213,8 +221,9 @@ fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
         &["MILL_START"],
     )?;
     page(&mut c, "MnWqnLibraryReadText");
-    finish(&mut c);
-    assert!(has(&c, "MILL_NOTE"));
+    super::winona::cinematic_read(&mut c,"MnWqnLibraryReadText",
+        &["MAIN channel","side gate","LOGGING MUSEUM is northwest","right of the crosscut saw"]);
+    assert!(has(&c, "MILL_NOTE") && !has(&c,"MILL_WHEEL"));
     let (mut c, face) = open(
         &root,
         &r,
@@ -229,7 +238,8 @@ fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
     choice(&mut c, true);
     page(&mut c, "MnWqnWheelTurnText");
     c = art(c, "north-quest-02-wheel-gate")?;
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWqnWheelTurnText",
+        &["wheel turns","ARLO near the bench","right side of this museum"]);
     assert!(has(&c, "MILL_WHEEL"));
     assert!(
         event(&c, "EVENT_MN_NORTH_MUSEUM_MILL"),
