@@ -759,3 +759,24 @@ fn detroit_shorecraft_actual_visible_four_cross_walk_and_earned_protect_tm() -> 
     assert_eq!(quantity(&c,"TM_PROTECT"),before+1);assert!(c.snapshot()?.battle.is_none());
     Ok(())
 }
+
+/// Real resident cold reads at independent local checkpoints; existing
+/// optional scenes and services, no story receipts or battle required.
+#[test]
+#[ignore = "requires integrated external Minnesota pack; local resident dialogue only"]
+fn north_resident_landmarks_and_seasonal_fishing_hints_are_visible() -> Result<()> {
+    let (root, r) = load();
+    for (map, actor, at, label, words) in [
+        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_REMINDER", (28,22), "MN_NEIGHBOR_RAPIDS_REMINDERText", &["JOTLET", "ARLO", "LOGGING MUSEUM northwest"][..]),
+        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_NAILS", (16,30), "MN_NEIGHBOR_RAPIDS_NAILSText", &["TACONIB", "MILLWRIGHT HALL", "north of the Mart", "recall a lost move"][..]),
+        ("MnGrandRapids", "MN_NEIGHBOR_RAPIDS_LINES", (21,34), "MN_NEIGHBOR_RAPIDS_LINESText", &["PINGLET", "lake freezes", "small ice holes"][..]),
+        ("MnInternationalFalls", "MN_FALLS_PLOW_DRIVER", (15,15), "MN_FALLS_PLOW_DRIVERText", &["WARMING HOUSE", "south of the WEATHER STATION"][..]),
+        ("MnInternationalFalls", "MN_FALLS_THERMOMETER_KEEPER", (7,17), "MN_FALLS_THERMOMETER_KEEPERText", &["minus sign", "northeast", "WEATHER STATION beyond the Mart"][..]),
+    ] {
+        assert_eq!(point(&r, map, actor)?, at);
+        let (mut c, _) = open(&root, &r, map, actor, &[])?;
+        super::winona::cinematic_read(&mut c, label, words);
+        assert!(c.snapshot()?.battle.is_none());
+    }
+    Ok(())
+}

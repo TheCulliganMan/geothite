@@ -396,6 +396,46 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnGrandRapids",
+        &[
+            (
+                "MN_NEIGHBOR_RAPIDS_REMINDERText",
+                &[
+                    "My JOTLET keeps copying the old mill drawings. Ask ARLO at the LOGGING MUSEUM northwest of the depot. He teaches how the river powered our town.",
+                ],
+            ),
+            (
+                "MN_NEIGHBOR_RAPIDS_NAILSText",
+                &[
+                    "TACONIB picks up every nail at the mill. The MILLWRIGHT HALL is north of the Mart. Get its model turning and the crew can help a partner recall a lost move.",
+                ],
+            ),
+            (
+                "MN_NEIGHBOR_RAPIDS_LINESText",
+                &[
+                    "PINGLET finds fish in the dark. When our lake freezes, try the small ice holes just off this bank. Don't cast into solid ice!",
+                ],
+            ),
+        ],
+    ),
+    (
+        "MnInternationalFalls",
+        &[
+            (
+                "MN_FALLS_PLOW_DRIVERText",
+                &[
+                    "A drift buried my plow! I had to follow my own tracks back. The WARMING HOUSE is east of here, south of the WEATHER STATION. We thaw our gloves there.",
+                ],
+            ),
+            (
+                "MN_FALLS_THERMOMETER_KEEPERText",
+                &[
+                    "I told my partner it was warmer. She tapped the minus sign! For a real reading, go northeast to the WEATHER STATION beyond the Mart.",
+                ],
+            ),
+        ],
+    ),
+    (
         "MnGrandMarais",
         &[
             (
