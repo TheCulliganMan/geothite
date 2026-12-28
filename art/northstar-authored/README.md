@@ -19,15 +19,15 @@ All meshes/materials authored locally; no downloaded geometry or textures.
 ## Minneapolis medical technology family
 
 - Pulse Lab: actual 16x8 source footprint, x=11 south entry, asymmetric
-  glass circulation tower, copper circular canopy, standing-seam roof and
+  ground-connected three-tier glass atrium, setback cardiac research wing, copper canopy and
   genuine entrance sash, not a recolor of Rochester.
-- Device Works: same 16x8 source footprint, x=11 south entry; three
+- Device Works: same 16x8 source footprint, x=11 south entry; two
   physically modeled north-light manufacturing shed roofs, cleanroom
-  insulated steel siding, distinct glass reception and actual paired doors.
+  insulated steel siding, separate two-level glass engineering office, closed calibration bay and actual paired doors.
 - `pulse-lab.blend`, `device-lab.blend` and the paired previews are editable
   authoring assets and actual rendered Blender previews. Repeated mullion,
-  trim, HVAC and panel primitives share native linked meshes: Pulse 420
-  nodes/122 unique GLB meshes; Device 278 nodes/90 unique GLB meshes.
+  trim, HVAC and panel primitives share native linked meshes: Pulse 531
+  nodes/165 unique GLB meshes; Device 343 nodes/110 unique GLB meshes.
 - Rebuild using `blender -b -P tools/build-northstar-minneapolis-campus.py -- pulse|device <glb> <preview.png> <editable.blend>`.
 - GLBs are compiled through the same canonical binary model pipeline as
   Mobility. The native decoder authenticates unchanged exact plot and
