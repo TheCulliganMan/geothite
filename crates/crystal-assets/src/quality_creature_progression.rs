@@ -213,7 +213,7 @@ mod tests {
         let p = plan();
         assert_eq!(p.nurseries.len(), 72);
         assert_eq!(p.stats.len(), 16);
-        assert_eq!(p.lessons.len(), 5);
+        assert_eq!(p.lessons.len(), 6);
         let distinct: BTreeSet<_> = p
             .nurseries
             .iter()
@@ -235,6 +235,54 @@ mod tests {
             assert_eq!(exact.base_stats, row.after);
             assert!(!GameDataSet::quality_creature_record(&mut exact));
         }
+    }
+
+    /// The lower-level Rainy River nursery is Lv29, but a physical Steel
+    /// Scraplow previously forgot both native Steel attacks before that
+    /// catch. Re-time the modest 45-power spike, not a stronger attack.
+    #[test]
+    #[ignore = "requires CRYSTAL_CINEMATIC_STORY_PACK"]
+    fn scraplow_native_steel_lesson_survives_first_form_refuge_and_old_partner() -> Result<()> {
+        let path = std::env::var_os("CRYSTAL_CINEMATIC_STORY_PACK").context("verified native pack")?;
+        let pack=crate::read_verified_compiled_game_pack(path)?;
+        let mut data=pack.data().clone();
+        data.normalize_northstar_species();
+        let old_rows=data.learnsets["SCRAPLOW"].clone();
+        assert!(old_rows.iter().any(|r|r.0==16 && r.1=="RAIL_SPIKE"));
+        let old=data.create_pokemon("SCRAPLOW",16,Dv::default())?;
+        assert!(old.moves.iter().any(|m|m.name=="RAIL_SPIKE"));
+        let untouched=old.clone();
+        data.materialize_quality_creature_progression()?;
+        assert_eq!(data.pokemon["SCRAPLOW"],old.species);
+        assert_eq!(data.moves["RAIL_SPIKE"].source_index,330);
+        assert_eq!(data.moves["RAIL_SPIKE"].move_type,"STEEL");
+        assert_eq!(data.moves["RAIL_SPIKE"].power,45);
+        let actual=&data.learnsets["SCRAPLOW"];
+        let mut expected=old_rows;
+        expected.iter_mut().find(|r|r.0==16 && r.1=="RAIL_SPIKE").expect("exact legacy lesson").0=24;
+        expected.sort_by_key(|r|r.0);
+        assert_eq!(actual,&expected);
+        for level in 16..=23 {
+            let mon=data.create_pokemon("SCRAPLOW",level,Dv::default())?;
+            assert!(mon.moves.iter().any(|m|m.name=="METAL_CLAW"),"early Steel attack at Lv{level}");
+        }
+        for level in 24..=29 {
+            let mut mon=data.create_pokemon("SCRAPLOW",level,Dv::default())?;
+            data.equip_wild_challenge_moves(&mut mon,"MnRainyRiverIcefields")?;
+            assert!(mon.moves.iter().any(|m|m.name=="RAIL_SPIKE"),"native wild Steel attack Lv{level}");
+            if level==29 {
+                assert_eq!(mon.moves.iter().map(|m|m.name.as_str()).collect::<Vec<_>>(),
+                    ["ICE_SHARD","RAPID_SPIN","RAIL_SPIKE","ICY_WIND"]);
+            }
+        }
+        assert!(data.saved_wild_encounter_exists("MnRainyRiverIcefields","SCRAPLOW",29));
+        // Exact prior partner remains valid with the earlier learned move;
+        // neither serialization-facing identity nor move state is rewritten.
+        data.validate_saved_pokemon_reference("old_scraplow",&old)?;
+        assert_eq!(old,untouched);
+        data.materialize_quality_creature_progression()?;
+        assert_eq!(data.learnsets["SCRAPLOW"],expected);
+        Ok(())
     }
 
     #[test]
