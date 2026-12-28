@@ -106,6 +106,22 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         .split('+')
         .any(|part| part == crystal_assets::northstar_friend::SHORES)
     {
+        // The modern Shore Pass leaves Route 11 near Split Rock. Once
+        // Norek hands over badge eight, don't send the player back through
+        // the older Boundary Waters Route 13 approach.
+        if has(RESTORED) && has(ELLIS) && badges.iter().all(|&b| b) {
+            return note_at(
+                Town("ELY"),
+                Stars,
+                "ROAD TO ELY",
+                [
+                    "ROUTE 11 NORTH OF DULUTH.",
+                    "SPLIT ROCK: WEST PAST",
+                    "CLINIC TO ELY SHORE PASS.",
+                    "LEAGUE IN TOWN SQUARE.",
+                ],
+            );
+        }
         if has(RESTORED) && badges[6] && !badges[7] {
             return note_at(
                 Town("DULUTH"),

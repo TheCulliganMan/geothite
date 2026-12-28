@@ -2905,6 +2905,29 @@ mod tests {
     }
 
     #[test]
+    fn current_eighth_badge_notes_use_real_split_rock_shore_pass() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::SHORES);
+        let mut flags = BTreeSet::from([
+            "EVENT_MN_ICE_CAPTIVE_RESCUED".to_owned(),
+            "EVENT_MN_SURVEY_RESTORED".into(),
+        ]);
+        let page = field_notes(&flags, &[true; 8], &pack);
+        native(&page);
+        assert_eq!(page.heading, "ROAD TO ELY");
+        assert!(page.body.join(" ").contains("ROUTE 11 NORTH OF DULUTH."));
+        assert!(page.body.join(" ").contains("SPLIT ROCK: WEST PAST CLINIC TO ELY SHORE PASS."));
+        assert!(page.body.join(" ").contains("LEAGUE IN TOWN SQUARE."));
+        assert!(!page.body.join(" ").contains("ROUTE 13"));
+        // Keep prior edition guidance and the actual active League run
+        // authoritative, rather than sending an enrolled player outside.
+        let old = field_notes(&flags, &[true; 8], CURRENT);
+        assert_eq!(old.heading, "ROAD TO ELY");
+        assert!(old.body.join(" ").contains("ROUTE 13"));
+        flags.insert("EVENT_MN_LEAGUE_RUN_ACTIVE".into());
+        assert_eq!(field_notes(&flags, &[true; 8], &pack).heading, "ELY LEAGUE");
+    }
+
+    #[test]
     fn current_prior_reports_and_league_runs_remain_valid() {
         let mut flags = BTreeSet::from(["EVENT_MN_HEADWATERS_REPORT".to_owned()]);
         let heading = |flags: &BTreeSet<String>| field_notes(flags, &[true; 8], CURRENT).heading;
