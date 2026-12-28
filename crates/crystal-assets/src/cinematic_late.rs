@@ -1312,20 +1312,32 @@ impl GameDataSet {
                 &[
                     "SORTER: This old mail lift is the only way through.",
                     "Take the northwest stair marked B2. Cross Exchange to its far northwest LIFT A. It returns you to the upper east sorting platform.",
-                    "Take B at the east wall to the vault. Beat PAX for the pass. Return through the WEST vault lift. Lift C in the southeast leads to ROOK and the breaker. The north-center B3 stair in Exchange leads to the vault; take B4 there.",
-                ],
-            );
-            text(
-                room,
-                "MnRadioSorterPassText",
-                &[
-                    "You've got the pass! Return through the WEST vault lift. Take C behind the southeast red shutter to find ROOK and restore the breaker. The B3 stair at the north center of Exchange leads to the vault; the B4 stair there reaches the line room.",
+                    "Take LIFT B at the east wall to the vault. PAX has the crew pass. Bring it back here, through the WEST vault lift. I'll show you the next step.",
                 ],
             );
             depot_directory::sorting(room)?;
             Ok(())
         })?;
-        edit(self, "MnDepotExchange", |_, room| depot_directory::exchange(room))?;
+        edit(self, "MnDepotExchange", |_, room| {
+            depot_directory::exchange(room)?;
+            ensure!(room.scripts.contains_key("MnRadioROOKAfterText")
+                && room.events.bg_events.iter().any(|e| (e.x,e.y,e.script.as_str())==(27,13,"MnRadioBreaker")),
+                "actual Exchange breaker above Rook");
+            text(room,"MnRadioROOKAfterText",&[
+                "ROOK: BELL told me to leave it off. Fine! Stand where I stood and face north to the BREAKER. Switch it on.",
+                "The B3 stair at the north center of Exchange leads back to the vault. B4 takes you to the radio line room.",
+            ]);
+            Ok(())
+        })?;
+        edit(self, "MnDepotVault", |_, room| {
+            ensure!(room.scripts.contains_key("MnRadioPAXAfterText")
+                && room.events.warps.iter().any(|e| (e.x,e.y)==(3,3)),"actual west vault lift");
+            text(room,"MnRadioPAXAfterText",&[
+                "A brass pass hits the floor! CREW PASS taken. The grille opens.",
+                "Stamped on back: B1 LIFT C. Exit through the WEST vault lift, at the northwest corner. Back in Sorting, take southeast LIFT C through the red shutter.",
+            ]);
+            Ok(())
+        })?;
         edit(self, "MnIceStudio", |data, room| {
             intro(
                 data,

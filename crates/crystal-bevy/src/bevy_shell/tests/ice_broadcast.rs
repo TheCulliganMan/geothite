@@ -903,6 +903,57 @@ fn ice_broadcast_studio_headset_diagnoses_each_physical_relay() -> Result<()> {
     Ok(())
 }
 
+/// The real clerk in B1 distinguishes all four progress states. The
+/// west-vault return instruction belongs to PAX's actual victory, not to
+/// somebody already standing in Sorting. Reviewing the puzzle does not
+/// award any receipt or cross either locked gate.
+#[test]
+#[ignore = "requires installed Northstar Basin pack"]
+fn ice_broadcast_sorter_next_action_tracks_pass_rook_and_breaker() -> Result<()> {
+    let (root,r,_)=interior_life::load();
+    let maps=&r.data().maps;
+    let warp=|map:&str,x,y,target:&str|maps[map].events.warps.iter().any(|w|
+        (w.x,w.y)==(x,y)&&r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target));
+    assert!(warp(SORTING,3,3,EXCHANGE)&&warp(EXCHANGE,3,3,SORTING));
+    assert!(warp(SORTING,31,7,VAULT)&&warp(VAULT,3,3,SORTING));
+    assert!(warp(SORTING,29,19,EXCHANGE)&&warp(EXCHANGE,29,3,SORTING));
+    assert!(warp(EXCHANGE,15,3,VAULT)&&warp(VAULT,15,3,LINE));
+    assert!(maps[EXCHANGE].events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(27,13,"MnRadioBreaker")));
+    assert!(maps[EXCHANGE].objects.iter().any(|o|(o.x,o.y,o.script.as_str())==(27,14,"MN_RADIO_ROOK")));
+    let source_text=|map:&str,label:&str|maps[map].scripts[label].as_array().unwrap().iter()
+        .flat_map(|r|r["args"].as_array().into_iter().flatten())
+        .filter_map(|a|a.as_str()).collect::<Vec<_>>().join(" ");
+    let pax=source_text(VAULT,"MnRadioPAXAfterText");
+    assert!(pax.contains("WEST vault lift")&&pax.contains("southeast LIFT C"));
+    let rook=source_text(EXCHANGE,"MnRadioROOKAfterText");
+    assert!(rook.contains("face north")&&rook.contains("BREAKER")&&rook.contains("B3 stair"));
+    for (earned,text,phrases) in [
+        (vec![],"MnRadioSorterText",&["northwest stair","B2","LIFT A","LIFT B"][..]),
+        (vec![PASS],"MnRadioSorterPassText",&["southeast red shutter","LIFT C","Battle ROOK"][..]),
+        (vec![PASS,ROOK],"MnRadioSorterRookText",&["ROOK's gone","southeast LIFT C","face north","breaker"][..]),
+        (vec![PASS,ROOK,POWER],"MnRadioSorterReadyText",&["studio has power","Southwest LIFT D","north B4 stair"][..]),
+    ] {
+        let mut c=interior_life::fixture(&root,&r,SORTING,(14,22));
+        for i in 0..7 {c.shell.shell.award_badge(RuntimeBadgeRegion::Johto,i)?;}
+        for flag in [ALERT,"EVENT_MN_N2_SORTING_SEEN"].into_iter().chain(earned.iter().copied()) {
+            c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+        }
+        let (state,world)=c.shell.shell.session_mut().state_and_overworld_mut();
+        r.data().apply_map_setup_callbacks(state,world,SORTING,"MAPSETUP_WARP")?;
+        mark_runtime_snapshot_dirty(&mut c.shell);c.wait_frames(48)?;
+        assert!(path(&mut c,&r,(15,21)).is_some(),"real clerk is reachable");
+        walk(&mut c,&r,(15,21));
+        assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id("MN_RADIO_SORTER").unwrap(),
+            crystal_core::world::map::TilePosition::new(15,20));
+        talk(&mut c,Up);
+        super::winona::cinematic_read(&mut c,text,phrases);
+        for flag in [PASS,ROOK,POWER] {assert_eq!(event(&c,flag),earned.contains(&flag),"clerk gave {flag}");}
+        assert_eq!(path(&mut c,&r,(29,20)).is_some(),earned.contains(&PASS),"native pass lock still authoritative");
+        assert!(!event(&c,CLEAR));
+    }
+    Ok(())
+}
+
 /// The physical sorting desks must explain the visible (B2, A, B, C, D)
 /// plates in actual order and update only after existing earned receipts.
 /// Each case is an isolated floor checkpoint, never a campaign run.

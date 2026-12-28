@@ -116,6 +116,28 @@ pub(super) fn sorting(room: &mut MapModule) -> Result<()> {
             "That leads to the upper sorting annex. LIFT B at its east wall takes you to PAX and the crew pass.",
         ],
     );
+    // The clerk is already in B1 Sorting, not in the vault. His retry
+    // dialogue must describe the player's next step from this exact room.
+    // The physical directory already handles the same three earned receipts.
+    let clerk=room.scripts.get("MN_RADIO_SORTER").and_then(serde_json::Value::as_array);
+    ensure!(clerk.is_some_and(|r|r==&vec![
+        c("checkevent",&[POWER]),c("iftrue",&["MnRadioSorterReady"]),
+        c("checkevent",&[PASS]),c("iftrue",&["MnRadioSorterPass"]),
+        c("jumptextfaceplayer",&["MnRadioSorterText"]),
+    ]),"actual Sorting clerk receipt order");
+    put(room,"MN_RADIO_SORTER",vec![
+        c("checkevent",&[POWER]),c("iftrue",&["MnRadioSorterReady"]),
+        c("checkevent",&[ROOK]),c("iftrue",&["MnRadioSorterRook"]),
+        c("checkevent",&[PASS]),c("iftrue",&["MnRadioSorterPass"]),
+        c("jumptextfaceplayer",&["MnRadioSorterText"]),
+    ]);
+    put(room,"MnRadioSorterRook",vec![c("jumptextfaceplayer",&["MnRadioSorterRookText"])]);
+    text(room,"MnRadioSorterPassText",&[
+        "You've got the pass! The southeast red shutter is open. Take LIFT C to the east Exchange bay. Battle ROOK beside the breaker.",
+    ]);
+    text(room,"MnRadioSorterRookText",&[
+        "ROOK's gone, but the studio is still dark. Take southeast LIFT C. Stand where ROOK stood and face north to switch on the breaker.",
+    ]);
     text(
         room,
         "MnRadioSorterReadyText",
