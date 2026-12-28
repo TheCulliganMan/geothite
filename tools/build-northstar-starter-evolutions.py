@@ -175,24 +175,44 @@ for species,width,adult in [('portabeau',29,False),('voyagear',34,True)]:
    edge=max(0,min(1,(abs(t-.5)-.31)*15))
    blue=max(.96*pattern,.94*edge)
    return(x,y,z),pigment(.96-blue,0,blue)
-  pattern=max(0,1-14*abs((angle*3.2)%1-.50-abs(t-.50)*.7))
-  blue=pattern*.91 if .22<t<.78 else .85*(1-r)
-  return(x,y,z),pigment(.95-blue,0,blue)
+  # Porter wears the younger narrow pale sash (a simple paired
+  # blue stitched motif versus the adult's wider repeated chevrons).
+  band=math.sin(PI*t)**.17
+  y=28+15*t;x=32.0*band*u;z=3+30.0*band*f
+  angle=math.atan2(x,z-3)
+  zig=abs((angle*4/(2*PI)+.25)%1-.5)
+  stitch=max(0,min(1,1.6-9*abs(zig-(.08+.24*abs(t-.5)))))
+  edge=max(0,min(1,(abs(t-.5)-.32)*14))
+  blue=max(.90*stitch,.91*edge)
+  return(x,y,z),pigment(.96-blue,0,blue)
  mesh_part(species,'woven curved voyageur sash','body',20,36,sash,0)
 
 # Rounded canoe pack for the adolescent. The rolled canvas itself is
 # modeled as one closed thick volume with two blue compressing cinches.
 def porter_pack(t,a):
  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.42
- p=(27*r*u,25+48*t,-27+16*r*f)
- edge=max(0,min(1,(abs(u)-.67)*3))
- return p,pigment(.07*max(0,f),.95-.62*edge-.07*max(0,f),.62*edge)
+ # A real squared soft canvas pack with rounded corners and a
+ # broad flap across its back, not a spherical extra body lobe.
+ r=max(0,math.sin(PI*t))**.23
+ px=27*r*math.copysign(abs(u)**.66,u)
+ pz=-27+16*r*math.copysign(abs(f)**.62,f)
+ p=(px,25+48*t,pz)
+ edge=max(0,min(1,(abs(u)-.70)*3))
+ flap=max(0,min(1,(1-abs(t-.76)*8)))*max(0,-f)**.55
+ seam=max(0,1-18*abs(t-(.59+.025*u)))*max(0,-f)**.4
+ blue=max(.84*edge,.76*seam)
+ pale=.20*flap*(1-blue)
+ return p,pigment(pale,.96-blue-pale,blue)
 mesh_part('portabeau','rounded canoe pack','body',22,24,porter_pack,1)
 def canvas_roll(t,a):
  u=math.cos(a);f=math.sin(a);r=max(0,math.sin(PI*t))**.36
  x=-33+66*t;y=67+13*r*u;z=-31+14*r*f
- band=max(0,1-15*abs(t-.24));band=max(band,max(0,1-15*abs(t-.76)))
- return(x,y,z),pigment(.18*(1-band)*max(0,u),.92*(1-band)-.18*(1-band)*max(0,u),.92*band)
+ band=max(0,1-11*abs(t-.24));band=max(band,max(0,1-11*abs(t-.76)))
+ # The original folded roll carries one broad pale canvas lip
+ # between the actual two indigo cinches, readable from the rear.
+ lip=max(0,1-5*abs(u-.30))*max(0,-f)**.45
+ pale=(.10+.76*lip)*(1-band)
+ return(x,y,z),pigment(pale,.95*(1-band)-pale,.94*band)
 mesh_part('portabeau','canvas bedroll with cinches','body',28,24,canvas_roll,1)
 
 # Adult wool tuque and straight solid canoe paddle. Hat band is deep blue
