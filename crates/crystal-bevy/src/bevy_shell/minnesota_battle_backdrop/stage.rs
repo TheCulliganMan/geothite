@@ -27,6 +27,7 @@ pub(super) enum Setting {
         period: TimeOfDay,
         sky: Sky,
         snowy: bool,
+        frozen: bool,
         flakes: bool,
         rain: bool,
         near: Shore,
@@ -62,20 +63,25 @@ impl Setting {
                 period,
                 sky,
                 snowy,
+                frozen,
                 flakes,
                 rain,
                 near,
                 far,
             } => {
-                scene.outdoors(*landscape, *period, *snowy, *far == Shore::Water);
-                if doubles {
-                    scene.foothold(119, 48, 44, *far);
+                let water=matches!(far, Shore::Water | Shore::IceHole);
+                scene.outdoors(*landscape, *period, *snowy, water, *frozen);
+                let dry=matches!(landscape, Landscape::Prairie|Landscape::Pines)&&!water;
+                let (x,y,radius)=if doubles {(119,48,44)}else{(124,54,36)};
+                if dry {
+                    scene.ground_foothold(x,y,radius,*far);
+                    scene.ground_foothold(40,93,54,*near);
                 } else {
-                    scene.foothold(124, 54, 36, *far);
+                    scene.foothold(x,y,radius,*far);
+                    scene.foothold(40,93,54,*near);
                 }
-                scene.foothold(40, 93, 54, *near);
                 scene.light(*period);
-                atmosphere::outdoor(scene, *landscape, *period, *near);
+                atmosphere::outdoor(scene, *landscape, *period, *near, *snowy);
                 if weather == Weather::None {
                     atmosphere::forecast(scene, *sky, *near);
                 }

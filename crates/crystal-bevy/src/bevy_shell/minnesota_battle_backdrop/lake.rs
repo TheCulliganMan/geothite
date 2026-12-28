@@ -7,7 +7,7 @@ const INLET: i32 = 88;
 const HORIZON: i32 = 40;
 
 impl Scene {
-    pub(super) fn sky(&mut self, period: TimeOfDay, snowy: bool) -> Ink {
+    pub(super) fn sky(&mut self, period: TimeOfDay) -> Ink {
         let (high, haze, cloud, light) = match period {
             TimeOfDay::Morning => (0x849fd3, 0xffcd91, 0xffe0b8, 0xfff7db),
             TimeOfDay::Day => (0x65b3db, 0xfff2cb, 0xf0fcfb, 0xfff5be),
@@ -18,14 +18,6 @@ impl Scene {
             self.wash(y, 0, WIDTH, haze, (y / 4 * 4).min(31));
         }
         if period == TimeOfDay::Night {
-            if snowy {
-                for x in 0..WIDTH {
-                    let hem = 8 + Self::orbit(x / 4 + self.1 / 3, 6).1;
-                    for j in 0..8 {
-                        self.wash(hem - j, x, 1, 0x81eed6, 23 - j * 3);
-                    }
-                }
-            }
             for (x, y) in [
                 (9, 8),
                 (32, 4),
@@ -58,7 +50,7 @@ impl Scene {
         light
     }
 
-    pub(super) fn lake(&mut self, light: Ink) {
+    pub(super) fn lake(&mut self, light: Ink, snowy: bool, frozen: bool) {
         // Leave a pale strip of haze between distant hills and treetops.
         for x in 0..WIDTH {
             let rise = (x - INLET).abs() / 7 + Self::orbit(x / 3, 3).1;
@@ -69,10 +61,18 @@ impl Scene {
         for x in (0..WIDTH).step_by(3) {
             self.pine(x, HORIZON, 3 + (x - INLET).abs() / 10 + x * 7 % 5, 0x5e9098);
         }
-        self.band(HORIZON, HEIGHT - HORIZON, 0xa4d9d6);
-        for y in HORIZON..HEIGHT {
-            let depth = ((y - HORIZON) / 5 * 2).min(32);
-            self.wash(y, 0, WIDTH, 0x295c88, depth);
+        if frozen {
+            self.band(HORIZON, HEIGHT - HORIZON, 0xc6e6eb);
+            for y in HORIZON..HEIGHT {
+                let depth = ((y - HORIZON) / 5 * 2).min(26);
+                self.wash(y, 0, WIDTH, 0x82b5cc, depth);
+            }
+        } else {
+            self.band(HORIZON, HEIGHT - HORIZON, 0xa4d9d6);
+            for y in HORIZON..HEIGHT {
+                let depth = ((y - HORIZON) / 5 * 2).min(32);
+                self.wash(y, 0, WIDTH, 0x295c88, depth);
+            }
         }
         // Two wooded points jut into the lake. Their shallow reflections
         // stay attached to the waterline instead of scrolling with the ripples.
@@ -105,7 +105,16 @@ impl Scene {
                 self.pine(x + direction, base, h, 0x518c84);
                 self.pine(x, base, h, 0x306375);
                 self.post(x, base - 3, 1, 4, 0x306375);
-                self.post(x, base + 1, 2, h / 3, 0x6aabb0);
+                if snowy {
+                    // Snow settles on the actual northwoods branches;
+                    // retain darker pines underneath for readable depth.
+                    for yy in [base-h+2, base-h/2, base-2] {
+                        self.span(x-1, yy, 3, 0xcce5ed);
+                    }
+                }
+                if !frozen {
+                    self.post(x, base + 1, 2, h / 3, 0x6aabb0);
+                }
             }
             for (dy, extent, color) in [
                 (-4, 32, 0x306375),
@@ -127,9 +136,13 @@ impl Scene {
                     edge.min(edge + direction * extent),
                     base + dy,
                     extent + 1,
-                    color,
+                    if snowy && dy <= 0 { 0xb5d5e0 } else if frozen && dy > 0 { 0xaccfdb } else { color },
                 );
             }
+        }
+        if frozen {
+            self.frozen_lake_surface(light);
+            return;
         }
 
         // Broken shafts of light only in the inlet. Strokes keep their
@@ -187,4 +200,37 @@ impl Scene {
             self.wash(y + 2, x - 3, width / 3, 0xdaf5e9, 6 - swell);
         }
     }
+    fn frozen_lake_surface(&mut self, light: Ink) {
+        // Long pressure fractures split into a few short branches in
+        // physical ice, instead of animated ocean ripples or all-white
+        // snowfall. Muted deep-blue seams remain readable at night.
+        for path in [
+            &[(7, 53), (28, 58), (46, 56), (60, 63), (79, 60), (90, 65)][..],
+            &[(90, 45), (85, 57), (99, 67), (98, 78), (116, 91), (129, 96)],
+            &[(7, 106), (30, 99), (42, 108), (65, 104), (83, 118), (101, 113)],
+            &[(117, 67), (133, 70), (150, 67), (159, 72)],
+        ] {
+            for line in path.windows(2) {
+                self.ray(line[0], line[1], 0x729db9);
+                self.ray((line[0].0, line[0].1 + 1), (line[1].0, line[1].1 + 1), 0xd9edf3);
+            }
+        }
+        for (a,b) in [((46,56),(38,48)),((99,67),(106,59)),((42,108),(50,117)),((133,70),(139,79))] {
+            self.ray(a,b,0x85b1c7);
+        }
+        // Thin powder collects only near the wooded banks, with a few
+        // transparent-looking pale surface plates in the open inlet.
+        for (x,y,r) in [(5,50,23),(21,76,15),(146,52,18),(153,88,16),(15,122,18)] {
+            self.oval(x,y+1,r,3,0x9cc2d3);
+            self.oval(x,y,r,2,0xdceff3);
+            self.span(x-r/2,y-1,r,0xf0f8fb);
+        }
+        // Broad stable highlights catch the sky; no animated liquid
+        // reflection/foam is painted on the solid lake.
+        for (x,y,w) in [(63,51,12),(76,71,19),(49,83,12),(108,105,15),(77,130,26)] {
+            self.wash(y,x,w,light,11);
+            self.wash(y+1,x+3,w-4,light,7);
+        }
+    }
+
 }

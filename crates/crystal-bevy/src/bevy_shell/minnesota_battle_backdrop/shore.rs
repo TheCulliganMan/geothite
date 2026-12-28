@@ -12,8 +12,43 @@ impl Scene {
                 self.wake(x, y, radius);
                 return;
             }
+            Shore::IceHole => {
+                self.ice_fishing_hole(x, y);
+                return;
+            }
         };
         self.bank(x, y, radius, shore, palette);
+    }
+
+    pub(super) fn ground_foothold(&mut self, x: i32, y: i32, radius: i32, shore: Shore) {
+        // On an actual dry prairie or forest clearing, the two fighters
+        // stand on one continuous ground plane, not raised lake islets.
+        // A shallow irregular worn patch keeps the baseline visible.
+        let (shade,edge,light)=match shore {
+            Shore::Snow=>(0x86a9bd,0xb9d1dd,0xf3fbff),
+            Shore::Wheat=>(0xb68248,0xd8b66c,0xf9e5a7),
+            _=>(0x557d5d,0x7b9d68,0xc8dba4),
+        };
+        for dy in -6_i32..=6 {
+            let half=radius/2-dy*dy*radius/144;
+            let drift=(dy*7+x).rem_euclid(3)-1;
+            self.wash(y+dy, x-half+drift, half*2, edge, 12-(dy.abs()/2));
+            if dy>=-2&&dy<=3 {
+                self.wash(y+dy,x-half/2,half,shade,12-dy.abs()*2);
+            }
+        }
+        for (dx,dy,w) in [(-10,-4,6),(13,4,5),(-15,3,4),(9,-5,3)] {
+            self.wash(y+dy,x+dx,w,light,17);
+        }
+        if shore==Shore::Snow {
+            for (dx,dy) in [(-16,0),(-13,2),(17,-1),(19,1)] {
+                self.wash(y+dy,x+dx,2,shade,14);
+            }
+        } else {
+            for (dx,dy) in [(-19,1),(-15,-2),(18,1),(22,-1)] {
+                self.ray((x+dx,y+dy),(x+dx-1,y+dy-2),edge);
+            }
+        }
     }
 
     pub(super) fn bank(&mut self, x: i32, y: i32, radius: i32, shore: Shore, palette: [Ink; 4]) {
@@ -116,6 +151,20 @@ impl Scene {
             self.span(x - half, y + 1 + dy, half * 2 + 1, edge);
         }
         self.span(x - radius / 3, y + 1, 2 * (radius / 3) + 1, shade);
+    }
+
+    fn ice_fishing_hole(&mut self, x: i32, y: i32) {
+        // Only a real rod cast at an authenticated authored opening uses
+        // this tiny dark pool. A snow lip and blue ice wall ring hold the
+        // water, with a little confined movement and no open-lake wake.
+        self.oval(x, y + 2, 16, 5, 0x7faec6);
+        self.oval(x, y + 1, 15, 5, 0xe6f4f8);
+        self.oval(x, y + 1, 12, 4, 0x507e9e);
+        self.oval(x, y, 10, 3, 0x1a496a);
+        self.span(x - 7, y + 1, 14, 0x316a89);
+        let ripple = Self::orbit(self.1, 2).1;
+        self.span(x - 6 + ripple, y + 1, 6, 0x88b9cc);
+        self.span(x - 5, y - 4, 9, 0xf1fbff);
     }
 
     fn wake(&mut self, x: i32, y: i32, radius: i32) {

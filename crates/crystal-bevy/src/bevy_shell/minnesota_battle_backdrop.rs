@@ -19,8 +19,10 @@ pub(super) use preview::{capture, ryan_portrait, with_portraits};
 pub(super) use stage::animate;
 use stage::{Setting, Stage};
 
+use crystal_core::northstar::winter_water::{self, Phase};
 use crystal_core::world::encounters::TimeOfDay;
-use crystal_core::world::movement::MovementMode;
+use crystal_core::world::map::{Direction, TilePosition};
+use crystal_core::world::movement::{MovementMode, StepOptions, checked_move_by_stride};
 use crystal_runtime::RuntimeShellSnapshot;
 
 use super::battle_panel::Panel;
@@ -60,8 +62,21 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
         let time = &snapshot.progression.time;
         let afloat = environment == "WATER"
             || matches!(world.mode, MovementMode::Surf | MovementMode::SurfPika);
-        let fishing = snapshot.battle.as_ref().is_some_and(|b| b.battle_type == "BATTLETYPE_FISH");
-        outdoor_setting(name, environment, time, afloat, fishing)
+        let fishing = snapshot
+            .battle
+            .as_ref()
+            .is_some_and(|b| b.battle_type == "BATTLETYPE_FISH");
+        outdoor_setting(
+            name,
+            environment,
+            time,
+            snapshot.seasonal_water,
+            afloat,
+            fishing,
+            map.map(|m| (m.attributes.width * 2, m.attributes.height * 2)),
+            world.tile,
+            world.facing,
+        )
     };
     let stage = Stage::new(snapshot, setting);
     let panel = Panel {
@@ -71,29 +86,39 @@ pub(super) fn render(snapshot: &RuntimeShellSnapshot) -> (Panel, Option<Stage>) 
     (panel, snapshot.battle.as_ref().map(|_| stage))
 }
 
-/// Exterior battle scenes follow the same actual clock-derived climate as
-/// the field. A map called Icefields is not permanent ice: Rainy River
-/// melts every year. The permanent Voyageurs cavern and sacred Stillroot
-/// retain their authored frost.
+/// Exterior battle scenery follows the exact field ground and retained basin phase.
 fn outdoor_setting(
     name: &str,
     environment: &str,
     time: &crystal_core::systems::time::TimeState,
+    phase: Phase,
     afloat: bool,
     fishing: bool,
+    bounds: Option<(u16, u16)>,
+    tile: TilePosition,
+    facing: Direction,
 ) -> Setting {
     let weather = outdoor_weather_policy::sample(name, environment, time);
+    // The scenery follows exactly the field's retained ground state.
+    // Rainy River Icefields is an ordinary thawing outdoor basin;
+    // only the authored Stillroot sanctuary is permanently winter.
     let snowy = name.starts_with("MnVoyageursIce")
-        || (name.contains("Icefields") && name != "MnRainyRiverIcefields")
-        || name == "MnStillrootGrove"
-        || outdoor_weather_policy::snow_cover(time);
+        || outdoor_weather_policy::Ground::at(name, time) == outdoor_weather_policy::Ground::Snow;
+    let (frozen_scene, ice_fishing) =
+        outdoor_water_scene(name, phase, snowy, afloat, fishing, bounds, tile, facing);
     let landscape = Landscape::at(name);
     let shore = if snowy {
         Shore::Snow
     } else if landscape == Landscape::Prairie && !afloat && !fishing {
         Shore::Wheat
-    } else if matches!(landscape, Landscape::Kettle | Landscape::Superior | Landscape::Harbor
-        | Landscape::Marais | Landscape::Bluff) {
+    } else if matches!(
+        landscape,
+        Landscape::Kettle
+            | Landscape::Superior
+            | Landscape::Harbor
+            | Landscape::Marais
+            | Landscape::Bluff
+    ) {
         Shore::Rock
     } else {
         Shore::Grass
@@ -103,10 +128,17 @@ fn outdoor_setting(
         period: time.time_of_day,
         sky: outdoor_weather_policy::sky(name, time),
         snowy,
+        frozen: frozen_scene,
         flakes: weather.snow >= 0.5,
         rain: weather.rain >= 0.5,
         near: if afloat { Shore::Water } else { shore },
-        far: if afloat || fishing { Shore::Water } else { shore },
+        far: if ice_fishing {
+            Shore::IceHole
+        } else if afloat || fishing {
+            Shore::Water
+        } else {
+            shore
+        },
     }
 }
 
@@ -117,35 +149,109 @@ fn rainy_river_actual_clock_battle_ground_matches_thaw_and_winter() {
     use crystal_core::systems::time::{GameDate, TimeState};
     let mut time = TimeState::default();
     let green = GameDate::new(2026, 7, 1);
-    let cold = (1..=28).find_map(|day| {
-        let date=GameDate::new(2026,1,day);
-        time.update_server_datetime(date,12,0,0);
-        outdoor_weather_policy::snow_cover(&time).then_some(date)
-    }).expect("actual winter front");
-    for hour in [12,22] {
+    let cold = (1..=28)
+        .find_map(|day| {
+            let date = GameDate::new(2026, 1, day);
+            time.update_server_datetime(date, 12, 0, 0);
+            outdoor_weather_policy::snow_cover(&time).then_some(date)
+        })
+        .expect("actual winter front");
+    for hour in [12, 22] {
         let mut rendered = Vec::new();
-        for date in [green,cold] {
-            time.update_server_datetime(date,hour,0,0);
+        for date in [green, cold] {
+            time.update_server_datetime(date, hour, 0, 0);
             let expected = outdoor_weather_policy::snow_cover(&time);
-            assert_eq!(expected,date==cold,"native RTC preview");
-            for (afloat,fishing) in [(false,false),(false,true),(true,false)] {
-                let setting=outdoor_setting("MnRainyRiverIcefields","ROUTE",&time,afloat,fishing);
-                let Setting::Outdoor {snowy,near,far,..} = &setting else {panic!("outdoor lake")};
-                assert_eq!(*snowy,expected);
-                let land=if expected { Shore::Snow } else { Shore::Grass };
-                assert!(*near==if afloat {Shore::Water}else{land});
-                assert!(*far==if fishing || afloat {Shore::Water}else{land});
-                let mut scene=Scene::new(0);
-                setting.draw(&mut scene,false,Weather::None);
-                if !afloat && !fishing {rendered.push(scene.0);}
+            assert_eq!(expected, date == cold, "native RTC preview");
+            for (afloat, fishing) in [(false, false), (false, true), (true, false)] {
+                let setting = outdoor_setting(
+                    "MnRainyRiverIcefields",
+                    "ROUTE",
+                    &time,
+                    if expected { Phase::Frozen } else { Phase::Open },
+                    afloat,
+                    fishing,
+                    None,
+                    TilePosition::new(0, 0),
+                    Direction::Right,
+                );
+                let Setting::Outdoor {
+                    snowy, near, far, ..
+                } = &setting
+                else {
+                    panic!("outdoor lake")
+                };
+                assert_eq!(*snowy, expected);
+                let land = if expected { Shore::Snow } else { Shore::Grass };
+                assert!(*near == if afloat { Shore::Water } else { land });
+                assert!(
+                    *far == if fishing || afloat {
+                        Shore::Water
+                    } else {
+                        land
+                    }
+                );
+                let mut scene = Scene::new(0);
+                setting.draw(&mut scene, false, Weather::None);
+                if !afloat && !fishing {
+                    rendered.push(scene.0);
+                }
             }
-            for map in ["MnStillrootGrove","MnVoyageursIceB1F"] {
-                assert!(matches!(outdoor_setting(map,"FOREST",&time,false,false),
-                    Setting::Outdoor{snowy:true,near:Shore::Snow,far:Shore::Snow,..}));
+            for map in ["MnStillrootGrove", "MnVoyageursIceB1F"] {
+                assert!(matches!(
+                    outdoor_setting(
+                        map,
+                        "FOREST",
+                        &time,
+                        Phase::Native,
+                        false,
+                        false,
+                        None,
+                        TilePosition::new(0, 0),
+                        Direction::Right
+                    ),
+                    Setting::Outdoor {
+                        snowy: true,
+                        near: Shore::Snow,
+                        far: Shore::Snow,
+                        ..
+                    }
+                ));
             }
         }
-        assert_ne!(rendered[0],rendered[1],"native painted backdrop changes with the real season");
+        assert_ne!(
+            rendered[0], rendered[1],
+            "native painted backdrop changes with the real season"
+        );
     }
+}
+
+/// Respect the retained, collision-authoritative basin phase, including a
+/// locked lake. A rod cast in an adjacent flowing channel is not ice fishing
+/// just because the same map also contains one frozen pond.
+fn outdoor_water_scene(
+    name: &str,
+    phase: Phase,
+    snowy: bool,
+    afloat: bool,
+    fishing: bool,
+    bounds: Option<(u16, u16)>,
+    tile: TilePosition,
+    facing: Direction,
+) -> (bool, bool) {
+    let frozen = winter_water::seasonal_water_map(name)
+        && if phase == Phase::Native {
+            snowy
+        } else {
+            phase.frozen()
+        };
+    let hole = fishing
+        && frozen
+        && !afloat
+        && bounds.is_some_and(|(w, h)| {
+            checked_move_by_stride(tile, facing, StepOptions::default().stride_tiles)
+                .is_some_and(|target| winter_water::ice_hole(name, target, w, h))
+        });
+    (frozen && !afloat && (!fishing || hole), hole)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -153,6 +259,7 @@ enum Shore {
     Grass,
     Snow,
     Water,
+    IceHole,
     Rock,
     Wheat,
 }
@@ -215,7 +322,7 @@ pub(super) fn habitat(lcd: &mut [u8], kind: &str, time: TimeOfDay) {
     if matches!(kind, "GHOST" | "DARK" | "ROCK" | "POISON") {
         s.cavern();
     } else {
-        s.outdoors(landscape, time, kind == "ICE", kind == "WATER");
+        s.outdoors(landscape, time, kind == "ICE", kind == "WATER", false);
         s.light(time);
     }
     for y in 0..58 {
@@ -299,15 +406,22 @@ impl Scene {
         }
     }
 
-    fn outdoors(&mut self, landscape: Landscape, period: TimeOfDay, snowy: bool, water: bool) {
-        let light = self.sky(period, snowy);
+    fn outdoors(
+        &mut self,
+        landscape: Landscape,
+        period: TimeOfDay,
+        snowy: bool,
+        water: bool,
+        frozen: bool,
+    ) {
+        let light = self.sky(period);
 
-        if landscape == Landscape::Prairie && !water && !snowy {
-            self.prairie();
+        if landscape == Landscape::Prairie && !water {
+            self.prairie(snowy);
             return;
         }
-        self.lake(light);
-        if snowy && !water {
+        self.lake(light, snowy, frozen);
+        if snowy && !water && !frozen {
             for (x, y, radius) in [(24, 49, 42), (111, 58, 34), (77, 72, 29), (6, 77, 22)] {
                 self.oval(x, y + 2, radius, 4, 0x70a1bd);
                 self.oval(x, y, radius, 4, 0xd6eef0);
@@ -463,12 +577,17 @@ impl Scene {
         }
     }
 
-    fn prairie(&mut self) {
-        self.band(38, HEIGHT - 38, 0xe4bb63);
+    fn prairie(&mut self, snowy: bool) {
+        let (field, ridge_ink, snow_light, road_ink, stubble) = if snowy {
+            (0xd6e8ee, 0x829baf, 0xeaf6fb, 0xb7cdd8, 0x9aa6aa)
+        } else {
+            (0xe4bb63, 0x98ad79, 0xf8df86, 0xffe6ac, 0xbc914e)
+        };
+        self.band(38, HEIGHT - 38, field);
         for x in 0..WIDTH {
             let ridge = 29 + (x % 91 - 45).abs() / 6;
             for y in ridge..44 {
-                self.span(x, y, 1, if y < ridge + 3 { 0x98ad79 } else { 0xf8df86 });
+                self.span(x, y, 1, if y < ridge + 3 { ridge_ink } else { snow_light });
             }
         }
         // A red barn and silo at the edge of the yellow field.
@@ -484,16 +603,38 @@ impl Scene {
             self.span(82, y - 1, 2, 0xffe6bc);
         }
         self.oval(84, 32, 3, 2, 0x776467);
+        if snowy {
+            // Snow lies on the existing prairie landmark roofs, never
+            // replaces the barn or road with a blue lake at first frost.
+            self.ray((73, 33), (65, 41), 0xf3fbff);
+            self.ray((73, 33), (81, 41), 0xdcebf2);
+            self.span(82, 31, 4, 0xeaf6fb);
+        }
         for y in 44..50 {
             self.span(70, y, 6, 0x794c43);
         }
         for y in 50..HEIGHT {
             let road = 64 - (y - 50) + (y % 24 - 12).abs();
-            self.span(road, y, 6 + (y - 50) / 2, 0xffe6ac);
-            for i in 0..4 {
-                let x = (y * y + i * 37 + i * y) % WIDTH;
-                self.span(x, y, 5, 0xf6db7e);
-                self.span(x + 2, y - 1, 2, 0xbc914e);
+            self.span(road, y, 6 + (y - 50) / 2, road_ink);
+            if snowy {
+                // Packed snow remains on the road; sparse dormant stalks
+                // break through field drifts rather than summer wheat.
+                self.span(road + 2, y, 3 + (y - 50) / 5, 0xd5e5ed);
+                if y % 3 == 0 {
+                    for i in 0..3 {
+                        let x = (y * y + i * 41 + i * y) % WIDTH;
+                        if (x - road).abs() > 10 + (y - 50) / 2 {
+                            self.span(x, y, 4, snow_light);
+                            self.span(x + 2, y - 1, 1, stubble);
+                        }
+                    }
+                }
+            } else {
+                for i in 0..4 {
+                    let x = (y * y + i * 37 + i * y) % WIDTH;
+                    self.span(x, y, 5, 0xf6db7e);
+                    self.span(x + 2, y - 1, 2, stubble);
+                }
             }
         }
     }
@@ -571,7 +712,13 @@ impl Scene {
             }
         }
         for (x, y, r) in [(124, 54, 36), (40, 93, 54)] {
-            self.bank(x, y, r, Shore::Rock, [0x263856, 0x526685, 0x93aaba, 0xdffcef]);
+            self.bank(
+                x,
+                y,
+                r,
+                Shore::Rock,
+                [0x263856, 0x526685, 0x93aaba, 0xdffcef],
+            );
         }
         for (x, y, h) in [
             (5, 56, 21),
@@ -596,6 +743,176 @@ mod tests {
     use super::{Landscape, Scene, Shore, TimeOfDay, WIDTH};
 
     #[test]
+    fn live_battle_ice_art_respects_runtime_phase_and_real_fishing_hole() {
+        use super::{Direction, Phase, TilePosition, outdoor_water_scene};
+        let tiles = Some((128, 96));
+        let cast = TilePosition::new(6, 8);
+        assert_eq!(
+            outdoor_water_scene(
+                "MnR01C00R00",
+                Phase::Frozen,
+                true,
+                false,
+                true,
+                tiles,
+                cast,
+                Direction::Up
+            ),
+            (true, true)
+        );
+        assert_eq!(
+            outdoor_water_scene(
+                "MnR01C00R00",
+                Phase::FrozenLocked,
+                true,
+                false,
+                true,
+                tiles,
+                cast,
+                Direction::Up
+            ),
+            (true, true)
+        );
+        assert_eq!(
+            outdoor_water_scene(
+                "MnR01C00R00",
+                Phase::Open,
+                true,
+                false,
+                true,
+                tiles,
+                cast,
+                Direction::Up
+            ),
+            (false, false)
+        );
+        assert_eq!(
+            outdoor_water_scene(
+                "MnR01C00R00",
+                Phase::Frozen,
+                true,
+                false,
+                true,
+                tiles,
+                cast,
+                Direction::Down
+            ),
+            (false, false),
+            "the other direction is not an ice hole"
+        );
+        assert_eq!(
+            outdoor_water_scene(
+                "MnR01C00R00",
+                Phase::Frozen,
+                true,
+                true,
+                false,
+                tiles,
+                cast,
+                Direction::Up
+            ),
+            (false, false),
+            "actual surf remains open water"
+        );
+        assert_eq!(
+            outdoor_water_scene(
+                "MnRainyRiverIcefields",
+                Phase::Open,
+                false,
+                false,
+                false,
+                tiles,
+                cast,
+                Direction::Up
+            ),
+            (false, false),
+            "thawed Rainy River is not permanent winter"
+        );
+        assert_eq!(
+            outdoor_water_scene(
+                "MnRainyRiverIcefields",
+                Phase::Frozen,
+                true,
+                false,
+                false,
+                tiles,
+                cast,
+                Direction::Up
+            ),
+            (true, false)
+        );
+        assert_eq!(
+            outdoor_water_scene(
+                "MnDevilsKettle",
+                Phase::Native,
+                true,
+                false,
+                false,
+                tiles,
+                cast,
+                Direction::Up
+            ),
+            (false, false),
+            "the flowing gorge must never freeze"
+        );
+    }
+
+    #[test]
+    fn frozen_lake_and_winter_prairie_keep_real_native_pixel_art() {
+        let mut ice = Scene::new(0);
+        let mut later = Scene::new(23);
+        let mut liquid = Scene::new(0);
+        ice.outdoors(Landscape::Lake, TimeOfDay::Day, true, true, true);
+        later.outdoors(Landscape::Lake, TimeOfDay::Day, true, true, true);
+        liquid.outdoors(Landscape::Lake, TimeOfDay::Day, true, true, false);
+        let count = |s: &Scene, ink: [u8; 4]| s.0.iter().filter(|p| **p == ink).count();
+        let pixel = |s: &Scene, x: i32, y: i32| s.0[(y * WIDTH + x) as usize];
+        assert!(count(&ice, [0x72, 0x9d, 0xb9, 255]) > 80);
+        assert_eq!(count(&liquid, [0x72, 0x9d, 0xb9, 255]), 0);
+        for (x, y) in [(28, 58), (99, 67), (42, 108), (133, 70)] {
+            assert_eq!(
+                pixel(&ice, x, y),
+                pixel(&later, x, y),
+                "ice fractures do not drift as waves"
+            );
+        }
+        let before = pixel(&ice, 124, 54);
+        ice.foothold(124, 54, 36, Shore::IceHole);
+        assert_ne!(pixel(&ice, 124, 54), before);
+        assert_eq!(pixel(&ice, 124, 54), [0x1a, 0x49, 0x6a, 255]);
+        let mut winter = Scene::new(0);
+        let mut summer = Scene::new(0);
+        winter.outdoors(Landscape::Prairie, TimeOfDay::Day, true, false, true);
+        summer.outdoors(Landscape::Prairie, TimeOfDay::Day, false, false, false);
+        assert_eq!(
+            pixel(&winter, 79, 44),
+            pixel(&summer, 79, 44),
+            "actual barn stays through winter"
+        );
+        assert!(
+            count(&winter, [0xb7, 0xcd, 0xd8, 255]) > 200,
+            "packed snowy road"
+        );
+        assert!(
+            count(&winter, [0xd6, 0xe8, 0xee, 255]) > 4_000,
+            "winter prairie ground"
+        );
+        assert_eq!(
+            count(&winter, [0x72, 0x9d, 0xb9, 255]),
+            0,
+            "prairie is not a frozen lake"
+        );
+        let baseline = pixel(&winter, 40, 95);
+        winter.ground_foothold(40, 93, 54, Shore::Snow);
+        assert_ne!(baseline, pixel(&winter, 40, 95));
+        assert_eq!(
+            count(&winter, [0x61, 0x87, 0xa6, 255]),
+            0,
+            "dry prairie footprints must not become raised blue-edged islands"
+        );
+    }
+
+    #[test]
     fn regional_landmarks_differ_in_the_visible_gap_between_hud_and_battlers() {
         let mut views = Vec::new();
         for (map, landscape) in [
@@ -609,7 +926,7 @@ mod tests {
         ] {
             assert_eq!(Landscape::at(map), landscape);
             let mut scene = Scene::new(0);
-            scene.outdoors(landscape, TimeOfDay::Day, false, false);
+            scene.outdoors(landscape, TimeOfDay::Day, false, false, false);
             assert!(scene.0.iter().all(|pixel| pixel[3] == 255), "{map}");
             let visible: Vec<_> = scene
                 .0
@@ -643,13 +960,14 @@ mod tests {
         }
         for shore in [
             Shore::Water,
+            Shore::IceHole,
             Shore::Snow,
             Shore::Grass,
             Shore::Rock,
             Shore::Wheat,
         ] {
             let mut scene = blank();
-            scene.outdoors(Landscape::Lake, TimeOfDay::Day, false, false);
+            scene.outdoors(Landscape::Lake, TimeOfDay::Day, false, false, false);
             assert!(scene.0.iter().all(|pixel| pixel[3] == 255));
             for (x, y, radius, baseline) in [(124, 54, 36, 55), (40, 93, 54, 95)] {
                 let index = (WIDTH * baseline + x) as usize;

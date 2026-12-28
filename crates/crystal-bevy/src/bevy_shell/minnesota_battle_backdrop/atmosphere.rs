@@ -62,7 +62,7 @@ impl Scene {
     }
 }
 
-pub(super) fn outdoor(s: &mut Scene, place: Landscape, period: TimeOfDay, near: Shore) {
+pub(super) fn outdoor(s: &mut Scene, place: Landscape, period: TimeOfDay, near: Shore, snowy: bool) {
     let t = s.1;
     match place {
         Landscape::Kettle => {
@@ -93,7 +93,7 @@ pub(super) fn outdoor(s: &mut Scene, place: Landscape, period: TimeOfDay, near: 
                 s.glint(151, 7, 2, 0xffeaab);
             }
         }
-        Landscape::Pines | Landscape::Bluff if near != Shore::Snow => {
+        Landscape::Pines | Landscape::Bluff if !snowy => {
             for i in 0..10 {
                 let age = (i * 13 + t) % 80;
                 let x = (i * 41 + t + age / 2) % 168 - 4 + s.drift(i);
@@ -135,7 +135,7 @@ pub(super) fn outdoor(s: &mut Scene, place: Landscape, period: TimeOfDay, near: 
         }
         _ => {}
     }
-    if period == TimeOfDay::Night {
+    if period == TimeOfDay::Night && !snowy {
         // Fireflies glow beside the banks without flashing over the portraits.
         for (x, y) in [(6, 61), (15, 54), (61, 38), (68, 46), (73, 73), (155, 35)] {
             let light = (Scene::orbit(t + x, 18).1 + 4).max(0);
