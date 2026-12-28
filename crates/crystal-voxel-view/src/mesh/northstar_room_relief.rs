@@ -13,6 +13,8 @@ mod arena;
 mod champion_floor;
 #[path = "northstar_room_relief/boundary_plant.rs"]
 mod boundary_plant;
+#[path = "northstar_room_relief/medical_rooms.rs"]
+mod medical_rooms;
 #[path = "northstar_room_relief/city_fixtures.rs"]
 mod city_fixtures;
 #[path = "northstar_room_relief/clinic.rs"]
@@ -478,7 +480,8 @@ impl Kit<'_> {
                 _ => {}
             }
         }
-        if ice_operations::floor(self, role)
+        let plan=&plans()[self.plot.plan];
+        if medical_rooms::wall(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -747,6 +750,8 @@ pub(super) fn append(
             };
             if arena::champion_return(&mut k,p) {
                 // Exact blocked ceremonial wall returns, not an inferred room donor.
+            } else if medical_rooms::wall(&mut k,p) {
+                // Source-authenticated clinical/cleanroom wall courses.
             } else if ice_operations::wall(&mut k,p) {
                 // Source-authenticated dimensional steel wall.
             } else if p.map == "MnWcnLeechLakeHatcheryLab" && plot.z + 2 >= p.height {

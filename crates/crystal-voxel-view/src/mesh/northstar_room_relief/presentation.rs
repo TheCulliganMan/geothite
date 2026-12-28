@@ -172,7 +172,10 @@ fn anchors(p: &Plan, t: Theme) -> Vec<Anchor> {
                     }
                 }
                 "medical" => {
-                    if z >= 2 && matches!(role, b'D' | b'B' | b'M') && (x + z) % 4 == 0 {
+                    if z==0 && matches!(p.map.as_str(),"MnMinneapolisPulseLab"|"MnMinneapolisDeviceWorks") && matches!(role,b'W'|b'M') && (x==2 || x==p.width-4) {
+                        let glass=if p.map=="MnMinneapolisPulseLab" {Vec3::new(0.12,0.31,0.38)} else {Vec3::new(0.16,0.30,0.23)};
+                        (1.45,true,glass,t.radius+1.)
+                    } else if z >= 2 && matches!(role, b'D' | b'B' | b'M') && (x + z) % 4 == 0 {
                         (0.65, false, t.lamp, t.radius)
                     } else {
                         continue;

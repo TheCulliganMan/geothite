@@ -1181,7 +1181,31 @@ fn ns_north_bell_bridge(p:vec2<f32>,aa:f32)->vec3<f32> {
     col=mix(col,threshold*ns_weave(mat,aa),smoothstep(0.12-aa,0.12+aa,border));
     return col;
 }
+fn ns_medtech_floor(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    let factory=kind==25.0;
+    let local=fract(p/16.0)*16.0;
+    let edge=min(min(local.x,16.-local.x),min(local.y,16.-local.y));
+    let joint=ns_mask(edge,0.42,aa);
+    let tint=select(vec3<f32>(0.68,0.77,0.77),vec3<f32>(0.49,0.56,0.59),factory);
+    var col=tint*(0.97+0.045*town_grain(p*0.8));
+    col=mix(col,tint*0.65,joint*0.78);
+    if factory {
+        let area=(p.x>=32.0 && p.x<288.0 && p.y>=64.0 && p.y<80.0);
+        let tail=(p.x>=128.0 && p.x<192.0 && p.y>=80.0 && p.y<86.0);
+        let aisle=(p.x>=224.0 && p.x<256.0 && p.y>=128.0 && p.y<192.0);
+        if area || tail || aisle {
+            let yellow=vec3<f32>(0.85,0.61,0.16);
+            let diagonal=ns_mask(fract((p.x+p.y)/7.0),0.45,max(0.025,aa/7.0));
+            let chevron=area && p.y<68.0;
+            col=select(yellow,mix(yellow,vec3<f32>(0.16,0.20,0.21),diagonal),chevron);
+            col*=0.98+0.04*town_grain(p*1.2);
+            col=mix(col,col*0.84,joint*0.24);
+        }
+    }
+    return col;
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind>=24.0 {return ns_medtech_floor(p,kind,aa);}
     if kind==23.0 {return ns_north_bell_bridge(p,aa);}
     if kind==22.0 {return ns_hall_of_fame_floor(p,aa);}
     if kind==21.0 {
@@ -1734,7 +1758,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
-        && in.uv.y>=10000.0 && in.uv.y<34576.0;
+        && in.uv.y>=10000.0 && in.uv.y<36624.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
         ns_floor_kind = k;
@@ -2680,6 +2704,8 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         if k==18.0 { response=vec3<f32>(0.64,0.035,0.55); }
         if k==22.0 { response=vec3<f32>(0.76,0.023,0.30); }
         if k==23.0 { response=vec3<f32>(0.63,0.035,0.42); }
+        if k==24.0 { response=vec3<f32>(0.48,0.035,0.60); }
+        if k==25.0 { response=vec3<f32>(0.68,0.035,0.38); }
     }
 
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }
