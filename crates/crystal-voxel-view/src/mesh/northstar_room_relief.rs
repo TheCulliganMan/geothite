@@ -25,6 +25,8 @@ mod clinic;
 mod depot;
 #[path = "northstar_room_relief/floor_material.rs"]
 mod floor_material;
+#[path = "northstar_room_relief/marked_decks.rs"]
+mod marked_decks;
 #[path = "northstar_room_relief/hatchery.rs"]
 pub(in crate::mesh) mod hatchery;
 #[path = "northstar_room_relief/home.rs"]
@@ -691,6 +693,7 @@ pub(super) fn finish_scene(
     grid: &GridGeometry,
 ) {
     floor_material::append(mesh, frame, grid);
+    marked_decks::detroit(mesh,frame,grid);
     duluth_shops::floor(mesh,frame,grid);
     training_courts::floor(mesh,frame,grid);
     department::runner_floor(mesh,frame,grid);
