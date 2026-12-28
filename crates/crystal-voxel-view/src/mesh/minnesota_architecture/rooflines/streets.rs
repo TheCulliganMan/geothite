@@ -164,6 +164,36 @@ impl Roof {
                 self.metal,
             );
         }
+        if let Some(clinic)=self.moorhead_frost {
+            // The greenhouse sits directly on the upper clinic deck. Its
+            // vertical glass base stays clean; cover only the narrow exposed
+            // rim. The market has two wing galleries and the center mill.
+            let mut snow=|x:[f32;2],y:f32,z:[f32;2]| {
+                if x[1]>x[0]&&z[1]>z[0] {house.block(x,[y,y+0.07],z,super::SNOW);}
+            };
+            let deck_x=[inset-0.09,w-inset+0.09];let deck_z=[setback-0.07,d-setback+0.07];
+            if clinic {
+                snow([deck_x[0],1.02],high,deck_z);
+                snow([6.98,deck_x[1]],high,deck_z);
+                snow([1.02,6.98],high,[deck_z[0],2.26]);
+                snow([1.02,6.98],high,[5.74,deck_z[1]]);
+            }else{
+                snow([1.61,3.12],high,deck_z);snow([4.88,6.39],high,deck_z);
+            }
+            for side in [[0.44,inset-0.03],[w-inset+0.03,w-0.44]] {
+                if clinic {snow(side,h+0.25,[0.10,d-0.1]);}
+                else {snow(side,h+0.25,[0.12,0.70]);snow(side,h+0.25,[6.02,d-0.1]);}
+            }
+            // Coat only the actual exposed coping tops. All red/cream side
+            // bands and the letters on their front faces remain untouched.
+            for (start,end,top) in [(0.1,1.16,h+1.09),(1.16,2.32,h+0.81),(2.32,d-0.06,ledge)] {
+                for x in [[0.045,0.355],[w-0.355,w-0.045]] {snow(x,top+0.10,[start+0.025,end-0.025]);}
+            }
+            snow([0.10,w-0.10],ledge+0.28,[0.07,0.53]);
+            for (half,top) in [(shoulders+0.62,ledge+0.65),(shoulders,crest)] {
+                snow([center-half-0.05,center+half+0.05],top+0.10,[0.08,0.63]);
+            }
+        }
     }
 
     // The profile changes both the gable ends and the long sloping

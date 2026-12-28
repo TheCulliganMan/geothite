@@ -8,10 +8,16 @@ use super::{
 
 const SNOW: Paint = [0.83, 0.91, 0.98];
 
-pub(super) fn finish(house: &mut Structure<'_>, town: &str, door: [i32; 2], eave: f32) {
+pub(super) fn finish(
+    house: &mut Structure<'_>,
+    town: &str,
+    door: [i32; 2],
+    eave: f32,
+    snowy: bool,
+) {
     match (town, door) {
-        ("MnMoorhead", [17, 7]) => conservatory(house, eave),
-        ("MnMoorhead", [25, 11]) => mill_wings(house, eave),
+        ("MnMoorhead", [17, 7]) => conservatory(house, eave, snowy),
+        ("MnMoorhead", [25, 11]) => mill_wings(house, eave, snowy),
         ("MnInternationalFalls", [9, 7]) => weather_lantern(house, eave),
         ("MnInternationalFalls", [23, 9]) => border_clock(house, eave),
         ("MnGrandRapids", [9, 21] | [29, 29]) => mill_lights(house, eave, door == [29, 29]),
@@ -23,7 +29,7 @@ pub(super) fn finish(house: &mut Structure<'_>, town: &str, door: [i32; 2], eave
 
 // Barrel glazing on the recessed clinic floor. The end panes, bent
 // copper ribs and top facets all follow the same cross section.
-fn conservatory(house: &mut Structure<'_>, h: f32) {
+fn conservatory(house: &mut Structure<'_>, h: f32, snowy: bool) {
     let base = h + 1.81;
     let bow = [
         (1.14, 0.26),
@@ -75,11 +81,52 @@ fn conservatory(house: &mut Structure<'_>, h: f32) {
     for a in [1.08, 6.80] {
         house.block([a, a + 0.12], [base, base + 0.27], [2.35, 5.65], COPPER);
     }
+    if snowy {
+        // Real settled snow on the shallow upper barrel, not a replacement
+        // of the greenhouse material. The steep near-vertical end panes,
+        // spruce ribs, copper eaves and lower teal glass remain legible.
+        for (i, pair) in bow.windows(2).enumerate() {
+            let [(a, ya), (b, yb)] = [pair[0], pair[1]];
+            let (lo, hi) = match i {
+                1 => (0.60, 1.),
+                2 | 3 => (0., 1.),
+                4 => (0., 0.40),
+                _ => continue,
+            };
+            // Three slightly offset drift courses fit between the real metal
+            // hoops. No panel extends beyond the original glazed barrel.
+            for (j, (near, far)) in [(2.48, 3.36), (3.57, 4.40), (4.64, 5.50)]
+                .into_iter()
+                .enumerate()
+            {
+                let drift = if i == 1 || i == 4 {
+                    0.055 * ((j + i) % 3) as f32
+                } else {
+                    0.
+                };
+                let point =
+                    |t: f32, d: f32| [a + (b - a) * t, base + ya + (yb - ya) * t + 0.055, d];
+                house.panel(
+                    [
+                        point(lo, near + drift),
+                        point(hi, near),
+                        point(hi, far),
+                        point(lo, far - drift),
+                    ],
+                    if i == 1 || i == 4 {
+                        [0.76, 0.86, 0.94]
+                    } else {
+                        SNOW
+                    },
+                );
+            }
+        }
+    }
 }
 
 // Keep the market's native windmill and its swept blade area clear.
 // Two raised grain galleries flank the mill, below the tips of the sails.
-fn mill_wings(house: &mut Structure<'_>, h: f32) {
+fn mill_wings(house: &mut Structure<'_>, h: f32, snowy: bool) {
     for x in [0.91, 7.09] {
         let top = h + 2.26;
         house.block([x - 0.57, x + 0.57], [h + 0.21, top], [0.84, 5.88], CREAM);
@@ -106,6 +153,27 @@ fn mill_wings(house: &mut Structure<'_>, h: f32) {
             house.panel(gable, OXIDE);
             gable.reverse();
             house.panel(gable.map(|[u, v, _]| [u, v, 5.88]), OXIDE);
+        }
+    }
+    if snowy {
+        for x in [0.91, 7.09] {
+            let top = h + 2.26;
+            for side in [-1., 1.] {
+                // A thin upper snow sheet ends before the original green
+                // eaves, leaving the red gable and cream sidewalls exposed.
+                let edge = x + side * 0.54;
+                let y = top + 0.61 * (1. - 0.54 / 0.69) + 0.045;
+                let mut cap = [
+                    [edge, y, 0.86],
+                    [x, top + 0.655, 0.86],
+                    [x, top + 0.655, 5.80],
+                    [edge, y, 5.80],
+                ];
+                if side > 0. {
+                    cap.reverse();
+                }
+                house.panel(cap, SNOW);
+            }
         }
     }
 }
@@ -363,4 +431,62 @@ fn lodge_gable(house: &mut Structure<'_>, h: f32, market: bool) {
         [center - half, center + half],
         HONEY,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mesh::{GridGeometry, SurfaceMeshData};
+    #[test]
+    fn moorhead_upper_snow_adds_only_upward_facing_source_roof_skin() {
+        let grid = GridGeometry {
+            width: 8,
+            height: 8,
+            tile_width: 1.,
+            tile_height: 1.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let draw = |town, door, snow| {
+            let mut mesh = SurfaceMeshData::default();
+            let mut h = Structure {
+                surface: &mut mesh,
+                grid: &grid,
+                west: 0.,
+                south: 0.,
+            };
+            finish(&mut h, town, door, 4.36, snow);
+            mesh
+        };
+        for (door, add) in [([17, 7], 48), ([25, 11], 16)] {
+            let clear = draw("MnMoorhead", door, false);
+            let snow = draw("MnMoorhead", door, true);
+            let n = clear.positions.len();
+            assert_eq!(&snow.positions[..n], clear.positions.as_slice());
+            assert_eq!(&snow.normals[..n], clear.normals.as_slice());
+            assert_eq!(&snow.colors[..n], clear.colors.as_slice());
+            assert_eq!(snow.positions.len() - n, add);
+            assert!(snow.normals[n..].iter().all(|v| v[1] > 0.72));
+            assert!(
+                snow.colors[n..]
+                    .iter()
+                    .all(|c| c[0] > 0.74 && c[2] > c[1] && c[1] > c[0])
+            );
+            assert!(snow.positions[n..].iter().all(|p| p[0] >= 0.
+                && p[0] <= 8.
+                && p[1] > 6.7
+                && p[2] <= 0.
+                && p[2] >= -6.));
+            if door == [25, 11] {
+                assert!(
+                    snow.positions[n..]
+                        .iter()
+                        .all(|p| (p[0] - 4.).abs() >= 2.35)
+                );
+            }
+        }
+        let a = draw("MnMankato", [17, 7], false);
+        let b = draw("MnMankato", [17, 7], true);
+        assert_eq!(a.positions, b.positions);
+    }
 }

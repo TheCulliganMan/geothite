@@ -42,6 +42,7 @@ pub(super) struct Roof {
     eave: f32,
     rise: f32,
     st_paul_frost: bool,
+    moorhead_frost: Option<bool>,
 }
 
 impl Roof {
@@ -272,6 +273,10 @@ impl Roof {
             rise,
             st_paul_frost: snowy && town == "MnStPaul"
                 && matches!(door, [60, 39] | [18, 61] | [45, 61]),
+            // Only these two source-owned Moorhead roof forms are proven.
+            moorhead_frost: if snowy && town=="MnMoorhead" { match (site.style,door) {
+                (Clinic,[17,7])=>Some(true),(Market,[25,11])=>Some(false),_=>None,
+            }}else{None},
         }
     }
 
@@ -744,6 +749,26 @@ mod tests {
     };
     use crate::mesh::GridGeometry;
     use bevy::prelude::Vec3;
+
+    #[test]
+    fn moorhead_snow_parapets_leave_the_exact_clear_structure_and_glazed_base() {
+        let grid=GridGeometry{width:8,height:8,tile_width:1.,tile_height:1.,origin_x:0.,origin_z:0.};
+        for (style,door,clinic) in [(Clinic,[17,7],true),(Market,[25,11],false)] {
+            let site=Facade{left:0,top:0,width:8,height:8,roof_rows:4,door:2,double:false,west_sign:false,style};
+            let draw=|town,snow| {let street=Elevation::new_ground(site,town,door,Some(snow));let roof=Roof::new(site,street,town,door);
+                let mut mesh=SurfaceMeshData::default();let mut paint=SurfaceMeshData::default();let mut h=Structure{surface:&mut mesh,grid:&grid,west:0.,south:0.};
+                assert_eq!(roof.moorhead_frost,(town=="MnMoorhead"&&snow).then_some(clinic));roof.cover(&mut h,site,street,&mut paint);(mesh,paint,roof)};
+            let (a,pa,_)=draw("MnMoorhead",false);let (b,pb,roof)=draw("MnMoorhead",true);let n=a.positions.len();
+            assert_eq!(&b.positions[..n],a.positions.as_slice());assert_eq!(&b.colors[..n],a.colors.as_slice());assert_eq!(pa,pb);
+            assert!(b.positions.len()>n+24*6);
+            assert!(b.positions[n..].iter().all(|p|p[0]>=0.&&p[0]<=8.&&p[1]>roof.eave&&p[2]<=0.&&p[2]>=-8.));
+            let up=b.positions[n..].iter().zip(&b.normals[n..]).filter(|(_,n)|n[1]>0.99).collect::<Vec<_>>();
+            assert!(up.len()>=24);
+            // The roof above the clinic passes around the entire glazed base,
+            // instead of laying an opaque sheet across its end windows.
+            if clinic {assert!(up.iter().all(|(p,_)|p[1]<roof.eave+roof.rise||p[0]<=1.02||p[0]>=6.98||-p[2]<=2.26||-p[2]>=5.74));}
+        }
+    }
 
     #[test]
     fn st_paul_native_public_parapet_snow_preserves_clear_geometry() {
