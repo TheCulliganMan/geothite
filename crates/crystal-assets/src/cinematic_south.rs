@@ -1944,7 +1944,14 @@ fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
                 if let (Some(start),Some(next))=(at(distance),at(distance-1))
                     && staging_floor(data,room,start.0,start.1,&[AIDE])
                     && staging_floor(data,room,next.0,next.1,&[AIDE])
-                    && !room.events.coord_events.iter().any(|e| (e.x,e.y)==start || (e.x,e.y)==next)
+                    && !room.events.coord_events.iter().any(|e| {
+                        ((e.x,e.y)==start || (e.x,e.y)==next)
+                            // Preserve the original west-road actor approach
+                            // across the exact retained player-only relay.
+                            && !(x==0 && (e.x,e.y)==(3,y)
+                                && matches!((y,e.script_name.as_str()),
+                                    (18,"MnWTrailWardenNorth")|(19,"MnWTrailWardenSouth")))
+                    })
                 { walk=Some((start,step));break; }
             }
             if walk.is_some(){break;}
