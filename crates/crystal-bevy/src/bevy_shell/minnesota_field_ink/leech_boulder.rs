@@ -1,4 +1,4 @@
-//! The island's one authentic mossy glacial erratic. Retain its source
+//! Four authentic mossy glacial erratics in the mounted lake maps. Retain its source
 //! silhouette and mosaic, but replace the green baked backing and summer
 //! mineral cap with actual settled snow. No change to the adjacent forest.
 use super::{BattleTransitionTile,landscape::Light,Palette};
@@ -21,9 +21,9 @@ fn original(glyph:u8)->Option<[u8;64]> {
     Some(std::array::from_fn(|i|row[i]-b'0'))
 }
 pub(super) fn authentic(map:&str,bank:&str,block:u16,art:&[u8],glyph:u8,u:i32,v:i32,role:Option<&str>,palette:u8)->bool {
-    map=="MnLeechLake"&&bank=="mn_headwaters"&&block==0x86&&art==RECIPE
-        &&(100..104).contains(&u)&&(60..64).contains(&v)&&role==Some("WALL")&&palette==8
-        && RECIPE[((v-60)*4+u-100)as usize]==glyph&&original(glyph).is_some()
+    art==RECIPE&&role==Some("WALL")&&palette==8&&original(glyph).is_some()
+        &&crystal_core::northstar::leech_erratic::capture(map,bank,u,v,block,
+            u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,glyph.into())
 }
 pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light)->bool {
     let Some(original)=original(glyph)else{return false;};
@@ -44,6 +44,20 @@ pub(super) fn paint(tile:&mut BattleTransitionTile,glyph:u8,light:Light)->bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]fn mounted_itasca_reuses_ten_rock_glyphs_per_exact_site(){
+        let mut n=0;
+        for [x,y] in crystal_core::northstar::leech_erratic::ITASCA_ORIGINS {
+            for (i,&g) in RECIPE.iter().enumerate(){
+                let u=x+i as i32%4;let v=y+i as i32/4;
+                if original(g).is_none(){continue;}
+                assert!(authentic("MnLakeItasca","mn_headwaters",0x86,&RECIPE,g,u,v,Some("WALL"),8));
+                assert!(!authentic("MnLakeItasca","mn_headwaters",0x86,&RECIPE,g,u,v,Some("FLOOR"),8));
+                assert!(!authentic("MnLakeItasca","mn_headwaters",0x02,&RECIPE,g,u,v,Some("WALL"),8));
+                n+=1;
+            }
+        }
+        assert_eq!(n,30);
+    }
     #[test]fn exact_island_erratic_reinks_ten_glyphs_without_changing_any_shape(){
         let mut n=0;
         for (i,&g) in RECIPE.iter().enumerate(){

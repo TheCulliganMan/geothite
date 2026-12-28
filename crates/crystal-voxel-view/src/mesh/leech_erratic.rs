@@ -1,14 +1,20 @@
-//! Exact physical owner of the Leech Lake island's original glacial erratic.
+//! Exact physical owner of the compiled Leech and mounted Itasca erratics.
 use super::*;
 use bevy::prelude::IVec2;
 use crystal_core::northstar::leech_erratic as source;
 #[path="leech_erratic_art.rs"]
 mod art;
 const LABEL:&str="northstar/leech-island-erratic";
+const ITASCA_LABEL:&str="northstar/itasca-glacial-erratic";
 
 pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool]){
+    for (map,origin) in source::SITES {
+        append_site(mesh,frame,cells,g,claimed,map,origin);
+    }
+}
+fn append_site(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],map:&str,origin:[i32;2]){
     let local=|t:&VisualTile|frame.scenery_grid_origin_at(t.column,t.row)+IVec2::new(t.column as i32,t.row as i32);
-    let Some(tile)=cells.iter().find(|t|frame.scenery_map_at(t.column,t.row)=="MnLeechLake"&&local(t).to_array()==source::ORIGIN)else{return;};
+    let Some(tile)=cells.iter().find(|t|frame.scenery_map_at(t.column,t.row)==map&&local(t).to_array()==origin)else{return;};
     let (l,t)=(tile.column as usize,tile.row as usize);
     if l+4>g.width||t+4>g.height{return;}
     let base=mesh.footing_heights[t*g.width+l];
@@ -21,7 +27,7 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         {return;}
     }}
     let (west,_,north,_)=g.bounds(l,t);
-    let snow=crate::minnesota::frame_snow_cover(frame,"MnLeechLake",[102.,62.])>=0.5;
+    let snow=crate::minnesota::frame_snow_cover(frame,map,origin.map(|v|v as f32+2.))>=0.5;
     for y in 0..4{for x in 0..4{
         // Existing dry forest/lawn backing receives its own seasonal
         // substrate instead of the entire original flat rock picture.
@@ -36,12 +42,35 @@ pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&
         if normal.length_squared()>0.5{append_solid_quad(&mut mesh.solid,a.map(|p|p.to_array()),normal.to_array(),c);}
     }
     for y in t..t+4{claimed[y*g.width+l..y*g.width+l+4].fill(true);}
-    mark_authored_rect(mesh,g,[l,t,4,4],LABEL);
+    mark_authored_rect(mesh,g,[l,t,4,4],if map=="MnLakeItasca"{ITASCA_LABEL}else{LABEL});
 }
 
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn all_three_runtime_itasca_sites_claim_their_complete_source_only(){
+        use crate::mesh::tests as fixture;
+        for [x,y] in source::ITASCA_ORIGINS {
+            let src=source::RECIPE.into_iter().enumerate().map(|(i,g)|{
+                let mut s=fixture::source_with_tile(0x86,(i%4)as u8,(i/4)as u8,g);
+                s.tileset_id="mn_headwaters".into();s
+            }).collect();
+            let mut f=fixture::frame(4,4,src);f.map_id="MnLakeItasca".into();f.grid_origin=IVec2::new(x,y);
+            let g=GridGeometry{width:4,height:4,tile_width:1.,tile_height:1.,origin_x:0.,origin_z:0.};
+            let build=|f:&VisualWorldFrame|{
+                let mut mesh=TerrainMeshData{authored_cells:vec![None;16],footing_heights:vec![0.;16],..Default::default()};
+                let mut claimed=vec![false;16];
+                append(&mut mesh,f,&f.tiles.iter().collect::<Vec<_>>(),&g,&mut claimed);(mesh,claimed)
+            };
+            f.snow_ground=Some(false);let(clear,c)=build(&f);assert!(c.iter().all(|v|*v));
+            f.snow_ground=Some(true);let(snow,c)=build(&f);assert!(c.iter().all(|v|*v));
+            assert!(snow.authored_cells.iter().all(|v|*v==Some(ITASCA_LABEL)));
+            assert_eq!(snow.footing_heights,clear.footing_heights);
+            assert!(snow.solid.positions.len()>clear.solid.positions.len()&&snow.solid.colors.contains(&art::SNOW));
+            f.tiles[0].source.metatile_id=0x02;
+            let(wrong,c)=build(&f);assert!(c.iter().all(|v|!*v));assert!(wrong.solid.positions.is_empty());
+        }
+    }
     #[test]fn authentic_rock_claims_only_its_16_native_cells_and_keeps_footing(){
         use crate::mesh::tests as fixture;
         let src=source::RECIPE.into_iter().enumerate().map(|(i,g)|{

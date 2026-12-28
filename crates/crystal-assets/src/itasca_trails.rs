@@ -142,3 +142,22 @@ pub(super) const ROAD: &[Strip] = &[
     strip(1, 22, &[0xf5, 0xdf], &[0x05, 0x05]),
     strip(10, 22, &[0xec], &[0x01]),
 ];
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn actual_runtime_erratic_strips_match_the_exact_render_sites() {
+        // The landscape artist must use the mounted blocks, not the hosted
+        // pack's three pre-materialization lawn/forest blocks.
+        let actual=PARK.iter().flat_map(|strip|strip.after.iter().enumerate().filter_map(move |(i,&b)|{
+            (b==0x86).then_some(([(strip.x+i)as i32*4,strip.y as i32*4],strip.before[i]))
+        })).collect::<Vec<_>>();
+        assert_eq!(actual,vec![
+            (crystal_core::northstar::leech_erratic::ITASCA_ORIGINS[0],0x05),
+            (crystal_core::northstar::leech_erratic::ITASCA_ORIGINS[1],0x02),
+            (crystal_core::northstar::leech_erratic::ITASCA_ORIGINS[2],0x02),
+        ]);
+    }
+}
