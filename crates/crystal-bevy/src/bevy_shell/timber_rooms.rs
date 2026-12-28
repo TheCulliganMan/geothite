@@ -489,6 +489,28 @@ fn restore_champion_gallery_identity(
     true
 }
 #[cfg(feature = "voxel-view")]
+fn restore_mn_hall_of_fame_identity(
+    map:&str,bank:&str,dims:(u16,u16),x:i32,y:i32,raw_block:u16,raw_glyph:u8,tile:&mut VisualTileSource,
+)->bool {
+    if map!="MnLeagueHallOfFame"||bank!="mn_ely_register"||dims!=(11,7)||
+        !(0..44).contains(&x)||!(0..28).contains(&y){return false;}
+    let rows=[[0;11],[0,0,0,4,0,0,0,4,0,0,0],[0,0,0,4,4,4,4,4,0,0,0],
+        [0,0,0,4,4,4,4,4,0,0,0],[0,0,0,4,4,4,4,4,0,0,0],
+        [0,0,0,4,4,4,4,4,0,0,0],[0,0,0,0,0,0x5e,0,0,0,0,0]];
+    if rows[y as usize/4][x as usize/4]!=raw_block{return false;}
+    let phase=y as usize%4*4+x as usize%4;
+    let expected=match raw_block {
+        0=>5,4=>[68,69,69,70,84,85,85,86,69,70,68,69,85,86,84,85][phase],
+        0x5e=>[144,145,146,147,148,149,150,151,208,209,210,211,212,213,214,215][phase],
+        _=>return false,
+    };
+    if raw_glyph!=expected{return false;}
+    tile.tileset_id=Arc::from(bank);tile.metatile_id=raw_block;
+    tile.subtile_column=x.rem_euclid(4) as u8;tile.subtile_row=y.rem_euclid(4) as u8;
+    tile.tile_index=raw_glyph.into();true
+}
+
+#[cfg(feature = "voxel-view")]
 fn restore_winona_dry_floor_identity(
     map: &str, bank: &str, dims: (u16,u16), x: i32, y: i32,
     raw_block: u16, raw_glyph: u8, tile: &mut VisualTileSource,
@@ -576,6 +598,11 @@ impl Cache {
         raw_block: u16,
         raw_glyph: u8,
     ) {
+        #[cfg(feature = "voxel-view")]
+        if restore_mn_hall_of_fame_identity(
+            &source.map.map_name,&source.map.attributes.tileset_name,
+            (source.map.attributes.width,source.map.attributes.height),x,y,raw_block,raw_glyph,tile
+        ){return;}
         #[cfg(feature = "voxel-view")]
         if restore_winona_dry_floor_identity(
             &source.map.map_name, &source.map.attributes.tileset_name,

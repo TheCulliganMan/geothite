@@ -21,6 +21,49 @@ use super::{
 #[cfg(feature = "voxel-view")]
 #[test]
 #[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn restored_hall_of_fame_native_room_mesh_and_record_warp_receipt() {
+    use super::super::{publish_visual_world_frame,render_playfield};
+    use bevy::prelude::{IntoScheduleConfigs,Update};
+    use crystal_render_api::VisualWorldFrame;
+    let (root,runtime)=winona::load();
+    let name="MnLeagueHallOfFame";
+    let map=&runtime.data().maps[name];
+    assert_eq!((map.attributes.width,map.attributes.height),(11,7));
+    assert_eq!(map.attributes.tileset_name,"mn_ely_register");
+    assert_eq!(map.blocks.iter().filter(|&&b|b==0).count(),54);
+    assert_eq!(map.blocks.iter().filter(|&&b|b==4).count(),22);
+    assert_eq!(map.blocks.iter().filter(|&&b|b==0x5e).count(),1);
+    let bank=&runtime.data().tilesets[&map.attributes.tileset_name].collision;
+    assert!(bank["00"].iter().all(|v|v=="WALL"));
+    assert!(bank["04"].iter().all(|v|v=="FLOOR"));
+    assert_eq!(bank["5e"].iter().map(String::as_str).collect::<Vec<_>>(),["FLOOR","FLOOR","WARP_CARPET_DOWN","WARP_CARPET_DOWN"]);
+    let controller=fixture(&root,&runtime,name,(11,9));
+    let mut app=super::menu_render_test_app(controller.shell);
+    app.init_resource::<VisualWorldFrame>().add_systems(Update,publish_visual_world_frame.after(render_playfield));
+    app.update();app.update();
+    let f=app.world().resource::<VisualWorldFrame>();
+    assert!(f.active);
+    let before=app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum;
+    let mesh=crystal_voxel_view::audit_terrain_mesh_with_images(f,app.world().resource::<Assets<Image>>()).unwrap();
+    let mut owned=0;let mut warps=0;
+    for (i,t) in f.tiles.iter().enumerate(){
+        let x=f.grid_origin.x+t.column as i32;let z=f.grid_origin.y+t.row as i32;
+        if !(0..44).contains(&x)||!(0..28).contains(&z){continue;}
+        assert_eq!(mesh.authored_cells[i],Some("northstar/hall-of-fame"),"{x},{z} {:?}",t.source);
+        assert_eq!(mesh.footing_heights[i],0.);
+        owned+=1;
+        if f.boundary_warps.iter().any(|w|w.x==x/2&&w.y==z/2){warps+=1;}
+    }
+    assert!(owned>=600);
+    assert!(warps>=4);
+    assert!(mesh.solid.positions.iter().any(|p|p[1]>30.));
+    assert!(mesh.solid.uvs.iter().filter(|v|(84050.0..84900.0).contains(&v[0])&&(32528.0..33552.0).contains(&v[1])).count()>=owned*4);
+    assert_eq!(before,app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap().state_checksum);
+}
+
+#[cfg(feature = "voxel-view")]
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
 fn ice_operations_physical_native_receipt() {
     use super::super::{publish_visual_world_frame, render_playfield};
     use bevy::prelude::{IntoScheduleConfigs, Update};

@@ -1114,7 +1114,35 @@ fn ns_dispatcher_floor(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
     }
     return mix(timber,carpet*ns_weave(local,aa),smoothstep(0.28-aa,0.28+aa,edge));
 }
+// The restored Minnesota Hall of Fame: exactly its old broad burgundy
+// record court and axial gold-bound entry runner, not the raw beige donor.
+fn ns_hall_of_fame_floor(p:vec2<f32>,aa:f32)->vec3<f32> {
+    let oak=ns_wood(p,0.0,aa)*vec3<f32>(1.48,1.36,1.18);
+    let main=p-vec2<f32>(112.,64.);
+    let medge=min(min(main.x,128.-main.x),min(main.y,96.-main.y));
+    let runner=p-vec2<f32>(160.,160.);
+    let redge=min(min(runner.x,32.-runner.x),min(runner.y,64.-runner.y));
+    let edge=max(medge,redge);
+    let wine=vec3<f32>(0.27,0.052,0.082);
+    let gold=vec3<f32>(0.70,0.54,0.28);
+    let dark=vec3<f32>(0.10,0.024,0.046);
+    var rug=mix(wine,dark,ns_mask(edge,1.2,aa));
+    rug=mix(rug,gold,ns_band(edge,2.8,0.60,aa));
+    rug=mix(rug,dark,ns_band(edge,5.0,0.35,aa)*0.85);
+    rug=mix(rug,gold,ns_band(edge,6.4,0.25,aa)*0.82);
+    if medge>8.0 {
+        let dot=abs(fract(main/16.0+vec2<f32>(0.5))-vec2<f32>(0.5))*16.;
+        rug=mix(rug,gold,ns_mask(dot.x+dot.y,1.55,aa)*0.92);
+    }
+    if redge>4.0 && runner.y>50.0 {
+        let arrow=vec2<f32>(abs((fract(runner.x/16.)-0.5)*16.),runner.y-56.);
+        let mark=ns_band(arrow.y+arrow.x,2.0,0.64,aa)*ns_mask(arrow.x,4.3,aa)*ns_mask(abs(arrow.y),3.3,aa);
+        rug=mix(rug,gold,mark);
+    }
+    return mix(oak,rug*ns_weave(p,aa),smoothstep(0.25-aa,0.25+aa,edge));
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind==22.0 {return ns_hall_of_fame_floor(p,aa);}
     if kind==21.0 {
         let local=p-vec2<f32>(64.,176.);
         let edge=min(min(local.x,32.-local.x),min(local.y,16.-local.y));
@@ -1661,7 +1689,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
-        && in.uv.y>=10000.0 && in.uv.y<32528.0;
+        && in.uv.y>=10000.0 && in.uv.y<33552.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
         ns_floor_kind = k;
@@ -2555,6 +2583,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         response=select(select(vec3<f32>(0.42,0.035,0.55),vec3<f32>(0.64,0.035,0.55),k<=2.0),vec3<f32>(0.94,0.02,0.18),cloth);
         if k>=15.0 && k<=17.0 { response=vec3<f32>(0.63,0.045,0.43); }
         if k==18.0 { response=vec3<f32>(0.64,0.035,0.55); }
+        if k==22.0 { response=vec3<f32>(0.76,0.023,0.30); }
     }
 
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }

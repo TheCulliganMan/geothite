@@ -47,6 +47,8 @@ mod beach_banks;
 #[path = "mesh/enclosed_ponds.rs"]
 mod enclosed_ponds;
 mod expedition;
+#[path = "mesh/hall_of_fame_mn.rs"]
+mod hall_of_fame_mn;
 #[path = "mesh/johto_shore.rs"]
 mod johto_shore;
 #[path = "mesh/kanto_paving.rs"]
