@@ -2521,6 +2521,30 @@ mod tests {
     }
 
     #[test]
+    fn encore_note_keeps_both_poster_choices_and_repeatable_puzzle() {
+        let pack = format!("{CURRENT}+{}", crystal_assets::northstar_friend::BEACON);
+        let mut flags = BTreeSet::new();
+        let index=(0..super::current::trip_count(&pack)).find(|&i| super::Trip::at(i,&flags,&pack).title=="A PAINTED ENCORE").expect("actual Encore trip");
+        let start=super::Trip::at(index,&flags,&pack);
+        assert!(start.clues.join(" ").contains("ASK HOST TO PAINT. CHOOSE EITHER POSTER."));
+        flags.insert("EVENT_MN_ENCORE_POSTER".into());
+        for (sun, poster) in [(false,"GRAY RIVER"),(true,"COPPER SUN")] {
+            if sun { flags.insert("EVENT_MN_ENCORE_SUN".into()); }
+            let music=super::Trip::at(index,&flags,&pack);
+            let clue=music.clues.join(" ");
+            assert!(clue.contains(poster));
+            assert!(clue.contains("ASK PIANIST. ECHO TUNE OR PLAY AGAIN."));
+            assert!(!clue.contains("HIGH LOW") && !clue.contains("LOW HIGH"));
+            assert!(music.clues.iter().all(|line| line.len()<=24));
+        }
+        flags.insert("EVENT_MN_ENCORE_PLAYED".into());
+        assert!(super::Trip::at(index,&flags,&pack).clues.join(" ").contains("MYSTERYBERRY"));
+        flags.insert("EVENT_MN_ENCORE_GIFT".into());
+        assert!(super::Trip::at(index,&flags,&pack).clues.join(" ").contains("BAND"));
+        assert!(start.clues.iter().all(|line| line.len()<=24));
+    }
+
+    #[test]
     fn beacon_routes_follow_the_player_in_either_order() {
         let pack = format!("{CURRENT}+{BEACON}");
         let badges = [true; 8];

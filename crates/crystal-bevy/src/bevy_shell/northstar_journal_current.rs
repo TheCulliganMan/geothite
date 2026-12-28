@@ -1042,16 +1042,16 @@ fn poster(flags: &BTreeSet<String>, _pack: &str) -> Trip {
             } else {
                 "TAKE YOUR GRAY RIVER TO"
             },
-            "THE MUSIC ROOM IN NORTH",
-            "MINNEAPOLIS, WEST OF THE",
-            "LIBRARY. ECHO THE TUNE.",
+            "NORTH MUSIC ROOM, W OF",
+            "LIBRARY. ASK PIANIST.",
+            "ECHO TUNE OR PLAY AGAIN.",
         ]
     } else {
         [
-            "PAINT A CONCERT POSTER",
-            "IN MINNEAPOLIS. FIND THE",
-            "ARTS STUDIO EAST OF THE",
-            "FOUNDRY MUSEUM.",
+            "ARTS STUDIO E OF FOUNDRY",
+            "MUSEUM IN MINNEAPOLIS.",
+            "ASK HOST TO PAINT.",
+            "CHOOSE EITHER POSTER.",
         ]
     };
     Trip {
