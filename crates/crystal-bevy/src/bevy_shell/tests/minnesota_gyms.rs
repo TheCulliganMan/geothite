@@ -4659,3 +4659,47 @@ fn cinematic_orlis_pine_badge_fulfills_signed_mine_permit_before_tm() {
     mark_runtime_snapshot_dirty(&mut c.shell);press(&mut c,GameButton::Up);press(&mut c,GameButton::A);finish(&mut c);
     assert!(event(&c,TM));assert_eq!(c.shell.shell.session().state().bag.quantity(item),99);
 }
+
+#[test]
+#[ignore = "one native mine rival battle from an explicit witnessed drill checkpoint"]
+fn cinematic_reed_first_mine_defeat_really_yields_and_points_around_motor_bank() {
+    const MAP:&str="MnIronDrillCore";
+    const REED:&str="MN_NDRILL_REED";
+    const WON:&str="EVENT_MN_REED_MINE_DEFEATED";
+    let (root,r)=super::winona::load();
+    let map=&r.data().maps[MAP];
+    assert!(map.scripts.contains_key("MnN2NorthReedYield"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(REED)&&(o.x,o.y)==(10,10)));
+    let mut c=super::interior_life::fixture(&root,&r,MAP,(10,11));
+    let state=c.shell.shell.session_mut().state_mut();
+    state.badges.johto=[true,true,true,true,true,true,true,false];
+    for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..7] {state.flags.set_engine_flag(flag,true).expect("prior badges");}
+    for flag in ["EVENT_MN_HEADWATERS_REPORT","EVENT_MN_DEPOT_FOREMAN_DEFEATED","EVENT_MN_DRILL_FEED_ISOLATED",
+        "EVENT_MN_DRILL_TEST_WITNESSED"] {state.flags.set_event_flag(flag,true).expect("declared prior mine access and witnessed real drill");}
+    for (species,movement) in [("BOREALYNX","FLAMETHROWER"),("VALORYTHM","THUNDERBOLT"),("MUSKETUNGE","SURF")] {
+        let mut p=r.data().create_pokemon(species,92,Dv::default()).expect("trained original mine partner");
+        assert!(p.species.tmhm_learnset.iter().any(|m|m==movement));
+        p.moves.retain(|m|m.name!=movement);p.moves.insert(0,LearnedMove{name:movement.into(),current_pp:r.data().moves[movement].pp,pp_ups:0});p.moves.truncate(4);
+        assert!(state.storage.party.add_pokemon(p));
+    }
+    state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut c.shell);
+    assert!(!event(&c,WON));press(&mut c,GameButton::Up);press(&mut c,GameButton::A);
+    battle(&mut c,false);
+    super::northstar_ice_lair::page(&mut c,"MnNDrillReedAfterText");
+    assert!(event(&c,WON));assert!(!event(&c,"EVENT_MN_DRILL_STOPPED"));assert!(!event(&c,"EVENT_MN_MINE_INSTRUMENT_RECOVERED"));
+    assert_eq!(c.snapshot().expect("genuine rival yielded").visible_object_runtime_tiles[REED],crystal_core::world::map::TilePosition::new(11,10));
+    assert_eq!(at(&mut c),(10,11));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+        c.save(dir.join("26-reed-motor.crystalsave")).expect("actual local rival outcome checkpoint");
+        c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","26-reed-motor").expect("native frame");
+    }
+    super::winona::cinematic_read(&mut c,"MnNDrillReedAfterText",&["south around","north up the east aisle","DRILL MOTOR","northeast corner"]);
+    c=continue_save(&mut c,&root,&r);assert!(event(&c,WON));assert!(!event(&c,"EVENT_MN_DRILL_STOPPED"));
+    assert_eq!(c.snapshot().expect("continued live rival pose").visible_object_runtime_tiles[REED],crystal_core::world::map::TilePosition::new(11,10));
+    assert!(!c.snapshot().expect("no replay").ui.text_window_open);
+    // Follow actual navigable floor south, east, then north to the real
+    // northeast motor's west approach; do not operate it in this test.
+    for point in [(10,13),(10,15),(17,15),(17,5),(17,4)] {walk_to(&mut c,&r,point);}
+    assert_eq!(at(&mut c),(17,4));assert!(!event(&c,"EVENT_MN_DRILL_STOPPED"));
+}

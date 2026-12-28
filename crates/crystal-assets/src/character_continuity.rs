@@ -368,21 +368,21 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnNDrillReedAfterText",
                 &[
                     "REED: I can't stay here. HALE needs a boss at the BOUNDARY WATERS intake.",
-                    "FINN: Shut off the DRILL MOTOR! Northeast corner!",
+                    "FINN: Go south around the machinery bank, then north up the east aisle. Shut off the DRILL MOTOR in the northeast corner!",
                 ],
             ),
             (
                 "MnBlueMineGiveText",
                 &[
                     "REED: VOSS's signature got me this job. HALE will see who cost me my crew!",
-                    "FINN: Stop the DRILL MOTOR! Northeast corner!",
+                    "FINN: Go south around the machinery bank, then north up the east aisle. Stop the DRILL MOTOR in the northeast corner!",
                 ],
             ),
             (
                 "MnBlueMineKeepText",
                 &[
                     "REED: HALE took my pay when I lost that slip. Now this shift too!",
-                    "FINN: Stop the DRILL MOTOR! Northeast corner!",
+                    "FINN: Go south around the machinery bank, then north up the east aisle. Stop the DRILL MOTOR in the northeast corner!",
                 ],
             ),
             (
