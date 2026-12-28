@@ -2160,7 +2160,44 @@ impl GameDataSet {
                 Ok(())
             })?;
         }
-        edit(self, "MnBoundaryLanding", |_, room| {
+        edit(self, "MnBoundaryLanding", |data, room| {
+            // The permanent worker holds the actual west lock, not the
+            // generic brief-stage sailor. Let him approach its controls
+            // while the player remains on the ordinary adjacent talk tile.
+            const WORKER:&str="MN_BASIN_WORKER";
+            let native_gate=room.events.bg_events.iter().any(|e|(e.x,e.y)==(32,51)&&e.script=="MnBasinWestGate");
+            if native_gate && room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(WORKER)&&o.script==WORKER
+                && (o.x,o.y)==(39,49)&&o.move_range_x==0&&o.move_range_y==0)
+                && [(38,49),(38,50),(37,50),(36,50),(35,50)].into_iter().all(|(x,y)|floor(data,room,x,y))
+            {
+                let worker=room.scripts.get_mut(WORKER).and_then(Value::as_array_mut).context("actual west sluice worker")?;
+                let gate=worker.iter().position(|r|*r==c("setevent", &["EVENT_MN_BASIN_WORKER"])).context("real west lock receipt")?;
+                ensure!(worker[gate+1..].starts_with(&[c("changeblock", &["32","50","1"]),c("refreshmap", &[])])
+                    && worker.last()==Some(&c("jumptext", &["MnBasinWorkerText"])),"west lock source changed");
+                worker.insert(gate,c("scall", &["MnN2LateBasinWorkerLocalIn"]));
+                worker.pop();worker.push(c("scall", &["MnN2LateBasinWorkerLocalClick"]));
+                worker.extend(say("MnBasinWorkerText"));
+                worker.extend([c("scall", &["MnN2LateBasinWorkerLocalOut"]),c("end", &[])]);
+                put(room,"MnN2LateBasinWorkerEnd",end());
+                for (local,body) in [("MnN2LateBasinWorkerLocalIn","MnN2LateBasinWorkerApproach"),
+                    ("MnN2LateBasinWorkerLocalClick","MnN2LateBasinWorkerClick"),("MnN2LateBasinWorkerLocalOut","MnN2LateBasinWorkerRestore")] {
+                    put(room,local,vec![c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["39","MnN2LateBasinWorkerEnd"]),
+                        c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["50","MnN2LateBasinWorkerEnd"]),c("sjump", &[body])]);
+                }
+                for (label,steps) in [("MnN2LateBasinWorkerWalk",&["LEFT","DOWN","LEFT","LEFT","LEFT"][..]),
+                    ("MnN2LateBasinWorkerBack",&["RIGHT","RIGHT","RIGHT","UP","RIGHT"][..])] {
+                    let mut movement=steps.iter().map(|dir|c("step", &[*dir])).collect::<Vec<_>>();movement.push(c("step_end", &[]));put(room,label,movement);
+                }
+                put(room,"MnN2LateBasinWorkerApproach",vec![c("applymovement", &[WORKER,"MnN2LateBasinWorkerWalk"]),
+                    c("turnobject", &[WORKER,"LEFT"]),c("setlasttalked", &[WORKER]),c("end", &[])]);
+                put(room,"MnN2LateBasinWorkerClick",vec![c("playsound", &["SFX_STRENGTH"]),c("waitsfx", &[]),c("pause", &["8"]),c("end", &[])]);
+                put(room,"MnN2LateBasinWorkerRestore",vec![c("applymovement", &[WORKER,"MnN2LateBasinWorkerBack"]),
+                    c("faceobject", &[WORKER,"PLAYER"]),c("setlasttalked", &["-1"]),c("end", &[])]);
+                text(room,"MnBasinWorkerText",&[
+                    "WORKER: There! The west lock is released. ICE told me those crates were fishing gear. I didn't know they were draining the lake!",
+                    "Take the open west path to the brass valve. Then follow the west basin to BARBELISK trapped in the net below the falls.",
+                ]);
+            }
             text(
                 room,
                 "MnBasinFreightPlanText",
