@@ -900,17 +900,49 @@ impl GameDataSet {
                 "SPRITE_COOLTRAINER_F",
                 "MnN2LateCaptainText",
             );
-            let mut done = vec![
-                c("disappear", &["MN_N2_LATE_FREIGHTGUARD"]),
-                c("scall", &[&captain]),
-            ];
+            let mut done = vec![c("disappear", &["MN_N2_LATE_FREIGHTGUARD"])];
+            // The captain's existing manifest now has a real local source:
+            // the permanent loader hands over his copied cargo tag after
+            // Voss's genuine defeat. Keep the three optional conveyor
+            // controls, their item flags and the player's landing unchanged.
+            const LOADER:&str="MnBellLoader";
+            let show_loader=(room.attributes.width,room.attributes.height)==(10,6)
+                && room.objects.iter().any(|o|o.object_identifier.as_deref()==Some(LOADER)&&o.script==LOADER
+                    && (o.x,o.y)==(2,7)&&o.move_range_x==0&&o.move_range_y==0)
+                && [(3,7),(4,7),(5,7),(6,7),(6,8)].into_iter().all(|(x,y)|floor(data,room,x,y))
+                && room.events.bg_events.iter().any(|e|(e.x,e.y)==(10,5)&&e.script=="MnBellGold");
+            if show_loader {
+                for (label,steps) in [("MnN2LateFreightLoaderWalk",&["RIGHT","RIGHT","RIGHT","RIGHT","DOWN"][..]),
+                    ("MnN2LateFreightLoaderReturn",&["UP","LEFT","LEFT","LEFT","LEFT"][..])] {
+                    let mut moves=steps.iter().map(|dir|c("step", &[*dir])).collect::<Vec<_>>();moves.push(c("step_end", &[]));
+                    put(room,label,moves);
+                }
+                put(room,"MnN2LateFreightLoaderEnd",end());
+                for (label,local) in [("MnN2LateFreightLoaderIfLocal","MnN2LateFreightLoaderAct"),
+                    ("MnN2LateFreightLoaderReturnIfLocal","MnN2LateFreightLoaderRestore")] {
+                    put(room,label,vec![c("readvar", &["VAR_XCOORD"]),c("ifnotequal", &["8","MnN2LateFreightLoaderEnd"]),
+                        c("readvar", &["VAR_YCOORD"]),c("ifnotequal", &["10","MnN2LateFreightLoaderEnd"]),c("sjump", &[local])]);
+                }
+                text(room,"MnN2LateFreightLoaderText",&[
+                    "LOADER: I copied the delivery tag before that man took over the hold. Look, those numbers match your pump serials!",
+                    "Captain! Here's the copy of the order. I kept it under my clipboard.",
+                ]);
+                let mut acted=vec![c("appear", &[LOADER]),c("applymovement", &[LOADER,"MnN2LateFreightLoaderWalk"]),
+                    c("faceobject", &[LOADER,"PLAYER"]),c("showemote", &["EMOTE_HAPPY",LOADER,"12"]),c("setlasttalked", &[LOADER])];
+                acted.extend(say("MnN2LateFreightLoaderText"));acted.push(c("end", &[]));put(room,"MnN2LateFreightLoaderAct",acted);
+                put(room,"MnN2LateFreightLoaderRestore",vec![c("applymovement", &[LOADER,"MnN2LateFreightLoaderReturn"]),
+                    c("turnobject", &[LOADER,"RIGHT"]),c("setlasttalked", &["-1"]),c("end", &[])]);
+                done.push(c("scall", &["MnN2LateFreightLoaderIfLocal"]));
+            }
+            done.push(c("scall", &[&captain]));
             done.extend(say("MnN2LateCaptainText"));
             done.extend([
                 c("setevent", &[BRIEF]),
                 c("setevent", &[SHIP]),
                 c("disappear", &["MN_N2_LATE_FREIGHTCAPTAIN"]),
-                c("end", &[]),
             ]);
+            if show_loader {done.push(c("scall", &["MnN2LateFreightLoaderReturnIfLocal"]));}
+            done.push(c("end", &[]));
             put(room, DONE, done);
             scene_table(
                 data,
