@@ -1,4 +1,4 @@
-//! Dimensional equivalents of just nine original Mankato source prints.
+//! Dimensional equivalents of just ten original Mankato source prints.
 //! The original indexed art/ink identity is shared with the LCD renderer;
 //! no generic floor stamp is reinterpreted and no gameplay object moves.
 use super::*;
@@ -137,6 +137,23 @@ impl TileArt<'_> {
         }
     }
 
+    fn millwheel(&mut self) {
+        let [gold, ivory, bronze, recess] = [0, 1, 2, 3].map(|i| self.tint(i));
+        // Flush bronze/ivory civic inlay, not a physical wheel standing up.
+        // Retain original round eight-spoke silhouette and compact center.
+        self.oval([8., 8.], [7.4, 7.4], 0.006, recess);
+        self.arch_line([8., 8.], [6.85, 6.85], 0.85, 0.014, gold, true);
+        self.arch_line([8., 8.], [6.10, 6.10], 0.33, 0.020, bronze, true);
+        for i in 0..8 {
+            let a = i as f32 * TAU / 8.;
+            let p = [8. + a.cos() * 1.25, 8. + a.sin() * 1.25];
+            let q = [8. + a.cos() * 5.9, 8. + a.sin() * 5.9];
+            self.stroke(p, q, 0.93, 0.024, bronze);
+            self.stroke(p, q, 0.55, 0.030, ivory);
+        }
+        self.oval([8., 8.], [1.65, 1.65], 0.033, gold);
+        self.oval([8., 8.], [0.76, 0.76], 0.036, recess);
+    }
     fn cup(&mut self) {
         let [pale, brass, plum, deep] = [0, 1, 2, 3].map(|i| self.tint(i));
         // Same lilac cup and bronze/pale original colors, a continuous
@@ -258,6 +275,13 @@ impl TileArt<'_> {
     }
 }
 
+fn wheel_source(x: i32, y: i32, b: u16, glyph: u16) -> bool {
+    (60..62).contains(&x)
+        && (44..46).contains(&y)
+        && b == 4
+        && glyph == if x == 61 && y == 45 { 3 } else { 5 }
+}
+
 fn winona_slab_cell(s: &crystal_render_api::VisualTileSource, x: i32, y: i32) -> bool {
     if !(24..=25).contains(&y) {
         return false;
@@ -314,6 +338,7 @@ pub(super) fn append(
     {
         return true;
     }
+    let wheel = matches!(kind, Some(MankatoPrint::Millwheel));
     let (b, glyph) = if slabs || matches!(kind, Some(MankatoPrint::Cup | MankatoPrint::Arch)) {
         (1, 6)
     } else {
@@ -334,6 +359,9 @@ pub(super) fn append(
                     && !t.priority
                     && (if winona {
                         winona_slab_cell(s, local.x + x, local.y + y)
+                    } else if wheel {
+                        s.tileset_id.as_ref() == "johto"
+                            && wheel_source(local.x + x, local.y + y, s.metatile_id, s.tile_index)
                     } else {
                         s.tileset_id.as_ref() == "johto"
                             && s.metatile_id == b
@@ -344,10 +372,18 @@ pub(super) fn append(
                             (local.x + x).rem_euclid(4) as u8,
                             (local.y + y).rem_euclid(4) as u8,
                         ]
-                    && matches!(
+                    && (matches!(
                         surface.shapes[i],
                         CellShape::Flat | CellShape::PlaneAt { height: 0. }
-                    )
+                    ) || (wheel
+                        && s.tile_index == 3
+                        && matches!(
+                            surface.shapes[i],
+                            CellShape::Cutout {
+                                solid: crate::profile::SolidKind::Flower,
+                                ..
+                            }
+                        )))
                     && (surface.heights[i] - base).abs() < unit * 0.005
             })
         })
@@ -355,7 +391,7 @@ pub(super) fn append(
         return true;
     }
     // Also refuse a grade interpolated within source cells, not only changes
-    // between their center supports. All current nine native source prints
+    // between their center supports. All current ten native source prints
     // are flat and the newly drawn motifs are themselves level.
     if let Some(field) = &surface.field {
         let (w, _, n, _) = g.bounds(start.x as usize, start.y as usize);
@@ -418,6 +454,7 @@ pub(super) fn append(
     };
     match kind {
         Some(MankatoPrint::Cup) => art.cup(),
+        Some(MankatoPrint::Millwheel) => art.millwheel(),
         Some(MankatoPrint::Arch) => art.bridge(),
         Some(MankatoPrint::Aster) => art.aster(),
         Some(MankatoPrint::Fern) => art.fern(),
@@ -440,12 +477,15 @@ mod tests {
                 prints.push(p);
             }
         });
-        assert_eq!(prints.len(), 9);
+        assert_eq!(prints.len(), 10);
         for print in prints {
             let kind = minnesota_places::mankato_print(&print).unwrap();
             let width = (print.art[0].len() / 8) as u32;
             let height = 2u32;
-            let (b, glyph) = if matches!(kind, MankatoPrint::Cup | MankatoPrint::Arch) {
+            let (b, glyph) = if matches!(
+                kind,
+                MankatoPrint::Cup | MankatoPrint::Arch
+            ) {
                 (1, 6)
             } else {
                 (2, 5)
@@ -457,6 +497,11 @@ mod tests {
                     .map(|i| {
                         let x = i % width + print.x as u32 * 2;
                         let y = i / width + print.y as u32 * 2;
+                        let (b, glyph) = if kind == MankatoPrint::Millwheel {
+                            (4, if x == 61 && y == 45 { 3 } else { 5 })
+                        } else {
+                            (b, glyph)
+                        };
                         source_with_tile(b, (x % 4) as u8, (y % 4) as u8, glyph)
                     })
                     .collect(),
@@ -494,7 +539,10 @@ mod tests {
                     x >= 0. && x <= width as f32 * 8. && z >= 0. && z <= 16. && y >= 0. && y < 8.,
                     "{kind:?}: {x},{y},{z}"
                 );
-                if matches!(kind, MankatoPrint::Cup | MankatoPrint::Arch) {
+                if matches!(
+                    kind,
+                    MankatoPrint::Cup | MankatoPrint::Arch | MankatoPrint::Millwheel
+                ) {
                     assert!(y < 0.1);
                 }
             }

@@ -58,6 +58,7 @@ pub fn draw(map: &str, put: &mut impl FnMut(Print)) {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MankatoPrint {
     Cup,
+    Millwheel,
     Arch,
     Aster,
     Fern,
