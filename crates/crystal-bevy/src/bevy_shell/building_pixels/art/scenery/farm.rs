@@ -114,9 +114,9 @@ impl Sprite {
                 1,
                 &[
                     LINE,
-                    if dx < 0 { ICE } else { SLATE[3] },
-                    SLATE[2],
-                    SLATE[1],
+                    if self.snow { SNOW } else if dx < 0 { ICE } else { SLATE[3] },
+                    if self.snow { 0xd1e7f1 } else { SLATE[2] },
+                    if self.snow { ICE } else { SLATE[1] },
                     LINE,
                     IVORY[4],
                     IVORY[3],
@@ -186,13 +186,16 @@ impl Sprite {
                 continue;
             }
             self.rect(x, top + 1, 1, 25 + bow - top, SLATE[shade]);
+            if self.snow {let run=(24+bow-top).max(1);let cover=(run*3/4+(x%4)-1).clamp(1,run);
+                self.rect(x,top+1,1,cover,SNOW);self.dot(x,top+cover+1,ICE);}
+
             self.rect(x, 26 + bow, 1, 75, STONE[shade]);
             self.courses(x, 24 + bow, 1, &[LINE, ICE, SLATE[2], LINE]);
             for y in (34..99).step_by(10) {
                 self.courses(x, y + bow, 1, &[STONE[1], STONE[shade.max(3)]]);
             }
         }
-        self.courses(69, 3, 11, &[LINE, ICE, SLATE[3], SLATE[1], LINE]);
+        self.courses(69,3,11,if self.snow{&[LINE,SNOW,ICE,SLATE[1],LINE]}else{&[LINE,ICE,SLATE[3],SLATE[1],LINE]});
         for x in [84, 91] {
             self.rect(x, 21, 2, 79, LINE);
             self.rect(x, 22, 1, 77, SLATE[3]);

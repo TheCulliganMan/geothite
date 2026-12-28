@@ -63,6 +63,7 @@ impl Sprite {
                     self.rect(u + step, y - 5 - step / 2, 4, 9, CEDAR[2]);
                 }
                 self.girder((u - 1, y - 4), (u + 6, y - 4 - rise), CEDAR[4]);
+                if self.snow && j==2 { for step in 0..9 {self.rect(u+step,y-6-step/2,8,2,SNOW);self.dot(u+step,y-4-step/2,ICE);} }
                 for dy in -6i32..=6 {
                     for dx in -6i32..=6 {
                         let ink = match dx * dx + dy * dy {
@@ -122,7 +123,7 @@ impl Sprite {
                     (1, 1) => BERRY[0],
                     _ => BERRY[2],
                 };
-                self.dot(x, y, color);
+                self.dot(x,y,if self.snow&&y<35&&(x+3)%8<5{ICE}else{color});
             }
         }
         self.courses(77, 53, 40, &[LINE, BEAM, BEAM, LINE, LINE]);
@@ -144,6 +145,8 @@ impl Sprite {
                 let ink = match mark {
                     b'o' => LINE,
                     b'b' => BEAM,
+                    b'r' if self.snow&&row<4 => SNOW,
+                    b'R' if self.snow&&row<4 => ICE,
                     b'r' => BERRY[3],
                     b'R' => BERRY[2],
                     b's' => IVORY[3],

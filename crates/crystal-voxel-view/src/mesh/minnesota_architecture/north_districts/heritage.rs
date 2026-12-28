@@ -154,7 +154,7 @@ pub(super) fn append(
         let (west, _, north, _) = g.bounds(l, t);
         let (_, east, _, south) = g.bounds(l + w - 1, t + d - 1);
         let snow =
-            crate::minnesota::snow_at(mesh.snow_ground, site.map, site.door.map(|v| v as f32 * 2.))
+            crate::minnesota::frame_snow_cover(frame, site.map, site.door.map(|v| v as f32 * 2.))
                 >= 0.5;
         // Permanent opaque foundation closes any gaps under the sculpted
         // building, within the same old blocked course (never the warp).
@@ -166,7 +166,7 @@ pub(super) fn append(
                     &mut mesh.solid,
                     [[a, 0., n], [a, 0., z], [b, 0., z], [b, 0., n]],
                     Vec3::Y.to_array(),
-                    [0.35, 0.36, 0.32, 1.],
+                    if snow {[0.78,0.86,0.91,1.]}else{[0.35,0.36,0.32,1.]},
                 );
             }
         }
