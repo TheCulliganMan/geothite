@@ -2541,3 +2541,23 @@ fn evolved_ice_fence_quadrupeds_keep_all_four_native_feet_and_open_rail_attachme
         }
     }
 }
+
+#[test]
+fn talursa_cliff_slabs_and_six_columns_remain_rooted_during_native_bear_motion() {
+    let rig=fixture("talursa");check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("adult broad angular dorsal basalt slab")).count(),5);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("adult exposed broken basalt flank column")).count(),6);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("plantigrade paw")).count(),4);
+    assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains("grounded ivory claw")).count(),12);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for (i,clip) in Clip::ALL.into_iter().enumerate() {
+        for step in 0..=8 {
+            rig.sample_into(clip,step as f32/8.*rig.clip(clip).duration,Playback::Clamp,&mut pose).expect("native cliff bear pose");
+            check_attachments(&rig,&pose,i*9+step);
+        }
+    }
+    for step in 0..=16 {
+        let t=step as f32/16.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);check_attachments(&rig,&pose,Clip::ALL.len()*9+step);
+    }
+}

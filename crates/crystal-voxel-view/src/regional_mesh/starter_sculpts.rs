@@ -1726,6 +1726,24 @@ mod tests {
     }
 
     #[test]
+    fn talursa_dorsal_angular_slabs_are_distinct_from_its_exposed_flank_columns() {
+        let p: Vec<_> = BEARS.parts.iter().filter(|p| p.species == "talursa").collect();
+        let span = |part: &Part, axis: usize| {
+            part.positions.iter().map(|v| v[axis]).fold(f32::NEG_INFINITY, f32::max)
+                - part.positions.iter().map(|v| v[axis]).fold(f32::INFINITY, f32::min)
+        };
+        let slabs: Vec<_> = p.iter().filter(|p| p.name == "adult broad angular dorsal basalt slab").collect();
+        let columns: Vec<_> = p.iter().filter(|p| p.name == "adult exposed broken basalt flank column").collect();
+        assert_eq!(slabs.len(), 5);
+        assert_eq!(columns.len(), 6);
+        assert!(slabs.iter().filter(|p| span(p, 0) > 35.).count() == 4);
+        assert!(columns.iter().all(|p| span(p, 1) > 30. && span(p, 1) > 1.5*span(p, 0)));
+        assert!(slabs.iter().chain(columns.iter()).all(|p| p.joint == "body"));
+        assert!(p.iter().map(|p| p.positions.len()).sum::<usize>() < 16_500);
+        assert_eq!(BEARS.parts.iter().filter(|p| p.species == "cubluff" && p.name == "basalt cliff growth").count(), 3);
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
