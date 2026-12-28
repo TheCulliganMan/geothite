@@ -7,7 +7,7 @@ import {chromium} from 'playwright';
 
 const base=process.argv[2],out=process.argv[3];
 if (!base) throw Error('Usage: node tools/guide-habitats-browser.mjs URL [DIR]');
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,args:['--disable-gpu']});
 const results=[];
 try {
   for (const mobile of [false,true]) {
