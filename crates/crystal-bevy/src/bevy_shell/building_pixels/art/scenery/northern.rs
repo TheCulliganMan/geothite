@@ -6,6 +6,23 @@ use super::super::{
     STONE, Sprite,
 };
 
+/// Original 11-pixel fallen cedar cross-section. Snow settles onto the
+/// rising bark and irregular moss crests; the shaded lower bark and the
+/// exposed saw-cut end are still their actual wood.
+fn cedar_trunk_inks(x:i32,snow:bool)->[u32;11] {
+    let mut p=[LINE,CEDAR[4],CEDAR[3],CEDAR[2],CEDAR[1],CEDAR[2],CEDAR[2],CEDAR[1],BEAM,BEAM,LINE];
+    if snow {
+        let drift=if x.rem_euclid(17)<12{3}else{2};
+        p[1]=SNOW;
+        p[2]=if x.rem_euclid(11)<9{0xdbeef1}else{ICE};
+        if drift==3{p[3]=0xa2c5d1;}
+    }
+    p
+}
+fn cedar_moss_inks(snow:bool)->[u32;3] {
+    if snow {[PINE[0],SNOW,ICE]}else{[PINE[1],PINE[3],PINE[2]]}
+}
+
 impl Sprite {
     fn shelf(&mut self, x: i32, y: i32, r: i32, rise: i32, seed: i32) {
         let granite = [0x28364a, 0x495c6c, 0x7c8291, 0xacaca8, 0xe3dac0];
@@ -87,7 +104,9 @@ impl Sprite {
             self.greenery(x + 7, end - 2 * i - 9, 1);
         }
         for (x, dy) in [(27, -7), (41, -11), (56, -4)] {
-            self.brace((x, end - x / 8), (x - 7, end - x / 8 + dy), CEDAR);
+            let mut bark=CEDAR;
+            if self.snow { bark[4]=0xdbeef1; }
+            self.brace((x, end - x / 8), (x - 7, end - x / 8 + dy), bark);
         }
         for x in 10..w - 10 {
             let y = end - x * 11 / w;
@@ -95,13 +114,10 @@ impl Sprite {
                 x,
                 y - 5,
                 1,
-                &[
-                    LINE, CEDAR[4], CEDAR[3], CEDAR[2], CEDAR[1], CEDAR[2], CEDAR[2], CEDAR[1],
-                    BEAM, BEAM, LINE,
-                ],
+                &cedar_trunk_inks(x,self.snow),
             );
             if x % 14 < 8 {
-                self.courses(x, y - 5, 1, &[PINE[1], PINE[3], PINE[2]]);
+                self.courses(x, y - 5, 1, &cedar_moss_inks(self.snow));
             }
         }
         self.motif(
@@ -206,4 +222,27 @@ impl Sprite {
             self.courses(x, h - 5 - x % 3, 6, &[SNOW, 0xd4f5ff, ICE]);
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn fallen_cedar_powder_keeps_its_original_bark_endgrain_and_moss_silhouette() {
+    let clear=[LINE,CEDAR[4],CEDAR[3],CEDAR[2],CEDAR[1],CEDAR[2],CEDAR[2],CEDAR[1],BEAM,BEAM,LINE];
+    // The actual five Preserve landmark source plots are 96x64 (2),
+    // 128x32 (1), and 96x32 (2). All have the same native trunk course.
+    for width in [96,128] {
+        let mut caps=0;
+        let mut shallow=0;
+        for x in 10..width-10 {
+            assert_eq!(cedar_trunk_inks(x,false),clear);
+            let snow=cedar_trunk_inks(x,true);
+            assert_eq!(snow[0],LINE);
+            assert_eq!(snow[1],SNOW);
+            assert_eq!(snow[4..],clear[4..],"lower bark and silhouette");
+            if snow[3]==clear[3]{shallow+=1;}else{caps+=1;}
+        }
+        assert!(caps>40&&shallow>15);
+    }
+    assert_eq!(cedar_moss_inks(false),[PINE[1],PINE[3],PINE[2]]);
+    assert_eq!(cedar_moss_inks(true),[PINE[0],SNOW,ICE]);
 }
