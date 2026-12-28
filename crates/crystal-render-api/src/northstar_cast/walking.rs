@@ -77,8 +77,20 @@ pub(super) fn palette(d: &Design, skin: Option<[u32; 3]>) -> [[u8; 4]; 128] {
     }
     if super::team_ice_source(d.source).is_some() {
         paint(b'm', 0xd4b879);
-        paint(b'n', 0x302d32);
-        paint(b'#',0x201c24);
+        // Read the shared chibi outline exactly like the rest of the cast;
+        // the olive/tan shadows are warm charcoal, not muddy purple.
+        paint(b'n', 0x34372e);
+        paint(b'#', 0x130e2b);
+        let coat=if d.source=="mn_portrait_ice_enforcer" {0x4a5a20} else {d.top};
+        for (shadow, mid, light,color) in [
+            (b'H',b'h',b'i',d.hair_color), (b'C',b'c',b'v',coat),
+            (b'T',b'z',b'Z',d.trim), (b'D',b'd',b'u',d.bottom),
+            (b'R',b'r',b'o',d.boots), (b'A',b'a',b't',d.accent),
+        ] {
+            paint(shadow,mix(color,0x23241f,47));
+            paint(mid,color);
+            paint(light,mix(color,0xffefd8,36));
+        }
         paint(b'S',mix(d.skin,0x754b38,38));
         paint(b'e',mix(d.skin,0x4f352c,64));
     }
