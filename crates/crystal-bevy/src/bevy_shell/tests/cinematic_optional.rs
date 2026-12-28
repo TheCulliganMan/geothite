@@ -130,7 +130,7 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     // No trainer flag or victory is seeded. Give the review player a legal
     // partner so the real mandatory challenge can actually be completed.
     const DAIRY:&str="MN_FAIR_DAIRY_KID_TRAINER";
-    const DAIRY_WON:&str="EVENT_MN_FAIR_DAIRY_KID_TRAINER_DEFEATED";
+    const DAIRY_WON:&str="EVENT_MN_FAIR_DAIRY_KID_DEFEATED";
     let dairy=runtime.data().maps[map].objects.iter().find(|o|o.script==DAIRY).expect("authored Dairy trainer");
     assert_eq!((dairy.x,dairy.y,dairy.radius),(89,61,8));
     assert_eq!(dairy.sightline_direction_override.as_deref(),Some("DOWN"));

@@ -122,6 +122,8 @@ fn household_variety_has_real_native_role_coverage_without_moving_interactions()
     let profiles:std::collections::BTreeMap<String,String>=serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-household-variety/profiles.json"))?;
     assert_eq!(profiles.len(),128);
+    let enlargements:Vec<serde_json::Value>=serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-interior-quality/plans.json"))?;
     let mut counts=std::collections::BTreeMap::<String,(usize,usize)>::new();
     let mut rooms=0;
     let mut layered_rail=0;
@@ -161,16 +163,49 @@ fn household_variety_has_real_native_role_coverage_without_moving_interactions()
                 assert_eq!(collision.get(&format!("{live:02x}")).and_then(|c|c.get(y%2*2+x%2)).map(String::as_str),Some("FLOOR"),"{name} native warp art");
             }
             assert!(classic.overhang().is_none());
+            // An enlarged quality room recursively projects the original
+            // room, including its reviewed household finish, then copies
+            // exact old cells. Authenticate that provenance rather than
+            // mistaking an unchanged inherited finish for a new replacement.
+            let inherited=prior_classic.name==classic.name;
+            if inherited {
+                let enlargement=enlargements.iter().find(|p|p["id"].as_str()==Some(name.as_str()))
+                    .expect("unchanged household finish must come from an exact enlargement plan");
+                assert_eq!(enlargement["bank"].as_str(),Some(bank.as_str()));
+                assert_eq!(enlargement["width"].as_u64(),Some(w as u64));
+                let installed:Vec<u16>=serde_json::from_value(enlargement["blocks"].clone())?;
+                assert_eq!(installed,map.blocks);
+                let old:Vec<u16>=serde_json::from_value(enlargement["old"].clone())?;
+                let old_width=enlargement["old_width"].as_u64().expect("old width") as usize;
+                let old_height=enlargement["old_height"].as_u64().expect("old height") as usize;
+                let entry=&enlargement["draw"][i];
+                let (cx,cy)=if entry.is_null(){(x,y)}else{
+                    let copy=entry.as_str().expect("enlargement drawing").strip_prefix('@')
+                        .expect("inherited finish must copy an old coordinate");
+                    let (coord,_)=copy.split_once('|').expect("copy drawing");
+                    let (cx,cy)=coord.split_once(',').expect("copy coordinate");
+                    (cx.parse::<usize>()?,cy.parse::<usize>()?)
+                };
+                assert!(cx<old_width*2&&cy<old_height*2);
+                let old_room=timber_interiors::resolve(&name,bank,old_width,&old,layout)?
+                    .expect("actual original room before enlargement");
+                let old_cell=old_room.cells[cy*old_width*2+cx].expect("old reviewed fixture");
+                assert_eq!(old_cell.classic().name,classic.name);
+                assert!(old_cell.classic().glyphs()==classic.glyphs()&&prior_classic.glyphs()==classic.glyphs());
+                assert_eq!(old_cell.name,cell.name);
+                assert_eq!(old_cell.classic_only(),cell.classic_only());
+                assert_eq!(prior.has_finish(),cell.has_finish());
+            }
             if let Some((base,_))=variant.rsplit_once('_') {
                 if matches!(base,"travelChest"|"mixedBooks"|"sideboard"|"receiver"|"lantern"){
                     assert!(!warp,"furnishing may not replace an actual warp");
                     assert_eq!(variant,format!("{base}_{profile}"));
-                    assert_eq!(prior_classic.name,base,"{name}/{x},{y} actual preceding flat furnishing");
+                    if !inherited {assert_eq!(prior_classic.name,base,"{name}/{x},{y} actual preceding flat furnishing");}
                     furniture+=1;
                 }else{
                     let source=variant.split('_').next().unwrap();
                     assert!(matches!(source,"oakBoard"|"oakShade"|"oakJoin"|"oakShadeJoin"|"pine"|"pineLight"|"ash"|"ashLight"|"dlCrown"|"dlFront"|"dlFoot"));
-                    assert_eq!(prior_classic.name,source,"{name}/{x},{y} actual preceding flat material");
+                    if !inherited {assert_eq!(prior_classic.name,source,"{name}/{x},{y} actual preceding flat material");}
                     if prior.name=="hallRail" && matches!(source,"oakBoard"|"oakJoin") {
                         assert!(prior.has_finish() && !cell.classic_only());
                         layered_rail+=1;
