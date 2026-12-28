@@ -775,12 +775,13 @@ fn parse_args(values: impl IntoIterator<Item = String>) -> Result<Args> {
     }
     if native_fishing && (save.is_some() || !map.as_deref().is_some_and(|m|m.starts_with("Mn"))
         || view != Some(ViewMode::Both) || date.is_none() || screenshot.is_none()
+        || tile_x.is_none() || tile_y.is_none()
         || walk.as_deref().is_none_or(|route| !route.starts_with('F') || route.len()>128
             || !route.chars().all(|c|matches!(c,'F'|'A')))
         || live || list_maps || all_maps || !maps.is_empty() || output_dir.is_some()
         || record.is_some() || measure.is_some() || preview_flag.is_some() || preview_doll.is_some())
     {
-        bail!("--native-fishing requires a fresh single Minnesota map, fixed date, --view both, screenshot, and ordinary F/A input; no saves or preview flags");
+        bail!("--native-fishing requires a fresh single Minnesota map, explicit shoreline --x/--y, fixed date, --view both, screenshot, and ordinary F/A input; no saves or preview flags");
     }
     if date.is_some() && (save.is_some() || list_maps) {
         bail!("--date applies only to fresh location fixtures, never saved games or map lists");
@@ -906,9 +907,11 @@ mod tests {
 
     #[test]
     fn native_fishing_requires_disposable_pair_and_actual_select_inputs() {
-        let parse=|extra:&str| parse_args("--pack pack --map MnLeechLake --date 2026-07-01 --view both --screenshot lake.png --native-fishing"
+        let parse=|extra:&str| parse_args("--pack pack --map MnLeechLake --x 31 --y 22 --date 2026-07-01 --view both --screenshot lake.png --native-fishing"
             .split_whitespace().chain(extra.split_whitespace()).map(str::to_owned));
         assert!(parse("--walk FAAAAFAAAA").unwrap().native_fishing);
+        assert!(parse_args("--pack pack --map MnLeechLake --date 2026-07-01 --view both --screenshot lake.png --native-fishing --walk FAAAA"
+            .split_whitespace().map(str::to_owned)).is_err());
         for extra in ["--walk AAAA","--walk FR","--walk FAAAA --save player","--walk FAAAA --preview-flag EVENT_TEST",
             "--walk FAAAA --map Route32","--walk FAAAA --view 3d","--walk FAAAA --all-maps"] {
             assert!(parse(extra).is_err(),"{extra}");
