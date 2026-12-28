@@ -9,6 +9,10 @@ use bevy::prelude::{IVec2, Vec3};
 use crystal_render_api::VisualWorldFrame;
 
 const MAP: &str = "MnR04C00R00";
+#[path = "north_pool.rs"]
+mod north_pool;
+pub(super) use north_pool::resolve_profiles as resolve_north_profiles;
+pub(super) use north_pool::OWNER as NORTH_POOL_LANDSCAPE;
 /// Temporary CPU-only ownership label on the sculpture's actual vertices.
 /// Cleared before final shader/vertex publication.
 pub(super) const SCULPTURE: [f32; 2] = [42971., 13517.];
@@ -124,6 +128,10 @@ pub(super) fn claim_cherry_landscape(
         {
             claimed[i]=true;
             mesh.authored_cells[i]=Some(CHERRY_LANDSCAPE);
+        } else if north_pool::role(frame,t).is_some() && !claimed[i] && !buildings[i] && !stools[i] && !furniture[i]
+            && mesh.authored_cells.get(i).is_some_and(Option::is_none) {
+            claimed[i]=true;
+            mesh.authored_cells[i]=Some(NORTH_POOL_LANDSCAPE);
         }
     }
 }
@@ -480,8 +488,14 @@ pub(super) fn finish(
         return;
     }
     let trace = std::env::var_os("CRYSTAL_RENDER_WATER_BANK_TRACE").is_some();
-    let slots = cells.iter().map(|t| basin(frame, t)).collect::<Vec<_>>();
-    let has_cherry=mesh.authored_cells.iter().any(|&v|v==Some(CHERRY_LANDSCAPE));
+    let slots = cells.iter().enumerate().map(|(i,t)| {
+        if mesh.authored_cells.get(i).copied().flatten()==Some(NORTH_POOL_LANDSCAPE) {
+            north_pool::role(frame,t).is_some_and(|r|r.water()).then_some(0)
+        } else {
+            basin(frame,t)
+        }
+    }).collect::<Vec<_>>();
+    let has_cherry=mesh.authored_cells.iter().any(|&v|v==Some(CHERRY_LANDSCAPE)||v==Some(NORTH_POOL_LANDSCAPE));
     if !slots.iter().any(Option::is_some) && !has_cherry {
         if trace && frame.map_id.as_ref() == MAP {
             eprintln!(
@@ -526,6 +540,13 @@ pub(super) fn finish(
         remove_cherry_relics(&mut mesh.solid,&owned,g,false);
         remove_cherry_relics(&mut mesh.animated_solid,&owned,g,false);
     }
+    let north_owned=mesh.authored_cells.iter().map(|&c|c==Some(NORTH_POOL_LANDSCAPE)).collect::<Vec<_>>();
+    if north_owned.iter().any(|&v|v) {
+        remove_cherry_relics(&mut mesh.textured,&north_owned,g,true);
+        remove_cherry_relics(&mut mesh.animated_textured,&north_owned,g,true);
+        remove_cherry_relics(&mut mesh.solid,&north_owned,g,false);
+        remove_cherry_relics(&mut mesh.animated_solid,&north_owned,g,false);
+    }
     remove_sampled_water(&mut mesh.textured, &slots, g);
     remove_sampled_water(&mut mesh.animated_textured, &slots, g);
     remove_old_ice(&mut mesh.solid, &slots, cells, g);
@@ -542,10 +563,12 @@ pub(super) fn finish(
         let winter=crate::minnesota::frame_snow_cover(frame,MAP,[p.x as f32,p.y as f32])>=0.5;
         cherry_cell(&mut mesh.solid,p,[w,e,n,s],level,slots[i]==Some(1),frozen[1],winter,g,origin);
     }
+    north_pool::render(mesh,frame,cells,g,plaza,level,frozen[0]);
     for (i, slot) in slots.iter().enumerate() {
         let Some(b) = *slot else {
             continue;
         };
+        if north_owned[i] {continue;}
         let (w, e, n, s) = g.bounds(i % g.width, i / g.width);
         if mesh.authored_cells.get(i).copied().flatten()==Some(CHERRY_LANDSCAPE)
             && !raw_basin(point(frame,cells[i])).is_some_and(|(_,raw)|raw==7) {
@@ -624,7 +647,7 @@ pub(super) fn finish(
 pub(super) fn finish_north_pool_relics(
     mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,
 ) {
-    let mask=cells.iter().map(|t|basin(frame,t)==Some(0)).collect::<Vec<_>>();
+    let mask=cells.iter().enumerate().map(|(i,t)|basin(frame,t)==Some(0) && mesh.authored_cells.get(i).copied().flatten()!=Some(NORTH_POOL_LANDSCAPE)).collect::<Vec<_>>();
     if !mask.iter().any(|&b|b) {return;}
     remove_cherry_relics(&mut mesh.textured,&mask,g,true);
     remove_cherry_relics(&mut mesh.animated_textured,&mask,g,true);

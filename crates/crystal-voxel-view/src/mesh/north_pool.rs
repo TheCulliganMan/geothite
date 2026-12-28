@@ -1,0 +1,400 @@
+//! The actual north formal pool is not a second ornamental pond. Effective
+//! native movement gives the broad side wings to Surf and reserves two
+//! small opposing dry piers. Legacy slope generation must not invent
+//! retaining shelves over either. All cells are authenticated separately.
+use super::{
+    GridGeometry, MAP, SurfaceMeshData, TerrainMeshData, VisualTile, VisualWorldFrame,
+    append_formal_pool, point,
+};
+use crate::{mesh::append_quad, profile::CellShape};
+use bevy::prelude::IVec2;
+
+pub(in crate::mesh) const OWNER: &str = "northstar/formal-north-pool";
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Role {
+    Wet,
+    Pier,
+    Coping,
+    Ornament,
+}
+impl Role {
+    pub(super) fn water(self) -> bool {
+        matches!(self, Self::Wet | Self::Ornament)
+    }
+}
+
+// Raw 2603 map drawing + final native route movement receipt. These are
+// 8px subtiles, not inferred from visible colour or collision defaults.
+fn native(p: IVec2) -> Option<(u16, u16, Role)> {
+    if !(48..68).contains(&p.x) || !(12..36).contains(&p.y) {
+        return None;
+    }
+    let bx = p.x / 4;
+    let bz = p.y / 4;
+    let ord = (p.y % 4) * 4 + p.x % 4;
+    let (block, glyphs) = match (bx, bz) {
+        (12, 3) => (
+            0x08,
+            [
+                0, 21, 21, 21, 21, 21, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20,
+            ],
+        ),
+        (16, 3) => (
+            0x09,
+            [
+                21, 21, 21, 0, 20, 20, 21, 21, 20, 20, 20, 21, 20, 20, 20, 21,
+            ],
+        ),
+        (13..=15, 3) => (
+            0x44,
+            [
+                21, 21, 21, 21, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+            ],
+        ),
+        (12, 4..=7) => (
+            0x41,
+            [
+                21, 20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20,
+            ],
+        ),
+        (16, 4..=7) => (
+            0x42,
+            [
+                20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20, 21, 20, 20, 20, 21,
+            ],
+        ),
+        (13..=15, 4..=7) => (0x07, [20; 16]),
+        (12 | 16, 8) => (
+            0x40,
+            [35, 36, 35, 36, 51, 52, 51, 52, 0, 22, 0, 22, 6, 0, 6, 0],
+        ),
+        (13..=15, 8) => (
+            0x46,
+            [
+                20, 20, 20, 20, 20, 20, 20, 20, 35, 36, 35, 36, 51, 52, 51, 52,
+            ],
+        ),
+        _ => return None,
+    };
+    let side = bx == 12 || bx == 16;
+    let role = match bz {
+        3 => Role::Coping,
+        4..=7 if side && bz == 5 => Role::Pier,
+        4..=7 => Role::Wet,
+        8 if side && p.y >= 34 => return None, // actual public FLOOR, not ornament
+        8 => Role::Coping,
+        _ => return None,
+    };
+    let glyph = glyphs[ord as usize];
+    let role = if role == Role::Coping && glyph == 20 {
+        Role::Ornament
+    } else {
+        role
+    };
+    Some((block, glyph, role))
+}
+
+pub(super) fn role(frame: &VisualWorldFrame, t: &VisualTile) -> Option<Role> {
+    if frame.scenery_map_at(t.column, t.row) != MAP {
+        return None;
+    }
+    let p = point(frame, t);
+    let (block, glyph, role) = native(p)?;
+    let s = &t.source;
+    if s.subtile_column != p.x.rem_euclid(4) as u8 || s.subtile_row != p.y.rem_euclid(4) as u8 {
+        return None;
+    }
+    let original = matches!(s.tileset_id.as_ref(), "park" | "mn_river_park")
+        && s.metatile_id == block
+        && s.tile_index == glyph;
+    let supported_live = role == Role::Wet
+        && ((matches!(
+            s.tileset_id.as_ref(),
+            "mn_live_water" | "mn_live_ice" | "mn_live_ice_hole"
+        ) && s.metatile_id == block
+            && s.tile_index == glyph)
+            || (block == 7
+                && s.tileset_id.as_ref() == "johto"
+                && s.metatile_id == 0x35
+                && s.tile_index == 0x14));
+    (original || supported_live).then_some(role)
+}
+
+// Deliberately alter visual shapes only, after source_shapes is retained.
+// The host's native movement/collision and pre-existing support heights
+// are not recalculated from our geometry.
+pub(in crate::mesh) fn resolve_profiles(
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    shapes: &mut [CellShape],
+) {
+    for (t, s) in cells.iter().zip(shapes) {
+        if role(frame, t).is_some() {
+            *s = CellShape::Flat;
+        }
+    }
+}
+
+fn facade(
+    mesh: &mut SurfaceMeshData,
+    b: [f32; 4],
+    level: f32,
+    top: f32,
+    edge: usize,
+    ink: [f32; 4],
+) {
+    if top <= level {
+        return;
+    }
+    let [w, e, n, s] = b;
+    let (p, normal) = match edge {
+        0 => (
+            [[w, level, n], [w, top, n], [w, top, s], [w, level, s]],
+            [-1., 0., 0.],
+        ),
+        1 => (
+            [[e, level, s], [e, top, s], [e, top, n], [e, level, n]],
+            [1., 0., 0.],
+        ),
+        2 => (
+            [[e, level, n], [e, top, n], [w, top, n], [w, level, n]],
+            [0., 0., -1.],
+        ),
+        _ => (
+            [[w, level, s], [w, top, s], [e, top, s], [e, level, s]],
+            [0., 0., 1.],
+        ),
+    };
+    append_quad(mesh, [p[3], p[2], p[1], p[0]], normal, [[0.; 2]; 4], ink);
+}
+fn paver(
+    mesh: &mut SurfaceMeshData,
+    b: [f32; 4],
+    p: IVec2,
+    y: f32,
+    winter: bool,
+    g: &GridGeometry,
+) {
+    let start = mesh.positions.len();
+    super::super::minnesota_route_art::park_ashlar(mesh, b, p, winter);
+    for (v, uv) in mesh.positions[start..]
+        .iter_mut()
+        .zip(&mut mesh.uvs[start..])
+    {
+        v[1] += y;
+        *uv = [
+            66000. + p.x as f32 + (v[0] - b[0]) / g.tile_width,
+            -80000. + p.y as f32 + (v[2] - b[2]) / g.tile_height,
+        ];
+    }
+}
+
+pub(super) fn render(
+    mesh: &mut TerrainMeshData,
+    frame: &VisualWorldFrame,
+    cells: &[&VisualTile],
+    g: &GridGeometry,
+    plaza: f32,
+    level: f32,
+    frozen: bool,
+) {
+    let u = g.tile_width.min(g.tile_height);
+    for (i, t) in cells.iter().enumerate() {
+        if mesh.authored_cells.get(i).copied().flatten() != Some(OWNER) {
+            continue;
+        }
+        let Some(kind) = role(frame, t) else {
+            continue;
+        };
+        let p = point(frame, t);
+        let b: [f32; 4] = g.bounds(i % g.width, i / g.width).into();
+        let winter =
+            crate::minnesota::frame_snow_cover(frame, MAP, [p.x as f32, p.y as f32]) >= 0.5;
+        if kind.water() {
+            let [w, e, n, s] = b;
+            if frozen {
+                let points = [[w, level, n], [w, level, s], [e, level, s], [e, level, n]];
+                let origin = frame.scenery_grid_origin_at(t.column, t.row).to_array();
+                if t.source.tileset_id.as_ref() == "mn_live_ice_hole" {
+                    super::ice_ground::append_lake_hole(
+                        &mut mesh.solid,
+                        points,
+                        g,
+                        origin,
+                        [t.source.subtile_column % 2, t.source.subtile_row % 2],
+                    );
+                } else {
+                    super::ice_ground::append_lake(&mut mesh.solid, points, g, origin);
+                }
+            } else {
+                append_formal_pool(&mut mesh.solid, b, level, p);
+            }
+            // Existing raw core support follows the native basin plane,
+            // just as the previous renderer did. Side wing/player support
+            // and actual dry pier feet remain untouched.
+            if native(p).is_some_and(|(block, _, _)| block == 7) {
+                mesh.footing_heights[i] = level;
+            }
+            // Source wing water reaches its genuine outer edge. Give that
+            // exact edge a low stone vertical wall facing the basin; no
+            // sloped fill or horizontal shelf can cover a Surf tile.
+            if kind == Role::Wet {
+                let ink = if winter {
+                    [0.62, 0.71, 0.78, 1.]
+                } else {
+                    [0.44, 0.43, 0.36, 1.]
+                };
+                if p.x == 48 {
+                    facade(
+                        &mut mesh.solid,
+                        [b[0], b[0], b[2], b[3]],
+                        level,
+                        plaza,
+                        1,
+                        ink,
+                    );
+                }
+                if p.x == 67 {
+                    facade(
+                        &mut mesh.solid,
+                        [b[1], b[1], b[2], b[3]],
+                        level,
+                        plaza,
+                        0,
+                        ink,
+                    );
+                }
+            }
+            continue;
+        }
+        let top = if kind == Role::Pier {
+            mesh.footing_heights[i]
+        } else {
+            plaza + u * 0.035
+        };
+        paver(&mut mesh.solid, b, p, top, winter, g);
+        let ink = if winter {
+            [0.62, 0.71, 0.78, 1.]
+        } else {
+            [0.44, 0.43, 0.36, 1.]
+        };
+        // Narrow continuous stone face, on the dry original cell boundary.
+        // No giant sloped terrain slabs over the real water.
+        for (edge, offset) in [IVec2::NEG_X, IVec2::X, IVec2::NEG_Y, IVec2::Y]
+            .into_iter()
+            .enumerate()
+        {
+            if native(p + offset).is_some_and(|(_, _, q)| q.water()) {
+                facade(&mut mesh.solid, b, level - u * 0.02, top, edge, ink);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn north_pool_role_map_preserves_every_native_wet_cell_and_pier() {
+        let mut count = [0; 4];
+        for z in 12..36 {
+            for x in 48..68 {
+                if let Some((_, _, r)) = native(IVec2::new(x, z)) {
+                    count[r as usize] += 1;
+                }
+            }
+        }
+        // 20x16 wet course minus two 4x4 FLOOR piers. The top 80 and
+        // bottom 64 blocked details preserve their ornamental wet glyphs,
+        // with 68 dry coping subtiles; 16 corners remain public FLOOR.
+        assert_eq!(count, [288, 32, 68, 76]);
+        for x in 48..68 {
+            assert_eq!(native(IVec2::new(x, 16)).unwrap().2, Role::Wet);
+            assert_eq!(native(IVec2::new(x, 31)).unwrap().2, Role::Wet);
+        }
+        for x in [48, 50, 64, 66] {
+            for z in 20..24 {
+                assert_eq!(native(IVec2::new(x, z)).unwrap().2, Role::Pier);
+            }
+        }
+        assert!(native(IVec2::new(48, 34)).is_none());
+        assert!(native(IVec2::new(67, 35)).is_none());
+    }
+    #[test]
+    fn north_pool_native_claims_and_render_keep_dry_support_and_real_wet_plane() {
+        use crate::mesh::tests::{frame, source_with_tile};
+        let origin = IVec2::new(48, 12);
+        let mut f = frame(
+            20,
+            24,
+            (0..480)
+                .map(|i| {
+                    let p = origin + IVec2::new(i % 20, i / 20);
+                    let (block, glyph, _) = native(p).unwrap_or((0x40, 0, Role::Pier));
+                    let mut s = source_with_tile(
+                        block,
+                        p.x.rem_euclid(4) as u8,
+                        p.y.rem_euclid(4) as u8,
+                        glyph,
+                    );
+                    s.tileset_id = "mn_river_park".into();
+                    s
+                })
+                .collect(),
+        );
+        f.map_id = MAP.into();
+        f.grid_origin = origin;
+        let cells = f.tiles.iter().collect::<Vec<_>>();
+        let g = GridGeometry {
+            width: 20,
+            height: 24,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut mesh = TerrainMeshData {
+            authored_cells: vec![None; 480],
+            footing_heights: vec![0.17; 480],
+            ..Default::default()
+        };
+        let mut claims = vec![false; 480];
+        let no = vec![false; 480];
+        super::super::claim_cherry_landscape(&mut mesh, &f, &cells, &mut claims, &no, &no, &no);
+        assert_eq!(claims.iter().filter(|&&v| v).count(), 464);
+        let mut shapes = vec![CellShape::Water; 480];
+        resolve_profiles(&f, &cells, &mut shapes);
+        assert_eq!(
+            shapes.iter().filter(|&&s| s == CellShape::Flat).count(),
+            464
+        );
+        let mut changed = f.tiles[80].clone();
+        changed.source.tile_index = 0x53;
+        assert!(role(&f, &changed).is_none());
+        render(&mut mesh, &f, &cells, &g, 0., -0.96, false);
+        assert!(
+            mesh.solid
+                .positions
+                .iter()
+                .all(|p| p[1] <= 0.281 && p[1] >= -1.121)
+        );
+        assert_eq!(
+            mesh.footing_heights.iter().filter(|&&h| h == -0.96).count(),
+            192
+        );
+        assert_eq!(
+            mesh.footing_heights.iter().filter(|&&h| h == 0.17).count(),
+            288
+        );
+        // Every authentic visible wet and ornamental-water tile has its
+        // own flat native water sample, including former shelf glyphs.
+        assert_eq!(
+            mesh.solid
+                .uvs
+                .iter()
+                .filter(|v| v[0] >= 54000. && v[0] < 55000.)
+                .count(),
+            4 * (288 + 76)
+        );
+    }
+}

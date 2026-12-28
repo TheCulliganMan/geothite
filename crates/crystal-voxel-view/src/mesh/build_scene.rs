@@ -726,6 +726,7 @@ fn build_terrain_mesh_internal_with_background(
     }
     if authored_enabled {
         park_basin::resolve_cherry_profiles(frame,&original_cells,&mut shapes);
+        park_basin::resolve_north_profiles(frame,&original_cells,&mut shapes);
     }
     resolve_rock_platform_tiers(&cells, &mut shapes, width);
     // The production canyon owns complete Johto mounds as well as their

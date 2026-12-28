@@ -107,7 +107,7 @@ fn boxy(mesh: &mut SurfaceMeshData, b: [f32; 6], c: [f32; 4]) {
 }
 // Fine, disjoint ashlar courses anchored to regional source units rather
 // than the viewport. Limestone is deliberately cooler than the soil.
-fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
+pub(in crate::mesh) fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: IVec2, snow: bool) {
     let [w, e, n, s] = b;
     let dx = e - w;
     let dz = s - n;
@@ -1509,7 +1509,7 @@ pub(in crate::mesh) fn finish_park_coping(
     let mask = cells
         .iter()
         .enumerate()
-        .map(|(i,t)| blocked_coping(frame, t) && mesh.authored_cells.get(i).copied().flatten()!=Some(super::park_basin::CHERRY_LANDSCAPE))
+        .map(|(i,t)| blocked_coping(frame, t) && mesh.authored_cells.get(i).copied().flatten()!=Some(super::park_basin::CHERRY_LANDSCAPE) && mesh.authored_cells.get(i).copied().flatten()!=Some(super::park_basin::NORTH_POOL_LANDSCAPE))
         .collect::<Vec<_>>();
     let plaza = super::park_basin::plaza_level(frame, cells, mesh).unwrap_or(0.);
     let custom=cells.iter().enumerate().map(|(i,_)|mesh.authored_cells.get(i).copied().flatten()==Some(super::park_basin::CHERRY_LANDSCAPE)).collect::<Vec<_>>();
