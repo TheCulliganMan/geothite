@@ -20,6 +20,11 @@ pub(super) fn entry(snapshot: &RuntimeShellSnapshot) -> Option<Entry> {
             .ok()?;
         return league(&room.map_name, wins);
     }
+    if flags.contains("EVENT_MN_LEAGUE_CHAMPION") {
+        if let Some(page) = cup(flags, &room.map_name) {
+            return Some(page);
+        }
+    }
     if flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") {
         return None;
     }
@@ -70,6 +75,95 @@ fn league(room: &str, wins: usize) -> Option<Entry> {
             "A LOSS OR A LOBBY VISIT",
             "ENDS THIS RUN.",
         ],
+    ))
+}
+
+// Cup rounds are saved independently, unlike the active League run.
+// Local notes must not send the Champion back to unrelated Watch/Survey
+// objectives while standing in an actual tournament arena.
+fn cup(flags: &BTreeSet<String>, room: &str) -> Option<Entry> {
+    let wins = [
+        "EVENT_MN_CUP_VAREL", "EVENT_MN_CUP_BRANNIC",
+        "EVENT_MN_CUP_NOREK", "EVENT_MN_CUP_REED",
+    ].into_iter().take_while(|event| flags.contains(*event)).count();
+    let prize = flags.contains("EVENT_MN_CUP_PRIZE");
+    let lines = match (room, wins, prize) {
+        ("MnChampionFinal", 4, false) => [
+            "THE FINAL IS WON.",
+            "SOUTH DOOR TO TRIAL HALL.",
+            "ITS SOUTH DOOR TO ANNEX.",
+            "EAST CLERK: SCOPE LENS.",
+        ],
+        ("MnChampionFinal", 4, true) => [
+            "CUP PRIZE IS CLAIMED.",
+            "SOUTH DOOR TO TRIAL HALL.",
+            "ITS SOUTH DOOR TO ANNEX.",
+            "HEAL OR LEAVE VIA LOBBY.",
+        ],
+        ("MnChampionFinal", 3, _) => [
+            "REED WAITS AHEAD.",
+            "SAY YES TO HIS BATTLE.",
+            "SIX PARTNERS LV 72-76.",
+            "YOU MAY HEAL BETWEEN.",
+        ],
+        ("MnChampionFinal", _, _) => [
+            "RETURN SOUTH TO TRIALS.",
+            "WIN THE OTHER ROUNDS.",
+            "THE CUP SAVES EACH WIN.",
+            "RETURN FOR REED.",
+        ],
+        ("MnChampionTrials", 4, false) => [
+            "THE FINAL IS WON.",
+            "SOUTH DOOR TO ANNEX.",
+            "FIND ITS EAST SIDE CLERK.",
+            "CLAIM YOUR SCOPE LENS.",
+        ],
+        ("MnChampionTrials", 4, true) => [
+            "CUP PRIZE IS CLAIMED.",
+            "SOUTH DOOR TO ANNEX.",
+            "HEAL AT THE LOBBY.",
+            "OR VISIT THE FIELD DESK.",
+        ],
+        ("MnChampionTrials", 3, _) => [
+            "THREE ROUNDS WON.",
+            "TAKE THE NORTH DOOR.",
+            "REED WAITS IN THE FINAL.",
+            "HEAL BETWEEN ROUNDS.",
+        ],
+        ("MnChampionTrials", 2, _) => [
+            "NOREK WAITS ON THE EAST.",
+            "TALK TO HIM, SAY YES.",
+            "SIX PARTNERS LV 69-72.",
+            "HEAL BETWEEN ROUNDS.",
+        ],
+        ("MnChampionTrials", 1, _) => [
+            "BRANNIC IS IN THE CENTER.",
+            "TALK TO HIM, SAY YES.",
+            "SIX PARTNERS LV 66-69.",
+            "HEAL BETWEEN ROUNDS.",
+        ],
+        ("MnChampionTrials", 0, _) => [
+            "VAREL WAITS ON THE WEST.",
+            "TALK TO HIM, SAY YES.",
+            "SIX PARTNERS LV 63-66.",
+            "EACH CUP WIN IS SAVED.",
+        ],
+        ("MnChampionAnnex", 4, false) => [
+            "THE CUP IS WON.",
+            "TALK TO THE EAST CLERK",
+            "ON THE ANNEX FLOOR.",
+            "CLAIM YOUR SCOPE LENS.",
+        ],
+        ("MnChampionAnnex", 1..=3, _) => [
+            "YOUR CUP WINS ARE SAVED.",
+            "NORTH DOOR TO TRIALS.",
+            "HEAL VIA LOBBY IF NEEDED.",
+            "RETURN TO THE NEXT FOE.",
+        ],
+        _ => return None,
+    };
+    Some(note_at(
+        Town("ELY"), Stars, &format!("CHAMPION CUP / {wins} OF 4"), lines,
     ))
 }
 
@@ -232,7 +326,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::super::Entry;
-    use super::{dispatch, league};
+    use super::{cup, dispatch, league};
 
     fn check(page: Entry, expected: &str) {
         assert!(
@@ -262,6 +356,32 @@ mod tests {
             "ATTENDANT",
         );
         assert!(league("MnLeagueRoom1", 6).is_none());
+    }
+
+    #[test]
+    fn cup_notes_follow_persistent_wins_and_actual_south_prize_path() {
+        let mut flags = BTreeSet::new();
+        assert!(cup(&flags, "MnChampionAnnex").is_none());
+        for (receipt, opponent) in [
+            ("EVENT_MN_CUP_VAREL", "VAREL"),
+            ("EVENT_MN_CUP_BRANNIC", "BRANNIC"),
+            ("EVENT_MN_CUP_NOREK", "NOREK"),
+        ] {
+            check(cup(&flags, "MnChampionTrials").expect("next round"), opponent);
+            flags.insert(receipt.into());
+        }
+        check(cup(&flags, "MnChampionAnnex").expect("return to trials"), "NORTH DOOR");
+        check(cup(&flags, "MnChampionTrials").expect("final door"), "NORTH DOOR");
+        check(cup(&flags, "MnChampionFinal").expect("fourth round"), "REED");
+        flags.insert("EVENT_MN_CUP_REED".into());
+        check(cup(&flags, "MnChampionFinal").expect("first south door"), "SOUTH DOOR TO TRIAL HALL");
+        check(cup(&flags, "MnChampionTrials").expect("second south door"), "SOUTH DOOR TO ANNEX");
+        check(cup(&flags, "MnChampionAnnex").expect("prize clerk"), "EAST CLERK");
+        assert!(!flags.contains("EVENT_MN_CUP_PRIZE"));
+        flags.insert("EVENT_MN_CUP_PRIZE".into());
+        assert!(cup(&flags, "MnChampionAnnex").is_none());
+        check(cup(&flags, "MnChampionFinal").expect("leave after prize"), "PRIZE IS CLAIMED");
+        assert!(cup(&flags, "MnChampionSurvey").is_none());
     }
 
     #[test]
