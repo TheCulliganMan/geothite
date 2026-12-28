@@ -18,6 +18,8 @@ mod brainerd_lockworks;
 mod ely_portage;
 #[path="moorhead_grain.rs"]
 mod moorhead_grain;
+#[path="marais_harbor.rs"]
+mod marais_harbor;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -75,6 +77,11 @@ pub(super) enum Kind {
     MoorCabinet,
     MoorSacks,
     MoorSamples,
+    MaraisCatch,
+    MaraisBuoys,
+    MaraisCold,
+    MaraisCrates,
+    MaraisDesk,
 }
 
 #[derive(Clone, Copy)]
@@ -184,6 +191,13 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(MoorSacks,[2,8,4,2],b'D',[8,6]),
         f(MoorSamples,[12,8,4,2],b'D',[8,6]),
     ];
+    const MARAIS:&[Fixture]=&[
+        f(MaraisCatch,[2,2,4,2],b'D',[8,5]),
+        f(MaraisBuoys,[10,2,4,2],b'D',[8,5]),
+        f(MaraisCold,[2,6,4,2],b'D',[8,5]),
+        f(MaraisCrates,[12,6,2,2],b'C',[8,5]),
+        f(MaraisDesk,[2,8,2,2],b'D',[8,5]),
+    ];
     match map {
         "MnMinneapolisPulseLab" => PULSE,
         "MnMinneapolisDeviceWorks" => DEVICE,
@@ -198,6 +212,7 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         "MnWcnBrainerdLockworks" => LOCKWORKS,
         "MnWcnElyPortageWorkshop" => ELY,
         "MnWcnMoorheadGrainExchange" => MOOR,
+        "MnWcnGrandMaraisHarborCooperative" => MARAIS,
         _ => &[],
     }
 }
@@ -232,6 +247,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             ely_portage::floor(k);
         } else if plans()[k.plot.plan].map=="MnWcnMoorheadGrainExchange" {
             moorhead_grain::floor(k);
+        } else if plans()[k.plot.plan].map=="MnWcnGrandMaraisHarborCooperative" {
+            marais_harbor::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -254,7 +271,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) || marais_harbor::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -287,7 +304,20 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 416);
+        assert_eq!(count, 448);
+        let marais=plans().iter().find(|p|p.map=="MnWcnGrandMaraisHarborCooperative").unwrap();
+        assert_eq!((marais.width,marais.height),(16,12));
+        let marais_groups=fixtures(&marais.map);
+        assert_eq!(marais_groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),32);
+        for z in 2..10 {for x in 2..14 {
+            let intended=(((2..=5).contains(&x)||(10..=13).contains(&x))&&(2..=3).contains(&z)) ||
+                (((2..=5).contains(&x)||(12..=13).contains(&x))&&(6..=7).contains(&z)) ||
+                ((2..=3).contains(&x)&&(8..=9).contains(&z));
+            assert_eq!(marais_groups.iter().filter(|f|owns(f,x,z,marais.role(x,z))).count(),usize::from(intended));
+            if intended {assert_eq!(marais.cell(x,z).unwrap().0,0x0a);}
+        }}
+        assert_eq!(marais.role(8,5),b'.');
+        assert_eq!(marais.role(12,6),b'C');
         let moor=plans().iter().find(|p|p.map=="MnWcnMoorheadGrainExchange").unwrap();
         assert_eq!((moor.width,moor.height),(18,14));
         let moor_groups=fixtures(&moor.map);

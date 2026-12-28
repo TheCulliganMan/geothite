@@ -369,6 +369,27 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // Harbor sign lots display their actual named catch table
+                // and marker buoys; the existing blocked workstations stay.
+                if self.name=="MnWcnGrandMaraisHarborCooperative"
+                    && self.palette=="WcnMaraisPalette" && block==0x0a
+                {
+                    let fixture=match (x,y) {
+                        (2..=5,2..=3)=>Some(("packingRail",2,2)),
+                        (10..=13,2..=3)=>Some(("netRack",10,2)),
+                        (2..=5,6..=7)=>Some(("coldBins",2,6)),
+                        (12..=13,6..=7)=>Some(("shippingCrates",12,6)),
+                        (2..=3,8..=9)=>Some(("buyingDesk",2,8)),
+                        _=>None,
+                    };
+                    if let Some((prefix,ox,oy))=fixture {
+                        let (ix,iy)=(x-ox,y-oy);
+                        if name==format!("WcnMarais{prefix}{ix}_{iy}") {
+                            cell.set_classic(art,&format!("craft_Marais_{prefix}{ix}_{iy}"),&self.palette)
+                                .context("Grand Marais harbor co-op equipment")?;
+                        }
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -681,5 +702,35 @@ fn moorhead_grain_quality_displays_preserve_original_investigation() -> Result<(
     assert_eq!(changed,40);
     let mut wrong=blocks.clone();wrong[0]^=1;
     assert!(room.project(art,"house",9,&wrong)?.is_none());
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn marais_harbor_equipment_preserves_original_catch_and_buoy_signs() -> Result<()> {
+    let art=super::drawings()?;
+    let room=plan("MnWcnGrandMaraisHarborCooperative").expect("harbor co-op");
+    let blocks=room.blocks()?;
+    assert_eq!((room.width(),room.height()),(8,6));
+    assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[3,3],[11,3]]);
+    assert_eq!(room.residents.iter().map(|r|r.at).collect::<Vec<_>>(),[[8,5],[11,8]]);
+    assert_eq!(room.shop.as_ref().unwrap().id,"MART_WCN_MARAIS");
+    let projection=room.project(art,"house",8,&blocks)?.unwrap();
+    let mut changed=0;
+    for (i,cell) in projection.cells.iter().enumerate() {
+        let cell=cell.unwrap();
+        if cell.classic().name.starts_with("craft_Marais_") {
+            let (x,y)=(i%16,i/16);
+            assert!((((2..=5).contains(&x)||(10..=13).contains(&x))&&(2..=3).contains(&y)) ||
+                (((2..=5).contains(&x)||(12..=13).contains(&x))&&(6..=7).contains(&y)) ||
+                ((2..=3).contains(&x)&&(8..=9).contains(&y)));
+            assert_eq!(cell.block,0x0a);
+            assert_ne!(cell.classic().glyphs(),cell.glyphs());
+            changed+=1;
+        }
+    }
+    assert_eq!(changed,32);
+    let mut wrong=blocks.clone();wrong[0]^=1;
+    assert!(room.project(art,"house",8,&wrong)?.is_none());
     Ok(())
 }
