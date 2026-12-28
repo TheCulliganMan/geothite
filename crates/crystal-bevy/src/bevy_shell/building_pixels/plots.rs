@@ -727,6 +727,21 @@ mod tests {
     };
 
     #[test]
+    fn duluth_manor_winter_has_real_slate_drift_and_keeps_glowing_quatrefoil() {
+        // The effective native Duluth source address is (83,29) and the
+        // original $05 blocked 14x8-movement footprint owns this painter.
+        let plot=super::Plot{x:156,y:44,width:28,height:16,full_height:128,crop:0,rear_inset:0,door:88,double:false,seed:super::facade_seed("MN_DULUTH_MANOR_HALL"),snow:false,kind:Kind::Manor};
+        for light in ["day","nite"] {
+            let clear=super::super::art::draw(plot,light);
+            let snow=super::super::art::draw(super::Plot{snow:true,..plot},light);
+            assert_eq!(clear.len(),224*128);assert_eq!(snow.len(),clear.len());
+            let roof=(0..64).flat_map(|y|(0..224).map(move |x|y*224+x)).filter(|&i|clear[i]!=snow[i]).count();
+            assert!(roof>1000,"{light} did not receive meaningful roof accumulation: {roof}");
+            for y in 37..=41 {for x in 86..=90 {assert_eq!(clear[y*224+x],snow[y*224+x],"haunted organ quatrefoil must retain its exact glow");}}
+        }
+    }
+
+    #[test]
     fn prairie_lab_has_glass_roofs_and_a_lit_porch_at_the_live_door() {
         let door = (15, 27);
         let (offset, width, height) = super::elevation("MnMankato", door);

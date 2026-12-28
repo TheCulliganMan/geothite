@@ -403,6 +403,7 @@ fn tower(h: &mut Structure, owner: usize, c: [f32; 2], r: f32, y: f32, snow: boo
         !broken,
     );
     ring(h, c, y, r + 0.23, y + 0.28, r + 0.23, PATINA);
+    if snow {ring(h,c,y+0.28,r+0.23,y+0.31,r+0.21,SNOW);}
     ring(
         h,
         c,
@@ -509,6 +510,12 @@ fn manor(h: &mut Structure, owner: usize, snow: bool) {
         );
     }
     h.block([c - 1.53, c + 1.53], [0.08, 0.29], [0.03, 0.8], MORTAR);
+    // Thin, separate drifts on the exposed ends of the entry tread. Leave
+    // the actual warm door threshold and central approach clear.
+    if snow {for side in [-1.,1.] {
+        let x=c+side*1.19;
+        h.block([x-0.27,x+0.27],[0.29,0.335],[0.09,0.71],SNOW);
+    }}
     for x in [16.0, 20.3] {
         h.block([x, x + 0.9], [8.0, 11.7], [d - 4.0, d - 3.1], ASH);
         h.block(
@@ -517,6 +524,7 @@ fn manor(h: &mut Structure, owner: usize, snow: bool) {
             [d - 4.11, d - 2.99],
             MORTAR,
         );
+        if snow {h.block([x-0.09,x+0.99],[11.91,11.98],[d-4.09,d-3.01],SNOW);}
     }
     // Restrained dark ivy on the abandoned west/east stone.
     for (x, off) in [(1.0, 0), (w - 1.2, 2), (18.0, 4)] {
@@ -524,6 +532,7 @@ fn manor(h: &mut Structure, owner: usize, snow: bool) {
             let y = 0.55 + i as f32 * 0.42;
             let xx = x + ((i + off) % 3) as f32 * 0.24;
             h.block([xx, xx + 0.40], [y, y + 0.31], [1.20, 1.35], SPRUCE);
+            if snow && i%3==0 {h.block([xx+0.04,xx+0.36],[y+0.31,y+0.348],[1.20,1.35],SNOW);}
         }
     }
 }
@@ -623,6 +632,8 @@ pub(super) fn append(
                 } else {
                     let paint = if s.ship {
                         [0.08, 0.29, 0.42, 1.]
+                    } else if snow {
+                        [0.76,0.84,0.88,1.]
                     } else {
                         [0.33, 0.34, 0.29, 1.]
                     };
@@ -732,4 +743,27 @@ fn duluth_north_bell_and_manor_bind_only_complete_actual_lots() {
         );
         assert!(!claimed.contains(&true));
     }
+}
+
+#[cfg(test)]
+#[test]
+fn manor_snow_adds_exterior_details_without_moving_actual_entry_or_glowing_windows() {
+    use crate::mesh::tests as fixture;
+    let site=SITES[1];let [w,d]=site.span.map(|n|n*2);
+    let mut sources=Vec::new();
+    for y in 0..d {for x in 0..w {
+        let mut t=fixture::source_with_tile(source(site,x,y),(x%4)as u8,(y%4)as u8,6);t.tileset_id="johto_modern".into();sources.push(t);
+    }}
+    let mut f=fixture::frame(w as u32,d as u32,sources);f.map_id=OWNER.into();f.grid_origin=bevy::prelude::IVec2::new(156,44);
+    let g=GridGeometry{width:w,height:d,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+    let mut results=Vec::new();
+    for snow in [false,true] {
+        f.snow_ground=Some(snow);let mut m=TerrainMeshData{snow_ground:Some(snow),authored_cells:vec![None;w*d],..Default::default()};let mut claimed=vec![false;w*d];
+        append(&mut m,&f,&f.tiles.iter().collect::<Vec<_>>(),&g,&mut claimed);
+        assert!(claimed.iter().all(|v|*v));assert_eq!(m.rigid_buildings.len(),1);results.push(m);
+    }
+    assert_eq!(results[0].rigid_buildings[0].doorway,results[1].rigid_buildings[0].doorway);
+    assert_eq!(results[0].authored_cells,results[1].authored_cells);
+    assert!(results[1].solid.positions.len()>results[0].solid.positions.len());
+    for m in &results {assert!(m.solid.positions.iter().flatten().all(|v|v.is_finite()));}
 }
