@@ -259,12 +259,98 @@ const ROUTE3_NORTH_HARDWOOD: &[([i32;2],u16)] = &[
     ([92, 92], 0xe6),
 ];
 
+// West Rochester's actual stock-modern pine bank, including the southwest
+// halo visible from the east end of Route 2. Raw 05 is an evergreen pair;
+// mixed hardwoods, city roofs and all other civic trees remain outside.
+const ROCHESTER_WEST:&[([i32;2],u16)]=&[
+    ([0,0],0x05),
+    ([2,0],0x05),
+    ([4,0],0x05),
+    ([6,0],0x05),
+    ([8,0],0x05),
+    ([10,0],0x05),
+    ([12,0],0x05),
+    ([14,0],0x05),
+    ([16,0],0x05),
+    ([18,0],0x05),
+    ([0,4],0x05),
+    ([2,4],0x05),
+    ([4,4],0x05),
+    ([6,4],0x05),
+    ([0,8],0x05),
+    ([2,8],0x05),
+    ([4,8],0x05),
+    ([6,8],0x05),
+    ([0,12],0x05),
+    ([2,12],0x05),
+    ([0,16],0x05),
+    ([2,16],0x05),
+    ([4,16],0x05),
+    ([6,16],0x05),
+    ([0,20],0x05),
+    ([2,20],0x05),
+    ([0,24],0x05),
+    ([2,24],0x05),
+    ([4,24],0x05),
+    ([6,24],0x05),
+    ([0,28],0x05),
+    ([2,28],0x05),
+    ([4,28],0x05),
+    ([6,28],0x05),
+    ([0,32],0x05),
+    ([2,32],0x05),
+    ([4,32],0x05),
+    ([6,32],0x05),
+    ([0,40],0x05),
+    ([2,40],0x05),
+    ([4,40],0x05),
+    ([6,40],0x05),
+    ([8,40],0x05),
+    ([10,40],0x05),
+    ([0,44],0x05),
+    ([2,44],0x05),
+    ([4,44],0x05),
+    ([6,44],0x05),
+    ([8,44],0x05),
+    ([10,44],0x05),
+    ([0,48],0x05),
+    ([2,48],0x05),
+    ([4,48],0x05),
+    ([6,48],0x05),
+    ([8,48],0x05),
+    ([10,48],0x05),
+    ([0,52],0x05),
+    ([2,52],0x05),
+    ([4,52],0x05),
+    ([6,52],0x05),
+    ([8,52],0x05),
+    ([10,52],0x05),
+    ([0,56],0x05),
+    ([2,56],0x05),
+    ([4,56],0x05),
+    ([6,56],0x05),
+    ([8,56],0x05),
+    ([10,56],0x05),
+    ([12,56],0x05),
+    ([14,56],0x05),
+    ([0,60],0x05),
+    ([2,60],0x05),
+    ([4,60],0x05),
+    ([6,60],0x05),
+    ([8,60],0x05),
+    ([10,60],0x05),
+    ([12,60],0x05),
+    ([14,60],0x05),
+    ([16,60],0x05),
+    ([18,60],0x05),
+];
 /// Coordinates are the top-left glyph of a complete, source-proved 2x4
 /// crown. The caller still owns actual tile/collision provenance; this table
 /// only supplies the species and raw preimage, never a collision or placement.
 pub fn native_windbreak(map:&str,p:[i32;2])->Option<Windbreak> {
     let (conifers,hardwoods)=match map {
         "MnMankato"=>(MANKATO,&[][..]),
+        "MnRochester"=>(ROCHESTER_WEST,&[][..]),
         "MnR03C00R01"=>(ROUTE3,ROUTE3_HARDWOOD),
         "MnR03C00R00"=>(ROUTE3_NORTH_PINE,ROUTE3_NORTH_HARDWOOD),
         _=>return None,
@@ -282,7 +368,7 @@ pub fn native_windbreak(map:&str,p:[i32;2])->Option<Windbreak> {
 /// half, with exact map/tileset/raw block authentication. Both vertical
 /// movement squares share family, not an invented one-to-one trunk geometry.
 pub fn movement_windbreak(map:&str,bank:&str,x:i32,y:i32,raw_block:u16)->Option<WindbreakTree> {
-    if !matches!((map,bank),("MnMankato","johto")|("MnR03C00R01","mn_headwaters")|("MnR03C00R00","mn_outdoor_headwaters_stairs")) {return None;}
+    if !matches!((map,bank),("MnMankato","johto")|("MnRochester","johto_modern")|("MnR03C00R01","mn_headwaters")|("MnR03C00R00","mn_outdoor_headwaters_stairs")) {return None;}
     let p=[x*2,y.div_euclid(2)*4];
     let receipt=native_windbreak(map,p)?;
     (receipt.raw_block==raw_block).then_some(receipt.tree)
@@ -310,6 +396,25 @@ mod tests {
             }
         }
         assert_eq!(count,[194,32]);
+    }
+    #[test]
+    fn rochester_west_evergreens_use_native_neighbor_coordinates_not_route2_orchard() {
+        assert_eq!(ROCHESTER_WEST.len(),80);
+        assert_eq!(ROCHESTER_WEST.iter().filter(|(p,_)|p[1]>=40).count(),42);
+        for &(p,raw) in ROCHESTER_WEST {
+            let s=native_windbreak("MnRochester",p).unwrap();
+            assert!(matches!(s.tree,WindbreakTree::Spruce|WindbreakTree::Cedar));
+            assert_eq!(raw,5);
+            for y in [p[1]/2,p[1]/2+1] {
+                assert_eq!(movement_windbreak("MnRochester","johto_modern",p[0]/2,y,raw),Some(s.tree));
+                assert!(movement_windbreak("MnR02C00R00","mn_prairie_kanto",p[0]/2,y,raw).is_none());
+                assert!(movement_windbreak("MnRochester","johto_modern",p[0]/2,y,0x9d).is_none());
+            }
+        }
+        // Actual west door/road and native hardwood mixed plot remain excluded.
+        for p in [[0,36],[4,20],[8,4],[12,4],[16,4]] {
+            assert!(native_windbreak("MnRochester",p).is_none());
+        }
     }
     #[test]
     fn route2_orchard_retains_original_clear_crown_selector() {

@@ -1934,12 +1934,17 @@ pub(super) fn append_tree_with_groves(
                     p.height,
                 )
             };
+            // Modern stock pine plots in the adjacent Rochester source use
+            // this complete-tree path instead of the projected Johto donor.
+            // Preserve the shared exact evergreen family in either path.
+            let native=super::mankato_native_canopies::screen(map,coordinates,
+                &cells[p.row*g.width+p.column].source,p.height,winter_tree);
             let recipe = super::new_bark::GroveRecipe {
-                family: native_family.regional_ground(map, coordinates, mesh.snow_ground),
+                family: native.map(|v|v.0).unwrap_or_else(||native_family.regional_ground(map, coordinates, mesh.snow_ground)),
                 bounds: b,
                 base_height: p.base_height,
                 tile_height: g.tile_height
-                    * if small_forest && crate::minnesota::outdoors(map) {
+                    * if let Some((_,scale))=native {scale} else if small_forest && crate::minnesota::outdoors(map) {
                         0.74
                     } else if small_forest || (imported_pine && !crate::minnesota::outdoors(map)) {
                         0.5
@@ -2656,6 +2661,42 @@ pub(super) fn append_flower(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn actual_rochester_west_tree_halo_keeps_evergreen_owner_from_route2() {
+        use bevy::prelude::{IVec2,UVec2};
+        use crate::foliage::{GroveFamily,Tree};
+        let mut sources=Vec::new();
+        for y in 0..4u8 {for x in 0..3u8 {
+            let mut s=if x<2 {super::super::tests::source_with_tile(5,x,y,
+                match y{0=>0x1e+x as u16,3=>0x3e+x as u16,_=>[0x13,0x15][x as usize]})}
+                else {super::super::tests::source_with_tile(1,0,0,5)};
+            s.tileset_id="johto_modern".into();sources.push(s);
+        }}
+        let mut frame=super::super::tests::frame(3,4,sources);
+        frame.map_id="MnR02C00R00".into();frame.grid_origin=IVec2::new(120,32);
+        frame.source_regions=vec![
+            crystal_render_api::VisualSourceRegion{map_id:"MnR02C00R00".into(),origin:IVec2::ZERO,size:UVec2::new(120,88)},
+            crystal_render_api::VisualSourceRegion{map_id:"MnRochester".into(),origin:IVec2::new(120,-8),size:UVec2::new(80,64)},
+        ].into();
+        let cells=frame.tiles.iter().collect::<Vec<_>>();
+        let g=GridGeometry{width:3,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        let owner=frame.scenery_map_at(0,0);let local=frame.scenery_grid_origin_at(0,0).to_array();
+        assert_eq!(owner,"MnRochester");assert_eq!(local,[0,40]);
+        let plots=super::super::new_bark::tree_placements(owner,&cells,&g);assert_eq!(plots.len(),1);
+        let shapes=cells.iter().map(|t|shape_for_source(&t.source)).collect::<Vec<_>>();
+        let mut clear:Option<Tree>=None;
+        for snow in [false,true] {
+            let mut mesh=TerrainMeshData{snow_ground:Some(snow),footing_heights:vec![0.;12],authored_cells:vec![None;12],..Default::default()};
+            let mut claimed=vec![false;12];let mut recipes=Vec::new();
+            assert!(append_tree_with_groves(&mut mesh,&cells,&shapes,&g,owner,plots[0],&mut claimed,local,Some(&mut recipes)));
+            assert_eq!(recipes.len(),1);assert_eq!(recipes[0].coordinates,local);
+            assert_eq!(claimed.iter().filter(|&&v|v).count(),8);assert!(mesh.footing_heights.iter().all(|h|*h==0.));
+            let GroveFamily::Minnesota{tree,..}=recipes[0].family else{panic!("actual regional pine");};
+            if snow {assert_eq!(tree,clear.unwrap().winter_form());}
+            else {assert!(matches!(tree,Tree::ScreenSpruce|Tree::ScreenCedar));clear=Some(tree);}
+        }
+    }
+
     #[test]
     fn connected_lab_uses_its_source_town_before_and_after_handoff() {
         use bevy::prelude::{IVec2, UVec2};

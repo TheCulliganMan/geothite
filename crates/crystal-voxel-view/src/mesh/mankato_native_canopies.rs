@@ -1,4 +1,4 @@
-//! Exact original north gate windbreak and linked Route3 pine-half plots.
+//! Exact original Mankato/Rochester windbreak and linked Route3 pine-half plots.
 //! Receipts from fresh base624 raw WALL source recipes; the live projection
 //! folds complete private crowns into Johto stock 05, so owner and local
 //! coordinates are used only *after* that exact complete plot is verified.
@@ -12,7 +12,7 @@ pub(super) fn screen(
     snow: bool,
 ) -> Option<(GroveFamily, f32)> {
     if height != 4
-        || s.tileset_id.as_ref() != "johto"
+        || !(s.tileset_id.as_ref()=="johto" || (map=="MnRochester" && s.tileset_id.as_ref()=="johto_modern"))
         || s.metatile_id != 5
         || s.tile_index != 0x1e
         || s.subtile_row != 0
@@ -36,6 +36,22 @@ pub(super) fn screen(
 mod tests {
     use super::*;
     use crystal_core::northstar::tree_seasons::{native_windbreak,WindbreakTree};
+    #[test]
+    fn actual_rochester_halo_pines_keep_the_same_conifer_family_in_snow() {
+        let mut count=0;
+        for y in (0..64).step_by(4) {for x in (0..20).step_by(2) {
+            let p=[x,y];let Some(h)=native_windbreak("MnRochester",p) else{continue;};
+            let mut source=VisualTileSource {tileset_id:"johto_modern".into(),metatile_id:5,
+                subtile_column:(x%4) as u8,subtile_row:0,tile_index:0x1e};
+            let t=match h.tree {WindbreakTree::Spruce=>Tree::ScreenSpruce,WindbreakTree::Cedar=>Tree::ScreenCedar,_=>panic!("actual pine")};
+            for snow in [false,true] {assert_eq!(screen("MnRochester",p,&source,4,snow),
+                Some((GroveFamily::Minnesota{tree:if snow{t.winter_form()}else{t},kanto:false},1.)));}
+            assert!(screen("MnR02C00R00",p,&source,4,true).is_none());
+            source.metatile_id=0x9d;assert!(screen("MnRochester",p,&source,4,true).is_none());count+=1;
+        }}
+        assert_eq!(count,80);
+    }
+
     #[test]
     fn exact_native_gate_and_route_receipts_agree_with_shared_family() {
         let source=|p:[i32;2],tile_index| VisualTileSource {tileset_id:"johto".into(),metatile_id:5,

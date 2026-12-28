@@ -612,7 +612,7 @@ impl<'a> Art<'a> {
             .is_some_and(|r| r[(y % 2 * 2 + x % 2) as usize])
     }
     fn native_windbreak(&self,x:i32,y:i32)->Option<crystal_core::northstar::tree_seasons::WindbreakTree> {
-        if !matches!(self.name,"MnMankato"|"MnR03C00R00"|"MnR03C00R01")
+        if !matches!(self.name,"MnMankato"|"MnRochester"|"MnR03C00R00"|"MnR03C00R01")
            || x<0 || y<0 || x>=self.width*2 || y>=self.height*2
            || !self.is_forest(x,y) || !self.is_forest(x,y^1) {return None;}
         let raw=*self.blocks.get((y/2*self.width+x/2) as usize)?;
@@ -671,6 +671,22 @@ pub(super) fn proof_private(bank: &str, g: [u8; 4]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rochester_modern_west_bank_keeps_true_conifer_not_civic_deciduous() {
+        use crystal_core::northstar::tree_seasons::WindbreakTree::*;
+        let mut blocks=vec![0;20*16];blocks[10*20]=5;
+        let layout=[0;96];let mut forest=vec![[false;4];6];forest[5]=[true;4];
+        let mut art=Art{name:"MnRochester",bank:"johto_modern",blocks:&blocks,layout:&layout,
+            forest,width:20,height:16,chart:[0,0],salt:0,joins:[false;4],ground:[1,2,3],
+            stand:Stand::Civic,light:Light::Day,snow:false,canopy_clearings:Default::default()};
+        for x in [0,1] {
+            let clear=art.native_windbreak(x,20).unwrap();assert!(matches!(clear,Spruce|Cedar));
+            for snow in [false,true] {art.snow=snow;assert_eq!(art.native_windbreak(x,21),Some(clear));}
+        }
+        assert!(art.native_windbreak(0,18).is_none());
+        art.canopy_clearings.insert((1,21));assert!(art.native_windbreak(1,20).is_none());
+    }
+
     #[test]
     fn mankato_native_windbreak_rejects_wrong_source_and_preserves_both_anchors() {
         use crystal_core::northstar::tree_seasons::WindbreakTree::*;
