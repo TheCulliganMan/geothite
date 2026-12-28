@@ -669,6 +669,10 @@ struct FrozenScene {
     ground: f32,
     walking: Option<WalkingGround>,
     water: bool,
+    // Actual built support at the three composition sight columns. Rod
+    // contacts can span a discontinuous pier/water height; unlike a level
+    // trainer arena a straight interpolated body chord can enter the deck.
+    fishing_composition_support: Option<[f32;3]>,
     bodies: [Option<BattleBody>; 2],
     clearance: [Vec4; 2],
     clearance_shape: [Vec4; 2],
@@ -1370,14 +1374,16 @@ impl EncounterTerrain {
             self.reason = Some("scenery separates the battlers");
             return false;
         }
-        for fraction in [0.25, 0.5, 0.75] {
-            let point = layout.hit_anchors[0].lerp(layout.hit_anchors[1], fraction);
-            if scene
-                .static_blockers
-                .blocker(layout.camera.translation, point, point.y * 0.5)
-                .is_some()
-                || scene.objects_block(layout.camera.translation, point, f32::NEG_INFINITY)
-            {
+        for (i,fraction) in COMPOSITION_FRACTIONS.into_iter().enumerate() {
+            let (point,min_height)=composition_sight_point(layout.hit_anchors,fraction,
+                scene.fishing_composition_support.map(|support|support[i]));
+            let static_blocker=scene.static_blockers.blocker(layout.camera.translation,point,min_height);
+            let object_blocker=scene.objects_block(layout.camera.translation,point,f32::NEG_INFINITY);
+            if static_blocker.is_some() || object_blocker {
+                if scene.fishing_composition_support.is_some() {
+                    trace(format_args!("composition sight rejection: point={point:?} support={:?} static={static_blocker:?} object={object_blocker} eye={:?}",
+                        scene.fishing_composition_support.map(|support|support[i]),layout.camera.translation));
+                }
                 self.reason = Some("foreground scenery divides the battle composition");
                 return false;
             }
@@ -2149,6 +2155,41 @@ fn select_authentic_triangles(
     Ok((selected, excluded.into_values().collect()))
 }
 
+const COMPOSITION_FRACTIONS:[f32;3]=[0.25,0.50,0.75];
+
+// Keep the original composition proof everywhere else. On a witnessed rod
+// encounter the sight target must be above the actual supporting surface,
+// not an imaginary line through the pier structure. Do not ignore any
+// blocker on the adjusted ray (including low shore vegetation or rails).
+fn composition_sight_point(anchors:[Vec3;2],fraction:f32,support:Option<f32>)->(Vec3,f32) {
+    let mut point=anchors[0].lerp(anchors[1],fraction);
+    if let Some(surface)=support {
+        point.y=point.y.max(surface+0.25);
+        (point,f32::NEG_INFINITY)
+    } else {
+        (point,point.y*0.5)
+    }
+}
+
+fn fishing_composition_support(cache:&TerrainRevisionCache,root:Transform,anchors:[Vec3;2])
+    -> Result<[f32;3],&'static str> {
+    let built=cache.built_frame.as_ref().ok_or("fishing composition lacks actual built terrain")?;
+    let inverse=root.compute_affine().inverse();
+    let mut heights=[0.;3];
+    for (i,f) in COMPOSITION_FRACTIONS.into_iter().enumerate() {
+        // Use the same proved inverse root and original built grid as
+        // resolve_context; neither current scroll nor desired key is used.
+        let local=inverse.transform_point3(anchors[0].lerp(anchors[1],f));
+        let original=built.center+Vec2::new(local.x,-local.z);
+        let contact=strict_foot(built,&cache.built_footing_heights,original)
+            .ok_or("fishing composition is outside actual built support")?;
+        let h=root.transform_point(Vec3::new(local.x,contact.y,local.z)).y;
+        if !h.is_finite() {return Err("fishing composition has invalid actual support");}
+        heights[i]=h;
+    }
+    Ok(heights)
+}
+
 fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenScene, &'static str> {
     let _trace = crate::loading_trace::span("battle.freeze_terrain", || {
         serde_json::json!({
@@ -2162,6 +2203,11 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
     let (anchors, root_pose, authentic) =
         resolve_context_with_images(location, cache, world.get_resource::<Assets<Image>>())?;
     let walking = WalkingGround::from_context(location, cache, root_pose)?;
+    let fishing_composition_support=if matches!(location.target,crystal_render_api::VisualBattleTarget::FishingWater{..}) {
+        let support=fishing_composition_support(cache,root_pose,anchors)?;
+        trace(format_args!("fishing actual composition support: {support:?}, feet={anchors:?}"));
+        Some(support)
+    } else {None};
     let mut leaves = Vec::new();
     let mut object_surfaces = HashMap::new();
     let mut omitted = Vec::new();
@@ -2546,6 +2592,7 @@ fn freeze(world: &mut World, location: &VisualBattleLocation) -> Result<FrozenSc
             location.target,
             crystal_render_api::VisualBattleTarget::SurfWater { .. }
         ),
+        fishing_composition_support,
         bodies: [None; 2],
         derived_stage: matches!(
             location.target,
@@ -4117,6 +4164,52 @@ mod tests {
         assert!(resolve_context(&location, &retained).is_err());
     }
     #[test]
+    fn witnessed_rod_deck_composition_samples_real_support_and_still_rejects_a_rail() {
+        let (frame,mut location,mut heights)=fixture();
+        location.target=VisualBattleTarget::FishingWater{core_tile:IVec2::new(12,7)};
+        let evidence=Arc::make_mut(location.anchors.as_mut().unwrap());
+        evidence.target_actor=None;
+        let source=evidence.source_foot;
+        let target=evidence.target_foot;
+        // Native d684 Leech Lake receipt: real dock is 1.85593212 battle
+        // units above open water. Use the exact 16x source scale.
+        let raised=1.85593212 / RETAINED_SCALE;
+        let sample_index=|f:f32|{
+            let p=crate::tile_at_visual_point(&frame,source.lerp(target,f)+Vec2::Y*0.01).unwrap();
+            (p.y*frame.grid_size.x+p.x) as usize
+        };
+        for f in [0.,0.25] {heights[sample_index(f)]=raised;}
+        for f in [0.75,1.] {heights[sample_index(f)]=0.;}
+        let mut retained=cache(&frame,heights);
+        let (feet,root,_)=resolve_context(&location,&retained).unwrap();
+        let support=fishing_composition_support(&retained,root,feet).unwrap();
+        assert!((feet[0].y-0.92796606).abs()<1e-5);
+        assert!((feet[1].y+0.92796606).abs()<1e-5);
+        assert!((support[0]-feet[0].y).abs()<1e-5);
+        assert!((support[2]-feet[1].y).abs()<1e-5);
+        retained.built_footing_heights[sample_index(0.25)]=f32::NAN;
+        assert_eq!(fishing_composition_support(&retained,root,feet).unwrap_err(),
+            "fishing composition is outside actual built support");
+
+        // Exact witnessed horizontal spacing and elevations. The ordinary
+        // empty-space chord enters the physical deck; support-aware sight
+        // does not, and a real rail across that new ray remains a blocker.
+        let feet=[Vec3::new(-2.,0.92796606,0.),Vec3::new(2.,-0.92796606,0.)];
+        let hits=[feet[0]+Vec3::Y*0.42,feet[1]+Vec3::Y*0.38];
+        let eye=Vec3::new(-1.2,3.2,5.);
+        let deck=Bounds{min:Vec3::new(-2.8,-1.,-1.5),max:Vec3::new(0.,feet[0].y,1.5)};
+        let original=composition_sight_point(hits,0.25,None);
+        let repaired=composition_sight_point(hits,0.25,Some(feet[0].y));
+        assert_eq!(original.0.x,repaired.0.x);
+        assert_eq!(original.0.z,repaired.0.z);
+        assert!(StaticBlockers::new(vec![deck]).blocker(eye,original.0,original.1).is_some());
+        assert!(StaticBlockers::new(vec![deck]).blocker(eye,repaired.0,repaired.1).is_none());
+        let rail=eye.lerp(repaired.0,0.8);
+        let rail=Bounds{min:rail-Vec3::splat(0.12),max:rail+Vec3::splat(0.12)};
+        assert!(StaticBlockers::new(vec![deck,rail]).blocker(eye,repaired.0,repaired.1).is_some());
+    }
+
+    #[test]
     fn elevation_and_nonzero_frame_centers_share_one_transform() {
         let (frame, location, mut heights) = fixture();
         let a = location.anchors.as_ref().unwrap();
@@ -4203,6 +4296,7 @@ mod tests {
                 ground: 0.0,
                 walking: None,
                 water: false,
+                fishing_composition_support: None,
                 bodies: [None, None],
                 clearance: [Vec4::ZERO; 2],
                 clearance_shape: [Vec4::ZERO; 2],
@@ -4389,6 +4483,7 @@ mod tests {
                 ground: 0.0,
                 walking: None,
                 water: false,
+                fishing_composition_support: None,
                 bodies: [None, None],
                 clearance: [Vec4::ZERO; 2],
                 clearance_shape: [Vec4::ZERO; 2],
@@ -4904,6 +4999,7 @@ mod tests {
                 ground: 0.0,
                 walking: None,
                 water: false,
+                fishing_composition_support: None,
                 bodies: [None, None],
                 clearance: [Vec4::ZERO; 2],
                 clearance_shape: [Vec4::ZERO; 2],
@@ -5224,7 +5320,7 @@ mod tests {
         let original=BattleSceneLayout::for_map_bodies(bodies,anchors,viewport).unwrap().reserve_ui(bodies,Vec2::new(0.23,0.75));
         let mut state=EncounterTerrain {frozen:Some(FrozenScene{
             root:Entity::from_raw_u32(1).unwrap(),anchors,authentic:AuthenticBounds{min:Vec2::new(-46.,-68.),max:Vec2::new(210.,124.)},
-            omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
+            omitted:StaticBlockers::default(),static_blockers:StaticBlockers::default(),grass_lens_blockers:StaticBlockers::default(),objects:HashMap::new(),object_sight:None,backdrop_bounds:Vec::new(),materials:Vec::new(),images:Vec::new(),meshes:Vec::new(),ground:0.,walking:None,water:false,fishing_composition_support:None,bodies:[None,None],clearance:[Vec4::ZERO;2],clearance_shape:[Vec4::ZERO;2],grass_contact:[Vec4::ZERO;2],contact_shape:[Vec4::ZERO;2],derived_stage:false,source_anchors:anchors,
         }),..Default::default()};
         let mut close=original.clone();
         assert!(state.establish_camera_at(&mut close,bodies,viewport,&[24.,32.,40.],&[110.,-110.]),"actual source reservation must not force unreadable modeled animals: {:?}",state.reason());
