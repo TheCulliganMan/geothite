@@ -15,6 +15,8 @@ mod encounter_grass;
 mod mixed_forest;
 #[path="wave_water.rs"]
 mod wave_water;
+#[path="shiner_bridge.rs"]
+mod shiner_bridge;
 
 #[derive(Clone, Copy)]
 pub(super) struct Drawing<'a> {
@@ -38,6 +40,10 @@ fn marais_bank(block: u16) -> Option<u16> {
 impl<'a> Drawing<'a> {
     pub(super) fn cell(self, column: usize, row: usize) -> (&'a str, u16, u8) {
         let glyph = self.glyphs[row * 4 + column];
+        if self.tileset=="mn_shiner_narrows" && shiner_bridge::drawing(self.block)==Some(self.glyphs)
+            && shiner_bridge::water_row(self.block,row){
+            return ("johto",0x35,0x14);
+        }
         if encounter_grass::native_grass(self.tileset, self.block, &self.glyphs) {
             return encounter_grass::cell(glyph);
         }
@@ -545,6 +551,19 @@ pub(super) fn resolve<'a>(
                     && source.same_art(art,&waves,native) {
                     *drawing=Some(Drawing{tileset:"johto",block:0x35,glyphs:[0x14;16]});
                 }
+            }
+        }
+    }
+    // The native bridge's top/bottom visible water strip includes painted
+    // support-leg ink. It is still WATER, not wood deck or blocked rail.
+    // Preserve raw source identities on every true deck and rail phase so
+    // the dedicated mesh can authenticate their entire footprint.
+    if name=="mn_shiner_narrows" && let Some(sheet)=runtime.data().tilesets.get(name){
+        for (i,drawing) in result.iter_mut().enumerate(){
+            let Some(art)=source.layout.get(i) else{continue;};
+            if shiner_bridge::drawing(i as u16)==Some(*art)
+                && sheet.collision.get(&format!("{i:02x}")).is_some_and(|roles|shiner_bridge::native_roles(i as u16,roles)){
+                *drawing=Some(Drawing{tileset:name,block:i as u16,glyphs:*art});
             }
         }
     }
