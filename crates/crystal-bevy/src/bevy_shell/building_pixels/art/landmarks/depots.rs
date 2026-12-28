@@ -2,7 +2,7 @@
 //! silhouettes come from the railway structures behind the platform.
 use super::super::{
     BEAM, BERRY, BRASS, BRICK, CEDAR, COPPER, EAVE, GOLD, ICE, IVORY, LAKE, LIGHT, LINE, LIT, PINE,
-    PORCH, SLATE, STONE, Sprite,
+    PORCH, SLATE, SNOW, STONE, Sprite,
 };
 
 // Flared stack, headlamp and three linked driving wheels.
@@ -232,6 +232,15 @@ impl Sprite {
             let top = 1 + dx.abs() / 3;
             self.rect(x, top, 1, 9 - top, if dx < 0 { BERRY[3] } else { BERRY[2] });
             self.courses(x, top, 1, &[LINE, BERRY[4]]);
+            if self.snow {
+                // The actual Staples tank is exposed beside the main roof.
+                // Powder follows its shallow metal slope; the oxide lower
+                // skirt, brass band, silver hoops and wooden barrel stay
+                // visible. The original silhouette and summer ink remain.
+                self.dot(x, top + 1, SNOW);
+                let depth = (3 + (dx.div_euclid(4) + 2).rem_euclid(3)).min(6 - top);
+                for j in 2..=depth { self.dot(x, top+j, if j==depth {ICE}else{SNOW}); }
+            }
         }
         self.courses(c - 15, 8, 31, &[LINE, BRASS, BEAM]);
         self.rect(c + 12, 11, 2, 13, LINE);
@@ -468,5 +477,31 @@ impl Sprite {
         self.baggage_cart(w - 38);
         self.planter(14, self.h - 1);
         self.depth = EAVE;
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn staples_water_tank_roof_collects_powder_without_repainting_barrel_or_hoops() {
+    use super::super::{CLEAR,Fixtures,Kind,facade_seed};
+    let c=79;
+    for night in [false,true] {
+        let make=|snow| {
+            let mut art=Sprite{depth:0,w:96,h:64,door:24,kind:Kind::Station,double:false,
+                seed:facade_seed("MN_STAPLES_STATION"),night,snow,roof:PINE,wall:BRICK,
+                pixels:vec![CLEAR;96*64],fixtures:Fixtures::default()};
+            art.water_tank(c,31);art.pixels
+        };
+        let clear=make(false);let snow=make(true);
+        let mut powder=0;
+        for y in 0..64 {for x in 0..96 {
+            let i=y*96+x;
+            if clear[i]!=snow[i] {
+                assert!((c-15..=c+15).contains(&(x as i32)) && y<=7);
+                assert!(matches!(snow[i]&0xffffff,SNOW|ICE));powder+=1;
+            }
+        }}
+        assert!(powder>=60,"{powder} tank roof pixels");
+        assert_eq!(&clear[8*96..],&snow[8*96..]);
     }
 }
