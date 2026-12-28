@@ -48,10 +48,10 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 ]
             } else if has(q::MILL) {
                 [
-                    "VISIT THE RIVER LIBRARY",
-                    "IN GRAND RAPIDS.",
-                    "READ THE RIVER NOTEBOOK",
-                    "ON THE NORTH SHELF.",
+                    "RIVER LIBRARY JUST NORTH",
+                    "OF SURVEY DEPOT, SE OF",
+                    "THE LOGGING MUSEUM.",
+                    "RIVER NOTEBOOK: N SHELF.",
                 ]
             } else {
                 [
@@ -95,17 +95,17 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 ]
             } else if has(q::TALE_GATE) {
                 [
-                    "BOTH WITNESSES AGREE.",
-                    "RETURN TO THE ARCHIVIST",
-                    "AT BEMIDJI'S HERITAGE",
-                    "HOUSE. CHOOSE THE LABEL.",
+                    "WEST DOOR TO NORTHWOODS.",
+                    "THEN SOUTH TO BEMIDJI.",
+                    "SW HERITAGE HOUSE: ASK",
+                    "ARCHIVIST, CHOOSE LABEL.",
                 ]
             } else if has(q::TALE_MARK) {
                 [
-                    "ASK THE ATTENDANT AT",
-                    "TALL TALE FOREST GATE",
-                    "BY THE TRAIL. WHAT DO",
-                    "THREE CUTS MEAN TODAY?",
+                    "TAKE BEMIDJI NORTH ROAD.",
+                    "IN NORTHWOODS TURN EAST",
+                    "TALL TALE FOREST GATE.",
+                    "ASK THE ATTENDANT.",
                 ]
             } else if has(q::TALE) {
                 [
@@ -155,20 +155,20 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 (
                     Town("INTERNATIONAL FALLS"),
                     [
-                        "INA HAS A SAFE PLAN.",
-                        "TELL MARTA AT THE",
-                        "INTERNATIONAL FALLS",
-                        "WARMING HOUSE.",
+                        "ASK GUIDE WEST OF HUT.",
+                        "SAY YES BACK TO FALLS.",
+                        "MARTA'S WARMING HOUSE",
+                        "S OF WEATHER STATION.",
                     ],
                 )
             } else if has(q::SNOW_GAUGE) && has(q::SNOW_CHART) {
                 (
                     Road(20),
                     [
-                        "GO TO THE RAINY RIVER",
-                        "WARMING HUT. THE SKI",
-                        "GUIDE CAN TAKE YOU.",
-                        "REPORT TO INA THERE.",
+                        "SKI GUIDE SE OF MART.",
+                        "SAY YES TO RAINY RIVER.",
+                        "HUT EAST OF GUIDE.",
+                        "TELL INA SAFE LAND TRAIL",
                     ],
                 )
             } else if has(q::SNOW_GAUGE) {
@@ -297,10 +297,10 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 (
                     Town("GRAND MARAIS"),
                     [
-                        "TAKE BOTH SKETCHES TO",
-                        "SIV AT THE GRAND MARAIS",
-                        "ARTIST HOUSE. CHOOSE",
-                        "HER POSTCARD'S SUBJECT.",
+                        "ARTIST HOUSE SOUTHWEST",
+                        "OF GRAND MARAIS CENTER.",
+                        "SHOW SIV BOTH SKETCHES.",
+                        "CHOOSE HER POSTCARD.",
                     ],
                 )
             };
@@ -377,6 +377,33 @@ pub(super) fn nearby(pack: &str, map: &str, flags: &BTreeSet<String>) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn northern_side_trip_notes_name_actual_transport_and_return_landmarks() {
+        for (i, receipt, cue) in [
+            (0, q::MILL, "RIVER LIBRARY JUST NORTH OF SURVEY DEPOT"),
+            (1, q::TALE_MARK, "NORTHWOODS TURN EAST TALL TALE FOREST GATE"),
+            (1, q::TALE_GATE, "WEST DOOR TO NORTHWOODS. THEN SOUTH TO BEMIDJI."),
+            (2, q::SNOW_HUT, "GUIDE WEST OF HUT. SAY YES BACK TO FALLS."),
+        ] {
+            let state = BTreeSet::from([q::MILL.into(), q::TALE.into(), q::SNOW.into(), receipt.into()]);
+            let page = trip(i, &state);
+            assert!(page.clues.join(" ").contains(cue), "{:?}", page.clues);
+            assert!(page.clues.iter().all(|line| line.len() <= 24));
+            assert!(!state.contains(page.flag.expect("unclaimed reward")));
+        }
+        let weather = BTreeSet::from([q::SNOW.into(), q::SNOW_GAUGE.into(), q::SNOW_CHART.into()]);
+        let page = trip(2, &weather);
+        assert!(page.clues.join(" ").contains("SKI GUIDE SE OF MART. SAY YES TO RAINY RIVER."));
+        assert!(page.clues.join(" ").contains("HUT EAST OF GUIDE."));
+        assert!(page.clues.join(" ").contains("SAFE LAND TRAIL"));
+        assert!(page.clues.iter().all(|line| line.len() <= 24));
+        let light = BTreeSet::from([q::LIGHT.into(), q::LIGHT_SPLIT.into(), q::LIGHT_HORN.into(), q::LIGHT_MARAIS.into()]);
+        let page = trip(3, &light);
+        assert!(page.clues.join(" ").contains("ARTIST HOUSE SOUTHWEST OF GRAND MARAIS CENTER."));
+        assert!(page.clues.iter().all(|line| line.len() <= 24));
+        assert!(!light.contains(q::LIGHT_PRIZE));
+    }
+
     #[test]
     fn native_north_adventures_follow_stages_and_wait_for_reward() {
         let pack = "northstar-mille-lacs-basin-v1";
