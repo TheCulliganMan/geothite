@@ -872,6 +872,9 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
 /// interiors reuse an atlas for unrelated objects (notably Game Corners and
 /// Vermilion Gym), so tileset identity alone is not sufficient evidence.
 pub(crate) fn shape_for_source_on_map(map_id: &str, source: &VisualTileSource) -> CellShape {
+    if crate::mesh::winona_field_station::dry_source(map_id, source) {
+        return CellShape::Flat;
+    }
     // The discharge changes color during containment. Both native animation
     // slots need the same lowered waterline and the same dry bank above it.
     if map_id == "MnBoundaryIntake"

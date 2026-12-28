@@ -164,7 +164,7 @@ mod mineral_coords;
 mod modeled_exteriors;
 #[path = "mesh/modeled_interiors.rs"]
 mod modeled_interiors;
-mod winona_field_station;
+pub(crate) mod winona_field_station;
 #[path = "mesh/mountain_portals.rs"]
 mod mountain_portals;
 #[path = "mesh/native_home_timber.rs"]
