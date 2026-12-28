@@ -268,6 +268,51 @@ fn gauge(k:&mut Kit<'_>){
         k.block([x-0.38,x+0.38,3.45,3.75,13.1,13.8],if x<8.{SIGNAL}else{SAFETY});
     }
 }
+fn transfer_pallet_source(p:&Plan)->bool{
+    p.map=="MnIceTransfer"&&p.bank=="mn_ice_headquarters"&&(p.width,p.height)==(32,24)&&
+    (14..18).all(|z|(4..8).all(|x|p.cell(x,z)==Some((if z<16{0x12}else{0x13},b'l'))))
+}
+fn transfer_pallet(k:&mut Kit<'_>){
+    // The native 4x4 blocked cells show one low roller platform with a
+    // strapped amber shipping crate centered on it, not four cabinets.
+    let wood=[0.48,0.25,0.10];let orange=[0.76,0.37,0.12];
+    let brass=[0.92,0.64,0.30];let band=[0.26,0.20,0.14];
+    k.block([0.2,15.8,0.,0.65,0.2,15.8],DARK);
+    k.block([0.45,15.55,0.65,1.35,0.45,15.55],FRAME);
+    for x in [0.55,14.65]{
+        k.block([x,x+0.8,1.35,3.4,0.45,15.55],EDGE);
+    }
+    for i in 0..14{
+        let z=0.83+i as f32*1.08;
+        tube(k,false,z,2.25,0.43,if i%2==0{IRON}else{EDGE},1.45,14.55);
+    }
+    for x in [4.05,11.1]{
+        k.block([x,x+0.85,2.68,3.4,4.2,11.8],wood);
+    }
+    k.block([4.0,12.0,3.4,12.0,4.0,12.0],wood);
+    k.block([4.2,11.8,12.0,12.18,4.2,11.8],orange);
+    // Six actual wooden plank strips across the visible crate sides.
+    for i in 0..4{
+        let y=3.63+i as f32*2.02;
+        for x in [3.98,12.0]{
+            k.block([x,x+0.02,y,y+1.82,4.1,11.9],orange);
+        }
+        k.block([4.1,11.9,y,y+1.82,12.0,12.025],orange);
+    }
+    for x in [4.18,11.32]{
+        k.block([x,x+0.5,3.42,12.20,11.97,12.10],brass);
+        k.block([x,x+0.5,12.18,12.25,4.25,11.97],brass);
+        k.block([x,x+0.5,3.42,12.20,3.89,4.02],brass);
+    }
+    // Real cross strap and the source shipping label on the front.
+    k.block([4.0,12.0,7.2,7.88,12.03,12.14],band);
+    k.block([4.0,12.0,12.18,12.25,7.5,8.18],band);
+    k.block([7.5,8.18,12.25,12.32,4.0,12.0],band);
+    k.block([6.0,10.0,5.3,7.12,12.14,12.23],brass);
+    for x in [6.35,7.0,7.65,8.3,9.0]{
+        k.block([x,x+0.21,5.6,6.8,12.23,12.26],DARK);
+    }
+}
 fn vertical_run(p: &Plan, x: usize, z: usize, block: u16) -> bool {
     let same = |dx: isize, dz: isize| {
         x.checked_add_signed(dx)
@@ -287,8 +332,18 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
     ) {
         return;
     }
+    let has_pallet=if transfer_pallet_source(p){
+        if let Some(pp)=link::group(mesh,g,plots,b'l',[4,14,4,4]){
+            let s=mesh.solid.positions.len();
+            let mut k=link::model(mesh,g,&pp,finish(&p.style));
+            transfer_pallet(&mut k);
+            let end=k.mesh.solid.positions.len();k.mesh.solid.cutaway_ranges.push(s..end);
+            true
+        }else{false}
+    }else{false};
     for z in (0..p.height).step_by(2) {
         for x in (0..p.width).step_by(2) {
+            if has_pallet&&(4..8).contains(&x)&&(14..18).contains(&z){continue;}
             let Some((block, b'l')) = p.cell(x, z) else {
                 continue;
             };
@@ -353,4 +408,15 @@ fn native_maintenance_exact_source_roles_override_wrong_round_stamps(){
     assert_eq!(maintenance_kind(p,6,16),Some(Maintenance::Fan(true)));
     assert_eq!(maintenance_kind(p,14,6),None);
     assert_eq!(maintenance_kind(p,6,8),None);
+}
+
+#[cfg(test)]
+#[test]
+fn transfer_cargo_original_four_blocks_form_one_pallet_not_four_desks(){
+    let p=plans().iter().find(|p|p.map=="MnIceTransfer").unwrap();
+    assert!(transfer_pallet_source(p));
+    assert_ne!(p.cell(4,18).unwrap().1,b'l');
+    assert_ne!(p.cell(10,10).unwrap().1,b'l');
+    assert_ne!(p.cell(16,6).unwrap().1,b'l');
+    assert_ne!(p.cell(20,16).unwrap().1,b'l');
 }
