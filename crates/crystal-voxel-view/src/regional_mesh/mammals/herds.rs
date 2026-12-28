@@ -1,6 +1,6 @@
 //! Hooves, crests and antlers above the prairie and marsh.
 
-use bevy::prelude::Vec3;
+use bevy::prelude::{Quat, Vec3};
 
 use super::super::{BODY, CREST, DARK, HEAD, INK, LIGHT, Model, RIGHT_CREST, WHITE};
 use super::LEGS;
@@ -119,12 +119,32 @@ fn deer(m: &mut Model, adult: bool) {
         // The spectral tethers share HEAD, the parent of both crest joints.
         // Place each antler's actual root at its existing distinct beam base,
         // so crest movement cannot leave the tether dangling in space.
-        m.hinge(crate::regional_species::CREST, [-28, 41, 3]);
-        m.hinge(crate::regional_species::RIGHT_CREST, [28, 41, 3]);
+        m.hinge(crate::regional_species::CREST, [-28, 41, 21]);
+        m.hinge(crate::regional_species::RIGHT_CREST, [28, 41, 21]);
+    } else {
+        // These are the actual large leaf-ear roots, not bounds-derived
+        // antlers. The native listening gesture now moves both fawn ears.
+        m.hinge(CREST, [-8, 79, 35]);
+        m.hinge(RIGHT_CREST, [8, 79, 35]);
     }
     super::deer_authored::append(m, if adult { "shedstag" } else { "velvawn" });
-    // Existing expressive eyes, nose and chin keep the exact native animation.
-    m.eyes(HEAD, [0, 75, 50], 10, if adult { 5 } else { 6 });
-    super::nose(m, [70, 60], 5);
-    super::chin(m, WHITE, [64, 59], 8);
+    // A whitetail has lateral, expressive eyes. Rotate actual animated
+    // eye geometry on the cheek to preserve blink/pupil ownership while
+    // making its gaze readable in the native side-on battle camera.
+    for side in [-1, 1] {
+        let x = side * if adult { 14 } else { 15 };
+        let y = if adult { 77 } else { 78 };
+        let z = 46;
+        let start = m.mesh.positions.len();
+        m.eye(HEAD, [x,y,z], if adult { 6 } else { 7 });
+        let center = Vec3::new(x as f32,y as f32,z as f32);
+        let turn = Quat::from_rotation_y(side as f32 * 0.76);
+        for (p,n) in m.mesh.positions[start..].iter_mut().zip(&mut m.mesh.normals[start..]) {
+            *p=(center+turn*(Vec3::from_array(*p)-center)).to_array();
+            *n=(turn*Vec3::from_array(*n)).to_array();
+        }
+    }
+    m.hinge(HEAD,[0,76,36]);
+    super::nose(m, [69, if adult { 64 } else { 62 }], if adult { 5 } else { 6 });
+    super::chin(m, WHITE, [65, if adult { 61 } else { 59 }], 8);
 }
