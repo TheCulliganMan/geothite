@@ -14,6 +14,7 @@ struct Pier<'a> {
     left: i32,
     top: i32,
     night: bool,
+    snow: bool,
     data: &'a mut [u8],
 }
 
@@ -40,15 +41,15 @@ impl Pier<'_> {
     fn boards(&mut self, x: i32, y: i32, w: i32, h: i32) {
         for row in (0..h).step_by(8) {
             let v = y + row;
-            let color = [0xd9965c, 0xe6ad6b, 0xd99961][(row / 8 % 3) as usize];
-            self.rect(x, v, w, 8, OAK);
-            self.rect(x, v + 1, w, 1, 0xffd48d);
+            let color = (if self.snow {[0xddebf1,0xeaf3f7,0xd2e3ed]} else {[0xd9965c,0xe6ad6b,0xd99961]})[(row / 8 % 3) as usize];
+            self.rect(x, v, w, 8, if self.snow {0x7e929a} else {OAK});
+            self.rect(x,v+1,w,1,if self.snow {0xf5fbff}else {0xffd48d});
             self.rect(x, v + 2, w, 6, color);
             for u in ((row * 7 + 5) % 31..w).step_by(32) {
-                self.rect(x + u, v, 1, 8, 0xaa643f);
+                self.rect(x+u,v,1,8,if self.snow {0x93a5ac}else {0xaa643f});
                 if u + 8 < w {
-                    self.rect(x + u + 2, v + 3, 1, 1, OAK);
-                    self.rect(x + u + 4, v + 5, 4, 1, 0xeeb676);
+                    self.rect(x+u+2,v+3,1,1,if self.snow {0x92a4ad}else{OAK});
+                    self.rect(x+u+4,v+5,4,1,if self.snow {0xf6fbfe}else{0xeeb676});
                 }
             }
         }
@@ -60,7 +61,8 @@ impl Pier<'_> {
         self.rect(x - 2, y - 4, 2, 11, 0xcd8648);
         self.rect(x - 5, y - 7, 11, 5, LINE);
         self.rect(x - 4, y - 6, 9, 3, IRON);
-        self.rect(x - 4, y - 6, 6, 1, CREAM);
+        self.rect(x - 4, y - 6, 6, 1, if self.snow {0xf2fbff}else {CREAM});
+        if self.snow {self.rect(x-4,y-5,8,1,0xc7dce9);}
         self.rect(x - 3, y + 1, 7, 2, LINE);
     }
 
@@ -142,11 +144,12 @@ impl Pier<'_> {
 
 /// The western slip has two open lanes, with the last northern panel
 /// lifted against the hull. The east lamp marks the end of the planks.
-pub(super) fn gangway(left: i32, top: i32, night: bool, data: &mut [u8]) {
+pub(super) fn gangway(left: i32, top: i32, night: bool, snow: bool, data: &mut [u8]) {
     let mut p = Pier {
         left: 22 * 16 - left,
         top: 86 * 16 - top,
         night,
+        snow,
         data,
     };
     if p.left + 192 <= 0
@@ -178,7 +181,7 @@ pub(super) fn gangway(left: i32, top: i32, night: bool, data: &mut [u8]) {
     }
 }
 
-pub(super) fn draw(left: i32, top: i32, night: bool, floating: bool, data: &mut [u8]) {
+pub(super) fn draw(left: i32, top: i32, night: bool, snow:bool, floating: bool, data: &mut [u8]) {
     for (x, y) in [(46, 60), (52, 72), (68, 78)] {
         let u = x * 16 - left;
         let v = y * 16 - top;
@@ -193,6 +196,7 @@ pub(super) fn draw(left: i32, top: i32, night: bool, floating: bool, data: &mut 
             left: u,
             top: v,
             night,
+            snow,
             data,
         };
         if floating {

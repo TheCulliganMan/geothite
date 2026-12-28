@@ -7311,7 +7311,7 @@ fn render_playfield(
                     track.paint(data, &mut transition_tiles, effective_time_of_day, snow);
                 }
                 let beacon = rendered.building_pixels.evening(&render_sources, data);
-                let harbor = minnesota_field_ink::HarborView::new(map, start_x, start_y, effective_time_of_day);
+                let harbor = minnesota_field_ink::HarborView::new(map, start_x, start_y, effective_time_of_day, snow);
                 rendered.water_motion.bind(&field_slots, &transition_tiles, beacon, harbor, surface, data);
                 landmark_foreground = rendered.water_motion.landmarks().finish(data, &mut transition_tiles);
                 rendered.building_pixels.finish_overhead(data, &mut transition_tiles);

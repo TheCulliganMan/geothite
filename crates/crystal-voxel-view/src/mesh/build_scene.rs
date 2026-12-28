@@ -1219,7 +1219,7 @@ fn build_terrain_mesh_internal_with_background(
             if authored_enabled {
                 minnesota_route_art::append_farm_yards(&mut mesh,frame,&original_cells,&geometry,&mut claimed_by_building,&claimed_by_tree);
                 for (i, owner) in mesh.authored_cells.iter().enumerate() {
-                    if matches!(owner, Some("northstar/route-two-tractor-yard"|"northstar/prairie-farm-sales-house")) { claimed_by_tree[i]=true; }
+                    if matches!(owner, Some("northstar/route-two-tractor-yard"|"northstar/prairie-farm-sales-house"|"northstar/brainerd-water-tower"|"northstar/duluth-native-pontoon")) { claimed_by_tree[i]=true; }
                 }
             }
             minnesota_fair::append_gate(

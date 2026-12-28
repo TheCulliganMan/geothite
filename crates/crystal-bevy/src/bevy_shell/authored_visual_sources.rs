@@ -187,6 +187,11 @@ impl<'a> Projection<'a> {
     /// identical forest elsewhere must continue to project as trees.
     pub(super) fn farm_plot_source(map: &str, tileset: &str, x: i32, y: i32,
         block: u16, column: usize, row: usize, glyph: u8, source: &mut VisualTileSource) {
+        // Duluth private pontoons preserve only exact dry timber subtiles;
+        // the 0x14 Surf border still uses ordinary Superior geometry.
+        if map=="MnDuluth" && tileset=="mn_duluth_expanded" && crystal_core::northstar::harbor_props::pontoon_receipt(x,y,block,column,row,glyph.into()) {
+            *source=VisualTileSource {tileset_id:Arc::from(tileset),metatile_id:block,subtile_column:column as u8,subtile_row:row as u8,tile_index:glyph.into()};return;
+        }
         if map != "MnR02C00R00" || tileset != "mn_prairie_kanto" { return; }
         let red = [0x95,0x86,0x93,0x96,0x98,0x95,0x93,0x96,0x93];
         let green = [0x95,0x98,0x95,0x95,0x98,0x95,0x94,0x93];

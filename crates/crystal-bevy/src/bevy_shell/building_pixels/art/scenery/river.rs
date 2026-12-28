@@ -189,7 +189,14 @@ impl Sprite {
             if dx % 6 == 0 {
                 self.rect(x, roof + 2, 1, 15 + curve - roof, COPPER[1]);
             }
-            self.courses(x, 17 + curve, 1, &[LINE, ICE, SLATE[2], LINE]);
+            if self.snow {
+                // Heavy powder rests on the sloping copper crown, with the
+                // lower edge and original standing-seam metal still visible.
+                let deep=(17+curve-roof-2).max(0);
+                if deep>0 {self.rect(x,roof+1,1,(deep*3/4).max(1),SNOW);}
+                if dx%6==0 && deep>2 {self.dot(x,roof+2,ICE);}
+                self.courses(x,17+curve,1,&[LINE, SNOW, ICE, LINE]);
+            } else {self.courses(x, 17 + curve, 1, &[LINE, ICE, SLATE[2], LINE]);}
         }
         self.depth = PORCH;
         self.courses(31, 0, 3, &[LINE, GOLD | LIT, BRASS, LINE, LINE]);
