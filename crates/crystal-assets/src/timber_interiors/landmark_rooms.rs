@@ -108,6 +108,61 @@ mod tests {
     }
 
     #[test]
+    fn grand_marais_keeper_quarters_preserve_two_native_stairs_and_furniture_footprints() -> anyhow::Result<()> {
+        const NAME:&str="MnGrandMaraisLighthouseQuarters";
+        const RAW:[u16;48]=[
+            62,62,62,41,41,62,62,62,
+            62,9,39,39,39,39,9,62,
+            62,62,62,39,39,62,62,62,
+            62,62,39,39,39,39,62,62,
+            62,62,62,39,39,62,62,62,
+            62,62,62,62,62,62,62,62,
+        ];
+        let p=plan(NAME).expect("modern harbor quarters");
+        assert_eq!((p.width,p.height,p.bank.as_str()),(8,6,"lighthouse"));
+        assert_eq!(p.blocks.as_slice(),&RAW);
+        for ((x,y),tile) in [
+            ((2,2),"lmLighthouseMarais96ad591d67fb"),
+            ((3,2),"lmLighthouseMarais29f88bd401be"),
+            ((2,3),"lmLighthouseMaraisf4a1b1807283"),
+            ((3,3),"lmLighthouseMaraise1ddb74574f2"),
+            ((12,2),"lmLighthouseMarais0d1b1a086a25"),
+            ((13,2),"lmLighthouseMarais4775a3e229a7"),
+            ((12,3),"lmLighthouseMaraisc33de3c36678"),
+            ((13,3),"lmLighthouseMarais5fda6a6cfb0f"),
+        ] {
+            assert_eq!(RAW[y/2*8+x/2],9);
+            assert_eq!(p.draw[y*16+x].as_deref().unwrap(),format!("{tile}|lmMaraisKeepersDesign"));
+        }
+        let mut total=0;
+        for (i,d) in p.draw.iter().enumerate() {
+            let Some(d)=d else{continue};
+            if d.starts_with("lmMaraisQuarters") {
+                let (x,y)=(i%16,i/16);
+                assert!(matches!(RAW[y/2*8+x/2],39|41|62));
+                total+=1;
+            }
+        }
+        assert_eq!(total,114);
+        // These composed fixtures are entirely in the original blocked
+        // footprints, including the existing keeper log interaction desk.
+        for (x,y) in [(3,4),(10,4),(12,4),(10,8),(4,8)] {
+            for yy in y..y+2 {
+                for xx in x..x+2 {
+                    assert_eq!(RAW[yy/2*8+xx/2],62);
+                    assert!(p.draw[yy*16+xx].as_deref().unwrap().starts_with("lmMaraisQuarters"));
+                }
+            }
+        }
+        let projected=resolve(NAME,"lighthouse",8,&RAW,&[])?.expect("authored keeper quarters");
+        assert_eq!(projected.cells.len(),192);
+        assert!(projected.cells.iter().all(Option::is_some));
+        let mut altered=RAW;altered[9]=39;
+        assert!(super::project(crate::timber_interiors::drawings()?,NAME,"lighthouse",8,&altered)?.is_none());
+        Ok(())
+    }
+
+    #[test]
     fn grand_marais_harbor_deck_owns_only_exact_native_footprints() -> anyhow::Result<()> {
         const NAME: &str = "MnGrandMaraisLighthouseLantern";
         const RAW: [u16;49] = [
