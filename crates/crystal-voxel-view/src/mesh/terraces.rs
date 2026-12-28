@@ -3,6 +3,7 @@
 use super::*;
 use bevy::prelude::{IVec2, Vec2};
 
+#[path = "terraces/stcloud_river_support.rs"]
 mod stcloud_river_support;
 
 // Standing water uses one complete-body datum, never a varying land contour.
