@@ -230,6 +230,18 @@ fn append(m: &mut Figure, d: &Design, gear: Gear, shell: u32) -> bool {
     }
     m.positions.len() > start
 }
+/// Exact decoded native vertex order and lamp ownership, used by the
+/// field-only fit to locate the same authenticated helmet in a prepared body.
+/// This does not infer a face/helmet from pixel color or from a bounding box.
+pub(super) fn hardhat_field_source(d: &Design) -> Option<Vec<([f32; 3], bool)>> {
+    if d.hat != Hat::Hardhat || d.semantic_source() != "mn_var_miner" {
+        return None;
+    }
+    let pieces = model(Gear::Hardhat)?;
+    Some(pieces.iter().filter(|p| !p.lamp || d.mark == Mark::Lamp)
+        .flat_map(|p| p.positions.iter().copied().map(move |v| (v, p.lamp))).collect())
+}
+
 pub(super) fn hardhat(m: &mut Figure, d: &Design, paint: u32) -> bool {
     d.hat == Hat::Hardhat
         && matches!(

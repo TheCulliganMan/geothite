@@ -7,6 +7,7 @@ mod everyday_portraits;
 mod clothes;
 mod face;
 pub(crate) mod field_ice;
+pub(crate) mod field_miner;
 mod gear;
 mod occupation_authored;
 mod player;
