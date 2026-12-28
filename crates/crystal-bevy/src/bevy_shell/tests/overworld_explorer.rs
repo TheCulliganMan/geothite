@@ -2041,3 +2041,37 @@ fn regional_trails_native_surface_has_geographic_grain_in_four_climates() -> Res
     }
     Ok(())
 }
+
+/// Broad authentic stock lawn: geographically distinct connected pigment
+/// drawings on real Guide maps, not a blanket recolor or encounter change.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn regional_meadow_native_lawn_variation_preserves_all_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for name in ["MnR11C00R02","MnBoundaryWaters","MnDetroitLakesApproach","MnMississippiLowerWoodsC00R00"] {
+        let m=&runtime.data().maps[name];let original=m.blocks.clone();let w=usize::from(m.attributes.width);
+        let env=m.attributes.environment.as_deref().context("actual native outdoor environment")?;
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("native lawn layout")?;
+        let fields:Vec<_>=m.blocks.iter().enumerate().filter_map(|(i,&b)|{
+            (roles[&format!("{b:02x}")].iter().map(String::as_str).eq(["FLOOR";4])&&layout.get(usize::from(b)*16..(usize::from(b)+1)*16).is_some_and(|g|g==[5;16])).then_some(((i%w*32)as u32,(i/w*32)as u32))
+        }).collect();
+        ensure!(fields.len()>=12,"actual legacy open lawn floor missing in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};let (mut total,mut matching,mut feature,mut drawn)=(0usize,0usize,0usize,0usize);
+            for &(left,top) in &fields{for y in top+8..top+24{for x in left+8..left+24{
+                let (ink,expected)=minnesota_field_ink::regional_meadow_proof_ink(name,env,x as i32,y as i32,clock).context("regional lawn native proof inset")?;
+                let yes=expected.iter().any(|c|c.as_slice()==&pixels.get_pixel(x,y).0[..3]);
+                total+=1;matching+=usize::from(yes);if ink!=0{feature+=1;drawn+=usize::from(yes);}
+            }}}
+            eprintln!("{name} {period}: exact native lawn pixels {matching}/{total}; true attached detail {drawn}/{feature}");
+            if frozen{ensure!(matching<total/3,"clear generic lawn drawing leaked into snow");}
+            else{ensure!(matching>total*3/4 && feature>total/100&&drawn>feature/2,"actual map lost authored lawn variation");}
+            if let Some(dir)=env::var_os("NORTHSTAR_REGIONAL_MEADOW_PROOF_DIR") {let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
