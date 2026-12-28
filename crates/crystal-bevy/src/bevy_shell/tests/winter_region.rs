@@ -900,6 +900,91 @@ fn town_lakes_freeze_with_safe_fishing_holes() -> anyhow::Result<()> {
     Ok(())
 }
 
+/// Actual Minneapolis lake neighborhood and south pond freeze; the
+/// separately authored Mississippi with its waterfall, buoys, and bridges
+/// retains the native roles in every phase. No new gate or warp is invented.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyhow::Result<()> {
+    use crystal_core::northstar::winter_water::{self,Phase};
+    use crystal_core::systems::time::{GameDate,TimeState};
+    use crystal_core::world::{collision::{permissions,sample_collision,sample_raw_collision},
+        map::{OverworldMapData,TilePosition},movement::MovementMode};
+    let (root,runtime)=super::badge_trails::load();
+    let data=runtime.data();
+    let map="MnMinneapolis";
+    let module=&data.maps[map];
+    assert_eq!((module.attributes.width,module.attributes.height),(40,32));
+    let model=OverworldMapData::from_attributes(map,&module.attributes,module.blocks.clone());
+    let bank=data.tileset_collision(&module.attributes.tileset_name)?;
+    let width=model.width*2;
+    let height=model.height*2;
+    let raw=|p|sample_raw_collision(&model,&bank,p).unwrap().permission;
+    let mut counts=[0usize;3];
+    let mut holes=0;
+    let mut falls=0;
+    for y in 0..height as i16 { for x in 0..width as i16 {
+        let p=TilePosition::new(x,y);
+        let role=raw(p);
+        let standing=winter_water::seasonal_basin(map,p);
+        let is_hole=winter_water::ice_hole(map,p,width,height);
+        if is_hole {assert_eq!(role,permissions::WATER);assert!(standing);holes+=1;}
+        if role==permissions::WATER {
+            counts[if standing {if x<18 {0}else{1}}else{2}]+=1;
+            for (phase,permission) in [(Phase::Open,role),
+                (Phase::Frozen,if standing&&!is_hole{permissions::FLOOR}else{role}),
+                (Phase::FrozenLocked,if standing&&!is_hole{permissions::WALL}else{role})] {
+                assert_eq!(winter_water::effective_permission(map,phase,p,width,height,role),permission,"{p:?}");
+            }
+        } else {
+            if role==permissions::WATERFALL {falls+=1;}
+            for phase in [Phase::Open,Phase::Frozen,Phase::FrozenLocked] {
+                assert_eq!(winter_water::effective_permission(map,phase,p,width,height,role),role,"nonwater role at {p:?}");
+            }
+        }
+    }}
+    assert_eq!(counts,[80,32,246],"exact two closed ponds and separate flowing river");
+    assert_eq!(holes,3);
+    assert_eq!(falls,16);
+    assert!(module.attributes.fishing_group.is_some(),"ordinary native rods retained");
+    let warm=GameDate::new(2026,7,1);
+    let mut t=TimeState::default();
+    let cold=(1..=28).find_map(|day| {
+        let date=GameDate::new(2026,1,day);t.update_server_datetime(date,12,0,0);
+        winter_water::snow_cover(&t).then_some(date)
+    }).expect("actual winter sample");
+    // Each bank and fishing opening is free of all authored residents,
+    // story events and doors, including the new medical-device district.
+    for (x,y,lx,ly) in [(5,36,6,36),(15,41,15,42),(23,58,23,57)] {
+        let hole=TilePosition::new(x,y);
+        let land=TilePosition::new(lx,ly);
+        assert_eq!(raw(hole),permissions::WATER);
+        assert_eq!(raw(land),permissions::FLOOR);
+        for p in [hole,land] {
+            assert!(!module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y)));
+            assert!(!module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y)));
+            assert!(!module.events.coord_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y)));
+            assert!(!module.events.bg_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y)));
+        }
+        let (_,_,controller)=fixture_with_items_on_runtime((root.clone(),runtime.clone()),map,(lx,ly),false,false,false,&[]);
+        let mut state=controller.shell.shell.session().state().clone();
+        let direction=[Direction::Up,Direction::Down,Direction::Left,Direction::Right].into_iter()
+            .find(|&d|land.moved(d)==hole).expect("dry shore next to hole");
+        for (date,badge,phase) in [(warm,false,Phase::Open),(cold,false,Phase::FrozenLocked),(cold,true,Phase::Frozen)] {
+            state.time.update_server_datetime(date,12,0,0);
+            state.badges.johto[data.field_moves.surf.badge.index]=badge;
+            let mut session=data.overworld_session_for_traversal_with_state(map,land,state.frame_counter,
+                MovementMode::Normal.traversal_state(),Some(&state))?;
+            assert_eq!(session.map.seasonal_water,phase);
+            session.player.facing=direction;
+            assert_eq!(sample_collision(&session.map,&session.tileset,hole).unwrap().permission,permissions::WATER);
+            assert_eq!(data.checked_fishing_water_target(&state,&session)?,hole,"fishing from the original bank");
+            assert_eq!(sample_collision(&session.map,&session.tileset,TilePosition::new(34,8)).unwrap().permission,permissions::WATERFALL);
+        }
+    }
+    Ok(())
+}
+
 /// Real binary checkpoints from the retained 2601 native renderer, not newly
 /// serialized in the candidate. Exercise both RTC transitions and a re-save.
 #[test]

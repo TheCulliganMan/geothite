@@ -8,7 +8,7 @@ use super::weather::{Region, Sky};
 pub fn seasonal_water_map(map: &str) -> bool {
     matches!(map, "MnMilleLacs" | "MnLeechLake" | "MnLakeItasca" | "MnDetroitLakes"
         | "MnBoundaryWaters" | "MnRainyRiverIcefields" | "MnLayeredFen"
-        | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly"
+        | "MnBrainerd" | "MnBemidji" | "MnMankato" | "MnRochester" | "MnEly" | "MnMinneapolis"
         | "MnFormerShores" | "MnTallTaleTrail" | "MnR04C00R00"
         | "MnR01C00R00" | "MnR05C00R00" | "MnR05C00R01"
         | "MnR06C00R00" | "MnR06C00R01"
@@ -61,6 +61,13 @@ pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
         "MnR05C00R01" => (48..=57).contains(&tile.x) && (12..=19).contains(&tile.y),
         "MnR06C00R00" => (10..=17).contains(&tile.x) && (4..=9).contains(&tile.y),
         "MnR06C00R01" => (46..=53).contains(&tile.x) && (28..=33).contains(&tile.y),
+        // Actual Minneapolis standing-water components in the 2603 city
+        // bank: lake neighborhood (80 cells), south pond (32). Both are
+        // physically separate from the 340-cell north/south river system
+        // (246 WATER, 16 WATERFALL, 6 buoy and 72 bridge quadrants).
+        // Raw WATER gates this mask: dry piers/city streets are unchanged.
+        "MnMinneapolis" => ((4..=17).contains(&tile.x) && (34..=43).contains(&tile.y))
+            || ((20..=27).contains(&tile.x) && (58..=61).contains(&tile.y)),
         // Route 9 quarry excavation: one 284-cell lake spanning the
         // native seam plus four separate, enclosed pits (44,44,36,44).
         // The creek components on the west remain open under its bridge.
@@ -110,6 +117,9 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnMankato" => &[(36,8),(39,29)],
         "MnRochester" => &[(32,24)],
         "MnEly" => &[(11,10)],
+        // Two public lake-neighborhood pier holes and one south pond hole.
+        // Native FLOOR on (6,36), (15,42), (23,57) permits ordinary bank fishing.
+        "MnMinneapolis" => &[(5,36),(15,41),(23,58)],
         // Verified WATER with adjacent ordinary FLOOR and no event or
         // actor overlap; anglers can use the holes without entering ice.
         "MnR01C00R00" => &[(6,7)],
@@ -218,6 +228,25 @@ mod tests {
             assert_eq!(effective_permission(map,Phase::Open,pos(water),64,48,permissions::WATER),permissions::WATER);
             assert_eq!(effective_permission(map,Phase::Frozen,pos(outside),64,48,permissions::WATER),permissions::WATER);
             assert_eq!(effective_permission(map,Phase::Frozen,pos(water),64,48,permissions::WALL),permissions::WALL);
+        }
+    }
+
+    #[test]
+    fn minneapolis_only_standing_water_freezes_around_its_flows() {
+        let map="MnMinneapolis";
+        let pos=|(x,y)|TilePosition::new(x,y);
+        for p in [(10,40),(23,60)] {
+            assert_eq!(effective_permission(map,Phase::Frozen,pos(p),80,64,permissions::WATER),permissions::FLOOR);
+            assert_eq!(effective_permission(map,Phase::FrozenLocked,pos(p),80,64,permissions::WATER),permissions::WALL);
+            assert_eq!(effective_permission(map,Phase::Open,pos(p),80,64,permissions::WATER),permissions::WATER);
+        }
+        for p in [(5,36),(15,41),(23,58),(34,30)] {
+            for phase in [Phase::Frozen,Phase::FrozenLocked,Phase::Open] {
+                assert_eq!(effective_permission(map,phase,pos(p),80,64,permissions::WATER),permissions::WATER);
+            }
+        }
+        for phase in [Phase::Frozen,Phase::FrozenLocked,Phase::Open] {
+            assert_eq!(effective_permission(map,phase,pos((34,8)),80,64,permissions::WATERFALL),permissions::WATERFALL);
         }
     }
 
