@@ -15,7 +15,7 @@ $env:MN_BADGE_TRAILS_PACK = $verifiedHostedArchive
 $env:NORTHSTAR_MAP_SOURCE = (git rev-parse HEAD).Trim()
 $env:NORTHSTAR_TILE_INVENTORY_DIR = $newInventoryDirectory
 & $exactNativeTestExe --exact bevy_shell::tests::overworld_explorer::native_tile_inventory::export_complete_native_tile_inventory --ignored --nocapture
-py -3 tools/northstar-tile-review-ledger.py "$newInventoryDirectory/native-tile-inventory.json" $newReviewDirectory --contact-sheets
+py -3 tools/northstar-tile-review-ledger.py "$newInventoryDirectory/native-tile-inventory.json" $newReviewDirectory --guide-dir $exactNativeGuideDirectory --contact-sheets
 ```
 
 The one ignored test requires no player save, walk-through, GPU, deploy, or
@@ -58,3 +58,9 @@ applicable map or source witness. Prioritize active, visually weak high-frequenc
 families, but iterate until the complete inventory has a real disposition.
 No blanket palette filter, collision replacement, or generation of placeholder
 assets just to increase an "upgraded" count.
+
+The exact matching Guide terrain hash for every applicable climate is part of
+the map placement review fingerprint. No complete result is possible without
+that Guide witness. The cross-bank repeated-motif CSV and per-view base-visual
+family mix identify concentration for manual inspection; they are deliberately
+not approval scores because many surfaces are supposed to repeat.
