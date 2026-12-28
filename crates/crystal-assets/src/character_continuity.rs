@@ -583,6 +583,27 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         ],
     ),
     (
+        "MnStPaulFairExhibitionHall",
+        &[
+            (
+                "MnIcemythText_attendant_intro",
+                &[
+                    "I put ICE CASTING on the card. That's what I was told it was.",
+                    "I heard tapping. I asked the girl to take her hands off the glass. She held them up, and it tapped again.",
+                    "Ask the girl and the porter west of me. Read the latch beside me, then the drip tray to the east. Bring me all four accounts.",
+                ],
+            ),
+            (
+                "MnIcemythText_attendant_compare",
+                &[
+                    "An eye, a knock, and the seal's still whole. I'll take the ICE CASTING card down.",
+                    "The frost runs to the service stairs, just left of the drip tray at the east end of the hall.",
+                    "Go downstairs. Examine the spare case in the northwest part of that room. I'll keep the crowd up here.",
+                ],
+            ),
+        ],
+    ),
+    (
         "MnTallTaleTrail",
         &[(
             "MnTaleText_worker_partial",

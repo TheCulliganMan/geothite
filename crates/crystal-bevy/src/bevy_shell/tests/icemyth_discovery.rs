@@ -154,7 +154,10 @@ fn discover(c: &mut VisibleShellController, root: &AssetRoot, r: &CrystalRuntime
         &format!("icemyth-{stage}-held-introduction.crystalsave"),
     );
     assert!(!event(c, &flag("ATTENDANT_ACCOUNT")));
-    settle(c, "acknowledged attendant account");
+    super::winona::cinematic_read(
+        c, "MnIcemythText_attendant_intro",
+        &["girl and the porter west", "latch beside me", "drip tray to the east", "four accounts"],
+    );
     assert!(event(c, &flag("ATTENDANT_ACCOUNT")));
     read(c, r, (7, 9), GameButton::Up);
     assert!(event(c, &flag("DELIVERY_ACCOUNT")));
@@ -182,7 +185,10 @@ fn discover(c: &mut VisibleShellController, root: &AssetRoot, r: &CrystalRuntime
         r,
         &format!("icemyth-{stage}-held-comparison.crystalsave"),
     );
-    settle(c, "acknowledged corrected exhibit account");
+    super::winona::cinematic_read(
+        c, "MnIcemythText_attendant_compare",
+        &["service stairs", "left of the drip tray", "east end of the hall", "Examine the spare case", "northwest part"],
+    );
     assert!(event(c, &flag("LABEL_CORRECTED")));
     assert!(!visible(c, FROZEN));
     enter(c, r);
