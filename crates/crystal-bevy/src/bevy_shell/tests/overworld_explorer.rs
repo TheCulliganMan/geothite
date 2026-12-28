@@ -524,6 +524,78 @@ fn route3_native_buoy_shore_uses_snow_granite_but_open_river() -> Result<()> {
     Ok(())
 }
 
+/// Native Mankato's pond promenade is the original full-floor timber
+/// district, not a bridge or ice. Its winter art should retain actual
+/// exposed wood under continuous snow and preserve every native boundary.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn mankato_native_pond_boardwalk_has_real_snow_and_exposed_timber() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnMankato";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(24,18),"native town extent");
+    ensure!(map.events.warps.get(8).is_some_and(|w|w.target_map=="MN_MANKATO_STONE_HOUSE"),"native district map");
+    let blocks=map.blocks.clone();
+    let warps=map.events.warps.clone();
+    let objects=map.objects.clone();
+    let bank=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let mut floors=Vec::new();
+    for y in 0..36u32 {for x in 0..48u32 {
+        if !((28..=31).contains(&x)&&(32..=33).contains(&y)
+            || (30..=31).contains(&x)&&(24..=31).contains(&y)
+            || (32..=41).contains(&x)&&(30..=31).contains(&y)
+            || (42..=43).contains(&x)&&(22..=31).contains(&y)
+            || (36..=39).contains(&x)&&(12..=13).contains(&y)) {continue;}
+        let b=blocks[(y/2*24+x/2) as usize];
+        if matches!(b,0x01|0x02|0x04|0x71|0xfe|0xff) {
+            ensure!(bank.collision[&format!("{b:02x}")][(y%2*2+x%2) as usize]=="FLOOR","real walking board donor");
+            floors.push((x*16,y*16));
+        }
+    }}
+    ensure!(floors.len()==64,"64 authentic native floor cells after city expansion");
+    let section=Section{map:name.into(),x:0,y:0,width:48,height:36};
+    for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),
+        ("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let tint=|[r,g,b]:[u8;3]| {
+            if hour==12 {[r,g,b]}else{
+                let [r,g,b]=[r,g,b].map(u16::from);
+                [(r*9/20+6) as u8,(g*9/20+10) as u8,((b*12+r*3)/20+29) as u8]
+            }
+        };
+        let palette=if frozen {[[239,248,251],[199,217,226],[169,151,129],[97,105,113]]}
+            else {[[246,211,153],[223,172,116],[193,132,87],[134,89,75]]};
+        let p=palette.map(tint);
+        let mut counts=[0usize;4];
+        for &(x,y) in &floors {for yy in y..y+16 {for xx in x..x+16 {
+            let pixel=pixels.get_pixel(xx,yy).0;
+            if let Some(i)=p.iter().position(|v|pixel[..3]==*v) {counts[i]+=1;}
+        }}}
+        eprintln!("{period}: native boardwalk visible wood/snow ink {counts:?}");
+        ensure!(counts.iter().sum::<usize>()>13_000,"real visible native boardwalk artwork missing");
+        if frozen {
+            ensure!(counts[0]+counts[1]>10_000 && counts[2]>900 && counts[3]>150,
+                "snow must retain real exposed wood and joint shading");
+            // Actual upper and lower pond interiors cannot inherit the
+            // warm weathered board color anywhere in these source cells.
+            for (x,y) in [(37*16,9*16),(36*16,26*16)] {
+                for yy in y..y+16 {for xx in x..x+16 {
+                    ensure!(pixels.get_pixel(xx,yy).0[..3]!=p[2],"board pigment spilled into pond");
+                }}
+            }
+        }
+        if let Some(path)=env::var_os("NORTHSTAR_MANKATO_BOARDWALK_PROOF_DIR") {
+            let path=PathBuf::from(path);fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("mankato-boardwalk-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==blocks && runtime.data().maps[name].events.warps==warps
+        && runtime.data().maps[name].objects==objects,"changed original map, door or actor");
+    Ok(())
+}
+
 /// Native Route 16 has two real timber crossings, the narrow one split
 /// across the section boundary. Only the 32-pixel board surface is now
 /// snowy; the original open river and raw traversal roles are preserved.

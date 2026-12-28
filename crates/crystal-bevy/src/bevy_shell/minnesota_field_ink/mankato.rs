@@ -82,7 +82,7 @@ impl Surface {
             Self::Limestone => [[240, 249, 253], [214, 226, 237], [178, 199, 216], [128, 157, 182]],
             Self::Campus => [[228, 240, 249], [190, 207, 224], [198, 162, 95], [89, 95, 137]],
             Self::Brick => [[241, 247, 251], [212, 218, 225], [163, 184, 201], [120, 147, 173]],
-            Self::Planks => [[246, 250, 252], [218, 221, 219], [178, 175, 177], [120, 121, 138]],
+            Self::Planks => [[239, 248, 251], [199, 217, 226], [169, 151, 129], [97, 105, 113]],
             Self::Gravel => [[241, 249, 253], [216, 228, 235], [180, 200, 213], [136, 162, 183]],
         }
     }
@@ -90,6 +90,9 @@ impl Surface {
     fn winter_pixel(self, u: i32, v: i32, edge: i32) -> u8 {
         if self == Self::Campus {
             return self.pixel(u, v, edge);
+        }
+        if self == Self::Planks {
+            return winter_boardwalk(u,v,edge);
         }
         let noise = super::landscape::variation(u.div_euclid(5), v.div_euclid(3));
         // The irregular bank is connected across the 8px glyph boundary,
@@ -103,8 +106,6 @@ impl Surface {
         }
         let old = self.pixel(u, v, edge);
         match self {
-            Self::Planks if old >= 2 => old,
-            Self::Planks => if noise % 5 == 0 { 0 } else { 1 },
             _ if old >= 1 => old.saturating_add(1).min(3),
             _ if (u + v * 7).rem_euclid(43) == 0 => 0,
             _ => 1,
@@ -166,6 +167,50 @@ impl Surface {
     }
 }
 
+/// A plowed, snow-banked timber path rather than pale roof-like stripes.
+/// Keep the original board orientation through the pond's ninety-degree
+/// turns. The long, irregular exposed scuffs are in existing walked lanes,
+/// and snow fills most joints rather than repeating a thawed patch per plank.
+fn winter_boardwalk(u:i32,v:i32,edge:i32)->u8 {
+    let (along,across)=if v<30*16 && (u<32*16 || u>=42*16) {(u,v)}else{(v,u)};
+    let course=across.div_euclid(8);
+    let joint=across.rem_euclid(8);
+    let grain=(along+course*13).rem_euclid(29);
+    // Actual existing north landing, lower west/east boardwalks and
+    // southern promenade. Coordinates are map pixels, fixed across camera.
+    // The compacted foot track follows the actual walkway around each
+    // pond instead of isolated elliptical holes. The exposed wood widens
+    // at corners and narrows into snow-covered stretches, with short
+    // interruptions where sheltered sections retain a layer of powder.
+    let worn=|a:i32,c:i32,start:i32,end:i32,centre:i32,seed:i32|{
+        if a<start || a>=end {return false;}
+        let taper=(a-start).min(end-1-a).div_euclid(3).min(7);
+        let wiggle=(a.div_euclid(19)+seed).rem_euclid(3)-1;
+        let width=(3+(a.div_euclid(11)+seed*3).rem_euclid(5)).min(taper);
+        let gap=(a.div_euclid(12)+seed).rem_euclid(8)==3;
+        width>0 && !gap && (c-centre-wiggle).abs()<width
+    };
+    let exposed=(v>=192 && v<224 && worn(u,v,580,636,207,1))
+        || (u>=480 && u<512 && worn(v,u,386,447,495,2))
+        || (u>=672 && u<704 && worn(v,u,354,506,687,3))
+        || (v>=480 && v<512 && worn(u,v,515,669,495,4))
+        || (u>=480 && u<512 && worn(v,u,513,544,496,5));
+    if edge<2 { return 0; }
+    if exposed {
+        if joint==0 || (joint==7 && grain<4) {return 3;}
+        if (joint==1 && grain<4) || (grain==0 && joint>3) {return 1;}
+        return 2;
+    }
+    // The light seam reads as a shallow filled wood joint, not a raised
+    // obstruction. Exposed nail heads are rare beneath continuous cover.
+    let drift=(along.div_euclid(17)*3+course.div_euclid(3)*5).rem_euclid(7);
+    if edge<4 {return 0;}
+    if joint==0 && drift<5 {return 1;}
+    if joint==1 && drift<2 {return 1;}
+    if grain==0 && joint==5 && course%4==1 && drift==0 {return 3;}
+    if drift<2 && joint>=3 && joint<=5 {1}else{0}
+}
+
 // A split geode, set in the same purple and gold as the field hall pennants.
 fn court(x: i32, y: i32) -> u8 {
     let (dx, dy) = (x.abs(), y.abs());
@@ -222,4 +267,26 @@ pub(super) fn draw(
         *index = if snow { paving.winter_pixel(u, v, edge) } else { paving.pixel(u, v, edge) };
     }
     true
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn winter_boardwalk_has_continuous_snow_and_worn_wood_in_original_lanes() {
+        let mut counts=[0usize;4];
+        for y in 0..36 {for x in 0..48 {
+            if surface(x,y)!=Some(Surface::Planks) {continue;}
+            for v in 0..16 {for u in 0..16 {
+                let i=winter_boardwalk(x*16+u,y*16+v,16);
+                counts[i as usize]+=1;
+            }}
+        }}
+        assert!(counts[0]+counts[1]>12_000,"mostly snow covered walkway");
+        assert!(counts[2]>1000 && counts[3]>100,"real exposed wood and dark joints");
+        assert_ne!(winter_boardwalk(688,380,16),winter_boardwalk(676,380,16));
+        assert_eq!(winter_boardwalk(680,380,0),0,"snow lip remains on edge");
+        assert!(surface(35,26).is_none(),"pond itself is not painted");
+    }
 }
