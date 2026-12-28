@@ -1007,7 +1007,45 @@ fn boundary_works_reverse_floats_and_old_foreman() -> Result<()> {
     c = raise_floats(c, &root, &r, [EAST, WEST])?;
     walk(&mut c, &r, (49, 76));
     travel(&mut c, Down, LANDING, (43, 4));
-    travel(&mut c, Up, CROSSING, (49, 76));
+    // A real return is distinct from an injected checkpoint. Both solved
+    // floats and the prior evacuation must survive, and the Landing's open
+    // ladder must be rebuilt by the native door callback before another step.
+    for flag in [EVAC, WEST, EAST] {
+        assert!(event(&c, flag), "return lost actual receipt {flag}");
+    }
+    let world = c.shell.shell.session().overworld();
+    let block = world.map.metatile_ids[world.map.width as usize + 21];
+    let bank = &r.data().maps[LANDING].attributes.tileset_name;
+    assert_eq!(
+        r.data().tilesets[bank].collision[&format!("{block:02x}")][3],
+        "LADDER",
+        "the actual return callback must leave the north ladder open; block={block}"
+    );
+    let arrived = c.snapshot()?;
+    eprintln!(
+        "Boundary return: map={} tile={:?} facing={:?} text={:?} pending={} notice={:?} warp={:?}",
+        arrived.overworld.map_name, arrived.overworld.tile, arrived.overworld.facing,
+        arrived.ui.text.as_ref().map(|t| &t.label), c.has_pending_script_work(),
+        c.shell.field_notice, c.shell.visible_walk_warp_phase,
+    );
+    // The original immediate reverse remains mandatory. Report live native
+    // movement and blockers instead of masking the defect with a save/warp.
+    for _ in 0..12 {
+        let s = c.snapshot()?;
+        if s.overworld.map_name == CROSSING && (s.overworld.tile.x,s.overworld.tile.y)==(49,76) {
+            break;
+        }
+        press(&mut c, Up);
+        let after=c.snapshot()?;
+        eprintln!(
+            "Boundary reverse step: map={} tile={:?} facing={:?} text={:?} pending={} notice={:?} warp={:?} last_movement={:?}",
+            after.overworld.map_name, after.overworld.tile, after.overworld.facing,
+            after.ui.text.as_ref().map(|t| &t.label), c.has_pending_script_work(),
+            c.shell.field_notice, c.shell.visible_walk_warp_phase,
+            c.shell.shell.last_frame().map(|f| (&f.movement,f.input_mask,f.pressed_mask)),
+        );
+    }
+    at(&mut c,CROSSING,(49,76));
     for (x, top, bottom) in [(27, 44, 55), (71, 42, 57)] {
         walk(&mut c, &r, (x, bottom));
         walk(&mut c, &r, (x, top));
