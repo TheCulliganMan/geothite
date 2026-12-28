@@ -98,6 +98,49 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use std::collections::BTreeMap;
     #[test]
+    fn babehemoth_horn_and_white_yoke_roots_are_inside_real_closed_anatomy() {
+        let p=&ART.parts;
+        let skull=p.iter().find(|p|p.name=="long angular powerful bovine skull").unwrap();
+        let neck=p.iter().find(|p|p.name=="strong sloping bovine neck and white shoulder fur").unwrap();
+        let body=p.iter().find(|p|p.name=="single muscular ox barrel with snowy shoulder yoke").unwrap();
+        assert!(body.positions.iter().zip(&body.pigments).any(|(v,w)|v[1]>93. && w[0]>0.8));
+        // Actual closed-surface ray parity: an originally hovering horn
+        // or rear fur lock cannot pass simply because two AABBs overlap.
+        let inside=|part:&Part,v:[f32;3]| {
+            let q=Vec3::from_array(v);
+            let d=Vec3::new(0.214,0.955,0.24).normalize();
+            let mut hits=0;
+            for t in part.indices.chunks_exact(3) {
+                let [a,b,c]=[t[0],t[1],t[2]].map(|i|Vec3::from_array(part.positions[i as usize]));
+                let ab=b-a; let ac=c-a;
+                let h=d.cross(ac); let det=ab.dot(h);
+                if det.abs()<1e-6 {continue;}
+                let s=q-a; let u=s.dot(h)/det;
+                let v=d.dot(s.cross(ab))/det;
+                let t=ac.dot(s.cross(ab))/det;
+                if u>0. && v>0. && u+v<1. && t>1e-5 {hits+=1;}
+            }
+            hits%2==1
+        };
+        for horn in p.iter().filter(|p|p.name=="great upward crescent ivory ox horn") {
+            assert!(horn.positions.iter().filter(|&&v|inside(skull,v)||inside(neck,v)).count()>45);
+            assert_eq!(horn.positions[0][0].abs(),9.);
+            assert_eq!(horn.positions.last().unwrap()[1],114.);
+            let depth=horn.positions.iter().map(|v|v[2]).fold(f32::NEG_INFINITY,f32::max)
+                -horn.positions.iter().map(|v|v[2]).fold(f32::INFINITY,f32::min);
+            assert!(depth<23.);
+        }
+        for lock in p.iter().filter(|p|p.name=="layered cascading white shoulder fur lock") {
+            assert!(lock.positions.iter().filter(|&&v|inside(body,v)||inside(neck,v)).count()>45);
+        }
+        for leg in p.iter().filter(|p|p.name=="strong rear haunch and hock") {
+            let toes:Vec<_>=p.iter().filter(|p|p.joint==leg.joint&&p.name=="individual cloven white blue hoof toe").collect();
+            assert_eq!(toes.len(),2);
+            assert!(leg.positions.iter().filter(|&&v|toes.iter().any(|t|inside(t,v))).count()>45);
+        }
+    }
+
+    #[test]
     fn original_babehemoth_horns_white_yoke_split_hooves_and_brush_native_owners() {
         let p = &ART.parts;
         assert_eq!(
