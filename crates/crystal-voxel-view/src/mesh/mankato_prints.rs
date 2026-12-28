@@ -1,4 +1,4 @@
-//! Dimensional equivalents of just ten original Mankato source prints.
+//! Dimensional equivalents of just twelve original Mankato source prints.
 //! The original indexed art/ink identity is shared with the LCD renderer;
 //! no generic floor stamp is reinterpreted and no gameplay object moves.
 use super::*;
@@ -137,6 +137,46 @@ impl TileArt<'_> {
         }
     }
 
+    fn braid(&mut self, anchor_x: i32) {
+        // Original bronze road weave made of two shallow inlaid ribbons.
+        // Source prints at 38 and 40 are consecutive 32px sections; use an
+        // absolute phase so they join without another seam or interruption.
+        let [gold, ivory, bronze, _] = [0, 1, 2, 3].map(|i| self.tint(i));
+        let ribbon =
+            |s: f32, x: f32| 4. + s * 1.53 * ((x + anchor_x as f32 * 16.) * TAU / 8.).sin();
+        let mut segment = |s: f32, x: f32, r: f32, half: f32, h: f32, c: Ink| {
+            let z = ribbon(s, x);
+            let q = ribbon(s, r);
+            self.flat(
+                &[[x, z - half], [r, q - half], [r, q + half], [x, z + half]],
+                h,
+                c,
+            );
+        };
+        for s in [-1., 1.] {
+            let h = if s < 0. { 0.008 } else { 0.017 };
+            for i in 0..64 {
+                let x = i as f32 * 0.5;
+                let r = x + 0.5;
+                segment(s, x, r, 0.66, h, if s < 0. { bronze } else { gold });
+                segment(s, x, r, 0.39, h + 0.004, if s < 0. { gold } else { ivory });
+            }
+        }
+        // Alternate the over-under crossing. The overlaid segments use
+        // exactly the same ribbon, never a separate block or raised trip lip.
+        for cross in (0..=8).step_by(2) {
+            let x = cross as f32 * 4.;
+            let lo = (x - 1.).max(0.);
+            let hi = (x + 1.).min(32.);
+            let mut p = lo;
+            while p < hi {
+                let r = (p + 0.5).min(hi);
+                segment(-1., p, r, 0.66, 0.026, bronze);
+                segment(-1., p, r, 0.39, 0.030, ivory);
+                p = r;
+            }
+        }
+    }
     fn millwheel(&mut self) {
         let [gold, ivory, bronze, recess] = [0, 1, 2, 3].map(|i| self.tint(i));
         // Flush bronze/ivory civic inlay, not a physical wheel standing up.
@@ -339,7 +379,11 @@ pub(super) fn append(
         return true;
     }
     let wheel = matches!(kind, Some(MankatoPrint::Millwheel));
-    let (b, glyph) = if slabs || matches!(kind, Some(MankatoPrint::Cup | MankatoPrint::Arch)) {
+    let (b, glyph) = if slabs
+        || matches!(
+            kind,
+            Some(MankatoPrint::Cup | MankatoPrint::Arch | MankatoPrint::Braid)
+        ) {
         (1, 6)
     } else {
         (2, 5)
@@ -391,7 +435,7 @@ pub(super) fn append(
         return true;
     }
     // Also refuse a grade interpolated within source cells, not only changes
-    // between their center supports. All current ten native source prints
+    // between their center supports. All current twelve native source prints
     // are flat and the newly drawn motifs are themselves level.
     if let Some(field) = &surface.field {
         let (w, _, n, _) = g.bounds(start.x as usize, start.y as usize);
@@ -455,6 +499,7 @@ pub(super) fn append(
     match kind {
         Some(MankatoPrint::Cup) => art.cup(),
         Some(MankatoPrint::Millwheel) => art.millwheel(),
+        Some(MankatoPrint::Braid) => art.braid(print.x),
         Some(MankatoPrint::Arch) => art.bridge(),
         Some(MankatoPrint::Aster) => art.aster(),
         Some(MankatoPrint::Fern) => art.fern(),
@@ -477,14 +522,14 @@ mod tests {
                 prints.push(p);
             }
         });
-        assert_eq!(prints.len(), 10);
+        assert_eq!(prints.len(), 12);
         for print in prints {
             let kind = minnesota_places::mankato_print(&print).unwrap();
             let width = (print.art[0].len() / 8) as u32;
-            let height = 2u32;
+            let height = (print.art.len() / 8) as u32;
             let (b, glyph) = if matches!(
                 kind,
-                MankatoPrint::Cup | MankatoPrint::Arch
+                MankatoPrint::Cup | MankatoPrint::Arch | MankatoPrint::Braid
             ) {
                 (1, 6)
             } else {
@@ -536,12 +581,20 @@ mod tests {
             assert!(out.indices.len() > 12, "{kind:?}");
             for [x, y, z] in out.positions {
                 assert!(
-                    x >= 0. && x <= width as f32 * 8. && z >= 0. && z <= 16. && y >= 0. && y < 8.,
+                    x >= 0.
+                        && x <= width as f32 * 8.
+                        && z >= 0.
+                        && z <= height as f32 * 8.
+                        && y >= 0.
+                        && y < 8.,
                     "{kind:?}: {x},{y},{z}"
                 );
                 if matches!(
                     kind,
-                    MankatoPrint::Cup | MankatoPrint::Arch | MankatoPrint::Millwheel
+                    MankatoPrint::Cup
+                        | MankatoPrint::Arch
+                        | MankatoPrint::Millwheel
+                        | MankatoPrint::Braid
                 ) {
                     assert!(y < 0.1);
                 }

@@ -2008,6 +2008,7 @@ pub(super) fn mankato_print(p: &super::Print) -> Option<super::MankatoPrint> {
     let (kind, motif) = match (p.x, p.y) {
         (10, 13) => (Cup, CUP),
         (30, 22) => (Millwheel, MILLWHEEL),
+        (38, 17) | (40, 17) => (Braid, BRAID),
         (10, 14) => (Arch, ARCH),
         (16, 7) | (6, 11) | (27, 12) => (Aster, ASTER),
         (6, 6) | (14, 11) => (Fern, FERN),
