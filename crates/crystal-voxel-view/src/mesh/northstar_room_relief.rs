@@ -764,7 +764,10 @@ pub(super) fn append(
         floor_material::furnishing_base(&mut k, 1, 1);
         let first_s = k.mesh.solid.positions.len();
         let first_t = k.mesh.textured.positions.len();
-        if plot.role == b'W' {
+        let authenticated_wall=city_fixtures::wall(&mut k,plot.role);
+        if authenticated_wall {
+            // The exact W/A/D rear timber course owns its real household decor.
+        } else if plot.role == b'W' {
             // Rear wall is a room-scale architectural surface; front and
             // side returns are low cutaways. Internal partitions remain tall
             // enough to read but not tall enough to hide the player corridor.
@@ -825,7 +828,7 @@ pub(super) fn append(
         };
         // All higher relief can disappear in the real camera cutaway. Its
         // projected floor image is not retained beneath geometry by mistake.
-        if (matches!(p.style.as_str(), "fairBarnWing"| "fairDairyWing") && matches!(plot.role,b'1'..=b'7')) || matches!(
+        if authenticated_wall || (matches!(p.style.as_str(), "fairBarnWing"| "fairDairyWing") && matches!(plot.role,b'1'..=b'7')) || matches!(
             plot.role,
             b'W' | b'S'
                 | b'P'

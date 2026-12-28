@@ -241,6 +241,7 @@ fn owns(f:&Fixture,x:usize,z:usize,role:u8)->bool {
     };
     role==expected && (l..l+w).contains(&x) && (t..t+h).contains(&z)
 }
+pub(super) fn wall(k:&mut Kit<'_>,role:u8)->bool {warming_house::back_wall(k,role)}
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     if fixtures(&plans()[k.plot.plan].map).iter().any(|f| owns(f,k.plot.x,k.plot.z,role)) {
         // The weather station has a source-local physical flooring base.
@@ -423,6 +424,11 @@ mod tests {
                 ((6..=7).contains(&z)&&((2..=3).contains(&x)||(8..=9).contains(&x)))));
         }}
         let warm=plans().iter().find(|p|p.map=="MnInternationalFallsWarmingHouse").unwrap();
+        for z in 0..10 {for x in 0..10 {
+            let role=warming_house::rear_role(x,z);
+            if z<2 {assert_eq!(warm.cell(x,z),role.map(|r|(0x0a,r)));}
+            else {assert_eq!(role,None);}
+        }}
         assert_eq!((warm.width,warm.height),(10,10));
         let groups=fixtures(&warm.map);
         assert_eq!(groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),16);
