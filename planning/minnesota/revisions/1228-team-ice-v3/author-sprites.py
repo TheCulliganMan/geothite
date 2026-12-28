@@ -69,24 +69,31 @@ def retouch(id,im):
     d=ImageDraw.Draw(im)
     def p(x,y,c): d.point((x,y),fill=c)
     def eye(x,y):
-        for dy,row in enumerate(('www','www','www')):
-            for dx,ch in enumerate(row): p(x+dx-1,y+dy-1,INK if ch=='i' else EYE)
+        # Two-pixel-wide eye with one black pupil and a separate eyebrow.
+        # Keep the skin bridge between eyes instead of making one white block.
+        for py in (y-1,y,y+1):
+            p(x,py,EYE);p(x+1,py,EYE)
         p(x+1,y,INK)
+        p(x,y-2,BROW);p(x+1,y-2,INK)
     def mouth(x,y):
-        for dy,row in enumerate(('iiii','irri','iwwi','iiii')):
-            for dx,ch in enumerate(row): p(x+dx-1,y+dy-1,{'i':INK,'r':'#a84b42','w':'#e18a70'}[ch])
+        # A rounded open shout: dark rim, one tooth, warm mouth interior.
+        for dy,row in enumerate(('.ii.','iwri','irri','.ii.')):
+            for dx,ch in enumerate(row):
+                if ch!='.':p(x+dx-1,y+dy-1,{'i':INK,'r':'#a84b42','w':'#f2d4ad'}[ch])
     def ball(cx,cy):
         for dy,row in enumerate(('..iii..','.irrri.','irllrri','iiibiii','iwwbwwi','.iwwwi.','..iii..')):
             for dx,ch in enumerate(row):
                 if ch in 'irwlb':p(cx+dx-3,cy+dy-3,{'i':INK,'r':RED,'l':REDL,'w':WHITE,'b':EYE}[ch])
     specs={
-      'mn_portrait_ice_agent':((17,19),(20,18),None),
-      'mn_portrait_ice_operative':((15,28),(19,28),(17,31)),
-      'mn_portrait_ice_enforcer':((15,23),(19,22),(17,27)),
-      'mn_ice_dax':((15,11),(18,10),(16,14)),
-      'mn_ice_tova':((17,12),(20,12),(19,15)),
-      'mn_ice_bell':((14,26),(19,25),(18,29))}
-    e1,e2,m=specs[id];eye(*e1);eye(*e2)
+      'mn_portrait_ice_agent':((15,19),(19,18),None,[(17,19,'#b88762'),(18,18,'#c49a72')]),
+      'mn_portrait_ice_operative':((14,27),(18,27),(17,31),[(16,27,'#d9a77e'),(17,28,'#e9bc90'),(15,30,'#c2785b')]),
+      'mn_portrait_ice_enforcer':((14,23),(18,22),(17,27),[(16,23,'#c69571'),(17,24,'#ac7959'),(15,26,'#9d795e')]),
+      'mn_ice_dax':((14,11),(18,10),(16,14),[(16,11,'#a86943'),(17,12,'#b9784c'),(14,13,'#a86943')]),
+      'mn_ice_tova':((16,12),(20,12),(19,15),[(18,12,'#dba57b'),(19,13,'#e9bc90'),(16,14,'#c2785b')]),
+      'mn_ice_bell':((13,26),(18,25),(18,29),[(15,26,'#d5a37a'),(16,27,'#b58362'),(16,28,'#a9a3a0'),(20,28,'#a9a3a0')])}
+    e1,e2,m,facial_planes=specs[id]
+    for x,y,c in facial_planes:p(x,y,c)
+    eye(*e1);eye(*e2)
     if m:mouth(*m)
     if id=='mn_ice_dax':ball(8,39)
     # Existing comic surprise/droplet accents are intentional detached ink.
@@ -133,7 +140,7 @@ for id,rel,col,row,height,width in roles:
     original=json.loads((ROOT/rel).read_text()); assert original['id']==id,(id,original['id'])
     before.append(decode(original))
     box=(col*512,row*512,(col+1)*512,(row+1)*512)
-    draft=retouch(id,reduced(cutout(S.crop(box)),52,52,colors=21))
+    draft=retouch(id,reduced(cutout(S.crop(box)),52,52,colors=19))
     after.append(draft)
     output=encode(id,draft)
     (OUT/(id+'.json')).write_text(json.dumps(output,indent=2)+'\n')

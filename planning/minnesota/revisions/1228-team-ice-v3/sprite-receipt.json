@@ -8,8 +8,8 @@
       54
     ],
     "opaque": 1050,
-    "palette": 24,
-    "sha256": "bddcdd2cd9e4e3a918eb9b016385ddd6a0b3b7d4b91870ec8dd09dd3148463be"
+    "palette": 25,
+    "sha256": "033f4c4da1adba4fdad9c8b965a2e211a194aa4c37bce05846e4f8f8c72a059b"
   },
   {
     "id": "mn_portrait_ice_operative",
@@ -20,8 +20,8 @@
       54
     ],
     "opaque": 1053,
-    "palette": 26,
-    "sha256": "20112397b9142845e4a0e58042379e3b04ca23ef2d9741ec51e48724342dd47e"
+    "palette": 28,
+    "sha256": "89d012b4729bf641389a95ff31d8e2f5cac6a704bdb2f2b332dd34622ac72361"
   },
   {
     "id": "mn_portrait_ice_enforcer",
@@ -32,8 +32,8 @@
       54
     ],
     "opaque": 1323,
-    "palette": 26,
-    "sha256": "821db425cca5f61e7acc143b956b3bbc9d3422431cbef480629b06ed21d03fd5"
+    "palette": 28,
+    "sha256": "39be5dc1f733373a7d1a33923a4b394782a2ba56405a9728fad23da79b7c0b7f"
   },
   {
     "id": "mn_ice_dax",
@@ -44,8 +44,8 @@
       54
     ],
     "opaque": 1126,
-    "palette": 29,
-    "sha256": "40a971ee7d39a65742a6b67677160c9eb5c415c77a17ed8182e755187e62854e"
+    "palette": 30,
+    "sha256": "cccd74308ed45fb2219281f6a82a6740fe0e4a05b059018787cac944f160a93e"
   },
   {
     "id": "mn_ice_tova",
@@ -56,8 +56,8 @@
       54
     ],
     "opaque": 1125,
-    "palette": 26,
-    "sha256": "54ef259767210ca43e3d62921c247d3f2ffe192c563a24b4c8f052cdee5e499f"
+    "palette": 28,
+    "sha256": "8f479977584d3c2019de775c636700bb23f59e3b1a7a46cae5bfebe47b64a154"
   },
   {
     "id": "mn_ice_bell",
@@ -68,7 +68,7 @@
       54
     ],
     "opaque": 1319,
-    "palette": 26,
-    "sha256": "e2a399131206996a12b489c246dd2ac2add01843c01e4d5c439006cbe31304cc"
+    "palette": 28,
+    "sha256": "c31e843b8568dfb916fa64e7102e59294c3e3b20c9232dc1774794099f155ff7"
   }
 ]

@@ -221,12 +221,12 @@ mod tests {
         let crew = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ice_broadcast/crew/redesign");
         let mut silhouettes = std::collections::BTreeSet::new();
         for (id, crew_file, eye, prop) in [
-            ("mn_portrait_ice_agent", None, [17, 19], None),
-            ("mn_portrait_ice_operative", None, [15, 28], None),
-            ("mn_portrait_ice_enforcer", None, [15, 23], None),
-            ("mn_ice_dax", Some("dax.json"), [15, 11], Some([4, 35, 11, 42])),
-            ("mn_ice_tova", Some("tova.json"), [17, 12], Some([37, 2, 46, 13])),
-            ("mn_ice_bell", Some("bell.json"), [14, 26], None),
+            ("mn_portrait_ice_agent", None, [15, 19], None),
+            ("mn_portrait_ice_operative", None, [14, 27], None),
+            ("mn_portrait_ice_enforcer", None, [14, 23], None),
+            ("mn_ice_dax", Some("dax.json"), [14, 11], Some([4, 35, 11, 42])),
+            ("mn_ice_tova", Some("tova.json"), [16, 12], Some([37, 2, 46, 13])),
+            ("mn_ice_bell", Some("bell.json"), [13, 26], None),
         ] {
             let rgba = if let Some(file) = crew_file {
                 cast_pixels::portrait(id, &fs::read(crew.join(file))?)?
