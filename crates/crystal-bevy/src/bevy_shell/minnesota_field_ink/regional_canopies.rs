@@ -168,6 +168,119 @@ fn packed_full(roles: &[String], g: &[u8]) -> bool {
         && g.len() == 16
         && g.iter().all(|&v| packed_tree(v))
 }
+// d4 native thaw banks relocate both tall pines and packed woodland
+// crowns. These per-glyph 64-index signatures guard exact original forms,
+// and actual wall collision remains the sole authority for painting.
+const ITASCA_THAW: &[(u8, u64)] = &[
+    (0x79, 0x10cc0087fe2d918f),
+    (0x7a, 0x90573925815187d5),
+    (0x7b, 0x5155966808fb1555),
+    (0x7c, 0x1bf5a1c8ea7a8609),
+    (0x7d, 0x89585b8b002b3bed),
+    (0x7e, 0x1ff50bed01a8254b),
+    (0xc9, 0xd99e28c7615c5f60),
+    (0xca, 0x48ded89667ecc525),
+    (0xcb, 0x646add1ba6086d4b),
+    (0xcc, 0x697878e3d9a370d1),
+    (0xcd, 0xb8b1550673f66a91),
+    (0xce, 0xbb7688833fe15150),
+    (0xcf, 0x4fcef9d154d89dd3),
+    (0xd0, 0xe2e8781072d50147),
+    (0xd1, 0x0dab3bd5d7808c81),
+    (0xd2, 0x152e73b027603084),
+    (0xd3, 0xba6e0f1139331411),
+    (0xd4, 0xeffa6db4065be9c6),
+    (0xd5, 0xe750d0c4f692c415),
+    (0xd6, 0xdd45f59769048300),
+    (0xd7, 0x35293ce8f2d2a490),
+    (0xd8, 0x1d054f0115457f64),
+    (0xd9, 0x8906bde026c39481),
+    (0xda, 0x02cd58d55c25055a),
+    (0xdb, 0x83190f44ef5d3575),
+    (0xdc, 0x2c8d2bdfbe1d2418),
+    (0xdd, 0x08c1fb930ad65d6e),
+    (0xde, 0x5bad3bb04c6228bc),
+    (0xdf, 0x4934334c5448c073),
+    (0xe6, 0xd7c99bd39c86dec1),
+    (0xe7, 0x14207d58c147c255),
+    (0xe8, 0x4a31c22c23fb24db),
+    (0xe9, 0xd29df2e956b82664),
+    (0xea, 0x7d5c585bdbeb8daa),
+    (0xeb, 0xe52195cdfc59d4d5),
+];
+const TAMARACK_THAW: &[(u8, u64)] = &[
+    (0x6c, 0x10cc0087fe2d918f),
+    (0x6d, 0x90573925815187d5),
+    (0x6e, 0x5155966808fb1555),
+    (0x6f, 0x1bf5a1c8ea7a8609),
+    (0x70, 0x89585b8b002b3bed),
+    (0x71, 0x1ff50bed01a8254b),
+    (0xc1, 0x5bad3bb04c6228bc),
+    (0xc2, 0x8906bde026c39481),
+    (0xc3, 0x02cd58d55c25055a),
+    (0xc4, 0xf7b65dfb6bf77b85),
+    (0xc5, 0xa296e85cdd865251),
+    (0xc6, 0x367f2e34a5c05319),
+    (0xc7, 0x230641c63c5ba463),
+    (0xc8, 0x83190f44ef5d3575),
+    (0xc9, 0x2c8d2bdfbe1d2418),
+    (0xca, 0xc2a71b25395337a8),
+    (0xcb, 0x67447e7447d5f3d1),
+    (0xcc, 0x08c1fb930ad65d6e),
+    (0xcd, 0x4934334c5448c073),
+    (0xce, 0x1fd18493776ab472),
+    (0xcf, 0x37adb69e341178ec),
+    (0xd0, 0xd99e28c7615c5f60),
+    (0xd1, 0x48ded89667ecc525),
+    (0xd2, 0x0dab3bd5d7808c81),
+    (0xd3, 0x152e73b027603084),
+    (0xd4, 0x646add1ba6086d4b),
+    (0xd5, 0x697878e3d9a370d1),
+    (0xd6, 0xba6e0f1139331411),
+    (0xd7, 0xeffa6db4065be9c6),
+    (0xd8, 0xb8b1550673f66a91),
+    (0xd9, 0xbb7688833fe15150),
+    (0xda, 0xe750d0c4f692c415),
+    (0xdb, 0xdd45f59769048300),
+    (0xdc, 0x4fcef9d154d89dd3),
+    (0xdd, 0xe2e8781072d50147),
+    (0xde, 0x35293ce8f2d2a490),
+    (0xdf, 0x1d054f0115457f64),
+    (0xe6, 0xd7c99bd39c86dec1),
+    (0xe7, 0x14207d58c147c255),
+    (0xe8, 0x4a31c22c23fb24db),
+    (0xe9, 0xd29df2e956b82664),
+    (0xea, 0x7d5c585bdbeb8daa),
+    (0xeb, 0xe52195cdfc59d4d5),
+];
+fn thaw_donors(bank: &str) -> &'static [(u8, u64)] {
+    match bank {
+        "mn_itasca_thaw" => ITASCA_THAW,
+        "mn_tamarack_thaw" => TAMARACK_THAW,
+        _ => &[],
+    }
+}
+fn thaw_signature(ink: &[u8; 64]) -> u64 {
+    ink.iter().fold(0xcbf29ce484222325u64, |h, &v| {
+        (h ^ u64::from(v)).wrapping_mul(0x100000001b3)
+    })
+}
+fn late_thaw_native(map: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
+    let intended = match bank {
+        "mn_itasca_thaw" => map.starts_with("MnR14C"),
+        "mn_tamarack_thaw" => map.starts_with("MnR20C"),
+        _ => false,
+    };
+    intended
+        && thaw_donors(bank).iter().all(|(g, s)| {
+            tiles
+                .get(usize::from(*g))
+                .is_some_and(|t| thaw_signature(&t.indices) == *s)
+        })
+}
+fn thaw_tree(bank: &str, g: u8) -> bool {
+    thaw_donors(bank).iter().any(|(v, _)| *v == g)
+}
 fn supported(bank: &str) -> bool {
     matches!(
         bank,
@@ -352,6 +465,7 @@ impl<'a> Art<'a> {
         }
         let light = Light::for_time(&source.art_key.time_of_day)?;
         let packed = modern_packed(name, bank, native);
+        let late = late_thaw_native(name, bank, native);
         let private = private_map(name, bank)
             .then(|| super::winter::surfaces(bank, &source.art_key.time_of_day, native));
         let forest = layout
@@ -359,7 +473,13 @@ impl<'a> Art<'a> {
             .enumerate()
             .map(|(id, g)| {
                 let roles = tileset_collision_tokens(source.tileset, id as u16);
-                if roles.is_some_and(|r| recipe(bank, r, g) || packed && packed_full(r, g)) {
+                if roles.is_some_and(|r| {
+                    recipe(bank, r, g)
+                        || packed && packed_full(r, g)
+                        || late
+                            && r.iter().map(String::as_str).eq(["WALL"; 4])
+                            && g.iter().all(|&v| thaw_tree(bank, v))
+                }) {
                     return [true; 4];
                 }
                 // Mixed wall/floor eave shapes own a priority layer in the
@@ -384,6 +504,11 @@ impl<'a> Art<'a> {
                                 && [g[a], g[a + 1], g[a + 4], g[a + 5]]
                                     .into_iter()
                                     .all(packed_tree))
+                            || (late
+                                && role == "WALL"
+                                && [g[a], g[a + 1], g[a + 4], g[a + 5]]
+                                    .into_iter()
+                                    .all(|v| thaw_tree(bank, v)))
                             || private.as_ref().is_some_and(|surfaces| {
                                 private_quad(
                                     bank,
@@ -517,6 +642,12 @@ mod tests {
         assert!(recipe("mn_winter_bemidji", &wall, &BEMIDJI_RECIPE));
         assert!(recipe("mn_ely_snow", &wall, &ELY_RECIPE));
         assert!(packed_full(&wall, &[0xd1; 16]));
+        assert!(thaw_tree("mn_itasca_thaw", 0xd1));
+        assert!(thaw_tree("mn_tamarack_thaw", 0x6c));
+        assert!(!thaw_tree("mn_tamarack_thaw", 0x69));
+        assert!(!thaw_tree("mn_itasca_thaw", 0xf0));
+        assert!(!thaw_tree("mn_winter_tamarack", 0x6c));
+
         assert!(!packed_full(&wall, &[0x6; 16]));
         assert!(!packed_full(
             &["WALL".into(), "WALL".into(), "WALL".into(), "FLOOR".into()],
