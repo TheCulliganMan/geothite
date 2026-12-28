@@ -1904,7 +1904,7 @@ fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthWinonaAideText",
         &[
-            "You brought Ivy's report? Hurry! The river dropped again. TAMARACK is waiting in the FIELD STATION southeast of here.",
+            "You brought Ivy's report? Hurry! The river dropped again. TAMARACK is waiting in the FIELD STATION, east of the MART on the south street.",
         ],
     );
     put(
@@ -1922,11 +1922,67 @@ fn town_winona(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             c("iftrue", &["MnN2SouthAideHide"]),
             c("checkflag", &[CARE]),
             c("iftrue", &["MnN2SouthAideHide"]),
-            c("sjump", &["MnN2SouthAideGuide"]),
+            c("sjump", &["MnN2SouthAideByArrival"]),
         ],
     );
-    movement(room, "MnN2SouthAideMove", &["LEFT"]);
-    let mut guide = vec![c("applymovement", &[AIDE, "MnN2SouthAideMove"])];
+    // The canonical west seam is deliberately close to the aide. A return
+    // from another public door must not hear her from the west edge unseen.
+    let mut landings = room.events.warps.iter()
+        .filter(|w| w.target_map_constant == "MN_WINONA")
+        .map(|w| (w.x,w.y)).collect::<std::collections::BTreeSet<_>>();
+    for y in 0..room.attributes.height*2 {
+        if staging_floor(data, room, 0, y, &[AIDE]) { landings.insert((0,y)); }
+    }
+    let mut cases: BTreeMap<u16,Vec<(u16,String)>> = BTreeMap::new();
+    for (x,y) in landings {
+        let mut walk = None;
+        for (dx,dy,step) in [(1i32,0i32,"LEFT"),(0,1,"UP"),(-1,0,"RIGHT"),(0,-1,"DOWN")] {
+            let at = |d:i32| -> Option<(u16,u16)> {
+                Some((u16::try_from(i32::from(x)+dx*d).ok()?,u16::try_from(i32::from(y)+dy*d).ok()?))
+            };
+            for distance in [4,3,2] {
+                if let (Some(start),Some(next))=(at(distance),at(distance-1))
+                    && staging_floor(data,room,start.0,start.1,&[AIDE])
+                    && staging_floor(data,room,next.0,next.1,&[AIDE])
+                    && !room.events.coord_events.iter().any(|e| (e.x,e.y)==start || (e.x,e.y)==next)
+                { walk=Some((start,step));break; }
+            }
+            if walk.is_some(){break;}
+        }
+        let label=format!("MnN2SouthAideX{x}Y{y}");
+        let mut stage=vec![c("disappear", &[AIDE])];
+        if let Some(((sx,sy),step))=walk {
+            let movement_label=format!("{label}Walk");
+            movement(room,&movement_label,&[step]);
+            stage.extend([c("moveobject", &[AIDE,&sx.to_string(),&sy.to_string()]), c("appear", &[AIDE]),
+                c("applymovement", &[AIDE,&movement_label])]);
+        } else {
+            // A tight doorstep can support a stationary nearby cue, but a
+            // debug/legacy coordinate must never make an invisible aide speak.
+            let nearest=[(1i32,0i32),(0,1),(-1,0),(0,-1)].into_iter().find_map(|(dx,dy)| {
+                let sx=u16::try_from(i32::from(x)+dx).ok()?;
+                let sy=u16::try_from(i32::from(y)+dy).ok()?;
+                (staging_floor(data,room,sx,sy,&[AIDE]) && !room.events.coord_events.iter().any(|e| (e.x,e.y)==(sx,sy))).then_some((sx,sy))
+            });
+            let Some((sx,sy))=nearest else{continue;};
+            stage.extend([c("moveobject", &[AIDE,&sx.to_string(),&sy.to_string()]),c("appear", &[AIDE])]);
+        }
+        stage.push(c("sjump", &["MnN2SouthAideGuide"]));
+        put(room,&label,stage);
+        cases.entry(x).or_default().push((y,label));
+    }
+    let mut dispatch=vec![c("readvar", &["VAR_XCOORD"])];
+    for (x,ys) in cases {
+        let col=format!("MnN2SouthAideX{x}");
+        dispatch.push(c("ifequal", &[&x.to_string(),&col]));
+        let mut checks=vec![c("readvar", &["VAR_YCOORD"])];
+        for (y,label) in ys { checks.push(c("ifequal", &[&y.to_string(),&label])); }
+        checks.push(c("sjump", &["MnN2SouthAideHide"]));
+        put(room,&col,checks);
+    }
+    dispatch.push(c("sjump", &["MnN2SouthAideHide"]));
+    put(room,"MnN2SouthAideByArrival",dispatch);
+    let mut guide=vec![c("faceobject", &[AIDE,"PLAYER"])];
     guide.extend(page("MnN2SouthWinonaAideText"));
     guide.extend([c("disappear", &[AIDE]), end()]);
     put(room, "MnN2SouthAideGuide", guide);

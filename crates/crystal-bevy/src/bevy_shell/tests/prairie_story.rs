@@ -1130,6 +1130,52 @@ fn cinematic_jo_actual_city_seam_approach_once_and_world_pose() -> anyhow::Resul
 }
 
 #[test]
+#[ignore = "requires exact native revised pack; actual Winona west seam and clinic exit only"]
+fn cinematic_winona_return_aide_is_local_from_road_and_clinic() -> anyhow::Result<()> {
+    const ACTOR:&str="MnN2SouthWinonaAide";
+    const IVY:&str="EVENT_MN_N2_IVY_REPORT_SENT";
+    const DEBRIEF:&str="EVENT_MN_N2_TAMARACK_DEBRIEF";
+    for (room,landing,stem) in [
+        ("MnR01C00R00",(0,18),"15-winona-road-report"),
+        ("MnWinonaPokecenter1F",(17,8),"16-winona-clinic-report"),
+    ] {
+        let (_,r)=load();
+        let (start,button)=if room=="MnR01C00R00" {((63,24),GameButton::Right)} else {
+            let warp=r.data().maps[room].events.warps.iter().find(|w|w.target_map_constant=="MN_WINONA")
+                .expect("actual clinic exit mat");
+            ((i16::try_from(warp.x)?,i16::try_from(warp.y)?-1),GameButton::Down)
+        };
+        let (root,r,mut c)=fixture(room,start,false);
+        c.shell.shell.session_mut().state_mut().flags.set_event_flag(IVY,true)?;
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        travel(&mut c,button,"MnWinona",landing);
+        super::northstar_ice_lair::page(&mut c,"MnN2SouthWinonaAideText");
+        let snap=c.snapshot()?;
+        let aide=snap.visible_object_runtime_tiles[ACTOR];
+        let (dx,dy)=(landing.0-aide.x,landing.1-aide.y);
+        assert!((1..=3).contains(&(dx.abs()+dy.abs())),"{stem}: no remote aide");
+        let facing=match (dx.signum(),dy.signum()) {
+            (1,0)=>crystal_core::world::map::Direction::Right,
+            (-1,0)=>crystal_core::world::map::Direction::Left,
+            (0,1)=>crystal_core::world::map::Direction::Down,
+            (0,-1)=>crystal_core::world::map::Direction::Up,
+            _=>panic!("{stem}: actual guide stands on player-facing aisle"),
+        };
+        assert_eq!(snap.visible_object_facings.get(ACTOR),Some(&facing));
+        assert!(!event(&c,DEBRIEF));
+        c=story_proof_read(c,"MnN2SouthWinonaAideText",stem,&["TAMARACK","FIELD STATION","MART"],&[ACTOR],true)?;
+        assert!(!event(&c,DEBRIEF));
+        assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(ACTOR));
+        c=continued(c,&root,&r,stem);
+        assert!(!event(&c,DEBRIEF));
+        assert!(c.snapshot()?.ui.text.is_none());
+        // Actual debrief remains mandatory; a guidance cue is not its receipt.
+        assert!(!c.shell.shell.session().state().badges.johto[0]);
+    }
+    Ok(())
+}
+
+#[test]
 #[ignore = "local actual Center, Bridge Home and Cedar Home exits only"]
 fn cinematic_jo_real_city_door_returns_never_speak_across_town() -> anyhow::Result<()> {
     const ACTOR:&str="MnN2SouthJoStreet";
