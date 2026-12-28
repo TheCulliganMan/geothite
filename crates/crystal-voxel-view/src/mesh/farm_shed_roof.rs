@@ -113,13 +113,17 @@ pub(super) fn faces(winter: bool) -> Vec<Face> {
             }
             (q, c)
         };
-        o.push(panel(0., 1., d0, d1, 0.02, TRIM));
+        // A single underlay quad also formed a raised diagonal through
+        // the designed roof surface. Subdivide its hidden backing on the
+        // same lattice as the visible shingles; the intended roof contour
+        // and all red ceramic positions remain identical.
         for i in 0..5 {
             let a = i as f32 / 5.;
             let b = (i + 1) as f32 / 5.;
             for j in 0..5 {
                 let z0 = d0 + (d1 - d0) * j as f32 / 5.;
                 let z1 = d0 + (d1 - d0) * (j + 1) as f32 / 5.;
+                o.push(panel(a, b, z0, z1, 0.02, TRIM));
                 o.push(panel(
                     a + 0.007,
                     b - 0.007,
@@ -132,7 +136,21 @@ pub(super) fn faces(winter: bool) -> Vec<Face> {
         }
         o.push(panel(0.0, 0.055, d0, d1, 0.07, BRASS));
         if winter {
-            o.push(panel(0.10, 1., d0 - 0.12, d1 + 0.02, 0.15, SNOW));
+            // Follow the same local staircase of roof panels. A single
+            // quad over this bilinear warped roof was triangulated below
+            // the visible ceramic surface along one side of the valley,
+            // leaving the large brown triangular gap in the native frame.
+            // Sample both angles at the exact underlying panel divisions.
+            for i in 0..5 {
+                let a = (i as f32 / 5.).max(0.035);
+                let b = (i + 1) as f32 / 5.;
+                for j in 0..5 {
+                    let z0 = d0 + (d1 - d0) * j as f32 / 5.;
+                    let z1 = d0 + (d1 - d0) * (j + 1) as f32 / 5.;
+                    let z0 = if j == 0 { z0 - 0.12 } else { z0 };
+                    o.push(panel(a, b, z0, z1, 0.15, SNOW));
+                }
+            }
         }
     }
     o
@@ -172,6 +190,50 @@ mod tests {
             assert!(az * bx - ax * bz > 0.);
         }
         assert!(!clear.iter().any(|(_, c)| c[2] > 0.75));
-        assert!(snow.iter().filter(|(_, c)| c[2] > 0.75).count() > 20);
+        assert!(snow.iter().filter(|(_, c)| c[2] > 0.75).count() > 70);
+    }
+
+    fn height(q: &[[f32; 3]; 4], x: f32, z: f32) -> Option<f32> {
+        for [a, b, c] in [[q[0], q[1], q[2]], [q[0], q[2], q[3]]] {
+            let u = [b[0] - a[0], b[2] - a[2]];
+            let v = [c[0] - a[0], c[2] - a[2]];
+            let d = [x - a[0], z - a[2]];
+            let det = u[0] * v[1] - u[1] * v[0];
+            if det.abs() < 0.00001 {
+                continue;
+            }
+            let p = (d[0] * v[1] - d[1] * v[0]) / det;
+            let r = (u[0] * d[1] - u[1] * d[0]) / det;
+            if p >= -0.00001 && r >= -0.00001 && p + r <= 1.00001 {
+                return Some(a[1] + p * (b[1] - a[1]) + r * (c[1] - a[1]));
+            }
+        }
+        None
+    }
+    #[test]
+    fn snow_covers_visible_cross_gable_without_triangular_gaps() {
+        let clear = faces(false);
+        let snow = faces(true);
+        // Sample the actual native triangle rasterization, not just count
+        // caps. Exclude the authentic thin wind-scoured front/eave margins.
+        for i in 0..41 {
+            for j in 0..31 {
+                let x = 3.15 + i as f32 * 0.0975;
+                let z = 4.21 + j as f32 * 0.104;
+                let a = clear
+                    .iter()
+                    .filter_map(|(q, _)| height(q, x, z))
+                    .fold(f32::NEG_INFINITY, f32::max);
+                let b = snow
+                    .iter()
+                    .filter(|(_, c)| c[2] > 0.75)
+                    .filter_map(|(q, _)| height(q, x, z))
+                    .fold(f32::NEG_INFINITY, f32::max);
+                assert!(
+                    b > a + 0.015,
+                    "clear roof showing through seasonal roof at {x},{z}: {a} versus {b}"
+                );
+            }
+        }
     }
 }
