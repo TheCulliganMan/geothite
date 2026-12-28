@@ -3,6 +3,7 @@
 import { copyFileSync, cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { JSDOM } from 'jsdom';
+import { refreshDexShell } from './refresh-northstar-dex-shell.mjs';
 
 const [input, output] = process.argv.slice(2);
 if (!output || process.argv.length !== 4) {
@@ -209,7 +210,7 @@ function stage(file, page) {
     .replace(/<meta name="description"[^>]*>/, original => description?.outerHTML ?? original)
     .replace('</body>', () => template.outerHTML.replaceAll('Geothite battles', 'Northstar battles') + '\n</body>');
   if (/(?:\{\{|\}\}|%7B|%7D)/i.test(html)) throw new Error(`Unresolved Pokédex template field in ${path}`);
-  writeFileSync(path, html);
+  writeFileSync(path, refreshDexShell(shell, html));
   dom.window.close();
 }
 

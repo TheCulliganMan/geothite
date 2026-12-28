@@ -48,6 +48,7 @@ fi
 if [ -n "${CRYSTAL_NORTHSTAR_DEX_RECORDS:-}" ]; then
     node tools/sync-northstar-dex.mjs "$CRYSTAL_NORTHSTAR_DEX_RECORDS" "$out/pokedex" "$out/pokedex"
 fi
+node tools/refresh-northstar-dex-shell.mjs "$out" --check
 cp web-client/northstar/redirect.html "$out/northstar/index.html"
 if [ "${CRYSTAL_NORTHSTAR_RELEASE:-0}" = 1 ]; then
     mkdir -p "$out/tui"
