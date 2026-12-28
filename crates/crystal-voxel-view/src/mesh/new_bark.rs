@@ -4444,7 +4444,13 @@ fn polish_world_surfaces_from_sources(
         // this connected town. The source owner is the geometric face, never
         // the borrowed ground UV from farther across the route.
         finish.seam_understory = if !background_floor && normal[1]>0.999 && positions.iter().all(|p|(p[1]-positions[0][1]).abs()<0.001) {
-            cell_at(geometry,midpoint.x,midpoint.z).and_then(|i|super::rochester_seam_floor::Side::owned(map,mesh.authored_cells.get(i).copied().flatten()))
+            cell_at(geometry,midpoint.x,midpoint.z).and_then(|i|{
+                let label=mesh.authored_cells.get(i).copied().flatten();
+                super::rochester_seam_floor::Side::owned(map,label).or_else(||{
+                    let t=cells[i];let local=[map_origin[0]+t.column as i32,map_origin[1]+t.row as i32];
+                    super::rochester_seam_floor::Side::garden(map,&t.source,local,label)
+                })
+            })
         } else {None};
         // Exposed Route13 shield/St Cloud granite cap. Replace only a complete
         // unclaimed, exact source plane; the terrace pass later lifts these

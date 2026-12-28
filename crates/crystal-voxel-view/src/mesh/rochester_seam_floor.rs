@@ -2,11 +2,14 @@
 //! Source tree species, meshes, grass roles, movement planes and field crops
 //! remain independent. The coordinate field is shared with the 2D crown art.
 use crystal_core::northstar::tree_seasons::rochester_seam_weight;
+#[path = "farm_garden_floor.rs"]
+mod farm_garden_floor;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Side {
     Route,
     Rochester,
+    FarmGarden,
 }
 impl Side {
     pub(super) fn owned(map: &str, label: Option<&str>) -> Option<Self> {
@@ -25,13 +28,33 @@ impl Side {
             _ => None,
         }
     }
+    pub(super) fn garden(
+        map: &str,
+        source: &crystal_render_api::VisualTileSource,
+        local: [i32; 2],
+        label: Option<&str>,
+    ) -> Option<Self> {
+        farm_garden_floor::source(
+            map,
+            &source.tileset_id,
+            source.metatile_id,
+            [source.subtile_column, source.subtile_row],
+            source.tile_index,
+            local,
+            label,
+        )
+        .then_some(Self::FarmGarden)
+    }
     fn world(self, [x, y]: [f32; 2]) -> [f32; 2] {
         match self {
-            Self::Route => [x, y],
+            Self::Route | Self::FarmGarden => [x, y],
             Self::Rochester => [x + 120., y - 8.],
         }
     }
     pub(super) fn pigment(self, source: [f32; 4], local: [f32; 2], snow: f32) -> [f32; 4] {
+        if self == Self::FarmGarden {
+            return farm_garden_floor::pigment(source, local, snow);
+        }
         let [x, y] = self.world(local);
         let weight = rochester_seam_weight(x, y);
         // Linear colors of shared moss and shaded fresh snow. Continuous
