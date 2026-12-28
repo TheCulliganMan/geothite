@@ -986,7 +986,8 @@ fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         WITNESS,
         &[
             "WORKER: Our pumps are gone! They had an ICE emblem and a work order. I thought the men were fixing them!",
-            "The fields are drying out. TORVEN sent me for help. Hurry west to MANKATO!",
+            "The fields are drying out. ICE blocked the north road. TORVEN sent me to warn trainers.",
+            "Follow ROUTE 2 west to MANKATO. TORVEN will meet you at the approach. Please help him stop the next shipment!",
         ],
     );
     put(

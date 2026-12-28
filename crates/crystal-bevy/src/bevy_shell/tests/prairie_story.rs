@@ -376,7 +376,10 @@ pub(super) fn mankato_arrival() -> (AssetRoot, CrystalRuntime, VisibleShellContr
         .global
         .contains_key("EVENT_MN_N2_R3_CONVOY_ACTIVE");
     if cinematic {
-        super::winona::cinematic_read(&mut c, "MnN2SouthWitnessText", &["MANKATO", "TORVEN"]);
+        super::winona::cinematic_read(&mut c, "MnN2SouthWitnessText", &[
+            "Our pumps are gone", "ICE blocked the north road",
+            "ROUTE 2 west to MANKATO", "TORVEN will meet you at the approach",
+        ]);
         assert!(event(&c, "EVENT_MN_N2_ROUTE2_WITNESS"));
     }
     c = continued(c, &root, &r, "prairie-earned-road");
