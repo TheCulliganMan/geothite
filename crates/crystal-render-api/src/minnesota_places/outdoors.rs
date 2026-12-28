@@ -2011,3 +2011,36 @@ pub(super) fn mankato_print(p: &super::Print) -> Option<super::MankatoPrint> {
     };
     (p.art == motif.art && p.inks == motif.inks).then_some(kind)
 }
+
+#[cfg(test)]
+mod winter_lily_tests {
+    use super::*;
+    #[test]
+    fn native_lily_records_overwinter_without_retiring_water_motion() {
+        let mut site_count = 0;
+        let mut map_count = 0;
+        let mut other_water = 0;
+        for scene in OUTDOORS {
+            let mut has_lily = false;
+            draw(scene.map, &mut |print| {
+                let render = |snow, ice| super::super::seasonal_ground_inks(&print, snow, ice, true);
+                if lily(&print) {
+                    has_lily = true;
+                    site_count += 1;
+                    assert_eq!(render(false, false), Some(print.inks), "{} clear", scene.map);
+                    assert_eq!(render(true, false), None, "{} open winter river", scene.map);
+                    assert_eq!(render(true, true), None, "{} frozen lake", scene.map);
+                } else if [EDDY, WAKE, SHOAL, SHIMMER, WHITE_CAP].into_iter().any(|motif|
+                    print.art == motif.art && print.inks == motif.inks
+                ) {
+                    other_water += 1;
+                    assert_eq!(render(false, false), Some(print.inks));
+                    assert_eq!(render(true, false), Some(print.inks));
+                }
+            });
+            if has_lily { map_count += 1; }
+        }
+        assert_eq!((site_count, map_count), (107, 41));
+        assert!(other_water > 50, "non-lily river motion is not dormant");
+    }
+}

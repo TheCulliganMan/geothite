@@ -17,6 +17,14 @@ pub(super) fn append(
     if super::super::atlas_harbor::superior(map) {
         return true;
     }
+    // Authored floating lilies overwinter submerged; a snowy river remains
+    // liquid but does not carry green summer pads or open blossoms.
+    let snow = crate::minnesota::frame_snow_cover(
+        surface.frame, map, [print.x as f32 * 2. + 2., print.y as f32 * 2. + 1.],
+    ) >= 0.5;
+    if minnesota_places::seasonal_ground_inks(&print, snow, false, true).is_none() {
+        return true;
+    }
     let g = surface.grid;
     let owner_origin = region.map_or(IVec2::ZERO, |r| r.origin);
     let anchor = IVec2::new(print.x, print.y) * 2 + owner_origin - surface.frame.grid_origin;
@@ -172,6 +180,7 @@ mod tests {
             ));
             out
         };
+        view.snow_ground = Some(false);
         let heights = [-1.5; 8];
         let wet = [CellShape::Water; 8];
         let out = render(&view, &wet, &heights);
@@ -181,6 +190,14 @@ mod tests {
             && v[2] > 0.
             && v[2] < 16.
             && v[1] > -2.));
+        // A real river stays open through snow, but lilies are dormant.
+        // Thaw restores the exact original mesh at the same authored anchor.
+        view.snow_ground = Some(true);
+        assert!(render(&view, &wet, &heights).positions.is_empty());
+        view.snow_ground = Some(false);
+        let thawed = render(&view, &wet, &heights);
+        assert_eq!(thawed.positions, out.positions);
+        assert_eq!(thawed.colors, out.colors);
         let dry = render(&view, &[CellShape::Flat; 8], &heights);
         assert!(dry.positions.is_empty());
         let step = render(

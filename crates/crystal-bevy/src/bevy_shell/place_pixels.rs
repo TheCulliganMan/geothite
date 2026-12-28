@@ -132,7 +132,7 @@ pub(super) fn paint(
         let cave =
             cave_pixels::Style::room(&source.map.map_name, &source.map.attributes.tileset_name);
         minnesota_places::draw(&source.map.map_name, &mut |print| {
-            if !ground_snow && minnesota_places::snow_only(&print) {
+            if minnesota_places::seasonal_ground_inks(&print, ground_snow, false, false).is_none() {
                 return;
             }
             // The League forecourt spans both door lanes and has a single

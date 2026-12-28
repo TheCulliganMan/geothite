@@ -95,14 +95,15 @@ pub fn winter_vegetation_inks(print: &Print) -> Option<[[u8; 3]; 4]> {
 /// A frost/track/drift print is physical snow, not a permanent blue decal.
 /// Seasonal lake surfaces already have their own pressure-crack, fishing hole
 /// and shelter art: never paint a second floor mark over those live aliases.
-/// Ordinary water motifs retain their source colors on open water.
+/// Ordinary water motion retains its source colors on open water; live
+/// floating leaves and flowers go dormant on snowy winter rivers.
 pub fn seasonal_ground_inks(
     print: &Print,
     snow: bool,
     seasonal_ice: bool,
     liquid: bool,
 ) -> Option<[[u8;3];4]> {
-    if seasonal_ice || snow_only(print) && (!snow || liquid) {
+    if seasonal_ice || snow_only(print) && (!snow || liquid) || snow && water_lily_print(print) {
         return None;
     }
     Some(if snow {winter_vegetation_inks(print).unwrap_or(print.inks)}else{print.inks})
