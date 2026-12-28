@@ -54,7 +54,40 @@ const BORDER_SOUTH:[u32;8]=[
 0xfffe0fff,0xfffe7283,0xf2500001,0xc0006001,0xc0006101,0xe0006301,0xe58007c3,0xfffeffff,
 ];
 
+// The separate native 9c..a9 spruce/rounded cedar donor is NOT altered
+// by classic regional ink. Its actual source pixels visibly retain
+// needles in both clear and snowy art. These exact middle-map half masks
+// distinguish the eight full-WALL recipes:
+// 5d/6d/70/71 = left pointed spruce, right rounded cedar;
+// 5e/6b/6c/6f = two pointed spruce. Shifted rows carry the same crown
+// contours one 8px row down, not a different species.
+#[rustfmt::skip]
+const ALT_SPRUCE:[u64;24]=[
+0,0,0,0,0,0,0,0,0,0,0,0,
+0x5740000000000000,0xfd40000000000000,0xfd5fc00000000000,0xff775f0000000000,
+0xfc00400000000000,0xfcf44dc000000000,0xfcc403f55000015f,0x7cc4f3fd5cc0015f,
+0x5c0403f55030057f,0xf4c5ff577000075f,0xfff57f5ff40007ff,0xfff57dfffc0007ff,
+];
+#[rustfmt::skip]
+const ALT_CEDAR:[u64;24]=[
+0,0,0,0,0,0,0,0,0,0,0,0,
+0xa880000000000000,0x280000000000000,0x2a0000000000000,0x88a00000000000,
+0x800000000000,0x8820000000000,0x8000aa00002a0,0x80080002a00002a0,
+0xa008000aa0000a80,0x80a00a8800008a0,0xa80a008000800,0xa820000000800,
+];
+
+pub fn alternate_crown(map:&str,p:[i32;2])->Option<BorealTree>{
+    if map!="MnR17C00R01"||!(0..128).contains(&p[0])||!(0..96).contains(&p[1])
+        ||p[0]%2!=0||p[1]%4!=0{return None;}
+    let bit=1u64<<(p[0]/2);
+    let row=(p[1]/4)as usize;
+    if ALT_SPRUCE[row]&bit!=0 {Some(BorealTree::Spruce)}
+    else if ALT_CEDAR[row]&bit!=0{Some(BorealTree::Cedar)}
+    else{None}
+}
+
 pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
+    if let Some(tree)=alternate_crown(map,p){return Some(tree);}
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
@@ -75,12 +108,30 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn original_alternate_border_crown_source_stays_evergreen_and_disjoint(){
+    let mut count=[0;2];
+    for (row,(s,c)) in ALT_SPRUCE.into_iter().zip(ALT_CEDAR).enumerate(){
+        assert_eq!(s&c,0);
+        for x in 0..64{
+            let p=[x*2,row as i32*4];let bit=1u64<<x;
+            let expected=if s&bit!=0{count[0]+=1;Some(BorealTree::Spruce)}else if c&bit!=0{count[1]+=1;Some(BorealTree::Cedar)}else{None};
+            assert_eq!(alternate_crown("MnR17C00R01",p),expected);
+            if let Some(t)=expected{
+                assert_eq!(half_at("MnR17C00R01",p),Some(t));
+                assert_eq!(BORDER_CENTRAL[row]&(1<<(x/2)),0);
+            }
+        }
+    }
+    assert_eq!(count,[281,65]);
+    assert!(alternate_crown("MnR17C00R02",[0,0]).is_none());
+ }
  #[test]fn route17_private_border_pines_preserve_boreal_front_anchors_in_all_connected_sections(){
     let mut counts=[0;3];
     for (i,map,rows,chart_y) in [(0,"MnR17C00R00",&BORDER_NORTH[..],0),
         (1,"MnR17C00R01",&BORDER_CENTRAL[..],96),(2,"MnR17C00R02",&BORDER_SOUTH[..],192)] {
         for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
             let p=[x*4+side,y*4];
+            if alternate_crown(map,p).is_some(){assert_eq!(rows[y as usize]&(1<<x),0);continue;}
             if let Some(tree)=half_at(map,p){
                 assert_ne!(rows[y as usize]&(1<<x),0);
                 let(col,row)=(p[0]/2,(p[1]+chart_y)/2+1);let salt=salt("MnR17");
@@ -94,7 +145,7 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     assert_eq!(half_at("MnR17C00R01",[0,96]),half_at("MnR17C00R02",[0,0]));
     assert!(half_at("MnR17Cave1F",[0,0]).is_none());
     // Actual middle map's alternate region is not the shared painter.
-    assert!(half_at("MnR17C00R01",[0,92]).is_none());
+    assert_eq!(half_at("MnR17C00R01",[0,92]),Some(BorealTree::Spruce));
  }
  #[test]fn route14_east_private_tree_receipts_keep_continuous_chart_and_real_owners(){
     let mut counts=[0;2];

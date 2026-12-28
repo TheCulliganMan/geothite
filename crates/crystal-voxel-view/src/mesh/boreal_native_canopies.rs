@@ -17,8 +17,22 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn route17_original_alternate_needle_crowns_never_become_bare(){
+    use crystal_core::northstar::tree_seasons::boreal::alternate_crown;
+    let mut count=0;
+    for y in (0..96).step_by(4){for x in (0..128).step_by(2){
+        let Some(kind)=alternate_crown("MnR17C00R01",[x,y])else{continue;};
+        let s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_column:(x%4)as u8,subtile_row:0,tile_index:0x1e};
+        let (c,w)=if kind==BorealTree::Cedar{(Tree::ScreenCedar,Tree::ScreenSnowCedar)}
+            else{(Tree::ScreenSpruce,Tree::ScreenSnowSpruce)};
+        assert_eq!(screen("MnR17C00R01",[x,y],&s,4,false),Some((GroveFamily::Minnesota{tree:c,kanto:false},1.)));
+        assert_eq!(screen("MnR17C00R01",[x,y],&s,4,true),Some((GroveFamily::Minnesota{tree:w,kanto:false},1.)));
+        count+=1;
+    }}
+    assert_eq!(count,346);
+ }
  #[test]fn route17_three_exact_private_donors_keep_both_seasons_and_source_guard(){
-    for (map,h,expected) in [("MnR17C00R00",96,660),("MnR17C00R01",96,432),("MnR17C00R02",32,240)]{
+    for (map,h,expected) in [("MnR17C00R00",96,660),("MnR17C00R01",96,778),("MnR17C00R02",32,240)]{
         let mut count=0;
         for y in (0..h).step_by(4){for x in (0..128).step_by(2){
             let Some(kind)=half_at(map,[x,y])else{continue;};
