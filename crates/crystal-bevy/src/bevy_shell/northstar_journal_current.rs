@@ -205,7 +205,7 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8], pack: &str) -> 
         return rescue(flags);
     }
     if !has("EVENT_MN_DISPATCH_NOTE") {
-        return dispatch(flags, true);
+        return dispatch(flags);
     }
     if !has("EVENT_MN_COURIER_DEFEATED") {
         return note_at(
@@ -787,7 +787,7 @@ fn rescue(flags: &BTreeSet<String>) -> Entry {
     .into_iter()
     .any(|event| flags.contains(event))
     {
-        dispatch(flags, true)
+        dispatch(flags)
     } else {
         note_at(
             Town("MINNEAPOLIS"),

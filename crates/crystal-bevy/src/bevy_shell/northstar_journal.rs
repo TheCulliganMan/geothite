@@ -781,7 +781,7 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
         );
     }
     if has("EVENT_MN_REED_JOINED_ICE") || has("EVENT_MN_ICE_HOLDING_POWER_OFF") {
-        return dispatch(flags, voices);
+        return dispatch(flags);
     }
     first_steps(flags, badges)
 }
@@ -888,25 +888,16 @@ fn first_steps(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Entry {
     )
 }
 
-fn dispatch(flags: &BTreeSet<String>, voices: bool) -> Entry {
+fn dispatch(flags: &BTreeSet<String>) -> Entry {
     let (heading, body) = if flags.contains("EVENT_MN_ICE_CAPTIVE_RESCUED") {
         (
             "A BROKEN RING",
-            if voices {
-                [
-                    "ASK ELLIS FOR A SKETCH",
-                    "OF THE BROKEN RING.",
-                    "HE'S HOME WITH JO JUST",
-                    "SOUTH OF RAIL DISPATCH.",
-                ]
-            } else {
-                [
-                    "BACK IN DISPATCH, LOOK",
-                    "AT THE DESK. SKETCH THE",
-                    "STAMP ELLIS SAW ON THE",
-                    "BROKEN PUMP RING.",
-                ]
-            },
+            [
+                "RETURN TO RAIL DISPATCH.",
+                "READ ELLIS'S DESK LEFT",
+                "OF THE ENTRANCE AISLE.",
+                "COPY THE SPLIT O STAMP.",
+            ],
         )
     } else if flags.contains("EVENT_MN_ICE_HOLDING_POWER_OFF") {
         (
@@ -2820,6 +2811,21 @@ mod tests {
             let page = field_notes(&flags, &badges, CURRENT);
             native(&page);
             assert_eq!(page.heading, heading);
+            if heading == "A BROKEN RING" {
+                // The captive has been freed, but the authenticated desk
+                // copy at (9,11) is still outstanding. Home dialogue only
+                // redirects to Rail Dispatch; it does not grant the flag.
+                assert!(!flags.contains("EVENT_MN_DISPATCH_NOTE"));
+                assert_eq!(
+                    page.body,
+                    [
+                        "RETURN TO RAIL DISPATCH.",
+                        "READ ELLIS'S DESK LEFT",
+                        "OF THE ENTRANCE AISLE.",
+                        "COPY THE SPLIT O STAMP.",
+                    ]
+                );
+            }
             flags.insert(milestone.to_owned());
         }
         assert_eq!(field_notes(&flags, &badges, CURRENT).heading, "IRON RANGE");
