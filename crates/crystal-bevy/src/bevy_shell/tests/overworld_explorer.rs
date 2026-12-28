@@ -1767,6 +1767,12 @@ fn split_rock_actual_fresnel_lens_exhibit_and_existing_stairs() -> Result<()> {
     const LANTERN:&str="MnR11SplitRockLighthouseLantern";
     let map=&runtime.data().maps[LANTERN];
     assert!(map.events.bg_events.iter().any(|e|(e.x,e.y)==(7,7) && e.script=="MnR11SplitRockFresnelExhibit"));
+    assert!(map.events.bg_events.iter().any(|e|(e.x,e.y)==(11,1) && e.script=="MnR11SplitRockLighthouseSignalPanel"));
+    assert!(map.events.bg_events.iter().any(|e|(e.x,e.y)==(12,8) && e.script=="MnR11SplitRockLighthouseTelescope"));
+    assert!(map.events.warps.iter().any(|w|(w.x,w.y)==(2,2) && w.target_map==QUARTERS));
+    for (x,y) in [(2,10),(3,11),(12,2),(13,3),(12,10),(13,11),(1,8),(14,7)] {
+        assert_ne!(interior_life::collision(&runtime,map,(x,y)),Some("FLOOR"),"original blocked service fixtures");
+    }
     for y in 4..8 {for x in 6..10 {
         assert_ne!(interior_life::collision(&runtime,map,(x,y)),Some("FLOOR"),"original blocked optic footprint");
     }}

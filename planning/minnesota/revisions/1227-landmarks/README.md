@@ -12,3 +12,21 @@ Existing movement-cell positions, map constants, group IDs, existing native FLOO
 
 ## Review
 Static test of each native collision path used actual 2601 compiled map doors and NPC coordinates from world-audit plus exact packaged native block collision tables. Existing 10 room role matrices agreed with the corresponding 2601 Guide grids at every cell. All 14 expanded/new rooms pass reachability from native entrance to every existing/new door, actor and sign, with actual counter interaction adjacency respected. Source-art projection was inspected for all 14. Native runtime build and capture remain integration acceptance, not claimed here.
+
+## Split Rock operational lantern deck
+
+The prior native Fresnel proof showed an optical exhibit floating visually in
+flat stock plank flooring and one oversized decorative ring. The original
+16×14 native lantern floor is now an actual historic cast-iron/glazed deck:
+continuous Superior windows with steel ribs and anchor plates, a faceted
+quiet annular service race, grey radial steel deck joints, recessed clockwork
+and oil cabinets, folded shoreline chart/keeper lamp, wall-mounted winding
+and maintenance fittings, and a more graduated bolted brass/iron Fresnel
+pedestal. Every physical fixture remains in the old blocked footprint. The
+stairs and telescope's eight exact native visual cells are unchanged, as are
+all 56 original blocks, three background event coordinates and the warp.
+The exact local optical panel remains visible and independent of Grand Marais.
+`split-rock-lantern-deck.py` reconstructs the checked-in native source cells
+and supports full-resolution before/after source proof, without a game build.
+Two native proof paths remain: the actual lens/optical cold read and stair
+controller test, plus strict exact-room projection/preimage tests.
