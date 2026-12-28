@@ -298,7 +298,11 @@ pub use profile::{
 /// Opt-in for projected Classic room textures. The host keeps native shape
 /// identities while publishing the exact painted surfaces for these rooms.
 pub fn native_room_relief_map(map:&str)->bool {
-    mesh::northstar_room_relief::contains(map)
+    map == "MnWinonaFieldStation" || mesh::northstar_room_relief::contains(map)
+}
+/// Preserve exact native Winona ceramic identity through repaint donor projection.
+pub fn winona_dry_floor_source(map: &str, source: &crystal_render_api::VisualTileSource) -> bool {
+    mesh::winona_field_station::dry_source(map, source)
 }
 /// Count the production window emitters in a complete outdoor map mesh, before
 /// selecting the nearest visible sources. Interior maps have no exterior lights.

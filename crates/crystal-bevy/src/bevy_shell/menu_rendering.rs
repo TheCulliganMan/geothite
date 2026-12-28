@@ -7017,7 +7017,7 @@ fn render_playfield(
                         }
                     };
                     if let Some(art) = source_art {
-                        art.rooms.shape(visual_source, sx, sy, &mut shape);
+                        art.rooms.shape(visual_source, sx, sy, &mut shape, block, source_tile_index);
                     }
                     let (source_tile_index, tile_handle) = source_art
                         .and_then(|art| {

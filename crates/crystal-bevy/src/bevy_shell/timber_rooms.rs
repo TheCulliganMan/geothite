@@ -450,6 +450,27 @@ fn restore_jo_original_relief_identity(
     true
 }
 
+#[cfg(feature = "voxel-view")]
+fn restore_winona_dry_floor_identity(
+    map: &str, bank: &str, dims: (u16,u16), x: i32, y: i32,
+    raw_block: u16, raw_glyph: u8, tile: &mut VisualTileSource,
+) -> bool {
+    if map != "MnWinonaFieldStation" || bank != "mn_echo_survey"
+        || !matches!(dims, (5,6)|(9,6))
+        || x < 0 || y < 0 || x >= i32::from(dims.0)*4 || y >= i32::from(dims.1)*4
+    { return false; }
+    let raw = VisualTileSource {
+        tileset_id: Arc::from(bank),
+        metatile_id: raw_block,
+        subtile_column: x.rem_euclid(4) as u8,
+        subtile_row: y.rem_euclid(4) as u8,
+        tile_index: raw_glyph.into(),
+    };
+    if !crystal_voxel_view::winona_dry_floor_source(map, &raw) { return false; }
+    *tile = raw;
+    true
+}
+
 impl Cache {
     pub(super) fn has_clinic_tray(&self, map: &str) -> bool {
         matches!(self.0.get(map), Some(Some(room)) if room.clinic_tray)
@@ -508,7 +529,15 @@ impl Cache {
         x: i32,
         y: i32,
         tile: &mut VisualTileSource,
+        raw_block: u16,
+        raw_glyph: u8,
     ) {
+        #[cfg(feature = "voxel-view")]
+        if restore_winona_dry_floor_identity(
+            &source.map.map_name, &source.map.attributes.tileset_name,
+            (source.map.attributes.width,source.map.attributes.height),
+            x,y,raw_block,raw_glyph,tile
+        ) {return;}
         if restore_jo_original_relief_identity(
             &source.map.map_name,&source.map.attributes.tileset_name,
             usize::from(source.map.attributes.width),usize::from(source.map.attributes.height),
@@ -531,6 +560,32 @@ impl Cache {
 #[cfg(test)]
 mod tests {
     use super::{Assets, Drawing, Glyph, Image, TilesetArt, plain_plank, plank_edge};
+    #[cfg(feature = "voxel-view")]
+    #[test]
+    fn winona_floor_repaint_donor_is_restored_before_live_and_preload_meshes() {
+        use super::restore_winona_dry_floor_identity;
+        use crystal_render_api::VisualTileSource;
+        // Exact hosted repaint binding: raw block 0x53 projects to old
+        // donor 0x45. Preserve the actual blue floor glyph 214 instead.
+        let donor=VisualTileSource {
+            tileset_id:"mn_echo_survey".into(),metatile_id:0x45,
+            subtile_column:0,subtile_row:0,tile_index:16,
+        };
+        let map="MnWinonaFieldStation";
+        let bank="mn_echo_survey";
+        let mut tile=donor.clone();
+        assert!(restore_winona_dry_floor_identity(map,bank,(9,6),16,16,0x53,214,&mut tile));
+        assert_eq!((tile.metatile_id,tile.tile_index),(0x53,214));
+        assert!(restore_winona_dry_floor_identity(map,bank,(9,6),20,12,1,16,&mut tile));
+        assert_eq!((tile.metatile_id,tile.tile_index),(1,16));
+        let restored=tile.clone();
+        // Survey bench, missing raw glyph and outside-room never authenticate.
+        assert!(!restore_winona_dry_floor_identity(map,bank,(9,6),12,12,0x5b,175,&mut tile));
+        assert!(!restore_winona_dry_floor_identity(map,bank,(9,6),16,16,0x53,213,&mut tile));
+        assert!(!restore_winona_dry_floor_identity(map,bank,(9,6),36,12,1,16,&mut tile));
+        assert!(!restore_winona_dry_floor_identity("Other",bank,(9,6),20,12,1,16,&mut tile));
+        assert_eq!(tile,restored);
+    }
     #[test]
     fn jo_shape_restores_exact_installed_blocked_identity_not_floor_or_changed_source() {
         use super::restore_jo_original_relief_identity;

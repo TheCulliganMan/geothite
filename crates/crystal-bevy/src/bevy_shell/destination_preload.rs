@@ -491,7 +491,7 @@ pub(super) fn source_frame(
                 sub_y,
                 index,
             )?;
-            art.rooms.shape(source, sx, sy, &mut shape);
+            art.rooms.shape(source, sx, sy, &mut shape, block, index);
             let (index, texture) = authored_visual_sources::boundary_water(
                 &source.tileset.tileset_id,
                 art,

@@ -512,6 +512,7 @@ enum LabFloor {
     Stone,
     Diamond,
     Landing,
+    Annex,
 }
 
 fn floor_style(source: &crystal_render_api::VisualTileSource) -> Option<LabFloor> {
@@ -520,6 +521,9 @@ fn floor_style(source: &crystal_render_api::VisualTileSource) -> Option<LabFloor
         || source.subtile_row >= 4
     {
         return None;
+    }
+    if source.metatile_id == 1 && source.tile_index == 16 {
+        return Some(LabFloor::Annex);
     }
     let x = usize::from(source.subtile_column);
     let z = usize::from(source.subtile_row);
@@ -652,6 +656,22 @@ impl LabTile<'_> {
         self.rect(0., j, horizontal, 1., grout);
         self.rect(j, 1., horizontal, 1., pigment);
     }
+    fn annex(&mut self, world: [i32; 2]) {
+        // The expanded native study wing has warm rectangular masonry,
+        // not the unpainted stock gray plank donor. Retain the western
+        // laboratory's blue ceramic course and join them at the old wall.
+        let [x, z] = world;
+        let color = if (x.div_euclid(4) + z * 3).rem_euclid(5) == 0 {
+            [216, 203, 175]
+        } else {
+            [224, 216, 190]
+        };
+        let grout = [177, 163, 139];
+        let j = if (x + 2 * z.rem_euclid(2)).rem_euclid(4) == 0 {0.045} else {0.};
+        self.rect(0., 1., 0., 0.035, grout);
+        self.rect(0., j, 0.035, 1., grout);
+        self.rect(j, 1., 0.035, 1., color);
+    }
     fn diamond(&mut self, world: [i32; 2]) {
         // Each native half-diamond shares a corner with its neighbors. The
         // inset metal/ceramic grout is a partition of the surface, not an
@@ -676,6 +696,11 @@ impl LabTile<'_> {
             inlay,
         );
     }
+}
+
+// This is a raw atlas identity, not the older projected donor glyph.
+pub(crate) fn dry_source(map: &str, source: &crystal_render_api::VisualTileSource) -> bool {
+    map == "MnWinonaFieldStation" && floor_style(source).is_some()
 }
 
 /// The 3D lab never needs to project raw enlarged atlas dirt/survey glyphs
@@ -707,12 +732,21 @@ pub(super) fn append_floor_cell(
     }
     let origin = frame.source_grid_origin_at(t.column, t.row);
     let world = [origin.x + t.column as i32, origin.y + t.row as i32];
-    if !(0..20).contains(&world[0]) || !(0..24).contains(&world[1]) {
+    if !(0..36).contains(&world[0]) || !(0..24).contains(&world[1]) {
         return false;
     }
     let Some(style) = floor_style(&t.source) else {
         return false;
     };
+    // Exact authored expansion: four eastern columns of dry 0x01 blocks,
+    // rows 1..4 except the real chart/display niche at block (6,2).
+    // Do not claim legacy/unknown floor donors outside the original room.
+    if style == LabFloor::Annex {
+        if !frame.source_map_size_core_tiles.is_some_and(|s| s.to_array() == [18,12])
+            || !(20..36).contains(&world[0]) || !(4..20).contains(&world[1])
+            || (world[0] / 4 == 6 && world[1] / 4 == 2)
+        { return false; }
+    } else if world[0] >= 20 { return false; }
     // Protect an unrelated phase transplanted to a different local coordinate.
     if i32::from(t.source.subtile_column) != world[0].rem_euclid(4)
         || i32::from(t.source.subtile_row) != world[1].rem_euclid(4)
@@ -728,6 +762,7 @@ pub(super) fn append_floor_cell(
         LabFloor::Stone => surface.stone(world, false),
         LabFloor::Landing => surface.stone(world, true),
         LabFloor::Diamond => surface.diamond(world),
+        LabFloor::Annex => surface.annex(world),
     }
     mesh.authored_cells[index] = Some("northstar/winona-survey-floor");
     true
@@ -738,6 +773,31 @@ mod tests {
     use super::*;
     use crate::mesh::tests::{frame, source_with_tile};
     use bevy::prelude::{IVec2, UVec2};
+    #[test]
+    fn native_lab_annex_dry_masonry_owns_only_expanded_walkable_floor() {
+        let mut source = source_with_tile(1, 0, 0, 16);
+        source.tileset_id = "mn_echo_survey".into();
+        assert!(dry_source("MnWinonaFieldStation", &source));
+        assert!(!dry_source("UnreviewedSurveyRoom", &source));
+        assert_eq!(floor_style(&source), Some(LabFloor::Annex));
+        let g = GridGeometry { width: 1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0. };
+        for (pos,accepted) in [([20,4],true),([32,16],true),([24,8],false),([16,4],false),([20,0],false),([20,20],false)] {
+            let mut f=frame(1,1,vec![source.clone()]);
+            f.map_id="MnWinonaFieldStation".into();
+            f.source_map_size_core_tiles=Some(UVec2::new(18,12));
+            f.grid_origin=IVec2::from_array(pos);
+            let mut mesh=TerrainMeshData { authored_cells:vec![None],footing_heights:vec![0.],..Default::default() };
+            let shape=crate::profile::shape_for_source_on_map("MnWinonaFieldStation",&source);
+            assert!(matches!(shape, crate::profile::CellShape::Flat));
+            assert_eq!(append_floor_cell(&mut mesh,&f,&[&f.tiles[0]],&g,0,shape),accepted,"{pos:?}");
+            assert_eq!(!mesh.solid.positions.is_empty(),accepted);
+            assert!(mesh.solid.positions.iter().all(|p| p[1]==0.));
+            assert!(mesh.textured.positions.is_empty());
+            assert_eq!(mesh.footing_heights,[0.]);
+        }
+        source.tile_index=20;
+        assert!(!dry_source("MnWinonaFieldStation",&source));
+    }
     #[test]
     fn native_lab_stone_diamond_and_doorway_partition_only_authenticated_level_floor() {
         use crate::profile::CellShape;
