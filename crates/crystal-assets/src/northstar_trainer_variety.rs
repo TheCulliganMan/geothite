@@ -18,6 +18,8 @@ const OCCUPATION_WARDROBES: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/occupation-variants.json");
 const CYCLIST_WARDROBES: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/cyclist-variants.json");
+const LOCAL_DISTINCT_WARDROBES: &str =
+    include_str!("../../../planning/minnesota/npcs/route-variety-v1/local-distinct-variants.json");
 const ASSIGNMENTS: &str =
     include_str!("../../../planning/minnesota/npcs/route-variety-v1/assignments.json");
 
@@ -115,6 +117,28 @@ fn cyclist_wardrobe(id: &str, class: &str, current: &str) -> Option<&'static str
             Some("mn_city_cyclist_f_wardrobe_basket"),
         _ => None,
     }
+}
+// Exact adjacent trainer identities from the native Guide's actual map
+// coordinates. Preserve the competing trainer's original wardrobe and class;
+// never apply these portraits as a rotating class-wide skin.
+fn local_distinct_wardrobe(id: &str, class: &str, current: &str) -> Option<&'static str> {
+    match (id, class, current) {
+        ("MN_FAIR_EXHIBITOR_06_TRAINER", "GENTLEMAN", "gentleman" | "mn_portrait_gentleman") =>
+            Some("mn_portrait_gentleman_wardrobe_faye"),
+        ("MN_FAIR_EXHIBITOR_12_TRAINER", "POKEFANM", "pokefan_m" | "mn_portrait_pokefan_m") =>
+            Some("mn_portrait_pokefan_m_wardrobe_max"),
+        ("MN_PARK_RIVER_WARDEN_NOAH", "MN_VAR_RIVER_WARDEN", "mn_var_river_warden") =>
+            Some("mn_var_river_warden_wardrobe_noah"),
+        ("MN_R13_T11", "COOLTRAINERF", "cooltrainer_f" | "mn_portrait_cooltrainer_f" |
+            "mn_var_cooltrainer_f_cedar" | "mn_var_cooltrainer_f_lake" | "mn_var_cooltrainer_f_ochre") =>
+            Some("mn_portrait_cooltrainer_f_wardrobe_sol"),
+        _ => None,
+    }
+}
+fn locally_scoped_wardrobe(stem: &str) -> bool {
+    stem.starts_with("mn_city_cyclist_") || matches!(stem,
+        "mn_portrait_gentleman_wardrobe_faye" | "mn_portrait_pokefan_m_wardrobe_max" |
+        "mn_var_river_warden_wardrobe_noah" | "mn_portrait_cooltrainer_f_wardrobe_sol")
 }
 fn class_operand(kind: &str) -> Option<usize> {
     match kind {
@@ -327,6 +351,7 @@ impl GameDataSet {
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(CYCLIST_WARDROBES)?);
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(LOCAL_DISTINCT_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
         ensure!(art.len() == wardrobe.len(), "duplicate wardrobe");
@@ -382,7 +407,7 @@ impl GameDataSet {
         let mut alternatives: BTreeMap<&str, Vec<&Wardrobe>> = BTreeMap::new();
         for w in &wardrobe {
             if let Some(class) = &w.visual_only
-                && !w.id.starts_with("mn_city_cyclist_")
+                && !locally_scoped_wardrobe(&w.id)
             {
                 alternatives.entry(class).or_default().push(w);
             }
@@ -403,6 +428,32 @@ impl GameDataSet {
                         old_class: class.into(), class: class.into(), wardrobe: stem.into(),
                     });
                 }
+                continue;
+            }
+            let current = portraits.resolve(id, class);
+            if let Some(stem) = local_distinct_wardrobe(id, class, &current) {
+                // Preserve the prior global wardrobe round-robin cursor for
+                // Sol. No later Cooltrainer receives a new skin by accident.
+                let normal = crate::trainer_class_portrait(class);
+                if alternatives.contains_key(class)
+                    && (current == normal || current == format!("mn_portrait_{normal}"))
+                {
+                    *cursor.entry(class).or_insert(0_usize) += 1;
+                }
+                let selected = art.get(stem).context("local trainer appearance")?;
+                ensure!(selected.visual_only.as_deref() == Some(class), "local trainer class");
+                used.insert(stem);
+                bindings.insert(id.clone(), Binding {
+                    old_class: class.into(), class: class.into(), wardrobe: stem.into(),
+                });
+                continue;
+            }
+            if matches!(id.as_str(),
+                "MN_FAIR_EXHIBITOR_06_TRAINER" | "MN_FAIR_EXHIBITOR_12_TRAINER" |
+                "MN_PARK_RIVER_WARDEN_NOAH" | "MN_R13_T11")
+            {
+                // A class/portrait mismatch is a custom or different edition:
+                // do not drop into a generic class wardrobe for that identity.
                 continue;
             }
             // New authored regional roles (such as winter-only anglers) already
@@ -545,9 +596,10 @@ mod tests {
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(RESEARCHER_WARDROBES)?);
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(OCCUPATION_WARDROBES)?);
         wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(CYCLIST_WARDROBES)?);
+        wardrobe.extend(serde_json::from_str::<Vec<Wardrobe>>(LOCAL_DISTINCT_WARDROBES)?);
         let assignments: Vec<Assignment> = serde_json::from_str(ASSIGNMENTS)?;
         let art: BTreeMap<_, _> = wardrobe.iter().map(|w| (w.id.as_str(), w)).collect();
-        assert_eq!(art.len(), 69);
+        assert_eq!(art.len(), 73);
         assert_eq!(
             wardrobe.iter().filter(|w| w.visual_only.is_none()).count(),
             32
@@ -663,6 +715,28 @@ mod tests {
         }
         assert_eq!(used.len(), 4);
         assert!(used.values().all(|&n| n == 3));
+        Ok(())
+    }
+
+    #[test]
+    fn nearest_trainer_pairs_use_four_exact_visual_only_identities() -> Result<()> {
+        let art: Vec<Wardrobe> = serde_json::from_str(LOCAL_DISTINCT_WARDROBES)?;
+        let mut matched = BTreeSet::new();
+        for (id, class, current, neighbor) in [
+            ("MN_FAIR_EXHIBITOR_06_TRAINER","GENTLEMAN","mn_portrait_gentleman","MN_FAIR_PICNIC_TRAINER"),
+            ("MN_FAIR_EXHIBITOR_12_TRAINER","POKEFANM","mn_portrait_pokefan_m","MN_FAIR_SHOW_TRAINER"),
+            ("MN_PARK_RIVER_WARDEN_NOAH","MN_VAR_RIVER_WARDEN","mn_var_river_warden","MN_R20_T13"),
+            ("MN_R13_T11","COOLTRAINERF","mn_portrait_cooltrainer_f","MN_R13_T01"),
+        ] {
+            let stem = local_distinct_wardrobe(id,class,current).unwrap();
+            assert!(locally_scoped_wardrobe(stem) && matched.insert(stem));
+            assert!(art.iter().any(|w| w.id == stem && w.visual_only.as_deref() == Some(class)));
+            assert_eq!(local_distinct_wardrobe(neighbor,class,current), None);
+            assert_eq!(local_distinct_wardrobe(id,class,"custom"), None);
+            assert_eq!(local_distinct_wardrobe(id,"OFFICER",current), None);
+            assert!(crate::trainer_talking::focus(stem).is_some());
+        }
+        assert_eq!(matched.len(), 4);
         Ok(())
     }
 

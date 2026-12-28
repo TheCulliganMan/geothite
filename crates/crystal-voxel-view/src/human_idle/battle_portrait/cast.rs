@@ -235,6 +235,18 @@ impl BattlePortrait {
                 [110, 154],
                 0,
             ),
+            "mn_portrait_gentleman_wardrobe_faye" => pose(
+                [700, 2260, 620], [-440, 1700, 495], [300, 90], [-100, 65], 12,
+            ),
+            "mn_var_river_warden_wardrobe_noah" => pose(
+                [500, 2080, 690], [-800, 2560, 600], [388, -90], [125, -40], 40,
+            ),
+            "mn_portrait_cooltrainer_f_wardrobe_sol" => pose(
+                [1080, 2200, 900], [-440, 1770, 650], [475, -190], [290, -80], 125,
+            ),
+            "mn_portrait_pokefan_m_wardrobe_max" => pose(
+                [780, 2410, 535], [-830, 2430, 550], [365, 20], [-90, 30], 18,
+            ),
             "mn_portrait_gentleman" => pose(
                 [810, 1820, 330],
                 [-730, 2850, 476],
