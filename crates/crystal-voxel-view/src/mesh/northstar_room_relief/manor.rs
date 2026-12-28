@@ -2,6 +2,8 @@
 //! vessel/cabinet for each raw 16px source square. Upper architecture and
 //! framed portraits sample the actual native illustrated wall art.
 use super::*;
+#[path="manor_trunks.rs"]
+mod manor_trunks;
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     if !plans()[k.plot.plan].map.starts_with("MnDuluthManor") {
         return false;
@@ -661,7 +663,9 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
                 b'u' => haunt(&mut k),
                 b'v' => signature::art_glass(&mut k),
                 b'w' => signature::manor_dining(&mut k),
-                b'o' | b'p' => chest(&mut k, &pp, role == b'p'),
+                b'o' | b'p' => {
+                    if let Some(kind)=manor_trunks::source(p,x,z) {manor_trunks::fixture(&mut k,kind);} else {chest(&mut k,&pp,role==b'p');}
+                },
                 b'q' => {
                     let vertical = z.checked_sub(2).is_some_and(|z| p.role(x, z) == b'q')
                         || p.role(x, z + 2) == b'q';
@@ -684,6 +688,8 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+#[path="manor_trunks.rs"]
+mod manor_trunks;
 
     #[test]
     fn manor_rear_course_closes_exact_owned_row_leaving_native_shafts_open() {
