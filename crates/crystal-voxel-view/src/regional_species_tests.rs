@@ -2081,3 +2081,30 @@ fn goalossus_grown_ice_armor_keeps_original_asymmetric_hand_and_skate_contact() 
         check_attachments(&rig,&pose,frame);
     }
 }
+
+#[test]
+fn cloisterra_native_shelter_arch_and_upper_sensory_tips_remain_attached() {
+    let rig=fixture("cloisterra");
+    check_skin(&rig);
+    for (name,count) in [
+        ("raised sanctuary sensory stalk",2),
+        ("rounded sanctuary sensory tip",2),
+        ("side sanctuary chamber swept shell lobe",2),
+        ("scalloped lower sanctuary shell rim",2),
+    ] {
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(name)).count(),count);
+    }
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native Cloisterra sanctuary foliage");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t=frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}

@@ -122,6 +122,18 @@ for stage,species in enumerate(('snugslug','mantlsnail','cloisterra')):
       edge=clamp(1-6*abs(r-.91))*.82
       pink=clamp(.84*ridge+.56*edge+.21*crest)
       white=clamp((u-.63)*4.0)*clamp((v+.38)*1.6)*clamp((r-.40)*2.5)*(.89 if stage==0 else .18)
+      if final:
+        # Approved mature limestone shell carries irregular four-lobed
+        # pink mineral blooms and pale high shell lip, not a bare smooth
+        # purple snail. Pigment is bound to the actual curved shell.
+        blooms=0.
+        for z0,y0,size in [(-38,54,10),(-10,63,9),(15,52,8),(-19,42,7)]:
+          U=(zz-z0)/size;V=(yy-y0)/size
+          for A,B in [(0,0),(-.48,.13),(.36,.42),(.52,-.26),(-.12,-.52)]:
+            blooms=max(blooms,clamp((.62-math.hypot(U-A,V-B))*13))
+        pink=max(pink,.96*blooms)
+        white=max(white,.82*clamp((u-.80)*6)*clamp((r-.45)*4.3)*clamp((.25-abs(v+.28))*5)*(1-blooms))
+
       return(x,yy,zz),pigment(.98*white,.98*pink*(1-white),.98*(1-max(white,pink)))
     mesh_part(species,'closed living shell with carved bilateral spiral','body',38,52,shell,0)
     # Broad smooth tangible growth ridge closely embedded into the curved
@@ -142,6 +154,10 @@ for stage,species in enumerate(('snugslug','mantlsnail','cloisterra')):
         return((-1+2*t)*(43 if final else 31), (29 if final else 30)+(25 if final else 21)*wave(t), (31 if final else 26)+8*wave(t))
       def arch_colour(t,u,v):
         pink=clamp((-.18-v)*2.8)*clamp(.27+wave(t))+.24*clamp(1-10*abs(math.sin(9*t)))
+        if final:
+          # Pale pink outer hood, dark inside the true head recess.
+          rose=clamp(.38+.74*clamp(-v+.45)+.19*wave(t))
+          return pigment(.20*clamp(-v-.34),.96*rose,.94*(1-rose))
         return pigment(.22*clamp(v+.03)*clamp(pink),.95*clamp(pink),.98*(1-clamp(pink)))
       curve(species,'overhanging enclosing shell aperture lip','body',36,36,arch,lambda t:(13 if final else 9)*(.70+.35*wave(t)),lambda t:(18 if final else 13)*(.8+.25*wave(t)),arch_colour)
     if stage==1:
@@ -157,14 +173,17 @@ for stage,species in enumerate(('snugslug','mantlsnail','cloisterra')):
       # leaving open passage between them for the recessed eyes and foot.
       for side in [-1,1]:
         def chamber(t,side=side):
-          return(side*(28+18*wave(t)),37-12*t+10*wave(t),-17+57*t)
+          # Low rear/front supports and a high broad crest leave a true
+          # negative-space shelter between the shell arch and pedal rim.
+          return(side*(42+8.7*wave(t)),25+22*wave(t)**.72,-20+65*t)
         def chamber_col(t,u,v):
           fluted=clamp(1-6*abs(math.sin(4*PI*t+.5*u)))
-          return pigment(.12*fluted,.96*clamp(.65*fluted+.40*clamp(-v)),.96*(1-clamp(.65*fluted+.40*clamp(-v))))
-        curve(species,'side sanctuary chamber swept shell lobe','body',30,30,chamber,lambda t:11+4*wave(t),lambda t:15+2*wave(t),chamber_col)
+          pale=clamp(.34+.72*clamp(-v+.3)+.24*fluted)
+          return pigment(.18*clamp(-v-.18)*wave(t),.96*pale,.96*(1-pale))
+        curve(species,'side sanctuary chamber swept shell lobe','body',30,30,chamber,lambda t:8.1+3.8*wave(t),lambda t:7.0+3.6*wave(t),chamber_col)
         def lowrim(t,side=side):
-          return(side*(32+18*wave(t)),22+8*wave(t),-15+69*t)
-        curve(species,'scalloped lower sanctuary shell rim','body',28,28,lowrim,lambda t:6+3*wave(t),lambda t:9+2*wave(t),lambda t,u,v:pigment(.17*clamp(v),.96*clamp(-v+.45),.91*clamp(v+.13)))
+          return(side*(39+10.8*wave(t)),18+3.3*wave(t),-20+71*t)
+        curve(species,'scalloped lower sanctuary shell rim','body',28,28,lowrim,lambda t:6.7+3.2*wave(t),lambda t:3.4+1.7*wave(t),lambda t,u,v:pigment(.16*clamp(-v),.96*clamp(.68+.50*(-v)),.91*clamp(v+.1)))
       # Rounded upper chamber brow rises out of main shell; low overall silhouette.
       def top(t):
         return(0,62+2*wave(t),-32+65*t)
@@ -187,6 +206,19 @@ for stage,species in enumerate(('snugslug','mantlsnail','cloisterra')):
         return(side*(8+(spacing-8)*t),head_y+9+(eye_y-head_y-9)*t,head_z+(eye_z-head_z)*t)
       if not final:
         curve(species,'flexible attached ocular tentacle','head',24,26,stalk,lambda t:6-1.7*t,lambda t:6-1.1*t,lambda t,u,v:pigment(.14*clamp(v),.92*clamp(v+.60),.76*clamp(-v+.2)))
+      if final:
+        # The actual approved close rear shows two small sensory tips
+        # above the protective hood. They extend from the living head,
+        # with light caps, while the two expressive eyes remain recessed
+        # below the shelter lip as in the approved frontal sprite.
+        def upper_feeler(t,side=side):
+          return(side*(8.5+9.5*t+1.4*wave(t)),43+25.6*t,41.5+13.5*t+2.4*wave(t))
+        curve(species,'raised sanctuary sensory stalk','head',24,20,upper_feeler,
+          lambda t:3.7-1.2*t,lambda t:3.5-1.0*t,
+          lambda t,u,v:pigment(.12*clamp(v),.95*clamp(.82+.18*v),.82*clamp(-v-.4)))
+        oval(species,'rounded sanctuary sensory tip','head',(side*18,68.6,55),(4.5,4.4,4.0),
+          lambda t,u,v:pigment(.78*clamp((v-.25)*2.6)*clamp((t-.27)*2.5),.96*(1-.78*clamp((v-.25)*2.6)*clamp((t-.27)*2.5)),.10*clamp(-v)),
+          rows=14,sides=20)
       oval(species,'round ocular bulb recessed in face' if final else 'rounded eye stalk bulb','head',(side*spacing,eye_y,eye_z),(radius,radius+1,radius),lambda t,u,v:pigment(.72*clamp((v+.13)*2.3),.91*clamp(.89-.51*v),.45*clamp(-v)),rows=20,sides=26)
       # Short lower sensory feeler, moving with native lower mouth hinge.
       def feeler(t,side=side):

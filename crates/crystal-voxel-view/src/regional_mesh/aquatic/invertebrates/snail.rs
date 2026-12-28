@@ -86,6 +86,48 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use std::collections::BTreeMap;
     #[test]
+    fn cloisterra_two_shelter_recesses_and_sensory_tips_match_approved_native_shape() {
+        let parts: Vec<_> = ART.parts.iter().filter(|p|p.species=="cloisterra").collect();
+        assert_eq!(parts.len(),24);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16270);
+        let shell=parts.iter().find(|p|p.name=="closed living shell with carved bilateral spiral").unwrap();
+        assert!(shell.pigments.iter().filter(|w|w[1]>0.7).count()>300);
+        assert!(shell.pigments.iter().filter(|w|w[0]>0.5).count()>15);
+        for name in ["raised sanctuary sensory stalk","rounded sanctuary sensory tip"] {
+            let pair: Vec<_> = parts.iter().filter(|p|p.name==name&&p.joint=="head").collect();
+            assert_eq!(pair.len(),2);
+            assert!(pair.iter().all(|p|p.positions.iter().any(|p|p[1]>64.)));
+        }
+        // Actual ray/triangle intersections measure the shelter depth
+        // on both sides of the sculpt, rather than claiming a cavity
+        // based on dark pigment applied to a closed outer surface.
+        let hit = |side: f32, y: f32, z: f32| {
+            let mut outer=f32::NEG_INFINITY;
+            for p in parts.iter().filter(|p|p.joint=="body") {
+                for tri in p.indices.chunks_exact(3) {
+                    let a=Vec3::from_array(p.positions[tri[0] as usize]);
+                    let b=Vec3::from_array(p.positions[tri[1] as usize])-a;
+                    let c=Vec3::from_array(p.positions[tri[2] as usize])-a;
+                    let det=b.y*c.z-b.z*c.y;
+                    if det.abs()<1e-7 {continue;}
+                    let u=((y-a.y)*c.z-(z-a.z)*c.y)/det;
+                    let v=(b.y*(z-a.z)-b.z*(y-a.y))/det;
+                    if u>=0.&&v>=0.&&u+v<=1. {
+                        outer=outer.max(side*(a.x+u*b.x+v*c.x));
+                    }
+                }
+            }
+            outer
+        };
+        for side in [-1.,1.] {
+            let recess=hit(side,34.,15.);
+            assert!(recess.is_finite()&&recess<40.);
+            assert!(hit(side,46.,15.)-recess>25.,"real outer arch above the shell recess");
+            assert!(hit(side,26.,15.)-recess>15.,"real lower rim below the shell recess");
+        }
+    }
+
+    #[test]
     fn original_sanctuary_snail_shell_growth_closed_articulated_and_palette_preserved() {
         for (i, name) in ["snugslug", "mantlsnail", "cloisterra"]
             .into_iter()
