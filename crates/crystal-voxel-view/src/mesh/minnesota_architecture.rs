@@ -1815,6 +1815,7 @@ mod tests {
             origin_z: -32.,
         };
         let mut mesh = TerrainMeshData {
+            snow_ground:frame.snow_ground,
             footing_heights: vec![0.; count],
             authored_cells: vec![None; count],
             ..Default::default()
@@ -1930,6 +1931,27 @@ mod tests {
         assert!(!render(&gate, &[false; 64]).1.contains(&true));
     }
 
+    #[test]
+    fn route_two_native_farmhouse_lawn_matches_the_live_snow_climate() {
+        let a:[u16;16]=[35,35,35,35,57,35,35,35,5,6,7,7,21,22,23,23];
+        let b:[u16;16]=[35,35,35,35,57,35,35,35,7,7,8,9,23,23,24,25];
+        let c:[u16;16]=[37,38,50,34,92,23,23,23,15,34,11,12,29,26,27,28];
+        let d:[u16;16]=[50,50,40,41,23,23,23,93,10,10,34,31,26,26,26,60];
+        let mut frame=mill();frame.map_id="MnR02C00R00".into();frame.grid_origin=IVec2::new(20,16);
+        for tile in &mut frame.tiles {let (x,y)=(tile.column as usize,tile.row as usize);let q=y/4*2+x/4;
+            tile.source.tileset_id="kanto".into();tile.source.metatile_id=[0x38,0x39,0x3c,0x3d][q];
+            tile.source.tile_index=[a,b,c,d][q][y%4*4+x%4];}
+        let mut receipts=Vec::new();
+        for snow in [false,true] {frame.snow_ground=Some(snow);let (mesh,claimed)=render(&frame,&[false;64]);
+            assert_eq!(claimed.iter().filter(|&&q|q).count(),48);
+            // Last plinth's bounded horizontal crown and edging geometry
+            // stay below the actual cottage, but their pigments follow snow.
+            let cap=mesh.solid.positions.iter().enumerate().filter(|(i,p)|mesh.solid.normals[*i][1]>0.99&&p[1]>0.35&&p[1]<0.51).map(|(i,_)|mesh.solid.colors[i]).collect::<Vec<_>>();
+            assert!(!cap.is_empty());
+            assert!(cap.iter().any(|c|if snow{c[0]>0.64&&c[2]>0.75}else{c[1]>c[0]&&c[2]<0.19}),"farmhouse foundation snow={snow}");
+            receipts.push(claimed);
+        }assert_eq!(receipts[0],receipts[1]);
+    }
     #[test]
     fn prairie_lab_owns_the_full_glasshouse_and_keeps_the_live_threshold() {
         let mut frame = mill();
