@@ -27,6 +27,7 @@ pub(super) fn screen(
     let source_bank = match map {
         "MnLeechLake" | "MnLakeItasca" | "MnMilleLacs" => "mn_headwaters",
         "MnBrainerd" => "mn_outdoor_johto_stairs",
+        "MnGrandRapids" => "mn_winter_grand_rapids",
         "MnGrandMarais" => "mn_marais_shore",
         "MnDetroitLakes" => "mn_detroit_lakes_glacier_rail",
         "MnR14C00R00" => "mn_itasca_thaw",
@@ -34,9 +35,15 @@ pub(super) fn screen(
     };
     if width != 2
         || height != 4
-        || !(s.tileset_id.as_ref()=="johto" || s.tileset_id.as_ref()==source_bank)
+        || (if map=="MnGrandRapids" {
+            // Its private native e3 forest source is canonically projected
+            // to modern stock 05. Accept only this complete crown donor.
+            s.tileset_id.as_ref()!="johto_modern" || s.tile_index!=0x1e
+        } else {
+            !(s.tileset_id.as_ref()=="johto" || s.tileset_id.as_ref()==source_bank)
+                || s.tile_index!=0x1e
+        })
         || s.metatile_id != 5
-        || s.tile_index != 0x1e
         || s.subtile_row != 0
         || s.subtile_column != p[0].rem_euclid(4) as u8
         || !matches!(s.subtile_column, 0 | 2)
@@ -80,6 +87,21 @@ mod tests {
             }}}
             assert_eq!(count,blocks*2,"{map}");
         }
+    }
+    #[test]
+    fn rapids_private_civic_forest_uses_its_actual_modern_donor_and_mixed_front_tree(){
+        let mut count=0;
+        for y in (0..96).step_by(4){for x in (0..96).step_by(2){
+            let p=[x,y];
+            let Some(crown)=lake_groves::half("MnGrandRapids",p)else{continue;};
+            let mut s=VisualTileSource{tileset_id:"johto_modern".into(),metatile_id:5,subtile_column:(x%4)as u8,
+                subtile_row:0,tile_index:0x1e};
+            for snow in [false,true]{assert_eq!(screen("MnGrandRapids",p,&s,2,4,snow),Some(family(crown,snow)));}
+            s.tileset_id="johto".into();
+            assert!(screen("MnGrandRapids",p,&s,2,4,true).is_none());
+            count+=1;
+        }}
+        assert_eq!(count,658);
     }
     #[test]
     fn source_guard_and_season_forms_follow_native_lake_families() {

@@ -65,9 +65,20 @@ const ROUTE14_STOCK: [u32;24] = [
     0x1,0x1,0x1,0x1,0x1,0x1,0x1,0x0,0x0,0x0,0x1,0x7fbff,
 ];
 
+// Grand Rapids uses the same classic mixed_stand through the north civic
+// painter, from private e3..e8 complete WALL block 05, normalized to stock
+// johto_modern05 by the native projection. All 329 authentic plots only.
+#[rustfmt::skip]
+const RAPIDS_STOCK: [u32;24] = [
+    0xffffff,0xffffff,0xffffff,0xffffe7,0xc9ffe3,0x83ffe1,0x87fff1,0xcffff3,
+    0x9ffff9,0x8ffe41,0xc38003,0xc10003,0x0,0xc00047,0xd2007f,0xf8005f,
+    0xe0004f,0xe00007,0xe00007,0xe00007,0xe00007,0xf8007f,0xffffff,0xffffff,
+];
+
 fn additional_stock(map: &str) -> Option<(i32,&'static [u32])> {
     Some(match map {
         "MnLakeItasca" => (24,&ITASCA_STOCK),
+        "MnGrandRapids" => (24,&RAPIDS_STOCK),
         "MnBrainerd" => (32,&BRAINERD_STOCK),
         "MnGrandMarais" => (20,&MARAIS_STOCK),
         "MnDetroitLakes" => (24,&DETROIT_STOCK),
@@ -259,9 +270,9 @@ pub fn mixed_half(map: &str, p: [i32; 2], donor: u16) -> Option<Crown> {
 mod tests {
     use super::*;
     #[test]
-    fn five_remaining_mixed_stock_maps_share_the_exact_classic_front_anchor() {
+    fn six_remaining_mixed_stock_maps_share_the_exact_classic_front_anchor() {
         for (map,blocks) in [("MnLakeItasca",184),("MnBrainerd",330),("MnGrandMarais",62),
-            ("MnDetroitLakes",162),("MnR14C00R00",54)] {
+            ("MnDetroitLakes",162),("MnR14C00R00",54),("MnGrandRapids",329)] {
             let (width, rows)=additional_stock(map).unwrap();
             let mut observed=0;
             let mut species=[0;3];
