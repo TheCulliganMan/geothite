@@ -3321,3 +3321,25 @@ fn detroit_lakes_native_pier_middle_matches_snowy_tip_without_water_changes() ->
     ensure!(runtime.data().maps[name].blocks==original,"native Detroit roles/terrain changed");
     Ok(())
 }
+
+/// Authored harbor lighthouse keeps the red daymark/door and working
+/// lantern while snow accumulates on the exposed roof slopes.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn grand_marais_native_lighthouse_snow_is_on_roof_not_signal_window() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnGrandMarais";let map=&runtime.data().maps[name];let original=map.blocks.clone();
+    let section=Section{map:name.into(),x:0,y:0,width:i32::from(map.attributes.width)*2,height:i32::from(map.attributes.height)*2};
+    for hour in [12,22] {
+        let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
+        let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+        let sample=|img:&RgbaImage,x,y|img.get_pixel(224+x,288+y).0;
+        let ink=if hour==12{[246,255,251]}else{[96,121,179]};
+        for (x,y) in [(32,16),(24,119)]{ensure!(sample(&frozen,x,y)[..3]==ink&&sample(&clear,x,y)!=sample(&frozen,x,y),"native lighthouse roof weather at {x},{y}, hour={hour}");}
+        for (x,y) in [(32,35),(32,80),(24,125)]{ensure!(sample(&clear,x,y)==sample(&frozen,x,y),"native lighthouse signal/daymark changed ({x},{y})");}
+        if let Some(dir)=env::var_os("NORTHSTAR_BEACON_WINTER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native lighthouse traversal changed");
+    Ok(())
+}
