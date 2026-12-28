@@ -70,13 +70,12 @@ fn capture_presented_battle(
         preparing,
         use_source_scene: immersive_battle_requires_source_scene(shell),
         map_id: Arc::from(snapshot.overworld.map_name.as_str()),
-        environment: if snapshot.overworld.map_name.starts_with("Mn")
-            && matches!(snapshot.overworld.mode, MovementMode::Surf | MovementMode::SurfPika)
-        {
-            VisualBattleEnvironment::Water
-        } else {
-            immersive_battle_environment(&snapshot.overworld.map_name, environment)
-        },
+        environment: immersive_battle_environment_at(
+            &snapshot.overworld.map_name, environment, snapshot.seasonal_water,
+            &snapshot.progression.time,
+            matches!(snapshot.overworld.mode, MovementMode::Surf | MovementMode::SurfPika),
+            battle.battle_type == "BATTLETYPE_FISH",
+        ),
         ..Default::default()
     };
     frame.trainers = immersive_battle_trainers(snapshot, battle, shell);
@@ -843,9 +842,39 @@ fn immersive_battle_progress(frame: u32, total: u32) -> f32 {
     (frame as f32 / total.max(1) as f32).clamp(0.0, 1.0)
 }
 
+/// Read the authoritative published water phase, not Icefields in a name.
+/// The runtime can defer thaw/freezing until a player reaches land; a
+/// fresh calendar sample must not contradict that live traversal decision.
+fn immersive_battle_environment_at(
+    map: &str, environment: &str,
+    phase: crystal_core::northstar::winter_water::Phase,
+    time: &crystal_core::systems::time::TimeState,
+    surfing: bool, fishing: bool,
+) -> VisualBattleEnvironment {
+    use crystal_core::northstar::winter_water::Phase;
+    if map.starts_with("Mn") && surfing {
+        return VisualBattleEnvironment::Water;
+    }
+    if map == "MnRainyRiverIcefields" {
+        let frozen = match phase {
+            Phase::Native => outdoor_weather_policy::snow_cover(time),
+            phase => phase.frozen(),
+        };
+        return if frozen {
+            VisualBattleEnvironment::Ice
+        } else if fishing || environment.eq_ignore_ascii_case("WATER") {
+            VisualBattleEnvironment::Water
+        } else {
+            VisualBattleEnvironment::Meadow
+        };
+    }
+    immersive_battle_environment(map, environment)
+}
+
 fn immersive_battle_environment(map: &str, environment: &str) -> VisualBattleEnvironment {
     if let Some(region) = map.strip_prefix("Mn") {
-        return if region.starts_with("VoyageursIce") || region.contains("Icefields") {
+        return if region.starts_with("VoyageursIce") || region == "StillrootGrove"
+            || (region.contains("Icefields") && region != "RainyRiverIcefields") {
             VisualBattleEnvironment::Ice
         } else if environment.eq_ignore_ascii_case("CAVE") || region.contains("Tunnel") {
             VisualBattleEnvironment::Cave
@@ -1154,6 +1183,45 @@ mod immersive_battle_bridge_tests {
             VisualBattleEnvironment::Cave
         );
     }
+    #[test]
+    fn rainy_river_3d_battle_uses_actual_live_water_phase_and_permanent_ice_exceptions() {
+        use crystal_core::northstar::winter_water::{self,Phase};
+        use crystal_core::systems::time::{GameDate,TimeState};
+        use crystal_core::world::collision::PlayerTraversalState;
+        use VisualBattleEnvironment::{Ice,Meadow,Water};
+        let mut time=TimeState::default();
+        let warm=GameDate::new(2026,7,1);
+        let cold=(1..=28).find_map(|day| {
+            let date=GameDate::new(2026,1,day);
+            time.update_server_datetime(date,12,0,0);
+            winter_water::snow_cover(&time).then_some(date)
+        }).expect("real snowy day");
+        let map="MnRainyRiverIcefields";
+        for hour in [12,22] {
+            for (date,snow) in [(warm,false),(cold,true)] {
+                time.update_server_datetime(date,hour,0,0);
+                assert_eq!(winter_water::snow_cover(&time),snow);
+                // Use the phase actually computed by runtime for the native
+                // map and badge/traversal rules, rather than fabricated ice.
+                for badge in [false,true] {
+                    let phase=winter_water::phase_for(map,snow,badge,false,PlayerTraversalState::Walk,Phase::Native);
+                    for phase in [phase,Phase::Native] {
+                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,false,false),if snow {Ice}else{Meadow});
+                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,false,true),if snow {Ice}else{Water});
+                        assert_eq!(immersive_battle_environment_at(map,"ROUTE",phase,&time,true,false),Water);
+                    }
+                }
+                // The two authoritative exceptions retain their own frost.
+                for (map,env) in [("MnStillrootGrove","FOREST"),("MnVoyageursIceB1F","CAVE")] {
+                    assert_eq!(immersive_battle_environment_at(map,env,Phase::Native,&time,false,false),Ice);
+                }
+                // A deferred live phase beats a conflicting clock sample.
+                let deferred=if snow {Phase::Open}else{Phase::Frozen};
+                assert_eq!(immersive_battle_environment_at(map,"ROUTE",deferred,&time,false,false),if snow {Meadow}else{Ice});
+            }
+        }
+    }
+
     #[test]
     fn cue_progress_is_bounded_even_for_empty_or_finished_animation() {
         assert_eq!(immersive_battle_progress(30, 60), 0.5);
