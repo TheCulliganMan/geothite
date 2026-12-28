@@ -73,6 +73,9 @@ def part(species,name,joint,rows,sides,sampler,level=0,export=True):
 def ell(s,n,j,center,radii,paint,level=0,export=True):
  def sample(t,a):
   R=math.sin(PI*t);x=math.cos(a);z=math.sin(a)
+  if n=='reinforced knee':
+   # Chitin knee is a broad angular joint inset, not a round bead.
+   x=math.copysign(abs(x)**.60,x);z=math.copysign(abs(z)**.72,z)
   return (center[0]+radii[0]*R*x,center[1]+radii[1]*math.cos(PI*t),center[2]+radii[2]*R*z),paint(t,a)
  part(s,n,j,18,24,sample,level,export)
 def tube(s,n,j,points,radii,paint,rows=22,sides=14,level=0,export=True):
@@ -92,7 +95,28 @@ def tube(s,n,j,points,radii,paint,rows=22,sides=14,level=0,export=True):
   v.normalize();w=tangent.cross(v).normalized()
   R=(radii[i]*(1-b)+radii[i+1]*b)*min(1,math.sin(PI*t)*12)
   q=C+R*(math.cos(a)*v+math.sin(a)*w)
-  return q,paint(t,a)
+  pigment_at=paint(t,a)
+  if n=='long angular pressure-hunter leg':
+   # Angular chitin shank and broad knee plane with true proximal
+   # root extended into the front breast. Preserve all native
+   # owner identities, distal foot and existing knee/leg anchors.
+   U=math.copysign(abs(math.cos(a))**.60,math.cos(a))
+   F=math.copysign(abs(math.sin(a))**.67,math.sin(a))
+   taper=1-.14*clamp((t-.40)*3)*clamp((.95-t)*5)
+   q=C+R*taper*(U*v+F*w)
+   if points[0].z>0:
+    seat=clamp(1-t/.36)**1.5
+    q+=Vector((-math.copysign(1,C.x)*1.5*seat,9*seat,-5*seat))
+   stripe=max(0,min(1,(.12-abs(t-.35))*12))
+   stripe=max(stripe,.9*max(0,min(1,(.09-abs(t-.75))*14)))
+   stripe*=max(0,min(1,(math.cos(a)+.35)*1.7))
+   pigment_at=pigment(.02,.90*stripe,.93*(1-stripe))
+  if n=='hooked toe':
+   # The old neutral minimum was the sagging abdomen, 0.61914,
+   # not the six actual hooked toes at 0.88966. Put the existing
+   # toe bearing surfaces at that exact previous lower envelope.
+   q.y-=.27052*clamp((2.5-q.y)/(2.5-.88966))
+  return q,pigment_at
  part(s,n,j,rows,sides,sample,level,export)
 # Mosquitan is the large marsh pressure pseudo-legendary. This is NOT a
 # Skeeterex cloak/duplicate: four membrane surfaces, tank abdomen with
@@ -104,13 +128,20 @@ acid=lambda t,a:pigment(.038,.9,.06)
 def abdomen(t,a):
  u=math.cos(a);v=math.sin(a);R=math.sin(PI*t)**.57
  pleat=.5+.5*math.cos(2*PI*(4*t+.125*v))
- radial=29*R*(.86+.32*t+.11*pleat)
- x=u*radial;y=47-25*t+radial*v+4*t*(1-t);z=9-72*t
+ radial=29*R*(.91+.27*t+.07*pleat)
+ x=u*radial;y=47-25*t+radial*v+4*t*(1-t)+6.5*R*max(0,-v)**2.6;z=9-72*t
  # deep alternating violet folds with acid-green swelling at their centers
- groove=clamp((.56-pleat)*4);sidepanel=clamp(1-abs(abs(u)-.65)*5.5)*clamp(v+.1)
- glint=clamp(1-abs(u+.50)*7)*clamp(v-.08)*clamp(1-abs(t-.70)*9)
- light=clamp(.92*(1-groove)*(1-.55*sidepanel))
- return (x,y,z),pigment(.62*glint*(1-groove),light,.95*groove+.40*sidepanel*(1-groove))
+ # Original bright acid sac has long broad lime plates across
+ # dark purple ventral/diagonal seams, rather than equal striped
+ # little cylinders. Four real shallow pressure folds remain.
+ groove=clamp((.21-pleat)*5)*clamp(-v+.9)
+ stripe=clamp((.092-abs(t-.54-.16*abs(u)))*14)*clamp((.72-v)*2.3)
+ lower=clamp((-v-.16)*3.3)
+ slash1=clamp((.075-abs(abs(u)-(.24+.42*t)))*18)*clamp((t-.25)*5)*clamp((.96-t)*6)
+ slash2=clamp((.055-abs(abs(u)-(.57+.23*t)))*22)*clamp((t-.32)*6)*clamp((.94-t)*8)
+ dark=max(groove*.56,stripe*.88,lower*.96,.95*slash1,.86*slash2)
+ glint=clamp(1-abs(abs(u)-.45)*8)*clamp(v-.08)*clamp(1-abs(t-.64)*9)
+ return (x,y,z),pigment(.62*glint*(1-dark),.96*(1-dark),.94*dark)
 part(s,'expanded four-pleat reservoir abdomen','body',56,44,abdomen,0)
 def chest(t,a):
  R=math.sin(PI*t)**.80;u=math.cos(a);v=math.sin(a)
@@ -139,7 +170,7 @@ def head(t,a):
  return (17*R*u,46+34*t,23+16*R*v+1.5*math.sin(PI*t)),pigment(.025,.12*clamp(v),.91-.10*clamp(v))
 part(s,'armored adult head','head',30,32,head,0)
 ell(s,'native jaw cuff','jaw',(0,55,36),(7,6,6),dark,0)
-tube(s,'long pressure lance proboscis','jaw',[(0,57,31),(0,54,45),(0,48,64),(0,40,83),(0,32,98)],[5.2,4.2,2.9,1.8,.12],lambda t,a:pigment(.075*clamp(math.cos(a)),.59*clamp(math.cos(a))*clamp(1-t),.88-.48*clamp(math.cos(a))*clamp(1-t)),rows=40,sides=20)
+tube(s,'long pressure lance proboscis','jaw',[(0,57,31),(0,54,45),(0,48,64),(0,40,83),(0,32,98)],[5.2,4.2,2.9,1.8,.12],lambda t,a:pigment(.025,.90*clamp((.15-abs((t*5)%1-.5))*12)*clamp((math.cos(a)+.25)*2),.90*(1-clamp((.15-abs((t*5)%1-.5))*12)*clamp((math.cos(a)+.25)*2))),rows=40,sides=20)
 for sign,ear in [(-1,'crest'),(1,'crest_right')]:
  # Two original bent annulated feelers, without the incorrect three
  # branching comb prongs and duplicate dorsal antenna bars.
@@ -163,7 +194,7 @@ for sign,arm,tip in [(-1,'left','tip_left'),(1,'right','tip_right')]:
   dx=end[0]-root[0];dy=end[1]-root[1];L=math.hypot(dx,dy)
   x=root[0]+dx*t-R*w*u*dy/L
   y=root[1]+dy*t+R*w*u*dx/L+R*5
-  z=root[2]+(end[2]-root[2])*t+R*5*u+R*(2.4*v+1.7*clamp(1-abs(u)*5))
+  z=root[2]+(end[2]-root[2])*t+R*5*u+R*(1.50*v+1.5*clamp(1-abs(u)*5))
   edge=clamp((abs(u)-.91)*9)
   spine=clamp((.24-abs(u))*8)
   front=clamp((v+.08)*5)
@@ -191,6 +222,7 @@ for sign in (-1,1):
  tube(s,'preview native severe brow','head',[(sign*4,66,38),(sign*8,69,38),(sign*15,72,35)],[2.3,3,2],dark,rows=14,export=False)
 (out/'mosquitan-guardian.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'mosquitan-guardian.blend'))
+if '--mesh-only' in sys.argv: raise SystemExit(0)
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=620;scene.render.resolution_y=620;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.14,.17,.20,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.8

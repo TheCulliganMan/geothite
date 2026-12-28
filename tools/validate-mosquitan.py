@@ -4,7 +4,9 @@ p=Path(sys.argv[1]);a=json.loads(p.read_text());assert a['schema']==1
 allowed={'body','head','jaw','left','right','tip_left','tip_right','crest','crest_right','foot_left','foot_right','hind_left','hind_right'}
 stats={}
 for s in ('mosquitan',):
- pieces=[x for x in a['parts'] if x['species']==s];assert len(pieces)==48
+ pieces=[x for x in a['parts'] if x['species']==s];assert len(pieces)==40
+ assert sum(x["name"]=="broad venated primary flight membrane" for x in pieces)==2
+ assert sum(x["name"]=="hooked toe" for x in pieces)==6
  total_v=total_t=0
  for x in pieces:
   v=x['positions'];n=x['normals'];c=x['pigments'];i=x['indices'];assert x['joint'] in allowed
@@ -30,7 +32,9 @@ for s in ('mosquitan',):
  assert .1<=bounds[0][1]<=2 and 93<=bounds[1][1]<=97
  assert -64<=bounds[0][2]<=-60 and 97<=bounds[1][2]<=99
  assert bounds[1][0]<=80
- assert total_v<=17500
+ assert total_v==14946
+ assert all(abs(min(v[1] for v in x["positions"])-bounds[0][1])<1e-6 for x in pieces if x["name"]=="hooked toe")
+ assert all(min(v[1] for v in x["positions"])>6 for x in pieces if x["name"]=="expanded four-pleat reservoir abdomen")
  stats[s]={'components':len(pieces),'vertices':total_v,'triangles':total_t,'bounds_native':bounds,'joint_owners':sorted({x['joint']for x in pieces})}
 assert set(x['species']for x in a['parts'])==set(stats)
 print(json.dumps({'status':'PASS','mesh_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'topology':'every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage','species':stats},indent=2))

@@ -1,21 +1,21 @@
 {
   "status": "PASS",
-  "mesh_sha256": "e3b710c57e27cf9a0da9db963b3e3ac4a95e6f733d144bf5e43846cade7e935f",
+  "mesh_sha256": "b6956b3c696dcc881e1dc62ade605dceb6b1c20eea8e5e8ad084e0593bcd3e26",
   "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
   "species": {
     "mosquitan": {
-      "components": 48,
-      "vertices": 17058,
-      "triangles": 33924,
+      "components": 40,
+      "vertices": 14946,
+      "triangles": 29732,
       "bounds_native": [
         [
-          -76.0,
+          -76.09507,
           0.61914,
           -63.0
         ],
         [
-          76.0,
-          94.0,
+          76.09507,
+          93.35272,
           98.0
         ]
       ],
