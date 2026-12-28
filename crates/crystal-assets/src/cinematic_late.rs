@@ -831,7 +831,7 @@ impl GameDataSet {
                 DECK,
                 &[
                     "MATE: We unloaded every crate except one. A stranger won't let our crew touch it.",
-                    "Take the ladder near the middle of the deck down to the cargo HOLD.",
+                    "Take the middle ladder on the north side of the deck down to the cargo HOLD. The other doors lead to the mess and bridge.",
                     "Help us see where that pump was supposed to go.",
                 ],
             );
@@ -890,8 +890,8 @@ impl GameDataSet {
                 "MnN2LateCaptainText",
                 &[
                     "CAPTAIN: Heavy pumps. Destination: NORTH SHORE. The order lists each pump serial.",
-                    "The engineer can compare the order with FINN's meter. Go back up the ladder and off the ship.",
-                    "Find the HARBOR WORKSHOP northeast of these docks, just south of DULUTH's Pokemon Center. Give the engineer this manifest.",
+                    "The engineer can compare the order with FINN's meter. Exit the HOLD by the south ladder. On deck, head west to the gangway at the southwest end.",
+                    "Follow the dock west to shore, then the road north and east. The HARBOR WORKSHOP is just south of DULUTH's main Pokemon Center. Give the engineer this manifest.",
                 ],
             );
             let captain = stage(

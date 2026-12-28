@@ -4725,6 +4725,16 @@ fn cinematic_north_bell_actual_loader_hands_manifest_to_captain_after_guard() {
     const SHIP:&str="EVENT_MN_N2_NORTH_BELL_CLEARED";
     let (root,r)=super::winona::load();
     let map=&r.data().maps[MAP];
+    let deck=&r.data().maps["MnDuluthOreDeck"];
+    for (pos,target) in [
+        ((6,6),"MnDuluthOreMess"),((18,6),MAP),((28,6),"MnDuluthOreBridge"),
+        ((4,13),"MnDuluth"),((5,13),"MnDuluth"),
+    ] {
+        assert!(deck.events.warps.iter().any(|w|(w.x,w.y)==pos
+            && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target)));
+    }
+    assert!(map.events.warps.iter().any(|w|(w.x,w.y)==(8,11)
+        && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m=="MnDuluthOreDeck")));
     assert!(map.scripts.contains_key("MnN2LateFreightLoaderAct"));
     assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(LOADER)&&(o.x,o.y)==(2,7)));
     let mut c=super::interior_life::fixture(&root,&r,"MnDuluthOreDeck",(18,7));
@@ -4756,7 +4766,8 @@ fn cinematic_north_bell_actual_loader_hands_manifest_to_captain_after_guard() {
     assert_eq!(c.snapshot().expect("actual loader and captain").visible_object_runtime_tiles[LOADER],crystal_core::world::map::TilePosition::new(6,8));
     assert!(c.snapshot().expect("actual captain").visible_object_runtime_tiles.contains_key("MN_N2_LATE_FREIGHTCAPTAIN"));
     assert!(!event(&c,SHIP));
-    super::winona::cinematic_read(&mut c,"MnN2LateCaptainText",&["NORTH SHORE","pump serial","FINN's meter","HARBOR WORKSHOP"]);
+    super::winona::cinematic_read(&mut c,"MnN2LateCaptainText",&["NORTH SHORE","pump serial","FINN's meter",
+        "HOLD by the south ladder","gangway at the southwest end","dock west to shore","road north and east","HARBOR WORKSHOP"]);
     assert!(event(&c,SHIP));assert!(!event(&c,"EVENT_MN_LIGHTHOUSE_SIGNAL"));
     for flag in ["EVENT_MN_DULUTH_SIGNAL_GOLD","EVENT_MN_DULUTH_SIGNAL_RED","EVENT_MN_DULUTH_SIGNAL_COAT"] {assert!(!event(&c,flag));}
     assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(LOADER).expect("actual loader source restored"),crystal_core::world::map::TilePosition::new(2,7));
@@ -4764,4 +4775,14 @@ fn cinematic_north_bell_actual_loader_hands_manifest_to_captain_after_guard() {
     super::winona::travel(&mut c,GameButton::Down,"MnDuluthOreDeck",(18,7));
     finish(&mut c);super::winona::travel(&mut c,GameButton::Up,MAP,(8,10));finish(&mut c);
     assert!(event(&c,SHIP));assert!(!c.snapshot().expect("no replay").ui.text_window_open);
+    // Follow the captain's actual exit and walk to the real workshop door,
+    // stopping outside. Only its separate receiver may grant the signal.
+    super::winona::travel(&mut c,GameButton::Down,"MnDuluthOreDeck",(18,7));
+    finish(&mut c);
+    walk_to(&mut c,&r,(5,12));
+    super::winona::travel(&mut c,GameButton::Down,"MnDuluth",(33,86));
+    finish(&mut c);
+    walk_to(&mut c,&r,(72,42));
+    super::winona::at(&mut c,"MnDuluth",(72,42));
+    assert!(event(&c,SHIP));assert!(!event(&c,"EVENT_MN_LIGHTHOUSE_SIGNAL"));
 }
