@@ -60,19 +60,26 @@ for species,adult in [('crookit',False),('crookveil',True)]:
    white=clamp((t-.83)*7)*clamp((-v-.55)*5)*.18
    c=pigment(white,light*(1-white),.96*(1-light)*(1-white))
   else:
-   mark=max(clamp((.15-abs(t-.32+.16*v))*15),clamp((.10-abs(t-.68+.15*v))*15))*clamp((.65-v)*3)
+   # Juvenile original has dark patches over its raised back and
+   # shoulders, rather than an unmarked orange dome. The irregular
+   # angular edges continue onto the visible side, not a flat decal.
+   edge=.025*math.sin(12*a+15*t)
+   mark=max(clamp((.14-abs(t-.29+.11*u+edge))*20),clamp((.11-abs(t-.68-.12*u-edge))*20))*clamp((v+.30)*3)
    belly=clamp((-v-.54)*5)*clamp((t-.65)*6)*.70
-   c=pigment(belly,.95*(1-mark)*(1-belly),.95*mark*(1-belly))
+   c=pigment(belly,.96*(1-mark)*(1-belly),.79*mark*(1-belly))
   return(xx,yy,zz),c
  part(species,'continuous arched marten torso','body',38,38,body)
  # Two true integrated angled dorsal tufts, pointed and pronounced on the
  # mature stage. Cub has softer short peaks visible on its orange spine.
- for k,(z0,h,lean) in enumerate([(gap*.40,29 if adult else 14,-8),(-gap*.26,20 if adult else 9,-6)]):
+ for k,(z0,h,lean) in enumerate([(gap*.40,29 if adult else 24,-8),(-gap*.26,20 if adult else 17,-6)]):
   def crest(t,a):
    u,v=math.cos(a),math.sin(a);rad=(min(1.,t*6,(1-t)*1.6)**.77 if adult else wave(t)**.69)
    xx=rad*(13 if adult else 10)*soft(u,.52 if adult else .73);yy=60+h*t+rad*2.6*u
    zz=z0+lean*t+rad*(13-3*t)*soft(v,.61)
    rim=clamp((abs(u)-.66)*3.2);top=clamp((t-.18)*3)
+   if not adult:
+    cap=clamp((t-.22)*3.8)
+    return(xx,yy,zz),pigment(.025*(1-cap),.91*(1-cap),.77*cap)
    return(xx,yy,zz),pigment(.025*top,.90*top*(.62+.38*rim),.94*(1-top)+.32*top*(1-rim))
   part(species,'swept dorsal branch-fur crest','body',23,26,crest)
  # Bifurcated original brush. Native root is [0,41,-gap+8], same angular
@@ -91,11 +98,19 @@ for species,adult in [('crookit',False),('crookveil',True)]:
    xc=12+s*(23 if adult else 17)*t;yc=72+(35 if adult else 27)*t;zc=-gap-28-5*t
    # Adult tips are genuine angled branch points, juvenile rounded twin
    # lobes. The broad dark inner surface is bordered in the source light ink.
-   w=(8.2 if adult else 9.4)*rad*(.80+.20*t)
-   x=xc+w*soft(u,.73 if adult else .92);y=yc+w*.28*u*s;z=zc+rad*6.7*soft(v,.72)
+   w=(8.2 if adult else 10.6)*rad*(.80+.20*t)
+   x=xc+w*soft(u,.73 if adult else .92);y=yc+w*.28*u*s;z=zc+rad*(6.7 if adult else 8.7)*soft(v,.72)
    border=clamp((abs(u)-.48)*3.3)
    tip=clamp((t-.70)*3)*(1. if not adult else .65)
    light=max(border,tip)
+   if not adult:
+    # Preserve authored neutral tips and the genuine branch root.
+    if x>12:x=12+(x-12)*21.35157/22.19645
+    if y>72:y=72+(y-72)*27.25959/27.40763
+    if z<-52:z=-52+(z+52)*9.68332/11.56168
+    # Original fork's dark end patches wrap the actual lobes.
+    dark=clamp((t-.49)*5)*(.82+.18*abs(v))
+    return(x,y,z),pigment(.02*(1-dark),.96*(1-dark),.80*dark)
    return(x,y,z),pigment(.03*light,.95*light,.96*(1-light))
   part(species,'separate sculpted fork-tail lobe','brush',30,30,branch)
  # Broad cheek and actual distinct low angular face. The native gaze/eye
@@ -157,6 +172,7 @@ for i,species in enumerate(('crookit','crookveil')):
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'crook-family.blend'),compress=True)
 for n in ('crookit','crookveil'):
  a=[p for p in parts if p['species']==n];print(n,'parts',len(a),'vertices',sum(len(p['positions'])for p in a),'triangles',sum(len(p['indices'])//3 for p in a),flush=True)
+if "--mesh-only" in sys.argv:raise SystemExit(0)
 # Studio-only original native moving eye/nose approximation, not exported.
 for i,(species,adult) in enumerate([('crookit',False),('crookveil',True)]):
  offset=(-1.12,1.12)[i];gap=37 if adult else 24;neck=38 if adult else 49
