@@ -32,7 +32,7 @@ def materials(species):
   links.new(sep.outputs[j],n.inputs['Scale']);cs.append(n.outputs['Vector'])
  ad=nodes.new('ShaderNodeVectorMath');ad.operation='ADD';links.new(cs[0],ad.inputs[0]);links.new(cs[1],ad.inputs[1])
  add=nodes.new('ShaderNodeVectorMath');add.operation='ADD';links.new(ad.outputs[0],add.inputs[0]);links.new(cs[2],add.inputs[1])
- p=nodes.get('Principled BSDF');links.new(add.outputs[0],p.inputs['Base Color']);p.inputs['Roughness'].default_value=.57;p.inputs['Specular IOR Level'].default_value=.29
+ p=nodes.get('Principled BSDF');links.new(add.outputs[0],p.inputs['Base Color']);p.inputs['Roughness'].default_value=.76;p.inputs['Specular IOR Level'].default_value=.19
  return mat
 mats={s:materials(s) for s in specs}
 colls={s:bpy.data.collections.new(s+' | original northern-lights elemental') for s in specs}
@@ -85,28 +85,28 @@ def tube(s,n,j,points,radii,paint,rows=22,sides=14,level=0,export=True):
   q=C+R*(math.cos(a)*v+math.sin(a)*w)
   return q,paint(t,a)
  part(s,n,j,rows,sides,sample,level,export)
-# Original North Star fixed core: clear sharp continuous five-point
+# Original North Star fixed core: clear sharp continuous four-point
 # sculpted body with native iridescent curtain limbs, not flat icons.
 for stage,s in enumerate(specs):
  light=lambda t,a:pigment(.025,.95,.01)
  dark=lambda t,a:pigment(.009,.012,.95)
  white=lambda t,a:pigment(.98,.015,0)
  ink=lambda t,a:pigment(.003,.006,.045)
- # Exact radial solution for a subtly rounded five-point star polygon.
- # Ten outer/inner corner points, stage-specific tip geometry. At poles
+ # Exact radial solution for a subtly rounded four-point North Star polygon.
+ # Eight outer/inner corner points, stage-specific tip geometry. At poles
  # star transitions smoothly into a compact central convex facial lens.
  outer=46+stage*2
  inner=20.2+stage*.55
  def r_star(a):
-  interval=PI/5
+  interval=PI/4
   i=int((a%(2*PI))/interval);b=(a%(2*PI))-i*interval
   r0=outer if i%2==0 else inner;r1=inner if i%2==0 else outer
   return (r0*r1*math.sin(interval))/(r1*math.sin(interval-b)+r0*math.sin(b))
  def star(t,a):
   R=math.sin(PI*t);x=math.sin(a);up=math.cos(a)
   radial=(22*R+(r_star(a)-22)*R**3.9)
-  # Convex front/rear lens; thin outward bevel and five embossed spokes.
-  ray=(.5+.5*math.cos(5*a))**5
+  # Convex front/rear lens; thin outward bevel and four embossed spokes.
+  ray=(.5+.5*math.cos(4*a))**5
   z=6-16*math.cos(PI*t)
   rear=max(0,math.cos(PI*t))
   spoke=ray*(R**3.0)
@@ -120,8 +120,8 @@ for stage,s in enumerate(specs):
   raydark=clamp(.7*(1-ray)*rear*R)
   violet=clamp(.91*darkrim+.67*raydark)
   pale=clamp(max(edge*.65,.62*spoke*rear)*(1-violet))
-  return (radial*x,68+radial*up,z),pigment(.035+.84*pale,.92-.79*pale-.85*violet,.015+.92*violet)
- part(s,'continuous five-point north-star living lens','head',36,100,star)
+  return (radial*x*(1.10+stage*.02),68+radial*up,z),pigment(.035+.84*pale,.92-.79*pale-.85*violet,.015+.92*violet)
+ part(s,'continuous four-point north-star living lens','head',36,100,star)
  # Sharply pointed crest spark on native CREST. Juvenile shorter and
  # final form longer like the brightest ray; back remains cored.
  def spark(t,a):
@@ -135,22 +135,44 @@ for stage,s in enumerate(specs):
  def ribbon(name,joint,ctrl,width,depth,phase,rows=30,sides=24,brightness=1.0,twist=.0):
   pts=[Vector(p) for p in ctrl]
   ax=[Vector((1,0,0)),Vector((0,1,0)),Vector((0,0,1))]
-  ref=min(ax,key=lambda q:max(abs(q.dot((b-a).normalized())) for a,b in zip(pts,pts[1:])))
+  curtain=stage==2 and name in ('layered magnetic aurora curtain','arched upper aurora shoulder sweep')
+  ref=Vector((0,0,1)) if curtain else min(ax,key=lambda q:max(abs(q.dot((b-a).normalized())) for a,b in zip(pts,pts[1:])))
+  # Parallel-transport the adult membrane frame along the real swept
+  # curve: a broad fold must not twist edge-on at its middle.
+  frames=[]
+  if curtain:
+   for j in range(rows+1):
+    t=j/rows;f=t*(len(pts)-1);i=min(len(pts)-2,int(f));b=f-i
+    A=pts[max(0,i-1)];B=pts[i];C=pts[i+1];D=pts[min(len(pts)-1,i+2)]
+    Q=(-A+3*B-3*C+D);R=(2*A-5*B+4*C-D);S=(-A+C)
+    T=(S+2*R*b+3*Q*b*b).normalized()
+    U=T.cross(ref).normalized()
+    if frames:
+     U=(frames[-1][0]-T*frames[-1][0].dot(T)).normalized()
+    V=T.cross(U).normalized();frames.append((U,V))
   def sample(t,a):
    f=t*(len(pts)-1);i=min(len(pts)-2,int(f));b=f-i
    A=pts[max(0,i-1)];B=pts[i];C=pts[i+1];D=pts[min(len(pts)-1,i+2)]
    Q=(-A+3*B-3*C+D);R=(2*A-5*B+4*C-D);S=(-A+C)
    center=.5*(2*B+S*b+R*b*b+Q*b*b*b)
    tangent=(S+2*R*b+3*Q*b*b).normalized()
-   u=tangent.cross(ref).normalized();v=tangent.cross(u).normalized()
-   theta=twist*math.sin(PI*t)+.35*math.sin(4*t+phase)
+   u,v=frames[round(t*rows)] if curtain else (tangent.cross(ref).normalized(),tangent.cross(tangent.cross(ref).normalized()).normalized())
+   theta=(.47*twist*math.sin(PI*t)+.14*math.sin(4*t+phase)) if curtain else twist*math.sin(PI*t)+.35*math.sin(4*t+phase)
    u,v=u*math.cos(theta)+v*math.sin(theta),v*math.cos(theta)-u*math.sin(theta)
    p=math.cos(a);q=math.sin(a)
-   R=math.sin(PI*t)**.55*(1-.17*clamp((t-.72)*4))
+   R=math.sin(PI*t)**(.37 if curtain else .55)*(1-.17*clamp((t-.72)*4))
    wav=.80+.20*math.sin(PI*t)
    r1=R*width*wav
-   ripple=math.sin(8*p+6*t+phase)
-   P=center+r1*p*u+R*(depth*q+.55*ripple)*v
+   ripple=math.sin((5.3 if curtain else 8)*p+6*t+phase)
+   if curtain:
+    # The approved wing is an undulating sheet of aurora with rounded
+    # accordion curvature across its breadth. A narrower raised trailing
+    # lip makes the attached panels read as one moving curtain in oblique
+    # views without turning them into heavy opaque blocks.
+    r1*=1+.08*math.sin(8*t+phase)*abs(p)
+    P=center+r1*p*u+R*(depth*q+2.65*ripple)*v+tangent*(2.25*R*math.sin(4*p+7*t+phase))
+   else:
+    P=center+r1*p*u+R*(depth*q+.55*ripple)*v
    # Dark curtain outside; saturated cyan/blue-green vertical light
    # channel with white reflected streaks within. Native palette only.
    stripe=clamp((.38-abs(p-.08*math.sin(6*t+phase)))*3.3)
@@ -158,6 +180,15 @@ for stage,s in enumerate(specs):
    fine=clamp((.07-abs(p+.48+.06*math.sin(7*t)))*13)
    white=clamp((.65*stripe+.48*fine)*brightness)
    green=clamp(.23+.73*stripe+.48*edge)
+   if curtain:
+    # Strong broad pale blue channels with violet folded troughs, matching
+    # both F013 frontal and rear illustration. Do not paint hard ice slabs.
+    broad=clamp((.54-abs(p-.13*math.sin(5*t+phase)))*2.9)
+    rim=clamp((abs(p)-.77)*5)
+    flared=.24*clamp((t-.47)*2.7)*(.5+.5*math.sin(8*p+phase))
+    pale=clamp(.12*broad+.08*rim)
+    blue=clamp(.11+.78*broad+.10*rim+flared)
+    return P,pigment(pale,.94*blue*(1-pale),.97*(1-blue)*(1-pale))
    return P,pigment(.75*white,.93*green-.66*white,.92-.90*green)
   part(s,name,joint,rows,sides,sample)
  # Central trailing ribbon curls between paired limbs while remaining
@@ -166,7 +197,7 @@ for stage,s in enumerate(specs):
  for sign,arm,tip in [(-1,'left','tip_left'),(1,'right','tip_right')]:
   # Native shoulder pivots under star and arch out in a short sweeping
   # starter or broad mature canopy, then tip limbs hang separately.
-  ribbon('arched upper aurora shoulder sweep',arm,[(sign*11,65,-4),(sign*23,70,-8),(sign*34,66,-12),(sign*44,56,-13)],10.2+stage*.9,3.2,sign*.55,rows=29,sides=23,brightness=.52,twist=.45)
+  ribbon('arched upper aurora shoulder sweep',arm,[(sign*11,65,-4),(sign*23,70,-8),(sign*34,66,-12),(sign*44,56,-13)],(13.3 if stage==2 else 10.2+stage*.9),3.2,sign*.55,rows=29,sides=23,brightness=.52,twist=.45)
   for i in range(stage+1):
    # Each stage adds an outward hanging real curtain. Tips vary in
    # reach and depth, not identical copies; silhouette has true openings
@@ -176,21 +207,25 @@ for stage,s in enumerate(specs):
     w=10
    else:
     if i==0:
-     ctrl=[(sign*30,60,-9),(sign*45,51,-8),(sign*33,34,0),(sign*(33 if stage==1 else 29),21 if stage==1 else 10,1)]
-     w=12.5 if stage==2 else 10.3
+     ctrl=[(sign*30,60,-9),(sign*45,51,-8 if stage==1 else -10),(sign*33,34,0 if stage==1 else -8),(sign*(33 if stage==1 else 29),21 if stage==1 else 10,1 if stage==1 else -7)]
+     w=15.1 if stage==2 else 10.3
     elif i==1:
-     ctrl=[(sign*37,62,-12),(sign*55,52,-12),(sign*59,32,-6),(sign*47,16 if stage==1 else 6,-3)]
-     w=11
+     ctrl=[(sign*37,62,-12),(sign*55,52 if stage==1 else 48,-12),(sign*59,32 if stage==1 else 37,-6 if stage==1 else -10),(sign*47,16 if stage==1 else 6,-3 if stage==1 else -8)]
+     w=14.3 if stage==2 else 11
     else:
-     ctrl=[(sign*43,65,-16),(sign*61,48,-16),(sign*69,27,-10),(sign*60,11,-8)]
-     w=10.2
-   ribbon('layered magnetic aurora curtain',tip,ctrl,w,2.9+i*.32,sign*i*.9+stage*.4,rows=33,sides=26,brightness=.72+stage*.12,twist=sign*(.55+i*.21))
+     ctrl=[(sign*43,65,-13),(sign*57,72,-12),(sign*68,37,-12),(sign*63,9,-10)]
+     w=11.8
+   ribbon('layered magnetic aurora curtain',tip,ctrl,w,(3.7+i*.36 if stage==2 else 2.9+i*.32),sign*i*.9+stage*.4,rows=33,sides=26,brightness=.72+stage*.12,twist=sign*(.55+i*.21))
    # Narrow light current folded into the same curtain near the lower
    # endpoint but separately volumetric. Adult has more cascades.
    if stage>=1:
     p0,p1,p2,p3=ctrl
     ctrl2=[(p0[0],p0[1]-1,p0[2]+1.5),(p1[0]-sign*3,p1[1]-3,p1[2]+4),(p2[0]+sign*1.5,p2[1],p2[2]+4),(p3[0]-sign*4,p3[1]+2,p3[2]+1.5)]
-    ribbon('folded inner pale current hem',tip,ctrl2,3.6+stage*.45,1.7,sign*.7+i,rows=26,sides=17,brightness=1.05,twist=sign*.7)
+    if stage==2:
+     # Folded light hems nest into their actual membrane rather than
+     # hanging as extra individual blade-like tentacles.
+     ctrl2=[(x,y,z+1.0) for x,y,z in ctrl]
+    ribbon('folded inner pale current hem',tip,ctrl2,2.9 if stage==2 else 3.6+stage*.45,1.2 if stage==2 else 1.7,sign*.7+i,rows=26,sides=17,brightness=1.05,twist=sign*.7)
  # Preview only: actual native eye uses dark rim, colored crescent and
  # tiny glints, not white spherical cartoon eyes.
  for sign in (-1,1):
@@ -200,7 +235,7 @@ for stage,s in enumerate(specs):
   ell(s,'preview tiny pupil catchlight','head',(sign*8-.95,69.6,24.0),(1.1,1.35,.68),white,0,False)
 (out/'aurora-family.json').write_text(json.dumps({'schema':1,'parts':parts},separators=(',',':')))
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'aurora-family.blend'))
-scene.render.engine='CYCLES';scene.cycles.samples=64;scene.cycles.use_denoising=False
+scene.render.engine='CYCLES';scene.cycles.samples=18;scene.cycles.use_denoising=True
 scene.render.resolution_x=640;scene.render.resolution_y=640;scene.render.resolution_percentage=100
 scene.world.use_nodes=True;scene.world.node_tree.nodes['Background'].inputs[0].default_value=(.075,.095,.13,1);scene.world.node_tree.nodes['Background'].inputs[1].default_value=.65
 scene.view_settings.view_transform='Standard';scene.view_settings.look='None';scene.view_settings.exposure=-.38

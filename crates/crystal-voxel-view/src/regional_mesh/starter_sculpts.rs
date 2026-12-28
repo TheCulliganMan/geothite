@@ -822,6 +822,32 @@ mod tests {
     }
 
     #[test]
+    fn north_star_aurora_family_keeps_four_cardinal_rays_and_real_adult_curtains() {
+        for (species, expected) in [("sparkveil", 7), ("aurorill", 13), ("polarisma", 17)] {
+            let parts = AURORAS.parts.iter().filter(|p| p.species == species).collect::<Vec<_>>();
+            assert_eq!(parts.len(), expected);
+            let star = parts.iter().find(|p| p.name == "continuous four-point north-star living lens").unwrap();
+            assert_eq!(star.joint, "head");
+            // The actual central convex-lens ring is 100 azimuthal samples.
+            // Four radial maxima at exactly N/E/S/W, never the old 5-point
+            // generic starfish silhouette. Protect all three evolutions.
+            let mid = &star.positions[1701..1801];
+            let radii = mid.iter().map(|p| p[0].hypot(p[1] - 68.)).collect::<Vec<_>>();
+            let rays = (0..100).filter(|&i| radii[i] > radii[(i+99)%100]
+                && radii[i] > radii[(i+1)%100]).collect::<Vec<_>>();
+            assert_eq!(rays, vec![0,25,50,75]);
+        }
+        let adult = AURORAS.parts.iter().filter(|p| p.species == "polarisma"
+            && p.name == "layered magnetic aurora curtain").collect::<Vec<_>>();
+        assert_eq!(adult.len(), 6);
+        for p in adult {
+            assert!(matches!(p.joint.as_str(), "tip_left" | "tip_right"));
+            assert!(p.pigments.iter().filter(|w|w[1] > w[2]).count() > 180);
+            assert!(p.pigments.iter().filter(|w|w[2] > w[1]).count() > 580);
+        }
+    }
+
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();

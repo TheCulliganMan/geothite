@@ -2207,3 +2207,20 @@ fn native_vergloom_long_forelock_and_hidden_eyes_stay_attached_through_motion() 
         }
     }
 }
+
+#[test]
+fn native_aurora_four_ray_family_keeps_star_and_all_curtains_through_motion() {
+    for name in ["sparkveil", "aurorill", "polarisma"] {
+        let rig = fixture(name);
+        check_skin(&rig);
+        assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("continuous four-point north-star")).count(), 1);
+        let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+        for clip in Clip::ALL {
+            for frame in 0..=16 {
+                rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 16.,
+                    Playback::Clamp, &mut pose).expect("native articulated aurora curtains");
+                check_attachments(&rig, &pose, frame);
+            }
+        }
+    }
+}
