@@ -30,22 +30,34 @@ const SHADE: [f32; 3] = [0.036, 0.047, 0.062];
 const DECK: f32 = glacier_line::TUNNEL_HEIGHT * 4.;
 
 fn headland(out: &mut SurfaceMeshData, east: bool, south: bool) {
+    headland_weather(out,east,south,false);
+}
+fn headland_weather(out: &mut SurfaceMeshData, east: bool, south: bool,snow:bool) {
     let high = if east == south { 1. } else { -1. };
     // Behind the portal the rock follows the curve. The extension covers
     // the track between the two faces even on an oblique view from town.
     if south {
         let lean = if east { -1. } else { 1. };
-        bluff(out, lean * 2.5, -18.5, DECK + 9.2, 6.);
+        bluff(out, lean * 2.5, -18.5, DECK + 9.2, 6.,snow);
     }
-    bluff(out, 0., -9.6, DECK + 7.8, 6.45);
-    bluff(out, -6.25, -3.85, DECK + 5.65 - high, 3.95);
-    bluff(out, 6.1, -4.7, DECK + 6.35 + high, 4.2);
-    bluff(out, 9.7, -1.7, DECK + 1.38, 3.64);
-    bluff(out, -10., -2.1, DECK + 1.14, 3.91);
-    granite::scree(out, high);
+    bluff(out, 0., -9.6, DECK + 7.8, 6.45,snow);
+    bluff(out, -6.25, -3.85, DECK + 5.65 - high, 3.95,snow);
+    bluff(out, 6.1, -4.7, DECK + 6.35 + high, 4.2,snow);
+    bluff(out, 9.7, -1.7, DECK + 1.38, 3.64,snow);
+    bluff(out, -10., -2.1, DECK + 1.14, 3.91,snow);
+    granite::scree(out, high,snow);
+}
+
+// Exact four mouths delimit two sheltered bends. A centerline sample
+// between the portals is sheltered even when the owner's apron is snowy.
+pub(super) fn sheltered([x,z,_]:[f32;3])->bool {
+    z < ENTRANCES[0].1 && (x < ENTRANCES[2].0 || x > ENTRANCES[3].0)
 }
 
 pub(super) fn append(mesh: &mut TerrainMeshData, start: IVec2, g: &GridGeometry) {
+    append_weather(mesh,start,g,false);
+}
+pub(super) fn append_weather(mesh: &mut TerrainMeshData, start: IVec2, g: &GridGeometry, snow:bool) {
     for (x, z, forward) in ENTRANCES {
         let col = x * 4. - start.x as f32;
         let row = z * 4. - start.y as f32;
@@ -61,7 +73,20 @@ pub(super) fn append(mesh: &mut TerrainMeshData, start: IVec2, g: &GridGeometry)
         let out = &mut mesh.solid;
         let first = out.positions.len();
         portal::masonry(out);
-        headland(out, x > glacier_line::STATIONS[1][0], forward == Vec3::Z);
+        let rock_start=out.positions.len();
+        headland_weather(out,x > glacier_line::STATIONS[1][0], forward == Vec3::Z,snow);
+        if snow {
+            // Roof coping collects snow on its exterior horizontal faces only.
+            // No snow on the ashlar face, lanterns, dark arch or lining.
+            for i in first..rock_start {
+                let [_,y,z]=out.positions[i];let ny=out.normals[i][1];
+                if y>=DECK+5.80 && z>=-4. && ny>0.40 {
+                    let weight=0.86*ny;
+                    for k in 0..3 {out.colors[i][k]=out.colors[i][k]*(1.-weight)+[0.86,0.92,0.96][k]*weight;}
+                }
+            }
+
+        }
         let rotate = |[x, y, z]: [f32; 3]| Vec3::Y.cross(forward) * x + Vec3::Y * y + forward * z;
         let scale = Vec3::new(g.tile_width, g.tile_height, g.tile_height);
         for p in &mut out.positions[first..] {
@@ -80,6 +105,19 @@ pub(super) fn append(mesh: &mut TerrainMeshData, start: IVec2, g: &GridGeometry)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exposed_portal_and_green_rock_have_winter_finish_without_bore_or_geometry_changes() {
+        let start=IVec2::new(112,-48);let g=GridGeometry{width:120,height:32,tile_width:1.,tile_height:1.,origin_x:112.,origin_z:-48.};
+        let mut c=TerrainMeshData::default();let mut s=TerrainMeshData::default();
+        append_weather(&mut c,start,&g,false);append_weather(&mut s,start,&g,true);
+        assert_eq!(c.solid.positions,s.solid.positions);assert_eq!(c.solid.indices,s.solid.indices);
+        assert_eq!(c.solid.normals,s.solid.normals);assert_ne!(c.solid.colors,s.solid.colors);
+        assert!(sheltered([30.,-5.,1.]));assert!(sheltered([55.5,-6.,1.]));
+        assert!(!sheltered([30.,-4.,1.]));assert!(!sheltered([40.,-11.625,0.]));
+        let dark=[0.009,0.015,0.023,1.];
+        assert_eq!(c.solid.colors.iter().filter(|x|**x==dark).count(),s.solid.colors.iter().filter(|x|**x==dark).count());
+    }
 
     #[test]
     fn cut_rock_stays_behind_the_lining_from_both_approaches() {

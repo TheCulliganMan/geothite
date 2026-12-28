@@ -319,8 +319,8 @@ fn floor_beams(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32
     });
 }
 
-fn girders(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2]) {
-    truss::append(out, a, b, distance);
+fn girders(out: &mut SurfaceMeshData, a: Section, b: Section, distance: [f32; 2],snow:bool) {
+    truss::append(out, a, b, distance,snow);
     floor_beams(out, a, b, distance);
     for (side, first, last) in [(1., a, b), (-1., b, a)] {
         let edge = 1.44 * side;
@@ -380,7 +380,7 @@ fn support(
         return embankment(out, a, b, i, station,snow);
     }
     if !low_a && !low_b {
-        return girders(out, a, b, distance);
+        return girders(out, a, b, distance,snow);
     }
     let t = (BANK_HEIGHT - a.rise()) / (b.rise() - a.rise());
     let wall = a.between(b, t);
@@ -402,12 +402,12 @@ fn support(
     if low_a {
         embankment(out, a, wall, i, station,snow);
         if t < 1. {
-            girders(out, wall, b, [cut, distance[1]]);
+            girders(out, wall, b, [cut, distance[1]],snow);
         }
     } else {
         embankment(out, wall, b, i, station,snow);
         if t > 0. {
-            girders(out, a, wall, [distance[0], cut]);
+            girders(out, a, wall, [distance[0], cut],snow);
         }
     }
 }
@@ -592,7 +592,10 @@ impl Reveal {
 
 pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &GridGeometry) {
     let Some(start) = origin(frame) else { return };
-    tunnel::append(mesh, start, g);
+    // The four fixed opaque portals sit outside the playable route. The
+    // connected owner's actual climate controls their exposed stone caps.
+    let tunnel_snow=crate::minnesota::frame_snow_cover(frame,&frame.map_id,[frame.grid_origin.x as f32,frame.grid_origin.y as f32])>=0.5;
+    tunnel::append_weather(mesh,start,g,tunnel_snow);
     let points = glacier_line::path();
     let distances = glacier_line::distances();
     let [top, foot] = glacier_line::winona_descent();
@@ -629,7 +632,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
         let first = mesh.solid.positions.len();
         let owner=frame.scenery_map_at(col as u32,row as u32);
         let local=frame.scenery_grid_origin_at(col as u32,row as u32)+IVec2::new(col,row);
-        let snow=crate::minnesota::frame_snow_cover(frame,owner,[local.x as f32,local.y as f32])>=0.5;
+        let snow=crate::minnesota::frame_snow_cover(frame,owner,[local.x as f32,local.y as f32])>=0.5&&!tunnel::sheltered(mid);
         span(&mut mesh.solid, a, b, i, station,snow);
         if station && glacier_line::raised_platform(mid) {
             // No diagonal truss across boarding doors. The end pier is
@@ -637,9 +640,9 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             arcade::append(&mut mesh.solid, a, points[i], g.tile_width);
         } else {
             if i > 0 && glacier_line::raised_platform(points[i - 1]) {
-                truss::end_post(&mut mesh.solid, a, b);
+                truss::end_post(&mut mesh.solid, a, b,snow);
             } else if glacier_line::raised_platform(points[i + 1]) {
-                truss::end_post(&mut mesh.solid, b, a);
+                truss::end_post(&mut mesh.solid, b, a,snow);
             }
             if glacier_line::has_pier(i) {
                 pier(
@@ -756,6 +759,19 @@ mod tests {
     }
 
     #[test]
+    fn upper_truss_snow_changes_only_thin_external_rail_cap() {
+        let a=cross_section(0.,10.);let b=cross_section(1.,10.);
+        let mut clear=SurfaceMeshData::default();let mut snow=SurfaceMeshData::default();
+        truss::append(&mut clear,a,b,[0.,1.],false);
+        truss::append(&mut snow,a,b,[0.,1.],true);
+        assert!(snow.positions.len()>clear.positions.len());
+        let caps:Vec<_>=snow.positions.iter().zip(&snow.colors).filter(|(_,c)|c[0]>0.79&&c[1]>0.85&&c[2]>0.90).collect();
+        assert!(!caps.is_empty());
+        let max=clear.positions.iter().map(|p|p[1]).fold(0.,f32::max);
+        assert!(caps.iter().all(|(p,_)|p[1]>=max-0.06*a.up.y && p[1]<=max+0.05*a.up.y));
+    }
+
+    #[test]
     fn winter_accumulation_retains_running_rail_head_geometry_and_cold_bank_edges() {
         let a=cross_section(0.,0.8);
         let b=cross_section(1.,0.8);
@@ -818,8 +834,8 @@ mod tests {
         for seam in [1.5, 2.1] {
             let mut left = SurfaceMeshData::default();
             let mut right = SurfaceMeshData::default();
-            truss::append(&mut left, at(0.), at(seam), [0., seam]);
-            truss::append(&mut right, at(seam), at(3.), [seam, 3.]);
+            truss::append(&mut left, at(0.), at(seam), [0., seam],false);
+            truss::append(&mut right, at(seam), at(3.), [seam, 3.],false);
             // Rebuilding one side of the boundary must reproduce every
             // seam vertex, including the two pin plates on the split post.
             let profile = |mesh: &SurfaceMeshData| {
@@ -876,7 +892,7 @@ mod tests {
     fn long_spans_keep_the_underpass_clear_and_bear_on_both_sides() {
         let a = cross_section(0., 10.);
         let mut span = SurfaceMeshData::default();
-        girders(&mut span, a, cross_section(1., 10.), [1., 2.]);
+        girders(&mut span, a, cross_section(1., 10.), [1., 2.],false);
         assert!(span.positions.iter().all(|p| p[1] > 8.));
         assert!(span.positions.iter().any(|p| p[1] > 12.));
         assert!(
