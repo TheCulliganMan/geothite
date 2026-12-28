@@ -7,7 +7,7 @@ const CROSS: [(usize, usize); 4] = [(6, 8), (6, 6), (9, 6), (9, 8)];
 const PAINT_UV: [[f32; 2]; 4] = [crate::scenery_finish::ATLAS_PAINT_UV; 4];
 /// A rectangle in actual map pixels, clipped to the admitted native 8px
 /// source tile. No generated line can bleed onto a crate, grille or warp.
-fn rect(
+pub(super) fn rect(
     mesh: &mut TerrainMeshData,
     g: &GridGeometry,
     col: usize,

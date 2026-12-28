@@ -476,6 +476,56 @@ pub(super) fn legacy_rear(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,g:&G
         k.mesh.solid.cutaway_ranges.push(start..end);
     }
 }
+// The two existing 2D shared rooms used palette-tinted background pixels
+// behind their cable art. In native 005bc these became conspicuous pink /
+// green rectangles. Resurface only the exact raw $17 walkable source
+// beneath the cable coordinates; leave the original platform, machine,
+// threshold, and Time Archive mosaic to their original owners.
+pub(super) fn cable_surface(p:&Plan,x:usize,z:usize)->bool {
+    if p.bank!="gate" || (p.width,p.height)!=(22,14) || p.cell(x,z)!=Some((0x17,b'.')){return false;}
+    match p.map.as_str() {
+        "TradeCenter"=>matches!((x,z),(8..=10,5)|(8..=13,6)|(10..=12,7)),
+        "TimeCapsule"=>matches!((x,z),(8..=10,5)|(8..=13,6)),
+        _=>false,
+    }
+}
+fn cable_rect(a:[f32;2],b:[f32;2],r:f32)->[f32;4] {
+    [a[0].min(b[0])-r,a[0].max(b[0])+r,a[1].min(b[1])-r,a[1].max(b[1])+r]
+}
+fn cable_paths(map:&str)->&'static [(&'static [[f32;2]],Paint)] {
+    const TRADE:&[(&[[f32;2]],Paint)]=&[
+        (&[[112.,92.5],[156.5,92.5],[156.5,107.5],[208.,107.5]],[0.37,0.28,0.70]),
+        (&[[112.,96.5],[173.5,96.5],[173.5,112.5],[207.,112.5],[207.,108.]],[0.26,0.64,0.91]),
+        (&[[160.,92.5],[160.,90.],[169.5,90.],[169.5,96.5]],[0.57,0.49,0.83])
+    ];
+    const TIME:&[(&[[f32;2]],Paint)]=&[
+        (&[[112.,92.5],[170.,92.5],[170.,90.5]],[0.17,0.67,0.53]),
+        (&[[112.,96.5],[156.5,96.5],[156.5,107.5],[207.,107.5]],[0.93,0.58,0.19])
+    ];
+    if map=="TradeCenter"{TRADE}else{TIME}
+}
+pub(super) fn cable_floor(mesh:&mut TerrainMeshData,g:&GridGeometry,col:usize,row:usize,sx:usize,sz:usize,map:&str){
+    let unit=g.tile_height/8.;
+    // Physical flush rectangular recessed-channel inlay, painted only
+    // within each admitted 8px source tile. Exact 2D route right angles.
+    let dark=[0.062,0.11,0.21];
+    let steel=[0.27,0.39,0.51];
+    for (i,&(path,accent)) in cable_paths(map).iter().enumerate(){
+        for pair in path.windows(2){
+            let a=pair[0];let b=pair[1];
+            for (width,height,paint) in [(1.75,0.132,dark),(1.28,0.139,steel),(0.83,0.145,accent)]{
+                super::marked_decks::rect(mesh,g,col,row,sx,sz,cable_rect(a,b,width),(height+i as f32*0.0015)*unit,paint);
+            }
+        }
+    }
+    // Actual floor junction socket, thin collar on walkable floor, no new
+    // actor support. Both ends are inside original (13,6) movement square.
+    let b=[205.0,215.5,100.5,111.5];
+    super::marked_decks::rect(mesh,g,col,row,sx,sz,b,0.151*unit,dark);
+    super::marked_decks::rect(mesh,g,col,row,sx,sz,[206.0,214.5,101.5,110.5],0.16*unit,steel);
+    super::marked_decks::rect(mesh,g,col,row,sx,sz,[208.1,212.9,103.7,108.3],0.167*unit,[0.48,0.66,0.77]);
+    super::marked_decks::rect(mesh,g,col,row,sx,sz,[208.9,212.1,104.5,105.7],0.172*unit,[0.72,0.89,0.94]);
+}
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
         return;
@@ -553,6 +603,18 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn link_cable_replacement_preserves_platform_and_mosaic(){
+        for (name,expected) in [("TradeCenter",12),("TimeCapsule",9),("Colosseum",0)]{
+            let p=plans().iter().find(|p|p.map==name).unwrap();
+            let cells=(0..p.height).flat_map(|z|(0..p.width).map(move|x|(x,z))).filter(|&(x,z)|cable_surface(p,x,z)).collect::<Vec<_>>();
+            assert_eq!(cells.len(),expected);
+            assert!(cells.iter().all(|&(x,z)|p.cell(x,z)==Some((0x17,b'.'))&&x>=8&&z>=5&&z<=7));
+            assert!(!cable_surface(p,7,6)); // actual legacy octagon
+            assert!(!cable_surface(p,12,5)); // machine port
+            if name=="TimeCapsule"{assert!(!cable_surface(p,13,7));}
+        }
+    }
     #[test]
     fn pod_rear_uses_only_exact_upper_source_wall_and_full_expansion(){
         let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
