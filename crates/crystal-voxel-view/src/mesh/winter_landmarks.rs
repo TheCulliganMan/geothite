@@ -5,6 +5,7 @@ const BRICK:[f32;4]=[0.60,0.14,0.12,1.];
 const TRIM:[f32;4]=[0.83,0.74,0.56,1.];
 const GOLD:[f32;4]=[0.83,0.54,0.17,1.];
 const STONE:[f32;4]=[0.49,0.46,0.39,1.];
+const IRON:[f32;4]=[0.21,0.25,0.26,1.];
 
 struct Plot<'a>{mesh:&'a mut SurfaceMeshData,origin:Vec3,u:f32,winter:bool}
 impl Plot<'_>{
