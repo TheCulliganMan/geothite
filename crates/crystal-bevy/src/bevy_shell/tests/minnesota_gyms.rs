@@ -4467,6 +4467,12 @@ fn cinematic_varel_first_badge_and_legacy_guide_handoffs_are_local() {
     varel_legacy_entry_handoff();
 }
 
+#[test]
+#[ignore = "requires the verified current Minnesota hosted pack"]
+fn cinematic_varel_current_first_badge_handoff() {
+    varel_current_badge_handoff();
+}
+
 fn varel_current_badge_handoff() {
     const GYM:&str="MnRochesterGym";
     const VAREL:&str="MnRochesterGymLeader";
