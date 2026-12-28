@@ -301,14 +301,26 @@ fn north_quest_mill_wheel_and_actual_apprentice_battle() -> Result<()> {
 fn north_quest_tall_tale_testimony_both_display_choices() -> Result<()> {
     let (root, r) = load();
     let house = "MnBemidjiHeritageHouse";
+    assert!(r.data().maps["MnBemidji"].events.warps.iter().any(|w|
+        (w.x,w.y)==(9,37) && w.target_map_constant=="MN_BEMIDJI_HERITAGE_HOUSE"));
+    assert!(r.data().maps["MnBemidjiNorthwoods"].events.warps.iter().any(|w|
+        (w.x,w.y)==(13,11) && w.target_map_constant=="MN_TALL_TALE_FOREST_GATE"));
+    let northwoods=r.data().maps["MnBemidjiNorthwoods"].attributes.map_constant.as_deref().expect("Northwoods constant");
+    let gate=&r.data().maps["MnTallTaleForestGate"];
+    for y in [4,5] {
+        assert!(gate.events.warps.iter().any(|w|(w.x,w.y)==(0,y) && w.target_map_constant==northwoods));
+        assert!(gate.events.warps.iter().any(|w|(w.x,w.y)==(9,y) && w.target_map_constant=="MN_TALL_TALE_TRAIL"));
+    }
     let (mut c, _) = open(&root, &r, house, "MN_BEMIDJI_ARCHIVIST", &[])?;
     choice(&mut c, true);
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWqnTaleAcceptText",
+        &["old LOGGER","north trail into NORTHWOODS","FOREST GATE on the east side"]);
     assert!(has(&c, "TALE_START"));
     let (mut c, _) = open(&root, &r, house, "MN_BEMIDJI_LOGGER", &["TALE_START"])?;
     page(&mut c, "MnWqnLoggerTestimonyText");
     c = art(c, "north-quest-04-tree-mark")?;
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWqnLoggerTestimonyText",
+        &["north out of town","NORTHWOODS","east-side TALL TALE FOREST GATE"]);
     assert!(has(&c, "TALE_MARK"));
     let (mut c, face) = open(
         &root,
@@ -323,7 +335,8 @@ fn north_quest_tall_tale_testimony_both_display_choices() -> Result<()> {
     assert!(!has(&c, "TALE_GATE"));
     talk(&mut c, face);
     choice(&mut c, true);
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWqnGateRightText",
+        &["west door back to NORTHWOODS","south to BEMIDJI","southwest HERITAGE HOUSE"]);
     assert!(has(&c, "TALE_GATE"));
     for both in [true, false] {
         let (mut c, face) = open(

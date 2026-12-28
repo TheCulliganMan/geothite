@@ -453,7 +453,7 @@ fn tale_house(room: &mut MapModule) -> Result<()> {
         "MnWqnTaleAccept",
         TALE,
         &[
-            "Talk to the old LOGGER here first. Then ask the attendant at TALL TALE FOREST GATE, by the trail.",
+            "Talk to the old LOGGER here first. Leave BEMIDJI by its north trail into NORTHWOODS. Ask the attendant in the TALL TALE FOREST GATE on the east side.",
         ],
         vec![],
     );
@@ -466,7 +466,7 @@ fn tale_house(room: &mut MapModule) -> Result<()> {
         room,
         "MnWqnTaleAskGate",
         &[
-            "Now ask the attendant at TALL TALE FOREST GATE. Find out whether they still use that mark.",
+            "Head north out of BEMIDJI into NORTHWOODS. The TALL TALE FOREST GATE is on the east side. Ask its attendant; you need not enter the trail.",
         ],
     );
     menu(
@@ -537,7 +537,7 @@ fn tale_house(room: &mut MapModule) -> Result<()> {
         TALE_MARK,
         &[
             "LOGGER: Three cuts mean leave this tree standing. Dad taught me that. A whole crew knew the mark.",
-            "The Tall Tale gate attendant uses it on living pines. Ask there before you label Grandpa's drawing.",
+            "The gate attendant uses it on living pines. Go north out of town into NORTHWOODS to the east-side TALL TALE FOREST GATE. Ask before you label Grandpa's drawing.",
         ],
         vec![c("showemote", &["EMOTE_HAPPY", "MN_BEMIDJI_LOGGER", "12"])],
     );
@@ -571,7 +571,7 @@ fn tale_gate(room: &mut MapModule) -> Result<()> {
         "MnWqnGateRightText",
         &[
             "ATTENDANT: Exactly. The crew leaves those trees for the next generation.",
-            "Tell the archivist in BEMIDJI. My father's name is in her ledger, too.",
+            "Take the west door back to NORTHWOODS, then south to BEMIDJI. Tell the archivist in the southwest HERITAGE HOUSE. My father's name is in her ledger, too.",
         ],
     );
     put(room, "MnWqnGateRight", answer);
