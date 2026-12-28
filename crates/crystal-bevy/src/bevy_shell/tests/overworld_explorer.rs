@@ -2032,3 +2032,68 @@ fn split_rock_actual_fresnel_lens_exhibit_and_existing_stairs() -> Result<()> {
     review_views(&root,&runtime,&out,&["room-mnr11splitrocklighthouselantern"])?;
     Ok(())
 }
+
+/// The genuine former shore has custom shell relief between old native
+/// granite faces. Winter should not leave an orange stripe on each ridge.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn former_shores_native_shell_ridges_keep_winter_rock_and_warm_clues() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnFormerShores";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(18,14),"actual former shores");
+    ensure!(map.attributes.tileset_name=="mn_prairie_headwaters","native strandlines bank");
+    let original=map.blocks.clone();
+    let bank=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let mounted=runtime.materialize_runtime_files()?;
+    let layout=fs::read(mounted.runtime_assets().join("data/tilesets/mn_prairie_headwaters_metatiles.bin"))?;
+    let mut rock=Vec::new();let mut shells=Vec::new();let mut water=Vec::new();
+    let mask=include_str!("../../../../../planning/minnesota/discoveries/former-shores-v01/winter-strandlines.txt");
+    for (y,row) in mask.lines().enumerate() { for (x,mark) in row.bytes().enumerate() {
+        let block=original[y/4*18+x/4];
+        let g=layout[block as usize*16+y%4*4+x%4];
+        let role=&bank.collision[&format!("{block:02x}")][y%4/2*2+x%4/2];
+        if mark==b'.' {if role=="WATER" {water.push((x as u32*8,y as u32*8));} continue;}
+        let expected=match mark { b'['=>0x2b,b':'=>0x2c,b']'=>0x2d,b'>'=>0x3d,b'('=>0x4b,b'='=>0x4c,b')'=>0x4d,
+            c @ b'a'..=b'm'=>0xc0+(c-b'a'),_=>unreachable!()};
+        ensure!(g==expected && bank.palette_map[g as usize]&7==5,"exact native shell/stone donor at {x},{y}");
+        ensure!(matches!(role.as_str(),"FLOOR"|"WALL"|"UP_WALL"|"TALL_GRASS"),"no water or new permissions");
+        let pos=(x as u32*8,y as u32*8);
+        rock.push(pos);
+        if matches!(g,0xc1..=0xc4|0xc9..=0xcc) {shells.push(pos);}
+    }}
+    ensure!(rock.len()==208 && shells.len()==8 && !water.is_empty(),"exact 208 source glyphs including eight fossil relief glyphs");
+    ensure!(map.events.warps.iter().any(|w|w.target_map=="MnInnerBasin"),"original discovery passage");
+    let section=Section{map:name.into(),x:0,y:0,width:36,height:28};
+    for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let summer=if hour==12 {[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}
+            else {[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+        let tint=|[r,g,b]:[u8;3]| if hour==12 {[r,g,b]}else{
+            let [r,g,b]=[r,g,b].map(u16::from);
+            [(r*9/20+6) as u8,(g*9/20+10) as u8,((b*12+r*3)/20+29) as u8]
+        };
+        let shell=[[250,238,210],[187,192,190],[135,149,155],[73,91,107]].map(tint);
+        let cold=[[233,246,250],[205,222,230],[137,157,170],[82,104,125],
+            [217,231,236],[173,188,198],[119,142,159],[73,91,108],
+            [250,238,210],[187,192,190],[135,149,155],[73,91,107]].map(tint);
+        let count=|coords:&[(u32,u32)],palette:&[[u8;3]]| -> usize {
+            coords.iter().map(|&(x,y)|(y..y+8).map(|yy|(x..x+8).filter(|&xx|
+                palette.iter().any(|rgb|pixels.get_pixel(xx,yy).0[..3]==*rgb)).count()).sum::<usize>()).sum()
+        };
+        let amber=count(&rock,&summer);let frost=count(&rock,&cold);let fossils=count(&shells,&shell);
+        eprintln!("{period}: strandline native warm={amber}, frost={frost}, fossil={fossils}");
+        if frozen {ensure!(amber<700 && frost>11500 && fossils>470,"winter stripe persists or shell relief lost");}
+        else {ensure!(amber>12500 && fossils<16,"clear season source changed");}
+        ensure!(count(&water,&shell)==0,"shell pigments leaked into real fishable swale");
+        if let Some(path)=env::var_os("NORTHSTAR_FORMER_SHORE_PROOF_DIR") {
+            let path=PathBuf::from(path);fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("former-shore-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"winter palette changed native geometry");
+    Ok(())
+}
+
