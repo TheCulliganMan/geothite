@@ -799,6 +799,29 @@ mod tests {
     }
 
     #[test]
+    fn vergloom_has_long_matted_dark_grooves_and_tiny_native_hidden_gaze() {
+        let parts = &VERGLOOM.parts;
+        assert_eq!(parts.len(), 64);
+        assert_eq!(parts.iter().map(|p| p.positions.len()).sum::<usize>(), 16456);
+        let locks = parts.iter().filter(|p| p.name == "matted beard strand").collect::<Vec<_>>();
+        assert_eq!(locks.len(), 5);
+        assert!(locks.iter().flat_map(|p| &p.positions).any(|v| v[1] < 20.));
+        let black = locks.iter().flat_map(|p| &p.pigments).filter(|w|
+            1. - w.iter().sum::<f32>() > 0.45).count();
+        assert!(black > 150, "actual near-black long strand grooves");
+        let horns = parts.iter().filter(|p| p.name == "rough shoulder twig spur");
+        assert!(horns.flat_map(|p| &p.positions).any(|v| v[1] >= 80.));
+        let mut m = Model::new([[255;3], [123,181,82], [41,82,74], [0;3]], Gaze::for_species("vergloom"));
+        assert!(super::super::sculpt(&mut m, "vergloom"));
+        assert_eq!(m.eyes.len(), 1);
+        let eye_ink = m.owners.iter().zip(&m.mesh.colors).filter(|(j,_)| **j >= crate::regional_species::EYES)
+            .map(|(_,c)| c).collect::<Vec<_>>();
+        assert!(!eye_ink.is_empty());
+        assert!(eye_ink.iter().all(|c| c[1] < 0.2), "iris must not be a bright green cartoon eye");
+        assert!(eye_ink.iter().any(|c| c[0] > 0.9), "white catchlight remains visible");
+    }
+
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();

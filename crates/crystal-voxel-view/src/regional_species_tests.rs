@@ -2192,3 +2192,18 @@ fn native_forest_legends_heavy_gestures_keep_all_wood_and_moss_attached() {
         }
     }
 }
+
+#[test]
+fn native_vergloom_long_forelock_and_hidden_eyes_stay_attached_through_motion() {
+    let rig = fixture("vergloom");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("matted beard strand")).count(), 5);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 16.,
+                Playback::Clamp, &mut pose).expect("native hanging moss cryptid");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+}

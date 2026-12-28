@@ -188,11 +188,19 @@ fn milkweed(m: &mut Model, name: &str) {
 
 fn vergloom_authored(m: &mut Model) {
     super::starter_sculpts::append(m, "vergloom");
-    m.eyes(HEAD, [0, 74, 20], 9, 5);
+    // Original F048 has two tiny white points in a black, moss-hidden
+    // aperture, not bright round green human-like irises. Keep native
+    // eyelids, focus and gaze timing, but make the iris recede into ink.
+    let from = m.mesh.colors.len();
+    m.eyes(HEAD, [0, 74, 20], 4, 4);
+    for ink in &mut m.mesh.colors[from..] {
+        ink[1] *= 0.16;
+        ink[2] *= 0.24;
+    }
     for (s, arm, tip, _, _) in SIDES {
         m.hinge(arm, [s * 23, 54, 1]);
         m.hinge(tip, [s * 43, 37, 10]);
-        m.brow([s * 10, 81, 17], DARK, [8, 3, 5], s * 29);
+        m.brow([s * 5, 79, 18], DARK, [4, 1, 2], s * 20);
     }
 }
 

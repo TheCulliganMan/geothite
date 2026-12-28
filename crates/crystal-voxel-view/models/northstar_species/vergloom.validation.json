@@ -1,6 +1,6 @@
 {
   "status": "PASS",
-  "mesh_sha256": "172020cbb803194f4e3a650f939d76a4ecc83e4bd120f6508a3b23c5b2e758b9",
+  "mesh_sha256": "7c1f9c4b2cc608a5638c0136a7eb4900db6d312f1f6b8fcea18f439c90095b7c",
   "topology": "every part closed genus zero, positive winding and nonzero triangles, finite normalized normals and bounded four-ink coverage",
   "species": {
     "vergloom": {
@@ -16,7 +16,7 @@
         [
           61.0,
           112.0,
-          34.57859
+          33.97824
         ]
       ],
       "joint_owners": [
