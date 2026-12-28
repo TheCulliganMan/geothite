@@ -702,6 +702,7 @@ pub(super) fn finish_scene(
     grid: &GridGeometry,
 ) {
     floor_material::append(mesh, frame, grid);
+    link::legacy_rear(mesh,frame,grid);
     marked_decks::detroit(mesh,frame,grid);
     duluth_shops::floor(mesh,frame,grid);
     training_courts::floor(mesh,frame,grid);

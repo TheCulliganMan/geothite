@@ -133,30 +133,6 @@ fn glyph(c: u8) -> [u8; 5] {
         _ => [0; 5],
     }
 }
-fn raised_label(k: &mut Kit<'_>, text: &str) {
-    let raised_exchange = matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade"|"link-battle");
-    let height = if raised_exchange { 1.18 } else { 0.78 };
-    let slots = (text.len() * 4 - 1) as f32;
-    let pitch = (height * k.scale[1] / k.scale[0]).min(13.9 / slots);
-    // The lobby sign is located immediately above the first staffed portion
-    // of the long network counter. Pod rooms use a centered physical sign.
-    let left = if plans()[k.plot.plan].style == "link-lobby" {
-        1.0
-    } else { 8. - slots * pitch / 2. };
-
-    for (i, c) in text.bytes().enumerate() {
-        for (row, bits) in glyph(c).into_iter().enumerate() {
-            for column in 0..3 {
-                if bits & (4 >> column) == 0 {
-                    continue;
-                }
-                let x = left + (4 * i + column) as f32 * pitch;
-                let y = if raised_exchange { 28.0 } else { 22.65 } - (row + 1) as f32 * height;
-                k.block([x, x + pitch, y, y + height, 15.90, 16.0], CREAM);
-            }
-        }
-    }
-}
 // Northstar's widened PC2F native art has separate NETWORK DESK and PC
 // plates above their actual service positions, with brass wall ribs between
 // the dark blue inset panels. Do not stretch one tiny heading across both.
@@ -200,46 +176,46 @@ fn lobby_rear(k:&mut Kit<'_>) {
     k.block([12.85,15.90,23.15,30.45,13.05,15.7],CASE);
     k.block([12.85,15.90,30.0,30.3,15.72,16.],BRASS);
 }
-fn rear(k: &mut Kit<'_>, p: &[&Plot]) {
-    if plans()[k.plot.plan].style == "link-lobby" { lobby_rear(k); return; }
-    k.block([0., 16., 0., 1.2, 12.5, 16.], DARK);
-    k.block([0., 16., 1.2, 23., 13., 15.6], CASE);
-    k.block([0., 16., 23., 24.5, 12.6, 16.], STEEL);
-    let _ = p;
-    // Deep architectural service wall and inset panel reveals, not an
-    // enlarged source tile texture. Source-derived mode colors remain.
-    for (a, b) in [(0.45, 3.65), (4.05, 7.85), (8.15, 11.95), (12.35, 15.55)] {
-        k.block([a, b, 6.0, 17.7, 15.65, 15.85], DARK);
-        k.block([a + 0.13, b - 0.13, 6.4, 17.3, 15.85, 15.94], STEEL);
-        k.block([a + 0.3, b - 0.3, 7.5, 16.2, 15.95, 15.97], CASE);
-        k.block([a + 0.45, b - 0.45, 15.2, 16.0, 15.98, 16.0], SCREEN);
+fn rear(k: &mut Kit<'_>, _p: &[&Plot]) {
+    let plan=&plans()[k.plot.plan];
+    if plan.style=="link-lobby" {lobby_rear(k);return;}
+    let Some(name)=(match plan.map.as_str(){
+        "TradeCenter"=>Some("TRADE EXCHANGE"),
+        "Colosseum"=>Some("BATTLE GALLERY"),
+        "TimeCapsule"=>Some("TIME ARCHIVE"),
+        _=>None,
+    }) else {return;};
+    let tint=accent(&plan.style);
+    pod_rear(k,name,tint);
+}
+fn pod_rear(k:&mut Kit<'_>,name:&str,tint:Paint){
+    // Real deep architectural shell as tall as the original source
+    // consoles, preserving the old blocked 10..21 rear strip. The 005bc
+    // actual capture had a low open wall and isolated title pedestal.
+    k.block([0.,16.,0.,1.5,12.4,16.],DARK);
+    k.block([0.,16.,1.5,32.8,13.0,15.55],CASE);
+    k.block([0.,16.,32.8,33.40,12.6,16.],STEEL);
+    k.block([0.,16.,33.40,33.82,12.4,16.],BRASS);
+    // Vertically inset navy steel panel bays seen in the original 2D
+    // rear arches with alternating gold columns; physical fluted reveals.
+    for (a,b) in [(0.2,1.63),(2.93,4.25),(4.42,5.73),(5.97,7.38),(8.78,10.06),(10.30,11.69),(11.89,13.16),(14.57,15.82)] {
+        k.block([a,b,5.0,22.55,15.55,15.78],DARK);
+        k.block([a+0.075,b-0.075,5.35,22.12,15.78,15.90],STEEL);
+        k.block([a+0.13,b-0.13,6.0,21.72,15.91,15.97],CASE);
+        k.block([a+0.18,b-0.18,20.0,20.34,15.98,16.],STEEL);
     }
-    k.block([0.5, 15.5, 18.4, 23.20, 15.55, 15.85], DARK);
-    k.block(
-        [0.7, 15.3, 22.85, 23.14, 15.95, 16.0],
-        accent(&plans()[k.plot.plan].style),
-    );
-    let label = match plans()[k.plot.plan].style.as_str() {
-        "link-trade" => "TRADE EXCHANGE",
-        "link-time" => "TIME ARCHIVE",
-        "link-battle" => "BATTLE GALLERY",
-        _ => "NETWORK DESK",
-    };
-    if matches!(plans()[k.plot.plan].style.as_str(),"link-time"|"link-trade"|"link-battle") {
-        // Actual source exchange/archive plaque above the machine, enlarged
-        // on the exact blocked rear group, never a floating overlay.
-        k.block([4.05,11.95,22.05,28.7,13.,15.60],DARK);
-        k.block([4.,12.,28.7,29.1,12.6,16.],BRASS);
-        k.block([4.,12.,22.05,22.35,15.6,15.95],BRASS);
+    for (a,b) in [(1.70,2.83),(7.53,8.65),(13.30,14.45)] {
+        k.block([a,b,2.0,23.05,12.85,15.82],CASE);
+        k.block([a,b,17.3,22.6,15.83,15.95],BRASS);
+        for i in 0..5 {let x=a+0.09+i as f32*(b-a-0.18)/5.;k.block([x,x+0.06,17.7,22.4,15.96,16.],CREAM);}
+        for y in [16.95,22.6] {k.block([a-0.06,b+0.06,y,y+0.36,15.81,16.],BRASS);}
     }
-    raised_label(k, label);
-    k.block([0.1, 15.9, 3.8, 4.5, 15.5, 16.], STEEL);
-    // Concealed light bead below display: a purposeful visual edge, not a
-    // glowing floating prop. All signs retain their real lettering.
-    k.block(
-        [0.15, 15.85, 4.5, 4.85, 15.51, 16.],
-        accent(&plans()[k.plot.plan].style),
-    );
+    k.block([0.,16.,4.4,4.9,15.56,16.],STEEL);
+    k.block([0.08,15.92,4.90,5.18,15.56,16.],tint);
+    // Actual source title is left-aligned on the right service wall, not
+    // centered over every machine. Same readable raised glyph grammar.
+    lobby_plate(k,[0.20,8.70],name,tint);
+    k.block([8.85,15.92,30.13,30.44,15.56,16.],BRASS);
 }
 fn sofa(k: &mut Kit<'_>) {
     signature::sofa(k);
@@ -438,6 +414,68 @@ fn console(k: &mut Kit<'_>, _p: &[&Plot], mode: &str) {
         time_archive::machine(k);
     } else {signature::link_console(k, mode);}
 }
+fn legacy_upper(k:&mut Kit<'_>, x:usize, title:&str, tint:Paint) {
+    // Only existing native WALL front quarters, supported by the actual
+    // low 16px enclosure. Northstar's expanded left portal wall is a
+    // continuous upper architectural fascia rather than a void.
+    k.block([0.,16.,15.85,31.6,1.0,15.1],CASE);
+    k.block([0.,16.,31.6,32.15,0.75,15.7],STEEL);
+    k.block([0.,16.,32.15,32.5,0.6,16.0],BRASS);
+    if x<6 {
+        k.block([0.1,15.9,22.2,30.8,15.1,15.7],DARK);
+        for y in [22.2,30.45] {k.block([0.1,15.9,y,y+0.35,15.7,15.92],tint);}
+        if let Some(c)=title.as_bytes().get(x) {
+            for (row,bits) in glyph(*c).into_iter().enumerate(){
+                for col in 0..3 {
+                    if bits&(4>>col)!=0 {
+                        let x=5.2+col as f32*1.82;
+                        let y=29.55-(row+1)as f32*1.23;
+                        k.block([x,x+1.65,y,y+1.15,15.89,16.0],CREAM);
+                    }
+                }
+            }
+        }
+    } else if x==7 {
+        k.block([2.5,13.5,17.0,29.6,15.1,15.8],BRASS);
+        for i in 0..5 {let xx=3.2+i as f32*1.8;k.block([xx,xx+0.44,17.4,29.2,15.82,16.0],CREAM);}
+    } else {
+        k.block([0.4,15.6,17.2,29.5,15.1,15.79],DARK);
+        k.block([0.95,15.05,17.9,28.8,15.79,15.95],STEEL);
+        k.block([1.4,14.6,18.3,28.4,15.96,16.],CASE);
+    }
+}
+pub(super) fn legacy_rear(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,g:&GridGeometry) {
+    let Some(plan)=plans().iter().position(|p|p.map==frame.map_id.as_ref())else{return;};
+    let p=&plans()[plan];
+    let title=match p.map.as_str() {"TradeCenter"=>"TRADE","Colosseum"=>"BATTLE","TimeCapsule"=>"TIME",_=>return};
+    if p.bank!="gate" || (p.width,p.height)!=(22,14)
+        || !frame.source_map_size_core_tiles.is_some_and(|s|s.x==22&&s.y==14)
+    {return;}
+    for x in 0..10 {
+        if p.cell(x,0)!=Some((0x16,b'.')) {continue;}
+        // Actual packed gate $16 upper two graphic rows $5c/$5d and $10.
+        // Lower native movement row is FLOOR and must never acquire wall.
+        let (Ok(col),Ok(row))=(usize::try_from(x as i32*2-frame.grid_origin.x),usize::try_from(-frame.grid_origin.y))else{continue;};
+        if col+1>=g.width || row+1>=g.height {continue;}
+        let plot=Plot{column:col,row,x,z:0,role:b'W',plan};
+        let live=plot.indices(g.width).into_iter().enumerate().all(|(i,idx)|{
+            let (c,r)=(idx%g.width,idx/g.width);
+            let Some(t)=frame.tiles.iter().find(|t|t.column as usize==c&&t.row as usize==r)else{return false;};
+            let s=&t.source;
+            s.tileset_id.as_ref()=="gate" && s.metatile_id==0x16
+                && s.subtile_column as usize==2*(x%2)+i%2 && s.subtile_row as usize==i/2
+                && s.tile_index==[92,93,16,16][i]
+                && mesh.authored_cells.get(idx).copied().flatten()==Some("special-room:connected-enclosure")
+        });
+        if !live || frame.boundary_warps.iter().any(|w|(w.x,w.y)==(x as i32,0)){continue;}
+        let (w,_,n,_)=g.bounds(col,row);
+        let mut k=Kit{mesh,grid:g,plot,p:finish(&p.style),origin:[w,n],scale:[g.tile_width/8.,g.tile_height/8.,g.tile_height/8.]};
+        let start=k.mesh.solid.positions.len();
+        legacy_upper(&mut k,x,title,accent(&p.style));
+        let end=k.mesh.solid.positions.len();
+        k.mesh.solid.cutaway_ranges.push(start..end);
+    }
+}
 pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot]) {
     let Some(p) = plots.first().map(|p| &plans()[p.plan]) else {
         return;
@@ -515,6 +553,22 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pod_rear_uses_only_exact_upper_source_wall_and_full_expansion(){
+        let grid=GridGeometry{width:1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+        for (name,title) in [("TradeCenter","TRADE EXCHANGE"),("Colosseum","BATTLE GALLERY"),("TimeCapsule","TIME ARCHIVE")]{
+            let plan=plans().iter().position(|p|p.map==name).unwrap();let p=&plans()[plan];
+            assert_eq!((p.width,p.height),(22,14));
+            assert!((0..10).all(|x|p.cell(x,0)==Some((0x16,b'.'))));
+            assert!((0..2).all(|z|(10..22).all(|x|p.cell(x,z)==Some((3,b'a')))));
+            let mut mesh=TerrainMeshData::default();
+            let mut k=Kit{mesh:&mut mesh,grid:&grid,plot:Plot{column:0,row:0,x:10,z:0,role:b'a',plan},p:finish(&p.style),origin:[0.,0.],scale:[1.,1.,1.]};
+            pod_rear(&mut k,title,accent(&p.style));
+            assert!(k.mesh.solid.positions.iter().all(|v|v.iter().all(|n|n.is_finite())&&(0.0..=16.).contains(&v[0])&&(0.0..=16.).contains(&v[2])&&(0.0..=34.).contains(&v[1])));
+            assert!(k.mesh.solid.positions.iter().any(|v|v[1]>33.6));
+            assert!(k.mesh.authored_cells.is_empty()&&k.mesh.footing_heights.is_empty());
+        }
+    }
     #[test]
     fn lobby_two_native_service_plates_and_bell_counter_are_distinct() {
         let plan=plans().iter().position(|p|p.map=="Pokecenter2F").unwrap();let p=&plans()[plan];
