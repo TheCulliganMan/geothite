@@ -68,3 +68,13 @@ capture or campaign playthrough. The integration owner invokes
 `data.materialize_grand_arenas()?` before snapshot export.
 
 
+
+The Champion's six existing wall alcoves have been refined as recessed
+ceremonial fixtures: stone jambs, chamfered faceted bronze arches, deeper
+cast shadows, cool prismatic crystal housings, warm glazed lanterns, and
+northern-star relief lamps. These are exactly the old blocked rows 4/5,
+10/11, 16/17 at columns 1–3 and 22–24 (36 visual cells), not freestanding
+pillars. The broad axial compass, walk-up Casey approach, north gate/dynamic
+art, all 156 native blocks, and every other room including the expressly
+restored Hall of Fame remain unchanged. `champion-wall-sconces.py` produces
+the checked-in original native cells and before/after source proof.

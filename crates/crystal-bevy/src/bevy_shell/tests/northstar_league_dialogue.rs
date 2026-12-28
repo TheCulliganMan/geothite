@@ -354,6 +354,12 @@ fn champion_ceremonial_court_native_review() -> anyhow::Result<()> {
     )?;
     let room = &r.data().maps[MAP];
     assert_eq!((room.attributes.width, room.attributes.height), (13, 12));
+    // Recessed lamps occupy only the six genuine original blocked wall
+    // bays, never the central approach, former columns or live gate.
+    for y in [4,10,16] {for x in [1,22] {for yy in y..y+2 {for xx in x..x+3 {
+        assert_eq!(room.blocks[yy/2*13+xx/2],0);
+        assert_ne!(super::super::interior_life::collision(&r,room,(xx as i16,yy as i16)),Some("FLOOR"));
+    }}}}
     // No isolated columns remain at the six old metatile addresses.
     for y in [2, 5, 8] {
         for x in [3, 9] {
