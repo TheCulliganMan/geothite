@@ -255,6 +255,51 @@ fn snow_at(chart: Chart, x: i32, y: i32, tree: [bool; 4], grass: [bool; 4]) -> u
     }
     ink
 }
+// Actual native inland winter glyph aliases and their canonical 16-part
+// meadow recipe, authenticated in all nineteen original outdoor banks.
+const PRIVATE_MEADOW: [u8; 16] = [
+    0xe0, 0xe1, 0xe0, 0xe0, 0xe1, 0xe0, 0xe1, 0xe1, 0xe0, 0xe1, 0xe1, 0xe1, 0xe2, 0xe1, 0xe1, 0xe0,
+];
+const PRIVATE_POWDER: Palette = [
+    [236, 247, 254],
+    [255, 255, 255],
+    [215, 233, 247],
+    [181, 210, 233],
+];
+pub(super) fn private_bank(bank: &str, layout: &[u8], palettes: &[u8]) -> bool {
+    let blocks: &[usize] = match bank {
+        "mn_headwaters_thaw" | "mn_iron_descent_thaw" | "mn_itasca_thaw" | "mn_tamarack_thaw" => {
+            &[0x87]
+        }
+        "mn_outdoor_winter_stairs" | "mn_winter_north_shore" => &[0x83],
+        "mn_winter_bemidji"
+        | "mn_winter_bemidji_northwoods"
+        | "mn_winter_grand_rapids"
+        | "mn_winter_headwaters"
+        | "mn_winter_headwaters_stairs"
+        | "mn_winter_iron_descent"
+        | "mn_winter_iron_range"
+        | "mn_winter_itasca_trail"
+        | "mn_winter_tamarack" => &[2],
+        "mn_winter_border_pines" => &[1, 0x3c],
+        "mn_winter_border_pines_south" => &[1],
+        "mn_winter_gunflint" | "mn_winter_outdoor" => &[0x3c],
+        _ => return false,
+    };
+    palettes.get(224..227) == Some(&[11, 11, 11])
+        && blocks
+            .iter()
+            .any(|&b| layout.get(b * 16..b * 16 + 16) == Some(PRIVATE_MEADOW.as_slice()))
+}
+pub(super) fn accepts_private(tile: &BattleTransitionTile, light: Light) -> bool {
+    // Ink3 is the existing distinctive deep pine-foot contour. Retain
+    // that original artist, and replace only ordinary flat powder and
+    // identical small drift stamps with the continuous geographic phase.
+    tile.priority_from_row.is_none()
+        && tile.palette == light.illuminate(PRIVATE_POWDER)
+        && tile.indices.iter().all(|&i| i < 3)
+}
+
 pub(super) fn accepts(tile: &BattleTransitionTile, light: Light) -> bool {
     tile.priority_from_row.is_none()
         && tile.indices == LEGACY
@@ -274,6 +319,52 @@ pub(super) fn paint(
     tile.indices =
         std::array::from_fn(|i| snow_at(chart, x + i as i32 % 8, y + i as i32 / 8, tree, grass));
 }
+// Private winter terrain is settled deep powder, not the gray-blue
+// compression of a thawing meadow. Retain the common geographic phase but
+// soften its troughs so a lobe cannot read as a new pond or slippery ice.
+fn inland_palette(region: Region) -> Palette {
+    let mut p = palette(region);
+    for i in [2_usize, 3] {
+        for c in 0..3 {
+            p[i][c] = ((u16::from(p[i][c]) + u16::from(p[0][c])) / 2) as u8;
+        }
+    }
+    p
+}
+pub(super) fn paint_inland(
+    tile: &mut BattleTransitionTile,
+    light: Light,
+    chart: Chart,
+    [u, v]: [i32; 2],
+    tree: [bool; 4],
+    soft: [bool; 4],
+) {
+    let x = (chart.origin[0] + u) * 8;
+    let y = (chart.origin[1] + v) * 8;
+    tile.palette = light.illuminate(inland_palette(chart.region));
+    tile.indices = std::array::from_fn(|i| {
+        let gx = x + i as i32 % 8;
+        let gy = y + i as i32 / 8;
+        let ink = snow_at(chart, gx, gy, tree, soft);
+        let local = [
+            gx.rem_euclid(16),
+            15 - gx.rem_euclid(16),
+            gy.rem_euclid(16),
+            15 - gy.rem_euclid(16),
+        ];
+        let grain = hash(gx.rem_euclid(32), gy.rem_euclid(32), 0x91e10da5);
+        // Soften the boundary beside real encounter/actor/event donor
+        // squares. Reserved cells themselves remain unchanged.
+        if (0..4).any(|k| soft[k] && (local[k] <= 2 || local[k] == 3 && grain < 124)) {
+            0
+        } else if ink == 2 && grain < 18 {
+            0
+        } else {
+            ink
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,5 +421,55 @@ mod tests {
                 0
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod private_tests {
+    use super::*;
+    #[test]
+    fn inland_private_snow_aliases_authenticate_canonical_meadow_and_retain_deep_edges() {
+        let banks = [
+            ("mn_headwaters_thaw", 0x87),
+            ("mn_iron_descent_thaw", 0x87),
+            ("mn_itasca_thaw", 0x87),
+            ("mn_tamarack_thaw", 0x87),
+            ("mn_outdoor_winter_stairs", 0x83),
+            ("mn_winter_north_shore", 0x83),
+            ("mn_winter_bemidji", 2),
+            ("mn_winter_bemidji_northwoods", 2),
+            ("mn_winter_grand_rapids", 2),
+            ("mn_winter_headwaters", 2),
+            ("mn_winter_headwaters_stairs", 2),
+            ("mn_winter_iron_descent", 2),
+            ("mn_winter_iron_range", 2),
+            ("mn_winter_itasca_trail", 2),
+            ("mn_winter_tamarack", 2),
+            ("mn_winter_border_pines", 1),
+            ("mn_winter_border_pines_south", 1),
+            ("mn_winter_gunflint", 0x3c),
+            ("mn_winter_outdoor", 0x3c),
+        ];
+        let mut pal = vec![0; 256];
+        pal[224..227].fill(11);
+        for (bank, b) in banks {
+            let mut layout = vec![0; 16 * 256];
+            layout[b * 16..b * 16 + 16].copy_from_slice(&PRIVATE_MEADOW);
+            assert!(private_bank(bank, &layout, &pal));
+            layout[b * 16] = 5;
+            assert!(!private_bank(bank, &layout, &pal));
+        }
+        let mut tile = BattleTransitionTile {
+            priority_from_row: None,
+            indices: [0; 64],
+            palette: PRIVATE_POWDER,
+        };
+        tile.indices[10] = 2;
+        assert!(accepts_private(&tile, Light::Day));
+        tile.indices[4] = 3;
+        assert!(!accepts_private(&tile, Light::Day));
+        tile.indices[4] = 0;
+        tile.palette[1] = [240, 240, 245];
+        assert!(!accepts_private(&tile, Light::Day));
     }
 }

@@ -2317,3 +2317,55 @@ fn native_snow_meadow_drift_keeps_original_floor_and_encounter_roles() -> Result
     }
     Ok(())
 }
+
+/// Deep native winter atlas phases are authenticated in all 19 actual
+/// banks. The real northern floor gets continuous snow while the original
+/// tree-foot shadow, encounter grass and walking-path art retain ownership.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn native_private_winter_meadow_varies_on_open_floor_not_deep_edges_or_grass() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let recipe=[0xe0,0xe1,0xe0,0xe0,0xe1,0xe0,0xe1,0xe1,0xe0,0xe1,0xe1,0xe1,0xe2,0xe1,0xe1,0xe0];
+    let aliases=[("mn_headwaters_thaw",0x87),("mn_iron_descent_thaw",0x87),("mn_itasca_thaw",0x87),("mn_tamarack_thaw",0x87),
+        ("mn_outdoor_winter_stairs",0x83),("mn_winter_north_shore",0x83),("mn_winter_bemidji",2),("mn_winter_bemidji_northwoods",2),
+        ("mn_winter_grand_rapids",2),("mn_winter_headwaters",2),("mn_winter_headwaters_stairs",2),("mn_winter_iron_descent",2),
+        ("mn_winter_iron_range",2),("mn_winter_itasca_trail",2),("mn_winter_tamarack",2),("mn_winter_border_pines",1),
+        ("mn_winter_border_pines_south",1),("mn_winter_gunflint",0x3c),("mn_winter_outdoor",0x3c)];
+    for (bank,b) in aliases {
+        let ts=&runtime.data().tilesets[bank];let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("actual private meadow bank")?;
+        ensure!(ts.palette_map.get(224..227)==Some(&[11,11,11]) && (layout.get(b*16..b*16+16)==Some(recipe.as_slice())
+            || (bank=="mn_winter_border_pines" && layout.get(0x3c*16..0x3d*16)==Some(recipe.as_slice()))),"exact private source alias {bank}");
+    }
+    let pine=[[236,247,254],[248,252,255],[224,239,249],[210,228,242]];
+    let shore=[[236,247,254],[245,251,254],[223,238,247],[206,224,237]];
+    for (name,colors) in [("MnR09C00R00",pine),("MnR12C00R00",shore),("MnR17C00R00",pine),("MnRainyRiverIcefields",pine)] {
+        let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+        let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("actual snow layout")?;
+        let mut floor=Vec::new();let mut grass=Vec::new();
+        for y in 0..h*4 {for x in 0..w*4 {
+            let block=original[y/4*w+x/4];let g=layout[block as usize*16+y%4*4+x%4];
+            if !matches!(g,0xe0..=0xe2) {continue;}
+            let role=ts.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();
+            let pos=(x as u32*8,y as u32*8);if role=="FLOOR" {floor.push(pos);}else if role=="TALL_GRASS" {grass.push(pos);}
+        }}
+        ensure!(floor.len()>200,"native private floor {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+        for (phase,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let tint=|c:[u8;3]|if hour==12 {c}else {let [r,g,b]=c.map(u16::from);[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};let palette=colors.map(tint);
+            let mut variants=std::collections::BTreeSet::new();let mut transformed=0usize;
+            let patch=|x:u32,y:u32|->Vec<[u8;3]>{(y..y+8).flat_map(|v|(x..x+8).map(|u|{let p=pixels.get_pixel(u,v).0;[p[0],p[1],p[2]]}).collect::<Vec<_>>()).collect()};
+            for &(x,y) in &floor {
+                let art=patch(x,y);if art.iter().all(|c|palette.contains(c)) && art.iter().any(|c|palette[1..].contains(c)) {transformed+=1;variants.insert(art);}
+            }
+            let deep=floor.iter().map(|&(x,y)|patch(x,y).into_iter().filter(|&c|c==tint([181,210,233])).count()).sum::<usize>();
+            let protected=grass.iter().map(|&(x,y)|patch(x,y).into_iter().filter(|c|palette[1..].contains(c)).count()).sum::<usize>();
+            eprintln!("{name} {phase}: private meadow variants={} transformed={transformed}, original deep edge={deep}, protected grass={protected}",variants.len());
+            if frozen {ensure!(transformed>80 && variants.len()>20,"native private winter floor stayed flat {name}");ensure!(deep>20,"original deep tree-foot shadow lost {name}");ensure!(protected<64,"snow meadow crossed encounter role");}
+            else {ensure!(transformed<16,"clear season received private meadow drift");}
+            if let Some(path)=env::var_os("NORTHSTAR_PRIVATE_SNOW_PROOF_DIR") {let path=PathBuf::from(path);fs::create_dir_all(&path)?;write_png(&path.join(format!("{name}-{phase}.png")),pixels)?;}
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"native private snow artist changed terrain");
+    }
+    Ok(())
+}
