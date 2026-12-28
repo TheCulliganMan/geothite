@@ -40,6 +40,7 @@ mod snow_meadow;
 mod snow_trail;
 mod world_art_south;
 mod shore_terrace;
+mod rapids_quay;
 mod northern_floor;
 mod regional_trails;
 mod regional_meadows;
@@ -408,6 +409,7 @@ pub(super) struct Sheet<'a> {
     boundary_rock_faces: Option<boundary_rock_faces::Art<'a>>,
     basin_cliff: Option<basin_cliff::Art<'a>>,
     shore_terrace: Option<shore_terrace::Art<'a>>,
+    rapids_quay: Option<rapids_quay::Art<'a>>,
     route20_islands: Option<route20_islands::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
     regional_flowers: Option<regional_flowers::Art<'a>>,
@@ -447,6 +449,7 @@ impl<'a> Sheet<'a> {
             boundary_rock_faces: None,
             basin_cliff: None,
             shore_terrace: None,
+            rapids_quay: None,
             route20_islands: None,
             bridge_approaches: None,
             regional_flowers: None,
@@ -494,6 +497,7 @@ pub(super) fn sheet<'a>(
     );
     classic.snow = ground == Ground::Snow;
     classic.shore_terrace=shore_terrace::Art::new(source,layout,classic.snow);
+    classic.rapids_quay=rapids_quay::Art::new(source,layout,classic.snow);
     classic.route20_islands=route20_islands::Art::new(source,layout,classic.snow);
     classic.urban_signs = urban_signs::Signs::new(source, tiles, layout, classic.snow);
     classic.urban_fences = urban_fences::Fences::new(source, tiles, layout, classic.snow);
@@ -896,6 +900,7 @@ impl Sheet<'_> {
     // thousands of additional 8px materials in the bounded season cache.
     fn place_native(&self,slot:usize,glyph:u8,block:u16,position:[i32;2],animated:bool,
         frame:&mut BattleTransitionTile)->Option<Paint<'_>> {
+        if !animated && self.rapids_quay.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.shore_terrace.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.route20_islands.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.basin_cliff.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
