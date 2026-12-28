@@ -43,7 +43,10 @@ fn export_complete_native_tile_inventory() -> Result<()> {
     let pack = PathBuf::from(env::var("MN_BADGE_TRAILS_PACK")?);
     let source = env::var("NORTHSTAR_MAP_SOURCE")?;
     ensure!(source.len() == 40 && source.bytes().all(|b| b.is_ascii_hexdigit()));
-    let (root, runtime) = badge_trails::load();
+    let (_archive_root, runtime) = badge_trails::load();
+    // Use the exact effective runtime mount; installed archive directories
+    // do not contain the unpacked native bitmap/layout assets.
+    let root = runtime.materialize_runtime_files()?;
     let data = runtime.data();
     let template =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../web-client/explorer/manifest.json");
