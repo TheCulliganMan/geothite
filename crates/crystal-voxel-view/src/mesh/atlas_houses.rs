@@ -253,6 +253,17 @@ fn finish(town: &str, [x, y]: [i32; 2]) -> Finish {
     let marigold = [1., 0.465, 0.026];
     let coral = [0.957, 0.071, 0.058];
     let violet = [0.506, 0.218, 0.831];
+    // The actual illustrated Rochester neighborhood houses are individually
+    // recognizable: Bike House russet gable/beige wood, Camera House slate
+    // gable/terracotta, Tea House dark pine roof/walnut. Keep the same
+    // authored cottage door and apply the live roof snow over those hues.
+    let known=match (town,[x,y]) {
+        ("MnRochester",[11,17])=>Some(([0.711,0.588,0.411],clay,coral)),
+        ("MnRochester",[15,25])=>Some(([0.485,0.192,0.084],slate,violet)),
+        ("MnRochester",[25,25])=>Some(([0.362,0.163,0.072],patina,marigold)),
+        _=>None,
+    };
+    if let Some((siding,tiles,flowers))=known { return Finish{siding,tiles,flowers}; }
     let samples = [
         ([0.594, 0.087, 0.036], patina, marigold),
         ([0.092, 0.306, 0.276], clay, coral),

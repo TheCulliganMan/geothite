@@ -401,6 +401,9 @@ fn drawings(owner: &str) -> &'static [Drawing] {
                 &[
                     MODERN_GYM,
                     shop(Timber, &[M(0x18), M(0x19)], &[M(0x16), M(0x1e)]),
+                    // Runtime neighborhood overlay installs three actual homes
+                    // at [11,17], [15,25], [25,25], each with this full course.
+                    shop(Timber, &[M(0x08), M(0x09)], &[M(0x1a), M(0x11)]),
                 ]
             }
         }
@@ -641,6 +644,7 @@ fn match_drawing(
     };
     if matches!(drawing.style, Clinic | Market)
         || (owner == "MnMankato" && drawing.roof[0] == J(0x08))
+        || (owner == "MnRochester" && drawing.roof[0] == M(0x08))
     {
         let expected = match drawing.roof[0] {
             K(_) => [0x0b, 0x0c, 0x1b, 0x1c],
@@ -703,11 +707,47 @@ impl Facade {
                 door == [27, 17] && self.width == 24 && self.height == 16 && self.double
             }
             (_, Warehouse) => owner == "MnDuluth" && door == [13, 35],
-            ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9]),
+            ("MnRochester", Timber) => matches!(door, [7, 7] | [7, 17] | [23, 9])
+                || rochester_neighborhood_address(door),
             ("MnDetroitLakes", Timber) => matches!(door, [25, 3] | [33, 27] | [41, 27]),
             _ => true,
         }
     }
+}
+
+// The source overlay in crystal-assets/neighborhood_homes.rs publishes
+// Rochester Bike House, Camera House and Tea House at these exact doors.
+// Their original FLOOR parcels become real WALL/DOOR courses. No generic
+// roof, stale floor image, adjacent town or similar route gate may claim one.
+fn rochester_neighborhood_address(door: [i32;2]) -> bool {
+    matches!(door,[11,17]|[15,25]|[25,25])
+}
+
+fn rochester_neighborhood_preimage(owner: &str, door: [i32;2], site: Facade,
+    cells: &[&VisualTile], grid: &GridGeometry) -> bool {
+    if owner!="MnRochester" { return true; }
+    let first=&cells[site.top*grid.width+site.left].source;
+    let family=first.tileset_id.as_ref()=="johto_modern" && first.metatile_id==0x08;
+    if !rochester_neighborhood_address(door) { return !family; }
+    if !family || (site.width,site.height,site.door,site.style)!=(8,8,2,Timber) || site.double { return false; }
+    // Actual johto_modern metatiles 08/09/1a/11, including the two by
+    // two final door glyphs. Seasonal recoloring must not change this art
+    // identity. The generated runtime houses use these same native blocks.
+    const BLOCKS:[u16;4]=[0x08,0x09,0x1a,0x11];
+    const GLYPHS:[[u16;16];4]=[
+        [49,50,50,50,65,70,70,70,65,70,70,70,81,82,82,82],
+        [50,50,50,52,70,70,70,68,70,70,70,68,82,82,82,84],
+        [26,7,7,7,26,7,7,7,26,7,55,56,1,2,57,58],
+        [7,7,7,28,7,38,38,28,7,7,7,28,2,2,2,22],
+    ];
+    (0..8).all(|y|(0..8).all(|x| {
+        let source=&cells[(site.top+y)*grid.width+site.left+x].source;
+        let block=(y/4)*2+x/4;
+        source.tileset_id.as_ref()=="johto_modern"
+            && source.metatile_id==BLOCKS[block]
+            && source.subtile_column==x as u8%4 && source.subtile_row==y as u8%4
+            && source.tile_index==GLYPHS[block][(y%4)*4+x%4]
+    }))
 }
 
 /// Use the same full-sheet recognition as the mesher in map-local audits.
@@ -729,7 +769,7 @@ pub(super) fn audit(
             ((site.left + site.door) / 2) as i32,
             ((bottom - 1) / 2) as i32,
         ];
-        if site.at_address(owner, door) {
+        if site.at_address(owner, door) && rochester_neighborhood_preimage(owner,door,site,cells,grid) {
             for row in site.top..bottom {
                 let first = row * grid.width + site.left;
                 coverage[first..first + site.width].fill(CellCoverageKind::Building);
@@ -1699,7 +1739,7 @@ pub(super) fn append_facades(
         if door_owner != owner && !(owner == "MnR11C00R01" && door_owner == "MnR11C00R02") {
             continue;
         }
-        if !site.at_address(owner, door) {
+        if !site.at_address(owner, door) || !rochester_neighborhood_preimage(owner,door,site,cells,grid) {
             continue;
         }
         // A small foundation remains under the cutaway. Sample a proven
@@ -1931,6 +1971,50 @@ mod tests {
         assert!(!render(&gate, &[false; 64]).1.contains(&true));
     }
 
+    #[test]
+    fn rochester_runtime_neighborhood_houses_own_exact_source_and_settled_snow() {
+        let blocks=[0x08,0x09,0x1a,0x11];
+        let glyphs:[[u16;16];4]=[
+            [49,50,50,50,65,70,70,70,65,70,70,70,81,82,82,82],
+            [50,50,50,52,70,70,70,68,70,70,70,68,82,82,82,84],
+            [26,7,7,7,26,7,7,7,26,7,55,56,1,2,57,58],
+            [7,7,7,28,7,38,38,28,7,7,7,28,2,2,2,22],
+        ];
+        for [door_x,door_y] in [[11,17],[15,25],[25,25]] {
+            let mut frame=mill();frame.map_id="MnRochester".into();
+            frame.grid_origin=IVec2::new(door_x*2-2,door_y*2-6);
+            for t in &mut frame.tiles {
+                let (x,y)=(t.column as usize,t.row as usize);let q=y/4*2+x/4;
+                t.source.tileset_id="johto_modern".into();t.source.metatile_id=blocks[q];
+                t.source.tile_index=glyphs[q][y%4*4+x%4];
+            }
+            let mut actual=Vec::new();
+            for snow in [false,true] {
+                frame.snow_ground=Some(snow);let (mesh,claimed)=render(&frame,&[false;64]);
+                assert!(claimed.iter().all(|&v|v),"missing real Rochester lot [{door_x},{door_y}]");
+                assert_eq!(mesh.rigid_buildings.len(),1);
+                assert!(mesh.solid.positions.iter().any(|p|p[1] > 20.),"flat painted house is not dimensional");
+                assert!(mesh.solid.positions.iter().all(|p|p[0]>=-32.01 && p[0]<=32.01 && p[2]>=-32.01 && p[2]<=32.01));
+                let caps=mesh.solid.positions.iter().enumerate().filter(|(i,p)|p[1]>20. && mesh.solid.normals[*i][1]>0.55).map(|(i,p)|(*p,mesh.solid.colors[i])).collect::<Vec<_>>();
+                assert!(!caps.is_empty());
+                if snow { assert!(caps.iter().any(|(_,c)|c[2]>0.7&&c[2]>=c[1]&&c[1]>=c[0]),"roof lacks real snow cap"); }
+                // The roof geometry and entrance stay identical. Low garden
+                // displays can legitimately switch from blooms to winter spruce.
+                actual.push((mesh.rigid_buildings[0].doorway,caps));
+            }
+            assert_eq!(actual[0].0,actual[1].0);
+            assert_eq!(actual[0].1.iter().map(|(p,_)|*p).collect::<Vec<_>>(),actual[1].1.iter().map(|(p,_)|*p).collect::<Vec<_>>());
+            assert_ne!(actual[0].1,actual[1].1);
+            frame.grid_origin.x += 4;
+            assert!(!render(&frame,&[false;64]).1.contains(&true),"wrong address accepted");
+            frame.grid_origin.x -= 4;
+            frame.tiles[0].source.tile_index ^= 1;
+            assert!(!render(&frame,&[false;64]).1.contains(&true),"stale glyph accepted");
+            frame.tiles[0].source.tile_index ^= 1;
+            frame.tiles[63].source.metatile_id ^= 1;
+            assert!(!render(&frame,&[false;64]).1.contains(&true),"partial facade accepted");
+        }
+    }
     #[test]
     fn route_two_native_farmhouse_lawn_matches_the_live_snow_climate() {
         let a:[u16;16]=[35,35,35,35,57,35,35,35,5,6,7,7,21,22,23,23];
