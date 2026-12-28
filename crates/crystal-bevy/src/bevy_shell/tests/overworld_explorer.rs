@@ -3379,3 +3379,33 @@ fn grand_marais_native_pebbles_keep_shore_detail_without_amber_snow_squares() ->
     ensure!(runtime.data().maps[name].blocks==original,"native Marais pebble terrain changed");
     Ok(())
 }
+
+/// The weather station's native copper hip roof is exposed, not glass.
+/// Snow follows the actual metal slope without covering the clock, doorway,
+/// lower copper skirt, or changing the existing building plot.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn international_falls_native_weather_station_roof_has_real_winter_accumulation() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnInternationalFalls";let map=&runtime.data().maps[name];let original=map.blocks.clone();
+    ensure!(map.events.warps.iter().any(|w|w.x==37&&w.y==9&&w.target_map=="MN_FALLS_WEATHER_STATION"),"actual weather station warp");
+    let section=Section{map:name.into(),x:0,y:0,width:i32::from(map.attributes.width)*2,height:i32::from(map.attributes.height)*2};
+    for hour in [12,22]{
+        let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
+        let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+        let pixel=|img:&RgbaImage,x,y|img.get_pixel(544+x,64+y).0;
+        let copper=if hour==12{[65,185,179]}else{[25,88,132]};
+        let powder=if hour==12{[246,255,251]}else{[96,121,179]};
+        for (x,y) in [(35,25),(40,30),(30,40)]{
+            ensure!(pixel(&clear,x,y)[..3]==copper&&pixel(&frozen,x,y)[..3]==powder,"actual native exposed hip roof ({x},{y}) hour={hour}");
+        }
+        ensure!(pixel(&frozen,20,55)==pixel(&clear,20,55)&&pixel(&clear,20,55)[..3]==copper,"lower copper skirt should remain exposed");
+        for (x,y) in [(72,20),(72,63)]{ensure!(pixel(&clear,x,y)==pixel(&frozen,x,y),"clock tower detail changed");}
+        let mut count=0;for y in 16..49{for x in 18..55{if pixel(&clear,x,y)!=pixel(&frozen,x,y){count+=1;}}}
+        ensure!(count>=800,"actual visible station roof accumulation {count}");
+        if let Some(dir)=env::var_os("NORTHSTAR_HIP_ROOF_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native Falls weather station collision changed");
+    Ok(())
+}

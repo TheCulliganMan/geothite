@@ -50,7 +50,26 @@ impl Sprite {
                     _ if d % 6 == 1 || x < self.w / 2 => 3,
                     _ => 2,
                 };
-                self.dot(x, y, p[shade]);
+                // The hip is an exposed metal or slate roof, not a glazed
+                // facade. Accumulation forms broad irregular runs from the
+                // ridge and leaves the actual standing seams and lower
+                // skirt visible. Leave every outline and depth unchanged.
+                let ink = if self.snow && d > 0 {
+                    let span = edge - top;
+                    let profile = [63, 71, 65, 54, 60, 74, 69, 57, 64, 75, 67, 59];
+                    let band = (x + (self.seed % 17) as i32) / 11;
+                    let f = (x + (self.seed % 17) as i32) % 11;
+                    let line = span * (profile[band as usize % 12] * (11 - f)
+                        + profile[(band as usize + 1) % 12] * f) / 1100;
+                    if d < line - 2 {
+                        if rib == 0 && d % 9 < 3 { 0xc4dce8 }
+                        else if rib == 1 || (x + d * 7).rem_euclid(23) == 0 { 0xd9ecf4 }
+                        else { SNOW }
+                    } else if d <= line {
+                        if rib == 0 { p[shade] } else { ICE }
+                    } else { p[shade] }
+                } else { p[shade] };
+                self.dot(x, y, ink);
             }
         }
         self.courses(0, edge, self.w, &[LINE, p[4], p[2], p[1], LINE]);
