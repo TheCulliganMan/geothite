@@ -86,7 +86,7 @@ pub(super) fn mixed_stand(
     } else {
         [[255, 243, 204], [159, 210, 94], [53, 138, 87], [23, 74, 66]]
     });
-    tile.indices.fill(2);
+    if snow { bare_woodland_floor(tile,x,y,true); } else { tile.indices.fill(2); }
     let seed = landscape::variation(col, row);
     // Two offset ranks, with a smaller silhouette in the gap behind them.
     stamp(tile, [9 - u, 6 - v], &SPRUCE, 15, seed, [1, 2, 2, 3]);
@@ -329,7 +329,7 @@ fn cluster(x: i32, y: i32) -> bool {
     dx * dx + dy * dy <= 5
 }
 
-// A leafless orchard has exposed snow beneath its actual trunks, not a
+// A winter woodland has exposed snow beneath its actual trunks, not a
 // saturated canopy-colour checker. Dappled drift and root shadows use the
 // same world-pixel lattice across all four glyphs of a crown. The darker
 // twig accents and actual overlapping branches retain the dense forest read.
@@ -381,8 +381,8 @@ pub(super) fn draw(
     if farm && !snowy && !interior {
         tile.palette[0] = super::prairie::STRAW;
     }
-    if snowy && farm {
-        tile.palette[1]=[195,218,229];tile.palette[2]=[99,132,142];
+    if snowy {
+        if farm { tile.palette[1]=[195,218,229];tile.palette[2]=[99,132,142]; }
         bare_woodland_floor(tile,x,y,interior);
     } else {tile.indices.fill(if interior { 2 } else { 0 });}
     if snowy && !interior && !tree_at(gx, gy + 1) {
@@ -476,7 +476,7 @@ pub(super) fn southern_stand(
             [27, 76, 62],
         ]
     };
-    tile.indices.fill(if interior { 2 } else { 0 });
+    if snow { bare_woodland_floor(tile,x,y,interior); } else { tile.indices.fill(if interior { 2 } else { 0 }); }
     // Ground visible beneath a crown's outer edge carries a soft root shadow,
     // not a rectangular wall of its own. Interior understory stays dense.
     if !interior && !tree_at(gx, gy + 1) {
@@ -619,6 +619,24 @@ mod tests {
         }}
         assert!(inks[0]+inks[1]>(24*24*64)/2,"actual exposed snow beneath bare branches {inks:?}");
         assert!(inks[3]>(24*24*64)/8,"actual dense dark branch forms remain {inks:?}");
+    }
+    #[test]
+    fn winter_mixed_stands_keep_snow_between_existing_trunks() {
+        use crystal_core::northstar::tree_seasons::WindbreakTree::{Maple,Spruce};
+        for style in [0,1,2] {
+            let mut bright=0;let mut dark=0;
+            for y in 22..36 {for x in 28..44 {
+                let mut tile=BattleTransitionTile{indices:[0;64],palette:[[0;3];4],priority_from_row:None};
+                // Native River/Valley movement anchor parity; compare the
+                // same broadleaf/conifer positions on the shared chart.
+                southern_stand(&mut tile,true,x,y,style,|_,_|true,
+                    |u,v|Some(if (u+v).rem_euclid(3)!=0 {Maple}else{Spruce}));
+                bright+=tile.indices.iter().filter(|&&p|p<=1).count();
+                dark+=tile.indices.iter().filter(|&&p|p==3).count();
+            }}
+            assert!(bright>14*16*64/3,"snow vanishes behind a false solid block");
+            assert!(dark>14*16*64/10,"real forest silhouette disappeared");
+        }
     }
     #[test]
     fn accent_colours_form_groups_in_both_directions() {
