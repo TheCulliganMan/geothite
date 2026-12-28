@@ -278,6 +278,11 @@ pub(super) fn bunting(m: &mut Model, name: &str) {
         m.hinge(tip, [s * if small { 22 } else { 40 }, if small { 35 } else { 42 + up * 18 }, -5]);
     }
     super::super::starter_sculpts::append(m, name);
+    if spiral {
+        // Three long swept weather vanes join the bird here. The existing
+        // body-local brush hinge becomes their aerodynamic base.
+        m.brush([0, 33, -11]);
+    }
     let (lid, _) = m.eye_joints(HEAD, y, 7);
     m.pair(lid, WHITE, [11, y, 24], [6, 7, 5]);
     m.eyes(HEAD, [0, y, 27], 11, 7);
