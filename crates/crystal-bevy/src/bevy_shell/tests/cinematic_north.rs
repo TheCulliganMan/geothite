@@ -676,3 +676,43 @@ fn cinematic_transmitter_real_tech_watches_lamp_before_clear() -> anyhow::Result
     assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(TECH));
     Ok(())
 }
+
+#[test]
+#[ignore = "actual two Route 9 seam arrivals after recovered meter; no earlier dungeon replay"]
+fn northern_rapids_guide_points_to_actual_depot_from_both_route_nine_lanes() {
+    const MAP:&str="MnGrandRapids";
+    const GUIDE:&str="MnN2NorthMnGrandRapidsTech";
+    const HEARD:&str="EVENT_MN_N2_RAPIDS_ARRIVAL";
+    const CLEARED:&str="EVENT_MN_DEPOT_CLEARED";
+    for y in [24,25] {
+        let (root,r,mut c)=fixture("MnR09C01R00",(62,y),&[REPORT,"EVENT_MN_DEPOT_FOREMAN_DEFEATED",
+            "EVENT_MN_DRILL_STOPPED","EVENT_MN_REED_MINE_DEFEATED","EVENT_MN_N2_RAIL_WARNING",METER],Some((6,"ENGINE_GLACIERBADGE")));
+        let map=&r.data().maps[MAP];
+        assert!(map.scripts.contains_key("MnN2NorthMnGrandRapidsRapidsStreetGuide"));
+        assert!(map.events.warps.iter().any(|w|(w.x,w.y)==(21,23)&&w.target_map_constant=="MN_GRAND_RAPIDS_SURVEY_DEPOT"));
+        assert!(map.events.warps.iter().any(|w|(w.x,w.y)==(9,21)&&w.target_map_constant=="MN_GRAND_RAPIDS_POKECENTER_1F"));
+        travel(&mut c,Right,MAP,(0,y));
+        page(&mut c,"MnN2NorthMnGrandRapidsArrivalText");
+        let s=c.snapshot().expect("actual street guide");
+        assert_eq!(s.visible_object_runtime_tiles[GUIDE],crystal_core::world::map::TilePosition::new(4,25));
+        assert_eq!(s.visible_object_facings[GUIDE],crystal_core::world::map::Direction::Right);
+        assert!(!event(&c,HEARD));assert!(!event(&c,CLEARED));
+        if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+            let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir).expect("proof folder");
+            let name=format!("27-rapids-depot-guide-{y}");
+            c.save(dir.join(format!("{name}.crystalsave"))).expect("actual local direction");
+            c=super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR",&name).expect("native frame");
+        }
+        super::winona::cinematic_read(&mut c,"MnN2NorthMnGrandRapidsArrivalText",&["SURVEY DEPOT","clock-front","NORTH","EAST","Pokemon Center"]);
+        assert!(event(&c,HEARD));assert!(!event(&c,CLEARED));
+        continue_in_place(&mut c,&root,&r,"rapids-route-nine-direction");
+        assert!(event(&c,HEARD));assert!(!c.snapshot().expect("Continue no replay").ui.text_window_open);
+        assert!(!c.snapshot().expect("guest departed").visible_object_runtime_tiles.contains_key(GUIDE));
+        if y==24 {
+            walk(&mut c,&r,(21,24));travel(&mut c,Up,"MnGrandRapidsSurveyDepot",(12,19));
+            page(&mut c,"MnN2NorthMnGrandRapidsSurveyDepotMeterEscortText");
+            assert!(!event(&c,CLEARED),"actual destination reached, reading still separate");
+            finish(&mut c);assert!(event(&c,CLEARED));
+        }
+    }
+}
