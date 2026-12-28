@@ -82,6 +82,7 @@ mod mixed_forest;
 mod minnesota_places;
 mod minnesota_skyline;
 mod minnesota_streets;
+mod rochester_seam_floor;
 mod mothlight;
 mod mountain_flanks;
 mod outdoor_water;

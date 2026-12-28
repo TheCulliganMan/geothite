@@ -3260,6 +3260,7 @@ struct GroundFinish<'a> {
     tower_courtyard: bool,
     urban_courtyards: bool,
     path_palette: Option<Palette>,
+    seam_understory: Option<super::rochester_seam_floor::Side>,
     city_paving: Option<Vec<u8>>,
     forest: bool,
     sunlit_grove: bool,
@@ -3539,6 +3540,7 @@ impl<'a> GroundFinish<'a> {
             // New Bark's pale gravel has a cool green cast in the native
             // drawing. Keep Route29's earth and coastal sand separate.
             path_palette: Palette::for_ground(map, frame.and_then(|f| f.snow_ground)),
+            seam_understory: None,
             city_paving,
             sunlit_grove: ((map.starts_with("Route") || map == "LakeOfRage")
                 && cells
@@ -3563,6 +3565,7 @@ impl<'a> GroundFinish<'a> {
         self.cerulean_pool = map == "CeruleanGym";
         self.urban_courtyards = map == "EcruteakCity";
         self.path_palette = Palette::for_ground(map, ground);
+        self.seam_understory = None;
         self.sunlit_grove = ((map.starts_with("Route") || map == "LakeOfRage") && johto)
             || matches!(map, "NationalPark" | "NationalParkBugContest");
         // A snow canopy can borrow the forest drawing. Its ground still
@@ -3659,6 +3662,11 @@ impl<'a> GroundFinish<'a> {
                 self.path_palette,
             ) {
                 color = mixed;
+            }
+            if material == GroundMaterial::Lawn && let Some(side)=self.seam_understory {
+                let local=[map_p[0]/self.geometry.tile_width,map_p[2]/self.geometry.tile_height];
+                let snow=self.path_palette.and_then(|p|p.regional_turf(local)).map_or(0.,|(_,snow)|snow);
+                color=side.pigment(color,local,snow);
             }
             let mut darkness = self.darkness(p);
             if self.sunlit_grove {
@@ -4425,6 +4433,12 @@ fn polish_world_surfaces_from_sources(
         if let Some(&(forest, johto)) = styles.get(map) {
             finish.select_source_style(map, map_origin, forest, johto, frame.and_then(|f| f.snow_ground));
         }
+        // A genuine tree's own level backing, not every lawn or crop near
+        // this connected town. The source owner is the geometric face, never
+        // the borrowed ground UV from farther across the route.
+        finish.seam_understory = if !background_floor && normal[1]>0.999 && positions.iter().all(|p|(p[1]-positions[0][1]).abs()<0.001) {
+            cell_at(geometry,midpoint.x,midpoint.z).and_then(|i|super::rochester_seam_floor::Side::owned(map,mesh.authored_cells.get(i).copied().flatten()))
+        } else {None};
         // Exposed Route13 shield/St Cloud granite cap. Replace only a complete
         // unclaimed, exact source plane; the terrace pass later lifts these
         // same coordinates with its existing actor datum. No overlay or new
@@ -8613,6 +8627,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: fast.sunlit_grove,
@@ -8746,6 +8761,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: fast.sunlit_grove,
@@ -8823,6 +8839,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: false,
@@ -8838,6 +8855,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: false,
@@ -8933,6 +8951,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: true,
@@ -8971,6 +8990,31 @@ mod tests {
     }
 
     #[test]
+    fn rochester_seam_understory_changes_only_authenticated_lawn_pigment() {
+        use crate::mesh::rochester_seam_floor::Side;
+        let f=frame(2,2,vec![source_with_tile(0x01,0,0,0x05);4]);
+        let g=geometry(&f);
+        for snow in [false,true] {
+            let mut farm=GroundFinish::new("MnR02C00R00",&f.tiles.iter().collect::<Vec<_>>(),&g,[119,30]);
+            farm.select_source_style("MnR02C00R00",[119,30],false,true,Some(snow));
+            let [w,e,n,s]=g.bounds(0,0).into();
+            let positions=[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]];
+            let mut clear=SurfaceMeshData::default();farm.append_surface(&mut clear,GroundMaterial::Lawn,positions);
+            let path=farm.color(GroundMaterial::Path,positions[0]);
+            let water=farm.color(GroundMaterial::Water,positions[0]);
+            farm.seam_understory=Some(Side::Route);
+            let mut joined=SurfaceMeshData::default();farm.append_surface(&mut joined,GroundMaterial::Lawn,positions);
+            assert_eq!(clear.positions,joined.positions);assert_eq!(clear.indices,joined.indices);
+            assert_ne!(clear.colors,joined.colors);
+            assert_eq!(farm.color(GroundMaterial::Path,positions[0]),path);
+            assert_eq!(farm.color(GroundMaterial::Water,positions[0]),water);
+            farm.select_source_style("MnR02C00R00",[119,30],false,true,Some(snow));
+            let mut unchanged=SurfaceMeshData::default();farm.append_surface(&mut unchanged,GroundMaterial::Lawn,positions);
+            assert_eq!(clear.colors,unchanged.colors);
+        }
+    }
+
+    #[test]
     fn route_floor_light_stays_map_anchored_and_preserves_other_surface_materials() {
         let f = frame(2, 2, vec![source_with_tile(0x01, 0, 0, 0x05); 4]);
         let g = geometry(&f);
@@ -8983,6 +9027,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: true,
@@ -9002,6 +9047,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: true,
@@ -9098,6 +9144,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: false,
@@ -9113,6 +9160,7 @@ mod tests {
             tower_courtyard: false,
             urban_courtyards: false,
             path_palette: None,
+            seam_understory: None,
             city_paving: None,
             forest: false,
             sunlit_grove: false,
