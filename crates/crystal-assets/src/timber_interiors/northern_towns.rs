@@ -294,6 +294,18 @@ impl DistrictRoom {
                         }
                     }
                 }
+                // The large bathymetry display has a raised cutaway and
+                // depth legend; all original native display cells stay solid.
+                if self.name=="MnWcnMilleLacsObservatory"
+                    && self.palette=="WcnMillePalette" && block==0x0a
+                    && (4..=9).contains(&x) && (2..=5).contains(&y)
+                {
+                    let (ix,iy)=(x-4,y-2);
+                    if name==format!("WcnMillelakeRelief{ix}_{iy}") {
+                        cell.set_classic(art,&format!("craft_MilleRelief{ix}_{iy}"),&self.palette)
+                            .context("Mille Lacs bathymetric exhibit finish")?;
+                    }
+                }
                 cells.push(Some(cell));
             }
         }
@@ -490,5 +502,33 @@ fn river_cabin_fixtures_preserve_released_fish_sign_and_lure_reward() -> Result<
     assert_eq!(changed,16);
     let mut wrong=blocks.clone();wrong[0]^=1;
     assert!(room.project(art,"house",5,&wrong)?.is_none());
+    Ok(())
+}
+
+#[cfg(test)]
+#[test]
+fn mille_lacs_bathymetric_exhibit_keeps_actual_sonar_and_shop() -> Result<()> {
+    let art=super::drawings()?;
+    let room=plan("MnWcnMilleLacsObservatory").expect("lake observatory");
+    let blocks=room.blocks()?;
+    assert_eq!((room.width(),room.height()),(8,6));
+    assert_eq!(room.signs.iter().map(|s|s.at).collect::<Vec<_>>(),[[6,5],[12,3]]);
+    assert_eq!(room.residents.iter().map(|r|r.at).collect::<Vec<_>>(),[[8,7],[11,8]]);
+    assert_eq!(room.shop.as_ref().unwrap().id,"MART_WCN_MILLE");
+    let projection=room.project(art,"house",8,&blocks)?.unwrap();
+    let mut changed=0;
+    for (i,cell) in projection.cells.iter().enumerate() {
+        let cell=cell.unwrap();
+        if cell.classic().name.starts_with("craft_MilleRelief") {
+            let (x,y)=(i%16,i/16);
+            assert!((4..=9).contains(&x)&&(2..=5).contains(&y));
+            assert_eq!(cell.block,0x0a);
+            assert_ne!(cell.classic().glyphs(),cell.glyphs());
+            changed+=1;
+        }
+    }
+    assert_eq!(changed,24);
+    let mut wrong=blocks.clone();wrong[0]^=1;
+    assert!(room.project(art,"house",8,&wrong)?.is_none());
     Ok(())
 }

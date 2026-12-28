@@ -10,6 +10,8 @@ mod warming_house;
 mod tackle_shop;
 #[path="river_cabin.rs"]
 mod river_cabin;
+#[path="mille_observatory.rs"]
+mod mille_observatory;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -47,6 +49,10 @@ pub(super) enum Kind {
     RiverBench,
     RiverChest,
     RiverOars,
+    MilleModel,
+    MilleSonar,
+    MilleCharts,
+    MilleConsole,
 }
 
 #[derive(Clone, Copy)]
@@ -128,6 +134,12 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(RiverChest,[6,4,2,2],b'S',[4,5]),
         f(RiverOars,[2,6,2,2],b'D',[4,5]),
     ];
+    const MILLE:&[Fixture]=&[
+        f(MilleModel,[4,2,6,4],b'D',[8,7]),
+        f(MilleSonar,[12,2,2,2],b'D',[8,7]),
+        f(MilleCharts,[2,6,2,2],b'D',[8,7]),
+        f(MilleConsole,[12,6,2,2],b'M',[8,7]),
+    ];
     match map {
         "MnMinneapolisPulseLab" => PULSE,
         "MnMinneapolisDeviceWorks" => DEVICE,
@@ -138,6 +150,7 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         "MnInternationalFallsWarmingHouse" => WARMING,
         "MnInternationalFallsTackleShop" => TACKLE,
         "MnGrandRapidsRiverCabin" => RIVER,
+        "MnWcnMilleLacsObservatory" => MILLE,
         _ => &[],
     }
 }
@@ -164,6 +177,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             tackle_shop::floor(k);
         } else if plans()[k.plot.plan].map=="MnGrandRapidsRiverCabin" {
             river_cabin::floor(k);
+        } else if plans()[k.plot.plan].map=="MnWcnMilleLacsObservatory" {
+            mille_observatory::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -186,7 +201,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -219,7 +234,19 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 276);
+        assert_eq!(count, 312);
+        let mille=plans().iter().find(|p|p.map=="MnWcnMilleLacsObservatory").unwrap();
+        assert_eq!((mille.width,mille.height),(16,12));
+        let mille_groups=fixtures(&mille.map);
+        assert_eq!(mille_groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),36);
+        for z in 2..8 {for x in 2..14 {
+            let intended=((4..=9).contains(&x)&&(2..=5).contains(&z)) ||
+                ((12..=13).contains(&x)&&((2..=3).contains(&z)||(6..=7).contains(&z))) ||
+                ((2..=3).contains(&x)&&(6..=7).contains(&z));
+            assert_eq!(mille_groups.iter().filter(|f|owns(f,x,z,mille.role(x,z))).count(),usize::from(intended));
+            if intended {assert_eq!(mille.cell(x,z).unwrap().0,0x0a);}
+        }}
+        assert_eq!(mille.role(8,7),b'.');
         let cabin=plans().iter().find(|p|p.map=="MnGrandRapidsRiverCabin").unwrap();
         assert_eq!((cabin.width,cabin.height),(10,10));
         let cabin_groups=fixtures(&cabin.map);
