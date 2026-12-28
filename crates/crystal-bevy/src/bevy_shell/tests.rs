@@ -874,3 +874,6 @@ mod route6_pool_lure;
 
 #[path = "tests/mille_seam.rs"]
 mod mille_seam;
+
+#[path = "tests/tile_usage_ledger.rs"]
+mod tile_usage_ledger;
