@@ -167,6 +167,108 @@ pub fn seasonal_raw_at(map: &str, tile: TilePosition, raw: u8) -> bool {
 
 pub fn ice_fisher(id: &str) -> bool { id.starts_with("MN_ICE_FISHER_") }
 
+/// Extra interior fishing openings were individually selected from the real
+/// connected native standing-water components. Each lies in a complete
+/// water ring, at least three cells from a seam, and leaves the original
+/// ice component connected; no raw actor/event/warp overlaps.
+pub fn interior_ice_holes(map:&str)->&'static [(i16,i16)] {
+    match map {
+        "MnBemidji" => &[(41,40),(44,30)],
+        "MnBoundarySafariC00R00" => &[(43,33),(46,19),(51,39),(60,44),(13,21)],
+        "MnBoundarySafariC00R01" => &[(50,32),(22,24),(54,20),(12,29),(44,41),(40,30),(17,43)],
+        "MnBoundarySafariC00R02" => &[(35,9)],
+        "MnBoundarySafariC01R00" => &[(9,40),(48,11),(32,43),(8,12)],
+        "MnBoundarySafariC01R01" => &[(12,34),(7,25),(20,28),(19,41),(35,6),(49,13)],
+        "MnBoundarySafariC01R02" => &[(25,6),(14,5),(50,4)],
+        "MnBoundaryWaters" => &[(8,12),(12,8)],
+        "MnBrainerd" => &[(52,10),(55,14)],
+        "MnDetroitLakes" => &[(4,31)],
+        "MnEly" => &[(7,12)],
+        "MnLakeItasca" => &[(37,14),(26,40)],
+        "MnLayeredFen" => &[(14,19),(9,6)],
+        "MnLeechLake" => &[(47,16),(40,33),(53,13)],
+        "MnMankato" => &[(35,26),(40,10)],
+        "MnMilleLacs" => &[(28,31),(41,33),(42,13)],
+        "MnMinneapolis" => &[(10,40),(26,60)],
+        "MnR05C00R00" => &[(9,7)],
+        "MnR05C00R01" => &[(51,14)],
+        "MnR06C00R00" => &[(9,37),(18,41),(16,5)],
+        "MnR06C00R01" => &[(33,4),(20,3),(52,29)],
+        "MnR07C00R00" => &[(36,26),(44,19),(57,26),(27,43),(8,9)],
+        "MnR07C00R01" => &[(40,31),(54,27),(35,7),(41,14),(10,23)],
+        "MnR08C00R00" => &[(20,22),(49,20),(60,32)],
+        "MnR08C00R01" => &[(45,20),(52,29),(41,12),(40,31)],
+        "MnR08C01R01" => &[(3,20),(3,27)],
+        "MnR09C00R00" => &[(57,31),(13,7)],
+        "MnR09C01R00" => &[(3,31),(56,4),(55,32)],
+        "MnR09C01R01" => &[(13,15)],
+        "MnR10C00R00" => &[(59,32)],
+        "MnR10C01R00" => &[(17,33),(3,35)],
+        "MnR12C00R00" => &[(31,26),(50,15),(26,10)],
+        "MnR12C00R01" => &[(13,3)],
+        "MnR13C00R00" => &[(11,15),(47,43)],
+        "MnR13C00R01" => &[(52,16),(54,5)],
+        "MnR13C00R02" => &[(50,18),(11,18)],
+        "MnR14C00R00" => &[(7,9)],
+        "MnR15C00R00" => &[(33,8),(37,21),(39,32)],
+        "MnR17C00R00" => &[(33,29),(18,12)],
+        "MnR17C00R01" => &[(28,25),(22,10)],
+        "MnR18C00R00" => &[(38,39),(45,47),(19,51),(28,44),(50,57),(44,31),(44,74),(30,32),(52,40),(23,71),(37,24)],
+        "MnR18C01R00" => &[(7,47),(6,59),(7,27)],
+        "MnR19C00R00" => &[(50,36),(11,18),(27,13)],
+        "MnR20C00R00" => &[(10,17),(44,20),(24,16),(32,23),(39,7)],
+        "MnR20C01R00" => &[(43,12),(6,9),(30,20),(38,17),(30,40)],
+        "MnR20C01R01" => &[(30,10)],
+        "MnRainyRiverIcefields" => &[(25,18),(38,28),(45,33)],
+        "MnTallTaleTrail" => &[(14,14)],
+        _=>&[],
+    }
+}
+
+/// Seasonal two-by-two ice fishing houses. Each originates at an aligned
+/// metatile and has a navigable ring of real ice. No collision/art persists
+/// after thaw; they are small closed shelters, not new warp destinations.
+pub fn ice_shack_origins(map:&str)->&'static [(i16,i16)] {
+    match map {
+        "MnBemidji" => &[(40,42)],
+        "MnBoundarySafariC00R00" => &[(42,30)],
+        "MnBoundarySafariC00R01" => &[(52,32),(24,24)],
+        "MnBoundarySafariC01R00" => &[(8,42)],
+        "MnBoundarySafariC01R01" => &[(14,34),(6,22)],
+        "MnBoundarySafariC01R02" => &[(24,8)],
+        "MnBoundaryWaters" => &[(10,12)],
+        "MnBrainerd" => &[(54,10)],
+        "MnDetroitLakes" => &[(4,28)],
+        "MnLakeItasca" => &[(38,10)],
+        "MnLeechLake" => &[(46,18)],
+        "MnMilleLacs" => &[(28,28)],
+        "MnR06C00R00" => &[(8,34)],
+        "MnR06C00R01" => &[(32,6)],
+        "MnR07C00R00" => &[(38,26)],
+        "MnR07C00R01" => &[(40,28)],
+        "MnR08C00R00" => &[(20,18)],
+        "MnR08C00R01" => &[(44,22)],
+        "MnR09C00R00" => &[(56,28)],
+        "MnR10C01R00" => &[(18,30)],
+        "MnR12C00R00" => &[(30,28)],
+        "MnR13C00R00" => &[(10,12)],
+        "MnR13C00R01" => &[(54,16)],
+        "MnR15C00R00" => &[(32,10)],
+        "MnR18C00R00" => &[(38,36),(44,44),(18,48)],
+        "MnR18C01R00" => &[(6,44)],
+        "MnR20C00R00" => &[(10,14)],
+        "MnR20C01R00" => &[(42,14)],
+        "MnRainyRiverIcefields" => &[(24,20)],
+        _=>&[],
+    }
+}
+
+pub fn ice_shack_origin(map:&str,tile:TilePosition)->Option<TilePosition> {
+    ice_shack_origins(map).iter().find_map(|&(x,y)|
+        ((x..=x+1).contains(&tile.x)&&(y..=y+1).contains(&tile.y))
+            .then_some(TilePosition::new(x,y)))
+}
+
 /// Intentional one-tile fishing openings. Never open a hole on an actor's tile
 /// or across a map seam; native collision is checked before using this mask.
 pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool {
@@ -245,7 +347,7 @@ pub fn ice_hole(map: &str, tile: TilePosition, width: u16, height: u16) -> bool 
         "MnRainyRiverIcefields" => &[(14,8),(53,37)], // 692 water/ice
         _ => &[],
     };
-    holes.contains(&(x,y))
+    holes.contains(&(x,y)) || interior_ice_holes(map).contains(&(x,y))
 }
 
 pub fn phase_for(map: &str, snow: bool, surf_badge: bool, position_on_surface: bool,
@@ -272,6 +374,7 @@ pub fn effective_permission(map: &str, phase: Phase, tile: TilePosition,
     if phase == Phase::Open {
         return if matches!(raw, permissions::WATER | permissions::WATER_21) { raw } else { permissions::WATER };
     }
+    if ice_shack_origin(map,tile).is_some() { return permissions::WALL; }
     // The lower sculpture pond is ornamental and enclosed. The actual
     // Rose Walk runtime overlay adds the upper pond's public piers; that
     // separate natural/fishing pond uses the ordinary seasonal rules.
@@ -313,7 +416,7 @@ mod tests {
     fn minneapolis_only_standing_water_freezes_around_its_flows() {
         let map="MnMinneapolis";
         let pos=|(x,y)|TilePosition::new(x,y);
-        for p in [(10,40),(23,60),(14,32),(15,32),(14,33),(15,33)] {
+        for p in [(11,40),(23,60),(14,32),(15,32),(14,33),(15,33)] {
             assert_eq!(effective_permission(map,Phase::Frozen,pos(p),80,64,permissions::WATER),permissions::FLOOR);
             assert_eq!(effective_permission(map,Phase::FrozenLocked,pos(p),80,64,permissions::WATER),permissions::WALL);
             assert_eq!(effective_permission(map,Phase::Open,pos(p),80,64,permissions::WATER),permissions::WATER);
@@ -366,6 +469,33 @@ mod tests {
         for map in ["MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
             assert!(!seasonal_water_map(map));
             assert_eq!(effective_permission(map,Phase::Frozen,p(24,24),64,48,permissions::WATER),permissions::WATER);
+        }
+    }
+
+    #[test]
+    fn middle_ice_openings_and_shacks_obey_live_snow_only_collision() {
+        for (map,p,origin) in [
+            ("MnLeechLake",(47,16),(46,18)),
+            ("MnMilleLacs",(28,31),(28,28)),
+            ("MnR18C00R00",(38,39),(38,36)),
+            ("MnRainyRiverIcefields",(25,18),(24,20)),
+        ] {
+            let hole=TilePosition::new(p.0,p.1);
+            assert!(interior_ice_holes(map).contains(&p));
+            assert!(ice_hole(map,hole,128,128));
+            for dx in 0..=1{ for dy in 0..=1{
+                let at=TilePosition::new(origin.0+dx,origin.1+dy);
+                assert_eq!(ice_shack_origin(map,at),Some(TilePosition::new(origin.0,origin.1)));
+                assert!(!ice_hole(map,at,128,128));
+                assert_eq!(effective_permission(map,Phase::Frozen,at,128,128,permissions::WATER),permissions::WALL);
+                assert_eq!(effective_permission(map,Phase::FrozenLocked,at,128,128,permissions::WATER),permissions::WALL);
+                assert_eq!(effective_permission(map,Phase::Open,at,128,128,permissions::WATER),permissions::WATER);
+            }}
+            assert_eq!(effective_permission(map,Phase::Frozen,hole,128,128,permissions::WATER),permissions::WATER);
+        }
+        for map in ["MnDuluth","MnGrandMarais","MnR11C01R00","MnR11C01R01","MnR11C01R02","MnR11C01R03"] {
+            assert!(ice_shack_origins(map).is_empty());
+            assert!(interior_ice_holes(map).is_empty());
         }
     }
 

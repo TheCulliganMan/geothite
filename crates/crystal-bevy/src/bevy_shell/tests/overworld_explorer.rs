@@ -3832,7 +3832,7 @@ fn route17_native_seasonal_ice_ponds_match_adjacent_frozen_lakes_and_preserve_ho
         let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
         let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native Route17 old ice")?;
         ensure!(map.attributes.tileset_name=="mn_winter_border_pines","authentic old outdoor ice bank");
-        let mut sites=Vec::new();let mut holes=Vec::new();
+        let mut sites=Vec::new();let mut holes=Vec::new();let mut new_holes=0;let mut shacks=0;
         for y in 0..h*4{for x in 0..w*4{
             let b=original[y/4*w+x/4];let g=layout[b as usize*16+y%4*4+x%4];let role=&ts.collision[&format!("{b:02x}")][y%4/2*2+x%4/2];
             if role!="ICE" {continue;}
@@ -3842,11 +3842,12 @@ fn route17_native_seasonal_ice_ponds_match_adjacent_frozen_lakes_and_preserve_ho
             ensure!(winter_water::seasonal_raw_at(name,p,raw),"legacy authored ice is genuinely seasonal");
             ensure!(winter_water::effective_permission(name,Phase::Open,p,mw,mh,raw)==permissions::WATER,"actual thaw remains water");
             let is_hole=winter_water::ice_hole(name,p,mw,mh);
-            let expected=if is_hole{permissions::WATER}else{permissions::FLOOR};
+            let shack=winter_water::ice_shack_origin(name,p).is_some();
+            let expected=if is_hole{permissions::WATER}else if shack{permissions::WALL}else{permissions::FLOOR};
             ensure!(winter_water::effective_permission(name,Phase::Frozen,p,mw,mh,raw)==expected&&winter_water::effective_permission(name,Phase::FrozenLocked,p,mw,mh,raw)==expected,"outdoor ice and existing rod hole permissions");
-            if is_hole{holes.push((x as u32*8,y as u32*8));}else{sites.push((x as u32*8,y as u32*8));}
+            if shack {shacks+=1;} else if is_hole{if winter_water::interior_ice_holes(name).contains(&(p.x,p.y)){new_holes+=1;}holes.push((x as u32*8,y as u32*8));}else{sites.push((x as u32*8,y as u32*8));}
         }}
-        ensure!(sites.len()==nonhole&&sites.len()+holes.len()==total,"actual native old seasonal ice footprint");
+        ensure!(sites.len()+new_holes+shacks==nonhole&&sites.len()+holes.len()+shacks==total,"actual native old seasonal ice footprint");
         let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
         for hour in [12,22]{
             let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
@@ -3860,7 +3861,7 @@ fn route17_native_seasonal_ice_ponds_match_adjacent_frozen_lakes_and_preserve_ho
                 water_pixels+=(0..64).filter(|n|clear.get_pixel(x+n%8,y+n/8).0[..3]==open).count();
                 fractures+=(0..64).filter(|n|frozen.get_pixel(x+n%8,y+n/8).0[..3]==ice[2]).count();
             }
-            ensure!(verified==nonhole&&water_pixels>nonhole*64*70/100&&fractures>100,"actual {name} ice/thaw receipt {verified}/{nonhole}, water={water_pixels}, cracks={fractures}, hour={hour}");
+            ensure!(verified==sites.len()&&water_pixels>sites.len()*64*70/100&&fractures>100,"actual {name} ice/thaw receipt {verified}/{nonhole}, water={water_pixels}, cracks={fractures}, hour={hour}");
             if !holes.is_empty(){ensure!(holes.iter().any(|&(x,y)|(0..64).any(|n|frozen.get_pixel(x+n%8,y+n/8).0[..3]==deep_hole)),"existing deep water rod hole changed");}
             if let Some(dir)=env::var_os("NORTHSTAR_R17_ICE_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
         }
@@ -3884,7 +3885,7 @@ fn late_northern_native_legacy_ice_matches_frozen_lakes_and_preserves_holes() ->
         let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
         let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native northern legacy ice")?;
         ensure!(map.attributes.tileset_name==bank,"authentic old outdoor ice bank");
-        let mut sites=Vec::new();let mut holes=Vec::new();
+        let mut sites=Vec::new();let mut holes=Vec::new();let mut new_holes=0;let mut shacks=0;
         for y in 0..h*4{for x in 0..w*4{
             let b=original[y/4*w+x/4];let g=layout[b as usize*16+y%4*4+x%4];let role=&ts.collision[&format!("{b:02x}")][y%4/2*2+x%4/2];
             if role!="ICE" {continue;}
@@ -3894,11 +3895,12 @@ fn late_northern_native_legacy_ice_matches_frozen_lakes_and_preserves_holes() ->
             ensure!(winter_water::seasonal_raw_at(name,p,raw),"legacy authored ice is genuinely seasonal");
             ensure!(winter_water::effective_permission(name,Phase::Open,p,mw,mh,raw)==permissions::WATER,"actual thaw remains water");
             let is_hole=winter_water::ice_hole(name,p,mw,mh);
-            let expected=if is_hole{permissions::WATER}else{permissions::FLOOR};
+            let shack=winter_water::ice_shack_origin(name,p).is_some();
+            let expected=if is_hole{permissions::WATER}else if shack{permissions::WALL}else{permissions::FLOOR};
             ensure!(winter_water::effective_permission(name,Phase::Frozen,p,mw,mh,raw)==expected&&winter_water::effective_permission(name,Phase::FrozenLocked,p,mw,mh,raw)==expected,"outdoor ice and existing rod hole permissions");
-            if is_hole{holes.push((x as u32*8,y as u32*8));}else{sites.push((x as u32*8,y as u32*8));}
+            if shack {shacks+=1;} else if is_hole{if winter_water::interior_ice_holes(name).contains(&(p.x,p.y)){new_holes+=1;}holes.push((x as u32*8,y as u32*8));}else{sites.push((x as u32*8,y as u32*8));}
         }}
-        ensure!(sites.len()==nonhole&&sites.len()+holes.len()==total,"actual native old seasonal ice footprint");
+        ensure!(sites.len()+new_holes+shacks==nonhole&&sites.len()+holes.len()+shacks==total,"actual native old seasonal ice footprint");
         let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
         for hour in [12,22]{
             let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
@@ -3912,8 +3914,8 @@ fn late_northern_native_legacy_ice_matches_frozen_lakes_and_preserves_holes() ->
                 water_pixels+=(0..64).filter(|n|clear.get_pixel(x+n%8,y+n/8).0[..3]==open).count();
                 fractures+=(0..64).filter(|n|frozen.get_pixel(x+n%8,y+n/8).0[..3]==ice[2]).count();
             }
-            let expected_visible=if name=="MnRainyRiverIcefields"{nonhole*85/100}else{nonhole};
-            ensure!(verified>=expected_visible&&water_pixels>nonhole*64*65/100&&(fractures>0||nonhole<64),"actual {name} ice/thaw receipt {verified}/{nonhole}, water={water_pixels}, cracks={fractures}, hour={hour}");
+            let expected_visible=if name=="MnRainyRiverIcefields"{sites.len()*85/100}else{sites.len()};
+            ensure!(verified>=expected_visible&&water_pixels>sites.len()*64*65/100&&(fractures>0||sites.len()<64),"actual {name} ice/thaw receipt {verified}/{nonhole}, water={water_pixels}, cracks={fractures}, hour={hour}");
             if !holes.is_empty(){ensure!(holes.iter().any(|&(x,y)|(0..64).any(|n|frozen.get_pixel(x+n%8,y+n/8).0[..3]==deep_hole)),"existing deep water rod hole changed");}
             if let Some(dir)=env::var_os("NORTHSTAR_LATE_NORTHERN_ICE_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
         }
