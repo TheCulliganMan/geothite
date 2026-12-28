@@ -78,6 +78,7 @@ pub(super) struct Art<'a> {
     snow: bool,
     roles: Vec<[Role; 4]>,
     forests: Vec<bool>,
+    canopy_clearings: std::collections::BTreeSet<(i32,i32)>,
     chart: [i32; 2],
     joins: [bool; 4],
     base_lawn: Color,
@@ -207,6 +208,7 @@ impl<'a> Art<'a> {
             snow,
             roles,
             forests,
+            canopy_clearings: super::super::building_pixels::canopy_clearings(source.map,source.tileset),
             chart,
             joins,
             base_lawn,
@@ -249,6 +251,7 @@ impl<'a> Art<'a> {
         // Never extend the paint into the other section's actual walking
         // square: only its own verified forest roles can draw the crown.
         self.joined_point(x * 2, y * 2)
+            .filter(|&(a,b)| !self.canopy_clearings.contains(&(a.div_euclid(2),b.div_euclid(2))))
             .and_then(|(a, b)| self.block(a, b))
             .is_some_and(|b| self.forests.get(usize::from(b)).copied().unwrap_or(false))
     }
@@ -466,6 +469,7 @@ impl<'a> Art<'a> {
             self.region,
             Region::Farm | Region::RedRiver | Region::Kettle
         ) && self.forests.get(usize::from(b)).is_some_and(|f| *f)
+            && !self.canopy_clearings.contains(&(x.div_euclid(2), y.div_euclid(2)))
         {
             let style = match self.region {
                 Region::Driftless | Region::Valley | Region::Park => 0,
@@ -1291,6 +1295,7 @@ mod tests {
             light: Light::Day,
             snow: false,
             roles,
+            canopy_clearings: Default::default(),
             forests: vec![false; 0x85],
             chart: [0, 0],
             joins: [false; 4],
@@ -1376,6 +1381,7 @@ mod tests {
             light: Light::Day,
             snow: true,
             roles: vec![[Role::Wall; 4]; 11],
+            canopy_clearings: Default::default(),
             forests: vec![false; 11],
             chart: [0, 0],
             joins: [false; 4],
@@ -1457,6 +1463,7 @@ mod tests {
             light: Light::Day,
             snow: false,
             roles: vec![[Role::Floor; 4]; 2],
+            canopy_clearings: Default::default(),
             forests: vec![false; 2],
             chart: [0, 0],
             joins: [false; 4],

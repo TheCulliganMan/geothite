@@ -467,6 +467,7 @@ pub(super) struct Art<'a> {
     stand: Stand,
     light: Light,
     snow: bool,
+    canopy_clearings: std::collections::BTreeSet<(i32,i32)>,
 }
 impl<'a> Art<'a> {
     pub(super) fn new(
@@ -587,6 +588,7 @@ impl<'a> Art<'a> {
             stand: stand_for(name, env),
             light,
             snow,
+            canopy_clearings: super::super::building_pixels::canopy_clearings(source.map,source.tileset),
         })
     }
     fn is_forest(&self, x: i32, y: i32) -> bool {
@@ -599,6 +601,7 @@ impl<'a> Art<'a> {
             return false;
         }
         let (x, y) = (x.clamp(0, w - 1), y.clamp(0, h - 1));
+        if self.canopy_clearings.contains(&(x,y)) {return false;}
         self.blocks
             .get((y / 2 * self.width + x / 2) as usize)
             .and_then(|&b| self.forest.get(usize::from(b)))

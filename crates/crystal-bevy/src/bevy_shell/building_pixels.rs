@@ -14,6 +14,26 @@ mod water;
 
 pub(super) use nightlife::Nightlife;
 
+/// Exact active scenery clearings, sharing the same live plot/footprint
+/// validator as the compositor. Movement coordinates, never global glyph IDs.
+/// A covered four-glyph WALL square cannot host a partially covered crown.
+pub(super) fn canopy_clearings(
+    map: &crate::RuntimeMapCatalogSnapshot,
+    tileset: &crate::RuntimeTilesetCatalogSnapshot,
+) -> std::collections::BTreeSet<(i32,i32)> {
+    let mut cells=std::collections::BTreeSet::new();
+    for plot in plots::build(map,tileset).into_iter().filter(|p|p.replaces_forest()) {
+        for y in (plot.y..plot.y+plot.height).step_by(2) {
+            for x in (plot.x..plot.x+plot.width).step_by(2) {
+                if [(0,0),(1,0),(0,1),(1,1)].into_iter().all(|(dx,dy)|plot.covers(x+dx,y+dy)) {
+                    cells.insert((x.div_euclid(2),y.div_euclid(2)));
+                }
+            }
+        }
+    }
+    cells
+}
+
 /// Borrow the current map's already-coloured terrain only while rasterizing a plot.
 pub(super) struct Street<'a> {
     pub(super) map: &'a crate::RuntimeMapCatalogSnapshot,
