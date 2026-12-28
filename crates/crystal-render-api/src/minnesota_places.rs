@@ -77,6 +77,8 @@ pub fn mankato_slab_print(print:&Print)->bool {outdoors::mankato_slab_print(prin
 /// The original Winona clinic-side stepping-stone print, not the wharf stencil.
 pub fn winona_forecourt_slabs(print:&Print)->bool {outdoors::winona_forecourt_slabs(print)}
 
+/// Exact original Rochester worn-stone path seams, not a new stepping prop.
+pub fn rochester_stone_seams(print:&Print)->bool{outdoors::rochester_stone_seams(print)}
 /// Authentic fallen maple leaf litter, never an architectural emblem.
 pub fn maple_print(print:&Print)->bool {outdoors::maple(print)}
 

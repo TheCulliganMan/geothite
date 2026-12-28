@@ -137,6 +137,39 @@ impl TileArt<'_> {
         }
     }
 
+    fn rochester_seams(&mut self) {
+        // The native six oblong worn limestone seams are FLUSH surface
+        // details, not raised pallets or trip edges. Preserve their original
+        // exact staggered positions and length with broken matte boundaries.
+        let [light, mid, shadow, _] = [0, 1, 2, 3].map(|i| self.tint(i));
+        for (i, (x, z, rx, rz)) in [
+            (7.5, 2.5, 4.7, 1.30),
+            (10.5, 6.5, 3.9, 1.35),
+            (6.5, 11.5, 5.15, 1.32),
+            (8.9, 16.5, 5.1, 1.33),
+            (9.5, 21.5, 3.65, 1.22),
+            (3.9, 26.5, 2.8, 1.20),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let ring = |j: usize, r: f32| {
+                let a = TAU * j as f32 / 12.;
+                let jitter = 0.89 + ((i * 11 + j * 7) % 7) as f32 * 0.026;
+                [x + a.cos() * rx * r * jitter, z + a.sin() * rz * r * jitter]
+            };
+            for j in 0..12 {
+                let k = (j + 1) % 12;
+                // A shallow stone edge instead of a saturated solid border.
+                self.flat(&[[x, z], ring(j, 1.), ring(k, 1.)], 0.008, shadow);
+                self.flat(
+                    &[[x, z], ring(j, 0.84), ring(k, 0.84)],
+                    0.015,
+                    if (i + j) % 7 == 0 { light } else { mid },
+                );
+            }
+        }
+    }
     fn service_seal(&mut self, shop: bool) {
         let [light, trim, ink, deep] = [0, 1, 2, 3].map(|i| self.tint(i));
         // Original open corners leave the actual paving visible. Keep their
@@ -430,16 +463,17 @@ pub(super) fn append(
 ) -> bool {
     let owner = region.map_or(surface.frame.map_id.as_ref(), |r| r.map_id.as_ref());
     let winona = owner == "MnWinona" && minnesota_places::winona_forecourt_slabs(&print);
-    if owner != "MnMankato" && !winona {
+    let rochester = owner == "MnRochester" && minnesota_places::rochester_stone_seams(&print);
+    if owner != "MnMankato" && !winona && !rochester {
         return false;
     }
-    let kind = if winona {
+    let kind = if winona || rochester {
         None
     } else {
         minnesota_places::mankato_print(&print)
     };
     let slabs = winona || minnesota_places::mankato_slab_print(&print);
-    if kind.is_none() && !slabs {
+    if kind.is_none() && !slabs && !rochester {
         return false;
     }
     let origin = region.map_or(IVec2::ZERO, |r| r.origin);
@@ -460,6 +494,7 @@ pub(super) fn append(
     }
     let wheel = matches!(kind, Some(MankatoPrint::Millwheel));
     let (b, glyph) = if slabs
+        || rochester
         || matches!(
             kind,
             Some(
@@ -489,6 +524,10 @@ pub(super) fn append(
                     && !t.priority
                     && (if winona {
                         winona_slab_cell(s, local.x + x, local.y + y)
+                    } else if rochester {
+                        matches!(s.tileset_id.as_ref(), "johto" | "johto_modern")
+                            && s.metatile_id == 1
+                            && s.tile_index == 6
                     } else if wheel {
                         s.tileset_id.as_ref() == "johto"
                             && wheel_source(local.x + x, local.y + y, s.metatile_id, s.tile_index)
@@ -573,6 +612,17 @@ pub(super) fn append(
             ]
         };
     }
+    if rochester {
+        // LCD original is a subtle warm limestone seam near the civic court,
+        // not saturated yellow slats. Reduce color contrast softly while
+        // retaining its original relative light/dark pigments.
+        for c in &mut colors {
+            let l = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
+            for v in &mut c[..3] {
+                *v = *v * 0.48 + l * 0.52;
+            }
+        }
+    }
     let mut art = TileArt {
         mesh: out,
         west,
@@ -593,6 +643,7 @@ pub(super) fn append(
         Some(MankatoPrint::Fern) => art.fern(),
         Some(MankatoPrint::Clover) => art.clover(),
         None if slabs => art.slabs(),
+        None if rochester => art.rochester_seams(),
         _ => return false,
     }
     true
@@ -702,6 +753,72 @@ mod tests {
             let mut altered = print;
             altered.inks[0][0] ^= 1;
             assert!(!render(&f, altered).0, "not the authentic pigment identity");
+        }
+    }
+    #[test]
+    fn exact_rochester_three_worn_path_seams_remain_flush_and_source_bound() {
+        let mut prints = Vec::new();
+        minnesota_places::draw("MnRochester", &mut |p| {
+            if minnesota_places::rochester_stone_seams(&p) {
+                prints.push(p);
+            }
+        });
+        assert_eq!(prints.len(), 3);
+        for print in prints {
+            let w = 2usize;
+            let h = 4usize;
+            let mut f = frame(
+                w as u32,
+                h as u32,
+                (0..w * h)
+                    .map(|i| {
+                        let x = print.x * 2 + (i % w) as i32;
+                        let y = print.y * 2 + (i / w) as i32;
+                        let mut s = source_with_tile(1, (x % 4) as u8, (y % 4) as u8, 6);
+                        s.tileset_id = "johto_modern".into();
+                        s
+                    })
+                    .collect(),
+            );
+            f.map_id = "MnRochester".into();
+            f.grid_origin = IVec2::new(print.x * 2, print.y * 2);
+            let grid = GridGeometry {
+                width: w,
+                height: h,
+                tile_width: 8.,
+                tile_height: 8.,
+                origin_x: 0.,
+                origin_z: 0.,
+            };
+            let run = |f: &VisualWorldFrame| {
+                let cells = f.tiles.iter().collect::<Vec<_>>();
+                let heights = vec![0.; cells.len()];
+                let shapes = vec![CellShape::Flat; cells.len()];
+                let view = Surface {
+                    frame: f,
+                    grid: &grid,
+                    field: None,
+                    shapes: &shapes,
+                    heights: &heights,
+                };
+                let mut out = SurfaceMeshData::default();
+                assert!(append(&view, &mut out, &cells, None, print));
+                out
+            };
+            f.snow_ground = Some(false);
+            let clear = run(&f);
+            f.snow_ground = Some(true);
+            let snow = run(&f);
+            assert_eq!(clear.positions, snow.positions);
+            assert_ne!(clear.colors, snow.colors);
+            assert_eq!(clear.positions.len(), 432);
+            assert!(clear.positions.iter().all(|p| p[0] > 0.
+                && p[0] < 16.
+                && p[2] > 0.
+                && p[2] < 32.
+                && p[1] < 0.1));
+            f.tiles[0].source.tile_index = 5;
+            assert!(run(&f).positions.is_empty());
         }
     }
     #[test]
