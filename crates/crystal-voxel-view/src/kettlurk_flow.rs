@@ -31,7 +31,7 @@ pub(crate) fn liquid_pigment(label: &str, weights: [f32; 3]) -> [f32; 3] {
         "curved web finger" => (0.23, 0.50),
         l if l.starts_with("jagged base spray blade") => (0.15, 0.42),
         "dark angular inner current cut" | "dark angular upper current cut" => (0.10, 0.33),
-        "angular water mask" => (0.32, 0.48),
+        "angular water mask" => (0.48, 0.48),
         _ => (0.61, 0.65),
     };
     let w = white * white_transfer;
@@ -163,7 +163,7 @@ fn sample(u: f32, v: f32) -> WaveSample {
         albedo: 1. - surface * ((1. - foam) * (0.05 - 0.035 * glint)
             + foam * (0.12 * (1. - foam_ripple))),
         roughness: (1. - surface) * 0.94
-            + surface * ((1. - foam) * (0.26 + 0.065 * (1. - glint)) + foam * 0.83),
+            + surface * ((1. - foam) * (0.205 + 0.083 * (1. - glint)) + foam * 0.85),
         // Soft cyan scattered light through the body, with narrow
         // advancing highlights instead of hard black/glossy contrast.
         glint: surface * (1. - foam) * (0.16 + 0.72 * glint + 0.12 * capillary),
@@ -295,8 +295,8 @@ impl Surface {
             || m.metallic_roughness_texture.as_ref() != wet.then_some(&self.roughness)
             || m.emissive_texture.as_ref() != wet.then_some(&self.glints)
             || m.perceptual_roughness != if wet { 1. } else { 0.92 }
-            || m.reflectance != if wet { 0.35 } else { 0.15 }
-            || m.diffuse_transmission != if wet { 0.18 } else { 0. }
+            || m.reflectance != if wet { 0.28 } else { 0.15 }
+            || m.diffuse_transmission != if wet { 0.27 } else { 0. }
             || m.ior != if wet { 1.333 } else { 1.5 }
             || m.uv_transform != if enabled { uv } else { Affine2::IDENTITY }
     }
@@ -306,11 +306,11 @@ impl Surface {
         m.metallic_roughness_texture = wet.then(|| self.roughness.clone());
         m.emissive_texture = wet.then(|| self.glints.clone());
         m.perceptual_roughness = if wet { 1. } else { 0.92 };
-        m.reflectance = if wet { 0.35 } else { 0.15 };
+        m.reflectance = if wet { 0.28 } else { 0.15 };
         // Opaque depth and contact stay native. The inexpensive flipped
         // diffuse lobe suggests internally scattered water light without
         // a screen-space transmission pass or transparent sorting.
-        m.diffuse_transmission = if wet { 0.18 } else { 0. };
+        m.diffuse_transmission = if wet { 0.27 } else { 0. };
         m.ior = if wet { 1.333 } else { 1.5 };
         m.uv_transform = if enabled { uv } else { Affine2::IDENTITY };
     }
@@ -369,7 +369,8 @@ mod tests {
             material.metallic_roughness_texture.is_some() && material.emissive_texture.is_some()
         );
         assert!(!surface.needs_update(&material, true, true, uv));
-        assert_eq!(material.diffuse_transmission, 0.18);
+        assert_eq!(material.diffuse_transmission, 0.27);
+        assert_eq!(material.reflectance, 0.28);
         assert_eq!(material.ior, 1.333);
         assert_eq!(material.specular_transmission, 0.);
         surface.apply(&mut material, false, true, uv);

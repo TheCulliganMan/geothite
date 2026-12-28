@@ -774,6 +774,31 @@ mod tests {
     }
 
     #[test]
+    fn kettlurk_water_volume_continues_smoothly_through_real_loft_elbows() {
+        let mut abrupt = 0usize;
+        let mut volumes = 0;
+        for p in KETTLURK.parts.iter().filter(|p|
+            matches!(p.name.as_str(), "interwoven current" | "upper current arm" | "webbed palm")) {
+            volumes += 1;
+            let rings = (p.positions.len() - 2) / 20;
+            for ring in 0..rings-1 {
+                for side in 0..20 {
+                    let i = 1 + ring*20 + side;
+                    let d = Vec3::from_array(p.normals[i]).dot(Vec3::from_array(p.normals[i+20]));
+                    if d < 0.8 { abrupt += 1; }
+                    if p.name == "interwoven current" && volumes == 1 {
+                        assert!(d > 0.75, "primary wave cannot fold through a nearly reversed surface normal");
+                    }
+                }
+            }
+        }
+        assert_eq!(volumes, 6);
+        // The rejected native ice-like model had 283 abrupt normal jumps.
+        // Keep the rounded flow continuous, including the inner elbow.
+        assert!(abrupt <= 60, "abrupt loft normal jumps: {abrupt}");
+    }
+
+    #[test]
     fn snow_bunting_family_keeps_two_native_feather_fans_and_attached_streamers() {
         for (name, count) in [("snowpip", 6), ("squallfin", 10), ("whitewhirl", 10)] {
             let selected = BUNTINGS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
