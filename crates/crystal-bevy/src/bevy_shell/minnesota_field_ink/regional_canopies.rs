@@ -113,7 +113,10 @@ fn ely_native(name: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bool {
             })
 }
 fn stand_for(name: &str, env: &str) -> Stand {
-    if matches!(name, "MnBemidji" | "MnBemidjiNorthwoods" | "MnEly") {
+    if matches!(
+        name,
+        "MnBemidji" | "MnBemidjiNorthwoods" | "MnEly" | "MnRainyRiverIcefields"
+    ) {
         Stand::Boreal
     } else {
         Stand::for_map(name, env)
@@ -253,10 +256,31 @@ const TAMARACK_THAW: &[(u8, u64)] = &[
     (0xea, 0x7d5c585bdbeb8daa),
     (0xeb, 0xe52195cdfc59d4d5),
 ];
+// Native Rainy River private crown donor. The clear-season graphic
+// keeps the blocked original shoreline silhouette and never changes ice.
+const RAINY_THAW: &[(u8, u64)] = &[
+    (0xd1, 0xd99e28c7615c5f60),
+    (0xd2, 0x48ded89667ecc525),
+    (0xd3, 0x0dab3bd5d7808c81),
+    (0xd4, 0x152e73b027603084),
+    (0xd5, 0x646add1ba6086d4b),
+    (0xd6, 0x697878e3d9a370d1),
+    (0xd7, 0xba6e0f1139331411),
+    (0xd8, 0xeffa6db4065be9c6),
+    (0xd9, 0xb8b1550673f66a91),
+    (0xda, 0xbb7688833fe15150),
+    (0xdb, 0xe750d0c4f692c415),
+    (0xdc, 0xdd45f59769048300),
+    (0xdd, 0x4fcef9d154d89dd3),
+    (0xde, 0xe2e8781072d50147),
+    (0xdf, 0x35293ce8f2d2a490),
+    (0xfe, 0x1d054f0115457f64),
+];
 fn thaw_donors(bank: &str) -> &'static [(u8, u64)] {
     match bank {
         "mn_itasca_thaw" => ITASCA_THAW,
         "mn_tamarack_thaw" => TAMARACK_THAW,
+        "mn_winter_outdoor" => RAINY_THAW,
         _ => &[],
     }
 }
@@ -269,6 +293,7 @@ fn late_thaw_native(map: &str, bank: &str, tiles: &[BattleTransitionTile]) -> bo
     let intended = match bank {
         "mn_itasca_thaw" => map.starts_with("MnR14C"),
         "mn_tamarack_thaw" => map.starts_with("MnR20C"),
+        "mn_winter_outdoor" => map == "MnRainyRiverIcefields",
         _ => false,
     };
     intended
@@ -319,6 +344,7 @@ fn supported(bank: &str) -> bool {
             | "mn_winter_headwaters"
             | "mn_winter_itasca_trail"
             | "mn_mothlight_exterior"
+            | "mn_winter_outdoor"
     )
 }
 // Each private winter-bank family has a different packed tree address. The
@@ -458,6 +484,7 @@ impl<'a> Art<'a> {
             || !supported(bank)
             || !bemidji_native(name, bank, native)
             || !ely_native(name, bank, native)
+            || (bank == "mn_winter_outdoor" && !late_thaw_native(name, bank, native))
             || (bank == "mn_mothlight_exterior"
                 && (name != "MnMaraisCedarApproach" || !cedar_native(native)))
         {
@@ -643,6 +670,8 @@ mod tests {
         assert!(recipe("mn_ely_snow", &wall, &ELY_RECIPE));
         assert!(packed_full(&wall, &[0xd1; 16]));
         assert!(thaw_tree("mn_itasca_thaw", 0xd1));
+        assert!(thaw_tree("mn_winter_outdoor", 0xfe));
+        assert!(!thaw_tree("mn_winter_outdoor", 0xdc - 12));
         assert!(thaw_tree("mn_tamarack_thaw", 0x6c));
         assert!(!thaw_tree("mn_tamarack_thaw", 0x69));
         assert!(!thaw_tree("mn_itasca_thaw", 0xf0));
