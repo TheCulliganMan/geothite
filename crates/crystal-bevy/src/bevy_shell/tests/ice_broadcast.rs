@@ -1064,6 +1064,7 @@ fn ice_broadcast_train_token_return_follows_real_shortcut_and_crossing() -> Resu
     assert!(warp(UPLINK,41,31,RINGS)&&warp(RINGS,41,3,UPLINK));
     assert!(warp(RINGS,5,31,YARD)&&warp(YARD,5,19,RINGS));
     assert!(warp(YARD,41,3,UPLINK)&&warp(UPLINK,5,31,YARD));
+    assert!(warp(UPLINK,21,3,"MnIceTransmitter")&&warp("MnIceTransmitter",9,13,UPLINK));
     assert!(maps[YARD].events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(43,19,"MnRadioShunt")));
     let moss=maps[UPLINK].scripts["MN_RADIO_MOSS"].as_array().expect("actual driver battle");
     let earned=moss.iter().position(|v|v["command"]=="setevent"&&v["args"][0]==TOKEN).expect("driver token receipt");
@@ -1088,11 +1089,16 @@ fn ice_broadcast_train_token_return_follows_real_shortcut_and_crossing() -> Resu
     walk(&mut c,&r,(43,20));talk(&mut c,Up);choice(&mut c,false);finish(&mut c);
     assert!(!event(&c,TRAIN));
     talk(&mut c,Up);choice(&mut c,true);
-    super::winona::cinematic_read(&mut c,"MnRadioYardClearText",&["middle of the platform","northeast B7 stair","west half of UPLINK"]);
+    super::winona::cinematic_read(&mut c,"MnRadioYardClearText",&["middle of the platform","northeast B7 stair","west half of UPLINK","north-center B8 stair","BELL is at the transmitter"]);
     assert!(event(&c,TOKEN)&&event(&c,TRAIN));
     walk(&mut c,&r,(23,18));walk(&mut c,&r,(41,4));travel(&mut c,Up,UPLINK,(5,30));
     assert!(path(&mut c,&r,(21,4)).is_some());
     assert!(path(&mut c,&r,(41,30)).is_none());
+    assert!(!event(&c,"EVENT_MN_RADIO_ICE_BELL")&&!event(&c,CLEAR));
+    // Actually walk the indicated west-side passage into B8. This is one
+    // local dungeon transition, never a campaign or synthetic BELL victory.
+    walk(&mut c,&r,(21,4));
+    travel(&mut c,Up,"MnIceTransmitter",(9,12));
     assert!(!event(&c,"EVENT_MN_RADIO_ICE_BELL")&&!event(&c,CLEAR));
     Ok(())
 }

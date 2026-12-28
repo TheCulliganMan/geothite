@@ -1415,7 +1415,7 @@ impl GameDataSet {
                 &[
                     "PORTER: You found the original feed. BELL has the transmitter in the upper uplink.",
                     "Take lift E from the west yard into the Rings. Follow the route to the east uplink, where MOSS has the token. Return through the Rings to the token slot at the east end of our south platform.",
-                    "The train moves when you use the token. Cross the track to the northeast gate into the west uplink. Go up to the transmitter.",
+                    "The train moves when you use the token. Cross the track to the northeast gate into the west uplink. Follow that half up to the north-center B8 stair for the transmitter.",
                 ],
             );
             ensure!(room.events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(43,19,"MnRadioShunt"))
@@ -1423,7 +1423,7 @@ impl GameDataSet {
                 "actual red token slot and northeast uplink");
             text(room,"MnRadioYardClearText",&[
                 "The train rolls away. The bridge over the track is open at the middle of the platform.",
-                "Cross it and follow the north platform east to the northeast B7 stair. The transmitter is beyond the west half of UPLINK.",
+                "Cross it and follow the north platform east to the northeast B7 stair. In the west half of UPLINK, follow the passage to the north-center B8 stair. BELL is at the transmitter above it.",
             ]);
             Ok(())
         })?;
@@ -1447,7 +1447,7 @@ impl GameDataSet {
             ]);
             text(room,"MnRadioUplinkText",&[
                 "B7 UPLINK. The two halves only meet in the MAIL YARD on B5.",
-                "From the east half, return via southeast LIFT E to B6. Use the train token in B5 to open the crossing to the west half.",
+                "From the east half, return via southeast LIFT E to B6. Use the train token in B5 to open the crossing to the west half. From the west half, find the B8 stair at the north end, near the center wall.",
             ]);
             Ok(())
         })?;
