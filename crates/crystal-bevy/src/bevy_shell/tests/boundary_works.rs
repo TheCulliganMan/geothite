@@ -1652,3 +1652,50 @@ fn boundary_quality_rescue_lift_to_actual_harbor_engineer_cold_read() -> Result<
     assert!(!c.snapshot()?.visible_object_runtime_tiles.contains_key(SPEAKER));
     Ok(())
 }
+
+#[test]
+#[ignore = "actual B1 Grit battle and physical west lock handoff; no later campaign replay"]
+fn boundary_works_real_worker_moves_to_west_lock_after_grit() -> Result<()> {
+    const ACTOR:&str="MN_BASIN_WORKER";
+    let (root,r,_)=interior_life::load();
+    let map=&r.data().maps[LANDING];
+    assert!(map.scripts.contains_key("MnN2LateBasinWorkerApproach"));
+    assert!(map.objects.iter().any(|o|o.object_identifier.as_deref()==Some(ACTOR)&&(o.x,o.y)==(39,49)));
+    let mut c=checkpoint(&root,&r,LANDING,(43,59),&[CLEAR,CHIEF,LATCH,LINK])?;
+    let state=c.shell.shell.session_mut().state_mut();
+    let mut partner=r.data().create_pokemon("BANKMAW",85,Dv::default())?;
+    assert!(partner.species.tmhm_learnset.iter().any(|m|m=="SURF"));
+    partner.moves.retain(|m|m.name!="SURF");partner.moves.insert(0,crystal_core::models::LearnedMove{name:"SURF".into(),current_pp:r.data().moves["SURF"].pp,pp_ups:0});partner.moves.truncate(4);
+    assert!(state.storage.party.add_pokemon(partner));state.sync_party_from_storage();mark_runtime_snapshot_dirty(&mut c.shell);
+    lead(&mut c,"BANKMAW")?;
+    assert!(!event(&c,GUARD));assert!(!event(&c,WORKER));
+    assert!(path(&mut c,&r,(39,50)).is_none(),"Grit must still seal the worker's route");
+    talk(&mut c,Up);
+    assert!(rochester_earned::try_battle(&mut c,&r,"MN_BASIN_GUARD",GUARD));finish(&mut c);
+    assert!(event(&c,GUARD));assert!(!event(&c,WORKER));
+    walk(&mut c,&r,(39,50));
+    assert_ne!(c.shell.shell.session().overworld().map.metatile_at(16,25),Some(1));
+    assert!(path(&mut c,&r,(15,10)).is_none());
+    talk(&mut c,Up);page(&mut c,"MnBasinWorkerText");
+    at(&mut c,LANDING,(39,50));
+    let s=c.snapshot()?;
+    assert_eq!(s.visible_object_runtime_tiles[ACTOR],TilePosition::new(35,50));
+    assert_eq!(s.visible_object_facings[ACTOR],Direction::Left);
+    assert!(event(&c,WORKER));assert!(!event(&c,DIVERTED));assert!(!event(&c,RESCUE));
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(16,25),Some(1));
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=PathBuf::from(folder);std::fs::create_dir_all(&dir)?;
+        c.save(dir.join("30-basin-west-lock.crystalsave"))?;
+        c=minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","30-basin-west-lock")?;
+    }
+    super::winona::cinematic_read(&mut c,"MnBasinWorkerText",&["west lock","brass valve","BARBELISK","net"]);
+    assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(ACTOR)?,TilePosition::new(39,49));
+    c=save(&mut c,&root,&r,"basin-real-west-lock");
+    assert_eq!(c.shell.shell.session().overworld().object_runtime_tile_by_id(ACTOR)?,TilePosition::new(39,49));
+    assert_eq!(c.shell.shell.session().overworld().map.metatile_at(16,25),Some(1));
+    assert!(event(&c,GUARD)&&event(&c,WORKER));assert!(!event(&c,DIVERTED));
+    walk(&mut c,&r,(15,10));
+    assert!(!event(&c,DIVERTED)&&!event(&c,RESCUE));
+    assert!(path(&mut c,&r,(7,3)).is_none(),"next floor still requires the real valve and fish rescue");
+    Ok(())
+}
