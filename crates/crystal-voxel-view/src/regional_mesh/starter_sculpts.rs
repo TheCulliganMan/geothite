@@ -1149,6 +1149,12 @@ mod tests {
         let warm=parts.iter().filter(|p|p.name.contains("vane") || p.name.contains("shoulder"))
             .flat_map(|p|p.pigments.iter()).filter(|w|w[1]>0.6).count();
         assert_eq!(warm,1424);
+        let cheek = parts.iter().find(|p| p.name=="rounded blue cap and golden ear patches").unwrap();
+        assert!(cheek.positions.iter().zip(&cheek.pigments).filter(|(p,w)|p[2]>25. && p[1]<65. && w[1]>0.6).count()>120);
+        for tail in tails {
+            assert!(tail.pigments.iter().filter(|w|w[2]>0.75).count()>650,
+                "original blue feather with narrow rust streak, not orange horn");
+        }
     }
 
     #[test]

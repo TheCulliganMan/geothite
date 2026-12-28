@@ -237,16 +237,49 @@ pub(super) fn swallow(m: &mut Model, name: &str) {
     let flying = name == "bankwing";
     super::super::starter_sculpts::append(m, name);
     let (lid, _) = m.eye_joints(HEAD, 60, 6);
-    m.pair(lid, WHITE, [11, 60, 36], [7, 7, 5]);
-    m.eyes(HEAD, [0, 60, 41], 11, 6);
+    if flying {
+        m.pair(lid, WHITE, [11, 60, 36], [7, 7, 5]);
+        m.eyes(HEAD, [0, 60, 41], 11, 6);
+    } else {
+        // Seat the juvenile's eye assembly in its rounded facial cheek,
+        // turning both white + iris tracks outward onto the head rather
+        // than projecting the original sphere stack straight ahead.
+        let start = m.mesh.positions.len();
+        m.pair(lid, WHITE, [11, 60, 34], [7, 7, 3]);
+        m.eyes(HEAD, [0, 60, 37], 11, 6);
+        for (point, normal) in m.mesh.positions[start..].iter_mut()
+            .zip(&mut m.mesh.normals[start..])
+        {
+            let p = Vec3::from_array(*point);
+            let side = p.x.signum();
+            let (sn, cs) = (side * 0.23).sin_cos();
+            let center = Vec3::new(side * 11., 60., 35.);
+            let d = p - center;
+            *point = (center + Vec3::new(cs * d.x + sn * d.z, d.y, -sn * d.x + cs * d.z)).to_array();
+            let n = Vec3::from_array(*normal);
+            *normal = Vec3::new(cs * n.x + sn * n.z, n.y, -sn * n.x + cs * n.z).normalize().to_array();
+        }
+    }
     bill(m, DARK, [53, 33], [if flying { 29 } else { 22 }, 8, 5, 2]);
     for (s, _, _) in WINGS {
+        let start = m.mesh.positions.len();
         m.brow(
             [s * 11, 66, 38],
             DARK,
             [8, 3, 4],
             s * if flying { 22 } else { 5 },
         );
+        if !flying {
+            // Retain original native brow hinge; compress only the
+            // visible eyebrow geometry into a clean feathered rim.
+            for (p, n) in m.mesh.positions[start..].iter_mut()
+                .zip(&mut m.mesh.normals[start..])
+            {
+                p[1] = 66. + (p[1] - 66.) * (2. / 3.);
+                p[2] = 34. + (p[2] - 38.) * 0.75;
+                *n = Vec3::new(n[0], n[1] * 1.5, n[2] / 0.75).normalize().to_array();
+            }
+        }
     }
     toes(m, DARK, 12, 7);
     // Bank excavators have longer curved claws than the burrow chicks.
@@ -296,4 +329,19 @@ pub(super) fn bunting(m: &mut Model, name: &str) {
             s * if small { 4 } else { 16 },
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn burrowbill_eye_assembly_is_seated_without_moving_original_hinges() {
+    use crate::regional_species::{EYES, LEFT_BROW, RIGHT_BROW};
+    let mut m = Model::new([[255; 3], [255, 123, 65], [32, 82, 180], [0; 3]], super::super::gaze::Gaze::for_species("burrowbill"));
+    swallow(&mut m, "burrowbill");
+    let gaze = m.mesh.positions.iter().zip(&m.owners).filter(|(_,j)| **j >= EYES)
+        .map(|(p,_)|p).collect::<Vec<_>>();
+    assert!(gaze.iter().all(|p| p[2] < 43.0));
+    assert!(gaze.iter().any(|p| p[2] > 40.0));
+    assert_eq!(m.eyes[0].radius, 6.);
+    assert_eq!(m.hinges[LEFT_BROW], Some(Vec3::new(-11.,66.,38.)));
+    assert_eq!(m.hinges[RIGHT_BROW], Some(Vec3::new(11.,66.,38.)));
 }

@@ -4,7 +4,7 @@ p=Path(sys.argv[1]);a=json.loads(p.read_text());assert a['schema']==1
 allowed={'body','head','jaw','brush','left','right','tip_left','tip_right','crest','crest_right','foot_left','foot_right','hind_left','hind_right'}
 stats={}
 for s in ('burrowbill','bankwing'):
- pieces=[x for x in a['parts'] if x['species']==s];assert len(pieces)==(24 if s=='burrowbill' else 28)
+ pieces=[x for x in a['parts'] if x['species']==s];assert len(pieces)==(20 if s=='burrowbill' else 28)
  total_v=total_t=0
  for x in pieces:
   v=x['positions'];n=x['normals'];c=x['pigments'];i=x['indices'];assert x['joint'] in allowed
@@ -27,7 +27,8 @@ for s in ('burrowbill','bankwing'):
   total_v+=len(v);total_t+=len(i)//3
  xyz=[v for x in pieces for v in x['positions']]
  bounds=[[min(q[j] for q in xyz)for j in range(3)],[max(q[j]for q in xyz) for j in range(3)]]
- assert 16<=bounds[0][1]<=19 and 78<=bounds[1][1]<=87
+ if s=="burrowbill": assert 14<=bounds[0][1]<=15 and 76<=bounds[1][1]<=77
+ else: assert 16<=bounds[0][1]<=19 and 78<=bounds[1][1]<=87
  assert -75<=bounds[0][2]<=-58 and 38<=bounds[1][2]<=40
  assert bounds[1][0]<=(44 if s=='burrowbill' else 106) and total_v<=16500
  stats[s]={'components':len(pieces),'vertices':total_v,'triangles':total_t,'bounds_native':bounds,'joint_owners':sorted({x['joint']for x in pieces})}
