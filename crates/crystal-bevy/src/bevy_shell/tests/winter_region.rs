@@ -881,12 +881,25 @@ fn winter_hole_registered_rod_native_bite_run_and_no_false_surf() -> anyhow::Res
     assert!(c.battle_presentation_origin().is_none(),"returned field retires exact encounter provenance");
     assert_eq!(c.shell.shell.session().overworld().map.seasonal_water,Phase::Frozen);
     capture_save(&mut c,"leech-hole-returned");
-    // Actually walk on adjacent lake ice. Allow its ordinary optional single
-    // slip, but never a Surf mount or a second unintended encounter.
+    // The rod returned the player facing its northward target. Crystal's
+    // ordinary discrete directional input first turns in place; a neutral
+    // wait is not a held arrow. Authenticate the real turn separately so a
+    // movement regression cannot be hidden by a retry loop.
+    assert_eq!(c.shell.shell.session().overworld().player.facing,Direction::Up);
+    c.press(GameButton::Down)?;c.wait_frames(80)?;
+    let turned=c.snapshot()?;
+    assert_eq!(turned.overworld.map_name,MAP);assert_eq!(turned.overworld.tile,ice);
+    assert_eq!(turned.overworld.mode,MovementMode::Normal);
+    assert!(turned.battle.is_none() && !turned.ui.text_window_open);
+    assert_eq!(c.shell.shell.session().overworld().player.facing,Direction::Down);
+    // Now actually walk on the authenticated adjacent ice. Allow its
+    // ordinary optional single slip, but no mounted or unintended encounter.
     c.press(GameButton::Down)?;c.wait_frames(80)?;
     let walked=c.snapshot()?;
     assert_eq!(walked.overworld.map_name,MAP);assert_eq!(walked.overworld.tile.x,35);
-    assert!((25..=26).contains(&walked.overworld.tile.y));assert_eq!(walked.overworld.mode,MovementMode::Normal);
+    assert!((25..=26).contains(&walked.overworld.tile.y),"actual post-turn step, got {:?}",walked.overworld.tile);
+    assert_eq!(walked.overworld.mode,MovementMode::Normal);
+    assert!(walked.battle.is_none() && !walked.ui.text_window_open);
     let world=c.shell.shell.session().overworld();
     assert_eq!(world.player.facing,Direction::Down);
     assert_eq!(sample_collision(&world.map,&world.tileset,world.player.tile.moved(Direction::Down)).unwrap().permission,permissions::FLOOR);
