@@ -1521,10 +1521,10 @@ const TRIPS: &[Trip] = &[
         title: "FIRST STEPS",
         flag: Some("EVENT_MN_PIPULSE_COMPANION_RECEIVED"),
         clues: [
-            "AFTER VISITING IVY, ASK",
-            "THE ROCHESTER PATIENT",
-            "ABOUT PIPULSE. LEAVE A",
-            "SPACE ON YOUR TEAM.",
+            "DELIVER THE FIRST PARCEL",
+            "TO ROCHESTER'S CLINIC.",
+            "THEN RESTING HOUSE SW",
+            "FOR A PIPULSE OFFER.",
         ],
     },
     Trip {
@@ -1705,6 +1705,24 @@ impl Trip {
                     "SHOP. FLOWER MAIL + ROOM",
                     "FOR 3 SUPER POTIONS.",
                     "LOST? ST PAUL FAIR ANNEX",
+                ];
+            }
+            Some("EVENT_MN_PIPULSE_COMPANION_RECEIVED") if trip.completed(flags, pack) => {
+                trip.clues = [
+                    "PIPULSE JOINED YOUR TEAM",
+                    "AT THE RESTING HOUSE.",
+                    "THE FRIEND WILL STILL",
+                    "WELCOME YOU FOR A VISIT.",
+                ];
+            }
+            Some("EVENT_MN_PIPULSE_COMPANION_RECEIVED")
+                if flags.contains("EVENT_MN_DELIVERED_ROCHESTER_PARCEL") =>
+            {
+                trip.clues = [
+                    "ROCHESTER: SW OF CLINIC",
+                    "VISIT RESTING HOUSE.",
+                    "ASK FRIEND. SAY YES WITH",
+                    "ONE FREE PARTY SLOT.",
                 ];
             }
             Some("EVENT_MN_LAKE_OBSERVATIONS_REWARDED") if trip.completed(flags, pack) => {
@@ -2231,6 +2249,26 @@ mod tests {
             let paid: super::Trip = super::Trip::at(index, &flags, CURRENT);
             assert!(paid.completed(&flags, CURRENT));
             assert!(paid.clues.join(" ").contains("YOU RECEIVED MAX REPEL."));
+        }
+    }
+
+    #[test]
+    fn first_steps_notes_follow_actual_parcel_and_optional_pipulse_offer() {
+        let mut flags = BTreeSet::new();
+        let index = TRIPS.iter().position(|trip| trip.title == "FIRST STEPS").unwrap();
+        let initial: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(initial.clues.join(" ").contains("DELIVER THE FIRST PARCEL"));
+        flags.insert("EVENT_MN_DELIVERED_ROCHESTER_PARCEL".to_owned());
+        let offer: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(offer.clues.join(" ").contains("SW OF CLINIC"));
+        assert!(offer.clues.join(" ").contains("SAY YES WITH ONE FREE PARTY SLOT."));
+        assert!(!offer.completed(&flags, CURRENT));
+        flags.insert("EVENT_MN_PIPULSE_COMPANION_RECEIVED".to_owned());
+        let paid: super::Trip = super::Trip::at(index, &flags, CURRENT);
+        assert!(paid.completed(&flags, CURRENT));
+        assert!(paid.clues.join(" ").contains("PIPULSE JOINED YOUR TEAM"));
+        for trip in [initial, offer, paid] {
+            assert!(trip.clues.iter().all(|line| line.len() <= 24));
         }
     }
 
