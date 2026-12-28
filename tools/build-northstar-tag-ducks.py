@@ -52,7 +52,7 @@ from mathutils import Vector
 def clamp(v):return max(0.,min(1.,v))
 def wave(t):return max(0.,math.sin(PI*t))
 def smoothstep(v):v=clamp(v);return v*v*(3-2*v)
-def curve(species,name,joint,rows,sides,control,width,depth,colour):
+def curve(species,name,joint,rows,sides,control,width,depth,colour,outer_x=None):
  # Piecewise smooth Catmull-Rom path and parallel transported transverse frame.
  control=[Vector(p) for p in control]
  def center(t):
@@ -73,6 +73,16 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
   p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
   return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+ if outer_x is not None:
+  # Keep the original maximum wing reach around the actual wrist, using
+  # the exact existing center-primary extent (not a rig/scene scale).
+  sign=1 if outer_x>0 else -1
+  extent=max(sign*sample(k/rows,2*PI*j/sides)[0][0] for k in range(rows+1) for j in range(1 if k in (0,rows) else sides))
+  old_sample=sample
+  gain=(abs(outer_x)-28)/(extent-28)
+  def sample(t,a):
+   p,c=old_sample(t,a)
+   return (sign*(28+(sign*p[0]-28)*gain),p[1],p[2]),c
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 
@@ -88,7 +98,11 @@ for stage,species in enumerate(('tapduck','dartduck','greytag')):
         z=-24-5*stage+(53+8*stage)*t
         grooves=(.5+.5*math.cos(7*a+23*t))**9
         x*=1+.045*grooves;sweep=smoothstep((.25-f)*3)*smoothstep((t-.16)*3)
-        if baby:return (x,y,z),pigment(.04*grooves,.93*(1-.27*sweep),.30*sweep)
+        if baby:
+            # Original juvenile white chest bib, warm golden upper wings
+            # and ochre flank, not a uniform olive-yellow toy.
+            bib=smoothstep((t-.40)*5)*smoothstep((f+.08)*5)
+            return (x,y,z),pigment(.74*bib+.04*grooves,.95*(1-.78*bib)*(1-.15*sweep),.19*sweep*(1-bib))
         return (x,y,z),pigment(.94*sweep*(.89 if runner else .60),.87*sweep*(.08 if runner else .44),.95*(1-sweep)+.04*grooves)
     mesh_part(species,'plume-textured athletic waterfowl breast and torso','body',36,36,torso,0)
     def neck(t,a):
@@ -97,7 +111,7 @@ for stage,species in enumerate(('tapduck','dartduck','greytag')):
         y=36+36*t
         z=10+8*t+r*(14-5*t)*f
         bib=smoothstep((f+.04)*3);band=math.exp(-((t-.55)/.14)**2)
-        if baby:return (x,y,z),pigment(.11*bib,.92,.04*(1-bib))
+        if baby:return (x,y,z),pigment(.70*bib,.95*(1-.72*bib),.04*(1-bib))
         return (x,y,z),pigment(.87*bib*band,.90*bib*(1-band*.65),.91*(1-bib))
     mesh_part(species,'tapered living neck and collar bib','body',30,28,neck,0)
     def skull(t,a):
@@ -108,7 +122,7 @@ for stage,species in enumerate(('tapduck','dartduck','greytag')):
         cheek=smoothstep((.66-t)*4)*smoothstep((f+.15)*4)
         stripe=math.exp(-((t-.62-.13*f)/.13)**2)*smoothstep((abs(u)-.23)*3)
         top=smoothstep((t-.62)*4)
-        if baby:return (x,y,z),pigment(.35*cheek,.98*(1-.26*cheek),.16*top)
+        if baby:return (x,y,z),pigment(.45*cheek,.98*(1-.43*cheek),.07*top)
         pale=max(.77*stripe,.74*cheek if runner else .35*cheek)
         return (x,y,z),pigment(.91*pale,.94*(1-pale)*(1-.83*top),.92*top*(1-pale))
     mesh_part(species,'curved expressive duck skull and cheek stripe','head',34,34,skull,0)
@@ -158,12 +172,29 @@ for stage,species in enumerate(('tapduck','dartduck','greytag')):
             # finger-like primary feathers on reachable outer wing tip
             x=wrist[0]+side*(16-3*j*j+stage*3);yy=wrist[1]+10*j;zz=wrist[2]-side*5
             ctrl=[(wrist[0]-side*2,wrist[1]+j*4,wrist[2]),((wrist[0]+x)*.52,yy+2,wrist[2]-side*2),(x,yy,zz)]
-            curve(species,'independent tag wing primary feather',tip,22,18,ctrl,lambda t:7.2-4.2*t,lambda t:2.5-1.4*t,vane_colour)
+            if baby:
+                # Three parallel tapered true vanes sweep back from the
+                # same animated wrist. Overlap like feathers, not fingers.
+                yy=wrist[1]+6*j
+                zz=wrist[2]-18-3*j
+                ctrl=[(wrist[0]-side*2,wrist[1]+j*4,wrist[2]),((wrist[0]+x)*.52,yy+2,wrist[2]-6),(x,yy,zz)]
+                curve(species,'independent tag wing primary feather',tip,22,18,ctrl,lambda t:9.0-3.7*t,lambda t:1.85-.8*t,
+                      lambda t,u,f:pigment(.20*smoothstep((.24-abs(u))*5),.96*(1-.16*abs(u)),.13*abs(u)**3),
+                      outer_x=(-44.10409 if side<0 else 44.10410) if j==0 else None)
+            else:
+                curve(species,'independent tag wing primary feather',tip,22,18,ctrl,lambda t:7.2-4.2*t,lambda t:2.5-1.4*t,vane_colour)
         # Tail fans are anatomically attached to tail rump, not independent props.
         for j in range(2 if baby else 3):
             x=side*((11 if baby else 15)+6*j)
             ctrl=[(side*4,33,-10),(side*(8+j*3),45,-25),(x,55+stage*2-j*3,-35-stride/2-j*4)]
-            curve(species,'overlapping swept tail fan feather','body',22,18,ctrl,lambda t:8-3.6*t,lambda t:2.6-1.7*t,vane_colour)
+            if baby:
+                # Raised rear fan rather than two detached dark stubs.
+                # Same anatomical rump anchor and original backmost reach.
+                ctrl=[(side*4,33,-10),(side*(8+j*3),46,-25),(x,64-j*5,-35-stride/2-j*4)]
+                curve(species,'overlapping swept tail fan feather','body',22,18,ctrl,lambda t:10-3.8*t,lambda t:2.25-1.1*t,
+                      lambda t,u,f:pigment(.15*smoothstep((.26-abs(u))*5)+.12*smoothstep((t-.7)*4),.96*(1-.19*abs(u)),.20*abs(u)**4))
+            else:
+                curve(species,'overlapping swept tail fan feather','body',22,18,ctrl,lambda t:8-3.6*t,lambda t:2.6-1.7*t,vane_colour)
         foot='foot_left' if side<0 else 'foot_right'
         kick=-side*stride;lift=stride/2 if side>0 else 0;ax=side*(11+stride//4)
         curve(species,'articulated pivoting web-foot leg',foot,22,20,[(side*9,30,0),(ax,19+lift,kick*.62),(ax,7+lift,kick)],lambda t:7-2*t,lambda t:5-1*t,lambda t,u,f:pigment(.03,.20,.89))
