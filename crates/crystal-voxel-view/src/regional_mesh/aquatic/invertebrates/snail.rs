@@ -86,6 +86,45 @@ mod tests {
     use crate::regional_mesh::Gaze;
     use std::collections::BTreeMap;
     #[test]
+    fn snugslug_bilateral_spiral_is_actually_visible_dark_ink_not_a_pink_rope() {
+        let parts=ART.parts.iter().filter(|p|p.species=="snugslug"&&
+            (p.name.contains("shell with carved")||p.name.contains("growth ridge"))).collect::<Vec<_>>();
+        assert_eq!(parts.len(),3);
+        for side in [-1.,1.] {
+            let mut visible_dark=0;
+            for i in 0..20 {
+                let r=0.15+0.68*i as f32/19.;
+                let angle=side*(2.*std::f32::consts::PI*1.25*r-0.35);
+                let y=45.+34.*r*angle.cos();
+                let z=36.*r*(1.+0.085*(angle+0.6).cos())*angle.sin()-9.;
+                let mut depth=f32::NEG_INFINITY;
+                let mut ink=0.;
+                for p in &parts {
+                    for tri in p.indices.chunks_exact(3) {
+                        let [i,j,k]=[tri[0] as usize,tri[1] as usize,tri[2] as usize];
+                        let a=Vec3::from_array(p.positions[i]);
+                        let b=Vec3::from_array(p.positions[j])-a;
+                        let c=Vec3::from_array(p.positions[k])-a;
+                        let den=b.y*c.z-b.z*c.y;
+                        if den.abs()<1e-8 {continue;}
+                        let u=((y-a.y)*c.z-(z-a.z)*c.y)/den;
+                        let v=(b.y*(z-a.z)-b.z*(y-a.y))/den;
+                        if u<0.||v<0.||u+v>1. {continue;}
+                        let x=side*(a.x+u*b.x+v*c.x);
+                        if x>depth {
+                            depth=x;
+                            ink=1.-(Vec3::from_array(p.pigments[i])*(1.-u-v)+
+                                Vec3::from_array(p.pigments[j])*u+Vec3::from_array(p.pigments[k])*v).element_sum();
+                        }
+                    }
+                }
+                if ink>0.45 {visible_dark+=1;}
+            }
+            assert!(visible_dark>=18,"the actual visible coil must remain dark on both flanks");
+        }
+    }
+
+    #[test]
     fn cloisterra_two_shelter_recesses_and_sensory_tips_match_approved_native_shape() {
         let parts: Vec<_> = ART.parts.iter().filter(|p|p.species=="cloisterra").collect();
         assert_eq!(parts.len(),24);

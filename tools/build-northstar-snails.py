@@ -119,9 +119,23 @@ for stage,species in enumerate(('snugslug','mantlsnail','cloisterra')):
       crest=clamp((u-.58)*2.6)*clamp(r*3)
       x=shell_w*(2*t-1)+side*1.4*ridge- side*.55*groove*clamp((1-r)*6)
       yy+=.45*ridge*u;zz+=.45*ridge*v
+      if stage==0:
+        # Juvenile shell has a flattened broad ammonite flank. The
+        # continuous growth line is carved IN, not a pink rope glued
+        # over the polished surface. Its dark original ink follows it.
+        x=side*(shell_w*(1-r**2.5)-2.45*ridge-.40*groove*clamp((1-r)*6))
       edge=clamp(1-6*abs(r-.91))*.82
       pink=clamp(.84*ridge+.56*edge+.21*crest)
       white=clamp((u-.63)*4.0)*clamp((v+.38)*1.6)*clamp((r-.40)*2.5)*(.89 if stage==0 else .18)
+      if stage==0:
+        # Irregular salmon mineral growth near the crown and one pale
+        # highlight at the back of the original purple coil.
+        fleck=max(0,1-abs(math.sin(7*a+10*r))*.8)
+        crown=clamp((u-.26)*1.5)*clamp((r-.35)*2.6)*fleck**3
+        pink=max(.42*edge,.77*crown)
+        white=.28*clamp((u-.77)*5)*clamp((r-.58)*3)*clamp((v+.15)*1.8)
+        ink=.83*ridge+.15*groove
+        return(x,yy,zz),pigment(.98*white*(1-ink),.98*pink*(1-white)*(1-ink),.98*(1-max(white,pink))*(1-ink))
       if final:
         # Approved mature limestone shell carries irregular four-lobed
         # pink mineral blooms and pale high shell lip, not a bare smooth
@@ -144,8 +158,12 @@ for stage,species in enumerate(('snugslug','mantlsnail','cloisterra')):
         a=side*(2*PI*(1.25,1.43,1.56)[stage]*r-.35)
         u=math.cos(a);v=math.sin(a)
         axis=shell_w*(1-2*math.asin(r**(1/.60))/PI)
-        return(side*(axis+.6),shell_y+shell_h*r*u,shell_z*r*(1+.085*math.cos(a+.6))*v-9)
-      curve(species,'embedded continuous spiral growth ridge','body',36,22,ridge_path,lambda t:2.1+1.2*t,lambda t:2.2+1.1*t,lambda t,u,v:pigment(.20*clamp(v),.91*clamp(.55+.45*v),.89*clamp(-v+.2)))
+        if stage==0:axis=shell_w*(1-r**2.5)-2.0+1.75*clamp((.48-r)*5)
+        return(side*(axis+(.6 if stage else 0)),shell_y+shell_h*r*u,shell_z*r*(1+.085*math.cos(a+.6))*v-9)
+      if stage==0:
+        curve(species,'embedded continuous spiral growth ridge','body',36,22,ridge_path,lambda t:1.32+.43*t,lambda t:1.22+.44*t,lambda t,u,v:pigment(0,.10*clamp(v),.14+.27*clamp(-v)))
+      else:
+        curve(species,'embedded continuous spiral growth ridge','body',36,22,ridge_path,lambda t:2.1+1.2*t,lambda t:2.2+1.1*t,lambda t,u,v:pigment(.20*clamp(v),.91*clamp(.55+.45*v),.89*clamp(-v+.2)))
     # Thin physically raised rim wraps around the front-face shell aperture.
     # The mature stage shelters its small face below a real arched void.
     if stage>=1:
