@@ -273,115 +273,168 @@ impl Sprite {
         }
     }
 
-    fn tire(&mut self, x: i32, y: i32, r: i32) {
-        for j in -r..=r {
-            for i in -r..=r {
-                let d = i * i + j * j;
-                if d > r * r {
-                    continue;
+    // Convex pixel faces with a one-pixel outline. Each vehicle is drawn
+    // as an overhead solid (top, near flank and leading face), never a
+    // side elevation. All coordinates are still local to its blocked plot.
+    fn tractor_face(&mut self, points: &[(i32, i32)], ink: u32, outline: bool) {
+        let xmin = points.iter().map(|p| p.0).min().unwrap();
+        let xmax = points.iter().map(|p| p.0).max().unwrap();
+        let ymin = points.iter().map(|p| p.1).min().unwrap();
+        let ymax = points.iter().map(|p| p.1).max().unwrap();
+        for y in ymin..=ymax {
+            for x in xmin..=xmax {
+                let mut pos = false;
+                let mut neg = false;
+                for (&a, &b) in points.iter().zip(points.iter().cycle().skip(1)) {
+                    let cross = (b.0-a.0)*(y-a.1)-(b.1-a.1)*(x-a.0);
+                    pos |= cross > 0;
+                    neg |= cross < 0;
                 }
-                let ink = match d {
-                    0..=4 => BEAM,
-                    _ if d < (r / 2 - 1).pow(2) => BRASS,
-                    _ if d < (r / 2 + 1).pow(2) => IVORY[4],
-                    _ if d > (r - 1).pow(2) => LINE,
-                    _ if (i + j.abs()) % 5 == 0 => SLATE[2],
-                    _ if i + j < 0 => SLATE[1],
-                    _ => LINE,
-                };
-                self.dot(x + i, y + j, ink);
+                if !(pos && neg) { self.dot(x,y,ink); }
             }
         }
-        self.dot(x - 1, y - 1, ICE);
+        if outline {
+            for (&a,&b) in points.iter().zip(points.iter().cycle().skip(1)) {
+                self.girder(a,b,LINE);
+            }
+        }
+    }
+
+    // The two axles use four actual tires. The far silhouettes read as
+    // thick treads, the near pair reveal the recessed hub and cast shadow.
+    fn tractor_tire(&mut self, x:i32, y:i32, rx:i32, ry:i32, far:bool) {
+        for j in -ry..=ry {
+            for i in -rx..=rx {
+                let dist = 100*(i*i*ry*ry+j*j*rx*rx)/(rx*rx*ry*ry);
+                if dist > 100 { continue; }
+                let color=if dist>76 { LINE }
+                    else if far { if (i+j).rem_euclid(4)==0 { SLATE[2] } else { SLATE[1] } }
+                    else if dist<13 { SLATE[1] }
+                    else if dist<28 { if i+j<0 { IVORY[3] } else { CEDAR[2] } }
+                    else if dist<36 { BEAM }
+                    else if (i+j/2).rem_euclid(5)==0 && j<ry-2 { SLATE[2] }
+                    else { SLATE[1] };
+                self.dot(x+i,y+j,color);
+            }
+        }
+        if !far { self.dot(x-1,y-1,SLATE[4]); }
+    }
+
+    fn tractor_ground_shadow(&mut self, x:i32, y:i32, width:i32, height:i32) {
+        let ink=if self.snow {0xaebecb} else {0xc49a60};
+        for j in -height..=height {
+            for i in -width..=width {
+                if i*i*height*height+j*j*width*width<=width*width*height*height {
+                    // Irregular, one-pixel quiet ground shadow.
+                    if (i+j).rem_euclid(7)!=0 || j.abs()<height-1 { self.dot(x+i,y+j,ink); }
+                }
+            }
+        }
     }
 
     pub(super) fn tractor(&mut self) {
-        let y = self.h - 10;
-        let trailer = self.w > 100;
-        let x = if trailer { 44 } else { 10 };
-        let body = if trailer { PINE } else { BERRY };
-        self.yard(y - 24);
-        self.fence(y - 24);
-        self.courses(x + 1, y - 1, 68, if self.snow {
-            &[0xa5b6c3, 0xc4d3db, 0xd6e4ec]
-        } else { &[0xad7352, 0xc69159, 0xdca760] });
+        let trailer=self.w>100;
+        let x=if trailer {60} else {20};
+        let y=self.h-13;
+        let body=if trailer {PINE} else {BERRY};
+        self.yard(if trailer {16} else {21});
+        self.fence(if trailer {17} else {22});
+        self.tractor_ground_shadow(x+28,y-1,29,6);
+
         if trailer {
-            self.rect(20, y - 11, 37, 4, LINE);
-            self.rect(6, y - 32, 35, 21, LINE);
-            for row in 0..4 {
-                self.courses(
-                    7,
-                    y - 31 + row * 5,
-                    33,
-                    &[GOLD, BRASS, BRASS, CEDAR[2], BEAM],
-                );
+            // Low open hay wagon behind the tractor. Visible floor, rear
+            // wall, near wall, slanted leading end and two small axles.
+            let u=7; let v=y-6;
+            self.tractor_ground_shadow(u+21,v+8,23,6);
+            self.tractor_tire(u+15,v-13,6,7,true);
+            self.tractor_tire(u+37,v-10,6,7,true);
+            self.tractor_face(&[(u+39,v-8),(u+56,v-12),(u+56,v-8),(u+40,v-4)],SLATE[1],true);
+            self.tractor_face(&[(u,v-13),(u+10,v-23),(u+46,v-19),(u+38,v-9)],CEDAR[3],true);
+            self.tractor_face(&[(u+4,v-13),(u+11,v-21),(u+41,v-18),(u+35,v-11)],BRASS,false);
+            // Top-view hay bales with binding and uneven snow caps.
+            for col in 0..3 {
+                let bx=u+8+col*10;
+                let by=v-17+col;
+                self.tractor_face(&[(bx,by),(bx+4,by-5),(bx+11,by-4),(bx+7,by+1)],
+                    if self.snow {SNOW} else {GOLD},true);
+                self.girder((bx+3,by-1),(bx+7,by-5),if self.snow {ICE} else {CEDAR[2]});
             }
-            for col in [10, 22, 34] {
-                self.rect(col, y - 31, 3, 20, CEDAR[1]);
-                self.rect(col, y - 31, 1, 20, CEDAR[4]);
+            self.tractor_face(&[(u,v-13),(u+38,v-9),(u+38,v+2),(u,v-2)],CEDAR[2],true);
+            self.tractor_face(&[(u+38,v-9),(u+46,v-19),(u+46,v-8),(u+38,v+2)],CEDAR[1],true);
+            for bx in [u+4,u+14,u+24,u+34] {
+                self.girder((bx,v-12+(bx-u)/10),(bx,v-3+(bx-u)/10),CEDAR[4]);
             }
-            if self.snow {
-                self.courses(7, y - 32, 33, &[SNOW, ICE]);
-                for col in [10, 22, 34] {
-                    self.rect(col - 1, y - 33, 5, 2, SNOW);
-                    self.dot(col + 3, y - 31, ICE);
-                }
-            }
-            self.tire(23, y - 9, 9);
+            self.girder((u+1,v-13),(u+37,v-9),if self.snow {SNOW} else {IVORY[3]});
+            self.tractor_tire(u+12,v+2,7,7,false);
+            self.tractor_tire(u+32,v+4,7,7,false);
         }
-        self.rect(x + 11, y - 24, 53, 15, LINE);
-        self.rect(x + 12, y - 47, 27, 30, LINE);
-        self.rect(x + 14, y - 45, 22, 22, COPPER[1]);
-        self.rect(x + 16, y - 44, 19, 11, COPPER[3]);
-        for i in 0..8 {
-            self.rect(x + 17 + i, y - 37 - i, 3, 1, ICE);
+
+        // Four separated wheel centers convey width and foreshortening.
+        self.tractor_tire(x+19,y-27,10,11,true);
+        self.tractor_tire(x+55,y-25,6,8,true);
+        // Chassis: top plane and near flank above the rear/front axles.
+        self.tractor_face(&[(x+4,y-19),(x+16,y-33),(x+54,y-28),(x+47,y-14)],SLATE[2],true);
+        self.tractor_face(&[(x+4,y-19),(x+47,y-14),(x+47,y-6),(x+4,y-10)],SLATE[1],true);
+        // Cab side and distinct angled windscreen face, plus window recesses.
+        self.tractor_face(&[(x+8,y-42),(x+29,y-38),(x+29,y-17),(x+8,y-21)],body[1],true);
+        self.tractor_face(&[(x+29,y-38),(x+39,y-47),(x+39,y-27),(x+29,y-17)],COPPER[1],true);
+        self.tractor_face(&[(x+11,y-39),(x+26,y-36),(x+26,y-26),(x+11,y-29)],COPPER[2],true);
+        self.tractor_face(&[(x+31,y-36),(x+37,y-42),(x+37,y-31),(x+31,y-23)],COPPER[3],false);
+        self.girder((x+12,y-38),(x+21,y-36),ICE);
+        self.girder((x+32,y-35),(x+36,y-39),ICE);
+        self.girder((x+18,y-38),(x+18,y-28),SLATE[1]);
+        self.girder((x+25,y-23),(x+25,y-21),GOLD);
+        // Raised cab canopy: genuine broad top surface, roof drip edge.
+        self.tractor_face(&[(x+5,y-43),(x+17,y-53),(x+41,y-49),(x+30,y-39)],
+            if self.snow {SNOW} else {body[3]},true);
+        self.tractor_face(&[(x+5,y-43),(x+30,y-39),(x+30,y-36),(x+5,y-40)],
+            if self.snow {ICE} else {body[1]},true);
+        self.tractor_face(&[(x+12,y-44),(x+19,y-50),(x+38,y-48),(x+29,y-41)],
+            if self.snow {0xe4f1f5} else {body[3]},false);
+        self.girder((x+10,y-44),(x+17,y-50),if self.snow {ICE} else {body[4]});
+        self.girder((x+8,y-43),(x+17,y-51),if self.snow {ICE} else {body[4]});
+        if !self.snow {
+            self.girder((x+22,y-49),(x+15,y-43),body[4]);
+            self.girder((x+23,y-49),(x+16,y-43),body[2]);
+            self.rect(x+29,y-43,3,2,body[2]);
         }
-        self.rect(x + 27, y - 45, 3, 20, LINE);
-        self.courses(x + 9, y - 50, 33, &[LINE, if self.snow { SNOW } else { IVORY[4] },
-            if self.snow { ICE } else { body[3] }, body[2], LINE]);
-        self.rect(x + 51, y - 43, 5, 20, LINE);
-        self.rect(x + 52, y - 42, 2, 17, SLATE[3]);
-        self.courses(
-            x + 50, y - 45, 8,
-            if self.snow { &[LINE, SNOW, ICE] } else { &[LINE, SLATE[4], LINE] },
-        );
+        self.girder((x+18,y-51),(x+38,y-48),if self.snow {ICE} else {body[4]});
         if self.snow {
-            for col in x + 11..x + 42 {
-                let sag = ((col - x) / 6 % 3 == 1) as i32;
-                self.dot(col, y - 50 - sag, SNOW);
-                self.dot(col, y - 49, ICE);
-            }
+            self.girder((x+7,y-42),(x+15,y-41),SNOW);
+            self.girder((x+24,y-39),(x+29,y-38),SNOW);
         }
-        self.rect(x + 29, y - 29, 39, 17, LINE);
-        self.rect(x + 30, y - 28, 37, 15, body[2]);
-        self.courses(
-            x + 30,
-            y - 28,
-            36,
-            &[if self.snow { SNOW } else { body[4] },
-              if self.snow { ICE } else { body[3] }, body[3], body[2], IVORY[4]],
-        );
-        for col in (46..63).step_by(3) {
-            self.rect(x + col, y - 21, 2, 6, body[0]);
-        }
-        self.rect(x + 62, y - 26, 4, 3, GOLD | LIT);
-        self.rect(x + 34, y - 12, 11, 5, LINE);
-        self.rect(x + 35, y - 11, 9, 2, SLATE[3]);
-        self.tire(x + 17, y - 15, 15);
-        self.tire(x + 58, y - 10, 10);
-        let fender = if self.snow { [LINE, SNOW, ICE, LINE] } else { [LINE, body[4], body[2], LINE] };
-        for i in -16i32..=16 {
-            self.courses(x + 17 + i, y - 34 + i * i / 30, 1, &fender);
-        }
-        if self.snow {
-            for i in -8i32..=8 {
-                let crest = y - 20 + i * i / 17;
-                self.dot(x + 58 + i, crest, SNOW);
-                self.dot(x + 58 + i, crest + 1, ICE);
-            }
-        }
-        for x in [6, 18, self.w - 11] {
-            self.greenery(x, self.h - 2, 1);
-        }
+        // Hood rises between the two nearby front tires. Its top, flank
+        // and forward radiator are individually colored, not broad stripes.
+        self.tractor_face(&[(x+29,y-28),(x+40,y-39),(x+59,y-36),(x+50,y-25)],
+            if self.snow {SNOW} else {body[3]},true);
+        self.tractor_face(&[(x+29,y-28),(x+50,y-25),(x+50,y-14),(x+29,y-17)],body[2],true);
+        self.tractor_face(&[(x+50,y-25),(x+59,y-36),(x+59,y-25),(x+50,y-14)],body[0],true);
+        self.girder((x+31,y-26),(x+48,y-23),body[4]);
+        self.girder((x+41,y-37),(x+57,y-35),if self.snow {ICE} else {body[4]});
+        self.girder((x+39,y-31),(x+54,y-29),if self.snow {0xd6e7ef} else {body[4]});
+        if !self.snow { self.girder((x+39,y-30),(x+54,y-28),body[2]); }
+        else { self.dot(x+47,y-28,SNOW); self.dot(x+48,y-28,SNOW); }
+        for i in 0..3 { self.girder((x+44-i*4,y-20-i/2),(x+44-i*4,y-17-i/2),body[1]); }
+        for i in 0..3 { self.girder((x+52+i*2,y-24-i*2),(x+52+i*2,y-18-i*2),SLATE[2]); }
+        self.dot(x+52,y-23,GOLD|LIT);
+        self.dot(x+58,y-30,GOLD|LIT);
+        // Low cylinder exhaust, one weather-lit cap.
+        self.rect(x+42,y-43,3,11,LINE);
+        self.rect(x+43,y-42,1,9,SLATE[3]);
+        self.rect(x+41,y-44,5,2,if self.snow {ICE} else {SLATE[4]});
+        // Near rear and front tires carry compact hub and tread detail.
+        // Their exposed top strips show tire width and fender curve.
+        self.tractor_tire(x+10,y-13,10,13,false);
+        self.tractor_tire(x+46,y-8,7,8,false);
+        self.tractor_face(&[(x-1,y-16),(x+4,y-26),(x+17,y-25),(x+21,y-16),(x+16,y-17),(x+4,y-18)],
+            body[1],true);
+        self.tractor_face(&[(x+1,y-18),(x+5,y-25),(x+17,y-24),(x+19,y-18),(x+5,y-20)],
+            if self.snow {SNOW} else {body[3]},false);
+        self.girder((x+5,y-25),(x+16,y-24),if self.snow {ICE} else {body[4]});
+        self.girder((x+40,y-14),(x+44,y-17),if self.snow {SNOW} else {body[3]});
+        self.girder((x+44,y-17),(x+51,y-15),if self.snow {ICE} else {body[3]});
+        // Small footstep remains readable without extending the footprint.
+        self.tractor_face(&[(x+20,y-15),(x+28,y-13),(x+31,y-10),(x+21,y-12)],SLATE[3],true);
+        for x in [6,self.w-11] { self.greenery(x,self.h-2,1); }
     }
 }
