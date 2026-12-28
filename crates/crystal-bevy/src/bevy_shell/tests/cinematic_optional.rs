@@ -152,6 +152,9 @@ fn cinematic_optional_entrances_remain_optional() -> Result<()> {
     )?;
     finish(&mut c);
     assert!(event(&c, "EVENT_MN_N2_FAIR_REUNION"));
+    let world=c.shell.shell.session().overworld();
+    assert_eq!(world.object_runtime_tile_by_id("MnFairExhibit01")?,TilePosition::new(27,48),"native OATLET actually walked into its ring");
+    assert_eq!(world.object_runtime_tile_by_id("MnFairMazeGuest148")?,TilePosition::new(29,49),"native steward actually followed into the ring");
     assert!(!event(&c, "EVENT_MN_FAIR_PRIZE_CLAIMED"));
     Ok(())
 }

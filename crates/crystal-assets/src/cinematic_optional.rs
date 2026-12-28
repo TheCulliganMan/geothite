@@ -310,8 +310,14 @@ fn fair(room: &mut MapModule) -> Result<()> {
             c("yesorno", &[]),
             c("iffalse", &["MnN2OptionalFairNo"]),
             c("closetext", &[]),
+            c("disappear", &[steward]),
             c("moveobject", &[steward, "91", "65"]),
+            c("appear", &[steward]),
+            // The ring exhibit is normally outside the loaded actor window.
+            // moveobject alone only changes map memory; reload before walking.
+            c("disappear", &[animal]),
             c("moveobject", &[animal, "91", "66"]),
+            c("appear", &[animal]),
             c("applymovement", &[animal, "MnN2OptionalFairOatRun"]),
             c("applymovement", &[steward, "MnN2OptionalFairFollow"]),
             c("opentext", &[]),
@@ -332,8 +338,12 @@ fn fair(room: &mut MapModule) -> Result<()> {
             c("iffalse", &[END]),
             c("checkevent", &[REUNION]),
             c("iftrue", &[END]),
+            c("disappear", &[animal]),
             c("moveobject", &[animal, "26", "49"]),
+            c("appear", &[animal]),
+            c("disappear", &[steward]),
             c("moveobject", &[steward, "29", "47"]),
+            c("appear", &[steward]),
             c("applymovement", &[animal, "MnN2OptionalFairOatHome"]),
             c("applymovement", &[steward, "MnN2OptionalFairStewardHome"]),
             c("setevent", &[REUNION]),
@@ -382,6 +392,39 @@ fn repair_baked_fair_lane(data: &mut GameDataSet) -> Result<()> {
     room.objects[index].x = 88;
     room.scripts.insert(FOLLOW.into(), new);
     publish(data, room)
+}
+// Baked candidates may already contain the optional flags. Reload only the
+// exact authored casts, preserving their native movement and all receipts.
+fn repair_baked_fair_cast(data: &mut GameDataSet) -> Result<()> {
+    const MAP:&str="MnStateFairgrounds";
+    const ANIMAL:&str="MnFairExhibit01";
+    const STEWARD:&str="MnFairMazeGuest148";
+    let Some(mut room)=data.maps.get(MAP).cloned() else{return Ok(())};
+    if ![(ANIMAL,27,48),(STEWARD,91,65)].iter().all(|&(id,x,y)|room.objects.iter().any(|a|
+        a.object_identifier.as_deref()==Some(id) && a.script==id && (a.x,a.y)==(x,y) && a.event_flag=="-1"))
+    {return Ok(())}
+    let mut changed=false;
+    for (label,first,second,walk_a,walk_b) in [
+        ("MnN2OptionalFairOffer",(STEWARD,"91","65"),(ANIMAL,"91","66"),
+            (ANIMAL,"MnN2OptionalFairOatRun"),(STEWARD,"MnN2OptionalFairFollow")),
+        ("MnN2OptionalFairReunion",(ANIMAL,"26","49"),(STEWARD,"29","47"),
+            (ANIMAL,"MnN2OptionalFairOatHome"),(STEWARD,"MnN2OptionalFairStewardHome")),
+    ] {
+        let Some(rows)=room.scripts.get_mut(label).and_then(Value::as_array_mut) else{continue};
+        let move_a=c("moveobject", &[first.0,first.1,first.2]);
+        let move_b=c("moveobject", &[second.0,second.1,second.2]);
+        let step_a=c("applymovement", &[walk_a.0,walk_a.1]);
+        let step_b=c("applymovement", &[walk_b.0,walk_b.1]);
+        let preimage=[move_a.clone(),move_b.clone(),step_a.clone(),step_b.clone()];
+        if let Some(at)=rows.windows(preimage.len()).position(|w|w==preimage) {
+            rows.splice(at..at+preimage.len(),[
+                c("disappear", &[first.0]),move_a,c("appear", &[first.0]),
+                c("disappear", &[second.0]),move_b,c("appear", &[second.0]),step_a,step_b]);
+            changed=true;
+        }
+    }
+    if changed {publish(data,room)?;}
+    Ok(())
 }
 fn mille(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
@@ -997,7 +1040,8 @@ impl GameDataSet {
             .iter()
             .all(|f| self.saved_story_event_constant_declares_flag(f))
         {
-            return repair_baked_fair_lane(self);
+            repair_baked_fair_lane(self)?;
+            return repair_baked_fair_cast(self);
         }
         let mut next = self
             .story_event_script_constants
