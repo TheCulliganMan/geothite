@@ -2306,6 +2306,36 @@ fn fishing_body_sight(mut body: BattleBody, pose: Transform, hit: Vec3) -> Vec<V
     vec![hit, Vec3::new(hit.x, upper, hit.z), Vec3::new(hit.x, top, hit.z)]
 }
 
+/// A swimmer centered on a corner-water subtile can extend into the adjacent
+/// lake, but never into its drawn bank or across a gap/height discontinuity.
+/// Limit the footprint witness to three actual 8px cells outside the original
+/// core tile. Candidate centers remain exclusively in that original tile.
+fn connected_fishing_water(
+    target: IVec2,
+    seeds: &HashMap<IVec2,f32>,
+    sample: impl Fn(IVec2)->Option<f32>,
+) -> HashMap<IVec2,f32> {
+    let mut connected=seeds.clone();
+    let min=target-IVec2::splat(3);
+    let max=target+IVec2::splat(4);
+    // Preserve each seed's actual level, rather than accumulating a small
+    // step-height tolerance along a chain of unlike surfaces.
+    for (&seed,&datum) in seeds {
+        let mut seen=std::collections::HashSet::from([seed]);
+        let mut queue=std::collections::VecDeque::from([seed]);
+        while let Some(cell)=queue.pop_front() {
+            for delta in [IVec2::X,IVec2::NEG_X,IVec2::Y,IVec2::NEG_Y] {
+                let next=cell+delta;
+                if next.cmplt(min).any()||next.cmpgt(max).any()||!seen.insert(next){continue;}
+                let Some(height)=sample(next).filter(|h|h.is_finite()&&(*h-datum).abs()<=0.02) else{continue;};
+                connected.insert(next,height);
+                queue.push_back(next);
+            }
+        }
+    }
+    connected
+}
+
 // Fishing contacts use the bottom edge of a logical core tile. Native lake
 // shore rocks/reeds can occupy that exact pixel, masking an entire small
 // swimmer. Instead of declaring opaque geometry invisible or lifting the
@@ -2337,27 +2367,45 @@ fn fishing_ground(
     if (size - Vec2::splat(SOURCE_CELL_SIZE * RETAINED_SCALE)).abs().max_element() > 0.0001 {
         return None;
     }
-    let mut cells = HashMap::new();
-    for offset in [IVec2::ZERO, IVec2::X, IVec2::Y, IVec2::ONE] {
-        let cell = core_tile * 2 + offset;
+    let map_size=location.source_map_size_core_tiles?.as_ivec2()*2;
+    let sample_water=|cell:IVec2|->Option<f32>{
+        // Reject padded/synthetic or connected-map cells. The witness belongs
+        // to the exact retained source map and its actual water mesh profile.
+        if cell.cmplt(IVec2::ZERO).any()||cell.cmpge(map_size).any(){return None;}
         let grid = cell - frame.grid_origin;
-        if grid.cmplt(IVec2::ZERO).any() || grid.cmpge(frame.grid_size.as_ivec2()).any() {continue;}
+        if grid.cmplt(IVec2::ZERO).any() || grid.cmpge(frame.grid_size.as_ivec2()).any() {return None;}
+        if frame.source_map_at(grid.x as u32,grid.y as u32)!=location.source.map_id.as_ref(){return None;}
         let index = grid.y as usize * frame.grid_size.x as usize + grid.x as usize;
         let matches_cell = |tile: &&crystal_render_api::VisualTile| tile.column == grid.x as u32 && tile.row == grid.y as u32;
         let tile = frame.tiles.get(index).filter(matches_cell).or_else(|| frame.tiles.iter().find(matches_cell))?;
-        if !walking_ground::proven_water_cell(location.source.map_id.as_ref(), &tile.source, profiles) {continue;}
+        if tile.priority||!walking_ground::proven_water_cell(location.source.map_id.as_ref(), &tile.source, profiles) {return None;}
         let height = root.transform_point(Vec3::Y * *cache.built_footing_heights.get(index)?).y;
-        if !height.is_finite() {return None;}
-        cells.insert(cell, height);
+        height.is_finite().then_some(height)
+    };
+    let target_origin=core_tile*2;
+    let mut seeds=HashMap::new();
+    for offset in [IVec2::ZERO,IVec2::X,IVec2::Y,IVec2::ONE] {
+        let cell=target_origin+offset;
+        if let Some(height)=sample_water(cell){seeds.insert(cell,height);}
     }
+    let cells=connected_fishing_water(target_origin,&seeds,sample_water);
+    trace(format_args!("fishing actual connected water support: target_cells={} footprint_cells={}",seeds.len(),cells.len()));
     let mut stages = Vec::new();
-    // The center (not the old bottom edge) is preferred; quarter-cell
-    // offsets cover unobstructed parts of the actual water tile. No arbitrary
-    // movement beyond the original core tile is admitted.
-    for (x,z) in [(1.,1.),(0.75,1.25),(1.25,1.25),(0.75,0.75),(1.25,0.75),
-                  (0.5,1.5),(1.5,1.5),(0.5,0.5),(1.5,0.5)] {
-        let cell = core_tile * 2 + IVec2::new((x as f32 - 0.00001).floor() as i32,(z as f32 - 0.00001).floor() as i32);
-        let Some(&height) = cells.get(&cell) else {continue;};
+    // Preserve the original center candidates and add inset edge-quarter
+    // witnesses *inside* each actual target water subtile. A large swimmer
+    // may overhang the adjoining authenticated water; its center and rod's
+    // target never leave the caught logical core tile.
+    let mut offsets=vec![(1.,1.),(0.75,1.25),(1.25,1.25),(0.75,0.75),(1.25,0.75),
+                  (0.5,1.5),(1.5,1.5),(0.5,0.5),(1.5,0.5)];
+    for offset in [IVec2::ZERO,IVec2::X,IVec2::Y,IVec2::ONE] {
+        if !seeds.contains_key(&(target_origin+offset)){continue;}
+        for (a,b) in [(0.0625,0.0625),(0.9375,0.0625),(0.0625,0.9375),(0.9375,0.9375)] {
+            offsets.push((offset.x as f32+a,offset.y as f32+b));
+        }
+    }
+    for (x,z) in offsets {
+        let cell = target_origin + IVec2::new((x as f32 - 0.00001).floor() as i32,(z as f32 - 0.00001).floor() as i32);
+        let Some(&height) = seeds.get(&cell) else {continue;};
         let horizontal = origin + (core_tile.as_vec2() * 2.0 + Vec2::new(x,z)) * size;
         let target = Vec3::new(horizontal.x,height,horizontal.y);
         if !authentic.point(target) || target.distance_squared(anchors[1]) < 0.0001 {continue;}
@@ -4436,6 +4484,83 @@ mod tests {
         retained.built_frame.as_mut().unwrap().tiles[index].source.tile_index=0;
         let hole=fishing_ground(&location,&retained,root,feet,authentic).expect("other real water cells");
         assert!(!hole.water.contains(small,pose,middle[1].y),"full animated footprint cannot bridge a drawn bank");
+    }
+
+    #[test]
+    fn witnessed_leech_rondive_corner_water_supports_full_rig_without_losing_rod_provenance() {
+        // Exact base624 actual Leech bank (31,22) -> WATER (32,22).
+        // The native 0x54 block has one wet subtile in the caught core
+        // (glyphs 5c,4c,3d,14), followed by open Lake Itasca donor 0x35
+        // and lower 0x58 shore. Keep the actual corner bank/upper deck.
+        let datum=-0.92796606;
+        let target=IVec2::new(64,44);
+        let corner=[92,76,76,76,61,20,20,20,61,20,20,20,61,20,20,20];
+        let side=[61,20,20,20,61,20,20,20,61,20,20,20,61,20,20,20];
+        let profiles=crate::live_profiles::Document::default();
+        let actual=|p:IVec2|->Option<f32>{
+            let block=match (p.x.div_euclid(4),p.y.div_euclid(4)) {
+                (16,11)=>0x54,(16,12)=>0x58,(17,11|12)=>0x35,
+                (15,11|12)=>1,(16,10)=>0x88,_=>return None,
+            };
+            let i=(p.y.rem_euclid(4)*4+p.x.rem_euclid(4)) as usize;
+            let glyph=match block{0x54=>corner[i],0x58=>side[i],0x35=>20,1=>6,_=>159};
+            // The hydrated host publishes genuinely liquid 0x14 cells as
+            // mn_live_water; source edges remain their private dry drawings.
+            let src=crystal_render_api::VisualTileSource{
+                tileset_id:if glyph==20{"mn_live_water".into()}else{"mn_headwaters".into()},
+                metatile_id:block,subtile_column:p.x.rem_euclid(4)as u8,
+                subtile_row:p.y.rem_euclid(4)as u8,tile_index:glyph,
+            };
+            walking_ground::proven_water_cell("MnLeechLake",&src,&profiles).then_some(datum)
+        };
+        let seeds:HashMap<_,_>=[IVec2::ZERO,IVec2::X,IVec2::Y,IVec2::ONE].into_iter()
+            .filter_map(|d|actual(target+d).map(|h|(target+d,h))).collect();
+        assert_eq!(seeds,HashMap::from([(target+IVec2::ONE,datum)]));
+        let connected=connected_fishing_water(target,&seeds,actual);
+        assert!(connected.contains_key(&IVec2::new(65,46)));
+        assert!(connected.contains_key(&IVec2::new(66,45)));
+        assert!(!connected.contains_key(&IVec2::new(64,45)),"actual shoreline not accepted");
+        let origin=Vec2::new(-128.,-92.);
+        let water=WalkingGround::from_fishing_cells(origin,connected.clone());
+        // Full native motion/source envelope and model scale from the actual
+        // KINDLIT / RONDIVE native failure log. Do not shrink the swimmer.
+        let mut kindlit=BattleBody::modeled("KINDLIT",Vec3::new(-0.35399494,0.,-0.49675414),Vec3::new(0.35399494,1.,0.49675414),0.87503);
+        kindlit.visual_bounds=Some((Vec3::new(-1.9821323,-0.0001,-1.9821323),Vec3::new(1.9821323,4.072381,1.9821323)));
+        kindlit.regional=true;
+        let mut rondive=BattleBody::modeled("RONDIVE",Vec3::new(-0.85326064,0.,-0.7688721),Vec3::new(0.85326064,1.,0.7688721),1.21158);
+        rondive.visual_bounds=Some((Vec3::new(-0.9728221,-0.16719703,-0.885159),Vec3::new(0.9672353,1.5682001,1.1645464)));
+        rondive.source_bank_bounds=Some((Vec3::new(-0.78410006,0.,-0.78410006),Vec3::new(0.78410006,1.5682001,0.78410006)));
+        rondive.native_motion_bounds=Some((Vec3::new(-0.9728221,-0.16719703,-0.885159),Vec3::new(0.9672353,1.1009574,1.1645464)));
+        rondive.regional=true;
+        let bodies=[Some(kindlit),Some(rondive)];
+        let foot=Vec3::new(-2.,0.92796606,0.);
+        let old=Vec3::new(3.,datum,-1.);
+        let old_layout=BattleSceneLayout::for_anchored_bodies(bodies,[foot,old],Vec2::new(1280.,800.)).unwrap();
+        assert!(!WalkingGround::from_fishing_cells(origin,seeds.clone()).contains(rondive,old_layout.body_poses[1].unwrap(),datum),"original one-cell witness cannot fit actual rig");
+        let inset=Vec3::new(3.875,datum,-0.125);
+        let layout=BattleSceneLayout::for_anchored_bodies(bodies,[foot,inset],Vec2::new(1280.,800.)).unwrap();
+        assert_eq!(layout.body_poses[0].unwrap().translation,old_layout.body_poses[0].unwrap().translation,"original rod player footing unchanged");
+        let pose=layout.body_poses[1].unwrap();
+        assert!(water.contains(rondive,pose,datum),"complete unchanged body fits same-height connected water");
+        assert!((2.0..4.0).contains(&inset.x)&&(-2.0..0.0).contains(&inset.z));
+        let wrong_height=connected_fishing_water(target,&seeds,|p|actual(p).map(|h|if p==IVec2::new(65,46){h+0.5}else{h}));
+        assert!(!wrong_height.contains_key(&IVec2::new(65,46)));
+        assert!(!WalkingGround::from_fishing_cells(origin,wrong_height).contains(rondive,pose,datum),"no overhang through other-height water");
+        let isolated=IVec2::new(62,45);
+        let separated=connected_fishing_water(target,&seeds,|p|if p==isolated{Some(datum)}else{actual(p)});
+        assert!(!separated.contains_key(&isolated),"isolated water behind dry rock is not a connected witness");
+        let rocks=[
+            Bounds{min:Vec3::new(1.7253885,-0.59298676,-0.45410872),max:Vec3::new(2.0092807,-0.23221904,0.22465944)},
+            Bounds{min:Vec3::new(1.9629024,-0.3450266,-0.9813514),max:Vec3::new(2.3914475,0.08845687,0.38905954)},
+            Bounds{min:Vec3::new(2.1514764,-0.32051575,-0.9813514),max:Vec3::new(2.472859,-0.23166734,0.38905954)},
+        ];
+        let eye=Vec3::new(3.7290363,22.862427,-11.436108);
+        let points=fishing_body_sight(rondive,pose,layout.hit_anchors[1]).into_iter()
+            .chain(rondive.corners(pose).into_iter().filter(|p|p.y>datum+0.001)).collect::<Vec<_>>();
+        assert!(points.iter().all(|&p|StaticBlockers::new(rocks.to_vec()).blocker(eye,p,datum+0.001).is_none()),"actual near-bank rocks remain opaque but clear the genuine inset");
+        let stop=eye.lerp(points[0],0.5);
+        let wall=Bounds{min:stop-Vec3::splat(0.2),max:stop+Vec3::splat(0.2)};
+        assert!(StaticBlockers::new(vec![wall]).blocker(eye,points[0],datum+0.001).is_some(),"no static sight weakening");
     }
 
     #[test]
