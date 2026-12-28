@@ -2,7 +2,7 @@
 import bpy, bmesh, math, json, os, collections
 from mathutils import Vector
 from math import sin,cos,pi,sqrt
-ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.join(ROOT,'output')
+ROOT=os.path.dirname(os.path.abspath(__file__)); OUT=os.path.abspath(__import__('sys').argv[__import__('sys').argv.index('--')+1]) if '--' in __import__('sys').argv else os.path.join(ROOT,'output')
 os.makedirs(OUT,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 parts=[]; species_objects={}; material={}
@@ -48,6 +48,8 @@ def ell(s,name,j,c,r,color=VIOLET,tilt=0,glass=False,shade=True,n=14,m=18):
  def f(t,a):
   dx=r[0]*sin(pi*t)*cos(a);dz=r[2]*sin(pi*t)*sin(a);dy=-r[1]*cos(pi*t)
   q=math.radians(tilt);x=dx*cos(q)-dy*sin(q);y=dx*sin(q)+dy*cos(q)
+  if s=='zizalith' and name.startswith(('ivory eye','animated oval pupil','pupil shine','eyelid rim')):
+   y=.68*y+(1 if c[0]>0 else -1)*.20*x
   w=color
   if shade and color==VIOLET:w=mix(VIOLET,INK,.44*max(0,-dy/r[1])**2);w=mix(w,AMBER,.16*max(0,dy/r[1])**3)
   return (c[0]+x,c[1]+y,c[2]+dz),w
@@ -98,6 +100,18 @@ def rice(s,stage):
    y+=6*z*max(0,-up)**4
   color=mix(AMBER,VIOLET,.19*(.5+.5*seam)**4*z)
   color=mix(color,VIOLET,.44*max(0,up)**4)
+  if adult:
+   # The wild-rice haven sprite has a teal crossed reed brace over
+   # its amber rear grain hull, with a dark frontal eye surround.
+   xx=w*across
+   if zz<4:
+    brace=max(0,1-abs(abs(xx)-abs(y-38)*.88)/4.2)
+    color=mix(color,VIOLET,min(1,brace*2.7)*.96)
+   else:
+    # Entire central head visible through the orange shoulder crop
+    # is teal in the original sprite, not just painted eyewear.
+    brow=max(0,min(1,(zz-3)/7))*max(0,min(1,(32-abs(xx))/8))
+    color=mix(color,VIOLET,.94*brow)
   return (w*across,y,zz),color
  loft(s,'ribbed living grain hull','head',grain,34,48,True)
  y=50 if adult else 42;z=25 if adult else r-1
@@ -115,10 +129,20 @@ def rice(s,stage):
   def entrance(t,a):
    k=min(6,int(t*7));u=t*7-k
    zz= rim[k][0]*(1-u)+rim[k+1][0]*u;w=rim[k][1]*(1-u)+rim[k+1][1]*u
-   shade=mix(VIOLET,AMBER,max(0,1-abs(t-.53)*5))
-   shade=mix(shade,INK,max(0,min(1,(t-.64)*4)))
+   # Low broad arched opening framing the original pale woven
+   # threshold. Not a circular cannon/nozzle protruding from a face.
+   u=cos(a);v=sin(a)
+   shade=mix(VIOLET,INK,.36+.55*max(0,min(1,(t-.59)*4)))
+   sill=max(0,v)**.55*max(0,1-abs(t-.59)*4)
+   shade=mix(shade,AMBER,.94*sill)
+   shade=mix(shade,WHITE,.90*sill**2)
    cross=cos(a*14);w*=1+.022*cross
-   return (w*cos(a),30-w*sin(a),zz),shade
+   # Broad flat sill and rounded vertical sides, with a low roof.
+   # The side walls roll back into the grain instead of projecting as
+   # an eye-level tube. Centre of the sill keeps the established depth.
+   zz-=4.0*abs(u)**1.5*max(0,1-abs(t-.55)*3)
+   if zz>30:zz=30+(zz-30)*4.920001/4.89292
+   return (1.12*w*math.copysign(abs(u)**.65,u),30-.58*w*math.copysign(abs(v)**.55,v)+1.9*w*(1-abs(u))*(1 if v<0 else 0)/16,zz),shade
   loft(s,'inward turned hollow reed haven entrance','head',entrance,28,48)
  else:
   ell(s,'gentle small mouth','head',(0,35,r+1),(4 if small else 7,2.3,2.1),INK,shade=False)
@@ -150,6 +174,12 @@ def rice(s,stage):
     ang=math.radians(sign*23);x=dx*cos(ang)-dy*sin(ang);dy2=dx*sin(ang)+dy*cos(ang)
     rib=cos(9*a+1.4*t)
     w=mix(AMBER,VIOLET,.20*(.5+.5*rib)**4+.30*max(0,-dy/19)**3)
+    if adult:
+     # Actual teal seams between the mature angular rice bundles,
+     # with bright amber outer hull and tapered pointed end.
+     cut=max(0,1-abs(t-(.19+.08*cos(a)))*11)
+     rim=max(0,1-abs(abs(sin(a))-.78)*7)
+     w=mix(w,VIOLET,.92*max(cut,rim*.70))
     return (30*sign+x,41+dy2,-6+dz),w
    loft(s,'ripe shoulder grain bundle '+lr,'head',pod,26,32,True)
    for i in (-1,1):
@@ -210,6 +240,7 @@ for s,obs in species_objects.items():
   for old in list(ob.users_collection):old.objects.unlink(ob)
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'rice-family.blend'))
+if '--mesh-only' in __import__('sys').argv: raise SystemExit(0)
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=64;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
