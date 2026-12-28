@@ -1,0 +1,310 @@
+[
+  {
+    "at": [
+      6,
+      4
+    ],
+    "source": "leftBenchmap",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_atlas_0",
+    "group": "atlas"
+  },
+  {
+    "at": [
+      7,
+      4
+    ],
+    "source": "rightBenchbook",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_atlas_1",
+    "group": "atlas"
+  },
+  {
+    "at": [
+      6,
+      5
+    ],
+    "source": "leftApronquill",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_atlas_2",
+    "group": "atlas"
+  },
+  {
+    "at": [
+      7,
+      5
+    ],
+    "source": "rightApronglass",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_atlas_3",
+    "group": "atlas"
+  },
+  {
+    "at": [
+      2,
+      6
+    ],
+    "source": "leftBenchstack",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyA_0",
+    "group": "studyA"
+  },
+  {
+    "at": [
+      3,
+      6
+    ],
+    "source": "rightBenchlamp",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyA_1",
+    "group": "studyA"
+  },
+  {
+    "at": [
+      2,
+      7
+    ],
+    "source": "leftApronbook",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyA_2",
+    "group": "studyA"
+  },
+  {
+    "at": [
+      3,
+      7
+    ],
+    "source": "rightApronquill",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyA_3",
+    "group": "studyA"
+  },
+  {
+    "at": [
+      10,
+      6
+    ],
+    "source": "leftBenchbook",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyB_0",
+    "group": "studyB"
+  },
+  {
+    "at": [
+      11,
+      6
+    ],
+    "source": "rightBenchquill",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyB_1",
+    "group": "studyB"
+  },
+  {
+    "at": [
+      10,
+      7
+    ],
+    "source": "leftApronlamp",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyB_2",
+    "group": "studyB"
+  },
+  {
+    "at": [
+      11,
+      7
+    ],
+    "source": "rightApronstack",
+    "palette": "cloudLibrary",
+    "block": 2,
+    "finish": "campus_craft_studyB_3",
+    "group": "studyB"
+  },
+  {
+    "at": [
+      14,
+      2
+    ],
+    "source": "qi_books_long_0_0",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_0",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      15,
+      2
+    ],
+    "source": "qi_books_long_1_0",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_1",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      16,
+      2
+    ],
+    "source": "qi_books_long_2_0",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_2",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      17,
+      2
+    ],
+    "source": "qi_books_long_3_0",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_3",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      14,
+      3
+    ],
+    "source": "qi_books_long_0_1",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_4",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      15,
+      3
+    ],
+    "source": "qi_books_long_1_1",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_5",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      16,
+      3
+    ],
+    "source": "qi_books_long_2_1",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_6",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      17,
+      3
+    ],
+    "source": "qi_books_long_3_1",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_shelf_7",
+    "group": "shelf"
+  },
+  {
+    "at": [
+      18,
+      2
+    ],
+    "source": "qi_desk_0_0",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_annexDesk_0",
+    "group": "annexDesk"
+  },
+  {
+    "at": [
+      19,
+      2
+    ],
+    "source": "qi_desk_1_0",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_annexDesk_1",
+    "group": "annexDesk"
+  },
+  {
+    "at": [
+      18,
+      3
+    ],
+    "source": "qi_desk_0_1",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_annexDesk_2",
+    "group": "annexDesk"
+  },
+  {
+    "at": [
+      19,
+      3
+    ],
+    "source": "qi_desk_1_1",
+    "palette": "qiStudy",
+    "block": 2,
+    "finish": "campus_craft_annexDesk_3",
+    "group": "annexDesk"
+  },
+  {
+    "at": [
+      16,
+      6
+    ],
+    "source": "deskVolumes",
+    "palette": "capitolWalnut",
+    "block": 2,
+    "finish": "campus_craft_catalogue_0",
+    "group": "catalogue"
+  },
+  {
+    "at": [
+      17,
+      6
+    ],
+    "source": "deskBoxes",
+    "palette": "capitolWalnut",
+    "block": 2,
+    "finish": "campus_craft_catalogue_1",
+    "group": "catalogue"
+  },
+  {
+    "at": [
+      16,
+      7
+    ],
+    "source": "deskVolumes",
+    "palette": "capitolWalnut",
+    "block": 2,
+    "finish": "campus_craft_catalogue_2",
+    "group": "catalogue"
+  },
+  {
+    "at": [
+      17,
+      7
+    ],
+    "source": "deskBoxes",
+    "palette": "capitolWalnut",
+    "block": 2,
+    "finish": "campus_craft_catalogue_3",
+    "group": "catalogue"
+  }
+]

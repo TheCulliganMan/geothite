@@ -15,6 +15,7 @@ mod foundry_craft;
 mod field_architecture;
 mod cup_courts;
 pub(crate) mod brainerd;
+mod campus_library;
 pub(crate) mod duluth;
 pub(crate) mod manor;
 pub(crate) mod ore_ship;
@@ -271,6 +272,7 @@ impl Collection {
             include_str!("../../../planning/minnesota/revisions/1227-foundry-museum/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-landmarks/room-art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-interior-quality/art.json"),
+            include_str!("../../../planning/minnesota/revisions/1227-campus-library/art.json"),
             include_str!("../../../planning/minnesota/revisions/rooms-v01/field-rooms.json"),
             include_str!("../../../planning/minnesota/revisions/1227-field-architecture/art.json"),
             include_str!("../../../planning/minnesota/revisions/1227-cup-courts/art.json"),

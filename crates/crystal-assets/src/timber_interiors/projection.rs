@@ -465,6 +465,7 @@ pub fn resolve(
     if let Some(room)=&mut base {
         super::river_archive::apply(art, map, tileset, width, blocks, room)?;
         super::foundry_craft::apply(art, map, tileset, width, blocks, room)?;
+        super::campus_library::apply(art, map, tileset, width, blocks, room)?;
         super::household_variety::apply(art, map, width, room)?;
         super::field_architecture::apply(art, map, room)?;
     }
