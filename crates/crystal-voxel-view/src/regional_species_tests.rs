@@ -2033,3 +2033,24 @@ fn reverloon_wave_lobes_follow_native_wing_and_resonator_motion() {
         check_attachments(&rig, &pose, frame);
     }
 }
+
+#[test]
+fn bandrake_quartz_vein_keeps_native_four_pillar_feet_and_articulation() {
+    let rig = fixture("bandrake");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("squared grounded slate paw")).count(), 4);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("rounded dorsal slate nodule")).count(), 7);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native mineral guardian");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t = frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}

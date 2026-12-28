@@ -182,3 +182,29 @@ fn original_agate_family_keeps_distinct_native_limb_and_360_cut_stone_anatomy() 
         }
     }
 }
+
+#[cfg(test)]
+#[test]
+fn bandrake_native_white_quartz_v_clears_face_and_wraps_rear_under_slate() {
+    let parts: Vec<_> = AGATES.parts.iter().filter(|p| p.species == "bandrake").collect();
+    assert_eq!(parts.len(), 21);
+    let face = parts.iter().find(|p| p.name == "polished agate face stone").unwrap();
+    let torso = parts.iter().find(|p| p.name == "long low agate drake torso").unwrap();
+    // The V dips below the facial mouth, then rises toward either flank.
+    let central_white: Vec<_> = face.positions.iter().zip(&face.pigments)
+        .filter(|(p,w)| p[0].abs() < 10. && p[2] > 55. && w[0] > 0.8).collect();
+    assert!(central_white.len() >= 10);
+    assert!(central_white.iter().all(|(p,_)| p[1] < 40.));
+    for sign in [-1., 1.] {
+        assert!(face.positions.iter().zip(&face.pigments)
+            .filter(|(p,w)| p[0]*sign > 20. && p[1] > 44. && w[0] > 0.8).count() > 20);
+    }
+    // The exposed rear mineral course is broad and continues around both
+    // sides below the actual dorsal plates, not under the hidden belly.
+    assert!(torso.positions.iter().zip(&torso.pigments)
+        .filter(|(p,w)| p[2] < -35. && p[1] > 43. && w[0] > 0.8).count() >= 50);
+    for sign in [-1., 1.] {
+        assert!(torso.positions.iter().zip(&torso.pigments)
+            .filter(|(p,w)| p[0]*sign > 20. && p[1] > 43. && w[0] > 0.8).count() > 20);
+    }
+}

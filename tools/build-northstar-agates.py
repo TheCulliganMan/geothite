@@ -56,6 +56,19 @@ def ovoid(species,name,joint,c,r,rows=36,sides=40,seed=0,band=False,cap=False,po
    # Broad uninterrupted slanted native quartz rim; introduce no unrelated veins.
    main=clamp((.17-abs(h+.30))*30)
    seam=0.0 # original broad uninterrupted quartz course
+   if species=='bandrake':
+    # Native stone guardian carries a visible V in its chest and one
+    # continuous mineral vein under its rear slate plates. Use the real
+    # 3D surface latitude (v), not a generic low belly stripe hidden by
+    # the four feet; retain dark cap on the crown and underbody.
+    if name=='polished agate face stone':
+     vein=-.43+.60*abs(ca)**.82+.02*(1-sa)
+     width=.16
+    else:
+     vein=.27-.46*max(0,sa)**1.2+.08*abs(ca)
+     width=.155
+    main=clamp((width+.025-abs(v-vein))*24)
+    seam=clamp((width+.028-abs(v-vein))*34)*.25
    layer=main
    helmet=clamp((h-.39)*22) if cap else 0
    ridge=(.005+.010*main+.009*seam)
