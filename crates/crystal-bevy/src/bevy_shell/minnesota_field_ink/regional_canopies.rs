@@ -466,6 +466,7 @@ pub(super) struct Art<'a> {
     ground: [u8; 3],
     stand: Stand,
     light: Light,
+    snow: bool,
 }
 impl<'a> Art<'a> {
     pub(super) fn new(
@@ -478,7 +479,7 @@ impl<'a> Art<'a> {
         let name = &source.map.map_name;
         let bank = &source.tileset.tileset_id;
         let env = source.map.attributes.environment.as_deref()?;
-        if ground != Ground::Green
+        if !matches!(ground, Ground::Green | Ground::Snow)
             || !name.starts_with("Mn")
             || !matches!(env, "TOWN" | "ROUTE" | "FOREST")
             || !supported(bank)
@@ -500,6 +501,10 @@ impl<'a> Art<'a> {
             .enumerate()
             .map(|(id, g)| {
                 let roles = tileset_collision_tokens(source.tileset, id as u16);
+                let whole = |q: usize| {
+                    let a=q/2*8+q%2*2;
+                    [g[a],g[a+1],g[a+4],g[a+5]].into_iter().all(|id| native.get(usize::from(id)).is_some_and(|t|t.priority_from_row.is_none()))
+                };
                 if roles.is_some_and(|r| {
                     recipe(bank, r, g)
                         || packed && packed_full(r, g)
@@ -507,7 +512,7 @@ impl<'a> Art<'a> {
                             && r.iter().map(String::as_str).eq(["WALL"; 4])
                             && g.iter().all(|&v| thaw_tree(bank, v))
                 }) {
-                    return [true; 4];
+                    return std::array::from_fn(whole);
                 }
                 // Mixed wall/floor eave shapes own a priority layer in the
                 // native compositor. Preserve those complete metatiles even
@@ -524,7 +529,7 @@ impl<'a> Art<'a> {
                 }
                 std::array::from_fn(|q| {
                     let a = q / 2 * 8 + q % 2 * 2;
-                    roles.and_then(|r| r.get(q)).is_some_and(|role| {
+                    whole(q) && roles.and_then(|r| r.get(q)).is_some_and(|role| {
                         crown_quadrant(bank, role, [g[a], g[a + 1], g[a + 4], g[a + 5]])
                             || (packed
                                 && role == "WALL"
@@ -554,14 +559,15 @@ impl<'a> Art<'a> {
         // Exposed crown corners use the actual clock-lit native open-lawn backing.
         // On an unusual sheet without that source, the regular forest ground ink is
         // safer than borrowing an unrelated foreground's palette index.
-        let ground = colored
+        let snow = ground == Ground::Snow;
+        let ground = if snow { light.illuminate([[236,247,254];4])[0] } else { colored
             .get(if bank == "mn_ely_snow" { 0x2c } else { 5 })
             .filter(|t| {
                 t.indices.iter().filter(|&&i| i == 0).count() >= 30
                     && super::regional_meadows::generic_palette(t.palette, light).is_some()
             })
             .map(|t| t.palette[0])
-            .unwrap_or(light.illuminate([[181, 239, 132]; 4])[0]);
+            .unwrap_or(light.illuminate([[181, 239, 132]; 4])[0]) };
         let f = family(name);
         let joins = ["north", "east", "south", "west"].map(|dir| {
             source.map.attributes.connections.iter().any(|c| {
@@ -580,6 +586,7 @@ impl<'a> Art<'a> {
             ground,
             stand: stand_for(name, env),
             light,
+            snow,
         })
     }
     fn is_forest(&self, x: i32, y: i32) -> bool {
@@ -626,6 +633,7 @@ impl<'a> Art<'a> {
             y + chart[1],
             self.stand,
             self.salt,
+            self.snow,
             |u, v| self.is_forest(u - chart[0] / 2, v - chart[1] / 2),
         );
         t.palette = self.light.illuminate(t.palette);
