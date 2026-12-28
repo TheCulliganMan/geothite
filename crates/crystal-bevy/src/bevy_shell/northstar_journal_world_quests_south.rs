@@ -34,30 +34,30 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 (
                     Town("WINONA"),
                     [
-                        "YOU FOUND THE KITE!",
-                        "RETURN TO THE KITE KID",
-                        "IN WINONA. LEAVE ROOM",
-                        "FOR HIS THANK-YOU.",
+                        "RETURN EAST TO WINONA.",
+                        "KITE KID SOUTHWEST OF",
+                        "THE FIELD STATION.",
+                        "LEAVE ITEM SLOT FREE.",
                     ],
                 )
             } else if has(q::KITE_CLUE) {
                 (
                     Road(1),
                     [
-                        "LOOK FOR A BLUE BUNDLE",
-                        "ON THE FISHING DOCK",
-                        "SOUTH OF THE BLUFF.",
-                        "THE CREEK KID SAW IT.",
+                        "ROUTE 1 SOUTH OF BLUFF.",
+                        "DOCK WEST OF CREEK KID.",
+                        "FACE THE BLUE BUNDLE",
+                        "ON THE DOCK, PRESS A.",
                     ],
                 )
             } else if has(q::KITE) {
                 (
                     Town("WINONA"),
                     [
+                        "WINONA NET HOUSE IS SE",
+                        "OF THE POKEMON CENTER.",
                         "ASK THE NET MENDER",
-                        "IN WINONA'S NET HOUSE.",
-                        "HE SAW WHICH WAY THE",
-                        "BROKEN KITE FLEW.",
+                        "ABOUT THE BROKEN CORD.",
                     ],
                 )
             } else {
@@ -95,8 +95,8 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                     Town("MANKATO"),
                     [
                         "THE DRAIN IS CLEAR.",
-                        "RETURN TO THE SEEDER",
-                        "IN MANKATO SEED HOUSE.",
+                        "MANKATO SEED HOUSE JUST",
+                        "E OF PRAIRIE GREENHOUSE.",
                         "KEEP AN ITEM SLOT FREE.",
                     ],
                 )
@@ -104,20 +104,40 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 (
                     Road(2),
                     [
-                        "TALK TO THE DRAIN",
-                        "KEEPER BY THE BRIDGE.",
-                        "USE BOTH FIELD NOTES",
-                        "TO CHOOSE A FIX.",
+                        "DRAIN KEEPER AT EAST",
+                        "END OF THE BRIDGE.",
+                        "SHOW BOTH FIELD NOTES,",
+                        "CHOOSE A FIX.",
+                    ],
+                )
+            } else if has(q::SEED_LOW) {
+                (
+                    Road(2),
+                    [
+                        "LOW BOARD READ.",
+                        "CROSS BRIDGE TO NE BANK.",
+                        "NURSERY BOARD NORTH OF",
+                        "TOOL SHED. READ IT.",
+                    ],
+                )
+            } else if has(q::SEED_HIGH) {
+                (
+                    Road(2),
+                    [
+                        "HIGH BOARD READ.",
+                        "CROSS BRIDGE WEST.",
+                        "LIND FARM BOARD SE OF",
+                        "WEST BANK FARMHOUSE.",
                     ],
                 )
             } else if has(q::SEED) {
                 (
                     Road(2),
                     [
-                        "READ BOTH FIELD BOARDS:",
-                        "LIND FARM AND NURSERY",
-                        "BANK ON ROUTE 2.",
-                        "COMPARE THE SOIL.",
+                        "LIND FARM BOARD SE OF",
+                        "FARMHOUSE ON WEST BANK.",
+                        "CROSS BRIDGE: NURSERY",
+                        "BOARD N OF TOOL SHED.",
                     ],
                 )
             } else {
@@ -149,24 +169,24 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 ]
             } else if has(q::PULSE_QA) {
                 [
-                    "RETURN TO THE CASE",
-                    "DESIGNER AT PULSE LAB.",
-                    "TELL HER WHAT THE LOT",
-                    "RECORD SHOWED.",
+                    "FROM DEVICE WORKS, EAST",
+                    "ALONG SAME BANK TO",
+                    "PULSE LAB. TELL DESIGNER",
+                    "WHAT LOT RECORD SHOWED.",
                 ]
             } else if has(q::PULSE_NOTE) {
                 [
-                    "AT DEVICE WORKS, READ",
-                    "THE TRACE LABEL STATION",
-                    "THEN ASK THE PARTS",
-                    "INSPECTOR TO CHECK IT.",
+                    "SOUTH BRIDGE WEST TO",
+                    "DEVICE WORKS W OF LAB.",
+                    "READ TRACE LABEL STATION",
+                    "THEN ASK INSPECTOR.",
                 ]
             } else if has(q::PULSE) {
                 [
-                    "ASK THE DINER AT THE",
-                    "COMMUNITY KITCHEN.",
-                    "WHAT DID THE DEMO'S",
-                    "TWO LABELS SAY?",
+                    "CROSS THE SOUTH BRIDGE.",
+                    "COMMUNITY KITCHEN SE OF",
+                    "TOWN, SOUTH OF GYM.",
+                    "ASK DINER ABOUT LABELS.",
                 ]
             } else {
                 [
@@ -194,10 +214,10 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 ]
             } else if has(q::SHOW_READY) {
                 [
-                    "VISIT THE FIRST",
-                    "EXHIBITOR IN THE FAIR",
-                    "EXHIBITION HALL.",
-                    "HEAR JUNE'S RESULT.",
+                    "STAY IN ST PAUL.",
+                    "FAIR EXHIBITION HALL",
+                    "WEST OF BREEDER BARN.",
+                    "ASK FIRST EXHIBITOR.",
                 ]
             } else if has(q::SHOW_RIBBON) && has(q::SHOW_TIP) && has(q::SHOW_BATTLE) {
                 [
@@ -215,17 +235,17 @@ pub(super) fn trip(i: usize, flags: &BTreeSet<String>) -> Trip {
                 ]
             } else if has(q::SHOW_RIBBON) {
                 [
+                    "E OF ST PAUL UNION DEPOT",
+                    "FAIR AGRICULTURE HALL.",
                     "ASK THE CROP GROWER",
-                    "AT FAIR AGRICULTURE",
-                    "HALL HOW TO WELCOME",
-                    "A NERVOUS PARTNER.",
+                    "HOW TO WELCOME TOTLIT.",
                 ]
             } else if has(q::SHOW) {
                 [
-                    "GET A SOFT RIBBON",
-                    "FROM THE LEARNER IN",
-                    "FAIR CRAFT HOUSE.",
-                    "TOTLIT IS SHY.",
+                    "STAY IN ST PAUL.",
+                    "FAIR CRAFT HOUSE NE OF",
+                    "BREEDER BARN. ASK THE",
+                    "LEARNER FOR SOFT RIBBON.",
                 ]
             } else {
                 [
@@ -286,4 +306,36 @@ pub(super) fn nearby(pack: &str, map: &str, flags: &BTreeSet<String>) -> Option<
     .position(|(active, done, rooms)| {
         flags.contains(active) && !flags.contains(done) && rooms.contains(&map)
     })
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn southern_notes_name_native_landmarks_and_track_both_seed_board_orders() {
+        for (i, receipts, expected) in [
+            (0, &[q::KITE][..], "NET HOUSE IS SE OF THE POKEMON CENTER"),
+            (0, &[q::KITE, q::KITE_CLUE][..], "DOCK WEST OF CREEK KID"),
+            (0, &[q::KITE, q::KITE_FOUND][..], "KITE KID SOUTHWEST OF THE FIELD STATION"),
+            (1, &[q::SEED][..], "LIND FARM BOARD SE OF FARMHOUSE ON WEST BANK"),
+            (1, &[q::SEED, q::SEED_LOW][..], "NURSERY BOARD NORTH OF TOOL SHED"),
+            (1, &[q::SEED, q::SEED_HIGH][..], "LIND FARM BOARD SE OF WEST BANK FARMHOUSE"),
+            (1, &[q::SEED, q::SEED_LOW, q::SEED_HIGH][..], "DRAIN KEEPER AT EAST END OF THE BRIDGE"),
+            (1, &[q::SEED, q::SEED_FIXED][..], "E OF PRAIRIE GREENHOUSE"),
+            (2, &[q::PULSE][..], "SOUTH BRIDGE. COMMUNITY KITCHEN SE OF TOWN, SOUTH OF GYM"),
+            (2, &[q::PULSE, q::PULSE_NOTE][..], "DEVICE WORKS W OF LAB. READ TRACE LABEL STATION"),
+            (2, &[q::PULSE, q::PULSE_QA][..], "EAST ALONG SAME BANK TO PULSE LAB"),
+            (3, &[q::SHOW][..], "STAY IN ST PAUL. FAIR CRAFT HOUSE NE OF BREEDER BARN"),
+            (3, &[q::SHOW, q::SHOW_RIBBON][..], "E OF ST PAUL UNION DEPOT FAIR AGRICULTURE HALL"),
+            (3, &[q::SHOW, q::SHOW_READY][..], "STAY IN ST PAUL. FAIR EXHIBITION HALL WEST OF BREEDER BARN"),
+        ] {
+            let state = receipts.iter().map(|r| (*r).to_owned()).collect();
+            let page = trip(i, &state);
+            assert!(page.clues.join(" ").contains(expected), "{:?}", page.clues);
+            assert!(page.clues.iter().all(|line| line.len() <= 24));
+            assert!(!state.contains(page.flag.expect("unclaimed reward")));
+        }
+    }
 }
