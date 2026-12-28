@@ -68,6 +68,7 @@ pub(super) struct Art<'a> {
     width: i32,
     height: i32,
     approved: Vec<u16>,
+    wooded: Vec<bool>,
     chart: [i32; 2],
     light: Light,
     style: Style,
@@ -76,6 +77,7 @@ impl<'a> Art<'a> {
     pub(super) fn new(
         source: &ResolvedRenderSource<'a>,
         layout: &[u8],
+        source_tiles: &[BattleTransitionTile],
         ground: Ground,
     ) -> Option<Self> {
         if ground != Ground::Green
@@ -100,11 +102,28 @@ impl<'a> Art<'a> {
         if approved.is_empty() {
             return None;
         }
+        let surfaces = super::winter::surfaces(
+            &source.tileset.tileset_id,
+            &source.art_key.time_of_day,
+            source_tiles,
+        );
+        let wooded = layout
+            .chunks_exact(16)
+            .enumerate()
+            .map(|(id, glyphs)| {
+                tileset_collision_tokens(source.tileset, id as u16)
+                    .is_some_and(|r| r.iter().map(String::as_str).eq(["WALL"; 4]))
+                    && glyphs
+                        .iter()
+                        .all(|&g| surfaces.get(usize::from(g)).is_some_and(|s| s.tree()))
+            })
+            .collect();
         Some(Self {
             blocks: &source.map.blocks,
             width: i32::from(source.map.attributes.width),
             height: i32::from(source.map.attributes.height),
             approved,
+            wooded,
             chart: chart_origin(&source.map.map_name),
             light,
             style: Style::for_map(&source.map.map_name),
@@ -118,6 +137,10 @@ impl<'a> Art<'a> {
     }
     fn meadow(&self, x: i32, y: i32) -> bool {
         self.block(x, y).is_some_and(|v| self.approved.contains(&v))
+    }
+    fn wood(&self, x: i32, y: i32) -> bool {
+        self.block(x, y)
+            .is_some_and(|id| self.wooded.get(usize::from(id)).copied().unwrap_or(false))
     }
     pub(super) fn draw(
         &self,
@@ -150,6 +173,12 @@ impl<'a> Art<'a> {
             !self.meadow(mx, my + 1),
             !self.meadow(mx - 1, my),
         ];
+        let wooded = [
+            self.wood(mx, my - 1),
+            self.wood(mx + 1, my),
+            self.wood(mx, my + 1),
+            self.wood(mx - 1, my),
+        ];
         for (i, value) in tile.indices.iter_mut().enumerate() {
             let (u, v) = ((i % 8) as i32, (i / 8) as i32);
             let gx = x.rem_euclid(4) * 8 + u;
@@ -168,7 +197,19 @@ impl<'a> Art<'a> {
             if distance < 2 || distance < 6 && hash(wx, wy) % 5 >= distance as u32 - 1 {
                 continue;
             }
-            *value = [base, light, moss, deep][ink(self.style, wx, wy) as usize];
+            let dist = [gy, 31 - gx, 31 - gy, gx];
+            let forest = dist
+                .into_iter()
+                .zip(wooded)
+                .enumerate()
+                .filter_map(|(side, (d, t))| t.then_some((d, side)))
+                .min_by_key(|a| a.0);
+            let mut mark = ink(self.style, wx, wy);
+            if let Some((d, side)) = forest {
+                let along = if side % 2 == 0 { wx } else { wy };
+                mark = verge(mark, wx, wy, d, along);
+            }
+            *value = [base, light, moss, deep][mark as usize];
         }
         true
     }
@@ -182,6 +223,24 @@ fn hash(x: i32, y: i32) -> u32 {
     h ^= h >> 15;
     h = h.wrapping_mul(0x846c_a68b);
     h ^ (h >> 16)
+}
+// Smooth bilinear interpolation of seeded control points. This leaves no
+// periodic 8px/metatile boundary and produces flowing contours at north/south
+// and east/west chart seams without looking like a generated noise map.
+fn contour(wx: i32, wy: i32, sx: i32, sy: i32, seed: i32) -> u32 {
+    let (cx, cy) = (wx.div_euclid(sx), wy.div_euclid(sy));
+    let smooth = |v: i32, t: i32| {
+        let n = v * 256 / t;
+        ((n * n * (768 - 2 * n)) / 65536) as u32
+    };
+    let (u, v) = (smooth(wx.rem_euclid(sx), sx), smooth(wy.rem_euclid(sy), sy));
+    let at = |x, y| hash(x + seed, y - seed) >> 24;
+    let mix = |a, b, n| (a * (256 - n) + b * n + 128) / 256;
+    mix(
+        mix(at(cx, cy), at(cx + 1, cy), u),
+        mix(at(cx, cy + 1), at(cx + 1, cy + 1), u),
+        v,
+    )
 }
 /// Position-authored texture: irregular low moss cushions, isolated glints,
 /// pine needles and tiny two-leaf litter. The big texture spans several
@@ -197,25 +256,28 @@ fn ink(style: Style, wx: i32, wy: i32) -> u8 {
         Style::PineLitter => (81, 8, 5, 5, 5),
         Style::BorderSedge => (113, 11, 3, 11, 6),
     };
-    let (sx, sy) = (wx.div_euclid(36), wy.div_euclid(32));
-    let t = hash(sx + seed, sy - seed);
-    let x = wx.rem_euclid(36) - 12 - (t % 13) as i32;
-    let y = wy.rem_euclid(32) - 11 - ((t >> 8) % 11) as i32;
-    let rx = wide + ((t >> 16) % 4) as i32;
-    let ry = tall + ((t >> 21) % 3) as i32;
-    let bend = y + x / 4 - ((t >> 28) % 3) as i32;
-    let shape = x * x * ry * ry + bend * bend * rx * rx;
-    let edge = rx * rx * ry * ry;
+    // Two differently phased continuous contour fields, not a repeating
+    // ellipse, radial tuft, or random single-pixel carpet. The large field
+    // gives contiguous moss beds and the finer field makes their margins
+    // irregular. One section-wide world chart supplies both phases.
     let grain = hash(wx.div_euclid(2), wy.div_euclid(2));
-    // One low moss cushion lies partly in the shade of nearby needles;
-    // another sunlit cushion is only hinted at through flecks.
-    if t % 5 != 0 && shape < edge + (grain % 49) as i32 * ry {
-        if shape < edge / 2 && grain % 5 <= 2 {
-            return 2;
-        }
-        if grain % 7 == 0 {
-            return 1;
-        }
+    let broad = contour(wx, wy, wide * 5, tall * 5, seed);
+    let detail = contour(wx + 17, wy - 11, wide * 2 + 3, tall * 2 + 5, seed + 401);
+    let level = (broad * 3 + detail) / 4;
+    let threshold = match style {
+        Style::IronLichen => 177,
+        Style::LowlandMoss => 150,
+        Style::PineLitter => 163,
+        Style::BorderSedge => 162,
+    };
+    if level > threshold + 20 && grain % 7 <= 5 {
+        return 2;
+    }
+    if level > threshold && grain % 7 <= 2 {
+        return 2;
+    }
+    if level > threshold - 18 && level <= threshold + 10 && grain % 5 <= 1 {
+        return 1;
     }
     let (px, py) = (wx.div_euclid(13), wy.div_euclid(11));
     let p = hash(px + 701 + seed, py - 913 - seed);
@@ -240,6 +302,22 @@ fn ink(style: Style, wx: i32, wy: i32) -> u8 {
     0
 }
 
+// Only the true native woodland edge receives these understated fine litter
+// clusters. Bare cliff, path, prop and grass boundaries retain the donor.
+fn verge(ink: u8, wx: i32, wy: i32, d: i32, along: i32) -> u8 {
+    let taper = 9 + (hash(along.div_euclid(13), 217) % 8) as i32;
+    if d < 6 || d >= taper {
+        return ink;
+    }
+    let n = hash(wx.div_euclid(2), wy.div_euclid(2));
+    if ink == 0 && (n % 17) < (taper - d).min(6) as u32 {
+        return 2;
+    }
+    if ink == 2 && d < 9 && hash(wx, wy) % 101 == 0 {
+        return 3;
+    }
+    ink
+}
 #[cfg(test)]
 pub(super) fn proof_colors(map: &str, x: i32, y: i32, time: &str) -> Option<[[u8; 3]; 2]> {
     let light = Light::for_time(time)?;
@@ -280,7 +358,7 @@ mod tests {
             }
         }
         assert!(
-            count[0] > 36_000 && count[2] > 1200 && count[3] < 600 && count[3] > 20,
+            count[0] > 30_000 && count[2] > 1200 && count[3] < 600 && count[3] > 20,
             "quiet moss, dark needles sparse {count:?}"
         );
         assert!(
