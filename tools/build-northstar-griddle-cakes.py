@@ -102,6 +102,16 @@ for tall,species in enumerate(('flapip','stackajack')):
             else:toast=max(toast,.58*smoothstep((rim-.68)*5)*smoothstep((t-.52)*3.2),.18*smoothstep((t-.86)*6))
             mottled=(.5+.5*math.cos(8*a+13*t))**7*(.5+.5*math.sin(16*t+a))**6
             shade=clamp(toast*.84+.23*mottled+.25*pore)
+            if not tall:
+                # The original juvenile is not an unadorned biscuit.
+                # Thick maple syrup drapes across its upper front and
+                # runs into irregular short streaks over the true crumb.
+                # This is actual integrated relief, not a floating decal.
+                edge=55+4.5*math.cos(x*.20)+2.8*math.sin(x*.37)-10*math.exp(-((x+11)/5.5)**2)
+                syrup=smoothstep((t-.62)*8)*smoothstep((yy-edge)*.72)
+                veil=smoothstep((t-.58)*5)*(1-t)*rim
+                z+=3.4*veil*syrup*(.72+.28*math.cos(x*.17)**2)
+                shade=max(shade,.995*syrup)
             pale=.12*(1-shade)*smoothstep((t-.22)*8)
             return (x,yy,z),pigment(pale,.95*(1-shade)*(1-pale),.94*shade)
         mesh_part(species,'fluffy horizontal griddle cake layer' if tall else 'vertical toasted griddle cake disc',owner,32,48,cake,0)
@@ -128,6 +138,16 @@ for tall,species in enumerate(('flapip','stackajack')):
             yy=21+29*t
             z=10+r*(9.7*f+1.8*math.cos(6*u))
             glint=.19*math.exp(-((u-.38)/.24)**2)*r
+            if not tall:
+                # Shorter folded toasted hand, with the broad gold edge
+                # of the native pancake flap instead of a brown hanging
+                # bean. Preserve exact wrist ownership and outside reach.
+                yy=29+21*t+2.2*r*u
+                z=10+r*(6.5*f+1.3*math.cos(6*u))
+                rim=smoothstep((abs(u)-.58)*5)
+                toast=smoothstep((abs(f)-.20)*3)*(1-rim)
+                shine=.08*rim*max(0,f)
+                return (x,yy,z),pigment(shine,.95*(1-toast)*(1-shine),.96*toast)
             return (x,yy,z),pigment(.08*glint,.82*glint,.95*(1-glint))
         mesh_part(species,'rounded hanging maple syrup wrist curl',tip,28,24,syrupcurl,0)
         foot='foot_left' if side<0 else 'foot_right'

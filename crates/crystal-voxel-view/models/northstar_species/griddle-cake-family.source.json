@@ -4,11 +4,11 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "griddle-cake-family.blend",
-    "sha256": "545b09da2708e867bd55cdb31521547603e502947883c42d49450cc41c1c0a16"
+    "sha256": "b5fd6bb4467bfd5635eaea21420c8b3181b7fe13337b3ab649fa28da4d5f6b1a"
   },
   "evaluated_native_mesh": {
     "filename": "griddle-cake-family.json",
-    "sha256": "afc5ecaf9b9c1a8a1389d3daf5a9638b6bf9fa0f2005b12652b806f3d85e7c08"
+    "sha256": "a2dce74cd96c8f0668cfec9ce761b3273f8977a3d032f8a8178784aa95e7f496"
   },
   "builder": "tools/build-northstar-griddle-cakes.py",
   "cpu_preview": "tools/render-northstar-griddle-cakes.py",
@@ -75,5 +75,6 @@
         "tip_right"
       ]
     }
-  ]
+  ],
+  "juvenile_revision": "Flapip: integrated raised draping front maple glaze, irregular short dark streaks and real compact golden-rimmed toasted wrist flaps; native white-rimmed gaze and broad smile. Stackajack source unchanged."
 }
