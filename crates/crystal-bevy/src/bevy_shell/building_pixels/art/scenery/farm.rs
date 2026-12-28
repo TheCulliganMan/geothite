@@ -1,9 +1,32 @@
 //! Farmyard silhouettes sit on the blocked side of each field boundary.
 
 use super::super::{
-    BEAM, BERRY, BRASS, CEDAR, COPPER, EAVE, GOLD, ICE, IVORY, LIGHT, LINE, LIT, PINE, PORCH,
+    BEAM, BERRY, BRASS, CEDAR, COPPER, EAVE, GOLD, ICE, IVORY, LIGHT, LINE, LIT, PINE, PORCH, SNOW,
     SLATE, STONE, Sprite, TRIM, WALL,
 };
+
+// Parking aprons stay within the same native blocked plot. Two shallow
+// compacted tire tracks and irregular slush edges separate packed snow from
+// actual cultivated fields; most of the apron still reads as continuous snow.
+fn tractor_winter_yard_ink(x: i32, y: i32, w: i32, h: i32, top: i32) -> u32 {
+    let wave = (x / 13 + x / 31).rem_euclid(4) - 1;
+    let rut = (y - (h - 8 + wave)).abs().min((y - (h - 16 + wave)).abs());
+    let weather = (x / 7 * 13 + x / 19 * 5 + y / 4 * 17).rem_euclid(13);
+    let grain = (x * 13 + y * 19 + x / 7 * 23).rem_euclid(71);
+    if y < top + 3 {
+        if weather < 4 { 0xc3d4df } else { 0xd5e6ef }
+    } else if x > 7 && x < w - 9 && rut <= 1 && weather < 9 {
+        if grain < 9 { 0x9babb6 } else if rut == 0 { 0xc1c9cb } else { 0xcddbe4 }
+    } else if x > 8 && x < w - 10 && rut <= 3 && weather < 4 {
+        0xd5e1e6
+    } else if grain < 2 {
+        0xcbdce6
+    } else if grain < 6 || y > h - 4 {
+        0xe8f1f7
+    } else {
+        0xdceaf2
+    }
+}
 
 impl Sprite {
     fn yard(&mut self, top: i32) {
@@ -14,13 +37,15 @@ impl Sprite {
                 self.dot(
                     x,
                     y,
-                    match fleck {
+                    if self.snow && self.kind == super::super::Kind::Tractor {
+                        tractor_winter_yard_ink(x, y, self.w, self.h, top)
+                    } else { match fleck {
                         0..=2 => IVORY[2],
                         3..=6 => 0xf8de89,
                         _ if y < top + 4 => CEDAR[2],
                         _ if y % 11 == 0 => 0xdfb065,
                         _ => 0xe7bf73,
-                    },
+                    } },
                 );
             }
         }
@@ -246,7 +271,9 @@ impl Sprite {
         let body = if trailer { PINE } else { BERRY };
         self.yard(y - 24);
         self.fence(y - 24);
-        self.courses(x + 1, y - 1, 68, &[0xad7352, 0xc69159, 0xdca760]);
+        self.courses(x + 1, y - 1, 68, if self.snow {
+            &[0xa5b6c3, 0xc4d3db, 0xd6e4ec]
+        } else { &[0xad7352, 0xc69159, 0xdca760] });
         if trailer {
             self.rect(20, y - 11, 37, 4, LINE);
             self.rect(6, y - 32, 35, 21, LINE);
@@ -272,7 +299,8 @@ impl Sprite {
             self.rect(x + 17 + i, y - 37 - i, 3, 1, ICE);
         }
         self.rect(x + 27, y - 45, 3, 20, LINE);
-        self.courses(x + 9, y - 50, 33, &[LINE, IVORY[4], body[3], body[2], LINE]);
+        self.courses(x + 9, y - 50, 33, &[LINE, if self.snow { SNOW } else { IVORY[4] },
+            if self.snow { ICE } else { body[3] }, body[2], LINE]);
         self.rect(x + 51, y - 43, 5, 20, LINE);
         self.rect(x + 52, y - 42, 2, 17, SLATE[3]);
         self.courses(x + 50, y - 45, 8, &[LINE, SLATE[4], LINE]);
@@ -282,7 +310,8 @@ impl Sprite {
             x + 30,
             y - 28,
             36,
-            &[body[4], body[3], body[3], body[2], IVORY[4]],
+            &[if self.snow { SNOW } else { body[4] },
+              if self.snow { ICE } else { body[3] }, body[3], body[2], IVORY[4]],
         );
         for col in (46..63).step_by(3) {
             self.rect(x + col, y - 21, 2, 6, body[0]);

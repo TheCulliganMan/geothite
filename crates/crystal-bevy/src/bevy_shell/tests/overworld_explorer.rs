@@ -2097,3 +2097,43 @@ fn former_shores_native_shell_ridges_keep_winter_rock_and_warm_clues() -> Result
     Ok(())
 }
 
+/// Native tractor plots are blocked wall scenery, not walkable soil. The
+/// same farm machines remain visible but their parking aprons carry snow.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route2_native_tractor_aprons_show_packed_snow_without_changing_footprints() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnR02C00R00";
+    let map=&runtime.data().maps[name];
+    ensure!((map.attributes.width,map.attributes.height)==(30,22),"native Prairie map extent");
+    let original=map.blocks.clone();
+    let plots=[(12,0,8,4),(54,22,6,6)];
+    for (x,y,w,h) in plots {
+        for v in y..y+h {for u in x..x+w {
+            ensure!(interior_life::collision(&runtime,map,(u,v))==Some("WALL"),"native tractor blocked donor {u},{v}");
+        }}
+    }
+    let section=Section{map:name.into(),x:0,y:0,width:60,height:44};
+    for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+        let mut actors=actors::Layer::new(section.width,section.height);
+        let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+        let straw=if hour==12 {[231,191,115]}else{[90,91,91]};
+        let frost=if hour==12 {[[220,234,242],[232,241,247]]}else{[[85,111,173],[90,114,177]]};
+        for (x,y,w,h) in plots {
+            let left=x as u32*16;let top=y as u32*16;let width=w as u32*16;let height=h as u32*16;
+            let apron=imageops::crop_imm(&pixels,left+3,top+height-34,width-6,34).to_image();
+            let bare=apron.pixels().filter(|p|p.0[..3]==straw).count();
+            let packed=apron.pixels().filter(|p|frost.iter().any(|rgb|p.0[..3]==*rgb)).count();
+            eprintln!("{period} tractor at {x},{y}: bare={bare}, packed={packed}");
+            if frozen {ensure!(bare<40 && packed>980,"tractor yard remained a summer-colored patch");}
+            else {ensure!(bare>980 && packed<40,"clear season original straw apron changed");}
+        }
+        if let Some(path)=env::var_os("NORTHSTAR_TRACTOR_WINTER_PROOF_DIR") {
+            let path=PathBuf::from(path);fs::create_dir_all(&path)?;
+            write_png(&path.join(format!("route2-tractors-{period}.png")),pixels)?;
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"art changed native tractor plot geometry");
+    Ok(())
+}
