@@ -2437,6 +2437,61 @@ fn northern_floor_native_moss_litter_lichen_sedge_in_four_climates() -> Result<(
     Ok(())
 }
 
+/// Private northern lawn donors include full ground and mixed dry quadrants;
+/// none may spill into encounter grass, walls or the winter art.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn private_meadow_native_new_floor_and_mixed_verges_in_four_climates() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let meadow=[0xe0,0xe1,0xe0,0xe0,0xe1,0xe0,0xe1,0xe1,0xe0,0xe1,0xe1,0xe1,0xe2,0xe1,0xe1,0xe0];
+    for (name,full) in [("MnR20C00R00",true),("MnRainyRiverIcefields",true),("MnR09C00R00",false),("MnR12C00R00",false),("MnR17C00R00",false)] {
+        let m=&runtime.data().maps[name];
+        let original=m.blocks.clone();
+        let w=usize::from(m.attributes.width);
+        let roles=&runtime.data().tilesets[&m.attributes.tileset_name].collision;
+        let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",m.attributes.tileset_name)).context("private meadow native layout")?;
+        let mut fields=Vec::new();
+        for (i,&b) in m.blocks.iter().enumerate() {
+            let Some(g)=layout.get(usize::from(b)*16..(usize::from(b)+1)*16) else {continue};
+            let r=&roles[&format!("{b:02x}")];
+            let exact=g==meadow && r.iter().map(String::as_str).eq(["FLOOR";4]);
+            if exact!=full {continue;}
+            let (left,top)=(i%w*32,i/w*32);
+            for q in 0..4 {
+                let a=(q/2)*8+(q%2)*2;
+                if r[q]!="FLOOR" || ![a,a+1,a+4,a+5].into_iter().all(|j|matches!(g[j],0xe0..=0xe2)){continue;}
+                for j in [a,a+1,a+4,a+5]{
+                    fields.push(((left+j%4*8)as u32,(top+j/4*8)as u32));
+                }
+            }
+        }
+        ensure!(fields.len()>=12,"native private meadow source absent in {name}");
+        let section=Section{map:name.into(),x:0,y:0,width:i32::from(m.attributes.width)*2,height:i32::from(m.attributes.height)*2};
+        for (period,date,hour,frozen) in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)] {
+            let mut actors=actors::Layer::new(section.width,section.height);
+            let pixels=section.render(&root,&runtime,date,hour,&mut actors)?;
+            let clock=if hour==12{"day"}else{"nite"};
+            let(mut matched,mut total)=(0usize,0usize);
+            for &(left,top) in &fields{
+                for y in top+2..top+6{for x in left+2..left+6{
+                    let colors=minnesota_field_ink::northern_floor_proof_colors(name,x as i32,y as i32,clock).context("private meadow native proof colors")?;
+                    total+=1;
+                    matched+=usize::from(colors.iter().any(|c|c.as_slice()==&pixels.get_pixel(x,y).0[..3]));
+                }}
+            }
+            eprintln!("{name} {period}: {matched}/{total} native source-space inks");
+            if frozen {ensure!(matched<total/4,"clear private meadow ink leaked into snow");}
+            else {ensure!(matched>total/2,"private meadow authentic floor lost native authored ink");}
+            if let Some(dir)=env::var_os("NORTHSTAR_PRIVATE_MEADOW_PROOF_DIR"){
+                let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;
+                write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;
+            }
+        }
+        assert_eq!(runtime.data().maps[name].blocks,original);
+    }
+    Ok(())
+}
 /// Native clear sand now carries genuinely varying fine grain while snow,
 /// encounter grass, bridge decks and road movement remain the native sources.
 #[test]
