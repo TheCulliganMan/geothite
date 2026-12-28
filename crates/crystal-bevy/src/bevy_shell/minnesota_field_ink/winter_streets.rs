@@ -301,6 +301,46 @@ fn picket_backing(glyph:u8,art:&[u8],column:usize,row:usize,role:Option<&str>,in
     Some(light.illuminate([snow;4])[0])
 }
 
+// The Route18 public lake pier is already winter-coated along its edge
+// (9f/c3), but its true interior board pair (9d/9e) retained bright summer
+// gold. Its dedicated bank has exact all-FLOOR and half-water dock recipes,
+// distinct from the north/south BRIDGE_NS_DECK variants in the same bank.
+const R18_DOCK: [u8;16] = [159,159,159,159,157,158,157,158,195,195,195,195,159,159,159,159];
+const R18_DOCK_EDGE: [u8;16] = [20,20,20,20,20,20,20,20,159,159,159,159,157,158,157,158];
+const R18_BOARD_A: [u8;64] = post_indices([
+    "21111113","31211213","21111113","21121113","21111113","21111123","21111213","21111113",
+]);
+const R18_BOARD_B: [u8;64] = post_indices([
+    "21111113","21121113","21111113","21221113","21111113","21111213","21111113","31111213",
+]);
+fn r18_board_snow(tile:&mut BattleTransitionTile,glyph:u8,light:Light,[u,v]:[i32;2])->bool {
+    let old=match glyph {0x9d=>R18_BOARD_A,0x9e=>R18_BOARD_B,_=>return false};
+    if tile.indices!=old || tile.priority_from_row.is_some(){return false;}
+    let day:[[u8;3];3]=[[222,165,82],[173,107,66],[82,57,57]];
+    let night=[[99,74,123],[66,33,41],[0,0,0]];
+    let morning=day.map(|[r,g,b]|[(r>>3).saturating_add(1).min(31),(g>>3).saturating_sub(1),(b>>3).saturating_sub(1)].map(|q|(q<<3)|(q>>2)));
+    if ![day,night,morning].iter().any(|p|tile.palette[1..]==p[..]){return false;}
+    // Use the exact already-weathered native edge's timber colors; snow
+    // gains one ink without adding a new 2bpp material or losing the wood
+    // grain/vertical join. Broad asymmetric powder/scuff lobes continue
+    // through plank glyph boundaries, never a repeated row of white keys.
+    tile.palette[0]=light.illuminate([[224,238,246];4])[0];
+    tile.palette[1..].copy_from_slice(match light {
+        Light::Night=>&[[98,95,168],[73,67,117],[29,36,75]],
+        Light::Day=>&[[211,198,172],[164,148,140],[88,89,103]],
+        Light::Morning=>&[[217,198,167],[169,149,137],[91,87,99]],
+    });
+    for i in 0..64 {let x=u*8+i as i32%8;let y=v*8+i as i32/8;
+        let drift=super::snow_meadow::field(x,y,47,17,0x55c126ca);
+        let dust=super::snow_meadow::hash(x,y,0x72bd8bf1);
+        // Original dark joint and grain are untouched; deposit snow only
+        // on the board face. A little scuffing exposes the same timber as
+        // the original winter rails.
+        if old[i]==1 && (drift>122 || drift>85 && dust<100) && dust>5 {tile.indices[i]=0;}
+    }
+    true
+}
+
 const STREET: Palette = [
     [214, 229, 240],
     [185, 207, 224],
@@ -457,6 +497,21 @@ impl<'a> Native<'a> {
         let soft=neighbors.map(|(x,y)| matches!(self.field.cell(x,y),Some("FLOOR"|"TALL_GRASS")) && !self.trail_cell(x,y));
         snow_trail::paint(tile,self.light,chart,[u,v],axis,soft);
         true
+    }
+
+    pub(super) fn draw_r18_pier(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        let x=u.div_euclid(2);let y=v.div_euclid(2);
+        if self.field.tileset.tileset_id!="mn_r18_shore"
+            || !matches!(self.field.map.map_name.as_str(),"MnR18C00R00"|"MnR18C01R00")
+            || !matches!(glyph,0x9d|0x9e) || self.field.cell(x,y)!=Some("FLOOR")
+            || self.field.block(x,y)!=Some(block)
+            || self.field.tileset.palette_map.get(usize::from(glyph))!=Some(&13)
+        {return false;}
+        let recipe=match block {0x88=>&R18_DOCK,0x89=>&R18_DOCK_EDGE,_=>return false};
+        if self.layout.get(usize::from(block)*16..usize::from(block)*16+16)!=Some(recipe.as_slice())
+            || recipe[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph {return false;}
+        let ox=if self.field.map.map_name=="MnR18C01R00"{128}else{0};
+        r18_board_snow(tile,glyph,self.light,[u+ox,v])
     }
 
     pub(super) fn draw(
@@ -944,5 +999,23 @@ mod picket_tests {
         }
         assert!(picket_backing(0x5a,&PICKET_TURNS[0],0,0,Some("WALL"),&PICKET_TOP,warm,Light::Day).is_some());
         assert!(picket_backing(0x5a,&PICKET_TURNS[1],3,0,Some("WALL"),&PICKET_TOP,warm,Light::Day).is_some());
+    }
+}
+
+#[cfg(test)]
+mod r18_pier_tests {
+    use super::*;
+    #[test]
+    fn real_r18_wood_keeps_joints_and_has_nonrepeating_native_snow() {
+        let mut variants=std::collections::BTreeSet::new();let mut powder=0;let mut timber=0;
+        for u in 32..64 {let (g,old)=if u%2==0{(0x9d,R18_BOARD_A)}else{(0x9e,R18_BOARD_B)};
+            let mut tile=BattleTransitionTile{priority_from_row:None,indices:old,palette:[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]};
+            assert!(r18_board_snow(&mut tile,g,Light::Day,[u,45]));
+            for i in 0..64 {if old[i]>=2{assert_eq!(tile.indices[i],old[i]);}else if tile.indices[i]==0{powder+=1;}else{timber+=1;}}
+            variants.insert(tile.indices);
+            assert_eq!(tile.palette[1..],[[211,198,172],[164,148,140],[88,89,103]]);
+            assert!(!r18_board_snow(&mut tile,g,Light::Day,[u,45]));
+        }
+        assert!(powder>350 && timber>50 && variants.len()>16,"powder={powder} timber={timber} motifs={}",variants.len());
     }
 }

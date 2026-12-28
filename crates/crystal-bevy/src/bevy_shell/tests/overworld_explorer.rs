@@ -2617,3 +2617,37 @@ fn native_picket_fences_keep_structural_ink_and_clear_the_summer_backdrop_in_sno
     }
     Ok(())
 }
+
+/// The authentic Route18 fishing pier's wood is coated coherently with its
+/// old winter rails without repainting a separate native bridge or water.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn route18_native_fishing_pier_has_coherent_winter_planks_and_native_seams() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    let name="MnR18C00R00";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native R18 pier layout")?;
+    let dock=[159,159,159,159,157,158,157,158,195,195,195,195,159,159,159,159];let edge=[20,20,20,20,20,20,20,20,159,159,159,159,157,158,157,158];
+    ensure!(map.attributes.tileset_name=="mn_r18_shore" && layout.get(0x880..0x890)==Some(dock.as_slice()) && layout.get(0x890..0x8a0)==Some(edge.as_slice()),"actual native fishing pier donor");
+    let a="2111111331211213211111132112111321111113211111232111121321111113".as_bytes();let b="2111111321121113211111132122111321111113211112132111111331111213".as_bytes();
+    let mut boards=Vec::new();let mut bridges=Vec::new();for y in 0..h*4 {for x in 0..w*4 {let block=original[y/4*w+x/4];let g=layout[block as usize*16+y%4*4+x%4];let role=ts.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();
+        if matches!(g,157|158) && matches!(block,0x88|0x89) && role=="FLOOR" {boards.push((x as u32*8,y as u32*8,if g==157{a}else{b}));}
+        if matches!(g,157|158) && role=="BRIDGE_NS_DECK" {bridges.push((x as u32*8,y as u32*8));}
+    }}
+    ensure!(boards.len()>=50,"actual native pier face");let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {let mut actors=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut actors)?;let mut actors=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut actors)?;
+        let tint=|[r,g,b]:[u8;3]| {if hour==12 {[r,g,b]}else {let (r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]}};
+        let powder=tint([224,238,246]);let old=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+        let wood=if hour==12{[[211,198,172],[164,148,140],[88,89,103]]}else{[[98,95,168],[73,67,117],[29,36,75]]};let mut motifs=std::collections::BTreeSet::new();let mut snowy=0;let mut grain=0;let mut owned=0;
+        for &(x,y,shape) in &boards {if !(0..64).all(|i|clear.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]==old[(shape[i]-b'0')as usize]){continue;}owned+=1;let mut m=Vec::new();
+            for i in 0..64 {let p=frozen.get_pixel(x+i as u32%8,y+i as u32/8).0;let ink=(shape[i]-b'0')as usize;
+                if ink>=2 {assert_eq!(p[..3],wood[ink-1],"native board join/grain changed");grain+=1;}
+                else if p[..3]==powder {snowy+=1;} else {assert_eq!(p[..3],wood[0]);}
+                m.push([p[0],p[1],p[2]]);
+            }motifs.insert(m);
+        }
+        let unrelated=bridges.iter().map(|&(x,y)|(0..64).filter(|&i|frozen.get_pixel(x+i as u32%8,y+i as u32/8).0[..3]==powder).count()).sum::<usize>();
+        ensure!(owned>40 && motifs.len()>20 && snowy>600 && grain>800 && unrelated==0,"native pier snow/bridge separation hour={hour}, owned={owned}, motifs={}, snow={snowy}, grain={grain}, leaked={unrelated}",motifs.len());
+        if let Some(dir)=env::var_os("NORTHSTAR_R18_PIER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native pier collision changed");Ok(())
+}
