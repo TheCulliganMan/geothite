@@ -97,6 +97,15 @@ pub(super) fn furnishing_base(k: &mut Kit<'_>, w: usize, h: usize) -> bool {
     true
 }
 
+// The south return carpets have two actual exit squares and one passive arrival anchor.
+// That anchor is walkable native floor/runner, not a third carved exit marker.
+fn reviewed_threshold(name: &str, x: usize, z: usize, block: u16, kind: u8) -> bool {
+    matches!((name, x, z, block, kind),
+        ("MnMinneapolisDispatcherHouse", 5, 6, 0x21, 18)
+        | ("MnMinneapolisDispatcherHouse", 5 | 6, 7, 0x21 | 0x22, 20)
+        | ("MnDuluthOreBridge", 4, 8, 0x0b, 23)
+        | ("MnDuluthOreBridge", 4 | 5, 9, 0x0b, 23))
+}
 pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &GridGeometry) {
     let Some(p) = plans().iter().find(|p| p.map == frame.map_id.as_ref()) else {
         return;
@@ -128,8 +137,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
             continue;
         };
         let source = &tile.source;
-        let reviewed_threshold=kind==20 ||
-            (kind==23 && p.map=="MnDuluthOreBridge" && z==9 && (4..=5).contains(&x));
+        let reviewed_threshold = reviewed_threshold(&p.map, x, z, expected, kind);
         if source.tileset_id.as_ref() != p.bank
             || source.metatile_id != expected
             || source.subtile_column as usize != sx as usize % 4
@@ -181,6 +189,53 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, g: &G
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn exact_arrival_anchors_finish_without_claiming_unrelated_warps() {
+        for (name, arrival, exits) in [
+            ("MnMinneapolisDispatcherHouse", (5,6), [(5,7),(6,7)]),
+            ("MnDuluthOreBridge", (4,8), [(4,9),(5,9)]),
+        ] {
+            let plan=plans().iter().find(|p|p.map==name).unwrap();
+            for z in 0..plan.height { for x in 0..plan.width {
+                let (block,role)=plan.cell(x,z).unwrap();
+                let kind=material(name,x,z).unwrap_or(255);
+                assert_eq!(reviewed_threshold(name,x,z,block,kind),(x,z)==arrival || exits.contains(&(x,z)));
+                if (x,z)==arrival { assert_eq!(role,b'.'); assert!(!reviewed_threshold(name,x,z,block+1,kind)); }
+            }}
+        }
+    }
+    #[test]
+    fn passive_anchors_receive_four_flat_quads_without_owning_footing() {
+        use bevy::prelude::{IVec2,UVec2};
+        use crystal_render_api::VisualTileSource;
+        for (name,x,z) in [("MnMinneapolisDispatcherHouse",5usize,6usize),("MnDuluthOreBridge",4usize,8usize)] {
+            let p=plans().iter().find(|p|p.map==name).unwrap();
+            let block=p.cell(x,z).unwrap().0;
+            let mut frame=VisualWorldFrame{
+                map_id:name.into(),source_map_size_core_tiles:Some(UVec2::new(p.width as u32,p.height as u32)),
+                grid_origin:IVec2::new((x*2) as i32,(z*2) as i32),grid_size:UVec2::splat(2),
+                boundary_warps:vec![IVec2::new(x as i32,z as i32)].into(),
+                tiles:(0..4).map(|i|VisualTile{
+                    column:(i%2)as u32,row:(i/2)as u32,
+                    source:VisualTileSource{tileset_id:p.bank.as_str().into(),metatile_id:block,subtile_column:(2*(x%2)+i%2)as u8,subtile_row:(2*(z%2)+i/2)as u8,tile_index:0},
+                    texture:Default::default(),animation_frames:None,priority:false,
+                }).collect(), ..Default::default()
+            };
+            let grid=GridGeometry{width:2,height:2,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+            let mut mesh=TerrainMeshData{footing_heights:vec![0.;4],authored_cells:vec![None;4],..Default::default()};
+            append(&mut mesh,&frame,&grid);
+            assert_eq!(mesh.solid.positions.len(),16);
+            assert!(mesh.solid.positions.iter().all(|p|(p[1]-0.12).abs()<0.00001));
+            assert_eq!(mesh.footing_heights,vec![0.;4]);
+            assert_eq!(mesh.authored_cells,vec![None;4]);
+            // Changed source and an unrelated live profile are never covered.
+            frame.tiles[0].source.metatile_id^=1;
+            let mut mesh=TerrainMeshData{footing_heights:vec![0.;4],authored_cells:vec![None,Some("custom"),None,None],..Default::default()};
+            append(&mut mesh,&frame,&grid);
+            assert_eq!(mesh.solid.positions.len(),8);
+            assert_eq!(mesh.authored_cells[1],Some("custom"));
+        }
+    }
     #[test]
     fn dispatcher_home_material_charts_keep_original_walk_and_mat_plots() {
         let p=plans().iter().find(|p| p.map=="MnMinneapolisDispatcherHouse").unwrap();
@@ -274,7 +329,7 @@ mod tests {
                 assert_eq!(row.len(), p.width);
                 for x in 0..p.width {
                     if let Some(k) = material(name, x, z) {
-                        assert!(k <= 16 && p.role(x, z) == b'.');
+                        assert!(k <= 23 && p.role(x, z) == b'.');
                         cells += 1;
                     }
                 }
