@@ -343,3 +343,4 @@
 "crystal-bevy"	"ignored"	"MN_BADGE_TRAILS_PACK"	"NORTHSTAR_BOUNDARY_SHIELD_PROOF_DIR"	"art"	"boundary_shield_native_dry_rock_face_weathering_in_four_climates"
 "crystal-bevy"	"normal"	""	""	"art"	"shield_veins_only_across_existing_stone_interior"
 "crystal-voxel-view"	"normal"	""	""	"species"	"kettlurk_continuous_curtain_arm_skin_moves_from_body_through_arm_into_distal_joint"
+"crystal-bevy"	"ignored"	"MN_BADGE_TRAILS_PACK"	"NORTHSTAR_RAINY_BUOY_PROOF_DIR"	"art"	"rainy_river_native_buoy_chain_matches_frozen_basin_without_changing_collision"
