@@ -22,6 +22,8 @@ mod moorhead_grain;
 mod marais_harbor;
 #[path="millwright_hall.rs"]
 mod millwright_hall;
+#[path="river_library.rs"]
+mod river_library;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Kind {
@@ -88,6 +90,10 @@ pub(super) enum Kind {
     MillwrightGauge,
     MillwrightBench,
     MillwrightSpares,
+    LibraryRearBooks,
+    LibrarySideBooks,
+    LibraryStools,
+    LibraryReadingDesk,
 }
 
 #[derive(Clone, Copy)]
@@ -142,7 +148,13 @@ fn fixtures(map: &str) -> &'static [Fixture] {
         f(Logging, [2, 2, 4, 2], b'S', [6, 5]),
         f(Mill, [8, 2, 4, 2], b'S', [6, 5]),
     ];
-    const LIBRARY: &[Fixture] = &[f(RiverArchive, [2, 2, 2, 2], b'D', [4, 5])];
+    const LIBRARY: &[Fixture] = &[
+        f(RiverArchive,[2,2,2,2],b'D',[4,5]),
+        f(LibraryRearBooks,[4,2,4,2],b'S',[4,5]),
+        f(LibrarySideBooks,[2,4,2,2],b'S',[4,5]),
+        f(LibraryStools,[2,6,2,1],b'D',[4,5]),
+        f(LibraryReadingDesk,[6,6,2,2],b'B',[4,5]),
+    ];
     const WEATHER:&[Fixture]=&[
         f(WeatherGauge,[2,2,4,2],b'B',[5,5]),
         f(WeatherIceChart,[6,2,4,2],b'B',[5,5]),
@@ -237,11 +249,13 @@ fn owns(f:&Fixture,x:usize,z:usize,role:u8)->bool {
         Kind::RiverChest if (x,z)==(6,4)=>b'C',
         Kind::RiverChest if (x,z)==(7,4)=>b'P',
         Kind::MillwrightModel if x>=4=>b'B',
+        Kind::LibraryRearBooks if (x,z)==(5,2)=>b'D',
+        Kind::LibraryReadingDesk if z==7=>b'D',
         _=>f.role,
     };
     role==expected && (l..l+w).contains(&x) && (t..t+h).contains(&z)
 }
-pub(super) fn wall(k:&mut Kit<'_>,role:u8)->bool {warming_house::back_wall(k,role)||river_cabin::back_wall(k,role)}
+pub(super) fn wall(k:&mut Kit<'_>,role:u8)->bool {warming_house::back_wall(k,role)||river_cabin::back_wall(k,role)||river_library::wall(k,role)}
 pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
     if fixtures(&plans()[k.plot.plan].map).iter().any(|f| owns(f,k.plot.x,k.plot.z,role)) {
         // The weather station has a source-local physical flooring base.
@@ -266,6 +280,8 @@ pub(super) fn floor(k: &mut Kit<'_>, role: u8) -> bool {
             marais_harbor::floor(k);
         } else if plans()[k.plot.plan].map=="MnGrandRapidsMillwrightHall" {
             millwright_hall::floor(k);
+        } else if plans()[k.plot.plan].map=="MnGrandRapidsRiverLibrary" && (k.plot.x>=4||k.plot.z>=4) {
+            river_library::floor(k);
         } else if !floor_material::furnishing_base(k,1,1) { k.top(0.02); }
         true
     } else {
@@ -277,7 +293,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         return;
     };
     for f in fixtures(&p.map) {
-        let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets|Kind::RiverChest|Kind::MillwrightModel) {
+        let members=if matches!(f.kind,Kind::WarmingSupply|Kind::TackleNets|Kind::RiverChest|Kind::MillwrightModel|Kind::LibraryRearBooks|Kind::LibraryReadingDesk) {
             // Supply cupboard and net shelf use mixed display/bookshelf
             // quarters; require their entire authentic native lot.
             let pp:Vec<_>=plots.iter().filter(|p|owns(f,p.x,p.z,p.role)
@@ -288,7 +304,7 @@ pub(super) fn append(mesh: &mut TerrainMeshData, g: &GridGeometry, plots: &[Plot
         let first_s = mesh.solid.positions.len();
         let first_t = mesh.textured.positions.len();
         let mut k = link::model(mesh, g, &pp, finish(&p.style));
-        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) || marais_harbor::fixture(&mut k,f.kind) || millwright_hall::fixture(&mut k,f.kind) {
+        if weather_station::fixture(&mut k,f.kind) || warming_house::fixture(&mut k,f.kind) || tackle_shop::fixture(&mut k,f.kind) || river_cabin::fixture(&mut k,f.kind) || mille_observatory::fixture(&mut k,f.kind) || brainerd_lockworks::fixture(&mut k,f.kind) || ely_portage::fixture(&mut k,f.kind) || moorhead_grain::fixture(&mut k,f.kind) || marais_harbor::fixture(&mut k,f.kind) || millwright_hall::fixture(&mut k,f.kind) || river_library::fixture(&mut k,f.kind) {
             // Physical floor is already generated once per exact source cell.
         } else if medical_rooms::fixture(&mut k,f.kind) {
             floor_material::furnishing_base(&mut k,f.rect[2],f.rect[3]);
@@ -321,7 +337,28 @@ mod tests {
                 count += w * h;
             }
         }
-        assert_eq!(count, 468);
+        assert_eq!(count, 486);
+        let lib=plans().iter().find(|p|p.map=="MnGrandRapidsRiverLibrary").unwrap();
+        assert_eq!((lib.width,lib.height),(10,10));
+        let mut walls=0;
+        for z in 0..10 {for x in 0..10 {
+            if let Some(cell)=river_library::shell_role(x,z) {
+                assert_eq!(lib.cell(x,z),Some(cell));
+                walls+=1;
+            }
+        }}
+        assert_eq!(walls,48);
+        let lib_groups=fixtures(&lib.map);
+        assert_eq!(lib_groups.iter().map(|f|f.rect[2]*f.rect[3]).sum::<usize>(),22);
+        for z in 2..8 {for x in 2..8 {
+            let intended=((2..=7).contains(&x)&&(2..=3).contains(&z)) ||
+                ((2..=3).contains(&x)&&(4..=6).contains(&z)) ||
+                ((6..=7).contains(&x)&&(6..=7).contains(&z));
+            assert_eq!(lib_groups.iter().filter(|f|owns(f,x,z,lib.role(x,z))).count(),usize::from(intended));
+            if intended {assert_eq!(lib.cell(x,z).unwrap().0,if z==6&&x<4{0x03}else{0x0a});}
+        }}
+        assert_eq!(lib.role(5,4),b'.');
+        assert_eq!(lib.role(6,3),b'S');
         let mill=plans().iter().find(|p|p.map=="MnGrandRapidsMillwrightHall").unwrap();
         assert_eq!((mill.width,mill.height),(12,10));
         let mill_groups=fixtures(&mill.map);
