@@ -30,8 +30,24 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
  mod=ob.modifiers.new('Sculpt surface','SUBSURF');mod.levels=level;mod.render_levels=level
  bpy.context.view_layer.update();graph=bpy.context.evaluated_depsgraph_get()
  ev=ob.evaluated_get(graph);m=ev.to_mesh(preserve_all_data_layers=True,depsgraph=graph);m.calc_loop_triangles();attr=m.color_attributes['NativePigmentWeights']
+ # Cindore's physically polygonal ore facets also carry a deliberately
+ # planar normal field on the closed indexed skin. Snap the true local
+ # surface gradient toward the nearest stone-plane orientation, with a
+ # smaller continuous component at the crease. No vertex or joint changes.
+ faceted=species=='cindore' and name in ('continuous sculpted furnace torso','angular charcoal brow and head cap','back ore pellet with chipped facets','heavy articulated ore shoulder','faceted articulated ore fist')
+ def native_normal(v):
+  n=Vector((v.normal.x,v.normal.z,-v.normal.y))
+  if faceted:
+   candidates=[Vector((0,1,0)),Vector((0,-1,0))]
+   for elev in (-PI/3,-PI/6,0,PI/6,PI/3):
+    for k in range(8):
+     az=k*PI/4
+     candidates.append(Vector((math.cos(elev)*math.cos(az),math.sin(elev),math.cos(elev)*math.sin(az))))
+   plane=max(candidates,key=n.dot)
+   n=(.30*n+.70*plane).normalized()
+  return [round(q,6)for q in n]
  parts.append(dict(species=species,name=name,joint=joint,positions=[native(v.co)for v in m.vertices],
-   normals=[[round(v.normal.x,6),round(v.normal.z,6),round(-v.normal.y,6)]for v in m.vertices],
+   normals=[native_normal(v)for v in m.vertices],
    pigments=[[round(max(0,min(1,attr.data[i].color[k])),6)for k in range(3)]for i in range(len(m.vertices))],
    indices=[i for tri in m.loop_triangles for i in tri.vertices]))
  ev.to_mesh_clear()
@@ -98,23 +114,75 @@ def rock(species,name,joint,c,rr,phase,hot=0,rows=14,sides=18,box=.65):
   y=rr[1]*math.copysign(abs(v)**.78,v)+r*2.5*math.sin(3*a+phase)
   fire=max(back_seam,hot*fissure*clamp((t-.22)*2.8))
   if species=='cindore':
-   # Keep original geometry and paint a physically distinct graphite
-   # clinker face rather than smooth near-black gorilla armor. Tiny white
-   # fracture tips match the bright flecks in the original sprite.
-   face=soften((v+.1)*2.7)*soften((math.cos(5*a+phase+5*t)-.32)*3)
-   fleck=.36*soften((face-.62)*3.4)*soften((.15-abs(math.sin(5.2*a+7*t+phase)))*8)
+   # The juvenile is one squat angular clinker, not the adult's broad
+   # gorilla-like ore limbs. Facet each actual native ring into a hard
+   # polygonal cut, taper the central mass and fit the rear chunks close.
+   # Explicit extreme contacts preserve the previous physical envelope.
+   delta=(a+PI/8)%(PI/4)-PI/8
+   poly=math.cos(PI/8)/math.cos(delta)
+   if name=='continuous sculpted furnace torso':
+    x*=poly*(1.35-.55*t)
+    oldz=z
+    z*=poly*(1.33-.53*t)
+    if c[2]+oldz < -31.5:z=oldz
+    z=max(z,-33.00216-c[2])
+   elif name=='angular charcoal brow and head cap':
+    x*=poly*(1.28-.42*t)*(1-.40*soften((t-.42)*3.3))
+    if z>-21.2:z*=poly*(1-.35*soften((t-.53)*3.5))
+    # The actual upper charcoal face is a low broad rock plane with
+    # the eye recess carried on the rock itself, not a visor bridge.
+    z+=6.7*r*soften((f-.12)*2.3)*soften((t-.08)*5)*soften((.94-t)*5)
+   elif name=='back ore pellet with chipped facets':
+    x*=(.78 if c[1]<35 else .59)*poly
+    z*=(.61 if c[1]<35 else .48)*poly
+    y*=(.86 if c[1]<35 else .73)
+   elif name=='heavy articulated ore shoulder':
+    x*=.91+.09*poly
+    y*=.72
+    z*=.69*poly
+   elif name=='faceted articulated ore fist':
+    # Outer x extrema are the actual articulated ore reach. Lower,
+    # flattened clinker blocks replace the large rounded ape forearms.
+    y*=.70
+    z*=.78*poly
+   elif name=='weight bearing armored mining foot':
+    # Preserve the exact original planted foot geometry and pigment.
+    face=soften((v+.1)*2.7)*soften((math.cos(5*a+phase+5*t)-.32)*3)
+    fleck=.36*soften((face-.62)*3.4)*soften((.15-abs(math.sin(5.2*a+7*t+phase)))*8)
+    return(c[0]+x,c[1]+y,c[2]+z),pigment(fleck*(1-fire)+.09*fire,.99*fire,.99*(1-fire)*(1-fleck))
+   # Real pale graphite facets on the hard exposed planes so the native
+   # dim side light can describe the ore instead of a near-black mass.
+   plane=(int((a+PI/16)/(PI/4))%3)
+   plane_light=(.13,.06,.20)[plane]*soften((v+.35)*2)
+   if name=='angular charcoal brow and head cap':plane_light*=1-.63*soften((f-.10)*2.0)
+   fleck=.038+plane_light+.18*soften((.15-abs(math.sin(5.2*a+7*t+phase)))*8)*soften((v+.1)*1.8)
+   px,py,pz=c[0]+x,c[1]+y,c[2]+z
    if name in ('continuous sculpted furnace torso','angular charcoal brow and head cap','back ore pellet with chipped facets'):
-    # One ore fracture runs through every actual rear shell plate. A shared
-    # world-space zigzag crosses overlaps without coloring side/front stone.
-    # The native source rear has a narrow bright jagged orange vein.
-    px,py=c[0]+x,c[1]+y
     path2=8*2/PI*math.asin(math.sin((py-6)*PI/25+.65))
     vein=soften((6.8-abs(px-path2))*1.4)*soften((-f-.13)*4.0)
     vein*=soften((py-6)*.45)*soften((77-py)*.45)
     fire=max(.23*fire,vein)
-   return(c[0]+x,c[1]+y,c[2]+z),pigment(fleck*(1-fire)+.09*fire,.99*fire,.99*(1-fire)*(1-fleck))
+   if name in ('continuous sculpted furnace torso','angular charcoal brow and head cap','back ore pellet with chipped facets','heavy articulated ore shoulder','faceted articulated ore fist'):
+    # A continuous side-facing ore fracture links the front grin to the
+    # rear vein. Its actual world-space jagged path crosses the fitted
+    # plates; a genuine lateral battle silhouette can read the hot core.
+    pathz=1+6.5*2/PI*math.asin(math.sin((py-31)*PI/22+.6))
+    side_vein=soften((5.1-abs(pz-pathz))*1.95)*soften((abs(u)-.32)*4.1)
+    side_vein*=soften((abs(px)-11)*.38)*soften((py-27)*.50)*soften((79-py)*.45)
+    fire=max(fire,side_vein)
+   return(c[0]+x,c[1]+y,c[2]+z),pigment(fleck*(1-fire)+.085*fire,.99*fire,.99*(1-fire)*(1-fleck))
   spec=clamp((u*.5+f*.3+v*.7)*.25+.1)
   return(c[0]+x,c[1]+y,c[2]+z),pigment(.06*spec+.31*fire, .98*fire,.94*(1-fire)*(.89+spec*.11))
+ if species=='cindore' and name=='angular charcoal brow and head cap':
+  # Redistribute the same exact original width into the lower crown
+  # instead of the oversized upper orb. Keep native head/neck extents.
+  base_sample=sample
+  sampled=[base_sample(j/rows,2*PI*i/sides)[0][0]for j in range(rows+1)for i in range(1 if j in (0,rows)else sides)]
+  neg,pos=min(sampled),max(sampled)
+  def sample(t,a):
+   p,c=base_sample(t,a)
+   x=p[0]*(25.03753/pos if p[0]>=0 else -25.32027/neg)
+   return(x,p[1],p[2]),c
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 # Adult only: front and rear recessed actual furnace sockets in each
@@ -234,7 +302,7 @@ for stage,species in enumerate(('cindore','pelletor','mesablast')):
     return z
    def molten_smile(t):
     x=-22+44*t
-    y=45.4727-7*wave(t)+.85*2/PI*math.asin(math.sin(7*PI*t))
+    y=45.38189-7*wave(t)+.85*2/PI*math.asin(math.sin(7*PI*t))
     return(x,y,front_depth(x,y)+.9)
    curve(species,'glowing Cindore lower mouth seam','head',18,20,molten_smile,lambda t:4.9+1.2*wave(t),lambda t:1.9,lambda t,u,v:pigment(.09*soften((u-.45)*4),.99,0))
   else:

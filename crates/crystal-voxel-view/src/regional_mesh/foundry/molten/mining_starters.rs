@@ -93,12 +93,30 @@ pub(super) fn sculpt(m: &mut Model, species: &str) {
             material: 0,
         });
     }
-    super::super::visor(
-        m,
-        if adult { 61 } else { 54 },
-        if adult { 19 } else { 23 },
-        10,
-    );
+    if species == "cindore" {
+        // The juvenile is charcoal and molten ore, not a goggled robot.
+        // Keep the identical native enamel, iris and eyelid tracks, but
+        // seat the eye lenses diagonally in the real angular ore face.
+        use bevy::prelude::Quat;
+        let first = m.mesh.positions.len();
+        super::super::visor_eyes(m,54,23,10);
+        for i in first..m.mesh.positions.len() {
+            let p=Vec3::from_array(m.mesh.positions[i]);
+            let side=p.x.signum();
+            let old=Vec3::new(side*10.,54.,28.);
+            let center=Vec3::new(side*12.,54.,28.);
+            let turn=Quat::from_rotation_y(side*37_f32.to_radians());
+            let scale=Vec3::new(1.,1.,0.72);
+            m.mesh.positions[i]=(center+turn*((p-old)*scale)).to_array();
+            m.mesh.normals[i]=(turn*(Vec3::from_array(m.mesh.normals[i])/scale)).normalize().to_array();
+        }
+        // This is an actual mounted eye plane, but its most anterior point
+        // still defines the original neutral envelope and native neck.
+        let front=m.mesh.positions[first..].iter().map(|p|p[2]).fold(f32::NEG_INFINITY,f32::max);
+        for p in &mut m.mesh.positions[first..] {p[2]+=33.-front;}
+    } else {
+        super::super::visor(m,if adult {61}else{54},if adult {19}else{23},10);
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -193,6 +211,58 @@ mod tests {
         let (lo,hi)=crate::species_rig::point_bounds(parts.iter().flat_map(|p|p.positions.iter().copied()).map(Vec3::from_array));
         assert!(lo.distance(Vec3::new(-49.36331,-1.06493,-33.00216))<0.0001);
         assert!(hi.distance(Vec3::new(47.34013,93.,31.03259))<0.0001);
+    }
+
+    #[test]
+    fn cindore_visible_side_molten_vein_and_tapered_ore_cap_survive_real_occlusion() {
+        let parts=ART.parts.iter().filter(|p|p.species=="cindore").collect::<Vec<_>>();
+        let cap=parts.iter().find(|p|p.name=="angular charcoal brow and head cap").unwrap();
+        let top=cap.positions.iter().filter(|p|p[1]>65.);
+        let (lo,hi)=top.map(|p|p[0]).fold((f32::INFINITY,f32::NEG_INFINITY),|(a,b),x|(a.min(x),b.max(x)));
+        assert!(hi-lo<32.,"juvenile upper ore cap tapers rather than forming ape shoulders");
+        for side in [-1.,1.] {
+            // Rasterize actual authored triangle faces onto the Y/Z side
+            // plane, retaining only the nearest real surface and its
+            // interpolated hot ink. Hidden buried pigment cannot pass.
+            let mut rays=[[(f32::NEG_INFINITY,0_f32);61];50];
+            for part in &parts {
+                for tri in part.indices.chunks_exact(3) {
+                    let [a,b,c]=[tri[0],tri[1],tri[2]].map(|i|part.positions[i as usize]);
+                    let [wa,wb,wc]=[tri[0],tri[1],tri[2]].map(|i|part.pigments[i as usize][1]);
+                    let det=(b[2]-c[2])*(a[1]-c[1])+(c[1]-b[1])*(a[2]-c[2]);
+                    if det.abs()<1e-8 {continue}
+                    let miny=a[1].min(b[1]).min(c[1]).ceil().max(25.) as i32;
+                    let maxy=a[1].max(b[1]).max(c[1]).floor().min(74.) as i32;
+                    let minz=a[2].min(b[2]).min(c[2]).ceil().max(-30.) as i32;
+                    let maxz=a[2].max(b[2]).max(c[2]).floor().min(30.) as i32;
+                    for y in miny..=maxy {
+                        for z in minz..=maxz {
+                            let u=((b[2]-c[2])*(y as f32-c[1])+(c[1]-b[1])*(z as f32-c[2]))/det;
+                            let v=((c[2]-a[2])*(y as f32-c[1])+(a[1]-c[1])*(z as f32-c[2]))/det;
+                            if u<0.||v<0.||u+v>1. {continue}
+                            let q=1.-u-v;
+                            let x=side*(u*a[0]+v*b[0]+q*c[0]);
+                            let ray=&mut rays[(y-25)as usize][(z+30)as usize];
+                            if x>ray.0 {*ray=(x,u*wa+v*wb+q*wc);}
+                        }
+                    }
+                }
+            }
+            let hot=rays.iter().flatten().filter(|(_,w)|*w>0.72).count();
+            let rows=rays.iter().filter(|row|row.iter().any(|(_,w)|*w>0.72)).count();
+            assert!(hot>280 && rows>35,"side glow must actually survive the occluding ore plates: {side} {hot} {rows}");
+        }
+        let mut m=Model::new([[255;3],[255,107,24],[66,57,66],[0;3]],crate::regional_mesh::Gaze::for_species("cindore"));
+        sculpt(&mut m,"cindore");
+        assert!(!m.parts.iter().any(|p|p.name.contains("bezel")));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].height,54.);
+        assert_eq!(m.eyes[0].radius,4.);
+        let (lo,hi)=crate::species_rig::point_bounds(m.mesh.positions.iter().copied().map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-49.36331,-1.06493,-33.00216),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(47.34013,93.,33.),0.00001));
+        m.finish();
+        assert!(m.neck.abs_diff_eq(Vec3::new(0.009251282,0.5392587,0.0001398176),0.000001));
     }
 
     #[test]
