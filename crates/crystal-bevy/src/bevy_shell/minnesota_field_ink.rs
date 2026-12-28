@@ -47,6 +47,7 @@ mod regional_meadows;
 mod regional_canopies;
 mod shiner_crowns;
 mod shore_stunted_spruce;
+mod staples_barrier;
 mod regional_grass;
 mod regional_crop;
 mod regional_gravel;
@@ -422,6 +423,7 @@ pub(super) struct Sheet<'a> {
     regional_canopies: Option<regional_canopies::Art<'a>>,
     shiner_crowns:Option<shiner_crowns::Art<'a>>,
     shore_stunted_spruce:Option<shore_stunted_spruce::Art>,
+    staples_barrier:Option<staples_barrier::Art>,
     regional_grass: Option<regional_grass::Art<'a>>,
     regional_crop: Option<regional_crop::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
@@ -464,6 +466,7 @@ impl<'a> Sheet<'a> {
             regional_canopies: None,
             shiner_crowns:None,
             shore_stunted_spruce:None,
+            staples_barrier:None,
             regional_grass: None,
             regional_crop: None,
             regional_gravel: None,
@@ -568,6 +571,7 @@ pub(super) fn sheet<'a>(
     classic.regional_meadows = regional_meadows::Art::new(source, layout, tiles, ground);
     classic.regional_canopies = regional_canopies::Art::new(source, layout, &classic.tiles, tiles, ground);
     classic.shore_stunted_spruce=shore_stunted_spruce::Art::new(source,tiles,layout,classic.snow);
+    classic.staples_barrier=staples_barrier::Art::new(source,tiles,layout,classic.snow);
     classic.shiner_crowns=shiner_crowns::Art::new(source,layout,classic.snow);
     classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
     classic.regional_crop = regional_crop::Art::new(source, layout, tiles, ground);
@@ -1000,6 +1004,7 @@ impl Sheet<'_> {
     // thousands of additional 8px materials in the bounded season cache.
     fn place_native(&self,slot:usize,glyph:u8,block:u16,position:[i32;2],animated:bool,
         frame:&mut BattleTransitionTile)->Option<Paint<'_>> {
+        if !animated && self.staples_barrier.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.shore_stunted_spruce.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.shiner_crowns.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
         if !animated && self.rapids_quay.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame)){return Some(Paint{slot,fill:Fill::Tile});}
@@ -1336,7 +1341,7 @@ impl VisualSeasonCache {
             // The actual LCD ground palette supplies seasonal land pigments.
             // For level roads use the audited snow street treatment as well;
             // leave native roof/prop silhouettes to their real 3D models.
-            let paint=if raw=="WALL" && classic.shore_stunted_spruce.as_ref().is_some_and(|art|art.draw(position,block,glyph,&mut frame)) {Some(Paint{slot:0,fill:Fill::Tile})}
+            let paint=if raw=="WALL" && (classic.staples_barrier.as_ref().is_some_and(|art|art.draw(position,block,glyph,&mut frame)) || classic.shore_stunted_spruce.as_ref().is_some_and(|art|art.draw(position,block,glyph,&mut frame))) {Some(Paint{slot:0,fill:Fill::Tile})}
                 else if matches!(raw,"FLOOR"|"FLOOR_00") {classic.place_native(0,glyph,block,position,false,&mut frame)} else {classic.apply(0,glyph,&mut frame)};
             if paint.is_none(){return None;}
         }
