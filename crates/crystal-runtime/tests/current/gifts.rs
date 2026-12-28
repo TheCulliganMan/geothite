@@ -151,6 +151,46 @@ fn the_judge_accepts_either_first_catch_and_awards_each_prize_once() -> Result<(
     let mut shell = shell()?;
     let map = "MnMilleLacs";
     let judge = "MnLakeJudge";
+    // The authored Beacon edition explicitly replaces MYSTIC_WATER with a
+    // FOCUS_BAND. Detect it by its independent actual canoe landmark, never by
+    // whatever item the grant happens to award.
+    let (first_item, other_item, first_words, night_words) = {
+        let data = shell.runtime().data();
+        let room = &data.maps[map];
+        let beacon = room.events.bg_events.iter().any(|e| e.script == "MnCanoeMille");
+        let (item, other, words) = if beacon {
+            assert!(room.scripts.contains_key("MnCanoeMilleBoth"));
+            assert_eq!(data.items["FOCUS_BAND"].held_effect, "HELD_FOCUS_BAND");
+            ("FOCUS_BAND", "MYSTIC_WATER", "FOCUS BAND")
+        } else {
+            assert!(!room.scripts.contains_key("MnCanoeMille"));
+            ("MYSTIC_WATER", "FOCUS_BAND", "MYSTIC WATER")
+        };
+        assert_eq!(room.scripts["MnLakeAward"][0]["command"], "giveitem");
+        assert_eq!(room.scripts["MnLakeAward"][0]["args"], serde_json::json!([item, "1"]));
+        assert_eq!(room.scripts["MnLakeNightPrize"][0]["args"], serde_json::json!(["KINGS_ROCK", "1"]));
+        let night = if room.scripts.contains_key("MnN2OptionalMilleMeetText") {
+            vec!["night here with", "SUPER ROD", "marked ice holes", "No catch needed"]
+        } else {
+            vec!["night in this lake", "SUPER ROD"]
+        };
+        (item, other, words, night)
+    };
+    let visible_text = |shell: &RuntimeGameShell, label: &str| {
+        shell.runtime().data().maps[map].script_text_bodies[label].commands.iter()
+            .filter(|op| ["text", "line", "para", "cont"].contains(&op.command.as_str()))
+            .flat_map(|op| op.args.iter().map(|arg| arg.trim_matches('"')))
+            .collect::<Vec<_>>().join(" ")
+    };
+    for label in ["MnLakeAwardText", "MnLakeAwardFullText"] {
+        assert!(visible_text(&shell, label).contains(first_words), "{label}");
+    }
+    for label in ["MnLakeNightPrizeText", "MnLakeNightPrizeFullText"] {
+        assert!(visible_text(&shell, label).contains("KING'S ROCK"), "{label}");
+    }
+    for words in night_words {
+        assert!(visible_text(&shell, "MnLakeNightText").contains(words), "{words}");
+    }
     place(&mut shell, map, &[])?;
     scene(&mut shell, map, judge, &[YesNo(false)])?;
     assert!(!earned(&shell, STARTED)?);
@@ -169,12 +209,14 @@ fn the_judge_accepts_either_first_catch_and_awards_each_prize_once() -> Result<(
         judge,
         &[],
         Gift {
-            item: "MYSTIC_WATER",
+            item: first_item,
             receipt: PRIZE,
             grant: "MnLakeAward",
             repeat: "MnLakeLowText",
         },
     )?;
+    let other = shell.runtime().data().item(other_item)?;
+    assert_eq!(shell.session().state().bag.quantity(other), 0);
     set(&mut shell, RESTORED)?;
     assert_eq!(scene(&mut shell, map, judge, &[])?, ["MnLakeNightText"]);
     set(&mut shell, "EVENT_MN_LAKE_LATCHUSK")?;
