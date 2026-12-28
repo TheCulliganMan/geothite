@@ -2160,3 +2160,18 @@ fn native_bunjant_log_fists_and_shoulder_plates_remain_attached_through_motion()
         check_attachments(&rig, &pose, frame);
     }
 }
+
+#[test]
+fn native_vernacape_frost_collar_and_petal_mantle_remain_connected_in_motion() {
+    let rig = fixture("vernacape");
+    check_skin(&rig);
+    assert_eq!(rig.anatomy.iter().filter(|p| p.name.contains("rear collar sepal")).count(), 2);
+    let mut pose = vec![Transform::IDENTITY; rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip, rig.clip(clip).duration * frame as f32 / 8.,
+                Playback::Clamp, &mut pose).expect("native Vernacape petal articulation");
+            check_attachments(&rig, &pose, frame);
+        }
+    }
+}

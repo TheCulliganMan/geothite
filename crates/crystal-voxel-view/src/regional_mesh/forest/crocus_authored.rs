@@ -169,3 +169,20 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[test]
+fn vernacape_native_frost_crown_and_closed_rear_collar_match_approved_art() {
+    let adult = FAMILY.parts.iter().filter(|p| p.species == "vernacape").collect::<Vec<_>>();
+    assert!(adult.iter().map(|p| p.positions.len()).sum::<usize>() <= 16_500);
+    let count = |prefix: &str| adult.iter().filter(|p| p.name.starts_with(prefix)).count();
+    assert_eq!(count("rear collar sepal"), 2);
+    assert_eq!(count("open crown"), 4);
+    for p in adult.iter().filter(|p| p.name.starts_with("open crown")) {
+        assert!(p.pigments.iter().filter(|w| w[0] > w[1].max(w[2])).count() * 3 > p.positions.len());
+    }
+    for p in adult.iter().filter(|p| p.name.starts_with("rear collar sepal")) {
+        assert_eq!(p.joint, "body");
+        assert!(p.pigments.iter().all(|w| w[0] > 0.9));
+    }
+}

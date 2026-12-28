@@ -62,8 +62,35 @@ def petal(s,name,joint,cage,width,depth,cup,kind,normal=(0,0,1),shape=.90):
   elif kind=='root':col=mix(0,.25*max(0,f)+.15*vein,.80-.18*max(0,f))
   else:
    glow=.75*max(0,1-abs(t-.42)*2)*max(.20,f);col=mix(.15*edge*glow,.23+glow*.66,.74-glow*.55)
+  if s=='vernacape':
+   # The original adult has large angular frosted patches and distinct
+   # white veins, not thin pinstripes lost in the distant native model.
+   if kind=='snow':
+    if name.startswith(('collar sepal','rear collar sepal')):
+     col=mix(.96,.04,0)
+    elif name=='pale bib blossom':
+     frost=max(0,min(1,(t-.43+.12*abs(u))*11))
+     col=mix(frost,(1-frost)*.62,(1-frost)*.38)
+    else:
+     # Irregular but bold snowcaps trace the lobes. Avoid glitter/noise.
+     edge_zig=.06*(1-abs((u+.94)*2.5%2-1))
+     frost=max(0,min(1,(t-.54+edge_zig+.06*u)*13))
+     base=max(.2,.84-.45*max(0,.42-t)-.20*edge)
+     col=mix(frost,(1-frost)*base,(1-frost)*(1-base))
+   elif kind=='mantle':
+    # A broad main vein forks into asymmetric frost-edge branches.
+    center=.13*math.sin(5*t)+.07*math.sin(2*t)
+    main=max(0,min(1,(.19-abs(u-center))*13))
+    fork=.20+.50*max(0,t-.34)
+    branch=max(0,min(1,(.106-abs(abs(u)-fork))*18))*max(0,min(1,(t-.30)*8))
+    frost=max(main*max(0,min(1,(t-.08)*7)),branch)
+    light=(1-frost)*(.23+.58*max(0,1-abs(u-center)*1.9))
+    col=mix(frost,light,1-frost-light)
   return tuple(p),col
- surface(s,name,joint,32,28,sample)
+ # Adult lower-curvature broad petal surfaces need fewer longitudinal
+ # rings to preserve the strict native avatar budget; juveniles untouched.
+ rows,cols=(12,18) if name.startswith('rear collar sepal') else (28,26) if s=='vernacape' and kind=='mantle' else (32,28)
+ surface(s,name,joint,rows,cols,sample)
 
 def stem(s,name,joint,profile,mask=False):
  def sample(t,a):
@@ -111,6 +138,11 @@ for s,stage in [('pasquib',1),('thawbonnet',2),('vernacape',3)]:
   petal(s,'pale bib blossom','body',[(0,43,10),(0,40,19),(0,27,22),(0,12 if stage==2 else 11,15)],12 if stage==2 else 14,3,4,'snow')
   # White collar scallops at the crown-to-mantle transition.
   for side in (-1,1):petal(s,'collar sepal '+str(side),'body',[(0,48,5),(side*9,47,19),(side*18,45,16),(side*24,46,11)],8,2.5,3,'snow',(0,1,0))
+  if stage==3:
+   # Two small closed rear sepals join the existing front collar to form
+   # the continuous white frost collar clearly illustrated on the backsprite.
+   for side in (-1,1):
+    petal(s,'rear collar sepal '+str(side),'body',[(side*3,48,-9),(side*10,47,-17),(side*17,45,-18),(side*24,46,-9)],7,2.7,3,'snow',(0,1,0))
 scene['source']='Original Northstar snowy pasque flower bud, drooping bonnet and broad adult crown and mantle';scene['native_rebuild']='tools/build-northstar-crocus.py'
 (out/'crocus-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8');bpy.ops.wm.save_as_mainfile(filepath=str((out/'crocus-family.blend').resolve()),compress=True)
 print('Parts',len(parts),'vertices',sum(len(p['positions'])for p in parts),'triangles',sum(len(p['indices'])//3 for p in parts))
