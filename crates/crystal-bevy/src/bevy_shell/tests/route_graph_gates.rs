@@ -529,3 +529,139 @@ fn route12_bog_native_crossings_preserve_pressure_rewards_and_saves() -> Result<
     assert_eq!(upper.events.warps, old.maps["MnR12C00R00"].events.warps);
     Ok(())
 }
+
+#[test]
+#[ignore = "requires CRYSTAL_GYM_TEST_PACK and the native Iron Range seams"]
+fn route9_iron_seams_preserve_real_crossings_and_trainers() -> Result<()> {
+    use crystal_core::input::GameButton;
+    use crystal_core::state::OverworldMemory;
+    use crystal_core::world::{map::Direction, movement::MovementMode};
+    const PATCH: &[(&str, &str, &[usize])] = &[
+        ("MnR09C00R00", "MnR09C00R01", &[24, 25, 28, 29, 30]),
+        ("MnR09C01R00", "MnR09C01R01", &[2, 4, 10, 11]),
+    ];
+    let (root, runtime, _) = super::minnesota_gyms::load();
+    let data = runtime.data();
+    let mut old = data.clone();
+    for &(north, south, cols) in PATCH {
+        let m = &data.maps[north];
+        let prior = old.maps.get_mut(north).context("original seam")?;
+        for &col in cols {
+            assert_eq!(m.blocks[23 * 32 + col], 0xbb);
+            prior.blocks[23 * 32 + col] = 0x02;
+        }
+        assert_eq!(m.events, prior.events);
+        assert_eq!(m.objects, prior.objects);
+        assert_eq!(m.attributes, prior.attributes);
+        assert_eq!(m.scripts, prior.scripts);
+        let before = geometry::room(&old, north)?;
+        let after = geometry::room(data, north)?;
+        let destination = geometry::room(data, south)?;
+        assert_eq!(before["actors"], after["actors"]);
+        assert_eq!(before["encounters"], after["encounters"]);
+        let removed = |s: &Value| {
+            s["direction"] == "south"
+                && s["y"] == 47
+                && cols.contains(&(s["x"].as_u64().unwrap() as usize / 2))
+        };
+        let expected: Vec<_> = before["seams"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| !removed(s))
+            .cloned()
+            .collect();
+        assert_eq!(after["seams"], json!(expected));
+        assert_eq!(
+            before["seams"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|s| removed(s))
+                .count(),
+            cols.len() * 2
+        );
+        for &col in cols {
+            for x in (col * 2)..(col * 2 + 2) {
+                for (row, raw, role) in [
+                    (47, &before, "00"),
+                    (47, &after, "07"),
+                    (46, &after, "00"),
+                    (0, &destination, "07"),
+                ] {
+                    assert_eq!(&raw["rows"][row].as_str().unwrap()[x * 4..x * 4 + 2], role);
+                }
+                let mut state = GameState::reset_wram_for_new_game();
+                state.overworld = OverworldMemory::Active {
+                    map_name: north.into(),
+                    tile: TilePosition::new(x as i16, 47),
+                    facing: Direction::Down,
+                    mode: MovementMode::Normal,
+                };
+                let mut expected_state = state.clone();
+                expected_state.overworld = OverworldMemory::Active {
+                    map_name: north.into(),
+                    tile: TilePosition::new(x as i16, 46),
+                    facing: Direction::Down,
+                    mode: MovementMode::Normal,
+                };
+                data.restore_route9_iron_seam_landing(&mut state);
+                assert_eq!(state, expected_state);
+                data.restore_route9_iron_seam_landing(&mut state);
+                assert_eq!(state, expected_state);
+            }
+        }
+        // The real engine must stop at the visibly forested former exit.
+        let x = (cols[0] * 2) as i16;
+        let mut c = super::interior_life::fixture(&root, &runtime, north, (x, 46));
+        for _ in 0..4 {
+            super::winona::press(&mut c, GameButton::Down);
+        }
+        let actual = c.snapshot()?.overworld;
+        assert_eq!(
+            (actual.map_name.as_str(), actual.tile.x, actual.tile.y),
+            (north, x, 46)
+        );
+    }
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let manifest: Value = serde_json::from_slice(&std::fs::read(
+        repo.join("web-client/explorer/manifest.json"),
+    )?)?;
+    let ends = ["MnBemidji", "MnGrandRapids"];
+    let a = audit(&old, &manifest, "route-9", &ends)?;
+    let b = audit(data, &manifest, "route-9", &ends)?;
+    assert_eq!(a["trainerCount"], b["trainerCount"]);
+    for (a, b) in a["crossings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(b["crossings"].as_array().unwrap())
+    {
+        assert_eq!(a["from"], b["from"]);
+        assert_eq!(a["to"], b["to"]);
+        assert_eq!(
+            a["shortestWithLedgeFallback"], b["shortestWithLedgeFallback"],
+            "real route passage changed"
+        );
+        assert_eq!(a["ordinarySteps"], b["ordinarySteps"]);
+        assert_eq!(a["minInitialSampleRays"], b["minInitialSampleRays"]);
+    }
+    // The genuine east-side north/south path remains usable in both directions.
+    let mut c = super::interior_life::fixture(&root, &runtime, "MnR09C01R00", (24, 47));
+    super::winona::travel(&mut c, GameButton::Down, "MnR09C01R01", (24, 0));
+    super::winona::travel(&mut c, GameButton::Up, "MnR09C01R00", (24, 47));
+    // The lower corner is also a genuine perpendicular crossing: never seal it.
+    let a = geometry::room(data, "MnR09C00R00")?;
+    let b = geometry::room(data, "MnR09C01R00")?;
+    assert!(
+        a["seams"].as_array().unwrap().contains(
+            &json!({"x":63,"y":47,"to":"MnR09C01R00","toX":0,"toY":47,"direction":"east"})
+        )
+    );
+    assert!(
+        b["seams"].as_array().unwrap().contains(
+            &json!({"x":0,"y":47,"to":"MnR09C00R00","toX":63,"toY":47,"direction":"west"})
+        )
+    );
+    Ok(())
+}

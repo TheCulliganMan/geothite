@@ -255,6 +255,7 @@ impl CrystalRuntime {
             data.materialize_route13_boulder_walk()?;
             data.materialize_route6_pool_lure()?;
             data.materialize_route18_mille_seam()?;
+            data.materialize_route9_iron_seams(&runtime_files)?;
         }
         let map_catalog = Self::base_map_catalog_snapshot(&data);
         let runtime = Self {
@@ -4715,6 +4716,7 @@ impl CrystalRuntime {
         self.data().restore_route_complexity_position(&mut state);
         self.data().restore_route_complexity_lakes_landing(&mut state);
         self.data().restore_route18_mille_seam_landing(&mut state);
+        self.data().restore_route9_iron_seam_landing(&mut state);
         self.data().restore_route12_bog_shore_landing(&mut state);
         self.data().restore_route_pacing_posts(&mut state);
         self.data().restore_world_quests_south(&mut state);
