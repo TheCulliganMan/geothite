@@ -132,7 +132,24 @@ fn optional_town_native_fields_rewards_and_continue() -> Result<()> {
         let mut c = fixture(&root, &r, map, stand);
         let before = quantity(&c, item);
         talk(&mut c, face);
-        finish(&mut c);
+        if map=="MnLeechLakeFisherHouse" {
+            let lake=&r.data().maps["MnLeechLake"];
+            assert!(lake.objects.iter().any(|o|o.script=="MN_EXTRA_LEECH_ISLAND_NATURALIST" && (o.x,o.y)==(53,30)));
+            let island=r.data().wild_encounters["MnLeechLake"].zones.iter()
+                .find(|z|z.id=="MN_LEECH_PINE_ISLAND").expect("native island encounter zone");
+            let grass=&island.grass;
+            for pool in [&grass.morning,&grass.day,&grass.night] {
+                assert!(pool.iter().any(|m|m.species=="YODELOON"));
+            }
+            super::winona::cinematic_read(&mut c,"MnQtLEECH_PINEInfoText",
+                &["YODELOON nests in pine island grass","west gap","KNOX is east of the rocky ledge","Win his battle"]);
+            add(&mut c,mon,34);
+            talk(&mut c,face);
+            super::winona::cinematic_read(&mut c,"MnQtLEECH_PINEInfoText",&["Win his battle"]);
+            assert_eq!(quantity(&c,item),before);
+        } else {
+            finish(&mut c);
+        }
         assert!(!event(&c, flag), "{map} gives no reward without partner");
         if let Some(receipt) = required {
             // Isolate completed trainer condition; a separate test below wins
@@ -144,7 +161,7 @@ fn optional_town_native_fields_rewards_and_continue() -> Result<()> {
                 .flags
                 .set_event_flag(receipt, true)?;
         }
-        add(&mut c, mon, 34);
+        if map!="MnLeechLakeFisherHouse" { add(&mut c, mon, 34); }
         talk(&mut c, face);
         c = capture(c, "NORTHSTAR_TOWN_QA_DIR", &format!("{map}-reward"))?;
         finish(&mut c);
