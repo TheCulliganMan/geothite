@@ -1,0 +1,131 @@
+//! Northstar's winter-active residents, based on each species' actual
+//! life-history rather than assuming every Grass or Bug type is dormant.
+//! Keep the native slot weight and level for each substitute.
+use crystal_core::models::pokemon::PokemonSpecies;
+use crystal_core::northstar::weather::Region;
+use crystal_core::world::encounters::{TimeOfDay, WildEncounter};
+use std::collections::{BTreeMap,BTreeSet};
+
+// Caddis habits: sheltered caves and actual stream banks remain summer
+// habitat. No random caddis on dry woods, roads, or distant terrain.
+fn tesslarv_nursery(map:&str) -> bool {
+    matches!(map, "MnR01C00R00" | "MnR03C00R00" | "MnR08C00R01"
+        | "MnMilleLacs" | "MnMaraisCedarApproach" | "MnMississippiConfluenceC00R00"
+        | "MnMississippiLowerWoodsC01R00" | "MnMississippiUpstreamWoodsC00R00"
+        | "MnR11C00R00")
+}
+fn dormant(id:&str)->bool {
+    matches!(id,
+        // Fresh foliage/seeds, soft-rooted flora, wetland plants.
+        "BERRYBOO"|"BLUESTIP"|"BURRBUD"|"BURROOT"|"CRISPIP"|"MARSHRACK"|
+        "RAKEHORN"|"REEDRAFT"|"RICELING"|"SHEDSTAG"|"SLIPPERINA"|"STEMBOLT"|
+        "TAPACITOR"|"VELVAWN"|"WADEBUD"|"ZIZALITH"|"OATLET"|"PODLET"|
+        // Surface-active insects. Native caves and fishing are independent.
+        "BARRICANT"|"CLICKIT"|"CLINKLAW"|"DEWDANT"|"HATCHRUSH"|"MAYQUIP"|
+        "MIDGEBIT"|"MOTHOSAIC"|"PATCHEBEE"|"PUPUMP"|"RONDIVE"|"RUSTLEBEE"|
+        "SILKSOD"|"SKEETEREX"|"TESSLARV"|"TRAPNACK"|"TUSSNIP"|"WINDHOPPER"|
+        "WRIGGLET"|"FLOSSAIL"|
+        // Frogs/turtles/mud burrowers retreat beneath water/soil.
+        "CHORIP"|"CHOIRBOG"|"MUDNIP"|"BANKMAW")
+}
+type Candidate=(&'static str,u8);
+const RIVER: &[Candidate]= &[("FLURRIT",1),("PIPBOOM",1),("BRISTUB",1),("SNOWPIP",1),
+    ("CROOKIT",1),("PASQUIB",1),("HISSIP",1),("SQUALLFIN",18),("HARESKIFT",28),
+    ("LATCHQUILL",28),("THAWBONNET",22)];
+const PRAIRIE: &[Candidate]= &[("FLURRIT",1),("DRIFTPEG",1),("SNOWPIP",1),("CURDLET",1),
+    ("SODCALF",1),("PASQUIB",1),("SQUALLFIN",18),("FENCICLE",24),("HARESKIFT",28),
+    ("THAWBONNET",22)];
+const CITIES: &[Candidate]= &[("SNOWPIP",1),("DRIFTPEG",1),("SCRAPLOW",1),("FLURRIT",1),
+    ("CHISLET",1),("PUCKLET",1),("SKATUFF",22),("FENCICLE",24),("PLOWZER",32),
+    ("SQUALLFIN",18)];
+const LAKES: &[Candidate]= &[("SNOWPIP",1),("FLURRIT",1),("SKIMNYMPH",1),("PASQUIB",1),
+    ("DRIFTPEG",1),("SQUALLFIN",18),("HARESKIFT",28),("RIMEFOIL",28),("FENCICLE",24),
+    ("THAWBONNET",22)];
+const PINES: &[Candidate]= &[("TRAILPUP",1),("FLURRIT",1),("PIPBOOM",1),("PASQUIB",1),
+    ("BRISTUB",1),("CROOKIT",1),("HARESKIFT",28),("LATCHQUILL",28),("WAYWOLF",36),
+    ("THAWBONNET",22),("VERNACAPE",40)];
+const SUPERIOR: &[Candidate]= &[("SNOWPIP",1),("FLURRIT",1),("AGATOT",1),("PASQUIB",1),
+    ("TRAILPUP",1),("SQUALLFIN",18),("TALURSA",28),("HARESKIFT",28),("BANDRAKE",24),
+    ("THAWBONNET",22),("WAYWOLF",36)];
+const RANGE: &[Candidate]= &[("DRIFTPEG",1),("SCRAPLOW",1),("HATCHIT",1),("FLURRIT",1),
+    ("AGATOT",1),("FENCICLE",24),("PLOWZER",32),("SQUALLFIN",18),("BANDRAKE",24),
+    ("HARESKIFT",28)];
+const BOUNDARY: &[Candidate]= &[("SNOWPIP",1),("FLURRIT",1),("TRAILPUP",1),("DRIFTPEG",1),
+    ("PASQUIB",1),("CROOKIT",1),("SQUALLFIN",18),("FENCICLE",24),("HARESKIFT",28),
+    ("WAYWOLF",36),("THAWBONNET",22),("VERNACAPE",40)];
+const NOCTURNAL:&[Candidate]= &[("OWLETCH",1),("CROOKIT",1),("HOLLOWL",18),("GLOAMOWL",36)];
+// Open water/woodland neighbors outside the remaining caddis nurseries.
+// These are ordinary species, not restricted starters or story rewards.
+const RIVER_GREEN:&[Candidate]= &[("CHORIP",1),("MUDNIP",1),("BRISTUB",1),("HISSIP",1),
+    ("BURROWBILL",1),("DARTDUCK",16),("MAYQUIP",1),("POTHOLLOW",24)];
+const PRAIRIE_GREEN:&[Candidate]= &[("NIBBIN",1),("PIPBOOM",1),("CLICKIT",1),("SODCALF",1),
+    ("CACHEEK",18),("TUSSNIP",1),("KNOTLET",1)];
+const LAKES_GREEN:&[Candidate]= &[("TAPDUCK",1),("SNUGSLUG",1),("CHORIP",1),("LOOBIT",1),
+    ("MAYQUIP",1),("WRIGGLET",1),("DARTDUCK",16),("RONDIVE",24)];
+const PINES_GREEN:&[Candidate]= &[("PIPBOOM",1),("PINIT",1),("BRISTUB",1),("TRAILPUP",1),
+    ("CROOKIT",1),("OWLETCH",1),("LATCHQUILL",28),("SILKSOD",12)];
+const SUPERIOR_GREEN:&[Candidate]= &[("AGATOT",1),("CUBLUFF",1),("PIPBOOM",1),("BRISTUB",1),
+    ("PINIT",1),("HISSIP",1),("BANDRAKE",24),("TALURSA",28)];
+fn winter_pool(region:Region)->&'static [Candidate] {
+    match region {Region::River=>RIVER,Region::Prairie=>PRAIRIE,Region::Cities=>CITIES,
+        Region::Lakes=>LAKES,Region::Pines=>PINES,Region::Superior=>SUPERIOR,
+        Region::Range=>RANGE,Region::Boundary=>BOUNDARY}
+}
+fn green_pool(region:Region)->&'static [Candidate] {
+    match region {Region::River|Region::Cities=>RIVER_GREEN,Region::Prairie=>PRAIRIE_GREEN,
+        Region::Lakes=>LAKES_GREEN,Region::Pines|Region::Boundary=>PINES_GREEN,
+        Region::Superior|Region::Range=>SUPERIOR_GREEN}
+}
+fn basin_region(map:&str,region:Region)->Region {
+    // Region::of labels the Mississippi's forest offshoots River by design,
+    // but Mankato/Metro wetland submaps need corresponding same watershed.
+    if map.contains("Mississippi") {Region::River}
+    else if map.contains("LayeredFen")||map.contains("MilleLacs"){Region::Lakes}
+    else {region}
+}
+fn pick(pool:&[Candidate], seed:usize,level:u8,used:&BTreeSet<String>,
+    species:&BTreeMap<String,PokemonSpecies>)->Option<&'static str> {
+    if pool.is_empty(){return None}
+    (0..pool.len()).filter_map(|i| {
+        let (id,min)=pool[(i+seed)%pool.len()];
+        (level>=min && !used.contains(id) && species.contains_key(id)).then_some(id)
+    }).next()
+}
+pub(super) fn curate(slots:&mut[WildEncounter],map:&str,region:Region,time:TimeOfDay,
+    snow:bool,species:&BTreeMap<String,PokemonSpecies>)->bool {
+    if slots.len()!=7 || !map.starts_with("Mn"){return false}
+    let region=basin_region(map,region);
+    let seed=map.bytes().fold(0u32,|h,c|h.wrapping_mul(31).wrapping_add(u32::from(c)));
+    let time_seed=match time {TimeOfDay::Morning=>0,TimeOfDay::Day=>3,TimeOfDay::Night=>7};
+    let mut changed=false;
+    let mut keep_tesslarv=None;
+    if !snow && tesslarv_nursery(map) {
+        // Relocate its original encounter including its original level;
+        // do not invent a too-early evolved slot or discard the resident.
+        if let Some(i)=slots.iter().rposition(|e|e.species=="TESSLARV") {
+            let dest=i.max(3);
+            if i!=dest {slots.swap(i,dest);changed=true;}
+            keep_tesslarv=Some(dest);
+        }
+    }
+    let mut used:BTreeSet<_>=slots.iter().filter(|e|!snow||!dormant(&e.species))
+        .map(|e|e.species.clone()).collect();
+    // Seven exact native weighted slots (30/30/20/10/5/4/1). Keep
+    // original level range, all story flags, RNG order and total rates.
+    for (i,slot) in slots.iter_mut().enumerate() {
+        if !snow && (slot.species!="TESSLARV"||keep_tesslarv==Some(i)){continue}
+        if snow && !dormant(&slot.species){continue}
+        let n=seed.wrapping_add(time_seed).wrapping_add((i*3) as u32) as usize;
+        let pool=if snow {winter_pool(region)} else {green_pool(region)};
+        // Night forest residents use their own niche rather than treating
+        // winter as a blanket swap to the same Ice type everywhere.
+        let nocturnal=snow && time==TimeOfDay::Night && matches!(region,Region::Pines|Region::Lakes|Region::Boundary|Region::River) && i%3==1;
+        let replacement=(if nocturnal {pick(NOCTURNAL,n,slot.level,&used,species)}else{None})
+            .or_else(||pick(pool,n,slot.level,&used,species))
+            .or_else(||pick(pool,n,slot.level,&BTreeSet::new(),species));
+        if let Some(id)=replacement {
+            if slot.species!=id {slot.species=id.to_owned();used.insert(id.to_owned());changed=true;}
+        }
+    }
+    changed
+}

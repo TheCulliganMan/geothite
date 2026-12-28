@@ -267,6 +267,34 @@ fn terrain<'a>(world: &'a GameDataSet, map: &str, x: usize, y: usize) -> Option<
         .map(|c| c[y % 2 * 2 + x % 2].as_str())
 }
 
+// Pokédex location rows must not advertise the former raw summer table
+// after the native seasonal projection hides or redistributes residents.
+// Use the same shared snapshot as the map Guide; retain the original rates,
+// story visibility and exact source zone instead of duplicating ecology.
+fn seasonal_location_slots(
+    world: &GameDataSet,
+    source: &crystal_core::world::encounters::WildEncounterData,
+    time: &str,
+    weather_eligible: bool,
+    fallback: &[crystal_core::world::encounters::WildEncounter],
+) -> Vec<(String, Vec<crystal_core::world::encounters::WildEncounter>)> {
+    use crystal_core::{state::GameState,systems::time::GameDate,world::encounters::{TimeOfDay,EncounterSurface}};
+    if !weather_eligible {return vec![(String::new(),fallback.to_vec())];}
+    let (time,hour)=match time {"morning"=>(TimeOfDay::Morning,7),"day"=>(TimeOfDay::Day,12),_=>(TimeOfDay::Night,22)};
+    let mut scenarios=Vec::new();
+    for (name,date) in [("Green ground",GameDate::new(2026,7,1)),("Snow cover",GameDate::new(2026,1,3))] {
+        let mut state=GameState::default();
+        state.time.update_server_datetime(date,hour,0,0);
+        // The Dex includes all legitimate post-League habitats. Its
+        // existing journey-access note still explains starter restrictions.
+        state.flags.event_flags.insert("EVENT_MN_LEAGUE_CHAMPION".into(),true);
+        if let Some(table)=world.guide_encounter_snapshot(&state,source,EncounterSurface::Grass,true)
+            .and_then(|d|d.grass) {
+            scenarios.push((name.to_owned(),table.slots(time).to_vec()));
+        }
+    }
+    scenarios
+}
 fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String, Vec<Location>>> {
     let mut rows = BTreeMap::new();
     let pier = manifests
@@ -285,6 +313,7 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
         };
         if let Some(data) = world.wild_encounters.get(map) {
             let cave = room.attributes.environment.as_deref() == Some("CAVE");
+            let outdoor = world.runtime_map_metadata_for_name(map).is_ok_and(|m|matches!(m.environment.as_str(),"ROUTE"|"TOWN"));
             for (method, table) in [
                 (if cave { "Cave" } else { "Grass" }, data.grass.as_ref()),
                 ("Surf", data.water.as_ref()),
@@ -323,26 +352,28 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
                     if active == 0 {
                         continue;
                     }
-                    for slot in slots {
-                        add(
-                            &mut rows,
-                            &slot.species,
-                            Location {
-                                method: method.into(),
-                                note: wild_note(map, method).into(),
-                                area: if method == "Surf" {
-                                    "Open water"
-                                } else if cave {
-                                    "Cave floor"
-                                } else {
-                                    "Route grass"
-                                }
-                                .into(),
-                                ..base.clone()
-                            },
-                            slot.level,
-                            time,
-                        );
+                    for (weather,projected) in seasonal_location_slots(world,data,time,outdoor&&method!="Surf",slots) {
+                        for slot in &projected {
+                            add(
+                                &mut rows,
+                                &slot.species,
+                                Location {
+                                    method: method.into(),
+                                    note: [wild_note(map,method),weather.as_str()].into_iter().filter(|s|!s.is_empty()).collect::<Vec<_>>().join(". "),
+                                    area: if method == "Surf" {
+                                        "Open water"
+                                    } else if cave {
+                                        "Cave floor"
+                                    } else {
+                                        "Route grass"
+                                    }
+                                    .into(),
+                                    ..base.clone()
+                                },
+                                slot.level,
+                                time,
+                            );
+                        }
                     }
                 }
             }
@@ -352,6 +383,7 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
                 } else {
                     words(zone.id.trim_start_matches("MN_HABITAT_"))
                 };
+                let mut source=data.clone(); source.grass=Some(zone.grass.clone()); source.grass_rates=Some(zone.grass_rates.clone()); source.zones.clear();
                 for (time, slots) in [
                     ("morning", &zone.grass.morning),
                     ("day", &zone.grass.day),
@@ -372,18 +404,21 @@ fn collect(world: &GameDataSet, manifests: &[String]) -> Result<BTreeMap<String,
                     if !surface_exists {
                         continue;
                     }
-                    for slot in slots {
-                        add(
-                            &mut rows,
-                            &slot.species,
-                            Location {
-                                method: "Grass".into(),
-                                area: label.clone(),
-                                ..base.clone()
-                            },
-                            slot.level,
-                            time,
-                        );
+                    for (weather,projected) in seasonal_location_slots(world,&source,time,outdoor,slots) {
+                        for slot in &projected {
+                            add(
+                                &mut rows,
+                                &slot.species,
+                                Location {
+                                    method: "Grass".into(),
+                                    area: label.clone(),
+                                    note: weather.clone(),
+                                    ..base.clone()
+                                },
+                                slot.level,
+                                time,
+                            );
+                        }
                     }
                 }
             }
