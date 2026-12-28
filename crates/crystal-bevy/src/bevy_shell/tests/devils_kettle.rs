@@ -141,6 +141,11 @@ pub(super) fn enter(c: &mut VisibleShellController, runtime: &CrystalRuntime) {
     travel(c, GameButton::Up, MAP, (30, 32));
     // Ascend past the exit landing before planning the walk into the valley.
     // A floor-only shortest path otherwise walks left over that active exit.
+    travel(c, GameButton::Up, MAP, (30, 31));
+    // The restored-and-not-caught arrival owns this exact square. Acknowledge
+    // the real ranger cinematic through ordinary A inputs before proceeding;
+    // repeated Up presses cannot release a native text window.
+    settle(c, "genuine Kettle entrance ranger scene");
     travel(c, GameButton::Up, MAP, (30, 30));
     walk(c, runtime, (21, 12));
 }

@@ -1013,6 +1013,32 @@ fn kettle(room: &mut MapModule) -> Result<()> {
     )
 }
 
+// The hosted pack can already contain the observation-loop manifest and
+// older dialogue payloads. Refresh the canonical reviewed directions at actual
+// runtime materialization, not only when rebuilding that old manifest from raw.
+fn refresh_detroit_observation_cues(data: &mut GameDataSet) -> Result<()> {
+    const CABIN: &str = "MnDetroitLakesRangerCabin";
+    let Some(mut room) = data.maps.get(CABIN).cloned() else { return Ok(()); };
+    // Only installed three-stop observations are eligible. Preserve all quest
+    // branches, signs, walkers, receipt conditions and existing reward logic.
+    if !room.scripts.contains_key("MnDetroitCheckPrairie")
+        || !room.scripts.contains_key("MnDetroitCheckWetland")
+        || !room.scripts.contains_key("MnDetroitCheckPine")
+    {
+        return Ok(());
+    }
+    for label in [
+        "MnDetroitNotesMissingText",
+        "MnDetroitPineNoteText",
+        "MnDetroitWetlandNoteText",
+        "MnDetroitPrairieNoteText",
+    ] {
+        ensure!(room.scripts.contains_key(label), "missing installed Detroit clue {label}");
+        crate::authored_dialogue::install_canonical(&mut room, label)?;
+    }
+    publish(data, room)
+}
+
 impl GameDataSet {
     /// Optional cinematic arrivals only. None of these presentation flags are
     /// consumed by the main storyline. Preserve original quest/capture flags.
@@ -1020,6 +1046,7 @@ impl GameDataSet {
         &mut self,
         _files: &mut BTreeMap<String, Vec<u8>>,
     ) -> Result<()> {
+        refresh_detroit_observation_cues(self)?;
         let flags = [
             FAIR,
             CHASE,
