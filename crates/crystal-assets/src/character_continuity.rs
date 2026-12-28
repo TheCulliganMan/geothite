@@ -289,6 +289,27 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 &["REED: Take it up with HALE. He's the one who put my name down."],
             ),
             (
+                "MnNSTPMinaInterruptText",
+                &[
+                    "MINA: A broken ring flooded our mine. This courier wants to ship another pump just like it!",
+                    "Show him the sketch. If you don't have it, inspect Ellis's desk inside RAIL DISPATCH on the west bank of MINNEAPOLIS.",
+                ],
+            ),
+            (
+                "MnSPCourierNoteText",
+                &[
+                    "COURIER: HALE says to ship this pump. MINA says one like it flooded her crew.",
+                    "Prove it. Inspect Ellis's desk inside RAIL DISPATCH on the west bank of MINNEAPOLIS. Sketch the stamp on the broken ring.",
+                ],
+            ),
+            (
+                "MnNSTPMinaReadyText",
+                &[
+                    "MINA: The pump is staying put. FINN's sister SERA saw our lift jam the day it flooded.",
+                    "Will you take my dated account to SERA at ST CLOUD STATION?",
+                ],
+            ),
+            (
                 "MnNSTPMinaQuestText",
                 &[
                     "MINA: Keep the flood date. I keep a copy of everything. SERA was on the lift that day.",

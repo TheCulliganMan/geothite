@@ -110,6 +110,9 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
         );
     }
     page(&mut c, "MnNSTPMinaReadyText");
+    let offer=r.data().maps["MnStPaulUnionDepot"].scripts["MnNSTPMinaReadyText"].as_array().expect("actual offer text")
+        .iter().filter_map(|v|v["args"][0].as_str()).map(|v|v.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    assert!(offer.contains("SERA")&&offer.contains("ST CLOUD STATION")&&!offer.contains("BRAINERD"),"offer must agree with the actual next witness: {offer}");
     choice(&mut c, false);
     finish(&mut c);
     assert!(!event(&c, QUEST));
@@ -148,7 +151,35 @@ fn depot_worker_witnesses_courier_then_offers_retryable_acknowledged_quest() {
     assert!(event(&c, QUEST));
     c = save(&mut c, &root, &r, "mina-quest-acknowledged");
     talk(&mut c, GameButton::Left);
-    page(&mut c, "MnNSTPMinaAfterText");
-    finish(&mut c);
+    assert!(!event(&c,"EVENT_MN_REED_WORKER_RELEASED"),"no actual Sera contact yet");
+    super::winona::cinematic_read(&mut c,"MnSurveyMinaSeraText",&["SERA","ST CLOUD","station","ROUTE 4","MINNEAPOLIS","ROUTE 5","north"]);
     assert!(event(&c, QUEST));
+    assert!(!event(&c,"EVENT_MN_REED_WORKER_RELEASED"));
+}
+
+/// The two people beside the pump must direct an unbriefed visitor to the
+/// real missing evidence, not suggest Mina or Ellis grants the copy by talk.
+#[test]
+#[ignore = "isolated native Union Depot missing-evidence checkpoint"]
+fn depot_missing_sketch_clues_name_the_physical_dispatch_desk() {
+    let (root,r)=load();
+    let map="MnStPaulUnionDepot";
+    let mut c=super::interior_life::fixture(&root,&r,map,(19,16));
+    let state=c.shell.shell.session_mut().state_mut();
+    state.badges.johto=[true,true,true,false,false,false,false,false];
+    for flag in &crystal_core::systems::script_flags::BADGE_ENGINE_FLAGS[..3] {
+        state.flags.set_engine_flag(flag,true).expect("prior earned badges");
+    }
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    c.wait_frames(48).expect("actual native depot ready");
+    let before=c.snapshot().expect("unbriefed depot visitor");
+    for (direction,label) in [(GameButton::Left,"MnNSTPMinaInterruptText"),(GameButton::Right,"MnSPCourierNoteText")] {
+        talk(&mut c,direction);
+        super::winona::cinematic_read(&mut c,label,&["desk", "RAIL DISPATCH", "west bank", "MINNEAPOLIS"]);
+        for flag in ["EVENT_MN_DISPATCH_NOTE","EVENT_MN_COURIER_DEFEATED","EVENT_MN_REED_STPAUL_DEFEATED",QUEST] {
+            assert!(!event(&c,flag),"a direction cannot award {flag}");
+        }
+        assert!(c.snapshot().expect("only directions spoken").battle.is_none());
+    }
+    assert_eq!(c.snapshot().expect("no free reward").bag,before.bag);
 }
