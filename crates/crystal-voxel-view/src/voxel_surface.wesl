@@ -57,6 +57,7 @@ struct VoxelSurfaceUniform {
     battle_contact_shape: array<vec4<f32>, 2>,
     battle_grass_mask_info: vec4<f32>,
     sun_plane: vec4<f32>,
+    guide_survey: vec4<f32>,
     ground_contacts: array<vec4<f32>, 8>,
 }
 @group(constants::MATERIAL_BIND_GROUP) @binding(100) var<uniform> terrain: VoxelSurfaceUniform;
@@ -3034,8 +3035,11 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         // Scatter cool sky light through the middle distance. The near
         // street keeps its painted colors, while successive blocks and
         // treelines lose contrast before the far terrain fog takes over.
+        // Survey camera altitude is not horizontal haze. Preserve the same
+        // clock, cloud plane, snow, shadows and pigment response without
+        // blanket-fogging every tile from the high orthographic eye.
         let range_cells = -view_position.z * terrain.sun_plane.z;
-        let air = smoothstep(21.0, 77.0, range_cells);
+        let air = select(smoothstep(21.0, 77.0, range_cells), 0.0, terrain.guide_survey.x > 0.5);
         let vapor = mix(vec3<f32>(0.015, 0.043, 0.078),
             ambient_tint * vec3<f32>(0.47, 0.64, 0.76), ambient_gain);
         shaded = mix(shaded, vapor, air * (0.13 + 0.08 * day));

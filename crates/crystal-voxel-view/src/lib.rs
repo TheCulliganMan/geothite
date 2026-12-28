@@ -2296,7 +2296,15 @@ fn sync_voxel_atmosphere(
             light.shadow_maps_enabled = shadows;
         }
         let desired_cascade = if let Some((pose,_)) = overview.as_ref().and_then(|g|g.fit(&frame)) {
-            CascadeShadowConfigBuilder { num_cascades:1, maximum_distance:pose.eye.y+512., first_cascade_far_bound:pose.eye.y+512., ..default() }.build()
+            let (minimum_distance, maximum_distance) =
+                GuideOverviewCapture::shadow_depth(pose, frame.tile_size);
+            CascadeShadowConfigBuilder {
+                num_cascades: 1,
+                minimum_distance,
+                maximum_distance,
+                first_cascade_far_bound: maximum_distance,
+                ..default()
+            }.build()
         } else if render_quality::requested().materials() {
             render_quality::shadow_config(
                 frame.viewport_size,
@@ -3626,6 +3634,10 @@ struct VoxelSurface {
     /// Projected sunlight origin in source tiles, inverse tile width and motion gain.
     #[uniform(100)]
     sun_plane: Vec4,
+    /// X: explicit registered Guide survey (no camera-distance aerial veil).
+    /// Zero for ordinary gameplay and every other capture camera.
+    #[uniform(100)]
+    guide_survey: Vec4,
     /// World-space feet and contact radii on the main ground surfaces only.
     #[uniform(100)]
     ground_contacts: [Vec4; north_light::MAX_CONTACTS],
@@ -3871,6 +3883,7 @@ fn sync_interior_cutaway(
     frame: Res<VisualWorldFrame>,
     reduced: Option<Res<ReducedMotion>>,
     mut sun_plane: Local<north_light::SunPlane>,
+    overview: Option<Res<GuideOverviewCapture>>,
     lighting: Option<Res<crystal_render_api::VisualWorldLighting>>,
     weather: Option<Res<crystal_render_api::VisualOutdoorWeather>>,
     status: Res<VoxelViewStatus>,
@@ -3921,6 +3934,11 @@ fn sync_interior_cutaway(
     } else {
         Vec4::ZERO
     };
+    let survey = if overview.as_ref().is_some_and(|guide| guide.fit(&frame).is_some()) {
+        Vec4::X
+    } else {
+        Vec4::ZERO
+    };
     let wind = grass_rustle::outdoor_wind(plane, weather.as_deref(), frame.snow_ground == Some(true));
     // Update terrain and actors together, so entering the daylight spill also
     // lights the trainer. Exits are cleared on every non-cave frame.
@@ -3929,6 +3947,7 @@ fn sync_interior_cutaway(
         .filter_map(|(id, material)| {
             (material.extension.cave_exits != exits
                 || material.extension.sun_plane != plane
+                || material.extension.guide_survey != survey
                 || material.extension.grass_rustle.wind != wind
                 || material.extension.cave_sky != sky
                 || material.extension.cave_reveal.y != if dark { 1.0 } else { 0.0 })
@@ -3939,6 +3958,7 @@ fn sync_interior_cutaway(
         if let Some(mut material) = materials.get_mut(id) {
             material.extension.cave_exits = exits;
             material.extension.sun_plane = plane;
+            material.extension.guide_survey = survey;
             material.extension.grass_rustle.wind = wind;
             material.extension.cave_sky = sky;
             material.extension.cave_reveal.y = if dark { 1.0 } else { 0.0 };
@@ -6923,6 +6943,57 @@ Visibility::Hidden,))).id();
         assert_eq!(*app.world().get::<Transform>(camera).unwrap(), expected);
         app.update();
         assert_eq!(*app.world().get::<Transform>(camera).unwrap(), expected);
+    }
+
+    #[test]
+    fn aerial_veil_is_disabled_only_for_a_registered_full_guide_survey() {
+        let mut materials = Assets::<VoxelMaterial>::default();
+        let solid = materials.add(solid_terrain_material());
+        let actor = materials.add(solid_terrain_material());
+        let frame = VisualWorldFrame {
+            active: true,
+            map_id: "MnMankato".into(),
+            source_map_size_core_tiles: Some(UVec2::new(48, 36)),
+            grid_size: UVec2::new(96, 72),
+            tile_size: Vec2::splat(8.),
+            viewport_size: Vec2::new(768., 576.),
+            ..default()
+        };
+        let mut app = App::new();
+        app.init_resource::<Assets<Image>>()
+            .insert_resource(frame)
+            .insert_resource(materials)
+            .insert_resource(VoxelViewStatus {
+                active: true,
+                ..default()
+            })
+            .insert_resource(TerrainRevisionCache {
+                solid_material: Some(solid.clone()),
+                ..default()
+            })
+            .add_systems(Update, sync_interior_cutaway);
+        let check = |app: &App, expected: Vec4| {
+            let assets = app.world().resource::<Assets<VoxelMaterial>>();
+            for handle in [&solid, &actor] {
+                assert_eq!(assets.get(handle).unwrap().extension.guide_survey, expected);
+            }
+        };
+        app.update();
+        check(&app, Vec4::ZERO);
+        app.world_mut().insert_resource(GuideOverviewCapture {
+            pixels: UVec2::new(768, 576),
+        });
+        app.update();
+        check(&app, Vec4::X);
+        app.world_mut().resource_mut::<VisualWorldFrame>().grid_origin.x = -4;
+        app.update();
+        check(&app, Vec4::ZERO);
+        app.world_mut().resource_mut::<VisualWorldFrame>().grid_origin.x = 0;
+        app.update();
+        check(&app, Vec4::X);
+        app.world_mut().remove_resource::<GuideOverviewCapture>();
+        app.update();
+        check(&app, Vec4::ZERO);
     }
 
     #[test]
