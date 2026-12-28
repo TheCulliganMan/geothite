@@ -87,14 +87,21 @@ pub(super) fn install(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
             "MnRadioPatchText",
             &[
                 "The master light turns green. The two shutters in the line room rise.",
-                "JOSIE: Bell is still on air. Go back through the studio stair and take the EAST shutter toward the mail yard.",
+                "JOSIE: Bell is still on air. Take the studio stair at the southwest corner back to the line room, B4. Find the northeast MAIL YARD stair through the open shutters.",
+            ][..],
+        ),
+        (
+            "MnRadioRecordedText",
+            &[
+                "The lake line is patched through.",
+                "Take the southwest studio stair back to B4. Find the northeast MAIL YARD stair through the open shutters.",
             ][..],
         ),
         (
             "MnRadioHeadsetAfterText",
             &[
                 "HEADSET: The keeper is waiting on the patched line. The green REC light means it is saved.",
-                "Return through the studio stair; the EAST shutter in B3 leads to the mail yard.",
+                "Take the southwest studio stair back to B4. Find the northeast MAIL YARD stair through the open shutters.",
             ][..],
         ),
         (

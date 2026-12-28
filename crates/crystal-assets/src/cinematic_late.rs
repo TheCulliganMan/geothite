@@ -1413,6 +1413,37 @@ impl GameDataSet {
                     "The train moves when you use the token. Cross the track to the northeast gate into the west uplink. Go up to the transmitter.",
                 ],
             );
+            ensure!(room.events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(43,19,"MnRadioShunt"))
+                && room.events.warps.iter().any(|w|(w.x,w.y)==(41,3)),
+                "actual red token slot and northeast uplink");
+            text(room,"MnRadioYardClearText",&[
+                "The train rolls away. The bridge over the track is open at the middle of the platform.",
+                "Cross it and follow the north platform east to the northeast B7 stair. The transmitter is beyond the west half of UPLINK.",
+            ]);
+            Ok(())
+        })?;
+        edit(self, "MnDepotRings", |_, room| {
+            ensure!(room.events.warps.iter().any(|w|(w.x,w.y)==(5,31))
+                && room.events.warps.iter().any(|w|(w.x,w.y)==(41,3)), "actual sorting loop lift endpoints");
+            text(room,"MnRadioRingsText",&[
+                "B6 SORTING LOOP. For the driver, follow the inner ring to LIFT E.",
+                "Returning with the train token? The lower shortcut gate is open. Use the southwest B5 stair to return to the mail yard.",
+            ]);
+            Ok(())
+        })?;
+        edit(self, "MnDepotUplink", |_, room| {
+            ensure!(room.events.warps.iter().any(|w|(w.x,w.y)==(41,31))
+                && room.events.warps.iter().any(|w|(w.x,w.y)==(5,31))
+                && room.events.warps.iter().any(|w|(w.x,w.y)==(21,3)), "actual separated uplink doors");
+            text(room,"MnRadioMOSSAfterText",&[
+                "A token rolls out! Stamped on it: B5 MAIL TRAIN. The shortcut gate in B6 opens.",
+                "Go back through the southeast LIFT E to B6. Use the lower shortcut to the southwest B5 stair.",
+                "In the MAIL YARD, put the token in the red slot at the east end of the south platform.",
+            ]);
+            text(room,"MnRadioUplinkText",&[
+                "B7 UPLINK. The two halves only meet in the MAIL YARD on B5.",
+                "From the east half, return via southeast LIFT E to B6. Use the train token in B5 to open the crossing to the west half.",
+            ]);
             Ok(())
         })?;
         edit(self, "MnIceTransmitter", |data, room| {

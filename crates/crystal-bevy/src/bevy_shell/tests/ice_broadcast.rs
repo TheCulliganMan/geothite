@@ -894,11 +894,18 @@ fn ice_broadcast_studio_headset_diagnoses_each_physical_relay() -> Result<()> {
     listen(&mut c,"MnRadioHeadsetReadyText");
     walk(&mut c,&r,(15,4));talk(&mut c,Up);choice(&mut c,false);finish(&mut c);
     assert!(!event(&c,FEED));
-    talk(&mut c,Up);choice(&mut c,true);finish(&mut c);
+    talk(&mut c,Up);choice(&mut c,true);
+    super::winona::cinematic_read(&mut c,"MnRadioPatchText",&["southwest corner","line room, B4","northeast MAIL YARD stair"]);
     assert!(event(&c,FEED));
     // Existing recorder visual status is authoritative, block 4 after patch.
     assert_eq!(c.shell.shell.session().overworld().map.metatile_at(7,1),Some(4));
-    listen(&mut c,"MnRadioHeadsetAfterText");
+    walk(&mut c,&r,at);talk(&mut c,Down);
+    super::winona::cinematic_read(&mut c,"MnRadioHeadsetAfterText",&["southwest studio stair","B4","northeast MAIL YARD stair"]);
+    walk(&mut c,&r,(15,4));talk(&mut c,Up);
+    super::winona::cinematic_read(&mut c,"MnRadioRecordedText",&["patched through","B4","northeast MAIL YARD stair"]);
+    // Both stated stairs must be real, accessible native warps after FEED.
+    walk(&mut c,&r,(3,10));travel(&mut c,Down,LINE,(3,4));
+    walk(&mut c,&r,(15,4));travel(&mut c,Up,YARD,(23,30));
     assert!(!event(&c,"EVENT_MN_RADIO_ICE_BELL")&&!event(&c,CLEAR));
     Ok(())
 }
@@ -1008,5 +1015,51 @@ fn ice_broadcast_mail_directories_match_actual_stairs_and_receipts() -> Result<(
             }
         }
     }
+    Ok(())
+}
+
+/// Start with only the earned B7 driver token and original prior chapter
+/// results. This is the exact return through the open B6 shortcut, not a
+/// campaign or a warp around the mail train.
+#[test]
+#[ignore = "targeted native train token return; installed Northstar Basin pack"]
+fn ice_broadcast_train_token_return_follows_real_shortcut_and_crossing() -> Result<()> {
+    let (root,r,_)=interior_life::load();
+    let maps=&r.data().maps;
+    let warp=|map:&str,x,y,target:&str|maps[map].events.warps.iter().any(|w|
+        (w.x,w.y)==(x,y)&&r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target));
+    assert!(warp(UPLINK,41,31,RINGS)&&warp(RINGS,41,3,UPLINK));
+    assert!(warp(RINGS,5,31,YARD)&&warp(YARD,5,19,RINGS));
+    assert!(warp(YARD,41,3,UPLINK)&&warp(UPLINK,5,31,YARD));
+    assert!(maps[YARD].events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(43,19,"MnRadioShunt")));
+    let moss=maps[UPLINK].scripts["MN_RADIO_MOSS"].as_array().expect("actual driver battle");
+    let earned=moss.iter().position(|v|v["command"]=="setevent"&&v["args"][0]==TOKEN).expect("driver token receipt");
+    assert!(moss[..earned].iter().any(|v|v["command"]=="startbattle"));
+    assert!(moss[earned..].iter().any(|v|v["command"]=="jumptext"&&v["args"][0]=="MnRadioMOSSAfterText"));
+    let aftermath=maps[UPLINK].scripts["MnRadioMOSSAfterText"].as_array().expect("actual receipt text")
+        .iter().filter_map(|v|v["args"][0].as_str()).map(|v|v.trim_matches('"')).collect::<Vec<_>>().join(" ");
+    for cue in ["southeast LIFT E","lower shortcut","southwest B5 stair","red slot","east end of the south platform"] {
+        assert!(aftermath.contains(cue),"MOSS receipt missing {cue}: {aftermath}");
+    }
+    let mut c=interior_life::fixture(&root,&r,UPLINK,(41,30));
+    for flag in [ALERT,SIGNAL,PASS,ROOK,POWER,GUARD,TECH,"EVENT_MN_N2_YARD_SEEN","EVENT_MN_RADIO_ICE_FIRST","EVENT_MN_RADIO_ICE_SECOND","EVENT_MN_RADIO_ICE_TUNED",FEED,TOKEN] {
+        c.shell.shell.session_mut().state_mut().flags.set_event_flag(flag,true)?;
+    }
+    prior(&mut c,&r,UPLINK,7)?;
+    assert!(event(&c,TOKEN)&&!event(&c,TRAIN));
+    assert!(path(&mut c,&r,(21,4)).is_none(),"east B7 cannot reach transmitter yet");
+    travel(&mut c,Down,RINGS,(41,4));
+    walk(&mut c,&r,(22,30)); // exact shortcut the token unlocked
+    walk(&mut c,&r,(5,30));travel(&mut c,Down,YARD,(5,20));
+    assert!(path(&mut c,&r,(41,4)).is_none(),"train still blocks the crossing");
+    walk(&mut c,&r,(43,20));talk(&mut c,Up);choice(&mut c,false);finish(&mut c);
+    assert!(!event(&c,TRAIN));
+    talk(&mut c,Up);choice(&mut c,true);
+    super::winona::cinematic_read(&mut c,"MnRadioYardClearText",&["middle of the platform","northeast B7 stair","west half of UPLINK"]);
+    assert!(event(&c,TOKEN)&&event(&c,TRAIN));
+    walk(&mut c,&r,(23,18));walk(&mut c,&r,(41,4));travel(&mut c,Up,UPLINK,(5,30));
+    assert!(path(&mut c,&r,(21,4)).is_some());
+    assert!(path(&mut c,&r,(41,30)).is_none());
+    assert!(!event(&c,"EVENT_MN_RADIO_ICE_BELL")&&!event(&c,CLEAR));
     Ok(())
 }
