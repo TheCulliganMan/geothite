@@ -48,6 +48,7 @@ mod regional_gravel;
 mod bridge_approaches;
 mod r18_buoy;
 mod stair_landings;
+mod regional_flowers;
 
 // The final source-space place painter must not restamp a legacy furrow
 // on the already-authenticated winter Red River floor treatment.
@@ -55,6 +56,8 @@ pub(super) fn red_river_winter_palette(time: &str) -> Option<Palette> {
     world_art_south::red_river_winter_palette(time)
 }
 mod dynamic_ice;
+#[cfg(test)]
+pub(super) fn regional_flower_native_proof(map:&str,env:&str,x:i32,y:i32,time:&str)->Option<[[u8;3];3]>{regional_flowers::proof(map,env,x,y,time)}
 #[cfg(test)]
 pub(super) fn regional_gravel_native_proof(map:&str,env:&str,x:i32,y:i32)->[u8;64]{regional_gravel::proof(map,env,x,y)}
 #[cfg(test)]
@@ -376,6 +379,7 @@ pub(super) struct Sheet<'a> {
     regional_grass: Option<regional_grass::Art<'a>>,
     regional_gravel: Option<regional_gravel::Art<'a>>,
     bridge_approaches: Option<bridge_approaches::Art>,
+    regional_flowers: Option<regional_flowers::Art<'a>>,
     st_paul: Option<st_paul::Streets<'a>>,
     steps: Option<stone_steps::Flights>,
     mouths: Vec<cave_mouth::Mouth>,
@@ -409,6 +413,7 @@ impl<'a> Sheet<'a> {
             regional_grass: None,
             regional_gravel: None,
             bridge_approaches: None,
+            regional_flowers: None,
             st_paul: None,
             steps: None,
             mouths: Vec::new(),
@@ -500,6 +505,7 @@ pub(super) fn sheet<'a>(
     classic.regional_grass = regional_grass::Art::new(source, layout, tiles, ground);
     classic.regional_gravel = regional_gravel::Art::new(source, layout, tiles, ground);
     classic.bridge_approaches = bridge_approaches::Art::new(source, layout, tiles, ground);
+    classic.regional_flowers = regional_flowers::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic
 }
@@ -922,6 +928,9 @@ impl Sheet<'_> {
         if !animated && !stair && !southern
             && self.regional_gravel.as_ref().is_some_and(|art|art.draw(position,block,glyph,frame))
         { terrain=Some(Paint {slot,fill:Fill::Tile}); }
+        if !stair && !southern && matches!(terrain.as_ref(),Some(Paint{fill:Fill::Meadow(0,_),..})) {
+            if let Some(art)=&self.regional_flowers {art.draw(position,block,glyph,frame);}
+        }
         // Use the resolved wave frame and seasonal palette. Glints are tied
         // to the owning map, including when viewed across a connection.
         if animated && self.lake == Some(glyph) {
