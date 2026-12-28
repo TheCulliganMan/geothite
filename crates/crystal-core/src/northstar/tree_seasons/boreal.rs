@@ -31,6 +31,19 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// West Itasca Trail native late-thaw full crown recipes. All 18 exact
+// originals are authenticated by the classic private donor hash and roles.
+#[rustfmt::skip]
+const ITASCA_WEST_NORTH:[u32;24]=[
+0xfffe0000,0xfe3e7ffe,0xfe3e0fee,0xfe3e0906,0xfe3e0002,0x300e6002,0x700e1002,0x70020006,
+0x30020006,0xe0020006,0xf802030e,0xf8000072,0xf83f1d00,0x7e0f2326,0x3e080246,0x70394046,
+0x763c600e,0x863c400e,0xc01a000a,0x20,0x8c380034,0xfc79c000,0xfc79c03a,0xfc780000,
+];
+#[rustfmt::skip]
+const ITASCA_WEST_SOUTH:[u32;8]=[
+0xfc780000,0xfe3f0010,0xfe3e0000,0xfe3e0000,0xfe360000,0xfe3e0040,0xfe1e1de0,0xfffe0000,
+];
+
 // Iron Descent west: exact all-WALL 8a/ae/ee/f0/fb/fe original
 // complete private crowns, covered by the classic thaw-bank tree glyph run.
 #[rustfmt::skip]
@@ -174,6 +187,8 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
         "MnR09C01R01"=>(32,&IRON_SE,[128,96],"MnR09"),
         "MnR12C00R00"=>(32,&GUNFLINT_NORTH,[0,0],"MnR12"),
         "MnR12C00R01"=>(32,&GUNFLINT_SOUTH,[0,96],"MnR12"),
+        "MnR14C00R00"=>(32,&ITASCA_WEST_NORTH,[0,0],"MnR14"),
+        "MnR14C00R01"=>(32,&ITASCA_WEST_SOUTH,[0,96],"MnR14"),
         "MnR14C01R00"=>(16,&EAST_NORTH,[128,0],"MnR14"),
         "MnR14C01R01"=>(16,&EAST_SOUTH,[128,96],"MnR14"),
         "MnR17C00R00"=>(32,&BORDER_NORTH,[0,0],"MnR17"),
@@ -191,6 +206,21 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn west_itasca_thaw_crowns_match_original_boreal_chart_across_east_sheet(){
+    let mut counts=[0;2];
+    for (i,map,rows,offset) in [(0,"MnR14C00R00",&ITASCA_WEST_NORTH[..],0),(1,"MnR14C00R01",&ITASCA_WEST_SOUTH[..],96)]{
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
+            let (col,row)=(p[0]/2,(p[1]+offset)/2+1);let s=salt("MnR14");
+            let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+            assert_eq!(half_at(map,p),expected);counts[i]+=usize::from(owned);
+        }}}
+    }
+    assert_eq!(counts,[558,210]);
+    assert_eq!(half_at("MnR14C00R00",[128,0]),half_at("MnR14C01R00",[0,0]));
+    assert_eq!(half_at("MnR14C00R00",[124,96]),half_at("MnR14C00R01",[124,0]));
+ }
+
  #[test]fn east_tamarack_thaw_native_crowns_share_the_west_boreal_chart(){
     let mut counts=[0;2];
     for (i,map,rows,offset) in [(0,"MnR20C01R00",&TAMARACK_EAST_NORTH[..],0),(1,"MnR20C01R01",&TAMARACK_EAST_SOUTH[..],96)]{
