@@ -2856,3 +2856,34 @@ fn regional_private_canopies_native_thaw_species_in_four_climates() -> Result<()
     }
     Ok(())
 }
+
+/// Connected Mille Lacs/Route18 native dry stone has one coherent winter
+/// material, and its shared dock planks retain fishing paths and seams.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn mille_lacs_native_dry_rim_and_shared_pier_have_matching_winter_material() -> Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;
+    for (name,blocks) in [("MnR18C00R00",vec![0x9d,0x9e,0x9f,0xa1,0xa8]),("MnR18C01R00",vec![0xad,0xae,0xaf,0xb0,0xb1,0xb2]),("MnMilleLacs",vec![0x96,0x97,0x98,0x99,0x9b,0x9c,0x9e,0x9f])] {
+        let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));let ts=&runtime.data().tilesets[&map.attributes.tileset_name];let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native lake rim source")?;
+        let mut rims=Vec::new();let mut planks=Vec::new();let mut water=Vec::new();for y in 0..h*4 {for x in 0..w*4 {
+            let block=original[y/4*w+x/4];let g=layout[block as usize*16+y%4*4+x%4];let role=ts.collision[&format!("{block:02x}")][y%4/2*2+x%4/2].as_str();let pos=(x as u32*8,y as u32*8);
+            if blocks.contains(&block)&&matches!(g,0x2b..=0x2d|0x3b..=0x3d|0x4b..=0x4d|0x5c|0x5d)&&ts.palette_map[g as usize]==5 {if role=="FLOOR"{rims.push((pos.0,pos.1,g));}else if role=="WATER"{water.push(pos);}}
+            if name=="MnMilleLacs"&&block==0x88&&matches!(g,157|158)&&role=="FLOOR" {planks.push(pos);}
+        }}
+        ensure!(rims.len()>8,"actual native dry rim {name}");if name=="MnMilleLacs"{ensure!(planks.len()>=32,"actual shared native dock");}
+        let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+        for hour in [12,22] {let mut actors=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut actors)?;let mut actors=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut actors)?;
+            let tint=|[r,g,b]:[u8;3]|if hour==12 {[r,g,b]}else{let (r,g,b)=(u16::from(r),u16::from(g),u16::from(b));[(r*9/20+6)as u8,(g*9/20+10)as u8,((b*12+r*3)/20+29)as u8]};
+            let original_pal=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+            let cap=[[232,246,252],[205,222,230],[137,157,170],[82,104,125]].map(tint);let face=[[221,235,242],[182,198,209],[123,145,160],[68,88,108]].map(tint);let mut stone=0;
+            for &(x,y,g) in &rims {let pal=if matches!(g,0x2b..=0x2d|0x5c|0x5d){cap}else{face};let mut indices=Vec::new();for i in 0..64 {let p=clear.get_pixel(x+i%8,y+i/8).0;if let Some(k)=original_pal.iter().position(|c|p[..3]==*c){indices.push(k);}else{break;}}
+                if indices.len()!=64 {continue;}let authentic=(0..64).all(|i|frozen.get_pixel(x+i%8,y+i/8).0[..3]==pal[indices[i as usize]]);if authentic{stone+=1;}
+            }
+            let powder=tint([224,238,246]);let mut docked=0;for &(x,y)in &planks{if (0..64).any(|i|frozen.get_pixel(x+i%8,y+i/8).0[..3]==powder){docked+=1;}}
+            ensure!(stone>5,"native warm dry stone was not coherently coated {name} {hour}, exact shape count={stone}");if name=="MnMilleLacs"{ensure!(docked>18,"shared fishing pier did not get powder {docked}");}
+            ensure!(water.iter().all(|&(x,y)|!(0..64).all(|i|cap.iter().chain(face.iter()).any(|c|frozen.get_pixel(x+i%8,y+i/8).0[..3]==*c))),"dry rim overwrote actual lake water {name}");
+            if let Some(dir)=env::var_os("NORTHSTAR_MILLE_RIM_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+        }
+        ensure!(runtime.data().maps[name].blocks==original,"native dry rim changed collision {name}");
+    }Ok(())
+}
