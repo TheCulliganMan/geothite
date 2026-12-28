@@ -280,6 +280,7 @@ pub fn shape_for_source(source: &VisualTileSource) -> CellShape {
         _ => {}
     }
     if crate::mesh::headwaters_crossings::water_source(source) { return CellShape::Water; }
+    if crate::mesh::shiner_water_wildlife::source(source) { return CellShape::Water; }
     if crate::minnesota::rapids(source) || crate::minnesota::kettle_channel(source) {
         return CellShape::Water;
     }
