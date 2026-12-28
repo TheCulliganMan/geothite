@@ -5,7 +5,7 @@ use crystal_core::world::map::TilePosition;
 
 use crate::GameDataSet;
 
-fn inside(map: &str) -> bool {
+pub(super) fn inside(map: &str) -> bool {
     matches!(
         map,
         FAIR_MAP | "MnFairBarn" | "MnFairDairy" | "MnFairGrandstand" | "MnFairArtGallery"
