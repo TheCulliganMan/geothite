@@ -2,7 +2,7 @@
 Run Blender 4.5 with -- pulse|device <glb> <preview.png> <editable.blend>.
 Linked, bevelled component meshes share material-aware primitive data.
 """
-import bpy,math,sys
+import bpy,math,sys,os
 from pathlib import Path
 from mathutils import Vector
 
@@ -140,137 +140,173 @@ def sign(label,left,right,y,z,material='anodized navy',size=.46):
  box('Enamel identity backing',left,right,y,y+.17,z-.33,z+.33,material,.035)
  box('Metal sign baseline',left+.03,right-.03,y-.04,y+.01,z-.34,z-.29,'brass accent',.009)
  text('Dimensional site name',label,(left+right)/2,y-.025,z,size,'letter enamel')
+def ring(name,cx,cy,r,z,material,width=.035,segments=24):
+ for i in range(segments):
+  t=math.tau*i/segments;u=math.tau*(i+1)/segments
+  beam(name,(cx+r*math.cos(t),cy+r*math.sin(t),z),(cx+r*math.cos(u),cy+r*math.sin(u),z),width,material)
+
 def pulse():
  base()
- # Low test gallery connects an asymmetrical circular glass atrium;
- # a controlled metal/stone rhythm keeps the silhouette distinctly civic.
- box('Main laboratory core',.22,15.78,1.28,7.72,.39,3.88,'limestone ivory',.03)
- box('Glass court rear reveal',.24,15.76,1.08,1.34,.39,3.83,'rubber gasket')
- for i in range(7):
-  a=.52+i*1.22
-  window(a,a+1.12,.69,2.87,.78,i)
-  box('Limestone slim pier',a+1.12,a+1.22,.79,1.12,.42,3.85,'limestone ivory',.013)
- for i in range(9):
-  a=.32+i*.95
-  box('Large-format architectural face panel',a,a+.92,.69,1.13,3.0,3.86,'cleanroom porcelain',.022)
+ # Actual two-level engineering wing with a set-back upper glass lab.
+ # The front facade is no longer a low rectangular slab and rooftop tank.
+ box('Research wing lower envelope',.22,8.67,1.20,7.72,.39,3.89,'limestone ivory',.03)
+ box('Lab east lower envelope',13.08,15.78,1.20,7.72,.39,3.89,'limestone ivory',.03)
+ box('Teaching laboratory rear spine',8.67,13.08,4.96,7.72,.39,4.05,'cleanroom porcelain')
+ for i in range(6):
+  a=.50+i*1.31
+  window(a,a+1.19,.64,2.90,.73,i)
+  box('Pale engineered stone pier',a+1.19,a+1.31,.78,1.14,.40,3.70,'limestone ivory',.012)
  for i in range(2):
-  a=13.10+i*1.17
-  window(a,a+1.04,.69,2.85,.78,i+8)
- box('Right service stone panel',15.45,15.77,.75,1.1,.42,3.86,'limestone ivory')
- side_windows(3.88)
- box('Continuous teal corona',.10,15.90,.57,7.92,3.86,4.04,'copper enamel',.035)
- box('Navy coping',.07,15.93,.55,7.95,4.04,4.15,'anodized navy',.032)
- box('Roof membrane',.30,15.70,.73,7.74,4.15,4.23,'roof mineral',.026)
- # 12-facet glass cylinder rises over the exact native entry; use a
- # faceted but genuinely curved volume, not an extruded flat texture.
- cx,cy,r=11.,2.55,2.03
- cyl('Curved atrium structural core',r-.10,2.25,(cx,cy,5.31),'anodized navy',32,None,.04)
- for tier,z0,z1 in [(0,4.34,5.13),(1,5.19,6.36)]:
-  for i in range(20):
-   t0=math.tau*i/20;t1=math.tau*(i+1)/20
+  a=13.19+i*1.18;window(a,a+1.05,.70,2.87,.73,i+10)
+ side_windows(3.86,'cleanroom porcelain')
+ for a,b in [(.10,8.67),(13.08,15.90)]:
+  box('Low wing aluminum fascia',a,b,.53,7.92,3.67,3.87,'brushed stainless',.025)
+  box('Low wing teal fascia band',a,b,.52,7.93,3.86,4.02,'copper enamel',.02)
+  box('Low roof top',a+.07,b-.07,.64,7.77,4.02,4.14,'roof mineral',.024)
+ # Recessed upper laboratory has a full structural glass ribbon and steel
+ # sun fins; it reads as a functional lab, not a cabin or painted facade.
+ box('Set-back upper engineering laboratory',.62,8.49,2.58,7.60,4.14,6.05,'cleanroom porcelain',.028)
+ box('Upper lab window shadow recess',.67,8.44,2.37,2.70,4.28,5.86,'rubber gasket')
+ for i in range(6):
+  a=.78+i*1.24
+  window(a,a+1.14,4.32,5.80,2.31,i+30,False)
+  box('Upper lab aluminum fin',a+.06,a+.16,2.18,2.34,4.26,5.91,'brushed stainless',.012)
+ for i in range(3):
+  box('Upper canopy support',.82+i*2.51,1.02+i*2.51,2.28,2.57,5.81,6.10,'brushed stainless')
+ box('Upper glass ribbon hood',.57,8.56,2.14,2.72,5.98,6.14,'anodized navy',.025)
+ box('Upper roof pale coping',.46,8.65,2.37,7.77,6.10,6.25,'cleanroom porcelain',.035)
+ box('Upper lab roof finish',.62,8.49,2.54,7.61,6.25,6.32,'roof mineral')
+ # Medical research atrium is a ground-connected curved three-tier glass
+ # drum, not a dark cylinder placed on the roof. South sector opens at the
+ # original x=11 native door; all structure fits x0..16/y0..8.
+ cx,cy,r=11.,2.63,2.34
+ for tier,z0,z1 in [(0,.41,2.63),(1,2.72,4.38),(2,4.48,6.53)]:
+  for i in range(24):
+   t0=math.tau*i/24;t1=math.tau*(i+1)/24;mid=(t0+t1)/2
+   # Exact south recess between the two native entrance jambs.
+   if tier==0 and math.sin(mid)<-.89 and abs(r*math.cos(mid))<1.05:continue
    a=Vector((cx+r*math.cos(t0),cy+r*math.sin(t0),z0))
    b=Vector((cx+r*math.cos(t1),cy+r*math.sin(t1),z0))
    d=Vector((cx+r*math.cos(t1),cy+r*math.sin(t1),z1))
    e=Vector((cx+r*math.cos(t0),cy+r*math.sin(t0),z1))
-   surface('Segmented curtainwall glazing',[a,b,d,e],[(0,1,2,3)],'glass bright' if i%3==1 else 'glass blue')
-   beam('Curved aluminum mullion',a,e,.043,'brushed stainless')
- cyl('Atrium lower silver ring',r+.035,.09,(cx,cy,5.16),'brushed stainless',32,None,.019)
- cyl('Atrium upper copper crown',r+.065,.19,(cx,cy,6.38),'copper enamel',32,None,.032)
- cyl('Raised metallic glass atrium roof',r-.11,.12,(cx,cy,6.52),'glass dark',32,None,.035)
+   surface('Ground connected full-height atrium glazing',[a,b,d,e],[(0,1,2,3)],'glass bright' if (i+tier)%4!=0 else 'glass blue')
+   beam('Atrium vertical structural mullion',a,e,.042,'brushed stainless')
+   if (i+tier)%5==0:
+    a1=a.lerp(b,.17);e1=e.lerp(d,.17);beam('Narrow glazing reflection',a1,e1,.012,'glass bright')
+ for z0 in [2.68,4.43,6.59]:ring('Continuous aluminum atrium ring',cx,cy,r+.018,z0,'brushed stainless',.058)
+ cyl('Circular copper atrium crown',r+.04,.13,(cx,cy,6.66),'copper enamel',32,None,.024)
+ cyl('Glazed rotunda roof',r-.065,.10,(cx,cy,6.77),'glass dark',32,None,.022)
  for i in range(12):
   t=math.tau*i/12
-  beam('Circular skylight ribs',(cx,cy,6.61),(cx+(r-.14)*math.cos(t),cy+(r-.14)*math.sin(t),6.61),.024,'brushed stainless')
- cyl('Skylight center hub',.16,.08,(cx,cy,6.61),'brushed stainless')
+  beam('Radial roof structure',(cx,cy,6.83),(cx+r*.95*math.cos(t),cy+r*.95*math.sin(t),6.83),.026,'brushed stainless')
+ cyl('Atrium roof central node',.15,.065,(cx,cy,6.86),'brushed stainless')
  paired_door(.53)
- box('Tall glass front entrance canopy backing',9.05,12.95,.44,1.93,2.95,3.11,'cleanroom porcelain')
- # Curved half-ellipse lip projects over the native door but stays within lot.
- points=[(11,1.4,3.20)]
+ # Clear weather-protected entry canopy, supported by the exact atrium.
+ box('Atrium entrance head',9.33,12.67,.44,2.01,2.94,3.10,'cleanroom porcelain')
+ points=[(11,1.45,3.18)]
  for j in range(17):
-  t=math.pi*j/16
-  points.append((11+1.94*math.cos(t),1.4-1.30*math.sin(t),3.20))
- surface('Curved cantilever metal roof',points,[(0,j+1,j+2) for j in range(16)],'copper enamel')
+  t=math.pi*j/16;points.append((11+1.94*math.cos(t),1.45-1.32*math.sin(t),3.18))
+ surface('Curved glass canopy',[*points],[(0,j+1,j+2) for j in range(16)],'glass bright')
  for j in range(16):
   t=math.pi*j/16;u=math.pi*(j+1)/16
-  a=(11+1.94*math.cos(t),1.4-1.30*math.sin(t),3.19)
-  b=(11+1.94*math.cos(u),1.4-1.30*math.sin(u),3.19)
-  beam('Curved satin nose rim',a,b,.066,'brushed stainless')
- for x in [10.12,11,11.88]:cyl('Entrance soffit light',.10,.025,(x,.43,2.94),'light warm')
- sign('PULSE LAB',.66,8.52,.51,3.40,size=.57)
- # Medical pulse mark in relief across the light facade to right of sign.
- for a,b in zip([(13.19,3.30),(13.59,3.30),(13.78,3.60),(14.06,3.09),(14.31,3.30)],
-                [(13.59,3.30),(13.78,3.60),(14.06,3.09),(14.31,3.30),(15.12,3.30)]):
-  beam('Copper ECG relief',(a[0],.58,a[1]),(b[0],.58,b[1]),.045,'copper lighter')
- for i in range(3):
-  x=.68+i*2.62
-  box('Raised testing wing roof skylight',x,x+2.1,1.28,3.46,4.22,4.40,'anodized navy',.04)
-  box('Skylight glazed plane',x+.11,x+1.99,1.39,3.35,4.40,4.49,'glass dark',.018)
-  for d in [1.9,2.45,3.0]:box('Skylight cross bar',x+.12,x+1.98,d-.025,d+.025,4.48,4.53,'brushed stainless',.007)
- for x in [1.08,4.0,6.89]:hvac(x,4.70,w=1.52)
- for i in range(16):
-  x=.48+i*.98
-  if x<15.55:box('Roof standing seam channel',x,x+.032,1.00,7.51,4.23,4.27,'perforated louver',.006)
+  beam('Curved canopy stainless perimeter',(11+1.94*math.cos(t),1.45-1.32*math.sin(t),3.18),
+       (11+1.94*math.cos(u),1.45-1.32*math.sin(u),3.18),.054,'brushed stainless')
+ for a in [10.12,11,11.88]:
+  cyl('Recessed arrival lighting',.09,.025,(a,.43,2.94),'light cool')
+ sign('PULSE LAB',.66,8.40,.51,3.36,size=.61)
+ text('Upper research identity','CARDIAC SYSTEMS',4.53,2.17,5.53,.35,'letter enamel')
+ # Two-level research roof screened mechanical service and narrow skylight.
+ for x in [1.14,3.27,5.40]:
+  box('Upper screened plant case',x,x+1.56,5.74,7.30,6.31,6.72,'perforated louver')
+  for j in range(4):box('Upper plant intake slat',x+.09,x+1.47,5.72,5.75,6.37+j*.067,6.40+j*.067,'rubber gasket',.004)
+ for x in [13.25,14.42]:
+  box('East wing glazed monitor',x,x+1.0,3.94,6.9,4.12,4.31,'glass dark')
+  for y in [4.67,5.40,6.13]:box('Service skylight mullion',x,x+1.,y-.026,y+.026,4.30,4.34,'brushed stainless',.004)
+ # Small geometric ECG on a dedicated blue plaque, readable from the street.
+ box('Native Pulse mark plaque',13.12,15.53,.40,.61,2.99,3.52,'anodized navy')
+ for a,b in zip([(13.27,3.25),(13.65,3.25),(13.82,3.46),(14.08,3.07),(14.34,3.25)],
+                [(13.65,3.25),(13.82,3.46),(14.08,3.07),(14.34,3.25),(15.30,3.25)]):
+  beam('Luminous ECG inlay',(a[0],.375,a[1]),(b[0],.375,b[1]),.035,'light cool')
+
 def device():
  base()
- # A real stepped industrial cleanroom silhouette: the checked native
- # door opens to a reception bay, not the sealed manufacturing enclosure.
- box('Manufacturing core',.22,15.78,1.22,7.73,.39,4.06,'industrial siding',.025)
- box('Front enclosure black reveal',.26,15.74,1.00,1.30,.39,4.02,'rubber gasket')
- for i in range(12):
-  a=.33+i*.70
-  box('Standing seam insulated cleanroom lower panel',a,a+.66,.72,1.08,.42,2.21,'cleanroom steel',.014)
-  box('Thin panel seam',a+.66,a+.70,.683,.75,.43,2.20,'anodized navy',.005)
- for i in range(5):
-  a=.36+i*1.64
-  window(a,a+1.50,2.34,3.58,.72,i,False)
- # Industrial rear and sides need full insulation cladding; no faux
- # loading doors on the street, only sealed visible panel courses.
- side_windows(4.06,'cleanroom steel')
- for i in range(12):
-  a=.33+i*1.28
-  box('Sealed back facade panels',a,min(a+1.25,15.68),7.72,7.82,.39,4.02,'cleanroom steel',.013)
- # Office/showroom around actual door with lighter patient-facing finish.
- for a,b in [(8.82,10.03),(11.97,13.11),(13.26,14.43),(14.57,15.67)]:
-  window(a,b,.79,3.43,.71,3)
- paired_door(.52)
- box('Reception projecting copper canopy',9.65,12.35,.065,1.42,3.0,3.16,'copper enamel',.045)
- box('Canopy lower trim',9.72,12.28,.09,1.42,2.94,3.01,'cleanroom porcelain')
- for x in [10.2,11.,11.8]:cyl('Recessed entrance light',.085,.024,(x,.41,2.93),'light cool')
- sign('DEVICE WORKS',.42,8.57,.52,3.85,size=.59)
- text('Cleanroom identity rail','CLEANROOM',11,.695,3.72,.34,'letter enamel')
- # Manufacturer circuit traces in shallow metallic relief beside reception.
- for a,b in [((14.59,3.76),(15.20,3.76)),((15.20,3.76),(15.37,3.95)),
-             ((14.55,3.92),(14.94,3.92)),((14.94,3.92),(15.08,3.76))]:
-  beam('Circuit relief copper', (a[0],.58,a[1]),(b[0],.58,b[1]),.028,'copper lighter')
- for x,z in [(14.59,3.76),(15.37,3.95),(14.55,3.92)]:
-  cyl('Circuit accent',.06,.03,(x,.56,z),'brass accent',12,(math.pi/2,0,0))
- box('Wide manufacturing coping',.08,15.92,.55,7.92,4.03,4.20,'anodized navy',.036)
- # Three standing-seam north-light roof sheds with actual clerestory
- # strips, beveled fascias and structural end returns.
+ # Genuine lower production hall on west side and a set-back, two-storey
+ # glass engineering office at the existing reception point.
+ box('Lower cleanroom structural core',.22,9.18,1.24,7.73,.39,4.30,'industrial siding',.025)
+ box('Independent reception and test office',9.18,15.78,1.24,7.72,.39,5.75,'cleanroom porcelain',.028)
+ box('West facade black recess',.26,9.12,1.04,1.29,.39,4.22,'rubber gasket')
+ # Closed calibration/service bay sits on original blocked west cells.
+ # Do not add a new accessible warp or loading path.
+ box('Recessed calibration roll-up frame',.59,3.83,.70,1.13,.41,3.02,'anodized navy')
+ box('Sealed metal roll-up panel',.73,3.69,.66,.75,.52,2.87,'cleanroom steel')
+ for i in range(10):
+  z=.64+i*.21
+  box('Calibration interlocked door slat',.79,3.63,.61,.68,z,z+.045,'perforated louver',.004)
+ box('Calibration safety nosing',.73,3.69,.57,.70,.45,.60,'brass accent',.012)
+ box('West door identity',.62,3.84,.52,.69,3.06,3.40,'anodized navy')
+ text('Closed calibration bay label','CALIBRATION',2.23,.505,3.24,.28,'letter enamel')
+ # Long continuous raised view into metrology/assembly, actual metal
+ # cassette courses below and a controlled insulated glazing ribbon above.
+ for i in range(7):
+  a=4.03+i*.71
+  box('Production steel lower cassette',a,a+.66,.68,1.08,.42,1.75,'cleanroom steel',.014)
+  box('Production cassette join',a+.66,a+.71,.65,.73,.43,1.74,'anodized navy',.004)
  for i in range(3):
-  a=.22+i*5.16;b=a+5.06;h0=4.18;h1=6.01
-  vertices=[(a,.78,h0),(b,.78,h1),(b,7.75,h1),(a,7.75,h0),
-             (a,.78,h0-.08),(b,.78,h1-.08),(b,7.75,h1-.08),(a,7.75,h0-.08)]
-  surface('Closed folded sawtooth metal roof',vertices,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],'roof mineral')
-  # North-light glazing deliberately vertical; the volume is real.
-  box('Vertical north-light glazing backing',b-.12,b-.025,.78,7.75,h0,h1,'anodized navy')
-  box('North-light glass band',b-.015,b+.018,.94,7.60,h0+.21,h1-.14,'glass bright',.018)
+  a=4.06+i*1.68;window(a,a+1.51,1.91,3.44,.70,i,False)
+ sign('DEVICE WORKS',.39,8.92,.51,3.94,size=.60)
+ # Light grey office stone and vivid blue two-level glass curtain wall.
+ for a,b in [(9.28,10.04),(12.00,13.11),(13.26,14.41),(14.57,15.65)]:
+  window(a,b,.70,3.02,.69,3)
+ paired_door(.52)
+ box('Steel reception blade canopy',9.42,12.61,.08,1.53,2.98,3.17,'anodized navy',.036)
+ box('Reception canopy cool underside',9.47,12.56,.13,1.53,2.91,2.99,'cleanroom porcelain')
+ for x in [10.14,11.,11.86]:cyl('Arrival ceiling light',.085,.025,(x,.43,2.91),'light cool')
+ box('Office upper story glazing recess',9.32,15.67,.89,1.33,3.37,5.54,'anodized navy',.03)
+ for i in range(4):
+  a=9.43+i*1.51;window(a,a+1.36,3.48,5.41,.81,i+40)
+  box('Office curtain wall external vertical fin',a+.03,a+.12,.63,.82,3.36,5.52,'brushed stainless',.01)
+ box('Upper office eave light rail',9.21,15.87,.62,1.31,5.54,5.71,'brushed stainless')
+ box('Upper glass office parapet',9.10,15.90,.55,7.91,5.74,5.95,'anodized navy',.03)
+ box('Office roof deck',9.34,15.66,.73,7.76,5.95,6.02,'roof mineral')
+ for x in [10.0,12.4,14.8]:
+  box('Office roof equipment screening',x,x+.69,5.25,7.28,6.02,6.56,'perforated louver')
   for j in range(5):
-   y=1.03+j*1.51
-   box('Northlight metal ribs',b-.06,b+.062,y-.037,y+.037,h0+.15,h1-.06,'brushed stainless',.012)
-  # Triangular front and rear end face; silver flashing follows slope.
+   box('Screen louver slat',x+.07,x+.62,5.22,5.26,6.06+j*.09,6.10+j*.09,'rubber gasket',.004)
+ box('Cleanroom office rail',9.25,15.72,.56,.73,3.14,3.43,'copper enamel')
+ text('Cleanroom entry identity','CLEANROOM',11.,.535,3.30,.34,'letter enamel')
+ for a,b in [((14.55,3.24),(15.17,3.24)),((15.17,3.24),(15.42,3.42))]:
+  beam('Circuit identity relief',(a[0],.52,a[1]),(b[0],.52,b[1]),.028,'light cool')
+ # Two production halls admit daylight via northlight roof monitors;
+ # the office is a real separate volume, not a third identical sawtooth.
+ for i in range(2):
+  a=.23+i*4.42;b=a+4.29;h0=4.26;h1=6.48
+  vertices=[(a,.78,h0),(b,.78,h1),(b,7.75,h1),(a,7.75,h0),
+            (a,.78,h0-.10),(b,.78,h1-.10),(b,7.75,h1-.10),(a,7.75,h0-.10)]
+  surface('Closed folded northlight roof',vertices,[(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)],'roof mineral')
+  box('Northlight glazing structural back',b-.15,b-.025,.78,7.75,h0,h1,'anodized navy')
+  box('Vertical northlight insulated glazing',b-.015,b+.018,.94,7.60,h0+.23,h1-.13,'glass bright')
+  for j in range(5):
+   y=1.04+j*1.52;box('Northlight aluminum strut',b-.06,b+.06,y-.035,y+.035,h0+.16,h1-.07,'brushed stainless')
   for y in [.79,7.75]:
-   surface('Closed sawtooth end fascia',[(a,y,h0),(b,y,h0),(b,y,h1)],[(0,1,2)] if y<1 else [(2,1,0)],'copper enamel')
-   beam('Folded copper roof fascia',(a,y,h0+.04),(b,y,h1+.04),.065,'copper lighter')
-  for j in range(7):
-   x=a+.2+j*.67;top=h0+(h1-h0)*(x-a)/(b-a)
-   beam('Continuous metal roof rib',(x,.89,top+.03),(x,7.62,top+.03),.025,'perforated louver')
-  # Each high roof ridge carries a few low-profile industrial vents.
-  for j in range(2):
-   x=b-.64;y=2.8+j*2.23;z=h0+(h1-h0)*(x-a)/(b-a)
-   cyl('Filtered plant exhaust stack',.11,.43,(x,y,z+.23),'brushed stainless')
-   cyl('Rain-protected air outlet',.18,.085,(x,y,z+.46),'copper enamel')
- # Native front roof is visible from street; high bays and low
- # receptionist canopy establish distinct manufacturing silhouette.
+   surface('Folded northlight steel fascia',[(a,y,h0),(b,y,h0),(b,y,h1)],[(0,1,2)] if y<1 else [(2,1,0)],'copper enamel')
+   beam('Folded fascia steel trim',(a,y,h0+.02),(b,y,h1+.02),.055,'brushed stainless')
+  for j in range(6):
+   x=a+.22+j*.64;top=h0+(h1-h0)*(x-a)/(b-a)
+   beam('Continuous roof steel rib',(x,.89,top+.03),(x,7.62,top+.03),.022,'perforated louver')
+  for y in [3.05,5.8]:
+   x=b-.57;z=h0+(h1-h0)*(x-a)/(b-a)
+   cyl('Filtered manufacturing exhaust stack',.11,.43,(x,y,z+.22),'brushed stainless')
+   cyl('Rain-protected filtered exhaust cap',.17,.085,(x,y,z+.46),'copper enamel')
+ # Fully clad side wall and dielectric upper windows; ventilation on blocked
+ # wall surfaces only. This reads as a cleanroom plant in side-camera views.
+ side_windows(4.18,'cleanroom steel')
+ for i in range(6):
+  a=.58+i*1.37
+  box('Rear production filter enclosure',a,a+1.17,7.62,7.84,2.0,3.37,'perforated louver')
+  for j in range(5):box('Rear clean-air grille',a+.08,a+1.09,7.84,7.91,2.15+j*.2,2.22+j*.2,'rubber gasket',.004)
+ for y in [1.9,3.55,5.20]:
+  box('East office upper glazed bay',15.77,15.89,y,y+1.23,4.08,5.45,'glass blue',.016)
+  for t in [y,y+1.23]:box('Side office stainless window jamb',15.88,15.97,t-.035,t+.035,4.02,5.50,'brushed stainless',.006)
 for name in (pulse,device):
  if name.__name__==kind:name()
 bpy.ops.object.select_all(action='DESELECT')
@@ -291,5 +327,9 @@ for pos,power,size,col in [((5,-11,17),2500,10,(1,.82,.63)),((20,8,14),1900,11,(
 scene.world.color=(.26,.30,.37);scene.render.engine='BLENDER_EEVEE_NEXT'
 scene.render.resolution_x=1152;scene.render.resolution_y=900;scene.render.resolution_percentage=100
 scene.view_settings.view_transform='AgX';scene.render.image_settings.file_format='PNG';scene.render.filepath=preview
+# Optional deterministic CPU authoring receipt does not contend with native QA.
+if os.getenv('NORTHSTAR_CPU_PREVIEW')=='1':
+ scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=16;scene.cycles.use_denoising=True
+ scene.render.threads_mode='FIXED';scene.render.threads=4;scene.render.resolution_percentage=75
 bpy.ops.wm.save_as_mainfile(filepath=blend,compress=True);bpy.ops.render.render(write_still=True)
 print("AUTHORED_CAMPUS",kind,len(model.objects),len(CACHE),output,preview,blend)
