@@ -908,25 +908,57 @@ fn still_grove(room: &mut MapModule) -> Result<()> {
     Ok(())
 }
 
+const KETTLE_ENTRY_LINES: &[&str] = &[
+    "RANGER: A wake!",
+    "The water is back.",
+    "KETTLURK came up",
+    "by the twin falls.",
+    "It dives and rises",
+    "at the pool edge.",
+    "Walk up the east",
+    "bank to the upper",
+    "pool. Keep to land",
+    "Stand beside the",
+    "pool on its east",
+    "edge, face west.",
+    "Press A to meet.",
+    "No WATERFALL is",
+    "needed to meet it.",
+    "You can leave it",
+    "in peace, too.",
+];
+
+const KETTLE_RETURN_LINES: &[&str] = &[
+    "RANGER: See that",
+    "leaf with a hole?",
+    "It came back from",
+    "the twin falls!",
+    "Walk up the east",
+    "bank to the pool.",
+    "From its east lip,",
+    "face west. Press A",
+    "If KETTLURK dives,",
+    "go back to CEDAR",
+    "APPROACH, then",
+    "climb here again.",
+    "You don't have to",
+    "battle it at all.",
+];
+
+const KETTLE_WAKE_LINES: &[&str] = &[
+    "A ripple spreads.",
+    "KETTLURK was here.",
+    "On the pool's east",
+    "edge, face west.",
+    "Press A to meet.",
+];
+
 fn kettle(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     text(
         room,
         "MnN2OptionalKettleText",
-        &[
-            "RANGER: A wake!",
-            "The water is back.",
-            "KETTLURK came up",
-            "by the twin falls.",
-            "It dives and rises",
-            "at the pool edge.",
-            "Follow the safe",
-            "path up the east",
-            "bank. WATERFALL",
-            "only by the falls.",
-            "You can leave it",
-            "in peace, too.",
-        ],
+        KETTLE_ENTRY_LINES,
     )?;
     let keeper_script = "MnDevilsKettleRanger";
     let actor = room
@@ -972,14 +1004,7 @@ fn kettle(room: &mut MapModule) -> Result<()> {
             "KETTLURK left the", "pool with you.",
             "There's no need", "to search here.",
         ])?;
-        text(room,"MnN2KettleRangerReturnText", &[
-            "RANGER: See that", "leaf with a hole?",
-            "It came back from", "the twin falls!",
-            "Walk up the east", "bank to the pool.",
-            "If KETTLURK dives,", "go back to CEDAR",
-            "APPROACH, then", "climb here again.",
-            "You don't have to", "battle it at all.",
-        ])?;
+        text(room,"MnN2KettleRangerReturnText", KETTLE_RETURN_LINES)?;
     }
     movement(room, "MnN2OptionalKettleMeet", &["DOWN", "DOWN", "DOWN"])?;
     let mut rows = vec![
@@ -1001,12 +1026,7 @@ fn kettle(room: &mut MapModule) -> Result<()> {
     text(
         room,
         "MnN2OptionalKettleWakeText",
-        &[
-            "A ripple spreads.",
-            "KETTLURK was here.",
-            "Look carefully at",
-            "the pool edge.",
-        ],
+        KETTLE_WAKE_LINES,
     )?;
     let mut reveal = vec![
         c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),
@@ -1100,6 +1120,34 @@ fn refresh_detroit_observation_cues(data: &mut GameDataSet) -> Result<()> {
     publish(data, room)
 }
 
+// On an already authored optional-scene parent, update only the text bodies
+// and their cached parsed mirrors; none of the entry flags or interactions
+// are changed. This is the same source that the fresh authoring path uses.
+fn refresh_optional_travel_cues(data: &mut GameDataSet) -> Result<()> {
+    for (map, updates) in [
+        ("MnInternationalFalls", &[("MnN2OptionalFallsText", FALLS_CIRCUIT_WELCOME),
+            ("MnN2OptionalFallsRangerText", FALLS_CIRCUIT_RANGER)][..]),
+        ("MnInternationalFallsWeatherStation", &[("MnN2OptionalWeatherOffer", FALLS_CIRCUIT_OFFER),
+            ("MnN2OptionalWeatherRegisteredText", FALLS_CIRCUIT_REGISTERED)][..]),
+        ("MnDevilsKettle", &[("MnN2OptionalKettleText", KETTLE_ENTRY_LINES),
+            ("MnN2KettleRangerReturnText", KETTLE_RETURN_LINES),
+            ("MnN2OptionalKettleWakeText", KETTLE_WAKE_LINES)][..]),
+    ] {
+        let Some(mut room) = data.maps.get(map).cloned() else { continue };
+        let mut changed = false;
+        for (label, lines) in updates {
+            if let Some(previous) = room.scripts.remove(*label) {
+                text(&mut room, label, lines)?;
+                changed |= room.scripts.get(*label) != Some(&previous);
+            }
+        }
+        if changed {
+            publish(data, room)?;
+        }
+    }
+    Ok(())
+}
+
 impl GameDataSet {
     /// Optional cinematic arrivals only. None of these presentation flags are
     /// consumed by the main storyline. Preserve original quest/capture flags.
@@ -1129,6 +1177,7 @@ impl GameDataSet {
             .all(|f| self.saved_story_event_constant_declares_flag(f))
         {
             repair_baked_fair_lane(self)?;
+            refresh_optional_travel_cues(self)?;
             return repair_baked_fair_cast(self);
         }
         let mut next = self
@@ -1194,6 +1243,21 @@ mod tests {
         assert!(welcome.contains("Entry: 7 badges."));
         assert!(welcome.contains("Cross: 8 badges and harbor signal"));
         assert!(FALLS_CIRCUIT_OFFER.join(" ").contains("eight badges and the harbor signal"));
+        Ok(())
+    }
+
+    #[test]
+    fn kettle_clues_explain_actual_east_bank_interaction_and_retry() -> Result<()> {
+        for lines in [KETTLE_ENTRY_LINES, KETTLE_RETURN_LINES, KETTLE_WAKE_LINES] {
+            let pages = lines.chunks(2).map(|pair| AuthoredDialoguePage {
+                lines: pair.iter().map(|v| (*v).to_owned()).collect()
+            }).collect::<Vec<_>>();
+            compile(&pages)?;
+            let words = lines.join(" ");
+            assert!(words.contains("east") && words.contains("face west") && words.contains("Press A"));
+        }
+        assert!(KETTLE_ENTRY_LINES.join(" ").contains("No WATERFALL is needed"));
+        assert!(KETTLE_RETURN_LINES.join(" ").contains("go back to CEDAR APPROACH"));
         Ok(())
     }
 

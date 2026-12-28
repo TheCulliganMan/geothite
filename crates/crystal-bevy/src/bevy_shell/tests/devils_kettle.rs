@@ -279,6 +279,10 @@ fn devils_kettle_ranger_visible_retry_and_caught_cues_match_native_actor() {
         }
         let spoken=seen.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(spoken.contains(expected),"{label}: {spoken}");
+        if released && restored && !caught {
+            assert!(spoken.contains("east lip") && spoken.contains("face west. Press A"),
+                "the visible ranger must tell players how to reach and interact: {spoken}");
+        }
         settle(&mut c,"ranger repeat clue");
         assert_eq!(event(&c,CAUGHT),caught);
         assert_eq!(event(&c,"EVENT_MN_KETTLURK_RELEASED"),released);

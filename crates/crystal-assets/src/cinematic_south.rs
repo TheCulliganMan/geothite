@@ -1060,8 +1060,8 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthRoadBlockText",
         &[
-            "ICE: North road's closed. We've got a shipment to prepare. No visitors!",
-            "TORVEN: They're blocking the Minneapolis road! Come to my GYM. I'll see what's going on.",
+            "ICE: The north road to MINNEAPOLIS is closed. VOSS wants these pumps on the freight train before dark!",
+            "ICE: TORVEN keeps asking for a permit. Go complain at his GYM. We're not moving these barriers until the trucks leave.",
         ],
     );
     put(
@@ -1079,7 +1079,7 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnN2SouthMankatoWarning",
         ACTIVE,
         &[
-            "TORVEN: Team ICE showed me a repair permit. Now they're taking every pump out of town! The north road is blocked.",
+            "TORVEN: Team ICE showed me a repair permit. Now their trucks are hauling our pumps away. Our fields will dry up! They blocked the north road.",
             "Meet me at my GYM on the west side. I'll ask for a copy of that permit. If it's false, we'll stop the convoy.",
         ],
     );
@@ -1456,14 +1456,14 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnN2SouthJoStreetText",
         &[
-            "JO: You're the trainer from Tamarack's team? ELLIS called me before his freight shift ended. He said the orders were false. Then the line went dead!",
-            "Please help me find him! I have his shift papers at home. My house is south of Rail Dispatch, on the west bank. Come there!",
+            "JO: Please! ELLIS never came home from his freight shift. Are you the trainer asking about the missing pumps? He phoned to say the shipping orders were false. Then the line went dead!",
+            "He never misses supper. Please help me find him! His shift papers are at home. Meet me at my house south of Rail Dispatch, on the west bank.",
         ],
     );
     text(
         room,
         "MnN2SouthJoReminderText",
-        &["My house is just here. Please come inside! I can show you where Ellis works."],
+        &["This is my house. Come inside! ELLIS left his shift papers here. I'll show you where he works."],
     );
     movement(room, "MnN2SouthJoApproach", &["UP"]);
     let mut met = vec![
