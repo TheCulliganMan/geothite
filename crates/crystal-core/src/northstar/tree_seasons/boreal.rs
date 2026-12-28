@@ -31,6 +31,17 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// Rainy River Icefields: exact private 49/4a/56..59/5b/5c native
+// complete all-WALL crowns authenticated by classic late-thaw signatures.
+// Actual clear tree bank is mixed Boreal, not permanent winter needles;
+// lake, shoreline ice spikes, grass and warming hut are not included.
+#[rustfmt::skip]
+const RAINY_RIVER:[u32;24]=[
+0xffffffff,0xcf9ffef9,0x81076029,0xc0070d09,0xca00002d,0x8a2b8029,0x98038021,0xd82c0023,
+0xc12c000b,0xc060000f,0xe10001e7,0xe4600183,0xe1000783,0xe0000703,0xc0003703,0xc4002007,
+0xc001c5c7,0xe001d007,0xe0001807,0xe00670a3,0xe83cf03b,0xefc1fe23,0x41ff0f,0xffffffff,
+];
+
 // Ely Shore Pass is not a Route13 chart: its genuine all-WALL private
 // c8..d7 source uses the classic default Boreal stand, under its own salt.
 #[rustfmt::skip]
@@ -301,6 +312,7 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     if let Some(tree)=alternate_crown(map,p){return Some(tree);}
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
+        "MnRainyRiverIcefields"=>(32,&RAINY_RIVER,[0,0],"MnRainyRiverIcefields"),
         "MnElyShorePass"=>(7,&ELY_PASS,[0,0],"MnElyShorePass"),
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
         "MnR10C00R00"=>(32,&IRON_DESCENT,[0,0],"MnR10"),
@@ -333,6 +345,18 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn rainy_river_actual_late_thaw_crowns_keep_native_boreal_species(){
+    let mut count=0;
+    for y in 0..24{for x in 0..32{for side in [0,2]{
+        let p=[x*4+side,y*4];let owned=RAINY_RIVER[y as usize]&(1<<x)!=0;
+        let (col,row)=(p[0]/2,p[1]/2+1);let s=salt("MnRainyRiverIcefields");
+        let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+        assert_eq!(half_at("MnRainyRiverIcefields",p),expected);count+=usize::from(owned);
+    }}}
+    assert_eq!(count,622);
+    assert!(half_at("MnRainyRiverWarmingHut",[0,0]).is_none());
+ }
+
  #[test]fn route18_complete_riparian_crowns_match_original_paired_chart(){
     let mut counts=[0;2];
     for(i,map,w,rows,x_offset)in[(0,"MnR18C00R00",32,&MILLE_WEST,0),(1,"MnR18C01R00",8,&MILLE_EAST,128)]{

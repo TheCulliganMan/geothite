@@ -4,7 +4,7 @@ use crate::foliage::{GroveFamily,Tree};
 use crystal_render_api::VisualTileSource;
 use crystal_core::northstar::tree_seasons::boreal::{BorealTree,half_at,HeadwatersTree,headwaters_half};
 pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bool)->Option<(GroveFamily,f32)>{
-    let bank=match map{"MnBemidji"=>"johto_modern","MnR18C00R00"|"MnR18C01R00"|"MnR01C00R00"|"MnR05C00R00"|"MnR05C00R01"|"MnR05C00R02"|"MnElyShorePass"|"MnR06C00R00"|"MnR06C00R01"|"MnR07C00R00"|"MnR07C00R01"|"MnR08C00R00"|"MnR08C00R01"|"MnR08C01R00"|"MnR08C01R01"|"MnR10C00R00"|"MnR20C01R00"|"MnR20C01R01"|"MnR20C00R00"|"MnR20C00R01"|"MnR09C00R00"|"MnR09C00R01"|"MnR09C01R00"|"MnR09C01R01"|"MnR12C00R00"|"MnR12C00R01"|"MnR14C00R00"|"MnR14C00R01"|"MnR14C01R00"|"MnR14C01R01"|"MnR17C00R00"|"MnR17C00R01"|"MnR17C00R02"=>"johto",_=>return None};
+    let bank=match map{"MnBemidji"=>"johto_modern","MnR18C00R00"|"MnR18C01R00"|"MnR01C00R00"|"MnR05C00R00"|"MnR05C00R01"|"MnR05C00R02"|"MnRainyRiverIcefields"|"MnElyShorePass"|"MnR06C00R00"|"MnR06C00R01"|"MnR07C00R00"|"MnR07C00R01"|"MnR08C00R00"|"MnR08C00R01"|"MnR08C01R00"|"MnR08C01R01"|"MnR10C00R00"|"MnR20C01R00"|"MnR20C01R01"|"MnR20C00R00"|"MnR20C00R01"|"MnR09C00R00"|"MnR09C00R01"|"MnR09C01R00"|"MnR09C01R01"|"MnR12C00R00"|"MnR12C00R01"|"MnR14C00R00"|"MnR14C00R01"|"MnR14C01R00"|"MnR14C01R01"|"MnR17C00R00"|"MnR17C00R01"|"MnR17C00R02"=>"johto",_=>return None};
     if height!=4||s.tileset_id.as_ref()!=bank||s.metatile_id!=5||
         s.tile_index!=0x1e||s.subtile_row!=0||s.subtile_column!=p[0].rem_euclid(4)as u8{return None;}
     if let Some(kind)=headwaters_half(map,p){
@@ -25,6 +25,20 @@ pub(super) fn screen(map:&str,p:[i32;2],s:&VisualTileSource,height:usize,snow:bo
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn rainy_river_native_forest_source_keeps_species_through_thaw_and_snow(){
+    let mut count=0;
+    for y in (0..96).step_by(4){for x in (0..128).step_by(2){
+        let p=[x,y];let map="MnRainyRiverIcefields";
+        let mut s=VisualTileSource{tileset_id:"johto".into(),metatile_id:5,subtile_column:(x%4)as u8,subtile_row:0,tile_index:0x1e};
+        let Some(kind)=half_at(map,p)else{assert!(screen(map,p,&s,4,false).is_none());continue;};
+        let (GroveFamily::Minnesota{tree:clear,..},scale)=screen(map,p,&s,4,false).unwrap()else{panic!()};
+        assert_eq!(screen(map,p,&s,4,true),Some((GroveFamily::Minnesota{tree:clear.winter_form(),kanto:false},scale)));
+        assert_eq!(matches!(kind,BorealTree::Tamarack|BorealTree::Aspen|BorealTree::Birch),matches!(clear,Tree::Tamarack|Tree::AtlasAspen|Tree::Birch));
+        s.metatile_id=0x33;assert!(screen(map,p,&s,4,true).is_none());count+=1;
+    }}
+    assert_eq!(count,622);
+ }
+
  #[test]fn route18_native_riparian_crown_owner_keeps_clear_winter_and_water_guard(){
     for(map,w,expected)in[("MnR18C00R00",128,538),("MnR18C01R00",32,138)]{
         let mut count=0;
