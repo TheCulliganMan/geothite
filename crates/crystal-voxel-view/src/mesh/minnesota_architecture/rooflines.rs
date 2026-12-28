@@ -43,6 +43,7 @@ pub(super) struct Roof {
     rise: f32,
     st_paul_frost: bool,
     moorhead_frost: Option<bool>,
+    mankato_frost: bool,
 }
 
 impl Roof {
@@ -277,6 +278,12 @@ impl Roof {
             moorhead_frost: if snowy && town=="MnMoorhead" { match (site.style,door) {
                 (Clinic,[17,7])=>Some(true),(Market,[25,11])=>Some(false),_=>None,
             }}else{None},
+            // Real gym and runtime-authored campus hall share the exact
+            // D6..D8/DB..DD 12x8 source plot. The center clinic has the
+            // separate D9/DA/DE/DF 8x8 footprint.
+            mankato_frost: snowy && town=="MnMankato"
+                && matches!((site.style,door,site.width,site.height,site.door,site.roof_rows),
+                    (Gym,[10,11]|[32,11],12,8,4,4)|(Clinic,[21,11],8,8,2,4)),
         }
     }
 
@@ -670,7 +677,7 @@ impl Roof {
                     [[a, ya, 0.], [b, yb, 0.], [b, yb, d], [a, ya, d]],
                     self.metal.map(|v| v * shade),
                 );
-                if self.st_paul_frost && j > 0 && j + 1 < divisions {
+                if (self.st_paul_frost||self.mankato_frost) && j > 0 && j + 1 < divisions {
                     // Snow follows the actual extruded roof panel, clear
                     // metal seams/edge beams and both end-window planes.
                     let inset = (b - a) * 0.11;
@@ -767,6 +774,32 @@ mod tests {
             // The roof above the clinic passes around the entire glazed base,
             // instead of laying an opaque sheet across its end windows.
             if clinic {assert!(up.iter().all(|(p,_)|p[1]<roof.eave+roof.rise||p[0]<=1.02||p[0]>=6.98||-p[2]<=2.26||-p[2]>=5.74));}
+        }
+    }
+
+    #[test]
+    fn mankato_three_exact_public_roofs_collect_snow_without_changing_the_clear_structure(){
+        for (style,door,w,off) in [(Gym,[10,11],12,4),(Gym,[32,11],12,4),(Clinic,[21,11],8,2)] {
+            let site=Facade{left:0,top:0,width:w,height:8,roof_rows:4,door:off,double:false,west_sign:false,style};
+            let grid=GridGeometry{width:w,height:8,tile_width:1.,tile_height:1.,origin_x:0.,origin_z:0.};
+            let draw=|snow,door| {
+                let street=Elevation::new_ground(site,"MnMankato",door,Some(snow));
+                let roof=Roof::new(site,street,"MnMankato",door);
+                let mut solid=SurfaceMeshData::default();let mut paint=SurfaceMeshData::default();
+                let mut h=Structure{surface:&mut solid,grid:&grid,west:0.,south:0.};
+                roof.cover(&mut h,site,street,&mut paint);
+                (solid,paint,roof)
+            };
+            let (a,pa,_)=draw(false,door);let (b,pb,roof)=draw(true,door);
+            assert!(roof.mankato_frost&&b.positions.len()>a.positions.len()+24);
+            assert_eq!(pa,pb);
+            let mut next=0;
+            for (q,c) in b.positions.iter().zip(&b.colors){
+                if a.positions.get(next)==Some(q)&&a.colors.get(next)==Some(c){next+=1;}
+                else {assert!(q[0]>=0.&&q[0]<=w as f32&&q[1]>roof.eave&&q[2]<=0.&&q[2]>=-8.);}
+            }
+            assert_eq!(next,a.positions.len(),"base roof remains unchanged");
+            assert!(!draw(true,[door[0]+1,door[1]]).2.mankato_frost);
         }
     }
 

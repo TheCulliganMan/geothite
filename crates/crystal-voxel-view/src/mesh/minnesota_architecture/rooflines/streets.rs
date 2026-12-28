@@ -65,13 +65,24 @@ impl Roof {
             [setback - 0.17, d - setback + 0.17],
             self.metal,
         );
-        if self.st_paul_frost {
+        if self.st_paul_frost || self.mankato_frost {
             // The actual hall roof and lower stepped roof return collect
             // separate snow slabs; leave coping, glazing and facade exposed.
             house.block([inset - 0.09, w - inset + 0.09],
                 [high, high + 0.095], [setback - 0.07, d - setback + 0.07], super::SNOW);
             for x in [[0.44, inset - 0.03], [w - inset + 0.03, w - 0.44]] {
                 house.block(x, [h + 0.25, h + 0.34], [0.1, d - 0.1], super::SNOW);
+            }
+            if self.mankato_frost {
+                // The actual clinic has exposed front/rear lower deck
+                // between the upper parapet and vertical sign. Keep crest
+                // and side gallery intact; snow only flat structural tops.
+                for z in [[0.84,setback-0.02],[d-setback+0.02,d-0.12]] {
+                    if z[1]>z[0] {
+                        house.block([inset+0.02,w-inset-0.02],
+                            [h+0.25,h+0.34],z,super::SNOW);
+                    }
+                }
             }
         }
         let bays = ((w - 2. * inset) / 1.35).round() as usize;
@@ -114,7 +125,7 @@ impl Roof {
                     [start, end],
                     self.trim,
                 );
-                if self.st_paul_frost {
+                if self.st_paul_frost || self.mankato_frost {
                     house.block(x(0.04, 0.36), [top + 0.1, top + 0.18],
                         [start + 0.025, end - 0.025], super::SNOW);
                 }
@@ -151,7 +162,7 @@ impl Roof {
                 [0.025, 0.7],
                 self.trim,
             );
-            if self.st_paul_frost {
+            if self.st_paul_frost || self.mankato_frost {
                 house.block([center - half - 0.05, center + half + 0.05],
                     [top + 0.1, top + 0.18], [0.08, 0.63], super::SNOW);
             }

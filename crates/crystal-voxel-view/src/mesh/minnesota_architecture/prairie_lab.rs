@@ -14,6 +14,7 @@ use crate::city_lights;
 const GLASS: Paint = [0.059, 0.36, 0.39];
 const SKY: Paint = [0.28, 0.76, 0.73];
 const LEAF: Paint = [0.48, 0.86, 0.19];
+const SNOW:Paint=[0.83,0.91,0.98];
 
 pub(super) fn append(
     mesh: &mut TerrainMeshData,
@@ -24,6 +25,7 @@ pub(super) fn append(
     let (west, _, _, _) = grid.bounds(site.left, site.top);
     let bottom = site.top + site.height - 1;
     let (x, _, z, south) = grid.bounds(site.left + site.door + 1, bottom);
+    let snowy=crate::minnesota::snow_at(mesh.snow_ground,"MnMankato",[31.,55.])>=0.5;
     let start = mesh.solid.positions.len();
     let paint = paintings.surface.positions.len();
     let mut house = Structure {
@@ -52,7 +54,7 @@ pub(super) fn append(
         house.block([0.08, 7.92], [y, y + 0.09], [0.89, 7.91], SPRUCE);
     }
     for left in [0.08, 4.] {
-        roof(&mut house, left);
+        roof(&mut house, left,snowy);
     }
 
     // Keep the entrance's actual four glyphs in the reveal group. The two
@@ -89,7 +91,7 @@ pub(super) fn append(
 
 // The varying pane colours follow the slope of the vault. Recessed end
 // panes leave room for the two copper hoops and the narrow ridge vent.
-fn roof(house: &mut Structure<'_>, left: f32) {
+fn roof(house: &mut Structure<'_>, left: f32,snowy:bool) {
     let profile = [3.55, 4.47, 4.94, 5.14, 4.94, 4.47, 3.55];
     let pane = [
         GLASS,
@@ -127,6 +129,14 @@ fn roof(house: &mut Structure<'_>, left: f32) {
                 ],
                 COPPER,
             );
+            if snowy&&(1..5).contains(&i) {
+                // Thin frost along the upper copper rib only; leave its
+                // narrow edge and every underlying glass pane exposed.
+                house.panel([[a+0.025,lo+0.085,d+0.022],
+                    [b-0.025,hi+0.085,d+0.022],
+                    [b-0.025,hi+0.085,d+0.096],
+                    [a+0.025,lo+0.085,d+0.096]],SNOW);
+            }
         }
         house.panel(
             [
@@ -145,6 +155,9 @@ fn roof(house: &mut Structure<'_>, left: f32) {
         COPPER,
     );
     house.block([left + 1.84, left + 2.08], [5.11, 5.24], [0.8, 7.93], STONE);
+    if snowy {
+        house.block([left+1.87,left+2.05],[5.24,5.30],[0.84,7.89],SNOW);
+    }
 }
 
 fn porch(house: &mut Structure<'_>, center: f32, start: usize) {
@@ -199,5 +212,28 @@ fn porch(house: &mut Structure<'_>, center: f32, start: usize) {
             [0.07, 0.17],
             LEAF,
         );
+    }
+}
+
+
+#[cfg(test)]mod tests{
+    use super::*;
+    use crate::mesh::SurfaceMeshData;
+    #[test]
+    fn winter_glasshouse_frost_covers_only_existing_upper_ribs_and_ridge(){
+        let grid=GridGeometry{width:8,height:8,tile_width:1.,tile_height:1.,origin_x:0.,origin_z:0.};
+        let draw=|winter|{let mut solid=SurfaceMeshData::default();
+            let mut h=Structure{surface:&mut solid,grid:&grid,west:0.,south:0.};
+            for left in [0.08,4.]{roof(&mut h,left,winter);}solid};
+        let a=draw(false);let b=draw(true);
+        assert!(b.positions.len()>a.positions.len()+100);
+        let mut next=0;
+        for (q,c) in b.positions.iter().zip(&b.colors){
+            if a.positions.get(next)==Some(q)&&a.colors.get(next)==Some(c){next+=1;}
+            else {assert!(q[1]>4.40&&q[0]>0.08&&q[0]<7.92&&q[2]<0.&&q[2]>-8.);
+                assert!([1.,0.88,0.74,0.80,0.91,0.60].into_iter().any(|shade|
+                    (0..3).all(|i|(c[i]-SNOW[i]*shade).abs()<1e-5)));}
+        }
+        assert_eq!(next,a.positions.len(),"all glazing preserved");
     }
 }
