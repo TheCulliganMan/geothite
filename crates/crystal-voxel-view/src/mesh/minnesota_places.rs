@@ -31,7 +31,7 @@ pub(super) fn append(
     shapes: &[CellShape],
     grid: &GridGeometry,
 ) {
-    room_fittings::append(&mut mesh.solid, frame, cells, shapes, grid);
+    room_fittings::append(&mut mesh.solid, frame, cells, shapes, &mesh.authored_cells, grid);
     let field = (!frame.jump_ledges.is_empty() || frame.terrace_datum.is_some()).then(|| {
         Field::with_source(
             &frame.jump_ledges,

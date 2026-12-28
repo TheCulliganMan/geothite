@@ -25,6 +25,7 @@ pub(super) fn append(
     frame: &VisualWorldFrame,
     cells: &[&VisualTile],
     shapes: &[CellShape],
+    authored_cells: &[Option<&'static str>],
     grid: &GridGeometry,
 ) {
     // Origins and sizes are in the source drawing's 8px cells. A room
@@ -39,7 +40,7 @@ pub(super) fn append(
         "MnGrandRapidsSurveyDepot" => ("mn_echo_depot", 12, 10, 4, 2, 7.5),
         _ => return,
     };
-    if grid.width * grid.height != cells.len() || cells.len() != shapes.len() {
+    if grid.width * grid.height != cells.len() || cells.len() != shapes.len() || cells.len() != authored_cells.len() {
         return;
     }
     let place = |out: &mut SurfaceMeshData, x: i32, y: i32, w: usize, d: usize, h: f32| {
@@ -56,7 +57,10 @@ pub(super) fn append(
             for i in 0..w {
                 let k = (r + j) * grid.width + c + i;
                 let s = &cells[k].source;
-                if s.tileset_id.as_ref() != sheet
+                // A complete source-authenticated room relief owns its physical prop.
+                // Do not double-stack the legacy generic fitting on top of it.
+                if authored_cells[k] == Some("northstar/room-relief")
+                    || s.tileset_id.as_ref() != sheet
                     || usize::from(s.subtile_column) != (x as usize + i) % 4
                     || usize::from(s.subtile_row) != (y as usize + j) % 4
                     || !matches!(shapes[k], CellShape::RaisedTop { height, .. } if height == h)
