@@ -144,27 +144,50 @@ for sour,species in enumerate(('crispip','cidermaw')):
             u,f=math.cos(a),math.sin(a);r=wave(t)**.45
             return (side*21+11*r*u+side*t*2,1+15*t,9+16*r*f),pigment(.03,.13,.92)
         mesh_part(species,'broad rooted outer apple foot',foot,25,24,pad,0)
-        leafmesh(arm,[(side*14,42,2),(side*26,36,5),(side*41,26,8),(side*53,21,10)],11.5)
+        if sour:
+            # The mature sprite carries curling dark outer leaf blades
+            # beyond the rosy pressure cheeks. Bring the real articulated
+            # blades forward and upward around the cheeks, not miniature
+            # wedges lost behind the pome.
+            leafmesh(arm,[(side*14,42,2),(side*29,27,11),(side*43,19,24),(side*53,29,27)],9.4)
+        else:
+            leafmesh(arm,[(side*14,42,2),(side*26,36,5),(side*41,26,8),(side*53,21,10)],11.5)
         if sour:
             # Two inflated fermented cheeks with scattered small true
             # pressure-bubble relief and darker purple fissures. Each
             # remains on original animated arm, matching native recipe.
             def cheek(t,a):
                 u,f=math.cos(a),math.sin(a);r=wave(t)**.50
-                bubbles=(.5+.5*math.cos(11*a+5*t))**7*(.5+.5*math.cos(19*t-2*a))**6
+                # Distinct raised fermentation cells on the cheek itself.
+                # The approved sprite has warm pink pressure cheeks with
+                # visible white bubble rims, not two smooth purple fists.
+                # Each cell is a broad continuous bump in the closed mesh.
+                sites=[(.31,.90,.23,.115),(.54,1.70,.28,.135),
+                       (.73,1.02,.20,.105),(.43,2.48,.19,.10),
+                       (.64,3.03,.23,.10),(.47,4.72,.20,.105)]
+                if side<0: sites=[(v,PI-ang,aw,tw) for v,ang,aw,tw in sites]
+                bubbles=0.;rim=0.;shine=0.
+                for v,ang,aw,tw in sites:
+                    delta=math.atan2(math.sin(a-ang),math.cos(a-ang))
+                    d=math.sqrt((delta/aw)**2+((t-v)/tw)**2)
+                    bubbles=max(bubbles,math.exp(-1.6*d*d))
+                    rim=max(rim,math.exp(-((d-.70)/.24)**2))
+                    # White glint follows the top/inner edge of each
+                    # actual raised cell, rather than a random dot texture.
+                    shine=max(shine,math.exp(-((delta+.20*aw)/(.44*aw))**2-((t-v-.37*tw)/(.37*tw))**2))
                 crease=(.5+.5*math.cos(5*a-3*t))**8
-                x=side*34+r*(16+1.9*bubbles-1.0*crease)*u
+                x=side*34+r*(16+2.5*bubbles-1.0*crease)*u
                 yy=20+39*t
-                z=17+r*(16+2.1*bubbles-1.4*crease)*f
-                shade=clamp(.56+.38*bubbles+.19*crease)
-                white=.19*bubbles*smoothstep(f)
-                return (x,yy,z),pigment(white,.95*(1-shade)*(1-white),.93*shade)
+                z=17+r*(16+3.0*bubbles-1.4*crease)*f
+                shade=clamp(.42-.24*smoothstep((f+.2)*1.1)+.20*crease+.12*rim)
+                white=clamp(.52*rim+.79*shine)
+                return (x,yy,z),pigment(white,.97*(1-shade)*(1-white),.95*shade*(1-white))
             mesh_part(species,'inflated fermentation pressure cheek',arm,35,36,cheek,0)
             # Two small gas bubbles emerge as an actual attached curled
             # sprig on each cheek (no floating ungrounded mesh islands).
             for i in range(2):
                 ctrl=[(side*(40+i*4),45+i*4,17),(side*(46+i*4),50+i*5,18),(side*(48+i*4),55+i*6,16)]
-                curve(species,'small connected fermentation foam curl',arm,20,18,ctrl,lambda t:2.8+1.1*math.sin(PI*t),lambda t:2.5+1.0*math.sin(PI*t),lambda t,u,f:pigment(.31,.30,.74))
+                curve(species,'small connected fermentation foam curl',arm,20,18,ctrl,lambda t:2.8+1.1*math.sin(PI*t),lambda t:2.5+1.0*math.sin(PI*t),lambda t,u,f:pigment(.32+.52*smoothstep((t-.35)*2.2),.26*(1-smoothstep((t-.35)*2.2)),.58*(1-smoothstep((t-.35)*2.2))))
 scene['source']='Original Minnesota MN_053/054 crisp pome and fermentation cheeks: real five-lobed apple shoulder, native peel lenticels, carved stem dimple, leaf veins and attached sour foam; dynamic native face and joint owners preserved.'
 (out/'apple-family.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'apple-family.blend').resolve()),compress=True)

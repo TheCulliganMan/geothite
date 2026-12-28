@@ -4,15 +4,15 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "apple-family.blend",
-    "sha256": "05878bbb486d260ca70e0f96d2c6583be1eae1882e014199c862515e8e94b00d"
+    "sha256": "6c961f697504ba88fd32adf127ece344a14722fff3c3bf106c347cdd94402eb5"
   },
   "evaluated_native_mesh": {
     "filename": "apple-family.json",
-    "sha256": "4d817f0d08547da7d1ac9283102053cee467ba7ca49a40eead250be64d2ed8aa"
+    "sha256": "eb08b0f29fa9a50cbbca4f91223fe508f4845ba357780dd2c67db7ce4e950369"
   },
   "builder": "tools/build-northstar-apples.py",
   "cpu_preview": "tools/render-northstar-apples.py",
-  "source_scope": "Actual approved original native front, back and pigment banks, no changed species dimensions; runtime dynamic face not included in studio preview.",
+  "source_scope": "Actual approved original native front, back and pigment banks. Cidermaw authored rounded fermentation relief cells bright attached foam, and real curved outer leaf blades on original arm owners; Crispip unchanged; no changed species dimensions; runtime dynamic face not included in studio preview.",
   "species": [
     {
       "name": "crispip",

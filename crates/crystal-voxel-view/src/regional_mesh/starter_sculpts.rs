@@ -2288,6 +2288,38 @@ mod tests {
             assert!(selected.iter().flat_map(|p| &p.pigments).all(|w| w.iter().all(|v|(0.0..=1.).contains(v)) && w.iter().sum::<f32>() <= 1.00001));
         }
     }
+
+    #[test]
+    fn cidermaw_original_distinct_raised_foaming_cheeks() {
+        let selected: Vec<_> = APPLES.parts.iter().filter(|p| p.species == "cidermaw").collect();
+        let cheeks: Vec<_> = selected.iter().filter(|p| p.name == "inflated fermentation pressure cheek").collect();
+        assert_eq!(cheeks.len(), 2);
+        for cheek in cheeks {
+            let hot = cheek.positions.iter().zip(&cheek.pigments);
+            assert!(hot.clone().filter(|(v, w)| v[2] > 20. && w[0] > 0.35).count() > 25,
+                    "white pressure-cell relief is visible on the authentic front");
+            assert!(hot.clone().filter(|(v, w)| v[2] > 27. && w[0] > 0.35 && w[1] > 0.15).count() > 10,
+                    "pale rims retain the original pink cider flesh");
+            assert!(cheek.positions.iter().any(|v| v[2] > 35.),
+                    "actual continuous raised bubble contours, not painted dots");
+        }
+        let blades: Vec<_> = selected.iter().filter(|p| p.name == "veined curved apple leaf blade"
+            && matches!(p.joint.as_str(), "left" | "right")).collect();
+        assert_eq!(blades.len(), 2);
+        for blade in blades {
+            let tip = blade.positions.last().unwrap();
+            assert!((tip[0].abs() - 53.).abs() < 0.00001 && (tip[1]-29.).abs() < 0.00001
+                && (tip[2]-27.).abs() < 0.00001, "real outward and upturned blade tip");
+            assert!(blade.positions.iter().any(|p| p[2] > 31. && p[0].abs() > 36.),
+                    "leaf blade wraps visibly forward beside pressure cheek");
+        }
+        let foam: Vec<_> = selected.iter().filter(|p| p.name == "small connected fermentation foam curl").collect();
+        assert_eq!(foam.len(), 4);
+        for curl in foam {
+            assert!(curl.pigments.iter().filter(|w| w[0] > 0.5).count() > 75);
+        }
+    }
+
     #[test]
     fn kensigard_keeps_incision_and_native_articulations() {
         let selected = KENSIGARD.parts.iter().filter(|p| p.species == "kensigard").collect::<Vec<_>>();
