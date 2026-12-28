@@ -67,6 +67,8 @@ mod capitol_archives;
 mod foundry_museum;
 #[path = "northstar_room_relief/civic_museum.rs"]
 mod civic_museum;
+#[path = "northstar_room_relief/fossil_lab.rs"]
+mod fossil_lab;
 pub(crate) use presentation::backdrop_color;
 
 #[derive(Deserialize)]
@@ -95,6 +97,7 @@ fn plans() -> &'static [Plan] {
         all.retain(|p|!department.iter().any(|d|d.map==p.map));
         all.extend(department);
         all.push(serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-civic-museum-architecture/relief.json")).expect("exact expanded Civic museum source"));
+        all.push(serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-fossil-lab-craft/relief.json")).expect("exact fossil lab source"));
         all.push(serde_json::from_str(include_str!("../../../../planning/minnesota/revisions/1228-foundry-architecture/relief.json")).expect("exact expanded Foundry museum source"));
         all.extend(serde_json::from_str::<Vec<Plan>>(include_str!("../../../../planning/minnesota/revisions/1228-capitol-archives/relief.json")).expect("exact Capitol records source"));
         all
@@ -511,7 +514,7 @@ impl Kit<'_> {
             }
         }
         let plan = &plans()[self.plot.plan];
-        if civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
+        if fossil_lab::fixture(self, plan) || civic_museum::fixture(self, plan) || foundry_museum::fixture(self, plan) || capitol_archives::fixture(self, plan) || department::floor(self, plan) || medical_rooms::wall(self, plan) || training_courts::model(self, plan) || duluth_shops::fixture(self, plan) || lighthouse::furniture(self, plan) || ice_operations::floor(self, role)
             || north_bell::floor(self, role)
             || jo_home::floor(self, role)
             || boundary_plant::floor(self, role)
@@ -867,6 +870,7 @@ pub(super) fn append(
     department::append(mesh,grid,plots);
     foundry_museum::append(mesh,grid,plots);
     civic_museum::append(mesh,grid,plots);
+    fossil_lab::append(mesh,grid,plots);
     // One real lantern rather than a mosaic of high little cubes. Match the
     // complete 2x2 or 4x4 blocked optical plinth, including camera crop.
     let Some(&first) = plots.iter().find(|p| p.role == b'L') else {
