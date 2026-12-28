@@ -407,6 +407,7 @@ impl GameDataSet {
         crate::battle_quality::prepare(self, &mut team)?;
         crate::local_trainer_ecology::prepare(self, &mut team)?;
         crate::local_trainer_ecology::refine(self, &mut team)?;
+        crate::local_trainer_ecology::seasonal_refine(self, &mut team)?;
         let mut start = trainer_battle_start_from_trainer(
             &team,
             &self.pokemon,

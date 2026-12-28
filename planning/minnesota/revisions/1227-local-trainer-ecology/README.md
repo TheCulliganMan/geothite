@@ -56,3 +56,24 @@ ecology version for Greta, and rejects Ruth's mixed old/new team. Native
 integration must run the fixture; this audit is source/data evidence only.
 
 Native receipt correction: Leech Lake has a disabled base grass table (all three rates are zero). Pasquib is not an eligible local catch there. This refinement uses the actual active night-water Trollure slot instead, and the strict source-level guard binds the grass encounter slot to its own positively rated phase. The preceding 204 reviewed members are unchanged.
+
+## Seasonal ecology follow-up (Dec 28)
+The actual source-3e84 native Guide contains 412 trainer identities, 385 field
+entries and eight uses of Tesslarv. Keep the opening practice partner, cave
+rookie and legitimate insect specialists. The reduced fair-weather stream
+nurseries and sheltered caves remain reachable; ordinary trainers can keep
+a partner they caught in another season. The new seasonal receipt selects
+ten additional ordinary partners, with no overlap in trainer identity with
+the earlier two receipts. Each has an authenticated map, exact seasonal
+ground state, positive encounter rate, time, catch species and level at or
+below the prepared opponent level. Its natural attacks are constrained by
+the original damage cap, its evolution must be legal at that level, and
+its base-stat total remains within the existing challenge bound. The source
+review also deliberately preserves named dialogue partners: Niko's Bristub,
+June's Tapacitor, Basalt's Fortigard, and the prior ice fishers' named
+companions. Map geometry, class, ray, flags, scripted events and rewards
+are unchanged. No new seasonal battle version is rolled on each rematch;
+partner ownership is stable. Preserve all complete predecessor parties in
+suspended-battle validation. A separate native receipt test checks both
+journey endpoints, natural moves, positive source rates and exact prior
+party saves. Native test execution and Guide re-export are integration work.

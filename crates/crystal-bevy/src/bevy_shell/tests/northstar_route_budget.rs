@@ -777,3 +777,63 @@ fn northstar_local_trainer_ecology_native_receipt() -> Result<()> {
     );
     Ok(())
 }
+#[test]
+fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_parties() -> Result<()> {
+    let (_, runtime)=winona::load();
+    let data=runtime.data();
+    let rows:Vec<serde_json::Value>=serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/seasonal-teams.json"
+    ))?;
+    ensure!(rows.len()==10,"seasonal receipt scope");
+    let earlier:Vec<serde_json::Value>=serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/teams.json"
+    ))?;
+    let refinements:Vec<serde_json::Value>=serde_json::from_str(include_str!(
+        "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/refinement-teams.json"
+    ))?;
+    ensure!(rows.iter().all(|r|!earlier.iter().chain(&refinements).any(|p|p["trainer"]==r["trainer"])),
+        "do not invalidate preceding complete receipts");
+    let mut without_snow_source=data.clone();
+    let source=without_snow_source.wild_encounters.get_mut("MnR05C00R00").context("Route 5 habitat")?;
+    if let Some(rates)=&mut source.grass_rates{for rate in rates.values_mut(){*rate=0;}}
+    for zone in &mut source.zones{for rate in zone.grass_rates.values_mut(){*rate=0;}}
+    ensure!(!without_snow_source.local_trainer_ecology_replacement("MN_R05_T03",1,"TAPACITOR","SQUALLFIN"),
+        "disabled seasonal habitat is not evidence");
+    for row in rows {
+        let id=row["trainer"].as_str().context("trainer id")?;
+        let map=row["map"].as_str().context("trainer source map")?;
+        let slot=row["slot"].as_u64().context("trainer party slot")? as usize;
+        let old=row["old"].as_str().context("old species")?;
+        let new=row["new"].as_str().context("new species")?;
+        let owner=&data.maps[map];
+        let request=owner.trainer_scripts.values().find(|r|r.trainer_id==id)
+            .or_else(||owner.scripted_trainer_battles.iter().map(|r|&r.request).find(|r|r.trainer_id==id))
+            .context("actual field trainer request")?.clone();
+        let authored=data.trainers.get(id).context("authored field trainer")?;
+        let mut prior=data.clone();prior.maps.remove(map);
+        for level in [1,100] {
+            let mut state=GameState::reset_wram_for_new_game();
+            assert!(state.storage.party.add_pokemon(data.create_pokemon("KINDLIT",level,Dv::default())?));
+            state.sync_party_from_storage();
+            let TrainerBattleStartStatus::Started(current)=data.trainer_battle_start(&state,request.clone())?
+                else{anyhow::bail!("missing current seasonal trainer {id}")};
+            let TrainerBattleStartStatus::Started(previous)=prior.trainer_battle_start(&state,request.clone())?
+                else{anyhow::bail!("missing previous trainer {id}")};
+            ensure!(current.enemy_party.len()==previous.enemy_party.len(),"unchanged team size");
+            ensure!(current.enemy_party.iter().map(|m|(m.level,&m.item,&m.dvs))
+                .eq(previous.enemy_party.iter().map(|m|(m.level,&m.item,&m.dvs))),"unchanged difficulty identity");
+            for (index,(a,b)) in current.enemy_party.iter().zip(&previous.enemy_party).enumerate(){
+                if index!=slot{ensure!(a==b,"unreviewed teammate changed");continue;}
+                ensure!(a.species.id==new&&b.species.id==old,"unexpected {id} seasonal partner {} -> {}",b.species.id,a.species.id);
+                ensure!(data.local_trainer_ecology_replacement(id,index,old,new),"actual season and positive local rate");
+                ensure!(a.moves.iter().all(|m|data.learnsets[&a.species.id].iter().any(|l|l.0<=a.level&&l.1==m.name)),"natural moves");
+                ensure!(a.moves.iter().any(|m|data.moves[&m.name].power>1),"active attack");
+            }
+            for battle in [&current,&previous] {
+                data.validate_saved_trainer_enemy_party_for_player(authored,&battle.enemy_party,&battle.enemy_pokemon,
+                    &request.source_script,&state.storage.party)?;
+            }
+        }
+    }
+    Ok(())
+}
