@@ -413,10 +413,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "THE TRAIN TOKEN",
             [
-                "THE TOKEN SAYS B5.",
-                "RETURN THROUGH LIFT E",
-                "AND THE B6 LOOP. FIND",
-                "THE RED SLOT FAR EAST.",
+                "SE LIFT E BACK TO B6.",
+                "LOWER SHORTCUT TO SW",
+                "B5 STAIR. HEAD EAST TO",
+                "RED SLOT, SOUTH PLATFORM.",
             ],
         );
     }
@@ -426,10 +426,10 @@ fn broadcast(flags: &BTreeSet<String>) -> Entry {
             Rail,
             "THE MAIL YARD",
             [
-                "EAST STAIRS TO B5, THEN",
-                "WEST STAIRS TO B6. LOOK",
-                "FOR LIFT E ON THE LOOP.",
-                "THE DRIVER IS IN EAST B7.",
+                "SW STUDIO STAIR TO B4.",
+                "NE MAIL YARD STAIR: B5.",
+                "WEST TO B6; TAKE LIFT E.",
+                "MOSS HAS TOKEN, EAST B7.",
             ],
         );
     }

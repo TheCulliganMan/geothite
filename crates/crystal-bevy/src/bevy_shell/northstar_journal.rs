@@ -2175,6 +2175,29 @@ mod tests {
     }
 
     #[test]
+    fn radio_field_notes_preserve_actual_studio_exit_and_token_return() {
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 7);
+        let mut flags = BTreeSet::from(["EVENT_MN_LIGHTHOUSE_SIGNAL".into(), "EVENT_MN_RADIO_ICE_TUNED".into()]);
+        assert_eq!(field_notes(&flags, &badges, &pack).heading, "THE RECORDER");
+        flags.insert("EVENT_MN_RADIO_ICE_FEED".into());
+        let yard = field_notes(&flags, &badges, &pack);
+        native(&yard);
+        assert_eq!(yard.heading, "THE MAIL YARD");
+        assert_eq!(yard.body[0], "SW STUDIO STAIR TO B4.");
+        assert_eq!(yard.body[1], "NE MAIL YARD STAIR: B5.");
+        assert!(yard.body.join(" ").contains("LIFT E. MOSS HAS TOKEN, EAST B7."));
+        flags.insert("EVENT_MN_RADIO_ICE_TOKEN".into());
+        let token = field_notes(&flags, &badges, &pack);
+        native(&token);
+        assert_eq!(token.heading, "THE TRAIN TOKEN");
+        assert!(token.body.join(" ").contains("SE LIFT E BACK TO B6. LOWER SHORTCUT TO SW B5 STAIR."));
+        assert!(token.body.join(" ").contains("RED SLOT, SOUTH PLATFORM."));
+        flags.insert("EVENT_MN_RADIO_ICE_TRAIN".into());
+        assert_eq!(field_notes(&flags, &badges, &pack).heading, "ACROSS THE TRACKS");
+    }
+
+    #[test]
     fn radio_field_notes_follow_real_uplink_pilot_and_gale_receipts() {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);
