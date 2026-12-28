@@ -225,7 +225,7 @@ pub(super) fn finish(
     snow: bool,
 ) {
     let (name, center, y, depth, width, color, ink, trim) = match kind {
-        Kind::Grain => ("GRAIN", c, 3.15, 0.77, 4.3, BLUE, CREAM, CREAM),
+        Kind::Grain => ("GRAIN EXCHANGE", c, 3.15, 0.77, 6.0, BLUE, CREAM, CREAM),
         Kind::Locks => (
             "LOCKWORKS",
             w * 0.67,

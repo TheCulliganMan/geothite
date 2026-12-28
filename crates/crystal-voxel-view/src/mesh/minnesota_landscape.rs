@@ -41,6 +41,7 @@ enum SouthStreet {
     Rochester,
     Mankato,
     Minneapolis,
+    Moorhead,
     StPaul,
     StCloud,
     Fair,
@@ -52,6 +53,7 @@ impl SouthStreet {
             "MnRochester" => Self::Rochester,
             "MnMankato" => Self::Mankato,
             "MnMinneapolis" => Self::Minneapolis,
+            "MnMoorhead" => Self::Moorhead,
             "MnStPaul" => Self::StPaul,
             "MnStCloud" => Self::StCloud,
             "MnStateFairgrounds" => Self::Fair,
@@ -70,6 +72,8 @@ impl SouthStreet {
             Self::Minneapolis if matches!((bx, bz), (2..=13, 23..=26) | (4..=9, 27..=28)) => {
                 ([0.46, 0.59, 0.60], false)
             }
+            Self::Moorhead if matches!((bx,bz),(6..=13,16..=17)|(13,11..=15)) => ([0.60,0.53,0.37],false),
+            Self::Moorhead if matches!((bx,bz),(6..=15,1..=10)|(5,6)) => ([0.61,0.36,0.21],true),
             Self::StPaul if matches!((bx, bz), (32..=37, 20..=21) | (33..=36, 22)) => {
                 ([0.71, 0.53, 0.37], false)
             }
@@ -486,6 +490,26 @@ impl Palette {
                 color[i] = (color[i] * tint[i] / base[i]) * (1. - frost * 0.78) + [0.79,0.86,0.92][i] * frost * 0.78;
             }
         }
+        // The 2D grain yard carries the flat scale/handling markings on
+        // genuine FLOOR. Their inset rulings use exactly the same native
+        // local metre-scale positions and do not change the walking plane.
+        if matches!(self.south,Some(SouthStreet::Moorhead)) && material==GroundMaterial::Pavers
+            && !self.live_snow {
+            let [x,z]=local; let [bx,bz]=[x.div_euclid(4),z.div_euclid(4)];
+            let [w,e,n,s]=bounds;
+            let mut strip=|mut b:[f32;4],ink:[f32;4]|{
+                b[0]=b[0].max(w);b[1]=b[1].min(e);b[2]=b[2].max(n);b[3]=b[3].min(s);
+                if b[1]>b[0] && b[3]>b[2] {
+                    super::super::append_solid_quad(mesh,[[b[0],0.018,b[2]],[b[0],0.018,b[3]],[b[1],0.018,b[3]],[b[1],0.018,b[2]]],[0.,1.,0.],ink);
+                }
+            };
+            if bz==17 && matches!(bx,7|8|11|12) {
+                for offset in [10.,21.] { let band=n+(offset-(z.rem_euclid(4)*8) as f32)*(g.tile_height/8.); strip([w,e,band,band+g.tile_height*0.10],[0.33,0.29,0.20,1.]); }
+            }
+            if bz==16 && matches!(bx,8|10) && x.rem_euclid(4)==0 {
+                for k in [0.,12.,24.] {let band=n+(k-(z.rem_euclid(4)*8) as f32)*(g.tile_height/8.);strip([w+g.tile_width*0.25,w+g.tile_width*0.5,band,band+g.tile_height*0.75],[0.81,0.69,0.40,1.]);}
+            }
+        }
         true
     }
 }
@@ -531,6 +555,12 @@ mod tests {
     use super::{GridGeometry, GroundMaterial, Palette, SurfaceMeshData, blades};
     use crate::grass_blades;
 
+    #[test]
+    fn moorhead_grain_yard_distinguishes_handling_concrete_from_brick_route() {
+        assert_eq!(SouthStreet::Moorhead.stone([24,64]),Some(([0.60,0.53,0.37],false)));
+        assert_eq!(SouthStreet::Moorhead.stone([20,24]),Some(([0.61,0.36,0.21],true)));
+        assert!(SouthStreet::Moorhead.stone([8,64]).is_none());
+    }
     #[test]
     fn preserve_habitats_follow_the_portages_across_native_chunks() {
         use GroundMaterial::{Lawn, Path, Water};

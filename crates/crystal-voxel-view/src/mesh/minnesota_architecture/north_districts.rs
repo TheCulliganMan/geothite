@@ -612,19 +612,40 @@ pub(super) fn append(
     let (w, d, c) = (site.width as f32, site.height as f32, site.door as f32 + 1.);
     match lot.kind {
         Kind::Grain => {
-            shell(&mut h, start, w, d, c, 4.2, RED, CREAM);
-            h.block(
-                [0.18, w - 0.18],
-                [4.16, 4.38],
-                [0.76, d - 0.1],
-                if snow { SNOW } else { BLUE },
-            );
-            for (x, height) in [(3.7, 7.6), (w * 0.5, 8.7), (w - 3.7, 7.6)] {
-                silo(&mut h, [x, d - 3.6], 2.85, height, snow);
+            // Historic Red River elevator: a masonry weighing office fronts
+            // two functional zinc grain bins and one tall square headhouse.
+            // The loading bay is closed scenery, not a false extra warp.
+            shell(&mut h,start,w,d,c,3.75,[0.46,0.22,0.12],CREAM);
+            h.block([0.18,w-0.18],[3.72,3.95],[0.76,d-0.1],if snow{SNOW}else{SLATE});
+            for (x,height) in [(3.7,7.3),(w-3.7,7.9)] {silo(&mut h,[x,d-3.6],2.63,height,snow);}
+            let a=w*0.5-2.35;let b=w*0.5+2.35;let z0=d-5.95;let z1=d-0.55;
+            let siding=[0.67,0.52,0.29];let dark=[0.35,0.25,0.15];
+            h.block([a,b],[3.82,9.45],[z0,z1],siding);
+            for i in 0..9{let x=a+0.18+i as f32*0.49;h.block([x,x+0.05],[3.84,9.43],[z0-0.035,z0+0.03],dark);}
+            for x in [a+0.10,b-0.25]{h.block([x,x+0.15],[3.81,9.52],[z0-0.06,z0+0.13],CREAM);}
+            h.block([a-0.12,b+0.12],[9.38,9.58],[z0-0.14,z1+0.12],SLATE);
+            let m=(a+b)*0.5;let roof=if snow{SNOW}else{SLATE};
+            h.panel([[a-0.17,9.58,z0-0.18],[m,10.85,z0-0.18],[m,10.85,z1+0.15],[a-0.17,9.58,z1+0.15]],roof);
+            h.panel([[m,10.85,z0-0.18],[b+0.17,9.58,z0-0.18],[b+0.17,9.58,z1+0.15],[m,10.85,z1+0.15]],roof);
+            for depth in [z0-0.13,z1+0.08]{h.panel([[a,9.55,depth],[b,9.55,depth],[m,10.8,depth],[m,10.8,depth]],siding);}
+            h.block([m-0.07,m+0.07],[10.81,10.94],[z0-0.18,z1+0.15],ZINC);
+            // Upper inspection louvers and roof-linked covered conveyors.
+            for px in [m-1.35,m+0.35] {h.block([px,px+1.0],[8.32,9.12],[z0-0.08,z0+0.04],IRON);
+                for y in [8.46,8.62,8.78,8.94]{h.block([px+0.06,px+0.94],[y,y+0.05],[z0-0.13,z0-0.06],ZINC);}}
+            for (x,y) in [(3.7,8.35),(w-3.7,8.95)] {
+                let start=if x<m {a+0.08}else{b-0.08};
+                details::beam(&mut h,[x,y,d-3.6],[start,8.83,d-3.6],0.40,SLATE);
+                details::beam(&mut h,[x,y+0.24,d-3.6],[start,9.07,d-3.6],0.18,if snow{SNOW}else{ZINC});
             }
-            h.block([3.6, w - 3.6], [7.0, 7.38], [d - 3.9, d - 3.35], IRON);
-            h.block([c - 2.1, c + 2.1], [3.21, 3.94], [0.99, 1.30], CREAM);
-            h.block([c - 1.9, c + 1.9], [3.33, 3.78], [0.85, 1.0], BLUE);
+            // Side receiving bay with slatted closed shutter, thick lintel
+            // and concrete loading plinth entirely inside original lot.
+            h.block([1.02,4.48],[0.34,2.82],[1.22,1.39],IRON);
+            for y in 0..11 {let p=0.44+y as f32*0.20;h.block([1.18,4.32],[p,p+0.09],[1.13,1.24],ZINC);}
+            h.block([0.92,4.58],[2.77,2.99],[0.72,1.42],CREAM);
+            h.block([1.01,4.49],[0.22,0.38],[0.44,1.31],STONE);
+            // Copper plaque and protected actual centered threshold.
+            h.block([c-3.1,c+3.1],[3.04,3.63],[0.92,1.35],CREAM);
+            h.block([c-2.9,c+2.9],[3.12,3.55],[0.78,0.94],BLUE);
         }
         Kind::Locks => {
             institutions::append(&mut h, false, snow, w, d);
@@ -870,6 +891,14 @@ mod tests {
             assert!(points.len() > 500, "{}", lot.owner);
             assert!(points.iter().all(|v| v.iter().all(|x| x.is_finite())));
             assert!(points.iter().any(|v| v[1] > 5.0 * 8.));
+            if lot.owner=="MnMoorhead" {
+                // Two lower bins remain distinct from one tall central
+                // elevator. The receiving bay and conveyor stay in the
+                // complete existing frontage, never the real walking court.
+                assert!(points.iter().any(|p|p[1]>80.));
+                assert!(points.iter().filter(|p|p[1]>80.).all(|p|(25. ..=72.).contains(&p[0])));
+                assert!(points.iter().all(|p|p[0]>=-32. && p[0]<=128. && p[2]>=-32. && p[2]<=64.));
+            }
             assert_eq!(
                 mesh.rigid_buildings[0].doorway.x,
                 -32. + (lot.offset as f32 * 2. + 1.) * 8.
