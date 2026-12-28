@@ -350,7 +350,17 @@ fn split_cherry_triangle(tri:[bevy::prelude::Vec2;3],wet:bool)->Vec<bevy::prelud
     for p in tri {
         let d=cherry_distance(p.x,p.y);
         if (d<0.)!=(prev_d<0.) {
-            out.push(prev.lerp(p,(prev_d/(prev_d-d)).clamp(0.,1.)));
+            // The ordinary f32 weighted lerp can move even a constant
+            // coordinate by one ULP (e.g. 52.0 to 52.000004). Intersect
+            // the edge in one canonical direction so neighboring cells,
+            // and both wet/dry halves, get bit-identical boundary points.
+            let (a,b,da,db)=if (prev.x,prev.y)<(p.x,p.y) {(prev,p,prev_d,d)} else {(p,prev,d,prev_d)};
+            let t=(f64::from(da)/(f64::from(da)-f64::from(db))).clamp(0.,1.);
+            let axis=|u:f32,v:f32| (f64::from(u)+(f64::from(v)-f64::from(u))*t) as f32;
+            out.push(bevy::prelude::Vec2::new(
+                axis(a.x,b.x).clamp(a.x.min(b.x),a.x.max(b.x)),
+                axis(a.y,b.y).clamp(a.y.min(b.y),a.y.max(b.y)),
+            ));
         }
         if (d<0.)==wet {out.push(p);}
         prev=p;prev_d=d;
@@ -671,6 +681,16 @@ mod tests {
     #[test]
     fn rounded_cherry_bank_only_carves_native_wall_decoration_never_walking_water() {
         use bevy::prelude::Vec2;
+        // This exact horizontal edge used to extrude outside native cell
+        // (66,49), because glam weighted f32 lerp yielded y=48.999996.
+        // Neighboring triangle winding must not alter the shared seam.
+        let a=Vec2::new(66.75,49.);let b=Vec2::new(67.,49.);
+        let c=Vec2::new(66.75,49.25);let d=Vec2::new(67.,48.75);
+        let edge=|poly:Vec<Vec2>|poly.into_iter().find(|q|q.y==49.&&q.x>66.75&&q.x<67.).expect("actual clipped edge");
+        let seam=edge(split_cherry_triangle([a,b,c],true));
+        assert_eq!(seam,edge(split_cherry_triangle([b,a,d],true)));
+        assert_eq!(seam,edge(split_cherry_triangle([a,b,c],false)));
+        assert_eq!(seam,edge(split_cherry_triangle([b,a,d],false)));
         let mut carved=0.;
         for z in 40..56 {for x in 48..68 {
             let p=IVec2::new(x,z);
