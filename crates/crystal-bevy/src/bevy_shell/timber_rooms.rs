@@ -489,6 +489,26 @@ fn restore_champion_gallery_identity(
     true
 }
 #[cfg(feature = "voxel-view")]
+fn restore_north_bell_bridge_floor(
+    map:&str,bank:&str,dims:(u16,u16),x:i32,y:i32,raw_block:u16,raw_glyph:u8,tile:&mut VisualTileSource,
+)->bool{
+    if map!="MnDuluthOreBridge"||bank!="house"||dims!=(6,5)||
+        !(0..24).contains(&x)||!(0..20).contains(&y){return false;}
+    static PLANS: std::sync::LazyLock<serde_json::Value>=std::sync::LazyLock::new(||
+        serde_json::from_str(include_str!("../../../crystal-voxel-view/src/mesh/northstar_room_relief/north_bell.json"))
+        .expect("exact source ore bridge plans"));
+    let plan=PLANS.as_array().and_then(|a|a.iter().find(|p|p["map"].as_str()==Some(map))).expect("ore bridge plan");
+    let (cx,cz)=(x as usize/2,y as usize/2);
+    let Some(row)=plan["rows"].get(cz).and_then(|r|r.as_str()) else{return false};
+    let Some(cell)=row.as_bytes().get(cx*3..cx*3+3) else{return false};
+    if cell[2]!=b'.'{return false;}
+    let id=u16::from_str_radix(std::str::from_utf8(&cell[..2]).expect("native bridge hex"),16).expect("native bridge block");
+    if id!=raw_block{return false;}
+    tile.tileset_id=Arc::from(bank);tile.metatile_id=id;tile.subtile_column=x.rem_euclid(4) as u8;
+    tile.subtile_row=y.rem_euclid(4) as u8;tile.tile_index=raw_glyph.into();true
+}
+
+#[cfg(feature = "voxel-view")]
 fn restore_mn_hall_of_fame_identity(
     map:&str,bank:&str,dims:(u16,u16),x:i32,y:i32,raw_block:u16,raw_glyph:u8,tile:&mut VisualTileSource,
 )->bool {
@@ -598,6 +618,11 @@ impl Cache {
         raw_block: u16,
         raw_glyph: u8,
     ) {
+        #[cfg(feature = "voxel-view")]
+        if restore_north_bell_bridge_floor(
+            &source.map.map_name,&source.map.attributes.tileset_name,
+            (source.map.attributes.width,source.map.attributes.height),x,y,raw_block,raw_glyph,tile
+        ){return;}
         #[cfg(feature = "voxel-view")]
         if restore_mn_hall_of_fame_identity(
             &source.map.map_name,&source.map.attributes.tileset_name,

@@ -1141,7 +1141,44 @@ fn ns_hall_of_fame_floor(p:vec2<f32>,aa:f32)->vec3<f32> {
     }
     return mix(oak,rug*ns_weave(p,aa),smoothstep(0.25-aa,0.25+aa,edge));
 }
+// North Bell bridge: actual fine marine teak, nautical woven aisle,
+ // docking chevrons and the existing brass compass inlay at its source size.
+fn ns_north_bell_bridge(p:vec2<f32>,aa:f32)->vec3<f32> {
+    let teak=ns_wood(p*vec2<f32>(1.0,1.35),0.0,aa)*vec3<f32>(1.42,1.13,0.79);
+    let local=p-vec2<f32>(64.,96.);
+    let edge=min(min(local.x,32.-local.x),min(local.y,48.-local.y));
+    let navy=vec3<f32>(0.055,0.17,0.24);
+    let brass=vec3<f32>(0.58,0.40,0.17);
+    let bone=vec3<f32>(0.69,0.65,0.48);
+    let q=p-vec2<f32>(144.,120.);
+    let compass=ns_ellipse(q,vec2<f32>(27.,20.5));
+    let a=max(0.008,aa/20.5);
+    var disk=teak;
+    disk=mix(disk,navy,ns_mask(compass,1.0,a));
+    disk=mix(disk,brass,ns_mask(compass,0.97,a));
+    disk=mix(disk,vec3<f32>(0.42,0.30,0.14),ns_mask(compass,0.91,a));
+    disk=mix(disk,bone,ns_band(compass,0.82,0.018,a));
+    let scaled=abs(q)/vec2<f32>(19.,14.);
+    let star=ns_mask(scaled.x+scaled.y,1.,a)*ns_mask(min(scaled.x,scaled.y),0.12,a);
+    let diagonal=ns_mask(abs(scaled.x-scaled.y),0.045,a)*ns_mask(scaled.x+scaled.y,0.85,a);
+    disk=mix(disk,vec3<f32>(0.26,0.12,0.045),max(star,diagonal));
+    disk=mix(disk,brass,ns_mask(length(q),2.5,aa));
+    var rug=mix(vec3<f32>(0.055,0.28,0.37),navy,ns_mask(edge,1.0,aa));
+    rug=mix(rug,bone,ns_band(edge,2.15,0.32,aa)*0.92);
+    let repeat=abs(fract(local/8.+vec2<f32>(0.5))-vec2<f32>(0.5))*8.;
+    rug=mix(rug,navy,ns_band(repeat.x+repeat.y,1.1,0.24,aa)*0.64);
+    var col=mix(disk,rug*ns_weave(local,aa),smoothstep(0.12-aa,0.12+aa,edge));
+    let mat=p-vec2<f32>(64.,144.);
+    let border=min(min(mat.x,32.-mat.x),min(mat.y,16.-mat.y));
+    var threshold=mix(vec3<f32>(0.37,0.21,0.07),navy,ns_mask(border,0.9,aa));
+    let v=vec2<f32>(abs(mat.x-16.),mat.y-8.);
+    let arrow=max(ns_band(v.y+v.x*0.48,2.2,0.48,aa),ns_band(v.y+v.x*0.48,-2.2,0.48,aa))*ns_mask(v.x,6.5,aa);
+    threshold=mix(threshold,bone,arrow);
+    col=mix(col,threshold*ns_weave(mat,aa),smoothstep(0.12-aa,0.12+aa,border));
+    return col;
+}
 fn ns_floor_color(p:vec2<f32>,kind:f32,aa:f32)->vec3<f32> {
+    if kind==23.0 {return ns_north_bell_bridge(p,aa);}
     if kind==22.0 {return ns_hall_of_fame_floor(p,aa);}
     if kind==21.0 {
         let local=p-vec2<f32>(64.,176.);
@@ -1689,7 +1726,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
     // High-resolution Northstar floor material charts are authored from
     // exact source glyph footprints, and never alter a height or a warp.
     let ns_floor = in.uv.x>=84050.0 && in.uv.x<84900.0
-        && in.uv.y>=10000.0 && in.uv.y<33552.0;
+        && in.uv.y>=10000.0 && in.uv.y<34576.0;
     if ns_floor {
         let k=floor((in.uv.y-10000.0)/1024.0);
         ns_floor_kind = k;
@@ -2584,6 +2621,7 @@ fn fragment(raw: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragmen
         if k>=15.0 && k<=17.0 { response=vec3<f32>(0.63,0.045,0.43); }
         if k==18.0 { response=vec3<f32>(0.64,0.035,0.55); }
         if k==22.0 { response=vec3<f32>(0.76,0.023,0.30); }
+        if k==23.0 { response=vec3<f32>(0.63,0.035,0.42); }
     }
 
     if source_concrete { response = vec3<f32>(0.97, 0.02, 0.30); }

@@ -273,6 +273,11 @@ fn north_bell_native_ship_architecture_receipt() {
             .filter(|v| **v == Some("northstar/room-relief"))
             .count();
         assert!(claims >= 32, "{name}: actual ship model absent");
+        if name=="MnDuluthOreBridge"{
+            let high_res=mesh.solid.uvs.iter().filter(|v|
+                (84050.0..84900.0).contains(&v[0])&&(33552.0..34576.0).contains(&v[1])).count();
+            assert!(high_res>=128,"real bridge marine deck material never reached native viewport");
+        }
         for (i, claim) in mesh.authored_cells.iter().enumerate() {
             if *claim != Some("northstar/room-relief") {
                 continue;
