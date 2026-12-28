@@ -656,6 +656,26 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
         )],
     ),
     (
+        "MnLeechLake",
+        &[
+            (
+                "MnLoonNorthText",
+                &[
+                    "ELLE: A LOOBIT calls, then the island answers. Cross northeast to the tiny opening on the north bank.",
+                    "Paddle over open water, or cross the ice in winter. Go ashore on the bird's right and face west. Press A to listen.",
+                    "Then cross south to the island's west-bank opening. Read the rock above the ledge. Come back and tell me how many birds you found.",
+                ],
+            ),
+            (
+                "MnLoonIslandText",
+                &[
+                    "ELLE: Cross southeast to the island. There is a narrow opening in the trees on its west bank. Land there.",
+                    "Walk east to the rock above the ledge. Face it and press A. Don't jump down the ledge. Return to me at the long pier.",
+                ],
+            ),
+        ],
+    ),
+    (
         "MnR18C00R00",
         &[
             (

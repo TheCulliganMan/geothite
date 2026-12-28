@@ -325,6 +325,37 @@ fn land(c: &mut VisibleShellController, r: &CrystalRuntime) {
     );
 }
 
+#[test]
+#[ignore = "requires the active Minnesota Leech Lake island; local canoe/field receipt"]
+fn loon_listener_current_cue_leads_to_the_real_west_landing_and_echo_rock() {
+    let (_,r,mut c)=fixture((31,29),true,true,false,false);
+    let room=&r.data().maps[LAKE];
+    let words=|label:&str| room.script_text_bodies[label].commands.iter()
+        .filter(|op|["text","line","para"].contains(&op.command.as_str()))
+        .flat_map(|op|op.args.iter().map(|a|a.trim_matches('"')))
+        .collect::<Vec<_>>().join(" ");
+    for clue in ["tiny opening on the north bank","bird's right","face west","Press A to listen","west-bank opening"] {
+        assert!(words("MnLoonNorthText").contains(clue));
+    }
+    for clue in ["opening in the trees on its west bank","rock above the ledge","Don't jump down the ledge","long pier"] {
+        assert!(words("MnLoonIslandText").contains(clue));
+    }
+    assert!(room.objects.iter().any(|o|o.script=="MN_LOON_INLET"&&(o.x,o.y)==(50,5)));
+    assert_eq!(super::super::interior_life::collision(&r,room,(51,5)),Some("FLOOR"));
+    assert!(room.events.bg_events.iter().any(|e|e.script=="MnLoonEcho"&&(e.x,e.y)==(50,30)));
+    assert!(!event(&c,"EVENT_MN_LOON_ISLAND"));
+    land(&mut c,&r);
+    walk(&mut c,&r,(49,30));
+    press(&mut c,GameButton::Right);
+    assert_eq!(c.snapshot().expect("echo approach").overworld.tile,
+        crystal_core::world::map::TilePosition::new(49,30));
+    press(&mut c,GameButton::A);
+    super::super::northstar_ice_lair::page(&mut c,"MnLoonEchoText");
+    finish(&mut c);
+    assert!(event(&c,"EVENT_MN_LOON_ISLAND"));
+    assert!(!event(&c,"EVENT_MN_LOON_RETURN")&&!event(&c,"EVENT_MN_LOON_CHARM"));
+}
+
 fn select(
     c: &mut VisibleShellController,
     target: usize,

@@ -297,6 +297,18 @@ fn the_listener_waits_for_both_calls_and_lets_the_player_change_their_answer() -
     let map = "MnLeechLake";
     let listener = "MnLoonListener";
     let found = "EVENT_MN_LOON_RETURN";
+    // Independent native Beacon landmark establishes the prize edition.
+    // The original returning-current pack awarded Mystic Water; Beacon
+    // explicitly substituted BrightPowder without replacing the receipt.
+    let data = shell.runtime().data();
+    let beacon=data.maps["MnMilleLacs"].events.bg_events.iter().any(|e|e.script=="MnCanoeMille");
+    let prize = if beacon {
+        assert_eq!(data.items["BRIGHTPOWDER"].held_effect,"HELD_BRIGHTPOWDER");
+        "BRIGHTPOWDER"
+    } else {
+        "MYSTIC_WATER"
+    };
+    assert_eq!(data.maps[map].scripts["MnLoonCharm"][0]["args"],serde_json::json!([prize,"1"]));
     place(&mut shell, map, &[])?;
     assert_eq!(scene(&mut shell, map, listener, &[])?, ["MnLoonNorthText"]);
     scene(&mut shell, map, "MN_LOON_INLET", &[])?;
@@ -312,7 +324,7 @@ fn the_listener_waits_for_both_calls_and_lets_the_player_change_their_answer() -
         listener,
         &[Menu(1, "ONE AND AN ECHO")],
         Gift {
-            item: "MYSTIC_WATER",
+            item: prize,
             receipt: "EVENT_MN_LOON_CHARM",
             grant: "MnLoonCharm",
             repeat: "MnLoonTogetherText",
