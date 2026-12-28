@@ -2701,7 +2701,7 @@ fn multiplayer_ghost_frame(
         sprite_id,
         palette_id,
         effective_time_of_day,
-        player_field::Player::DefaultOn(&presence.map),
+        player_field::default_on(snapshot, &presence.map),
         images,
     )?;
     let frame = art.views.direction(direction).frame(walking);

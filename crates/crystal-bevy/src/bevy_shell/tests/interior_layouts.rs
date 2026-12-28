@@ -1102,3 +1102,45 @@ fn manor_3d_frame_preserves_classic_room_art() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires current Minnesota pack in CRYSTAL_WINONA_TEST_PACK"]
+fn shared_link_rooms_keep_northstar_default_and_custom_2d_player_art() {
+    use super::super::{PlayerMarker,PlayerSpriteFrames,player_field};
+    use bevy::prelude::{Sprite,With};
+    use crystal_core::player_appearance::PlayerAppearance;
+    let (root,runtime)=winona::load();
+    assert!(super::super::startup_policy::is_minnesota(&runtime));
+    for (name,at) in [("Pokecenter2F",(14,8)),("TradeCenter",(12,7)),("Colosseum",(12,7)),("TimeCapsule",(12,7))] {
+        let mut controller=fixture(&root,&runtime,name,at);
+        controller.shell.shell.set_player_appearance(None).unwrap();
+        mark_runtime_snapshot_dirty(&mut controller.shell);
+        let snapshot=controller.shell.shell.snapshot().unwrap();
+        let female=snapshot.trainer.player_gender==super::super::PLAYER_GENDER_FEMALE;
+        assert!(matches!(player_field::local(&snapshot),player_field::Player::RegionalDefault));
+        // Stock campaign using the same shared name must keep its classic art.
+        let mut stock=snapshot.clone();stock.boot.modpack_id="classic".into();stock.maps.clear();
+        assert!(matches!(player_field::local(&stock),player_field::Player::DefaultOn(_)));
+        // Real player entity in the actual room, not a disconnected sprite preview.
+        let mut app=super::menu_render_test_app(controller.shell);
+        app.update();app.update();
+        let check=|app:&mut bevy::prelude::App,design:PlayerAppearance|{
+            let snap=app.world().resource::<BevyRuntimeShell>().shell.snapshot().unwrap();
+            let mut q=app.world_mut().query_filtered::<(&Sprite,&PlayerSpriteFrames),With<PlayerMarker>>();
+            let (sprite,frames)=q.single(app.world()).unwrap();
+            assert!(frames.strides.is_some(),"{name}: legacy red-sheet fallback");
+            let actual=app.world().resource::<Assets<Image>>().get(&sprite.image).unwrap().data.as_deref().unwrap();
+            let expected=design.sprite(snap.overworld.facing,false);
+            assert_eq!(actual,expected.as_slice(),"{name}: actual player sprite does not match saved Northstar art");
+        };
+        check(&mut app,PlayerAppearance::field_lead(female));
+        let mut custom=PlayerAppearance::field_lead(female);custom.hair_style=1;custom.headwear=2;
+        {
+            let mut shell=app.world_mut().resource_mut::<BevyRuntimeShell>();
+            shell.shell.set_player_appearance(Some(custom)).unwrap();
+            mark_runtime_snapshot_dirty(&mut shell);
+        }
+        app.update();app.update();
+        check(&mut app,custom);
+    }
+}

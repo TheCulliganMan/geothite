@@ -132,15 +132,37 @@ pub(super) enum Player<'a> {
     Design(PlayerAppearance),
     Peer(PlayerAppearance),
     DefaultOn(&'a str),
+    RegionalDefault,
 }
 
 pub(super) fn local(snapshot: &super::RuntimeShellSnapshot) -> Player<'_> {
     match snapshot.trainer.player_appearance {
         Some(design) => Player::Design(design),
-        None => Player::DefaultOn(&snapshot.overworld.map_name),
+        None => default_on(snapshot, &snapshot.overworld.map_name),
     }
 }
 
+/// The cable club maps deliberately share their original Johto map IDs in
+/// Northstar. The active content pack, not a shared map name, selects their
+/// default player art. Other default maps preserve their existing behavior.
+pub(super) fn default_on<'a>(snapshot: &super::RuntimeShellSnapshot, map: &'a str) -> Player<'a> {
+    if !matches!(map, "Pokecenter2F" | "TradeCenter" | "Colosseum" | "TimeCapsule") {
+        return Player::DefaultOn(map);
+    }
+    let minnesota = snapshot.boot.modpack_id.split('+').any(|id| id.starts_with("minnesota"))
+        || snapshot.maps.iter().any(|m| m.map_name.starts_with("Mn"));
+    if minnesota {
+        Player::RegionalDefault
+    } else {
+        Player::DefaultOn(map)
+    }
+}
+
+impl Player<'_> {
+    fn regional_default(&self) -> bool {
+        matches!(self, Self::RegionalDefault) || matches!(self, Self::DefaultOn(map) if map.starts_with("Mn"))
+    }
+}
 // Remote presences only include a base trainer. Cache the two leads and
 // their mounts separately so a crowd cannot evict the local player's art.
 #[derive(Default)]
@@ -276,8 +298,8 @@ pub(super) fn art<'a>(
             }
             cache.get_or_insert_with(|| build(design, pose, images))
         }
-        (Player::DefaultOn(map), Some(pose))
-            if map.starts_with("Mn") && tileset.northstar_field.original(root, sprite_id) =>
+        (player, Some(pose))
+            if player.regional_default() && tileset.northstar_field.original(root, sprite_id) =>
         {
             let female = matches!(sprite_id, "kris" | "kris_bike" | "mn_canoe_kris");
             tileset
