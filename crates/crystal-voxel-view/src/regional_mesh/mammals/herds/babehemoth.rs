@@ -125,6 +125,17 @@ mod tests {
             3
         );
         assert!(p.iter().map(|part| part.positions.len()).sum::<usize>() <= 16_500);
+        for horn in p.iter().filter(|p|p.name == "great upward crescent ivory ox horn") {
+            let outer = horn.positions.iter().map(|v|v[0].abs()).fold(0.0_f32,f32::max);
+            let tip = horn.positions.last().unwrap()[0].abs();
+            assert!(outer-tip > 32.0, "true inward-curling ivory crescent, not a straight spike");
+            assert!(horn.positions.last().unwrap()[1] > 113.0);
+        }
+        let yoke=p.iter().find(|p|p.name=="single muscular ox barrel with snowy shoulder yoke").unwrap();
+        assert!(yoke.pigments.iter().filter(|w|w[0]>0.65).count()>350,
+            "broad authentic snow-white mantle on the actual body, not isolated shoulder ornaments");
+        assert_eq!(p.iter().filter(|p|p.name=="layered cascading white shoulder fur lock").count(),8);
+
         for part in p {
             assert_eq!(part.indices.len(), 6 * (part.positions.len() - 2));
             assert!(part.positions.iter().flatten().all(|v| v.is_finite()));

@@ -2312,3 +2312,21 @@ fn inverveil_true_creature_retains_two_eyes_hooked_fins_and_live_pose() {
         }
     }
 }
+
+#[test]
+fn babehemoth_crescent_yoke_and_gait_keep_authentic_attachment() {
+    let rig=fixture("babehemoth");
+    check_skin(&rig);
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=16 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/16.0,Playback::Clamp,&mut pose).unwrap();
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=16 {
+        let t=frame as f32/16.0;
+        rig.sample_locomotion(t,t*TAU,1.0,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}

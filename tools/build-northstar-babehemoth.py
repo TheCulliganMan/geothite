@@ -44,7 +44,7 @@ def mesh_part(species,name,joint,rows,sides,sampler,level=1):
   scale=nodes.new('ShaderNodeVectorMath');scale.operation='SCALE';scale.inputs[0].default_value=c;links.new(sep.outputs[j],scale.inputs['Scale']);parts_c.append(scale.outputs['Vector'])
  for a,b in ((parts_c[0],parts_c[1]),):
   add=nodes.new('ShaderNodeVectorMath');add.operation='ADD';links.new(a,add.inputs[0]);links.new(b,add.inputs[1]);sums.append(add.outputs['Vector'])
- add=nodes.new('ShaderNodeVectorMath');add.operation='ADD';links.new(sums[0],add.inputs[0]);links.new(parts_c[2],add.inputs[1]);links.new(add.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);nodes.get('Principled BSDF').inputs['Roughness'].default_value=.52;me.materials.append(mat)
+ add=nodes.new('ShaderNodeVectorMath');add.operation='ADD';links.new(sums[0],add.inputs[0]);links.new(parts_c[2],add.inputs[1]);links.new(add.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);nodes.get('Principled BSDF').inputs['Roughness'].default_value=.65;me.materials.append(mat)
 
 
 
@@ -65,7 +65,16 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
  def sample(t,a):
   u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
   r=wave(t)**.48
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  c=colour(t,u,f)
+  if 'shoulder fur lock' in name:
+   # The large white locks grow from one mantle. Form shallow parallel
+   # feathered fur folds along the direction of growth; no separate rigid
+   # ornament or detached surface. Native light-blue resolves the recesses.
+   ridge=.5+.5*math.cos(5*a+1.8*t)
+   groove=.5+.5*math.cos(5*a+1.8*t+PI)
+   r*=1+.075*ridge*wave(t)**.7
+   c=pigment(c[0]*(1-.19*groove*wave(t)),c[1]+.15*groove*wave(t),c[2])
+  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),c
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 def oval(species,name,joint,center,radii,colour,rows=18,sides=22):
@@ -86,8 +95,10 @@ def body(t,a):
  x=r*(33+11*shoulder+5*rump)*u
  y=46+10*shoulder+r*(28+9*shoulder)*v
  z=-62+114*t
- shag=math.sin(13*a+26*t)*.045+math.cos(7*a-13*t)*.045
- white=clamp((t-.49+shag)*7.8)*clamp((v+.49)*2.45)
+ # The approved snowy mantle covers the upper shoulder well down the
+ # back, with broad overlapping fur points, not a ring of narrow locks.
+ shag=math.sin(9*a+22*t)*.055+math.cos(5*a-14*t)*.035
+ white=clamp((t-.38+shag)*9.4)*clamp((v+.48)*2.6)
  lower=clamp((-v-.12)*2.1)
  return(x,y,z),pigment(.98*white,.97*(1-white)*(1-lower*.79),.94*(1-white)*lower)
 mesh_part(species,'single muscular ox barrel with snowy shoulder yoke','body',34,34,body,0)
@@ -128,12 +139,14 @@ mesh_part(species,'lower jaw and soft chin under muzzle','jaw',20,26,lower,0)
 # ivory lamellar ridges gently follow actual swept horn curvature.
 for s in [-1,1]:
  def horn(t,s=s):
-  return(s*(21+45*math.sin(PI*.70*t)),67+7*t+40*t**3,50+5*wave(t)-15*t)
+  # A true crescent: broad lower sweep outwards, then return inwards.
+  # The old thin spike ended only 14 units inside its maximum.
+  return(s*(21+39*math.sin(PI*.85*t)),67+47*t**1.33,50+8*wave(t)-13*t)
  def horn_colour(t,u,v):
   ring=clamp(1-11*abs(math.sin(6*PI*t+.15*u)))
   dark=clamp((.19-t)*4.3)*clamp(-v+.66)
   return pigment(.96*(1-dark)*(.83+.13*ring),.29*dark,.92*dark)
- curve(species,'great upward crescent ivory ox horn','head',34,26,horn,lambda t:11*(1-.65*t),lambda t:10*(1-.63*t),horn_colour)
+ curve(species,'great upward crescent ivory ox horn','head',34,26,horn,lambda t:(16.3-9.4*t)*(1+.16*wave(t)),lambda t:11.1-5.4*t,horn_colour)
  # Real leathery bovine ears tucked beneath the horn roots.
  def ear(t,s=s):
   return(s*(18+24*t),62-12*t+4*wave(t),45-7*t)
@@ -141,10 +154,10 @@ for s in [-1,1]:
  # Large cascading shoulder fur locks are physically rooted in the white
  # yoke, broad at base, tapered at tip. No random disconnected hair pieces.
  for j in range(4):
-  z=(33,18,4,-11)[j]
+  z=(36,20,2,-18)[j]
   def fur(t,s=s,j=j,z=z):
-   return(s*(21+(18-j)*wave(t*.82)+3*t),79-43*t+1.3*j, z-9*t)
-  curve(species,'layered cascading white shoulder fur lock','body',18,18,fur,lambda t:(10.5-j*.65)*(1-.73*t),lambda t:(7.8-j*.45)*(1-.72*t),lambda t,u,v:pigment(.98*clamp(.79+.26*v),.38*clamp(-v),.12*clamp(-v)))
+   return(s*(21+(18-j)*wave(t*.81)+3*t),81-(43+3*(j%2))*t+1.3*j,z-(12+3*j)*t)
+  curve(species,'layered cascading white shoulder fur lock','body',18,18,fur,lambda t:(11.5-j*.65)*(1-.68*t),lambda t:(12.0-j*.65)*(1-.55*t),lambda t,u,v:pigment(.98*clamp(.79+.26*v),.38*clamp(-v),.12*clamp(-v)))
  # Additional actual chest mane taper hangs over foreleg above shoulder.
  def breast(t,s=s):
   return(s*(14+11*wave(t)),68-43*t,42+2*wave(t)-3*t)
@@ -188,3 +201,14 @@ scene['source']='Original legendary Minnesota blue ox Babehemoth, exact source i
 (out/'babehemoth.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str((out/'babehemoth.blend').resolve()),compress=True)
 print('BABEHEMOTH_PARTS',len(parts),'vertices',sum(len(p['positions'])for p in parts))
+
+# CPU front/rear studio proof from actual source geometry only.
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=18;scene.cycles.use_denoising=True
+scene.render.resolution_x=900;scene.render.resolution_y=820;scene.render.resolution_percentage=100
+scene.world.color=(.22,.22,.22);scene.view_settings.view_transform='Standard';scene.view_settings.exposure=-.40
+from mathutils import Vector
+for loc,power,size in [((-3,-4,4),360,3),((4,-2,3),180,4),((1,4,4),240,3)]:
+ bpy.ops.object.light_add(type='AREA',location=loc);o=bpy.context.object;o.data.energy=power;o.data.shape='DISK';o.data.size=size;o.rotation_euler=(Vector((0,0,.60))-o.location).to_track_quat('-Z','Y').to_euler()
+bpy.ops.object.camera_add();cam=bpy.context.object;cam.data.type='ORTHO';cam.data.ortho_scale=2.08;scene.camera=cam
+for name,loc in [('front',(2.7,-3.8,1.8)),('rear',(-2.3,4.1,1.8)),('side',(4.8,0,1.5))]:
+ cam.location=loc;cam.rotation_euler=(Vector((0,0,.57))-cam.location).to_track_quat('-Z','Y').to_euler();scene.render.filepath=str((out/('babehemoth-'+name+'.png')).resolve());bpy.ops.render.render(write_still=True)
