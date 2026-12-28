@@ -63,6 +63,31 @@ const BLUFF_MIDDLE:[u32;24]=[
 #[rustfmt::skip]
 const BLUFF_SOUTH:[u32;8]=[0xfffe7ff,0x81403ff,0x80022ff,0x80000f7,0xff3e000,0xe01fd,0x7f,0xfe0f47f];
 
+// Connected Pine and Lakes routes use the same earlier classic style-2
+// crown family on actual f0..fe full-WALL source recipes, adjacent to
+// preserved rail, cliff, lake and undergrowth plots.
+#[rustfmt::skip]
+const PINES_NORTH:[u32;24]=[
+0xff9fffff,0xc381d81f,0xe380c00f,0xfb100007,0xf8080207,0xf0b80007,0xe0040007,0xc5c0088f,
+0x8dcc7f6f,0xc48c003f,0xcdcc003f,0x85140c3f,0x840c043f,0x844c0007,0xc4000007,0xc0000007,
+0xe3800000,0x80002000,0xd7820000,0xd3820000,0xd1800000,0xfc000000,0xfce00000,0xfde00001,
+];
+#[rustfmt::skip]
+const PINES_SOUTH:[u32;20]=[
+0xdd600001,0xc0080009,0xe1380007,0xe33803f9,0xe3381845,0xa2180001,0x80080001,0xc30c0001,
+0xc2080001,0xc0000001,0xdce80013,0xf0680001,0xc05c0001,0x80382803,0xc0183807,0xc018382f,0xe018380f,0xf038383f,0xf878303f,0xfff83eff,
+];
+#[rustfmt::skip]
+const LAKES_NORTH:[u32;24]=[
+0xfffffbff,0xa701f383,0x96013201,0xd4000001,0xc0580001,0x97ff0061,0xb4000021,0xa4000003,
+0xfc0000e7,0x80000e9f,0x80000e87,0x80000c07,0x800e81,0xe91,0x28018f1,0x821,0x809,0x9,0x9,0xc01,0x80b,0xb,0x300000f7,0x300000ff,
+];
+#[rustfmt::skip]
+const LAKES_SOUTH:[u32;24]=[
+0x30ff,0x301f,0x3033,0x3021,0x30c1,0x83,0xc07,0x18000c03,0x1,0x11,0x1,0xc01,0xc01,0x1,0x1c41,0x1,
+0xf8001c01,0xf803a001,0xf8030001,0xf8022001,0xffe86001,0xffe3f003,0xfff7f21f,0xfffffbff,
+];
+
 // Headwaters uses the earlier southern stand painter (style 2), NOT the
 // regional Boreal salt. Preserve that precise source-defined family choice.
 #[derive(Clone,Copy,Debug,Eq,PartialEq)]
@@ -105,6 +130,8 @@ pub fn headwaters_half(map:&str,p:[i32;2])->Option<HeadwatersTree>{
         "MnR01C00R00"=>(32,&DRIFTLESS,[0,0],0),
         "MnR05C00R00"=>(32,&BLUFF_NORTH,[0,0],1),"MnR05C00R01"=>(32,&BLUFF_MIDDLE,[0,96],1),
         "MnR05C00R02"=>(32,&BLUFF_SOUTH,[0,192],1),
+        "MnR06C00R00"=>(32,&PINES_NORTH,[0,0],2),"MnR06C00R01"=>(32,&PINES_SOUTH,[0,96],2),
+        "MnR07C00R00"=>(32,&LAKES_NORTH,[0,0],2),"MnR07C00R01"=>(32,&LAKES_SOUTH,[0,96],2),
         "MnR08C00R00"=>(32,&HEADWATERS_NW,[0,0],2),"MnR08C00R01"=>(32,&HEADWATERS_SW,[0,96],2),
         "MnR08C01R00"=>(8,&HEADWATERS_NE,[128,0],2),"MnR08C01R01"=>(8,&HEADWATERS_SE,[128,96],2),
         _=>return None,
@@ -290,6 +317,21 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn pines_and_lakes_actual_source_crown_halves_keep_southern_style_two_and_joins(){
+    let mut counts=[0;4];
+    for(i,map,rows,y_offset)in[(0,"MnR06C00R00",&PINES_NORTH[..],0),(1,"MnR06C00R01",&PINES_SOUTH[..],96),
+        (2,"MnR07C00R00",&LAKES_NORTH[..],0),(3,"MnR07C00R01",&LAKES_SOUTH[..],96)]{
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];let owned=rows[y as usize]&(1<<x)!=0;
+            let expected=owned.then(||headwaters_kind(p[0]/2,(p[1]+y_offset)/2+1));
+            assert_eq!(headwaters_half(map,p),expected);counts[i]+=usize::from(owned);
+        }}}
+    }
+    assert_eq!(counts,[506,410,378,376]);
+    assert_eq!(headwaters_half("MnR06C00R00",[124,96]),headwaters_half("MnR06C00R01",[124,0]));
+    assert_eq!(headwaters_half("MnR07C00R00",[0,96]),headwaters_half("MnR07C00R01",[0,0]));
+ }
+
  #[test]fn driftless_native_private_crowns_match_original_southern_style_zero(){
     let mut count=0;let mut different=0;
     for y in 0..20{for x in 0..32{for side in [0,2]{
