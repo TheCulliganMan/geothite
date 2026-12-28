@@ -168,5 +168,22 @@
     "sourceLevel": 42,
     "className": "SNOW RIDER",
     "basis": "exact native habitat projection at fixed trainer level"
+  },
+  {
+    "trainer": "MN_R15_T05",
+    "map": "MnR15C00R00",
+    "slot": 0,
+    "old": "PIKEMAN",
+    "new": "RONDIVE",
+    "level": 29,
+    "high": 29,
+    "source": "MnR15C00R00",
+    "caught": "RONDIVE",
+    "access": "GOOD_ROD",
+    "weather": "green",
+    "phase": "day",
+    "sourceLevel": 20,
+    "className": "FISHER",
+    "basis": "same-map ordinary Good Rod day rolls 231-255 at level20; retain Lv29 single-partner pressure with a faster stronger-bodied water resident and two learned STAB attacks"
   }
 ]

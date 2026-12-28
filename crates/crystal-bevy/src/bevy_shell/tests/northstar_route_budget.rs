@@ -791,7 +791,34 @@ fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_part
     let rows:Vec<serde_json::Value>=serde_json::from_str(include_str!(
         "../../../../../planning/minnesota/revisions/1227-local-trainer-ecology/seasonal-teams.json"
     ))?;
-    ensure!(rows.len()==10,"seasonal receipt scope");
+    ensure!(rows.len()==11,"seasonal receipt scope");
+    // Eino patrols the actual Route 15 bank. His revised partner is an
+    // ordinary, unconditionally catchable local Good Rod resident well
+    // below the unchanged trainer level. The Route 3 rod gift precedes it.
+    use crystal_core::world::fishing::resolve_fishing_slot;
+    let bank="MnR15C00R00";
+    let rod=data.maps[bank].attributes.fishing_group.as_deref().context("native shiner bank rod group")?;
+    ensure!(rod=="FISHGROUP_MN_ECO_MNR15C00R00" && data.fishing.groups[rod].bite_threshold==128,
+        "exact same-map native fishing table and bite rate");
+    for phase in [TimeOfDay::Morning,TimeOfDay::Day] {
+        let actual=(0..=u8::MAX).filter(|roll|resolve_fishing_slot(&data.fishing,rod,"GOOD_ROD",phase,*roll)
+            .is_ok_and(|e|e.species=="RONDIVE"&&e.level==20)).collect::<Vec<_>>();
+        ensure!(actual==(231..=255u8).collect::<Vec<_>>(),"actual native/Guide 25 ordinary local rod rolls");
+    }
+    ensure!(data.maps.contains_key("MnRiverValleyFishingGuruHouse"),
+        "real reusable Good Rod gift exists on earlier Route 3");
+    ensure!(!(1..=29).any(|level|data.saved_wild_encounter_exists(bank,"PIKEMAN",level)
+        || data.saved_wild_encounter_exists(bank,"PIKELING",level)),
+        "the former fisher partner was not locally obtainable by this level");
+    let actor=data.maps[bank].objects.iter().find(|o|o.object_identifier.as_deref()==Some("MN_R15_T05"))
+        .context("native Eino patrol")?;
+    ensure!((actor.x,actor.y,actor.radius,actor.move_range_x,actor.move_range_y)==(33,27,3,3,2)
+        && actor.spritemovedata=="SPRITEMOVEDATA_PATROL_CLOCKWISE_SLOW"
+        && actor.object_type=="OBJECTTYPE_TRAINER","authored Eino fight/pressure geometry retained");
+    let mut absent_rod=data.clone();
+    absent_rod.fishing.groups.get_mut(rod).context("native Eino rod")?.bite_threshold=0;
+    ensure!(!absent_rod.local_trainer_ecology_replacement("MN_R15_T05",0,"PIKEMAN","RONDIVE"),
+        "disabled local bite source cannot justify the replacement");
     // The current local-variety overlay already has Fencicle@47 in the
     // eastern section. Preserve the actual Sten plan through the shared
     // native/Guide seasonal projection on his own western section instead.
@@ -866,6 +893,34 @@ fn seasonal_trainer_ecology_preserves_local_catch_levels_and_complete_prior_part
                 ensure!(data.local_trainer_ecology_replacement(id,index,old,new),"actual season and positive local rate");
                 ensure!(a.moves.iter().all(|m|data.learnsets[&a.species.id].iter().any(|l|l.0<=a.level&&l.1==m.name)),"natural moves");
                 ensure!(a.moves.iter().any(|m|data.moves[&m.name].power>1),"active attack");
+            }
+            if id=="MN_R15_T05" {
+                ensure!(authored.trainer_class=="FISHER" && current.enemy_party.len()==1
+                    && request.event_flag=="EVENT_MN_R15_TRAINER_05","same actual one-partner trainer and result flag");
+                let new=&current.enemy_party[0];let old=&previous.enemy_party[0];
+                ensure!(new.level==29&&old.level==29&&new.species.id=="RONDIVE"&&old.species.id=="PIKEMAN",
+                    "exact prepared single partner and unchanged level");
+                ensure!(new.species.type1.as_str()=="BUG" && new.species.type2.as_str()=="WATER",
+                    "local aquatic partner");
+                let bst=|p:&Pokemon|{let b=&p.species.base_stats;b.hp+b.attack+b.defense+b.speed+b.special_attack+b.special_defense};
+                ensure!(bst(new)==440 && bst(old)==414 && new.speed>old.speed
+                    && new.max_hp>=old.max_hp && new.defense>=old.defense && new.special_defense>=old.special_defense,
+                    "retain practical one-member battle pace and improve bulk");
+                let best=|p:&Pokemon|p.moves.iter().map(|m|data.moves[&m.name].power).max().unwrap_or(0);
+                ensure!(best(new)>=75 && best(new).saturating_add(10)>=best(old)
+                    && new.moves.iter().any(|m|m.name=="SIGNAL_BEAM")
+                    && new.moves.iter().any(|m|data.moves[&m.name].power>1&&data.moves[&m.name].move_type.as_str()=="WATER"),
+                    "real learned heavy Bug and Water attacks, not machine coverage or softened attack ceiling");
+                // Compare actual engine damage against a neutral regional
+                // partner and a same-map fish. There is room for different
+                // matchups, not a blanket easier battle.
+                let neutral=data.create_pokemon("BRISTUB",29,Dv::default())?;
+                let fish=data.create_pokemon("CHORIP",29,Dv::default())?;
+                let from=pressure(data,&neutral,&previous.enemy_party);
+                let to=pressure(data,&neutral,&current.enemy_party);
+                ensure!(to*100>=from*80,"neutral average-roll pressure {from}% -> {to}%");
+                ensure!(pressure(data,&fish,&current.enemy_party)>=pressure(data,&fish,&previous.enemy_party),
+                    "real local water opponent pressure cannot regress");
             }
             for battle in [&current,&previous] {
                 data.validate_saved_trainer_enemy_party_for_player(authored,&battle.enemy_party,&battle.enemy_pokemon,
