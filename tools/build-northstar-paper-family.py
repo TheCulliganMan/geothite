@@ -100,6 +100,54 @@ def sheet(species,name,joint,c,w,h,tilt=0,fold=1,depth=1.8,pitch=0,flip=1):
   z=r*depth*math.copysign(abs(sv)**.32,sv)+17*corner+1.5*(u*u)-.6*v
   crease=clamp((.09-abs(crease_line))*12)*clamp(fold)
   dark=clamp(.8*corner+(.70 if sv<0 else 0)+.83*crease+.27*max(0,(abs(u)-.87)*6))
+  if species=='jotlet':
+   # The young note's approved reverse is pale yellow, with a single
+   # diagonal dark adhesive underfold. Keep its actual front rectangle,
+   # but articulate a sharply folded paper corner and curled lower rim
+   # instead of two thick rounded slabs. The fold is a continuous
+   # geometric crease, not a painted line or added detached accessory.
+   is_face=name=='single folded rectangular front note face'
+   is_support=name=='underfolded dark backing support'
+   is_crest=name=='native crest dog-eared reminder fold'
+   edge=clamp((abs(u)-.92)*14)
+   reverse=sv<0
+   if is_face:
+    # Broad thin sheet; bend lower corners backward and turn the crease
+    # into a narrow crisp shadow, preserving the original extremal edge
+    # positions so the existing head/crest/feet remain aligned.
+    local=clamp((z-(-2.50934))/18.52765)
+    envelope=4*local*(1-local)
+    lower=clamp((-v-.48)*2.4)
+    z+=envelope*(1.7*lower*abs(u)**3-1.1*(1-lower)*math.sin(PI*u)**2)
+    dark=max(clamp(corner*1.9),.76*crease,.22*edge)
+    dark=max(dark,.12*clamp((v-.73)*3.5)*reverse)
+   elif is_support:
+    # Its visible reverse and narrower diagonal return are still paper,
+    # not a solid dark backing-board. Curl inward into the main page.
+    dark=max(.82*crease,clamp(corner*2.6),.34*edge,.15,.79*clamp((.13-abs(u-.35))*12))
+   elif is_crest:
+    # One sharp folded point over the page, contrasting inner and outer
+    # faces so the recognizable dog ear reads from the rear as well.
+    dark=max(.91*crease,clamp(2.3*corner),.22*edge, .46 if reverse else 0.)
+   else:
+    dark=max(.84*crease,clamp(corner*2.1),.20*edge,.27 if reverse else 0.)
+   X,Y,Z=c[0]+x*ca-y*sa,c[1]+cp*(x*sa+y*ca)-z*sp,c[2]+sp*(x*sa+y*ca)+z*cp
+   if is_support:
+    # Preserve exact original rear extremum and full neutral envelope
+    # while returning the interior plane toward the face.
+    q=clamp((Z+13.13309)/17.03055)
+    Z+=4*q*(1-q)*1.4*clamp((v+.3)*1.4)
+    # A narrow diagonal folded backing strip, not a second rectangular
+    # board over the original broadly pale reverse. The actual body
+    # owner remains inside the same rear and foot-facing envelope.
+    X=9.5+.37*X+.28*(Y-30)
+   if name=='small loose paper hand':
+    # The two hands are folded tabs with a shallow angular bend, not
+    # little balls. Front/rear extremal tab tips are unchanged.
+    hi=17.08305 if c[0]<0 else 19.84790
+    q=clamp((Z-1.08793)/(hi-1.08793))
+    Z+=4*q*(1-q)*1.8*clamp((abs(u)-.45)*1.7)*(-1 if reverse else 1)
+   return(X,Y,Z),pigment(.05*(1-dark),.98*(1-dark),.95*dark)
   if species=='recallisk':
    # The promoted F087 redesign has pale ivory paper faces on BOTH
    # sides. Green is only the recessed crease, folded triangular

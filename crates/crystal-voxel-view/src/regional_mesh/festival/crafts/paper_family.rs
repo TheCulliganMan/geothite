@@ -119,6 +119,30 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn jotlet_shows_a_pale_paper_reverse_and_real_curled_lower_corners() {
+        let pages: Vec<_> = ART.parts.iter().filter(|p| p.species == "jotlet").collect();
+        assert_eq!(pages.len(), 9);
+        let face = pages.iter().find(|p| p.name == "single folded rectangular front note face").unwrap();
+        let backing = pages.iter().find(|p| p.name == "underfolded dark backing support").unwrap();
+        for page in [face, backing] {
+            let pale_reverse = (1..24).flat_map(|r| (15..28).map(move |a| 1 + (r-1)*28 + a))
+                .filter(|&i| page.pigments[i][1] > 0.72).count();
+            assert!(pale_reverse > 200, "{} reverse is yellow note paper", page.name);
+            assert!(page.pigments.iter().filter(|w| w[2] > 0.55).count() > 60,
+                    "{} retains a real dark folded seam", page.name);
+        }
+        let width = |p: &Part| p.positions.iter().map(|v| v[0]).fold(f32::NEG_INFINITY, f32::max)
+            - p.positions.iter().map(|v| v[0]).fold(f32::INFINITY, f32::min);
+        assert!(width(backing) < width(face) * 0.48, "folded diagonal strip rather than a second board");
+        let sample = |row: usize, side: usize| face.positions[1 + (row-1)*28 + side][2];
+        assert!(sample(4, 2) - sample(4, 7) > 2.0);
+        assert!(sample(4, 12) - sample(4, 7) > 2.0);
+        assert!(sample(4, 16) - sample(4, 21) > 2.0);
+        assert!(sample(4, 26) - sample(4, 21) > 2.0);
+    }
+
     #[test]
     fn original_paper_family_closed_rectangular_faces_and_distinct_layered_guardian() {
         for (i, species) in ["jotlet", "memofold", "recallisk"].into_iter().enumerate() {
