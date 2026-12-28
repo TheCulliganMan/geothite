@@ -29,6 +29,8 @@ def rgb555(rgb):
 
 def native_grid(rows, palette, native):
     # The opaque source silhouette is preserved exactly in the four-ink fallback.
+    # Source-color distance uses the original dark outline swatch, but the
+    # compiled GBC fourth ink is mandatory black RGB555 zero.
     colors=[tuple(bytes.fromhex(c[1:])) for c in palette]
     fallback=[tuple(bytes.fromhex(c[1:])) for c in native]
     def ink(ch):
@@ -40,7 +42,7 @@ def native_grid(rows, palette, native):
 def finish(w,stem,source,native):
     w['id']=stem;w['title']='FOSSIL RESEARCHER';w['visual_only']='MN_VAR_FOSSIL_RESEARCHER';w['source']=source
     w['portrait']['id']=stem;w['field']['id']=stem
-    w['native']={'schema_version':1,'id':stem,'palette_rgb555':[rgb555(c) for c in native],
+    w['native']={'schema_version':1,'id':stem,'palette_rgb555':[32767,rgb555(native[1]),rgb555(native[2]),0],
       'battle_rows':native_grid(w['portrait']['battle_rows'],w['portrait']['palette'],native),
       'overworld_frames':[{'pose':f['pose'],'rows':native_grid(f['rows'],w['field']['palette'],native)} for f in w['field']['overworld_frames']]}
     return w
