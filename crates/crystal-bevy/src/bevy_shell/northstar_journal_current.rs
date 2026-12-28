@@ -578,10 +578,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "CLEAR WATER",
             [
-                "THE REEDS CAUGHT THE MUD.",
-                "A WALKWAY HAS RISEN IN",
-                "THE EAST. FIND THE GATE",
-                "MARKED LAKE.",
+                "GO SOUTH ON WEST PATH.",
+                "CROSS NORTH OF VALE'S",
+                "LOCK BRIDGE, THEN NORTH",
+                "ON EAST WALK TO LAKE.",
             ],
         );
     }

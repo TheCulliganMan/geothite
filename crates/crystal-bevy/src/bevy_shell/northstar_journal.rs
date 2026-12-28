@@ -2180,12 +2180,27 @@ mod tests {
             ("BASIN_POWER", "3: USE DRAIN"),
             ("BASIN_DRAINED", "4: USE WINCH"),
             ("BASIN_PONTOON", "SPEAK BEFORE THE NE LIFT."),
+            ("BASIN_REEDBED", "CROSS NORTH OF VALE'S"),
             ("BASIN_LAKE", "USE LAKE PANEL AGAIN."),
         ] {
             flags.insert(format!("EVENT_MN_{receipt}"));
             let page = field_notes(&flags, &badges, &pack);
             native(&page);
             assert!(page.body.iter().any(|line| line.contains(instruction)), "{page:?}");
+            if receipt == "BASIN_REEDBED" {
+                // Native REEDS (41,9) and LAKE (57,11) share no east-west
+                // passage at that latitude. Return south to the north side
+                // of VALE's lock bridge before crossing to the east walkway.
+                assert_eq!(
+                    page.body,
+                    [
+                        "GO SOUTH ON WEST PATH.",
+                        "CROSS NORTH OF VALE'S",
+                        "LOCK BRIDGE, THEN NORTH",
+                        "ON EAST WALK TO LAKE.",
+                    ]
+                );
+            }
         }
     }
 
