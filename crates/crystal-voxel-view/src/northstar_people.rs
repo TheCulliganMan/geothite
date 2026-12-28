@@ -303,7 +303,14 @@ mod tests {
                 Some(d.source)
             );
         }
-        assert_eq!(sources.len(), 450);
+        // 448 after Ivy, + one portrait-matched named Jo, + silver and
+        // copper fossil researcher wardrobes. Jo's original patch updated
+        // the CAST count but not this aggregate identity receipt.
+        assert_eq!(sources.len(), 451);
+        for added in ["mn_story_jo", "mn_var_fossil_researcher_silver",
+                      "mn_var_fossil_researcher_copper"] {
+            assert!(sources.contains(added), "missing exact named identity {added}");
+        }
         let json: serde_json::Value = serde_json::from_str(include_str!(
             "../../../planning/minnesota/npcs/route-variety-v1/wardrobes.json"
         ))
