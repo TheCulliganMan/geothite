@@ -2416,6 +2416,20 @@ impl GameDataSet {
         })?;
         edit(self, "MnBoundaryCrossing", |_, room| {
             basin_interlock::install(room)?;
+            // The REEDS panel is at the end of the west winding path, not
+            // directly across the water from LAKE. The opened east walk is
+            // reached by returning to the cross passage at the lock bridge.
+            ensure!(room.events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(41,9,"MnBasinReedbed"))
+                && room.events.bg_events.iter().any(|e|(e.x,e.y,e.script.as_str())==(57,11,"MnBasinLake"))
+                && room.scripts.contains_key("MnBasinReedbedDoneText")
+                && room.scripts.contains_key("MnBasinReedsFullText"),"actual twin creek return path");
+            text(room,"MnBasinReedbedDoneText",&[
+                "The mud settles. Clear water lifts the east walkway!",
+                "Return south along the west path to the passage just north of VALE's bridge. Cross east and follow the raised east walkway north to the LAKE gate on the east bank.",
+            ]);
+            text(room,"MnBasinReedsFullText",&[
+                "The reeds caught the mud. Return south to the passage just north of the lock bridge. Cross east and follow the raised walkway north to LAKE.",
+            ]);
             let program = room
                 .scripts
                 .get_mut("MnBasinLake")

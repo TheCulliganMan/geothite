@@ -1534,9 +1534,17 @@ fn boundary_crossing_mandatory_cue_names_west_reeds_before_east_lake() -> Result
     assert!(path(&mut c,&r,(57,12)).is_none());
     talk(&mut c,Up);
     choice(&mut c,true);
-    super::winona::cinematic_read(&mut c,"MnBasinReedbedDoneText",&["east walkway", "LAKE", "east bank"]);
+    super::winona::cinematic_read(&mut c,"MnBasinReedbedDoneText",&["Return south along the west path",
+        "passage just north of VALE's bridge","Cross east","raised east walkway north","LAKE", "east bank"]);
     assert!(event(&c,REEDBED) && !event(&c,LAKE) && !event(&c,FOREMAN));
     assert!(path(&mut c,&r,(57,12)).is_some());
+    // The actual authored return is a long winding west-side retreat,
+    // crossing at y34 north of the keeper (49,40), then north up the
+    // just-opened east path; no heading straight across the top pool.
+    walk(&mut c,&r,(49,34));
+    walk(&mut c,&r,(63,25));
+    walk(&mut c,&r,(57,12));
+    assert!(event(&c,REEDBED) && !event(&c,LAKE) && !event(&c,FOREMAN));
     Ok(())
 }
 
