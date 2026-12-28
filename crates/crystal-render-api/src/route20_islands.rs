@@ -110,31 +110,54 @@ pub fn scrub_centers(side:Island)->&'static [[i32;2]] {
         Island::EastSlate=>&[[278,176],[335,203]],
     }
 }
-pub fn top_ink(side:Island,[x,z]:[i32;2])->Ink {
-    let (u,v)=(x,z);
+pub fn top_ink(side:Island,[u,v]:[i32;2])->Ink {
     let n=hash(u,v);
-    let (fold,moss)=match side {
+    // The exposed granite has irregular, shallow wash bands. The eastern
+    // slate has a few long fractured vertical joints, not the same repeated
+    // tile-wide ruler pattern. Jagged branching joins stop naturally.
+    let coarse=|x:i32,z:i32| (hash(x.div_euclid(6),z.div_euclid(6))%13)as i32-6;
+    let (fracture,moss):(_, &[_])=match side {
         Island::WestGranite=>{
-            let band=(v*2+u.div_euclid(4)+((u.div_euclid(8)+v.div_euclid(13))*3).rem_euclid(9)).rem_euclid(47);
-            let m=[([530,208],[19,11]),([592,240],[20,12]),([555,222],[12,8])];
-            (band<=2 || (band==4&&n%4==0),m)
+            let x=u-480;
+            let fault=[(173,2),(200,-1),(231,-2),(254,1)].iter().enumerate().any(|(i,&(z0,slope))|{
+                let y=z0+x*slope/12+coarse(u,173+i as i32*29)/2;
+                ((v-y).abs()==0 || ((v-y).abs()==1 && n%5==0)) && hash(u.div_euclid(5),z0)%8!=0
+            });
+            let branch=(u-553).abs()<((v-212).abs()+1)/8+1 && (209..=231).contains(&v);
+            (fault||branch,&[
+                ([517,202],[17,5]),([529,207],[15,7]),([539,213],[13,5]),
+                ([548,216],[15,6]),([563,222],[13,6]),([579,240],[17,5]),
+                ([590,242],[15,7]),([604,245],[12,4]),([501,190],[11,3])
+            ])
         }
         Island::EastSlate=>{
-            let band=(u*2-v.div_euclid(3)+((u.div_euclid(9)-v.div_euclid(8))*2).rem_euclid(12)).rem_euclid(39);
-            let m=[([274,178],[11,8]),([333,203],[11,7]),([299,185],[8,5])];
-            (band<=2 || ((v+u.div_euclid(2)).rem_euclid(61)==0&&n%3!=0),m)
+            let z=v-128;
+            let fault=[(249,2),(278,1),(309,-1),(337,2),(358,-2)].iter().enumerate().any(|(i,&(x0,slope))|{
+                let x=x0+z*slope/12+coarse(249+i as i32*27,v)/2;
+                ((u-x).abs()==0 || ((u-x).abs()==1 && n%4==0)) && hash(x0,v.div_euclid(6))%9!=0
+            });
+            let branch=((v-196)-(u-301)/3).abs()==0 && (291..=331).contains(&u);
+            (fault||branch,&[
+                ([269,172],[10,3]),([278,177],[7,6]),([291,182],[8,3]),
+                ([322,198],[8,4]),([335,203],[10,5]),([341,210],[7,2])
+            ])
         }
     };
     for &[cx,cz] in scrub_centers(side) {
         let (dx,dz)=(u-cx,v-cz);
-        if dx.abs()<=4 && dz.abs()<=3 && (dx.abs()*2+dz.abs()*3<=10)
+        if dx.abs()<=5 && dz.abs()<=4 && (dx.abs()*2+dz.abs()*3<=12)
             && (dx.abs()<=1 || (dx+dz).rem_euclid(3)!=0) {return Ink::Needles;}
     }
-    if fold {return Ink::Fissure;}
-    if moss.into_iter().any(|([cx,cz],[rx,rz])|{
+    if fracture {return Ink::Fissure;}
+    // Lichen clings in torn, overlapping narrow tongues with gaps and
+    // stippled margins, not round spots like painted lily pads.
+    let weather=hash(u.div_euclid(3),v.div_euclid(3))%9;
+    if moss.iter().any(|&([cx,cz],[rx,rz])|{
         let (dx,dz)=(u-cx,v-cz);
-        dx*dx*rz*rz+dz*dz*rx*rx < rx*rx*rz*rz && n%8!=0
-    }) || (n%43==0) {return Ink::Lichen;}
+        let base=rx*rx*rz*rz;
+        let edge=base*(7+weather as i32)/11;
+        dx*dx*rz*rz+dz*dz*rx*rx < edge && n%9!=0 && weather!=0
+    }) || (n%67==0) {return Ink::Lichen;}
     Ink::Base
 }
 pub fn palette(side:Island,snow:bool)->[[u8;3];4] {
