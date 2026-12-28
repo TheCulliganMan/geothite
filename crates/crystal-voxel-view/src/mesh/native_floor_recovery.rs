@@ -51,8 +51,10 @@ fn candidate(
     let base = points[0][1];
     let i = sampled_cell(&uvs, g)?;
     let tile = cells.get(i)?;
-    let material = northstar_native_ground::material(&tile.source)?;
-    if !crate::minnesota::outdoors(frame.scenery_map_at(tile.column, tile.row))
+    let owner=frame.scenery_map_at(tile.column,tile.row);
+    let park_masonry=crate::mesh::minnesota_route_art::surviving_masonry(frame,tile);
+    let material=if owner=="MnR04C00R00"&&crate::mesh::minnesota_route_art::formal_lawn_source(&tile.source){GroundMaterial::Lawn}else if park_masonry{GroundMaterial::Pavers}else{northstar_native_ground::material(&tile.source)?};
+    if !crate::minnesota::outdoors(owner)
         || tile.priority
         || tile.animation_frames.is_some()
         || mesh.authored_cells.get(i)? != &None
@@ -194,11 +196,16 @@ pub(in crate::mesh) fn recover_native_floor(
         finish.select_source_style(map, origin, false, false, frame.snow_ground);
         let (w, e, n, s) = g.bounds(f.cell % g.width, f.cell / g.width);
         let first = mesh.solid.positions.len();
-        finish.append_surface(
-            &mut mesh.solid,
-            f.material,
-            [[w, 0., n], [w, 0., s], [e, 0., s], [e, 0., n]],
-        );
+        if crate::mesh::minnesota_route_art::surviving_masonry(frame,tile) {
+            let p=bevy::prelude::IVec2::new(origin[0]+tile.column as i32,origin[1]+tile.row as i32);
+            let winter=crate::minnesota::frame_snow_cover(frame,map,[p.x as f32,p.y as f32])>=0.5;
+            crate::mesh::minnesota_route_art::park_ashlar(&mut mesh.solid,[w,e,n,s],p,winter);
+            for (xyz,uv) in mesh.solid.positions[first..].iter().zip(&mut mesh.solid.uvs[first..]){
+                *uv=[66000.+p.x as f32+(xyz[0]-w)/g.tile_width,-80000.+p.y as f32+(xyz[2]-n)/g.tile_height];
+            }
+        }else{
+            finish.append_surface(&mut mesh.solid,f.material,[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]]);
+        }
         // The datum already belongs to the native terrain. Rendering the
         // material from a level local plane and restoring it makes raised
         // streets use the same stone course and lawn as their lower faces.

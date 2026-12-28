@@ -43,6 +43,42 @@ fn park_walk_source(s: &VisualTileSource) -> bool {
         && s.subtile_column < 4
         && s.tile_index == GLYPHS[usize::from(s.subtile_row) * 4 + usize::from(s.subtile_column)]
 }
+/// The walkable halves of the two mixed gold-rim blocks have exactly
+/// the same ashlar glyphs in the original park. Their other half remains
+/// protected physical stone coping; never paint the water or railing.
+fn park_dressed_walk(s:&VisualTileSource)->bool{
+    if park_walk_source(s){return true;}
+    if !park_source(s)||s.subtile_column>=4||s.subtile_row>=4{return false;}
+    let y=match s.metatile_id {0x40 if s.subtile_row>=2=>s.subtile_row-2,0x43 if s.subtile_row<2=>s.subtile_row,_=>return false};
+    let art:[u16;8]=[0,22,0,22,6,0,6,0];s.tile_index==art[usize::from(y)*4+usize::from(s.subtile_column)]
+}
+/// Exact native formal lawn phases are derived from the same authored 2D
+/// park painter (glyphs 1 AND 2, both lawn in these blocks). The legacy
+/// catalogue misclassified $02 and the $67..69/$6c mixed grass as path.
+/// The canonical park alias is allowed only inside this source-owned map.
+pub(super) fn formal_lawn_source(s:&VisualTileSource)->bool {
+    if !park_source(s)||s.subtile_column>=4||s.subtile_row>=4{return false;}
+    let (glyphs, mask):([u16;16],u16)=match s.metatile_id{
+        2=>([2;16],0xffff),
+        4=>([1;16],0xffff),
+        5=>([1,1,1,1,1,3,1,3,3,1,3,1,1,1,1,1],0xfa5f),
+        0x19=>([1,1,1,1,1,1,1,1,35,36,35,36,51,52,51,52],0x00ff),
+        0x67=>([1,1,1,1,2,1,1,2,2,2,2,2,2,2,2,2],0xffff),
+        0x68=>([2,2,1,1,2,2,2,1,2,2,1,1,2,2,2,1],0xffff),
+        0x69=>([2,2,2,2,2,2,2,2,1,2,2,1,1,1,1,1],0xffff),
+        0x6c=>([1,2,2,2,1,2,2,2,1,1,2,2,1,1,2,2],0xffff),
+        _=>return false,
+    };
+    let i=usize::from(s.subtile_row)*4+usize::from(s.subtile_column);
+    (mask&(1<<i))!=0&&s.tile_index==glyphs[i]
+}
+pub(super) fn surviving_masonry(frame:&VisualWorldFrame,t:&VisualTile)->bool{
+    if owner(frame,t)!=PARK||!park_dressed_walk(&t.source){return false;}
+    let p=local(frame,t);let on_row=(36..40).contains(&p.y);
+    !(on_row&&(44..72).contains(&p.x)
+      || ((48..52).contains(&p.x)||(64..68).contains(&p.x))&&(20..24).contains(&p.y)
+      || on_row&&((8..12).contains(&p.x)||(100..104).contains(&p.x)))
+}
 fn field(s: &VisualTileSource) -> bool {
     if s.tileset_id.as_ref() != "mn_prairie_kanto"
         || !matches!(s.tile_index, 0x11 | 0x80 | 0x81)
@@ -119,12 +155,12 @@ pub(in crate::mesh) fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: I
     let base = if snow {
         [0.75, 0.83, 0.90, 1.]
     } else {
-        [0.61, 0.59, 0.52, 1.]
+        [0.65, 0.62, 0.54, 1.]
     };
     let joint = if snow {
         [0.58, 0.70, 0.78, 1.]
     } else {
-        [0.36, 0.37, 0.34, 1.]
+        [0.39, 0.40, 0.36, 1.]
     };
     let frame = if snow {
         [0.61, 0.75, 0.82, 1.]
@@ -144,7 +180,8 @@ pub(in crate::mesh) fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: I
     let local_n = p.y as f32;
     let stone_x = 2.25;
     let stone_z = 1.5;
-    let gap = 0.045;
+    let gap = 0.032;
+    let bevel = 0.024;
     for iz in ((local_n / stone_z).floor() as i32)..=((local_n + 1.) / stone_z).floor() as i32 {
         let qn = n + (iz as f32 * stone_z - local_n) * dz;
         let qs = qn + stone_z * dz;
@@ -167,9 +204,11 @@ pub(in crate::mesh) fn park_ashlar(mesh: &mut SurfaceMeshData, b: [f32; 4], p: I
             let grain =
                 ((ix.wrapping_mul(73) ^ iz.wrapping_mul(113)).rem_euclid(13) as f32 - 6.) * 0.009;
             let stone = tint(base, 1. + grain);
-            strip(mesh, [qw, qe, qn, qn + gap * dz], joint);
-            strip(mesh, [qw, qw + gap * dx, qn + gap * dz, qs], joint);
-            strip(mesh, [qw + gap * dx, qe, qn + gap * dz, qs], stone);
+            strip(mesh, [qw,qe,qn,qn+gap*dz],joint);
+            strip(mesh, [qw,qw+gap*dx,qn+gap*dz,qs],joint);
+            strip(mesh, [qw+gap*dx,qe,qn+gap*dz,qn+(gap+bevel)*dz],tint(stone,1.09));
+            strip(mesh, [qw+gap*dx,qw+(gap+bevel)*dx,qn+(gap+bevel)*dz,qs],tint(stone,1.06));
+            strip(mesh, [qw+(gap+bevel)*dx,qe,qn+(gap+bevel)*dz,qs],stone);
         }
     }
 }
@@ -350,7 +389,11 @@ fn hedges(mesh: &mut SurfaceMeshData, b: [f32; 4], exposed: [bool; 4], snow: boo
     } else {
         LIMESTONE
     };
-    flat(mesh, b, 0., turf);
+    let turf_start=mesh.positions.len();
+    flat(mesh,b,0.,turf);
+    for (pos,uv) in mesh.positions[turf_start..].iter().zip(&mut mesh.uvs[turf_start..]) {
+        *uv=[66000.+point.x as f32+(pos[0]-w)/u,-90000.+point.y as f32+(pos[2]-n)/((s-n)*0.25)];
+    }
     let [top, right, bottom, left] = exposed;
     let inset = |edge| if edge { 0.23 * u } else { 0. };
     let bounds = [
@@ -360,16 +403,30 @@ fn hedges(mesh: &mut SurfaceMeshData, b: [f32; 4], exposed: [bool; 4], snow: boo
         s - inset(bottom),
     ];
     let [a, b, c, d] = bounds;
-    // Limestone perimeter is connected, not a grid of separate flower boxes.
-    flat(mesh, bounds, 0.18 * u, stone);
-    for (visible, bb) in [
-        (top, [a, b, c, c + 0.22 * u]),
-        (bottom, [a, b, d - 0.22 * u, d]),
-        (left, [a, a + 0.22 * u, c, d]),
-        (right, [b - 0.22 * u, b, c, d]),
+    // Native continuous bed on its original blocked plot, with a soil
+    // interior and dressed limestone coping. The lower mortar course is
+    // continuous; separately chamfer-like inset cap stones and joints are
+    // only on exposed sides (no false box separating adjoining hedges).
+    let soil=if snow {[0.72,0.83,0.88,1.]}else{[0.28,0.21,0.13,1.]};
+    flat(mesh,bounds,0.18*u,soil);
+    let side_z0=c+if top{0.22*u}else{0.};let side_z1=d-if bottom{0.22*u}else{0.};
+    for (visible,horizontal,bb) in [
+        (top,true,[a,b,c,c+0.22*u]),(bottom,true,[a,b,d-0.22*u,d]),
+        (left,false,[a,a+0.22*u,side_z0,side_z1]),(right,false,[b-0.22*u,b,side_z0,side_z1]),
     ] {
-        if visible {
-            boxy(mesh, [bb[0], bb[1], 0., 0.25 * u, bb[2], bb[3]], stone);
+        if !visible||bb[1]<=bb[0]||bb[3]<=bb[2]{continue;}
+        boxy(mesh,[bb[0],bb[1],0.,0.19*u,bb[2],bb[3]],tint(stone,0.82));
+        let length=if horizontal{bb[1]-bb[0]}else{bb[3]-bb[2]};let count=(length/(u*0.90)).ceil().max(1.)as usize;
+        for j in 0..count {
+            let a0=length*j as f32/count as f32;let a1=length*(j+1)as f32/count as f32;let g=0.013*u;
+            let mut c=bb;if horizontal{c[0]+=a0+g;c[1]=bb[0]+a1-g;}else{c[2]+=a0+g;c[3]=bb[2]+a1-g;}
+            if c[1]<=c[0]||c[3]<=c[2]{continue;}
+            let v=tint(stone,0.95+0.04*((point.x+point.y+j as i32).rem_euclid(3))as f32);
+            boxy(mesh,[c[0],c[1],0.19*u,0.225*u,c[2],c[3]],v);
+            let inset=0.025*u;
+            if c[1]-c[0]>2.*inset&&c[3]-c[2]>2.*inset{
+                boxy(mesh,[c[0]+inset,c[1]-inset,0.225*u,0.25*u,c[2]+inset,c[3]-inset],tint(v,1.06));
+            }
         }
     }
     // The authenticated whole rose plot uses an original low clipped
@@ -913,7 +970,7 @@ pub(super) fn append(
         );
     }
     for (p, i) in ordered(&park) {
-        if !park_walk_source(&cells[i].source)
+        if !park_dressed_walk(&cells[i].source)
             || cells[i].priority
             || !free(i, claimed)
             || mesh.authored_cells[i].is_some()
@@ -958,20 +1015,22 @@ pub(super) fn append(
         } else {
             let first = mesh.solid.positions.len();
             park_ashlar(&mut mesh.solid, b, p, snowy);
-            let origin = frame
-                .scenery_grid_origin_at(cells[i].column, cells[i].row)
-                .to_array();
-            for (position, uv) in mesh.solid.positions[first..]
-                .iter()
-                .zip(&mut mesh.solid.uvs[first..])
-            {
-                *uv = super::new_bark::ledge_finish::cliff_material_uv(*position, g, origin);
+            // Dressed park limestone, not a borrowed cliff-rock relief map.
+            // The same paver pigment chart already serves the southern
+            // parterre paths; use continuous real source-space coordinates.
+            for (position, uv) in mesh.solid.positions[first..].iter().zip(&mut mesh.solid.uvs[first..]) {
+                *uv=[66000.+p.x as f32+(position[0]-b[0])/g.tile_width,
+                    -80000.+p.y as f32+(position[2]-b[2])/g.tile_height];
             }
             "northstar/park-ashlar"
         };
         claimed[i] = true;
         mesh.authored_cells[i] = Some(label);
     }
+    // Source-owned low turf is geometry, not the bright green authored 2D
+    // atlas tile stretched across a world-space terrace. Do not wait for
+    // generic donor inference, which misses the canonical park alias.
+    super::new_bark::append_formal_park_lawns(mesh,frame,cells,g,claimed,reserved);
     let full = |p: IVec2| {
         p!=IVec2::new(24,56) // native old oak at (block 6,14)
         && (0..16).all(|j| park.get(&(p+IVec2::new(j%4,j/4))).is_some_and(|i| {
@@ -1850,6 +1909,31 @@ mod tests {
     }
 
     #[test]
+    fn canonical_park_alias_is_modeled_as_turf_at_the_existing_datum() {
+        use bevy::prelude::{Handle,UVec2,Vec2};
+        let mut frame=VisualWorldFrame::default();frame.map_id=PARK.into();frame.grid_size=UVec2::splat(4);frame.tile_size=Vec2::splat(8.);frame.snow_ground=Some(false);
+        frame.tiles=(0..16).map(|i|VisualTile{column:i%4,row:i/4,texture:Handle::default(),animation_frames:None,priority:i==1,source:VisualTileSource{tileset_id:"park".into(),metatile_id:2,tile_index:if i==2{3}else{2},subtile_column:(i%4)as u8,subtile_row:(i/4)as u8}}).collect();
+        let g=GridGeometry{width:4,height:4,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};let cells=frame.tiles.iter().collect::<Vec<_>>();
+        let mut mesh=TerrainMeshData{footing_heights:vec![6.;16],authored_cells:vec![None;16],..Default::default()};mesh.authored_cells[3]=Some("authored/model");
+        let mut claimed=vec![false;16];let reserved=vec![false;16];
+        super::super::new_bark::append_formal_park_lawns(&mut mesh,&frame,&cells,&g,&mut claimed,&reserved);
+        assert_eq!(claimed.iter().filter(|&&b|b).count(),13);assert!(!claimed[1]&&!claimed[2]&&!claimed[3]);assert_eq!(mesh.authored_cells[3],Some("authored/model"));assert_eq!(mesh.footing_heights,vec![6.;16]);
+        assert!(mesh.solid.positions.iter().any(|p|p[1]>6.2));assert!(mesh.solid.positions.iter().all(|p|p[1]>=6.&&p[1]<8.));
+    }
+    #[test]
+    fn formal_lawn_recognizes_the_real_two_lawn_glyphs_but_never_rose_or_water() {
+        for bank in ["park","mn_river_park"] {
+            for (block,glyph,expected_count) in [(2,2,16),(4,1,16),(5,1,12),(0x19,1,8)] {
+                let mut count=0;
+                for y in 0..4 {for x in 0..4 {let s=VisualTileSource{tileset_id:bank.into(),metatile_id:block,tile_index:glyph,subtile_column:x,subtile_row:y};if formal_lawn_source(&s){count+=1;}let mut other=s;other.tile_index=3;assert!(!formal_lawn_source(&other));}}
+                assert_eq!(count,expected_count);
+            }
+            let mut s=VisualTileSource{tileset_id:bank.into(),metatile_id:0x67,tile_index:2,subtile_column:0,subtile_row:2};
+            assert!(formal_lawn_source(&s));s.metatile_id=7;s.tile_index=0x14;assert!(!formal_lawn_source(&s));
+            s.metatile_id=6;s.tile_index=1;assert!(!formal_lawn_source(&s));
+        }
+    }
+    #[test]
     fn park_ashlar_and_boards_are_disjoint_level_native_floor() {
         let area = |m: &SurfaceMeshData| {
             m.indices
@@ -1899,6 +1983,8 @@ mod tests {
         assert!(park_walk_source(&source));
         source.tile_index = 0x14;
         assert!(!park_walk_source(&source));
+        let mut mixed=VisualTileSource{tileset_id:"mn_river_park".into(),metatile_id:0x40,tile_index:0,subtile_column:0,subtile_row:2};
+        assert!(park_dressed_walk(&mixed));mixed.subtile_row=0;assert!(!park_dressed_walk(&mixed));
         source.tile_index = 0x16;
         source.metatile_id = 7;
         assert!(!park_walk_source(&source));

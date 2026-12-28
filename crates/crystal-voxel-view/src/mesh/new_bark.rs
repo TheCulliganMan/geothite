@@ -2781,6 +2781,7 @@ pub(super) fn minneapolis_medical_street(map: &str, [x,z]: [i32;2], t: &VisualTi
     None
 }
 fn outdoor_material(map: &str, source: &VisualTileSource) -> Option<GroundMaterial> {
+    if map=="MnR04C00R00"&&super::minnesota_route_art::formal_lawn_source(source){return Some(GroundMaterial::Lawn);}
     // The winter forest's blue checker is the sliding ice field. Preserve
     // the edge drawings and open channels as distinct surfaces.
     if source.metatile_id == 0x3e
@@ -4208,6 +4209,28 @@ pub(super) fn polish_world_surfaces_from_frame(
         shapes,
         (!frame.source_regions.is_empty() || frame.snow_ground.is_some()).then_some(frame),
     );
+}
+
+/// Render the exact 2D formal lawn footprint before generic atlas fallback.
+/// Actual low bent blades, continuous terrain color and weather are shared
+/// with all other native modeled lawns; no encounter or movement ownership.
+pub(super) fn append_formal_park_lawns(mesh:&mut TerrainMeshData,frame:&crystal_render_api::VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]){
+    const MAP:&str="MnR04C00R00";
+    if cells.len()!=g.width*g.height||claimed.len()!=cells.len()||reserved.len()!=cells.len()||mesh.authored_cells.len()!=cells.len(){return;}
+    if !cells.iter().any(|t|frame.scenery_map_at(t.column,t.row)==MAP){return;}
+    let mut finish=GroundFinish::new_with_sources(&frame.map_id,cells,g,frame.grid_origin.to_array(),Some(frame));
+    for(i,t)in cells.iter().enumerate(){
+        if frame.scenery_map_at(t.column,t.row)!=MAP||!super::minnesota_route_art::formal_lawn_source(&t.source)||t.priority||t.animation_frames.is_some()||claimed[i]||reserved[i]||mesh.authored_cells.get(i).copied().flatten().is_some(){continue;}
+        let origin=frame.scenery_grid_origin_at(t.column,t.row).to_array();
+        let x=origin[0]+t.column as i32;let z=origin[1]+t.row as i32;
+        if x<0||z<0||x>=112||z>=72||t.source.subtile_column as i32!=x%4||t.source.subtile_row as i32!=z%4||frame.boundary_warps.iter().any(|w|w.x==x/2&&w.y==z/2){continue;}
+        let Some(&base)=mesh.footing_heights.get(i)else{continue;};if !base.is_finite(){continue;}
+        finish.select_source_style(MAP,origin,false,false,frame.snow_ground);
+        let(w,e,n,s)=g.bounds(i%g.width,i/g.width);let first=mesh.solid.positions.len();
+        finish.append_surface(&mut mesh.solid,GroundMaterial::Lawn,[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]]);
+        for pos in &mut mesh.solid.positions[first..]{pos[1]+=base;}
+        if mesh.solid.positions.len()>first{claimed[i]=true;mesh.authored_cells[i]=Some("northstar/park-mown-lawn");}
+    }
 }
 
 fn polish_world_surfaces_from_sources(
