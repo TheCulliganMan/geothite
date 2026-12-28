@@ -584,6 +584,17 @@ impl<'a> Native<'a> {
         self.field.block(x,y)==Some(block)&&super::shiner_winter::authentic(&self.field.map.map_name,&self.field.tileset.tileset_id,block,art,glyph,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,self.field.cell(x,y),palette)
             && super::shiner_winter::paint(tile,glyph,self.light,[u,v])
     }
+    pub(super) fn draw_duluth_pontoon(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
+        if self.field.map.map_name!="MnDuluth" || self.field.tileset.tileset_id!="mn_duluth_expanded" || self.field.cell(u.div_euclid(2),v.div_euclid(2))!=Some("FLOOR") || !crystal_core::northstar::harbor_props::pontoon_receipt(u,v,block,u.rem_euclid(4)as usize,v.rem_euclid(4)as usize,glyph.into()) {return false;}
+        let Some(art)=self.layout.get(usize::from(block)*16..usize::from(block)*16+16)else{return false;};
+        if art[(v.rem_euclid(4)*4+u.rem_euclid(4))as usize]!=glyph||tile.priority_from_row.is_some(){return false;}
+        // Retain all original plank joins. Top-face snow only; neither open
+        // Superior water nor metal or safety equipment accepts this pigment.
+        tile.palette=self.light.illuminate([[235,246,250],[211,222,224],[151,153,151],[76,86,99]]);
+        for i in 0..64 {let x=u*8+i as i32%8;let y=v*8+i as i32/8;
+            if tile.indices[i]==1 && super::snow_meadow::hash(x,y,0x86a928e4)>28 {tile.indices[i]=0;}
+        }true
+    }
     pub(super) fn draw_duluth_terrace(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         if self.field.map.map_name!="MnDuluth"||!matches!(block,0x6a|0x6b|0x8d|0x8e|0x8f|0x90){return false;}
         let x=u.div_euclid(2);let y=v.div_euclid(2);

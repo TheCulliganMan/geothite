@@ -5,6 +5,7 @@ mod cabin;
 pub use cabin::{Cabin, Furniture};
 mod family;
 pub mod frontier;
+pub mod harbor_props;
 pub mod weather;
 
 use std::collections::BTreeMap;

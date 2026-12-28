@@ -172,6 +172,46 @@ fn append_shop(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&Visual
     ellipsoid(&mut mesh.solid,v(5.1,4.91,7.78),Vec3::new(0.35*u,0.35*u,0.075*u),frame_color,12);
 }
 
+fn append_watertower(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool],by_map:&HashMap<(&str,IVec2),usize>) {
+    const MAP:&str="MnBrainerd";
+    const GLYPHS:[u16;16]=[0x1e,0x1f,0x1e,0x1f,0x2e,0x2f,0x2e,0x2f,0x2e,0x2f,0x2e,0x2f,0x3e,0x3f,0x3e,0x3f];
+    let o=IVec2::new(108,64);let mut plot=Vec::new();
+    for y in 0..12i32 {for x in 0..8i32 {let Some(&i)=by_map.get(&(MAP,o+IVec2::new(x,y)))else{return;};let s=&cells[i].source;
+        if claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||!matches!(s.tileset_id.as_ref(),"johto"|"mn_outdoor_johto_stairs"|"forest")||s.metatile_id!=5||s.tile_index!=GLYPHS[(y%4*4+x%4)as usize]||s.subtile_row!=y as u8%4||s.subtile_column!=x as u8%4{return;}
+        plot.push(i);
+    }}
+    let base=mesh.footing_heights[plot[0]];if plot.iter().any(|&i|(mesh.footing_heights[i]-base).abs()>0.001){return;}
+    let (w,_,n,_)=g.bounds(plot[0]%g.width,plot[0]/g.width);let u=g.tile_width.min(g.tile_height);let winter=snow(frame,MAP,o+IVec2::new(4,6));
+    for &i in &plot {let (a,b,c,d)=g.bounds(i%g.width,i/g.width);ground(&mut mesh.solid,[a,b,c,d],base,winter);claimed[i]=true;mesh.authored_cells[i]=Some("northstar/brainerd-water-tower");}
+    let center=Vec3::new(w+4.*u,base,n+6.*u);let stone=[0.62,0.46,0.35,1.];let trim=[0.32,0.26,0.25,1.];let copper=[0.19,0.43,0.42,1.];let gold=[0.83,0.60,0.24,1.];
+    for i in 0..6 {let a=i as f32*TAU/6.;let x=center.x+2.55*u*a.cos();let z=center.z+2.55*u*a.sin();
+        boxy(&mut mesh.solid,[x-0.38*u,x+0.38*u,base,base+5.42*u,z-0.38*u,z+0.38*u],stone);
+        for h in [0.15,1.53,2.92,4.25,5.3] {boxy(&mut mesh.solid,[x-0.47*u,x+0.47*u,base+h*u,base+(h+0.17)*u,z-0.47*u,z+0.47*u],trim);}
+    }
+    let ring=|radius:f32,y:f32,k:usize|center+Vec3::new(radius*u*(k as f32*TAU/24.).cos(),y*u,radius*u*(k as f32*TAU/24.).sin());
+    for i in 0..24 {let j=(i+1)%24;
+        for (r,lo,hi,c) in [(3.15,5.35,8.38,stone),(3.27,5.38,5.62,trim),(3.28,8.23,8.52,trim)] {
+            paint(&mut mesh.solid,[ring(r,lo,j),ring(r,lo,i),ring(r,hi,i),ring(r,hi,j)],if i%3==0{tint(c,0.91)}else{c});
+        }
+        paint(&mut mesh.solid,[ring(3.35,8.53,i),ring(0.12,10.42,i),ring(0.12,10.42,j),ring(3.35,8.53,j)],copper);
+        if winter {paint(&mut mesh.solid,[ring(2.96,8.88,i),ring(0.13,10.53,i),ring(0.13,10.53,j),ring(2.96,8.88,j)],SNOW);}
+    }
+    ellipsoid(&mut mesh.solid,center+Vec3::new(0.,10.52*u,0.),Vec3::splat(0.19*u),gold,10);
+    ellipsoid(&mut mesh.solid,center+Vec3::new(0.,7.09*u,3.17*u),Vec3::new(0.75*u,0.75*u,0.13*u),gold,16);
+    ellipsoid(&mut mesh.solid,center+Vec3::new(0.,7.09*u,3.28*u),Vec3::new(0.53*u,0.53*u,0.12*u),copper,12);
+}
+
+fn append_pontoons(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
+    for (i,t) in cells.iter().enumerate(){let map=owner(frame,t);let p=local(frame,t);let s=&t.source;
+        if map!="MnDuluth"||s.tileset_id.as_ref()!="mn_duluth_expanded"||claimed[i]||reserved[i]||mesh.authored_cells[i].is_some()||!crystal_core::northstar::harbor_props::pontoon_receipt(p.x,p.y,s.metatile_id,s.subtile_column as usize,s.subtile_row as usize,s.tile_index){continue;}
+        let winter=snow(frame,map,p);let base=mesh.footing_heights[i];let (w,e,n,d)=g.bounds(i%g.width,i/g.width);let u=g.tile_width.min(g.tile_height);
+        boxy(&mut mesh.solid,[w,e,base-0.17*u,base,n,d],WOOD);
+        for k in 0..3 {let v=n+(d-n)*k as f32/3.;let z=n+(d-n)*(k+1)as f32/3.;
+            flat(&mut mesh.solid,[w,e,v,z-0.025*u],base+0.002*u,if winter{[0.81,0.88,0.92,1.]}else{tint(WOOD,1.1+0.06*k as f32)});}
+        claimed[i]=true;mesh.authored_cells[i]=Some("northstar/duluth-native-pontoon");
+    }
+}
+
 pub(super) fn append_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {
     let by_map: HashMap<_,_> = cells.iter().enumerate().map(|(i,t)| ((owner(frame,t),local(frame,t)),i)).collect();
     for (origin,width,blocks,green) in [(IVec2::new(108,44),12,&RED[..],false),(IVec2::new(24,0),16,&GREEN[..],true)] {
@@ -210,6 +250,8 @@ pub(super) fn append_yards(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cel
         }
     }
     append_shop(mesh,frame,cells,g,claimed,reserved,&by_map);
+    append_watertower(mesh,frame,cells,g,claimed,reserved,&by_map);
+    append_pontoons(mesh,frame,cells,g,claimed,reserved);
 }
 
 pub(super) fn append(mesh:&mut TerrainMeshData,frame:&VisualWorldFrame,cells:&[&VisualTile],g:&GridGeometry,claimed:&mut[bool],reserved:&[bool]) {

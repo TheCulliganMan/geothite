@@ -20,6 +20,7 @@ pub(in crate::bevy_shell) struct HarborView {
     left: i32,
     top: i32,
     night: bool,
+    snow: bool,
     floating: bool,
     freighter: bool,
 }
@@ -30,6 +31,7 @@ impl HarborView {
         start_x: i16,
         start_y: i16,
         time: &str,
+        snow: bool,
     ) -> Option<Self> {
         if map.map_name != "MnDuluth"
             || map.attributes.tileset_name != "mn_duluth_expanded"
@@ -85,6 +87,7 @@ impl HarborView {
             left: offset(start_x),
             top: offset(start_y),
             night: matches!(time, "nite" | "night"),
+            snow,
             floating,
             freighter,
         })
@@ -192,9 +195,9 @@ impl Traffic {
         self.underlay.clear();
         self.view = view;
         if let Some(view) = view {
-            pier::draw(view.left, view.top, view.night, view.floating, data);
+            pier::draw(view.left, view.top, view.night, view.snow, view.floating, data);
             if view.freighter {
-                pier::gangway(view.left, view.top, view.night, data);
+                pier::gangway(view.left, view.top, view.night, view.snow, data);
             }
         } else {
             self.visit = None;
