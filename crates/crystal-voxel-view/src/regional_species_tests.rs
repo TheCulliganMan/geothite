@@ -535,6 +535,11 @@ fn verdigrim_native_wolf_ore_anatomy_keeps_four_feet_mandible_and_tail_attached(
         rig.sample_into(clip,rig.clip(clip).duration*frame as f32/12.,Playback::Clamp,&mut pose).expect("original native wolf clip");
         check_attachments(&rig,&pose,frame);
     }}
+    for frame in 0..=12 {
+        let t=frame as f32/12.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
 }
 
 #[test]

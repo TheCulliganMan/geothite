@@ -831,6 +831,37 @@ mod tests {
     }
 
     #[test]
+    fn verdigrim_float_copper_has_green_crust_across_actual_rear_high_points() {
+        let parts=&VERDIGRIM.parts;
+        assert_eq!(parts.len(),20);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16178);
+        let all=parts.iter().flat_map(|p|&p.pigments);
+        let dominant_green=all.clone().filter(|w|w[2]>w[1].max(w[0])).count();
+        let dominant_copper=all.filter(|w|w[1]>w[2].max(w[0])).count();
+        assert!(dominant_green>10_000&&dominant_copper>4_000);
+        let rear=|name:&str| {
+            let p=parts.iter().find(|p|p.name==name).unwrap();
+            let visible=p.positions.iter().zip(&p.pigments)
+                .filter(|(p,_)| p[2]<0.&&p[1]>50.);
+            let green=visible.clone().filter(|(_,w)|w[2]>w[1]).count();
+            let copper=visible.filter(|(_,w)|w[1]>w[2]).count();
+            (green,copper)
+        };
+        let (green, copper)=rear("continuous floated-copper body");
+        assert!(green>190&&copper>100&&green>copper,
+            "rear body must visibly oxidize, not orange with green only below");
+        let (green, copper)=rear("single fused nugget tail");
+        assert!(green>230&&copper>60&&green>copper*2);
+        for p in parts.iter().filter(|p|p.name=="rounded copper shoulder nugget") {
+            let visible=p.positions.iter().zip(&p.pigments)
+                .filter(|(p,_)|p[0].abs()>16.&&p[1]>65.);
+            assert!(visible.clone().filter(|(_,w)|w[2]>w[1]).count()>115);
+            assert!(visible.filter(|(_,w)|w[1]>w[2]).count()>150,
+                "large exposed copper lobe remains inside real green patina");
+        }
+    }
+
+    #[test]
     fn native_sturgeon_sculpts_keep_four_barbels_and_unequal_animated_tail() {
         for (name, dorsal) in [("scutlet", 3), ("barbelisk", 5)] {
             let selected = STURGEON.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
