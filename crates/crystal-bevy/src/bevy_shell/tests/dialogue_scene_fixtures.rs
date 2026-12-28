@@ -1160,6 +1160,9 @@ fn cinematic_ellis_reunion_jo_thanks_player_after_real_rescue() -> anyhow::Resul
     let jo=snap.visible_object_runtime_tiles[JO];let ellis=snap.visible_object_runtime_tiles[ELLIS];
     assert_eq!((jo.x,jo.y),(23,36));assert_eq!((ellis.x,ellis.y),(24,36));
     assert!(!event(&c,REUNION));
+    #[cfg(feature="voxel-view")]
+    { c=super::prairie_story::named_witness_world_parity(c,&[(JO,"mn_story_jo",(23,36)),(ELLIS,"mn_local_dispatcher",(24,36))])?; }
+    assert!(!event(&c,REUNION),"3D must not consume the real reunion receipt");
     c=super::minneapolis::capture(c,"NORTHSTAR_CHARACTER_ART","minneapolis-ellis-jo-reunion")?;
     page(&mut c,"MnN2SouthReunionThanksText");
     assert!(!event(&c,REUNION));

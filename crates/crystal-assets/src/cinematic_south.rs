@@ -1294,6 +1294,33 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             ],
         );
     }
+    // The original south scene took a step AWAY from the arriving player;
+    // all other arrival copies appeared already facing the wrong way. Use
+    // real clear approach lanes on the native city's two-wide streets.
+    // Each actor walks toward the player before speaking, whichever real
+    // seam or Center exit led here. The old staging remains a fallback if
+    // a room's source geometry changes; no new triggers, flags or footprints.
+    for (entry, walk, start, lane, steps) in [
+        ("MnN2SouthJoSouth", "MnN2SouthJoRunSouth", (41u16,59u16),
+            &[(41u16,59u16),(41,60),(41,61)][..], &["DOWN","DOWN"][..]),
+        ("MnN2SouthJoNorth", "MnN2SouthJoRunNorth", (41u16,4u16),
+            &[(41u16,4u16),(41,3),(41,2)][..], &["UP","UP"][..]),
+        ("MnN2SouthJoEast", "MnN2SouthJoRunEast", (75u16,37u16),
+            &[(75u16,37u16),(76,37),(77,37)][..], &["RIGHT","RIGHT"][..]),
+        ("MnN2SouthJoCenter", "MnN2SouthJoRunCenter", (65u16,27u16),
+            &[(65u16,27u16),(64,27),(63,27),(62,27)][..], &["LEFT","LEFT","LEFT"][..]),
+    ] {
+        if lane.iter().all(|&(x,y)| staging_floor(data,room,x,y,&[GUIDE])) {
+            movement(room,walk,steps);
+            put(room,entry,vec![
+                c("moveobject", &[GUIDE,&start.0.to_string(),&start.1.to_string()]),
+                c("appear", &[GUIDE]),
+                c("applymovement", &[GUIDE,walk]),
+                c("faceobject", &[GUIDE,"PLAYER"]),
+                c("sjump", &["MnN2SouthJoWords"]),
+            ]);
+        }
+    }
     let mut meet = page("MnN2SouthJoStreetText");
     meet.extend([
         c("setevent", &[JO]),
@@ -1301,19 +1328,58 @@ fn metro(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
         end(),
     ]);
     put(room, "MnN2SouthJoWords", meet);
-    put(
-        room,
-        "MnN2SouthJoMeet",
-        vec![
-            c("readvar", &["VAR_YCOORD"]),
-            c("ifequal", &["63", "MnN2SouthJoSouth"]),
-            c("ifequal", &["0", "MnN2SouthJoNorth"]),
-            c("readvar", &["VAR_XCOORD"]),
-            c("ifequal", &["79", "MnN2SouthJoEast"]),
-            c("ifequal", &["63", "MnN2SouthJoCenter"]),
+    // Exact Center return is (63,26), not every map position with x=63.
+    // An older save leaving any real city building can hear the same witness
+    // from nearby native sidewalk rather than Jo speaking across town.
+    let returns = room.events.warps.iter()
+        .filter(|w| w.target_map_constant == "MN_MINNEAPOLIS")
+        .map(|w| (w.x,w.y)).collect::<std::collections::BTreeSet<_>>();
+    let mut by_x: BTreeMap<u16,Vec<(u16,String)>> = BTreeMap::new();
+    for (x,y) in returns {
+        if (x,y)==(63,26) { continue; }
+        let mut choice = None;
+        for (dx,dy,step) in [(0i32,1i32,"UP"),(1,0,"LEFT"),(-1,0,"RIGHT"),(0,-1,"DOWN")] {
+            let at = |d:i32| -> Option<(u16,u16)> {
+                Some((u16::try_from(i32::from(x)+dx*d).ok()?,u16::try_from(i32::from(y)+dy*d).ok()?))
+            };
+            for distance in [3,2] {
+                if let (Some(start),Some(next)) = (at(distance),at(distance-1))
+                    && staging_floor(data,room,start.0,start.1,&[GUIDE])
+                    && staging_floor(data,room,next.0,next.1,&[GUIDE])
+                { choice=Some((start,step));break; }
+            }
+            if choice.is_some() { break; }
+        }
+        let Some((start,step))=choice else {continue;};
+        let label=format!("MnN2SouthJoDoor{x}Y{y}");
+        let walk=format!("{label}Walk");
+        movement(room,&walk,&[step]);
+        put(room,&label,vec![
+            c("moveobject", &[GUIDE,&start.0.to_string(),&start.1.to_string()]),
+            c("appear", &[GUIDE]),
+            c("applymovement", &[GUIDE,&walk]),
+            c("faceobject", &[GUIDE,"PLAYER"]),
             c("sjump", &["MnN2SouthJoWords"]),
-        ],
-    );
+        ]);
+        by_x.entry(x).or_default().push((y,label));
+    }
+    by_x.entry(63).or_default().push((26,"MnN2SouthJoCenter".into()));
+    let mut dispatch=vec![c("readvar", &["VAR_YCOORD"]),
+        c("ifequal", &["63","MnN2SouthJoSouth"]),
+        c("ifequal", &["0","MnN2SouthJoNorth"]),
+        c("readvar", &["VAR_XCOORD"]),
+        c("ifequal", &["79","MnN2SouthJoEast"]),
+    ];
+    for (x,cases) in by_x {
+        let label=format!("MnN2SouthJoDoorsX{x}");
+        dispatch.push(c("ifequal", &[&x.to_string(),&label]));
+        let mut checks=vec![c("readvar", &["VAR_YCOORD"])];
+        for (y,scene) in cases {checks.push(c("ifequal", &[&y.to_string(),&scene]));}
+        checks.push(c("sjump", &["MnN2SouthJoWords"]));
+        put(room,&label,checks);
+    }
+    dispatch.push(c("sjump", &["MnN2SouthJoWords"]));
+    put(room,"MnN2SouthJoMeet",dispatch);
     put(
         room,
         GUIDE,

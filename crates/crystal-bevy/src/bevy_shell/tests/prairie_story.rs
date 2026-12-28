@@ -1046,3 +1046,120 @@ fn cinematic_early_native_reading_and_freight_papers_are_acted() -> anyhow::Resu
     assert_actor(&c, "MN_MP_DISPATCHER_PARTNER", 6, 3)?;
     Ok(())
 }
+
+// Publish the *actual open witness page* through the optional 3D actor
+// extractor: the world tile and pose must still be the native 2D object,
+// not a view-specific prop or merely a source art lookup.
+#[cfg(feature = "voxel-view")]
+pub(super) fn named_witness_world_parity(c: VisibleShellController, expected: &[(&str,&str,(i16,i16))]) -> anyhow::Result<VisibleShellController> {
+    use bevy::prelude::{Transform, Vec2};
+    use crystal_render_api::{VisualActorId, VisualPokemonDimensions, VisualSurfRider, VisualWorldFrame};
+    use super::super::{BevyRuntimeShell, VisibleObjectSprite, install_world_actor_publication, visual_facing};
+    let mut app=super::menu_render_test_app(c.shell);
+    app.init_resource::<VisualWorldFrame>()
+        .init_resource::<VisualPokemonDimensions>()
+        .init_resource::<VisualSurfRider>()
+        .init_resource::<crystal_voxel_view::VoxelViewSettings>();
+    app.world_mut().resource_mut::<crystal_voxel_view::VoxelViewSettings>().enabled=true;
+    install_world_actor_publication(&mut app);
+    for _ in 0..3 {app.update();}
+    for &(id,role,tile) in expected {
+        let (index, source, facing, classic_center) = {
+            let world=app.world_mut();
+            let (actor,transform)=world.query::<(&VisibleObjectSprite,&Transform)>()
+                .iter(world).find(|(actor,_)|actor.object_identifier.as_deref()==Some(id))
+                .expect("actual visible native actor, not a generic model");
+            (actor.object_index,actor.source_id.clone(),actor.world_facing,transform.translation.truncate())
+        };
+        let frame=app.world().resource::<VisualWorldFrame>();
+        assert!(frame.active && frame.validate().is_ok());
+        let actor=frame.actors.iter().find(|a|a.id==VisualActorId::Object(index as u32)).expect("3D same native object slot");
+        assert_eq!(actor.source_id,source);assert_eq!(source.as_ref(),role);
+        assert_eq!(actor.facing,Some(visual_facing(facing)));
+        assert_eq!(classic_center,actor.center-frame.view_center);
+        assert_eq!(crystal_voxel_view::authored_actor_source(source.as_ref()),Some(role));
+        let foot=crystal_voxel_view::actor_foot(actor)+Vec2::Y*frame.tile_size.y;
+        let cell=crystal_voxel_view::tile_at_visual_point(frame,foot+Vec2::Y*0.01).expect("actor actual world tile");
+        let local=frame.grid_origin+cell.as_ivec2();
+        assert_eq!((local.x.div_euclid(2),local.y.div_euclid(2)),(i32::from(tile.0),i32::from(tile.1)));
+    }
+    let shell=app.world_mut().remove_resource::<BevyRuntimeShell>().expect("retain native open dialogue");
+    assert!(shell.last_error.is_none());
+    Ok(VisibleShellController{shell})
+}
+
+#[test]
+#[ignore = "local modern post-convoy Minneapolis approach, 2D/3D witness and Continue only"]
+fn cinematic_jo_actual_city_seam_approach_once_and_world_pose() -> anyhow::Result<()> {
+    use crystal_core::world::map::Direction;
+    const JO:&str="EVENT_MN_N2_JO_MET";
+    const SEARCH:&str="EVENT_MN_N2_JO_SEARCH_STARTED";
+    const ACTOR:&str="MnN2SouthJoStreet";
+    for (route,start,key,landing,stage,facing,stem) in [
+        ("MnR03C00R00",(20,0),GameButton::Up,(40,63),(41,61),Direction::Down,"06-jo-south-west"),
+        ("MnR03C00R00",(21,0),GameButton::Up,(41,63),(41,61),Direction::Down,"07-jo-south-east"),
+        ("MnR05C00R02",(22,15),GameButton::Down,(40,0),(41,2),Direction::Up,"08-jo-north-west"),
+        ("MnR05C00R02",(23,15),GameButton::Down,(41,0),(41,2),Direction::Up,"09-jo-north-east"),
+        ("MnR04C00R00",(0,18),GameButton::Left,(79,36),(77,37),Direction::Right,"10-jo-east-north"),
+        ("MnR04C00R00",(0,19),GameButton::Left,(79,37),(77,37),Direction::Right,"11-jo-east-south"),
+    ] {
+        let (root,r,mut c)=fixture(route,start,true);
+        c.shell.shell.award_badge(super::super::RuntimeBadgeRegion::Johto,1)?;
+        let state=c.shell.shell.session_mut().state_mut();
+        for flag in ["EVENT_MN_GYM_2_DEFEATED","EVENT_MN_N2_R3_CONVOY_ACTIVE","EVENT_MN_N2_CONVOY_LEFT","EVENT_MN_N2_CONVOY_TAIL_DEFEATED"] {state.flags.set_event_flag(flag,true)?;}
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        travel(&mut c,key,"MnMinneapolis",landing);
+        super::northstar_ice_lair::page(&mut c,"MnN2SouthJoStreetText");
+        let before=c.snapshot()?;let tile=before.visible_object_runtime_tiles[ACTOR];
+        assert_eq!((tile.x,tile.y),stage,"{stem}: exact staged witness tile");
+        assert_eq!(before.visible_object_facings[ACTOR],facing,"{stem}: approaches/faces player");
+        assert!((tile.x-before.overworld.tile.x).abs()<=3 && (tile.y-before.overworld.tile.y).abs()<=3);
+        assert!(!event(&c,JO)&&!event(&c,SEARCH));
+        #[cfg(feature="voxel-view")]
+        { c=named_witness_world_parity(c,&[(ACTOR,"mn_story_jo",stage)])?; }
+        assert!(!event(&c,JO),"view publication cannot consume the receipt");
+        c=story_proof_read(c,"MnN2SouthJoStreetText",stem,&["ELLIS","Rail Dispatch","home","west bank"],&[ACTOR],true)?;
+        assert!(event(&c,JO));assert!(!event(&c,SEARCH));
+        c=continued(c,&root,&r,stem);
+        assert!(event(&c,JO));assert!(!event(&c,SEARCH));
+        assert!(c.snapshot()?.ui.text.is_none(),"witness cannot replay on Continue");
+        assert!(!c.has_pending_script_work());
+        assert!(!event(&c,"EVENT_MN_ICE_CAPTIVE_RESCUED"));
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "local actual Center, Bridge Home and Cedar Home exits only"]
+fn cinematic_jo_real_city_door_returns_never_speak_across_town() -> anyhow::Result<()> {
+    const ACTOR:&str="MnN2SouthJoStreet";
+    const JO:&str="EVENT_MN_N2_JO_MET";
+    for (room,landing,stage,stem) in [
+        ("MnMinneapolisPokecenter1F",(63,26),(62,27),"12-jo-center-return"),
+        ("MnMinneapolisBridgeHome",(25,24),(26,24),"13-jo-bridge-home-return"),
+        ("MnMinneapolisCedarHome",(63,52),(65,52),"14-jo-cedar-home-return"),
+    ] {
+        let (_,r)=load();
+        let m=&r.data().maps[room];
+        let warp=m.events.warps.iter().find(|w|w.target_map_constant=="MN_MINNEAPOLIS")
+            .expect("actual city exit mat");
+        let start=(i16::try_from(warp.x)?,i16::try_from(warp.y)?-1);
+        let (root,r,mut c)=fixture(room,start,true);
+        c.shell.shell.award_badge(super::super::RuntimeBadgeRegion::Johto,1)?;
+        let state=c.shell.shell.session_mut().state_mut();
+        for flag in ["EVENT_MN_GYM_2_DEFEATED","EVENT_MN_N2_R3_CONVOY_ACTIVE","EVENT_MN_N2_CONVOY_LEFT","EVENT_MN_N2_CONVOY_TAIL_DEFEATED"] {state.flags.set_event_flag(flag,true)?;}
+        mark_runtime_snapshot_dirty(&mut c.shell);
+        travel(&mut c,GameButton::Down,"MnMinneapolis",landing);
+        super::northstar_ice_lair::page(&mut c,"MnN2SouthJoStreetText");
+        let tile=c.snapshot()?.visible_object_runtime_tiles[ACTOR];
+        assert_eq!((tile.x,tile.y),stage,"{stem}: exact local witness, not a remote Center copy");
+        #[cfg(feature="voxel-view")]
+        {c=named_witness_world_parity(c,&[(ACTOR,"mn_story_jo",stage)])?;}
+        assert!(!event(&c,JO));
+        c=story_proof_read(c,"MnN2SouthJoStreetText",stem,&["ELLIS","Rail Dispatch","home","west bank"],&[ACTOR],true)?;
+        assert!(event(&c,JO));
+        c=continued(c,&root,&r,stem);
+        assert!(c.snapshot()?.ui.text.is_none());
+    }
+    Ok(())
+}
