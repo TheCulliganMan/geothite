@@ -2480,6 +2480,10 @@ fn build_terrain_mesh_internal_with_background(
                 continue;
             }
             if authored_enabled && images.is_some()
+                && northstar_room_relief::append_deck_floor_cell(&mut mesh,frame,&original_cells,&geometry,index) {
+                continue;
+            }
+            if authored_enabled && images.is_some()
                 && winona_field_station::append_floor_cell(&mut mesh, frame, &original_cells, &geometry, index, source_shapes[index]) {
                 continue;
             }

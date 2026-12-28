@@ -42,6 +42,7 @@ mod north_bell;
 #[path = "northstar_room_relief/north_bell_deck.rs"]
 mod north_bell_deck;
 pub(super) use north_bell_deck::append_if_owned as append_north_bell_deck_shell;
+pub(super) use north_bell::append_deck_floor_cell;
 #[path = "northstar_room_relief/presentation.rs"]
 mod presentation;
 #[path = "northstar_room_relief/signature.rs"]
