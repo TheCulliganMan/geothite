@@ -2,6 +2,8 @@
 
 #[path = "service_interiors_qa.rs"]
 mod service_interiors_qa;
+#[path = "native_tile_inventory.rs"]
+mod native_tile_inventory;
 #[path = "guide_actors.rs"]
 mod actors;
 #[path = "guide_cast.rs"]
