@@ -4730,6 +4730,22 @@ fn polish_world_surfaces_from_sources(
             minnesota_banks::divider_face(&mut mesh.solid, positions, normal, geometry);
             continue;
         }
+        // Actual native Rochester pine halves use a stock Modern path donor;
+        // the path/paver classifier must not reassign that borrowed texture's
+        // ground material to their already claimed WALL woodland footprint.
+        // Require the complete half-crown, exact owner and original full-cell
+        // level face; all neighboring public path and plaza faces stay stone.
+        if normal == [0.,1.,0.] && !background_floor
+            && let Some(i)=owned
+            && super::rochester_forest_backing::complete(map,map_origin,i,cells,geometry,&mesh.authored_cells,frame)
+        {
+            let(w,e,n,s)=geometry.bounds(i%geometry.width,i/geometry.width);
+            let y=positions[0][1];
+            if positions==[[w,y,n],[w,y,s],[e,y,s],[e,y,n]] {
+                finish.append_surface(&mut mesh.solid,GroundMaterial::Lawn,positions);
+                continue;
+            }
+        }
         let material = sampled_cell(&uvs, geometry).and_then(|i| {
             let t = cells[i];
             // Animated foreground and priority overlays remain their actual

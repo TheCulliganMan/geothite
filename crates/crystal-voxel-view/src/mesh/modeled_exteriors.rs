@@ -2724,6 +2724,17 @@ mod tests {
             assert!(append_tree_with_groves(&mut mesh,&cells,&shapes,&g,owner,plots[0],&mut claimed,local,Some(&mut recipes)));
             assert_eq!(recipes.len(),1);assert_eq!(recipes[0].coordinates,[0,40]);
             assert_eq!(claimed.iter().filter(|&&v|v).count(),8);assert!(mesh.footing_heights.iter().all(|h|*h==0.));
+            // The exact path sample remains valid for placement, but its
+            // civic material may not stamp a squared pavement under the pine.
+            for i in 2..10 {assert!(super::super::rochester_forest_backing::complete(owner,local,i,&cells,&g,&mesh.authored_cells,Some(&frame)));}
+            assert!(!super::super::rochester_forest_backing::complete(owner,local,0,&cells,&g,&mesh.authored_cells,Some(&frame)));
+            let mut corrupted=mesh.authored_cells.clone();corrupted[4]=None;
+            assert!(!super::super::rochester_forest_backing::complete(owner,local,2,&cells,&g,&corrupted,Some(&frame)));
+            let footing=mesh.footing_heights.clone();
+            super::super::new_bark::polish_world_surfaces_from_frame(&mut mesh,&frame,&cells,&g,&shapes);
+            assert_eq!(mesh.footing_heights,footing);
+            assert!(mesh.solid.uvs.iter().any(|uv|uv[0]>65000. && uv[1] < -89000.));
+            assert!(!mesh.solid.uvs.iter().any(|uv|uv[0]>65000. && (-81000. .. -79000.).contains(&uv[1])));
             let GroveFamily::Minnesota{tree,..}=recipes[0].family else{panic!("actual regional pine");};
             if snow {assert_eq!(tree,clear.unwrap().winter_form());}
             else {assert!(matches!(tree,Tree::ScreenSpruce|Tree::ScreenCedar));clear=Some(tree);}
