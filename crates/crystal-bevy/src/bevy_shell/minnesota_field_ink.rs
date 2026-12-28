@@ -447,7 +447,7 @@ pub(super) fn sheet<'a>(
         landscape.cabin_ground(&mut classic.tiles);
     }
     classic.south = world_art_south::Art::new(source, layout, &classic.tiles, classic.snow);
-    classic.northern_floor = northern_floor::Art::new(source, layout, ground);
+    classic.northern_floor = northern_floor::Art::new(source, layout, tiles, ground);
     classic.north_civic = north_civic::Art::new(source, layout, &classic.tiles, classic.snow);
     classic
 }
