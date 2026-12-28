@@ -72,7 +72,24 @@ def curve(species,name,joint,rows,sides,control,width,depth,colour):
  def sample(t,a):
   p,lateral,normal=frames[round(t*rows)];u=math.cos(a);f=math.sin(a);r=wave(t)**.48
   r*=1+.025*(.5+.5*math.cos(8*a+13*t))**3
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  w,d=width(t),depth(t)
+  if species=='thundraze' and name=='swept shaggy shoulder mane lock':
+   # Actual layered hair curls, not smooth ropes. Flatten the thickness
+   # and form two flowing locks along each existing shoulder centerline;
+   # roots and tips remain on the unchanged body owner.
+   fur=(.5+.5*math.cos(5*a+14*t))**3*wave(t)
+   w*=1+.16*fur
+   d*=.70+.20*fur
+  if species=='thundraze' and name=='weight bearing bison leg':
+   # The muscular upper leg meets the mane; the visible lower shin
+   # tapers before the existing separate cloven toes. Sculpt the hock
+   # and a narrow tufted cuff directly, not a stacked cylinder.
+   tuft=(.5+.5*math.cos(6*a+15*t))**4
+   upper=smoothstep((.62-t)*3.2)
+   cuff=math.exp(-((t-.84)/.095)**2)
+   w*=.80+.22*upper+.14*cuff*tuft
+   d*=.88+.13*upper+.10*cuff*tuft
+  return tuple(p+r*(w*u*lateral+d*f*normal)),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 
@@ -115,6 +132,11 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
         # The lightning pattern is an actual bright zigzag around the adult
         # shoulder on both flanks, echoing source bands not generic sparks.
         if storm:
+            # The old body belly touched the ground lower than the
+            # actual hooves. Raise the real ventral barrel into a
+            # weight-bearing animal shape, retaining the existing high
+            # shoulder, rear taper and leg root attachment.
+            if yy<26: yy=26-(26-yy)*.28
             gold,_=thunder_planes((z+24)/82,a)
             # The underlying pelt retains the same broad lightning
             # paths when a small sliver is visible between mane locks.
@@ -137,6 +159,9 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             yy+=r*f*1.4*edge
             # Preserve the original exact mature physical height.
             yy=51.+(yy-51.)*.977165
+            # The lower shaggy cloak follows the new belly clearance;
+            # its original highest ridge and three gold planes stay put.
+            if yy<25: yy=25-(25-yy)*.34
             # Exact original yellow ink fills broad crest stripes;
             # dark fur separates them clearly in every oblique view.
             light=.98*gold+.04*(1-gold)
@@ -211,7 +236,11 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
             def legcol(t,u,f):
                 hair=(.5+.5*math.cos(6*PI*u+18*t))**8
                 light=(.69 if calf else .42)*(1-.35*t)
-                if storm:light=.22+.2*hair*smoothstep((.5-t)*3)
+                if storm:
+                    # Original adult has small actual golden cuff
+                    # accents on its black weight-bearing limbs.
+                    cuff=smoothstep((.10-abs(t-.84))/.05)*(.55+.45*hair)
+                    light=.07+.15*hair*smoothstep((.5-t)*3)+.80*cuff
                 return pigment(.02,.94*light,.95*(1-light)+.03*hair)
             curve(species,'weight bearing bison leg',owner,24,20,ctrl,lambda t:(13 if front else 11)-5*t,lambda t:10-3.5*t,legcol)
             # Each hoof has two physically separate rounded cloven digits
@@ -220,7 +249,11 @@ for stage,species in enumerate(('sodcalf','rumblehide','thundraze')):
                 def hoof(t,a):
                     u,f=math.cos(a),math.sin(a);r=wave(t)**.31
                     x=side*(xx+4)+digit*4.2+r*(5.5-1.2*t)*u
-                    yy=1+13*t
+                    # The adult's corrected belly no longer owns
+                    # support. Its existing cloven toe is now the
+                    # actual floor at the exact prior native minimum.
+                    ground=.94922 if storm else 1.
+                    yy=ground+(14-ground)*t
                     zz=z-3+r*(9.5-1.8*t)*f+1.5*(1-t)
                     shade=.84+.13*smoothstep((-f-.15)*3)
                     return (x,yy,zz),pigment(.025*smoothstep(f),.06*(1-shade),.94*shade)
