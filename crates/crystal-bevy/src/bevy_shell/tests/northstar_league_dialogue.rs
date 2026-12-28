@@ -472,3 +472,42 @@ fn champion_ceremonial_court_player_camera() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn champion_first_victory_yields_native_center_lane_to_hall() -> anyhow::Result<()> {
+    const MAP: &str = "MnLeagueChampion";
+    const CASEY: &str = "MNLEAGUECHAMPION_NPC1";
+    let (root, r, mut c) = setup(MAP,[13,10],false,4);
+    straight_up_step(&mut c, MAP,13,9);
+    page(&mut c,"MnLeagueChampionBeforeText");
+    let id=accept_first_match(&mut c,&r,5);
+    assert!(try_league_battle(&mut c,&r,id,5));
+    finish(&mut c);
+    at(&mut c,MAP,(13,9));
+    assert!(event(&c,ACTIVE));
+    assert_eq!(run(&c),5);
+    assert!(!event(&c,CHAMPION),"only the Hall records the title");
+    let pose=crystal_core::world::map::TilePosition::new(15,7);
+    assert_eq!(c.snapshot()?.visible_object_runtime_tiles[CASEY],pose);
+    if let Some(folder)=std::env::var_os("NORTHSTAR_STORY_PROOF_DIR") {
+        let dir=std::path::PathBuf::from(folder);std::fs::create_dir_all(&dir)?;
+        c.save(dir.join("21-casey-yields-hall.crystalsave"))?;
+        c=super::super::minneapolis::capture(c,"NORTHSTAR_STORY_PROOF_DIR","21-casey-yields-hall")?;
+    }
+    // Save/Continue preserves the live actor roster; a new room entry uses the
+    // original authored actor source, not a permanently rewritten event tile.
+    c=continued(c,&root,&r,"champion-yield-local-win");
+    assert_eq!(c.snapshot()?.visible_object_runtime_tiles[CASEY],pose);
+    for y in (2..9).rev() {
+        straight_up_step(&mut c,MAP,13,y);
+    }
+    until_map(&mut c,GameButton::Up,"MnLeagueHallOfFame");
+    assert_eq!(run(&c),5);
+    assert!(!event(&c,CHAMPION));
+    let (_,_,mut rematch)=setup(MAP,[13,10],true,4);
+    assert_eq!(rematch.snapshot()?.visible_object_runtime_tiles[CASEY],crystal_core::world::map::TilePosition::new(13,8));
+    straight_up_step(&mut rematch,MAP,13,9);
+    page(&mut rematch,"MnLeagueChampionRematchText");
+    assert_eq!(run(&rematch),4);
+    Ok(())
+}
