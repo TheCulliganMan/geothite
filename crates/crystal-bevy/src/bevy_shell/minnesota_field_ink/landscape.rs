@@ -82,6 +82,23 @@ impl Light {
     }
 }
 
+// All cells must still match the authored parked-tractor parcel, not simply
+// one reused orchard donor. Coordinates here are 16px movement squares.
+fn farm_machine_plot(blocks: &[u16], width: usize, x: i32, y: i32) -> bool {
+    let plots: [(i32,i32,i32,&[u16]);2] = [
+        (27,11,3,&[0x95,0x86,0x93,0x96,0x98,0x95,0x93,0x96,0x93]),
+        (6,0,4,&[0x95,0x98,0x95,0x95,0x98,0x95,0x94,0x93]),
+    ];
+    plots.into_iter().any(|(bx,by,w,recipe)| {
+        let h = recipe.len() as i32 / w;
+        if !(2*bx..2*(bx+w)).contains(&x) || !(2*by..2*(by+h)).contains(&y) { return false; }
+        recipe.iter().enumerate().all(|(i,&b)| {
+            let px=bx as usize+i%w as usize; let py=by as usize+i/w as usize;
+            px<width && blocks.get(py*width+px)==Some(&b)
+        })
+    })
+}
+
 pub(super) struct Landscape<'a> {
     light: Light,
     portage: Option<seasonal_palette::Portage>,
@@ -261,7 +278,10 @@ impl<'a> Landscape<'a> {
             .and_then(|s| s[q as usize]);
         match stand {
             Some(Stand::Tree) => {
-                grove::draw(tile, self.snow || !self.farm, x, y, |col, row| {
+                grove::draw(tile, self.snow, self.farm, x, y, |col, row| {
+                    // The entire authenticated tractor plot is scenery, not a tree.
+                    // Crown anchors must not stagger or bleed into its replaced cells.
+                    if self.farm && farm_machine_plot(self.blocks,self.width,col,row) { return false; }
                     if col == x.div_euclid(2) && row == y.div_euclid(2) {
                         return true;
                     }
@@ -283,7 +303,7 @@ impl<'a> Landscape<'a> {
                 }
             }
             Some(Stand::Headbutt) => {
-                grove::headbutt(tile, x, y);
+                grove::headbutt(tile, x, y, self.snow);
                 if !self.snow {
                     tile.palette = super::seasons::PINES;
                 }
@@ -386,4 +406,19 @@ impl Edges {
 pub(super) fn variation(x: i32, y: i32) -> usize {
     let n = (x as u32).wrapping_mul(0x9e37_79b9) ^ (y as u32).wrapping_mul(0x85eb_ca6b);
     ((n ^ (n >> 16)).wrapping_mul(0x7feb_352d) >> 16) as usize
+}
+
+#[cfg(test)]
+mod orchard_plot_tests {
+    use super::farm_machine_plot;
+    #[test]
+    fn machinery_footprint_cannot_claim_neighboring_tree_anchors() {
+        let mut blocks=vec![0x95;30*22];
+        for (i,b) in [0x95,0x86,0x93,0x96,0x98,0x95,0x93,0x96,0x93].into_iter().enumerate(){blocks[(11+i/3)*30+27+i%3]=b;}
+        for y in 22..28 {for x in 54..60 {assert!(farm_machine_plot(&blocks,30,x,y));}}
+        assert!(!farm_machine_plot(&blocks,30,54,21));
+        assert!(!farm_machine_plot(&blocks,30,53,22));
+        blocks[11*30+28]=0x95;
+        assert!(!farm_machine_plot(&blocks,30,54,22));
+    }
 }

@@ -1,7 +1,7 @@
 //! Original whole native-scale tree art for additional regional stands.
 //! Each silhouette has its own crown, branch/trunk proportion and ink rhythm.
 use super::super::{Palette, northern_floor::hash};
-use super::{BIRCH, FIR, MAPLE, OAK, SPRUCE, Tree, WHITE_PINE, stamp};
+use super::{BIRCH, FIR, MAPLE, OAK, SPRUCE, Tree, WHITE_PINE, stamp, season_tree};
 use crate::bevy_shell::BattleTransitionTile;
 
 // Tamarack: sparse fine ascending branch sprays and a long narrow trunk.
@@ -99,6 +99,63 @@ const WILLOW: Tree = [
     b"......323.......",
     b".....33333......",
 ];
+const BARE_ASPEN: Tree = [
+    b".......3........",
+    b"......33.3......",
+    b"....3..3.3......",
+    b"....3..33.......",
+    b".....3.3...3....",
+    b"..3..333..3.....",
+    b"...33.33.3......",
+    b".....3333.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b"......3333......",
+];
+const BARE_WILLOW: Tree = [
+    b"......3333......",
+    b"....33....33....",
+    b"..33...33...33..",
+    b".33..333333..33.",
+    b"33...3.33.3...33",
+    b"3...3..33..3...3",
+    b"3...3..33..3...3",
+    b"3....3333....3.3",
+    b".3...3333....3..",
+    b".....3333.......",
+    b"......333.......",
+    b"......333.......",
+    b"......333.......",
+    b"......333.......",
+    b"......333.......",
+    b".....33333......",
+];
+const BARE_TAMARACK: Tree = [
+    b".......33.......",
+    b".......33.......",
+    b".....3.33.3.....",
+    b"......3333......",
+    b".......33.......",
+    b"...3...33...3...",
+    b"....33333333....",
+    b".......33.......",
+    b"..3....33....3..",
+    b"...3333333333...",
+    b".......33.......",
+    b".3.....33.....3.",
+    b"..333333333333..",
+    b".......33.......",
+    b".......33.......",
+    b"......3333......",
+];
+fn regional_season(tree: &'static Tree, snow: bool) -> &'static Tree {
+    if !snow { tree } else if tree==&ASPEN {&BARE_ASPEN} else if tree==&WILLOW {&BARE_WILLOW} else if tree==&TAMARACK {&BARE_TAMARACK} else {season_tree(tree,snow)}
+}
 // Low thimbleberry and hazel understory. It sits behind every complete
 // blocked crown square, so the gaps between lofty trunks read as dense
 // impassable shrubs rather than inviting grass clearings.
@@ -310,6 +367,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
     y: i32,
     stand: Stand,
     salt: i32,
+    snow: bool,
     tree_at: impl Fn(i32, i32) -> bool,
 ) {
     let (gx, gy) = (x.div_euclid(2), y.div_euclid(2));
@@ -318,7 +376,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
     let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
         .into_iter()
         .all(|(a, b)| tree_at(cx + a, cy + b));
-    tile.palette = stand.inks();
+    tile.palette = if snow { [[236,247,254],[181,219,234],[80,140,148],[40,78,96]] } else { stand.inks() };
     tile.indices.fill(if interior { 3 } else { 0 });
     // Layered low brush always belongs to an actual blocked anchor. Mature
     // crowns stamp over it below; where their shifted branches leave a gap,
@@ -345,7 +403,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
         stamp(
             tile,
             [(cx - gx) * 16 - u - 8, (cy - gy) * 16 - v - 8],
-            tree,
+            regional_season(tree,snow),
             12 + (j % 4) as i32,
             j as usize,
             inks,
@@ -381,7 +439,7 @@ pub(in crate::bevy_shell::minnesota_field_ink) fn draw(
             stamp(
                 tile,
                 [(col - gx) * 16 - u - dx, (row - gy) * 16 - v - dy],
-                tree,
+                regional_season(tree,snow),
                 size,
                 local as usize,
                 inks,
@@ -408,13 +466,23 @@ mod tests {
                         palette: [[0; 3]; 4],
                         priority_from_row: None,
                     };
-                    draw(&mut tile, x, y, stand, 91, |_, _| true);
+                    draw(&mut tile, x, y, stand, 91, false, |_, _| true);
                     assert!(
                         tile.indices.iter().all(|&v| v != 0),
                         "blocked interior must not read as a lawn opening"
                     );
                 }
             }
+        }
+    }
+    #[test]
+    fn every_regional_species_keeps_its_taxonomy_in_winter() {
+        for stand in [Stand::Shore,Stand::Boreal,Stand::River,Stand::Prairie,Stand::Civic] {
+            for seed in 0..63 { for group in 0..49 {
+                let (tree,_) = species(stand,seed,group);
+                let w=regional_season(tree,true);
+                if tree==&ASPEN {assert_eq!(w,&BARE_ASPEN)} else if tree==&WILLOW {assert_eq!(w,&BARE_WILLOW)} else if tree==&TAMARACK {assert_eq!(w,&BARE_TAMARACK)} else {assert_eq!(w,season_tree(tree,true));}
+            }}
         }
     }
     #[test]

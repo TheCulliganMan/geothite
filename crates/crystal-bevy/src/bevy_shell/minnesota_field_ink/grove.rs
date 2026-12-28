@@ -102,7 +102,7 @@ pub(super) fn mixed_stand(
         stamp(
             tile,
             [left + dx - u, top + 17 - size - v],
-            tree,
+            season_tree(tree, snow),
             size,
             pick,
             inks,
@@ -203,6 +203,73 @@ const FIR: Tree = [
     b"......3333......",
 ];
 
+const BARE_OAK: Tree = [
+    b".......3........",
+    b".....3.3......3.",
+    b".3.3.3..3.3...3.",
+    b".3.33...33...31.",
+    b"..333...3....333",
+    b"...33...33..3...",
+    b"33.133..33.3...3",
+    b"..3333.33.33..3.",
+    b".....3.33.3.33..",
+    b"......3333......",
+    b"......3333......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+];
+
+const BARE_MAPLE: Tree = [
+    b"..3...3.3.......",
+    b"..3...3.3..3..33",
+    b"..3..3...33..3..",
+    b"...3.3...3...3.3",
+    b"3..3.3...3..31.3",
+    b"3.1133..33..333.",
+    b".33333..33.33...",
+    b".....3.1333.....",
+    b"......333.3.....",
+    b"......3333......",
+    b"......3333......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+];
+
+const BARE_BIRCH: Tree = [
+    b"......3......3..",
+    b"..3...3......3..",
+    b"..3....3.3..3...",
+    b"..3....33...3...",
+    b"...3...33..3....",
+    b"...3...33113...3",
+    b"....3..33333..3.",
+    b"....33.3333.33..",
+    b"..33.3.313......",
+    b"......3333......",
+    b"......333.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+    b".......33.......",
+];
+
+// Select taxonomy before weather. Hardwoods lose their leaves; conifers
+// retain their precise silhouette and acquire only the snow pigment.
+fn season_tree(tree: &'static Tree, snow: bool) -> &'static Tree {
+    if !snow { return tree; }
+    if tree == &OAK { &BARE_OAK } else if tree == &MAPLE { &BARE_MAPLE } else if tree == &BIRCH { &BARE_BIRCH } else { tree }
+}
+fn grove_species(farm: bool, seed: usize) -> &'static Tree {
+    if farm { if seed & 2 == 0 { &OAK } else { &MAPLE } }
+    else { match seed % 9 { 0 => &BIRCH, 1..=4 => &SPRUCE, _ => &FIR } }
+}
 // The ink set is shared across the entire grove. Gold belongs to an
 // individual crown, even when part of it overlaps the next source block.
 fn stamp(
@@ -229,7 +296,7 @@ fn stamp(
     }
 }
 
-pub(super) fn headbutt(tile: &mut BattleTransitionTile, x: i32, y: i32) {
+pub(super) fn headbutt(tile: &mut BattleTransitionTile, x: i32, y: i32, snow: bool) {
     // A round, isolated crown and exposed trunk distinguish an interactive tree.
     tile.palette = [
         [236, 247, 254],
@@ -241,7 +308,7 @@ pub(super) fn headbutt(tile: &mut BattleTransitionTile, x: i32, y: i32) {
     stamp(
         tile,
         [-(x & 1) * 8, -(y & 1) * 8],
-        &OAK,
+        season_tree(&OAK, snow),
         16,
         0,
         [0, 1, 2, 3],
@@ -262,6 +329,7 @@ fn cluster(x: i32, y: i32) -> bool {
 pub(super) fn draw(
     tile: &mut BattleTransitionTile,
     snowy: bool,
+    farm: bool,
     x: i32,
     y: i32,
     tree_at: impl Fn(i32, i32) -> bool,
@@ -284,7 +352,7 @@ pub(super) fn draw(
     let interior = [(0, 0), (-1, 0), (0, -1), (-1, -1)]
         .iter()
         .all(|(dx, dy)| tree_at(cx + dx, cy + dy));
-    if !snowy && !interior {
+    if farm && !snowy && !interior {
         tile.palette[0] = super::prairie::STRAW;
     }
     tile.indices.fill(if interior { 2 } else { 0 });
@@ -303,7 +371,7 @@ pub(super) fn draw(
         stamp(
             tile,
             [(cx - gx) * 16 - left - 8, (cy - gy) * 16 - top - 8],
-            if snowy { &FIR } else { &OAK },
+            season_tree(if farm { &OAK } else { &FIR }, snowy),
             size,
             seed,
             [1, 2, 2, 3],
@@ -331,21 +399,11 @@ pub(super) fn draw(
             let dx = if east { shift } else { size - 16 };
             let dy = if south { rise } else { size - 16 };
             let origin = [(col - gx) * 16 - left - dx, (row - gy) * 16 - top - dy];
-            let (tree, inks) = if snowy {
-                (
-                    match seed % 9 {
-                        0 => &BIRCH,
-                        1..=4 => &SPRUCE,
-                        _ => &FIR,
-                    },
-                    [u8::from(cluster(col, row)), 1, 2, 3],
-                )
+            let tree = season_tree(grove_species(farm, seed), snowy);
+            let inks = if snowy || !farm {
+                [u8::from(cluster(col, row)), 1, 2, 3]
             } else {
-                let gold = cluster(col, row);
-                (
-                    if seed & 2 == 0 { &OAK } else { &MAPLE },
-                    [0, u8::from(!gold), 2, 3],
-                )
+                [0, u8::from(!cluster(col, row)), 2, 3]
             };
             stamp(tile, origin, tree, size, seed, inks);
         }
@@ -403,7 +461,7 @@ pub(super) fn southern_stand(
     // A second rank of saplings fills true four-way intersections.
     if interior && landscape::variation(cx, cy) % 5 == 0 {
         let seed = landscape::variation(cx, cy);
-        let small = if style == 0 && !snow { &OAK } else { &SPRUCE };
+        let small = season_tree(if style == 0 { &OAK } else { &SPRUCE }, snow);
         stamp(
             tile,
             [(cx - gx) * 16 - u - 8, (cy - gy) * 16 - v - 8],
@@ -443,17 +501,7 @@ pub(super) fn southern_stand(
                 _ => stand % 7 == 1,
             };
             let deciduous = broad && local % 5 != 0;
-            let tree = if snow {
-                if deciduous && local % 3 == 0 {
-                    &BIRCH
-                } else if local % 3 == 0 {
-                    &WHITE_PINE
-                } else if local % 3 == 1 {
-                    &SPRUCE
-                } else {
-                    &FIR
-                }
-            } else if deciduous {
+            let tree = if deciduous {
                 if local % 4 == 0 {
                     &BIRCH
                 } else if local % 2 == 0 {
@@ -477,13 +525,13 @@ pub(super) fn southern_stand(
                 // bare floor. A darker evergreen stand contrasts with oaks.
                 [1, if stand % 3 == 0 { 2 } else { 1 }, 2, 3]
             };
-            stamp(tile, origin, tree, size, local, inks);
+            stamp(tile, origin, season_tree(tree, snow), size, local, inks);
         }
     }
 }
 #[cfg(test)]
 mod tests {
-    use super::{BattleTransitionTile, cluster, draw};
+    use super::*;
 
     #[test]
     fn an_isolated_tree_has_one_complete_crown_and_trunk() {
@@ -497,7 +545,7 @@ mod tests {
                             palette: [[0; 3]; 4],
                             priority_from_row: None,
                         };
-                        draw(&mut tile, snowy, col * 2 + x, y, |u, v| (u, v) == (col, 0));
+                        draw(&mut tile, snowy, true, col * 2 + x, y, |u, v| (u, v) == (col, 0));
                         for (i, ink) in tile.indices.iter().enumerate() {
                             square[y as usize * 8 + i / 8][x as usize * 8 + i % 8] = *ink;
                         }
@@ -513,6 +561,18 @@ mod tests {
         }
     }
 
+    #[test]
+    fn orchard_and_boreal_taxonomy_survive_snow() {
+        for seed in 0..256 {
+            let farm = grove_species(true, seed);
+            assert_eq!(season_tree(farm, false), farm);
+            let winter = season_tree(farm, true);
+            assert!(winter == &BARE_OAK || winter == &BARE_MAPLE);
+            let forest = grove_species(false, seed);
+            if forest == &BIRCH { assert_eq!(season_tree(forest, true), &BARE_BIRCH); }
+            else { assert_eq!(season_tree(forest, true), forest); }
+        }
+    }
     #[test]
     fn accent_colours_form_groups_in_both_directions() {
         for y in 0..32 {
