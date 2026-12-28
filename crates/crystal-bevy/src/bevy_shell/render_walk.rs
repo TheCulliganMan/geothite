@@ -760,10 +760,17 @@ pub(super) fn drive(
         walk.settle += 1;
         return;
     }
-    // Stop the QA input sequence at a real, visible field battle. This only
-    // releases keys; it never creates an encounter or changes the controller.
+    // A preparing visual frame may already have active battlers underneath
+    // the actual VS curtain. Never freeze that curtain as a battle screenshot.
+    // Wait for the production entry, slide, send-out and dialogue owners.
+    // This only releases keys; it never creates an encounter or changes state.
     let visible_battle = battle.as_ref().is_some_and(|battle| {
         battle.active
+            && !battle.preparing
+            && runtime.visible_battle_transition.is_none()
+            && runtime.visible_battle_sliding_intro.is_none()
+            && runtime.visible_send_out_animation.is_none()
+            && runtime.battle_messages.is_empty()
             && battle
                 .battlers
                 .iter()
@@ -772,10 +779,13 @@ pub(super) fn drive(
     });
     let visible_move_menu =
         visible_battle && move_menu_is_presented(&runtime, !presentation.0.is_empty());
+    let visible_command_menu = visible_battle
+        && (runtime.battle_action_cursor.is_some() || visible_move_menu)
+        && !visible_battle_command_animation_active(&runtime);
     // Tactical UI review follows the real field encounter and pauses only
     // after ordinary A input opens the production FIGHT menu.
     if walk.started()
-        && ((walk.hold_on_battle && visible_battle)
+        && ((walk.hold_on_battle && visible_command_menu)
             || (walk.hold_on_move_menu && visible_move_menu))
     {
         if walk.route.contains(&KeyCode::ShiftRight) {
@@ -1145,7 +1155,7 @@ pub(super) fn drive(
     let segment = walk.tick / 32;
     if segment == walk.route.len() {
         assert!(
-            !walk.hold_on_battle || visible_battle,
+            !walk.hold_on_battle || visible_command_menu,
             "field battle review exhausted its ordinary inputs without a visible battle"
         );
         assert!(
