@@ -617,7 +617,7 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             [
                 "LAKE FEED RESTORED.",
                 "USE LAKE PANEL AGAIN.",
-                "TAKE B1 SERVICE LIFT.",
+                "YES: B1 SERVICE LIFT.",
                 "DEFEAT RUSK BY MOTOR.",
             ],
         );
@@ -628,10 +628,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "CLEAR WATER",
             [
-                "GO SOUTH ON WEST PATH.",
+                "SOUTH ON WEST PATH.",
                 "CROSS NORTH OF VALE'S",
-                "LOCK BRIDGE, THEN NORTH",
-                "ON EAST WALK TO LAKE.",
+                "BRIDGE. UP EAST WALK.",
+                "LAKE: FACE NORTH A, YES.",
             ],
         );
     }

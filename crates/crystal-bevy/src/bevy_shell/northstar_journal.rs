@@ -2584,6 +2584,11 @@ mod tests {
                     "FOLLOW WEST BANK NORTH. FACE REEDS FROM BELOW. PRESS A, SAY YES FIRST."
                 ));
             }
+            if receipt == "BASIN_LAKE" {
+                assert!(page.body.join(" ").contains(
+                    "USE LAKE PANEL AGAIN. YES: B1 SERVICE LIFT. DEFEAT RUSK BY MOTOR."
+                ));
+            }
             if receipt == "BASIN_REEDBED" {
                 // Native REEDS (41,9) and LAKE (57,11) share no east-west
                 // passage at that latitude. Return south to the north side
@@ -2591,10 +2596,10 @@ mod tests {
                 assert_eq!(
                     page.body,
                     [
-                        "GO SOUTH ON WEST PATH.",
+                        "SOUTH ON WEST PATH.",
                         "CROSS NORTH OF VALE'S",
-                        "LOCK BRIDGE, THEN NORTH",
-                        "ON EAST WALK TO LAKE.",
+                        "BRIDGE. UP EAST WALK.",
+                        "LAKE: FACE NORTH A, YES.",
                     ]
                 );
             }
