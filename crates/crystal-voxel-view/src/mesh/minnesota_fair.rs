@@ -57,6 +57,23 @@ impl Lot<'_> {
         self.block([2., 1.74, 0.53], [3.9, 0.092, 0.23], CREAM);
     }
 
+    // The native food-court artist depicts a table plus two benches rather
+    // than the ordinary park bench. All three stay inside the original
+    // 4x2 visual solid northern half; the lower 4x2 walkway remains clear.
+    fn picnic(&mut self) {
+        for x in [0.63,3.37] {
+            for z in [0.71,1.27] {self.block([x,0.66,z],[0.17,1.32,0.17],IRON);}
+            for z in [0.21,1.79] {self.block([x,0.31,z],[0.14,0.62,0.14],IRON);}
+            self.block([x,0.42,1.],[0.16,0.15,1.68],IRON);
+        }
+        for z in [0.2,1.8] {self.block([2.,0.67,z],[3.78,0.13,0.34],CEDAR);}
+        self.block([2.,1.32,1.],[3.75,0.16,0.94],CEDAR);
+        for z in [0.58,0.86,1.14,1.42] {
+            self.block([2.,1.43,z],[3.76,0.11,0.25],CREAM);
+        }
+        for x in [0.54,3.46] {self.block([x,1.45,1.],[0.09,0.035,0.95],IRON);}
+    }
+
     fn fountain(&mut self, snowy: bool) {
         self.block([1., 0.1, 1.], [1.43, 0.2, 1.43], IRON);
         self.block([1., 0.75, 1.], [0.9, 1.24, 0.9], SPRUCE);
@@ -187,7 +204,7 @@ pub(super) fn append(
         match (source.metatile_id, address) {
             (0x85, _) => lot.planter(snowy),
             (0x86, _) => {
-                lot.bench();
+                if matches!(address,[58|64|70,28]|[56|64|72,32]) {lot.picnic();}else{lot.bench();}
                 if address == [92, 6] {
                     lot.lemonade();
                 }
@@ -292,6 +309,13 @@ mod tests {
                 assert_eq!(peak > 14.5, address == [92, 6]);
             }
         }
+    }
+    #[test]
+    fn native_food_court_picnic_table_keeps_the_south_walking_half_empty() {
+        let mut table=super::SurfaceMeshData::default();let mut lot=super::Lot{surface:&mut table,x:0.,z:0.,unit:8.};
+        lot.picnic();assert!(table.positions.iter().all(|p|(0. ..=32.).contains(&p[0])&&(0. ..16.).contains(&p[2])));
+        assert!(table.positions.iter().any(|p|p[1]>10.));
+        assert!(table.normals.iter().all(|n|n.iter().all(|v|v.is_finite())));
     }
     #[test]
     fn fair_native_winter_roads_freeze_and_fountain_stops_without_claim_changes() {

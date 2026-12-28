@@ -3,7 +3,7 @@
 
 use super::{
     BEAM, BERRY, BRASS, CEDAR, CLAY, COPPER, EAVE, GOLD, IVORY, LAKE, LIGHT, LINE, LIT, PINE, PLUM,
-    PORCH, Ramp, SLATE, Sprite, TRIM,
+    PORCH, Ramp, SLATE, Sprite, TRIM, SNOW, ICE,
 };
 
 mod counters;
@@ -255,7 +255,7 @@ impl Sprite {
             self.rect(left + 2, 2, 12, 21, cloth[1]);
             self.rect(left + 3, 2, 9, 21, cloth[2]);
             self.rect(left + 4, 2, 2, 21, cloth[3]);
-            self.courses(left, 0, 16, &[LINE, cloth[4], cloth[2], LINE]);
+            self.courses(left,0,16,&[LINE,if self.snow{SNOW}else{cloth[4]},if self.snow{ICE}else{cloth[2]},LINE]);
             self.courses(left + 1, 15, 14, &[LINE, GOLD, CEDAR[1], LINE]);
         }
         self.depth = EAVE;
@@ -380,7 +380,8 @@ impl Sprite {
                 } else {
                     2
                 };
-                self.dot(x, y, fabric[level]);
+                let snow_cap=self.snow && y-top<=3+(x.div_euclid(5).rem_euclid(3))+(hem-top)/5;
+                self.dot(x,y,if snow_cap {if y==top+1{SNOW}else if level==4||level==3{0xddeff4}else{ICE}}else{fabric[level]});
             }
             let fold = if ((dx + half) / 8) % 2 == 0 { p } else { IVORY };
             let depth = 3 - ((dx + half) % 8 - 3).abs() / 2;
@@ -475,7 +476,8 @@ impl Sprite {
                 } else {
                     2
                 };
-                self.dot(left + u, y, ramp[shade]);
+                let dust=self.snow&&y<=top+4+(u.div_euclid(5).rem_euclid(3));
+                self.dot(left+u,y,if dust{if y==top+1{SNOW}else if rib==0||y==top+5{ICE}else{0xe1f0f4}}else{ramp[shade]});
             }
         }
         self.courses(left, 25, span, &[LINE, GOLD, ramp[3], ramp[1], LINE]);
@@ -698,7 +700,7 @@ impl Sprite {
             self.dot(x + 1, 12, GOLD | LIT);
         }
         self.courses(1, y - 3, w - 2, &[LINE, GOLD, BRASS, BERRY[1], LINE]);
-        self.courses(0, 8, w, &[LINE, LAKE[4], LAKE[2], LAKE[1], LINE]);
+        self.courses(0,8,w,&[LINE,if self.snow{SNOW}else{LAKE[4]},if self.snow{ICE}else{LAKE[2]},LAKE[1],LINE]);
         for x in [17, 47, w - 48, w - 18] {
             self.rect(x, 1, 2, 8, LINE);
             for dx in 1..11 {

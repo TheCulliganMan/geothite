@@ -321,6 +321,16 @@ fn canopy(px: i32, py: i32, label: &str, stripe: bool) -> u8 {
     }
 }
 
+// Only the upper four-pixel crown of the native booth is exposed roof.
+// The four-ink art shares its light ink with label text, so give the top
+// 8px tile a dedicated ice index without changing any sign or lower fascia.
+fn snowy_canopy(px:i32,py:i32,label:&str,stripe:bool)->u8 {
+    let clear=canopy(px,py,label,stripe);
+    if py>=8{return clear;}
+    if (1..63).contains(&px) && (py==1||py==2||py==3&&(px.div_euclid(4).rem_euclid(5)<2)) {return 1;}
+    if clear==1 {2}else{clear}
+}
+
 // Two large seed pictures in the north court are deliberately flat. From the
 // aisle the player can inspect a stalk of corn and a fish fashioned from
 // colored seed mosaics. The nearby crop-art judge asks for these two pictures.
@@ -666,9 +676,11 @@ impl<'a> Grounds<'a> {
             && self.field.cell(x, y) == Some("WALL")
             && self.field.cell(x, y + 2) == Some("COUNTER")
         {
+            let mut palette=palette;
+            if self.snow && v*8-row*16<8 {palette[1]=[233,246,249];}
             tile.palette = self.light.illuminate(palette);
             tile.indices = std::array::from_fn(|i| {
-                canopy(
+                (if self.snow {snowy_canopy}else{canopy})(
                     u * 8 + i as i32 % 8 - left * 16,
                     v * 8 + i as i32 / 8 - row * 16,
                     label,
@@ -753,12 +765,14 @@ impl<'a> Grounds<'a> {
             && self.field.cell(x, y) == Some("WALL")
             && tile.priority_from_row.is_none()
         {
-            tile.palette = self.light.illuminate([
+            tile.palette = self.light.illuminate(if self.snow {
+                [[234,244,246],[222,234,239],[151,132,115],[74,57,66]]
+            }else{[
                 [231, 178, 111],
                 [255, 247, 206],
                 [167, 108, 81],
                 [74, 57, 66],
-            ]);
+            ]});
             tile.indices = std::array::from_fn(|i| {
                 picnic_pixel(
                     (u * 8 + i as i32 % 8).rem_euclid(32),
@@ -815,6 +829,17 @@ impl<'a> Grounds<'a> {
 #[cfg(test)]
 mod district_tests {
     use super::*;
+    #[test]
+    fn all_21_native_counter_roofs_have_snow_but_no_label_or_service_change() {
+        for (label,_,_,_,stripe) in BOOTH_ROOFS.into_iter().chain([PRIZE_ROOF]) {
+            let width=label.len()as i32*6+4;let left=(64-width)/2;
+            let powder=(1..63).flat_map(|x|(1..=2).map(move|y|(x,y))).filter(|&(x,y)|snowy_canopy(x,y,label,stripe)==1).count();
+            assert_eq!(powder,124);
+            for x in left..left+width {for y in 4..=12{assert_eq!(snowy_canopy(x,y,label,stripe),canopy(x,y,label,stripe),"native label {label}");}}
+            for x in 0..64 {for y in 8..16{assert_eq!(snowy_canopy(x,y,label,stripe),canopy(x,y,label,stripe));}}
+        }
+    }
+
     #[test]
     fn paved_festival_aisles_keep_native_encounters_and_distinct_craft() {
         assert_eq!(paving(70, 18, 2), Some(Paving::Food));

@@ -4202,3 +4202,37 @@ fn cedar_approach_native_furniture_and_shore_gate_match_winter_lodge() -> Result
     }
     ensure!(runtime.data().maps[name].blocks==original,"native Marais map changed");Ok(())
 }
+
+/// All 21 native small counter roof rows and the six blocked picnic tables
+/// were bare in the real 624 Jan export; seating leaves the lower path open.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn fair_native_counter_roof_crest_and_picnics_are_snowy_without_repainting_labels()->Result<()> {
+    let (root,runtime)=badge_trails::load();let (green,snow)=preview_dates()?;let name="MnStateFairgrounds";let map=&runtime.data().maps[name];let original=map.blocks.clone();let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let kiosks=[(24,7,"BERRIES"),(34,7,"WATER"),(56,21,"LEMON"),(64,21,"MILK"),(72,21,"CROPS"),(80,21,"BAKE"),(8,23,"QUIZ"),(16,23,"RINGS"),(24,23,"BALLS"),(32,23,"PRIZES"),(6,37,"GEAR"),(14,37,"FEED"),(54,39,"HERBS"),(62,39,"CRAFT"),(70,39,"APPLE"),(78,39,"BLOOMS"),(6,57,"SNACKS"),(14,57,"HONEY"),(78,57,"AID"),(86,57,"GARDEN"),(20,63,"RIBBON")];
+    let tables=[(58,28),(64,28),(70,28),(56,32),(64,32),(72,32)];
+    for (x,y) in tables {ensure!(original[y/2*w+x/2]==0x86&&ts.collision["86"]==["WALL","WALL","FLOOR","FLOOR"],"native table blocked/walkable footprint");}
+    for (x,y,_) in kiosks {ensure!(original[(y+1)/2*w+x/2]==0x80&&original[(y+1)/2*w+x/2+1]==0x81,"native signed counter preimage");}
+    let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {let mut layer=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut layer)?;
+        let mut layer=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut layer)?;
+        let crest=if hour==12{[233,246,249]}else{[110,120,213]};
+        for (x,y,label) in kiosks {let (x,y)=(x as u32*16,y as u32*16);let mut n=0;
+            for v in y+1..y+3 {for u in x+1..x+63 {n+=usize::from(frozen.get_pixel(u,v).0[..3]==crest);}}
+            ensure!(n>65,"native fair booth still bare {x},{y} {hour}: {n}");
+            let sign_w=label.len()as u32*6+4;let left=x+(64-sign_w)/2;for v in y+5..y+11 {for u in left+1..left+sign_w-1 {ensure!(clear.get_pixel(u,v)==frozen.get_pixel(u,v),"native label changed at {u},{v}");}}
+        }
+        // Four long authored pavilion roofs: Food Hall, Midway, Sprout
+        // Guild and Crafts. Snow stays above their colored illuminated names.
+        for (x,y,span) in [(54,8,32),(28,14,16),(36,60,12),(52,60,14)] {
+            let (x,y)=(x*16u32,y*16u32);let mut changed=0;
+            for v in y+2..y+11 {for u in x+5..x+span*16-5{changed+=usize::from(clear.get_pixel(u,v)!=frozen.get_pixel(u,v));}}
+            ensure!(changed>100,"native long Fair roof stayed summer {x},{y}, hour={hour}");
+        }
+        for (x,y) in tables {let (x,y)=(x as u32*16,y as u32*16);let mut changed=0;
+            for v in y..y+16 {for u in x..x+32 {changed+=usize::from(clear.get_pixel(u,v)!=frozen.get_pixel(u,v));}}
+            ensure!(changed>250,"fair court table stays summer {x},{y}");
+        }
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"native fair changed geometry");Ok(())
+}

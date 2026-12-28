@@ -2,7 +2,7 @@
 //! gondolas are suspended from the pin joints of two concentric rims.
 
 use super::super::{
-    BERRY, BRASS, COPPER, GOLD, IVORY, LAKE, LIGHT, LINE, LIT, PLUM, PORCH, SLATE, Sprite,
+    BERRY, BRASS, COPPER, GOLD, IVORY, LAKE, LIGHT, LINE, LIT, PLUM, PORCH, SLATE, Sprite, SNOW, ICE,
 };
 
 impl Sprite {
@@ -88,6 +88,10 @@ impl Sprite {
                 ],
                 [LINE, p[1], p[2], p[3], glass],
             );
+            if self.snow {
+                self.rect(x-1,y-2,3,1,SNOW);
+                self.rect(x-2,y-1,5,1,ICE);
+            }
         }
         self.motif(
             cx - 6,
@@ -119,7 +123,8 @@ impl Sprite {
             let x = left + u;
             let p = if u / 6 % 2 == 0 { BERRY } else { IVORY };
             let hem = top + 11 - (u % 6 - 2).abs() / 2;
-            self.rect(x, top + 2, 1, hem - top - 2, p[3]);
+            self.rect(x,top+2,1,hem-top-2,p[3]);
+            if self.snow {self.rect(x,top+2,1,2+(u/8%2),if u%6==0{ICE}else{SNOW});}
             self.courses(x, hem - 2, 1, &[p[2], p[1], LINE]);
         }
         self.courses(
