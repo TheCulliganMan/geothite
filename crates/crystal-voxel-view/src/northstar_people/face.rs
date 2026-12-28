@@ -14,6 +14,8 @@ mod hair;
 mod hats;
 #[path = "face/ink.rs"]
 mod ink;
+#[path = "face/ink_lid.rs"]
+mod ink_lid;
 #[path = "player_face.rs"]
 mod player;
 #[path = "face/high_pony.rs"]
