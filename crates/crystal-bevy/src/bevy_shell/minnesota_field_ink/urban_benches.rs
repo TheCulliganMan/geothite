@@ -1,6 +1,7 @@
 //! Real 32x32 native bench families (Minneapolis and State Fair). Only the
 //! already blocked upper 32x16 surface is repainted. The walking quarters,
-//! native picnic tables and custom pavers retain their prior ownership.
+//! native picnic tables and custom pavers retain their prior ownership. In
+//! winter only the authenticated Fair lower floor/shadow is coated.
 use super::super::tileset_collision_tokens;
 use super::{BattleTransitionTile, Palette, ResolvedRenderSource, landscape::Light};
 const CITY: [u8; 16] = [
@@ -133,7 +134,7 @@ impl Benches {
         let y = p[1].rem_euclid(4) as usize;
         let i = y * 4 + x;
         if block != self.block
-            || y >= 2
+            || y >= 2 && !(self.snow && self.style == Style::Fair)
             || frame.priority_from_row.is_some()
             || fingerprint(&frame.indices) != HASHES[i]
             || glyph
@@ -144,7 +145,18 @@ impl Benches {
         {
             return false;
         }
-        let floor = frame.palette[0];
+        // The installed Fair $86 lower floor contains the cast seat shadow,
+        // original braces and exposed plank ends. Its bright yellow source
+        // ground was visible under all 22 snowy benches/picnic tables; coat
+        // only ground and shadow inks, preserving every indexed pixel and
+        // actual lower wood/iron shades. Other city pavers own their climate.
+        let snow_back = self.light.illuminate([[236,247,252],[187,205,216],[0;3],[0;3]]);
+        if y >= 2 {
+            frame.palette[0] = snow_back[0];
+            frame.palette[1] = snow_back[1];
+            return true;
+        }
+        let floor = if self.snow && self.style == Style::Fair {snow_back[0]} else {frame.palette[0]};
         frame.palette = palette(self.style, self.snow, self.light);
         frame.palette[0] = floor;
         frame.indices = std::array::from_fn(|k| pixel(self.style, x * 8 + k % 8, y * 8 + k / 8));
@@ -200,6 +212,26 @@ mod tests {
                 [129, 98, 62],
                 [48, 44, 41],
             ],
+        }
+    }
+    #[test]
+    fn fair_winter_benches_keep_original_floor_shadow_and_all_clear_city_indices() {
+        for light in [Light::Day,Light::Night] {
+            let winter=Benches{style:Style::Fair,block:0x86,light,snow:true};
+            let dry=Benches{style:Style::Fair,block:0x86,light,snow:false};
+            let city=Benches{style:Style::City,block:0x8e,light,snow:true};
+            let snow_back=light.illuminate([[236,247,252],[187,205,216],[0;3],[0;3]]);
+            for (i,&g) in FAIR.iter().enumerate() {
+                let p=[(i%4)as i32,(i/4)as i32];let original=raw(i);let mut tile=original.clone();
+                assert!(winter.draw(p,0x86,g,&mut tile));assert_eq!(tile.palette[0],snow_back[0]);
+                if i>=8 {
+                    assert_eq!(tile.indices,original.indices);assert_eq!(tile.palette[1],snow_back[1]);
+                    assert_eq!(&tile.palette[2..],&original.palette[2..]);
+                    let mut no=original.clone();assert!(!dry.draw(p,0x86,g,&mut no));assert_eq!(no.indices,original.indices);assert_eq!(no.palette,original.palette);
+                    assert!(!city.draw(p,0x8e,CITY[i],&mut no));
+                }
+                let mut bad=original.clone();bad.indices[0]^=1;assert!(!winter.draw(p,0x86,g,&mut bad));
+            }
         }
     }
     #[test]
