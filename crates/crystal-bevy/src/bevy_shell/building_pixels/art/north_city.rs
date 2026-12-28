@@ -187,37 +187,51 @@ impl Sprite {
         }
     }
     fn north_city_grain_exchange(&mut self) {
-        let (w, h) = (self.w, self.h);
-        self.roof = SLATE;
-        // Tall galvanized storage towers rising behind a lower office wing.
-        for c in [w / 6, w / 2, w * 5 / 6] {
-            self.north_silo(c, 5, 50, 36);
+        let w=self.w;let m=w/2;
+        self.roof=SLATE;
+        // Two actual galvanized storage bins flank the classic Red River
+        // square elevator headhouse. The pitched copper/iron roof, timber
+        // clapboards and conveyor line distinguish it from any city hall.
+        self.north_silo(w/6,12,58,38);
+        self.north_silo(w*5/6,8,58,38);
+        self.depth=EAVE;
+        let a=m-22;let b=m+22;
+        self.rect(a,15,b-a,49,LINE);
+        self.rect(a+1,16,b-a-2,47,CEDAR[3]);
+        for x in (a+3..b-2).step_by(5) {
+            self.rect(x,17,1,45,CEDAR[1]); self.rect(x+1,17,1,45,CEDAR[4]);
         }
-        self.north_wall(53, BRICK, true);
-        self.depth = EAVE;
-        self.slope(37, 54);
-        // Grain chutes and the long clerestory form a signature silhouette.
-        self.rect(11, 31, w - 22, 5, LINE);
-        self.rect(12, 32, w - 24, 2, STONE[3]);
-        for x in [20, w - 25] {
-            self.rect(x, 33, 8, 17, LINE);
-            self.rect(x + 1, 34, 5, 15, STONE[2]);
-            self.rect(x + 2, 34, 1, 14, STONE[4]);
+        self.rect(a+1,15,3,48,STONE[3]);self.rect(b-4,15,3,48,STONE[3]);
+        for y in 2..17 {
+            let span=((y-1)*23/14).clamp(1,24);
+            self.rect(m-span,y,span*2,1,LINE);
+            if span>2 {self.rect(m-span+1,y,span*2-2,1,if self.snow && y<12 {SNOW}else{SLATE[2+usize::from(y%4==0)]});}
         }
-        if self.snow {
-            self.courses(13, 30, w - 26, &[SNOW, ICE]);
+        self.courses(a-2,16,b-a+4,&[LINE,SLATE[4],SLATE[2],LINE]);
+        for x in [m-14,m+4] {
+            self.rect(x,23,10,13,LINE);self.rect(x+1,24,8,11,SLATE[1]);
+            for y in (25..34).step_by(3){self.rect(x+2,y,6,1,STONE[3]);}
         }
-        self.north_sign(w / 2, 58, "GRAIN EXCHANGE", CEDAR);
-        self.north_pane(10, 69, self.door - 25, 18, false);
-        self.north_pane(self.door + 16, 69, w - self.door - 26, 18, false);
-        // Grain stencil in the loading window.
-        self.depth = TRIM;
-        for x in [12, w - 15] {
-            self.rect(x, 64, 2, 15, GOLD);
-            for y in [66, 70, 74] {
-                self.rect(x - 2, y, 6, 2, BRASS);
-            }
+        // Covered conveyors meet the two bins without hiding their complete
+        // front silhouettes. This is loading machinery, not house ornament.
+        for (left,right,y) in [(w/6+5,a+2,29),(b-2,w*5/6-5,26)]{
+            self.rect(left,y,right-left,7,LINE);self.rect(left+1,y+1,right-left-2,4,SLATE[3]);
+            self.rect(left+2,y+2,right-left-4,1,if self.snow {SNOW}else{STONE[4]});
+            for x in (left+4..right-3).step_by(7){self.rect(x,y+3,1,3,SLATE[1]);}
         }
+        self.north_wall(57,CEDAR,true);
+        self.depth=EAVE;self.slope(47,59);
+        self.north_sign(m,60,"GRAIN EXCHANGE",CEDAR);
+        // Actual front access remains center. The closed corrugated delivery
+        // hatch reads deliberately as a loading bay, not an extra door warp.
+        self.depth=TRIM;
+        let bay=37;self.rect(10,70,bay,19,LINE);self.rect(11,71,bay-2,17,SLATE[2]);
+        for y in (72..87).step_by(3){self.rect(12,y,bay-4,1,SLATE[4]);self.rect(12,y+1,bay-4,1,SLATE[1]);}
+        self.courses(8,68,bay+4,&[LINE,STONE[4],STONE[2]]);
+        self.courses(8,89,bay+4,&[LINE,STONE[3],STONE[2]]);
+        self.north_pane(self.door+16,70,w-self.door-26,17,false);
+        self.depth=TRIM;
+        for x in [54,w-15]{self.rect(x,72,2,12,GOLD);for y in [73,77,81]{self.rect(x-2,y,6,2,BRASS);}}
     }
     fn lockworks(&mut self) {
         let (w, h) = (self.w, self.h);
