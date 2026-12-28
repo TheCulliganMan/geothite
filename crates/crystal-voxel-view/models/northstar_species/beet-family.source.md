@@ -50,3 +50,15 @@ remain unchanged. All 69 evolved source parts are unchanged. Reproduce the
 editable mesh and evaluated JSON using the canonical build-beet-family.py
 with an isolated output directory and --mesh-only; targeted native source
 geometry checks are not a substitute for actual battle motion capture.
+
+## Mature root and crown refinement
+The exact packed adult is an open root ring with a small crooked crown
+sprout. The two existing root arch parts now retain their end attachments
+but open farther laterally across the midspan, and a shallower inner
+throat keeps the cavity legible in real oblique projections. Six mature
+leaf fronds were thinned and lower layers lifted/swept back with their
+matching stalks. One small actual folded sprout is appended on the
+existing crest-right owner, inside the prior whole-model extent. All
+original anatomy record ordering, eyes, roots, feet and hinges retained.
+Both preceding life stages remain exact. Actual native gameplay review
+pending; source tests check real bounded projection through the opening.

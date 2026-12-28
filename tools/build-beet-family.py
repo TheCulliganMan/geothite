@@ -81,13 +81,31 @@ def beet(s,stage):
    def ring(t,a):
     f=sin(a);x=cos(a);span=sin(pi*t);w=span**.51*(15+4*t)
     rib=cos(7*a+4*t);w*=1+.035*rib
-    p=(sign*(8+23*span)+w*x,8+54*t,w*f)
+    # The approved mature root is a genuinely open ring. Widen the
+    # two continuous arches at their midspan while leaving the exact
+    # rooted base and crown attachment endpoints unchanged. Flatten
+    # only the inner throat so a three-quarter camera sees through it;
+    # outer root bulk and the authentic rear support extrema remain.
+    throat=max(0,-sign*x)**.56
+    p=(sign*(8+27*span)+w*x,8+54*t,w*f*(1-.44*throat))
     c=mix(AMBER,VIOLET,.14*(.5+.5*rib)**3)
     c=mix(c,WHITE,.12*max(0,f)*span)
     return p,c
    loft(s,'curving living root arch '+str(sign),'body',ring,34,40,True)
   ell(s,'lower living root bridge','body',(0,13,-2),(23,7,9),AMBER,glass=True,shade=False)
   ell(s,'small mature root crown face','head',(0,64,1),(17,19,15),AMBER,-7,True,False,n=26,m=30)
+  # The exact packed adult has a separate little dark crooked crown
+  # leaf above its eyes, not a bald root head between the six side
+  # fronds. One real small folded blade shares the existing right
+  # crest joint and grows inside the original root crown. Its reach
+  # remains inside the existing overall authored extent.
+  def crown_sprout(t,a):
+   u,f=cos(a),sin(a);q=sin(pi*t)**.66
+   vein=max(0,1-7*abs(u))
+   p=(2+9*t+q*7*u,78+20*t+q*.8*f,-1-7*t+q*(2.0*f+1.8*u*u))
+   c=mix(VIOLET,INK,.27*vein+.15*abs(u)**4)
+   c=mix(c,AMBER,.18*max(0,f)*vein*q)
+   return p,c
   y=65;zz=15;spacing=7;eyes=4
  else:
   def bulb(t,a):
@@ -138,7 +156,14 @@ def beet(s,stage):
    # sublobes, distinct layer plus original stem and leaf hinge.
    # Join exact leaf underside instead of a blunt stalk protruding above the leaf.
    T=.36; sy=64+(26*T if root else 31*sin(pi*T)**.68-10*T-13*i)
-   tube(s,'curved beet leaf stalk '+lr+str(i),crest,[(0,60,0,0,0),(sign*8,60+(sy-60)*.35,-3+i*7,3.2,3.0),(sign*(3+51*T),sy,-7+i*9,2.4,2.4),(sign*(3+51*(T+.055)),sy+1,-7+i*9,0,0)],VIOLET,n=18,m=14)
+   if old:
+    # Sweep the mature three-tier leaf canopy upward/backward, rather
+    # than let lower leaves blanket the genuinely open root cavity.
+    sy+=4*i*sin(pi*T)**.68+3*i*T
+    zzleaf=-7+i*9-3*i*sin(pi*T)**.68
+    tube(s,'curved beet leaf stalk '+lr+str(i),crest,[(0,60,0,0,0),(sign*8,60+(sy-60)*.35,-3+i*6,3.2,3.0),(sign*(3+51*T),sy,zzleaf,2.4,2.4),(sign*(3+51*(T+.055)),sy+1,zzleaf,0,0)],VIOLET,n=18,m=14)
+   else:
+    tube(s,'curved beet leaf stalk '+lr+str(i),crest,[(0,60,0,0,0),(sign*8,60+(sy-60)*.35,-3+i*7,3.2,3.0),(sign*(3+51*T),sy,-7+i*9,2.4,2.4),(sign*(3+51*(T+.055)),sy+1,-7+i*9,0,0)],VIOLET,n=18,m=14)
    # Original Zapsap's two large, dark, spoon-shaped leaf blades
    # have broad rounded lobes and a slight curled lip. Keep the original
    # crown height, rooted leaf stem, crest pivots and maximum width.
@@ -164,6 +189,9 @@ def beet(s,stage):
      c=mix(VIOLET,AMBER,.10)
      c=mix(c,INK,.24*abs(x)**5+.34*vein)
      return (px,py,pz),c
+    if old:
+     py+=4*i*span+3*i*t
+     pz=-7+i*9-3*i*span+span*(3.7*f+3.1*abs(x))
     stripe=max(0,1-5*abs(x));fork=(.5+.5*cos(19*t-6*abs(x)))**5
     # subtle raised central and branching vascular ridges physically
     # carried by the leaf, not a paint decal.
@@ -178,6 +206,10 @@ def beet(s,stage):
    for i in (-1,0,1):
     xx=sign*(35+6*i);endx=sign*(41+10*i);endy=5+i*i*4
     tube(s,'distinct tapered soil contact root '+lr+str(i),tip,[(xx,26,11,0,0),(xx,23,13,7,6),(endx,endy+4,22,3,3),(endx,endy,25,0,0)],AMBER,n=26,m=18)
+ if old:
+  # Append the distinct little blade after every original anatomical
+  # record, retaining the exact prior owner and part ordering.
+  loft(s,'small swept mature crown sprout','crest_right',crown_sprout,26,22)
 for s,stage in [('zapsap',1),('tapacitor',2),('beetynamo',3)]:beet(s,stage)
 
 # Evaluate EXACT Blender geometry to native format; certify closed, orientable, manifold parts.
