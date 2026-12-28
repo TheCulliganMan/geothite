@@ -337,6 +337,28 @@ pub(super) fn append(mesh: &mut TerrainMeshData, frame: &VisualWorldFrame, grid:
 // The first half of each shore metatile is a sloping bank. Seat the
 // boulders at its toe, one movement square out from the dry paving.
 // Keep the launch west of the light and the timber quay clear.
+// A survey-fixed breakwater stone or pier acquires a thin powder shelf
+// only on its existing dry upward faces. No additional shoreline collision,
+// water or floating vessel is covered. Inset the edge for a natural melt lip.
+fn fixed_powder(surface:&mut SurfaceMeshData,first:usize,key:&str,water:f32,unit:f32){
+    let min_normal=match key {"boulders"=>0.55,"pier"=>0.82,_=>return};
+    let end=surface.positions.len();
+    for i in (first..end).step_by(4){
+        if i+4>end||surface.normals[i][1]<min_normal
+            ||surface.positions[i..i+4].iter().any(|p|p[1]<water+0.12*unit)
+            ||surface.uvs[i..i+4].iter().any(|uv|*uv!=crate::scenery_finish::ATLAS_PAINT_UV){continue;}
+        let mut points:[[f32;3];4]=surface.positions[i..i+4].try_into().unwrap();
+        let normal=surface.normals[i];
+        let center=[points.iter().map(|p|p[0]).sum::<f32>()*0.25,points.iter().map(|p|p[1]).sum::<f32>()*0.25,points.iter().map(|p|p[2]).sum::<f32>()*0.25];
+        let inset=if key=="boulders"{0.94}else{0.98};
+        for p in &mut points {for axis in 0..3{p[axis]=center[axis]+(p[axis]-center[axis])*inset;}
+            p[1]+=0.018*unit;}
+        let grain=((center[0]/unit*0.37+center[2]/unit*0.61).sin()+1.)*0.5;
+        let snow=[0.86+grain*0.06,0.92+grain*0.045,0.97,1.];
+        super::append_quad_colors(surface,points,normal,[crate::scenery_finish::ATLAS_PAINT_UV;4],[snow;4]);
+    }
+}
+
 fn granite_sill(
     mesh: &mut TerrainMeshData,
     frame: &VisualWorldFrame,
@@ -371,6 +393,7 @@ fn granite_sill(
             level,
             grid.origin_z + (v - 0.08) * grid.tile_height,
         ];
+        let first=mesh.solid.positions.len();
         atlas_art::append(
             &mut mesh.solid,
             "boulders",
@@ -382,6 +405,9 @@ fn granite_sill(
             ],
             yaw,
         );
+        if crate::minnesota::frame_snow_cover(frame,MARAIS,[x*2.,(z+1.)*2.])>=0.5 {
+            fixed_powder(&mut mesh.solid,first,"boulders",level,grid.tile_height);
+        }
     }
 }
 
@@ -437,7 +463,11 @@ fn append_fleet(
             canal::append(&mut mesh.solid,center,grid,snow);
             quay = true;
         }
-        site.append(&mut mesh.solid, base, [width, height, height]);
+        let first=mesh.solid.positions.len();
+        if site.append(&mut mesh.solid, base, [width, height, height])
+            && crate::minnesota::frame_snow_cover(frame,&frame.map_id,[site.x*2.,site.z*2.])>=0.5 {
+            fixed_powder(&mut mesh.solid,first,site.key,level,grid.tile_height);
+        }
     }
 }
 
@@ -448,6 +478,36 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn fixed_harbor_powder_preserves_original_rock_pier_and_waterline_geometry(){
+        for key in ["boulders","pier"] {
+            let mut clear=SurfaceMeshData::default();
+            assert!(atlas_art::append(&mut clear,key,[0.,-2.,0.],[16.;3],0.));
+            let mut snow=clear.clone();let n=clear.positions.len();
+            fixed_powder(&mut snow,0,key,-2.,8.);
+            assert!(snow.positions.len()>n,"{key} must collect an actual dry cap");
+            assert_eq!(&snow.positions[..n],clear.positions.as_slice());
+            assert_eq!(&snow.colors[..n],clear.colors.as_slice());
+            assert!(snow.positions[n..].iter().all(|p|p[1]>-2.+0.12*8.));
+            assert!(snow.normals[n..].iter().all(|p|p[1]>=0.55));
+            let extent=|axis:usize|clear.positions.iter().fold([f32::INFINITY,f32::NEG_INFINITY],|r,p|[r[0].min(p[axis]),r[1].max(p[axis])]);
+            for axis in [0,2]{let [lo,hi]=extent(axis);assert!(snow.positions[n..].iter().all(|p|p[axis]>=lo&&p[axis]<=hi));}
+        }
+        for key in ["skiff","sailboat","cutter","laker","liftBridge","lighthouse"]{
+            let mut mesh=SurfaceMeshData::default();assert!(atlas_art::append(&mut mesh,key,[0.;3],[16.;3],0.));
+            let before=mesh.clone();fixed_powder(&mut mesh,0,key,-2.,8.);assert_eq!(mesh,before);
+        }
+    }
+    #[test]
+    fn actual_marais_granite_sill_keeps_every_submerged_vertex_in_snow(){
+        let mut frame=VisualWorldFrame{map_id:MARAIS.into(),grid_origin:IVec2::new(24,56),snow_ground:Some(false),..Default::default()};
+        let grid=GridGeometry{width:48,height:16,tile_width:8.,tile_height:8.,origin_x:192.,origin_z:448.};
+        let mut clear=TerrainMeshData::default();granite_sill(&mut clear,&frame,&grid,-2.);
+        frame.snow_ground=Some(true);let mut snow=TerrainMeshData::default();granite_sill(&mut snow,&frame,&grid,-2.);
+        let submerged=|m:&TerrainMeshData|m.solid.positions.iter().zip(&m.solid.colors).filter(|(p,_)|p[1]<=-2.).map(|(p,c)|(*p,*c)).collect::<Vec<_>>();
+        assert_eq!(submerged(&clear),submerged(&snow));assert!(snow.solid.positions.len()>clear.solid.positions.len());
+        assert_eq!(clear.footing_heights,snow.footing_heights);assert_eq!(clear.textured,snow.textured);
+    }
     #[test]
     fn armor_stones_straddle_the_bank_but_clear_surf_centers() {
         let frame = VisualWorldFrame {
