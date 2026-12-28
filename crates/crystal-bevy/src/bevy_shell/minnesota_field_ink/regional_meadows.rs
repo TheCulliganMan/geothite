@@ -138,7 +138,18 @@ fn supported(bank: &str) -> bool {
             | "mn_winter_border_pines_south"
             | "mn_winter_gunflint"
             | "mn_outdoor_winter_stairs"
+            | "mn_ely_snow"
     )
+}
+// Exact d4 Ely private Kanto lawn, not its snowy tree bank or any
+// foreground. The original source has 30 background,30 grass,4 dark marks.
+const ELY_LAWN: &[u8; 64] = b"1010101001020201121010120101010110101010010101011010101001010101";
+pub(super) fn ely_lawn(t: &BattleTransitionTile) -> bool {
+    t.priority_from_row.is_none()
+        && t.indices
+            .iter()
+            .zip(ELY_LAWN.iter())
+            .all(|(&a, &b)| a == b - b'0')
 }
 fn authored_meadow(t: &BattleTransitionTile) -> bool {
     let mut counts = [0u8; 4];
@@ -220,6 +231,7 @@ pub(super) struct Art<'a> {
     salt: i32,
     region: Region,
     light: Light,
+    meadow_glyph: u8,
 }
 impl<'a> Art<'a> {
     pub(super) fn new(
@@ -231,11 +243,18 @@ impl<'a> Art<'a> {
         let map = &source.map.map_name;
         let bank = &source.tileset.tileset_id;
         let env = source.map.attributes.environment.as_deref()?;
+        let ely = map == "MnEly" && bank == "mn_ely_snow";
+        let (meadow_glyph, path_glyph) = if ely { (0x2c, 0x39) } else { (5, 6) };
         if ground != Ground::Green
             || !map.starts_with("Mn")
             || !matches!(env, "TOWN" | "ROUTE" | "FOREST")
             || !supported(bank)
-            || !native.get(5).is_some_and(authored_meadow)
+            || if ely {
+                !native.get(0x2c).is_some_and(ely_lawn)
+            } else {
+                !native.get(5).is_some_and(authored_meadow)
+            }
+            || (bank == "mn_ely_snow" && !ely)
         {
             return None;
         }
@@ -258,13 +277,13 @@ impl<'a> Art<'a> {
                     if roles.and_then(|r| r.get(q)).map(String::as_str) != Some("FLOOR")
                         || ![a, a + 1, a + 4, a + 5]
                             .into_iter()
-                            .all(|i| matches!(g[i], 5 | 6))
+                            .all(|i| g[i] == meadow_glyph || g[i] == path_glyph)
                     {
                         return Cell::Other;
                     }
                     match g[i] {
-                        5 => Cell::Meadow,
-                        6 => Cell::Path,
+                        g if g == meadow_glyph => Cell::Meadow,
+                        g if g == path_glyph => Cell::Path,
                         _ => Cell::Other,
                     }
                 })
@@ -282,6 +301,7 @@ impl<'a> Art<'a> {
             salt: salt(map),
             region: Region::for_map(map, env),
             light,
+            meadow_glyph,
         })
     }
     fn cell(&self, x: i32, y: i32) -> Cell {
@@ -303,7 +323,10 @@ impl<'a> Art<'a> {
         glyph: u8,
         t: &mut BattleTransitionTile,
     ) -> bool {
-        if glyph != 5 || t.priority_from_row.is_some() || self.cell(x, y) != Cell::Meadow {
+        if glyph != self.meadow_glyph
+            || t.priority_from_row.is_some()
+            || self.cell(x, y) != Cell::Meadow
+        {
             return false;
         }
         let (a, b) = (x.div_euclid(4), y.div_euclid(4));

@@ -81,6 +81,9 @@ fn exact_alias(tile: &BattleTransitionTile) -> bool {
             .all(|(&v, &n)| v == n - b'0')
 }
 fn trail_alias(map: &str, bank: &str) -> Option<u8> {
+    if map == "MnEly" && bank == "mn_ely_snow" {
+        return Some(0x39);
+    }
     if map == "MnMaraisCedarApproach" && bank == "mn_mothlight_exterior" {
         return Some(1);
     }
@@ -108,6 +111,7 @@ fn supported(map: &str, bank: &str) -> bool {
                 | "MnMilleLacs"
                 | "MnMaraisCedarApproach"
                 | "MnElyShorePass"
+                | "MnEly"
         ))
         && matches!(
             bank,
@@ -134,6 +138,7 @@ fn supported(map: &str, bank: &str) -> bool {
                 | "mn_winter_north_shore"
                 | "mn_outdoor_winter_stairs"
                 | "mn_mothlight_exterior"
+                | "mn_ely_snow"
         )
 }
 fn trail_palette(p: Palette, light: Light) -> bool {
@@ -166,7 +171,7 @@ impl<'a> Art<'a> {
                 source.map.attributes.environment.as_deref(),
                 Some("ROUTE" | "FOREST")
             ) || source.map.attributes.environment.as_deref() == Some("TOWN")
-                && matches!(map, "MnBoundaryWaters" | "MnLeechLake"))
+                && matches!(map, "MnBoundaryWaters" | "MnLeechLake" | "MnEly"))
         {
             return None;
         }
@@ -182,7 +187,7 @@ impl<'a> Art<'a> {
         let winter_meadow = layout
             .chunks_exact(16)
             .any(|c| c == super::northern_floor::MEADOW);
-        for id in [5usize, 0xe0, 0xe1, 0xe2] {
+        for id in [5usize, 0xe0, 0xe1, 0xe2, 0x2c] {
             // Existing weather-adjusted palette. Sample actual exposed lawn ink, not
             // an invented green or indiscriminate terrain-slot color.
             let Some(original) = native.get(id) else {
@@ -193,7 +198,11 @@ impl<'a> Art<'a> {
                 original_inks[usize::from(i)] += 1;
             }
             if id == 5 && !matches!(original_inks, [37, 24, 3, 0] | [30, 30, 4, 0])
-                || id != 5 && !winter_meadow
+                || id == 0x2c
+                    && !(map == "MnEly"
+                        && bank == "mn_ely_snow"
+                        && super::regional_meadows::ely_lawn(original))
+                || !matches!(id, 5 | 0x2c) && !winter_meadow
             {
                 continue;
             }
@@ -233,7 +242,7 @@ impl<'a> Art<'a> {
                     }
                     match glyphs[i] {
                         g if is_sand(g) => Cell::Sand(g),
-                        g @ (5 | 0xe0..=0xe2)
+                        g @ (5 | 0xe0..=0xe2 | 0x2c)
                             if meadows.get(usize::from(g)).is_some_and(Option::is_some) =>
                         {
                             Cell::Meadow(g)
