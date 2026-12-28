@@ -314,7 +314,7 @@ fn native_arena_review_checkpoint_preserves_double_and_prairie_gates() -> anyhow
         ("MnR01Cave1F", "MN_CAVE_DRIFTLESS_ROOKIE", "EVENT_MN_CAVE_DRIFTLESS_ROOKIE", true),
         ("MnMinneapolisGym", "MN_GYM_3_TRAINER_1", "EVENT_MN_GYM_3_TRAINER_1_DEFEATED", false),
     ] {
-        let (root, runtime) = super::winona::load();
+        let (root, runtime) = self::winona::load();
         let shell = initialize_bevy_runtime_shell(
             root, runtime.clone(), BevyShellStart::NewGameAtRuntimeTile {
                 spawn_identifier: runtime.title_new_game_spawn_identifier()?,

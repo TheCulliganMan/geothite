@@ -679,7 +679,7 @@ fn cinematic_harbor_manifest_engineer_tunes_real_console_before_signal() -> anyh
     for i in 0..7 { c.shell.shell.award_badge(super::super::RuntimeBadgeRegion::Johto,i)?; }
     travel(&mut c,Up,ROOM,(8,9));
     finish(&mut c);
-    super::super::authored_route_fixture::indoor_walk(&mut c,&r,(10,5));
+    super::authored_route_fixture::indoor_walk(&mut c,&r,(10,5));
     super::northstar_ice_lair::talk(&mut c,Right);
     page(&mut c,"MnN2LateReceiverManifestText");
     assert!(!event(&c,SIGNAL));
