@@ -557,8 +557,12 @@ impl<'a> Native<'a> {
     }
     pub(super) fn draw_r18_pier(&self,[u,v]:[i32;2],block:u16,glyph:u8,tile:&mut BattleTransitionTile)->bool {
         let x=u.div_euclid(2);let y=v.div_euclid(2);
+        // Mille and Leech import the same exact board pair. Leech's
+        // 0x88 middle also forms the hatchery's public boardwalk; keep
+        // the already-coated native tip and fishing water untouched.
         let mille=self.field.map.map_name=="MnMilleLacs" && self.field.tileset.tileset_id=="mn_headwaters";
-        if !(mille || self.field.tileset.tileset_id=="mn_r18_shore" && matches!(self.field.map.map_name.as_str(),"MnR18C00R00"|"MnR18C01R00"))
+        let leech=self.field.map.map_name=="MnLeechLake" && self.field.tileset.tileset_id=="mn_headwaters" && block==0x88;
+        if !(mille || leech || self.field.tileset.tileset_id=="mn_r18_shore" && matches!(self.field.map.map_name.as_str(),"MnR18C00R00"|"MnR18C01R00"))
             || !matches!(glyph,0x9d|0x9e) || self.field.cell(x,y)!=Some("FLOOR")
             || self.field.block(x,y)!=Some(block)
             || self.field.tileset.palette_map.get(usize::from(glyph))!=Some(&13)
