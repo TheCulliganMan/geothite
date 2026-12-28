@@ -326,7 +326,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnN2NorthMnBemidjiRequestText",
                 &[
                     "MINA: Brainerd's lake reading and Elle's pump report don't match ICE's timeline.",
-                    "The keeper at ITASCA logs the river at dawn. Take ROUTE 14 there. Bring her reading back to me in BEMIDJI.",
+                    "The keeper at ITASCA logs the river at dawn. Take the WEST road out of BEMIDJI.",
+                    "Follow ROUTE 14 west to the ITASCA GATEHOUSE. I'll send word. She'll meet you at the park gate. Bring her river log back to me.",
                 ],
             ),
             (
@@ -337,6 +338,16 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 ],
             ),
         ],
+    ),
+    (
+        "MnBemidjiGym",
+        &[(
+            "MnN2NorthMnBemidjiGymNeedSignature",
+            &[
+                "ORLIS: Mina needs the keeper's statement first.",
+                "Take ROUTE 14 west through the ITASCA GATEHOUSE. The keeper will meet you at the park gate. Bring her log back to Mina.",
+            ],
+        )],
     ),
     (
         "MnIronDrillCore",

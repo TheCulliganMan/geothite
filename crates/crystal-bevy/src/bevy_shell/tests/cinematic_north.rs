@@ -82,6 +82,41 @@ const REPORT: &str = "EVENT_MN_HEADWATERS_REPORT";
 const METER: &str = "EVENT_MN_MINE_INSTRUMENT_RECOVERED";
 
 #[test]
+#[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK; six-badge arrival checkpoint"]
+fn northern_bemidji_request_points_to_actual_west_gate_and_waiting_keeper() {
+    const LABEL: &str = "MnN2NorthMnBemidjiRequestText";
+    let (_, r, mut c) = fixture("MnBemidji", (24, 45), &[], Some((5, "ENGINE_MINERALBADGE")));
+    let maps = &r.data().maps;
+    let city = &maps["MnBemidji"];
+    assert!(city.attributes.connections.iter().any(|e| e.direction == "west" && e.target_map == "MnR14C01R00"));
+    assert!(maps["MnR14C01R00"].attributes.connections.iter().any(|e| e.direction == "west" && e.target_map == "MnR14C00R00"));
+    let has_warp = |map: &str, x, y, target: &str| {
+        maps[map].events.warps.iter().any(|w| (w.x,w.y)==(x,y)
+            && r.data().map_name_for_constant(&w.target_map_constant).is_ok_and(|m|m==target))
+    };
+    for lane in 0..2 {
+        assert!(has_warp("MnR14C00R00",4,42+lane,"MnItascaGatehouse"));
+        assert!(has_warp("MnItascaGatehouse",0,4+lane,"MnLakeItasca"));
+        assert!(has_warp("MnLakeItasca",43,24+lane,"MnItascaGatehouse"));
+        assert!(has_warp("MnItascaGatehouse",9,4+lane,"MnR14C00R00"));
+    }
+    // This is the real mandatory arrival program, not a test-generated message.
+    arrival(&mut c);
+    let view=c.snapshot().expect("Mina's unavoidable arrival");
+    assert_eq!(view.ui.text.as_ref().map(|t|t.label.as_str()),Some(LABEL));
+    assert!(view.visible_object_runtime_tiles.contains_key("MnN2NorthMnBemidjiMina"));
+    assert!(!event(&c,REQUEST));
+    super::winona::cinematic_read(&mut c,LABEL,&["WEST road out of BEMIDJI","ROUTE 14 west",
+        "ITASCA GATEHOUSE","meet you at the park gate","river log back to me"]);
+    assert!(event(&c,REQUEST));
+    assert!(!event(&c,WITNESS) && !event(&c,REPORT));
+    assert!(!event(&c,"EVENT_MN_HEADWATERS_READING"));
+    assert!(!c.shell.shell.session().state().badges.johto[6]);
+    arrival(&mut c);
+    assert!(!c.snapshot().expect("no repeat request").ui.text_window_open);
+}
+
+#[test]
 #[ignore = "requires revised CRYSTAL_WINONA_TEST_PACK and isolated checkpoint folder"]
 fn northern_itascawitness_both_gate_lanes_and_continue() {
     for tile in [(42, 24), (42, 25)] {

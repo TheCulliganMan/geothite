@@ -764,8 +764,9 @@ impl GameDataSet {
                         ],
                         &[
                             "MINA: Brainerd's lake reading and Elle's pump report don't match ICE's timeline.",
-                            "One witness could settle it. The keeper at Itasca logs the river every morning. Take Route 14 to ITASCA.",
-                            "Find the keeper at the headwaters. Come back here with her reading.",
+                            "One witness could settle it. The keeper at ITASCA logs the river at dawn.",
+                            "Take the WEST road out of BEMIDJI. Follow ROUTE 14 west to the ITASCA GATEHOUSE. I'll send word to the keeper.",
+                            "Go through the gatehouse. She'll meet you at the park gate. Bring her river log back to me.",
                         ],
                         &[REQUEST],
                         None,
@@ -957,7 +958,7 @@ impl GameDataSet {
                         "MnN2NorthNeedSignature",
                         &[
                             "ORLIS: Mina needs the keeper's statement first.",
-                            "Go to Itasca by Route 14, then return to Mina in town.",
+                            "Take ROUTE 14 west through the ITASCA GATEHOUSE. The keeper will meet you at the park gate. Bring her log back to Mina.",
                         ],
                     );
                 }
