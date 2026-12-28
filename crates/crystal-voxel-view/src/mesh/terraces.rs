@@ -109,8 +109,11 @@ pub(super) fn support_correction(
     {
         return 0.;
     }
-    let mut field =
-        Field::new(&frame.jump_ledges, &g, [0, 0]).with_datum(frame.terrace_datum.as_deref());
+    let mut field = Field::new(&frame.jump_ledges,&g,frame.grid_origin.to_array())
+        .with_datum(frame.terrace_datum.as_deref()).with_map(&frame.map_id)
+        .with_source_regions(&frame.source_regions);
+    let i=cell.y as usize*g.width+cell.x as usize;
+    if frame.tiles.get(i).is_some_and(|t|field.river_ice(i,t)){return 0.;}
     if kanto_family(frame.tiles.iter()) {
         field = field.with_kanto_levels();
     }
@@ -144,6 +147,7 @@ use crystal_render_api::VisualJumpLedge;
 mod town_ledge_lip;
 
 pub(super) struct Field<'a> {
+    owner_map: &'a str,
     datum: Option<&'a crystal_render_api::VisualTerraceDatum>,
     source_regions: &'a [crystal_render_api::VisualSourceRegion],
     edges: &'a [VisualJumpLedge],
@@ -155,6 +159,7 @@ pub(super) struct Field<'a> {
 impl<'a> Field<'a> {
     pub(super) fn new(edges: &'a [VisualJumpLedge], g: &'a GridGeometry, origin: [i32; 2]) -> Self {
         Self {
+            owner_map: "",
             datum: None,
             source_regions: &[],
             edges,
@@ -190,7 +195,9 @@ impl<'a> Field<'a> {
         self.datum = datum;
         self
     }
-    fn with_source_regions(
+    pub(super) fn with_map(mut self,map:&'a str)->Self {self.owner_map=map;self}
+
+    pub(super) fn with_source_regions(
         mut self,
         regions: &'a [crystal_render_api::VisualSourceRegion],
     ) -> Self {
@@ -223,8 +230,24 @@ impl<'a> Field<'a> {
         }) * rise
     }
 
+    /// The exact native river datum was computed from raw WATER before
+    /// seasonal projection. Keep only its ICE alias (not an inland lake,
+    /// permanent sanctuary or authored puzzle) at that source water level.
+    fn native_river_component(&self,i:usize,tile:&VisualTile)->Option<(&str,crystal_core::world::map::TilePosition)> {
+        if tile.source.tileset_id.as_ref()!="mn_live_ice" && shape_for_source(&tile.source)!=CellShape::Water{return None;}
+        let absolute=IVec2::from_array(self.origin)+IVec2::new((i%self.g.width)as i32,(i/self.g.width)as i32);
+        let region=self.source_regions.iter().find(|r|{let p=absolute-r.origin;p.x>=0&&p.y>=0&&p.x<r.size.x as i32&&p.y<r.size.y as i32});
+        let (map,local)=region.map_or((self.owner_map,absolute),|r|(r.map_id.as_ref(),absolute-r.origin));
+        let p=crystal_core::world::map::TilePosition::new(local.x.div_euclid(2)as i16,local.y.div_euclid(2)as i16);
+        if !crystal_core::northstar::winter_water::river_ice_map(map)||crystal_core::northstar::winter_water::standing_basin(map,p){return None;}
+        self.datum.is_some_and(|d|{let q=absolute-d.origin;q.x>=0&&q.y>=0&&q.x<d.size.x as i32&&q.y<d.size.y as i32&&d.open_water_at(absolute).is_some()}).then_some((map,p))
+    }
+    fn river_ice(&self,i:usize,tile:&VisualTile)->bool {
+        tile.source.tileset_id.as_ref()=="mn_live_ice" && self.native_river_component(i,tile).is_some_and(|(map,p)|crystal_core::northstar::winter_water::river_ice_at(map,p))
+    }
+
     fn water_owned(&self, i: usize, cells: &[&VisualTile]) -> bool {
-        water_owns_height(&cells[i].source)
+        self.river_ice(i,cells[i]) || water_owns_height(&cells[i].source)
             || crate::kanto_cliff::water_backed_barrier_local(
                 &cells[i].source,
                 IVec2::new(
@@ -261,10 +284,10 @@ impl<'a> Field<'a> {
         if self.datum.is_none()
             || !self.water_owned(i, cells)
             || matches!(shape_for_source(&cells[i].source), CellShape::Waterfall)
-            || !matches!(
+            || (self.native_river_component(i,cells[i]).is_none() && !matches!(
                 cells[i].source.tileset_id.as_ref(),
                 "johto" | "johto_modern" | "kanto"
-            )
+            ))
         {
             return 0.;
         }
@@ -418,8 +441,8 @@ pub(super) fn finish_with_source_regions(
         close_flat_rock_contacts(mesh, map, cells, g, origin, None);
         return;
     }
-    let mut field = Field::new(edges, g, origin)
-        .with_datum(datum)
+    let mut field = Field::new(edges,g,origin)
+        .with_datum(datum).with_map(map)
         .with_source_regions(regions);
     if kanto_family(cells.iter().copied()) {
         field = field.with_kanto_levels();
@@ -431,8 +454,8 @@ pub(super) fn finish_with_source_regions(
         .map(|owner| *owner == Some("outdoor/border-water"))
         .collect::<Vec<_>>();
     for (i, height) in mesh.footing_heights.iter_mut().enumerate() {
-        if level_water(&cells[i].source) {
-            *height += field.water_offset(i, cells);
+        if level_water(&cells[i].source) || field.river_ice(i,cells[i]) {
+            *height += field.water_offset(i,cells);
             continue;
         }
         if water_continuation.get(i).copied().unwrap_or(false)
@@ -525,7 +548,7 @@ pub(super) fn close_flat_rock_contacts(
     if !recessed_rocks.iter().any(|&rock| rock) {
         return;
     }
-    let field = Field::with_source(&[], g, origin, cells).with_datum(datum);
+    let field = Field::with_source(&[], g, origin, cells).with_datum(datum).with_map(map);
     append_low_water_shore_with_continuation(
         &mut mesh.solid,
         map,
@@ -586,7 +609,8 @@ fn append_low_water_shore_with_continuation(
     let g = field.g;
     for (i, tile) in cells.iter().enumerate() {
         let cave = cave_wet_underlay(cells, i, map);
-        let water = if cave {
+        let river_frozen=field.river_ice(i,tile);
+        let water = if river_frozen {field.water_offset(i,cells)} else if cave {
             0.
         } else {
             crate::profile::WATER_HEIGHT * g.tile_height / SOURCE_TILE_HEIGHT
@@ -606,7 +630,7 @@ fn append_low_water_shore_with_continuation(
         .is_some()
             || super::buoy_course::source(&tile.source);
         if !water_backed_barrier
-            && !cave
+            && !cave && !river_frozen
             && (tile.source.tile_index != 0x14
                 || !matches!(shape_for_source(&tile.source), CellShape::Water))
         {
@@ -4128,4 +4152,33 @@ mod tests {
             "the southward approach remains on the upper terrace"
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn stcloud_exact_raw_river_ice_and_flow_share_the_component_datum() {
+    // Native 624 St Cloud raw WATER at core (1,14) is current and (2,14)
+    // is seasonal shelf, both within the source-authenticated river body.
+    let g=GridGeometry{width:4,height:2,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0.};
+    let origin=[2,28];let mut f=super::tests::frame(4,2,(0..8).map(|i|{
+        let mut s=super::tests::source_with_tile(0x35,((i%4+2)%4)as u8,(i/4)as u8,0x14);
+        s.tileset_id=if i%4<2{"johto_modern"}else{"mn_live_ice"}.into();s
+    }).collect());
+    f.grid_origin=IVec2::from_array(origin);f.map_id="MnStCloud".into();
+    let cells=f.tiles.iter().collect::<Vec<_>>();let datum=crystal_render_api::VisualTerraceDatum{
+        origin:IVec2::from_array(origin),size:bevy::prelude::UVec2::new(4,2),levels:vec![[2.;4];8].into(),
+        water_barriers:Default::default(),walkable_mineral:Default::default(),open_water:Some(crystal_render_api::VisualOpenWaterDatum{level:0.25,cells:(28..30).flat_map(|y|(2..6).map(move|x|IVec2::new(x,y))).collect::<Vec<_>>().into()})};
+    let field=Field::new(&[],&g,origin).with_datum(Some(&datum)).with_map("MnStCloud");
+    let level=0.25*crate::profile::JUMP_LEDGE_HEIGHT;
+    assert!(field.river_ice(2,cells[2]));assert!(!field.river_ice(0,cells[0]));
+    assert_eq!(field.water_offset(0,&cells),level);assert_eq!(field.water_offset(2,&cells),level);
+    let unknown=Field::new(&[],&g,origin).with_datum(Some(&datum)).with_map("MnStillrootGrove");
+    assert!(!unknown.river_ice(2,cells[2]));
+    let mut ice=SurfaceMeshData::default();let (w,e,n,s)=g.bounds(2,0);
+    crate::mesh::ice_ground::append_lake(&mut ice,[[w,0.,n],[w,0.,s],[e,0.,s],[e,0.,n]],&g,origin);
+    shape_surface_excluding_with_lips_on_map(&mut ice,&cells,&field,None,false,"MnStCloud");
+    assert!(ice.positions.iter().all(|p|(p[1]-level).abs()<0.001),"ice inherits the river datum, not raised land");
+    let mut mesh=TerrainMeshData{footing_heights:vec![0.;8],authored_cells:vec![None;8],..Default::default()};
+    finish_with_source_regions(&mut mesh,"MnStCloud",&cells,&g,origin,&[],Some(&datum),&[]);
+    assert!(mesh.footing_heights.iter().all(|h|(*h-level).abs()<0.001));
 }

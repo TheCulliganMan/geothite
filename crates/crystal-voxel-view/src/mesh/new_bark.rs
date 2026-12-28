@@ -4862,8 +4862,15 @@ fn polish_world_surfaces_from_sources(
                 continue;
             }
             if material == GroundMaterial::Ice && crate::minnesota::outdoors(map) {
-                if sampled_cell(&uvs,geometry).is_some_and(|i| cells[i].source.tileset_id.as_ref()=="mn_live_ice") {
-                    ice_ground::append_lake_shore(&mut mesh.solid, positions, geometry,map_origin,cells);
+                if let Some(i)=sampled_cell(&uvs,geometry).filter(|&i|cells[i].source.tileset_id.as_ref()=="mn_live_ice") {
+                    let t=cells[i];let x=map_origin[0]+t.column as i32;let y=map_origin[1]+t.row as i32;
+                    let p=crystal_core::world::map::TilePosition::new(x.div_euclid(2)as i16,y.div_euclid(2)as i16);
+                    let river=crystal_core::northstar::winter_water::river_ice_at(map,p)&&!crystal_core::northstar::winter_water::standing_basin(map,p);
+                    if river && normal[1]>0.99 {
+                        ice_ground::append_river_shore(&mut mesh.solid,positions,geometry,map_origin,cells);
+                    } else if river && normal[1].abs()<0.1 {
+                        ice_ground::append_river_face(&mut mesh.solid,positions,normal,geometry,map_origin);
+                    } else {ice_ground::append_lake_shore(&mut mesh.solid,positions,geometry,map_origin,cells);}
                 }else{ice_ground::append(&mut mesh.solid, positions, true, geometry, map_origin);}
                 continue;
             }
