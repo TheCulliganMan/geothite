@@ -2991,3 +2991,43 @@ fn international_falls_native_weather_station_roof_has_real_winter_accumulation(
     ensure!(runtime.data().maps[name].blocks==original,"native Falls weather station collision changed");
     Ok(())
 }
+
+/// Leech Lake shares the native headwaters fishing pier board pair with
+/// Mille Lacs. The exposed dock and hatchery boardwalk should both receive
+/// winter wood without changing the established fishing/walking roles.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn leech_lake_native_fishing_pier_and_hatchery_boardwalk_share_winter_material() -> Result<()> {
+    let (root,runtime)=badge_trails::load();
+    let (green,snow)=preview_dates()?;
+    let name="MnLeechLake";let map=&runtime.data().maps[name];let original=map.blocks.clone();
+    let (w,h)=(usize::from(map.attributes.width),usize::from(map.attributes.height));
+    let ts=&runtime.data().tilesets[&map.attributes.tileset_name];
+    let layout=runtime.runtime_file(&format!("data/tilesets/{}_metatiles.bin",map.attributes.tileset_name)).context("native Leech pier source")?;
+    let recipe=[159,159,159,159,157,158,157,158,195,195,195,195,159,159,159,159];
+    ensure!(map.attributes.tileset_name=="mn_headwaters"&&layout[0x880..0x890]==recipe&&ts.collision["88"]==["FLOOR";4],"authentic Leech lake timber recipe");
+    let mut dock=Vec::new();let mut hatchery=Vec::new();
+    for (y,xs) in [(41,68..84),(29,36..48)] {for x in xs {
+        let block=original[y/4*w+x/4];let glyph=layout[block as usize*16+y%4*4+x%4];
+        ensure!(block==0x88&&matches!(glyph,157|158)&&ts.palette_map[glyph as usize]==13,"Leech actual native board site {x},{y}");
+        if y==41 {dock.push((x as u32*8,y as u32*8));} else {hatchery.push((x as u32*8,y as u32*8));}
+    }}
+    let section=Section{map:name.into(),x:0,y:0,width:(w*2)as i32,height:(h*2)as i32};
+    for hour in [12,22] {
+        let mut a=actors::Layer::new(section.width,section.height);let clear=section.render(&root,&runtime,green,hour,&mut a)?;
+        let mut a=actors::Layer::new(section.width,section.height);let frozen=section.render(&root,&runtime,snow,hour,&mut a)?;
+        let warm=if hour==12{[[255,222,148],[222,165,82],[173,107,66],[82,57,57]]}else{[[123,115,198],[99,74,123],[66,33,41],[0,0,0]]};
+        let winter=if hour==12{[[224,238,246],[211,198,172],[164,148,140],[88,89,103]]}else{[[106,117,210],[98,95,168],[73,67,117],[29,36,75]]};
+        let mut powder=0;let mut dry=0;let mut boards=0;
+        for &(x,y)in &dock{
+            if (0..64).all(|n|warm.iter().any(|ink|clear.get_pixel(x+n%8,y+n/8).0[..3]==*ink)){dry+=1;}
+            if (0..64).all(|n|winter.iter().any(|ink|frozen.get_pixel(x+n%8,y+n/8).0[..3]==*ink)){boards+=1;}
+            powder+=(0..64).filter(|n|frozen.get_pixel(x+n%8,y+n/8).0[..3]==winter[0]).count();
+        }
+        let hatchery_readable=hatchery.iter().filter(|&&(x,y)|(0..64).any(|n|winter.iter().any(|ink|frozen.get_pixel(x+n%8,y+n/8).0[..3]==*ink))).count();
+        ensure!(dry>=15&&boards==16&&powder>=400&&hatchery_readable>=4,"native Leech winter receipt {dry},{boards},{powder},{hatchery_readable}, hour={hour}");
+        if let Some(dir)=env::var_os("NORTHSTAR_LEECH_PIER_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-green-{hour}.png")),clear)?;write_png(&dir.join(format!("{name}-snow-{hour}.png")),frozen)?;}
+    }
+    ensure!(runtime.data().maps[name].blocks==original,"winter dock changed native traversal");
+    Ok(())
+}
