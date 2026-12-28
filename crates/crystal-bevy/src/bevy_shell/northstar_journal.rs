@@ -644,10 +644,10 @@ fn trail(flags: &BTreeSet<String>, badges: &[bool; 8], voices: bool) -> Entry {
             Mine,
             "A METER FOR TWO",
             [
-                "GRAND RAPIDS SURVEY DEPOT",
-                "EAST OF THE CLINIC.",
-                "GIVE FINN'S METER TO THE",
-                "TECHNICIAN IN THE MIDDLE.",
+                "ROUTE 9 E: GRAND RAPIDS.",
+                "SURVEY DEPOT E OF CLINIC",
+                "ENTER WITH FINN'S METER.",
+                "OR ASK TECH IN MIDDLE.",
             ],
         );
     }
@@ -3308,6 +3308,10 @@ mod tests {
             let entry = trail(&flags, &badges, false);
             assert_eq!(entry.heading, expected);
             native(&entry);
+            if milestone == "MINE_INSTRUMENT_RECOVERED" {
+                assert!(entry.body.join(" ").contains("ROUTE 9 E: GRAND RAPIDS. SURVEY DEPOT E OF CLINIC"));
+                assert!(entry.body.join(" ").contains("ENTER WITH FINN'S METER. OR ASK TECH IN MIDDLE."));
+            }
             if milestone == "HEADWATERS_REPORT" {
                 assert_eq!(
                     trail(&flags, &[false; 8], false).heading,
