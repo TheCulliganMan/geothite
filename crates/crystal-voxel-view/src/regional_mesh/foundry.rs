@@ -63,6 +63,12 @@ fn visor(m: &mut Model, y: i32, z: i32, span: i32) {
         let sky = Vec3::X * (0.018 + 0.07 * h.max(0.).powi(3));
         (p, (glass + sky).lerp(metal, lip))
     });
+    visor_eyes(m,y,z,span);
+}
+
+/// The original moving enamel/iris/upper edge surfaces, shared by the
+/// existing glass bezels and the real carved sandstone eye recesses.
+fn visor_eyes(m:&mut Model,y:i32,z:i32,span:i32) {
     let (lid, pupil) = m.eye_joints(HEAD, y, 4);
     for s in [-1, 1] {
         // A tapered inner canthus and a higher, rounded outer corner
@@ -113,5 +119,8 @@ fn timber(m: &mut Model, name: &str) {
 
 fn runestone(m: &mut Model) {
     super::starter_sculpts::append(m, "kensigard");
-    visor(m, 72, 27, 12);
+    // Kensigard's eyes belong inside two separate rock recesses. Keep the
+    // exact animated eyes, but do not put a robot glass bezel across the
+    // natural stone nose or conceal the carved tablet face.
+    visor_eyes(m, 72, 27, 12);
 }

@@ -1828,6 +1828,39 @@ mod tests {
         }
     }
     #[test]
+    fn kensigard_has_four_distinct_incisures_a_stone_nose_and_separate_diagonal_fractures() {
+        let front=KENSIGARD.parts.iter().find(|p|p.name.contains("incised fictional rune")).unwrap();
+        let dark=|p:&[f32;3], w:&[f32;3]|p[2]>15. && 1.-w.iter().sum::<f32>()>0.65;
+        let face=front.positions.iter().zip(&front.pigments);
+        assert!(face.clone().filter(|(p,w)|dark(p,w) && p[0].abs()<8. && (20. ..51.).contains(&p[1])).count()>40);
+        assert!(face.clone().filter(|(p,w)|dark(p,w) && p[0].abs()<8. && (55. ..64.).contains(&p[1])).count()>15);
+        for side in [-1.,1.] {
+            assert!(face.clone().filter(|(p,w)|dark(p,w) && p[0]*side>13. && (30. ..51.).contains(&p[1])).count()>15,
+                "detached lateral fictional runes on each side of the central diamond");
+        }
+        assert!(face.clone().filter(|(p,w)|dark(p,w) && p[2]<26. && (20. ..64.).contains(&p[1])).count()>95,
+            "native dark symbols must be carved into the actual stone");
+        assert!(face.filter(|(p,w)|p[0].abs()<4. && (66. ..79.).contains(&p[1]) && p[2]>20. && w[1]>0.7).count()>20,
+            "stone nose must remain between both eye sockets");
+        let rear=KENSIGARD.parts.iter().find(|p|p.name.contains("incised branching fracture")).unwrap();
+        for (lo,hi) in [(58.,86.),(31.,55.)] {
+            assert!(rear.positions.iter().zip(&rear.pigments).filter(|(p,w)|p[1]>lo && p[1]<hi
+                && p[2] < -12. && 1.-w.iter().sum::<f32>()>0.6).count()>14);
+        }
+        let mut m=Model::new([[255;3],[197,173,132],[74,82,115],[0;3]],Gaze::for_species("kensigard"));
+        assert!(super::super::foundry::sculpt(&mut m,"kensigard"));
+        assert!(!m.parts.iter().any(|p|p.name.contains("bezel")),"stone guardian has no glass visor");
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].height,72.);
+        assert_eq!(m.eyes[0].radius,4.);
+        let (lo,hi)=crate::species_rig::point_bounds(m.mesh.positions.iter().copied().map(Vec3::from_array));
+        assert!(lo.abs_diff_eq(Vec3::new(-48.93374,1.,-28.),0.00001));
+        assert!(hi.abs_diff_eq(Vec3::new(48.93374,96.08814,37.),0.00001));
+        m.finish();
+        assert!(m.neck.abs_diff_eq(Vec3::new(-5.9604645e-8,0.49464905,0.07046347),0.000001));
+    }
+
+    #[test]
     fn peat_clinkers_keep_fractured_magma_layers_and_elemental_progression() {
         for (name, count, verts, layers) in [("emberm", 14, 9086, 1), ("smoulden", 19, 14586, 2), ("cinderfen", 17, 16290, 3)] {
             let selected = PEAT_CLINKERS.parts.iter().filter(|p| p.species == name).collect::<Vec<_>>();
