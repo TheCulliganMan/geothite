@@ -119,11 +119,19 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     choice(&mut c, true);
     finish(&mut c);
     at(&mut c, FEN_MAP, (38, 16));
+    for (script,pos) in [
+        ("MnWatchFenAnja",(38,17)),("MnWatchEastMarker",(35,17)),
+        ("MnWatchNorthMarker",(29,14)),("MnWatchFenLoobit",(33,15)),
+    ] {
+        assert!(r.data().maps[FEN_MAP].objects.iter().any(|o|o.script==script && (o.x,o.y)==pos));
+    }
     talk(&mut c, Down);
     page(&mut c, "MnWatchFenText");
     c = capture(c, "watch-04-fen-nesting-lane")?;
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWatchFenText",
+        &["just west of me","east pool","farther northwest","press A","Say YES","clearing between them"]);
     assert!(event(&c, FEN));
+    assert!(!event(&c,EAST) && !event(&c,NORTH) && !event(&c,BIRD));
     // Independent order: east first, north second. No progress merely entering.
     move_talk(&mut c, &r, (35, 16), Down);
     choice(&mut c, true);
@@ -133,13 +141,15 @@ fn watershed_watch_earned_rescues_battle_reward_and_continue() -> Result<()> {
     choice(&mut c, true);
     page(&mut c, "MnWatchFenBothText");
     c = capture(c, "watch-05-both-markers")?;
-    finish(&mut c);
-    assert!(event(&c, NORTH));
+    super::winona::cinematic_read(&mut c,"MnWatchFenBothText",
+        &["between the two marker sites","from the east","press A"]);
+    assert!(event(&c, NORTH) && !event(&c,BIRD));
     c = continued(c, &root, &r, "watch-both-markers");
     move_talk(&mut c, &r, (34, 15), Left);
     page(&mut c, "MnWatchFenFreeText");
     c = capture(c, "watch-06-loobit-safe")?;
-    finish(&mut c);
+    super::winona::cinematic_read(&mut c,"MnWatchFenFreeText",
+        &["Stillroot Grove","back to me at the east entrance","crew can take us there"]);
     assert!(event(&c, BIRD));
     move_talk(&mut c, &r, (38, 16), Down);
     choice(&mut c, true);

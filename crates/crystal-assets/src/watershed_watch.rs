@@ -494,8 +494,8 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         room,
         "MnWatchFenText",
         &[
-            "ANJA: Our old marker cords cut across the nesting lane. Take down both, by the north rib and by the east pool.",
-            "Follow the shore, not the deep grass. Once both markers are gone, a LOOBIT can return to its nest near the north bank.",
+            "ANJA: Two marker cords cut across the nesting lane. One is just west of me by the east pool. The other is farther northwest on the north rib.",
+            "Follow the dry paths. Face each marker and press A. Say YES to remove its cord. Then a LOOBIT can return to the clearing between them.",
         ],
     );
     put(
@@ -569,7 +569,7 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
     talk(
         room,
         "MnWatchFenBoth",
-        &["Both cords are gone! A LOOBIT lands at the north bank. Go see it!"],
+        &["Both cords are gone! A LOOBIT lands between the two marker sites. Approach it from the east and press A."],
     );
     put(
         room,
@@ -591,7 +591,7 @@ fn fen(data: &GameDataSet, room: &mut MapModule) -> Result<()> {
         "MnWatchFenFree",
         &[
             "LOOBIT chirps and flies over the restored lane. Its nest is safe!",
-            "ANJA: Two sites are clear. A collector has set more nets near Stillroot Grove. We need to talk to him.",
+            "ANJA: Two sites are clear. A collector set more nets at Stillroot Grove. Come back to me at the east entrance; the crew can take us there.",
         ],
     );
     offer(
