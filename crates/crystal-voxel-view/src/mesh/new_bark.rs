@@ -4772,7 +4772,7 @@ fn polish_world_surfaces_from_sources(
                 }
             }
         }
-        // The open Gym forecourt is the original compacted path, not the
+        // The open Gym/Market forecourts are original compacted path, not the
         // adjacent limestone courses. Its actual LCD winter surface is cold
         // snow, not the generic warm tan path material.
         if normal == [0.,1.,0.] && !background_floor && let Some(i)=owned
