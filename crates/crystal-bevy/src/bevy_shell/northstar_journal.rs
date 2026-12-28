@@ -2499,6 +2499,37 @@ mod tests {
     }
 
     #[test]
+    fn basin_fork_notes_follow_both_float_orders_then_vale() {
+        let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
+        let badges = std::array::from_fn(|i| i < 7);
+        let start: BTreeSet<String> = [
+            "EVENT_MN_LIGHTHOUSE_SIGNAL",
+            "EVENT_MN_RADIO_ICE_CLEAR",
+            "EVENT_MN_ARC_LINK_SENT",
+            "EVENT_MN_BASIN_EVAC",
+        ].into_iter().map(str::to_owned).collect();
+        let first = field_notes(&start, &badges, &pack);
+        assert_eq!(first.heading, "THE MOTOR GATE");
+        native(&first);
+        assert!(first.body.join(" ").contains("NE LIFT TO B1 LANDING. FORK WEST OF THE MOTOR. WEST WHEEL, EAST LADDER. RAISE BOTH FLOATS."));
+        for (side, remaining) in [("WEST", "FIND THE FISH LADDER."), ("EAST", "FIND THE BRASS WHEEL.")] {
+            let mut flags = start.clone();
+            flags.insert(format!("EVENT_MN_BASIN_{side}"));
+            let other = field_notes(&flags, &badges, &pack);
+            assert_eq!(other.heading, "THE OTHER CREEK");
+            assert!(other.body.join(" ").contains(remaining));
+            flags.insert(format!("EVENT_MN_BASIN_{}", if side == "WEST" { "EAST" } else { "WEST" }));
+            let span = field_notes(&flags, &badges, &pack);
+            assert_eq!(span.heading, "THE CENTER BRIDGE");
+            native(&span);
+            assert!(span.body.join(" ").contains("CROSS NORTH CENTER SPAN. BATTLE VALE AT THE LOCKS."));
+            flags.insert("EVENT_MN_BASIN_KEEPER".into());
+            let marsh = field_notes(&flags, &badges, &pack);
+            assert_eq!(marsh.heading, "THE OLD MARSH");
+        }
+    }
+
+    #[test]
     fn basin_field_notes_require_worker_valve_fish_then_wick() {
         let pack = format!("{CURRENT}+northstar-mille-lacs-basin-v1");
         let badges = std::array::from_fn(|i| i < 7);

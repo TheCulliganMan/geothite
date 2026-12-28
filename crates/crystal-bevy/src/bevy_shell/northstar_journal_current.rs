@@ -657,9 +657,9 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             "THE CENTER BRIDGE",
             [
                 "BOTH FLOATS ARE UP.",
-                "FOLLOW THE NEW WALKWAY",
-                "BACK TO THE FORK. CROSS",
-                "NORTH TO THE LOCKS.",
+                "NEW WALKWAY BACK TO FORK.",
+                "CROSS NORTH CENTER SPAN.",
+                "BATTLE VALE AT THE LOCKS.",
             ],
         );
     }
@@ -690,10 +690,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "THE MOTOR GATE",
             [
-                "THE CREW IS ABOARD.",
-                "RIDE THE NORTHEAST LIFT.",
-                "THE FORK IS WEST OF THE",
-                "MOTOR ON THE LANDING.",
+                "NE LIFT TO B1 LANDING.",
+                "FORK WEST OF THE MOTOR.",
+                "WEST WHEEL, EAST LADDER.",
+                "RAISE BOTH FLOATS.",
             ],
         );
     }
