@@ -2570,6 +2570,7 @@ mod tests {
             ("BASIN_POWER", "3: USE DRAIN"),
             ("BASIN_DRAINED", "4: USE WINCH"),
             ("BASIN_PONTOON", "SPEAK BEFORE THE NE LIFT."),
+            ("BASIN_KEEPER", "FOLLOW WEST BANK NORTH."),
             ("BASIN_REEDBED", "CROSS NORTH OF VALE'S"),
             ("BASIN_LAKE", "USE LAKE PANEL AGAIN."),
         ] {
@@ -2577,6 +2578,12 @@ mod tests {
             let page = field_notes(&flags, &badges, &pack);
             native(&page);
             assert!(page.body.iter().any(|line| line.contains(instruction)), "{page:?}");
+            if receipt == "BASIN_KEEPER" {
+                assert_eq!(page.heading, "THE OLD MARSH");
+                assert!(page.body.join(" ").contains(
+                    "FOLLOW WEST BANK NORTH. FACE REEDS FROM BELOW. PRESS A, SAY YES FIRST."
+                ));
+            }
             if receipt == "BASIN_REEDBED" {
                 // Native REEDS (41,9) and LAKE (57,11) share no east-west
                 // passage at that latitude. Return south to the north side

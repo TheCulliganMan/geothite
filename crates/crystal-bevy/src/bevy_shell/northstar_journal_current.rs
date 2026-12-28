@@ -641,10 +641,10 @@ fn waterworks(flags: &BTreeSet<String>) -> Entry {
             Harbor,
             "THE OLD MARSH",
             [
-                "VALE LEFT THE GATES OPEN.",
-                "THE WATER IS STILL BROWN.",
-                "USE THE REEDS SWITCH.",
-                "THEN USE LAKE SWITCH.",
+                "VALE OPENED THE GATES.",
+                "FOLLOW WEST BANK NORTH.",
+                "FACE REEDS FROM BELOW.",
+                "PRESS A, SAY YES FIRST.",
             ],
         );
     }
