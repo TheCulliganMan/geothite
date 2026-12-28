@@ -478,12 +478,21 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
                 Town("LEECH LAKE"),
                 Pines,
                 "THE SHORE WITNESS",
-                [
-                    "ROUTE 7 TO LEECH LAKE.",
-                    "ELLE IS AT THE LANDING.",
-                    "SHE SAW WHAT HAPPENED.",
-                    "FOLLOW HER LEAD NORTH.",
-                ],
+                if has("EVENT_MN_SURF_GIFT_RECEIVED") {
+                    [
+                        "ROUTE 7 TO LEECH LAKE.",
+                        "ELLE MEETS YOU ON ENTRY.",
+                        "SHE SAW WHAT HAPPENED.",
+                        "FOLLOW HER LEAD NORTH.",
+                    ]
+                } else {
+                    [
+                        "EAST PIER N OF OUTFITTER.",
+                        "RANGER HAS HM SURF.",
+                        "THEN ROUTE 7 N: LEECH.",
+                        "ELLE MEETS YOU ON ENTRY.",
+                    ]
+                },
             ));
         }
         // Legacy ranger/date states should continue at the next old location.
@@ -495,10 +504,10 @@ pub(super) fn lead(flags: &BTreeSet<String>, badges: &[bool; 8]) -> Option<Entry
             Pines,
             "THE LAKE BADGE",
             [
-                "ROUTE 6 TO BRAINERD.",
-                "TEACH FLY TO A PARTNER.",
-                "MEET THE LAKE RANGER.",
-                "CHALLENGE SIVREN.",
+                "ROUTE 6 N: BRAINERD.",
+                "RANGER MEETS ON ENTRY.",
+                "CHALLENGE SIVREN IN SW",
+                "GYM. THEN GET HM SURF.",
             ],
         ));
     }
@@ -784,12 +793,18 @@ mod tests {
             "BRANNIC",
         );
         check(&["REED_WORKER_RELEASED"], 4, "THE WIND BADGE", "SAVEN");
-        check(&["REED_WORKER_RELEASED"], 5, "THE LAKE BADGE", "SIVREN");
+        check(&["REED_WORKER_RELEASED"], 5, "THE LAKE BADGE", "CHALLENGE SIVREN IN SW GYM. THEN GET HM SURF.");
         check(
             &["REED_WORKER_RELEASED", "N2_NORTH_EXPEDITION"],
             6,
             "THE SHORE WITNESS",
-            "ELLE",
+            "EAST PIER N OF OUTFITTER. RANGER HAS HM SURF. THEN ROUTE 7 N: LEECH.",
+        );
+        check(
+            &["REED_WORKER_RELEASED", "N2_NORTH_EXPEDITION", "SURF_GIFT_RECEIVED"],
+            6,
+            "THE SHORE WITNESS",
+            "ROUTE 7 TO LEECH LAKE. ELLE MEETS YOU ON ENTRY.",
         );
         check(
             &["REED_WORKER_RELEASED", "N2_LEECH_HANDOFF"],
