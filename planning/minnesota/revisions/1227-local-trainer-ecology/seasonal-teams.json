@@ -185,5 +185,22 @@
     "sourceLevel": 20,
     "className": "FISHER",
     "basis": "same-map ordinary Good Rod day rolls 231-255 at level20; retain Lv29 single-partner pressure with a faster stronger-bodied water resident and two learned STAB attacks"
+  },
+  {
+    "trainer": "MN_R03_T09",
+    "map": "MnR03C00R00",
+    "slot": 0,
+    "old": "MUDNIP",
+    "new": "LEECHIMP",
+    "level": 11,
+    "high": 11,
+    "source": "MnR03C00R00",
+    "caught": "LEECHIMP",
+    "access": "OLD_ROD",
+    "weather": "green",
+    "phase": "day",
+    "sourceLevel": 10,
+    "className": "FISHER",
+    "basis": "ordinary same-map Old Rod rolls 218-255, Lv10 before Lv11 practice battle; free Route1 rod gift, natural Water Gun and Pound with unchanged single-partner level"
   }
 ]

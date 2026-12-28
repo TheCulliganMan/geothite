@@ -186,7 +186,7 @@ fn origin_at_or_below(data: &GameDataSet, s: &Swap, level: u8) -> bool {
 /// rate and level. Never infer a winter encounter from a raw green table.
 fn seasonal_origin(data: &GameDataSet, s: &Swap, level: u8) -> bool {
     use crystal_core::{state::GameState, systems::time::GameDate, world::encounters::TimeOfDay};
-    if !matches!(s.access.as_str(), "grass" | "GOOD_ROD") || !data.maps.contains_key(&s.source)
+    if !matches!(s.access.as_str(), "grass" | "GOOD_ROD" | "OLD_ROD") || !data.maps.contains_key(&s.source)
         || !data.runtime_map_metadata_for_name(&s.source).is_ok_and(|m|matches!(m.environment.as_str(),"ROUTE"|"TOWN")) {
         return false;
     }
@@ -205,14 +205,24 @@ fn seasonal_origin(data: &GameDataSet, s: &Swap, level: u8) -> bool {
     state.time.update_server_datetime(date,hour,0,0);
     let snow=crystal_core::northstar::winter_water::snow_cover(&state.time);
     if snow != (s.weather.as_deref()==Some("snow")) {return false;}
-    if s.access == "GOOD_ROD" {
+    if matches!(s.access.as_str(), "GOOD_ROD" | "OLD_ROD") {
         // Exact native inclusive threshold rolls, not just a named species in
-        // an inactive table. Good Rod is a free Route 3 gift before Route 7.
-        if snow || !data.maps.contains_key("MnRiverValleyFishingGuruHouse") { return false; }
+        // an inactive table. Good Rod is a free Route 3 gift before Route 7;
+        // the Old Rod is given on Route 1, even before the first badge.
+        let rod_available = if s.access == "OLD_ROD" {
+            data.maps.get("MnDriftlessFishingGuruHouse")
+                .and_then(|m| m.scripts.get("MnDriftlessFishingGuruHouseGuru"))
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|rows| rows.iter().any(|r| r["command"] == "verbosegiveitem"
+                    && r["args"] == serde_json::json!(["OLD_ROD", "1"])))
+        } else {
+            data.maps.contains_key("MnRiverValleyFishingGuruHouse")
+        };
+        if snow || !rod_available { return false; }
         let Some(group)=data.maps[&s.source].attributes.fishing_group.as_deref() else {return false};
         if !data.fishing.groups.get(group).is_some_and(|g|g.bite_threshold>0) {return false;}
         return (0..=u8::MAX).any(|roll|crystal_core::world::fishing::resolve_fishing_slot(
-            &data.fishing,group,"GOOD_ROD",time,roll
+            &data.fishing,group,&s.access,time,roll
         ).is_ok_and(|e|e.species==s.caught && e.level<=level && s.source_level==Some(e.level)));
     }
     let Some(wild)=data.wild_encounters.get(&s.source) else {return false};
