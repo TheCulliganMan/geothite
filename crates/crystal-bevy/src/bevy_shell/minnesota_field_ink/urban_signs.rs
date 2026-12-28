@@ -2,7 +2,7 @@
 //! 16x16 sign drawings. No event, tile ID, collision, or foreground mask
 //! changes. Raw 2bpp signatures reject reused glyph slots on other art.
 use super::super::tileset_collision_tokens;
-use super::{BattleTransitionTile, Palette, ResolvedRenderSource, landscape::Light};
+use super::{BattleTransitionTile, Color, Palette, ResolvedRenderSource, landscape::Light};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Style {
@@ -148,6 +148,28 @@ fn palette(style: Style, light: Light, snow: bool) -> Palette {
     light.illuminate(colors)
 }
 
+// The complete native sign painter preserves its underlay in warm weather,
+// but the green day/morn and violet night references describe the bare
+// summer tile, not snow. These three exact reference pigments are the
+// observed legacy background; already weathered or specialty underlays
+// (stone, paving, monument grounds) retain their own original inks.
+fn backing(ground:Color,light:Light,snow:bool)->Color {
+    if snow && matches!(ground,[222,255,222]|[231,255,132]|[123,115,198]) {
+        light.illuminate([[213,228,239];4])[0]
+    } else {ground}
+}
+
+fn sign_ink(rows:&[&[u8;16];16], x:usize,y:usize,snow:bool)->u8 {
+    // A slight fresh powder crown fits within the empty first row of the
+    // existing full 16px board. Preserve the dark original roof rim below
+    // it, all lettering, side edges and both legs/pedestal.
+    if snow && y==0 && x>0 && x<15 && rows[1][x]==b'3'
+        && rows[1][x-1]==b'3' && rows[1][x+1]==b'3' {
+        return 1;
+    }
+    rows[y][x]-b'0'
+}
+
 pub(super) struct Signs {
     blocks: Vec<[Option<Style>; 4]>,
     light: Light,
@@ -243,8 +265,8 @@ impl Signs {
         }
         let ground = frame.palette[0];
         frame.palette = palette(style, self.light, self.snow);
-        frame.palette[0] = ground;
-        frame.indices = std::array::from_fn(|n| rows[dy * 8 + n / 8][dx * 8 + n % 8] - b'0');
+        frame.palette[0] = backing(ground,self.light,self.snow);
+        frame.indices = std::array::from_fn(|n| sign_ink(rows,dx * 8 + n % 8,dy * 8 + n / 8,self.snow));
         true
     }
 }
@@ -270,6 +292,27 @@ mod tests {
         assert_ne!(CIVIC, TIMBER);
         assert_ne!(FAIR, CIVIC);
         assert_ne!(FAIR, TIMBER);
+    }
+    #[test]
+    fn native_winter_boards_keep_lettering_and_coat_only_exact_legacy_ground() {
+        for (style,rows) in [(Style::Timber,&TIMBER),(Style::Enamel,&ENAMEL),(Style::Civic,&CIVIC),(Style::Fair,&FAIR)] {
+            let mut cap=0;
+            for y in 0..16 {for x in 0..16 {
+                let old=sign_ink(rows,x,y,false);
+                assert_eq!(old,rows[y][x]-b'0');
+                let winter=sign_ink(rows,x,y,true);
+                if winter!=old {assert_eq!((y,old,winter),(0,0,1));cap+=1;}
+            }}
+            assert!(cap>=8 && cap<=12,"{style:?} powder length {cap}");
+        }
+        for ground in [[222,255,222],[231,255,132],[123,115,198]] {
+            assert_eq!(backing(ground,Light::Day,false),ground);
+            assert_eq!(backing(ground,Light::Day,true),[213,228,239]);
+        }
+        for ground in [[213,228,239],[192,199,197],[90,140,132]] {
+            assert_eq!(backing(ground,Light::Day,true),ground);
+        }
+        assert_eq!(backing([123,115,198],Light::Night,true),Light::Night.illuminate([[213,228,239];4])[0]);
     }
     const RAW_JOHTO: [&str; 16] = [
         "0000000000000000",
