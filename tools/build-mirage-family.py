@@ -50,7 +50,26 @@ def ell(s,name,j,c,r,color=VIOLET,tilt=0,glass=False,shade=True,n=14,m=18):
   q=math.radians(tilt);x=dx*cos(q)-dy*sin(q);y=dx*sin(q)+dy*cos(q)
   w=color
   if shade and color==VIOLET:w=mix(VIOLET,INK,.44*max(0,-dy/r[1])**2);w=mix(w,AMBER,.16*max(0,dy/r[1])**3)
-  return (c[0]+x,c[1]+y,c[2]+dz),w
+  px,py,pz=c[0]+x,c[1]+y,c[2]+dz
+  if s=='loomlet' and any(name.startswith(k) for k in ('sloping spectral','animated hollow','dim spectral','moving eye edge')):
+   # Place the moving glyph on the actual curved optical surface rather
+   # than a fixed plane, so the front and oblique views cannot expose
+   # detached pupils or bits of eyelid poking through the head.
+   def xy(t):
+    q=max(.0001,1-abs(2*t-1))**.82
+    u=max(-1,min(1,(px-8*sin(pi*t)*(2*t-1))/(24*q)))
+    u=math.copysign(abs(u)**(1/.78),u)
+    return 56+43*t+q*(7*abs(u)+4*u),u
+   lo,hi=0.,1.
+   for _ in range(32):
+    t=(lo+hi)/2
+    if xy(t)[0]<py:lo=t
+    else:hi=t
+   _,u=xy(t)
+   front=16.5*(max(0,1-u*u)**.24)*sin(pi*t)**.5*(1-.10*abs(u))
+   off=.10 if name.startswith('sloping') else .65 if name.startswith('animated') else .91 if name.startswith('dim') else .42
+   pz=front+off+dz
+  return (px,py,pz),w
  return loft(s,name,j,f,n,m,glass)
 def tube(s,name,j,controls,color=VIOLET,n=24,m=14,ridge=0):
  # smoothly interpolated centerline / asymmetric tapered cross-section; sealed end poles.
@@ -83,10 +102,21 @@ def mirage(s,upper):
   yy=56+43*t+w*(7*abs(x)+4*x)
   if upper: yy=56+51*t+w*(5*abs(x)**3)
   px=w*r*math.copysign(abs(x)**.78,x)
+  if not upper:
+   # One wind-swept reflected flame, not a feline head with twin ears.
+   # The optical plane remains flattened, with its dark diagonal fold
+   # on both front and rear from the original four-ink sprite.
+   px += 8*sin(pi*t)*(2*t-1)
+   zz *= 1-.10*abs(x)
   stripe=max(0,1-13*abs(t-.23));shine=max(0,1-15*abs(t-.79+.13*x))
   c=mix(AMBER,VIOLET,stripe);c=mix(c,WHITE,.75*shine)
   # subtle dark rim conveys refracted outline, not a separate mask.
   c=mix(c,VIOLET,.23*max(0,(abs(x)-.68)*3))
+  if not upper:
+   fold=1 if t<.43+.22*x else 0
+   c=mix(AMBER,VIOLET,.80*fold+.12*(1-fold)*abs(x)**4)
+   rim=max(0,(abs(x)-.85)/.15)
+   c=mix(c,VIOLET,.72*rim)
   return (px,yy,zz),c
  loft(s,'two-level reflected spectral diamond' if upper else 'small hovering distorted reflected flame','head',reflect,40,44,True)
  # Wavy narrow shimmering inversion connection — genuine space around
@@ -106,6 +136,7 @@ def mirage(s,upper):
   if upper: y=12-7*cos(pi*t)+q*(4*abs(u)+2*u);z=-3+8*q*v
   angle=math.radians(-11);px=x*cos(angle)-(y-17)*sin(angle);py=x*sin(angle)+(y-17)*cos(angle)+17
   c=mix(VIOLET,AMBER,.23*max(0,v)*max(0,min(1,(t-.25)*2)))
+  if not upper:c=mix(c,INK,.65-.23*max(0,v)*q)
   return (px,py,z),c
  loft(s,'dark real low mirage pool','body',pool,28 if not upper else 22,36 if not upper else 28,True)
  # Curved thin spectral ribbons, with flattened angular edges.
@@ -150,20 +181,32 @@ def mirage(s,upper):
   lr='left' if sign<0 else 'right';crest='crest' if sign<0 else 'crest_right';arm=lr;tip='tip_'+lr;foot='foot_'+lr
   # Original art has unusual long slanted dark spectral eye glyphs.
   # Preserve native lid/focus/edge track, but avoid generic googly eyes.
-  ell(s,'sloping spectral eye glyph '+lr,'lid_0',(sign*10,78,16.0),((3.6,10.6,1.7) if upper else (5.9,9,2.0)),VIOLET,sign*40 if upper else sign*24,True,False,n=20,m=24)
-  ell(s,'animated hollow gaze '+lr,'focus_0',(sign*10,78,17.5),((1.3,6.5,.45) if upper else (4.0,6.5,1.1)),AMBER if upper else VIOLET,sign*40 if upper else sign*24,False,False,n=14,m=18)
-  ell(s,'dim spectral reflected eye glint '+lr,'focus_0',(sign*10-sign*.9,80.1,18.45),(.45,.85,.3) if upper else (.7,1.4,.5),AMBER,sign*24,False,False,n=10,m=14)
-  ell(s,'moving eye edge '+lr,'edge_0',(sign*10,83,17.0),(5,1.1,1.1),VIOLET,sign*30,False,False,n=12,m=16)
+  if not upper:
+   # Shallow engraved slit on a phantom projection. Existing owner and
+   # animated eye hierarchy remain the same as the adult.
+   ell(s,'sloping spectral eye glyph '+lr,'lid_0',(sign*10,78,14.0),(3.8,9,.68),VIOLET,sign*24,True,False,n=20,m=24)
+   ell(s,'animated hollow gaze '+lr,'focus_0',(sign*10,78,14.66),(1.9,6.5,.33),INK,sign*24,False,False,n=14,m=18)
+   ell(s,'dim spectral reflected eye glint '+lr,'focus_0',(sign*10-sign*.9,80.1,14.99),(.36,.7,.14),AMBER,sign*24,False,False,n=10,m=14)
+   ell(s,'moving eye edge '+lr,'edge_0',(sign*10,83,14.7),(3.8,.9,.5),VIOLET,sign*30,False,False,n=12,m=16)
+  else:
+   ell(s,'sloping spectral eye glyph '+lr,'lid_0',(sign*10,78,16.0),((3.6,10.6,1.7) if upper else (5.9,9,2.0)),VIOLET,sign*40 if upper else sign*24,True,False,n=20,m=24)
+   ell(s,'animated hollow gaze '+lr,'focus_0',(sign*10,78,17.5),((1.3,6.5,.45) if upper else (4.0,6.5,1.1)),AMBER if upper else VIOLET,sign*40 if upper else sign*24,False,False,n=14,m=18)
+   ell(s,'dim spectral reflected eye glint '+lr,'focus_0',(sign*10-sign*.9,80.1,18.45),(.45,.85,.3) if upper else (.7,1.4,.5),AMBER,sign*24,False,False,n=10,m=14)
+   ell(s,'moving eye edge '+lr,'edge_0',(sign*10,83,17.0),(5,1.1,1.1),VIOLET,sign*30,False,False,n=12,m=16)
   if upper:
    ell(s,'angled spectral brow '+lr,'brow_'+lr,(sign*11,84,13),(8,2,4),VIOLET,sign*24,False,False,n=12,m=18)
   # Native reflective strata: younger one narrow pair, upper three
   # true alternating pairs of broad white/dark rays.
   for i in range(3 if upper else 1):
    w=56-i*4 if upper else 21
-   ribbon('long stepped reflected light plane '+lr+str(i),'head',(0,76-10*i,-1),(w*sign,96-11*i,1),6,7,(sign*2,-3,2),AMBER,n=30,m=24)
+   if upper: ribbon('long stepped reflected light plane '+lr+str(i),'head',(0,76-10*i,-1),(w*sign,96-11*i,1),6,7,(sign*2,-3,2),AMBER,n=30,m=24)
+   else: ribbon('long stepped reflected light plane '+lr+str(i),'head',(0,76,-1),(sign*11,89,-1),4,5,(2,-3,1),AMBER,n=30,m=24)
    if upper:ribbon('dark underside of reflected plane '+lr+str(i),'head',(0,72-10*i,-2),(w*sign,92-11*i,0),5,5,(sign*1,-3,-1),VIOLET,n=28,m=22)
   xx=sign*41 if upper else 21+5*sign
-  ribbon('crest distorted refraction tip '+lr,crest,((17 if upper else 4)*sign,72,0),(xx,105 if upper else 107,-7),9,4 if upper else 8,(sign*2,2,-4),AMBER,n=28,m=24)
+  if upper:
+   ribbon('crest distorted refraction tip '+lr,crest,(17*sign,72,0),(xx,105,-7),9,4,(sign*2,2,-4),AMBER,n=28,m=24)
+  else:
+   ribbon('crest distorted refraction tip '+lr,crest,(5 if sign<0 else 8,74,-1),(19 if sign<0 else 26,96 if sign<0 else 107,-7),4 if sign<0 else 9,3 if sign<0 else 8,(3,1,-2),AMBER,n=28,m=24)
   # Small low-body curved undertow appendages exact original rest
   # source positions and foot bindings.
   def undertow(t,a):
@@ -171,6 +214,7 @@ def mirage(s,upper):
    p=(sign*(36*t-3),24-21*t+q*(1.5-10*sign*u),-3+15*t+q*(12*f+4*c0))
    if upper:p=(sign*(36*t-3),17-14*t+q*(.8-5*sign*u),-5+11*t+q*(6*f+2*c0))
    c=mix(VIOLET,AMBER,.58*(.5+.5*c0)**4)
+   if not upper:c=mix(c,INK,.65-.40*(.5+.5*c0)**6)
    return p,c
   loft(s,'low spreading undertow foot '+lr,foot,undertow,28,30,True)
   if upper:
@@ -209,6 +253,7 @@ for s,obs in species_objects.items():
   for old in list(ob.users_collection):old.objects.unlink(ob)
   c.objects.link(ob)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,'mirage-family.blend'))
+if '--mesh-only' in __import__('sys').argv: raise SystemExit(0)
 # studio render of EXACT evaluated meshes (no replacement image); camera three-quarter views.
 scene=bpy.context.scene;scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=24;scene.cycles.use_denoising=False
 scene.render.resolution_x=720;scene.render.resolution_y=584;scene.render.resolution_percentage=100
@@ -224,3 +269,5 @@ for s,obs in species_objects.items():
  for label,loc in [('front',(1.3,-3.9,1.4)),('rear',(-1.4,4.1,1.4))]:
   cam.location=loc;target(cam,(0,.02,.54));scene.render.filepath=os.path.join(OUT,s+'-'+label+'.png');bpy.ops.render.render(write_still=True)
 print(json.dumps(summary,indent=2))
+
+

@@ -158,3 +158,36 @@ mod kettlurk_shape_tests {
         assert!(m.mesh.positions.iter().flatten().all(|v|v.is_finite()));
     }
 }
+
+#[cfg(test)]
+mod loomlet_shape_tests {
+    use super::*;
+    use crate::regional_mesh::Gaze;
+
+    #[test]
+    fn loomlet_has_one_swept_crest_and_separate_shadow_current() {
+        let mut m=Model::new(
+            [[255;3],[172,172,222],[65,74,148],[0;3]],
+            Gaze::for_species("loomlet"),
+        );
+        mirage(&mut m,"loomlet");
+        let tips=m.parts.iter()
+            .filter(|p|p.name.contains("/crest distorted refraction tip "))
+            .map(|p|m.mesh.positions[p.vertices.clone()].iter()
+                .copied().max_by(|a,b|a[1].total_cmp(&b[1])).unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(tips.len(),2);
+        assert!(tips.iter().all(|p|p[0]>15.));
+        assert!((tips[0][1]-tips[1][1]).abs()>8.0);
+        let pool=m.parts.iter().find(|p|p.name.contains("/dark real low mirage pool-")).unwrap();
+        let link=m.parts.iter().find(|p|p.name.contains("/narrow undulating refraction link-")).unwrap();
+        let head=m.parts.iter().find(|p|p.name.contains("/small hovering distorted reflected flame-")).unwrap();
+        assert!(m.mesh.positions[pool.vertices.clone()].iter().all(|p|p[1]<31.));
+        assert!(m.mesh.positions[head.vertices.clone()].iter().all(|p|p[1]>=56.));
+        assert!(m.mesh.positions[link.vertices.clone()].iter().any(|p|(35.0..50.0).contains(&p[1])));
+        assert_eq!(m.eyes.len(),1);
+        assert_eq!(m.eyes[0].parent,HEAD);
+        assert_eq!(m.eyes[0].height,78.);
+    }
+}
+
