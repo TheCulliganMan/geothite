@@ -837,21 +837,39 @@ mod tests {
         },BevyShellConfig{render_test_hour:Some(12),smoke_player_name:Some("FROST".into()),..default()}).unwrap();
         let mut art=RenderedTilesetArt::default();let mut images=Assets::<Image>::default();
         let mut time=TimeState::default();
+        let original_tile=shell.shell.session().overworld().player.tile;
+        assert_eq!(original_tile,TilePosition::new(9,29));
         for desired in [false,true] {
             let chosen=(1..=12).flat_map(|month|(1..=27).map(move |day|(month,day))).find_map(|(month,day)|{
                 let date=GameDate::new(2026,month,day);time.update_server_datetime(date,12,0,0);
                 (outdoor_weather_policy::snow_cover(&time)==desired).then_some(date)
             }).expect("actual native season");
-            shell.shell.update_clock_from_datetime(chosen,12,0,0).unwrap();
+            // The public controller samples civil time at every observation.
+            // A direct prior mutation is overwritten by the actual host date
+            // before rendering. Inject this disposable fixture's RTC sample
+            // so the normal production clock-update and seasonal-water sync
+            // really run on the requested date at the snapshot boundary.
+            shell.test_controller_rtc_sample=Some(RuntimeRtcSample{date:chosen,hour:12,minute:0,second:0});
             let mut controller=VisibleShellController{shell};
-            let before=controller.snapshot().unwrap();let map=before.maps.iter().find(|m|m.map_name==name).unwrap();
+            let before=controller.snapshot().unwrap();
+            let clock=&controller.shell.shell.session().state().time;
+            assert_eq!(clock.current_date,chosen,"controller must consume the chosen civil date");
+            assert_eq!(clock.registers.hours,12);
+            assert_eq!(outdoor_weather_policy::snow_cover(clock),desired);
+            assert_ne!(before.seasonal_water,crystal_core::northstar::winter_water::Phase::Native);
+            assert_eq!(before.seasonal_water.frozen(),desired,"authoritative water must follow the same clock");
+            assert_eq!(before.overworld.map_name,name);
+            assert_eq!(before.overworld.tile,original_tile,"actual seasonal clock update may not relocate player");
+            let map=before.maps.iter().find(|m|m.map_name==name).unwrap();
             let frame=source_frame(&before,&controller.shell,map,before.overworld.tile,"day",&mut art,&mut images).unwrap();
             assert_eq!(frame.snow_ground,Some(desired));
             let count=|kind:&str|frame.tiles.iter().filter(|t|t.source.tileset_id.as_ref()==kind).count();
             if desired {assert!(count("mn_live_ice")>100);assert!(count("mn_live_ice_hole")>=4);}
             else {assert!(count("mn_live_water")>100);assert_eq!(count("mn_live_ice"),0);assert_eq!(count("mn_live_ice_hole"),0);
                 assert!(frame.tiles.iter().filter(|t|t.source.tileset_id.as_ref()=="mn_live_water").all(|t|t.animation_frames.as_ref().is_some_and(|f|f.len()==4&&f.contains(&t.texture))),"each thawed water cell has a genuine local ripple phase");}
-            assert_eq!(controller.snapshot().unwrap().overworld.tile,before.overworld.tile);
+            let after=controller.snapshot().unwrap();
+            assert_eq!(after.overworld.tile,original_tile);
+            assert_eq!(after.seasonal_water,before.seasonal_water);
             shell=controller.shell;
         }
     }
