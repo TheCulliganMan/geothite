@@ -4,11 +4,11 @@
   "source_pack_sha256": "dd083bf8db3812f941e6205b7c1d7f0770875f405f1a317a0901e709fb326a04",
   "editable_source": {
     "filename": "milkweed-family.blend",
-    "sha256": "193160d73089e6fd6acae109f13b5c5dafb3c02fff5b8b3ce136034a0270d77e"
+    "sha256": "ff6d8b50446778b02b0065050b8be9f79e0af6f06e8ab42bcb650efa7ec77991"
   },
   "evaluated_native_mesh": {
     "filename": "milkweed-family.json",
-    "sha256": "7606fda61f4296ac800342a70eff077a0e309e5c95bc5b7bf6b3c7457b74ad40"
+    "sha256": "ac7ef94335e70e5f8d3fa8dab49fd943287026330109d4cc252b8f221a51b1fe"
   },
   "builder": "tools/build-northstar-milkweed.py",
   "cpu_preview": "tools/render-northstar-milkweed.py",
@@ -90,9 +90,9 @@
         "gfx/pokemon/parafloss/back.2bpp": "4179a5dca35a10f0ef9b8e98afb2b4aabc73fd9af045c83dcaf0c05ad2110521",
         "gfx/pokemon/parafloss/normal.gbcpal": "c340f5ccdaa2b43a40ac286f702dabbe0ba2cc142f4c5bcd69bf84e4b2ed2e95"
       },
-      "parts": 13,
-      "vertices": 9366,
-      "triangles": 18680,
+      "parts": 21,
+      "vertices": 11814,
+      "triangles": 23544,
       "native_owners": [
         "body",
         "crest",
@@ -106,5 +106,6 @@
         "tip_right"
       ]
     }
-  ]
+  ],
+  "adult_revision": "Parafloss: mature dark radial silk fan, raised continuous ribs, scalloped crown, curved cheek and pendant tips; dynamic native eyes shifted to fit. Other stages unchanged."
 }

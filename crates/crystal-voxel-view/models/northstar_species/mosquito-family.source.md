@@ -11,3 +11,5 @@ Integration: copy the two models into crates/crystal-voxel-view/models/northstar
 
 Rebuild: blender -b --threads 3 --python tools/build-northstar-mosquito.py -- target/mosquito-family
 Validate: python tools/validate-mosquito-family.py target/mosquito-family/mosquito-family.json
+
+Dec 28 adult-only fidelity revision: actual Skeeterex scarlet cape bays, pointed collar, fine cape spars, narrow tapered proboscis and cheek geometry; dynamic native gaze refitted. Midgebit's parsed mesh unchanged. Existing joint ownership and adult vertex budget preserved.

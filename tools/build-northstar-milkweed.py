@@ -134,6 +134,13 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
    groove=(.5+.5*math.cos(8*a-2*t))**7
    face=smoothstep((f-.06)*3)*smoothstep((t-.22)*4)
    rim=.09*groove*(1-face)
+   if mature:
+    # Mature pendant's face is a tapered lilac seed with deep plum lower
+    # shell and eye ridge, not a round white ball. No painted fake eyes.
+    lower=smoothstep((.42-t)*5)
+    ridge=smoothstep((.25-abs(u))*4)*smoothstep((t-.32)*5)*smoothstep(f*2)
+    z+=2.1*ridge
+    return (x,y,z),pigment(.035*face,.90*face*(1-.75*lower),max(.86*(1-face),.88*lower,.16*ridge))
    return (x,y,z),pigment(.12*face,.96*face,.91*(1-face-rim))
   mesh_part(species,'tapered living pendant with face planes','head',36,34,pendant,0)
   def stalk(t,a):
@@ -150,14 +157,18 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
    tip='tip_left' if side<0 else 'tip_right'
    if mature:
     control=[(side*7,36,0),(side*24,40,3),(side*35,31,5),(side*37,18,8)]
-    end=[(side*34,23,7),(side*38,13,9),(side*30,5,11),(side*26,8,12)]
+    end=[(side*34,23,7),(side*38,13,9),(side*30,6,11),(side*26,9,12)]
    else:
     control=[(side*7,35,0),(side*20,37,2),(side*29,27,5),(side*35,17,7)]
     end=[(side*31,21,6),(side*36,15,8),(side*36,11,9)]
    col=lambda t,u,f:pigment(.08*smoothstep(f),.91*smoothstep((u+.12)*3),.94*smoothstep((-u-.1)*3))
    curve(species,'curved pendant leaf',owner,28,22,control,lambda t:8-2*t,lambda t:3.5-1*t,col)
    if mature:
-    curve(species,'inward hooked mature leaf tip',tip,24,22,end,lambda t:5-2*t,lambda t:3-1*t,col)
+    # Integrated thickened hooked tip bead, formed from one continuous
+    # transported leaf surface rather than a detached round ornament.
+    curve(species,'inward hooked mature leaf tip',tip,24,22,end,
+       lambda t:5-2*t+3.3*math.exp(-((t-.83)/.15)**2),
+       lambda t:3-1*t+2.0*math.exp(-((t-.83)/.16)**2),col)
   # A small collapsed sepal pair at the pointed base keeps the true original
   # lower plant anatomy and existing foot owner without fabricated legs.
   for side in [-1,1]:
@@ -179,19 +190,24 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
      # and turned into thin propeller blades in the native rear shot.
      # The rounded canopy rises from the same actual stalk to form
      # a wide three-lobed physical parachute instead of a rotor.
-     scallop=.72*(.5+.5*math.cos(6*PI*t+.8*u))**3
-     y=72+14*span+11*t+span*(25*u+scallop*abs(u))
+     # Silk edge forms broad irregular scallops rather than pillow-like
+     # uniform lobes. Keep the same outer canopy elevation and hinge.
+     scallop=2.5*(.5+.5*math.cos(6*PI*t+.8*u))**3
+     y=72+14*span+11*t+span*(24*u+scallop*abs(u))
      # Front and back both present substantial silk surface. Keep
      # the original total fore/aft envelope while dome breadth is
      # raised vertically; no size or pivot changes.
      z=(36.1107*span*f)
-     rib=math.exp(-((u+.39-.16*math.sin(PI*t))/.115)**2)*smoothstep((t-.035)*7)
-     z+=math.copysign(1.25*span*rib*abs(u),f)
+     rib=math.exp(-((u+.39-.16*math.sin(PI*t))/.155)**2)*smoothstep((t-.035)*7)
+     z+=math.copysign(1.75*span*rib*abs(u),f)
      lower=smoothstep((-u+.04)*2.4)
      basal=smoothstep((.46-t)*4)
-     white=1-max(.63*lower,.62*basal,.91*rib)
-     purple=max(.62*lower,.56*basal,.75*rib)
-     return (x,y,z),pigment(.98*white,.90*purple*(1-.83*rib),.96*rib)
+     rim=smoothstep((abs(u)-.79)*7)*smoothstep((t-.08)*5)
+     fine=.13*(.5+.5*math.cos(8*PI*u+2*t))**5*lower
+     ink=max(.98*rib,.87*rim,.34*basal)
+     white=1-max(.72*lower,.69*basal,.96*rib,.82*rim,fine)
+     purple=max(.69*lower,.64*basal,.74*rib,fine)
+     return (x,y,z),pigment(.98*white,.91*purple*(1-ink*.75),.98*ink)
 
     else:
      span=wave(t)**.80*(.40+1.05*t);length=50
@@ -228,8 +244,8 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
        pos,_=sail(t,math.atan2(f,u))
        points.append((pos[0],pos[1],pos[2]-.43*face))
       curve(species,'grown domed silk fork rib' if inside else 'grown lateral silk fan rib',joint,20,16,points,
-         lambda t:2.3*(1-.63*t),lambda t:1.9*(1-.5*t),
-         lambda t,u,f:pigment(.015,.10,.94))
+         lambda t:2.7*(1-.61*t),lambda t:2.15*(1-.43*t),
+         lambda t,u,f:pigment(.012,.055,.97))
 
    # The earlier crest hinge is below the canopy. Preserve its original
    # contact through the animated stalk split instead of a detached sail.
@@ -248,10 +264,12 @@ for stage,species in enumerate(('podlet','flossail','parafloss')):
     # A bright broad center hood, dark lateral V ribs and
     # pale purple basal silk are identical front and rear.
     rim=smoothstep((abs(u)-.80)*7)*smoothstep((t-.06)*5)
-    lower=.76*smoothstep((.63-t)*4)
-    fine=.13*(.5+.5*math.cos(5*a+2*t))**6*smoothstep((.85-t)*5)
-    shade=max(.90*rim,lower,fine)
-    return (x,y,z),pigment(.98*(1-shade),.94*max(lower,fine)*(1-.8*rim),.96*rim)
+    lower=.83*smoothstep((.63-t)*4)
+    fine=.23*(.5+.5*math.cos(5*a+2*t))**6*smoothstep((.85-t)*5)
+    root=smoothstep((.27-t)*6)
+    ink=max(.94*rim,.64*root)
+    shade=max(ink,lower,fine)
+    return (x,y,z),pigment(.98*(1-shade),.94*max(lower,fine)*(1-.8*ink),.97*ink)
    mesh_part(species,'raised mature central floss lobe','body',36,34,crown,0)
 
 scene['source']='Original Minnesota MN_125-127 milkweed evolution, exact approved native pigment roles, pointed seedpod and broad silk sails; native dynamic eyes/mouth assembled in Rust.'
