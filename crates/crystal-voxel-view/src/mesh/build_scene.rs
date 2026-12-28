@@ -2512,6 +2512,10 @@ fn build_terrain_mesh_internal_with_background(
                 continue;
             }
             if authored_enabled && images.is_some() && minnesota
+                && fair_waymark::append(&mut mesh,frame,original_cells[index],&geometry,index,source_shapes[index]) {
+                continue;
+            }
+            if authored_enabled && images.is_some() && minnesota
                 && fair_paving::append_street_cell(&mut mesh,frame,&original_cells,&geometry,index,source_shapes[index]) {
                 continue;
             }

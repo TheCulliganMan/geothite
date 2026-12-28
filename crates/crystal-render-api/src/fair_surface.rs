@@ -88,27 +88,156 @@ pub fn paving(x: i32, y: i32, block: u16) -> Option<Paving> {
     }
 }
 
+// Permanent painted wayfinding on actual, standable paths. These little
+// event districts keep the route from Gate 5 legible without a thicket of
+// direction boards or artificial barriers in the busiest aisle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Waymark {
+    pub label: &'static str,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    pub arrow: char,
+    pub colors: [[u8; 3]; 4],
+}
+
+pub const WAY_BLUE: [[u8; 3]; 4] = [
+    [253, 239, 190],
+    [124, 181, 198],
+    [50, 104, 154],
+    [43, 46, 74],
+];
+pub const WAY_RED: [[u8; 3]; 4] = [[253, 236, 190], [236, 143, 96], [167, 72, 64], [82, 48, 63]];
+pub const WAY_GREEN: [[u8; 3]; 4] = [
+    [251, 239, 193],
+    [160, 194, 120],
+    [54, 124, 92],
+    [42, 70, 66],
+];
+pub const WAY_GOLD: [[u8; 3]; 4] = [
+    [252, 243, 198],
+    [235, 183, 86],
+    [170, 105, 55],
+    [97, 57, 42],
+];
+pub const WAYMARKS: [Waymark; 7] = [
+    // Actual Gate 5 arrival, then the avenue's southern corner and T.
+    Waymark {
+        label: "FAIR",
+        x: 90,
+        y: 64,
+        w: 4,
+        h: 2,
+        arrow: '<',
+        colors: WAY_BLUE,
+    },
+    Waymark {
+        label: "NORTH",
+        x: 48,
+        y: 64,
+        w: 4,
+        h: 2,
+        arrow: '^',
+        colors: WAY_BLUE,
+    },
+    Waymark {
+        label: "MIDWAY",
+        x: 48,
+        y: 34,
+        w: 4,
+        h: 2,
+        arrow: '<',
+        colors: WAY_RED,
+    },
+    // The three truly playable attractions have matching painted queue
+    // entrances, not fictional rides that the game does not support.
+    Waymark {
+        label: "WHEEL",
+        x: 4,
+        y: 14,
+        w: 6,
+        h: 2,
+        arrow: '^',
+        colors: WAY_RED,
+    },
+    Waymark {
+        label: "CORN ROAST",
+        x: 56,
+        y: 12,
+        w: 8,
+        h: 2,
+        arrow: '^',
+        colors: WAY_GOLD,
+    },
+    Waymark {
+        label: "HAY SLIDE",
+        x: 6,
+        y: 52,
+        w: 8,
+        h: 2,
+        arrow: '^',
+        colors: WAY_GREEN,
+    },
+    Waymark {
+        label: "RIBBONS",
+        x: 20,
+        y: 66,
+        w: 6,
+        h: 2,
+        arrow: '^',
+        colors: WAY_BLUE,
+    },
+];
+
+pub fn waymark(x: i32, y: i32) -> Option<Waymark> {
+    WAYMARKS
+        .into_iter()
+        .find(|m| (m.x..m.x + m.w).contains(&x) && (m.y..m.y + m.h).contains(&y))
+}
+
+/// Complete native floor glyph receipt for the seven printed directions.
+/// Source 624 map: all 80 movement squares are FLOOR in the actual bank.
+/// A changed block, glyph, map phase or attached neighbor cannot gain ownership.
+pub fn waymark_receipt(
+    [x, z]: [i32; 2],
+    block: u16,
+    glyph: u16,
+    phase: [u8; 2],
+) -> Option<Waymark> {
+    if phase != [x.rem_euclid(4) as u8, z.rem_euclid(4) as u8] {
+        return None;
+    }
+    let m = waymark(x.div_euclid(2), z.div_euclid(2))?;
+    let expected = match m.label {
+        "FAIR" | "NORTH" => 0x71,
+        "MIDWAY" if x < 50 * 2 => 0x71,
+        "WHEEL" => 2,
+        _ => 1,
+    };
+    let expected_glyph = match expected {
+        0x71 => 0x3c,
+        2 => 5,
+        _ => 6,
+    };
+    (block == expected && glyph == expected_glyph).then_some(m)
+}
+
 /// The floor-paint overlays in Classic take priority over ordinary pavement.
 /// These named ranges identify the same live wayfinding, crop art, and
 /// flower bed footprints, so an optional renderer won't pave them over.
 pub fn preserve_special(x: i32, y: i32) -> bool {
     let rect = |l: i32, t: i32, w: i32, h: i32| (l..l + w).contains(&x) && (t..t + h).contains(&y);
-    [
-        (23, 2, 8, 4),
-        (35, 2, 8, 4),
-        (90, 64, 4, 2),
-        (48, 64, 4, 2),
-        (48, 34, 4, 2),
-        (4, 14, 6, 2),
-        (56, 12, 8, 2),
-        (6, 52, 8, 2),
-        (20, 66, 6, 2),
-        (52, 47, 4, 5),
-        (59, 47, 4, 5),
-        (66, 47, 4, 5),
-    ]
-    .into_iter()
-    .any(|(l, t, w, h)| rect(l, t, w, h))
+    waymark(x, y).is_some()
+        || [
+            (23, 2, 8, 4),
+            (35, 2, 8, 4),
+            (52, 47, 4, 5),
+            (59, 47, 4, 5),
+            (66, 47, 4, 5),
+        ]
+        .into_iter()
+        .any(|(l, t, w, h)| rect(l, t, w, h))
 }
 
 /// Native painted (not collision-bearing) spectator or queue strips.
