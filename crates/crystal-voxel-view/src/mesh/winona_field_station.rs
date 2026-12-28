@@ -25,6 +25,7 @@ const TEAL: [f32; 3] = [0.11, 0.49, 0.49];
 // changing even one instrument or its backing preserves the native fallback.
 fn glyph(block: u16, x: usize, z: usize) -> Option<u16> {
     let a: [u16; 16] = match block {
+        0x00 => [0; 16], // exact native WALL phases of the expanded east wing only
         0x40 => [
             254, 253, 250, 249, 252, 251, 248, 247, 66, 67, 68, 69, 82, 83, 84, 85,
         ],
@@ -75,6 +76,11 @@ enum Fixture {
     Starter,
     Monitor,
     LocalMap,
+    AnnexMapCabinet,
+    AnnexRadio,
+    AnnexEquipment,
+    AnnexCupboard,
+    AnnexChart,
 }
 #[derive(Clone, Copy)]
 struct Lot {
@@ -127,8 +133,50 @@ const LOTS: &[Lot] = &[
         blocks: &[0x56],
         rows: [2, 4],
     },
+    // Actual 1227 service-interiors plan's five complete raw $00 WALL
+    // blocks. Their Classic motifs are unique positions, not donor roles.
+    Lot {
+        kind: Fixture::AnnexMapCabinet,
+        at: [20, 0],
+        blocks: &[0x00],
+        rows: [0, 4],
+    },
+    Lot {
+        kind: Fixture::AnnexRadio,
+        at: [24, 0],
+        blocks: &[0x00],
+        rows: [0, 4],
+    },
+    Lot {
+        kind: Fixture::AnnexEquipment,
+        at: [28, 0],
+        blocks: &[0x00],
+        rows: [0, 4],
+    },
+    Lot {
+        kind: Fixture::AnnexCupboard,
+        at: [32, 0],
+        blocks: &[0x00],
+        rows: [0, 4],
+    },
+    Lot {
+        kind: Fixture::AnnexChart,
+        at: [24, 8],
+        blocks: &[0x00],
+        rows: [0, 4],
+    },
 ];
 impl Lot {
+    fn annex(self) -> bool {
+        matches!(
+            self.kind,
+            Fixture::AnnexMapCabinet
+                | Fixture::AnnexRadio
+                | Fixture::AnnexEquipment
+                | Fixture::AnnexCupboard
+                | Fixture::AnnexChart
+        )
+    }
     fn label(self) -> &'static str {
         match self.kind {
             Fixture::Tank => "northstar/winona-survey-tank",
@@ -136,6 +184,11 @@ impl Lot {
             Fixture::WestCabinets | Fixture::EastCabinets => "northstar/winona-survey-cabinets",
             Fixture::Starter => "northstar/winona-starter-console",
             Fixture::Monitor | Fixture::LocalMap => "northstar/winona-survey-readings",
+            Fixture::AnnexMapCabinet => "northstar/winona-annex-map",
+            Fixture::AnnexRadio => "northstar/winona-annex-radio",
+            Fixture::AnnexEquipment => "northstar/winona-annex-equipment",
+            Fixture::AnnexCupboard => "northstar/winona-annex-cupboard",
+            Fixture::AnnexChart => "northstar/winona-annex-chart",
         }
     }
 }
@@ -314,6 +367,138 @@ impl Furniture<'_> {
             }
         }
     }
+    fn annex_map(&mut self) {
+        self.cabinets(32., 32., 10., true);
+        // Upright oak survey pinboard. Native exact map pixels remain in
+        // the recessed frame, facing the actual reading event at (10,1).
+        self.box_([1., 31., 10., 28., 1.5, 3.8], WOOD);
+        self.box_([1., 31., 27.4, 28.5, 1.1, 4.65], BRASS);
+        self.box_([1., 31., 10., 10.8, 1.1, 4.65], BRASS);
+        for x in [1., 30.] {
+            self.box_([x, x + 1., 10.8, 27.5, 1.1, 4.65], WOOD);
+        }
+    }
+    fn annex_radio(&mut self) {
+        self.cabinets(32., 32., 10., true);
+        self.box_([1.8, 30.2, 10., 23.7, 2.2, 16.8], WOOD);
+        self.box_([2.6, 29.4, 11.4, 22.9, 16.8, 17.25], DARK);
+        self.box_([4., 16.2, 16.2, 21.5, 17.3, 17.48], PAPER);
+        // Analog dial scale and physical pointer, independent of LCD glyph.
+        for i in 0..11 {
+            let x = 4.7 + i as f32;
+            self.box_(
+                [
+                    x,
+                    x + 0.18,
+                    16.5,
+                    17.1 + if i % 5 == 0 { 0.8 } else { 0. },
+                    17.49,
+                    17.55,
+                ],
+                DARK,
+            );
+        }
+        self.tube(
+            [10.1, 16.7, 17.6],
+            [13.8, 20.5, 17.6],
+            0.22,
+            [0.65, 0.18, 0.08],
+        );
+        for (x, rad) in [(6.2, 1.15), (11.3, 1.42), (16., 0.9)] {
+            self.tube([x, 13.6, 17.25], [x, 13.6, 18.2], rad * 2., STEEL);
+            self.tube([x, 13.6, 18.2], [x + 0.02, 13.6, 18.3], rad * 1.1, DARK);
+        }
+        // Speaker slots and status light set in cabinet's old receiver half.
+        for i in 0..6 {
+            let z = 16.8 + i as f32 * 0.7;
+            self.box_([19., 27.2, 13.8, 14.3, z, z + 0.28], STEEL);
+        }
+        self.box_([19., 28., 14.9, 21.4, 17.27, 17.49], STEEL);
+        for i in 0..5 {
+            let y = 15.35 + i as f32 * 1.18;
+            self.box_([19.5, 27.5, y, y + 0.22, 17.50, 17.64], DARK);
+        }
+        self.box_([26.1, 28., 12., 13.4, 17.46, 17.64], TEAL);
+        // Curving folded aerial is rooted in the actual receiver case.
+        self.tube([27.5, 23., 5.0], [27.5, 27., 5.0], 0.50, STEEL);
+        self.tube([27.5, 27., 5.0], [17.5, 28.9, 5.], 0.40, STEEL);
+        self.box_([3., 29., 23.7, 24.15, 2.5, 16.7], WOOD);
+    }
+    fn annex_equipment(&mut self) {
+        self.cabinets(32., 32., 11., true);
+        self.box_([1., 31., 11., 27.1, 1.1, 3.1], WOOD);
+        self.box_([1., 31., 27.1, 28.0, 1.0, 5.8], BRASS);
+        // Original forest field bag: woven body, flap seam, buckle and
+        // curved straps seated on the shelf, not a flat backpack icon.
+        self.box_([3.1, 13.9, 11.2, 18.8, 6.1, 12.5], [0.20, 0.35, 0.24]);
+        self.box_([3.3, 13.7, 17.9, 19.7, 5.6, 12.8], [0.28, 0.43, 0.29]);
+        self.box_([4., 13., 13.6, 16.2, 12.5, 13.0], STEEL);
+        for x in [5., 11.] {
+            self.box_([x - 0.33, x + 0.33, 12., 18.8, 12.8, 13.2], DARK);
+            self.box_([x - 0.62, x + 0.62, 14.8, 15.8, 13.15, 13.3], BRASS);
+        }
+        self.tube([6.7, 19.1, 8.4], [8.4, 21.5, 8.4], 1.25, DARK);
+        self.tube([8.4, 21.5, 8.4], [10.5, 19.1, 8.4], 1.25, DARK);
+        // The coat hangs from real hanger, with distinct sleeves and
+        // folded open lapels. Its hem stops above the cabinet top.
+        let green = [0.11, 0.27, 0.21];
+        self.tube([22., 25.6, 4.], [22., 27.5, 3.1], 0.7, BRASS);
+        self.tube([18., 24.1, 6.], [22., 26.2, 6.], 0.6, WOOD);
+        self.tube([22., 26.2, 6.], [26., 24.1, 6.], 0.6, WOOD);
+        self.box_([18.6, 25.4, 13.1, 24.3, 5.4, 7.8], green);
+        self.tube([18.6, 23.9, 6.7], [16.9, 18.0, 7.4], 2.7, green);
+        self.tube([25.4, 23.9, 6.7], [27.1, 18.0, 7.4], 2.7, green);
+        self.box_([19., 21.9, 13.1, 23.7, 7.8, 8.0], [0.16, 0.34, 0.25]);
+        self.box_([22.15, 25.1, 13.1, 23.7, 7.8, 8.0], [0.15, 0.31, 0.23]);
+        self.tube([19.8, 23.5, 8.1], [22.0, 19.8, 8.1], 0.84, STEEL);
+        self.tube([24.2, 23.5, 8.1], [22.0, 19.8, 8.1], 0.84, STEEL);
+        for y in [14.2, 16.4, 18.6] {
+            self.box_([21.85, 22.12, y, y + 0.36, 8.03, 8.17], BRASS);
+        }
+    }
+    fn annex_cupboard(&mut self) {
+        self.box_([1.1, 30.9, 0., 1.8, 0.7, 29.8], DARK);
+        self.box_([1.3, 30.7, 1.8, 25., 1.0, 26.8], STEEL);
+        self.box_([0.7, 31.3, 25., 26., 0.6, 27.3], ENAMEL);
+        for x in [2.2, 16.2] {
+            self.box_([x, x + 13.5, 2.2, 24.5, 26.8, 27.2], ENAMEL);
+            self.box_([x + 0.65, x + 12.85, 3.1, 23.8, 27.2, 27.38], STEEL);
+            for y in [5.3, 7.0, 8.7, 19.6, 21.3] {
+                self.box_([x + 2.2, x + 11.3, y, y + 0.30, 27.38, 27.52], DARK);
+            }
+            let handle = if x < 10. { x + 11.5 } else { x + 2.0 };
+            self.tube([handle, 12.1, 27.5], [handle, 15.0, 27.5], 0.6, BRASS);
+        }
+    }
+    fn annex_chart(&mut self) {
+        // Field chart remains readably angled toward the south, with an
+        // easel frame and low drawers wholly inside the blocked table.
+        self.cabinets(32., 32., 9.5, true);
+        self.box_([1., 31., 9.4, 10.1, 3., 28.8], WOOD);
+        for x in [1.3, 30.7] {
+            self.tube([x, 10., 27.8], [x, 17., 5.9], 1.2, WOOD);
+            self.tube([x, 10., 8.0], [x, 17., 6.0], 1.2, BRASS);
+        }
+        let z = |v: f32| v;
+        // The supporting slab is a real sloped panel rather than an
+        // elevated plain board; its native chart is projected on top.
+        let v = [
+            [1.5, 16.8, z(5.0)],
+            [1.5, 10.5, z(27.8)],
+            [30.5, 10.5, z(27.8)],
+            [30.5, 16.8, z(5.0)],
+        ];
+        append_quad(
+            self.out,
+            v,
+            Vec3::new(0., 0.965, 0.267).normalize().to_array(),
+            [[0.; 2]; 4],
+            [PAPER[0], PAPER[1], PAPER[2], 1.],
+        );
+        self.tube([1.0, 16.9, 5.3], [31., 16.9, 5.3], 1.0, WOOD);
+        self.tube([1.0, 10.6, 28.0], [31., 10.6, 28.0], 1.0, WOOD);
+        self.tube([2.0, 11.2, 26.0], [8.0, 11.2, 26.0], 0.48, BRASS);
+    }
 }
 
 /// Source-resolved local geometry. All unrelated material claims stay intact.
@@ -339,6 +524,13 @@ pub(super) fn append(
         return;
     }
     for &lot in LOTS {
+        if lot.annex()
+            && !frame
+                .source_map_size_core_tiles
+                .is_some_and(|s| s.to_array() == [18, 12])
+        {
+            continue;
+        }
         let Ok(x) = usize::try_from(lot.at[0] as i32 - frame.grid_origin.x) else {
             continue;
         };
@@ -404,6 +596,11 @@ pub(super) fn append(
                     f.cabinets(32., 16., 7.5, false);
                     f.box_([1., 31., 7.5, 17., 1.5, 4.], WOOD);
                 }
+                Fixture::AnnexMapCabinet => f.annex_map(),
+                Fixture::AnnexRadio => f.annex_radio(),
+                Fixture::AnnexEquipment => f.annex_equipment(),
+                Fixture::AnnexCupboard => f.annex_cupboard(),
+                Fixture::AnnexChart => f.annex_chart(),
                 Fixture::Tank => unreachable!(),
             }
             for p in &mut mesh.solid.positions[first..] {
@@ -477,12 +674,52 @@ pub(super) fn append(
                 }
             }
         }
+        if matches!(lot.kind, Fixture::AnnexMapCabinet | Fixture::AnnexChart) {
+            let first = mesh.textured.positions.len();
+            for dy in 0..2 {
+                for dx in 0..4 {
+                    let a = 2.1 + 27.8 * dx as f32 / 4.;
+                    let b = 2.1 + 27.8 * (dx + 1) as f32 / 4.;
+                    let point = |u: f32, t: f32| {
+                        let (h, d) = if lot.kind == Fixture::AnnexChart {
+                            (16.81 - 6.31 * t, 5.02 + 22.76 * t)
+                        } else {
+                            (27.05 - 15.85 * t, 4.14)
+                        };
+                        [west + u * scale[0], h * scale[1], north + d * scale[2]]
+                    };
+                    let lo = dy as f32 * 0.5;
+                    let hi = (dy + 1) as f32 * 0.5;
+                    let (u, v, s, t) = g.uv(x + dx, front + dy);
+                    let (points, normal, uv) = if lot.kind == Fixture::AnnexChart {
+                        (
+                            [point(a, lo), point(a, hi), point(b, hi), point(b, lo)],
+                            Vec3::new(0., 0.965, 0.267).normalize().to_array(),
+                            [[u, s], [u, t], [v, t], [v, s]],
+                        )
+                    } else {
+                        (
+                            [point(a, hi), point(b, hi), point(b, lo), point(a, lo)],
+                            [0., 0., 1.],
+                            [[u, t], [v, t], [v, s], [u, s]],
+                        )
+                    };
+                    append_quad(&mut mesh.textured, points, normal, uv, [1.; 4]);
+                }
+            }
+            mesh.textured
+                .cutaway_ranges
+                .push(first..mesh.textured.positions.len());
+        }
         // Ground under equipment stays coherent if a cutaway removes it.
         // A real donor is nearby lab-floor glyph, never a painted instrument.
         let donor = cells.iter().find(|t| {
             t.source.tileset_id.as_ref() == "mn_echo_survey"
-                && t.source.metatile_id == 0x53
-                && t.source.tile_index == 214
+                && if lot.annex() {
+                    t.source.metatile_id == 1 && t.source.tile_index == 16
+                } else {
+                    t.source.metatile_id == 0x53 && t.source.tile_index == 214
+                }
         });
         for dy in lot.rows[0]..lot.rows[1] {
             for dx in 0..width {
@@ -667,7 +904,11 @@ impl LabTile<'_> {
             [224, 216, 190]
         };
         let grout = [177, 163, 139];
-        let j = if (x + 2 * z.rem_euclid(2)).rem_euclid(4) == 0 {0.045} else {0.};
+        let j = if (x + 2 * z.rem_euclid(2)).rem_euclid(4) == 0 {
+            0.045
+        } else {
+            0.
+        };
         self.rect(0., 1., 0., 0.035, grout);
         self.rect(0., j, 0.035, 1., grout);
         self.rect(j, 1., 0.035, 1., color);
@@ -742,11 +983,18 @@ pub(super) fn append_floor_cell(
     // rows 1..4 except the real chart/display niche at block (6,2).
     // Do not claim legacy/unknown floor donors outside the original room.
     if style == LabFloor::Annex {
-        if !frame.source_map_size_core_tiles.is_some_and(|s| s.to_array() == [18,12])
-            || !(20..36).contains(&world[0]) || !(4..20).contains(&world[1])
+        if !frame
+            .source_map_size_core_tiles
+            .is_some_and(|s| s.to_array() == [18, 12])
+            || !(20..36).contains(&world[0])
+            || !(4..20).contains(&world[1])
             || (world[0] / 4 == 6 && world[1] / 4 == 2)
-        { return false; }
-    } else if world[0] >= 20 { return false; }
+        {
+            return false;
+        }
+    } else if world[0] >= 20 {
+        return false;
+    }
     // Protect an unrelated phase transplanted to a different local coordinate.
     if i32::from(t.source.subtile_column) != world[0].rem_euclid(4)
         || i32::from(t.source.subtile_row) != world[1].rem_euclid(4)
@@ -780,23 +1028,45 @@ mod tests {
         assert!(dry_source("MnWinonaFieldStation", &source));
         assert!(!dry_source("UnreviewedSurveyRoom", &source));
         assert_eq!(floor_style(&source), Some(LabFloor::Annex));
-        let g = GridGeometry { width: 1,height:1,tile_width:8.,tile_height:8.,origin_x:0.,origin_z:0. };
-        for (pos,accepted) in [([20,4],true),([32,16],true),([24,8],false),([16,4],false),([20,0],false),([20,20],false)] {
-            let mut f=frame(1,1,vec![source.clone()]);
-            f.map_id="MnWinonaFieldStation".into();
-            f.source_map_size_core_tiles=Some(UVec2::new(18,12));
-            f.grid_origin=IVec2::from_array(pos);
-            let mut mesh=TerrainMeshData { authored_cells:vec![None],footing_heights:vec![0.],..Default::default() };
-            let shape=crate::profile::shape_for_source_on_map("MnWinonaFieldStation",&source);
+        let g = GridGeometry {
+            width: 1,
+            height: 1,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        for (pos, accepted) in [
+            ([20, 4], true),
+            ([32, 16], true),
+            ([24, 8], false),
+            ([16, 4], false),
+            ([20, 0], false),
+            ([20, 20], false),
+        ] {
+            let mut f = frame(1, 1, vec![source.clone()]);
+            f.map_id = "MnWinonaFieldStation".into();
+            f.source_map_size_core_tiles = Some(UVec2::new(18, 12));
+            f.grid_origin = IVec2::from_array(pos);
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None],
+                footing_heights: vec![0.],
+                ..Default::default()
+            };
+            let shape = crate::profile::shape_for_source_on_map("MnWinonaFieldStation", &source);
             assert!(matches!(shape, crate::profile::CellShape::Flat));
-            assert_eq!(append_floor_cell(&mut mesh,&f,&[&f.tiles[0]],&g,0,shape),accepted,"{pos:?}");
-            assert_eq!(!mesh.solid.positions.is_empty(),accepted);
-            assert!(mesh.solid.positions.iter().all(|p| p[1]==0.));
+            assert_eq!(
+                append_floor_cell(&mut mesh, &f, &[&f.tiles[0]], &g, 0, shape),
+                accepted,
+                "{pos:?}"
+            );
+            assert_eq!(!mesh.solid.positions.is_empty(), accepted);
+            assert!(mesh.solid.positions.iter().all(|p| p[1] == 0.));
             assert!(mesh.textured.positions.is_empty());
-            assert_eq!(mesh.footing_heights,[0.]);
+            assert_eq!(mesh.footing_heights, [0.]);
         }
-        source.tile_index=20;
-        assert!(!dry_source("MnWinonaFieldStation",&source));
+        source.tile_index = 20;
+        assert!(!dry_source("MnWinonaFieldStation", &source));
     }
     #[test]
     fn native_lab_stone_diamond_and_doorway_partition_only_authenticated_level_floor() {
@@ -924,6 +1194,116 @@ mod tests {
                 CellShape::Flat
             ));
         }
+    }
+
+    #[test]
+    fn expanded_winona_annex_five_blocked_lots_own_exact_geometry_and_keep_read_access() {
+        // The exact installed 1227-service-interiors plan's east four
+        // block columns, including the real single chart lot and south
+        // wall. The 80 fixture subtiles are not the walkable study floor.
+        let blocks = [
+            [0, 0, 0, 0],
+            [1, 1, 1, 1],
+            [1, 0, 1, 1],
+            [1, 1, 1, 1],
+            [1, 1, 1, 1],
+            [0, 0, 0, 0],
+        ];
+        let g = GridGeometry {
+            width: 16,
+            height: 24,
+            tile_width: 8.,
+            tile_height: 8.,
+            origin_x: 0.,
+            origin_z: 0.,
+        };
+        let mut f = frame(
+            16,
+            24,
+            (0..16 * 24)
+                .map(|i| {
+                    let x = i % 16;
+                    let z = i / 16;
+                    let id = blocks[z / 4][x / 4];
+                    let mut s = source_with_tile(
+                        id,
+                        (x % 4) as u8,
+                        (z % 4) as u8,
+                        if id == 0 { 0 } else { 16 },
+                    );
+                    s.tileset_id = "mn_echo_survey".into();
+                    s
+                })
+                .collect(),
+        );
+        f.map_id = "MnWinonaFieldStation".into();
+        f.source_map_size_core_tiles = Some(UVec2::new(18, 12));
+        f.grid_origin = IVec2::new(20, 0);
+        let run = |f: &VisualWorldFrame| {
+            let mut mesh = TerrainMeshData {
+                authored_cells: vec![None; 384],
+                footing_heights: vec![0.; 384],
+                ..Default::default()
+            };
+            let mut claimed = vec![false; 384];
+            let other = claimed.clone();
+            append(
+                &mut mesh,
+                f,
+                &f.tiles.iter().collect::<Vec<_>>(),
+                &g,
+                &mut claimed,
+                &other,
+                &other,
+                &other,
+            );
+            (mesh, claimed)
+        };
+        let (m, c) = run(&f);
+        assert_eq!(c.iter().filter(|&&v| v).count(), 80);
+        for i in 0..384 {
+            let x = i % 16;
+            let z = i / 16;
+            assert_eq!(c[i], z < 4 || (4..8).contains(&x) && (8..12).contains(&z));
+        }
+        assert_eq!(m.authored_cells[0], Some("northstar/winona-annex-map"));
+        assert_eq!(m.authored_cells[4], Some("northstar/winona-annex-radio"));
+        assert_eq!(
+            m.authored_cells[8],
+            Some("northstar/winona-annex-equipment")
+        );
+        assert_eq!(
+            m.authored_cells[12],
+            Some("northstar/winona-annex-cupboard")
+        );
+        assert_eq!(
+            m.authored_cells[8 * 16 + 4],
+            Some("northstar/winona-annex-chart")
+        );
+        assert!(m.footing_heights.iter().all(|&v| v == 0.));
+        // Original read event (10,1) approaches from its southern floor
+        // (10,2): no model consumed it or extends into any open aisle.
+        assert!(!c[4 * 16]);
+        for p in &m.solid.positions {
+            assert!(
+                (0.0..128.).contains(&p[0])
+                    && ((0.0..=32.).contains(&p[2])
+                        || (32.0..=64.).contains(&p[0]) && (64.0..=96.).contains(&p[2]))
+            );
+        }
+        // Both actual source-chart atlas panels now have upright/sloped
+        // depth; neither can accidentally become the old floor sticker.
+        assert!(m.textured.positions.iter().any(|v| v[1] > 20.));
+        assert!(
+            m.textured
+                .positions
+                .iter()
+                .any(|v| v[2] >= 64. && v[1] > 10.)
+        );
+        f.tiles[8 * 16 + 4].source.tile_index = 1;
+        let (_, changed) = run(&f);
+        assert_eq!(changed.iter().filter(|&&v| v).count(), 64);
+        assert!(!changed[8 * 16 + 4]);
     }
 
     #[test]

@@ -494,7 +494,13 @@ fn restore_winona_dry_floor_identity(
         subtile_row: y.rem_euclid(4) as u8,
         tile_index: raw_glyph.into(),
     };
-    if !crystal_voxel_view::winona_dry_floor_source(map, &raw) { return false; }
+    // The reviewed nine-block-wide field-station addition places four
+    // blocked north cabinets and one blocked chart table on raw $00/$00.
+    // A timber donor can otherwise disguise these as unrelated furniture.
+    let annex_fixture = dims==(9,6) && raw_block==0 && raw_glyph==0 &&
+        ((20..36).contains(&x)&&(0..4).contains(&y)
+         ||(24..28).contains(&x)&&(8..12).contains(&y));
+    if !annex_fixture && !crystal_voxel_view::winona_dry_floor_source(map, &raw) { return false; }
     *tile = raw;
     true
 }
@@ -637,6 +643,24 @@ mod tests {
         assert!(!restore_winona_dry_floor_identity(map,bank,(9,6),36,12,1,16,&mut tile));
         assert!(!restore_winona_dry_floor_identity("Other",bank,(9,6),20,12,1,16,&mut tile));
         assert_eq!(tile,restored);
+    }
+    #[cfg(feature="voxel-view")]
+    #[test]
+    fn winona_annex_fixture_raw_wall_identity_preserves_only_exact_installed_lots() {
+        use super::restore_winona_dry_floor_identity;
+        use crystal_render_api::VisualTileSource;
+        let donor=VisualTileSource{tileset_id:"house".into(),metatile_id:0x41,subtile_column:0,subtile_row:0,tile_index:16};
+        for (x,y) in [(20,0),(23,3),(24,0),(28,0),(32,0),(24,8),(27,11)] {
+            let mut t=donor.clone();
+            assert!(restore_winona_dry_floor_identity("MnWinonaFieldStation","mn_echo_survey",(9,6),x,y,0,0,&mut t));
+            assert_eq!((t.metatile_id,t.tile_index),(0,0));
+            assert_eq!((t.subtile_column,t.subtile_row),((x%4)as u8,(y%4)as u8));
+        }
+        for (x,y,b,g) in [(20,4,0,0),(20,20,0,0),(24,8,0,1),(24,8,2,0),(19,0,0,0)] {
+            let mut t=donor.clone();
+            assert!(!restore_winona_dry_floor_identity("MnWinonaFieldStation","mn_echo_survey",(9,6),x,y,b,g,&mut t));
+            assert_eq!(t,donor);
+        }
     }
     #[test]
     fn jo_shape_restores_exact_installed_blocked_identity_not_floor_or_changed_source() {
