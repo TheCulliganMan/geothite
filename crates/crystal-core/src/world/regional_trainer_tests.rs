@@ -257,3 +257,36 @@ fn minnesota_patrol_returns_to_its_original_circuit_around_a_guest_after_a_battl
         "the runner resumes on the circuit after a revisit"
     );
 }
+
+#[test]
+fn fair_dairy_fixed_ray_loads_at_authored_eight_tile_range_only() {
+    let mut dairy = object("MN_FAIR_DAIRY_KID_TRAINER", 89, 61, "-1");
+    dairy.script = "MN_FAIR_DAIRY_KID_TRAINER".into();
+    dairy.object_type = "OBJECTTYPE_TRAINER".into();
+    dairy.sightline_direction_override = Some("DOWN".into());
+    dairy.radius = 8;
+    let mut map = map_with_blocks(48, 36, vec![0; 48 * 36]);
+    map.name = "MnStateFairgrounds".into();
+    let cold = |x, y| OverworldSession::with_events_and_objects(
+        map.clone(), MapEvents::default(), vec![dairy.clone()], tileset(),
+        TilePosition::new(x, y),
+    );
+    let spotted = |session: &OverworldSession| {
+        session.check_trainer_sight_checked().expect("Fair ray").is_some()
+    };
+    for y in 62..=69 {
+        assert!(spotted(&cold(89, y)), "cold fixed ray y={y}");
+    }
+    assert!(!spotted(&cold(89, 70)), "outside authored radius");
+    assert!(!spotted(&cold(90, 69)), "adjacent arrival lane");
+    let mut session = cold(89, 70);
+    session.advance_object_struct_roster_along_player_path(&[TilePosition::new(89, 69)])
+        .expect("enter ray from south");
+    assert!(spotted(&session));
+    session.begin_map_object_setup();
+    session.finish_map_object_setup().expect("restore long ray from map setup");
+    assert!(spotted(&session));
+    session.advance_object_struct_roster_along_player_path(&[TilePosition::new(90, 69)])
+        .expect("leave fixed ray");
+    assert!(!spotted(&session));
+}

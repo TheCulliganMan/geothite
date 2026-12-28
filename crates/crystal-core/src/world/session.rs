@@ -2431,7 +2431,8 @@ impl OverworldSession {
             } else {
                 anchor
             };
-            let enters_roster = if initialize || regional_active_trainer(&self.map.name, object) {
+            let enters_roster = if initialize || regional_active_trainer(&self.map.name, object)
+                || fair_fixed_dairy_ray(&self.map.name, object, self.player.tile, entry) {
                 regional_or_native_object_viewport(&self.map.name, object, self.player.tile, entry)
             } else {
                 entering_direction.is_some_and(|direction| {
@@ -2505,7 +2506,8 @@ impl OverworldSession {
                 continue;
             }
             let tile = self.object_runtime_tile_checked(index, object)?;
-            if object_struct_tile_is_in_loaded_viewport(self.player.tile, tile) {
+            if object_struct_tile_is_in_loaded_viewport(self.player.tile, tile)
+                || fair_fixed_dairy_ray(&self.map.name, object, self.player.tile, tile) {
                 let slot = self
                     .next_available_object_struct_slot()
                     .expect("loaded object count guarantees an available struct slot");
@@ -4548,6 +4550,24 @@ fn regional_active_trainer(map: &str, object: &ObjectEvent) -> bool {
         && object.sightline_direction_override.is_none()
 }
 
+// The authored Gate 5 dairy challenge deliberately has an eight-tile fixed
+// ray, longer than the original five-tile vertical object viewport. Load it
+// along that exact ray only; do not give other fixed trainers a wider roster
+// or let the Fair's trainer spot players on adjacent arrival lanes.
+fn fair_fixed_dairy_ray(
+    map: &str,
+    object: &ObjectEvent,
+    player: TilePosition,
+    tile: TilePosition,
+) -> bool {
+    map == "MnStateFairgrounds"
+        && object.script == "MN_FAIR_DAIRY_KID_TRAINER"
+        && object.object_type == "OBJECTTYPE_TRAINER"
+        && object.sightline_direction_override.as_deref() == Some("DOWN")
+        && object.radius == 8
+        && tile_is_in_sightline(tile, Direction::Down, player, object.radius)
+}
+
 fn regional_or_native_object_viewport(
     map: &str,
     object: &ObjectEvent,
@@ -4562,6 +4582,7 @@ fn regional_or_native_object_viewport(
             || (dy == 0 && dx <= 8)
     } else {
         object_struct_tile_is_in_loaded_viewport(player, tile)
+            || fair_fixed_dairy_ray(map, object, player, tile)
     }
 }
 
