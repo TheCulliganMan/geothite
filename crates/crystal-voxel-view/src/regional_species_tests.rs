@@ -2108,3 +2108,29 @@ fn cloisterra_native_shelter_arch_and_upper_sensory_tips_remain_attached() {
         check_attachments(&rig,&pose,frame);
     }
 }
+
+#[test]
+fn waywolf_native_swept_pelt_and_level_brush_keep_four_paw_motion() {
+    let rig=fixture("waywolf");
+    check_skin(&rig);
+    for (name,count) in [
+        ("swept directional mane",6),
+        ("shaped three-toe paw",4),
+        ("white tipped sweeping tail",1),
+    ] {
+        assert_eq!(rig.anatomy.iter().filter(|p|p.name.contains(name)).count(),count);
+    }
+    let mut pose=vec![Transform::IDENTITY;rig.joints.len()];
+    for clip in Clip::ALL {
+        for frame in 0..=8 {
+            rig.sample_into(clip,rig.clip(clip).duration*frame as f32/8.,
+                Playback::Clamp,&mut pose).expect("native Waywolf trail pelt");
+            check_attachments(&rig,&pose,frame);
+        }
+    }
+    for frame in 0..=8 {
+        let t=frame as f32/8.;
+        rig.sample_locomotion(t,t*TAU,1.,&mut pose);
+        check_attachments(&rig,&pose,frame);
+    }
+}

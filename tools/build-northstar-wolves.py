@@ -63,17 +63,19 @@ for stage,species in enumerate(('trailpup','pathfang','waywolf')):
   top=clamp((f+.11)*3)
   belly=clamp((-f-.61)*3)
   if stage==2:
-   # Two original flowing 'trailway' marks integrated into the fur;
-   # split turns around the shoulder instead of a white external frame.
-   u0=.58+.26*math.sin(PI*(t-.28))
-   branch=.35+.30*math.sin(PI*(t+.10))
-   stripe=max(clamp(1-11*abs(abs(u)-u0))*clamp((t-.15)*5)*clamp((.82-t)*6),
-              clamp(1-12*abs(abs(u)-branch))*clamp((t-.48)*7))
-   stripe*=clamp((f-.05)*3)
+   # The actual mature guardian has a broad forked path mark on each
+   # shoulder. Follow the physical flank in longitudinal/height
+   # coordinates: lower trunk divides into two swept upper branches.
+   base=.61+.095*f
+   spread=.170*clamp((f+.09)*1.50)
+   trunk=clamp((.068-abs(t-base))*34)*clamp((.32-f)*6)*clamp((f+.78)*6)
+   fork=max(clamp((.060-abs(t-(base-spread)))*35),
+            clamp((.060-abs(t-(base+spread)))*35))*clamp((f+.12)*6)
+   stripe=max(trunk,fork)*clamp((abs(u)-.32)*4.1)
   else: stripe=0
   white=max(.97*belly,.97*stripe)
   return(x,yy,zz),pigment(white,.92*(1-top)*(1-white),.95*top*(1-white))
- mesh_part(species,'athletic torso','body',36,36,body,0)
+ mesh_part(species,'athletic torso','body',52 if stage==2 else 36,48 if stage==2 else 36,body,0)
  def neck(t,a):
   u=math.cos(a);f=math.sin(a);r=wave(t)**.56
   x=r*(23-stage*2-5*t)*u
@@ -128,7 +130,7 @@ for stage,species in enumerate(('trailpup','pathfang','waywolf')):
     zz=z0+(3 if front_leg else -5)*t+(-5 if front_leg else 9)*math.sin(PI*t)+r*(12-5*t)*f
     sock=clamp((t-.64)*7)
     stripe=clamp(1-8*abs(abs(u)-.55))*clamp((.78-t)*8)*clamp((t-.42)*7)
-    white=max(sock,stripe*.83)
+    white=max(sock,stripe*(.96 if stage==2 and not front_leg else .83))
     return(x,yy,zz),pigment(.96*white,.91*(1-white),.20*clamp((1-t)*3)*(1-white))
    mesh_part(species,'foreleg' if front_leg else 'hind hock',joint,28,24,leg,0)
    def paw(t,a):
@@ -143,24 +145,49 @@ for stage,species in enumerate(('trailpup','pathfang','waywolf')):
   for i in range(stage+1):
    def crest(t,a):
     u=math.cos(a);f=math.sin(a);r=wave(t)**.61
+    if stage==2:
+     # Three overlapping flattened, tapered pelt locks lie into the
+     # neck and scapula instead of six identical cylindrical spikes.
+     # Local transported cross-section keeps broad fur face and thin
+     # sculpted folded edge independent of the swept centerline.
+     from mathutils import Vector
+     def center(v):
+      return Vector((side*(8+3*i+(8-1.5*i)*v),72.5-3.8*i+(4-1.5*i)*v+5.7*wave(v),
+                     gap+7-13*i-(39-2*i)*v))
+     p=center(t);axis=(center(min(1,t+.001))-center(max(0,t-.001))).normalized()
+     across=Vector((1,0,0));across=(across-axis*across.dot(axis)).normalized()
+     normal=across.cross(axis).normalized()
+     r=wave(t)**.48*(1-.48*t)
+     taper=1+.10*math.sin(6*PI*t+.65*i)*abs(u)**3
+     W=(15-1.1*i)*r*taper;D=(8.5-1.0*i)*r
+     outer=math.copysign(abs(u)**.70,u);depth=math.copysign(abs(f)**.80,f)
+     p+=across*(W*outer)+normal*(D*depth+.10*W*(outer*outer-.50)*side)
+     line=clamp((abs(u)-.23)*1.7)*clamp((t-.12)*5)
+     white=.42*clamp((abs(u)-.76)*5)*clamp((.85-t)*3)*clamp((t-.18)*4)
+     return tuple(p),pigment(white,.96*line*(1-white),.96*(1-line)*(1-white))
     x=side*(7+13*t+r*6*u)
     yy=h+17+(16+stage*6)*t+r*11*f
     zz=gap+10-14*i-(31+stage*3)*t+r*6*u
     line=clamp((abs(u)-.50)*2.5)*clamp((t-.3)*4)
     white=line*clamp((.9-t)*5)*(.84 if stage==2 else .1)
     return(x,yy,zz),pigment(white,.92*line*(1-white),.96*(1-line)*(1-white))
-   mesh_part(species,'swept directional mane','body',25,24,crest,0)
+   mesh_part(species,'swept directional mane','body',21 if stage==2 else 25,20 if stage==2 else 24,crest,0)
  # Tail curve with transported local cross-section; the puppy is round
  # and curled, adult has an elegant extended swept white-tipped plume.
  def tail(t,a):
   from mathutils import Vector
   def center(t):
    if stage==0:return Vector((8*math.sin(PI*t),h+3+37*math.sin(PI*t/1.5),-gap+5-36*t+8*math.sin(PI*t)))
-   return Vector((8*math.sin(PI*t)+3*stage*t,h+4+(38 if stage==1 else 27)*t+8*wave(t),-gap+5-(61+8*stage)*t))
+   return Vector((8*math.sin(PI*t)+3*stage*t,h+4+(38 if stage==1 else 15)*t+8*wave(t),-gap+5-(61+8*stage)*t))
   p=center(t)
   tangent=(center(min(1,t+.001))-center(max(0,t-.001))).normalized()
   lateral=tangent.cross(Vector((1,0,0))).normalized();across=lateral.cross(tangent).normalized()
   u=math.cos(a);f=math.sin(a);r=wave(t)**.57*(.65+.65*t)
+  if stage==2:
+   # Long natural level plume tapers at its actual brush tip; the
+   # split fur-edge scallops are real shallow contour, not new parts.
+   r*=1-.50*clamp((t-.63)*2.7)
+   r*=1+.11*math.cos(6*a+7*t)*clamp((t-.18)*2.4)*clamp((.97-t)*4)
   p+=across*(r*(14+stage*2)*u)+lateral*(r*(15+stage*1.3)*f)
   white=clamp((t-.67)*6)
   band=clamp((t-.34)*4)

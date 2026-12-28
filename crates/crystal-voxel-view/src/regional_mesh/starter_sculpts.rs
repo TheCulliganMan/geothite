@@ -1361,6 +1361,36 @@ mod tests {
     }
 
     #[test]
+    fn waywolf_forked_trail_pelt_is_contiguous_and_bushy_tail_stays_level() {
+        let parts: Vec<_> = WOLVES.parts.iter().filter(|p|p.species=="waywolf").collect();
+        assert_eq!(parts.len(),23);
+        assert_eq!(parts.iter().map(|p|p.positions.len()).sum::<usize>(),16202);
+        let torso=parts.iter().find(|p|p.name=="athletic torso").unwrap();
+        let neck=parts.iter().find(|p|p.name=="broad chest and neck").unwrap();
+        for side in [-1.,1.] {
+            assert!(torso.positions.iter().zip(&torso.pigments)
+                .filter(|(p,w)|p[0]*side>12.&&p[1]>48.&&p[2]>5.&&w[0]>0.7).count()>35);
+        }
+        let pelt: Vec<_> = parts.iter().filter(|p|p.name=="swept directional mane").collect();
+        assert_eq!(pelt.len(),6);
+        for lock in pelt {
+            assert_eq!(lock.joint,"body");
+            assert!(lock.positions.iter().all(|p|p[1]<88.),"natural low pelt, not erect toy spikes");
+            assert!(lock.pigments.iter().filter(|w|w[1]>0.7).count()>100);
+            let near=lock.positions.iter().filter(|a|
+                torso.positions.iter().chain(&neck.positions).any(|b|
+                    Vec3::from_array(**a).distance_squared(Vec3::from_array(*b))<9.))
+                .count();
+            assert!(near>=50,"fur lock must overlap its native torso or neck");
+        }
+        let brush=parts.iter().find(|p|p.name=="white tipped sweeping tail").unwrap();
+        assert_eq!(brush.joint,"brush");
+        assert!(brush.positions.iter().all(|p|p[1]<90.));
+        assert!(brush.positions.iter().any(|p|p[2]<-105.));
+        assert!(brush.pigments.iter().filter(|w|w[0]>0.7).count()>200);
+    }
+
+    #[test]
     fn all_three_native_starter_sculpts_keep_manifold_parts_palette_and_joint_identity() {
         for (name, expected) in [
             ("pouchid", 3),
