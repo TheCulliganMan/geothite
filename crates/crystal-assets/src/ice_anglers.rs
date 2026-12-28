@@ -612,7 +612,7 @@ const ANGLERS: &[Angler] = &[
         seen: &["Up above the lake,", "this pond freezes.", "TORROUT still bite", "under the ice!"],
         won: &["A lively catch!", "Well played."],
         lost: &["Keep your gloves", "on in this cold!"],
-        after: &["Fish the pond here.", "Superior is open."],
+        after: &["Fish this pond.", "Superior is open."],
     },
     Angler {
         map: "MnR11C00R02",
@@ -942,6 +942,12 @@ mod tests {
             ] {
                 text(lines).with_context(|| format!("winter angler {}/{kind}", row.suffix))?;
             }
+            // Exercise the same complete script assembly used by runtime
+            // materialization, including the actual revisit text label.
+            let rows = scripts(row, &format!("EVENT_{}_WON", identity(row)))
+                .with_context(|| format!("winter angler script {}", row.suffix))?;
+            assert_eq!(rows.len(), 6, "{} script set", row.suffix);
+            assert!(rows.contains_key(&format!("{}ReturnText", identity(row))));
         }
         Ok(())
     }
