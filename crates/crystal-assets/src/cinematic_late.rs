@@ -1215,7 +1215,7 @@ impl GameDataSet {
                 &[
                     "GALE: Your message reached every shore radio. The rangers are returning. But one station hasn't answered: Boundary Waters.",
                     "The water is falling there now. I saw pipes beneath CEDAR TACKLE. I think the fake warning was meant to leave that intake unattended.",
-                    "Take the cedar trail to the BOUNDARY WATERS camp. CEDAR TACKLE is on the east side of the lake.",
+                    "Take the NORTH road out of GRAND MARAIS, up the cedar trail to the BOUNDARY WATERS camp. CEDAR TACKLE is on the east side of the lake.",
                     "HALE is inside. Find out what's happening beneath the lake.",
                 ],
             );

@@ -90,6 +90,13 @@ mod tests {
                 }
             }
         }
+        for (label, raw_pages) in source["duluth_landmarks"]
+            .as_object().expect("canonical Duluth landmarks")
+        {
+            let pages: Vec<AuthoredDialoguePage> = serde_json::from_value(raw_pages.clone())
+                .unwrap_or_else(|e| panic!("{label}: {e}"));
+            compile(&pages).unwrap_or_else(|e| panic!("{label}: {e}"));
+        }
         for (label, raw_pages) in source["fieldwork_farm_dialogue"]
             .as_object()
             .expect("farm replies")

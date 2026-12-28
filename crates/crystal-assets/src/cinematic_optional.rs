@@ -652,6 +652,51 @@ fn moor(room: &mut MapModule) -> Result<()> {
     )
 }
 
+const FALLS_CIRCUIT_REGISTERED: &[&str] = &[
+    "You are signed up!",
+    "Finish your badges",
+    "and get the DULUTH",
+    "harbor signal.",
+    "Then cross RAINY",
+    "RIVER for the trip",
+];
+const FALLS_CIRCUIT_OFFER: &[&str] = &[
+    "Register for an",
+    "optional circuit?",
+    "Once you have all",
+    "eight badges and",
+    "the harbor signal,",
+    "cross RAINY RIVER",
+    "to BOUNDARY WATERS",
+    "Then return to our",
+    "ranger at CENTER.",
+];
+const FALLS_CIRCUIT_WELCOME: &[&str] = &[
+    "RANGER: A squall",
+    "is coming!",
+    "Don't cross the",
+    "river on thin ice.",
+    "WORKER: We have",
+    "marked ice holes",
+    "and a safe path.",
+    "Visit the weather",
+    "station northeast.",
+    "We register an",
+    "optional circuit.",
+    "Entry: 7 badges.",
+    "Cross: 8 badges",
+    "and harbor signal",
+];
+const FALLS_CIRCUIT_RANGER: &[&str] = &[
+    "Our ranger circuit",
+    "is optional.",
+    "Seven badges to",
+    "register at the",
+    "northeast lab.",
+    "Cross with eight",
+    "and the lighthouse",
+    "signal at DULUTH.",
+];
 fn falls(room: &mut MapModule) -> Result<()> {
     welcome_base(room)?;
     let ranger = "MnN2OptionalFallsRanger";
@@ -661,13 +706,7 @@ fn falls(room: &mut MapModule) -> Result<()> {
     terminal(
         room,
         ranger,
-        &[
-            "Our circuit starts",
-            "at the weather lab",
-            "Go northeast.",
-            "Bring seven badges",
-            "to register.",
-        ],
+        FALLS_CIRCUIT_RANGER,
     )?;
     terminal(
         room,
@@ -683,20 +722,7 @@ fn falls(room: &mut MapModule) -> Result<()> {
     text(
         room,
         "MnN2OptionalFallsText",
-        &[
-            "RANGER: A squall",
-            "is coming!",
-            "Don't cross the",
-            "river on thin ice.",
-            "WORKER: We have",
-            "marked ice holes",
-            "and a safe path.",
-            "Visit the weather",
-            "station northeast.",
-            "We register a",
-            "ranger circuit.",
-            "It's your choice.",
-        ],
+        FALLS_CIRCUIT_WELCOME,
     )?;
     movement(room, "MnN2OptionalFallsWalk", &["UP", "UP", "UP"])?;
     let mut rows = speech("MnN2OptionalFallsText");
@@ -716,25 +742,12 @@ fn weather(room: &mut MapModule) -> Result<()> {
     text(
         room,
         "MnN2OptionalWeatherOffer",
-        &[
-            "Want to register",
-            "the ranger circuit",
-            "Cross RAINY RIVER",
-            "to the far camp",
-            "at BOUNDARY WATERS",
-            "Then return to our",
-            "ranger at CENTER.",
-        ],
+        FALLS_CIRCUIT_OFFER,
     )?;
     terminal(
         room,
         "MnN2OptionalWeatherRegistered",
-        &[
-            "You are signed up!",
-            "Get eight badges",
-            "the lighthouse",
-            "signal to cross.",
-        ],
+        FALLS_CIRCUIT_REGISTERED,
     )?;
     terminal(
         room,
@@ -1167,6 +1180,22 @@ impl GameDataSet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn falls_optional_circuit_dialogue_has_distinct_registration_and_crossing_requirements() -> Result<()> {
+        for lines in [FALLS_CIRCUIT_RANGER, FALLS_CIRCUIT_WELCOME, FALLS_CIRCUIT_OFFER, FALLS_CIRCUIT_REGISTERED] {
+            let pages = lines.chunks(2).map(|pair| AuthoredDialoguePage {
+                lines: pair.iter().map(|v| (*v).to_owned()).collect()
+            }).collect::<Vec<_>>();
+            compile(&pages)?;
+        }
+        let welcome = FALLS_CIRCUIT_WELCOME.join(" ");
+        assert!(welcome.contains("optional circuit."));
+        assert!(welcome.contains("Entry: 7 badges."));
+        assert!(welcome.contains("Cross: 8 badges and harbor signal"));
+        assert!(FALLS_CIRCUIT_OFFER.join(" ").contains("eight badges and the harbor signal"));
+        Ok(())
+    }
 
     #[test]
     fn runtime_detroit_observation_cues_match_canonical_story() {

@@ -727,7 +727,7 @@ impl GameDataSet {
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
                         &[
-                            "MINA: The same dawn reading again, from Brainerd and Leech. ICE claims the lakes dried out before their pumps started.",
+                            "MINA: Brainerd's lake reading and Elle's pump report don't match ICE's timeline.",
                             "One witness could settle it. The keeper at Itasca logs the river every morning. Take Route 14 to ITASCA.",
                             "Find the keeper at the headwaters. Come back here with her reading.",
                         ],
@@ -748,8 +748,8 @@ impl GameDataSet {
                             ("EVENT_MN_SURVEY_RESTORED", false),
                         ],
                         &[
-                            "MINA: The keeper saw the water fall before ICE's survey started!",
-                            "That proves they lied. Let me check the other witnesses.",
+                            "MINA: The keeper saw the water fall at dawn. ICE claims its survey began at noon. Elle heard a pump at dawn too. ICE hid the real start time!",
+                            "Once the witnesses agree, I can sign. Then see ORLIS at BEMIDJI GYM for a permit to enter the mine.",
                         ],
                         &[PROOF],
                         Some("MnSurveyWitnesses"),

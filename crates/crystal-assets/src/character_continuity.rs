@@ -324,15 +324,15 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnN2NorthMnBemidjiRequestText",
                 &[
-                    "MINA: Three witnesses now. Not one of their dates matches ICE's story.",
-                    "Go to ITASCA on ROUTE 14. Get the keeper's reading at the headwaters and bring it back to me.",
+                    "MINA: Brainerd's lake reading and Elle's pump report don't match ICE's timeline.",
+                    "The keeper at ITASCA logs the river at dawn. Take ROUTE 14 there. Bring her reading back to me in BEMIDJI.",
                 ],
             ),
             (
                 "MnN2NorthMnBemidjiSignedText",
                 &[
-                    "MINA: There. The keeper saw the water fall BEFORE ICE's survey began.",
-                    "No more 'broken gauges.' I'll compare the witnesses and sign this report.",
+                    "MINA: The keeper saw the water fall at dawn. ICE claims its survey began at noon. Elle heard a pump at dawn too. ICE hid the real start time!",
+                    "Once the witnesses agree, I can sign. Then see ORLIS at BEMIDJI GYM for a permit to enter the mine.",
                 ],
             ),
         ],
@@ -408,8 +408,8 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "MnN2LateGaleHandoffText",
                 &[
                     "GALE: Good. The false alarm's off the air. Now listen to my real one.",
-                    "The Boundary Waters are dropping. Pipes below CEDAR TACKLE. Take the cedar trail to the camp.",
-                    "Find HALE inside Cedar Tackle on the EAST side of the lake. I'll stay on the radio.",
+                    "One station is silent: BOUNDARY WATERS. The lake is falling. I saw pipes below CEDAR TACKLE.",
+                    "Take the NORTH road out of GRAND MARAIS, up the cedar trail. Find HALE in CEDAR TACKLE on the EAST side of the camp lake. I'll stay on the radio.",
                 ],
             ),
         ],
