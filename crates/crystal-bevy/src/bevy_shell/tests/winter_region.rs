@@ -748,11 +748,14 @@ fn winter_hole_registered_rod_native_bite_run_and_no_false_surf() -> anyhow::Res
     let root=AssetRoot::new(path.parent().unwrap());
     let r=CrystalRuntime::from_loaded_compiled_pack(&root,read_loaded_verified_compiled_game_pack(path)?)?;
     let hole=TilePosition::new(35,23);let ice=TilePosition::new(35,24);
+    let bank=TilePosition::new(36,21);
     let module=&r.data().maps[MAP];
     let raw=crystal_core::world::map::OverworldMapData::from_attributes(MAP,&module.attributes,module.blocks.clone());
     let tileset=r.data().tileset_collision(&module.attributes.tileset_name)?;
     assert!(winter_water::ice_hole(MAP,hole,raw.width*2,raw.height*2));
-    for tile in [hole,ice,TilePosition::new(35,25),TilePosition::new(35,26),TilePosition::new(35,27)] {
+    assert_eq!(sample_raw_collision(&raw,&tileset,bank).unwrap().permission,permissions::FLOOR);
+    for tile in [hole,ice,TilePosition::new(35,25),TilePosition::new(35,26),TilePosition::new(35,27),
+        TilePosition::new(36,22),TilePosition::new(36,23),TilePosition::new(36,24),TilePosition::new(36,25),TilePosition::new(34,24)] {
         assert_eq!(sample_raw_collision(&raw,&tileset,tile).unwrap().permission,permissions::WATER);
         assert!(!module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(tile.x,tile.y)));
         assert!(!module.events.warps.iter().any(|w|(w.x as i16,w.y as i16)==(tile.x,tile.y)));
@@ -766,7 +769,9 @@ fn winter_hole_registered_rod_native_bite_run_and_no_false_surf() -> anyhow::Res
         winter_water::snow_cover(&weather).then_some(date)
     }).expect("actual snowy front");
     let shell=initialize_bevy_runtime_shell(root.clone(),r.clone(),BevyShellStart::NewGameAtRuntimeTile {
-        spawn_identifier:r.title_new_game_spawn_identifier()?,map_name:MAP.into(),tile_x:ice.x,tile_y:ice.y,
+        // New Game cannot legally spawn standing on raw water before the
+        // declared prior Surf badge and real winter RTC have been applied.
+        spawn_identifier:r.title_new_game_spawn_identifier()?,map_name:MAP.into(),tile_x:bank.x,tile_y:bank.y,
     },BevyShellConfig{smoke_player_name:Some("CHRIS".into()),render_test_hour:Some(12),render_test_date:Some(date),..Default::default()})?;
     let mut c=VisibleShellController{shell};
     complete_visible_smoke_player_name_if_needed(&mut c.shell,Some("CHRIS"))?;
@@ -788,13 +793,39 @@ fn winter_hole_registered_rod_native_bite_run_and_no_false_surf() -> anyhow::Res
         state.flags.set_event_flag("EVENT_MN_N2_LEECH_HANDOFF",true)?;
         assert!(state.bag.add_item(&r.data().items["HM_SURF"],1)?);
         assert!(state.bag.add_item(&r.data().items[ROD],1)?);
-        state.flags.set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F",false)?;
-        world.set_player_facing(Direction::Up);
+        // Isolate the actual casting test from random approach encounters;
+        // enable them again before the native rod input below.
+        state.flags.set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F",true)?;
+        world.set_player_facing(Direction::Down);
         state.overworld=crystal_core::state::OverworldMemory::from_snapshot(&world.snapshot());
     }
     c.shell.shell.register_key_item(ROD)?;
     c.shell.shell.update_clock_from_datetime(date,12,0,1)?;
     c.set_runtime_journal_enabled(false);
+    mark_runtime_snapshot_dirty(&mut c.shell);
+    let dry=c.snapshot()?;
+    assert_eq!(dry.overworld.map_name,MAP);assert_eq!(dry.overworld.tile,bank);
+    assert!(winter_water::snow_cover(&c.shell.shell.session().state().time),"controller RTC really selected snow");
+    assert_eq!(c.shell.shell.session().overworld().map.seasonal_water,Phase::Frozen,"actual snowy shore, before touching ice");
+    // Walk from the authentic bank into the frozen lake. Ordinary ice slips
+    // may overrun a step by one; correct that via normal controller inputs.
+    for _ in 0..32 {
+        let p=c.snapshot()?.overworld.tile;
+        if p==ice {break;}
+        let button=if p.x==36 && p.y<24 {GameButton::Down}
+            else if p.x==36 && p.y>24 {GameButton::Up}
+            else if p.y==24 && p.x>35 {GameButton::Left}
+            else if p.y==24 && p.x<35 {GameButton::Right}
+            else {panic!("unintended ice approach tile {p:?}")};
+        c.press(button)?;c.wait_frames(80)?;
+        let s=c.snapshot()?;assert_eq!(s.overworld.map_name,MAP);assert_eq!(s.overworld.mode,MovementMode::Normal);
+        assert!(s.battle.is_none() && !s.ui.text_window_open,"safe off-story approach");
+    }
+    assert_eq!(c.snapshot()?.overworld.tile,ice,"actually reached frozen rod tile");
+    // Turn toward the genuine hole, which cannot be walked into. The test
+    // must not leave the tile, enter Surf or inject a battle.
+    c.press(GameButton::Up)?;c.wait_frames(16)?;
+    c.shell.shell.session_mut().state_mut().flags.set_engine_flag("STATUSFLAGS_NO_WILD_ENCOUNTERS_F",false)?;
     mark_runtime_snapshot_dirty(&mut c.shell);
     let before=c.snapshot()?;
     let world=c.shell.shell.session().overworld();
