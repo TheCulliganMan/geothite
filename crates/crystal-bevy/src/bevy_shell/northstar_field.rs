@@ -75,6 +75,9 @@ impl<'a> Look<'a> {
             return Some(Self::Person { design, skin: None });
         }
         let design = design?;
+        if map.starts_with("Mn") && crystal_render_api::northstar_cast::team_ice_source(design.source).is_some() {
+            return Some(Self::Person { design, skin: None });
+        }
         let design = if map.starts_with("Mn") {
             posts::look(map, object)
                 .or_else(|| neighbors::look(design, map, object))
@@ -282,7 +285,9 @@ pub(super) fn art<'a>(
         return Some(Art {views: &character.views, strides: Some(&character.strides)});
     }
     if let Some(Look::Person { design, skin }) = look
-        && tileset.northstar_field.original(root, bitmap)
+        && (tileset.northstar_field.original(root, bitmap)
+            || (crystal_render_api::northstar_cast::team_ice_source(design.source).is_some()
+                && (matches!(bitmap, "rocket" | "officer") || crystal_render_api::northstar_cast::team_ice_source(bitmap).is_some())))
     {
         let character = tileset.northstar_field.character(design, skin, images);
         return Some(Art {

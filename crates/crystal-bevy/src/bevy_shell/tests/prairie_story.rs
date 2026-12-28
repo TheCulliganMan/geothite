@@ -831,6 +831,14 @@ fn cinematic_convoy_gym_exit_permit_and_dispatch_witness() -> anyhow::Result<()>
         )
         .expect("native convoy regional art");
         assert!(art.strides.is_some(), "stock silhouette fallback for {id}");
+        assert!(actor.sprite.starts_with("SPRITE_MN_ICE_"), "{id} still publishes a stock faction placeholder");
+        let design = crystal_render_api::northstar_cast::find(expected).unwrap();
+        let sheet = design.walking_sheet(None);
+        let pixels = images.get(&art.views.down.standing.handle)
+            .and_then(|image| image.data.as_deref()).expect("actual uploaded Team ICE field frame");
+        assert_eq!(pixels, sheet[0].as_slice(), "{id}: field renderer fell back to a legacy bitmap");
+        let step = images.get(&art.strides.unwrap().down).and_then(|image| image.data.as_deref()).unwrap();
+        assert_eq!(step, design.alternate_strides(None)[0].as_slice(), "{id}: missing second contact pose");
     }
     assert!(!event(&c, "EVENT_MN_N2_CONVOY_LEFT"));
     c = story_proof_read(

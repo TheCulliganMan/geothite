@@ -14,9 +14,36 @@ pub(super) const WHITE: u32 = 0xfff5dc;
 pub(super) const GOLD: u32 = 0xf3af38;
 
 pub(super) fn build(m: &mut Figure, d: &Design) {
-    outfit(m, d, None);
+    let body = outfit(m, d, None);
+    if crystal_render_api::northstar_cast::team_ice_source(d.source).is_some() {
+        ice_frost_badges(m, &body);
+    }
 }
 
+// Embroidered chest crystal and a larger back patch sit on the actual coat
+// curve. They share the underlying garment's skin weights; no floating
+// police badge, projection plane, or rigid attachments across the shoulders.
+fn ice_frost_badges(m: &mut Figure, body: &Bodice) {
+    for (color, scale, rise) in [(INK, 1., 0.018), (0x8edbed, 0.84, 0.024), (0xe9faff, 0.42, 0.030)] {
+        let (cx, cy) = (0.18, 2.16);
+        let rows = [
+            (cy - 0.105 * scale, cx - 0.008 * scale, cx + 0.008 * scale),
+            (cy, cx - 0.073 * scale, cx + 0.073 * scale),
+            (cy + 0.105 * scale, cx - 0.008 * scale, cx + 0.008 * scale),
+        ];
+        body.paint(m, color, 1., rise, &rows);
+        let (cy, dy, dx) = (2.14, 0.165 * scale, 0.137 * scale);
+        let rows = [(cy-dy, 0.009), (cy, dx), (cy+dy, 0.009)];
+        m.fabric(8, 2, true, |i, j| {
+            let (y, half) = rows[j];
+            let x = half * (i as f32 * 0.25 - 1.);
+            let (w,z,p) = body.at(y);
+            let sag = (1. - (x/w).abs().min(0.993).powf(2.36)).powf(0.424);
+            let (a,b,weight) = bind(y);
+            Stitch::new(v(x,y,p-z*sag-rise), a, color).blend(b,weight)
+        });
+    }
+}
 pub(super) struct Bodice {
     sections: [(f32, f32, f32, f32); 11],
 }

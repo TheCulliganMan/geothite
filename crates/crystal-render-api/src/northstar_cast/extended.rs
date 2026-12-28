@@ -2777,7 +2777,22 @@ pub const FAMILY_MOM_LOOKS: [Design; 6] = [
 ];
 
 /// Additional field-only designs retain the exact established appearance.
+// These three story crew already have distinct exact trainer and field IDs.
+// The original models used private wardrobe constants; make their cold-weather
+// kit a shared regional identity so 2D, 3D and the Guide agree.
+pub const ICE_CREW: &[Design] = &[
+    field_design("mn_ice_dax", false, [1.43, 1.07],
+        [0x976040, 0x211d27, 0x2d5468, 0x29394b, 0x90bac9, 0x8ce4f7, 0x222c3b],
+        (Hair::Crop, Hat::Cap, Cut::Jacket, Mark::Radio)),
+    field_design("mn_ice_tova", true, [1.38, 1.00],
+        [0xe4a47b, 0x8f5030, 0x51677c, 0x303d53, 0xb3cbd7, 0xa0e1ef, 0x282d3c],
+        (Hair::Pony, Hat::Band, Cut::Jacket, Mark::Radio)),
+    field_design("mn_ice_bell", false, [1.48, 1.12],
+        [0xffd59c, 0x655047, 0x394751, 0x26314c, 0xb2c3cc, 0x95dfef, 0x2c2a38],
+        (Hair::Wave, Hat::Cap, Cut::Peacoat, Mark::Badge)),
+];
 pub const EXTENDED_CAST_GROUPS: &[&[Design]] = &[
+    ICE_CREW,
     CIVILIAN_WARDROBES,
     &[ADENA],
     NEIGHBOR_LOOKS,

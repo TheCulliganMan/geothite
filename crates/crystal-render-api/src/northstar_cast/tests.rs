@@ -30,7 +30,7 @@ fn every_regional_walker_has_one_valid_design() {
     assert!(sources.remove("mn_player_m") && sources.remove("mn_player_f"));
     assert_eq!(
         sources.len(),
-        79,
+        80,
         "regional NPCs, excluding the player bases"
     );
     assert!(
@@ -112,4 +112,41 @@ fn assert_connected(pixels: &[[u8; 4]], id: &str, pose: usize) {
             i / 16
         );
     }
+}
+
+#[test]
+fn team_ice_uniforms_keep_open_faces_rank_and_complete_contact_frames() {
+    let roles = ["mn_portrait_ice_agent", "mn_portrait_ice_operative", "mn_portrait_ice_enforcer",
+        "mn_ice_dax", "mn_ice_tova", "mn_ice_bell"];
+    let mut unique = HashSet::new();
+    for role in roles {
+        let d = find(role).expect("shared ICE design");
+        let sheet = d.walking_sheet(None);
+        let alt = d.alternate_strides(None);
+        for (pose, frame) in sheet.iter().chain(alt.iter()).enumerate() {
+            let pixels = frame.as_chunks::<4>().0;
+            assert_connected(pixels, role, pose);
+            assert!(pixels[15*16..].iter().any(|p| p[3] != 0));
+            assert!(unique.insert(*frame), "{role} reused a pose");
+        }
+        // Two individual black pupils with skin between, not the old
+        // horizontal dark visor, and a shared cyan-white rear crest.
+        let front = sheet[0].as_chunks::<4>().0;
+        assert_eq!(front[6*16+6], [0x13,0x0e,0x2b,255]);
+        assert_eq!(front[6*16+9], [0x13,0x0e,0x2b,255]);
+        assert_eq!(front[6*16+8], [((d.skin >> 16) & 255) as u8, ((d.skin >> 8)&255) as u8, (d.skin&255) as u8,255]);
+        assert_eq!(sheet[1].as_chunks::<4>().0[11*16+7], [255,250,250,255]);
+        for facing in 0..3 {
+            assert_eq!(&sheet[facing][..10*16*4], &sheet[facing+3][..10*16*4]);
+            assert_ne!(&sheet[facing][14*16*4..], &sheet[facing+3][14*16*4..]);
+        }
+        for facing in 0..2 {
+            assert_eq!(&sheet[facing+3][..10*16*4], &alt[facing][..10*16*4]);
+            assert_ne!(&sheet[facing+3][14*16*4..], &alt[facing][14*16*4..]);
+        }
+    }
+    assert_eq!(unique.len(), 48);
+    assert_eq!(super::team_ice_source("mn_ice_agent"), Some("mn_portrait_ice_agent"));
+    assert_eq!(super::team_ice_source("rocket"), None);
+    assert_eq!(super::team_ice_source("officer"), None);
 }

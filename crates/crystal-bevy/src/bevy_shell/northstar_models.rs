@@ -184,6 +184,32 @@ pub(super) fn field(
         variables,
         icons,
     );
+    // Team ICE has its own canonical uniforms. Recognize explicitly named
+    // faction sheets and the exact story/legacy trainer bindings before the
+    // generic bitmap gate. Never turn a foreign or variable-sprite actor
+    // into a grunt merely because it uses a stock Rocket/officer sheet.
+    let stable = map.starts_with("Mn")
+        && object.sprite == visible_sprite
+        && !variables.contains_key(visible_sprite)
+        && visible_sprite.strip_prefix("SPRITE_").is_some_and(|name| name.eq_ignore_ascii_case(bitmap));
+    if stable {
+        let faction = northstar_cast::team_ice_source(&source)
+            .or_else(|| northstar_cast::team_ice_source(bitmap))
+            .or_else(|| {
+                if !matches!(bitmap, "rocket" | "officer") { return None; }
+                let story = match (map, object.script.as_str()) {
+                    ("MnMankato", "MnN2SouthConvoyCaptain") => Some("mn_portrait_ice_operative"),
+                    ("MnMankato", "MnN2SouthConvoyCrew") => Some("mn_portrait_ice_agent"),
+                    (_, "MnN2SouthTailGrunt") => Some("mn_portrait_ice_agent"),
+                    _ => None,
+                };
+                story.or_else(|| legacy_trainer(runtime, map, &object.script)
+                    .as_deref().and_then(northstar_cast::team_ice_source))
+            });
+        if let Some(model) = faction {
+            return Field { model: model.into(), design: northstar_cast::find(model) };
+        }
+    }
     // A replaced sheet, icon or creature must keep its own visible identity
     // even on a trainer slot, including swaps to another regional sprite.
     if !map.starts_with("Mn")
@@ -217,22 +243,7 @@ pub(super) fn field(
         };
     }
     let shared = resident(bitmap);
-    // These two transient Mankato actors have no battle request. Their shared
-    // stock Rocket sheets are only placeholders, not the regional ICE art.
-    // The captain is a subordinate reporting Voss's orders, not Voss himself.
-    // Store the selected regional identity here so field, Guide and 3D agree.
-    let convoy = if bitmap == "rocket" && object.object_type == "OBJECTTYPE_SCRIPT" {
-        match (map, object.script.as_str()) {
-            ("MnMankato", "MnN2SouthConvoyCaptain") => Some("mn_portrait_ice_operative"),
-            ("MnMankato", "MnN2SouthConvoyCrew") => Some("mn_portrait_ice_agent"),
-            _ => None,
-        }
-    } else {
-        None
-    };
-    let model = if let Some(convoy) = convoy {
-        convoy.to_owned()
-    } else if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
+    let model = if (shared || matches!(bitmap, "bug_catcher" | "falkner" | "lance" | "rocket"))
         && let Some(model) = legacy_trainer(runtime, map, &object.script)
     {
         model

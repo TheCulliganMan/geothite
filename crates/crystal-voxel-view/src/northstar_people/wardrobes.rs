@@ -567,33 +567,6 @@ pub(super) const WARDROBES: &[Design] = &[
         ],
         (Hair::Pony, Hat::Cap, Cut::Vest, Mark::Rescue),
     ),
-    field_design(
-        "mn_ice_dax",
-        false,
-        [1.43, 1.07],
-        [
-            0xffcd8b, 0x333040, 0x317bc5, 0x29395c, 0x8ddcdd, 0xd8f6f2, 0x262b3a,
-        ],
-        (Hair::Crop, Hat::Cap, Cut::Jacket, Mark::Radio),
-    ),
-    field_design(
-        "mn_ice_tova",
-        true,
-        [1.38, 1.00],
-        [
-            0xffc58b, 0x2d2434, 0x8341b4, 0x3e455f, 0x86b3d1, 0xc0e3ee, 0x282835,
-        ],
-        (Hair::Bob, Hat::Band, Cut::Jacket, Mark::Radio),
-    ),
-    field_design(
-        "mn_ice_bell",
-        false,
-        [1.48, 1.12],
-        [
-            0xffd59c, 0x51415a, 0xb4314a, 0x26314c, 0x657e9d, 0xffc447, 0x2c2a38,
-        ],
-        (Hair::Wave, Hat::Visor, Cut::Formal, Mark::Badge),
-    ),
     // Ivy's actual native dialogue card: chestnut, red shoulders, cream
     // collar and golden pin. Only the three named clinic/intake actors use it.
     field_design(

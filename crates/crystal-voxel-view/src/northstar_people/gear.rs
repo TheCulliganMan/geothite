@@ -119,7 +119,7 @@ pub(super) fn build(m: &mut Figure, d: &Design) {
             m.line(C, GOLD, v(x, 2.158, 0.476), v(x, 2.21, 0.389), 0.011);
         }
     }
-    if d.cut == Cut::Police || d.mark == Mark::Badge {
+    if (d.cut == Cut::Police || d.mark == Mark::Badge) && crystal_render_api::northstar_cast::team_ice_source(d.source).is_none() {
         m.block(C, INK, v(0.22, 2.173, 0.261), v(0.098, 0.068, 0.036));
         m.block(C, WHITE, v(0.22, 2.18, 0.301), v(0.075, 0.037, 0.01));
         m.oval(C, GOLD, v(-0.211, 2.153, 0.29), v(0.081, 0.095, 0.029));

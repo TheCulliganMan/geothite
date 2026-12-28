@@ -1054,8 +1054,8 @@ fn mankato(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     movement(room, "MnN2SouthTorvenApproach", &["RIGHT", "RIGHT"]);
     movement(room, "MnN2SouthTorvenLeave", &["LEFT", "LEFT", "LEFT"]);
 
-    actor(room, CAP, "SPRITE_ROCKET", (24, 0), "DOWN", None);
-    actor(room, CREW, "SPRITE_ROCKET", (25, 0), "DOWN", None);
+    actor(room, CAP, "SPRITE_MN_ICE_OPERATIVE", (24, 0), "DOWN", None);
+    actor(room, CREW, "SPRITE_MN_ICE_AGENT", (25, 0), "DOWN", None);
     text(
         room,
         "MnN2SouthRoadBlockText",
@@ -1325,7 +1325,7 @@ fn tail(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
             .is_none(),
         "tail trainer occupied"
     );
-    actor(room, FIELD, "SPRITE_ROCKET", (18, 12), "DOWN", None);
+    actor(room, FIELD, "SPRITE_MN_ICE_AGENT", (18, 12), "DOWN", None);
     text(
         room,
         "MnN2SouthTailChallengeText",
