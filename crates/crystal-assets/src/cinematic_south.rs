@@ -863,7 +863,7 @@ fn avrin_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     ]);
     text(room,"MnSurveyAvrinSketchText",&[
         "AVRIN: ELLIS rang! First time he's called me with the lights on.",
-        "He's home with JO, just south of RAIL DISPATCH. Ask about the broken-ring sketch before you leave town.",
+        "He's home with JO. Inspect his desk inside RAIL DISPATCH on the west bank, just left of the entrance aisle. Sketch the broken ring before leaving town.",
     ]);
     text(room,"MnBadgeAvrinMinaText",&[
         "AVRIN: That broken ring on Ellis's sketch marks a pump at UNION DEPOT.",
@@ -926,7 +926,7 @@ fn brannic_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     for (label,lines) in [
         ("MnN2SouthBrannicWitnessText",&["BRANNIC: The CAPITOL BADGE is yours. A stamped order isn't proof that the water was moved lawfully. We need a witness."][..]),
         ("MnN2SouthBrannicRescueText",&["BRANNIC: ELLIS saw those orders. Find him at RAIL DISPATCH on MINNEAPOLIS' west bank. Get him safely out first."][..]),
-        ("MnN2SouthBrannicSketchText",&["BRANNIC: ELLIS is safe at JO's house, just south of RAIL DISPATCH. Return there in MINNEAPOLIS for his broken-ring sketch."][..]),
+        ("MnN2SouthBrannicSketchText",&["BRANNIC: ELLIS is safe. Return to RAIL DISPATCH on the west bank of MINNEAPOLIS. Inspect his desk just left of the entrance aisle and sketch the broken ring."][..]),
         ("MnN2SouthBrannicDepotText",&["BRANNIC: Show Ellis's sketch to the courier at UNION DEPOT, northwest of here. Then see MINA and hear her request.","REED has been seen at the Depot, too. Settle this here before heading north."][..]),
         ("MnN2SouthBrannicReedText",&["BRANNIC: Find REED at UNION DEPOT. Talk to MINA about the northbound investigation before you leave town."][..]),
         ("MnN2SouthBrannicNorthText",&["BRANNIC: MINA needs SERA's account. Look for her west of the station in ST CLOUD.","Take ROUTE 4 west through MINNEAPOLIS, then ROUTE 5 north. SAVEN's WIND BADGE will let you fly back here."][..]),
@@ -966,8 +966,8 @@ fn brannic_gym(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {
     ensure!(won.contains(&c("setflag", &["ENGINE_FOGBADGE"]))&&won.contains(&c("setevent", &["EVENT_MN_GYM_4_DEFEATED"]))
         && won.last()==Some(&c("sjump", &[REWARD])));
     *won.last_mut().context("Brannic victory award")?=c("sjump", &[FIRST]);
-    // The repeat hint must also use Ellis's actual post-rescue home.
-    text(room,"MnSurveyBrannicLostText",&["BRANNIC: MINA needs Ellis's broken-ring sketch. If ICE still has him, look at RAIL DISPATCH, west-bank MINNEAPOLIS.","If he's safe, ask him at JO's house just south of DISPATCH."]);
+    // The ring remains physical evidence on the Dispatch desk, not a home gift.
+    text(room,"MnSurveyBrannicLostText",&["BRANNIC: MINA needs Ellis's broken-ring sketch. If ICE still has him, look at RAIL DISPATCH, west-bank MINNEAPOLIS.","If he's safe, inspect his desk inside RAIL DISPATCH, just left of the entrance aisle."]);
     Ok(())
 }
 fn witness(data: &mut GameDataSet, room: &mut MapModule) -> Result<()> {

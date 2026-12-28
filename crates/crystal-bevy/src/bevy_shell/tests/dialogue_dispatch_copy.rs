@@ -24,6 +24,24 @@ fn overhaul_ellis_directs_player_to_physical_desk_copy_and_rewards_only_its_ackn
         &[JOINED, POWER, ENFORCER, RESCUED],
     );
     assert!(has_physical_copy(&r));
+    let office = &r.data().maps["MnMinneapolisDispatchOffice"];
+    assert!(office.events.bg_events.iter().any(|e| (e.x,e.y)==(9,11) && e.script=="MnMPDispatchCopy"));
+    assert!(office.events.warps.iter().any(|w| (w.x,w.y)==(10,15) && w.target_map_constant=="MN_MINNEAPOLIS"));
+    for (map,label) in [
+        ("MnMinneapolisDispatchOffice","MnFlowEllisAtDeskText"),
+        ("MnMinneapolis","MnN2SouthReuniteText"),
+        ("MnMinneapolisGym","MnSurveyAvrinSketchText"),
+        ("MnMinneapolisGym","MnMinneapolisGymLeaderAfterText"),
+        ("MnStPaulGym","MnN2SouthBrannicSketchText"),
+        ("MnStPaulGym","MnSurveyBrannicLostText"),
+    ] {
+        let spoken=r.data().maps[map].scripts[label].as_array().expect("actual authored clue")
+            .iter().filter_map(|row|row["args"][0].as_str()).map(|arg|arg.trim_matches('"'))
+            .collect::<Vec<_>>().join(" ");
+        assert!(spoken.contains("desk") && spoken.to_lowercase().contains("inspect")
+            && spoken.contains("left of the entrance aisle"),"{map}/{label}: {spoken}");
+    }
+
     // Home's presence callback must run after the declared rescue. Enter it
     // through the real doorway, as the earned campaign does.
     travel(
@@ -40,6 +58,10 @@ fn overhaul_ellis_directs_player_to_physical_desk_copy_and_rewards_only_its_ackn
     press(&mut c, GameButton::Left);
     let blocked = c.snapshot().expect("Ellis owns input");
     assert_eq!(blocked.overworld.tile, before.overworld.tile);
+    super::super::winona::cinematic_read(
+        &mut c, "MnNICEEllisQuestText",
+        &["RAIL DISPATCH", "north of this house", "Inspect the desk", "left of the entrance aisle", "Sketch", "DEEP BORE", "ROUTE 4", "UNION DEPOT"],
+    );
     finish(&mut c);
     assert!(!event(&c, NOTE));
     assert_eq!(

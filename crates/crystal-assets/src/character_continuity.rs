@@ -155,8 +155,9 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnFlowEllisAtDeskText",
                 &[
-                    "ELLIS: That split-ring stamp is on the bad pump. ICE sent it to ST. PAUL.",
-                    "MINA at UNION DEPOT can stop it. Come with me first. JO thinks I'm still on shift!",
+                    "ELLIS: That broken ring on my desk is from the bad pump. ICE sent a matching one to ST. PAUL.",
+                    "Inspect my desk just left of the entrance aisle before you leave. Sketch the split O in the stamp for MINA at UNION DEPOT.",
+                    "I have to go home. JO thinks I'm still on shift!",
                 ],
             ),
         ],
@@ -229,7 +230,18 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
                 "ELLIS: I'm home. This trainer got the latch open.",
                 "The pumps went to ST. PAUL. MINA at Union Depot can stop them.",
                 "JO: Take your coat off. I'll make the tea.",
-                "ELLIS: Tell AVRIN at the GYM, then take ROUTE 4 east to ST. PAUL.",
+                "ELLIS: If you haven't sketched the ring yet, inspect my desk inside RAIL DISPATCH, just left of the entrance aisle.",
+                "Tell AVRIN at the GYM, then take the sketch east on ROUTE 4 to ST PAUL. Show MINA at UNION DEPOT.",
+            ],
+        )],
+    ),
+    (
+        "MnMinneapolisGym",
+        &[(
+            "MnMinneapolisGymLeaderAfterText",
+            &[
+                "AVRIN: ELLIS is safe. If you still need the broken-ring sketch, inspect his desk inside RAIL DISPATCH on the west bank.",
+                "The desk is just left of the entrance aisle. Show the sketch to the courier at UNION DEPOT in ST PAUL, then MINA.",
             ],
         )],
     ),
@@ -239,8 +251,9 @@ const LINES: &[(&str, &[(&str, &[&str])])] = &[
             (
                 "MnNICEEllisQuestText",
                 &[
-                    "ELLIS: I copied the DEEP BORE stamp from the broken ring. Look at the split O.",
-                    "Take the sketch east on ROUTE 4 to ST PAUL. Show the courier at UNION DEPOT, then MINA beside him.",
+                    "ELLIS: The broken pump ring is still on my desk back at RAIL DISPATCH, north of this house.",
+                    "Inspect the desk just left of the entrance aisle. Sketch the DEEP BORE stamp with the split O.",
+                    "Then take the sketch east on ROUTE 4 to ST PAUL. Show the courier at UNION DEPOT, then MINA beside him.",
                 ],
             ),
             (
