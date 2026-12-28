@@ -76,6 +76,24 @@ fn actor_readability_score(extents: &[Vec2]) -> f32 {
     smallest.min(0.18) * 1000.0
 }
 
+// A source-safe fishing portrait is optional when the large battler already
+// clears the existing 15% admission threshold. Require a real gain for the
+// smaller vertical silhouette, not merely a larger source-card envelope, and
+// never trade away either neutral silhouette for that gain.
+fn improves_smaller_rod_silhouette(before: &[Vec2], after: &[Vec2]) -> bool {
+    if before.len() != 2 || after.len() != 2
+        || before.iter().chain(after).any(|p| !p.is_finite() || p.min_element() <= 0.0)
+    {
+        return false;
+    }
+    let smallest_height = |extents: &[Vec2]| {
+        extents.iter().map(|p| p.y).fold(f32::INFINITY, f32::min)
+    };
+    let minimum_gain = 0.01;
+    smallest_height(after) > smallest_height(before) + minimum_gain
+        && before.iter().zip(after).all(|(a, b)| (*b + Vec2::splat(0.001)).cmpge(*a).all())
+}
+
 // An upper bound, not a quality threshold: 32 backdrop cells, maximal
 // silhouette reward, readable-facing bonus and the lowest candidate elevation.
 // Every other score term is nonpositive. Keep this conservative if scoring changes.
@@ -1297,81 +1315,110 @@ impl EncounterTerrain {
                     actor_extents=extents;
                     candidate=native;
                 }
-                let scene = self.frozen.as_ref().unwrap();
-                let forward = *candidate.camera.forward();
-                let pair = (candidate.hit_anchors[0] + candidate.hit_anchors[1]) * 0.5;
-                let pair_depth = (pair - candidate.camera.translation).dot(forward);
-                // Projection is invariant across every source piece in this shot.
-                // Once all 32 cells are covered, further pieces cannot change its
-                // score. Keep the exhaustive shot/ground search and admission proof.
-                let view = candidate.camera.to_matrix().inverse();
-                let mut scenery_cells = 0_u32;
-                for bounds in scene.backdrop_bounds.iter().copied().chain(
-                    scene
+                // The previous mandatory tiny-pair fallback above is unchanged.
+                // A fishing scene can have one readable body and one very small
+                // swimmer. Score an additional closer native-motion lens only
+                // when the already-admitted full source view is retained, and
+                // the smaller neutral silhouette genuinely improves.
+                let rod_portrait = if self.frozen.as_ref().unwrap().fishing_ground.is_some()
+                    && !candidate.has_retained_motion_lens()
+                {
+                    candidate.retained_motion_portrait(bodies).and_then(|native| {
+                        let extents = neutral_extents(&native);
+                        improves_smaller_rod_silhouette(&actor_extents, &extents)
+                            .then_some((native, extents, true))
+                    })
+                } else {
+                    None
+                };
+                for (mut candidate, actor_extents, alternate) in
+                    std::iter::once((candidate, actor_extents, false)).chain(rod_portrait)
+                {
+                    // Always score the original first, with its own checked
+                    // fading/scenery state. The separate closer lens must pass
+                    // every original support, opaque sight and motion guard.
+                    if alternate {
+                        if !self.constrain_camera(&mut candidate, bodies, viewport) {
+                            continue;
+                        }
+                        trace(format_args!("fishing optional motion portrait admitted: neutral_extents={actor_extents:?} distance={}", candidate.distance));
+                    }
+                    let scene = self.frozen.as_ref().unwrap();
+                    let forward = *candidate.camera.forward();
+                    let pair = (candidate.hit_anchors[0] + candidate.hit_anchors[1]) * 0.5;
+                    let pair_depth = (pair - candidate.camera.translation).dot(forward);
+                    // Projection is invariant across every source piece in this shot.
+                    // Once all 32 cells are covered, further pieces cannot change its
+                    // score. Keep the exhaustive shot/ground search and admission proof.
+                    let view = candidate.camera.to_matrix().inverse();
+                    let mut scenery_cells = 0_u32;
+                    for bounds in scene.backdrop_bounds.iter().copied().chain(
+                        scene
+                            .objects
+                            .values()
+                            .filter(|object| {
+                                !object.faded && object.bounds.max.y - object.bounds.min.y > 0.8
+                            })
+                            .flat_map(|object| object.backdrop.iter().copied()),
+                    ) {
+                        if visible_bounds(bounds, candidate.camera, viewport, candidate.far) {
+                            scenery_cells |= backdrop_cells_projected(
+                                bounds, &candidate, viewport, pair_depth, view,
+                            );
+                            if scenery_cells == u32::MAX {
+                                break;
+                            }
+                        }
+                    }
+                    let scenery_score = scenery_cells.count_ones() as f32;
+                    // Never reward an architectural background at the cost of looking
+                    // through a faded building or shrinking the pair into the distance.
+                    let foreground = scene
                         .objects
                         .values()
                         .filter(|object| {
-                            !object.faded && object.bounds.max.y - object.bounds.min.y > 0.8
+                            object.faded
+                                && visible_bounds(
+                                    object.bounds,
+                                    candidate.camera,
+                                    viewport,
+                                    candidate.far,
+                                )
                         })
-                        .flat_map(|object| object.backdrop.iter().copied()),
-                ) {
-                    if visible_bounds(bounds, candidate.camera, viewport, candidate.far) {
-                        scenery_cells |= backdrop_cells_projected(
-                            bounds, &candidate, viewport, pair_depth, view,
-                        );
-                        if scenery_cells == u32::MAX {
-                            break;
+                        .count();
+                    // Both animals face along the encounter corridor. A view far
+                    // behind either one hides its face and foreshortens the fight;
+                    // prefer readable profiles before rewarding more distant walls.
+                    // Rear views remain available when the actual map requires them.
+                    // This is a bounded soft score only for authentic fishing
+                    // battles, so ordinary route/cave/trainer shot ranks stay exact.
+                    let mut rod_cells=0_u32;
+                    if scene.fishing_ground.is_some() {
+                        if let Some(gap)=rod_gap_bounds(&candidate,viewport) {
+                            let min_y=scene.anchors[0].y.min(scene.anchors[1].y)+0.25;
+                            for bounds in scene.static_blockers.iter().copied().chain(
+                                scene.objects.values().filter(|o|!o.faded).map(|o|o.bounds)) {
+                                if bounds.max.y<=min_y || bounds.max.y-bounds.min.y<0.35 { continue; }
+                                rod_cells|=rod_foreground_cells(bounds,&candidate,viewport,pair_depth,gap);
+                                if rod_cells==u32::MAX { break; }
+                            }
                         }
                     }
-                }
-                let scenery_score = scenery_cells.count_ones() as f32;
-                // Never reward an architectural background at the cost of looking
-                // through a faded building or shrinking the pair into the distance.
-                let foreground = scene
-                    .objects
-                    .values()
-                    .filter(|object| {
-                        object.faded
-                            && visible_bounds(
-                                object.bounds,
-                                candidate.camera,
-                                viewport,
-                                candidate.far,
-                            )
-                    })
-                    .count();
-                // Both animals face along the encounter corridor. A view far
-                // behind either one hides its face and foreshortens the fight;
-                // prefer readable profiles before rewarding more distant walls.
-                // Rear views remain available when the actual map requires them.
-                // This is a bounded soft score only for authentic fishing
-                // battles, so ordinary route/cave/trainer shot ranks stay exact.
-                let mut rod_cells=0_u32;
-                if scene.fishing_ground.is_some() {
-                    if let Some(gap)=rod_gap_bounds(&candidate,viewport) {
-                        let min_y=scene.anchors[0].y.min(scene.anchors[1].y)+0.25;
-                        for bounds in scene.static_blockers.iter().copied().chain(
-                            scene.objects.values().filter(|o|!o.faded).map(|o|o.bounds)) {
-                            if bounds.max.y<=min_y || bounds.max.y-bounds.min.y<0.35 { continue; }
-                            rod_cells|=rod_foreground_cells(bounds,&candidate,viewport,pair_depth,gap);
-                            if rod_cells==u32::MAX { break; }
-                        }
+                    let rear_view = yaw.to_radians().cos().abs();
+                    let score = scenery_score.ln_1p() * 20.0
+                        - foreground as f32 * 1000.0
+                        - rod_cells.count_ones() as f32 * 5.0
+                        - rear_view * 50.0
+                        - candidate.distance * 0.5
+                        - elevation * 0.5
+                        + facing_bonus
+                        + actor_readability_score(&actor_extents);
+                    if best
+                        .as_ref()
+                        .is_none_or(|(previous, _)| score > *previous + 0.01)
+                    {
+                        best = Some((score, candidate));
                     }
-                }
-                let rear_view = yaw.to_radians().cos().abs();
-                let score = scenery_score.ln_1p() * 20.0
-                    - foreground as f32 * 1000.0
-                    - rod_cells.count_ones() as f32 * 5.0
-                    - rear_view * 50.0
-                    - candidate.distance * 0.5
-                    - elevation * 0.5
-                    + facing_bonus
-                    + actor_readability_score(&actor_extents);
-                if best
-                    .as_ref()
-                    .is_none_or(|(previous, _)| score > *previous + 0.01)
-                {
-                    best = Some((score, candidate));
                 }
             }
         }
@@ -5852,6 +5899,24 @@ mod tests {
             state.reason(),
             Some("no readable low shot on checked ground")
         );
+    }
+
+    #[test]
+    fn optional_rod_portrait_requires_a_strict_gain_for_smaller_body_without_harming_either() {
+        // Illustrative neutral screen extents isolate the score gate, not a
+        // fabricated terrain witness. Large body already passes old 15% test.
+        let original = [Vec2::new(0.19, 0.16), Vec2::new(0.08, 0.09)];
+        let closer = [Vec2::new(0.21, 0.18), Vec2::new(0.11, 0.12)];
+        assert!(improves_smaller_rod_silhouette(&original, &closer));
+        assert!(!improves_smaller_rod_silhouette(&original, &original));
+        assert!(!improves_smaller_rod_silhouette(&closer, &original));
+        // Larger player's improvement alone is insufficient.
+        assert!(!improves_smaller_rod_silhouette(&original, &[closer[0], original[1]]));
+        // A larger swimmer may not sacrifice the other actual visible body.
+        assert!(!improves_smaller_rod_silhouette(&original, &[Vec2::new(0.14, 0.14), closer[1]]));
+        assert!(!improves_smaller_rod_silhouette(&original, &[closer[0], Vec2::new(0.11, 0.095)]));
+        assert!(!improves_smaller_rod_silhouette(&original, &[closer[0]]));
+        assert!(!improves_smaller_rod_silhouette(&original, &[closer[0], Vec2::splat(f32::NAN)]));
     }
 
     #[test]
