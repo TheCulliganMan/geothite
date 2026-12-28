@@ -62,11 +62,13 @@ pub fn seasonal_basin(map: &str, tile: TilePosition) -> bool {
         "MnR06C00R00" => (10..=17).contains(&tile.x) && (4..=9).contains(&tile.y),
         "MnR06C00R01" => (46..=53).contains(&tile.x) && (28..=33).contains(&tile.y),
         // Actual Minneapolis standing-water components in the 2603 city
-        // bank: lake neighborhood (80 cells), south pond (32). Both are
+        // bank: lake neighborhood (80 cells), its enclosed 4-cell dock
+        // pocket at 14..15,32..33, and south pond (32). All are
         // physically separate from the 340-cell north/south river system
         // (246 WATER, 16 WATERFALL, 6 buoy and 72 bridge quadrants).
         // Raw WATER gates this mask: dry piers/city streets are unchanged.
         "MnMinneapolis" => ((4..=17).contains(&tile.x) && (34..=43).contains(&tile.y))
+            || ((14..=15).contains(&tile.x) && (32..=33).contains(&tile.y))
             || ((20..=27).contains(&tile.x) && (58..=61).contains(&tile.y)),
         // Route 9 quarry excavation: one 284-cell lake spanning the
         // native seam plus four separate, enclosed pits (44,44,36,44).
@@ -238,7 +240,7 @@ mod tests {
     fn minneapolis_only_standing_water_freezes_around_its_flows() {
         let map="MnMinneapolis";
         let pos=|(x,y)|TilePosition::new(x,y);
-        for p in [(10,40),(23,60)] {
+        for p in [(10,40),(23,60),(14,32),(15,32),(14,33),(15,33)] {
             assert_eq!(effective_permission(map,Phase::Frozen,pos(p),80,64,permissions::WATER),permissions::FLOOR);
             assert_eq!(effective_permission(map,Phase::FrozenLocked,pos(p),80,64,permissions::WATER),permissions::WALL);
             assert_eq!(effective_permission(map,Phase::Open,pos(p),80,64,permissions::WATER),permissions::WATER);

@@ -920,7 +920,7 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
     let width=model.width*2;
     let height=model.height*2;
     let raw=|p|sample_raw_collision(&model,&bank,p).unwrap().permission;
-    let mut counts=[0usize;3];
+    let mut counts=[0usize;4];
     let mut holes=0;
     let mut falls=0;
     for y in 0..height as i16 { for x in 0..width as i16 {
@@ -930,7 +930,7 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
         let is_hole=winter_water::ice_hole(map,p,width,height);
         if is_hole {assert_eq!(role,permissions::WATER);assert!(standing);holes+=1;}
         if role==permissions::WATER {
-            counts[if standing {if x<18 {0}else{1}}else{2}]+=1;
+            counts[if standing {if x>=20 {1}else if y<34 {2}else{0}}else{3}]+=1;
             for (phase,permission) in [(Phase::Open,role),
                 (Phase::Frozen,if standing&&!is_hole{permissions::FLOOR}else{role}),
                 (Phase::FrozenLocked,if standing&&!is_hole{permissions::WALL}else{role})] {
@@ -943,7 +943,13 @@ fn minneapolis_standing_ponds_freeze_without_blocking_the_native_river() -> anyh
             }
         }
     }}
-    assert_eq!(counts,[80,32,246],"exact two closed ponds and separate flowing river");
+    assert_eq!(counts,[80,32,4,246],"exact two closed ponds, dock pocket and separate flowing river");
+    for (x,y) in [(14,32),(15,32),(14,33),(15,33)] {
+        let p=TilePosition::new(x,y);
+        assert_eq!(raw(p),permissions::WATER);
+        assert!(winter_water::seasonal_basin(map,p));
+        assert!(!winter_water::ice_hole(map,p,width,height),"the tiny enclosed dock pocket freezes solid; the three actual banks retain fishing");
+    }
     assert_eq!(holes,3);
     assert_eq!(falls,16);
     assert!(module.attributes.fishing_group.is_some(),"ordinary native rods retained");
@@ -1028,21 +1034,35 @@ fn leech_and_mille_native_ice_anglers_and_bank_fishing() -> anyhow::Result<()> {
             || module.events.bg_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y));
         assert!(!occupied(land) && !occupied(target));
         // Prove this is an ordinary mainland approach, not an island that
-        // only happens to have a dry tile. Use actual raw walkable land.
+        // only happens to have a dry tile. A coordinate event is a script
+        // on a traversable cell, not an actor or wall. The real Mille Lacs
+        // arrival guide deliberately occupies both FLOOR entry lanes with
+        // triggers; under the old occupancy predicate only two boundary
+        // squares could be visited even though the player walks through.
+        let walk_blocked=|p:TilePosition| module.objects.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.warps.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y))
+            || module.events.bg_events.iter().any(|o|(o.x as i16,o.y as i16)==(p.x,p.y));
+        if map=="MnMilleLacs" {
+            for (x,y) in [(1,12),(1,13),(3,12),(3,13)] {
+                assert_eq!(raw(pos((x,y))),permissions::FLOOR);
+                assert!(module.events.coord_events.iter().any(|e|(e.x,e.y)==(x as u16,y as u16) && e.script_name=="MnN2OptionalMilleEntry"));
+                assert!(!walk_blocked(pos((x,y))),"native arrival trigger must not be interpreted as a physical obstacle");
+            }
+        }
         let mut reach=std::collections::BTreeSet::new();
         let mut queue=VecDeque::new();
         let inside=|p:TilePosition| p.x>=0 && p.y>=0 && p.x<dims.0 as i16 && p.y<dims.1 as i16;
         for y in 0..dims.1 as i16 { for x in 0..dims.0 as i16 {
             let p=pos((x,y));
             if (x==0 || y==0 || x+1==dims.0 as i16 || y+1==dims.1 as i16)
-                && raw(p)==permissions::FLOOR && !occupied(p) && reach.insert((x,y)) {
+                && raw(p)==permissions::FLOOR && !walk_blocked(p) && reach.insert((x,y)) {
                 queue.push_back(p);
             }
         }}
         while let Some(p)=queue.pop_front() {
             for d in [Direction::Up,Direction::Down,Direction::Left,Direction::Right] {
                 let n=p.moved(d);
-                if inside(n) && !occupied(n) && matches!(raw(n),permissions::FLOOR|permissions::TALL_GRASS)
+                if inside(n) && !walk_blocked(n) && matches!(raw(n),permissions::FLOOR|permissions::TALL_GRASS)
                     && reach.insert((n.x,n.y)) {queue.push_back(n);}
             }
         }
