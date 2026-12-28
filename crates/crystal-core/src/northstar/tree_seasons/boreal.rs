@@ -31,6 +31,19 @@ const EAST_NORTH:[u32;24]=[
 #[rustfmt::skip]
 const EAST_SOUTH:[u32;8]=[0x8003,0x8001,0x8081,0x8001,0x8001,0xc001,0x8201,0xffff];
 
+// Exact Gunflint native complete WALL recipes 5a/5b/6d..72:
+// all 16 glyphs lie in the original private ca..d9 crown run.
+#[rustfmt::skip]
+const GUNFLINT_NORTH:[u32;24]=[
+0xffffffff,0xfbffffff,0xfc3ffcc7,0xfc07e087,0xf800c087,0xc000c107,0xc000c11f,0xc001013f,
+0xc000017f,0xc000087f,0xf0002e7f,0xe080000f,0xc00001cf,0x800001c1,0x94000000,0x8c000309,
+0x8c000001,0x84018041,0xc0000041,0xe00bed81,0xe80c21ff,0xf821807f,0xf87da03f,0xe07c001f,
+];
+#[rustfmt::skip]
+const GUNFLINT_SOUTH:[u32;8]=[
+0xc020001f,0xcc0c001f,0x843f0023,0x19900c1,0xbb808001,0xff018001,0xff91fe01,0xffffffff,
+];
+
 // Actual Route17 private complete border-pines source families.
 // Native projection already proves the source bank and complete original
 // drawing before converting the geometry donor to Johto05. These exact
@@ -91,6 +104,8 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
     if p[0].rem_euclid(2)!=0||p[1].rem_euclid(4)!=0{return None;}
     let (width,rows,chart,map_family):(i32,&[u32],[i32;2],&str)=match map{
         "MnBemidji"=>(24,&BEMIDJI,[0,0],"MnBemidji"),
+        "MnR12C00R00"=>(32,&GUNFLINT_NORTH,[0,0],"MnR12"),
+        "MnR12C00R01"=>(32,&GUNFLINT_SOUTH,[0,96],"MnR12"),
         "MnR14C01R00"=>(16,&EAST_NORTH,[128,0],"MnR14"),
         "MnR14C01R01"=>(16,&EAST_SOUTH,[128,96],"MnR14"),
         "MnR17C00R00"=>(32,&BORDER_NORTH,[0,0],"MnR17"),
@@ -108,6 +123,23 @@ pub fn half_at(map:&str,p:[i32;2])->Option<BorealTree>{
 }
 #[cfg(test)]mod tests{
  use super::*;
+ #[test]fn gunflint_private_crowns_match_original_continuous_boreal_chart(){
+    let mut counts=[0;2];
+    for (i,map,rows,offset) in [(0,"MnR12C00R00",&GUNFLINT_NORTH[..],0),(1,"MnR12C00R01",&GUNFLINT_SOUTH[..],96)]{
+        for y in 0..rows.len()as i32{for x in 0..32{for side in [0,2]{
+            let p=[x*4+side,y*4];
+            let owned=rows[y as usize]&(1<<x)!=0;
+            let (col,row)=(p[0]/2,(p[1]+offset)/2+1);let s=salt("MnR12");
+            let expected=owned.then(||boreal_tree((hash(col+s,row-s)%9)as usize,hash(col.div_euclid(5)+s,row.div_euclid(6)-s)%7));
+            assert_eq!(half_at(map,p),expected);
+            counts[i]+=usize::from(owned);
+        }}}
+    }
+    assert_eq!(counts,[598,218]);
+    assert_eq!(half_at("MnR12C00R00",[0,96]),half_at("MnR12C00R01",[0,0]));
+    assert!(half_at("MnR12Cave1F",[0,0]).is_none());
+ }
+
  #[test]fn original_alternate_border_crown_source_stays_evergreen_and_disjoint(){
     let mut count=[0;2];
     for (row,(s,c)) in ALT_SPRUCE.into_iter().zip(ALT_CEDAR).enumerate(){
