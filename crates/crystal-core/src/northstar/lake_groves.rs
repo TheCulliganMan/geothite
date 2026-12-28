@@ -33,6 +33,49 @@ pub fn mixed_pick(col: i32, row: i32, i: usize) -> Crown {
         _ => Crown::Spruce,
     }
 }
+// The five other native stock mixed-stand maps use the same existing
+// 2D four-stem recipe. The masks are the original exact 05 full-WALL
+// layout from the hosted source (stock 1e/1f, 2e/2f, 3e/3f).
+// Authored private mixed drawings keep their own physical sources.
+#[rustfmt::skip]
+const ITASCA_STOCK: [u32;24] = [
+    0xffffff,0xf8fc3f,0xe8200f,0xc80003,0xc00003,0xe00401,0xe00081,0xe00001,
+    0xc00011,0xc80003,0x1000f,0x200003,0x1,0x800003,0xc00080,0xc00003,
+    0x880403,0x800403,0xe00001,0xe08201,0xf8400b,0xfe1007,0xfffe1f,0xffffff,
+];
+#[rustfmt::skip]
+const BRAINERD_STOCK: [u32;24] = [
+    0xfffeffff,0xfffeffff,0xe01effff,0xe0187f9f,0x80083f87,0x80001c83,0x80000003,0x80000007,
+    0x800e003f,0xa00e0007,0x800c8007,0x80000007,0x0,0x80000003,0xd0302bff,0xf0181003,
+    0xf8067c03,0xfc0c6c07,0xfc002017,0xff000007,0xffc02007,0xffe001ff,0xfff83fff,0xfffeffff,
+];
+#[rustfmt::skip]
+const MARAIS_STOCK: [u32;19] = [
+    0xffdff,0xfe0c3,0xbe0c1,0xb0001,0xb0000,0xb0000,0x80001,0x1,0x0,0x0,
+    0x3c000,0x1c000,0x38000,0x0,0x0,0x0,0x0,0x0,0x0,
+];
+#[rustfmt::skip]
+const DETROIT_STOCK: [u32;18] = [
+    0xffc800,0xffcf1f,0xf80f07,0xf06e07,0xf06807,0xf00007,0x802f07,0x87ef0f,0x87efbf,
+    0x0,0xff9003,0xff9003,0x800000,0x800000,0x800000,0x818000,0xff8000,0xffc000,
+];
+#[rustfmt::skip]
+const ROUTE14_STOCK: [u32;24] = [
+    0x1ffff,0x1,0x1,0x1,0x1,0x1,0x1,0x1,0x1,0x1,0x1,0x1,
+    0x1,0x1,0x1,0x1,0x1,0x1,0x1,0x0,0x0,0x0,0x1,0x7fbff,
+];
+
+fn additional_stock(map: &str) -> Option<(i32,&'static [u32])> {
+    Some(match map {
+        "MnLakeItasca" => (24,&ITASCA_STOCK),
+        "MnBrainerd" => (32,&BRAINERD_STOCK),
+        "MnGrandMarais" => (20,&MARAIS_STOCK),
+        "MnDetroitLakes" => (24,&DETROIT_STOCK),
+        "MnR14C00R00" => (32,&ROUTE14_STOCK),
+        _ => return None,
+    })
+}
+
 #[rustfmt::skip]
 const LEECH_STOCK:[u32;24]=[
     0xfffeffff,
@@ -99,6 +142,14 @@ fn raw_site(map: &str, p: [i32; 2]) -> Option<u8> {
         return None;
     }
     let (x, y) = (p[0].div_euclid(4), p[1].div_euclid(4));
+    if let Some((width,rows)) = additional_stock(map) {
+        if !(0..width).contains(&x) || y < 0 || y as usize >= rows.len() {
+            // Native map-border forest reaches the linked halo. The renderer
+            // still requires a complete exact stock crown and ground donor.
+            return (map != "MnGrandMarais").then_some(5);
+        }
+        return (rows[y as usize] & (1 << x) != 0).then_some(5);
+    }
     match map {
         "MnLeechLake" => {
             if !(0..32).contains(&x) || !(0..24).contains(&y) {
@@ -207,6 +258,31 @@ pub fn mixed_half(map: &str, p: [i32; 2], donor: u16) -> Option<Crown> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn five_remaining_mixed_stock_maps_share_the_exact_classic_front_anchor() {
+        for (map,blocks) in [("MnLakeItasca",184),("MnBrainerd",330),("MnGrandMarais",62),
+            ("MnDetroitLakes",162),("MnR14C00R00",54)] {
+            let (width, rows)=additional_stock(map).unwrap();
+            let mut observed=0;
+            let mut species=[0;3];
+            for y in 0..rows.len() as i32 { for x in 0..width { for side in 0..2 {
+                let p=[x*4+side*2,y*4];
+                if rows[y as usize] & (1<<x) !=0 {
+                    let expected=mixed_pick(x,y,side as usize+2);
+                    assert_eq!(half(map,p),Some(expected));
+                    species[match expected { Crown::Birch=>0,Crown::WhitePine=>1,Crown::Spruce=>2,_=>panic!() }]+=1;
+                    observed+=1;
+                } else {
+                    assert_eq!(half(map,p),None);
+                }
+            }}}
+            assert_eq!(observed,blocks*2,"{map}");
+            assert!(species.iter().all(|n|*n>0),"{map}: {species:?}");
+        }
+        assert!(additional_stock("MnMankato").is_none());
+        assert!(half("MnGrandMarais",[-4,0]).is_none()); // raw border 35 is water
+        assert_eq!(half("MnBrainerd",[-4,0]),Some(mixed_pick(-1,0,2)));
+    }
     #[test]
     fn exact_lake_source_receipts_and_classic_front_anchor() {
         let mut count = [0; 3];

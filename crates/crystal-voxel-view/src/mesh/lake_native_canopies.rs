@@ -24,9 +24,17 @@ pub(super) fn screen(
     // The native resolver has already validated the full two-by-four crown
     // and actual ground donor. The normalized stock crown is accepted only
     // when the original raw source owner appears in the shared ledger.
+    let source_bank = match map {
+        "MnLeechLake" | "MnLakeItasca" | "MnMilleLacs" => "mn_headwaters",
+        "MnBrainerd" => "mn_outdoor_johto_stairs",
+        "MnGrandMarais" => "mn_marais_shore",
+        "MnDetroitLakes" => "mn_detroit_lakes_glacier_rail",
+        "MnR14C00R00" => "mn_itasca_thaw",
+        _ => return None,
+    };
     if width != 2
         || height != 4
-        || !matches!(s.tileset_id.as_ref(), "johto" | "mn_headwaters")
+        || !(s.tileset_id.as_ref()=="johto" || s.tileset_id.as_ref()==source_bank)
         || s.metatile_id != 5
         || s.tile_index != 0x1e
         || s.subtile_row != 0
@@ -43,6 +51,36 @@ pub(super) fn mixed(map: &str, p: [i32; 2], donor: u16, snow: bool) -> Option<(G
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn five_stock_northwoods_maps_keep_original_front_crown_in_every_season() {
+        for (map,bank,w,h,blocks) in [
+            ("MnLakeItasca","mn_headwaters",24,24,184),
+            ("MnBrainerd","mn_outdoor_johto_stairs",32,24,330),
+            ("MnGrandMarais","mn_marais_shore",20,19,62),
+            ("MnDetroitLakes","mn_detroit_lakes_glacier_rail",24,18,162),
+            ("MnR14C00R00","mn_itasca_thaw",32,24,54),
+        ] {
+            let mut count=0;
+            for y in 0..h {for x in 0..w {for side in [0,2] {
+                let p=[x*4+side,y*4];
+                let Some(crown)=lake_groves::half(map,p) else {continue;};
+                let mut s=VisualTileSource {
+                    tileset_id:bank.into(), metatile_id:5,
+                    subtile_column:side as u8,subtile_row:0,tile_index:0x1e
+                };
+                for snow in [false,true] {
+                    assert_eq!(screen(map,p,&s,2,4,snow),Some(family(crown,snow)));
+                    s.tileset_id="johto".into();
+                    assert_eq!(screen(map,p,&s,2,4,snow),Some(family(crown,snow)));
+                    s.tileset_id=bank.into();
+                }
+                s.tile_index=0x1f;
+                assert!(screen(map,p,&s,2,4,false).is_none());
+                count+=1;
+            }}}
+            assert_eq!(count,blocks*2,"{map}");
+        }
+    }
     #[test]
     fn source_guard_and_season_forms_follow_native_lake_families() {
         let mut actual = [0; 2];
