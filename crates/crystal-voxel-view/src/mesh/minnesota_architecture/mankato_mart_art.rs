@@ -6,69 +6,118 @@ pub(super) const SKY: [f32; 3] = [0.21, 0.54, 0.78];
 pub(super) const CREAM: [f32; 3] = [0.97, 0.78, 0.38];
 pub(super) const SNOW: [f32; 3] = [0.90, 0.946, 0.98];
 const DARK: [f32; 3] = [0.065, 0.095, 0.22];
-const BRASS: [f32; 3] = [0.74, 0.39, 0.09];
+
+/// Native pale shopping crest, dark outer frame, upper gold and lower
+/// bronze bevel; an open-handle blue bag and its two original highlights.
+/// The prior uniform yellow disc obscured the source's separate rim and icon.
 pub(super) fn crest(x: f32, y: f32, d: f32) -> Vec<Face> {
+    const IVORY: [f32; 3] = [0.90, 0.87, 0.70];
+    const GOLD_RIM: [f32; 3] = [0.94, 0.66, 0.22];
+    const LOWER_RIM: [f32; 3] = [0.51, 0.29, 0.09];
+    const BAG_BLUE: [f32; 3] = [0.075, 0.15, 0.35];
     let mut out = Vec::new();
+    let point = |a: f32, b: f32, z: f32| [x + a, y + b, z];
     let ring = |r: f32, i: usize, z: f32| {
-        let a = std::f32::consts::TAU * (i % 40) as f32 / 40.;
-        [x + r * a.cos(), y + r * a.sin(), z]
+        let a = std::f32::consts::TAU * (i % 32) as f32 / 32.;
+        point(r * a.cos(), r * a.sin(), z)
     };
-    for i in 0..40 {
+    for i in 0..32 {
         let j = i + 1;
-        out.push((
-            [
-                ring(1.08, i, d + 0.10),
-                ring(1.08, j, d + 0.10),
-                ring(1.08, j, d + 0.025),
-                ring(1.08, i, d + 0.025),
-            ],
-            BRASS,
-        ));
-        out.push((
-            [
-                ring(1.08, i, d + 0.025),
-                ring(1.08, j, d + 0.025),
-                ring(0.97, j, d),
-                ring(0.97, i, d),
-            ],
-            CREAM,
-        ));
-        out.push((
-            [
-                [x, y, d + 0.004],
-                ring(0.97, i, d + 0.004),
-                ring(0.97, j, d + 0.004),
-                [x, y, d + 0.004],
-            ],
-            CREAM,
-        ));
+        let rim = if (std::f32::consts::TAU * (i as f32 + 0.5) / 32.).sin() >= 0. {
+            GOLD_RIM
+        } else {
+            LOWER_RIM
+        };
+        for (ri, ro, zi, zo, k) in [
+            (1.08, 1.08, d + 0.10, d + 0.025, DARK),
+            (1.00, 1.08, d - 0.006, d + 0.025, DARK),
+            (0.89, 1.00, d - 0.02, d - 0.006, rim),
+            (0., 0.89, d - 0.022, d - 0.02, IVORY),
+        ] {
+            out.push((
+                [
+                    ring(ro, i, zo),
+                    ring(ro, j, zo),
+                    ring(ri, j, zi),
+                    ring(ri, i, zi),
+                ],
+                k,
+            ));
+        }
     }
-    let rect = |l: f32, r: f32, b: f32, t: f32, c| {
+    let face = |l: f32, r: f32, b: f32, t: f32, z: f32, k| {
         (
             [
-                [x + l, y + b, d - 0.04],
-                [x + r, y + b, d - 0.04],
-                [x + r, y + t, d - 0.04],
-                [x + l, y + t, d - 0.04],
+                point(l, b, z),
+                point(r, b, z),
+                point(r, t, z),
+                point(l, t, z),
             ],
-            c,
+            k,
         )
     };
-    // Tapered dark blue bag and open handle, pale square button: actual
-    // source icon rather than an unrelated retail sign.
-    out.push((
-        [
-            [x - 0.41, y - 0.44, d - 0.04],
-            [x + 0.41, y - 0.44, d - 0.04],
-            [x + 0.29, y + 0.25, d - 0.04],
-            [x - 0.29, y + 0.25, d - 0.04],
-        ],
-        DARK,
+    // The source BAG icon occupies nine rows: three-pixel rounded handle,
+    // open neck, seven-pixel body and wider bottom course. The gesture stays
+    // clear and substantial at gameplay size, with an actual open arch.
+    for i in 0..12 {
+        let angle = |i: usize| std::f32::consts::PI * i as f32 / 12.;
+        let p = |r: f32, a: f32, z: f32| point(r * a.cos(), 0.235 + r * a.sin(), z);
+        let (a, b) = (angle(i), angle(i + 1));
+        out.push((
+            [
+                p(0.234, a, d - 0.055),
+                p(0.234, b, d - 0.055),
+                p(0.125, b, d - 0.055),
+                p(0.125, a, d - 0.055),
+            ],
+            BAG_BLUE,
+        ));
+    }
+    out.push(face(-0.234, -0.125, 0.115, 0.235, d - 0.055, BAG_BLUE));
+    out.push(face(0.125, 0.234, 0.115, 0.235, d - 0.055, BAG_BLUE));
+    // A bevel around the actual body provides thickness rather than flat
+    // pixel stamp. The source's widened bottom is an embossed separate band.
+    let body = [
+        [-0.49, -0.50],
+        [0.49, -0.50],
+        [0.49, -0.40],
+        [0.40, -0.40],
+        [0.40, 0.14],
+        [-0.40, 0.14],
+        [-0.40, -0.40],
+        [-0.49, -0.40],
+    ];
+    for i in 0..body.len() {
+        let [a, b] = body[i];
+        let [e, f] = body[(i + 1) % body.len()];
+        out.push((
+            [
+                point(a, b, d - 0.027),
+                point(e, f, d - 0.027),
+                point(e, f, d - 0.060),
+                point(a, b, d - 0.060),
+            ],
+            DARK,
+        ));
+    }
+    out.push(face(-0.40, 0.40, -0.40, 0.14, d - 0.060, BAG_BLUE));
+    out.push(face(-0.49, 0.49, -0.50, -0.40, d - 0.060, BAG_BLUE));
+    out.push(face(
+        -0.26,
+        -0.15,
+        -0.025,
+        0.08,
+        d - 0.064,
+        [0.97, 0.94, 0.77],
     ));
-    out.push(rect(-0.20, -0.12, 0.20, 0.48, DARK));
-    out.push(rect(0.12, 0.20, 0.20, 0.48, DARK));
-    out.push(rect(-0.20, 0.20, 0.40, 0.50, DARK));
-    out.push(rect(-0.12, 0.12, -0.02, 0.08, CREAM));
+    out.push(face(
+        -0.12,
+        0.21,
+        -0.15,
+        -0.045,
+        d - 0.064,
+        [0.97, 0.94, 0.77],
+    ));
     out
 }
 pub(super) fn canopy(snow: bool) -> Vec<Face> {
@@ -180,7 +229,7 @@ mod tests {
     #[test]
     fn the_real_bag_and_canopy_are_coherent_in_both_climates() {
         let q = crest(4., 4.45, 0.25);
-        assert_eq!(q.len(), 125);
+        assert_eq!(q.len(), 154);
         assert!(q.iter().all(|(p, _)| p.iter().all(|v| v[0] > 2.8
             && v[0] < 5.2
             && v[1] > 3.3
@@ -197,5 +246,35 @@ mod tests {
             && v[2] > 0.
             && v[2] < 2.)));
         assert_eq!(b.iter().filter(|(_, c)| *c == SNOW).count(), 10);
+    }
+    #[test]
+    fn native_bag_has_open_handle_ivory_disc_and_two_distinct_gold_borders() {
+        let f = crest(4., 4.45, 0.25);
+        assert_eq!(f.len(), 154);
+        assert_eq!(
+            f.iter().filter(|(_, k)| *k == [0.90, 0.87, 0.70]).count(),
+            32
+        );
+        assert_eq!(
+            f.iter().filter(|(_, k)| *k == [0.94, 0.66, 0.22]).count(),
+            16
+        );
+        assert_eq!(
+            f.iter().filter(|(_, k)| *k == [0.51, 0.29, 0.09]).count(),
+            16
+        );
+        assert_eq!(
+            f.iter().filter(|(_, k)| *k == [0.97, 0.94, 0.77]).count(),
+            2
+        );
+        // The true hole in the arch has no front blue polygon or dark rim.
+        let blue: Vec<_> = f
+            .iter()
+            .filter(|(_, k)| *k == [0.075, 0.15, 0.35])
+            .collect();
+        assert!(blue.iter().all(|(q, _)| {
+            !q.iter()
+                .any(|v| v[1] >= 4.45 + 0.235 && (v[0] - 4.).hypot(v[1] - 4.45 - 0.235) < 0.119)
+        }));
     }
 }
