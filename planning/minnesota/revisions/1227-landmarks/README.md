@@ -30,3 +30,14 @@ The exact local optical panel remains visible and independent of Grand Marais.
 and supports full-resolution before/after source proof, without a game build.
 Two native proof paths remain: the actual lens/optical cold read and stair
 controller test, plus strict exact-room projection/preimage tests.
+
+Second review: the first new deck still read as large flat grey panels with
+straight windows. The refined source now models the actual visual detail of
+riveted cast sill plates, fine varied glass reflections/facet uprights, angled
+knee brackets, wall-contact shadows, irregular weathered iron plate joints,
+flush bolted mechanical race seams, the winding handwheel versus a separate
+pressure panel, and detailed chart, lamp, individual oil vessels and cabinet
+joinery. Contrast is intentionally restrained so the player and lens remain
+clear. Only the single deck source and its private palette changed; all 56
+blocks, original eight staircase/telescope cells, event/warp data and other
+landmark art remain untouched.
