@@ -858,7 +858,48 @@ impl GameDataSet {
                             c("iffalse", &["MnN2NorthNeedSignatureNotice"]),
                         ],
                     );
+                    // This is the exact first native victory transfer. The
+                    // earlier Mina/Orlis promise is paid off here before the
+                    // optional TM check, which may fail on an older full bag.
+                    let at=rows.iter().position(|v|*v==c("sjump", &["MnBemidjiGymLeaderReward"]))
+                        .context("Pine first victory handoff")?;
+                    ensure!(rows[..at].contains(&c("setflag", &[PINE]))
+                        && rows[..at].contains(&c("setevent", &["EVENT_MN_GYM_7_DEFEATED"])));
+                    rows.insert(at,c("scall", &["MnN2NorthOrlisMineMission"]));
                     put(&mut m, "MnBemidjiGymLeader", rows);
+                    const ORLIS:&str="MnBemidjiGymLeader";
+                    let mut cue=vec![c("setlasttalked", &[ORLIS])];
+                    cue.extend(say(&mut m,"MnN2NorthOrlisMinePermitText",&[
+                        "ORLIS: You earned the PINE BADGE! Mina's signed report gives you the proof. Now you have permission to enter the mine.",
+                        "Sera is counting on us to find Finn. Take the EAST exit out of BEMIDJI onto ROUTE 9. Follow the railway to the survey cave.",
+                        "Talk to the railway keeper on the way. Nell knows the crew inside. Don't let them down!",
+                    ]));
+                    cue.extend([c("setlasttalked", &["-1"]),end()]);
+                    put(&mut m,"MnN2NorthOrlisMineCue",cue);
+                    let mut handoff=vec![c("checkevent", &[STOPPED]),c("iftrue", &[DONE]),
+                        c("checkevent", &["EVENT_MN_SURVEY_RESTORED"]),c("iftrue", &[DONE]),
+                        c("sjump", &["MnN2NorthOrlisMineCue"])];
+                    // The existing upper court has twelve-to-fourteen clear
+                    // floor. Stage only the authentic below-leader contact.
+                    if m.objects.iter().any(|o|o.object_identifier.as_deref()==Some(ORLIS)&&o.script==ORLIS&&(o.x,o.y)==(12,3))
+                        && [(13,3),(13,4)].into_iter().all(|p|free.contains(&p))
+                    {
+                        put(&mut m,"MnN2NorthOrlisMineIn",vec![c("step", &["RIGHT"]),c("step", &["DOWN"]),c("step_end", &[])]);
+                        put(&mut m,"MnN2NorthOrlisMineOut",vec![c("step", &["UP"]),c("step", &["LEFT"]),c("step_end", &[])]);
+                        put(&mut m,"MnN2NorthOrlisMineAct",vec![c("applymovement", &[ORLIS,"MnN2NorthOrlisMineIn"]),
+                            c("faceobject", &[ORLIS,"PLAYER"]),c("showemote", &["EMOTE_HAPPY",ORLIS,"12"]),
+                            c("scall", &["MnN2NorthOrlisMineCue"]),c("applymovement", &[ORLIS,"MnN2NorthOrlisMineOut"]),
+                            c("turnobject", &[ORLIS,"DOWN"]),end()]);
+                        *handoff.last_mut().context("local Pine branch")?=c("sjump", &["MnN2NorthOrlisMineLocal"]);
+                        put(&mut m,"MnN2NorthOrlisMineLocal",vec![c("readvar", &["VAR_XCOORD"]),
+                            c("ifnotequal", &["12","MnN2NorthOrlisMineCue"]),c("readvar", &["VAR_YCOORD"]),
+                            c("ifnotequal", &["4","MnN2NorthOrlisMineCue"]),c("sjump", &["MnN2NorthOrlisMineAct"])]);
+                    }
+                    put(&mut m,"MnN2NorthOrlisMineMission",handoff);
+                    text(&mut m,"MnBemidjiGymLeaderGiftText",&[
+                        "ORLIS: Take this TM for GIGA DRAIN, too. It will help a partner keep going in the mine.",
+                        "Show your PINE BADGE to the pier fisher for HM WHIRLPOOL.",
+                    ]);
                     put(
                         &mut m,
                         "MnN2NorthLeaderProof",
