@@ -3,7 +3,7 @@ import bpy,bmesh,json,math,sys
 from pathlib import Path
 from mathutils import Vector
 PI=math.pi
-args=sys.argv[sys.argv.index("--")+1:];out=Path(args[0]).resolve();out.mkdir(parents=True,exist_ok=True);preview=Path(args[1]).resolve() if len(args)>1 else out;preview.mkdir(parents=True,exist_ok=True)
+args=sys.argv[sys.argv.index("--")+1:];mesh_only="--mesh-only" in args;args=[a for a in args if a!="--mesh-only"];out=Path(args[0]).resolve();out.mkdir(parents=True,exist_ok=True);preview=Path(args[1]).resolve() if len(args)>1 else out;preview.mkdir(parents=True,exist_ok=True)
 bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
 scene=bpy.context.scene;parts=[];objects={}
 PALS={'kettlurk':((12/31,25/31,29/31),(7/31,7/31,20/31))}
@@ -28,7 +28,7 @@ def material(species):
  for j,c in enumerate(((1,1,1),*PALS[species])):
   c=tuple(v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in c)
   n=nodes.new('ShaderNodeVectorMath');n.operation='SCALE';n.inputs[0].default_value=c;links.new(sep.outputs[j],n.inputs['Scale']);results.append(n.outputs['Vector'])
- a=nodes.new('ShaderNodeVectorMath');a.operation='ADD';links.new(results[0],a.inputs[0]);links.new(results[1],a.inputs[1]);b=nodes.new('ShaderNodeVectorMath');b.operation='ADD';links.new(a.outputs['Vector'],b.inputs[0]);links.new(results[2],b.inputs[1]);links.new(b.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);rough=nodes.new('ShaderNodeMath');rough.operation='MULTIPLY_ADD';links.new(sep.outputs[0],rough.inputs[0]);rough.inputs[1].default_value=.49;rough.inputs[2].default_value=.31;links.new(rough.outputs[0],nodes.get('Principled BSDF').inputs['Roughness']);nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.32;nodes.get('Principled BSDF').inputs['IOR'].default_value=1.333;return mat
+ a=nodes.new('ShaderNodeVectorMath');a.operation='ADD';links.new(results[0],a.inputs[0]);links.new(results[1],a.inputs[1]);b=nodes.new('ShaderNodeVectorMath');b.operation='ADD';links.new(a.outputs['Vector'],b.inputs[0]);links.new(results[2],b.inputs[1]);links.new(b.outputs['Vector'],nodes.get('Principled BSDF').inputs['Base Color']);rough=nodes.new('ShaderNodeMath');rough.operation='MULTIPLY_ADD';links.new(sep.outputs[0],rough.inputs[0]);rough.inputs[1].default_value=.36;rough.inputs[2].default_value=.46;links.new(rough.outputs[0],nodes.get('Principled BSDF').inputs['Roughness']);nodes.get('Principled BSDF').inputs['Specular IOR Level'].default_value=.23;nodes.get('Principled BSDF').inputs['IOR'].default_value=1.333;return mat
 
 def part(species,name,joint,rows,sides,sample):
  verts=[];weights=[];faces=[]
@@ -92,7 +92,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   if label=='interwoven current':
    gate=clamp(min(t/.19,(1-t)/.13));q*=gate*gate*(3-2*gate)
   sign=1 if phase>=0 else -1
-  return P+Vector((sign*14*q,0,-sign*5.3*q))
+  return P+Vector((sign*4.8*q,0,-sign*2.2*q))
  # Anatomically continuous water volumes have smooth tangent and round
  # cross-sections. Horns, gaze and distal claws alone remain razor sharp.
  fluid=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam','slanted neck and shoulder surge') or label.startswith('jagged base spray blade')
@@ -119,7 +119,7 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
   p0,u0,v0=frames[j];p1,u1,v1=frames[j+1]
   if fluid:p=p0.lerp(p1,blend);U=u0.lerp(u1,blend).normalized();V=v0.lerp(v1,blend).normalized()
   else:p,U,V=frames[round(t*rows)]
-  u,f=(math.cos(a),math.sin(a)) if fluid else section(a);turn=(.45*math.sin(t*PI+phase) if "interwoven" in label else .65*math.sin(t*PI*.85+phase) if "current arm" in label or "palm" in label or "finger" in label else .0);oldU,oldV=U,V;U=oldU*math.cos(turn)+oldV*math.sin(turn);V=-oldU*math.sin(turn)+oldV*math.cos(turn);r=stip(t)**(.52 if sharp else .34);r*=1-.65*t if sharp else 1
+  u,f=(math.cos(a),math.sin(a)) if fluid else section(a);turn=(.18*math.sin(t*PI+phase) if "interwoven" in label else .65*math.sin(t*PI*.85+phase) if "current arm" in label or "palm" in label or "finger" in label else .0);oldU,oldV=U,V;U=oldU*math.cos(turn)+oldV*math.sin(turn);V=-oldU*math.sin(turn)+oldV*math.cos(turn);r=stip(t)**(.52 if sharp else .34);r*=1-.65*t if sharp else 1
   # Sparse asymmetric ripples make broken water edges rather than inflated
   # cylinders. On serrated crests and fingers, individual teeth are geometry.
   teeth=max(0,1-abs((t*(6 if serrated else 3)+phase*.16)%1-.57)/.22) if serrated else (.5+.5*math.sin(t*PI*5+phase))**4
@@ -132,13 +132,13 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
    D*=(.72+.32*max(0,-u))*(1+.05*math.sin(7*t+phase)*max(0,-u));W*=1+.04*math.sin(7*t+phase)*max(0,u)
   curled=label in ('interwoven current','upper current arm','webbed palm','lower current leg','raised blade of spiral foam') or label.startswith('jagged base spray blade')
   if curled:
-   roll=.26 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
+   roll=.08 if label=='interwoven current' else .26 if label in ('upper current arm','webbed palm') else .23
    if label=='lower current leg':roll=.57
    if label in ('upper current arm','webbed palm'):roll=.43
    # Offset across the sheet so the outer edges bend along the flow,
    # and the open centre is a different plane than the upper curl.
    sweep=roll*W*(u*u-.40)*(1 if phase>=0 else -1)
-   depthfactor=.88+.10*(1-u*u)
+   depthfactor=.72+.24*(1-u*u) if label=='interwoven current' else .88+.10*(1-u*u)
    pos=p+U*(u*W)+V*(f*D*depthfactor+sweep)
   else:pos=p+U*(u*W)+V*(f*D)
   if label in ('interwoven current','upper current arm') and .012<t<.988:
@@ -183,9 +183,9 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
     # Conform both sides of this closed whitewater skin to the exact round
     # current. It is a soft surface layer, not a tangent board standing off
     # the wave, so the white edge has no false black shadow gap.
-    angle=theta+.46*q*math.cos(a)
+    angle=theta+.31*q*math.cos(a)
     P,normal=surface_normal(u,angle)
-    pos=P+normal*(.39+.13*q*math.sin(a))
+    pos=P+normal*(.19+.085*q*math.sin(a))
     white=.82+.16*(1-abs(math.cos(a)))*wave(t)
     return tuple(pos),pigment(white,.98*(1-white),0)
    part(name,'surface foam eddy ribbon',joint,18,10,foamtrace)
@@ -208,12 +208,13 @@ def blade(label,joint,points,width,depth,rows=32,sides=24,phase=0,foam=False,ser
 
 
 
-# Source front: strongly slanted upper breakwater arch and open, curled
-# undercurrent. Neither stream follows a semicircle or symmetrical ring.
-blade('interwoven current','body',[(-21,73,-4),(-8,79,-13),(7,82,-18),(23,78,-17),(37,67,-13),(38,56,-8),(31,45,1),(17,36,13),(4,31,21),(-5,35,19)],lambda t:9.7+2.5*wave(t)-2.8*t,lambda t:6.2+3.2*wave(t),38,20,.7,False,True)
-blade('interwoven current','body',[(-20,72,3),(-23,64,12),(-25,56,19),(-22,49,20),(-16,43,17),(-14,36,11),(-18,30,6),(-7,28,2),(4,30,-1),(14,34,-3)],lambda t:7.6+1.9*wave(t)-2.0*t,lambda t:4.8+3.0*wave(t),38,20,-1.6,False,True)
-blade('raised blade of spiral foam','body',[(-16,79,-6),(-5,88,-7),(8,96,-10),(19,97,-12),(31,91,-12),(40,77,-10),(43,64,-6)],lambda t:10.1+4.5*wave(t),lambda t:3.1+1.3*wave(t),32,20,.1,True,True,True)
-blade('raised blade of spiral foam','body',[(-17,33,10),(-9,30,7),(2,32,4),(13,36,11),(23,43,7)],lambda t:3.9+2.3*wave(t),lambda t:1.6+1.0*wave(t),30,18,1.9,True,True,True)
+# One high breaking wave with a continuous descending curtain to the
+# shallow base. The second loft is its inner return wall, joining the
+# shoulder and lower apron; never two independent horizontal ribbon loops.
+blade('interwoven current','body',[(-21,73,-4),(-9,83,-13),(8,85,-18),(25,79,-21),(34,67,-19),(35,54,-14),(31,40,-8),(25,27,0),(15,15,9),(3,10,15)],lambda t:12.8+5.8*wave(t)-2.0*t,lambda t:9.3+3.7*wave(t),38,20,.7,False,True)
+blade('interwoven current','body',[(-20,74,2),(-20,66,11),(-18,56,16),(-15,45,18),(-12,35,15),(-7,24,12),(0,16,10),(10,12,8),(17,10,7)],lambda t:8.8+4.4*wave(t)+2.2*t,lambda t:6.0+3.2*wave(t),38,20,-1.6,False,True)
+blade('raised blade of spiral foam','body',[(-17,82,-8),(-4,92,-10),(10,99,-14),(23,97,-18),(34,88,-19),(43,74,-16),(45,62,-12)],lambda t:10.4+5.0*wave(t),lambda t:2.8+1.3*wave(t),32,20,.1,True,True,True)
+blade('raised blade of spiral foam','body',[(-15,25,12),(-9,20,10),(1,15,12),(13,14,13),(21,13,10)],lambda t:4.0+3.2*wave(t),lambda t:1.6+1.0*wave(t),30,18,1.9,True,True,True)
 # Short asymmetric neck, visually carried on the left by the high arch.
 blade('slanted neck and shoulder surge','body',[(-23,69,-7),(-18,76,-10),(-12,82,-5),(-12,88,1),(-13,94,8)],lambda t:7.7+3.5*wave(t),lambda t:4.1+2.5*wave(t),24,20,-.7,True,False,True)
 # Thin angular profile mask angled toward the same leftward profile as
@@ -222,7 +223,7 @@ blade('slanted neck and shoulder surge','body',[(-23,69,-7),(-18,76,-10),(-12,82
 # Strong leftward profile, dark folded cheek and tapered hooked snout.
 yaw=-1.02;cy=math.cos(yaw);sy=math.sin(yaw)
 def headturn(p):
- x,y,z=p;zz=z-9;return(-10+x*cy+zz*sy,y,-x*sy+zz*cy+9)
+ x,y,z=p;zz=(z-9)*1.10;x*=1.15;return(-10+x*cy+zz*sy,y,-x*sy+zz*cy+9)
 def mask(t,a):
  vals=[(-28,0,79,0,0),(-21,-1,87,10.5,4.6),(-13,-1,95,15,5.2),(-4,0,98,15.3,5.1),(3,0,97,14.1,5.3),(8,0,95,12.7,5.4),(14,0,91,10.4,4.7),(20,0,87,7.8,3.8),(26,0,82,5.5,2.0),(29,0,78,0,0)]
  q=t*(len(vals)-1);i=min(len(vals)-2,int(q));f=q-i;z,x,y,w,h=[a+(b-a)*f for a,b in zip(vals[i],vals[i+1])]
@@ -242,16 +243,16 @@ part(name,'angular water mask','head',26,20,mask)
 # very shallow angular dark rim move with native blink/focus.
 for side in (-1,1):
  def slit(t,a):
-  r=stip(t)**.48;u,f=section(a);x=side*(11.95-2.4*t);y=93.15-2.3*t;z=9.5+8*t
-  return headturn((x+.30*r*f,y+2.0*r*u,z)),pigment(0,0,.28)
+  r=stip(t)**.48;u,f=section(a);x=side*(12.45-2.5*t);y=92.6-1.9*t;z=8.8+10.8*t
+  return headturn((x+.30*r*f,y+2.45*r*u,z)),pigment(0,0,.28)
  part(name,'narrow angular spectral eye socket','lid_0',12,14,slit)
  def focus(t,a):
-  r=stip(t)**.48;u,f=section(a);x=side*(11.9-2.0*t)+side*.35;y=93.4-1.80*t;z=10.7+5.6*t
-  return headturn((x+.25*r*f,y+1.05*r*u,z)),pigment(.96,.04,0)
+  r=stip(t)**.48;u,f=section(a);x=side*(12.4-2.1*t)+side*.53;y=93.0-1.50*t;z=9.9+8.1*t
+  return headturn((x+.25*r*f,y+1.43*r*u,z)),pigment(.96,.04,0)
  part(name,'tiny pointed spectral gaze','focus_0',12,14,focus)
  def ridge(t,a):
-  r=stip(t)**.53;u,f=section(a);x=side*(12.1-2.9*t);y=94.2-2.0*t;z=8.7+8.6*t
-  return headturn((x+.25*r*f,y+.95*r*u,z)),pigment(0,.025,.72)
+  r=stip(t)**.53;u,f=section(a);x=side*(12.55-2.6*t);y=94.05-1.8*t;z=7.8+11.3*t
+  return headturn((x+.25*r*f,y+1.0*r*u,z)),pigment(0,.025,.72)
  part(name,'sharp angled brow blade','brow_left' if side<0 else 'brow_right',12,14,ridge)
 # Two strongly swept, asymmetric narrow serrated crown blades.
 for s,arm,tip,crest,foot in [(-1,'left','tip_left','crest','foot_left'),(1,'right','tip_right','crest_right','foot_right')]:
@@ -308,13 +309,14 @@ for i,points in enumerate([
  blade('jagged base spray blade '+str(i),'body',points,(lambda t:12.8+7.0*wave(t)-2*t) if i>=3 else (lambda t:4.2+2.2*wave(t)-1.6*t),(lambda t:2.6+1.2*wave(t)) if i>=3 else (lambda t:1.3+.6*wave(t)),20,16,i*.9,True,True,True)
 # Local blade-like shadow troughs physically cut through the surface current.
 # They follow the two distinct contours and use their original ink palette.
-blade('dark angular inner current cut','body',[(-20,67,12),(-22,57,23),(-19,49,24),(-14,43,21),(-12,37,17)],lambda t:1.8+.7*wave(t),lambda t:.45,20,16,-2.5,False,True,True)
+blade('dark angular inner current cut','body',[(-20,67,12),(-19,57,22),(-17,49,24),(-14,41,24),(-12,33,21)],lambda t:1.8+.7*wave(t),lambda t:.45,20,16,-2.5,False,True,True)
 blade('dark angular upper current cut','body',[(-7,80,-13),(3,87,-20),(12,87,-22),(21,82,-22),(29,74,-17)],lambda t:4.6+1.3*wave(t),lambda t:1.2,20,16,-2.8,True,True,True)
-scene['source']='Authorized Northstar F045 Kettlurk 2603 sprite; spatial asymmetric waterfall guardian, sculpted native articulated eye slits and open current.'
+scene['source']='Authorized Northstar F045 Kettlurk 2603 sprite; single descending breaker, wider articulated eye slits and continuous inner return current.'
 scene['native_rebuild']='tools/build-northstar-kettlurk.py'
 (out/'kettlurk-guardian.json').write_text(json.dumps(dict(schema=1,parts=parts),separators=(',',':'))+'\n',encoding='utf8')
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'kettlurk-guardian.blend'),compress=True)
 print('vertices',sum(len(p['positions'])for p in parts),'parts',len(parts),flush=True)
+if mesh_only:sys.exit(0)
 # Real exported geometry only, including actual lid/focus/brow meshes;
 # matte lighting intentionally avoids glossy toy-like reflections.
 bpy.ops.mesh.primitive_plane_add(size=200,location=(0,0,-.008));m=bpy.data.materials.new('matte neutral studio ground');m.diffuse_color=(.21,.23,.25,1);bpy.context.object.data.materials.append(m)

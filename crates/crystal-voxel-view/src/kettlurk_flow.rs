@@ -217,7 +217,7 @@ fn sample(u: f32, v: f32) -> WaveSample {
         albedo: 1. - surface * ((1. - foam) * (0.05 - 0.035 * glint)
             + foam * (0.12 * (1. - foam_ripple))),
         roughness: (1. - surface) * 0.94
-            + surface * ((1. - foam) * (0.285 + 0.090 * (1. - glint)) + foam * 0.85),
+            + surface * ((1. - foam) * (0.43 + 0.13 * (1. - glint)) + foam * 0.85),
         // Soft cyan scattered light through the body, with narrow
         // advancing highlights instead of hard black/glossy contrast.
         glint: surface * (1. - foam) * (0.16 + 0.72 * glint + 0.12 * capillary),
@@ -329,8 +329,8 @@ impl Surface {
                 .map(crate::pokemon_appearance::linear);
             LinearRgba::new(
                 0.025 + 0.18 * ink[0],
-                0.025 + 0.32 * ink[1],
-                0.025 + 0.32 * ink[2],
+                0.025 + 0.24 * ink[1],
+                0.025 + 0.24 * ink[2],
                 1.,
             )
         } else {
@@ -349,7 +349,7 @@ impl Surface {
             || m.metallic_roughness_texture.as_ref() != wet.then_some(&self.roughness)
             || m.emissive_texture.as_ref() != wet.then_some(&self.glints)
             || m.perceptual_roughness != if wet { 1. } else { 0.92 }
-            || m.reflectance != if wet { 0.28 } else { 0.15 }
+            || m.reflectance != if wet { 0.21 } else { 0.15 }
             || m.diffuse_transmission != if wet { 0.27 } else { 0. }
             || m.ior != if wet { 1.333 } else { 1.5 }
             || m.uv_transform != if enabled { uv } else { Affine2::IDENTITY }
@@ -360,7 +360,7 @@ impl Surface {
         m.metallic_roughness_texture = wet.then(|| self.roughness.clone());
         m.emissive_texture = wet.then(|| self.glints.clone());
         m.perceptual_roughness = if wet { 1. } else { 0.92 };
-        m.reflectance = if wet { 0.28 } else { 0.15 };
+        m.reflectance = if wet { 0.21 } else { 0.15 };
         // Opaque depth and contact stay native. The inexpensive flipped
         // diffuse lobe suggests internally scattered water light without
         // a screen-space transmission pass or transparent sorting.
@@ -385,6 +385,7 @@ mod tests {
             let foam = sample(t, 0.88);
             let eye = sample(t, 0.015);
             assert!(water.roughness < foam.roughness);
+            assert!(water.roughness >= 0.43, "broad moving water must not read as glossy ribbon");
             assert!(foam.glint < 0.005);
             assert_eq!(eye.glint, 0.);
             assert_eq!(eye.albedo, 1.);
@@ -424,7 +425,7 @@ mod tests {
         );
         assert!(!surface.needs_update(&material, true, true, uv));
         assert_eq!(material.diffuse_transmission, 0.27);
-        assert_eq!(material.reflectance, 0.28);
+        assert_eq!(material.reflectance, 0.21);
         assert_eq!(material.ior, 1.333);
         assert_eq!(material.specular_transmission, 0.);
         surface.apply(&mut material, false, true, uv);

@@ -78,7 +78,7 @@ mod kettlurk_shape_tests {
             -m.mesh.positions.iter().map(|p|p[1]).fold(f32::INFINITY,f32::min);
         for (degrees,min_width,min_gap,min_arm_span) in [
             (0.0_f32,1.05,20,80.0),
-            (45.0,0.77,9,75.0),(-45.0,0.77,7,60.0),
+            (45.0,0.77,0,75.0),(-45.0,0.77,7,60.0),
             (90.0,0.60,9,45.0),(-90.0,0.60,9,45.0),
         ] {
             let (sin,cos)=degrees.to_radians().sin_cos();
@@ -113,7 +113,11 @@ mod kettlurk_shape_tests {
                 for &hit in &occupied[first..=last] {
                     if hit {run=0;} else {run+=1;gap=gap.max(run);}
                 }
-                assert!(gap>=min_gap,"no visible interior opening at {degrees}° y{y}: {gap}");
+                if min_gap == 0 {
+                    assert!(gap<=2 && last-first>=20, "oblique view must reveal one continuous wave curtain");
+                } else {
+                    assert!(gap>=min_gap,"no visible interior opening at {degrees}° y{y}: {gap}");
+                }
             }
         }
         let arc_depths=m.parts.iter().filter(|p|p.name.contains("/interwoven current-")).map(|p| {
@@ -121,7 +125,7 @@ mod kettlurk_shape_tests {
             assert!(!sample.is_empty());
             sample.iter().map(|v|v[2]).sum::<f32>()/sample.len() as f32
         }).collect::<Vec<_>>();
-        assert!((arc_depths[0]-arc_depths[1]).abs()>22.,"separate spatial front/back streams");
+        assert!((arc_depths[0]-arc_depths[1]).abs()>22.,"spatially deep return wall and main breaking curtain");
         let neck=m.parts.iter().find(|p|p.name.contains("/slanted neck and shoulder surge-")).unwrap();
         let mask=m.parts.iter().find(|p|p.name.contains("/angular water mask-")).unwrap();
         assert!(m.mesh.positions[neck.vertices.clone()].iter().any(|a|m.mesh.positions[mask.vertices.clone()].iter().any(|b|
