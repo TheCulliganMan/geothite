@@ -51,14 +51,23 @@ fn shell(h: &mut Structure<'_>, door: f32, snow: bool, start: usize) {
     h.block([0.33, 7.67], [0.28, 3.31], [0.77, 7.44], OAK);
     h.block([0.33, 7.67], [3.30, 4.69], [0.65, 7.44], art::BLUE);
     h.block([0.17, 7.83], [4.68, 4.92], [0.42, 7.67], DARK);
-    h.block([0.24, 7.76], [4.92, 5.04], [0.46, 7.63], GOLD);
+    h.block([0.24, 7.76], [4.92, 5.04], [0.46, 7.63], art::COBALT);
+    h.block([0.20, 7.80], [4.89, 4.94], [0.45, 7.64], art::COBALT_EDGE);
     if snow {
         h.block([0.31, 7.69], [5.04, 5.12], [0.51, 7.58], art::SNOW);
     }
     // Real stepped crest structure behind the original circular bag.
     h.block([2.25, 5.75], [4.55, 5.20], [0.56, 2.53], art::BLUE);
     h.block([2.60, 5.40], [5.15, 5.47], [0.69, 2.32], art::BLUE);
-    h.block([3.10, 4.90], [5.45, 5.69], [0.78, 2.13], GOLD);
+    h.block([3.10, 4.90], [5.45, 5.69], [0.78, 2.13], art::COBALT);
+    h.block([3.07, 4.93], [5.45, 5.50], [0.77, 2.14], art::CREAM);
+    if !snow {
+        for plate in art::ROOF_PLATES {
+            for (q, k) in art::roof_panels(plate) {
+                h.panel(q, k);
+            }
+        }
+    }
     if snow {
         h.block([2.29, 5.71], [5.20, 5.27], [0.58, 2.49], art::SNOW);
         h.block([2.64, 5.36], [5.47, 5.54], [0.71, 2.29], art::SNOW);

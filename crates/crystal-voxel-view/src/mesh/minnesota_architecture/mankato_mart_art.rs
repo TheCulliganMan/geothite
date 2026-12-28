@@ -116,9 +116,67 @@ pub(super) fn canopy(snow: bool) -> Vec<Face> {
     }
     o
 }
+// Native Mart signature cobalt roof enamel; the cream shopping medallion
+// and brass edging are not the roof material. Separate pigments avoid the
+// old mustard-yellow rectangle in a high-angle native camera.
+pub(super) const COBALT: [f32; 3] = [0.043, 0.145, 0.43];
+pub(super) const COBALT_EDGE: [f32; 3] = [0.028, 0.090, 0.26];
+const SKY_RIM: [f32; 3] = [0.11, 0.30, 0.60];
+pub(super) const ROOF_PLATES: [[f32; 5]; 2] = [
+    [0.24, 7.76, 0.46, 7.63, 5.04],
+    [3.10, 4.90, 0.78, 2.13, 5.69],
+];
+pub(super) fn roof_panels(plate: [f32; 5]) -> Vec<Face> {
+    let [l, r, a, e, y] = plate;
+    let [l, r, a, e] = [l + 0.045, r - 0.045, a + 0.045, e - 0.045];
+    let mut out = vec![];
+    let cols = ((r - l) * 1.6).ceil() as usize;
+    let q = |l: f32, r: f32, a: f32, e: f32, k| {
+        (
+            [
+                [l, y + 0.003, a],
+                [r, y + 0.003, a],
+                [r, y + 0.003, e],
+                [l, y + 0.003, e],
+            ],
+            k,
+        )
+    };
+    for i in 0..cols {
+        let x = l + (r - l) * i as f32 / cols as f32;
+        let z = l + (r - l) * (i + 1) as f32 / cols as f32;
+        out.push(q(x, x + 0.024, a, e, COBALT_EDGE));
+        out.push(q(x + 0.024, x + 0.049, a, e, SKY_RIM));
+        let tint = 0.88 + 0.035 * ((i * 7) % 6) as f32;
+        out.push(q(x + 0.049, z, a, e, COBALT.map(|v| v * tint)));
+    }
+    out
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cobalt_store_roof_panels_keep_native_blue_and_exact_cap_bounds() {
+        for plate @ [l, r, a, e, y] in ROOF_PLATES {
+            let faces = roof_panels(plate);
+            assert!(faces.len() >= 9);
+            let mut area = 0.;
+            for (q, k) in faces {
+                assert!(k[2] > k[1] && k[1] > k[0]);
+                assert!(q.iter().all(|p| p[0] >= l
+                    && p[0] <= r
+                    && p[2] >= a
+                    && p[2] <= e
+                    && (p[1] - y - 0.003).abs() < 1e-5));
+                let v = [q[1][0] - q[0][0], q[1][2] - q[0][2]];
+                let w = [q[2][0] - q[0][0], q[2][2] - q[0][2]];
+                let a = v[0] * w[1] - v[1] * w[0];
+                assert!(a > 0.);
+                area += a;
+            }
+            assert!((area - (r - l - 0.09) * (e - a - 0.09)).abs() < 1e-3);
+        }
+    }
     #[test]
     fn the_real_bag_and_canopy_are_coherent_in_both_climates() {
         let q = crest(4., 4.45, 0.25);
