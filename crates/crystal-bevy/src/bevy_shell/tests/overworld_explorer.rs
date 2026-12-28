@@ -2572,6 +2572,44 @@ fn native_city_paths_preserve_duluth_flags_and_vary_in_four_climates()->Result<(
     Ok(())
 }
 
+/// Unpaved fair pedestrian lanes keep their natural dirt material, without
+/// repainting any existing native district, queue, mosaic or waymark.
+#[test]
+#[ignore = "requires MN_BADGE_TRAILS_PACK"]
+fn fair_unpaved_lanes_native_traffic_grain_preserves_paved_districts()->Result<()>{
+    let(root,runtime)=badge_trails::load();let(green,snow)=preview_dates()?;
+    let name="MnStateFairgrounds";let bank="mn_state_fair_native";let m=&runtime.data().maps[name];let old=m.blocks.clone();
+    ensure!((m.attributes.width,m.attributes.height)==(48,36)&&m.attributes.tileset_name==bank,"actual fair source");
+    let roles=&runtime.data().tilesets[bank].collision;
+    let layout=runtime.runtime_file(&format!("data/tilesets/{bank}_metatiles.bin")).context("fair native path layout")?;
+    let mut paths=Vec::new();
+    for(i,&b)in old.iter().enumerate(){let gs=&layout[usize::from(b)*16..(usize::from(b)+1)*16];let rs=&roles[&format!("{b:02x}")];
+        for q in 0..4{let a=q/2*8+q%2*2;if rs[q]!="FLOOR"||![a,a+1,a+4,a+5].into_iter().all(|v|gs[v]==6){continue;}
+            let x=(i%48*2+q%2)as i32;let y=(i/48*2+q/2)as i32;
+            let p=crystal_render_api::fair_surface::paving(x,y,b);
+            let special=crystal_render_api::fair_surface::preserve_special(x,y)||crystal_render_api::fair_surface::queue(x,y).is_some();
+            if !special{paths.push((x*16,y*16,p.is_some()));}
+        }
+    }
+    ensure!(paths.iter().filter(|r|!r.2).count()>100&&paths.iter().filter(|r|r.2).count()>100,"actual paved and unpaved paths");
+    let section=Section{map:name.into(),x:0,y:0,width:96,height:72};
+    for(period,date,hour,frozen)in [("day",green,12,false),("night",green,22,false),("snow-day",snow,12,true),("snow-night",snow,22,true)]{
+        let mut layer=actors::Layer::new(section.width,section.height);let pixels=section.render(&root,&runtime,date,hour,&mut layer)?;
+        let time=if hour==12{"day"}else{"nite"};let(mut n,mut hits,mut marks,mut drawn,mut paving,mut paving_ordinary)=(0usize,0usize,0usize,0usize,0usize,0usize);
+        for &(left,top,paved)in &paths{for y in top+3..top+13{for x in left+3..left+13{
+            let(ink,expected)=minnesota_field_ink::regional_trail_proof_ink(name,x,y,time).context("fair traffic grain proof")?;
+            let hit=expected.iter().any(|c|c.as_slice()==&pixels.get_pixel(x as u32,y as u32).0[..3]);
+            if paved{paving+=1;paving_ordinary+=usize::from(hit);continue;}
+            n+=1;hits+=usize::from(hit);if ink!=0{marks+=1;drawn+=usize::from(hit);}
+        }}}
+        eprintln!("{name} {period}: native dirt {hits}/{n}, actual traffic grain {drawn}/{marks}, protected paving ordinary-pigment {paving_ordinary}/{paving}");
+        if frozen{ensure!(hits<n/3,"fair summer dirt leaked into snow");}else{ensure!(hits>n*2/3&&marks>n/100&&drawn>marks/2,"native fair dirt is missing");}
+        ensure!(paving_ordinary<paving/4,"fair district paving replaced with dirt");
+        if let Some(dir)=env::var_os("NORTHSTAR_FAIR_FALLBACK_PROOF_DIR"){let dir=PathBuf::from(dir);fs::create_dir_all(&dir)?;write_png(&dir.join(format!("{name}-{period}.png")),pixels)?;}
+    }
+    assert_eq!(runtime.data().maps[name].blocks,old);Ok(())
+}
+
 /// Native compact trails copied to private thaw bank addresses are still
 /// eligible only as exact FLOOR cells (never cliffs, grass or deck art).
 #[test]

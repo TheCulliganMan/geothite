@@ -41,6 +41,7 @@ enum Region {
     Hillside,
     RailTown,
     LakeTown,
+    Fair,
     Woodland,
     Portage,
     Border,
@@ -52,6 +53,7 @@ impl Region {
             "MnDuluth" => return Self::Hillside,
             "MnBrainerd" => return Self::RailTown,
             "MnDetroitLakes" => return Self::LakeTown,
+            "MnStateFairgrounds" => return Self::Fair,
             _ => {}
         }
         match map.get(..5).unwrap_or(map) {
@@ -115,6 +117,9 @@ fn supported(map: &str, bank: &str) -> bool {
                 | ("MnBrainerd", "mn_outdoor_johto_stairs")
                 | ("MnDetroitLakes", "mn_detroit_lakes_glacier_rail")
         );
+    }
+    if bank == "mn_state_fair_native" || map == "MnStateFairgrounds" {
+        return (map, bank) == ("MnStateFairgrounds", "mn_state_fair_native");
     }
     if bank == "mn_marais_shore" {
         return map == "MnGrandMarais";
@@ -189,6 +194,8 @@ impl<'a> Art<'a> {
         let bank = source.tileset.tileset_id.as_str();
         if ground != Ground::Green
             || !supported(map, bank)
+            || (map == "MnStateFairgrounds"
+                && (source.map.attributes.width, source.map.attributes.height) != (48, 36))
             || !(matches!(
                 source.map.attributes.environment.as_deref(),
                 Some("ROUTE" | "FOREST")
@@ -202,6 +209,7 @@ impl<'a> Art<'a> {
                         | "MnDuluth"
                         | "MnBrainerd"
                         | "MnDetroitLakes"
+                        | "MnStateFairgrounds"
                 ))
         {
             return None;
@@ -209,7 +217,11 @@ impl<'a> Art<'a> {
         let base = native.get(6).is_some_and(|t| {
             if matches!(
                 map,
-                "MnGrandMarais" | "MnDuluth" | "MnBrainerd" | "MnDetroitLakes"
+                "MnGrandMarais"
+                    | "MnDuluth"
+                    | "MnBrainerd"
+                    | "MnDetroitLakes"
+                    | "MnStateFairgrounds"
             ) {
                 exact_alias(t)
             } else {
@@ -332,8 +344,15 @@ impl<'a> Art<'a> {
         tile: &mut BattleTransitionTile,
     ) -> bool {
         let [x, y] = position;
-        if (matches!(self.region, Region::Hillside)
-            && super::super::place_pixels::duluth_path_reserved(x, y))
+        let fair_reserved = matches!(self.region, Region::Fair) && {
+            let (a, b) = (x.div_euclid(2), y.div_euclid(2));
+            crystal_render_api::fair_surface::paving(a, b, block).is_some()
+                || crystal_render_api::fair_surface::preserve_special(a, b)
+                || crystal_render_api::fair_surface::queue(a, b).is_some()
+        };
+        if fair_reserved
+            || (matches!(self.region, Region::Hillside)
+                && super::super::place_pixels::duluth_path_reserved(x, y))
             || tile.priority_from_row.is_some()
             || self.cell(x, y) != Some(Cell::Sand(glyph))
             || !(trail_palette(tile.palette, self.light)
@@ -414,6 +433,7 @@ fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
         Region::Hillside => (163, 39, 67, 148, 7),
         Region::RailTown => (411, 60, 23, 159, 10),
         Region::LakeTown => (1081, 76, 37, 175, 14),
+        Region::Fair => (701, 86, 27, 157, 15),
         Region::Woodland => (321, 45, 33, 177, 17),
         Region::Portage => (539, 38, 47, 161, 19),
         Region::Border => (691, 48, 19, 165, 15),
@@ -456,6 +476,17 @@ fn gravel(region: Region, wx: i32, wy: i32) -> u8 {
         }
     } else if matches!(region, Region::LakeTown) && band > 192 && n % 11 == 1 {
         return 1;
+    }
+    // The unpaved pedestrian paths at the fair are compacted by traffic:
+    // narrow broken dusty streaks and sparse tan grit, not another paver.
+    if matches!(region, Region::Fair) && band > 177 {
+        let row = (wy + (contour(wx, wy, 79, 33, seed + 11) as i32 - 128) / 16).rem_euclid(19);
+        if row < 3 && n % 11 < 4 {
+            return 1;
+        }
+        if p % 11 == 0 && u == 0 && v == 0 {
+            return 2;
+        }
     }
     if p % chip == 0 && u == 0 && v == 0 {
         return 2;
@@ -534,6 +565,7 @@ mod tests {
             Region::Hillside,
             Region::RailTown,
             Region::LakeTown,
+            Region::Fair,
             Region::Woodland,
             Region::Portage,
             Region::Border,
@@ -553,7 +585,9 @@ mod tests {
             );
             variants.insert(marks);
         }
-        assert_eq!(variants.len(), 9);
+        assert_eq!(variants.len(), 10);
+        assert!(supported("MnStateFairgrounds", "mn_state_fair_native"));
+        assert!(!supported("MnR04C00R00", "mn_state_fair_native"));
         assert!(supported("MnDuluth", "mn_duluth_expanded"));
         assert!(supported("MnBrainerd", "mn_outdoor_johto_stairs"));
         assert!(!supported("MnDuluth", "mn_outdoor_johto_stairs"));
