@@ -64,8 +64,17 @@ def curve(species,name,joint,rows,sides,center,width,depth,colour):
   frames.append((p,lateral.copy(),normal));prev=d
  def sample(t,a):
   u=math.cos(a);f=math.sin(a);p,lateral,normal=frames[round(t*rows)]
+  if species=='bankmaw' and name=='overlapping sculpted lateral scute':
+   # Broad flat armour faces with bevels, not rounded pebble scutes.
+   u=math.copysign(abs(u)**.65,u);f=math.copysign(abs(f)**.71,f)
   r=wave(t)**.48
-  return tuple(p+r*(width(t)*u*lateral+depth(t)*f*normal)),colour(t,u,f)
+  if species=='bankmaw' and name=='overlapping sculpted lateral scute':r*=1.12-.44*t
+  pos=p+r*(width(t)*u*lateral+depth(t)*f*normal)
+  if species=='bankmaw' and name=='muscular folded four-foot limb':
+   # Preserve the exact original outer limb envelope after seating
+   # the root and transporting its frame along the changed joint.
+   pos.x+=math.copysign(.01238*clamp((abs(pos.x)-65)/2.6),pos.x)
+  return tuple(pos),colour(t,u,f)
  mesh_part(species,name,joint,rows,sides,sample,0)
 
 def oval(species,name,joint,center,radii,colour,rows=18,sides=22):
@@ -95,13 +104,27 @@ for species,adult in [('mudnip',False),('bankmaw',True)]:
       seam=clamp(1-10*radial)*.85
       r=wave(t)**.46*(1.04-.25*t)*(1+.065*rib-.045*seam)
       scallop=1+.045*math.cos((15 if adult else 12)*a)*clamp(1-4.0*abs(t-.30))
+      if adult:
+        # True deep radial grooves separate large shield-like carapace
+        # plates. The old green dome was a smooth rounded toy.
+        armor=clamp(radial*1.7)
+        r=wave(t)**.46*(1.04-.25*t)*(1+.05*armor-.095*seam)
+        u=math.copysign(abs(u)**.78,u);v=math.copysign(abs(v)**.78,v)
+        scallop=1+.075*math.cos(15*a)*clamp(1-4.0*abs(t-.30))
       x=shell_x*r*u*scallop
       z=shell_z*r*v*scallop-3
       y=20+(54 if adult else 41)*t+3*wave(t)*(v+.25)+4.0*rib+2.2*course
+      if adult:
+        y+=2.5*armor*clamp((t-.26)*3)*clamp((.97-t)*6)-1.7*seam*wave(t)
       edge=clamp(1-10*abs(t-.26))
       crown=clamp((t-.72)*3.2)
       pale=clamp(.92*edge+.86*rib+.76*course+.37*crown)
-      return(x,y,z),pigment(.13*pale,.98*pale,.98*(1-pale))
+      if adult:
+        # Bright scute bevel against the actual dark groove at its
+        # centre; angular flecks on the upper plate are original art.
+        bevel=clamp(1-8*abs(radial-.22))
+        pale=clamp(.96*edge+.96*bevel+.93*course+.12*crown+.06*armor)
+      return(x,y,z),pigment(.09*pale,.99*pale,.99*(1-pale)) if adult else pigment(.13*pale,.98*pale,.98*(1-pale))
     mesh_part(species,'full dome carapace incised radial scutes','body',34,44,shell,0)
     # Three raised dorsal keel scutes: rounded juvenile projections and
     # stepped mature hooked peaks, all contiguous with the shell.
@@ -113,17 +136,31 @@ for species,adult in [('mudnip',False),('bankmaw',True)]:
         x=r*(14 if adult else 10)*(1-.66*t)*u;y=y0+(33 if adult else 21)*t+(3 if adult else 0)*r*v
         z=z0-(20 if adult else 11)*t+r*(19 if adult else 13)*(1-.60*t)*v
         highlight=clamp((t-.13)*2.1)*clamp((v+.08)*1.8)
+        if adult:
+          # Broad backward-swept axial rock blade with a sharp upper
+          # crest, broad root and flattened sides, not a conical peg.
+          x=r*17*(1-.69*t)*math.copysign(abs(u)**.72,u)
+          z=z0-20*t+r*25*(1-.75*t)*math.copysign(abs(v)**.60,v)-4.4*math.sin(PI*t)*t
+          highlight=clamp((t-.12)*2.8)*clamp((v+.28)*2.4)
         return(x,y,z),pigment(.18*highlight,.92*highlight,.99*(1-highlight))
       mesh_part(species,'raised hooked dorsal keel','body',22,24,keel,0)
     for side in (-1,1):
       for j in range(3):
         z0=(28-27*j) if adult else (22-20*j)
         def scute_path(t,z0=z0,j=j):
-          return(side*((shell_x*.62)+(6 if adult else 5)*wave(t)),(44 if adult else 34)+7*wave(t),z0+(15 if adult else 12)*(1-2*t))
+          if adult:
+            # Both central plates used to be completely swallowed by the
+            # dome. Their original root/end path remains embedded while
+            # the broad plate now projects distinctly through the shell.
+            return(side*(shell_x*.62+([6,10,7][j])*wave(t)+11*wave(t)**.85),45+10*wave(t)-5*t,z0+16*(1-2*t))
+          return(side*((shell_x*.62)+5*wave(t)),34+7*wave(t),z0+12*(1-2*t))
         def scute_color(t,u,v):
           glint=clamp((v+.2)*2.1)*clamp((t-.14)*2.1)
+          if adult:
+            edge=clamp((v+.1)*3.1)*clamp((.93-t)*4)
+            return pigment(.06*edge,.98*edge,.99*(1-edge))
           return pigment(.08*glint,.82*glint,.98*(1-glint))
-        curve(species,'overlapping sculpted lateral scute','body',16,18,scute_path,lambda t:9 if adult else 7,lambda t:4.5 if adult else 3.5,scute_color)
+        curve(species,'overlapping sculpted lateral scute','body',16,18,scute_path,lambda t:12*(1-.38*t) if adult else 7,lambda t:4.8*(1-.29*t) if adult else 3.5,scute_color)
     # Segmented actual neck supports the skull without a visible neck sphere.
     def neck(t):return(0,32+5*t,24+(reach-22)*t)
     curve(species,'retractable neck and throat','body',22,24,neck,lambda t:22-4*t,lambda t:20-4*t,lambda t,u,v:pigment(.08*clamp(-v),.86*clamp((-v+.2)*1.2),.92*clamp(v+.3)))
@@ -131,13 +168,20 @@ for species,adult in [('mudnip',False),('bankmaw',True)]:
     def head(t,a):
       u=math.cos(a);v=math.sin(a);r=wave(t)**.51
       width=(31 if adult else 26)*(1-.49*t)
-      x=r*width*u
-      y=(41 if adult else 37)+7*wave(t)-14*t**4 + r*(20 if adult else 16)*(1-.30*t)*v
+      x=r*width*(math.copysign(abs(u)**.72,u) if adult else u)
+      y=(41 if adult else 37)+7*wave(t)-14*t**4 + r*(20 if adult else 16)*(1-.30*t)*(math.copysign(abs(v)**.72,v) if adult else v)
       z=reach-25+(70 if adult else 60)*t
       beak=clamp((t-.40)*2.5)
       hood=clamp((v+.19)*2.0)*(1-beak)
       cheek=clamp((abs(u)-.44)*2.4)
       scale=clamp(1-5*abs(math.sin(7*t+u*4.0)))*clamp((abs(u)-.34)*2.0)*(1-beak)
+      if adult:
+        # Dark jagged cranial crown above a contrasting broad lateral
+        # green jaw/cheek plane, with hard-edged scale clusters.
+        cap=clamp((v+.12)*3.5)*(1-beak)
+        cheek=clamp((abs(u)-.35)*3.1)*clamp((.40-v)*3)
+        green=clamp(.12+.94*beak-.82*cap+.67*cheek+.23*scale)
+        return(x,y,z),pigment(.06*beak,.98*green,.97*(1-green))
       return(x,y,z),pigment(.08*beak,.94*clamp(.21+.76*beak-.65*hood+.20*cheek+.32*scale),.95*clamp(.85-.88*beak+.22*hood-.20*scale))
     mesh_part(species,'hooked snapping beak and solid cranial hood','head',30,36,head,0)
     def upper_beak(t,a):
@@ -160,17 +204,18 @@ for species,adult in [('mudnip',False),('bankmaw',True)]:
       oval(species,'rounded cheek scale','head',(side*(23 if adult else 19),40,reach-2),(7,10,13),lambda t,u,v:pigment(.10*clamp(v),.88*clamp(1-.5*v),.34*clamp(v)),rows=18,sides=20)
       if adult:
         for i in range(2):
-          x=side*(12+7*i)
+          x=side*(12+5.7*i)
           def tooth(t,a,x=x,i=i):
             u=math.cos(a);v=math.sin(a);r=wave(t)**.56
-            return(x+r*(3.8-1.8*t)*u,23+10*t,reach+29-5*i+r*2.8*v),pigment(.98,.02,0)
+            return(x+r*(3.8-1.8*t)*u,21+12*t,reach+29-5*i+r*2.8*v),pigment(.98,.02,0)
           mesh_part(species,'short ivory lower mouth cusp','jaw',12,16,tooth,0)
       # Four squat load-bearing legs; true limb form, wide toe pad and
       # individual tapering curved claws. Each entire limb moves in its foot joint.
       for fore,joint in [(True,'foot_left' if side<0 else 'foot_right'),(False,'hind_left' if side<0 else 'hind_right')]:
         z0=27 if fore else -30
         def leg(t,z0=z0):
-          return(side*((shell_x*.53)+24*wave(t*.75)+6*t),28-20*t,z0+13*t)
+          seat=3*clamp((.22-t)/.22)**2 if adult else 0
+          return(side*((shell_x*.53)+24*wave(t*.75)+6*t-seat),28-20*t,z0+13*t)
         curve(species,'muscular folded four-foot limb',joint,20,22,leg,lambda t:(15 if adult else 10)*(1-.26*t),lambda t:(13 if adult else 10)*(1-.35*t),lambda t,u,v:pigment(.10*clamp(-v),.92*clamp((-v+.36)*1.6+.28*clamp(1-7*abs(math.sin(7*PI*t+u)))),.83*clamp(v+.12)))
         foot_x=side*(shell_x*.53+23)
         oval(species,'broad planted webbed toe pad',joint,(foot_x,7,z0+18),(15 if adult else 12,6,14 if adult else 12),lambda t,u,v:pigment(.18*clamp(v),.94*clamp(.52+.4*v),.76*clamp(-v)),rows=14,sides=20)
